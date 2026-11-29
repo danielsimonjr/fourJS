@@ -1,3 +1,4 @@
+import { Rectangle2 } from "@fourjs/math";
 import { Texture } from "@fourjs/render";
 import { describe, expect, it, vi } from "vitest";
 
@@ -177,7 +178,7 @@ it("uploads native half-float cube faces and patches 2D rows with the matching c
     data: new Uint8Array(raw.buffer),
   };
   cache.acquire(tex);
-  tex.markDirty({ x: 1, y: 0, width: 1, height: 1 });
+  tex.markDirty(new Rectangle2(1, 0, 1, 1));
   cache.acquire(tex);
   expect(sub.mock.calls[0][7]).toBe(GL.HALF_FLOAT);
   expect(sub.mock.calls[0][8]).toEqual(raw.subarray(4));

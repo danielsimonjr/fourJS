@@ -1,3 +1,4 @@
+import { Rectangle2 } from "@fourjs/math";
 import { Texture } from "@fourjs/render";
 import { describe, expect, it } from "vitest";
 
@@ -195,7 +196,7 @@ it("preserves half-float radiance in cube writes, dirty 2D regions and volumetri
     mipmaps: true,
   };
   cache.acquire(tex);
-  tex.markDirty({ x: 1, y: 1, width: 1, height: 1 });
+  tex.markDirty(new Rectangle2(1, 1, 1, 1));
   cache.acquire(tex);
   expect(gpu.callsOf("queue.writeTexture").at(-1)!.args[2]).toMatchObject({
     offset: 24,
