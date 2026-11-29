@@ -136,6 +136,10 @@ export interface LatheGeometryOptions {
   points: readonly Point2D[];
   /** Segments around the +Y axis; defaults to 32. A finite integer ≥ 3. */
   segments?: number;
+  /** Starting angle in radians, from +X toward +Z. Defaults to zero. */
+  phiStart?: number;
+  /** Angular sweep in radians, clamped to a full turn. Defaults to a full turn. */
+  phiLength?: number;
 }
 
 /** Options of {@link extrudeGeometry}. */
@@ -615,7 +619,7 @@ export function torusGeometry(
 }
 
 /**
- * A surface of revolution: the `points` profile revolved a full turn about the
+ * A surface of revolution: the `points` profile revolved about the
  * **+Y axis** (§53 "lathe").
  *
  * ```ts
@@ -651,7 +655,16 @@ export function torusGeometry(
  * useful. Uv is `u` around and `v = i / (points.length − 1)` along the profile,
  * so `v = 0` is the first point given.
  */
-export function latheGeometry(options: LatheGeometryOptions): BufferGeometry {
+export function latheGeometry(
+  options: LatheGeometryOptions = {
+    points: [
+      { x: 0, y: -0.5 },
+      { x: 0.5, y: 0 },
+      { x: 0, y: 0.5 },
+    ],
+    segments: 12,
+  },
+): BufferGeometry {
   const points = options.points;
   if (points.length < 2) {
     throw new RangeError(
@@ -660,6 +673,12 @@ export function latheGeometry(options: LatheGeometryOptions): BufferGeometry {
     );
   }
   const columns = requireSegments("segments", options.segments ?? 32, 3);
+  const start = options.phiStart ?? 0;
+  const length = options.phiLength ?? 2 * Math.PI;
+  if (!Number.isFinite(start) || !Number.isFinite(length)) {
+    throw new RangeError("Lathe angles must be finite.");
+  }
+  const sweep = Math.min(2 * Math.PI, Math.max(0, length));
   for (let i = 0; i < points.length; i += 1) {
     requireNonNegative(`points[${String(i)}].x`, points[i].x);
     if (!Number.isFinite(points[i].y)) {
@@ -689,7 +708,7 @@ export function latheGeometry(options: LatheGeometryOptions): BufferGeometry {
     const v = ring / rings;
     for (let column = 0; column <= columns; column += 1) {
       const u = column / columns;
-      const theta = 2 * Math.PI * u;
+      const theta = start + sweep * u;
       const cos = Math.cos(theta);
       const sin = Math.sin(theta);
       const index = ring * stride + column;

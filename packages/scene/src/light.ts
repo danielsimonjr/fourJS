@@ -120,7 +120,7 @@ import { resolveWorldTransform } from "./world-transforms.js";
  * A light colour as an author may write it: a linear {@link ColorRGB} tuple,
  * or a CSS string that is decoded to linear-light on construction (§60a).
  */
-export type LightColorInput = ColorRGB | string;
+export type LightColorInput = Readonly<ColorRGB> | string;
 export type { ColorRGB } from "@fourjs/math";
 
 /**

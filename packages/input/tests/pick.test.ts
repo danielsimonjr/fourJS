@@ -516,6 +516,21 @@ describe("pick — bounds tier (§71)", () => {
   });
 });
 
+it("picks the same world ray through a tile and its full-image position", () => {
+  for (const camera of [new PerspectiveCamera({ aspect: 2 }), orthoCamera()]) {
+    const original = new Vector3();
+    const direction = new Vector3();
+    camera.transform.position.set(2, 5, -1);
+    createPickRay(camera, -0.25, 0.5, original, direction);
+    camera.setViewOffset(800, 400, 200, 50, 200, 100);
+    const tileOrigin = new Vector3();
+    const tileDirection = new Vector3();
+    createPickRay(camera, 0, 0, tileOrigin, tileDirection);
+    expectVector(tileOrigin, original.x, original.y, original.z);
+    expectVector(tileDirection, direction.x, direction.y, direction.z);
+  }
+});
+
 it("picks only descendants of the camera's active LOD subtree", () => {
   const camera = orthoCamera(),
     rig = new Group(),
