@@ -209,6 +209,7 @@ import {
   Bone,
   DirectionalLight,
   HemisphereLight,
+  LightProbe,
   MORPH_WEIGHTS_SERIALIZER,
   MorphWeights,
   NODE_SPACE_SERIALIZER,
@@ -357,7 +358,10 @@ export const POINT_LIGHT_NODE_TYPE = "scene:point-light";
 /** The document `type` a {@link SpotLight} serializes as (§68, R-17). */
 export const SPOT_LIGHT_NODE_TYPE = "scene:spot-light";
 
-/** The document `type` a {@link HemisphereLight} serializes as (§68). */
+/** Scene document type for a spherical harmonics light probe. */
+export const LIGHT_PROBE_NODE_TYPE = "scene:light-probe";
+
+/** Scene document type for a hemisphere light. */
 export const HEMISPHERE_LIGHT_NODE_TYPE = "scene:hemisphere-light";
 
 /** The document `type` a {@link Circle} serializes as (§50; R-23). */
@@ -1712,6 +1716,7 @@ export function registerRenderSerializers(
         }
         if (constructor === PointLight) return POINT_LIGHT_NODE_TYPE;
         if (constructor === SpotLight) return SPOT_LIGHT_NODE_TYPE;
+        if (constructor === LightProbe) return LIGHT_PROBE_NODE_TYPE;
         if (constructor === HemisphereLight) return HEMISPHERE_LIGHT_NODE_TYPE;
         return undefined;
       },
@@ -1880,6 +1885,13 @@ export function registerRenderSerializers(
             innerConeAngle: light.innerConeAngle,
             outerConeAngle: light.outerConeAngle,
             ...shadowFields(light, punctualShadowJson),
+          };
+        }
+        if (constructor === LightProbe) {
+          const probe = node as LightProbe;
+          return {
+            coefficients: probe.sh.toArray([]),
+            intensity: probe.intensity,
           };
         }
         if (constructor === HemisphereLight) {
@@ -2084,6 +2096,21 @@ export function registerRenderSerializers(
             ...(castShadow !== undefined ? { castShadow } : {}),
             shadow: readPunctualShadowOptions(data.shadow),
           });
+        }
+        if (document.type === LIGHT_PROBE_NODE_TYPE) {
+          const probe = new LightProbe(undefined, readFinite(data.intensity));
+          const values = data.coefficients;
+          if (
+            Array.isArray(values) &&
+            values.length === 27 &&
+            values.every(
+              (value): value is number =>
+                typeof value === "number" && Number.isFinite(value),
+            )
+          ) {
+            probe.sh.fromArray(values);
+          }
+          return probe;
         }
         if (document.type === HEMISPHERE_LIGHT_NODE_TYPE) {
           const color = readColor(data.color);

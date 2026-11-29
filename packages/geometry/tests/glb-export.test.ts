@@ -150,6 +150,8 @@ it("shares binary positions across materials and validates glTF factor bounds", 
   ).toMatchObject({ materials: [{ alphaMode: "MASK", alphaCutoff: 0.75 }] });
   for (const invalid of [
     { ...surface, metalness: 2 },
+    { ...surface, clearcoatRoughness: Infinity },
+    { ...surface, clearcoat: -1 },
     { ...surface, emissive: [-1, 0, 0] as const },
     { ...surface, ior: NaN },
     { ...surface, ior: 0.5 },
@@ -158,29 +160,6 @@ it("shares binary positions across materials and validates glTF factor bounds", 
       exportMeshHierarchyGlb([{ geometry, surface: invalid }], [0]),
     ).toThrow(/factors/);
   }
-});
-
-it("omits unused native color streams without validating or allocating glTF accessors for them", () => {
-  const geometry = new BufferGeometry({
-    positions: new Float32Array(9),
-    colors: new Float32Array(12).fill(2),
-  });
-  const surface = {
-    color: [1, 1, 1, 1] as const,
-    emissive: [0, 0, 0] as const,
-    metalness: 0,
-    roughness: 1,
-    ior: 1.5,
-    transparent: false,
-    vertexColors: false,
-  };
-  expect(
-    json(exportMeshHierarchyGlb([{ geometry, surface }], [0])).accessors,
-  ).toHaveLength(1);
-  expect(() => exportGeometryGlb(geometry)).toThrow(/vertex colors/);
-  expect(() =>
-    exportMeshHierarchyGlb([{ geometry, surface }, { geometry }], [0, 1]),
-  ).toThrow(/vertex colors/);
 });
 
 it("validates camera clipping, magnifications, field of view and fixed aspect before encoding JSON", () => {
@@ -305,6 +284,29 @@ it("validates punctual color, energy, range, and spot cone limits", () => {
       nodes: [{ extensions: { KHR_lights_punctual: { light: 0 } } }],
     });
   }
+});
+
+it("omits unused native color streams without validating or allocating glTF accessors for them", () => {
+  const geometry = new BufferGeometry({
+    positions: new Float32Array(9),
+    colors: new Float32Array(12).fill(2),
+  });
+  const surface = {
+    color: [1, 1, 1, 1] as const,
+    emissive: [0, 0, 0] as const,
+    metalness: 0,
+    roughness: 1,
+    ior: 1.5,
+    transparent: false,
+    vertexColors: false,
+  };
+  expect(
+    json(exportMeshHierarchyGlb([{ geometry, surface }], [0])).accessors,
+  ).toHaveLength(1);
+  expect(() => exportGeometryGlb(geometry)).toThrow(/vertex colors/);
+  expect(() =>
+    exportMeshHierarchyGlb([{ geometry, surface }, { geometry }], [0, 1]),
+  ).toThrow(/vertex colors/);
 });
 
 it("preserves a mesh, light and camera attached to one glTF node", () => {

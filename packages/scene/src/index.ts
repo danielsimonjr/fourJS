@@ -76,6 +76,7 @@ export {
   DirectionalLight,
   DirectionalLightShadow,
   HemisphereLight,
+  LightProbe,
   PointLight,
   PunctualLight,
   PunctualLightShadow,

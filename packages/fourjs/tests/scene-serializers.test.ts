@@ -35,6 +35,7 @@ import {
   Bone,
   DirectionalLight,
   HemisphereLight,
+  LightProbe,
   MorphWeights,
   NodeSpace,
   PointLight,
@@ -77,6 +78,7 @@ import {
   CHECKBOX_NODE_TYPE,
   DIRECTIONAL_LIGHT_NODE_TYPE,
   HEMISPHERE_LIGHT_NODE_TYPE,
+  LIGHT_PROBE_NODE_TYPE,
   POINT_LIGHT_NODE_TYPE,
   SPOT_LIGHT_NODE_TYPE,
   IMAGE_NODE_TYPE,
@@ -1975,6 +1977,20 @@ describe("registerRenderSerializers — defensive reads", () => {
     expect([...spot.color]).toEqual([1, 0, 0]);
     expect([spot.intensity, spot.range]).toEqual([2, 5]);
     expect([spot.innerConeAngle, spot.outerConeAngle]).toEqual([0.25, 0.5]);
+  });
+
+  it("round-trips a world-space diffuse probe", () => {
+    const probe = new LightProbe(undefined, 2);
+    probe.sh.coefficients[7].set(-1, 0.5, 2);
+    const type = io.write.nodeTypeOf(probe);
+    expect(type).toBe(LIGHT_PROBE_NODE_TYPE);
+    const data = io.write.nodeDataOf(probe);
+    const restored = io.read.nodeFactory({
+      type: LIGHT_PROBE_NODE_TYPE,
+      data,
+    }) as LightProbe;
+    expect(restored.sh.equals(probe.sh)).toBe(true);
+    expect(restored.intensity).toBe(2);
   });
 
   it("round-trips a hemisphere light's two colours", () => {

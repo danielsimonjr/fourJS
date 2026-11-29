@@ -16,6 +16,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 - Standard materials support independent offset, repeat and rotation for each of their five texture slots. glTF imports preserve `KHR_texture_transform` on the first UV set when multiple slots or materials share a texture.
 
+### 2026-11-29 — textured GLB scene export
+
+- Native standard materials export all five texture slots as embedded RGBA8 PNGs with glTF channel encodings, shared resources, sampler settings and independent UV transforms.
+
 ### 2026-11-29 — HDR render targets and tone mapping
 
 - WebGPU and supported WebGL 2 contexts render to half-float RGBA targets. Output passes support exposure, Reinhard and ACES fitted tone mapping before sRGB encoding. Float readback preserves values above one.

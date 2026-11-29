@@ -123,6 +123,7 @@ import {
   Vector3,
   rayBoxParameter,
   type DepthRange,
+  type OBB,
 } from "@fourjs/math";
 import {
   isLODVisible,
@@ -426,6 +427,8 @@ export interface Pickable {
   boundsMin: Vector3;
   /** Upper corner of the box, in `node`'s local space. */
   boundsMax: Vector3;
+  /** Optional local-space oriented box enclosed by boundsMin/boundsMax. Refines the broad-phase bounds hit. */
+  orientedBounds?: OBB;
   /**
    * §71's `"pixel"` refinement (RFC 0005 alternative D): confirm a box hit
    * against these texels' alpha before reporting it. Absent — every candidate
@@ -802,6 +805,9 @@ export function pick(
       // `t` is a world-space distance despite being solved in local space —
       // the local direction is deliberately left unnormalized.
       let t = rayBoxParameter(localOrigin, localDirection, min, max);
+      if (t !== MISS && pickable.orientedBounds) {
+        t = pickable.orientedBounds.rayParameter(localOrigin, localDirection);
+      }
       if (t === MISS) {
         continue;
       }
