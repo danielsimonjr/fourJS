@@ -24,7 +24,7 @@ import {
 const ALL = { normal: true, occlusion: true, emissive: true };
 
 describe("surface bind-group layout", () => {
-  it("declares mr, one shared sampler and the three detail textures", () => {
+  it("declares the material detail textures and separate specular samplers", () => {
     const gpu = createRecordingGpu();
     createSurfaceBindGroupLayout(gpu.device as never);
     const desc = gpu.callsOf("device.createBindGroupLayout")[0]?.args[0] as {
@@ -38,8 +38,12 @@ describe("surface bind-group layout", () => {
       SURFACE_NORMAL_BINDING,
       SURFACE_OCCLUSION_BINDING,
       SURFACE_EMISSIVE_BINDING,
+      5,
+      6,
+      7,
+      8,
     ]);
-    expect(desc.entries.filter((e) => e.sampler !== undefined)).toHaveLength(1);
+    expect(desc.entries.filter((e) => e.sampler !== undefined)).toHaveLength(3);
   });
 
   it("declares defaults: white identities, flat normal", () => {

@@ -1,8 +1,11 @@
+import * as three from "three";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import {
   constructionCount,
   Matrix4,
+  Euler,
+  type EulerOrder,
   Quaternion,
   resetConstructionCount,
   Vector3,
@@ -914,4 +917,55 @@ it("converts all six intrinsic Euler orders and supports coupled change hooks", 
   expect(changes).toBe(0);
   q.setFromEuler({ ...angles, order: "XYZ" });
   expect(changes).toBe(1);
+});
+
+describe("intrinsic Euler orientation", () => {
+  const orders: readonly EulerOrder[] = [
+    "XYZ",
+    "YXZ",
+    "ZXY",
+    "ZYX",
+    "YZX",
+    "XZY",
+  ];
+  it("matches r187 in every axis order including both gimbal locks", () => {
+    for (const order of orders)
+      for (const middle of [-Math.PI / 2, -1.2, 0.4, Math.PI / 2]) {
+        const source = new Euler(0.21, -0.97, 0.65, order);
+        source[order[1].toLowerCase() as "x" | "y" | "z"] = middle;
+        const ref = new three.Euler(source.x, source.y, source.z, order);
+        const expected = new three.Euler().setFromRotationMatrix(
+          new three.Matrix4().makeRotationFromEuler(ref),
+          order,
+        );
+        const result = new Euler().setFromRotationMatrix(
+          new Matrix4().makeRotationFromEuler(source),
+          order,
+        );
+        for (const k of ["x", "y", "z"] as const)
+          expect(result[k]).toBeCloseTo(expected[k], 6);
+        const q = new Quaternion().setFromEuler(source);
+        for (const next of orders) {
+          const reordered = source.clone().reorder(next);
+          expect(reordered.order).toBe(next);
+          expect(
+            Math.abs(new Quaternion().setFromEuler(reordered).dot(q)),
+          ).toBeCloseTo(1, 6);
+        }
+      }
+  });
+  it("supports native matrix and quaternion consumers and tuple round trips", () => {
+    const e = new Euler().setFromVector3(new Vector3(1, 2, 3), "YZX");
+    expect(e.clone().equals(e)).toBe(true);
+    const copy = new Euler().copy(e).fromArray([0.5, 1, 2]);
+    expect(copy.order).toBe("YZX");
+    const out: [number, number, number, EulerOrder] = [0, 0, 0, "XYZ"];
+    expect(copy.toArray(out)).toBe(out);
+    expect(new Euler().fromArray(out).toArray()).toEqual([0.5, 1, 2, "YZX"]);
+    expect(e.equals(copy)).toBe(false);
+    const q = new Quaternion().setFromEuler(copy);
+    expect(
+      Math.abs(new Quaternion().setFromEuler(copy.setFromQuaternion(q)).dot(q)),
+    ).toBeCloseTo(1, 9);
+  });
 });
