@@ -11,18 +11,48 @@ interface Accessor {
   max?: number[];
 }
 
-/** Exports one native, unskinned triangle or line geometry as a standalone glTF 2.0 binary scene.
- * UVs are converted to glTF's top-origin convention. Absolute morph targets are stored
- * as deltas. The optional name is written to the mesh and its scene node.
- */
-export function exportGeometryGlb(
-  geometry: BufferGeometry,
-  name?: string,
+/** A node in an exported static mesh scene. Children refer to indices in the node list. */
+export interface GlbMeshNode {
+  readonly name?: string;
+  readonly geometry?: BufferGeometry;
+  readonly matrix?: readonly number[];
+  readonly children?: readonly number[];
+  readonly weights?: readonly number[];
+}
+
+/** glTF local matrices have affine TRS columns, including signed and zero scales. */
+function isTrsMatrix(m: readonly number[]): boolean {
+  if (
+    m.length !== 16 ||
+    !m.every(Number.isFinite) ||
+    m[3] !== 0 ||
+    m[7] !== 0 ||
+    m[11] !== 0 ||
+    m[15] !== 1
+  )
+    return false;
+  for (const [a, b] of [
+    [0, 4],
+    [0, 8],
+    [4, 8],
+  ]) {
+    const u = Math.hypot(m[a], m[a + 1], m[a + 2]);
+    const v = Math.hypot(m[b], m[b + 1], m[b + 2]);
+    if (!u || !v) continue;
+    const dot =
+      (m[a] / u) * (m[b] / v) +
+      (m[a + 1] / u) * (m[b + 1] / v) +
+      (m[a + 2] / u) * (m[b + 2] / v);
+    if (Math.abs(dot) > 1e-6) return false;
+  }
+  return true;
+}
+
+/** Writes a hierarchy in node order, sharing accessors and meshes when geometry is reused. */
+export function exportMeshHierarchyGlb(
+  nodes: readonly GlbMeshNode[],
+  roots: readonly number[],
 ): ArrayBuffer {
-  if (geometry.drawCount === 0)
-    throw new RangeError("A glTF mesh needs at least one primitive.");
-  if (geometry.joints || geometry.weights)
-    throw new RangeError("Skinned geometry requires a scene skeleton.");
   const streams: Stream[] = [];
   const accessors: Accessor[] = [];
   const bufferViews: {
@@ -71,94 +101,148 @@ export function exportGeometryGlb(
     return index;
   }
 
-  const attributes: Record<string, number> = {
-    POSITION: append(geometry.positions, 3, true),
-  };
-  if (geometry.normals) {
-    for (let i = 0; i < geometry.normals.length; i += 3) {
-      if (
-        Math.abs(
-          Math.hypot(
-            geometry.normals[i],
-            geometry.normals[i + 1],
-            geometry.normals[i + 2],
-          ) - 1,
-        ) > 0.0005
-      )
-        throw new RangeError("glTF base normals must have unit length.");
+  /** Encodes shared geometry streams exactly once. */
+  function primitiveFor(geometry: BufferGeometry) {
+    if (geometry.drawCount === 0)
+      throw new RangeError("A glTF mesh needs at least one primitive.");
+    if (geometry.joints || geometry.weights)
+      throw new RangeError("Skinned geometry requires a scene skeleton.");
+    const attributes: Record<string, number> = {
+      POSITION: append(geometry.positions, 3, true),
+    };
+    if (geometry.normals) {
+      for (let i = 0; i < geometry.normals.length; i += 3) {
+        if (
+          Math.abs(
+            Math.hypot(
+              geometry.normals[i],
+              geometry.normals[i + 1],
+              geometry.normals[i + 2],
+            ) - 1,
+          ) > 0.0005
+        )
+          throw new RangeError("glTF base normals must have unit length.");
+      }
+      attributes.NORMAL = append(geometry.normals, 3);
     }
-    attributes.NORMAL = append(geometry.normals, 3);
-  }
-  if (geometry.uvs)
-    attributes.TEXCOORD_0 = append(
-      geometry.uvs.map((value, i) => (i % 2 === 1 ? 1 - value : value)),
-      2,
-    );
-  if (geometry.colors) {
-    if (geometry.colors.some((value) => value < 0 || value > 1))
-      throw new RangeError("glTF vertex colors must be in [0, 1].");
-    attributes.COLOR_0 = append(geometry.colors, 4);
-  }
-  let indexStream = geometry.indices;
-  if (indexStream?.some((value) => value >= geometry.vertexCount))
-    throw new RangeError("glTF indices must refer to mesh vertices.");
-  // glTF reserves each integer type's maximum as a primitive restart index.
-  if (indexStream instanceof Uint16Array && indexStream.includes(65535))
-    indexStream = Uint32Array.from(indexStream);
-  const indices = indexStream ? append(indexStream, 1) : undefined;
-  const targets: Record<string, number>[] = [];
+    if (geometry.uvs)
+      attributes.TEXCOORD_0 = append(
+        geometry.uvs.map((value, i) => (i % 2 === 1 ? 1 - value : value)),
+        2,
+      );
+    if (geometry.colors) {
+      if (geometry.colors.some((value) => value < 0 || value > 1))
+        throw new RangeError("glTF vertex colors must be in [0, 1].");
+      attributes.COLOR_0 = append(geometry.colors, 4);
+    }
+    let indexStream = geometry.indices;
+    if (indexStream?.some((value) => value >= geometry.vertexCount))
+      throw new RangeError("glTF indices must refer to mesh vertices.");
+    // glTF reserves each integer type's maximum as a primitive restart index.
+    if (indexStream instanceof Uint16Array && indexStream.includes(65535))
+      indexStream = Uint32Array.from(indexStream);
+    const indices = indexStream ? append(indexStream, 1) : undefined;
+    const targets: Record<string, number>[] = [];
 
-  /** Encodes an absolute morph target relative to the corresponding rest attributes. */
-  function appendTarget(
-    positions?: Float32Array,
-    normals?: Float32Array,
-  ): void {
-    const target: Record<string, number> = {};
-    if (positions)
-      target.POSITION = append(
-        positions.map((v, i) => v - geometry.positions[i]),
-        3,
-        true,
-      );
-    if (normals) {
-      const base = geometry.normals;
-      if (!base)
-        throw new RangeError("A glTF normal target requires base normals.");
-      target.NORMAL = append(
-        normals.map((v, i) => v - base[i]),
-        3,
-      );
+    /** Encodes an absolute morph target relative to the corresponding rest attributes. */
+    function appendTarget(
+      positions?: Float32Array,
+      normals?: Float32Array,
+    ): void {
+      const target: Record<string, number> = {};
+      if (positions)
+        target.POSITION = append(
+          positions.map((v, i) => v - geometry.positions[i]),
+          3,
+          true,
+        );
+      if (normals) {
+        const base = geometry.normals;
+        if (!base)
+          throw new RangeError("A glTF normal target requires base normals.");
+        target.NORMAL = append(
+          normals.map((v, i) => v - base[i]),
+          3,
+        );
+      }
+      targets.push(target);
     }
-    targets.push(target);
+    if (geometry.positions1 || geometry.normals1)
+      appendTarget(geometry.positions1, geometry.normals1);
+    if (geometry.extraMorphTargets) {
+      if (!targets.length && geometry.extraMorphTargets.length)
+        throw new RangeError("An extra morph target requires a first target.");
+      for (const target of geometry.extraMorphTargets)
+        appendTarget(target.positions, target.normals);
+    }
+    return {
+      attributes,
+      indices,
+      mode: { triangles: 4, lines: 1, points: 0 }[geometry.mode],
+      targets: targets.length ? targets : undefined,
+    };
   }
-  if (geometry.positions1 || geometry.normals1)
-    appendTarget(geometry.positions1, geometry.normals1);
-  if (geometry.extraMorphTargets) {
-    if (!targets.length && geometry.extraMorphTargets.length)
-      throw new RangeError("An extra morph target requires a first target.");
-    for (const target of geometry.extraMorphTargets)
-      appendTarget(target.positions, target.normals);
+  const meshIndices = new Map<BufferGeometry, number>();
+  const meshes: {
+    name?: string;
+    primitives: ReturnType<typeof primitiveFor>[];
+  }[] = [];
+  const encodedNodes = nodes.map((node) => {
+    let mesh: number | undefined;
+    if (node.geometry) {
+      mesh = meshIndices.get(node.geometry);
+      if (mesh === undefined) {
+        mesh = meshes.length;
+        meshes.push({
+          name: node.name,
+          primitives: [primitiveFor(node.geometry)],
+        });
+        meshIndices.set(node.geometry, mesh);
+      }
+    }
+    if (node.matrix && !isTrsMatrix(node.matrix))
+      throw new RangeError("Invalid glTF node matrix.");
+    if (
+      node.weights &&
+      (mesh === undefined ||
+        node.weights.length !== meshes[mesh].primitives[0].targets?.length ||
+        node.weights.some((v) => !Number.isFinite(v)))
+    )
+      throw new RangeError("Invalid glTF node morph weights.");
+    return {
+      name: node.name,
+      mesh,
+      matrix: node.matrix,
+      children: node.children?.length ? node.children : undefined,
+      weights: node.weights,
+    };
+  });
+  // Each serialized node must be reachable once from the scene roots.
+  const seen = new Set<number>();
+  const pending = [...roots];
+  while (pending.length) {
+    const index = pending.pop()!;
+    if (!Number.isInteger(index) || !nodes[index] || seen.has(index))
+      throw new RangeError("Invalid glTF node hierarchy.");
+    seen.add(index);
+    for (const child of nodes[index].children ?? []) pending.push(child);
   }
-  const primitive = {
-    attributes,
-    indices,
-    mode: { triangles: 4, lines: 1, points: 0 }[geometry.mode],
-    targets: targets.length ? targets : undefined,
-  };
+  if (seen.size !== nodes.length)
+    throw new RangeError("Unreachable glTF scene node.");
   const document = {
     asset: { version: "2.0" },
     scene: 0,
-    scenes: [{ nodes: [0] }],
-    nodes: [{ mesh: 0, name }],
-    meshes: [{ name, primitives: [primitive] }],
-    accessors,
-    bufferViews,
-    buffers: [{ byteLength: binarySize }],
+    scenes: [{ nodes: roots.length ? roots : undefined }],
+    nodes: encodedNodes.length ? encodedNodes : undefined,
+    meshes: meshes.length ? meshes : undefined,
+    accessors: accessors.length ? accessors : undefined,
+    bufferViews: bufferViews.length ? bufferViews : undefined,
+    buffers: binarySize ? [{ byteLength: binarySize }] : undefined,
   };
   const json = new TextEncoder().encode(JSON.stringify(document));
   const jsonLength = Math.ceil(json.length / 4) * 4;
   const binaryHeader = 20 + jsonLength;
-  const total = binaryHeader + 8 + binarySize;
+  const total = binaryHeader + (binarySize ? 8 + binarySize : 0);
   if (total > 0xffffffff)
     throw new RangeError("GLB exceeds the unsigned 32-bit file length.");
   const buffer = new ArrayBuffer(total);
@@ -171,6 +255,7 @@ export function exportGeometryGlb(
   const jsonChunk = new Uint8Array(buffer, 20, jsonLength);
   jsonChunk.set(json);
   jsonChunk.fill(0x20, json.byteLength);
+  if (!binarySize) return buffer;
   view.setUint32(binaryHeader, binarySize, true);
   view.setUint32(binaryHeader + 4, 0x004e4942, true);
   for (let i = 0; i < streams.length; i++) {
@@ -190,4 +275,12 @@ export function exportGeometryGlb(
     }
   }
   return buffer;
+}
+
+/** Exports one native unskinned geometry. UVs use glTF's top-origin convention and morph targets use deltas. */
+export function exportGeometryGlb(
+  geometry: BufferGeometry,
+  name?: string,
+): ArrayBuffer {
+  return exportMeshHierarchyGlb([{ geometry, name }], [0]);
 }
