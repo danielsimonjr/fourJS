@@ -716,7 +716,10 @@ function surfaceMapOf(
     | "occlusionMap"
     | "emissiveMap"
     | "specularIntensityMap"
-    | "specularColorMap",
+    | "specularColorMap"
+    | "clearcoatMap"
+    | "clearcoatRoughnessMap"
+    | "clearcoatNormalMap",
 ): WgpuCacheableTexture | null {
   return (
     (material as Record<string, WgpuCacheableTexture | null | undefined>)[
@@ -1459,7 +1462,7 @@ export class WebgpuRenderer implements Renderer {
         (item.material.textureTransformRows ||
           hasSpecularFactors(item.material))
       )
-        standardUvBlocks++;
+        standardUvBlocks += 2;
       if (item.kind === "node" && item.material.reflection.lights.length > 0) {
         hasNodeLights = true;
       }
@@ -2231,10 +2234,10 @@ export class WebgpuRenderer implements Renderer {
           // contract as albedo (`map`). Named + uvs + unresolved (disposed
           // or a feedback loop) skips the draw; named without a uv stream
           // degrades to the scalar factors. Lit items have no such field.
-          const metalRoughnessSource =
-            item.kind === "standard"
-              ? metalRoughnessMapOf(item.material)
-              : null;
+          const usesLighting = item.kind === "standard" && !item.material.unlit;
+          const metalRoughnessSource = usesLighting
+            ? metalRoughnessMapOf(item.material)
+            : null;
           const metalRoughnessBindGroup =
             metalRoughnessSource === null || record.uvBuffer === null
               ? null
@@ -2261,7 +2264,8 @@ export class WebgpuRenderer implements Renderer {
           let useOcclusionMap = false;
           let useEmissiveMap = false;
           let useSpecularMaps = false;
-          if (item.kind === "standard" && record.uvBuffer !== null) {
+          let useClearcoatMaps = false;
+          if (usesLighting && record.uvBuffer !== null) {
             const normalSource = surfaceMapOf(item.material, "normalMap");
             const occlusionSource = surfaceMapOf(item.material, "occlusionMap");
             const emissiveSource = surfaceMapOf(item.material, "emissiveMap");
@@ -2273,9 +2277,23 @@ export class WebgpuRenderer implements Renderer {
               item.material,
               "specularColorMap",
             );
+            const clearcoat = surfaceMapOf(item.material, "clearcoatMap");
+            const clearcoatRoughness = surfaceMapOf(
+              item.material,
+              "clearcoatRoughnessMap",
+            );
+            const clearcoatNormal = surfaceMapOf(
+              item.material,
+              "clearcoatNormalMap",
+            );
+            useClearcoatMaps =
+              clearcoat !== null ||
+              clearcoatRoughness !== null ||
+              clearcoatNormal !== null;
             useSpecularMaps =
               specularIntensity !== null || specularColor !== null;
             if (
+              useClearcoatMaps ||
               useSpecularMaps ||
               normalSource !== null ||
               occlusionSource !== null ||
@@ -2288,6 +2306,10 @@ export class WebgpuRenderer implements Renderer {
               sources.emissive = emissiveSource;
               sources.specularIntensity = specularIntensity;
               sources.specularColor = specularColor;
+              sources.clearcoat = clearcoat;
+              sources.clearcoatRoughness = clearcoatRoughness;
+              sources.clearcoatNormal = clearcoatNormal;
+
               surfaceBindGroup =
                 this.#surfaces?.acquire(
                   textures,
@@ -2382,6 +2404,7 @@ export class WebgpuRenderer implements Renderer {
           request.occlusionMap = useOcclusionMap;
           request.emissiveMap = useEmissiveMap;
           request.specularMaps = useSpecularMaps;
+          request.clearcoatMaps = useClearcoatMaps;
           const uvRows =
             item.kind === "standard" &&
             (useMap ||
@@ -2389,7 +2412,8 @@ export class WebgpuRenderer implements Renderer {
               useNormalMap ||
               useOcclusionMap ||
               useEmissiveMap ||
-              useSpecularMaps)
+              useSpecularMaps ||
+              useClearcoatMaps)
               ? (item.material.textureTransformRows ?? null)
               : null;
           const extended =
@@ -2405,7 +2429,10 @@ export class WebgpuRenderer implements Renderer {
               uvRows[27] === 1 ||
               uvRows[35] === 1 ||
               uvRows[43] === 1 ||
-              uvRows[51] === 1);
+              uvRows[51] === 1 ||
+              uvRows[59] === 1 ||
+              uvRows[67] === 1 ||
+              uvRows[75] === 1);
           request.environment = useEnvironment;
           const morph =
             item.kind === "lit" || item.kind === "standard"
@@ -2439,10 +2466,10 @@ export class WebgpuRenderer implements Renderer {
             if (extended) {
               const start = (block + 1) * UNIFORM_STRIDE_FLOATS;
               // Partial row arrays remain valid for pre-extension callers.
-              this.#uniformStaging.fill(0, start, start + 56);
+              this.#uniformStaging.fill(0, start, start + 80);
               if (uvRows) this.#uniformStaging.set(uvRows, start);
               const color = item.material.specularColor;
-              const factors = start + 56;
+              const factors = start + 80;
               this.#uniformStaging[factors] = color?.[0] ?? 1;
               this.#uniformStaging[factors + 1] = color?.[1] ?? 1;
               this.#uniformStaging[factors + 2] = color?.[2] ?? 1;
@@ -2554,7 +2581,7 @@ export class WebgpuRenderer implements Renderer {
           if (statistics !== null) {
             countDraw(statistics, record.topology, record.count, instances);
           }
-          block += extended ? 2 : 1;
+          block += extended ? 3 : 1;
           continue;
         }
         // By elimination this is the unlit arm: masks, particles, sprites and
@@ -2621,6 +2648,7 @@ export class WebgpuRenderer implements Renderer {
         request.occlusionMap = false;
         request.emissiveMap = false;
         request.specularMaps = false;
+        request.clearcoatMaps = false;
         request.uvTransform = false;
         request.secondaryUv = false;
         request.environment = false;
@@ -3933,6 +3961,7 @@ export class WebgpuRenderer implements Renderer {
     request.occlusionMap = false;
     request.emissiveMap = false;
     request.specularMaps = false;
+    request.clearcoatMaps = false;
     request.uvTransform = false;
     request.secondaryUv = false;
     request.environment = false;
@@ -4053,6 +4082,7 @@ export class WebgpuRenderer implements Renderer {
     request.occlusionMap = false;
     request.emissiveMap = false;
     request.specularMaps = false;
+    request.clearcoatMaps = false;
     request.uvTransform = false;
     request.secondaryUv = false;
     request.environment = false;
@@ -4758,6 +4788,11 @@ export class WebgpuRenderer implements Renderer {
     staging[base + STANDARD_COAT_OFFSET / 4] = material.clearcoat ?? 0;
     staging[base + STANDARD_COAT_OFFSET / 4 + 1] =
       material.clearcoatRoughness ?? 0;
+    staging[base + STANDARD_COAT_OFFSET / 4 + 2] =
+      material.clearcoatNormalScale ?? 1;
+    staging[base + STANDARD_COAT_OFFSET / 4 + 3] = material.clearcoatNormalMap
+      ? 1
+      : 0;
     const surfaceBase = base + STANDARD_SURFACE_OFFSET / 4;
     staging[surfaceBase] = material.metalness;
     staging[surfaceBase + 1] = material.roughness;

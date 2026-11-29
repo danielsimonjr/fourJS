@@ -58,6 +58,7 @@ export interface StandardPipeline {
     dielectricReflectance?: number,
     clearcoat?: number,
     clearcoatRoughness?: number,
+    clearcoatNormalScale?: number,
   ): void;
   /** Selects dielectric strength, tint and authored texture flags. */
   setSpecular?(

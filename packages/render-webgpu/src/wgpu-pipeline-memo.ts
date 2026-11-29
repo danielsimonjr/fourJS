@@ -79,6 +79,7 @@ export interface WgpuPipelineRequest {
   readonly occlusionMap: boolean;
   readonly emissiveMap: boolean;
   readonly specularMaps: boolean;
+  readonly clearcoatMaps: boolean;
   readonly uvTransform?: boolean;
   readonly secondaryUv?: boolean;
   readonly environment?: boolean;
@@ -116,6 +117,7 @@ export class WgpuPipelineMemo {
   #occlusionMap = false;
   #emissiveMap = false;
   #specularMaps = false;
+  #clearcoatMaps = false;
   #uvTransform = false;
   #secondaryUv = false;
   #environment = false;
@@ -183,6 +185,7 @@ export class WgpuPipelineMemo {
       this.#occlusionMap === request.occlusionMap &&
       this.#emissiveMap === request.emissiveMap &&
       this.#specularMaps === request.specularMaps &&
+      this.#clearcoatMaps === request.clearcoatMaps &&
       this.#secondaryUv === (request.secondaryUv === true) &&
       this.#uvTransform === (request.uvTransform === true) &&
       this.#environment === (request.environment === true) &&
@@ -224,6 +227,7 @@ export class WgpuPipelineMemo {
       ...(request.occlusionMap ? { occlusionMap: true } : {}),
       ...(request.emissiveMap ? { emissiveMap: true } : {}),
       ...(request.specularMaps ? { specularMaps: true } : {}),
+      ...(request.clearcoatMaps ? { clearcoatMaps: true } : {}),
       ...(request.secondaryUv ? { secondaryUv: true } : {}),
       ...(request.uvTransform ? { uvTransform: true } : {}),
       ...(request.environment ? { environment: true } : {}),
@@ -252,6 +256,7 @@ export class WgpuPipelineMemo {
     this.#occlusionMap = request.occlusionMap;
     this.#emissiveMap = request.emissiveMap;
     this.#specularMaps = request.specularMaps;
+    this.#clearcoatMaps = request.clearcoatMaps;
     this.#uvTransform = request.uvTransform === true;
     this.#secondaryUv = request.secondaryUv === true;
     this.#environment = request.environment === true;
@@ -294,6 +299,7 @@ export interface MutableWgpuPipelineRequest {
   occlusionMap: boolean;
   emissiveMap: boolean;
   specularMaps: boolean;
+  clearcoatMaps: boolean;
   uvTransform: boolean;
   secondaryUv: boolean;
   environment: boolean;
@@ -323,6 +329,7 @@ export function createPipelineRequest(): MutableWgpuPipelineRequest {
     occlusionMap: false,
     emissiveMap: false,
     specularMaps: false,
+    clearcoatMaps: false,
     uvTransform: false,
     secondaryUv: false,
     environment: false,

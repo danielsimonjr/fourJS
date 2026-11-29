@@ -13,6 +13,7 @@ Implements the MVP tier of §57–60 in [`docs/SPECIFICATION.md`](../../docs/SPE
   A standard material with `alphaCutoff` discards fragments whose base alpha falls below the threshold. Base alpha includes the base colour, opacity, base-colour texture and enabled vertex alpha. With `vertexColors: true`, the standard surface multiplies its base RGBA by the interpolated geometry colours. Colourless primitives retain their base colour. Surviving fragments are opaque. The same coverage applies to picking and shadow casters.
 
 - **`StandardMaterial`** (§59, 2026-08-08) — glTF-compatible metallic-roughness: `baseColor`, `metalness`, `roughness`, `emissive`, and the `map` / `metalRoughnessMap` / `emissiveMap` / `normalMap` / `occlusionMap` slots. On WebGL 2 it draws behind `registerStandardPipeline()`; without that call the renderer **skips** those draws and says so (§59).
+  The dielectric clearcoat layer accepts linear `clearcoatMap` (red strength), `clearcoatRoughnessMap` (green roughness), and `clearcoatNormalMap` (tangent-space RGB). Each slot has independent UV selection and transforms. `clearcoatNormalScale` scales the tangent-space XY components.
 - **`StencilState`** (§57, 2026-08-21) — the per-material stencil packet, with `MAX_STENCIL_VALUE`.
 - **The node-material shader system** (§60, RFC 0001, 2026-08-28) — `ShaderGraphBuilder` / `ShaderExpression` / `ShaderFunction` / `ShaderOperatorRegistry` build the IR, `analyzeShaderGraph` + `freezeShaderGraph` + `forEachShaderNodeReference` validate and walk it, `NodeMaterialBuilder` compiles it into a `NodeMaterial`, and `ShaderVariantSet` + `createShaderSourceMap` carry the variants. Bounds are `MAX_SHADER_GRAPH_NODES` / `MAX_SHADER_GRAPH_TEXTURES`; the emitters register from the backends (`registerNodeMaterialPipeline()`, `registerWebgpuNodeMaterialPipeline()`).
 - **`liveMaterialCount`** (§83) — the material half of the resource-accounting pair.
@@ -21,7 +22,7 @@ _Corrected 2026-09-19 (dogfood cycle 9): this section listed only `UnlitMaterial
 
 ## Staged / not yet implemented
 
-- `PhysicalMaterial` and §59's physical extensions (clearcoat, transmission, sheen). `ShaderMaterial` is permanently unshipped (spec rev 1.11).
+- `PhysicalMaterial` and §59's physical extensions (transmission, sheen). `ShaderMaterial` is permanently unshipped (spec rev 1.11).
 - §55 texture frame regions — sprites currently map whole textures; the paints/fills/strokes model of §58.
 
 Unit tests are colocated in `tests/` per §92.
