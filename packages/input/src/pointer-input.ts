@@ -299,6 +299,12 @@ function createPointerState(): PointerState {
   };
 }
 
+/**
+ * The pointer event source (§72). It converts platform pointer events to
+ * normalized device coordinates, picks the target node (§71), makes `click` and
+ * `pointerenter` and `pointerleave` events, and dispatches them through the
+ * scene graph in the three §72 phases. Call `dispose` to remove the listeners.
+ */
 export class PointerInput {
   /**
    * The camera pointer positions are resolved through. Assignable: swapping the

@@ -37,6 +37,13 @@ interface RawExports {
   readonly decode: (pointer: number, length: number, info: number) => number;
 }
 
+/**
+ * The description of one raw image codec (WebP or AVIF) for {@link
+ * createBoundedRawDecoder}. `label` names the codec in error messages. `loader`
+ * and `pin` name the Wasm loader and its pinned build. `probe` reads the image
+ * size from the header, so the decoder can check the size ceiling before it
+ * decodes.
+ */
 export interface RawCodecSpec {
   readonly label: string;
   readonly loader: string;

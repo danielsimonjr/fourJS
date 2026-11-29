@@ -51,6 +51,13 @@ interface QueuedEvent {
   readonly event: unknown;
 }
 
+/**
+ * A typed event emitter (§6b). `EventMap` maps each event type to its payload.
+ * Listeners run in registration order. A listener that changes the listener list
+ * during a dispatch takes effect from the next dispatch. An event that is
+ * emitted during its own dispatch waits until that dispatch ends. The module
+ * header states the four rules.
+ */
 export class EventEmitter<EventMap> {
   /** Registration-ordered listener records, keyed by event type. */
   readonly #listeners = new Map<PropertyKey, ListenerRecord[]>();

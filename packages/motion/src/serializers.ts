@@ -157,6 +157,11 @@ function readNumber(value: JsonValue | undefined, fallback: number): number {
  */
 export const MOTION_COMPONENT_SERIALIZER: ComponentSerializerShape<MotionComponent> =
   {
+    /**
+     * Writes the velocities, accelerations and damping of a {@link
+     * MotionComponent} as a JSON record. The speed limits are written only when
+     * they are set.
+     */
     serialize(component: MotionComponent): JsonValue {
       const payload: Record<string, JsonValue> = {
         linearVelocity: vectorJson(component.linearVelocity),
@@ -175,6 +180,12 @@ export const MOTION_COMPONENT_SERIALIZER: ComponentSerializerShape<MotionCompone
       return payload;
     },
 
+    /**
+     * Builds a {@link MotionComponent} from a JSON record. A field that is
+     * missing or has the wrong type takes its default. A payload that is not a
+     * record gives a component with every default. A speed limit stays unset
+     * when its key is missing.
+     */
     deserialize(data: JsonValue): MotionComponent {
       const record =
         typeof data === "object" && data !== null && !Array.isArray(data)
@@ -255,10 +266,15 @@ export const MOTION_COMPONENT_SERIALIZER: ComponentSerializerShape<MotionCompone
  */
 export const KINEMATIC_CONTROLLER_SERIALIZER: ComponentSerializerShape<KinematicController> =
   {
+    /**
+     * Writes an empty JSON record. A {@link KinematicController} holds no
+     * state.
+     */
     serialize(): JsonValue {
       return {};
     },
 
+    /** Builds a new {@link KinematicController}. The payload is ignored. */
     deserialize(): KinematicController {
       return new KinematicController();
     },
@@ -315,6 +331,11 @@ function targetJson(target: RigTarget | null): JsonValue | undefined {
  * rather than scene content, so they are not carried and restore to zero.
  */
 export const ORBIT_RIG_SERIALIZER: ComponentSerializerShape<OrbitRig> = {
+  /**
+   * Writes the angles, the distance limits and the target reference of an
+   * {@link OrbitRig} as a JSON record. The maximum distance is written only
+   * when it is finite. The target is written only when it is set.
+   */
   serialize(component: OrbitRig): JsonValue {
     const payload: Record<string, JsonValue> = {
       yaw: component.yaw,
@@ -334,6 +355,12 @@ export const ORBIT_RIG_SERIALIZER: ComponentSerializerShape<OrbitRig> = {
     return payload;
   },
 
+  /**
+   * Builds a {@link OrbitRig} from a JSON record. A field that is missing or
+   * has the wrong type takes its default. A payload that is not a record gives
+   * a component with every default. A missing maximum distance means no limit.
+   * A missing target leaves the rig without a target.
+   */
   deserialize(data: JsonValue): OrbitRig {
     const record = readRecord(data);
     const rig = new OrbitRig({
@@ -367,6 +394,11 @@ export const ORBIT_RIG_SERIALIZER: ComponentSerializerShape<OrbitRig> = {
  * from wherever the node was saved, which is the same thing a fresh rig does.
  */
 export const FOLLOW_RIG_SERIALIZER: ComponentSerializerShape<FollowRig> = {
+  /**
+   * Writes the offset, the frame, the spring and the target reference of a
+   * {@link FollowRig} as a JSON record. The spring and the target are written
+   * only when they are set.
+   */
   serialize(component: FollowRig): JsonValue {
     const payload: Record<string, JsonValue> = {
       offset: vectorJson(component.offset),
@@ -383,6 +415,12 @@ export const FOLLOW_RIG_SERIALIZER: ComponentSerializerShape<FollowRig> = {
     return payload;
   },
 
+  /**
+   * Builds a {@link FollowRig} from a JSON record. A field that is missing or
+   * has the wrong type takes its default. A payload that is not a record gives
+   * a component with every default. A missing spring leaves the rig without
+   * smoothing. An unknown frame name gives the `world` frame.
+   */
   deserialize(data: JsonValue): FollowRig {
     const record = readRecord(data);
     const spring = readRecord(record.spring ?? null);
@@ -419,6 +457,11 @@ export const FOLLOW_RIG_SERIALIZER: ComponentSerializerShape<FollowRig> = {
  */
 export const LOOK_AT_CONSTRAINT_SERIALIZER: ComponentSerializerShape<LookAtConstraint> =
   {
+    /**
+     * Writes the up vector, the turn-rate limit and the target reference of a
+     * {@link LookAtConstraint} as a JSON record. The limit and the target are
+     * written only when they are set.
+     */
     serialize(component: LookAtConstraint): JsonValue {
       const payload: Record<string, JsonValue> = {
         up: vectorJson(component.up),
@@ -433,6 +476,12 @@ export const LOOK_AT_CONSTRAINT_SERIALIZER: ComponentSerializerShape<LookAtConst
       return payload;
     },
 
+    /**
+     * Builds a {@link LookAtConstraint} from a JSON record. A field that is
+     * missing or has the wrong type takes its default. A payload that is not a
+     * record gives a component with every default. A missing turn-rate limit
+     * means no limit.
+     */
     deserialize(data: JsonValue): LookAtConstraint {
       const record = readRecord(data);
       const constraint = new LookAtConstraint({
@@ -477,6 +526,11 @@ export const LOOK_AT_CONSTRAINT_SERIALIZER: ComponentSerializerShape<LookAtConst
  */
 export const CHARACTER_CONTROLLER_SERIALIZER: ComponentSerializerShape<CharacterController> =
   {
+    /**
+     * Writes the yaw, the speeds, the gravity, the ground height and the
+     * vertical state of a {@link CharacterController} as a JSON record. The
+     * fall-speed limit is written only when it is finite.
+     */
     serialize(component: CharacterController): JsonValue {
       const payload: Record<string, JsonValue> = {
         yaw: component.yaw,
@@ -493,6 +547,13 @@ export const CHARACTER_CONTROLLER_SERIALIZER: ComponentSerializerShape<Character
       return payload;
     },
 
+    /**
+     * Builds a {@link CharacterController} from a JSON record. A field that is
+     * missing or has the wrong type takes its default. A payload that is not a
+     * record gives a component with every default. A missing fall-speed limit
+     * means no limit. The character is grounded only when the record says
+     * `true`.
+     */
     deserialize(data: JsonValue): CharacterController {
       const record = readRecord(data);
       return new CharacterController({
@@ -526,6 +587,10 @@ export const CHARACTER_CONTROLLER_SERIALIZER: ComponentSerializerShape<Character
  */
 export const FIRST_PERSON_LOOK_SERIALIZER: ComponentSerializerShape<FirstPersonLook> =
   {
+    /**
+     * Writes the pitch and the two pitch limits of a {@link FirstPersonLook} as
+     * a JSON record. The limits are written because the constructor needs them.
+     */
     serialize(component: FirstPersonLook): JsonValue {
       return {
         pitch: component.pitch,
@@ -534,6 +599,11 @@ export const FIRST_PERSON_LOOK_SERIALIZER: ComponentSerializerShape<FirstPersonL
       };
     },
 
+    /**
+     * Builds a {@link FirstPersonLook} from a JSON record. A field that is
+     * missing or has the wrong type takes its default. A payload that is not a
+     * record gives a component with every default.
+     */
     deserialize(data: JsonValue): FirstPersonLook {
       const record = readRecord(data);
       return new FirstPersonLook({
@@ -570,6 +640,11 @@ export const FIRST_PERSON_LOOK_SERIALIZER: ComponentSerializerShape<FirstPersonL
  * position to restore.
  */
 export const CAMERA_SHAKE_SERIALIZER: ComponentSerializerShape<CameraShake> = {
+  /**
+   * Writes the amplitude, the frequency, the seed and the trauma state of a
+   * {@link CameraShake} as a JSON record. The rotation amplitude is written
+   * only when it is not zero.
+   */
   serialize(component: CameraShake): JsonValue {
     const payload: Record<string, JsonValue> = {
       amplitude: vectorJson(component.amplitude),
@@ -585,6 +660,12 @@ export const CAMERA_SHAKE_SERIALIZER: ComponentSerializerShape<CameraShake> = {
     return payload;
   },
 
+  /**
+   * Builds a {@link CameraShake} from a JSON record. A field that is missing or
+   * has the wrong type takes its default. A payload that is not a record gives
+   * a component with every default. A missing amplitude gives the unit vector.
+   * A missing rotation amplitude gives no rotational shake.
+   */
   deserialize(data: JsonValue): CameraShake {
     const record = readRecord(data);
     return new CameraShake({

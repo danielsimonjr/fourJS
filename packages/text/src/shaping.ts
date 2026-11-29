@@ -1,6 +1,14 @@
 /** Optional §56 shaping seam. Positions use 1000 units/em; clusters use UTF-16 indices. */
 import { FourError, type Disposable } from "@fourjs/core";
+/**
+ * The writing direction of a run. The engines in this package support only
+ * `ltr` and `rtl`.
+ */
 export type ShapingDirection = "ltr" | "rtl" | "ttb" | "btt";
+/**
+ * One shaped glyph. The advance and offset values use 1000 units per em.
+ * `cluster` is a UTF-16 index into the source text.
+ */
 export interface ShapedGlyph {
   readonly glyphId: number;
   readonly cluster: number;
@@ -9,12 +17,18 @@ export interface ShapedGlyph {
   readonly offsetX: number;
   readonly offsetY: number;
 }
+/** One run of shaped glyphs with one script and one direction. */
 export interface ShapedRun {
   /** Logical order; layout places RTL runs from their right edge. */
   readonly glyphs: readonly ShapedGlyph[];
   readonly script: string;
   readonly direction: ShapingDirection;
 }
+/**
+ * The input of {@link ShapingEngine.shape}. `fontId` names a font that
+ * `addFont` returned. An optional field that is missing lets the engine choose
+ * a value.
+ */
 export interface ShapeQuery {
   readonly text: string;
   readonly fontId: string;
@@ -23,6 +37,11 @@ export interface ShapeQuery {
   readonly direction?: ShapingDirection;
   readonly features?: Readonly<Record<string, number>>;
 }
+/**
+ * The interface of a text shaping engine (§56). `addFont` registers font bytes
+ * and returns a font id. `shape` turns text into glyph runs. `removeFont`
+ * forgets a font.
+ */
 export interface ShapingEngine extends Disposable {
   readonly name: string;
   readonly version: string;
@@ -43,6 +62,11 @@ export function validateFontBytes(
       context: { byteLength: bytes.byteLength, maximumFontBytes },
     });
 }
+/**
+ * Throws when `direction` is not supported. The vertical directions `ttb` and
+ * `btt` throw `FourError` `NOT_IMPLEMENTED`. Any other value that is not `ltr`
+ * or `rtl` throws `RangeError`. A missing `direction` means `ltr`.
+ */
 export function validateShapingDirection(
   direction: ShapingDirection = "ltr",
 ): void {

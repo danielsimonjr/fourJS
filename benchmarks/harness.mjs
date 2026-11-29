@@ -231,8 +231,8 @@ export function summarize(durations) {
  * @param summary a {@link summarize} result
  * @param unit singular name of one iteration — `"Step"`, `"Batch"`, `"Pass"`
  * @param digits decimals to keep (default 4, the particle script's precedent)
+ * @returns the statistics as numbers, with the keys `<stat>MsPer<unit>`; the keys are built dynamically
  */
-/** @returns {Record<string, number>} keys are `<stat><unit>`, built dynamically */
 export function summaryFields(summary, unit, digits = 4) {
   return {
     [`meanMsPer${unit}`]: round(summary.meanMs, digits),

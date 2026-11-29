@@ -8,10 +8,18 @@ export const COORDINATE_ENVELOPE = 1e5;
 export const UNSTABLE_SCALE_RATIO = 1e4;
 export const NEAR_ZERO_SCALE = 1e-6;
 
+/**
+ * Switch for one check of the validation catalogue. A check runs unless
+ * `enabled` is `false`.
+ */
 export interface ValidationCheckOptions {
   readonly enabled?: boolean;
 }
 
+/**
+ * The switches of the checks in the §85 validation catalogue. A missing field
+ * leaves the check at its default.
+ */
 export interface ValidationCatalogueOptions {
   readonly finite?: ValidationCheckOptions;
   readonly coordinateEnvelope?: ValidationCheckOptions;
@@ -22,12 +30,21 @@ export interface ValidationCatalogueOptions {
   readonly versionMismatch?: ValidationCheckOptions;
 }
 
+/**
+ * The node shape that the scene checks need: an id and the links to the parent
+ * and the children. The shape is structural, so this package does not import
+ * `@fourjs/scene`.
+ */
 export interface ValidationNodeLike {
   readonly id: string;
   readonly parent: ValidationNodeLike | null;
   readonly children: readonly ValidationNodeLike[];
 }
 
+/**
+ * The transform shape that the scene checks need: a position and a scale. The
+ * shape is structural, so this package does not import `@fourjs/math`.
+ */
 export interface ValidationTransformLike {
   readonly position: {
     readonly x: number;
@@ -49,6 +66,13 @@ function checkEnabled(
   return options?.enabled ?? defaultEnabled;
 }
 
+/**
+ * Warns when `position` is more than {@link COORDINATE_ENVELOPE} units from the
+ * origin on any axis (§41, §85). A 32-bit float loses precision at that range.
+ * `context` names the object in the message.
+ * Returns `true` when this call wrote the warning. Returns `false` in a
+ * production build or when the same warning was written before.
+ */
 export function warnCoordinateEnvelope(
   position: { readonly x: number; readonly y: number; readonly z: number },
   context: string,
@@ -70,6 +94,12 @@ export function warnCoordinateEnvelope(
   );
 }
 
+/**
+ * Warns when one scale component is exactly 0 (§85). The world matrix is then
+ * singular and the inverse fails. `context` names the object in the message.
+ * Returns `true` when this call wrote the warning. Returns `false` in a
+ * production build or when the same warning was written before.
+ */
 export function warnSingularScale(
   scale: { readonly x: number; readonly y: number; readonly z: number },
   context: string,
@@ -85,6 +115,13 @@ export function warnSingularScale(
   );
 }
 
+/**
+ * Warns when the largest scale component is more than {@link
+ * UNSTABLE_SCALE_RATIO} times the smallest, or when the smallest is below
+ * {@link NEAR_ZERO_SCALE} (§85). A zero component is the job of {@link
+ * warnSingularScale}. `context` names the object in the message.
+ * Returns `true` when this call wrote a warning.
+ */
 export function warnUnstableScale(
   scale: { readonly x: number; readonly y: number; readonly z: number },
   context: string,
@@ -116,6 +153,11 @@ export function warnUnstableScale(
   return false;
 }
 
+/**
+ * Throws `FourError` `INVALID_APPLICATION_STATE` when `value` is not a finite
+ * number (§85). `field` names the value in the message. The check does nothing
+ * in a production build or when `options.enabled` is `false`.
+ */
 export function assertFinite(
   value: number,
   field: string,
@@ -203,6 +245,12 @@ export function warnVersionMismatch(
   );
 }
 
+/**
+ * Throws `FourError` `INVALID_SCENE_GRAPH` when `candidate` cannot become a
+ * child of `node` (§85). Two cases fail: `candidate` is `node`, and `candidate`
+ * is an ancestor of `node`. The check does nothing in a production build or
+ * when `options.enabled` is `false`.
+ */
 export function assertNoSceneGraphCycle(
   node: ValidationNodeLike,
   candidate: ValidationNodeLike,
@@ -228,6 +276,11 @@ export function assertNoSceneGraphCycle(
   }
 }
 
+/**
+ * Runs the finite, coordinate envelope, singular scale and unstable scale
+ * checks on one node (§85). Returns the number of warnings that this call
+ * wrote, or 0 in a production build. A non-finite value throws.
+ */
 export function validateSceneNode(
   node: ValidationNodeLike & { readonly transform: ValidationTransformLike },
   options: ValidationCatalogueOptions = {},
@@ -261,6 +314,13 @@ export function validateSceneNode(
   return warnings;
 }
 
+/**
+ * Runs {@link validateSceneNode} on `root` and on every descendant (§85).
+ * Returns the total number of warnings. A node that the walk meets twice is a
+ * cycle: the walk throws `FourError` `INVALID_SCENE_GRAPH` unless
+ * `options.sceneGraphCycle` turns the check off. Returns 0 in a production
+ * build.
+ */
 export function validateSceneSubtree(
   root: ValidationNodeLike & { readonly transform: ValidationTransformLike },
   options: ValidationCatalogueOptions = {},

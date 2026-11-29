@@ -81,15 +81,6 @@ function refuse(message: string, context: Record<string, unknown>): FourError {
   return new FourError("ASSET_LOAD_FAILED", message, { context });
 }
 
-/**
- * Validates a parsed JSON document as an {@link AssetManifest} (§79, §96).
- *
- * @param document - The parsed document, e.g. from `jsonLoader`.
- * @param source - A label used in failure messages (a URL, typically).
- * @returns The same object, typed.
- * @throws FourError `ASSET_LOAD_FAILED` if it is not an object of
- *   `{ url: string, hash?: string }` rows.
- */
 /** Options for {@link parseAssetManifest} (2026-09-11). */
 export interface ManifestParseOptions {
   /**
@@ -108,6 +99,19 @@ function namesAnotherOrigin(url: string): boolean {
   return /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(url) || url.startsWith("//");
 }
 
+/**
+ * Validates a parsed JSON document as an {@link AssetManifest} (§79, §96).
+ *
+ * @param document - The parsed document, e.g. from `jsonLoader`.
+ * @param source - A label used in failure messages (a URL, typically).
+ * @param options - Set `allowCrossOriginUrls` to accept a URL that names another
+ *   origin.
+ * @returns A copy of the manifest with no prototype, so a key such as
+ *   `constructor` is an ordinary entry.
+ * @throws FourError `ASSET_LOAD_FAILED` if it is not an object of
+ *   `{ url: string, hash?: string }` rows, or if a URL names another origin and
+ *   `allowCrossOriginUrls` is not set.
+ */
 export function parseAssetManifest(
   document: unknown,
   source = "manifest",
@@ -171,6 +175,10 @@ export function parseAssetManifest(
  */
 export const manifestLoader: AssetLoader<AssetManifest> = {
   name: "manifest",
+  /**
+   * Reads the body of `response` as JSON and validates it with {@link
+   * parseAssetManifest}. `url` names the manifest in error messages.
+   */
   async load(response, url): Promise<AssetManifest> {
     return parseAssetManifest(await response.json(), url);
   },

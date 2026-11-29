@@ -21,6 +21,8 @@
  * consumer downstream can assign keys without a guard.
  */
 
+import { FourError } from "./errors.js";
+
 /**
  * A value `JSON.stringify` can represent losslessly.
  *
@@ -30,8 +32,6 @@
  * `NaN`) is not representable, and it is better to say so in the type than to
  * discover it as a silent `null` after a reload.
  */
-import { FourError } from "./errors.js";
-
 export type JsonValue =
   | null
   | boolean

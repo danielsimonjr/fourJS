@@ -16,6 +16,11 @@ import {
   resolveWorldTransforms,
 } from "@fourjs/scene";
 
+/**
+ * The result of one probe render of the Canvas 2D example. `dataUrl` is the
+ * drawn canvas as a PNG data URL. `litPixels` counts the pixels that are not
+ * clear. `drawCalls` and `triangles` come from the renderer statistics.
+ */
 export interface CanvasProbe {
   readonly dataUrl: string;
   readonly litPixels: number;

@@ -155,15 +155,28 @@ export interface ValueAdapter<T> {
 export const numberAdapter: ValueAdapter<number> = {
   kind: "number",
   mutatesInPlace: false,
+  /** Returns `value`. A number has no identity, so no copy is needed. */
   clone(value: number): number {
     return value;
   },
+  /**
+   * Returns `source`. A number has no storage to write through, so there is no
+   * `target` parameter.
+   */
   copy(source: number): number {
     return source;
   },
+  /**
+   * Returns `a + (b - a) * t`. `t` is not clamped, so a value outside `[0, 1]`
+   * extrapolates.
+   */
   lerp(a: number, b: number, t: number): number {
     return a + (b - a) * t;
   },
+  /**
+   * Returns `a + b * weight`. The layered-animation form: `b` is a delta that
+   * scales by `weight`.
+   */
   add(a: number, b: number, weight: number): number {
     return a + b * weight;
   },
@@ -173,15 +186,25 @@ export const numberAdapter: ValueAdapter<number> = {
 export const vector2Adapter: ValueAdapter<Vector2> = {
   kind: "vector2",
   mutatesInPlace: true,
+  /** Returns a new `Vector2` with the components of `value`. */
   clone(value: Vector2): Vector2 {
     return value.clone();
   },
+  /** Copies `source` into `target` and returns `target`. */
   copy(source: Vector2, target: Vector2): Vector2 {
     return target.copy(source);
   },
+  /**
+   * Writes the blend from `a` to `b` at `t` into `out` and returns `out`. `out`
+   * can alias `a`. `out` must not alias `b`. `t` is not clamped.
+   */
   lerp(a: Vector2, b: Vector2, t: number, out: Vector2): Vector2 {
     return out.copy(a).lerp(b, t);
   },
+  /**
+   * Writes `a + b * weight` into `out` and returns `out`. Each component adds
+   * on its own. `out` can alias `a`.
+   */
   add(a: Vector2, b: Vector2, weight: number, out: Vector2): Vector2 {
     return out.set(a.x + b.x * weight, a.y + b.y * weight);
   },
@@ -191,15 +214,25 @@ export const vector2Adapter: ValueAdapter<Vector2> = {
 export const vector3Adapter: ValueAdapter<Vector3> = {
   kind: "vector3",
   mutatesInPlace: true,
+  /** Returns a new `Vector3` with the components of `value`. */
   clone(value: Vector3): Vector3 {
     return value.clone();
   },
+  /** Copies `source` into `target` and returns `target`. */
   copy(source: Vector3, target: Vector3): Vector3 {
     return target.copy(source);
   },
+  /**
+   * Writes the blend from `a` to `b` at `t` into `out` and returns `out`. `out`
+   * can alias `a`. `out` must not alias `b`. `t` is not clamped.
+   */
   lerp(a: Vector3, b: Vector3, t: number, out: Vector3): Vector3 {
     return out.copy(a).lerp(b, t);
   },
+  /**
+   * Writes `a + b * weight` into `out` and returns `out`. Each component adds
+   * on its own. `out` can alias `a`.
+   */
   add(a: Vector3, b: Vector3, weight: number, out: Vector3): Vector3 {
     return out.set(a.x + b.x * weight, a.y + b.y * weight, a.z + b.z * weight);
   },
@@ -209,15 +242,25 @@ export const vector3Adapter: ValueAdapter<Vector3> = {
 export const vector4Adapter: ValueAdapter<Vector4> = {
   kind: "vector4",
   mutatesInPlace: true,
+  /** Returns a new `Vector4` with the components of `value`. */
   clone(value: Vector4): Vector4 {
     return value.clone();
   },
+  /** Copies `source` into `target` and returns `target`. */
   copy(source: Vector4, target: Vector4): Vector4 {
     return target.copy(source);
   },
+  /**
+   * Writes the blend from `a` to `b` at `t` into `out` and returns `out`. `out`
+   * can alias `a`. `out` must not alias `b`. `t` is not clamped.
+   */
   lerp(a: Vector4, b: Vector4, t: number, out: Vector4): Vector4 {
     return out.copy(a).lerp(b, t);
   },
+  /**
+   * Writes `a + b * weight` into `out` and returns `out`. Each component adds
+   * on its own. `out` can alias `a`.
+   */
   add(a: Vector4, b: Vector4, weight: number, out: Vector4): Vector4 {
     return out.set(
       a.x + b.x * weight,
@@ -247,15 +290,26 @@ const quaternionAddDelta = new Quaternion();
 export const quaternionAdapter: ValueAdapter<Quaternion> = {
   kind: "quaternion",
   mutatesInPlace: true,
+  /** Returns a new `Quaternion` with the components of `value`. */
   clone(value: Quaternion): Quaternion {
     return value.clone();
   },
+  /** Copies `source` into `target` and returns `target`. */
   copy(source: Quaternion, target: Quaternion): Quaternion {
     return target.copy(source);
   },
+  /**
+   * Writes the shortest-arc spherical blend from `a` to `b` at `t` into `out`
+   * and returns `out`. `out` can alias `a`. `out` must not alias `b`.
+   */
   lerp(a: Quaternion, b: Quaternion, t: number, out: Quaternion): Quaternion {
     return out.copy(a).slerp(b, t);
   },
+  /**
+   * Composes the delta `b` onto `a` and writes the result into `out`. The delta
+   * is `slerp(identity, b, weight)`, so `weight` 0 returns `a` and `weight` 1
+   * applies all of `b`. `out` can alias `a`.
+   */
   add(
     a: Quaternion,
     b: Quaternion,
@@ -281,9 +335,11 @@ export const quaternionAdapter: ValueAdapter<Quaternion> = {
 export const colorAdapter: ValueAdapter<ColorRGBA> = {
   kind: "color",
   mutatesInPlace: true,
+  /** Returns a new RGBA tuple with the four components of `value`. */
   clone(value: ColorRGBA): ColorRGBA {
     return [value[0], value[1], value[2], value[3]];
   },
+  /** Copies the four components of `source` into `target` and returns `target`. */
   copy(source: ColorRGBA, target: ColorRGBA): ColorRGBA {
     target[0] = source[0];
     target[1] = source[1];
@@ -291,6 +347,10 @@ export const colorAdapter: ValueAdapter<ColorRGBA> = {
     target[3] = source[3];
     return target;
   },
+  /**
+   * Writes the component-wise blend from `a` to `b` at `t` into `out` and
+   * returns `out`. The blend does not clamp. `out` can alias either endpoint.
+   */
   lerp(a: ColorRGBA, b: ColorRGBA, t: number, out: ColorRGBA): ColorRGBA {
     out[0] = a[0] + (b[0] - a[0]) * t;
     out[1] = a[1] + (b[1] - a[1]) * t;
@@ -298,6 +358,10 @@ export const colorAdapter: ValueAdapter<ColorRGBA> = {
     out[3] = a[3] + (b[3] - a[3]) * t;
     return out;
   },
+  /**
+   * Writes `a + b * weight` for each component into `out` and returns `out`.
+   * The sum does not clamp. `out` can alias either input.
+   */
   add(a: ColorRGBA, b: ColorRGBA, weight: number, out: ColorRGBA): ColorRGBA {
     out[0] = a[0] + b[0] * weight;
     out[1] = a[1] + b[1] * weight;
@@ -327,15 +391,22 @@ function stepLerp<T>(a: T, b: T, t: number): T {
 export const booleanAdapter: ValueAdapter<boolean> = {
   kind: "boolean",
   mutatesInPlace: false,
+  /** Returns `value`. A boolean has no identity, so no copy is needed. */
   clone(value: boolean): boolean {
     return value;
   },
+  /** Returns `source`. A boolean has no storage to write through. */
   copy(source: boolean): boolean {
     return source;
   },
+  /**
+   * Returns `a` while `t` is less than 1 and `b` from `t` equal to 1. A boolean
+   * cannot blend.
+   */
   lerp(a: boolean, b: boolean, t: number): boolean {
     return stepLerp(a, b, t);
   },
+  /** Returns `a`. A boolean cannot add, so `b` and `weight` have no effect. */
   add(a: boolean): boolean {
     return a;
   },
@@ -359,15 +430,28 @@ export const booleanAdapter: ValueAdapter<boolean> = {
 export const discreteAdapter: ValueAdapter<unknown> = {
   kind: "discrete",
   mutatesInPlace: false,
+  /** Returns `value` by reference. A discrete payload has no generic deep copy. */
   clone(value: unknown): unknown {
     return value;
   },
+  /**
+   * Returns `source` by reference. The binding assigns the property instead of
+   * writing through the old value.
+   */
   copy(source: unknown): unknown {
     return source;
   },
+  /**
+   * Returns `a` while `t` is less than 1 and `b` from `t` equal to 1. The value
+   * never blends.
+   */
   lerp(a: unknown, b: unknown, t: number): unknown {
     return stepLerp(a, b, t);
   },
+  /**
+   * Returns `a`. A discrete value cannot add, so `b` and `weight` have no
+   * effect.
+   */
   add(a: unknown): unknown {
     return a;
   },

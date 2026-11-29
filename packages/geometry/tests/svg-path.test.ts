@@ -771,7 +771,7 @@ describe("hostile input is total (§96)", { timeout: 30_000 }, () => {
   it("never hangs, never throws anything undocumented, on random text", () => {
     const random = new SeededRandom(0x5f6c2a11);
     const alphabet =
-      "MmLlHhVvCcSsQqTtAaZz0123456789.,+-eE \t\n\r\f()[]{}<>/*%$#@! ÿ";
+      "MmLlHhVvCcSsQqTtAaZz0123456789.,+-eE \t\n\r\f()[]{}<>/*%$#@!\u0000ÿ";
     const outcomes = new Map<string, number>();
     for (let trial = 0; trial < 20_000; trial += 1) {
       const length = 1 + Math.floor(random.nextFloat01() * 24);

@@ -896,6 +896,13 @@ function assertResolution(resolution: number): void {
   }
 }
 
+/**
+ * The composition root of one application (§10, §45). It owns the default
+ * scene, the scheduler and the renderer link. It emits `fixedUpdate`, `update`
+ * and `render` through the {@link EventEmitter} contract. The host drives the
+ * loop: call `initialize`, then `start`, then {@link Application.step} with the
+ * elapsed real time of each frame.
+ */
 export class Application extends EventEmitter<ApplicationEventMap> {
   /**
    * The default scene (§45). Constructed and owned by the application; the
