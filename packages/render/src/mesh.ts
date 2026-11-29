@@ -212,7 +212,7 @@ export class Mesh<M extends Material = SurfaceMaterial> extends Renderable<M> {
     }
     const deformation = (this.#cpuSkinning ??= new CpuSkinning(source));
     skeleton.update(this, worldOf);
-    return deformation.update(skeleton.jointMatrices);
+    return deformation.update(skeleton.jointMatrices, this.morphTargetWeights);
   }
 
   override set geometry(value: BufferGeometry) {

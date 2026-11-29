@@ -14,7 +14,7 @@ import {
   GltfAsset,
 } from "@fourjs/assets";
 import { AnimationMixer } from "@fourjs/animation";
-import { isFourError, resetDevWarnings } from "@fourjs/core";
+import { resetDevWarnings } from "@fourjs/core";
 import { StandardMaterial } from "@fourjs/materials";
 import { Mesh } from "@fourjs/render";
 import {
@@ -299,7 +299,8 @@ describe("instantiateGltf: §78's sharing sentence", () => {
     const firstMesh = first.nodes[0] as Mesh<StandardMaterial>;
     const secondMesh = second.nodes[0] as Mesh<StandardMaterial>;
     // Immutable content is shared (one WeakMap entry per asset)…
-    expect(firstMesh.geometry).toBe(secondMesh.geometry);
+    expect(firstMesh.bindGeometry).toBe(secondMesh.bindGeometry);
+    expect(firstMesh.geometry).not.toBe(secondMesh.geometry);
     expect(first.animations[0]).toBe(second.animations[0]);
     // …while transforms and materials are per-instance.
     expect(firstMesh.material).not.toBe(secondMesh.material);
@@ -520,7 +521,56 @@ describe("instantiateGltf: skins (§54)", () => {
     expect(elbow.children[0]).toBeInstanceOf(Mesh);
   });
 
-  it("propagates the landed §62 joint-ceiling refusal for a 49-bone skin", async () => {
+  it("applies animated morph displacements in bind space before the elbow rotates", async () => {
+    const asset = await parse(
+      skinnedDocument((doc) => {
+        const delta = new Float32Array([0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0]);
+        const { bytes, offsets } = pack(delta, new Float32Array([0, 1]));
+        (doc["buffers"] as unknown[]).push({
+          byteLength: bytes.length,
+          uri: dataUri(bytes),
+        });
+        (doc["bufferViews"] as unknown[]).push(
+          { buffer: 1, byteOffset: offsets[0], byteLength: delta.byteLength },
+          { buffer: 1, byteOffset: offsets[1], byteLength: 8 },
+        );
+        (doc["accessors"] as unknown[]).push(
+          { bufferView: 7, componentType: 5126, count: 4, type: "VEC3" },
+          { bufferView: 8, componentType: 5126, count: 2, type: "SCALAR" },
+        );
+        const [mesh] = doc["meshes"] as {
+          primitives: Record<string, unknown>[];
+          weights?: number[];
+        }[];
+        mesh.weights = [0];
+        mesh.primitives[0]["targets"] = [{ POSITION: 7 }];
+        const [clip] = doc["animations"] as {
+          channels: unknown[];
+          samplers: unknown[];
+        }[];
+        clip.samplers.push({ input: 5, output: 8, interpolation: "LINEAR" });
+        clip.channels.push({
+          sampler: 1,
+          target: { node: 0, path: "weights" },
+        });
+      }),
+    );
+    const instance = instantiateGltf(asset);
+    const mesh = instance.nodes[0] as Mesh<StandardMaterial>;
+    const bind = mesh.bindGeometry;
+    const mixer = new AnimationMixer(instance);
+    mixer.play(instance.animations[0]);
+    mixer.advance(1);
+    expect(mesh.morphTargetWeights?.[0]).toBe(1);
+    const vertex = mesh.geometry.positions.subarray(6, 9);
+    expect(vertex[0]).toBeCloseTo(-1);
+    expect(vertex[1]).toBeCloseTo(1.5);
+    expect(vertex[2]).toBe(0);
+    expect(Array.from(bind.positions.subarray(6, 9))).toEqual([0.5, 1, 0]);
+    expect(mesh.geometry.positions1).toBeUndefined();
+  });
+
+  it("draws a 49-joint PBR skin through native CPU deformation", async () => {
     const jointCount = 49;
     const nodes: Record<string, unknown>[] = [{ mesh: 0, skin: 0 }];
     for (let i = 0; i < jointCount; i += 1) {
@@ -538,18 +588,11 @@ describe("instantiateGltf: skins (§54)", () => {
         c["scenes"] = [{ nodes: [0] }];
       }),
     );
-    const error = (() => {
-      try {
-        instantiateGltf(asset);
-        return undefined;
-      } catch (thrown) {
-        return thrown;
-      }
-    })();
-    expect(isFourError(error)).toBe(true);
-    if (isFourError(error)) {
-      expect(error.code).toBe("UNSUPPORTED_GPU_FEATURE");
-    }
+    const mesh = instantiateGltf(asset).nodes[0] as Mesh<StandardMaterial>;
+    expect(mesh.skinningMode).toBe("cpu");
+    expect(mesh.skeleton?.jointCount).toBe(jointCount);
+    expect(mesh.geometry).not.toBe(mesh.bindGeometry);
+    expect(mesh.geometry.positions).toEqual(mesh.bindGeometry.positions);
   });
 });
 

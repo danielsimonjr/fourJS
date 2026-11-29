@@ -1,3 +1,4 @@
+import { probeSkinnedGltf } from "./skinned-gltf-page.js";
 import { probeAlphaCutoff } from "./alpha-cutoff-page.js";
 import { probePointLists } from "./point-list-page.js";
 import { planeGeometry } from "@fourjs/geometry";
@@ -20,6 +21,7 @@ import {
 
 declare global {
   interface Window {
+    fourSkinnedGltfProbe?: typeof probeSkinnedGltf;
     fourAlphaCutoffProbe?: typeof probeAlphaCutoff;
     fourPointListProbe?: typeof probePointLists;
     fourReadbackProbe?: (
@@ -27,6 +29,7 @@ declare global {
     ) => Promise<{ snapshot: number[]; sampled: number[] }>;
   }
 }
+window.fourSkinnedGltfProbe = probeSkinnedGltf;
 window.fourAlphaCutoffProbe = probeAlphaCutoff;
 window.fourPointListProbe = probePointLists;
 window.fourReadbackProbe = async (backend) => {

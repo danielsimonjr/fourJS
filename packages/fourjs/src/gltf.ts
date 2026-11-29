@@ -68,18 +68,11 @@
  * `interpolationAlpha`: a consumer sees whatever the array holds when the list
  * is read.
  *
- * ## Skins and the §62 joint ceiling
+ * ## Skinned standard materials
  *
- * A skin becomes one `Skeleton` per instantiation (bones are per-instance
- * nodes), its inverse bind matrices shared by reference — bind-pose data the
- * engine never writes (RFC 0003: the binds absorb glTF's authoring
- * convention, so no axis conversion happens here either). Assignment goes
- * through `Mesh.skeleton`, so a skin over more than `MAX_SKINNING_JOINTS`
- * bones is refused by the **landed** `UNSUPPORTED_GPU_FEATURE` refusal — the
- * limit is declared once, where it lives, and this module does not restate
- * the number. Skinned meshes are created with `frustumCulled: false`, the
- * mitigation `Mesh`'s own header prescribes for bind-pose bounds under
- * animation (§87).
+ * Each instance owns its skeletons and shares immutable bind geometry. Weighted
+ * primitives deform into per-mesh CPU geometry before standard shading, picking
+ * and shadows. This supports the asset's full joint palette and animated morphs.
  *
  * ## What a §42 authority is not claimed
  *
@@ -337,9 +330,7 @@ function resourcesFor(asset: GltfAsset): SharedResources {
  *
  * @param asset - A loaded, undisposed glTF asset.
  * @returns The instantiated scene content.
- * @throws FourError `INVALID_APPLICATION_STATE` for a disposed asset;
- *   `UNSUPPORTED_GPU_FEATURE` from the landed `Mesh.skeleton` refusal when a
- *   skin exceeds the §62 joint ceiling.
+ * @throws FourError `INVALID_APPLICATION_STATE` for a disposed asset.
  */
 export function instantiateGltf(asset: GltfAsset): GltfInstance {
   if (asset.isDisposed) {
@@ -558,8 +549,9 @@ export function instantiateGltf(asset: GltfAsset): GltfInstance {
       continue;
     }
     for (const mesh of nodeMeshes[i]) {
-      // Through the setter: the §62 joint ceiling's landed refusal fires
-      // here for an over-budget rig (UNSUPPORTED_GPU_FEATURE).
+      // A node can also contain unweighted primitives, which retain bind geometry.
+      if (mesh.bindGeometry.joints === undefined) continue;
+      mesh.skinningMode = "cpu";
       mesh.skeleton = skeletons[skin];
     }
   }
