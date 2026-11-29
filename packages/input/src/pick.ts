@@ -274,13 +274,16 @@ export function createPickRay(
 ): void {
   // clip -> camera -> world, in one matrix: unprojecting is then a single
   // transform plus a perspective divide per point.
-  unprojection
-    .copy(resolveWorldTransform(camera))
+  camera
+    .getViewWorldMatrix(unprojection)
     .multiply(camera.inverseProjectionMatrix);
 
   const nearZ = depthRange === "zero-to-one" ? 0 : -1;
   outOrigin.set(ndcX, ndcY, nearZ).applyProjection(unprojection);
-  farPoint.set(ndcX, ndcY, 1).applyProjection(unprojection);
+  // An infinite perspective far plane has no finite world-space endpoint.
+  farPoint
+    .set(ndcX, ndcY, camera.far === Infinity ? 0.5 : 1)
+    .applyProjection(unprojection);
 
   outDirection.copy(farPoint).sub(outOrigin).normalize();
 }

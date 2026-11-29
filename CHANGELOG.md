@@ -48,6 +48,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 - Load CUBICSPLINE translation, scale, rotation and morph-weight channels as native Hermite tracks. Rotations preserve the authored signs and normalize after sampling. Morph animation accepts normalized integer weights.
 
+### 2026-11-29 — glTF cameras
+
+- The glTF loader imports perspective and orthographic cameras. Instances expose each camera with its node transform, projection and clipping planes. Perspective cameras with an omitted far plane support infinite viewing distance.
+
 ### 2026-11-28 — code-docs gate: every exported symbol has a doc comment
 
 - `repo-tools docs check .` failed with 200 MUST issues and 2 unparsed files. It exits 0 now (2299 of

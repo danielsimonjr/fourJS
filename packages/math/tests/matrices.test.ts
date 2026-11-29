@@ -777,6 +777,23 @@ describe("Matrix4 setPerspective (plan D8)", () => {
     expectElementsCloseTo(m, WEBGPU);
   });
 
+  it("represents a perspective far plane at infinity in either depth range", () => {
+    for (const range of ["negative-one-to-one", "zero-to-one"] as const) {
+      const projection = new Matrix4().setPerspective(
+        Math.PI / 2,
+        1,
+        0.25,
+        Infinity,
+        range,
+      );
+      expect([...projection.elements].every(Number.isFinite)).toBe(true);
+      expect(projectedDepth(projection, -0.25)).toBe(
+        range === "zero-to-one" ? 0 : -1,
+      );
+      expect(projectedDepth(projection, -1e12)).toBeCloseTo(1, 10);
+    }
+  });
+
   it("maps the near and far planes to the ends of each depth range", () => {
     const gl = new Matrix4().setPerspective(Math.PI / 2, 1, 1, 3);
     expect(projectedDepth(gl, -1)).toBeCloseTo(-1, 12);
