@@ -192,5 +192,6 @@ export type {
   ObjPointData,
   ObjRange,
 } from "./obj.js";
+export { createTgaTextureLoader, type TgaTextureOptions } from "./tga.js";
 export { createPlyLoader } from "./ply.js";
 export type { PlyAsset, PlyLoaderOptions } from "./ply.js";

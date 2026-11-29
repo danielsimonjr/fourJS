@@ -8,7 +8,7 @@ import {
 import { Group, Node } from "@fourjs/scene";
 import { afterEach, describe, expect, it, vi, type MockInstance } from "vitest";
 
-import { AnimationClip, type AnimationEvent } from "../src/clip.js";
+import { AnimationClip, subclip, type AnimationEvent } from "../src/clip.js";
 import { AnimationMixer } from "../src/mixer.js";
 import { Timeline, type TimelineChild } from "../src/timeline.js";
 import { AnimationTrack, type AnimationTrackLike } from "../src/track.js";
@@ -1010,4 +1010,16 @@ describe("AnimationMixer ping-pong playback", () => {
     expect(mixer.localTime).toBe(0.75);
     expect(mixer.finished).toBe(false);
   });
+});
+
+it("plays a trimmed interval through the native mixer and retains authored vector motion", () => {
+  const widget = new Widget();
+  widget.transformAuthority = "animation";
+  const source = trackSetClip();
+  const clip = subclip(source, 0.25, 0.75);
+  const mixer = new AnimationMixer(widget).play(clip);
+  mixer.advance(0.125);
+  expect(widget.opacity).toBeCloseTo(0.625);
+  expect(widget.transform.position.x).toBeCloseTo(3.75);
+  expect(source.tracks[1].values[0]).toEqual(new Vector3(0, 0, 0));
 });

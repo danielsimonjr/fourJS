@@ -9,6 +9,7 @@ import {
   exportAsciiStl,
   exportBinaryStl,
   exportObj,
+  exportPly,
 } from "@fourjs/geometry";
 import { Matrix4 } from "@fourjs/math";
 import { expect, it } from "vitest";
@@ -256,3 +257,39 @@ it("round-trips indexed OBJ point samples into native renderable point geometry"
   mesh.dispose();
   points.dispose();
 });
+
+it.each(["ascii", "binary_little_endian", "binary_big_endian"] as const)(
+  "round-trips native colored PLY points and triangles through %s",
+  async (format) => {
+    for (const mode of ["points", "triangles"] as const) {
+      const source = new BufferGeometry({
+        mode,
+        positions: new Float32Array([0, 0, 0, 2, 0, 0, 0, 3, 0]),
+        colors: new Float32Array([0.5, 0, 0, 1, 0, 1, 0, 0.5, 0, 0, 1, 0]),
+        indices: new Uint16Array([1, 2, 0]),
+      });
+      const bytes = exportPly([{ geometry: source }], format);
+      const manager = new AssetManager({
+        fetch: () => Promise.resolve(new Response(bytes)),
+      });
+      const loader = createPlyLoader();
+      const result = new BufferGeometry(
+        await manager.load("roundtrip.ply", loader),
+      );
+      expect(result.mode).toBe(mode);
+      expect(result.drawCount).toBe(3);
+      if (mode === "points") {
+        expect([...result.positions]).toEqual([2, 0, 0, 0, 3, 0, 0, 0, 0]);
+        expect(result.colors![3]).toBeCloseTo(128 / 255, 6);
+      } else {
+        expect(result.indices).toEqual(source.indices);
+        expect(result.positions).toEqual(source.positions);
+        expect(result.colors![0]).toBeCloseTo(0.5, 2);
+      }
+      manager.release("roundtrip.ply", loader);
+      manager.dispose();
+      source.dispose();
+      result.dispose();
+    }
+  },
+);
