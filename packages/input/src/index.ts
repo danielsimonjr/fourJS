@@ -52,3 +52,5 @@ export {
   buildPropagationPath,
   dispatchThreePhase,
 } from "./propagation.js";
+
+export { StaticTriangleIndex } from "./static-triangle-index.js";
