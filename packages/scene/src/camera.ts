@@ -131,7 +131,10 @@ export abstract class Camera extends Node {
    */
   near: number = DEFAULT_NEAR;
 
-  /** Distance to the far clip plane, same convention as {@link Camera.near}. */
+  /** Use only position and rotation when deriving this camera’s view, as required by glTF. */
+  ignoreViewScale = false;
+
+  /** Distance to the far clip plane. Perspective projections accept Infinity. */
   far: number = DEFAULT_FAR;
 
   /**
@@ -216,6 +219,14 @@ export abstract class Camera extends Node {
    */
   abstract updateProjectionMatrix(depthRange?: DepthRange): void;
 
+  /** Writes the camera-to-world transform used for rendering and unprojection. */
+  getViewWorldMatrix(out: Matrix4): Matrix4 {
+    const world = resolveWorldTransform(this);
+    return this.ignoreViewScale
+      ? out.extractRotation(world).copyPosition(world)
+      : out.copy(world);
+  }
+
   /**
    * Rebuilds {@link Camera.viewMatrix} as the inverse of this camera node's
    * current world matrix (§7, §47).
@@ -239,7 +250,7 @@ export abstract class Camera extends Node {
    * poisons nothing downstream and raises no error on a per-frame path.
    */
   updateViewMatrix(): void {
-    this.viewMatrix.copy(resolveWorldTransform(this)).invert();
+    this.getViewWorldMatrix(this.viewMatrix).invert();
   }
 }
 
@@ -333,6 +344,8 @@ export interface PerspectiveCameraOptions {
   fieldOfView?: number;
   /** Viewport width ÷ height. Default `1`. */
   aspect?: number;
+  /** Allow application surface resizes to update the aspect. Defaults to true. */
+  autoAspect?: boolean;
   /** Near plane distance. Default `0.1`. */
   near?: number;
   /** Far plane distance. Default `1000`. */
@@ -363,10 +376,14 @@ export class PerspectiveCamera extends TiledCamera {
   /** Viewport width ÷ height. */
   aspect: number;
 
+  /** Whether a full-surface viewport follows the surface aspect on resize. */
+  autoAspect: boolean;
+
   constructor(options: PerspectiveCameraOptions = {}) {
     super();
     this.fieldOfView = options.fieldOfView ?? DEFAULT_FIELD_OF_VIEW;
     this.aspect = options.aspect ?? 1;
+    this.autoAspect = options.autoAspect ?? true;
     this.near = options.near ?? DEFAULT_NEAR;
     this.far = options.far ?? DEFAULT_FAR;
     this.#writeProjection(DEFAULT_DEPTH_RANGE);
