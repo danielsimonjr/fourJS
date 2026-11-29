@@ -25,7 +25,12 @@
 
 import { planeGeometry } from "@fourjs/geometry";
 import { EventEmitter, FourError } from "@fourjs/core";
-import { LitMaterial, SpriteMaterial, UnlitMaterial } from "@fourjs/materials";
+import {
+  LitMaterial,
+  SpriteMaterial,
+  StandardMaterial,
+  UnlitMaterial,
+} from "@fourjs/materials";
 import {
   Node,
   OrthographicCamera,
@@ -459,6 +464,26 @@ describe("RenderGraph.validate — pass dependencies (§63)", () => {
     expect(issues[0].pass).toBe("mirror");
     expect(issues[0].producer).toBe("mirror");
     expect(issues[0].target).toBe(offscreen);
+  });
+
+  it("checks clearcoat feedback only for lit draws and keeps unlit albedo dependencies", () => {
+    const offscreen = target();
+    const material = new StandardMaterial({
+      clearcoatNormalMap: offscreen.colorTexture,
+    });
+    const geometry = planeGeometry();
+    const root = new Scene();
+    root.add(new Renderable(geometry, material));
+    const graph = new RenderGraph();
+    graph.addPass("coat", { root, views: [view()], target: offscreen });
+    expect(graph.validate().map((issue) => issue.code)).toEqual(["feedback"]);
+    material.unlit = true;
+    expect(graph.validate()).toEqual([]);
+    material.map = offscreen.colorTexture;
+    expect(graph.validate().map((issue) => issue.code)).toEqual(["feedback"]);
+    offscreen.dispose();
+    geometry.dispose();
+    material.dispose();
   });
 
   it("warns when nothing writes a sampled target", () => {

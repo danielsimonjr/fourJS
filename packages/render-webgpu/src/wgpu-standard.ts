@@ -159,6 +159,7 @@ export interface SurfaceMaps {
   readonly specularMaps?: boolean;
   readonly transmission?: boolean;
   readonly transmissionMap?: boolean;
+  /** Sample independent coat strength, roughness and tangent-space normal. */
   readonly clearcoatMaps?: boolean;
   readonly secondaryUv?: boolean;
 }
@@ -286,7 +287,7 @@ export const STANDARD_UNIFORM_BYTES = 256;
 /** Byte offset of clearcoat strength and roughness in the physical material block. */
 export const STANDARD_COAT_OFFSET = 224;
 
-/** Two aligned draw blocks. The second holds seven pairs of UV rows and dielectric factors. */
+/** Three aligned blocks hold the base draw, ten UV transforms and dielectric factors. */
 export const STANDARD_UV_UNIFORM_BYTES = 768;
 
 /**

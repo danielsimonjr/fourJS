@@ -2258,10 +2258,10 @@ export class WebgpuRenderer implements Renderer {
           // contract as albedo (`map`). Named + uvs + unresolved (disposed
           // or a feedback loop) skips the draw; named without a uv stream
           // degrades to the scalar factors. Lit items have no such field.
-          const metalRoughnessSource =
-            item.kind === "standard"
-              ? metalRoughnessMapOf(item.material)
-              : null;
+          const usesLighting = item.kind === "standard" && !item.material.unlit;
+          const metalRoughnessSource = usesLighting
+            ? metalRoughnessMapOf(item.material)
+            : null;
           const metalRoughnessBindGroup =
             metalRoughnessSource === null || record.uvBuffer === null
               ? null
@@ -2290,12 +2290,12 @@ export class WebgpuRenderer implements Renderer {
           let useSpecularMaps = false;
           let useClearcoatMaps = false;
           const sceneColor =
-            item.kind === "standard" && item.material.transmission > 0
+            usesLighting && item.material.transmission > 0
               ? this.#transmission.texture(view)
               : null;
           let useTransmissionMap = false;
           if (
-            item.kind === "standard" &&
+            usesLighting &&
             (record.uvBuffer !== null || sceneColor !== null)
           ) {
             const normalSource = surfaceMapOf(item.material, "normalMap");

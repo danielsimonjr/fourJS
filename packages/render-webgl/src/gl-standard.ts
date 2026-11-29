@@ -472,7 +472,7 @@ void main() {
 /** Standard material data maps occupy units above albedo, shadow, MR and emission. */
 export const NORMAL_TEXTURE_UNIT = 4;
 export const OCCLUSION_TEXTURE_UNIT = 5;
-/** First of two dielectric intensity/color texture units. */
+/** First unit of the five specular and clearcoat texture bindings. */
 export const SPECULAR_TEXTURE_UNIT = 8;
 const WHITE_SPECULAR = [1, 1, 1];
 

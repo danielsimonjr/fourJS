@@ -901,30 +901,6 @@ function mapOf(material: {
   return material.map ?? null;
 }
 
-function metalRoughnessMapOf(material: {
-  metalRoughnessMap?: CacheableTexture | null;
-}): CacheableTexture | null {
-  return material.metalRoughnessMap ?? null;
-}
-
-function normalMapOf(material: {
-  normalMap?: CacheableTexture | null;
-}): CacheableTexture | null {
-  return material.normalMap ?? null;
-}
-
-function occlusionMapOf(material: {
-  occlusionMap?: CacheableTexture | null;
-}): CacheableTexture | null {
-  return material.occlusionMap ?? null;
-}
-
-function emissiveMapOf(material: {
-  emissiveMap?: CacheableTexture | null;
-}): CacheableTexture | null {
-  return material.emissiveMap ?? null;
-}
-
 /**
  * Turns a texture a material points at into the GL texture to bind, whichever
  * kind it is (R-4, 2026-08-07) — the one place in the draw path that knows
@@ -3431,7 +3407,8 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               }
               textureBound = true;
             }
-            const metalRoughnessSource = metalRoughnessMapOf(item.material);
+            const surface = item.material.unlit ? null : item.material;
+            const metalRoughnessSource = surface?.metalRoughnessMap ?? null;
             if (
               metalRoughnessSource !== null &&
               !metalRoughnessSource.disposed
@@ -3452,7 +3429,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
                   );
             if (metalRoughnessTexture !== null)
               gl.bindTexture(GL.TEXTURE_2D, metalRoughnessTexture);
-            const emissiveSource = emissiveMapOf(item.material);
+            const emissiveSource = surface?.emissiveMap ?? null;
             if (emissiveSource !== null && !emissiveSource.disposed) {
               gl.activeTexture(GL.TEXTURE0 + EMISSIVE_TEXTURE_UNIT);
               mapUnitActive = false;
@@ -3469,7 +3446,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
                   );
             if (emissiveTexture !== null)
               gl.bindTexture(GL.TEXTURE_2D, emissiveTexture);
-            const normalSource = normalMapOf(item.material);
+            const normalSource = surface?.normalMap ?? null;
             if (normalSource !== null && !normalSource.disposed) {
               gl.activeTexture(GL.TEXTURE0 + NORMAL_TEXTURE_UNIT);
               mapUnitActive = false;
@@ -3486,7 +3463,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
                   );
             if (normalTexture !== null)
               gl.bindTexture(GL.TEXTURE_2D, normalTexture);
-            const occlusionSource = occlusionMapOf(item.material);
+            const occlusionSource = surface?.occlusionMap ?? null;
             if (occlusionSource !== null && !occlusionSource.disposed) {
               gl.activeTexture(GL.TEXTURE0 + OCCLUSION_TEXTURE_UNIT);
               mapUnitActive = false;
@@ -3504,7 +3481,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
             if (occlusionTexture !== null)
               gl.bindTexture(GL.TEXTURE_2D, occlusionTexture);
             let specularMaps = 0;
-            for (let i = 0; i < PHYSICAL_TEXTURE_SLOTS.length + 2; i++) {
+            for (let i = 0; surface && i < PHYSICAL_TEXTURE_SLOTS.length + 2; i++) {
               const source =
                 i === 5
                   ? item.material.transmission > 0
