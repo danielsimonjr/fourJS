@@ -45,9 +45,13 @@ const candidate = {
 const hits = pick(camera, ndcX, ndcY, [candidate]);
 ```
 
-An oriented mesh bound can refine picking without a triangle index. Set `candidate.orientedBounds` to a local-space `OBB` and use its `getBoundingBox(out)` result for `boundsMin` and `boundsMax`. Node transforms apply to both bounds.
-
 Use `pickFromNode(pointer, candidates, hits)` to cast along a native scene
 node’s forward (local −Z) axis. Hit distances are measured from its resolved
 world position. The function shares the camera picker’s bounds, geometry,
 alpha-mask and level-of-detail tests.
+
+An oriented mesh bound can refine picking without a triangle index. Set `candidate.orientedBounds` to a local-space `OBB` and use its `getBoundingBox(out)` result for `boundsMin` and `boundsMax`. Node transforms apply to both bounds.
+
+## Static mesh capsule contacts
+
+`index.intersectCapsule(capsule, contact, resolveWorldTransform(mesh))` tests a world-space capsule against a static triangle mesh. Allocate a `StaticMeshContact` once and reuse it. A hit returns the deepest individual triangle contact, including its original triangle index, closest points on the central segment and triangle, and a normal oriented toward the capsule. The depth measures radius minus closest distance. For an axis crossing a face, the depth equals the radius. The query tests the current pose and does not integrate motion.
