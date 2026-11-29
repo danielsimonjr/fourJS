@@ -1,0 +1,234 @@
+import type { AssetLoader } from "./asset-manager.js";
+import {
+  linearMeshChannel,
+  meshLoaderSettings,
+  type MeshLoaderOptions,
+} from "./mesh-loader-support.js";
+import {
+  invalidVtk,
+  VtkBudget,
+  vtkCount,
+  vtkFloat,
+  vtkSurface,
+  type VtkAsset,
+  type VtkPiece,
+} from "./vtk-data.js";
+import { readVtp } from "./vtk-xml.js";
+
+export type { VtkAsset } from "./vtk-data.js";
+/** Limits for encoded VTK files and cumulative decoded arrays. */
+export type VtkLoaderOptions = MeshLoaderOptions;
+
+/** Reads classic ASCII and big-endian binary legacy POLYDATA using the same section grammar. */
+function readLegacy(bytes: Uint8Array, budget: VtkBudget): VtkAsset {
+  let cursor = 0;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const space = (b: number) => b === 32 || (b >= 9 && b <= 13);
+  function skip(): void {
+    while (cursor < bytes.length && space(bytes[cursor])) cursor++;
+  }
+  function line(): string {
+    const start = cursor;
+    while (cursor < bytes.length && bytes[cursor] !== 10) {
+      if (cursor - start >= 4096)
+        invalidVtk("Oversized VTK header or section line.");
+      cursor++;
+    }
+    const result = String.fromCharCode(...bytes.subarray(start, cursor)).trim();
+    if (cursor < bytes.length) cursor++;
+    return result;
+  }
+  if (!/^# vtk DataFile Version \d+\.\d+$/i.test(line()))
+    invalidVtk("Invalid legacy VTK header.");
+  line();
+  const encoding = line();
+  if (encoding !== "ASCII" && encoding !== "BINARY")
+    invalidVtk("Invalid VTK encoding.");
+  if (line().replace(/\s+/g, " ") !== "DATASET POLYDATA")
+    invalidVtk("VTK requires a POLYDATA dataset.");
+  const binary = encoding === "BINARY";
+  function scalar(type: string): number {
+    if (!binary) {
+      skip();
+      const start = cursor;
+      while (cursor < bytes.length && !space(bytes[cursor])) cursor++;
+      if (cursor === start || cursor - start > 128)
+        invalidVtk("Missing or oversized VTK scalar.");
+      const token = String.fromCharCode(...bytes.subarray(start, cursor));
+      if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(token))
+        invalidVtk("Invalid VTK numeric value.");
+      return Number(token);
+    }
+    const width = type === "double" ? 8 : type === "uchar" ? 1 : 4;
+    const start = cursor;
+    cursor += width;
+    if (cursor > bytes.length) invalidVtk("Truncated VTK binary payload.");
+    if (type === "int") return view.getInt32(start, false);
+    if (type === "uchar") return bytes[start];
+    return type === "double"
+      ? view.getFloat64(start, false)
+      : view.getFloat32(start, false);
+  }
+  // Discard non-geometry arrays according to their declared scalar width. Binary
+  // metadata can contain newline bytes, so it cannot be skipped line by line.
+  function discard(count: number, type: string): void {
+    const widths: Readonly<Record<string, number>> = {
+      char: 1,
+      unsigned_char: 1,
+      short: 2,
+      unsigned_short: 2,
+      int: 4,
+      unsigned_int: 4,
+      float: 4,
+      double: 8,
+      long_long: 8,
+      unsigned_long_long: 8,
+    };
+    if (
+      !Object.hasOwn(widths, type) ||
+      !Number.isSafeInteger(count) ||
+      count < 0
+    )
+      invalidVtk("Unsupported legacy VTK metadata type or count.");
+    if (binary) {
+      const length = count * widths[type];
+      if (length > bytes.length - cursor) invalidVtk("Truncated VTK metadata.");
+      cursor += length;
+    } else for (let i = 0; i < count; i++) scalar(type);
+  }
+  function numbers(count: number, type: string): Float32Array {
+    if (type !== "float" && type !== "double")
+      invalidVtk("Unsupported VTK geometry scalar type.");
+    budget.reserve(4 * count);
+    const data = new Float32Array(count);
+    for (let i = 0; i < count; i++) data[i] = vtkFloat(scalar(type));
+    return data;
+  }
+  function index(): number {
+    const n = scalar("int");
+    if (!Number.isInteger(n) || n < 0 || n > 0x7fffffff)
+      invalidVtk("Invalid VTK connectivity integer.");
+    return n;
+  }
+  const piece: VtkPiece = { positions: new Float32Array(0), cells: [] };
+  let hasPoints = false,
+    cellCount = 0,
+    attributeCount = 0,
+    association = "";
+  for (skip(); cursor < bytes.length; skip()) {
+    const [key, a, b, c] = line().split(/\s+/);
+    if (key === "POINTS") {
+      if (hasPoints) invalidVtk("Duplicate VTK POINTS section.");
+      hasPoints = true;
+      piece.positions = numbers(vtkCount(a) * 3, b);
+    } else if (
+      ["POLYGONS", "TRIANGLE_STRIPS", "VERTICES", "LINES"].includes(key)
+    ) {
+      const count = vtkCount(a),
+        size = vtkCount(b);
+      if (size < count) invalidVtk("Invalid VTK connectivity size.");
+      budget.reserve(4 * size);
+      const connectivity = new Uint32Array(size - count),
+        offsets = new Uint32Array(count);
+      let at = 0;
+      for (let i = 0; i < count; i++) {
+        const length = index();
+        if (length > connectivity.length - at)
+          invalidVtk("VTK cell exceeds connectivity size.");
+        for (let j = 0; j < length; j++) connectivity[at++] = index();
+        offsets[i] = at;
+      }
+      if (at !== connectivity.length)
+        invalidVtk("VTK connectivity count mismatch.");
+      if (key === "POLYGONS" || key === "TRIANGLE_STRIPS")
+        piece.cells.push({
+          strips: key === "TRIANGLE_STRIPS",
+          connectivity,
+          offsets,
+          firstCell: cellCount,
+        });
+      cellCount += count;
+    } else if (key === "POINT_DATA" || key === "CELL_DATA") {
+      association = key;
+      attributeCount = vtkCount(a);
+      if (
+        attributeCount !==
+        (key === "POINT_DATA" ? piece.positions.length / 3 : cellCount)
+      )
+        invalidVtk("VTK attribute count mismatch.");
+    } else if (
+      key === "NORMALS" ||
+      key === "TEXTURE_COORDINATES" ||
+      key === "COLOR_SCALARS"
+    ) {
+      if (!association)
+        invalidVtk("VTK attributes need POINT_DATA or CELL_DATA.");
+      if (key === "NORMALS") {
+        const normals = numbers(3 * attributeCount, b);
+        if (association === "CELL_DATA") piece.cellNormals = normals;
+        else piece.normals = normals;
+      } else if (key === "TEXTURE_COORDINATES") {
+        if (b !== "2" || association !== "POINT_DATA")
+          invalidVtk("Expected 2D VTK point texture coordinates.");
+        piece.uvs = numbers(2 * attributeCount, c);
+      } else {
+        const width = vtkCount(b);
+        if (width !== 3 && width !== 4)
+          invalidVtk("Expected RGB or RGBA VTK colors.");
+        budget.reserve(attributeCount * 16);
+        const colors = new Float32Array(attributeCount * 4);
+        for (let i = 0; i < attributeCount; i++)
+          for (let k = 0; k < 4; k++) {
+            const channel =
+              k >= width
+                ? 1
+                : scalar(binary ? "uchar" : "float") / (binary ? 255 : 1);
+            if (!(channel >= 0 && channel <= 1))
+              invalidVtk("VTK color outside the unit range.");
+            colors[4 * i + k] = k === 3 ? channel : linearMeshChannel(channel);
+          }
+        if (association === "CELL_DATA") piece.cellColors = colors;
+        else piece.colors = colors;
+      }
+    } else if (key === "SCALARS") {
+      if (!association || !/^LOOKUP_TABLE\s+\S+$/.test(line()))
+        invalidVtk("Invalid VTK scalar table.");
+      discard(attributeCount * vtkCount(c ?? "1"), b);
+    } else if (key === "VECTORS" || key === "TENSORS") {
+      if (!association) invalidVtk("VTK metadata requires a data association.");
+      discard(attributeCount * (key === "VECTORS" ? 3 : 9), b);
+    } else if (key === "FIELD") {
+      const arrays = vtkCount(b);
+      for (let i = 0; i < arrays; i++) {
+        skip();
+        const [, components, tuples, type] = line().split(/\s+/);
+        discard(vtkCount(components) * vtkCount(tuples), type);
+      }
+    } else invalidVtk("Unsupported legacy VTK section: " + key);
+  }
+  if (!hasPoints) invalidVtk("Missing VTK POINTS section.");
+  return vtkSurface(piece, budget);
+}
+
+/** Loads legacy POLYDATA or XML PolyData (VTP) into native triangle geometry. */
+export function createVtkLoader(
+  options: VtkLoaderOptions = {},
+): AssetLoader<VtkAsset> {
+  const { maximumBytes, maximumDecodedBytes, decode } = meshLoaderSettings(
+    options,
+    "VTK",
+  );
+  return {
+    name: "vtk",
+    async load(response) {
+      const buffer = await response.arrayBuffer(),
+        bytes = new Uint8Array(buffer);
+      if (bytes.length > maximumBytes)
+        invalidVtk("VTK file exceeds maximumBytes.");
+      const budget = new VtkBudget(maximumDecodedBytes);
+      if (bytes[0] === 35) return readLegacy(bytes, budget);
+      if (!decode) invalidVtk("VTP requires a text decoder.");
+      return readVtp(decode(buffer), budget);
+    },
+  };
+}
