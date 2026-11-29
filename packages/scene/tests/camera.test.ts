@@ -3,11 +3,14 @@ import {
   Matrix4,
   resetConstructionCount,
   Vector3,
+  Vector2,
 } from "@fourjs/math";
 import { describe, expect, it } from "vitest";
 
 import {
   Camera,
+  getCameraViewBounds,
+  getCameraViewSize,
   createFullscreenViewport,
   Group,
   Node,
@@ -675,5 +678,52 @@ describe("tiled camera projection", () => {
     expect(camera.view).toBeNull();
     expect(camera.aspect).toBe(2);
     expect(camera.projectionMatrix.elements).toEqual(before);
+  });
+});
+
+describe("physical camera framing", () => {
+  it("computes film size, focal length, zoom and off-axis tiled bounds", () => {
+    const camera = new PerspectiveCamera({
+      aspect: 2,
+      filmGauge: 40,
+      zoom: 2,
+      filmOffset: 5,
+      near: 0.5,
+    });
+    camera.updateProjectionMatrix("zero-to-one");
+    camera.setFocalLength(10);
+    expect(camera.getFilmHeight()).toBe(20);
+    expect(camera.getFilmWidth()).toBe(40);
+    expect(camera.getFocalLength()).toBeCloseTo(10);
+    expect(camera.getEffectiveFOV()).toBeCloseTo(2 * Math.atan(0.5));
+    const min = new Vector2(),
+      max = new Vector2();
+    getCameraViewBounds(camera, 10, min, max);
+    expect(min.x).toBeCloseTo(-8.75);
+    expect(max.x).toBeCloseTo(11.25);
+    expect(min.y).toBeCloseTo(-5);
+    expect(max.y).toBeCloseTo(5);
+    camera.setViewOffset(800, 400, 400, 0, 400, 200);
+    getCameraViewBounds(camera, 10, min, max);
+    expect(min.x).toBeCloseTo(1.25);
+    expect(min.y).toBeCloseTo(0);
+    expect(getCameraViewSize(camera, 10).x).toBeCloseTo(10);
+    expect(() => camera.setFocalLength(0)).toThrow();
+    expect(() => new PerspectiveCamera({ filmGauge: -2 })).toThrow();
+  });
+  it("zooms an asymmetric orthographic rectangle around its center", () => {
+    const camera = new OrthographicCamera({
+      left: -2,
+      right: 6,
+      top: 4,
+      bottom: 0,
+      zoom: 2,
+    });
+    const min = new Vector2(),
+      max = new Vector2();
+    getCameraViewBounds(camera, 11, min, max);
+    expect([min.x, min.y, max.x, max.y]).toEqual([0, 1, 4, 3]);
+    expect(getCameraViewSize(camera, 100).y).toBe(2);
+    expect(() => new OrthographicCamera({ zoom: 0 })).toThrow();
   });
 });

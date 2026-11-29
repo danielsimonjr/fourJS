@@ -37,3 +37,8 @@ Unit tests are colocated in `tests/` per §92.
 Workspace name `@fourjs/math`; publishes as `@danielsimonjr/fourjs-math`.
 
 `SphericalHarmonics3` stores the first three bands of an RGB radiance field. Evaluate radiance with `getAt` and diffuse hemispherical irradiance with `getIrradianceAt` using a unit direction or normal and a caller-owned result.
+
+`convertRgbColor(rgb, from, to, out)` converts authored sRGB, Display P3 and
+linear Rec. 2020 colors. Use `"linear"` as the destination for native material
+colors. Negative and HDR components are preserved. `rgbLuminance(rgb, space)`
+returns relative luminance in the source gamut.

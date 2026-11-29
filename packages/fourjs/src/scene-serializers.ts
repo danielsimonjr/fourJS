@@ -1809,6 +1809,11 @@ export function registerRenderSerializers(
             ...(camera.ignoreViewScale ? { ignoreViewScale: true } : {}),
             ...(camera.autoAspect ? {} : { autoAspect: false }),
             ...(camera.view ? { view: { ...camera.view } } : {}),
+            ...(camera.zoom === 1 ? {} : { zoom: camera.zoom }),
+            ...(camera.filmGauge === 35 ? {} : { filmGauge: camera.filmGauge }),
+            ...(camera.filmOffset === 0
+              ? {}
+              : { filmOffset: camera.filmOffset }),
             fieldOfView: camera.fieldOfView,
             aspect: camera.aspect,
             near: camera.near,
@@ -1820,6 +1825,7 @@ export function registerRenderSerializers(
           return {
             ...(camera.ignoreViewScale ? { ignoreViewScale: true } : {}),
             ...(camera.view ? { view: { ...camera.view } } : {}),
+            ...(camera.zoom === 1 ? {} : { zoom: camera.zoom }),
             left: camera.left,
             right: camera.right,
             bottom: camera.bottom,
@@ -2003,7 +2009,15 @@ export function registerRenderSerializers(
         }
         if (document.type === PERSPECTIVE_CAMERA_NODE_TYPE) {
           const camera = new PerspectiveCamera({
-            ...finiteOptions(data, ["fieldOfView", "aspect", "near", "far"]),
+            ...finiteOptions(data, [
+              "fieldOfView",
+              "aspect",
+              "near",
+              "far",
+              "zoom",
+              "filmGauge",
+              "filmOffset",
+            ]),
             ...(data.far === "infinity" ? { far: Infinity } : {}),
             autoAspect: data.autoAspect !== false,
           });
@@ -2013,6 +2027,7 @@ export function registerRenderSerializers(
         if (document.type === ORTHOGRAPHIC_CAMERA_NODE_TYPE) {
           const camera = new OrthographicCamera(
             finiteOptions(data, [
+              "zoom",
               "left",
               "right",
               "bottom",

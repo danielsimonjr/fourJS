@@ -191,6 +191,11 @@ export {
   type XyzLoaderOptions,
 } from "./xyz.js";
 export {
+  createImageLutLoader,
+  type ImageLutSource,
+  type ImageLutOptions,
+} from "./image-lut.js";
+export {
   createVtkLoader,
   type VtkAsset,
   type VtkLoaderOptions,
