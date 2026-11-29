@@ -77,3 +77,7 @@ application-defined JSON in a GLB export. Each instance owns its metadata.
 shaded mesh for each volume. It computes missing vertex normals and preserves
 per-corner color and opacity. Call the returned instance's `dispose()` to detach
 its scene and release its meshes, geometry and materials.
+
+## Inspecting joint poses
+
+Add a `SkeletonGuide` for a native skeleton to the scene, then call `guide.updatePose()` after sampling animation. Lines connect each joint to its nearest ancestor in the same rig, including across intermediate transform nodes. The guide can have its own transformed parent. Call `guide.dispose()` when removing it permanently.
