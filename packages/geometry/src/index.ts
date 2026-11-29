@@ -143,6 +143,10 @@ export {
 } from "./guides.js";
 export { exportObj, type ObjMesh } from "./obj-export.js";
 export { exportPly, type PlyFormat, type PlyMesh } from "./ply-export.js";
+export {
+  roundedBoxGeometry,
+  type RoundedBoxGeometryOptions,
+} from "./rounded-box.js";
 export { parametricGeometry } from "./parametric.js";
 export {
   ConvexHull,
