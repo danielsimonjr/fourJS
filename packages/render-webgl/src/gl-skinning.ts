@@ -1,4 +1,4 @@
-import { useFogProgram } from "./gl-fog.js";
+import { useFogProgram } from "./gl-program.js";
 /**
  * The skinned pipelines (§54, §62; RFC 0003 — gaps PH-10 + R-22, 2026-08-28):
  * a skinned variant of the unlit and of the lit program, reached only through

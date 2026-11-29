@@ -1,4 +1,4 @@
-import { useFogProgram } from "./gl-fog.js";
+import { useFogProgram } from "./gl-program.js";
 /**
  * The batched particle pipeline for the WebGL 2 backend (§36, §64 stage 6,
  * §112; plan P9-3).

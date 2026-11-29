@@ -1,4 +1,4 @@
-import { useFogProgram } from "./gl-fog.js";
+import { useFogProgram } from "./gl-program.js";
 /**
  * The metallic-roughness pipeline (§59, §68) — this backend's sixth program,
  * added by R-13 on 2026-08-08.

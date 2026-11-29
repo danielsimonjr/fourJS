@@ -1,4 +1,4 @@
-import { aliasFogContext } from "./gl-fog.js";
+import { aliasFogContext } from "./gl-program.js";
 /**
  * §65 batching for the WebGL 2 backend — the GPU half of `@fourjs/render`'s
  * {@link RenderBatcher} (R-9, 2026-08-09).

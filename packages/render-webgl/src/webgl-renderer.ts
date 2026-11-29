@@ -1,4 +1,4 @@
-import { setGlViewFog } from "./gl-fog.js";
+import { setGlViewFog } from "./gl-program.js";
 /**
  * The WebGL 2 backend (§61, §62, §120) — the MVP's only renderer.
  *

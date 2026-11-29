@@ -1,5 +1,9 @@
 import { expect, it, vi } from "vitest";
-import { aliasFogContext, setGlViewFog, useFogProgram } from "../src/gl-fog.js";
+import {
+  aliasFogContext,
+  setGlViewFog,
+  useFogProgram,
+} from "../src/gl-program.js";
 import type { WebglContext } from "../src/gl-program.js";
 it("uploads exactly once per program and view through an instancing adapter and clears previous fog", () => {
   const gl = {

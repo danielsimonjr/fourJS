@@ -1,4 +1,4 @@
-import { useFogProgram } from "./gl-fog.js";
+import { useFogProgram } from "./gl-program.js";
 /**
  * The node-material pipeline (§60, §62; RFC 0001 — gap R-14): a GLSL ES 3.00
  * emitter over `@fourjs/materials`' shader-graph IR, a program class, and the
