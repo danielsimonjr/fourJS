@@ -26,6 +26,9 @@ import {
   OrthographicCamera,
   PerspectiveCamera,
   createFullscreenViewport,
+  PointLight,
+  DirectionalLight,
+  resolveWorldTransforms,
 } from "@fourjs/scene";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -1095,6 +1098,46 @@ describe("glTF cameras", () => {
     }
   });
 
+  it("keeps cameras, a point light, and skinned geometry attached to the same animated joint", async () => {
+    const extension = "KHR_lights_punctual";
+    const asset = await parse(
+      skinnedDocument((doc) => {
+        doc.extensionsUsed = [extension];
+        doc.extensions = {
+          [extension]: { lights: [{ type: "point", intensity: 2 }] },
+        };
+        doc.cameras = [
+          { type: "perspective", perspective: { znear: 0.1, yfov: 0.7 } },
+        ];
+        const nodes = doc.nodes as Record<string, unknown>[];
+        Object.assign(nodes[2], {
+          mesh: 0,
+          skin: 0,
+          camera: 0,
+          extensions: { [extension]: { light: 0 } },
+        });
+      }),
+    );
+    const instance = instantiateGltf(asset);
+    const joint = instance.nodes[2],
+      eye = instance.cameras[0];
+    expect(joint).toBeInstanceOf(Bone);
+    expect(eye.parent).toBe(joint);
+    expect(joint.children.some((n) => n instanceof PointLight)).toBe(true);
+    expect(
+      joint.children.some(
+        (n) => n instanceof Mesh && n.skeleton?.bones[1] === joint,
+      ),
+    ).toBe(true);
+    const mixer = new AnimationMixer(instance);
+    mixer.play(instance.animations[0]);
+    mixer.advance(0.5);
+    eye.updateViewMatrix();
+    const right = new Vector3(1, 1, 0).applyMatrix4(eye.viewMatrix);
+    expect(right.x).toBeCloseTo(Math.SQRT1_2, 6);
+    expect(right.y).toBeCloseTo(-Math.SQRT1_2, 6);
+  });
+
   it("uses the viewport aspect for an unframed camera and retains finite clipping", async () => {
     const asset = await parse({
       asset: { version: "2.0" },
@@ -1113,4 +1156,66 @@ describe("glTF cameras", () => {
     expect(eye).toMatchObject({ aspect: 3, far: 12 });
     app.dispose();
   });
+});
+
+it("instantiates each punctual light reference under its transformed glTF node", async () => {
+  const extension = "KHR_lights_punctual";
+  const asset = await parse(
+    triangleDocument((doc) => {
+      doc["extensionsRequired"] = doc["extensionsUsed"] = [extension];
+      doc["extensions"] = {
+        [extension]: {
+          lights: [
+            {
+              type: "point",
+              name: "Bulb",
+              intensity: 12,
+              color: [0.5, 1, 0.25],
+              range: 15,
+            },
+            { type: "directional" },
+            {
+              type: "spot",
+              spot: { innerConeAngle: 0.1, outerConeAngle: 0.6 },
+            },
+          ],
+        },
+      };
+      doc["nodes"] = [
+        {
+          mesh: 0,
+          translation: [2, 0, 0],
+          children: [1, 2, 3],
+          extensions: { [extension]: { light: 0 } },
+        },
+        { translation: [0, 3, 0], extensions: { [extension]: { light: 0 } } },
+        { extensions: { [extension]: { light: 1 } } },
+        { extensions: { [extension]: { light: 2 } } },
+      ];
+    }),
+  );
+  const instance = instantiateGltf(asset);
+  expect(asset.ignored).toEqual([]);
+  expect(instance.nodes[0]).toBeInstanceOf(Mesh);
+  const [bulb] = instance.nodes[0].children;
+  const [other] = instance.nodes[1].children;
+  expect(bulb).toBeInstanceOf(PointLight);
+  expect(other).not.toBe(bulb);
+  expect(bulb).toMatchObject({
+    name: "Bulb",
+    range: 15,
+    intensity: 12,
+    color: [0.5, 1, 0.25],
+  });
+  expect(instance.nodes[2].children[0]).toBeInstanceOf(DirectionalLight);
+  expect(instance.nodes[3].children[0]).toMatchObject({
+    lightType: "spot",
+    innerConeAngle: 0.1,
+    outerConeAngle: 0.6,
+  });
+  resolveWorldTransforms(instance.scene!);
+  expect(other.transform.worldMatrix.elements.slice(12, 15)).toEqual(
+    new Float64Array([2, 3, 0]),
+  );
+  expect(instantiateGltf(asset).nodes[0].children[0]).not.toBe(bulb);
 });

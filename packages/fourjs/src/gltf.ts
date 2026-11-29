@@ -115,6 +115,9 @@ import {
   PerspectiveCamera,
   OrthographicCamera,
   type Camera,
+  DirectionalLight,
+  PointLight,
+  SpotLight,
   type Node,
 } from "@fourjs/scene";
 
@@ -485,6 +488,23 @@ export function instantiateGltf(asset: GltfAsset): GltfInstance {
       node = new Group();
     }
     for (const mesh of meshes) if (mesh !== node) node.add(mesh);
+    if (record.light !== undefined) {
+      const options = asset.lights[record.light];
+      let light: Node;
+      switch (options.type) {
+        case "directional":
+          light = new DirectionalLight(options);
+          break;
+        case "point":
+          light = new PointLight(options);
+          break;
+        case "spot":
+          light = new SpotLight(options);
+          break;
+      }
+      light.name = options.name;
+      node.add(light);
+    }
     if (camera && camera !== node) node.add(camera);
     node.name = record.name || (node === camera ? camera.name : "");
     let sharedWeights: Float32Array | undefined;

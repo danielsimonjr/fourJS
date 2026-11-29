@@ -58,13 +58,15 @@
  *   {@link GltfCompressedTexture} (`format` + `levels`), falling back to
  *   `textures[i].source` or an `ignoredTextures` record when absent.
  * - **Cameras**: orthographic and finite or infinite perspective projections.
+ * - **Lights**: node attachments for the directional, point and spot lights in
+ *   `KHR_lights_punctual`. Each instance inherits its glTF node transform.
  * - **User metadata**: `extras` on the document, nodes, meshes, and materials,
  *   detached via `cloneJsonValue`.
  *
  * **Refused, loudly and by name** (§85, §96 — retrying cannot fix a file):
  * any `extensionsRequired` entry other than `KHR_draco_mesh_compression`
  * (with `dracoDecoder`), `KHR_texture_basisu` (with `basisTranscoder`),
- * `KHR_materials_ior`, and `KHR_materials_emissive_strength`,
+ * `KHR_materials_ior`, `KHR_materials_emissive_strength`, and `KHR_lights_punctual`,
  * sparse accessors, more than four morph targets (`primitive.targets.length`
  * or `meshes.weights`/`nodes.weights` outside 1..4, a target `TANGENT`
  * stream), `MASK` alpha (no cutoff in the material tier), strip/fan
@@ -159,6 +161,7 @@ import {
   type TextureWrapMode,
 } from "./texture.js";
 
+const LIGHTS_EXTENSION = "KHR_lights_punctual";
 const IOR_EXTENSION = "KHR_materials_ior";
 const EMISSION_EXTENSION = "KHR_materials_emissive_strength";
 const BASISU_EXTENSION = "KHR_texture_basisu";
@@ -339,6 +342,17 @@ export type GltfCameraRecord =
       readonly znear: number;
       readonly zfar: number;
     };
+/** A KHR_lights_punctual definition. Each node reference creates a separate light. */
+export interface GltfLightRecord {
+  readonly type: "directional" | "point" | "spot";
+  readonly name: string;
+  readonly color: readonly [number, number, number];
+  readonly intensity: number;
+  /** Distance cutoff in metres; zero denotes unbounded range. */
+  readonly range: number;
+  readonly innerConeAngle: number;
+  readonly outerConeAngle: number;
+}
 
 /** One glTF node — the transform either as TRS or as a raw matrix. */
 export interface GltfNodeRecord {
@@ -362,6 +376,8 @@ export interface GltfNodeRecord {
   readonly mesh: number | null;
   /** Index into {@link GltfAsset.cameras} when the node instantiates a camera. */
   readonly camera?: number;
+  /** Index of the punctual light attached to this node, when present. */
+  readonly light?: number;
   /** Index into {@link GltfAsset.skins}, or `null`. */
   readonly skin: number | null;
   /** Morph weights (1..4) from `nodes[i].weights`, when authored. */
@@ -533,6 +549,9 @@ export class GltfAsset implements Disposable {
   /** The meshes, in file order. */
   readonly meshes: readonly GltfMeshRecord[];
 
+  /** Punctual light definitions, in file order. */
+  readonly lights: readonly GltfLightRecord[];
+
   /** The materials, in file order. */
   readonly materials: readonly GltfMaterialRecord[];
 
@@ -576,6 +595,7 @@ export class GltfAsset implements Disposable {
   /** Built by the loader; applications never construct one. */
   constructor(fields: {
     url: string;
+    lights?: readonly GltfLightRecord[];
     meshes: readonly GltfMeshRecord[];
     materials: readonly GltfMaterialRecord[];
     textures: readonly (GltfTexture | null)[];
@@ -589,6 +609,7 @@ export class GltfAsset implements Disposable {
     extras?: JsonValue;
   }) {
     this.url = fields.url;
+    this.lights = fields.lights ?? [];
     this.meshes = fields.meshes;
     this.materials = fields.materials;
     this.textures = fields.textures;
@@ -625,6 +646,86 @@ export class GltfAsset implements Disposable {
       }
     }
   }
+}
+
+/** Reads one optional extension object, validating its container and payload. */
+function punctualExtension(
+  record: Record<string, unknown>,
+  url: string,
+  where: string,
+): Record<string, unknown> | undefined {
+  if (record["extensions"] === undefined) return undefined;
+  const extensions = asObject(record["extensions"], url, where + ".extensions");
+  const value = extensions[LIGHTS_EXTENSION];
+  return value === undefined
+    ? undefined
+    : asObject(value, url, where + ".extensions." + LIGHTS_EXTENSION);
+}
+
+/** Reads the light definitions shared by node references. */
+function punctualLights(
+  document: Record<string, unknown>,
+  url: string,
+): GltfLightRecord[] {
+  const extension = punctualExtension(document, url, "document");
+  if (extension === undefined) return [];
+  const path = "extensions." + LIGHTS_EXTENSION + ".lights";
+  const records = asArray(extension["lights"], url, path);
+  if (records.length === 0) refuse(url, path, "expected at least one light.");
+  return records.map((value, i) => {
+    const where = path + "[" + String(i) + "]";
+    const record = asObject(value, url, where);
+    const type = record["type"];
+    if (type !== "directional" && type !== "point" && type !== "spot")
+      refuse(url, where + ".type", "expected directional, point or spot.");
+    const color = optionalTuple(record, "color", 3, [1, 1, 1], url, where);
+    if (color.some((channel) => channel < 0 || channel > 1))
+      refuse(url, where + ".color", "expected linear RGB in [0, 1].");
+    const intensity = optionalNumber(record, "intensity", 1, url, where);
+    if (intensity < 0)
+      refuse(url, where + ".intensity", "expected nonnegative intensity.");
+    const range = optionalNumber(record, "range", 0, url, where);
+    if (record["range"] !== undefined && range <= 0)
+      refuse(url, where + ".range", "expected positive range.");
+    let innerConeAngle = 0;
+    let outerConeAngle = Math.PI / 4;
+    if (type === "spot" && record["spot"] !== undefined) {
+      const spot = asObject(record["spot"], url, where + ".spot");
+      innerConeAngle = optionalNumber(
+        spot,
+        "innerConeAngle",
+        0,
+        url,
+        where + ".spot",
+      );
+      outerConeAngle = optionalNumber(
+        spot,
+        "outerConeAngle",
+        Math.PI / 4,
+        url,
+        where + ".spot",
+      );
+      if (
+        innerConeAngle < 0 ||
+        outerConeAngle > Math.PI / 2 ||
+        outerConeAngle <= innerConeAngle
+      )
+        refuse(
+          url,
+          where + ".spot",
+          "expected 0 ≤ innerConeAngle < outerConeAngle ≤ π/2.",
+        );
+    }
+    return {
+      type,
+      name: nameOf(record, url, where),
+      color: [color[0], color[1], color[2]],
+      intensity,
+      range,
+      innerConeAngle,
+      outerConeAngle,
+    };
+  });
 }
 
 /** Throws this loader's §85-precise refusal (§96: never accept malformed data). */
@@ -1713,6 +1814,7 @@ async function parseGltf(
     const unsupported = list.filter(
       (entry) =>
         !(
+          entry === LIGHTS_EXTENSION ||
           entry === IOR_EXTENSION ||
           entry === EMISSION_EXTENSION ||
           (entry === DRACO_EXTENSION && options.dracoDecoder !== undefined) ||
@@ -1746,7 +1848,10 @@ async function parseGltf(
   const used = document["extensionsUsed"];
   if (used !== undefined) {
     const ignoredExtensions = asArray(used, url, "extensionsUsed").filter(
-      (name) => name !== IOR_EXTENSION && name !== EMISSION_EXTENSION,
+      (name) =>
+        name !== LIGHTS_EXTENSION &&
+        name !== IOR_EXTENSION &&
+        name !== EMISSION_EXTENSION,
     );
     if (ignoredExtensions.length)
       ignore(
@@ -2486,6 +2591,7 @@ async function parseGltf(
 
   // --- nodes ------------------------------------------------------------
   const nodeRecords = collection(document, "nodes", url);
+  const lights = punctualLights(document, url);
   const nodes: GltfNodeRecord[] = [];
   for (let i = 0; i < nodeRecords.length; i += 1) {
     const where = `nodes[${String(i)}]`;
@@ -2570,7 +2676,18 @@ async function parseGltf(
       where,
     );
     const scale = optionalTuple(record, "scale", 3, [1, 1, 1], url, where);
+    const lightRef = punctualExtension(record, url, where);
+    const light =
+      lightRef === undefined
+        ? undefined
+        : requiredIndex(
+            lightRef["light"],
+            lights.length,
+            url,
+            where + ".extensions." + LIGHTS_EXTENSION + ".light",
+          );
     const node: GltfNodeRecord = {
+      ...(light === undefined ? {} : { light }),
       name: nameOf(record, url, where),
       children,
       translation: [translation[0], translation[1], translation[2]],
@@ -2933,6 +3050,7 @@ async function parseGltf(
   return new GltfAsset({
     url,
     cameras,
+    lights,
     meshes,
     materials,
     textures,
