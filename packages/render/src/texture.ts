@@ -144,8 +144,7 @@ export type TextureMinFilter = MaterialTextureMinFilter;
  * How a texture is addressed outside `[0, 1]` (§77's "wrap modes"; R-30,
  * 2026-08-13).
  *
- * One field for both axes — see {@link MaterialTextureWrap} for why, and for how
- * it widens.
+ * Used by the shared wrap mode and the individual S, T and R overrides.
  */
 export type TextureWrap = MaterialTextureWrap;
 
@@ -416,6 +415,12 @@ export interface TextureSource {
    * than silently sample black.
    */
   readonly wrap?: TextureWrap;
+  /** Optional S-axis addressing override. */
+  readonly wrapS?: TextureWrap;
+  /** Optional T-axis addressing override. */
+  readonly wrapT?: TextureWrap;
+  /** Optional R-axis addressing override. */
+  readonly wrapR?: TextureWrap;
 
   /**
    * Whether the backend builds a full mip chain for this texture at upload
@@ -686,6 +691,9 @@ export function validateTextureSource(source: TextureSource): void {
   if (source.filter !== undefined) {
     validateEnum(source.filter, FILTERS, "filter");
   }
+  for (const axis of ["wrapS", "wrapT", "wrapR"] as const) {
+    if (source[axis] !== undefined) validateEnum(source[axis], WRAPS, axis);
+  }
   if (source.wrap !== undefined) {
     validateEnum(source.wrap, WRAPS, "wrap");
   }
@@ -944,6 +952,20 @@ export class Texture implements Disposable, SpriteTexture {
    */
   get wrap(): TextureWrap {
     return this.#source.wrap ?? "clamp-to-edge";
+  }
+  /** Effective S-axis addressing. */
+  get wrapS(): TextureWrap {
+    return this.#source.wrapS ?? this.wrap;
+  }
+
+  /** Effective T-axis addressing. */
+  get wrapT(): TextureWrap {
+    return this.#source.wrapT ?? this.wrap;
+  }
+
+  /** Effective R-axis addressing. */
+  get wrapR(): TextureWrap {
+    return this.#source.wrapR ?? this.wrap;
   }
 
   /**

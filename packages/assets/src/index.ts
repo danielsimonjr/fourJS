@@ -215,3 +215,8 @@ export {
   cubeLutTextureSource,
   type CubeLut,
 } from "./cube-lut.js";
+export {
+  createMddLoader,
+  type MddAsset,
+  type MddLoaderOptions,
+} from "./mdd.js";

@@ -20,6 +20,8 @@ export interface GlbSurface {
   readonly ior: number;
   readonly transparent: boolean;
   readonly alphaCutoff?: number | null;
+  /** Omit COLOR_0 on primitives where the native surface disables vertex colours. Defaults to preserving the stream. */
+  readonly vertexColors?: boolean;
 }
 
 /** Lens parameters for a glTF 2.0 camera, in radians and scene units. */
@@ -206,6 +208,14 @@ export function exportMeshHierarchyGlb(
     return index;
   }
 
+  // A shared stream must be emitted once if any draw uses it. An unused native
+  // colour stream need not meet glTF's tighter normalized range constraints.
+  const coloredGeometries = new Set<BufferGeometry>();
+  for (const { geometry, surface } of nodes) {
+    if (geometry?.colors && surface?.vertexColors !== false)
+      coloredGeometries.add(geometry);
+  }
+
   /** Encodes shared geometry streams exactly once. */
   function primitiveFor(geometry: BufferGeometry) {
     if (geometry.drawCount === 0)
@@ -250,7 +260,7 @@ export function exportMeshHierarchyGlb(
         geometry.uvs.map((value, i) => (i % 2 === 1 ? 1 - value : value)),
         2,
       );
-    if (geometry.colors) {
+    if (geometry.colors && coloredGeometries.has(geometry)) {
       if (geometry.colors.some((value) => value < 0 || value > 1))
         throw new RangeError("glTF vertex colors must be in [0, 1].");
       attributes.COLOR_0 = append(geometry.colors, 4);
@@ -428,10 +438,18 @@ export function exportMeshHierarchyGlb(
           materials.push(encodeSurface(node.surface));
           surfaces.set(node.surface, material);
         }
+        let attributes = geometry.attributes;
+        if (
+          node.surface?.vertexColors === false &&
+          attributes.COLOR_0 !== undefined
+        ) {
+          attributes = { ...attributes };
+          delete attributes.COLOR_0;
+        }
         mesh = meshes.length;
         meshes.push({
           name: node.name,
-          primitives: [{ ...geometry, material }],
+          primitives: [{ ...geometry, attributes, material }],
         });
         instances.set(node.surface, mesh);
       }

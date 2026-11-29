@@ -1,0 +1,147 @@
+import { Vector3 as ThreeVector } from "three";
+import { ConvexHull as ThreeHull } from "three/addons/math/ConvexHull.js";
+import { ConvexGeometry as ThreeGeometry } from "three/addons/geometries/ConvexGeometry.js";
+import { expect, describe, it } from "vitest";
+import { ConvexHull, convexGeometry, type Point3D } from "../src/index.js";
+
+const point = (x = 0, y = 0, z = 0): Point3D => ({ x, y, z });
+const ref = (p: Point3D) => new ThreeVector(p.x, p.y, p.z);
+const cube: Point3D[] = [];
+for (const x of [-1, 1])
+  for (const y of [-1, 1]) for (const z of [-1, 1]) cube.push(point(x, y, z));
+function metrics(values: ArrayLike<number>) {
+  let area = 0,
+    volume = 0;
+  for (let i = 0; i < values.length; i += 9) {
+    const vertex = (k: number) =>
+      new ThreeVector(values[i + k], values[i + k + 1], values[i + k + 2]);
+    const a = vertex(0),
+      b = vertex(3),
+      c = vertex(6);
+    volume += a.dot(b.clone().cross(c)) / 6;
+    area += b.sub(a).cross(c.sub(a)).length() / 2;
+  }
+  return { area, volume };
+}
+
+describe("native 3D convex hull construction", () => {
+  it("triangulates a cube with outward flat normals and no inner, duplicate or face-interior vertices", () => {
+    const inputs = [
+      point(),
+      point(0, 0, 1),
+      ...cube,
+      point(0, -1, -1),
+      cube[1],
+    ];
+    const hull = new ConvexHull(inputs);
+    expect(hull.faces).toHaveLength(12);
+    expect(new Set(hull.faces.flatMap((f) => [f.a, f.b, f.c])).size).toBe(8);
+    const mesh = convexGeometry(hull);
+    expect(metrics(mesh.positions).area).toBeCloseTo(24);
+    expect(metrics(mesh.positions).volume).toBeCloseTo(8);
+    for (let i = 0; i < mesh.positions.length; i += 9) {
+      const read = (offset: number) =>
+        new ThreeVector().fromArray(mesh.positions, i + offset);
+      const a = read(0),
+        expected = read(3).sub(a).cross(read(6).sub(a)).normalize();
+      for (const delta of [0, 3, 6])
+        expect(
+          new ThreeVector()
+            .fromArray(mesh.normals!, i + delta)
+            .distanceTo(expected),
+        ).toBeLessThan(1e-6);
+    }
+    expect(hull.containsPoint(point(1, 1, 1))).toBe(true);
+    expect(hull.containsPoint(point(1 + 1e-8, 0, 0))).toBe(false);
+    expect(hull.containsPoint(point(NaN))).toBe(false);
+    expect(mesh.computeBounds().min.toArray()).toEqual([-1, -1, -1]);
+    expect(mesh.computeBounds().max.toArray()).toEqual([1, 1, 1]);
+  });
+
+  it("matches r187 area, signed volume, extreme vertices and containment on irregular point clouds", () => {
+    let seed = 9187;
+    const value = () => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return (seed / 2 ** 32) * 2 - 1;
+    };
+    for (let trial = 0; trial < 5; trial++) {
+      const cloud = Array.from({ length: 90 }, () =>
+        point(2 * value(), value() + 0.15, 0.6 * value()),
+      );
+      const vs = cloud.map(ref),
+        expected = new ThreeHull().setFromPoints(vs),
+        referenceMesh = new ThreeGeometry(vs);
+      const hull = new ConvexHull(cloud),
+        mesh = convexGeometry(cloud);
+      const actual = metrics(mesh.positions),
+        expectedMetrics = metrics(referenceMesh.getAttribute("position").array);
+      expect(actual.volume).toBeCloseTo(expectedMetrics.volume, 6);
+      expect(actual.area).toBeCloseTo(expectedMetrics.area, 6);
+      const vertices = new Set(
+        hull.faces
+          .flatMap((f) => [f.a, f.b, f.c])
+          .map((p) => ref(p).toArray().join(",")),
+      );
+      const expectedVertices = new Set(
+        expected.faces.flatMap((f) =>
+          [0, 1, 2].map((i) => f.getEdge(i).head().point.toArray().join(",")),
+        ),
+      );
+      expect(vertices).toEqual(expectedVertices);
+      const edges = new Map<string, number>();
+      for (const f of hull.faces) {
+        const ids = [f.a, f.b, f.c].map((v) => ref(v).toArray().join(","));
+        for (let i = 0; i < 3; i++) {
+          const key = [ids[i], ids[(i + 1) % 3]].sort().join("/");
+          edges.set(key, (edges.get(key) ?? 0) + 1);
+        }
+      }
+      expect([...edges.values()].every((n) => n === 2)).toBe(true);
+      for (const p of cloud) expect(hull.containsPoint(p)).toBe(true);
+      for (let i = 0; i < 200; i++) {
+        const p = point(2 * value(), value(), value());
+        expect(hull.containsPoint(p)).toBe(expected.containsPoint(ref(p)));
+      }
+      referenceMesh.dispose();
+    }
+  });
+
+  it("snapshots source data and accepts translated or uniformly rescaled hulls", () => {
+    for (const [scale, shift] of [
+      [1e-240, 0],
+      [1e240, 0],
+      [1, 1e14],
+      [1e308, 0],
+    ]) {
+      const cloud = cube.map((p) => ({
+        x: p.x * scale + shift,
+        y: p.y * scale + shift,
+        z: p.z * scale + shift,
+      }));
+      const hull = new ConvexHull(cloud);
+      expect(hull.faces).toHaveLength(12);
+      cloud[0].x = 0;
+      expect(hull.containsPoint(point(shift, shift, shift))).toBe(true);
+      expect(
+        hull.containsPoint(point(1.25 * scale + shift, shift, shift)),
+      ).toBe(false);
+      expect(
+        hull.containsPoint(point(shift - scale, shift - scale, shift - scale)),
+      ).toBe(true);
+    }
+  });
+
+  it("rejects missing volume and invalid coordinates", () => {
+    const tetra = [point(), point(1), point(0, 1), point(0, 0, 1)];
+    expect(new ConvexHull(tetra).faces).toHaveLength(4);
+    for (const points of [
+      [],
+      [point(), point(), point(), point()],
+      [point(2), point(2), point(2), point(2)],
+      [point(), point(1), point(2), point(3)],
+      [point(), point(1), point(0, 1), point(1, 1)],
+      [...tetra, point(Infinity)],
+    ])
+      expect(() => convexGeometry(points)).toThrow(/noncoplanar finite points/);
+  });
+});
