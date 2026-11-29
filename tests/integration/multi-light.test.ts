@@ -382,16 +382,18 @@ describe("R-17 — the light set reaches the GPU (§68)", () => {
 
   it("uploads the count once per pipeline, on the frame it changes", async () => {
     const test = await harness();
-    test.scene.add(new PointLight());
     test.scene.add(
       new Renderable(boxGeometry(), new LitMaterial({ color: [1, 1, 1, 1] })),
     );
     test.scene.add(new Renderable(boxGeometry(), new StandardMaterial()));
     resolveWorldTransforms(test.scene);
 
-    // First frame: every cache is cold, so the two `useMap` switches and the
-    // two counts are the `uniform1i` traffic. Isolate the counts by taking the
-    // difference against the *second* frame, where only the arrays repeat.
+    // Warm both programs and their fixed sampler bindings before measuring
+    // the punctual count's transition from zero to one.
+    test.renderer.render(test.scene, test.views);
+    test.scene.add(new PointLight());
+    resolveWorldTransforms(test.scene);
+    test.recorder.reset();
     test.renderer.render(test.scene, test.views);
     const first = uploads(test);
     test.recorder.reset();
