@@ -624,3 +624,56 @@ describe("Viewport (§48)", () => {
     expect(minimap.clearColor).toEqual([0, 0, 0, 0.5]);
   });
 });
+
+describe("tiled camera projection", () => {
+  for (const range of ["negative-one-to-one", "zero-to-one"] as const) {
+    for (const camera of [
+      new PerspectiveCamera({ aspect: 2 }),
+      new OrthographicCamera({ left: -3, right: 5, bottom: -4, top: 2 }),
+    ]) {
+      it(`selects an off-center tile for ${camera.constructor.name} in ${range}`, () => {
+        camera.updateProjectionMatrix(range);
+        const projection = camera.projectionMatrix;
+        const inverse = camera.inverseProjectionMatrix;
+        const full = projection.clone();
+        camera.setViewOffset(400, 200, 40, 30, 120, 100);
+        expect(camera.projectionMatrix).toBe(projection);
+        expect(camera.inverseProjectionMatrix).toBe(inverse);
+        const savedView = camera.view;
+        for (const [x, y] of [
+          [-1, -1],
+          [0.25, -0.4],
+          [1, 1],
+        ]) {
+          const point = new Vector3(x, y, 0.5)
+            .applyProjection(inverse)
+            .applyProjection(full);
+          expect(point.x).toBeCloseTo((2 * (40 + (x + 1) * 60)) / 400 - 1, 12);
+          expect(point.y).toBeCloseTo(1 - (2 * (30 + (1 - y) * 50)) / 200, 12);
+          expect(point.z).toBeCloseTo(0.5, 12);
+        }
+        camera.setViewOffset(400, 200, 0, 0, 400, 200);
+        expect(camera.view).toBe(savedView);
+        expectElementsCloseTo(projection, [...full.elements]);
+        camera.clearViewOffset();
+        expect(camera.view?.enabled).toBe(false);
+        expectElementsCloseTo(projection, [...full.elements]);
+      });
+    }
+  }
+
+  it("rejects invalid dimensions without changing the active projection", () => {
+    const camera = new PerspectiveCamera({ aspect: 2 });
+    camera.clearViewOffset();
+    const before = camera.projectionMatrix.elements.slice();
+    expect(() => camera.setViewOffset(400, 0, 2, 1, 100, 30)).toThrow(
+      RangeError,
+    );
+    expect(() => camera.setViewOffset(400, 100, NaN, 1, 100, 30)).toThrow(
+      RangeError,
+    );
+    expect(camera.view).toBeNull();
+    expect(camera.aspect).toBe(2);
+    expect(camera.projectionMatrix.elements).toEqual(before);
+  });
+});
