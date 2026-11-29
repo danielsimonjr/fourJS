@@ -62,7 +62,8 @@
  *
  * **Refused, loudly and by name** (§85, §96 — retrying cannot fix a file):
  * any `extensionsRequired` entry other than `KHR_draco_mesh_compression`
- * (with `dracoDecoder`) and `KHR_texture_basisu` (with `basisTranscoder`),
+ * (with `dracoDecoder`), `KHR_texture_basisu` (with `basisTranscoder`),
+ * `KHR_materials_ior`, and `KHR_materials_emissive_strength`,
  * sparse accessors, more than four morph targets (`primitive.targets.length`
  * or `meshes.weights`/`nodes.weights` outside 1..4, a target `TANGENT`
  * stream), `CUBICSPLINE` samplers, `MASK` alpha (no cutoff in the material
@@ -1638,7 +1639,7 @@ async function parseGltf(
         url,
         "extensionsRequired",
         `the document requires extension(s) ${unsupported.map(String).join(", ")}; ` +
-          "no extension — compression included — is in the §78 tier" +
+          "the enabled loader cannot decode those extensions" +
           (unsupported.includes(DRACO_EXTENSION)
             ? " (supply GltfLoaderOptions.dracoDecoder for Draco)."
             : unsupported.includes(BASISU_EXTENSION)
