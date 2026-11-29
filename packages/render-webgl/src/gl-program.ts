@@ -1139,16 +1139,26 @@ vec3 punctualIrradiance(int i, vec3 p, out vec3 l) {
 export const HEMISPHERE_LIGHT_GLSL = `uniform vec3 hemisphereSky;
 uniform vec3 hemisphereGround;
 uniform vec3 hemisphereUp;
-uniform bool useHemisphere;
+uniform int useHemisphere;
+uniform vec3 probe[9];
 
 vec3 hemisphereAmbient(float normalLength, vec3 n) {
-  if (!useHemisphere) {
-    return vec3(0.0);
+  vec3 indirect = vec3(0.0);
+  if ((useHemisphere & 2) != 0) {
+    indirect = probe[0];
+    if (normalLength > 0.0) {
+      indirect += probe[1] * n.y + probe[2] * n.z + probe[3] * n.x
+        + probe[4] * n.x*n.y + probe[5] * n.y*n.z
+        + probe[6] * (3.0*n.z*n.z - 1.0) + probe[7] * n.x*n.z
+        + probe[8] * (n.x*n.x - n.y*n.y);
+    }
+    indirect = max(indirect, vec3(0.0));
   }
+  if ((useHemisphere & 1) == 0) return indirect;
   float w = normalLength > 0.0
     ? clamp(0.5 * dot(n, hemisphereUp) + 0.5, 0.0, 1.0)
     : 0.5;
-  return mix(hemisphereGround, hemisphereSky, w);
+  return indirect + mix(hemisphereGround, hemisphereSky, w);
 }
 `;
 
@@ -1157,6 +1167,7 @@ const HEMISPHERE_UNIFORM_NAMES = [
   "hemisphereGround",
   "hemisphereUp",
   "useHemisphere",
+  "probe[0]",
 ] as const;
 
 /**
@@ -1178,7 +1189,7 @@ export class HemisphereLightUniforms {
   readonly #locations: readonly GlUniformLocation[];
 
   /** CPU mirror of `useHemisphere`, seeded at GL's initial value. */
-  #enabled = false;
+  #enabled = 0;
 
   private constructor(
     gl: WebglContext,
@@ -1213,6 +1224,13 @@ export class HemisphereLightUniforms {
   upload(lights: SceneLights): void {
     const gl = this.#gl;
     const at = this.#locations;
+    const enabled =
+      Number(lights.hasHemisphereLight) + 2 * Number(lights.hasLightProbe);
+    if (enabled !== this.#enabled) {
+      gl.uniform1i(at[3], enabled);
+      this.#enabled = enabled;
+    }
+    if (lights.hasLightProbe) gl.uniform3fv(at[4], lights.probeCoefficients);
     if (lights.hasHemisphereLight) {
       const up = lights.hemisphereUp;
       vec3Scratch.set(lights.hemisphereSky);
@@ -1223,13 +1241,6 @@ export class HemisphereLightUniforms {
       vec3Scratch[1] = up.y;
       vec3Scratch[2] = up.z;
       gl.uniform3fv(at[2], vec3Scratch);
-      if (!this.#enabled) {
-        gl.uniform1i(at[3], 1);
-        this.#enabled = true;
-      }
-    } else if (this.#enabled) {
-      gl.uniform1i(at[3], 0);
-      this.#enabled = false;
     }
   }
 }
