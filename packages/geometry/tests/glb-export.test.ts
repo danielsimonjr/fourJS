@@ -269,6 +269,29 @@ it("shares binary positions across materials and validates glTF factor bounds", 
       ),
     ).toThrow(/volume/);
   }
+  const thicknessTexture = {
+    image: { width: 1, height: 1, data: Uint8Array.of(0, 128, 0, 255) },
+    sampler: { magFilter: 9729, minFilter: 9729, wrapS: 33071, wrapT: 33071 },
+    texCoord: 1 as const,
+  };
+  const mappedGeometry = new BufferGeometry({
+    positions: geometry.positions,
+    uvs: new Float32Array(6),
+    uvs1: new Float32Array(6),
+  });
+  const mapped = exportMeshHierarchyGlb(
+    [
+      {
+        geometry: mappedGeometry,
+        surface: { ...glass, textures: { thicknessTexture } },
+      },
+    ],
+    [0],
+  );
+  expect(json(mapped)).toHaveProperty(
+    "materials.0.extensions.KHR_materials_volume.thicknessTexture",
+    { index: 0, texCoord: 1 },
+  );
   const mask = { ...surface, transparent: false, alphaCutoff: 0.75 };
   expect(
     json(exportMeshHierarchyGlb([{ geometry, surface: mask }], [0])),
