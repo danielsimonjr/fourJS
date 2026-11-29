@@ -63,6 +63,7 @@ export { COMPUTE_ENTRY_POINT, supportsCompute } from "./compute.js";
 export type {
   ColorGradeEffect,
   CopyEffect,
+  FxaaEffect,
   EffectDestinationRect,
   EffectRenderPass,
   GraphEffect,
