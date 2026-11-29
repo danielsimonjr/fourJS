@@ -17,7 +17,14 @@ import { AnimationMixer } from "@fourjs/animation";
 import { isFourError, resetDevWarnings } from "@fourjs/core";
 import { StandardMaterial } from "@fourjs/materials";
 import { Mesh } from "@fourjs/render";
-import { Bone, Group, MorphWeights } from "@fourjs/scene";
+import {
+  Bone,
+  Group,
+  MorphWeights,
+  PointLight,
+  DirectionalLight,
+  resolveWorldTransforms,
+} from "@fourjs/scene";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { instantiateGltf } from "../src/index.js";
@@ -612,6 +619,81 @@ describe("instantiateGltf: animations (§17, RFC 0003)", () => {
   });
 });
 
+describe("glTF CUBICSPLINE playback", () => {
+  it("unpacks per-key groups and samples all four paths over a two-second span", async () => {
+    const times = new Float32Array([0, 2]);
+    // For each key: incoming derivative, value, outgoing derivative.
+    const trs = new Float32Array([
+      0, 0, 0, 1, 2, 3, 4, 0, 0, 0, 2, 0, 3, 4, 5, 0, 0, 0,
+    ]);
+    const rotation = new Float32Array([
+      0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, -1, 0, 0, 0, 0,
+    ]);
+    const weights = new Int8Array([0, 0, 0, 127, 127, 0, 0, 127, 127, 0, 0, 0]);
+    const parts = [TRI_POSITIONS, times, trs, rotation, weights];
+    const { bytes, offsets } = pack(...parts);
+    const asset = await parse({
+      asset: { version: "2.0" },
+      buffers: [{ byteLength: bytes.byteLength, uri: dataUri(bytes) }],
+      bufferViews: parts.map((data, i) => ({
+        buffer: 0,
+        byteOffset: offsets[i],
+        byteLength: data.byteLength,
+      })),
+      accessors: [
+        { bufferView: 0, componentType: 5126, count: 3, type: "VEC3" },
+        { bufferView: 1, componentType: 5126, count: 2, type: "SCALAR" },
+        { bufferView: 2, componentType: 5126, count: 6, type: "VEC3" },
+        { bufferView: 3, componentType: 5126, count: 6, type: "VEC4" },
+        {
+          bufferView: 4,
+          componentType: 5120,
+          normalized: true,
+          count: 12,
+          type: "SCALAR",
+        },
+      ],
+      meshes: [
+        {
+          primitives: [
+            {
+              attributes: { POSITION: 0 },
+              targets: [{ POSITION: 0 }, { POSITION: 0 }],
+            },
+          ],
+        },
+      ],
+      nodes: [{ mesh: 0 }],
+      scenes: [{ nodes: [0] }],
+      scene: 0,
+      animations: [
+        {
+          samplers: [2, 3, 4].map((output) => ({
+            input: 1,
+            output,
+            interpolation: "CUBICSPLINE",
+          })),
+          channels: [
+            { sampler: 0, target: { node: 0, path: "translation" } },
+            { sampler: 0, target: { node: 0, path: "scale" } },
+            { sampler: 1, target: { node: 0, path: "rotation" } },
+            { sampler: 2, target: { node: 0, path: "weights" } },
+          ],
+        },
+      ],
+    });
+    const instance = instantiateGltf(asset);
+    const mixer = new AnimationMixer(instance);
+    mixer.play(instance.animations[0]);
+    mixer.advance(1);
+    const { position, scale, rotation: q } = instance.nodes[0].transform;
+    expect([position.x, position.y, position.z]).toEqual([3, 2.5, 4]);
+    expect([scale.x, scale.y, scale.z]).toEqual([3, 2.5, 4]);
+    expect([q.x, q.y, q.z, q.w]).toEqual([0, 0, 1, 0]);
+    expect(Array.from(instance.morphWeights[0]!)).toEqual([0.75, 0.25]);
+  });
+});
+
 describe("instantiateGltf: one-target morph (RFC 0003 WP-SK.4)", () => {
   it("builds positions1 and attaches MorphWeights, preferring node weights", async () => {
     const deltas = new Float32Array([0, 1, 0, 0, 1, 0, 0, 1, 0]);
@@ -925,4 +1007,66 @@ describe("instantiateGltf: KHR_texture_basisu compressed maps (R-30c)", () => {
     expect(map.source.format).toBe("bc7-rgba-unorm");
     expect(map.source.levels).toBe(levels);
   });
+});
+
+it("instantiates each punctual light reference under its transformed glTF node", async () => {
+  const extension = "KHR_lights_punctual";
+  const asset = await parse(
+    triangleDocument((doc) => {
+      doc["extensionsRequired"] = doc["extensionsUsed"] = [extension];
+      doc["extensions"] = {
+        [extension]: {
+          lights: [
+            {
+              type: "point",
+              name: "Bulb",
+              intensity: 12,
+              color: [0.5, 1, 0.25],
+              range: 15,
+            },
+            { type: "directional" },
+            {
+              type: "spot",
+              spot: { innerConeAngle: 0.1, outerConeAngle: 0.6 },
+            },
+          ],
+        },
+      };
+      doc["nodes"] = [
+        {
+          mesh: 0,
+          translation: [2, 0, 0],
+          children: [1, 2, 3],
+          extensions: { [extension]: { light: 0 } },
+        },
+        { translation: [0, 3, 0], extensions: { [extension]: { light: 0 } } },
+        { extensions: { [extension]: { light: 1 } } },
+        { extensions: { [extension]: { light: 2 } } },
+      ];
+    }),
+  );
+  const instance = instantiateGltf(asset);
+  expect(asset.ignored).toEqual([]);
+  expect(instance.nodes[0]).toBeInstanceOf(Mesh);
+  const [bulb] = instance.nodes[0].children;
+  const [other] = instance.nodes[1].children;
+  expect(bulb).toBeInstanceOf(PointLight);
+  expect(other).not.toBe(bulb);
+  expect(bulb).toMatchObject({
+    name: "Bulb",
+    range: 15,
+    intensity: 12,
+    color: [0.5, 1, 0.25],
+  });
+  expect(instance.nodes[2].children[0]).toBeInstanceOf(DirectionalLight);
+  expect(instance.nodes[3].children[0]).toMatchObject({
+    lightType: "spot",
+    innerConeAngle: 0.1,
+    outerConeAngle: 0.6,
+  });
+  resolveWorldTransforms(instance.scene!);
+  expect(other.transform.worldMatrix.elements.slice(12, 15)).toEqual(
+    new Float64Array([2, 3, 0]),
+  );
+  expect(instantiateGltf(asset).nodes[0].children[0]).not.toBe(bulb);
 });
