@@ -143,7 +143,10 @@ export { ComputePass } from "./compute-pass.js";
 // unused.
 export type { GltfInstance } from "./gltf.js";
 export { instantiateGltf } from "./gltf.js";
-export { exportMeshSceneGlb } from "./export-mesh-scene.js";
+export {
+  exportMeshSceneGlb,
+  type MeshSceneGlbOptions,
+} from "./export-mesh-scene.js";
 
 // §71's picking adapter (RFC 0005): a render-side `PickingService` presented
 // as `@fourjs/input`'s render-free `PickProvider` seam. It lives here because

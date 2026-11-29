@@ -2,6 +2,8 @@ export const PACKAGE_NAME = "@fourjs/math";
 
 export { constructionCount, resetConstructionCount } from "./alloc-counter.js";
 export { Box2 } from "./box2.js";
+export { Box3 } from "./box3.js";
+export { Sphere } from "./sphere.js";
 export type { ColorRGB, ColorRGBA, ColorSpace } from "./color.js";
 export {
   linearToSrgb,
@@ -19,6 +21,8 @@ export type { ComponentArray } from "./math-utils.js";
 export { MathUtils } from "./math-utils.js";
 export { Line3 } from "./line3.js";
 export { Matrix3 } from "./matrix3.js";
+export { Plane } from "./plane.js";
+export { Triangle } from "./triangle.js";
 export {
   Matrix4,
   WebGLCoordinateSystem,

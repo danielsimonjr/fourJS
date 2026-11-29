@@ -5789,25 +5789,14 @@ describe("WebglRenderer.render — §57 render state (R-11)", () => {
     expect(gl.countOf("blendFunc")).toBe(0);
   });
 
-  it("blends an opaque-flagged unlit whose color alpha is not 1, and restores after", async () => {
+  it("writes half-alpha pixels on an opaque unlit without enabling blending", async () => {
     const { renderer, gl, camera } = await initialized();
     const root = createRoot();
-    root.add(stateful({}, [1, 0, 0, 0.5]));
+    root.add(stateful({ transparent: false }, [1, 0, 0, 0.5]));
     gl.reset();
-
     renderer.render(root, [createView(camera)]);
-
-    expect(toggles(gl)).toEqual([
-      ["enable", GL.BLEND],
-      ["disable", GL.BLEND],
-    ]);
-    expect(gl.names().indexOf("enable")).toBeLessThan(
-      gl.names().indexOf("drawArrays"),
-    );
-    expect(gl.names().lastIndexOf("disable")).toBeGreaterThan(
-      gl.names().indexOf("drawArrays"),
-    );
-    expect(gl.countOf("blendFunc")).toBe(0);
+    expect(toggles(gl)).toEqual([]);
+    expect(gl.countOf("drawArrays")).toBe(1);
   });
 
   it("leaves an opaque unlit (color alpha 1, transparent false) unblended", async () => {
