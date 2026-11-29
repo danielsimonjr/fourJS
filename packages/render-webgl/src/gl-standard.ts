@@ -77,7 +77,11 @@ import { useFogProgram } from "./gl-program.js";
 
 import type { Disposable } from "@fourjs/core";
 import type { Matrix4, Vector3 } from "@fourjs/math";
-import {TransmissionCapture, type SceneLights, type StandardRenderItem} from "@fourjs/render";
+import {
+  TransmissionCapture,
+  type SceneLights,
+  type StandardRenderItem,
+} from "@fourjs/render";
 
 import {
   GL,
@@ -1050,11 +1054,21 @@ export class StandardProgram implements Disposable {
         if (source && bind(unit, source)) maps |= 1 << unit;
       }
     }
-    if (!material.unlit && material.transmission > 0 && sceneColor && bind(13,sceneColor)) {
+    if (
+      !material.unlit &&
+      material.transmission > 0 &&
+      sceneColor &&
+      bind(13, sceneColor)
+    ) {
       maps |= 1 << 13;
-      if (material.transmissionMap && bind(14, material.transmissionMap)) maps |= 1 << 14;
+      if (material.transmissionMap && bind(14, material.transmissionMap))
+        maps |= 1 << 14;
     }
-    program.setTransmission?.(maps & (1<<13) ? material.transmission : 0,material.thickness,material.ior);
+    program.setTransmission?.(
+      maps & (1 << 13) ? material.transmission : 0,
+      material.thickness,
+      material.ior,
+    );
     program.setSpecular?.(
       material.specularIntensity,
       material.specularColor,

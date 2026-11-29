@@ -23,7 +23,11 @@
  */
 
 import type { Matrix4 } from "@fourjs/math";
-import type {SceneLights, StandardRenderItem, TransmissionCapture} from "@fourjs/render";
+import type {
+  SceneLights,
+  StandardRenderItem,
+  TransmissionCapture,
+} from "@fourjs/render";
 
 import type { WebglContext } from "./gl-program.js";
 
