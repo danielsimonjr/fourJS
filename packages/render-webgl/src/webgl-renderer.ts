@@ -2054,14 +2054,15 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     // is disposed, that GL would not allocate, or whose framebuffer is
     // incomplete skips the whole frame here rather than half-drawing it. The
     // *binding* is inside the envelope, where its `finally` can see it.
-    const external = target != null && "framebuffer" in target ? target : null;
-    const activeTarget =
-      target != null && !("framebuffer" in target) ? target : null;
-    let targetRecord: RenderTargetRecord | null = null;
-    if (activeTarget !== null) {
-      targetRecord = renderTargets.acquire(activeTarget);
-      if (targetRecord === null) {
-        return;
+    let activeTarget: RenderTargetArgument | null = null;
+    let surface: WebglFramebufferSurface | null = null;
+    if (target != null) {
+      if ("framebuffer" in target) {
+        surface = target;
+      } else {
+        activeTarget = target;
+        surface = renderTargets.acquire(target);
+        if (!surface) return;
       }
     }
 
@@ -2069,7 +2070,6 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     // drawn into: the drawing buffer on screen, the target's own size off
     // screen. Read off the *record*, so the `viewport` call and the allocation
     // agree even if the application resized the target after this call began.
-    const surface = external ?? targetRecord;
     const surfaceWidth = surface?.width ?? this.#bufferWidth;
     const surfaceHeight = surface?.height ?? this.#bufferHeight;
     // Whether the surface this frame draws into *has* a stencil buffer (§67,
