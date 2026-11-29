@@ -1,5 +1,6 @@
 import { probeAlphaCutoff } from "./alpha-cutoff-page.js";
 import { probePointLists } from "./point-list-page.js";
+import { probeStereoCamera } from "./stereo-camera-page.js";
 import { planeGeometry } from "@fourjs/geometry";
 import { UnlitMaterial } from "@fourjs/materials";
 import {
@@ -84,3 +85,10 @@ window.fourReadbackProbe = async (backend) => {
   return { snapshot, sampled };
 };
 document.body.dataset["readbackReady"] = "1";
+
+declare global {
+  interface Window {
+    fourStereoCameraProbe?: typeof probeStereoCamera;
+  }
+}
+window.fourStereoCameraProbe = probeStereoCamera;

@@ -10,6 +10,7 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ### 2026-11-29 — tiled camera views, projections and swept geometry
 
+- A desktop stereo rig derives two native eye cameras with parallel axes, configurable eye separation and an off-axis convergence plane.
 - Perspective and orthographic cameras can render tiles of one full image. Picking and scene serialization preserve the tile, including its pixel offsets and dimensions.
 - Matrix4 can build off-center and reversed-depth projections and construct rotations from Euler angles and quaternions. MathUtils adds scalar interpolation, angle conversion and normalized attribute encoding.
 - Geometry now supports torus knots and partial-angle lathe sweeps.

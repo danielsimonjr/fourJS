@@ -13,7 +13,7 @@ of a transformed direction, so retain the fourJS transform contract.
 
 | Capability | Existing implementation or verification | Remaining work |
 | --- | --- | --- |
-| Scene transforms, cameras and visibility | Native scene graph, perspective and orthographic projections with full-image tiles, camera layers and world/local conversion in `@fourjs/scene` | Tiled rendering and picking agree in a WebGL readback test. Verify stereo views and distance-dependent levels of detail. |
+| Scene transforms, cameras and visibility | Native scene graph, perspective and orthographic projections with full-image tiles, camera layers and world/local conversion in `@fourjs/scene` | Tiled rendering and picking agree in a WebGL readback test. Desktop stereo views use parallel off-axis cameras and have a two-eye pixel readback test. Verify distance-dependent levels of detail. |
 | Geometry construction and editing | Indexed triangle and line buffers, parametric primitives including torus knots, lathe sweeps and subdivided polyhedra, paths, tessellation, skin and morph streams in `@fourjs/geometry` | Verify additional curve and surface families. Mesh normal generation and expansion of indexed geometry landed in #156. |
 | Animation and interaction | Clips, mixers, blending and timelines in `@fourjs/animation`; picking and input propagation in `@fourjs/input`; orbit and trackball rigs in motion and scene | Verify ping-pong playback, root motion at turnarounds and camera-specific selection. |
 | Assets and interchange | Asset manager, glTF including cubic-spline transform and morph clips, textures and bounded image/mesh decoding in `@fourjs/assets` | Track import and export separately, including STL, OBJ and glTF export. Test round trips on actual geometry. |
