@@ -69,7 +69,23 @@ export async function probeAnisotropy(backend: "webgl" | "webgpu") {
     const mappedHorizontal = await read();
     material.setTextureTransform("anisotropyMap", { texCoord: 1 });
     const mappedVertical = await read();
-    return { bare, horizontal, vertical, mappedHorizontal, mappedVertical };
+    material.anisotropyMap = null;
+    geometry.tangents = new Float32Array((geometry.positions.length / 3) * 4);
+    for (let i = 0; i < geometry.tangents.length; i += 4)
+      geometry.tangents.set([0, 1, 0, 1], i);
+    geometry.markDirty();
+    const authoredVertical = await read();
+    material.anisotropyRotation = Math.PI / 2;
+    const authoredHorizontal = await read();
+    return {
+      bare,
+      horizontal,
+      vertical,
+      mappedHorizontal,
+      mappedVertical,
+      authoredVertical,
+      authoredHorizontal,
+    };
   } finally {
     for (const resource of [geometry, material, directions, target, renderer])
       resource.dispose();

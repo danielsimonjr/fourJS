@@ -2505,9 +2505,7 @@ export class WebgpuRenderer implements Renderer {
             uvRows !== null ||
             (item.kind === "standard" && hasSpecularFactors(item.material));
           request.uvTransform = extended;
-          const tangentBuffer = (
-            record as typeof record & { tangentBuffer?: GpuBuffer | null }
-          ).tangentBuffer;
+          const tangentBuffer = record.tangentBuffer;
           request.anisotropyFrame =
             item.kind === "standard" &&
             !opticalPass &&

@@ -3441,17 +3441,26 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
             program.setColor(item.material.color, opacityOf(item.material));
           }
 
+          const vertexArray =
+            record.tangentVertexArray && item.kind === "standard"
+              ? record.tangentVertexArray
+              : record.vertexArray;
           if (instRun !== null && batching?.drawInstanced !== undefined) {
             // R-22: the whole run in one instanced call; the state above was
             // set for its first item and holds for all of them.
-            batching.drawInstanced(gl as InstanceGlContext, record, instRun);
+            batching.drawInstanced(
+              gl as InstanceGlContext,
+              record,
+              instRun,
+              vertexArray,
+            );
             if (statistics !== null) {
               countDraw(statistics, record.mode, record.count, instRun.items);
             }
             index += instRun.items - 1;
             continue;
           }
-          gl.bindVertexArray(record.vertexArray);
+          gl.bindVertexArray(vertexArray);
           if (record.indexType === null) {
             gl.drawArrays(record.mode, 0, record.count);
           } else {
