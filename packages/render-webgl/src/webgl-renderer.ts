@@ -113,9 +113,7 @@ import type { ParticleGlContext } from "./gl-particles.js";
 import {
   GL,
   LitProgram,
-  EMISSIVE_TEXTURE_UNIT,
   MAP_TEXTURE_UNIT,
-  METAL_ROUGHNESS_TEXTURE_UNIT,
   SHADOW_TEXTURE_UNIT,
   SpriteProgram,
   UnlitProgram,
@@ -141,11 +139,6 @@ import {
   type NodeMaterialProgram,
   type NodeMaterialPrograms,
 } from "./node-pipeline-registry.js";
-import {
-  NORMAL_TEXTURE_UNIT,
-  OCCLUSION_TEXTURE_UNIT,
-  SPECULAR_TEXTURE_UNIT,
-} from "./gl-standard.js";
 import { resolveMorphSources } from "./gl-morph-registry.js";
 import { resolveShadowAtlasGlsl } from "./gl-shadow-atlas-registry.js";
 import {
@@ -156,6 +149,8 @@ import {
   ENVIRONMENT_TEXTURE_UNIT,
   resolveStandardPipelineFactory,
   type StandardPipeline,
+  type StandardMaterialBindings,
+  type BindStandardTexture,
 } from "./gl-standard-registry.js";
 import {
   TextureCache,
@@ -1503,7 +1498,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
    * already offer an application that uses none of them, and **measured**
    * rather than assumed (see the CHANGELOG entry for R-13).
    */
-  #standardProgram: StandardPipeline | null = null;
+  #standardProgram: StandardMaterialBindings | null = null;
 
   /**
    * The once-per-context latch for a refused standard compile. `#standardProgram`
@@ -2104,11 +2099,23 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     // starts with nothing claimed.
     let boundMapTexture: GlTexture | null = null;
     let boundMapKind: string | null = null;
-    let metalRoughnessBound = false;
-    let emissiveBound = false;
-    let normalBound = false;
-    let occlusionBound = false;
-    let specularBound = 0;
+    let surfaceUnits = 0;
+    const bindSurfaceTexture: BindStandardTexture = (unit, source) => {
+      if (source.disposed) return false;
+      // An initial upload may bind a texture, so select its destination first.
+      gl.activeTexture(GL.TEXTURE0 + unit);
+      mapUnitActive = false;
+      surfaceUnits |= 1 << unit;
+      const texture = resolveTexture(
+        textures,
+        renderTargets,
+        activeTarget,
+        source,
+      );
+      if (!texture) return false;
+      gl.bindTexture(GL.TEXTURE_2D, texture);
+      return true;
+    };
     // §69 (R-18): whether this frame bound a shadow map to
     // `SHADOW_TEXTURE_UNIT`, so the `finally` knows whether it has one to
     // unbind. A frame in which nothing casts never touches unit 1 at all.
@@ -3378,140 +3385,18 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               }
               textureBound = true;
             }
-            const surface = item.material.unlit ? null : item.material;
-            const metalRoughnessSource = surface?.metalRoughnessMap ?? null;
-            if (
-              metalRoughnessSource !== null &&
-              !metalRoughnessSource.disposed
-            ) {
-              // Select the destination unit before uploads change its binding.
-              gl.activeTexture(GL.TEXTURE0 + METAL_ROUGHNESS_TEXTURE_UNIT);
-              mapUnitActive = false;
-              metalRoughnessBound = true;
-            }
-            const metalRoughnessTexture =
-              metalRoughnessSource === null
-                ? null
-                : resolveTexture(
-                    textures,
-                    renderTargets,
-                    activeTarget,
-                    metalRoughnessSource,
-                  );
-            if (metalRoughnessTexture !== null)
-              gl.bindTexture(GL.TEXTURE_2D, metalRoughnessTexture);
-            const emissiveSource = surface?.emissiveMap ?? null;
-            if (emissiveSource !== null && !emissiveSource.disposed) {
-              gl.activeTexture(GL.TEXTURE0 + EMISSIVE_TEXTURE_UNIT);
-              mapUnitActive = false;
-              emissiveBound = true;
-            }
-            const emissiveTexture =
-              emissiveSource === null
-                ? null
-                : resolveTexture(
-                    textures,
-                    renderTargets,
-                    activeTarget,
-                    emissiveSource,
-                  );
-            if (emissiveTexture !== null)
-              gl.bindTexture(GL.TEXTURE_2D, emissiveTexture);
-            const normalSource = surface?.normalMap ?? null;
-            if (normalSource !== null && !normalSource.disposed) {
-              gl.activeTexture(GL.TEXTURE0 + NORMAL_TEXTURE_UNIT);
-              mapUnitActive = false;
-              normalBound = true;
-            }
-            const normalTexture =
-              normalSource === null
-                ? null
-                : resolveTexture(
-                    textures,
-                    renderTargets,
-                    activeTarget,
-                    normalSource,
-                  );
-            if (normalTexture !== null)
-              gl.bindTexture(GL.TEXTURE_2D, normalTexture);
-            const occlusionSource = surface?.occlusionMap ?? null;
-            if (occlusionSource !== null && !occlusionSource.disposed) {
-              gl.activeTexture(GL.TEXTURE0 + OCCLUSION_TEXTURE_UNIT);
-              mapUnitActive = false;
-              occlusionBound = true;
-            }
-            const occlusionTexture =
-              occlusionSource === null
-                ? null
-                : resolveTexture(
-                    textures,
-                    renderTargets,
-                    activeTarget,
-                    occlusionSource,
-                  );
-            if (occlusionTexture !== null)
-              gl.bindTexture(GL.TEXTURE_2D, occlusionTexture);
-            let specularMaps = 0;
-            for (let i = 0; surface && i < PHYSICAL_TEXTURE_SLOTS.length; i++) {
-              const source = surface[PHYSICAL_TEXTURE_SLOTS[i]];
-              if (!source) continue;
-              gl.activeTexture(GL.TEXTURE0 + SPECULAR_TEXTURE_UNIT + i);
-              mapUnitActive = false;
-              specularBound |= 1 << i;
-              const texture = resolveTexture(
-                textures,
-                renderTargets,
-                activeTarget,
-                source,
-              );
-              if (texture === null) continue;
-              gl.bindTexture(GL.TEXTURE_2D, texture);
-              specularMaps |= 1 << i;
-            }
-            standardProgram.setSpecular?.(
-              item.material.specularIntensity,
-              item.material.specularColor,
-              specularMaps,
-            );
-            standardProgram.setTextureTransforms?.(
-              item.material.textureTransformRows ?? null,
-              item.material.version,
-            );
-            standardProgram.setFeatures(
+            baseStandard.applyMaterial(
+              standardProgram,
+              item.material,
               standardTexture !== null,
-              metalRoughnessTexture !== null,
-              emissiveTexture !== null,
-              normalTexture !== null,
-              occlusionTexture !== null,
-            );
-            standardProgram.setMapFactors(
-              item.material.normalScale,
-              item.material.occlusionStrength,
+              record.colorBuffer !== null,
+              opacityOf(item.material),
+              bindSurfaceTexture,
             );
             standardProgram.setReceivesShadow(
               shadowActive && item.receiveShadow,
             );
             standardProgram.setModel(item.worldMatrix);
-            standardProgram.setBaseColor(
-              item.material.baseColor,
-              opacityOf(item.material),
-              item.material.alphaCutoff,
-              item.material.vertexColors && record.colorBuffer !== null,
-              item.material.unlit
-                ? item.material.transparent && item.material.alphaCutoff == null
-                  ? 2
-                  : 1
-                : 0,
-            );
-            standardProgram.setSurface(
-              item.material.metalness,
-              item.material.roughness,
-              item.material.emissive,
-              item.material.dielectricReflectance,
-              item.material.clearcoat,
-              item.material.clearcoatRoughness,
-              item.material.clearcoatNormalScale,
-            );
           } else {
             if (activeKind !== "unlit") {
               program.use();
@@ -3603,58 +3488,13 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
         }
         gl.bindTexture(GL.TEXTURE_2D, null);
       }
-      if (metalRoughnessBound && nodeUnitsBound === 0) {
-        // Unit 2 is already active when this frame bound only the packed map.
-        // If unit 0 was also borrowed, the restore above moved the active
-        // unit back to 0 and we have to re-select 2 before unbinding. Binding
-        // unit 3 after unit 2 does the same: the active unit is no longer 2.
-        if (
-          textureBound ||
-          mapUnitActive ||
-          emissiveBound ||
-          normalBound ||
-          occlusionBound ||
-          specularBound !== 0
-        ) {
-          gl.activeTexture(GL.TEXTURE0 + METAL_ROUGHNESS_TEXTURE_UNIT);
-        }
-        gl.bindTexture(GL.TEXTURE_2D, null);
-        if (!emissiveBound) {
-          gl.activeTexture(GL.TEXTURE0);
-        }
-      }
-      if (emissiveBound) {
-        // Unit 3 is already active when this frame bound only the emissive
-        // map. Restoring unit 0 and/or unit 2 first leaves a different unit
-        // active, so re-select 3 before unbinding.
-        if (
-          textureBound ||
-          metalRoughnessBound ||
-          mapUnitActive ||
-          normalBound ||
-          occlusionBound ||
-          specularBound !== 0
-        ) {
-          gl.activeTexture(GL.TEXTURE0 + EMISSIVE_TEXTURE_UNIT);
-        }
-        gl.bindTexture(GL.TEXTURE_2D, null);
-        gl.activeTexture(GL.TEXTURE0);
-      }
-      if (normalBound) {
-        gl.activeTexture(GL.TEXTURE0 + NORMAL_TEXTURE_UNIT);
-        gl.bindTexture(GL.TEXTURE_2D, null);
-      }
-      if (occlusionBound) {
-        gl.activeTexture(GL.TEXTURE0 + OCCLUSION_TEXTURE_UNIT);
-        gl.bindTexture(GL.TEXTURE_2D, null);
-      }
-      for (let i = 0; i < PHYSICAL_TEXTURE_SLOTS.length; i++)
-        if (specularBound & (1 << i)) {
-          gl.activeTexture(GL.TEXTURE0 + SPECULAR_TEXTURE_UNIT + i);
-          gl.bindTexture(GL.TEXTURE_2D, null);
-        }
-      if (normalBound || occlusionBound || specularBound !== 0)
-        gl.activeTexture(GL.TEXTURE0);
+      if (surfaceUnits)
+        this.#standardProgram?.releaseMaps(
+          surfaceUnits,
+          nodeUnitsBound,
+          textureBound,
+          mapUnitActive,
+        );
       // §60's node texture units (RFC 0001), released on the same terms as
       // unit 0's albedo: bound during the frame, left bound by nothing. Zero
       // iterations — and zero calls — in every frame that drew no textured
@@ -4303,7 +4143,9 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
    * three answers, naming `registerStandardPipeline()`; the draw is skipped,
    * never approximated with the Lambert pipeline.
    */
-  #acquireStandardProgram(gl: ParticleGlContext): StandardPipeline | null {
+  #acquireStandardProgram(
+    gl: ParticleGlContext,
+  ): StandardMaterialBindings | null {
     const existing = this.#standardProgram;
     if (existing !== null) {
       return existing;
@@ -5158,11 +5000,3 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     }
   }
 }
-
-const PHYSICAL_TEXTURE_SLOTS = [
-  "specularIntensityMap",
-  "specularColorMap",
-  "clearcoatMap",
-  "clearcoatRoughnessMap",
-  "clearcoatNormalMap",
-] as const;
