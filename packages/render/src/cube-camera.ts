@@ -1,0 +1,153 @@
+import { Vector3 } from "@fourjs/math";
+import {
+  Group,
+  PerspectiveCamera,
+  createFullscreenViewport,
+  resolveWorldTransforms,
+  type Node,
+  type Viewport,
+} from "@fourjs/scene";
+import type { Renderer } from "./renderer.js";
+import { RenderTarget } from "./render-target.js";
+import { Texture } from "./texture.js";
+
+/** Six 90-degree camera directions and their up vectors in native cube sampling order. */
+const FACES = [
+  [1, 0, 0, 0, -1, 0],
+  [-1, 0, 0, 0, -1, 0],
+  [0, 1, 0, 0, 0, 1],
+  [0, -1, 0, 0, 0, -1],
+  [0, 0, 1, 0, -1, 0],
+  [0, 0, -1, 0, -1, 0],
+] as const;
+
+/** Pixel dimensions and clipping planes for a cube environment capture. */
+export interface CubeCameraOptions {
+  /** Width and height of one face in texels. Defaults to 128. */
+  size?: number;
+  /** Near clip distance. Defaults to 0.1. */
+  near?: number;
+  /** Far clip distance. Defaults to 1000. */
+  far?: number;
+}
+
+/** Captures a scene from one position into a reusable, linear RGBA8 cube texture. */
+export class CubeCamera extends Group {
+  /** Cube-map face width and height. */
+  readonly size: number;
+  /** Distance to the near clip plane for all faces. */
+  near: number;
+  /** Distance to the far clip plane for all faces. */
+  far: number;
+  /** Stable output texture for cube backgrounds and environment lighting. */
+  readonly texture: Texture;
+  /** Face cameras in +X, -X, +Y, -Y, +Z, -Z order. */
+  readonly cameras: readonly PerspectiveCamera[];
+  readonly #views: Viewport[];
+  readonly #target: RenderTarget;
+  #busy = false;
+
+  constructor(options: CubeCameraOptions = {}) {
+    super();
+    this.size = options.size ?? 128;
+    if (!Number.isSafeInteger(this.size) || this.size <= 0)
+      throw new RangeError("Cube camera size must be a positive integer.");
+    this.near = options.near ?? 0.1;
+    this.far = options.far ?? 1000;
+    this.texture = new Texture({
+      dimension: "cube",
+      width: this.size,
+      height: this.size,
+      colorSpace: "linear",
+      filter: "linear",
+    });
+    this.#target = new RenderTarget({
+      width: 3 * this.size,
+      height: 2 * this.size,
+      depth: true,
+      colorSpace: "linear",
+    });
+    this.cameras = FACES.map(([x, y, z, ux, uy, uz]) => {
+      const camera = new PerspectiveCamera({
+        fieldOfView: Math.PI / 2,
+        aspect: 1,
+        near: this.near,
+        far: this.far,
+        autoAspect: false,
+      });
+      camera.lookAt(new Vector3(x, y, z), new Vector3(ux, uy, uz));
+      this.add(camera);
+      return camera;
+    });
+    this.#views = this.cameras.map((camera, i) => ({
+      ...createFullscreenViewport(camera, "cube-face-" + i),
+      normalized: false,
+      x: (i % 3) * this.size,
+      y: Math.floor(i / 3) * this.size,
+      width: this.size,
+      height: this.size,
+      clearColor: [0, 0, 0, 0],
+    }));
+  }
+
+  /** Renders all faces in one scene pass. Publishes all six faces together after readback. */
+  async update(renderer: Renderer, root: Node): Promise<Texture> {
+    if (this.texture.disposed)
+      throw new Error("Cannot update a disposed cube camera.");
+    if (this.#busy)
+      throw new Error("A cube camera capture is already in progress.");
+    if (!renderer.readPixels)
+      throw new Error("Cube camera capture requires render-target readback.");
+    if (this.#target.width > renderer.capabilities.maxTextureSize)
+      throw new RangeError(
+        "The cube camera's 3 by 2 capture atlas exceeds the renderer texture limit.",
+      );
+    if (!(this.near > 0 && this.far > this.near))
+      throw new RangeError(
+        "Cube camera clipping distances must satisfy 0 < near < far.",
+      );
+    this.#busy = true;
+    try {
+      for (const camera of this.cameras) {
+        camera.near = this.near;
+        camera.far = this.far;
+        camera.updateProjectionMatrix(
+          renderer.capabilities.backend === "webgpu"
+            ? "zero-to-one"
+            : "negative-one-to-one",
+        );
+        camera.updateViewMatrix();
+      }
+      resolveWorldTransforms(root);
+      renderer.render(root, this.#views, undefined, this.#target);
+      const pixels = new Uint8Array(await renderer.readPixels(this.#target));
+      if (this.texture.disposed)
+        throw new Error("Cube camera disposed during capture.");
+      const row = this.size * 4,
+        faceBytes = row * this.size;
+      if (pixels.length !== 6 * faceBytes)
+        throw new RangeError("Incomplete cube camera readback.");
+      const data = new Uint8Array(pixels.length);
+      for (let i = 0; i < 6; i++) {
+        const offset = Math.floor(i / 3) * 3 * faceBytes + (i % 3) * row;
+        for (let y = 0; y < this.size; y++) {
+          const start = offset + y * 3 * row;
+          data.set(
+            pixels.subarray(start, start + row),
+            i * faceBytes + y * row,
+          );
+        }
+      }
+      this.texture.source = { ...this.texture.source, data };
+      return this.texture;
+    } finally {
+      this.#busy = false;
+    }
+  }
+
+  /** Releases the capture target and output cube texture. */
+  dispose(): void {
+    this.#target.dispose();
+    this.texture.dispose();
+  }
+}

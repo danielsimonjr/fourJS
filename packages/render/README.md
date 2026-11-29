@@ -18,6 +18,22 @@ Implements the MVP tier of §61–66 in [`docs/SPECIFICATION.md`](../../docs/SPE
 
 _Added 2026-08-09 (gaps `R-23`, `R-16`, `R-8`): the sections above listed neither the shape family, the paint model, nor the per-view lists. Paint-object tier added 2026-08-29 (R-16's follow-up)._
 
+## HDR output
+
+Create a linear scene target with `format: "rgba16float"` when the initialized renderer reports `capabilities.floatRenderTargets`. WebGPU supports the format directly. WebGL 2 requires `EXT_color_buffer_float`. Render the scene to that target and present its colour texture through a final effect pass.
+
+```ts
+const hdr = new RenderTarget({ width, height, format: "rgba16float" });
+renderer.render(scene, [viewport], undefined, hdr);
+renderer.renderEffect({
+  kind: "effect",
+  source: hdr.colorTexture,
+  effect: { kind: "output-transform", toneMapping: "aces", exposure: 1.25 },
+});
+```
+
+Register the WebGL effect pipeline with `registerEffectPipeline()` before rendering the pass. Exposure scales linear RGB. Select `"reinhard"` or the Narkowicz fitted `"aces"` curve to compress highlights. The default uses unit exposure and applies sRGB encoding. All operators preserve alpha. Read an HDR target with `new Float32Array(await renderer.readPixels(hdr))` to inspect its stored linear values.
+
 ## Staged / not yet implemented
 
 - General instancing strategies — instancing is implemented for particles only (`R-22` is the mesh half). §65's consecutive-run batching lives in `RenderBatcher`, opt-in per renderer.
@@ -29,11 +45,19 @@ Unit tests are colocated in `tests/` per §92.
 
 Workspace name `@fourjs/render`; publishes as `@danielsimonjr/fourjs-render`.
 
+### Capturing a scene environment
+
+Place a `CubeCamera` at the capture position and call `await camera.update(renderer, scene)`. Pass `camera.texture` to `setCubeBackground` or `setEnvironmentLight`. Subsequent captures update the same texture. Dispose the camera when finished to release the cube and render target.
+
+WebGL 2 and WebGPU render six 90-degree views into a 3 × 2 atlas, read it back once and publish the linear RGBA8 faces together. Each face defaults to 128 × 128 pixels. The atlas width is three times the face size and must fit the renderer's texture limit. Capture after the scene changes to avoid unnecessary readbacks.
+
 ## Cube-map lighting
 
 Call `setEnvironmentLight(scene, cubeTexture, intensity)` to light standard materials from a six-face cube map on WebGL and WebGPU. Intensity defaults to 1 and scales linear radiance. Sharp metals reflect the cube along the view-dependent reflection direction. Rough surfaces integrate a wider GGX reflection lobe, and dielectrics also receive cosine-weighted diffuse illumination. Both lobes use 32 deterministic directions per shaded pixel. Direct lights, material maps, ambient occlusion and emissive color still participate in shading.
 
 Use `setCubeBackground(scene, cubeTexture)` separately to show a sky. Either assignment can use its own texture and can be cleared with `null`. The caller owns both textures.
+
+Texture sources accept independent `wrapS`, `wrapT` and `wrapR` address modes. Each axis defaults to the existing `wrap` setting. UVs can repeat across one axis while clamping or mirroring across another.
 
 ## Scene fog
 

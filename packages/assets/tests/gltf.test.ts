@@ -934,15 +934,23 @@ describe("buffer views and accessors (§96 bounds checking)", () => {
     );
   });
 
-  it("refuses an accessor without a bufferView by name", async () => {
-    await expectRefusal(
-      load(
-        corrupt(triangleDocument(), (c) => {
-          delete (c["accessors"] as Record<string, unknown>[])[0]["bufferView"];
-        }),
-      ),
-      /without a bufferView/,
+  it("materializes bounded implicit-zero accessors and rejects a byte offset without storage", async () => {
+    const doc = corrupt(triangleDocument(), (c) => {
+      const accessors = c.accessors as Record<string, unknown>[];
+      delete accessors[0].bufferView;
+      delete accessors[1].bufferView;
+    });
+    const asset = await load(doc, { maximumSparseBytes: 42 });
+    expect(asset.meshes[0].primitives[0].positions).toEqual(
+      new Float32Array(9),
     );
+    expect(asset.meshes[0].primitives[0].indices).toEqual(new Uint16Array(3));
+    await expectRefusal(
+      load(doc, { maximumSparseBytes: 41 }),
+      /maximumSparseBytes/,
+    );
+    (doc.accessors as Record<string, unknown>[])[0].byteOffset = 0;
+    await expectRefusal(load(doc), /byteOffset/);
   });
 
   it("refuses an unknown componentType", async () => {
@@ -1978,7 +1986,7 @@ describe("materials (§59 tier)", () => {
 
   it.each([
     [{ scale: [1] }, /expected 2 numbers/],
-    [{ texCoord: 1 }, /TEXCOORD_0 only/],
+    [{ texCoord: -1 }, /nonnegative integer/],
     [{ offset: [0, "bad"] }, /finite number/],
     [{ rotation: "bad" }, /finite number/],
   ] as const)(
@@ -2002,7 +2010,7 @@ describe("materials (§59 tier)", () => {
     },
   );
 
-  it("refuses a texCoord other than 0 by name", async () => {
+  it("refuses a missing selected UV stream by name", async () => {
     await expectRefusal(
       load(
         corrupt(texturedDocument(), (c) => {
@@ -2011,11 +2019,97 @@ describe("materials (§59 tier)", () => {
           }[];
           materials[0].pbrMetallicRoughness.baseColorTexture.texCoord = 1;
         }),
+        { decodeTexture: fakeDecode },
       ),
-      /TEXCOORD_0 only/,
+      /TEXCOORD_1 is missing/,
     );
   });
 
+  it("selects the effective UV stream independently for primitives sharing source positions", async () => {
+    const document = texturedDocument();
+    const raw = Float32Array.of(0.125, 0.25, 0.5, 0.625, 0.75, 0.875);
+    const buffers = document.buffers as Record<string, unknown>[];
+    buffers.push({
+      byteLength: raw.byteLength,
+      uri: dataUri(new Uint8Array(raw.buffer)),
+    });
+    buffers.push({ byteLength: 24, uri: dataUri(new Uint8Array(24)) });
+    (document.bufferViews as unknown[]).push(
+      {
+        buffer: 1,
+        byteOffset: 0,
+        byteLength: raw.byteLength,
+      },
+      { buffer: 2, byteLength: 24 },
+    );
+    (document.accessors as unknown[]).push(
+      { bufferView: 2, componentType: 5126, count: 3, type: "VEC2" },
+      { bufferView: 3, componentType: 5126, count: 3, type: "VEC2" },
+    );
+    document.materials = [
+      {
+        normalTexture: {
+          index: 0,
+          texCoord: 0,
+          extensions: { KHR_texture_transform: { texCoord: 1 } },
+        },
+      },
+      { emissiveTexture: { index: 0 } },
+    ];
+    const attributes = { POSITION: 0, TEXCOORD_0: 3, TEXCOORD_1: 2 };
+    document.meshes = [
+      {
+        primitives: [
+          { attributes, material: 0, indices: 1 },
+          { attributes, material: 1, indices: 1 },
+        ],
+      },
+    ];
+    const asset = await load(document, { decodeTexture: fakeDecode });
+    const [first, second] = asset.meshes[0].primitives;
+    expect(first.uvs).toEqual(
+      Float32Array.of(0.125, 0.75, 0.5, 0.375, 0.75, 0.125),
+    );
+    expect(second.uvs).toEqual(Float32Array.of(0, 1, 0, 1, 0, 1));
+    const compressed = {
+      ...document,
+      meshes: [
+        {
+          primitives: [
+            {
+              attributes,
+              material: 0,
+              indices: 1,
+              extensions: {
+                KHR_draco_mesh_compression: {
+                  bufferView: 0,
+                  attributes: { POSITION: 8, TEXCOORD_0: 10, TEXCOORD_1: 12 },
+                },
+              },
+            },
+          ],
+        },
+      ],
+    };
+    const decoded = await load(compressed, {
+      decodeTexture: fakeDecode,
+      dracoDecoder: (_bytes, ids) => {
+        expect(ids.TEXCOORD_0).toBe(12);
+        return { vertexCount: 3, positions: TRI_POSITIONS, uvs: raw };
+      },
+    });
+    expect(decoded.meshes[0].primitives[0].uvs).toEqual(first.uvs);
+    document.materials = [
+      {
+        normalTexture: { index: 0, texCoord: 1 },
+        emissiveTexture: { index: 0 },
+      },
+    ];
+    await expectRefusal(
+      load(document, { decodeTexture: fakeDecode }),
+      /distinct coordinate sets/,
+    );
+  });
   it("decodes default normal and occlusion maps as linear data", async () => {
     const asset = await load(
       corrupt(texturedDocument(), (c) => {
@@ -2291,17 +2385,18 @@ describe("textures, images, samplers", () => {
     );
   });
 
-  it("records mip-selecting minFilter and mismatched wrapT as ignored", async () => {
+  it("records mip-selecting minFilter and preserves distinct S and T wrapping", async () => {
     const asset = await load(
       corrupt(texturedDocument(), (c) => {
         c["samplers"] = [{ minFilter: 9987, wrapS: 10497, wrapT: 33071 }];
       }),
       { decodeTexture: fakeDecode },
     );
-    expect(asset.ignored).toEqual([
-      "samplers[0].minFilter (mip-selecting)",
-      "samplers[0].wrapT (differs from wrapS; one wrap mode per texture)",
-    ]);
+    expect(asset.textures[0]).toMatchObject({
+      wrap: "repeat",
+      wrapT: "clamp-to-edge",
+    });
+    expect(asset.ignored).toEqual(["samplers[0].minFilter (mip-selecting)"]);
   });
 
   it("accepts a plain nearest minFilter without a record", async () => {
@@ -2904,7 +2999,10 @@ describe("sparse accessor overlays", () => {
     for (const edit of edits) {
       const doc = triangleDocument();
       edit(patch(doc, 0, new Uint16Array([1]), new Float32Array(3), true));
-      await expectRefusal(load(doc), /sparse|out of range/);
+      await expectRefusal(
+        load(doc),
+        /sparse|out of range|byteOffset requires a base bufferView/,
+      );
     }
     const bad = triangleDocument();
     patch(bad, 0, new Uint16Array([1]), new Float32Array([0, NaN, 0]), true);

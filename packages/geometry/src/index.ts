@@ -20,6 +20,8 @@ export {
   type GlbMeshNode,
   type GlbSurface,
   type GlbSkin,
+  type GlbAnimation,
+  type GlbAnimationChannel,
 } from "./glb-export.js";
 // --- R-21: §53 geometry base + bounding volume (end) ---
 export type {
@@ -140,3 +142,8 @@ export {
 } from "./guides.js";
 export { exportObj, type ObjMesh } from "./obj-export.js";
 export { exportPly, type PlyFormat, type PlyMesh } from "./ply-export.js";
+export {
+  ConvexHull,
+  convexGeometry,
+  type ConvexHullFace,
+} from "./convex-hull.js";
