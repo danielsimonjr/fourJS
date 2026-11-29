@@ -22,6 +22,7 @@ export function mergeVertices(
     if (stream) streams.push([stream, width]);
   }
   add(source.normals, 3);
+  add(source.tangents, 4);
   add(source.uvs, 2);
   add(source.uvs1, 2);
   add(source.colors, 4);

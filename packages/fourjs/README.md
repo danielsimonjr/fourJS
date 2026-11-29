@@ -143,6 +143,8 @@ shaded mesh for each volume. It computes missing vertex normals and preserves
 per-corner color and opacity. Call the returned instance's `dispose()` to detach
 its scene and release its meshes, geometry and materials.
 
+`new CurveFlow(path, segments, closed)` bakes a mesh along a native distance-parameterized path. Call `flow.deform(geometry, { distance, originX, bend })` to create a new renderable or exportable pose. Distances use scene units. Local X follows the curve, and the transported frame carries local Y and Z. Closed paths wrap, and open ends continue along their endpoint tangents. Set `bend: false` to place a rigid object along the path.
+
 ## Direction arrows
 
 Add an `ArrowGuide` to a scene or parent node to mark a direction in its local coordinates. The line and cone share an unlit material. Use `setDirection` and `setLength` to animate the guide, and `guide.material.setColor(r, g, b)` to recolor it. The length is measured from the origin to the cone tip. When removing a guide permanently, call `dispose()` to release its geometry and material.
