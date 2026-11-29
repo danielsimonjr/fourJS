@@ -189,6 +189,11 @@ export {
   type XyzAsset,
   type XyzLoaderOptions,
 } from "./xyz.js";
+export {
+  createVtkLoader,
+  type VtkAsset,
+  type VtkLoaderOptions,
+} from "./vtk.js";
 export { createStlLoader } from "./stl.js";
 export type { StlAsset, StlLoaderOptions, StlSolid } from "./stl.js";
 export { createObjLoader } from "./obj.js";
@@ -213,6 +218,13 @@ export {
   type LinearCubeSource,
   type LinearPanorama,
 } from "./equirectangular.js";
+export {
+  createCubeLutLoader,
+  create3dlLutLoader,
+  sampleCubeLut,
+  cubeLutTextureSource,
+  type CubeLut,
+} from "./cube-lut.js";
 export {
   createMddLoader,
   type MddAsset,

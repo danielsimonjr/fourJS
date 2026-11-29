@@ -25,3 +25,7 @@ regression. Its scanline bytes are `[0, 255, 0, 0, 255]` (filter 0 + RGBA).
 `venice-sunset-rows.hdr` contains the original compressed scanlines 230 and 231 (zero-based, top first) of Poly Haven’s CC0 _Venice Sunset_ panorama. Its resolution header was adjusted to 1024 × 2. The original Three.js r187 image has SHA-256 `0e72ed46b5316cb5fb67fc81ff85b024a09146fd89ef3811a8d2299647ada118`. [Poly Haven asset](https://polyhaven.com/a/venice_sunset) · [License](https://polyhaven.com/license) · [r187 source image](https://github.com/mrdoob/three.js/blob/r187/examples/textures/equirectangular/venice_sunset_1k.hdr)
 
 The reference digest in the test comes from Three.js r187 `HDRLoader.setDataType(FloatType).parse()`, with the two output rows reversed into native UV order and each component serialized as a little-endian float32.
+
+## VTK PolyData cube
+
+`vtk/cube_binary.vtp` is the unmodified binary-compressed example from Three.js r180. The VTKLoader examples were removed before r187. The reference digest in the test uses the r187 VTKLoader to read the file and covers all positions, triangulated indices and normals, serialized in little-endian order. [Source fixture](https://github.com/mrdoob/three.js/blob/r180/examples/models/vtk/cube_binary.vtp) · [Three.js license](https://github.com/mrdoob/three.js/blob/r180/LICENSE)
