@@ -4685,7 +4685,17 @@ export class WebgpuRenderer implements Renderer {
     // Column zero remains the independent one-target morph weight.
     const normal = base + DRAW_NORMAL_OFFSET / 4;
     staging[normal + 7] = material.alphaCutoff ?? 0;
-    staging[normal + 11] = material.alphaCutoff == null ? 0 : 1;
+    // The coverage word preserves the lit opaque/mask values 0/1. Unlit
+    // opaque, blend and mask use 2, 3 and 4 in the same uniform layout.
+    staging[normal + 11] = material.unlit
+      ? material.alphaCutoff != null
+        ? 4
+        : material.transparent
+          ? 3
+          : 2
+      : material.alphaCutoff == null
+        ? 0
+        : 1;
     const emissiveBase = base + STANDARD_EMISSIVE_OFFSET / 4;
     const emissive = material.emissive;
     staging[emissiveBase] = emissive[0];

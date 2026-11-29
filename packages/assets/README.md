@@ -119,3 +119,5 @@ When the sampled slots of a glTF material share one coordinate set, the loader s
 A primitive can sample two distinct glTF UV sets across its material slots. The loader orders the used sets by index, converts them to bottom-origin `uvs` and `uvs1`, and records the slots that select the secondary stream. Both uncompressed and Draco attributes use this mapping.
 
 An omitted glTF accessor buffer view initializes a native stream to zero. These streams share the aggregate decoded byte budget with sparse accessors. Optional Draco primitives still require usable uncompressed data when no decoder is supplied.
+
+The glTF loader recognizes optional and required `KHR_materials_unlit`. Imported unlit materials combine the linear base-color factor, the base-color texture and vertex RGBA. They retain the selected UV set and texture transform. Opaque draws ignore base alpha, masked draws apply the cutoff, and blended draws use the native material blending path.

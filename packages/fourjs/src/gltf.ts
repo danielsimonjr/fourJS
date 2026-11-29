@@ -432,6 +432,7 @@ export function instantiateGltf(asset: GltfAsset): GltfInstance {
       new StandardMaterial({
         textureTransforms: materialTextureTransforms(record),
         vertexColors: true,
+        unlit: record.unlit,
         baseColor: record.baseColor,
         metalness: record.metalness,
         ior: record.ior ?? 1.5,

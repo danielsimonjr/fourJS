@@ -2327,6 +2327,7 @@ class TestLitMaterial {
 
 /** §59's `StandardMaterial`, reduced the same way. */
 class TestStandardMaterial {
+  unlit?: boolean;
   vertexColors?: boolean;
   alphaCutoff?: number | null;
   readonly kind: string = "standard";
@@ -2650,6 +2651,25 @@ describe("WebgpuRenderer shading (§68, §59, WP-R1.5)", () => {
     harness.renderer.render(root, [view]);
     expect(moduleLabels(harness.gpu)).toContain("fourJS:standard|n");
     cube.dispose();
+  });
+
+  it("packs unlit coverage modes independently of lighting factors", () => {
+    const root = createRoot(),
+      material = new TestStandardMaterial([1, 1, 1, 0.5]);
+    root.add(new Renderable(litTriangle().asGeometry, material.asMaterial));
+    material.unlit = true;
+    const offset = UNIFORM_STRIDE_BYTES / 4 + DRAW_NORMAL_OFFSET / 4 + 11;
+    for (const [transparent, cutoff, expected] of [
+      [false, null, 2],
+      [true, null, 3],
+      [false, 0.4, 4],
+    ] as const) {
+      material.transparent = transparent;
+      material.alphaCutoff = cutoff;
+      harness.gpu.reset();
+      harness.renderer.render(root, [createView()]);
+      expect(drawUniformUpload(harness.gpu)[offset]).toBe(expected);
+    }
   });
 
   it("draws a standard item through the widened block and its own group 0", () => {

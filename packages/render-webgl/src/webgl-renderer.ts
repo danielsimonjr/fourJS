@@ -3488,6 +3488,11 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               opacityOf(item.material),
               item.material.alphaCutoff,
               item.material.vertexColors && record.colorBuffer !== null,
+              item.material.unlit
+                ? item.material.transparent && item.material.alphaCutoff == null
+                  ? 2
+                  : 1
+                : 0,
             );
             standardProgram.setSurface(
               item.material.metalness,

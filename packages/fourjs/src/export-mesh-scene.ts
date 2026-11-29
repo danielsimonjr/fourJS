@@ -6,7 +6,7 @@ import {
   type GlbSurface,
   type GlbSkin,
 } from "@fourjs/geometry";
-import { StandardMaterial } from "@fourjs/materials";
+import { StandardMaterial, UnlitMaterial } from "@fourjs/materials";
 import { Mesh } from "@fourjs/render";
 import {
   Camera,
@@ -119,22 +119,25 @@ function readCamera(camera: Camera, root: Node): GlbCamera {
 
 /** Captures uniform standard material state, including authored HDR emission and opacity. */
 function readSurface(
-  material: StandardMaterial,
+  material: StandardMaterial | UnlitMaterial,
   textures: GlbSurface["textures"],
 ): GlbSurface {
   if (material.transparent && material.blendMode !== "normal")
     throw new RangeError("glTF requires normal alpha blending.");
-  const [r, g, b, a] = material.baseColor;
+  const standard = material.kind === "standard" ? material : undefined;
+  const [r, g, b, a] =
+    material.kind === "unlit" ? material.color : material.baseColor;
   return {
     textures,
     color: [r, g, b, a * material.opacity],
-    metalness: material.metalness,
-    roughness: material.roughness,
-    emissive: material.emissive,
-    ior: material.ior,
+    metalness: standard?.metalness ?? 0,
+    roughness: standard?.roughness ?? 1,
+    emissive: standard?.emissive ?? [0, 0, 0],
+    ior: standard?.ior ?? 1.5,
     transparent: material.transparent,
-    alphaCutoff: material.alphaCutoff,
+    alphaCutoff: standard?.alphaCutoff,
     vertexColors: material.vertexColors,
+    unlit: standard?.unlit ?? true,
   };
 }
 
@@ -147,7 +150,7 @@ export function exportMeshSceneGlb(
   options: MeshSceneGlbOptions = {},
 ): ArrayBuffer {
   const writeTextures = materialTextureWriter();
-  const surfaces = new Map<StandardMaterial, GlbSurface>();
+  const surfaces = new Map<StandardMaterial | UnlitMaterial, GlbSurface>();
   const ordered: Node[] = [root];
   const indices = new Map<Node, number>([[root, 0]]);
   const skins = new Map<Skeleton, GlbSkin>();
@@ -190,8 +193,13 @@ export function exportMeshSceneGlb(
     let surface: GlbSurface | undefined;
     if (options.materials && node instanceof Mesh) {
       const material: unknown = node.material;
-      if (!(material instanceof StandardMaterial))
-        throw new RangeError("Material export requires a StandardMaterial.");
+      if (!(
+        material instanceof StandardMaterial ||
+        material instanceof UnlitMaterial
+      ))
+        throw new RangeError(
+          "Material export requires a StandardMaterial or UnlitMaterial.",
+        );
       surface = surfaces.get(material);
       if (!surface) {
         surface = readSurface(material, writeTextures(material));

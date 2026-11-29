@@ -1,5 +1,9 @@
 import type { GlbSurface } from "@fourjs/geometry";
-import type { MaterialTexture, StandardMaterial } from "@fourjs/materials";
+import type {
+  MaterialTexture,
+  StandardMaterial,
+  UnlitMaterial,
+} from "@fourjs/materials";
 import { linearToSrgb, srgbToLinear } from "@fourjs/math";
 
 type Slots = NonNullable<GlbSurface["textures"]>;
@@ -49,10 +53,17 @@ function transform(rows: Float32Array | null, base: number) {
 export function materialTextureWriter() {
   const colorImages = new Map<MaterialTexture, Image>();
   const dataImages = new Map<MaterialTexture, Image>();
-  return (material: StandardMaterial): Slots => {
+  return (material: StandardMaterial | UnlitMaterial): Slots => {
+    const standard = material.kind === "standard" ? material : undefined;
+    const rows = standard?.textureTransformRows ?? null;
     const result: Slots = {};
     for (const [i, [native, key]] of slots.entries()) {
-      const texture = material[native];
+      const texture =
+        native === "map"
+          ? material.map
+          : standard?.unlit
+            ? null
+            : standard?.[native];
       if (!texture) continue;
       const { data, width, height } = texture;
       if (
@@ -82,23 +93,23 @@ export function materialTextureWriter() {
       const wrap = wraps[texture.wrap ?? "clamp-to-edge"];
       if (
         native === "occlusionMap" &&
-        (material.occlusionStrength < 0 || material.occlusionStrength > 1)
+        standard &&
+        (standard.occlusionStrength < 0 || standard.occlusionStrength > 1)
       )
         throw new RangeError("glTF occlusion strength must be in [0, 1].");
       result[key] = {
         image,
-        texCoord:
-          material.textureTransformRows?.[i * 8 + 3] === 1 ? 1 : undefined,
+        texCoord: rows?.[i * 8 + 3] === 1 ? 1 : undefined,
         sampler: {
           magFilter: filters[mag],
           minFilter: filters[texture.minFilter ?? mag],
           wrapS: wrap,
           wrapT: wrap,
         },
-        transform: transform(material.textureTransformRows, i * 8),
-        scale: native === "normalMap" ? material.normalScale : undefined,
+        transform: transform(rows, i * 8),
+        scale: native === "normalMap" ? standard?.normalScale : undefined,
         strength:
-          native === "occlusionMap" ? material.occlusionStrength : undefined,
+          native === "occlusionMap" ? standard?.occlusionStrength : undefined,
       };
     }
     return result;

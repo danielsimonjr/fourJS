@@ -65,6 +65,32 @@ export function registerCubeBackgroundTest(): void {
       black,
     ]);
   });
+  test("unlit material uses base and vertex RGBA, the selected UV set, and glTF alpha modes", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "unlit-material-page.ts",
+      "[data-unlit-probe='ready']",
+    );
+    const samples = await page.evaluate(
+      (b) => window.fourUnlitMaterialProbe!(b as "webgl" | "webgpu"),
+      info.project.name === "webgpu" ? "webgpu" : "webgl",
+    );
+    expect(samples.opaque).toEqual([
+      [128, 0, 0, 255],
+      [0, 255, 0, 255],
+    ]);
+    expect(samples.lit).toEqual(samples.opaque);
+    expect(samples.masked).toEqual([
+      [128, 0, 0, 255],
+      [0, 0, 255, 255],
+    ]);
+    expect(samples.blended.map((pixel) => pixel.slice(0, 3))).toEqual([
+      [32, 0, 191],
+      [0, 0, 255],
+    ]);
+  });
   test("cube radiance lights diffuse and reflective standard materials independently of the background", async ({
     page,
   }, info) => {

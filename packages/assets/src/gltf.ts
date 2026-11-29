@@ -67,7 +67,7 @@
  * any `extensionsRequired` entry other than `KHR_draco_mesh_compression`
  * (with `dracoDecoder`), `KHR_texture_basisu` (with `basisTranscoder`),
  * `KHR_texture_transform` (a shared selected coordinate set per primitive), `KHR_materials_ior`,
- * `KHR_materials_emissive_strength`, and `KHR_lights_punctual`,
+ * `KHR_materials_emissive_strength`, `KHR_materials_unlit`, and `KHR_lights_punctual`,
  * more than four morph targets (`primitive.targets.length`
  * or `meshes.weights`/`nodes.weights` outside 1..4, a target `TANGENT`
  * stream), texture slots using a UV set other than zero,
@@ -163,6 +163,7 @@ import {
 
 const UV_TRANSFORM_EXTENSION = "KHR_texture_transform";
 const LIGHTS_EXTENSION = "KHR_lights_punctual";
+const UNLIT_EXTENSION = "KHR_materials_unlit";
 const IOR_EXTENSION = "KHR_materials_ior";
 const EMISSION_EXTENSION = "KHR_materials_emissive_strength";
 const BASISU_EXTENSION = "KHR_texture_basisu";
@@ -337,6 +338,8 @@ export interface GltfMaterialRecord {
   readonly occlusionStrength: number;
   /** Minimum surviving alpha for a MASK material; absent for OPAQUE and BLEND. */
   readonly alphaCutoff?: number;
+  /** Surface uses only base RGBA and coverage (KHR_materials_unlit). */
+  readonly unlit?: boolean;
   /** Whether `alphaMode` was `"BLEND"`. */
   readonly transparent: boolean;
   /**
@@ -2034,6 +2037,7 @@ async function parseGltf(
         !(
           entry === UV_TRANSFORM_EXTENSION ||
           entry === LIGHTS_EXTENSION ||
+          entry === UNLIT_EXTENSION ||
           entry === IOR_EXTENSION ||
           entry === EMISSION_EXTENSION ||
           (entry === DRACO_EXTENSION && options.dracoDecoder !== undefined) ||
@@ -2071,6 +2075,7 @@ async function parseGltf(
     const ignoredExtensions = asArray(used, url, "extensionsUsed").filter(
       (name) =>
         name !== LIGHTS_EXTENSION &&
+        name !== UNLIT_EXTENSION &&
         name !== IOR_EXTENSION &&
         name !== EMISSION_EXTENSION,
     );
@@ -2485,6 +2490,7 @@ async function parseGltf(
       url,
       where,
     );
+    let unlit = false;
     let ior: number | undefined;
     let emissiveStrength = 1;
     if (record["extensions"] !== undefined) {
@@ -2493,6 +2499,14 @@ async function parseGltf(
         url,
         where + ".extensions",
       );
+      if (extensions[UNLIT_EXTENSION] !== undefined) {
+        asObject(
+          extensions[UNLIT_EXTENSION],
+          url,
+          where + ".extensions." + UNLIT_EXTENSION,
+        );
+        unlit = true;
+      }
       if (extensions[IOR_EXTENSION] !== undefined) {
         const path = where + ".extensions." + IOR_EXTENSION;
         ior = optionalNumber(
@@ -2590,6 +2604,7 @@ async function parseGltf(
       occlusionTexture,
       normalScale,
       occlusionStrength,
+      ...(unlit ? { unlit } : {}),
       transparent: alphaMode === "BLEND",
       ...(alphaMode === "MASK" ? { alphaCutoff } : {}),
       doubleSided: record["doubleSided"] === true,
