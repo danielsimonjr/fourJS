@@ -16,9 +16,8 @@
  * The packet asked whether the overlay MVP needs a new render item kind or
  * whether existing unlit geometry honestly serves. Verified against the tree:
  *
- * - `packages/geometry/src/buffer-geometry.ts` — `GeometryDrawMode` is
- *   `"triangles" | "lines"`, and its own comment says the MVP tier "draws filled
- *   shapes and debug/wire lines". `positions` is held **by reference** and
+ * - `packages/geometry/src/buffer-geometry.ts` — `GeometryDrawMode` includes line lists.
+ *   `positions` is held **by reference** and
  *   in-place edits plus `markDirty()` are explicitly legal, so a per-frame line
  *   list costs one array write and one version bump — no reallocation.
  * - `packages/render-webgl/src/gl-geometry.ts` — `glMode()` maps `"lines"` to
@@ -451,8 +450,7 @@ export class DebugDrawBuffer {
    * Draws a point as a cross — an alias of {@link DebugDrawBuffer.addCross},
    * spelled the way a caller thinks of it.
    *
-   * A line list has no point primitive (`GL.POINTS` is not in
-   * `GeometryDrawMode`, which is `"triangles" | "lines"`), so **every** point in
+   * The debug overlay batches its markers as a single line list. Every point in
    * §113's list — a contact, a body origin — is three segments of `2 * size`
    * length. `size` is a **world-space half-extent**, not a pixel radius: this
    * package cannot see a camera, so a screen-constant size is not expressible
