@@ -52,3 +52,9 @@ Call `setEnvironmentLight(scene, cubeTexture, intensity)` to light standard mate
 To use a Radiance panorama, pass the decoded image to `equirectangularToCube` from `@fourjs/assets`, then pass its result to `createRadianceCube` from `@fourjs/render`. The texture stores six filterable, linear RGBA16F faces. Finite components retain values above one up to 65,504. Supply `{ mipmaps: true }` as the second argument to generate mipmaps.
 
 Use `setCubeBackground(scene, cubeTexture)` separately to show a sky. Either assignment can use its own texture and can be cleared with `null`. The caller owns both textures.
+
+## Scene fog
+
+Use `setSceneFog(scene, { kind: "linear", near: 10, far: 75, color: [0.4, 0.5, 0.6] })` to blend surface colors smoothly across a camera-depth interval. For exponential-squared haze, use `{ kind: "exp2", density: 0.03, color: [0.4, 0.5, 0.6] }`. Color channels are linear values between zero and one.
+
+Both GPU backends evaluate depth for each viewport camera. Fog blends the shaded RGB before transparency blending, preserving fragment alpha and the sky or clear color behind objects. Pass `null` to clear it.

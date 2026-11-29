@@ -427,3 +427,9 @@ export {
 } from "./environment-light.js";
 export { createRadianceCube } from "./radiance-cube.js";
 export { encodeFloat16, decodeFloat16, float16Words } from "./float16.js";
+export {
+  setSceneFog,
+  getSceneFog,
+  packViewFog,
+  type SceneFog,
+} from "./scene-fog.js";
