@@ -46,3 +46,8 @@ Pass `{ lights: true }` to export directional, point and spot lights through `KH
 GLB hierarchy export supports skinned mesh nodes. Each skin retains joint order, inverse bind matrices and the mesh's bind-pose joint and weight streams. Multiple mesh nodes may share one palette.
 
 The GLB hierarchy exporter accepts named transform channels with STEP, LINEAR or CUBICSPLINE interpolation. Each animation target uses local translation, rotation and scale. Time accessors store their first and last sample and are independent of vertex buffers.
+
+`tessellateMesh(mesh, maxEdgeLength, maxIterations, maxTriangles)` bisects
+the longest edge of each oversized triangle per pass. The output has independent
+corners with interpolated UVs, colors, normals and absolute morph streams.
+Skinned midpoints retain the four strongest combined joint influences.
