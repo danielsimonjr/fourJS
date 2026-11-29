@@ -881,9 +881,7 @@ function intersectCandidates(
         }
         if (distance === null) continue;
         if (!(Number.isFinite(distance) && distance >= 0))
-          throw new RangeError(
-            "Invalid custom raycast distance.",
-          );
+          throw new RangeError("Invalid custom raycast distance.");
         t = distance;
       }
       const mask =
