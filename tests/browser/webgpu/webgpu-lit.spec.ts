@@ -150,7 +150,7 @@ const PAGE_PRELUDE = `
   // normalMatrix identity (std140 mat3 at 144); the standard block then
   // widens with emissive (192) and surface (208).
   const drawBlock = (standard) => {
-    const floats = new Float32Array(standard ? 56 : 48);
+    const floats = new Float32Array(standard ? 64 : 48);
     for (let i = 0; i < 4; i += 1) {
       floats[i * 5] = 1;
       floats[16 + i * 5] = 1;

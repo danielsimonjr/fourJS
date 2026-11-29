@@ -252,7 +252,7 @@ describe("the light uniform layout (wgpu-lights.ts)", () => {
     // push the block to 784 bytes and the hemisphere tail to 864.
     expect(LIGHT_UNIFORM_BYTES).toBe(784);
     expect(HEMISPHERE_SKY_OFFSET).toBe(LIGHT_UNIFORM_BYTES + 80);
-    expect(LIGHT_BINDING_BYTES).toBe(912);
+    expect(LIGHT_BINDING_BYTES).toBe(912 + 9 * 16);
     expect(LIGHT_UNIFORM_STRIDE_BYTES).toBe(2048);
   });
 
@@ -373,7 +373,7 @@ describe("the shaded WGSL builders", () => {
     expect(NORMAL_MATRIX_WGSL).toContain(
       "fn normalMatrix(model : mat4x4<f32>)",
     );
-    expect(STANDARD_UNIFORM_BYTES).toBe(224);
+    expect(STANDARD_UNIFORM_BYTES).toBe(256);
     expect(STANDARD_NORMAL_OFFSET).toBe(144);
     expect(STANDARD_EMISSIVE_OFFSET).toBe(192);
     expect(STANDARD_SURFACE_OFFSET).toBe(208);

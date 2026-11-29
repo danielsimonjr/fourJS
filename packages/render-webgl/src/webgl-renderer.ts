@@ -3488,6 +3488,8 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               item.material.roughness,
               item.material.emissive,
               item.material.dielectricReflectance,
+              item.material.clearcoat,
+              item.material.clearcoatRoughness,
             );
           } else {
             if (activeKind !== "unlit") {

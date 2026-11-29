@@ -64,6 +64,12 @@ window.fourEnvironmentProbe = async (backend) => {
     green = [0, 255, 0];
   const sky = makeCube(Array(6).fill(green));
   const light = makeCube([blue, blue, blue, blue, red, blue]);
+  const albedo = new Texture({
+    width: 2,
+    height: 1,
+    filter: "nearest",
+    data: new Uint8Array([255, 255, 255, 255, 0, 0, 0, 255]),
+  });
   setCubeBackground(scene, sky);
   const pixels: number[][] = [];
   async function sample(): Promise<void> {
@@ -85,12 +91,27 @@ window.fourEnvironmentProbe = async (backend) => {
     await sample();
     setEnvironmentLight(scene, null);
     await sample();
+    // A transformed albedo selects the black texel; an optically matched
+    // substrate lets the clearcoat reflection be measured in isolation.
+    material.map = albedo;
+    material.setTextureTransform("map", {
+      repeat: [0, 0],
+      offset: [0.75, 0.5],
+    });
+    material.ior = 1;
+    setEnvironmentLight(scene, light);
+    await sample();
+    material.clearcoat = 1;
+    await sample();
+    material.clearcoatRoughness = 1;
+    await sample();
     return pixels;
   } finally {
     renderer.dispose();
     target.dispose();
     geometry.dispose();
     material.dispose();
+    albedo.dispose();
     sky.dispose();
     light.dispose();
   }

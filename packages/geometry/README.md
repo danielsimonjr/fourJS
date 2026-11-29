@@ -56,6 +56,12 @@ texture coordinates and indexed triangles from the supplied function.
 
 The GLB hierarchy exporter accepts named transform channels with STEP, LINEAR or CUBICSPLINE interpolation. Each animation target uses local translation, rotation and scale. Time accessors store their first and last sample and are independent of vertex buffers.
 
+Use `transformGeometry(mesh, matrix)` to bake an affine matrix into a new
+geometry, including its absolute morph poses. Normals follow the inverse
+transpose and become zero for singular transforms. `centerGeometry(mesh)`
+shifts the base bounding-box center to the origin. Both return independent
+vertex streams and preserve the source mesh.
+
 `mergeVertices(geometry, tolerance)` creates an indexed mesh from unique
 attribute tuples. Shared corners keep the first vertex in draw order.
 Differences in UVs, normals, colors, skinning or morph poses preserve seams.
