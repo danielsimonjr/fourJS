@@ -100,6 +100,7 @@ export function registerGpuReadbackTest(): void {
     );
     expect(resultBytes.snapshot).toEqual(expected);
     expect(resultBytes.sampled).toEqual(expected);
+    expect(resultBytes.wrapped).toEqual([0, 0, 255, 255]);
   });
   test("unlit half alpha blends only on explicitly transparent meshes", async ({
     page,

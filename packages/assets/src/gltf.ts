@@ -77,8 +77,7 @@
  * picture; each is pushed into {@link GltfAsset.ignored} and §85-warned
  * once): `extensionsUsed`-only extensions, unrecognized vertex
  * attributes (`TANGENT`, `TEXCOOORD_1`, second sets), mip-selecting
- * `minFilter` values, and a `wrapT` differing from `wrapS` (the texture tier
- * carries one wrap mode).
+ * `minFilter` values. S and T wrap independently.
  *
  * ## §96: a glTF file is exactly the untrusted input this section exists for
  *
@@ -174,6 +173,12 @@ const BASISU_EXTENSION = "KHR_texture_basisu";
 export type GltfCompressedTexture = BasisTextureSource & {
   readonly filter?: TextureFilterMode;
   readonly wrap?: TextureWrapMode;
+  /** Optional S-axis addressing override. */
+  readonly wrapS?: TextureWrapMode;
+  /** Optional T-axis addressing override. */
+  readonly wrapT?: TextureWrapMode;
+  /** Optional R-axis addressing override. */
+  readonly wrapR?: TextureWrapMode;
 };
 
 /** One decoded glTF texture: RGBA8 {@link TextureAsset} or a transcoded KTX2 source. */
@@ -2220,6 +2225,7 @@ async function parseGltf(
   const samplers: {
     filter: TextureFilterMode;
     wrap: TextureWrapMode;
+    wrapT?: TextureWrapMode;
   }[] = [];
   for (let i = 0; i < samplerRecords.length; i += 1) {
     const where = `samplers[${String(i)}]`;
@@ -2257,13 +2263,7 @@ async function parseGltf(
       url,
       `${where}.wrapT`,
     );
-    if (wrapT !== wrapS) {
-      ignore(
-        context,
-        `${where}.wrapT (differs from wrapS; one wrap mode per texture)`,
-      );
-    }
-    samplers.push({ filter, wrap: wrapS });
+    samplers.push({ filter, wrap: wrapS, wrapT });
   }
 
   const imageRecords = collection(document, "images", url);
@@ -2657,6 +2657,7 @@ async function parseGltf(
           colorSpace: textureColorSpace.get(index) ?? transcoded.colorSpace,
           filter: sampler.filter,
           wrap: sampler.wrap,
+          wrapT: sampler.wrapT,
         };
         continue;
       }
@@ -2687,6 +2688,7 @@ async function parseGltf(
       colorSpace: textureColorSpace.get(index) ?? "srgb",
       filter: sampler.filter,
       wrap: sampler.wrap,
+      wrapT: sampler.wrapT,
       maximumDecodedBytes: options.maximumDecodedBytes,
       maximumExpansionRatio: options.maximumExpansionRatio,
       maximumWorkingBytes: options.maximumWorkingBytes,

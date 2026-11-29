@@ -2232,17 +2232,18 @@ describe("textures, images, samplers", () => {
     );
   });
 
-  it("records mip-selecting minFilter and mismatched wrapT as ignored", async () => {
+  it("records mip-selecting minFilter and preserves distinct S and T wrapping", async () => {
     const asset = await load(
       corrupt(texturedDocument(), (c) => {
         c["samplers"] = [{ minFilter: 9987, wrapS: 10497, wrapT: 33071 }];
       }),
       { decodeTexture: fakeDecode },
     );
-    expect(asset.ignored).toEqual([
-      "samplers[0].minFilter (mip-selecting)",
-      "samplers[0].wrapT (differs from wrapS; one wrap mode per texture)",
-    ]);
+    expect(asset.textures[0]).toMatchObject({
+      wrap: "repeat",
+      wrapT: "clamp-to-edge",
+    });
+    expect(asset.ignored).toEqual(["samplers[0].minFilter (mip-selecting)"]);
   });
 
   it("accepts a plain nearest minFilter without a record", async () => {

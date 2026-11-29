@@ -173,6 +173,12 @@ export interface TextureLoaderOptions {
   readonly filter?: TextureFilterMode;
   /** §77 wrap mode put on the result. Defaults to none, i.e. `"clamp-to-edge"`. */
   readonly wrap?: TextureWrapMode;
+  /** Optional S-axis addressing override. */
+  readonly wrapS?: TextureWrapMode;
+  /** Optional T-axis addressing override. */
+  readonly wrapT?: TextureWrapMode;
+  /** Optional R-axis addressing override. */
+  readonly wrapR?: TextureWrapMode;
   /**
    * §96 decoded-size bound in bytes. Defaults to
    * {@link DEFAULT_MAXIMUM_DECODED_BYTES}; `Number.POSITIVE_INFINITY` disables
@@ -218,6 +224,9 @@ export class TextureAsset implements Disposable {
   readonly filter: TextureFilterMode | undefined;
   /** §77 wrap mode, or `undefined` for the renderer's default. */
   readonly wrap: TextureWrapMode | undefined;
+  readonly wrapS: TextureWrapMode | undefined;
+  readonly wrapT: TextureWrapMode | undefined;
+  readonly wrapR: TextureWrapMode | undefined;
 
   constructor(
     texels: DecodedTexels,
@@ -225,6 +234,12 @@ export class TextureAsset implements Disposable {
       readonly colorSpace?: TextureColorSpace;
       readonly filter?: TextureFilterMode;
       readonly wrap?: TextureWrapMode;
+      /** Optional S-axis addressing override. */
+      readonly wrapS?: TextureWrapMode;
+      /** Optional T-axis addressing override. */
+      readonly wrapT?: TextureWrapMode;
+      /** Optional R-axis addressing override. */
+      readonly wrapR?: TextureWrapMode;
     } = {},
   ) {
     this.#width = texels.width;
@@ -233,6 +248,9 @@ export class TextureAsset implements Disposable {
     this.colorSpace = options.colorSpace;
     this.filter = options.filter;
     this.wrap = options.wrap;
+    this.wrapS = options.wrapS;
+    this.wrapT = options.wrapT;
+    this.wrapR = options.wrapR;
   }
 
   /** Width in texels. */
@@ -483,6 +501,9 @@ export function createTextureDecoder(
         colorSpace: options.colorSpace,
         filter: options.filter,
         wrap: options.wrap,
+        wrapS: options.wrapS,
+        wrapT: options.wrapT,
+        wrapR: options.wrapR,
       },
     );
   };
