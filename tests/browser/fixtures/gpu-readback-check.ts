@@ -105,13 +105,23 @@ export function registerGpuReadbackTest(): void {
     near(r.thin, [128, 128, 128]);
     near(r.clear, [255, 255, 255]);
   });
-  test("physical transmission refracts the opaque scene and uses the red map channel", async ({
+  test("physical transmission refracts the opaque scene with a red map and wavelength-dependent dispersion", async ({
     page,
   }, info) => {
     const result = await page.evaluate(
       (b) => window.fourTransmissionProbe!(b as "webgl" | "webgpu"),
       info.project.name === "webgpu" ? "webgpu" : "webgl",
     );
+    expect(result.restoredEdge).toEqual(result.neutralEdge);
+    expect(result.chromaticEdge.filter((_, i) => i % 4 === 1)).toEqual(
+      result.neutralEdge.filter((_, i) => i % 4 === 1),
+    );
+    const fringe = (row: number[]) =>
+      Math.max(
+        ...row.filter((_, i) => i % 4 === 0).map((r, i) => row[4 * i + 2] - r),
+      );
+    expect(fringe(result.neutralEdge)).toBe(0);
+    expect(fringe(result.chromaticEdge)).toBeGreaterThan(35);
     expect(result.blurred[0]).toBeGreaterThan(20);
     expect(result.blurred[2]).toBeGreaterThan(80);
     expect(result.foreground).toEqual([0, 0, 255]);

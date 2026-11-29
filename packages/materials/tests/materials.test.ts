@@ -1058,6 +1058,19 @@ it("keeps sheen factor edits atomic, validates roughness and tracks both maps", 
   expect(material.version).toBe(4);
 });
 
+it("tracks and validates nonnegative chromatic dispersion", () => {
+  const material = new StandardMaterial();
+  expect(material.dispersion).toBe(0);
+  const version = material.version;
+  material.dispersion = 1.75;
+  expect(material.version).toBeGreaterThan(version);
+  for (const value of [-1, Infinity, NaN])
+    expect(() => {
+      material.dispersion = value;
+    }).toThrow(/Dispersion/);
+  expect(material.dispersion).toBe(1.75);
+});
+
 it("validates optical volume tint and attenuation distance atomically", () => {
   const m = new StandardMaterial();
   expect(m.attenuationColor).toEqual([1, 1, 1]);

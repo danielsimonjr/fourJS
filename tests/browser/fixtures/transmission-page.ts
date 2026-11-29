@@ -68,6 +68,20 @@ export async function probeTransmission(backend: "webgl" | "webgpu") {
     material.ior = 1.5;
     material.thickness = 1;
     const thick = await read();
+    red.setColor(1, 1, 1);
+    blue.setColor(0, 0, 0);
+    const edge = async () => {
+      renderer.render(scene, [view], undefined, target);
+      const pixels = new Uint8Array(await renderer.readPixels(target));
+      return Array.from(pixels.slice(8 * 32 * 4, 9 * 32 * 4));
+    };
+    const neutralEdge = await edge();
+    material.dispersion = 16;
+    const chromaticEdge = await edge();
+    material.dispersion = 0;
+    const restoredEdge = await edge();
+    red.setColor(1, 0, 0);
+    blue.setColor(0, 0, 1);
     material.thickness = 0;
     material.roughness = 1;
     const blurred = await read();
@@ -93,6 +107,9 @@ export async function probeTransmission(backend: "webgl" | "webgpu") {
     const sample = (x: number) =>
       Array.from(split.slice((8 * 32 + x) * 4, (8 * 32 + x) * 4 + 3));
     return {
+      neutralEdge,
+      chromaticEdge,
+      restoredEdge,
       thin,
       thick,
       blocked,

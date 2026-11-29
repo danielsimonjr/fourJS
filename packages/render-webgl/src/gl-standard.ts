@@ -231,7 +231,7 @@ uniform bool useOcclusionMap;
 uniform vec4 textureUvRows[34];
 uniform mat4 viewProjection;
 uniform mat4 model;
-uniform vec3 transmissionParams;
+uniform vec4 transmissionParams;
 uniform vec4 volumeAttenuation;
 uniform sampler2D transmissionScene;
 uniform sampler2D transmissionMap;
@@ -416,6 +416,22 @@ vec3 mappedNormal(vec3 n, vec3 dpdx, vec3 dpdy, vec2 duvdx, vec2 duvdy, vec2 nor
   return magnitude > 1e-10 ? perturbed / magnitude : n;
 }
 
+vec3 transmissionRay(vec3 v, vec3 n, vec3 scaledThickness, float rough, float eta) {
+  vec3 ray = refract(-v,n,eta);
+  vec3 path=ray*scaledThickness;
+  vec4 exitClip = viewProjection * vec4(vWorldPosition + path,1.0);
+  vec2 uv = 0.5 + 0.5 * exitClip.xy / exitClip.w;
+  vec2 spread = vec2(rough*rough*(1.0-eta)*16.0)/vec2(textureSize(transmissionScene,0));
+  vec3 transmittedColor = texture(transmissionScene,uv).rgb;
+  if (spread.x > 0.0) {
+    transmittedColor = 0.4*transmittedColor + 0.15*(texture(transmissionScene,uv+spread).rgb+texture(transmissionScene,uv-spread).rgb+
+      texture(transmissionScene,uv+vec2(spread.x,-spread.y)).rgb+texture(transmissionScene,uv+vec2(-spread.x,spread.y)).rgb);
+  }
+  float absorption=length(path)*volumeAttenuation.w;
+  if(absorption>0.0) transmittedColor*=pow(volumeAttenuation.rgb,vec3(absorption));
+  return transmittedColor;
+}
+
 void main() {
   vec3 dpdx = dFdx(vWorldPosition);
   vec3 dpdy = dFdy(vWorldPosition);
@@ -523,20 +539,16 @@ void main() {
       shaded *= coatTransmission;
       emit *= coatTransmission;
       if (transmitted > 0.0) {
-        vec3 ray = refract(-v,n,transmissionParams.z);
-        vec3 scale = vec3(length(model[0].xyz),length(model[1].xyz),length(model[2].xyz));
-        vec3 path=ray*scale*thickness;
-        vec4 exitClip = viewProjection * vec4(vWorldPosition + path,1.0);
-        vec2 uv = 0.5 + 0.5 * exitClip.xy / exitClip.w;
-        vec3 fresnel = mix(mix(f0,vec3(f90),pow(1.0-clamp(dot(n,v),0.0,1.0),5.0)),film.rgb,film.a);
-        vec2 spread = vec2(rough*rough*(1.0-transmissionParams.z)*16.0)/vec2(textureSize(transmissionScene,0));
-        vec3 transmittedColor = texture(transmissionScene,uv).rgb;
-        if (spread.x > 0.0) {
-          transmittedColor = 0.4*transmittedColor + 0.15*(texture(transmissionScene,uv+spread).rgb+texture(transmissionScene,uv-spread).rgb+
-            texture(transmissionScene,uv+vec2(spread.x,-spread.y)).rgb+texture(transmissionScene,uv+vec2(-spread.x,spread.y)).rgb);
+        vec3 scaledThickness=thickness*vec3(length(model[0].xyz),length(model[1].xyz),length(model[2].xyz));
+        float eta=transmissionParams.z;
+        vec3 transmittedColor=transmissionRay(v,n,scaledThickness,rough,eta);
+        if (transmissionParams.w>0.0 && eta>0.0 && eta<1.0) {
+          // KHR_materials_dispersion models half the red-blue IOR spread as (ior-1)*dispersion/40.
+          float shift=(1.0-eta)*transmissionParams.w*0.025;
+          transmittedColor.r=transmissionRay(v,n,scaledThickness,rough,eta/max(eta,1.0-shift)).r;
+          transmittedColor.b=transmissionRay(v,n,scaledThickness,rough,eta/(1.0+shift)).b;
         }
-        float absorption=length(path)*volumeAttenuation.w;
-        if(absorption>0.0) transmittedColor*=pow(volumeAttenuation.rgb,vec3(absorption));
+        vec3 fresnel = mix(mix(f0,vec3(f90),pow(1.0-clamp(dot(n,v),0.0,1.0),5.0)),film.rgb,film.a);
         shaded += transmittedColor * albedo * (1.0-metal) * transmitted * (1.0-fresnel) * coatTransmission;
       }
       float alpha = max(rough, MIN_ROUGHNESS);
@@ -1219,12 +1231,18 @@ export class StandardProgram implements Disposable {
     colorScratch[3] = 1 / distance;
     this.#gl.uniform4fv(this.#volumeLocation, colorScratch);
   }
-  setTransmission(weight: number, thickness: number, ior: number): void {
+  setTransmission(
+    weight: number,
+    thickness: number,
+    ior: number,
+    dispersion: number,
+  ): void {
     if (!weight && !this.#transmitting) return;
-    vec3Scratch[0] = weight;
-    vec3Scratch[1] = thickness;
-    vec3Scratch[2] = ior > 0 ? 1 / ior : 0;
-    this.#gl.uniform3fv(this.#transmissionLocation, vec3Scratch);
+    colorScratch[0] = weight;
+    colorScratch[1] = thickness;
+    colorScratch[2] = ior > 0 ? 1 / ior : 0;
+    colorScratch[3] = dispersion;
+    this.#gl.uniform4fv(this.#transmissionLocation, colorScratch);
     this.#transmitting = weight > 0;
   }
   capture?: TransmissionCapture;
@@ -1343,6 +1361,7 @@ export class StandardProgram implements Disposable {
       maps & (1 << 13) ? material.transmission : 0,
       material.thickness,
       material.ior,
+      material.dispersion ?? 0,
     );
     program.setSheen?.(material.sheenColor, material.sheenRoughness);
     program.setSpecular?.(

@@ -45,6 +45,8 @@ from `KHR_materials_clearcoat`.
 
 Set `transmission` between zero and one on a dielectric standard material. Each camera captures its opaque geometry and background for refraction. The red channel of `transmissionMap` scales the factor and supports per-slot UV transforms. `thickness` controls the refraction path in local scene units and defaults to zero for a thin sheet. The surface IOR bends the ray, roughness blurs the image, and base color tints it.
 
+Set `dispersion` above zero to split the refracted red, green, and blue paths by wavelength. The green ray uses the surface IOR. Red bends less and blue bends more. The default of zero uses a single refracted path. glTF import and GLB export preserve the coefficient through `KHR_materials_dispersion`.
+
 The camera capture excludes blended and transmissive geometry. Rays reaching the edge sample the nearest capture texel. glTF import and GLB export support `KHR_materials_transmission`. glTF import and export also support `KHR_materials_volume`: `thickness` is a local-space path length and `thicknessMap` multiplies it by its linear green channel. The RGB `attenuationColor` gives the light remaining after one world-space `attenuationDistance`. A zero-thickness surface or infinite attenuation distance transmits without absorption.
 
 Each camera packs the independent transmission and thickness textures of a mapped volume into one screen-space optical image, preserving per-slot UVs, transforms and filtering. Distinct materials have independent images. The final refraction draw uses the existing transmission sampler, including when a volume also uses sheen, clearcoat, shadows and environment lighting.
