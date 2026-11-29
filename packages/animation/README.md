@@ -2,7 +2,7 @@
 
 Animation system — the animation pillar (Part III). Part of [fourJS](../../README.md).
 
-Implements §14–§18 (§100, Part III) of [`docs/SPECIFICATION.md`](../../docs/SPECIFICATION.md); shipped in Phase 4 (§107). All durations are in seconds; quaternion tracks interpolate by shortest-arc slerp.
+Implements §14–§18 (§100, Part III) of [`docs/SPECIFICATION.md`](../../docs/SPECIFICATION.md); shipped in Phase 4 (§107). All durations are in seconds. Linear quaternion tracks use shortest-arc slerp. Hermite quaternion tracks interpolate signed components and normalize the result.
 
 ## What's here
 

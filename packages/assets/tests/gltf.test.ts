@@ -2482,7 +2482,7 @@ describe("animations", () => {
     expect([...animation.channels[0].values]).toEqual([0, 0, 0, 1, 2, 3]);
   });
 
-  it("refuses CUBICSPLINE by name", async () => {
+  it("refuses CUBICSPLINE without three output groups per key", async () => {
     await expectRefusal(
       load(
         corrupt(skinnedDocument(), (c) => {
@@ -2492,7 +2492,24 @@ describe("animations", () => {
           animations[0].samplers[0].interpolation = "CUBICSPLINE";
         }),
       ),
-      /CUBICSPLINE samplers are refused/,
+      /CUBICSPLINE requires an incoming tangent/,
+    );
+  });
+
+  it("requires at least two timestamps for a CUBICSPLINE sampler", async () => {
+    await expectRefusal(
+      load(
+        corrupt(skinnedDocument(), (document) => {
+          const animations = document["animations"] as {
+            samplers: { input: number; interpolation: string }[];
+          }[];
+          const sampler = animations[0].samplers[0];
+          sampler.interpolation = "CUBICSPLINE";
+          (document["accessors"] as { count: number }[])[sampler.input].count =
+            1;
+        }),
+      ),
+      /CUBICSPLINE requires at least two keyframes/,
     );
   });
 
