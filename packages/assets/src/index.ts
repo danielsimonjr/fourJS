@@ -279,3 +279,5 @@ export {
 } from "./bvh.js";
 
 export { createGcodeLoader, type GcodeAsset } from "./gcode.js";
+
+export { createMd2Loader, type Md2Asset } from "./md2.js";
