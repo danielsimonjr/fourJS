@@ -3481,6 +3481,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               item.material.baseColor,
               opacityOf(item.material),
               item.material.alphaCutoff,
+              item.material.vertexColors && record.colorBuffer !== null,
             );
             standardProgram.setSurface(
               item.material.metalness,
@@ -5041,7 +5042,10 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
                 material.map,
               )
             : null;
-        if (map === null && cutoff !== null && factor < cutoff) continue;
+        const vertexColors =
+          material?.vertexColors === true && geometry.colorBuffer !== null;
+        if (!vertexColors && map === null && cutoff !== null && factor < cutoff)
+          continue;
         if (map !== null) {
           gl.activeTexture(GL.TEXTURE0);
           gl.bindTexture(GL.TEXTURE_2D, map);
@@ -5049,8 +5053,10 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
         }
         shadowProgram.cutout?.set(
           factor,
-          map === null ? null : cutoff,
+          map !== null || vertexColors ? cutoff : null,
           material?.textureTransformRows,
+          map !== null,
+          vertexColors,
         );
         shadowProgram.setModel(item.worldMatrix);
         gl.bindVertexArray(geometry.vertexArray);

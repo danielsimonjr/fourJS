@@ -78,6 +78,7 @@ uniform mat4 model;
 
 void main() {
   maskUv = uv;
+  maskColorAlpha = vertexColor.a;
   gl_PointSize = 1.0;
   gl_Position = shadowViewProjection * model * vec4(position, 1.0);
 }

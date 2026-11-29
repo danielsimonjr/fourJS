@@ -249,7 +249,8 @@ export class TextureAtlas {
       data !== null &&
       data.length === width * height * 4 &&
       (loose.format ?? "rgba8unorm") === "rgba8unorm" &&
-      (texture.wrap ?? "clamp-to-edge") === "clamp-to-edge" &&
+      (texture.wrapS ?? texture.wrap ?? "clamp-to-edge") === "clamp-to-edge" &&
+      (texture.wrapT ?? texture.wrap ?? "clamp-to-edge") === "clamp-to-edge" &&
       texture.mipmaps !== true &&
       (loose.anisotropy ?? 1) <= 1 &&
       width + 2 * ATLAS_PADDING <= this.pageSize &&
