@@ -57,3 +57,9 @@ export {
   StaticTriangleIndex,
   StaticMeshContact,
 } from "./static-triangle-index.js";
+
+export {
+  TrianglePickPool,
+  TrianglePickSurface,
+  samplePickAttribute,
+} from "./triangle-data.js";
