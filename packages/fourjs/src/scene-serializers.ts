@@ -1801,16 +1801,19 @@ export function registerRenderSerializers(
         if (constructor === PerspectiveCamera) {
           const camera = node as PerspectiveCamera;
           return {
+            ...(camera.ignoreViewScale ? { ignoreViewScale: true } : {}),
+            ...(camera.autoAspect ? {} : { autoAspect: false }),
             ...(camera.view ? { view: { ...camera.view } } : {}),
             fieldOfView: camera.fieldOfView,
             aspect: camera.aspect,
             near: camera.near,
-            far: camera.far,
+            far: camera.far === Infinity ? "infinity" : camera.far,
           };
         }
         if (constructor === OrthographicCamera) {
           const camera = node as OrthographicCamera;
           return {
+            ...(camera.ignoreViewScale ? { ignoreViewScale: true } : {}),
             ...(camera.view ? { view: { ...camera.view } } : {}),
             left: camera.left,
             right: camera.right,
@@ -1987,27 +1990,27 @@ export function registerRenderSerializers(
           });
         }
         if (document.type === PERSPECTIVE_CAMERA_NODE_TYPE) {
-          return restoreCameraView(
-            new PerspectiveCamera(
-              finiteOptions(data, ["fieldOfView", "aspect", "near", "far"]),
-            ),
-            data.view,
-          );
+          const camera = new PerspectiveCamera({
+            ...finiteOptions(data, ["fieldOfView", "aspect", "near", "far"]),
+            ...(data.far === "infinity" ? { far: Infinity } : {}),
+            autoAspect: data.autoAspect !== false,
+          });
+          camera.ignoreViewScale = data.ignoreViewScale === true;
+          return restoreCameraView(camera, data.view);
         }
         if (document.type === ORTHOGRAPHIC_CAMERA_NODE_TYPE) {
-          return restoreCameraView(
-            new OrthographicCamera(
-              finiteOptions(data, [
-                "left",
-                "right",
-                "bottom",
-                "top",
-                "near",
-                "far",
-              ]),
-            ),
-            data.view,
+          const camera = new OrthographicCamera(
+            finiteOptions(data, [
+              "left",
+              "right",
+              "bottom",
+              "top",
+              "near",
+              "far",
+            ]),
           );
+          camera.ignoreViewScale = data.ignoreViewScale === true;
+          return restoreCameraView(camera, data.view);
         }
         if (document.type === SCREEN_CAMERA_NODE_TYPE) {
           const origin = readMember(data.origin, SCREEN_ORIGINS);
