@@ -33,6 +33,25 @@ export function registerGpuReadbackTest(): void {
     });
   });
 
+  test("ambient occlusion darkens a depth crease and preserves planar surfaces in both projections", async ({
+    page,
+  }, info) => {
+    const results = await page.evaluate(
+      (b) => window.fourAmbientOcclusionProbe!(b as "webgl" | "webgpu"),
+      info.project.name === "webgpu" ? "webgpu" : "webgl",
+    );
+    for (const { raw, full, half, small, zero, crease } of results) {
+      expect(raw.slice(0, 3)).toEqual([255, 255, 255]);
+      expect(full[0]).toBeLessThan(248);
+      expect(half[0]).toBeGreaterThan(full[0]);
+      expect(full.slice(1)).toEqual(raw.slice(1));
+      expect(small).toEqual(raw);
+      expect(zero).toEqual(raw);
+      expect(crease[0]).toBeLessThan(249);
+      expect(crease[1]).toBe(255);
+      expect(crease[2]).toBe(255);
+    }
+  });
   test("depth of field moves focus between identical near and far bars in perspective and orthographic views", async ({
     page,
   }, info) => {
