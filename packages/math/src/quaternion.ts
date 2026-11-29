@@ -315,6 +315,41 @@ export class Quaternion {
     return this;
   }
 
+  /** Converts intrinsic Euler angles in radians using the supplied axis order.
+   * Pass `update = false` when synchronizing coupled Euler and quaternion properties.
+   */
+  setFromEuler(
+    euler: {
+      x: number;
+      y: number;
+      z: number;
+      order: "XYZ" | "YXZ" | "ZXY" | "ZYX" | "YZX" | "XZY";
+    },
+    update = true,
+  ): this {
+    const { x, y, z, order } = euler;
+    const sx = Math.sin(x / 2),
+      cx = Math.cos(x / 2);
+    const sy = Math.sin(y / 2),
+      cy = Math.cos(y / 2);
+    const sz = Math.sin(z / 2),
+      cz = Math.cos(z / 2);
+    // In the Hamilton product, Y×Z = X, Z×X = Y, X×Y = Z. Reversing
+    // the order of a pair reverses the sign of its contribution.
+    const xIndex = order.indexOf("X");
+    const yIndex = order.indexOf("Y");
+    const zIndex = order.indexOf("Z");
+    const yz = yIndex < zIndex ? 1 : -1;
+    const zx = zIndex < xIndex ? 1 : -1;
+    const xy = xIndex < yIndex ? 1 : -1;
+    this.x = sx * cy * cz + yz * cx * sy * sz;
+    this.y = cx * sy * cz + zx * sx * cy * sz;
+    this.z = cx * cy * sz + xy * sx * sy * cz;
+    this.w = cx * cy * cz + yz * zx * xy * sx * sy * sz;
+    if (update) this.onChanged?.();
+    return this;
+  }
+
   /** Reads a pure rotation from the upper-left 3×3 basis of a column-major matrix. */
   setFromRotationMatrix(matrix: Matrix4): this {
     const e = matrix.elements;

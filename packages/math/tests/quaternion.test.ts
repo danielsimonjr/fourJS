@@ -893,3 +893,25 @@ describe("packed quaternion interoperability", () => {
     }
   });
 });
+
+it("converts all six intrinsic Euler orders and supports coupled change hooks", () => {
+  const angles = { x: 0.61, y: -1.21, z: 2.23 };
+  const factors = {
+    X: new Quaternion().setFromAxisAngle(AXIS_X, angles.x),
+    Y: new Quaternion().setFromAxisAngle(AXIS_Y, angles.y),
+    Z: new Quaternion().setFromAxisAngle(AXIS_Z, angles.z),
+  };
+  const q = new Quaternion();
+  let changes = 0;
+  q.onChanged = () => changes++;
+  for (const order of ["XYZ", "YXZ", "ZXY", "ZYX", "YZX", "XZY"] as const) {
+    const expected = new Quaternion();
+    for (const axis of order)
+      expected.multiply(factors[axis as keyof typeof factors]);
+    expect(q.setFromEuler({ ...angles, order }, false)).toBe(q);
+    expect(q.equalsApprox(expected, 1e-14)).toBe(true);
+  }
+  expect(changes).toBe(0);
+  q.setFromEuler({ ...angles, order: "XYZ" });
+  expect(changes).toBe(1);
+});
