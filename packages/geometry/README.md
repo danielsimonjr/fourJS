@@ -25,3 +25,7 @@ _Corrected 2026-08-09 (gap `R-26`): this section listed only `BufferGeometry` an
 Unit tests are colocated in `tests/` per §92.
 
 Workspace name `@fourjs/geometry`; publishes as `@danielsimonjr/fourjs-geometry`.
+
+Use `axesGeometry()`, `gridGeometry()` or `polarGridGeometry()` with
+`new UnlitMaterial({ vertexColors: true })` on a native mesh to display
+coordinate guides. The grids lie in the XZ plane and accept linear RGB colors.

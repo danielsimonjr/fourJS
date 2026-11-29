@@ -117,3 +117,10 @@ export {
 } from "./tessellation.js";
 
 export { CpuSkinning } from "./cpu-skinning.js";
+export {
+  axesGeometry,
+  gridGeometry,
+  polarGridGeometry,
+  type GridGuideOptions,
+  type PolarGridGuideOptions,
+} from "./guides.js";
