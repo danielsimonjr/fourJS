@@ -3,6 +3,7 @@ import { Matrix4 } from "@fourjs/math";
 import {
   BufferGeometry,
   CpuSkinning,
+  mergeGeometries,
   tessellateMesh,
   transformGeometry,
 } from "../src/index.js";
@@ -55,4 +56,18 @@ it("subdivides an authored frame with normalized midpoint XYZ and a discrete han
   expect(out.tangents?.slice(4, 8)).toEqual(
     new Float32Array([Math.SQRT1_2, Math.SQRT1_2, 0, -1]),
   );
+});
+
+it("combines matching tangent layouts and rejects mixed layouts", () => {
+  const a = new BufferGeometry({
+    mode: "points",
+    positions: new Float32Array(3),
+    tangents: new Float32Array([1, 0, 0, 1]),
+  });
+  const b = a.clone();
+  b.tangents![3] = -1;
+  const result = mergeGeometries([a, b]);
+  expect(result.tangents).toEqual(new Float32Array([1, 0, 0, 1, 1, 0, 0, -1]));
+  b.tangents = undefined;
+  expect(() => mergeGeometries([a, b])).toThrow(/matching vertex attributes/);
 });

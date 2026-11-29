@@ -59,11 +59,13 @@ it("extends open ends while preserving primary and additional absolute morph pos
     mode: "points",
     positions: p,
     positions1: new Float32Array([8, 0, 0]),
+    tangents: new Float32Array([1, 0, 0, -1]),
     normals1: n,
     extraMorphTargets: [{ positions: new Float32Array([1, 0, 0]), normals: n }],
   });
   const result = flow.deform(g);
   expect([...result.positions]).toEqual([1, 0, 3]);
+  expect([...result.tangents!]).toEqual([0, 1, 0, -1]);
   expect([...result.positions1!]).toEqual([1, 10, 3]);
   expect([...result.normals1!]).toEqual([0, 1, 0]);
   expect([...result.extraMorphTargets![0].positions]).toEqual([1, 3, 3]);
