@@ -42,6 +42,22 @@ frame. Call `cancel()` to release a source early. Ending the session cancels
 all active sources and clears their results. Browser API behavior is covered
 by deterministic session fixtures. Physical AR surface detection is unverified.
 
+### Environmental anchors
+
+Request the WebXR `"anchors"` feature with your session. During `onFrame`,
+call `await presentation.createAnchor({ hit: hitTest.results[0] })` for a
+current surface hit, or `await presentation.createAnchor({ frame, pose, space })`
+for a rigid pose. Pose data uses a position in meters and a unit quaternion.
+Omitting `space` uses the presentation reference space.
+
+Attach `anchor.node` to the scene and parent content to it. Its transform
+updates in reference space. Tracking loss and reference-space resets hide
+the node until a fresh pose is available; its children and last transform
+are retained. Use `anchor.delete()` to detach it and release the runtime
+anchor. Session end releases outstanding anchors, including late creations.
+Anchor tracking and cleanup are covered by deterministic simulated sessions.
+Physical anchor stability and drift remain unverified.
+
 ### XR controllers and picking
 
 `presentation.controllers` maps each current XR input source to a stable
