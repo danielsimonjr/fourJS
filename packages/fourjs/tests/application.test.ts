@@ -918,6 +918,16 @@ describe("Application — resize (§45, §61, §47)", () => {
     );
   });
 
+  it("keeps the full-image perspective aspect when resizing a tile", () => {
+    const camera = new PerspectiveCamera();
+    camera.setViewOffset(800, 600, 0, 0, 200, 300);
+    const app = new Application({ views: [createFullscreenViewport(camera)] });
+    const before = camera.projectionMatrix.elements.slice();
+    app.resize(200, 300);
+    expect(camera.aspect).toBe(4 / 3);
+    expect(camera.projectionMatrix.elements).toEqual(before);
+  });
+
   it("leaves a partial viewport's camera alone", () => {
     const camera = new PerspectiveCamera({ aspect: 1 });
     const view: Viewport = {
