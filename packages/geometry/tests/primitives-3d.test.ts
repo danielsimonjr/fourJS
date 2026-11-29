@@ -919,6 +919,74 @@ describe("tubeGeometry (§53)", () => {
     expect(uvAt(geometry, 3)[0]).toBe(1);
   });
 
+  it("closes a curved sweep with matching positions and normals at its UV seam", () => {
+    const source = {
+      getPointAt(fraction: number) {
+        const theta = fraction * 2 * Math.PI;
+        return {
+          x: Math.cos(theta),
+          y: Math.sin(2 * theta) / 3,
+          z: Math.sin(theta),
+        };
+      },
+    };
+    const segments = 36,
+      radialSegments = 8;
+    const geometry = tubeGeometry({
+      path: source,
+      tubularSegments: segments,
+      radialSegments,
+      radius: 0.05,
+      closed: true,
+    });
+    expect(assertSurface(geometry, "closed tube").degenerate).toBe(0);
+    const stride = radialSegments + 1,
+      seam = segments * stride;
+    for (let column = 0; column < stride; column++) {
+      expect(vertex(geometry, column)).toEqual(vertex(geometry, seam + column));
+      expect(geometry.normals!.slice(3 * column, 3 * column + 3)).toEqual(
+        geometry.normals!.slice(3 * (seam + column), 3 * (seam + column) + 3),
+      );
+      expect(uvAt(geometry, column)[1]).toBe(0);
+      expect(uvAt(geometry, seam + column)[1]).toBe(1);
+    }
+    const loop = Array.from({ length: segments }, (_, i) =>
+      source.getPointAt(i / segments),
+    );
+    expect(
+      tubeGeometry({
+        path: [...loop, loop[0]],
+        radialSegments,
+        radius: 0.05,
+        closed: true,
+      }).positions,
+    ).toEqual(geometry.positions);
+    expect(() =>
+      tubeGeometry({ path: loop.slice(0, 2), closed: true }),
+    ).toThrow(RangeError);
+    expect(() =>
+      tubeGeometry({ path: [loop[0], loop[1], loop[0]], closed: true }),
+    ).toThrow(RangeError);
+    expect(() =>
+      tubeGeometry({ path: source, closed: true, tubularSegments: 2 }),
+    ).toThrow(RangeError);
+  });
+
+  it("samples an open curve into independent rings even when its result is reused", () => {
+    const reused = { x: 0, y: 0, z: 0 };
+    const geometry = tubeGeometry({
+      path: {
+        getPointAt(t: number) {
+          reused.x = t;
+          return reused;
+        },
+      },
+      radialSegments: 5,
+    });
+    expect(geometry.vertexCount).toBe(65 * 6);
+    expect(assertSurface(geometry, "sampled tube").degenerate).toBe(0);
+  });
+
   it("rejects paths and radii that cannot make a tube", () => {
     expect(() => tubeGeometry({ path: [{ x: 0, y: 0, z: 0 }] })).toThrow(
       /at least 2 path points/,

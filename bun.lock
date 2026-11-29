@@ -148,6 +148,10 @@
         "@fourjs/math": "workspace:*",
         "@fourjs/scene": "workspace:*",
       },
+      "devDependencies": {
+        "@types/three": "0.187.0",
+        "three": "0.187.0",
+      },
     },
     "packages/particles": {
       "name": "@fourjs/particles",

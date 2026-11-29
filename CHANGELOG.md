@@ -31,6 +31,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 - Load CUBICSPLINE translation, scale, rotation and morph-weight channels as native Hermite tracks. Rotations preserve the authored signs and normalize after sampling. Morph animation accepts normalized integer weights.
 
+### 2026-11-29 — 3D path traversal
+
+- Added quadratic Bézier authoring, closed Catmull–Rom trajectories and distance-based sampling across composite native paths. Tube geometry can sweep an open or closed curve with equally spaced rings and a continuous seam.
+
 ### 2026-11-28 — code-docs gate: every exported symbol has a doc comment
 
 - `repo-tools docs check .` failed with 200 MUST issues and 2 unparsed files. It exits 0 now (2299 of
