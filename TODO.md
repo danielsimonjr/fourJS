@@ -13,7 +13,7 @@ of a transformed direction, so retain the fourJS transform contract.
 
 | Capability | Existing implementation or verification | Remaining work |
 | --- | --- | --- |
-| Scene transforms, cameras and visibility | Native scene graph, perspective and orthographic projections with full-image tiles, camera layers and world/local conversion in `@fourjs/scene` | Tiled rendering and picking agree in a WebGL readback test. Per-camera LOD rendering and picking landed in #158. Verify authored stereo and cube views. |
+| Scene transforms, cameras and visibility | Native scene graph, perspective and orthographic projections with full-image tiles, camera layers and world/local conversion in `@fourjs/scene` | Tiled rendering and picking agree in a WebGL readback test. Per-camera LOD rendering and picking landed in #158. Desktop stereo readback verifies opposite foreground parallax on WebGL and WebGPU. Verify cube views. |
 | Geometry construction and editing | Indexed triangle and line buffers, parametric primitives including torus knots, lathe sweeps and subdivided polyhedra, paths, tessellation, skin and morph streams in `@fourjs/geometry` | Verify additional curve and surface families. Mesh normal generation and expansion of indexed geometry landed in #156. |
 | Animation and interaction | Clips, mixers, blending and timelines in `@fourjs/animation`; picking and input propagation in `@fourjs/input`; orbit and trackball rigs in motion and scene | Ping-pong playback and root motion across turnarounds landed in #155. Verify additive clips, object groups and the remaining animation blending modes. |
 | Assets and interchange | Asset manager, glTF camera import and cubic-spline transform and morph clips, textures and bounded image/mesh decoding in `@fourjs/assets` | STL import/export (#157), OBJ import/export (#160, #166), XYZ point import (#175), and static GLB mesh hierarchy export (#170, #176) are verified. Check animated, skinned and textured scene export separately. |
@@ -23,6 +23,8 @@ of a transformed direction, so retain the fourJS transform contract.
 
 These rows track work at the capability level. A matching method name or a
 passing math test alone does not establish renderer, loader or add-on parity.
+
+The native `Ray` supports point and segment distance queries and box, sphere, plane and triangle intersections. Picking shares the box slab test and preserves world-distance ordering under nonuniform scale.
 
 ### Open functionality to verify against r187
 

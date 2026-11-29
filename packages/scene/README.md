@@ -20,3 +20,7 @@ Implements §6–8, §42–43, and §46–48 of [`docs/SPECIFICATION.md`](../../
 Unit tests are colocated in `tests/` per §92.
 
 Workspace name `@fourjs/scene`; publishes as `@danielsimonjr/fourjs-scene`.
+
+### Desktop stereo views
+
+Pass the full display's perspective camera to `StereoCamera.update(source)` after moving it. Render `rig.left` and `rig.right` into the left and right halves of the display. The rig defaults to 0.064 units of eye separation and a convergence distance of 10 units. Points on that plane have equal eye-relative image positions. Set `aspect: 1` when each eye viewport has the source camera's full aspect ratio.
