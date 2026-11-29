@@ -27,7 +27,7 @@
  *   normals, uvs, colors, joints, weights, and up to four morph targets (`targets[0]`
  *   `POSITION`/`NORMAL` stored as absolute `positions1`/`normals1`, further
  *   targets as absolute `extraMorphTargets`) — plus
- *   indices, `triangles` and `lines` modes, interleaved, strided and sparse accessors.
+ *   indices, `points`, `lines`, and `triangles` modes, interleaved, strided and sparse accessors.
  * - **Materials**: §59's metallic-roughness tier — base colour factor and
  *   texture, metallic/roughness factors, packed `metallicRoughnessTexture`
  *   (linear), emissive factor, `OPAQUE`/`BLEND`. Packed MR and emissive
@@ -66,7 +66,7 @@
  * more than four morph targets (`primitive.targets.length`
  * or `meshes.weights`/`nodes.weights` outside 1..4, a target `TANGENT`
  * stream), `CUBICSPLINE` samplers, `MASK` alpha (no cutoff in the material
- * tier), point/strip/fan primitive modes, `TEXCOORD_1`-indexed texture slots,
+ * tier), strip/fan primitive modes, `TEXCOORD_1`-indexed texture slots,
  * accessors without a buffer view (except sparse and Draco-backed ones), and non-base64
  * `data:` URIs.
  *
@@ -204,10 +204,10 @@ const TYPE_COMPONENTS: Readonly<Record<string, number>> = {
 };
 
 /**
- * How a primitive's vertices assemble — the two modes the geometry layer
- * draws (§53). glTF's other five modes are refused by name.
+ * How a primitive's vertices assemble — the three list modes the geometry layer
+ * draws (§53). The strip, loop, and fan modes are refused by name.
  */
-export type GltfPrimitiveMode = "triangles" | "lines";
+export type GltfPrimitiveMode = "triangles" | "lines" | "points";
 
 /** An animation channel's target transform channel (§17). */
 export type GltfChannelPath = "translation" | "rotation" | "scale" | "weights";
@@ -3095,8 +3095,8 @@ function decodeDraco(
     );
   }
   // The Draco route has no accessor to prove the index count against: a
-  // count that is not a whole number of triangles (lines) is refused here.
-  const step = mode === "triangles" ? 3 : 2;
+  // partial triangle or line is refused here.
+  const step = mode === "points" ? 1 : mode === "triangles" ? 3 : 2;
   if (streams.indices !== undefined && streams.indices.length % step !== 0) {
     refuse(
       url,
@@ -3137,6 +3137,8 @@ function parsePrimitive(
   let mode: GltfPrimitiveMode;
   if (modeValue === 4) {
     mode = "triangles";
+  } else if (modeValue === 0) {
+    mode = "points";
   } else if (modeValue === 1) {
     mode = "lines";
   } else {
@@ -3144,7 +3146,7 @@ function parsePrimitive(
     refuse(
       url,
       `${where}.mode`,
-      `primitive mode ${label} is refused by name — the geometry layer draws triangles (4) and lines (1).`,
+      `primitive mode ${label} is refused by name — the geometry layer draws points (0), lines (1), and triangles (4).`,
       { found: modeValue },
     );
   }
@@ -3328,7 +3330,7 @@ function parsePrimitive(
     );
   }
 
-  const primitiveSize = mode === "triangles" ? 3 : 2;
+  const primitiveSize = mode === "points" ? 1 : mode === "triangles" ? 3 : 2;
   const drawCount = indices === undefined ? vertexCount : indices.length;
   if (drawCount % primitiveSize !== 0) {
     refuse(

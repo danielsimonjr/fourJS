@@ -112,6 +112,7 @@ out vec4 vColor;
 void main() {
   vUv = uv;
   vColor = vertexColor;
+  gl_PointSize = 1.0;
   gl_Position = viewProjection * model * (skinMatrix() * vec4(position, 1.0));
 }
 `;
@@ -143,6 +144,7 @@ void main() {
   vec4 worldPosition = skinned * vec4(position, 1.0);
   vWorldPosition = worldPosition.xyz;
   vUv = uv;
+  gl_PointSize = 1.0;
   gl_Position = viewProjection * worldPosition;
 }
 `;
@@ -767,6 +769,7 @@ uniform mat4 shadowViewProjection;
 uniform mat4 model;
 
 void main() {
+  gl_PointSize = 1.0;
   gl_Position = shadowViewProjection * model * (skinMatrix() * vec4(position, 1.0));
 }
 `;

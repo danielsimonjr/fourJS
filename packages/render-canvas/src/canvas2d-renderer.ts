@@ -38,6 +38,7 @@ import {
   buildInterpolatedRenderList,
   buildRenderList,
   createRenderStatistics,
+  buildViewRenderList,
   viewLayerMask,
   type RenderInterpolation,
   type RenderItem,
@@ -341,15 +342,17 @@ export class Canvas2dRenderer implements Renderer {
     interpolation: RenderInterpolation | undefined,
   ): RenderItem[] {
     const mask = viewLayerMask(view);
-    return interpolation === undefined
-      ? buildRenderList(root, this.#items, mask)
-      : buildInterpolatedRenderList(
-          root,
-          interpolation.poseBuffer,
-          interpolation.alpha,
-          this.#items,
-          mask,
-        );
+    const base =
+      interpolation === undefined
+        ? buildRenderList(root, this.#items, mask)
+        : buildInterpolatedRenderList(
+            root,
+            interpolation.poseBuffer,
+            interpolation.alpha,
+            this.#items,
+            mask,
+          );
+    return buildViewRenderList(base, view, this.#items);
   }
 
   dispose(): void {
