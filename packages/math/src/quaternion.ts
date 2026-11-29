@@ -1,3 +1,4 @@
+import type { EulerOrder } from "./euler.js";
 import { noteConstruction } from "./alloc-counter.js";
 import type { Matrix4 } from "./matrix4.js";
 import type { Vector3 } from "./vector3.js";
@@ -323,7 +324,7 @@ export class Quaternion {
       x: number;
       y: number;
       z: number;
-      order: "XYZ" | "YXZ" | "ZXY" | "ZYX" | "YZX" | "XZY";
+      order: EulerOrder;
     },
     update = true,
   ): this {
