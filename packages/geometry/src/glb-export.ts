@@ -80,6 +80,53 @@ function validateCamera(camera: GlbCamera): void {
   }
 }
 
+/** Linear colour, photometric intensity, and attenuation for KHR_lights_punctual. */
+export type GlbPunctualLight = {
+  readonly name?: string;
+  readonly color: readonly [number, number, number];
+  readonly intensity: number;
+} & (
+  | { readonly type: "directional" }
+  | { readonly type: "point"; readonly range?: number }
+  | {
+      readonly type: "spot";
+      readonly range?: number;
+      readonly spot: {
+        readonly innerConeAngle: number;
+        readonly outerConeAngle: number;
+      };
+    }
+);
+
+const LIGHTS_EXTENSION = "KHR_lights_punctual";
+
+/** Refuse values which would lose energy or alter the native spotlight cone in glTF. */
+function validateLight(light: GlbPunctualLight): void {
+  if (
+    light.color.length !== 3 ||
+    light.color.some((v) => !(v >= 0 && v <= 1)) ||
+    !(Number.isFinite(light.intensity) && light.intensity >= 0)
+  ) {
+    throw new RangeError("Invalid glTF punctual light color or intensity.");
+  }
+  if (
+    light.type !== "directional" &&
+    light.range !== undefined &&
+    !(Number.isFinite(light.range) && light.range > 0)
+  ) {
+    throw new RangeError("Invalid glTF punctual light range.");
+  }
+  if (light.type === "spot") {
+    const { innerConeAngle, outerConeAngle } = light.spot;
+    if (!(
+      innerConeAngle >= 0 &&
+      innerConeAngle < outerConeAngle &&
+      outerConeAngle <= Math.PI / 2
+    ))
+      throw new RangeError("Invalid glTF spot light cone angles.");
+  }
+}
+
 /** Joint node indices in palette order, with column-major inverse bind matrices. */
 export interface GlbSkin {
   readonly joints: readonly number[];
@@ -109,6 +156,7 @@ export interface GlbMeshNode {
   readonly geometry?: BufferGeometry;
   readonly surface?: GlbSurface;
   readonly camera?: GlbCamera;
+  readonly light?: GlbPunctualLight;
   readonly skin?: GlbSkin;
   readonly trs?: {
     readonly translation: readonly number[];
@@ -368,11 +416,19 @@ export function exportMeshHierarchyGlb(
     name?: string;
     primitives: (ReturnType<typeof primitiveFor> & { material?: number })[];
   }[] = [];
+  const lights: GlbPunctualLight[] = [];
   const cameras: GlbCamera[] = [];
   const skins: { joints: readonly number[]; inverseBindMatrices: number }[] =
     [];
   const skinIndices = new Map<GlbSkin, number>();
   const encodedNodes = nodes.map((node) => {
+    let light: number | undefined;
+    if (node.light) {
+      validateLight(node.light);
+      light = lights.length;
+      lights.push(node.light);
+      extensionsUsed.add(LIGHTS_EXTENSION);
+    }
     let camera: number | undefined;
     if (node.camera) {
       validateCamera(node.camera);
@@ -488,6 +544,8 @@ export function exportMeshHierarchyGlb(
       name: node.name,
       mesh,
       camera,
+      extensions:
+        light === undefined ? undefined : { [LIGHTS_EXTENSION]: { light } },
       skin,
       matrix: node.matrix,
       ...node.trs,
@@ -583,6 +641,7 @@ export function exportMeshHierarchyGlb(
     scene: 0,
     scenes: [{ nodes: roots.length ? roots : undefined }],
     nodes: encodedNodes.length ? encodedNodes : undefined,
+    extensions: lights.length ? { [LIGHTS_EXTENSION]: { lights } } : undefined,
     animations: encodedAnimations.length ? encodedAnimations : undefined,
     cameras: cameras.length ? cameras : undefined,
     skins: skins.length ? skins : undefined,
