@@ -7,6 +7,7 @@ changes in `CHANGELOG.md`.
 ## Three.js parity
 
 - Tiled perspective and orthographic projection, tile-aware picking and scene round trips are covered. Off-center matrix construction, scalar math helpers, torus knots and angular lathe sweeps have implementation and test coverage.
+- Native vector operations, 2D bounds and 3D line segments have reference comparisons against Three.js r187.
 
 - Vector scalar multiplication and division, plus Vector2/Vector3 scaled addition and squared distance, have differential tests against three@0.187.0. Other math, rendering, asset and add-on APIs remain open.
 

@@ -1,6 +1,7 @@
 export const PACKAGE_NAME = "@fourjs/math";
 
 export { constructionCount, resetConstructionCount } from "./alloc-counter.js";
+export { Box2 } from "./box2.js";
 export type { ColorRGB, ColorRGBA, ColorSpace } from "./color.js";
 export {
   linearToSrgb,
@@ -16,6 +17,7 @@ export { Cylindrical } from "./cylindrical.js";
 export { Frustum } from "./frustum.js";
 export type { ComponentArray } from "./math-utils.js";
 export { MathUtils } from "./math-utils.js";
+export { Line3 } from "./line3.js";
 export { Matrix3 } from "./matrix3.js";
 export {
   Matrix4,

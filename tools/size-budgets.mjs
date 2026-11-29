@@ -153,6 +153,17 @@
  * | ui-demo | 59.20 | 61.41 | 60.7 | 63.0 |
  * | canvas-backend | 15.02 | 16.73 | 15.5 | 17.3 |
  * | soft-body | 47.90 | 51.77 | 49.5 | 53.4 |
+ *
+ * **2026-11-29, vector operations, bounds and segments (#152).** With the
+ * frozen Bun 1.4.2 dependencies and Vite 8.3.8, the canvas example measured
+ * 16.73 kB gzip on #151 and 17.59 kB with the added vector operations. The
+ * example imports Vector3 directly, so it retains the extended prototype.
+ * Box2 and Line3 remain independently tree-shakable. The canvas limit moves
+ * from 17.3 to 17.9 kB, allowing 1.8% headroom. Sharing vector mutation
+ * paths reduced the first-3D example by 134 bytes in the isolated vector
+ * change. The combined first-3D, particles, UI and soft-body examples measure
+ * 54.33, 54.66, 62.52 and 52.69 kB. The minimal 2D example measures
+ * 70.76 kB against the §86 150 kB ceiling.
  */
 
 export const SIZE_BUDGETS_DOC = "tools/size-budgets.mjs";
