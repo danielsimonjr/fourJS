@@ -8,13 +8,23 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
-### 2026-11-29 — glTF cameras
+### 2026-11-29 — point-list meshes
 
-- The glTF loader imports perspective and orthographic cameras. Instances expose each camera with its node transform, projection and clipping planes. Perspective cameras with an omitted far plane support infinite viewing distance.
+- Added one-pixel point lists to native WebGL 2 and WebGPU meshes, batching, and ID picking. The glTF loader preserves POINTS primitives and their index order.
 
 ### 2026-11-29 — vector arithmetic
 
 - Added Three.js scalar multiplication and division names to Vector2, Vector3 and Vector4. Vector2 and Vector3 also expose scaled addition and squared distance under their Three.js names.
+
+### 2026-11-29 — camera-specific level of detail
+
+- Register alternative scene subtrees with `LOD.addLevel(node, distance)`. Each viewport
+  renders and picks the level selected by the distance between its camera and the group.
+  Nested levels follow ancestor transforms. Shared shadow maps use the closest level.
+
+### 2026-11-29 — glTF cameras
+
+- The glTF loader imports perspective and orthographic cameras. Instances expose each camera with its node transform, projection and clipping planes. Perspective cameras with an omitted far plane support infinite viewing distance.
 
 ### 2026-11-28 — code-docs gate: every exported symbol has a doc comment
 

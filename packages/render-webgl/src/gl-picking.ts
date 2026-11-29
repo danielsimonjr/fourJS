@@ -185,6 +185,7 @@ uniform mat4 viewProjection;
 uniform mat4 model;
 
 void main() {
+  gl_PointSize = 1.0;
   gl_Position = viewProjection * model * vec4(position, 1.0);
 }
 `;
@@ -432,6 +433,7 @@ uniform mat4 viewProjection;
 uniform mat4 model;
 
 void main() {
+  gl_PointSize = 1.0;
   gl_Position = viewProjection * model * (skinMatrix() * vec4(position, 1.0));
 }
 `;

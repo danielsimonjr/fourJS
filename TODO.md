@@ -4,10 +4,6 @@ Task tracker for four.js. Keep entries short and actionable; move finished items
 (newest first) with the date. Larger context and decisions belong in `MEMORY.md`; released
 changes in `CHANGELOG.md`.
 
-## 2026-11-29 — glTF cameras
-
-- Completed loading and instantiation of core glTF perspective and orthographic cameras, including cameras sharing a mesh or joint and perspective projections with no far clipping plane.
-
 ## Three.js functional parity
 
 Compare against Three.js r187. Count a capability when a fourJS application can
@@ -20,7 +16,7 @@ of a transformed direction, so retain the fourJS transform contract.
 | Scene transforms, cameras and visibility | Native scene graph, perspective and orthographic projections, camera layers and world/local conversion in `@fourjs/scene` | Verify tiled projections, stereo views and distance-dependent levels of detail. |
 | Geometry construction and editing | Indexed triangle and line buffers, parametric primitives, paths, tessellation, skin and morph streams in `@fourjs/geometry` | Verify wireframes, crease extraction, mesh processing and swept and polyhedral primitives. |
 | Animation and interaction | Clips, mixers, blending and timelines in `@fourjs/animation`; picking and input propagation in `@fourjs/input`; orbit and trackball rigs in motion and scene | Verify ping-pong playback, root motion at turnarounds and camera-specific selection. |
-| Assets and interchange | Asset manager, glTF, textures and bounded image/mesh decoding in `@fourjs/assets` | Track import and export separately, including STL, OBJ and glTF export. Test round trips on actual geometry. |
+| Assets and interchange | Asset manager, glTF camera and mesh import, textures and bounded image/mesh decoding in `@fourjs/assets` | Track import and export separately, including STL, OBJ and glTF export. Test round trips on actual geometry. |
 | Materials, textures and rendering | Standard and node materials, WebGL/WebGPU backends, shadow and post-processing passes | Compare environment lighting, physical material lobes, texture sampling, draw topologies and post-processing with rendered fixtures. |
 | Math and spatial queries | Native vectors, matrices, quaternions and frustum queries; r187 differential tests for vector arithmetic | Verify geometric queries and new operations with representative native callers. |
 | Platform features and add-ons | Coverage has not been established for spatial audio, WebXR, the remaining interchange formats and the full add-on collection. | Inventory the capabilities and identify native equivalents or missing application paths before claiming parity. |
@@ -2809,6 +2805,8 @@ gets read as history and never actioned. None is urgent; none blocks anything.
       pre-1.0 PDF.
 
 ## Done
+
+- 2026-11-29: Render and pick native one-pixel point lists on WebGL 2 and WebGPU, including glTF POINTS.
 
 - [x] 2026-09-10 — **Open-TODO audit + RFC 0005 close.** Subagent team
       re-verified every `- [ ]` against source: 11 still-open packets

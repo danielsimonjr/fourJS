@@ -71,6 +71,7 @@ uniform mat4 shadowViewProjection;
 uniform mat4 model;
 
 void main() {
+  gl_PointSize = 1.0;
   gl_Position = shadowViewProjection * model * vec4(position, 1.0);
 }
 `;

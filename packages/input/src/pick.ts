@@ -117,7 +117,12 @@
 
 import { FourError } from "@fourjs/core";
 import { Matrix4, Vector3, type DepthRange } from "@fourjs/math";
-import { resolveWorldTransform, type Camera, type Node } from "@fourjs/scene";
+import {
+  isLODVisible,
+  resolveWorldTransform,
+  type Camera,
+  type Node,
+} from "@fourjs/scene";
 
 /**
  * Clip-space depth convention assumed when a caller does not pass one: OpenGL's
@@ -870,7 +875,7 @@ export function pick(
       // reached through a PickProvider — the ray tier stands aside before the
       // box is even tested, so one pointer event cannot resolve the node
       // twice.
-      if (mode === "gpu") {
+      if (mode === "gpu" || !isLODVisible(pickable.node, camera)) {
         continue;
       }
       const min = pickable.boundsMin;
