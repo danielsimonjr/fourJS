@@ -43,6 +43,17 @@ returns the closest native CPU hit along the controller's forward axis.
 Simulated sessions verify tracking, input lifecycle and picking. Physical
 headsets and controllers have not been tested.
 
+Request the optional WebXR `"hand-tracking"` feature when starting a session.
+A hand source exposes `controller.hand`, a native scene group. Its `joints`
+map holds stable named nodes with reference-space positions, orientations
+and radii in meters. On tracking loss, affected joints become invisible and
+their radii become null. The whole hand becomes invisible if no joint has a
+pose. Thumb and index fingertip centers 15 mm apart or closer start a pinch.
+A separation over 25 mm, loss of a fingertip or disconnection ends it.
+Listen for `"pinchstart"` and `"pinchend"` through `onInput`. The 25-joint
+hand and pinch lifecycle have been verified with a deterministic simulated
+runtime. Physical hand-tracking hardware remains unverified.
+
 ## Notes and deviations
 
 - `ApplicationOptions.renderer` takes a `Renderer` **instance**, not §45's string union — string/`"auto"` backend selection is deferred to a §62 registry so this package never imports backends at runtime (recorded spec §45 departure).

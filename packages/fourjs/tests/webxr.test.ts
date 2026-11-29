@@ -388,3 +388,142 @@ it("releases every controller and ends the runtime even when a disconnect callba
   expect(controllers.every((c) => !c.targetRay.parent)).toBe(true);
   expect(p.controllers.size).toBe(0);
 });
+
+it("updates all 25 hand joints and radii, applies pinch hysteresis, and invalidates lost poses", async () => {
+  const h = await harness(),
+    events = new EventTarget();
+  const names = [
+    "wrist",
+    "thumb-metacarpal",
+    "thumb-phalanx-proximal",
+    "thumb-phalanx-distal",
+    "thumb-tip",
+  ];
+  for (const finger of [
+    "index-finger",
+    "middle-finger",
+    "ring-finger",
+    "pinky-finger",
+  ])
+    for (const suffix of [
+      "metacarpal",
+      "phalanx-proximal",
+      "phalanx-intermediate",
+      "phalanx-distal",
+      "tip",
+    ])
+      names.push(finger + "-" + suffix);
+  const hand = new Map(names.map((name) => [name, { name }]));
+  const source = {
+    hand,
+    targetRaySpace: {},
+    handedness: "left",
+    targetRayMode: "tracked-pointer",
+    profiles: ["generic-hand"],
+  };
+  const session = Object.assign(h.session, {
+    inputSources: [source],
+    addEventListener: events.addEventListener.bind(events),
+    removeEventListener: events.removeEventListener.bind(events),
+  });
+  const transitions: string[] = [];
+  const p = await startWebXRPresentation({
+    ...h,
+    session,
+    createLayer: () => h.layer,
+    onInput: (e) => {
+      if (e.type === "connected") h.scene.add(e.controller.hand!);
+      if (e.type === "pinchstart" || e.type === "pinchend")
+        transitions.push(e.type + (e.frame ? "@frame" : "@disconnect"));
+    },
+  });
+  const controller = p.controllers.get(source)!;
+  const native = controller.hand!,
+    wrist = native.joints.get("wrist")!,
+    index = native.joints.get("index-finger-tip")!;
+  expect(native.joints.size).toBe(25);
+  expect(native.visible).toBe(false);
+  expect(wrist.radius).toBe(null);
+  let distance = 0.03,
+    visible = true,
+    indexTracked = true;
+  const frame: WebXRFrame = {
+    getViewerPose: () => null,
+    getJointPose: (space, referenceSpace) => {
+      expect(referenceSpace).toBe(h.session.space);
+      const key = (space as { name: string }).name;
+      if (!visible || (!indexTracked && key === "index-finger-tip"))
+        return null;
+      return {
+        radius: key === "wrist" ? 0.012 : 0.007,
+        transform: {
+          position: {
+            x: key === "index-finger-tip" ? distance : 0,
+            y: 1.2,
+            z: -0.4,
+          },
+          orientation: { x: 0, y: 1, z: 0, w: 0 },
+        },
+      };
+    },
+  };
+  const tick = () => {
+    const [id, fn] = [...session.callbacks][0];
+    session.callbacks.delete(id);
+    fn(100, frame);
+  };
+  tick();
+  expect(native.visible).toBe(true);
+  expect(wrist.radius).toBe(0.012);
+  expect(wrist.transform.position.toArray()).toEqual([0, 1.2, -0.4]);
+  expect(wrist.transform.rotation.toArray()).toEqual([0, 1, 0, 0]);
+  expect(index.radius).toBe(0.007);
+  distance = 0.015;
+  tick();
+  expect(native.pinching).toBe(true);
+  distance = 0.025;
+  tick();
+  expect(native.pinching).toBe(true);
+  distance = 0.026;
+  tick();
+  expect(native.pinching).toBe(false);
+  distance = 0.01;
+  tick();
+  indexTracked = false;
+  tick();
+  expect(native.pinching).toBe(false);
+  expect(index.visible).toBe(false);
+  expect(index.radius).toBeNull();
+  expect(wrist.visible).toBe(true);
+  visible = false;
+  tick();
+  expect(native.visible).toBe(false);
+  expect(wrist.radius).toBeNull();
+  visible = true;
+  indexTracked = true;
+  tick();
+  expect(native.joints.get("index-finger-tip")).toBe(index);
+  expect(native.pinching).toBe(true);
+  events.dispatchEvent(
+    Object.assign(new Event("inputsourceschange"), {
+      removed: [source],
+      added: [],
+    }),
+  );
+  expect(native.parent).toBeNull();
+  expect(native.visible).toBe(false);
+  expect(native.pinching).toBe(false);
+  expect(index.radius).toBeNull();
+  expect(transitions).toEqual([
+    "pinchstart@frame",
+    "pinchend@frame",
+    "pinchstart@frame",
+    "pinchend@frame",
+    "pinchstart@frame",
+    "pinchend@disconnect",
+  ]);
+  await p.end();
+  h.renderer.dispose();
+  h.mesh.geometry.dispose();
+  h.mesh.material.dispose();
+});

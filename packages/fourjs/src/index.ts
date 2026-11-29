@@ -179,6 +179,8 @@ export type {
 } from "./webxr.js";
 export {
   WebXRController,
+  WebXRHand,
+  WebXRHandJoint,
   type WebXRControllerEvent,
   type WebXRAction,
 } from "./webxr-input.js";
