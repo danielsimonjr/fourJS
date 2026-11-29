@@ -65,6 +65,8 @@ import {
   morphSumWgsl,
   morphTargetCount,
   morphVertexBufferLayouts,
+  COLOR_BUFFER_LAYOUT,
+  COLOR_SHADER_LOCATION,
   POSITION_BUFFER_LAYOUT,
   POSITION_SHADER_LOCATION,
   UV_BUFFER_LAYOUT,
@@ -157,6 +159,7 @@ export function shadedVertexBufferLayouts(
   map: boolean,
   morph?: WgpuMorph,
   instanced = false,
+  vertexColors = false,
 ): readonly GpuVertexBufferLayout[] {
   const layouts: GpuVertexBufferLayout[] = [POSITION_BUFFER_LAYOUT];
   if (normals) {
@@ -165,6 +168,7 @@ export function shadedVertexBufferLayouts(
   if (map) {
     layouts.push(UV_BUFFER_LAYOUT);
   }
+  if (vertexColors) layouts.push(COLOR_BUFFER_LAYOUT);
   if (morph !== undefined) {
     layouts.push(...morphVertexBufferLayouts(morph));
   }
@@ -217,6 +221,7 @@ export function shadedVertexStageWgsl(
   morph?: WgpuMorph,
   instanced = false,
   paddedNormalColumns = morph !== undefined,
+  vertexColors = false,
 ): string {
   let input = `  @location(${String(POSITION_SHADER_LOCATION)}) position : vec3<f32>,`;
   if (normals) {
@@ -227,6 +232,8 @@ export function shadedVertexStageWgsl(
     input += `
   @location(${String(UV_SHADER_LOCATION)}) uv : vec2<f32>,`;
   }
+  if (vertexColors)
+    input += `\n  @location(${String(COLOR_SHADER_LOCATION)}) vertexColor : vec4<f32>,`;
   if (morph !== undefined) {
     input += morphInputWgsl(morph, morphHasNormals(morph));
   }
@@ -266,7 +273,7 @@ ${
   return `struct VertexOutput {
   @builtin(position) position : vec4<f32>,
   @location(0) normal : vec3<f32>,
-  @location(1) worldPosition : vec3<f32>,${
+  @location(1) worldPosition : vec3<f32>,${vertexColors ? "\n  @location(3) color : vec4<f32>," : ""}${
     map
       ? `
   @location(2) uv : vec2<f32>,`
@@ -280,7 +287,7 @@ ${input}
 ) -> VertexOutput {
   var output : VertexOutput;
 ${morphed}${instanced ? INSTANCE_MATRICES_WGSL : ""}  let world = ${instanced ? "instanceModel" : "draw.model"} * vec4<f32>(${positionName}, 1.0);
-  output.worldPosition = world.xyz;
+  output.worldPosition = world.xyz;${vertexColors ? "\n  output.color = vertexColor;" : ""}
   output.normal = ${
     normals ? `${normalMatrix} * ${normalName}` : "vec3<f32>(0.0, 0.0, 0.0)"
   };${

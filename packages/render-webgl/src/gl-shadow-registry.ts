@@ -44,6 +44,8 @@ export interface ShadowCasterPipeline {
       factor: number,
       cutoff: number | null,
       rows?: Float32Array | null,
+      map?: boolean,
+      vertexColors?: boolean,
     ): void;
   };
   /** Deletes the program. Live context only; idempotent. */

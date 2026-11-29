@@ -519,8 +519,7 @@ describe("WebgpuRenderer.initialize", () => {
     expect(capabilities.maxUniformBufferBytes).toBe(65536);
     expect(capabilities.maxBindings).toBe(640);
     expect(capabilities.textureFormats).toEqual(["rgba8"]);
-    // The backend cannot make one yet, whatever the device could (WP-R1.6).
-    expect(capabilities.floatRenderTargets).toBe(false);
+    expect(capabilities.floatRenderTargets).toBe(true);
     // WebGPU has no standard anisotropy limit; 16 is the clamp the
     // texture cache already uses when `limits.maxAnisotropy` is absent.
     expect(capabilities.maxAnisotropy).toBe(16);
@@ -2326,6 +2325,7 @@ class TestLitMaterial {
 
 /** §59's `StandardMaterial`, reduced the same way. */
 class TestStandardMaterial {
+  vertexColors?: boolean;
   alphaCutoff?: number | null;
   readonly kind: string = "standard";
 
@@ -3179,10 +3179,8 @@ describe("WebgpuRenderer shadows (§69, WP-R1.7)", () => {
     material.textureTransformRows = new Float32Array(40);
     material.textureTransformRows[2] = 0.25;
     material.map = new TestTexture();
-    const mesh = new Renderable(
-      texturedTriangle().asGeometry,
-      material.asMaterial,
-    );
+    const geometry = texturedTriangle(new Float32Array(12).fill(1));
+    const mesh = new Renderable(geometry.asGeometry, material.asMaterial);
     root.add(mesh);
     const view = createView();
     registerPickingPipeline();
@@ -3213,6 +3211,24 @@ describe("WebgpuRenderer shadows (§69, WP-R1.7)", () => {
       material.map = null;
       expect(drawn()).toBe(1);
       harness.renderer.render(root, [view]);
+      material.vertexColors = true;
+      for (const map of [null, new TestTexture()]) {
+        material.map = map;
+        expect(drawn()).toBe(1);
+        expect(moduleLabels(harness.gpu)).toContain(
+          map ? "fourJS:pick-id:map:vc" : "fourJS:pick-id:vc",
+        );
+        harness.gpu.reset();
+        harness.renderer.render(root, [view]);
+        expect(moduleLabels(harness.gpu)).toContain(
+          map ? "fourJS:shadow|map|vc" : "fourJS:shadow|vc",
+        );
+        expect(
+          moduleLabels(harness.gpu).some((label) =>
+            label.startsWith("fourJS:standard|vc"),
+          ),
+        ).toBe(true);
+      }
       material.alphaCutoff = null;
       expect(drawn()).toBe(1);
     } finally {

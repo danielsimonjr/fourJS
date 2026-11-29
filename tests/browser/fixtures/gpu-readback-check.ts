@@ -115,6 +115,40 @@ export function registerGpuReadbackTest(): void {
     expect(resultBytes.snapshot).toEqual(expected);
     expect(resultBytes.sampled).toEqual(expected);
   });
+  test("HDR scene values survive storage and selectable output tone mapping", async ({
+    page,
+  }, info) => {
+    const result = await page.evaluate(
+      (b) => window.fourHdrOutputProbe!(b),
+      info.project.name === "webgpu" ? ("webgpu" as const) : ("webgl" as const),
+    );
+    expect(result.floating).toBe(true);
+    expect(result.stored).toEqual([4, 1, 0.25, 1]);
+    expect(result.transparent).toEqual([0, 0, 0, 128]);
+    const srgb = (x: number) =>
+      Math.round(
+        255 *
+          Math.min(
+            1,
+            x <= 0.0031308 ? 12.92 * x : 1.055 * x ** (1 / 2.4) - 0.055,
+          ),
+      );
+    for (const [key, map] of [
+      ["reinhard", (x: number) => x / (1 + x)],
+      [
+        "aces",
+        (x: number) => (x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14),
+      ],
+      ["linear", (x: number) => x * 0.25],
+      ["defaults", (x: number) => x * 2],
+    ] as const) {
+      const expected = [2, 0.5, 0.125].map((x) => srgb(map(x)));
+      for (let c = 0; c < 3; c++)
+        expect(Math.abs(result[key][c] - expected[c])).toBeLessThanOrEqual(1);
+      expect(result[key][3]).toBe(255);
+    }
+  });
+
   test("unlit half alpha blends only on explicitly transparent meshes", async ({
     page,
   }, info) => {
@@ -154,6 +188,19 @@ export function registerGpuReadbackTest(): void {
     expect(cutoff.mirroredShadow[1][0]).toBeGreaterThan(160);
     expect(cutoff.mirroredPicks).toEqual([true, true]);
     expect(cutoff.mirrored).toEqual([cutoff.masked[1], cutoff.masked[0]]);
+    expect(cutoff.vertexOnly[0]).toEqual([0, 0, 255, 255]);
+    expect(cutoff.vertexOnly[1][1]).toBeGreaterThan(220);
+    expect(cutoff.vertexOnly[1][0]).toBe(0);
+    expect(cutoff.combined).toEqual([
+      [0, 0, 255, 255],
+      [0, 0, 255, 255],
+    ]);
+    expect(cutoff.transformed).toEqual(cutoff.vertexOnly);
+    expect(cutoff.transformedPick).toEqual([true, true]);
+    expect(cutoff.vertexPick).toEqual([true, true]);
+    expect(cutoff.combinedPick).toEqual([true, false]);
+    expect(cutoff.vertexShadow[0][0]).toBeGreaterThan(160);
+    expect(cutoff.vertexShadow[1][0]).toBeLessThan(50);
     expect(cutoff.picked).toEqual([true, true]);
     expect(cutoff.masked).toEqual([
       [0, 0, 255, 255],

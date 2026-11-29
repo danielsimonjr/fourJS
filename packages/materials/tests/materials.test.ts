@@ -921,6 +921,16 @@ describe("StandardMaterial alpha cutoffs", () => {
   });
 });
 
+it("tracks changes to standard vertex colours", () => {
+  const material = new StandardMaterial({ vertexColors: true });
+  const version = material.version;
+  expect(material.vertexColors).toBe(true);
+  material.vertexColors = false;
+  expect(material.version).toBe(version + 1);
+  expect(material.vertexColors).toBe(false);
+  expect(new StandardMaterial().vertexColors).toBe(false);
+});
+
 it("derives normal-incidence reflectance from a validated dielectric IOR", () => {
   const material = new StandardMaterial();
   expect(material.dielectricReflectance).toBe(0.04);

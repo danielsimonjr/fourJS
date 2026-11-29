@@ -85,12 +85,19 @@ export class GpuReadbackSource implements RasterSource, Disposable {
       );
       if (this.#snapshot === null) return false;
       this.#assertTarget();
-      if (bytes.byteLength !== this.#snapshot.byteLength)
+      const floating = this.target.format === "rgba16float";
+      if (bytes.byteLength !== this.#snapshot.byteLength * (floating ? 4 : 1))
         throw new FourError(
           "INVALID_APPLICATION_STATE",
           "GPU readPixels returned an incorrect snapshot byte length.",
         );
-      this.#snapshot.set(new Uint8Array(bytes));
+      if (floating) {
+        const rgba = new Float32Array(bytes);
+        const snapshot = new Uint8ClampedArray(this.#snapshot.buffer);
+        for (let i = 0; i < rgba.length; ++i) snapshot[i] = rgba[i] * 255;
+      } else {
+        this.#snapshot.set(new Uint8Array(bytes));
+      }
       return true;
     } finally {
       this.#refreshing = false;

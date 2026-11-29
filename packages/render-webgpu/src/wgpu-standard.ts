@@ -367,6 +367,7 @@ export function standardShaderSource(
   morph?: WgpuMorph,
   instanced = false,
   environment = false,
+  vertexColors = false,
 ): string {
   const detail = surface.normal || surface.occlusion || surface.emissive;
   const surfaceGroup = map
@@ -415,7 +416,7 @@ ${surfaceBindingWgsl(surfaceGroup, surface, false)}`
         : ""
   }
 
-${shadedVertexStageWgsl(normals, map || metalRoughness || detail, morph, instanced, true)}
+${shadedVertexStageWgsl(normals, map || metalRoughness || detail, morph, instanced, true, vertexColors)}
 
 ${PUNCTUAL_LIGHT_WGSL}
 
@@ -478,7 +479,7 @@ ${
   let uvdy = dpdy(${uv(3)});
 `
     : ""
-}  var base = draw.baseColor;${
+}  var base = draw.baseColor${vertexColors ? " * input.color" : ""};${
     map
       ? `
   base = base * textureSample(mapTexture, mapSampler, ${uv(0)});`

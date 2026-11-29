@@ -128,6 +128,8 @@ const STANDARD_VERTEX_SHADER_SOURCE = `#version 300 es
 layout(location = 0) in vec3 position;
 layout(location = 1) in vec3 normal;
 layout(location = 2) in vec2 uv;
+layout(location = 3) in vec4 vertexColor;
+out vec4 vColor;
 
 uniform mat4 viewProjection;
 uniform mat4 model;
@@ -142,6 +144,7 @@ void main() {
   vWorldPosition = world.xyz;
   vNormal = normalMatrix * normal;
   vUv = uv;
+  vColor = vertexColor;
   gl_PointSize = 1.0;
   gl_Position = viewProjection * world;
 }
@@ -219,6 +222,8 @@ uniform float normalScaleOffset;
 uniform float occlusionStrengthOffset;
 uniform float alphaCutoff;
 uniform bool alphaMaskEnabled;
+uniform bool useVertexColors;
+in vec4 vColor;
 uniform float metalness;
 uniform float roughness;
 uniform vec3 clearcoatFactors;
@@ -333,7 +338,7 @@ void main() {
   vec2 normalUv = slotUv(vUv, 3);
   vec2 duvdx = dFdx(normalUv);
   vec2 duvdy = dFdy(normalUv);
-  vec4 base = baseColor;
+  vec4 base = useVertexColors ? baseColor * vColor : baseColor;
   if (useMap) {
     base *= texture(map, slotUv(vUv, 0));
   }
@@ -464,6 +469,8 @@ export class StandardProgram implements Disposable {
   readonly #normalMatrixLocation: GlUniformLocation;
 
   readonly #baseColorLocation: GlUniformLocation;
+  #vertexColors = false;
+  readonly #vertexColorsLocation: GlUniformLocation;
   readonly #cutoffLocation: GlUniformLocation;
   readonly #maskLocation: GlUniformLocation;
   #alphaCutoff: number | null = null;
@@ -586,6 +593,12 @@ export class StandardProgram implements Disposable {
       gl,
       program,
       "alphaMaskEnabled",
+      "standard",
+    );
+    this.#vertexColorsLocation = requireUniform(
+      gl,
+      program,
+      "useVertexColors",
       "standard",
     );
     this.#viewProjectionLocation = locations[0];
@@ -726,7 +739,12 @@ export class StandardProgram implements Disposable {
     color: readonly [number, number, number, number],
     opacity = 1,
     alphaCutoff: number | null = null,
+    vertexColors = false,
   ): void {
+    if (vertexColors !== this.#vertexColors) {
+      this.#gl.uniform1i(this.#vertexColorsLocation, vertexColors ? 1 : 0);
+      this.#vertexColors = vertexColors;
+    }
     if (alphaCutoff !== this.#alphaCutoff) {
       this.#gl.uniform1i(this.#maskLocation, alphaCutoff === null ? 0 : 1);
       if (alphaCutoff !== null)
