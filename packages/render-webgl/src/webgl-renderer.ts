@@ -3368,6 +3368,11 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               else instStandardViewUploaded = true;
             }
             const standardMap = mapOf(item.material);
+            if (standardMap !== null && !mapUnitActive) {
+              gl.activeTexture(GL.TEXTURE0 + MAP_TEXTURE_UNIT);
+              mapUnitActive = true;
+              boundMapTexture = null;
+            }
             const standardTexture =
               standardMap === null
                 ? null
@@ -3378,11 +3383,6 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
                     standardMap,
                   );
             if (standardTexture !== null) {
-              if (!mapUnitActive) {
-                gl.activeTexture(GL.TEXTURE0 + MAP_TEXTURE_UNIT);
-                mapUnitActive = true;
-                boundMapTexture = null;
-              }
               if (
                 boundMapTexture !== standardTexture ||
                 boundMapKind !== activeKind
@@ -3394,6 +3394,15 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               textureBound = true;
             }
             const metalRoughnessSource = metalRoughnessMapOf(item.material);
+            if (
+              metalRoughnessSource !== null &&
+              !metalRoughnessSource.disposed
+            ) {
+              // Select the destination unit before uploads change its binding.
+              gl.activeTexture(GL.TEXTURE0 + METAL_ROUGHNESS_TEXTURE_UNIT);
+              mapUnitActive = false;
+              metalRoughnessBound = true;
+            }
             const metalRoughnessTexture =
               metalRoughnessSource === null
                 ? null
@@ -3403,13 +3412,14 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
                     activeTarget,
                     metalRoughnessSource,
                   );
-            if (metalRoughnessTexture !== null) {
-              gl.activeTexture(GL.TEXTURE0 + METAL_ROUGHNESS_TEXTURE_UNIT);
-              mapUnitActive = false;
+            if (metalRoughnessTexture !== null)
               gl.bindTexture(GL.TEXTURE_2D, metalRoughnessTexture);
-              metalRoughnessBound = true;
-            }
             const emissiveSource = emissiveMapOf(item.material);
+            if (emissiveSource !== null && !emissiveSource.disposed) {
+              gl.activeTexture(GL.TEXTURE0 + EMISSIVE_TEXTURE_UNIT);
+              mapUnitActive = false;
+              emissiveBound = true;
+            }
             const emissiveTexture =
               emissiveSource === null
                 ? null
@@ -3419,13 +3429,14 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
                     activeTarget,
                     emissiveSource,
                   );
-            if (emissiveTexture !== null) {
-              gl.activeTexture(GL.TEXTURE0 + EMISSIVE_TEXTURE_UNIT);
-              mapUnitActive = false;
+            if (emissiveTexture !== null)
               gl.bindTexture(GL.TEXTURE_2D, emissiveTexture);
-              emissiveBound = true;
-            }
             const normalSource = normalMapOf(item.material);
+            if (normalSource !== null && !normalSource.disposed) {
+              gl.activeTexture(GL.TEXTURE0 + NORMAL_TEXTURE_UNIT);
+              mapUnitActive = false;
+              normalBound = true;
+            }
             const normalTexture =
               normalSource === null
                 ? null
@@ -3435,13 +3446,14 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
                     activeTarget,
                     normalSource,
                   );
-            if (normalTexture !== null) {
-              gl.activeTexture(GL.TEXTURE0 + NORMAL_TEXTURE_UNIT);
-              mapUnitActive = false;
+            if (normalTexture !== null)
               gl.bindTexture(GL.TEXTURE_2D, normalTexture);
-              normalBound = true;
-            }
             const occlusionSource = occlusionMapOf(item.material);
+            if (occlusionSource !== null && !occlusionSource.disposed) {
+              gl.activeTexture(GL.TEXTURE0 + OCCLUSION_TEXTURE_UNIT);
+              mapUnitActive = false;
+              occlusionBound = true;
+            }
             const occlusionTexture =
               occlusionSource === null
                 ? null
@@ -3451,12 +3463,8 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
                     activeTarget,
                     occlusionSource,
                   );
-            if (occlusionTexture !== null) {
-              gl.activeTexture(GL.TEXTURE0 + OCCLUSION_TEXTURE_UNIT);
-              mapUnitActive = false;
+            if (occlusionTexture !== null)
               gl.bindTexture(GL.TEXTURE_2D, occlusionTexture);
-              occlusionBound = true;
-            }
             let specularMaps=0;
             for(let i=0;i<2;i++){
               const source = i===0 ? item.material.specularIntensityMap : item.material.specularColorMap;

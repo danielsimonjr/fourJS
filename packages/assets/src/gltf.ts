@@ -66,7 +66,7 @@
  * **Refused, loudly and by name** (§85, §96 — retrying cannot fix a file):
  * any `extensionsRequired` entry other than `KHR_draco_mesh_compression`
  * (with `dracoDecoder`), `KHR_texture_basisu` (with `basisTranscoder`),
- * `KHR_texture_transform` (texture-coordinate set 0), `KHR_materials_ior`,
+ * `KHR_texture_transform` (a shared selected coordinate set per primitive), `KHR_materials_ior`,
  * `KHR_materials_emissive_strength`, and `KHR_lights_punctual`,
  * more than four morph targets (`primitive.targets.length`
  * or `meshes.weights`/`nodes.weights` outside 1..4, a target `TANGENT`
@@ -235,6 +235,8 @@ export interface GltfPrimitiveRecord {
    * performs — see the module header.
    */
   readonly uvs?: Float32Array;
+  /** Secondary UV stream for mixed texture-coordinate bindings. */
+  readonly uvs1?: Float32Array;
   /** Optional straight RGBA colors, 4 floats per vertex (VEC3 gains alpha 1). */
   readonly colors?: Float32Array;
   /** Optional joint indices, 4 per vertex, validated against the skin. */
@@ -304,6 +306,8 @@ export type GltfTextureSlot =
  * means what the file meant; instantiation passes every value explicitly.
  */
 export interface GltfMaterialRecord {
+  /** Bindings selecting the second native UV stream after primitive remapping. */
+  readonly secondaryUvSlots?: readonly GltfTextureSlot[];
   /** Optional authored transforms, scoped to texture bindings rather than shared images. */
   readonly textureTransforms?: Readonly<
     Partial<Record<GltfTextureSlot, GltfTextureTransform>>
@@ -2361,11 +2365,12 @@ async function parseGltf(
     });
   }
 
-  /** Reads one textureInfo record, enforcing the `texCoord 0` tier. */
+  /** Reads one textureInfo and records its effective coordinate set after any extension override. */
   const textureInfo = (
     value: unknown,
     where: string,
     slot: GltfTextureSlot,
+    coordinates: Partial<Record<GltfTextureSlot, number>>,
     transforms: Partial<Record<GltfTextureSlot, GltfTextureTransform>>,
   ): number => {
     const record = asObject(value, url, where);
@@ -2396,18 +2401,18 @@ async function parseGltf(
         texCoord = optionalNumber(transform, "texCoord", texCoord, url, path);
       }
     }
-    if (texCoord !== 0) {
+    if (!Number.isSafeInteger(texCoord) || texCoord < 0)
       refuse(
         url,
-        `${where}.texCoord`,
-        `texCoord set ${String(texCoord)} is refused by name — the tier samples TEXCOORD_0 only.`,
-        { found: texCoord },
+        where + ".texCoord",
+        "Expected a nonnegative integer texture coordinate set.",
       );
-    }
+    coordinates[slot] = texCoord;
     return index;
   };
 
   const materialRecords = collection(document, "materials", url);
+  const materialCoordinates: Partial<Record<GltfTextureSlot, number>>[] = [];
   const materials: GltfMaterialRecord[] = [];
   const referencedTextures = new Set<number>();
   const textureColorSpace = new Map<number, "srgb" | "linear">();
@@ -2421,6 +2426,8 @@ async function parseGltf(
     const where = `materials[${String(i)}]`;
     const record = asObject(materialRecords[i], url, where);
     const ignoredTextures: string[] = [];
+    const coordinates: Partial<Record<GltfTextureSlot, number>> = {};
+    materialCoordinates.push(coordinates);
     const transforms: Partial<Record<GltfTextureSlot, GltfTextureTransform>> =
       {};
     let baseColor: readonly number[] = [1, 1, 1, 1];
@@ -2452,6 +2459,7 @@ async function parseGltf(
           pbr["baseColorTexture"],
           `${pbrWhere}.baseColorTexture`,
           "baseColorTexture",
+          coordinates,
           transforms,
         );
         referenceTexture(baseColorTexture, "srgb");
@@ -2461,6 +2469,7 @@ async function parseGltf(
           pbr["metallicRoughnessTexture"],
           `${pbrWhere}.metallicRoughnessTexture`,
           "metallicRoughnessTexture",
+          coordinates,
           transforms,
         );
         referenceTexture(metallicRoughnessTexture, "linear");
@@ -2472,6 +2481,7 @@ async function parseGltf(
           record[slot],
           `${where}.${slot}`,
           slot,
+          coordinates,
           transforms,
         );
         const info = asObject(record[slot], url, `${where}.${slot}`);
@@ -2498,6 +2508,7 @@ async function parseGltf(
         record["emissiveTexture"],
         `${where}.emissiveTexture`,
         "emissiveTexture",
+        coordinates,
         transforms,
       );
       referenceTexture(emissiveTexture, "srgb");
@@ -2878,6 +2889,27 @@ async function parseGltf(
   }
 
   // --- meshes -----------------------------------------------------------
+  const selectedUVs = materials.map((material, i) => {
+    const slots = materialCoordinates[i];
+    const keys = (Object.keys(slots) as GltfTextureSlot[]).filter(
+      (key) => material[key] !== null,
+    );
+    const sets = [...new Set(keys.map((key) => slots[key]!))].sort(
+      (a, b) => a - b,
+    );
+    if (sets.length > 2)
+      refuse(
+        url,
+        "materials[" + String(i) + "]",
+        "At most two simultaneous texture coordinate streams are supported.",
+      );
+    if (sets.length === 2)
+      materials[i] = {
+        ...material,
+        secondaryUvSlots: keys.filter((key) => slots[key] === sets[1]),
+      };
+    return sets.length ? sets : [0];
+  });
   const meshRecords = collection(document, "meshes", url);
   const meshes: GltfMeshRecord[] = [];
   for (let i = 0; i < meshRecords.length; i += 1) {
@@ -2925,12 +2957,7 @@ async function parseGltf(
       const primitiveWhere = `${where}.primitives[${String(p)}]`;
       const primitiveRecord = asObject(primitiveValues[p], url, primitiveWhere);
       primitives.push(
-        parsePrimitive(
-          context,
-          primitiveRecord,
-          materials.length,
-          primitiveWhere,
-        ),
+        parsePrimitive(context, primitiveRecord, selectedUVs, primitiveWhere),
       );
       // parsePrimitive has validated `targets` as an array of 1..4 entries.
       const count = Array.isArray(primitiveRecord["targets"])
@@ -3460,6 +3487,8 @@ function decodeDraco(
   attributes: Record<string, unknown>,
   vertexCount: number,
   mode: GltfPrimitiveMode,
+  uvKey: string,
+  secondaryKey: string | undefined,
   where: string,
 ): DracoStreams | undefined {
   const { url } = context;
@@ -3502,7 +3531,11 @@ function decodeDraco(
         },
       );
     }
-    if (KNOWN_ATTRIBUTES.has(key)) {
+    if (
+      key === uvKey ||
+      key === secondaryKey ||
+      (key !== "TEXCOORD_0" && KNOWN_ATTRIBUTES.has(key))
+    ) {
       if (attributes[key] === undefined) {
         refuse(
           url,
@@ -3510,7 +3543,9 @@ function decodeDraco(
           "names an attribute the primitive does not declare.",
         );
       }
-      mapped[key] = id;
+      mapped[
+        key === uvKey ? "TEXCOORD_0" : key === secondaryKey ? "TEXCOORD_1" : key
+      ] = id;
     } else {
       ignore(context, `${at}.attributes.${key}`);
     }
@@ -3607,7 +3642,7 @@ function assembleIndices(
 function parsePrimitive(
   context: ParseContext,
   record: Record<string, unknown>,
-  materialCount: number,
+  selectedUVs: readonly number[][],
   where: string,
 ): GltfPrimitiveRecord {
   const { url } = context;
@@ -3629,11 +3664,30 @@ function parsePrimitive(
     );
   }
 
+  const material = optionalIndex(
+    record,
+    "material",
+    selectedUVs.length,
+    url,
+    where,
+  );
+  const [uvSet, secondarySet] = material === null ? [0] : selectedUVs[material];
+  const uvKey = "TEXCOORD_" + String(uvSet);
   const attributes = asObject(record["attributes"], url, `${where}.attributes`);
+  // Preserve an otherwise unused authored second set for later material changes.
+  const extra =
+    secondarySet ??
+    (uvSet === 0 &&
+    attributes["TEXCOORD_0"] !== undefined &&
+    attributes["TEXCOORD_1"] !== undefined
+      ? 1
+      : undefined);
+  const secondaryKey =
+    extra === undefined ? undefined : "TEXCOORD_" + String(extra);
   // JSON object keys enumerate in the document's own insertion order, so this
   // scan is deterministic per input bytes (§33).
   for (const key of Object.keys(attributes)) {
-    if (!KNOWN_ATTRIBUTES.has(key)) {
+    if (!KNOWN_ATTRIBUTES.has(key) && key !== uvKey && key !== secondaryKey) {
       ignore(context, `${where}.attributes.${key}`);
     }
   }
@@ -3654,6 +3708,8 @@ function parsePrimitive(
     attributes,
     vertexCount,
     mode,
+    uvKey,
+    secondaryKey,
     where,
   );
   const positions =
@@ -3702,25 +3758,42 @@ function parsePrimitive(
           `${where}.attributes.NORMAL`,
         ));
 
-  const uvIndex = attributeIndex("TEXCOORD_0");
-  let uvs: Float32Array | undefined;
-  if (uvIndex !== null) {
-    uvs =
-      compressed?.uvs?.slice() ??
+  function textureCoordinates(
+    key: string,
+    decoded: Float32Array | undefined,
+    required: boolean,
+  ) {
+    const index = attributeIndex(key);
+    if (index === null) {
+      if (required)
+        refuse(
+          url,
+          where + ".attributes." + key,
+          "Material-selected " + key + " is missing.",
+        );
+      return undefined;
+    }
+    const values =
+      decoded?.slice() ??
       readFloats(
         context,
-        uvIndex,
+        index,
         ["VEC2"],
         "unsigned",
-        `${where}.attributes.TEXCOORD_0`,
+        where + ".attributes." + key,
       );
-    // glTF's `v` points down from the image's top row; the engine's points up
-    // from the bottom one, and the texture tier flips the rows to match — so
-    // the coordinate converts here, once, at parse (§7a; module header).
-    for (let i = 1; i < uvs.length; i += 2) {
-      uvs[i] = 1 - uvs[i];
-    }
+    for (let i = 1; i < values.length; i += 2) values[i] = 1 - values[i];
+    return values;
   }
+  const uvs = textureCoordinates(
+    uvKey,
+    compressed?.uvs,
+    uvSet !== 0 || secondaryKey !== undefined,
+  );
+  const uvs1 =
+    secondaryKey === undefined
+      ? undefined
+      : textureCoordinates(secondaryKey, compressed?.uvs1, true);
 
   const colorIndex = attributeIndex("COLOR_0");
   let colors: Float32Array | undefined;
@@ -3822,7 +3895,6 @@ function parsePrimitive(
     );
   }
 
-  const material = optionalIndex(record, "material", materialCount, url, where);
   let positions1: Float32Array | undefined;
   let normals1: Float32Array | undefined;
   const extraMorphTargets: {
@@ -3937,6 +4009,7 @@ function parsePrimitive(
     material,
     ...(normals === undefined ? {} : { normals }),
     ...(uvs === undefined ? {} : { uvs }),
+    ...(uvs1 === undefined ? {} : { uvs1 }),
     ...(colors === undefined ? {} : { colors }),
     ...(joints === undefined ? {} : { joints }),
     ...(weights === undefined ? {} : { weights }),

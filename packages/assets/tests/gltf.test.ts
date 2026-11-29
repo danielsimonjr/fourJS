@@ -2012,7 +2012,7 @@ describe("materials (§59 tier)", () => {
 
   it.each([
     [{ scale: [1] }, /expected 2 numbers/],
-    [{ texCoord: 1 }, /TEXCOORD_0 only/],
+    [{ texCoord: -1 }, /nonnegative integer/],
     [{ offset: [0, "bad"] }, /finite number/],
     [{ rotation: "bad" }, /finite number/],
   ] as const)(
@@ -2036,7 +2036,7 @@ describe("materials (§59 tier)", () => {
     },
   );
 
-  it("refuses a texCoord other than 0 by name", async () => {
+  it("refuses a missing selected UV stream by name", async () => {
     await expectRefusal(
       load(
         corrupt(texturedDocument(), (c) => {
@@ -2045,11 +2045,133 @@ describe("materials (§59 tier)", () => {
           }[];
           materials[0].pbrMetallicRoughness.baseColorTexture.texCoord = 1;
         }),
+        { decodeTexture: fakeDecode },
       ),
-      /TEXCOORD_0 only/,
+      /TEXCOORD_1 is missing/,
     );
   });
 
+  it("selects the effective UV stream independently for primitives sharing source positions", async () => {
+    const document = texturedDocument();
+    const raw = Float32Array.of(0.125, 0.25, 0.5, 0.625, 0.75, 0.875);
+    const buffers = document.buffers as Record<string, unknown>[];
+    buffers.push({
+      byteLength: raw.byteLength,
+      uri: dataUri(new Uint8Array(raw.buffer)),
+    });
+    buffers.push({ byteLength: 24, uri: dataUri(new Uint8Array(24)) });
+    (document.bufferViews as unknown[]).push(
+      {
+        buffer: 1,
+        byteOffset: 0,
+        byteLength: raw.byteLength,
+      },
+      { buffer: 2, byteLength: 24 },
+    );
+    (document.accessors as unknown[]).push(
+      { bufferView: 2, componentType: 5126, count: 3, type: "VEC2" },
+      { bufferView: 3, componentType: 5126, count: 3, type: "VEC2" },
+    );
+    document.materials = [
+      {
+        normalTexture: {
+          index: 0,
+          texCoord: 0,
+          extensions: { KHR_texture_transform: { texCoord: 1 } },
+        },
+      },
+      { emissiveTexture: { index: 0 } },
+    ];
+    const attributes = { POSITION: 0, TEXCOORD_0: 3, TEXCOORD_1: 2 };
+    document.meshes = [
+      {
+        primitives: [
+          { attributes, material: 0, indices: 1 },
+          { attributes, material: 1, indices: 1 },
+        ],
+      },
+    ];
+    const asset = await load(document, { decodeTexture: fakeDecode });
+    const [first, second] = asset.meshes[0].primitives;
+    expect(first.uvs).toEqual(
+      Float32Array.of(0.125, 0.75, 0.5, 0.375, 0.75, 0.125),
+    );
+    expect(second.uvs).toEqual(Float32Array.of(0, 1, 0, 1, 0, 1));
+    expect(second.uvs1).toEqual(first.uvs);
+    const compressed = {
+      ...document,
+      meshes: [
+        {
+          primitives: [
+            {
+              attributes,
+              material: 0,
+              indices: 1,
+              extensions: {
+                KHR_draco_mesh_compression: {
+                  bufferView: 0,
+                  attributes: { POSITION: 8, TEXCOORD_0: 10, TEXCOORD_1: 12 },
+                },
+              },
+            },
+          ],
+        },
+      ],
+    };
+    const decoded = await load(compressed, {
+      decodeTexture: fakeDecode,
+      dracoDecoder: (_bytes, ids) => {
+        expect(ids.TEXCOORD_0).toBe(12);
+        return { vertexCount: 3, positions: TRI_POSITIONS, uvs: raw };
+      },
+    });
+    expect(decoded.meshes[0].primitives[0].uvs).toEqual(first.uvs);
+    document.materials = [
+      {
+        normalTexture: { index: 0, texCoord: 1 },
+        emissiveTexture: { index: 0 },
+      },
+    ];
+    document.meshes = [
+      { primitives: [{ attributes, material: 0, indices: 1 }] },
+    ];
+    const mixed = await load(document, { decodeTexture: fakeDecode });
+    expect(mixed.materials[0].secondaryUvSlots).toEqual(["normalTexture"]);
+    expect(mixed.meshes[0].primitives[0].uvs).toEqual(second.uvs);
+    expect(mixed.meshes[0].primitives[0].uvs1).toEqual(first.uvs);
+    const dualCompressed = await load(
+      { ...compressed, materials: document.materials },
+      {
+        decodeTexture: fakeDecode,
+        dracoDecoder: (_bytes, ids) => {
+          expect(ids).toMatchObject({ TEXCOORD_0: 10, TEXCOORD_1: 12 });
+          return {
+            vertexCount: 3,
+            positions: TRI_POSITIONS,
+            uvs: new Float32Array(6),
+            uvs1: raw,
+          };
+        },
+      },
+    );
+    expect(dualCompressed.meshes[0].primitives[0].uvs1).toEqual(first.uvs);
+    await expectRefusal(
+      load(
+        {
+          ...document,
+          materials: [
+            {
+              normalTexture: { index: 0, texCoord: 1 },
+              emissiveTexture: { index: 0 },
+              occlusionTexture: { index: 0, texCoord: 2 },
+            },
+          ],
+        },
+        { decodeTexture: fakeDecode },
+      ),
+      /two simultaneous/,
+    );
+  });
   it("decodes default normal and occlusion maps as linear data", async () => {
     const asset = await load(
       corrupt(texturedDocument(), (c) => {

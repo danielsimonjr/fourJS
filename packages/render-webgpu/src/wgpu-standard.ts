@@ -151,6 +151,7 @@ export interface SurfaceMaps {
   readonly uvTransform?: boolean;
   /** Sample dielectric weight and color maps, using white for a missing slot. */
   readonly specularMaps?: boolean;
+  readonly secondaryUv?: boolean;
 }
 
 /** No detail maps — the landed variants, byte-identical. */
@@ -391,13 +392,16 @@ export function standardShaderSource(
       "\n  @align(256) uvRows : array<vec4<f32>, 14>,\n  specularFactors : vec4<f32>,\n};",
     );
     drawBlock += `
-fn materialUv(uv: vec2<f32>, row: u32) -> vec2<f32> {
+fn materialUv(${surface.secondaryUv ? "primary: vec2<f32>, secondary: vec2<f32>" : "uv: vec2<f32>"}, row: u32) -> vec2<f32> {
+  ${surface.secondaryUv ? "let uv=select(primary,secondary,draw.uvRows[row].w==1.0);" : ""}
   let p = vec3<f32>(uv, 1.0);
   return uv + vec2<f32>(dot(draw.uvRows[row].xyz, p), dot(draw.uvRows[row + 1u].xyz, p));
 }`;
   }
   const uv = (slot: number): string =>
-    surface.uvTransform ? `materialUv(input.uv, ${slot * 2}u)` : "input.uv";
+    surface.uvTransform
+      ? `materialUv(input.uv, ${surface.secondaryUv ? "input.uv1, " : ""}${slot * 2}u)`
+      : "input.uv";
   return `${drawBlock}
 
 ${shadow ? SHADOW_LIGHT_UNIFORM_WGSL : LIGHT_UNIFORM_WGSL}${
@@ -422,7 +426,7 @@ ${surfaceBindingWgsl(surfaceGroup, surface, false)}`
         : ""
   }
 
-${shadedVertexStageWgsl(normals, map || metalRoughness || detail, morph, instanced, true, vertexColors)}
+${shadedVertexStageWgsl(normals, map || metalRoughness || detail, morph, instanced, true, vertexColors, surface.secondaryUv)}
 
 ${PUNCTUAL_LIGHT_WGSL}
 
