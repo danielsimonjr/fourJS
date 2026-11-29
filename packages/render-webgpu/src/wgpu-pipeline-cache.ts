@@ -62,6 +62,7 @@ import {
   PARTICLE_SHADER_SOURCE,
   PARTICLE_VERTEX_BUFFER_LAYOUTS,
 } from "./wgpu-particles.js";
+import { CUTOUT_SHADER_SOURCE } from "./wgpu-cutout.js";
 import { SHADOW_SHADER_SOURCE } from "./wgpu-shadow.js";
 import { SPRITE_SHADER_SOURCE } from "./wgpu-sprite.js";
 import {
@@ -992,7 +993,9 @@ export class WgpuPipelineCache {
         : kind === "sprite"
           ? "sprite"
           : kind === "shadow"
-            ? "shadow"
+            ? map
+              ? "shadow|map"
+              : "shadow"
             : kind === "particles"
               ? "particles"
               : kind === "effect"
@@ -1012,7 +1015,9 @@ export class WgpuPipelineCache {
           : kind === "sprite"
             ? SPRITE_SHADER_SOURCE
             : kind === "shadow"
-              ? SHADOW_SHADER_SOURCE
+              ? map
+                ? CUTOUT_SHADER_SOURCE
+                : SHADOW_SHADER_SOURCE
               : kind === "particles"
                 ? PARTICLE_SHADER_SOURCE
                 : kind === "effect"
@@ -1056,7 +1061,9 @@ export class WgpuPipelineCache {
       return [];
     }
     if (descriptor.kind === "shadow") {
-      return [POSITION_BUFFER_LAYOUT];
+      return descriptor.map
+        ? [POSITION_BUFFER_LAYOUT, UV_BUFFER_LAYOUT]
+        : [POSITION_BUFFER_LAYOUT];
     }
     if (descriptor.kind === "sprite") {
       return [POSITION_BUFFER_LAYOUT, UV_BUFFER_LAYOUT];

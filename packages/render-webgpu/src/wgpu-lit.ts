@@ -216,6 +216,7 @@ export function shadedVertexStageWgsl(
   map: boolean,
   morph?: WgpuMorph,
   instanced = false,
+  paddedNormalColumns = morph !== undefined,
 ): string {
   let input = `  @location(${String(POSITION_SHADER_LOCATION)}) position : vec3<f32>,`;
   if (normals) {
@@ -259,7 +260,7 @@ ${
   }
   const normalMatrix = instanced
     ? "instanceNormal"
-    : morph === undefined
+    : !paddedNormalColumns
       ? "draw.normalMatrix"
       : "mat3x3<f32>(draw.normalColumn0.xyz, draw.normalColumn1.xyz, draw.normalColumn2.xyz)";
   return `struct VertexOutput {

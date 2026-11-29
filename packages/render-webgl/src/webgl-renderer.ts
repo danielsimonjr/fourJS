@@ -3401,6 +3401,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
             standardProgram.setBaseColor(
               item.material.baseColor,
               opacityOf(item.material),
+              item.material.alphaCutoff,
             );
             standardProgram.setSurface(
               item.material.metalness,
@@ -3831,6 +3832,10 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     const host: PickingRendererHost = {
       context: () => this.#gl,
       geometries: () => this.#geometries,
+      cutoutTexture: (map) =>
+        this.#textures !== null && this.#renderTargets !== null
+          ? resolveTexture(this.#textures, this.#renderTargets, null, map)
+          : null,
       particleBatches: () => this.#particlePrograms?.batches ?? null,
       renderTargets: () => this.#renderTargets,
       surfaceWidth: () => this.#bufferWidth,
@@ -4799,6 +4804,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
   ): RenderTargetRecord | null {
     // W6.3: the atlas — one tile for the classic single map, so `1 × 1`
     // tiles of `mapSize` is the pre-W6.3 target exactly.
+    let sampledMask = false;
     const atlasWidth = sceneLights.shadowAtlasWidth;
     const atlasHeight = sceneLights.shadowAtlasHeight;
     let target = this.#shadowTarget;
@@ -4939,6 +4945,26 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
           shadowProgram.use();
           activeKind = "shadow";
         }
+        const material = item.kind === "standard" ? item.material : null;
+        const cutoff = material?.alphaCutoff ?? null;
+        const factor =
+          material === null ? 1 : material.baseColor[3] * opacityOf(material);
+        const map =
+          cutoff !== null && material?.map != null && this.#textures !== null
+            ? resolveTexture(
+                this.#textures,
+                renderTargets,
+                target,
+                material.map,
+              )
+            : null;
+        if (map === null && cutoff !== null && factor < cutoff) continue;
+        if (map !== null) {
+          gl.activeTexture(GL.TEXTURE0);
+          gl.bindTexture(GL.TEXTURE_2D, map);
+          sampledMask = true;
+        }
+        shadowProgram.cutout?.set(factor, map === null ? null : cutoff);
         shadowProgram.setModel(item.worldMatrix);
         gl.bindVertexArray(geometry.vertexArray);
         if (geometry.indexType === null) {
@@ -4955,6 +4981,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
         }
       }
     }
+    if (sampledMask) gl.bindTexture(GL.TEXTURE_2D, null);
     return record;
   }
 

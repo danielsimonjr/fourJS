@@ -83,6 +83,8 @@ import {
   clearRegisteredSkinningPipeline,
   createWgpuBatching,
   hostGpu,
+  registerPickingPipeline,
+  clearRegisteredPickingPipeline,
   registerSkinningPipeline,
   type GpuDevice,
 } from "../src/index.js";
@@ -2322,6 +2324,7 @@ class TestLitMaterial {
 
 /** §59's `StandardMaterial`, reduced the same way. */
 class TestStandardMaterial {
+  alphaCutoff?: number | null;
   readonly kind: string = "standard";
 
   readonly baseColor: [number, number, number, number];
@@ -3139,6 +3142,54 @@ describe("WebgpuRenderer shadows (§69, WP-R1.7)", () => {
 
   beforeEach(async () => {
     harness = await initialized();
+  });
+
+  it("binds masked map silhouettes in shadow and id passes and skips fully rejected draws", () => {
+    const { root } = shadowedScene();
+    const material = new TestStandardMaterial([1, 1, 1, 0.8]);
+    material.opacity = 0.75;
+    material.alphaCutoff = 0.5;
+    material.map = new TestTexture();
+    const mesh = new Renderable(
+      texturedTriangle().asGeometry,
+      material.asMaterial,
+    );
+    root.add(mesh);
+    const view = createView();
+    registerPickingPipeline();
+    const service = harness.renderer.createPickingService();
+    try {
+      harness.renderer.resize(16, 16);
+      harness.renderer.render(root, [view]);
+      expect(moduleLabels(harness.gpu)).toContain("fourJS:shadow|map");
+      for (let update = 0; update < 2; update++) service.update(root, view);
+      expect(
+        moduleLabels(harness.gpu).filter(
+          (label) => label === "fourJS:pick-id:map",
+        ),
+      ).toHaveLength(1);
+      const drawn = () => {
+        harness.gpu.reset();
+        service.update(mesh, view);
+        return harness.gpu.countOf("pass.draw");
+      };
+      expect(drawn()).toBe(1);
+      material.alphaCutoff = 0.7;
+      expect(drawn()).toBe(0);
+      harness.renderer.render(root, [view]);
+      material.alphaCutoff = 0;
+      material.map.dispose();
+      expect(drawn()).toBe(0);
+      harness.renderer.render(root, [view]);
+      material.map = null;
+      expect(drawn()).toBe(1);
+      harness.renderer.render(root, [view]);
+      material.alphaCutoff = null;
+      expect(drawn()).toBe(1);
+    } finally {
+      service.dispose();
+      clearRegisteredPickingPipeline();
+    }
   });
 
   it("keeps a shadowless lit frame free of every shadow spelling", () => {

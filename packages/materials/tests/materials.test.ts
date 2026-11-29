@@ -900,6 +900,27 @@ it("versions and validates normal scale and occlusion strength", () => {
   expect(authored.occlusionStrength).toBe(0);
 });
 
+describe("StandardMaterial alpha cutoffs", () => {
+  it("supports a binary mask with a finite non-negative threshold or disables it", () => {
+    const material = new StandardMaterial();
+    expect(material.alphaCutoff).toBeNull();
+    const version = material.version;
+    material.alphaCutoff = 0;
+    expect(material.version).toBe(version + 1);
+    expect(material.alphaCutoff).toBe(0);
+    expect(() => {
+      material.alphaCutoff = -1;
+    }).toThrow(RangeError);
+    expect(material.alphaCutoff).toBe(0);
+    expect(() => new StandardMaterial({ alphaCutoff: NaN })).toThrow(
+      RangeError,
+    );
+    material.alphaCutoff = null;
+    expect(material.alphaCutoff).toBeNull();
+    material.dispose();
+  });
+});
+
 it("derives normal-incidence reflectance from a validated dielectric IOR", () => {
   const material = new StandardMaterial();
   expect(material.dielectricReflectance).toBe(0.04);

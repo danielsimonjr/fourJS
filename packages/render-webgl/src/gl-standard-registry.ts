@@ -43,6 +43,7 @@ export interface StandardPipeline {
   setBaseColor(
     color: readonly [number, number, number, number],
     opacity?: number,
+    alphaCutoff?: number | null,
   ): void;
   /** Uploads metalness, roughness and the emissive term. */
   setSurface(

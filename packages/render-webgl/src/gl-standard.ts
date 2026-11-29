@@ -213,6 +213,8 @@ uniform bool useOcclusionMap;
 uniform vec4 textureUvRows[10];
 uniform float normalScaleOffset;
 uniform float occlusionStrengthOffset;
+uniform float alphaCutoff;
+uniform bool alphaMaskEnabled;
 uniform float metalness;
 uniform float roughness;
 uniform float dielectricReflectanceOffset;
@@ -350,7 +352,8 @@ void main() {
     }
   }
 
-  fragColor = vec4(shaded + emit, base.a);
+  if (alphaMaskEnabled && base.a < alphaCutoff) discard;
+  fragColor = vec4(shaded + emit, alphaMaskEnabled ? 1.0 : base.a);
 }
 `;
 
@@ -405,6 +408,9 @@ export class StandardProgram implements Disposable {
   readonly #normalMatrixLocation: GlUniformLocation;
 
   readonly #baseColorLocation: GlUniformLocation;
+  readonly #cutoffLocation: GlUniformLocation;
+  readonly #maskLocation: GlUniformLocation;
+  #alphaCutoff: number | null = null;
 
   readonly #metalnessLocation: GlUniformLocation;
 
@@ -507,6 +513,18 @@ export class StandardProgram implements Disposable {
     // more than a constructor parameter list can carry without every call site
     // becoming a puzzle, and the array is written once, next to the names it
     // resolves.
+    this.#cutoffLocation = requireUniform(
+      gl,
+      program,
+      "alphaCutoff",
+      "standard",
+    );
+    this.#maskLocation = requireUniform(
+      gl,
+      program,
+      "alphaMaskEnabled",
+      "standard",
+    );
     this.#viewProjectionLocation = locations[0];
     this.#modelLocation = locations[1];
     this.#normalMatrixLocation = locations[2];
@@ -629,7 +647,14 @@ export class StandardProgram implements Disposable {
   setBaseColor(
     color: readonly [number, number, number, number],
     opacity = 1,
+    alphaCutoff: number | null = null,
   ): void {
+    if (alphaCutoff !== this.#alphaCutoff) {
+      this.#gl.uniform1i(this.#maskLocation, alphaCutoff === null ? 0 : 1);
+      if (alphaCutoff !== null)
+        this.#gl.uniform1f(this.#cutoffLocation, alphaCutoff);
+      this.#alphaCutoff = alphaCutoff;
+    }
     const alpha = color[3] * opacity;
     const mirror = this.#colorMirror;
     if (
