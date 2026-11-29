@@ -1,6 +1,11 @@
 import { planeGeometry } from "@fourjs/geometry";
 import { StandardMaterial } from "@fourjs/materials";
-import { Mesh, RenderTarget, Texture } from "@fourjs/render";
+import {
+  Mesh,
+  RenderTarget,
+  Texture,
+  setEnvironmentLight,
+} from "@fourjs/render";
 import { registerStandardPipeline, WebglRenderer } from "@fourjs/render-webgl";
 import { WebgpuRenderer } from "@fourjs/render-webgpu";
 import {
@@ -39,11 +44,8 @@ export async function probeClearcoat(backend: "webgl" | "webgpu") {
     far: 10,
   });
   camera.position.z = 2;
-  scene.add(
-    new Mesh(geometry, material),
-    new DirectionalLight({ intensity: 0.4 }),
-    camera,
-  );
+  const lamp = new DirectionalLight({ intensity: 0.4 });
+  scene.add(new Mesh(geometry, material), lamp, camera);
   resolveWorldTransforms(scene);
   const view = createFullscreenViewport(camera);
   const read = async () => {
@@ -61,6 +63,12 @@ export async function probeClearcoat(backend: "webgl" | "webgpu") {
     height: 1,
     data: Uint8Array.of(250, 128, 160, 255),
   });
+  const environment = new Texture({
+    width: 1,
+    height: 1,
+    dimension: "cube",
+    data: new Uint8Array(24).fill(255),
+  });
   try {
     const bare = await read();
     material.clearcoat = 1;
@@ -77,10 +85,27 @@ export async function probeClearcoat(backend: "webgl" | "webgpu") {
     const tilted = await read();
     material.clearcoatNormalScale = 0;
     const flat = await read();
+    scene.remove(lamp);
+    setEnvironmentLight(scene, environment);
+    const environmentFlat = await read();
+    material.clearcoatNormalScale = 1;
+    const environmentTilted = await read();
     material.clearcoat = 0;
     const reset = await read();
-    return { bare, shiny, rough, reset, noWeight, mapped, tilted, flat };
+    return {
+      bare,
+      shiny,
+      rough,
+      reset,
+      noWeight,
+      mapped,
+      tilted,
+      flat,
+      environmentFlat,
+      environmentTilted,
+    };
   } finally {
+    environment.dispose();
     packed.dispose();
     normal.dispose();
     geometry.dispose();
