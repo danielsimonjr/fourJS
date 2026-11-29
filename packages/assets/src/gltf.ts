@@ -66,10 +66,11 @@
  * **Refused, loudly and by name** (§85, §96 — retrying cannot fix a file):
  * any `extensionsRequired` entry other than `KHR_draco_mesh_compression`
  * (with `dracoDecoder`), `KHR_texture_basisu` (with `basisTranscoder`),
- * `KHR_materials_ior`, `KHR_materials_emissive_strength`, and `KHR_lights_punctual`,
+ * `KHR_texture_transform` (texture-coordinate set 0), `KHR_materials_ior`,
+ * `KHR_materials_emissive_strength`, and `KHR_lights_punctual`,
  * more than four morph targets (`primitive.targets.length`
  * or `meshes.weights`/`nodes.weights` outside 1..4, a target `TANGENT`
- * stream), `TEXCOORD_1`-indexed texture slots,
+ * stream), texture slots using a UV set other than zero,
  * accessors without a buffer view (except sparse and Draco-backed ones), and non-base64
  * `data:` URIs.
  *
@@ -159,6 +160,7 @@ import {
   type TextureWrapMode,
 } from "./texture.js";
 
+const UV_TRANSFORM_EXTENSION = "KHR_texture_transform";
 const LIGHTS_EXTENSION = "KHR_lights_punctual";
 const IOR_EXTENSION = "KHR_materials_ior";
 const EMISSION_EXTENSION = "KHR_materials_emissive_strength";
@@ -278,6 +280,24 @@ export interface GltfMeshRecord {
   readonly extras?: JsonValue;
 }
 
+/** Authored KHR_texture_transform parameters in glTF's top-left UV convention. */
+export interface GltfTextureTransform {
+  /** UV translation applied after rotation. */
+  readonly offset: readonly [number, number];
+  /** Independent scales applied before rotation. */
+  readonly scale: readonly [number, number];
+  /** Counterclockwise angle in the authored UV coordinate system, in radians. */
+  readonly rotation: number;
+}
+
+/** Texture information records that may carry independent UV transforms. */
+export type GltfTextureSlot =
+  | "baseColorTexture"
+  | "metallicRoughnessTexture"
+  | "emissiveTexture"
+  | "normalTexture"
+  | "occlusionTexture";
+
 /**
  * One glTF material at §59's metallic-roughness tier.
  *
@@ -286,6 +306,11 @@ export interface GltfMeshRecord {
  * means what the file meant; instantiation passes every value explicitly.
  */
 export interface GltfMaterialRecord {
+  /** Optional authored transforms, scoped to texture bindings rather than shared images. */
+  readonly textureTransforms?: Readonly<
+    Partial<Record<GltfTextureSlot, GltfTextureTransform>>
+  >;
+
   /** The material's authored name, or `""`. */
   readonly name: string;
   /** Base colour factor, straight RGBA, finite. */
@@ -2007,6 +2032,7 @@ async function parseGltf(
     const unsupported = list.filter(
       (entry) =>
         !(
+          entry === UV_TRANSFORM_EXTENSION ||
           entry === LIGHTS_EXTENSION ||
           entry === IOR_EXTENSION ||
           entry === EMISSION_EXTENSION ||
@@ -2318,7 +2344,12 @@ async function parseGltf(
   }
 
   /** Reads one textureInfo record, enforcing the `texCoord 0` tier. */
-  const textureInfo = (value: unknown, where: string): number => {
+  const textureInfo = (
+    value: unknown,
+    where: string,
+    slot: GltfTextureSlot,
+    transforms: Partial<Record<GltfTextureSlot, GltfTextureTransform>>,
+  ): number => {
     const record = asObject(value, url, where);
     const index = requiredIndex(
       record["index"],
@@ -2326,7 +2357,27 @@ async function parseGltf(
       url,
       `${where}.index`,
     );
-    const texCoord = optionalNumber(record, "texCoord", 0, url, where);
+    let texCoord = optionalNumber(record, "texCoord", 0, url, where);
+    if (record["extensions"] !== undefined) {
+      const extensions = asObject(
+        record["extensions"],
+        url,
+        where + ".extensions",
+      );
+      const extension = extensions[UV_TRANSFORM_EXTENSION];
+      if (extension !== undefined) {
+        const path = where + ".extensions." + UV_TRANSFORM_EXTENSION;
+        const transform = asObject(extension, url, path);
+        const offset = optionalTuple(transform, "offset", 2, [0, 0], url, path);
+        const scale = optionalTuple(transform, "scale", 2, [1, 1], url, path);
+        transforms[slot] = {
+          offset: [offset[0], offset[1]],
+          scale: [scale[0], scale[1]],
+          rotation: optionalNumber(transform, "rotation", 0, url, path),
+        };
+        texCoord = optionalNumber(transform, "texCoord", texCoord, url, path);
+      }
+    }
     if (texCoord !== 0) {
       refuse(
         url,
@@ -2352,6 +2403,8 @@ async function parseGltf(
     const where = `materials[${String(i)}]`;
     const record = asObject(materialRecords[i], url, where);
     const ignoredTextures: string[] = [];
+    const transforms: Partial<Record<GltfTextureSlot, GltfTextureTransform>> =
+      {};
     let baseColor: readonly number[] = [1, 1, 1, 1];
     let metalness = 1;
     let roughness = 1;
@@ -2380,6 +2433,8 @@ async function parseGltf(
         baseColorTexture = textureInfo(
           pbr["baseColorTexture"],
           `${pbrWhere}.baseColorTexture`,
+          "baseColorTexture",
+          transforms,
         );
         referenceTexture(baseColorTexture, "srgb");
       }
@@ -2387,13 +2442,20 @@ async function parseGltf(
         metallicRoughnessTexture = textureInfo(
           pbr["metallicRoughnessTexture"],
           `${pbrWhere}.metallicRoughnessTexture`,
+          "metallicRoughnessTexture",
+          transforms,
         );
         referenceTexture(metallicRoughnessTexture, "linear");
       }
     }
-    for (const slot of ["normalTexture", "occlusionTexture"]) {
+    for (const slot of ["normalTexture", "occlusionTexture"] as const) {
       if (record[slot] !== undefined) {
-        const index = textureInfo(record[slot], `${where}.${slot}`);
+        const index = textureInfo(
+          record[slot],
+          `${where}.${slot}`,
+          slot,
+          transforms,
+        );
         const info = asObject(record[slot], url, `${where}.${slot}`);
         const parameter = slot === "normalTexture" ? "scale" : "strength";
         const factor = optionalNumber(
@@ -2417,6 +2479,8 @@ async function parseGltf(
       emissiveTexture = textureInfo(
         record["emissiveTexture"],
         `${where}.emissiveTexture`,
+        "emissiveTexture",
+        transforms,
       );
       referenceTexture(emissiveTexture, "srgb");
     }
@@ -2513,6 +2577,9 @@ async function parseGltf(
     normalTexture = usable("normalTexture", normalTexture);
     occlusionTexture = usable("occlusionTexture", occlusionTexture);
     const material: GltfMaterialRecord = {
+      ...(Object.keys(transforms).length > 0
+        ? { textureTransforms: transforms }
+        : {}),
       name: nameOf(record, url, where),
       baseColor: [baseColor[0], baseColor[1], baseColor[2], baseColor[3]],
       metalness,
