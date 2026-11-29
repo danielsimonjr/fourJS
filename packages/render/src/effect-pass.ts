@@ -93,6 +93,7 @@ import {
   type ShaderGraph,
 } from "@fourjs/materials";
 
+import type { Texture } from "./texture.js";
 import type { RenderTarget, RenderTargetTexture } from "./render-target.js";
 import { isRenderTargetTexture } from "./render-target.js";
 
@@ -302,7 +303,7 @@ export interface GraphEffect {
    * which is precisely what keeps the pass's full sample set visible to
    * `RenderGraph.validate()`.
    */
-  readonly textures?: Readonly<Record<string, RenderTargetTexture>>;
+  readonly textures?: Readonly<Record<string, RenderTargetTexture | Texture>>;
 }
 
 /**
@@ -579,10 +580,13 @@ function validateGraphEffect(effect: GraphEffect): void {
           "sampler needs an entry in effect.textures (§60, §70, §85).",
       );
     }
-    if (!isRenderTargetTexture(input)) {
+    if (
+      !isRenderTargetTexture(input) &&
+      !(input?.dimension === "2d" && typeof input.dispose === "function")
+    ) {
       throw new RangeError(
         `GraphEffect input ${JSON.stringify(texture.name)} must be a ` +
-          "RenderTarget's colorTexture (§70, §85).",
+          "RenderTarget's colorTexture or a native 2D texture (§70, §85).",
       );
     }
   }
