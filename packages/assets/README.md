@@ -124,3 +124,13 @@ original mesh's vertex order, then assign the result to `geometry.positions`.
 Sampling interpolates between the file's timestamps and holds the endpoints.
 
 An omitted glTF accessor buffer view initializes a native stream to zero. These streams share the aggregate decoded byte budget with sparse accessors. Optional Draco primitives still require usable uncompressed data when no decoder is supplied.
+
+Load a 3D `.cube` color grade with `createCubeLutLoader()`. Use
+`sampleCubeLut(lut, rgb)` for float output, including values outside 0–1.
+`cubeLutTextureSource(lut)` creates a normalized RGBA8 volume. For GPU sampling,
+normalize each channel over its input domain, clamp it to [0, 1], then sample
+at `(normalized * (size - 1) + 0.5) / size` to align with texel centers.
+
+`create3dlLutLoader()` reads uniformly spaced Autodesk 3DL tables into the
+same representation. Both formats work with the float sampler and 3D texture
+conversion.

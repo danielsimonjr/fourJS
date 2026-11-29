@@ -142,13 +142,13 @@ export const SHADOW_PARAMS_OFFSET = SHADOW_MATRIX_OFFSET + 64;
 /**
  * Size of the landed `ShadowLightUniforms` block — the shadow tail (80 bytes)
  * plus the hemisphere members that follow it (48 bytes): 912 bytes. The W6.3
- * atlas tail begins here.
+ * probe coefficients begin here.
  */
 export const SHADOW_LEGACY_UNIFORM_BYTES = SHADOW_PARAMS_OFFSET + 16 + 48;
 
 /**
  * Byte offset of `cascadeMatrix : array<mat4x4<f32>, 4>` (W6.3) — the first
- * byte after the hemisphere tail, 16-aligned as a `mat4x4` member demands.
+ * byte after the probe coefficients, 16-aligned as a `mat4x4` member demands.
  */
 export const SHADOW_CASCADE_MATRIX_OFFSET = LIGHT_BINDING_BYTES;
 
@@ -177,8 +177,8 @@ export const SHADOW_PUNCTUAL_PARAMS_OFFSET = SHADOW_PUNCTUAL_SLOT_OFFSET + 48;
 export const SHADOW_PUNCTUAL_RANGE_OFFSET = SHADOW_PUNCTUAL_PARAMS_OFFSET + 64;
 
 /**
- * Size of one `ShadowLightUniforms` block — the landed 912 bytes plus the
- * 752-byte W6.3 atlas tail: 1664 bytes, inside the 2048-byte stride.
+ * Size of one `ShadowLightUniforms` block — the 1056-byte light binding plus the
+ * 752-byte W6.3 atlas tail: 1808 bytes, inside the 2048-byte stride.
  */
 export const SHADOW_LIGHT_UNIFORM_BYTES = SHADOW_PUNCTUAL_RANGE_OFFSET + 64;
 

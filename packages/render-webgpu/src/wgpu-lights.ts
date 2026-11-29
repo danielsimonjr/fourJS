@@ -192,14 +192,11 @@ export const HEMISPHERE_GROUND_OFFSET = HEMISPHERE_SKY_OFFSET + 16;
 /** Byte offset of the hemisphere sky axis (xyz unit; w 0). */
 export const HEMISPHERE_UP_OFFSET = HEMISPHERE_GROUND_OFFSET + 16;
 
-/**
- * Size of the unshadowed light binding once the hemisphere tail is
- * included — 912 bytes, still inside the 1024-byte stride. The
- * core {@link LIGHT_UNIFORM_BYTES} is untouched; this is what
- * `createLightsBindGroupLayout` and the renderer bind as `minBindingSize`
- * / `size` so the fragment may read the tail.
- */
-export const LIGHT_BINDING_BYTES = HEMISPHERE_UP_OFFSET + 16;
+/** First of nine aligned RGB polynomial coefficients for diffuse light probes. */
+const PROBE_OFFSET = HEMISPHERE_UP_OFFSET + 16;
+
+/** Light binding size including the hemisphere and spherical harmonics members. */
+export const LIGHT_BINDING_BYTES = PROBE_OFFSET + 9 * 16;
 
 /**
  * Distance between two views' blocks in the lights buffer: the block size
@@ -288,7 +285,8 @@ export const LIGHT_UNIFORM_MEMBERS_WGSL = `  ambientColor : vec4<f32>,
  */
 export const HEMISPHERE_UNIFORM_MEMBERS_WGSL = `  hemisphereSky : vec4<f32>,
   hemisphereGround : vec4<f32>,
-  hemisphereUp : vec4<f32>,`;
+  hemisphereUp : vec4<f32>,
+  probe : array<vec4<f32>, 9>,`;
 
 /**
  * The WGSL declaration of the block above — `DRAW_UNIFORM_WGSL`'s discipline:
@@ -319,10 +317,19 @@ export const HEMISPHERE_IRRADIANCE_WGSL = `fn hemisphereIrradiance(n : vec3<f32>
 }
 
 fn hemisphereAmbient(normalLength : f32, n : vec3<f32>) -> vec3<f32> {
+  var indirect = mix(lights.hemisphereGround.xyz, lights.hemisphereSky.xyz, 0.5);
   if (normalLength > 0.0) {
-    return hemisphereIrradiance(n);
+    indirect = hemisphereIrradiance(n);
   }
-  return mix(lights.hemisphereGround.xyz, lights.hemisphereSky.xyz, 0.5);
+  if (lights.counts.z == 0.0) { return indirect; }
+  var probe = lights.probe[0].xyz;
+  if (normalLength > 0.0) {
+    probe += lights.probe[1].xyz * n.y + lights.probe[2].xyz * n.z + lights.probe[3].xyz * n.x
+      + lights.probe[4].xyz * n.x*n.y + lights.probe[5].xyz * n.y*n.z
+      + lights.probe[6].xyz * (3.0*n.z*n.z - 1.0) + lights.probe[7].xyz * n.x*n.z
+      + lights.probe[8].xyz * (n.x*n.x - n.y*n.y);
+  }
+  return indirect + max(vec3<f32>(0.0), probe);
 }`;
 
 /**
@@ -466,7 +473,7 @@ export function writeLightUniforms(
   const counts = floatBase + LIGHT_COUNTS_OFFSET / 4;
   staging[counts] = lights.punctualCount;
   staging[counts + 1] = environmentIntensity;
-  staging[counts + 2] = 0;
+  staging[counts + 2] = Number(lights.hasLightProbe);
   staging[counts + 3] = 0;
 
   const positions = floatBase + LIGHT_PUNCTUAL_POSITION_OFFSET / 4;
@@ -509,4 +516,10 @@ export function writeLightUniforms(
   staging[up + 1] = lights.hemisphereUp.y;
   staging[up + 2] = lights.hemisphereUp.z;
   staging[up + 3] = 0;
+  for (let i = 0; i < 9; i++) {
+    const offset = floatBase + PROBE_OFFSET / 4 + i * 4;
+    staging[offset] = lights.probeCoefficients[i * 3];
+    staging[offset + 1] = lights.probeCoefficients[i * 3 + 1];
+    staging[offset + 2] = lights.probeCoefficients[i * 3 + 2];
+  }
 }
