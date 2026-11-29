@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   BUILTIN_FONT,
+  TypefaceFont,
   buildGlyphAtlas,
   createBitmapFont,
   glyphFor,
@@ -760,5 +761,94 @@ describe("layoutText", () => {
       letterSpacing: 0.01,
     });
     expect(JSON.stringify(third)).toBe(JSON.stringify(first));
+  });
+});
+
+describe("native typeface outlines", () => {
+  const source = {
+    resolution: 10,
+    ascender: 8,
+    underlineThickness: 1,
+    boundingBox: { yMin: -2, yMax: 9 },
+    glyphs: {
+      O: { ha: 12, o: "m 0 0 l 10 0 l 10 10 l 0 10 m 2 2 l 2 8 l 8 8 l 8 2" },
+      "?": { ha: 7, o: "m 1 0 q 4 4 2 6 b 6 0 4 3 6 2 l 1 0" },
+      " ": { ha: 3 },
+    },
+  };
+  const font = new TypefaceFont(source);
+  it("preserves holes, winding and pen advances in flat and solid geometry", () => {
+    for (const depth of [0, 2]) {
+      const mesh = font.geometry("O O", { depth });
+      let area = 0;
+      const indices = mesh.indices!,
+        positions = mesh.positions;
+      for (let i = 0; i < indices.length; i += 3) {
+        const [a, b, c] = [indices[i], indices[i + 1], indices[i + 2]].map(
+          (i) => 3 * i,
+        );
+        if ([a, b, c].every((i) => positions[i + 2] === depth / 2))
+          area +=
+            ((positions[b] - positions[a]) *
+              (positions[c + 1] - positions[a + 1]) -
+              (positions[b + 1] - positions[a + 1]) *
+                (positions[c] - positions[a])) /
+            2;
+      }
+      expect(area).toBeCloseTo(1.28, 5);
+      expect(Math.max(...positions.filter((_, i) => i % 3 === 0))).toBe(2.5);
+      mesh.dispose();
+    }
+    const empty = font.geometry(" \n ");
+    expect(empty.vertexCount).toBe(0);
+    empty.dispose();
+    const single = font.geometry("O");
+    expect(single.vertexCount).toBeGreaterThan(0);
+    single.dispose();
+  });
+  it("handles endpoint-first commands, fallback Unicode, reversal and newlines", () => {
+    const paths = font.paths("O\r\n🌀", { size: 10 });
+    expect(paths).toHaveLength(2);
+    expect(paths[1].commands[1]).toEqual({
+      kind: "quadratic",
+      x: 4,
+      y: -8,
+      controlX: 2,
+      controlY: -6,
+    });
+    expect(paths[1].commands[2]).toEqual({
+      kind: "cubic",
+      x: 6,
+      y: -12,
+      control1X: 4,
+      control1Y: -9,
+      control2X: 6,
+      control2Y: -10,
+    });
+    expect(
+      font.paths("O?", { size: 10, direction: "rtl" })[1].commands[0],
+    ).toEqual({ kind: "move", x: 7, y: 0 });
+    expect(
+      font.paths("O?", { size: 10, direction: "tb" })[1].commands[0],
+    ).toEqual({ kind: "move", x: 0, y: 8 });
+  });
+  it("rejects invalid metrics, truncated outlines and undefined glyphs", () => {
+    for (const data of [
+      null,
+      { ...source, resolution: 0 },
+      { ...source, ascender: NaN },
+      { ...source, boundingBox: [] },
+      ...["k 0 0", "l 1 1", "m 1", "m 0 nan", 3].map((o) => ({
+        ...source,
+        glyphs: { a: { ha: 1, o } },
+      })),
+    ])
+      expect(() => new TypefaceFont(data)).toThrow();
+    expect(() =>
+      new TypefaceFont({ ...source, glyphs: {} }).paths("X"),
+    ).toThrow();
+    expect(() => font.paths("O", { size: 0 })).toThrow();
+    expect(() => font.geometry("O", { depth: -1 })).toThrow();
+    expect(() => font.geometry("O", { tolerance: 0 })).toThrow();
   });
 });
