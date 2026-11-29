@@ -524,6 +524,31 @@ describe("document shell", () => {
     expect(asset.ignored).toEqual([]);
   });
 
+  it("reads scalar clearcoat factors and diagnoses unsupported texture slots", async () => {
+    const fixture = (coat: Record<string, unknown>) =>
+      corrupt(triangleDocument(), (c) => {
+        c["extensionsUsed"] = c["extensionsRequired"] = [
+          "KHR_materials_clearcoat",
+        ];
+        c["materials"] = [{ extensions: { KHR_materials_clearcoat: coat } }];
+      });
+    const asset = await load(
+      fixture({ clearcoatFactor: 0.7, clearcoatRoughnessFactor: 0.25 }),
+    );
+    expect(asset.materials[0]).toMatchObject({
+      clearcoat: 0.7,
+      clearcoatRoughness: 0.25,
+    });
+    expect(asset.ignored).toEqual([]);
+    await expectRefusal(
+      load(fixture({ clearcoatFactor: 1.1 })),
+      /Clearcoat factors/,
+    );
+    await expectRefusal(
+      load(fixture({ clearcoatNormalTexture: { index: 0 } })),
+      /Textured clearcoat/,
+    );
+  });
   it("rejects invalid optical material factors", async () => {
     for (const extensions of [
       { KHR_materials_ior: { ior: 0.5 } },
