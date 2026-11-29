@@ -1247,3 +1247,90 @@ describe("matrix basis and interchange", () => {
     expect(target[2]).toBe(5);
   });
 });
+
+describe("camera matrix interoperability", () => {
+  it("composes without a pivot and builds the same rotation from angles or a quaternion", () => {
+    const angles = { x: 0.1, y: 0.2, z: 0.3, order: "YZX" as const };
+    const q = new Quaternion().setFromEuler(angles);
+    const m = new Matrix4().makeRotationFromEuler(angles);
+    expect(m.equalsApprox(new Matrix4().makeRotationFromQuaternion(q))).toBe(
+      true,
+    );
+    const p = new Vector3(4, 5, 6),
+      s = new Vector3(1, 2, 3);
+    expect(
+      new Matrix4()
+        .compose(p, q, s)
+        .equals(new Matrix4().compose(p, q, s, ZERO)),
+    ).toBe(true);
+  });
+
+  it("keeps the translation while aiming and handles collinear up or coincident points", () => {
+    const m = new Matrix4().makeTranslation(5, 6, 7);
+    const origin = new Vector3(),
+      front = new Vector3(1, 0, 0);
+    m.lookAt(front, origin, AXIS_Y);
+    expect(m.elements[8]).toBe(1);
+    expect(m.elements[12]).toBe(5);
+    m.lookAt(origin, origin, AXIS_Z);
+    expect(m.determinantAffine()).toBeCloseTo(1);
+    expect(m.elements[8]).toBeGreaterThan(0);
+    m.lookAt(AXIS_Y, origin, AXIS_Y);
+    expect(m.determinantAffine()).toBeCloseTo(1);
+    expect(m.elements[10]).toBeGreaterThan(0);
+  });
+
+  it("maps infinite-far perspective depth without non-finite elements", () => {
+    for (const [system, reversed, nearZ, limitZ] of [
+      [2000, false, -1, 1],
+      [2001, false, 0, 1],
+      [2001, true, 1, 0],
+    ] as const) {
+      const projection = new Matrix4().makePerspective(
+        -2,
+        3,
+        4,
+        -1,
+        2,
+        Infinity,
+        system,
+        reversed,
+      );
+      expect(projection.elements.every(Number.isFinite)).toBe(true);
+      expect(
+        new Vector3(3, 4, -2)
+          .applyProjection(projection)
+          .equalsApprox(new Vector3(1, 1, nearZ)),
+      ).toBe(true);
+      expect(
+        new Vector3(0, 0, -1e18).applyProjection(projection).z,
+      ).toBeCloseTo(limitZ, 14);
+    }
+  });
+
+  it("maps off-center frustum edges and near/far depth under both GPU conventions", () => {
+    for (const method of ["makeOrthographic", "makePerspective"] as const) {
+      for (const [system, reversed, nearZ, farZ] of [
+        [2000, false, -1, 1],
+        [2001, false, 0, 1],
+        [2001, true, 1, 0],
+      ] as const) {
+        const m = new Matrix4()[method](-2, 3, 4, -1, 2, 20, system, reversed);
+        expect(
+          new Vector3(3, 4, -2)
+            .applyProjection(m)
+            .equalsApprox(new Vector3(1, 1, nearZ)),
+        ).toBe(true);
+        expect(
+          new Vector3(-2, -1, -2)
+            .applyProjection(m)
+            .equalsApprox(new Vector3(-1, -1, nearZ)),
+        ).toBe(true);
+        expect(new Vector3(0, 0, -20).applyProjection(m).z).toBeCloseTo(farZ);
+      }
+      expect(() => new Matrix4()[method](-2, 3, 4, -1, 2, 20, 9)).toThrow(
+        RangeError,
+      );
+    }
+  });
+});
