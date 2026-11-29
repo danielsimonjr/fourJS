@@ -8529,8 +8529,8 @@ describe("StandardProgram — compilation and linking (§59, §61, §89)", () =>
       "shadowSpotMatrix",
       "alphaCutoff",
       "alphaMaskEnabled",
-      "clearcoatFactors",
       "useVertexColors",
+      "clearcoatFactors",
     ]);
     expect(program.disposed).toBe(false);
   });
