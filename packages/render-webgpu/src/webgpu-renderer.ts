@@ -115,6 +115,7 @@ import {
   RenderTarget,
   buildInterpolatedRenderList,
   buildRenderList,
+  getCubeBackground,
   buildViewRenderList,
   MAX_SKINNING_JOINTS,
   MAX_TEXTURE_SKINNING_JOINTS,
@@ -143,6 +144,7 @@ import {
   type RendererOptions,
   type ScissorRect,
 } from "@fourjs/render";
+import { WgpuCubeBackground } from "./wgpu-cube-background.js";
 import type { Node, Viewport } from "@fourjs/scene";
 
 import {
@@ -842,6 +844,8 @@ export class WebgpuRenderer implements Renderer {
   #geometries: WgpuGeometryCache | null = null;
 
   #textures: WgpuTextureCache | null = null;
+  /** Device-local environment shaders and attachment-format variants. */
+  #cubeBackground: WgpuCubeBackground | null = null;
 
   /**
    * §61's render targets (WP-R1.6, `wgpu-render-target.ts`) — the fourth
@@ -1522,6 +1526,9 @@ export class WebgpuRenderer implements Renderer {
       }
     }
 
+    const background = getCubeBackground(root);
+    const cube =
+      background === undefined ? null : textures.acquireResource(background);
     // Sized before recording: one clear block per view plus, at worst, one
     // block per item per view — plus one block per caster when §69's pass
     // will run (WP-R1.7; `+ 0` on every other frame, so the growth sequence
@@ -1530,7 +1537,8 @@ export class WebgpuRenderer implements Renderer {
     this.#growUniforms(
       device,
       layout,
-      views.length * (1 + items.length) + items.length * shadowTiles,
+      views.length * (1 + items.length + (cube === null ? 0 : 1)) +
+        items.length * shadowTiles,
     );
     const bindGroup = this.#bindGroup;
     const uniformBuffer = this.#uniformBuffer;
@@ -1757,6 +1765,35 @@ export class WebgpuRenderer implements Renderer {
           frameStencil,
         );
         block += 1;
+      }
+
+      if (cube !== null) {
+        this.#cubeBackground ??= new WgpuCubeBackground(
+          device,
+          layout,
+          textures.cubeBindGroupLayout,
+        );
+        this.#writeBlock(
+          block,
+          camera.inverseProjectionMatrix,
+          camera.transform.worldMatrix,
+          0,
+          0,
+          0,
+          0,
+        );
+        pass.setPipeline(
+          this.#cubeBackground.pipeline(this.#frameFormat, depthFormat),
+        );
+        pass.setBindGroup(
+          0,
+          bindGroup,
+          dynamicOffset(block * UNIFORM_STRIDE_BYTES),
+        );
+        pass.setBindGroup(1, cube.bindGroup);
+        pass.draw(3);
+        block++;
+        if (statistics !== null) countDraw(statistics, "triangle-list", 3, 1);
       }
 
       // §87's cull, against the un-remapped matrix in the WebGL clip convention
@@ -3618,6 +3655,7 @@ export class WebgpuRenderer implements Renderer {
     this.#shadowBindGroupView = null;
     this.#geometries = null;
     this.#textures = null;
+    this.#cubeBackground = null;
     this.#renderTargets = null;
     this.#particles = null;
     this.#pipelines = null;
@@ -4682,6 +4720,7 @@ export class WebgpuRenderer implements Renderer {
       // The frame-level handles too: `render` already returns while lost,
       // but a handle that outlives its device is the kind of thing a future
       // restore path would trip over (2026-09-11 stability audit).
+      this.#cubeBackground = null;
       this.#bindGroupLayout = null;
       this.#uniformBuffer = null;
       this.#bindGroup = null;

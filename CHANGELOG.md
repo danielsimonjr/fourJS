@@ -18,6 +18,12 @@ specification; until then, entries are grouped by date under **Unreleased**.
   renders and picks the level selected by the distance between its camera and the group.
   Nested levels follow ancestor transforms. Shared shadow maps use the closest level.
 
+### 2026-11-29 — cube-map backgrounds
+
+- WebGL and WebGPU draw a camera-relative cube texture behind scene geometry.
+  Use `setCubeBackground(scene, texture)` from `@fourjs/render` with a six-face
+  cube texture. Each viewport uses its own projection and camera orientation.
+
 ### 2026-11-28 — code-docs gate: every exported symbol has a doc comment
 
 - `repo-tools docs check .` failed with 200 MUST issues and 2 unparsed files. It exits 0 now (2299 of
