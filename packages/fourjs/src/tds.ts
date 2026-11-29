@@ -1,4 +1,5 @@
-import type { TdsAsset, TdsMaterial, TdsMap } from "@fourjs/assets";
+import { Vector3 } from "@fourjs/math";
+import type { TdsAsset, TdsMaterial, TdsMap, TdsMesh } from "@fourjs/assets";
 import { BufferGeometry } from "@fourjs/geometry";
 import { StandardMaterial, type MaterialTexture } from "@fourjs/materials";
 import { Mesh } from "@fourjs/render";
@@ -43,8 +44,64 @@ function surface(
     },
   });
 }
+/** Computes per-corner normals for overlapping 3DS smoothing masks, including hard faces with mask zero. */
+function smoothingNormals(object: TdsMesh, masks: Uint32Array): Float32Array {
+  const indices = object.indices,
+    positions = object.positions,
+    faces: Vector3[] = [],
+    adjacent = new Map<number, number[]>();
+  const normalCache = new Map<number, Map<number, Vector3>>();
+  const point = (index: number) =>
+    new Vector3(
+      positions[3 * index],
+      positions[3 * index + 1],
+      positions[3 * index + 2],
+    );
+  for (let offset = 0; offset < indices.length; offset += 3) {
+    const [i, j, k] = indices.subarray(offset, offset + 3),
+      a = point(i);
+    faces.push(point(j).sub(a).cross(point(k).sub(a)));
+    for (const vertex of [i, j, k]) {
+      const list = adjacent.get(vertex);
+      if (list) list.push(offset / 3);
+      else adjacent.set(vertex, [offset / 3]);
+    }
+  }
+  const out = new Float32Array(indices.length * 3);
+  for (let offset = 0; offset < indices.length; offset++) {
+    const face = Math.floor(offset / 3),
+      mask = masks[face],
+      vertex = indices[offset];
+    let normal: Vector3;
+    if (!mask) normal = faces[face].clone().normalize();
+    else {
+      let cache = normalCache.get(vertex);
+      if (!cache) {
+        cache = new Map();
+        normalCache.set(vertex, cache);
+      }
+      const previous = cache.get(mask);
+      if (previous) normal = previous;
+      else {
+        normal = new Vector3();
+        for (const other of adjacent.get(vertex)!)
+          if ((masks[other] & mask) !== 0) normal.add(faces[other]);
+        normal.normalize();
+        cache.set(mask, normal);
+      }
+    }
+    out[offset * 3] = normal.x;
+    out[offset * 3 + 1] = normal.y;
+    out[offset * 3 + 2] = normal.z;
+  }
+  return out;
+}
 /** Expands just the selected faces, bounding total attribute storage by the index count. */
-function faceGeometry(base: BufferGeometry, indices: Uint16Array) {
+function faceGeometry(
+  base: BufferGeometry,
+  indices: Uint16Array,
+  normals?: Float32Array,
+) {
   function expand(input: Float32Array, components: number) {
     const out = new Float32Array(indices.length * components);
     for (let i = 0; i < indices.length; i++)
@@ -54,7 +111,7 @@ function faceGeometry(base: BufferGeometry, indices: Uint16Array) {
   }
   return new BufferGeometry({
     positions: expand(base.positions, 3),
-    normals: expand(base.normals!, 3),
+    normals: normals ?? expand(base.normals!, 3),
     uvs: base.uvs && expand(base.uvs, 2),
   });
 }
@@ -91,7 +148,10 @@ export function instantiateTds(
         uvs: object.uvs,
       });
       geometries.push(base);
-      base.computeVertexNormals();
+      const corners =
+        object.smoothingGroups &&
+        smoothingNormals(object, object.smoothingGroups);
+      if (!corners) base.computeVertexNormals();
       for (const range of object.groups) {
         let material = materials.get(range.material);
         if (!material) {
@@ -99,12 +159,18 @@ export function instantiateTds(
           materials.set(range.material, material);
         }
         const single =
-          range.start === 0 && range.count === object.indices.length;
+          !corners &&
+          range.start === 0 &&
+          range.count === object.indices.length;
         const g = single
           ? base
           : faceGeometry(
               base,
               object.indices.subarray(range.start, range.start + range.count),
+              corners?.subarray(
+                range.start * 3,
+                (range.start + range.count) * 3,
+              ),
             );
         if (!single) geometries.push(g);
         const m = new Mesh(g, material);

@@ -86,3 +86,40 @@ it("applies opacity, additive blending and UV transforms from textured records",
   ).toThrow("image unavailable");
   instance.dispose();
 });
+
+it("keeps hard face normals and smooths overlapping bit masks across material ranges", () => {
+  const positions = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1]);
+  const record = {
+    name: "joined",
+    mode: "triangles" as const,
+    positions,
+    indices: new Uint16Array([0, 1, 2, 0, 2, 3]),
+    groups: [
+      { start: 0, count: 3, material: "a" },
+      { start: 3, count: 3, material: "b" },
+    ],
+  };
+  for (const [masks, expected] of [
+    [
+      [0, 0],
+      [0, 0, 1],
+    ],
+    [
+      [1, 2],
+      [0, 0, 1],
+    ],
+    [
+      [3, 1],
+      [Math.SQRT1_2, 0, Math.SQRT1_2],
+    ],
+  ] as const) {
+    const instance = instantiateTds({
+      masterScale: 1,
+      materials: [],
+      meshes: [{ ...record, smoothingGroups: new Uint32Array(masks) }],
+    });
+    const n = instance.meshes[0].geometry.normals!;
+    expected.forEach((x, i) => expect(n[i]).toBeCloseTo(x));
+    instance.dispose();
+  }
+});
