@@ -385,6 +385,7 @@ export function instantiateGltf(asset: GltfAsset): GltfInstance {
     materials.push(
       new StandardMaterial({
         textureTransforms: materialTextureTransforms(record),
+        vertexColors: true,
         baseColor: record.baseColor,
         metalness: record.metalness,
         ior: record.ior ?? 1.5,
@@ -423,6 +424,7 @@ export function instantiateGltf(asset: GltfAsset): GltfInstance {
       return materials[index];
     }
     defaultMaterial ??= new StandardMaterial({
+      vertexColors: true,
       baseColor: [1, 1, 1, 1],
       metalness: 1,
       roughness: 1,

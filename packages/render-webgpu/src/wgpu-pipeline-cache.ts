@@ -62,7 +62,7 @@ import {
   PARTICLE_SHADER_SOURCE,
   PARTICLE_VERTEX_BUFFER_LAYOUTS,
 } from "./wgpu-particles.js";
-import { CUTOUT_SHADER_SOURCE } from "./wgpu-cutout.js";
+import { cutoutVertexLayouts, cutoutShaderSource } from "./wgpu-cutout.js";
 import { SHADOW_SHADER_SOURCE } from "./wgpu-shadow.js";
 import { SPRITE_SHADER_SOURCE } from "./wgpu-sprite.js";
 import {
@@ -993,15 +993,13 @@ export class WgpuPipelineCache {
         : kind === "sprite"
           ? "sprite"
           : kind === "shadow"
-            ? map
-              ? "shadow|map"
-              : "shadow"
+            ? `shadow${map ? "|map" : ""}${vertexColors ? "|vc" : ""}`
             : kind === "particles"
               ? "particles"
               : kind === "effect"
                 ? `effect|${effect ?? "copy"}`
                 : kind === "lit" || kind === "standard"
-                  ? `${kind}${normals ? "|n" : ""}${map ? "|map" : ""}${kind === "standard" && metalRoughness ? "|mr" : ""}${shadow ? "|sh" : ""}${morph !== undefined ? `|mo:${morph}` : ""}${kind === "standard" ? `${surface.normal ? "|nm" : ""}${surface.occlusion ? "|oc" : ""}${surface.emissive ? "|em" : ""}${surface.uvTransform ? "|uv-transform" : ""}` : ""}${instanced ? "|ins" : ""}`
+                  ? `${kind}${vertexColors ? "|vc" : ""}${normals ? "|n" : ""}${map ? "|map" : ""}${kind === "standard" && metalRoughness ? "|mr" : ""}${shadow ? "|sh" : ""}${morph !== undefined ? `|mo:${morph}` : ""}${kind === "standard" ? `${surface.normal ? "|nm" : ""}${surface.occlusion ? "|oc" : ""}${surface.emissive ? "|em" : ""}${surface.uvTransform ? "|uv-transform" : ""}` : ""}${instanced ? "|ins" : ""}`
                   : `unlit${vertexColors ? "|vc" : ""}${map ? "|map" : ""}${morph === undefined ? "" : `|mo:${morph}`}`;
     const existing = this.#modules.get(key);
     if (existing !== undefined) {
@@ -1015,8 +1013,8 @@ export class WgpuPipelineCache {
           : kind === "sprite"
             ? SPRITE_SHADER_SOURCE
             : kind === "shadow"
-              ? map
-                ? CUTOUT_SHADER_SOURCE
+              ? map || vertexColors
+                ? cutoutShaderSource(map, vertexColors)
                 : SHADOW_SHADER_SOURCE
               : kind === "particles"
                 ? PARTICLE_SHADER_SOURCE
@@ -1033,6 +1031,7 @@ export class WgpuPipelineCache {
                           surface,
                           morph,
                           instanced,
+                          vertexColors,
                         )
                       : unlitShaderSource(vertexColors, map, morph),
     });
@@ -1061,9 +1060,7 @@ export class WgpuPipelineCache {
       return [];
     }
     if (descriptor.kind === "shadow") {
-      return descriptor.map
-        ? [POSITION_BUFFER_LAYOUT, UV_BUFFER_LAYOUT]
-        : [POSITION_BUFFER_LAYOUT];
+      return cutoutVertexLayouts(descriptor.map, descriptor.vertexColors);
     }
     if (descriptor.kind === "sprite") {
       return [POSITION_BUFFER_LAYOUT, UV_BUFFER_LAYOUT];
@@ -1087,6 +1084,7 @@ export class WgpuPipelineCache {
               descriptor.emissiveMap === true)),
         descriptor.morph,
         descriptor.instanced === true,
+        descriptor.vertexColors,
       );
     }
     const batch = descriptor.batch ?? null;

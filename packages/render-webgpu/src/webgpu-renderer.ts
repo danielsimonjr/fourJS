@@ -2264,7 +2264,11 @@ export class WebgpuRenderer implements Renderer {
           // descriptor, the key string and the map lookup.
           const request = this.#pipelineRequest;
           request.kind = item.kind;
-          request.vertexColors = false;
+          const vertexColors =
+            item.kind === "standard" &&
+            item.material.vertexColors &&
+            record.colorBuffer !== null;
+          request.vertexColors = vertexColors;
           request.map = useMap;
           request.blend =
             material.transparent === true
@@ -2400,6 +2404,7 @@ export class WebgpuRenderer implements Renderer {
             slot += 1;
             pass.setVertexBuffer(slot, record.uvBuffer);
           }
+          if (vertexColors) pass.setVertexBuffer(++slot, record.colorBuffer);
           if (morph !== undefined) {
             slot = setMorphVertexBuffers(pass, slot + 1, record, morph);
           }
@@ -4441,9 +4446,13 @@ export class WebgpuRenderer implements Renderer {
             ? 1
             : material.baseColor[3] * (material.opacity ?? 1);
         const map = material?.map;
+        const vertexColors =
+          cutoff !== null &&
+          material?.vertexColors === true &&
+          geometry.colorBuffer !== null;
         let maskGroup: GpuBindGroup | null = null;
         if (cutoff !== null) {
-          if (factor < cutoff) continue;
+          if (!vertexColors && factor < cutoff) continue;
           if (map != null && geometry.uvBuffer !== null) {
             maskGroup =
               this.#textures &&
@@ -4453,7 +4462,7 @@ export class WebgpuRenderer implements Renderer {
         }
         const pipeline = pipelines.acquire({
           kind: "shadow",
-          vertexColors: false,
+          vertexColors,
           map: maskGroup !== null,
           blend: "none",
           depthTest: true,
@@ -4470,7 +4479,7 @@ export class WebgpuRenderer implements Renderer {
           continue;
         }
         this.#writeBlock(block, tileMatrix, item.worldMatrix, 0, 0, 0, 0);
-        if (maskGroup !== null) {
+        if (maskGroup !== null || vertexColors) {
           const offset = block * UNIFORM_STRIDE_FLOATS + DRAW_NORMAL_OFFSET / 4;
           this.#uniformStaging[offset] = factor;
           this.#uniformStaging[offset + 1] = cutoff ?? 0;
@@ -4491,6 +4500,8 @@ export class WebgpuRenderer implements Renderer {
           pass.setBindGroup(1, maskGroup);
           pass.setVertexBuffer(1, geometry.uvBuffer);
         }
+        if (vertexColors)
+          pass.setVertexBuffer(maskGroup ? 2 : 1, geometry.colorBuffer);
         if (geometry.indexBuffer !== null && geometry.indexFormat !== null) {
           pass.setIndexBuffer(geometry.indexBuffer, geometry.indexFormat);
           pass.drawIndexed(geometry.count);

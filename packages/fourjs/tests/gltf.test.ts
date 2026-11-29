@@ -327,6 +327,7 @@ describe("instantiateGltf: materials and textures", () => {
     const instance = instantiateGltf(asset);
     const material = instance.materials[0];
     expect(material).toBeInstanceOf(StandardMaterial);
+    expect(material.vertexColors).toBe(true);
     expect([...material.baseColor]).toEqual([1, 0.5, 0.25, 0.5]);
     expect(material.metalness).toBe(0.75);
     expect(material.roughness).toBe(0.25);
