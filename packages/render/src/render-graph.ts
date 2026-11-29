@@ -480,9 +480,15 @@ function collectSampledTargets(root: Node, out: Set<RenderTarget>): void {
       "emissiveMap",
       "specularIntensityMap",
       "specularColorMap",
+      "transmissionMap",
+      "clearcoatMap",
+      "clearcoatRoughnessMap",
+      "clearcoatNormalMap",
       "normalMap",
       "occlusionMap",
     ] as const) {
+      if (item.kind === "standard" && item.material.unlit && key !== "map")
+        continue;
       const texture: unknown =
         key in material
           ? (material as unknown as Record<string, unknown>)[key]
@@ -1144,7 +1150,8 @@ export class RenderGraph {
           if (effect.kind === "graph" && effect.textures !== undefined) {
             const inputs = effect.textures;
             for (const name of Object.keys(inputs).sort()) {
-              sampled.add(inputs[name].renderTarget);
+              const input = inputs[name];
+              if (isRenderTargetTexture(input)) sampled.add(input.renderTarget);
             }
           }
         } else {

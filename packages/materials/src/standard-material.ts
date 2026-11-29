@@ -199,6 +199,8 @@ export interface StandardMaterialOptions extends MaterialOptions {
 
   /** Tangent-space normal XY scale; defaults to 1. */
   normalScale?: number;
+  /** Signed XY scale of the coat normal, defaulting to one. */
+  clearcoatNormalScale?: number;
 
   /** Ambient occlusion strength; nominally 0–1, defaults to 1. */
   occlusionStrength?: number;
@@ -223,6 +225,23 @@ export interface StandardMaterialOptions extends MaterialOptions {
   specularIntensityMap?: MaterialTexture | null;
   /** Multiplies the dielectric tint with sampled linear RGB. */
   specularColorMap?: MaterialTexture | null;
+  /** Linear RGB tint of the fabric sheen layer. Black disables sheen. */
+  sheenColor?: readonly [number, number, number];
+  sheenRoughness?: number;
+  sheenColorMap?: MaterialTexture | null;
+  sheenRoughnessMap?: MaterialTexture | null;
+  /** Fraction of dielectric light transmitted through the surface. */
+  transmission?: number;
+  /** Optical path length through the surface in local scene units. */
+  thickness?: number;
+  /** Linear red-channel multiplier for transmission. */
+  transmissionMap?: MaterialTexture | null;
+  /** Linear red-channel multiplier for coat strength. */
+  clearcoatMap?: MaterialTexture | null;
+  /** Linear green-channel multiplier for coat roughness. */
+  clearcoatRoughnessMap?: MaterialTexture | null;
+  /** Independent linear tangent-space normal for the coat. */
+  clearcoatNormalMap?: MaterialTexture | null;
   /** Strength of the dielectric clearcoat layer, from zero to one. */
   clearcoat?: number;
   /** Perceptual roughness of the clearcoat reflection, from zero to one. */
@@ -305,6 +324,12 @@ function tintComponent(value: number): number {
 }
 
 /** Validates bounded physical material factors. */
+function validThickness(value: number): number {
+  if (!Number.isFinite(value) || value < 0)
+    throw new RangeError("Thickness must be finite and nonnegative.");
+  return value;
+}
+
 function physicalFactor(value: number): number {
   if (!Number.isFinite(value) || value < 0 || value > 1)
     throw new RangeError("Physical material factors must be in [0,1].");
@@ -405,11 +430,19 @@ export class StandardMaterial extends Material {
   #unlit: boolean;
   #alphaCutoff: number | null;
   #normalScale: number;
+  #clearcoatNormalScale: number;
   #occlusionStrength: number;
 
   #metalness: number;
 
   #roughness: number;
+  readonly sheenColor: ColorRGB;
+  #sheenRoughness: number;
+  #sheenColorMap: MaterialTexture | null;
+  #sheenRoughnessMap: MaterialTexture | null;
+  #transmission: number;
+  #thickness: number;
+  #transmissionMap: MaterialTexture | null;
   #clearcoat: number;
   #clearcoatRoughness: number;
   #ior: number;
@@ -418,6 +451,9 @@ export class StandardMaterial extends Material {
   readonly specularColor: ColorRGB;
   #specularIntensityMap: MaterialTexture | null;
   #specularColorMap: MaterialTexture | null;
+  #clearcoatMap: MaterialTexture | null;
+  #clearcoatRoughnessMap: MaterialTexture | null;
+  #clearcoatNormalMap: MaterialTexture | null;
 
   constructor(options: StandardMaterialOptions = {}) {
     super(ID_PREFIX, options);
@@ -452,12 +488,28 @@ export class StandardMaterial extends Material {
       "normalScale",
       options.normalScale ?? 1,
     );
+    this.#clearcoatNormalScale = requireFiniteScalar(
+      "clearcoatNormalScale",
+      options.clearcoatNormalScale ?? 1,
+    );
     this.#occlusionStrength = requireFiniteScalar(
       "occlusionStrength",
       options.occlusionStrength ?? 1,
     );
     this.#metalness = requireFiniteScalar("metalness", options.metalness ?? 0);
     this.#roughness = requireFiniteScalar("roughness", options.roughness ?? 1);
+    const sheen = options.sheenColor ?? [0, 0, 0];
+    this.sheenColor = [
+      physicalFactor(sheen[0]),
+      physicalFactor(sheen[1]),
+      physicalFactor(sheen[2]),
+    ];
+    this.#sheenRoughness = physicalFactor(options.sheenRoughness ?? 0);
+    this.#sheenColorMap = options.sheenColorMap ?? null;
+    this.#sheenRoughnessMap = options.sheenRoughnessMap ?? null;
+    this.#transmission = physicalFactor(options.transmission ?? 0);
+    this.#thickness = validThickness(options.thickness ?? 0);
+    this.#transmissionMap = options.transmissionMap ?? null;
     this.#clearcoat = physicalFactor(options.clearcoat ?? 0);
     this.#clearcoatRoughness = physicalFactor(options.clearcoatRoughness ?? 0);
     this.#ior = validIor(options.ior ?? 1.5);
@@ -470,6 +522,9 @@ export class StandardMaterial extends Material {
     ];
     this.#specularIntensityMap = options.specularIntensityMap ?? null;
     this.#specularColorMap = options.specularColorMap ?? null;
+    this.#clearcoatMap = options.clearcoatMap ?? null;
+    this.#clearcoatRoughnessMap = options.clearcoatRoughnessMap ?? null;
+    this.#clearcoatNormalMap = options.clearcoatNormalMap ?? null;
   }
 
   /** Packed affine rows for the renderer, or null for identity. Treat this storage as read-only. */
@@ -609,6 +664,63 @@ export class StandardMaterial extends Material {
     this.markDirty();
   }
 
+  /** Sets the linear RGB tint of the sheen layer. */
+  setSheenColor(r: number, g: number, b: number): this {
+    const color: ColorRGB = [
+      physicalFactor(r),
+      physicalFactor(g),
+      physicalFactor(b),
+    ];
+    this.sheenColor.splice(0, 3, ...color);
+    this.markDirty();
+    return this;
+  }
+  get sheenRoughness(): number {
+    return this.#sheenRoughness;
+  }
+  set sheenRoughness(value: number) {
+    this.#sheenRoughness = physicalFactor(value);
+    this.markDirty();
+  }
+  get sheenColorMap(): MaterialTexture | null {
+    return this.#sheenColorMap;
+  }
+  set sheenColorMap(value: MaterialTexture | null) {
+    this.#sheenColorMap = value;
+    this.markDirty();
+  }
+  get sheenRoughnessMap(): MaterialTexture | null {
+    return this.#sheenRoughnessMap;
+  }
+  set sheenRoughnessMap(value: MaterialTexture | null) {
+    this.#sheenRoughnessMap = value;
+    this.markDirty();
+  }
+  /** Fraction of the dielectric substrate lit by the scene behind it. */
+  get transmission(): number {
+    return this.#transmission;
+  }
+  set transmission(value: number) {
+    this.#transmission = physicalFactor(value);
+    this.markDirty();
+  }
+  /** Optical path length in local units, with zero for thin sheets. */
+  get thickness(): number {
+    return this.#thickness;
+  }
+  set thickness(value: number) {
+    this.#thickness = validThickness(value);
+    this.markDirty();
+  }
+  /** Linear red-channel transmission weight. */
+  get transmissionMap(): MaterialTexture | null {
+    return this.#transmissionMap;
+  }
+  set transmissionMap(value: MaterialTexture | null) {
+    this.#transmissionMap = value;
+    this.markDirty();
+  }
+
   /** Dielectric top-layer coverage, zero for the ordinary metallic-roughness model. */
   get clearcoat(): number {
     return this.#clearcoat;
@@ -650,6 +762,30 @@ export class StandardMaterial extends Material {
     this.#specularColorMap = value;
     this.markDirty();
   }
+  /** Linear red-channel multiplier for coat strength. */
+  get clearcoatMap(): MaterialTexture | null {
+    return this.#clearcoatMap;
+  }
+  set clearcoatMap(value: MaterialTexture | null) {
+    this.#clearcoatMap = value;
+    this.markDirty();
+  }
+  /** Linear green-channel multiplier for coat roughness. */
+  get clearcoatRoughnessMap(): MaterialTexture | null {
+    return this.#clearcoatRoughnessMap;
+  }
+  set clearcoatRoughnessMap(value: MaterialTexture | null) {
+    this.#clearcoatRoughnessMap = value;
+    this.markDirty();
+  }
+  /** Independent linear tangent-space normal for the coat. */
+  get clearcoatNormalMap(): MaterialTexture | null {
+    return this.#clearcoatNormalMap;
+  }
+  set clearcoatNormalMap(value: MaterialTexture | null) {
+    this.#clearcoatNormalMap = value;
+    this.markDirty();
+  }
   /** Replaces the linear RGB dielectric tint. */
   setSpecularColor(r: number, g: number, b: number): this {
     const red = tintComponent(r),
@@ -685,6 +821,18 @@ export class StandardMaterial extends Material {
 
   set normalScale(value: number) {
     this.#normalScale = requireFiniteScalar("normalScale", value);
+    this.markDirty();
+  }
+  /** Signed XY scale of the coat normal, defaulting to one. */
+  get clearcoatNormalScale(): number {
+    return this.#clearcoatNormalScale;
+  }
+
+  set clearcoatNormalScale(value: number) {
+    this.#clearcoatNormalScale = requireFiniteScalar(
+      "clearcoatNormalScale",
+      value,
+    );
     this.markDirty();
   }
 

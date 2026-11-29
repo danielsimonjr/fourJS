@@ -1,11 +1,17 @@
 import { probeWideLines } from "./wide-line-page.js";
 import { probeFxaa } from "./fxaa-page.js";
 import { probeSpecular } from "./specular-page.js";
+import { probeTransmission } from "./transmission-page.js";
+import { probeSheen } from "./sheen-page.js";
 import { probeClearcoat } from "./clearcoat-page.js";
 import { probeSkinnedGltf } from "./skinned-gltf-page.js";
 import { probeAlphaCutoff } from "./alpha-cutoff-page.js";
 import { probeXrFramebuffer } from "./webxr-page.js";
-import { probeHdrOutput, probeBloom } from "./hdr-output-page.js";
+import {
+  probeHdrOutput,
+  probeBloom,
+  probeColorLut,
+} from "./hdr-output-page.js";
 import { probePointLists } from "./point-list-page.js";
 import { probeStereoCamera } from "./stereo-camera-page.js";
 import { planeGeometry } from "@fourjs/geometry";
@@ -31,12 +37,15 @@ declare global {
   interface Window {
     fourFxaaProbe?: typeof probeFxaa;
     fourSpecularProbe?: typeof probeSpecular;
+    fourSheenProbe?: typeof probeSheen;
+    fourTransmissionProbe?: typeof probeTransmission;
     fourClearcoatProbe?: typeof probeClearcoat;
     fourSkinnedGltfProbe?: typeof probeSkinnedGltf;
     fourAlphaCutoffProbe?: typeof probeAlphaCutoff;
     fourXrFramebufferProbe?: typeof probeXrFramebuffer;
     fourWideLinesProbe?: typeof probeWideLines;
     fourHdrOutputProbe?: typeof probeHdrOutput;
+    fourColorLutProbe?: typeof probeColorLut;
     fourBloomProbe?: typeof probeBloom;
     fourPointListProbe?: typeof probePointLists;
     fourUnlitBlendProbe?: typeof probeUnlitBlend;
@@ -47,12 +56,15 @@ declare global {
 }
 window.fourFxaaProbe = probeFxaa;
 window.fourSpecularProbe = probeSpecular;
+window.fourSheenProbe = probeSheen;
+window.fourTransmissionProbe = probeTransmission;
 window.fourClearcoatProbe = probeClearcoat;
 window.fourSkinnedGltfProbe = probeSkinnedGltf;
 window.fourAlphaCutoffProbe = probeAlphaCutoff;
 window.fourXrFramebufferProbe = probeXrFramebuffer;
 window.fourWideLinesProbe = probeWideLines;
 window.fourHdrOutputProbe = probeHdrOutput;
+window.fourColorLutProbe = probeColorLut;
 window.fourBloomProbe = probeBloom;
 window.fourPointListProbe = probePointLists;
 window.fourReadbackProbe = async (backend) => {

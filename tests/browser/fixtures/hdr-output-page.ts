@@ -1,6 +1,8 @@
+import { createCubeLutLoader, createImageLutLoader } from "@fourjs/assets";
 import { planeGeometry } from "@fourjs/geometry";
 import { UnlitMaterial } from "@fourjs/materials";
 import {
+  ColorLutEffect,
   createBloomPasses,
   Mesh,
   RenderTarget,
@@ -185,6 +187,100 @@ export async function probeBloom(backend: "webgl" | "webgpu") {
     geom.dispose();
     mat.dispose();
     for (const rt of [source, horizontal, vertical, target]) rt.dispose();
+    renderer.dispose();
+  }
+}
+
+/** Samples a loaded .cube table using non-unit input domains, HDR output, and preserved source alpha. */
+export async function probeColorLut(backend: "webgl" | "webgpu") {
+  registerNodeMaterialPipeline();
+  registerWebgpuNodeMaterialPipeline();
+  registerEffectPipeline();
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 4;
+  const renderer =
+    backend === "webgpu" ? new WebgpuRenderer() : new WebglRenderer();
+  await renderer.initialize({ canvas });
+  const source = new RenderTarget({
+      width: 4,
+      height: 4,
+      format: "rgba16float",
+    }),
+    target = new RenderTarget({ width: 4, height: 4, format: "rgba16float" });
+  const rows = ["LUT_3D_SIZE 2", "DOMAIN_MIN -1 0 1", "DOMAIN_MAX 1 2 3"];
+  for (let z = 0; z < 2; z++)
+    for (let y = 0; y < 2; y++)
+      for (let x = 0; x < 2; x++) rows.push(`${z * 4} ${x} ${y}`);
+  const lut = await createCubeLutLoader().load(
+    new Response(rows.join("\n")),
+    "grade.cube",
+  );
+  const grade = new ColorLutEffect(lut);
+  const pixels = new Uint8Array(3 ** 3 * 4);
+  for (let z = 0; z < 3; z++)
+    for (let y = 0; y < 3; y++)
+      for (let x = 0; x < 3; x++)
+        pixels.set(
+          [
+            Math.round(y * 127.5),
+            Math.round(z * 127.5),
+            Math.round(x * 127.5),
+            0,
+          ],
+          4 * ((z * 3 + y) * 3 + x),
+        );
+  const strip = await createImageLutLoader({
+    decode: () => ({ width: 3, height: 9, data: pixels }),
+  }).load(new Response(pixels), "strip.png");
+  const image = new ColorLutEffect(strip);
+  try {
+    const scene = new Scene(),
+      camera = new OrthographicCamera({
+        left: -1,
+        right: 1,
+        bottom: -1,
+        top: 1,
+        near: 0.1,
+        far: 10,
+      });
+    scene.add(camera);
+    resolveWorldTransforms(scene);
+    const paint = (values: [number, number, number, number]) =>
+      renderer.render(
+        scene,
+        [{ ...createFullscreenViewport(camera), clearColor: values }],
+        undefined,
+        source,
+      );
+    async function draw(effect: typeof grade | { kind: "copy" }) {
+      renderer.renderEffect({
+        kind: "effect",
+        source: source.colorTexture,
+        target,
+        effect,
+      });
+      return Array.from(
+        new Float32Array(await renderer.readPixels(target)).slice(0, 4),
+      );
+    }
+    paint([0.5, 0.5, 2.5, 0.375]);
+    const full = await draw(grade);
+    grade.intensity = 0.25;
+    const partial = await draw(grade);
+    grade.intensity = 0;
+    const reset = await draw(grade);
+    const copy = await draw({ kind: "copy" });
+    paint([2, -0.5, 4, 0.125]);
+    grade.intensity = 1;
+    const clamped = await draw(grade);
+    paint([0.25, 0.75, 1, 0.25]);
+    const gradedImage = await draw(image);
+    return { full, partial, reset, copy, clamped, gradedImage };
+  } finally {
+    image.dispose();
+    grade.dispose();
+    target.dispose();
+    source.dispose();
     renderer.dispose();
   }
 }

@@ -25,7 +25,13 @@ export interface GlbSurface {
       | "normalTexture"
       | "occlusionTexture"
       | "specularTexture"
-      | "specularColorTexture",
+      | "specularColorTexture"
+      | "sheenColorTexture"
+      | "sheenRoughnessTexture"
+      | "transmissionTexture"
+      | "clearcoatTexture"
+      | "clearcoatRoughnessTexture"
+      | "clearcoatNormalTexture",
       {
         readonly image: { width: number; height: number; data: Uint8Array };
         readonly sampler: {
@@ -53,6 +59,9 @@ export interface GlbSurface {
   /** Dielectric reflection weight and linear tint of a standard material. */
   readonly specularIntensity?: number;
   readonly specularColor?: readonly [number, number, number];
+  readonly sheenColor?: readonly [number, number, number];
+  readonly sheenRoughness?: number;
+  readonly transmission?: number;
   readonly clearcoat?: number;
   readonly clearcoatRoughness?: number;
   readonly transparent: boolean;
@@ -499,12 +508,14 @@ export function exportMeshHierarchyGlb(
     }
     const specularFactor = s.specularIntensity ?? 1;
     const specularColorFactor = s.specularColor ?? [1, 1, 1];
+    const transmissionFactor = s.transmission ?? 0;
     const clearcoatFactor = s.clearcoat ?? 0;
     const clearcoatRoughnessFactor = s.clearcoatRoughness ?? 0;
     if (
       ![
         s.metalness,
         s.roughness,
+        transmissionFactor,
         clearcoatFactor,
         clearcoatRoughnessFactor,
         specularFactor,
@@ -517,6 +528,31 @@ export function exportMeshHierarchyGlb(
       throw new RangeError("Material factors exceed glTF limits.");
     const strength = Math.max(1, ...s.emissive);
     const extensions: Record<string, Record<string, unknown>> = {};
+    const sheenColorFactor = s.sheenColor ?? [0, 0, 0];
+    const sheenRoughnessFactor = s.sheenRoughness ?? 0;
+    if (
+      [...sheenColorFactor, sheenRoughnessFactor].some(
+        (v) => !Number.isFinite(v) || v < 0 || v > 1,
+      )
+    )
+      throw new RangeError("Sheen factors must be in [0,1].");
+    if (
+      sheenColorFactor.some((v) => v !== 0) ||
+      sheenRoughnessFactor ||
+      s.textures?.sheenColorTexture ||
+      s.textures?.sheenRoughnessTexture
+    )
+      extensions["KHR_materials_sheen"] = {
+        sheenColorFactor,
+        sheenRoughnessFactor,
+        sheenColorTexture: textureInfo(s.textures?.sheenColorTexture),
+        sheenRoughnessTexture: textureInfo(s.textures?.sheenRoughnessTexture),
+      };
+    if (transmissionFactor || s.textures?.transmissionTexture)
+      extensions["KHR_materials_transmission"] = {
+        transmissionFactor,
+        transmissionTexture: textureInfo(s.textures?.transmissionTexture),
+      };
     if (strength > 1)
       extensions["KHR_materials_emissive_strength"] = {
         emissiveStrength: strength,
@@ -534,10 +570,21 @@ export function exportMeshHierarchyGlb(
         specularTexture: textureInfo(s.textures?.specularTexture),
         specularColorTexture: textureInfo(s.textures?.specularColorTexture),
       };
-    if (clearcoatFactor || clearcoatRoughnessFactor)
+    if (
+      clearcoatFactor ||
+      clearcoatRoughnessFactor ||
+      s.textures?.clearcoatTexture ||
+      s.textures?.clearcoatRoughnessTexture ||
+      s.textures?.clearcoatNormalTexture
+    )
       extensions["KHR_materials_clearcoat"] = {
         clearcoatFactor,
         clearcoatRoughnessFactor,
+        clearcoatTexture: textureInfo(s.textures?.clearcoatTexture),
+        clearcoatRoughnessTexture: textureInfo(
+          s.textures?.clearcoatRoughnessTexture,
+        ),
+        clearcoatNormalTexture: textureInfo(s.textures?.clearcoatNormalTexture),
       };
     for (const key of Object.keys(extensions)) extensionsUsed.add(key);
     return {
