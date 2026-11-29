@@ -140,6 +140,24 @@ export function registerGpuReadbackTest(): void {
     near(r.thin, [128, 128, 128]);
     near(r.clear, [255, 255, 255]);
   });
+  test("matcap follows the view basis, inverse-transpose surface normals and authored texture color spaces", async ({
+    page,
+  }, info) => {
+    const r = await page.evaluate(
+      (b) => window.fourMatcapProbe!(b as "webgl" | "webgpu"),
+      info.project.name === "webgpu" ? "webgpu" : "webgl",
+    );
+    expect(r.angled[0]).toBeGreaterThan(220);
+    expect(r.angled[1]).toBeCloseTo(128, -1);
+    expect(r.angled.slice(2)).toEqual([128, 255]);
+    expect(r.rolled[0]).toBeCloseTo(128, -1);
+    expect(r.rolled[1]).toBeLessThan(35);
+    expect(r.scaled[0]).toBeGreaterThan(150);
+    expect(r.scaled[0]).toBeLessThan(185);
+    expect(r.right[0]).toBeGreaterThan(r.left[0] + 30);
+    expect(r.orthoLeft).toEqual(r.orthoRight);
+    expect(r.tinted.slice(0, 3)).toEqual([28, 28, 28]);
+  });
   test("physical transmission refracts the opaque scene with a red map and wavelength-dependent dispersion", async ({
     page,
   }, info) => {
