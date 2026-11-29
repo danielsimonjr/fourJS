@@ -25,7 +25,10 @@ export interface GlbSurface {
       | "normalTexture"
       | "occlusionTexture"
       | "specularTexture"
-      | "specularColorTexture",
+      | "specularColorTexture"
+      | "clearcoatTexture"
+      | "clearcoatRoughnessTexture"
+      | "clearcoatNormalTexture",
       {
         readonly image: { width: number; height: number; data: Uint8Array };
         readonly sampler: {
@@ -534,10 +537,21 @@ export function exportMeshHierarchyGlb(
         specularTexture: textureInfo(s.textures?.specularTexture),
         specularColorTexture: textureInfo(s.textures?.specularColorTexture),
       };
-    if (clearcoatFactor || clearcoatRoughnessFactor)
+    if (
+      clearcoatFactor ||
+      clearcoatRoughnessFactor ||
+      s.textures?.clearcoatTexture ||
+      s.textures?.clearcoatRoughnessTexture ||
+      s.textures?.clearcoatNormalTexture
+    )
       extensions["KHR_materials_clearcoat"] = {
         clearcoatFactor,
         clearcoatRoughnessFactor,
+        clearcoatTexture: textureInfo(s.textures?.clearcoatTexture),
+        clearcoatRoughnessTexture: textureInfo(
+          s.textures?.clearcoatRoughnessTexture,
+        ),
+        clearcoatNormalTexture: textureInfo(s.textures?.clearcoatNormalTexture),
       };
     for (const key of Object.keys(extensions)) extensionsUsed.add(key);
     return {
