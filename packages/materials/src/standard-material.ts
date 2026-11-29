@@ -736,6 +736,7 @@ export class StandardMaterial extends Material {
     this.markDirty();
     return this;
   }
+  /** Thin-film interference strength in [0, 1]. Zero disables the film. */
   get iridescence(): number {
     return this.#iridescence;
   }
@@ -743,6 +744,7 @@ export class StandardMaterial extends Material {
     this.#iridescence = physicalFactor(value);
     this.markDirty();
   }
+  /** Refractive index of the thin film, at least one. */
   get iridescenceIOR(): number {
     return this.#iridescenceIOR;
   }
@@ -750,6 +752,7 @@ export class StandardMaterial extends Material {
     this.#iridescenceIOR = filmIor(value);
     this.markDirty();
   }
+  /** Minimum and maximum film thickness in nanometres. */
   get iridescenceThicknessRange(): readonly [number, number] {
     return this.#iridescenceThicknessRange;
   }
@@ -757,6 +760,7 @@ export class StandardMaterial extends Material {
     this.#iridescenceThicknessRange = filmThickness(value);
     this.markDirty();
   }
+  /** Linear red-channel strength texture. */
   get iridescenceMap(): MaterialTexture | null {
     return this.#iridescenceMap;
   }
@@ -764,6 +768,7 @@ export class StandardMaterial extends Material {
     this.#iridescenceMap = value;
     this.markDirty();
   }
+  /** Linear green-channel thickness texture. */
   get iridescenceThicknessMap(): MaterialTexture | null {
     return this.#iridescenceThicknessMap;
   }

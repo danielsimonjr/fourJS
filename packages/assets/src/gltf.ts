@@ -344,10 +344,15 @@ export interface GltfMaterialRecord {
   readonly ior?: number;
   /** Weight and linear tint from KHR_materials_specular. */
   readonly specularIntensity?: number;
+  /** Thin-film interference strength in [0, 1]. Zero disables the film. */
   readonly iridescence?: number;
+  /** Refractive index of the thin film, at least one. */
   readonly iridescenceIOR?: number;
+  /** Minimum and maximum film thickness in nanometres. */
   readonly iridescenceThicknessRange?: readonly [number, number];
+  /** Linear red-channel strength texture. */
   readonly iridescenceTexture?: number | null;
+  /** Linear green-channel thickness texture. */
   readonly iridescenceThicknessTexture?: number | null;
   readonly sheenColor?: readonly [number, number, number];
   readonly sheenRoughness?: number;
