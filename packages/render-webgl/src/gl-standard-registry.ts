@@ -48,6 +48,7 @@ export interface StandardPipeline {
     opacity?: number,
     alphaCutoff?: number | null,
     vertexColors?: boolean,
+    unlitMode?: number,
   ): void;
   /** Uploads metalness, roughness and the emissive term. */
   setSurface(
@@ -57,6 +58,7 @@ export interface StandardPipeline {
     dielectricReflectance?: number,
     clearcoat?: number,
     clearcoatRoughness?: number,
+    clearcoatNormalScale?: number,
   ): void;
   /** Selects dielectric strength, tint and authored texture flags. */
   setSpecular?(

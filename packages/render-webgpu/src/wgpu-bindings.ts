@@ -223,6 +223,9 @@ export const SURFACE_SPECULAR_COLOR_BINDING = 6;
 export const SURFACE_SPECULAR_INTENSITY_SAMPLER = 7;
 /** Binding for the specular color sampler. */
 export const SURFACE_SPECULAR_COLOR_SAMPLER = 8;
+/** Start of three texture bindings, followed by their per-slot samplers. */
+export const SURFACE_COAT_BINDING = 9;
+export const SURFACE_COAT_SAMPLER = 12;
 
 /**
  * The standard family's surface bind-group layout: the metallic-roughness
@@ -254,9 +257,11 @@ export function createSurfaceBindGroupLayout(
       tex(SURFACE_EMISSIVE_BINDING),
       tex(SURFACE_SPECULAR_INTENSITY_BINDING),
       tex(SURFACE_SPECULAR_COLOR_BINDING),
+      ...[0, 1, 2].map((i) => tex(SURFACE_COAT_BINDING + i)),
       ...[
         SURFACE_SPECULAR_INTENSITY_SAMPLER,
         SURFACE_SPECULAR_COLOR_SAMPLER,
+        ...[0, 1, 2].map((i) => SURFACE_COAT_SAMPLER + i),
       ].map((binding) => ({
         binding,
         visibility: GPU_SHADER_STAGE.FRAGMENT,

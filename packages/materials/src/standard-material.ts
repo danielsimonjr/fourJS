@@ -188,6 +188,8 @@ export interface StandardMaterialOptions extends MaterialOptions {
 
   /** Multiply base RGBA by the geometry colour stream when present. Defaults to false. */
   vertexColors?: boolean;
+  /** Render base texture × vertex color × base color without lighting or emission. */
+  unlit?: boolean;
 
   /** Linear tangent-space normal texture (WebGL); defaults to null. */
   normalMap?: MaterialTexture | null;
@@ -197,6 +199,8 @@ export interface StandardMaterialOptions extends MaterialOptions {
 
   /** Tangent-space normal XY scale; defaults to 1. */
   normalScale?: number;
+  /** Signed XY scale of the coat normal, defaulting to one. */
+  clearcoatNormalScale?: number;
 
   /** Ambient occlusion strength; nominally 0–1, defaults to 1. */
   occlusionStrength?: number;
@@ -221,6 +225,12 @@ export interface StandardMaterialOptions extends MaterialOptions {
   specularIntensityMap?: MaterialTexture | null;
   /** Multiplies the dielectric tint with sampled linear RGB. */
   specularColorMap?: MaterialTexture | null;
+  /** Linear red-channel multiplier for coat strength. */
+  clearcoatMap?: MaterialTexture | null;
+  /** Linear green-channel multiplier for coat roughness. */
+  clearcoatRoughnessMap?: MaterialTexture | null;
+  /** Independent linear tangent-space normal for the coat. */
+  clearcoatNormalMap?: MaterialTexture | null;
   /** Strength of the dielectric clearcoat layer, from zero to one. */
   clearcoat?: number;
   /** Perceptual roughness of the clearcoat reflection, from zero to one. */
@@ -400,8 +410,10 @@ export class StandardMaterial extends Material {
 
   #occlusionMap: MaterialTexture | null;
   #vertexColors: boolean;
+  #unlit: boolean;
   #alphaCutoff: number | null;
   #normalScale: number;
+  #clearcoatNormalScale: number;
   #occlusionStrength: number;
 
   #metalness: number;
@@ -415,6 +427,9 @@ export class StandardMaterial extends Material {
   readonly specularColor: ColorRGB;
   #specularIntensityMap: MaterialTexture | null;
   #specularColorMap: MaterialTexture | null;
+  #clearcoatMap: MaterialTexture | null;
+  #clearcoatRoughnessMap: MaterialTexture | null;
+  #clearcoatNormalMap: MaterialTexture | null;
 
   constructor(options: StandardMaterialOptions = {}) {
     super(ID_PREFIX, options);
@@ -441,12 +456,17 @@ export class StandardMaterial extends Material {
     this.#metalRoughnessMap = options.metalRoughnessMap ?? null;
     this.#emissiveMap = options.emissiveMap ?? null;
     this.#vertexColors = options.vertexColors ?? false;
+    this.#unlit = options.unlit ?? false;
     this.#alphaCutoff = checkedAlphaCutoff(options.alphaCutoff ?? null);
     this.#normalMap = options.normalMap ?? null;
     this.#occlusionMap = options.occlusionMap ?? null;
     this.#normalScale = requireFiniteScalar(
       "normalScale",
       options.normalScale ?? 1,
+    );
+    this.#clearcoatNormalScale = requireFiniteScalar(
+      "clearcoatNormalScale",
+      options.clearcoatNormalScale ?? 1,
     );
     this.#occlusionStrength = requireFiniteScalar(
       "occlusionStrength",
@@ -466,6 +486,9 @@ export class StandardMaterial extends Material {
     ];
     this.#specularIntensityMap = options.specularIntensityMap ?? null;
     this.#specularColorMap = options.specularColorMap ?? null;
+    this.#clearcoatMap = options.clearcoatMap ?? null;
+    this.#clearcoatRoughnessMap = options.clearcoatRoughnessMap ?? null;
+    this.#clearcoatNormalMap = options.clearcoatNormalMap ?? null;
   }
 
   /** Packed affine rows for the renderer, or null for identity. Treat this storage as read-only. */
@@ -576,6 +599,15 @@ export class StandardMaterial extends Material {
     this.markDirty();
   }
 
+  /** Whether the surface uses only its base RGBA and coverage. */
+  get unlit(): boolean {
+    return this.#unlit;
+  }
+  set unlit(value: boolean) {
+    this.#unlit = value;
+    this.markDirty();
+  }
+
   /** Whether an authored vertex colour stream modulates base RGBA. */
   get vertexColors(): boolean {
     return this.#vertexColors;
@@ -637,6 +669,30 @@ export class StandardMaterial extends Material {
     this.#specularColorMap = value;
     this.markDirty();
   }
+  /** Linear red-channel multiplier for coat strength. */
+  get clearcoatMap(): MaterialTexture | null {
+    return this.#clearcoatMap;
+  }
+  set clearcoatMap(value: MaterialTexture | null) {
+    this.#clearcoatMap = value;
+    this.markDirty();
+  }
+  /** Linear green-channel multiplier for coat roughness. */
+  get clearcoatRoughnessMap(): MaterialTexture | null {
+    return this.#clearcoatRoughnessMap;
+  }
+  set clearcoatRoughnessMap(value: MaterialTexture | null) {
+    this.#clearcoatRoughnessMap = value;
+    this.markDirty();
+  }
+  /** Independent linear tangent-space normal for the coat. */
+  get clearcoatNormalMap(): MaterialTexture | null {
+    return this.#clearcoatNormalMap;
+  }
+  set clearcoatNormalMap(value: MaterialTexture | null) {
+    this.#clearcoatNormalMap = value;
+    this.markDirty();
+  }
   /** Replaces the linear RGB dielectric tint. */
   setSpecularColor(r: number, g: number, b: number): this {
     const red = tintComponent(r),
@@ -672,6 +728,18 @@ export class StandardMaterial extends Material {
 
   set normalScale(value: number) {
     this.#normalScale = requireFiniteScalar("normalScale", value);
+    this.markDirty();
+  }
+  /** Signed XY scale of the coat normal, defaulting to one. */
+  get clearcoatNormalScale(): number {
+    return this.#clearcoatNormalScale;
+  }
+
+  set clearcoatNormalScale(value: number) {
+    this.#clearcoatNormalScale = requireFiniteScalar(
+      "clearcoatNormalScale",
+      value,
+    );
     this.markDirty();
   }
 

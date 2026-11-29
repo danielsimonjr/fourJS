@@ -2330,6 +2330,7 @@ class TestStandardMaterial {
   specularColor?: [number, number, number];
   specularIntensityMap?: TestTexture | null;
   specularColorMap?: TestTexture | null;
+  unlit?: boolean;
   vertexColors?: boolean;
   alphaCutoff?: number | null;
   readonly kind: string = "standard";
@@ -2653,6 +2654,25 @@ describe("WebgpuRenderer shading (§68, §59, WP-R1.5)", () => {
     harness.renderer.render(root, [view]);
     expect(moduleLabels(harness.gpu)).toContain("fourJS:standard|n");
     cube.dispose();
+  });
+
+  it("packs unlit coverage modes independently of lighting factors", () => {
+    const root = createRoot(),
+      material = new TestStandardMaterial([1, 1, 1, 0.5]);
+    root.add(new Renderable(litTriangle().asGeometry, material.asMaterial));
+    material.unlit = true;
+    const offset = UNIFORM_STRIDE_BYTES / 4 + DRAW_NORMAL_OFFSET / 4 + 11;
+    for (const [transparent, cutoff, expected] of [
+      [false, null, 2],
+      [true, null, 3],
+      [false, 0.4, 4],
+    ] as const) {
+      material.transparent = transparent;
+      material.alphaCutoff = cutoff;
+      harness.gpu.reset();
+      harness.renderer.render(root, [createView()]);
+      expect(drawUniformUpload(harness.gpu)[offset]).toBe(expected);
+    }
   });
 
   it("draws a standard item through the widened block and its own group 0", () => {
@@ -4889,13 +4909,13 @@ describe("WebgpuRenderer standard surface maps (WP-W4.2)", () => {
     ).toHaveLength(1);
   });
 
-  it("builds the mixed-coordinate variant for all seven slot selectors and restores primary-only draws", () => {
+  it("builds the mixed-coordinate variant for all ten slot selectors and restores primary-only draws", () => {
     const geometry = uvTriangle();
     geometry.uvs1 = new Float32Array(6);
     const material = new TestStandardMaterial();
     material.map = new TestTexture();
-    material.textureTransformRows = new Float32Array(56);
-    for (const index of [3, 11, 19, 27, 35, 43, 51]) {
+    material.textureTransformRows = new Float32Array(80);
+    for (const index of [3, 11, 19, 27, 35, 43, 51, 59, 67, 75]) {
       material.textureTransformRows.fill(0);
       material.textureTransformRows[index] = 1;
       draw(material, geometry);
@@ -4929,7 +4949,7 @@ describe("WebgpuRenderer standard surface maps (WP-W4.2)", () => {
     ).toBe(true);
     const words = drawUniformUpload(harness.gpu);
     const end = words.indexOf(0.375);
-    expect(end % (UNIFORM_STRIDE_BYTES / 4)).toBe(59);
+    expect(end % (UNIFORM_STRIDE_BYTES / 4)).toBe(19);
     expect(words.slice(end - 3, end + 1)).toEqual([2, 0.25, 0.5, 0.375]);
   });
   it("binds the surface group at group 2 for a normal map", () => {
@@ -4941,9 +4961,9 @@ describe("WebgpuRenderer standard surface maps (WP-W4.2)", () => {
     expect(layoutLabels(harness.gpu)).toContain("fourJS:surface");
     const groups = surfaceGroups();
     expect(groups).toHaveLength(1);
-    expect(groups[0]?.entries.map((e) => e.binding)).toEqual([
-      0, 1, 2, 3, 4, 5, 6, 7, 8,
-    ]);
+    expect(
+      groups[0]?.entries.map((e) => e.binding).sort((a, b) => a - b),
+    ).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]);
     expect(bindGroupOffsets(harness.gpu, 2)).toHaveLength(1);
     expect(bindGroupOffsets(harness.gpu, 3)).toEqual([]);
     expect(
@@ -4958,7 +4978,7 @@ describe("WebgpuRenderer standard surface maps (WP-W4.2)", () => {
           "fourJS:surface-default:",
         ),
       );
-    expect(defaults).toHaveLength(4 - 1);
+    expect(defaults).toHaveLength(4);
   });
 
   it("places the surface group at 3 behind albedo and keys each map", () => {

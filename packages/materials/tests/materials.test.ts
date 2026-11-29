@@ -901,6 +901,15 @@ it("versions and validates normal scale and occlusion strength", () => {
 });
 
 describe("StandardMaterial alpha cutoffs", () => {
+  it("invalidates a material when switching between unlit and lit shading", () => {
+    const material = new StandardMaterial({ unlit: true });
+    const version = material.version;
+    expect(material.unlit).toBe(true);
+    material.unlit = false;
+    expect(material.unlit).toBe(false);
+    expect(material.version).toBe(version + 1);
+  });
+
   it("supports a binary mask with a finite non-negative threshold or disables it", () => {
     const material = new StandardMaterial();
     expect(material.alphaCutoff).toBeNull();
@@ -977,4 +986,28 @@ it("validates dielectric reflection strength and preserves unclamped nonnegative
   expect(
     () => new StandardMaterial({ specularColor: [Infinity, 0, 0] }),
   ).toThrow(RangeError);
+});
+
+it("updates the three independent clearcoat maps and validates tangent-space scale", () => {
+  const m = new StandardMaterial();
+  const t = fakeTexture();
+  for (const slot of [
+    "clearcoatMap",
+    "clearcoatRoughnessMap",
+    "clearcoatNormalMap",
+  ] as const) {
+    expect(m[slot]).toBeNull();
+    const before = m.version;
+    m[slot] = t;
+    expect(m.version).toBeGreaterThan(before);
+    expect(m[slot]).toBe(t);
+    m[slot] = null;
+  }
+  expect(m.clearcoatNormalScale).toBe(1);
+  m.clearcoatNormalScale = -0.5;
+  expect(m.clearcoatNormalScale).toBe(-0.5);
+  expect(() => {
+    m.clearcoatNormalScale = Infinity;
+  }).toThrow();
+  m.dispose();
 });

@@ -549,7 +549,7 @@ describe("document shell", () => {
     ])
       await expectRefusal(load(scene(spec)), /Specular strength/);
   });
-  it("reads scalar clearcoat factors and diagnoses unsupported texture slots", async () => {
+  it("reads scalar clearcoat factors and rejects missing texture references", async () => {
     const fixture = (coat: Record<string, unknown>) =>
       corrupt(triangleDocument(), (c) => {
         c["extensionsUsed"] = c["extensionsRequired"] = [
@@ -571,7 +571,7 @@ describe("document shell", () => {
     );
     await expectRefusal(
       load(fixture({ clearcoatNormalTexture: { index: 0 } })),
-      /Textured clearcoat/,
+      /index|texture/i,
     );
   });
   it("rejects invalid optical material factors", async () => {
@@ -593,10 +593,12 @@ describe("document shell", () => {
   it("records extensionsUsed as ignored", async () => {
     const asset = await load(
       corrupt(triangleDocument(), (c) => {
-        c["extensionsUsed"] = ["KHR_materials_unlit"];
+        c["extensionsUsed"] = ["EXT_unrecognized_for_test"];
       }),
     );
-    expect(asset.ignored).toEqual(["extensionsUsed (KHR_materials_unlit)"]);
+    expect(asset.ignored).toEqual([
+      "extensionsUsed (EXT_unrecognized_for_test)",
+    ]);
   });
 
   it("carries document extras through, detached (§78 user metadata)", async () => {
@@ -4091,4 +4093,24 @@ describe("KHR_lights_punctual validation", () => {
       /light/,
     );
   });
+});
+
+it("accepts required KHR_materials_unlit and rejects malformed extension payloads", async () => {
+  const extension = "KHR_materials_unlit";
+  const header = {
+    asset: { version: "2.0" },
+    extensionsUsed: [extension],
+    extensionsRequired: [extension],
+  };
+  const asset = await load({
+    ...header,
+    materials: [{ extensions: { [extension]: {} } }, {}],
+  });
+  expect(asset.materials[0].unlit).toBe(true);
+  expect(asset.materials[1].unlit).toBeUndefined();
+  await expectRefusal(
+    load({ ...header, materials: [{ extensions: { [extension]: false } }] }),
+    /KHR_materials_unlit/,
+  );
+  asset.dispose();
 });
