@@ -19,6 +19,9 @@ export interface LODLevel {
 export class LOD extends Group {
   #levels: readonly LODLevel[] = Object.freeze([]);
 
+  /** Runtime marker read by render and picking without retaining the LOD constructor. */
+  readonly isLOD = true;
+
   /** Registered levels in increasing threshold order. */
   get levels(): readonly LODLevel[] {
     return this.#levels;
@@ -70,6 +73,11 @@ export class LOD extends Group {
   }
 }
 
+/** Recognizes an LOD group without requiring its constructor in applications that use ordinary nodes. */
+export function isLODGroup(node: Node | null | undefined): node is LOD {
+  return (node as LOD | null | undefined)?.isLOD === true;
+}
+
 /** Tests every enclosing level against a camera's resolved world position for CPU picking. */
 export function isLODVisible(node: Node, camera: Node): boolean {
   let child = node;
@@ -78,7 +86,7 @@ export function isLODVisible(node: Node, camera: Node): boolean {
     parent != null;
     child = parent, parent = child.parent
   ) {
-    if (!(parent instanceof LOD) || parent.levelIndex(child) < 0) continue;
+    if (!isLODGroup(parent) || parent.levelIndex(child) < 0) continue;
     const origin = resolveWorldTransform(parent).elements;
     const eye = resolveWorldTransform(camera).elements;
     const distance = Math.hypot(

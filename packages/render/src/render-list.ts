@@ -115,7 +115,7 @@ import type {
 import {
   ALL_LAYERS,
   DEFAULT_LAYER_MASK,
-  LOD,
+  isLODGroup,
   assertLayerMask,
   isLayerMask,
   layersMatch,
@@ -1364,7 +1364,7 @@ function levelRange(
   alpha: number,
 ): LodRange | null {
   const group = node.parent;
-  if (!(group instanceof LOD)) return inherited;
+  if (!isLODGroup(group)) return inherited;
   const levels = group.levels;
   const index = group.levelIndex(node);
   if (index < 0) return inherited;
