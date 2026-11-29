@@ -58,7 +58,7 @@
  *
  * | §70 requirement                     | this tier                                                                                                                                                                                                                              |
  * | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
- * | tone mapping                        | **half shipped** (R-15, 2026-08-08) — §60a defines the output transform as tone mapping *followed by sRGB encoding*, and {@link OutputTransformEffect} ships the encoding half as §60a's final render-graph pass. The operator itself stays staged for the reason this row always gave: it compresses an HDR range onto 0…1, every surface here is `rgba8` (R-4's one-member `RenderTargetFormat`), and there is no range to compress. It lands as a *field on that effect* when float targets do. |
+ * | tone mapping | OutputTransformEffect applies exposure and an optional Reinhard or ACES fitted curve before sRGB encoding. |
  * | color grading                       | **shipped** — {@link ColorGradeEffect}: exposure, contrast, saturation                                                                                                                                                                    |
  * | bloom                               | **staged** — a bright-pass plus a separable blur is three passes over half-resolution surfaces, i.e. §63's *transient target pool*, which R-5 staged for a stated reason (it needs a size/format key and a lifetime analysis)              |
  * | anti-aliasing                       | **staged** — FXAA/SMAA are neighbourhood filters and need the source's texel size and a luma pass; MSAA is a *target* capability (`renderbufferStorageMultisample` plus a resolve blit), staged on R-4                                     |
@@ -204,44 +204,33 @@ export interface ColorGradeEffect {
  * an owner decision, and the honest sequence is: ship the transform, let a
  * scene opt in, move the goldens deliberately rather than as a side effect.
  *
- * ## Tone mapping is the half that is still staged
+ * ## Exposure and tone mapping
  *
- * §60a's transform is *tone mapping then encoding*, and this effect performs
- * the encoding only. The reason is unchanged from R-6 and is a resource, not a
- * preference: an operator compresses an HDR range onto 0…1, every surface in
- * this tier is `rgba8` (R-4's one-member {@link RenderTargetFormat}), and there
- * is no range to compress. When float targets land, tone mapping arrives as a
- * field on **this** effect — the two halves belong to one pass — rather than as
- * a sixth member of the union.
- *
- * ## What an `rgba8` intermediate costs, stated rather than hidden
- *
- * The source of this pass is a linear-light `rgba8` surface, so the frame is
- * quantized to 256 linear steps *before* it is encoded. sRGB spends more of its
- * code space on darks than linear does, so re-encoding an 8-bit linear buffer
- * can band in shadow gradients in a way a directly-encoded framebuffer would
- * not. The fix is a wider intermediate (`rgba16f`), which is the same staged
- * {@link RenderTargetFormat} widening tone mapping waits on — not a change to
- * this pass. Named here because it is the one visible difference between this
- * tier and a complete §60a pipeline.
+ * Exposure multiplies linear RGB before the optional per-channel operator.
+ * Reinhard maps nonnegative x to x/(1+x). ACES uses the Narkowicz fitted
+ * filmic curve. The default leaves the source's linear intensity unchanged.
+ * Alpha passes through unchanged. An 8-bit source saturates before the
+ * output pass; use a floating-point scene target for overbright highlights.
  *
  * ## The arithmetic, exactly
  *
  * Per colour channel, `@fourjs/math`'s `linearToSrgb`: the IEC 61966-2-1
  * piecewise curve, odd-extended below zero. **Alpha is not encoded** — it is a
  * coverage fraction, not a light quantity — which is the same rule
- * `srgbToLinearRGBA` follows on the way in. Nothing is clamped by the effect;
- * the `rgba8` destination saturates on write, as it does for a grade.
+ * `srgbToLinearRGBA` follows on the way in. The ACES curve clamps output to
+ * display range. An RGBA8 destination also saturates on write.
  */
 export interface OutputTransformEffect {
   /** Required, and the only value — the discriminant. */
   readonly kind: "output-transform";
+  /** Linear RGB multiplier before tone mapping. Defaults to 1. */
+  readonly exposure?: number;
+  /** Channel-wise operator before sRGB encoding. Defaults to none. */
+  readonly toneMapping?: "none" | "reinhard" | "aces";
 }
 
 /**
- * A shared, frozen {@link OutputTransformEffect} — the effect has no parameters
- * (tone mapping is staged; see its documentation), so one instance serves every
- * pass and presenting a frame allocates nothing.
+ * Shared default output transform, with unit exposure and sRGB encoding.
  */
 export const OUTPUT_TRANSFORM_EFFECT: OutputTransformEffect = Object.freeze({
   kind: "output-transform",
@@ -690,6 +679,13 @@ export function validateEffectRenderPass(pass: EffectRenderPass): void {
       validateCoefficient("saturation", effect.saturation);
       return;
     case "output-transform":
+      validateCoefficient("exposure", effect.exposure);
+      if (
+        effect.toneMapping !== undefined &&
+        !["none", "reinhard", "aces"].includes(effect.toneMapping)
+      ) {
+        throw new RangeError("Unknown output tone-mapping operator.");
+      }
       validateOutputTransform(pass);
       return;
     case "graph":

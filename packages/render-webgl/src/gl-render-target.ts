@@ -291,6 +291,12 @@ export class RenderTargetCache {
     const width = target.width;
     const height = target.height;
 
+    const floating = target.format === "rgba16float";
+    if (
+      target.format === "rgba32float" ||
+      (floating && !gl.getExtension?.("EXT_color_buffer_float"))
+    )
+      return null;
     const texture = gl.createTexture();
     if (texture === null) {
       return null;
@@ -299,12 +305,12 @@ export class RenderTargetCache {
     gl.texImage2D(
       GL.TEXTURE_2D,
       0,
-      GL.RGBA8,
+      floating ? GL.RGBA16F : GL.RGBA8,
       width,
       height,
       0,
       GL.RGBA,
-      GL.UNSIGNED_BYTE,
+      floating ? GL.HALF_FLOAT : GL.UNSIGNED_BYTE,
       null,
     );
     gl.texParameteri(GL.TEXTURE_2D, GL.TEXTURE_MIN_FILTER, GL.LINEAR);

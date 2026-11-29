@@ -79,7 +79,7 @@ export function materialTextureWriter() {
         cache.set(texture, image);
       }
       const mag = texture.filter ?? "linear";
-      const wrap = wraps[texture.wrap ?? "clamp-to-edge"];
+      const wrap = texture.wrap ?? "clamp-to-edge";
       if (
         native === "occlusionMap" &&
         (material.occlusionStrength < 0 || material.occlusionStrength > 1)
@@ -92,8 +92,8 @@ export function materialTextureWriter() {
         sampler: {
           magFilter: filters[mag],
           minFilter: filters[texture.minFilter ?? mag],
-          wrapS: wrap,
-          wrapT: wrap,
+          wrapS: wraps[texture.wrapS ?? wrap],
+          wrapT: wraps[texture.wrapT ?? wrap],
         },
         transform: transform(material.textureTransformRows, i * 8),
         scale: native === "normalMap" ? material.normalScale : undefined,
