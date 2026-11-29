@@ -8573,7 +8573,7 @@ describe("StandardProgram — compilation and linking (§59, §61, §89)", () =>
       `layout(location = ${String(NORMAL_ATTRIBUTE_LOCATION)}) in vec3 normal;`,
     );
     expect(sources[0]).toContain(
-      `layout(location = ${String(UV_ATTRIBUTE_LOCATION)}) in vec2 uv;`,
+      `layout(location = ${String(UV_ATTRIBUTE_LOCATION)}) in vec4 uv;`,
     );
     expect(sources[0]).toContain("uniform mat3 normalMatrix;");
     expect(sources[0]).toContain("vNormal = normalMatrix * normal;");
@@ -9899,7 +9899,7 @@ describe("ShadowProgram — the §69 caster pipeline (R-18)", () => {
       ),
     ).toBe(true);
     expect(sources[0]).not.toContain("in vec3 normal");
-    expect(sources[0]).toContain("in vec2 uv");
+    expect(sources[0]).toContain("in vec4 uv");
     // The product association is the lit stage's, deliberately: the depth a
     // receiver computes and the depth the map holds must agree.
     expect(sources[0]).toContain(

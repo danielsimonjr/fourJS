@@ -182,6 +182,9 @@ describe("createBoundedDracoDecoder", () => {
     expect(streams.vertexCount).toBe(3);
     expect([...streams.positions]).toEqual(POS);
     expect([...(streams.uvs as Float32Array)]).toEqual(UV);
+    expect(decode(INPUT, { POSITION: POS_ID, TEXCOORD_1: UV_ID }).uvs1).toEqual(
+      Float32Array.from(UV),
+    );
     expect(streams.indices).toBeInstanceOf(Uint16Array);
     expect([...(streams.indices as Uint16Array)]).toEqual([0, 1, 2]);
     expect(streams.normals).toBeUndefined();
