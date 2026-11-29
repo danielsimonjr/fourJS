@@ -44,3 +44,8 @@ Pass `{ cameras: true }` to include native perspective or centered orthographic 
 GLB hierarchy export supports skinned mesh nodes. Each skin retains joint order, inverse bind matrices and the mesh's bind-pose joint and weight streams. Multiple mesh nodes may share one palette.
 
 The GLB hierarchy exporter accepts named transform channels with STEP, LINEAR or CUBICSPLINE interpolation. Each animation target uses local translation, rotation and scale. Time accessors store their first and last sample and are independent of vertex buffers.
+
+`creasedNormalsGeometry(mesh, angle)` rebuilds base normals with an angular
+smoothing threshold in radians. Coincident triangle corners can share shading
+across UV seams. The default threshold is 60 degrees, and zero gives flat
+shading. The output owns its expanded attribute streams.

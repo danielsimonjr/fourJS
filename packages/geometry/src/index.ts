@@ -147,3 +147,4 @@ export {
   convexGeometry,
   type ConvexHullFace,
 } from "./convex-hull.js";
+export { creasedNormalsGeometry } from "./creased-normals.js";
