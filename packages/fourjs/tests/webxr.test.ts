@@ -240,3 +240,151 @@ it("preserves the original failure when session shutdown also fails", async () =
   expect(h.session.callbacks.size).toBe(0);
   expect(h.session.listeners.size).toBe(0);
 });
+
+it("tracks XR inputs independently and picks from the action frame, including after losing and regaining tracking", async () => {
+  const h = await harness();
+  const source = {
+    handedness: "right",
+    targetRayMode: "tracked-pointer",
+    profiles: ["test-pad"],
+    targetRaySpace: {},
+    gripSpace: {},
+  };
+  const gaze = {
+    handedness: "none",
+    targetRayMode: "gaze",
+    profiles: [],
+    targetRaySpace: {},
+  };
+  const events = new EventTarget();
+  const session = Object.assign(h.session, {
+    inputSources: [source],
+    addEventListener: events.addEventListener.bind(events),
+    removeEventListener: events.removeEventListener.bind(events),
+  });
+  const names: string[] = [];
+  const hits: number[] = [];
+  const bounds = h.mesh.geometry.computeBounds();
+  const candidates = [
+    { node: h.mesh, boundsMin: bounds.min, boundsMax: bounds.max },
+  ];
+  const p = await startWebXRPresentation({
+    ...h,
+    session,
+    createLayer: () => h.layer,
+    onInput: (e) => {
+      names.push(e.type);
+      if (e.type === "connected")
+        h.scene.add(e.controller.grip, e.controller.targetRay);
+      if (e.type === "select")
+        hits.push(e.controller.pick(candidates)[0]?.distance ?? -1);
+    },
+  });
+  const pad = p.controllers.get(source)!;
+  expect(pad.source.profiles).toEqual(["test-pad"]);
+  expect(pad.targetRay.visible).toBe(false);
+  let z = 5;
+  let tracking = true;
+  const frame: WebXRFrame = {
+    getViewerPose: () => null,
+    getPose: (space, referenceSpace) => {
+      expect(referenceSpace).toBe(h.session.space);
+      if (!tracking) return null;
+      return {
+        transform: {
+          position: { x: space === source.gripSpace ? 1 : 0, y: 0, z },
+          orientation: { x: 0, y: 0, z: 0, w: 1 },
+        },
+      };
+    },
+  };
+  const tick = () => {
+    const [id, fn] = [...session.callbacks][0];
+    session.callbacks.delete(id);
+    fn(10, frame);
+  };
+  const send = (name: string, fields: object) =>
+    events.dispatchEvent(Object.assign(new Event(name), fields));
+  tick();
+  expect(pad.targetRay.visible).toBe(true);
+  expect(pad.grip.transform.position.x).toBe(1);
+  expect(pad.pick(candidates)[0].distance).toBeCloseTo(5 - bounds.max.z);
+  tracking = false;
+  tick();
+  expect(pad.targetRay.visible).toBe(false);
+  expect(pad.grip.visible).toBe(false);
+  expect(pad.pick(candidates)).toEqual([]);
+  tracking = true;
+  z = 2;
+  send("inputsourceschange", { removed: [], added: [gaze, source] });
+  expect(p.controllers.get(source)).toBe(pad);
+  const gazeController = p.controllers.get(gaze)!;
+  tick();
+  expect(gazeController.grip.visible).toBe(false);
+  z = 3;
+  for (const type of [
+    "selectstart",
+    "select",
+    "selectend",
+    "squeezestart",
+    "squeeze",
+    "squeezeend",
+  ])
+    send(type, { frame, inputSource: source });
+  expect(hits).toEqual([3 - bounds.max.z]);
+  send("inputsourceschange", { removed: [gaze], added: [] });
+  expect(gazeController.targetRay.parent).toBe(null);
+  expect(gazeController.targetRay.visible).toBe(false);
+  send("select", { frame, inputSource: gaze });
+  events.dispatchEvent(new Event("end"));
+  expect(p.active).toBe(false);
+  expect(p.controllers.size).toBe(0);
+  expect(pad.grip.parent).toBe(null);
+  send("inputsourceschange", { added: [gaze], removed: [] });
+  expect(names).toEqual([
+    "connected",
+    "connected",
+    "selectstart",
+    "select",
+    "selectend",
+    "squeezestart",
+    "squeeze",
+    "squeezeend",
+    "disconnected",
+    "disconnected",
+  ]);
+  h.renderer.dispose();
+  h.mesh.geometry.dispose();
+  h.mesh.material.dispose();
+});
+
+it("releases every controller and ends the runtime even when a disconnect callback throws", async () => {
+  const h = await harness(),
+    events = new EventTarget();
+  const inputSources = [{}, {}].map((targetRaySpace) => ({
+    targetRaySpace,
+    handedness: "none",
+    targetRayMode: "screen",
+    profiles: [],
+  }));
+  const session = Object.assign(h.session, {
+    inputSources,
+    addEventListener: events.addEventListener.bind(events),
+    removeEventListener: events.removeEventListener.bind(events),
+  });
+  const p = await startWebXRPresentation({
+    ...h,
+    session,
+    createLayer: () => h.layer,
+    onInput: (event) => {
+      if (event.type === "connected") h.scene.add(event.controller.targetRay);
+      if (event.type === "disconnected")
+        throw new Error("disconnect handler failed");
+    },
+  });
+  const controllers = Array.from(p.controllers.values());
+  await expect(p.end()).rejects.toThrow("disconnect handler failed");
+  expect(session.end).toHaveBeenCalledOnce();
+  expect(controllers.every((c) => !c.targetRay.parent)).toBe(true);
+  expect(p.controllers.size).toBe(0);
+});
