@@ -8571,6 +8571,18 @@ describe("StandardProgram — compilation and linking (§59, §61, §89)", () =>
     expect(uploadsAt(gl, uniforms.get("emissive"))).toEqual([[4, 2, 1]]);
   });
 
+  it("restores the default dielectric when switching surface materials", () => {
+    const gl = createFakeGl();
+    const program = StandardProgram.create(gl);
+    program.use();
+    program.setSurface(0, 1, [0, 0, 0], 0.25);
+    program.setSurface(0, 1, [0, 0, 0], 0.25);
+    program.setSurface(0, 1, [0, 0, 0]);
+    expect(
+      uploadsAt(gl, standardUniforms(gl).get("dielectricReflectanceOffset")),
+    ).toEqual([0.21, 0]);
+  });
+
   it("uploads the lights and the eye out of copied scratch", () => {
     const gl = createFakeGl();
     const program = StandardProgram.create(gl);
