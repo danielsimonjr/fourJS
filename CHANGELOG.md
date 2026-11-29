@@ -77,6 +77,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 - Load CUBICSPLINE translation, scale, rotation and morph-weight channels as native Hermite tracks. Rotations preserve the authored signs and normalize after sampling. Morph animation accepts normalized integer weights.
 
+### 2026-11-29 — 3D path traversal
+
+- Added quadratic Bézier authoring, closed Catmull–Rom trajectories and distance-based sampling across composite native paths. Tube geometry can sweep an open or closed curve with equally spaced rings and a continuous seam.
+
 ### 2026-11-29 — glTF cameras
 
 - GLB scene export can include perspective and centered orthographic cameras in mesh hierarchies and camera-only files.
