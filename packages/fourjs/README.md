@@ -62,6 +62,21 @@ frame. The presentation releases its references when the callback and draw end.
 Deterministic XR fixtures cover all three CPU formats. A Chromium fixture
 samples synthetic per-eye R16UI layers in a real WebGL 2 shader. Physical
 sensor accuracy, latency and device-specific depth alignment remain unverified.
+### Environmental anchors
+
+Request the WebXR `"anchors"` feature with your session. During `onFrame`,
+call `await presentation.createAnchor({ hit: hitTest.results[0] })` for a
+current surface hit, or `await presentation.createAnchor({ frame, pose, space })`
+for a rigid pose. Pose data uses a position in meters and a unit quaternion.
+Omitting `space` uses the presentation reference space.
+
+Attach `anchor.node` to the scene and parent content to it. Its transform
+updates in reference space. Tracking loss and reference-space resets hide
+the node until a fresh pose is available; its children and last transform
+are retained. Use `anchor.delete()` to detach it and release the runtime
+anchor. Session end releases outstanding anchors, including late creations.
+Anchor tracking and cleanup are covered by deterministic simulated sessions.
+Physical anchor stability and drift remain unverified.
 
 ### XR controllers and picking
 

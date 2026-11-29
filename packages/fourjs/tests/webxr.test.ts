@@ -3,7 +3,7 @@ import { boxGeometry } from "@fourjs/geometry";
 import { UnlitMaterial } from "@fourjs/materials";
 import { Mesh } from "@fourjs/render";
 import { WebglRenderer } from "@fourjs/render-webgl";
-import { Scene } from "@fourjs/scene";
+import { Group, Scene } from "@fourjs/scene";
 import { Matrix4 } from "@fourjs/math";
 import { afterEach, expect, it, vi } from "vitest";
 import {
@@ -384,6 +384,197 @@ it("borrows WebGL depth textures and array slices per eye only for an active XR 
   expect(() => expired.texture).toThrow("during its presentation frame");
   await p.end();
   h.renderer.dispose();
+});
+
+it("creates native anchors from environmental hits and rigid poses, and tracks them through reference-space reset and pose loss", async () => {
+  const h = await harness(),
+    referenceSpace = new EventTarget(),
+    inputSpace = {};
+  const hitAnchor = { anchorSpace: {}, delete: vi.fn() },
+    poseAnchor = { anchorSpace: {}, delete: vi.fn() };
+  const hitSource = { cancel: vi.fn() },
+    hit = {
+      getPose: () => ({
+        transform: { matrix: new Float32Array(new Matrix4().elements) },
+      }),
+      createAnchor: vi.fn(() => Promise.resolve(hitAnchor)),
+    };
+  const session = Object.assign(h.session, {
+    requestHitTestSource: vi.fn(() => Promise.resolve(hitSource)),
+  });
+  const rigid = vi.fn(
+    class {
+      constructor(
+        readonly position: WebXRView["transform"]["position"],
+        readonly orientation: WebXRView["transform"]["orientation"],
+      ) {}
+    },
+  );
+  vi.stubGlobal("XRRigidTransform", rigid);
+  const p = await startWebXRPresentation({
+    ...h,
+    session,
+    referenceSpace,
+    createLayer: () => h.layer,
+  });
+  const handle = await p.requestHitTest({ space: referenceSpace });
+  const tracked = new Set([hitAnchor, poseAnchor]);
+  let hits = true,
+    trackedPose = true,
+    x = 4;
+  const create = vi.fn(() => Promise.resolve(poseAnchor));
+  const frame: WebXRFrame = {
+    getViewerPose: () => null,
+    trackedAnchors: tracked,
+    createAnchor: create,
+    getHitTestResults: () => (hits ? [hit] : []),
+    getPose: (space, base) => {
+      expect(base).toBe(referenceSpace);
+      if (!trackedPose) return null;
+      return {
+        transform: {
+          position: { x, y: space === hitAnchor.anchorSpace ? 1 : 2, z: 3 },
+          orientation: { x: 0, y: 1, z: 0, w: 0 },
+        },
+      };
+    },
+  };
+  const tick = () => {
+    const [id, callback] = [...session.callbacks][0];
+    session.callbacks.delete(id);
+    callback(1, frame);
+  };
+  tick();
+  const result = handle.results[0],
+    a = await p.createAnchor({ hit: result });
+  const original = {
+    position: { x: 1, y: 2, z: 3 },
+    orientation: { x: 0, y: 0, z: 0, w: 1 },
+  };
+  const b = await p.createAnchor({ frame, pose: original, space: inputSpace });
+  expect(hit.createAnchor).toHaveBeenCalledOnce();
+  expect(rigid).toHaveBeenCalledWith(original.position, original.orientation);
+  expect(create).toHaveBeenCalledWith(rigid.mock.instances[0], inputSpace);
+  expect(a.node.visible).toBe(false);
+  h.scene.add(a.node, b.node);
+  const marker = new Group();
+  a.node.add(marker);
+  tick();
+  expect(a.node.visible).toBe(true);
+  expect(a.node.transform.position.toArray()).toEqual([4, 1, 3]);
+  expect(b.node.transform.position.toArray()).toEqual([4, 2, 3]);
+  expect(a.node.transform.rotation.toArray()).toEqual([0, 1, 0, 0]);
+  hits = false;
+  tracked.delete(hitAnchor);
+  tick();
+  expect(a.node.visible).toBe(false);
+  expect(b.node.visible).toBe(true);
+  await expect(p.createAnchor({ hit: result })).rejects.toThrow("current hit");
+  referenceSpace.dispatchEvent(new Event("reset"));
+  expect(b.node.visible).toBe(false);
+  tracked.add(hitAnchor);
+  x = -2;
+  tick();
+  expect(a.node.visible).toBe(true);
+  expect(a.node.transform.position.x).toBe(-2);
+  expect(marker.parent).toBe(a.node);
+  trackedPose = false;
+  tick();
+  expect(a.node.visible).toBe(false);
+  expect(b.node.visible).toBe(false);
+  a.delete();
+  a.delete();
+  expect(a.active).toBe(false);
+  expect(a.node.parent).toBeNull();
+  expect(hitAnchor.delete).toHaveBeenCalledOnce();
+  await session.end();
+  expect(b.node.parent).toBeNull();
+  expect(b.active).toBe(false);
+  expect(poseAnchor.delete).toHaveBeenCalledOnce();
+  await expect(p.createAnchor({ frame, pose: original })).rejects.toThrow(
+    "ended",
+  );
+  h.renderer.dispose();
+});
+
+it("reports unsupported anchors and deletes a native anchor delivered after XR shutdown", async () => {
+  const h = await harness(),
+    anchor = { anchorSpace: {}, delete: vi.fn() };
+  const p = await startWebXRPresentation({ ...h, createLayer: () => h.layer });
+  const pose = eye("left").transform;
+  const frame: WebXRFrame = { getViewerPose: () => null };
+  await expect(p.createAnchor({ frame, pose })).rejects.toThrow(
+    "does not support",
+  );
+  let resolve!: (v: typeof anchor) => void;
+  frame.createAnchor = (transform, space) => {
+    expect(transform).toBe(pose);
+    expect(space).toBe(h.session.space);
+    return new Promise((r) => {
+      resolve = r;
+    });
+  };
+  const request = p.createAnchor({ frame, pose });
+  await p.end();
+  resolve(anchor);
+  await expect(request).rejects.toThrow("ended while creating");
+  expect(anchor.delete).toHaveBeenCalledOnce();
+});
+
+it("rejects other sessions' frames, unsupported hit anchors and releases all nodes after a native delete fails", async () => {
+  const h = await harness(),
+    referenceSpace = new EventTarget(),
+    removeListener = vi.spyOn(referenceSpace, "removeEventListener");
+  const hit = {
+    getPose: () => ({
+      transform: { matrix: new Float32Array(new Matrix4().elements) },
+    }),
+  };
+  const session = Object.assign(h.session, {
+    requestHitTestSource: () => Promise.resolve({ cancel: vi.fn() }),
+  });
+  const p = await startWebXRPresentation({
+    ...h,
+    session,
+    referenceSpace,
+    createLayer: () => h.layer,
+  });
+  const request = await p.requestHitTest({ space: referenceSpace });
+  const frame: WebXRFrame = {
+    getViewerPose: () => null,
+    getHitTestResults: () => [hit],
+  };
+  const [id, callback] = [...session.callbacks][0];
+  session.callbacks.delete(id);
+  callback(1, frame);
+  await expect(p.createAnchor({ hit: request.results[0] })).rejects.toThrow(
+    "does not support anchors",
+  );
+  const pose = eye("left").transform;
+  await expect(
+    p.createAnchor({ frame: { ...frame, session: {} }, pose }),
+  ).rejects.toThrow("another session");
+  const fail = {
+      anchorSpace: {},
+      delete: () => {
+        throw new Error("native failure");
+      },
+    },
+    ok = { anchorSpace: {}, delete: vi.fn() };
+  frame.createAnchor = vi
+    .fn()
+    .mockResolvedValueOnce(fail)
+    .mockResolvedValueOnce(ok);
+  const a = await p.createAnchor({ frame, pose }),
+    b = await p.createAnchor({ frame, pose });
+  h.scene.add(a.node, b.node);
+  await expect(p.end()).rejects.toThrow("delete all XR anchors");
+  expect(a.node.parent).toBeNull();
+  expect(b.node.parent).toBeNull();
+  expect(ok.delete).toHaveBeenCalledOnce();
+  expect(request.active).toBe(false);
+  expect(removeListener).toHaveBeenCalledWith("reset", expect.any(Function));
+  expect(session.end).toHaveBeenCalledOnce();
 });
 
 it("queries WebXR environmental and transient surfaces in the presentation reference space", async () => {

@@ -33,6 +33,15 @@ export interface WebXRTransform {
 
 /** The subset of XRFrame consumed by the stereo rendering loop. */
 export interface WebXRFrame {
+  /** Owning session for native frames. */
+  readonly session?: object;
+  /** Anchors whose poses the runtime can track on this frame. */
+  readonly trackedAnchors?: ReadonlySet<WebXRNativeAnchor>;
+  createAnchor?(
+    pose: WebXRTransform,
+    space: object,
+  ): Promise<WebXRNativeAnchor>;
+
   getJointPose?(
     jointSpace: object,
     referenceSpace: object,
@@ -111,6 +120,7 @@ export interface WebXRHitSource {
 
 /** A runtime hit with a pose relative to the requested XR space. */
 export interface WebXRHitResult {
+  createAnchor?(): Promise<WebXRNativeAnchor>;
   getPose(
     space: object,
   ): { readonly transform: { readonly matrix: Float32Array } } | null;
@@ -148,4 +158,10 @@ export interface WebXRRuntimeGpuDepth extends WebXRDepthInformation {
 /** Structural depth-sensing portion of XRWebGLBinding. */
 export interface WebXRDepthBinding {
   getDepthInformation(view: WebXRView): WebXRRuntimeGpuDepth | null;
+}
+
+/** Underlying XRAnchor acquired from the runtime. */
+export interface WebXRNativeAnchor {
+  readonly anchorSpace: object;
+  delete(): void;
 }
