@@ -4,6 +4,23 @@ Geometry primitives and buffers. Part of [fourJS](../../README.md).
 
 Implements the MVP tier of §50–53 in [`docs/SPECIFICATION.md`](../../docs/SPECIFICATION.md); shipped in Phase 3 (§106). Coordinates follow the §7a right-handed Y-up convention.
 
+## Projecting decals
+
+`decalGeometry` clips base mesh triangles to an oriented projector and returns a world-space triangle mesh. Attach the decal mesh to a world-space root with an identity transform. A negative width or height mirrors its projected UVs. The output includes interpolated normals when the source supplies them.
+
+```ts
+const decal = new Mesh(
+  decalGeometry(source.geometry, {
+    worldMatrix: resolveWorldTransform(source),
+    position: hit.point,
+    orientation: projectorRotation,
+    size: { x: 0.5, y: 0.5, z: 0.1 },
+  }),
+  decalMaterial,
+);
+scene.add(decal);
+```
+
 ## What's here
 
 - **`BufferGeometry`** — positions, optional normals, index (`GeometryIndexArray`), draw mode (`GeometryDrawMode`, including `"lines"`), and bounds (`GeometryBounds`).
@@ -46,6 +63,11 @@ Pass `{ lights: true }` to export directional, point and spot lights through `KH
 GLB hierarchy export supports skinned mesh nodes. Each skin retains joint order, inverse bind matrices and the mesh's bind-pose joint and weight streams. Multiple mesh nodes may share one palette.
 
 `roundedBoxGeometry({ width, height, depth, radius, segments })` builds an indexed box with smooth cylindrical edges and spherical corners. Dimensions include the rounded surface. Each face has its own UV chart.
+
+`computeTangents(geometry)` produces a packed four-component tangent stream
+from triangle positions, normals, and UVs. The fourth component gives the
+bitangent sign for mirrored charts. Indexed meshes share tangent contributions
+across incident faces.
 
 Use `parametricGeometry((u, v, out) => out.set(u, v, u * v), slices, stacks)`
 to build a renderable UV patch. The builder generates positions, surface normals,

@@ -428,6 +428,7 @@ export {
   type EnvironmentLight,
 } from "./environment-light.js";
 export { projectCubeToSH } from "./cube-spherical-harmonics.js";
+export { createPrefilteredEnvironment } from "./prefilter-environment.js";
 export { createRadianceCube } from "./radiance-cube.js";
 export { encodeFloat16, decodeFloat16, float16Words } from "./float16.js";
 export {
