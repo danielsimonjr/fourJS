@@ -192,8 +192,19 @@ fn ${FRAGMENT_ENTRY_POINT}(input : EffectOutput) -> @location(0) vec4<f32> {
     let x = max(color, vec3<f32>(0));
     if (effect.grade.y == 1.0) {
       color = x / (1.0 + x);
-    } else {
+    } else if (effect.grade.y == 2.0) {
       color = clamp((x * (2.51*x + 0.03)) / (x * (2.43*x + 0.59) + 0.14), vec3<f32>(0), vec3<f32>(1));
+    } else if (effect.grade.y == 3.0) {
+      let f = max(vec3<f32>(0),x-0.004);
+      color = pow(f*(6.2*f+0.5)/(f*(6.2*f+1.7)+0.06),vec3<f32>(2.2));
+    } else {
+      let low = min(x.r,min(x.g,x.b));
+      color = x-select(0.04,low-6.25*low*low,low<0.08);
+      let peak = max(color.r,max(color.g,color.b));
+      if (peak > 0.76) {
+        let compressed = 1.0-0.0576/(peak-0.52);
+        color = mix(color*(compressed/peak),vec3<f32>(compressed),1.0-1.0/(1.0+0.15*(peak-compressed)));
+      }
     }
   }`
       : "let color = texel.rgb;"

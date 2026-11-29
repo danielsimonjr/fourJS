@@ -44,7 +44,10 @@
  * bit-exact blit its documentation promises.
  */
 
-import type { OutputTransformEffect } from "@fourjs/render";
+import {
+  TONE_MAPPING_OPERATORS,
+  type OutputTransformEffect,
+} from "@fourjs/render";
 import type { Disposable } from "@fourjs/core";
 
 import {
@@ -154,7 +157,21 @@ void main() {
     if (tone.z != 0.0) texel.rgb *= tone.x;
     if (tone.y > 0.0) {
       vec3 x = max(texel.rgb, vec3(0.0));
-      texel.rgb = tone.y == 1.0 ? x / (1.0 + x) : clamp((x * (2.51*x + 0.03)) / (x * (2.43*x + 0.59) + 0.14), 0.0, 1.0);
+      if (tone.y == 1.0) texel.rgb = x / (1.0 + x);
+      else if (tone.y == 2.0) texel.rgb = clamp((x * (2.51*x + 0.03)) / (x * (2.43*x + 0.59) + 0.14), 0.0, 1.0);
+      else if (tone.y == 3.0) {
+        x = max(vec3(0.0), x - 0.004);
+        texel.rgb = pow(x*(6.2*x+0.5)/(x*(6.2*x+1.7)+0.06),vec3(2.2));
+      } else {
+        float low = min(x.r,min(x.g,x.b));
+        x -= low < 0.08 ? low - 6.25*low*low : 0.04;
+        float peak = max(x.r,max(x.g,x.b));
+        if (peak > 0.76) {
+          float compressed = 1.0-0.0576/(peak-0.52);
+          x = mix(x*(compressed/peak),vec3(compressed),1.0-1.0/(1.0+0.15*(peak-compressed)));
+        }
+        texel.rgb=x;
+      }
     }
     vec3 m = abs(texel.rgb);
     vec3 high = 1.055 * pow(m, vec3(1.0 / 2.4)) - 0.055;
@@ -317,7 +334,7 @@ export class EffectProgram implements Disposable {
   setOutputTransform(effect?: OutputTransformEffect): void {
     const toneMapping = effect?.toneMapping;
     const exposure = effect?.exposure ?? 1;
-    const op = toneMapping === "reinhard" ? 1 : toneMapping === "aces" ? 2 : 0;
+    const op = TONE_MAPPING_OPERATORS.indexOf(toneMapping ?? "none");
     const useExposure = exposure === 1 ? 0 : 1;
     const multiplier = useExposure ? Math.fround(exposure) : 0;
     if (
