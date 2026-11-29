@@ -131,6 +131,35 @@ export function registerCubeBackgroundTest(): void {
     expect(samples[15][0]).toBeLessThan(samples[13][0]);
     expect(samples[15][2]).toBeGreaterThan(1);
   });
+  test("GGX-prefiltered HDR environment levels follow surface roughness", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "prefilter-environment-page.ts",
+      "[data-pmrem='ready']",
+    );
+    const result = await page.evaluate(
+      (b) => window.fourPmremProbe!(b as "webgl" | "webgpu"),
+      info.project.name === "webgpu" ? "webgpu" : "webgl",
+    );
+    const [sharp, medium, rough, marked] = [
+      result[1],
+      result[3],
+      result[5],
+      result[7],
+    ];
+    expect(sharp[0]).toBeGreaterThan(6);
+    expect(medium[0]).toBeLessThan(sharp[0]);
+    expect(rough[0]).toBeLessThan(medium[0]);
+    expect(rough[2]).toBeGreaterThan(1);
+    expect(marked).toEqual([0, 3, 0, 1]);
+    expect(result[9]).toEqual([2, 1.5, 0.5, 1]);
+    expect(result[11][0]).toBeCloseTo(0, 3);
+    expect(result[11][1]).toBeCloseTo(3 * 0.04, 3);
+    expect(result[11][2]).toBeCloseTo(0, 3);
+    for (const i of [2, 4, 6]) expect(result[i]).toEqual(result[0]);
+  });
   test("linear and exponential fog use camera depth across surface families", async ({
     page,
   }, info) => {
