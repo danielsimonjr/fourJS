@@ -1,0 +1,87 @@
+import { describe, expect, it } from "vitest";
+import { BufferGeometry, exportGeometryGlb } from "../src/index.js";
+
+function json(buffer: ArrayBuffer) {
+  const view = new DataView(buffer);
+  expect(view.getUint32(0, true)).toBe(0x46546c67);
+  expect(view.getUint32(4, true)).toBe(2);
+  expect(view.getUint32(8, true)).toBe(buffer.byteLength);
+  return JSON.parse(
+    new TextDecoder().decode(
+      new Uint8Array(buffer, 20, view.getUint32(12, true)),
+    ),
+  ) as {
+    accessors: { min?: number[]; max?: number[]; componentType: number }[];
+    meshes: {
+      name: string;
+      primitives: { mode: number; targets?: unknown[] }[];
+    }[];
+    bufferViews: { byteOffset: number }[];
+  };
+}
+
+describe("binary glTF mesh export", () => {
+  it("writes bounds, names, attribute alignment and morph target deltas", () => {
+    const positions = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]);
+    const normals = new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1]);
+    const mesh = new BufferGeometry({
+      positions,
+      normals,
+      positions1: positions.map((v) => v + 2),
+      normals1: normals,
+      extraMorphTargets: [{ positions }],
+      indices: new Uint16Array([0, 1, 2]),
+      uvs: new Float32Array(6),
+      colors: new Float32Array(12).fill(1),
+    });
+    const doc = json(exportGeometryGlb(mesh, "三角形"));
+    expect(doc.meshes[0].name).toBe("三角形");
+    expect(doc.meshes[0].primitives[0].targets).toHaveLength(2);
+    expect(doc.accessors[0].min).toEqual([0, 0, 0]);
+    expect(doc.accessors[0].max).toEqual([1, 1, 0]);
+    expect(doc.accessors[5].min).toEqual([2, 2, 2]);
+    expect(doc.bufferViews.every((v) => v.byteOffset % 4 === 0)).toBe(true);
+  });
+  it("supports line geometry and upgrades the reserved 16-bit index", () => {
+    const indexed = new BufferGeometry({
+      positions: new Float32Array(65536 * 3),
+      indices: new Uint16Array([0, 65535]),
+      mode: "lines",
+    });
+    expect(json(exportGeometryGlb(indexed)).accessors[1].componentType).toBe(
+      5125,
+    );
+    expect(
+      json(
+        exportGeometryGlb(
+          new BufferGeometry({ positions: new Float32Array(6), mode: "lines" }),
+        ),
+      ).meshes[0].primitives[0].mode,
+    ).toBe(1);
+  });
+  it("rejects empty meshes, skin data without a skeleton and invalid attributes", () => {
+    const positions = new Float32Array(9);
+    for (const mesh of [
+      new BufferGeometry({ positions: new Float32Array() }),
+      new BufferGeometry({
+        positions,
+        joints: new Uint16Array(12),
+        weights: new Float32Array(12),
+      }),
+      new BufferGeometry({ positions, normals: new Float32Array(9) }),
+      new BufferGeometry({ positions, colors: new Float32Array(12).fill(2) }),
+      new BufferGeometry({ positions, normals1: new Float32Array(9) }),
+      new BufferGeometry({ positions, extraMorphTargets: [{ positions }] }),
+    ])
+      expect(() => exportGeometryGlb(mesh)).toThrow(RangeError);
+    const mesh = new BufferGeometry({
+      positions,
+      indices: new Uint16Array([0, 1, 2]),
+    });
+    mesh.indices![0] = 3;
+    expect(() => exportGeometryGlb(mesh)).toThrow(RangeError);
+    mesh.indices![0] = 0;
+    positions[0] = NaN;
+    expect(() => exportGeometryGlb(mesh)).toThrow(RangeError);
+  });
+});

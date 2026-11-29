@@ -33,3 +33,28 @@ The controller requests local reference space by default. Supply `referenceSpace
 Unit tests are colocated in `tests/` per §92.
 
 Workspace name `four`; publishes as `@danielsimonjr/fourjs`.
+
+## Spatial audio
+
+The optional spatial audio plugin tracks a listener and any number of panners
+using scene world transforms. Pass the plugin to the application and route
+Web Audio sources through their panners. The application owns the audio context
+and can resume it on a user gesture.
+
+```ts
+import { Application } from "fourJS";
+import { SpatialAudioPlugin } from "fourJS/scene/audio";
+
+const audio = new AudioContext();
+const spatial = new SpatialAudioPlugin(camera, audio.listener);
+const panner = audio.createPanner();
+spatial.attach(speakerNode, panner);
+panner.connect(audio.destination);
+const app = new Application({ plugins: [spatial] });
+await app.initialize();
+
+const voice = audio.createBufferSource();
+voice.buffer = decodedAudioBuffer;
+voice.connect(panner);
+voice.start();
+```
