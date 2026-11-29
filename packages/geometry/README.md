@@ -120,3 +120,5 @@ vertex streams and preserve the source mesh.
 attribute tuples. Shared corners keep the first vertex in draw order.
 Differences in UVs, normals, colors, skinning or morph poses preserve seams.
 The default quantization step is 0.0001. Use zero for exact matching.
+
+Use `TubeBrush` to record 3D paint strokes. Set its `radius` and linear RGBA `color` before each `lineTo(point)`, and lift the pen with `moveTo(point)`. `buildGeometry()` creates an independent indexed mesh with hemispherical tips. Render it with vertex colors enabled.
