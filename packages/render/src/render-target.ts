@@ -106,7 +106,10 @@ import type { Disposable } from "@fourjs/core";
 import type { MaterialTexture } from "@fourjs/materials";
 import type { ColorSpace } from "@fourjs/math";
 
-import { renderTargetByteLength } from "./render-target-bytes.js";
+import {
+  RENDER_TARGET_COLOR_BYTES,
+  renderTargetByteLength,
+} from "./render-target-bytes.js";
 import {
   noteRenderTarget,
   releaseRenderDisposable,
@@ -318,32 +321,25 @@ function assignRenderTargetId(): string {
   return id;
 }
 
-/** Runs the §85 checks for a size. Throws on the first violation. */
-function validateSize(width: number, height: number): void {
-  const pairs: readonly (readonly [string, number])[] = [
-    ["width", width],
-    ["height", height],
-  ];
-  for (const [axis, value] of pairs) {
-    if (!Number.isInteger(value) || value < 1) {
-      throw new RangeError(
-        `RenderTarget ${axis} must be a finite integer of at least 1; got ` +
-          `${String(value)} (§85).`,
-      );
-    }
+/** Checks each attachment dimension before allocation or resize. */
+function validateDimension(axis: "width" | "height", value: number): void {
+  if (!Number.isInteger(value) || value < 1) {
+    throw new RangeError(
+      `RenderTarget ${axis} must be a finite integer of at least 1; got ${String(value)} (§85).`,
+    );
   }
+}
+
+function validateSize(width: number, height: number): void {
+  validateDimension("width", width);
+  validateDimension("height", height);
 }
 
 /** Runs the §85 check for the format. Throws on an unsupported value. */
 function validateFormat(format: RenderTargetFormat): void {
-  if (
-    format !== "rgba8" &&
-    format !== "rgba16float" &&
-    format !== "rgba32float"
-  ) {
+  if (!Object.hasOwn(RENDER_TARGET_COLOR_BYTES, format)) {
     throw new RangeError(
-      `RenderTarget format ${JSON.stringify(format)} is not supported by this ` +
-        'tier; the values are "rgba8", "rgba16float", and "rgba32float" (§62, §85).',
+      `RenderTarget format ${JSON.stringify(format)} is not supported. Expected ${Object.keys(RENDER_TARGET_COLOR_BYTES).join(", ")}.`,
     );
   }
 }
@@ -357,30 +353,15 @@ function validateDepthAttachment(
   depthTexture: boolean,
   stencil: boolean,
 ): void {
-  if (depthTexture && !depth) {
+  if (!depth && (depthTexture || stencil)) {
+    const attachment = depthTexture ? "depthTexture" : "stencil";
     throw new RangeError(
-      "RenderTarget depthTexture requires depth; { depth: false, " +
-        "depthTexture: true } asks for a samplable copy of a buffer the " +
-        "target does not have (§69, §85).",
-    );
-  }
-  // R-7: the same shape of refusal for the same shape of contradiction. The
-  // stencil arrives packed into the depth attachment (`DEPTH24_STENCIL8`), so
-  // "a stencil and no depth" names an attachment that does not exist, and "a
-  // stencil and a samplable depth" names two attachments in one slot.
-  if (stencil && !depth) {
-    throw new RangeError(
-      "RenderTarget stencil requires depth; the stencil is packed into the " +
-        "depth attachment (DEPTH24_STENCIL8), so { depth: false, " +
-        "stencil: true } asks for a buffer the target does not have (§67, §85).",
+      `RenderTarget ${attachment} requires depth. Set depth to true.`,
     );
   }
   if (stencil && depthTexture) {
     throw new RangeError(
-      "RenderTarget stencil and depthTexture are mutually exclusive: the " +
-        "stencil is packed into a DEPTH24_STENCIL8 renderbuffer and a " +
-        "samplable depth attachment is a DEPTH_COMPONENT24 texture, and a " +
-        "framebuffer has one depth attachment (§67, §69, §85).",
+      "RenderTarget stencil and depthTexture are mutually exclusive because a framebuffer has one depth attachment.",
     );
   }
 }

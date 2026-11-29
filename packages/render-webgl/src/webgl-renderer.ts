@@ -3798,7 +3798,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
         // §60a's output transform, as the final render-graph pass: the encode
         // happens once, over the composited linear-light frame, and never
         // inside a material's fragment stage (R-15, 2026-08-08).
-        effectProgram.setOutputTransform(effect.toneMapping, effect.exposure);
+        effectProgram.setOutputTransform(effect);
       } else {
         effectProgram.setCopy();
       }
@@ -3982,15 +3982,14 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     if (gl === null || renderTargets === null) {
       throw new FourError(
         LIFECYCLE_ERROR_CODE,
-        "WebglRenderer.readPixels() was called before initialize() (§61).",
+        "Initialize the WebGL renderer before readPixels().",
         { context: { method: "readPixels", initialized: false } },
       );
     }
     if (this.#contextLost) {
       throw new FourError(
         "CONTEXT_LOST",
-        "WebglRenderer.readPixels() was called while the context is lost; " +
-          "there is no surface to read (§61, §89).",
+        "WebGL context lost during readPixels().",
         { context: { method: "readPixels" } },
       );
     }
@@ -3998,8 +3997,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     if (record === null) {
       throw new FourError(
         LIFECYCLE_ERROR_CODE,
-        `readPixels() was asked for render target ${target.id}, which is ` +
-          "disposed (§83) or could not be allocated on this context.",
+        `Render target ${target.id} is disposed or could not be allocated.`,
         { context: { target: target.id } },
       );
     }
@@ -4007,22 +4005,22 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     if (readPixels === undefined) {
       throw new FourError(
         "UNSUPPORTED_GPU_FEATURE",
-        "This context does not implement the readPixels entry point; " +
-          "presence is the capability (§62).",
+        "WebGL readPixels is unavailable on this context.",
         { context: { entryPoint: "readPixels" } },
       );
     }
     if (region !== undefined) {
       validateReadbackRegion(region, record.width, record.height);
     }
-    const x = region === undefined ? 0 : region.x;
-    const y = region === undefined ? 0 : region.y;
-    const width = region === undefined ? record.width : region.width;
-    const height = region === undefined ? record.height : region.height;
+    const {
+      x = 0,
+      y = 0,
+      width = record.width,
+      height = record.height,
+    } = region ?? {};
     const floating = target.format === "rgba16float";
-    const pixels = floating
-      ? new Float32Array(width * height * 4)
-      : new Uint8Array(width * height * 4);
+    const Component = floating ? Float32Array : Uint8Array;
+    const pixels = new Component(width * height * 4);
     gl.bindFramebuffer(GL.FRAMEBUFFER, record.framebuffer);
     try {
       readPixels.call(

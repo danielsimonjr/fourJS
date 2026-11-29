@@ -44,6 +44,7 @@
  * bit-exact blit its documentation promises.
  */
 
+import type { OutputTransformEffect } from "@fourjs/render";
 import type { Disposable } from "@fourjs/core";
 
 import {
@@ -313,10 +314,9 @@ export class EffectProgram implements Disposable {
    * change — a chain that presents the same way every frame uploads them once
    * in the lifetime of the program.
    */
-  setOutputTransform(
-    toneMapping: "none" | "reinhard" | "aces" = "none",
-    exposure = 1,
-  ): void {
+  setOutputTransform(effect?: OutputTransformEffect): void {
+    const toneMapping = effect?.toneMapping;
+    const exposure = effect?.exposure ?? 1;
     const op = toneMapping === "reinhard" ? 1 : toneMapping === "aces" ? 2 : 0;
     const useExposure = exposure === 1 ? 0 : 1;
     const multiplier = useExposure ? Math.fround(exposure) : 0;
