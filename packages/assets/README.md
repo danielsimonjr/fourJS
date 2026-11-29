@@ -149,6 +149,8 @@ Sampling interpolates between the file's timestamps and holds the endpoints.
 
 An omitted glTF accessor buffer view initializes a native stream to zero. These streams share the aggregate decoded byte budget with sparse accessors. Optional Draco primitives still require usable uncompressed data when no decoder is supplied.
 
+The glTF loader recognizes optional and required `KHR_materials_unlit`. Imported unlit materials combine the linear base-color factor, the base-color texture and vertex RGBA. They retain the selected UV set and texture transform. Opaque draws ignore base alpha, masked draws apply the cutoff, and blended draws use the native material blending path.
+
 `createImageLutLoader({ decode })` reads a color-grading image containing a
 horizontal or vertical strip of square slices and returns a native RGBA8 3D
 texture source. The decoder supplies top-row-first texels. Use

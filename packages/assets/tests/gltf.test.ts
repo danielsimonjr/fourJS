@@ -334,6 +334,98 @@ beforeEach(() => {
   resetDevWarnings();
 });
 
+describe.each([
+  ["EXT_texture_webp", "decodeWebp", "webp"],
+  ["EXT_texture_avif", "decodeAvif", "avif"],
+] as const)("%s source selection", (extension, option, suffix) => {
+  const bytes = readFileSync(
+    new URL(
+      "../../../tests/fixtures/gltf/raster/green." + suffix,
+      import.meta.url,
+    ),
+  );
+  function document(required: boolean, fallback: boolean) {
+    return {
+      asset: { version: "2.0" },
+      extensionsUsed: [extension],
+      ...(required ? { extensionsRequired: [extension] } : {}),
+      images: [
+        { uri: "unused.png" },
+        { uri: "data:image/" + suffix + ";base64," + bytes.toString("base64") },
+      ],
+      textures: [
+        {
+          ...(fallback ? { source: 0 } : {}),
+          extensions: { [extension]: { source: 1 } },
+        },
+      ],
+      materials: [
+        {
+          extensions: {
+            KHR_materials_specular: {
+              specularTexture: { index: 0 },
+              specularColorTexture: { index: 0 },
+            },
+          },
+          pbrMetallicRoughness: {
+            baseColorTexture: { index: 0 },
+            metallicRoughnessTexture: { index: 0 },
+          },
+          normalTexture: { index: 0 },
+          occlusionTexture: { index: 0 },
+          emissiveTexture: { index: 0 },
+        },
+      ],
+    };
+  }
+  const decode = vi.fn(() => ({
+    width: 8,
+    height: 8,
+    data: new Uint8Array(256),
+  }));
+  it("selects extension data for all material slots and probes it before decoding", async () => {
+    decode.mockClear();
+    const a = await load(document(true, true), { [option]: decode });
+    expect(decode).toHaveBeenCalledTimes(1);
+    const m = a.materials[0];
+    expect([
+      m.baseColorTexture,
+      m.metallicRoughnessTexture,
+      m.normalTexture,
+      m.occlusionTexture,
+      m.emissiveTexture,
+      m.specularTexture,
+      m.specularColorTexture,
+    ]).toEqual([0, 0, 0, 0, 0, 0, 0]);
+    expect(a.textures[0]?.width).toBe(8);
+    await expect(
+      load(document(true, false), {
+        [option]: decode,
+        maximumDecodedBytes: 12,
+      }),
+    ).rejects.toThrow();
+    expect(decode).toHaveBeenCalledTimes(1);
+    const malformed = document(false, true);
+    malformed.images[1].uri = "data:image/png;base64,AAAA";
+    await expect(load(malformed, { [option]: decode })).rejects.toThrow();
+    expect(decode).toHaveBeenCalledTimes(1);
+  });
+  it("honors required and optional capabilities and validates unused sources", async () => {
+    await expect(load(document(true, true))).rejects.toThrow(extension);
+    const fallback = document(false, true);
+    fallback.images[0].uri = dataUri(new Uint8Array([42]));
+    const a = await load(fallback, {
+      decodeTexture: () => ({ width: 1, height: 1, data: new Uint8Array(4) }),
+    });
+    expect(a.textures[0]?.width).toBe(1);
+    expect(
+      (await load(document(false, false))).materials[0].ignoredTextures,
+    ).toHaveLength(7);
+    fallback.textures[0].extensions[extension].source = 5;
+    await expect(load(fallback)).rejects.toThrow();
+  });
+});
+
 describe("containers", () => {
   it("parses a .gltf JSON body with an embedded buffer", async () => {
     const asset = await load(triangleDocument());
@@ -594,10 +686,12 @@ describe("document shell", () => {
   it("records extensionsUsed as ignored", async () => {
     const asset = await load(
       corrupt(triangleDocument(), (c) => {
-        c["extensionsUsed"] = ["KHR_materials_unlit"];
+        c["extensionsUsed"] = ["EXT_unrecognized_for_test"];
       }),
     );
-    expect(asset.ignored).toEqual(["extensionsUsed (KHR_materials_unlit)"]);
+    expect(asset.ignored).toEqual([
+      "extensionsUsed (EXT_unrecognized_for_test)",
+    ]);
   });
 
   it("carries document extras through, detached (§78 user metadata)", async () => {
@@ -4094,94 +4188,22 @@ describe("KHR_lights_punctual validation", () => {
   });
 });
 
-describe.each([
-  ["EXT_texture_webp", "decodeWebp", "webp"],
-  ["EXT_texture_avif", "decodeAvif", "avif"],
-] as const)("%s source selection", (extension, option, suffix) => {
-  const bytes = readFileSync(
-    new URL(
-      "../../../tests/fixtures/gltf/raster/green." + suffix,
-      import.meta.url,
-    ),
+it("accepts required KHR_materials_unlit and rejects malformed extension payloads", async () => {
+  const extension = "KHR_materials_unlit";
+  const header = {
+    asset: { version: "2.0" },
+    extensionsUsed: [extension],
+    extensionsRequired: [extension],
+  };
+  const asset = await load({
+    ...header,
+    materials: [{ extensions: { [extension]: {} } }, {}],
+  });
+  expect(asset.materials[0].unlit).toBe(true);
+  expect(asset.materials[1].unlit).toBeUndefined();
+  await expectRefusal(
+    load({ ...header, materials: [{ extensions: { [extension]: false } }] }),
+    /KHR_materials_unlit/,
   );
-  function document(required: boolean, fallback: boolean) {
-    return {
-      asset: { version: "2.0" },
-      extensionsUsed: [extension],
-      ...(required ? { extensionsRequired: [extension] } : {}),
-      images: [
-        { uri: "unused.png" },
-        { uri: "data:image/" + suffix + ";base64," + bytes.toString("base64") },
-      ],
-      textures: [
-        {
-          ...(fallback ? { source: 0 } : {}),
-          extensions: { [extension]: { source: 1 } },
-        },
-      ],
-      materials: [
-        {
-          extensions: {
-            KHR_materials_specular: {
-              specularTexture: { index: 0 },
-              specularColorTexture: { index: 0 },
-            },
-          },
-          pbrMetallicRoughness: {
-            baseColorTexture: { index: 0 },
-            metallicRoughnessTexture: { index: 0 },
-          },
-          normalTexture: { index: 0 },
-          occlusionTexture: { index: 0 },
-          emissiveTexture: { index: 0 },
-        },
-      ],
-    };
-  }
-  const decode = vi.fn(() => ({
-    width: 8,
-    height: 8,
-    data: new Uint8Array(256),
-  }));
-  it("selects extension data for all material slots and probes it before decoding", async () => {
-    decode.mockClear();
-    const a = await load(document(true, true), { [option]: decode });
-    expect(decode).toHaveBeenCalledTimes(1);
-    const m = a.materials[0];
-    expect([
-      m.baseColorTexture,
-      m.metallicRoughnessTexture,
-      m.normalTexture,
-      m.occlusionTexture,
-      m.emissiveTexture,
-      m.specularTexture,
-      m.specularColorTexture,
-    ]).toEqual([0, 0, 0, 0, 0, 0, 0]);
-    expect(a.textures[0]?.width).toBe(8);
-    await expect(
-      load(document(true, false), {
-        [option]: decode,
-        maximumDecodedBytes: 12,
-      }),
-    ).rejects.toThrow();
-    expect(decode).toHaveBeenCalledTimes(1);
-    const malformed = document(false, true);
-    malformed.images[1].uri = "data:image/png;base64,AAAA";
-    await expect(load(malformed, { [option]: decode })).rejects.toThrow();
-    expect(decode).toHaveBeenCalledTimes(1);
-  });
-  it("honors required and optional capabilities and validates unused sources", async () => {
-    await expect(load(document(true, true))).rejects.toThrow(extension);
-    const fallback = document(false, true);
-    fallback.images[0].uri = dataUri(new Uint8Array([42]));
-    const a = await load(fallback, {
-      decodeTexture: () => ({ width: 1, height: 1, data: new Uint8Array(4) }),
-    });
-    expect(a.textures[0]?.width).toBe(1);
-    expect(
-      (await load(document(false, false))).materials[0].ignoredTextures,
-    ).toHaveLength(7);
-    fallback.textures[0].extensions[extension].source = 5;
-    await expect(load(fallback)).rejects.toThrow();
-  });
+  asset.dispose();
 });
