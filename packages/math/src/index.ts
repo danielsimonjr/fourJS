@@ -2,6 +2,8 @@ export const PACKAGE_NAME = "@fourjs/math";
 
 export { constructionCount, resetConstructionCount } from "./alloc-counter.js";
 export { Box2 } from "./box2.js";
+export { Box3 } from "./box3.js";
+export { Sphere } from "./sphere.js";
 export type { ColorRGB, ColorRGBA, ColorSpace } from "./color.js";
 export {
   linearToSrgb,
