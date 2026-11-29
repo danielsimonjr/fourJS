@@ -2866,7 +2866,12 @@ export class WebgpuRenderer implements Renderer {
       );
       return;
     }
-    if (kind !== "copy" && kind !== "grade" && kind !== "output-transform") {
+    if (
+      kind !== "fxaa" &&
+      kind !== "copy" &&
+      kind !== "grade" &&
+      kind !== "output-transform"
+    ) {
       return;
     }
 
