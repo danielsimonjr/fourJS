@@ -4,9 +4,25 @@ Task tracker for four.js. Keep entries short and actionable; move finished items
 (newest first) with the date. Larger context and decisions belong in `MEMORY.md`; released
 changes in `CHANGELOG.md`.
 
-## Three.js parity
+## Three.js functional parity
 
-- Vector scalar multiplication and division, plus Vector2/Vector3 scaled addition and squared distance, have differential tests against three@0.187.0. Other math, rendering, asset and add-on APIs remain open.
+Compare against Three.js r187. Count a capability when a fourJS application can
+use it through the native API. Existing behavior can differ where fourJS
+provides the same functionality. For example, ray picking needs the magnitude
+of a transformed direction, so retain the fourJS transform contract.
+
+| Capability | Existing implementation or verification | Remaining work |
+| --- | --- | --- |
+| Scene transforms, cameras and visibility | Native scene graph, perspective and orthographic projections, camera layers and world/local conversion in `@fourjs/scene` | Verify tiled projections, stereo views and distance-dependent levels of detail. |
+| Geometry construction and editing | Indexed triangle and line buffers, parametric primitives, paths, tessellation, skin and morph streams in `@fourjs/geometry` | Verify wireframes, crease extraction, mesh processing and swept and polyhedral primitives. |
+| Animation and interaction | Clips, mixers, blending and timelines in `@fourjs/animation`; picking and input propagation in `@fourjs/input`; orbit and trackball rigs in motion and scene | Verify ping-pong playback, root motion at turnarounds and camera-specific selection. |
+| Assets and interchange | Asset manager, glTF, textures and bounded image/mesh decoding in `@fourjs/assets` | Track import and export separately, including STL, OBJ and glTF export. Test round trips on actual geometry. |
+| Materials, textures and rendering | Standard and node materials, WebGL/WebGPU backends, shadow and post-processing passes | Compare environment lighting, physical material lobes, texture sampling, draw topologies and post-processing with rendered fixtures. |
+| Math and spatial queries | Native vectors, matrices, quaternions and frustum queries; r187 differential tests for vector arithmetic | Verify geometric queries and new operations with representative native callers. |
+| Platform features and add-ons | Coverage has not been established for spatial audio, WebXR, the remaining interchange formats and the full add-on collection. | Inventory the capabilities and identify native equivalents or missing application paths before claiming parity. |
+
+These rows track work at the capability level. A matching method name or a
+passing math test alone does not establish renderer, loader or add-on parity.
 
 ## 2026-09-12 — §96 image decoder memory
 
