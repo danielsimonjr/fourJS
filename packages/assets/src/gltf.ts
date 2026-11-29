@@ -162,6 +162,7 @@ import {
 
 const UV_TRANSFORM_EXTENSION = "KHR_texture_transform";
 const LIGHTS_EXTENSION = "KHR_lights_punctual";
+const IRIDESCENCE_EXTENSION = "KHR_materials_iridescence";
 const SHEEN_EXTENSION = "KHR_materials_sheen";
 const SPECULAR_EXTENSION = "KHR_materials_specular";
 const UNLIT_EXTENSION = "KHR_materials_unlit";
@@ -307,6 +308,8 @@ export type GltfTextureSlot =
   | "normalTexture"
   | "occlusionTexture"
   | "specularTexture"
+  | "iridescenceTexture"
+  | "iridescenceThicknessTexture"
   | "sheenColorTexture"
   | "sheenRoughnessTexture"
   | "specularColorTexture"
@@ -341,6 +344,11 @@ export interface GltfMaterialRecord {
   readonly ior?: number;
   /** Weight and linear tint from KHR_materials_specular. */
   readonly specularIntensity?: number;
+  readonly iridescence?:number;
+  readonly iridescenceIOR?:number;
+  readonly iridescenceThicknessRange?:readonly [number,number];
+  readonly iridescenceTexture?:number|null;
+  readonly iridescenceThicknessTexture?:number|null;
   readonly sheenColor?: readonly [number, number, number];
   readonly sheenRoughness?: number;
   readonly sheenColorTexture?: number | null;
@@ -2080,6 +2088,7 @@ async function parseGltf(
         !(
           entry === UV_TRANSFORM_EXTENSION ||
           entry === LIGHTS_EXTENSION ||
+          entry === IRIDESCENCE_EXTENSION ||
           entry === SHEEN_EXTENSION ||
           entry === SPECULAR_EXTENSION ||
           entry === UNLIT_EXTENSION ||
@@ -2122,6 +2131,7 @@ async function parseGltf(
     const ignoredExtensions = asArray(used, url, "extensionsUsed").filter(
       (name) =>
         name !== LIGHTS_EXTENSION &&
+        name !== IRIDESCENCE_EXTENSION &&
         name !== SHEEN_EXTENSION &&
         name !== SPECULAR_EXTENSION &&
         name !== UNLIT_EXTENSION &&
@@ -2542,6 +2552,10 @@ async function parseGltf(
       specularColor: readonly [number, number, number] | undefined;
     let specularTexture: number | null = null,
       specularColorTexture: number | null = null;
+    let iridescence:number|undefined;
+    let iridescenceIOR=1.3;
+    let iridescenceThicknessRange:readonly [number,number]=[100,400];
+    let iridescenceTexture:number|null=null,iridescenceThicknessTexture:number|null=null;
     let sheenColor: readonly [number, number, number] | undefined;
     let sheenRoughness = 0;
     let sheenColorTexture: number | null = null,
@@ -2562,6 +2576,23 @@ async function parseGltf(
         url,
         where + ".extensions",
       );
+      if (extensions[IRIDESCENCE_EXTENSION] !== undefined) {
+        const at=where+".extensions."+IRIDESCENCE_EXTENSION;
+        const ext=asObject(extensions[IRIDESCENCE_EXTENSION],url,at);
+        iridescence=optionalNumber(ext,"iridescenceFactor",0,url,at);
+        iridescenceIOR=optionalNumber(ext,"iridescenceIor",1.3,url,at);
+        const min=optionalNumber(ext,"iridescenceThicknessMinimum",100,url,at);
+        const max=optionalNumber(ext,"iridescenceThicknessMaximum",400,url,at);
+        if(iridescence<0||iridescence>1||iridescenceIOR<1||min<0||max<min)
+          refuse(url,at,"Invalid iridescence factor, film IOR or film thickness range.");
+        iridescenceThicknessRange=[min,max];
+        for(const slot of ["iridescenceTexture","iridescenceThicknessTexture"] as const){
+          if(ext[slot]===undefined)continue;
+          const index=textureInfo(ext[slot],at+"."+slot,slot,coordinates,transforms);
+          referenceTexture(index,"linear");
+          if(slot==="iridescenceTexture") iridescenceTexture=index; else iridescenceThicknessTexture=index;
+        }
+      }
       if (extensions[SHEEN_EXTENSION] !== undefined) {
         const at = where + ".extensions." + SHEEN_EXTENSION;
         const ext = asObject(extensions[SHEEN_EXTENSION], url, at);
@@ -2824,6 +2855,7 @@ async function parseGltf(
               specularColorTexture,
             ),
           }),
+      ...(iridescence===undefined ? {} : {iridescence,iridescenceIOR,iridescenceThicknessRange,iridescenceTexture:usable("iridescenceTexture",iridescenceTexture),iridescenceThicknessTexture:usable("iridescenceThicknessTexture",iridescenceThicknessTexture)}),
       ...(sheenColor === undefined
         ? {}
         : {
@@ -3080,6 +3112,7 @@ async function parseGltf(
         emissiveTexture: drop("emissiveTexture", material.emissiveTexture),
         normalTexture: drop("normalTexture", material.normalTexture),
         occlusionTexture: drop("occlusionTexture", material.occlusionTexture),
+        ...(material.iridescence===undefined ? {} : {iridescenceTexture:drop("iridescenceTexture",material.iridescenceTexture??null),iridescenceThicknessTexture:drop("iridescenceThicknessTexture",material.iridescenceThicknessTexture??null)}),
         ...(material.sheenColor === undefined
           ? {}
           : {
