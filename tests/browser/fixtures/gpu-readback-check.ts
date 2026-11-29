@@ -72,6 +72,21 @@ export function registerGpuReadbackTest(): void {
     });
   });
 
+  test("desktop stereo renders opposite foreground parallax in adjacent viewports", async ({
+    page,
+  }, info) => {
+    const backend = info.project.name === "webgpu" ? "webgpu" : "webgl";
+    expect(
+      await page.evaluate(
+        (b) => window.fourStereoCameraProbe!(b as "webgl" | "webgpu"),
+        backend,
+      ),
+    ).toEqual([
+      { count: 4, center: 20 },
+      { count: 4, center: 12 },
+    ]);
+  });
+
   test("RFC 0009 refresh then CanvasTexture upload preserves target pixels", async ({
     page,
   }, info) => {
@@ -121,6 +136,10 @@ export function registerGpuReadbackTest(): void {
     );
     expect(cutoff.shadow[0][0]).toBeGreaterThan(160);
     expect(cutoff.shadow[1][0]).toBeLessThan(50);
+    expect(cutoff.mirroredShadow[0][0]).toBeLessThan(50);
+    expect(cutoff.mirroredShadow[1][0]).toBeGreaterThan(160);
+    expect(cutoff.mirroredPicks).toEqual([true, true]);
+    expect(cutoff.mirrored).toEqual([cutoff.masked[1], cutoff.masked[0]]);
     expect(cutoff.picked).toEqual([true, true]);
     expect(cutoff.masked).toEqual([
       [0, 0, 255, 255],

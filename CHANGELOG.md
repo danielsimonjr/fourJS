@@ -8,8 +8,13 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-11-29 — material texture transforms
+
+- Standard materials support independent offset, repeat and rotation for each of their five texture slots. glTF imports preserve `KHR_texture_transform` on the first UV set when multiple slots or materials share a texture.
+
 ### 2026-11-29 — tiled camera views, projections and swept geometry
 
+- A desktop stereo rig derives two native eye cameras with parallel axes, configurable eye separation and an off-axis convergence plane.
 - Perspective and orthographic cameras can render tiles of one full image. Picking and scene serialization preserve the tile, including its pixel offsets and dimensions.
 - Matrix4 can build off-center and reversed-depth projections and construct rotations from Euler angles and quaternions. MathUtils adds scalar interpolation, angle conversion and normalized attribute encoding.
 - Geometry now supports torus knots and partial-angle lathe sweeps.
@@ -26,6 +31,7 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 - Added vector component access, interpolation, clamping, rounding, spherical and cylindrical conversions, matrix transforms, and array and buffer attribute transfers.
 - Added Box2 bounds and Line3 segment queries to the public math package.
+- Added forward ray queries for spatial bounds, planes, triangles, points and segments. Transformed rays retain their direction scale, including in the input picker.
 
 ### 2026-11-29 — unlit mesh alpha blending
 
@@ -52,6 +58,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 - Register alternative scene subtrees with `LOD.addLevel(node, distance)`. Each viewport
   renders and picks the level selected by the distance between its camera and the group.
   Nested levels follow ancestor transforms. Shared shadow maps use the closest level.
+
+### 2026-11-29 — scene fog
+
+- Set a linear range or exponential-squared density on a render root with `setSceneFog`. Both GPU backends apply fog per viewport before blending transparent surfaces.
 
 ### 2026-11-29 — cube-map material lighting
 

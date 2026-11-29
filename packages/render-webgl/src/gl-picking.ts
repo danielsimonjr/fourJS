@@ -1406,7 +1406,11 @@ export class WebglPickingService implements PickingService {
           gl.bindTexture(GL.TEXTURE_2D, texture);
           sampledMask = true;
         }
-        program.cutout.set(factor, texture === null ? null : cutoff);
+        program.cutout.set(
+          factor,
+          texture === null ? null : cutoff,
+          material?.textureTransformRows,
+        );
         if (!maskPass) {
           encodePickId(tableIndex, idScratch);
           program.setId(idScratch);

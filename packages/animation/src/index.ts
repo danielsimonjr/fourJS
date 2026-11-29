@@ -158,3 +158,5 @@ export {
   vector3Adapter,
   vector4Adapter,
 } from "./values.js";
+
+export { makeAdditiveClip } from "./additive-clip.js";

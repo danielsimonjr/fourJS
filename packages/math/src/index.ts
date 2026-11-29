@@ -31,6 +31,8 @@ export {
 export type { DepthRange } from "./matrix4.js";
 export type { QuaternionArray } from "./quaternion.js";
 export { Quaternion } from "./quaternion.js";
+export { Ray } from "./ray.js";
+export { rayBoxParameter } from "./ray-box.js";
 export { Rectangle2 } from "./rectangle2.js";
 export { Spherical } from "./spherical.js";
 export { Vector2 } from "./vector2.js";

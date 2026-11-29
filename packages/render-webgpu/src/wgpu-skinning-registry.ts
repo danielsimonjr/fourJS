@@ -47,6 +47,8 @@ import type { WgpuStencilDescriptor } from "./wgpu-pipeline-cache.js";
  * against a layout the renderer has already abandoned.
  */
 export interface SkinningPipelineHost {
+  /** Whether the host supplies the extended per-view fog uniforms. */
+  readonly sceneFog?: boolean;
   /** The renderer's device, or `null` before `initialize` / after `dispose`. */
   device(): GpuDevice | null;
   /**
