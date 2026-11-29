@@ -164,9 +164,13 @@ import {
 
 const UV_TRANSFORM_EXTENSION = "KHR_texture_transform";
 const LIGHTS_EXTENSION = "KHR_lights_punctual";
+const ANISOTROPY_EXTENSION = "KHR_materials_anisotropy";
+const IRIDESCENCE_EXTENSION = "KHR_materials_iridescence";
 const SHEEN_EXTENSION = "KHR_materials_sheen";
 const SPECULAR_EXTENSION = "KHR_materials_specular";
 const UNLIT_EXTENSION = "KHR_materials_unlit";
+const DISPERSION_EXTENSION = "KHR_materials_dispersion";
+const VOLUME_EXTENSION = "KHR_materials_volume";
 const TRANSMISSION_EXTENSION = "KHR_materials_transmission";
 const CLEARCOAT_EXTENSION = "KHR_materials_clearcoat";
 const IOR_EXTENSION = "KHR_materials_ior";
@@ -312,9 +316,13 @@ export type GltfTextureSlot =
   | "normalTexture"
   | "occlusionTexture"
   | "specularTexture"
+  | "anisotropyTexture"
+  | "iridescenceTexture"
+  | "iridescenceThicknessTexture"
   | "sheenColorTexture"
   | "sheenRoughnessTexture"
   | "specularColorTexture"
+  | "thicknessTexture"
   | "transmissionTexture"
   | "clearcoatTexture"
   | "clearcoatRoughnessTexture"
@@ -345,6 +353,22 @@ export interface GltfMaterialRecord {
   readonly ior?: number;
   /** Weight and linear tint from KHR_materials_specular. */
   readonly specularIntensity?: number;
+  /** Directional microfacet stretch from KHR_materials_anisotropy. */
+  readonly anisotropy?: number;
+  /** Authored counterclockwise rotation in the glTF tangent frame, in radians. */
+  readonly anisotropyRotation?: number;
+  /** Linear RG tangent direction and blue strength texture index. */
+  readonly anisotropyTexture?: number | null;
+  /** Thin-film interference strength in [0, 1]. Zero disables the film. */
+  readonly iridescence?: number;
+  /** Refractive index of the thin film, at least one. */
+  readonly iridescenceIOR?: number;
+  /** Minimum and maximum film thickness in nanometres. */
+  readonly iridescenceThicknessRange?: readonly [number, number];
+  /** Linear red-channel strength texture. */
+  readonly iridescenceTexture?: number | null;
+  /** Linear green-channel thickness texture. */
+  readonly iridescenceThicknessTexture?: number | null;
   readonly sheenColor?: readonly [number, number, number];
   readonly sheenRoughness?: number;
   readonly sheenColorTexture?: number | null;
@@ -353,6 +377,12 @@ export interface GltfMaterialRecord {
   /** Dielectric reflection weight uses alpha, and its color texture uses sRGB components. */
   readonly specularTexture?: number | null;
   /** Fraction of dielectric light transmitted and its linear red-channel texture. */
+  readonly thickness?: number;
+  readonly attenuationDistance?: number;
+  readonly attenuationColor?: readonly [number, number, number];
+  readonly thicknessTexture?: number | null;
+  /** Nonnegative KHR_materials_dispersion coefficient. */
+  readonly dispersion?: number;
   readonly transmission?: number;
   readonly transmissionTexture?: number | null;
   readonly clearcoatTexture?: number | null;
@@ -2094,9 +2124,13 @@ async function parseGltf(
         !(
           entry === UV_TRANSFORM_EXTENSION ||
           entry === LIGHTS_EXTENSION ||
+          entry === ANISOTROPY_EXTENSION ||
+          entry === IRIDESCENCE_EXTENSION ||
           entry === SHEEN_EXTENSION ||
           entry === SPECULAR_EXTENSION ||
           entry === UNLIT_EXTENSION ||
+          entry === DISPERSION_EXTENSION ||
+          entry === VOLUME_EXTENSION ||
           entry === TRANSMISSION_EXTENSION ||
           entry === CLEARCOAT_EXTENSION ||
           entry === IOR_EXTENSION ||
@@ -2138,9 +2172,13 @@ async function parseGltf(
     const ignoredExtensions = asArray(used, url, "extensionsUsed").filter(
       (name) =>
         name !== LIGHTS_EXTENSION &&
+        name !== ANISOTROPY_EXTENSION &&
+        name !== IRIDESCENCE_EXTENSION &&
         name !== SHEEN_EXTENSION &&
         name !== SPECULAR_EXTENSION &&
         name !== UNLIT_EXTENSION &&
+        name !== DISPERSION_EXTENSION &&
+        name !== VOLUME_EXTENSION &&
         name !== TRANSMISSION_EXTENSION &&
         name !== CLEARCOAT_EXTENSION &&
         name !== IOR_EXTENSION &&
@@ -2582,10 +2620,23 @@ async function parseGltf(
       specularColor: readonly [number, number, number] | undefined;
     let specularTexture: number | null = null,
       specularColorTexture: number | null = null;
+    let anisotropy: number | undefined,
+      anisotropyRotation = 0,
+      anisotropyTexture: number | null = null;
+    let iridescence: number | undefined;
+    let iridescenceIOR = 1.3;
+    let iridescenceThicknessRange: readonly [number, number] = [100, 400];
+    let iridescenceTexture: number | null = null,
+      iridescenceThicknessTexture: number | null = null;
     let sheenColor: readonly [number, number, number] | undefined;
     let sheenRoughness = 0;
     let sheenColorTexture: number | null = null,
       sheenRoughnessTexture: number | null = null;
+    let thickness: number | undefined;
+    let attenuationDistance: number | undefined;
+    let attenuationColor: readonly [number, number, number] | undefined;
+    let thicknessTexture: number | null = null;
+    let dispersion: number | undefined;
     let transmission: number | undefined;
     let transmissionTexture: number | null = null;
     let clearcoat: number | undefined, clearcoatRoughness: number | undefined;
@@ -2598,6 +2649,79 @@ async function parseGltf(
         url,
         where + ".extensions",
       );
+      if (extensions[ANISOTROPY_EXTENSION] !== undefined) {
+        const at = where + ".extensions." + ANISOTROPY_EXTENSION;
+        const ext = asObject(extensions[ANISOTROPY_EXTENSION], url, at);
+        anisotropy = optionalNumber(ext, "anisotropyStrength", 0, url, at);
+        anisotropyRotation = optionalNumber(
+          ext,
+          "anisotropyRotation",
+          0,
+          url,
+          at,
+        );
+        if (anisotropy < 0 || anisotropy > 1)
+          refuse(url, at, "Anisotropy strength must be in [0,1].");
+        if (ext["anisotropyTexture"] !== undefined) {
+          anisotropyTexture = textureInfo(
+            ext["anisotropyTexture"],
+            at + ".anisotropyTexture",
+            "anisotropyTexture",
+            coordinates,
+            transforms,
+          );
+          referenceTexture(anisotropyTexture, "linear");
+        }
+      }
+      if (extensions[IRIDESCENCE_EXTENSION] !== undefined) {
+        const at = where + ".extensions." + IRIDESCENCE_EXTENSION;
+        const ext = asObject(extensions[IRIDESCENCE_EXTENSION], url, at);
+        iridescence = optionalNumber(ext, "iridescenceFactor", 0, url, at);
+        iridescenceIOR = optionalNumber(ext, "iridescenceIor", 1.3, url, at);
+        const min = optionalNumber(
+          ext,
+          "iridescenceThicknessMinimum",
+          100,
+          url,
+          at,
+        );
+        const max = optionalNumber(
+          ext,
+          "iridescenceThicknessMaximum",
+          400,
+          url,
+          at,
+        );
+        if (
+          iridescence < 0 ||
+          iridescence > 1 ||
+          iridescenceIOR < 1 ||
+          min < 0 ||
+          max < min
+        )
+          refuse(
+            url,
+            at,
+            "Invalid iridescence factor, film IOR or film thickness range.",
+          );
+        iridescenceThicknessRange = [min, max];
+        for (const slot of [
+          "iridescenceTexture",
+          "iridescenceThicknessTexture",
+        ] as const) {
+          if (ext[slot] === undefined) continue;
+          const index = textureInfo(
+            ext[slot],
+            at + "." + slot,
+            slot,
+            coordinates,
+            transforms,
+          );
+          referenceTexture(index, "linear");
+          if (slot === "iridescenceTexture") iridescenceTexture = index;
+          else iridescenceThicknessTexture = index;
+        }
+      }
       if (extensions[SHEEN_EXTENSION] !== undefined) {
         const at = where + ".extensions." + SHEEN_EXTENSION;
         const ext = asObject(extensions[SHEEN_EXTENSION], url, at);
@@ -2689,6 +2813,53 @@ async function parseGltf(
           where + ".extensions." + UNLIT_EXTENSION,
         );
         unlit = true;
+      }
+      if (extensions[DISPERSION_EXTENSION] !== undefined) {
+        const at = where + ".extensions." + DISPERSION_EXTENSION;
+        const ext = asObject(extensions[DISPERSION_EXTENSION], url, at);
+        dispersion = optionalNumber(ext, "dispersion", 0, url, at);
+        if (dispersion < 0) refuse(url, at, "Dispersion must be nonnegative.");
+      }
+      if (extensions[VOLUME_EXTENSION] !== undefined) {
+        const at = where + ".extensions." + VOLUME_EXTENSION;
+        const ext = asObject(extensions[VOLUME_EXTENSION], url, at);
+        thickness = optionalNumber(ext, "thicknessFactor", 0, url, at);
+        attenuationDistance = optionalNumber(
+          ext,
+          "attenuationDistance",
+          Infinity,
+          url,
+          at,
+        );
+        const tint = optionalTuple(
+          ext,
+          "attenuationColor",
+          3,
+          [1, 1, 1],
+          url,
+          at,
+        );
+        if (
+          thickness < 0 ||
+          attenuationDistance <= 0 ||
+          tint.some((c) => c < 0 || c > 1)
+        )
+          refuse(
+            url,
+            at,
+            "Invalid volume thickness, attenuation distance or color.",
+          );
+        attenuationColor = [tint[0], tint[1], tint[2]];
+        if (ext.thicknessTexture !== undefined) {
+          thicknessTexture = textureInfo(
+            ext.thicknessTexture,
+            at + ".thicknessTexture",
+            "thicknessTexture",
+            coordinates,
+            transforms,
+          );
+          referenceTexture(thicknessTexture, "linear");
+        }
       }
       if (extensions[TRANSMISSION_EXTENSION] !== undefined) {
         const at = where + ".extensions." + TRANSMISSION_EXTENSION;
@@ -2847,6 +3018,28 @@ async function parseGltf(
               specularColorTexture,
             ),
           }),
+      ...(anisotropy === undefined
+        ? {}
+        : {
+            anisotropy,
+            anisotropyRotation,
+            anisotropyTexture: usable("anisotropyTexture", anisotropyTexture),
+          }),
+      ...(iridescence === undefined
+        ? {}
+        : {
+            iridescence,
+            iridescenceIOR,
+            iridescenceThicknessRange,
+            iridescenceTexture: usable(
+              "iridescenceTexture",
+              iridescenceTexture,
+            ),
+            iridescenceThicknessTexture: usable(
+              "iridescenceThicknessTexture",
+              iridescenceThicknessTexture,
+            ),
+          }),
       ...(sheenColor === undefined
         ? {}
         : {
@@ -2857,6 +3050,15 @@ async function parseGltf(
               "sheenRoughnessTexture",
               sheenRoughnessTexture,
             ),
+          }),
+      ...(dispersion === undefined ? {} : { dispersion }),
+      ...(thickness === undefined
+        ? {}
+        : {
+            thickness,
+            attenuationColor,
+            attenuationDistance,
+            thicknessTexture: usable("thicknessTexture", thicknessTexture),
           }),
       ...(transmission === undefined
         ? {}
@@ -3104,6 +3306,26 @@ async function parseGltf(
         emissiveTexture: drop("emissiveTexture", material.emissiveTexture),
         normalTexture: drop("normalTexture", material.normalTexture),
         occlusionTexture: drop("occlusionTexture", material.occlusionTexture),
+        ...(material.anisotropy === undefined
+          ? {}
+          : {
+              anisotropyTexture: drop(
+                "anisotropyTexture",
+                material.anisotropyTexture ?? null,
+              ),
+            }),
+        ...(material.iridescence === undefined
+          ? {}
+          : {
+              iridescenceTexture: drop(
+                "iridescenceTexture",
+                material.iridescenceTexture ?? null,
+              ),
+              iridescenceThicknessTexture: drop(
+                "iridescenceThicknessTexture",
+                material.iridescenceThicknessTexture ?? null,
+              ),
+            }),
         ...(material.sheenColor === undefined
           ? {}
           : {
@@ -3114,6 +3336,14 @@ async function parseGltf(
               sheenRoughnessTexture: drop(
                 "sheenRoughnessTexture",
                 material.sheenRoughnessTexture ?? null,
+              ),
+            }),
+        ...(material.thickness === undefined
+          ? {}
+          : {
+              thicknessTexture: drop(
+                "thicknessTexture",
+                material.thicknessTexture ?? null,
               ),
             }),
         ...(material.transmission === undefined

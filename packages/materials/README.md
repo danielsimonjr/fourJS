@@ -45,6 +45,26 @@ from `KHR_materials_clearcoat`.
 
 Set `transmission` between zero and one on a dielectric standard material. Each camera captures its opaque geometry and background for refraction. The red channel of `transmissionMap` scales the factor and supports per-slot UV transforms. `thickness` controls the refraction path in local scene units and defaults to zero for a thin sheet. The surface IOR bends the ray, roughness blurs the image, and base color tints it.
 
-The camera capture excludes blended and transmissive geometry. Rays reaching the edge sample the nearest capture texel. glTF import and GLB export support `KHR_materials_transmission`. Optical thickness is a native parameter.
+Set `dispersion` above zero to split the refracted red, green, and blue paths by wavelength. The green ray uses the surface IOR. Red bends less and blue bends more. The default of zero uses a single refracted path. glTF import and GLB export preserve the coefficient through `KHR_materials_dispersion`.
+
+The camera capture excludes blended and transmissive geometry. Rays reaching the edge sample the nearest capture texel. glTF import and GLB export support `KHR_materials_transmission`. glTF import and export also support `KHR_materials_volume`: `thickness` is a local-space path length and `thicknessMap` multiplies it by its linear green channel. The RGB `attenuationColor` gives the light remaining after one world-space `attenuationDistance`. A zero-thickness surface or infinite attenuation distance transmits without absorption.
+
+Each camera packs the independent transmission and thickness textures of a mapped volume into one screen-space optical image, preserving per-slot UVs, transforms and filtering. Distinct materials have independent images. The final refraction draw uses the existing transmission sampler, including when a volume also uses sheen, clearcoat, shadows and environment lighting.
 
 `StandardMaterial.sheenColor` takes linear RGB in [0,1]. Black disables the sheen layer. `sheenRoughness` sets its width. WebGL and WebGPU evaluate the Charlie distribution under directional and punctual lights and integrate a fitted sheen response under cube environment lighting. The glTF `KHR_materials_sheen` color map contributes sRGB-decoded RGB and the roughness map contributes linear alpha. Each map supports its own UV set and transform.
+
+`StandardMaterial.iridescence` sets the thin-film strength from zero to one.
+`iridescenceIOR` defaults to 1.3 and `iridescenceThicknessRange` defaults to
+[100, 400] nanometres. A linear red map scales strength and a linear green map
+interpolates thickness across that range. Without a thickness map the surface
+uses the maximum thickness. Both maps have independent UVs and transforms.
+WebGL and WebGPU evaluate film interference under direct and environment light.
+glTF import and GLB export preserve these properties through `KHR_materials_iridescence`.
+
+A standard material's `anisotropy` ranges from zero to one. The native
+`anisotropyRotation` rotates its specular lobe in the tangent plane in
+radians. An optional linear map stores the tangent direction in red and
+green, and scales strength with blue. The glTF reader and GLB writer adapt
+these directions to the native upward V axis. `anisotropyMapFlipY` accepts
+a map authored in a downward V basis. Direct lights evaluate anisotropic GGX
+and environment reflections follow the bent reflection direction.

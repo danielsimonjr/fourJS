@@ -286,12 +286,18 @@ it("encodes colour and data slots in their designated transfer functions and rej
     clearcoatRoughnessMap: srgb,
     clearcoatNormalMap: srgb,
     clearcoatNormalScale: -0.25,
+    anisotropyMap: srgb,
+    iridescenceMap: srgb,
+    iridescenceThicknessMap: srgb,
   });
   m.setTextureTransform("map", { repeat: [0, -2], rotation: 0.5 });
   const write = materialTextureWriter();
   const slots = write(m);
   expect(slots.baseColorTexture?.image.data).toEqual(
     Uint8Array.of(188, 188, 188, 64),
+  );
+  expect(slots.anisotropyTexture?.image.data).toEqual(
+    Uint8Array.of(55, 200, 55, 64),
   );
   expect(slots.normalTexture?.image.data).toEqual(
     Uint8Array.of(55, 55, 55, 64),
@@ -302,6 +308,8 @@ it("encodes colour and data slots in their designated transfer functions and rej
   expect(slots.sheenRoughnessTexture?.image).toBe(slots.normalTexture?.image);
   expect(slots.clearcoatNormalTexture?.scale).toBe(-0.25);
   for (const tex of [
+    slots.iridescenceTexture,
+    slots.iridescenceThicknessTexture,
     slots.clearcoatTexture,
     slots.clearcoatRoughnessTexture,
     slots.clearcoatNormalTexture,

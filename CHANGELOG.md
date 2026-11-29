@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-11-29 — screen-space ambient occlusion
+
+- Darken visible depth creases on WebGL and WebGPU with camera-space radius and adjustable intensity.
+
 ### 2026-11-29 — depth of field
 
 - Focus a scene at a camera-space distance on WebGL and WebGPU, with adjustable aperture and blur radius.
@@ -31,6 +35,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 ### 2026-11-29 — fabric sheen
 
 - Render Khronos glTF sheen factors and texture maps in WebGL and WebGPU and preserve them through GLB export.
+
+### 2026-11-29 — optical volume absorption
+
+- Standard materials apply Beer–Lambert absorption over the refracted world-space path. glTF import and GLB export preserve `KHR_materials_volume` thickness, its independent green-channel map, attenuation color and distance.
 
 ### 2026-11-29 — dielectric specular materials
 
@@ -157,6 +165,7 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ### Added
 
+- Added wavelength-dependent dielectric refraction and glTF `KHR_materials_dispersion` round trips.
 - **WebGL shader-family seams (2026-11-04, W11.5)**: the shadow atlas and the 2–4 morph target
   programs are opt-in registrations (`registerGlShadowAtlas()`, `registerGlMorphTargets()`), like
   skinning and batching already were; an unregistered family degrades to the single-map shadow or

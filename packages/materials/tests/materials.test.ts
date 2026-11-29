@@ -1057,3 +1057,93 @@ it("keeps sheen factor edits atomic, validates roughness and tracks both maps", 
   material.sheenRoughnessMap = null;
   expect(material.version).toBe(4);
 });
+
+it("tracks and validates nonnegative chromatic dispersion", () => {
+  const material = new StandardMaterial();
+  expect(material.dispersion).toBe(0);
+  const version = material.version;
+  material.dispersion = 1.75;
+  expect(material.version).toBeGreaterThan(version);
+  for (const value of [-1, Infinity, NaN])
+    expect(() => {
+      material.dispersion = value;
+    }).toThrow(/Dispersion/);
+  expect(material.dispersion).toBe(1.75);
+});
+
+it("validates optical volume tint and attenuation distance atomically", () => {
+  const m = new StandardMaterial();
+  expect(m.attenuationColor).toEqual([1, 1, 1]);
+  expect(m.attenuationDistance).toBe(Infinity);
+  m.setAttenuationColor(0, 0.5, 1);
+  m.attenuationDistance = 2;
+  m.thicknessMap = null;
+  expect(() => m.setAttenuationColor(0.2, 1.1, 0)).toThrow();
+  expect(m.attenuationColor).toEqual([0, 0.5, 1]);
+  expect(m.thicknessMap).toBeNull();
+  for (const distance of [0, -1, NaN])
+    expect(() => {
+      m.attenuationDistance = distance;
+    }).toThrow();
+  expect(m.attenuationDistance).toBe(2);
+  expect(() => new StandardMaterial({ attenuationDistance: 0 })).toThrow();
+});
+
+it("validates film parameters and tracks independently mapped film strength and thickness", () => {
+  const material = new StandardMaterial();
+  expect(material.iridescence).toBe(0);
+  expect(material.iridescenceIOR).toBe(1.3);
+  expect(material.iridescenceThicknessRange).toEqual([100, 400]);
+  const range: [number, number] = [0, 500];
+  material.iridescenceThicknessRange = range;
+  range[0] = 22;
+  expect(material.iridescenceThicknessRange).toEqual([0, 500]);
+  expect(Object.isFrozen(material.iridescenceThicknessRange)).toBe(true);
+  material.iridescence = 0.4;
+  material.iridescenceIOR = 2;
+  expect(() => {
+    material.iridescence = NaN;
+  }).toThrow();
+  expect(() => {
+    material.iridescenceIOR = 0.5;
+  }).toThrow();
+  for (const range of [
+    [2, 1],
+    [-1, 1],
+    [1, Infinity],
+  ] as const)
+    expect(() => {
+      material.iridescenceThicknessRange = range;
+    }).toThrow();
+  const texture = fakeTexture();
+  for (const slot of ["iridescenceMap", "iridescenceThicknessMap"] as const) {
+    expect(material[slot]).toBeNull();
+    const before = material.version;
+    material[slot] = texture;
+    expect(material[slot]).toBe(texture);
+    expect(material.version).toBeGreaterThan(before);
+  }
+  material.dispose();
+});
+
+it("validates and dirties directional specular factors and the linear map", () => {
+  const m = new StandardMaterial();
+  expect([m.anisotropy, m.anisotropyRotation, m.anisotropyMap]).toEqual([
+    0,
+    0,
+    null,
+  ]);
+  const v = m.version;
+  m.anisotropy = 0.75;
+  m.anisotropyRotation = -2 * Math.PI;
+  m.anisotropyMap = fakeTexture();
+  expect(m.version).toBeGreaterThan(v);
+  expect(m.anisotropyMap).not.toBeNull();
+  expect(() => {
+    m.anisotropyRotation = NaN;
+  }).toThrow();
+  expect(() => {
+    m.anisotropy = 1.1;
+  }).toThrow();
+  m.dispose();
+});

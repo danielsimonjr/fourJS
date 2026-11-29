@@ -92,6 +92,10 @@ from triangle positions, normals, and UVs. The fourth component gives the
 bitangent sign for mirrored charts. Indexed meshes share tangent contributions
 across incident faces. Assign the result to `geometry.tangents` to carry the frame through cloning, vertex remapping, affine baking, CPU skinning and GPU upload. glTF import and export reverse the handedness component to account for the native UV origin.
 
+`MarchingCubesField(resolution)` stores a cubic Float32 field of 4–256 samples per axis. Use `sample((x, y, z) => radius ** 2 - x*x - y*y - z*z)` for a sphere centered at the origin, or `addBall(x, y, z, strength, subtract)` for reciprocal metaballs with centers in normalized [0, 1] coordinates. Negative strengths carve cavities. `extract(isolation, maxTriangles)` returns independent nonindexed triangles with outward gradient normals. The default isolation is 80 for metaballs. Pass 0 for a signed field. The default triangle budget is 100,000 and the upper limit is one million.
+
+Sample coordinates follow `2 * index / resolution - 1`. Leave one sample of padding on each side for central differences. A surface crossing that inner domain boundary remains open. Ambiguous cube cases use the classic marching-cubes connectivity.
+
 Use `parametricGeometry((u, v, out) => out.set(u, v, u * v), slices, stacks)`
 to build a renderable UV patch. The builder generates positions, surface normals,
 texture coordinates and indexed triangles from the supplied function.
@@ -120,3 +124,5 @@ vertex streams and preserve the source mesh.
 attribute tuples. Shared corners keep the first vertex in draw order.
 Differences in UVs, normals, colors, skinning or morph poses preserve seams.
 The default quantization step is 0.0001. Use zero for exact matching.
+
+Use `splitConvexHull(hull, plane)` to cut a convex solid into closed positive and negative pieces in local coordinates. A tangent or disjoint plane returns the original solid on its occupied side. `measureConvexHull(piece)` returns its volume and centroid for assigning uniform-density masses, and `convexGeometry(piece)` builds its shaded surface.

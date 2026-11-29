@@ -144,6 +144,154 @@ it("shares binary positions across materials and validates glTF factor bounds", 
       { alphaMode: "OPAQUE" },
     ],
   });
+  for (const props of [
+    { anisotropy: NaN },
+    { anisotropy: -0.1 },
+    { anisotropy: 1.1 },
+    { anisotropyRotation: Infinity },
+  ]) {
+    expect(() =>
+      exportMeshHierarchyGlb(
+        [{ geometry, surface: { ...surface, ...props } }],
+        [0],
+      ),
+    ).toThrow(/anisotropy/);
+  }
+  const film = {
+    iridescence: 0.5,
+    iridescenceIOR: 1.75,
+    iridescenceThicknessRange: [80, 510] as const,
+  };
+  const physical = exportMeshHierarchyGlb(
+    [
+      {
+        geometry,
+        surface: {
+          ...surface,
+          ...film,
+          anisotropy: 0.6,
+          anisotropyRotation: -0.4,
+        },
+      },
+    ],
+    [0],
+  );
+  expect(json(physical)).toMatchObject({
+    materials: [
+      {
+        extensions: {
+          KHR_materials_anisotropy: {
+            anisotropyStrength: 0.6,
+            anisotropyRotation: -0.4,
+          },
+          KHR_materials_iridescence: {
+            iridescenceFactor: 0.5,
+            iridescenceIor: 1.75,
+            iridescenceThicknessMinimum: 80,
+            iridescenceThicknessMaximum: 510,
+          },
+        },
+      },
+    ],
+  });
+  for (const props of [
+    { iridescence: -1 },
+    { iridescenceIOR: 0.5 },
+    { iridescenceThicknessRange: [40, 20] as const },
+  ])
+    expect(() =>
+      exportMeshHierarchyGlb(
+        [{ geometry, surface: { ...surface, ...props } }],
+        [0],
+      ),
+    ).toThrow(/iridescence/);
+  const disperse = (dispersion: number) =>
+    exportMeshHierarchyGlb(
+      [{ geometry, surface: { ...surface, dispersion } }],
+      [0],
+    );
+  expect(json(disperse(1.25))).toMatchObject({
+    materials: [
+      { extensions: { KHR_materials_dispersion: { dispersion: 1.25 } } },
+    ],
+  });
+  expect(json(disperse(0))).not.toHaveProperty(
+    "materials.0.extensions.KHR_materials_dispersion",
+  );
+  for (const invalid of [NaN, -1])
+    expect(() => disperse(invalid)).toThrow(/Dispersion/);
+  const glass = { ...surface, dispersion: 1.25, transmission: 1 };
+  for (const volume of [
+    { thickness: 1 },
+    { attenuationDistance: 2 },
+    { attenuationColor: [0.5, 1, 1] as const },
+  ]) {
+    const document = json(
+      exportMeshHierarchyGlb(
+        [{ geometry, surface: { ...glass, ...volume } }],
+        [0],
+      ),
+    );
+    expect(document).toMatchObject({
+      materials: [
+        {
+          extensions: {
+            KHR_materials_dispersion: { dispersion: 1.25 },
+            KHR_materials_transmission: { transmissionFactor: 1 },
+            KHR_materials_volume: {
+              thicknessFactor: volume.thickness ?? 0,
+              attenuationColor: volume.attenuationColor ?? [1, 1, 1],
+            },
+          },
+        },
+      ],
+    });
+    if (volume.attenuationDistance === undefined)
+      expect(document).not.toHaveProperty(
+        "materials.0.extensions.KHR_materials_volume.attenuationDistance",
+      );
+    else
+      expect(document).toHaveProperty(
+        "materials.0.extensions.KHR_materials_volume.attenuationDistance",
+        2,
+      );
+  }
+  for (const invalid of [
+    { thickness: NaN },
+    { thickness: -1 },
+    { attenuationDistance: 0 },
+    { attenuationColor: [1, 2, 1] as const },
+  ]) {
+    expect(() =>
+      exportMeshHierarchyGlb(
+        [{ geometry, surface: { ...glass, ...invalid } }],
+        [0],
+      ),
+    ).toThrow(/volume/);
+  }
+  const thicknessTexture = {
+    image: { width: 1, height: 1, data: Uint8Array.of(0, 128, 0, 255) },
+    sampler: { magFilter: 9729, minFilter: 9729, wrapS: 33071, wrapT: 33071 },
+    texCoord: 1 as const,
+  };
+  const mappedGeometry = new BufferGeometry({
+    positions: geometry.positions,
+    uvs: new Float32Array(6),
+    uvs1: new Float32Array(6),
+  });
+  const mapped = exportMeshHierarchyGlb(
+    [
+      {
+        geometry: mappedGeometry,
+        surface: { ...glass, textures: { thicknessTexture } },
+      },
+    ],
+    [0],
+  );
+  expect(json(mapped)).toHaveProperty(
+    "materials.0.extensions.KHR_materials_volume.thicknessTexture",
+    { index: 0, texCoord: 1 },
+  );
   const mask = { ...surface, transparent: false, alphaCutoff: 0.75 };
   expect(
     json(exportMeshHierarchyGlb([{ geometry, surface: mask }], [0])),

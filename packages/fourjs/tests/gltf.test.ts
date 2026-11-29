@@ -535,6 +535,26 @@ describe("instantiateGltf: materials and textures", () => {
           normalTexture: { index: 0, scale: 0.5 },
           occlusionTexture: { index: 0, strength: 0.25 },
           extensions: {
+            KHR_materials_volume: {
+              thicknessFactor: 0.32,
+              thicknessTexture: { index: 0 },
+              attenuationColor: [0.5, 1, 0.25],
+              attenuationDistance: 4,
+            },
+            KHR_materials_transmission: {
+              transmissionFactor: 0.8,
+              transmissionTexture: { index: 0 },
+            },
+            KHR_materials_anisotropy: {
+              anisotropyStrength: 0.6,
+              anisotropyRotation: 0.4,
+              anisotropyTexture: { index: 0 },
+            },
+            KHR_materials_iridescence: {
+              iridescenceFactor: 0.7,
+              iridescenceTexture: { index: 0 },
+              iridescenceThicknessTexture: { index: 0 },
+            },
             KHR_materials_specular: { specularTexture: { index: 0 } },
             KHR_materials_sheen: {
               sheenColorFactor: [1, 0, 0],
@@ -559,6 +579,14 @@ describe("instantiateGltf: materials and textures", () => {
     });
     const instance = instantiateGltf(asset);
     const m = instance.materials[0];
+    expect(m.anisotropyRotation).toBe(-0.4);
+    expect(m.anisotropyMap).toBe(m.normalMap);
+    expect(m.iridescence).toBe(0.7);
+    expect(m.iridescenceThicknessRange).toEqual([100, 400]);
+    expect(m.thickness).toBe(0.32);
+    expect(m.attenuationDistance).toBe(4);
+    expect(m.attenuationColor).toEqual([0.5, 1, 0.25]);
+    expect(m.transmission).toBe(0.8);
     expect(m.sheenColorMap?.colorSpace).toBe("srgb");
     expect(m.sheenColor).toEqual([1, 0, 0]);
     expect(m.sheenRoughness).toBe(0.7);
@@ -566,6 +594,10 @@ describe("instantiateGltf: materials and textures", () => {
     expect(m.clearcoatRoughness).toBe(0.4);
     expect(m.clearcoatNormalScale).toBe(0.75);
     for (const map of [
+      m.transmissionMap,
+      m.thicknessMap,
+      m.iridescenceMap,
+      m.iridescenceThicknessMap,
       m.sheenRoughnessMap,
       m.clearcoatMap,
       m.clearcoatRoughnessMap,

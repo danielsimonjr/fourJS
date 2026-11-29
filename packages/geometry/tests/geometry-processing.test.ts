@@ -429,3 +429,19 @@ describe("longest-edge triangle tessellation", () => {
     }
   });
 });
+
+it("retains secondary UVs through concatenation and interpolates each midpoint independently", () => {
+  const mesh = new BufferGeometry({
+    positions: new Float32Array([0, 0, 0, 4, 0, 0, 2, 1, 0]),
+    uvs: new Float32Array([0, 0, 1, 0, 0, 0]),
+    uvs1: new Float32Array([0, 1, 0, 0, 1, 0]),
+  });
+  const combined = mergeGeometries([mesh, mesh]);
+  expect([...combined.uvs1!]).toEqual([...mesh.uvs1!, ...mesh.uvs1!]);
+  const split = tessellateMesh(combined, 3);
+  expect([...split.uvs1!.slice(2, 4)]).toEqual([0, 0.5]);
+  expect([...split.uvs!.slice(2, 4)]).toEqual([0.5, 0]);
+  mesh.dispose();
+  combined.dispose();
+  split.dispose();
+});

@@ -56,3 +56,64 @@ describe("camera transmission captures", () => {
     expect(captures.texture(a)).toBeNull();
   });
 });
+
+it("separates optical fields per material and camera and resets after a failed field pass", () => {
+  const captures = new TransmissionCapture();
+  const a = createFullscreenViewport(new OrthographicCamera(), "a"),
+    b = { ...a, id: "b" };
+  const glass = () =>
+    ({
+      kind: "standard",
+      material: { transmission: 1, thickness: 1, thicknessMap: {} },
+    }) as Extract<RenderItem, { kind: "standard" }>;
+  const first = glass(),
+    second = glass();
+  const frame = [first, { ...first }, second];
+  const fields: RenderTarget[] = [];
+  const draw = (items: RenderItem[], view: typeof a, target: RenderTarget) => {
+    expect(captures.renderingItems).toBe(items);
+    if (captures.opticalPass) {
+      expect(items.length).toBe(items[0] === second ? 1 : 2);
+      expect(view.clearColor).toEqual([1, 1, 1, 1]);
+      fields.push(target);
+    }
+  };
+  captures.prepare(frame, [a, b], 32, 16, "rgba8", false, draw);
+  expect(fields).toHaveLength(4);
+  expect(new Set(fields).size).toBe(4);
+  expect(captures.opticalTexture(a, first.material)).toBe(
+    fields[0].colorTexture,
+  );
+  expect(captures.opticalTexture(b, second.material)).toBe(
+    fields[3].colorTexture,
+  );
+  captures.prepare([first], [a], 64, 32, "rgba8", false, () => {});
+  expect(fields.map((t) => t.disposed)).toEqual([false, true, true, true]);
+  expect(() =>
+    captures.prepare([first], [a], 64, 32, "rgba8", false, () => {
+      if (captures.opticalPass) throw Error("field draw");
+    }),
+  ).toThrow("field draw");
+  expect(captures.renderingItems).toBeNull();
+  expect(captures.opticalPass).toBe(false);
+  captures.dispose();
+  expect(fields[0].disposed).toBe(true);
+});
+
+it("retains stencil mask draws in the camera and clipped optical passes", () => {
+  const captures = new TransmissionCapture();
+  const view = createFullscreenViewport(new OrthographicCamera(), "clipped");
+  const mask = {
+    kind: "unlit",
+    transparent: true,
+    clip: { maskPass: true },
+  } as RenderItem;
+  const glass = {
+    kind: "standard",
+    material: { transmission: 1, thickness: 1, thicknessMap: {} },
+    clip: { maskPass: false },
+  } as RenderItem;
+  captures.prepare([mask, glass], [view], 8, 8, "rgba8", true, (items) => {
+    expect(items).toEqual(captures.opticalPass ? [mask, glass] : [mask]);
+  });
+});

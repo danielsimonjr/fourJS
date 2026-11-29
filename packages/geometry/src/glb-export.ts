@@ -26,8 +26,12 @@ export interface GlbSurface {
       | "occlusionTexture"
       | "specularTexture"
       | "specularColorTexture"
+      | "anisotropyTexture"
+      | "iridescenceTexture"
+      | "iridescenceThicknessTexture"
       | "sheenColorTexture"
       | "sheenRoughnessTexture"
+      | "thicknessTexture"
       | "transmissionTexture"
       | "clearcoatTexture"
       | "clearcoatRoughnessTexture"
@@ -59,8 +63,17 @@ export interface GlbSurface {
   /** Dielectric reflection weight and linear tint of a standard material. */
   readonly specularIntensity?: number;
   readonly specularColor?: readonly [number, number, number];
+  readonly anisotropy?: number;
+  readonly anisotropyRotation?: number;
+  readonly iridescence?: number;
+  readonly iridescenceIOR?: number;
+  readonly iridescenceThicknessRange?: readonly [number, number];
   readonly sheenColor?: readonly [number, number, number];
   readonly sheenRoughness?: number;
+  readonly dispersion?: number;
+  readonly thickness?: number;
+  readonly attenuationColor?: readonly [number, number, number];
+  readonly attenuationDistance?: number;
   readonly transmission?: number;
   readonly clearcoat?: number;
   readonly clearcoatRoughness?: number;
@@ -548,6 +561,90 @@ export function exportMeshHierarchyGlb(
       throw new RangeError("Material factors exceed glTF limits.");
     const strength = Math.max(1, ...s.emissive);
     const extensions: Record<string, Record<string, unknown>> = {};
+    const dispersion = s.dispersion ?? 0;
+    if (!Number.isFinite(dispersion) || dispersion < 0)
+      throw new RangeError("Dispersion must be finite and nonnegative.");
+    if (dispersion) extensions["KHR_materials_dispersion"] = { dispersion };
+    const thicknessFactor = s.thickness ?? 0;
+    const attenuationDistance = s.attenuationDistance ?? Infinity;
+    const attenuationColor = s.attenuationColor ?? [1, 1, 1];
+    if (
+      !Number.isFinite(thicknessFactor) ||
+      thicknessFactor < 0 ||
+      !(attenuationDistance > 0) ||
+      attenuationColor.some((c) => !(c >= 0 && c <= 1))
+    )
+      throw new RangeError("Invalid volume attenuation or thickness.");
+    if (
+      thicknessFactor ||
+      attenuationDistance !== Infinity ||
+      attenuationColor.some((c) => c !== 1) ||
+      s.textures?.thicknessTexture
+    )
+      extensions["KHR_materials_volume"] = {
+        thicknessFactor,
+        attenuationDistance:
+          attenuationDistance === Infinity ? undefined : attenuationDistance,
+        attenuationColor,
+        thicknessTexture: textureInfo(s.textures?.thicknessTexture),
+      };
+    const anisotropyStrength = s.anisotropy ?? 0,
+      anisotropyRotation = s.anisotropyRotation ?? 0;
+    if (
+      !Number.isFinite(anisotropyStrength) ||
+      !Number.isFinite(anisotropyRotation) ||
+      anisotropyStrength < 0 ||
+      anisotropyStrength > 1
+    )
+      throw new RangeError("Invalid anisotropy strength or rotation.");
+    if (
+      anisotropyStrength !== 0 ||
+      anisotropyRotation !== 0 ||
+      s.textures?.anisotropyTexture
+    )
+      extensions["KHR_materials_anisotropy"] = {
+        anisotropyStrength,
+        anisotropyRotation,
+        anisotropyTexture: textureInfo(s.textures?.anisotropyTexture),
+      };
+    const iridescenceFactor = s.iridescence ?? 0,
+      iridescenceIor = s.iridescenceIOR ?? 1.3;
+    const [iridescenceThicknessMinimum, iridescenceThicknessMaximum] =
+      s.iridescenceThicknessRange ?? [100, 400];
+    if (
+      ![
+        iridescenceFactor,
+        iridescenceIor,
+        iridescenceThicknessMinimum,
+        iridescenceThicknessMaximum,
+      ].every(Number.isFinite) ||
+      iridescenceFactor < 0 ||
+      iridescenceFactor > 1 ||
+      iridescenceIor < 1 ||
+      iridescenceThicknessMinimum < 0 ||
+      iridescenceThicknessMaximum < iridescenceThicknessMinimum
+    )
+      throw new RangeError(
+        "Invalid iridescence factor, film IOR or film thickness range.",
+      );
+    if (
+      iridescenceFactor !== 0 ||
+      iridescenceIor !== 1.3 ||
+      iridescenceThicknessMinimum !== 100 ||
+      iridescenceThicknessMaximum !== 400 ||
+      s.textures?.iridescenceTexture ||
+      s.textures?.iridescenceThicknessTexture
+    )
+      extensions["KHR_materials_iridescence"] = {
+        iridescenceFactor,
+        iridescenceIor,
+        iridescenceThicknessMinimum,
+        iridescenceThicknessMaximum,
+        iridescenceTexture: textureInfo(s.textures?.iridescenceTexture),
+        iridescenceThicknessTexture: textureInfo(
+          s.textures?.iridescenceThicknessTexture,
+        ),
+      };
     const sheenColorFactor = s.sheenColor ?? [0, 0, 0];
     const sheenRoughnessFactor = s.sheenRoughness ?? 0;
     if (
