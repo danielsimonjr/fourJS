@@ -1,6 +1,6 @@
 import * as three from "three";
 import { expect, it } from "vitest";
-import { Box3, Matrix4, Sphere, Vector3 } from "../src/index.js";
+import { Box3, Capsule, Matrix4, Sphere, Vector3 } from "../src/index.js";
 
 it("matches r187 box and sphere queries on packed 3D points", () => {
   const packed = [-8, 1, 2, 4, -3, 7, 9, 5, -6];
@@ -93,4 +93,47 @@ it("handles empty, coincident and disjoint volumes without singular distances", 
   expect(empty.getCenter(new Vector3()).toArray()).toEqual([0, 0, 0]);
   expect(empty.getSize(new Vector3()).toArray()).toEqual([0, 0, 0]);
   expect(empty.intersectsSphere(b)).toBe(false);
+});
+
+it("tests swept-sphere contact with box faces, edges and rounded corners", () => {
+  const box = new Box3(new Vector3(0, 0, 0), new Vector3(2, 2, 2));
+  const c = new Capsule(new Vector3(-3, -1, 1), new Vector3(4, -1, 1), 1);
+  expect(c.intersectsBox(box)).toBe(true);
+  c.translate(new Vector3(0, -0.01, 0));
+  expect(c.intersectsBox(box)).toBe(false);
+  c.set(new Vector3(-2, 1, 1), new Vector3(4, 1, 1), 0);
+  expect(c.intersectsBox(box)).toBe(true);
+  c.set(new Vector3(-1, -1, -1), new Vector3(-1, -1, -1), 1.5);
+  expect(c.intersectsBox(box)).toBe(false);
+  c.radius = Math.sqrt(3);
+  expect(c.intersectsBox(box)).toBe(true);
+  expect(c.intersectsBox(new Box3())).toBe(false);
+  const a = new Vector3(-2, 1, 0),
+    b = new Vector3(1, -2, 0);
+  c.set(a, b, 0.7);
+  expect(c.intersectsBox(box)).toBe(false);
+  c.set(b, a, 0.71);
+  expect(c.intersectsBox(box)).toBe(true);
+});
+
+it("uses independent bounds and closed capsule contacts including collapsed segments", () => {
+  const c = new Capsule();
+  expect(c.containsPoint(new Vector3(1, 0.5, 0))).toBe(true);
+  expect(c.getCenter(new Vector3()).toArray()).toEqual([0, 0.5, 0]);
+  const bounds = c.getBoundingBox(new Box3());
+  expect(bounds.min.toArray()).toEqual([-1, -1, -1]);
+  expect(bounds.max.toArray()).toEqual([1, 2, 1]);
+  const other = c.clone().translate(new Vector3(2, 0, 0));
+  expect(c.intersectsCapsule(other)).toBe(true);
+  other.translate(new Vector3(0.01, 0, 0));
+  expect(c.intersectsCapsule(other)).toBe(false);
+  const p = new Vector3(1, 2, 3);
+  expect(
+    new Capsule(p, p).translate(p).getCenter(new Vector3()).toArray(),
+  ).toEqual([2, 4, 6]);
+  other.radius = -1;
+  expect(other.getBoundingBox(bounds).isEmpty()).toBe(true);
+  expect(c.intersectsCapsule(other)).toBe(false);
+  expect(other.containsPoint(other.axis.start)).toBe(false);
+  expect(other.intersectsBox(new Box3())).toBe(false);
 });
