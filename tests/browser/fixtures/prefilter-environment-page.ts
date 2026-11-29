@@ -102,6 +102,13 @@ window.fourPmremProbe = async (backend) => {
     await frame();
     material.roughness = 0.625;
     await frame();
+    material.baseColor.fill(0, 0, 3);
+    material.metalness = 0;
+    material.ior = 1;
+    material.roughness = 1;
+    material.clearcoat = 1;
+    material.clearcoatRoughness = 0.5;
+    await frame();
     return result;
   } finally {
     renderer.dispose();

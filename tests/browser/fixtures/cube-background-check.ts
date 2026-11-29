@@ -155,6 +155,9 @@ export function registerCubeBackgroundTest(): void {
     expect(rough[2]).toBeGreaterThan(1);
     expect(marked).toEqual([0, 3, 0, 1]);
     expect(result[9]).toEqual([2, 1.5, 0.5, 1]);
+    expect(result[11][0]).toBeCloseTo(0, 3);
+    expect(result[11][1]).toBeCloseTo(3 * 0.04, 3);
+    expect(result[11][2]).toBeCloseTo(0, 3);
     for (const i of [2, 4, 6]) expect(result[i]).toEqual(result[0]);
   });
   test("linear and exponential fog use camera depth across surface families", async ({
