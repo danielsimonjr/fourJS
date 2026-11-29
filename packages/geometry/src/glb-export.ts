@@ -26,6 +26,8 @@ export interface GlbSurface {
       | "occlusionTexture"
       | "specularTexture"
       | "specularColorTexture"
+      | "iridescenceTexture"
+      | "iridescenceThicknessTexture"
       | "sheenColorTexture"
       | "sheenRoughnessTexture"
       | "thicknessTexture"
@@ -60,6 +62,9 @@ export interface GlbSurface {
   /** Dielectric reflection weight and linear tint of a standard material. */
   readonly specularIntensity?: number;
   readonly specularColor?: readonly [number, number, number];
+  readonly iridescence?: number;
+  readonly iridescenceIOR?: number;
+  readonly iridescenceThicknessRange?: readonly [number, number];
   readonly sheenColor?: readonly [number, number, number];
   readonly sheenRoughness?: number;
   readonly thickness?: number;
@@ -574,6 +579,44 @@ export function exportMeshHierarchyGlb(
           attenuationDistance === Infinity ? undefined : attenuationDistance,
         attenuationColor,
         thicknessTexture: textureInfo(s.textures?.thicknessTexture),
+      };
+    const iridescenceFactor = s.iridescence ?? 0,
+      iridescenceIor = s.iridescenceIOR ?? 1.3;
+    const [iridescenceThicknessMinimum, iridescenceThicknessMaximum] =
+      s.iridescenceThicknessRange ?? [100, 400];
+    if (
+      ![
+        iridescenceFactor,
+        iridescenceIor,
+        iridescenceThicknessMinimum,
+        iridescenceThicknessMaximum,
+      ].every(Number.isFinite) ||
+      iridescenceFactor < 0 ||
+      iridescenceFactor > 1 ||
+      iridescenceIor < 1 ||
+      iridescenceThicknessMinimum < 0 ||
+      iridescenceThicknessMaximum < iridescenceThicknessMinimum
+    )
+      throw new RangeError(
+        "Invalid iridescence factor, film IOR or film thickness range.",
+      );
+    if (
+      iridescenceFactor !== 0 ||
+      iridescenceIor !== 1.3 ||
+      iridescenceThicknessMinimum !== 100 ||
+      iridescenceThicknessMaximum !== 400 ||
+      s.textures?.iridescenceTexture ||
+      s.textures?.iridescenceThicknessTexture
+    )
+      extensions["KHR_materials_iridescence"] = {
+        iridescenceFactor,
+        iridescenceIor,
+        iridescenceThicknessMinimum,
+        iridescenceThicknessMaximum,
+        iridescenceTexture: textureInfo(s.textures?.iridescenceTexture),
+        iridescenceThicknessTexture: textureInfo(
+          s.textures?.iridescenceThicknessTexture,
+        ),
       };
     const sheenColorFactor = s.sheenColor ?? [0, 0, 0];
     const sheenRoughnessFactor = s.sheenRoughness ?? 0;

@@ -803,11 +803,12 @@ function applyMaterialState(
   material: ItemMaterial | undefined,
   alwaysBlend: boolean,
   clip: ItemClip | null = null,
+  opticalField = false,
 ): void {
   applyBlendState(
     gl,
     state,
-    alwaysBlend || material?.transparent === true,
+    !opticalField && (alwaysBlend || material?.transparent === true),
     material?.blendMode ?? "normal",
   );
   if (clip !== null && clip.maskPass) {
@@ -818,7 +819,7 @@ function applyMaterialState(
       gl,
       state,
       material?.depthTest !== false,
-      material?.depthWrite !== false,
+      opticalField || material?.depthWrite !== false,
       material?.colorWrite !== false,
     );
   }
@@ -2074,12 +2075,11 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     // per item to its draw loop and not a single GL call — the same
     // byte-identity contract A-1's counters make.
     const batching = this.batching;
+    const capture = (this.#transmission ??=
+      resolveStandardPipelineFactory()?.createTransmissionCapture?.());
+    const collected = capture?.renderingItems;
     const gpuTimer =
-      !this.#transmission?.renderingItems &&
-      this.#gpuTimer !== null &&
-      this.#gpuTimer.armed
-        ? this.#gpuTimer
-        : null;
+      !collected && this.#gpuTimer?.armed ? this.#gpuTimer : null;
     gpuTimer?.begin(gl);
     // Whether a texture is bound to unit 0 — the sprite path binds one, and
     // since R-19 so does an unlit or lit draw whose material carries a `map`,
@@ -2144,7 +2144,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
 
     try {
       const items =
-        this.#transmission?.renderingItems ??
+        collected ??
         (interpolation === undefined
           ? buildRenderList(root, renderList)
           : buildInterpolatedRenderList(
@@ -2153,9 +2153,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               interpolation.alpha,
               renderList,
             ));
-      this.#transmission ??=
-        resolveStandardPipelineFactory()?.createTransmissionCapture?.();
-      this.#transmission?.prepare(
+      capture?.prepare(
         items,
         views,
         surfaceWidth,
@@ -3328,6 +3326,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               item.material,
               false,
               item.clip ?? null,
+              capture?.opticalPass,
             );
             if (
               instStandard === null
@@ -3379,7 +3378,6 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               item.material,
               standardTexture !== null,
               record.colorBuffer !== null,
-              opacityOf(item.material),
               bindSurfaceTexture,
               item.worldMatrix,
               shadowActive && item.receiveShadow,
