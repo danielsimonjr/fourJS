@@ -346,9 +346,55 @@ describe("instantiateGltf: materials and textures", () => {
     expect(meshes[0].material).toBe(material);
     // glTF's own default material: white, metallic 1, roughness 1 — one
     // instance per call, shared by every material-less primitive.
+    expect(meshes[1].material.vertexColors).toBe(true);
     expect(meshes[1].material.metalness).toBe(1);
     expect(meshes[1].material).toBe(meshes[2].material);
     expect(meshes[1].material).not.toBe(material);
+  });
+
+  it("shares a masked material across primitives with and without normalized COLOR_0", async () => {
+    const colors = new Uint8Array([
+      255, 0, 0, 0, 0, 255, 0, 128, 0, 0, 255, 255,
+    ]);
+    const document = triangleDocument((gltf) => {
+      (gltf["buffers"] as unknown[]).push({
+        byteLength: colors.length,
+        uri: dataUri(colors),
+      });
+      (gltf["bufferViews"] as unknown[]).push({
+        buffer: 1,
+        byteLength: colors.length,
+      });
+      (gltf["accessors"] as unknown[]).push({
+        bufferView: 2,
+        componentType: 5121,
+        normalized: true,
+        count: 3,
+        type: "VEC4",
+      });
+      gltf["materials"] = [{ alphaMode: "MASK", alphaCutoff: 0.25 }];
+      gltf["meshes"] = [
+        {
+          primitives: [
+            {
+              attributes: { POSITION: 0, COLOR_0: 2 },
+              indices: 1,
+              material: 0,
+            },
+            { attributes: { POSITION: 0 }, indices: 1, material: 0 },
+          ],
+        },
+      ];
+    });
+    const [colored, plain] = instantiateGltf(await parse(document)).nodes[0]
+      .children as Mesh<StandardMaterial>[];
+    expect(colored.material).toBe(plain.material);
+    expect(colored.material.vertexColors).toBe(true);
+    expect(colored.material.alphaCutoff).toBe(0.25);
+    expect(colored.geometry.colors).toEqual(
+      Float32Array.from(colors, (component) => component / 255),
+    );
+    expect(plain.geometry.colors).toBeUndefined();
   });
 
   it("wraps a decoded texture once per asset and hands it to map", async () => {
