@@ -231,6 +231,7 @@ export type {
   ObjRange,
 } from "./obj.js";
 export { exportRgbe } from "./rgbe-export.js";
+export { createDdsTextureLoader, type DdsTextureOptions } from "./dds.js";
 export { createTgaTextureLoader, type TgaTextureOptions } from "./tga.js";
 export { createPlyLoader } from "./ply.js";
 export type { PlyAsset, PlyLoaderOptions } from "./ply.js";
