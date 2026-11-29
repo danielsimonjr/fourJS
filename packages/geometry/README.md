@@ -4,6 +4,12 @@ Geometry primitives and buffers. Part of [fourJS](../../README.md).
 
 Implements the MVP tier of §50–53 in [`docs/SPECIFICATION.md`](../../docs/SPECIFICATION.md); shipped in Phase 3 (§106). Coordinates follow the §7a right-handed Y-up convention.
 
+## Mesh simplification
+
+`simplifyGeometry(source, targetTriangles)` returns an independent indexed mesh for a lower level of detail. It ranks edge collapses by the error against original face planes, edge length, and changes in normals, both UV sets, color and skinning. Each retained vertex keeps its original base, skin and morph attributes. Nonindexed triangles first weld vertices with identical attributes.
+
+The builder preserves open boundary vertices, coincident indexed seams, and creases over 60 degrees. It rejects collapses that close a hole, duplicate a face or rotate a surviving face by over 60 degrees. These constraints can leave more triangles than requested. Zero-area triangles are removed. The topology and geometric checks use the base pose. Animated deformation and intersections between distant surfaces require application-specific verification.
+
 ## Projecting decals
 
 `decalGeometry` clips base mesh triangles to an oriented projector and returns a world-space triangle mesh. Attach the decal mesh to a world-space root with an identity transform. A negative width or height mirrors its projected UVs. The output includes interpolated normals when the source supplies them.

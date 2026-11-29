@@ -154,4 +154,5 @@ export {
   convexGeometry,
   type ConvexHullFace,
 } from "./convex-hull.js";
+export { simplifyGeometry } from "./simplify.js";
 export { mergeVertices } from "./merge-vertices.js";
