@@ -3,6 +3,8 @@ export interface WebXRInputSource {
   readonly handedness: string;
   readonly targetRayMode: string;
   readonly profiles: readonly string[];
+  /** Named XR joint spaces, if hand-tracking was granted for this input source. */
+  readonly hand?: Iterable<readonly [string, object]> | null;
   readonly targetRaySpace: object;
   readonly gripSpace?: object | null;
 }
@@ -31,6 +33,11 @@ export interface WebXRTransform {
 
 /** The subset of XRFrame consumed by the stereo rendering loop. */
 export interface WebXRFrame {
+  getJointPose?(
+    jointSpace: object,
+    referenceSpace: object,
+  ): { readonly transform: WebXRTransform; readonly radius: number } | null;
+
   getPose?(
     space: object,
     referenceSpace: object,
