@@ -77,10 +77,19 @@ export class CurveFlow {
       if (!closed) center.addScaledVector(tangent, at - d);
     }
 
+    function rotate(stream: Float32Array, index: number) {
+      const a = stream[index],
+        b = stream[index + 1],
+        c = stream[index + 2];
+      stream[index] = a * tangent.x + b * normal.x + c * binormal.x;
+      stream[index + 1] = a * tangent.y + b * normal.y + c * binormal.y;
+      stream[index + 2] = a * tangent.z + b * normal.z + c * binormal.z;
+    }
     function bake(
       original: Float32Array,
       positions: Float32Array | undefined,
       normals: Float32Array | undefined,
+      tangents?: Float32Array,
     ) {
       for (let i = 0; i < original.length; i += 3) {
         const x = original[i] - originX,
@@ -96,18 +105,13 @@ export class CurveFlow {
           positions[i + 2] =
             center.z + along * tangent.z + y * normal.z + z * binormal.z;
         }
-        if (normals) {
-          const a = normals[i],
-            b = normals[i + 1],
-            c = normals[i + 2];
-          normals[i] = a * tangent.x + b * normal.x + c * binormal.x;
-          normals[i + 1] = a * tangent.y + b * normal.y + c * binormal.y;
-          normals[i + 2] = a * tangent.z + b * normal.z + c * binormal.z;
-        }
+        if (normals) rotate(normals, i);
+        if (tangents) rotate(tangents, (i / 3) * 4);
       }
       if (
         (positions && !positions.every(Number.isFinite)) ||
-        (normals && !normals.every(Number.isFinite))
+        (normals && !normals.every(Number.isFinite)) ||
+        (tangents && !tangents.every(Number.isFinite))
       )
         throw new RangeError(
           "Curve flow output exceeds finite float32 storage.",
@@ -115,7 +119,7 @@ export class CurveFlow {
     }
     const output = source.clone();
     try {
-      bake(source.positions, output.positions, output.normals);
+      bake(source.positions, output.positions, output.normals, output.tangents);
       if (output.positions1 || output.normals1)
         bake(
           source.positions1 ?? source.positions,

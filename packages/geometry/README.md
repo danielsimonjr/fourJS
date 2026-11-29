@@ -32,6 +32,10 @@ const decal = new Mesh(
 scene.add(decal);
 ```
 
+## Beveled extrusions
+
+`extrudeGeometry({ shape, holes, depth, bevelEnabled: true, bevelThickness: 0.2, bevelSize: 0.1, bevelSegments: 3, steps: 2 })` adds rounded bands to both ends of a centered extrusion. The cap contour uses `bevelOffset`; the body uses `bevelOffset + bevelSize`. A positive offset expands the outer outline and narrows its holes. Dimensions must leave space between contours, and offset edges must retain their direction. The default straight extrusion has one body step and square ends.
+
 ## What's here
 
 - **`BufferGeometry`** — positions, optional normals, index (`GeometryIndexArray`), draw mode (`GeometryDrawMode`, including `"lines"`), and bounds (`GeometryBounds`).
@@ -47,6 +51,12 @@ scene.add(decal);
 - **SVG documents** (§50) — `parseSvgDocument` tokenizes `<svg>` markup in-process (no `DOMParser`): `svg` / `g` / `path` / `rect` / `circle` / `ellipse` / `line` / `polyline` / `polygon`, plus `viewBox`, `transform`, `fill`, `stroke`, and `fill-rule`. `<!DOCTYPE` and external entities are refused (§96).
 
 _Corrected 2026-08-09 (gap `R-26`): this section listed only `BufferGeometry` and "`boxGeometry`, `planeGeometry`, and `circleGeometry2D`", and the section below said the path model and tessellation were "staged / not yet implemented". Both shipped — tessellation on 2026-08-09 (`R-25`), the path model the same day (`R-24`), and the SVG bridge with this change._
+
+## Mesh simplification
+
+`simplifyGeometry(source, targetTriangles)` returns an independent indexed mesh for a lower level of detail. It ranks edge collapses by the error against original face planes, edge length, and changes in normals, both UV sets, color and skinning. Each retained vertex keeps its original base, skin and morph attributes. Nonindexed triangles first weld vertices with identical attributes.
+
+The builder preserves open boundary vertices, coincident indexed seams, and creases over 60 degrees. It rejects collapses that close a hole, duplicate a face or rotate a surviving face by over 60 degrees. These constraints can leave more triangles than requested. Zero-area triangles are removed. The topology and geometric checks use the base pose. Animated deformation and intersections between distant surfaces require application-specific verification.
 
 ## Staged / not yet implemented
 
@@ -80,7 +90,7 @@ GLB hierarchy export supports skinned mesh nodes. Each skin retains joint order,
 `computeTangents(geometry)` produces a packed four-component tangent stream
 from triangle positions, normals, and UVs. The fourth component gives the
 bitangent sign for mirrored charts. Indexed meshes share tangent contributions
-across incident faces.
+across incident faces. Assign the result to `geometry.tangents` to carry the frame through cloning, vertex remapping, affine baking, CPU skinning and GPU upload. glTF import and export reverse the handedness component to account for the native UV origin.
 
 Use `parametricGeometry((u, v, out) => out.set(u, v, u * v), slices, stacks)`
 to build a renderable UV patch. The builder generates positions, surface normals,

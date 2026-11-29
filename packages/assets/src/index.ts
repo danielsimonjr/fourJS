@@ -282,3 +282,5 @@ export {
   nrrdWorldPoint,
   type NrrdVolume,
 } from "./nrrd.js";
+
+export { createGcodeLoader, type GcodeAsset } from "./gcode.js";
