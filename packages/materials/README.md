@@ -10,6 +10,8 @@ Implements the MVP tier of §57–60 in [`docs/SPECIFICATION.md`](../../docs/SPE
 - **`UnlitMaterial`** — flat-color material (`ColorRGBA`, re-exported from `@fourjs/math`); color is read per draw, so in-place tuple animation works.
 - **`SpriteMaterial`** — textured-quad material over the `SpriteTexture` contract (§55/§77 MVP tier), used by `@fourjs/render`'s `Sprite`.
 - **`LitMaterial`** (§68, 2026-08-04) — the Lambert diffuse tier: `color × (ambient + lightColor · max(N·−L, 0))`.
+  A standard material with `alphaCutoff` discards fragments whose base alpha falls below the threshold. Base alpha includes the base colour, opacity and base-colour texture. Surviving fragments are opaque. The same coverage applies to picking and shadow casters.
+
 - **`StandardMaterial`** (§59, 2026-08-08) — glTF-compatible metallic-roughness: `baseColor`, `metalness`, `roughness`, `emissive`, and the `map` / `metalRoughnessMap` / `emissiveMap` / `normalMap` / `occlusionMap` slots. On WebGL 2 it draws behind `registerStandardPipeline()`; without that call the renderer **skips** those draws and says so (§59).
 - **`StencilState`** (§57, 2026-08-21) — the per-material stencil packet, with `MAX_STENCIL_VALUE`.
 - **The node-material shader system** (§60, RFC 0001, 2026-08-28) — `ShaderGraphBuilder` / `ShaderExpression` / `ShaderFunction` / `ShaderOperatorRegistry` build the IR, `analyzeShaderGraph` + `freezeShaderGraph` + `forEachShaderNodeReference` validate and walk it, `NodeMaterialBuilder` compiles it into a `NodeMaterial`, and `ShaderVariantSet` + `createShaderSourceMap` carry the variants. Bounds are `MAX_SHADER_GRAPH_NODES` / `MAX_SHADER_GRAPH_TEXTURES`; the emitters register from the backends (`registerNodeMaterialPipeline()`, `registerWebgpuNodeMaterialPipeline()`).

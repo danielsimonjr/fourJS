@@ -24,7 +24,8 @@ import type { PickingService } from "@fourjs/render";
 
 import type { GeometryCache } from "./gl-geometry.js";
 import type { ParticleBatchCache } from "./gl-particles.js";
-import type { WebglContext } from "./gl-program.js";
+import type { CacheableTexture } from "./gl-texture.js";
+import type { GlTexture, WebglContext } from "./gl-program.js";
 import type { RenderTargetCache } from "./gl-render-target.js";
 
 /**
@@ -46,6 +47,8 @@ import type { RenderTargetCache } from "./gl-render-target.js";
  * per geometry, doubling GPU memory to draw the same bytes.
  */
 export interface PickingRendererHost {
+  /** Resolves the standard material base map for a masked silhouette. */
+  cutoutTexture?(map: CacheableTexture): GlTexture | null;
   /** The renderer's context, or `null` before `initialize` / after `dispose`. */
   context(): WebglContext | null;
   /** The renderer's geometry cache, or `null` when the context is down. */

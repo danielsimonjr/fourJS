@@ -56,6 +56,8 @@ in `bc7-rgba-unorm`, `etc2-rgba8unorm` or `astc-4x4-unorm` (per the caller's
 `supportedFormats`) with a mip chain in `levels`, or `rgba8unorm` data as the
 fallback. ABI and limits: `docs/guides/security-and-untrusted-content.md`.
 
+glTF materials with `alphaMode: "MASK"` use the authored `alphaCutoff`, defaulting to 0.5.
+
 ## Draco mesh compression (glTF `KHR_draco_mesh_compression`)
 
 `createBoundedDracoDecoder({ wasmBinary, maximumWorkingBytes?,
@@ -102,3 +104,5 @@ The codec lineage is libwebp / libavif (the codecs behind `@jsquash/webp` and
 codec to the glue-free raw ABI (no imports; exports `memory`, `malloc(len)`,
 `free(ptr,len)`, `decode(ptr,len,infoPtr) -> outPtr`, writing u32 LE width and
 height at `infoPtr` and RGBA8 at `outPtr`). Tests use a hand-assembled stand-in.
+
+The glTF loader converts uncompressed line loops, line strips, triangle strips and triangle fans into native indexed line or triangle lists. The expanded indices share a document-wide byte bound equal to `maximumBytes`. Vertex, skin and morph streams retain their original indexing.

@@ -173,6 +173,9 @@ export interface StandardMaterialOptions extends MaterialOptions {
    */
   emissiveMap?: MaterialTexture | null;
 
+  /** Discard fragments below this alpha and write opaque alpha for survivors. Null disables masking. */
+  alphaCutoff?: number | null;
+
   /** Linear tangent-space normal texture (WebGL); defaults to null. */
   normalMap?: MaterialTexture | null;
 
@@ -241,6 +244,16 @@ function requireFiniteScalar(name: string, value: number): number {
     throw new RangeError(
       `StandardMaterial ${name} must be finite; got ${String(value)} ` +
         "(§85: NaN and infinite values).",
+    );
+  }
+  return value;
+}
+
+/** Validates the glTF non-negative cutoff, which may exceed one. */
+function checkedAlphaCutoff(value: number | null): number | null {
+  if (value !== null && (!Number.isFinite(value) || value < 0)) {
+    throw new RangeError(
+      "StandardMaterial.alphaCutoff must be null or a finite non-negative number.",
     );
   }
   return value;
@@ -343,6 +356,7 @@ export class StandardMaterial extends Material {
   #normalMap: MaterialTexture | null;
 
   #occlusionMap: MaterialTexture | null;
+  #alphaCutoff: number | null;
   #normalScale: number;
   #occlusionStrength: number;
 
@@ -369,6 +383,7 @@ export class StandardMaterial extends Material {
     this.#map = options.map ?? null;
     this.#metalRoughnessMap = options.metalRoughnessMap ?? null;
     this.#emissiveMap = options.emissiveMap ?? null;
+    this.#alphaCutoff = checkedAlphaCutoff(options.alphaCutoff ?? null);
     this.#normalMap = options.normalMap ?? null;
     this.#occlusionMap = options.occlusionMap ?? null;
     this.#normalScale = requireFiniteScalar(
@@ -469,6 +484,16 @@ export class StandardMaterial extends Material {
 
   set occlusionMap(value: MaterialTexture | null) {
     this.#occlusionMap = value;
+    this.markDirty();
+  }
+
+  /** Minimum surviving base alpha, including the base texture and opacity. Null disables masking. */
+  get alphaCutoff(): number | null {
+    return this.#alphaCutoff;
+  }
+
+  set alphaCutoff(value: number | null) {
+    this.#alphaCutoff = checkedAlphaCutoff(value);
     this.markDirty();
   }
 

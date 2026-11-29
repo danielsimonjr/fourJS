@@ -64,4 +64,38 @@ export function registerGpuReadbackTest(): void {
     expect(resultBytes.snapshot).toEqual(expected);
     expect(resultBytes.sampled).toEqual(expected);
   });
+  test("unlit half alpha blends only on explicitly transparent meshes", async ({
+    page,
+  }, info) => {
+    const pixels = await page.evaluate(
+      (b) => window.fourUnlitBlendProbe!(b),
+      info.project.name === "webgpu" ? ("webgpu" as const) : ("webgl" as const),
+    );
+    expect(pixels.opaque).toEqual([255, 0, 0, 128]);
+    expect(pixels.restored).toEqual(pixels.opaque);
+    for (const [i, expected] of [128, 0, 128, 191].entries())
+      expect(Math.abs(pixels.blended[i] - expected)).toBeLessThanOrEqual(1);
+  });
+  test("alpha cutouts preserve colour, depth, picking and shadow silhouettes", async ({
+    page,
+  }, info) => {
+    const backend = info.project.name === "webgpu" ? "webgpu" : "webgl";
+    const cutoff = await page.evaluate(
+      (b) => window.fourAlphaCutoffProbe!(b as "webgl" | "webgpu"),
+      backend,
+    );
+    expect(cutoff.shadow[0][0]).toBeGreaterThan(160);
+    expect(cutoff.shadow[1][0]).toBeLessThan(50);
+    expect(cutoff.picked).toEqual([true, true]);
+    expect(cutoff.masked).toEqual([
+      [0, 0, 255, 255],
+      [255, 0, 0, 255],
+    ]);
+    expect(cutoff.zero).toEqual([
+      [255, 0, 0, 255],
+      [255, 0, 0, 255],
+    ]);
+    expect(cutoff.disabled[0][3]).toBeCloseTo(32, 0);
+    expect(cutoff.disabled[1][3]).toBeCloseTo(128, 0);
+  });
 }

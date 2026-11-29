@@ -16,7 +16,7 @@ of a transformed direction, so retain the fourJS transform contract.
 | Scene transforms, cameras and visibility | Native scene graph, perspective and orthographic projections with full-image tiles, camera layers and world/local conversion in `@fourjs/scene` | Tiled rendering and picking agree in a WebGL readback test. Verify stereo views and distance-dependent levels of detail. |
 | Geometry construction and editing | Indexed triangle and line buffers, parametric primitives including torus knots, lathe sweeps and subdivided polyhedra, 2D paths, 3D Bézier and Catmull–Rom distance traversal with tube sweeps, tessellation, skin and morph streams in `@fourjs/geometry` | Verify additional curve and surface families. Mesh normal generation and expansion of indexed geometry landed in #156. |
 | Animation and interaction | Clips, mixers, blending and timelines in `@fourjs/animation`; picking and input propagation in `@fourjs/input`; orbit and trackball rigs in motion and scene | Verify ping-pong playback, root motion at turnarounds and camera-specific selection. |
-| Assets and interchange | Asset manager, glTF including cubic-spline transform and morph clips, textures and bounded image/mesh decoding in `@fourjs/assets` | Track import and export separately, including STL, OBJ and glTF export. Test round trips on actual geometry. |
+| Assets and interchange | Asset manager, glTF camera import, glTF including cubic-spline transform and morph clips, textures and bounded image/mesh decoding in `@fourjs/assets` | Track import and export separately, including STL, OBJ and glTF export. Test round trips on actual geometry. |
 | Materials, textures and rendering | Standard and node materials, WebGL/WebGPU backends, shadow and post-processing passes | Compare environment lighting, physical material lobes, texture sampling, draw topologies and post-processing with rendered fixtures. |
 | Math and spatial queries | Native vectors, matrices, quaternions and frustum queries; r187 differential tests for vector arithmetic and transforms, Box2 bounds and Line3 segment queries | Verify geometric queries and new operations with representative native callers. |
 | Platform features and add-ons | Coverage has not been established for spatial audio, WebXR, the remaining interchange formats and the full add-on collection. | Inventory the capabilities and identify native equivalents or missing application paths before claiming parity. |
@@ -2646,10 +2646,9 @@ leak + `pointercancel`), `A-15` (unregistered components no longer dropped on sa
       package gate stays ≥95%. Weakest real file is `physics-rapier/src/init.ts`
       at 86.95%. Branches stay package-only (`alloc-counter.ts` is 75% on the
       wrap).
-- [x] Unlit materials render with GL_BLEND off (WP-4.7 finding) — DONE
-      2026-09-06: unlit enables `SRC_ALPHA` / `ONE_MINUS_SRC_ALPHA` when
-      `color[3] !== 1` or `transparent === true`; opaque unlit stays
-      `GL_BLEND` off. §60a color management remains a separate follow-up.
+- [x] Unlit alpha blending — verified on WebGL 2 and WebGPU on 2026-11-29.
+      Opaque unlit meshes write their authored alpha. Set `transparent: true`
+      to composite their colour over earlier draws using the material blend mode.
 
 ### Backlog additions (Phase 3 exit findings)
 

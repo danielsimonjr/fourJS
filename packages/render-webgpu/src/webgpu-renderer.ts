@@ -2849,6 +2849,11 @@ export class WebgpuRenderer implements Renderer {
     const host: PickingRendererHost = {
       device: () => this.#device,
       geometries: () => this.#geometries,
+      cutoutLayout: () => this.#textures?.bindGroupLayout ?? null,
+      cutoutTexture: (map) =>
+        this.#textures && this.#renderTargets
+          ? resolveFrameTexture(this.#textures, this.#renderTargets, null, map)
+          : null,
       particles: () => this.#particles,
       renderTargets: () => this.#renderTargets,
       surfaceWidth: () => Math.round(this.#width * this.#resolution),
@@ -4414,10 +4419,27 @@ export class WebgpuRenderer implements Renderer {
         if (geometry === null) {
           continue;
         }
+        const material = item.kind === "standard" ? item.material : null;
+        const cutoff = material?.alphaCutoff ?? null;
+        const factor =
+          material === null
+            ? 1
+            : material.baseColor[3] * (material.opacity ?? 1);
+        const map = material?.map;
+        let maskGroup: GpuBindGroup | null = null;
+        if (cutoff !== null) {
+          if (factor < cutoff) continue;
+          if (map != null && geometry.uvBuffer !== null) {
+            maskGroup =
+              this.#textures &&
+              resolveFrameTexture(this.#textures, renderTargets, target, map);
+            if (maskGroup === null) continue;
+          }
+        }
         const pipeline = pipelines.acquire({
           kind: "shadow",
           vertexColors: false,
-          map: false,
+          map: maskGroup !== null,
           blend: "none",
           depthTest: true,
           depthWrite: true,
@@ -4433,6 +4455,11 @@ export class WebgpuRenderer implements Renderer {
           continue;
         }
         this.#writeBlock(block, tileMatrix, item.worldMatrix, 0, 0, 0, 0);
+        if (maskGroup !== null) {
+          const offset = block * UNIFORM_STRIDE_FLOATS + DRAW_NORMAL_OFFSET / 4;
+          this.#uniformStaging[offset] = factor;
+          this.#uniformStaging[offset + 1] = cutoff ?? 0;
+        }
         pass.setPipeline(pipeline);
         pass.setBindGroup(
           0,
@@ -4440,6 +4467,10 @@ export class WebgpuRenderer implements Renderer {
           dynamicOffset(block * UNIFORM_STRIDE_BYTES),
         );
         pass.setVertexBuffer(0, geometry.positionBuffer);
+        if (maskGroup !== null && geometry.uvBuffer !== null) {
+          pass.setBindGroup(1, maskGroup);
+          pass.setVertexBuffer(1, geometry.uvBuffer);
+        }
         if (geometry.indexBuffer !== null && geometry.indexFormat !== null) {
           pass.setIndexBuffer(geometry.indexBuffer, geometry.indexFormat);
           pass.drawIndexed(geometry.count);
@@ -4469,6 +4500,11 @@ export class WebgpuRenderer implements Renderer {
   #writeSurface(block: number, material: StandardMaterialLike): void {
     const staging = this.#uniformStaging;
     const base = block * UNIFORM_STRIDE_FLOATS;
+    // Standard's final two normal-column padding words hold cutoff and enable.
+    // Column zero remains the independent one-target morph weight.
+    const normal = base + DRAW_NORMAL_OFFSET / 4;
+    staging[normal + 7] = material.alphaCutoff ?? 0;
+    staging[normal + 11] = material.alphaCutoff == null ? 0 : 1;
     const emissiveBase = base + STANDARD_EMISSIVE_OFFSET / 4;
     const emissive = material.emissive;
     staging[emissiveBase] = emissive[0];
