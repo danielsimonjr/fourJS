@@ -8,9 +8,15 @@ import { StandardMaterial } from "@fourjs/materials";
 import { Mesh } from "@fourjs/render";
 import type { Node, Skeleton } from "@fourjs/scene";
 
+import {
+  exportTransformClips,
+  type MeshSceneClip,
+} from "./export-transform-clips.js";
+
 /** Controls whether the geometry export also writes native untextured standard surfaces. */
 export interface MeshSceneGlbOptions {
   readonly materials?: boolean;
+  readonly animations?: readonly MeshSceneClip[];
 }
 
 /** Captures uniform standard material state, including authored HDR emission and opacity. */
@@ -38,7 +44,7 @@ function readSurface(material: StandardMaterial): GlbSurface {
 }
 
 /** Exports the mesh geometry, morph weights, names and local transforms of a native subtree.
- * Set materials to export untextured standard materials. Lights, cameras and animation clips are
+ * Set materials to export untextured standard materials. Lights and cameras are
  * outside this geometry-only export. Non-mesh nodes preserve their transform and children.
  */
 export function exportMeshSceneGlb(
@@ -57,6 +63,14 @@ export function exportMeshSceneGlb(
       ordered.push(child);
     }
   }
+  const animations = exportTransformClips(
+    options.animations ?? [],
+    root,
+    indices,
+  );
+  const animatedNodes = new Set(
+    animations.flatMap((clip) => clip.channels.map((channel) => channel.node)),
+  );
   for (const node of ordered) {
     const children = node.children.map((child) => indices.get(child)!);
     node.transform.updateLocalMatrix();
@@ -90,6 +104,20 @@ export function exportMeshSceneGlb(
         surfaces.set(material, surface);
       }
     }
+    let trs: GlbMeshNode["trs"];
+    if (animatedNodes.has(indices.get(node)!)) {
+      const { matrixAutoUpdate, pivot, position, rotation, scale } =
+        node.transform;
+      if (!matrixAutoUpdate || pivot.x || pivot.y || pivot.z)
+        throw new RangeError(
+          "Animated glTF nodes require authored TRS and a zero pivot.",
+        );
+      trs = {
+        translation: [position.x, position.y, position.z],
+        rotation: [rotation.x, rotation.y, rotation.z, rotation.w],
+        scale: [scale.x, scale.y, scale.z],
+      };
+    }
     nodes.push({
       surface,
       skin,
@@ -99,9 +127,10 @@ export function exportMeshSceneGlb(
         node instanceof Mesh && node.morphTargetWeights
           ? Array.from(node.morphTargetWeights)
           : undefined,
-      matrix: Array.from(node.transform.localMatrix.elements),
+      trs,
+      matrix: trs ? undefined : Array.from(node.transform.localMatrix.elements),
       children,
     });
   }
-  return exportMeshHierarchyGlb(nodes, [0]);
+  return exportMeshHierarchyGlb(nodes, [0], animations);
 }

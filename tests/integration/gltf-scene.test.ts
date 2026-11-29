@@ -330,3 +330,33 @@ it("round-trips a live glTF skeleton, its bind attributes and current joint pale
       5,
     );
 });
+
+it("exports the skinned column's complete bend clip and reproduces its interpolated poses", async () => {
+  const source = instantiateGltf(
+    await gltfLoader.load(
+      await fetchFile(FIXTURES + "skinned-column.glb"),
+      "source.glb",
+    ),
+  );
+  const data = exportMeshSceneGlb(source.scene!, {
+    animations: source.animations.map((clip) => ({
+      clip,
+      nodes: source.nodes,
+    })),
+  });
+  const restored = instantiateGltf(
+    await gltfLoader.load(new Response(data), "clip.glb"),
+  );
+  expect(restored.animations[0].name).toBe(source.animations[0].name);
+  const expected = new AnimationMixer(source).play(source.animations[0]);
+  const actual = new AnimationMixer(restored).play(restored.animations[0]);
+  const skinned = restored.nodes.find((n): n is Mesh => n instanceof Mesh)!;
+  for (const dt of [0.125, 0.375, 0.25]) {
+    actual.advance(dt);
+    expected.advance(dt);
+    const a = skinned.skeleton!.bones[1].transform.rotation;
+    const b = source.nodes[2].transform.rotation;
+    expect(a.z).toBeCloseTo(b.z, 6);
+    expect(a.w).toBeCloseTo(b.w, 6);
+  }
+});

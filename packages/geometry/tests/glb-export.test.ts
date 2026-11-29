@@ -218,3 +218,36 @@ it("shares a joint palette, validates vertex influences and rejects malformed bi
     exportMeshHierarchyGlb([{ geometry, skin: splitSkin }, {}, {}], [0, 1, 2]),
   ).toThrow(/common ancestor/);
 });
+
+it("validates animated targets, keyframe timing, component counts and unit quaternions", () => {
+  const times = new Float32Array([0, 1]);
+  const values = new Float32Array([0, 0, 0, 1, 0, 0, 1, 0]);
+  const channel = {
+    node: 0,
+    path: "rotation",
+    interpolation: "LINEAR",
+    times,
+    values,
+  } as const;
+  const encode = (
+    channels: readonly import("../src/index.js").GlbTransformChannel[],
+  ) => exportMeshHierarchyGlb([{}], [0], [{ name: "turn", channels }]);
+  expect(json(encode([channel]))).toMatchObject({
+    animations: [{ channels: [{ target: { node: 0, path: "rotation" } }] }],
+  });
+  for (const invalid of [
+    [],
+    [channel, channel],
+    [{ ...channel, node: 1 }],
+    [{ ...channel, times: new Float32Array([1, 1]) }],
+    [{ ...channel, values: new Float32Array(3) }],
+    [{ ...channel, values: new Float32Array(8) }],
+  ])
+    expect(() => encode(invalid)).toThrow();
+  expect(() =>
+    exportMeshHierarchyGlb(
+      [{ trs: { translation: [], scale: [], rotation: [] } }],
+      [0],
+    ),
+  ).toThrow(/TRS/);
+});

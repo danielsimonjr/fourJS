@@ -162,3 +162,5 @@ export { createPickProvider } from "./pick-provider.js";
 // Never referenced by `Application`; tree-shakes when unused.
 export type { PreloadManifestIntoCatalogOptions } from "./manifest-catalog.js";
 export { preloadManifestIntoCatalog } from "./manifest-catalog.js";
+
+export type { MeshSceneClip } from "./export-transform-clips.js";

@@ -43,3 +43,5 @@ voice.buffer = decodedAudioBuffer;
 voice.connect(panner);
 voice.start();
 ```
+
+Pass `{ animations: [{ clip, nodes: instance.nodes }] }` to `exportMeshSceneGlb` for imported transform clips. For a clip authored against one node, pass `{ clip, target: node }`. Position, rotation and scale support step, linear and authored Hermite keys. Morph tracks, event markers and pivot animations require separate representations.
