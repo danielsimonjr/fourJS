@@ -48,6 +48,7 @@ import {
   TRAIL_VERTEX_FLOATS,
   Texture,
   setCubeBackground,
+  setEnvironmentLight,
   RenderTarget,
   Renderable,
   Sprite,
@@ -8432,6 +8433,8 @@ describe("StandardProgram — compilation and linking (§59, §61, §89)", () =>
       "normalScaleOffset",
       "occlusionStrengthOffset",
       "dielectricReflectanceOffset",
+      "environmentMap",
+      "environmentIntensity",
       // §68's light set (R-17, 2026-08-09) — the same five names, in the same
       // order, as the lit pipeline's, because both resolve them through the
       // one `PunctualLightUniforms.resolve`.
@@ -8602,6 +8605,7 @@ describe("StandardProgram — compilation and linking (§59, §61, §89)", () =>
     const program = StandardProgram.create(gl);
     program.use();
     const uniforms = standardUniforms(gl);
+    gl.reset();
 
     // Already off: the mirror starts where GL starts, so this costs nothing.
     program.setFeatures(false);
@@ -8626,6 +8630,7 @@ describe("StandardProgram — compilation and linking (§59, §61, §89)", () =>
     const program = StandardProgram.create(gl);
     program.use();
     const uniforms = standardUniforms(gl);
+    gl.reset();
 
     program.setFeatures(false, false);
     expect(gl.countOf("uniform1i")).toBe(0);
@@ -8654,6 +8659,7 @@ describe("StandardProgram — compilation and linking (§59, §61, §89)", () =>
     const program = StandardProgram.create(gl);
     program.use();
     const uniforms = standardUniforms(gl);
+    gl.reset();
 
     program.setFeatures(false, false, false);
     expect(gl.countOf("uniform1i")).toBe(0);
@@ -15420,4 +15426,21 @@ it("keeps batched foreground sprites textured when two views share the backgroun
   expect(uploadsAt(gl, unlitUniforms(gl).get("useMap"))[0]).toBe(1);
   renderer.dispose();
   background.dispose();
+});
+
+it("binds cube radiance on its own sampler and restores a dark environment", async () => {
+  const { renderer, gl, camera } = await initialized();
+  const root = createRoot();
+  root.add(standardRenderable());
+  const cube = new Texture({ width: 1, height: 1, dimension: "cube" });
+  setEnvironmentLight(root, cube, 2);
+  const view = createView(camera);
+  renderer.render(root, [view, view]);
+  setEnvironmentLight(root, null);
+  renderer.render(root, [view]);
+  const uniforms = standardUniforms(gl);
+  expect(uploadsAt(gl, uniforms.get("environmentMap"))).toEqual([7]);
+  expect(uploadsAt(gl, uniforms.get("environmentIntensity"))).toEqual([2, 0]);
+  cube.dispose();
+  renderer.dispose();
 });

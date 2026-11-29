@@ -218,6 +218,20 @@ export const LIGHT_UNIFORM_STRIDE_BYTES = 2048;
 /** {@link LIGHT_UNIFORM_STRIDE_BYTES} in `Float32Array` elements. */
 export const LIGHT_UNIFORM_STRIDE_FLOATS = LIGHT_UNIFORM_STRIDE_BYTES / 4;
 
+/** Cube radiance bindings shared by the shadowed and unshadowed light layouts. */
+export const ENVIRONMENT_ENTRIES = [
+  {
+    binding: 3,
+    visibility: GPU_SHADER_STAGE.FRAGMENT,
+    texture: { sampleType: "float", viewDimension: "cube" },
+  },
+  {
+    binding: 4,
+    visibility: GPU_SHADER_STAGE.FRAGMENT,
+    sampler: { type: "filtering" },
+  },
+] as const;
+
 /**
  * The light block's bind-group layout: binding 0, a dynamically-offset uniform
  * buffer of {@link LIGHT_BINDING_BYTES}, **fragment-only** — no vertex stage
@@ -231,10 +245,12 @@ export const LIGHT_UNIFORM_STRIDE_FLOATS = LIGHT_UNIFORM_STRIDE_BYTES / 4;
  */
 export function createLightsBindGroupLayout(
   device: GpuDevice,
+  environment = false,
 ): GpuBindGroupLayout {
   return device.createBindGroupLayout({
     label: "fourJS:lights",
     entries: [
+      ...(environment ? ENVIRONMENT_ENTRIES : []),
       {
         binding: 0,
         visibility: GPU_SHADER_STAGE.FRAGMENT,
@@ -420,6 +436,7 @@ export function writeLightUniforms(
   cameraX: number,
   cameraY: number,
   cameraZ: number,
+  environmentIntensity = 0,
 ): void {
   const ambient = floatBase + LIGHT_AMBIENT_OFFSET / 4;
   staging[ambient] = lights.ambientColor[0];
@@ -447,7 +464,7 @@ export function writeLightUniforms(
 
   const counts = floatBase + LIGHT_COUNTS_OFFSET / 4;
   staging[counts] = lights.punctualCount;
-  staging[counts + 1] = 0;
+  staging[counts + 1] = environmentIntensity;
   staging[counts + 2] = 0;
   staging[counts + 3] = 0;
 
