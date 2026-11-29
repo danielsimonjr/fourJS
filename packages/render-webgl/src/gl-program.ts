@@ -705,6 +705,8 @@ export const POSITION_ATTRIBUTE_LOCATION = 0;
  * which the lit fragment stage treats as "no normal — ambient only".
  */
 export const NORMAL_ATTRIBUTE_LOCATION = 1;
+/** Standard tangent frame, sharing slot 15 with the fourth morph normal in a separate VAO. */
+export const TANGENT_ATTRIBUTE_LOCATION = 15;
 
 /**
  * Vertex attribute slot the optional uv stream is bound to (§53, §55; R-19,
