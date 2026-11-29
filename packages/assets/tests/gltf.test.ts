@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 /**
  * §78's glTF parse tier (A-19, 2026-08-29) — the unit half.
  *
@@ -100,6 +101,44 @@ async function expectRefusal(
 
 const TRI_POSITIONS = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]);
 const TRI_INDICES = new Uint16Array([0, 1, 2]);
+
+describe("relative glTF dependencies from network and virtual asset URLs", () => {
+  it.each([
+    [
+      "https://cdn.example:9443/a/b/model.gltf?t=/x#one",
+      "../mesh.bin?v=/a/../b",
+      "https://cdn.example:9443/a/mesh.bin?v=/a/../b",
+    ],
+    ["//cdn.example/a.gltf", "./images/t.bin", "//cdn.example/images/t.bin"],
+    ["https://example.test", "../../t.bin", "https://example.test/t.bin"],
+    ["/a/model.gltf", "../../t.bin", "/t.bin"],
+    ["a/model.gltf", "../../t.bin", "../t.bin"],
+    ["model.gltf", "file.bin", "file.bin"],
+    [
+      "https://example.test/a/model.gltf?v=/bc",
+      "?v=2",
+      "https://example.test/a/model.gltf?v=2",
+    ],
+    [
+      "https://example.test/a/model.gltf?v=1#old",
+      "#new",
+      "https://example.test/a/model.gltf?v=1#new",
+    ],
+    ["/a/b/model.gltf", "../c/", "/a/c/"],
+  ])("loads %s + %s using %s", async (base, uri, expected) => {
+    const fetch = vi.fn(() =>
+      Promise.resolve(bytesResponse(new Uint8Array([1]))),
+    );
+    await createGltfLoader({ fetch }).load(
+      jsonResponse({
+        asset: { version: "2.0" },
+        buffers: [{ uri, byteLength: 1 }],
+      }),
+      base,
+    );
+    expect(fetch).toHaveBeenCalledWith(expected, undefined);
+  });
+});
 
 /** A minimal valid one-triangle document over an embedded buffer. */
 function triangleDocument(): Record<string, unknown> {
@@ -331,6 +370,98 @@ function skinnedDocument(): Record<string, unknown> {
 
 beforeEach(() => {
   resetDevWarnings();
+});
+
+describe.each([
+  ["EXT_texture_webp", "decodeWebp", "webp"],
+  ["EXT_texture_avif", "decodeAvif", "avif"],
+] as const)("%s source selection", (extension, option, suffix) => {
+  const bytes = readFileSync(
+    new URL(
+      "../../../tests/fixtures/gltf/raster/green." + suffix,
+      import.meta.url,
+    ),
+  );
+  function document(required: boolean, fallback: boolean) {
+    return {
+      asset: { version: "2.0" },
+      extensionsUsed: [extension],
+      ...(required ? { extensionsRequired: [extension] } : {}),
+      images: [
+        { uri: "unused.png" },
+        { uri: "data:image/" + suffix + ";base64," + bytes.toString("base64") },
+      ],
+      textures: [
+        {
+          ...(fallback ? { source: 0 } : {}),
+          extensions: { [extension]: { source: 1 } },
+        },
+      ],
+      materials: [
+        {
+          extensions: {
+            KHR_materials_specular: {
+              specularTexture: { index: 0 },
+              specularColorTexture: { index: 0 },
+            },
+          },
+          pbrMetallicRoughness: {
+            baseColorTexture: { index: 0 },
+            metallicRoughnessTexture: { index: 0 },
+          },
+          normalTexture: { index: 0 },
+          occlusionTexture: { index: 0 },
+          emissiveTexture: { index: 0 },
+        },
+      ],
+    };
+  }
+  const decode = vi.fn(() => ({
+    width: 8,
+    height: 8,
+    data: new Uint8Array(256),
+  }));
+  it("selects extension data for all material slots and probes it before decoding", async () => {
+    decode.mockClear();
+    const a = await load(document(true, true), { [option]: decode });
+    expect(decode).toHaveBeenCalledTimes(1);
+    const m = a.materials[0];
+    expect([
+      m.baseColorTexture,
+      m.metallicRoughnessTexture,
+      m.normalTexture,
+      m.occlusionTexture,
+      m.emissiveTexture,
+      m.specularTexture,
+      m.specularColorTexture,
+    ]).toEqual([0, 0, 0, 0, 0, 0, 0]);
+    expect(a.textures[0]?.width).toBe(8);
+    await expect(
+      load(document(true, false), {
+        [option]: decode,
+        maximumDecodedBytes: 12,
+      }),
+    ).rejects.toThrow();
+    expect(decode).toHaveBeenCalledTimes(1);
+    const malformed = document(false, true);
+    malformed.images[1].uri = "data:image/png;base64,AAAA";
+    await expect(load(malformed, { [option]: decode })).rejects.toThrow();
+    expect(decode).toHaveBeenCalledTimes(1);
+  });
+  it("honors required and optional capabilities and validates unused sources", async () => {
+    await expect(load(document(true, true))).rejects.toThrow(extension);
+    const fallback = document(false, true);
+    fallback.images[0].uri = dataUri(new Uint8Array([42]));
+    const a = await load(fallback, {
+      decodeTexture: () => ({ width: 1, height: 1, data: new Uint8Array(4) }),
+    });
+    expect(a.textures[0]?.width).toBe(1);
+    expect(
+      (await load(document(false, false))).materials[0].ignoredTextures,
+    ).toHaveLength(7);
+    fallback.textures[0].extensions[extension].source = 5;
+    await expect(load(fallback)).rejects.toThrow();
+  });
 });
 
 describe("containers", () => {

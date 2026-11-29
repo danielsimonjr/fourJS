@@ -2,7 +2,7 @@ import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
 import { build } from "vite";
 
-test("scene positions pan a real Web Audio source to the left and right", async ({
+test("renders spatial panning, buffer transport and frequency analysis offline", async ({
   page,
 }) => {
   const result = await build({
@@ -37,4 +37,11 @@ test("scene positions pan a real Web Audio source to the left and right", async 
   expect(left[1]).toBeLessThan(left[0] * 0.001);
   expect(right[1]).toBeGreaterThan(1);
   expect(right[0]).toBeLessThan(right[1] * 0.001);
+  const playback = await page.evaluate(() => window.audioBufferProbe());
+  const expected = [64, 0, 384, 832, 640, 512, 0];
+  playback.samples.forEach((sample, i) =>
+    expect(sample).toBeCloseTo(expected[i], 3),
+  );
+  expect(playback.peak).toBe(16);
+  expect(playback.average).toBeGreaterThan(0);
 });
