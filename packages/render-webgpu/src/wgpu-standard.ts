@@ -455,7 +455,7 @@ export function standardShaderSource(
   if (surface.uvTransform) {
     drawBlock = drawBlock.replace(
       "\n};",
-      "\n  @align(256) uvRows : array<vec4<f32>, 26>,\n  specularFactors : vec4<f32>,\n  transmissionParams:vec4<f32>,\n  sheenFactors:vec4<f32>,\n};",
+      "\n  @align(256) uvRows : array<vec4<f32>, 28>,\n  specularFactors : vec4<f32>,\n  transmissionParams:vec4<f32>,\n  sheenFactors:vec4<f32>,\n  volumeAttenuation:vec4<f32>,\n};",
     );
     drawBlock += `
 fn materialUv(${surface.secondaryUv ? "primary: vec2<f32>, secondary: vec2<f32>" : "uv: vec2<f32>"}, row: u32) -> vec2<f32> {
@@ -574,6 +574,11 @@ ${
   }
   var result = base;
   let mode = draw.normalColumn2.w;
+  if (mode>=5.0) {
+    let coverage=draw.baseColor.a${vertexColors ? " * input.color.a" : ""}${surface.specularMaps ? ` * textureSampleLevel(specularIntensityTexture,specularIntensitySampler,${uv(0)},0.0).a` : ""};
+    if(mode==6.0 && coverage<draw.normalColumn1.w){discard;}
+    return vec4<f32>(${surface.transmissionMap ? `textureSampleLevel(transmissionTexture,transmissionSampler,${uv(10)},0.0).r` : "1.0"}, ${map ? `textureSampleLevel(mapTexture,mapSampler,${uv(13)},0.0).g` : "1.0"},0,1);
+  }
   if (mode < 2.0) {
   let albedo = base.rgb;${
     metalRoughness
@@ -586,7 +591,22 @@ ${
       : `
   let metalness = draw.surface.x;`
   }
-  ${surface.transmission ? `let transmitted=draw.transmissionParams.x${surface.transmissionMap ? ` * textureSample(transmissionTexture,transmissionSampler,${uv(10)}).r` : ""};` : ""}
+  ${
+    surface.transmission
+      ? `var transmitted=draw.transmissionParams.x;
+  var thickness=draw.transmissionParams.y;
+  ${
+    surface.transmissionMap
+      ? `let entry=draw.viewProjection*vec4<f32>(input.worldPosition,1.0);
+    let projected=vec2<f32>(0.5)+vec2<f32>(0.5,-0.5)*entry.xy/entry.w;
+    let isField=draw.transmissionParams.w>0.0;
+    let field=textureSample(transmissionTexture,transmissionSampler,select(${uv(10)},projected,isField)).rg;
+    transmitted*=field.r;
+    thickness*=select(1.0,field.g,isField);`
+      : ""
+  }`
+      : ""
+  }
   let diffuseColor = albedo * (1.0 - metalness)${surface.transmission ? " * (1.0-transmitted)" : ""};
   var sheen = ${surface.uvTransform ? "draw.sheenFactors" : "vec4<f32>(0.0)"};
   ${surface.sheenMaps ? `sheen*=vec4<f32>(textureSample(sheenColorTexture,sheenColorSampler,${uv(11)}).rgb,textureSample(sheenRoughnessTexture,sheenRoughnessSampler,${uv(12)}).a);` : ""}
@@ -637,7 +657,8 @@ ${
         ? `
     let ray=refract(-v,n,draw.transmissionParams.z);
     let scale=vec3<f32>(length(draw.model[0].xyz),length(draw.model[1].xyz),length(draw.model[2].xyz));
-    let exitClip=draw.viewProjection*vec4<f32>(input.worldPosition+ray*scale*draw.transmissionParams.y,1.0);
+    let path=ray*scale*thickness;
+    let exitClip=draw.viewProjection*vec4<f32>(input.worldPosition+path,1.0);
     let sceneUv=vec2<f32>(0.5)+vec2<f32>(0.5,-0.5)*exitClip.xy/exitClip.w;
     let fresnel=mix(f0,vec3<f32>(f90),pow(1.0-clamp(dot(n,v),0.0,1.0),5.0));
     let rough = ${metalRoughness ? "roughness" : "draw.surface.y"};
@@ -647,6 +668,8 @@ ${
       transmittedColor=0.4*transmittedColor+0.15*(textureSampleLevel(sceneTexture,sceneSampler,sceneUv+spread,0.0).rgb+textureSampleLevel(sceneTexture,sceneSampler,sceneUv-spread,0.0).rgb+
         textureSampleLevel(sceneTexture,sceneSampler,sceneUv+vec2<f32>(spread.x,-spread.y),0.0).rgb+textureSampleLevel(sceneTexture,sceneSampler,sceneUv+vec2<f32>(-spread.x,spread.y),0.0).rgb);
     }
+    let absorption=length(path)*draw.volumeAttenuation.w;
+    if(absorption>0.0){transmittedColor*=pow(draw.volumeAttenuation.rgb,vec3<f32>(absorption));}
     shaded+=transmittedColor*albedo*(1.0-metalness)*transmitted*(1.0-fresnel)*coatTransmission;`
         : ""
     }

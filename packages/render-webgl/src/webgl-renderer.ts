@@ -3377,7 +3377,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               if (instStandard === null) standardViewUploaded = true;
               else instStandardViewUploaded = true;
             }
-            const standardMap = mapOf(item.material);
+            const standardMap = baseStandard.baseMap(item.material);
             if (standardMap !== null && !mapUnitActive) {
               gl.activeTexture(GL.TEXTURE0 + MAP_TEXTURE_UNIT);
               mapUnitActive = true;
@@ -3412,7 +3412,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               bindSurfaceTexture,
               item.worldMatrix,
               shadowActive && item.receiveShadow,
-              this.#transmission?.texture(view),
+              view,
             );
           } else {
             if (activeKind !== "unlit") {
@@ -4188,7 +4188,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
       return null;
     }
     try {
-      const compiled = factory.create(gl);
+      const compiled = factory.create(gl, this.#transmission);
       this.#standardProgram = compiled;
       return compiled;
     } catch (error: unknown) {

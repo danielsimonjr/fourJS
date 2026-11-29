@@ -165,7 +165,7 @@ const LIGHTS_EXTENSION = "KHR_lights_punctual";
 const SHEEN_EXTENSION = "KHR_materials_sheen";
 const SPECULAR_EXTENSION = "KHR_materials_specular";
 const UNLIT_EXTENSION = "KHR_materials_unlit";
-const VOLUME_EXTENSION="KHR_materials_volume";
+const VOLUME_EXTENSION = "KHR_materials_volume";
 const TRANSMISSION_EXTENSION = "KHR_materials_transmission";
 const CLEARCOAT_EXTENSION = "KHR_materials_clearcoat";
 const IOR_EXTENSION = "KHR_materials_ior";
@@ -349,10 +349,10 @@ export interface GltfMaterialRecord {
   /** Dielectric reflection weight uses alpha, and its color texture uses sRGB components. */
   readonly specularTexture?: number | null;
   /** Fraction of dielectric light transmitted and its linear red-channel texture. */
-  readonly thickness?:number;
-  readonly attenuationDistance?:number;
-  readonly attenuationColor?:readonly [number,number,number];
-  readonly thicknessTexture?:number|null;
+  readonly thickness?: number;
+  readonly attenuationDistance?: number;
+  readonly attenuationColor?: readonly [number, number, number];
+  readonly thicknessTexture?: number | null;
   readonly transmission?: number;
   readonly transmissionTexture?: number | null;
   readonly clearcoatTexture?: number | null;
@@ -2083,7 +2083,8 @@ async function parseGltf(
           entry === SHEEN_EXTENSION ||
           entry === SPECULAR_EXTENSION ||
           entry === UNLIT_EXTENSION ||
-          entry === VOLUME_EXTENSION || entry === TRANSMISSION_EXTENSION ||
+          entry === VOLUME_EXTENSION ||
+          entry === TRANSMISSION_EXTENSION ||
           entry === CLEARCOAT_EXTENSION ||
           entry === IOR_EXTENSION ||
           entry === EMISSION_EXTENSION ||
@@ -2125,7 +2126,8 @@ async function parseGltf(
         name !== SHEEN_EXTENSION &&
         name !== SPECULAR_EXTENSION &&
         name !== UNLIT_EXTENSION &&
-        name !== VOLUME_EXTENSION && name !== TRANSMISSION_EXTENSION &&
+        name !== VOLUME_EXTENSION &&
+        name !== TRANSMISSION_EXTENSION &&
         name !== CLEARCOAT_EXTENSION &&
         name !== IOR_EXTENSION &&
         name !== EMISSION_EXTENSION,
@@ -2546,10 +2548,10 @@ async function parseGltf(
     let sheenRoughness = 0;
     let sheenColorTexture: number | null = null,
       sheenRoughnessTexture: number | null = null;
-    let thickness: number|undefined;
-    let attenuationDistance:number|undefined;
-    let attenuationColor:readonly [number,number,number]|undefined;
-    let thicknessTexture:number|null=null;
+    let thickness: number | undefined;
+    let attenuationDistance: number | undefined;
+    let attenuationColor: readonly [number, number, number] | undefined;
+    let thicknessTexture: number | null = null;
     let transmission: number | undefined;
     let transmissionTexture: number | null = null;
     let clearcoat: number | undefined, clearcoatRoughness: number | undefined;
@@ -2655,16 +2657,44 @@ async function parseGltf(
         unlit = true;
       }
       if (extensions[VOLUME_EXTENSION] !== undefined) {
-        const at=where+".extensions."+VOLUME_EXTENSION;
-        const ext=asObject(extensions[VOLUME_EXTENSION],url,at);
-        thickness=optionalNumber(ext,"thicknessFactor",0,url,at);
-        attenuationDistance=optionalNumber(ext,"attenuationDistance",Infinity,url,at);
-        const tint=optionalTuple(ext,"attenuationColor",3,[1,1,1],url,at);
-        if (thickness<0 || attenuationDistance<=0 || tint.some(c=>c<0 || c>1)) refuse(url,at,"Invalid volume thickness, attenuation distance or color.");
-        attenuationColor=[tint[0],tint[1],tint[2]];
-        if(ext.thicknessTexture!==undefined) {
-          thicknessTexture=textureInfo(ext.thicknessTexture,at+".thicknessTexture","thicknessTexture",coordinates,transforms);
-          referenceTexture(thicknessTexture,"linear");
+        const at = where + ".extensions." + VOLUME_EXTENSION;
+        const ext = asObject(extensions[VOLUME_EXTENSION], url, at);
+        thickness = optionalNumber(ext, "thicknessFactor", 0, url, at);
+        attenuationDistance = optionalNumber(
+          ext,
+          "attenuationDistance",
+          Infinity,
+          url,
+          at,
+        );
+        const tint = optionalTuple(
+          ext,
+          "attenuationColor",
+          3,
+          [1, 1, 1],
+          url,
+          at,
+        );
+        if (
+          thickness < 0 ||
+          attenuationDistance <= 0 ||
+          tint.some((c) => c < 0 || c > 1)
+        )
+          refuse(
+            url,
+            at,
+            "Invalid volume thickness, attenuation distance or color.",
+          );
+        attenuationColor = [tint[0], tint[1], tint[2]];
+        if (ext.thicknessTexture !== undefined) {
+          thicknessTexture = textureInfo(
+            ext.thicknessTexture,
+            at + ".thicknessTexture",
+            "thicknessTexture",
+            coordinates,
+            transforms,
+          );
+          referenceTexture(thicknessTexture, "linear");
         }
       }
       if (extensions[TRANSMISSION_EXTENSION] !== undefined) {
@@ -2835,7 +2865,14 @@ async function parseGltf(
               sheenRoughnessTexture,
             ),
           }),
-      ...(thickness===undefined ? {} : {thickness,attenuationColor,attenuationDistance,thicknessTexture:usable("thicknessTexture",thicknessTexture)}),
+      ...(thickness === undefined
+        ? {}
+        : {
+            thickness,
+            attenuationColor,
+            attenuationDistance,
+            thicknessTexture: usable("thicknessTexture", thicknessTexture),
+          }),
       ...(transmission === undefined
         ? {}
         : {
@@ -3092,7 +3129,14 @@ async function parseGltf(
                 material.sheenRoughnessTexture ?? null,
               ),
             }),
-        ...(material.thickness===undefined ? {} : {thicknessTexture:drop("thicknessTexture",material.thicknessTexture ?? null)}),
+        ...(material.thickness === undefined
+          ? {}
+          : {
+              thicknessTexture: drop(
+                "thicknessTexture",
+                material.thicknessTexture ?? null,
+              ),
+            }),
         ...(material.transmission === undefined
           ? {}
           : {

@@ -583,6 +583,10 @@ it("round-trips embedded PNG rows, RGBA channels, sampler reuse and transformed 
     occlusionMap: packed,
     normalScale: 0.75,
     occlusionStrength: 0.25,
+    thickness: 0.85,
+    attenuationDistance: 2.5,
+    attenuationColor: [0, 0.45, 0.9],
+    thicknessMap: packed,
     sheenColor: [0.2, 0.6, 0.8],
     sheenRoughness: 0.35,
     sheenColorMap: color,
@@ -605,6 +609,7 @@ it("round-trips embedded PNG rows, RGBA channels, sampler reuse and transformed 
       specularIntensityMap: { rotation: 0.23, offset: [0.4, 0.7] },
       sheenColorMap: { texCoord: 1, rotation: 0.95 },
       sheenRoughnessMap: { offset: [0.3, 0.4] },
+      thicknessMap: { texCoord: 1, rotation: 0.6, offset: [0.25, 0.75] },
       transmissionMap: { texCoord: 1, offset: [0.25, 0.5] },
       specularColorMap: { texCoord: 1, repeat: [0.8, 0.6] },
       map: {
@@ -683,6 +688,11 @@ it("round-trips embedded PNG rows, RGBA channels, sampler reuse and transformed 
   ])
     expect(tex).toBe(a.material.normalMap);
   expect(document.extensionsUsed).toContain("KHR_materials_transmission");
+  expect(document.extensionsUsed).toContain("KHR_materials_volume");
+  expect(a.material.thickness).toBe(0.85);
+  expect(a.material.attenuationDistance).toBe(2.5);
+  expect(a.material.attenuationColor).toEqual([0, 0.45, 0.9]);
+  expect(a.material.thicknessMap).toBe(a.material.normalMap);
   expect(document.extensionsUsed).toContain("KHR_materials_sheen");
   expect(a.material.sheenColor).toEqual([0.2, 0.6, 0.8]);
   expect(a.material.sheenRoughness).toBe(0.35);

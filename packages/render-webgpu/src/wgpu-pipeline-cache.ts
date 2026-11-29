@@ -859,7 +859,8 @@ export class WgpuPipelineCache {
         descriptor.specularMaps === true ||
         descriptor.sheenMaps === true ||
         descriptor.clearcoatMaps === true ||
-        descriptor.transmission === true);
+        descriptor.transmission === true ||
+        descriptor.transmissionMap === true);
     if (detail) {
       return this.#surfaceShadedLayoutFor(descriptor, drawProvider, lights);
     }

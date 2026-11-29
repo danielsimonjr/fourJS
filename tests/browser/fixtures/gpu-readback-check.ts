@@ -84,6 +84,27 @@ export function registerGpuReadbackTest(): void {
     expect(r.smooth[2]).toBeLessThan(r.mapped[2]);
     expect(r.indirect[2]).toBeGreaterThan(5);
   });
+  test("closed dielectric volume attenuates world-space paths and independently samples green thickness", async ({
+    page,
+  }, info) => {
+    const r = await page.evaluate(
+      (b) => window.fourVolumeProbe!(b as "webgl" | "webgpu"),
+      info.project.name === "webgpu" ? "webgpu" : "webgl",
+    );
+    const near = (actual: number[], want: number[]) => {
+      for (let i = 0; i < 3; i++)
+        expect(
+          Math.abs(actual[i] - want[i]),
+          JSON.stringify(r),
+        ).toBeLessThanOrEqual(2);
+    };
+    near(r.solid, [64, 128, 255]);
+    near(r.scaled, [16, 64, 255]);
+    near(r.half, [127, 180, 255]);
+    near(r.mixed, [64, 90, 128]);
+    near(r.thin, [128, 128, 128]);
+    near(r.clear, [255, 255, 255]);
+  });
   test("physical transmission refracts the opaque scene and uses the red map channel", async ({
     page,
   }, info) => {

@@ -540,6 +540,25 @@ describe("document shell", () => {
     ])
       await expectRefusal(load(scene(ext)), /Sheen factors/);
   });
+  it("loads required optical volumes and rejects invalid optical domains", async () => {
+    const scene = (volume: Record<string, unknown>) =>
+      corrupt(triangleDocument(), (c) => {
+        c.extensionsUsed = c.extensionsRequired = ["KHR_materials_volume"];
+        c.materials = [{ extensions: { KHR_materials_volume: volume } }];
+      });
+    expect((await load(scene({}))).materials[0]).toMatchObject({
+      thickness: 0,
+      thicknessTexture: null,
+      attenuationDistance: Infinity,
+      attenuationColor: [1, 1, 1],
+    });
+    for (const volume of [
+      { thicknessFactor: -1 },
+      { attenuationDistance: 0 },
+      { attenuationColor: [1, 1, 1.5] },
+    ])
+      await expectRefusal(load(scene(volume)), /Invalid volume/);
+  });
   it("reads required transmission, its default, and its allowed range", async () => {
     const scene = (ext: Record<string, unknown>) =>
       corrupt(triangleDocument(), (c) => {
