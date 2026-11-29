@@ -85,3 +85,13 @@ it.each([
 ])("rejects inconsistent RGBA8 dimensions %i by %i", (w, h) => {
   expect(() => encodeRgbaPng(w, h, new Uint8Array(4))).toThrow(/RGBA8/);
 });
+
+it("requires continuous UV semantics in a GLB", () => {
+  const geometry = new BufferGeometry({
+    positions: new Float32Array(9),
+    uvs1: new Float32Array(6),
+  });
+  expect(() => exportMeshHierarchyGlb([{ geometry }], [0])).toThrow(
+    /TEXCOORD_1 requires TEXCOORD_0/,
+  );
+});

@@ -60,6 +60,7 @@ export class CpuSkinning {
       positions: source.positions.slice(),
       normals: source.normals?.slice(),
       uvs: source.uvs?.slice(),
+      uvs1: source.uvs1?.slice(),
       colors: source.colors?.slice(),
       indices: source.indices?.slice(),
       mode: source.mode,

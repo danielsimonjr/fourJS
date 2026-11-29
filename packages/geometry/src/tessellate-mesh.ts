@@ -124,6 +124,7 @@ export function tessellateMesh(
     positions: gather(positions, 3, Float32Array),
     normals: interpolate(source.normals),
     uvs: interpolate(source.uvs, 2),
+    uvs1: interpolate(source.uvs1, 2),
     colors: interpolate(source.colors, 4),
     joints,
     weights,
