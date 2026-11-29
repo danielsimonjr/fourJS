@@ -479,10 +479,37 @@ it("round-trips a live glTF skeleton, its bind attributes and current joint pale
   mixer.advance(0.75);
   resolveWorldTransforms(source.scene!);
   column.skeleton!.update(column);
-  const data = exportMeshSceneGlb(source.scene!);
+  const lens = new PerspectiveCamera({ far: Infinity });
+  const spot = new SpotLight({ range: 7, intensity: 3 });
+  lens.add(spot);
+  column.skeleton!.bones[1].add(lens);
+  const data = exportMeshSceneGlb(source.scene!, {
+    cameras: true,
+    lights: true,
+  });
+  const { issues } = await validateBytes(new Uint8Array(data));
+  expect(issues.numErrors).toBe(0);
+  // This input scene wraps the skinned mesh in an identity scene-root node.
+  expect(
+    issues.messages.filter((message: unknown) => {
+      const issue = message as { severity: number; code: string };
+      return (
+        issue.severity === 1 && issue.code !== "NODE_SKINNED_MESH_NON_ROOT"
+      );
+    }),
+  ).toEqual([]);
   const round = instantiateGltf(
     await gltfLoader.load(new Response(data), "round.glb"),
   );
+  const restoredLens = round.nodes.find(
+    (node): node is PerspectiveCamera => node instanceof PerspectiveCamera,
+  );
+  expect(restoredLens?.far).toBe(Infinity);
+  expect(restoredLens?.parent).toBeInstanceOf(Bone);
+  expect(restoredLens?.children[0].children[0]).toMatchObject({
+    range: 7,
+    intensity: 3,
+  });
   const restored = round.nodes.find(
     (node): node is Mesh => node instanceof Mesh,
   )!;
