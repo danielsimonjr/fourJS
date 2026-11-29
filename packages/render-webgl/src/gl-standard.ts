@@ -146,6 +146,8 @@ void main() {
 }
 `;
 
+const IDENTITY_UV_ROWS = new Float32Array(40);
+
 /**
  * The fragment stage: §59's metallic-roughness BRDF under §68's one directional
  * light plus the scene ambient term. See the module header for the equations
@@ -211,6 +213,7 @@ uniform sampler2D normalMap;
 uniform bool useNormalMap;
 uniform sampler2D occlusionMap;
 uniform bool useOcclusionMap;
+uniform vec4 textureUvRows[10];
 uniform float normalScaleOffset;
 uniform float occlusionStrengthOffset;
 uniform float alphaCutoff;
@@ -294,12 +297,17 @@ vec3 directLobe(
 
 // Reconstruct the tangent frame from world-position and UV derivatives.
 // Evaluate derivatives outside normal/light branches to preserve quad coherence.
-vec3 mappedNormal(vec3 n, vec3 dpdx, vec3 dpdy, vec2 duvdx, vec2 duvdy) {
+vec2 slotUv(vec2 uv, int slot) {
+  vec3 inputUv = vec3(uv, 1.0);
+  return uv + vec2(dot(textureUvRows[slot * 2].xyz, inputUv), dot(textureUvRows[slot * 2 + 1].xyz, inputUv));
+}
+
+vec3 mappedNormal(vec3 n, vec3 dpdx, vec3 dpdy, vec2 duvdx, vec2 duvdy, vec2 normalUv) {
   vec3 tangent = cross(dpdy, n) * duvdx.x + cross(n, dpdx) * duvdy.x;
   vec3 bitangent = cross(dpdy, n) * duvdx.y + cross(n, dpdx) * duvdy.y;
   float frameLength = max(dot(tangent, tangent), dot(bitangent, bitangent));
   if (frameLength <= 1e-20) return n;
-  vec3 sampleNormal = textureGrad(normalMap, vUv, duvdx, duvdy).xyz * 2.0 - 1.0;
+  vec3 sampleNormal = textureGrad(normalMap, normalUv, duvdx, duvdy).xyz * 2.0 - 1.0;
   sampleNormal.xy *= 1.0 + normalScaleOffset;
   vec3 perturbed = mat3(tangent * inversesqrt(frameLength),
     bitangent * inversesqrt(frameLength), n) * sampleNormal;
@@ -310,24 +318,25 @@ vec3 mappedNormal(vec3 n, vec3 dpdx, vec3 dpdy, vec2 duvdx, vec2 duvdy) {
 void main() {
   vec3 dpdx = dFdx(vWorldPosition);
   vec3 dpdy = dFdy(vWorldPosition);
-  vec2 duvdx = dFdx(vUv);
-  vec2 duvdy = dFdy(vUv);
+  vec2 normalUv = slotUv(vUv, 3);
+  vec2 duvdx = dFdx(normalUv);
+  vec2 duvdy = dFdy(normalUv);
   vec4 base = baseColor;
   if (useMap) {
-    base *= texture(map, vUv);
+    base *= texture(map, slotUv(vUv, 0));
   }
 
   float metal = metalness;
   float rough = roughness;
   if (useMetalRoughnessMap) {
-    vec4 mr = texture(metalRoughnessMap, vUv);
+    vec4 mr = texture(metalRoughnessMap, slotUv(vUv, 1));
     metal *= mr.b;
     rough *= mr.g;
   }
 
   vec3 emit = emissive;
   if (useEmissiveMap) {
-    emit *= texture(emissiveMap, vUv).rgb;
+    emit *= texture(emissiveMap, slotUv(vUv, 2)).rgb;
   }
 
   vec3 albedo = base.rgb;
@@ -336,10 +345,10 @@ void main() {
   float normalLength = length(vNormal);
   vec3 n = normalLength > 0.0 ? vNormal / normalLength : vec3(0.0);
   if (useNormalMap && normalLength > 0.0) {
-    n = mappedNormal(n, dpdx, dpdy, duvdx, duvdy);
+    n = mappedNormal(n, dpdx, dpdy, duvdx, duvdy, normalUv);
   }
   float occlusion = useOcclusionMap
-    ? mix(1.0, texture(occlusionMap, vUv).r, 1.0 + occlusionStrengthOffset) : 1.0;
+    ? mix(1.0, texture(occlusionMap, slotUv(vUv, 4)).r, 1.0 + occlusionStrengthOffset) : 1.0;
   vec3 shaded =
     (ambientLight + hemisphereAmbient(normalLength, n)) * diffuseColor * occlusion;
 
@@ -419,6 +428,10 @@ const vec3Scratch = new Float32Array(3);
  * restore exactly as it re-creates the other five (§61).
  */
 export class StandardProgram implements Disposable {
+  #uvLocation: GlUniformLocation | null = null;
+  #uvRows: Float32Array | null = null;
+  #uvVersion = -1;
+
   readonly #gl: WebglContext;
 
   readonly #program: GlProgramHandle;
@@ -834,6 +847,21 @@ export class StandardProgram implements Disposable {
     vec3Scratch[1] = y;
     vec3Scratch[2] = z;
     this.#gl.uniform3fv(this.#cameraPositionLocation, vec3Scratch);
+  }
+
+  /** Uploads per-slot UV rows on change and restores identity after a transformed draw. */
+  setTextureTransforms(rows: Float32Array | null, version: number): void {
+    if (rows === this.#uvRows && (rows === null || version === this.#uvVersion))
+      return;
+    this.#uvLocation ??= requireUniform(
+      this.#gl,
+      this.#program,
+      "textureUvRows[0]",
+      "standard",
+    );
+    this.#gl.uniform4fv(this.#uvLocation, rows ?? IDENTITY_UV_ROWS);
+    this.#uvRows = rows;
+    this.#uvVersion = version;
   }
 
   /**

@@ -436,6 +436,48 @@ describe("instantiateGltf: materials and textures", () => {
     warn.mockRestore();
   });
 
+  it("converts transformed glTF UVs to bottom-left sampling while sharing texture storage", async () => {
+    const encoded = new Uint8Array([1, 1, 255, 255, 255, 255]);
+    const document = triangleDocument((c) => {
+      c["images"] = [{ uri: `data:image/png;base64,${b64(encoded)}` }];
+      c["textures"] = [{ source: 0 }];
+      c["materials"] = [
+        {
+          pbrMetallicRoughness: {
+            baseColorTexture: {
+              index: 0,
+              extensions: {
+                KHR_texture_transform: {
+                  offset: [0.1, 0.2],
+                  scale: [2, 3],
+                  rotation: Math.PI / 2,
+                },
+              },
+            },
+          },
+          emissiveTexture: { index: 0 },
+        },
+      ];
+    });
+    const asset = await parse(document, (data) => {
+      const bytes = new Uint8Array(data);
+      return { width: bytes[0], height: bytes[1], data: bytes.slice(2) };
+    });
+    const first = instantiateGltf(asset).materials[0];
+    const second = instantiateGltf(asset).materials[0];
+    expect(first.map).toBe(first.emissiveMap);
+    expect(first.map).toBe(second.map);
+    const rows = first.textureTransformRows!;
+    // glTF (0.25,0.75) -> (-2.15,0.7); the loader flips V on both sides.
+    const u = 0.25,
+      v = 0.25;
+    expect(u + rows[0] * u + rows[1] * v + rows[2]).toBeCloseTo(-2.15);
+    expect(v + rows[4] * u + rows[5] * v + rows[6]).toBeCloseTo(0.3);
+    expect(rows.slice(16, 24).every((value) => value === 0)).toBe(true);
+    first.setTextureTransform("map", null);
+    expect(second.textureTransformRows).not.toBeNull();
+  });
+
   it("hands linear normal and occlusion maps to the material", async () => {
     const encoded = new Uint8Array([1, 1, 128, 128, 255, 255]);
     const document = triangleDocument((c) => {
