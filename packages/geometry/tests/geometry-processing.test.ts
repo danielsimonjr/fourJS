@@ -1,3 +1,5 @@
+import { mergeGeometries } from "../src/merge-geometries.js";
+
 import { computeTangents } from "../src/tangent-frames.js";
 
 import { Matrix4 } from "@fourjs/math";
@@ -10,7 +12,88 @@ import { describe, expect, it } from "vitest";
 
 import { BufferGeometry, geometryMemoryBytes } from "../src/index.js";
 
+describe("combining native geometry", () => {
+  it("rebases indexed and unindexed draws and concatenates skin and morph streams", () => {
+    const make = (x: number, indexed: boolean) => {
+      const pos = new Float32Array([x, 0, 0, x, 1, 0, x, 0, 1]);
+      return new BufferGeometry({
+        positions: pos,
+        indices: indexed ? new Uint16Array([2, 0, 1]) : undefined,
+        joints: new Uint16Array(12).fill(x),
+        weights: new Float32Array(12).fill(0.25),
+        positions1: pos,
+        normals1: pos,
+        extraMorphTargets: [{ positions: pos, normals: pos }],
+      });
+    };
+    const a = make(1, true),
+      b = make(2, false);
+    const merged = mergeGeometries([a, b]);
+    expect([...merged.indices!]).toEqual([2, 0, 1, 3, 4, 5]);
+    expect(merged.vertexCount).toBe(6);
+    expect(merged.joints![12]).toBe(2);
+    expect(merged.extraMorphTargets![0].normals).toEqual(merged.positions);
+    const unindexed = mergeGeometries([b, b]);
+    expect(unindexed.indices).toBeUndefined();
+    expect(unindexed.positions1!.length).toBe(18);
+    merged.positions1![0] = 77;
+    expect(a.positions1![0]).toBe(1);
+    for (const g of [a, b, merged, unindexed]) g.dispose();
+  });
+  it("refuses incompatible topology or streams and empty input", () => {
+    const plain = new BufferGeometry({ positions: new Float32Array(9) });
+    const other = plain.clone();
+    other.uvs = new Float32Array(6);
+    expect(() => mergeGeometries([plain, other])).toThrow(RangeError);
+    other.mode = "points";
+    expect(() => mergeGeometries([plain, other])).toThrow(RangeError);
+    expect(() => mergeGeometries([])).toThrow(RangeError);
+    plain.dispose();
+    other.dispose();
+    expect(() => mergeGeometries([plain])).toThrow(RangeError);
+  });
+});
+
+it("preserves seams authored only on the second UV stream when welding", () => {
+  const geometry = new BufferGeometry({
+    mode: "points",
+    positions: new Float32Array(9),
+    uvs: new Float32Array(6),
+    uvs1: new Float32Array([0, 0, 1, 0, 0, 0]),
+  });
+  const merged = mergeVertices(geometry);
+  expect([...merged.indices!]).toEqual([0, 1, 0]);
+  expect([...merged.uvs1!]).toEqual([0, 0, 1, 0]);
+  merged.dispose();
+  geometry.dispose();
+});
+
 describe("BufferGeometry processing", () => {
+  it("tracks, copies and deindexes the secondary UV stream", () => {
+    const secondary = Float32Array.of(1, 0, 0, 0, 1, 1);
+    const g = new BufferGeometry({
+      positions: new Float32Array(9),
+      uvs: new Float32Array(6),
+      uvs1: secondary,
+      indices: Uint16Array.of(2, 0, 1),
+    });
+    expect(g.clone().uvs1).not.toBe(secondary);
+    expect(g.toNonIndexed().uvs1).toEqual(Float32Array.of(1, 1, 1, 0, 0, 0));
+    expect(() => {
+      g.uvs1 = new Float32Array(3);
+    }).toThrow();
+    expect(() => {
+      g.positions = new Float32Array(3);
+    }).toThrow(/uvs1/);
+    const size = g.byteLength,
+      version = g.version;
+    g.uvs1 = undefined;
+    expect(g.byteLength).toBe(size - secondary.byteLength);
+    expect(g.version).toBe(version + 1);
+    g.uvs1 = secondary;
+    g.dispose();
+    expect(g.uvs1).toBeUndefined();
+  });
   it("accumulates face area at shared vertices and clears unused and degenerate normals", () => {
     const g = new BufferGeometry({
       positions: new Float32Array([

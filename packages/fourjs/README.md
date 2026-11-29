@@ -67,6 +67,8 @@ When exporting a GLB with `exportMeshSceneGlb(root, { materials: true })`, each 
 
 With material export enabled, the GLB embeds PNG images for base colour, emission, metallic-roughness, normals and occlusion. Export requires CPU-readable 2D RGBA8 textures, a mesh UV stream and isotropic sampling. Rows and UV transforms are converted to glTF's top-origin convention. Base colour and emission use sRGB, other maps use linear RGB, and alpha stays linear. Conversion between encodings rounds each channel to eight bits. Repeated uses of a texture in compatible slots share its image and sampler. PNGs use stored DEFLATE blocks, so encoded size is close to the raw RGBA8 size. The GLB records native minification and magnification filters separately. On reimport, decoded RGBA8 images using a mip-selecting filter generate their mip chain on upload.
 
+Mixed-coordinate material bindings export with `TEXCOORD_0`, `TEXCOORD_1` and the corresponding textureInfo selectors. Embedded images and samplers still share resources independently of UV selection.
+
 glTF node `extras` are available at `node.metadata["gltfExtras"]` on each
 instantiated node. Edit this value or set it on a native node to include
 application-defined JSON in a GLB export. Each instance owns its metadata.
