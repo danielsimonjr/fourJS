@@ -114,6 +114,7 @@ import { Frustum, Matrix3, Matrix4, type Rectangle2 } from "@fourjs/math";
 import {
   COLOR_GRADE_DEFAULTS,
   RenderTarget,
+  TransmissionCapture,
   buildInterpolatedRenderList,
   buildRenderList,
   getCubeBackground,
@@ -710,7 +711,7 @@ function resolveFrameTexture(
  * structurally like {@link metalRoughnessMapOf} (lit items have no such field).
  */
 function surfaceMapOf(
-  material: object,
+  material: object | null,
   field:
     | "normalMap"
     | "occlusionMap"
@@ -719,12 +720,13 @@ function surfaceMapOf(
     | "specularColorMap"
     | "clearcoatMap"
     | "clearcoatRoughnessMap"
+    | "transmissionMap"
     | "clearcoatNormalMap",
 ): WgpuCacheableTexture | null {
   return (
-    (material as Record<string, WgpuCacheableTexture | null | undefined>)[
-      field
-    ] ?? null
+    (
+      material as Record<string, WgpuCacheableTexture | null | undefined> | null
+    )?.[field] ?? null
   );
 }
 
@@ -777,6 +779,8 @@ function countDraw(
  * submitted.
  */
 export class WebgpuRenderer implements Renderer {
+  readonly #transmission = new TransmissionCapture();
+
   /** The §6b channel required by `Renderer` — `contextlost` (see the module header). */
   readonly events = new EventEmitter<RendererEventMap>();
 
@@ -1339,7 +1343,7 @@ export class WebgpuRenderer implements Renderer {
     // §36's once-per-frame instance-upload gate (WP-R1.8): pure CPU state,
     // advanced per render call, compared by nothing else — a particle-less
     // frame records not one call more or less for it.
-    this.#frameOrdinal += 1;
+    if (this.#transmission.renderingItems === null) this.#frameOrdinal += 1;
 
     // §61's fourth argument (R-4): resolved before anything else, because a
     // disposed target skips the whole frame and an allocation is what gives
@@ -1359,15 +1363,34 @@ export class WebgpuRenderer implements Renderer {
       targetRecord === null ? this.#format : targetRecord.colorFormat;
 
     const items =
-      interpolation === undefined
+      this.#transmission.renderingItems ??
+      (interpolation === undefined
         ? buildRenderList(root, this.#renderList)
         : buildInterpolatedRenderList(
             root,
             interpolation.poseBuffer,
             interpolation.alpha,
             this.#renderList,
-          );
+          ));
+    const surfaceWidth =
+      targetRecord?.width ??
+      Math.max(1, Math.round(this.#width * this.#resolution));
+    const surfaceHeight =
+      targetRecord?.height ??
+      Math.max(1, Math.round(this.#height * this.#resolution));
 
+    if (this.#transmission.renderingItems === null) {
+      this.#transmission.prepare(
+        items,
+        views,
+        surfaceWidth,
+        surfaceHeight,
+        activeTarget?.format,
+        activeTarget?.stencil ?? true,
+        (_, view, capture) => this.render(root, [view], interpolation, capture),
+      );
+      this.#frameFormat = targetRecord?.colorFormat ?? this.#format;
+    }
     // §67: does this frame *ask* to clip? One property read, not a scan —
     // mask draws carry the comparators' first key, so a frame that clips puts
     // one at `items[0]` (R-23). On screen the frame's depth format is
@@ -1583,12 +1606,7 @@ export class WebgpuRenderer implements Renderer {
     // off screen — read off the *record*, so the `setViewport` call and the
     // allocation agree even if the application resized the target after this
     // call began (the GL backend's rule, unchanged).
-    const surfaceWidth =
-      targetRecord?.width ??
-      Math.max(1, Math.round(this.#width * this.#resolution));
-    const surfaceHeight =
-      targetRecord?.height ??
-      Math.max(1, Math.round(this.#height * this.#resolution));
+
     // On screen the depth attachment is this renderer's own, sized to the
     // drawing buffer and format-upgraded for a clipping frame; off screen it
     // is the target's — or absent, for a `depth: false` target, in which case
@@ -2265,27 +2283,45 @@ export class WebgpuRenderer implements Renderer {
           let useEmissiveMap = false;
           let useSpecularMaps = false;
           let useClearcoatMaps = false;
-          if (usesLighting && record.uvBuffer !== null) {
-            const normalSource = surfaceMapOf(item.material, "normalMap");
-            const occlusionSource = surfaceMapOf(item.material, "occlusionMap");
-            const emissiveSource = surfaceMapOf(item.material, "emissiveMap");
+          const sceneColor =
+            usesLighting && item.material.transmission > 0
+              ? this.#transmission.texture(view)
+              : null;
+          let useTransmissionMap = false;
+          if (
+            usesLighting &&
+            (record.uvBuffer !== null || sceneColor !== null)
+          ) {
+            const sampledMaterial =
+              record.uvBuffer === null ? null : item.material;
+            const normalSource = surfaceMapOf(sampledMaterial, "normalMap");
+            const occlusionSource = surfaceMapOf(
+              sampledMaterial,
+              "occlusionMap",
+            );
+            const emissiveSource = surfaceMapOf(sampledMaterial, "emissiveMap");
             const specularIntensity = surfaceMapOf(
-              item.material,
+              sampledMaterial,
               "specularIntensityMap",
             );
             const specularColor = surfaceMapOf(
-              item.material,
+              sampledMaterial,
               "specularColorMap",
             );
-            const clearcoat = surfaceMapOf(item.material, "clearcoatMap");
+            const clearcoat = surfaceMapOf(sampledMaterial, "clearcoatMap");
             const clearcoatRoughness = surfaceMapOf(
-              item.material,
+              sampledMaterial,
               "clearcoatRoughnessMap",
             );
             const clearcoatNormal = surfaceMapOf(
-              item.material,
+              sampledMaterial,
               "clearcoatNormalMap",
             );
+            const transmissionSource =
+              sceneColor !== null && record.uvBuffer !== null
+                ? surfaceMapOf(sampledMaterial, "transmissionMap")
+                : null;
+            useTransmissionMap = transmissionSource !== null;
             useClearcoatMaps =
               clearcoat !== null ||
               clearcoatRoughness !== null ||
@@ -2293,6 +2329,7 @@ export class WebgpuRenderer implements Renderer {
             useSpecularMaps =
               specularIntensity !== null || specularColor !== null;
             if (
+              sceneColor !== null ||
               useClearcoatMaps ||
               useSpecularMaps ||
               normalSource !== null ||
@@ -2301,6 +2338,8 @@ export class WebgpuRenderer implements Renderer {
             ) {
               const sources = this.#surfaceSources;
               sources.metalRoughness = metalRoughnessSource;
+              sources.sceneColor = sceneColor;
+              sources.transmission = transmissionSource;
               sources.normal = normalSource;
               sources.occlusion = occlusionSource;
               sources.emissive = emissiveSource;
@@ -2325,7 +2364,6 @@ export class WebgpuRenderer implements Renderer {
               useEmissiveMap = emissiveSource !== null;
             }
           }
-          const useSurface = surfaceBindGroup !== null;
           // The lights group is read off the *field*, not a frame local, and
           // read here — after the material's getters have run — so a
           // reentrant mid-frame `dispose()` inside application code (the
@@ -2405,6 +2443,8 @@ export class WebgpuRenderer implements Renderer {
           request.emissiveMap = useEmissiveMap;
           request.specularMaps = useSpecularMaps;
           request.clearcoatMaps = useClearcoatMaps;
+          request.transmission = sceneColor !== null;
+          request.transmissionMap = useTransmissionMap;
           const uvRows =
             item.kind === "standard" &&
             (useMap ||
@@ -2413,7 +2453,8 @@ export class WebgpuRenderer implements Renderer {
               useOcclusionMap ||
               useEmissiveMap ||
               useSpecularMaps ||
-              useClearcoatMaps)
+              useClearcoatMaps ||
+              useTransmissionMap)
               ? (item.material.textureTransformRows ?? null)
               : null;
           const extended =
@@ -2432,7 +2473,8 @@ export class WebgpuRenderer implements Renderer {
               uvRows[51] === 1 ||
               uvRows[59] === 1 ||
               uvRows[67] === 1 ||
-              uvRows[75] === 1);
+              uvRows[75] === 1 ||
+              uvRows[83] === 1);
           request.environment = useEnvironment;
           const morph =
             item.kind === "lit" || item.kind === "standard"
@@ -2466,15 +2508,20 @@ export class WebgpuRenderer implements Renderer {
             if (extended) {
               const start = (block + 1) * UNIFORM_STRIDE_FLOATS;
               // Partial row arrays remain valid for pre-extension callers.
-              this.#uniformStaging.fill(0, start, start + 80);
+              this.#uniformStaging.fill(0, start, start + 88);
               if (uvRows) this.#uniformStaging.set(uvRows, start);
               const color = item.material.specularColor;
-              const factors = start + 80;
+              const factors = start + 88;
               this.#uniformStaging[factors] = color?.[0] ?? 1;
               this.#uniformStaging[factors + 1] = color?.[1] ?? 1;
               this.#uniformStaging[factors + 2] = color?.[2] ?? 1;
               this.#uniformStaging[factors + 3] =
                 item.material.specularIntensity ?? 1;
+              this.#uniformStaging[factors + 4] =
+                item.material.transmission ?? 0;
+              this.#uniformStaging[factors + 5] = item.material.thickness ?? 0;
+              this.#uniformStaging[factors + 6] =
+                item.material.ior > 0 ? 1 / item.material.ior : 0;
             }
             if (morph !== undefined) {
               this.#writeMorphWeight(block, item.morphWeights, morph, true);
@@ -2534,7 +2581,16 @@ export class WebgpuRenderer implements Renderer {
             slot += 1;
             pass.setVertexBuffer(slot, record.normalBuffer);
           }
-          if (useMap || useMetalRoughness || useSurface) {
+          if (
+            useMap ||
+            useMetalRoughness ||
+            useNormalMap ||
+            useEmissiveMap ||
+            useOcclusionMap ||
+            useSpecularMaps ||
+            useClearcoatMaps ||
+            useTransmissionMap
+          ) {
             slot += 1;
             pass.setVertexBuffer(slot, record.uvBuffer);
             if (request.secondaryUv)
@@ -2649,6 +2705,8 @@ export class WebgpuRenderer implements Renderer {
         request.emissiveMap = false;
         request.specularMaps = false;
         request.clearcoatMaps = false;
+        request.transmission = false;
+        request.transmissionMap = false;
         request.uvTransform = false;
         request.secondaryUv = false;
         request.environment = false;
@@ -3759,6 +3817,7 @@ export class WebgpuRenderer implements Renderer {
    * two backends do.
    */
   dispose(): void {
+    this.#transmission.dispose();
     if (this.#disposed) {
       return;
     }
@@ -3962,6 +4021,8 @@ export class WebgpuRenderer implements Renderer {
     request.emissiveMap = false;
     request.specularMaps = false;
     request.clearcoatMaps = false;
+    request.transmission = false;
+    request.transmissionMap = false;
     request.uvTransform = false;
     request.secondaryUv = false;
     request.environment = false;
@@ -4083,6 +4144,8 @@ export class WebgpuRenderer implements Renderer {
     request.emissiveMap = false;
     request.specularMaps = false;
     request.clearcoatMaps = false;
+    request.transmission = false;
+    request.transmissionMap = false;
     request.uvTransform = false;
     request.secondaryUv = false;
     request.environment = false;
@@ -5098,6 +5161,7 @@ export class WebgpuRenderer implements Renderer {
 function hasSpecularFactors(material: StandardMaterialLike): boolean {
   const c = material.specularColor;
   return (
+    (material.transmission ?? 0) > 0 ||
     (material.specularIntensity ?? 1) !== 1 ||
     (c !== undefined && (c[0] !== 1 || c[1] !== 1 || c[2] !== 1))
   );

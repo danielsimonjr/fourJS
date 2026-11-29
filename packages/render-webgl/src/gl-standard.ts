@@ -77,7 +77,11 @@ import { useFogProgram } from "./gl-program.js";
 
 import type { Disposable } from "@fourjs/core";
 import type { Matrix4, Vector3 } from "@fourjs/math";
-import type { SceneLights, StandardRenderItem } from "@fourjs/render";
+import {
+  TransmissionCapture,
+  type SceneLights,
+  type StandardRenderItem,
+} from "@fourjs/render";
 
 import {
   GL,
@@ -153,7 +157,7 @@ void main() {
 }
 `;
 
-const IDENTITY_UV_ROWS = new Float32Array(80);
+const IDENTITY_UV_ROWS = new Float32Array(88);
 
 /**
  * The fragment stage: §59's metallic-roughness BRDF under §68's one directional
@@ -220,7 +224,12 @@ uniform sampler2D normalMap;
 uniform bool useNormalMap;
 uniform sampler2D occlusionMap;
 uniform bool useOcclusionMap;
-uniform vec4 textureUvRows[20];
+uniform vec4 textureUvRows[22];
+uniform mat4 viewProjection;
+uniform mat4 model;
+uniform vec3 transmissionParams;
+uniform sampler2D transmissionScene;
+uniform sampler2D transmissionMap;
 uniform vec4 specularOffset;
 uniform int specularMaps;
 uniform sampler2D specularIntensityMap;
@@ -381,7 +390,9 @@ void main() {
     }
 
     vec3 albedo = base.rgb;
-    vec3 diffuseColor = albedo * (1.0 - metal);
+    float transmitted = transmissionParams.x;
+    if ((specularMaps & 64) != 0) transmitted *= texture(transmissionMap, slotUv(vUv,10)).r;
+    vec3 diffuseColor = albedo * (1.0 - metal) * (1.0-transmitted);
     vec4 specularFactors = vec4(1.0) + specularOffset;
     if ((specularMaps & 1) != 0) specularFactors.a *= texture(specularIntensityMap, slotUv(vUv, 5)).a;
     if ((specularMaps & 2) != 0) specularFactors.rgb *= texture(specularColorMap, slotUv(vUv, 6)).rgb;
@@ -412,6 +423,20 @@ void main() {
       float coatTransmission = 1.0 - coat.x * (0.04 + 0.96 * pow(1.0-clamp(dot(coatNormal,v),0.0,1.0),5.0));
       shaded *= coatTransmission;
       emit *= coatTransmission;
+      if (transmitted > 0.0) {
+        vec3 ray = refract(-v,n,transmissionParams.z);
+        vec3 scale = vec3(length(model[0].xyz),length(model[1].xyz),length(model[2].xyz));
+        vec4 exitClip = viewProjection * vec4(vWorldPosition + ray * scale * transmissionParams.y,1.0);
+        vec2 uv = 0.5 + 0.5 * exitClip.xy / exitClip.w;
+        vec3 fresnel = mix(f0,vec3(f90),pow(1.0-clamp(dot(n,v),0.0,1.0),5.0));
+        vec2 spread = vec2(rough*rough*(1.0-transmissionParams.z)*16.0)/vec2(textureSize(transmissionScene,0));
+        vec3 transmittedColor = texture(transmissionScene,uv).rgb;
+        if (spread.x > 0.0) {
+          transmittedColor = 0.4*transmittedColor + 0.15*(texture(transmissionScene,uv+spread).rgb+texture(transmissionScene,uv-spread).rgb+
+            texture(transmissionScene,uv+vec2(spread.x,-spread.y)).rgb+texture(transmissionScene,uv+vec2(-spread.x,spread.y)).rgb);
+        }
+        shaded += transmittedColor * albedo * (1.0-metal) * transmitted * (1.0-fresnel) * coatTransmission;
+      }
       float alpha = max(rough, MIN_ROUGHNESS);
       alpha = alpha * alpha;
       float alpha2 = alpha * alpha;
@@ -603,6 +628,8 @@ export class StandardProgram implements Disposable {
   readonly #specularMirror = [1, 1, 1, 1];
   readonly #specularLocation: GlUniformLocation;
   readonly #specularMapsLocation: GlUniformLocation;
+  readonly #transmissionLocation: GlUniformLocation;
+  #transmitting = false;
   readonly #specularSamplerLocations: readonly GlUniformLocation[];
   #disposed = false;
 
@@ -698,8 +725,9 @@ export class StandardProgram implements Disposable {
     this.#environmentIntensity = locations[25];
     this.#specularLocation = locations[26];
     this.#specularMapsLocation = locations[27];
-    this.#specularSamplerLocations = locations.slice(28, 33);
-    this.#environmentMaxLod = locations[33];
+    this.#specularSamplerLocations = locations.slice(28, 35);
+    this.#transmissionLocation = locations[35];
+    this.#environmentMaxLod = locations[36];
   }
 
   /**
@@ -751,6 +779,9 @@ export class StandardProgram implements Disposable {
         "clearcoatMap",
         "clearcoatRoughnessMap",
         "clearcoatNormalMap",
+        "transmissionScene",
+        "transmissionMap",
+        "transmissionParams",
         "environmentMaxLod",
       ];
       return new StandardProgram(
@@ -997,6 +1028,15 @@ export class StandardProgram implements Disposable {
     this.#gl.uniform3fv(this.#cameraPositionLocation, vec3Scratch);
   }
 
+  /** Configures refraction by the dielectric layer in world space. */
+  setTransmission(weight: number, thickness: number, ior: number): void {
+    if (!weight && !this.#transmitting) return;
+    vec3Scratch[0] = weight;
+    vec3Scratch[1] = thickness;
+    vec3Scratch[2] = ior > 0 ? 1 / ior : 0;
+    this.#gl.uniform3fv(this.#transmissionLocation, vec3Scratch);
+    this.#transmitting = weight > 0;
+  }
   /** Configures ordinary or instanced programs using the material's authored texture slots. */
   applyMaterial(
     program: StandardPipeline,
@@ -1007,6 +1047,7 @@ export class StandardProgram implements Disposable {
     bind: BindStandardTexture,
     model: Matrix4,
     receivesShadow: boolean,
+    sceneColor?: StandardRenderItem["material"]["map"],
   ): void {
     let maps = 0;
     if (!material.unlit) {
@@ -1015,6 +1056,21 @@ export class StandardProgram implements Disposable {
         if (source && bind(unit, source)) maps |= 1 << unit;
       }
     }
+    if (
+      !material.unlit &&
+      material.transmission > 0 &&
+      sceneColor &&
+      bind(13, sceneColor)
+    ) {
+      maps |= 1 << 13;
+      if (material.transmissionMap && bind(14, material.transmissionMap))
+        maps |= 1 << 14;
+    }
+    program.setTransmission?.(
+      maps & (1 << 13) ? material.transmission : 0,
+      material.thickness,
+      material.ior,
+    );
     program.setSpecular?.(
       material.specularIntensity,
       material.specularColor,
@@ -1114,7 +1170,7 @@ export class StandardProgram implements Disposable {
       gl.activeTexture(GL.TEXTURE0 + OCCLUSION_TEXTURE_UNIT);
       gl.bindTexture(GL.TEXTURE_2D, null);
     }
-    for (let i = 0; i < 5; i++)
+    for (let i = 0; i < 7; i++)
       if (specularBound & (1 << i)) {
         gl.activeTexture(GL.TEXTURE0 + SPECULAR_TEXTURE_UNIT + i);
         gl.bindTexture(GL.TEXTURE_2D, null);
@@ -1144,7 +1200,7 @@ export class StandardProgram implements Disposable {
     }
     if (maps !== this.#specularMaps) {
       this.#gl.uniform1i(this.#specularMapsLocation, maps);
-      for (let i = 0; i < 5; i++)
+      for (let i = 0; i < 7; i++)
         if (maps & (1 << i))
           this.#gl.uniform1i(
             this.#specularSamplerLocations[i],
@@ -1283,6 +1339,7 @@ export class StandardProgram implements Disposable {
  */
 export function registerStandardPipeline(): void {
   setStandardPipelineFactory({
+    createTransmissionCapture: () => new TransmissionCapture(),
     create(gl: WebglContext): StandardProgram {
       return StandardProgram.create(gl);
     },

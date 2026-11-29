@@ -157,6 +157,8 @@ export interface SurfaceMaps {
   readonly uvTransform?: boolean;
   /** Sample dielectric weight and color maps, using white for a missing slot. */
   readonly specularMaps?: boolean;
+  readonly transmission?: boolean;
+  readonly transmissionMap?: boolean;
   /** Sample independent coat strength, roughness and tangent-space normal. */
   readonly clearcoatMaps?: boolean;
   readonly secondaryUv?: boolean;
@@ -183,6 +185,8 @@ export const SURFACE_DEFAULT_TEXELS = Object.freeze({
   specularColor: [255, 255, 255, 255],
   clearcoat: [255, 255, 255, 255],
   clearcoatRoughness: [255, 255, 255, 255],
+  sceneColor: [0, 0, 0, 255],
+  transmission: [255, 255, 255, 255],
   clearcoatNormal: [128, 128, 255, 255],
 } as const);
 
@@ -227,6 +231,16 @@ export function surfaceBindingWgsl(
         `@group(${g}) @binding(${SURFACE_COAT_SAMPLER + i}) var ${slot}Sampler : sampler;`,
       );
     }
+  if (surface.transmission)
+    lines.push(
+      decl(15, "sceneTexture"),
+      `@group(${g}) @binding(17) var sceneSampler:sampler;`,
+    );
+  if (surface.transmissionMap)
+    lines.push(
+      decl(16, "transmissionTexture"),
+      `@group(${g}) @binding(18) var transmissionSampler:sampler;`,
+    );
   return lines.join("\n");
 }
 
@@ -415,7 +429,9 @@ export function standardShaderSource(
     surface.occlusion ||
     surface.emissive ||
     surface.specularMaps === true ||
-    surface.clearcoatMaps === true;
+    surface.clearcoatMaps === true ||
+    surface.transmissionMap === true;
+  const surfaceGroupUsed = detail || surface.transmission;
   const surfaceGroup = map
     ? SHADED_MR_BIND_GROUP_INDEX
     : SHADED_MAP_BIND_GROUP_INDEX;
@@ -428,7 +444,7 @@ export function standardShaderSource(
   if (surface.uvTransform) {
     drawBlock = drawBlock.replace(
       "\n};",
-      "\n  @align(256) uvRows : array<vec4<f32>, 20>,\n  specularFactors : vec4<f32>,\n};",
+      "\n  @align(256) uvRows : array<vec4<f32>, 22>,\n  specularFactors : vec4<f32>,\n  transmissionParams:vec4<f32>,\n};",
     );
     drawBlock += `
 fn materialUv(${surface.secondaryUv ? "primary: vec2<f32>, secondary: vec2<f32>" : "uv: vec2<f32>"}, row: u32) -> vec2<f32> {
@@ -454,11 +470,11 @@ ${SHADED_MAP_BINDING_WGSL}`
       ? `
 
 ${
-  detail
+  surfaceGroupUsed
     ? surfaceBindingWgsl(surfaceGroup, surface, true)
     : shadedMrBindingWgsl(surfaceGroup)
 }`
-      : detail
+      : surfaceGroupUsed
         ? `
 
 ${surfaceBindingWgsl(surfaceGroup, surface, false)}`
@@ -545,13 +561,14 @@ ${
       ? `
   var metalness = draw.surface.x;
   var roughness = draw.surface.y;
-  let mr = textureSample(mrTexture, ${detail ? "surfaceSampler" : "mrSampler"}, ${uv(1)});
+  let mr = textureSample(mrTexture, ${surfaceGroupUsed ? "surfaceSampler" : "mrSampler"}, ${uv(1)});
   metalness = metalness * mr.b;
   roughness = roughness * mr.g;`
       : `
   let metalness = draw.surface.x;`
   }
-  let diffuseColor = albedo * (1.0 - metalness);
+  ${surface.transmission ? `let transmitted=draw.transmissionParams.x${surface.transmissionMap ? ` * textureSample(transmissionTexture,transmissionSampler,${uv(10)}).r` : ""};` : ""}
+  let diffuseColor = albedo * (1.0 - metalness)${surface.transmission ? " * (1.0-transmitted)" : ""};
   var specularFactors = ${surface.uvTransform ? "draw.specularFactors" : "vec4<f32>(1.0)"};${
     surface.specularMaps
       ? `
@@ -594,7 +611,24 @@ ${
     let v = normalize(lights.cameraPosition.xyz - input.worldPosition);
 
     coatTransmission = 1.0 - coat.x * (0.04 + 0.96 * pow(1.0-clamp(dot(coatNormal,v),0.0,1.0),5.0));
-    shaded *= coatTransmission;
+    shaded *= coatTransmission;${
+      surface.transmission
+        ? `
+    let ray=refract(-v,n,draw.transmissionParams.z);
+    let scale=vec3<f32>(length(draw.model[0].xyz),length(draw.model[1].xyz),length(draw.model[2].xyz));
+    let exitClip=draw.viewProjection*vec4<f32>(input.worldPosition+ray*scale*draw.transmissionParams.y,1.0);
+    let sceneUv=vec2<f32>(0.5)+vec2<f32>(0.5,-0.5)*exitClip.xy/exitClip.w;
+    let fresnel=mix(f0,vec3<f32>(f90),pow(1.0-clamp(dot(n,v),0.0,1.0),5.0));
+    let rough = ${metalRoughness ? "roughness" : "draw.surface.y"};
+    let spread=vec2<f32>(rough*rough*(1.0-draw.transmissionParams.z)*16.0)/vec2<f32>(textureDimensions(sceneTexture));
+    var transmittedColor=textureSampleLevel(sceneTexture,sceneSampler,sceneUv,0.0).rgb;
+    if (spread.x>0.0) {
+      transmittedColor=0.4*transmittedColor+0.15*(textureSampleLevel(sceneTexture,sceneSampler,sceneUv+spread,0.0).rgb+textureSampleLevel(sceneTexture,sceneSampler,sceneUv-spread,0.0).rgb+
+        textureSampleLevel(sceneTexture,sceneSampler,sceneUv+vec2<f32>(spread.x,-spread.y),0.0).rgb+textureSampleLevel(sceneTexture,sceneSampler,sceneUv+vec2<f32>(-spread.x,spread.y),0.0).rgb);
+    }
+    shaded+=transmittedColor*albedo*(1.0-metalness)*transmitted*(1.0-fresnel)*coatTransmission;`
+        : ""
+    }
     var alpha = max(${metalRoughness ? "roughness" : "draw.surface.y"}, MIN_ROUGHNESS);
     alpha = alpha * alpha;
     let alpha2 = alpha * alpha;${

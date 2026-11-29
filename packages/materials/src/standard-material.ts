@@ -225,6 +225,12 @@ export interface StandardMaterialOptions extends MaterialOptions {
   specularIntensityMap?: MaterialTexture | null;
   /** Multiplies the dielectric tint with sampled linear RGB. */
   specularColorMap?: MaterialTexture | null;
+  /** Fraction of dielectric light transmitted through the surface. */
+  transmission?: number;
+  /** Optical path length through the surface in local scene units. */
+  thickness?: number;
+  /** Linear red-channel multiplier for transmission. */
+  transmissionMap?: MaterialTexture | null;
   /** Linear red-channel multiplier for coat strength. */
   clearcoatMap?: MaterialTexture | null;
   /** Linear green-channel multiplier for coat roughness. */
@@ -313,6 +319,12 @@ function tintComponent(value: number): number {
 }
 
 /** Validates bounded physical material factors. */
+function validThickness(value: number): number {
+  if (!Number.isFinite(value) || value < 0)
+    throw new RangeError("Thickness must be finite and nonnegative.");
+  return value;
+}
+
 function physicalFactor(value: number): number {
   if (!Number.isFinite(value) || value < 0 || value > 1)
     throw new RangeError("Physical material factors must be in [0,1].");
@@ -419,6 +431,9 @@ export class StandardMaterial extends Material {
   #metalness: number;
 
   #roughness: number;
+  #transmission: number;
+  #thickness: number;
+  #transmissionMap: MaterialTexture | null;
   #clearcoat: number;
   #clearcoatRoughness: number;
   #ior: number;
@@ -474,6 +489,9 @@ export class StandardMaterial extends Material {
     );
     this.#metalness = requireFiniteScalar("metalness", options.metalness ?? 0);
     this.#roughness = requireFiniteScalar("roughness", options.roughness ?? 1);
+    this.#transmission = physicalFactor(options.transmission ?? 0);
+    this.#thickness = validThickness(options.thickness ?? 0);
+    this.#transmissionMap = options.transmissionMap ?? null;
     this.#clearcoat = physicalFactor(options.clearcoat ?? 0);
     this.#clearcoatRoughness = physicalFactor(options.clearcoatRoughness ?? 0);
     this.#ior = validIor(options.ior ?? 1.5);
@@ -625,6 +643,31 @@ export class StandardMaterial extends Material {
 
   set alphaCutoff(value: number | null) {
     this.#alphaCutoff = checkedAlphaCutoff(value);
+    this.markDirty();
+  }
+
+  /** Fraction of the dielectric substrate lit by the scene behind it. */
+  get transmission(): number {
+    return this.#transmission;
+  }
+  set transmission(value: number) {
+    this.#transmission = physicalFactor(value);
+    this.markDirty();
+  }
+  /** Optical path length in local units, with zero for thin sheets. */
+  get thickness(): number {
+    return this.#thickness;
+  }
+  set thickness(value: number) {
+    this.#thickness = validThickness(value);
+    this.markDirty();
+  }
+  /** Linear red-channel transmission weight. */
+  get transmissionMap(): MaterialTexture | null {
+    return this.#transmissionMap;
+  }
+  set transmissionMap(value: MaterialTexture | null) {
+    this.#transmissionMap = value;
     this.markDirty();
   }
 

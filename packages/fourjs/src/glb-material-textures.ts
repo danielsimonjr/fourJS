@@ -32,6 +32,7 @@ const slots = [
   ["clearcoatMap", "clearcoatTexture"],
   ["clearcoatRoughnessMap", "clearcoatRoughnessTexture"],
   ["clearcoatNormalMap", "clearcoatNormalTexture"],
+  ["transmissionMap", "transmissionTexture"],
 ] as const;
 
 /** Converts F(T(F(uv))) into glTF offset, scale and rotation, where F flips V. */

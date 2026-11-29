@@ -441,3 +441,5 @@ export {
   packViewFog,
   type SceneFog,
 } from "./scene-fog.js";
+
+export { TransmissionCapture } from "./transmission-capture.js";

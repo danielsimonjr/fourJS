@@ -69,6 +69,25 @@ export function registerGpuReadbackTest(): void {
     near(r.grazing, [113, 113, 113]);
     near(r.grazingDisabled, [0, 0, 0]);
   });
+  test("physical transmission refracts the opaque scene and uses the red map channel", async ({
+    page,
+  }, info) => {
+    const result = await page.evaluate(
+      (b) => window.fourTransmissionProbe!(b as "webgl" | "webgpu"),
+      info.project.name === "webgpu" ? "webgpu" : "webgl",
+    );
+    expect(result.blurred[0]).toBeGreaterThan(20);
+    expect(result.blurred[2]).toBeGreaterThan(80);
+    expect(result.foreground).toEqual([0, 0, 255]);
+    expect(result.green[1]).toBeGreaterThan(240);
+    expect(result.green[0]).toBe(0);
+    expect(result.red[0]).toBeGreaterThan(240);
+    expect(result.red[1]).toBe(0);
+    expect(result.thin).toEqual([0, 0, 251]);
+    expect(result.thick[0]).toBeGreaterThan(200);
+    expect(result.thick[2]).toBe(0);
+    expect(result.blocked).toEqual([0, 0, 0]);
+  });
   test("clearcoat adds a roughness-dependent highlight to a black substrate", async ({
     page,
   }, info) => {

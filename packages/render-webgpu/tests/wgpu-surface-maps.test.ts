@@ -48,8 +48,12 @@ describe("surface bind-group layout", () => {
       12,
       13,
       14,
+      15,
+      16,
+      17,
+      18,
     ]);
-    expect(desc.entries.filter((e) => e.sampler !== undefined)).toHaveLength(6);
+    expect(desc.entries.filter((e) => e.sampler !== undefined)).toHaveLength(8);
   });
 
   it("declares defaults: white identities, flat normal", () => {
