@@ -123,13 +123,6 @@ function unsupported(message: string): never {
 }
 
 /**
- * The device residency of one `simulation: "gpu"` particle system — see the
- * module header. Created by `WebgpuRenderer.createParticleSimulation`;
- * **the caller owns it and disposes it** (§83, the `createPickingService`
- * ownership rule), and its buffers die with the device either way (a
- * destroyed device makes `destroy()` a defined no-op).
- */
-/**
  * A live provider of the scene-depth view. The renderer supplies one per
  * bound `RenderTarget`; it answers the target's *current* depth view (or
  * `null` once the target is disposed / lost its depth texture), so the
@@ -139,6 +132,13 @@ export interface ParticleDepthSource {
   depthView(): GpuTextureView | null;
 }
 
+/**
+ * The device residency of one `simulation: "gpu"` particle system — see the
+ * module header. Created by `WebgpuRenderer.createParticleSimulation`;
+ * **the caller owns it and disposes it** (§83, the `createPickingService`
+ * ownership rule), and its buffers die with the device either way (a
+ * destroyed device makes `destroy()` a defined no-op).
+ */
 export class WgpuParticleSimulation {
   /** `@fourjs/particles`' structural brand — a literal `true`. */
   readonly isParticleGpuSimulation = true;

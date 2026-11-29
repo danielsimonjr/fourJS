@@ -114,6 +114,11 @@ const localPoint = new Vector3();
 /** Fraction of the range one arrow keystroke moves a continuous slider. */
 const CONTINUOUS_KEY_STEP = 0.01;
 
+/**
+ * A control that sets a value by a drag along a track (§72) or by the arrow
+ * keys (§75). The value clamps into `[min, max]` and snaps to `step` when a
+ * step is set. The widget emits `uivaluechange` when the value changes.
+ */
 export class Slider extends Panel {
   /** Which axis the track runs along. See the header on vertical sliders. */
   orientation: SliderOrientation = "horizontal";

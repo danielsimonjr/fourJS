@@ -336,6 +336,10 @@ export class ComponentSerializerRegistry {
  * (decision, 2026-09-06).
  */
 export const POSE_TARGET_SERIALIZER: ComponentSerializer<PoseTarget> = {
+  /**
+   * Writes a {@link PoseTarget} as a JSON record with the position and the
+   * rotation. The scale is written only when it is not the unit scale.
+   */
   serialize(component: PoseTarget): JsonValue {
     const { scale } = component;
     return {
@@ -346,6 +350,11 @@ export const POSE_TARGET_SERIALIZER: ComponentSerializer<PoseTarget> = {
         : { scale: vector3Json(scale) }),
     };
   },
+  /**
+   * Builds a {@link PoseTarget} from a JSON record. A field that is missing
+   * keeps its default. The previous pose is set to the restored pose, so the
+   * first frame does not interpolate from the default.
+   */
   deserialize(data: JsonValue): PoseTarget {
     const record = asJsonObject(data, "pose-target");
     const target = new PoseTarget();

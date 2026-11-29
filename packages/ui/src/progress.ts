@@ -46,6 +46,12 @@ export interface ProgressIndicatorOptions extends PanelOptions {
   indeterminate?: boolean;
 }
 
+/**
+ * A widget that shows a value in a range and never edits it (§73). The value
+ * clamps into `[min, max]`. The `indeterminate` flag shows work of unknown
+ * size. A pointer passes through the indicator unless the options say
+ * otherwise.
+ */
 export class ProgressIndicator extends Panel {
   #min = 0;
   #max = 1;
@@ -85,7 +91,11 @@ export class ProgressIndicator extends Panel {
     return this.#min;
   }
 
-  /** @throws RangeError if not finite or greater than {@link ProgressIndicator.max} (§85). */
+  /**
+   * Sets the lower bound of the range and clamps the value into the new range.
+   * @throws RangeError if `value` is not finite or is greater than {@link
+   * ProgressIndicator.max} (§85).
+   */
   set min(value: number) {
     requireFinite("ProgressIndicator", "min", value);
     if (value > this.#max) {
@@ -103,7 +113,11 @@ export class ProgressIndicator extends Panel {
     return this.#max;
   }
 
-  /** @throws RangeError if not finite or less than {@link ProgressIndicator.min} (§85). */
+  /**
+   * Sets the upper bound of the range and clamps the value into the new range.
+   * @throws RangeError if `value` is not finite or is less than {@link
+   * ProgressIndicator.min} (§85).
+   */
   set max(value: number) {
     requireFinite("ProgressIndicator", "max", value);
     if (value < this.#min) {

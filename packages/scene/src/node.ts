@@ -266,6 +266,12 @@ export function restoreNodeId(node: Node, id: string): void {
   (node as unknown as { id: string }).id = id;
 }
 
+/**
+ * The base class of the scene graph (§6). A node has an identity, a place in
+ * the hierarchy, a transform, a visibility flag, tags, metadata, components and
+ * events. Subclasses and components add all other behavior. The module header
+ * states the design.
+ */
 export abstract class Node
   extends EventEmitter<NodeEventMap>
   implements ComponentHost
@@ -494,7 +500,8 @@ export abstract class Node
    * (§15), `camera.position.set(0, 2, 6)` and `label.position.set(0, 1.2, 0)`
    * (§97) — while `Transform` is where the value actually lives (§7). This
    * getter makes both spellings work, resolving the WP-3.1 ergonomics flag
-   * (TODO: `Node.position/rotation/scale` aliases onto `transform.*`).
+   * (the `Node.position`, `Node.rotation` and `Node.scale` aliases onto
+   * `transform.*`).
    *
    * Getter only, deliberately: `Transform.position` is a `readonly` property
    * holding a mutable vector — replacing the instance would silently drop the

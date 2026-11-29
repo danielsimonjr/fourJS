@@ -39,6 +39,7 @@ export interface NodeSpaceSerializerShape<T> {
   deserialize(data: JsonValue, node?: unknown): T;
 }
 
+/** Options of {@link NodeSpace}. A missing field takes the default. */
 export interface NodeSpaceOptions {
   /** §8 mode. Default `"world"`. */
   readonly space?: SpaceMode;
@@ -110,6 +111,11 @@ function readVector(value: JsonValue | undefined, fallback: Vector3): Vector3 {
  * when it is `+Z`.
  */
 export const NODE_SPACE_SERIALIZER: NodeSpaceSerializerShape<NodeSpace> = {
+  /**
+   * Writes a {@link NodeSpace} as a JSON record. The `space` field is written
+   * only when it is not `world`. The `planeNormal` field is written only when
+   * it is not +Z.
+   */
   serialize(component: NodeSpace): JsonValue {
     const payload: Record<string, JsonValue> = {};
     if (component.space !== DEFAULT_SPACE_MODE) {
@@ -122,6 +128,10 @@ export const NODE_SPACE_SERIALIZER: NodeSpaceSerializerShape<NodeSpace> = {
     return payload;
   },
 
+  /**
+   * Builds a {@link NodeSpace} from a JSON record. A missing or unknown `space`
+   * gives `world`. A missing or invalid `planeNormal` gives +Z.
+   */
   deserialize(data: JsonValue): NodeSpace {
     const record =
       typeof data === "object" && data !== null && !Array.isArray(data)

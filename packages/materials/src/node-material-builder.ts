@@ -57,7 +57,11 @@ export class ShaderExpression {
 
   readonly #builder: ShaderGraphBuilder;
 
-  /** @internal Created by {@link ShaderGraphBuilder} only. */
+  /**
+   * Creates the handle for node `nodeId` of `builder`. Only {@link
+   * ShaderGraphBuilder} calls this constructor.
+   * @internal
+   */
   constructor(builder: ShaderGraphBuilder, nodeId: ShaderNodeId) {
     this.#builder = builder;
     this.nodeId = nodeId;
@@ -187,7 +191,11 @@ export class ShaderGraphOutput {
 
   #positionOffset: ShaderExpression | null = null;
 
-  /** @internal Created by {@link ShaderGraphBuilder} only. */
+  /**
+   * Creates the output record of `builder`. Only {@link ShaderGraphBuilder}
+   * calls this constructor.
+   * @internal
+   */
   constructor(builder: ShaderGraphBuilder) {
     this.#builder = builder;
   }
@@ -471,7 +479,12 @@ export class ShaderGraphBuilder {
     });
   }
 
-  /** @internal The binary-op factory the expression methods call. */
+  /**
+   * Adds a binary operation on `left` and `right` and returns its handle. The
+   * expression methods call this factory. A plain `right` operand becomes a
+   * constant node.
+   * @internal
+   */
   binary(
     op: ShaderBinaryOp,
     left: ShaderExpression,
@@ -482,12 +495,20 @@ export class ShaderGraphBuilder {
     return this.push({ kind: "binary", op, left: l.nodeId, right: r.nodeId });
   }
 
-  /** @internal The unary-op factory the expression methods call. */
+  /**
+   * Adds a unary operation on `source` and returns its handle. The expression
+   * methods call this factory.
+   * @internal
+   */
   unary(op: ShaderUnaryOp, source: ShaderExpression): ShaderExpression {
     return this.push({ kind: "unary", op, source: this.own(source).nodeId });
   }
 
-  /** @internal The swizzle factory `ShaderExpression.swizzle` calls. */
+  /**
+   * Adds a swizzle of `source` by `pattern` and returns its handle.
+   * `ShaderExpression.swizzle` calls this factory.
+   * @internal
+   */
   swizzle(source: ShaderExpression, pattern: string): ShaderExpression {
     return this.push({
       kind: "swizzle",
@@ -502,7 +523,12 @@ export class ShaderGraphBuilder {
     return analyzeShaderNodeType(this.#nodes, this.domain, id);
   }
 
-  /** @internal Lifts an operand into this builder's graph (§85 on mixing). */
+  /**
+   * Returns `operand` as an expression of this graph. A number or vector
+   * operand becomes a constant node. An expression from another builder throws
+   * (§85).
+   * @internal
+   */
   expression(operand: ShaderOperand): ShaderExpression {
     if (operand instanceof ShaderExpression) {
       return this.own(operand);
@@ -510,7 +536,11 @@ export class ShaderGraphBuilder {
     return this.constant(operand);
   }
 
-  /** @internal Refuses an expression built by another builder (§85). */
+  /**
+   * Returns `expression` when this builder made it. Throws `RangeError` when
+   * another builder made it (§85).
+   * @internal
+   */
   own(expression: ShaderExpression): ShaderExpression {
     if (!expression.ownedBy(this)) {
       throw new RangeError(
@@ -521,7 +551,10 @@ export class ShaderGraphBuilder {
     return expression;
   }
 
-  /** @internal Appends `node` and returns its handle. */
+  /**
+   * Appends `node` to the graph and returns its handle.
+   * @internal
+   */
   protected push(node: ShaderNode): ShaderExpression {
     this.#nodes.push(node);
     return new ShaderExpression(this, this.#nodes.length - 1);

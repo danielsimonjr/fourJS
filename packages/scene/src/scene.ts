@@ -60,6 +60,10 @@ function findFirst(
   return null;
 }
 
+/**
+ * The root node of one scene (§45). It holds the scene ambient light, and it
+ * finds nodes of the scene by id, name, tag, type or component.
+ */
 export class Scene extends Node {
   /**
    * The scene ambient term (§68's "ambient" light, 2026-08-04): straight RGB

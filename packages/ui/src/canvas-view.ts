@@ -68,6 +68,11 @@ function requirePositive(name: string, value: number): number {
   return value;
 }
 
+/**
+ * A box with a device-pixel backing size and a content revision (§73, RFC
+ * 0004). The application draws into the backing store through the skin. The
+ * widget never draws. Call `invalidate` to ask for a repaint.
+ */
 export class CanvasViewWidget extends UIWidget {
   // Deliberately no `static typeName`: that key is §6a's *component* key and
   // the umbrella's completeness test enumerates it (the `Bone` precedent,

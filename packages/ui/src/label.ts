@@ -108,6 +108,11 @@ function requireFinite(name: string, value: number): number {
   return value;
 }
 
+/**
+ * A text widget (§73). Its intrinsic size is the size of its text (§74, §56).
+ * The label measures the text with a glyph atlas and an optional shaping
+ * engine. The skin draws the text.
+ */
 export class Label extends UIWidget {
   #shaping: Pick<
     TextLayoutOptions,

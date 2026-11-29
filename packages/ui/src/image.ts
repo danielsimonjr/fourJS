@@ -67,6 +67,11 @@ export interface ImageWidgetOptions extends UIWidgetOptions {
   naturalHeight?: number;
 }
 
+/**
+ * A picture box (§73). It holds a source key and an intrinsic size. The skin
+ * resolves the key and draws the picture. The image is not a pointer target
+ * unless the options say it is.
+ */
 export class ImageWidget extends UIWidget {
   #source: string | null = null;
   #naturalWidth = 0;

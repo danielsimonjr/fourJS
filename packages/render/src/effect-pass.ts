@@ -346,6 +346,21 @@ export const COLOR_GRADE_DEFAULTS: {
 export const COPY_EFFECT: CopyEffect = Object.freeze({ kind: "copy" });
 
 /**
+ * Destination-pixel rectangle for an {@link EffectRenderPass} (R-6 follow-up).
+ *
+ * Origin is the destination surface's bottom-left, +Y up (§7a), in the
+ * surface's own pixels — a render target's width/height, or the drawing
+ * buffer when the pass has no `target`. Omitted on the pass means the
+ * whole destination, which is the pre-follow-up behaviour.
+ */
+export interface EffectDestinationRect {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+/**
  * §70's full-screen effect, as a {@link RenderGraph} pass and as the argument
  * of {@link Renderer.renderEffect} (R-6).
  *
@@ -372,21 +387,6 @@ export const COPY_EFFECT: CopyEffect = Object.freeze({ kind: "copy" });
  * the supported form. A disposed source or destination is skipped for the same
  * reason a disposed texture is (§83).
  */
-/**
- * Destination-pixel rectangle for an {@link EffectRenderPass} (R-6 follow-up).
- *
- * Origin is the destination surface's bottom-left, +Y up (§7a), in the
- * surface's own pixels — a render target's width/height, or the drawing
- * buffer when the pass has no `target`. Omitted on the pass means the
- * whole destination, which is the pre-follow-up behaviour.
- */
-export interface EffectDestinationRect {
-  readonly x: number;
-  readonly y: number;
-  readonly width: number;
-  readonly height: number;
-}
-
 export interface EffectRenderPass {
   /** Required, and the only value — this is the discriminant. */
   readonly kind: "effect";

@@ -436,6 +436,12 @@ void main() {
 }
 `;
 
+/**
+ * The compiled id program for skinned items. It writes the pick id after the
+ * skin matrix moves the vertex, so a posed mesh is picked where it is drawn.
+ * Create it with {@link SkinnedIdProgram.create}. Call `dispose` to delete the
+ * program.
+ */
 export class SkinnedIdProgram {
   readonly #gl: WebglContext;
 
