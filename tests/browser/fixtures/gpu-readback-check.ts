@@ -48,6 +48,25 @@ export function registerGpuReadbackTest(): void {
     ]);
   });
 
+  test("ambient occlusion darkens a depth crease and preserves planar surfaces in both projections", async ({
+    page,
+  }, info) => {
+    const results = await page.evaluate(
+      (b) => window.fourAmbientOcclusionProbe!(b as "webgl" | "webgpu"),
+      info.project.name === "webgpu" ? "webgpu" : "webgl",
+    );
+    for (const { raw, full, half, small, zero, crease } of results) {
+      expect(raw.slice(0, 3)).toEqual([255, 255, 255]);
+      expect(full[0]).toBeLessThan(248);
+      expect(half[0]).toBeGreaterThan(full[0]);
+      expect(full.slice(1)).toEqual(raw.slice(1));
+      expect(small).toEqual(raw);
+      expect(zero).toEqual(raw);
+      expect(crease[0]).toBeLessThan(249);
+      expect(crease[1]).toBe(255);
+      expect(crease[2]).toBe(255);
+    }
+  });
   test("depth of field moves focus between identical near and far bars in perspective and orthographic views", async ({
     page,
   }, info) => {
@@ -134,13 +153,44 @@ export function registerGpuReadbackTest(): void {
     expect(r.smooth[2]).toBeLessThan(r.mapped[2]);
     expect(r.indirect[2]).toBeGreaterThan(5);
   });
-  test("physical transmission refracts the opaque scene and uses the red map channel", async ({
+  test("closed dielectric volume attenuates world-space paths and independently samples green thickness", async ({
+    page,
+  }, info) => {
+    const r = await page.evaluate(
+      (b) => window.fourVolumeProbe!(b as "webgl" | "webgpu"),
+      info.project.name === "webgpu" ? "webgpu" : "webgl",
+    );
+    const near = (actual: number[], want: number[]) => {
+      for (let i = 0; i < 3; i++)
+        expect(
+          Math.abs(actual[i] - want[i]),
+          JSON.stringify(r),
+        ).toBeLessThanOrEqual(2);
+    };
+    near(r.solid, [64, 128, 255]);
+    near(r.scaled, [16, 64, 255]);
+    near(r.half, [127, 180, 255]);
+    near(r.mixed, [64, 90, 128]);
+    near(r.thin, [128, 128, 128]);
+    near(r.clear, [255, 255, 255]);
+  });
+  test("physical transmission refracts the opaque scene with a red map and wavelength-dependent dispersion", async ({
     page,
   }, info) => {
     const result = await page.evaluate(
       (b) => window.fourTransmissionProbe!(b as "webgl" | "webgpu"),
       info.project.name === "webgpu" ? "webgpu" : "webgl",
     );
+    expect(result.restoredEdge).toEqual(result.neutralEdge);
+    expect(result.chromaticEdge.filter((_, i) => i % 4 === 1)).toEqual(
+      result.neutralEdge.filter((_, i) => i % 4 === 1),
+    );
+    const fringe = (row: number[]) =>
+      Math.max(
+        ...row.filter((_, i) => i % 4 === 0).map((r, i) => row[4 * i + 2] - r),
+      );
+    expect(fringe(result.neutralEdge)).toBe(0);
+    expect(fringe(result.chromaticEdge)).toBeGreaterThan(35);
     expect(result.blurred[0]).toBeGreaterThan(20);
     expect(result.blurred[2]).toBeGreaterThan(80);
     expect(result.foreground).toEqual([0, 0, 255]);
@@ -152,6 +202,56 @@ export function registerGpuReadbackTest(): void {
     expect(result.thick[0]).toBeGreaterThan(200);
     expect(result.thick[2]).toBe(0);
     expect(result.blocked).toEqual([0, 0, 0]);
+  });
+  test("anisotropy rotates directional GGX highlights with mapped tangent vectors", async ({
+    page,
+  }, info) => {
+    const result = await page.evaluate(
+      (b) => window.fourAnisotropyProbe!(b as "webgl" | "webgpu"),
+      info.project.name === "webgpu" ? "webgpu" : "webgl",
+    );
+    expect(result.horizontal[0]).toBeGreaterThan(result.vertical[0] + 10);
+    expect(result.environmentAlong).not.toEqual(result.environmentAcross);
+    expect(result.mappedIsotropic).toEqual(result.bare);
+    expect(result.positiveHanded[0]).toBeGreaterThan(
+      result.negativeHanded[0] + 10,
+    );
+    expect(result.convertedRotation).toEqual(result.positiveHanded);
+    expect(result.authoredVertical).toEqual(result.vertical);
+    expect(result.authoredHorizontal).toEqual(result.horizontal);
+    expect(
+      Math.abs(result.mappedVertical[0] - result.vertical[0]),
+    ).toBeLessThanOrEqual(2);
+    expect(
+      Math.abs(result.mappedHorizontal[0] - result.horizontal[0]),
+    ).toBeLessThanOrEqual(2);
+  });
+  test("iridescence shifts reflected color with independently mapped film thickness and strength", async ({
+    page,
+  }, info) => {
+    const backend = info.project.name === "webgpu" ? "webgpu" : "webgl";
+    const result = await page.evaluate(
+      (b) => window.fourIridescenceProbe!(b as "webgl" | "webgpu"),
+      backend,
+    );
+    expect(result.zero).toEqual(result.bare);
+    expect(result.zeroThickness).toEqual(result.bare);
+    expect(result.blendedThin).toEqual(result.thin);
+    expect(result.combined).toEqual(result.thin);
+    for (const [actual, expected] of [
+      [result.thin, [57, 38, 17]],
+      [result.thick, [61, 18, 49]],
+    ])
+      actual.forEach((channel, i) =>
+        expect(Math.abs(channel - expected[i])).toBeLessThanOrEqual(2),
+      );
+    expect(result.mappedThin).toEqual(result.thin);
+    expect(result.mappedThick).toEqual(result.thick);
+    expect(result.thin).not.toEqual(result.thick);
+    expect(Math.max(...result.thin) - Math.min(...result.thin)).toBeGreaterThan(
+      4,
+    );
+    expect(result.lit).not.toEqual(result.neutral);
   });
   test("clearcoat adds a roughness-dependent highlight to a black substrate", async ({
     page,
@@ -354,7 +454,7 @@ export function registerGpuReadbackTest(): void {
     for (const [i, expected] of [128, 0, 128, 191].entries())
       expect(Math.abs(pixels.blended[i] - expected)).toBeLessThanOrEqual(1);
   });
-  test("WebXR renders left and right views into the compositor framebuffer", async ({
+  test("WebXR samples each real depth texture layer and renders both compositor views", async ({
     page,
   }, info) => {
     test.skip(info.project.name === "webgpu", "WebXR base layers use WebGL");
@@ -363,6 +463,8 @@ export function registerGpuReadbackTest(): void {
         [255, 0, 0, 255],
         [0, 255, 0, 255],
         [0, 0, 0, 0],
+        [64, 0, 0, 255],
+        [128, 0, 0, 255],
       ],
     );
   });

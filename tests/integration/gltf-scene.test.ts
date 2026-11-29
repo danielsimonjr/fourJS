@@ -593,12 +593,26 @@ it("round-trips embedded PNG rows, RGBA channels, sampler reuse and transformed 
     occlusionMap: packed,
     normalScale: 0.75,
     occlusionStrength: 0.25,
+    thickness: 0.85,
+    dispersion: 0.82,
+    attenuationDistance: 2.5,
+    attenuationColor: [0, 0.45, 0.9],
+    thicknessMap: packed,
     sheenColor: [0.2, 0.6, 0.8],
     sheenRoughness: 0.35,
     sheenColorMap: color,
     sheenRoughnessMap: packed,
     transmission: 0.6,
     transmissionMap: packed,
+    anisotropy: 0.8,
+    anisotropyRotation: -0.55,
+    anisotropyMap: packed,
+    anisotropyMapFlipY: true,
+    iridescence: 0.72,
+    iridescenceIOR: 1.67,
+    iridescenceThicknessRange: [130, 555],
+    iridescenceMap: packed,
+    iridescenceThicknessMap: packed,
     specularIntensity: 0.37,
     specularColor: [1.8, 0.3, 0.7],
     specularColorMap: color,
@@ -610,11 +624,14 @@ it("round-trips embedded PNG rows, RGBA channels, sampler reuse and transformed 
     clearcoatRoughnessMap: packed,
     clearcoatNormalMap: packed,
     textureTransforms: {
+      anisotropyMap: { texCoord: 1, rotation: 0.42 },
+      iridescenceThicknessMap: { texCoord: 1, rotation: -0.27 },
       clearcoatMap: { texCoord: 1, rotation: -0.3 },
       clearcoatNormalMap: { repeat: [0.3, 0.7] },
       specularIntensityMap: { rotation: 0.23, offset: [0.4, 0.7] },
       sheenColorMap: { texCoord: 1, rotation: 0.95 },
       sheenRoughnessMap: { offset: [0.3, 0.4] },
+      thicknessMap: { texCoord: 1, rotation: 0.6, offset: [0.25, 0.75] },
       transmissionMap: { texCoord: 1, offset: [0.25, 0.5] },
       specularColorMap: { texCoord: 1, repeat: [0.8, 0.6] },
       map: {
@@ -685,6 +702,17 @@ it("round-trips embedded PNG rows, RGBA channels, sampler reuse and transformed 
     mipmaps: true,
   });
   expect(a.material.normalMap?.colorSpace).toBe("linear");
+  expect(document.extensionsUsed).toContain("KHR_materials_iridescence");
+  expect(document.extensionsUsed).toContain("KHR_materials_anisotropy");
+  expect(a.material.anisotropy).toBe(0.8);
+  expect(a.material.anisotropyRotation).toBe(-0.55);
+  expect(a.material.anisotropyMap).toBe(a.material.normalMap);
+  expect(a.material.anisotropyMapFlipY).toBe(true);
+  expect(a.material.iridescence).toBe(0.72);
+  expect(a.material.iridescenceIOR).toBe(1.67);
+  expect(a.material.iridescenceThicknessRange).toEqual([130, 555]);
+  expect(a.material.iridescenceMap).toBe(a.material.normalMap);
+  expect(a.material.iridescenceThicknessMap).toBe(a.material.normalMap);
   expect(a.material.clearcoatNormalScale).toBe(0.25);
   for (const tex of [
     a.material.clearcoatMap,
@@ -693,6 +721,13 @@ it("round-trips embedded PNG rows, RGBA channels, sampler reuse and transformed 
   ])
     expect(tex).toBe(a.material.normalMap);
   expect(document.extensionsUsed).toContain("KHR_materials_transmission");
+  expect(document.extensionsUsed).toContain("KHR_materials_volume");
+  expect(document.extensionsUsed).toContain("KHR_materials_dispersion");
+  expect(a.material.dispersion).toBe(0.82);
+  expect(a.material.thickness).toBe(0.85);
+  expect(a.material.attenuationDistance).toBe(2.5);
+  expect(a.material.attenuationColor).toEqual([0, 0.45, 0.9]);
+  expect(a.material.thicknessMap).toBe(a.material.normalMap);
   expect(document.extensionsUsed).toContain("KHR_materials_sheen");
   expect(a.material.sheenColor).toEqual([0.2, 0.6, 0.8]);
   expect(a.material.sheenRoughness).toBe(0.35);

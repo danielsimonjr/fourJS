@@ -655,6 +655,48 @@ describe("document shell", () => {
     expect(asset.ignored).toEqual([]);
   });
 
+  it("accepts required anisotropy, negative rotations and validates strength", async () => {
+    const scene = (ext: Record<string, unknown>) =>
+      corrupt(triangleDocument(), (c) => {
+        c.extensionsUsed = c.extensionsRequired = ["KHR_materials_anisotropy"];
+        c.materials = [{ extensions: { KHR_materials_anisotropy: ext } }];
+      });
+    expect((await load(scene({}))).materials[0]).toMatchObject({
+      anisotropy: 0,
+      anisotropyRotation: 0,
+      anisotropyTexture: null,
+    });
+    expect(
+      (await load(scene({ anisotropyStrength: 0.7, anisotropyRotation: -3 })))
+        .materials[0],
+    ).toMatchObject({ anisotropy: 0.7, anisotropyRotation: -3 });
+    await expectRefusal(
+      load(scene({ anisotropyStrength: -1 })),
+      /Anisotropy strength/,
+    );
+  });
+  it("loads required thin films with defaults and validates their finite domains", async () => {
+    const scene = (film: Record<string, unknown>) =>
+      corrupt(triangleDocument(), (c) => {
+        c.extensionsUsed = c.extensionsRequired = ["KHR_materials_iridescence"];
+        c.materials = [{ extensions: { KHR_materials_iridescence: film } }];
+      });
+    expect((await load(scene({}))).materials[0]).toMatchObject({
+      iridescence: 0,
+      iridescenceIOR: 1.3,
+      iridescenceThicknessRange: [100, 400],
+      iridescenceTexture: null,
+      iridescenceThicknessTexture: null,
+    });
+    for (const ext of [
+      { iridescenceFactor: 1.01 },
+      { iridescenceIor: 0.9 },
+      { iridescenceThicknessMinimum: -1 },
+      { iridescenceThicknessMinimum: 410 },
+    ]) {
+      await expectRefusal(load(scene(ext)), /Invalid iridescence/);
+    }
+  });
   it("reads required sheen defaults and enforces factor ranges", async () => {
     const scene = (sheen: Record<string, unknown>) =>
       corrupt(triangleDocument(), (c) => {
@@ -670,6 +712,37 @@ describe("document shell", () => {
       { sheenRoughnessFactor: -1 },
     ])
       await expectRefusal(load(scene(ext)), /Sheen factors/);
+  });
+  it("loads required dispersion with a zero default and a nonnegative domain", async () => {
+    const scene = (ext: Record<string, unknown>) =>
+      corrupt(triangleDocument(), (c) => {
+        c.extensionsUsed = c.extensionsRequired = ["KHR_materials_dispersion"];
+        c.materials = [{ extensions: { KHR_materials_dispersion: ext } }];
+      });
+    expect((await load(scene({}))).materials[0].dispersion).toBe(0);
+    expect((await load(scene({ dispersion: 2 }))).materials[0].dispersion).toBe(
+      2,
+    );
+    await expectRefusal(load(scene({ dispersion: -1 })), /Dispersion/);
+  });
+  it("loads required optical volumes and rejects invalid optical domains", async () => {
+    const scene = (volume: Record<string, unknown>) =>
+      corrupt(triangleDocument(), (c) => {
+        c.extensionsUsed = c.extensionsRequired = ["KHR_materials_volume"];
+        c.materials = [{ extensions: { KHR_materials_volume: volume } }];
+      });
+    expect((await load(scene({}))).materials[0]).toMatchObject({
+      thickness: 0,
+      thicknessTexture: null,
+      attenuationDistance: Infinity,
+      attenuationColor: [1, 1, 1],
+    });
+    for (const volume of [
+      { thicknessFactor: -1 },
+      { attenuationDistance: 0 },
+      { attenuationColor: [1, 1, 1.5] },
+    ])
+      await expectRefusal(load(scene(volume)), /Invalid volume/);
   });
   it("reads required transmission, its default, and its allowed range", async () => {
     const scene = (ext: Record<string, unknown>) =>

@@ -12,7 +12,11 @@ export type StandardTextureSlot =
   | "clearcoatNormalMap"
   | "transmissionMap"
   | "sheenColorMap"
-  | "sheenRoughnessMap";
+  | "sheenRoughnessMap"
+  | "thicknessMap"
+  | "iridescenceMap"
+  | "iridescenceThicknessMap"
+  | "anisotropyMap";
 
 /** Scales UVs about the origin, rotates them counterclockwise in radians, then adds an offset. */
 export interface TextureUvTransform {
@@ -46,6 +50,10 @@ export const STANDARD_TEXTURE_SLOTS = [
   "transmissionMap",
   "sheenColorMap",
   "sheenRoughnessMap",
+  "thicknessMap",
+  "iridescenceMap",
+  "iridescenceThicknessMap",
+  "anisotropyMap",
 ] as const;
 
 /** Writes two padded affine rows relative to identity, ready for either backend. */

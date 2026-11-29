@@ -1,3 +1,4 @@
+import type { WebXRDepth } from "../src/webxr-depth.js";
 import { boxGeometry } from "@fourjs/geometry";
 import { UnlitMaterial } from "@fourjs/materials";
 import { Mesh } from "@fourjs/render";
@@ -239,6 +240,150 @@ it("preserves the original failure when session shutdown also fails", async () =
   ).rejects.toThrow("layer rejected");
   expect(h.session.callbacks.size).toBe(0);
   expect(h.session.listeners.size).toBe(0);
+});
+
+it.each(["luminance-alpha", "unsigned-short", "float32"] as const)(
+  "samples %s depth separately for each eye using the runtime UV transform and meter scale",
+  async (format) => {
+    const h = await harness();
+    const session = Object.assign(h.session, {
+      enabledFeatures: ["depth-sensing"],
+      depthUsage: "cpu-optimized" as const,
+      depthDataFormat: format,
+      depthActive: true,
+    });
+    const matrix = new Float32Array(new Matrix4().elements);
+    matrix[5] = -1;
+    matrix[12] = 0.25;
+    matrix[13] = 1;
+    const a =
+      format === "float32"
+        ? new Float32Array([0, 2.5, 7.25, 8.5])
+        : new Uint16Array([0, 257, 0x1234, 2048]);
+    const b =
+      format === "float32"
+        ? new Float32Array([8, 9, 10, 11])
+        : new Uint16Array([8, 9, 10, 11]);
+    let old: WebXRDepth | null = null;
+    let count = 0;
+    const perEye: number[][] = [];
+    const frame: WebXRFrame = {
+      getViewerPose: () => ({ views: [h.left, h.right] }),
+      getDepthInformation: (view) => ({
+        data: (view === h.left ? a : b).buffer,
+        width: 2,
+        height: 2,
+        rawValueToMeters: 0.01,
+        normDepthBufferFromNormView: { matrix },
+      }),
+    };
+    const p = await startWebXRPresentation({
+      ...h,
+      session,
+      createLayer: () => h.layer,
+      onFrame: (_time, _frame, views) => {
+        expect(views.map((v) => v.eye)).toEqual(["left", "right"]);
+        if (count++) {
+          expect(views.map((v) => v.depth)).toEqual([null, null]);
+          return;
+        }
+        for (const view of views) {
+          const d = view.depth;
+          if (d?.usage !== "cpu-optimized") throw new Error("missing depth");
+          expect(d.format).toBe(format);
+          expect(d.width).toBe(2);
+          expect(d.normDepthBufferFromNormView.elements[5]).toBe(-1);
+          perEye.push([
+            d.sampleMeters(0, 1),
+            d.sampleMeters(0, 0),
+            d.sampleMeters(1, 0.9),
+            d.sampleMeters(0.75, 0.1),
+          ]);
+          expect(() => d.sampleMeters(-0.1, 0)).toThrow(RangeError);
+          expect(() => d.sampleMeters(0.5, NaN)).toThrow(RangeError);
+          old = d;
+        }
+      },
+    });
+    const tick = () => {
+      const [id, callback] = [...session.callbacks][0];
+      session.callbacks.delete(id);
+      callback(1, frame);
+    };
+    tick();
+    expect(perEye).toEqual(
+      [a, b].map((data) =>
+        [data[0], data[2], data[1], data[3]].map((v) => v * 0.01),
+      ),
+    );
+    const expired = old as WebXRDepth | null;
+    if (expired?.usage !== "cpu-optimized") throw new Error("no depth");
+    expect(() => expired.sampleMeters(0.5, 0.5)).toThrow(
+      "during its presentation frame",
+    );
+    expect(p.views.every((v) => v.depth === null)).toBe(true);
+    session.depthActive = false;
+    tick();
+    await p.end();
+    h.renderer.dispose();
+  },
+);
+
+it("borrows WebGL depth textures and array slices per eye only for an active XR frame", async () => {
+  const h = await harness(),
+    textures = [{}, {}],
+    matrix = new Float32Array(new Matrix4().elements);
+  const session = Object.assign(h.session, {
+    enabledFeatures: ["depth-sensing"],
+    depthUsage: "gpu-optimized" as const,
+    depthDataFormat: "unsigned-short" as const,
+  });
+  const getDepth = vi.fn((v: WebXRView) => ({
+    width: 4,
+    height: 3,
+    rawValueToMeters: 0.001,
+    normDepthBufferFromNormView: { matrix },
+    texture: textures[v === h.left ? 0 : 1],
+    textureType: v === h.left ? "texture" : "texture-array",
+    imageIndex: v === h.left ? null : 1,
+  }));
+  const binding = vi.fn(
+    class {
+      getDepthInformation = getDepth;
+    },
+  );
+  vi.stubGlobal("XRWebGLBinding", binding);
+  let old: WebXRDepth | null = null;
+  const p = await startWebXRPresentation({
+    ...h,
+    session,
+    createLayer: () => h.layer,
+    onFrame: (_t, _f, views) => {
+      for (const v of views) {
+        const iEye = v.eye === "left" ? 0 : 1;
+        const d = v.depth;
+        if (d?.usage !== "gpu-optimized") throw new Error("missing texture");
+        expect(d.texture).toBe(textures[iEye]);
+        expect(d.imageIndex).toBe(iEye === 0 ? null : 1);
+        expect(d.textureType).toBe(iEye === 0 ? "texture" : "texture-array");
+        old = d;
+      }
+    },
+  });
+  session.frame([h.left, h.right]);
+  session.frame([h.right]);
+  expect(binding).toHaveBeenCalledOnce();
+  expect(binding).toHaveBeenCalledWith(session, h.recorder.gl);
+  expect(getDepth.mock.calls.map(([view]) => view.eye)).toEqual([
+    "left",
+    "right",
+    "right",
+  ]);
+  const expired = old as WebXRDepth | null;
+  if (expired?.usage !== "gpu-optimized") throw new Error("no texture");
+  expect(() => expired.texture).toThrow("during its presentation frame");
+  await p.end();
+  h.renderer.dispose();
 });
 
 it("creates native anchors from environmental hits and rigid poses, and tracks them through reference-space reset and pose loss", async () => {
