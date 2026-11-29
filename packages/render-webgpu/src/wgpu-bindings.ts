@@ -244,8 +244,13 @@ export function createSurfaceBindGroupLayout(
       tex(SURFACE_NORMAL_BINDING),
       tex(SURFACE_OCCLUSION_BINDING),
       tex(SURFACE_EMISSIVE_BINDING),
-      tex(5), tex(6),
-      ...[7,8].map(binding => ({ binding, visibility: GPU_SHADER_STAGE.FRAGMENT, sampler: { type: "filtering" as const } })),
+      tex(5),
+      tex(6),
+      ...[7, 8].map((binding) => ({
+        binding,
+        visibility: GPU_SHADER_STAGE.FRAGMENT,
+        sampler: { type: "filtering" as const },
+      })),
     ],
   });
 }

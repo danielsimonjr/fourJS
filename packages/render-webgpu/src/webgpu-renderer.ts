@@ -717,7 +717,12 @@ function resolveFrameTexture(
  */
 function surfaceMapOf(
   material: object,
-  field: "normalMap" | "occlusionMap" | "emissiveMap" | "specularIntensityMap" | "specularColorMap",
+  field:
+    | "normalMap"
+    | "occlusionMap"
+    | "emissiveMap"
+    | "specularIntensityMap"
+    | "specularColorMap",
 ): WgpuCacheableTexture | null {
   return (
     (material as Record<string, WgpuCacheableTexture | null | undefined>)[
@@ -1455,7 +1460,11 @@ export class WebgpuRenderer implements Renderer {
     let skinnedTextureDraws = 0;
     let skinnedTextureTexels = 0;
     for (const item of items) {
-      if (item.kind === "standard" && (item.material.textureTransformRows || hasSpecularFactors(item.material)))
+      if (
+        item.kind === "standard" &&
+        (item.material.textureTransformRows ||
+          hasSpecularFactors(item.material))
+      )
         standardUvBlocks++;
       if (item.kind === "node" && item.material.reflection.lights.length > 0) {
         hasNodeLights = true;
@@ -2256,16 +2265,24 @@ export class WebgpuRenderer implements Renderer {
           let useNormalMap = false;
           let useOcclusionMap = false;
           let useEmissiveMap = false;
-          let useSpecularMaps=false;
+          let useSpecularMaps = false;
           if (item.kind === "standard" && record.uvBuffer !== null) {
             const normalSource = surfaceMapOf(item.material, "normalMap");
             const occlusionSource = surfaceMapOf(item.material, "occlusionMap");
             const emissiveSource = surfaceMapOf(item.material, "emissiveMap");
-            const specularIntensity=surfaceMapOf(item.material, "specularIntensityMap");
-            const specularColor=surfaceMapOf(item.material,"specularColorMap");
-            useSpecularMaps=specularIntensity!==null || specularColor!==null;
+            const specularIntensity = surfaceMapOf(
+              item.material,
+              "specularIntensityMap",
+            );
+            const specularColor = surfaceMapOf(
+              item.material,
+              "specularColorMap",
+            );
+            useSpecularMaps =
+              specularIntensity !== null || specularColor !== null;
             if (
-              useSpecularMaps || normalSource !== null ||
+              useSpecularMaps ||
+              normalSource !== null ||
               occlusionSource !== null ||
               emissiveSource !== null
             ) {
@@ -2274,8 +2291,8 @@ export class WebgpuRenderer implements Renderer {
               sources.normal = normalSource;
               sources.occlusion = occlusionSource;
               sources.emissive = emissiveSource;
-              sources.specularIntensity=specularIntensity;
-              sources.specularColor=specularColor;
+              sources.specularIntensity = specularIntensity;
+              sources.specularColor = specularColor;
               surfaceBindGroup =
                 this.#surfaces?.acquire(
                   textures,
@@ -2376,10 +2393,13 @@ export class WebgpuRenderer implements Renderer {
               useMetalRoughness ||
               useNormalMap ||
               useOcclusionMap ||
-              useEmissiveMap || useSpecularMaps)
+              useEmissiveMap ||
+              useSpecularMaps)
               ? (item.material.textureTransformRows ?? null)
               : null;
-          const extended = uvRows !== null || (item.kind==="standard" && hasSpecularFactors(item.material));
+          const extended =
+            uvRows !== null ||
+            (item.kind === "standard" && hasSpecularFactors(item.material));
           request.uvTransform = extended;
           request.secondaryUv =
             !!record.uv1Buffer &&
@@ -2388,7 +2408,9 @@ export class WebgpuRenderer implements Renderer {
               uvRows[11] === 1 ||
               uvRows[19] === 1 ||
               uvRows[27] === 1 ||
-              uvRows[35] === 1 || uvRows[43]===1 || uvRows[51]===1);
+              uvRows[35] === 1 ||
+              uvRows[43] === 1 ||
+              uvRows[51] === 1);
           request.environment = useEnvironment;
           const morph =
             item.kind === "lit" || item.kind === "standard"
@@ -2419,17 +2441,18 @@ export class WebgpuRenderer implements Renderer {
               false,
             );
             this.#writeSurface(block, item.material);
-            if(extended) {
-              const start = (block+1)*UNIFORM_STRIDE_FLOATS;
+            if (extended) {
+              const start = (block + 1) * UNIFORM_STRIDE_FLOATS;
               // Partial row arrays remain valid for pre-extension callers.
-              this.#uniformStaging.fill(0,start,start+56);
-              if(uvRows) this.#uniformStaging.set(uvRows,start);
-              const color=item.material.specularColor;
-              const factors=start+56;
-              this.#uniformStaging[factors]=color?.[0]??1;
-              this.#uniformStaging[factors+1]=color?.[1]??1;
-              this.#uniformStaging[factors+2]=color?.[2]??1;
-              this.#uniformStaging[factors+3]=item.material.specularIntensity??1;
+              this.#uniformStaging.fill(0, start, start + 56);
+              if (uvRows) this.#uniformStaging.set(uvRows, start);
+              const color = item.material.specularColor;
+              const factors = start + 56;
+              this.#uniformStaging[factors] = color?.[0] ?? 1;
+              this.#uniformStaging[factors + 1] = color?.[1] ?? 1;
+              this.#uniformStaging[factors + 2] = color?.[2] ?? 1;
+              this.#uniformStaging[factors + 3] =
+                item.material.specularIntensity ?? 1;
             }
             if (morph !== undefined) {
               this.#writeMorphWeight(block, item.morphWeights, morph, true);
@@ -2437,11 +2460,7 @@ export class WebgpuRenderer implements Renderer {
             pass.setPipeline(pipeline);
             pass.setBindGroup(
               0,
-              this.#acquireStandardBindGroup(
-                device,
-                uniformBuffer,
-                extended,
-              ),
+              this.#acquireStandardBindGroup(device, uniformBuffer, extended),
               dynamicOffset(block * UNIFORM_STRIDE_BYTES),
             );
           } else {
@@ -3898,7 +3917,7 @@ export class WebgpuRenderer implements Renderer {
     request.normalMap = false;
     request.occlusionMap = false;
     request.emissiveMap = false;
-        request.specularMaps = false;
+    request.specularMaps = false;
     request.uvTransform = false;
     request.secondaryUv = false;
     request.environment = false;
@@ -4018,7 +4037,7 @@ export class WebgpuRenderer implements Renderer {
     request.normalMap = false;
     request.occlusionMap = false;
     request.emissiveMap = false;
-        request.specularMaps = false;
+    request.specularMaps = false;
     request.uvTransform = false;
     request.secondaryUv = false;
     request.environment = false;
@@ -5016,7 +5035,10 @@ export class WebgpuRenderer implements Renderer {
 }
 
 /** Detects authored dielectric factors that need the extended standard draw block. */
-function hasSpecularFactors(material:StandardMaterialLike):boolean{
-  const c=material.specularColor;
-  return (material.specularIntensity??1)!==1 || (c!==undefined && (c[0]!==1 || c[1]!==1 || c[2]!==1));
+function hasSpecularFactors(material: StandardMaterialLike): boolean {
+  const c = material.specularColor;
+  return (
+    (material.specularIntensity ?? 1) !== 1 ||
+    (c !== undefined && (c[0] !== 1 || c[1] !== 1 || c[2] !== 1))
+  );
 }

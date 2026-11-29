@@ -433,7 +433,7 @@ export const NORMAL_TEXTURE_UNIT = 4;
 export const OCCLUSION_TEXTURE_UNIT = 5;
 /** First of two dielectric intensity/color texture units. */
 export const SPECULAR_TEXTURE_UNIT = 8;
-const WHITE_SPECULAR = [1,1,1];
+const WHITE_SPECULAR = [1, 1, 1];
 
 /** Scratch for this pipeline's `vec4` uploads; see `matrixScratch`. */
 const colorScratch = new Float32Array(4);
@@ -556,7 +556,7 @@ export class StandardProgram implements Disposable {
   #emissiveSamplerUploaded = false;
 
   #specularMaps = 0;
-  readonly #specularMirror = [1,1,1,1];
+  readonly #specularMirror = [1, 1, 1, 1];
   readonly #specularLocation: GlUniformLocation;
   readonly #specularMapsLocation: GlUniformLocation;
   readonly #specularSamplerLocations: readonly GlUniformLocation[];
@@ -653,7 +653,7 @@ export class StandardProgram implements Disposable {
     this.#environmentIntensity = locations[25];
     this.#specularLocation = locations[26];
     this.#specularMapsLocation = locations[27];
-    this.#specularSamplerLocations = locations.slice(28,30);
+    this.#specularSamplerLocations = locations.slice(28, 30);
   }
 
   /**
@@ -698,7 +698,10 @@ export class StandardProgram implements Disposable {
         "dielectricReflectanceOffset",
         "environmentMap",
         "environmentIntensity",
-        "specularOffset", "specularMaps", "specularIntensityMap", "specularColorMap",
+        "specularOffset",
+        "specularMaps",
+        "specularIntensityMap",
+        "specularColorMap",
       ];
       return new StandardProgram(
         gl,
@@ -933,18 +936,32 @@ export class StandardProgram implements Disposable {
   }
 
   /** Selects the dielectric Fresnel factors and their two optional texture channels. */
-  setSpecular(intensity = 1, color: readonly number[] = WHITE_SPECULAR, maps = 0): void {
-    const mirror=this.#specularMirror;
-    if (mirror[0] !== color[0] || mirror[1] !== color[1] || mirror[2] !== color[2] || mirror[3] !== intensity) {
-      for(let i=0;i<4;i++) {
-        mirror[i]= i===3 ? intensity : color[i];
-        colorScratch[i]=mirror[i]-1;
+  setSpecular(
+    intensity = 1,
+    color: readonly number[] = WHITE_SPECULAR,
+    maps = 0,
+  ): void {
+    const mirror = this.#specularMirror;
+    if (
+      mirror[0] !== color[0] ||
+      mirror[1] !== color[1] ||
+      mirror[2] !== color[2] ||
+      mirror[3] !== intensity
+    ) {
+      for (let i = 0; i < 4; i++) {
+        mirror[i] = i === 3 ? intensity : color[i];
+        colorScratch[i] = mirror[i] - 1;
       }
-      this.#gl.uniform4fv(this.#specularLocation,colorScratch);
+      this.#gl.uniform4fv(this.#specularLocation, colorScratch);
     }
-    if(maps !== this.#specularMaps) {
+    if (maps !== this.#specularMaps) {
       this.#gl.uniform1i(this.#specularMapsLocation, maps);
-      for(let i=0;i<2;i++) if(maps & (1<<i)) this.#gl.uniform1i(this.#specularSamplerLocations[i], SPECULAR_TEXTURE_UNIT+i);
+      for (let i = 0; i < 2; i++)
+        if (maps & (1 << i))
+          this.#gl.uniform1i(
+            this.#specularSamplerLocations[i],
+            SPECULAR_TEXTURE_UNIT + i,
+          );
       this.#specularMaps = maps;
     }
   }

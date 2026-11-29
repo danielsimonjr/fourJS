@@ -847,7 +847,8 @@ export class WgpuPipelineCache {
       standard &&
       (descriptor.normalMap === true ||
         descriptor.occlusionMap === true ||
-        descriptor.emissiveMap === true || descriptor.specularMaps === true);
+        descriptor.emissiveMap === true ||
+        descriptor.specularMaps === true);
     if (detail) {
       return this.#surfaceShadedLayoutFor(descriptor, drawProvider, lights);
     }
@@ -1103,7 +1104,8 @@ export class WgpuPipelineCache {
             (descriptor.metalRoughness === true ||
               descriptor.normalMap === true ||
               descriptor.occlusionMap === true ||
-              descriptor.emissiveMap === true || descriptor.specularMaps === true)),
+              descriptor.emissiveMap === true ||
+              descriptor.specularMaps === true)),
         descriptor.morph,
         descriptor.instanced === true,
         descriptor.vertexColors,

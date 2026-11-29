@@ -962,14 +962,19 @@ it("validates dielectric clearcoat and dirties modified surfaces", () => {
   expect([material.clearcoat, material.clearcoatRoughness]).toEqual([0.8, 0.2]);
 });
 
-it("validates dielectric reflection strength and preserves unclamped nonnegative tint",()=>{
-  const m=new StandardMaterial();
+it("validates dielectric reflection strength and preserves unclamped nonnegative tint", () => {
+  const m = new StandardMaterial();
   expect(m.specularIntensity).toBe(1);
-  expect(m.specularColor).toEqual([1,1,1]);
-  m.specularIntensity=.5; m.setSpecularColor(2,.2,0);
-  expect(m.specularColor).toEqual([2,.2,0]);
-  expect(()=>m.setSpecularColor(1,-.2,3)).toThrow(RangeError);
-  expect(m.specularColor).toEqual([2,.2,0]);
-  expect(()=>{m.specularIntensity=1.1}).toThrow(RangeError);
-  expect(()=>new StandardMaterial({specularColor:[Infinity,0,0]})).toThrow(RangeError);
+  expect(m.specularColor).toEqual([1, 1, 1]);
+  m.specularIntensity = 0.5;
+  m.setSpecularColor(2, 0.2, 0);
+  expect(m.specularColor).toEqual([2, 0.2, 0]);
+  expect(() => m.setSpecularColor(1, -0.2, 3)).toThrow(RangeError);
+  expect(m.specularColor).toEqual([2, 0.2, 0]);
+  expect(() => {
+    m.specularIntensity = 1.1;
+  }).toThrow(RangeError);
+  expect(
+    () => new StandardMaterial({ specularColor: [Infinity, 0, 0] }),
+  ).toThrow(RangeError);
 });

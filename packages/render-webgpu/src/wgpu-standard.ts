@@ -171,8 +171,8 @@ export const SURFACE_DEFAULT_TEXELS = Object.freeze({
   normal: [128, 128, 255, 255],
   occlusion: [255, 255, 255, 255],
   emissive: [255, 255, 255, 255],
-  specularIntensity: [255,255,255,255],
-  specularColor: [255,255,255,255],
+  specularIntensity: [255, 255, 255, 255],
+  specularColor: [255, 255, 255, 255],
 } as const);
 
 /**
@@ -198,7 +198,13 @@ export function surfaceBindingWgsl(
   if (surface.emissive) {
     lines.push(decl(SURFACE_EMISSIVE_BINDING, "emissiveTexture"));
   }
-  if(surface.specularMaps) lines.push(decl(5,"specularIntensityTexture"),decl(6,"specularColorTexture"), `@group(${g}) @binding(7) var specularIntensitySampler : sampler;`, `@group(${g}) @binding(8) var specularColorSampler : sampler;`);
+  if (surface.specularMaps)
+    lines.push(
+      decl(5, "specularIntensityTexture"),
+      decl(6, "specularColorTexture"),
+      `@group(${g}) @binding(7) var specularIntensitySampler : sampler;`,
+      `@group(${g}) @binding(8) var specularColorSampler : sampler;`,
+    );
   return lines.join("\n");
 }
 
@@ -376,7 +382,11 @@ export function standardShaderSource(
   environment = false,
   vertexColors = false,
 ): string {
-  const detail = surface.normal || surface.occlusion || surface.emissive || surface.specularMaps === true;
+  const detail =
+    surface.normal ||
+    surface.occlusion ||
+    surface.emissive ||
+    surface.specularMaps === true;
   const surfaceGroup = map
     ? SHADED_MR_BIND_GROUP_INDEX
     : SHADED_MAP_BIND_GROUP_INDEX;
@@ -508,8 +518,12 @@ ${
   let metalness = draw.surface.x;`
   }
   let diffuseColor = albedo * (1.0 - metalness);
-  var specularFactors = ${surface.uvTransform ? "draw.specularFactors" : "vec4<f32>(1.0)"};${surface.specularMaps ? `
-  specularFactors *= vec4<f32>(textureSample(specularColorTexture, specularColorSampler, ${uv(6)}).rgb, textureSample(specularIntensityTexture, specularIntensitySampler, ${uv(5)}).a);` : ""}
+  var specularFactors = ${surface.uvTransform ? "draw.specularFactors" : "vec4<f32>(1.0)"};${
+    surface.specularMaps
+      ? `
+  specularFactors *= vec4<f32>(textureSample(specularColorTexture, specularColorSampler, ${uv(6)}).rgb, textureSample(specularIntensityTexture, specularIntensitySampler, ${uv(5)}).a);`
+      : ""
+  }
   let f0 = mix(min(vec3<f32>(1.0), (DIELECTRIC_F0 + draw.emissive.w) * specularFactors.rgb) * specularFactors.a, albedo, metalness);
   let f90 = mix(specularFactors.a, 1.0, metalness);
   let normalLength = length(input.normal);

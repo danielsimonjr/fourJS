@@ -4892,7 +4892,7 @@ describe("WebgpuRenderer standard surface maps (WP-W4.2)", () => {
     const material = new TestStandardMaterial();
     material.map = new TestTexture();
     material.textureTransformRows = new Float32Array(56);
-    for (const index of [3, 11, 19, 27, 35,43,51]) {
+    for (const index of [3, 11, 19, 27, 35, 43, 51]) {
       material.textureTransformRows.fill(0);
       material.textureTransformRows[index] = 1;
       draw(material, geometry);
@@ -4916,7 +4916,9 @@ describe("WebgpuRenderer standard surface maps (WP-W4.2)", () => {
     expect(layoutLabels(harness.gpu)).toContain("fourJS:surface");
     const groups = surfaceGroups();
     expect(groups).toHaveLength(1);
-    expect(groups[0]?.entries.map((e) => e.binding)).toEqual([0, 1, 2, 3, 4,5,6,7,8]);
+    expect(groups[0]?.entries.map((e) => e.binding)).toEqual([
+      0, 1, 2, 3, 4, 5, 6, 7, 8,
+    ]);
     expect(bindGroupOffsets(harness.gpu, 2)).toHaveLength(1);
     expect(bindGroupOffsets(harness.gpu, 3)).toEqual([]);
     expect(

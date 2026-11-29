@@ -294,8 +294,11 @@ function validIor(value: number): number {
 }
 
 /** Validates bounded physical material factors. */
-function tintComponent(value:number):number{
-  if(!Number.isFinite(value) || value<0)throw new RangeError("Dielectric tint components must be finite and nonnegative.");
+function tintComponent(value: number): number {
+  if (!Number.isFinite(value) || value < 0)
+    throw new RangeError(
+      "Dielectric tint components must be finite and nonnegative.",
+    );
   return value;
 }
 
@@ -456,7 +459,11 @@ export class StandardMaterial extends Material {
     this.#ior = validIor(options.ior ?? 1.5);
     this.#specularIntensity = physicalFactor(options.specularIntensity ?? 1);
     const tint = options.specularColor ?? [1, 1, 1];
-    this.specularColor = [tintComponent(tint[0]), tintComponent(tint[1]), tintComponent(tint[2])];
+    this.specularColor = [
+      tintComponent(tint[0]),
+      tintComponent(tint[1]),
+      tintComponent(tint[2]),
+    ];
     this.#specularIntensityMap = options.specularIntensityMap ?? null;
     this.#specularColorMap = options.specularColorMap ?? null;
   }
@@ -607,27 +614,37 @@ export class StandardMaterial extends Material {
   }
 
   /** Weight applied to both normal-incidence and grazing dielectric reflection. */
-  get specularIntensity(): number { return this.#specularIntensity; }
+  get specularIntensity(): number {
+    return this.#specularIntensity;
+  }
   set specularIntensity(value: number) {
     this.#specularIntensity = physicalFactor(value);
     this.markDirty();
   }
   /** Multiplies reflection weight by texture alpha. */
-  get specularIntensityMap(): MaterialTexture | null { return this.#specularIntensityMap; }
+  get specularIntensityMap(): MaterialTexture | null {
+    return this.#specularIntensityMap;
+  }
   set specularIntensityMap(value: MaterialTexture | null) {
     this.#specularIntensityMap = value;
     this.markDirty();
   }
   /** Multiplies normal-incidence dielectric tint by sampled RGB. */
-  get specularColorMap(): MaterialTexture | null { return this.#specularColorMap; }
+  get specularColorMap(): MaterialTexture | null {
+    return this.#specularColorMap;
+  }
   set specularColorMap(value: MaterialTexture | null) {
     this.#specularColorMap = value;
     this.markDirty();
   }
   /** Replaces the linear RGB dielectric tint. */
   setSpecularColor(r: number, g: number, b: number): this {
-    const red = tintComponent(r), green = tintComponent(g), blue = tintComponent(b);
-    this.specularColor[0]=red; this.specularColor[1]=green; this.specularColor[2]=blue;
+    const red = tintComponent(r),
+      green = tintComponent(g),
+      blue = tintComponent(b);
+    this.specularColor[0] = red;
+    this.specularColor[1] = green;
+    this.specularColor[2] = blue;
     this.markDirty();
     return this;
   }

@@ -37,7 +37,11 @@ describe("surface bind-group layout", () => {
       SURFACE_SAMPLER_BINDING,
       SURFACE_NORMAL_BINDING,
       SURFACE_OCCLUSION_BINDING,
-      SURFACE_EMISSIVE_BINDING,5,6,7,8,
+      SURFACE_EMISSIVE_BINDING,
+      5,
+      6,
+      7,
+      8,
     ]);
     expect(desc.entries.filter((e) => e.sampler !== undefined)).toHaveLength(3);
   });

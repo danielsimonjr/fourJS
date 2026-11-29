@@ -34,7 +34,6 @@ zero to one. The WebGL and WebGPU standard pipelines evaluate the layer for
 directional and punctual lights. The glTF loader reads the uniform factors
 from `KHR_materials_clearcoat`.
 
-
 ### Dielectric specular reflection
 
 `specularIntensity` scales dielectric reflections from zero to one. `specularColor` multiplies the linear RGB reflectance calculated from `ior`. Its components may exceed one. Both factors default to one, and fully metallic shading uses the base color. The intensity map uses alpha, while the color map samples RGB with sRGB decoding for authored color images. Each slot supports its own UV transform. glTF imports and GLB exports preserve these settings through `KHR_materials_specular`.
