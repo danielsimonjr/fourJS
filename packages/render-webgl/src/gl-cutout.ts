@@ -13,25 +13,43 @@ export const CUTOUT_VERTEX_INPUT =
 export const CUTOUT_FRAGMENT = `in vec2 maskUv;
 uniform sampler2D maskMap;
 uniform vec3 maskParameters;
+uniform vec4 maskUvRows[2];
 void applyCutout() {
-  if (maskParameters.z != 0.0 && texture(maskMap, maskUv).a * maskParameters.x < maskParameters.y) discard;
+  if (maskParameters.z != 0.0 && texture(maskMap, maskUv + vec2(dot(maskUvRows[0].xyz, vec3(maskUv, 1.0)), dot(maskUvRows[1].xyz, vec3(maskUv, 1.0)))).a * maskParameters.x < maskParameters.y) discard;
 }`;
 
 /** Updates the base-alpha, cutoff and enable uniforms of an auxiliary mesh pass. */
 export class GlCutoutUniforms {
   readonly #location: GlUniformLocation;
   readonly #values = new Float32Array(3);
+  readonly #rows = new Float32Array(8);
+  readonly #program: GlProgramHandle;
+  readonly #label: string;
+  #uvLocation: GlUniformLocation | null = null;
   readonly #gl: WebglContext;
 
   constructor(gl: WebglContext, program: GlProgramHandle, label: string) {
     this.#gl = gl;
+    this.#program = program;
+    this.#label = label;
     this.#location = requireUniform(gl, program, "maskParameters", label);
   }
 
   /** Null disables texture masking. A fresh unmasked program needs no uniform upload. */
-  set(factor: number, cutoff: number | null): void {
+  set(factor: number, cutoff: number | null, rows?: Float32Array | null): void {
     const values = this.#values;
     if (cutoff === null && values[2] === 0) return;
+    if (cutoff !== null && (rows || this.#uvLocation !== null)) {
+      this.#uvLocation ??= requireUniform(
+        this.#gl,
+        this.#program,
+        "maskUvRows[0]",
+        this.#label,
+      );
+      for (let i = 0; i < this.#rows.length; i++)
+        this.#rows[i] = rows?.[i] ?? 0;
+      this.#gl.uniform4fv(this.#uvLocation, this.#rows);
+    }
     values[0] = factor;
     values[1] = cutoff ?? 0;
     values[2] = cutoff === null ? 0 : 1;

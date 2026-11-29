@@ -3149,6 +3149,8 @@ describe("WebgpuRenderer shadows (§69, WP-R1.7)", () => {
     const material = new TestStandardMaterial([1, 1, 1, 0.8]);
     material.opacity = 0.75;
     material.alphaCutoff = 0.5;
+    material.textureTransformRows = new Float32Array(40);
+    material.textureTransformRows[2] = 0.25;
     material.map = new TestTexture();
     const mesh = new Renderable(
       texturedTriangle().asGeometry,

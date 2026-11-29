@@ -173,6 +173,7 @@ import {
   createDrawBindGroupLayout,
   createSurfaceBindGroupLayout,
 } from "./wgpu-bindings.js";
+import { writeCutoutUvRows } from "./wgpu-cutout.js";
 // **`import type` only**, deliberately (R-9's seam, restated for this
 // backend): a value import here would link §65's uploader — and the planner
 // behind it — into every bundle that carries this renderer, whether the
@@ -4473,6 +4474,11 @@ export class WebgpuRenderer implements Renderer {
           const offset = block * UNIFORM_STRIDE_FLOATS + DRAW_NORMAL_OFFSET / 4;
           this.#uniformStaging[offset] = factor;
           this.#uniformStaging[offset + 1] = cutoff ?? 0;
+          writeCutoutUvRows(
+            this.#uniformStaging,
+            offset + 4,
+            material?.textureTransformRows,
+          );
         }
         pass.setPipeline(pipeline);
         pass.setBindGroup(

@@ -9782,6 +9782,19 @@ describe("ShadowProgram — the §69 caster pipeline (R-18)", () => {
     expect(program.disposed).toBe(false);
   });
 
+  it("updates masked silhouette UVs and restores identity on the next material", () => {
+    const gl = createFakeGl();
+    const program = ShadowProgram.create(gl);
+    const rows = new Float32Array(40);
+    rows[2] = 0.5;
+    program.cutout.set(1, 0.5, rows);
+    const lastRows = () =>
+      Array.from(gl.callsOf("uniform4fv").at(-1)?.args[1] as Float32Array);
+    expect(lastRows()).toEqual([0, 0, 0.5, 0, 0, 0, 0, 0]);
+    program.cutout.set(1, 0.5);
+    expect(lastRows()).toEqual(Array(8).fill(0));
+  });
+
   it("declares position and base UV inputs for masked silhouettes", () => {
     const gl = createFakeGl();
 
