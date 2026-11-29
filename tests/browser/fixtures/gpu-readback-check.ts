@@ -72,6 +72,21 @@ export function registerGpuReadbackTest(): void {
     });
   });
 
+  test("desktop stereo renders opposite foreground parallax in adjacent viewports", async ({
+    page,
+  }, info) => {
+    const backend = info.project.name === "webgpu" ? "webgpu" : "webgl";
+    expect(
+      await page.evaluate(
+        (b) => window.fourStereoCameraProbe!(b as "webgl" | "webgpu"),
+        backend,
+      ),
+    ).toEqual([
+      { count: 4, center: 20 },
+      { count: 4, center: 12 },
+    ]);
+  });
+
   test("RFC 0009 refresh then CanvasTexture upload preserves target pixels", async ({
     page,
   }, info) => {
