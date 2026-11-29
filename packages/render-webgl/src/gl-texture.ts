@@ -643,17 +643,28 @@ export class TextureCache {
       // reads the level-0 image this call just uploaded.
       gl.generateMipmap?.(target);
     }
-    const wrap = glWrap(texture.wrap);
     gl.texParameteri(
       target,
       GL.TEXTURE_MIN_FILTER,
       glMinFilter(texture.minFilter, texture.filter, mipmaps),
     );
     gl.texParameteri(target, GL.TEXTURE_MAG_FILTER, glFilter(texture.filter));
-    gl.texParameteri(target, GL.TEXTURE_WRAP_S, wrap);
-    gl.texParameteri(target, GL.TEXTURE_WRAP_T, wrap);
+    gl.texParameteri(
+      target,
+      GL.TEXTURE_WRAP_S,
+      glWrap(texture.wrapS ?? texture.wrap),
+    );
+    gl.texParameteri(
+      target,
+      GL.TEXTURE_WRAP_T,
+      glWrap(texture.wrapT ?? texture.wrap),
+    );
     if (target === GL.TEXTURE_CUBE_MAP || target === GL.TEXTURE_3D) {
-      gl.texParameteri(target, GL.TEXTURE_WRAP_R, wrap);
+      gl.texParameteri(
+        target,
+        GL.TEXTURE_WRAP_R,
+        glWrap(texture.wrapR ?? texture.wrap),
+      );
     }
     const anisotropy = this.#resolveAnisotropy(texture.anisotropy ?? 1);
     if (anisotropy > 1) {
@@ -742,7 +753,9 @@ function textureState(texture: CacheableTexture): string {
     texture.colorSpace,
     texture.filter,
     texture.minFilter,
-    texture.wrap,
+    texture.wrapS ?? texture.wrap,
+    texture.wrapT ?? texture.wrap,
+    texture.wrapR ?? texture.wrap,
     texture.mipmaps,
     texture.anisotropy,
   ].join("|");

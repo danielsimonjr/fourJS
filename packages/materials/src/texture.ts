@@ -89,10 +89,7 @@ export type MaterialTextureMinFilter =
  * How a texture is addressed outside `[0, 1]` (§77's "wrap modes"; R-30,
  * 2026-08-13) — the read side of `@fourjs/render`'s `TextureWrap`.
  *
- * One value for both axes: a per-axis split is meaningful, but nothing in the
- * engine authors anisotropic addressing today and a field with no reader is a
- * field that goes wrong silently. It widens to `wrapS`/`wrapT` without moving
- * this one, because `wrap` is exactly "both axes".
+ * The shared wrap mode supplies the default for each axis. Explicit axis modes override it.
  */
 export type MaterialTextureWrap =
   "clamp-to-edge" | "repeat" | "mirrored-repeat";
@@ -201,6 +198,12 @@ export interface MaterialTexture {
    * `texture.wrap ?? "clamp-to-edge"`.
    */
   readonly wrap?: MaterialTextureWrap;
+  /** Optional S-axis addressing override. */
+  readonly wrapS?: MaterialTextureWrap;
+  /** Optional T-axis addressing override. */
+  readonly wrapT?: MaterialTextureWrap;
+  /** Optional R-axis addressing override. */
+  readonly wrapR?: MaterialTextureWrap;
 
   /**
    * Whether the texture carries a full mip chain (§77's "mipmaps"; R-30b,

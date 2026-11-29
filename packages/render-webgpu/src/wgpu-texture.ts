@@ -312,6 +312,8 @@ function filterMode(filter: string | undefined): string {
 export interface ResolvedSamplerState {
   /** Both axes' wrap mode; §77 carries one field, so both read it. */
   readonly addressMode: string;
+  readonly addressModeV?: string;
+  readonly addressModeW?: string;
   /** Magnification filter — §77's `filter`, which has no mip levels to choose. */
   readonly magFilter: string;
   /** The in-level half of §77's `minFilter`. */
@@ -377,8 +379,12 @@ function splitMinFilter(
  * state, which draws a blurred atlas instead of failing.
  */
 export function samplerKey(state: ResolvedSamplerState): string {
+  let axes = state.addressMode;
+  if (state.addressModeV && state.addressModeV !== state.addressMode)
+    axes += "," + state.addressModeV;
+  if (state.addressModeW) axes += ",w=" + state.addressModeW;
   return [
-    state.addressMode,
+    axes,
     state.magFilter,
     state.minFilter,
     state.mipmapFilter,
@@ -794,7 +800,12 @@ export class WgpuTextureCache {
     const split = splitMinFilter(texture.minFilter, texture.filter, hasMipmaps);
     const magFilter = filterMode(texture.filter);
     const state: ResolvedSamplerState = {
-      addressMode: addressMode(texture.wrap),
+      addressMode: addressMode(texture.wrapS ?? texture.wrap),
+      addressModeV: addressMode(texture.wrapT ?? texture.wrap),
+      addressModeW:
+        texture.dimension === "3d"
+          ? addressMode(texture.wrapR ?? texture.wrap)
+          : undefined,
       magFilter,
       minFilter: split.minFilter,
       mipmapFilter: split.mipmapFilter,
@@ -813,7 +824,8 @@ export class WgpuTextureCache {
     const sampler = this.#device.createSampler({
       label: `fourJS:sampler:${key}`,
       addressModeU: state.addressMode,
-      addressModeV: state.addressMode,
+      addressModeV: state.addressModeV ?? state.addressMode,
+      ...(state.addressModeW ? { addressModeW: state.addressModeW } : {}),
       magFilter: state.magFilter,
       minFilter: state.minFilter,
       mipmapFilter: state.mipmapFilter,
@@ -1153,7 +1165,9 @@ function textureState(texture: WgpuCacheableTexture): string {
     texture.colorSpace,
     texture.filter,
     texture.minFilter,
-    texture.wrap,
+    texture.wrapS ?? texture.wrap,
+    texture.wrapT ?? texture.wrap,
+    texture.wrapR ?? texture.wrap,
     texture.mipmaps,
     texture.anisotropy,
   ].join("|");

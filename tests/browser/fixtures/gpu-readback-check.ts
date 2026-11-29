@@ -136,6 +136,7 @@ export function registerGpuReadbackTest(): void {
     );
     expect(resultBytes.snapshot).toEqual(expected);
     expect(resultBytes.sampled).toEqual(expected);
+    expect(resultBytes.wrapped).toEqual([0, 0, 255, 255]);
   });
   test("HDR scene values survive storage and selectable output tone mapping", async ({
     page,

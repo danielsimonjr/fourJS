@@ -3493,6 +3493,21 @@ describe("TextureCache — textures keyed by id and version (§77, §61)", () =>
     ]);
   });
 
+  it("uploads independent wrap modes for each sampled coordinate", () => {
+    const gl = createFakeGl();
+    const texture = new TestTexture(2, 2);
+    Object.assign(texture, { wrap: "repeat", wrapT: "mirrored-repeat" });
+    new TextureCache(gl).acquire(texture.asTexture);
+    expect(
+      gl.callsOf("texParameteri").map((c) => [c.args[1], c.args[2]]),
+    ).toEqual(
+      expect.arrayContaining([
+        [GL.TEXTURE_WRAP_S, GL.REPEAT],
+        [GL.TEXTURE_WRAP_T, GL.MIRRORED_REPEAT],
+      ]),
+    );
+  });
+
   it("maps mirrored-repeat, and every unset field to its default (§77, R-30)", () => {
     const gl = createFakeGl();
     const cache = new TextureCache(gl);
