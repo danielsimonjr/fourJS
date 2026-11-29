@@ -19,6 +19,39 @@ function palette(): Float32Array {
 }
 
 describe("CPU skinning", () => {
+  it("blends absolute morph positions and normals before skinning and invalidates on weight-only edits", () => {
+    const bind = source();
+    bind.positions1 = new Float32Array([3, 2, 3]);
+    bind.normals1 = new Float32Array([1, -1, 0]);
+    bind.extraMorphTargets = [
+      {
+        positions: new Float32Array([1, 4, 3]),
+        normals: new Float32Array([-1, 1, 0]),
+      },
+    ];
+    // x becomes -y and y becomes x for both joints.
+    const pose = new Float32Array([
+      0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 1, 0, 0, -1, 0, 0, 0,
+      0, 0, 1, 0, 0, 0, 0, 1,
+    ]);
+    const skin = new CpuSkinning(bind);
+    const weights = new Float32Array([0.5, 0.25]);
+    const out = skin.update(pose, weights);
+    expect([...out.positions]).toEqual([-2.5, 2, 3]);
+    expect(out.normals?.[0]).toBe(0);
+    expect(out.normals?.[1]).toBe(1);
+    expect(out.positions1).toBeUndefined();
+    expect(out.extraMorphTargets).toBeUndefined();
+    const version = out.version;
+    skin.update(pose, weights);
+    expect(out.version).toBe(version);
+    weights[0] = 0;
+    expect([...skin.update(pose, weights).positions]).toEqual([-2.5, 1, 3]);
+    expect([...skin.update(pose).positions]).toEqual([-2, 1, 3]);
+    expect(() => skin.update(pose, new Float32Array([NaN]))).toThrow(TypeError);
+    expect([...out.positions]).toEqual([-2, 1, 3]);
+    expect([...bind.positions]).toEqual([1, 2, 3]);
+  });
   it("blends in joint order, preserves bind data, reuses output, updates bounds", () => {
     const bind = source();
     const skin = new CpuSkinning(bind);
