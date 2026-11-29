@@ -152,6 +152,13 @@ export type BindStandardTexture = (
 
 /** Internal native bindings shared by the ordinary and instanced standard programs. */
 export interface StandardMaterialBindings extends StandardPipeline {
+  applyViewLighting(
+    program: StandardPipeline,
+    lights: SceneLights,
+    cameraWorld: Matrix4,
+    environmentIntensity: number,
+    environmentMaxLod?: number,
+  ): void;
   baseMap(
     material: StandardRenderItem["material"],
   ): StandardRenderItem["material"]["map"];
@@ -160,7 +167,6 @@ export interface StandardMaterialBindings extends StandardPipeline {
     material: StandardRenderItem["material"],
     hasMap: boolean,
     vertexColors: boolean,
-    opacity: number,
     bind: BindStandardTexture,
     model: Matrix4,
     receivesShadow: boolean,

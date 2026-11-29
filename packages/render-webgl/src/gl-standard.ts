@@ -1156,6 +1156,22 @@ export class StandardProgram implements Disposable {
   }
   capture?: TransmissionCapture;
   /** The optical pass uses the albedo binding for its independently transformed thickness map. */
+  applyViewLighting(
+    program: StandardPipeline,
+    lights: SceneLights,
+    cameraWorld: Matrix4,
+    environmentIntensity: number,
+    environmentMaxLod?: number,
+  ): void {
+    program.setEnvironment(environmentIntensity, environmentMaxLod);
+    program.setAmbientLight(lights.ambientColor);
+    program.setHemisphereLight(lights);
+    program.setDirectionalLight(lights.direction, lights.directionalColor);
+    program.setPunctualLights(lights);
+    program.setShadow(lights);
+    const eye = cameraWorld.elements;
+    program.setCameraPosition(eye[12], eye[13], eye[14]);
+  }
   baseMap(material: StandardRenderItem["material"]) {
     return (
       (this.capture?.opticalPass ? material.thicknessMap : material.map) ?? null
@@ -1167,12 +1183,12 @@ export class StandardProgram implements Disposable {
     material: StandardRenderItem["material"],
     hasMap: boolean,
     vertexColors: boolean,
-    opacity: number,
     bind: BindStandardTexture,
     model: Matrix4,
     receivesShadow: boolean,
     view: Parameters<TransmissionCapture["texture"]>[0],
   ): void {
+    const opacity = material.opacity ?? 1;
     const capture = this.capture;
     const opticalPass = capture?.opticalPass;
     const sceneColor = capture?.texture(view);

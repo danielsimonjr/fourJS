@@ -2,7 +2,7 @@ import type { Viewport } from "@fourjs/scene";
 import type { RenderItem, StandardRenderItem } from "./render-list.js";
 import { RenderTarget, type RenderTargetFormat } from "./render-target.js";
 
-type VolumeMaterial = StandardRenderItem["material"];
+type OpticalMaterial = StandardRenderItem["material"];
 function isTransmissive(item: RenderItem): item is StandardRenderItem {
   return (
     item.kind === "standard" &&
@@ -41,7 +41,7 @@ function captureTarget(
     target.resize(view.width, view.height);
   return target;
 }
-/** Per-camera opaque scene color and per-material optical fields for refraction. */
+/** Per-camera opaque scene color and per-material optical fields for refraction and thin films. */
 export class TransmissionCapture {
   #renderingItems: RenderItem[] | null = null;
   /** Items collected by the outer frame while a capture is rendered. */
@@ -49,12 +49,12 @@ export class TransmissionCapture {
     return this.#renderingItems;
   }
   #opticalPass = false;
-  /** True while packing independently sampled transmission and thickness into one image. */
+  /** True while packing independently sampled transmission, volume thickness and film maps into one image. */
   get opticalPass() {
     return this.#opticalPass;
   }
   readonly #targets = new Map<string, RenderTarget>();
-  readonly #fields = new Map<VolumeMaterial, Map<string, RenderTarget>>();
+  readonly #fields = new Map<OpticalMaterial, Map<string, RenderTarget>>();
   /** Releases color and optical-field attachments. */
   dispose(): void {
     releaseTargets(this.#targets);
@@ -65,11 +65,11 @@ export class TransmissionCapture {
   texture(view: Viewport) {
     return this.#targets.get(view.id)?.colorTexture ?? null;
   }
-  /** Returns the projected transmission-red/thickness-green image for this camera and material. */
-  opticalTexture(view: Viewport, material: VolumeMaterial) {
+  /** Returns the projected optical RGBA image for this camera and material. */
+  opticalTexture(view: Viewport, material: OpticalMaterial) {
     return this.#fields.get(material)?.get(view.id)?.colorTexture ?? null;
   }
-  /** Draws opaque color, then packs each textured volume's two optical maps. */
+  /** Packs material optical maps before capturing the opaque background. */
   prepare(
     items: RenderItem[],
     views: readonly Viewport[],
@@ -83,7 +83,7 @@ export class TransmissionCapture {
     const needsColor = items.some(isTransmissive);
     const captureFormat =
       format === undefined || format === "rgba8" ? "rgba8" : "rgba16float";
-    const volumes = new Map<VolumeMaterial, RenderItem[]>();
+    const volumes = new Map<OpticalMaterial, RenderItem[]>();
     for (const item of items)
       if (
         item.kind === "standard" &&
