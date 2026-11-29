@@ -74,6 +74,8 @@ const SLOTS: readonly SlotName[] = [
   "clearcoatNormal",
   "sceneColor",
   "transmission",
+  "sheenColor",
+  "sheenRoughness",
 ];
 
 /** The texture sources of one standard draw; `null` is an absent slot. */
@@ -86,6 +88,8 @@ export interface SurfaceSources {
   readonly specularIntensity?: WgpuCacheableTexture | null;
   /** RGB dielectric tint. */
   readonly specularColor?: WgpuCacheableTexture | null;
+  readonly sheenColor?: WgpuCacheableTexture | null;
+  readonly sheenRoughness?: WgpuCacheableTexture | null;
   readonly sceneColor?: WgpuCacheableTexture | null;
   readonly transmission?: WgpuCacheableTexture | null;
   readonly clearcoat?: WgpuCacheableTexture | null;
@@ -200,6 +204,8 @@ export class WgpuSurfaceGroupCache {
           resource: views[3],
         },
         ...[0, 1].flatMap((i) => [
+          { binding: 19 + i, resource: views[11 + i] },
+          { binding: 21 + i, resource: this.#slotSamplers[11 + i] ?? sampler },
           { binding: 15 + i, resource: views[9 + i] },
           { binding: 17 + i, resource: this.#slotSamplers[9 + i] ?? sampler },
         ]),

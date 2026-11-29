@@ -22,7 +22,7 @@ _Corrected 2026-09-19 (dogfood cycle 9): this section listed only `UnlitMaterial
 
 ## Staged / not yet implemented
 
-- `PhysicalMaterial` and §59's physical extensions (transmission, sheen). `ShaderMaterial` is permanently unshipped (spec rev 1.11).
+- The separate `PhysicalMaterial` class. `ShaderMaterial` is permanently unshipped (spec rev 1.11).
 - §55 texture frame regions — sprites currently map whole textures; the paints/fills/strokes model of §58.
 
 Unit tests are colocated in `tests/` per §92.
@@ -46,3 +46,5 @@ from `KHR_materials_clearcoat`.
 Set `transmission` between zero and one on a dielectric standard material. Each camera captures its opaque geometry and background for refraction. The red channel of `transmissionMap` scales the factor and supports per-slot UV transforms. `thickness` controls the refraction path in local scene units and defaults to zero for a thin sheet. The surface IOR bends the ray, roughness blurs the image, and base color tints it.
 
 The camera capture excludes blended and transmissive geometry. Rays reaching the edge sample the nearest capture texel. glTF import and GLB export support `KHR_materials_transmission`. Optical thickness is a native parameter.
+
+`StandardMaterial.sheenColor` takes linear RGB in [0,1]. Black disables the sheen layer. `sheenRoughness` sets its width. WebGL and WebGPU evaluate the Charlie distribution under directional and punctual lights and integrate a fitted sheen response under cube environment lighting. The glTF `KHR_materials_sheen` color map contributes sRGB-decoded RGB and the roughness map contributes linear alpha. Each map supports its own UV set and transform.

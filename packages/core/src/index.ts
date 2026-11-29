@@ -1,3 +1,4 @@
+export { encodeFloat16, decodeFloat16 } from "./float16.js";
 export const PACKAGE_NAME = "@fourjs/core";
 
 export { DEFAULT_GRAVITY_Y } from "./conventions.js";
