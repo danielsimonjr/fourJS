@@ -1,9 +1,6 @@
 import { Matrix4 } from "./matrix4.js";
-import { Quaternion } from "./quaternion.js";
+import { Quaternion, type EulerOrder } from "./quaternion.js";
 import type { Vector3 } from "./vector3.js";
-
-/** Intrinsic order of the three rotation axes. */
-export type EulerOrder = "XYZ" | "YXZ" | "ZXY" | "ZYX" | "YZX" | "XZY";
 
 const axes = {
   XYZ: [0, 1, 2, 1],
