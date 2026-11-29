@@ -34,3 +34,5 @@ coordinate guides. The grids lie in the XZ plane and accept linear RGB colors.
 geometry, node names, local transforms, shared meshes and morph weights, use
 `exportMeshSceneGlb(root)` from `fourJS`. This geometry export uses the glTF
 default material. Pass `{ materials: true }` to include untextured standard-material color, opacity, metallic and roughness factors, emission and IOR.
+
+GLB hierarchy export supports skinned mesh nodes. Each skin retains joint order, inverse bind matrices and the mesh's bind-pose joint and weight streams. Multiple mesh nodes may share one palette.
