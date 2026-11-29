@@ -42,5 +42,10 @@ export function registerGpuReadbackTest(): void {
     );
     expect(resultBytes.snapshot).toEqual(expected);
     expect(resultBytes.sampled).toEqual(expected);
+    const cutoff = await page.evaluate(b => window.fourAlphaCutoffProbe!(b as "webgl" | "webgpu"),backend);
+    expect(cutoff.masked).toEqual([[0,0,255,255],[255,0,0,255]]);
+    expect(cutoff.zero).toEqual([[255,0,0,255],[255,0,0,255]]);
+    expect(cutoff.disabled[0][3]).toBeCloseTo(32,0);
+    expect(cutoff.disabled[1][3]).toBeCloseTo(128,0);
   });
 }

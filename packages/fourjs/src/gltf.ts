@@ -353,6 +353,7 @@ export function instantiateGltf(asset: GltfAsset): GltfInstance {
         roughness: record.roughness,
         emissive: record.emissive,
         transparent: record.transparent,
+        alphaCutoff: record.alphaCutoff,
         map:
           record.baseColorTexture === null
             ? null

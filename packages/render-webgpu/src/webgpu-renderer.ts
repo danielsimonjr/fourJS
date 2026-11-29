@@ -4427,6 +4427,11 @@ export class WebgpuRenderer implements Renderer {
   #writeSurface(block: number, material: StandardMaterialLike): void {
     const staging = this.#uniformStaging;
     const base = block * UNIFORM_STRIDE_FLOATS;
+    // Standard's final two normal-column padding words hold cutoff and enable.
+    // Column zero remains the independent one-target morph weight.
+    const normal = base + DRAW_NORMAL_OFFSET / 4;
+    staging[normal + 7] = material.alphaCutoff ?? 0;
+    staging[normal + 11] = material.alphaCutoff == null ? 0 : 1;
     const emissiveBase = base + STANDARD_EMISSIVE_OFFSET / 4;
     const emissive = material.emissive;
     staging[emissiveBase] = emissive[0];

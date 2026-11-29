@@ -39,6 +39,7 @@
  * re-walking the scene.
  */
 
+import {CUTOUT_VERTEX_INPUT, CUTOUT_FRAGMENT, GlCutoutUniforms} from "./gl-cutout.js";
 import type { Disposable } from "@fourjs/core";
 import type { Matrix4 } from "@fourjs/math";
 
@@ -66,11 +67,13 @@ import { setShadowPipelineFactory } from "./gl-shadow-registry.js";
  */
 const SHADOW_VERTEX_SHADER_SOURCE = `#version 300 es
 layout(location = 0) in vec3 position;
+${CUTOUT_VERTEX_INPUT}
 
 uniform mat4 shadowViewProjection;
 uniform mat4 model;
 
 void main() {
+  maskUv = uv;
   gl_Position = shadowViewProjection * model * vec4(position, 1.0);
 }
 `;
@@ -88,9 +91,11 @@ void main() {
 const SHADOW_FRAGMENT_SHADER_SOURCE = `#version 300 es
 precision highp float;
 
+${CUTOUT_FRAGMENT}
 out vec4 fragColor;
 
 void main() {
+  applyCutout();
   fragColor = vec4(1.0);
 }
 `;
@@ -112,6 +117,7 @@ void main() {
  * exactly as it handles the skinned pair.
  */
 export class ShadowProgram implements Disposable {
+  readonly cutout: GlCutoutUniforms;
   readonly #gl: WebglContext;
 
   readonly #program: GlProgramHandle;
@@ -128,6 +134,7 @@ export class ShadowProgram implements Disposable {
     viewProjectionLocation: GlUniformLocation,
     modelLocation: GlUniformLocation,
   ) {
+    this.cutout = new GlCutoutUniforms(gl,program,"shadow");
     this.#gl = gl;
     this.#program = program;
     this.#viewProjectionLocation = viewProjectionLocation;
