@@ -66,8 +66,7 @@
  * `KHR_materials_ior`, and `KHR_materials_emissive_strength`,
  * sparse accessors, more than four morph targets (`primitive.targets.length`
  * or `meshes.weights`/`nodes.weights` outside 1..4, a target `TANGENT`
- * stream), `MASK` alpha (no cutoff in the material tier), strip/fan
- * primitive modes, `TEXCOORD_1`-indexed texture slots,
+ * stream), `MASK` alpha (no cutoff in the material tier), `TEXCOORD_1`-indexed texture slots,
  * accessors without a buffer view (except Draco-backed ones), and non-base64
  * `data:` URIs.
  *
@@ -208,7 +207,7 @@ const TYPE_COMPONENTS: Readonly<Record<string, number>> = {
 
 /**
  * How a primitive's vertices assemble — the three list modes the geometry layer
- * draws (§53). The strip, loop, and fan modes are refused by name.
+ * draws (§53). Strips, loops and fans are assembled as indexed native line or triangle lists.
  */
 export type GltfPrimitiveMode = "triangles" | "lines" | "points";
 
@@ -989,6 +988,8 @@ type NormalizedPolicy = "none" | "unsigned" | "all";
  * options, so helper signatures stay legible.
  */
 interface ParseContext {
+  /** Remaining bytes for indices generated from strip, loop and fan primitives. */
+  remainingAssemblyBytes: number;
   readonly url: string;
   readonly views: readonly ViewRecord[];
   readonly accessors: readonly AccessorRecord[];
@@ -1653,6 +1654,7 @@ async function parseGltf(
   }
 
   const context: ParseContext = {
+    remainingAssemblyBytes: options.maximumBytes,
     url,
     views: [],
     accessors: [],
@@ -2904,6 +2906,13 @@ function decodeDraco(
     return undefined;
   }
   const at = `${where}.extensions.${DRACO_EXTENSION}`;
+  if ([2, 3, 5, 6].includes(record["mode"] as number)) {
+    refuse(
+      url,
+      at,
+      "The native Draco decoder produces primitive lists and cannot reconstruct a compressed strip, loop or fan.",
+    );
+  }
   const body = asObject(extension, url, at);
   const view = requiredIndex(
     body["bufferView"],
@@ -2984,6 +2993,48 @@ function decodeDraco(
   return streams;
 }
 
+/** Converts a primitive's draw order without duplicating any vertex or morph attributes. */
+function assembleIndices(
+  context: ParseContext,
+  mode: 2 | 3 | 5 | 6,
+  source: Uint16Array | Uint32Array | undefined,
+  vertexCount: number,
+  where: string,
+): Uint16Array | Uint32Array {
+  const count = source?.length ?? vertexCount;
+  const lines = mode === 2 || mode === 3;
+  if (count < (lines ? 2 : 3))
+    refuse(context.url, where, "Too few entries for the primitive mode.");
+  const outputCount = lines
+    ? 2 * (mode === 2 ? count : count - 1)
+    : 3 * (count - 2);
+  const Index = vertexCount <= 65536 ? Uint16Array : Uint32Array;
+  const bytes = outputCount * Index.BYTES_PER_ELEMENT;
+  if (bytes > context.remainingAssemblyBytes)
+    refuse(
+      context.url,
+      where,
+      "Expanded primitive indices exceed the document assembly byte budget.",
+    );
+  context.remainingAssemblyBytes -= bytes;
+  const output = new Index(outputCount);
+  const at = (index: number): number => (source ? source[index] : index);
+  if (lines) {
+    for (let i = 0; i < outputCount / 2; i++) {
+      output[2 * i] = at(i);
+      output[2 * i + 1] = at((i + 1) % count);
+    }
+  } else {
+    for (let i = 0; i < count - 2; i++) {
+      const odd = mode === 5 && (i & 1) !== 0;
+      output[3 * i] = at(mode === 6 ? 0 : odd ? i + 1 : i);
+      output[3 * i + 1] = at(odd ? i : i + 1);
+      output[3 * i + 2] = at(i + 2);
+    }
+  }
+  return output;
+}
+
 /** Parses one mesh primitive into the geometry layer's layout (§53, §96). */
 function parsePrimitive(
   context: ParseContext,
@@ -2994,18 +3045,18 @@ function parsePrimitive(
   const { url } = context;
   const modeValue = record["mode"] ?? 4;
   let mode: GltfPrimitiveMode;
-  if (modeValue === 4) {
+  if (modeValue === 4 || modeValue === 5 || modeValue === 6) {
     mode = "triangles";
   } else if (modeValue === 0) {
     mode = "points";
-  } else if (modeValue === 1) {
+  } else if (modeValue === 1 || modeValue === 2 || modeValue === 3) {
     mode = "lines";
   } else {
     const label = typeof modeValue === "number" ? String(modeValue) : "?";
     refuse(
       url,
       `${where}.mode`,
-      `primitive mode ${label} is refused by name — the geometry layer draws points (0), lines (1), and triangles (4).`,
+      `primitive mode ${label} is refused by name — expected a glTF mode from 0 through 6.`,
       { found: modeValue },
     );
   }
@@ -3182,6 +3233,9 @@ function parsePrimitive(
       "a Draco primitive with indices needs primitive.indices.",
     );
   }
+
+  if (modeValue === 2 || modeValue === 3 || modeValue === 5 || modeValue === 6)
+    indices = assembleIndices(context, modeValue, indices, vertexCount, where);
 
   const primitiveSize = mode === "points" ? 1 : mode === "triangles" ? 3 : 2;
   const drawCount = indices === undefined ? vertexCount : indices.length;

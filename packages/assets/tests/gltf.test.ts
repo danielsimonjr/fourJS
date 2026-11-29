@@ -1318,6 +1318,67 @@ describe("mesh primitives", () => {
     );
   });
 
+  it("assembles indexed and sequential loops, strips and fans, preserving winding", async () => {
+    for (const [mode, expected] of [
+      [2, [3, 1, 1, 2, 2, 0, 0, 3]],
+      [3, [3, 1, 1, 2, 2, 0]],
+      [5, [3, 1, 2, 2, 1, 0]],
+      [6, [3, 1, 2, 3, 2, 0]],
+    ] as const) {
+      for (const indexed of [true, false]) {
+        const vertices = new Float32Array(12);
+        const order = new Uint16Array([3, 1, 2, 0]);
+        const { bytes } = pack(vertices, order);
+        const document = corrupt(triangleDocument(), (c) => {
+          c["buffers"] = [
+            { byteLength: bytes.byteLength, uri: dataUri(bytes) },
+          ];
+          c["bufferViews"] = [
+            { buffer: 0, byteLength: 48 },
+            { buffer: 0, byteOffset: 48, byteLength: 8 },
+          ];
+          c["accessors"] = [
+            { bufferView: 0, componentType: 5126, count: 4, type: "VEC3" },
+            { bufferView: 1, componentType: 5123, count: 4, type: "SCALAR" },
+          ];
+          c["meshes"] = [
+            {
+              primitives: [
+                {
+                  attributes: { POSITION: 0 },
+                  ...(indexed ? { indices: 1 } : {}),
+                  mode,
+                },
+              ],
+            },
+          ];
+        });
+        const asset = await load(document);
+        const result = asset.meshes[0].primitives[0];
+        expect(result.mode).toBe(mode < 4 ? "lines" : "triangles");
+        expect(Array.from(result.indices!)).toEqual(
+          indexed ? expected : expected.map((v) => order.indexOf(v)),
+        );
+        expect(result.positions).toHaveLength(12);
+        asset.dispose();
+      }
+    }
+  });
+
+  it("bounds cumulative strip expansion before allocating a new index stream", async () => {
+    const document = corrupt(triangleDocument(), (c) => {
+      const mesh = (
+        c["meshes"] as { primitives: Record<string, unknown>[] }[]
+      )[0];
+      const primitive = { ...mesh.primitives[0], mode: 2 };
+      mesh.primitives = Array.from({ length: 100 }, () => primitive);
+    });
+    await expectRefusal(
+      load(document, { maximumBytes: 512 }),
+      /assembly byte budget/,
+    );
+  });
+
   it("refuses an unsupported primitive mode by name", async () => {
     await expectRefusal(
       load(
