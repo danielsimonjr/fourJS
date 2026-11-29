@@ -116,7 +116,12 @@
  */
 
 import { FourError } from "@fourjs/core";
-import { Matrix4, Vector3, rayBoxParameter, type DepthRange } from "@fourjs/math";
+import {
+  Matrix4,
+  Vector3,
+  rayBoxParameter,
+  type DepthRange,
+} from "@fourjs/math";
 import {
   isLODVisible,
   resolveWorldTransform,
