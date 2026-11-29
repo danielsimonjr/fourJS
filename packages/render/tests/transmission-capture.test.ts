@@ -48,7 +48,7 @@ describe("camera transmission captures", () => {
     expect(targets[2].width).toBe(40);
     expect(targets[1].disposed).toBe(true);
     expect(captures.texture(b)).toBeNull();
-    captures.prepare(frame, [a], 40, 60, "rgba16float", false, draw);
+    captures.prepare(frame, [a], 40, 60, "rgba32float", false, draw);
     expect(targets[0].disposed).toBe(true);
     expect(targets[3].format).toBe("rgba16float");
     captures.prepare([opaque], [a], 40, 60, "rgba8", false, draw);

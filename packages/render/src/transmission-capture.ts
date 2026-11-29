@@ -39,6 +39,8 @@ export class TransmissionCapture {
       this.dispose();
       return false;
     }
+    // Four-channel half floats can be filtered on both GPU backends.
+    const captureFormat = format === "rgba32float" ? "rgba16float" : format;
     const opaque = items.filter(
       (item) => !item.transparent && !isTransmissive(item),
     );
@@ -49,9 +51,18 @@ export class TransmissionCapture {
       if (w <= 0 || h <= 0) continue;
       live.add(view.id);
       let target = this.#targets.get(view.id);
-      if (!target || target.format !== format || target.stencil !== stencil) {
+      if (
+        !target ||
+        target.format !== captureFormat ||
+        target.stencil !== stencil
+      ) {
         target?.dispose();
-        target = new RenderTarget({ width: w, height: h, format, stencil });
+        target = new RenderTarget({
+          width: w,
+          height: h,
+          format: captureFormat,
+          stencil,
+        });
         this.#targets.set(view.id, target);
       } else if (target.width !== w || target.height !== h) target.resize(w, h);
       draw(
