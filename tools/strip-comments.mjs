@@ -90,9 +90,13 @@ export function blankedComments(text) {
 }
 
 /**
- * @param {string} text
+ * Replaces the comment bodies of `text` with spaces, and optionally the string
+ * and template bodies too. Each character keeps its offset and each newline
+ * stays, so a position in the result is a position in `text`.
+ *
+ * @param {string} text Source or emitted code.
  * @param {boolean} blankStrings Whether string and template bodies are blanked too.
- * @returns {string}
+ * @returns {string} Same length as `text`.
  */
 function scanBlanking(text, blankStrings) {
   const out = Array.from(text);

@@ -385,7 +385,16 @@ function listWork(scene, view, items, viewItems, frustum, viewProjection) {
   return visible.length;
 }
 
-/** @returns {Record<string, any>} the summary keys are built by `summaryFields` */
+/**
+ * Runs `iteration` for the warm-up and the measured passes and returns one
+ * timing record: the mean of the warm-up passes, the statistics of the measured
+ * passes from `summaryFields`, and the full measured summary.
+ *
+ * @param {() => void} iteration the work of one pass
+ * @param {number} warmupIterations passes that the record counts as warm-up only
+ * @param {number} measuredIterations passes that the statistics cover
+ * @returns {Record<string, any>} the record; the summary keys are built by `summaryFields`
+ */
 function runTimed(iteration, warmupIterations, measuredIterations) {
   const { warmup, measured } = measure(iteration, {
     warmupIterations,

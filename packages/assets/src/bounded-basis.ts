@@ -53,6 +53,11 @@ const PREFERENCE: readonly BasisTextureFormat[] = [
 
 const MAX_OUTPUT_LEVELS = 16;
 
+/**
+ * Construction options of the bounded Basis Universal transcoder. The Wasm
+ * binary is pinned by the application. The two ceilings bound memory use for
+ * untrusted input.
+ */
 export interface BoundedBasisTranscoderOptions {
   /** Application-pinned Basis transcoder Wasm exposing the raw ABI. */
   readonly wasmBinary: Uint8Array;
@@ -62,6 +67,10 @@ export interface BoundedBasisTranscoderOptions {
   readonly maximumDecodedBytes?: number;
 }
 
+/**
+ * Per-call options of a {@link BasisTranscoder}. The transcoder picks the
+ * output format from the device support list.
+ */
 export interface BasisTranscodeRequest {
   /**
    * Compressed formats the device supports (e.g. the renderer's
@@ -91,6 +100,11 @@ export interface BasisTextureSource {
   readonly mipmaps?: boolean;
 }
 
+/**
+ * Transcodes one KTX2 file with a Basis Universal payload into texture levels.
+ * Throws `FourError` `UNTRUSTED_INPUT_REJECTED` when the file is malformed or
+ * exceeds a ceiling.
+ */
 export type BasisTranscoder = (
   ktx2: ArrayBuffer,
   request?: BasisTranscodeRequest,

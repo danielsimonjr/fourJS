@@ -135,6 +135,13 @@ const cameraForward = new Vector3();
 const cameraPosition = new Vector3();
 const toGrabPoint = new Vector3();
 
+/**
+ * Turns pointer drags on nodes into world-space deltas (§72, §120). The class
+ * never writes a transform: it passes each delta to the `onDrag` callback, so
+ * the system that owns the node decides what a drag means (§42). Call {@link
+ * DragManager.makeDraggable} for each node. Call `dispose` to remove every
+ * subscription.
+ */
 export class DragManager {
   readonly #pointerInput: PointerInput;
   readonly #camera: Camera | undefined;

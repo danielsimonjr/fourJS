@@ -16,6 +16,11 @@ import {
   type ShapeQuery,
   type ShapedRun,
 } from "../shaping.js";
+/**
+ * Options of {@link HarfBuzzShapingEngine}. `wasm` is the HarfBuzz module,
+ * which the application loads. `maximumFontBytes` limits the size of one font
+ * file.
+ */
 export interface HarfBuzzShapingEngineOptions {
   readonly wasm: BufferSource | WebAssembly.Module;
   readonly maximumFontBytes?: number;

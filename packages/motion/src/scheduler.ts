@@ -74,6 +74,12 @@ export interface SchedulerOptions {
   onRender?: SchedulerCallback;
 }
 
+/**
+ * The fixed-step frame loop (§10). The host calls {@link Scheduler.step} with
+ * the elapsed real time of each frame. The scheduler runs the fixed steps, then
+ * `onUpdate`, then `onRender`. It owns no simulation state. The module header
+ * states the algorithm and the pause rule.
+ */
 export class Scheduler {
   /**
    * Fixed-step callback (§10 `fixedUpdate`). Assignable after construction so

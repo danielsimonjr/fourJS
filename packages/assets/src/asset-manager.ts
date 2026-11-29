@@ -526,6 +526,10 @@ export interface AssetLoadContext {
   readonly signal?: unknown;
 }
 
+/**
+ * The second argument of {@link FetchLike}. A manager that has an abort handle
+ * passes it with the handle signal. A manager without one passes no `init`.
+ */
 export interface FetchInit<TSignal> {
   /** The transport's cancellation signal, when the manager has one to give. */
   readonly signal?: TSignal;

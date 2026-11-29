@@ -76,6 +76,8 @@ import {
 } from "./key-events.js";
 import { buildPropagationPath } from "./propagation.js";
 
+import { DEV, FourError } from "@fourjs/core";
+
 /**
  * The platform key event this module reads — the seven fields out of the DOM's
  * `KeyboardEvent` that a scene key event is built from, plus the optional
@@ -90,8 +92,6 @@ import { buildPropagationPath } from "./propagation.js";
  * side of the normalization: the whole point is that the DOM's own event
  * satisfies the interface without a wrapper.
  */
-import { DEV, FourError } from "@fourjs/core";
-
 export interface SurfaceKeyEvent extends KeyDefaultSuppressor {
   /** The character or named key produced — `"a"`, `"Enter"`, `" "`. */
   readonly key: string;
@@ -144,6 +144,12 @@ export interface KeyboardInputOptions {
   focusTarget: () => Node | null;
 }
 
+/**
+ * The keyboard event source (§72). It listens on a {@link KeySurface}, builds a
+ * scene key event for each platform event and dispatches it to the node that
+ * `focusTarget` returns. For polled key state, use {@link KeyboardState}. Call
+ * `dispose` to remove the listeners.
+ */
 export class KeyboardInput {
   readonly #surface: KeySurface;
   readonly #focusTarget: () => Node | null;

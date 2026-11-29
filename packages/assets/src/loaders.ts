@@ -58,6 +58,7 @@ import {
 /** Loads a response body as UTF-8 text (§76: JSON/SVG/shader sources). */
 export const textLoader: AssetLoader<string> = {
   name: "text",
+  /** Returns the body of `response` as text. */
   load(response: FetchResponse): Promise<string> {
     return response.text();
   },
@@ -73,6 +74,10 @@ export const textLoader: AssetLoader<string> = {
  */
 export const jsonLoader: AssetLoader<unknown> = {
   name: "json",
+  /**
+   * Returns the body of `response` as parsed JSON. The result is `unknown`,
+   * because nothing has validated the bytes.
+   */
   load(response: FetchResponse): Promise<unknown> {
     return response.json();
   },
@@ -84,6 +89,7 @@ export const jsonLoader: AssetLoader<unknown> = {
  */
 export const binaryLoader: AssetLoader<ArrayBuffer> = {
   name: "binary",
+  /** Returns the body of `response` as an `ArrayBuffer`. */
   load(response: FetchResponse): Promise<ArrayBuffer> {
     return response.arrayBuffer();
   },

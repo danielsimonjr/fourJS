@@ -20,16 +20,29 @@ export const KTX2_HEADER_BYTES = 80;
 /** Most mip levels a 2^31 extent can have; also the parser's hard cap. */
 const MAX_LEVELS = 32;
 
+/**
+ * The supercompression scheme of a KTX2 file. `none` means that the level data
+ * is stored as is.
+ */
 export type Ktx2Supercompression = "none" | "basislz" | "zstd" | "zlib";
 /** Basis Universal codec named by the DFD colour model. */
 export type Ktx2BasisCodec = "etc1s" | "uastc";
 
+/**
+ * The location of one mip level in a KTX2 file. `byteOffset` counts from the
+ * start of the file.
+ */
 export interface Ktx2Level {
   readonly byteOffset: number;
   readonly byteLength: number;
   readonly uncompressedByteLength: number;
 }
 
+/**
+ * The fields of the KTX2 Data Format Descriptor that this package reads. The
+ * values are the raw numbers of the file; `basis` gives the Basis Universal
+ * codec when the color model names one.
+ */
 export interface Ktx2Dfd {
   readonly colorModel: number;
   readonly colorPrimaries: number;
@@ -39,6 +52,10 @@ export interface Ktx2Dfd {
   readonly basis: Ktx2BasisCodec | undefined;
 }
 
+/**
+ * The header fields of a KTX2 file, as {@link parseKtx2} read them. The values
+ * come from untrusted input and have passed the bounds checks.
+ */
 export interface Ktx2Info {
   readonly vkFormat: number;
   readonly typeSize: number;
@@ -65,6 +82,7 @@ export interface Ktx2Info {
   readonly globalDataLength: number;
 }
 
+/** Options of {@link parseKtx2}. */
 export interface Ktx2ParseOptions {
   /** Ceiling on the sum of level byte lengths + file size. Default 128 MiB. */
   readonly maximumWorkingBytes?: number;

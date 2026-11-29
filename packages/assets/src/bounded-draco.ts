@@ -52,6 +52,10 @@ export const DRACO_COMPONENT_CODES = Object.freeze({
   uint32: 3,
 });
 
+/**
+ * Construction options of the bounded Draco decoder. The Wasm binary is pinned
+ * by the application. The two ceilings bound memory use for untrusted input.
+ */
 export interface BoundedDracoDecoderOptions {
   /** Application-pinned Draco decoder Wasm exposing the raw ABI. */
   readonly wasmBinary: Uint8Array;

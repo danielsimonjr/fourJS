@@ -6,6 +6,12 @@ import { DEV, devWarnOnce } from "@fourjs/core";
 
 export const DEFAULT_PER_FRAME_ALLOCATION_THRESHOLD = 0;
 
+/**
+ * Warns that a disposed resource is still in use (§83). `kind` names the
+ * resource type and `resourceId` names the resource.
+ * Returns `true` when this call wrote the warning. Returns `false` in a
+ * production build or when the same warning was written before.
+ */
 export function warnDisposedResourceInUse(
   resourceId: string,
   kind: string,
@@ -19,6 +25,13 @@ export function warnDisposedResourceInUse(
   );
 }
 
+/**
+ * Warns that a node left the scene graph with event listeners still attached
+ * (§83). The warning names `nodeId` and the `listenerCount`. Nothing is written
+ * when `listenerCount` is 0.
+ * Returns `true` when this call wrote the warning. Returns `false` in a
+ * production build or when the same warning was written before.
+ */
 export function warnDetachedNodeListeners(
   nodeId: string,
   listenerCount: number,
@@ -34,6 +47,13 @@ export function warnDetachedNodeListeners(
   );
 }
 
+/**
+ * Warns that code used a physics handle after its body left the world (§83).
+ * `handleKind` names the handle type. `detail` tells the author which handle it
+ * was.
+ * Returns `true` when this call wrote the warning. Returns `false` in a
+ * production build or when the same warning was written before.
+ */
 export function warnStalePhysicsHandle(
   handleKind: string,
   detail: string,
@@ -47,6 +67,13 @@ export function warnStalePhysicsHandle(
   );
 }
 
+/**
+ * Warns when more than `threshold` math objects were constructed in one frame
+ * (§83, §7b). `allocationDelta` is the count for the frame. `label` names the
+ * frame or phase in the message.
+ * Returns `true` when this call wrote the warning. Returns `false` in a
+ * production build or when the same warning was written before.
+ */
 export function warnPerFrameAllocations(
   allocationDelta: number,
   label = "frame",
@@ -63,12 +90,22 @@ export function warnPerFrameAllocations(
   );
 }
 
+/**
+ * Starts a per-frame allocation check. Returns the current value of
+ * `constructionCount`. Pass this baseline to {@link endFrameAllocationCheck}.
+ */
 export function beginFrameAllocationCheck(
   constructionCount: () => number,
 ): number {
   return constructionCount();
 }
 
+/**
+ * Ends a per-frame allocation check. Returns the number of objects that were
+ * constructed since `baseline`, or 0 in a production build. Calls {@link
+ * warnPerFrameAllocations} with that number. `options.label` and
+ * `options.threshold` override the defaults.
+ */
 export function endFrameAllocationCheck(
   baseline: number,
   constructionCount: () => number,
