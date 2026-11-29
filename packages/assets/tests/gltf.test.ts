@@ -1266,6 +1266,19 @@ describe("mesh primitives", () => {
     expect(asset.meshes[0].primitives[0].mode).toBe("lines");
   });
 
+  it("loads indexed POINTS without changing their draw order", async () => {
+    const fixture = corrupt(triangleDocument(), (c) => {
+      const meshes = c["meshes"] as { primitives: { mode?: number }[] }[];
+      meshes[0].primitives[0].mode = 0;
+    });
+    const asset = await load(fixture);
+    const primitive = asset.meshes[0].primitives[0];
+    expect(primitive.mode).toBe("points");
+    expect(Array.from(primitive.indices ?? [])).toEqual(
+      Array.from(TRI_INDICES),
+    );
+  });
+
   it("refuses an unsupported primitive mode by name", async () => {
     await expectRefusal(
       load(
@@ -1273,10 +1286,10 @@ describe("mesh primitives", () => {
           const meshes = c["meshes"] as {
             primitives: { mode?: number }[];
           }[];
-          meshes[0].primitives[0].mode = 0;
+          meshes[0].primitives[0].mode = 7;
         }),
       ),
-      /primitive mode 0 is refused/,
+      /primitive mode 7 is refused/,
     );
   });
 

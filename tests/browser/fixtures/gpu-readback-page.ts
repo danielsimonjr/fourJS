@@ -1,4 +1,5 @@
 import {probeAlphaCutoff} from "./alpha-cutoff-page.js";
+import { probePointLists } from "./point-list-page.js";
 import { planeGeometry } from "@fourjs/geometry";
 import { UnlitMaterial } from "@fourjs/materials";
 import {
@@ -20,12 +21,14 @@ import {
 declare global {
   interface Window {
     fourAlphaCutoffProbe?: typeof probeAlphaCutoff;
+    fourPointListProbe?: typeof probePointLists;
     fourReadbackProbe?: (
       backend: "webgl" | "webgpu",
     ) => Promise<{ snapshot: number[]; sampled: number[] }>;
   }
 }
 window.fourAlphaCutoffProbe = probeAlphaCutoff;
+window.fourPointListProbe = probePointLists;
 window.fourReadbackProbe = async (backend) => {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 16;

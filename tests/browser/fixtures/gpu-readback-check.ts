@@ -3,9 +3,7 @@ import { expect, test } from "@playwright/test";
 import { build } from "vite";
 
 export function registerGpuReadbackTest(): void {
-  test("RFC 0009 refresh then CanvasTexture upload preserves target pixels", async ({
-    page,
-  }, info) => {
+  test.beforeEach(async ({ page }) => {
     const result = await build({
       logLevel: "error",
       build: {
@@ -32,6 +30,29 @@ export function registerGpuReadbackTest(): void {
     await page.waitForSelector("body[data-readback-ready='1']", {
       state: "attached",
     });
+  });
+
+  test("one-pixel indexed points draw and pick only their vertices", async ({
+    page,
+  }, info) => {
+    const backend = info.project.name === "webgpu" ? "webgpu" : "webgl";
+    const result = await page.evaluate(
+      (b) => window.fourPointListProbe!(b as "webgl" | "webgpu"),
+      backend,
+    );
+    expect(result).toEqual({
+      lit: 3,
+      drawCalls: 1,
+      instances: 1,
+      triangles: 0,
+      hit: true,
+      empty: true,
+    });
+  });
+
+  test("RFC 0009 refresh then CanvasTexture upload preserves target pixels", async ({
+    page,
+  }, info) => {
     const backend = info.project.name === "webgpu" ? "webgpu" : "webgl";
     const resultBytes = await page.evaluate(
       async (b) => window.fourReadbackProbe!(b as "webgl" | "webgpu"),
