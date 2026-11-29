@@ -423,6 +423,7 @@ export class StandardProgram implements Disposable {
   readonly #occlusionMapLocation: GlUniformLocation;
   readonly #useOcclusionMapLocation: GlUniformLocation;
   readonly #normalScaleLocation: GlUniformLocation;
+  #lastDielectricReflectance = 0.04;
   readonly #dielectricReflectanceLocation: GlUniformLocation;
   readonly #occlusionStrengthLocation: GlUniformLocation;
   #normalScale = 1;
@@ -655,10 +656,13 @@ export class StandardProgram implements Disposable {
     emissive: readonly [number, number, number],
     dielectricReflectance = 0.04,
   ): void {
-    this.#gl.uniform1f(
-      this.#dielectricReflectanceLocation,
-      dielectricReflectance - 0.04,
-    );
+    if (dielectricReflectance !== this.#lastDielectricReflectance) {
+      this.#gl.uniform1f(
+        this.#dielectricReflectanceLocation,
+        dielectricReflectance - 0.04,
+      );
+      this.#lastDielectricReflectance = dielectricReflectance;
+    }
     this.#gl.uniform1f(this.#metalnessLocation, metalness);
     this.#gl.uniform1f(this.#roughnessLocation, roughness);
     vec3Scratch[0] = emissive[0];
