@@ -34,3 +34,7 @@ millimeters. Use `setFocalLength(mm)` to refresh the lens. Both perspective
 and orthographic cameras support `zoom`, `getCameraViewBounds(camera, distance, min, max)`
 and `getCameraViewSize(camera, distance)`, including tiled projections. Refresh the projection
 after directly editing lens fields.
+
+## Planar reflection captures
+
+Call `reflection.update(sourceCamera, worldPlane)` on a `PlanarReflectionCamera` before rendering it into a target. On a true result, draw the scene with the mirror surface excluded. The camera mirrors the eye and clips geometry across the plane for both GPU depth conventions. The projection preserves tiled or asymmetric source lenses. A false result leaves the last usable capture camera in place.
