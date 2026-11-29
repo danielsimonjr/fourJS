@@ -1062,10 +1062,8 @@ function asContext(value: unknown): ParticleGlContext | null {
  *   `getExtension("EXT_disjoint_timer_query_webgl2")` on first read of
  *   the field, the same law `maxAnisotropy` follows, so `initialize`
  *   and any test that never reads it issue the identical transcript.
- * - `floatRenderTargets` — `render-target.ts`'s `RenderTargetFormat` is the
- *   single-member union `"rgba8"`, and this backend requests no
- *   `EXT_color_buffer_float`; it cannot allocate a float target, whatever the
- *   device could.
+ * - `floatRenderTargets` reports the presence of `EXT_color_buffer_float`,
+ *   the extension required by the RGBA16F colour attachment.
  * - `multisampling` — core WebGL 2 (`renderbufferStorageMultisample`), and
  *   `RendererOptions.antialias` already reaches the context attributes.
  * - `shaderPrecision` — GLSL ES 3.00 *requires* fragment-stage `highp`, which
@@ -1143,6 +1141,7 @@ function readCapabilities(gl: ParticleGlContext): RendererCapabilities {
   const maxTextureSize = gl.getParameter(GL.MAX_TEXTURE_SIZE);
   let maxAnisotropy: number | undefined;
   let timestampQueries: boolean | undefined;
+  let floatTargets: boolean | undefined;
   let compressed: readonly string[] | undefined;
   return Object.freeze({
     backend: "webgl2",
@@ -1152,6 +1151,9 @@ function readCapabilities(gl: ParticleGlContext): RendererCapabilities {
       ? { floatTextures: false, maximumTextureSkinningJoints: 0 }
       : {}),
     // R-30c: lazy extension probe, so `initialize` issues the same transcript.
+    get floatRenderTargets(): boolean {
+      return (floatTargets ??= !!gl.getExtension?.("EXT_color_buffer_float"));
+    },
     get textureFormats(): readonly string[] {
       compressed ??= Object.freeze(queryCompressedFormats(gl));
       return Object.freeze(["rgba8", ...compressed]);
@@ -3831,7 +3833,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
         // §60a's output transform, as the final render-graph pass: the encode
         // happens once, over the composited linear-light frame, and never
         // inside a material's fragment stage (R-15, 2026-08-08).
-        effectProgram.setOutputTransform();
+        effectProgram.setOutputTransform(effect);
       } else {
         effectProgram.setCopy();
       }
@@ -4015,15 +4017,14 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     if (gl === null || renderTargets === null) {
       throw new FourError(
         LIFECYCLE_ERROR_CODE,
-        "WebglRenderer.readPixels() was called before initialize() (§61).",
+        "Initialize the WebGL renderer before readPixels().",
         { context: { method: "readPixels", initialized: false } },
       );
     }
     if (this.#contextLost) {
       throw new FourError(
         "CONTEXT_LOST",
-        "WebglRenderer.readPixels() was called while the context is lost; " +
-          "there is no surface to read (§61, §89).",
+        "WebGL context lost during readPixels().",
         { context: { method: "readPixels" } },
       );
     }
@@ -4031,8 +4032,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     if (record === null) {
       throw new FourError(
         LIFECYCLE_ERROR_CODE,
-        `readPixels() was asked for render target ${target.id}, which is ` +
-          "disposed (§83) or could not be allocated on this context.",
+        `Render target ${target.id} is disposed or could not be allocated.`,
         { context: { target: target.id } },
       );
     }
@@ -4040,19 +4040,22 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     if (readPixels === undefined) {
       throw new FourError(
         "UNSUPPORTED_GPU_FEATURE",
-        "This context does not implement the readPixels entry point; " +
-          "presence is the capability (§62).",
+        "WebGL readPixels is unavailable on this context.",
         { context: { entryPoint: "readPixels" } },
       );
     }
     if (region !== undefined) {
       validateReadbackRegion(region, record.width, record.height);
     }
-    const x = region === undefined ? 0 : region.x;
-    const y = region === undefined ? 0 : region.y;
-    const width = region === undefined ? record.width : region.width;
-    const height = region === undefined ? record.height : region.height;
-    const pixels = new Uint8Array(width * height * 4);
+    const {
+      x = 0,
+      y = 0,
+      width = record.width,
+      height = record.height,
+    } = region ?? {};
+    const floating = target.format === "rgba16float";
+    const Component = floating ? Float32Array : Uint8Array;
+    const pixels = new Component(width * height * 4);
     gl.bindFramebuffer(GL.FRAMEBUFFER, record.framebuffer);
     try {
       readPixels.call(
@@ -4062,7 +4065,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
         width,
         height,
         GL.RGBA,
-        GL.UNSIGNED_BYTE,
+        floating ? GL.FLOAT : GL.UNSIGNED_BYTE,
         pixels,
       );
     } finally {

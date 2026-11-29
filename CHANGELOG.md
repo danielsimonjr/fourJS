@@ -16,6 +16,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 - Standard materials support independent offset, repeat and rotation for each of their five texture slots. glTF imports preserve `KHR_texture_transform` on the first UV set when multiple slots or materials share a texture.
 
+### 2026-11-29 — HDR render targets and tone mapping
+
+- WebGPU and supported WebGL 2 contexts render to half-float RGBA targets. Output passes support exposure, Reinhard and ACES fitted tone mapping before sRGB encoding. Float readback preserves values above one.
+
 ### 2026-11-29 — tiled camera views, projections and swept geometry
 
 - A desktop stereo rig derives two native eye cameras with parallel axes, configurable eye separation and an off-axis convergence plane.
@@ -35,6 +39,7 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 - Added vector component access, interpolation, clamping, rounding, spherical and cylindrical conversions, matrix transforms, and array and buffer attribute transfers.
 - Added Box2 bounds and Line3 segment queries to the public math package.
+- Static meshes can share a local-space triangle hierarchy for nearest-hit input picking.
 - Added forward ray queries for spatial bounds, planes, triangles, points and segments. Transformed rays retain their direction scale, including in the input picker.
 
 ### 2026-11-29 — unlit mesh alpha blending
@@ -80,6 +85,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 ### 2026-11-29 — glTF cubic spline animation
 
 - Load CUBICSPLINE translation, scale, rotation and morph-weight channels as native Hermite tracks. Rotations preserve the authored signs and normalize after sampling. Morph animation accepts normalized integer weights.
+
+### 2026-11-29 — 3D path traversal
+
+- Added quadratic Bézier authoring, closed Catmull–Rom trajectories and distance-based sampling across composite native paths. Tube geometry can sweep an open or closed curve with equally spaced rings and a continuous seam.
 
 ### 2026-11-29 — glTF cameras
 

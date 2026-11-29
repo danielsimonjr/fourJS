@@ -36,6 +36,10 @@ The native `Ray` supports point and segment distance queries and box, sphere, pl
 
 Use the pinned `three@0.187.0` in `packages/math` to inspect the actual reference implementation and inventory. Core modules live under [src](https://github.com/mrdoob/three.js/tree/r187/src), with additional [loaders](https://github.com/mrdoob/three.js/tree/r187/examples/jsm/loaders), [exporters](https://github.com/mrdoob/three.js/tree/r187/examples/jsm/exporters) and [other add-ons](https://github.com/mrdoob/three.js/tree/r187/examples/jsm).
 
+## 2026-11-29 — 3D path traversal
+
+- [x] Verify native quadratic and cubic Bézier, open and closed Catmull–Rom, and composite arc-length traversal against r187. Sweep a tube directly along a native path.
+
 ## 2026-09-12 — §96 image decoder memory
 
 - Implemented `createBoundedPngDecoder`: a pinned PNG Wasm heap capped before
@@ -2820,6 +2824,8 @@ gets read as history and never actioned. None is urgent; none blocks anything.
 - 2026-11-29: Embedded native RGBA8 material textures in GLB scenes and verified decoded image rows, channel roles and UV transforms after reimport.
 
 - 2026-11-29 — Added per-slot texture transforms to standard materials and glTF imports, with rendered atlas-sampling checks.
+
+- 2026-11-29 — Verified HDR scene storage, float readback and output tone mapping on both native GPU backends.
 
 - 2026-11-29: Render and pick native one-pixel point lists on WebGL 2 and WebGPU, including glTF POINTS.
 

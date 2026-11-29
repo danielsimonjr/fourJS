@@ -172,6 +172,7 @@ export {
   PRIORITY_SNAPSHOT,
   SystemRegistry,
 } from "./systems.js";
+export { ArcLengthPath } from "./arc-length-path.js";
 export type {
   BallisticTrajectoryOptions,
   CatmullRomTrajectoryOptions,
@@ -182,6 +183,7 @@ export type {
   LinearTrajectoryOptions,
   ParabolicTrajectoryOptions,
   ParametricTrajectoryOptions,
+  QuadraticBezierTrajectoryOptions,
   Trajectory,
 } from "./trajectories.js";
 export {
