@@ -62,6 +62,7 @@ export interface StandardPipeline {
   ): void;
   /** Selects dielectric strength, tint and authored texture flags. */
   setTransmission?(weight: number, thickness: number, ior: number): void;
+  setSheen?(color: readonly number[], roughness: number): void;
   setSpecular?(
     intensity?: number,
     color?: readonly number[],

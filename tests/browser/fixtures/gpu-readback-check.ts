@@ -55,6 +55,21 @@ export function registerGpuReadbackTest(): void {
     near(r.grazing, [113, 113, 113]);
     near(r.grazingDisabled, [0, 0, 0]);
   });
+  test("sheen responds to grazing light, independently transformed color and alpha maps, and environment lighting", async ({
+    page,
+  }, info) => {
+    const r = await page.evaluate(
+      (b) => window.fourSheenProbe!(b),
+      info.project.name === "webgpu" ? "webgpu" : "webgl",
+    );
+    expect(r.bare).toEqual([0, 0, 0]);
+    expect(r.direct[0]).toBeGreaterThan(10);
+    expect(r.mapped[0]).toBe(0);
+    expect(r.mapped[2]).toBeGreaterThan(10);
+    expect(Math.abs(r.mapped[1] - r.mapped[2] * 0.216)).toBeLessThan(2);
+    expect(r.smooth[2]).toBeLessThan(r.mapped[2]);
+    expect(r.indirect[2]).toBeGreaterThan(5);
+  });
   test("physical transmission refracts the opaque scene and uses the red map channel", async ({
     page,
   }, info) => {

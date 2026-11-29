@@ -225,11 +225,12 @@ export interface StandardMaterialOptions extends MaterialOptions {
   specularIntensityMap?: MaterialTexture | null;
   /** Multiplies the dielectric tint with sampled linear RGB. */
   specularColorMap?: MaterialTexture | null;
-  /** Fraction of dielectric light transmitted through the surface. */
+  /** Linear RGB tint of the fabric sheen layer. Black disables sheen. */
   sheenColor?: readonly [number, number, number];
   sheenRoughness?: number;
   sheenColorMap?: MaterialTexture | null;
   sheenRoughnessMap?: MaterialTexture | null;
+  /** Fraction of dielectric light transmitted through the surface. */
   transmission?: number;
   /** Optical path length through the surface in local scene units. */
   thickness?: number;
@@ -663,7 +664,7 @@ export class StandardMaterial extends Material {
     this.markDirty();
   }
 
-  /** Fraction of the dielectric substrate lit by the scene behind it. */
+  /** Sets the linear RGB tint of the sheen layer. */
   setSheenColor(r: number, g: number, b: number): this {
     const color: ColorRGB = [
       physicalFactor(r),
@@ -695,6 +696,7 @@ export class StandardMaterial extends Material {
     this.#sheenRoughnessMap = value;
     this.markDirty();
   }
+  /** Fraction of the dielectric substrate lit by the scene behind it. */
   get transmission(): number {
     return this.#transmission;
   }

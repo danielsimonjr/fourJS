@@ -150,7 +150,7 @@ void main() {
 }
 `;
 
-const IDENTITY_UV_ROWS = new Float32Array(88);
+const IDENTITY_UV_ROWS = new Float32Array(104);
 
 /**
  * The fragment stage: §59's metallic-roughness BRDF under §68's one directional
@@ -217,12 +217,15 @@ uniform sampler2D normalMap;
 uniform bool useNormalMap;
 uniform sampler2D occlusionMap;
 uniform bool useOcclusionMap;
-uniform vec4 textureUvRows[22];
+uniform vec4 textureUvRows[26];
 uniform mat4 viewProjection;
 uniform mat4 model;
 uniform vec3 transmissionParams;
 uniform sampler2D transmissionScene;
 uniform sampler2D transmissionMap;
+uniform vec4 sheenFactors;
+uniform sampler2D sheenColorMap;
+uniform sampler2D sheenRoughnessMap;
 uniform vec4 specularOffset;
 uniform int specularMaps;
 uniform sampler2D specularIntensityMap;
@@ -317,9 +320,17 @@ vec3 directLobe(
 }
 
 // A dielectric GGX top layer attenuates the base and adds a separate reflection.
-vec3 layeredLobe(vec3 n, vec3 v, vec3 l, float nDotL, vec3 diffuseColor, vec3 f0, float f90, float alpha2, vec2 coat, vec3 coatNormal) {
+vec3 layeredLobe(vec3 n, vec3 v, vec3 l, float nDotL, vec3 diffuseColor, vec3 f0, float f90, float alpha2, vec2 coat, vec3 coatNormal, vec4 sheen) {
   nDotL=max(nDotL,0.0);
   vec3 base = nDotL * directLobe(n,v,l,nDotL,diffuseColor,f0,f90,alpha2);
+  if (any(greaterThan(sheen.rgb,vec3(0.0))) && nDotL > 0.0) {
+    float invAlpha=1.0/max(sheen.a*sheen.a,0.0049);
+    vec3 h=normalize(v+l);
+    float nh=clamp(dot(n,h),0.0,1.0), nv=max(dot(n,v),0.0);
+    float d=(2.0+invAlpha)*pow(max(1.0-nh*nh,0.0),0.5*invAlpha)*0.5;
+    base=base*(1.0-0.157*max(max(sheen.r,sheen.g),sheen.b))+
+      sheen.rgb*nDotL*d/max(4.0*(nDotL+nv-nDotL*nv),1e-6);
+  }
   float coatDotL=max(dot(coatNormal,l),0.0);
   if (coat.x == 0.0) return base;
   float fresnel = 0.04 + 0.96 * pow(1.0 - clamp(dot(coatNormal,v),0.0,1.0),5.0);
@@ -379,6 +390,9 @@ void main() {
     float transmitted = transmissionParams.x;
     if ((specularMaps & 64) != 0) transmitted *= texture(transmissionMap, slotUv(vUv,10)).r;
     vec3 diffuseColor = albedo * (1.0 - metal) * (1.0-transmitted);
+    vec4 sheen=sheenFactors;
+    if ((specularMaps & 128)!=0) sheen.rgb*=texture(sheenColorMap,slotUv(vUv,11)).rgb;
+    if ((specularMaps & 256)!=0) sheen.a*=texture(sheenRoughnessMap,slotUv(vUv,12)).a;
     vec4 specularFactors = vec4(1.0) + specularOffset;
     if ((specularMaps & 1) != 0) specularFactors.a *= texture(specularIntensityMap, slotUv(vUv, 5)).a;
     if ((specularMaps & 2) != 0) specularFactors.rgb *= texture(specularColorMap, slotUv(vUv, 6)).rgb;
@@ -428,7 +442,13 @@ void main() {
       float alpha2 = alpha * alpha;
 
       if (environmentIntensity > 0.0) {
-        vec3 indirect = environmentLobe(n,v,diffuseColor,f0,f90,alpha2) * coatTransmission;
+      float sr=sheen.a;
+      float sr2=sr*sr;
+      float inv=1.0/(sr+0.1);
+      float a=-1.9362+1.0678*sr+0.4573*sr2-0.8469*inv;
+      float b=-0.6014+0.5538*sr-0.4670*sr2-0.1255*inv;
+      float sheenEnergy=clamp(exp(a*clamp(dot(n,v),0.0,1.0)+b),0.0,1.0);
+        vec3 indirect = environmentLobe(n,v,diffuseColor*(1.0-0.157*max(max(sheen.r,sheen.g),sheen.b))+sheen.rgb*sheenEnergy,f0,f90,alpha2) * coatTransmission;
         if (coat.x > 0.0) {
           float coatAlpha = max(coat.y,MIN_ROUGHNESS);
           coatAlpha *= coatAlpha;
@@ -439,7 +459,7 @@ void main() {
       vec3 l = -lightDirection;
       float nDotL = dot(n, l);
       if (nDotL > 0.0 || (coat.x>0.0 && dot(coatNormal,l)>0.0)) {
-        vec3 direct = layeredLobe(n, v, l, nDotL, diffuseColor, f0, f90, alpha2, coat, coatNormal)
+        vec3 direct = layeredLobe(n, v, l, nDotL, diffuseColor, f0, f90, alpha2, coat, coatNormal,sheen)
           * lightColor;
         if (useShadow) {
           direct *= shadowFactor(vWorldPosition, n);
@@ -455,7 +475,7 @@ void main() {
         }
         float pnDotL = dot(n, pl);
         if (pnDotL > 0.0 || (coat.x>0.0 && dot(coatNormal,pl)>0.0)) {
-          shaded += layeredLobe(n, v, pl, pnDotL, diffuseColor, f0, f90, alpha2, coat, coatNormal)
+          shaded += layeredLobe(n, v, pl, pnDotL, diffuseColor, f0, f90, alpha2, coat, coatNormal,sheen)
             * irradiance;
         }
       }
@@ -474,6 +494,9 @@ export const NORMAL_TEXTURE_UNIT = 4;
 export const OCCLUSION_TEXTURE_UNIT = 5;
 /** First unit of the five specular and clearcoat texture bindings. */
 export const SPECULAR_TEXTURE_UNIT = 8;
+/** Unit 6 is available in the standard program, where skinning is CPU-deformed. */
+export const physicalTextureUnit = (index: number): number =>
+  index === 7 ? 6 : index === 8 ? 15 : SPECULAR_TEXTURE_UNIT + index;
 const WHITE_SPECULAR = [1, 1, 1];
 
 /** Scratch for this pipeline's `vec4` uploads; see `matrixScratch`. */
@@ -603,6 +626,7 @@ export class StandardProgram implements Disposable {
   readonly #specularMirror = [1, 1, 1, 1];
   readonly #specularLocation: GlUniformLocation;
   readonly #specularMapsLocation: GlUniformLocation;
+  readonly #sheenLocation: GlUniformLocation;
   readonly #transmissionLocation: GlUniformLocation;
   #transmitting = false;
   readonly #specularSamplerLocations: readonly GlUniformLocation[];
@@ -700,7 +724,11 @@ export class StandardProgram implements Disposable {
     this.#environmentIntensity = locations[25];
     this.#specularLocation = locations[26];
     this.#specularMapsLocation = locations[27];
-    this.#specularSamplerLocations = locations.slice(28, 35);
+    this.#specularSamplerLocations = [
+      ...locations.slice(28, 35),
+      ...locations.slice(37, 39),
+    ];
+    this.#sheenLocation = locations[36];
     this.#transmissionLocation = locations[35];
   }
 
@@ -756,6 +784,9 @@ export class StandardProgram implements Disposable {
         "transmissionScene",
         "transmissionMap",
         "transmissionParams",
+        "sheenFactors",
+        "sheenColorMap",
+        "sheenRoughnessMap",
       ];
       return new StandardProgram(
         gl,
@@ -998,6 +1029,17 @@ export class StandardProgram implements Disposable {
   }
 
   /** Configures refraction by the dielectric layer in world space. */
+  #sheenActive = false;
+  setSheen(color?: readonly number[], roughness = 0): void {
+    const active = !!color && (color[0] > 0 || color[1] > 0 || color[2] > 0);
+    if (!active && !this.#sheenActive) return;
+    this.#sheenActive = active;
+    colorScratch[0] = color?.[0] ?? 0;
+    colorScratch[1] = color?.[1] ?? 0;
+    colorScratch[2] = color?.[2] ?? 0;
+    colorScratch[3] = roughness;
+    this.#gl.uniform4fv(this.#sheenLocation, colorScratch);
+  }
   setTransmission(weight: number, thickness: number, ior: number): void {
     if (!weight && !this.#transmitting) return;
     vec3Scratch[0] = weight;
@@ -1027,11 +1069,11 @@ export class StandardProgram implements Disposable {
     }
     if (maps !== this.#specularMaps) {
       this.#gl.uniform1i(this.#specularMapsLocation, maps);
-      for (let i = 0; i < 7; i++)
+      for (let i = 0; i < 9; i++)
         if (maps & (1 << i))
           this.#gl.uniform1i(
             this.#specularSamplerLocations[i],
-            SPECULAR_TEXTURE_UNIT + i,
+            physicalTextureUnit(i),
           );
       this.#specularMaps = maps;
     }

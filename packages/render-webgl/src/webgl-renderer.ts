@@ -145,7 +145,7 @@ import {
 import {
   NORMAL_TEXTURE_UNIT,
   OCCLUSION_TEXTURE_UNIT,
-  SPECULAR_TEXTURE_UNIT,
+  physicalTextureUnit,
 } from "./gl-standard.js";
 import { resolveMorphSources } from "./gl-morph-registry.js";
 import { resolveShadowAtlasGlsl } from "./gl-shadow-atlas-registry.js";
@@ -3481,7 +3481,11 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
             if (occlusionTexture !== null)
               gl.bindTexture(GL.TEXTURE_2D, occlusionTexture);
             let specularMaps = 0;
-            for (let i = 0; surface && i < PHYSICAL_TEXTURE_SLOTS.length + 2; i++) {
+            for (
+              let i = 0;
+              surface && i < PHYSICAL_TEXTURE_SLOTS.length + 2;
+              i++
+            ) {
               const source =
                 i === 5
                   ? item.material.transmission > 0
@@ -3489,9 +3493,9 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
                     : null
                   : i === 6
                     ? item.material.transmissionMap
-                    : item.material[PHYSICAL_TEXTURE_SLOTS[i]];
+                    : item.material[PHYSICAL_TEXTURE_SLOTS[i >= 7 ? i - 2 : i]];
               if (!source) continue;
-              gl.activeTexture(GL.TEXTURE0 + SPECULAR_TEXTURE_UNIT + i);
+              gl.activeTexture(GL.TEXTURE0 + physicalTextureUnit(i));
               mapUnitActive = false;
               specularBound |= 1 << i;
               const texture = resolveTexture(
@@ -3508,6 +3512,10 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               specularMaps & 32 ? item.material.transmission : 0,
               item.material.thickness,
               item.material.ior,
+            );
+            standardProgram.setSheen?.(
+              item.material.sheenColor,
+              item.material.sheenRoughness,
             );
             standardProgram.setSpecular?.(
               item.material.specularIntensity,
@@ -3691,7 +3699,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
       }
       for (let i = 0; i < PHYSICAL_TEXTURE_SLOTS.length + 2; i++)
         if (specularBound & (1 << i)) {
-          gl.activeTexture(GL.TEXTURE0 + SPECULAR_TEXTURE_UNIT + i);
+          gl.activeTexture(GL.TEXTURE0 + physicalTextureUnit(i));
           gl.bindTexture(GL.TEXTURE_2D, null);
         }
       if (normalBound || occlusionBound || specularBound !== 0)
@@ -5207,4 +5215,6 @@ const PHYSICAL_TEXTURE_SLOTS = [
   "clearcoatMap",
   "clearcoatRoughnessMap",
   "clearcoatNormalMap",
+  "sheenColorMap",
+  "sheenRoughnessMap",
 ] as const;

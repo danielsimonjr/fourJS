@@ -715,6 +715,8 @@ function surfaceMapOf(
     | "normalMap"
     | "occlusionMap"
     | "emissiveMap"
+    | "sheenColorMap"
+    | "sheenRoughnessMap"
     | "specularIntensityMap"
     | "specularColorMap"
     | "clearcoatMap"
@@ -2287,6 +2289,7 @@ export class WebgpuRenderer implements Renderer {
           let useNormalMap = false;
           let useOcclusionMap = false;
           let useEmissiveMap = false;
+          let useSheenMaps = false;
           let useSpecularMaps = false;
           let useClearcoatMaps = false;
           const sceneColor =
@@ -2309,6 +2312,12 @@ export class WebgpuRenderer implements Renderer {
               item.material,
               "specularColorMap",
             );
+            const sheenColor = surfaceMapOf(item.material, "sheenColorMap");
+            const sheenRoughness = surfaceMapOf(
+              item.material,
+              "sheenRoughnessMap",
+            );
+            useSheenMaps = sheenColor !== null || sheenRoughness !== null;
             const clearcoat = surfaceMapOf(item.material, "clearcoatMap");
             const clearcoatRoughness = surfaceMapOf(
               item.material,
@@ -2332,6 +2341,7 @@ export class WebgpuRenderer implements Renderer {
             if (
               sceneColor !== null ||
               useClearcoatMaps ||
+              useSheenMaps ||
               useSpecularMaps ||
               normalSource !== null ||
               occlusionSource !== null ||
@@ -2345,6 +2355,8 @@ export class WebgpuRenderer implements Renderer {
               sources.occlusion = occlusionSource;
               sources.emissive = emissiveSource;
               sources.specularIntensity = specularIntensity;
+              sources.sheenColor = sheenColor;
+              sources.sheenRoughness = sheenRoughness;
               sources.specularColor = specularColor;
               sources.clearcoat = clearcoat;
               sources.clearcoatRoughness = clearcoatRoughness;
@@ -2442,6 +2454,7 @@ export class WebgpuRenderer implements Renderer {
           request.normalMap = useNormalMap;
           request.occlusionMap = useOcclusionMap;
           request.emissiveMap = useEmissiveMap;
+          request.sheenMaps = useSheenMaps;
           request.specularMaps = useSpecularMaps;
           request.clearcoatMaps = useClearcoatMaps;
           request.transmission = sceneColor !== null;
@@ -2453,6 +2466,7 @@ export class WebgpuRenderer implements Renderer {
               useNormalMap ||
               useOcclusionMap ||
               useEmissiveMap ||
+              useSheenMaps ||
               useSpecularMaps ||
               useClearcoatMaps ||
               useTransmissionMap)
@@ -2475,7 +2489,9 @@ export class WebgpuRenderer implements Renderer {
               uvRows[59] === 1 ||
               uvRows[67] === 1 ||
               uvRows[75] === 1 ||
-              uvRows[83] === 1);
+              uvRows[83] === 1 ||
+              uvRows[91] === 1 ||
+              uvRows[99] === 1);
           request.environment = useEnvironment;
           const morph =
             item.kind === "lit" || item.kind === "standard"
@@ -2509,10 +2525,16 @@ export class WebgpuRenderer implements Renderer {
             if (extended) {
               const start = (block + 1) * UNIFORM_STRIDE_FLOATS;
               // Partial row arrays remain valid for pre-extension callers.
-              this.#uniformStaging.fill(0, start, start + 88);
+              this.#uniformStaging.fill(0, start, start + 104);
               if (uvRows) this.#uniformStaging.set(uvRows, start);
               const color = item.material.specularColor;
-              const factors = start + 88;
+              const factors = start + 104;
+              const sheen = item.material.sheenColor;
+              this.#uniformStaging[factors + 8] = sheen?.[0] ?? 0;
+              this.#uniformStaging[factors + 9] = sheen?.[1] ?? 0;
+              this.#uniformStaging[factors + 10] = sheen?.[2] ?? 0;
+              this.#uniformStaging[factors + 11] =
+                item.material.sheenRoughness ?? 0;
               this.#uniformStaging[factors] = color?.[0] ?? 1;
               this.#uniformStaging[factors + 1] = color?.[1] ?? 1;
               this.#uniformStaging[factors + 2] = color?.[2] ?? 1;
@@ -2588,6 +2610,7 @@ export class WebgpuRenderer implements Renderer {
             useNormalMap ||
             useEmissiveMap ||
             useOcclusionMap ||
+            useSheenMaps ||
             useSpecularMaps ||
             useClearcoatMaps ||
             useTransmissionMap
@@ -5160,6 +5183,7 @@ export class WebgpuRenderer implements Renderer {
 function hasSpecularFactors(material: StandardMaterialLike): boolean {
   const c = material.specularColor;
   return (
+    !!material.sheenColor?.some((component) => component > 0) ||
     (material.transmission ?? 0) > 0 ||
     (material.specularIntensity ?? 1) !== 1 ||
     (c !== undefined && (c[0] !== 1 || c[1] !== 1 || c[2] !== 1))

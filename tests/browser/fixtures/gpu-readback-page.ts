@@ -1,3 +1,4 @@
+import { probeSheen } from "./sheen-page.js";
 import { probeTransmission } from "./transmission-page.js";
 import { probeSpecular } from "./specular-page.js";
 import { probeClearcoat } from "./clearcoat-page.js";
@@ -29,6 +30,7 @@ import {
 declare global {
   interface Window {
     fourSpecularProbe?: typeof probeSpecular;
+    fourSheenProbe?: typeof probeSheen;
     fourTransmissionProbe?: typeof probeTransmission;
     fourClearcoatProbe?: typeof probeClearcoat;
     fourSkinnedGltfProbe?: typeof probeSkinnedGltf;
@@ -43,6 +45,7 @@ declare global {
   }
 }
 window.fourSpecularProbe = probeSpecular;
+window.fourSheenProbe = probeSheen;
 window.fourTransmissionProbe = probeTransmission;
 window.fourClearcoatProbe = probeClearcoat;
 window.fourSkinnedGltfProbe = probeSkinnedGltf;

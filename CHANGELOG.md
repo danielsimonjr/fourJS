@@ -8,6 +8,8 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+- Render Khronos glTF sheen factors and texture maps in WebGL and WebGPU and preserve them through GLB export.
+
 ### 2026-11-29 — physical transmission
 
 - Standard materials transmit opaque scene color on WebGL and WebGPU. Index of refraction, substrate tint, surface roughness and optical thickness affect the transmitted image. glTF import and GLB export preserve `KHR_materials_transmission` factors, red-channel textures and independent UV transforms.
