@@ -50,3 +50,9 @@ Workspace name `@fourjs/render`; publishes as `@danielsimonjr/fourjs-render`.
 Call `setEnvironmentLight(scene, cubeTexture, intensity)` to light standard materials from a six-face cube map on WebGL and WebGPU. Intensity defaults to 1 and scales linear radiance. Sharp metals reflect the cube along the view-dependent reflection direction. Rough surfaces integrate a wider GGX reflection lobe, and dielectrics also receive cosine-weighted diffuse illumination. Both lobes use 32 deterministic directions per shaded pixel. Direct lights, material maps, ambient occlusion and emissive color still participate in shading.
 
 Use `setCubeBackground(scene, cubeTexture)` separately to show a sky. Either assignment can use its own texture and can be cleared with `null`. The caller owns both textures.
+
+## Scene fog
+
+Use `setSceneFog(scene, { kind: "linear", near: 10, far: 75, color: [0.4, 0.5, 0.6] })` to blend surface colors smoothly across a camera-depth interval. For exponential-squared haze, use `{ kind: "exp2", density: 0.03, color: [0.4, 0.5, 0.6] }`. Color channels are linear values between zero and one.
+
+Both GPU backends evaluate depth for each viewport camera. Fog blends the shaded RGB before transparency blending, preserving fragment alpha and the sky or clear color behind objects. Pass `null` to clear it.

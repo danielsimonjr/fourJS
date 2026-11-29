@@ -89,6 +89,8 @@ export interface WgpuNodePipelineHost {
  */
 export interface WgpuNodeFrameState {
   /** The current view's `projection × view` (§47). */
+  /** Fog parameters packed for the current camera. */
+  fog?: Float32Array;
   viewProjection: Matrix4;
   /** §9 render time in seconds (`WebgpuRenderer.renderTime`). */
   renderTime: number;
