@@ -3392,11 +3392,9 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               record.colorBuffer !== null,
               opacityOf(item.material),
               bindSurfaceTexture,
-            );
-            standardProgram.setReceivesShadow(
+              item.worldMatrix,
               shadowActive && item.receiveShadow,
             );
-            standardProgram.setModel(item.worldMatrix);
           } else {
             if (activeKind !== "unlit") {
               program.use();

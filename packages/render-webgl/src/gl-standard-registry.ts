@@ -145,6 +145,8 @@ export interface StandardMaterialBindings extends StandardPipeline {
     vertexColors: boolean,
     opacity: number,
     bind: BindStandardTexture,
+    model: Matrix4,
+    receivesShadow: boolean,
   ): void;
   releaseMaps(
     units: number,
