@@ -253,7 +253,7 @@ export interface WgpuPipelineDescriptor {
   /** §57's `colorWrite`, all four channels together as §57 declares it. */
   readonly colorWrite: boolean;
   /** §53's draw mode. */
-  readonly topology: "triangle-list" | "line-list";
+  readonly topology: "triangle-list" | "line-list" | "point-list";
   /** The colour attachment's texel format — the swap chain's, in this tier. */
   readonly colorFormat: string;
   /** The depth attachment's format, or `null` for a pass with no depth. */

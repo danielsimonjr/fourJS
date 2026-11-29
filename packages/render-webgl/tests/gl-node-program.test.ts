@@ -215,6 +215,12 @@ void main() {
 `);
   });
 
+  it("emits a one-pixel point size for surface programs shared across mesh topologies", () => {
+    expect(emitShaderGraphGlsl(displacedGraph(), true).vertex).toContain(
+      "gl_PointSize = 1.0;",
+    );
+  });
+
   it("emits a displaced surface graph exactly, byte for byte", () => {
     const emitted = emitShaderGraphGlsl(displacedGraph());
     expect(emitted.usesTime).toBe(true);
