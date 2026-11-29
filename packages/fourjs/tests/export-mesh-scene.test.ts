@@ -289,6 +289,13 @@ it("encodes colour and data slots in their designated transfer functions and rej
   m.occlusionStrength = 0.5;
   m.map = new Texture({ width: 1, height: 1 });
   expect(() => write(m)).toThrow(/RGBA8/);
+  m.map = new Texture({
+    width: 1,
+    height: 1,
+    format: "rgba16float",
+    data: new Uint8Array(8),
+  });
+  expect(() => write(m)).toThrow(/RGBA8/);
   linear.dispose();
   m.map = linear;
   expect(() => write(m)).toThrow(/RGBA8/);
