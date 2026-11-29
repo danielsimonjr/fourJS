@@ -1,3 +1,5 @@
+import { Node } from "./node.js";
+
 /**
  * `Group` (§6, §104) — a concrete {@link Node} with no behavior of its own.
  *
@@ -6,7 +8,4 @@
  * anything else to it would defeat the point of keeping the base node
  * lightweight (§6).
  */
-
-import { Node } from "./node.js";
-
 export class Group extends Node {}

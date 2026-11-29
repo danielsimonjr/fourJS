@@ -626,6 +626,11 @@ interface MutableWidgetState {
   checked: boolean | null;
 }
 
+/**
+ * The base class of the retained-mode UI widgets (§73 to §75). A widget is a
+ * scene node with a box model, a pointer state machine and a hit area that the
+ * picker can test (§71). Call `layout` to run one layout pass.
+ */
 export abstract class UIWidget extends Node implements Disposable {
   /**
    * Requested width in layout units, or `null` for the intrinsic width (§74's

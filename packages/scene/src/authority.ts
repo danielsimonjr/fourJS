@@ -59,6 +59,8 @@
  * still does not import `DEV`.
  */
 
+import { DEV_WARNING_PREFIX } from "@fourjs/core";
+
 /**
  * The slice of `Node` this module reads — identity for the warning text plus
  * the owning {@link TransformAuthority} (§42).
@@ -69,8 +71,6 @@
  * two files. Every `Node` satisfies this shape, and TypeScript's structural
  * typing means callers pass their nodes exactly as before.
  */
-import { DEV_WARNING_PREFIX } from "@fourjs/core";
-
 export interface AuthorityNode {
   /** `Node.id` — stable identity for the warning and its suppression. */
   readonly id: string;

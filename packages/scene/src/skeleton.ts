@@ -424,9 +424,14 @@ export interface MorphWeightsSerializerShape<T> {
  */
 export const MORPH_WEIGHTS_SERIALIZER: MorphWeightsSerializerShape<MorphWeights> =
   {
+    /** Writes the weights of a {@link MorphWeights} component as a JSON record. */
     serialize(component: MorphWeights): JsonValue {
       return { weights: Array.from(component.weights) };
     },
+    /**
+     * Builds a {@link MorphWeights} from a JSON record. Throws when the weight
+     * list is empty or holds a value that is not a finite number.
+     */
     deserialize(data: JsonValue): MorphWeights {
       const record =
         typeof data === "object" && data !== null && !Array.isArray(data)

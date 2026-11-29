@@ -654,7 +654,7 @@ function isAmbientLightSource(value: unknown): value is AmbientLightSource {
 }
 
 /**
- * Narrows any value to a {@link PunctualLightSource} — the point/spot brand,
+ * Narrows any value to a {@link HemisphereLightSource} — the hemisphere brand,
  * checked exactly as {@link isDirectionalLightSource} checks its own.
  */
 export function isHemisphereLightSource(
@@ -670,6 +670,12 @@ export function isHemisphereLightSource(
   );
 }
 
+/**
+ * Narrows any value to a {@link PunctualLightSource} — the point/spot brand,
+ * checked exactly as {@link isDirectionalLightSource} checks its own: the
+ * `isPunctualLight` flag must be `true` and `getWorldPosition` must be a
+ * function.
+ */
 export function isPunctualLightSource(
   value: unknown,
 ): value is PunctualLightSource {

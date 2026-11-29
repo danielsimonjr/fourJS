@@ -604,7 +604,12 @@ export function analyzeShaderGraph(graph: ShaderGraph): ShaderGraphAnalysis {
   return analyzeGraph(graph, true);
 }
 
-/** @internal Validates an authoring expression without requiring a vec4 output. */
+/**
+ * Returns the value type of node `nodeId` in `nodes`. The check uses the normal
+ * graph rules but needs no `vec4` output, so an authoring tool can type a part
+ * of a graph. Throws when the graph is not valid.
+ * @internal
+ */
 export function analyzeShaderNodeType(
   nodes: readonly ShaderNode[],
   domain: ShaderDomain,

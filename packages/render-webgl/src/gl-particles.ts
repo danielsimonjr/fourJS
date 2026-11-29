@@ -961,6 +961,11 @@ export class ParticleTrailProgram implements Disposable {
   }
 }
 
+/**
+ * The GPU objects of one particle trail batch. `capacityFloats` is the size of
+ * the vertex buffer in floats. The cache replaces the record when a trail needs
+ * more room.
+ */
 export interface ParticleTrailBatchRecord {
   readonly vertexArray: GlVertexArray;
   readonly vertexBuffer: GlBuffer;

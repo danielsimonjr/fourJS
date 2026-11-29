@@ -111,6 +111,11 @@ function isActivationKey(event: SceneKeyEvent): boolean {
 /** Construction options for a {@link Button}. */
 export type ButtonOptions = PanelOptions;
 
+/**
+ * A button (§73). A pointer click or an activation key (§75) makes an
+ * activation. Listen for the `uiactivate` event. A button is focusable unless
+ * the options say it is not.
+ */
 export class Button extends Panel {
   constructor(options: ButtonOptions = {}) {
     super(options);
