@@ -2,6 +2,9 @@ import { noteConstruction } from "./alloc-counter.js";
 import type { Matrix4 } from "./matrix4.js";
 import type { Vector3 } from "./vector3.js";
 
+/** Intrinsic order of the three rotation axes. */
+export type EulerOrder = "XYZ" | "YXZ" | "ZXY" | "ZYX" | "YZX" | "XZY";
+
 /** Numeric storage writable by index, including ordinary and typed arrays. */
 export type QuaternionArray = { [index: number]: number };
 
@@ -323,7 +326,7 @@ export class Quaternion {
       x: number;
       y: number;
       z: number;
-      order: "XYZ" | "YXZ" | "ZXY" | "ZYX" | "YZX" | "XZY";
+      order: EulerOrder;
     },
     update = true,
   ): this {
