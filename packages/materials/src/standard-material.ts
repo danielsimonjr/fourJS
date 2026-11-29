@@ -44,7 +44,7 @@
  *
  * The shading model is real metallic-roughness — Cook-Torrance with a GGX
  * (Trowbridge-Reitz) normal distribution, a height-correlated Smith visibility
- * term, and a Schlick Fresnel over `F0 = mix(0.04, baseColor, metalness)` —
+ * term, and a Schlick Fresnel over `F0 = mix(dielectricReflectance, baseColor, metalness)` —
  * evaluated against the **one** directional light and the scene ambient term
  * §68's MVP tier collects (`@fourjs/render`'s `lights.ts`). One light is not a
  * limitation of this material: multi-light needs §68's uniform arrays or its
@@ -205,6 +205,9 @@ export interface StandardMaterialOptions extends MaterialOptions {
    */
   roughness?: number;
 
+  /** Index of refraction of the dielectric surface. Defaults to 1.5; zero denotes the glTF infinite-IOR compatibility mode. */
+  ior?: number;
+
   /**
    * Initial {@link StandardMaterial.emissive}, copied into the material's own
    * array. Defaults to black `[0, 0, 0]` — §59's own example writes
@@ -250,6 +253,15 @@ function requireFiniteScalar(name: string, value: number): number {
         "(§85: NaN and infinite values).",
     );
   }
+  return value;
+}
+
+/** Checks the dielectric index before changing material state. */
+function validIor(value: number): number {
+  if (!Number.isFinite(value) || (value !== 0 && value < 1))
+    throw new RangeError(
+      "StandardMaterial ior must be zero or finite and at least one.",
+    );
   return value;
 }
 
@@ -349,6 +361,7 @@ export class StandardMaterial extends Material {
   #metalness: number;
 
   #roughness: number;
+  #ior: number;
 
   constructor(options: StandardMaterialOptions = {}) {
     super(ID_PREFIX, options);
@@ -386,6 +399,7 @@ export class StandardMaterial extends Material {
     );
     this.#metalness = requireFiniteScalar("metalness", options.metalness ?? 0);
     this.#roughness = requireFiniteScalar("roughness", options.roughness ?? 1);
+    this.#ior = validIor(options.ior ?? 1.5);
   }
 
   /** Packed affine rows for the renderer, or null for identity. Treat this storage as read-only. */
@@ -494,6 +508,23 @@ export class StandardMaterial extends Material {
   set occlusionMap(value: MaterialTexture | null) {
     this.#occlusionMap = value;
     this.markDirty();
+  }
+
+  /** Optical index of refraction relative to air. A value of 1 disables dielectric reflection at normal incidence. */
+  get ior(): number {
+    return this.#ior;
+  }
+
+  set ior(value: number) {
+    this.#ior = validIor(value);
+    this.markDirty();
+  }
+
+  /** Fraction of incident light reflected at normal incidence by the dielectric. */
+  get dielectricReflectance(): number {
+    const numerator = this.#ior - 1;
+    const denominator = this.#ior + 1;
+    return this.#ior === 1.5 ? 0.04 : (numerator / denominator) ** 2;
   }
 
   /** Scales tangent-space normal X/Y before normalization; defaults to 1. */

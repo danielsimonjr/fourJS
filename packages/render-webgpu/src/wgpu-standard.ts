@@ -51,7 +51,7 @@
  *     64  model           as DrawUniforms
  *    128  baseColor       §59 base colour × opacity   (DrawUniforms.color's slot)
  *    144  normalMatrix    as DrawUniforms             (3 columns × vec4 stride)
- *    192  emissive        rgb (§59);                   w unused, written 0
+ *    192  emissive        rgb (§59);                   w dielectric reflectance minus 0.04
  *    208  surface         x metalness, y roughness;    z normalScale - 1, w occlusionStrength - 1
  *    224  = STANDARD_UNIFORM_BYTES
  * ```
@@ -220,7 +220,7 @@ export const STANDARD_BASE_COLOR_OFFSET = 128;
 /** Byte offset of `StandardUniforms.normalMatrix` — `DrawUniforms.normalMatrix`'s slot. */
 export const STANDARD_NORMAL_OFFSET = 144;
 
-/** Byte offset of `StandardUniforms.emissive` (rgb; w unused, written 0). */
+/** Byte offset of `StandardUniforms.emissive` (rgb; w dielectric reflectance minus 0.04). */
 export const STANDARD_EMISSIVE_OFFSET = 192;
 
 /** Byte offset of `StandardUniforms.surface` (x metalness, y roughness; z normalScale - 1, w occlusionStrength - 1). */
@@ -450,7 +450,7 @@ ${
   let metalness = draw.surface.x;`
   }
   let diffuseColor = albedo * (1.0 - metalness);
-  let f0 = mix(vec3<f32>(DIELECTRIC_F0), albedo, metalness);
+  let f0 = mix(vec3<f32>(DIELECTRIC_F0 + draw.emissive.w), albedo, metalness);
   let normalLength = length(input.normal);
   var nHemi = select(vec3<f32>(0.0), input.normal / normalLength, normalLength > 0.0);${
     surface.normal

@@ -62,8 +62,9 @@
  *
  * **Refused, loudly and by name** (§85, §96 — retrying cannot fix a file):
  * any `extensionsRequired` entry other than `KHR_draco_mesh_compression`
- * (with `dracoDecoder`), `KHR_texture_basisu` (with `basisTranscoder`), or
- * `KHR_texture_transform` (texture-coordinate set 0),
+ * (with `dracoDecoder`), `KHR_texture_basisu` (with `basisTranscoder`),
+ * `KHR_texture_transform` (texture-coordinate set 0), `KHR_materials_ior`,
+ * and `KHR_materials_emissive_strength`,
  * sparse accessors, more than four morph targets (`primitive.targets.length`
  * or `meshes.weights`/`nodes.weights` outside 1..4, a target `TANGENT`
  * stream), `CUBICSPLINE` samplers, `MASK` alpha (no cutoff in the material
@@ -159,6 +160,8 @@ import {
 } from "./texture.js";
 
 const UV_TRANSFORM_EXTENSION = "KHR_texture_transform";
+const IOR_EXTENSION = "KHR_materials_ior";
+const EMISSION_EXTENSION = "KHR_materials_emissive_strength";
 const BASISU_EXTENSION = "KHR_texture_basisu";
 
 /**
@@ -306,6 +309,8 @@ export interface GltfMaterialRecord {
   readonly baseColor: readonly [number, number, number, number];
   /** Metallic factor; glTF's default is `1`. */
   readonly metalness: number;
+  /** Authored dielectric index from KHR_materials_ior. Defaults to 1.5 when absent. */
+  readonly ior?: number;
   /** Roughness factor; glTF's default is `1`. */
   readonly roughness: number;
   /** Emissive factor, RGB, finite. */
@@ -1649,6 +1654,8 @@ async function parseGltf(
       (entry) =>
         !(
           entry === UV_TRANSFORM_EXTENSION ||
+          entry === IOR_EXTENSION ||
+          entry === EMISSION_EXTENSION ||
           (entry === DRACO_EXTENSION && options.dracoDecoder !== undefined) ||
           (entry === BASISU_EXTENSION && options.basisTranscoder !== undefined)
         ),
@@ -1658,7 +1665,7 @@ async function parseGltf(
         url,
         "extensionsRequired",
         `the document requires extension(s) ${unsupported.map(String).join(", ")}; ` +
-          "the supplied loader options do not support these required extensions" +
+          "the enabled loader cannot decode those extensions" +
           (unsupported.includes(DRACO_EXTENSION)
             ? " (supply GltfLoaderOptions.dracoDecoder for Draco)."
             : unsupported.includes(BASISU_EXTENSION)
@@ -1678,11 +1685,15 @@ async function parseGltf(
   };
 
   const used = document["extensionsUsed"];
-  if (used !== undefined && asArray(used, url, "extensionsUsed").length > 0) {
-    ignore(
-      context,
-      `extensionsUsed (${asArray(used, url, "extensionsUsed").map(String).join(", ")})`,
+  if (used !== undefined) {
+    const ignoredExtensions = asArray(used, url, "extensionsUsed").filter(
+      (name) => name !== IOR_EXTENSION && name !== EMISSION_EXTENSION,
     );
+    if (ignoredExtensions.length)
+      ignore(
+        context,
+        `extensionsUsed (${ignoredExtensions.map(String).join(", ")})`,
+      );
   }
   if (collection(document, "cameras", url).length > 0) {
     ignore(context, "cameras");
@@ -2073,6 +2084,49 @@ async function parseGltf(
       url,
       where,
     );
+    let ior: number | undefined;
+    let emissiveStrength = 1;
+    if (record["extensions"] !== undefined) {
+      const extensions = asObject(
+        record["extensions"],
+        url,
+        where + ".extensions",
+      );
+      if (extensions[IOR_EXTENSION] !== undefined) {
+        const path = where + ".extensions." + IOR_EXTENSION;
+        ior = optionalNumber(
+          asObject(extensions[IOR_EXTENSION], url, path),
+          "ior",
+          1.5,
+          url,
+          path,
+        );
+        if (ior !== 0 && ior < 1)
+          refuse(url, path, "ior must be zero or at least 1.");
+      }
+      if (extensions[EMISSION_EXTENSION] !== undefined) {
+        const path = where + ".extensions." + EMISSION_EXTENSION;
+        emissiveStrength = optionalNumber(
+          asObject(extensions[EMISSION_EXTENSION], url, path),
+          "emissiveStrength",
+          1,
+          url,
+          path,
+        );
+        if (
+          emissiveStrength < 0 ||
+          emissive.some(
+            (channel) => !Number.isFinite(channel * emissiveStrength),
+          )
+        ) {
+          refuse(
+            url,
+            path,
+            "emissiveStrength must produce finite emission and be nonnegative.",
+          );
+        }
+      }
+    }
     const alphaMode = record["alphaMode"] ?? "OPAQUE";
     if (alphaMode !== "OPAQUE" && alphaMode !== "BLEND") {
       const label = typeof alphaMode === "string" ? alphaMode : "(non-string)";
@@ -2115,7 +2169,12 @@ async function parseGltf(
       baseColor: [baseColor[0], baseColor[1], baseColor[2], baseColor[3]],
       metalness,
       roughness,
-      emissive: [emissive[0], emissive[1], emissive[2]],
+      ...(ior === undefined ? {} : { ior }),
+      emissive: [
+        emissive[0] * emissiveStrength,
+        emissive[1] * emissiveStrength,
+        emissive[2] * emissiveStrength,
+      ],
       baseColorTexture,
       metallicRoughnessTexture,
       emissiveTexture,

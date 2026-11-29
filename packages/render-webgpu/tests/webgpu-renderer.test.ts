@@ -2330,6 +2330,8 @@ class TestStandardMaterial {
 
   metalness = 0;
 
+  dielectricReflectance?: number;
+
   roughness = 1;
 
   emissive: [number, number, number] = [0, 0, 0];
@@ -2624,6 +2626,7 @@ describe("WebgpuRenderer shading (§68, §59, WP-R1.5)", () => {
     material.metalness = 0.75;
     material.roughness = 0.3;
     material.emissive = [0.01, 0.02, 0.03];
+    material.dielectricReflectance = 0.25;
     root.add(new Renderable(litTriangle().asGeometry, material.asMaterial));
     const view = createView();
     const camera = view.camera as unknown as TestCamera;
@@ -2648,7 +2651,12 @@ describe("WebgpuRenderer shading (§68, §59, WP-R1.5)", () => {
         base + STANDARD_EMISSIVE_OFFSET / 4,
         base + STANDARD_EMISSIVE_OFFSET / 4 + 4,
       ),
-    ).toEqual([Math.fround(0.01), Math.fround(0.02), Math.fround(0.03), 0]);
+    ).toEqual([
+      Math.fround(0.01),
+      Math.fround(0.02),
+      Math.fround(0.03),
+      Math.fround(0.21),
+    ]);
     expect(
       floats.slice(
         base + STANDARD_SURFACE_OFFSET / 4,

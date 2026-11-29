@@ -4488,7 +4488,7 @@ export class WebgpuRenderer implements Renderer {
     staging[emissiveBase] = emissive[0];
     staging[emissiveBase + 1] = emissive[1];
     staging[emissiveBase + 2] = emissive[2];
-    staging[emissiveBase + 3] = 0;
+    staging[emissiveBase + 3] = (material.dielectricReflectance ?? 0.04) - 0.04;
     const surfaceBase = base + STANDARD_SURFACE_OFFSET / 4;
     staging[surfaceBase] = material.metalness;
     staging[surfaceBase + 1] = material.roughness;
