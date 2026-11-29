@@ -1,3 +1,9 @@
+import {
+  createProjectionTarget,
+  type WebXRProjectionOptions,
+  type WebXRProjectionSubImage,
+  type WebXRProjectionLayer,
+} from "./webxr-layers.js";
 import { webXRDepthReader, type WebXRViewport } from "./webxr-depth.js";
 import {
   trackWebXRAnchors,
@@ -45,6 +51,8 @@ export interface WebXRPresentationOptions<
   referenceSpaceType?: Parameters<WebXRSession["requestReferenceSpace"]>[0];
   /** Defaults to the browser's XRWebGLLayer constructor, with depth and alpha enabled. */
   createLayer?: (session: WebXRSession<Layer>, gl: object) => Layer;
+  /** Use the WebXR Layers API instead of a conventional base layer. */
+  projectionLayer?: WebXRProjectionOptions;
   /** Receives source connection, disconnection and selection or squeeze actions. */
   onInput?: (event: WebXRControllerEvent) => void;
   /** Enable frame-local depth when the session omits enabledFeatures. Set false to skip depth reads. */
@@ -61,6 +69,7 @@ export interface WebXRPresentationOptions<
 
 /** A running WebXR presentation. Native session end events also stop the render loop. */
 export interface WebXRPresentation {
+  readonly projectionLayer: WebXRProjectionLayer | null;
   readonly referenceSpace: object;
   readonly views: readonly WebXRViewport[];
   readonly active: boolean;
@@ -120,6 +129,7 @@ export async function startWebXRPresentation<Layer extends WebXRLayer>(
   let anchors: ReturnType<typeof trackWebXRAnchors> | undefined;
   let hits: ReturnType<typeof trackWebXRHits> | undefined;
   let inputs: ReturnType<typeof trackWebXRInputs> | undefined;
+  let projection: ReturnType<typeof createProjectionTarget> | undefined;
   let frameDepth: ReturnType<typeof webXRDepthReader> | undefined;
   const views: WebXRViewport[] = [];
   const eyeViews: WebXRViewport[] = [];
@@ -140,7 +150,11 @@ export async function startWebXRPresentation<Layer extends WebXRLayer>(
         hits?.end();
       }
     } finally {
-      inputs?.end();
+      try {
+        inputs?.end();
+      } finally {
+        projection?.dispose();
+      }
     }
   }
 
@@ -175,8 +189,20 @@ export async function startWebXRPresentation<Layer extends WebXRLayer>(
         options.referenceSpaceType ?? "local",
       ));
     if (!active) throw new Error("XR session ended during presentation setup.");
-    const layer = (options.createLayer ?? createBaseLayer)(session, gl);
-    await session.updateRenderState({ baseLayer: layer });
+    const config = options.projectionLayer;
+    const layer = config
+      ? undefined
+      : (options.createLayer ?? createBaseLayer)(session, gl);
+    if (config) {
+      projection = createProjectionTarget(session, gl, config);
+      await session.updateRenderState({
+        layers: [
+          ...(config.underlays ?? []),
+          projection.layer,
+          ...(config.overlays ?? []),
+        ],
+      });
+    } else await session.updateRenderState({ baseLayer: layer });
     if (!active) throw new Error("XR session ended during presentation setup.");
     const hitTests = trackWebXRHits(session, referenceSpace);
     hits = hitTests;
@@ -208,6 +234,7 @@ export async function startWebXRPresentation<Layer extends WebXRLayer>(
     function frame(time: number, xrFrame: WebXRFrame): void {
       scheduled = null;
       if (!active) return;
+      const images: WebXRProjectionSubImage[] = [];
       try {
         anchors?.update(xrFrame);
         hits?.update(xrFrame);
@@ -217,7 +244,9 @@ export async function startWebXRPresentation<Layer extends WebXRLayer>(
         if (pose) {
           for (let i = 0; i < pose.views.length; i++) {
             const eye = pose.views[i];
-            const rect = layer.getViewport(eye);
+            const image = projection?.image(eye);
+            const rect = image?.viewport ?? layer?.getViewport(eye);
+            if (image) images.push(image);
             if (!rect) continue;
             let view = eyeViews[i];
             if (!view) {
@@ -259,14 +288,25 @@ export async function startWebXRPresentation<Layer extends WebXRLayer>(
           options.onFrame?.(time, xrFrame, views);
           if (active && views.length) {
             resolveWorldTransforms(scene);
-            const framebuffer = layer.framebuffer;
-            if (framebuffer !== null) {
-              surface.framebuffer = framebuffer;
-              surface.width = layer.framebufferWidth;
-              surface.height = layer.framebufferHeight;
-              renderer.render(scene, views, undefined, surface);
-            } else {
-              renderer.render(scene, views);
+            if (projection) {
+              for (let i = 0; i < views.length; i++) {
+                renderer.render(
+                  scene,
+                  [views[i]],
+                  undefined,
+                  projection.surface(images[i]),
+                );
+              }
+            } else if (layer) {
+              const framebuffer = layer.framebuffer;
+              if (framebuffer !== null) {
+                surface.framebuffer = framebuffer;
+                surface.width = layer.framebufferWidth;
+                surface.height = layer.framebufferHeight;
+                renderer.render(scene, views, undefined, surface);
+              } else {
+                renderer.render(scene, views);
+              }
             }
           }
         }
@@ -282,6 +322,7 @@ export async function startWebXRPresentation<Layer extends WebXRLayer>(
     scheduled = session.requestAnimationFrame(frame);
     return {
       referenceSpace,
+      projectionLayer: projection?.layer ?? null,
       controllers: inputs.controllers,
       requestHitTest: (options) => hitTests.request(options),
       createAnchor: (options) => trackedAnchors.create(options),

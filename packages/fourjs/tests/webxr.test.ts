@@ -1043,3 +1043,52 @@ it("updates all 25 hand joints and radii, applies pinch hysteresis, and invalida
   h.mesh.geometry.dispose();
   h.mesh.material.dispose();
 });
+
+it("releases an allocated projection layer if the compositor rejects its layer stack", async () => {
+  const h = await harness();
+  const layer = { textureWidth: 64, textureHeight: 32, destroy: vi.fn() };
+  h.session.updateRenderState.mockRejectedValueOnce(
+    new Error("layers rejected"),
+  );
+  await expect(
+    startWebXRPresentation({
+      ...h,
+      projectionLayer: {
+        binding: {
+          createProjectionLayer: () => layer,
+          getViewSubImage: vi.fn(),
+        },
+      },
+    }),
+  ).rejects.toThrow("layers rejected");
+  expect(layer.destroy).toHaveBeenCalledOnce();
+  expect(h.session.end).toHaveBeenCalledOnce();
+  expect(h.session.callbacks.size).toBe(0);
+  h.renderer.dispose();
+});
+
+it("supports the browser projection binding and skips views on tracking loss", async () => {
+  const h = await harness();
+  const layer = { textureWidth: 64, textureHeight: 32, destroy: vi.fn() };
+  const image = vi.fn(() => {
+    throw new Error("device lost");
+  });
+  vi.stubGlobal(
+    "XRWebGLBinding",
+    class {
+      createProjectionLayer() {
+        return layer;
+      }
+      getViewSubImage = image;
+    },
+  );
+  const p = await startWebXRPresentation({ ...h, projectionLayer: {} });
+  expect(p.projectionLayer).toBe(layer);
+  h.session.frame(null);
+  expect(image).not.toHaveBeenCalled();
+  expect(() => h.session.frame([h.left])).toThrow("device lost");
+  expect(p.active).toBe(false);
+  await p.end();
+  expect(layer.destroy).toHaveBeenCalledOnce();
+  h.renderer.dispose();
+});

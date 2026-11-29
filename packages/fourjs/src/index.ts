@@ -206,6 +206,12 @@ export type {
 export type { WebXRDepth, WebXRViewport } from "./webxr-depth.js";
 export type { WebXRAnchor, WebXRAnchorOptions } from "./webxr-anchors.js";
 export type { WebXRNativeAnchor } from "./webxr-types.js";
+export type {
+  WebXRProjectionLayer,
+  WebXRProjectionSubImage,
+  WebXRProjectionBinding,
+  WebXRProjectionOptions,
+} from "./webxr-layers.js";
 export { startWebXRPresentation } from "./webxr.js";
 
 export { SkeletonGuide } from "./skeleton-guide.js";
