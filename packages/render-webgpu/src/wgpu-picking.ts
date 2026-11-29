@@ -151,8 +151,7 @@ export const ID_MODEL_OFFSET = 64;
 export const ID_PICK_OFFSET = 128;
 
 /**
- * Size of the `IdUniforms` block in bytes — viewProjection + model + pickId.
- * Not the 256-byte stride: this is `minBindingSize`.
+ * Size of the shared ID binding, including the optional cutout parameter tail.
  */
 export const ID_UNIFORM_BYTES = 160;
 
