@@ -13734,7 +13734,10 @@ describe("Standard material normal and occlusion maps", () => {
     const program = StandardProgram.create(gl);
     const source = gl.callsOf("shaderSource")[1].args[1] as string;
     expect(source).toContain("dFdx(vWorldPosition)");
-    expect(source).toContain("frameLength <= 1e-20");
+    expect(source).toContain("if(frame.w==0.0)return n;");
+    expect(source.indexOf("dFdx(vWorldPosition)")).toBeLessThan(
+      source.indexOf("if (useNormalMap &&"),
+    );
     expect(source).toContain("diffuseColor * occlusion");
     expect(source).toContain(
       "vec4(shaded + emit, alphaMaskEnabled ? 1.0 : base.a)",
