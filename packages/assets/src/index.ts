@@ -101,6 +101,8 @@ export type {
   GltfChannelRecord,
   GltfLoaderOptions,
   GltfMaterialRecord,
+  GltfTextureTransform,
+  GltfTextureSlot,
   GltfMeshRecord,
   GltfLightRecord,
   GltfNodeRecord,

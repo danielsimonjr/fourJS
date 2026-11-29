@@ -8517,9 +8517,31 @@ describe("StandardProgram — compilation and linking (§59, §61, §89)", () =>
     expect(sources[1]).toContain("uniform vec3 emissive;");
     expect(sources[1]).toContain("uniform sampler2D emissiveMap;");
     expect(sources[1]).toContain("uniform bool useEmissiveMap;");
-    expect(sources[1]).toContain("texture(emissiveMap, vUv)");
+    expect(sources[1]).toContain("texture(emissiveMap, slotUv(vUv, 2))");
     expect(sources[1]).toContain("const float DIELECTRIC_F0 = 0.04;");
     expect(sources[1]).toContain("const float MIN_ROUGHNESS = 0.045;");
+  });
+
+  it("uploads UV rows only when the active material transform changes", () => {
+    const gl = createFakeGl();
+    const program = StandardProgram.create(gl);
+    const rows = new Float32Array(40);
+    rows[2] = 0.5;
+
+    program.setTextureTransforms(null, 0);
+    expect(gl.countOf("uniform4fv")).toBe(0);
+    program.setTextureTransforms(rows, 1);
+    program.setTextureTransforms(rows, 1);
+    expect(gl.countOf("uniform4fv")).toBe(1);
+    rows[2] = 0.25;
+    program.setTextureTransforms(rows, 2);
+    expect(gl.countOf("uniform4fv")).toBe(2);
+    program.setTextureTransforms(null, 3);
+    program.setTextureTransforms(null, 4);
+    expect(gl.countOf("uniform4fv")).toBe(3);
+    expect(
+      Array.from(gl.callsOf("uniform4fv").at(-1)?.args[1] as Float32Array),
+    ).toEqual(Array(40).fill(0));
   });
 
   it("uploads the view-projection, the model matrix and the base colour", () => {
@@ -9776,6 +9798,19 @@ describe("ShadowProgram — the §69 caster pipeline (R-18)", () => {
       gl.callsOf("getUniformLocation").map((call) => call.args[1]),
     ).toEqual(["shadowViewProjection", "model", "maskParameters"]);
     expect(program.disposed).toBe(false);
+  });
+
+  it("updates masked silhouette UVs and restores identity on the next material", () => {
+    const gl = createFakeGl();
+    const program = ShadowProgram.create(gl);
+    const rows = new Float32Array(40);
+    rows[2] = 0.5;
+    program.cutout.set(1, 0.5, rows);
+    const lastRows = () =>
+      Array.from(gl.callsOf("uniform4fv").at(-1)?.args[1] as Float32Array);
+    expect(lastRows()).toEqual([0, 0, 0.5, 0, 0, 0, 0, 0]);
+    program.cutout.set(1, 0.5);
+    expect(lastRows()).toEqual(Array(8).fill(0));
   });
 
   it("declares position and base UV inputs for masked silhouettes", () => {

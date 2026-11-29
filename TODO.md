@@ -2806,6 +2806,8 @@ gets read as history and never actioned. None is urgent; none blocks anything.
 
 ## Done
 
+- 2026-11-29 — Added per-slot texture transforms to standard materials and glTF imports, with rendered atlas-sampling checks.
+
 - 2026-11-29: Render and pick native one-pixel point lists on WebGL 2 and WebGPU, including glTF POINTS.
 
 - [x] 2026-09-10 — **Open-TODO audit + RFC 0005 close.** Subagent team

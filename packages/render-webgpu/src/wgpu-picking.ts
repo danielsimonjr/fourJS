@@ -106,7 +106,7 @@ import {
   type GpuTextureView,
   type GpuVertexBufferLayout,
 } from "./webgpu-device.js";
-import { CUTOUT_SHADER_SOURCE } from "./wgpu-cutout.js";
+import { CUTOUT_SHADER_SOURCE, writeCutoutUvRows } from "./wgpu-cutout.js";
 import type { WgpuGeometryCache, WgpuGeometryRecord } from "./wgpu-geometry.js";
 import {
   PARTICLE_VERTEX_BUFFER_LAYOUTS,
@@ -153,7 +153,7 @@ export const ID_PICK_OFFSET = 128;
 /**
  * Size of the shared ID binding, including the optional cutout parameter tail.
  */
-export const ID_UNIFORM_BYTES = 160;
+export const ID_UNIFORM_BYTES = 192;
 
 /** Byte offset of `ParticleIdUniforms.projection`. */
 export const PARTICLE_ID_PROJECTION_OFFSET = 0;
@@ -371,7 +371,12 @@ function createMeshIdPipelines(
 
 /** One item the pass will actually draw. */
 interface PackedDraw {
-  readonly mask?: { group: GpuBindGroup; factor: number; cutoff: number };
+  readonly mask?: {
+    group: GpuBindGroup;
+    factor: number;
+    cutoff: number;
+    rows?: Float32Array | null;
+  };
   readonly pipeline: GpuRenderPipeline;
   readonly geometry: WgpuGeometryRecord;
   readonly model: Matrix4;
@@ -756,7 +761,7 @@ export class WebgpuPickingService implements PickingService {
             });
           }
           family = this.#masked;
-          mask = { group, cutoff, factor };
+          mask = { group, cutoff, factor, rows: material.textureTransformRows };
         }
       }
       const pipeline = family(geometry.topology);
@@ -1296,6 +1301,7 @@ export class WebgpuPickingService implements PickingService {
         staging[idBase + 3] = idScratch[3];
         staging[idBase + 4] = draw.mask?.factor ?? 0;
         staging[idBase + 5] = draw.mask?.cutoff ?? 0;
+        if (draw.mask) writeCutoutUvRows(staging, idBase + 8, draw.mask.rows);
       }
       const buffer = this.#uniformBuffer;
       if (buffer !== null) {

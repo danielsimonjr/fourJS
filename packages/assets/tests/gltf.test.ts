@@ -1911,6 +1911,65 @@ describe("materials (§59 tier)", () => {
     );
   });
 
+  it("keeps the raw transform on each textureInfo and honors its texCoord override", async () => {
+    const document = corrupt(texturedDocument(), (c) => {
+      c["extensionsRequired"] = ["KHR_texture_transform"];
+      c["materials"] = [
+        {
+          pbrMetallicRoughness: {
+            baseColorTexture: {
+              index: 0,
+              texCoord: 1,
+              extensions: {
+                KHR_texture_transform: {
+                  texCoord: 0,
+                  offset: [0.2, 0.4],
+                  scale: [2, 3],
+                  rotation: 0.3,
+                },
+              },
+            },
+          },
+          emissiveTexture: {
+            index: 0,
+            extensions: { KHR_texture_transform: {} },
+          },
+        },
+      ];
+    });
+    const asset = await load(document, { decodeTexture: fakeDecode });
+    expect(asset.materials[0].textureTransforms).toEqual({
+      baseColorTexture: { offset: [0.2, 0.4], scale: [2, 3], rotation: 0.3 },
+      emissiveTexture: { offset: [0, 0], scale: [1, 1], rotation: 0 },
+    });
+  });
+
+  it.each([
+    [{ scale: [1] }, /expected 2 numbers/],
+    [{ texCoord: 1 }, /TEXCOORD_0 only/],
+    [{ offset: [0, "bad"] }, /finite number/],
+    [{ rotation: "bad" }, /finite number/],
+  ] as const)(
+    "refuses malformed or unsupported texture transforms",
+    async (extension, reason) => {
+      await expectRefusal(
+        load(
+          corrupt(texturedDocument(), (c) => {
+            c["materials"] = [
+              {
+                normalTexture: {
+                  index: 0,
+                  extensions: { KHR_texture_transform: extension },
+                },
+              },
+            ];
+          }),
+        ),
+        reason,
+      );
+    },
+  );
+
   it("refuses a texCoord other than 0 by name", async () => {
     await expectRefusal(
       load(

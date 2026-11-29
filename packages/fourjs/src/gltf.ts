@@ -90,7 +90,11 @@
  * `transformAuthority` on the nodes it hands to each system (§42).
  */
 
-import type { GltfAsset, GltfChannelRecord } from "@fourjs/assets";
+import type {
+  GltfAsset,
+  GltfChannelRecord,
+  GltfMaterialRecord,
+} from "@fourjs/assets";
 import {
   AnimationClip,
   AnimationTrack,
@@ -102,7 +106,11 @@ import {
 } from "@fourjs/animation";
 import { FourError } from "@fourjs/core";
 import { BufferGeometry } from "@fourjs/geometry";
-import { StandardMaterial } from "@fourjs/materials";
+import {
+  StandardMaterial,
+  type StandardTextureSlot,
+  type TextureUvTransform,
+} from "@fourjs/materials";
 import { Matrix4, Quaternion, Vector3 } from "@fourjs/math";
 import { Mesh, Texture } from "@fourjs/render";
 import {
@@ -115,6 +123,38 @@ import {
   SpotLight,
   type Node,
 } from "@fourjs/scene";
+
+/** Converts top-left glTF UV transforms into the loader's bottom-left geometry coordinates. */
+function materialTextureTransforms(
+  record: GltfMaterialRecord,
+): Partial<Record<StandardTextureSlot, TextureUvTransform>> | undefined {
+  if (record.textureTransforms === undefined) return undefined;
+  const transforms: Partial<Record<StandardTextureSlot, TextureUvTransform>> =
+    {};
+  const slots = {
+    baseColorTexture: "map",
+    metallicRoughnessTexture: "metalRoughnessMap",
+    emissiveTexture: "emissiveMap",
+    normalTexture: "normalMap",
+    occlusionTexture: "occlusionMap",
+  } as const;
+  for (const key of Object.keys(slots) as (keyof typeof slots)[]) {
+    const source = record.textureTransforms[key];
+    if (source === undefined || record[key] === null) continue;
+    const { offset, scale, rotation } = source;
+    // F(T(F(uv))), where F(u,v) = (u,1-v). The two reflections reverse the
+    // rotation and move the translation when V is scaled or rotated.
+    transforms[slots[key]] = {
+      repeat: scale,
+      rotation: -rotation,
+      offset: [
+        offset[0] - Math.sin(rotation) * scale[1],
+        1 - offset[1] - Math.cos(rotation) * scale[1],
+      ],
+    };
+  }
+  return transforms;
+}
 
 /**
  * One instantiation of a parsed glTF asset: fresh nodes over shared geometry,
@@ -359,6 +399,7 @@ export function instantiateGltf(asset: GltfAsset): GltfInstance {
     const record = asset.materials[i];
     materials.push(
       new StandardMaterial({
+        textureTransforms: materialTextureTransforms(record),
         baseColor: record.baseColor,
         metalness: record.metalness,
         ior: record.ior ?? 1.5,

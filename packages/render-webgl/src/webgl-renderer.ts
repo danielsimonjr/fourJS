@@ -3416,6 +3416,10 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               gl.bindTexture(GL.TEXTURE_2D, occlusionTexture);
               occlusionBound = true;
             }
+            standardProgram.setTextureTransforms?.(
+              item.material.textureTransformRows ?? null,
+              item.material.version,
+            );
             standardProgram.setFeatures(
               standardTexture !== null,
               metalRoughnessTexture !== null,
@@ -5002,7 +5006,11 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
           gl.bindTexture(GL.TEXTURE_2D, map);
           sampledMask = true;
         }
-        shadowProgram.cutout?.set(factor, map === null ? null : cutoff);
+        shadowProgram.cutout?.set(
+          factor,
+          map === null ? null : cutoff,
+          material?.textureTransformRows,
+        );
         shadowProgram.setModel(item.worldMatrix);
         gl.bindVertexArray(geometry.vertexArray);
         if (geometry.indexType === null) {
