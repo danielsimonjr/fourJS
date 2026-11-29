@@ -129,7 +129,7 @@ export function registerGpuReadbackTest(): void {
   }, info) => {
     const backend = info.project.name === "webgpu" ? "webgpu" : "webgl";
     const result = await page.evaluate(
-      (b) => window.fourIridescenceProbe!(b),
+      (b) => window.fourIridescenceProbe!(b as "webgl" | "webgpu"),
       backend,
     );
     expect(result.zero).toEqual(result.bare);
