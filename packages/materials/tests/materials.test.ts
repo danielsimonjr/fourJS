@@ -978,3 +978,27 @@ it("validates dielectric reflection strength and preserves unclamped nonnegative
     () => new StandardMaterial({ specularColor: [Infinity, 0, 0] }),
   ).toThrow(RangeError);
 });
+
+it("updates the three independent clearcoat maps and validates tangent-space scale", () => {
+  const m = new StandardMaterial();
+  const t = fakeTexture();
+  for (const slot of [
+    "clearcoatMap",
+    "clearcoatRoughnessMap",
+    "clearcoatNormalMap",
+  ] as const) {
+    expect(m[slot]).toBeNull();
+    const before = m.version;
+    m[slot] = t;
+    expect(m.version).toBeGreaterThan(before);
+    expect(m[slot]).toBe(t);
+    m[slot] = null;
+  }
+  expect(m.clearcoatNormalScale).toBe(1);
+  m.clearcoatNormalScale = -0.5;
+  expect(m.clearcoatNormalScale).toBe(-0.5);
+  expect(() => {
+    m.clearcoatNormalScale = Infinity;
+  }).toThrow();
+  m.dispose();
+});

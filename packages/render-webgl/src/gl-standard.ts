@@ -150,7 +150,7 @@ void main() {
 }
 `;
 
-const IDENTITY_UV_ROWS = new Float32Array(56);
+const IDENTITY_UV_ROWS = new Float32Array(80);
 
 /**
  * The fragment stage: §59's metallic-roughness BRDF under §68's one directional
@@ -217,11 +217,14 @@ uniform sampler2D normalMap;
 uniform bool useNormalMap;
 uniform sampler2D occlusionMap;
 uniform bool useOcclusionMap;
-uniform vec4 textureUvRows[14];
+uniform vec4 textureUvRows[20];
 uniform vec4 specularOffset;
 uniform int specularMaps;
 uniform sampler2D specularIntensityMap;
 uniform sampler2D specularColorMap;
+uniform sampler2D clearcoatMap;
+uniform sampler2D clearcoatRoughnessMap;
+uniform sampler2D clearcoatNormalMap;
 uniform float normalScaleOffset;
 uniform float occlusionStrengthOffset;
 uniform float alphaCutoff;
@@ -308,13 +311,15 @@ vec3 directLobe(
 }
 
 // A dielectric GGX top layer attenuates the base and adds a separate reflection.
-vec3 layeredLobe(vec3 n, vec3 v, vec3 l, float nDotL, vec3 diffuseColor, vec3 f0, float f90, float alpha2) {
-  vec3 base = directLobe(n,v,l,nDotL,diffuseColor,f0,f90,alpha2);
-  if (clearcoatFactors.x == 0.0) return base;
-  float fresnel = 0.04 + 0.96 * pow(1.0 - clamp(dot(n,v),0.0,1.0),5.0);
-  float r = max(clearcoatFactors.y, MIN_ROUGHNESS);
-  return base * (1.0 - clearcoatFactors.x * fresnel) + clearcoatFactors.x *
-    directLobe(n,v,l,nDotL,vec3(0.0),vec3(0.04),1.0,r*r*r*r);
+vec3 layeredLobe(vec3 n, vec3 v, vec3 l, float nDotL, vec3 diffuseColor, vec3 f0, float f90, float alpha2, vec2 coat, vec3 coatNormal) {
+  nDotL=max(nDotL,0.0);
+  vec3 base = nDotL * directLobe(n,v,l,nDotL,diffuseColor,f0,f90,alpha2);
+  float coatDotL=max(dot(coatNormal,l),0.0);
+  if (coat.x == 0.0) return base;
+  float fresnel = 0.04 + 0.96 * pow(1.0 - clamp(dot(coatNormal,v),0.0,1.0),5.0);
+  float r = max(coat.y, MIN_ROUGHNESS);
+  return base * (1.0 - coat.x * fresnel) + coat.x *
+    coatDotL * directLobe(coatNormal,v,l,coatDotL,vec3(0.0),vec3(0.04),1.0,r*r*r*r);
 }
 
 // Reconstruct the tangent frame from world-position and UV derivatives.
@@ -325,13 +330,13 @@ vec2 slotUv(vec4 coordinates, int slot) {
   return uv + vec2(dot(textureUvRows[slot * 2].xyz, inputUv), dot(textureUvRows[slot * 2 + 1].xyz, inputUv));
 }
 
-vec3 mappedNormal(vec3 n, vec3 dpdx, vec3 dpdy, vec2 duvdx, vec2 duvdy, vec2 normalUv) {
+vec3 mappedNormal(vec3 n, vec3 dpdx, vec3 dpdy, vec2 duvdx, vec2 duvdy, vec2 normalUv, sampler2D source, float scale) {
   vec3 tangent = cross(dpdy, n) * duvdx.x + cross(n, dpdx) * duvdy.x;
   vec3 bitangent = cross(dpdy, n) * duvdx.y + cross(n, dpdx) * duvdy.y;
   float frameLength = max(dot(tangent, tangent), dot(bitangent, bitangent));
   if (frameLength <= 1e-20) return n;
-  vec3 sampleNormal = textureGrad(normalMap, normalUv, duvdx, duvdy).xyz * 2.0 - 1.0;
-  sampleNormal.xy *= 1.0 + normalScaleOffset;
+  vec3 sampleNormal = textureGrad(source, normalUv, duvdx, duvdy).xyz * 2.0 - 1.0;
+  sampleNormal.xy *= scale;
   vec3 perturbed = mat3(tangent * inversesqrt(frameLength),
     bitangent * inversesqrt(frameLength), n) * sampleNormal;
   float magnitude = length(perturbed);
@@ -371,8 +376,17 @@ void main() {
   float f90 = mix(specularFactors.a, 1.0, metal);
   float normalLength = length(vNormal);
   vec3 n = normalLength > 0.0 ? vNormal / normalLength : vec3(0.0);
+  vec2 coat = clearcoatFactors.xy;
+  if ((specularMaps & 4)!=0) coat.x *= texture(clearcoatMap, slotUv(vUv,7)).r;
+  if ((specularMaps & 8)!=0) coat.y *= texture(clearcoatRoughnessMap, slotUv(vUv,8)).g;
+  vec3 coatNormal = n;
+  vec2 coatUv=slotUv(vUv,9);
+  vec2 coatDx=dFdx(coatUv), coatDy=dFdy(coatUv);
+  if ((specularMaps & 16) != 0 && normalLength > 0.0) {
+    coatNormal = mappedNormal(coatNormal, dpdx, dpdy, coatDx, coatDy, coatUv, clearcoatNormalMap, 1.0 + clearcoatFactors.z);
+  }
   if (useNormalMap && normalLength > 0.0) {
-    n = mappedNormal(n, dpdx, dpdy, duvdx, duvdy, normalUv);
+    n = mappedNormal(n, dpdx, dpdy, duvdx, duvdy, normalUv, normalMap, 1.0 + normalScaleOffset);
   }
   float occlusion = useOcclusionMap
     ? mix(1.0, texture(occlusionMap, slotUv(vUv, 4)).r, 1.0 + occlusionStrengthOffset) : 1.0;
@@ -382,7 +396,7 @@ void main() {
   if (normalLength > 0.0) {
     vec3 v = normalize(cameraPosition - vWorldPosition);
 
-    float coatTransmission = 1.0 - clearcoatFactors.x * (0.04 + 0.96 * pow(1.0-clamp(dot(n,v),0.0,1.0),5.0));
+    float coatTransmission = 1.0 - coat.x * (0.04 + 0.96 * pow(1.0-clamp(dot(coatNormal,v),0.0,1.0),5.0));
     shaded *= coatTransmission;
     emit *= coatTransmission;
     float alpha = max(rough, MIN_ROUGHNESS);
@@ -391,18 +405,18 @@ void main() {
 
     if (environmentIntensity > 0.0) {
       vec3 indirect = environmentLobe(n,v,diffuseColor,f0,f90,alpha2) * coatTransmission;
-      if (clearcoatFactors.x > 0.0) {
-        float coatAlpha = max(clearcoatFactors.y,MIN_ROUGHNESS);
+      if (coat.x > 0.0) {
+        float coatAlpha = max(coat.y,MIN_ROUGHNESS);
         coatAlpha *= coatAlpha;
-        indirect += clearcoatFactors.x * environmentLobe(n,v,vec3(0),vec3(0.04),1.0,coatAlpha*coatAlpha);
+        indirect += coat.x * environmentLobe(coatNormal,v,vec3(0),vec3(0.04),1.0,coatAlpha*coatAlpha);
       }
       shaded += indirect * occlusion;
     }
     vec3 l = -lightDirection;
     float nDotL = dot(n, l);
-    if (nDotL > 0.0) {
-      vec3 direct = layeredLobe(n, v, l, nDotL, diffuseColor, f0, f90, alpha2)
-        * lightColor * nDotL;
+    if (nDotL > 0.0 || (coat.x>0.0 && dot(coatNormal,l)>0.0)) {
+      vec3 direct = layeredLobe(n, v, l, nDotL, diffuseColor, f0, f90, alpha2, coat, coatNormal)
+        * lightColor;
       if (useShadow) {
         direct *= shadowFactor(vWorldPosition, n);
       }
@@ -416,9 +430,9 @@ void main() {
         irradiance *= punctualShadowFactor(i, vWorldPosition, n);
       }
       float pnDotL = dot(n, pl);
-      if (pnDotL > 0.0) {
-        shaded += layeredLobe(n, v, pl, pnDotL, diffuseColor, f0, f90, alpha2)
-          * irradiance * pnDotL;
+      if (pnDotL > 0.0 || (coat.x>0.0 && dot(coatNormal,pl)>0.0)) {
+        shaded += layeredLobe(n, v, pl, pnDotL, diffuseColor, f0, f90, alpha2, coat, coatNormal)
+          * irradiance;
       }
     }
   }
@@ -494,6 +508,7 @@ export class StandardProgram implements Disposable {
 
   readonly #coatLocation: GlUniformLocation;
   #coat = 0;
+  #coatNormalScale = 1;
   #coatRoughness = 0;
   readonly #emissiveLocation: GlUniformLocation;
 
@@ -653,7 +668,7 @@ export class StandardProgram implements Disposable {
     this.#environmentIntensity = locations[25];
     this.#specularLocation = locations[26];
     this.#specularMapsLocation = locations[27];
-    this.#specularSamplerLocations = locations.slice(28, 30);
+    this.#specularSamplerLocations = locations.slice(28, 33);
   }
 
   /**
@@ -702,6 +717,9 @@ export class StandardProgram implements Disposable {
         "specularMaps",
         "specularIntensityMap",
         "specularColorMap",
+        "clearcoatMap",
+        "clearcoatRoughnessMap",
+        "clearcoatNormalMap",
       ];
       return new StandardProgram(
         gl,
@@ -817,15 +835,18 @@ export class StandardProgram implements Disposable {
     dielectricReflectance = 0.04,
     clearcoat = 0,
     clearcoatRoughness = 0,
+    clearcoatNormalScale = 1,
   ): void {
     if (
       clearcoat !== this.#coat ||
+      clearcoatNormalScale !== this.#coatNormalScale ||
       clearcoatRoughness !== this.#coatRoughness
     ) {
       vec3Scratch[0] = clearcoat;
       vec3Scratch[1] = clearcoatRoughness;
-      vec3Scratch[2] = 0;
+      vec3Scratch[2] = clearcoatNormalScale - 1;
       this.#gl.uniform3fv(this.#coatLocation, vec3Scratch);
+      this.#coatNormalScale = clearcoatNormalScale;
       this.#coat = clearcoat;
       this.#coatRoughness = clearcoatRoughness;
     }
@@ -956,7 +977,7 @@ export class StandardProgram implements Disposable {
     }
     if (maps !== this.#specularMaps) {
       this.#gl.uniform1i(this.#specularMapsLocation, maps);
-      for (let i = 0; i < 2; i++)
+      for (let i = 0; i < 5; i++)
         if (maps & (1 << i))
           this.#gl.uniform1i(
             this.#specularSamplerLocations[i],

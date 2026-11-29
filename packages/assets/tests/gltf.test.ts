@@ -549,7 +549,7 @@ describe("document shell", () => {
     ])
       await expectRefusal(load(scene(spec)), /Specular strength/);
   });
-  it("reads scalar clearcoat factors and diagnoses unsupported texture slots", async () => {
+  it("reads scalar clearcoat factors and rejects missing texture references", async () => {
     const fixture = (coat: Record<string, unknown>) =>
       corrupt(triangleDocument(), (c) => {
         c["extensionsUsed"] = c["extensionsRequired"] = [
@@ -571,7 +571,7 @@ describe("document shell", () => {
     );
     await expectRefusal(
       load(fixture({ clearcoatNormalTexture: { index: 0 } })),
-      /Textured clearcoat/,
+      /index|texture/i,
     );
   });
   it("rejects invalid optical material factors", async () => {

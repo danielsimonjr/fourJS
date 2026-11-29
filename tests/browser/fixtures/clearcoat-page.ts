@@ -1,6 +1,6 @@
 import { planeGeometry } from "@fourjs/geometry";
 import { StandardMaterial } from "@fourjs/materials";
-import { Mesh, RenderTarget } from "@fourjs/render";
+import { Mesh, RenderTarget, Texture } from "@fourjs/render";
 import { registerStandardPipeline, WebglRenderer } from "@fourjs/render-webgl";
 import { WebgpuRenderer } from "@fourjs/render-webgpu";
 import {
@@ -23,6 +23,7 @@ export async function probeClearcoat(backend: "webgl" | "webgpu") {
   const target = new RenderTarget({ width: 17, height: 17 });
   const scene = new Scene();
   const geometry = planeGeometry({ width: 2, height: 2 });
+  geometry.uvs1 = geometry.uvs!.map((v, i) => (i % 2 ? v : v * 0.25));
   const material = new StandardMaterial({
     baseColor: [0, 0, 0, 1],
     ior: 1,
@@ -49,16 +50,39 @@ export async function probeClearcoat(backend: "webgl" | "webgpu") {
     renderer.render(scene, [view], undefined, target);
     return new Uint8Array(await renderer.readPixels(target))[(8 * 17 + 8) * 4];
   };
+  const packed = new Texture({
+    width: 2,
+    height: 1,
+    filter: "nearest",
+    data: Uint8Array.of(255, 77, 0, 0, 0, 255, 255, 255),
+  });
+  const normal = new Texture({
+    width: 1,
+    height: 1,
+    data: Uint8Array.of(250, 128, 160, 255),
+  });
   try {
     const bare = await read();
     material.clearcoat = 1;
     const shiny = await read();
     material.clearcoatRoughness = 1;
     const rough = await read();
+    material.clearcoatMap = packed;
+    material.clearcoatRoughnessMap = packed;
+    material.setTextureTransform("clearcoatRoughnessMap", { texCoord: 1 });
+    const noWeight = await read();
+    material.setTextureTransform("clearcoatMap", { texCoord: 1 });
+    const mapped = await read();
+    material.clearcoatNormalMap = normal;
+    const tilted = await read();
+    material.clearcoatNormalScale = 0;
+    const flat = await read();
     material.clearcoat = 0;
     const reset = await read();
-    return { bare, shiny, rough, reset };
+    return { bare, shiny, rough, reset, noWeight, mapped, tilted, flat };
   } finally {
+    packed.dispose();
+    normal.dispose();
     geometry.dispose();
     material.dispose();
     target.dispose();

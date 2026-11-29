@@ -148,6 +148,9 @@ function materialTextureTransforms(
     normalTexture: "normalMap",
     occlusionTexture: "occlusionMap",
     specularTexture: "specularIntensityMap",
+    clearcoatTexture: "clearcoatMap",
+    clearcoatRoughnessTexture: "clearcoatRoughnessMap",
+    clearcoatNormalTexture: "clearcoatNormalMap",
     specularColorTexture: "specularColorMap",
   } as const;
   for (const key of Object.keys(slots) as (keyof typeof slots)[]) {
@@ -458,6 +461,19 @@ export function instantiateGltf(asset: GltfAsset): GltfInstance {
             ? null
             : resources.textures[record.specularColorTexture],
         clearcoat: record.clearcoat ?? 0,
+        clearcoatNormalScale: record.clearcoatNormalScale,
+        clearcoatMap:
+          record.clearcoatTexture == null
+            ? null
+            : resources.textures[record.clearcoatTexture],
+        clearcoatRoughnessMap:
+          record.clearcoatRoughnessTexture == null
+            ? null
+            : resources.textures[record.clearcoatRoughnessTexture],
+        clearcoatNormalMap:
+          record.clearcoatNormalTexture == null
+            ? null
+            : resources.textures[record.clearcoatNormalTexture],
         clearcoatRoughness: record.clearcoatRoughness ?? 0,
         roughness: record.roughness,
         emissive: record.emissive,

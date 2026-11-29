@@ -487,7 +487,15 @@ it("round-trips embedded PNG rows, RGBA channels, sampler reuse and transformed 
     specularColor: [1.8, 0.3, 0.7],
     specularColorMap: color,
     specularIntensityMap: packed,
+    clearcoat: 0.8,
+    clearcoatRoughness: 0.4,
+    clearcoatNormalScale: 0.25,
+    clearcoatMap: packed,
+    clearcoatRoughnessMap: packed,
+    clearcoatNormalMap: packed,
     textureTransforms: {
+      clearcoatMap: { texCoord: 1, rotation: -0.3 },
+      clearcoatNormalMap: { repeat: [0.3, 0.7] },
       specularIntensityMap: { rotation: 0.23, offset: [0.4, 0.7] },
       specularColorMap: { texCoord: 1, repeat: [0.8, 0.6] },
       map: {
@@ -558,6 +566,13 @@ it("round-trips embedded PNG rows, RGBA channels, sampler reuse and transformed 
     mipmaps: true,
   });
   expect(a.material.normalMap?.colorSpace).toBe("linear");
+  expect(a.material.clearcoatNormalScale).toBe(0.25);
+  for (const tex of [
+    a.material.clearcoatMap,
+    a.material.clearcoatNormalMap,
+    a.material.clearcoatRoughnessMap,
+  ])
+    expect(tex).toBe(a.material.normalMap);
   expect(a.material.specularIntensity).toBe(0.37);
   expect(a.material.specularColor).toEqual([1.8, 0.3, 0.7]);
   expect(a.material.specularIntensityMap).toBe(a.material.normalMap);

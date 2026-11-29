@@ -3472,11 +3472,8 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
             if (occlusionTexture !== null)
               gl.bindTexture(GL.TEXTURE_2D, occlusionTexture);
             let specularMaps = 0;
-            for (let i = 0; i < 2; i++) {
-              const source =
-                i === 0
-                  ? item.material.specularIntensityMap
-                  : item.material.specularColorMap;
+            for (let i = 0; i < PHYSICAL_TEXTURE_SLOTS.length; i++) {
+              const source = item.material[PHYSICAL_TEXTURE_SLOTS[i]];
               if (!source) continue;
               gl.activeTexture(GL.TEXTURE0 + SPECULAR_TEXTURE_UNIT + i);
               mapUnitActive = false;
@@ -3528,6 +3525,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               item.material.dielectricReflectance,
               item.material.clearcoat,
               item.material.clearcoatRoughness,
+              item.material.clearcoatNormalScale,
             );
           } else {
             if (activeKind !== "unlit") {
@@ -3665,7 +3663,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
         gl.activeTexture(GL.TEXTURE0 + OCCLUSION_TEXTURE_UNIT);
         gl.bindTexture(GL.TEXTURE_2D, null);
       }
-      for (let i = 0; i < 2; i++)
+      for (let i = 0; i < PHYSICAL_TEXTURE_SLOTS.length; i++)
         if (specularBound & (1 << i)) {
           gl.activeTexture(GL.TEXTURE0 + SPECULAR_TEXTURE_UNIT + i);
           gl.bindTexture(GL.TEXTURE_2D, null);
@@ -5175,3 +5173,11 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     }
   }
 }
+
+const PHYSICAL_TEXTURE_SLOTS = [
+  "specularIntensityMap",
+  "specularColorMap",
+  "clearcoatMap",
+  "clearcoatRoughnessMap",
+  "clearcoatNormalMap",
+] as const;

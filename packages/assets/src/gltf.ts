@@ -303,7 +303,10 @@ export type GltfTextureSlot =
   | "normalTexture"
   | "occlusionTexture"
   | "specularTexture"
-  | "specularColorTexture";
+  | "specularColorTexture"
+  | "clearcoatTexture"
+  | "clearcoatRoughnessTexture"
+  | "clearcoatNormalTexture";
 
 /**
  * One glTF material at §59's metallic-roughness tier.
@@ -333,6 +336,10 @@ export interface GltfMaterialRecord {
   readonly specularColor?: readonly [number, number, number];
   /** Dielectric reflection weight uses alpha, and its color texture uses sRGB components. */
   readonly specularTexture?: number | null;
+  readonly clearcoatTexture?: number | null;
+  readonly clearcoatRoughnessTexture?: number | null;
+  readonly clearcoatNormalTexture?: number | null;
+  readonly clearcoatNormalScale?: number;
   readonly specularColorTexture?: number | null;
   /** Dielectric clearcoat layer and its perceptual roughness. */
   readonly clearcoat?: number;
@@ -2508,6 +2515,8 @@ async function parseGltf(
     let specularTexture: number | null = null,
       specularColorTexture: number | null = null;
     let clearcoat: number | undefined, clearcoatRoughness: number | undefined;
+    const coatMaps: Partial<Record<GltfTextureSlot, number>> = {};
+    let clearcoatNormalScale = 1;
     let emissiveStrength = 1;
     if (record["extensions"] !== undefined) {
       const extensions = asObject(
@@ -2580,9 +2589,26 @@ async function parseGltf(
           "clearcoatTexture",
           "clearcoatRoughnessTexture",
           "clearcoatNormalTexture",
-        ]) {
-          if (coat[key] !== undefined)
-            refuse(url, at + "." + key, "Textured clearcoat is not supported.");
+        ] as const) {
+          if (coat[key] === undefined) continue;
+          const path = at + "." + key;
+          const index = textureInfo(
+            coat[key],
+            path,
+            key,
+            coordinates,
+            transforms,
+          );
+          coatMaps[key] = index;
+          referenceTexture(index, "linear");
+          if (key === "clearcoatNormalTexture")
+            clearcoatNormalScale = optionalNumber(
+              asObject(coat[key], url, path),
+              "scale",
+              1,
+              url,
+              path,
+            );
         }
       }
       if (extensions[IOR_EXTENSION] !== undefined) {
@@ -2681,7 +2707,25 @@ async function parseGltf(
               specularColorTexture,
             ),
           }),
-      ...(clearcoat === undefined ? {} : { clearcoat, clearcoatRoughness }),
+      ...(clearcoat === undefined
+        ? {}
+        : {
+            clearcoat,
+            clearcoatRoughness,
+            clearcoatNormalScale,
+            clearcoatTexture: usable(
+              "clearcoatTexture",
+              coatMaps.clearcoatTexture ?? null,
+            ),
+            clearcoatRoughnessTexture: usable(
+              "clearcoatRoughnessTexture",
+              coatMaps.clearcoatRoughnessTexture ?? null,
+            ),
+            clearcoatNormalTexture: usable(
+              "clearcoatNormalTexture",
+              coatMaps.clearcoatNormalTexture ?? null,
+            ),
+          }),
       emissive: [
         emissive[0] * emissiveStrength,
         emissive[1] * emissiveStrength,
@@ -2897,6 +2941,22 @@ async function parseGltf(
         emissiveTexture: drop("emissiveTexture", material.emissiveTexture),
         normalTexture: drop("normalTexture", material.normalTexture),
         occlusionTexture: drop("occlusionTexture", material.occlusionTexture),
+        ...(material.clearcoat === undefined
+          ? {}
+          : {
+              clearcoatTexture: drop(
+                "clearcoatTexture",
+                material.clearcoatTexture ?? null,
+              ),
+              clearcoatRoughnessTexture: drop(
+                "clearcoatRoughnessTexture",
+                material.clearcoatRoughnessTexture ?? null,
+              ),
+              clearcoatNormalTexture: drop(
+                "clearcoatNormalTexture",
+                material.clearcoatNormalTexture ?? null,
+              ),
+            }),
         ...(material.specularIntensity === undefined
           ? {}
           : {
