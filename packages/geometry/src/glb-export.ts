@@ -22,6 +22,61 @@ export interface GlbSurface {
   readonly alphaCutoff?: number | null;
 }
 
+/** Lens parameters for a glTF 2.0 camera, in radians and scene units. */
+export type GlbCamera =
+  | {
+      readonly type: "perspective";
+      readonly perspective: {
+        readonly yfov: number;
+        readonly aspectRatio?: number;
+        readonly znear: number;
+        readonly zfar?: number;
+      };
+    }
+  | {
+      readonly type: "orthographic";
+      readonly orthographic: {
+        readonly xmag: number;
+        readonly ymag: number;
+        readonly znear: number;
+        readonly zfar: number;
+      };
+    };
+
+/** Checks the bounds and finite JSON numbers required by core glTF camera projections. */
+function validateCamera(camera: GlbCamera): void {
+  const lens =
+    camera.type === "perspective" ? camera.perspective : camera.orthographic;
+  if (
+    !Number.isFinite(lens.znear) ||
+    lens.znear < 0 ||
+    (lens.zfar !== undefined &&
+      !(Number.isFinite(lens.zfar) && lens.zfar > lens.znear))
+  ) {
+    throw new RangeError("Invalid glTF camera clipping distances.");
+  }
+  if (camera.type === "perspective") {
+    const { yfov, aspectRatio, znear } = camera.perspective;
+    if (
+      !(yfov > 0 && yfov < Math.PI) ||
+      znear === 0 ||
+      (aspectRatio !== undefined &&
+        !(Number.isFinite(aspectRatio) && aspectRatio > 0))
+    ) {
+      throw new RangeError("Invalid glTF perspective camera.");
+    }
+  } else {
+    const { xmag, ymag } = camera.orthographic;
+    if (!(
+      Number.isFinite(xmag) &&
+      xmag !== 0 &&
+      Number.isFinite(ymag) &&
+      ymag !== 0
+    ))
+      throw new RangeError("Invalid glTF orthographic magnification.");
+  }
+}
+
 /** Joint node indices in palette order, with column-major inverse bind matrices. */
 export interface GlbSkin {
   readonly joints: readonly number[];
@@ -48,6 +103,7 @@ export interface GlbMeshNode {
   readonly name?: string;
   readonly geometry?: BufferGeometry;
   readonly surface?: GlbSurface;
+  readonly camera?: GlbCamera;
   readonly skin?: GlbSkin;
   readonly trs?: {
     readonly translation: readonly number[];
@@ -299,10 +355,17 @@ export function exportMeshHierarchyGlb(
     name?: string;
     primitives: (ReturnType<typeof primitiveFor> & { material?: number })[];
   }[] = [];
+  const cameras: GlbCamera[] = [];
   const skins: { joints: readonly number[]; inverseBindMatrices: number }[] =
     [];
   const skinIndices = new Map<GlbSkin, number>();
   const encodedNodes = nodes.map((node) => {
+    let camera: number | undefined;
+    if (node.camera) {
+      validateCamera(node.camera);
+      camera = cameras.length;
+      cameras.push(node.camera);
+    }
     let skin: number | undefined;
     const joints = node.geometry?.joints;
     if (node.skin) {
@@ -399,6 +462,7 @@ export function exportMeshHierarchyGlb(
     return {
       name: node.name,
       mesh,
+      camera,
       skin,
       matrix: node.matrix,
       ...node.trs,
@@ -495,6 +559,7 @@ export function exportMeshHierarchyGlb(
     scenes: [{ nodes: roots.length ? roots : undefined }],
     nodes: encodedNodes.length ? encodedNodes : undefined,
     animations: encodedAnimations.length ? encodedAnimations : undefined,
+    cameras: cameras.length ? cameras : undefined,
     skins: skins.length ? skins : undefined,
     materials: materials.length ? materials : undefined,
     extensionsUsed: extensionsUsed.size ? [...extensionsUsed] : undefined,

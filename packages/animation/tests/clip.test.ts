@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   AnimationClip,
+  subclip,
   type AnimationEvent,
   type TrackSampleSink,
 } from "../src/clip.js";
@@ -425,5 +426,62 @@ describe("AnimationClip.sampleAll", () => {
     }
 
     expect(constructionCount()).toBe(0);
+  });
+});
+
+describe("AnimationClip.subclip", () => {
+  const sourceTrack = new AnimationTrack({
+    path: "value",
+    adapter: numberAdapter,
+    times: [0, 1, 2, 3],
+    values: [0, 4, -2, 1],
+    interpolation: "cubic",
+  });
+  const source = new AnimationClip({
+    name: "long",
+    tracks: [sourceTrack],
+    events: [
+      { name: "before", time: 0 },
+      { name: "cut", time: 0.25 },
+      { name: "middle", time: 1 },
+      { name: "end", time: 2.5 },
+      { name: "after", time: 3 },
+    ],
+  });
+  it("retains curved motion and events across cuts between authored keys", () => {
+    const clip = subclip(source, 0.25, 2.5, "short");
+    expect(clip.name).toBe("short");
+    expect(clip.duration).toBe(2.25);
+    expect(clip.events.map((e) => [e.name, e.time])).toEqual([
+      ["cut", 0],
+      ["middle", 0.75],
+      ["end", 2.25],
+    ]);
+    const track = clip.tracks[0];
+    expect(track.times).toEqual([0, 0.75, 1.75, 2.25]);
+    expect(track.values[0]).toBe(sourceTrack.sample(0.25, 0));
+    for (const t of [-1, 0, 0.1, 0.7, 1.4, 2.25, 3]) {
+      expect(track.sample(t, 0)).toBe(
+        sourceTrack.sample(Math.max(0.25, Math.min(2.5, t + 0.25)), 0),
+      );
+    }
+    expect(source.events[1].time).toBe(0.25);
+    expect(subclip(clip, 0.25, 1).tracks[0].sample(0.2, 0)).toBeCloseTo(
+      sourceTrack.sample(0.7, 0),
+    );
+  });
+  it("captures a single pose and rejects invalid ranges", () => {
+    const still = subclip(source, 1, 1);
+    expect(still.name).toBe(source.name);
+    expect(still.tracks[0].times).toEqual([0]);
+    expect(still.tracks[0].sample(2, 0)).toBe(4);
+    for (const [a, b] of [
+      [-1, 1],
+      [2, 1],
+      [0, 4],
+      [NaN, 1],
+      [0, Infinity],
+    ])
+      expectInvalid(() => subclip(source, a, b));
   });
 });

@@ -116,6 +116,7 @@ import {
   LIGHT_UNIFORM_BYTES,
   LIGHT_UNIFORM_MEMBERS_WGSL,
   LIGHT_UNIFORM_STRIDE_BYTES,
+  ENVIRONMENT_ENTRIES,
 } from "./wgpu-lights.js";
 import {
   FRAGMENT_ENTRY_POINT,
@@ -200,10 +201,12 @@ export const SHADOW_SAMPLER_BINDING = 2;
  */
 export function createShadowLightsBindGroupLayout(
   device: GpuDevice,
+  environment = false,
 ): GpuBindGroupLayout {
   return device.createBindGroupLayout({
     label: "fourJS:shadow-lights",
     entries: [
+      ...(environment ? ENVIRONMENT_ENTRIES : []),
       {
         binding: 0,
         visibility: GPU_SHADER_STAGE.FRAGMENT,

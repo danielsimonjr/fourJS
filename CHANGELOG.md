@@ -35,15 +35,27 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 - Added Three.js scalar multiplication and division names to Vector2, Vector3 and Vector4. Vector2 and Vector3 also expose scaled addition and squared distance under their Three.js names.
 
+### 2026-11-29 — TGA textures
+
+- Load raw and run-length encoded TGA textures through the native asset manager. Color maps, grayscale alpha and all four image origins are supported.
+
 ### 2026-11-29 — XYZ point cloud loading
 
 - Added a bounded asset loader for plain and colored XYZ point clouds.
+
+### 2026-11-29 — WebXR presentation
+
+- `startWebXRPresentation` renders tracked views through native cameras into a WebGL 2 compositor framebuffer. Session end releases the frame loop and leaves the renderer available for ordinary canvas rendering.
 
 ### 2026-11-29 — camera-specific level of detail
 
 - Register alternative scene subtrees with `LOD.addLevel(node, distance)`. Each viewport
   renders and picks the level selected by the distance between its camera and the group.
   Nested levels follow ancestor transforms. Shared shadow maps use the closest level.
+
+### 2026-11-29 — cube-map material lighting
+
+- Light standard materials on WebGL and WebGPU with `setEnvironmentLight(scene, texture, intensity)`. Both backends sample diffuse radiance and roughness-dependent reflections independently of the scene background.
 
 ### 2026-11-29 — cube-map backgrounds
 
@@ -57,6 +69,7 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ### 2026-11-29 — glTF cameras
 
+- GLB scene export can include perspective and centered orthographic cameras in mesh hierarchies and camera-only files.
 - The glTF loader imports perspective and orthographic cameras. Instances expose each camera with its node transform, projection and clipping planes. Perspective cameras with an omitted far plane support infinite viewing distance.
 
 ### 2026-11-28 — code-docs gate: every exported symbol has a doc comment

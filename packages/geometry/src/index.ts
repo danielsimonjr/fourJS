@@ -16,6 +16,7 @@ export { edgesGeometry, wireframeGeometry } from "./mesh-edges.js";
 export {
   exportGeometryGlb,
   exportMeshHierarchyGlb,
+  type GlbCamera,
   type GlbMeshNode,
   type GlbSurface,
   type GlbSkin,
@@ -140,3 +141,4 @@ export {
   type PolarGridGuideOptions,
 } from "./guides.js";
 export { exportObj, type ObjMesh } from "./obj-export.js";
+export { exportPly, type PlyFormat, type PlyMesh } from "./ply-export.js";
