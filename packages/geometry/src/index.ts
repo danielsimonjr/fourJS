@@ -149,3 +149,4 @@ export {
   convexGeometry,
   type ConvexHullFace,
 } from "./convex-hull.js";
+export { decalGeometry, type DecalGeometryOptions } from "./decal.js";

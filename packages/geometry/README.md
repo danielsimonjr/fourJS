@@ -50,3 +50,20 @@ to build a renderable UV patch. The builder generates positions, surface normals
 texture coordinates and indexed triangles from the supplied function.
 
 The GLB hierarchy exporter accepts named transform channels with STEP, LINEAR or CUBICSPLINE interpolation. Each animation target uses local translation, rotation and scale. Time accessors store their first and last sample and are independent of vertex buffers.
+
+## Projecting decals
+
+`decalGeometry` clips base mesh triangles to an oriented projector and returns a world-space triangle mesh. Attach the decal mesh to a world-space root with an identity transform. A negative width or height mirrors its projected UVs. The output includes interpolated normals when the source supplies them.
+
+```ts
+const decal = new Mesh(
+  decalGeometry(source.geometry, {
+    worldMatrix: resolveWorldTransform(source),
+    position: hit.point,
+    orientation: projectorRotation,
+    size: { x: 0.5, y: 0.5, z: 0.1 },
+  }),
+  decalMaterial,
+);
+scene.add(decal);
+```
