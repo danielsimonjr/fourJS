@@ -30,8 +30,9 @@ export {
   WebGPUCoordinateSystem,
 } from "./matrix4.js";
 export type { DepthRange } from "./matrix4.js";
-export type { QuaternionArray } from "./quaternion.js";
+export type { EulerOrder, QuaternionArray } from "./quaternion.js";
 export { Quaternion } from "./quaternion.js";
+export { Euler } from "./euler.js";
 export { OBB } from "./obb.js";
 export { Ray } from "./ray.js";
 export { rayBoxParameter } from "./ray-box.js";
