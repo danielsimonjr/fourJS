@@ -420,13 +420,18 @@ function writeUnitNormals(
   }
 }
 
-/** Copies whole vertex tuples in draw order into an independent stream. */
-function expandIndexedStream<T extends Float32Array | Uint16Array>(
+/** Copies vertex tuples into an independent stream, expanding an optional draw order. */
+function copyVertexStream<T extends Float32Array | Uint16Array>(
   source: T,
-  indices: GeometryIndexArray,
+  indices: GeometryIndexArray | undefined,
   width: number,
   ArrayType: new (length: number) => T,
 ): T {
+  if (indices === undefined) {
+    const copy = new ArrayType(source.length);
+    copy.set(source);
+    return copy;
+  }
   const result = new ArrayType(indices.length * width);
   for (let i = 0; i < indices.length; i++) {
     const offset = indices[i] * width;
@@ -1027,31 +1032,39 @@ export class BufferGeometry extends Geometry {
   toNonIndexed(): BufferGeometry {
     if (this.#disposed)
       throw new TypeError("Cannot expand a disposed geometry.");
-    const indices = this.#indices;
-    if (indices === undefined) return this;
-    const expand = (source: Float32Array, width = 3): Float32Array =>
-      expandIndexedStream(source, indices, width, Float32Array);
+    return this.#indices === undefined
+      ? this
+      : this.#copyStreams(this.#indices);
+  }
+
+  /** Copies all aligned vertex streams using the same vertex order. */
+  #copyStreams(indices?: GeometryIndexArray): BufferGeometry {
+    const copy = (source: Float32Array, width = 3): Float32Array =>
+      copyVertexStream(source, indices, width, Float32Array);
     const optional = (
       source: Float32Array | undefined,
       width = 3,
     ): Float32Array | undefined =>
-      source === undefined ? undefined : expand(source, width);
+      source === undefined ? undefined : copy(source, width);
     return new BufferGeometry({
-      positions: expand(this.#positions),
+      positions: copy(this.#positions),
       normals: optional(this.#normals),
       uvs: optional(this.#uvs, 2),
       colors: optional(this.#colors, 4),
       joints:
         this.#joints === undefined
           ? undefined
-          : expandIndexedStream(this.#joints, indices, 4, Uint16Array),
+          : copyVertexStream(this.#joints, indices, 4, Uint16Array),
       weights: optional(this.#weights, 4),
       positions1: optional(this.#positions1),
       normals1: optional(this.#normals1),
       extraMorphTargets: this.#extraMorphTargets?.map((target) => ({
-        positions: expand(target.positions),
-        normals: optional(target.normals),
+        positions: copy(target.positions),
+        ...(target.normals === undefined
+          ? {}
+          : { normals: copy(target.normals) }),
       })),
+      indices: indices === undefined ? this.#indices?.slice() : undefined,
       mode: this.#mode,
     });
   }
@@ -1178,22 +1191,7 @@ export class BufferGeometry extends Geometry {
           "data (§83: disposed resource still in use).",
       );
     }
-    return new BufferGeometry({
-      positions: this.#positions.slice(),
-      normals: this.#normals?.slice(),
-      uvs: this.#uvs?.slice(),
-      colors: this.#colors?.slice(),
-      joints: this.#joints?.slice(),
-      weights: this.#weights?.slice(),
-      positions1: this.#positions1?.slice(),
-      normals1: this.#normals1?.slice(),
-      extraMorphTargets: this.#extraMorphTargets?.map((t) => ({
-        positions: t.positions.slice(),
-        ...(t.normals === undefined ? {} : { normals: t.normals.slice() }),
-      })),
-      indices: this.#indices?.slice(),
-      mode: this.#mode,
-    });
+    return this.#copyStreams();
   }
 
   /**
