@@ -40,6 +40,7 @@ import {
   latheGeometry,
   sphereGeometry,
   torusGeometry,
+  torusKnotGeometry,
   tubeGeometry,
 } from "../src/index.js";
 
@@ -1106,5 +1107,102 @@ describe("heightFieldGeometry (§53)", () => {
         depth: -1,
       }),
     ).toThrow(RangeError);
+  });
+});
+
+describe("torusKnotGeometry", () => {
+  it("matches r187 samples on a trefoil and on a custom (3, 2) knot", () => {
+    const trefoil = torusKnotGeometry();
+    expect(trefoil.vertexCount).toBe(65 * 9);
+    expect(trefoil.drawCount).toBe(64 * 8 * 6);
+    const position = vertex(trefoil, 0);
+    expect(position.x).toBeCloseTo(1.1000123024, 6);
+    expect(position.y).toBeCloseTo(-0.0027999515, 6);
+    expect(position.z).toBeCloseTo(-0.001399999, 6);
+    expect(assertSurface(trefoil, "trefoil").degenerate).toBe(0);
+    const geometry = torusKnotGeometry({
+      radius: 2,
+      tube: 0.1,
+      tubularSegments: 32,
+      radialSegments: 5,
+      p: 3,
+      q: 2,
+    });
+    const v = vertex(geometry, 51),
+      n = normalAt(geometry, 51);
+    expect(v.x).toBeCloseTo(0.0327597521, 6);
+    expect(v.y).toBeCloseTo(-1.0809015036, 6);
+    expect(v.z).toBeCloseTo(0.0488031618, 6);
+    expect(n.x).toBeCloseTo(0.3275975287, 6);
+    expect(n.y).toBeCloseTo(-0.8090148568, 6);
+    expect(n.z).toBeCloseTo(0.4880316257, 6);
+    expect(uvAt(geometry, 51)[0]).toBe(0.25);
+    expect(uvAt(geometry, 51)[1]).toBeCloseTo(0.6, 6);
+    const first = vertex(geometry, 0);
+    for (const end of [5, 32 * 6]) {
+      const last = vertex(geometry, end);
+      expect(last.x).toBeCloseTo(first.x, 6);
+      expect(last.y).toBeCloseTo(first.y, 6);
+      expect(last.z).toBeCloseTo(first.z, 6);
+    }
+    expect(uvAt(geometry, 5)).toEqual([0, 1]);
+    expect(uvAt(geometry, 32 * 6)).toEqual([1, 0]);
+  });
+
+  it("validates knot parameters", () => {
+    for (const options of [
+      { p: 0 },
+      { p: 1.5 },
+      { q: NaN },
+      { radius: 0 },
+      { tube: -1 },
+      { radialSegments: 1 },
+      { tubularSegments: 2 },
+    ]) {
+      expect(() => torusKnotGeometry(options)).toThrow(RangeError);
+    }
+  });
+});
+
+describe("lathe angular sweep", () => {
+  it("matches an r187 sector sample using the fourJS +X meridian", () => {
+    const points = [
+      { x: 1, y: -1 },
+      { x: 2, y: 0 },
+      { x: 0, y: 2 },
+    ];
+    const geometry = latheGeometry({
+      points,
+      segments: 6,
+      phiStart: Math.PI / 6,
+      phiLength: Math.PI,
+    });
+    // r187 sample (2,0,0) at u=1/3 is (0,0,2) in the fourJS meridian convention.
+    const point = vertex(geometry, 9),
+      normal = normalAt(geometry, 9);
+    expect(point.x).toBeCloseTo(0, 6);
+    expect(point.y).toBe(0);
+    expect(point.z).toBe(2);
+    expect(normal.x).toBeCloseTo(0, 6);
+    expect(normal.y).toBeCloseTo(0.31622776, 6);
+    expect(normal.z).toBeCloseTo(0.94868332, 6);
+    expect(uvAt(geometry, 9)[0]).toBeCloseTo(1 / 3, 6);
+    expect(uvAt(geometry, 9)[1]).toBe(0.5);
+    expect(vertex(geometry, 0).z).toBeCloseTo(0.5, 6);
+    expect(vertex(geometry, 6).z).toBeCloseTo(-0.5, 6);
+    expect(latheGeometry().vertexCount).toBe(3 * 13);
+    expect(latheGeometry({ points }).vertexCount).toBe(3 * 33);
+    expect(latheGeometry({ points, phiLength: 8 }).positions).toEqual(
+      latheGeometry({ points }).positions,
+    );
+    expect(vertex(latheGeometry({ points, phiLength: -1 }), 32)).toEqual({
+      x: 1,
+      y: -1,
+      z: 0,
+    });
+    expect(() => latheGeometry({ points, phiStart: NaN })).toThrow(RangeError);
+    expect(() => latheGeometry({ points, phiLength: Infinity })).toThrow(
+      RangeError,
+    );
   });
 });
