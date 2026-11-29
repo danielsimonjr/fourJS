@@ -8,6 +8,13 @@ Implements the MVP tier of §50–53 in [`docs/SPECIFICATION.md`](../../docs/SPE
 
 `dashedLineGeometry(points, { dashSize, gapSize, offset, scale })` returns native line geometry. The pattern follows local 3D distance through corners. Use `closed` to include the closing edge or `segments` to restart the pattern at each independent pair.
 
+## Crease-angle normals
+
+`creasedNormalsGeometry(mesh, angle)` rebuilds base normals with an angular
+smoothing threshold in radians. Coincident triangle corners can share shading
+across UV seams. The default threshold is 60 degrees, and zero gives flat
+shading. The output owns its expanded attribute streams.
+
 ## Projecting decals
 
 `decalGeometry` clips base mesh triangles to an oriented projector and returns a world-space triangle mesh. Attach the decal mesh to a world-space root with an identity transform. A negative width or height mirrors its projected UVs. The output includes interpolated normals when the source supplies them.
