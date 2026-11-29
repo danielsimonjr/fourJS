@@ -147,6 +147,9 @@ export {
   roundedBoxGeometry,
   type RoundedBoxGeometryOptions,
 } from "./rounded-box.js";
+
+export { transformGeometry, centerGeometry } from "./transform-geometry.js";
+
 export { parametricGeometry } from "./parametric.js";
 export {
   ConvexHull,
