@@ -410,7 +410,7 @@ export function registerGpuReadbackTest(): void {
     for (const [i, expected] of [128, 0, 128, 191].entries())
       expect(Math.abs(pixels.blended[i] - expected)).toBeLessThanOrEqual(1);
   });
-  test("WebXR renders left and right views into the compositor framebuffer", async ({
+  test("WebXR samples each real depth texture layer and renders both compositor views", async ({
     page,
   }, info) => {
     test.skip(info.project.name === "webgpu", "WebXR base layers use WebGL");
@@ -419,6 +419,8 @@ export function registerGpuReadbackTest(): void {
         [255, 0, 0, 255],
         [0, 255, 0, 255],
         [0, 0, 0, 0],
+        [64, 0, 0, 255],
+        [128, 0, 0, 255],
       ],
     );
   });
