@@ -31,6 +31,7 @@ export type {
   TrackSampleSink,
 } from "./clip.js";
 export { AnimationClip, subclip } from "./clip.js";
+export { AnimationClipGroup } from "./clip-group.js";
 
 export type {
   BlendTree,

@@ -172,6 +172,16 @@ export function registerGpuReadbackTest(): void {
       expect(result.below[i][0]).toBeCloseTo(i === 0 ? 4 : 0, 2);
     }
   });
+
+  test("wide lines retain their pixel width at different depths", async ({
+    page,
+  }, info) => {
+    const thickness = await page.evaluate(
+      (b) => window.fourWideLinesProbe!(b),
+      info.project.name === "webgpu" ? ("webgpu" as const) : ("webgl" as const),
+    );
+    expect(thickness).toEqual([8, 8]);
+  });
   test("HDR scene values survive storage and selectable output tone mapping", async ({
     page,
   }, info) => {
