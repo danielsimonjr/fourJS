@@ -840,7 +840,7 @@ interface NodePipelineState {
   readonly depthTest: boolean;
   readonly depthWrite: boolean;
   readonly colorWrite: boolean;
-  readonly topology: "triangle-list" | "line-list";
+  readonly topology: "triangle-list" | "line-list" | "point-list";
   readonly colorFormat: string;
   readonly depthFormat: string | null;
   readonly stencil: WgpuStencilDescriptor | null;
