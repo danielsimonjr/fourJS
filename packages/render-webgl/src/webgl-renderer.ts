@@ -3481,7 +3481,11 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
             if (occlusionTexture !== null)
               gl.bindTexture(GL.TEXTURE_2D, occlusionTexture);
             let specularMaps = 0;
-            for (let i = 0; surface && i < PHYSICAL_TEXTURE_SLOTS.length + 2; i++) {
+            for (
+              let i = 0;
+              surface && i < PHYSICAL_TEXTURE_SLOTS.length + 2;
+              i++
+            ) {
               const source =
                 i === 5
                   ? item.material.transmission > 0

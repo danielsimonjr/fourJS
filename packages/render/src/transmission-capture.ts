@@ -2,6 +2,14 @@ import type { Viewport } from "@fourjs/scene";
 import type { RenderItem } from "./render-list.js";
 import { RenderTarget, type RenderTargetFormat } from "./render-target.js";
 
+function isTransmissive(item: RenderItem): boolean {
+  return (
+    item.kind === "standard" &&
+    !item.material.unlit &&
+    item.material.transmission > 0
+  );
+}
+
 /** Per-camera opaque color attachments used to shade transmissive surfaces. */
 export class TransmissionCapture {
   readonly #targets = new Map<string, RenderTarget>();
@@ -27,18 +35,12 @@ export class TransmissionCapture {
     stencil: boolean,
     draw: (items: RenderItem[], view: Viewport, target: RenderTarget) => void,
   ): boolean {
-    if (
-      !items.some(
-        (item) => item.kind === "standard" && item.material.transmission > 0,
-      )
-    ) {
+    if (!items.some(isTransmissive)) {
       this.dispose();
       return false;
     }
     const opaque = items.filter(
-      (item) =>
-        !item.transparent &&
-        !(item.kind === "standard" && item.material.transmission > 0),
+      (item) => !item.transparent && !isTransmissive(item),
     );
     const live = new Set<string>();
     for (const view of views) {

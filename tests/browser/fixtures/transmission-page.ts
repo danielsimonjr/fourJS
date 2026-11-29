@@ -68,9 +68,39 @@ export async function probeTransmission(backend: "webgl" | "webgpu") {
     material.ior = 1.5;
     material.thickness = 1;
     const thick = await read();
+    material.thickness = 0;
+    material.roughness = 1;
+    const blurred = await read();
     material.transmissionMap = map;
     const blocked = await read();
-    return { thin, thick, blocked };
+    material.transmissionMap = null;
+    material.ior = 1;
+    material.roughness = 0;
+    right.position.set(0.5, 0, 1);
+    resolveWorldTransforms(scene);
+    const foreground = await read();
+    scene.remove(left, right);
+    renderer.render(
+      scene,
+      [
+        { ...view, id: "green", width: 0.5, clearColor: [0, 1, 0, 1] },
+        { ...view, id: "red", x: 0.5, width: 0.5, clearColor: [1, 0, 0, 1] },
+      ],
+      undefined,
+      target,
+    );
+    const split = new Uint8Array(await renderer.readPixels(target));
+    const sample = (x: number) =>
+      Array.from(split.slice((8 * 32 + x) * 4, (8 * 32 + x) * 4 + 3));
+    return {
+      thin,
+      thick,
+      blocked,
+      blurred,
+      foreground,
+      green: sample(8),
+      red: sample(24),
+    };
   } finally {
     renderer.dispose();
     target.dispose();

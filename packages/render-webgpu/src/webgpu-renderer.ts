@@ -710,7 +710,7 @@ function resolveFrameTexture(
  * structurally like {@link metalRoughnessMapOf} (lit items have no such field).
  */
 function surfaceMapOf(
-  material: object,
+  material: object | null,
   field:
     | "normalMap"
     | "occlusionMap"
@@ -723,9 +723,9 @@ function surfaceMapOf(
     | "clearcoatNormalMap",
 ): WgpuCacheableTexture | null {
   return (
-    (material as Record<string, WgpuCacheableTexture | null | undefined>)[
-      field
-    ] ?? null
+    (
+      material as Record<string, WgpuCacheableTexture | null | undefined> | null
+    )?.[field] ?? null
   );
 }
 
@@ -2298,29 +2298,34 @@ export class WebgpuRenderer implements Renderer {
             usesLighting &&
             (record.uvBuffer !== null || sceneColor !== null)
           ) {
-            const normalSource = surfaceMapOf(item.material, "normalMap");
-            const occlusionSource = surfaceMapOf(item.material, "occlusionMap");
-            const emissiveSource = surfaceMapOf(item.material, "emissiveMap");
+            const sampledMaterial =
+              record.uvBuffer === null ? null : item.material;
+            const normalSource = surfaceMapOf(sampledMaterial, "normalMap");
+            const occlusionSource = surfaceMapOf(
+              sampledMaterial,
+              "occlusionMap",
+            );
+            const emissiveSource = surfaceMapOf(sampledMaterial, "emissiveMap");
             const specularIntensity = surfaceMapOf(
-              item.material,
+              sampledMaterial,
               "specularIntensityMap",
             );
             const specularColor = surfaceMapOf(
-              item.material,
+              sampledMaterial,
               "specularColorMap",
             );
-            const clearcoat = surfaceMapOf(item.material, "clearcoatMap");
+            const clearcoat = surfaceMapOf(sampledMaterial, "clearcoatMap");
             const clearcoatRoughness = surfaceMapOf(
-              item.material,
+              sampledMaterial,
               "clearcoatRoughnessMap",
             );
             const clearcoatNormal = surfaceMapOf(
-              item.material,
+              sampledMaterial,
               "clearcoatNormalMap",
             );
             const transmissionSource =
               sceneColor !== null && record.uvBuffer !== null
-                ? surfaceMapOf(item.material, "transmissionMap")
+                ? surfaceMapOf(sampledMaterial, "transmissionMap")
                 : null;
             useTransmissionMap = transmissionSource !== null;
             useClearcoatMaps =

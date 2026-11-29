@@ -47,7 +47,11 @@ describe("surface bind-group layout", () => {
       11,
       12,
       13,
-      14,15,16,17,18,
+      14,
+      15,
+      16,
+      17,
+      18,
     ]);
     expect(desc.entries.filter((e) => e.sampler !== undefined)).toHaveLength(8);
   });
