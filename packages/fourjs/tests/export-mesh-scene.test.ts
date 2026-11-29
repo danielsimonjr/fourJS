@@ -29,7 +29,12 @@ it("exports per-node morph weights and excludes skinned bind poses", () => {
 
 it("captures shared standard factors and rejects unsupported image and blending state", () => {
   const g = new BufferGeometry({ positions: new Float32Array(9) });
-  const m = new StandardMaterial({ emissive: [0, 3, 0], ior: 1.8 });
+  const m = new StandardMaterial({
+    emissive: [0, 3, 0],
+    ior: 1.8,
+    clearcoat: 0.7,
+    clearcoatRoughness: 0.25,
+  });
   const group = new Group();
   group.add(new Mesh(g, m), new Mesh(g, m));
   const bytes = exportMeshSceneGlb(group, { materials: true });
@@ -43,6 +48,10 @@ it("captures shared standard factors and rejects unsupported image and blending 
       {
         emissiveFactor: [0, 1, 0],
         extensions: {
+          KHR_materials_clearcoat: {
+            clearcoatFactor: 0.7,
+            clearcoatRoughnessFactor: 0.25,
+          },
           KHR_materials_ior: { ior: 1.8 },
           KHR_materials_emissive_strength: { emissiveStrength: 3 },
         },
