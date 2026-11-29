@@ -280,6 +280,8 @@ it("encodes colour and data slots in their designated transfer functions and rej
     normalMap: srgb,
     metalRoughnessMap: srgb,
     occlusionMap: srgb,
+    sheenColorMap: linear,
+    sheenRoughnessMap: srgb,
     clearcoatMap: srgb,
     clearcoatRoughnessMap: srgb,
     clearcoatNormalMap: srgb,
@@ -296,6 +298,8 @@ it("encodes colour and data slots in their designated transfer functions and rej
   );
   expect(slots.baseColorTexture?.image).toBe(slots.emissiveTexture?.image);
   expect(slots.normalTexture?.image).toBe(slots.occlusionTexture?.image);
+  expect(slots.sheenColorTexture?.image).toBe(slots.baseColorTexture?.image);
+  expect(slots.sheenRoughnessTexture?.image).toBe(slots.normalTexture?.image);
   expect(slots.clearcoatNormalTexture?.scale).toBe(-0.25);
   for (const tex of [
     slots.clearcoatTexture,
