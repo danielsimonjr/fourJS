@@ -1054,40 +1054,7 @@ export class BufferGeometry extends Geometry {
       throw new TypeError("Cannot expand a disposed geometry.");
     return this.#indices === undefined
       ? this
-      : this.#copyStreams(this.#indices);
-  }
-
-  /** Copies all aligned vertex streams using the same vertex order. */
-  #copyStreams(indices?: GeometryIndexArray): BufferGeometry {
-    const copy = (source: Float32Array, width = 3): Float32Array =>
-      copyVertexStream(source, indices, width, Float32Array);
-    const optional = (
-      source: Float32Array | undefined,
-      width = 3,
-    ): Float32Array | undefined =>
-      source === undefined ? undefined : copy(source, width);
-    return new BufferGeometry({
-      positions: copy(this.#positions),
-      normals: optional(this.#normals),
-      uvs: optional(this.#uvs, 2),
-      uvs1: optional(this.#uvs1, 2),
-      colors: optional(this.#colors, 4),
-      joints:
-        this.#joints === undefined
-          ? undefined
-          : copyVertexStream(this.#joints, indices, 4, Uint16Array),
-      weights: optional(this.#weights, 4),
-      positions1: optional(this.#positions1),
-      normals1: optional(this.#normals1),
-      extraMorphTargets: this.#extraMorphTargets?.map((target) => ({
-        positions: copy(target.positions),
-        ...(target.normals === undefined
-          ? {}
-          : { normals: copy(target.normals) }),
-      })),
-      indices: indices === undefined ? this.#indices?.slice() : undefined,
-      mode: this.#mode,
-    });
+      : copyGeometryStreams(this, this.#indices);
   }
 
   /**
@@ -1212,7 +1179,7 @@ export class BufferGeometry extends Geometry {
           "data (§83: disposed resource still in use).",
       );
     }
-    return this.#copyStreams();
+    return copyGeometryStreams(this, undefined, this.#indices?.slice());
   }
 
   /**
@@ -1256,4 +1223,41 @@ export class BufferGeometry extends Geometry {
     releaseGeometryDisposable(this);
     this.markDirty();
   }
+}
+
+/** Copies all aligned vertex streams using the same vertex order. */
+export function copyGeometryStreams(
+  source: BufferGeometry,
+  order?: GeometryIndexArray,
+  indices?: GeometryIndexArray,
+): BufferGeometry {
+  const copy = (source: Float32Array, width = 3): Float32Array =>
+    copyVertexStream(source, order, width, Float32Array);
+  const optional = (
+    source: Float32Array | undefined,
+    width = 3,
+  ): Float32Array | undefined =>
+    source === undefined ? undefined : copy(source, width);
+  return new BufferGeometry({
+    positions: copy(source.positions),
+    normals: optional(source.normals),
+    uvs: optional(source.uvs, 2),
+    uvs1: optional(source.uvs1, 2),
+    colors: optional(source.colors, 4),
+    joints:
+      source.joints === undefined
+        ? undefined
+        : copyVertexStream(source.joints, order, 4, Uint16Array),
+    weights: optional(source.weights, 4),
+    positions1: optional(source.positions1),
+    normals1: optional(source.normals1),
+    extraMorphTargets: source.extraMorphTargets?.map((target) => ({
+      positions: copy(target.positions),
+      ...(target.normals === undefined
+        ? {}
+        : { normals: copy(target.normals) }),
+    })),
+    indices,
+    mode: source.mode,
+  });
 }
