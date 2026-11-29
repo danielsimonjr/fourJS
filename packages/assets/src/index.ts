@@ -197,6 +197,17 @@ export {
 } from "./vtk.js";
 export { createStlLoader } from "./stl.js";
 export type { StlAsset, StlLoaderOptions, StlSolid } from "./stl.js";
+export {
+  createThreeMfLoader,
+  type ThreeMfAsset,
+  type ThreeMfGeometry,
+  type ThreeMfLoaderOptions,
+  type ThreeMfObject,
+  type ThreeMfProperties,
+  type ThreeMfRange,
+  type ThreeMfReference,
+  type ThreeMfTexture,
+} from "./three-mf.js";
 export { createObjLoader } from "./obj.js";
 export type {
   ObjAsset,
