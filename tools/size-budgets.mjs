@@ -205,6 +205,10 @@
  * shader are retained by applications that use this renderer. The 55.7 kB
  * limit provides 1.5% headroom rounded up to 0.1 kB. All eight other
  * examples fit their existing budgets.
+ *
+ * RGBA16Float target allocation and presentation increase the soft-body
+ * production bundle from 54.32 to 54.47 kB gzip on the #153 merge tree.
+ * The 55.3 kB budget includes 1.5% headroom rounded up to 0.1 kB.
  */
 
 export const SIZE_BUDGETS_DOC = "tools/size-budgets.mjs";

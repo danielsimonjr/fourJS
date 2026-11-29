@@ -81,10 +81,8 @@
  * - **Multisampled targets** (§62's capability list) — needs
  *   `renderbufferStorageMultisample` plus a resolve blit, and a capability
  *   query to know it is available at the requested sample count.
- * - **Floating-point and other formats** (§62 "floating-point targets", §60a) —
- *   {@link RenderTargetFormat} is deliberately a one-member union rather than a
- *   `string`, so `format: "rgba16f"` is a compile error today instead of a
- *   silent no-op. Widening the union is how the format tier arrives.
+ * - **Floating-point targets** (§62, §60a) use `rgba16float` on WebGPU and
+ *   on WebGL 2 contexts with `EXT_color_buffer_float`. The default is RGBA8.
  * - ~~**Depth textures**~~ — **landed 2026-08-09 with §69's shadow maps
  *   (R-18)**: {@link RenderTargetOptions.depthTexture} swaps the depth
  *   renderbuffer for a `DEPTH_COMPONENT24` *texture*, which is what a shadow
@@ -118,17 +116,11 @@ import {
 /**
  * The texel format of a target's colour attachment (§62 "texture formats").
  *
- * Two members: `"rgba8"` is what every backend allocates for a colour attachment;
- * `"rgba32float"` (decision D7, wave 6) is the 32-bit-float RGBA format the
- * bone-texture skin palette is uploaded in (`Mesh.skinningMode === "texture"`,
- * {@link SKIN_PALETTE_TEXTURE_FORMAT}). It is a *texel format*: the backends
- * upload and vertex-fetch it, but a backend does not render into it
- * (`floatRenderTargets` stays `false`) and skips a target that asks. A union of
- * exactly the named values makes an unsupported request a *type* error rather
- * than a silent downgrade at allocation time. §62's compressed tier widens it
- * further.
+ * RGBA8 stores normalized components. RGBA16Float stores half-precision
+ * linear values, including intensities above one, on backends reporting
+ * `floatRenderTargets`. RGBA32Float is reserved for skin palette textures.
  */
-export type RenderTargetFormat = "rgba8" | "rgba32float";
+export type RenderTargetFormat = "rgba8" | "rgba16float" | "rgba32float";
 
 /**
  * What a {@link RenderTarget} is asked for (§61's `RenderTargetOptions`).
@@ -146,8 +138,7 @@ export interface RenderTargetOptions {
   readonly height: number;
 
   /**
-   * Colour format of the attachment. Defaults to `"rgba8"`, which is also the
-   * only value this tier accepts — see {@link RenderTargetFormat}.
+   * Colour format of the attachment. Defaults to `"rgba8"`. See {@link RenderTargetFormat}.
    */
   readonly format?: RenderTargetFormat;
 
@@ -251,8 +242,7 @@ export interface RenderTargetOptions {
    * {@link validateEffectRenderPass} can tell an encode into an already-encoded
    * surface (a double encode) from an encode into a linear one.
    *
-   * Metadata, not behaviour: this tier's only colour format is `rgba8` and the
-   * bytes are whatever was written into them. What the tag changes is what the
+   * The tag describes the stored components for both normalized and float targets. What the tag changes is what the
    * *graph* accepts, which is where a colour-space mistake is catchable at
    * setup (§85) instead of visible as a washed-out frame.
    */
@@ -346,10 +336,14 @@ function validateSize(width: number, height: number): void {
 
 /** Runs the §85 check for the format. Throws on an unsupported value. */
 function validateFormat(format: RenderTargetFormat): void {
-  if (format !== "rgba8" && format !== "rgba32float") {
+  if (
+    format !== "rgba8" &&
+    format !== "rgba16float" &&
+    format !== "rgba32float"
+  ) {
     throw new RangeError(
       `RenderTarget format ${JSON.stringify(format)} is not supported by this ` +
-        'tier; the values are "rgba8" and "rgba32float" (§62, §85).',
+        'tier; the values are "rgba8", "rgba16float", and "rgba32float" (§62, §85).',
     );
   }
 }
@@ -557,7 +551,7 @@ export class RenderTarget implements Disposable {
     return this.#height;
   }
 
-  /** Colour format of the attachment; `"rgba8"` in this tier (§62). */
+  /** Declared colour attachment format. */
   get format(): RenderTargetFormat {
     return this.#format;
   }
@@ -619,7 +613,7 @@ export class RenderTarget implements Disposable {
   /**
    * Bytes this target's attachments describe (§83, §84's `textureMemory`).
    *
-   * Four bytes per texel for the `"rgba8"` colour attachment, plus the depth
+   * Four bytes per RGBA8 texel or eight per RGBA16Float texel, plus the depth
    * attachment when {@link RenderTarget.depth} is on: **two** per texel for a
    * `DEPTH_COMPONENT16` renderbuffer, **four** for a `DEPTH_COMPONENT24`
    * texture (R-18 — 24-bit depth occupies a 32-bit texel), and **four** for

@@ -1,4 +1,6 @@
 import { probeAlphaCutoff } from "./alpha-cutoff-page.js";
+
+import { probeHdrOutput } from "./hdr-output-page.js";
 import { probePointLists } from "./point-list-page.js";
 import { planeGeometry } from "@fourjs/geometry";
 import { UnlitMaterial } from "@fourjs/materials";
@@ -21,6 +23,8 @@ import {
 declare global {
   interface Window {
     fourAlphaCutoffProbe?: typeof probeAlphaCutoff;
+
+    fourHdrOutputProbe?: typeof probeHdrOutput;
     fourPointListProbe?: typeof probePointLists;
     fourReadbackProbe?: (
       backend: "webgl" | "webgpu",
@@ -28,6 +32,8 @@ declare global {
   }
 }
 window.fourAlphaCutoffProbe = probeAlphaCutoff;
+
+window.fourHdrOutputProbe = probeHdrOutput;
 window.fourPointListProbe = probePointLists;
 window.fourReadbackProbe = async (backend) => {
   const canvas = document.createElement("canvas");

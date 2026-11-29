@@ -50,7 +50,10 @@ export interface EffectPipeline {
   /** Selects §70's bit-exact copy. */
   setCopy(): void;
   /** Selects §60a's sRGB output transform. */
-  setOutputTransform(): void;
+  setOutputTransform(
+    toneMapping?: "none" | "reinhard" | "aces",
+    exposure?: number,
+  ): void;
   /** Selects §70's colour grade with `ColorGradeEffect`'s three coefficients. */
   setGrade(exposure: number, contrast: number, saturation: number): void;
   /** Deletes the program. Live context only; idempotent. */

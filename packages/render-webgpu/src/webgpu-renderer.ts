@@ -564,14 +564,7 @@ function readCapabilities(device: GpuDevice): RendererCapabilities {
       ...supportedCompressedFormats(features),
     ]),
     multisampling: true,
-    // WebGPU *devices* can render to `rgba16float`; this **backend** cannot
-    // yet, because `RenderTargetFormat` is the single-member union `"rgba8"`
-    // — WP-R1.6's targets allocate exactly that (`wgpu-render-target.ts`),
-    // and the report moves when the union widens (R-4's staged format tier).
-    // §62's report is about what the backend offers, not about what the
-    // device could do if asked — the same stance the WebGL backend takes on
-    // the same member.
-    floatRenderTargets: false,
+    floatRenderTargets: true,
     timestampQueries: has("timestamp-query"),
     storageBuffers: limit("maxStorageBuffersPerShaderStage") > 0,
     computeShaders: limit("maxComputeWorkgroupSizeX") > 0,
@@ -1345,7 +1338,7 @@ export class WebgpuRenderer implements Renderer {
     // acquires — the swap chain's on screen, `rgba8unorm` off screen
     // (`wgpu-render-target.ts` on why the two differ).
     this.#frameFormat =
-      targetRecord === null ? this.#format : RENDER_TARGET_COLOR_FORMAT;
+      targetRecord === null ? this.#format : targetRecord.colorFormat;
 
     const items =
       interpolation === undefined
@@ -2745,7 +2738,9 @@ export class WebgpuRenderer implements Renderer {
         effect,
         sourceTarget,
         destination,
-        destinationRecord === null ? this.#format : RENDER_TARGET_COLOR_FORMAT,
+        destinationRecord === null
+          ? this.#format
+          : destinationRecord.colorFormat,
         () =>
           destinationRecord === null
             ? context.getCurrentTexture().createView()
@@ -2773,7 +2768,20 @@ export class WebgpuRenderer implements Renderer {
       }
     }
 
-    if (kind === "grade") {
+    const tone =
+      effect.kind === "output-transform" &&
+      ((effect.toneMapping ?? "none") !== "none" ||
+        (effect.exposure ?? 1) !== 1);
+    if (tone) {
+      effectGradeScratch[0] = effect.exposure ?? 1;
+      effectGradeScratch[1] =
+        effect.toneMapping === "reinhard"
+          ? 1
+          : effect.toneMapping === "aces"
+            ? 2
+            : 0;
+      effectGradeScratch[2] = effectGradeScratch[3] = 0;
+    } else if (kind === "grade") {
       // The coefficient reads are *application accessors* (a structurally
       // typed effect object may compute them), and application code can do
       // anything — including disposing this renderer (the pinned reentrant
@@ -2792,8 +2800,10 @@ export class WebgpuRenderer implements Renderer {
 
     const pipeline = pipelines.acquire(
       this.#effectDescriptor(
-        kind,
-        destinationRecord === null ? this.#format : RENDER_TARGET_COLOR_FORMAT,
+        tone ? "tone-map" : kind,
+        destinationRecord === null
+          ? this.#format
+          : destinationRecord.colorFormat,
       ),
     );
     if (pipeline === null) {
@@ -2804,7 +2814,7 @@ export class WebgpuRenderer implements Renderer {
     }
 
     let gradeGroup: GpuBindGroup | null = null;
-    if (kind === "grade") {
+    if (kind === "grade" || tone) {
       // The coefficients ride the shared 16-byte block, uploaded before the
       // submit that reads them (queue order).
       device.queue.writeBuffer(
@@ -2978,6 +2988,7 @@ export class WebgpuRenderer implements Renderer {
       record.width,
       record.height,
       region,
+      record.colorFormat === "rgba16float",
     );
     if (pixels === null) {
       throw new FourError(
