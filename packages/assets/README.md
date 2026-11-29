@@ -117,3 +117,9 @@ When the sampled slots of a glTF material share one coordinate set, the loader s
 `createTgaTextureLoader()` loads direct-color, grayscale and palette-indexed TGA textures, including RLE packets. It converts the file's horizontal and vertical origins to the native texture orientation and accepts the texture loader's decoded-size and expansion limits.
 
 An omitted glTF accessor buffer view initializes a native stream to zero. These streams share the aggregate decoded byte budget with sparse accessors. Optional Draco primitives still require usable uncompressed data when no decoder is supplied.
+
+Load a 3D `.cube` color grade with `createCubeLutLoader()`. Use
+`sampleCubeLut(lut, rgb)` for float output, including values outside 0–1.
+`cubeLutTextureSource(lut)` creates a normalized RGBA8 volume. For GPU sampling,
+normalize each channel over its input domain, clamp it to [0, 1], then sample
+at `(normalized * (size - 1) + 0.5) / size` to align with texel centers.

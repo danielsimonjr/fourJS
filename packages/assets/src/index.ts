@@ -208,3 +208,9 @@ export {
   type LinearCubeSource,
   type LinearPanorama,
 } from "./equirectangular.js";
+export {
+  createCubeLutLoader,
+  sampleCubeLut,
+  cubeLutTextureSource,
+  type CubeLut,
+} from "./cube-lut.js";

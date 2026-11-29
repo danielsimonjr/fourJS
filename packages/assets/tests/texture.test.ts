@@ -1,3 +1,4 @@
+import { createCubeLutLoader, sampleCubeLut, cubeLutTextureSource } from "../src/cube-lut.js";
 import { isFourError } from "@fourjs/core";
 import { describe, expect, it, vi } from "vitest";
 
@@ -496,4 +497,26 @@ describe("TGA textures", () => {
     ])
       await expect(load(bytes, 1024)).rejects.toThrow();
   });
+});
+
+describe("3D .cube color-grading tables",()=>{
+ const rows=Array.from({length:8},(_,i)=>[2*(i&1), (i>>1)&1, -((i>>2)&1)].join(" ")).join("\n");
+ const load=(text:string)=>createCubeLutLoader().load(new Response(text),"grade.cube");
+ it("keeps authored domain and float range, with red varying fastest",async()=>{
+   const lut=await load('# file\r\nTITLE "A # B" # title\nDOMAIN_MIN -1 0 1\nDOMAIN_MAX 1 2 5\nLUT_3D_SIZE 2\n'+rows);
+   expect(lut.title).toBe("A # B");
+   const out=new Float32Array(3);
+   expect(sampleCubeLut(lut,[0,.5,4],out)).toBe(out);
+   expect([...out]).toEqual([1,.25,-.75]);
+   expect([...sampleCubeLut(lut,[8,-2,9])]).toEqual([2,0,-1]);
+   const src=cubeLutTextureSource(lut);
+   expect([...src.data.slice(4,8)]).toEqual([255,0,0,255]);
+   expect(src.depth).toBe(2);
+   expect(()=>sampleCubeLut(lut,[0,0,NaN])).toThrow(RangeError);
+ });
+ it("checks declared extent, sample count, scalar syntax and budgets",async()=>{
+   for(const text of ["","1 0 0","LUT_3D_SIZE 1","LUT_3D_SIZE 128000","LUT_3D_SIZE 2\n0 frog 1","LUT_3D_SIZE 2\n"+rows+"\n0 0 0","DOMAIN_MAX 0 1 1\nLUT_3D_SIZE 2\n"+rows,"LUT_3D_SIZE 2\nLUT_3D_SIZE 2"])
+     await expect(load(text)).rejects.toThrow();
+   await expect(createCubeLutLoader({maximumBytes:2}).load(new Response(rows),"large.cube")).rejects.toThrow();
+ });
 });
