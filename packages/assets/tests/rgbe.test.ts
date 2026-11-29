@@ -4,6 +4,7 @@ import { expect, it } from "vitest";
 import {
   AssetManager,
   createRgbeLoader,
+  exportRgbe,
   equirectangularToCube,
   type RgbeLoaderOptions,
 } from "../src/index.js";
@@ -177,4 +178,53 @@ it("converts unclamped spherical radiance to six filtered faces in native sample
   expect(() => equirectangularToCube({ width: 1, height: 1, data })).toThrow(
     /panorama/,
   );
+});
+
+it("exports linear HDR rows, metadata and run and literal packets", async () => {
+  for (const width of [1, 7, 8, 127, 129, 513, 32768]) {
+    const data = new Float32Array(width * 2 * 4);
+    for (let i = 0; i < data.length; i += 4) {
+      data[i] = (i % 41) / 8;
+      data[i + 1] = i < width * 4 ? 2 : 8;
+      data[i + 2] = Math.floor(i / 36) % 3;
+    }
+    data.fill(0, 0, 4);
+    const bytes = exportRgbe({
+      width,
+      height: 2,
+      data,
+      exposure: 2,
+      gamma: 1.5,
+    });
+    const result = await load(bytes.buffer);
+    expect([
+      result.width,
+      result.height,
+      result.exposure,
+      result.gamma,
+    ]).toEqual([width, 2, 2, 1.5]);
+    let maxError = 0;
+    for (let i = 0; i < data.length; i++)
+      maxError = Math.max(
+        maxError,
+        Math.abs(result.data[i] - (i % 4 === 3 ? 1 : data[i])),
+      );
+    expect(maxError).toBeLessThan(8 / 255);
+  }
+});
+
+it("rejects invalid RGBE source dimensions, metadata and unrepresentable colors", () => {
+  const source = { width: 1, height: 1, data: new Float32Array(4) };
+  for (const change of [
+    { width: 0 },
+    { height: 0.2 },
+    { width: 2 },
+    { exposure: 0 },
+    { gamma: Infinity },
+  ])
+    expect(() => exportRgbe({ ...source, ...change })).toThrow(RangeError);
+  for (const color of [-1, NaN, Infinity, 2 ** 128]) {
+    source.data[0] = color;
+    expect(() => exportRgbe(source)).toThrow(RangeError);
+  }
 });
