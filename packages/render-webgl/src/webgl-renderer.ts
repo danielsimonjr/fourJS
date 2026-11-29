@@ -3393,7 +3393,10 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               textureBound = true;
             }
             const metalRoughnessSource = metalRoughnessMapOf(item.material);
-            if (metalRoughnessSource !== null) {
+            if (
+              metalRoughnessSource !== null &&
+              !metalRoughnessSource.disposed
+            ) {
               // Select the destination unit before uploads change its binding.
               gl.activeTexture(GL.TEXTURE0 + METAL_ROUGHNESS_TEXTURE_UNIT);
               mapUnitActive = false;
@@ -3411,7 +3414,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
             if (metalRoughnessTexture !== null)
               gl.bindTexture(GL.TEXTURE_2D, metalRoughnessTexture);
             const emissiveSource = emissiveMapOf(item.material);
-            if (emissiveSource !== null) {
+            if (emissiveSource !== null && !emissiveSource.disposed) {
               gl.activeTexture(GL.TEXTURE0 + EMISSIVE_TEXTURE_UNIT);
               mapUnitActive = false;
               emissiveBound = true;
@@ -3428,7 +3431,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
             if (emissiveTexture !== null)
               gl.bindTexture(GL.TEXTURE_2D, emissiveTexture);
             const normalSource = normalMapOf(item.material);
-            if (normalSource !== null) {
+            if (normalSource !== null && !normalSource.disposed) {
               gl.activeTexture(GL.TEXTURE0 + NORMAL_TEXTURE_UNIT);
               mapUnitActive = false;
               normalBound = true;
@@ -3445,7 +3448,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
             if (normalTexture !== null)
               gl.bindTexture(GL.TEXTURE_2D, normalTexture);
             const occlusionSource = occlusionMapOf(item.material);
-            if (occlusionSource !== null) {
+            if (occlusionSource !== null && !occlusionSource.disposed) {
               gl.activeTexture(GL.TEXTURE0 + OCCLUSION_TEXTURE_UNIT);
               mapUnitActive = false;
               occlusionBound = true;
