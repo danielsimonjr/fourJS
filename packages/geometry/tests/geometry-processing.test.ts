@@ -205,3 +205,18 @@ describe("native geometry transform baking", () => {
     g.dispose();
   });
 });
+
+it("transforms normals authored only on an additional morph target", () => {
+  const positions = new Float32Array([1, 0, 0]);
+  const source = new BufferGeometry({
+    mode: "points",
+    positions,
+    positions1: positions,
+    extraMorphTargets: [{ positions, normals: new Float32Array([1, 1, 0]) }],
+  });
+  const baked = transformGeometry(source, new Matrix4().makeScale(1, 2, 3));
+  expect(baked.normals).toBeUndefined();
+  expect(baked.extraMorphTargets![0].normals![1]).toBeCloseTo(1 / Math.sqrt(5));
+  baked.dispose();
+  source.dispose();
+});
