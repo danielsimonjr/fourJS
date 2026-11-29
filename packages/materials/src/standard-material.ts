@@ -228,6 +228,14 @@ export interface StandardMaterialOptions extends MaterialOptions {
   /** Linear RGB tint of the fabric sheen layer. Black disables sheen. */
   /** Fraction of the base specular response replaced by thin-film interference. */
   iridescence?: number;
+  /** Directional specular stretch in [0,1]. */
+  anisotropy?: number;
+  /** Counterclockwise angle in the surface tangent plane, in radians. */
+  anisotropyRotation?: number;
+  /** Linear RG tangent direction and blue strength. */
+  anisotropyMap?: MaterialTexture | null;
+  /** Reverse the green direction component for textures authored with a downward V axis. */
+  anisotropyMapFlipY?: boolean;
   /** Refractive index of the film, starting at one. Defaults to 1.3. */
   iridescenceIOR?: number;
   /** Minimum and maximum film thickness in nanometres. Defaults to [100, 400]. */
@@ -243,6 +251,8 @@ export interface StandardMaterialOptions extends MaterialOptions {
   transmission?: number;
   /** Optical path length through the surface in local scene units. */
   thickness?: number;
+  /** Nonnegative chromatic dispersion of transmitted light. Defaults to zero. */
+  dispersion?: number;
   /** Green-channel multiplier for thickness, in linear space. */
   thicknessMap?: MaterialTexture | null;
   /** Linear RGB remaining after one attenuation distance. */
@@ -344,9 +354,9 @@ function validAttenuationDistance(value: number): number {
     throw new RangeError("Attenuation distance must be positive.");
   return value;
 }
-function validThickness(value: number): number {
+function nonnegative(value: number, name: string): number {
   if (!Number.isFinite(value) || value < 0)
-    throw new RangeError("Thickness must be finite and nonnegative.");
+    throw new RangeError(name + " must be finite and nonnegative.");
   return value;
 }
 
@@ -366,6 +376,11 @@ function filmThickness(
   return Object.freeze([min, max] as const);
 }
 
+function anisotropyAngle(value: number): number {
+  if (!Number.isFinite(value))
+    throw new RangeError("Anisotropy rotation must be finite.");
+  return value;
+}
 function physicalFactor(value: number): number {
   if (!Number.isFinite(value) || value < 0 || value > 1)
     throw new RangeError("Physical material factors must be in [0,1].");
@@ -473,6 +488,10 @@ export class StandardMaterial extends Material {
 
   #roughness: number;
   readonly sheenColor: ColorRGB;
+  #anisotropy: number;
+  #anisotropyRotation: number;
+  #anisotropyMap: MaterialTexture | null;
+  readonly anisotropyMapFlipY: boolean;
   #iridescence: number;
   #iridescenceIOR: number;
   #iridescenceThicknessRange: readonly [number, number];
@@ -483,6 +502,7 @@ export class StandardMaterial extends Material {
   #sheenRoughnessMap: MaterialTexture | null;
   #transmission: number;
   #thickness: number;
+  #dispersion: number;
   #thicknessMap: MaterialTexture | null;
   readonly attenuationColor: ColorRGB;
   #attenuationDistance: number;
@@ -542,6 +562,10 @@ export class StandardMaterial extends Material {
     );
     this.#metalness = requireFiniteScalar("metalness", options.metalness ?? 0);
     this.#roughness = requireFiniteScalar("roughness", options.roughness ?? 1);
+    this.#anisotropy = physicalFactor(options.anisotropy ?? 0);
+    this.#anisotropyRotation = anisotropyAngle(options.anisotropyRotation ?? 0);
+    this.#anisotropyMap = options.anisotropyMap ?? null;
+    this.anisotropyMapFlipY = options.anisotropyMapFlipY ?? false;
     this.#iridescence = physicalFactor(options.iridescence ?? 0);
     this.#iridescenceIOR = filmIor(options.iridescenceIOR ?? 1.3);
     this.#iridescenceThicknessRange = filmThickness(
@@ -559,7 +583,8 @@ export class StandardMaterial extends Material {
     this.#sheenColorMap = options.sheenColorMap ?? null;
     this.#sheenRoughnessMap = options.sheenRoughnessMap ?? null;
     this.#transmission = physicalFactor(options.transmission ?? 0);
-    this.#thickness = validThickness(options.thickness ?? 0);
+    this.#thickness = nonnegative(options.thickness ?? 0, "Thickness");
+    this.#dispersion = nonnegative(options.dispersion ?? 0, "Dispersion");
     this.#thicknessMap = options.thicknessMap ?? null;
     const volumeTint = options.attenuationColor ?? [1, 1, 1];
     this.attenuationColor = [
@@ -736,6 +761,30 @@ export class StandardMaterial extends Material {
     this.markDirty();
     return this;
   }
+  /** Directional specular stretch in [0,1]. */
+  get anisotropy() {
+    return this.#anisotropy;
+  }
+  set anisotropy(value: number) {
+    this.#anisotropy = physicalFactor(value);
+    this.markDirty();
+  }
+  /** Counterclockwise tangent-space rotation in radians. */
+  get anisotropyRotation() {
+    return this.#anisotropyRotation;
+  }
+  set anisotropyRotation(value: number) {
+    this.#anisotropyRotation = anisotropyAngle(value);
+    this.markDirty();
+  }
+  /** Linear RG tangent direction and blue strength texture. */
+  get anisotropyMap() {
+    return this.#anisotropyMap;
+  }
+  set anisotropyMap(value: MaterialTexture | null) {
+    this.#anisotropyMap = value;
+    this.markDirty();
+  }
   /** Thin-film interference strength in [0, 1]. Zero disables the film. */
   get iridescence(): number {
     return this.#iridescence;
@@ -810,7 +859,15 @@ export class StandardMaterial extends Material {
     return this.#thickness;
   }
   set thickness(value: number) {
-    this.#thickness = validThickness(value);
+    this.#thickness = nonnegative(value, "Thickness");
+    this.markDirty();
+  }
+  /** Strength of the wavelength-dependent refractive index. */
+  get dispersion(): number {
+    return this.#dispersion;
+  }
+  set dispersion(value: number) {
+    this.#dispersion = nonnegative(value, "Dispersion");
     this.markDirty();
   }
   /** Linear green-channel optical thickness multiplier. */

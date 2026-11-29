@@ -655,6 +655,26 @@ describe("document shell", () => {
     expect(asset.ignored).toEqual([]);
   });
 
+  it("accepts required anisotropy, negative rotations and validates strength", async () => {
+    const scene = (ext: Record<string, unknown>) =>
+      corrupt(triangleDocument(), (c) => {
+        c.extensionsUsed = c.extensionsRequired = ["KHR_materials_anisotropy"];
+        c.materials = [{ extensions: { KHR_materials_anisotropy: ext } }];
+      });
+    expect((await load(scene({}))).materials[0]).toMatchObject({
+      anisotropy: 0,
+      anisotropyRotation: 0,
+      anisotropyTexture: null,
+    });
+    expect(
+      (await load(scene({ anisotropyStrength: 0.7, anisotropyRotation: -3 })))
+        .materials[0],
+    ).toMatchObject({ anisotropy: 0.7, anisotropyRotation: -3 });
+    await expectRefusal(
+      load(scene({ anisotropyStrength: -1 })),
+      /Anisotropy strength/,
+    );
+  });
   it("loads required thin films with defaults and validates their finite domains", async () => {
     const scene = (film: Record<string, unknown>) =>
       corrupt(triangleDocument(), (c) => {
@@ -692,6 +712,18 @@ describe("document shell", () => {
       { sheenRoughnessFactor: -1 },
     ])
       await expectRefusal(load(scene(ext)), /Sheen factors/);
+  });
+  it("loads required dispersion with a zero default and a nonnegative domain", async () => {
+    const scene = (ext: Record<string, unknown>) =>
+      corrupt(triangleDocument(), (c) => {
+        c.extensionsUsed = c.extensionsRequired = ["KHR_materials_dispersion"];
+        c.materials = [{ extensions: { KHR_materials_dispersion: ext } }];
+      });
+    expect((await load(scene({}))).materials[0].dispersion).toBe(0);
+    expect((await load(scene({ dispersion: 2 }))).materials[0].dispersion).toBe(
+      2,
+    );
+    await expectRefusal(load(scene({ dispersion: -1 })), /Dispersion/);
   });
   it("loads required optical volumes and rejects invalid optical domains", async () => {
     const scene = (volume: Record<string, unknown>) =>

@@ -594,6 +594,7 @@ it("round-trips embedded PNG rows, RGBA channels, sampler reuse and transformed 
     normalScale: 0.75,
     occlusionStrength: 0.25,
     thickness: 0.85,
+    dispersion: 0.82,
     attenuationDistance: 2.5,
     attenuationColor: [0, 0.45, 0.9],
     thicknessMap: packed,
@@ -603,6 +604,10 @@ it("round-trips embedded PNG rows, RGBA channels, sampler reuse and transformed 
     sheenRoughnessMap: packed,
     transmission: 0.6,
     transmissionMap: packed,
+    anisotropy: 0.8,
+    anisotropyRotation: -0.55,
+    anisotropyMap: packed,
+    anisotropyMapFlipY: true,
     iridescence: 0.72,
     iridescenceIOR: 1.67,
     iridescenceThicknessRange: [130, 555],
@@ -619,6 +624,7 @@ it("round-trips embedded PNG rows, RGBA channels, sampler reuse and transformed 
     clearcoatRoughnessMap: packed,
     clearcoatNormalMap: packed,
     textureTransforms: {
+      anisotropyMap: { texCoord: 1, rotation: 0.42 },
       iridescenceThicknessMap: { texCoord: 1, rotation: -0.27 },
       clearcoatMap: { texCoord: 1, rotation: -0.3 },
       clearcoatNormalMap: { repeat: [0.3, 0.7] },
@@ -697,6 +703,11 @@ it("round-trips embedded PNG rows, RGBA channels, sampler reuse and transformed 
   });
   expect(a.material.normalMap?.colorSpace).toBe("linear");
   expect(document.extensionsUsed).toContain("KHR_materials_iridescence");
+  expect(document.extensionsUsed).toContain("KHR_materials_anisotropy");
+  expect(a.material.anisotropy).toBe(0.8);
+  expect(a.material.anisotropyRotation).toBe(-0.55);
+  expect(a.material.anisotropyMap).toBe(a.material.normalMap);
+  expect(a.material.anisotropyMapFlipY).toBe(true);
   expect(a.material.iridescence).toBe(0.72);
   expect(a.material.iridescenceIOR).toBe(1.67);
   expect(a.material.iridescenceThicknessRange).toEqual([130, 555]);
@@ -711,6 +722,8 @@ it("round-trips embedded PNG rows, RGBA channels, sampler reuse and transformed 
     expect(tex).toBe(a.material.normalMap);
   expect(document.extensionsUsed).toContain("KHR_materials_transmission");
   expect(document.extensionsUsed).toContain("KHR_materials_volume");
+  expect(document.extensionsUsed).toContain("KHR_materials_dispersion");
+  expect(a.material.dispersion).toBe(0.82);
   expect(a.material.thickness).toBe(0.85);
   expect(a.material.attenuationDistance).toBe(2.5);
   expect(a.material.attenuationColor).toEqual([0, 0.45, 0.9]);
