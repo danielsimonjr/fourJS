@@ -158,12 +158,22 @@
  * frozen Bun 1.4.2 dependencies and Vite 8.3.8, the canvas example measured
  * 16.73 kB gzip on #151 and 17.59 kB with the added vector operations. The
  * example imports Vector3 directly, so it retains the extended prototype.
- * Box2 and Line3 remain independently tree-shakable. The canvas limit moves
- * from 17.3 to 17.9 kB, allowing 1.8% headroom. Sharing vector mutation
- * paths reduced the first-3D example by 134 bytes in the isolated vector
- * change. The combined first-3D, particles, UI and soft-body examples measure
- * 54.33, 54.66, 62.52 and 52.69 kB. The minimal 2D example measures
- * 70.76 kB against the §86 150 kB ceiling.
+ * Box2 and Line3 remain independently tree-shakable. Sharing vector mutation
+ * paths reduced the first-3D example by 134 bytes in the isolated vector change.
+ *
+ * After integrating #155 and the BufferGeometry operations in #156 (main
+ * f61f4fe), four example bundles exceed their previous limits. Each new
+ * limit rounds measured gzip size plus 1.5% headroom up to 0.1 kB.
+ *
+ * | Example | #151 + #152 (kB) | Integrated (kB) | Prior limit (kB) | New limit (kB) |
+ * |---------|-----------------:|----------------:|-----------------:|---------------:|
+ * | first-3d-scene | 54.33 | 54.86 | 54.5 | 55.7 |
+ * | particles-demo | 54.66 | 55.14 | 54.9 | 56.0 |
+ * | ui-demo | 62.52 | 63.06 | 63.0 | 64.1 |
+ * | canvas-backend | 17.59 | 18.05 | 17.3 | 18.4 |
+ *
+ * The soft-body example measures 53.17 kB against its 53.4 kB budget.
+ * The minimal 2D example measures 71.32 kB against the §86 150 kB ceiling.
  */
 
 export const SIZE_BUDGETS_DOC = "tools/size-budgets.mjs";
