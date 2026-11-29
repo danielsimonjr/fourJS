@@ -13525,6 +13525,30 @@ describe("Standard material normal and occlusion maps", () => {
     renderer.dispose();
     target.dispose();
   });
+  it("maps both sheen channels onto distinct units, then resets factors for a legacy material", async () => {
+    const { renderer, gl, camera } = await initialized();
+    const root = createRoot(),
+      material = Object.assign(new TestStandardMaterial(), {
+        sheenColor: [1, 0, 0],
+        sheenRoughness: 0.5,
+        sheenColorMap: new TestTexture().asTexture,
+        sheenRoughnessMap: new TestTexture().asTexture,
+      });
+    root.add(standardRenderable(litUvTriangleGeometry(), material));
+    renderer.render(root, [createView(camera)]);
+    const uniforms = standardUniforms(gl);
+    expect(uploadsAt(gl, uniforms.get("sheenColorMap"))).toEqual([6]);
+    expect(uploadsAt(gl, uniforms.get("sheenRoughnessMap"))).toEqual([15]);
+    expect(uploadsAt(gl, uniforms.get("specularMaps"))).toEqual([384]);
+    const bare = createRoot();
+    bare.add(
+      standardRenderable(litUvTriangleGeometry(), new TestStandardMaterial()),
+    );
+    gl.reset();
+    renderer.render(bare, [createView(camera)]);
+    expect(uploadsAt(gl, uniforms.get("specularMaps"))).toEqual([0]);
+    renderer.dispose();
+  });
   it("binds dielectric maps before upload, restores separate units and updates changing factors", async () => {
     const { renderer, gl, camera } = await initialized();
     const root = createRoot(),
