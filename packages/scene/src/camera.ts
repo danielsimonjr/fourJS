@@ -278,6 +278,9 @@ function positiveFinite(value: number): boolean {
 
 /** Common view-offset controls for perspective and orthographic projections. */
 abstract class TiledCamera extends Camera {
+  /** Optical magnification around the full image center. Defaults to one. */
+  zoom = 1;
+
   /** The tile last configured by {@link setViewOffset}. Null until first use. */
   view: CameraViewOffset | null = null;
 
@@ -337,6 +340,13 @@ abstract class TiledCamera extends Camera {
 
 /** Construction options for {@link PerspectiveCamera} (§47, §97). */
 export interface PerspectiveCameraOptions {
+  /** Optical magnification around the image center. Defaults to one. */
+  zoom?: number;
+  /** Physical film gauge in millimeters. Defaults to 35. */
+  filmGauge?: number;
+  /** Horizontal film shift in millimeters. Defaults to zero. */
+  filmOffset?: number;
+
   /**
    * Full **vertical** field of view in radians (§7a — there is no degree
    * overload). Default `Math.PI / 3` (60°).
@@ -370,6 +380,37 @@ export interface PerspectiveCameraOptions {
  * the diagnostics phase adds validation).
  */
 export class PerspectiveCamera extends TiledCamera {
+  /** Physical film gauge in millimeters. */
+  filmGauge: number;
+  /** Horizontal lens shift in millimeters. */
+  filmOffset: number;
+
+  /** Width of the active film area in millimeters. */
+  getFilmWidth(): number {
+    return this.filmGauge * Math.min(1, this.aspect);
+  }
+  /** Height of the active film area in millimeters. */
+  getFilmHeight(): number {
+    return this.filmGauge / Math.max(1, this.aspect);
+  }
+  /** Unzoomed focal length in millimeters. */
+  getFocalLength(): number {
+    return (0.5 * this.getFilmHeight()) / Math.tan(this.fieldOfView / 2);
+  }
+  /** Sets focal length in millimeters and refreshes the current projection. */
+  setFocalLength(length: number): void {
+    if (!positiveFinite(length))
+      throw new RangeError("Focal length must be positive and finite.");
+    this.fieldOfView = 2 * Math.atan((0.5 * this.getFilmHeight()) / length);
+    this.updateProjectionMatrix(this.lastDepthRange);
+  }
+  /** Vertical field of view after zoom, in radians. */
+  getEffectiveFOV(): number {
+    return this.zoom === 1
+      ? this.fieldOfView
+      : 2 * Math.atan(Math.tan(this.fieldOfView / 2) / this.zoom);
+  }
+
   /** Full vertical field of view in radians (§7a). */
   fieldOfView: number;
 
@@ -381,6 +422,9 @@ export class PerspectiveCamera extends TiledCamera {
 
   constructor(options: PerspectiveCameraOptions = {}) {
     super();
+    this.zoom = options.zoom ?? 1;
+    this.filmGauge = options.filmGauge ?? 35;
+    this.filmOffset = options.filmOffset ?? 0;
     this.fieldOfView = options.fieldOfView ?? DEFAULT_FIELD_OF_VIEW;
     this.aspect = options.aspect ?? 1;
     this.autoAspect = options.autoAspect ?? true;
@@ -409,39 +453,47 @@ export class PerspectiveCamera extends TiledCamera {
    */
   #writeProjection(depthRange: DepthRange): void {
     const view = this.view;
+    if (
+      !positiveFinite(this.zoom) ||
+      !positiveFinite(this.filmGauge) ||
+      !Number.isFinite(this.filmOffset)
+    )
+      throw new RangeError(
+        "Perspective optics require positive finite zoom and gauge and a finite film shift.",
+      );
+    const halfHeight = (this.near * Math.tan(this.fieldOfView / 2)) / this.zoom;
+    const halfWidth = halfHeight * this.aspect;
+    let left = -halfWidth,
+      top = halfHeight,
+      width = 2 * halfWidth,
+      height = 2 * halfHeight;
     if (view?.enabled) {
-      const halfHeight = this.near * Math.tan(this.fieldOfView / 2);
-      const halfWidth = halfHeight * this.aspect;
-      const pixelX = (2 * halfWidth) / view.fullWidth;
-      const pixelY = (2 * halfHeight) / view.fullHeight;
-      const left = -halfWidth + pixelX * view.offsetX;
-      const top = halfHeight - pixelY * view.offsetY;
-      this.projectionMatrix.makePerspective(
-        left,
-        left + pixelX * view.width,
-        top,
-        top - pixelY * view.height,
-        this.near,
-        this.far,
-        depthRange === "zero-to-one"
-          ? WebGPUCoordinateSystem
-          : WebGLCoordinateSystem,
-      );
-    } else {
-      this.projectionMatrix.setPerspective(
-        this.fieldOfView,
-        this.aspect,
-        this.near,
-        this.far,
-        depthRange,
-      );
+      left += (width * view.offsetX) / view.fullWidth;
+      top -= (height * view.offsetY) / view.fullHeight;
+      width *= view.width / view.fullWidth;
+      height *= view.height / view.fullHeight;
     }
+    if (this.filmOffset !== 0)
+      left += (this.near * this.filmOffset) / this.getFilmWidth();
+    this.projectionMatrix.makePerspective(
+      left,
+      left + width,
+      top,
+      top - height,
+      this.near,
+      this.far,
+      depthRange === "zero-to-one"
+        ? WebGPUCoordinateSystem
+        : WebGLCoordinateSystem,
+    );
     this.inverseProjectionMatrix.copy(this.projectionMatrix).invert();
   }
 }
 
 /** Construction options for {@link OrthographicCamera} (§47). */
 export interface OrthographicCameraOptions {
+  /** Centered magnification. Defaults to one. */
+  zoom?: number;
   /** Left edge of the view volume in camera space. Default `-1`. */
   left?: number;
   /** Right edge of the view volume in camera space. Default `1`. */
@@ -491,6 +543,7 @@ export class OrthographicCamera extends TiledCamera {
 
   constructor(options: OrthographicCameraOptions = {}) {
     super();
+    this.zoom = options.zoom ?? 1;
     this.left = options.left ?? -1;
     this.right = options.right ?? 1;
     this.bottom = options.bottom ?? -1;
@@ -510,6 +563,18 @@ export class OrthographicCamera extends TiledCamera {
   /** See {@link PerspectiveCamera}'s private writer. */
   #writeProjection(depthRange: DepthRange): void {
     let { left, right, bottom, top } = this;
+    if (!positiveFinite(this.zoom))
+      throw new RangeError("Orthographic zoom must be positive and finite.");
+    if (this.zoom !== 1) {
+      const cx = (left + right) / 2,
+        cy = (top + bottom) / 2;
+      const dx = (right - left) / (2 * this.zoom),
+        dy = (top - bottom) / (2 * this.zoom);
+      left = cx - dx;
+      right = cx + dx;
+      bottom = cy - dy;
+      top = cy + dy;
+    }
     const view = this.view;
     if (view?.enabled) {
       const pixelX = (right - left) / view.fullWidth;

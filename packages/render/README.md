@@ -70,3 +70,9 @@ Both GPU backends evaluate depth for each viewport camera. Fog blends the shaded
 ### Project an environment into diffuse coefficients
 
 `projectCubeToSH(cube)` returns nine world-space RGB radiance coefficients. Pass it the float32 faces returned by `equirectangularToCube` or a CPU-backed native cube texture. Native half-float inputs retain radiance above one, and byte textures use their declared color space. The projection uses the six base-level faces in +X, −X, +Y, −Y, +Z, −Z order and weights texel centers by solid angle. Supply a second argument to reuse an existing spherical harmonics field.
+
+### Bake specular environment lighting
+
+`createPrefilteredEnvironment(cube, { faceSize, samples })` returns a snapshot suitable for `setEnvironmentLight(scene, filtered)`. Supply six float32 linear radiance faces or a CPU-backed RGBA16F cube. The helper bakes GGX-filtered levels on the CPU and both native GPU backends interpolate between them by material roughness. The sharp base is also available to `setCubeBackground`. Dispose the returned texture when finished.
+
+The default face size follows the source width between 16 and 128 texels, and each filtered texel uses up to 128 GGX samples. Increasing `faceSize` retains finer sharp reflections. Increasing `samples` reduces noise from small, bright sources.
