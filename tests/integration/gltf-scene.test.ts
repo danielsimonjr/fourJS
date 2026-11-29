@@ -200,7 +200,16 @@ it("round-trips indexed geometry, UVs and absolute morph positions through a bin
   const uvs = new Float32Array([0, 0, 1, 0.25, 0.5, 1]);
   const indices = new Uint32Array([0, 1, 2]);
   const positions1 = positions.map((n) => n + 1);
-  const geometry = new BufferGeometry({ positions, uvs, indices, positions1 });
+  const normals = new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1]);
+  const tangents = new Float32Array([1, 0, 0, 1, 1, 0, 0, -1, 1, 0, 0, 1]);
+  const geometry = new BufferGeometry({
+    positions,
+    normals,
+    tangents,
+    uvs,
+    indices,
+    positions1,
+  });
   const data = exportGeometryGlb(geometry, "triangle");
   const manager = new AssetManager({
     fetch: () => Promise.resolve(new Response(data)),
@@ -213,6 +222,7 @@ it("round-trips indexed geometry, UVs and absolute morph positions through a bin
   expect(mesh.name).toBe("triangle");
   expect(mesh.geometry.positions).toEqual(positions);
   expect(mesh.geometry.uvs).toEqual(uvs);
+  expect(mesh.geometry.tangents).toEqual(tangents);
   expect(Array.from(mesh.geometry.indices!)).toEqual(Array.from(indices));
   expect(mesh.bindGeometry.positions1).toEqual(positions1);
   manager.release("triangle.glb", loader);
