@@ -67,6 +67,13 @@ window.fourStandardMapsProbe = async () => {
     );
   };
   try {
+    material.roughness = 0.5;
+    material.ior = 1;
+    await sample("matchedIndex");
+    material.ior = 2.4;
+    await sample("diamondIndex");
+    material.ior = 1.5;
+    material.roughness = 1;
     await sample("geometric");
     material.normalMap = neutral;
     await sample("neutral");
