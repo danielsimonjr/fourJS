@@ -180,3 +180,5 @@ export {
   type ConvexCut,
   type ConvexSolid,
 } from "./split-convex.js";
+
+export { loftGeometry, type LoftOptions } from "./loft.js";

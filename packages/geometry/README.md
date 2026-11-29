@@ -126,3 +126,5 @@ Differences in UVs, normals, colors, skinning or morph poses preserve seams.
 The default quantization step is 0.0001. Use zero for exact matching.
 
 Use `splitConvexHull(hull, plane)` to cut a convex solid into closed positive and negative pieces in local coordinates. A tangent or disjoint plane returns the original solid on its occupied side. `measureConvexHull(piece)` returns its volume and centroid for assigning uniform-density masses, and `convexGeometry(piece)` builds its shaded surface.
+
+`loftGeometry(sections, options)` builds a surface through equal-sized 3D cross sections. Sections may change shape, position and orientation. Choose closed rings or an open ribbon with `closed`, and use `capStart` and `capEnd` for independently triangulated ends. Side UVs follow distance along and around the loft.
