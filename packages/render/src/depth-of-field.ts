@@ -3,6 +3,7 @@ import type { Camera } from "@fourjs/scene";
 import type { EffectRenderPass } from "./effect-pass.js";
 import type { RenderTarget } from "./render-target.js";
 
+/** Source camera, focus plane and image-space aperture settings for a depth-of-field pass. */
 export interface DepthOfFieldOptions {
   /** Scene color and sampleable depth from a single camera view. */
   readonly source: RenderTarget;
