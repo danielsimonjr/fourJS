@@ -1,8 +1,20 @@
 import { planeGeometry } from "@fourjs/geometry";
 import { UnlitMaterial } from "@fourjs/materials";
-import { Mesh, RenderTarget, type OutputTransformEffect } from "@fourjs/render";
-import { registerEffectPipeline, WebglRenderer } from "@fourjs/render-webgl";
-import { WebgpuRenderer } from "@fourjs/render-webgpu";
+import {
+  createBloomPasses,
+  Mesh,
+  RenderTarget,
+  type OutputTransformEffect,
+} from "@fourjs/render";
+import {
+  registerEffectPipeline,
+  registerNodeMaterialPipeline,
+  WebglRenderer,
+} from "@fourjs/render-webgl";
+import {
+  registerWebgpuNodeMaterialPipeline,
+  WebgpuRenderer,
+} from "@fourjs/render-webgpu";
 import {
   OrthographicCamera,
   Scene,
@@ -107,6 +119,72 @@ export async function probeHdrOutput(backend: "webgl" | "webgpu") {
     material.dispose();
     output.dispose();
     target.dispose();
+    renderer.dispose();
+  }
+}
+
+/** Measures the bloom kernel around one bright HDR texel. */
+export async function probeBloom(backend: "webgl" | "webgpu") {
+  registerNodeMaterialPipeline();
+  registerWebgpuNodeMaterialPipeline();
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 9;
+  const renderer =
+    backend === "webgpu" ? new WebgpuRenderer() : new WebglRenderer();
+  await renderer.initialize({ canvas });
+  const make = () =>
+    new RenderTarget({ width: 9, height: 9, format: "rgba16float" });
+  const source = make(),
+    horizontal = make(),
+    vertical = make(),
+    target = make();
+  const geom = planeGeometry({ width: 2 / 9, height: 2 / 9 });
+  const mat = new UnlitMaterial({ color: [4, 0, 0, 1] });
+  try {
+    const scene = new Scene(),
+      camera = new OrthographicCamera({
+        left: -1,
+        right: 1,
+        bottom: -1,
+        top: 1,
+        near: 0.1,
+        far: 10,
+      });
+    camera.transform.position.z = 2;
+    camera.updateProjectionMatrix();
+    scene.add(camera, new Mesh(geom, mat));
+    resolveWorldTransforms(scene);
+    renderer.render(
+      scene,
+      [{ ...createFullscreenViewport(camera), clearColor: [0, 0, 0, 0.5] }],
+      undefined,
+      source,
+    );
+    async function draw(threshold: number) {
+      for (const pass of createBloomPasses({
+        source,
+        horizontal,
+        vertical,
+        target,
+        threshold,
+      }))
+        renderer.renderEffect(pass);
+      const rgba = new Float32Array(await renderer.readPixels(target));
+      const sample = (x: number, y: number) =>
+        Array.from(rgba.subarray(4 * (9 * y + x), 4 * (9 * y + x) + 4));
+      return [
+        sample(4, 4),
+        sample(4, 3),
+        sample(3, 4),
+        sample(3, 3),
+        sample(0, 0),
+      ];
+    }
+    return { bloom: await draw(0.5), below: await draw(1) };
+  } finally {
+    geom.dispose();
+    mat.dispose();
+    for (const rt of [source, horizontal, vertical, target]) rt.dispose();
     renderer.dispose();
   }
 }

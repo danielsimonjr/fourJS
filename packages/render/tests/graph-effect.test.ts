@@ -17,6 +17,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   RenderGraph,
+  createBloomPasses,
   RenderTarget,
   Renderable,
   validateEffectRenderPass,
@@ -243,4 +244,40 @@ describe("RenderGraph.validate over graph effects (§63; RFC 0001)", () => {
     expect(issues[0].code).toBe("feedback");
     expect(issues[0].target).toBe(sampled);
   });
+});
+
+it("wires the bloom chain, tracks resized texel steps, and rejects feedback", () => {
+  const source = target(),
+    horizontal = target(),
+    vertical = target(),
+    dest = target();
+  const options = { source, horizontal, vertical, target: dest, radius: 2 };
+  const passes = createBloomPasses(options);
+  const graph = new RenderGraph();
+  graph.addPass("scene", { root: new Scene(), views: [], target: source });
+  for (const [i, pass] of passes.entries()) graph.addPass("bloom" + i, pass);
+  expect(graph.validate()).toEqual([]);
+  expect(passes.map((p) => p.target)).toEqual([horizontal, vertical, dest]);
+  const [first, second, last] = passes.map((p) => p.effect as GraphEffect);
+  expect(first.uniforms?.offset).toEqual([0.25, 0]);
+  horizontal.resize(4, 16);
+  expect(second.uniforms?.offset).toEqual([0, 0.125]);
+  expect(last.textures?.bloom).toBe(vertical.colorTexture);
+  for (const invalid of [
+    { horizontal: source },
+    { vertical: source },
+    { vertical: horizontal },
+    { target: source },
+    { target: vertical },
+    { threshold: -1 },
+    { radius: Infinity },
+    { strength: NaN },
+  ])
+    expect(() => createBloomPasses({ ...options, ...invalid })).toThrow(
+      RangeError,
+    );
+  expect(
+    createBloomPasses({ source, horizontal, vertical })[2].target,
+  ).toBeNull();
+  for (const rt of [source, horizontal, vertical, dest]) rt.dispose();
 });

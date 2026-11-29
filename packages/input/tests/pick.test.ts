@@ -15,6 +15,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   createPickRay,
+  pickFromNode,
   pick,
   type PickHit,
   type Pickable,
@@ -549,4 +550,20 @@ it("picks only descendants of the camera's active LOD subtree", () => {
   expect(pick(camera, 0, 0, [far, near]).map((hit) => hit.node)).toEqual([
     far.node,
   ]);
+});
+
+it("picks from the resolved forward axis using world distances under parent scale", () => {
+  const parent = new Group(),
+    pointer = new Group();
+  parent.transform.rotation.setFromAxisAngle(AXIS_Y, Math.PI / 2);
+  parent.transform.scale.set(1, 2, 3);
+  parent.transform.position.z = 4;
+  parent.add(pointer);
+  const near = boxAt(-2, 0, 4),
+    far = boxAt(-5, 0, 4);
+  const hits: PickHit[] = [];
+  expect(pickFromNode(pointer, [far, near], hits)).toBe(hits);
+  expect(hits.map((hit) => hit.node)).toEqual([near.node, far.node]);
+  expect(hits[0].distance).toBeCloseTo(1.5);
+  expectVector(hits[0].point, -1.5, 0, 4);
 });

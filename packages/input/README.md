@@ -45,6 +45,11 @@ const candidate = {
 const hits = pick(camera, ndcX, ndcY, [candidate]);
 ```
 
+Use `pickFromNode(pointer, candidates, hits)` to cast along a native scene
+node’s forward (local −Z) axis. Hit distances are measured from its resolved
+world position. The function shares the camera picker’s bounds, geometry,
+alpha-mask and level-of-detail tests.
+
 An oriented mesh bound can refine picking without a triangle index. Set `candidate.orientedBounds` to a local-space `OBB` and use its `getBoundingBox(out)` result for `boundsMin` and `boundsMax`. Node transforms apply to both bounds.
 
 ## Static mesh capsule contacts
