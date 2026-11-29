@@ -79,3 +79,7 @@ per-corner color and opacity. Call the returned instance's `dispose()` to detach
 its scene and release its meshes, geometry and materials.
 
 `new CurveFlow(path, segments, closed)` bakes a mesh along a native distance-parameterized path. Call `flow.deform(geometry, { distance, originX, bend })` to create a new renderable or exportable pose. Distances use scene units. Local X follows the curve, and the transported frame carries local Y and Z. Closed paths wrap, and open ends continue along their endpoint tangents. Set `bend: false` to place a rigid object along the path.
+
+## Inspecting joint poses
+
+Add a `SkeletonGuide` for a native skeleton to the scene, then call `guide.updatePose()` after sampling animation. Lines connect each joint to its nearest ancestor in the same rig, including across intermediate transform nodes. The guide can have its own transformed parent. Call `guide.dispose()` when removing it permanently.

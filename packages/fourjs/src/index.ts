@@ -178,4 +178,5 @@ export type {
 } from "./webxr.js";
 export { startWebXRPresentation } from "./webxr.js";
 
+export { SkeletonGuide } from "./skeleton-guide.js";
 export { instantiateBvh, type BvhInstance } from "./bvh.js";
