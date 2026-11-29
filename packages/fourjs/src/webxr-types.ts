@@ -31,6 +31,12 @@ export interface WebXRTransform {
 
 /** The subset of XRFrame consumed by the stereo rendering loop. */
 export interface WebXRFrame {
+  getHitTestResults?(source: WebXRHitSource): readonly WebXRHitResult[];
+  getHitTestResultsForTransientInput?(source: WebXRHitSource): readonly {
+    readonly inputSource: WebXRInputSource;
+    readonly results: readonly WebXRHitResult[];
+  }[];
+
   getPose?(
     space: object,
     referenceSpace: object,
@@ -58,6 +64,12 @@ export interface WebXRLayer {
 
 /** The session operations used for WebGL base-layer presentation. */
 export interface WebXRSession<Layer extends WebXRLayer = WebXRLayer> {
+  requestHitTestSource?(
+    options: WebXRHitRayOptions & { space: object },
+  ): Promise<WebXRHitSource>;
+  requestHitTestSourceForTransientInput?(
+    options: WebXRHitRayOptions & { profile: string },
+  ): Promise<WebXRHitSource>;
   readonly inputSources?: ArrayLike<WebXRInputSource>;
   readonly renderState: {
     readonly depthNear: number;
@@ -76,4 +88,25 @@ export interface WebXRSession<Layer extends WebXRLayer = WebXRLayer> {
   addEventListener(type: "end", listener: () => void): void;
   removeEventListener(type: "end", listener: () => void): void;
   end(): Promise<void>;
+}
+
+/** Categories accepted by the WebXR Hit Test Module. */
+export type WebXRTrackable = "point" | "plane" | "mesh";
+
+/** The browser's cancellable hit-test source. */
+export interface WebXRHitSource {
+  cancel(): void;
+}
+
+/** A runtime hit with a pose relative to the requested XR space. */
+export interface WebXRHitResult {
+  getPose(
+    space: object,
+  ): { readonly transform: { readonly matrix: Float32Array } } | null;
+}
+
+/** Ray offsets use a native XRRay; entity types are forwarded to the runtime. */
+export interface WebXRHitRayOptions {
+  readonly offsetRay?: object;
+  readonly entityTypes?: WebXRTrackable[];
 }

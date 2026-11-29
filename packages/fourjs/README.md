@@ -28,6 +28,20 @@ await presentation.end();
 
 The controller requests local reference space by default. Supply `referenceSpace` for an offset space or `referenceSpaceType` for another supported tracking space. A synchronous `onFrame(time, frame, views)` callback can advance simulation once per tracked frame before the controller draws the scene. `presentation.views` holds native viewports and cameras for that frame. The XR render loop ends when the device ends the session or the application calls `end()`.
 
+### Environmental hit testing
+
+Request the WebXR `"hit-test"` feature when creating the session. Call
+`await presentation.requestHitTest()` to cast from viewer space, or pass an
+explicit XR `space`, native `offsetRay` and supported `entityTypes`.
+For screen taps, `await presentation.requestHitTest({ profile: "generic-touchscreen" })`
+requests a transient-input source. Each returned hit identifies its input source.
+
+Read the handle's `results` in `onFrame`. Each hit matrix is expressed in the
+presentation reference space. Clone a matrix to keep it beyond the current
+frame. Call `cancel()` to release a source early. Ending the session cancels
+all active sources and clears their results. Browser API behavior is covered
+by deterministic session fixtures. Physical AR surface detection is unverified.
+
 ### XR controllers and picking
 
 `presentation.controllers` maps each current XR input source to a stable
