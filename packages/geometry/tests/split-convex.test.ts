@@ -1,0 +1,106 @@
+import { expect, it } from "vitest";
+import {
+  ConvexHull,
+  splitConvexHull,
+  measureConvexHull,
+} from "../src/index.js";
+const box = (offset = 0) =>
+  new ConvexHull(
+    [-1, 1].flatMap((x) =>
+      [-1, 1].flatMap((y) => [-1, 1].map((z) => ({ x: x + offset, y, z }))),
+    ),
+  );
+it("cuts a translated cube into closed solids with the expected volumes and centroids", () => {
+  const o = 1e6,
+    h = box(o),
+    cut = splitConvexHull(h, {
+      normal: { x: 2, y: 0, z: 0 },
+      constant: -2 * (o + 0.5),
+    });
+  const a = measureConvexHull(cut.positive!),
+    b = measureConvexHull(cut.negative!);
+  expect(a.volume).toBeCloseTo(2);
+  expect(b.volume).toBeCloseTo(6);
+  expect(a.centroid.x).toBeCloseTo(o + 0.75);
+  expect(b.centroid.x).toBeCloseTo(o - 0.25);
+  for (const piece of [cut.negative!, cut.positive!])
+    expect(piece.containsPoint({ x: o + 0.5, y: 0, z: 0 })).toBe(true);
+  expect(measureConvexHull(h).volume).toBeCloseTo(8);
+});
+it("handles oblique cuts through existing vertices and repeated cuts", () => {
+  const h = box(),
+    cut = splitConvexHull(h, { normal: { x: 1, y: 1, z: 1 }, constant: -1 });
+  expect(measureConvexHull(cut.positive!).volume).toBeCloseTo(4 / 3);
+  const half = splitConvexHull(cut.positive!, {
+    normal: { x: 1, y: -1, z: 0 },
+    constant: 0,
+  });
+  expect(measureConvexHull(half.positive!).volume).toBeCloseTo(2 / 3);
+  expect(measureConvexHull(half.negative!).volume).toBeCloseTo(2 / 3);
+});
+it("preserves the uncut hull for tangencies, misses and user-defined sliver limits", () => {
+  const h = box(),
+    normal = { x: 1, y: 0, z: 0 };
+  for (const d of [-1, 0, 1, 2]) {
+    const result = splitConvexHull(h, { normal, constant: d }, d === 0 ? 2 : 0);
+    expect([result.positive, result.negative]).toContain(h);
+    expect([result.positive, result.negative]).toContain(null);
+  }
+  expect(splitConvexHull(h, { normal, constant: -0.99 }, 0.02).negative).toBe(
+    h,
+  );
+  expect(() => splitConvexHull(h, { normal, constant: NaN })).toThrow();
+  expect(() =>
+    splitConvexHull(h, { normal: { x: 0, y: 0, z: 0 }, constant: 0 }),
+  ).toThrow();
+  expect(() => splitConvexHull(h, { normal, constant: 0 }, -1)).toThrow();
+});
+
+it("preserves an irregular solid's mass and produces watertight shared edges", () => {
+  const vertices = [
+    [-2, -1, -2],
+    [1, -2, -1],
+    [2, 1, -1],
+    [0, 2, -1],
+    [-1, 0, 2],
+    [1, 1, 2],
+    [0, -2, 1],
+    [-2, 2, 0],
+  ].map(([x, y, z]) => ({ x, y, z }));
+  const h = new ConvexHull(vertices),
+    m = measureConvexHull(h);
+  for (const normal of [
+    { x: 3, y: -2, z: 1 },
+    { x: -1, y: 2, z: -3 },
+    { x: 0.75, y: 0, z: 1 },
+  ]) {
+    const pieces = splitConvexHull(h, { normal, constant: 0.14 });
+    const parts = [pieces.positive!, pieces.negative!].map((piece) => {
+      const ids = new Map<object, number>(),
+        edges = new Set<string>();
+      const id = (p: object) => {
+        if (!ids.has(p)) ids.set(p, ids.size);
+        return ids.get(p)!;
+      };
+      for (const { a, b, c } of piece.faces)
+        for (const [u, v] of [
+          [a, b],
+          [b, c],
+          [c, a],
+        ]) {
+          const key = id(u) + "," + id(v);
+          expect(edges.has(key)).toBe(false);
+          edges.add(key);
+        }
+      for (const key of edges)
+        expect(edges.has(key.split(",").reverse().join(","))).toBe(true);
+      return measureConvexHull(piece);
+    });
+    expect(parts[0].volume + parts[1].volume).toBeCloseTo(m.volume, 11);
+    for (const key of ["x", "y", "z"] as const)
+      expect(
+        parts.reduce((sum, p) => sum + p.centroid[key] * p.volume, 0) /
+          m.volume,
+      ).toBeCloseTo(m.centroid[key], 11);
+  }
+});
