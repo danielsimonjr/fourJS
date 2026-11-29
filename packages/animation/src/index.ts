@@ -30,7 +30,7 @@ export type {
   AnimationEventVisitor,
   TrackSampleSink,
 } from "./clip.js";
-export { AnimationClip } from "./clip.js";
+export { AnimationClip, subclip } from "./clip.js";
 
 export type {
   BlendTree,

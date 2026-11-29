@@ -412,26 +412,9 @@ const RAGDOLL_FLOOR_Y = 0.6;
 const RAGDOLL_MINIMUM_SAMPLES = 12;
 
 /**
- * The fastest the chain's bright centroid may travel between two consecutive
- * screenshots, in world units per second.
- *
- * This is the "no teleport" assertion, and it is stated as a **speed** rather
- * than as a distance because the sampling interval is whatever the machine can
- * screenshot at (measured 110–172 ms): a slower machine legitimately sees larger
- * gaps, and a bound that ignored that would be a bound on the CI machine rather
- * than on the page.
- *
- * Two measurements set it. The page's own `data-worst` — the largest distance
- * any link moved in one **fixed step** — is 0.131–0.135 m over the whole cycle,
- * i.e. at most 8.1 world units per second, and nothing drawn can move faster
- * than the fastest link. The centroid itself peaked at **5.6** units/s (a
- * 0.4621-unit jump across a 130 ms gap, at the top of the fall). 12 is 1.5× the
- * link bound and 2.1× the measured centroid speed.
- *
- * What it still catches at the observed cadence: the collapse spans ~2.1 world
- * units, so a chain that *teleported* from the wave band to the floor between
- * two frames would have to do it in ≥ 175 ms to slip through — longer than the
- * measured screenshot interval.
+ * Maximum centroid speed in world units per simulation second. The measured
+ * peak for individual links is 8.1 units/s and the centroid peaks near 5.6.
+ * A frame may publish several fixed steps together when rendering is slow.
  */
 const MAX_CENTROID_SPEED = 12;
 
@@ -720,8 +703,8 @@ function brightCentroid(image: DecodedImage, box: WorldBox): Centroid {
 /** One timed `data-chain-y` sample. */
 interface ChainYSample {
   readonly y: number;
-  /** Milliseconds since the watch began, from the wall clock (never assumed). */
-  readonly at: number;
+  /** Simulation seconds at which this height was published. */
+  readonly simulationTime: number;
 }
 
 /** Yields until the page's next animation frame, so the simulation can run. */
@@ -761,10 +744,13 @@ async function watchPublishedChain(
   const samples: ChainYSample[] = [];
   const startedAt = Date.now();
   do {
-    samples.push({
-      y: await readNumber(page, "chain-y"),
-      at: Date.now() - startedAt,
-    });
+    const sample = await page.locator("#status").evaluate((status) => ({
+      y: Number(status.getAttribute("data-chain-y") ?? NaN),
+      simulationTime: Number(
+        status.getAttribute("data-simulation-time") ?? NaN,
+      ),
+    }));
+    samples.push(sample);
     if (samples.length >= minimumSamples && enough(samples)) {
       break;
     }
@@ -1036,16 +1022,16 @@ test.describe("§110: animated ↔ kinematic ↔ physical control in the browser
     expect(before.y - lowest).toBeGreaterThan(RAGDOLL_MINIMUM_DROP);
 
     // …and it got there continuously. Each consecutive pair is compared against
-    // the wall-clock gap that actually separated it, so a slow machine gets a
-    // proportionally larger allowance rather than a spurious failure.
+    // the simulation time elapsed between those published poses.
     for (let i = 1; i < samples.length; i += 1) {
-      const gapSeconds = (samples[i].at - samples[i - 1].at) / 1000;
+      const gapSeconds =
+        samples[i].simulationTime - samples[i - 1].simulationTime;
       const jump = Math.abs(samples[i].y - samples[i - 1].y);
       expect(
         jump,
         `the chain's published height moved ${jump.toFixed(4)} world units in ` +
           `${(gapSeconds * 1000).toFixed(0)} ms (${(jump / gapSeconds).toFixed(2)} units/s) ` +
-          `at ${String(samples[i].at)} ms into the collapse — that is a teleport, not a fall`,
+          `at simulation time ${samples[i].simulationTime.toFixed(3)} s — that is a teleport, not a fall`,
       ).toBeLessThanOrEqual(MAX_CENTROID_SPEED * gapSeconds);
     }
 
