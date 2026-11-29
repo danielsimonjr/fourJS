@@ -1065,38 +1065,19 @@ export class Matrix4 {
     far: number,
     depthRange: DepthRange = "negative-one-to-one",
   ): this {
-    const focalLength = 1 / Math.tan(fovYRadians * 0.5);
-    const nearMinusFar = near - far;
-
-    const e = this.elements;
-    e[0] = focalLength / aspect;
-    e[1] = 0;
-    e[2] = 0;
-    e[3] = 0;
-    e[4] = 0;
-    e[5] = focalLength;
-    e[6] = 0;
-    e[7] = 0;
-    e[8] = 0;
-    e[9] = 0;
-    e[11] = -1;
-    e[12] = 0;
-    e[13] = 0;
-    e[15] = 0;
-
-    if (far === Infinity) {
-      e[10] = -1;
-      e[14] = depthRange === "zero-to-one" ? -near : -2 * near;
-    } else if (depthRange === "zero-to-one") {
-      e[10] = far / nearMinusFar;
-      e[14] = (far * near) / nearMinusFar;
-    } else {
-      e[10] = (far + near) / nearMinusFar;
-      e[14] = (2 * far * near) / nearMinusFar;
-    }
-
-    this.onChanged?.();
-    return this;
+    const top = near * Math.tan(fovYRadians * 0.5);
+    const right = top * aspect;
+    return this.makePerspective(
+      -right,
+      right,
+      top,
+      -top,
+      near,
+      far,
+      depthRange === "zero-to-one"
+        ? WebGPUCoordinateSystem
+        : WebGLCoordinateSystem,
+    );
   }
 
   /**
