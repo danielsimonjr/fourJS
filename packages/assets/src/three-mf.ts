@@ -1,0 +1,570 @@
+import type { AssetLoader } from "./asset-manager.js";
+import {
+  linearMeshChannel,
+  meshLoaderSettings,
+  type MeshLoaderOptions,
+} from "./mesh-loader-support.js";
+import {
+  invalid3mf,
+  packageReader,
+  partPath,
+  ThreeMfBudget,
+  visit3mfXml,
+} from "./three-mf-package.js";
+
+const CORE = "http://schemas.microsoft.com/3dmanufacturing/core/2015/02";
+const MATERIAL =
+  "http://schemas.microsoft.com/3dmanufacturing/material/2015/02";
+const REL = "http://schemas.openxmlformats.org/package/2006/relationships";
+const UNIT: Record<string, number> = {
+  micron: 1e-6,
+  millimeter: 1e-3,
+  centimeter: 0.01,
+  inch: 0.0254,
+  foot: 0.3048,
+  meter: 1,
+};
+
+/** A reference into the shared object resource table with a column-major affine matrix in metres. */
+export interface ThreeMfReference {
+  readonly objectId: number;
+  readonly transform: Float32Array;
+}
+/** A contiguous span of triangle indices sharing the same material or texture group. */
+export interface ThreeMfRange {
+  readonly firstIndex: number;
+  indexCount: number;
+  readonly propertyId?: number;
+  readonly materialIndex?: number;
+}
+/** An indexed native triangle mesh. Vertices split only where property assignments differ. */
+export interface ThreeMfGeometry {
+  readonly mode: "triangles";
+  readonly positions: Float32Array;
+  readonly indices: Uint32Array;
+  readonly colors?: Float32Array;
+  readonly uvs?: Float32Array;
+  readonly ranges: readonly ThreeMfRange[];
+}
+/** Mesh or composite object referenced by build items and other objects. */
+export interface ThreeMfObject {
+  readonly id: number;
+  readonly name: string;
+  readonly geometry?: ThreeMfGeometry;
+  readonly components: readonly ThreeMfReference[];
+}
+/** Material property lookup table. Base material names and linear RGBA remain available alongside vertex colors. */
+export interface ThreeMfProperties {
+  readonly id: number;
+  readonly kind: "base" | "color" | "texture";
+  readonly colors: readonly (readonly number[])[];
+  readonly names: readonly string[];
+  readonly coords: readonly (readonly number[])[];
+  readonly textureId?: number;
+}
+/** Embedded texture file and its 3MF sampler declarations. */
+export interface ThreeMfTexture {
+  readonly id: number;
+  readonly path: string;
+  readonly contentType: string;
+  readonly tileStyleU: string;
+  readonly tileStyleV: string;
+  readonly data: Uint8Array;
+}
+/** Converted build and resource graph; instances reference shared native mesh objects by numeric ID. */
+export interface ThreeMfAsset {
+  readonly unit: string;
+  readonly metersPerUnit: number;
+  readonly objects: readonly ThreeMfObject[];
+  readonly build: readonly ThreeMfReference[];
+  readonly instances: readonly ThreeMfReference[];
+  readonly properties: readonly ThreeMfProperties[];
+  readonly textures: readonly ThreeMfTexture[];
+  readonly ignoredExtensions: readonly string[];
+}
+/** Encoded archive limit (64 MiB) and cumulative package/model/geometry working budget (256 MiB). */
+export type ThreeMfLoaderOptions = MeshLoaderOptions;
+interface RawObject {
+  id: number;
+  name: string;
+  pid: number;
+  pindex: number;
+  mesh: boolean;
+  components: ThreeMfReference[];
+  positions: number[];
+  triangles: number[];
+}
+interface Properties {
+  id: number;
+  kind: "base" | "color" | "texture";
+  colors: number[][];
+  names: string[];
+  coords: number[][];
+  textureId?: number;
+}
+interface RawTexture {
+  id: number;
+  path: string;
+  contentType: string;
+  tileStyleU: string;
+  tileStyleV: string;
+}
+
+function integer(value: string | undefined): number {
+  if (
+    !value ||
+    !/^\d+$/.test(value) ||
+    !Number.isSafeInteger(Number(value)) ||
+    Number(value) > 0xffffffff
+  )
+    invalid3mf("Invalid 3MF resource or property index.");
+  return Number(value);
+}
+function number(value: string | undefined): number {
+  if (
+    !value ||
+    !/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(value) ||
+    !Number.isFinite(Math.fround(Number(value)))
+  )
+    invalid3mf("Invalid 3MF numeric value.");
+  return Number(value);
+}
+function color(s: string): number[] {
+  if (!/^#[\da-f]{6}(?:[\da-f]{2})?$/i.test(s))
+    invalid3mf("Invalid 3MF display color.");
+  const n = (i: number) => parseInt(s.slice(i, i + 2), 16) / 255;
+  return [
+    linearMeshChannel(n(1)),
+    linearMeshChannel(n(3)),
+    linearMeshChannel(n(5)),
+    s.length === 9 ? n(7) : 1,
+  ];
+}
+function matrix(s: string | undefined, scale: number): Float32Array {
+  const values = s
+    ? s.trim().split(/\s+/).map(number)
+    : [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0];
+  if (values.length !== 12)
+    invalid3mf("Expected twelve 3MF affine coefficients.");
+  const m = new Float32Array(16);
+  m[15] = 1;
+  for (let c = 0; c < 4; c++)
+    for (let r = 0; r < 3; r++) {
+      m[4 * c + r] = values[3 * c + r] * (c === 3 ? scale : 1);
+      if (!Number.isFinite(m[4 * c + r]))
+        invalid3mf("3MF transform exceeds float32 range.");
+    }
+  return m;
+}
+function multiply(a: Float32Array, b: Float32Array): Float32Array {
+  const m = new Float32Array(16);
+  for (let c = 0; c < 4; c++)
+    for (let r = 0; r < 4; r++) {
+      m[4 * c + r] =
+        a[r] * b[4 * c] +
+        a[4 + r] * b[4 * c + 1] +
+        a[8 + r] * b[4 * c + 2] +
+        a[12 + r] * b[4 * c + 3];
+      if (!Number.isFinite(m[4 * c + r]))
+        invalid3mf("Composed 3MF transform exceeds float32 range.");
+    }
+  return m;
+}
+
+function makeGeometry(
+  raw: RawObject,
+  tables: Map<number, Properties>,
+  budget: ThreeMfBudget,
+): ThreeMfGeometry {
+  const { positions, triangles } = raw,
+    vertexCount = positions.length / 3,
+    corners = (triangles.length / 7) * 3;
+  budget.take(corners * 4);
+  const indices = new Uint32Array(corners);
+  const ranges: ThreeMfRange[] = [];
+  let hasColors = false,
+    hasUvs = false;
+  for (let t = 0; t < triangles.length; t += 7) {
+    const pid = triangles[t + 3];
+    if (pid === -1) continue;
+    const table = tables.get(pid);
+    if (!table) invalid3mf("Unknown 3MF triangle property group.");
+    if (table.kind === "texture") hasUvs = true;
+    else hasColors = true;
+  }
+  const split = hasColors || hasUvs,
+    mapped = new Map<string, number>(),
+    xyz: number[] = [],
+    rgba: number[] = [],
+    uv: number[] = [];
+  let at = 0;
+  for (let t = 0; t < triangles.length; t += 7) {
+    const pid = triangles[t + 3],
+      table = tables.get(pid),
+      first = triangles[t + 4];
+    const material = table?.kind === "base" ? first : undefined;
+    const prior = ranges.at(-1),
+      propertyId = pid === -1 ? undefined : pid;
+    if (
+      prior &&
+      prior.propertyId === propertyId &&
+      prior.materialIndex === material
+    )
+      prior.indexCount += 3;
+    else {
+      budget.take(64);
+      ranges.push({
+        firstIndex: at,
+        indexCount: 3,
+        propertyId,
+        materialIndex: material,
+      });
+    }
+    for (let c = 0; c < 3; c++) {
+      const vertex = triangles[t + c],
+        property = triangles[t + 4 + c];
+      if (vertex >= vertexCount)
+        invalid3mf("3MF triangle vertex index out of range.");
+      if (!split) {
+        indices[at++] = vertex;
+        continue;
+      }
+      const key = vertex + "/" + pid + "/" + property;
+      let index = mapped.get(key);
+      if (index === undefined) {
+        const channels = hasColors ? 4 : 0,
+          coords = hasUvs ? 2 : 0;
+        budget.take(64 + 12 * (3 + channels + coords));
+        index = mapped.size;
+        mapped.set(key, index);
+        xyz.push(
+          positions[3 * vertex],
+          positions[3 * vertex + 1],
+          positions[3 * vertex + 2],
+        );
+        if (hasColors) {
+          const v =
+            table && table.kind !== "texture"
+              ? table.colors[property]
+              : [1, 1, 1, 1];
+          if (!v) invalid3mf("3MF color property index out of range.");
+          rgba.push(v[0], v[1], v[2], v[3]);
+        }
+        if (hasUvs) {
+          const v = table?.kind === "texture" ? table.coords[property] : [0, 0];
+          if (!v) invalid3mf("3MF texture coordinate index out of range.");
+          uv.push(v[0], v[1]);
+        }
+      }
+      indices[at++] = index;
+    }
+  }
+  if (!split) budget.take(4 * positions.length);
+  return {
+    mode: "triangles",
+    positions: Float32Array.from(split ? xyz : positions),
+    indices,
+    colors: hasColors ? Float32Array.from(rgba) : undefined,
+    uvs: hasUvs ? Float32Array.from(uv) : undefined,
+    ranges,
+  };
+}
+
+/** Imports the primary 3MF build, applying declared units to coordinates and affine translations. */
+export function createThreeMfLoader(
+  options: ThreeMfLoaderOptions = {},
+): AssetLoader<ThreeMfAsset> {
+  const { maximumBytes, maximumDecodedBytes, decode } = meshLoaderSettings(
+    {
+      ...options,
+      maximumDecodedBytes: options.maximumDecodedBytes ?? 256 * 1024 * 1024,
+    },
+    "3MF",
+  );
+  return {
+    name: "3mf",
+    async load(response) {
+      const buffer = await response.arrayBuffer();
+      if (buffer.byteLength > maximumBytes)
+        invalid3mf("3MF exceeds maximumBytes.");
+      if (!decode) invalid3mf("3MF requires a UTF-8 decoder.");
+      const budget = new ThreeMfBudget(maximumDecodedBytes),
+        read = packageReader(new Uint8Array(buffer), decode, budget);
+      async function xmlPart(path: string): Promise<string> {
+        const contents = await read(path);
+        budget.take(2 * contents.length);
+        return decode!(
+          contents.byteOffset === 0 &&
+            contents.byteLength === contents.buffer.byteLength
+            ? contents.buffer
+            : contents.slice().buffer,
+        );
+      }
+      let modelPath = "";
+      visit3mfXml(await xmlPart("_rels/.rels"), ({ name, ns, attrs }) => {
+        if (
+          ns === REL &&
+          name === "Relationship" &&
+          attrs.Type ===
+            "http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"
+        ) {
+          if (modelPath || attrs.TargetMode === "External")
+            invalid3mf("Expected one internal 3MF start part.");
+          modelPath = partPath(attrs.Target);
+        }
+      });
+      if (!modelPath) invalid3mf("Missing 3MF model relationship.");
+      let unit = "millimeter",
+        scale = 0.001,
+        seenModel = false,
+        ignoredDepth = 0,
+        current: RawObject | undefined,
+        properties: Properties | undefined;
+      const rawObjects = new Map<number, RawObject>(),
+        tables = new Map<number, Properties>(),
+        textureDefs = new Map<number, RawTexture>();
+      const ids = new Set<number>(),
+        ignored = new Set<string>(),
+        build: ThreeMfReference[] = [];
+      function id(s: string): number {
+        const n = integer(s);
+        if (n === 0 || ids.has(n))
+          invalid3mf("Duplicate or zero 3MF resource ID.");
+        ids.add(n);
+        return n;
+      }
+      visit3mfXml(
+        await xmlPart(modelPath),
+        ({ name, ns, namespaces, attrs: a, parent }) => {
+          if (ignoredDepth) {
+            ignoredDepth++;
+            return;
+          }
+          if (ns !== CORE && ns !== MATERIAL) {
+            ignoredDepth = 1;
+            if (ns) ignored.add(ns);
+            return;
+          }
+          if (name === "model" && ns === CORE && parent === "") {
+            seenModel = true;
+            unit = a.unit ?? unit;
+            if (!Object.hasOwn(UNIT, unit))
+              invalid3mf("Unknown 3MF model unit.");
+            scale = UNIT[unit];
+            for (const prefix of (a.requiredextensions ?? "")
+              .trim()
+              .split(/\s+/)
+              .filter(Boolean))
+              if (namespaces[prefix] !== MATERIAL)
+                invalid3mf("Unsupported required 3MF extension: " + prefix);
+          } else if (
+            name === "object" &&
+            parent === "resources" &&
+            ns === CORE
+          ) {
+            budget.take(224);
+            current = {
+              id: id(a.id),
+              name: a.name ?? "",
+              pid: a.pid === undefined ? -1 : integer(a.pid),
+              pindex: integer(a.pindex ?? "0"),
+              mesh: false,
+              components: [],
+              positions: [],
+              triangles: [],
+            };
+            rawObjects.set(current.id, current);
+          } else if (name === "mesh" && parent === "object" && current) {
+            if (current.mesh) invalid3mf("Duplicate 3MF object mesh.");
+            current.mesh = true;
+          } else if (
+            name === "vertex" &&
+            parent === "vertices" &&
+            current?.mesh
+          ) {
+            budget.take(24);
+            for (const axis of ["x", "y", "z"]) {
+              const v = Math.fround(number(a[axis]) * scale);
+              if (!Number.isFinite(v))
+                invalid3mf("3MF vertex exceeds float32 range.");
+              current.positions.push(v);
+            }
+          } else if (
+            name === "triangle" &&
+            parent === "triangles" &&
+            current?.mesh
+          ) {
+            budget.take(56);
+            const pid = a.pid === undefined ? current.pid : integer(a.pid),
+              p1 = a.p1 === undefined ? current.pindex : integer(a.p1);
+            current.triangles.push(
+              integer(a.v1),
+              integer(a.v2),
+              integer(a.v3),
+              pid,
+              p1,
+              a.p2 === undefined ? p1 : integer(a.p2),
+              a.p3 === undefined ? p1 : integer(a.p3),
+            );
+          } else if (
+            (name === "component" && parent === "components" && current) ||
+            (name === "item" && parent === "build")
+          ) {
+            if (Object.keys(a).some((k) => k.endsWith(":path")))
+              invalid3mf("3MF external model components are unsupported.");
+            budget.take(128);
+            const ref = {
+              objectId: integer(a.objectid),
+              transform: matrix(a.transform, scale),
+            };
+            if (name === "item") build.push(ref);
+            else current!.components.push(ref);
+          } else if (
+            parent === "resources" &&
+            ["basematerials", "colorgroup", "texture2dgroup"].includes(name)
+          ) {
+            budget.take(128);
+            properties = {
+              id: id(a.id),
+              kind:
+                name === "basematerials"
+                  ? "base"
+                  : name === "colorgroup"
+                    ? "color"
+                    : "texture",
+              colors: [],
+              names: [],
+              coords: [],
+              textureId:
+                name === "texture2dgroup" ? integer(a.texid) : undefined,
+            };
+            tables.set(properties.id, properties);
+          } else if (
+            (name === "base" && parent === "basematerials") ||
+            (name === "color" && parent === "colorgroup")
+          ) {
+            if (!properties) invalid3mf("Missing 3MF property table.");
+            budget.take(80);
+            properties.colors.push(color(a.displaycolor ?? a.color));
+            properties.names.push(a.name ?? "");
+          } else if (
+            name === "tex2coord" &&
+            parent === "texture2dgroup" &&
+            properties
+          ) {
+            budget.take(40);
+            properties.coords.push([number(a.u), number(a.v)]);
+          } else if (name === "texture2d" && parent === "resources") {
+            const i = id(a.id);
+            if (!["image/png", "image/jpeg"].includes(a.contenttype))
+              invalid3mf("Unsupported 3MF texture content type.");
+            textureDefs.set(i, {
+              id: i,
+              path: partPath(a.path, modelPath),
+              contentType: a.contenttype,
+              tileStyleU: a.tilestyleu ?? "wrap",
+              tileStyleV: a.tilestylev ?? "wrap",
+            });
+          } else if (
+            ns === MATERIAL &&
+            ![
+              "colorgroup",
+              "texture2d",
+              "texture2dgroup",
+              "color",
+              "tex2coord",
+            ].includes(name)
+          ) {
+            ignored.add(ns + "#" + name);
+          }
+        },
+        ({ name, ns }) => {
+          if (ignoredDepth) {
+            ignoredDepth--;
+            return;
+          }
+          if (ns === CORE && name === "object") current = undefined;
+          if (
+            (ns === CORE || ns === MATERIAL) &&
+            ["basematerials", "colorgroup", "texture2dgroup"].includes(name)
+          )
+            properties = undefined;
+        },
+      );
+      if (!seenModel || !build.length)
+        invalid3mf("Missing 3MF model or build items.");
+      const objects: ThreeMfObject[] = [],
+        lookup = new Map<number, ThreeMfObject>();
+      for (const raw of rawObjects.values()) {
+        if (raw.mesh === !!raw.components.length)
+          invalid3mf("Expected a mesh or component assembly per 3MF object.");
+        for (const ref of raw.components)
+          if (!rawObjects.has(ref.objectId))
+            invalid3mf("Unknown 3MF component object.");
+        const object = {
+          id: raw.id,
+          name: raw.name,
+          components: raw.components,
+          geometry: raw.mesh ? makeGeometry(raw, tables, budget) : undefined,
+        };
+        objects.push(object);
+        lookup.set(object.id, object);
+      }
+      const active = new Set<number>(),
+        depths = new Map<number, number>();
+      function depth(object: ThreeMfObject): number {
+        const known = depths.get(object.id);
+        if (known !== undefined) return known;
+        if (active.has(object.id) || active.size >= 128)
+          invalid3mf("Cyclic or too-deep 3MF component graph.");
+        active.add(object.id);
+        let n = 1;
+        for (const child of object.components)
+          n = Math.max(n, 1 + depth(lookup.get(child.objectId)!));
+        active.delete(object.id);
+        if (n > 128) invalid3mf("Too-deep 3MF component graph.");
+        depths.set(object.id, n);
+        return n;
+      }
+      for (const object of objects) depth(object);
+      const instances: ThreeMfReference[] = [];
+      function instance(ref: ThreeMfReference, parent?: Float32Array): void {
+        const object = lookup.get(ref.objectId);
+        if (!object) invalid3mf("Unknown 3MF build object.");
+        budget.take(128);
+        const transform = parent
+          ? multiply(parent, ref.transform)
+          : ref.transform;
+        if (object.geometry) {
+          instances.push({ objectId: object.id, transform });
+          return;
+        }
+        for (const child of object.components) instance(child, transform);
+      }
+      for (const ref of build) instance(ref);
+      for (const table of tables.values())
+        if (table.textureId !== undefined && !textureDefs.has(table.textureId))
+          invalid3mf("Unknown 3MF texture resource.");
+      const textures: ThreeMfTexture[] = [],
+        textureCache = new Map<string, Uint8Array>();
+      for (const t of textureDefs.values()) {
+        let data = textureCache.get(t.path);
+        if (!data) {
+          data = await read(t.path);
+          textureCache.set(t.path, data);
+        }
+        textures.push({ ...t, data });
+      }
+      return {
+        unit,
+        metersPerUnit: scale,
+        objects,
+        build,
+        instances,
+        properties: [...tables.values()],
+        textures,
+        ignoredExtensions: [...ignored],
+      };
+    },
+  };
+}
