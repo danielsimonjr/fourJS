@@ -30,11 +30,12 @@ import {
 import {
   AssetManager,
   createGltfLoader,
+  createBoundedPngDecoder,
   type FetchResponse,
 } from "@fourjs/assets";
 import { BufferGeometry, exportGeometryGlb } from "@fourjs/geometry";
 import { StandardMaterial } from "@fourjs/materials";
-import { Mesh } from "@fourjs/render";
+import { Mesh, Texture } from "@fourjs/render";
 import { WebglRenderer, registerStandardPipeline } from "@fourjs/render-webgl";
 import {
   Bone,
@@ -473,6 +474,68 @@ it("round-trips shared PBR factors, optical IOR and HDR emissive energy", async 
   asset.dispose();
 });
 
+it.each([false, true])(
+  "preserves mixed vertex colour usage on shared geometry (coloured first: %s)",
+  async (coloredFirst) => {
+    const colors = new Float32Array([0.25, 0.5, 1, 0.125]);
+    const geometry = new BufferGeometry({
+      positions: new Float32Array(3),
+      colors,
+      mode: "points",
+    });
+    const colored = new StandardMaterial({
+      vertexColors: true,
+      alphaCutoff: 0.5,
+    });
+    const plain = new StandardMaterial({
+      vertexColors: false,
+      alphaCutoff: 0.5,
+    });
+    const root = new Group();
+    const pair = coloredFirst ? [colored, plain] : [plain, colored];
+    root.add(
+      ...[...pair, ...pair].map((material) => new Mesh(geometry, material)),
+    );
+    const bytes = exportMeshSceneGlb(root, { materials: true });
+    const document = JSON.parse(
+      new TextDecoder().decode(
+        new Uint8Array(bytes, 20, new DataView(bytes).getUint32(12, true)),
+      ),
+    ) as {
+      accessors: unknown[];
+      meshes: {
+        primitives: { attributes: { POSITION: number; COLOR_0?: number } }[];
+      }[];
+    };
+    expect(document.accessors).toHaveLength(2);
+    const attributes = document.meshes.map(
+      (mesh) => mesh.primitives[0].attributes,
+    );
+    expect(attributes).toHaveLength(2);
+    expect(attributes[0].POSITION).toBe(attributes[1].POSITION);
+    expect(attributes.map((a) => a.COLOR_0 !== undefined)).toEqual([
+      coloredFirst,
+      !coloredFirst,
+    ]);
+    const asset = await createGltfLoader().load(
+      new Response(bytes),
+      "mixed.glb",
+    );
+    const meshes = instantiateGltf(asset).nodes.slice(
+      1,
+    ) as Mesh<StandardMaterial>[];
+    expect(meshes.map((mesh) => mesh.geometry.colors)).toEqual(
+      [...pair, ...pair].map((material) =>
+        material.vertexColors ? colors : undefined,
+      ),
+    );
+    expect(meshes.every((mesh) => mesh.material.alphaCutoff === 0.5)).toBe(
+      true,
+    );
+    expect(geometry.colors).toBe(colors);
+    asset.dispose();
+  },
+);
 it("round-trips a live glTF skeleton, its bind attributes and current joint palette", async () => {
   const source = instantiateGltf(
     await gltfLoader.load(
@@ -607,3 +670,111 @@ it.each(["linear", "step", "hermite"] as const)(
     expect(restored.animations[0].channels[0].interpolation).toBe(mode);
   },
 );
+
+it("round-trips embedded PNG rows, RGBA channels, sampler reuse and transformed material slots", async () => {
+  const pixels = Uint8Array.of(
+    19,
+    43,
+    67,
+    83,
+    97,
+    103,
+    107,
+    109,
+    127,
+    131,
+    137,
+    139,
+    157,
+    163,
+    167,
+    173,
+  );
+  const color = new Texture({
+    width: 2,
+    height: 2,
+    data: pixels,
+    colorSpace: "srgb",
+    wrap: "repeat",
+    filter: "nearest",
+    minFilter: "linear-mipmap-nearest",
+    mipmaps: true,
+  });
+  const packed = new Texture({
+    width: 2,
+    height: 2,
+    data: pixels,
+    wrap: "repeat",
+    filter: "nearest",
+    minFilter: "linear-mipmap-nearest",
+    mipmaps: true,
+  });
+  const material = new StandardMaterial({
+    map: color,
+    emissiveMap: color,
+    metalRoughnessMap: packed,
+    normalMap: packed,
+    occlusionMap: packed,
+    normalScale: 0.75,
+    occlusionStrength: 0.25,
+    textureTransforms: {
+      map: { rotation: 0.4, repeat: [0.8, -1.7], offset: [0.3, 0.7] },
+    },
+  });
+  const root = new Group();
+  for (const x of [1, 2]) {
+    const geometry = new BufferGeometry({
+      positions: Float32Array.of(x, 0, 0),
+      uvs: Float32Array.of(0.4, 0.9),
+      mode: "points",
+    });
+    root.add(new Mesh(geometry, material));
+  }
+  const bytes = exportMeshSceneGlb(root, { materials: true });
+  const document = JSON.parse(
+    new TextDecoder().decode(
+      new Uint8Array(bytes, 20, new DataView(bytes).getUint32(12, true)),
+    ),
+  );
+  expect(document.images).toHaveLength(2);
+  expect(document.textures).toHaveLength(2);
+  expect(document.samplers).toEqual([
+    { magFilter: 9728, minFilter: 9985, wrapS: 10497, wrapT: 10497 },
+  ]);
+  for (const image of document.images) {
+    expect(image.mimeType).toBe("image/png");
+    expect(document.bufferViews[image.bufferView].target).toBeUndefined();
+  }
+  const wasmBinary = await readFile(
+    new URL(
+      "../../packages/assets/tests/fixtures/squoosh-png-3.1.1.wasm",
+      import.meta.url,
+    ),
+  );
+  const asset = await createGltfLoader({
+    decodeTexture: await createBoundedPngDecoder({ wasmBinary }),
+  }).load(new Response(bytes), "textured.glb");
+  const [a, b] = instantiateGltf(asset).nodes.slice(
+    1,
+  ) as Mesh<StandardMaterial>[];
+  expect(b.geometry.positions[0]).toBe(2);
+  expect(b.geometry.uvs).toEqual(Float32Array.of(0.4, 0.9));
+  expect(a.material.map?.data).toEqual(pixels);
+  expect(a.material.metalRoughnessMap?.data).toEqual(pixels);
+  expect(a.material.emissiveMap).toBe(a.material.map);
+  expect(a.material.occlusionMap).toBe(a.material.normalMap);
+  expect(a.material.normalMap).toBe(a.material.metalRoughnessMap);
+  expect(a.material.normalScale).toBe(0.75);
+  expect(a.material.occlusionStrength).toBe(0.25);
+  expect(a.material.map).toMatchObject({
+    colorSpace: "srgb",
+    wrap: "repeat",
+    filter: "nearest",
+    minFilter: "linear-mipmap-nearest",
+    mipmaps: true,
+  });
+  expect(a.material.normalMap?.colorSpace).toBe("linear");
+  for (const [i, value] of material.textureTransformRows!.entries())
+    expect(a.material.textureTransformRows![i]).toBeCloseTo(value, 6);
+  asset.dispose();
+});

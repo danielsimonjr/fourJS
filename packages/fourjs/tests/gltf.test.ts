@@ -14,7 +14,7 @@ import {
   GltfAsset,
 } from "@fourjs/assets";
 import { AnimationMixer } from "@fourjs/animation";
-import { isFourError, resetDevWarnings } from "@fourjs/core";
+import { resetDevWarnings } from "@fourjs/core";
 import { createPickRay } from "@fourjs/input";
 import { Frustum, Matrix4, Vector3 } from "@fourjs/math";
 import { StandardMaterial } from "@fourjs/materials";
@@ -304,7 +304,8 @@ describe("instantiateGltf: §78's sharing sentence", () => {
     const firstMesh = first.nodes[0] as Mesh<StandardMaterial>;
     const secondMesh = second.nodes[0] as Mesh<StandardMaterial>;
     // Immutable content is shared (one WeakMap entry per asset)…
-    expect(firstMesh.geometry).toBe(secondMesh.geometry);
+    expect(firstMesh.bindGeometry).toBe(secondMesh.bindGeometry);
+    expect(firstMesh.geometry).not.toBe(secondMesh.geometry);
     expect(first.animations[0]).toBe(second.animations[0]);
     // …while transforms and materials are per-instance.
     expect(firstMesh.material).not.toBe(secondMesh.material);
@@ -339,6 +340,7 @@ describe("instantiateGltf: materials and textures", () => {
     const instance = instantiateGltf(asset);
     const material = instance.materials[0];
     expect(material).toBeInstanceOf(StandardMaterial);
+    expect(material.vertexColors).toBe(true);
     expect([...material.baseColor]).toEqual([1, 0.5, 0.25, 0.5]);
     expect(material.metalness).toBe(0.75);
     expect(material.roughness).toBe(0.25);
@@ -350,9 +352,55 @@ describe("instantiateGltf: materials and textures", () => {
     expect(meshes[0].material).toBe(material);
     // glTF's own default material: white, metallic 1, roughness 1 — one
     // instance per call, shared by every material-less primitive.
+    expect(meshes[1].material.vertexColors).toBe(true);
     expect(meshes[1].material.metalness).toBe(1);
     expect(meshes[1].material).toBe(meshes[2].material);
     expect(meshes[1].material).not.toBe(material);
+  });
+
+  it("shares a masked material across primitives with and without normalized COLOR_0", async () => {
+    const colors = new Uint8Array([
+      255, 0, 0, 0, 0, 255, 0, 128, 0, 0, 255, 255,
+    ]);
+    const document = triangleDocument((gltf) => {
+      (gltf["buffers"] as unknown[]).push({
+        byteLength: colors.length,
+        uri: dataUri(colors),
+      });
+      (gltf["bufferViews"] as unknown[]).push({
+        buffer: 1,
+        byteLength: colors.length,
+      });
+      (gltf["accessors"] as unknown[]).push({
+        bufferView: 2,
+        componentType: 5121,
+        normalized: true,
+        count: 3,
+        type: "VEC4",
+      });
+      gltf["materials"] = [{ alphaMode: "MASK", alphaCutoff: 0.25 }];
+      gltf["meshes"] = [
+        {
+          primitives: [
+            {
+              attributes: { POSITION: 0, COLOR_0: 2 },
+              indices: 1,
+              material: 0,
+            },
+            { attributes: { POSITION: 0 }, indices: 1, material: 0 },
+          ],
+        },
+      ];
+    });
+    const [colored, plain] = instantiateGltf(await parse(document)).nodes[0]
+      .children as Mesh<StandardMaterial>[];
+    expect(colored.material).toBe(plain.material);
+    expect(colored.material.vertexColors).toBe(true);
+    expect(colored.material.alphaCutoff).toBe(0.25);
+    expect(colored.geometry.colors).toEqual(
+      Float32Array.from(colors, (component) => component / 255),
+    );
+    expect(plain.geometry.colors).toBeUndefined();
   });
 
   it("wraps a decoded texture once per asset and hands it to map", async () => {
@@ -433,6 +481,48 @@ describe("instantiateGltf: materials and textures", () => {
       warn.mock.calls.map((call) => String(call[0])).join("\n"),
     ).not.toMatch(/emissiveTexture/);
     warn.mockRestore();
+  });
+
+  it("converts transformed glTF UVs to bottom-left sampling while sharing texture storage", async () => {
+    const encoded = new Uint8Array([1, 1, 255, 255, 255, 255]);
+    const document = triangleDocument((c) => {
+      c["images"] = [{ uri: `data:image/png;base64,${b64(encoded)}` }];
+      c["textures"] = [{ source: 0 }];
+      c["materials"] = [
+        {
+          pbrMetallicRoughness: {
+            baseColorTexture: {
+              index: 0,
+              extensions: {
+                KHR_texture_transform: {
+                  offset: [0.1, 0.2],
+                  scale: [2, 3],
+                  rotation: Math.PI / 2,
+                },
+              },
+            },
+          },
+          emissiveTexture: { index: 0 },
+        },
+      ];
+    });
+    const asset = await parse(document, (data) => {
+      const bytes = new Uint8Array(data);
+      return { width: bytes[0], height: bytes[1], data: bytes.slice(2) };
+    });
+    const first = instantiateGltf(asset).materials[0];
+    const second = instantiateGltf(asset).materials[0];
+    expect(first.map).toBe(first.emissiveMap);
+    expect(first.map).toBe(second.map);
+    const rows = first.textureTransformRows!;
+    // glTF (0.25,0.75) -> (-2.15,0.7); the loader flips V on both sides.
+    const u = 0.25,
+      v = 0.25;
+    expect(u + rows[0] * u + rows[1] * v + rows[2]).toBeCloseTo(-2.15);
+    expect(v + rows[4] * u + rows[5] * v + rows[6]).toBeCloseTo(0.3);
+    expect(rows.slice(16, 24).every((value) => value === 0)).toBe(true);
+    first.setTextureTransform("map", null);
+    expect(second.textureTransformRows).not.toBeNull();
   });
 
   it("hands linear normal and occlusion maps to the material", async () => {
@@ -525,7 +615,56 @@ describe("instantiateGltf: skins (§54)", () => {
     expect(elbow.children[0]).toBeInstanceOf(Mesh);
   });
 
-  it("propagates the landed §62 joint-ceiling refusal for a 49-bone skin", async () => {
+  it("applies animated morph displacements in bind space before the elbow rotates", async () => {
+    const asset = await parse(
+      skinnedDocument((doc) => {
+        const delta = new Float32Array([0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0]);
+        const { bytes, offsets } = pack(delta, new Float32Array([0, 1]));
+        (doc["buffers"] as unknown[]).push({
+          byteLength: bytes.length,
+          uri: dataUri(bytes),
+        });
+        (doc["bufferViews"] as unknown[]).push(
+          { buffer: 1, byteOffset: offsets[0], byteLength: delta.byteLength },
+          { buffer: 1, byteOffset: offsets[1], byteLength: 8 },
+        );
+        (doc["accessors"] as unknown[]).push(
+          { bufferView: 7, componentType: 5126, count: 4, type: "VEC3" },
+          { bufferView: 8, componentType: 5126, count: 2, type: "SCALAR" },
+        );
+        const [mesh] = doc["meshes"] as {
+          primitives: Record<string, unknown>[];
+          weights?: number[];
+        }[];
+        mesh.weights = [0];
+        mesh.primitives[0]["targets"] = [{ POSITION: 7 }];
+        const [clip] = doc["animations"] as {
+          channels: unknown[];
+          samplers: unknown[];
+        }[];
+        clip.samplers.push({ input: 5, output: 8, interpolation: "LINEAR" });
+        clip.channels.push({
+          sampler: 1,
+          target: { node: 0, path: "weights" },
+        });
+      }),
+    );
+    const instance = instantiateGltf(asset);
+    const mesh = instance.nodes[0] as Mesh<StandardMaterial>;
+    const bind = mesh.bindGeometry;
+    const mixer = new AnimationMixer(instance);
+    mixer.play(instance.animations[0]);
+    mixer.advance(1);
+    expect(mesh.morphTargetWeights?.[0]).toBe(1);
+    const vertex = mesh.geometry.positions.subarray(6, 9);
+    expect(vertex[0]).toBeCloseTo(-1);
+    expect(vertex[1]).toBeCloseTo(1.5);
+    expect(vertex[2]).toBe(0);
+    expect(Array.from(bind.positions.subarray(6, 9))).toEqual([0.5, 1, 0]);
+    expect(mesh.geometry.positions1).toBeUndefined();
+  });
+
+  it("draws a 49-joint PBR skin through native CPU deformation", async () => {
     const jointCount = 49;
     const nodes: Record<string, unknown>[] = [{ mesh: 0, skin: 0 }];
     for (let i = 0; i < jointCount; i += 1) {
@@ -543,18 +682,11 @@ describe("instantiateGltf: skins (§54)", () => {
         c["scenes"] = [{ nodes: [0] }];
       }),
     );
-    const error = (() => {
-      try {
-        instantiateGltf(asset);
-        return undefined;
-      } catch (thrown) {
-        return thrown;
-      }
-    })();
-    expect(isFourError(error)).toBe(true);
-    if (isFourError(error)) {
-      expect(error.code).toBe("UNSUPPORTED_GPU_FEATURE");
-    }
+    const mesh = instantiateGltf(asset).nodes[0] as Mesh<StandardMaterial>;
+    expect(mesh.skinningMode).toBe("cpu");
+    expect(mesh.skeleton?.jointCount).toBe(jointCount);
+    expect(mesh.geometry).not.toBe(mesh.bindGeometry);
+    expect(mesh.geometry.positions).toEqual(mesh.bindGeometry.positions);
   });
 });
 

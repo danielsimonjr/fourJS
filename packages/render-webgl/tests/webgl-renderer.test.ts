@@ -48,6 +48,7 @@ import {
   TRAIL_VERTEX_FLOATS,
   Texture,
   setCubeBackground,
+  setEnvironmentLight,
   RenderTarget,
   Renderable,
   Sprite,
@@ -1001,6 +1002,7 @@ class TestLitMaterial {
  * property, so a double is possible at all.
  */
 class TestStandardMaterial {
+  vertexColors?: boolean;
   alphaCutoff?: number | null;
   opacity?: number;
   readonly kind = "standard" as const;
@@ -8432,6 +8434,8 @@ describe("StandardProgram — compilation and linking (§59, §61, §89)", () =>
       "normalScaleOffset",
       "occlusionStrengthOffset",
       "dielectricReflectanceOffset",
+      "environmentMap",
+      "environmentIntensity",
       // §68's light set (R-17, 2026-08-09) — the same five names, in the same
       // order, as the lit pipeline's, because both resolve them through the
       // one `PunctualLightUniforms.resolve`.
@@ -8468,6 +8472,7 @@ describe("StandardProgram — compilation and linking (§59, §61, §89)", () =>
       "shadowSpotMatrix",
       "alphaCutoff",
       "alphaMaskEnabled",
+      "useVertexColors",
     ]);
     expect(program.disposed).toBe(false);
   });
@@ -8505,9 +8510,31 @@ describe("StandardProgram — compilation and linking (§59, §61, §89)", () =>
     expect(sources[1]).toContain("uniform vec3 emissive;");
     expect(sources[1]).toContain("uniform sampler2D emissiveMap;");
     expect(sources[1]).toContain("uniform bool useEmissiveMap;");
-    expect(sources[1]).toContain("texture(emissiveMap, vUv)");
+    expect(sources[1]).toContain("texture(emissiveMap, slotUv(vUv, 2))");
     expect(sources[1]).toContain("const float DIELECTRIC_F0 = 0.04;");
     expect(sources[1]).toContain("const float MIN_ROUGHNESS = 0.045;");
+  });
+
+  it("uploads UV rows only when the active material transform changes", () => {
+    const gl = createFakeGl();
+    const program = StandardProgram.create(gl);
+    const rows = new Float32Array(40);
+    rows[2] = 0.5;
+
+    program.setTextureTransforms(null, 0);
+    expect(gl.countOf("uniform4fv")).toBe(0);
+    program.setTextureTransforms(rows, 1);
+    program.setTextureTransforms(rows, 1);
+    expect(gl.countOf("uniform4fv")).toBe(1);
+    rows[2] = 0.25;
+    program.setTextureTransforms(rows, 2);
+    expect(gl.countOf("uniform4fv")).toBe(2);
+    program.setTextureTransforms(null, 3);
+    program.setTextureTransforms(null, 4);
+    expect(gl.countOf("uniform4fv")).toBe(3);
+    expect(
+      Array.from(gl.callsOf("uniform4fv").at(-1)?.args[1] as Float32Array),
+    ).toEqual(Array(40).fill(0));
   });
 
   it("uploads the view-projection, the model matrix and the base colour", () => {
@@ -8602,6 +8629,7 @@ describe("StandardProgram — compilation and linking (§59, §61, §89)", () =>
     const program = StandardProgram.create(gl);
     program.use();
     const uniforms = standardUniforms(gl);
+    gl.reset();
 
     // Already off: the mirror starts where GL starts, so this costs nothing.
     program.setFeatures(false);
@@ -8626,6 +8654,7 @@ describe("StandardProgram — compilation and linking (§59, §61, §89)", () =>
     const program = StandardProgram.create(gl);
     program.use();
     const uniforms = standardUniforms(gl);
+    gl.reset();
 
     program.setFeatures(false, false);
     expect(gl.countOf("uniform1i")).toBe(0);
@@ -8654,6 +8683,7 @@ describe("StandardProgram — compilation and linking (§59, §61, §89)", () =>
     const program = StandardProgram.create(gl);
     program.use();
     const uniforms = standardUniforms(gl);
+    gl.reset();
 
     program.setFeatures(false, false, false);
     expect(gl.countOf("uniform1i")).toBe(0);
@@ -9750,6 +9780,19 @@ describe("ShadowProgram — the §69 caster pipeline (R-18)", () => {
       gl.callsOf("getUniformLocation").map((call) => call.args[1]),
     ).toEqual(["shadowViewProjection", "model", "maskParameters"]);
     expect(program.disposed).toBe(false);
+  });
+
+  it("updates masked silhouette UVs and restores identity on the next material", () => {
+    const gl = createFakeGl();
+    const program = ShadowProgram.create(gl);
+    const rows = new Float32Array(40);
+    rows[2] = 0.5;
+    program.cutout.set(1, 0.5, rows);
+    const lastRows = () =>
+      Array.from(gl.callsOf("uniform4fv").at(-1)?.args[1] as Float32Array);
+    expect(lastRows()).toEqual([0, 0, 0.5, 0, 0, 0, 0, 0]);
+    program.cutout.set(1, 0.5);
+    expect(lastRows()).toEqual(Array(8).fill(0));
   });
 
   it("declares position and base UV inputs for masked silhouettes", () => {
@@ -13418,6 +13461,7 @@ describe("WebglRenderer.render — the §69 shadow seam (2026-09-11)", () => {
       material.opacity = 0.75;
       material.map = new TestTexture().asTexture;
       const geometry = triangleGeometry();
+      geometry.colors = new Float32Array(12).fill(1);
       geometry.uvs = new Float32Array([0, 0, 1, 0, 0, 1]);
       const mesh = new Renderable(geometry.asGeometry, material.asMaterial);
       root.add(mesh);
@@ -13444,6 +13488,17 @@ describe("WebglRenderer.render — the §69 shadow seam (2026-09-11)", () => {
       renderer.render(root, [view]);
       material.alphaCutoff = 0;
       renderer.render(root, [view]);
+      material.vertexColors = true;
+      for (const map of [null, new TestTexture().asTexture]) {
+        material.map = map;
+        expect(drawn()).toBe(1);
+        const maskFlags = gl
+          .callsOf("uniform3fv")
+          .map((call) => (call.args[1] as number[])[2]);
+        expect(maskFlags).toContain(map ? 3 : 2);
+        renderer.render(root, [view]);
+      }
+      material.vertexColors = false;
       material.alphaCutoff = null;
       renderer.render(root, [view]);
       expect(drawn()).toBe(1);
@@ -15420,4 +15475,21 @@ it("keeps batched foreground sprites textured when two views share the backgroun
   expect(uploadsAt(gl, unlitUniforms(gl).get("useMap"))[0]).toBe(1);
   renderer.dispose();
   background.dispose();
+});
+
+it("binds cube radiance on its own sampler and restores a dark environment", async () => {
+  const { renderer, gl, camera } = await initialized();
+  const root = createRoot();
+  root.add(standardRenderable());
+  const cube = new Texture({ width: 1, height: 1, dimension: "cube" });
+  setEnvironmentLight(root, cube, 2);
+  const view = createView(camera);
+  renderer.render(root, [view, view]);
+  setEnvironmentLight(root, null);
+  renderer.render(root, [view]);
+  const uniforms = standardUniforms(gl);
+  expect(uploadsAt(gl, uniforms.get("environmentMap"))).toEqual([7]);
+  expect(uploadsAt(gl, uniforms.get("environmentIntensity"))).toEqual([2, 0]);
+  cube.dispose();
+  renderer.dispose();
 });

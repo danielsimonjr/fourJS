@@ -87,6 +87,23 @@ export async function probeAlphaCutoff(backend: "webgl" | "webgpu") {
     picking.update(scene, view);
     const left = await picking.pick({ viewport: view, ndcX: -0.5, ndcY: 0 });
     const right = await picking.pick({ viewport: view, ndcX: 0.5, ndcY: 0 });
+    frontMaterial.setTextureTransform("map", {
+      repeat: [-1, 1],
+      offset: [1, 0],
+    });
+    const mirrored = await samples();
+    picking.update(scene, view);
+    const mirroredLeft = await picking.pick({
+      viewport: view,
+      ndcX: -0.5,
+      ndcY: 0,
+    });
+    const mirroredRight = await picking.pick({
+      viewport: view,
+      ndcX: 0.5,
+      ndcY: 0,
+    });
+    frontMaterial.setTextureTransform("map", null);
     frontMaterial.alphaCutoff = 0;
     const zero = await samples();
     frontMaterial.alphaCutoff = null;
@@ -110,7 +127,65 @@ export async function probeAlphaCutoff(backend: "webgl" | "webgpu") {
     front.castShadow = true;
     frontMaterial.alphaCutoff = 0.5;
     const shadow = await samples();
+    frontMaterial.setTextureTransform("map", {
+      repeat: [-1, 1],
+      offset: [1, 0],
+    });
+    const mirroredShadow = await samples();
+    frontMaterial.setTextureTransform("map", null);
+    const vertexColors = new Float32Array(geometry.vertexCount * 4);
+    for (let index = 0; index < geometry.vertexCount; index++) {
+      vertexColors.set(
+        [0, 1, 0, geometry.positions[index * 3] < 0 ? 0 : 1],
+        index * 4,
+      );
+    }
+    geometry.colors = vertexColors;
+    frontMaterial.vertexColors = true;
+    frontMaterial.map = null;
+    frontMaterial.baseColor.fill(1);
+    const vertexShadow = await samples();
+    scene.remove(receiver, sun);
+    scene.add(back);
+    scene.ambientLight.fill(1);
+    frontMaterial.colorWrite = frontMaterial.depthWrite = true;
+    frontMaterial.metalness = 0;
+    frontMaterial.emissive.fill(0);
+    const vertexOnly = await samples();
+    const picks = async () => {
+      picking.update(scene, view);
+      const left = await picking.pick({ viewport: view, ndcX: -0.5, ndcY: 0 });
+      const right = await picking.pick({ viewport: view, ndcX: 0.5, ndcY: 0 });
+      return [left.nodeId === back.id, right.nodeId === front.id];
+    };
+    const vertexPick = await picks();
+    if (!texture.data) throw new Error("Missing alpha fixture bytes");
+    texture.data[3] = 255;
+    texture.data[7] = 0;
+    texture.markDirty();
+    frontMaterial.map = texture;
+    const combined = await samples();
+    const combinedPick = await picks();
+    frontMaterial.setTextureTransform("map", {
+      repeat: [-1, 1],
+      offset: [1, 0],
+    });
+    const transformed = await samples();
+    const transformedPick = await picks();
     return {
+      transformed,
+      transformedPick,
+      mirrored,
+      mirroredShadow,
+      mirroredPicks: [
+        mirroredLeft.nodeId === front.id,
+        mirroredRight.nodeId === back.id,
+      ],
+      vertexShadow,
+      vertexOnly,
+      vertexPick,
+      combined,
+      combinedPick,
       shadow,
       masked,
       zero,

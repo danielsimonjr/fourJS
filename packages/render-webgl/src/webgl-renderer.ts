@@ -44,6 +44,7 @@ import {
   buildInterpolatedRenderList,
   buildRenderList,
   getCubeBackground,
+  getEnvironmentLight,
   buildViewRenderList,
   MAX_SHADOWED_PUNCTUAL_LIGHTS,
   MAX_SHADOW_CASCADES,
@@ -145,6 +146,7 @@ import {
   type ShadowCasterPipeline,
 } from "./gl-shadow-registry.js";
 import {
+  ENVIRONMENT_TEXTURE_UNIT,
   resolveStandardPipelineFactory,
   type StandardPipeline,
 } from "./gl-standard-registry.js";
@@ -2288,6 +2290,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
       resetGlState(state);
 
       const background = getCubeBackground(root);
+      const environment = getEnvironmentLight(root);
       for (const view of views) {
         // §60's per-view stamp (RFC 0001): one increment per view, so each
         // node program uploads its view state once per view however many
@@ -3296,6 +3299,17 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               // upload holds for every standard draw into this view even when
               // other pipelines run in between.
               standardProgram.setViewProjection(viewProjection);
+              let environmentIntensity = 0;
+              if (environment !== undefined) {
+                gl.activeTexture(GL.TEXTURE0 + ENVIRONMENT_TEXTURE_UNIT);
+                mapUnitActive = false;
+                const cube = textures.acquireResource(environment.texture);
+                if (cube !== null) {
+                  gl.bindTexture(GL.TEXTURE_CUBE_MAP, cube.texture);
+                  environmentIntensity = environment.intensity;
+                }
+              }
+              standardProgram.setEnvironment(environmentIntensity);
               standardProgram.setAmbientLight(sceneLights.ambientColor);
               standardProgram.setHemisphereLight(sceneLights);
               standardProgram.setDirectionalLight(
@@ -3408,6 +3422,10 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               gl.bindTexture(GL.TEXTURE_2D, occlusionTexture);
               occlusionBound = true;
             }
+            standardProgram.setTextureTransforms?.(
+              item.material.textureTransformRows ?? null,
+              item.material.version,
+            );
             standardProgram.setFeatures(
               standardTexture !== null,
               metalRoughnessTexture !== null,
@@ -3427,6 +3445,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               item.material.baseColor,
               opacityOf(item.material),
               item.material.alphaCutoff,
+              item.material.vertexColors && record.colorBuffer !== null,
             );
             standardProgram.setSurface(
               item.material.metalness,
@@ -4986,13 +5005,22 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
                 material.map,
               )
             : null;
-        if (map === null && cutoff !== null && factor < cutoff) continue;
+        const vertexColors =
+          material?.vertexColors === true && geometry.colorBuffer !== null;
+        if (!vertexColors && map === null && cutoff !== null && factor < cutoff)
+          continue;
         if (map !== null) {
           gl.activeTexture(GL.TEXTURE0);
           gl.bindTexture(GL.TEXTURE_2D, map);
           sampledMask = true;
         }
-        shadowProgram.cutout?.set(factor, map === null ? null : cutoff);
+        shadowProgram.cutout?.set(
+          factor,
+          map !== null || vertexColors ? cutoff : null,
+          material?.textureTransformRows,
+          map !== null,
+          vertexColors,
+        );
         shadowProgram.setModel(item.worldMatrix);
         gl.bindVertexArray(geometry.vertexArray);
         if (geometry.indexType === null) {

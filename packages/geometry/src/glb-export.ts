@@ -1,5 +1,7 @@
 import type { BufferGeometry } from "./buffer-geometry.js";
 
+import { encodeRgbaPng } from "./glb-png.js";
+
 type Stream = Float32Array | Uint16Array | Uint32Array;
 
 interface Accessor {
@@ -11,8 +13,34 @@ interface Accessor {
   max?: number[];
 }
 
-/** Uniform PBR factors of an untextured glTF material in linear color space. */
+/** Linear PBR factors and optional embedded texture bindings of a glTF material. */
 export interface GlbSurface {
+  /** Images contain bottom-up RGBA8 texels encoded for the target binding. Samplers use glTF numeric enums. */
+  readonly textures?: Partial<
+    Record<
+      | "baseColorTexture"
+      | "metallicRoughnessTexture"
+      | "emissiveTexture"
+      | "normalTexture"
+      | "occlusionTexture",
+      {
+        readonly image: { width: number; height: number; data: Uint8Array };
+        readonly sampler: {
+          magFilter: number;
+          minFilter: number;
+          wrapS: number;
+          wrapT: number;
+        };
+        readonly transform?: {
+          offset: number[];
+          scale: number[];
+          rotation: number;
+        };
+        readonly scale?: number;
+        readonly strength?: number;
+      }
+    >
+  >;
   readonly color: readonly [number, number, number, number];
   readonly metalness: number;
   readonly roughness: number;
@@ -20,6 +48,8 @@ export interface GlbSurface {
   readonly ior: number;
   readonly transparent: boolean;
   readonly alphaCutoff?: number | null;
+  /** Omit COLOR_0 on primitives where the native surface disables vertex colours. Defaults to preserving the stream. */
+  readonly vertexColors?: boolean;
 }
 
 /** Lens parameters for a glTF 2.0 camera, in radians and scene units. */
@@ -197,7 +227,7 @@ export function exportMeshHierarchyGlb(
   roots: readonly number[],
   animations: readonly GlbAnimation[] = [],
 ): ArrayBuffer {
-  const streams: Stream[] = [];
+  const streams: (Stream | Uint8Array)[] = [];
   const accessors: Accessor[] = [];
   const bufferViews: {
     buffer: number;
@@ -214,7 +244,7 @@ export function exportMeshHierarchyGlb(
     bounds = false,
     animationData = false,
   ): number {
-    const index = streams.length;
+    const index = accessors.length;
     const componentType =
       data instanceof Float32Array
         ? 5126
@@ -222,7 +252,7 @@ export function exportMeshHierarchyGlb(
           ? 5123
           : 5125;
     const accessor: Accessor = {
-      bufferView: index,
+      bufferView: bufferViews.length,
       componentType,
       count: data.length / size,
       type:
@@ -252,6 +282,14 @@ export function exportMeshHierarchyGlb(
     streams.push(data);
     accessors.push(accessor);
     return index;
+  }
+
+  // A shared stream must be emitted once if any draw uses it. An unused native
+  // colour stream need not meet glTF's tighter normalized range constraints.
+  const coloredGeometries = new Set<BufferGeometry>();
+  for (const { geometry, surface } of nodes) {
+    if (geometry?.colors && surface?.vertexColors !== false)
+      coloredGeometries.add(geometry);
   }
 
   /** Encodes shared geometry streams exactly once. */
@@ -298,7 +336,7 @@ export function exportMeshHierarchyGlb(
         geometry.uvs.map((value, i) => (i % 2 === 1 ? 1 - value : value)),
         2,
       );
-    if (geometry.colors) {
+    if (geometry.colors && coloredGeometries.has(geometry)) {
       if (geometry.colors.some((value) => value < 0 || value > 1))
         throw new RangeError("glTF vertex colors must be in [0, 1].");
       attributes.COLOR_0 = append(geometry.colors, 4);
@@ -360,6 +398,57 @@ export function exportMeshHierarchyGlb(
   >();
   const extensionsUsed = new Set<string>();
   const surfaces = new Map<GlbSurface, number>();
+  type Slots = NonNullable<GlbSurface["textures"]>;
+  const images: { bufferView: number; mimeType: string }[] = [];
+  const samplers: NonNullable<Slots["normalTexture"]>["sampler"][] = [];
+  const textures: { source: number; sampler: number }[] = [];
+  const imageCache = new Map<
+    NonNullable<Slots["normalTexture"]>["image"],
+    number
+  >();
+  function textureInfo(slot: Slots[keyof Slots]) {
+    if (!slot) return undefined;
+    let source = imageCache.get(slot.image);
+    if (source === undefined) {
+      const png = encodeRgbaPng(
+        slot.image.width,
+        slot.image.height,
+        slot.image.data,
+      );
+      source = images.length;
+      imageCache.set(slot.image, source);
+      images.push({ bufferView: bufferViews.length, mimeType: "image/png" });
+      bufferViews.push({
+        buffer: 0,
+        byteOffset: binarySize,
+        byteLength: png.length,
+      });
+      streams.push(png);
+      binarySize += Math.ceil(png.length / 4) * 4;
+    }
+    let sampler = samplers.findIndex(
+      (s) =>
+        s.magFilter === slot.sampler.magFilter &&
+        s.minFilter === slot.sampler.minFilter &&
+        s.wrapS === slot.sampler.wrapS &&
+        s.wrapT === slot.sampler.wrapT,
+    );
+    if (sampler === -1) sampler = samplers.push(slot.sampler) - 1;
+    let index = textures.findIndex(
+      (t) => t.source === source && t.sampler === sampler,
+    );
+    if (index === -1) index = textures.push({ source, sampler }) - 1;
+    if (slot.transform) extensionsUsed.add("KHR_texture_transform");
+    return {
+      index,
+      scale: slot.scale,
+      strength: slot.strength,
+      extensions: slot.transform
+        ? { KHR_texture_transform: slot.transform }
+        : undefined,
+    };
+  }
+
   function encodeSurface(s: GlbSurface) {
     if (
       [...s.color, s.metalness, s.roughness].some(
@@ -389,9 +478,16 @@ export function exportMeshHierarchyGlb(
     return {
       pbrMetallicRoughness: {
         baseColorFactor: s.color,
+        baseColorTexture: textureInfo(s.textures?.baseColorTexture),
+        metallicRoughnessTexture: textureInfo(
+          s.textures?.metallicRoughnessTexture,
+        ),
         metallicFactor: s.metalness,
         roughnessFactor: s.roughness,
       },
+      normalTexture: textureInfo(s.textures?.normalTexture),
+      emissiveTexture: textureInfo(s.textures?.emissiveTexture),
+      occlusionTexture: textureInfo(s.textures?.occlusionTexture),
       emissiveFactor: s.emissive.map((value) => value / strength),
       alphaMode: cutoff !== null ? "MASK" : s.transparent ? "BLEND" : "OPAQUE",
       alphaCutoff: cutoff ?? undefined,
@@ -423,6 +519,12 @@ export function exportMeshHierarchyGlb(
       cameras.push(node.camera);
     }
     let skin: number | undefined;
+    if (
+      node.geometry &&
+      !node.geometry.uvs &&
+      Object.values(node.surface?.textures ?? {}).some(Boolean)
+    )
+      throw new RangeError("Textured glTF geometry requires UV coordinates.");
     const joints = node.geometry?.joints;
     if (node.skin) {
       const rig = node.skin;
@@ -484,10 +586,18 @@ export function exportMeshHierarchyGlb(
           materials.push(encodeSurface(node.surface));
           surfaces.set(node.surface, material);
         }
+        let attributes = geometry.attributes;
+        if (
+          node.surface?.vertexColors === false &&
+          attributes.COLOR_0 !== undefined
+        ) {
+          attributes = { ...attributes };
+          delete attributes.COLOR_0;
+        }
         mesh = meshes.length;
         meshes.push({
           name: node.name,
-          primitives: [{ ...geometry, material }],
+          primitives: [{ ...geometry, attributes, material }],
         });
         instances.set(node.surface, mesh);
       }
@@ -620,6 +730,9 @@ export function exportMeshHierarchyGlb(
     extensions: lights.length ? { [LIGHTS_EXTENSION]: { lights } } : undefined,
     cameras: cameras.length ? cameras : undefined,
     skins: skins.length ? skins : undefined,
+    images: images.length ? images : undefined,
+    samplers: samplers.length ? samplers : undefined,
+    textures: textures.length ? textures : undefined,
     materials: materials.length ? materials : undefined,
     extensionsUsed: extensionsUsed.size ? [...extensionsUsed] : undefined,
     meshes: meshes.length ? meshes : undefined,
@@ -649,6 +762,10 @@ export function exportMeshHierarchyGlb(
   for (let i = 0; i < streams.length; i++) {
     const stream = streams[i];
     let offset = binaryHeader + 8 + bufferViews[i].byteOffset;
+    if (stream instanceof Uint8Array) {
+      new Uint8Array(buffer, offset, stream.length).set(stream);
+      continue;
+    }
     for (const value of stream) {
       if (stream instanceof Float32Array) {
         if (!Number.isFinite(value))

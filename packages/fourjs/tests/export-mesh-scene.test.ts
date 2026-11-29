@@ -7,7 +7,7 @@ import {
 import { Vector3 } from "@fourjs/math";
 import { BufferGeometry } from "@fourjs/geometry";
 import { StandardMaterial } from "@fourjs/materials";
-import { Mesh } from "@fourjs/render";
+import { Mesh, Texture } from "@fourjs/render";
 import {
   Bone,
   Group,
@@ -20,6 +20,7 @@ import {
   OrthographicCamera,
   PerspectiveCamera,
 } from "@fourjs/scene";
+import { materialTextureWriter } from "../src/glb-material-textures.js";
 import { expect, it } from "vitest";
 import { exportMeshSceneGlb } from "../src/export-mesh-scene.js";
 
@@ -253,4 +254,42 @@ it("exports selected punctual lights with bounded or unbounded range and leaves 
       });
     else expect(document.extensions).toBeUndefined();
   }
+});
+
+it("encodes colour and data slots in their designated transfer functions and rejects unrepresentable sampling", () => {
+  const pixels = Uint8Array.of(128, 128, 128, 64);
+  const linear = new Texture({ width: 1, height: 1, data: pixels });
+  const srgb = new Texture({
+    width: 1,
+    height: 1,
+    data: pixels,
+    colorSpace: "srgb",
+  });
+  const m = new StandardMaterial({
+    map: linear,
+    emissiveMap: linear,
+    normalMap: srgb,
+    metalRoughnessMap: srgb,
+    occlusionMap: srgb,
+  });
+  m.setTextureTransform("map", { repeat: [0, -2], rotation: 0.5 });
+  const write = materialTextureWriter();
+  const slots = write(m);
+  expect(slots.baseColorTexture?.image.data).toEqual(
+    Uint8Array.of(188, 188, 188, 64),
+  );
+  expect(slots.normalTexture?.image.data).toEqual(
+    Uint8Array.of(55, 55, 55, 64),
+  );
+  expect(slots.baseColorTexture?.image).toBe(slots.emissiveTexture?.image);
+  expect(slots.normalTexture?.image).toBe(slots.occlusionTexture?.image);
+  expect(slots.baseColorTexture?.transform?.scale[0]).toBe(0);
+  m.occlusionStrength = 2;
+  expect(() => write(m)).toThrow(/occlusion/);
+  m.occlusionStrength = 0.5;
+  m.map = new Texture({ width: 1, height: 1 });
+  expect(() => write(m)).toThrow(/RGBA8/);
+  linear.dispose();
+  m.map = linear;
+  expect(() => write(m)).toThrow(/RGBA8/);
 });

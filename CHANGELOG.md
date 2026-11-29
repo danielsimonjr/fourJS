@@ -8,6 +8,14 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-11-29 — textured GLB scene export
+
+- Native standard materials export all five texture slots as embedded RGBA8 PNGs with glTF channel encodings, shared resources, sampler settings and independent UV transforms.
+
+### 2026-11-29 — material texture transforms
+
+- Standard materials support independent offset, repeat and rotation for each of their five texture slots. glTF imports preserve `KHR_texture_transform` on the first UV set when multiple slots or materials share a texture.
+
 ### 2026-11-29 — tiled camera views, projections and swept geometry
 
 - Perspective and orthographic cameras can render tiles of one full image. Picking and scene serialization preserve the tile, including its pixel offsets and dimensions.
@@ -44,6 +52,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 - Register alternative scene subtrees with `LOD.addLevel(node, distance)`. Each viewport
   renders and picks the level selected by the distance between its camera and the group.
   Nested levels follow ancestor transforms. Shared shadow maps use the closest level.
+
+### 2026-11-29 — cube-map material lighting
+
+- Light standard materials on WebGL and WebGPU with `setEnvironmentLight(scene, texture, intensity)`. Both backends sample diffuse radiance and roughness-dependent reflections independently of the scene background.
 
 ### 2026-11-29 — cube-map backgrounds
 

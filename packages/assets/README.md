@@ -57,7 +57,7 @@ in `bc7-rgba-unorm`, `etc2-rgba8unorm` or `astc-4x4-unorm` (per the caller's
 `supportedFormats`) with a mip chain in `levels`, or `rgba8unorm` data as the
 fallback. ABI and limits: `docs/guides/security-and-untrusted-content.md`.
 
-glTF materials with `alphaMode: "MASK"` use the authored `alphaCutoff`, defaulting to 0.5.
+glTF primitives with `COLOR_0` multiply their base colour by RGB or RGBA vertex colours. Materials with `alphaMode: "MASK"` use the authored `alphaCutoff`, defaulting to 0.5.
 
 ## Draco mesh compression (glTF `KHR_draco_mesh_compression`)
 
@@ -89,7 +89,10 @@ animation channels parse (SCALAR output, N values per key)
 and bind at `morphWeights.<node>.<k>`. `CUBICSPLINE` transform and morph channels
 use explicit per-key incoming and outgoing derivatives; rotations normalize after
 interpolation. Still refused: `TANGENT`
-morph streams, more than four targets, sparse accessors.
+morph streams and more than four targets. Sparse accessors overlay ordered index
+and value records on zero-filled or strided dense bases. The per-document
+`maximumSparseBytes` limit defaults to 64 MiB and bounds expanded typed arrays
+across all sparse reads, including repeated references and RGB-to-RGBA conversion.
 
 ## Bounded WebP and AVIF decoding (§96)
 

@@ -83,6 +83,7 @@ export type {
   TexelProbeLike,
   TextureColorSpace,
   TextureFilterMode,
+  TextureMinFilterMode,
   TextureLoaderOptions,
   TextureWrapMode,
 } from "./texture.js";
@@ -101,6 +102,8 @@ export type {
   GltfChannelRecord,
   GltfLoaderOptions,
   GltfMaterialRecord,
+  GltfTextureTransform,
+  GltfTextureSlot,
   GltfMeshRecord,
   GltfLightRecord,
   GltfNodeRecord,

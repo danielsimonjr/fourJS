@@ -29,6 +29,8 @@
 import { isFourError, resetDevWarnings, type FourError } from "@fourjs/core";
 import { Matrix4, type Vector3 } from "@fourjs/math";
 import {
+  Texture,
+  setEnvironmentLight,
   PARTICLE_INSTANCE_FLOATS,
   Renderable,
   RenderTarget,
@@ -2324,10 +2326,13 @@ class TestLitMaterial {
 
 /** §59's `StandardMaterial`, reduced the same way. */
 class TestStandardMaterial {
+  vertexColors?: boolean;
   alphaCutoff?: number | null;
   readonly kind: string = "standard";
 
   readonly baseColor: [number, number, number, number];
+
+  textureTransformRows?: Float32Array;
 
   metalness = 0;
 
@@ -2619,6 +2624,31 @@ describe("WebgpuRenderer shading (§68, §59, WP-R1.5)", () => {
         base + DRAW_NORMAL_OFFSET / 4 + 12,
       ),
     ).toEqual([0.5, 0, 0, 0, 0, 0.25, 0, 0, 0, 0, 0.125, 0]);
+  });
+
+  it("reuses cube lighting groups and resets the shader when the environment clears", () => {
+    const root = createRoot();
+    const material = new TestStandardMaterial();
+    root.add(new Renderable(litTriangle().asGeometry, material.asMaterial));
+    const view = createView();
+    const cube = new Texture({ width: 1, height: 1, dimension: "cube" });
+    setEnvironmentLight(root, cube, 2);
+    harness.renderer.render(root, [view, view]);
+    harness.renderer.render(root, [view]);
+    const groups = harness.gpu
+      .callsOf("device.createBindGroup")
+      .map(
+        (c) => c.args[0] as { label?: string; entries: { binding: number }[] },
+      )
+      .filter((c) => c.label === "fourJS:environment-lights");
+    expect(groups.map((g) => g.entries.map((e) => e.binding))).toEqual([
+      [0, 3, 4],
+    ]);
+    expect(moduleLabels(harness.gpu)).toContain("fourJS:standard|n|env");
+    setEnvironmentLight(root, null);
+    harness.renderer.render(root, [view]);
+    expect(moduleLabels(harness.gpu)).toContain("fourJS:standard|n");
+    cube.dispose();
   });
 
   it("draws a standard item through the widened block and its own group 0", () => {
@@ -3147,11 +3177,11 @@ describe("WebgpuRenderer shadows (§69, WP-R1.7)", () => {
     const material = new TestStandardMaterial([1, 1, 1, 0.8]);
     material.opacity = 0.75;
     material.alphaCutoff = 0.5;
+    material.textureTransformRows = new Float32Array(40);
+    material.textureTransformRows[2] = 0.25;
     material.map = new TestTexture();
-    const mesh = new Renderable(
-      texturedTriangle().asGeometry,
-      material.asMaterial,
-    );
+    const geometry = texturedTriangle(new Float32Array(12).fill(1));
+    const mesh = new Renderable(geometry.asGeometry, material.asMaterial);
     root.add(mesh);
     const view = createView();
     registerPickingPipeline();
@@ -3182,6 +3212,24 @@ describe("WebgpuRenderer shadows (§69, WP-R1.7)", () => {
       material.map = null;
       expect(drawn()).toBe(1);
       harness.renderer.render(root, [view]);
+      material.vertexColors = true;
+      for (const map of [null, new TestTexture()]) {
+        material.map = map;
+        expect(drawn()).toBe(1);
+        expect(moduleLabels(harness.gpu)).toContain(
+          map ? "fourJS:pick-id:map:vc" : "fourJS:pick-id:vc",
+        );
+        harness.gpu.reset();
+        harness.renderer.render(root, [view]);
+        expect(moduleLabels(harness.gpu)).toContain(
+          map ? "fourJS:shadow|map|vc" : "fourJS:shadow|vc",
+        );
+        expect(
+          moduleLabels(harness.gpu).some((label) =>
+            label.startsWith("fourJS:standard|vc"),
+          ),
+        ).toBe(true);
+      }
       material.alphaCutoff = null;
       expect(drawn()).toBe(1);
     } finally {
@@ -3281,6 +3329,32 @@ describe("WebgpuRenderer shadows (§69, WP-R1.7)", () => {
     for (let index = 0; index < 20; index += 1) {
       expect(shadowless[matrix + index]).toBe(0);
     }
+  });
+
+  it("combines cube radiance, shadow comparison, base color and a surface map in four groups", () => {
+    const { root } = shadowedScene();
+    const material = new TestStandardMaterial();
+    material.map = new TestTexture();
+    material.normalMap = new TestTexture();
+    const geometry = litTriangle();
+    geometry.uvs = new Float32Array([0, 0, 1, 0, 0, 1]);
+    root.add(new Renderable(geometry.asGeometry, material.asMaterial));
+    const cube = new Texture({ width: 1, height: 1, dimension: "cube" });
+    setEnvironmentLight(root, cube);
+    harness.renderer.render(root, [createView()]);
+    expect(moduleLabels(harness.gpu)).toContain(
+      "fourJS:standard|n|map|sh|nm|env",
+    );
+    const groups = harness.gpu
+      .callsOf("device.createBindGroup")
+      .map(
+        (c) => c.args[0] as { label?: string; entries: { binding: number }[] },
+      )
+      .filter((c) => c.label === "fourJS:environment-lights");
+    expect(groups.map((g) => g.entries.map((e) => e.binding))).toEqual([
+      [0, 1, 2, 3, 4],
+    ]);
+    cube.dispose();
   });
 
   it("gives a receiving draw the |sh:y variant and the widened group; a non-receiver shares the plain pipeline", () => {
@@ -4782,6 +4856,32 @@ describe("WebgpuRenderer standard surface maps (WP-W4.2)", () => {
       )
       .filter((desc) => desc.label === "fourJS:surface");
   }
+
+  it("uploads independent UV rows for adjacent draws with a shared pipeline", () => {
+    const root = createRoot();
+    const texture = new TestTexture();
+    for (const offset of [0.25, 0.75, 0]) {
+      const material = new TestStandardMaterial();
+      material.map = texture;
+      if (offset) {
+        material.textureTransformRows = new Float32Array(40);
+        material.textureTransformRows[2] = offset;
+      }
+      root.add(new Renderable(uvTriangle().asGeometry, material.asMaterial));
+    }
+    harness.renderer.render(root, [createView()]);
+    const words = drawUniformUpload(harness.gpu);
+    const offsets = words.filter(
+      (_, index) => index % (UNIFORM_STRIDE_BYTES / 4) === 2,
+    );
+    expect(offsets).toContain(0.25);
+    expect(offsets).toContain(0.75);
+    expect(
+      moduleLabels(harness.gpu).filter((label) =>
+        label.includes("uv-transform"),
+      ),
+    ).toHaveLength(1);
+  });
 
   it("binds the five-entry surface group at group 2 for a normal map", () => {
     const material = new TestStandardMaterial();

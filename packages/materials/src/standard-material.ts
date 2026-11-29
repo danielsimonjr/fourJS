@@ -129,6 +129,13 @@
 import type { ColorRGB, ColorRGBA } from "@fourjs/math";
 
 import { Material, type MaterialOptions } from "./material.js";
+import {
+  STANDARD_TEXTURE_SLOTS,
+  writeTextureUvTransform,
+  type StandardTextureSlot,
+  type StandardTextureTransforms,
+  type TextureUvTransform,
+} from "./texture-uv-transform.js";
 import type { MaterialTexture } from "./texture.js";
 
 /**
@@ -146,6 +153,9 @@ export type { ColorRGB } from "@fourjs/math";
  * plus §57's shared render state from {@link MaterialOptions}.
  */
 export interface StandardMaterialOptions extends MaterialOptions {
+  /** Optional UV transforms owned by individual texture slots on this material. */
+  textureTransforms?: StandardTextureTransforms;
+
   /**
    * Initial {@link StandardMaterial.baseColor}, copied into the material's own
    * array. Defaults to opaque white `[1, 1, 1, 1]`, so an untinted surface
@@ -175,6 +185,9 @@ export interface StandardMaterialOptions extends MaterialOptions {
 
   /** Discard fragments below this alpha and write opaque alpha for survivors. Null disables masking. */
   alphaCutoff?: number | null;
+
+  /** Multiply base RGBA by the geometry colour stream when present. Defaults to false. */
+  vertexColors?: boolean;
 
   /** Linear tangent-space normal texture (WebGL); defaults to null. */
   normalMap?: MaterialTexture | null;
@@ -347,6 +360,8 @@ export class StandardMaterial extends Material {
    */
   readonly emissive: ColorRGB;
 
+  #textureTransformRows: Float32Array | null = null;
+
   #map: MaterialTexture | null;
 
   #metalRoughnessMap: MaterialTexture | null;
@@ -356,6 +371,7 @@ export class StandardMaterial extends Material {
   #normalMap: MaterialTexture | null;
 
   #occlusionMap: MaterialTexture | null;
+  #vertexColors: boolean;
   #alphaCutoff: number | null;
   #normalScale: number;
   #occlusionStrength: number;
@@ -380,9 +396,16 @@ export class StandardMaterial extends Material {
       requireFiniteColor("emissive green", emissive[1]),
       requireFiniteColor("emissive blue", emissive[2]),
     ];
+    if (options.textureTransforms !== undefined) {
+      for (const slot of STANDARD_TEXTURE_SLOTS) {
+        const transform = options.textureTransforms[slot];
+        if (transform !== undefined) this.setTextureTransform(slot, transform);
+      }
+    }
     this.#map = options.map ?? null;
     this.#metalRoughnessMap = options.metalRoughnessMap ?? null;
     this.#emissiveMap = options.emissiveMap ?? null;
+    this.#vertexColors = options.vertexColors ?? false;
     this.#alphaCutoff = checkedAlphaCutoff(options.alphaCutoff ?? null);
     this.#normalMap = options.normalMap ?? null;
     this.#occlusionMap = options.occlusionMap ?? null;
@@ -397,6 +420,26 @@ export class StandardMaterial extends Material {
     this.#metalness = requireFiniteScalar("metalness", options.metalness ?? 0);
     this.#roughness = requireFiniteScalar("roughness", options.roughness ?? 1);
     this.#ior = validIor(options.ior ?? 1.5);
+  }
+
+  /** Packed affine rows for the renderer, or null for identity. Treat this storage as read-only. */
+  get textureTransformRows(): Float32Array | null {
+    return this.#textureTransformRows;
+  }
+
+  /** Changes sampling on one material slot without modifying the shared texture. Pass null to reset it. */
+  setTextureTransform(
+    slot: StandardTextureSlot,
+    transform: TextureUvTransform | null,
+  ): void {
+    const rows =
+      this.#textureTransformRows ??
+      new Float32Array(STANDARD_TEXTURE_SLOTS.length * 8);
+    writeTextureUvTransform(rows, slot, transform);
+    this.#textureTransformRows = rows.some((value) => value !== 0)
+      ? rows
+      : null;
+    this.markDirty();
   }
 
   /**
@@ -484,6 +527,16 @@ export class StandardMaterial extends Material {
 
   set occlusionMap(value: MaterialTexture | null) {
     this.#occlusionMap = value;
+    this.markDirty();
+  }
+
+  /** Whether an authored vertex colour stream modulates base RGBA. */
+  get vertexColors(): boolean {
+    return this.#vertexColors;
+  }
+
+  set vertexColors(value: boolean) {
+    this.#vertexColors = value;
     this.markDirty();
   }
 

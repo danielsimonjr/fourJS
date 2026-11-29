@@ -70,18 +70,11 @@
  * `interpolationAlpha`: a consumer sees whatever the array holds when the list
  * is read.
  *
- * ## Skins and the §62 joint ceiling
+ * ## Skinned standard materials
  *
- * A skin becomes one `Skeleton` per instantiation (bones are per-instance
- * nodes), its inverse bind matrices shared by reference — bind-pose data the
- * engine never writes (RFC 0003: the binds absorb glTF's authoring
- * convention, so no axis conversion happens here either). Assignment goes
- * through `Mesh.skeleton`, so a skin over more than `MAX_SKINNING_JOINTS`
- * bones is refused by the **landed** `UNSUPPORTED_GPU_FEATURE` refusal — the
- * limit is declared once, where it lives, and this module does not restate
- * the number. Skinned meshes are created with `frustumCulled: false`, the
- * mitigation `Mesh`'s own header prescribes for bind-pose bounds under
- * animation (§87).
+ * Each instance owns its skeletons and shares immutable bind geometry. Weighted
+ * primitives deform into per-mesh CPU geometry before standard shading, picking
+ * and shadows. This supports the asset's full joint palette and animated morphs.
  *
  * ## What a §42 authority is not claimed
  *
@@ -96,6 +89,7 @@ import type {
   GltfAsset,
   GltfCameraRecord,
   GltfChannelRecord,
+  GltfMaterialRecord,
 } from "@fourjs/assets";
 import {
   AnimationClip,
@@ -108,7 +102,11 @@ import {
 } from "@fourjs/animation";
 import { FourError } from "@fourjs/core";
 import { BufferGeometry } from "@fourjs/geometry";
-import { StandardMaterial } from "@fourjs/materials";
+import {
+  StandardMaterial,
+  type StandardTextureSlot,
+  type TextureUvTransform,
+} from "@fourjs/materials";
 import { Matrix4, Quaternion, Vector3 } from "@fourjs/math";
 import { Mesh, Texture } from "@fourjs/render";
 import {
@@ -124,6 +122,38 @@ import {
   SpotLight,
   type Node,
 } from "@fourjs/scene";
+
+/** Converts top-left glTF UV transforms into the loader's bottom-left geometry coordinates. */
+function materialTextureTransforms(
+  record: GltfMaterialRecord,
+): Partial<Record<StandardTextureSlot, TextureUvTransform>> | undefined {
+  if (record.textureTransforms === undefined) return undefined;
+  const transforms: Partial<Record<StandardTextureSlot, TextureUvTransform>> =
+    {};
+  const slots = {
+    baseColorTexture: "map",
+    metallicRoughnessTexture: "metalRoughnessMap",
+    emissiveTexture: "emissiveMap",
+    normalTexture: "normalMap",
+    occlusionTexture: "occlusionMap",
+  } as const;
+  for (const key of Object.keys(slots) as (keyof typeof slots)[]) {
+    const source = record.textureTransforms[key];
+    if (source === undefined || record[key] === null) continue;
+    const { offset, scale, rotation } = source;
+    // F(T(F(uv))), where F(u,v) = (u,1-v). The two reflections reverse the
+    // rotation and move the translation when V is scaled or rotated.
+    transforms[slots[key]] = {
+      repeat: scale,
+      rotation: -rotation,
+      offset: [
+        offset[0] - Math.sin(rotation) * scale[1],
+        1 - offset[1] - Math.cos(rotation) * scale[1],
+      ],
+    };
+  }
+  return transforms;
+}
 
 /**
  * One instantiation of a parsed glTF asset: fresh nodes over shared geometry,
@@ -372,9 +402,7 @@ function instantiateCamera(record: GltfCameraRecord): Camera {
  *
  * @param asset - A loaded, undisposed glTF asset.
  * @returns The instantiated scene content.
- * @throws FourError `INVALID_APPLICATION_STATE` for a disposed asset;
- *   `UNSUPPORTED_GPU_FEATURE` from the landed `Mesh.skeleton` refusal when a
- *   skin exceeds the §62 joint ceiling.
+ * @throws FourError `INVALID_APPLICATION_STATE` for a disposed asset.
  */
 export function instantiateGltf(asset: GltfAsset): GltfInstance {
   if (asset.isDisposed) {
@@ -394,6 +422,8 @@ export function instantiateGltf(asset: GltfAsset): GltfInstance {
     const record = asset.materials[i];
     materials.push(
       new StandardMaterial({
+        textureTransforms: materialTextureTransforms(record),
+        vertexColors: true,
         baseColor: record.baseColor,
         metalness: record.metalness,
         ior: record.ior ?? 1.5,
@@ -432,6 +462,7 @@ export function instantiateGltf(asset: GltfAsset): GltfInstance {
       return materials[index];
     }
     defaultMaterial ??= new StandardMaterial({
+      vertexColors: true,
       baseColor: [1, 1, 1, 1],
       metalness: 1,
       roughness: 1,
@@ -593,8 +624,9 @@ export function instantiateGltf(asset: GltfAsset): GltfInstance {
       continue;
     }
     for (const mesh of nodeMeshes[i]) {
-      // Through the setter: the §62 joint ceiling's landed refusal fires
-      // here for an over-budget rig (UNSUPPORTED_GPU_FEATURE).
+      // A node can also contain unweighted primitives, which retain bind geometry.
+      if (mesh.bindGeometry.joints === undefined) continue;
+      mesh.skinningMode = "cpu";
       mesh.skeleton = skeletons[skin];
     }
   }

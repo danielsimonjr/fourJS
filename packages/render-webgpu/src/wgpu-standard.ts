@@ -144,6 +144,8 @@ export interface SurfaceMaps {
   readonly normal: boolean;
   readonly occlusion: boolean;
   readonly emissive: boolean;
+  /** Sample each slot with its material UV transform. */
+  readonly uvTransform?: boolean;
 }
 
 /** No detail maps — the landed variants, byte-identical. */
@@ -231,6 +233,9 @@ export const STANDARD_SURFACE_OFFSET = 208;
  */
 export const STANDARD_UNIFORM_BYTES = 224;
 
+/** Two aligned draw blocks: the second holds five pairs of vec4 affine rows. */
+export const STANDARD_UV_UNIFORM_BYTES = 512;
+
 /**
  * The standard draw's group-0 layout: binding 0, a dynamically-offset uniform
  * buffer of {@link STANDARD_UNIFORM_BYTES}, visible to both stages (the vertex
@@ -241,6 +246,7 @@ export const STANDARD_UNIFORM_BYTES = 224;
  */
 export function createStandardBindGroupLayout(
   device: GpuDevice,
+  uvTransform = false,
 ): GpuBindGroupLayout {
   return device.createBindGroupLayout({
     label: "fourJS:standard-uniforms",
@@ -251,7 +257,9 @@ export function createStandardBindGroupLayout(
         buffer: {
           type: "uniform",
           hasDynamicOffset: true,
-          minBindingSize: STANDARD_UNIFORM_BYTES,
+          minBindingSize: uvTransform
+            ? STANDARD_UV_UNIFORM_BYTES
+            : STANDARD_UNIFORM_BYTES,
         },
       },
     ],
@@ -295,6 +303,38 @@ export const MORPH_N_STANDARD_UNIFORM_WGSL =
 /** Byte offset of `morphWeights` in {@link MORPH_N_STANDARD_UNIFORM_WGSL}. */
 export const STANDARD_MORPH_WEIGHTS_OFFSET = 224;
 
+const ENVIRONMENT_WGSL = `
+@group(1) @binding(3) var environmentMap : texture_cube<f32>;
+@group(1) @binding(4) var environmentSampler : sampler;
+fn environmentLobe(n: vec3<f32>, v: vec3<f32>, diffuse: vec3<f32>, f0: vec3<f32>, alpha2: f32) -> vec3<f32> {
+  let r = reflect(-v,n);
+  let upN = select(vec3<f32>(1,0,0), vec3<f32>(0,0,1), abs(n.z)<0.99);
+  let upR = select(vec3<f32>(1,0,0), vec3<f32>(0,0,1), abs(r.z)<0.99);
+  let tN = normalize(cross(upN,n));
+  let tR = normalize(cross(upR,r));
+  let bN = cross(n,tN);
+  let bR = cross(r,tR);
+  var irradiance = vec3<f32>(0);
+  var radiance = vec3<f32>(0);
+  var weight = 0.0;
+  for (var i = 0; i < 32; i++) {
+    let u = (f32(i)+0.5)/32.0;
+    let phi = f32(i)*2.39996323;
+    let az = vec2<f32>(cos(phi),sin(phi));
+    let d = sqrt(u)*(tN*az.x + bN*az.y) + n*sqrt(1.0-u);
+    irradiance += textureSampleLevel(environmentMap,environmentSampler,d,0).rgb;
+    let hz = sqrt((1.0-u)/(1.0+(alpha2-1.0)*u));
+    let h = sqrt(max(0.0,1.0-hz*hz))*(tR*az.x+bR*az.y) + r*hz;
+    let l = reflect(-r,h);
+    let w = max(dot(r,l),0.0);
+    radiance += textureSampleLevel(environmentMap,environmentSampler,l,0).rgb*w;
+    weight += w;
+  }
+  let nv = clamp(dot(n,v),0.0,1.0);
+  let fresnel = f0 + (max(vec3<f32>(1.0-sqrt(sqrt(alpha2))),f0)-f0)*pow(1.0-nv,5.0);
+  return lights.counts.y*(irradiance*diffuse*(1.0-fresnel)/32.0 + radiance*fresnel/max(weight,1e-5));
+}`;
+
 /**
  * The standard WGSL module for one variant quadruple — the lit family's
  * (`normals`, `map`, WP-R1.7's `shadow`) plus §59's packed metallic-roughness
@@ -320,12 +360,33 @@ export function standardShaderSource(
   surface: SurfaceMaps = NO_SURFACE_MAPS,
   morph?: WgpuMorph,
   instanced = false,
+  environment = false,
+  vertexColors = false,
 ): string {
   const detail = surface.normal || surface.occlusion || surface.emissive;
   const surfaceGroup = map
     ? SHADED_MR_BIND_GROUP_INDEX
     : SHADED_MAP_BIND_GROUP_INDEX;
-  return `${morph !== undefined && morphTargetCount(morph) > 1 ? MORPH_N_STANDARD_UNIFORM_WGSL : MORPH_STANDARD_UNIFORM_WGSL}
+  let drawBlock =
+    morph === undefined
+      ? STANDARD_UNIFORM_WGSL
+      : morphTargetCount(morph) === 1
+        ? MORPH_STANDARD_UNIFORM_WGSL
+        : MORPH_N_STANDARD_UNIFORM_WGSL;
+  if (surface.uvTransform) {
+    drawBlock = drawBlock.replace(
+      "\n};",
+      "\n  @align(256) uvRows : array<vec4<f32>, 10>,\n};",
+    );
+    drawBlock += `
+fn materialUv(uv: vec2<f32>, row: u32) -> vec2<f32> {
+  let p = vec3<f32>(uv, 1.0);
+  return uv + vec2<f32>(dot(draw.uvRows[row].xyz, p), dot(draw.uvRows[row + 1u].xyz, p));
+}`;
+  }
+  const uv = (slot: number): string =>
+    surface.uvTransform ? `materialUv(input.uv, ${slot * 2}u)` : "input.uv";
+  return `${drawBlock}
 
 ${shadow ? SHADOW_LIGHT_UNIFORM_WGSL : LIGHT_UNIFORM_WGSL}${
     map
@@ -349,7 +410,7 @@ ${surfaceBindingWgsl(surfaceGroup, surface, false)}`
         : ""
   }
 
-${shadedVertexStageWgsl(normals, map || metalRoughness || detail, morph, instanced, true)}
+${shadedVertexStageWgsl(normals, map || metalRoughness || detail, morph, instanced, true, vertexColors)}
 
 ${PUNCTUAL_LIGHT_WGSL}
 
@@ -363,6 +424,8 @@ ${SHADOW_FACTOR_WGSL}`
 
 const DIELECTRIC_F0 : f32 = 0.04;
 const MIN_ROUGHNESS : f32 = 0.045;${surface.normal ? `\n\n${MAPPED_NORMAL_WGSL}` : ""}
+
+${environment ? ENVIRONMENT_WGSL : ""}
 
 fn directLobe(
   n : vec3<f32>,
@@ -397,14 +460,14 @@ ${
   surface.normal
     ? `  let wpdx = dpdx(input.worldPosition);
   let wpdy = dpdy(input.worldPosition);
-  let uvdx = dpdx(input.uv);
-  let uvdy = dpdy(input.uv);
+  let uvdx = dpdx(${uv(3)});
+  let uvdy = dpdy(${uv(3)});
 `
     : ""
-}  var base = draw.baseColor;${
+}  var base = draw.baseColor${vertexColors ? " * input.color" : ""};${
     map
       ? `
-  base = base * textureSample(mapTexture, mapSampler, input.uv);`
+  base = base * textureSample(mapTexture, mapSampler, ${uv(0)});`
       : ""
   }
   let albedo = base.rgb;${
@@ -412,7 +475,7 @@ ${
       ? `
   var metalness = draw.surface.x;
   var roughness = draw.surface.y;
-  let mr = textureSample(mrTexture, ${detail ? "surfaceSampler" : "mrSampler"}, input.uv);
+  let mr = textureSample(mrTexture, ${detail ? "surfaceSampler" : "mrSampler"}, ${uv(1)});
   metalness = metalness * mr.b;
   roughness = roughness * mr.g;`
       : `
@@ -425,13 +488,13 @@ ${
     surface.normal
       ? `
   if (normalLength > 0.0) {
-    nHemi = mappedNormal(nHemi, wpdx, wpdy, uvdx, uvdy, input.uv);
+    nHemi = mappedNormal(nHemi, wpdx, wpdy, uvdx, uvdy, ${uv(3)});
   }`
       : ""
   }${
     surface.occlusion
       ? `
-  let occlusion = mix(1.0, textureSample(occlusionTexture, surfaceSampler, input.uv).r, 1.0 + draw.surface.w);`
+  let occlusion = mix(1.0, textureSample(occlusionTexture, surfaceSampler, ${uv(4)}).r, 1.0 + draw.surface.w);`
       : ""
   }
   var shaded = (lights.ambientColor.xyz + hemisphereAmbient(normalLength, nHemi)) * diffuseColor${surface.occlusion ? " * occlusion" : ""};
@@ -441,7 +504,13 @@ ${
 
     var alpha = max(${metalRoughness ? "roughness" : "draw.surface.y"}, MIN_ROUGHNESS);
     alpha = alpha * alpha;
-    let alpha2 = alpha * alpha;
+    let alpha2 = alpha * alpha;${
+      environment
+        ? `
+    shaded += environmentLobe(n, v, diffuseColor, f0, alpha2)${surface.occlusion ? " * occlusion" : ""};`
+        : ""
+    }
+
 
     let l = -lights.lightDirection.xyz;
     let nDotL = dot(n, l);
@@ -476,7 +545,7 @@ ${
 
   let result = vec4<f32>(shaded + ${
     surface.emissive
-      ? "draw.emissive.xyz * textureSample(emissiveTexture, surfaceSampler, input.uv).rgb"
+      ? `draw.emissive.xyz * textureSample(emissiveTexture, surfaceSampler, ${uv(2)}).rgb`
       : "draw.emissive.xyz"
   }, base.a);
   if (draw.normalColumn2.w != 0.0) {

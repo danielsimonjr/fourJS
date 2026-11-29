@@ -284,6 +284,29 @@ it("validates punctual color, energy, range, and spot cone limits", () => {
   }
 });
 
+it("omits unused native color streams without validating or allocating glTF accessors for them", () => {
+  const geometry = new BufferGeometry({
+    positions: new Float32Array(9),
+    colors: new Float32Array(12).fill(2),
+  });
+  const surface = {
+    color: [1, 1, 1, 1] as const,
+    emissive: [0, 0, 0] as const,
+    metalness: 0,
+    roughness: 1,
+    ior: 1.5,
+    transparent: false,
+    vertexColors: false,
+  };
+  expect(
+    json(exportMeshHierarchyGlb([{ geometry, surface }], [0])).accessors,
+  ).toHaveLength(1);
+  expect(() => exportGeometryGlb(geometry)).toThrow(/vertex colors/);
+  expect(() =>
+    exportMeshHierarchyGlb([{ geometry, surface }, { geometry }], [0, 1]),
+  ).toThrow(/vertex colors/);
+});
+
 it("shares a joint palette, validates vertex influences and rejects malformed bind matrices", () => {
   const geometry = new BufferGeometry({
     positions: new Float32Array(9),
