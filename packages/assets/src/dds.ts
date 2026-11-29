@@ -48,11 +48,13 @@ function surface(encoded: ArrayBuffer, face: number, level: number) {
       ? String.fromCharCode(...new Uint8Array(encoded, 84, 4))
       : "rgb";
   const raw = format === "rgb";
+  const pixelBytes = word(88) / 8;
   const redFirst = word(92) === 255;
   if (raw) {
     if (
       !(word(80) & 0x40) ||
-      word(88) !== 32 ||
+      ![3, 4].includes(pixelBytes) ||
+      (pixelBytes === 3 && word(104) !== 0) ||
       word(96) !== 0xff00 ||
       (redFirst
         ? word(100) !== 0xff0000
@@ -75,9 +77,10 @@ function surface(encoded: ArrayBuffer, face: number, level: number) {
       const pitch = raw
         ? m === 0 && flags & 8
           ? word(20)
-          : x * 4
+          : x * pixelBytes
         : Math.ceil(x / 4) * blockBytes;
-      if (raw && pitch < x * 4) throw new RangeError("Invalid DDS row pitch.");
+      if (raw && pitch < x * pixelBytes)
+        throw new RangeError("Invalid DDS row pitch.");
       if (f === face && m === level) {
         selected = offset;
         stride = pitch;
@@ -98,6 +101,7 @@ function surface(encoded: ArrayBuffer, face: number, level: number) {
     stride,
     format,
     blockBytes,
+    pixelBytes,
     redFirst,
     alpha: word(104) !== 0,
   };
@@ -115,15 +119,24 @@ function decode(
   face: number,
   level: number,
 ): DecodedTexels {
-  const { width, height, offset, stride, format, blockBytes, redFirst, alpha } =
-    surface(encoded, face, level);
+  const {
+    width,
+    height,
+    offset,
+    stride,
+    format,
+    blockBytes,
+    pixelBytes,
+    redFirst,
+    alpha,
+  } = surface(encoded, face, level);
   const bytes = new Uint8Array(encoded),
     view = new DataView(encoded);
   const data = new Uint8Array(width * height * 4);
   if (format === "rgb") {
     for (let y = 0; y < height; y++)
       for (let x = 0; x < width; x++) {
-        const src = offset + y * stride + x * 4,
+        const src = offset + y * stride + x * pixelBytes,
           dst = (y * width + x) * 4;
         data[dst] = bytes[src + (redFirst ? 0 : 2)];
         data[dst + 1] = bytes[src + 1];
@@ -182,7 +195,7 @@ function decode(
   return { width, height, data };
 }
 
-/** Decodes legacy DXT1/3/5 and 32-bit RGBA/BGRA DDS images into native RGBA8 textures. */
+/** Decodes legacy DXT1/3/5 and 24-bit RGB/BGR and 32-bit RGBA/BGRA DDS images into native RGBA8 textures. */
 export function createDdsTextureLoader(options: DdsTextureOptions = {}) {
   const { face = 0, level = 0, ...texture } = options;
   if (![face, level].every((v) => Number.isSafeInteger(v) && v >= 0))

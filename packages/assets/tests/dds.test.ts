@@ -85,3 +85,17 @@ it("rejects unsupported DDS formats, impossible selections and malformed headers
   word(4, 0);
   await expect(load(data)).rejects.toThrow();
 });
+it("handles padded 24-bit BGR rows with odd widths", async () => {
+  const { data, word } = image("none", 1, 2, 8);
+  word(8, 8);
+  word(20, 4);
+  word(80, 0x40);
+  word(88, 24);
+  word(92, 0xff0000);
+  word(96, 0xff00);
+  word(100, 255);
+  data.set([12, 13, 14, 99, 15, 16, 17, 99], 128);
+  expect([...(await load(data)).data]).toEqual([
+    14, 13, 12, 255, 17, 16, 15, 255,
+  ]);
+});

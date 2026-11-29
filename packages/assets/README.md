@@ -167,4 +167,4 @@ edges are unsupported.
 
 ## DDS textures
 
-`createDdsTextureLoader({ face, level })` loads a selected surface as a native RGBA8 texture. It supports DXT1, DXT3, DXT5 and 32-bit RGBA/BGRA DDS files, including complete cubemaps. Face order is +X, −X, +Y, −Y, +Z, −Z. Both selectors default to zero. The loader checks the complete mip and face layout before decoding the selected surface.
+`createDdsTextureLoader({ face, level })` loads a selected surface as a native RGBA8 texture. It supports DXT1, DXT3, DXT5, 24-bit RGB/BGR and 32-bit RGBA/BGRA DDS files, including complete cubemaps. Face order is +X, −X, +Y, −Y, +Z, −Z. Both selectors default to zero. The loader checks the complete mip and face layout before decoding the selected surface.
