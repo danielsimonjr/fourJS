@@ -2506,16 +2506,21 @@ export class WebgpuRenderer implements Renderer {
             (item.kind === "standard" && hasSpecularFactors(item.material));
           request.uvTransform = extended;
           const tangentBuffer = record.tangentBuffer;
-          request.anisotropyFrame =
+          const directional =
             item.kind === "standard" &&
             !opticalPass &&
-            item.material.anisotropy > 0
-              ? tangentBuffer
-                ? "tangent"
-                : record.uvBuffer
-                  ? "uv"
-                  : undefined
-              : undefined;
+            item.material.anisotropy > 0;
+          const normalMapped =
+            item.kind === "standard" &&
+            !item.material.unlit &&
+            !opticalPass &&
+            (useNormalMap || !!item.material.clearcoatNormalMap);
+          request.anisotropyFrame =
+            tangentBuffer && (directional || normalMapped)
+              ? "tangent"
+              : directional && record.uvBuffer
+                ? "uv"
+                : undefined;
           request.secondaryUv =
             !!record.uv1Buffer &&
             !!uvRows &&
@@ -4957,9 +4962,11 @@ export class WebgpuRenderer implements Renderer {
       material.clearcoatRoughness ?? 0;
     staging[base + STANDARD_COAT_OFFSET / 4 + 2] =
       material.clearcoatNormalScale ?? 1;
-    staging[base + STANDARD_COAT_OFFSET / 4 + 3] = material.clearcoatNormalMap
-      ? 1
-      : 0;
+    // Coat map presence and the two independent tangent-space Y conventions.
+    staging[base + STANDARD_COAT_OFFSET / 4 + 3] =
+      (material.clearcoatNormalMap ? 1 : 0) |
+      (material.normalMapFlipY && material.normalMap ? 2 : 0) |
+      (material.clearcoatNormalMapFlipY && material.clearcoatNormalMap ? 4 : 0);
     const surfaceBase = base + STANDARD_SURFACE_OFFSET / 4;
     staging[surfaceBase] = material.metalness;
     staging[surfaceBase + 1] = material.roughness;

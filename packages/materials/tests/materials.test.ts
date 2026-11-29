@@ -1134,3 +1134,16 @@ it("validates and dirties directional specular factors and the linear map", () =
   }).toThrow();
   m.dispose();
 });
+
+it("tracks the green direction independently for the base and clearcoat normal maps", () => {
+  const m = new StandardMaterial({ normalMapFlipY: true });
+  expect(m.normalMapFlipY).toBe(true);
+  expect(m.clearcoatNormalMapFlipY).toBe(false);
+  const v = m.version;
+  m.normalMapFlipY = false;
+  m.clearcoatNormalMapFlipY = true;
+  expect(m.normalMapFlipY).toBe(false);
+  expect(m.clearcoatNormalMapFlipY).toBe(true);
+  expect(m.version).toBeGreaterThan(v);
+  m.dispose();
+});

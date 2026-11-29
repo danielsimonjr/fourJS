@@ -300,21 +300,23 @@ it("encodes colour and data slots in their designated transfer functions and rej
     Uint8Array.of(55, 200, 55, 64),
   );
   expect(slots.normalTexture?.image.data).toEqual(
-    Uint8Array.of(55, 55, 55, 64),
+    Uint8Array.of(55, 200, 55, 64),
   );
   expect(slots.baseColorTexture?.image).toBe(slots.emissiveTexture?.image);
-  expect(slots.normalTexture?.image).toBe(slots.occlusionTexture?.image);
+  expect(slots.normalTexture?.image).toBe(slots.clearcoatNormalTexture?.image);
+  expect(slots.normalTexture?.image).not.toBe(slots.occlusionTexture?.image);
   expect(slots.sheenColorTexture?.image).toBe(slots.baseColorTexture?.image);
-  expect(slots.sheenRoughnessTexture?.image).toBe(slots.normalTexture?.image);
+  expect(slots.sheenRoughnessTexture?.image).toBe(
+    slots.occlusionTexture?.image,
+  );
   expect(slots.clearcoatNormalTexture?.scale).toBe(-0.25);
   for (const tex of [
     slots.iridescenceTexture,
     slots.iridescenceThicknessTexture,
     slots.clearcoatTexture,
     slots.clearcoatRoughnessTexture,
-    slots.clearcoatNormalTexture,
   ])
-    expect(tex?.image).toBe(slots.normalTexture?.image);
+    expect(tex?.image).toBe(slots.occlusionTexture?.image);
   expect(slots.baseColorTexture?.transform?.scale[0]).toBe(0);
   m.occlusionStrength = 2;
   expect(() => write(m)).toThrow(/occlusion/);

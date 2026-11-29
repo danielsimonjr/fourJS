@@ -318,8 +318,7 @@ vec3 environmentLobe(vec3 n, vec3 v, vec3 diffuse, vec3 f0, float f90, float alp
 
 ${IRIDESCENCE_GLSL}
 
-vec4 anisotropyFrame(vec3 n,vec4 authored,vec3 dx,vec3 dy,vec2 ux,vec2 uy,vec3 sampleValue,vec4 factors){
-  if(factors.x<=0.0){return vec4(0.0);}
+vec4 surfaceTangent(vec3 n,vec4 authored,vec3 dx,vec3 dy,vec2 ux,vec2 uy){
   vec3 t = authored.xyz-n*dot(n,authored.xyz);
   float handed=authored.w;
   if(dot(t,t)<1e-10){
@@ -327,10 +326,16 @@ vec4 anisotropyFrame(vec3 n,vec4 authored,vec3 dx,vec3 dy,vec2 ux,vec2 uy,vec3 s
     t=(dx*uy.y-dy*ux.y)*sign(determinantUV);
     t=t-n*dot(t,n);
     handed=sign(determinantUV*dot(cross(dx,dy),n));
-    if(dot(t,t)<1e-10){ t=cross(n,(abs(n.z)<0.9?vec3(0,0,1):vec3(0,1,0))); handed=1.0; }
+
   }
-  t=normalize(t);
-  vec3 b=cross(n,t)*handed;
+  if(dot(t,t)<1e-10){return vec4(0.0);}
+  return vec4(normalize(t),handed);
+}
+vec4 anisotropyFrame(vec3 n,vec4 authored,vec3 dx,vec3 dy,vec2 ux,vec2 uy,vec3 sampleValue,vec4 factors){
+  if(factors.x<=0.0){return vec4(0.0);}
+  vec4 frame=surfaceTangent(n,authored,dx,dy,ux,uy);
+  if(frame.w==0.0){frame=vec4(normalize(cross(n,abs(n.z)<0.9?vec3(0,0,1):vec3(0,1,0))),1.0);}
+  vec3 t=frame.xyz;vec3 b=cross(n,t)*frame.w;
   vec2 dir=sampleValue.rg*2.0-vec2(1.0);
   if(dot(dir,dir)<1e-6){dir=vec2(1.0,0.0);}
   if(factors.w<0.0){dir.y=-dir.y;}
@@ -406,17 +411,12 @@ vec2 slotUv(vec4 coordinates, int slot) {
   return uv + vec2(dot(textureUvRows[slot * 2].xyz, inputUv), dot(textureUvRows[slot * 2 + 1].xyz, inputUv));
 }
 
-vec3 mappedNormal(vec3 n, vec3 dpdx, vec3 dpdy, vec2 duvdx, vec2 duvdy, vec2 normalUv, sampler2D source, float scale) {
-  vec3 tangent = cross(dpdy, n) * duvdx.x + cross(n, dpdx) * duvdy.x;
-  vec3 bitangent = cross(dpdy, n) * duvdx.y + cross(n, dpdx) * duvdy.y;
-  float frameLength = max(dot(tangent, tangent), dot(bitangent, bitangent));
-  if (frameLength <= 1e-20) return n;
-  vec3 sampleNormal = textureGrad(source, normalUv, duvdx, duvdy).xyz * 2.0 - 1.0;
-  sampleNormal.xy *= scale;
-  vec3 perturbed = mat3(tangent * inversesqrt(frameLength),
-    bitangent * inversesqrt(frameLength), n) * sampleNormal;
-  float magnitude = length(perturbed);
-  return magnitude > 1e-10 ? perturbed / magnitude : n;
+vec3 mappedNormal(vec3 n,vec3 dx,vec3 dy,vec2 ux,vec2 uy,vec2 normalUv,sampler2D source,float scale,bool flipY){
+  vec4 frame=surfaceTangent(n,(specularMaps & 8192)!=0?vTangent:vec4(0.0),dx,dy,ux,uy);
+  if(frame.w==0.0)return n;
+  vec3 sampled=textureGrad(source,normalUv,ux,uy).xyz*2.0-1.0;
+  vec3 result=scale*(frame.xyz*sampled.x+cross(n,frame.xyz)*frame.w*(flipY?-1.0:1.0)*sampled.y)+n*sampled.z;
+  return dot(result,result)>1e-20?normalize(result):n;
 }
 
 void main() {
@@ -495,10 +495,10 @@ void main() {
     vec2 coatUv=slotUv(vUv,9);
     vec2 coatDx=dFdx(coatUv), coatDy=dFdy(coatUv);
     if ((specularMaps & 16) != 0 && normalLength > 0.0) {
-      coatNormal = mappedNormal(coatNormal, dpdx, dpdy, coatDx, coatDy, coatUv, clearcoatNormalMap, 1.0 + clearcoatFactors.z);
+      coatNormal = mappedNormal(coatNormal, dpdx, dpdy, coatDx, coatDy, coatUv, clearcoatNormalMap, 1.0 + clearcoatFactors.z,(specularMaps&4096)!=0);
     }
     if (useNormalMap && normalLength > 0.0) {
-      n = mappedNormal(n, dpdx, dpdy, duvdx, duvdy, normalUv, normalMap, 1.0 + normalScaleOffset);
+      n = mappedNormal(n, dpdx, dpdy, duvdx, duvdy, normalUv, normalMap, 1.0 + normalScaleOffset,(specularMaps&2048)!=0);
     }
     float occlusion = useOcclusionMap
       ? mix(1.0, texture(occlusionMap, slotUv(vUv, 4)).r, 1.0 + occlusionStrengthOffset) : 1.0;
@@ -1363,12 +1363,17 @@ export class StandardProgram implements Disposable {
       material.ior,
     );
     program.setSheen?.(material.sheenColor, material.sheenRoughness);
+    const mappedBase = !!(maps & (1 << NORMAL_TEXTURE_UNIT));
+    const mappedCoat = !!(maps & (1 << 12));
     program.setSpecular?.(
       material.specularIntensity,
       material.specularColor,
       physicalMapFlags(maps) |
         (opticalField && !opticalPass ? 512 : 0) |
-        (directionField ? 1024 : 0),
+        (directionField ? 1024 : 0) |
+        (material.normalMapFlipY && mappedBase ? 2048 : 0) |
+        (material.clearcoatNormalMapFlipY && mappedCoat ? 4096 : 0) |
+        (hasTangent && (mappedBase || mappedCoat) ? 8192 : 0),
     );
     program.setTextureTransforms?.(
       material.textureTransformRows ?? null,
