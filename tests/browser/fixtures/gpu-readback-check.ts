@@ -33,6 +33,20 @@ export function registerGpuReadbackTest(): void {
     });
   });
 
+  test("FXAA smooths a diagonal edge while preserving flat RGB and center alpha", async ({
+    page,
+  }, info) => {
+    const backend = info.project.name === "webgpu" ? "webgpu" : "webgl";
+    const result = await page.evaluate(
+      (b) => window.fourFxaaProbe!(b as "webgl" | "webgpu"),
+      backend,
+    );
+    expect(result.intermediate).toBeGreaterThan(15);
+    expect(result.flatChanges).toBe(0);
+    expect(result.alphaChanges).toBe(0);
+    expect(result.reset).toBe(true);
+  });
+
   test("clearcoat adds a roughness-dependent highlight to a black substrate", async ({
     page,
   }, info) => {
