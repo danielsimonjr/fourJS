@@ -2220,12 +2220,12 @@ describe("registerSceneNodeTypes — Mesh, Bone, and MorphWeights (RFC 0003)", (
       ]),
     });
     const scene = buildSkinnedScene();
-    const mesh = scene.children[0] as Mesh;
+    const mesh = scene.children[0] as Mesh<Material>;
     mesh.skinningMode = "texture";
     mesh.material = standard;
     const document = serializeScene(scene, io.components, io.write);
     const restored = instantiateScene(document, io.components, io.read)
-      .children[0] as Mesh;
+      .children[0] as Mesh<Material>;
     expect(restored.skinningMode).toBe("cpu");
     expect(restored.preferredSkinningMode).toBe("texture");
     restored.material = skin;
