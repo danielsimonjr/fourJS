@@ -1,7 +1,9 @@
-import { isFourError } from "@fourjs/core";
+import { AnimationClipGroup } from "../src/clip-group.js";
 import { Group, resolveWorldTransforms } from "@fourjs/scene";
+import { isFourError } from "@fourjs/core";
 import {
   Vector3,
+  Quaternion,
   constructionCount,
   resetConstructionCount,
 } from "@fourjs/math";
@@ -14,8 +16,14 @@ import {
   type TrackSampleSink,
 } from "../src/clip.js";
 import { AnimationTrack, type AnimationTrackLike } from "../src/track.js";
-import { AnimationClipGroup } from "../src/clip-group.js";
-import { numberAdapter, vector3Adapter } from "../src/values.js";
+import { optimizeClip } from "../src/optimize-clip.js";
+import {
+  numberAdapter,
+  vector3Adapter,
+  colorAdapter,
+  discreteAdapter,
+  quaternionAdapter,
+} from "../src/values.js";
 
 /** Asserts that `run` throws the §89 error every malformed clip reports. */
 function expectInvalid(run: () => unknown): Error {
@@ -488,6 +496,107 @@ describe("AnimationClip.subclip", () => {
   });
 });
 
+describe("optimized clip playback", () => {
+  it("removes only redundant keys and preserves source playback and events", () => {
+    const tracks = (["linear", "step"] as const).map(
+      (interpolation) =>
+        new AnimationTrack({
+          path: "position",
+          adapter: vector3Adapter,
+          interpolation,
+          times: [0, 1, 2, 3, 4, 5],
+          values: [0, 1, 1, 1, 2, 2].map((x) => new Vector3(x, x, 0)),
+        }),
+    );
+    const clip = new AnimationClip({
+      name: "hold",
+      tracks,
+      duration: 7,
+      events: [{ name: "middle", time: 2 }],
+    });
+    const result = optimizeClip(clip);
+    expect(result.tracks.map((t) => t.times)).toEqual([
+      [0, 1, 3, 4, 5],
+      [0, 1, 4, 5],
+    ]);
+    expect(result.duration).toBe(7);
+    expect(result.events).toEqual(clip.events);
+    expect(tracks[0].keyframeCount).toBe(6);
+    for (let t = -1; t < 8; t += 0.125)
+      result.tracks.forEach((track, i) =>
+        expect(track.sample(t, new Vector3())).toEqual(
+          tracks[i].sample(t, new Vector3()),
+        ),
+      );
+  });
+  it("retains cubic interpolation, custom samples and short tracks", () => {
+    const basic = scalarTrack("x", 1);
+    const cubic = new AnimationTrack({
+      path: "x",
+      adapter: numberAdapter,
+      times: [0, 1, 2],
+      values: [1, 1, 1],
+      interpolation: "cubic",
+    });
+    const source = new AnimationClip({ name: "mixed", tracks: [basic, cubic] });
+    const sampled = subclip(source, 0, 1, "trimmed").tracks[0];
+    const clip = new AnimationClip({
+      name: "combined",
+      tracks: [basic, cubic, sampled],
+    });
+    optimizeClip(clip).tracks.forEach((track, i) =>
+      expect(track).toBe(clip.tracks[i]),
+    );
+  });
+});
+
+it("optimizes color components and discrete identity while preserving nonunit rotation keys", () => {
+  const payload = { id: 1 };
+  const times = [0, 1, 2, 3];
+  const discrete = new AnimationTrack({
+    path: "tag",
+    adapter: discreteAdapter,
+    times,
+    values: [payload, payload, { id: 1 }, null],
+  });
+  const color = new AnimationTrack({
+    path: "color",
+    adapter: colorAdapter,
+    times,
+    values: [
+      [1, 0, 0, 1],
+      [1, 0, 0, 1],
+      [1, 0, 0, 1],
+      [1, 1, 0, 1],
+    ],
+  });
+  const nonunit = new AnimationTrack({
+    path: "rotation",
+    adapter: quaternionAdapter,
+    times,
+    values: times.map(() => new Quaternion(0, 0, 0, 2)),
+  });
+  const unchanged = new AnimationTrack({
+    path: "x",
+    adapter: numberAdapter,
+    times,
+    values: [0, 1, 2, 3],
+  });
+  const result = optimizeClip(
+    new AnimationClip({
+      name: "authored",
+      tracks: [discrete, color, nonunit, unchanged],
+    }),
+  );
+  expect(result.tracks.map((track) => track.times)).toEqual([
+    [0, 2, 3],
+    [0, 2, 3],
+    times,
+    times,
+  ]);
+  expect(result.tracks[0].sample(2, undefined)).toBe(discrete.values[2]);
+  expect(result.tracks[3]).toBe(unchanged);
+});
 describe("shared animation clip sampling", () => {
   it("evaluates each channel once per pose and writes existing transforms in place", () => {
     const track = new AnimationTrack({

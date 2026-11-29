@@ -28,4 +28,6 @@ Use `makeAdditiveClip(source, referenceTime, referenceClip)` to apply authored m
 
 `AnimationClipGroup(clip, ...targets)` resolves a clip against multiple objects. Call `group.sample(localTime)` to evaluate each track once for all members. Targets can join and leave during playback.
 
+`optimizeClip(clip)` removes redundant keys from held values and constant linear spans. It retains endpoints, event times, cubic tangents and custom samplers.
+
 `subclip(clip, start, end, name)` extracts an interval in seconds for independent playback, including event markers at both boundaries. A cut between keys preserves the source interpolation, including cubic motion and authored Hermite tangents.
