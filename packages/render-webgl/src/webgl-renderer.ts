@@ -3395,6 +3395,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               item.worldMatrix,
               shadowActive && item.receiveShadow,
               view,
+              !!record.tangentBuffer,
             );
           } else {
             if (activeKind !== "unlit") {

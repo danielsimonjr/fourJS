@@ -504,7 +504,7 @@ void main() {
 
     if (normalLength > 0.0) {
       vec3 v = normalize(cameraPosition - vWorldPosition);
-      vec4 aniso=anisotropyFrame(n,vTangent,dpdx,dpdy,dFdx(vUv.xy),dFdy(vUv.xy),directionSample,anisotropyFactors);
+      vec4 aniso=anisotropyFrame(n,abs(anisotropyFactors.w)>1.5?vTangent:vec4(0.0),dpdx,dpdy,dFdx(vUv.xy),dFdy(vUv.xy),directionSample,anisotropyFactors);
       vec4 film=vec4(0.0);
       vec3 indirectF0=f0;
       float filmWeight=filmFactors.x*filmMaps.x;
@@ -1177,13 +1177,18 @@ export class StandardProgram implements Disposable {
 
   /** Configures refraction by the dielectric layer in world space. */
   #sheenActive = false;
-  setAnisotropy(strength = 0, rotation = 0, flipY = false): void {
+  setAnisotropy(
+    strength = 0,
+    rotation = 0,
+    flipY = false,
+    hasTangent = false,
+  ): void {
     if (!strength && !this.#anisotropyActive) return;
     this.#anisotropyActive = strength > 0;
     colorScratch[0] = strength;
     colorScratch[1] = Math.cos(rotation);
     colorScratch[2] = Math.sin(rotation);
-    colorScratch[3] = flipY ? -1 : 1;
+    colorScratch[3] = (flipY ? -1 : 1) * (hasTangent ? 2 : 1);
     this.#gl.uniform4fv(this.#anisotropyLocation, colorScratch);
   }
   setFilm(weight = 0, ior = 1.3, range?: readonly [number, number]): void {
@@ -1259,6 +1264,7 @@ export class StandardProgram implements Disposable {
     model: Matrix4,
     receivesShadow: boolean,
     view: Parameters<TransmissionCapture["texture"]>[0],
+    hasTangent: boolean,
   ): void {
     const opacity = material.opacity ?? 1;
     const capture = this.capture;
@@ -1322,6 +1328,7 @@ export class StandardProgram implements Disposable {
       material.anisotropy,
       material.anisotropyRotation,
       material.anisotropyMapFlipY,
+      hasTangent,
     );
     program.setFilm?.(
       material.iridescence,

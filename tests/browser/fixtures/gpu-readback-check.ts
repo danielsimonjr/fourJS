@@ -132,6 +132,7 @@ export function registerGpuReadbackTest(): void {
       info.project.name === "webgpu" ? "webgpu" : "webgl",
     );
     expect(result.horizontal[0]).toBeGreaterThan(result.vertical[0] + 10);
+    expect(result.environmentAlong).not.toEqual(result.environmentAcross);
     expect(result.mappedIsotropic).toEqual(result.bare);
     expect(result.positiveHanded[0]).toBeGreaterThan(
       result.negativeHanded[0] + 10,

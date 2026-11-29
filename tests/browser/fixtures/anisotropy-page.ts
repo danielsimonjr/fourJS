@@ -1,6 +1,11 @@
 import { planeGeometry } from "@fourjs/geometry";
 import { StandardMaterial } from "@fourjs/materials";
-import { Mesh, RenderTarget, Texture } from "@fourjs/render";
+import {
+  Mesh,
+  RenderTarget,
+  Texture,
+  setEnvironmentLight,
+} from "@fourjs/render";
 import { registerStandardPipeline, WebglRenderer } from "@fourjs/render-webgl";
 import { WebgpuRenderer } from "@fourjs/render-webgpu";
 import {
@@ -47,6 +52,37 @@ export async function probeAnisotropy(backend: "webgl" | "webgpu") {
     height: 1,
     filter: "nearest",
     data: Uint8Array.of(255, 128, 255, 255, 128, 255, 255, 255),
+  });
+  const environment = new Texture({
+    width: 1,
+    height: 1,
+    dimension: "cube",
+    data: Uint8Array.of(
+      255,
+      10,
+      10,
+      255,
+      10,
+      255,
+      10,
+      255,
+      10,
+      10,
+      255,
+      255,
+      230,
+      200,
+      10,
+      255,
+      10,
+      255,
+      255,
+      255,
+      255,
+      10,
+      255,
+      255,
+    ),
   });
   const zeroStrength = new Texture({
     width: 1,
@@ -97,6 +133,15 @@ export async function probeAnisotropy(backend: "webgl" | "webgpu") {
     const negativeHanded = await read();
     material.anisotropyRotation = -Math.PI / 4;
     const convertedRotation = await read();
+    scene.remove(lamp);
+    setEnvironmentLight(scene, environment);
+    for (let i = 0; i < geometry.normals!.length; i += 3)
+      geometry.normals!.set([Math.SQRT1_2, 0, Math.SQRT1_2], i);
+    geometry.markDirty();
+    material.anisotropyRotation = 0;
+    const environmentAlong = await read();
+    material.anisotropyRotation = Math.PI / 2;
+    const environmentAcross = await read();
 
     return {
       bare,
@@ -110,6 +155,8 @@ export async function probeAnisotropy(backend: "webgl" | "webgpu") {
       positiveHanded,
       negativeHanded,
       convertedRotation,
+      environmentAlong,
+      environmentAcross,
     };
   } finally {
     for (const resource of [
@@ -117,6 +164,7 @@ export async function probeAnisotropy(backend: "webgl" | "webgpu") {
       material,
       directions,
       zeroStrength,
+      environment,
       target,
       renderer,
     ])
