@@ -57,7 +57,7 @@
  * | --- | --- |
  * | Tone mapping | Output transform with exposure, Reinhard or ACES fitted, and sRGB encoding. |
  * | Color grading | Exposure, contrast and saturation. |
- * | Bloom | No built-in bright-pass, blur or composite. |
+ * | Bloom | Threshold extraction, separable Gaussian blur and additive composition are available through `createBloomPasses` with caller-owned scratch targets. |
  * | Anti-aliasing | Single-pass FXAA on WebGL 2 and WebGPU. SMAA and multisampled target resolve remain open. |
  * | Depth of field | Depth-texture targets are available. A depth-of-field filter remains open. |
  * | Motion blur | No velocity-buffer blur pass. |
