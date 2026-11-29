@@ -164,6 +164,7 @@ import {
 
 const UV_TRANSFORM_EXTENSION = "KHR_texture_transform";
 const LIGHTS_EXTENSION = "KHR_lights_punctual";
+const SHEEN_EXTENSION = "KHR_materials_sheen";
 const SPECULAR_EXTENSION = "KHR_materials_specular";
 const UNLIT_EXTENSION = "KHR_materials_unlit";
 const TRANSMISSION_EXTENSION = "KHR_materials_transmission";
@@ -309,6 +310,8 @@ export type GltfTextureSlot =
   | "normalTexture"
   | "occlusionTexture"
   | "specularTexture"
+  | "sheenColorTexture"
+  | "sheenRoughnessTexture"
   | "specularColorTexture"
   | "transmissionTexture"
   | "clearcoatTexture"
@@ -340,6 +343,10 @@ export interface GltfMaterialRecord {
   readonly ior?: number;
   /** Weight and linear tint from KHR_materials_specular. */
   readonly specularIntensity?: number;
+  readonly sheenColor?: readonly [number, number, number];
+  readonly sheenRoughness?: number;
+  readonly sheenColorTexture?: number | null;
+  readonly sheenRoughnessTexture?: number | null;
   readonly specularColor?: readonly [number, number, number];
   /** Dielectric reflection weight uses alpha, and its color texture uses sRGB components. */
   readonly specularTexture?: number | null;
@@ -2085,6 +2092,7 @@ async function parseGltf(
         !(
           entry === UV_TRANSFORM_EXTENSION ||
           entry === LIGHTS_EXTENSION ||
+          entry === SHEEN_EXTENSION ||
           entry === SPECULAR_EXTENSION ||
           entry === UNLIT_EXTENSION ||
           entry === TRANSMISSION_EXTENSION ||
@@ -2128,6 +2136,7 @@ async function parseGltf(
     const ignoredExtensions = asArray(used, url, "extensionsUsed").filter(
       (name) =>
         name !== LIGHTS_EXTENSION &&
+        name !== SHEEN_EXTENSION &&
         name !== SPECULAR_EXTENSION &&
         name !== UNLIT_EXTENSION &&
         name !== TRANSMISSION_EXTENSION &&
@@ -2571,6 +2580,10 @@ async function parseGltf(
       specularColor: readonly [number, number, number] | undefined;
     let specularTexture: number | null = null,
       specularColorTexture: number | null = null;
+    let sheenColor: readonly [number, number, number] | undefined;
+    let sheenRoughness = 0;
+    let sheenColorTexture: number | null = null,
+      sheenRoughnessTexture: number | null = null;
     let transmission: number | undefined;
     let transmissionTexture: number | null = null;
     let clearcoat: number | undefined, clearcoatRoughness: number | undefined;
@@ -2583,6 +2596,47 @@ async function parseGltf(
         url,
         where + ".extensions",
       );
+      if (extensions[SHEEN_EXTENSION] !== undefined) {
+        const at = where + ".extensions." + SHEEN_EXTENSION;
+        const ext = asObject(extensions[SHEEN_EXTENSION], url, at);
+        const rgb = optionalTuple(
+          ext,
+          "sheenColorFactor",
+          3,
+          [0, 0, 0],
+          url,
+          at,
+        );
+        sheenRoughness = optionalNumber(
+          ext,
+          "sheenRoughnessFactor",
+          0,
+          url,
+          at,
+        );
+        if ([...rgb, sheenRoughness].some((v) => v < 0 || v > 1))
+          refuse(url, at, "Sheen factors must be in [0,1].");
+        sheenColor = [rgb[0], rgb[1], rgb[2]];
+        for (const key of [
+          "sheenColorTexture",
+          "sheenRoughnessTexture",
+        ] as const) {
+          if (ext[key] === undefined) continue;
+          const index = textureInfo(
+            ext[key],
+            at + "." + key,
+            key,
+            coordinates,
+            transforms,
+          );
+          referenceTexture(
+            index,
+            key === "sheenColorTexture" ? "srgb" : "linear",
+          );
+          if (key === "sheenColorTexture") sheenColorTexture = index;
+          else sheenRoughnessTexture = index;
+        }
+      }
       if (extensions[SPECULAR_EXTENSION] !== undefined) {
         const at = where + ".extensions." + SPECULAR_EXTENSION;
         const spec = asObject(extensions[SPECULAR_EXTENSION], url, at);
@@ -2789,6 +2843,17 @@ async function parseGltf(
             specularColorTexture: usable(
               "specularColorTexture",
               specularColorTexture,
+            ),
+          }),
+      ...(sheenColor === undefined
+        ? {}
+        : {
+            sheenColor,
+            sheenRoughness,
+            sheenColorTexture: usable("sheenColorTexture", sheenColorTexture),
+            sheenRoughnessTexture: usable(
+              "sheenRoughnessTexture",
+              sheenRoughnessTexture,
             ),
           }),
       ...(transmission === undefined
@@ -3037,6 +3102,18 @@ async function parseGltf(
         emissiveTexture: drop("emissiveTexture", material.emissiveTexture),
         normalTexture: drop("normalTexture", material.normalTexture),
         occlusionTexture: drop("occlusionTexture", material.occlusionTexture),
+        ...(material.sheenColor === undefined
+          ? {}
+          : {
+              sheenColorTexture: drop(
+                "sheenColorTexture",
+                material.sheenColorTexture ?? null,
+              ),
+              sheenRoughnessTexture: drop(
+                "sheenRoughnessTexture",
+                material.sheenRoughnessTexture ?? null,
+              ),
+            }),
         ...(material.transmission === undefined
           ? {}
           : {

@@ -20,6 +20,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 - Standard materials transmit opaque scene color on WebGL and WebGPU. Index of refraction, substrate tint, surface roughness and optical thickness affect the transmitted image. glTF import and GLB export preserve `KHR_materials_transmission` factors, red-channel textures and independent UV transforms.
 
+### 2026-11-29 — fabric sheen
+
+- Render Khronos glTF sheen factors and texture maps in WebGL and WebGPU and preserve them through GLB export.
+
 ### 2026-11-29 — dielectric specular materials
 
 - WebGL and WebGPU shade standard materials with independent dielectric reflection strength, tint and texture bindings. glTF import and textured GLB export preserve `KHR_materials_specular` factors, textures and UV transforms.

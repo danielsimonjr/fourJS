@@ -138,6 +138,8 @@ function readSurface(
     roughness: standard?.roughness ?? 1,
     emissive: standard?.emissive ?? [0, 0, 0],
     ior: standard?.ior ?? 1.5,
+    sheenColor: standard?.sheenColor,
+    sheenRoughness: standard?.sheenRoughness,
     transmission: standard?.transmission,
     clearcoat: standard?.clearcoat,
     clearcoatRoughness: standard?.clearcoatRoughness,

@@ -1,4 +1,9 @@
 import {
+  trackWebXRAnchors,
+  type WebXRAnchor,
+  type WebXRAnchorOptions,
+} from "./webxr-anchors.js";
+import {
   trackWebXRHits,
   type WebXRHitTestOptions,
   type WebXRHitTest,
@@ -58,6 +63,8 @@ export interface WebXRPresentation {
   readonly referenceSpace: object;
   readonly views: readonly Viewport[];
   readonly active: boolean;
+  /** Creates an anchor from an environmental hit or a frame-local rigid pose. */
+  createAnchor(options: WebXRAnchorOptions): Promise<WebXRAnchor>;
   /** Request persistent or transient environmental hits from the active session. */
   requestHitTest(options?: WebXRHitTestOptions): Promise<WebXRHitTest>;
   readonly controllers: ReadonlyMap<WebXRInputSource, WebXRController>;
@@ -109,6 +116,7 @@ export async function startWebXRPresentation<Layer extends WebXRLayer>(
   let active = true;
   let scheduled: number | null = null;
   let ending: Promise<void> | undefined;
+  let anchors: ReturnType<typeof trackWebXRAnchors> | undefined;
   let hits: ReturnType<typeof trackWebXRHits> | undefined;
   let inputs: ReturnType<typeof trackWebXRInputs> | undefined;
   const views: Viewport[] = [];
@@ -123,7 +131,11 @@ export async function startWebXRPresentation<Layer extends WebXRLayer>(
     scheduled = null;
     views.length = 0;
     try {
-      hits?.end();
+      try {
+        anchors?.end();
+      } finally {
+        hits?.end();
+      }
     } finally {
       inputs?.end();
     }
@@ -165,6 +177,12 @@ export async function startWebXRPresentation<Layer extends WebXRLayer>(
     if (!active) throw new Error("XR session ended during presentation setup.");
     const hitTests = trackWebXRHits(session, referenceSpace);
     hits = hitTests;
+    const trackedAnchors = trackWebXRAnchors(
+      session,
+      referenceSpace,
+      hitTests.find,
+    );
+    anchors = trackedAnchors;
     inputs = trackWebXRInputs(session, referenceSpace, options.onInput);
     inputs.start();
     if (!active) throw new Error("XR session ended during input setup.");
@@ -179,6 +197,7 @@ export async function startWebXRPresentation<Layer extends WebXRLayer>(
       scheduled = null;
       if (!active) return;
       try {
+        anchors?.update(xrFrame);
         hits?.update(xrFrame);
         inputs?.update(xrFrame);
         const pose = xrFrame.getViewerPose(referenceSpace);
@@ -246,6 +265,7 @@ export async function startWebXRPresentation<Layer extends WebXRLayer>(
       referenceSpace,
       controllers: inputs.controllers,
       requestHitTest: (options) => hitTests.request(options),
+      createAnchor: (options) => trackedAnchors.create(options),
       views,
       get active() {
         return active;

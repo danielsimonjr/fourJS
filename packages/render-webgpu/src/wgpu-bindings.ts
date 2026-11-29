@@ -246,6 +246,8 @@ export function createSurfaceBindGroupLayout(
   return device.createBindGroupLayout({
     label: "fourJS:surface",
     entries: [
+      tex(19),
+      tex(20),
       tex(15),
       tex(16),
       tex(SURFACE_MR_BINDING),
@@ -261,6 +263,8 @@ export function createSurfaceBindGroupLayout(
       tex(SURFACE_SPECULAR_COLOR_BINDING),
       ...[0, 1, 2].map((i) => tex(SURFACE_COAT_BINDING + i)),
       ...[
+        21,
+        22,
         17,
         18,
         SURFACE_SPECULAR_INTENSITY_SAMPLER,
