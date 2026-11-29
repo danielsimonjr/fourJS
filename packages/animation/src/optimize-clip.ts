@@ -53,7 +53,8 @@ function optimizeTrack(track: AnimationTrackLike): AnimationTrackLike {
     (track.interpolation !== "step" && track.interpolation !== "linear")
   )
     return track;
-  const { adapter, values, times, path, interpolation } = track;
+  const { adapter, values, times, path, interpolation }: AnimationTrackLike =
+    track;
   const stepped =
     interpolation === "step" ||
     adapter === booleanAdapter ||
