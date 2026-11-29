@@ -196,8 +196,8 @@
  * 54.31 kB and the minimal 2D example measured 72.61 kB.
  *
  * With transformed alpha masks (#172 and #173), soft-body measured 54.48 kB
- * versus 54.32 kB on the #153 merge tree. The 55.3 kB ceiling includes 1.5%
- * headroom rounded up to 0.1 kB. The other eight examples remain within budget.
+ * versus 54.32 kB on the #153 merge tree. The other eight examples remain
+ * within their previous budgets.
  *
  * **2026-11-29, camera-relative cube backgrounds (#171).** Building main
  * 4d53a00 and the integrated branch with the same frozen Bun toolchain
