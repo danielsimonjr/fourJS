@@ -183,6 +183,23 @@ describe("parseColor — the CSS subset (§60a: strings denote sRGB)", () => {
     }
   });
 
+  it("converts HSL to encoded RGB, preserving alpha and wrapping hue", () => {
+    const out: ColorRGBA = [9, 9, 9, 9];
+    expect(parseColor("HsLa(-240deg,100%,50%,.25)", out)).toBe(out);
+    expect(out).toEqual([0, 1, 0, 0.25]);
+    expect(parseColor("hsl(600 100% 50% / 25%)")).toEqual([0, 0, 1, 0.25]);
+    expect(parseColorRGB("hsl(0 0% 50%)")).toEqual([0.5, 0.5, 0.5]);
+    expect(parseColorRGB("hsl(30, 100%, 50%)")).toEqual([1, 0.5, 0]);
+  });
+
+  it("resolves extended CSS names, aliases and case variants", () => {
+    expect(parseColor("REBECCAPURPLE")).toEqual(parseColor("#663399"));
+    expect(parseColorRGB("aliceblue")).toEqual(parseColorRGB("#f0f8ff"));
+    expect(parseColorRGB("darkslategrey")).toEqual(
+      parseColorRGB("darkslategray"),
+    );
+  });
+
   it("fills a caller's out array and returns it", () => {
     const out: ColorRGBA = [9, 9, 9, 9];
     expect(parseColor("#000000", out)).toBe(out);
@@ -201,7 +218,12 @@ describe("parseColor — the CSS subset (§60a: strings denote sRGB)", () => {
       "#fffff",
       "#gggggg",
       "#1234567",
-      "hsl(0, 100%, 50%)",
+      "hsl(0, 100, 50%)",
+      "hsl(0 100% / 50%)",
+      "hsl(0 100% 50% 1)",
+      "hsl(0%, 100%, 50%)",
+      "hsl(x, 100%, 50%)",
+      "hsla(0, 50%, 50%, x)",
       "rgb(255, 0)",
       "rgb(1, 2, 3, 4, 5)",
       "rgb(255, , 0)",
@@ -210,7 +232,9 @@ describe("parseColor — the CSS subset (§60a: strings denote sRGB)", () => {
       "rgb(1, 2, 3%%)",
       "rgba(1, 2, 3, x)",
       "currentColor",
-      "rebeccapurple",
+      "unknowncolor",
+      "__proto__",
+      "constructor",
       "",
     ]) {
       expect(() => parseColor(bad)).toThrow(TypeError);
@@ -238,6 +262,6 @@ describe("parseColorRGB — the light/emissive form (§68, §59)", () => {
   });
 
   it("refuses what parseColor refuses", () => {
-    expect(() => parseColorRGB("hsl(0 0% 0%)")).toThrow(TypeError);
+    expect(() => parseColorRGB("color(display-p3 1 1 1)")).toThrow(TypeError);
   });
 });

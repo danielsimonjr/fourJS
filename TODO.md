@@ -6,6 +6,8 @@ changes in `CHANGELOG.md`.
 
 ## Three.js parity
 
+- Native vector operations, 2D bounds and 3D line segments have reference comparisons against Three.js r187.
+
 - Vector scalar multiplication and division, plus Vector2/Vector3 scaled addition and squared distance, have differential tests against three@0.187.0. Other math, rendering, asset and add-on APIs remain open.
 
 ## 2026-09-12 — §96 image decoder memory

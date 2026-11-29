@@ -8,6 +8,11 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-11-29 — vector operations and spatial queries
+
+- Added vector component access, interpolation, clamping, rounding, spherical and cylindrical conversions, matrix transforms, and array and buffer attribute transfers.
+- Added Box2 bounds and Line3 segment queries to the public math package.
+
 ### 2026-11-29 — vector arithmetic
 
 - Added Three.js scalar multiplication and division names to Vector2, Vector3 and Vector4. Vector2 and Vector3 also expose scaled addition and squared distance under their Three.js names.

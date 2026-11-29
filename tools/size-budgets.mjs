@@ -137,21 +137,33 @@
  * backend pulls only core/math/render's list builder, so it is the smallest
  * rendering example by design; first-2d-scene's 150 kB gate is untouched.
  *
- * **2026-11-29 (#152, Three.js r187 vector operations):** production-build A/B
- * with Bun 1.4.2 and Vite 8.3.8 on #150 (`9942186`) and #152 (`55f0182`).
- * Vector arithmetic, coordinate conversion, and buffer access now live on the
- * existing vector prototypes, so examples that instantiate them retain these
- * methods. Box2 and Line3 remain tree-shakable independent exports.
+ * **2026-11-29, native math and geometry (#151).** Clean worktrees at
+ * 0829d49 and the PR head used the same frozen Bun 1.4.2 install, Vite 8.3.8
+ * example builds and size-limit gzip measurement. Matrix and quaternion
+ * instance methods travel with the classes used by all five examples. Entries
+ * that parse CSS colors also retain HSL and the 148 named colors. A plain
+ * object for named colors avoids allocating 148 entry pairs during startup.
+ * The last two columns preserve each example's prior absolute margin, rounded
+ * up to 0.1 kB. The minimal 2D example measured 69.29 kB against §86's 150 kB.
  *
- * | Example | #150 gzip | #152 gzip | Prior limit | New limit |
- * |---------|-----------|-----------|-------------|-----------|
- * | first-3d-scene | 49.19 kB | 50.84 kB | 50.7 kB | 51.7 kB |
- * | canvas-backend | 15.06 kB | 16.06 kB | 15.5 kB | 16.3 kB |
+ * | Example | Base (kB) | PR (kB) | Prior limit (kB) | New limit (kB) |
+ * | ------- | --------: | ------: | ---------------: | -------------: |
+ * | first-3d-scene | 49.15 | 52.93 | 50.7 | 54.5 |
+ * | particles-demo | 51.16 | 53.31 | 52.7 | 54.9 |
+ * | ui-demo | 59.20 | 61.41 | 60.7 | 63.0 |
+ * | canvas-backend | 15.02 | 16.73 | 15.5 | 17.3 |
+ * | soft-body | 47.90 | 51.77 | 49.5 | 53.4 |
  *
- * Sharing the vector mutation paths reduced these two bundles by 134 B and
- * 44 B, respectively, and brought particles-demo back under its 52.7 kB
- * ceiling. The two updated limits allow 1.5–1.7% headroom. The §86 minimal
- * 2D example measured 68.79 kB against its original 150 kB ceiling.
+ * **2026-11-29, vector operations, bounds and segments (#152).** With the
+ * frozen Bun 1.4.2 dependencies and Vite 8.3.8, the canvas example measured
+ * 16.73 kB gzip on #151 and 17.59 kB with the added vector operations. The
+ * example imports Vector3 directly, so it retains the extended prototype.
+ * Box2 and Line3 remain independently tree-shakable. The canvas limit moves
+ * from 17.3 to 17.9 kB, allowing 1.8% headroom. Sharing vector mutation
+ * paths reduced the first-3D example by 134 bytes in the isolated vector
+ * change. The combined first-3D, particles, UI and soft-body examples measure
+ * 54.33, 54.66, 62.52 and 52.69 kB. The minimal 2D example measures
+ * 70.76 kB against the §86 150 kB ceiling.
  */
 
 export const SIZE_BUDGETS_DOC = "tools/size-budgets.mjs";
