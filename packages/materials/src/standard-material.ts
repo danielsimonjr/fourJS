@@ -188,6 +188,8 @@ export interface StandardMaterialOptions extends MaterialOptions {
 
   /** Multiply base RGBA by the geometry colour stream when present. Defaults to false. */
   vertexColors?: boolean;
+  /** Render base texture × vertex color × base color without lighting or emission. */
+  unlit?: boolean;
 
   /** Linear tangent-space normal texture (WebGL); defaults to null. */
   normalMap?: MaterialTexture | null;
@@ -400,6 +402,7 @@ export class StandardMaterial extends Material {
 
   #occlusionMap: MaterialTexture | null;
   #vertexColors: boolean;
+  #unlit: boolean;
   #alphaCutoff: number | null;
   #normalScale: number;
   #occlusionStrength: number;
@@ -441,6 +444,7 @@ export class StandardMaterial extends Material {
     this.#metalRoughnessMap = options.metalRoughnessMap ?? null;
     this.#emissiveMap = options.emissiveMap ?? null;
     this.#vertexColors = options.vertexColors ?? false;
+    this.#unlit = options.unlit ?? false;
     this.#alphaCutoff = checkedAlphaCutoff(options.alphaCutoff ?? null);
     this.#normalMap = options.normalMap ?? null;
     this.#occlusionMap = options.occlusionMap ?? null;
@@ -573,6 +577,15 @@ export class StandardMaterial extends Material {
 
   set occlusionMap(value: MaterialTexture | null) {
     this.#occlusionMap = value;
+    this.markDirty();
+  }
+
+  /** Whether the surface uses only its base RGBA and coverage. */
+  get unlit(): boolean {
+    return this.#unlit;
+  }
+  set unlit(value: boolean) {
+    this.#unlit = value;
     this.markDirty();
   }
 
