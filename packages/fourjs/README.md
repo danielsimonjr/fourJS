@@ -70,3 +70,8 @@ With material export enabled, the GLB embeds PNG images for base colour, emissio
 glTF node `extras` are available at `node.metadata["gltfExtras"]` on each
 instantiated node. Edit this value or set it on a native node to include
 application-defined JSON in a GLB export. Each instance owns its metadata.
+
+`instantiateAmf(asset)` creates a named group for each print object and a
+shaded mesh for each volume. It computes missing vertex normals and preserves
+per-corner color and opacity. Call the returned instance's `dispose()` to detach
+its scene and release its meshes, geometry and materials.
