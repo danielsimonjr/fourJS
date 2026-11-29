@@ -133,6 +133,16 @@ export function registerGpuReadbackTest(): void {
       backend,
     );
     expect(result.zero).toEqual(result.bare);
+    expect(result.zeroThickness).toEqual(result.bare);
+    expect(result.blendedThin).toEqual(result.thin);
+    expect(result.combined).toEqual(result.thin);
+    for (const [actual, expected] of [
+      [result.thin, [57, 38, 17]],
+      [result.thick, [61, 18, 49]],
+    ])
+      actual.forEach((channel, i) =>
+        expect(Math.abs(channel - expected[i])).toBeLessThanOrEqual(2),
+      );
     expect(result.mappedThin).toEqual(result.thin);
     expect(result.mappedThick).toEqual(result.thick);
     expect(result.thin).not.toEqual(result.thick);

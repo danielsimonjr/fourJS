@@ -81,12 +81,39 @@ export async function probeIridescence(backend: "webgl" | "webgpu") {
     const mappedThick = await read();
     material.setTextureTransform("iridescenceThicknessMap", { texCoord: 1 });
     const mappedThin = await read();
+    material.transparent = true;
+    material.depthWrite = false;
+    const blendedThin = await read();
+    material.transparent = false;
+    material.depthWrite = true;
+    material.transmission = 0.8;
+    material.transmissionMap = packed;
+    material.thickness = 1;
+    material.thicknessMap = packed;
+    // The zero transmission texel preserves the direct result in a four-map optical field.
+    const combined = await read();
+    material.transmission = 0;
+    material.iridescenceThicknessRange = [0, 0];
+    const zeroThickness = await read();
+    material.iridescenceThicknessRange = [100, 400];
     scene.remove(lamp);
     setEnvironmentLight(scene, environment);
     const lit = await read();
     material.iridescence = 0;
     const neutral = await read();
-    return { bare, thin, thick, zero, mappedThin, mappedThick, lit, neutral };
+    return {
+      bare,
+      thin,
+      thick,
+      zero,
+      blendedThin,
+      combined,
+      zeroThickness,
+      mappedThin,
+      mappedThick,
+      lit,
+      neutral,
+    };
   } finally {
     environment.dispose();
     packed.dispose();
