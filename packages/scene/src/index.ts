@@ -115,3 +115,5 @@ export {
   resolveWorldTransform,
   resolveWorldTransforms,
 } from "./world-transforms.js";
+
+export { StereoCamera, type StereoCameraOptions } from "./stereo-camera.js";

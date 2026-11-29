@@ -116,7 +116,12 @@
  */
 
 import { FourError } from "@fourjs/core";
-import { Matrix4, Vector3, type DepthRange } from "@fourjs/math";
+import {
+  Matrix4,
+  Vector3,
+  rayBoxParameter,
+  type DepthRange,
+} from "@fourjs/math";
 import {
   isLODVisible,
   resolveWorldTransform,
@@ -131,7 +136,7 @@ import {
  */
 const DEFAULT_DEPTH_RANGE: DepthRange = "negative-one-to-one";
 
-/** {@link intersectBox}'s "no intersection" sentinel; every hit has `t >= 0`. */
+/** {@link rayBoxParameter}'s "no intersection" sentinel; every hit has `t >= 0`. */
 const MISS = -1;
 
 /** Combined `cameraWorld · inverseProjection`, rebuilt by every ray. */
@@ -211,70 +216,6 @@ function passesBroadPhase(
   const crz = wx * dy - wy * dx;
   const distSq = (crx * crx + cry * cry + crz * crz) / dd;
   return !(distSq > r * r * (1 + 1e-9) + 1e-300);
-}
-
-/**
- * Slab test of the ray `origin + t · direction` against the axis-aligned box
- * `[min, max]`, returning the smallest `t >= 0` inside the box, or
- * {@link MISS}.
- *
- * The comparisons are written as `t1 > tMin ? t1 : tMin` rather than
- * `Math.max(tMin, t1)` on purpose: a direction component of exactly zero makes
- * `(min - origin) * Infinity` evaluate to `NaN` when the origin sits precisely
- * on that slab's plane, and every `NaN` comparison is false, so the ternary
- * form *ignores* the degenerate slab instead of poisoning the interval the way
- * `Math.max` would. An axis-parallel ray therefore behaves as it should:
- * unconstrained by the slab it runs inside, rejected by the slab it runs
- * outside.
- *
- * `tMin` starts at 0, so a box the ray only meets behind its origin is a miss
- * and a ray starting *inside* a box hits it at distance 0 — picking never
- * selects what is behind the near plane, and a camera inside an object is
- * touching it.
- */
-function intersectBox(
-  origin: Vector3,
-  direction: Vector3,
-  min: Vector3,
-  max: Vector3,
-): number {
-  let tMin = 0;
-  let tMax = Infinity;
-
-  const inverseX = 1 / direction.x;
-  let near = (min.x - origin.x) * inverseX;
-  let far = (max.x - origin.x) * inverseX;
-  if (near > far) {
-    const swap = near;
-    near = far;
-    far = swap;
-  }
-  tMin = near > tMin ? near : tMin;
-  tMax = far < tMax ? far : tMax;
-
-  const inverseY = 1 / direction.y;
-  near = (min.y - origin.y) * inverseY;
-  far = (max.y - origin.y) * inverseY;
-  if (near > far) {
-    const swap = near;
-    near = far;
-    far = swap;
-  }
-  tMin = near > tMin ? near : tMin;
-  tMax = far < tMax ? far : tMax;
-
-  const inverseZ = 1 / direction.z;
-  near = (min.z - origin.z) * inverseZ;
-  far = (max.z - origin.z) * inverseZ;
-  if (near > far) {
-    const swap = near;
-    near = far;
-    far = swap;
-  }
-  tMin = near > tMin ? near : tMin;
-  tMax = far < tMax ? far : tMax;
-
-  return tMax >= tMin ? tMin : MISS;
 }
 
 /**
@@ -452,7 +393,7 @@ export interface PickableAlphaMask {
  * winding rule, and a 2D shape must pick from either side of its plane). A
  * triangle the ray runs exactly parallel to is skipped, as is any triangle
  * whose arithmetic degenerates to `NaN` — the same fail-toward-miss
- * discipline the internal box test (`intersectBox`) documents.
+ * discipline used by {@link rayBoxParameter}.
  *
  * ## Validation (§85), once per record
  *
@@ -614,7 +555,7 @@ function assertAlphaMask(mask: PickableAlphaMask, node: Node): void {
  * Whether the box hit at parameter `t` lands on a present texel of `mask`
  * (§71's `"pixel"` strategy; see {@link PickableAlphaMask} for the sampling
  * contract). Reads the module's local-ray scratch, so it must run while that
- * still describes this candidate — immediately after {@link intersectBox}.
+ * still describes this candidate — immediately after {@link rayBoxParameter}.
  */
 function passesAlphaMask(
   mask: PickableAlphaMask,
@@ -715,13 +656,13 @@ function assertTriangles(triangles: PickableTriangles, node: Node): void {
  *
  * The `u`/`v`/`t` guards are written in the **accepting** direction
  * (`!(u >= 0 && …)`) so a `NaN` produced by degenerate data fails toward a
- * miss — {@link intersectBox}'s discipline. An exactly-parallel ray makes
+ * miss — {@link rayBoxParameter}'s discipline. An exactly-parallel ray makes
  * `det === 0` and skips the triangle; a merely near-parallel one survives the
  * division and is discarded by the barycentric bounds, since `1 / det` blows
  * `u` and `v` far outside `[0, 1]`.
  *
  * Reads the module's local-ray scratch, so it must run while that still
- * describes this candidate — immediately after {@link intersectBox}, exactly
+ * describes this candidate — immediately after {@link rayBoxParameter}, exactly
  * as {@link passesAlphaMask} must.
  */
 function intersectTriangles(triangles: PickableTriangles): number {
@@ -921,7 +862,7 @@ export function pick(
 
       // `t` is a world-space distance despite being solved in local space —
       // the local direction is deliberately left unnormalized.
-      let t = intersectBox(localOrigin, localDirection, min, max);
+      let t = rayBoxParameter(localOrigin, localDirection, min, max);
       if (t === MISS) {
         continue;
       }

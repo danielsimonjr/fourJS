@@ -14,6 +14,7 @@ On the §7b out-parameter policy, as shipped: instance methods mutate in place a
 - **`Rectangle2`** — an axis-aligned 2D rectangle (`isEmpty`, `containsPoint`, `equalsApprox`).
 - **`Frustum` (§87)** — the six clip planes of a view-projection matrix, with `setFromViewProjection` (both `DepthRange` conventions) and a conservative `intersectsSphere`. The one culling primitive; the world bounds it tests come from `@fourjs/render`.
 - **Color (§60a)** — the shared tuple types `ColorRGB` / `ColorRGBA` used by materials, animation, and particles, the sRGB transfer functions (`srgbToLinear`, `linearToSrgb`, and their `RGB` / `RGBA` in-place forms), and `parseColor` / `parseColorRGB`. Every conversion takes a required `out` tuple, is aliasing-safe, and allocates nothing; nothing clamps (odd extension, so out-of-gamut values survive).
+- **`Ray`** queries boxes, spheres, planes, triangles, points and segments with caller-owned output vectors. Affine transforms preserve the direction magnitude. The parameter returned by `distanceToPlane` is a Euclidean distance when the direction is unit length. Surface intersections return the exit point when starting inside a sphere or box. Picking uses `rayBoxParameter` to report zero for a box already occupied by the origin.
 - **Allocation counter** — `constructionCount` / `resetConstructionCount`, the test hook that keeps hot paths allocation-free. `noteConstruction` is internal: the constructors call it, and it is deliberately **not** exported from the barrel, so a consumer cannot move the gauge.
 
 ## Determinism (§33)

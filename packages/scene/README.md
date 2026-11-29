@@ -24,3 +24,6 @@ Workspace name `@fourjs/scene`; publishes as `@danielsimonjr/fourjs-scene`.
 ### Diffuse light probes
 
 Add a `LightProbe` to a scene to illuminate matte surfaces with a world-space radiance field. Write linear RGB values into the nine vectors of `probe.sh.coefficients` in real spherical harmonics order from L00 to L22. Visible probes on the active layers add together, each weighted by its `intensity`. Lit and standard materials receive the cosine-convolved diffuse term on WebGL 2 and WebGPU. Probe position and rotation do not affect the authored world-space coefficients.
+### Desktop stereo views
+
+Pass the full display's perspective camera to `StereoCamera.update(source)` after moving it. Render `rig.left` and `rig.right` into the left and right halves of the display. The rig defaults to 0.064 units of eye separation and a convergence distance of 10 units. Points on that plane have equal eye-relative image positions. Set `aspect: 1` when each eye viewport has the source camera's full aspect ratio.
