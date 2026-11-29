@@ -1,8 +1,11 @@
 name: Doc Gates
 
-# Runs the architecture-docs drift gate.
+# Runs two gates: the architecture-docs drift gate and the code-docs gate.
 # `repo-tools check` reads the documents in docs/Architecture. It re-derives each recorded
 # claim from the source. It exits non-zero when a claim no longer matches.
+#
+# `repo-tools docs check` reads the doc comments of every tracked source file. It fails on
+# a missing, empty, stale or unfinished doc comment, and on a file that does not parse.
 #
 # This workflow is separate from ci.yml on purpose. release.yml calls ci.yml, so a step in
 # ci.yml also gates every release. release.yml does not call this workflow.
@@ -38,3 +41,27 @@ jobs:
 
       - name: Check the architecture documents
         run: repo-tools check . --docs=docs/Architecture
+
+  code-docs:
+    name: Code docs gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: "22.22"
+
+      # The `docs` command needs repo-tools 2.8.0 or later. The architecture job above
+      # keeps its own pin, so the two gates can move on their own.
+      - name: Install repo-tools
+        run: npm install --global @danielsimonjr/repo-tools@2.8.0
+
+      # Reads every file that git tracks. It fails on a missing doc comment (M1), a doc
+      # comment with no summary (M2), a stale parameter (M3), a TODO stub (M4), a mixed
+      # doc dialect (M5) or a file that does not parse.
+      - name: Check the code doc comments
+        run: repo-tools docs check .

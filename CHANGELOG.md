@@ -8,6 +8,22 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-11-28 — code-docs gate: every exported symbol has a doc comment
+
+- `repo-tools docs check .` failed with 200 MUST issues and 2 unparsed files. It exits 0 now (2299 of
+  2336 exported symbols documented; 0 MUST issues). The docs describe the contract and the reason, in
+  Simplified Technical English. The tool does not gate the 8569 SHOULD issues.
+- Misplaced doc comments moved to the symbol they describe: `EventEmitter`, `JsonValue`,
+  `parseAssetManifest` (its `@returns` said "the same object", but the function returns a copy with no
+  prototype), `SurfaceKeyEvent`, `PhysicsSolverAdapter`, `AuthorityNode`, `WgpuParticleSimulation`
+  and `EffectRenderPass`. The doc above `isHemisphereLightSource` described `isPunctualLightSource`;
+  each function has its own doc now.
+- `packages/geometry/tests/svg-path.test.ts` and `packages/text/tests/text.test.ts` held a raw NUL byte
+  in a string. Git treated both files as binary (no text diff) and the parser refused them. Each byte is
+  now the escape `\u0000`; the string value is the same.
+- New job `code-docs` in `.github/workflows/doc-gates.yml` runs `repo-tools docs check .` (repo-tools
+  2.8.0) on every pull request and every push to `main`, so the count cannot rise again.
+
 ### 2026-11-17 — rapier 0.21.0 and three example size limits (#132)
 
 - `@dimforge/rapier2d-compat` and `@dimforge/rapier3d-compat` 0.20.0 -> 0.21.0. `docs/COMPATIBILITY.md`
