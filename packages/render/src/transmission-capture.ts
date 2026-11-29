@@ -87,6 +87,7 @@ export class TransmissionCapture {
     for (const item of items)
       if (
         item.kind === "standard" &&
+        !item.clip?.maskPass &&
         !item.material.unlit &&
         ((item.material.transmission > 0 &&
           item.material.thickness > 0 &&
@@ -118,7 +119,10 @@ export class TransmissionCapture {
       }
     if (!needsColor && volumes.size === 0) return false;
     const opaque = needsColor
-      ? items.filter((item) => !item.transparent && !isTransmissive(item))
+      ? items.filter(
+          (item) =>
+            item.clip?.maskPass || (!item.transparent && !isTransmissive(item)),
+        )
       : [];
     const live = new Set<string>();
     try {
