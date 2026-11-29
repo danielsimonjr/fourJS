@@ -153,6 +153,7 @@ export function registerGpuReadbackTest(): void {
     expect(r.morphHalf).toBeGreaterThan(r.morphTurned);
     expect(r.morphHalf).toBeLessThan(r.morphRest);
     expect(r.morphMoved).toBe(0);
+    expect([r.morphHit, r.movedHit]).toEqual([true, false]);
     expect(Math.abs(r.authored - r.derivative)).toBeLessThanOrEqual(2);
     expect(r.authored).toBeGreaterThan(r.turned + 10);
     expect(r.mirrored).toBeGreaterThan(r.flipped + 15);

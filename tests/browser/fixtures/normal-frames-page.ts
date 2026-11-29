@@ -1,8 +1,15 @@
 import { planeGeometry } from "@fourjs/geometry";
 import { StandardMaterial } from "@fourjs/materials";
 import { Mesh, RenderTarget, Texture } from "@fourjs/render";
-import { registerStandardPipeline, WebglRenderer } from "@fourjs/render-webgl";
-import { WebgpuRenderer } from "@fourjs/render-webgpu";
+import {
+  registerPickingPipeline as registerGlPicking,
+  registerStandardPipeline,
+  WebglRenderer,
+} from "@fourjs/render-webgl";
+import {
+  registerPickingPipeline as registerGpuPicking,
+  WebgpuRenderer,
+} from "@fourjs/render-webgpu";
 import {
   Scene,
   MorphWeights,
@@ -15,6 +22,8 @@ import {
 /** Measures signed normal-map axes under an oblique light on both material layers. */
 export async function probeNormalFrames(backend: "webgl" | "webgpu") {
   registerStandardPipeline();
+  registerGlPicking();
+  registerGpuPicking();
   const renderer =
     backend === "webgpu" ? new WebgpuRenderer() : new WebglRenderer();
   const canvas = document.createElement("canvas");
@@ -57,6 +66,14 @@ export async function probeNormalFrames(backend: "webgl" | "webgpu") {
     height: 1,
     data: Uint8Array.of(128, 172, 247, 255),
   });
+  const picking = renderer.createPickingService();
+  const pick = async () => {
+    picking.update(scene, view);
+    return (
+      (await picking.pick({ viewport: view, ndcX: 0, ndcY: 0 })).nodeId ===
+      mesh.id
+    );
+  };
   const read = async () => {
     renderer.render(scene, [view], undefined, target);
     const bytes = new Uint8Array(await renderer.readPixels(target));
@@ -115,9 +132,13 @@ export async function probeNormalFrames(backend: "webgl" | "webgpu") {
     const morphHalf = (await read())[0];
     mesh.morphTargetWeights![0] = 1;
     const morphTurned = (await read())[0];
+    const morphHit = await pick();
     mesh.morphTargetWeights![1] = 1;
     const morphMoved = (await read())[0];
+    const movedHit = await pick();
     return {
+      morphHit,
+      movedHit,
       morphRest,
       morphHalf,
       morphTurned,
@@ -133,6 +154,7 @@ export async function probeNormalFrames(backend: "webgl" | "webgpu") {
       coatAuthored,
     };
   } finally {
+    picking.dispose();
     for (const resource of [
       mesh,
       plusX,
