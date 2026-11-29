@@ -48,7 +48,6 @@ import {
   getCubeBackground,
   getSceneFog,
   packViewFog,
-  getEnvironmentLight,
   buildViewRenderList,
   MAX_SHADOWED_PUNCTUAL_LIGHTS,
   MAX_SHADOW_CASCADES,
@@ -147,7 +146,6 @@ import {
   type ShadowCasterPipeline,
 } from "./gl-shadow-registry.js";
 import {
-  ENVIRONMENT_TEXTURE_UNIT,
   resolveStandardPipelineFactory,
   type StandardPipeline,
   type StandardMaterialBindings,
@@ -805,11 +803,12 @@ function applyMaterialState(
   material: ItemMaterial | undefined,
   alwaysBlend: boolean,
   clip: ItemClip | null = null,
+  opticalField = false,
 ): void {
   applyBlendState(
     gl,
     state,
-    alwaysBlend || material?.transparent === true,
+    !opticalField && (alwaysBlend || material?.transparent === true),
     material?.blendMode ?? "normal",
   );
   if (clip !== null && clip.maskPass) {
@@ -820,7 +819,7 @@ function applyMaterialState(
       gl,
       state,
       material?.depthTest !== false,
-      material?.depthWrite !== false,
+      opticalField || material?.depthWrite !== false,
       material?.colorWrite !== false,
     );
   }
@@ -922,8 +921,9 @@ function resolveTexture(
   textures: TextureCache,
   renderTargets: RenderTargetCache,
   activeTarget: RenderTargetArgument | null,
-  texture: CacheableTexture,
+  texture: CacheableTexture | null,
 ): GlTexture | null {
+  if (texture === null) return null;
   if (!isRenderTargetTexture(texture)) {
     return textures.acquire(texture)?.texture ?? null;
   }
@@ -2075,12 +2075,11 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     // per item to its draw loop and not a single GL call — the same
     // byte-identity contract A-1's counters make.
     const batching = this.batching;
+    const capture = (this.#transmission ??=
+      resolveStandardPipelineFactory()?.createTransmissionCapture?.());
+    const collected = capture?.renderingItems;
     const gpuTimer =
-      !this.#transmission?.renderingItems &&
-      this.#gpuTimer !== null &&
-      this.#gpuTimer.armed
-        ? this.#gpuTimer
-        : null;
+      !collected && this.#gpuTimer?.armed ? this.#gpuTimer : null;
     gpuTimer?.begin(gl);
     // Whether a texture is bound to unit 0 — the sprite path binds one, and
     // since R-19 so does an unlit or lit draw whose material carries a `map`,
@@ -2145,7 +2144,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
 
     try {
       const items =
-        this.#transmission?.renderingItems ??
+        collected ??
         (interpolation === undefined
           ? buildRenderList(root, renderList)
           : buildInterpolatedRenderList(
@@ -2154,9 +2153,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               interpolation.alpha,
               renderList,
             ));
-      this.#transmission ??=
-        resolveStandardPipelineFactory()?.createTransmissionCapture?.();
-      this.#transmission?.prepare(
+      capture?.prepare(
         items,
         views,
         surfaceWidth,
@@ -2327,7 +2324,6 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
 
       const fog = getSceneFog(root);
       const background = getCubeBackground(root);
-      const environment = getEnvironmentLight(root);
       for (const view of views) {
         // §60's per-view stamp (RFC 0001): one increment per view, so each
         // node program uploads its view state once per view however many
@@ -2616,10 +2612,12 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
                 }
               }
               const map = mapOf(item.material);
-              const texture =
-                map === null
-                  ? null
-                  : resolveTexture(textures, renderTargets, activeTarget, map);
+              const texture = resolveTexture(
+                textures,
+                renderTargets,
+                activeTarget,
+                map,
+              );
               if (texture !== null) {
                 if (!mapUnitActive) {
                   gl.activeTexture(GL.TEXTURE0 + MAP_TEXTURE_UNIT);
@@ -2695,10 +2693,12 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
                 }
               }
               const map = mapOf(item.material);
-              const texture =
-                map === null
-                  ? null
-                  : resolveTexture(textures, renderTargets, activeTarget, map);
+              const texture = resolveTexture(
+                textures,
+                renderTargets,
+                activeTarget,
+                map,
+              );
               if (texture !== null) {
                 if (!mapUnitActive) {
                   gl.activeTexture(GL.TEXTURE0 + MAP_TEXTURE_UNIT);
@@ -2766,15 +2766,12 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
             let texturesResolved = true;
             for (let unit = 0; unit < samplers.length; unit += 1) {
               const bound = nodeMaterial.getTexture(samplers[unit]);
-              const handle =
-                bound === null
-                  ? null
-                  : resolveTexture(
-                      textures,
-                      renderTargets,
-                      activeTarget,
-                      bound,
-                    );
+              const handle = resolveTexture(
+                textures,
+                renderTargets,
+                activeTarget,
+                bound,
+              );
               if (handle === null) {
                 texturesResolved = false;
                 break;
@@ -3037,10 +3034,12 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
                 }
               }
               const map = mapOf(item.material);
-              const texture =
-                map === null
-                  ? null
-                  : resolveTexture(textures, renderTargets, activeTarget, map);
+              const texture = resolveTexture(
+                textures,
+                renderTargets,
+                activeTarget,
+                map,
+              );
               if (texture !== null) {
                 if (!mapUnitActive) {
                   gl.activeTexture(GL.TEXTURE0 + MAP_TEXTURE_UNIT);
@@ -3108,15 +3107,12 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
                 }
               }
               const litMap = mapOf(item.material);
-              const litTexture =
-                litMap === null
-                  ? null
-                  : resolveTexture(
-                      textures,
-                      renderTargets,
-                      activeTarget,
-                      litMap,
-                    );
+              const litTexture = resolveTexture(
+                textures,
+                renderTargets,
+                activeTarget,
+                litMap,
+              );
               if (litTexture !== null) {
                 if (!mapUnitActive) {
                   gl.activeTexture(GL.TEXTURE0 + MAP_TEXTURE_UNIT);
@@ -3273,10 +3269,12 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
             // A material with no map — every material authored before R-19 —
             // acquires nothing, binds nothing, and uploads nothing.
             const litMap = mapOf(item.material);
-            const litTexture =
-              litMap === null
-                ? null
-                : resolveTexture(textures, renderTargets, activeTarget, litMap);
+            const litTexture = resolveTexture(
+              textures,
+              renderTargets,
+              activeTarget,
+              litMap,
+            );
             if (litTexture !== null) {
               if (!mapUnitActive) {
                 gl.activeTexture(GL.TEXTURE0 + MAP_TEXTURE_UNIT);
@@ -3328,6 +3326,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               item.material,
               false,
               item.clip ?? null,
+              capture?.opticalPass,
             );
             if (
               instStandard === null
@@ -3338,57 +3337,31 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               // upload holds for every standard draw into this view even when
               // other pipelines run in between.
               standardProgram.setViewProjection(viewProjection);
-              let environmentIntensity = 0;
-              if (environment !== undefined) {
-                gl.activeTexture(GL.TEXTURE0 + ENVIRONMENT_TEXTURE_UNIT);
+              if (
+                baseStandard.applyViewLighting(
+                  standardProgram,
+                  sceneLights,
+                  camera.transform.worldMatrix,
+                  root,
+                  textures,
+                )
+              )
                 mapUnitActive = false;
-                const cube = textures.acquireResource(environment.texture);
-                if (cube !== null) {
-                  gl.bindTexture(GL.TEXTURE_CUBE_MAP, cube.texture);
-                  environmentIntensity = environment.intensity;
-                }
-              }
-              standardProgram.setEnvironment(
-                environmentIntensity,
-                environment?.texture.radianceMips?.length,
-              );
-              standardProgram.setAmbientLight(sceneLights.ambientColor);
-              standardProgram.setHemisphereLight(sceneLights);
-              standardProgram.setDirectionalLight(
-                sceneLights.direction,
-                sceneLights.directionalColor,
-              );
-              standardProgram.setPunctualLights(sceneLights);
-              // §69 (R-18), exactly as the lit branch above: nothing at all for
-              // a frame in which no light casts.
-              standardProgram.setShadow(sceneLights);
-              // The eye, read straight out of the camera's world matrix
-              // translation column — `updateViewMatrix()` above resolved that
-              // matrix, so this needs no second resolve and allocates nothing.
-              const cameraElements = camera.transform.worldMatrix.elements;
-              standardProgram.setCameraPosition(
-                cameraElements[12],
-                cameraElements[13],
-                cameraElements[14],
-              );
               if (instStandard === null) standardViewUploaded = true;
               else instStandardViewUploaded = true;
             }
-            const standardMap = mapOf(item.material);
+            const standardMap = baseStandard.baseMap(item.material);
             if (standardMap !== null && !mapUnitActive) {
               gl.activeTexture(GL.TEXTURE0 + MAP_TEXTURE_UNIT);
               mapUnitActive = true;
               boundMapTexture = null;
             }
-            const standardTexture =
-              standardMap === null
-                ? null
-                : resolveTexture(
-                    textures,
-                    renderTargets,
-                    activeTarget,
-                    standardMap,
-                  );
+            const standardTexture = resolveTexture(
+              textures,
+              renderTargets,
+              activeTarget,
+              standardMap,
+            );
             if (standardTexture !== null) {
               if (
                 boundMapTexture !== standardTexture ||
@@ -3405,11 +3378,11 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               item.material,
               standardTexture !== null,
               record.colorBuffer !== null,
-              opacityOf(item.material),
               bindSurfaceTexture,
               item.worldMatrix,
               shadowActive && item.receiveShadow,
-              this.#transmission?.texture(view),
+              view,
+              !!record.tangentBuffer,
             );
           } else {
             if (activeKind !== "unlit") {
@@ -3417,10 +3390,12 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               activeKind = "unlit";
             }
             const map = mapOf(item.material);
-            const texture =
-              map === null
-                ? null
-                : resolveTexture(textures, renderTargets, activeTarget, map);
+            const texture = resolveTexture(
+              textures,
+              renderTargets,
+              activeTarget,
+              map,
+            );
             if (texture !== null) {
               if (!mapUnitActive) {
                 gl.activeTexture(GL.TEXTURE0 + MAP_TEXTURE_UNIT);
@@ -3454,17 +3429,26 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
             program.setColor(item.material.color, opacityOf(item.material));
           }
 
+          const vertexArray =
+            record.tangentVertexArray && item.kind === "standard"
+              ? record.tangentVertexArray
+              : record.vertexArray;
           if (instRun !== null && batching?.drawInstanced !== undefined) {
             // R-22: the whole run in one instanced call; the state above was
             // set for its first item and holds for all of them.
-            batching.drawInstanced(gl as InstanceGlContext, record, instRun);
+            batching.drawInstanced(
+              gl as InstanceGlContext,
+              record,
+              instRun,
+              vertexArray,
+            );
             if (statistics !== null) {
               countDraw(statistics, record.mode, record.count, instRun.items);
             }
             index += instRun.items - 1;
             continue;
           }
-          gl.bindVertexArray(record.vertexArray);
+          gl.bindVertexArray(vertexArray);
           if (record.indexType === null) {
             gl.drawArrays(record.mode, 0, record.count);
           } else {
@@ -4185,7 +4169,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
       return null;
     }
     try {
-      const compiled = factory.create(gl);
+      const compiled = factory.create(gl, this.#transmission);
       this.#standardProgram = compiled;
       return compiled;
     } catch (error: unknown) {

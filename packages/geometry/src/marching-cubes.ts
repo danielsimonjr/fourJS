@@ -1,0 +1,184 @@
+import { BufferGeometry } from "./buffer-geometry.js";
+import { marchingCubesCases } from "./marching-cubes-cases.js";
+
+// Each axis-oriented edge is listed from lower to higher grid coordinate.
+const start = [0, 1, 3, 0, 4, 5, 7, 4, 0, 1, 2, 3];
+const end = [1, 2, 2, 3, 5, 6, 6, 7, 4, 5, 6, 7];
+const cx = [0, 1, 1, 0, 0, 1, 1, 0],
+  cy = [0, 0, 1, 1, 0, 0, 1, 1],
+  cz = [0, 0, 0, 0, 1, 1, 1, 1];
+
+/** A bounded cubic scalar field. Larger values denote the inside of a surface. */
+export class MarchingCubesField {
+  /** Packed samples, addressed by x + resolution * (y + resolution * z). */
+  readonly values: Float32Array;
+  /** Samples per axis, including the outer layer used for gradient evaluation. */
+  readonly resolution: number;
+  constructor(resolution: number) {
+    if (!Number.isSafeInteger(resolution) || resolution < 4 || resolution > 256)
+      throw new RangeError(
+        "Marching cubes resolution must be an integer from 4 through 256.",
+      );
+    this.resolution = resolution;
+    this.values = new Float32Array(resolution ** 3);
+  }
+
+  /** Removes all field contributions. Extracted geometry is independent. */
+  reset(): void {
+    this.values.fill(0);
+  }
+
+  /** Samples a function at native coordinates (2 × grid index / resolution − 1). */
+  sample(scalar: (x: number, y: number, z: number) => number): void {
+    const n = this.resolution,
+      sampled = new Float32Array(this.values.length);
+    let i = 0;
+    for (let z = 0; z < n; z++)
+      for (let y = 0; y < n; y++)
+        for (let x = 0; x < n; x++) {
+          const value = Math.fround(
+            scalar((2 * x) / n - 1, (2 * y) / n - 1, (2 * z) / n - 1),
+          );
+          if (!Number.isFinite(value))
+            throw new RangeError(
+              "Scalar samples must fit finite Float32 storage.",
+            );
+          sampled[i++] = value;
+        }
+    this.values.set(sampled);
+  }
+
+  /** Adds a reciprocal metaball in normalized [0,1] coordinates. Negative strength carves the field. */
+  addBall(
+    x: number,
+    y: number,
+    z: number,
+    strength: number,
+    subtract: number,
+  ): void {
+    if (![x, y, z, strength, subtract].every(Number.isFinite) || subtract <= 0)
+      throw new RangeError(
+        "Metaballs require finite coordinates and strength and a positive subtraction.",
+      );
+    const n = this.resolution,
+      magnitude = Math.abs(strength),
+      radius = n * Math.sqrt(magnitude / subtract);
+    const low = (v: number) => Math.max(1, Math.floor(v * n - radius));
+    const high = (v: number) => Math.min(n - 1, Math.floor(v * n + radius));
+    const x0 = low(x),
+      x1 = high(x),
+      y0 = low(y),
+      y1 = high(y),
+      z0 = low(z),
+      z1 = high(z);
+    const sign = Math.sign(strength);
+    const field = this.values;
+    function apply(commit: boolean) {
+      for (let k = z0; k < z1; k++)
+        for (let j = y0; j < y1; j++)
+          for (let i = x0; i < x1; i++) {
+            const dx = i / n - x,
+              dy = j / n - y,
+              dz = k / n - z;
+            const contribution =
+              magnitude / (0.000001 + dx * dx + dy * dy + dz * dz) - subtract;
+            if (contribution <= 0) continue;
+            const index = i + n * (j + n * k);
+            const value = Math.fround(field[index] + sign * contribution);
+            if (!Number.isFinite(value))
+              throw new RangeError(
+                "Metaball sum exceeds finite Float32 storage.",
+              );
+            if (commit) field[index] = value;
+          }
+    }
+    apply(false);
+    apply(true);
+  }
+
+  /** Extracts independent triangle geometry with outward unit gradient normals. The outer sample layer supplies central differences. */
+  extract(isolation = 80, maxTriangles = 100_000): BufferGeometry {
+    if (
+      !Number.isFinite(isolation) ||
+      !Number.isSafeInteger(maxTriangles) ||
+      maxTriangles < 0 ||
+      maxTriangles > 1_000_000
+    )
+      throw new RangeError(
+        "Invalid marching cubes isolation or triangle budget (0 through 1000000).",
+      );
+    const field = this.values,
+      n = this.resolution,
+      plane = n * n;
+    if (!field.every(Number.isFinite))
+      throw new RangeError("Marching cubes field contains a nonfinite sample.");
+    const corner = [0, 1, n + 1, n, plane, plane + 1, plane + n + 1, plane + n];
+    const strides = [1, n, plane];
+    function visit(
+      process: (
+        q: number,
+        x: number,
+        y: number,
+        z: number,
+        edges: readonly number[],
+      ) => void,
+    ) {
+      for (let z = 1; z < n - 2; z++)
+        for (let y = 1; y < n - 2; y++)
+          for (let x = 1; x < n - 2; x++) {
+            const q = x + n * y + plane * z;
+            let mask = 0;
+            for (let c = 0; c < 8; c++)
+              if (field[q + corner[c]] < isolation) mask |= 1 << c;
+            const edges = marchingCubesCases[mask];
+            if (edges.length) process(q, x, y, z, edges);
+          }
+    }
+    // Count first so the budget applies before allocating either output stream.
+    let count = 0;
+    visit((_q, _x, _y, _z, edges) => {
+      count += edges.length;
+      if (count > 3 * maxTriangles)
+        throw new RangeError("Marching cubes exceeds the triangle budget.");
+    });
+    const positions = new Float32Array(count * 3),
+      normals = new Float32Array(count * 3);
+    const vertex = new Float64Array(12 * 6);
+    let out = 0;
+    visit((q, x, y, z, edges) => {
+      let computed = 0;
+      for (const edge of edges) {
+        const offset = 6 * edge;
+        if (!(computed & (1 << edge))) {
+          computed |= 1 << edge;
+          const a = start[edge],
+            b = end[edge],
+            p = q + corner[a],
+            r = q + corner[b];
+          const t = (isolation - field[p]) / (field[r] - field[p]);
+          vertex[offset] = (2 * (x + cx[a] + t * (cx[b] - cx[a]))) / n - 1;
+          vertex[offset + 1] = (2 * (y + cy[a] + t * (cy[b] - cy[a]))) / n - 1;
+          vertex[offset + 2] = (2 * (z + cz[a] + t * (cz[b] - cz[a]))) / n - 1;
+          for (let j = 0; j < 3; j++) {
+            const step = strides[j];
+            const g0 = field[p - step] - field[p + step],
+              g1 = field[r - step] - field[r + step];
+            vertex[offset + 3 + j] = g0 + (g1 - g0) * t;
+          }
+          const length = Math.hypot(
+            vertex[offset + 3],
+            vertex[offset + 4],
+            vertex[offset + 5],
+          );
+          if (length) for (let j = 3; j < 6; j++) vertex[offset + j] /= length;
+        }
+        for (let j = 0; j < 3; j++) {
+          positions[out + j] = vertex[offset + j];
+          normals[out + j] = vertex[offset + 3 + j];
+        }
+        out += 3;
+      }
+    });
+    return new BufferGeometry({ positions, normals });
+  }
+}

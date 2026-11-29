@@ -1,3 +1,4 @@
+import { webXRDepthReader, type WebXRViewport } from "./webxr-depth.js";
 import {
   trackWebXRAnchors,
   type WebXRAnchor,
@@ -13,15 +14,11 @@ import {
   type WebXRControllerEvent,
   type WebXRController,
 } from "./webxr-input.js";
-import {
-  Camera,
-  resolveWorldTransforms,
-  type Node,
-  type Viewport,
-} from "@fourjs/scene";
+import { Camera, resolveWorldTransforms, type Node } from "@fourjs/scene";
 import type { WebglRenderer } from "@fourjs/render-webgl";
 
 import type {
+  WebXRDepthBinding,
   WebXRFrame,
   WebXRSession,
   WebXRLayer,
@@ -50,18 +47,22 @@ export interface WebXRPresentationOptions<
   createLayer?: (session: WebXRSession<Layer>, gl: object) => Layer;
   /** Receives source connection, disconnection and selection or squeeze actions. */
   onInput?: (event: WebXRControllerEvent) => void;
+  /** Enable frame-local depth when the session omits enabledFeatures. Set false to skip depth reads. */
+  depthSensing?: boolean;
+  /** An existing XRWebGLBinding associated with this session and context. */
+  depthBinding?: WebXRDepthBinding;
   /** Runs once per tracked XR frame before rendering all of its views. */
   onFrame?: (
     time: number,
     frame: WebXRFrame,
-    views: readonly Viewport[],
+    views: readonly WebXRViewport[],
   ) => void;
 }
 
 /** A running WebXR presentation. Native session end events also stop the render loop. */
 export interface WebXRPresentation {
   readonly referenceSpace: object;
-  readonly views: readonly Viewport[];
+  readonly views: readonly WebXRViewport[];
   readonly active: boolean;
   /** Creates an anchor from an environmental hit or a frame-local rigid pose. */
   createAnchor(options: WebXRAnchorOptions): Promise<WebXRAnchor>;
@@ -119,8 +120,9 @@ export async function startWebXRPresentation<Layer extends WebXRLayer>(
   let anchors: ReturnType<typeof trackWebXRAnchors> | undefined;
   let hits: ReturnType<typeof trackWebXRHits> | undefined;
   let inputs: ReturnType<typeof trackWebXRInputs> | undefined;
-  const views: Viewport[] = [];
-  const eyeViews: Viewport[] = [];
+  let frameDepth: ReturnType<typeof webXRDepthReader> | undefined;
+  const views: WebXRViewport[] = [];
+  const eyeViews: WebXRViewport[] = [];
 
   function detach(): void {
     if (!active) return;
@@ -130,6 +132,7 @@ export async function startWebXRPresentation<Layer extends WebXRLayer>(
     if (scheduled !== null) session.cancelAnimationFrame(scheduled);
     scheduled = null;
     views.length = 0;
+    frameDepth?.clear();
     try {
       try {
         anchors?.end();
@@ -186,6 +189,15 @@ export async function startWebXRPresentation<Layer extends WebXRLayer>(
     inputs = trackWebXRInputs(session, referenceSpace, options.onInput);
     inputs.start();
     if (!active) throw new Error("XR session ended during input setup.");
+    const depth = webXRDepthReader(
+      session,
+      gl,
+      options.depthSensing !== false &&
+        (session.enabledFeatures?.includes("depth-sensing") ??
+          options.depthSensing === true),
+      options.depthBinding,
+    );
+    frameDepth = depth;
     const surface = {
       framebuffer: {} as object,
       width: 0,
@@ -211,6 +223,8 @@ export async function startWebXRPresentation<Layer extends WebXRLayer>(
             if (!view) {
               view = {
                 id: `xr-${i}`,
+                eye: eye.eye,
+                depth: null,
                 camera: new EyeCamera(),
                 x: 0,
                 y: 0,
@@ -238,6 +252,8 @@ export async function startWebXRPresentation<Layer extends WebXRLayer>(
             view.y = rect.y;
             view.width = rect.width;
             view.height = rect.height;
+            view.eye = eye.eye;
+            view.depth = depth.read(xrFrame, eye);
             views.push(view);
           }
           options.onFrame?.(time, xrFrame, views);
@@ -258,6 +274,9 @@ export async function startWebXRPresentation<Layer extends WebXRLayer>(
       } catch (error) {
         void endAfterFailure();
         throw error;
+      } finally {
+        depth.clear();
+        for (const view of eyeViews) if (view) view.depth = null;
       }
     }
     scheduled = session.requestAnimationFrame(frame);

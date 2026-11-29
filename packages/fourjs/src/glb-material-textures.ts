@@ -35,6 +35,10 @@ const slots = [
   ["transmissionMap", "transmissionTexture"],
   ["sheenColorMap", "sheenColorTexture"],
   ["sheenRoughnessMap", "sheenRoughnessTexture"],
+  ["thicknessMap", "thicknessTexture"],
+  ["iridescenceMap", "iridescenceTexture"],
+  ["iridescenceThicknessMap", "iridescenceThicknessTexture"],
+  ["anisotropyMap", "anisotropyTexture"],
 ] as const;
 
 /** Converts F(T(F(uv))) into glTF offset, scale and rotation, where F flips V. */
@@ -60,6 +64,7 @@ function transform(rows: Float32Array | null, base: number) {
 /** Caches the image encodings needed by this export. glTF colour slots use sRGB. */
 export function materialTextureWriter() {
   const colorImages = new Map<MaterialTexture, Image>();
+  const directionImages = new Map<MaterialTexture, Image>();
   const dataImages = new Map<MaterialTexture, Image>();
   return (material: StandardMaterial | UnlitMaterial): Slots => {
     const standard = material.kind === "standard" ? material : undefined;
@@ -89,7 +94,13 @@ export function materialTextureWriter() {
         native === "emissiveMap" ||
         native === "sheenColorMap" ||
         native === "specularColorMap";
-      const cache = color ? colorImages : dataImages;
+      const flipDirection =
+        native === "anisotropyMap" && !standard?.anisotropyMapFlipY;
+      const cache = color
+        ? colorImages
+        : flipDirection
+          ? directionImages
+          : dataImages;
       let image = cache.get(texture);
       if (!image) {
         let pixels = data;
@@ -99,6 +110,10 @@ export function materialTextureWriter() {
             j % 4 === 3 ? byte : Math.round(255 * convert(byte / 255)),
           );
         }
+        if (flipDirection)
+          pixels = pixels.map((value, i) =>
+            i % 4 === 1 ? 255 - value : value,
+          );
         image = { width, height, data: pixels };
         cache.set(texture, image);
       }

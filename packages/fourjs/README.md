@@ -42,6 +42,27 @@ frame. Call `cancel()` to release a source early. Ending the session cancels
 all active sources and clears their results. Browser API behavior is covered
 by deterministic session fixtures. Physical AR surface detection is unverified.
 
+### Per-eye depth sensing
+
+When requesting the session, include the `"depth-sensing"` feature and the
+`depthSensing` usage and data-format preferences. During `onFrame`,
+`view.depth` describes depth for that eye. CPU depth's `sampleMeters(x, y)`
+accepts normalized **view** coordinates in [0, 1], applies the runtime's depth
+UV transform, and returns depth in meters. Zero represents an unavailable
+depth sample. Packed luminance-alpha, unsigned-short and float32 are supported.
+
+GPU depth exposes a borrowed WebGL texture, texture type, array image index,
+UV transform and raw-value-to-meters scale. Use `XRWebGLBinding` from the
+presentation's context, or supply an existing binding as `depthBinding`.
+Depth reads are enabled for a granted feature; pass `depthSensing: true`
+on older hosts that omit `enabledFeatures`, or `false` to skip them.
+Missing or paused depth yields `null`. Sample or bind depth within the current
+frame. The presentation releases its references when the callback and draw end.
+
+Deterministic XR fixtures cover all three CPU formats. A Chromium fixture
+samples synthetic per-eye R16UI layers in a real WebGL 2 shader. Physical
+sensor accuracy, latency and device-specific depth alignment remain unverified.
+
 ### Environmental anchors
 
 Request the WebXR `"anchors"` feature with your session. During `onFrame`,
@@ -138,6 +159,11 @@ glTF node `extras` are available at `node.metadata["gltfExtras"]` on each
 instantiated node. Edit this value or set it on a native node to include
 application-defined JSON in a GLB export. Each instance owns its metadata.
 
+`instantiateVox(asset)` reconstructs the selected MagicaVoxel scene with named
+groups, local transforms and shared, palette-colored native meshes. The
+returned instance owns its geometry and materials. Call `dispose()` to detach
+the scene and release its resources.
+
 `instantiateAmf(asset)` creates a named group for each print object and a
 shaded mesh for each volume. It computes missing vertex normals and preserves
 per-corner color and opacity. Call the returned instance's `dispose()` to detach
@@ -152,3 +178,5 @@ Add an `ArrowGuide` to a scene or parent node to mark a direction in its local c
 ## Inspecting joint poses
 
 Add a `SkeletonGuide` for a native skeleton to the scene, then call `guide.updatePose()` after sampling animation. Lines connect each joint to its nearest ancestor in the same rig, including across intermediate transform nodes. The guide can have its own transformed parent. Call `guide.dispose()` when removing it permanently.
+
+Call `instantiateTds(asset, resolveTexture)` to build a scene from a decoded 3D Studio file. The root applies the file's unit scale. The optional resolver supplies externally owned diffuse and specular textures. The instance owns its meshes, geometries and materials.

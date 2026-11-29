@@ -31,3 +31,5 @@ Use `makeAdditiveClip(source, referenceTime, referenceClip)` to apply authored m
 `optimizeClip(clip)` removes redundant keys from held values and constant linear spans. It retains endpoints, event times, cubic tangents and custom samplers.
 
 `subclip(clip, start, end, name)` extracts an interval in seconds for independent playback, including event markers at both boundaries. A cut between keys preserves the source interpolation, including cubic motion and authored Hermite tangents.
+
+`createMorphSequenceClip("walk", [2, 4, 7], { fps: 12 })` crossfades between target indices. Play it on a native `MorphWeights` component or set `weightPath` to an indexed property of another mixer target. Set `loop: false` to hold the final target. `createNamedMorphClips(names, options)` groups numbered pose names such as `walk001` and `walk002` into separate playable clips.

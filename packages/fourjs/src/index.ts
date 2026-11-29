@@ -144,6 +144,7 @@ export { ComputePass } from "./compute-pass.js";
 // §78's sharing rule. Never referenced by `Application`; tree-shakes when
 // unused.
 export type { GltfInstance } from "./gltf.js";
+export { instantiateVox, type VoxInstance } from "./vox.js";
 export { instantiateAmf, type AmfInstance } from "./amf.js";
 export { instantiateGltf } from "./gltf.js";
 export {
@@ -197,9 +198,23 @@ export type {
   WebXRHitResult,
   WebXRHitRayOptions,
 } from "./webxr-types.js";
+export type {
+  WebXRDepthFormat,
+  WebXRDepthBinding,
+  WebXRRuntimeCpuDepth,
+  WebXRRuntimeGpuDepth,
+  WebXRDepthInformation,
+} from "./webxr-types.js";
+export type { WebXRDepth, WebXRViewport } from "./webxr-depth.js";
 export type { WebXRAnchor, WebXRAnchorOptions } from "./webxr-anchors.js";
 export type { WebXRNativeAnchor } from "./webxr-types.js";
 export { startWebXRPresentation } from "./webxr.js";
 
 export { SkeletonGuide } from "./skeleton-guide.js";
 export { instantiateBvh, type BvhInstance } from "./bvh.js";
+
+export {
+  instantiateTds,
+  type TdsInstance,
+  type TdsTextureResolver,
+} from "./tds.js";
