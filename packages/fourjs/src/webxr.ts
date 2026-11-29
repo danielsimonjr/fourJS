@@ -1,4 +1,9 @@
 import {
+  trackWebXRHits,
+  type WebXRHitTestOptions,
+  type WebXRHitTest,
+} from "./webxr-hits.js";
+import {
   trackWebXRInputs,
   type WebXRControllerEvent,
   type WebXRController,
@@ -53,6 +58,8 @@ export interface WebXRPresentation {
   readonly referenceSpace: object;
   readonly views: readonly Viewport[];
   readonly active: boolean;
+  /** Request persistent or transient environmental hits from the active session. */
+  requestHitTest(options?: WebXRHitTestOptions): Promise<WebXRHitTest>;
   readonly controllers: ReadonlyMap<WebXRInputSource, WebXRController>;
   end(): Promise<void>;
 }
@@ -102,6 +109,7 @@ export async function startWebXRPresentation<Layer extends WebXRLayer>(
   let active = true;
   let scheduled: number | null = null;
   let ending: Promise<void> | undefined;
+  let hits: ReturnType<typeof trackWebXRHits> | undefined;
   let inputs: ReturnType<typeof trackWebXRInputs> | undefined;
   const views: Viewport[] = [];
   const eyeViews: Viewport[] = [];
@@ -114,7 +122,11 @@ export async function startWebXRPresentation<Layer extends WebXRLayer>(
     if (scheduled !== null) session.cancelAnimationFrame(scheduled);
     scheduled = null;
     views.length = 0;
-    inputs?.end();
+    try {
+      hits?.end();
+    } finally {
+      inputs?.end();
+    }
   }
 
   function end(): Promise<void> {
@@ -151,6 +163,8 @@ export async function startWebXRPresentation<Layer extends WebXRLayer>(
     const layer = (options.createLayer ?? createBaseLayer)(session, gl);
     await session.updateRenderState({ baseLayer: layer });
     if (!active) throw new Error("XR session ended during presentation setup.");
+    const hitTests = trackWebXRHits(session, referenceSpace);
+    hits = hitTests;
     inputs = trackWebXRInputs(session, referenceSpace, options.onInput);
     inputs.start();
     if (!active) throw new Error("XR session ended during input setup.");
@@ -165,6 +179,7 @@ export async function startWebXRPresentation<Layer extends WebXRLayer>(
       scheduled = null;
       if (!active) return;
       try {
+        hits?.update(xrFrame);
         inputs?.update(xrFrame);
         const pose = xrFrame.getViewerPose(referenceSpace);
         views.length = 0;
@@ -230,6 +245,7 @@ export async function startWebXRPresentation<Layer extends WebXRLayer>(
     return {
       referenceSpace,
       controllers: inputs.controllers,
+      requestHitTest: (options) => hitTests.request(options),
       views,
       get active() {
         return active;

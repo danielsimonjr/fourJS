@@ -241,6 +241,186 @@ it("preserves the original failure when session shutdown also fails", async () =
   expect(h.session.listeners.size).toBe(0);
 });
 
+it("queries WebXR environmental and transient surfaces in the presentation reference space", async () => {
+  const h = await harness(),
+    viewer = {},
+    offsetRay = {},
+    first = { cancel: vi.fn() },
+    second = { cancel: vi.fn() };
+  const source = {
+    targetRaySpace: {},
+    handedness: "none",
+    targetRayMode: "screen",
+    profiles: ["touch"],
+  };
+  const session = Object.assign(h.session, {
+    requestHitTestSource: vi.fn(() => Promise.resolve(first)),
+    requestHitTestSourceForTransientInput: vi.fn(() => Promise.resolve(second)),
+  });
+  const p = await startWebXRPresentation({
+    ...h,
+    session,
+    referenceSpace: h.session.space,
+    createLayer: () => h.layer,
+  });
+  h.session.requestReferenceSpace.mockResolvedValue(viewer);
+  const permanent = await p.requestHitTest({
+      offsetRay,
+      entityTypes: ["plane"],
+    }),
+    transient = await p.requestHitTest({
+      profile: "generic-touchscreen",
+      entityTypes: ["point", "mesh"],
+    });
+  expect(session.requestReferenceSpace).toHaveBeenCalledWith("viewer");
+  expect(session.requestHitTestSource).toHaveBeenCalledWith({
+    space: viewer,
+    offsetRay,
+    entityTypes: ["plane"],
+  });
+  expect(session.requestHitTestSourceForTransientInput).toHaveBeenCalledWith({
+    profile: "generic-touchscreen",
+    entityTypes: ["point", "mesh"],
+  });
+  let available = true,
+    x = 2;
+  const matrix = new Matrix4().makeRotationY(Math.PI / 2);
+  const hit = {
+    getPose: (space: object) => {
+      expect(space).toBe(h.session.space);
+      matrix.elements[12] = x;
+      return { transform: { matrix: new Float32Array(matrix.elements) } };
+    },
+  };
+  const frame: WebXRFrame = {
+    getViewerPose: () => ({ views: [h.left] }),
+    getHitTestResults: (handle) => {
+      expect(handle).toBe(first);
+      return available ? [{ getPose: () => null }, hit] : [];
+    },
+    getHitTestResultsForTransientInput: (handle) => {
+      expect(handle).toBe(second);
+      return available ? [{ inputSource: source, results: [hit, hit] }] : [];
+    },
+  };
+  const tick = () => {
+    const [id, fn] = [...session.callbacks][0];
+    session.callbacks.delete(id);
+    fn(12, frame);
+  };
+  tick();
+  expect(permanent.results).toHaveLength(1);
+  const record = permanent.results[0];
+  expect(record.inputSource).toBeNull();
+  expect(record.matrix.elements[12]).toBe(2);
+  expect(record.matrix.elements[8]).toBeCloseTo(1);
+  expect(transient.results.map((r) => r.inputSource)).toEqual([source, source]);
+  const retained = record.matrix.clone();
+  available = false;
+  tick();
+  expect(permanent.results).toHaveLength(0);
+  expect(transient.results).toHaveLength(0);
+  available = true;
+  x = 4;
+  tick();
+  expect(permanent.results[0]).toBe(record);
+  expect(record.matrix.elements[12]).toBe(4);
+  expect(retained.elements[12]).toBe(2);
+  permanent.cancel();
+  permanent.cancel();
+  tick();
+  expect(permanent.active).toBe(false);
+  expect(permanent.results).toHaveLength(0);
+  expect(first.cancel).toHaveBeenCalledOnce();
+  await h.session.end();
+  expect(transient.active).toBe(false);
+  expect(second.cancel).toHaveBeenCalledOnce();
+  await expect(p.requestHitTest()).rejects.toThrow("ended");
+  h.renderer.dispose();
+});
+
+it("cancels a native hit source delivered after presentation shutdown and reports unsupported sessions", async () => {
+  const h = await harness();
+  const session = h.session as WebXRSession;
+  const p = await startWebXRPresentation({
+    ...h,
+    session,
+    createLayer: () => h.layer,
+  });
+  await expect(p.requestHitTest()).rejects.toThrow(
+    "does not provide hit testing",
+  );
+  await expect(p.requestHitTest({ profile: "touch" })).rejects.toThrow(
+    "transient",
+  );
+  const handle = { cancel: vi.fn() };
+  let resolve!: (value: typeof handle) => void;
+  session.requestHitTestSource = (options) => {
+    expect(options.space).toBe(h.session.space);
+    return new Promise((r) => {
+      resolve = r;
+    });
+  };
+  const request = p.requestHitTest({ space: h.session.space });
+  await p.end();
+  resolve(handle);
+  await expect(request).rejects.toThrow("ended");
+  expect(handle.cancel).toHaveBeenCalledOnce();
+});
+
+it("retries a failed viewer-space acquisition and propagates native hit-test feature refusal", async () => {
+  const h = await harness();
+  const session = Object.assign(h.session, {
+    requestHitTestSource: vi.fn(() => Promise.resolve({ cancel: vi.fn() })),
+  });
+  const p = await startWebXRPresentation({
+    ...h,
+    session,
+    referenceSpace: h.session.space,
+    createLayer: () => h.layer,
+  });
+  session.requestReferenceSpace.mockRejectedValueOnce(
+    new Error("viewer unavailable"),
+  );
+  await expect(p.requestHitTest()).rejects.toThrow("viewer unavailable");
+  session.requestHitTestSource.mockRejectedValueOnce(
+    new Error("hit-test not granted"),
+  );
+  await expect(p.requestHitTest()).rejects.toThrow("not granted");
+  const req = await p.requestHitTest();
+  expect(session.requestReferenceSpace).toHaveBeenCalledTimes(2);
+  expect(req.active).toBe(true);
+  await p.end();
+});
+
+it("releases remaining hit sources and ends the XR session if a native cancel throws", async () => {
+  const h = await harness();
+  const failed = {
+      cancel: () => {
+        throw new Error("already gone");
+      },
+    },
+    healthy = { cancel: vi.fn() };
+  const session = Object.assign(h.session, {
+    requestHitTestSource: vi
+      .fn()
+      .mockResolvedValueOnce(failed)
+      .mockResolvedValueOnce(healthy),
+  });
+  const p = await startWebXRPresentation({
+    ...h,
+    session,
+    createLayer: () => h.layer,
+  });
+  const first = await p.requestHitTest({ space: session.space }),
+    second = await p.requestHitTest({ space: session.space });
+  await expect(p.end()).rejects.toThrow("cancel all");
+  expect(first.active).toBe(false);
+  expect(second.active).toBe(false);
+  expect(healthy.cancel).toHaveBeenCalledOnce();
+  expect(session.end).toHaveBeenCalledOnce();
+});
+
 it("tracks XR inputs independently and picks from the action frame, including after losing and regaining tracking", async () => {
   const h = await harness();
   const source = {
