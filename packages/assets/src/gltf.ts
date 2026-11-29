@@ -77,8 +77,7 @@
  * **Ignored with a record** (content whose absence cannot corrupt the
  * picture; each is pushed into {@link GltfAsset.ignored} and §85-warned
  * once): `extensionsUsed`-only extensions, unrecognized vertex
- * attributes (`TANGENT`, `TEXCOOORD_1`, second sets), mip-selecting
- * `minFilter` values. S and T wrap independently.
+ * attributes such as unused texture-coordinate sets. Minification, magnification and both texture wrap axes are preserved.
  *
  * ## §96: a glTF file is exactly the untrusted input this section exists for
  *
@@ -157,6 +156,7 @@ import {
   type TexelProbeLike,
   type TextureAsset,
   type TextureFilterMode,
+  type TextureMinFilterMode,
   type TextureWrapMode,
 } from "./texture.js";
 
@@ -174,6 +174,7 @@ const BASISU_EXTENSION = "KHR_texture_basisu";
  */
 export type GltfCompressedTexture = BasisTextureSource & {
   readonly filter?: TextureFilterMode;
+  readonly minFilter?: TextureMinFilterMode;
   readonly wrap?: TextureWrapMode;
   /** Optional S-axis addressing override. */
   readonly wrapS?: TextureWrapMode;
@@ -1700,8 +1701,15 @@ function wrapOf(value: number, url: string, where: string): TextureWrapMode {
   refuse(url, where, `unknown wrap mode ${String(value)}.`, { found: value });
 }
 
-/** The mip-selecting `minFilter` values (ignored: one filter per texture). */
-const MIP_MIN_FILTERS = new Set([9984, 9985, 9986, 9987]);
+/** glTF uses the WebGL enum values for image minification. */
+const MIN_FILTERS = new Map<number, TextureMinFilterMode>([
+  [9728, "nearest"],
+  [9729, "linear"],
+  [9984, "nearest-mipmap-nearest"],
+  [9985, "linear-mipmap-nearest"],
+  [9986, "nearest-mipmap-linear"],
+  [9987, "linear-mipmap-linear"],
+]);
 
 /**
  * Builds a §78 glTF 2.0 loader for the {@link AssetManager} (§96, §33).
@@ -2227,6 +2235,7 @@ async function parseGltf(
   const samplerRecords = collection(document, "samplers", url);
   const samplers: {
     filter: TextureFilterMode;
+    minFilter?: TextureMinFilterMode;
     wrap: TextureWrapMode;
     wrapT?: TextureWrapMode;
   }[] = [];
@@ -2240,13 +2249,9 @@ async function parseGltf(
       `${where}.magFilter`,
     );
     const minValue = record["minFilter"];
-    if (typeof minValue === "number" && MIP_MIN_FILTERS.has(minValue)) {
-      ignore(context, `${where}.minFilter (mip-selecting)`);
-    } else if (
-      minValue !== undefined &&
-      minValue !== 9728 &&
-      minValue !== 9729
-    ) {
+    const minFilter =
+      typeof minValue === "number" ? MIN_FILTERS.get(minValue) : undefined;
+    if (minValue !== undefined && minFilter === undefined) {
       refuse(
         url,
         `${where}.minFilter`,
@@ -2266,7 +2271,7 @@ async function parseGltf(
       url,
       `${where}.wrapT`,
     );
-    samplers.push({ filter, wrap: wrapS, wrapT });
+    samplers.push({ filter, minFilter, wrap: wrapS, wrapT });
   }
 
   const imageRecords = collection(document, "images", url);
@@ -2703,10 +2708,18 @@ async function parseGltf(
             { limit: transcodeBudget, found: transcodedBytes },
           );
         }
+        const needsMips = sampler.minFilter?.includes("-mipmap-") === true;
+        const missingMips =
+          needsMips && !transcoded.data && (transcoded.levels?.length ?? 0) < 2;
+        if (missingMips) {
+          ignore(context, where + ".minFilter (no compressed mip chain)");
+        }
         textures[index] = {
           ...transcoded,
           colorSpace: textureColorSpace.get(index) ?? transcoded.colorSpace,
           filter: sampler.filter,
+          minFilter: missingMips ? sampler.filter : sampler.minFilter,
+          mipmaps: transcoded.data && needsMips ? true : transcoded.mipmaps,
           wrap: sampler.wrap,
           wrapT: sampler.wrapT,
         };
@@ -2738,6 +2751,7 @@ async function parseGltf(
       name: `${options.name}-texture`,
       colorSpace: textureColorSpace.get(index) ?? "srgb",
       filter: sampler.filter,
+      minFilter: sampler.minFilter,
       wrap: sampler.wrap,
       wrapT: sampler.wrapT,
       maximumDecodedBytes: options.maximumDecodedBytes,
