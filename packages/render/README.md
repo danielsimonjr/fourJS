@@ -76,3 +76,9 @@ Apply single-pass FXAA to a rendered color target with
 The filter samples the source's texel grid, preserves alpha and leaves areas
 below its local luminance threshold unchanged. Register the effect pipeline
 when using the WebGL backend.
+
+### Bake specular environment lighting
+
+`createPrefilteredEnvironment(cube, { faceSize, samples })` returns a snapshot suitable for `setEnvironmentLight(scene, filtered)`. Supply six float32 linear radiance faces or a CPU-backed RGBA16F cube. The helper bakes GGX-filtered levels on the CPU and both native GPU backends interpolate between them by material roughness. The sharp base is also available to `setCubeBackground`. Dispose the returned texture when finished.
+
+The default face size follows the source width between 16 and 128 texels, and each filtered texel uses up to 128 GGX samples. Increasing `faceSize` retains finer sharp reflections. Increasing `samples` reduces noise from small, bright sources.

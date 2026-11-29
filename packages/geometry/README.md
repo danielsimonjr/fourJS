@@ -4,6 +4,23 @@ Geometry primitives and buffers. Part of [fourJS](../../README.md).
 
 Implements the MVP tier of §50–53 in [`docs/SPECIFICATION.md`](../../docs/SPECIFICATION.md); shipped in Phase 3 (§106). Coordinates follow the §7a right-handed Y-up convention.
 
+## Projecting decals
+
+`decalGeometry` clips base mesh triangles to an oriented projector and returns a world-space triangle mesh. Attach the decal mesh to a world-space root with an identity transform. A negative width or height mirrors its projected UVs. The output includes interpolated normals when the source supplies them.
+
+```ts
+const decal = new Mesh(
+  decalGeometry(source.geometry, {
+    worldMatrix: resolveWorldTransform(source),
+    position: hit.point,
+    orientation: projectorRotation,
+    size: { x: 0.5, y: 0.5, z: 0.1 },
+  }),
+  decalMaterial,
+);
+scene.add(decal);
+```
+
 ## What's here
 
 - **`BufferGeometry`** — positions, optional normals, index (`GeometryIndexArray`), draw mode (`GeometryDrawMode`, including `"lines"`), and bounds (`GeometryBounds`).
@@ -50,6 +67,12 @@ to build a renderable UV patch. The builder generates positions, surface normals
 texture coordinates and indexed triangles from the supplied function.
 
 The GLB hierarchy exporter accepts named transform channels with STEP, LINEAR or CUBICSPLINE interpolation. Each animation target uses local translation, rotation and scale. Time accessors store their first and last sample and are independent of vertex buffers.
+
+Use `transformGeometry(mesh, matrix)` to bake an affine matrix into a new
+geometry, including its absolute morph poses. Normals follow the inverse
+transpose and become zero for singular transforms. `centerGeometry(mesh)`
+shifts the base bounding-box center to the origin. Both return independent
+vertex streams and preserve the source mesh.
 
 `mergeVertices(geometry, tolerance)` creates an indexed mesh from unique
 attribute tuples. Shared corners keep the first vertex in draw order.

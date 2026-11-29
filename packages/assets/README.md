@@ -35,6 +35,12 @@ Unit tests are colocated in `tests/` per §92.
 
 Workspace name `@fourjs/assets`; publishes as `@danielsimonjr/fourjs-assets`.
 
+## 3MF build packages
+
+`createThreeMfLoader()` resolves the package’s internal start relationship and reads indexed meshes, build items, nested component transforms, named base materials, per-corner color groups, and embedded PNG/JPEG texture files with their UV groups and sampler declarations. Geometry coordinates and transform translations are in metres. The loader preserves model axes, the declared unit, mesh sharing, and contiguous material ranges. The texture records retain encoded bytes for a caller’s chosen texture decoder.
+
+Stored and deflated ZIP and ZIP64 parts use per-entry length and CRC checks. Encoded files default to 64 MiB and the cumulative model and geometry working budget defaults to 256 MiB. Required beam-lattice, implicit/volumetric, and production cross-model extensions are refused. Optional extension namespaces are listed in `ignoredExtensions`. A referenced material property group must be supported to render the surface.
+
 ## Bounded PNG decoding (§96)
 
 `createBoundedPngDecoder({ wasmBinary, maximumWorkingBytes })` creates a PNG to
@@ -124,6 +130,11 @@ original mesh's vertex order, then assign the result to `geometry.positions`.
 Sampling interpolates between the file's timestamps and holds the endpoints.
 
 An omitted glTF accessor buffer view initializes a native stream to zero. These streams share the aggregate decoded byte budget with sparse accessors. Optional Draco primitives still require usable uncompressed data when no decoder is supplied.
+
+`createImageLutLoader({ decode })` reads a color-grading image containing a
+horizontal or vertical strip of square slices and returns a native RGBA8 3D
+texture source. The decoder supplies top-row-first texels. Use
+`flipSliceRows: true` for images with the green axis reversed.
 
 Load a 3D `.cube` color grade with `createCubeLutLoader()`. Use
 `sampleCubeLut(lut, rgb)` for float output, including values outside 0–1.

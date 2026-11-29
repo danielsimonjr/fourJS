@@ -3345,7 +3345,10 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
                   environmentIntensity = environment.intensity;
                 }
               }
-              standardProgram.setEnvironment(environmentIntensity);
+              standardProgram.setEnvironment(
+                environmentIntensity,
+                environment?.texture.radianceMips?.length,
+              );
               standardProgram.setAmbientLight(sceneLights.ambientColor);
               standardProgram.setHemisphereLight(sceneLights);
               standardProgram.setDirectionalLight(
