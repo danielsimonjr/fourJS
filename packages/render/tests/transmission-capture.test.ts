@@ -99,3 +99,21 @@ it("separates optical fields per material and camera and resets after a failed f
   captures.dispose();
   expect(fields[0].disposed).toBe(true);
 });
+
+it("retains stencil mask draws in the camera and clipped optical passes", () => {
+  const captures = new TransmissionCapture();
+  const view = createFullscreenViewport(new OrthographicCamera(), "clipped");
+  const mask = {
+    kind: "unlit",
+    transparent: true,
+    clip: { maskPass: true },
+  } as RenderItem;
+  const glass = {
+    kind: "standard",
+    material: { transmission: 1, thickness: 1, thicknessMap: {} },
+    clip: { maskPass: false },
+  } as RenderItem;
+  captures.prepare([mask, glass], [view], 8, 8, "rgba8", true, (items) => {
+    expect(items).toEqual(captures.opticalPass ? [mask, glass] : [mask]);
+  });
+});

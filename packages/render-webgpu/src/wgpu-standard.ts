@@ -578,9 +578,9 @@ ${
   var result = base;
   let mode = draw.normalColumn2.w;
   if (mode>=5.0) {
-    let coverage=draw.baseColor.a${vertexColors ? " * input.color.a" : ""}${surface.specularMaps ? ` * textureSampleLevel(specularIntensityTexture,specularIntensitySampler,${uv(0)},0.0).a` : ""};
+    let coverage=draw.baseColor.a${vertexColors ? " * input.color.a" : ""}${surface.specularMaps ? ` * textureSample(specularIntensityTexture,specularIntensitySampler,${uv(0)}).a` : ""};
     if(mode==6.0 && coverage<draw.normalColumn1.w){discard;}
-    return vec4<f32>(${surface.transmissionMap ? `textureSampleLevel(transmissionTexture,transmissionSampler,${uv(10)},0.0).r` : "1.0"}, ${map ? `textureSampleLevel(mapTexture,mapSampler,${uv(13)},0.0).g` : "1.0"},${surface.sheenMaps ? `textureSampleLevel(sheenColorTexture,sheenColorSampler,${uv(14)},0.0).r,textureSampleLevel(sheenRoughnessTexture,sheenRoughnessSampler,${uv(15)},0.0).g` : "1.0,1.0"});
+    return vec4<f32>(${surface.transmissionMap ? `textureSample(transmissionTexture,transmissionSampler,${uv(10)}).r` : "1.0"}, ${map ? `textureSample(mapTexture,mapSampler,${uv(13)}).g` : "1.0"},${surface.sheenMaps ? `textureSample(sheenColorTexture,sheenColorSampler,${uv(14)}).r,textureSample(sheenRoughnessTexture,sheenRoughnessSampler,${uv(15)}).g` : "1.0,1.0"});
   }
   if (mode < 2.0) {
   let albedo = base.rgb;${

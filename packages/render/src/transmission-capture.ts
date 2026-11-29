@@ -6,6 +6,7 @@ type VolumeMaterial = StandardRenderItem["material"];
 function isTransmissive(item: RenderItem): item is StandardRenderItem {
   return (
     item.kind === "standard" &&
+    !item.clip?.maskPass &&
     !item.material.unlit &&
     item.material.transmission > 0
   );
@@ -99,6 +100,17 @@ export class TransmissionCapture {
         else volumes.set(item.material, [item]);
       }
     if (!needsColor) releaseTargets(this.#targets);
+    // Reuse the original draw order so clip masks populate the field's stencil.
+    for (const [material, group] of volumes)
+      if (group.some((item) => item.clip))
+        volumes.set(
+          material,
+          items.filter(
+            (item) =>
+              item.clip?.maskPass ||
+              (item.kind === "standard" && item.material === material),
+          ),
+        );
     for (const [material, targets] of this.#fields)
       if (!volumes.has(material)) {
         releaseTargets(targets);

@@ -926,8 +926,9 @@ function resolveTexture(
   textures: TextureCache,
   renderTargets: RenderTargetCache,
   activeTarget: RenderTargetArgument | null,
-  texture: CacheableTexture,
+  texture: CacheableTexture | null,
 ): GlTexture | null {
+  if (texture === null) return null;
   if (!isRenderTargetTexture(texture)) {
     return textures.acquire(texture)?.texture ?? null;
   }
@@ -2620,10 +2621,12 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
                 }
               }
               const map = mapOf(item.material);
-              const texture =
-                map === null
-                  ? null
-                  : resolveTexture(textures, renderTargets, activeTarget, map);
+              const texture = resolveTexture(
+                textures,
+                renderTargets,
+                activeTarget,
+                map,
+              );
               if (texture !== null) {
                 if (!mapUnitActive) {
                   gl.activeTexture(GL.TEXTURE0 + MAP_TEXTURE_UNIT);
@@ -2699,10 +2702,12 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
                 }
               }
               const map = mapOf(item.material);
-              const texture =
-                map === null
-                  ? null
-                  : resolveTexture(textures, renderTargets, activeTarget, map);
+              const texture = resolveTexture(
+                textures,
+                renderTargets,
+                activeTarget,
+                map,
+              );
               if (texture !== null) {
                 if (!mapUnitActive) {
                   gl.activeTexture(GL.TEXTURE0 + MAP_TEXTURE_UNIT);
@@ -2770,15 +2775,12 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
             let texturesResolved = true;
             for (let unit = 0; unit < samplers.length; unit += 1) {
               const bound = nodeMaterial.getTexture(samplers[unit]);
-              const handle =
-                bound === null
-                  ? null
-                  : resolveTexture(
-                      textures,
-                      renderTargets,
-                      activeTarget,
-                      bound,
-                    );
+              const handle = resolveTexture(
+                textures,
+                renderTargets,
+                activeTarget,
+                bound,
+              );
               if (handle === null) {
                 texturesResolved = false;
                 break;
@@ -3041,10 +3043,12 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
                 }
               }
               const map = mapOf(item.material);
-              const texture =
-                map === null
-                  ? null
-                  : resolveTexture(textures, renderTargets, activeTarget, map);
+              const texture = resolveTexture(
+                textures,
+                renderTargets,
+                activeTarget,
+                map,
+              );
               if (texture !== null) {
                 if (!mapUnitActive) {
                   gl.activeTexture(GL.TEXTURE0 + MAP_TEXTURE_UNIT);
@@ -3112,15 +3116,12 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
                 }
               }
               const litMap = mapOf(item.material);
-              const litTexture =
-                litMap === null
-                  ? null
-                  : resolveTexture(
-                      textures,
-                      renderTargets,
-                      activeTarget,
-                      litMap,
-                    );
+              const litTexture = resolveTexture(
+                textures,
+                renderTargets,
+                activeTarget,
+                litMap,
+              );
               if (litTexture !== null) {
                 if (!mapUnitActive) {
                   gl.activeTexture(GL.TEXTURE0 + MAP_TEXTURE_UNIT);
@@ -3277,10 +3278,12 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
             // A material with no map — every material authored before R-19 —
             // acquires nothing, binds nothing, and uploads nothing.
             const litMap = mapOf(item.material);
-            const litTexture =
-              litMap === null
-                ? null
-                : resolveTexture(textures, renderTargets, activeTarget, litMap);
+            const litTexture = resolveTexture(
+              textures,
+              renderTargets,
+              activeTarget,
+              litMap,
+            );
             if (litTexture !== null) {
               if (!mapUnitActive) {
                 gl.activeTexture(GL.TEXTURE0 + MAP_TEXTURE_UNIT);
@@ -3385,15 +3388,12 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               mapUnitActive = true;
               boundMapTexture = null;
             }
-            const standardTexture =
-              standardMap === null
-                ? null
-                : resolveTexture(
-                    textures,
-                    renderTargets,
-                    activeTarget,
-                    standardMap,
-                  );
+            const standardTexture = resolveTexture(
+              textures,
+              renderTargets,
+              activeTarget,
+              standardMap,
+            );
             if (standardTexture !== null) {
               if (
                 boundMapTexture !== standardTexture ||
@@ -3422,10 +3422,12 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               activeKind = "unlit";
             }
             const map = mapOf(item.material);
-            const texture =
-              map === null
-                ? null
-                : resolveTexture(textures, renderTargets, activeTarget, map);
+            const texture = resolveTexture(
+              textures,
+              renderTargets,
+              activeTarget,
+              map,
+            );
             if (texture !== null) {
               if (!mapUnitActive) {
                 gl.activeTexture(GL.TEXTURE0 + MAP_TEXTURE_UNIT);

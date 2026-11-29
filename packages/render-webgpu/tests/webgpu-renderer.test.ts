@@ -4889,13 +4889,13 @@ describe("WebgpuRenderer standard surface maps (WP-W4.2)", () => {
       thickness: 0.825,
       attenuationColor: [0.25, 0.514, 1],
       attenuationDistance: 2,
-      alphaCutoff: 0.2,
       thicknessMap: new TestTexture(),
       transmissionMap: new TestTexture(),
       map: new TestTexture(),
     });
     const geometry = uvTriangle();
     geometry.uvs1 = new Float32Array(6);
+    material.alphaCutoff = 0.2;
     material.textureTransformRows = new Float32Array(112);
     material.textureTransformRows[107] = 1;
     draw(material, geometry);
@@ -4903,7 +4903,7 @@ describe("WebgpuRenderer standard surface maps (WP-W4.2)", () => {
     expect(
       moduleLabels(harness.gpu).some((label) => label.includes("|uv1")),
     ).toBe(true);
-    material.alphaCutoff = null as unknown as number;
+    material.alphaCutoff = null;
     draw(material, geometry);
     draw(material, litTriangle());
     material.thickness = 0;
