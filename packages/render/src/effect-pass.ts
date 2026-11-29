@@ -50,31 +50,27 @@
  *
  * ## What "the minimal tier" covers, effect by effect (§70)
  *
- * §70 lists ten effects and one composition rule. The ones that need nothing
- * but the source texel are shipped — the blit, the colour grade, and (since
- * R-15, 2026-08-08) the sRGB half of §60a's output transform; the rest each
- * need a *resource* this renderer does not have yet, and are named with the
- * packet that brings it rather than approximated.
+ * Fixed effects sample a source color target. The graph effect can bind
+ * additional named textures; multi-pass processing chains their results.
  *
- * | §70 requirement                     | this tier                                                                                                                                                                                                                              |
- * | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
- * | tone mapping | OutputTransformEffect applies exposure and an optional Reinhard or ACES fitted curve before sRGB encoding. |
- * | color grading                       | **shipped** — {@link ColorGradeEffect}: exposure, contrast, saturation                                                                                                                                                                    |
- * | bloom                               | **staged** — a bright-pass plus a separable blur is three passes over half-resolution surfaces, i.e. §63's *transient target pool*, which R-5 staged for a stated reason (it needs a size/format key and a lifetime analysis)              |
- * | anti-aliasing                       | **staged** — FXAA/SMAA are neighbourhood filters and need the source's texel size and a luma pass; MSAA is a *target* capability (`renderbufferStorageMultisample` plus a resolve blit), staged on R-4                                     |
- * | depth of field                      | **staged** — needs samplable depth; a target's depth buffer here is a renderbuffer, and depth *textures* are staged with §69                                                                                                              |
- * | motion blur                         | **staged** — needs a velocity buffer, hence multiple render targets (staged on R-4) and previous-frame matrices                                                                                                                           |
- * | screen-space ambient occlusion      | **staged** — samplable depth *and* normals: MRT plus depth textures, both above                                                                                                                                                           |
- * | outlines and selection highlighting | **staged** — needs a §71 GPU identifier buffer, a depth/normal edge pass, or §67's stencil (R-7). Named in the gap analysis as R-6's most-wanted consumer, and honestly still blocked on one of those three                                |
- * | distortion                          | **staged** — a screen-space displacement samples a second input (a flow map or a normal buffer); a pass here carries exactly one {@link EffectRenderPass.source}                                                                           |
- * | custom full-screen passes           | **shipped** (RFC 0001, 2026-08-28) — {@link GraphEffect}: a §60 shader graph in the `"screen"` domain, as data. The union stays closed; it gained one member whose payload is itself a closed structure, so `{ kind: "bloom" }` is still a compile error. No user shader *source* exists at any tier — that is the RFC's decision, made binding by spec revision 1.11 |
- * | "composable per viewport"           | **shipped** — composition is per *pass*: a chain of effect passes ping-ponging between two targets composes freely, a per-viewport chain is expressible by giving each viewport its own target, and {@link EffectRenderPass.rect} confines one effect to a destination-pixel rectangle (omitted = full surface, today's default) |
+ * | §70 feature | Available effects |
+ * | --- | --- |
+ * | Tone mapping | Output transform with exposure, Reinhard or ACES fitted, and sRGB encoding. |
+ * | Color grading | Exposure, contrast and saturation. |
+ * | Bloom | No built-in bright-pass, blur or composite. |
+ * | Anti-aliasing | Single-pass FXAA on WebGL 2 and WebGPU. SMAA and multisampled target resolve remain open. |
+ * | Depth of field | Depth-texture targets are available. A depth-of-field filter remains open. |
+ * | Motion blur | No velocity-buffer blur pass. |
+ * | Screen-space ambient occlusion | No built-in SSAO pass. |
+ * | Outlines and selection highlighting | Picking and stencil masking are available. A screen-space outline pass remains open. |
+ * | Distortion | Custom graph effects can sample named textures. No built-in displacement pass. |
+ * | Custom full-screen passes | {@link GraphEffect} runs a screen-domain shader graph. |
+ * | Per-viewport composition | Chain passes between targets and use {@link EffectRenderPass.rect} to limit the destination. |
  *
  * ## The closed union is the point, not a placeholder
  *
  * {@link ScreenEffect} is a discriminated union of named effects rather than a
- * `string` or a shader source, for the reason `RenderTargetFormat` is a
- * one-member union: `{ kind: "bloom" }` has to be a **compile error** while
+ * `string` or a shader source, with fixed descriptors: `{ kind: "bloom" }` has to be a **compile error** while
  * bloom is staged, not a value that reaches a backend which quietly copies
  * instead. Every entry in the table above that says *staged* is therefore
  * unwritable, and the day one ships it is the day the union grows a member.
@@ -100,6 +96,15 @@ import {
 import type { RenderTarget, RenderTargetTexture } from "./render-target.js";
 import { isRenderTargetTexture } from "./render-target.js";
 
+/** Output operators in the order used by the backend shader uniforms. */
+export const TONE_MAPPING_OPERATORS = Object.freeze([
+  "none",
+  "reinhard",
+  "aces",
+  "cineon",
+  "neutral",
+] as const);
+
 /**
  * A straight copy of the source texture — §70's blit, and the identity element
  * of an effect chain.
@@ -114,8 +119,13 @@ import { isRenderTargetTexture } from "./render-target.js";
  * does — its fragment stage assigns the sampled texel unchanged).
  */
 export interface CopyEffect {
-  /** Required, and the only value — the discriminant. */
   readonly kind: "copy";
+}
+
+/** Directional anti-aliasing from local luminance contrast in source texels.
+ * Preserves the center pixel's alpha and leaves flat areas unchanged. */
+export interface FxaaEffect {
+  readonly kind: "fxaa";
 }
 
 /**
@@ -206,7 +216,7 @@ export interface ColorGradeEffect {
  *
  * ## Exposure and tone mapping
  *
- * Exposure multiplies linear RGB before the optional per-channel operator.
+ * Exposure multiplies linear RGB before the selected operator. Cineon applies a filmic toe and shoulder. Khronos PBR Neutral compresses and desaturates bright highlights.
  * Reinhard maps nonnegative x to x/(1+x). ACES uses the Narkowicz fitted
  * filmic curve. The default leaves the source's linear intensity unchanged.
  * Alpha passes through unchanged. An 8-bit source saturates before the
@@ -225,8 +235,8 @@ export interface OutputTransformEffect {
   readonly kind: "output-transform";
   /** Linear RGB multiplier before tone mapping. Defaults to 1. */
   readonly exposure?: number;
-  /** Channel-wise operator before sRGB encoding. Defaults to none. */
-  readonly toneMapping?: "none" | "reinhard" | "aces";
+  /** Tone-mapping operator before sRGB encoding. Defaults to none. */
+  readonly toneMapping?: (typeof TONE_MAPPING_OPERATORS)[number];
 }
 
 /**
@@ -300,7 +310,11 @@ export interface GraphEffect {
  * why it is closed and what widening it means.
  */
 export type ScreenEffect =
-  CopyEffect | ColorGradeEffect | OutputTransformEffect | GraphEffect;
+  | CopyEffect
+  | FxaaEffect
+  | ColorGradeEffect
+  | OutputTransformEffect
+  | GraphEffect;
 
 /** {@link ScreenEffect}'s discriminant, for a caller switching over it. */
 export type ScreenEffectKind = ScreenEffect["kind"];
@@ -671,6 +685,7 @@ export function validateEffectRenderPass(pass: EffectRenderPass): void {
   validateDestinationRect(pass.rect);
   const effect = pass.effect;
   switch (effect.kind) {
+    case "fxaa":
     case "copy":
       return;
     case "grade":
@@ -682,7 +697,7 @@ export function validateEffectRenderPass(pass: EffectRenderPass): void {
       validateCoefficient("exposure", effect.exposure);
       if (
         effect.toneMapping !== undefined &&
-        !["none", "reinhard", "aces"].includes(effect.toneMapping)
+        !TONE_MAPPING_OPERATORS.includes(effect.toneMapping)
       ) {
         throw new RangeError("Unknown output tone-mapping operator.");
       }
@@ -695,7 +710,7 @@ export function validateEffectRenderPass(pass: EffectRenderPass): void {
       throw new RangeError(
         `Unknown ScreenEffect kind ${JSON.stringify(
           (effect as { kind: unknown }).kind,
-        )}; this tier ships "copy", "grade", "output-transform" and "graph" ` +
+        )}; this tier ships "copy", "grade", "fxaa", "output-transform" and "graph" ` +
           "(§70, §60, §60a, §85).",
       );
   }

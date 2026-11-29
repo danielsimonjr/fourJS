@@ -5,13 +5,16 @@ import {
   type MeshLoaderOptions,
 } from "./mesh-loader-support.js";
 import {
-  invalid3mf,
+  modelError,
   packageReader,
   partPath,
-  ThreeMfBudget,
-  visit3mfXml,
-} from "./three-mf-package.js";
+  ModelBudget,
+  visitModelXml,
+} from "./model-package.js";
 
+function invalid3mf(message: string): never {
+  return modelError("3mf", message);
+}
 const CORE = "http://schemas.microsoft.com/3dmanufacturing/core/2015/02";
 const MATERIAL =
   "http://schemas.microsoft.com/3dmanufacturing/material/2015/02";
@@ -174,7 +177,7 @@ function multiply(a: Float32Array, b: Float32Array): Float32Array {
 function makeGeometry(
   raw: RawObject,
   tables: Map<number, Properties>,
-  budget: ThreeMfBudget,
+  budget: ModelBudget,
 ): ThreeMfGeometry {
   const { positions, triangles } = raw,
     vertexCount = positions.length / 3,
@@ -288,8 +291,8 @@ export function createThreeMfLoader(
       if (buffer.byteLength > maximumBytes)
         invalid3mf("3MF exceeds maximumBytes.");
       if (!decode) invalid3mf("3MF requires a UTF-8 decoder.");
-      const budget = new ThreeMfBudget(maximumDecodedBytes),
-        read = packageReader(new Uint8Array(buffer), decode, budget);
+      const budget = new ModelBudget(maximumDecodedBytes, "3mf"),
+        { read } = packageReader(new Uint8Array(buffer), decode, budget);
       async function xmlPart(path: string): Promise<string> {
         const contents = await read(path);
         budget.take(2 * contents.length);
@@ -301,18 +304,22 @@ export function createThreeMfLoader(
         );
       }
       let modelPath = "";
-      visit3mfXml(await xmlPart("_rels/.rels"), ({ name, ns, attrs }) => {
-        if (
-          ns === REL &&
-          name === "Relationship" &&
-          attrs.Type ===
-            "http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"
-        ) {
-          if (modelPath || attrs.TargetMode === "External")
-            invalid3mf("Expected one internal 3MF start part.");
-          modelPath = partPath(attrs.Target);
-        }
-      });
+      visitModelXml(
+        await xmlPart("_rels/.rels"),
+        invalid3mf,
+        ({ name, ns, attrs }) => {
+          if (
+            ns === REL &&
+            name === "Relationship" &&
+            attrs.Type ===
+              "http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"
+          ) {
+            if (modelPath || attrs.TargetMode === "External")
+              invalid3mf("Expected one internal 3MF start part.");
+            modelPath = partPath(attrs.Target, "", invalid3mf);
+          }
+        },
+      );
       if (!modelPath) invalid3mf("Missing 3MF model relationship.");
       let unit = "millimeter",
         scale = 0.001,
@@ -333,8 +340,9 @@ export function createThreeMfLoader(
         ids.add(n);
         return n;
       }
-      visit3mfXml(
+      visitModelXml(
         await xmlPart(modelPath),
+        invalid3mf,
         ({ name, ns, namespaces, attrs: a, parent }) => {
           if (ignoredDepth) {
             ignoredDepth++;
@@ -460,7 +468,7 @@ export function createThreeMfLoader(
               invalid3mf("Unsupported 3MF texture content type.");
             textureDefs.set(i, {
               id: i,
-              path: partPath(a.path, modelPath),
+              path: partPath(a.path, modelPath, invalid3mf),
               contentType: a.contenttype,
               tileStyleU: a.tilestyleu ?? "wrap",
               tileStyleV: a.tilestylev ?? "wrap",
