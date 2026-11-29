@@ -4,6 +4,7 @@ import { probeAlphaCutoff } from "./alpha-cutoff-page.js";
 import { probeHdrOutput } from "./hdr-output-page.js";
 import { probeXrFramebuffer } from "./webxr-page.js";
 import { probePointLists } from "./point-list-page.js";
+import { probeStereoCamera } from "./stereo-camera-page.js";
 import { planeGeometry } from "@fourjs/geometry";
 import { UnlitMaterial } from "@fourjs/materials";
 import {
@@ -144,3 +145,10 @@ async function probeUnlitBlend(backend: "webgl" | "webgpu") {
 }
 window.fourUnlitBlendProbe = probeUnlitBlend;
 document.body.dataset["readbackReady"] = "1";
+
+declare global {
+  interface Window {
+    fourStereoCameraProbe?: typeof probeStereoCamera;
+  }
+}
+window.fourStereoCameraProbe = probeStereoCamera;
