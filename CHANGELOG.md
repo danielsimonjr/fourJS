@@ -38,6 +38,7 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 - Added vector component access, interpolation, clamping, rounding, spherical and cylindrical conversions, matrix transforms, and array and buffer attribute transfers.
 - Added Box2 bounds and Line3 segment queries to the public math package.
+- Added forward ray queries for spatial bounds, planes, triangles, points and segments. Transformed rays retain their direction scale, including in the input picker.
 
 ### 2026-11-29 — unlit mesh alpha blending
 
@@ -54,6 +55,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 ### 2026-11-29 — XYZ point cloud loading
 
 - Added a bounded asset loader for plain and colored XYZ point clouds.
+
+### 2026-11-29 — WebXR presentation
+
+- `startWebXRPresentation` renders tracked views through native cameras into a WebGL 2 compositor framebuffer. Session end releases the frame loop and leaves the renderer available for ordinary canvas rendering.
 
 ### 2026-11-29 — camera-specific level of detail
 
@@ -77,6 +82,7 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ### 2026-11-29 — glTF cameras
 
+- GLB scene export can include perspective and centered orthographic cameras in mesh hierarchies and camera-only files.
 - The glTF loader imports perspective and orthographic cameras. Instances expose each camera with its node transform, projection and clipping planes. Perspective cameras with an omitted far plane support infinite viewing distance.
 
 ### 2026-11-28 — code-docs gate: every exported symbol has a doc comment
