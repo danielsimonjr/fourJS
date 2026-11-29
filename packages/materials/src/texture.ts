@@ -107,6 +107,8 @@ export type MaterialTextureWrap =
  * advances {@link MaterialTexture.version}.
  */
 export interface MaterialTexture {
+  /** Native storage format for explicitly typed uncompressed or compressed sources. */
+  readonly format?: string;
   /** Union of changed texels since a backend version; null requires a full upload. */
   getDirtyRegion?(sinceVersion: number): Rectangle2 | null;
   /**
