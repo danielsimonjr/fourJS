@@ -89,7 +89,7 @@ import {
   resolveEffectPipelineFactory,
   type EffectPipeline,
 } from "./gl-effect-registry.js";
-import { GeometryCache } from "./gl-geometry.js";
+import { GeometryCache, glMode } from "./gl-geometry.js";
 import { GlGpuTimer, hasDisjointTimerQuery } from "./gl-gpu-timer.js";
 // §36's particle pipeline (2026-09-11), §70's effect pipeline and §69's
 // shadow pipeline are reached through their registry slots only — the
@@ -834,9 +834,7 @@ function applyMaterialState(
  *
  * `vertexCount` is the draw's element count — vertices for `drawArrays`,
  * indices for `drawElements` — which is the number GL divides by three either
- * way. This backend has only two primitive modes (`gl-geometry.ts` maps §53's
- * `"triangles"`/`"lines"` onto `GL.TRIANGLES`/`GL.LINES`), so anything that is
- * not `TRIANGLES` contributes no triangles at all; `Math.floor` because a
+ * way. Points and lines contribute no triangles; `Math.floor` because a
  * geometry whose count is not a multiple of three leaves GL a trailing partial
  * primitive that it does not draw.
  */
@@ -2485,7 +2483,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
                   // triangle count is unchanged and `drawCalls` falls.
                   countDraw(
                     statistics,
-                    batch.mode === "lines" ? GL.LINES : GL.TRIANGLES,
+                    glMode(batch.mode),
                     batch.indexCount,
                     1,
                   );
@@ -3404,6 +3402,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               item.material.metalness,
               item.material.roughness,
               item.material.emissive,
+              item.material.dielectricReflectance,
             );
           } else {
             if (activeKind !== "unlit") {

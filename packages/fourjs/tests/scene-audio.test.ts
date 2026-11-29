@@ -1,0 +1,72 @@
+import { Group } from "@fourjs/scene";
+import { Vector3 } from "@fourjs/math";
+import { bindCapability, PluginHost } from "@fourjs/core";
+import { SIMULATION_SYSTEMS, SystemRegistry } from "@fourjs/motion";
+import { expect, it } from "vitest";
+import { SpatialAudioPlugin } from "../src/scene-audio.js";
+
+function pose() {
+  const param = () => ({ value: 0 });
+  return {
+    positionX: param(),
+    positionY: param(),
+    positionZ: param(),
+    orientationX: param(),
+    orientationY: param(),
+    orientationZ: param(),
+    forwardX: param(),
+    forwardY: param(),
+    forwardZ: param(),
+    upX: param(),
+    upY: param(),
+    upZ: param(),
+  };
+}
+
+it("resolves parented listener and panner positions and normalized directions", () => {
+  const listener = pose(),
+    panner = pose();
+  const camera = new Group(),
+    source = new Group(),
+    parent = new Group();
+  parent.add(camera, source);
+  parent.transform.position.set(2, 0, 3);
+  parent.transform.scale.set(2, 3, 4);
+  source.transform.position.set(1, 0, 0);
+  camera.transform.rotation.setFromAxisAngle(new Vector3(1, 0, 0), Math.PI / 4);
+  const plugin = new SpatialAudioPlugin(camera, listener);
+  plugin.attach(source, panner);
+  plugin.update();
+  expect(panner.positionX.value).toBe(4);
+  expect(listener.positionZ.value).toBe(3);
+  expect(panner.orientationZ.value).toBe(-1);
+  expect(
+    Math.hypot(listener.forwardY.value, listener.forwardZ.value),
+  ).toBeCloseTo(1);
+  expect(
+    listener.forwardY.value * listener.upY.value +
+      listener.forwardZ.value * listener.upZ.value,
+  ).toBeCloseTo(0);
+  expect(plugin.detach(panner)).toBe(true);
+  source.transform.position.x = 5;
+  plugin.update();
+  expect(panner.positionX.value).toBe(4);
+});
+
+it("handles zero-scale axes and releases bindings on plugin uninstall", async () => {
+  const camera = new Group(),
+    listener = pose(),
+    panner = pose();
+  camera.transform.scale.set(0, 0, 0);
+  const plugin = new SpatialAudioPlugin(camera, listener);
+  const registry = new SystemRegistry();
+  const host = new PluginHost([bindCapability(SIMULATION_SYSTEMS, registry)]);
+  host.add(plugin);
+  plugin.attach(camera, panner);
+  await host.install();
+  expect(listener.forwardZ.value).toBe(-1);
+  expect(listener.upY.value).toBe(1);
+  expect(panner.orientationZ.value).toBe(-1);
+  host.uninstall(plugin.name);
+  expect(plugin.detach(panner)).toBe(false);
+});

@@ -39,6 +39,7 @@ void main() {
   vUv = uv;
   vColor = vertexColor;
   vec3 p = ${morphSum("position", "position", count)};
+  gl_PointSize = 1.0;
   gl_Position = viewProjection * model * vec4(p, 1.0);
 }
 `;
@@ -71,6 +72,7 @@ void main() {
   vNormal = normalMatrix * n;
   vWorldPosition = (model * vec4(p, 1.0)).xyz;
   vUv = uv;
+  gl_PointSize = 1.0;
   gl_Position = viewProjection * model * vec4(p, 1.0);
 }
 `;

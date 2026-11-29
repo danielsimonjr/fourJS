@@ -501,6 +501,45 @@ describe("document shell", () => {
     );
   });
 
+  it("loads dielectric IOR and scales linear emission for required material extensions", async () => {
+    const asset = await load(
+      corrupt(triangleDocument(), (c) => {
+        c["extensionsRequired"] = c["extensionsUsed"] = [
+          "KHR_materials_ior",
+          "KHR_materials_emissive_strength",
+        ];
+        c["materials"] = [
+          {
+            emissiveFactor: [0.25, 0.5, 1],
+            extensions: {
+              KHR_materials_ior: { ior: 2.4 },
+              KHR_materials_emissive_strength: { emissiveStrength: 4 },
+            },
+          },
+        ];
+      }),
+    );
+    expect(asset.materials[0].ior).toBe(2.4);
+    expect(asset.materials[0].emissive).toEqual([1, 2, 4]);
+    expect(asset.ignored).toEqual([]);
+  });
+
+  it("rejects invalid optical material factors", async () => {
+    for (const extensions of [
+      { KHR_materials_ior: { ior: 0.5 } },
+      { KHR_materials_emissive_strength: { emissiveStrength: -1 } },
+    ]) {
+      await expectRefusal(
+        load(
+          corrupt(triangleDocument(), (c) => {
+            c["materials"] = [{ extensions }];
+          }),
+        ),
+        /ior must|emissiveStrength must/,
+      );
+    }
+  });
+
   it("records extensionsUsed and cameras as ignored", async () => {
     const asset = await load(
       corrupt(triangleDocument(), (c) => {
@@ -1266,6 +1305,19 @@ describe("mesh primitives", () => {
     expect(asset.meshes[0].primitives[0].mode).toBe("lines");
   });
 
+  it("loads indexed POINTS without changing their draw order", async () => {
+    const fixture = corrupt(triangleDocument(), (c) => {
+      const meshes = c["meshes"] as { primitives: { mode?: number }[] }[];
+      meshes[0].primitives[0].mode = 0;
+    });
+    const asset = await load(fixture);
+    const primitive = asset.meshes[0].primitives[0];
+    expect(primitive.mode).toBe("points");
+    expect(Array.from(primitive.indices ?? [])).toEqual(
+      Array.from(TRI_INDICES),
+    );
+  });
+
   it("refuses an unsupported primitive mode by name", async () => {
     await expectRefusal(
       load(
@@ -1273,10 +1325,10 @@ describe("mesh primitives", () => {
           const meshes = c["meshes"] as {
             primitives: { mode?: number }[];
           }[];
-          meshes[0].primitives[0].mode = 0;
+          meshes[0].primitives[0].mode = 7;
         }),
       ),
-      /primitive mode 0 is refused/,
+      /primitive mode 7 is refused/,
     );
   });
 

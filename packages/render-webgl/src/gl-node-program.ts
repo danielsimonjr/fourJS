@@ -395,14 +395,18 @@ function attributesUsed(
 
 /**
  * Emits GLSL ES 3.00 for `graph` — both stages plus the binding metadata the
- * program class resolves locations from.
+ * program class resolves locations from. Request `writePointSize` for a surface
+ * vertex shader that can also draw one-pixel point lists.
  *
  * Pure and deterministic: the same graph emits the same bytes, every time, on
  * every platform (§33 — pinned by `tests/determinism/`'s golden). Validation
  * is `analyzeShaderGraph`'s and throws its `RangeError` for a malformed
  * graph; a graph that validates always emits.
  */
-export function emitShaderGraphGlsl(graph: ShaderGraph): EmittedNodeShader {
+export function emitShaderGraphGlsl(
+  graph: ShaderGraph,
+  writePointSize = false,
+): EmittedNodeShader {
   const analysis = analyzeShaderGraph(graph);
   if (analysis.reflection.storage.length > 0) {
     throw new RangeError(STORAGE_REFUSAL);
@@ -470,6 +474,7 @@ export function emitShaderGraphGlsl(graph: ShaderGraph): EmittedNodeShader {
     vertex += `out ${VARYING_TYPES[name]} ${VARYING_NAMES[name]};\n`;
   }
   vertex += "\nvoid main() {\n";
+  if (writePointSize) vertex += "  gl_PointSize = 1.0;\n";
   for (const name of fragmentAttributes) {
     vertex += `  ${VARYING_NAMES[name]} = ${VERTEX_ATTRIBUTE_REFERENCES[name]};\n`;
   }
@@ -894,7 +899,8 @@ export class GlNodeProgramCache implements NodeMaterialPrograms {
     }
     let emitted: EmittedNodeShader;
     try {
-      emitted = emitShaderGraphGlsl(graph);
+      // The same program serves every mesh topology that uses this graph.
+      emitted = emitShaderGraphGlsl(graph, true);
     } catch (error: unknown) {
       // A malformed graph reached the frame without passing through
       // `NodeMaterial`'s constructor (a hand-built item, a structural

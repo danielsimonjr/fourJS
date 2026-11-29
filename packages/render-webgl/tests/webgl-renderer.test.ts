@@ -863,12 +863,12 @@ class TestGeometry {
 
   indices: Uint16Array | Uint32Array | undefined;
 
-  mode: "triangles" | "lines" = "triangles";
+  mode: "triangles" | "lines" | "points" = "triangles";
 
   constructor(
     positions: Float32Array,
     indices?: Uint16Array | Uint32Array,
-    mode: "triangles" | "lines" = "triangles",
+    mode: "triangles" | "lines" | "points" = "triangles",
     normals?: Float32Array,
     uvs?: Float32Array,
     colors?: Float32Array,
@@ -8404,7 +8404,7 @@ function standardRenderable(
 }
 
 describe("StandardProgram — compilation and linking (§59, §61, §89)", () => {
-  it("compiles both stages, links, and resolves the forty-two uniforms", () => {
+  it("compiles both stages, links, and resolves the standard material and lighting uniforms", () => {
     const gl = createFakeGl();
 
     const program = StandardProgram.create(gl);
@@ -8437,6 +8437,7 @@ describe("StandardProgram — compilation and linking (§59, §61, §89)", () =>
       "useOcclusionMap",
       "normalScaleOffset",
       "occlusionStrengthOffset",
+      "dielectricReflectanceOffset",
       // §68's light set (R-17, 2026-08-09) — the same five names, in the same
       // order, as the lit pipeline's, because both resolve them through the
       // one `PunctualLightUniforms.resolve`.
@@ -8557,7 +8558,10 @@ describe("StandardProgram — compilation and linking (§59, §61, §89)", () =>
     const uniforms = standardUniforms(gl);
 
     const emissive: [number, number, number] = [4, 2, 1];
-    program.setSurface(0.75, 0.2, emissive);
+    program.setSurface(0.75, 0.2, emissive, 0.25);
+    expect(uploadsAt(gl, uniforms.get("dielectricReflectanceOffset"))).toEqual([
+      0.21,
+    ]);
 
     expect(uploadsAt(gl, uniforms.get("metalness"))).toEqual([0.75]);
     expect(uploadsAt(gl, uniforms.get("roughness"))).toEqual([0.2]);
@@ -8565,6 +8569,18 @@ describe("StandardProgram — compilation and linking (§59, §61, §89)", () =>
     // Scratch is copied at upload time, as everywhere in this backend.
     emissive[0] = 0;
     expect(uploadsAt(gl, uniforms.get("emissive"))).toEqual([[4, 2, 1]]);
+  });
+
+  it("restores the default dielectric when switching surface materials", () => {
+    const gl = createFakeGl();
+    const program = StandardProgram.create(gl);
+    program.use();
+    program.setSurface(0, 1, [0, 0, 0], 0.25);
+    program.setSurface(0, 1, [0, 0, 0], 0.25);
+    program.setSurface(0, 1, [0, 0, 0]);
+    expect(
+      uploadsAt(gl, standardUniforms(gl).get("dielectricReflectanceOffset")),
+    ).toEqual([0.21, 0]);
   });
 
   it("uploads the lights and the eye out of copied scratch", () => {
@@ -10749,36 +10765,38 @@ describe("WebglRenderer — §65 batching, opt-in (R-9)", () => {
     expect(gl.countOf("drawElements")).toBe(2);
   });
 
-  it("batches a run of line geometries, counting no triangles (§84)", async () => {
-    const { renderer, gl, camera } = await initialized();
-    const statistics = createRenderStatistics();
-    renderer.statistics = statistics;
-    renderer.batching = createGlBatching();
-    const material = new TestMaterial();
-    const lines = (): TestGeometry =>
-      new TestGeometry(
-        new Float32Array([0, 0, 0, 1, 0, 0]),
-        undefined,
-        "lines",
+  it.each([
+    ["lines", GL.LINES],
+    ["points", GL.POINTS],
+  ] as const)(
+    "batches a %s run without counting triangles",
+    async (mode, expected) => {
+      const { renderer, gl, camera } = await initialized();
+      const statistics = createRenderStatistics();
+      renderer.statistics = statistics;
+      renderer.batching = createGlBatching();
+      const material = new TestMaterial();
+      const lines = (): TestGeometry =>
+        new TestGeometry(new Float32Array([0, 0, 0, 1, 0, 0]), undefined, mode);
+      const root = createRoot();
+      root.add(
+        new Renderable(lines().asGeometry, material.asMaterial),
+        new Renderable(lines().asGeometry, material.asMaterial),
       );
-    const root = createRoot();
-    root.add(
-      new Renderable(lines().asGeometry, material.asMaterial),
-      new Renderable(lines().asGeometry, material.asMaterial),
-    );
-    gl.reset();
+      gl.reset();
 
-    renderer.render(root, [createView(camera)]);
+      renderer.render(root, [createView(camera)]);
 
-    expect(gl.callsOf("drawElements")[0].args).toEqual([
-      GL.LINES,
-      4,
-      GL.UNSIGNED_INT,
-      0,
-    ]);
-    expect(statistics.drawCalls).toBe(1);
-    expect(statistics.triangles).toBe(0);
-  });
+      expect(gl.callsOf("drawElements")[0].args).toEqual([
+        expected,
+        4,
+        GL.UNSIGNED_INT,
+        0,
+      ]);
+      expect(statistics.drawCalls).toBe(1);
+      expect(statistics.triangles).toBe(0);
+    },
+  );
 
   it("does not leak the survivor when only one of the two buffers is allocated", () => {
     let created = 0;

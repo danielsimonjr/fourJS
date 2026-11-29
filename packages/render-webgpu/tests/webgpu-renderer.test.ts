@@ -115,12 +115,12 @@ class TestGeometry {
 
   indices: Uint16Array | Uint32Array | undefined;
 
-  mode: "triangles" | "lines" = "triangles";
+  mode: "triangles" | "lines" | "points" = "triangles";
 
   constructor(
     positions: Float32Array,
     indices?: Uint16Array | Uint32Array,
-    mode: "triangles" | "lines" = "triangles",
+    mode: "triangles" | "lines" | "points" = "triangles",
     colors?: Float32Array,
   ) {
     nextGeometryId += 1;
@@ -2092,7 +2092,10 @@ describe("WebgpuRenderer batching (§65, WP-R1.3)", () => {
     expect(harness.gpu.countOf("pass.draw")).toBe(1);
   });
 
-  it("merges a lines run under the line-list topology", () => {
+  it.each([
+    ["lines", "line-list"],
+    ["points", "point-list"],
+  ] as const)("merges a %s run using its own topology", (mode, expected) => {
     harness.renderer.batching = createWgpuBatching();
     const statistics = createRenderStatistics();
     harness.renderer.statistics = statistics;
@@ -2101,7 +2104,7 @@ describe("WebgpuRenderer batching (§65, WP-R1.3)", () => {
       new TestGeometry(
         new Float32Array([-0.5, 0, 0, 0.5, 0, 0]),
         undefined,
-        "lines",
+        mode,
       );
     const root = createRoot();
     root.add(renderable(segment(), material));
@@ -2112,7 +2115,7 @@ describe("WebgpuRenderer batching (§65, WP-R1.3)", () => {
     const label = pipelineLabels(harness.gpu).find((candidate) =>
       candidate.startsWith("fourJS:batch|"),
     );
-    expect(label).toContain("line-list");
+    expect(label).toContain(expected);
     expect(statistics.drawCalls).toBe(1);
     expect(statistics.triangles).toBe(0);
   });
@@ -2324,6 +2327,8 @@ class TestStandardMaterial {
   readonly baseColor: [number, number, number, number];
 
   metalness = 0;
+
+  dielectricReflectance?: number;
 
   roughness = 1;
 
@@ -2619,6 +2624,7 @@ describe("WebgpuRenderer shading (§68, §59, WP-R1.5)", () => {
     material.metalness = 0.75;
     material.roughness = 0.3;
     material.emissive = [0.01, 0.02, 0.03];
+    material.dielectricReflectance = 0.25;
     root.add(new Renderable(litTriangle().asGeometry, material.asMaterial));
     const view = createView();
     const camera = view.camera as unknown as TestCamera;
@@ -2643,7 +2649,12 @@ describe("WebgpuRenderer shading (§68, §59, WP-R1.5)", () => {
         base + STANDARD_EMISSIVE_OFFSET / 4,
         base + STANDARD_EMISSIVE_OFFSET / 4 + 4,
       ),
-    ).toEqual([Math.fround(0.01), Math.fround(0.02), Math.fround(0.03), 0]);
+    ).toEqual([
+      Math.fround(0.01),
+      Math.fround(0.02),
+      Math.fround(0.03),
+      Math.fround(0.21),
+    ]);
     expect(
       floats.slice(
         base + STANDARD_SURFACE_OFFSET / 4,

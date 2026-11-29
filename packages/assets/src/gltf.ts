@@ -27,7 +27,7 @@
  *   normals, uvs, colors, joints, weights, and up to four morph targets (`targets[0]`
  *   `POSITION`/`NORMAL` stored as absolute `positions1`/`normals1`, further
  *   targets as absolute `extraMorphTargets`) — plus
- *   indices, `triangles` and `lines` modes, interleaved and strided accessors.
+ *   indices, `points`, `lines`, and `triangles` modes, interleaved and strided accessors.
  * - **Materials**: §59's metallic-roughness tier — base colour factor and
  *   texture, metallic/roughness factors, packed `metallicRoughnessTexture`
  *   (linear), emissive factor, `OPAQUE`/`BLEND`. Packed MR and emissive
@@ -62,11 +62,12 @@
  *
  * **Refused, loudly and by name** (§85, §96 — retrying cannot fix a file):
  * any `extensionsRequired` entry other than `KHR_draco_mesh_compression`
- * (with `dracoDecoder`) and `KHR_texture_basisu` (with `basisTranscoder`),
+ * (with `dracoDecoder`), `KHR_texture_basisu` (with `basisTranscoder`),
+ * `KHR_materials_ior`, and `KHR_materials_emissive_strength`,
  * sparse accessors, more than four morph targets (`primitive.targets.length`
  * or `meshes.weights`/`nodes.weights` outside 1..4, a target `TANGENT`
  * stream), `CUBICSPLINE` samplers, `MASK` alpha (no cutoff in the material
- * tier), point/strip/fan primitive modes, `TEXCOORD_1`-indexed texture slots,
+ * tier), strip/fan primitive modes, `TEXCOORD_1`-indexed texture slots,
  * accessors without a buffer view (except Draco-backed ones), and non-base64
  * `data:` URIs.
  *
@@ -157,6 +158,8 @@ import {
   type TextureWrapMode,
 } from "./texture.js";
 
+const IOR_EXTENSION = "KHR_materials_ior";
+const EMISSION_EXTENSION = "KHR_materials_emissive_strength";
 const BASISU_EXTENSION = "KHR_texture_basisu";
 
 /**
@@ -204,10 +207,10 @@ const TYPE_COMPONENTS: Readonly<Record<string, number>> = {
 };
 
 /**
- * How a primitive's vertices assemble — the two modes the geometry layer
- * draws (§53). glTF's other five modes are refused by name.
+ * How a primitive's vertices assemble — the three list modes the geometry layer
+ * draws (§53). The strip, loop, and fan modes are refused by name.
  */
-export type GltfPrimitiveMode = "triangles" | "lines";
+export type GltfPrimitiveMode = "triangles" | "lines" | "points";
 
 /** An animation channel's target transform channel (§17). */
 export type GltfChannelPath = "translation" | "rotation" | "scale" | "weights";
@@ -281,6 +284,8 @@ export interface GltfMaterialRecord {
   readonly baseColor: readonly [number, number, number, number];
   /** Metallic factor; glTF's default is `1`. */
   readonly metalness: number;
+  /** Authored dielectric index from KHR_materials_ior. Defaults to 1.5 when absent. */
+  readonly ior?: number;
   /** Roughness factor; glTF's default is `1`. */
   readonly roughness: number;
   /** Emissive factor, RGB, finite. */
@@ -1623,6 +1628,8 @@ async function parseGltf(
     const unsupported = list.filter(
       (entry) =>
         !(
+          entry === IOR_EXTENSION ||
+          entry === EMISSION_EXTENSION ||
           (entry === DRACO_EXTENSION && options.dracoDecoder !== undefined) ||
           (entry === BASISU_EXTENSION && options.basisTranscoder !== undefined)
         ),
@@ -1632,7 +1639,7 @@ async function parseGltf(
         url,
         "extensionsRequired",
         `the document requires extension(s) ${unsupported.map(String).join(", ")}; ` +
-          "no extension — compression included — is in the §78 tier" +
+          "the enabled loader cannot decode those extensions" +
           (unsupported.includes(DRACO_EXTENSION)
             ? " (supply GltfLoaderOptions.dracoDecoder for Draco)."
             : unsupported.includes(BASISU_EXTENSION)
@@ -1652,11 +1659,15 @@ async function parseGltf(
   };
 
   const used = document["extensionsUsed"];
-  if (used !== undefined && asArray(used, url, "extensionsUsed").length > 0) {
-    ignore(
-      context,
-      `extensionsUsed (${asArray(used, url, "extensionsUsed").map(String).join(", ")})`,
+  if (used !== undefined) {
+    const ignoredExtensions = asArray(used, url, "extensionsUsed").filter(
+      (name) => name !== IOR_EXTENSION && name !== EMISSION_EXTENSION,
     );
+    if (ignoredExtensions.length)
+      ignore(
+        context,
+        `extensionsUsed (${ignoredExtensions.map(String).join(", ")})`,
+      );
   }
   if (collection(document, "cameras", url).length > 0) {
     ignore(context, "cameras");
@@ -2009,6 +2020,49 @@ async function parseGltf(
       url,
       where,
     );
+    let ior: number | undefined;
+    let emissiveStrength = 1;
+    if (record["extensions"] !== undefined) {
+      const extensions = asObject(
+        record["extensions"],
+        url,
+        where + ".extensions",
+      );
+      if (extensions[IOR_EXTENSION] !== undefined) {
+        const path = where + ".extensions." + IOR_EXTENSION;
+        ior = optionalNumber(
+          asObject(extensions[IOR_EXTENSION], url, path),
+          "ior",
+          1.5,
+          url,
+          path,
+        );
+        if (ior !== 0 && ior < 1)
+          refuse(url, path, "ior must be zero or at least 1.");
+      }
+      if (extensions[EMISSION_EXTENSION] !== undefined) {
+        const path = where + ".extensions." + EMISSION_EXTENSION;
+        emissiveStrength = optionalNumber(
+          asObject(extensions[EMISSION_EXTENSION], url, path),
+          "emissiveStrength",
+          1,
+          url,
+          path,
+        );
+        if (
+          emissiveStrength < 0 ||
+          emissive.some(
+            (channel) => !Number.isFinite(channel * emissiveStrength),
+          )
+        ) {
+          refuse(
+            url,
+            path,
+            "emissiveStrength must produce finite emission and be nonnegative.",
+          );
+        }
+      }
+    }
     const alphaMode = record["alphaMode"] ?? "OPAQUE";
     if (alphaMode !== "OPAQUE" && alphaMode !== "BLEND") {
       const label = typeof alphaMode === "string" ? alphaMode : "(non-string)";
@@ -2048,7 +2102,12 @@ async function parseGltf(
       baseColor: [baseColor[0], baseColor[1], baseColor[2], baseColor[3]],
       metalness,
       roughness,
-      emissive: [emissive[0], emissive[1], emissive[2]],
+      ...(ior === undefined ? {} : { ior }),
+      emissive: [
+        emissive[0] * emissiveStrength,
+        emissive[1] * emissiveStrength,
+        emissive[2] * emissiveStrength,
+      ],
       baseColorTexture,
       metallicRoughnessTexture,
       emissiveTexture,
@@ -2881,8 +2940,8 @@ function decodeDraco(
     );
   }
   // The Draco route has no accessor to prove the index count against: a
-  // count that is not a whole number of triangles (lines) is refused here.
-  const step = mode === "triangles" ? 3 : 2;
+  // partial triangle or line is refused here.
+  const step = mode === "points" ? 1 : mode === "triangles" ? 3 : 2;
   if (streams.indices !== undefined && streams.indices.length % step !== 0) {
     refuse(
       url,
@@ -2923,6 +2982,8 @@ function parsePrimitive(
   let mode: GltfPrimitiveMode;
   if (modeValue === 4) {
     mode = "triangles";
+  } else if (modeValue === 0) {
+    mode = "points";
   } else if (modeValue === 1) {
     mode = "lines";
   } else {
@@ -2930,7 +2991,7 @@ function parsePrimitive(
     refuse(
       url,
       `${where}.mode`,
-      `primitive mode ${label} is refused by name — the geometry layer draws triangles (4) and lines (1).`,
+      `primitive mode ${label} is refused by name — the geometry layer draws points (0), lines (1), and triangles (4).`,
       { found: modeValue },
     );
   }
@@ -3108,7 +3169,7 @@ function parsePrimitive(
     );
   }
 
-  const primitiveSize = mode === "triangles" ? 3 : 2;
+  const primitiveSize = mode === "points" ? 1 : mode === "triangles" ? 3 : 2;
   const drawCount = indices === undefined ? vertexCount : indices.length;
   if (drawCount % primitiveSize !== 0) {
     refuse(

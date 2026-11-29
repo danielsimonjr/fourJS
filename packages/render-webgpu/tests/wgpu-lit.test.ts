@@ -321,7 +321,7 @@ describe("the shaded WGSL builders", () => {
     // R-13's conventions, spelled where the GL module spells them.
     expect(flat).toContain(HEMISPHERE_IRRADIANCE_WGSL);
     expect(flat).toContain("hemisphereAmbient(normalLength, nHemi)");
-    expect(flat).toContain("DIELECTRIC_F0 : f32 = 0.04");
+    expect(flat).toContain("DIELECTRIC_F0 + draw.emissive.w");
     expect(flat).toContain("MIN_ROUGHNESS : f32 = 0.045");
     expect(flat).toContain("lights.cameraPosition.xyz");
     expect(flat).not.toContain("textureSample");

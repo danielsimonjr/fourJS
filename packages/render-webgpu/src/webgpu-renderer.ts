@@ -186,7 +186,11 @@ import {
   createEffectBindGroupLayout,
   type WgpuEffectKind,
 } from "./wgpu-effect.js";
-import { WgpuGeometryCache, type WgpuGeometryRecord } from "./wgpu-geometry.js";
+import {
+  geometryTopology,
+  WgpuGeometryCache,
+  type WgpuGeometryRecord,
+} from "./wgpu-geometry.js";
 import { WgpuGpuTimer } from "./wgpu-gpu-timer.js";
 import {
   LIGHTS_BIND_GROUP_INDEX,
@@ -3269,7 +3273,7 @@ export class WebgpuRenderer implements Renderer {
   #acquireSkinnedShadowPipeline(
     programs: SkinnedPrograms,
     descriptor: {
-      topology: "triangle-list" | "line-list";
+      topology: "triangle-list" | "line-list" | "point-list";
       colorFormat: string;
       depthFormat: string;
     },
@@ -4015,7 +4019,7 @@ export class WebgpuRenderer implements Renderer {
     // (`batchVertexBufferLayout`). A sprite batch never reaches here with
     // `null`; the caller skipped the whole run.
     const mapGroup = batch.hasUvs ? mapBindGroup : null;
-    const topology = batch.mode === "lines" ? "line-list" : "triangle-list";
+    const topology = geometryTopology(batch.mode);
     const pipeline = pipelines.acquire({
       kind: "batch",
       vertexColors: batch.hasColors,
@@ -4432,7 +4436,7 @@ export class WebgpuRenderer implements Renderer {
     staging[emissiveBase] = emissive[0];
     staging[emissiveBase + 1] = emissive[1];
     staging[emissiveBase + 2] = emissive[2];
-    staging[emissiveBase + 3] = 0;
+    staging[emissiveBase + 3] = (material.dielectricReflectance ?? 0.04) - 0.04;
     const surfaceBase = base + STANDARD_SURFACE_OFFSET / 4;
     staging[surfaceBase] = material.metalness;
     staging[surfaceBase + 1] = material.roughness;
