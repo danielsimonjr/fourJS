@@ -1004,6 +1004,7 @@ function cycleMode(scene: Scene): void {
       // this solver.
       world.setBodyControlMode(link.node, "dynamic", {
         inheritVelocityFrom: link.target,
+        fixedDeltaSeconds: app.scheduler.fixedDeltaTime,
       });
     }
     setWeights(scene, 0);

@@ -1,0 +1,146 @@
+import { expect, it } from "vitest";
+import { createPlyLoader, type PlyLoaderOptions } from "../src/index.js";
+
+const vertices =
+  "element vertex 3\nproperty float x\nproperty float y\nproperty float z";
+const face = "element face 1\nproperty list uchar int vertex_indices";
+const triangle = "0 0 0 2 0 0 0 1 0";
+const ascii = (schema: string, body: string) =>
+  `ply\nformat ascii 1.0\n${schema}\nend_header\n${body}`;
+const load = (body: string | ArrayBuffer, options?: PlyLoaderOptions) =>
+  createPlyLoader(options).load(new Response(body), "sample.ply");
+
+it("reads reordered attributes, unknown lists, normalized vertex colors and native point topology", async () => {
+  const mesh = await load(
+    ascii(
+      `comment points
+obj_info metadata
+element extra 1
+property list uchar int ids
+element vertex 1
+property float z
+property short x
+property double y
+property ushort red
+property ushort green
+property ushort blue
+property uchar alpha
+property float nx
+property float ny
+property float nz
+property float texture_v
+property float texture_u`,
+      "2 42 43 3 -2 4 65535 32768 0 128 0 -1 0 .75 .25",
+    ).replaceAll("\n", "\r\n"),
+  );
+  expect(mesh.mode).toBe("points");
+  expect([...mesh.positions]).toEqual([-2, 4, 3]);
+  expect([...mesh.normals!]).toEqual([0, -1, 0]);
+  expect([...mesh.uvs!]).toEqual([0.25, 0.75]);
+  expect(mesh.colors![0]).toBe(1);
+  expect(mesh.colors![1]).toBeCloseTo(0.21405);
+  expect(mesh.colors![3]).toBeCloseTo(128 / 255);
+});
+
+it.each([true, false])(
+  "reads binary PLY integer, float and double positions with little endian %s",
+  async (little) => {
+    const header = new TextEncoder().encode(
+      `ply\nformat binary_${little ? "little" : "big"}_endian 1.0\nelement vertex 3\nproperty short x\nproperty float y\nproperty double z\n${face}\nend_header\n`,
+    );
+    const bytes = new Uint8Array(header.length + 3 * 14 + 13);
+    bytes.set(header);
+    const view = new DataView(bytes.buffer);
+    let offset = header.length;
+    for (let i = 0; i < 3; i++) {
+      view.setInt16(offset, -i, little);
+      view.setFloat32(offset + 2, i + 0.5, little);
+      view.setFloat64(offset + 6, i + 1.25, little);
+      offset += 14;
+    }
+    bytes[offset++] = 3;
+    for (const index of [0, 2, 1]) {
+      view.setInt32(offset, index, little);
+      offset += 4;
+    }
+    const mesh = await load(bytes.buffer);
+    expect([...mesh.positions]).toEqual([
+      0, 0.5, 1.25, -1, 1.5, 2.25, -2, 2.5, 3.25,
+    ]);
+    expect(mesh.indices).toEqual(new Uint16Array([0, 2, 1]));
+    await expect(load(bytes.slice(0, -1).buffer)).rejects.toThrow(/truncated/i);
+  },
+);
+
+it("expands face-local colors and quad UVs with faces preceding vertices", async () => {
+  const mesh = await load(
+    ascii(
+      `element face 1
+property list uchar float texcoord
+property float red
+property float green
+property float blue
+property list uchar uint vertex_index
+${vertices.replace("vertex 3", "vertex 4")}`,
+      "8 0 0 1 0 1 1 0 1 1 0 0 4 0 1 2 3   0 0 0 1 0 0 1 1 0 0 1 0",
+    ),
+  );
+  expect(mesh.indices).toBeUndefined();
+  expect([...mesh.positions]).toEqual([
+    0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 1, 0,
+  ]);
+  expect([...mesh.uvs!]).toEqual([0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1]);
+  expect([...mesh.colors!]).toEqual(
+    Array.from({ length: 6 }, () => [1, 0, 0, 1]).flat(),
+  );
+});
+
+it("enforces both input and aggregate allocation budgets before expansion", async () => {
+  const body = ascii(vertices + "\n" + face, triangle + " 3 0 1 2");
+  await expect(load(body, { maximumBytes: 5 })).rejects.toThrow(/maximumBytes/);
+  await expect(load(body, { maximumDecodedBytes: 65 })).rejects.toThrow(
+    /maximumDecodedBytes/,
+  );
+  expect((await load(body, { maximumDecodedBytes: 66 })).indices?.length).toBe(
+    3,
+  );
+  await expect(
+    load(ascii(vertices.replace("vertex 3", "vertex 999999999"), ""), {
+      maximumDecodedBytes: 1024,
+    }),
+  ).rejects.toThrow(/maximumDecodedBytes/);
+});
+
+it.each([
+  ["wrong identifier", ascii(vertices, triangle).replace("ply", "bad")],
+  ["bad version", ascii(vertices, triangle).replace("1.0", "2.0")],
+  ["unknown scalar", ascii(vertices, triangle).replace("float", "half")],
+  ["duplicate name", ascii(vertices + "\nproperty double x", triangle)],
+  ["missing position", ascii(vertices.replace("float z", "float q"), triangle)],
+  [
+    "float list count",
+    ascii(vertices + "\n" + face.replace("uchar", "float"), triangle),
+  ],
+  [
+    "float index",
+    ascii(vertices + "\n" + face.replace(" int ", " float "), triangle),
+  ],
+  ["non-finite position", ascii(vertices, triangle.replace("2", "1e40"))],
+  ["out-of-range index", ascii(vertices + "\n" + face, triangle + " 3 0 1 3")],
+  ["small face", ascii(vertices + "\n" + face, triangle + " 2 0 1")],
+  [
+    "missing UV pair",
+    ascii(
+      vertices + "\n" + face + "\nproperty list uchar float texcoord",
+      triangle + " 3 0 1 2 2 0 0",
+    ),
+  ],
+  ["trailing data", ascii(vertices, triangle + " 5")],
+  ["short file", ascii(vertices, "0")],
+  [
+    "oversized integer",
+    ascii(vertices.replace("float x", "uchar x"), triangle.replace("2", "256")),
+  ],
+])("rejects %s", async (_, body) => {
+  await expect(load(body)).rejects.toThrow();
+});

@@ -13,16 +13,26 @@ of a transformed direction, so retain the fourJS transform contract.
 
 | Capability | Existing implementation or verification | Remaining work |
 | --- | --- | --- |
-| Scene transforms, cameras and visibility | Native scene graph, perspective and orthographic projections with full-image tiles, camera layers and world/local conversion in `@fourjs/scene` | Tiled rendering and picking agree in a WebGL readback test. Verify stereo views and distance-dependent levels of detail. |
+| Scene transforms, cameras and visibility | Native scene graph, perspective and orthographic projections with full-image tiles, camera layers and world/local conversion in `@fourjs/scene` | Tiled rendering and picking agree in a WebGL readback test. Per-camera LOD rendering and picking landed in #158. Verify authored stereo and cube views. |
 | Geometry construction and editing | Indexed triangle and line buffers, parametric primitives including torus knots, lathe sweeps and subdivided polyhedra, 2D paths, 3D Bézier and Catmull–Rom distance traversal with tube sweeps, tessellation, skin and morph streams in `@fourjs/geometry` | Verify additional curve and surface families. Mesh normal generation and expansion of indexed geometry landed in #156. |
-| Animation and interaction | Clips, mixers, blending and timelines in `@fourjs/animation`; picking and input propagation in `@fourjs/input`; orbit and trackball rigs in motion and scene | Verify ping-pong playback, root motion at turnarounds and camera-specific selection. |
-| Assets and interchange | Asset manager, glTF camera import, glTF including cubic-spline transform and morph clips, textures and bounded image/mesh decoding in `@fourjs/assets` | Track import and export separately, including STL, OBJ and glTF export. Test round trips on actual geometry. |
+| Animation and interaction | Clips, mixers, blending and timelines in `@fourjs/animation`; picking and input propagation in `@fourjs/input`; orbit and trackball rigs in motion and scene | Ping-pong playback and root motion across turnarounds landed in #155. Verify additive clips, object groups and the remaining animation blending modes. |
+| Assets and interchange | Asset manager, glTF camera import and cubic-spline transform and morph clips, textures and bounded image/mesh decoding in `@fourjs/assets` | STL import/export (#157), OBJ import/export (#160, #166), XYZ point import (#175), and static GLB mesh hierarchy export (#170, #176) are verified. Check animated, skinned and textured scene export separately. |
 | Materials, textures and rendering | Standard and node materials, WebGL/WebGPU backends, shadow and post-processing passes | Compare environment lighting, physical material lobes, texture sampling, draw topologies and post-processing with rendered fixtures. |
 | Math and spatial queries | Native vectors, matrices, quaternions and frustum queries; r187 differential tests for vector arithmetic and transforms, Box2 bounds and Line3 segment queries | Verify geometric queries and new operations with representative native callers. |
-| Platform features and add-ons | Coverage has not been established for spatial audio, WebXR, the remaining interchange formats and the full add-on collection. | Inventory the capabilities and identify native equivalents or missing application paths before claiming parity. |
+| Platform features and add-ons | Spatial listener and emitter transforms drive native Web Audio (#168), including stereo energy verified with an OfflineAudioContext. Coverage remains open for WebXR, other interchange formats and the full add-on collection. | Inventory the capabilities and identify native equivalents or missing application paths before claiming parity. |
 
 These rows track work at the capability level. A matching method name or a
 passing math test alone does not establish renderer, loader or add-on parity.
+
+### Open functionality to verify against r187
+
+- **Core rendering.** Alpha-mask color, picking and shadow passes have real WebGL and WebGPU pixel coverage (#172). Test environment illumination separately from the merged cube background (#171). Track physical transmission and thickness, clearcoat, sheen, anisotropy, iridescence, dispersion and scene fog individually.
+- **Scene interchange.** Directional, point and spot lights import via `KHR_lights_punctual` (#164). Binary mesh exports preserve node transforms, reused geometry, indexed topology and absolute morph targets. A complete scene exporter also needs material images, cameras, lights, skeletons and animated channels. Verify each with a round trip.
+- **Geometry and queries.** Check bounding volumes, plane, triangle and ray queries with nonuniform scales and degenerate inputs. Verify curve length traversal, weighted surface sampling, spatial acceleration and mesh modifiers independently.
+- **Renderer and platform add-ons.** Track effects and controls by observable behavior. Verify stereo views, XR session teardown and target ownership, depth and color formats, tone mapping, reflectors, wide lines and splat rendering with relevant fixtures.
+- **Remaining loaders and exporters.** Keep import and export as separate entries. Compare texture containers and HDR images, scene and CAD formats (including Collada, FBX, USD and 3MF), point/volume data and animation formats. Test real upstream samples and malformed input.
+
+Use the pinned `three@0.187.0` in `packages/math` to inspect the actual reference implementation and inventory. Core modules live under [src](https://github.com/mrdoob/three.js/tree/r187/src), with additional [loaders](https://github.com/mrdoob/three.js/tree/r187/examples/jsm/loaders), [exporters](https://github.com/mrdoob/three.js/tree/r187/examples/jsm/exporters) and [other add-ons](https://github.com/mrdoob/three.js/tree/r187/examples/jsm).
 
 ## 2026-09-12 — §96 image decoder memory
 
