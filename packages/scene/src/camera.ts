@@ -261,6 +261,10 @@ export interface CameraViewOffset {
   height: number;
 }
 
+function positiveFinite(value: number): boolean {
+  return value > 0 && Number.isFinite(value);
+}
+
 /** Common view-offset controls for perspective and orthographic projections. */
 abstract class TiledCamera extends Camera {
   /** The tile last configured by {@link setViewOffset}. Null until first use. */
@@ -268,6 +272,9 @@ abstract class TiledCamera extends Camera {
 
   /** Backend convention used to rebuild a projection when a tile changes. */
   protected lastDepthRange: DepthRange = DEFAULT_DEPTH_RANGE;
+
+  /** Perspective projections follow the full image's aspect ratio. */
+  protected updateFullImageAspect?(width: number, height: number): void;
 
   /** Selects a tile of the full image and rebuilds both projection matrices immediately. */
   setViewOffset(
@@ -279,14 +286,10 @@ abstract class TiledCamera extends Camera {
     height: number,
   ): void {
     if (!(
-      Number.isFinite(fullWidth) &&
-      fullWidth > 0 &&
-      Number.isFinite(fullHeight) &&
-      fullHeight > 0 &&
-      Number.isFinite(width) &&
-      width > 0 &&
-      Number.isFinite(height) &&
-      height > 0 &&
+      positiveFinite(fullWidth) &&
+      positiveFinite(fullHeight) &&
+      positiveFinite(width) &&
+      positiveFinite(height) &&
       Number.isFinite(x) &&
       Number.isFinite(y)
     )) {
@@ -294,7 +297,7 @@ abstract class TiledCamera extends Camera {
         "Camera view dimensions must be finite and positive, with finite offsets.",
       );
     }
-    if (this instanceof PerspectiveCamera) this.aspect = fullWidth / fullHeight;
+    this.updateFullImageAspect?.(fullWidth, fullHeight);
     const view = (this.view ??= {
       enabled: true,
       fullWidth,
@@ -367,6 +370,13 @@ export class PerspectiveCamera extends TiledCamera {
     this.near = options.near ?? DEFAULT_NEAR;
     this.far = options.far ?? DEFAULT_FAR;
     this.#writeProjection(DEFAULT_DEPTH_RANGE);
+  }
+
+  protected override updateFullImageAspect(
+    width: number,
+    height: number,
+  ): void {
+    this.aspect = width / height;
   }
 
   override updateProjectionMatrix(
