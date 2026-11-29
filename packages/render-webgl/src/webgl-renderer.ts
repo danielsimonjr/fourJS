@@ -3403,6 +3403,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               item.material.metalness,
               item.material.roughness,
               item.material.emissive,
+              item.material.dielectricReflectance,
             );
           } else {
             if (activeKind !== "unlit") {

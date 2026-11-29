@@ -888,3 +888,19 @@ describe("StandardMaterial alpha cutoffs", () => {
     material.dispose();
   });
 });
+
+it("derives normal-incidence reflectance from a validated dielectric IOR", () => {
+  const material = new StandardMaterial();
+  expect(material.dielectricReflectance).toBe(0.04);
+  expect(new StandardMaterial({ ior: 0 }).dielectricReflectance).toBe(1);
+  material.ior = 1;
+  expect(material.dielectricReflectance).toBe(0);
+  material.ior = 2;
+  expect(material.dielectricReflectance).toBeCloseTo(1 / 9);
+  expect(material.version).toBe(2);
+  expect(() => {
+    material.ior = Infinity;
+  }).toThrow(RangeError);
+  expect(material.ior).toBe(2);
+  expect(() => new StandardMaterial({ ior: 0.5 })).toThrow(RangeError);
+});

@@ -25,7 +25,7 @@
  * ```text
  * albedo   = baseColor × map
  * diffuse  = albedo × (1 − metalness)
- * F0       = mix(0.04, albedo, metalness)
+ * F0       = mix(dielectricReflectance, albedo, metalness)
  * α        = roughness²
  * D        = α² / (NdotH²(α² − 1) + 1)²          GGX, with 1/π folded out
  * V        = 0.5 / (NdotL·√(NdotV²(1−α²)+α²) + NdotV·√(NdotL²(1−α²)+α²))
@@ -214,6 +214,7 @@ uniform float alphaCutoff;
 uniform bool alphaMaskEnabled;
 uniform float metalness;
 uniform float roughness;
+uniform float dielectricReflectanceOffset;
 uniform vec3 emissive;
 uniform vec3 ambientLight;
 uniform vec3 lightDirection;
@@ -299,7 +300,7 @@ void main() {
 
   vec3 albedo = base.rgb;
   vec3 diffuseColor = albedo * (1.0 - metal);
-  vec3 f0 = mix(vec3(DIELECTRIC_F0), albedo, metal);
+  vec3 f0 = mix(vec3(DIELECTRIC_F0 + dielectricReflectanceOffset), albedo, metal);
   float normalLength = length(vNormal);
   vec3 n = normalLength > 0.0 ? vNormal / normalLength : vec3(0.0);
   if (useNormalMap && normalLength > 0.0) {
@@ -429,6 +430,8 @@ export class StandardProgram implements Disposable {
   readonly #occlusionMapLocation: GlUniformLocation;
   readonly #useOcclusionMapLocation: GlUniformLocation;
   readonly #normalScaleLocation: GlUniformLocation;
+  #lastDielectricReflectance = 0.04;
+  readonly #dielectricReflectanceLocation: GlUniformLocation;
   readonly #occlusionStrengthLocation: GlUniformLocation;
   #normalScale = 1;
   #occlusionStrength = 1;
@@ -532,6 +535,7 @@ export class StandardProgram implements Disposable {
     this.#useOcclusionMapLocation = locations[20];
     this.#normalScaleLocation = locations[21];
     this.#occlusionStrengthLocation = locations[22];
+    this.#dielectricReflectanceLocation = locations[23];
   }
 
   /**
@@ -573,6 +577,7 @@ export class StandardProgram implements Disposable {
         "useOcclusionMap",
         "normalScaleOffset",
         "occlusionStrengthOffset",
+        "dielectricReflectanceOffset",
       ];
       return new StandardProgram(
         gl,
@@ -675,7 +680,15 @@ export class StandardProgram implements Disposable {
     metalness: number,
     roughness: number,
     emissive: readonly [number, number, number],
+    dielectricReflectance = 0.04,
   ): void {
+    if (dielectricReflectance !== this.#lastDielectricReflectance) {
+      this.#gl.uniform1f(
+        this.#dielectricReflectanceLocation,
+        dielectricReflectance - 0.04,
+      );
+      this.#lastDielectricReflectance = dielectricReflectance;
+    }
     this.#gl.uniform1f(this.#metalnessLocation, metalness);
     this.#gl.uniform1f(this.#roughnessLocation, roughness);
     vec3Scratch[0] = emissive[0];

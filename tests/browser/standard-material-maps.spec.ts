@@ -40,6 +40,9 @@ test("standard normal maps perturb lighting and AO attenuates ambient only", asy
   expect(errors).toEqual([]);
   for (const sample of Object.values(pixels)) expect(sample[3]).toBe(255);
   for (let channel = 0; channel < 3; channel += 1) {
+    expect(pixels.diamondIndex[channel]).toBeGreaterThan(
+      pixels.matchedIndex[channel] + 4,
+    );
     const baseline = pixels.geometric[channel];
     expect(baseline).toBeGreaterThan(25);
     expect(baseline).toBeLessThan(45);
