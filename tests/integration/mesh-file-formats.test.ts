@@ -1,7 +1,45 @@
-import { AssetManager, createObjLoader, createStlLoader } from "@fourjs/assets";
+import {
+  AssetManager,
+  createObjLoader,
+  createPlyLoader,
+  createStlLoader,
+} from "@fourjs/assets";
 import { BufferGeometry, exportBinaryStl } from "@fourjs/geometry";
 import { Matrix4 } from "@fourjs/math";
 import { expect, it } from "vitest";
+
+it.each(["points", "triangles"] as const)(
+  "loads PLY %s through the asset manager into native geometry",
+  async (mode) => {
+    const body = [
+      "ply",
+      "format ascii 1.0",
+      "element vertex 3",
+      "property float x",
+      "property float y",
+      "property float z",
+      ...(mode === "triangles"
+        ? ["element face 1", "property list uchar int vertex_indices"]
+        : []),
+      "end_header",
+      "0 0 0 2 0 0 0 1 0",
+      ...(mode === "triangles" ? ["3 0 2 1"] : []),
+    ].join("\n");
+    const manager = new AssetManager({
+      fetch: () => Promise.resolve(new Response(body)),
+    });
+    const loader = createPlyLoader();
+    const native = new BufferGeometry(
+      await manager.load("geometry.ply", loader),
+    );
+    expect(native.mode).toBe(mode);
+    expect(native.drawCount).toBe(3);
+    expect(native.computeBounds().max.x).toBe(2);
+    native.dispose();
+    manager.release("geometry.ply", loader);
+    manager.dispose();
+  },
+);
 
 it("loads an STL through the asset manager and constructs a native triangle mesh", async () => {
   const body =
