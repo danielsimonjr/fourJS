@@ -22,6 +22,8 @@
  * measured what an eager pipeline costs every bundle.
  */
 
+import type { Node } from "@fourjs/scene";
+import type { TextureCache } from "./gl-texture.js";
 import type { Matrix4 } from "@fourjs/math";
 import type {
   SceneLights,
@@ -163,9 +165,9 @@ export interface StandardMaterialBindings extends StandardPipeline {
     program: StandardPipeline,
     lights: SceneLights,
     cameraWorld: Matrix4,
-    environmentIntensity: number,
-    environmentMaxLod?: number,
-  ): void;
+    root: Node,
+    textures: TextureCache,
+  ): boolean;
   baseMap(
     material: StandardRenderItem["material"],
   ): StandardRenderItem["material"]["map"];

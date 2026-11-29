@@ -76,10 +76,13 @@ import { useFogProgram } from "./gl-program.js";
  * them. Tone mapping — §60a's other half — waits on HDR float targets.
  */
 
+import type { Node } from "@fourjs/scene";
+import type { TextureCache } from "./gl-texture.js";
 import type { Disposable } from "@fourjs/core";
 import type { Matrix4, Vector3 } from "@fourjs/math";
 import {
   TransmissionCapture,
+  getEnvironmentLight,
   type SceneLights,
   type StandardRenderItem,
 } from "@fourjs/render";
@@ -1233,10 +1236,23 @@ export class StandardProgram implements Disposable {
     program: StandardPipeline,
     lights: SceneLights,
     cameraWorld: Matrix4,
-    environmentIntensity: number,
-    environmentMaxLod?: number,
-  ): void {
-    program.setEnvironment(environmentIntensity, environmentMaxLod);
+    root: Node,
+    textures: TextureCache,
+  ): boolean {
+    const environment = getEnvironmentLight(root);
+    let intensity = 0;
+    if (environment) {
+      this.#gl.activeTexture(GL.TEXTURE0 + ENVIRONMENT_TEXTURE_UNIT);
+      const cube = textures.acquireResource(environment.texture);
+      if (cube) {
+        this.#gl.bindTexture(GL.TEXTURE_CUBE_MAP, cube.texture);
+        intensity = environment.intensity;
+      }
+    }
+    program.setEnvironment(
+      intensity,
+      environment?.texture.radianceMips?.length,
+    );
     program.setAmbientLight(lights.ambientColor);
     program.setHemisphereLight(lights);
     program.setDirectionalLight(lights.direction, lights.directionalColor);
@@ -1244,6 +1260,7 @@ export class StandardProgram implements Disposable {
     program.setShadow(lights);
     const eye = cameraWorld.elements;
     program.setCameraPosition(eye[12], eye[13], eye[14]);
+    return environment !== undefined;
   }
   baseMap(material: StandardRenderItem["material"]) {
     return (
