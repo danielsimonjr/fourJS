@@ -107,5 +107,8 @@ export function registerCubeBackgroundTest(): void {
     expect(samples[2][2]).toBe(0);
     expect(samples[3]).toEqual([0, 0, 0]);
     expect(samples[4]).toEqual([0, 0, 0]);
+    expect(samples[5]).toEqual([0, 0, 0]);
+    expect(Math.abs(samples[6][0] - 128)).toBeLessThanOrEqual(1);
+    expect(samples[6].slice(1)).toEqual([0, 0]);
   });
 }

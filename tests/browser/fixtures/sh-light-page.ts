@@ -1,5 +1,6 @@
 import { planeGeometry } from "@fourjs/geometry";
-import { StandardMaterial } from "@fourjs/materials";
+import { Vector3 } from "@fourjs/math";
+import { LitMaterial, StandardMaterial } from "@fourjs/materials";
 import { Renderable, RenderTarget, type Renderer } from "@fourjs/render";
 import { registerStandardPipeline, WebglRenderer } from "@fourjs/render-webgl";
 import { WebgpuRenderer } from "@fourjs/render-webgpu";
@@ -42,7 +43,11 @@ window.fourSHProbe = async (backend) => {
     roughness: 0,
     metalness: 0,
   });
-  scene.add(camera, new Renderable(geometry, material));
+  const standardMesh = new Renderable(geometry, material);
+  const lambert = new LitMaterial({ color: [1, 1, 1, 1] });
+  const lambertMesh = new Renderable(geometry, lambert);
+  lambertMesh.visible = false;
+  scene.add(camera, standardMesh, lambertMesh);
   const target = new RenderTarget({ width: 16, height: 16 });
   const probe = new LightProbe();
   scene.add(probe);
@@ -68,12 +73,25 @@ window.fourSHProbe = async (backend) => {
     material.metalness = 0;
     probe.visible = false;
     await sample();
+    probe.visible = true;
+    probe.sh.zero();
+    probe.sh.coefficients[3].set(1 / 0.325735, 0, 0);
+    probe.intensity = 1;
+    standardMesh.visible = false;
+    lambertMesh.visible = true;
+    await sample();
+    lambertMesh.transform.rotation.setFromAxisAngle(
+      new Vector3(0, 1, 0),
+      Math.PI / 6,
+    );
+    await sample();
     return samples;
   } finally {
     renderer.dispose();
     target.dispose();
     geometry.dispose();
     material.dispose();
+    lambert.dispose();
   }
 };
 document.body.dataset["shProbe"] = "ready";

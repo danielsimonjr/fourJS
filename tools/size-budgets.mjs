@@ -201,6 +201,14 @@
  * shader are retained by applications that use this renderer. The 55.7 kB
  * limit provides 1.5% headroom rounded up to 0.1 kB. All eight other
  * examples fit their existing budgets.
+ *
+ * **2026-11-29, spherical harmonics light probes.** Frozen production builds
+ * of 9282c6b (HDR and UV integration) and the same tree with probes measured
+ * 56.83 → 56.94 kB for first-3D and 57.16 → 57.35 kB for particles.
+ * The shared Lambert fragment stage includes the diffuse SH polynomial.
+ * Packing cosine factors on the probe node keeps authoring code tree-shakable,
+ * and shared light packing avoids duplicated per-channel writes. Limits of
+ * 57.1 and 57.5 kB retain 0.15 kB of margin. UI measured 65.48 kB.
  */
 
 export const SIZE_BUDGETS_DOC = "tools/size-budgets.mjs";
