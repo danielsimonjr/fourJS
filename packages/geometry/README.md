@@ -30,3 +30,5 @@ Workspace name `@fourjs/geometry`; publishes as `@danielsimonjr/fourjs-geometry`
 geometry, node names, local transforms, shared meshes and morph weights, use
 `exportMeshSceneGlb(root)` from `fourJS`. This geometry export uses the glTF
 default material. Pass `{ materials: true }` to include untextured standard-material color, opacity, metallic and roughness factors, emission and IOR.
+
+Use `exportAsciiStl(meshes, name)` or `exportBinaryStl(meshes)` to write the transformed triangles of one or more native meshes. Both encodings derive facet normals from the emitted winding.

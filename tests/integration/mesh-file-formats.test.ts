@@ -4,7 +4,12 @@ import {
   createPlyLoader,
   createStlLoader,
 } from "@fourjs/assets";
-import { BufferGeometry, exportBinaryStl, exportObj } from "@fourjs/geometry";
+import {
+  BufferGeometry,
+  exportAsciiStl,
+  exportBinaryStl,
+  exportObj,
+} from "@fourjs/geometry";
 import { Matrix4 } from "@fourjs/math";
 import { expect, it } from "vitest";
 
@@ -70,40 +75,46 @@ it("loads an STL through the asset manager and constructs a native triangle mesh
   manager.dispose();
 });
 
-it("round-trips transformed indexed and unindexed meshes in a single STL", async () => {
-  const triangle = new Float32Array([0, 0, 0, 2, 0, 0, 0, 1, 0]);
-  const a = new BufferGeometry({ positions: triangle });
-  const b = new BufferGeometry({
-    positions: triangle,
-    indices: new Uint16Array([0, 2, 1]),
-  });
-  const transform = new Matrix4();
-  transform.elements[12] = 5;
-  const body = exportBinaryStl([{ geometry: a }, { geometry: b, transform }]);
-  const manager = new AssetManager({
-    fetch: () => Promise.resolve(new Response(body)),
-  });
-  const loader = createStlLoader();
-  const result = await manager.load("merged.stl", loader);
-  expect([...result.positions]).toEqual([
-    ...triangle,
-    5,
-    0,
-    0,
-    5,
-    1,
-    0,
-    7,
-    0,
-    0,
-  ]);
-  expect(result.normals[2]).toBe(1);
-  expect(result.normals[11]).toBe(-1);
-  manager.release("merged.stl", loader);
-  manager.dispose();
-  a.dispose();
-  b.dispose();
-});
+it.each([
+  ["ASCII", exportAsciiStl],
+  ["binary", exportBinaryStl],
+] as const)(
+  "round-trips transformed indexed and unindexed meshes in a single %s STL",
+  async (_, encode) => {
+    const triangle = new Float32Array([0, 0, 0, 2, 0, 0, 0, 1, 0]);
+    const a = new BufferGeometry({ positions: triangle });
+    const b = new BufferGeometry({
+      positions: triangle,
+      indices: new Uint16Array([0, 2, 1]),
+    });
+    const transform = new Matrix4();
+    transform.elements[12] = 5;
+    const body = encode([{ geometry: a }, { geometry: b, transform }]);
+    const manager = new AssetManager({
+      fetch: () => Promise.resolve(new Response(body)),
+    });
+    const loader = createStlLoader();
+    const result = await manager.load("merged.stl", loader);
+    expect([...result.positions]).toEqual([
+      ...triangle,
+      5,
+      0,
+      0,
+      5,
+      1,
+      0,
+      7,
+      0,
+      0,
+    ]);
+    expect(result.normals[2]).toBe(1);
+    expect(result.normals[11]).toBe(-1);
+    manager.release("merged.stl", loader);
+    manager.dispose();
+    a.dispose();
+    b.dispose();
+  },
+);
 
 it("loads an OBJ mesh into native geometry without fetching its external material declarations", async () => {
   const urls: string[] = [];
