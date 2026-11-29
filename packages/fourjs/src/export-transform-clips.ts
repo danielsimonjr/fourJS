@@ -1,5 +1,6 @@
 import { AnimationTrack, type AnimationClip } from "@fourjs/animation";
-import type { GlbAnimation, GlbTransformChannel } from "@fourjs/geometry";
+import type { GlbAnimation, GlbAnimationChannel } from "@fourjs/geometry";
+import { packMorphChannels } from "./export-morph-clips.js";
 import { Quaternion, Vector3 } from "@fourjs/math";
 import type { Node } from "@fourjs/scene";
 
@@ -26,7 +27,13 @@ export function exportTransformClips(
       throw new RangeError(
         "glTF clips require representable duration and no event markers.",
       );
-    const channels: GlbTransformChannel[] = clip.tracks.map((track) => {
+    const { channels, transforms } = packMorphChannels(
+      clip.tracks,
+      target ?? root,
+      nodes,
+      indices,
+    );
+    const transformChannels: GlbAnimationChannel[] = transforms.map((track) => {
       const match =
         /^(?:nodes\.(\d+)\.)?transform\.(position|rotation|scale)$/.exec(
           track.path,
@@ -96,6 +103,6 @@ export function exportTransformClips(
             : "LINEAR",
       };
     });
-    return { name: clip.name, channels };
+    return { name: clip.name, channels: [...transformChannels, ...channels] };
   });
 }

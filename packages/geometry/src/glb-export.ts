@@ -28,19 +28,19 @@ export interface GlbSkin {
   readonly inverseBindMatrices: Float32Array;
 }
 
-/** A packed glTF transform animation channel. Cubic output stores incoming tangent, value and outgoing tangent per key. */
-export interface GlbTransformChannel {
+/** A packed glTF transform or morph-weight animation channel. Cubic output stores incoming tangent, value and outgoing tangent per key. */
+export interface GlbAnimationChannel {
   readonly node: number;
-  readonly path: "translation" | "rotation" | "scale";
+  readonly path: "translation" | "rotation" | "scale" | "weights";
   readonly times: Float32Array;
   readonly values: Float32Array;
   readonly interpolation: "LINEAR" | "STEP" | "CUBICSPLINE";
 }
 
-/** Named transform channels played on one timeline. */
+/** Named animation channels played on one timeline. */
 export interface GlbAnimation {
   readonly name: string;
-  readonly channels: readonly GlbTransformChannel[];
+  readonly channels: readonly GlbAnimationChannel[];
 }
 
 /** A node in an exported static mesh scene. Children refer to indices in the node list. */
@@ -433,7 +433,14 @@ export function exportMeshHierarchyGlb(
     const samplers = clip.channels.map((channel) => {
       const { node, path, times, values, interpolation } = channel;
       const target = String(node) + "." + path;
-      const size = path === "rotation" ? 4 : 3;
+      const size = path === "weights" ? 1 : path === "rotation" ? 4 : 3;
+      const mesh = encodedNodes[node]?.mesh;
+      const components =
+        path === "weights"
+          ? mesh === undefined
+            ? 0
+            : (meshes[mesh].primitives[0].targets?.length ?? 0)
+          : size;
       const cubic = interpolation === "CUBICSPLINE";
       if (
         !Number.isInteger(node) ||
@@ -445,7 +452,8 @@ export function exportMeshHierarchyGlb(
           (t, i) =>
             !Number.isFinite(t) || t < 0 || (i > 0 && t <= times[i - 1]),
         ) ||
-        values.length !== times.length * size * (cubic ? 3 : 1)
+        !components ||
+        values.length !== times.length * components * (cubic ? 3 : 1)
       )
         throw new RangeError("Invalid glTF animation target, times or values.");
       if (path === "rotation") {

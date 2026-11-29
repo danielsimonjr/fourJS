@@ -21,7 +21,12 @@
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
-import { AnimationMixer } from "@fourjs/animation";
+import {
+  AnimationMixer,
+  AnimationClip,
+  AnimationTrack,
+  numberAdapter,
+} from "@fourjs/animation";
 import {
   AssetManager,
   createGltfLoader,
@@ -33,6 +38,7 @@ import { Mesh } from "@fourjs/render";
 import { WebglRenderer, registerStandardPipeline } from "@fourjs/render-webgl";
 import {
   Bone,
+  MorphWeights,
   Group,
   OrthographicCamera,
   Scene,
@@ -360,3 +366,45 @@ it("exports the skinned column's complete bend clip and reproduces its interpola
     expect(a.w).toBeCloseTo(b.w, 6);
   }
 });
+
+it.each(["linear", "step", "hermite"] as const)(
+  "round-trips %s morph animation through a two-target GLB and the native mixer",
+  async (mode) => {
+    const positions = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]);
+    const mesh = new Mesh(
+      new BufferGeometry({
+        positions,
+        positions1: positions.slice(),
+        extraMorphTargets: [{ positions: positions.slice() }],
+      }),
+      new StandardMaterial(),
+    );
+    mesh.addComponent(new MorphWeights([0.4, 0.25]));
+    const track = new AnimationTrack({
+      path: "morphTargetWeights.0",
+      adapter: numberAdapter,
+      times: [0, 1],
+      values: [0.2, 0.9],
+      interpolation: mode,
+      inTangents: [0, 2],
+      outTangents: [1, 0],
+    });
+    const clip = new AnimationClip({ name: "face", tracks: [track] });
+    const data = exportMeshSceneGlb(mesh, { animations: [{ clip }] });
+    const round = instantiateGltf(
+      await gltfLoader.load(new Response(data), "face.glb"),
+    );
+    const mixer = new AnimationMixer(round).play(round.animations[0]);
+    mixer.advance(0.375);
+    expect(round.morphWeights[0]![0]).toBeCloseTo(track.sample(0.375, 0), 6);
+    expect(round.morphWeights[0]![1]).toBeCloseTo(0.25);
+    const second = exportMeshSceneGlb(round.scene!, {
+      animations: [{ clip: round.animations[0], nodes: round.nodes }],
+    });
+    const restored = await gltfLoader.load(
+      new Response(second),
+      "restored.glb",
+    );
+    expect(restored.animations[0].channels[0].interpolation).toBe(mode);
+  },
+);

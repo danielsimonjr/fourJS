@@ -230,7 +230,7 @@ it("validates animated targets, keyframe timing, component counts and unit quate
     values,
   } as const;
   const encode = (
-    channels: readonly import("../src/index.js").GlbTransformChannel[],
+    channels: readonly import("../src/index.js").GlbAnimationChannel[],
   ) => exportMeshHierarchyGlb([{}], [0], [{ name: "turn", channels }]);
   expect(json(encode([channel]))).toMatchObject({
     animations: [{ channels: [{ target: { node: 0, path: "rotation" } }] }],
