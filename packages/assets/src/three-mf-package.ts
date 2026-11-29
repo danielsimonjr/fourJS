@@ -1,0 +1,343 @@
+import { FourError } from "@fourjs/core";
+
+/** Reports errors in the ZIP container, model parts and build graph. */
+export function invalid3mf(message: string): never {
+  throw new FourError("UNTRUSTED_INPUT_REJECTED", message, {
+    context: { loader: "3mf" },
+  });
+}
+
+/** Cumulative allowance for retained geometry, package contents, and working records. */
+export class ThreeMfBudget {
+  constructor(private remaining: number) {}
+  take(n: number): void {
+    if (!Number.isSafeInteger(n) || n < 0 || n > this.remaining)
+      invalid3mf("3MF exceeds maximumDecodedBytes.");
+    this.remaining -= n;
+  }
+}
+
+const crcTable = Uint32Array.from({ length: 256 }, (_, i) => {
+  let n = i;
+  for (let bit = 0; bit < 8; bit++) n = (n >>> 1) ^ (n & 1 ? 0xedb88320 : 0);
+  return n >>> 0;
+});
+
+/** Resolves an OPC part URI inside the package without consulting the network or filesystem. */
+export function partPath(path: string, base = ""): string {
+  if (!path || /[\\?#:\0]/.test(path))
+    invalid3mf("Invalid 3MF package part URI.");
+  const parts = path.startsWith("/")
+    ? []
+    : base.split("/").slice(0, -1).filter(Boolean);
+  for (const p of path.split("/")) {
+    if (!p || p === ".") continue;
+    if (p === "..") {
+      if (!parts.length) invalid3mf("3MF part URI escapes package.");
+      parts.pop();
+    } else parts.push(p);
+  }
+  if (!parts.length) invalid3mf("Empty 3MF package part URI.");
+  return parts.join("/");
+}
+
+/** Indexes ordinary ZIP entries and inflates only the requested model, relationships and texture parts. */
+export function packageReader(
+  bytes: Uint8Array<ArrayBuffer>,
+  decode: (data: ArrayBuffer) => string,
+  budget: ThreeMfBudget,
+) {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const u16 = (n: number) => view.getUint16(n, true),
+    u32 = (n: number) => view.getUint32(n, true);
+  let end = bytes.length - 22;
+  while (
+    end >= 0 &&
+    bytes.length - end <= 65557 &&
+    (u32(end) !== 0x06054b50 || end + 22 + u16(end + 20) !== bytes.length)
+  )
+    end--;
+  if (end < 0 || bytes.length - end > 65557) invalid3mf("Invalid 3MF ZIP.");
+  const u64 = (offset: number): number => {
+    const value = Number(view.getBigUint64(offset, true));
+    if (!Number.isSafeInteger(value))
+      invalid3mf("Unrepresentable ZIP64 offset or size.");
+    return value;
+  };
+  let count = u16(end + 10),
+    start = u32(end + 16),
+    size = u32(end + 12);
+  if (end >= 20 && u32(end - 20) === 0x07064b50) {
+    const footer = u64(end - 12);
+    if (
+      u32(end - 16) !== 0 ||
+      u32(end - 4) !== 1 ||
+      footer + 56 > end - 20 ||
+      u32(footer) !== 0x06064b50 ||
+      footer + 12 + u64(footer + 4) !== end - 20 ||
+      u32(footer + 16) !== 0 ||
+      u32(footer + 20) !== 0 ||
+      u64(footer + 24) !== u64(footer + 32)
+    )
+      invalid3mf("Invalid or multi-disk ZIP64 directory.");
+    count = u64(footer + 32);
+    size = u64(footer + 40);
+    start = u64(footer + 48);
+    end = footer;
+  } else if (u16(end + 4) !== 0 || u16(end + 6) !== 0 || u16(end + 8) !== count)
+    invalid3mf("Multi-disk 3MF ZIP is unsupported.");
+  if (count > 4096 || start + size !== end)
+    invalid3mf("Invalid 3MF ZIP directory.");
+  const entries = new Map<
+    string,
+    {
+      offset: number;
+      packed: number;
+      size: number;
+      method: number;
+      crc: number;
+    }
+  >();
+  let at = start;
+  for (let i = 0; i < count; i++) {
+    if (at + 46 > end || u32(at) !== 0x02014b50)
+      invalid3mf("Malformed ZIP central directory.");
+    const nameLength = u16(at + 28),
+      next = at + 46 + nameLength + u16(at + 30) + u16(at + 32);
+    if (
+      next > end ||
+      nameLength === 0 ||
+      nameLength > 4096 ||
+      u16(at + 34) ||
+      u16(at + 8) & 1
+    )
+      invalid3mf("Invalid or encrypted ZIP entry.");
+    const raw = decode(bytes.slice(at + 46, at + 46 + nameLength).buffer);
+    if (!raw.endsWith("/")) {
+      const name = partPath(raw);
+      if (name !== raw || entries.has(name))
+        invalid3mf("Duplicate or noncanonical ZIP part name.");
+      let offset = u32(at + 42),
+        packed = u32(at + 20),
+        length = u32(at + 24);
+      if ([offset, packed, length].includes(0xffffffff)) {
+        let extra = at + 46 + nameLength;
+        const extraEnd = extra + u16(at + 30);
+        let found = false;
+        while (extra + 4 <= extraEnd) {
+          const kind = u16(extra),
+            limit = extra + 4 + u16(extra + 2);
+          extra += 4;
+          if (limit > extraEnd) invalid3mf("Invalid ZIP64 extra record.");
+          if (kind === 1) {
+            const next64 = () => {
+              if (extra + 8 > limit) invalid3mf("Incomplete ZIP64 metadata.");
+              const n = u64(extra);
+              extra += 8;
+              return n;
+            };
+            if (length === 0xffffffff) length = next64();
+            if (packed === 0xffffffff) packed = next64();
+            if (offset === 0xffffffff) offset = next64();
+            found = true;
+            break;
+          }
+          extra = limit;
+        }
+        if (!found) invalid3mf("Missing ZIP64 metadata.");
+      }
+      entries.set(name, {
+        offset,
+        packed,
+        size: length,
+        method: u16(at + 10),
+        crc: u32(at + 16),
+      });
+    }
+    at = next;
+  }
+  if (at !== end) invalid3mf("Invalid ZIP directory length.");
+  return async (name: string): Promise<Uint8Array<ArrayBuffer>> => {
+    const e = entries.get(name);
+    if (!e) invalid3mf("Missing 3MF package part: " + name);
+    const p = e.offset;
+    if (
+      p + 30 > start ||
+      u32(p) !== 0x04034b50 ||
+      u16(p + 8) !== e.method ||
+      (u16(p + 6) & 1) !== 0
+    )
+      invalid3mf("Invalid 3MF local ZIP header.");
+    const nameLength = u16(p + 26),
+      begin = p + 30 + nameLength + u16(p + 28);
+    if (
+      begin + e.packed > start ||
+      decode(bytes.slice(p + 30, p + 30 + nameLength).buffer) !== name
+    )
+      invalid3mf("ZIP part extent or name mismatch.");
+    const source = bytes.subarray(begin, begin + e.packed);
+    budget.take(e.size);
+    let output: Uint8Array<ArrayBuffer>;
+    if (e.method === 0) {
+      if (e.size !== e.packed) invalid3mf("Stored ZIP entry length mismatch.");
+      output = source;
+    } else if (e.method === 8) {
+      if (
+        typeof DecompressionStream === "undefined" ||
+        typeof Response === "undefined"
+      )
+        invalid3mf("3MF deflate requires host DecompressionStream.");
+      output = new Uint8Array(e.size);
+      let written = 0;
+      const reader = new Response(source)
+        .body!.pipeThrough(new DecompressionStream("deflate-raw"))
+        .getReader();
+      try {
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          if (value.length > output.length - written)
+            invalid3mf("3MF deflate exceeds declared size.");
+          output.set(value, written);
+          written += value.length;
+        }
+      } catch (error) {
+        await reader.cancel(error).catch(() => {});
+        invalid3mf("Invalid 3MF deflate data.");
+      } finally {
+        reader.releaseLock();
+      }
+      if (written !== e.size) invalid3mf("Truncated 3MF deflate output.");
+    } else invalid3mf("Unsupported ZIP compression method.");
+    let crc = 0xffffffff;
+    for (const b of output) crc = crcTable[(crc ^ b) & 255] ^ (crc >>> 8);
+    if ((crc ^ 0xffffffff) >>> 0 !== e.crc) invalid3mf("3MF ZIP CRC mismatch.");
+    return output;
+  };
+}
+
+interface Tag {
+  name: string;
+  ns: string;
+  attrs: Record<string, string>;
+  namespaces: Readonly<Record<string, string>>;
+  parent: string;
+}
+const namePattern = "[A-Za-z_][A-Za-z0-9_.:-]*";
+const elementName = new RegExp("^(" + namePattern + ")");
+const attribute = new RegExp(
+  "\\s+(" + namePattern + ")\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)')",
+  "gy",
+);
+
+/** Visits XML start tags in document order and resolves their namespace URI, retaining only the open stack. */
+export function visit3mfXml(
+  text: string,
+  open: (tag: Tag) => void,
+  close?: (tag: Tag) => void,
+): void {
+  const stack: { raw: string; tag: Tag }[] = [];
+  let at = 0,
+    root = false;
+  while (at < text.length) {
+    const begin = text.indexOf("<", at);
+    if (begin < 0) {
+      if (!stack.length && text.slice(at).trim())
+        invalid3mf("Unexpected 3MF XML text.");
+      break;
+    }
+    if (!stack.length && text.slice(at, begin).trim())
+      invalid3mf("Unexpected 3MF XML text.");
+    if (text.startsWith("<!--", begin)) {
+      const end = text.indexOf("-->", begin + 4);
+      if (end < 0) invalid3mf("Unterminated 3MF XML comment.");
+      at = end + 3;
+      continue;
+    }
+    let end = begin + 1,
+      quote = "";
+    for (; end < text.length && end - begin <= 16384; end++) {
+      const ch = text[end];
+      if (quote) {
+        if (ch === quote) quote = "";
+      } else if (ch === '"' || ch === "'") quote = ch;
+      else if (ch === ">") break;
+    }
+    if (end === text.length || end - begin > 16384)
+      invalid3mf("Invalid or oversized 3MF XML tag.");
+    const body = text.slice(begin + 1, end).trim();
+    at = end + 1;
+    if (body.startsWith("?xml ") && body.endsWith("?") && !root) continue;
+    if (body.startsWith("/")) {
+      const prior = stack.pop();
+      if (!prior || prior.raw !== body.slice(1))
+        invalid3mf("Mismatched 3MF XML closing tag.");
+      close?.(prior.tag);
+      continue;
+    }
+    const match = elementName.exec(body);
+    if (!match || stack.length >= 128 || (!stack.length && root))
+      invalid3mf("Invalid 3MF XML structure.");
+    root = true;
+    const raw = match[1],
+      self = body.endsWith("/"),
+      fields = body.slice(raw.length, self ? -1 : undefined).trimEnd(),
+      attrs: Record<string, string> = Object.create(null) as Record<
+        string,
+        string
+      >;
+    const parent = stack.at(-1)?.tag;
+    let namespaces = parent?.namespaces ?? {},
+      pos = 0;
+    while (pos < fields.length) {
+      attribute.lastIndex = pos;
+      const a = attribute.exec(fields);
+      if (!a || Object.hasOwn(attrs, a[1]))
+        invalid3mf("Invalid 3MF XML attributes.");
+      const value = (a[2] ?? a[3]).replace(
+        /&([^;]+);/g,
+        (_, entity: string) => {
+          const known: Record<string, string> = {
+            amp: "&",
+            lt: "<",
+            gt: ">",
+            apos: "'",
+            quot: '"',
+          };
+          if (Object.hasOwn(known, entity)) return known[entity];
+          const numeric = /^#(x[0-9a-f]+|[0-9]+)$/i.exec(entity);
+          if (!numeric) invalid3mf("Unsupported 3MF XML entity.");
+          const n =
+            numeric[1][0].toLowerCase() === "x"
+              ? parseInt(numeric[1].slice(1), 16)
+              : Number(numeric[1]);
+          if (!Number.isInteger(n) || n === 0 || n > 0x10ffff)
+            invalid3mf("Invalid 3MF XML character.");
+          return String.fromCodePoint(n);
+        },
+      );
+      attrs[a[1]] = value;
+      pos = attribute.lastIndex;
+      if (a[1] === "xmlns" || a[1].startsWith("xmlns:"))
+        namespaces = {
+          ...namespaces,
+          [a[1] === "xmlns" ? "" : a[1].slice(6)]: value,
+        };
+    }
+    const colon = raw.indexOf(":"),
+      prefix = colon < 0 ? "" : raw.slice(0, colon),
+      ns = namespaces[prefix] ?? "";
+    if (prefix && !ns) invalid3mf("Undeclared 3MF XML namespace.");
+    const tag = {
+      name: raw.slice(colon + 1),
+      ns,
+      attrs,
+      namespaces,
+      parent: parent?.name ?? "",
+    };
+    open(tag);
+    if (self) close?.(tag);
+    else stack.push({ raw, tag });
+  }
+  if (stack.length || !root) invalid3mf("Incomplete 3MF XML document.");
+}
