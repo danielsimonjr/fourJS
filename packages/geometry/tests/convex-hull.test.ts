@@ -207,3 +207,17 @@ it("keeps opposite half-edges, outward normals and the Qhull volume for a nearly
     }
   }
 });
+
+it("preserves exact face membership for subnormal coordinates and mixed exponent ranges", () => {
+  const tiny = Number.MIN_VALUE;
+  for (const scale of [tiny, 1]) {
+    const points = cube.map((p) =>
+      point(p.x * scale, p.y * scale, p.z * scale),
+    );
+    const interior = point(tiny, 0, scale);
+    const hull = new ConvexHull([...points, interior]);
+    expect(hull.faces).toHaveLength(12);
+    expect(hull.containsPoint(interior)).toBe(true);
+    expect(hull.containsPoint(point(0, 0, scale * 2))).toBe(false);
+  }
+});
