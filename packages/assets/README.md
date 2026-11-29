@@ -94,6 +94,27 @@ storage, including voxel grids, face records and mesh streams. Palette index
 remapping (IMAP) is unsupported. Material definitions, cameras and editor
 metadata are skipped. Surface colors and opacity come from the palette.
 
+## OpenEXR images
+
+`createExrLoader()` imports a version 2, single-part scanline image with
+uncompressed, ZIPS (one-line zlib) or ZIP (sixteen-line zlib) storage.
+It produces bottom-row-first float32 RGBA and retains the signed data and
+display windows. Full-resolution half and float color channels may be mixed.
+Missing RGB components default to zero, and missing alpha defaults to one.
+A Y channel supplies grayscale when the selected layer has no RGB channels.
+Pass `{ layer: "beauty" }` to select names such as `beauty.R`. Other
+full-resolution channels are skipped. Stored alpha and channel values,
+including negatives, HDR, NaN and infinity, pass through without compositing
+or color-primary conversion.
+
+`await exportExr(image, { sampleType: "float", compression: "zip" })` returns
+an ArrayBuffer. The defaults are half and ZIP. Half export rejects finite
+values outside ±65504. The input file and decoded storage have independent
+`maximumBytes` and `maximumDecodedBytes` limits. Export bounds its worst-case
+uncompressed container with `maximumBytes` and temporary storage with
+`maximumWorkingBytes`. ZIP requires the host's zlib compression streams.
+Tiled, multipart, deep, subsampled and other compression modes are unsupported.
+
 ## glTF WebP and AVIF images
 
 Pass `decodeWebp` or `decodeAvif` to `createGltfLoader` to enable
