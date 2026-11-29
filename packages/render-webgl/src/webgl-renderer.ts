@@ -4769,12 +4769,17 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
         handle = sourceRecord.texture;
       } else {
         const input = effect.textures?.[name];
-        if (input !== undefined && isRenderTargetTexture(input)) {
-          const inputTarget = input.renderTarget;
-          if (inputTarget !== destination) {
-            handle = renderTargets.acquire(inputTarget)?.texture ?? null;
-          }
-        }
+        if (
+          input &&
+          (isRenderTargetTexture(input) || input.dimension === "2d") &&
+          this.#textures
+        )
+          handle = resolveTexture(
+            this.#textures,
+            renderTargets,
+            destination,
+            input,
+          );
       }
       if (handle === null) {
         return;
