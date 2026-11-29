@@ -17,6 +17,11 @@ describe("capsule to triangle witnesses", () => {
     expect(capsuleTriangleContact(capsule, face, out)).toBe(out);
     expect(out.pointOnTriangle.equals(v())).toBe(true);
     expect(out.depth).toBe(0.25);
+    const saved = new CapsuleTriangleContact().copy(out);
+    expect(saved.pointOnAxis).not.toBe(out.pointOnAxis);
+    expect(saved.pointOnTriangle.equals(out.pointOnTriangle)).toBe(true);
+    expect(saved.normal.equals(out.normal)).toBe(true);
+    expect(saved.depth).toBe(out.depth);
     expect(out.normal.equals(v(0, 0, 1))).toBe(true);
     capsule.set(v(0, 0, -1), v(0, 0, 1), 0.25);
     expect(capsuleTriangleContact(capsule, face, out)?.depth).toBe(0.25);
