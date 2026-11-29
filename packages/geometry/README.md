@@ -37,9 +37,9 @@ scene.add(decal);
 - **`BufferGeometry`** — positions, optional normals, index (`GeometryIndexArray`), draw mode (`GeometryDrawMode`, including `"lines"`), and bounds (`GeometryBounds`).
 - **PLY export** — `exportPly(meshes, format)` writes indexed or unindexed triangles, or point clouds, with optional affine transforms, normals, UVs, and vertex colors. The default format is `"ascii"`. Choose `"binary_little_endian"` or `"binary_big_endian"` for binary output. RGB uses sRGB bytes and alpha uses linear bytes.
 - **2D primitive factories** — `boxGeometry`, `planeGeometry`, `circleGeometry2D`, `polygonGeometry2D`, each with an options type.
+- **3D primitive factories** — `sphereGeometry`, `cylinderGeometry`, `coneGeometry`, `capsuleGeometry`, `torusGeometry`, `latheGeometry`, `tubeGeometry`, `extrudeGeometry`, `heightFieldGeometry`. Pass `holes` to `extrudeGeometry` to cut openings through its end caps and build their interior walls.
 - **Camera frustum guides** — `new CameraFrustumGeometry(camera.inverseProjectionMatrix)` shows the local clip volume and up direction. Attach the line mesh to the camera and call `updateProjection` after changing its lens. Set `depthRange` for zero-to-one projections and `farDistance` for an infinite far plane.
 - **Wide 3D lines** — `wideLineGeometry(points, { clipFromLocal, viewportWidth, viewportHeight, width })` converts a polyline to native triangles at a constant pixel width. Supply the active projection × view × world matrix and rebuild when it changes. Supports independent segments, closed loops and bounded miter joins.
-- **3D primitive factories** — `sphereGeometry`, `cylinderGeometry`, `coneGeometry`, `capsuleGeometry`, `torusGeometry`, `latheGeometry`, `tubeGeometry`, `extrudeGeometry`, `heightFieldGeometry`.
 - **`Path`** (§51) — the six segment kinds, a fluent builder, flatten / subdivide / simplify / reverse / transform, length and point/tangent/normal evaluation, closest-point queries, `fillRings` for the two fill rules, and flatten-then-clip Booleans (`booleanOp` / `union` / `intersect` / `subtract` / `xor`).
 - **Convex hulls** — `new ConvexHull(points)` snapshots a 3D point cloud, exposes its outward-facing triangles, and tests point containment. `convexGeometry(points)` or `convexGeometry(hull)` creates a flat-shaded triangle mesh. The input must span three dimensions. Hull construction and containment use double precision. Mesh attributes use 32-bit floats.
 - **Tessellation** (§52) — `triangulatePolygon` (ear clipping with bridged holes) behind the `PolygonTessellator` seam, and `expandStroke`, which widens polylines into §58's stroke band: alignment, butt/round/square caps, miter/round/bevel joins with a miter limit, and dashes with a phase offset. `Path.polylines` is the flattening it takes, closedness and all.
@@ -87,6 +87,11 @@ to build a renderable UV patch. The builder generates positions, surface normals
 texture coordinates and indexed triangles from the supplied function.
 
 The GLB hierarchy exporter accepts named transform channels with STEP, LINEAR or CUBICSPLINE interpolation. Each animation target uses local translation, rotation and scale. Time accessors store their first and last sample and are independent of vertex buffers.
+
+`mergeGeometries(meshes)` combines compatible geometry streams in draw order.
+It offsets indices, preserves unindexed output for all-unindexed inputs, and
+copies all base, skin and morph attributes. For skinned meshes, supply geometry
+whose joint indices refer to the same palette.
 
 `tessellateMesh(mesh, maxEdgeLength, maxIterations, maxTriangles)` bisects
 the longest edge of each oversized triangle per pass. The output has independent

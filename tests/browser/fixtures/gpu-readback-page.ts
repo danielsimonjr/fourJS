@@ -10,7 +10,11 @@ import { probeAnisotropy } from "./anisotropy-page.js";
 import { probeSkinnedGltf } from "./skinned-gltf-page.js";
 import { probeAlphaCutoff } from "./alpha-cutoff-page.js";
 import { probeXrFramebuffer } from "./webxr-page.js";
-import { probeHdrOutput, probeBloom } from "./hdr-output-page.js";
+import {
+  probeHdrOutput,
+  probeBloom,
+  probeColorLut,
+} from "./hdr-output-page.js";
 import { probePointLists } from "./point-list-page.js";
 import { probeStereoCamera } from "./stereo-camera-page.js";
 import { planeGeometry } from "@fourjs/geometry";
@@ -47,6 +51,7 @@ declare global {
     fourXrFramebufferProbe?: typeof probeXrFramebuffer;
     fourWideLinesProbe?: typeof probeWideLines;
     fourHdrOutputProbe?: typeof probeHdrOutput;
+    fourColorLutProbe?: typeof probeColorLut;
     fourBloomProbe?: typeof probeBloom;
     fourPointListProbe?: typeof probePointLists;
     fourUnlitBlendProbe?: typeof probeUnlitBlend;
@@ -68,6 +73,7 @@ window.fourAlphaCutoffProbe = probeAlphaCutoff;
 window.fourXrFramebufferProbe = probeXrFramebuffer;
 window.fourWideLinesProbe = probeWideLines;
 window.fourHdrOutputProbe = probeHdrOutput;
+window.fourColorLutProbe = probeColorLut;
 window.fourBloomProbe = probeBloom;
 window.fourPointListProbe = probePointLists;
 window.fourReadbackProbe = async (backend) => {
