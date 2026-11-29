@@ -8174,6 +8174,27 @@ describe("WebglRenderer.renderEffect — drawing one (§70, R-6)", () => {
     expect(uploadsAt(gl, effectUniforms(gl).get("useGrade"))).toEqual([1]);
   });
 
+  it("uploads tone and exposure changes, including the identity reset", async () => {
+    const { renderer, gl } = await initialized();
+    const source = new RenderTarget({ width: 2, height: 2 });
+    for (const toneMapping of ["reinhard", "aces", "aces", "none"] as const) {
+      renderer.renderEffect(
+        effectPass(source, {
+          kind: "output-transform",
+          toneMapping,
+          exposure: toneMapping === "none" ? 1 : 2,
+        }),
+      );
+    }
+    expect(gl.callsOf("uniform3fv").map((call) => call.args[1])).toEqual([
+      [2, 1, 1],
+      [2, 2, 1],
+      [0, 0, 0],
+    ]);
+    source.dispose();
+    renderer.dispose();
+  });
+
   it("selects §60a's encode for an output-transform pass, and only it", async () => {
     // R-15, 2026-08-08: the transform is one pass over the composited frame,
     // so what reaches GL is the encode switch — no grade, no second draw.
@@ -13231,6 +13252,32 @@ describe("WebglRenderer.readPixels (§61, §92; 2026-08-29)", () => {
   function patternByte(fx: number, fy: number, channel: number): number {
     return (fy * 1024 + fx * 4 + channel) % 251;
   }
+
+  it("allocates half-float colour attachments only on supported contexts and reads floats", async () => {
+    const { renderer, gl } = await initialized();
+    const target = new RenderTarget({
+      width: 1,
+      height: 1,
+      format: "rgba16float",
+    });
+    const cache = new RenderTargetCache(gl);
+    expect(cache.acquire(target)).toBeNull();
+    gl.getExtension = (name) => (name === "EXT_color_buffer_float" ? {} : null);
+    expect(renderer.capabilities.floatRenderTargets).toBe(true);
+    const floats = new Float32Array(await renderer.readPixels(target));
+    expect(floats.length).toBe(4);
+    expect(
+      gl.callsOf("texImage2D").some((call) => call.args[2] === GL.RGBA16F),
+    ).toBe(true);
+    expect(gl.callsOf("readPixels").at(-1)?.args[5]).toBe(GL.FLOAT);
+    expect(
+      cache.acquire(
+        new RenderTarget({ width: 1, height: 1, format: "rgba32float" }),
+      ),
+    ).toBeNull();
+    cache.dispose();
+    renderer.dispose();
+  });
 
   it("reads a whole target back as tightly packed bytes, rows bottom-to-top", async () => {
     const { renderer, gl } = await initialized();

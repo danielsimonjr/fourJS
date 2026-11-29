@@ -259,6 +259,8 @@ export const GL = {
   TEXTURE0: 0x84c0,
   /** `GL_RGBA8` — the sized internal format of an MVP-tier texture. */
   RGBA8: 0x8058,
+  RGBA16F: 0x881a,
+  HALF_FLOAT: 0x140b,
   /**
    * `GL_SRGB8_ALPHA8` — the sized internal format of a texture whose texels are
    * sRGB-encoded (§60a, R-15).
