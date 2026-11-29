@@ -90,12 +90,13 @@
  * surface group = createSurfaceBindGroupLayout (wgpu-bindings.ts):
  *   binding 0 mrTexture   1 surfaceSampler (shared, filtering)
  *   binding 2 normalTexture  3 occlusionTexture  4 emissiveTexture
+ *   bindings 5,6 dielectric weight/color textures, 7,8 their samplers
  * ```
  *
  * MR keeps bindings 0/1, so a draw with any of the three new maps binds this
  * layout *instead of* the 2-entry MR layout, at `map ? 3 : 2`. The shader
  * declares only the bindings its variant samples; the bind group supplies all
- * five, absent ones as 1x1 defaults ({@link SURFACE_DEFAULT_TEXELS}: white for
+ * of them, absent textures as 1x1 defaults ({@link SURFACE_DEFAULT_TEXELS}: white for
  * mr/occlusion/emissive, flat `(0.5, 0.5, 1)` for normal). WebGL's switches
  * are runtime booleans; here each is a compile-time variant flag, so absent
  * maps cost nothing in the shader.
@@ -243,7 +244,7 @@ export const STANDARD_UNIFORM_BYTES = 256;
 /** Byte offset of clearcoat strength and roughness in the physical material block. */
 export const STANDARD_COAT_OFFSET = 224;
 
-/** Two aligned draw blocks: the second holds five pairs of vec4 affine rows. */
+/** Two aligned draw blocks. The second holds seven pairs of UV rows and dielectric factors. */
 export const STANDARD_UV_UNIFORM_BYTES = 512;
 
 /**
@@ -387,7 +388,7 @@ export function standardShaderSource(
   if (surface.uvTransform) {
     drawBlock = drawBlock.replace(
       "\n};",
-      "\n  @align(256) uvRows : array<vec4<f32>, 14>,\n};",
+      "\n  @align(256) uvRows : array<vec4<f32>, 14>,\n  specularFactors : vec4<f32>,\n};",
     );
     drawBlock += `
 fn materialUv(uv: vec2<f32>, row: u32) -> vec2<f32> {
@@ -503,7 +504,7 @@ ${
   let metalness = draw.surface.x;`
   }
   let diffuseColor = albedo * (1.0 - metalness);
-  var specularFactors = vec4<f32>(1.0) - vec4<f32>(unpack2x16unorm(bitcast<u32>(draw.coat.z)), unpack2x16unorm(bitcast<u32>(draw.coat.w)));${surface.specularMaps ? `
+  var specularFactors = ${surface.uvTransform ? "draw.specularFactors" : "vec4<f32>(1.0)"};${surface.specularMaps ? `
   specularFactors *= vec4<f32>(textureSample(specularColorTexture, specularColorSampler, ${uv(6)}).rgb, textureSample(specularIntensityTexture, specularIntensitySampler, ${uv(5)}).a);` : ""}
   let f0 = mix(min(vec3<f32>(1.0), (DIELECTRIC_F0 + draw.emissive.w) * specularFactors.rgb) * specularFactors.a, albedo, metalness);
   let f90 = mix(specularFactors.a, 1.0, metalness);

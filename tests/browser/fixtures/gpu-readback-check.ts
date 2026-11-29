@@ -43,6 +43,7 @@ export function registerGpuReadbackTest(): void {
     near(r.directTint,[r.direct[0]/2,0,r.direct[0]/8]);
     near(r.environment,[32,0,8]);
     near(r.mapped,[0,7,32]);
+    near(r.brightTint,[0,55,128]);
     near(r.disabled,[0,0,0]);
     near(r.metal,[128,64,255]);
   });

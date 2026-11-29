@@ -294,6 +294,12 @@ function validIor(value: number): number {
 }
 
 /** Validates bounded physical material factors. */
+function tintComponent(value:number):number{
+  if(!Number.isFinite(value) || value<0)throw new RangeError("Dielectric tint components must be finite and nonnegative.");
+  return value;
+}
+
+/** Validates bounded physical material factors. */
 function physicalFactor(value: number): number {
   if (!Number.isFinite(value) || value < 0 || value > 1)
     throw new RangeError("Physical material factors must be in [0,1].");
@@ -450,7 +456,7 @@ export class StandardMaterial extends Material {
     this.#ior = validIor(options.ior ?? 1.5);
     this.#specularIntensity = physicalFactor(options.specularIntensity ?? 1);
     const tint = options.specularColor ?? [1, 1, 1];
-    this.specularColor = [physicalFactor(tint[0]), physicalFactor(tint[1]), physicalFactor(tint[2])];
+    this.specularColor = [tintComponent(tint[0]), tintComponent(tint[1]), tintComponent(tint[2])];
     this.#specularIntensityMap = options.specularIntensityMap ?? null;
     this.#specularColorMap = options.specularColorMap ?? null;
   }
@@ -620,7 +626,7 @@ export class StandardMaterial extends Material {
   }
   /** Replaces the linear RGB dielectric tint. */
   setSpecularColor(r: number, g: number, b: number): this {
-    const red = physicalFactor(r), green = physicalFactor(g), blue = physicalFactor(b);
+    const red = tintComponent(r), green = tintComponent(g), blue = tintComponent(b);
     this.specularColor[0]=red; this.specularColor[1]=green; this.specularColor[2]=blue;
     this.markDirty();
     return this;

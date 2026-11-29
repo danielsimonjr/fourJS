@@ -46,12 +46,14 @@ export async function probeSpecular(backend:"webgl"|"webgpu"){
     material.setTextureTransform("specularIntensityMap",{repeat:[0,0],offset:[.25,.5]});
     material.setTextureTransform("specularColorMap",{repeat:[0,0],offset:[.75,.5]});
     const mapped=await read();
+    material.setSpecularColor(1,8,8);
+    const brightTint=await read();
     material.setTextureTransform("specularIntensityMap",{repeat:[0,0],offset:[.75,.5]});
     const disabled=await read();
     material.metalness=1;
     material.setBaseColor(.5,.25,1,1);
     const metal=await read();
-    return {direct,directTint,environment,mapped,disabled,metal};
+    return {direct,directTint,environment,mapped,brightTint,disabled,metal};
   }finally{
     for(const resource of [geometry,material,cube,weight,tint,target,renderer])resource.dispose();
   }

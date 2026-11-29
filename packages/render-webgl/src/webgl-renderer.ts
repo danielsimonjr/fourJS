@@ -3461,13 +3461,13 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
             for(let i=0;i<2;i++){
               const source = i===0 ? item.material.specularIntensityMap : item.material.specularColorMap;
               if(!source) continue;
-              const texture=resolveTexture(textures, renderTargets,activeTarget,source);
-              if(texture===null) continue;
               gl.activeTexture(GL.TEXTURE0 + SPECULAR_TEXTURE_UNIT+i);
               mapUnitActive=false;
+              specularBound |= 1<<i;
+              const texture=resolveTexture(textures, renderTargets,activeTarget,source);
+              if(texture===null) continue;
               gl.bindTexture(GL.TEXTURE_2D,texture);
               specularMaps |= 1<<i;
-              specularBound |= 1<<i;
             }
             standardProgram.setSpecular?.(item.material.specularIntensity,item.material.specularColor,specularMaps);
             standardProgram.setTextureTransforms?.(

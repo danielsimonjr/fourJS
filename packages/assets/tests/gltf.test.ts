@@ -524,6 +524,15 @@ describe("document shell", () => {
     expect(asset.ignored).toEqual([]);
   });
 
+  it("accepts required dielectric specular and checks its distinct factor domains",async()=>{
+    const scene=(spec:Record<string,unknown>)=>corrupt(triangleDocument(),c=>{
+      c["extensionsUsed"]=c["extensionsRequired"]=["KHR_materials_specular"];
+      c["materials"]=[{extensions:{KHR_materials_specular:spec}}];
+    });
+    expect((await load(scene({}))).materials[0]).toMatchObject({specularIntensity:1,specularColor:[1,1,1]});
+    expect((await load(scene({specularFactor:.5,specularColorFactor:[5,.2,1]}))).materials[0]).toMatchObject({specularIntensity:.5,specularColor:[5,.2,1]});
+    for (const spec of [{specularFactor:1.01},{specularColorFactor:[-.1,0,1]}]) await expectRefusal(load(scene(spec)),/Specular strength/);
+  });
   it("reads scalar clearcoat factors and diagnoses unsupported texture slots", async () => {
     const fixture = (coat: Record<string, unknown>) =>
       corrupt(triangleDocument(), (c) => {

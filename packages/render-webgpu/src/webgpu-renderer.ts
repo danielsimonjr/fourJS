@@ -1079,7 +1079,6 @@ export class WebgpuRenderer implements Renderer {
   #uniformCapacity = 0;
 
   #uniformStaging = new Float32Array(0);
-  #uniformWords = new Uint32Array(0);
 
   #depthTexture: GpuTexture | null = null;
 
@@ -1456,7 +1455,7 @@ export class WebgpuRenderer implements Renderer {
     let skinnedTextureDraws = 0;
     let skinnedTextureTexels = 0;
     for (const item of items) {
-      if (item.kind === "standard" && item.material.textureTransformRows)
+      if (item.kind === "standard" && (item.material.textureTransformRows || hasSpecularFactors(item.material)))
         standardUvBlocks++;
       if (item.kind === "node" && item.material.reflection.lights.length > 0) {
         hasNodeLights = true;
@@ -2380,7 +2379,8 @@ export class WebgpuRenderer implements Renderer {
               useEmissiveMap || useSpecularMaps)
               ? (item.material.textureTransformRows ?? null)
               : null;
-          request.uvTransform = uvRows !== null;
+          const extended = uvRows !== null || (item.kind==="standard" && hasSpecularFactors(item.material));
+          request.uvTransform = extended;
           request.environment = useEnvironment;
           const morph =
             item.kind === "lit" || item.kind === "standard"
@@ -2411,11 +2411,18 @@ export class WebgpuRenderer implements Renderer {
               false,
             );
             this.#writeSurface(block, item.material);
-            if (uvRows)
-              this.#uniformStaging.set(
-                uvRows,
-                (block + 1) * UNIFORM_STRIDE_FLOATS,
-              );
+            if(extended) {
+              const start = (block+1)*UNIFORM_STRIDE_FLOATS;
+              // Partial row arrays remain valid for pre-extension callers.
+              this.#uniformStaging.fill(0,start,start+56);
+              if(uvRows) this.#uniformStaging.set(uvRows,start);
+              const color=item.material.specularColor;
+              const factors=start+56;
+              this.#uniformStaging[factors]=color?.[0]??1;
+              this.#uniformStaging[factors+1]=color?.[1]??1;
+              this.#uniformStaging[factors+2]=color?.[2]??1;
+              this.#uniformStaging[factors+3]=item.material.specularIntensity??1;
+            }
             if (morph !== undefined) {
               this.#writeMorphWeight(block, item.morphWeights, morph, true);
             }
@@ -2425,7 +2432,7 @@ export class WebgpuRenderer implements Renderer {
               this.#acquireStandardBindGroup(
                 device,
                 uniformBuffer,
-                uvRows !== null,
+                extended,
               ),
               dynamicOffset(block * UNIFORM_STRIDE_BYTES),
             );
@@ -2523,7 +2530,7 @@ export class WebgpuRenderer implements Renderer {
           if (statistics !== null) {
             countDraw(statistics, record.topology, record.count, instances);
           }
-          block += uvRows ? 2 : 1;
+          block += extended ? 2 : 1;
           continue;
         }
         // By elimination this is the unlit arm: masks, particles, sprites and
@@ -4689,12 +4696,6 @@ export class WebgpuRenderer implements Renderer {
     staging[base + STANDARD_COAT_OFFSET / 4] = material.clearcoat ?? 0;
     staging[base + STANDARD_COAT_OFFSET / 4 + 1] =
       material.clearcoatRoughness ?? 0;
-    // The two spare coat words hold four normalized factors without consuming
-    // the morph-weight or UV block. Zero bits encode the neutral white dielectric.
-    const tint = material.specularColor;
-    const spec = base + STANDARD_COAT_OFFSET / 4 + 2;
-    this.#uniformWords[spec] = packSpecularPair(tint?.[0] ?? 1,tint?.[1] ?? 1);
-    this.#uniformWords[spec+1] = packSpecularPair(tint?.[2] ?? 1,material.specularIntensity ?? 1);
     const surfaceBase = base + STANDARD_SURFACE_OFFSET / 4;
     staging[surfaceBase] = material.metalness;
     staging[surfaceBase + 1] = material.roughness;
@@ -4842,7 +4843,6 @@ export class WebgpuRenderer implements Renderer {
     });
     this.#uniformBuffer = buffer;
     this.#uniformStaging = new Float32Array(capacity * UNIFORM_STRIDE_FLOATS);
-    this.#uniformWords = new Uint32Array(this.#uniformStaging.buffer);
     this.#uniformCapacity = capacity;
     this.#bindGroup = device.createBindGroup({
       label: "fourJS:draw-uniforms",
@@ -4997,5 +4997,8 @@ export class WebgpuRenderer implements Renderer {
   }
 }
 
-/** Packs two dielectric factor complements into a pair of UNORM16 channels. */
-function packSpecularPair(low:number,high:number):number { return Math.round((1-low)*65535) | (Math.round((1-high)*65535) << 16); }
+/** Detects authored dielectric factors that need the extended standard draw block. */
+function hasSpecularFactors(material:StandardMaterialLike):boolean{
+  const c=material.specularColor;
+  return (material.specularIntensity??1)!==1 || (c!==undefined && (c[0]!==1 || c[1]!==1 || c[2]!==1));
+}

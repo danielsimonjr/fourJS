@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-11-29 — dielectric specular materials
+
+- WebGL and WebGPU shade standard materials with independent dielectric reflection strength, tint and texture bindings. glTF import and textured GLB export preserve `KHR_materials_specular` factors, textures and UV transforms.
+
 ### 2026-11-29 — textured GLB scene export
 
 - Native standard materials export all five texture slots as embedded RGBA8 PNGs with glTF channel encodings, shared resources, sampler settings and independent UV transforms.
