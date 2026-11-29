@@ -40,3 +40,9 @@ from `KHR_materials_clearcoat`.
 ### Dielectric specular reflection
 
 `specularIntensity` scales dielectric reflections from zero to one. `specularColor` multiplies the linear RGB reflectance calculated from `ior`. Its components may exceed one. Both factors default to one, and fully metallic shading uses the base color. The intensity map uses alpha, while the color map samples RGB with sRGB decoding for authored color images. Each slot supports its own UV transform. glTF imports and GLB exports preserve these settings through `KHR_materials_specular`.
+
+### Transmission
+
+Set `transmission` between zero and one on a dielectric standard material. Each camera captures its opaque geometry and background for refraction. The red channel of `transmissionMap` scales the factor and supports per-slot UV transforms. `thickness` controls the refraction path in local scene units and defaults to zero for a thin sheet. The surface IOR bends the ray, roughness blurs the image, and base color tints it.
+
+The camera capture excludes blended and transmissive geometry. Rays reaching the edge sample the nearest capture texel. glTF import and GLB export support `KHR_materials_transmission`. Optical thickness is a native parameter.

@@ -164,6 +164,7 @@ const UV_TRANSFORM_EXTENSION = "KHR_texture_transform";
 const LIGHTS_EXTENSION = "KHR_lights_punctual";
 const SPECULAR_EXTENSION = "KHR_materials_specular";
 const UNLIT_EXTENSION = "KHR_materials_unlit";
+const TRANSMISSION_EXTENSION = "KHR_materials_transmission";
 const CLEARCOAT_EXTENSION = "KHR_materials_clearcoat";
 const IOR_EXTENSION = "KHR_materials_ior";
 const EMISSION_EXTENSION = "KHR_materials_emissive_strength";
@@ -305,6 +306,7 @@ export type GltfTextureSlot =
   | "occlusionTexture"
   | "specularTexture"
   | "specularColorTexture"
+  | "transmissionTexture"
   | "clearcoatTexture"
   | "clearcoatRoughnessTexture"
   | "clearcoatNormalTexture";
@@ -337,6 +339,9 @@ export interface GltfMaterialRecord {
   readonly specularColor?: readonly [number, number, number];
   /** Dielectric reflection weight uses alpha, and its color texture uses sRGB components. */
   readonly specularTexture?: number | null;
+  /** Fraction of dielectric light transmitted and its linear red-channel texture. */
+  readonly transmission?: number;
+  readonly transmissionTexture?: number | null;
   readonly clearcoatTexture?: number | null;
   readonly clearcoatRoughnessTexture?: number | null;
   readonly clearcoatNormalTexture?: number | null;
@@ -2064,6 +2069,7 @@ async function parseGltf(
           entry === LIGHTS_EXTENSION ||
           entry === SPECULAR_EXTENSION ||
           entry === UNLIT_EXTENSION ||
+          entry === TRANSMISSION_EXTENSION ||
           entry === CLEARCOAT_EXTENSION ||
           entry === IOR_EXTENSION ||
           entry === EMISSION_EXTENSION ||
@@ -2104,6 +2110,7 @@ async function parseGltf(
         name !== LIGHTS_EXTENSION &&
         name !== SPECULAR_EXTENSION &&
         name !== UNLIT_EXTENSION &&
+        name !== TRANSMISSION_EXTENSION &&
         name !== CLEARCOAT_EXTENSION &&
         name !== IOR_EXTENSION &&
         name !== EMISSION_EXTENSION,
@@ -2520,6 +2527,8 @@ async function parseGltf(
       specularColor: readonly [number, number, number] | undefined;
     let specularTexture: number | null = null,
       specularColorTexture: number | null = null;
+    let transmission: number | undefined;
+    let transmissionTexture: number | null = null;
     let clearcoat: number | undefined, clearcoatRoughness: number | undefined;
     const coatMaps: Partial<Record<GltfTextureSlot, number>> = {};
     let clearcoatNormalScale = 1;
@@ -2580,6 +2589,23 @@ async function parseGltf(
           where + ".extensions." + UNLIT_EXTENSION,
         );
         unlit = true;
+      }
+      if (extensions[TRANSMISSION_EXTENSION] !== undefined) {
+        const at = where + ".extensions." + TRANSMISSION_EXTENSION;
+        const ext = asObject(extensions[TRANSMISSION_EXTENSION], url, at);
+        transmission = optionalNumber(ext, "transmissionFactor", 0, url, at);
+        if (transmission < 0 || transmission > 1)
+          refuse(url, at, "Transmission must be in [0,1].");
+        if (ext.transmissionTexture !== undefined) {
+          transmissionTexture = textureInfo(
+            ext.transmissionTexture,
+            at + ".transmissionTexture",
+            "transmissionTexture",
+            coordinates,
+            transforms,
+          );
+          referenceTexture(transmissionTexture, "linear");
+        }
       }
       if (extensions[CLEARCOAT_EXTENSION] !== undefined) {
         const at = where + ".extensions." + CLEARCOAT_EXTENSION;
@@ -2719,6 +2745,15 @@ async function parseGltf(
             specularColorTexture: usable(
               "specularColorTexture",
               specularColorTexture,
+            ),
+          }),
+      ...(transmission === undefined
+        ? {}
+        : {
+            transmission,
+            transmissionTexture: usable(
+              "transmissionTexture",
+              transmissionTexture,
             ),
           }),
       ...(clearcoat === undefined
@@ -2956,6 +2991,14 @@ async function parseGltf(
         emissiveTexture: drop("emissiveTexture", material.emissiveTexture),
         normalTexture: drop("normalTexture", material.normalTexture),
         occlusionTexture: drop("occlusionTexture", material.occlusionTexture),
+        ...(material.transmission === undefined
+          ? {}
+          : {
+              transmissionTexture: drop(
+                "transmissionTexture",
+                material.transmissionTexture ?? null,
+              ),
+            }),
         ...(material.clearcoat === undefined
           ? {}
           : {

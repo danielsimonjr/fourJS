@@ -4949,7 +4949,7 @@ describe("WebgpuRenderer standard surface maps (WP-W4.2)", () => {
     ).toBe(true);
     const words = drawUniformUpload(harness.gpu);
     const end = words.indexOf(0.375);
-    expect(end % (UNIFORM_STRIDE_BYTES / 4)).toBe(19);
+    expect(end % (UNIFORM_STRIDE_BYTES / 4)).toBe(27);
     expect(words.slice(end - 3, end + 1)).toEqual([2, 0.25, 0.5, 0.375]);
   });
   it("binds the surface group at group 2 for a normal map", () => {
@@ -4963,7 +4963,7 @@ describe("WebgpuRenderer standard surface maps (WP-W4.2)", () => {
     expect(groups).toHaveLength(1);
     expect(
       groups[0]?.entries.map((e) => e.binding).sort((a, b) => a - b),
-    ).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]);
+    ).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14,15,16,17,18]);
     expect(bindGroupOffsets(harness.gpu, 2)).toHaveLength(1);
     expect(bindGroupOffsets(harness.gpu, 3)).toEqual([]);
     expect(

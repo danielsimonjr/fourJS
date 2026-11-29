@@ -29,6 +29,7 @@ const slots = [
   ["occlusionMap", "occlusionTexture"],
   ["specularIntensityMap", "specularTexture"],
   ["specularColorMap", "specularColorTexture"],
+  ["transmissionMap", "transmissionTexture"],
   ["clearcoatMap", "clearcoatTexture"],
   ["clearcoatRoughnessMap", "clearcoatRoughnessTexture"],
   ["clearcoatNormalMap", "clearcoatNormalTexture"],

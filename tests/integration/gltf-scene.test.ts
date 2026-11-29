@@ -559,6 +559,8 @@ it("round-trips embedded PNG rows, RGBA channels, sampler reuse and transformed 
     occlusionMap: packed,
     normalScale: 0.75,
     occlusionStrength: 0.25,
+    transmission: 0.6,
+    transmissionMap: packed,
     specularIntensity: 0.37,
     specularColor: [1.8, 0.3, 0.7],
     specularColorMap: color,
@@ -573,6 +575,7 @@ it("round-trips embedded PNG rows, RGBA channels, sampler reuse and transformed 
       clearcoatMap: { texCoord: 1, rotation: -0.3 },
       clearcoatNormalMap: { repeat: [0.3, 0.7] },
       specularIntensityMap: { rotation: 0.23, offset: [0.4, 0.7] },
+      transmissionMap: { texCoord: 1, offset: [0.25, 0.5] },
       specularColorMap: { texCoord: 1, repeat: [0.8, 0.6] },
       map: {
         texCoord: 1,
@@ -649,6 +652,9 @@ it("round-trips embedded PNG rows, RGBA channels, sampler reuse and transformed 
     a.material.clearcoatRoughnessMap,
   ])
     expect(tex).toBe(a.material.normalMap);
+  expect(document.extensionsUsed).toContain("KHR_materials_transmission");
+  expect(a.material.transmission).toBe(0.6);
+  expect(a.material.transmissionMap).toBe(a.material.normalMap);
   expect(a.material.specularIntensity).toBe(0.37);
   expect(a.material.specularColor).toEqual([1.8, 0.3, 0.7]);
   expect(a.material.specularIntensityMap).toBe(a.material.normalMap);

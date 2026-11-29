@@ -1011,3 +1011,27 @@ it("updates the three independent clearcoat maps and validates tangent-space sca
   }).toThrow();
   m.dispose();
 });
+
+it("validates optical thickness and transmission and tracks their mutations", () => {
+  const material = new StandardMaterial();
+  expect([
+    material.transmission,
+    material.thickness,
+    material.transmissionMap,
+  ]).toEqual([0, 0, null]);
+  const version = material.version;
+  material.transmission = 0.75;
+  material.thickness = 0.25;
+  material.transmissionMap = null;
+  expect(material.version).toBe(version + 3);
+  expect(() => {
+    material.transmission = 1.1;
+  }).toThrow();
+  for (const value of [-1, Infinity, NaN]) {
+    expect(() => {
+      material.thickness = value;
+    }).toThrow();
+    expect(() => new StandardMaterial({ thickness: value })).toThrow();
+  }
+  expect(material.thickness).toBe(0.25);
+});

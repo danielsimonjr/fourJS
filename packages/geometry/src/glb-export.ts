@@ -26,6 +26,7 @@ export interface GlbSurface {
       | "occlusionTexture"
       | "specularTexture"
       | "specularColorTexture"
+      | "transmissionTexture"
       | "clearcoatTexture"
       | "clearcoatRoughnessTexture"
       | "clearcoatNormalTexture",
@@ -56,6 +57,7 @@ export interface GlbSurface {
   /** Dielectric reflection weight and linear tint of a standard material. */
   readonly specularIntensity?: number;
   readonly specularColor?: readonly [number, number, number];
+  readonly transmission?: number;
   readonly clearcoat?: number;
   readonly clearcoatRoughness?: number;
   readonly transparent: boolean;
@@ -502,12 +504,14 @@ export function exportMeshHierarchyGlb(
     }
     const specularFactor = s.specularIntensity ?? 1;
     const specularColorFactor = s.specularColor ?? [1, 1, 1];
+    const transmissionFactor = s.transmission ?? 0;
     const clearcoatFactor = s.clearcoat ?? 0;
     const clearcoatRoughnessFactor = s.clearcoatRoughness ?? 0;
     if (
       ![
         s.metalness,
         s.roughness,
+        transmissionFactor,
         clearcoatFactor,
         clearcoatRoughnessFactor,
         specularFactor,
@@ -520,6 +524,11 @@ export function exportMeshHierarchyGlb(
       throw new RangeError("Material factors exceed glTF limits.");
     const strength = Math.max(1, ...s.emissive);
     const extensions: Record<string, Record<string, unknown>> = {};
+    if (transmissionFactor || s.textures?.transmissionTexture)
+      extensions["KHR_materials_transmission"] = {
+        transmissionFactor,
+        transmissionTexture: textureInfo(s.textures?.transmissionTexture),
+      };
     if (strength > 1)
       extensions["KHR_materials_emissive_strength"] = {
         emissiveStrength: strength,

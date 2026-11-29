@@ -23,7 +23,7 @@
  */
 
 import type { Matrix4 } from "@fourjs/math";
-import type { SceneLights } from "@fourjs/render";
+import type { SceneLights, TransmissionCapture } from "@fourjs/render";
 
 import type { WebglContext } from "./gl-program.js";
 
@@ -61,6 +61,7 @@ export interface StandardPipeline {
     clearcoatNormalScale?: number,
   ): void;
   /** Selects dielectric strength, tint and authored texture flags. */
+  setTransmission?(weight: number, thickness: number, ior: number): void;
   setSpecular?(
     intensity?: number,
     color?: readonly number[],
@@ -128,6 +129,8 @@ export interface StandardPipelineFactory {
    * warns once, and draws no standard surface on that context.
    */
   create(gl: WebglContext): StandardPipeline;
+  /** Allocates camera-specific refraction targets for this renderer. */
+  createTransmissionCapture?(): TransmissionCapture;
 }
 
 /** The slot. `null` until `registerStandardPipeline()` fills it. */

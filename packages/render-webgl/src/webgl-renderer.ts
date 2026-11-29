@@ -42,6 +42,7 @@ import {
   MAX_SKINNING_JOINTS,
   MAX_TEXTURE_SKINNING_JOINTS,
   RenderTarget,
+  type TransmissionCapture,
   buildInterpolatedRenderList,
   buildRenderList,
   getCubeBackground,
@@ -1479,6 +1480,9 @@ function effectiveMorphCount(count: number): number {
  * context, and a silent no-op would hide the bug.
  */
 export class WebglRenderer implements Renderer, ScreenEffectRenderer {
+  #transmission: TransmissionCapture | null = null;
+  #captureItems: RenderItem[] | null = null;
+
   /** The §6b channel required by `Renderer` — `contextlost`/`contextrestored`. */
   readonly events = new EventEmitter<RendererEventMap>();
 
@@ -2105,7 +2109,11 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     // byte-identity contract A-1's counters make.
     const batching = this.batching;
     const gpuTimer =
-      this.#gpuTimer !== null && this.#gpuTimer.armed ? this.#gpuTimer : null;
+      this.#captureItems === null &&
+      this.#gpuTimer !== null &&
+      this.#gpuTimer.armed
+        ? this.#gpuTimer
+        : null;
     gpuTimer?.begin(gl);
     // Whether a texture is bound to unit 0 — the sprite path binds one, and
     // since R-19 so does an unlit or lit draw whose material carries a `map`,
@@ -2167,14 +2175,38 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
       }
 
       const items =
-        interpolation === undefined
+        this.#captureItems ??
+        (interpolation === undefined
           ? buildRenderList(root, renderList)
           : buildInterpolatedRenderList(
               root,
               interpolation.poseBuffer,
               interpolation.alpha,
               renderList,
-            );
+            ));
+      this.#transmission ??=
+        resolveStandardPipelineFactory()?.createTransmissionCapture?.() ?? null;
+      if (
+        this.#captureItems === null &&
+        this.#transmission?.prepare(
+          items,
+          views,
+          surfaceWidth,
+          surfaceHeight,
+          activeTarget?.format ?? "rgba8",
+          stencilAttached,
+          (opaque, view, capture) => {
+            this.#captureItems = opaque;
+            try {
+              this.render(root, [view], interpolation, capture);
+            } finally {
+              this.#captureItems = null;
+            }
+          },
+        ) &&
+        surface !== null
+      )
+        gl.bindFramebuffer(GL.FRAMEBUFFER, surface.framebuffer);
 
       // §67's other exhaustion case, and a development build only (R-23): a
       // clip on a surface with no stencil buffer has nothing to write its mask
@@ -3472,8 +3504,15 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
             if (occlusionTexture !== null)
               gl.bindTexture(GL.TEXTURE_2D, occlusionTexture);
             let specularMaps = 0;
-            for (let i = 0; i < PHYSICAL_TEXTURE_SLOTS.length; i++) {
-              const source = item.material[PHYSICAL_TEXTURE_SLOTS[i]];
+            for (let i = 0; i < PHYSICAL_TEXTURE_SLOTS.length + 2; i++) {
+              const source =
+                i === 5
+                  ? item.material.transmission > 0
+                    ? (this.#transmission?.texture(view) ?? null)
+                    : null
+                  : i === 6
+                    ? item.material.transmissionMap
+                    : item.material[PHYSICAL_TEXTURE_SLOTS[i]];
               if (!source) continue;
               gl.activeTexture(GL.TEXTURE0 + SPECULAR_TEXTURE_UNIT + i);
               mapUnitActive = false;
@@ -3488,6 +3527,11 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               gl.bindTexture(GL.TEXTURE_2D, texture);
               specularMaps |= 1 << i;
             }
+            standardProgram.setTransmission?.(
+              specularMaps & 32 ? item.material.transmission : 0,
+              item.material.thickness,
+              item.material.ior,
+            );
             standardProgram.setSpecular?.(
               item.material.specularIntensity,
               item.material.specularColor,
@@ -3668,7 +3712,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
         gl.activeTexture(GL.TEXTURE0 + OCCLUSION_TEXTURE_UNIT);
         gl.bindTexture(GL.TEXTURE_2D, null);
       }
-      for (let i = 0; i < PHYSICAL_TEXTURE_SLOTS.length; i++)
+      for (let i = 0; i < PHYSICAL_TEXTURE_SLOTS.length + 2; i++)
         if (specularBound & (1 << i)) {
           gl.activeTexture(GL.TEXTURE0 + SPECULAR_TEXTURE_UNIT + i);
           gl.bindTexture(GL.TEXTURE_2D, null);
@@ -4152,6 +4196,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
    * them (§83).
    */
   dispose(): void {
+    this.#transmission?.dispose();
     if (this.#disposed) {
       return;
     }
