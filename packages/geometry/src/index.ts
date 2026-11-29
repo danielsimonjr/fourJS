@@ -13,6 +13,7 @@ export type { BoundingVolume } from "./geometry.js";
 export { Geometry } from "./geometry.js";
 export { exportAsciiStl, exportBinaryStl, type StlMesh } from "./stl-export.js";
 export { decalGeometry, type DecalGeometryOptions } from "./decal.js";
+export { dashedLineGeometry, type DashedLineOptions } from "./dashed-line.js";
 export { edgesGeometry, wireframeGeometry } from "./mesh-edges.js";
 export {
   exportGeometryGlb,
@@ -143,6 +144,7 @@ export {
   type PolarGridGuideOptions,
 } from "./guides.js";
 export { exportObj, type ObjMesh } from "./obj-export.js";
+export { wideLineGeometry, type WideLineOptions } from "./wide-lines.js";
 export { exportPly, type PlyFormat, type PlyMesh } from "./ply-export.js";
 export {
   roundedBoxGeometry,
