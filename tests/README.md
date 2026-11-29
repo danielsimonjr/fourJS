@@ -9,7 +9,7 @@ colocated in each package (`packages/<name>/tests/`); performance measurements l
 | directory                      | runner                                      | what is committed                        |
 | ------------------------------ | ------------------------------------------- | ---------------------------------------- |
 | [`determinism/`](determinism/) | `bun run test:suites`                       | **29** suites + **24** committed goldens |
-| [`integration/`](integration/) | `bun run test:suites`                       | **74** suites                            |
+| [`integration/`](integration/) | `bun run test:suites`                       | **75** suites                            |
 | [`browser/`](browser/)         | `bun run test:browser` (project `chromium`) | **42** Playwright specs                  |
 | [`visual/`](visual/)           | `bun run test:browser` (project `visual`)   | **2** specs, **3** committed PNG goldens |
 

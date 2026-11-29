@@ -69,8 +69,8 @@ export interface RenderStatistics {
 
   /**
    * Triangles submitted — per-instance triangle count times instance count, so
-   * an instanced draw contributes all of its triangles. A `"lines"` geometry
-   * contributes none.
+   * an instanced draw contributes all of its triangles. Lines and points
+   * contribute none.
    */
   triangles: number;
 

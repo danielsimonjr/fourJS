@@ -63,6 +63,8 @@ import { resolveShadowAtlasGlsl } from "./gl-shadow-atlas-registry.js";
  * values. See the module header for why these are literals.
  */
 export const GL = {
+  /** `GL_POINTS` — one vertex per primitive. */
+  POINTS: 0x0000,
   /** `GL_LINES` — two vertices per primitive. */
   LINES: 0x0001,
   /** `GL_TRIANGLES` — three vertices per primitive. */
@@ -836,6 +838,7 @@ out vec4 vColor;
 void main() {
   vUv = uv;
   vColor = vertexColor;
+  gl_PointSize = 1.0;
   gl_Position = viewProjection * model * vec4(position, 1.0);
 }
 `;
@@ -916,6 +919,7 @@ void main() {
   vUv = uv;
   vColor = vertexColor;
   vec3 p = mix(position, position1, morphWeight0);
+  gl_PointSize = 1.0;
   gl_Position = viewProjection * model * vec4(p, 1.0);
 }
 `;
@@ -998,6 +1002,7 @@ out vec2 vUv;
 
 void main() {
   vUv = uv;
+  gl_PointSize = 1.0;
   gl_Position = viewProjection * model * vec4(position, 1.0);
 }
 `;
@@ -1658,6 +1663,7 @@ void main() {
   vNormal = normalMatrix * normal;
   vWorldPosition = (model * vec4(position, 1.0)).xyz;
   vUv = uv;
+  gl_PointSize = 1.0;
   gl_Position = viewProjection * model * vec4(position, 1.0);
 }
 `;
@@ -1684,6 +1690,7 @@ void main() {
   vNormal = normalMatrix * n;
   vWorldPosition = (model * vec4(p, 1.0)).xyz;
   vUv = uv;
+  gl_PointSize = 1.0;
   gl_Position = viewProjection * model * vec4(p, 1.0);
 }
 `;
