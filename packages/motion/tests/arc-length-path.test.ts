@@ -4,12 +4,14 @@ import {
   resetConstructionCount,
 } from "@fourjs/math";
 import * as three from "three";
+import { NURBSCurve } from "three/addons/curves/NURBSCurve.js";
 import { describe, expect, it } from "vitest";
 import {
   ArcLengthPath,
   CatmullRomTrajectory,
   CubicBezierTrajectory,
   LinearTrajectory,
+  NurbsTrajectory,
 } from "../src/index.js";
 
 const points = [
@@ -191,5 +193,97 @@ describe("distance table boundaries", () => {
           duration: 1,
         }),
     ).toThrow(/three points/);
+  });
+});
+
+describe("rational B-spline trajectories", () => {
+  const options = {
+    degree: 2,
+    knots: [0, 0, 0, 1, 1, 1],
+    duration: 2,
+    points: [
+      { x: 1, y: 0, z: 0 },
+      { x: 1, y: 1, z: 0, w: Math.SQRT1_2 },
+      { x: 0, y: 1, z: 0 },
+    ],
+  };
+  it("traverses an exact quarter circle and differentiates rational position in seconds", () => {
+    const curve = new NurbsTrajectory(options);
+    const out = new Vector3();
+    const mid = curve.samplePosition(1, out);
+    expect(mid).toBe(out);
+    expectPoint(mid, { x: Math.SQRT1_2, y: Math.SQRT1_2, z: 0 });
+    const velocity = curve.sampleVelocity(1),
+      accel = curve.sampleAcceleration(1);
+    const h = 1e-4,
+      before = curve.samplePosition(1 - h),
+      after = curve.samplePosition(1 + h);
+    for (const axis of ["x", "y", "z"] as const) {
+      expect(velocity[axis]).toBeCloseTo(
+        (after[axis] - before[axis]) / (2 * h),
+        7,
+      );
+      expect(accel[axis]).toBeCloseTo(
+        (after[axis] + before[axis] - 2 * mid[axis]) / (h * h),
+        6,
+      );
+    }
+    expect(new ArcLengthPath([curve], 500).length).toBeCloseTo(Math.PI / 2, 5);
+    expectPoint(curve.samplePosition(2), options.points[2]);
+    expect(curve.samplePosition(-0.1).y).toBeLessThan(0);
+  });
+  it("chooses the right derivative at repeated knots and handles nonclamped knots", () => {
+    const curve = new NurbsTrajectory({
+      ...options,
+      degree: 1,
+      knots: [-1, 0, 0.5, 1, 2],
+    });
+    expectPoint(curve.samplePosition(1), options.points[1]);
+    expect(curve.sampleVelocity(1).x).toBeLessThan(0);
+    const broken = new NurbsTrajectory({
+      ...options,
+      knots: [0, 0, 0, 0.5, 0.5, 0.5, 1, 1, 1],
+      points: [...options.points, ...options.points],
+    });
+    expectPoint(broken.samplePosition(1), options.points[0]);
+  });
+  it("matches upstream rational cubic positions and tangent directions across nonuniform spans", () => {
+    const knots = [0, 0, 0, 0, 0.15, 0.7, 1, 1, 1, 1];
+    const weighted = [...refPoints, new three.Vector3(4, -1, 3)].map(
+      (p, i) => new three.Vector4(p.x, p.y, p.z, (i + 1) / 3),
+    );
+    const reference = new NURBSCurve(3, knots, weighted);
+    const native = new NurbsTrajectory({
+      degree: 3,
+      points: weighted,
+      knots,
+      duration: 3,
+    });
+    for (let i = 0; i <= 128; i++) {
+      const fraction = i / 128;
+      expectPoint(
+        native.samplePosition(3 * fraction),
+        reference.getPoint(fraction),
+      );
+      const velocity = native.sampleVelocity(3 * fraction);
+      velocity.normalize();
+      expectPoint(velocity, reference.getTangent(fraction));
+    }
+  });
+  it("rejects invalid configuration and rational poles", () => {
+    for (const override of [
+      { degree: 3 },
+      { knots: [1, 0] },
+      { duration: 0 },
+      { points: options.points.map((p) => ({ ...p, x: NaN })) },
+    ])
+      expect(() => new NurbsTrajectory({ ...options, ...override })).toThrow(
+        RangeError,
+      );
+    const pole = new NurbsTrajectory({
+      ...options,
+      points: options.points.map((p) => ({ ...p, w: 0 })),
+    });
+    expect(() => pole.samplePosition(0)).toThrow(RangeError);
   });
 });
