@@ -1,0 +1,108 @@
+import { describe, expect, it } from "vitest";
+import {
+  createPrefilteredEnvironment,
+  createRadianceCube,
+  decodeFloat16,
+  float16Words,
+  SHADOW_CUBE_FACES,
+  Texture,
+} from "../src/index.js";
+
+describe("GGX-prefiltered HDR cubes", () => {
+  it("preserves a constant HDR field across every face, odd input extent and output roughness", () => {
+    const edge = 5;
+    const data = Float32Array.from(
+      { length: edge * edge * 24 },
+      (_, i) => [4, 0.25, 12, 1][i % 4],
+    );
+    const input = createRadianceCube({ width: edge, height: edge, data });
+    const filtered = createPrefilteredEnvironment(input, {
+      faceSize: 8,
+      samples: 32,
+    });
+    try {
+      expect(filtered.radianceMips?.map((bytes) => bytes.byteLength)).toEqual([
+        4 * 4 * 48,
+        2 * 2 * 48,
+        48,
+      ]);
+      expect(filtered.byteLength).toBe((64 + 16 + 4 + 1) * 48);
+      for (const bytes of [filtered.data!, ...filtered.radianceMips!]) {
+        const values = float16Words(bytes);
+        values.forEach((v, i) =>
+          expect(decodeFloat16(v)).toBe([4, 0.25, 12, 1][i % 4]),
+        );
+      }
+    } finally {
+      input.dispose();
+      filtered.dispose();
+    }
+  });
+
+  it("matches directional cosine-weighted radiance for the roughest GGX lobe", () => {
+    const edge = 15;
+    const data = new Float32Array(24 * edge * edge);
+    let index = 0;
+    for (const { forward, right, up } of SHADOW_CUBE_FACES)
+      for (let row = 0; row < edge; row++)
+        for (let col = 0; col < edge; col++) {
+          const s = 1 - (2 * (col + 0.5)) / edge,
+            t = 1 - (2 * (row + 0.5)) / edge;
+          data[index] =
+            2 + (forward[2] + s * right[2] + t * up[2]) / Math.hypot(1, s, t);
+          data[index + 3] = 1;
+          index += 4;
+        }
+    const cube = createPrefilteredEnvironment(
+      { width: edge, height: edge, data },
+      { faceSize: 4, samples: 512 },
+    );
+    try {
+      const last = float16Words(cube.radianceMips!.at(-1)!);
+      expect(decodeFloat16(last[4 * 4])).toBeCloseTo(2 + 2 / 3, 1);
+      expect(decodeFloat16(last[5 * 4])).toBeCloseTo(2 - 2 / 3, 1);
+    } finally {
+      cube.dispose();
+    }
+  });
+
+  it("rejects invalid inputs and incomplete authored mip chains", () => {
+    const raw = { width: 1, height: 1, data: new Float32Array(24) };
+    expect(() => createPrefilteredEnvironment(raw, { samples: 0 })).toThrow(
+      /samples/,
+    );
+    expect(() => createPrefilteredEnvironment(raw, { faceSize: 1025 })).toThrow(
+      /faceSize/,
+    );
+    expect(() => createPrefilteredEnvironment({ ...raw, height: 2 })).toThrow(
+      /square/,
+    );
+    raw.data[1] = NaN;
+    expect(() => createPrefilteredEnvironment(raw)).toThrow(
+      /radiance|face data/,
+    );
+    const bytes = new Texture({
+      width: 1,
+      height: 1,
+      dimension: "cube",
+      data: new Uint8Array(24),
+    });
+    try {
+      expect(() => createPrefilteredEnvironment(bytes)).toThrow(/RGBA16F/);
+    } finally {
+      bytes.dispose();
+    }
+    const source = {
+      width: 2,
+      height: 2,
+      dimension: "cube",
+      format: "rgba16float",
+      mipmaps: true,
+      data: new Uint8Array(192),
+    } as const;
+    expect(() => new Texture({ ...source, radianceMips: [] })).toThrow(/full/);
+    expect(
+      () => new Texture({ ...source, radianceMips: [new Uint8Array(4)] }),
+    ).toThrow(/length/);
+  });
+});

@@ -317,18 +317,24 @@ fn environmentLobe(n: vec3<f32>, v: vec3<f32>, diffuse: vec3<f32>, f0: vec3<f32>
   var irradiance = vec3<f32>(0);
   var radiance = vec3<f32>(0);
   var weight = 0.0;
-  for (var i = 0; i < 32; i++) {
+  let sampleDirections = lights.counts.w == 0.0 || any(diffuse != vec3<f32>(0));
+  for (var i = 0; i < 32 && sampleDirections; i++) {
     let u = (f32(i)+0.5)/32.0;
     let phi = f32(i)*2.39996323;
     let az = vec2<f32>(cos(phi),sin(phi));
     let d = sqrt(u)*(tN*az.x + bN*az.y) + n*sqrt(1.0-u);
     irradiance += textureSampleLevel(environmentMap,environmentSampler,d,0).rgb;
+    if (lights.counts.w > 0.0) { continue; }
     let hz = sqrt((1.0-u)/(1.0+(alpha2-1.0)*u));
     let h = sqrt(max(0.0,1.0-hz*hz))*(tR*az.x+bR*az.y) + r*hz;
     let l = reflect(-r,h);
     let w = max(dot(r,l),0.0);
     radiance += textureSampleLevel(environmentMap,environmentSampler,l,0).rgb*w;
     weight += w;
+  }
+  if (lights.counts.w > 0.0) {
+    radiance = textureSampleLevel(environmentMap, environmentSampler, r, sqrt(sqrt(alpha2)) * lights.counts.w).rgb;
+    weight = 1.0;
   }
   let nv = clamp(dot(n,v),0.0,1.0);
   let fresnel = f0 + (max(vec3<f32>(1.0-sqrt(sqrt(alpha2))),f0)-f0)*pow(1.0-nv,5.0);
@@ -507,7 +513,7 @@ ${
     let alpha2 = alpha * alpha;${
       environment
         ? `
-    shaded += environmentLobe(n, v, diffuseColor, f0, alpha2)${surface.occlusion ? " * occlusion" : ""};`
+    shaded += environmentLobe(n, v, diffuseColor, f0, pow(${metalRoughness ? "roughness" : "draw.surface.y"}, 4.0))${surface.occlusion ? " * occlusion" : ""};`
         : ""
     }
 

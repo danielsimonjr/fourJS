@@ -57,7 +57,7 @@ export interface StandardPipeline {
     dielectricReflectance?: number,
   ): void;
   /** Selects the cube-map lighting strength for this view. */
-  setEnvironment(intensity: number): void;
+  setEnvironment(intensity: number, maxLod?: number): void;
   /** Uploads the scene ambient term (§68). */
   setAmbientLight(color: readonly [number, number, number]): void;
   /** Uploads the directional light (§68). */

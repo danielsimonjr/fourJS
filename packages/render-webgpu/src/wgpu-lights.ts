@@ -438,6 +438,7 @@ export function writeLightUniforms(
   cameraZ: number,
   environmentIntensity = 0,
   fog?: Float32Array,
+  environmentMaxLod = 0,
 ): void {
   const ambient = floatBase + LIGHT_AMBIENT_OFFSET / 4;
   staging[ambient] = lights.ambientColor[0];
@@ -467,7 +468,7 @@ export function writeLightUniforms(
   staging[counts] = lights.punctualCount;
   staging[counts + 1] = environmentIntensity;
   staging[counts + 2] = 0;
-  staging[counts + 3] = 0;
+  staging[counts + 3] = environmentMaxLod;
 
   const positions = floatBase + LIGHT_PUNCTUAL_POSITION_OFFSET / 4;
   const colors = floatBase + LIGHT_PUNCTUAL_COLOR_OFFSET / 4;

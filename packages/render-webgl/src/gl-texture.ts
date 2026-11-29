@@ -538,6 +538,7 @@ export class TextureCache {
     const carried = texture as typeof texture & {
       readonly format?: string;
       readonly levels?: readonly Uint8Array[] | null;
+      readonly radianceMips?: readonly Uint8Array[];
     };
     const compressedEntry =
       target === GL.TEXTURE_2D &&
@@ -561,7 +562,9 @@ export class TextureCache {
     // A compressed chain is authored, never generated.
     const mipmaps =
       compressedLevels === null
-        ? texture.mipmaps === true && gl.generateMipmap !== undefined
+        ? texture.mipmaps === true &&
+          (carried.radianceMips !== undefined ||
+            gl.generateMipmap !== undefined)
         : compressedLevels.length > 1;
 
     gl.bindTexture(target, handle);
@@ -604,22 +607,37 @@ export class TextureCache {
       );
     } else if (target === GL.TEXTURE_CUBE_MAP) {
       // Six faces, +X -X +Y -Y +Z -Z, each a `width * height * 4` slice.
-      const faceComponents = texture.width * texture.height * 4;
-      for (let face = 0; face < 6; face += 1) {
-        gl.texImage2D(
-          GL.TEXTURE_CUBE_MAP_POSITIVE_X + face,
-          0,
-          internal,
-          texture.width,
-          texture.height,
-          0,
-          GL.RGBA,
-          type,
-          data === null
-            ? null
-            : data.subarray(face * faceComponents, (face + 1) * faceComponents),
-        );
-      }
+      const uploadLevel = (
+        level: number,
+        edge: number,
+        values: typeof data,
+      ) => {
+        const faceComponents = edge * edge * 4;
+        for (let face = 0; face < 6; face += 1) {
+          gl.texImage2D(
+            GL.TEXTURE_CUBE_MAP_POSITIVE_X + face,
+            level,
+            internal,
+            edge,
+            edge,
+            0,
+            GL.RGBA,
+            type,
+            values?.subarray(
+              face * faceComponents,
+              (face + 1) * faceComponents,
+            ) ?? null,
+          );
+        }
+      };
+      uploadLevel(0, texture.width, data);
+      carried.radianceMips?.forEach((bytes, i) =>
+        uploadLevel(
+          i + 1,
+          Math.max(1, texture.width >> (i + 1)),
+          float16Words(bytes),
+        ),
+      );
     } else {
       gl.texImage3D?.(
         target,
@@ -637,7 +655,11 @@ export class TextureCache {
     // R-30: the arguments are the texture's own, defaulting to the pair this
     // module hard-coded before 2026-08-13 — the same four calls in the same
     // order with the same enums for every texture that names neither.
-    if (mipmaps && compressedLevels === null) {
+    if (
+      mipmaps &&
+      compressedLevels === null &&
+      carried.radianceMips === undefined
+    ) {
       // R-30b: before the sampler state, because the chain has to exist by the
       // time a mip-choosing min filter is written — and because `generateMipmap`
       // reads the level-0 image this call just uploaded.

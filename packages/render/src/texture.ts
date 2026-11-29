@@ -325,6 +325,9 @@ export interface TextureSource {
    */
   readonly data?: Uint8Array;
 
+  /** GGX-prefiltered RGBA16F cube mip levels 1 through the 1×1 face. */
+  readonly radianceMips?: readonly Uint8Array[];
+
   /**
    * The colour space these texels are in — §60a's first bullet: "color textures
    * default to sRGB-encoded and are decoded to linear on sample; data maps
@@ -748,6 +751,24 @@ export function validateTextureSource(source: TextureSource): void {
   ) {
     throw new RangeError("RGBA16F texture channels must be linear.");
   }
+  if (source.radianceMips !== undefined) {
+    if (
+      !half ||
+      source.dimension !== "cube" ||
+      !source.mipmaps ||
+      !source.data ||
+      source.radianceMips.length !== Math.floor(Math.log2(source.width))
+    ) {
+      throw new RangeError(
+        "Prefiltered radiance needs a full linear RGBA16F cube mip chain.",
+      );
+    }
+    source.radianceMips.forEach((level, i) => {
+      const edge = levelExtent(source.width, i + 1);
+      if (level.length !== 48 * edge * edge)
+        throw new RangeError("Invalid prefiltered radiance mip length.");
+    });
+  }
   const compressed =
     source.format !== undefined &&
     COMPRESSED_TEXTURE_FORMATS.includes(source.format);
@@ -1045,6 +1066,11 @@ export class Texture implements Disposable, SpriteTexture {
    */
   get data(): Uint8Array | null {
     return this.#source.data ?? null;
+  }
+
+  /** Authored GGX cube levels, ordered from smooth to rough, excluding the sharp base. */
+  get radianceMips(): readonly Uint8Array[] | undefined {
+    return this.#source.radianceMips;
   }
 
   /**
