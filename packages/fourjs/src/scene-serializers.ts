@@ -648,6 +648,45 @@ function finiteOptions(
   return options;
 }
 
+/** Restores a complete tile record, falling back to the full camera for malformed documents. */
+function restoreCameraView<T extends PerspectiveCamera | OrthographicCamera>(
+  camera: T,
+  value: JsonValue | undefined,
+): T {
+  const data = record(value);
+  const { fullWidth, fullHeight, offsetX, offsetY, width, height } =
+    finiteOptions(data, [
+      "fullWidth",
+      "fullHeight",
+      "offsetX",
+      "offsetY",
+      "width",
+      "height",
+    ]);
+  const enabled = readBoolean(data.enabled);
+  if (
+    enabled !== undefined &&
+    fullWidth > 0 &&
+    fullHeight > 0 &&
+    width > 0 &&
+    height > 0 &&
+    offsetX !== undefined &&
+    offsetY !== undefined
+  ) {
+    camera.view = {
+      enabled,
+      fullWidth,
+      fullHeight,
+      offsetX,
+      offsetY,
+      width,
+      height,
+    };
+    camera.updateProjectionMatrix();
+  }
+  return camera;
+}
+
 /**
  * A drawable's boolean flags as document fields — §49's two shadow flags (§69;
  * R-18, 2026-08-09) and `frustumCulled` (§87; R-8, 2026-08-09), plus §67's
@@ -1762,6 +1801,7 @@ export function registerRenderSerializers(
         if (constructor === PerspectiveCamera) {
           const camera = node as PerspectiveCamera;
           return {
+            ...(camera.view ? { view: { ...camera.view } } : {}),
             fieldOfView: camera.fieldOfView,
             aspect: camera.aspect,
             near: camera.near,
@@ -1771,6 +1811,7 @@ export function registerRenderSerializers(
         if (constructor === OrthographicCamera) {
           const camera = node as OrthographicCamera;
           return {
+            ...(camera.view ? { view: { ...camera.view } } : {}),
             left: camera.left,
             right: camera.right,
             bottom: camera.bottom,
@@ -1946,20 +1987,26 @@ export function registerRenderSerializers(
           });
         }
         if (document.type === PERSPECTIVE_CAMERA_NODE_TYPE) {
-          return new PerspectiveCamera(
-            finiteOptions(data, ["fieldOfView", "aspect", "near", "far"]),
+          return restoreCameraView(
+            new PerspectiveCamera(
+              finiteOptions(data, ["fieldOfView", "aspect", "near", "far"]),
+            ),
+            data.view,
           );
         }
         if (document.type === ORTHOGRAPHIC_CAMERA_NODE_TYPE) {
-          return new OrthographicCamera(
-            finiteOptions(data, [
-              "left",
-              "right",
-              "bottom",
-              "top",
-              "near",
-              "far",
-            ]),
+          return restoreCameraView(
+            new OrthographicCamera(
+              finiteOptions(data, [
+                "left",
+                "right",
+                "bottom",
+                "top",
+                "near",
+                "far",
+              ]),
+            ),
+            data.view,
           );
         }
         if (document.type === SCREEN_CAMERA_NODE_TYPE) {
