@@ -123,4 +123,8 @@ export {
   triangulatePolygon,
 } from "./tessellation.js";
 
+export {
+  MeshSurfaceSampler,
+  type SurfaceSampleAttributes,
+} from "./surface-sampler.js";
 export { CpuSkinning } from "./cpu-skinning.js";
