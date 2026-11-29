@@ -1,13 +1,33 @@
 import type { Matrix3 } from "./matrix3.js";
 import { noteConstruction } from "./alloc-counter.js";
-import { setQuaternionFromBasis, type Quaternion } from "./quaternion.js";
-import type { Vector3 } from "./vector3.js";
+import { setQuaternionFromBasis, Quaternion } from "./quaternion.js";
+import { Vector3 } from "./vector3.js";
 
 /**
  * Default tolerance for {@link Matrix4.equalsApprox}. See `vector2.ts` for the
  * rationale; every type in the family uses the same value.
  */
 const DEFAULT_EPSILON = 1e-6;
+
+/** Three.js coordinate system for WebGL projection matrices. */
+export const WebGLCoordinateSystem = 2000;
+/** Three.js coordinate system for WebGPU projection matrices. */
+export const WebGPUCoordinateSystem = 2001;
+
+function projectionDepthRange(coordinateSystem: number): DepthRange {
+  if (coordinateSystem === WebGLCoordinateSystem) return "negative-one-to-one";
+  if (coordinateSystem === WebGPUCoordinateSystem) return "zero-to-one";
+  throw new RangeError(
+    "Unknown projection coordinate system: " + coordinateSystem,
+  );
+}
+
+const origin = new Vector3();
+const unitScale = new Vector3(1, 1, 1);
+const eulerRotation = new Quaternion();
+const lookRight = new Vector3();
+const lookUp = new Vector3();
+const lookBack = new Vector3();
 
 /**
  * Clip-space depth convention of a projection matrix (plan D8).
@@ -305,6 +325,127 @@ export class Matrix4 {
       0,
       0,
       1,
+    );
+  }
+
+  /** Builds the rotation represented by a unit quaternion. */
+  makeRotationFromQuaternion(q: Quaternion): this {
+    return this.compose(origin, q, unitScale);
+  }
+
+  /** Builds the rotation represented by intrinsic Euler angles in radians. */
+  makeRotationFromEuler(
+    euler: Parameters<Quaternion["setFromEuler"]>[0],
+  ): this {
+    return this.makeRotationFromQuaternion(eulerRotation.setFromEuler(euler));
+  }
+
+  /** Sets the three orientation columns so the negative Z axis faces the target. */
+  lookAt(eye: Vector3, target: Vector3, up: Vector3): this {
+    lookBack.copy(eye).sub(target);
+    if (lookBack.lengthSq() === 0) lookBack.z = 1;
+    lookBack.normalize();
+    lookRight.copy(up).cross(lookBack);
+    if (lookRight.lengthSq() === 0) {
+      // Perturb the view axis when a parallel up vector leaves roll ambiguous.
+      if (Math.abs(up.z) === 1) lookBack.x += 0.0001;
+      else lookBack.z += 0.0001;
+      lookBack.normalize();
+      lookRight.copy(up).cross(lookBack);
+    }
+    lookRight.normalize();
+    lookUp.copy(lookBack).cross(lookRight);
+    const e = this.elements;
+    e[0] = lookRight.x;
+    e[1] = lookRight.y;
+    e[2] = lookRight.z;
+    e[4] = lookUp.x;
+    e[5] = lookUp.y;
+    e[6] = lookUp.z;
+    e[8] = lookBack.x;
+    e[9] = lookBack.y;
+    e[10] = lookBack.z;
+    this.onChanged?.();
+    return this;
+  }
+
+  /** Builds an off-center perspective projection. A positive infinite far plane keeps arbitrarily distant geometry visible. */
+  makePerspective(
+    left: number,
+    right: number,
+    top: number,
+    bottom: number,
+    near: number,
+    far: number,
+    coordinateSystem: number = WebGLCoordinateSystem,
+    reversedDepth = false,
+  ): this {
+    const width = right - left,
+      height = top - bottom,
+      depth = far - near;
+    const nearRatio = near / depth;
+    const farRatio = far === Infinity ? 1 : far / depth;
+    let zScale: number, zOffset: number;
+    if (reversedDepth) {
+      zScale = nearRatio;
+      zOffset = near * farRatio;
+    } else if (projectionDepthRange(coordinateSystem) === "zero-to-one") {
+      zScale = -farRatio;
+      zOffset = -near * farRatio;
+    } else {
+      zScale = -(farRatio + nearRatio);
+      zOffset = -2 * near * farRatio;
+    }
+    return this.set(
+      (2 * near) / width,
+      0,
+      (right + left) / width,
+      0,
+      0,
+      (2 * near) / height,
+      (top + bottom) / height,
+      0,
+      0,
+      0,
+      zScale,
+      zOffset,
+      0,
+      0,
+      -1,
+      0,
+    );
+  }
+
+  /** Builds an orthographic projection with configurable depth convention. */
+  makeOrthographic(
+    left: number,
+    right: number,
+    top: number,
+    bottom: number,
+    near: number,
+    far: number,
+    coordinateSystem: number = WebGLCoordinateSystem,
+    reversedDepth = false,
+  ): this {
+    if (reversedDepth) {
+      return this.setOrthographic(
+        left,
+        right,
+        bottom,
+        top,
+        far,
+        near,
+        "zero-to-one",
+      );
+    }
+    return this.setOrthographic(
+      left,
+      right,
+      bottom,
+      top,
+      near,
+      far,
+      projectionDepthRange(coordinateSystem),
     );
   }
 
@@ -759,7 +900,7 @@ export class Matrix4 {
     position: Vector3,
     rotation: Quaternion,
     scale: Vector3,
-    pivot: Vector3,
+    pivot: Vector3 = origin,
   ): this {
     const { x, y, z, w } = rotation;
     const x2 = x + x;

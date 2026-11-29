@@ -102,6 +102,7 @@ export type {
   GltfLoaderOptions,
   GltfMaterialRecord,
   GltfMeshRecord,
+  GltfLightRecord,
   GltfNodeRecord,
   GltfPrimitiveMode,
   GltfPrimitiveRecord,

@@ -82,7 +82,9 @@ is recorded in `ignoredTextures`, unless `basisOrientation: "trust"` is set by
 an application that pre-flipped its rows. Transcodes are capped per call by
 `maximumDecodedBytes` and per document by `maximumWorkingBytes`. `weights`
 animation channels parse (SCALAR output, N values per key)
-and bind at `morphWeights.<node>.<k>`. Still refused: `CUBICSPLINE`, `TANGENT`
+and bind at `morphWeights.<node>.<k>`. `CUBICSPLINE` transform and morph channels
+use explicit per-key incoming and outgoing derivatives; rotations normalize after
+interpolation. Still refused: `TANGENT`
 morph streams, more than four targets, sparse accessors.
 
 ## Bounded WebP and AVIF decoding (§96)
