@@ -1,6 +1,6 @@
 import { Vector3 } from "@fourjs/math";
 import { BufferGeometry, copyGeometryStreams } from "./buffer-geometry.js";
-import { mergeVertices } from "./merge-vertices.js";
+import { weldGeometryStreams } from "./merge-vertices.js";
 import { createIndices } from "./primitive-support.js";
 
 /** Splits sharp shading seams while retaining indexed triangles and every aligned vertex stream. */
@@ -19,7 +19,9 @@ export function splitMeshEdges(
     throw new RangeError(
       "Edge splitting requires live triangle geometry and a cutoff angle in [0, π].",
     );
-  const mesh = source.indices ? source : mergeVertices(source, 0);
+  const mesh = source.indices
+    ? source
+    : weldGeometryStreams(source, 0, keepNormals);
   try {
     return splitIndexed(mesh, Math.cos(cutoffAngle) - 0.001, keepNormals);
   } finally {

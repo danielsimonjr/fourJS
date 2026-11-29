@@ -54,7 +54,7 @@ _Corrected 2026-08-09 (gap `R-26`): this section listed only `BufferGeometry` an
 
 ## Mesh simplification
 
-`splitMeshEdges(source, cutoffAngle, keepNormals = true)` retains indexed triangles and duplicates only vertices whose incident faces form separate shading groups. The cutoff angle is in radians. Nonindexed input first welds exact matches across every vertex stream, preserving authored seams. Base normals on split vertices are area-weighted. Unaffected vertices keep their authored normals unless `keepNormals` is false. Meshes without a normal stream retain that layout. Triangle order and all UV, skin, tangent and absolute morph streams are preserved.
+`splitMeshEdges(source, cutoffAngle, keepNormals = true)` retains indexed triangles and duplicates only vertices whose incident faces form separate shading groups. The cutoff angle is in radians. Nonindexed input first welds exact attribute matches, preserving authored seams. When rebuilding all base normals, welding disregards the old base normals. Base normals on split vertices are area-weighted. Unaffected vertices keep their authored normals unless `keepNormals` is false. Meshes without a normal stream retain that layout. Triangle order and all UV, skin, tangent and absolute morph streams are preserved.
 
 `simplifyGeometry(source, targetTriangles)` returns an independent indexed mesh for a lower level of detail. It ranks edge collapses by the error against original face planes, edge length, and changes in normals, both UV sets, color and skinning. Each retained vertex keeps its original base, skin and morph attributes. Nonindexed triangles first weld vertices with identical attributes.
 

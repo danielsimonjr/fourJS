@@ -184,3 +184,19 @@ it("uses the largest angular group on a multiway fan with overlapping angle neig
     );
   }
 });
+
+it("welds nonindexed normal seams when rebuilding all base normals", () => {
+  const source = cube().toNonIndexed();
+  source.computeVertexNormals();
+  const kept = splitMeshEdges(source, Math.PI);
+  const rebuilt = splitMeshEdges(source, Math.PI, false);
+  expect(kept.vertexCount).toBe(24);
+  expect(rebuilt.vertexCount).toBe(8);
+  const three = new ThreeGeometry();
+  three.setAttribute("position", new BufferAttribute(source.positions, 3));
+  three.setAttribute("normal", new BufferAttribute(source.normals!, 3));
+  const oracle = new EdgeSplitModifier().modify(three, Math.PI, false);
+  expect(topology(rebuilt.indices!)).toEqual(
+    topology(oracle.getIndex()!.array),
+  );
+});
