@@ -208,3 +208,8 @@ export {
   type LinearCubeSource,
   type LinearPanorama,
 } from "./equirectangular.js";
+export {
+  createVtkLoader,
+  type VtkAsset,
+  type VtkLoaderOptions,
+} from "./vtk.js";

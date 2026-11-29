@@ -3,6 +3,7 @@ import {
   createObjLoader,
   createPlyLoader,
   createStlLoader,
+  createVtkLoader,
 } from "@fourjs/assets";
 import {
   BufferGeometry,
@@ -286,3 +287,19 @@ it.each(["ascii", "binary_little_endian", "binary_big_endian"] as const)(
     }
   },
 );
+
+it("loads native VTK PolyData through AssetManager and draws its triangulated quad", async () => {
+  const body =
+    "# vtk DataFile Version 3.0\nquad\nASCII\nDATASET POLYDATA\nPOINTS 4 float\n0 0 0 2 0 0 2 1 0 0 1 0\nPOLYGONS 1 5\n4 0 1 2 3\n";
+  const manager = new AssetManager({
+    fetch: () => Promise.resolve(new Response(body)),
+  });
+  const loader = createVtkLoader();
+  const mesh = new BufferGeometry(await manager.load("quad.vtk", loader));
+  expect(mesh.mode).toBe("triangles");
+  expect(mesh.drawCount).toBe(6);
+  expect(mesh.computeBounds().max.x).toBe(2);
+  mesh.dispose();
+  manager.release("quad.vtk", loader);
+  manager.dispose();
+});
