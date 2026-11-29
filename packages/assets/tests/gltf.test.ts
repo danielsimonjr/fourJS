@@ -2063,6 +2063,7 @@ describe("materials (§59 tier)", () => {
       Float32Array.of(0.125, 0.75, 0.5, 0.375, 0.75, 0.125),
     );
     expect(second.uvs).toEqual(Float32Array.of(0, 1, 0, 1, 0, 1));
+    expect(second.uvs1).toEqual(first.uvs);
     const compressed = {
       ...document,
       meshes: [

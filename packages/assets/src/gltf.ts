@@ -3608,10 +3608,18 @@ function parsePrimitive(
     where,
   );
   const [uvSet, secondarySet] = material === null ? [0] : selectedUVs[material];
-  const secondaryKey =
-    secondarySet === undefined ? undefined : "TEXCOORD_" + String(secondarySet);
   const uvKey = "TEXCOORD_" + String(uvSet);
   const attributes = asObject(record["attributes"], url, `${where}.attributes`);
+  // Preserve an otherwise unused authored second set for later material changes.
+  const extra =
+    secondarySet ??
+    (uvSet === 0 &&
+    attributes["TEXCOORD_0"] !== undefined &&
+    attributes["TEXCOORD_1"] !== undefined
+      ? 1
+      : undefined);
+  const secondaryKey =
+    extra === undefined ? undefined : "TEXCOORD_" + String(extra);
   // JSON object keys enumerate in the document's own insertion order, so this
   // scan is deterministic per input bytes (§33).
   for (const key of Object.keys(attributes)) {
