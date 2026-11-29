@@ -53,11 +53,28 @@ describe("ScreenEffect — the closed union's shared values (§70)", () => {
   });
 
   it("OUTPUT_TRANSFORM_EFFECT is a frozen, parameterless encode (§60a)", () => {
-    // Parameterless because tone mapping — the other half of §60a's output
-    // transform — is staged on the HDR float targets R-4 named, and lands as a
-    // field on this effect rather than as a sixth union member.
     expect(OUTPUT_TRANSFORM_EFFECT).toEqual({ kind: "output-transform" });
     expect(Object.isFrozen(OUTPUT_TRANSFORM_EFFECT)).toBe(true);
+  });
+
+  it("validates the output curve and its linear exposure", () => {
+    for (const toneMapping of ["none", "reinhard", "aces"] as const) {
+      expect(() =>
+        validateEffectRenderPass(
+          pass({ kind: "output-transform", toneMapping, exposure: 0 }),
+        ),
+      ).not.toThrow();
+    }
+    expect(() =>
+      validateEffectRenderPass(
+        pass({ kind: "output-transform", exposure: -1 }),
+      ),
+    ).toThrow(/exposure/);
+    expect(() =>
+      validateEffectRenderPass(
+        pass({ kind: "output-transform", toneMapping: "invalid" as "aces" }),
+      ),
+    ).toThrow(/operator/);
   });
 
   it("COLOR_GRADE_DEFAULTS is the identity of all three operations", () => {

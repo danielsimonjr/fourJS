@@ -19,7 +19,7 @@
  * (R1.7's shadow sampling, the R-4 float-format widening) targets the table
  * rather than re-deriving it.
  *
- * - **Colour is {@link RENDER_TARGET_COLOR_FORMAT} (`rgba8unorm`)** — not the
+ * - **Default colour is {@link RENDER_TARGET_COLOR_FORMAT} (`rgba8unorm`)** — not the
  *   swap chain's preferred `bgra8unorm`. The engine's `"rgba8"` descriptor
  *   means *eight-bit unsigned normalised colour* and channel order is a
  *   backend detail (`webgpu-renderer.ts`'s §60a note), so the backend picks
@@ -110,7 +110,7 @@ import { MAP_SAMPLER_BINDING, MAP_TEXTURE_BINDING } from "./wgpu-bindings.js";
  */
 export type WgpuCacheableRenderTarget = RenderTarget;
 
-/** Colour format of every off-screen target — see the module header. */
+/** Default colour format for an off-screen target. HDR targets use rgba16float. */
 export const RENDER_TARGET_COLOR_FORMAT = "rgba8unorm";
 
 /** Depth format of a plain (`depth: true`) target — see the module header. */
@@ -149,6 +149,8 @@ export function renderTargetDepthFormat(
 export interface WgpuRenderTargetRecord {
   /** The colour allocation — drawn into, sampled from, read back. */
   readonly colorTexture: GpuTexture;
+  /** GPU colour format required by pipelines targeting this attachment. */
+  readonly colorFormat: string;
 
   /** The colour attachment view a render pass binds. */
   readonly colorView: GpuTextureView;
@@ -278,6 +280,7 @@ export class WgpuRenderTargetCache {
       return null;
     }
 
+    if (target.format === "rgba32float") return null;
     const record = this.#allocate(target);
     this.#records.set(target.id, record);
     return record;
@@ -381,10 +384,14 @@ export class WgpuRenderTargetCache {
     const width = target.width;
     const height = target.height;
 
+    const colorFormat =
+      target.format === "rgba16float"
+        ? "rgba16float"
+        : RENDER_TARGET_COLOR_FORMAT;
     const colorTexture = device.createTexture({
       label: `fourJS:render-target:${target.id}`,
       size: [width, height],
-      format: RENDER_TARGET_COLOR_FORMAT,
+      format: colorFormat,
       usage:
         usageHints.get(target) ??
         GPU_TEXTURE_USAGE.RENDER_ATTACHMENT |
@@ -410,6 +417,7 @@ export class WgpuRenderTargetCache {
     return {
       colorTexture,
       colorView: colorTexture.createView(),
+      colorFormat,
       depthTexture,
       depthView: depthTexture === null ? null : depthTexture.createView(),
       depthFormat,

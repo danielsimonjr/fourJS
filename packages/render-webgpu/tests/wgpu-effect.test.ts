@@ -279,6 +279,52 @@ describe("WebgpuRenderer.renderEffect", () => {
     source.dispose();
   });
 
+  it("binds exposure and curve uniforms for HDR output, preserving target formats", async () => {
+    const { gpu, renderer } = await initialized();
+    const source = new RenderTarget({
+      width: 4,
+      height: 4,
+      format: "rgba16float",
+    });
+    const destination = new RenderTarget({
+      width: 4,
+      height: 4,
+      format: "rgba16float",
+      colorSpace: "srgb",
+    });
+    for (const [toneMapping, exposure] of [
+      ["reinhard", undefined],
+      ["aces", 2],
+      ["none", 0],
+    ] as const)
+      renderer.renderEffect(
+        effectPass(
+          source,
+          { kind: "output-transform", toneMapping, exposure },
+          destination,
+        ),
+      );
+    expect(
+      gpu.callsOf("queue.writeBuffer").map((call) => call.args[2]),
+    ).toEqual([
+      [1, 1, 0, 0],
+      [2, 2, 0, 0],
+      [0, 0, 0, 0],
+    ]);
+    expect(
+      gpu
+        .callsOf("device.createRenderPipeline")
+        .some(
+          (call) =>
+            (call.args[0] as { fragment: { targets: { format: string }[] } })
+              .fragment.targets[0]?.format === "rgba16float",
+        ),
+    ).toBe(true);
+    source.dispose();
+    destination.dispose();
+    renderer.dispose();
+  });
+
   it("draws the output transform with no uniform traffic at all", async () => {
     const { gpu, renderer } = await initialized();
     const source = new RenderTarget({ width: 16, height: 16 });
