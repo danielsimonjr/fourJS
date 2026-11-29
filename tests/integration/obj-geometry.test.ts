@@ -38,3 +38,21 @@ f -4 -3 -2 -1`;
   manager.release("panel.obj", loader);
   manager.dispose();
 });
+
+it("constructs native line-list geometry from an OBJ polyline alongside its point set", async () => {
+  const manager = new AssetManager({
+    fetch: () =>
+      Promise.resolve(new Response("v 1 2 3\nv 2 3 4\nv -1 0 2\nl 1 2 3\np 3")),
+  });
+  const loader = createObjLoader();
+  const model = await manager.load("path.obj", loader);
+  if (!model.lines) throw new Error("Expected native line data");
+  const lineMesh = new BufferGeometry(model.lines);
+  expect(lineMesh.mode).toBe("lines");
+  expect(lineMesh.drawCount).toBe(4);
+  expect(lineMesh.computeBounds().min.x).toBe(-1);
+  expect([...model.points!.positions]).toEqual([-1, 0, 2]);
+  lineMesh.dispose();
+  manager.release("path.obj", loader);
+  manager.dispose();
+});

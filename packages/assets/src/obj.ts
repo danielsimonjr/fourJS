@@ -16,8 +16,27 @@ export interface ObjRange {
   readonly vertexCount: number;
 }
 
-/** Indexless triangle attributes for BufferGeometry, plus the original draw ranges. */
+/** Expanded, independent line segments ready for native BufferGeometry. */
+export interface ObjLineData {
+  readonly mode: "lines";
+  readonly positions: Float32Array;
+  readonly uvs?: Float32Array;
+  readonly colors?: Float32Array;
+  readonly ranges: readonly ObjRange[];
+}
+
+/** Point-list positions, optional colors and per-object draw ranges. */
+export interface ObjPointData {
+  readonly mode: "points";
+  readonly positions: Float32Array;
+  readonly colors?: Float32Array;
+  readonly ranges: readonly ObjRange[];
+}
+
+/** Indexless triangle attributes for BufferGeometry, plus any line and point primitives. */
 export interface ObjAsset {
+  readonly lines?: ObjLineData;
+  readonly points?: ObjPointData;
   readonly positions: Float32Array;
   readonly normals: Float32Array;
   readonly uvs?: Float32Array;
@@ -99,10 +118,13 @@ function measureObj(text: string, budget: number) {
   let vertices = 0,
     normals = 0,
     uvs = 0,
-    drawVertices = 0;
+    drawVertices = 0,
+    lineVertices = 0,
+    pointVertices = 0;
   let metadataSlots = 0;
   let textured = false,
-    colored = false;
+    colored = false,
+    lineTextured = false;
   for (const { op, args, line } of records(text)) {
     switch (op) {
       case "v":
@@ -127,6 +149,17 @@ function measureObj(text: string, budget: number) {
         drawVertices += 3 * (args.length - 2);
         textured ||= args.some((token) => /^[^/]+\/[^/]+/.test(token));
         break;
+      case "l":
+        if (args.length < 2)
+          throw objError("OBJ line needs at least two vertices.", line);
+        lineVertices += 2 * (args.length - 1);
+        lineTextured ||= args.some((token) => token.includes("/"));
+        break;
+      case "p":
+        if (args.length === 0)
+          throw objError("OBJ point record needs a vertex.", line);
+        pointVertices += args.length;
+        break;
       case "o":
       case "g":
       case "usemtl":
@@ -141,15 +174,29 @@ function measureObj(text: string, budget: number) {
       (vertices + normals) * 3 +
       uvs * 2 +
       drawVertices * 6 +
+      (lineVertices + pointVertices) * 3 +
+      (lineTextured ? lineVertices * 2 : 0) +
       (textured ? drawVertices * 2 : 0) +
-      (colored ? (vertices + drawVertices) * 4 : 0);
+      (colored
+        ? (vertices + drawVertices + lineVertices + pointVertices) * 4
+        : 0);
     if (floats * 4 + metadataSlots * 8 > budget)
       throw objError(
         "OBJ attributes and metadata exceed maximumDecodedBytes.",
         line,
       );
   }
-  return { vertices, normals, uvs, drawVertices, textured, colored };
+  return {
+    vertices,
+    normals,
+    uvs,
+    drawVertices,
+    textured,
+    colored,
+    lineVertices,
+    pointVertices,
+    lineTextured,
+  };
 }
 
 /** The separate OBJ indices for one face corner; a missing optional attribute uses -1. */
@@ -157,6 +204,22 @@ interface Corner {
   position: number;
   uv: number;
   normal: number;
+}
+
+/** Allocates one expanded attribute stream and its range bookkeeping. */
+function objOutput(
+  positions: Float32Array,
+  colors?: Float32Array,
+  uvs?: Float32Array,
+) {
+  return {
+    positions,
+    colors,
+    uvs,
+    ranges: [] as ObjRange[],
+    written: 0,
+    rangeStart: 0,
+  };
 }
 
 /** Parses a mesh using the triangle-fan ordering of Three.js OBJLoader. */
@@ -176,13 +239,27 @@ function decodeObj(text: string, budget: number): ObjAsset {
   const colors = size.colored
     ? new Float32Array(size.drawVertices * 4)
     : undefined;
-  const ranges: ObjRange[] = [],
-    materialLibraries: string[] = [];
+  const triangles = objOutput(positions, colors, uvs);
+  const lines = objOutput(
+    new Float32Array(size.lineVertices * 3),
+    size.colored ? new Float32Array(size.lineVertices * 4) : undefined,
+    size.lineTextured ? new Float32Array(size.lineVertices * 2) : undefined,
+  );
+  const implicitPoints =
+    size.drawVertices + size.lineVertices + size.pointVertices === 0;
+  const samples = objOutput(
+    implicitPoints ? points : new Float32Array(size.pointVertices * 3),
+    implicitPoints
+      ? vertexColors
+      : size.colored
+        ? new Float32Array(size.pointVertices * 4)
+        : undefined,
+  );
+  const outputs = [triangles, lines, samples];
+  const materialLibraries: string[] = [];
   let pointCount = 0,
     uvCount = 0,
-    normalCount = 0,
-    written = 0,
-    rangeStart = 0;
+    normalCount = 0;
   let objectName = "",
     material = "",
     smoothing = "1";
@@ -190,16 +267,38 @@ function decodeObj(text: string, budget: number): ObjAsset {
 
   /** Closes the prior nonempty range before changing its metadata. */
   function finishRange(): void {
-    if (written > rangeStart)
-      ranges.push({
-        objectName,
-        groups,
-        material,
-        smoothing,
-        firstVertex: rangeStart,
-        vertexCount: written - rangeStart,
-      });
-    rangeStart = written;
+    for (const output of outputs) {
+      if (output.written > output.rangeStart) {
+        output.ranges.push({
+          objectName,
+          groups,
+          material,
+          smoothing,
+          firstVertex: output.rangeStart,
+          vertexCount: output.written - output.rangeStart,
+        });
+        output.rangeStart = output.written;
+      }
+    }
+  }
+
+  /** Appends one vertex with its optional source color and texture coordinates. */
+  function emit(
+    output: ReturnType<typeof objOutput>,
+    position: number,
+    uv = -1,
+  ): void {
+    const vertex = output.written++;
+    for (let axis = 0; axis < 3; axis++)
+      output.positions[vertex * 3 + axis] = points[position * 3 + axis];
+    if (output.uvs && uv >= 0) {
+      output.uvs[vertex * 2] = texels[uv * 2];
+      output.uvs[vertex * 2 + 1] = texels[uv * 2 + 1];
+    }
+    if (output.colors && vertexColors) {
+      for (let axis = 0; axis < 4; axis++)
+        output.colors[vertex * 4 + axis] = vertexColors[position * 4 + axis];
+    }
   }
 
   /** Reads v, v/vt, v//vn or v/vt/vn with independent relative index streams. */
@@ -230,8 +329,8 @@ function decodeObj(text: string, budget: number): ObjAsset {
       nz = ax * by - ay * bx;
     const length = Math.hypot(nx, ny, nz) || 1;
     for (const v of [a, b, c]) {
-      for (let axis = 0; axis < 3; axis++)
-        positions[written * 3 + axis] = points[v.position * 3 + axis];
+      const written = triangles.written;
+      emit(triangles, v.position, v.uv);
       if (v.normal >= 0) {
         for (let axis = 0; axis < 3; axis++)
           normals[written * 3 + axis] = directions[v.normal * 3 + axis];
@@ -240,15 +339,6 @@ function decodeObj(text: string, budget: number): ObjAsset {
         normals[written * 3 + 1] = ny / length;
         normals[written * 3 + 2] = nz / length;
       }
-      if (uvs && v.uv >= 0) {
-        uvs[written * 2] = texels[v.uv * 2];
-        uvs[written * 2 + 1] = texels[v.uv * 2 + 1];
-      }
-      if (colors && vertexColors) {
-        for (let axis = 0; axis < 4; axis++)
-          colors[written * 4 + axis] = vertexColors[v.position * 4 + axis];
-      }
-      written++;
     }
   }
 
@@ -267,6 +357,7 @@ function decodeObj(text: string, budget: number): ObjAsset {
           }
         }
         pointCount++;
+        if (implicitPoints) samples.written++;
       } else if (op === "vt") {
         texels[uvCount * 2] = components[0];
         texels[uvCount * 2 + 1] = components[1] ?? 0;
@@ -283,6 +374,27 @@ function decodeObj(text: string, budget: number): ObjAsset {
         triangle(a, b, c);
         b = c;
       }
+    } else if (op === "l") {
+      let previous = corner(args[0], line);
+      if (previous.normal !== -1)
+        throw objError(
+          "OBJ lines accept only position and UV references.",
+          line,
+        );
+      for (let i = 1; i < args.length; i++) {
+        const current = corner(args[i], line);
+        if (current.normal !== -1)
+          throw objError(
+            "OBJ lines accept only position and UV references.",
+            line,
+          );
+        emit(lines, previous.position, previous.uv);
+        emit(lines, current.position, current.uv);
+        previous = current;
+      }
+    } else if (op === "p") {
+      for (const token of args)
+        emit(samples, resolveObjIndex(token, pointCount, line));
     } else if (op === "mtllib") {
       materialLibraries.push(...args);
     } else {
@@ -294,10 +406,34 @@ function decodeObj(text: string, budget: number): ObjAsset {
     }
   }
   finishRange();
-  return { positions, normals, uvs, colors, ranges, materialLibraries };
+  return {
+    positions,
+    normals,
+    uvs,
+    colors,
+    ranges: triangles.ranges,
+    materialLibraries,
+    lines: lines.written
+      ? {
+          mode: "lines",
+          positions: lines.positions,
+          colors: lines.colors,
+          uvs: lines.uvs,
+          ranges: lines.ranges,
+        }
+      : undefined,
+    points: samples.written
+      ? {
+          mode: "points",
+          positions: samples.positions,
+          colors: samples.colors,
+          ranges: samples.ranges,
+        }
+      : undefined,
+  };
 }
 
-/** Creates an OBJ polygon mesh loader. Faces use a triangle fan; line and point primitives are refused. */
+/** Creates an OBJ loader for triangle fans, connected polylines and point sets. */
 export function createObjLoader(
   options: ObjLoaderOptions = {},
 ): AssetLoader<ObjAsset> {
