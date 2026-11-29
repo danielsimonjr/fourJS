@@ -48,6 +48,11 @@ export { ComputeWorkloadRegistry } from "./compute-workloads.js";
 export type { ClipScope, RenderItemClip, RenderItemStencil } from "./clip.js";
 export { ClipPlaneAllocator, MAX_CLIP_PLANES } from "./clip.js";
 
+export { ColorLutEffect, type ColorLutSource } from "./color-lut.js";
+export {
+  createDepthOfFieldPass,
+  type DepthOfFieldOptions,
+} from "./depth-of-field.js";
 export { createBloomPasses, type BloomOptions } from "./bloom.js";
 
 export type { ScissorRect } from "./scissor.js";

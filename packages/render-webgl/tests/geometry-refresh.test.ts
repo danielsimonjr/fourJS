@@ -378,3 +378,29 @@ describe("GeometryCache refresh — data, bindings, and lifetimes", () => {
     cache.dispose();
   });
 });
+
+it("retains separate tangent and fourth morph normal bindings on shared geometry", () => {
+  const context = geometryContext();
+  const cache = new GeometryCache(context.gl);
+  const base = geometry(33);
+  const tangents = new Float32Array(12).fill(0.5);
+  const extraMorphTargets = Array.from({ length: 3 }, () => ({
+    positions: base.positions,
+    normals: base.normals,
+  }));
+  const data = { ...base, tangents, extraMorphTargets };
+  const record = cache.acquire(cacheable(data))!;
+  expect(context.vaos.get(record.vertexArray)?.attributes.get(15)).toBe(
+    record.extraMorphBuffers[5],
+  );
+  expect(context.vaos.get(record.tangentVertexArray!)?.attributes.get(15)).toBe(
+    record.tangentBuffer,
+  );
+  expect(context.vaos.get(record.tangentVertexArray!)?.index).toBe(
+    record.indexBuffer,
+  );
+  expect(context.buffers.get(record.tangentBuffer!)).toEqual(bytes(tangents));
+  cache.dispose();
+  expect(context.buffers.size).toBe(0);
+  expect(context.vaos.size).toBe(1);
+});

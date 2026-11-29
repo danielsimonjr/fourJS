@@ -1,59 +1,59 @@
-import { tessellateMesh } from "../src/tessellate-mesh.js";
+import { mergeGeometries } from "../src/merge-geometries.js";
 
 import { computeTangents } from "../src/tangent-frames.js";
 
 import { Matrix4 } from "@fourjs/math";
+
 import {
   transformGeometry,
   centerGeometry,
 } from "../src/transform-geometry.js";
+
 import { mergeVertices } from "../src/merge-vertices.js";
+
 import { describe, expect, it } from "vitest";
 
 import { BufferGeometry, geometryMemoryBytes } from "../src/index.js";
 
-describe("longest-edge triangle tessellation", () => {
-  it("bisects the longest edge and interpolates UV, skin and absolute morph data", () => {
-    const positions = new Float32Array([0, 0, 0, 4, 0, 0, 2, 1, 0]);
-    const g = new BufferGeometry({
-      positions,
-      uvs: new Float32Array([0, 0, 1, 0, 0.5, 1]),
-      indices: new Uint16Array([0, 1, 2]),
-      positions1: positions,
-      extraMorphTargets: [{ positions }],
-      joints: new Uint16Array([2, 0, 0, 0, 3, 0, 0, 0, 2, 0, 0, 0]),
-      weights: new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]),
-    });
-    const mesh = tessellateMesh(g, 3, 3, 2);
-    expect(mesh.vertexCount).toBe(6);
-    expect([...mesh.positions.slice(3, 6)]).toEqual([2, 0, 0]);
-    expect([...mesh.uvs!.slice(2, 4)]).toEqual([0.5, 0]);
-    expect([...mesh.joints!.slice(4, 8)]).toEqual([2, 3, 0, 0]);
-    expect([...mesh.weights!.slice(4, 8)]).toEqual([0.5, 0.5, 0, 0]);
-    expect(mesh.extraMorphTargets![0].positions).toEqual(mesh.positions);
-    expect(() => tessellateMesh(g, 1, 5, 2)).toThrow(RangeError);
-    mesh.dispose();
-    g.dispose();
+describe("combining native geometry", () => {
+  it("rebases indexed and unindexed draws and concatenates skin and morph streams", () => {
+    const make = (x: number, indexed: boolean) => {
+      const pos = new Float32Array([x, 0, 0, x, 1, 0, x, 0, 1]);
+      return new BufferGeometry({
+        positions: pos,
+        indices: indexed ? new Uint16Array([2, 0, 1]) : undefined,
+        joints: new Uint16Array(12).fill(x),
+        weights: new Float32Array(12).fill(0.25),
+        positions1: pos,
+        normals1: pos,
+        extraMorphTargets: [{ positions: pos, normals: pos }],
+      });
+    };
+    const a = make(1, true),
+      b = make(2, false);
+    const merged = mergeGeometries([a, b]);
+    expect([...merged.indices!]).toEqual([2, 0, 1, 3, 4, 5]);
+    expect(merged.vertexCount).toBe(6);
+    expect(merged.joints![12]).toBe(2);
+    expect(merged.extraMorphTargets![0].normals).toEqual(merged.positions);
+    const unindexed = mergeGeometries([b, b]);
+    expect(unindexed.indices).toBeUndefined();
+    expect(unindexed.positions1!.length).toBe(18);
+    merged.positions1![0] = 77;
+    expect(a.positions1![0]).toBe(1);
+    for (const g of [a, b, merged, unindexed]) g.dispose();
   });
-  it("preserves orientation regardless of which edge is longest and accepts zero subdivision", () => {
-    for (const vertices of [
-      [2, 1, 0, 0, 0, 0, 4, 0, 0],
-      [4, 0, 0, 2, 1, 0, 0, 0, 0],
-    ]) {
-      const g = new BufferGeometry({ positions: new Float32Array(vertices) });
-      const mesh = tessellateMesh(g, 3, 1);
-      mesh.computeVertexNormals();
-      expect([...mesh.normals!].filter((_, i) => i % 3 === 2)).toEqual(
-        Array(6).fill(1),
-      );
-      const unchanged = tessellateMesh(g, 1, 0);
-      expect(unchanged.positions).toEqual(g.positions);
-      expect(() => tessellateMesh(g, 0)).toThrow(RangeError);
-      mesh.dispose();
-      unchanged.dispose();
-      g.dispose();
-      expect(() => tessellateMesh(g)).toThrow(RangeError);
-    }
+  it("refuses incompatible topology or streams and empty input", () => {
+    const plain = new BufferGeometry({ positions: new Float32Array(9) });
+    const other = plain.clone();
+    other.uvs = new Float32Array(6);
+    expect(() => mergeGeometries([plain, other])).toThrow(RangeError);
+    other.mode = "points";
+    expect(() => mergeGeometries([plain, other])).toThrow(RangeError);
+    expect(() => mergeGeometries([])).toThrow(RangeError);
+    plain.dispose();
+    other.dispose();
+    expect(() => mergeGeometries([plain])).toThrow(RangeError);
   });
 });
 
@@ -381,4 +381,51 @@ it("transforms normals authored only on an additional morph target", () => {
   expect(baked.extraMorphTargets![0].normals![1]).toBeCloseTo(1 / Math.sqrt(5));
   baked.dispose();
   source.dispose();
+});
+
+import { tessellateMesh } from "../src/tessellate-mesh.js";
+
+describe("longest-edge triangle tessellation", () => {
+  it("bisects the longest edge and interpolates UV, skin and absolute morph data", () => {
+    const positions = new Float32Array([0, 0, 0, 4, 0, 0, 2, 1, 0]);
+    const g = new BufferGeometry({
+      positions,
+      uvs: new Float32Array([0, 0, 1, 0, 0.5, 1]),
+      indices: new Uint16Array([0, 1, 2]),
+      positions1: positions,
+      extraMorphTargets: [{ positions }],
+      joints: new Uint16Array([2, 0, 0, 0, 3, 0, 0, 0, 2, 0, 0, 0]),
+      weights: new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]),
+    });
+    const mesh = tessellateMesh(g, 3, 3, 2);
+    expect(mesh.vertexCount).toBe(6);
+    expect([...mesh.positions.slice(3, 6)]).toEqual([2, 0, 0]);
+    expect([...mesh.uvs!.slice(2, 4)]).toEqual([0.5, 0]);
+    expect([...mesh.joints!.slice(4, 8)]).toEqual([2, 3, 0, 0]);
+    expect([...mesh.weights!.slice(4, 8)]).toEqual([0.5, 0.5, 0, 0]);
+    expect(mesh.extraMorphTargets![0].positions).toEqual(mesh.positions);
+    expect(() => tessellateMesh(g, 1, 5, 2)).toThrow(RangeError);
+    mesh.dispose();
+    g.dispose();
+  });
+  it("preserves orientation regardless of which edge is longest and accepts zero subdivision", () => {
+    for (const vertices of [
+      [2, 1, 0, 0, 0, 0, 4, 0, 0],
+      [4, 0, 0, 2, 1, 0, 0, 0, 0],
+    ]) {
+      const g = new BufferGeometry({ positions: new Float32Array(vertices) });
+      const mesh = tessellateMesh(g, 3, 1);
+      mesh.computeVertexNormals();
+      expect([...mesh.normals!].filter((_, i) => i % 3 === 2)).toEqual(
+        Array(6).fill(1),
+      );
+      const unchanged = tessellateMesh(g, 1, 0);
+      expect(unchanged.positions).toEqual(g.positions);
+      expect(() => tessellateMesh(g, 0)).toThrow(RangeError);
+      mesh.dispose();
+      unchanged.dispose();
+      g.dispose();
+      expect(() => tessellateMesh(g)).toThrow(RangeError);
+    }
+  });
 });

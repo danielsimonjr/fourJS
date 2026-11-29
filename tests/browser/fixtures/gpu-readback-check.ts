@@ -33,6 +33,41 @@ export function registerGpuReadbackTest(): void {
     });
   });
 
+  test("depth of field moves focus between identical near and far bars in perspective and orthographic views", async ({
+    page,
+  }, info) => {
+    const results = await page.evaluate(
+      (b) => window.fourDepthOfFieldProbe!(b as "webgl" | "webgpu"),
+      info.project.name === "webgpu" ? "webgpu" : "webgl",
+    );
+    for (const { raw, near, far, reset } of results) {
+      expect(raw.slice(0, 2)).toEqual([255, 255]);
+      expect(near[0]).toBeGreaterThan(250);
+      expect(near[1]).toBeLessThan(170);
+      expect(far[1]).toBeGreaterThan(250);
+      expect(far[0]).toBeLessThan(170);
+      expect(near.slice(2)).toEqual(raw.slice(2));
+      expect(far.slice(2)).toEqual(raw.slice(2));
+      expect(reset).toEqual(raw);
+    }
+  });
+  test("loaded 3D color LUT preserves HDR, interpolates within its domain, clamps edges and resets", async ({
+    page,
+  }, info) => {
+    const backend = info.project.name === "webgpu" ? "webgpu" : "webgl";
+    const r = await page.evaluate(
+      (b) => window.fourColorLutProbe!(b as "webgl" | "webgpu"),
+      backend,
+    );
+    const close = (actual: number[], expected: number[]) =>
+      expected.forEach((v, i) => expect(actual[i]).toBeCloseTo(v, 2));
+    close(r.full, [3, 0.75, 0.25, 0.375]);
+    close(r.partial, [1.125, 0.5625, 1.9375, 0.375]);
+    close(r.reset, [0.5, 0.5, 2.5, 0.375]);
+    close(r.copy, r.reset);
+    close(r.clamped, [4, 1, 0, 0.125]);
+    close(r.gradedImage, [0.75, 1, 0.25, 0.25]);
+  });
   test("FXAA smooths a diagonal edge while preserving flat RGB and center alpha", async ({
     page,
   }, info) => {

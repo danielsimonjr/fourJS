@@ -1,0 +1,80 @@
+import { BufferGeometry } from "./buffer-geometry.js";
+import { createIndices } from "./primitive-support.js";
+
+/** Combines compatible meshes in draw order. Positions stay in their authored local coordinate systems. */
+export function mergeGeometries(
+  sources: readonly BufferGeometry[],
+): BufferGeometry {
+  const first = sources[0];
+  if (!first)
+    throw new RangeError("Mesh merging requires at least one geometry.");
+  const targetCount = first.extraMorphTargets?.length ?? 0;
+  for (const source of sources) {
+    if (
+      source.disposed ||
+      source.mode !== first.mode ||
+      (source.extraMorphTargets?.length ?? 0) !== targetCount
+    )
+      throw new RangeError(
+        "Mesh merging requires live geometry with matching topology and morph layout.",
+      );
+  }
+  function join<T extends Float32Array | Uint16Array>(
+    read: (source: BufferGeometry) => T | undefined,
+    ArrayType: new (length: number) => T,
+  ): T | undefined {
+    const streams = sources.map(read);
+    if (streams.every((s) => s === undefined)) return undefined;
+    if (streams.some((s) => s === undefined))
+      throw new RangeError(
+        "Merged geometries must supply matching vertex attributes.",
+      );
+    const array = new ArrayType(
+      streams.reduce((n, s) => n + (s?.length ?? 0), 0),
+    );
+    let offset = 0;
+    for (const stream of streams)
+      if (stream) {
+        array.set(stream, offset);
+        offset += stream.length;
+      }
+    return array;
+  }
+  const floats = (read: (source: BufferGeometry) => Float32Array | undefined) =>
+    join(read, Float32Array);
+  let indices;
+  if (sources.some((s) => s.indices)) {
+    const vertices = sources.reduce((n, s) => n + s.vertexCount, 0);
+    indices = createIndices(
+      sources.reduce((n, s) => n + s.drawCount, 0),
+      vertices,
+    );
+    let draw = 0,
+      base = 0;
+    for (const source of sources) {
+      for (let i = 0; i < source.drawCount; i++)
+        indices[draw++] = base + (source.indices?.[i] ?? i);
+      base += source.vertexCount;
+    }
+  }
+  return new BufferGeometry({
+    mode: first.mode,
+    positions: floats((s) => s.positions)!,
+    normals: floats((s) => s.normals),
+    tangents: floats((s) => s.tangents),
+    uvs: floats((s) => s.uvs),
+    uvs1: floats((s) => s.uvs1),
+    colors: floats((s) => s.colors),
+    joints: join((s) => s.joints, Uint16Array),
+    weights: floats((s) => s.weights),
+    positions1: floats((s) => s.positions1),
+    normals1: floats((s) => s.normals1),
+    extraMorphTargets: targetCount
+      ? Array.from({ length: targetCount }, (_, i) => ({
+          positions: floats((s) => s.extraMorphTargets?.[i].positions)!,
+          normals: floats((s) => s.extraMorphTargets?.[i].normals),
+        }))
+      : undefined,
+    indices,
+  });
+}

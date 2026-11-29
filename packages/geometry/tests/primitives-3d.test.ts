@@ -1246,6 +1246,55 @@ describe("parametric surfaces", () => {
   });
 });
 
+it("extrudes through-holes with inward walls, open cap area and per-ring UVs", () => {
+  function square(x: number, y: number, half: number) {
+    return [
+      [-1, -1],
+      [1, -1],
+      [1, 1],
+      [-1, 1],
+    ].map(([a, b]) => ({ x: x + a * half, y: y + b * half }));
+  }
+  const shape = square(0, 0, 4),
+    holes = [square(-2, 0, 1), square(2, 0, 0.5).reverse()];
+  for (const capped of [true, false]) {
+    const mesh = extrudeGeometry({
+      shape: [...shape].reverse(),
+      holes,
+      depth: 3,
+      capped,
+    });
+    expect(assertSurface(mesh, "perforated extrusion").degenerate).toBe(0);
+    const indices = mesh.indices!,
+      p = mesh.positions;
+    let area = 0;
+    for (let i = 0; i < indices.length; i += 3) {
+      const [a, b, c] = [indices[i], indices[i + 1], indices[i + 2]].map(
+        (v) => v * 3,
+      );
+      if (p[a + 2] === 1.5 && p[b + 2] === 1.5 && p[c + 2] === 1.5)
+        area +=
+          ((p[b] - p[a]) * (p[c + 1] - p[a + 1]) -
+            (p[b + 1] - p[a + 1]) * (p[c] - p[a])) /
+          2;
+    }
+    expect(area).toBe(capped ? 59 : 0);
+    for (let ring = 1; ring <= 2; ring++) {
+      const start = ring * 16;
+      for (let v = start; v < start + 16; v++) {
+        const towardX = (ring === 1 ? -2 : 2) - p[v * 3],
+          towardY = -p[v * 3 + 1];
+        expect(
+          towardX * mesh.normals![v * 3] + towardY * mesh.normals![v * 3 + 1],
+        ).toBeGreaterThan(0);
+      }
+      expect(mesh.uvs![start * 2]).toBe(0);
+    }
+    mesh.dispose();
+  }
+  expect(() => extrudeGeometry({ shape, holes: [square(12, 0, 1)] })).toThrow();
+});
+
 describe("rounded box mesh", () => {
   it("keeps rounded edges on the analytic surface with outward normals and no collapsed faces", () => {
     for (const radius of [0, 0.25, 0.5, 2]) {

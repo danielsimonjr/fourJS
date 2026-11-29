@@ -47,6 +47,10 @@
  * `FourError`s.
  */
 
+import {
+  extrusionLayers,
+  type ExtrusionProfileOptions,
+} from "./extrusion-layers.js";
 import { Vector3 } from "@fourjs/math";
 import { BufferGeometry } from "./buffer-geometry.js";
 import {
@@ -144,7 +148,7 @@ export interface LatheGeometryOptions {
 }
 
 /** Options of {@link extrudeGeometry}. */
-export interface ExtrudeGeometryOptions {
+export interface ExtrudeGeometryOptions extends ExtrusionProfileOptions {
   /**
    * The closed outline to extrude, in the XY plane. At least three points, in
    * either winding — the builder normalizes to counter-clockwise. The last
@@ -156,7 +160,9 @@ export interface ExtrudeGeometryOptions {
    * another — while the caps are on; see {@link extrudeGeometry}.
    */
   shape: readonly Point2D[];
-  /** Extent along Z; defaults to 1. The solid spans `[-depth/2, depth/2]`. */
+  /** Interior rings, in either winding. Each gets an inward-facing wall and a matching cap opening. */
+  holes?: readonly (readonly Point2D[])[];
+  /** Body extent along Z, centered on the origin. Beveled caps extend beyond each end. Defaults to 1. */
   depth?: number;
   /** Whether to close both ends with a cap; defaults to `true`. */
   capped?: boolean;
@@ -800,10 +806,11 @@ function doubleSignedArea(points: readonly Point2D[]): number {
  * beats emitting overlapping triangles (§85). `capped: false` has no
  * restriction beyond finiteness: the side walls are correct for any outline.
  *
- * A cap with **holes** — a washer, an O — is not offered here: the hole would
- * need its own inward-facing side walls, which is a §50 shape-node question
- * rather than a §53 primitive one. `triangulatePolygon` already takes holes,
- * and `polygonGeometry2D` is the builder that uses them (staged, 2026-08-09).
+ * Optional interior rings cut openings through both caps and carry inward-facing walls.
+ * Each ring has its own side-wall UV seam. With `bevelEnabled`, quarter-ellipse
+ * bands run from the cap offset to the body offset on both ends. Positive
+ * offsets expand the outer wall and narrow each hole. The body stays centered
+ * on Z; cap planes lie at ±(depth/2 + bevelThickness) for nonzero segment counts.
  *
  * Uv: the side wall's `u` is arc length around the outline normalized to the
  * perimeter, `v` runs `0` at `-Z` to `1` at `+Z`; each cap's uv is the
@@ -814,97 +821,148 @@ export function extrudeGeometry(
 ): BufferGeometry {
   const depth = requirePositive("depth", options.depth ?? 1);
   const capped = options.capped ?? true;
-  const source = options.shape;
-  if (source.length < 3) {
-    throw new RangeError(
-      `An extruded outline needs at least 3 points; got ` +
-        `${String(source.length)} (§85).`,
-    );
-  }
-  for (let i = 0; i < source.length; i += 1) {
-    if (!Number.isFinite(source[i].x) || !Number.isFinite(source[i].y)) {
+  const rings = [options.shape, ...(options.holes ?? [])].map((ring, index) => {
+    if (ring.length < 3)
       throw new RangeError(
-        `Outline point ${String(i)} is not finite (§85: NaN and infinite ` +
-          "values).",
+        `An extruded outline needs at least 3 points; got ${String(ring.length)} (§85).`,
       );
+    for (let i = 0; i < ring.length; i++) {
+      if (!Number.isFinite(ring[i].x) || !Number.isFinite(ring[i].y))
+        throw new RangeError(
+          `Outline point ${String(i)} is not finite (§85: NaN and infinite values).`,
+        );
     }
-  }
-  // Normalize to counter-clockwise, so one winding rule serves both inputs.
-  const shape =
-    doubleSignedArea(source) < 0 ? [...source].reverse() : [...source];
-
-  // One triangulation, two caps (§52 "index-buffer reuse"). It runs before the
-  // buffers are sized because the cap triangle count is no longer `n`: the
-  // tessellator drops collinear vertices, so it is whatever the ear clip found.
-  const capIndices = capped ? triangulatePolygon(shape) : undefined;
-
+    const reverse =
+      index === 0 ? doubleSignedArea(ring) < 0 : doubleSignedArea(ring) > 0;
+    return reverse ? [...ring].reverse() : ring;
+  });
+  const layers = extrusionLayers(rings, depth, options);
+  const capRings = layers[0].rings;
+  const shape = capRings.length === 1 ? capRings[0] : capRings.flat();
+  const capIndices = capped
+    ? triangulatePolygon(capRings[0], capRings.slice(1))
+    : undefined;
   const n = shape.length;
-  const halfDepth = depth / 2;
+  const halfDepth = -layers[0].z;
   const capVertices = capIndices === undefined ? 0 : 2 * n;
-  const vertexCount = 4 * n + capVertices;
+  const walls = layers.slice(0, -1);
+  const vertexCount = walls.reduce(
+    (sum, l) => sum + n * (l.bevelToNext ? 6 : 4),
+    capVertices,
+  );
   const positions = new Float32Array(vertexCount * 3);
   const normals = new Float32Array(vertexCount * 3);
   const uvs = new Float32Array(vertexCount * 2);
   const indexCount =
-    6 * n + (capIndices === undefined ? 0 : 2 * capIndices.length);
+    6 * n * walls.length +
+    (capIndices === undefined ? 0 : 2 * capIndices.length);
   const indices = createIndices(indexCount, vertexCount);
-
-  // Arc length around the outline, for the side wall's u.
-  const distances = new Float64Array(n + 1);
-  for (let i = 0; i < n; i += 1) {
-    const a = shape[i];
-    const b = shape[(i + 1) % n];
-    distances[i + 1] = distances[i] + Math.hypot(b.x - a.x, b.y - a.y);
-  }
-  // A wholly degenerate uncapped outline — every point the same — has no
-  // perimeter to normalize u by; fall back to 1 so uv is `0` everywhere rather
-  // than NaN, which §85 would then reject and blame on the caller's arithmetic.
-  // Unreachable while `capped`, since that path requires a non-zero area.
-  const perimeter = distances[n] || 1;
 
   let vertex = 0;
   let index = 0;
-  for (let i = 0; i < n; i += 1) {
-    const a = shape[i];
-    const b = shape[(i + 1) % n];
-    const edgeX = b.x - a.x;
-    const edgeY = b.y - a.y;
-    const length = Math.hypot(edgeX, edgeY) || 1;
-    const normalX = edgeY / length;
-    const normalY = -edgeX / length;
-    const u0 = distances[i] / perimeter;
-    const u1 = distances[i + 1] / perimeter;
-    const corners: readonly (readonly [
-      number,
-      number,
-      number,
-      number,
-      number,
-    ])[] = [
-      [a.x, a.y, -halfDepth, u0, 0],
-      [b.x, b.y, -halfDepth, u1, 0],
-      [b.x, b.y, halfDepth, u1, 1],
-      [a.x, a.y, halfDepth, u0, 1],
-    ];
-    const base = vertex;
-    for (const [x, y, z, u, v] of corners) {
-      positions[vertex * 3] = x;
-      positions[vertex * 3 + 1] = y;
-      positions[vertex * 3 + 2] = z;
-      normals[vertex * 3] = normalX;
-      normals[vertex * 3 + 1] = normalY;
-      normals[vertex * 3 + 2] = 0;
-      uvs[vertex * 2] = u;
-      uvs[vertex * 2 + 1] = v;
-      vertex += 1;
+  for (const [ringIndex, ring] of rings.entries()) {
+    // Arc length around the outline, for the side wall's u.
+    const distances = new Float64Array(ring.length + 1);
+    for (let i = 0; i < ring.length; i += 1) {
+      const a = ring[i];
+      const b = ring[(i + 1) % ring.length];
+      distances[i + 1] = distances[i] + Math.hypot(b.x - a.x, b.y - a.y);
     }
-    indices[index] = base;
-    indices[index + 1] = base + 1;
-    indices[index + 2] = base + 2;
-    indices[index + 3] = base;
-    indices[index + 4] = base + 2;
-    indices[index + 5] = base + 3;
-    index += 6;
+    // A wholly degenerate uncapped outline — every point the same — has no
+    // perimeter to normalize u by; fall back to 1 so uv is `0` everywhere rather
+    // than NaN, which §85 would then reject and blame on the caller's arithmetic.
+    // Unreachable while `capped`, since that path requires a non-zero area.
+    const perimeter = distances[ring.length] || 1;
+
+    for (let i = 0; i < ring.length; i += 1) {
+      const u0 = distances[i] / perimeter;
+      const u1 = distances[i + 1] / perimeter;
+      for (let layer = 0; layer < walls.length; layer++) {
+        const low = layers[layer],
+          high = layers[layer + 1];
+        const j = (i + 1) % ring.length;
+        const p0 = low.rings[ringIndex][i],
+          p1 = low.rings[ringIndex][j],
+          p2 = high.rings[ringIndex][j],
+          p3 = high.rings[ringIndex][i];
+        const v0 = (low.z + halfDepth) / (2 * halfDepth),
+          v1 = (high.z + halfDepth) / (2 * halfDepth);
+        const base = vertex;
+        const emit = (
+          p: Point2D,
+          z: number,
+          u: number,
+          v: number,
+          nx: number,
+          ny: number,
+          nz: number,
+        ) => {
+          positions[vertex * 3] = p.x;
+          positions[vertex * 3 + 1] = p.y;
+          positions[vertex * 3 + 2] = z;
+          normals[vertex * 3] = nx;
+          normals[vertex * 3 + 1] = ny;
+          normals[vertex * 3 + 2] = nz;
+          uvs[vertex * 2] = u;
+          uvs[vertex * 2 + 1] = v;
+          vertex++;
+        };
+        if (low.bevelToNext) {
+          // Capped miters can make a bevel quad nonplanar. Each triangle
+          // therefore has its own geometric normal.
+          const dz = high.z - low.z;
+          const face = (
+            a: Point2D,
+            b: Point2D,
+            c: Point2D,
+            second: boolean,
+          ) => {
+            const bx = b.x - a.x,
+              by = b.y - a.y,
+              cx = c.x - a.x,
+              cy = c.y - a.y,
+              bz = second ? dz : 0;
+            const nx = by * dz - bz * cy,
+              ny = bz * cx - bx * dz,
+              nz = bx * cy - by * cx;
+            const length = Math.hypot(nx, ny, nz) || 1;
+            emit(a, low.z, u0, v0, nx / length, ny / length, nz / length);
+            emit(
+              b,
+              second ? high.z : low.z,
+              u1,
+              second ? v1 : v0,
+              nx / length,
+              ny / length,
+              nz / length,
+            );
+            emit(
+              c,
+              high.z,
+              second ? u0 : u1,
+              v1,
+              nx / length,
+              ny / length,
+              nz / length,
+            );
+          };
+          face(p0, p1, p2, false);
+          face(p0, p2, p3, true);
+          for (let k = 0; k < 6; k++) indices[index++] = base + k;
+        } else {
+          const dx = p1.x - p0.x,
+            dy = p1.y - p0.y,
+            length = Math.hypot(dx, dy) || 1;
+          const nx = dy / length,
+            ny = -dx / length;
+          emit(p0, low.z, u0, v0, nx, ny, 0);
+          emit(p1, low.z, u1, v0, nx, ny, 0);
+          emit(p2, high.z, u1, v1, nx, ny, 0);
+          emit(p3, high.z, u0, v1, nx, ny, 0);
+          for (const k of [0, 1, 2, 0, 2, 3]) indices[index++] = base + k;
+        }
+      }
+    }
   }
 
   if (capIndices !== undefined) {
