@@ -1634,6 +1634,34 @@ describe("registerRenderSerializers — defensive reads", () => {
     ]),
   });
 
+  it("preserves infinite clipping, fixed aspect and scale-independent camera views through JSON", () => {
+    const camera = new PerspectiveCamera({
+      far: Infinity,
+      aspect: 2,
+      autoAspect: false,
+    });
+    camera.ignoreViewScale = true;
+    const doc = JSON.parse(JSON.stringify(io.write.nodeDataOf(camera)));
+    const restored = io.read.nodeFactory({
+      type: PERSPECTIVE_CAMERA_NODE_TYPE,
+      data: doc,
+    });
+    expect(restored).toMatchObject({
+      far: Infinity,
+      aspect: 2,
+      autoAspect: false,
+      ignoreViewScale: true,
+    });
+    const ortho = new OrthographicCamera();
+    ortho.ignoreViewScale = true;
+    expect(
+      io.read.nodeFactory({
+        type: ORTHOGRAPHIC_CAMERA_NODE_TYPE,
+        data: io.write.nodeDataOf(ortho),
+      }),
+    ).toMatchObject({ ignoreViewScale: true });
+  });
+
   it("keeps every camera default a payload cannot supply", () => {
     const camera = io.read.nodeFactory({
       type: PERSPECTIVE_CAMERA_NODE_TYPE,

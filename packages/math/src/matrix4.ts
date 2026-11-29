@@ -901,7 +901,7 @@ export class Matrix4 {
    *
    * The camera looks down its own **−Z** axis with +Y up (§7a), so `near` and
    * `far` are positive *distances* in front of the camera, not Z coordinates:
-   * `0 < near < far`. `fovYRadians` is the full vertical field of view in
+   * `0 < near < far`. Use `Infinity` for a perspective view with no far clip. `fovYRadians` is the full vertical field of view in
    * radians (§7a — there is no degree overload) and `aspect` is width ÷ height.
    *
    * The name says `set` because this **overwrites every element** rather than
@@ -943,7 +943,10 @@ export class Matrix4 {
     e[13] = 0;
     e[15] = 0;
 
-    if (depthRange === "zero-to-one") {
+    if (far === Infinity) {
+      e[10] = -1;
+      e[14] = depthRange === "zero-to-one" ? -near : -2 * near;
+    } else if (depthRange === "zero-to-one") {
       e[10] = far / nearMinusFar;
       e[14] = (far * near) / nearMinusFar;
     } else {

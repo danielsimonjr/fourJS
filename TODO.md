@@ -4,6 +4,10 @@ Task tracker for four.js. Keep entries short and actionable; move finished items
 (newest first) with the date. Larger context and decisions belong in `MEMORY.md`; released
 changes in `CHANGELOG.md`.
 
+## 2026-11-29 — glTF cameras
+
+- Completed loading and instantiation of core glTF perspective and orthographic cameras, including cameras sharing a mesh or joint and perspective projections with no far clipping plane.
+
 ## Three.js parity
 
 - Vector scalar multiplication and division, plus Vector2/Vector3 scaled addition and squared distance, have differential tests against three@0.187.0. Other math, rendering, asset and add-on APIs remain open.

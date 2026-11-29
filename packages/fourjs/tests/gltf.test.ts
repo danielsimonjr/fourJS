@@ -15,12 +15,21 @@ import {
 } from "@fourjs/assets";
 import { AnimationMixer } from "@fourjs/animation";
 import { isFourError, resetDevWarnings } from "@fourjs/core";
+import { createPickRay } from "@fourjs/input";
+import { Frustum, Matrix4, Vector3 } from "@fourjs/math";
 import { StandardMaterial } from "@fourjs/materials";
 import { Mesh } from "@fourjs/render";
-import { Bone, Group, MorphWeights } from "@fourjs/scene";
+import {
+  Bone,
+  Group,
+  MorphWeights,
+  OrthographicCamera,
+  PerspectiveCamera,
+  createFullscreenViewport,
+} from "@fourjs/scene";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { instantiateGltf } from "../src/index.js";
+import { Application, instantiateGltf } from "../src/index.js";
 
 function b64(bytes: Uint8Array): string {
   return Buffer.from(bytes).toString("base64");
@@ -924,5 +933,109 @@ describe("instantiateGltf: KHR_texture_basisu compressed maps (R-30c)", () => {
     const map = material.map;
     expect(map.source.format).toBe("bc7-rgba-unorm");
     expect(map.source.levels).toBe(levels);
+  });
+});
+
+describe("glTF cameras", () => {
+  it("instantiates fresh camera attachments with inherited transforms and projection parameters", async () => {
+    const asset = await parse(
+      triangleDocument((doc) => {
+        doc.cameras = [
+          {
+            name: "Lens",
+            type: "perspective",
+            perspective: { yfov: 1, znear: 0.5, aspectRatio: 2 },
+          },
+          {
+            name: "Plan",
+            type: "orthographic",
+            orthographic: { xmag: 3, ymag: 2, znear: 0, zfar: 50 },
+          },
+        ];
+        doc.nodes = [
+          { children: [1, 2, 3], translation: [1, 2, 3], scale: [2, 3, 4] },
+          { name: "Vehicle", camera: 0, mesh: 0, translation: [2, 1, 1] },
+          { camera: 1 },
+          { camera: 0 },
+        ];
+      }),
+    );
+    const first = instantiateGltf(asset),
+      second = instantiateGltf(asset);
+    const [eye, plan, other] = first.cameras;
+    expect(first.nodes[1]).toBeInstanceOf(Mesh);
+    expect(eye.parent).toBe(first.nodes[1]);
+    expect(eye.name).toBe("Lens");
+    expect(first.nodes[2]).toBe(plan);
+    expect(plan.name).toBe("Plan");
+    expect(other).not.toBe(eye);
+    expect(second.cameras[0]).not.toBe(eye);
+    expect(plan).toBeInstanceOf(OrthographicCamera);
+    expect(plan).toMatchObject({
+      left: -3,
+      right: 3,
+      top: 2,
+      bottom: -2,
+      near: 0,
+      far: 50,
+    });
+    expect(eye).toBeInstanceOf(PerspectiveCamera);
+    expect(eye).toMatchObject({
+      fieldOfView: 1,
+      aspect: 2,
+      near: 0.5,
+      far: Infinity,
+    });
+    eye.updateViewMatrix();
+    expect(new Vector3(5, 5, 7).applyMatrix4(eye.viewMatrix)).toEqual(
+      new Vector3(),
+    );
+    expect(new Vector3(6, 6, 6).applyMatrix4(eye.viewMatrix)).toEqual(
+      new Vector3(1, 1, -1),
+    );
+    const app = new Application({ views: [createFullscreenViewport(eye)] });
+    app.resize(800, 800);
+    expect((eye as PerspectiveCamera).aspect).toBe(2);
+    app.dispose();
+    for (const range of ["negative-one-to-one", "zero-to-one"] as const) {
+      eye.updateProjectionMatrix(range);
+      expect([...eye.projectionMatrix.elements].every(Number.isFinite)).toBe(
+        true,
+      );
+      const depth = new Vector3(0, 0, -0.5).applyProjection(
+        eye.projectionMatrix,
+      ).z;
+      expect(depth).toBeCloseTo(range === "zero-to-one" ? 0 : -1, 12);
+      const origin = new Vector3(),
+        direction = new Vector3();
+      createPickRay(eye, 0, 0, origin, direction, range);
+      expect(origin.equalsApprox(new Vector3(5, 5, 6.5))).toBe(true);
+      expect(direction.equalsApprox(new Vector3(0, 0, -1))).toBe(true);
+      const frustum = new Frustum();
+      frustum.setFromViewProjection(
+        new Matrix4().copy(eye.projectionMatrix).multiply(eye.viewMatrix),
+        range,
+      );
+      expect(frustum.containsPoint(new Vector3(5, 5, -1e12))).toBe(true);
+    }
+  });
+
+  it("uses the viewport aspect for an unframed camera and retains finite clipping", async () => {
+    const asset = await parse({
+      asset: { version: "2.0" },
+      cameras: [
+        { type: "perspective", perspective: { yfov: 0.8, znear: 1, zfar: 12 } },
+      ],
+      nodes: [{ camera: 0 }],
+      scenes: [{ nodes: [0] }],
+      scene: 0,
+    });
+    const {
+      cameras: [eye],
+    } = instantiateGltf(asset);
+    const app = new Application({ views: [createFullscreenViewport(eye)] });
+    app.resize(900, 300);
+    expect(eye).toMatchObject({ aspect: 3, far: 12 });
+    app.dispose();
   });
 });
