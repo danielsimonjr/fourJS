@@ -222,6 +222,8 @@ export {
   type AmfObject,
   type AmfVolume,
 } from "./amf.js";
+export { createVoxLoader } from "./vox.js";
+export type { VoxAsset, VoxModel, VoxNode, VoxLoaderOptions } from "./vox.js";
 export { createObjLoader } from "./obj.js";
 export type {
   ObjAsset,
