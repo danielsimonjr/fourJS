@@ -443,15 +443,16 @@ export function registerGpuReadbackTest(): void {
     page,
   }, info) => {
     test.skip(info.project.name === "webgpu", "WebXR base layers use WebGL");
-    expect(await page.evaluate(() => window.fourXrFramebufferProbe!())).toEqual(
-      [
+    for (const mode of ["base", "texture", "texture-array"] as const)
+      expect(
+        await page.evaluate((m) => window.fourXrFramebufferProbe!(m), mode),
+      ).toEqual([
         [255, 0, 0, 255],
         [0, 255, 0, 255],
         [0, 0, 0, 0],
         [64, 0, 0, 255],
         [128, 0, 0, 255],
-      ],
-    );
+      ]);
   });
 
   test("alpha cutouts preserve colour, depth, picking and shadow silhouettes", async ({

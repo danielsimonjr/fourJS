@@ -42,6 +42,23 @@ frame. Call `cancel()` to release a source early. Ending the session cancels
 all active sources and clears their results. Browser API behavior is covered
 by deterministic session fixtures. Physical AR surface detection is unverified.
 
+### Compositor projection layers
+
+Request the WebXR `"layers"` feature when creating the session. Pass
+`projectionLayer: { textureType: "texture-array" }` to
+`startWebXRPresentation` to render into each native view sub-image.
+`"texture"` selects 2D textures and is the projection-layer default.
+`scaleFactor` controls the requested resolution. The usual base-layer path
+remains available when the option is omitted.
+
+Use `projectionLayer.underlays` and `projectionLayer.overlays` to supply
+existing layers in back-to-front order around the scene. The presentation
+owns and destroys its projection layer. The caller owns the other layers and
+their content. `presentation.projectionLayer` exposes the native layer while
+presenting. Both packed 2D views and separate texture-array slices are covered
+by Chromium WebGL 2 readbacks with a simulated XR runtime. Physical headset
+composition, reprojection and display quality remain unverified.
+
 ### Per-eye depth sensing
 
 When requesting the session, include the `"depth-sensing"` feature and the
