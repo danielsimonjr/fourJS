@@ -48,6 +48,23 @@ export function registerGpuReadbackTest(): void {
     ]);
   });
 
+  test("loaded 3D color LUT preserves HDR, interpolates within its domain, clamps edges and resets", async ({
+    page,
+  }, info) => {
+    const backend = info.project.name === "webgpu" ? "webgpu" : "webgl";
+    const r = await page.evaluate(
+      (b) => window.fourColorLutProbe!(b as "webgl" | "webgpu"),
+      backend,
+    );
+    const close = (actual: number[], expected: number[]) =>
+      expected.forEach((v, i) => expect(actual[i]).toBeCloseTo(v, 2));
+    close(r.full, [3, 0.75, 0.25, 0.375]);
+    close(r.partial, [1.125, 0.5625, 1.9375, 0.375]);
+    close(r.reset, [0.5, 0.5, 2.5, 0.375]);
+    close(r.copy, r.reset);
+    close(r.clamped, [4, 1, 0, 0.125]);
+    close(r.gradedImage, [0.75, 1, 0.25, 0.25]);
+  });
   test("FXAA smooths a diagonal edge while preserving flat RGB and center alpha", async ({
     page,
   }, info) => {

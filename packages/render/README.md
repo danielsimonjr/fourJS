@@ -84,3 +84,7 @@ when using the WebGL backend.
 The default face size follows the source width between 16 and 128 texels, and each filtered texel uses up to 128 GGX samples. Increasing `faceSize` retains finer sharp reflections. Increasing `samples` reduces noise from small, bright sources.
 
 `createBloomPasses({ source, horizontal, vertical, target, threshold, strength, radius })` returns three ordered render-graph passes. Add them after the scene pass or submit each to `renderer.renderEffect`. Use linear floating-point targets to preserve highlights above one. The two reusable scratch targets can be smaller than the scene. The composite adds the blurred light to the scene RGB and keeps its alpha. Register the node-material pipeline for the active backend before drawing graph effects (`registerNodeMaterialPipeline()` for WebGL or `registerWebgpuNodeMaterialPipeline()` for WebGPU).
+
+### 3D LUT color grading
+
+Pass a table from `createCubeLutLoader`, `create3dlLutLoader`, or `createImageLutLoader` to `new ColorLutEffect(table, intensity)` and use the result as a render graph pass’s `effect`. Register the native node-material pipeline for your backend. The grade interpolates the table in three dimensions after mapping linear source RGB to the table’s input domain. It clamps input coordinates to the domain, preserves source alpha, and blends by `effect.intensity` from zero to one. Numeric tables retain HDR and signed output within binary16 precision. Dispose the effect when its atlas is no longer needed.
