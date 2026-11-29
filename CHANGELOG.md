@@ -33,6 +33,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
   renders and picks the level selected by the distance between its camera and the group.
   Nested levels follow ancestor transforms. Shared shadow maps use the closest level.
 
+### 2026-11-29 — cube-map material lighting
+
+- Light standard materials on WebGL and WebGPU with `setEnvironmentLight(scene, texture, intensity)`. Both backends sample diffuse radiance and roughness-dependent reflections independently of the scene background.
+
 ### 2026-11-29 — cube-map backgrounds
 
 - WebGL and WebGPU draw a camera-relative cube texture behind scene geometry.
