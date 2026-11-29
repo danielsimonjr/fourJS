@@ -425,3 +425,5 @@ export {
   setEnvironmentLight,
   type EnvironmentLight,
 } from "./environment-light.js";
+
+export { CubeCamera, type CubeCameraOptions } from "./cube-camera.js";
