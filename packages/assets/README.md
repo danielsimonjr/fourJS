@@ -56,6 +56,8 @@ in `bc7-rgba-unorm`, `etc2-rgba8unorm` or `astc-4x4-unorm` (per the caller's
 `supportedFormats`) with a mip chain in `levels`, or `rgba8unorm` data as the
 fallback. ABI and limits: `docs/guides/security-and-untrusted-content.md`.
 
+glTF materials with `alphaMode: "MASK"` use the authored `alphaCutoff`, defaulting to 0.5.
+
 ## Draco mesh compression (glTF `KHR_draco_mesh_compression`)
 
 `createBoundedDracoDecoder({ wasmBinary, maximumWorkingBytes?,

@@ -194,6 +194,13 @@
  * 63.59 → 64.48 kB for UI, and 18.56 → 19.23 kB for canvas. The new
  * limits allow 1.5% headroom rounded up to 0.1 kB. Soft-body measured
  * 54.31 kB and the minimal 2D example measured 72.61 kB.
+ *
+ * **2026-11-29, camera-relative cube backgrounds (#171).** Building main
+ * 4d53a00 and the integrated branch with the same frozen Bun toolchain
+ * measures 54.32 → 54.84 kB for soft-body. The native WebGL cube draw and
+ * shader are retained by applications that use this renderer. The 55.7 kB
+ * limit provides 1.5% headroom rounded up to 0.1 kB. All eight other
+ * examples fit their existing budgets.
  */
 
 export const SIZE_BUDGETS_DOC = "tools/size-budgets.mjs";
