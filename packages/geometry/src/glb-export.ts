@@ -347,6 +347,10 @@ export function exportMeshHierarchyGlb(
         geometry.uvs.map((value, i) => (i % 2 === 1 ? 1 - value : value)),
         2,
       );
+    if (geometry.uvs1 && !geometry.uvs)
+      throw new RangeError(
+        "glTF TEXCOORD_1 requires TEXCOORD_0 on the same primitive.",
+      );
     if (geometry.uvs1)
       attributes.TEXCOORD_1 = append(
         geometry.uvs1.map((v, i) => (i % 2 ? 1 - v : v)),
