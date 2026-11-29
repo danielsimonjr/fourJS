@@ -498,7 +498,7 @@ export interface GltfLoaderOptions {
    * `AssetManager` that fetched it.
    */
   readonly maximumBytes?: number;
-  /** Aggregate decoded bytes produced by sparse accessor reads per document. Defaults to 64 MiB. */
+  /** Aggregate decoded bytes produced by sparse and implicit-zero accessor reads per document. Defaults to 64 MiB. */
   readonly maximumSparseBytes?: number;
 
   /**
@@ -1552,7 +1552,7 @@ function parseSparseOverlay(
   return result;
 }
 
-/** Reserves expanded native attribute storage only for an accessor backed by sparse data. */
+/** Reserves expanded native attribute storage for sparse and implicit-zero accessors. */
 function reserveSparseOutput(
   context: ParseContext,
   accessorIndex: number,
@@ -1560,13 +1560,13 @@ function reserveSparseOutput(
   where: string,
 ): void {
   const accessor = context.accessors[accessorIndex];
-  if (!accessor.sparse) return;
+  if (!accessor.sparse && accessor.view >= 0) return;
   const bytes = bytesPerElement * accessor.count;
   if (!Number.isSafeInteger(bytes) || bytes > context.remainingSparseBytes)
     refuse(
       context.url,
       where,
-      "expanded sparse accessor streams exceed maximumSparseBytes.",
+      "expanded accessor streams exceed maximumSparseBytes.",
       { accessor: accessorIndex, limitName: "maximumSparseBytes" },
     );
   context.remainingSparseBytes -= bytes;
@@ -1586,13 +1586,6 @@ function accessorElements(
   const view = context.views[accessor.view];
   const sparse = accessor.sparse;
   const stride = view?.byteStride ?? elementBytes;
-  if (!view && !sparse)
-    refuse(
-      url,
-      where,
-      `accessor ${String(accessorIndex)} has no bufferView (an all-zeros accessor), refused by name at this tier.`,
-      { accessor: accessorIndex },
-    );
   if (indices && view && view.byteStride !== null)
     refuse(url, where, "an index buffer view must not declare byteStride.", {
       accessor: accessorIndex,
@@ -2157,18 +2150,8 @@ async function parseGltf(
     const where = `accessors[${String(i)}]`;
     const record = asObject(accessorRecords[i], url, where);
     const viewValue = record["bufferView"];
-    // Draco accessors carry only metadata; every read guards `view < 0`.
-    if (
-      viewValue === undefined &&
-      record["sparse"] === undefined &&
-      options.dracoDecoder === undefined
-    ) {
-      refuse(
-        url,
-        where,
-        "an accessor without a bufferView (an all-zeros accessor) is refused by name at this tier.",
-      );
-    }
+    if (viewValue === undefined && record["byteOffset"] !== undefined)
+      refuse(url, where, "accessor byteOffset requires a base bufferView.");
     const view =
       viewValue === undefined
         ? -1
@@ -2207,12 +2190,6 @@ async function parseGltf(
     }
     let sparse: SparseOverlay | undefined;
     if (record["sparse"] !== undefined) {
-      if (view < 0 && record["byteOffset"] !== undefined)
-        refuse(
-          url,
-          where,
-          "sparse accessor byteOffset requires a base bufferView.",
-        );
       if (
         view >= 0 &&
         (byteOffset % COMPONENT_BYTES[componentType] !== 0 ||
@@ -3386,7 +3363,7 @@ function decodeDraco(
 ): DracoStreams | undefined {
   const { url } = context;
   const extensions = record["extensions"];
-  if (context.draco === undefined || extensions === undefined) {
+  if (extensions === undefined) {
     return undefined;
   }
   const extension = asObject(extensions, url, `${where}.extensions`)[
@@ -3396,6 +3373,26 @@ function decodeDraco(
     return undefined;
   }
   const at = `${where}.extensions.${DRACO_EXTENSION}`;
+  if (context.draco === undefined) {
+    // A compressed attribute accessor without backing data describes decoder
+    // output. An optional Draco extension needs an actual uncompressed fallback.
+    const ids = asObject(
+      asObject(extension, url, at)["attributes"],
+      url,
+      at + ".attributes",
+    );
+    const fallback = Object.keys(ids).map((key) => attributes[key]);
+    if (record["indices"] !== undefined) fallback.push(record["indices"]);
+    for (const value of fallback) {
+      const accessor =
+        context.accessors[
+          requiredIndex(value, context.accessors.length, url, at)
+        ];
+      if (accessor.view < 0 && !accessor.sparse)
+        refuse(url, at, "Optional Draco accessor has no fallback bufferView.");
+    }
+    return undefined;
+  }
   if ([2, 3, 5, 6].includes(record["mode"] as number)) {
     refuse(
       url,
