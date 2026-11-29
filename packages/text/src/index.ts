@@ -89,3 +89,9 @@ export type {
   ShapeQuery,
   ShapingEngine,
 } from "./shaping.js";
+
+export {
+  TypefaceFont,
+  type TypefaceLayoutOptions,
+  type TypefaceGeometryOptions,
+} from "./typeface.js";

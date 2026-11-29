@@ -35,6 +35,10 @@ and orthographic cameras support `zoom`, `getCameraViewBounds(camera, distance, 
 and `getCameraViewSize(camera, distance)`, including tiled projections. Refresh the projection
 after directly editing lens fields.
 
+## Transferring motion between rigs
+
+Construct a `SkeletonRetarget` with source and target skeletons in their rest poses. Call `update()` after animating the source. Unique joint names match automatically, or `joints` can supply pairs of source and target indices. Use `sourceSpace` and `targetSpace` for characters placed independently in the scene. The retargeter transfers rotations through TRS-authored chains and keeps target proportions. Set `translationJoint` to a mapped target index and `translationScale` to transfer hip displacement as well.
+
 ## Skeletal bind poses
 
 `captureSkeletonBindPose(bones, skinRoot)` records the current pose of a native rig relative to its mesh or skin root. Assign the resulting skeleton to the mesh. To return an imported or captured skeleton to its bind pose after animation, call `restoreSkeletonBindPose(skeleton, skinRoot)`. It updates the joint palette immediately and retains animated TRS channels for ordinary joints. A sheared local bind transform uses manual matrix mode.

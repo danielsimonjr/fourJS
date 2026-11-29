@@ -61,6 +61,7 @@ export function mergeGeometries(
     mode: first.mode,
     positions: floats((s) => s.positions)!,
     normals: floats((s) => s.normals),
+    tangents: floats((s) => s.tangents),
     uvs: floats((s) => s.uvs),
     uvs1: floats((s) => s.uvs1),
     colors: floats((s) => s.colors),
