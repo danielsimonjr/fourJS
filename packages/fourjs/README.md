@@ -62,6 +62,7 @@ frame. The presentation releases its references when the callback and draw end.
 Deterministic XR fixtures cover all three CPU formats. A Chromium fixture
 samples synthetic per-eye R16UI layers in a real WebGL 2 shader. Physical
 sensor accuracy, latency and device-specific depth alignment remain unverified.
+
 ### Environmental anchors
 
 Request the WebXR `"anchors"` feature with your session. During `onFrame`,
