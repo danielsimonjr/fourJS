@@ -4,6 +4,8 @@ Umbrella package and application composition root. Part of [fourJS](../../README
 
 Implements §45 and §98 of [`docs/SPECIFICATION.md`](../../docs/SPECIFICATION.md). `import * as Four from "fourJS"` exposes every workspace package as a namespace (`Four.scene`, `Four.physics`, `Four.animation`, …).
 
+Imported glTF skins use per-mesh CPU deformation with native standard shading. Animation weights blend morph targets in bind space before the joint palette deforms positions and normals. Colour, depth, picking and shadow passes read the resulting geometry. Instances share their authored bind geometry.
+
 ## What's here
 
 - **`Application`** — the §45 composition root and the only API this package owns rather than re-exports: it wires the §10 fixed-step scheduler, the §39 system registry, world-transform resolution, and the `fixedUpdate` / `update` / `render` events (`ApplicationEventMap`), with an optional injected renderer.

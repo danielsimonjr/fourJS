@@ -129,4 +129,11 @@ export {
   type SurfaceSampleAttributes,
 } from "./surface-sampler.js";
 export { CpuSkinning } from "./cpu-skinning.js";
+export {
+  axesGeometry,
+  gridGeometry,
+  polarGridGeometry,
+  type GridGuideOptions,
+  type PolarGridGuideOptions,
+} from "./guides.js";
 export { exportObj, type ObjMesh } from "./obj-export.js";
