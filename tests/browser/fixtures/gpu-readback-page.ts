@@ -1,3 +1,4 @@
+import { probeWorldClipping } from "./world-clipping-page.js";
 import { probeWideLines } from "./wide-line-page.js";
 import { probeDepthOfField } from "./depth-of-field-page.js";
 import { probeFxaa } from "./fxaa-page.js";
@@ -49,6 +50,7 @@ declare global {
     fourWideLinesProbe?: typeof probeWideLines;
     fourHdrOutputProbe?: typeof probeHdrOutput;
     fourColorLutProbe?: typeof probeColorLut;
+    fourWorldClippingProbe?: typeof probeWorldClipping;
     fourDepthOfFieldProbe?: typeof probeDepthOfField;
     fourBloomProbe?: typeof probeBloom;
     fourPointListProbe?: typeof probePointLists;
@@ -70,6 +72,7 @@ window.fourXrFramebufferProbe = probeXrFramebuffer;
 window.fourWideLinesProbe = probeWideLines;
 window.fourHdrOutputProbe = probeHdrOutput;
 window.fourColorLutProbe = probeColorLut;
+window.fourWorldClippingProbe = probeWorldClipping;
 window.fourDepthOfFieldProbe = probeDepthOfField;
 window.fourBloomProbe = probeBloom;
 window.fourPointListProbe = probePointLists;
