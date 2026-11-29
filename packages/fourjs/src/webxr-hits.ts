@@ -33,12 +33,14 @@ export interface WebXRHitTest {
 export function trackWebXRHits(session: WebXRSession, referenceSpace: object) {
   type Entry = { update(frame: WebXRFrame): void; cancel(): void };
   const entries = new Set<Entry>();
+  const current = new WeakMap<WebXREnvironmentHit, WebXRHitResult>();
   let active = true;
   let viewer: Promise<object> | undefined;
   function requireActive(): void {
     if (!active) throw new Error("The XR presentation has ended.");
   }
   return {
+    find: (hit: WebXREnvironmentHit) => current.get(hit),
     async request(options: WebXRHitTestOptions = {}): Promise<WebXRHitTest> {
       requireActive();
       const { space, profile, ...ray } = options;
@@ -86,12 +88,17 @@ export function trackWebXRHits(session: WebXRSession, referenceSpace: object) {
           });
           record.matrix.fromArray(pose.transform.matrix);
           record.inputSource = inputSource;
+          current.set(record, hit);
           results.push(record);
         }
       }
+      function clearResults(): void {
+        for (const hit of results) current.delete(hit);
+        results.length = 0;
+      }
       const entry: Entry = {
         update(frame) {
-          results.length = 0;
+          clearResults();
           if (profile !== undefined) {
             for (const group of frame.getHitTestResultsForTransientInput?.(
               source,
@@ -101,7 +108,8 @@ export function trackWebXRHits(session: WebXRSession, referenceSpace: object) {
         },
         cancel() {
           if (!entries.delete(entry)) return;
-          results.length = pool.length = 0;
+          clearResults();
+          pool.length = 0;
           source.cancel();
         },
       };

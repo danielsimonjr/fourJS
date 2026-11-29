@@ -195,6 +195,8 @@ export type {
   WebXRHitResult,
   WebXRHitRayOptions,
 } from "./webxr-types.js";
+export type { WebXRAnchor, WebXRAnchorOptions } from "./webxr-anchors.js";
+export type { WebXRNativeAnchor } from "./webxr-types.js";
 export { startWebXRPresentation } from "./webxr.js";
 
 export { SkeletonGuide } from "./skeleton-guide.js";
