@@ -515,8 +515,7 @@ describe("WebgpuRenderer.initialize", () => {
     expect(capabilities.maxUniformBufferBytes).toBe(65536);
     expect(capabilities.maxBindings).toBe(640);
     expect(capabilities.textureFormats).toEqual(["rgba8"]);
-    // The backend cannot make one yet, whatever the device could (WP-R1.6).
-    expect(capabilities.floatRenderTargets).toBe(false);
+    expect(capabilities.floatRenderTargets).toBe(true);
     // WebGPU has no standard anisotropy limit; 16 is the clamp the
     // texture cache already uses when `limits.maxAnisotropy` is absent.
     expect(capabilities.maxAnisotropy).toBe(16);

@@ -18,6 +18,22 @@ Implements the MVP tier of §61–66 in [`docs/SPECIFICATION.md`](../../docs/SPE
 
 _Added 2026-08-09 (gaps `R-23`, `R-16`, `R-8`): the sections above listed neither the shape family, the paint model, nor the per-view lists. Paint-object tier added 2026-08-29 (R-16's follow-up)._
 
+## HDR output
+
+Create a linear scene target with `format: "rgba16float"` when the initialized renderer reports `capabilities.floatRenderTargets`. WebGPU supports the format directly. WebGL 2 requires `EXT_color_buffer_float`. Render the scene to that target and present its colour texture through a final effect pass.
+
+```ts
+const hdr = new RenderTarget({ width, height, format: "rgba16float" });
+renderer.render(scene, [viewport], undefined, hdr);
+renderer.renderEffect({
+  kind: "effect",
+  source: hdr.colorTexture,
+  effect: { kind: "output-transform", toneMapping: "aces", exposure: 1.25 },
+});
+```
+
+Register the WebGL effect pipeline with `registerEffectPipeline()` before rendering the pass. Exposure scales linear RGB. Select `"reinhard"` or the Narkowicz fitted `"aces"` curve to compress highlights. The default uses unit exposure and applies sRGB encoding. All operators preserve alpha. Read an HDR target with `new Float32Array(await renderer.readPixels(hdr))` to inspect its stored linear values.
+
 ## Staged / not yet implemented
 
 - General instancing strategies — instancing is implemented for particles only (`R-22` is the mesh half). §65's consecutive-run batching lives in `RenderBatcher`, opt-in per renderer.

@@ -1051,10 +1051,8 @@ function asContext(value: unknown): ParticleGlContext | null {
  *   `getExtension("EXT_disjoint_timer_query_webgl2")` on first read of
  *   the field, the same law `maxAnisotropy` follows, so `initialize`
  *   and any test that never reads it issue the identical transcript.
- * - `floatRenderTargets` — `render-target.ts`'s `RenderTargetFormat` is the
- *   single-member union `"rgba8"`, and this backend requests no
- *   `EXT_color_buffer_float`; it cannot allocate a float target, whatever the
- *   device could.
+ * - `floatRenderTargets` reports the presence of `EXT_color_buffer_float`,
+ *   the extension required by the RGBA16F colour attachment.
  * - `multisampling` — core WebGL 2 (`renderbufferStorageMultisample`), and
  *   `RendererOptions.antialias` already reaches the context attributes.
  * - `shaderPrecision` — GLSL ES 3.00 *requires* fragment-stage `highp`, which
@@ -1132,6 +1130,7 @@ function readCapabilities(gl: ParticleGlContext): RendererCapabilities {
   const maxTextureSize = gl.getParameter(GL.MAX_TEXTURE_SIZE);
   let maxAnisotropy: number | undefined;
   let timestampQueries: boolean | undefined;
+  let floatTargets: boolean | undefined;
   let compressed: readonly string[] | undefined;
   return Object.freeze({
     backend: "webgl2",
@@ -1141,6 +1140,9 @@ function readCapabilities(gl: ParticleGlContext): RendererCapabilities {
       ? { floatTextures: false, maximumTextureSkinningJoints: 0 }
       : {}),
     // R-30c: lazy extension probe, so `initialize` issues the same transcript.
+    get floatRenderTargets(): boolean {
+      return (floatTargets ??= !!gl.getExtension?.("EXT_color_buffer_float"));
+    },
     get textureFormats(): readonly string[] {
       compressed ??= Object.freeze(queryCompressedFormats(gl));
       return Object.freeze(["rgba8", ...compressed]);
@@ -3748,7 +3750,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
         // §60a's output transform, as the final render-graph pass: the encode
         // happens once, over the composited linear-light frame, and never
         // inside a material's fragment stage (R-15, 2026-08-08).
-        effectProgram.setOutputTransform();
+        effectProgram.setOutputTransform(effect.toneMapping, effect.exposure);
       } else {
         effectProgram.setCopy();
       }
@@ -3965,7 +3967,10 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     const y = region === undefined ? 0 : region.y;
     const width = region === undefined ? record.width : region.width;
     const height = region === undefined ? record.height : region.height;
-    const pixels = new Uint8Array(width * height * 4);
+    const floating = target.format === "rgba16float";
+    const pixels = floating
+      ? new Float32Array(width * height * 4)
+      : new Uint8Array(width * height * 4);
     gl.bindFramebuffer(GL.FRAMEBUFFER, record.framebuffer);
     try {
       readPixels.call(
@@ -3975,7 +3980,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
         width,
         height,
         GL.RGBA,
-        GL.UNSIGNED_BYTE,
+        floating ? GL.FLOAT : GL.UNSIGNED_BYTE,
         pixels,
       );
     } finally {

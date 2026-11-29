@@ -29,6 +29,22 @@ function reader(readPixels: NonNullable<Renderer["readPixels"]>): Renderer {
   return Object.assign(new NullRenderer(), { readPixels });
 }
 describe("GPU raster snapshots", () => {
+  it("quantizes floating snapshots for eight-bit raster consumers", async () => {
+    const t = new RenderTarget({
+      width: 1,
+      height: 1,
+      depth: false,
+      format: "rgba16float",
+    });
+    expect(t.byteLength).toBe(8);
+    const s = new GpuReadbackSource(t);
+    const rgba = new Float32Array([-1, 0.5, 4, 1]);
+    await s.refresh(reader(async () => rgba.buffer));
+    const bytes = new Uint8Array(4);
+    s.readPixels(bytes);
+    expect(Array.from(bytes)).toEqual([0, 128, 255, 255]);
+  });
+
   it("copies region, preserves bottom-origin bytes and invalidates explicitly", async () => {
     const t = target(),
       region = new Rectangle2(1, 0, 1, 2),

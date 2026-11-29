@@ -32,6 +32,40 @@ export function registerGpuReadbackTest(): void {
     });
   });
 
+  test("HDR scene values survive storage and selectable output tone mapping", async ({
+    page,
+  }, info) => {
+    const result = await page.evaluate(
+      (b) => window.fourHdrOutputProbe!(b),
+      info.project.name === "webgpu" ? ("webgpu" as const) : ("webgl" as const),
+    );
+    expect(result.floating).toBe(true);
+    expect(result.stored).toEqual([4, 1, 0.25, 1]);
+    expect(result.transparent).toEqual([0, 0, 0, 128]);
+    const srgb = (x: number) =>
+      Math.round(
+        255 *
+          Math.min(
+            1,
+            x <= 0.0031308 ? 12.92 * x : 1.055 * x ** (1 / 2.4) - 0.055,
+          ),
+      );
+    for (const [key, map] of [
+      ["reinhard", (x: number) => x / (1 + x)],
+      [
+        "aces",
+        (x: number) => (x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14),
+      ],
+      ["linear", (x: number) => x * 0.25],
+      ["defaults", (x: number) => x * 2],
+    ] as const) {
+      const expected = [2, 0.5, 0.125].map((x) => srgb(map(x)));
+      for (let c = 0; c < 3; c++)
+        expect(Math.abs(result[key][c] - expected[c])).toBeLessThanOrEqual(1);
+      expect(result[key][3]).toBe(255);
+    }
+  });
+
   test("one-pixel indexed points draw and pick only their vertices", async ({
     page,
   }, info) => {

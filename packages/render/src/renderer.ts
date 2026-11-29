@@ -837,7 +837,7 @@ export interface Renderer extends Disposable {
 
   /**
    * Reads back `target`'s colour attachment — or the `region` rectangle of it
-   * — as tightly packed RGBA8 bytes (§61, §92; the member the module header's
+   * — as tightly packed RGBA components (Uint8 for rgba8 and Float32 for rgba16float) (§61, §92; the member the module header's
    * typed TODO carried until `Rectangle2` landed, 2026-08-29).
    *
    * **Optional, and its presence is the capability** — the
@@ -857,7 +857,7 @@ export interface Renderer extends Disposable {
    * The contract every backend that declares it owes:
    *
    * - **The result is `width × height × 4` bytes** (the region's, when given;
-   *   the target's otherwise) of tightly packed, straight-alpha RGBA8 — no
+   *   the target's otherwise) of tightly packed, straight-alpha components — no
    *   row padding, regardless of the backend's own alignment rules.
    * - **Rows run bottom-to-top**: row 0 of the result is the bottom row of
    *   the image, matching §7a's Y-up world (recorded decision, WP-R1.6;
