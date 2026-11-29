@@ -1,13 +1,13 @@
 /**
- * The standard family's surface bind groups (WP-W4.2): the five-entry group of
+ * The standard family's surface bind groups (WP-W4.2): the group from
  * `createSurfaceBindGroupLayout` (metallic-roughness, one shared sampler,
- * normal, occlusion, emissive) built from the texture cache's records, with a
+ * normal, occlusion, emissive, and independently sampled specular maps) built from the texture cache's records, with a
  * 1x1 default texel ({@link SURFACE_DEFAULT_TEXELS}) in every absent slot.
  *
  * ## Caching
  *
  * A bind group is per *combination of views*, shared by every draw using it:
- * a four-deep `WeakMap` chain keyed by the (resolved) texture views finds it
+ * a `WeakMap` chain keyed by the (resolved) texture views finds it
  * with no allocation after the first draw. A re-uploaded texture has a new
  * view, so its stale groups become unreachable and collect with it. The
  * sampler is the first present map's — itself a pure function of that
@@ -24,7 +24,7 @@
  *
  * ## Known parity gap (sampler)
  *
- * All four textures are sampled through the *first present map's* sampler (one
+ * The original four textures are sampled through the *first present map's* sampler (one
  * sampler binding), whereas WebGL gives each unit its own §77 state. The
  * difference is visible only when a detail map's wrap/filter state differs
  * from that first map's (the metallic-roughness map when present).
@@ -44,6 +44,10 @@ import {
 } from "./webgpu-device.js";
 import {
   SURFACE_EMISSIVE_BINDING,
+  SURFACE_SPECULAR_INTENSITY_BINDING,
+  SURFACE_SPECULAR_COLOR_BINDING,
+  SURFACE_SPECULAR_INTENSITY_SAMPLER,
+  SURFACE_SPECULAR_COLOR_SAMPLER,
   SURFACE_MR_BINDING,
   SURFACE_NORMAL_BINDING,
   SURFACE_OCCLUSION_BINDING,
@@ -52,11 +56,7 @@ import {
 import { SURFACE_DEFAULT_TEXELS } from "./wgpu-standard.js";
 import { isRenderTargetTexture, type RenderTarget } from "@fourjs/render";
 import type { WgpuRenderTargetCache } from "./wgpu-render-target.js";
-import type {
-  WgpuCacheableTexture,
-  WgpuTextureCache,
-  WgpuTextureRecord,
-} from "./wgpu-texture.js";
+import type { WgpuCacheableTexture, WgpuTextureCache } from "./wgpu-texture.js";
 
 type SlotName = keyof typeof SURFACE_DEFAULT_TEXELS;
 
@@ -65,6 +65,8 @@ const SLOTS: readonly SlotName[] = [
   "normal",
   "occlusion",
   "emissive",
+  "specularIntensity",
+  "specularColor",
 ];
 
 /** The texture sources of one standard draw; `null` is an absent slot. */
@@ -73,6 +75,10 @@ export interface SurfaceSources {
   readonly normal: WgpuCacheableTexture | null;
   readonly occlusion: WgpuCacheableTexture | null;
   readonly emissive: WgpuCacheableTexture | null;
+  /** Alpha-channel dielectric strength. */
+  readonly specularIntensity?: WgpuCacheableTexture | null;
+  /** RGB dielectric tint. */
+  readonly specularColor?: WgpuCacheableTexture | null;
 }
 
 /** Per-renderer store of surface bind groups and the default texels. */
@@ -83,7 +89,7 @@ export class WgpuSurfaceGroupCache {
   readonly #defaultViews = new Map<SlotName, GpuTextureView>();
   #groups = new WeakMap<object, unknown>();
   readonly #views: GpuTextureView[] = [];
-  readonly #records: (WgpuTextureRecord | null)[] = [null, null, null, null];
+  readonly #slotSamplers: (GpuSampler | null)[] = [];
   #disposed = false;
 
   constructor(device: GpuDevice, layout: () => GpuBindGroupLayout) {
@@ -104,19 +110,19 @@ export class WgpuSurfaceGroupCache {
     if (this.#disposed) {
       return null;
     }
-    const records = this.#records;
+    const samplers = this.#slotSamplers;
     const views = this.#views;
     views.length = 0;
     let sampler: GpuSampler | null = null;
     for (let i = 0; i < SLOTS.length; i += 1) {
-      const source = sources[SLOTS[i]];
+      const source = sources[SLOTS[i]] ?? null;
       if (source === null) {
-        records[i] = null;
-        views.push(this.#defaultView(SLOTS[i]));
+        samplers[i] = null;
+        views.push(this.#defaultView(i >= 4 ? "emissive" : SLOTS[i]));
         continue;
       }
       if (isRenderTargetTexture(source)) {
-        records[i] = null;
+        samplers[i] = null;
         const view =
           renderTargets === null || source.renderTarget === activeTarget
             ? null
@@ -125,14 +131,15 @@ export class WgpuSurfaceGroupCache {
           return null;
         }
         views.push(view);
-        sampler ??= renderTargets.sampleSampler();
+        samplers[i] = renderTargets.sampleSampler();
+        sampler ??= samplers[i];
         continue;
       }
       const record = textures.acquire(source);
       if (record === null) {
         return null;
       }
-      records[i] = record;
+      samplers[i] = record.sampler;
       views.push(record.view);
       sampler ??= record.sampler;
     }
@@ -144,7 +151,7 @@ export class WgpuSurfaceGroupCache {
 
   #lookup(views: readonly GpuTextureView[], sampler: GpuSampler): GpuBindGroup {
     let map: WeakMap<object, unknown> = this.#groups;
-    for (let i = 0; i < 3; i += 1) {
+    for (let i = 0; i < views.length - 1; i += 1) {
       const key = views[i];
       let next = map.get(key) as WeakMap<object, unknown> | undefined;
       if (next === undefined) {
@@ -153,7 +160,7 @@ export class WgpuSurfaceGroupCache {
       }
       map = next;
     }
-    const last = views[3];
+    const last = views[views.length - 1];
     const existing = map.get(last) as GpuBindGroup | undefined;
     if (existing !== undefined) {
       return existing;
@@ -175,6 +182,16 @@ export class WgpuSurfaceGroupCache {
         {
           binding: SURFACE_EMISSIVE_BINDING,
           resource: views[3],
+        },
+        { binding: SURFACE_SPECULAR_INTENSITY_BINDING, resource: views[4] },
+        { binding: SURFACE_SPECULAR_COLOR_BINDING, resource: views[5] },
+        {
+          binding: SURFACE_SPECULAR_INTENSITY_SAMPLER,
+          resource: this.#slotSamplers[4] ?? sampler,
+        },
+        {
+          binding: SURFACE_SPECULAR_COLOR_SAMPLER,
+          resource: this.#slotSamplers[5] ?? sampler,
         },
       ],
     });
@@ -218,7 +235,7 @@ export class WgpuSurfaceGroupCache {
   forget(): void {
     this.#defaults.clear();
     this.#defaultViews.clear();
-    this.#records.fill(null);
+    this.#slotSamplers.length = 0;
     this.#views.length = 0;
     this.#groups = new WeakMap();
   }
