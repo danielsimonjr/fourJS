@@ -5,6 +5,7 @@ import {
   boxGeometry,
   circleGeometry2D,
   planeGeometry,
+  ringGeometry,
 } from "../src/index.js";
 
 /** A minimal valid triangle: one CCW face in the XY plane. */
@@ -930,6 +931,56 @@ describe("circleGeometry2D", () => {
     expect(() => circleGeometry2D({ segments: Number.NaN })).toThrow(
       RangeError,
     );
+  });
+});
+
+describe("ringGeometry", () => {
+  it("closes an indexed annulus with planar UVs and outward normals", () => {
+    const geometry = ringGeometry();
+    expect(geometry.vertexCount).toBe(66);
+    expect(geometry.drawCount).toBe(192);
+    expect(vertex(geometry, 0)).toEqual({ x: 0.5, y: 0, z: 0 });
+    expect(vertex(geometry, 32).x).toBe(0.5);
+    expect(vertex(geometry, 32).y).toBeCloseTo(0);
+    expect(vertex(geometry, 33)).toEqual({ x: 1, y: 0, z: 0 });
+    expect(geometry.uvs?.slice(0, 2)).toEqual(new Float32Array([0.75, 0.5]));
+    expect(geometry.normals?.slice(0, 3)).toEqual(new Float32Array([0, 0, 1]));
+    for (let i = 0; i < faceCount(geometry); i += 1) {
+      expect(signedAreaXY(...face(geometry, i))).toBeGreaterThan(0);
+    }
+  });
+
+  it("subdivides a disk sector radially and keeps its end edges open", () => {
+    const geometry = ringGeometry({
+      innerRadius: 0,
+      outerRadius: 4,
+      thetaSegments: 3,
+      phiSegments: 2,
+      thetaStart: Math.PI / 2,
+      thetaLength: Math.PI / 2,
+    });
+    expect(geometry.vertexCount).toBe(12);
+    expect(geometry.drawCount).toBe(36);
+    expect(vertex(geometry, 4).y).toBe(2);
+    expect(vertex(geometry, 8).y).toBe(4);
+    expect(vertex(geometry, 11).x).toBe(-4);
+    expect(vertex(geometry, 11).y).toBeCloseTo(0);
+    expect(geometry.uvs?.slice(-2)).toEqual(new Float32Array([0, 0.5]));
+  });
+
+  it("rejects invalid dimensions, angular domains and segment counts", () => {
+    for (const options of [
+      { innerRadius: -1 },
+      { outerRadius: 0 },
+      { innerRadius: 1 },
+      { thetaSegments: 2 },
+      { phiSegments: 1.5 },
+      { thetaStart: Infinity },
+      { thetaLength: NaN },
+      { thetaLength: 7 },
+    ]) {
+      expect(() => ringGeometry(options)).toThrow(RangeError);
+    }
   });
 });
 

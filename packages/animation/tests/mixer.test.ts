@@ -959,3 +959,55 @@ describe("AnimationMixer — validation (§7a) and allocation (§7b)", () => {
     expect(widget.opacity).toBeCloseTo(0.5, 12);
   });
 });
+
+describe("AnimationMixer ping-pong playback", () => {
+  const events = [
+    { time: 0, name: "start" },
+    { time: 0.5, name: "middle" },
+    { time: 1, name: "end" },
+  ];
+  it("samples backward on odd legs and fires each forward crossing once", () => {
+    const widget = animatedWidget();
+    const fired: string[] = [];
+    const mixer = new AnimationMixer(widget).play(trackSetClip(events), {
+      loop: 4,
+      pingPong: true,
+      onEvent: (event) => fired.push(event.name),
+    });
+    mixer.advance(1);
+    expect(mixer.localTime).toBe(1);
+    expect(widget.opacity).toBe(0);
+    mixer.advance(0.25);
+    expect(widget.opacity).toBe(0.25);
+    expect(mixer.localTime).toBe(0.75);
+    expect(fired).toEqual(["start", "middle", "end"]);
+    mixer.advance(5);
+    expect(mixer.localTime).toBe(0);
+    expect(mixer.elapsedTime).toBe(4);
+    expect(mixer.finished).toBe(true);
+    expect(widget.opacity).toBe(1);
+    expect(fired).toEqual(["start", "middle", "end", "start", "middle", "end"]);
+  });
+  it("scrubs across infinite legs with opt-in forward marker replay", () => {
+    const widget = animatedWidget();
+    const fired: string[] = [];
+    const mixer = new AnimationMixer(widget).play(trackSetClip(events), {
+      loop: Infinity,
+      pingPong: true,
+      replayOnSeek: true,
+      onEvent: (event) => fired.push(event.name),
+    });
+    mixer.seek(1.5);
+    expect(widget.opacity).toBeCloseTo(0.5);
+    expect(mixer.localTime).toBe(0.5);
+    mixer.seek(2);
+    mixer.advance(0);
+    expect(fired).toEqual(["start", "middle", "end", "start"]);
+    mixer.seek(1.25);
+    expect(fired).toHaveLength(4);
+    mixer.advance(1.5);
+    expect(fired.slice(4)).toEqual(["start", "middle"]);
+    expect(mixer.localTime).toBe(0.75);
+    expect(mixer.finished).toBe(false);
+  });
+});
