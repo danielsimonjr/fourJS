@@ -301,6 +301,7 @@ function resourcesFor(asset: GltfAsset): SharedResources {
           normals: primitive.normals,
           uvs: primitive.uvs,
           uvs1: primitive.uvs1,
+          tangents: primitive.tangents,
           colors: primitive.colors,
           joints: primitive.joints,
           weights: primitive.weights,

@@ -221,3 +221,10 @@
  */
 
 export const SIZE_BUDGETS_DOC = "tools/size-budgets.mjs";
+
+// 2026-11-29, authored vertex tangents (#291). Clean builds at 8b5f618 and
+// on the feature branch measured first-3d 58.03 → 58.24 kB, particles
+// 58.51 → 58.72, UI 66.88 → 67.09 and soft-body 56.44 → 56.65. Tangent
+// stream versioning and GL buffer/VAO support travel with the geometry cache.
+// The four example ceilings allow 0.11–0.18 kB above their measured sizes.
+// The minimal 2D app measured 75.28 kB against its normative 150 kB gate.
