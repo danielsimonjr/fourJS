@@ -59,6 +59,8 @@
 
 import { FourError } from "@fourjs/core";
 
+import type { AnimationClip } from "./clip.js";
+import type { AnimationTrackLike } from "./track.js";
 import { detectAdapter, numberAdapter, type ValueAdapter } from "./values.js";
 
 /**
@@ -265,4 +267,29 @@ export function createArrayElementBinding(
     );
   }
   return createBinding(target, `${path}.${String(index)}`, numberAdapter);
+}
+
+/** Resolves a clip track and checks its target type once before playback. */
+export function bindClipTrack(
+  target: object,
+  clip: AnimationClip,
+  track: AnimationTrackLike,
+): PropertyBinding {
+  const adapter = track.adapter;
+  const binding = createBinding(target, track.path, adapter);
+  if (adapter.kind !== "discrete") {
+    const detected = detectAdapter(binding.get());
+    if (detected === undefined || detected.kind !== adapter.kind) {
+      invalidBinding(
+        `Animation clip "${clip.name}" has a ${adapter.kind} track on "${track.path}", but that property holds ${detected === undefined ? "a value of no known type" : `a ${detected.kind}`}. Fix the path, the track's adapter, or use a discrete track.`,
+        {
+          clip: clip.name,
+          path: track.path,
+          expected: adapter.kind,
+          received: detected?.kind,
+        },
+      );
+    }
+  }
+  return binding;
 }

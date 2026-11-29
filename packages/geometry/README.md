@@ -4,6 +4,10 @@ Geometry primitives and buffers. Part of [fourJS](../../README.md).
 
 Implements the MVP tier of §50–53 in [`docs/SPECIFICATION.md`](../../docs/SPECIFICATION.md); shipped in Phase 3 (§106). Coordinates follow the §7a right-handed Y-up convention.
 
+## Dashed paths
+
+`dashedLineGeometry(points, { dashSize, gapSize, offset, scale })` returns native line geometry. The pattern follows local 3D distance through corners. Use `closed` to include the closing edge or `segments` to restart the pattern at each independent pair.
+
 ## Projecting decals
 
 `decalGeometry` clips base mesh triangles to an oriented projector and returns a world-space triangle mesh. Attach the decal mesh to a world-space root with an identity transform. A negative width or height mirrors its projected UVs. The output includes interpolated normals when the source supplies them.
@@ -79,6 +83,8 @@ The GLB hierarchy exporter accepts named transform channels with STEP, LINEAR or
 smoothing threshold in radians. Coincident triangle corners can share shading
 across UV seams. The default threshold is 60 degrees, and zero gives flat
 shading. The output owns its expanded attribute streams.
+
+GLB material export writes `KHR_materials_unlit` for native `UnlitMaterial` and for `StandardMaterial` with `unlit: true`. Unlit exports include the base color, its texture, and alpha settings.
 
 Use `transformGeometry(mesh, matrix)` to bake an affine matrix into a new
 geometry, including its absolute morph poses. Normals follow the inverse
