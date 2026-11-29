@@ -143,6 +143,7 @@ export {
   type PolarGridGuideOptions,
 } from "./guides.js";
 export { exportObj, type ObjMesh } from "./obj-export.js";
+export { wideLineGeometry, type WideLineOptions } from "./wide-lines.js";
 export { exportPly, type PlyFormat, type PlyMesh } from "./ply-export.js";
 export { computeTangents } from "./tangent-frames.js";
 
