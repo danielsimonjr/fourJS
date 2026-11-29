@@ -33,6 +33,24 @@ export function registerGpuReadbackTest(): void {
     });
   });
 
+  test("depth of field moves focus between identical near and far bars in perspective and orthographic views", async ({
+    page,
+  }, info) => {
+    const results = await page.evaluate(
+      (b) => window.fourDepthOfFieldProbe!(b as "webgl" | "webgpu"),
+      info.project.name === "webgpu" ? "webgpu" : "webgl",
+    );
+    for (const { raw, near, far, reset } of results) {
+      expect(raw.slice(0, 2)).toEqual([255, 255]);
+      expect(near[0]).toBeGreaterThan(250);
+      expect(near[1]).toBeLessThan(170);
+      expect(far[1]).toBeGreaterThan(250);
+      expect(far[0]).toBeLessThan(170);
+      expect(near.slice(2)).toEqual(raw.slice(2));
+      expect(far.slice(2)).toEqual(raw.slice(2));
+      expect(reset).toEqual(raw);
+    }
+  });
   test("loaded 3D color LUT preserves HDR, interpolates within its domain, clamps edges and resets", async ({
     page,
   }, info) => {

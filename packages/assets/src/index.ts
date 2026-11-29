@@ -275,3 +275,5 @@ export {
   type BvhChannel,
   type BvhJoint,
 } from "./bvh.js";
+
+export { createGcodeLoader, type GcodeAsset } from "./gcode.js";

@@ -5,16 +5,9 @@
  * §53 describes a family (`Geometry2D`, `Geometry3D`, `IndexedGeometry`,
  * `ProceduralGeometry`, …) over an abstract base with `id`, `version`,
  * `bounds`, `computeBounds()`, `clone()`, and `dispose()`. This packet
- * implements exactly one concrete member of it — positions, the optional
- * per-vertex `normals`, `uvs`, `colors`, and (since RFC 0003) `joints`/`weights`
- * attributes, optional indices, a
- * draw mode — because that is what the §120 MVP renders (unlit, textured, and
- * Lambert-lit primitives, WebGL 2). The rest of the family and the rest of
- * §53's standard attribute set (tangents, a secondary uv set,
- * instance transforms) are deliberately absent rather than
- * sketched: each of them pins a public layout that the WebGL backend and the
- * §79 scene format both have to agree with, and none of them is needed to draw
- * a textured box.
+ * implements indexed and non-indexed geometry with positions, normals,
+ * tangent frames, two sets of texture coordinates, colors, skin influences
+ * and absolute morph targets. All streams share the base vertex order.
  *
  * `normals` joined the layout with the §68 lighting packet (2026-08-04): a lit
  * surface (§120 "lighting") cannot be shaded without per-vertex normals, and

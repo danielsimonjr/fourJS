@@ -205,3 +205,5 @@ edges are unsupported.
 ## KTX 1.1 textures
 
 `createKtx1TextureLoader({ face, level })` decodes 2D and cubemap surfaces stored as RGB/BGR, RGBA/BGRA or BC1/2/3 or ETC1 blocks. It reads both byte orders and normalizes explicit `KTXOrientation` metadata. Without orientation metadata it preserves the stored row order. Select the sampling color space with the native texture loader's `colorSpace` option.
+
+Use `createGcodeLoader()` to display linear G0/G1 toolpaths. Both `travel` and `extrusion` feed directly into `BufferGeometry` as independent Z-up line segments in millimetres. Draw a single deposition layer with the vertex ranges in `layers.travelStart` and `layers.extrusionStart`. The parser handles coordinate resets, relative extrusion, inch units, and modal linear moves. Linearize G2/G3 arcs before import.

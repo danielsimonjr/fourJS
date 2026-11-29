@@ -59,7 +59,7 @@
  * | Color grading | Exposure, contrast and saturation. |
  * | Bloom | Threshold extraction, separable Gaussian blur and additive composition are available through `createBloomPasses` with caller-owned scratch targets. |
  * | Anti-aliasing | Single-pass FXAA on WebGL 2 and WebGPU. SMAA and multisampled target resolve remain open. |
- * | Depth of field | Depth-texture targets are available. A depth-of-field filter remains open. |
+ * | Depth of field | Camera-space focus blur uses scene color and a sampled depth attachment. |
  * | Motion blur | No velocity-buffer blur pass. |
  * | Screen-space ambient occlusion | No built-in SSAO pass. |
  * | Outlines and selection highlighting | Picking and stencil masking are available. A screen-space outline pass remains open. |
@@ -284,6 +284,8 @@ export const OUTPUT_TRANSFORM_EFFECT: OutputTransformEffect = Object.freeze({
 export interface GraphEffect {
   /** Required, and the only value — the discriminant. */
   readonly kind: "graph";
+  /** Bind the scene depth attachment as the nearest-sampled sourceDepth input. */
+  readonly sourceDepth?: boolean;
 
   /** The `"screen"`-domain §60 graph — validated at `addPass` (§85). */
   readonly graph: ShaderGraph;
@@ -553,7 +555,14 @@ function validateOutputTransform(pass: EffectRenderPass): void {
  * backend never validates inside a frame (§61) and skips, rather than draws,
  * anything this would have refused.
  */
-function validateGraphEffect(effect: GraphEffect): void {
+function validateGraphEffect(effect: GraphEffect, source: RenderTarget): void {
+  if (
+    effect.sourceDepth &&
+    (!source.depthTexture || effect.textures?.sourceDepth)
+  )
+    throw new RangeError(
+      "sourceDepth requires a sampleable source depth attachment and its own sampler name.",
+    );
   const graph = effect.graph;
   if (graph.domain !== "screen") {
     throw new RangeError(
@@ -569,7 +578,10 @@ function validateGraphEffect(effect: GraphEffect): void {
   const sampled = new Set<string>();
   for (const texture of reflection.textures) {
     sampled.add(texture.name);
-    if (texture.name === "source") {
+    if (
+      texture.name === "source" ||
+      (effect.sourceDepth && texture.name === "sourceDepth")
+    ) {
       continue;
     }
     const input = declared[texture.name];
@@ -708,7 +720,7 @@ export function validateEffectRenderPass(pass: EffectRenderPass): void {
       validateOutputTransform(pass);
       return;
     case "graph":
-      validateGraphEffect(effect);
+      validateGraphEffect(effect, pass.source.renderTarget);
       return;
     default:
       throw new RangeError(
