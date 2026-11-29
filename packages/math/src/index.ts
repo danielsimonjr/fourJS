@@ -14,6 +14,7 @@ export {
 } from "./color.js";
 export { Cylindrical } from "./cylindrical.js";
 export { Frustum } from "./frustum.js";
+export { MathUtils } from "./math-utils.js";
 export { Matrix3 } from "./matrix3.js";
 export {
   Matrix4,
