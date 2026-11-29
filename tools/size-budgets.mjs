@@ -153,6 +153,13 @@
  * | ui-demo | 59.20 | 61.41 | 60.7 | 63.0 |
  * | canvas-backend | 15.02 | 16.73 | 15.5 | 17.3 |
  * | soft-body | 47.90 | 51.77 | 49.5 | 53.4 |
+ *
+ * **2026-11-29, per-viewport LOD (#158).** Frozen Bun 1.4.2, Vite 8.3.8 and
+ * size-limit measured Canvas at 17.23 kB gzip on main f61f4fe and 17.73 kB
+ * with LOD. Canvas now filters its render items by the view's distance gates.
+ * A structural marker lets ordinary scenes omit the LOD authoring class.
+ * The 17.3 kB limit increases to 17.9 kB, retaining 0.17 kB of headroom.
+ * All eight other budgets held, including 70.39 kB for the 150 kB 2D gate.
  */
 
 export const SIZE_BUDGETS_DOC = "tools/size-budgets.mjs";
