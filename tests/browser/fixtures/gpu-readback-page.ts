@@ -5,7 +5,7 @@ import { probeClearcoat } from "./clearcoat-page.js";
 import { probeSkinnedGltf } from "./skinned-gltf-page.js";
 import { probeAlphaCutoff } from "./alpha-cutoff-page.js";
 import { probeXrFramebuffer } from "./webxr-page.js";
-import { probeHdrOutput } from "./hdr-output-page.js";
+import { probeHdrOutput, probeBloom } from "./hdr-output-page.js";
 import { probePointLists } from "./point-list-page.js";
 import { probeReflectionCamera } from "./reflection-camera-page.js";
 import { probeStereoCamera } from "./stereo-camera-page.js";
@@ -39,6 +39,7 @@ declare global {
     fourWideLinesProbe?: typeof probeWideLines;
     fourHdrOutputProbe?: typeof probeHdrOutput;
     fourReflectionCameraProbe?: typeof probeReflectionCamera;
+    fourBloomProbe?: typeof probeBloom;
     fourPointListProbe?: typeof probePointLists;
     fourUnlitBlendProbe?: typeof probeUnlitBlend;
     fourReadbackProbe?: (
@@ -55,6 +56,7 @@ window.fourXrFramebufferProbe = probeXrFramebuffer;
 window.fourWideLinesProbe = probeWideLines;
 window.fourHdrOutputProbe = probeHdrOutput;
 window.fourReflectionCameraProbe = probeReflectionCamera;
+window.fourBloomProbe = probeBloom;
 window.fourPointListProbe = probePointLists;
 window.fourReadbackProbe = async (backend) => {
   const canvas = document.createElement("canvas");
