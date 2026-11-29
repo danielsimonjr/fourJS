@@ -70,6 +70,8 @@ export interface StandardPipeline {
     distance: number | undefined,
   ): void;
   setTransmission?(weight: number, thickness: number, ior: number): void;
+  /** Uploads thin-film strength, IOR and its nanometre thickness interval. */
+  setFilm?(weight: number, ior: number, range: readonly [number, number]): void;
   setSheen?(color: readonly number[], roughness: number): void;
   setSpecular?(
     intensity?: number,

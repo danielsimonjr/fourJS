@@ -124,6 +124,23 @@ export function registerGpuReadbackTest(): void {
     expect(result.thick[2]).toBe(0);
     expect(result.blocked).toEqual([0, 0, 0]);
   });
+  test("iridescence shifts reflected color with independently mapped film thickness and strength", async ({
+    page,
+  }, info) => {
+    const backend = info.project.name === "webgpu" ? "webgpu" : "webgl";
+    const result = await page.evaluate(
+      (b) => window.fourIridescenceProbe!(b),
+      backend,
+    );
+    expect(result.zero).toEqual(result.bare);
+    expect(result.mappedThin).toEqual(result.thin);
+    expect(result.mappedThick).toEqual(result.thick);
+    expect(result.thin).not.toEqual(result.thick);
+    expect(Math.max(...result.thin) - Math.min(...result.thin)).toBeGreaterThan(
+      4,
+    );
+    expect(result.lit).not.toEqual(result.neutral);
+  });
   test("clearcoat adds a roughness-dependent highlight to a black substrate", async ({
     page,
   }, info) => {

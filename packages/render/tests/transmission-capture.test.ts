@@ -74,7 +74,7 @@ it("separates optical fields per material and camera and resets after a failed f
     expect(captures.renderingItems).toBe(items);
     if (captures.opticalPass) {
       expect(items.length).toBe(items[0] === second ? 1 : 2);
-      expect(view.clearColor).toEqual([1, 1, 0, 1]);
+      expect(view.clearColor).toEqual([1, 1, 1, 1]);
       fields.push(target);
     }
   };

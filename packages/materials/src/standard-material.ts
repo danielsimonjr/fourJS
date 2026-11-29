@@ -350,15 +350,21 @@ function validThickness(value: number): number {
   return value;
 }
 
-function filmIor(value:number):number {
-   if (!Number.isFinite(value) || value<1) throw new RangeError("Film IOR must be finite and at least one.");
-   return value;
- }
- function filmThickness(range:readonly [number,number]):readonly [number,number] {
-   const [min,max]=range;
-   if (!Number.isFinite(min)||!Number.isFinite(max)||min<0||max<min) throw new RangeError("Film thickness needs a finite nonnegative minimum and maximum in increasing order.");
-   return Object.freeze([min,max] as const);
- }
+function filmIor(value: number): number {
+  if (!Number.isFinite(value) || value < 1)
+    throw new RangeError("Film IOR must be finite and at least one.");
+  return value;
+}
+function filmThickness(
+  range: readonly [number, number],
+): readonly [number, number] {
+  const [min, max] = range;
+  if (!Number.isFinite(min) || !Number.isFinite(max) || min < 0 || max < min)
+    throw new RangeError(
+      "Film thickness needs a finite nonnegative minimum and maximum in increasing order.",
+    );
+  return Object.freeze([min, max] as const);
+}
 
 function physicalFactor(value: number): number {
   if (!Number.isFinite(value) || value < 0 || value > 1)
@@ -469,7 +475,7 @@ export class StandardMaterial extends Material {
   readonly sheenColor: ColorRGB;
   #iridescence: number;
   #iridescenceIOR: number;
-  #iridescenceThicknessRange: readonly [number,number];
+  #iridescenceThicknessRange: readonly [number, number];
   #iridescenceMap: MaterialTexture | null;
   #iridescenceThicknessMap: MaterialTexture | null;
   #sheenRoughness: number;
@@ -536,11 +542,13 @@ export class StandardMaterial extends Material {
     );
     this.#metalness = requireFiniteScalar("metalness", options.metalness ?? 0);
     this.#roughness = requireFiniteScalar("roughness", options.roughness ?? 1);
-    this.#iridescence=physicalFactor(options.iridescence ?? 0);
-    this.#iridescenceIOR=filmIor(options.iridescenceIOR ?? 1.3);
-    this.#iridescenceThicknessRange=filmThickness(options.iridescenceThicknessRange ?? [100,400]);
-    this.#iridescenceMap=options.iridescenceMap ?? null;
-    this.#iridescenceThicknessMap=options.iridescenceThicknessMap ?? null;
+    this.#iridescence = physicalFactor(options.iridescence ?? 0);
+    this.#iridescenceIOR = filmIor(options.iridescenceIOR ?? 1.3);
+    this.#iridescenceThicknessRange = filmThickness(
+      options.iridescenceThicknessRange ?? [100, 400],
+    );
+    this.#iridescenceMap = options.iridescenceMap ?? null;
+    this.#iridescenceThicknessMap = options.iridescenceThicknessMap ?? null;
     const sheen = options.sheenColor ?? [0, 0, 0];
     this.sheenColor = [
       physicalFactor(sheen[0]),
@@ -728,16 +736,41 @@ export class StandardMaterial extends Material {
     this.markDirty();
     return this;
   }
-  get iridescence(): number {return this.#iridescence;}
-  set iridescence(value:number){this.#iridescence=physicalFactor(value);this.markDirty();}
-  get iridescenceIOR(): number {return this.#iridescenceIOR;}
-  set iridescenceIOR(value:number){this.#iridescenceIOR=filmIor(value);this.markDirty();}
-  get iridescenceThicknessRange(): readonly [number,number] {return this.#iridescenceThicknessRange;}
-  set iridescenceThicknessRange(value:readonly [number,number]){this.#iridescenceThicknessRange=filmThickness(value);this.markDirty();}
-  get iridescenceMap(): MaterialTexture | null {return this.#iridescenceMap;}
-  set iridescenceMap(value:MaterialTexture | null){this.#iridescenceMap=value;this.markDirty();}
-  get iridescenceThicknessMap(): MaterialTexture | null {return this.#iridescenceThicknessMap;}
-  set iridescenceThicknessMap(value:MaterialTexture | null){this.#iridescenceThicknessMap=value;this.markDirty();}
+  get iridescence(): number {
+    return this.#iridescence;
+  }
+  set iridescence(value: number) {
+    this.#iridescence = physicalFactor(value);
+    this.markDirty();
+  }
+  get iridescenceIOR(): number {
+    return this.#iridescenceIOR;
+  }
+  set iridescenceIOR(value: number) {
+    this.#iridescenceIOR = filmIor(value);
+    this.markDirty();
+  }
+  get iridescenceThicknessRange(): readonly [number, number] {
+    return this.#iridescenceThicknessRange;
+  }
+  set iridescenceThicknessRange(value: readonly [number, number]) {
+    this.#iridescenceThicknessRange = filmThickness(value);
+    this.markDirty();
+  }
+  get iridescenceMap(): MaterialTexture | null {
+    return this.#iridescenceMap;
+  }
+  set iridescenceMap(value: MaterialTexture | null) {
+    this.#iridescenceMap = value;
+    this.markDirty();
+  }
+  get iridescenceThicknessMap(): MaterialTexture | null {
+    return this.#iridescenceThicknessMap;
+  }
+  set iridescenceThicknessMap(value: MaterialTexture | null) {
+    this.#iridescenceThicknessMap = value;
+    this.markDirty();
+  }
   get sheenRoughness(): number {
     return this.#sheenRoughness;
   }

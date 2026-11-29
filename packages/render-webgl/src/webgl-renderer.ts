@@ -808,11 +808,12 @@ function applyMaterialState(
   material: ItemMaterial | undefined,
   alwaysBlend: boolean,
   clip: ItemClip | null = null,
+  opticalField = false,
 ): void {
   applyBlendState(
     gl,
     state,
-    alwaysBlend || material?.transparent === true,
+    !opticalField && (alwaysBlend || material?.transparent === true),
     material?.blendMode ?? "normal",
   );
   if (clip !== null && clip.maskPass) {
@@ -3331,6 +3332,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               item.material,
               false,
               item.clip ?? null,
+              this.#transmission.opticalPass,
             );
             if (
               instStandard === null

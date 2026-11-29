@@ -593,6 +593,11 @@ it("round-trips embedded PNG rows, RGBA channels, sampler reuse and transformed 
     sheenRoughnessMap: packed,
     transmission: 0.6,
     transmissionMap: packed,
+    iridescence: 0.72,
+    iridescenceIOR: 1.67,
+    iridescenceThicknessRange: [130, 555],
+    iridescenceMap: packed,
+    iridescenceThicknessMap: packed,
     specularIntensity: 0.37,
     specularColor: [1.8, 0.3, 0.7],
     specularColorMap: color,
@@ -604,6 +609,7 @@ it("round-trips embedded PNG rows, RGBA channels, sampler reuse and transformed 
     clearcoatRoughnessMap: packed,
     clearcoatNormalMap: packed,
     textureTransforms: {
+      iridescenceThicknessMap: { texCoord: 1, rotation: -0.27 },
       clearcoatMap: { texCoord: 1, rotation: -0.3 },
       clearcoatNormalMap: { repeat: [0.3, 0.7] },
       specularIntensityMap: { rotation: 0.23, offset: [0.4, 0.7] },
@@ -680,6 +686,12 @@ it("round-trips embedded PNG rows, RGBA channels, sampler reuse and transformed 
     mipmaps: true,
   });
   expect(a.material.normalMap?.colorSpace).toBe("linear");
+  expect(document.extensionsUsed).toContain("KHR_materials_iridescence");
+  expect(a.material.iridescence).toBe(0.72);
+  expect(a.material.iridescenceIOR).toBe(1.67);
+  expect(a.material.iridescenceThicknessRange).toEqual([130, 555]);
+  expect(a.material.iridescenceMap).toBe(a.material.normalMap);
+  expect(a.material.iridescenceThicknessMap).toBe(a.material.normalMap);
   expect(a.material.clearcoatNormalScale).toBe(0.25);
   for (const tex of [
     a.material.clearcoatMap,

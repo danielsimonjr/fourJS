@@ -148,8 +148,8 @@ function materialTextureTransforms(
     normalTexture: "normalMap",
     occlusionTexture: "occlusionMap",
     specularTexture: "specularIntensityMap",
-    iridescenceTexture:"iridescenceMap",
-    iridescenceThicknessTexture:"iridescenceThicknessMap",
+    iridescenceTexture: "iridescenceMap",
+    iridescenceThicknessTexture: "iridescenceThicknessMap",
     sheenColorTexture: "sheenColorMap",
     sheenRoughnessTexture: "sheenRoughnessMap",
     thicknessTexture: "thicknessMap",
@@ -467,9 +467,17 @@ export function instantiateGltf(asset: GltfAsset): GltfInstance {
           record.specularColorTexture == null
             ? null
             : resources.textures[record.specularColorTexture],
-        iridescence:record.iridescence,iridescenceIOR:record.iridescenceIOR,iridescenceThicknessRange:record.iridescenceThicknessRange,
-        iridescenceMap:record.iridescenceTexture==null?null:resources.textures[record.iridescenceTexture],
-        iridescenceThicknessMap:record.iridescenceThicknessTexture==null?null:resources.textures[record.iridescenceThicknessTexture],
+        iridescence: record.iridescence,
+        iridescenceIOR: record.iridescenceIOR,
+        iridescenceThicknessRange: record.iridescenceThicknessRange,
+        iridescenceMap:
+          record.iridescenceTexture == null
+            ? null
+            : resources.textures[record.iridescenceTexture],
+        iridescenceThicknessMap:
+          record.iridescenceThicknessTexture == null
+            ? null
+            : resources.textures[record.iridescenceThicknessTexture],
         sheenColor: record.sheenColor,
         sheenRoughness: record.sheenRoughness,
         sheenColorMap:
