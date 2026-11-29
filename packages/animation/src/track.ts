@@ -121,7 +121,7 @@ interface ComponentLayout {
   /** Number of scalar components in one value. */
   readonly size: number;
   /** Copies `value`'s components into `into` starting at `offset`. */
-  read(value: unknown, into: Float64Array, offset: number): void;
+  read(this: void, value: unknown, into: Float64Array, offset: number): void;
   /**
    * Writes `size` components read from `from[offset…]` and returns the
    * effective value — the mutated `out` for reference kinds, the number itself
