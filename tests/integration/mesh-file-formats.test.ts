@@ -1,8 +1,10 @@
 import {
   AssetManager,
   createObjLoader,
+  createPcdLoader,
   createPlyLoader,
   createStlLoader,
+  createVtkLoader,
 } from "@fourjs/assets";
 import {
   BufferGeometry,
@@ -13,6 +15,25 @@ import {
 } from "@fourjs/geometry";
 import { Matrix4 } from "@fourjs/math";
 import { expect, it } from "vitest";
+
+it("loads a labeled PCD cloud as native point geometry and retains its attributes", async () => {
+  const text =
+    "FIELDS x y z intensity label\nSIZE 4 4 4 4 4\nTYPE F F F F I\nPOINTS 2\nDATA ascii\n-2 0 1 .5 12\n1 3 2 2.25 -7";
+  const manager = new AssetManager({
+    fetch: () => Promise.resolve(new Response(text)),
+  });
+  const loader = createPcdLoader(),
+    cloud = await manager.load("scan.pcd", loader);
+  const native = new BufferGeometry(cloud);
+  expect(native.mode).toBe("points");
+  expect(native.drawCount).toBe(2);
+  expect(native.computeBounds().min.x).toBe(-2);
+  expect(cloud.intensity).toEqual(new Float32Array([0.5, 2.25]));
+  expect(cloud.labels).toEqual(new Int32Array([12, -7]));
+  native.dispose();
+  manager.release("scan.pcd", loader);
+  manager.dispose();
+});
 
 it.each(["points", "triangles"] as const)(
   "loads PLY %s through the asset manager into native geometry",
@@ -293,3 +314,19 @@ it.each(["ascii", "binary_little_endian", "binary_big_endian"] as const)(
     }
   },
 );
+
+it("loads native VTK PolyData through AssetManager and draws its triangulated quad", async () => {
+  const body =
+    "# vtk DataFile Version 3.0\nquad\nASCII\nDATASET POLYDATA\nPOINTS 4 float\n0 0 0 2 0 0 2 1 0 0 1 0\nPOLYGONS 1 5\n4 0 1 2 3\n";
+  const manager = new AssetManager({
+    fetch: () => Promise.resolve(new Response(body)),
+  });
+  const loader = createVtkLoader();
+  const mesh = new BufferGeometry(await manager.load("quad.vtk", loader));
+  expect(mesh.mode).toBe("triangles");
+  expect(mesh.drawCount).toBe(6);
+  expect(mesh.computeBounds().max.x).toBe(2);
+  mesh.dispose();
+  manager.release("quad.vtk", loader);
+  manager.dispose();
+});

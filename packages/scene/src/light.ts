@@ -94,6 +94,7 @@
 
 import {
   Matrix4,
+  SphericalHarmonics3,
   parseColorRGB,
   srgbToLinearRGB,
   type ColorRGB,
@@ -537,16 +538,10 @@ export interface DirectionalLightOptions {
  * as sRGB and decoded (§60a) so the GPU still sees the same uniform type.
  */
 function resolveLightColor(color: LightColorInput | undefined): ColorRGB {
-  if (typeof color === "string") {
-    const linear: ColorRGB = [0, 0, 0];
-    srgbToLinearRGB(parseColorRGB(color), linear);
-    return [
-      requireFinite("color red", linear[0]),
-      requireFinite("color green", linear[1]),
-      requireFinite("color blue", linear[2]),
-    ];
-  }
-  const rgb = color ?? [1, 1, 1];
+  const rgb =
+    typeof color === "string"
+      ? srgbToLinearRGB(parseColorRGB(color), [0, 0, 0])
+      : (color ?? [1, 1, 1]);
   return [
     requireFinite("color red", rgb[0]),
     requireFinite("color green", rgb[1]),
@@ -815,6 +810,36 @@ export class HemisphereLight extends Node {
     // node's local +Y axis in world space.
     out.set(elements[4], elements[5], elements[6]);
     return out.normalize();
+  }
+}
+
+const DIFFUSE_PROBE_WEIGHTS = [
+  0.282095, 0.325735, 0.325735, 0.325735, 0.273137, 0.273137, 0.078848,
+  0.273137, 0.136569,
+];
+
+/** A world-space, second-order diffuse radiance probe. Visible probes add together. */
+export class LightProbe extends Node {
+  readonly isLightProbe = true;
+  readonly sh: SphericalHarmonics3;
+  intensity: number;
+
+  constructor(sh = new SphericalHarmonics3(), intensity = 1) {
+    super();
+    this.sh = sh;
+    this.intensity = requireFinite("intensity", intensity);
+  }
+  /** Accumulates cosine-convolved RGB polynomial terms into 27 packed components.
+   * The factors include the Lambertian 1/π in the renderer's light convention.
+   */
+  addDiffuseCoefficients(out: Float32Array): void {
+    for (let i = 0; i < 9; i++) {
+      const { x, y, z } = this.sh.coefficients[i];
+      const w = DIFFUSE_PROBE_WEIGHTS[i] * this.intensity;
+      out[3 * i] += x * w;
+      out[3 * i + 1] += y * w;
+      out[3 * i + 2] += z * w;
+    }
   }
 }
 

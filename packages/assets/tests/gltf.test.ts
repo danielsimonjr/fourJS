@@ -524,6 +524,31 @@ describe("document shell", () => {
     expect(asset.ignored).toEqual([]);
   });
 
+  it("reads scalar clearcoat factors and diagnoses unsupported texture slots", async () => {
+    const fixture = (coat: Record<string, unknown>) =>
+      corrupt(triangleDocument(), (c) => {
+        c["extensionsUsed"] = c["extensionsRequired"] = [
+          "KHR_materials_clearcoat",
+        ];
+        c["materials"] = [{ extensions: { KHR_materials_clearcoat: coat } }];
+      });
+    const asset = await load(
+      fixture({ clearcoatFactor: 0.7, clearcoatRoughnessFactor: 0.25 }),
+    );
+    expect(asset.materials[0]).toMatchObject({
+      clearcoat: 0.7,
+      clearcoatRoughness: 0.25,
+    });
+    expect(asset.ignored).toEqual([]);
+    await expectRefusal(
+      load(fixture({ clearcoatFactor: 1.1 })),
+      /Clearcoat factors/,
+    );
+    await expectRefusal(
+      load(fixture({ clearcoatNormalTexture: { index: 0 } })),
+      /Textured clearcoat/,
+    );
+  });
   it("rejects invalid optical material factors", async () => {
     for (const extensions of [
       { KHR_materials_ior: { ior: 0.5 } },
@@ -2385,7 +2410,7 @@ describe("textures, images, samplers", () => {
     );
   });
 
-  it("records mip-selecting minFilter and preserves distinct S and T wrapping", async () => {
+  it("preserves mip-selecting filters and distinct S and T wrapping", async () => {
     const asset = await load(
       corrupt(texturedDocument(), (c) => {
         c["samplers"] = [{ minFilter: 9987, wrapS: 10497, wrapT: 33071 }];
@@ -2393,10 +2418,12 @@ describe("textures, images, samplers", () => {
       { decodeTexture: fakeDecode },
     );
     expect(asset.textures[0]).toMatchObject({
+      minFilter: "linear-mipmap-linear",
+      mipmaps: true,
       wrap: "repeat",
       wrapT: "clamp-to-edge",
     });
-    expect(asset.ignored).toEqual(["samplers[0].minFilter (mip-selecting)"]);
+    expect(asset.ignored).toEqual([]);
   });
 
   it("accepts a plain nearest minFilter without a record", async () => {
@@ -3620,6 +3647,42 @@ describe("KHR_texture_basisu routing (R-30c)", () => {
     expect(Array.from(seen[0])).toEqual(Array.from(KTX2));
     expect(requests[0]).toMatchObject({ supportedFormats: ["bc7-rgba-unorm"] });
     asset.dispose();
+  });
+
+  it("handles mip-filtered Basis images for single-level, multilevel and RGBA fallbacks", async () => {
+    const source = basisDocument((d) => {
+      d["samplers"] = [{ minFilter: 9987, magFilter: 9728 }];
+    });
+    const single = await load(source, { basisTranscoder: transcoder });
+    expect(single.textures[0]).toMatchObject({ minFilter: "nearest" });
+    expect(single.ignored).toContain(
+      "textures[0].minFilter (no compressed mip chain)",
+    );
+    const multiple = await load(source, {
+      basisTranscoder: () => ({
+        width: 4,
+        height: 4,
+        format: "bc7-rgba-unorm",
+        colorSpace: "linear",
+        levels: [new Uint8Array(16), new Uint8Array(16)],
+      }),
+    });
+    expect(multiple.textures[0]).toMatchObject({
+      minFilter: "linear-mipmap-linear",
+    });
+    const rgba = await load(source, {
+      basisTranscoder: () => ({
+        width: 4,
+        height: 4,
+        format: "rgba8unorm",
+        colorSpace: "linear",
+        data: new Uint8Array(64),
+      }),
+    });
+    expect(rgba.textures[0]).toMatchObject({
+      minFilter: "linear-mipmap-linear",
+      mipmaps: true,
+    });
   });
 
   it("passes no request when supportedFormats is absent", async () => {

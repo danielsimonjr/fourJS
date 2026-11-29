@@ -31,6 +31,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  parametricGeometry,
   BufferGeometry,
   capsuleGeometry,
   coneGeometry,
@@ -1204,5 +1205,42 @@ describe("lathe angular sweep", () => {
     expect(() => latheGeometry({ points, phiLength: Infinity })).toThrow(
       RangeError,
     );
+  });
+});
+
+describe("parametric surfaces", () => {
+  it("samples a curved patch with UV-aligned front faces and boundary normals", () => {
+    const surface = parametricGeometry(
+      (u, v, p) => {
+        expect(u).toBeGreaterThanOrEqual(0);
+        expect(v).toBeGreaterThanOrEqual(0);
+        expect(u).toBeLessThanOrEqual(1);
+        expect(v).toBeLessThanOrEqual(1);
+        p.set(u, v, u * v);
+      },
+      3,
+      2,
+    );
+    expect(surface.vertexCount).toBe(12);
+    expect(surface.drawCount).toBe(36);
+    expect([...surface.indices!.slice(0, 6)]).toEqual([0, 1, 4, 1, 5, 4]);
+    for (let i = 0; i < surface.vertexCount; i++) {
+      const [u, v] = surface.uvs!.subarray(2 * i, 2 * i + 2);
+      const length = Math.hypot(v, u, 1);
+      expect(surface.positions[3 * i + 2]).toBeCloseTo(u * v, 6);
+      expect(surface.normals![3 * i]).toBeCloseTo(-v / length, 6);
+      expect(surface.normals![3 * i + 1]).toBeCloseTo(-u / length, 6);
+      expect(surface.normals![3 * i + 2]).toBeCloseTo(1 / length, 6);
+    }
+    surface.dispose();
+  });
+  it("accepts collapsed patches and rejects invalid tessellation", () => {
+    const constant = parametricGeometry((_u, _v, p) => {
+      p.set(1, 2, 3);
+    });
+    expect(constant.normals!.every((n) => n === 0)).toBe(true);
+    constant.dispose();
+    expect(() => parametricGeometry(() => {}, 0, 2)).toThrow(RangeError);
+    expect(() => parametricGeometry(() => {}, 2, 1.5)).toThrow(RangeError);
   });
 });

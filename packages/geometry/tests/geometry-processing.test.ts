@@ -1,7 +1,43 @@
 import { creasedNormalsGeometry } from "../src/creased-normals.js";
+import { mergeVertices } from "../src/merge-vertices.js";
 import { describe, expect, it } from "vitest";
 
 import { BufferGeometry, geometryMemoryBytes } from "../src/index.js";
+
+describe("creased shading normals", () => {
+  it("smooths across an attribute seam only above the face-angle threshold", () => {
+    const mesh = new BufferGeometry({
+      positions: new Float32Array([
+        0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0,
+      ]),
+      uvs: new Float32Array([0, 0, 1, 0, 0, 1, 1, 1, 0, 1, 1, 0]),
+    });
+    const smooth = creasedNormalsGeometry(mesh, Math.PI * 0.75),
+      sharp = creasedNormalsGeometry(mesh);
+    expect(smooth.normals![1]).toBeCloseTo(Math.SQRT1_2);
+    expect(smooth.normals![2]).toBeCloseTo(Math.SQRT1_2);
+    expect([...sharp.normals!.slice(0, 3)]).toEqual([0, 0, 1]);
+    expect(smooth.uvs).toEqual(mesh.uvs);
+    expect(mesh.normals).toBeUndefined();
+    mesh.dispose();
+    smooth.dispose();
+    sharp.dispose();
+  });
+  it("expands indexed triangles and preserves zero normals on degenerate faces", () => {
+    const mesh = new BufferGeometry({
+      positions: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]),
+      indices: new Uint16Array([0, 1, 2, 0, 0, 0]),
+    });
+    for (const angle of [0, Math.PI]) {
+      const result = creasedNormalsGeometry(mesh, angle);
+      expect(result.indices).toBeUndefined();
+      expect([...result.normals!.slice(9)]).toEqual(Array(9).fill(0));
+      result.dispose();
+    }
+    expect(() => creasedNormalsGeometry(mesh, 4)).toThrow(RangeError);
+    mesh.dispose();
+  });
+});
 
 describe("BufferGeometry processing", () => {
   it("accumulates face area at shared vertices and clears unused and degenerate normals", () => {
@@ -151,37 +187,44 @@ describe("BufferGeometry processing", () => {
   });
 });
 
-describe("creased shading normals", () => {
-  it("smooths across an attribute seam only above the face-angle threshold", () => {
-    const mesh = new BufferGeometry({
-      positions: new Float32Array([
-        0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0,
-      ]),
-      uvs: new Float32Array([0, 0, 1, 0, 0, 1, 1, 1, 0, 1, 1, 0]),
+describe("mesh vertex welding", () => {
+  it("preserves draw order, UV seams and distinct absolute morph poses", () => {
+    const pos = new Float32Array([
+      0, 0, 0, 1, 0, 0, 0, 1, 0, 0.00001, 0, 0, 1, 0, 0, 0, 1, 0,
+    ]);
+    const morph = pos.slice();
+    morph[15] = 2;
+    const g = new BufferGeometry({
+      positions: pos,
+      uvs: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 0.5, 0, 0, 1]),
+      positions1: pos,
+      extraMorphTargets: [{ positions: morph }],
     });
-    const smooth = creasedNormalsGeometry(mesh, Math.PI * 0.75),
-      sharp = creasedNormalsGeometry(mesh);
-    expect(smooth.normals![1]).toBeCloseTo(Math.SQRT1_2);
-    expect(smooth.normals![2]).toBeCloseTo(Math.SQRT1_2);
-    expect([...sharp.normals!.slice(0, 3)]).toEqual([0, 0, 1]);
-    expect(smooth.uvs).toEqual(mesh.uvs);
-    expect(mesh.normals).toBeUndefined();
-    mesh.dispose();
-    smooth.dispose();
-    sharp.dispose();
+    const compact = mergeVertices(g);
+    expect(compact.indices).toEqual(new Uint16Array([0, 1, 2, 0, 3, 4]));
+    expect(compact.vertexCount).toBe(5);
+    const exact = mergeVertices(g, 0);
+    expect(exact.vertexCount).toBe(6);
+    const again = mergeVertices(compact);
+    expect(again.indices).toEqual(compact.indices);
+    expect(again.positions).not.toBe(compact.positions);
+    expect([...again.extraMorphTargets![0].positions.slice(-3)]).toEqual([
+      2, 1, 0,
+    ]);
+    for (const geometry of [again, exact, compact, g]) geometry.dispose();
   });
-  it("expands indexed triangles and preserves zero normals on degenerate faces", () => {
-    const mesh = new BufferGeometry({
-      positions: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]),
-      indices: new Uint16Array([0, 1, 2, 0, 0, 0]),
+  it("keeps different joint IDs distinct and checks tolerance and lifetime", () => {
+    const g = new BufferGeometry({
+      mode: "points",
+      positions: new Float32Array(6),
+      joints: new Uint16Array([1, 0, 0, 0, 2, 0, 0, 0]),
+      weights: new Float32Array([1, 0, 0, 0, 1, 0, 0, 0]),
     });
-    for (const angle of [0, Math.PI]) {
-      const result = creasedNormalsGeometry(mesh, angle);
-      expect(result.indices).toBeUndefined();
-      expect([...result.normals!.slice(9)]).toEqual(Array(9).fill(0));
-      result.dispose();
-    }
-    expect(() => creasedNormalsGeometry(mesh, 4)).toThrow(RangeError);
-    mesh.dispose();
+    const merged = mergeVertices(g, 10);
+    expect(merged.vertexCount).toBe(2);
+    expect(() => mergeVertices(g, -1)).toThrow(RangeError);
+    merged.dispose();
+    g.dispose();
+    expect(() => mergeVertices(g)).toThrow(TypeError);
   });
 });
