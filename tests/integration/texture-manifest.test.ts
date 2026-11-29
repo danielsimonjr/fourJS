@@ -203,7 +203,7 @@ it("loads horizontal and vertical LUT image strips as identical native color vol
     127 + x + y + z,
   ];
   for (const horizontal of [true, false]) {
-    const data = [];
+    const data: number[] = [];
     const width = horizontal ? 4 : 2,
       height = horizontal ? 2 : 4;
     for (let row = 0; row < height; row++)
