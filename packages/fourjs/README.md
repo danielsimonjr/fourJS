@@ -138,6 +138,11 @@ glTF node `extras` are available at `node.metadata["gltfExtras"]` on each
 instantiated node. Edit this value or set it on a native node to include
 application-defined JSON in a GLB export. Each instance owns its metadata.
 
+`instantiateVox(asset)` reconstructs the selected MagicaVoxel scene with named
+groups, local transforms and shared, palette-colored native meshes. The
+returned instance owns its geometry and materials. Call `dispose()` to detach
+the scene and release its resources.
+
 `instantiateAmf(asset)` creates a named group for each print object and a
 shaded mesh for each volume. It computes missing vertex normals and preserves
 per-corner color and opacity. Call the returned instance's `dispose()` to detach

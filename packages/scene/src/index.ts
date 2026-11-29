@@ -100,6 +100,7 @@ export type {
 } from "./node.js";
 export { Node, restoreNodeId } from "./node.js";
 export { PoseTarget } from "./pose-target.js";
+export { SkeletonRetarget, type RetargetOptions } from "./retarget.js";
 export {
   captureSkeletonBindPose,
   restoreSkeletonBindPose,
