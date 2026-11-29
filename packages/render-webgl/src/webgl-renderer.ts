@@ -411,9 +411,6 @@ let nodeViewStamp = 0;
  */
 const nodeTextureScratch: GlTexture[] = [];
 
-/** Scratch for a §70 graph effect's scalar uniform values. */
-const effectUniformScratch = new Float32Array(1);
-
 /**
  * §57's material as this backend reads it, derived from the render item union
  * rather than imported.
@@ -4645,6 +4642,8 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
       let handle: GlTexture | null = null;
       if (name === "source") {
         handle = sourceRecord.texture;
+      } else if (effect.sourceDepth && name === "sourceDepth") {
+        handle = sourceRecord.depthTexture;
       } else {
         const input = effect.textures?.[name];
         if (
@@ -4681,21 +4680,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
       applyDepthColorState(gl, state, false, true, true);
 
       program.use();
-      const uniforms = effect.uniforms;
-      if (uniforms !== undefined) {
-        // Sorted so the upload order is a function of the pass, not of a
-        // record's key order (§33). Setup-scale work: an effect pass draws
-        // once, not once per item.
-        for (const name of Object.keys(uniforms).sort()) {
-          const value = uniforms[name];
-          if (typeof value === "number") {
-            effectUniformScratch[0] = value;
-            program.setUniform(name, effectUniformScratch);
-          } else {
-            program.setUniform(name, value);
-          }
-        }
-      }
+      program.setScreenUniforms(effect.uniforms);
       program.setTime(this.renderTime);
       for (let unit = 0; unit < samplers.length; unit += 1) {
         // A "screen" program's units start at 0 (`unitBase`); the fixed

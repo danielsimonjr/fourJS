@@ -63,6 +63,7 @@ import {
   SHADER_LIGHT_ARRAY_TYPES,
   SHADER_LIGHT_SLOTS,
   type SceneLights,
+  type GraphEffect,
   type ShaderLightMember,
   createShaderSourceMap,
   type ShaderSourceMap,
@@ -92,6 +93,8 @@ import {
 } from "./node-pipeline-registry.js";
 
 import { GlNodeUniformBlock } from "./gl-node-uniform-block.js";
+
+const effectUniformScratch = new Float32Array(1);
 
 /** What the emitter hands the program class — source plus binding metadata. */
 export interface EmittedNodeShader {
@@ -783,6 +786,23 @@ export class GlNodeProgram implements NodeMaterialProgram, Disposable {
     }
   }
 
+  /** Uploads all scalar and vector inputs of a screen pass. */
+  setScreenUniforms(uniforms: GraphEffect["uniforms"]): void {
+    if (uniforms !== undefined) {
+      // Sorted so the upload order is a function of the pass, not of a
+      // record's key order (§33). Setup-scale work: an effect pass draws
+      // once, not once per item.
+      for (const name of Object.keys(uniforms).sort()) {
+        const value = uniforms[name];
+        if (typeof value === "number") {
+          effectUniformScratch[0] = value;
+          this.setUniform(name, effectUniformScratch);
+        } else {
+          this.setUniform(name, value);
+        }
+      }
+    }
+  }
   setUniform(name: string, value: ArrayLike<number>): void {
     if (this.#block !== null) {
       if (this.#block.set(name, value)) this.#block.upload();

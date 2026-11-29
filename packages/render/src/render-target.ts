@@ -86,14 +86,8 @@
  * - ~~**Depth textures**~~ — **landed 2026-08-09 with §69's shadow maps
  *   (R-18)**: {@link RenderTargetOptions.depthTexture} swaps the depth
  *   renderbuffer for a `DEPTH_COMPONENT24` *texture*, which is what a shadow
- *   comparison samples. What is still staged is the *material* half — a depth
- *   attachment is not offered as a {@link RenderTargetTexture}, so it cannot
- *   yet be assigned to a `map` slot. That needs an attachment discriminant on
- *   the texture contract (a backend resolving one has to bind the depth
- *   attachment, not the colour one) and a sampler policy of its own: a depth
- *   texture is not filterable, so the `LINEAR` state every material texture
- *   gets would make it incomplete. Both arrive with the packet that wants a
- *   depth buffer on screen — a debug view, §70's depth-of-field.
+ *   comparison samples. Screen shader graphs can bind the attachment through
+ *   `sourceDepth` for nearest-sampled depth, including camera depth of field.
  * - ~~**`readPixels`**~~ — **landed 2026-08-29** (§61, §92): `Rectangle2`
  *   arrived in `@fourjs/math` (RFC 0005's recorded prerequisite) and
  *   `Renderer.readPixels?(target, region?)` left `renderer.ts`'s typed TODO

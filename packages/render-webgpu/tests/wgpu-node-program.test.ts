@@ -1129,6 +1129,27 @@ describe("WgpuNodePipelineStore — §70 graph effects", () => {
     return { ...harness, source, view: () => ({ swap: true }) };
   }
 
+  it("uses a depth layout for sourceDepth and skips missing attachments", () => {
+    const { store, gpu, source, view } = effectHarness();
+    const depth = new RenderTarget({ width: 8, height: 8, depthTexture: true });
+    const graph: ShaderGraph = {
+      domain: "screen",
+      nodes: [
+        { kind: "attribute", name: "uv" },
+        { kind: "texture", name: "sourceDepth", uv: 0 },
+      ],
+      color: 1,
+    };
+    const effect = { kind: "graph" as const, graph, sourceDepth: true };
+    store.renderGraphEffect(effect, source, null, "bgra8unorm", view, 0, null);
+    expect(gpu.countOf("pass.draw")).toBe(0);
+    store.renderGraphEffect(effect, depth, null, "bgra8unorm", view, 0, null);
+    expect(gpu.countOf("pass.draw")).toBe(1);
+    expect(emitShaderGraphWgsl(graph, [], true).code).toContain(
+      "texture_depth_2d",
+    );
+    expect(emitShaderGraphWgsl(graph).code).toContain("texture_2d<f32>");
+  });
   it("draws a graph effect: pipeline, source group, sorted uniforms, time", () => {
     const { gpu, store, source, view } = effectHarness();
     const statistics = createRenderStatistics();

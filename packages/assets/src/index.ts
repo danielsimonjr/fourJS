@@ -283,3 +283,5 @@ export {
   type TdsMap,
   type TdsMaterial,
 } from "./tds.js";
+
+export { createGcodeLoader, type GcodeAsset } from "./gcode.js";
