@@ -1249,6 +1249,33 @@ describe("registerRenderSerializers — the drawing tier survives §79 (A-16)", 
     return scene;
   }
 
+  it("restores active and disabled camera tiles through JSON", () => {
+    const scene = new Scene();
+    const first = new PerspectiveCamera();
+    const second = new OrthographicCamera();
+    first.setViewOffset(300, 200, 0, 25, 100, 100);
+    second.setViewOffset(800, 400, 50, 20, 400, 300);
+    second.clearViewOffset();
+    scene.add(first, second);
+    const io = registerSceneNodeTypes({ geometries, materials });
+    const restored = instantiateScene(
+      decodeSceneDocument(
+        encodeSceneDocument(serializeScene(scene, io.components, io.write)),
+      ),
+      io.components,
+      io.read,
+    );
+    const [a, b] = restored.children as [PerspectiveCamera, OrthographicCamera];
+    expect(a.view).toEqual(first.view);
+    expect(a.projectionMatrix.elements).toEqual(
+      first.projectionMatrix.elements,
+    );
+    expect(b.view).toEqual(second.view);
+    expect(b.projectionMatrix.elements).toEqual(
+      second.projectionMatrix.elements,
+    );
+  });
+
   it("round-trips classes, parameters, and shared resource identity through text", () => {
     const io = registerSceneNodeTypes({ geometries, materials });
     const scene = buildDrawnScene();
@@ -1665,9 +1692,15 @@ describe("registerRenderSerializers — defensive reads", () => {
   it("keeps every camera default a payload cannot supply", () => {
     const camera = io.read.nodeFactory({
       type: PERSPECTIVE_CAMERA_NODE_TYPE,
-      data: { fieldOfView: Number.NaN, aspect: "wide", near: Infinity },
+      data: {
+        fieldOfView: Number.NaN,
+        aspect: "wide",
+        near: Infinity,
+        view: { enabled: true, fullWidth: 0 },
+      },
     }) as PerspectiveCamera;
 
+    expect(camera.view).toBeNull();
     expect(camera.fieldOfView).toBeCloseTo(Math.PI / 3, 12);
     expect([camera.aspect, camera.near, camera.far]).toEqual([1, 0.1, 1000]);
 

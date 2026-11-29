@@ -1908,8 +1908,8 @@ export class Application extends EventEmitter<ApplicationEventMap> {
    *    resolution` device pixels and re-resolves every normalized viewport
    *    rectangle (§61);
    * 3. every **full-surface** viewport whose camera is a
-   *    {@link PerspectiveCamera} with automatic aspect follows `width / height` and
-   *    its projection rebuilt; every full-surface viewport whose camera
+   *    {@link PerspectiveCamera} rebuilds its projection. Untiled cameras with
+   *    automatic aspect follow `width / height`. Every full-surface viewport whose camera
    *    instead accepts a surface size — §47's `ScreenCamera`, or any camera
    *    implementing `SurfaceSizedCamera` — is handed `(width, height,
    *    resolution)` and rebuilt too (R-37, 2026-08-21). That is how a
@@ -1996,7 +1996,7 @@ export class Application extends EventEmitter<ApplicationEventMap> {
       }
       const camera = view.camera;
       if (camera instanceof PerspectiveCamera) {
-        if (camera.autoAspect) camera.aspect = aspect;
+        if (camera.autoAspect && !camera.view?.enabled) camera.aspect = aspect;
         camera.updateProjectionMatrix(this.#depthRange);
       } else if (acceptsSurfaceSize(camera)) {
         camera.setSurfaceSize(width, height, this.#resolution);
