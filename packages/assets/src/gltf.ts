@@ -24,8 +24,8 @@
  *   with no transport at all still refuses loudly: presence is still the
  *   capability, the loader just looks for one before giving up.
  * - **Geometry**: every attribute the engine's geometry layer has — positions,
- *   normals, uvs, colors, joints, weights, and up to four morph targets (`targets[0]`
- *   `POSITION`/`NORMAL` stored as absolute `positions1`/`normals1`, further
+ *   normals, tangents, uvs, colors, joints, weights, and up to four morph targets (`targets[0]`
+ *   stores absolute `positions1`, `normals1`, and `tangents1`, further
  *   targets as absolute `extraMorphTargets`) — plus
  *   indices, `points`, `lines`, and `triangles` modes, interleaved, strided and sparse accessors.
  * - **Materials**: §59's metallic-roughness tier — base colour factor and
@@ -169,6 +169,7 @@ const IRIDESCENCE_EXTENSION = "KHR_materials_iridescence";
 const SHEEN_EXTENSION = "KHR_materials_sheen";
 const SPECULAR_EXTENSION = "KHR_materials_specular";
 const UNLIT_EXTENSION = "KHR_materials_unlit";
+const DISPERSION_EXTENSION = "KHR_materials_dispersion";
 const VOLUME_EXTENSION = "KHR_materials_volume";
 const TRANSMISSION_EXTENSION = "KHR_materials_transmission";
 const CLEARCOAT_EXTENSION = "KHR_materials_clearcoat";
@@ -383,6 +384,8 @@ export interface GltfMaterialRecord {
   readonly attenuationDistance?: number;
   readonly attenuationColor?: readonly [number, number, number];
   readonly thicknessTexture?: number | null;
+  /** Nonnegative KHR_materials_dispersion coefficient. */
+  readonly dispersion?: number;
   readonly transmission?: number;
   readonly transmissionTexture?: number | null;
   readonly clearcoatTexture?: number | null;
@@ -2129,6 +2132,7 @@ async function parseGltf(
           entry === SHEEN_EXTENSION ||
           entry === SPECULAR_EXTENSION ||
           entry === UNLIT_EXTENSION ||
+          entry === DISPERSION_EXTENSION ||
           entry === VOLUME_EXTENSION ||
           entry === TRANSMISSION_EXTENSION ||
           entry === CLEARCOAT_EXTENSION ||
@@ -2176,6 +2180,7 @@ async function parseGltf(
         name !== SHEEN_EXTENSION &&
         name !== SPECULAR_EXTENSION &&
         name !== UNLIT_EXTENSION &&
+        name !== DISPERSION_EXTENSION &&
         name !== VOLUME_EXTENSION &&
         name !== TRANSMISSION_EXTENSION &&
         name !== CLEARCOAT_EXTENSION &&
@@ -2634,6 +2639,7 @@ async function parseGltf(
     let attenuationDistance: number | undefined;
     let attenuationColor: readonly [number, number, number] | undefined;
     let thicknessTexture: number | null = null;
+    let dispersion: number | undefined;
     let transmission: number | undefined;
     let transmissionTexture: number | null = null;
     let clearcoat: number | undefined, clearcoatRoughness: number | undefined;
@@ -2810,6 +2816,12 @@ async function parseGltf(
           where + ".extensions." + UNLIT_EXTENSION,
         );
         unlit = true;
+      }
+      if (extensions[DISPERSION_EXTENSION] !== undefined) {
+        const at = where + ".extensions." + DISPERSION_EXTENSION;
+        const ext = asObject(extensions[DISPERSION_EXTENSION], url, at);
+        dispersion = optionalNumber(ext, "dispersion", 0, url, at);
+        if (dispersion < 0) refuse(url, at, "Dispersion must be nonnegative.");
       }
       if (extensions[VOLUME_EXTENSION] !== undefined) {
         const at = where + ".extensions." + VOLUME_EXTENSION;
@@ -3042,6 +3054,7 @@ async function parseGltf(
               sheenRoughnessTexture,
             ),
           }),
+      ...(dispersion === undefined ? {} : { dispersion }),
       ...(thickness === undefined
         ? {}
         : {

@@ -132,3 +132,17 @@ it("rejects tangent-only morphs without a rest frame and counts each independent
   expect(morph.update(Float32Array.of(1)).tangents).toBeUndefined();
   morph.dispose();
 });
+
+it("combines matching tangent layouts and rejects mixed layouts", () => {
+  const a = new BufferGeometry({
+    mode: "points",
+    positions: new Float32Array(3),
+    tangents: new Float32Array([1, 0, 0, 1]),
+  });
+  const b = a.clone();
+  b.tangents![3] = -1;
+  const result = mergeGeometries([a, b]);
+  expect(result.tangents).toEqual(new Float32Array([1, 0, 0, 1, 1, 0, 0, -1]));
+  b.tangents = undefined;
+  expect(() => mergeGeometries([a, b])).toThrow(/matching vertex attributes/);
+});

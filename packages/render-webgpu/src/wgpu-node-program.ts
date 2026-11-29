@@ -331,6 +331,7 @@ interface EmissionContext {
   readonly uniformSlots: Readonly<Record<string, number>>;
   /** The graph's domain — screen samples flip, surface samples do not. */
   readonly domain: ShaderDomain;
+  readonly depthInput?: boolean;
   readonly authoredTextures?: readonly string[];
   /** The expression §9 render time reads back from. */
   readonly timeExpression: string;
@@ -436,6 +437,10 @@ function nodeExpression(
         !context.authoredTextures?.includes(node.name)
           ? `vec2<f32>(${uv}.x, 1.0 - ${uv}.y)`
           : uv;
+      if (context.depthInput && node.name === "sourceDepth") {
+        const dims = "vec2<i32>(textureDimensions(t_sourceDepth))";
+        return `vec4<f32>(textureLoad(t_sourceDepth,clamp(vec2<i32>(${coordinate}*vec2<f32>(${dims})),vec2<i32>(0),${dims}-vec2<i32>(1)),0))`;
+      }
       return `textureSample(t_${node.name}, s_${node.name}, ${coordinate})`;
     }
     case "time":
@@ -555,13 +560,14 @@ function assignUniformSlots(uniforms: readonly ShaderUniformReflection[]): {
 function emitTextureDeclarations(
   textures: readonly string[],
   group: number,
+  depthInput = false,
 ): string {
   let out = "";
   for (let index = 0; index < textures.length; index += 1) {
     const name = textures[index];
     out +=
       `@group(${String(group)}) @binding(${String(index * 2)}) ` +
-      `var t_${name} : texture_2d<f32>;\n` +
+      `var t_${name} : ${depthInput && name === "sourceDepth" ? "texture_depth_2d" : "texture_2d<f32>"};\n` +
       `@group(${String(group)}) @binding(${String(index * 2 + 1)}) ` +
       `var s_${name} : sampler;\n`;
   }
@@ -596,6 +602,7 @@ function emitStorageDeclarations(
 export function emitShaderGraphWgsl(
   graph: ShaderGraph,
   authoredTextures?: readonly string[],
+  depthInput = false,
 ): EmittedWgslNodeShader {
   const analysis: ShaderGraphAnalysis = analyzeShaderGraph(graph);
   const usesTime = graph.nodes.some(
@@ -615,6 +622,7 @@ export function emitShaderGraphWgsl(
       slots,
       total,
       authoredTextures,
+      depthInput,
     );
   }
 
@@ -740,6 +748,7 @@ function emitScreen(
   slots: Record<string, number>,
   total: number,
   authoredTextures?: readonly string[],
+  depthInput = false,
 ): EmittedWgslNodeShader {
   const hasBlock = usesTime || total > 0;
   const blockBytes = hasBlock ? NODE_SCREEN_BLOCK_BASE_BYTES + total * 16 : 0;
@@ -750,6 +759,7 @@ function emitScreen(
     uniformSlots: slots,
     domain: "screen",
     authoredTextures,
+    depthInput,
     timeExpression: "node.params.x",
     defines: graph.defines,
   };
@@ -757,7 +767,11 @@ function emitScreen(
 
   let code = "";
   if (textures.length > 0) {
-    code += emitTextureDeclarations(textures, NODE_SCREEN_TEXTURE_GROUP);
+    code += emitTextureDeclarations(
+      textures,
+      NODE_SCREEN_TEXTURE_GROUP,
+      depthInput,
+    );
     code += "\n";
   }
   if (hasBlock) {
@@ -928,7 +942,7 @@ export class WgpuNodePipelineStore
   readonly #blockLayouts = new Map<string, GpuBindGroupLayout>();
 
   /** Texture-group layouts by pair count. */
-  readonly #textureLayouts = new Map<number, GpuBindGroupLayout>();
+  readonly #textureLayouts = new Map<string, GpuBindGroupLayout>();
 
   /** Storage-group layouts by buffer count (§82). */
   readonly #storageLayouts = new Map<number, GpuBindGroupLayout>();
@@ -1234,7 +1248,7 @@ export class WgpuNodePipelineStore
       Object.keys(inputs)
         .filter((name) => !isRenderTargetTexture(inputs[name]))
         .sort();
-    const record = this.#acquire(effect.graph, authored);
+    const record = this.#acquire(effect.graph, authored, effect.sourceDepth);
     // A latched graph, or a `"surface"` graph reaching `renderEffect` past
     // `validateEffectRenderPass` (a hand-built pass): skipped, the module
     // header's divergence 2.
@@ -1347,6 +1361,7 @@ export class WgpuNodePipelineStore
   #acquire(
     graph: ShaderGraph,
     authored?: readonly string[],
+    depthInput = false,
   ): NodeProgramRecord | null {
     if (this.#disposed) {
       // A reentrant teardown inside an earlier item's `graph` accessor (the
@@ -1355,8 +1370,8 @@ export class WgpuNodePipelineStore
       return null;
     }
     let cache = this.#byGraph;
-    if (authored?.length) {
-      const key = authored.join(",");
+    if (authored?.length || depthInput) {
+      const key = (depthInput ? ":" : "") + (authored?.join(",") ?? "");
       cache = this.#screenLayouts.get(key) ?? new WeakMap();
       this.#screenLayouts.set(key, cache);
     }
@@ -1366,7 +1381,7 @@ export class WgpuNodePipelineStore
     }
     let emitted: EmittedWgslNodeShader;
     try {
-      emitted = emitShaderGraphWgsl(graph, authored);
+      emitted = emitShaderGraphWgsl(graph, authored, depthInput);
     } catch (error: unknown) {
       cache.set(graph, null);
       if (DEV) {
@@ -1384,14 +1399,17 @@ export class WgpuNodePipelineStore
       cache.set(graph, existing);
       return existing;
     }
-    const record = this.#createRecord(emitted);
+    const record = this.#createRecord(emitted, depthInput);
     this.#bySource.set(emitted.code, record);
     cache.set(graph, record);
     return record;
   }
 
   /** Builds one program record: module, layouts, empty pipeline map. */
-  #createRecord(emitted: EmittedWgslNodeShader): NodeProgramRecord {
+  #createRecord(
+    emitted: EmittedWgslNodeShader,
+    depthInput = false,
+  ): NodeProgramRecord {
     // The backend decorates runtime material programs; the standalone graph
     // compiler and its source maps retain their authored layout.
     if (emitted.domain === "surface") {
@@ -1426,7 +1444,12 @@ export class WgpuNodePipelineStore
       }
     } else {
       if (emitted.textureGroup !== null) {
-        groups.push(this.#textureLayout(emitted.textures.length));
+        groups.push(
+          this.#textureLayout(
+            emitted.textures.length,
+            depthInput ? emitted.textures.indexOf("sourceDepth") : -1,
+          ),
+        );
       }
       if (emitted.blockBytes > 0) {
         groups.push(this.#blockLayout(emitted.blockBytes, false));
@@ -1581,8 +1604,9 @@ export class WgpuNodePipelineStore
   }
 
   /** The texture-group layout for one pair count — pairs at (2i, 2i + 1). */
-  #textureLayout(count: number): GpuBindGroupLayout {
-    const existing = this.#textureLayouts.get(count);
+  #textureLayout(count: number, depthIndex = -1): GpuBindGroupLayout {
+    const key = count + ":" + depthIndex;
+    const existing = this.#textureLayouts.get(key);
     if (existing !== undefined) {
       return existing;
     }
@@ -1592,7 +1616,10 @@ export class WgpuNodePipelineStore
         {
           binding: index * 2,
           visibility: GPU_SHADER_STAGE.FRAGMENT,
-          texture: { sampleType: "float", viewDimension: "2d" },
+          texture: {
+            sampleType: index === depthIndex ? "depth" : "float",
+            viewDimension: "2d",
+          },
         },
         {
           binding: index * 2 + 1,
@@ -1605,7 +1632,7 @@ export class WgpuNodePipelineStore
       label: `fourJS:node-textures:${String(count)}`,
       entries,
     });
-    this.#textureLayouts.set(count, layout);
+    this.#textureLayouts.set(key, layout);
     return layout;
   }
 
@@ -1862,14 +1889,14 @@ export class WgpuNodePipelineStore
   }
 
   /** Returns (building on change) `owner`'s group over the scratch pairs. */
-  #textureGroup(owner: object, count: number): GpuBindGroup {
+  #textureGroup(owner: object, count: number, depthIndex = -1): GpuBindGroup {
     const cached = this.#textureGroups.get(owner);
     if (cached !== undefined && this.#texturesUnchanged(cached, count)) {
       return cached.group;
     }
     const group = this.#host.device.createBindGroup({
       label: "fourJS:node-textures",
-      layout: this.#textureLayout(count),
+      layout: this.#textureLayout(count, depthIndex),
       entries: this.#textureBindGroupEntries(count),
     });
     this.#textureGroups.set(owner, {
@@ -1895,8 +1922,11 @@ export class WgpuNodePipelineStore
     const names = record.emitted.textures;
     for (let index = 0; index < names.length; index += 1) {
       const name = names[index];
-      if (name === "source") {
-        const view = renderTargets.sampleView(source);
+      if (name === "source" || (name === "sourceDepth" && effect.sourceDepth)) {
+        const view =
+          name === "source"
+            ? renderTargets.sampleView(source)
+            : source.depthTexture && renderTargets.acquire(source)?.depthView;
         if (!view) return null;
         pairScratch[index * 2] = view;
         pairScratch[index * 2 + 1] = renderTargets.sampleSampler();
@@ -1910,7 +1940,11 @@ export class WgpuNodePipelineStore
           return null;
       }
     }
-    return this.#textureGroup(effect, names.length);
+    return this.#textureGroup(
+      effect,
+      names.length,
+      effect.sourceDepth ? names.indexOf("sourceDepth") : -1,
+    );
   }
 
   /**

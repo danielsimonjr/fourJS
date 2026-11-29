@@ -1,3 +1,4 @@
+import { createDepthArrayProbe } from "./webxr-depth-texture.js";
 import {
   startWebXRPresentation,
   type WebXRFrame,
@@ -54,7 +55,12 @@ export async function probeXrFramebuffer(): Promise<number[][]> {
   green.transform.position.x = 2;
   scene.add(red, green);
   let scheduled: ((t: number, frame: WebXRFrame) => void) | undefined;
+  const depthProbe = createDepthArrayProbe(gl);
+  const depthPixels: number[][] = [];
   const session: WebXRSession = {
+    enabledFeatures: ["depth-sensing"],
+    depthUsage: "gpu-optimized",
+    depthDataFormat: "unsigned-short",
     renderState: { depthNear: 0.1, depthFar: 20 },
     requestReferenceSpace: () => Promise.resolve({}),
     updateRenderState() {},
@@ -73,6 +79,24 @@ export async function probeXrFramebuffer(): Promise<number[][]> {
     session,
     scene,
     renderer,
+    depthBinding: {
+      getDepthInformation(view) {
+        return {
+          width: 1,
+          height: 1,
+          texture: depthProbe.texture,
+          textureType: "texture-array",
+          imageIndex: view.eye === "left" ? 0 : 1,
+          rawValueToMeters: 0.001,
+          normDepthBufferFromNormView: {
+            matrix: new Float32Array(new Matrix4().elements),
+          },
+        };
+      },
+    },
+    onFrame(_time, _frame, views) {
+      for (const view of views) depthPixels.push(depthProbe.read(view.depth));
+    },
     createLayer: () => ({
       framebuffer,
       framebufferWidth: 32,
@@ -102,10 +126,11 @@ export async function probeXrFramebuffer(): Promise<number[][]> {
     }
     const canvasPixel = sample(8);
     gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
-    return [sample(8), sample(24), canvasPixel];
+    return [sample(8), sample(24), canvasPixel, ...depthPixels];
   } finally {
     await p.end();
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    depthProbe.dispose();
     gl.deleteFramebuffer(framebuffer);
     gl.deleteTexture(texture);
     renderer.dispose();

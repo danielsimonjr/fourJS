@@ -498,6 +498,7 @@ export function instantiateGltf(asset: GltfAsset): GltfInstance {
           record.sheenRoughnessTexture == null
             ? null
             : resources.textures[record.sheenRoughnessTexture],
+        dispersion: record.dispersion,
         thickness: record.thickness,
         attenuationColor: record.attenuationColor,
         attenuationDistance: record.attenuationDistance,

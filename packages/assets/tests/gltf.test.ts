@@ -713,6 +713,18 @@ describe("document shell", () => {
     ])
       await expectRefusal(load(scene(ext)), /Sheen factors/);
   });
+  it("loads required dispersion with a zero default and a nonnegative domain", async () => {
+    const scene = (ext: Record<string, unknown>) =>
+      corrupt(triangleDocument(), (c) => {
+        c.extensionsUsed = c.extensionsRequired = ["KHR_materials_dispersion"];
+        c.materials = [{ extensions: { KHR_materials_dispersion: ext } }];
+      });
+    expect((await load(scene({}))).materials[0].dispersion).toBe(0);
+    expect((await load(scene({ dispersion: 2 }))).materials[0].dispersion).toBe(
+      2,
+    );
+    await expectRefusal(load(scene({ dispersion: -1 })), /Dispersion/);
+  });
   it("loads required optical volumes and rejects invalid optical domains", async () => {
     const scene = (volume: Record<string, unknown>) =>
       corrupt(triangleDocument(), (c) => {

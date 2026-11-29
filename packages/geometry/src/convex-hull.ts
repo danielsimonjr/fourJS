@@ -235,9 +235,9 @@ export class ConvexHull {
 
 /** Builds a flat-shaded native triangle mesh from a point cloud or an existing hull. */
 export function convexGeometry(
-  source: readonly Point3D[] | ConvexHull,
+  source: readonly Point3D[] | Pick<ConvexHull, "faces">,
 ): BufferGeometry {
-  const hull = source instanceof ConvexHull ? source : new ConvexHull(source);
+  const hull = "faces" in source ? source : new ConvexHull(source);
   const positions = new Float32Array(hull.faces.length * 9);
   const normals = new Float32Array(positions.length);
   let i = 0;

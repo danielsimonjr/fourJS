@@ -4931,6 +4931,7 @@ describe("WebgpuRenderer standard surface maps (WP-W4.2)", () => {
     const material = Object.assign(new TestStandardMaterial(), {
       transmission: 1,
       thickness: 0.825,
+      dispersion: 1.625,
       attenuationColor: [0.25, 0.514, 1],
       attenuationDistance: 2,
       thicknessMap: new TestTexture(),
@@ -4944,6 +4945,7 @@ describe("WebgpuRenderer standard surface maps (WP-W4.2)", () => {
     material.textureTransformRows[107] = 1;
     draw(material, geometry);
     expect(drawUniformUpload(harness.gpu)).toContain(Math.fround(0.514));
+    expect(drawUniformUpload(harness.gpu)).toContain(1.625);
     expect(
       moduleLabels(harness.gpu).some((label) => label.includes("|uv1")),
     ).toBe(true);

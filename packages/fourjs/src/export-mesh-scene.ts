@@ -145,6 +145,7 @@ function readSurface(
     iridescenceThicknessRange: standard?.iridescenceThicknessRange,
     sheenColor: standard?.sheenColor,
     sheenRoughness: standard?.sheenRoughness,
+    dispersion: standard?.dispersion,
     thickness: standard?.thickness,
     attenuationColor: standard?.attenuationColor,
     attenuationDistance: standard?.attenuationDistance,
