@@ -28,6 +28,21 @@ await presentation.end();
 
 The controller requests local reference space by default. Supply `referenceSpace` for an offset space or `referenceSpaceType` for another supported tracking space. A synchronous `onFrame(time, frame, views)` callback can advance simulation once per tracked frame before the controller draws the scene. `presentation.views` holds native viewports and cameras for that frame. The XR render loop ends when the device ends the session or the application calls `end()`.
 
+### XR controllers and picking
+
+`presentation.controllers` maps each current XR input source to a stable
+`WebXRController`. In `onInput`, attach a controller's `targetRay` and `grip`
+groups to your scene on `"connected"`. The groups receive poses relative to
+the presentation's reference space. An unparented group is in world space.
+A missing pose hides only its corresponding group. Removed sources release
+their groups from the scene and emit `"disconnected"`, including at session end.
+
+Selection and squeeze events use the event frame's poses. For example,
+`if (event.type === "select") { const hit = event.controller.pick(pickables)[0]; }`
+returns the closest native CPU hit along the controller's forward axis.
+Simulated sessions verify tracking, input lifecycle and picking. Physical
+headsets and controllers have not been tested.
+
 ## Notes and deviations
 
 - `ApplicationOptions.renderer` takes a `Renderer` **instance**, not §45's string union — string/`"auto"` backend selection is deferred to a §62 registry so this package never imports backends at runtime (recorded spec §45 departure).

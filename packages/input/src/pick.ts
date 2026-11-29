@@ -744,8 +744,29 @@ export function pick(
   out: PickHit[] = [],
   depthRange: DepthRange = DEFAULT_DEPTH_RANGE,
 ): PickHit[] {
-  const pool = poolFor(out);
   createPickRay(camera, ndcX, ndcY, rayOrigin, rayDirection, depthRange);
+  return intersectCandidates(camera, pickables, out);
+}
+
+/** Intersects a node's world-space forward (local −Z) ray using native hit-test modes.
+ * Distances are in world units from the resolved node origin. */
+export function pickFromNode(
+  node: Node,
+  pickables: readonly Pickable[],
+  out: PickHit[] = [],
+): PickHit[] {
+  const world = resolveWorldTransform(node);
+  rayOrigin.setFromMatrixPosition(world);
+  rayDirection.set(0, 0, -1).transformDirection(world).normalize();
+  return intersectCandidates(node, pickables, out);
+}
+
+function intersectCandidates(
+  viewer: Node,
+  pickables: readonly Pickable[],
+  out: PickHit[],
+): PickHit[] {
+  const pool = poolFor(out);
 
   let count = 0;
   // A zero-length (or non-finite) direction means the camera could not produce
@@ -758,7 +779,7 @@ export function pick(
       // reached through a PickProvider — the ray tier stands aside before the
       // box is even tested, so one pointer event cannot resolve the node
       // twice.
-      if (mode === "gpu" || !isLODVisible(pickable.node, camera)) {
+      if (mode === "gpu" || !isLODVisible(pickable.node, viewer)) {
         continue;
       }
       const min = pickable.boundsMin;

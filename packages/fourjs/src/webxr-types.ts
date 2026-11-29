@@ -1,0 +1,79 @@
+/** The structural XRInputSource fields used by native controller tracking. */
+export interface WebXRInputSource {
+  readonly handedness: string;
+  readonly targetRayMode: string;
+  readonly profiles: readonly string[];
+  readonly targetRaySpace: object;
+  readonly gripSpace?: object | null;
+}
+
+/** The pose and projection supplied by the XR runtime for one eye. */
+export interface WebXRView {
+  readonly eye: string;
+  readonly projectionMatrix: Float32Array;
+  readonly transform: WebXRTransform;
+}
+
+/** Rigid pose relative to a WebXR reference space. */
+export interface WebXRTransform {
+  readonly position: {
+    readonly x: number;
+    readonly y: number;
+    readonly z: number;
+  };
+  readonly orientation: {
+    readonly x: number;
+    readonly y: number;
+    readonly z: number;
+    readonly w: number;
+  };
+}
+
+/** The subset of XRFrame consumed by the stereo rendering loop. */
+export interface WebXRFrame {
+  getPose?(
+    space: object,
+    referenceSpace: object,
+  ): { readonly transform: WebXRTransform } | null;
+  getViewerPose(
+    referenceSpace: object,
+  ): { readonly views: readonly WebXRView[] } | null | undefined;
+}
+
+/** The compositor's conventional WebGL base layer. */
+export interface WebXRLayer {
+  readonly framebuffer: object | null;
+  readonly framebufferWidth: number;
+  readonly framebufferHeight: number;
+  getViewport(view: WebXRView):
+    | {
+        readonly x: number;
+        readonly y: number;
+        readonly width: number;
+        readonly height: number;
+      }
+    | null
+    | undefined;
+}
+
+/** The session operations used for WebGL base-layer presentation. */
+export interface WebXRSession<Layer extends WebXRLayer = WebXRLayer> {
+  readonly inputSources?: ArrayLike<WebXRInputSource>;
+  readonly renderState: {
+    readonly depthNear: number;
+    readonly depthFar: number;
+  };
+  requestReferenceSpace(
+    type: "viewer" | "local" | "local-floor" | "bounded-floor" | "unbounded",
+  ): Promise<object>;
+  updateRenderState(state: {
+    baseLayer?: Layer | undefined;
+  }): void | Promise<void>;
+  requestAnimationFrame(
+    callback: (time: number, frame: WebXRFrame) => void,
+  ): number;
+  cancelAnimationFrame(handle: number): void;
+  addEventListener(type: "end", listener: () => void): void;
+  removeEventListener(type: "end", listener: () => void): void;
+  end(): Promise<void>;
+}
