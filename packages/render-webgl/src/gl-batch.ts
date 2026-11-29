@@ -1,3 +1,4 @@
+import { aliasFogContext } from "./gl-program.js";
 /**
  * §65 batching for the WebGL 2 backend — the GPU half of `@fourjs/render`'s
  * {@link RenderBatcher} (R-9, 2026-08-09).
@@ -285,23 +286,26 @@ export function createInstanceGl(gl: WebglContext): WebglContext {
       }
     },
   };
-  return new Proxy(gl, {
-    get(target, property) {
-      const cached = cache.get(property);
-      if (cached !== undefined) return cached;
-      const override = overrides[property as string];
-      let value: unknown = (
-        target as unknown as Record<string | symbol, unknown>
-      )[property];
-      if (override !== undefined) {
-        value = override;
-      } else if (typeof value === "function") {
-        value = (value as (...a: unknown[]) => unknown).bind(target);
-      }
-      cache.set(property, value);
-      return value;
-    },
-  });
+  return aliasFogContext(
+    new Proxy(gl, {
+      get(target, property) {
+        const cached = cache.get(property);
+        if (cached !== undefined) return cached;
+        const override = overrides[property as string];
+        let value: unknown = (
+          target as unknown as Record<string | symbol, unknown>
+        )[property];
+        if (override !== undefined) {
+          value = override;
+        } else if (typeof value === "function") {
+          value = (value as (...a: unknown[]) => unknown).bind(target);
+        }
+        cache.set(property, value);
+        return value;
+      },
+    }),
+    gl,
+  );
 }
 
 /**
