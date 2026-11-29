@@ -856,7 +856,7 @@ export interface Renderer extends Disposable {
    *
    * The contract every backend that declares it owes:
    *
-   * - **The result is `width × height × 4` bytes** (the region's, when given;
+   * - **The result is `width × height × 4` components** (the region's, when given;
    *   the target's otherwise) of tightly packed, straight-alpha components — no
    *   row padding, regardless of the backend's own alignment rules.
    * - **Rows run bottom-to-top**: row 0 of the result is the bottom row of

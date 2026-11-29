@@ -39,7 +39,7 @@ describe("GPU raster snapshots", () => {
     expect(t.byteLength).toBe(8);
     const s = new GpuReadbackSource(t);
     const rgba = new Float32Array([-1, 0.5, 4, 1]);
-    await s.refresh(reader(async () => rgba.buffer));
+    await s.refresh(reader(() => Promise.resolve(rgba.buffer)));
     const bytes = new Uint8Array(4);
     s.readPixels(bytes);
     expect(Array.from(bytes)).toEqual([0, 128, 255, 255]);

@@ -196,8 +196,8 @@
  * 54.31 kB and the minimal 2D example measured 72.61 kB.
  *
  * With transformed alpha masks (#172 and #173), soft-body measured 54.48 kB
- * versus 54.32 kB on the #153 merge tree. The 55.3 kB ceiling includes 1.5%
- * headroom rounded up to 0.1 kB. The other eight examples remain within budget.
+ * versus 54.32 kB on the #153 merge tree. The other eight examples remain
+ * within their previous budgets.
  *
  * **2026-11-29, camera-relative cube backgrounds (#171).** Building main
  * 4d53a00 and the integrated branch with the same frozen Bun toolchain
@@ -208,7 +208,8 @@
  *
  * RGBA16Float target allocation and presentation increase the soft-body
  * production bundle from 54.32 to 54.47 kB gzip on the #153 merge tree.
- * The 55.3 kB budget includes 1.5% headroom rounded up to 0.1 kB.
+ * Integrated with cube backgrounds and transformed alpha masks, it measured
+ * 55.17 kB against the existing 55.7 kB limit. All nine budgets pass.
  */
 
 export const SIZE_BUDGETS_DOC = "tools/size-budgets.mjs";

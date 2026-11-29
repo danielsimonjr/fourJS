@@ -2920,7 +2920,7 @@ export class WebgpuRenderer implements Renderer {
 
   /**
    * Reads back `target`'s colour attachment — or the `region` rectangle of it
-   * — as tightly packed RGBA8 bytes: §61's `readPixels` (WP-R1.6 shipped the
+   * — as tightly packed Uint8 or Float32 RGBA components: §61's `readPixels` (WP-R1.6 shipped the
    * whole-target form; the region form arrived 2026-08-29 with `Rectangle2`
    * in `@fourjs/math`, RFC 0005's named prerequisite, cleared).
    *
