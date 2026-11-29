@@ -15,7 +15,11 @@ export {
 export { Cylindrical } from "./cylindrical.js";
 export { Frustum } from "./frustum.js";
 export { Matrix3 } from "./matrix3.js";
-export { Matrix4 } from "./matrix4.js";
+export {
+  Matrix4,
+  WebGLCoordinateSystem,
+  WebGPUCoordinateSystem,
+} from "./matrix4.js";
 export type { DepthRange } from "./matrix4.js";
 export { Quaternion } from "./quaternion.js";
 export { Rectangle2 } from "./rectangle2.js";
