@@ -71,6 +71,7 @@ import {
   GL,
   JOINTS_ATTRIBUTE_LOCATION,
   NORMAL_ATTRIBUTE_LOCATION,
+  TANGENT_ATTRIBUTE_LOCATION,
   NORMAL1_ATTRIBUTE_LOCATION,
   POSITION_ATTRIBUTE_LOCATION,
   POSITION1_ATTRIBUTE_LOCATION,
@@ -227,7 +228,7 @@ const RING_STREAMS = [
   ["weights", "weightBuffer", WEIGHTS_ATTRIBUTE_LOCATION, 4, GL.FLOAT],
   ["positions1", "position1Buffer", POSITION1_ATTRIBUTE_LOCATION, 3, GL.FLOAT],
   ["normals1", "normal1Buffer", NORMAL1_ATTRIBUTE_LOCATION, 3, GL.FLOAT],
-  ["tangents", "tangentBuffer", 15, 4, GL.FLOAT],
+  ["tangents", "tangentBuffer", TANGENT_ATTRIBUTE_LOCATION, 4, GL.FLOAT],
 ] as const;
 
 /** The `bufferSubData` entry point, optional on structural test contexts. */
@@ -794,7 +795,13 @@ export class GeometryCache {
       geometry.normals1,
       NORMAL1_ATTRIBUTE_LOCATION,
     );
-    this.#writeAttribute(setup, record.tangentBuffer, geometry.tangents, 15, 4);
+    this.#writeAttribute(
+      setup,
+      record.tangentBuffer,
+      geometry.tangents,
+      TANGENT_ATTRIBUTE_LOCATION,
+      4,
+    );
     const extra = geometry.extraMorphTargets;
     if (extra !== undefined) {
       for (let j = 0; j < extra.length; j += 1) {
