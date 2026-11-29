@@ -64,7 +64,7 @@ class PickGeometry {
 
   indices: Uint16Array | undefined;
 
-  mode: "triangles" | "lines" = "triangles";
+  mode: ItemGeometry["mode"] = "triangles";
 
   joints: Uint16Array | undefined;
 
@@ -658,6 +658,39 @@ describe("WebgpuPickingService.update — the id pass", () => {
     };
     service.update(one as unknown as PickRoot, view);
     expect(paletteUploadSizes(gpu)).toEqual([paletteFloats]);
+  });
+
+  it("shares id pipeline layouts while caching each mesh topology and skin variant", () => {
+    const { gpu, service, view } = createRig();
+    const point = triangleGeometry();
+    point.mode = "points";
+    const line = triangleGeometry();
+    line.mode = "lines";
+    const skin = skinnedDrawable();
+    skin.geometry.mode = "points";
+    type PickRoot = Parameters<PickingService["update"]>[0];
+    const root = {
+      visible: true,
+      enabled: true,
+      children: [drawable(point), drawable(line), skin, drawable(point)],
+    };
+    service.update(root as unknown as PickRoot, view);
+    const topologies = gpu.calls
+      .filter((c) => c.name === "device.createRenderPipeline")
+      .map(
+        (c) =>
+          (c.args[0] as { primitive: { topology: string } }).primitive.topology,
+      );
+    expect(topologies.sort()).toEqual([
+      "line-list",
+      "point-list",
+      "point-list",
+      "triangle-list",
+      "triangle-list",
+    ]);
+    expect(meshDrawCount(gpu)).toBe(4);
+    service.update(root as unknown as PickRoot, view);
+    expect(gpu.countOf("device.createRenderPipeline")).toBe(5);
   });
 
   it("latches a skinned-pipeline compile failure and still draws meshes", () => {

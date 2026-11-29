@@ -115,6 +115,7 @@ import type {
 import {
   ALL_LAYERS,
   DEFAULT_LAYER_MASK,
+  isLODGroup,
   assertLayerMask,
   isLayerMask,
   layersMatch,
@@ -276,6 +277,9 @@ export type RenderItemKind =
  * `out` array — see {@link buildRenderList}.
  */
 interface RenderItemBase {
+  /** Distance gates inherited from registered LOD level roots. */
+  lod?: LodRange | null;
+
   /**
    * World transform of the drawn node.
    *
@@ -926,6 +930,7 @@ interface ListPool {
    * planes.
    */
   readonly clips: ClipPlaneAllocator;
+  readonly lod: WeakMap<Node, LodRange>;
   /**
    * World matrices for the interpolated builder, index-aligned with `items` and
    * grown only when that builder runs — {@link buildRenderList} never
@@ -947,7 +952,12 @@ const pools = new WeakMap<readonly RenderItem[], ListPool>();
 function poolFor(out: RenderItem[]): ListPool {
   let pool = pools.get(out);
   if (pool === undefined) {
-    pool = { items: [], matrices: [], clips: new ClipPlaneAllocator() };
+    pool = {
+      items: [],
+      matrices: [],
+      lod: new WeakMap(),
+      clips: new ClipPlaneAllocator(),
+    };
     pools.set(out, pool);
   }
   return pool;
@@ -1335,6 +1345,67 @@ function collectSpriteItem(
   return index + 1;
 }
 
+/** A pooled, world-space gate for one level, chained through nested LOD groups. */
+interface LodRange {
+  parent: LodRange | null;
+  min: number;
+  max: number;
+  x: number;
+  y: number;
+  z: number;
+}
+
+/** Snapshots a level's world origin and distance interval at the render pose. */
+function levelRange(
+  node: Node,
+  inherited: LodRange | null,
+  pool: ListPool,
+  poses: PoseBuffer | null,
+  alpha: number,
+): LodRange | null {
+  const group = node.parent;
+  if (!isLODGroup(group)) return inherited;
+  const levels = group.levels;
+  const index = group.levelIndex(node);
+  if (index < 0) return inherited;
+  let range = pool.lod.get(node);
+  if (range === undefined) {
+    range = { parent: null, min: 0, max: Infinity, x: 0, y: 0, z: 0 };
+    pool.lod.set(node, range);
+  }
+  let world = group.transform.worldMatrix;
+  if (poses !== null) {
+    world = paletteWorldScratch;
+    composeRenderPoseMatrix(group, poses, alpha, world);
+  }
+  const e = world.elements;
+  range.x = e[12];
+  range.y = e[13];
+  range.z = e[14];
+  range.min = index === 0 ? 0 : levels[index].distance;
+  range.max = levels[index + 1]?.distance ?? Infinity;
+  range.parent = inherited;
+  return range;
+}
+
+/** Includes enclosing LOD constraints when the traversal starts inside a level. */
+function enclosingLevels(
+  node: Node,
+  pool: ListPool,
+  poses: PoseBuffer | null,
+  alpha: number,
+): LodRange | null {
+  const parent = node.parent;
+  if (parent == null) return null;
+  return levelRange(
+    parent,
+    enclosingLevels(parent, pool, poses, alpha),
+    pool,
+    poses,
+    alpha,
+  );
+}
+
 /**
  * Appends render items for `node`'s subtree to `out`, starting at index
  * `count`, and returns the new count. Depth-first in insertion order (§6).
@@ -1375,6 +1446,7 @@ function collect(
   clipBits: number,
   clip: RenderItemClip | null,
   sortTracker: SortTracker,
+  inheritedLod: LodRange | null,
 ): number {
   if (!node.visible || !node.enabled) {
     return count;
@@ -1737,6 +1809,17 @@ function collect(
     }
   }
 
+  const lod = levelRange(node, inheritedLod, pool, poses, alpha);
+  for (let i = count; i < next; i++) {
+    const item = out[i];
+    item.lod = lod;
+    // Shadow atlases are shared by every view. Cast only the closest
+    // representation of each LOD so alternative surfaces do not stack.
+    for (let range = lod; range !== null; range = range.parent) {
+      if (range.min > 0) item.castShadow = false;
+    }
+  }
+
   const children = node.children;
   for (let i = 0; i < children.length; i += 1) {
     next = collect(
@@ -1750,6 +1833,7 @@ function collect(
       childBits,
       childClip,
       sortTracker,
+      lod,
     );
   }
   return next;
@@ -1974,6 +2058,7 @@ export function buildRenderList(
     0,
     null,
     sortTracker,
+    enclosingLevels(root, pool, null, 0),
   );
   out.length = count;
   if (sortTracker.permute && count > 1) {
@@ -2044,6 +2129,7 @@ export function buildInterpolatedRenderList(
     0,
     null,
     sortTracker,
+    enclosingLevels(root, pool, poses, alpha),
   );
   out.length = count;
   if (sortTracker.permute && count > 1) {
