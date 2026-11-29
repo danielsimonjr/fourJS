@@ -66,3 +66,7 @@ Texture sources accept independent `wrapS`, `wrapT` and `wrapR` address modes. E
 Use `setSceneFog(scene, { kind: "linear", near: 10, far: 75, color: [0.4, 0.5, 0.6] })` to blend surface colors smoothly across a camera-depth interval. For exponential-squared haze, use `{ kind: "exp2", density: 0.03, color: [0.4, 0.5, 0.6] }`. Color channels are linear values between zero and one.
 
 Both GPU backends evaluate depth for each viewport camera. Fog blends the shaded RGB before transparency blending, preserving fragment alpha and the sky or clear color behind objects. Pass `null` to clear it.
+
+### Project an environment into diffuse coefficients
+
+`projectCubeToSH(cube)` returns nine world-space RGB radiance coefficients. Pass it the float32 faces returned by `equirectangularToCube` or a CPU-backed native cube texture. Native half-float inputs retain radiance above one, and byte textures use their declared color space. The projection uses the six base-level faces in +X, −X, +Y, −Y, +Z, −Z order and weights texel centers by solid angle. Supply a second argument to reuse an existing spherical harmonics field.
