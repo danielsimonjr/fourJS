@@ -62,6 +62,11 @@ Pass `{ lights: true }` to export directional, point and spot lights through `KH
 
 GLB hierarchy export supports skinned mesh nodes. Each skin retains joint order, inverse bind matrices and the mesh's bind-pose joint and weight streams. Multiple mesh nodes may share one palette.
 
+`computeTangents(geometry)` produces a packed four-component tangent stream
+from triangle positions, normals, and UVs. The fourth component gives the
+bitangent sign for mirrored charts. Indexed meshes share tangent contributions
+across incident faces.
+
 Use `parametricGeometry((u, v, out) => out.set(u, v, u * v), slices, stacks)`
 to build a renderable UV patch. The builder generates positions, surface normals,
 texture coordinates and indexed triangles from the supplied function.
