@@ -163,6 +163,7 @@ import {
 const UV_TRANSFORM_EXTENSION = "KHR_texture_transform";
 const LIGHTS_EXTENSION = "KHR_lights_punctual";
 const UNLIT_EXTENSION = "KHR_materials_unlit";
+const SPECULAR_EXTENSION = "KHR_materials_specular";
 const CLEARCOAT_EXTENSION = "KHR_materials_clearcoat";
 const IOR_EXTENSION = "KHR_materials_ior";
 const EMISSION_EXTENSION = "KHR_materials_emissive_strength";
@@ -301,7 +302,9 @@ export type GltfTextureSlot =
   | "metallicRoughnessTexture"
   | "emissiveTexture"
   | "normalTexture"
-  | "occlusionTexture";
+  | "occlusionTexture"
+  | "specularTexture"
+  | "specularColorTexture";
 
 /**
  * One glTF material at §59's metallic-roughness tier.
@@ -326,6 +329,12 @@ export interface GltfMaterialRecord {
   readonly metalness: number;
   /** Authored dielectric index from KHR_materials_ior. Defaults to 1.5 when absent. */
   readonly ior?: number;
+  /** Weight and linear tint from KHR_materials_specular. */
+  readonly specularIntensity?: number;
+  readonly specularColor?: readonly [number, number, number];
+  /** Dielectric reflection weight uses alpha, and its color texture uses sRGB components. */
+  readonly specularTexture?: number | null;
+  readonly specularColorTexture?: number | null;
   /** Dielectric clearcoat layer and its perceptual roughness. */
   readonly clearcoat?: number;
   readonly clearcoatRoughness?: number;
@@ -2047,6 +2056,7 @@ async function parseGltf(
           entry === UV_TRANSFORM_EXTENSION ||
           entry === LIGHTS_EXTENSION ||
           entry === UNLIT_EXTENSION ||
+          entry === SPECULAR_EXTENSION ||
           entry === CLEARCOAT_EXTENSION ||
           entry === IOR_EXTENSION ||
           entry === EMISSION_EXTENSION ||
@@ -2086,6 +2096,7 @@ async function parseGltf(
       (name) =>
         name !== LIGHTS_EXTENSION &&
         name !== UNLIT_EXTENSION &&
+        name !== SPECULAR_EXTENSION &&
         name !== CLEARCOAT_EXTENSION &&
         name !== IOR_EXTENSION &&
         name !== EMISSION_EXTENSION,
@@ -2498,6 +2509,10 @@ async function parseGltf(
     );
     let unlit = false;
     let ior: number | undefined;
+    let specularIntensity: number | undefined,
+      specularColor: readonly [number, number, number] | undefined;
+    let specularTexture: number | null = null,
+      specularColorTexture: number | null = null;
     let clearcoat: number | undefined, clearcoatRoughness: number | undefined;
     let emissiveStrength = 1;
     if (record["extensions"] !== undefined) {
@@ -2513,6 +2528,49 @@ async function parseGltf(
           where + ".extensions." + UNLIT_EXTENSION,
         );
         unlit = true;
+      }
+      if (extensions[SPECULAR_EXTENSION] !== undefined) {
+        const at = where + ".extensions." + SPECULAR_EXTENSION;
+        const spec = asObject(extensions[SPECULAR_EXTENSION], url, at);
+        specularIntensity = optionalNumber(spec, "specularFactor", 1, url, at);
+        const tint = optionalTuple(
+          spec,
+          "specularColorFactor",
+          3,
+          [1, 1, 1],
+          url,
+          at,
+        );
+        if (
+          specularIntensity < 0 ||
+          specularIntensity > 1 ||
+          tint.some((v) => v < 0)
+        )
+          refuse(
+            url,
+            at,
+            "Specular strength must be in [0,1] and tint must be nonnegative.",
+          );
+        specularColor = [tint[0], tint[1], tint[2]];
+        for (const slot of [
+          "specularTexture",
+          "specularColorTexture",
+        ] as const) {
+          if (spec[slot] === undefined) continue;
+          const index = textureInfo(
+            spec[slot],
+            at + "." + slot,
+            slot,
+            coordinates,
+            transforms,
+          );
+          referenceTexture(
+            index,
+            slot === "specularTexture" ? "linear" : "srgb",
+          );
+          if (slot === "specularTexture") specularTexture = index;
+          else specularColorTexture = index;
+        }
       }
       if (extensions[CLEARCOAT_EXTENSION] !== undefined) {
         const at = where + ".extensions." + CLEARCOAT_EXTENSION;
@@ -2626,6 +2684,17 @@ async function parseGltf(
       metalness,
       roughness,
       ...(ior === undefined ? {} : { ior }),
+      ...(specularIntensity === undefined
+        ? {}
+        : {
+            specularIntensity,
+            specularColor,
+            specularTexture: usable("specularTexture", specularTexture),
+            specularColorTexture: usable(
+              "specularColorTexture",
+              specularColorTexture,
+            ),
+          }),
       ...(clearcoat === undefined ? {} : { clearcoat, clearcoatRoughness }),
       emissive: [
         emissive[0] * emissiveStrength,
@@ -2843,6 +2912,18 @@ async function parseGltf(
         emissiveTexture: drop("emissiveTexture", material.emissiveTexture),
         normalTexture: drop("normalTexture", material.normalTexture),
         occlusionTexture: drop("occlusionTexture", material.occlusionTexture),
+        ...(material.specularIntensity === undefined
+          ? {}
+          : {
+              specularTexture: drop(
+                "specularTexture",
+                material.specularTexture ?? null,
+              ),
+              specularColorTexture: drop(
+                "specularColorTexture",
+                material.specularColorTexture ?? null,
+              ),
+            }),
       };
       if (dropped.length > 0) {
         materials[m] = {

@@ -583,7 +583,13 @@ it("round-trips embedded PNG rows, RGBA channels, sampler reuse and transformed 
     occlusionMap: packed,
     normalScale: 0.75,
     occlusionStrength: 0.25,
+    specularIntensity: 0.37,
+    specularColor: [1.8, 0.3, 0.7],
+    specularColorMap: color,
+    specularIntensityMap: packed,
     textureTransforms: {
+      specularIntensityMap: { rotation: 0.23, offset: [0.4, 0.7] },
+      specularColorMap: { texCoord: 1, repeat: [0.8, 0.6] },
       map: {
         texCoord: 1,
         rotation: 0.4,
@@ -652,6 +658,11 @@ it("round-trips embedded PNG rows, RGBA channels, sampler reuse and transformed 
     mipmaps: true,
   });
   expect(a.material.normalMap?.colorSpace).toBe("linear");
+  expect(a.material.specularIntensity).toBe(0.37);
+  expect(a.material.specularColor).toEqual([1.8, 0.3, 0.7]);
+  expect(a.material.specularIntensityMap).toBe(a.material.normalMap);
+  expect(a.material.specularColorMap).toBe(a.material.map);
+  expect(document.extensionsUsed).toContain("KHR_materials_specular");
   for (const [i, value] of material.textureTransformRows!.entries())
     expect(a.material.textureTransformRows![i]).toBeCloseTo(value, 6);
   asset.dispose();

@@ -27,6 +27,8 @@ const slots = [
   ["emissiveMap", "emissiveTexture"],
   ["normalMap", "normalTexture"],
   ["occlusionMap", "occlusionTexture"],
+  ["specularIntensityMap", "specularTexture"],
+  ["specularColorMap", "specularColorTexture"],
 ] as const;
 
 /** Converts F(T(F(uv))) into glTF offset, scale and rotation, where F flips V. */
@@ -76,7 +78,10 @@ export function materialTextureWriter() {
         throw new RangeError(
           "glTF image export requires live CPU-backed 2D RGBA8 textures and isotropic filtering.",
         );
-      const color = native === "map" || native === "emissiveMap";
+      const color =
+        native === "map" ||
+        native === "emissiveMap" ||
+        native === "specularColorMap";
       const cache = color ? colorImages : dataImages;
       let image = cache.get(texture);
       if (!image) {

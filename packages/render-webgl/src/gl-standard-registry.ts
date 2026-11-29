@@ -23,7 +23,7 @@
  */
 
 import type { Matrix4 } from "@fourjs/math";
-import type { SceneLights } from "@fourjs/render";
+import type { SceneLights, StandardRenderItem } from "@fourjs/render";
 
 import type { WebglContext } from "./gl-program.js";
 
@@ -58,6 +58,12 @@ export interface StandardPipeline {
     dielectricReflectance?: number,
     clearcoat?: number,
     clearcoatRoughness?: number,
+  ): void;
+  /** Selects dielectric strength, tint and authored texture flags. */
+  setSpecular?(
+    intensity?: number,
+    color?: readonly number[],
+    maps?: number,
   ): void;
   /** Selects the cube-map lighting strength for this view. */
   setEnvironment(intensity: number, maxLod?: number): void;
@@ -123,8 +129,37 @@ export interface StandardPipelineFactory {
   create(gl: WebglContext): StandardPipeline;
 }
 
+/** The frame supplies the texture cache and tracks any borrowed unit for cleanup. */
+export type BindStandardTexture = (
+  unit: number,
+  source: NonNullable<StandardRenderItem["material"]["map"]>,
+) => boolean;
+
+/** Internal native bindings shared by the ordinary and instanced standard programs. */
+export interface StandardMaterialBindings extends StandardPipeline {
+  applyMaterial(
+    program: StandardPipeline,
+    material: StandardRenderItem["material"],
+    hasMap: boolean,
+    vertexColors: boolean,
+    opacity: number,
+    bind: BindStandardTexture,
+    model: Matrix4,
+    receivesShadow: boolean,
+  ): void;
+  releaseMaps(
+    units: number,
+    nodeUnits: number,
+    albedoBound: boolean,
+    mapUnitActive: boolean,
+  ): void;
+}
+interface NativeStandardFactory extends StandardPipelineFactory {
+  create(gl: WebglContext): StandardMaterialBindings;
+}
+
 /** The slot. `null` until `registerStandardPipeline()` fills it. */
-let standardFactory: StandardPipelineFactory | null = null;
+let standardFactory: NativeStandardFactory | null = null;
 
 /**
  * Installs `factory` as the process's standard pipeline. Called by
@@ -132,7 +167,7 @@ let standardFactory: StandardPipelineFactory | null = null;
  * factory — renderers that already compiled keep their program.
  */
 export function setStandardPipelineFactory(
-  factory: StandardPipelineFactory,
+  factory: NativeStandardFactory,
 ): void {
   standardFactory = factory;
 }
@@ -141,7 +176,7 @@ export function setStandardPipelineFactory(
  * The registered factory, or `null` — read by `WebglRenderer` on the first
  * `"standard"` item it meets. One function call; no allocation.
  */
-export function resolveStandardPipelineFactory(): StandardPipelineFactory | null {
+export function resolveStandardPipelineFactory(): NativeStandardFactory | null {
   return standardFactory;
 }
 

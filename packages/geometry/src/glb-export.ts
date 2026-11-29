@@ -23,7 +23,9 @@ export interface GlbSurface {
       | "metallicRoughnessTexture"
       | "emissiveTexture"
       | "normalTexture"
-      | "occlusionTexture",
+      | "occlusionTexture"
+      | "specularTexture"
+      | "specularColorTexture",
       {
         readonly image: { width: number; height: number; data: Uint8Array };
         readonly sampler: {
@@ -48,6 +50,9 @@ export interface GlbSurface {
   readonly roughness: number;
   readonly emissive: readonly [number, number, number];
   readonly ior: number;
+  /** Dielectric reflection weight and linear tint of a standard material. */
+  readonly specularIntensity?: number;
+  readonly specularColor?: readonly [number, number, number];
   readonly clearcoat?: number;
   readonly clearcoatRoughness?: number;
   readonly transparent: boolean;
@@ -492,6 +497,8 @@ export function exportMeshHierarchyGlb(
         ...coverage,
       };
     }
+    const specularFactor = s.specularIntensity ?? 1;
+    const specularColorFactor = s.specularColor ?? [1, 1, 1];
     const clearcoatFactor = s.clearcoat ?? 0;
     const clearcoatRoughnessFactor = s.clearcoatRoughness ?? 0;
     if (
@@ -500,19 +507,33 @@ export function exportMeshHierarchyGlb(
         s.roughness,
         clearcoatFactor,
         clearcoatRoughnessFactor,
+        specularFactor,
       ].every((n) => n >= 0 && n <= 1) ||
+      specularColorFactor.some((n) => !Number.isFinite(n) || n < 0) ||
       s.emissive.some((n) => !Number.isFinite(n) || n < 0) ||
       !Number.isFinite(s.ior) ||
       (s.ior !== 0 && s.ior < 1)
     )
       throw new RangeError("Material factors exceed glTF limits.");
     const strength = Math.max(1, ...s.emissive);
-    const extensions: Record<string, Record<string, number>> = {};
+    const extensions: Record<string, Record<string, unknown>> = {};
     if (strength > 1)
       extensions["KHR_materials_emissive_strength"] = {
         emissiveStrength: strength,
       };
     if (s.ior !== 1.5) extensions["KHR_materials_ior"] = { ior: s.ior };
+    if (
+      specularFactor !== 1 ||
+      specularColorFactor.some((v) => v !== 1) ||
+      s.textures?.specularTexture ||
+      s.textures?.specularColorTexture
+    )
+      extensions["KHR_materials_specular"] = {
+        specularFactor,
+        specularColorFactor,
+        specularTexture: textureInfo(s.textures?.specularTexture),
+        specularColorTexture: textureInfo(s.textures?.specularColorTexture),
+      };
     if (clearcoatFactor || clearcoatRoughnessFactor)
       extensions["KHR_materials_clearcoat"] = {
         clearcoatFactor,

@@ -140,6 +140,8 @@ function readSurface(
     ior: standard?.ior ?? 1.5,
     clearcoat: standard?.clearcoat,
     clearcoatRoughness: standard?.clearcoatRoughness,
+    specularIntensity: standard?.specularIntensity,
+    specularColor: standard?.specularColor,
     transparent: material.transparent,
     alphaCutoff: standard?.alphaCutoff,
     vertexColors: material.vertexColors,

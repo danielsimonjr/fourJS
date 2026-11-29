@@ -1004,6 +1004,10 @@ class TestLitMaterial {
 class TestStandardMaterial {
   transparent?: boolean;
   unlit?: boolean;
+  specularIntensity?: number;
+  specularColor?: [number, number, number];
+  specularIntensityMap?: ItemTexture | null;
+  specularColorMap?: ItemTexture | null;
   vertexColors?: boolean;
   alphaCutoff?: number | null;
   opacity?: number;
@@ -7906,6 +7910,16 @@ describe("EffectProgram — the §70 pipeline (R-6)", () => {
     ]);
   });
 
+  it("switches FXAA once and disables it for subsequent copies", () => {
+    const gl = createFakeGl();
+    const program = EffectProgram.create(gl);
+    gl.reset();
+    program.setFxaa();
+    program.setFxaa();
+    program.setCopy();
+    expect(gl.callsOf("uniform1i").map((call) => call.args[1])).toEqual([1, 0]);
+  });
+
   it("issues nothing at all for a chain of copies", () => {
     // The R-19 property, restated for §70: the mirror starts at GL's own
     // initial `0`, so `useGrade` is never uploaded by a program that has only
@@ -8532,6 +8546,10 @@ describe("StandardProgram — compilation and linking (§59, §61, §89)", () =>
       "dielectricReflectanceOffset",
       "environmentMap",
       "environmentIntensity",
+      "specularOffset",
+      "specularMaps",
+      "specularIntensityMap",
+      "specularColorMap",
       "environmentMaxLod",
       // §68's light set (R-17, 2026-08-09) — the same five names, in the same
       // order, as the lit pipeline's, because both resolve them through the
@@ -8634,7 +8652,7 @@ describe("StandardProgram — compilation and linking (§59, §61, §89)", () =>
     expect(gl.countOf("uniform4fv")).toBe(3);
     expect(
       Array.from(gl.callsOf("uniform4fv").at(-1)?.args[1] as Float32Array),
-    ).toEqual(Array(40).fill(0));
+    ).toEqual(Array(56).fill(0));
   });
 
   it("uploads the view-projection, the model matrix and the base colour", () => {
@@ -13477,6 +13495,35 @@ describe("WebglRenderer.readPixels (§61, §92; 2026-08-29)", () => {
 });
 
 describe("Standard material normal and occlusion maps", () => {
+  it("binds dielectric maps before upload, restores separate units and updates changing factors", async () => {
+    const { renderer, gl, camera } = await initialized();
+    const root = createRoot(),
+      material = new TestStandardMaterial();
+    const intensity = new TestTexture(),
+      color = new TestTexture();
+    material.specularColor = [2, 0.5, 0.25];
+    material.specularIntensity = 0.3;
+    material.specularIntensityMap = intensity.asTexture;
+    material.specularColorMap = color.asTexture;
+    root.add(standardRenderable(litUvTriangleGeometry(), material));
+    renderer.render(root, [createView(camera)]);
+    const uniforms = standardUniforms(gl);
+    expect(uploadsAt(gl, uniforms.get("specularMaps"))).toEqual([3]);
+    expect(uploadsAt(gl, uniforms.get("specularIntensityMap"))).toEqual([8]);
+    expect(uploadsAt(gl, uniforms.get("specularColorMap"))).toEqual([9]);
+    expect(gl.callsOf("activeTexture").at(-1)?.args[0]).toBe(GL.TEXTURE0);
+    gl.reset();
+    color.dispose();
+    material.specularColor[1] = 0.8;
+    renderer.render(root, [createView(camera)]);
+    expect(uploadsAt(gl, uniforms.get("specularMaps"))).toEqual([1]);
+    gl.reset();
+    material.specularIntensityMap = null;
+    material.specularColor[2] = 0.1;
+    renderer.render(root, [createView(camera)]);
+    expect(uploadsAt(gl, uniforms.get("specularMaps"))).toEqual([0]);
+    renderer.dispose();
+  });
   it("binds both linear data maps, transitions to scalar shading, and releases units", async () => {
     const { renderer, gl, camera } = await initialized();
     const root = createRoot();
