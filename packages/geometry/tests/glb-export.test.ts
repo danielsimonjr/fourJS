@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { BufferGeometry, exportGeometryGlb } from "../src/index.js";
+import {
+  BufferGeometry,
+  exportGeometryGlb,
+  exportMeshHierarchyGlb,
+} from "../src/index.js";
 
 function json(buffer: ArrayBuffer) {
   const view = new DataView(buffer);
@@ -84,4 +88,28 @@ describe("binary glTF mesh export", () => {
     positions[0] = NaN;
     expect(() => exportGeometryGlb(mesh)).toThrow(RangeError);
   });
+});
+
+it("validates hierarchy references, transforms and per-node morph weights", () => {
+  const triangle = new BufferGeometry({
+    positions: new Float32Array(9),
+    positions1: new Float32Array(9),
+  });
+  expect(() =>
+    exportMeshHierarchyGlb([{ geometry: triangle, weights: [0.5] }], [0]),
+  ).not.toThrow();
+  for (const weights of [[1, 2], [NaN]])
+    expect(() =>
+      exportMeshHierarchyGlb([{ geometry: triangle, weights }], [0]),
+    ).toThrow(RangeError);
+  expect(() => exportMeshHierarchyGlb([{ children: [0] }], [0])).toThrow(
+    RangeError,
+  );
+  expect(() => exportMeshHierarchyGlb([{}], [1])).toThrow(RangeError);
+  expect(() => exportMeshHierarchyGlb([{}], [])).toThrow(RangeError);
+  const shear = [1, 0, 0, 0, 1, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+  for (const matrix of [[1], shear])
+    expect(() => exportMeshHierarchyGlb([{ matrix }], [0])).toThrow(RangeError);
+  const empty = exportMeshHierarchyGlb([], []);
+  expect(empty.byteLength).toBe(20 + new DataView(empty).getUint32(12, true));
 });
