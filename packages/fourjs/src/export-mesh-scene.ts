@@ -161,6 +161,7 @@ export function exportMeshSceneGlb(
       surface,
       skin,
       name: node.name || undefined,
+      extras: node.metadata["gltfExtras"],
       geometry: node instanceof Mesh ? node.bindGeometry : undefined,
       weights:
         node instanceof Mesh && node.morphTargetWeights

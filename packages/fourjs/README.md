@@ -60,3 +60,7 @@ voice.buffer = decodedAudioBuffer;
 voice.connect(panner);
 voice.start();
 ```
+
+glTF node `extras` are available at `node.metadata["gltfExtras"]` on each
+instantiated node. Edit this value or set it on a native node to include
+application-defined JSON in a GLB export. Each instance owns its metadata.
