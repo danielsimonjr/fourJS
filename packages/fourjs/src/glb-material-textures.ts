@@ -35,6 +35,7 @@ const slots = [
   ["transmissionMap", "transmissionTexture"],
   ["sheenColorMap", "sheenColorTexture"],
   ["sheenRoughnessMap", "sheenRoughnessTexture"],
+  ["thicknessMap","thicknessTexture"],
 ] as const;
 
 /** Converts F(T(F(uv))) into glTF offset, scale and rotation, where F flips V. */
