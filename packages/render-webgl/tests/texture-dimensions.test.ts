@@ -149,3 +149,38 @@ describe("cube / array / 3D GL uploads (§77, R-30c)", () => {
     t.dispose();
   });
 });
+
+it("uploads native half-float cube faces and patches 2D rows with the matching component type", () => {
+  const { gl, image2d } = withTexImage3D();
+  const sub = vi.fn<NonNullable<WebglContext["texSubImage2D"]>>();
+  gl.texSubImage2D = sub;
+  const cache = new TextureCache(gl);
+  const data = new Uint16Array(24).fill(0x4000);
+  const tex = new Texture({
+    width: 1,
+    height: 1,
+    dimension: "cube",
+    format: "rgba16float",
+    data: new Uint8Array(data.buffer),
+  });
+  cache.acquireResource(tex);
+  for (const call of image2d.mock.calls) {
+    expect(call[2]).toBe(GL.RGBA16F);
+    expect(call[7]).toBe(GL.HALF_FLOAT);
+    expect(call[8]).toEqual(new Uint16Array(4).fill(0x4000));
+  }
+  const raw = new Uint16Array([0, 0, 0, 0, 0x4400, 0, 0, 0]);
+  tex.source = {
+    width: 2,
+    height: 1,
+    format: "rgba16float",
+    data: new Uint8Array(raw.buffer),
+  };
+  cache.acquire(tex);
+  tex.markDirty({ x: 1, y: 0, width: 1, height: 1 });
+  cache.acquire(tex);
+  expect(sub.mock.calls[0][7]).toBe(GL.HALF_FLOAT);
+  expect(sub.mock.calls[0][8]).toEqual(raw.subarray(4));
+  tex.dispose();
+  cache.dispose();
+});

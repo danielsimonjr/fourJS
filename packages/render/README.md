@@ -49,4 +49,6 @@ Workspace name `@fourjs/render`; publishes as `@danielsimonjr/fourjs-render`.
 
 Call `setEnvironmentLight(scene, cubeTexture, intensity)` to light standard materials from a six-face cube map on WebGL and WebGPU. Intensity defaults to 1 and scales linear radiance. Sharp metals reflect the cube along the view-dependent reflection direction. Rough surfaces integrate a wider GGX reflection lobe, and dielectrics also receive cosine-weighted diffuse illumination. Both lobes use 32 deterministic directions per shaded pixel. Direct lights, material maps, ambient occlusion and emissive color still participate in shading.
 
+To use a Radiance panorama, pass the decoded image to `equirectangularToCube` from `@fourjs/assets`, then pass its result to `createRadianceCube` from `@fourjs/render`. The texture stores six filterable, linear RGBA16F faces. Finite components retain values above one up to 65,504. Supply `{ mipmaps: true }` as the second argument to generate mipmaps.
+
 Use `setCubeBackground(scene, cubeTexture)` separately to show a sky. Either assignment can use its own texture and can be cleared with `null`. The caller owns both textures.
