@@ -172,3 +172,10 @@ export { mergeGeometries } from "./merge-geometries.js";
 export { tessellateMesh } from "./tessellate-mesh.js";
 
 export { mergeVertices } from "./merge-vertices.js";
+
+export {
+  splitConvexHull,
+  measureConvexHull,
+  type ConvexCut,
+  type ConvexSolid,
+} from "./split-convex.js";

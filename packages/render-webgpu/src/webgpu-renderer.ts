@@ -1487,7 +1487,7 @@ export class WebgpuRenderer implements Renderer {
         (item.material.textureTransformRows ||
           hasSpecularFactors(item.material))
       )
-        standardUvBlocks += 2;
+        standardUvBlocks += 3;
       if (item.kind === "node" && item.material.reflection.lights.length > 0) {
         hasNodeLights = true;
       }
@@ -2322,11 +2322,12 @@ export class WebgpuRenderer implements Renderer {
               sampledMaterial,
               "specularColorMap",
             );
-            const sheenColor = surfaceMapOf(sampledMaterial, "sheenColorMap");
-            const sheenRoughness = surfaceMapOf(
-              sampledMaterial,
-              "sheenRoughnessMap",
-            );
+            const sheenColor = opticalPass
+              ? (item.material.iridescenceMap ?? null)
+              : surfaceMapOf(sampledMaterial, "sheenColorMap");
+            const sheenRoughness = opticalPass
+              ? (item.material.iridescenceThicknessMap ?? null)
+              : surfaceMapOf(sampledMaterial, "sheenRoughnessMap");
             useSheenMaps = sheenColor !== null || sheenRoughness !== null;
             const clearcoat = surfaceMapOf(sampledMaterial, "clearcoatMap");
             const clearcoatRoughness = surfaceMapOf(
@@ -2338,7 +2339,8 @@ export class WebgpuRenderer implements Renderer {
               "clearcoatNormalMap",
             );
             const transmissionSource =
-              (sceneColor !== null || opticalPass) && record.uvBuffer !== null
+              (opticalField !== null || sceneColor !== null || opticalPass) &&
+              record.uvBuffer !== null
                 ? (opticalField ??
                   surfaceMapOf(item.material, "transmissionMap"))
                 : null;
@@ -2442,7 +2444,7 @@ export class WebgpuRenderer implements Renderer {
           request.vertexColors = vertexColors;
           request.map = useMap;
           request.blend =
-            material.transparent === true
+            !opticalPass && material.transparent === true
               ? (material.blendMode ?? "normal")
               : "none";
           // A pass with no depth attachment normalizes both depth bits off
@@ -2452,7 +2454,8 @@ export class WebgpuRenderer implements Renderer {
           request.depthTest =
             depthFormat !== null && material.depthTest !== false;
           request.depthWrite =
-            depthFormat !== null && material.depthWrite !== false;
+            depthFormat !== null &&
+            (opticalPass || material.depthWrite !== false);
           request.colorWrite = material.colorWrite !== false;
           request.topology = record.topology;
           request.colorFormat = this.#frameFormat;
@@ -2504,7 +2507,9 @@ export class WebgpuRenderer implements Renderer {
               uvRows[83] === 1 ||
               uvRows[91] === 1 ||
               uvRows[99] === 1 ||
-              uvRows[107] === 1);
+              uvRows[107] === 1 ||
+              uvRows[115] === 1 ||
+              uvRows[123] === 1);
           request.environment = useEnvironment;
           const morph =
             item.kind === "lit" || item.kind === "standard"
@@ -2538,16 +2543,24 @@ export class WebgpuRenderer implements Renderer {
             if (extended) {
               const start = (block + 1) * UNIFORM_STRIDE_FLOATS;
               // Partial row arrays remain valid for pre-extension callers.
-              this.#uniformStaging.fill(0, start, start + 112);
+              this.#uniformStaging.fill(0, start, start + 128);
               if (uvRows) this.#uniformStaging.set(uvRows, start);
               const color = item.material.specularColor;
-              const factors = start + 112;
+              const factors = start + 128;
               this.#uniformStaging[factors + 7] = opticalField ? 1 : 0;
               for (let i = 0; i < 3; i++)
                 this.#uniformStaging[factors + 12 + i] =
                   item.material.attenuationColor?.[i] ?? 1;
               this.#uniformStaging[factors + 15] =
                 1 / (item.material.attenuationDistance ?? Infinity);
+              this.#uniformStaging[factors + 16] =
+                item.material.iridescence ?? 0;
+              this.#uniformStaging[factors + 17] =
+                item.material.iridescenceIOR ?? 1.3;
+              this.#uniformStaging[factors + 18] =
+                item.material.iridescenceThicknessRange?.[0] ?? 100;
+              this.#uniformStaging[factors + 19] =
+                item.material.iridescenceThicknessRange?.[1] ?? 400;
               const sheen = item.material.sheenColor;
               this.#uniformStaging[factors + 8] = sheen?.[0] ?? 0;
               this.#uniformStaging[factors + 9] = sheen?.[1] ?? 0;
@@ -2680,7 +2693,7 @@ export class WebgpuRenderer implements Renderer {
           if (statistics !== null) {
             countDraw(statistics, record.topology, record.count, instances);
           }
-          block += extended ? 3 : 1;
+          block += extended ? 4 : 1;
           continue;
         }
         // By elimination this is the unlit arm: masks, particles, sprites and
@@ -5208,6 +5221,7 @@ export class WebgpuRenderer implements Renderer {
 function hasSpecularFactors(material: StandardMaterialLike): boolean {
   const c = material.specularColor;
   return (
+    (material.iridescence ?? 0) > 0 ||
     !!material.sheenColor?.some((component) => component > 0) ||
     (material.transmission ?? 0) > 0 ||
     (material.specularIntensity ?? 1) !== 1 ||

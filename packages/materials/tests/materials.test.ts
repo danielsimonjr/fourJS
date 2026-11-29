@@ -1075,3 +1075,40 @@ it("validates optical volume tint and attenuation distance atomically", () => {
   expect(m.attenuationDistance).toBe(2);
   expect(() => new StandardMaterial({ attenuationDistance: 0 })).toThrow();
 });
+
+it("validates film parameters and tracks independently mapped film strength and thickness", () => {
+  const material = new StandardMaterial();
+  expect(material.iridescence).toBe(0);
+  expect(material.iridescenceIOR).toBe(1.3);
+  expect(material.iridescenceThicknessRange).toEqual([100, 400]);
+  const range: [number, number] = [0, 500];
+  material.iridescenceThicknessRange = range;
+  range[0] = 22;
+  expect(material.iridescenceThicknessRange).toEqual([0, 500]);
+  expect(Object.isFrozen(material.iridescenceThicknessRange)).toBe(true);
+  material.iridescence = 0.4;
+  material.iridescenceIOR = 2;
+  expect(() => {
+    material.iridescence = NaN;
+  }).toThrow();
+  expect(() => {
+    material.iridescenceIOR = 0.5;
+  }).toThrow();
+  for (const range of [
+    [2, 1],
+    [-1, 1],
+    [1, Infinity],
+  ] as const)
+    expect(() => {
+      material.iridescenceThicknessRange = range;
+    }).toThrow();
+  const texture = fakeTexture();
+  for (const slot of ["iridescenceMap", "iridescenceThicknessMap"] as const) {
+    expect(material[slot]).toBeNull();
+    const before = material.version;
+    material[slot] = texture;
+    expect(material[slot]).toBe(texture);
+    expect(material.version).toBeGreaterThan(before);
+  }
+  material.dispose();
+});
