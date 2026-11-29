@@ -71,6 +71,12 @@ Both GPU backends evaluate depth for each viewport camera. Fog blends the shaded
 
 `projectCubeToSH(cube)` returns nine world-space RGB radiance coefficients. Pass it the float32 faces returned by `equirectangularToCube` or a CPU-backed native cube texture. Native half-float inputs retain radiance above one, and byte textures use their declared color space. The projection uses the six base-level faces in +X, −X, +Y, −Y, +Z, −Z order and weights texel centers by solid angle. Supply a second argument to reuse an existing spherical harmonics field.
 
+Apply single-pass FXAA to a rendered color target with
+`renderer.renderEffect({ kind: "effect", source: sceneColor.colorTexture, target: output, effect: { kind: "fxaa" } })`.
+The filter samples the source's texel grid, preserves alpha and leaves areas
+below its local luminance threshold unchanged. Register the effect pipeline
+when using the WebGL backend.
+
 ### Bake specular environment lighting
 
 `createPrefilteredEnvironment(cube, { faceSize, samples })` returns a snapshot suitable for `setEnvironmentLight(scene, filtered)`. Supply six float32 linear radiance faces or a CPU-backed RGBA16F cube. The helper bakes GGX-filtered levels on the CPU and both native GPU backends interpolate between them by material roughness. The sharp base is also available to `setCubeBackground`. Dispose the returned texture when finished.

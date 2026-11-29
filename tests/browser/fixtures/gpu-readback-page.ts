@@ -1,6 +1,7 @@
-import { probeSheen } from "./sheen-page.js";
-import { probeTransmission } from "./transmission-page.js";
+import { probeFxaa } from "./fxaa-page.js";
 import { probeSpecular } from "./specular-page.js";
+import { probeTransmission } from "./transmission-page.js";
+import { probeSheen } from "./sheen-page.js";
 import { probeClearcoat } from "./clearcoat-page.js";
 import { probeSkinnedGltf } from "./skinned-gltf-page.js";
 import { probeAlphaCutoff } from "./alpha-cutoff-page.js";
@@ -29,6 +30,7 @@ import {
 
 declare global {
   interface Window {
+    fourFxaaProbe?: typeof probeFxaa;
     fourSpecularProbe?: typeof probeSpecular;
     fourSheenProbe?: typeof probeSheen;
     fourTransmissionProbe?: typeof probeTransmission;
@@ -44,6 +46,7 @@ declare global {
     ) => Promise<{ snapshot: number[]; sampled: number[]; wrapped: number[] }>;
   }
 }
+window.fourFxaaProbe = probeFxaa;
 window.fourSpecularProbe = probeSpecular;
 window.fourSheenProbe = probeSheen;
 window.fourTransmissionProbe = probeTransmission;
