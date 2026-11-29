@@ -1,3 +1,4 @@
+import { FOG_BINDING_BYTES } from "./wgpu-fog.js";
 /**
  * The batched particle pipeline for the WebGPU backend (§36, §64 stage 6,
  * WP-R1.8) — the port of `gl-particles.ts`'s instanced billboard draw.
@@ -94,44 +95,30 @@ export const PARTICLE_VIEW_OFFSET = 64;
 /** Byte offset of `ParticleUniforms.model`. */
 export const PARTICLE_MODEL_OFFSET = 128;
 
-/**
- * Size of the `ParticleUniforms` block in bytes — three `mat4x4<f32>`.
- *
- * The binding size, not the 256-byte stride (`DRAW_UNIFORM_BYTES`'
- * distinction): both bindings read the same strided buffer, and only the
- * sizes differ. A particle block fills its whole binding, so no spare byte
- * inside it is ever uploaded unwritten.
- */
+/** Byte size of the standalone shader block. The renderer extends its color binding with per-view fog. */
 export const PARTICLE_UNIFORM_BYTES = 192;
 
 /** Bytes per instance — `@fourjs/render`'s interleaved 8-float stride. */
 export const PARTICLE_INSTANCE_STRIDE_BYTES =
   PARTICLE_INSTANCE_FLOATS * Float32Array.BYTES_PER_ELEMENT;
 
-/**
- * The particle draw's group-0 layout: binding 0, a dynamically-offset uniform
- * buffer of {@link PARTICLE_UNIFORM_BYTES}, visible to the **vertex stage
- * only** — the fragment stage reads the interpolated instance colour and no
- * uniform at all, so declaring fragment visibility would reserve a slot
- * nothing reads (`createTextureBindGroupLayout`'s per-stage-limit argument).
- *
- * Created lazily by the renderer's first particle draw — the sprite layout's
- * lifecycle, third block size over one buffer — so a particle-less
- * application records the identical initialization transcript.
- */
+/** Creates the dynamic particle binding. The vertex stage reads its matrices and the fragment stage reads its fog parameters. */
 export function createParticleBindGroupLayout(
   device: GpuDevice,
+  fog = false,
 ): GpuBindGroupLayout {
   return device.createBindGroupLayout({
     label: "fourJS:particle-uniforms",
     entries: [
       {
         binding: 0,
-        visibility: GPU_SHADER_STAGE.VERTEX,
+        visibility: fog
+          ? GPU_SHADER_STAGE.VERTEX | GPU_SHADER_STAGE.FRAGMENT
+          : GPU_SHADER_STAGE.VERTEX,
         buffer: {
           type: "uniform",
           hasDynamicOffset: true,
-          minBindingSize: PARTICLE_UNIFORM_BYTES,
+          minBindingSize: fog ? FOG_BINDING_BYTES : PARTICLE_UNIFORM_BYTES,
         },
       },
     ],
