@@ -102,6 +102,19 @@ export async function probeSpecular(backend: "webgl" | "webgpu") {
     material.metalness = 1;
     material.setBaseColor(0.5, 0.25, 1, 1);
     const metal = await read();
+    // Tilt the shading normal while retaining the center pixel on the same plane.
+    geometry.normals = geometry.normals!.map((_, i) =>
+      i % 3 === 0 ? Math.sqrt(0.99) : i % 3 === 2 ? 0.1 : 0,
+    );
+    material.metalness = 0;
+    material.setBaseColor(0, 0, 0, 1);
+    material.setSpecularColor(0, 0, 0);
+    material.specularIntensityMap = null;
+    material.specularColorMap = null;
+    material.roughness = 0.25;
+    const grazing = await read();
+    material.specularIntensity = 0;
+    const grazingDisabled = await read();
     return {
       direct,
       directTint,
@@ -110,6 +123,8 @@ export async function probeSpecular(backend: "webgl" | "webgpu") {
       brightTint,
       disabled,
       metal,
+      grazing,
+      grazingDisabled,
     };
   } finally {
     for (const resource of [

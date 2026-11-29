@@ -52,6 +52,8 @@ export function registerGpuReadbackTest(): void {
     near(r.brightTint, [0, 55, 128]);
     near(r.disabled, [0, 0, 0]);
     near(r.metal, [128, 64, 255]);
+    near(r.grazing, [113, 113, 113]);
+    near(r.grazingDisabled, [0, 0, 0]);
   });
   test("clearcoat adds a roughness-dependent highlight to a black substrate", async ({
     page,
