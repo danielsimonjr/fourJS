@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-11-29 — vector arithmetic
+
+- Added Three.js scalar multiplication and division names to Vector2, Vector3 and Vector4. Vector2 and Vector3 also expose scaled addition and squared distance under their Three.js names.
+
 ### 2026-11-28 — code-docs gate: every exported symbol has a doc comment
 
 - `repo-tools docs check .` failed with 200 MUST issues and 2 unparsed files. It exits 0 now (2299 of
