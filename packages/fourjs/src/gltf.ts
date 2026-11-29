@@ -92,7 +92,11 @@
  * `transformAuthority` on the nodes it hands to each system (§42).
  */
 
-import type { GltfAsset, GltfCameraRecord, GltfChannelRecord } from "@fourjs/assets";
+import type {
+  GltfAsset,
+  GltfCameraRecord,
+  GltfChannelRecord,
+} from "@fourjs/assets";
 import {
   AnimationClip,
   AnimationTrack,
