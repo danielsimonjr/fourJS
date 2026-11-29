@@ -6,7 +6,7 @@ import {
 } from "@fourjs/animation";
 import { Vector3 } from "@fourjs/math";
 import { BufferGeometry } from "@fourjs/geometry";
-import { StandardMaterial } from "@fourjs/materials";
+import { StandardMaterial, UnlitMaterial } from "@fourjs/materials";
 import { Mesh, Texture } from "@fourjs/render";
 import {
   Bone,
@@ -323,4 +323,53 @@ it("encodes colour and data slots in their designated transfer functions and rej
   linear.dispose();
   m.map = linear;
   expect(() => write(m)).toThrow(/RGBA8/);
+});
+
+it("exports native unlit color or standard baseColor and drops ignored physical maps", () => {
+  const g = new BufferGeometry({ positions: new Float32Array(9) });
+  const plain = new UnlitMaterial({
+    color: [1, 0.25, 0.5, 0.5],
+    opacity: 0.5,
+    transparent: true,
+  });
+  const ignored = new Texture({
+    width: 1,
+    height: 1,
+    format: "rgba16float",
+    data: new Uint8Array(8),
+  });
+  const standard = new StandardMaterial({
+    unlit: true,
+    baseColor: [0, 1, 0, 1],
+    specularIntensityMap: ignored,
+    clearcoat: 1,
+    alphaCutoff: 0.4,
+  });
+  const root = new Group();
+  root.add(new Mesh(g, plain), new Mesh(g, standard));
+  const bytes = exportMeshSceneGlb(root, { materials: true });
+  const json = JSON.parse(
+    new TextDecoder().decode(
+      new Uint8Array(bytes, 20, new DataView(bytes).getUint32(12, true)),
+    ),
+  );
+  expect(json.extensionsUsed).toEqual(["KHR_materials_unlit"]);
+  expect(json.images).toBeUndefined();
+  expect(json.materials).toEqual([
+    {
+      extensions: { KHR_materials_unlit: {} },
+      pbrMetallicRoughness: { baseColorFactor: [1, 0.25, 0.5, 0.25] },
+      alphaMode: "BLEND",
+    },
+    {
+      extensions: { KHR_materials_unlit: {} },
+      pbrMetallicRoughness: { baseColorFactor: [0, 1, 0, 1] },
+      alphaMode: "MASK",
+      alphaCutoff: 0.4,
+    },
+  ]);
+  plain.dispose();
+  standard.dispose();
+  ignored.dispose();
+  g.dispose();
 });
