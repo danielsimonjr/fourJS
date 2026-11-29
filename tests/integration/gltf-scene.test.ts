@@ -253,3 +253,44 @@ it("round-trips a transformed hierarchy with two references to the same mesh", a
   geom.dispose();
   material.dispose();
 });
+
+it("round-trips shared PBR factors, optical IOR and HDR emissive energy", async () => {
+  const geometry = new BufferGeometry({
+    positions: new Float32Array([0, 0, 0]),
+    mode: "points",
+  });
+  const group = new Group();
+  const material = new StandardMaterial({
+    baseColor: [0.1, 0.4, 0.6, 0.5],
+    roughness: 0.3,
+    metalness: 0.6,
+    emissive: [4, 2, 1],
+    ior: 2.1,
+    transparent: true,
+    opacity: 0.5,
+  });
+  group.add(new Mesh(geometry, material));
+  group.add(new Mesh(geometry, new StandardMaterial()));
+  group.add(new Mesh(geometry, material));
+  const bytes = exportMeshSceneGlb(group, { materials: true });
+  const asset = await createGltfLoader().load(
+    new Response(bytes),
+    "surfaces.glb",
+  );
+  expect(asset.meshes).toHaveLength(2);
+  expect(asset.materials[0]).toMatchObject({
+    baseColor: [0.1, 0.4, 0.6, 0.25],
+    metalness: 0.6,
+    roughness: 0.3,
+    emissive: [4, 2, 1],
+    ior: 2.1,
+    transparent: true,
+  });
+  const document = JSON.parse(
+    new TextDecoder().decode(
+      new Uint8Array(bytes, 20, new DataView(bytes).getUint32(12, true)),
+    ),
+  ) as { accessors: unknown[] };
+  expect(document.accessors).toHaveLength(1);
+  asset.dispose();
+});

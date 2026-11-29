@@ -96,7 +96,10 @@ import {
   type GlUniformLocation,
   type WebglContext,
 } from "./gl-program.js";
-import { setStandardPipelineFactory } from "./gl-standard-registry.js";
+import {
+  ENVIRONMENT_TEXTURE_UNIT,
+  setStandardPipelineFactory,
+} from "./gl-standard-registry.js";
 
 /**
  * The vertex stage: object space → clip space, plus the world-space normal and
@@ -228,6 +231,8 @@ uniform vec3 ambientLight;
 uniform vec3 lightDirection;
 uniform vec3 lightColor;
 uniform vec3 cameraPosition;
+uniform samplerCube environmentMap;
+uniform float environmentIntensity;
 
 in vec3 vNormal;
 in vec3 vWorldPosition;
@@ -241,6 +246,33 @@ const float MIN_ROUGHNESS = 0.045;
 ${PUNCTUAL_LIGHT_GLSL}
 ${HEMISPHERE_LIGHT_GLSL}
 ${SHADOW_GLSL}
+// Cosine-weighted diffuse irradiance and a GGX-prefiltered reflection.
+vec3 environmentLobe(vec3 n, vec3 v, vec3 diffuse, vec3 f0, float alpha2) {
+  vec3 r = reflect(-v, n);
+  vec3 upN = abs(n.z) < 0.99 ? vec3(0,0,1) : vec3(1,0,0);
+  vec3 upR = abs(r.z) < 0.99 ? vec3(0,0,1) : vec3(1,0,0);
+  vec3 tN = normalize(cross(upN,n)), tR = normalize(cross(upR,r));
+  vec3 bN = cross(n,tN), bR = cross(r,tR);
+  vec3 irradiance = vec3(0), radiance = vec3(0);
+  float weight = 0.0;
+  for (int i = 0; i < 32; i++) {
+    float u = (float(i) + 0.5) / 32.0;
+    float phi = float(i) * 2.39996323;
+    vec2 az = vec2(cos(phi),sin(phi));
+    vec3 d = sqrt(u) * (tN * az.x + bN * az.y) + n * sqrt(1.0-u);
+    irradiance += textureLod(environmentMap,d,0.0).rgb;
+    float hz = sqrt((1.0-u)/(1.0 + (alpha2-1.0)*u));
+    vec3 h = sqrt(max(0.0,1.0-hz*hz)) * (tR*az.x + bR*az.y) + r*hz;
+    vec3 l = reflect(-r,h);
+    float w = max(dot(r,l),0.0);
+    radiance += textureLod(environmentMap,l,0.0).rgb * w;
+    weight += w;
+  }
+  float nv = clamp(dot(n,v),0.0,1.0);
+  vec3 fresnel = f0 + (max(vec3(1.0-sqrt(sqrt(alpha2))),f0)-f0)*pow(1.0-nv,5.0);
+  return environmentIntensity * (irradiance * diffuse * (1.0-fresnel) / 32.0 + radiance * fresnel / max(weight,1e-5));
+}
+
 vec3 directLobe(
   vec3 n,
   vec3 v,
@@ -332,6 +364,9 @@ void main() {
     alpha = alpha * alpha;
     float alpha2 = alpha * alpha;
 
+    if (environmentIntensity > 0.0) {
+      shaded += environmentLobe(n,v,diffuseColor,f0,alpha2) * occlusion;
+    }
     vec3 l = -lightDirection;
     float nDotL = dot(n, l);
     if (nDotL > 0.0) {
@@ -433,6 +468,10 @@ export class StandardProgram implements Disposable {
 
   readonly #cameraPositionLocation: GlUniformLocation;
 
+  readonly #environmentMap: GlUniformLocation;
+  readonly #environmentIntensity: GlUniformLocation;
+  #environmentUnitSet = false;
+  #environmentStrength = 0;
   readonly #mapLocation: GlUniformLocation;
 
   readonly #useMapLocation: GlUniformLocation;
@@ -562,6 +601,8 @@ export class StandardProgram implements Disposable {
     this.#normalScaleLocation = locations[21];
     this.#occlusionStrengthLocation = locations[22];
     this.#dielectricReflectanceLocation = locations[23];
+    this.#environmentMap = locations[24];
+    this.#environmentIntensity = locations[25];
   }
 
   /**
@@ -604,6 +645,8 @@ export class StandardProgram implements Disposable {
         "normalScaleOffset",
         "occlusionStrengthOffset",
         "dielectricReflectanceOffset",
+        "environmentMap",
+        "environmentIntensity",
       ];
       return new StandardProgram(
         gl,
@@ -627,6 +670,11 @@ export class StandardProgram implements Disposable {
   /** Makes this the current program. Call before any upload below. */
   use(): void {
     this.#gl.useProgram(this.#program);
+    if (!this.#environmentUnitSet) {
+      // A cube sampler needs its own unit even when the shader skips sampling.
+      this.#gl.uniform1i(this.#environmentMap, ENVIRONMENT_TEXTURE_UNIT);
+      this.#environmentUnitSet = true;
+    }
     this.#colorMirrorValid = false;
   }
 
@@ -794,6 +842,14 @@ export class StandardProgram implements Disposable {
    */
   setReceivesShadow(receiving: boolean): void {
     this.#shadow.setReceiving(receiving);
+  }
+
+  /** Selects the cube sampler and indirect-light intensity for the active view. */
+  setEnvironment(intensity: number): void {
+    if (intensity !== this.#environmentStrength) {
+      this.#gl.uniform1f(this.#environmentIntensity, intensity);
+      this.#environmentStrength = intensity;
+    }
   }
 
   /**

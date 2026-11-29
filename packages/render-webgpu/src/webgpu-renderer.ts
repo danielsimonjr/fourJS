@@ -116,6 +116,7 @@ import {
   buildInterpolatedRenderList,
   buildRenderList,
   getCubeBackground,
+  getEnvironmentLight,
   buildViewRenderList,
   MAX_SKINNING_JOINTS,
   MAX_TEXTURE_SKINNING_JOINTS,
@@ -274,6 +275,7 @@ import {
   WgpuTextureCache,
   supportedCompressedFormats,
   type WgpuCacheableTexture,
+  type WgpuTextureRecord,
 } from "./wgpu-texture.js";
 // The registry slot only, deliberately (the GL backend's node seam, restated):
 // a value import of `wgpu-node-program.ts` would link the WGSL emitter and the
@@ -1009,6 +1011,11 @@ export class WebgpuRenderer implements Renderer {
   #lightsBuffer: GpuBuffer | null = null;
 
   #lightsBindGroup: GpuBindGroup | null = null;
+  #environmentLayouts = new Map<boolean, GpuBindGroupLayout>();
+  #environmentGroups = new WeakMap<
+    GpuBindGroup,
+    WeakMap<WgpuTextureRecord, GpuBindGroup>
+  >();
 
   #lightsStaging = new Float32Array(0);
 
@@ -1234,6 +1241,7 @@ export class WebgpuRenderer implements Renderer {
       () => this.#acquireShadowLightsLayout(device),
       () => this.#acquireParticleLayout(device),
       () => this.#acquireSurfaceLayout(device),
+      (shadow) => this.#environmentLayout(device, shadow),
     );
     this.#surfaces = new WgpuSurfaceGroupCache(device, () =>
       this.#acquireSurfaceLayout(device),
@@ -1537,6 +1545,10 @@ export class WebgpuRenderer implements Renderer {
       }
     }
 
+    const environment = getEnvironmentLight(root);
+    const environmentRecord = environment
+      ? textures.acquireResource(environment.texture)
+      : null;
     const background = getCubeBackground(root);
     const cube =
       background === undefined ? null : textures.acquireResource(background);
@@ -1733,6 +1745,7 @@ export class WebgpuRenderer implements Renderer {
           eye[12],
           eye[13],
           eye[14],
+          environment?.intensity,
         );
         // §69's tail of the same block (WP-R1.7): the shadow matrix and
         // biases when a light casts, zeros when none does — written on every
@@ -2290,6 +2303,19 @@ export class WebgpuRenderer implements Renderer {
             receiving = true;
             shadedLights = shadowGroup;
           }
+          const useEnvironment =
+            item.kind === "standard" &&
+            environmentRecord !== null &&
+            shadowLightsBuffer !== null;
+          if (useEnvironment) {
+            shadedLights = this.#environmentGroup(
+              device,
+              shadedLights,
+              shadowLightsBuffer,
+              receiving ? shadowView : null,
+              environmentRecord,
+            );
+          }
           // §67's resolution, the unlit arm's verbatim.
           const stencilRecord = frameStencil
             ? clip !== null
@@ -2342,6 +2368,7 @@ export class WebgpuRenderer implements Renderer {
               ? (item.material.textureTransformRows ?? null)
               : null;
           request.uvTransform = uvRows !== null;
+          request.environment = useEnvironment;
           const morph =
             item.kind === "lit" || item.kind === "standard"
               ? morphVariantOf(record, normals)
@@ -2549,6 +2576,7 @@ export class WebgpuRenderer implements Renderer {
         request.occlusionMap = false;
         request.emissiveMap = false;
         request.uvTransform = false;
+        request.environment = false;
         const pipeline = this.#pipelineMemo.acquire(pipelines, request);
         if (pipeline === null) {
           // Unreachable given the class invariant — the cache answers `null`
@@ -3716,6 +3744,7 @@ export class WebgpuRenderer implements Renderer {
     this.#surfaceLayout = null;
     this.#surfaces = null;
     this.#lightsLayout = null;
+    this.#environmentLayouts.clear();
     this.#lightsBuffer = null;
     this.#lightsBindGroup = null;
     this.#effectLayout = null;
@@ -3836,6 +3865,7 @@ export class WebgpuRenderer implements Renderer {
     request.occlusionMap = false;
     request.emissiveMap = false;
     request.uvTransform = false;
+    request.environment = false;
     const pipeline = this.#pipelineMemo.acquire(pipelines, request);
     if (pipeline === null) {
       // Unreachable for the unlit path's reason — this renderer always wires
@@ -3953,6 +3983,7 @@ export class WebgpuRenderer implements Renderer {
     request.occlusionMap = false;
     request.emissiveMap = false;
     request.uvTransform = false;
+    request.environment = false;
     const pipeline = this.#pipelineMemo.acquire(pipelines, request);
     if (pipeline === null) {
       // Unreachable for the unlit path's reason — this renderer always wires
@@ -4251,6 +4282,62 @@ export class WebgpuRenderer implements Renderer {
   }
 
   /** §69's group-1 layout for receiving draws, created on first use (WP-R1.7). */
+  #environmentLayout(device: GpuDevice, shadow: boolean): GpuBindGroupLayout {
+    let layout = this.#environmentLayouts.get(shadow);
+    if (!layout) {
+      layout = shadow
+        ? createShadowLightsBindGroupLayout(device, true)
+        : createLightsBindGroupLayout(device, true);
+      this.#environmentLayouts.set(shadow, layout);
+    }
+    return layout;
+  }
+
+  #environmentGroup(
+    device: GpuDevice,
+    base: GpuBindGroup,
+    buffer: GpuBuffer,
+    shadow: GpuTextureView | null,
+    cube: WgpuTextureRecord,
+  ): GpuBindGroup {
+    let cubes = this.#environmentGroups.get(base);
+    if (!cubes) {
+      cubes = new WeakMap();
+      this.#environmentGroups.set(base, cubes);
+    }
+    let group = cubes.get(cube);
+    if (!group) {
+      group = device.createBindGroup({
+        label: "fourJS:environment-lights",
+        layout: this.#environmentLayout(device, shadow !== null),
+        entries: [
+          {
+            binding: 0,
+            resource: {
+              buffer,
+              offset: 0,
+              size: shadow ? SHADOW_LIGHT_UNIFORM_BYTES : LIGHT_BINDING_BYTES,
+            },
+          },
+          ...(shadow
+            ? [
+                { binding: SHADOW_MAP_BINDING, resource: shadow },
+                {
+                  binding: SHADOW_SAMPLER_BINDING,
+                  resource: (this.#shadowSampler ??=
+                    createShadowSampler(device)),
+                },
+              ]
+            : []),
+          { binding: 3, resource: cube.view },
+          { binding: 4, resource: cube.sampler },
+        ],
+      });
+      cubes.set(cube, group);
+    }
+    return group;
+  }
+
   #acquireShadowLightsLayout(device: GpuDevice): GpuBindGroupLayout {
     this.#shadowLightsLayout ??= createShadowLightsBindGroupLayout(device);
     return this.#shadowLightsLayout;
@@ -4848,6 +4935,7 @@ export class WebgpuRenderer implements Renderer {
       this.#surfaceLayout = null;
       this.#surfaces = null;
       this.#lightsLayout = null;
+      this.#environmentLayouts.clear();
       this.#lightsBuffer = null;
       this.#lightsBindGroup = null;
       this.#lightsCapacity = 0;
