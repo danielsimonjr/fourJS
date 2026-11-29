@@ -87,6 +87,23 @@ export async function probeAlphaCutoff(backend: "webgl" | "webgpu") {
     picking.update(scene, view);
     const left = await picking.pick({ viewport: view, ndcX: -0.5, ndcY: 0 });
     const right = await picking.pick({ viewport: view, ndcX: 0.5, ndcY: 0 });
+    frontMaterial.setTextureTransform("map", {
+      repeat: [-1, 1],
+      offset: [1, 0],
+    });
+    const mirrored = await samples();
+    picking.update(scene, view);
+    const mirroredLeft = await picking.pick({
+      viewport: view,
+      ndcX: -0.5,
+      ndcY: 0,
+    });
+    const mirroredRight = await picking.pick({
+      viewport: view,
+      ndcX: 0.5,
+      ndcY: 0,
+    });
+    frontMaterial.setTextureTransform("map", null);
     frontMaterial.alphaCutoff = 0;
     const zero = await samples();
     frontMaterial.alphaCutoff = null;
@@ -110,7 +127,18 @@ export async function probeAlphaCutoff(backend: "webgl" | "webgpu") {
     front.castShadow = true;
     frontMaterial.alphaCutoff = 0.5;
     const shadow = await samples();
+    frontMaterial.setTextureTransform("map", {
+      repeat: [-1, 1],
+      offset: [1, 0],
+    });
+    const mirroredShadow = await samples();
     return {
+      mirrored,
+      mirroredShadow,
+      mirroredPicks: [
+        mirroredLeft.nodeId === front.id,
+        mirroredRight.nodeId === back.id,
+      ],
       shadow,
       masked,
       zero,

@@ -48,6 +48,7 @@ interface VariantCase {
   readonly standard: boolean;
   readonly normals: boolean;
   readonly map: boolean;
+  readonly offset?: number;
 }
 
 /** All eight generated shaded modules, each its own compile line. */
@@ -67,6 +68,21 @@ function variantCases(): VariantCase[] {
         });
       }
     }
+  }
+  for (const offset of [-0.5, 0.5]) {
+    cases.push({
+      name: offset < 0 ? "uv-red" : "uv-blue",
+      shader: standardShaderSource(true, true, false, false, {
+        normal: false,
+        occlusion: false,
+        emissive: false,
+        uvTransform: true,
+      }),
+      standard: true,
+      normals: true,
+      map: true,
+      offset,
+    });
   }
   return cases;
 }
@@ -166,17 +182,17 @@ const PAGE_PRELUDE = `
     }
     return floats;
   };
-  const whiteTexture = (device) => {
+  const sampleTexture = (device, split) => {
     const texture = device.createTexture({
-      size: [1, 1],
+      size: [split ? 2 : 1, 1],
       format: "rgba8unorm",
       usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
     });
     device.queue.writeTexture(
       { texture },
-      new Uint8Array([255, 255, 255, 255]),
+      new Uint8Array(split ? [255, 0, 0, 255, 0, 0, 255, 255] : [255, 255, 255, 255]),
       { bytesPerRow: 256 },
-      [1, 1],
+      [split ? 2 : 1, 1],
     );
     return texture;
   };
@@ -245,22 +261,26 @@ const VARIANTS_SCRIPT = `async (options) => {
     addressModeU: "clamp-to-edge", addressModeV: "clamp-to-edge",
     magFilter: "linear", minFilter: "linear", mipmapFilter: "nearest",
   });
-  const mapGroup = device.createBindGroup({
+  const mapGroup = (split) => device.createBindGroup({
     layout: maps,
     entries: [
-      { binding: 0, resource: whiteTexture(device).createView() },
+      { binding: 0, resource: sampleTexture(device, split).createView() },
       { binding: 1, resource: sampler },
     ],
   });
 
   const results = [];
   for (const variant of variants) {
-    const blockBytes = variant.standard ? standardBytes : drawBytes;
+    const transformed = variant.offset !== undefined;
+    const blockBytes = transformed ? 512 : variant.standard ? standardBytes : drawBytes;
+    const words = new Float32Array(blockBytes / 4);
+    words.set(drawBlock(variant.standard));
+    if (transformed) words[66] = variant.offset;
     const draw = drawLayout(device, blockBytes);
     const drawGroup = device.createBindGroup({
       layout: draw,
       entries: [{ binding: 0, resource: {
-        buffer: uniformBuffer(device, drawBlock(variant.standard)),
+        buffer: uniformBuffer(device, words),
       } }],
     });
     const target = device.createTexture({
@@ -311,7 +331,7 @@ const VARIANTS_SCRIPT = `async (options) => {
     pass.setPipeline(pipeline);
     pass.setBindGroup(0, drawGroup);
     pass.setBindGroup(1, lightsGroup);
-    if (variant.map) pass.setBindGroup(2, mapGroup);
+    if (variant.map) pass.setBindGroup(2, mapGroup(transformed));
     let slot = 0;
     pass.setVertexBuffer(slot, positionBuffer);
     if (variant.normals) { slot += 1; pass.setVertexBuffer(slot, normalBuffer); }
@@ -518,7 +538,7 @@ async function inPage<T>(
 }
 
 test.describe("WebGPU shaded pipelines, on a real adapter", () => {
-  test("compiles and rasterises all eight shaded WGSL variants", async ({
+  test("rasterises shaded WGSL variants and samples transformed UVs", async ({
     page,
   }) => {
     await page.goto(`http://localhost:${String(PORT)}/`);
@@ -534,13 +554,19 @@ test.describe("WebGPU shaded pipelines, on a real adapter", () => {
       "no WebGPU adapter — is --enable-unsafe-webgpu still set?",
     );
 
-    expect(result.variants).toHaveLength(8);
+    expect(result.variants).toHaveLength(10);
     for (const variant of result.variants) {
       // A validation error names its variant — far more useful than a black
       // pixel.
       expect(variant.error, variant.name).toBeNull();
       // Ambient light (plus §59's emissive floor) lights every variant, the
       // normal-less ones by design; the quad's centre must not be background.
+      if (variant.name.startsWith("uv-")) {
+        const blue = variant.name === "uv-blue";
+        expect(variant.center[blue ? 0 : 2]).toBeLessThan(20);
+        expect(variant.center[blue ? 2 : 0]).toBeGreaterThan(80);
+        continue;
+      }
       expect(
         variant.center[0],
         `${variant.name} rasterised nothing`,

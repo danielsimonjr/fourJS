@@ -78,6 +78,8 @@ export interface WgpuPipelineRequest {
   readonly normalMap: boolean;
   readonly occlusionMap: boolean;
   readonly emissiveMap: boolean;
+  readonly uvTransform?: boolean;
+  readonly environment?: boolean;
 }
 
 /**
@@ -111,6 +113,8 @@ export class WgpuPipelineMemo {
   #normalMap = false;
   #occlusionMap = false;
   #emissiveMap = false;
+  #uvTransform = false;
+  #environment = false;
 
   #hasStencil = false;
   #stencilFunc = "";
@@ -174,6 +178,8 @@ export class WgpuPipelineMemo {
       this.#normalMap === request.normalMap &&
       this.#occlusionMap === request.occlusionMap &&
       this.#emissiveMap === request.emissiveMap &&
+      this.#uvTransform === (request.uvTransform === true) &&
+      this.#environment === (request.environment === true) &&
       this.#hasStencil === hasStencil &&
       this.#stencilFunc === stencilFunc &&
       this.#stencilReadMask === stencilReadMask &&
@@ -211,6 +217,8 @@ export class WgpuPipelineMemo {
       ...(request.normalMap ? { normalMap: true } : {}),
       ...(request.occlusionMap ? { occlusionMap: true } : {}),
       ...(request.emissiveMap ? { emissiveMap: true } : {}),
+      ...(request.uvTransform ? { uvTransform: true } : {}),
+      ...(request.environment ? { environment: true } : {}),
     };
     const pipeline = cache.acquire(descriptor);
 
@@ -235,6 +243,8 @@ export class WgpuPipelineMemo {
     this.#normalMap = request.normalMap;
     this.#occlusionMap = request.occlusionMap;
     this.#emissiveMap = request.emissiveMap;
+    this.#uvTransform = request.uvTransform === true;
+    this.#environment = request.environment === true;
     this.#hasStencil = hasStencil;
     this.#stencilFunc = stencilFunc;
     this.#stencilReadMask = stencilReadMask;
@@ -273,6 +283,8 @@ export interface MutableWgpuPipelineRequest {
   normalMap: boolean;
   occlusionMap: boolean;
   emissiveMap: boolean;
+  uvTransform: boolean;
+  environment: boolean;
 }
 
 /** A fresh request record at the unlit family's defaults. */
@@ -298,5 +310,7 @@ export function createPipelineRequest(): MutableWgpuPipelineRequest {
     normalMap: false,
     occlusionMap: false,
     emissiveMap: false,
+    uvTransform: false,
+    environment: false,
   };
 }

@@ -76,6 +76,11 @@ export type {
   MaterialTextureMinFilter,
   MaterialTextureWrap,
 } from "./texture.js";
+export type {
+  StandardTextureSlot,
+  StandardTextureTransforms,
+  TextureUvTransform,
+} from "./texture-uv-transform.js";
 export type { ColorRGBA, UnlitMaterialOptions } from "./unlit-material.js";
 export { UnlitMaterial } from "./unlit-material.js";
 export { liveMaterialCount } from "./resource-memory.js";

@@ -101,6 +101,8 @@ export type {
   GltfChannelRecord,
   GltfLoaderOptions,
   GltfMaterialRecord,
+  GltfTextureTransform,
+  GltfTextureSlot,
   GltfMeshRecord,
   GltfLightRecord,
   GltfNodeRecord,
@@ -192,5 +194,6 @@ export type {
   ObjPointData,
   ObjRange,
 } from "./obj.js";
+export { createTgaTextureLoader, type TgaTextureOptions } from "./tga.js";
 export { createPlyLoader } from "./ply.js";
 export type { PlyAsset, PlyLoaderOptions } from "./ply.js";

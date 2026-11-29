@@ -72,6 +72,21 @@ export function registerGpuReadbackTest(): void {
     });
   });
 
+  test("desktop stereo renders opposite foreground parallax in adjacent viewports", async ({
+    page,
+  }, info) => {
+    const backend = info.project.name === "webgpu" ? "webgpu" : "webgl";
+    expect(
+      await page.evaluate(
+        (b) => window.fourStereoCameraProbe!(b as "webgl" | "webgpu"),
+        backend,
+      ),
+    ).toEqual([
+      { count: 4, center: 20 },
+      { count: 4, center: 12 },
+    ]);
+  });
+
   test("RFC 0009 refresh then CanvasTexture upload preserves target pixels", async ({
     page,
   }, info) => {
@@ -98,6 +113,19 @@ export function registerGpuReadbackTest(): void {
     for (const [i, expected] of [128, 0, 128, 191].entries())
       expect(Math.abs(pixels.blended[i] - expected)).toBeLessThanOrEqual(1);
   });
+  test("WebXR renders left and right views into the compositor framebuffer", async ({
+    page,
+  }, info) => {
+    test.skip(info.project.name === "webgpu", "WebXR base layers use WebGL");
+    expect(await page.evaluate(() => window.fourXrFramebufferProbe!())).toEqual(
+      [
+        [255, 0, 0, 255],
+        [0, 255, 0, 255],
+        [0, 0, 0, 0],
+      ],
+    );
+  });
+
   test("alpha cutouts preserve colour, depth, picking and shadow silhouettes", async ({
     page,
   }, info) => {
@@ -108,6 +136,10 @@ export function registerGpuReadbackTest(): void {
     );
     expect(cutoff.shadow[0][0]).toBeGreaterThan(160);
     expect(cutoff.shadow[1][0]).toBeLessThan(50);
+    expect(cutoff.mirroredShadow[0][0]).toBeLessThan(50);
+    expect(cutoff.mirroredShadow[1][0]).toBeGreaterThan(160);
+    expect(cutoff.mirroredPicks).toEqual([true, true]);
+    expect(cutoff.mirrored).toEqual([cutoff.masked[1], cutoff.masked[0]]);
     expect(cutoff.picked).toEqual([true, true]);
     expect(cutoff.masked).toEqual([
       [0, 0, 255, 255],
