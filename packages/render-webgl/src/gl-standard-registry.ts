@@ -71,7 +71,12 @@ export interface StandardPipeline {
     color: readonly number[] | undefined,
     distance: number | undefined,
   ): void;
-  setTransmission?(weight: number, thickness: number, ior: number): void;
+  setTransmission?(
+    weight: number,
+    thickness: number,
+    ior: number,
+    dispersion: number,
+  ): void;
   /** Uploads thin-film strength, IOR and its nanometre thickness interval. */
   /** Sets specular stretch and tangent-space rotation. */
   setAnisotropy?(

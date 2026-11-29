@@ -251,6 +251,8 @@ export interface StandardMaterialOptions extends MaterialOptions {
   transmission?: number;
   /** Optical path length through the surface in local scene units. */
   thickness?: number;
+  /** Nonnegative chromatic dispersion of transmitted light. Defaults to zero. */
+  dispersion?: number;
   /** Green-channel multiplier for thickness, in linear space. */
   thicknessMap?: MaterialTexture | null;
   /** Linear RGB remaining after one attenuation distance. */
@@ -352,9 +354,9 @@ function validAttenuationDistance(value: number): number {
     throw new RangeError("Attenuation distance must be positive.");
   return value;
 }
-function validThickness(value: number): number {
+function nonnegative(value: number, name: string): number {
   if (!Number.isFinite(value) || value < 0)
-    throw new RangeError("Thickness must be finite and nonnegative.");
+    throw new RangeError(name + " must be finite and nonnegative.");
   return value;
 }
 
@@ -500,6 +502,7 @@ export class StandardMaterial extends Material {
   #sheenRoughnessMap: MaterialTexture | null;
   #transmission: number;
   #thickness: number;
+  #dispersion: number;
   #thicknessMap: MaterialTexture | null;
   readonly attenuationColor: ColorRGB;
   #attenuationDistance: number;
@@ -580,7 +583,8 @@ export class StandardMaterial extends Material {
     this.#sheenColorMap = options.sheenColorMap ?? null;
     this.#sheenRoughnessMap = options.sheenRoughnessMap ?? null;
     this.#transmission = physicalFactor(options.transmission ?? 0);
-    this.#thickness = validThickness(options.thickness ?? 0);
+    this.#thickness = nonnegative(options.thickness ?? 0, "Thickness");
+    this.#dispersion = nonnegative(options.dispersion ?? 0, "Dispersion");
     this.#thicknessMap = options.thicknessMap ?? null;
     const volumeTint = options.attenuationColor ?? [1, 1, 1];
     this.attenuationColor = [
@@ -855,7 +859,15 @@ export class StandardMaterial extends Material {
     return this.#thickness;
   }
   set thickness(value: number) {
-    this.#thickness = validThickness(value);
+    this.#thickness = nonnegative(value, "Thickness");
+    this.markDirty();
+  }
+  /** Strength of the wavelength-dependent refractive index. */
+  get dispersion(): number {
+    return this.#dispersion;
+  }
+  set dispersion(value: number) {
+    this.#dispersion = nonnegative(value, "Dispersion");
     this.markDirty();
   }
   /** Linear green-channel optical thickness multiplier. */

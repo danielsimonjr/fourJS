@@ -13604,6 +13604,7 @@ describe("Standard material normal and occlusion maps", () => {
     const material = Object.assign(new TestStandardMaterial(), {
       transmission: 0.75,
       thickness: 0.25,
+      dispersion: 1.625,
       ior: 1.25,
       transmissionMap: new TestTexture().asTexture,
     });
@@ -13619,6 +13620,12 @@ describe("Standard material normal and occlusion maps", () => {
     };
     renderer.render(root, [view], undefined, target);
     const uniforms = standardUniforms(gl);
+    expect(uploadsAt(gl, uniforms.get("transmissionParams"))).toContainEqual([
+      0.75,
+      0.25,
+      Math.fround(0.8),
+      1.625,
+    ]);
     expect(uploadsAt(gl, uniforms.get("transmissionScene"))).toContain(13);
     expect(uploadsAt(gl, uniforms.get("transmissionMap"))).toContain(14);
     expect(gl.callsOf("activeTexture").at(-1)?.args[0]).toBe(GL.TEXTURE0);

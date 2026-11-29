@@ -457,7 +457,7 @@ export function standardShaderSource(
   if (surface.uvTransform) {
     drawBlock = drawBlock.replace(
       "\n};",
-      "\n  @align(256) uvRows : array<vec4<f32>, 34>,\n  specularFactors : vec4<f32>,\n  transmissionParams:vec4<f32>,\n  sheenFactors:vec4<f32>,\n  volumeAttenuation:vec4<f32>,\n  filmFactors:vec4<f32>,\n  anisotropyFactors:vec4<f32>,\n};",
+      "\n  @align(256) uvRows : array<vec4<f32>, 34>,\n  specularFactors : vec4<f32>,\n  transmissionParams:vec4<f32>,\n  sheenFactors:vec4<f32>,\n  volumeAttenuation:vec4<f32>,\n  filmFactors:vec4<f32>,\n  anisotropyFactors:vec4<f32>,\n  dispersion:f32,\n};",
     );
     drawBlock += `
 fn materialUv(${surface.secondaryUv ? "primary: vec2<f32>, secondary: vec2<f32>" : "uv: vec2<f32>"}, row: u32) -> vec2<f32> {
@@ -592,6 +592,27 @@ fn layeredLobe(n:vec3<f32>, v:vec3<f32>, l:vec3<f32>, nDotL:f32, diffuseColor:ve
     coatDot * directLobe(coatNormal,v,l,coatDot,vec3<f32>(0.0),vec3<f32>(0.04),1.0,r*r*r*r,vec4<f32>(0.0),vec4<f32>(0.0));
 }
 
+${
+  surface.transmission
+    ? `
+fn transmissionRay(position:vec3<f32>,v:vec3<f32>,n:vec3<f32>,scaledThickness:vec3<f32>,rough:f32,eta:f32)->vec3<f32> {
+  let ray=refract(-v,n,eta);
+  let path=ray*scaledThickness;
+  let exitClip=draw.viewProjection*vec4<f32>(position+path,1.0);
+  let sceneUv=vec2<f32>(0.5)+vec2<f32>(0.5,-0.5)*exitClip.xy/exitClip.w;
+  let spread=vec2<f32>(rough*rough*(1.0-eta)*16.0)/vec2<f32>(textureDimensions(sceneTexture));
+  var transmittedColor=textureSampleLevel(sceneTexture,sceneSampler,sceneUv,0.0).rgb;
+  if (spread.x>0.0) {
+    transmittedColor=0.4*transmittedColor+0.15*(textureSampleLevel(sceneTexture,sceneSampler,sceneUv+spread,0.0).rgb+textureSampleLevel(sceneTexture,sceneSampler,sceneUv-spread,0.0).rgb+
+      textureSampleLevel(sceneTexture,sceneSampler,sceneUv+vec2<f32>(spread.x,-spread.y),0.0).rgb+textureSampleLevel(sceneTexture,sceneSampler,sceneUv+vec2<f32>(-spread.x,spread.y),0.0).rgb);
+  }
+  let absorption=length(path)*draw.volumeAttenuation.w;
+  if(absorption>0.0){transmittedColor*=pow(draw.volumeAttenuation.rgb,vec3<f32>(absorption));}
+  return transmittedColor;
+}
+`
+    : ""
+}
 @fragment
 fn ${FRAGMENT_ENTRY_POINT}(input : VertexOutput) -> @location(0) vec4<f32> {
 ${
@@ -729,21 +750,17 @@ ${
     shaded *= coatTransmission;${
       surface.transmission
         ? `
-    let ray=refract(-v,n,draw.transmissionParams.z);
     let scale=vec3<f32>(length(draw.model[0].xyz),length(draw.model[1].xyz),length(draw.model[2].xyz));
-    let path=ray*scale*thickness;
-    let exitClip=draw.viewProjection*vec4<f32>(input.worldPosition+path,1.0);
-    let sceneUv=vec2<f32>(0.5)+vec2<f32>(0.5,-0.5)*exitClip.xy/exitClip.w;
-    let fresnel=mix(mix(f0,vec3<f32>(f90),pow(1.0-clamp(dot(n,v),0.0,1.0),5.0)),film.rgb,film.a);
     let rough = ${metalRoughness ? "roughness" : "draw.surface.y"};
-    let spread=vec2<f32>(rough*rough*(1.0-draw.transmissionParams.z)*16.0)/vec2<f32>(textureDimensions(sceneTexture));
-    var transmittedColor=textureSampleLevel(sceneTexture,sceneSampler,sceneUv,0.0).rgb;
-    if (spread.x>0.0) {
-      transmittedColor=0.4*transmittedColor+0.15*(textureSampleLevel(sceneTexture,sceneSampler,sceneUv+spread,0.0).rgb+textureSampleLevel(sceneTexture,sceneSampler,sceneUv-spread,0.0).rgb+
-        textureSampleLevel(sceneTexture,sceneSampler,sceneUv+vec2<f32>(spread.x,-spread.y),0.0).rgb+textureSampleLevel(sceneTexture,sceneSampler,sceneUv+vec2<f32>(-spread.x,spread.y),0.0).rgb);
+    let eta=draw.transmissionParams.z;
+    let scaledThickness=scale*thickness;
+    var transmittedColor=transmissionRay(input.worldPosition,v,n,scaledThickness,rough,eta);
+    if(draw.dispersion>0.0 && eta>0.0 && eta<1.0) {
+      let shift=(1.0-eta)*draw.dispersion*0.025;
+      transmittedColor.r=transmissionRay(input.worldPosition,v,n,scaledThickness,rough,eta/max(eta,1.0-shift)).r;
+      transmittedColor.b=transmissionRay(input.worldPosition,v,n,scaledThickness,rough,eta/(1.0+shift)).b;
     }
-    let absorption=length(path)*draw.volumeAttenuation.w;
-    if(absorption>0.0){transmittedColor*=pow(draw.volumeAttenuation.rgb,vec3<f32>(absorption));}
+    let fresnel=mix(mix(f0,vec3<f32>(f90),pow(1.0-clamp(dot(n,v),0.0,1.0),5.0)),film.rgb,film.a);
     shaded+=transmittedColor*albedo*(1.0-metalness)*transmitted*(1.0-fresnel)*coatTransmission;`
         : ""
     }
