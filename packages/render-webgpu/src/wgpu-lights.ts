@@ -317,12 +317,19 @@ export const HEMISPHERE_IRRADIANCE_WGSL = `fn hemisphereIrradiance(n : vec3<f32>
 }
 
 fn hemisphereAmbient(normalLength : f32, n : vec3<f32>) -> vec3<f32> {
+  var indirect = mix(lights.hemisphereGround.xyz, lights.hemisphereSky.xyz, 0.5);
   if (normalLength > 0.0) {
-    return hemisphereIrradiance(n) + max(vec3<f32>(0.0), lights.probe[0].xyz + (lights.probe[1].xyz*n.y + lights.probe[2].xyz*n.z + lights.probe[3].xyz*n.x) +
-    (lights.probe[4].xyz*n.x*n.y + lights.probe[5].xyz*n.y*n.z + lights.probe[7].xyz*n.x*n.z) +
-    lights.probe[6].xyz*(3.0*n.z*n.z-1.0) + lights.probe[8].xyz*(n.x*n.x-n.y*n.y));
+    indirect = hemisphereIrradiance(n);
   }
-  return mix(lights.hemisphereGround.xyz, lights.hemisphereSky.xyz, 0.5) + max(vec3<f32>(0.0), lights.probe[0].xyz);
+  if (lights.counts.z == 0.0) { return indirect; }
+  var probe = lights.probe[0].xyz;
+  if (normalLength > 0.0) {
+    probe += lights.probe[1].xyz * n.y + lights.probe[2].xyz * n.z + lights.probe[3].xyz * n.x
+      + lights.probe[4].xyz * n.x*n.y + lights.probe[5].xyz * n.y*n.z
+      + lights.probe[6].xyz * (3.0*n.z*n.z - 1.0) + lights.probe[7].xyz * n.x*n.z
+      + lights.probe[8].xyz * (n.x*n.x - n.y*n.y);
+  }
+  return indirect + max(vec3<f32>(0.0), probe);
 }`;
 
 /**
@@ -465,7 +472,7 @@ export function writeLightUniforms(
   const counts = floatBase + LIGHT_COUNTS_OFFSET / 4;
   staging[counts] = lights.punctualCount;
   staging[counts + 1] = environmentIntensity;
-  staging[counts + 2] = 0;
+  staging[counts + 2] = Number(lights.hasLightProbe);
   staging[counts + 3] = 0;
 
   const positions = floatBase + LIGHT_PUNCTUAL_POSITION_OFFSET / 4;

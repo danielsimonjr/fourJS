@@ -858,10 +858,7 @@ function writeExtraDirectional(
   const slot = MAX_PUNCTUAL_LIGHTS + walkExtraCount;
   walkExtraCount += 1;
   const vector = slot * 3;
-  light.getWorldDirection(lightScratch);
-  out.punctualDirections[vector] = lightScratch.x;
-  out.punctualDirections[vector + 1] = lightScratch.y;
-  out.punctualDirections[vector + 2] = lightScratch.z;
+  light.getWorldDirection(lightScratch).toArray(out.punctualDirections, vector);
   writeLightColor(out.punctualColors, vector, light.color, light.intensity);
   out.punctualParams[slot * 4 + 3] = EXTRA_DIRECTIONAL_FLAG;
 }
@@ -874,21 +871,22 @@ function writeExtraDirectional(
 function compactExtraDirectionals(out: SceneLights): void {
   const base = out.punctualCount;
   if (walkExtraCount > 0 && base < MAX_PUNCTUAL_LIGHTS) {
-    for (let i = 0; i < walkExtraCount; i += 1) {
-      const from = MAX_PUNCTUAL_LIGHTS + i;
-      const to = base + i;
-      for (let c = 0; c < 3; c += 1) {
-        out.punctualDirections[to * 3 + c] =
-          out.punctualDirections[from * 3 + c];
-        out.punctualColors[to * 3 + c] = out.punctualColors[from * 3 + c];
-        out.punctualDirections[from * 3 + c] = 0;
-        out.punctualColors[from * 3 + c] = 0;
-      }
-      out.punctualParams[to * 4 + 3] = EXTRA_DIRECTIONAL_FLAG;
-      out.punctualParams[from * 4 + 3] = 0;
-    }
+    moveExtraSlots(out.punctualDirections, 3, base);
+    moveExtraSlots(out.punctualColors, 3, base);
+    moveExtraSlots(out.punctualParams, 4, base);
   }
   out.punctualCount = base + walkExtraCount;
+}
+
+/** Moves contiguous extra-light slots, including overlapping source and destination. */
+function moveExtraSlots(
+  values: Float32Array,
+  width: number,
+  base: number,
+): void {
+  const end = width * (MAX_PUNCTUAL_LIGHTS + walkExtraCount);
+  values.copyWithin(base * width, MAX_PUNCTUAL_LIGHTS * width, end);
+  values.fill(0, (base + walkExtraCount) * width, end);
 }
 
 /**
@@ -908,19 +906,15 @@ function writePunctualLight(
   const vector = index * 3;
   const params = index * 4;
 
-  light.getWorldPosition(lightScratch);
-  out.punctualPositions[vector] = lightScratch.x;
-  out.punctualPositions[vector + 1] = lightScratch.y;
-  out.punctualPositions[vector + 2] = lightScratch.z;
+  light.getWorldPosition(lightScratch).toArray(out.punctualPositions, vector);
 
   writeLightColor(out.punctualColors, vector, light.color, light.intensity);
 
   out.punctualParams[params] = light.range;
   if (light.lightType === "spot") {
-    light.getWorldDirection(lightScratch);
-    out.punctualDirections[vector] = lightScratch.x;
-    out.punctualDirections[vector + 1] = lightScratch.y;
-    out.punctualDirections[vector + 2] = lightScratch.z;
+    light
+      .getWorldDirection(lightScratch)
+      .toArray(out.punctualDirections, vector);
 
     const cosOuter = Math.cos(light.outerConeAngle);
     const cosInner = Math.cos(light.innerConeAngle);
