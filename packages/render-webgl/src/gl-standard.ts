@@ -374,7 +374,13 @@ void main() {
     float alpha2 = alpha * alpha;
 
     if (environmentIntensity > 0.0) {
-      shaded += environmentLobe(n,v,diffuseColor,f0,alpha2) * occlusion;
+      vec3 indirect = environmentLobe(n,v,diffuseColor,f0,alpha2) * coatTransmission;
+      if (clearcoatFactors.x > 0.0) {
+        float coatAlpha = max(clearcoatFactors.y,MIN_ROUGHNESS);
+        coatAlpha *= coatAlpha;
+        indirect += clearcoatFactors.x * environmentLobe(n,v,vec3(0),vec3(0.04),coatAlpha*coatAlpha);
+      }
+      shaded += indirect * occlusion;
     }
     vec3 l = -lightDirection;
     float nDotL = dot(n, l);

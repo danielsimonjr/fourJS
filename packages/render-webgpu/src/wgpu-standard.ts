@@ -524,7 +524,13 @@ ${
     let alpha2 = alpha * alpha;${
       environment
         ? `
-    shaded += environmentLobe(n, v, diffuseColor, f0, alpha2)${surface.occlusion ? " * occlusion" : ""};`
+    var indirect = environmentLobe(n, v, diffuseColor, f0, alpha2) * coatTransmission;
+    if (draw.coat.x > 0.0) {
+      var coatAlpha = max(draw.coat.y,MIN_ROUGHNESS);
+      coatAlpha *= coatAlpha;
+      indirect += draw.coat.x * environmentLobe(n,v,vec3<f32>(0),vec3<f32>(0.04),coatAlpha*coatAlpha);
+    }
+    shaded += indirect${surface.occlusion ? " * occlusion" : ""};`
         : ""
     }
 
