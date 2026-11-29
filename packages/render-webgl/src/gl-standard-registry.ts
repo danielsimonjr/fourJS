@@ -51,6 +51,8 @@ export interface StandardPipeline {
     roughness: number,
     emissive: readonly [number, number, number],
     dielectricReflectance?: number,
+    clearcoat?: number,
+    clearcoatRoughness?: number,
   ): void;
   /** Uploads the scene ambient term (§68). */
   setAmbientLight(color: readonly [number, number, number]): void;

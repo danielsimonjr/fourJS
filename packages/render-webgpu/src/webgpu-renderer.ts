@@ -247,6 +247,7 @@ import {
   STANDARD_EMISSIVE_OFFSET,
   STANDARD_MORPH_WEIGHTS_OFFSET,
   STANDARD_SURFACE_OFFSET,
+  STANDARD_COAT_OFFSET,
   STANDARD_UNIFORM_BYTES,
   createStandardBindGroupLayout,
 } from "./wgpu-standard.js";
@@ -4511,6 +4512,9 @@ export class WebgpuRenderer implements Renderer {
     staging[emissiveBase + 1] = emissive[1];
     staging[emissiveBase + 2] = emissive[2];
     staging[emissiveBase + 3] = (material.dielectricReflectance ?? 0.04) - 0.04;
+    staging[base + STANDARD_COAT_OFFSET / 4] = material.clearcoat ?? 0;
+    staging[base + STANDARD_COAT_OFFSET / 4 + 1] =
+      material.clearcoatRoughness ?? 0;
     const surfaceBase = base + STANDARD_SURFACE_OFFSET / 4;
     staging[surfaceBase] = material.metalness;
     staging[surfaceBase + 1] = material.roughness;
