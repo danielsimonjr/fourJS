@@ -420,6 +420,8 @@ it("round-trips embedded PNG rows, RGBA channels, sampler reuse and transformed 
     colorSpace: "srgb",
     wrap: "repeat",
     filter: "nearest",
+    minFilter: "linear-mipmap-nearest",
+    mipmaps: true,
   });
   const packed = new Texture({
     width: 2,
@@ -427,6 +429,8 @@ it("round-trips embedded PNG rows, RGBA channels, sampler reuse and transformed 
     data: pixels,
     wrap: "repeat",
     filter: "nearest",
+    minFilter: "linear-mipmap-nearest",
+    mipmaps: true,
   });
   const material = new StandardMaterial({
     map: color,
@@ -458,7 +462,7 @@ it("round-trips embedded PNG rows, RGBA channels, sampler reuse and transformed 
   expect(document.images).toHaveLength(2);
   expect(document.textures).toHaveLength(2);
   expect(document.samplers).toEqual([
-    { magFilter: 9728, minFilter: 9728, wrapS: 10497, wrapT: 10497 },
+    { magFilter: 9728, minFilter: 9985, wrapS: 10497, wrapT: 10497 },
   ]);
   for (const image of document.images) {
     expect(image.mimeType).toBe("image/png");
@@ -489,6 +493,8 @@ it("round-trips embedded PNG rows, RGBA channels, sampler reuse and transformed 
     colorSpace: "srgb",
     wrap: "repeat",
     filter: "nearest",
+    minFilter: "linear-mipmap-nearest",
+    mipmaps: true,
   });
   expect(a.material.normalMap?.colorSpace).toBe("linear");
   for (const [i, value] of material.textureTransformRows!.entries())

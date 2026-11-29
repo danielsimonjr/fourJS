@@ -98,6 +98,9 @@ export type TextureColorSpace = "srgb" | "linear";
 
 /** Sampling between texel centres; `@fourjs/render`'s `TextureFilter`. */
 export type TextureFilterMode = "nearest" | "linear";
+/** Minification filter and optional mip-level interpolation. */
+export type TextureMinFilterMode =
+  TextureFilterMode | `${TextureFilterMode}-mipmap-${TextureFilterMode}`;
 
 /** Addressing outside `[0, 1]`; `@fourjs/render`'s `TextureWrap`. */
 export type TextureWrapMode = "clamp-to-edge" | "repeat" | "mirrored-repeat";
@@ -173,6 +176,8 @@ export interface TextureLoaderOptions {
   readonly filter?: TextureFilterMode;
   /** §77 wrap mode put on the result. Defaults to none, i.e. `"clamp-to-edge"`. */
   readonly wrap?: TextureWrapMode;
+  /** Optional minification override. Mip-selecting filters generate a chain on upload. */
+  readonly minFilter?: TextureMinFilterMode;
   /**
    * §96 decoded-size bound in bytes. Defaults to
    * {@link DEFAULT_MAXIMUM_DECODED_BYTES}; `Number.POSITIVE_INFINITY` disables
@@ -218,6 +223,8 @@ export class TextureAsset implements Disposable {
   readonly filter: TextureFilterMode | undefined;
   /** §77 wrap mode, or `undefined` for the renderer's default. */
   readonly wrap: TextureWrapMode | undefined;
+  readonly minFilter: TextureMinFilterMode | undefined;
+  readonly mipmaps: boolean;
 
   constructor(
     texels: DecodedTexels,
@@ -225,6 +232,8 @@ export class TextureAsset implements Disposable {
       readonly colorSpace?: TextureColorSpace;
       readonly filter?: TextureFilterMode;
       readonly wrap?: TextureWrapMode;
+      /** Optional minification override. Mip-selecting filters generate a chain on upload. */
+      readonly minFilter?: TextureMinFilterMode;
     } = {},
   ) {
     this.#width = texels.width;
@@ -233,6 +242,8 @@ export class TextureAsset implements Disposable {
     this.colorSpace = options.colorSpace;
     this.filter = options.filter;
     this.wrap = options.wrap;
+    this.minFilter = options.minFilter;
+    this.mipmaps = options.minFilter?.includes("-mipmap-") ?? false;
   }
 
   /** Width in texels. */
@@ -483,6 +494,7 @@ export function createTextureDecoder(
         colorSpace: options.colorSpace,
         filter: options.filter,
         wrap: options.wrap,
+        minFilter: options.minFilter,
       },
     );
   };
