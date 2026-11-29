@@ -180,6 +180,8 @@ export interface BufferGeometryOptions {
   uvs?: Float32Array;
   /** Secondary UV coordinates for materials that select a second texture coordinate set. */
   uvs1?: Float32Array;
+  /** Unit tangent XYZ and bitangent handedness W, four finite floats per vertex. */
+  tangents?: Float32Array;
   /**
    * Optional per-vertex straight RGBA colors, index-aligned with `positions`
    * (§53, §60a). Length must be `4 / 3` of `positions.length` — four floats
@@ -235,7 +237,16 @@ const EMPTY_POSITIONS = new Float32Array(0);
 
 /** Vertices (or indices) that make up one primitive, per draw mode. */
 function primitiveSize(mode: GeometryDrawMode): number {
-  return mode === "points" ? 1 : mode === "triangles" ? 3 : 2;
+  switch (mode) {
+    case "points":
+      return 1;
+    case "lines":
+      return 2;
+    case "triangles":
+      return 3;
+    default:
+      throw new RangeError("Unsupported geometry draw mode: " + String(mode));
+  }
 }
 
 /**
@@ -462,6 +473,7 @@ export class BufferGeometry extends Geometry {
 
   #uvs: Float32Array | undefined;
   #uvs1: Float32Array | undefined;
+  #tangents: Float32Array | undefined;
 
   #colors: Float32Array | undefined;
 
@@ -531,6 +543,14 @@ export class BufferGeometry extends Geometry {
     );
     this.#uvs = options.uvs;
     this.#uvs1 = options.uvs1;
+    validateAttribute(
+      "tangents",
+      options.tangents,
+      4,
+      options.positions.length / 3,
+      "§53",
+    );
+    this.#tangents = options.tangents;
     this.#colors = options.colors;
     this.#joints = options.joints;
     this.#weights = options.weights;
@@ -568,6 +588,7 @@ export class BufferGeometry extends Geometry {
   }
 
   set positions(value: Float32Array) {
+    validateAttribute("tangents", this.#tangents, 4, value.length / 3, "§53");
     validateAttribute("uvs1", this.#uvs1, 2, value.length / 3, "§53, §55");
     validate(
       value,
@@ -658,6 +679,17 @@ export class BufferGeometry extends Geometry {
     );
     const before = this.byteLength;
     this.#uvs = value;
+    this.#mutated(before);
+  }
+
+  /** Authored tangent XYZ and handedness W for bitangent = W × cross(normal, tangent). */
+  get tangents(): Float32Array | undefined {
+    return this.#tangents;
+  }
+  set tangents(value: Float32Array | undefined) {
+    validateAttribute("tangents", value, 4, this.vertexCount, "§53");
+    const before = this.byteLength;
+    this.#tangents = value;
     this.#mutated(before);
   }
 
@@ -972,6 +1004,7 @@ export class BufferGeometry extends Geometry {
       (this.#normals?.byteLength ?? 0) +
       (this.#uvs?.byteLength ?? 0) +
       (this.#uvs1?.byteLength ?? 0) +
+      (this.#tangents?.byteLength ?? 0) +
       (this.#colors?.byteLength ?? 0) +
       (this.#joints?.byteLength ?? 0) +
       (this.#weights?.byteLength ?? 0) +
@@ -1212,6 +1245,7 @@ export class BufferGeometry extends Geometry {
     this.#normals = undefined;
     this.#uvs = undefined;
     this.#uvs1 = undefined;
+    this.#tangents = undefined;
     this.#colors = undefined;
     this.#joints = undefined;
     this.#weights = undefined;
@@ -1243,6 +1277,7 @@ export function copyGeometryStreams(
     normals: optional(source.normals),
     uvs: optional(source.uvs, 2),
     uvs1: optional(source.uvs1, 2),
+    tangents: optional(source.tangents, 4),
     colors: optional(source.colors, 4),
     joints:
       source.joints === undefined

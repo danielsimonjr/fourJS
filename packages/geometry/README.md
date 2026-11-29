@@ -30,6 +30,7 @@ scene.add(decal);
 - **`BufferGeometry`** — positions, optional normals, index (`GeometryIndexArray`), draw mode (`GeometryDrawMode`, including `"lines"`), and bounds (`GeometryBounds`).
 - **PLY export** — `exportPly(meshes, format)` writes indexed or unindexed triangles, or point clouds, with optional affine transforms, normals, UVs, and vertex colors. The default format is `"ascii"`. Choose `"binary_little_endian"` or `"binary_big_endian"` for binary output. RGB uses sRGB bytes and alpha uses linear bytes.
 - **2D primitive factories** — `boxGeometry`, `planeGeometry`, `circleGeometry2D`, `polygonGeometry2D`, each with an options type.
+- **Camera frustum guides** — `new CameraFrustumGeometry(camera.inverseProjectionMatrix)` shows the local clip volume and up direction. Attach the line mesh to the camera and call `updateProjection` after changing its lens. Set `depthRange` for zero-to-one projections and `farDistance` for an infinite far plane.
 - **Wide 3D lines** — `wideLineGeometry(points, { clipFromLocal, viewportWidth, viewportHeight, width })` converts a polyline to native triangles at a constant pixel width. Supply the active projection × view × world matrix and rebuild when it changes. Supports independent segments, closed loops and bounded miter joins.
 - **3D primitive factories** — `sphereGeometry`, `cylinderGeometry`, `coneGeometry`, `capsuleGeometry`, `torusGeometry`, `latheGeometry`, `tubeGeometry`, `extrudeGeometry`, `heightFieldGeometry`.
 - **`Path`** (§51) — the six segment kinds, a fluent builder, flatten / subdivide / simplify / reverse / transform, length and point/tangent/normal evaluation, closest-point queries, `fillRings` for the two fill rules, and flatten-then-clip Booleans (`booleanOp` / `union` / `intersect` / `subtract` / `xor`).
@@ -72,13 +73,18 @@ GLB hierarchy export supports skinned mesh nodes. Each skin retains joint order,
 `computeTangents(geometry)` produces a packed four-component tangent stream
 from triangle positions, normals, and UVs. The fourth component gives the
 bitangent sign for mirrored charts. Indexed meshes share tangent contributions
-across incident faces.
+across incident faces. Assign the result to `geometry.tangents` to carry the frame through cloning, vertex remapping, affine baking, CPU skinning and GPU upload. glTF import and export reverse the handedness component to account for the native UV origin.
 
 Use `parametricGeometry((u, v, out) => out.set(u, v, u * v), slices, stacks)`
 to build a renderable UV patch. The builder generates positions, surface normals,
 texture coordinates and indexed triangles from the supplied function.
 
 The GLB hierarchy exporter accepts named transform channels with STEP, LINEAR or CUBICSPLINE interpolation. Each animation target uses local translation, rotation and scale. Time accessors store their first and last sample and are independent of vertex buffers.
+
+`tessellateMesh(mesh, maxEdgeLength, maxIterations, maxTriangles)` bisects
+the longest edge of each oversized triangle per pass. The output has independent
+corners with interpolated UVs, colors, normals and absolute morph streams.
+Skinned midpoints retain the four strongest combined joint influences.
 
 GLB material export writes `KHR_materials_unlit` for native `UnlitMaterial` and for `StandardMaterial` with `unlit: true`. Unlit exports include the base color, its texture, and alpha settings.
 

@@ -66,6 +66,7 @@
  * **Refused, loudly and by name** (§85, §96 — retrying cannot fix a file):
  * any `extensionsRequired` entry other than `KHR_draco_mesh_compression`
  * (with `dracoDecoder`), `KHR_texture_basisu` (with `basisTranscoder`),
+ * `EXT_texture_webp` and `EXT_texture_avif` (with their respective image decoders),
  * `KHR_texture_transform` (a shared selected coordinate set per primitive), `KHR_materials_ior`,
  * `KHR_materials_emissive_strength`, `KHR_materials_unlit`, and `KHR_lights_punctual`,
  * more than four morph targets (`primitive.targets.length`
@@ -121,6 +122,7 @@ import type {
   DracoStreams,
 } from "./bounded-draco.js";
 import { assertImageDecoderMemory } from "./image-memory.js";
+import { probeWebp, probeAvif } from "./image-probe.js";
 import { parseKtx2 } from "./ktx2.js";
 
 import {
@@ -172,6 +174,8 @@ const TRANSMISSION_EXTENSION = "KHR_materials_transmission";
 const CLEARCOAT_EXTENSION = "KHR_materials_clearcoat";
 const IOR_EXTENSION = "KHR_materials_ior";
 const EMISSION_EXTENSION = "KHR_materials_emissive_strength";
+const WEBP_EXTENSION = "EXT_texture_webp";
+const AVIF_EXTENSION = "EXT_texture_avif";
 const BASISU_EXTENSION = "KHR_texture_basisu";
 
 /**
@@ -248,6 +252,8 @@ export interface GltfPrimitiveRecord {
   readonly uvs?: Float32Array;
   /** Secondary UV stream for mixed texture-coordinate bindings. */
   readonly uvs1?: Float32Array;
+  /** Tangent frame in the native bottom-origin UV convention. */
+  readonly tangents?: Float32Array;
   /** Optional straight RGBA colors, 4 floats per vertex (VEC3 gains alpha 1). */
   readonly colors?: Float32Array;
   /** Optional joint indices, 4 per vertex, validated against the skin. */
@@ -558,6 +564,10 @@ export interface GltfLoaderOptions {
    * that use no textures need none.
    */
   readonly decodeTexture?: TexelDecodeLike;
+  /** WebP decoder enabling EXT_texture_webp, such as createBoundedWebpDecoder. */
+  readonly decodeWebp?: TexelDecodeLike;
+  /** AVIF decoder enabling EXT_texture_avif, such as createBoundedAvifDecoder. */
+  readonly decodeAvif?: TexelDecodeLike;
   /** Optional header probe, forwarded to the texture tier (§96 pre-checks). */
   readonly probeTexture?: TexelProbeLike;
   /**
@@ -1137,25 +1147,31 @@ function resolveUri(baseUrl: string, uri: string): string {
   if (isAbsoluteUri(uri)) {
     return uri;
   }
-  const slash = baseUrl.lastIndexOf("/");
-  const base = slash === -1 ? "" : baseUrl.slice(0, slash + 1);
+  const documentPath = baseUrl.split(/[?#]/, 1)[0];
+  if (uri.startsWith("#")) return baseUrl.split("#", 1)[0] + uri;
+  if (uri.startsWith("?")) return documentPath + uri;
+  // Keep the authority outside path normalization, including a host with no path.
+  const authority =
+    /^(?:[a-z][a-z0-9+.-]*:)?\/\/[^/]*/i.exec(documentPath)?.[0] ?? "";
+  const path = documentPath.slice(authority.length);
+  const directory = path.slice(0, path.lastIndexOf("/") + 1);
+  const suffixStart = uri.search(/[?#]/);
+  const suffix = suffixStart < 0 ? "" : uri.slice(suffixStart);
+  const relative = suffixStart < 0 ? uri : uri.slice(0, suffixStart);
+  const rooted = !!authority || path.startsWith("/");
   const segments: string[] = [];
-  for (const segment of (base + uri).split("/")) {
-    if (segment === "" && segments.length === 0) {
-      segments.push("");
-    } else if (segment === ".") {
-      // The current directory: contributes nothing.
-    } else if (segment === "..") {
-      if (segments.length > 0 && segments[segments.length - 1] !== "..") {
+  for (const segment of (directory + relative).split("/")) {
+    if (!segment || segment === ".") continue;
+    if (segment === "..") {
+      if (segments.length && segments[segments.length - 1] !== "..")
         segments.pop();
-      } else {
-        segments.push("..");
-      }
-    } else if (segment !== "") {
-      segments.push(segment);
-    }
+      else if (!rooted) segments.push("..");
+    } else segments.push(segment);
   }
-  return segments.join("/");
+  const resolved = segments.join("/");
+  const trailing =
+    resolved && /(?:\/|(?:^|\/)\.\.?)$/.test(relative) ? "/" : "";
+  return authority + (rooted ? "/" : "") + resolved + trailing + suffix;
 }
 
 /** A parsed GLB container: the JSON chunk's bytes and the optional BIN chunk. */
@@ -1833,6 +1849,8 @@ export function createGltfLoader(
         // late-installed global is still seen.
         fetch: options.fetch ?? resolveGlobalFetch<unknown>(),
         decodeTexture: options.decodeTexture,
+        decodeWebp: options.decodeWebp,
+        decodeAvif: options.decodeAvif,
         probeTexture: options.probeTexture,
         maximumBytes,
         maximumSparseBytes,
@@ -1856,6 +1874,8 @@ export function createGltfLoader(
 interface ResolvedOptions {
   readonly fetch: FetchLike<unknown> | undefined;
   readonly decodeTexture: TexelDecodeLike | undefined;
+  readonly decodeWebp?: TexelDecodeLike;
+  readonly decodeAvif?: TexelDecodeLike;
   readonly probeTexture: TexelProbeLike | undefined;
   readonly maximumBytes: number;
   readonly maximumSparseBytes: number;
@@ -2109,6 +2129,8 @@ async function parseGltf(
           entry === IOR_EXTENSION ||
           entry === EMISSION_EXTENSION ||
           (entry === DRACO_EXTENSION && options.dracoDecoder !== undefined) ||
+          (entry === WEBP_EXTENSION && options.decodeWebp !== undefined) ||
+          (entry === AVIF_EXTENSION && options.decodeAvif !== undefined) ||
           (entry === BASISU_EXTENSION && options.basisTranscoder !== undefined)
         ),
     );
@@ -2356,13 +2378,17 @@ async function parseGltf(
   const imageRecords = collection(document, "images", url);
   const textureRecords = collection(document, "textures", url);
   interface TextureRef {
-    /** Plain `source` (or the extension's fallback), when present. */
+    /** Core image, used when no supported extension supplies an image. */
     readonly source: number | null;
     /** `KHR_texture_basisu` KTX2 image, kept only with a transcoder. */
     readonly basis: number | null;
     readonly sampler: number | null;
-    /** No plain `source`: unusable without a transcoder. */
-    readonly basisOnly: boolean;
+    readonly raster?: {
+      image: number;
+      decode: TexelDecodeLike;
+      probe: TexelProbeLike;
+    };
+    readonly declared: string[];
   }
   const textureRefs: TextureRef[] = [];
   for (let i = 0; i < textureRecords.length; i += 1) {
@@ -2370,11 +2396,30 @@ async function parseGltf(
     const record = asObject(textureRecords[i], url, where);
     const sourceValue = record["source"];
     let basis: number | null = null;
+    let raster: TextureRef["raster"];
+    const declared: string[] = [];
     const extensionsValue = record["extensions"];
     if (extensionsValue !== undefined) {
       const extensions = asObject(extensionsValue, url, `${where}.extensions`);
+      for (const [extension, decode, probe] of [
+        [WEBP_EXTENSION, options.decodeWebp, probeWebp],
+        [AVIF_EXTENSION, options.decodeAvif, probeAvif],
+      ] as const) {
+        if (extensions[extension] === undefined) continue;
+        declared.push(extension);
+        const at = where + ".extensions." + extension;
+        const entry = asObject(extensions[extension], url, at);
+        const image = requiredIndex(
+          entry["source"],
+          imageRecords.length,
+          url,
+          at + ".source",
+        );
+        if (decode && !raster) raster = { image, decode, probe };
+      }
       const basisValue = extensions[BASISU_EXTENSION];
       if (basisValue !== undefined) {
+        declared.push(BASISU_EXTENSION);
         const basisWhere = `${where}.extensions.${BASISU_EXTENSION}`;
         const basisRecord = asObject(basisValue, url, basisWhere);
         basis = requiredIndex(
@@ -2385,7 +2430,7 @@ async function parseGltf(
         );
       }
     }
-    if (sourceValue === undefined && basis === null) {
+    if (sourceValue === undefined && !declared.length) {
       refuse(url, where, "a texture without an image source is refused.");
     }
     textureRefs.push({
@@ -2400,7 +2445,8 @@ async function parseGltf(
             ),
       basis: options.basisTranscoder === undefined ? null : basis,
       sampler: optionalIndex(record, "sampler", samplers.length, url, where),
-      basisOnly: sourceValue === undefined,
+      raster,
+      declared,
     });
   }
 
@@ -2913,17 +2959,17 @@ async function parseGltf(
     const alphaCutoff = optionalNumber(record, "alphaCutoff", 0.5, url, where);
     if (alphaCutoff < 0)
       refuse(url, `${where}.alphaCutoff`, "must be non-negative.");
-    // A KHR_texture_basisu-only texture with no transcoder has no usable
+    // An extension-only texture with no applicable decoder has no usable
     // image: drop the slot and record it, as the fallback-less spec demands.
     const usable = (slot: string, index: number | null): number | null => {
       if (index === null) {
         return null;
       }
       const ref = textureRefs[index];
-      if (ref.source === null && ref.basis === null) {
+      if (ref.source === null && ref.basis === null && !ref.raster) {
         referencedTextures.delete(index);
         ignoredTextures.push(
-          `${slot} (textures[${String(index)}]: ${BASISU_EXTENSION} without GltfLoaderOptions.basisTranscoder)`,
+          `${slot} (textures[${String(index)}]: ${ref.declared.join(", ")} without a configured decoder)`,
         );
         return null;
       }
@@ -3178,7 +3224,7 @@ async function parseGltf(
         };
         continue;
       }
-      if (ref.source === null) {
+      if (ref.source === null && !ref.raster) {
         basisRejected.set(
           index,
           `textures[${String(index)}]: ${BASISU_EXTENSION}: KTX2 orientation '${orientation ?? "rd"}' would sample mirrored; re-encode with rows bottom-up or set basisOrientation`,
@@ -3186,7 +3232,8 @@ async function parseGltf(
         continue;
       }
     }
-    if (options.decodeTexture === undefined) {
+    const decoder = ref.raster?.decode ?? options.decodeTexture;
+    if (decoder === undefined) {
       refuse(
         url,
         where,
@@ -3194,13 +3241,14 @@ async function parseGltf(
           "decoder. Pass { decodeTexture } to createGltfLoader.",
       );
     }
-    const loaded = await loadImage(ref.source as number);
+    const loaded = await loadImage(ref.raster?.image ?? (ref.source as number));
     // The landed texture tier does the decoding, the §96 decompression
     // bounds, the §7a row flip, and the finite-dimension checks — reused
     // whole through its own decode seam rather than restated.
     const decodeTexture = createTextureDecoder({
-      decode: options.decodeTexture,
-      probe: options.probeTexture,
+      decode: decoder,
+      probe: ref.raster?.probe ?? options.probeTexture,
+      requireProbe: ref.raster !== undefined,
       name: `${options.name}-texture`,
       colorSpace: textureColorSpace.get(index) ?? "srgb",
       filter: sampler.filter,
@@ -3906,6 +3954,7 @@ async function parseGltf(
 const KNOWN_ATTRIBUTES = new Set([
   "POSITION",
   "NORMAL",
+  "TANGENT",
   "TEXCOORD_0",
   "COLOR_0",
   "JOINTS_0",
@@ -4218,6 +4267,56 @@ function parsePrimitive(
           `${where}.attributes.NORMAL`,
         ));
 
+  const tangentIndex = attributeIndex("TANGENT");
+  let tangents: Float32Array | undefined;
+  if (tangentIndex !== null) {
+    if (!normals)
+      refuse(url, where + ".attributes.TANGENT", "Tangents require NORMAL.");
+    const accessor = context.accessors[tangentIndex];
+    if (
+      accessor.type !== "VEC4" ||
+      accessor.componentType !== 5126 ||
+      accessor.normalized
+    )
+      refuse(
+        url,
+        where + ".attributes.TANGENT",
+        "Tangents require a FLOAT VEC4 accessor.",
+      );
+    tangents =
+      compressed?.tangents?.slice() ??
+      readFloats(
+        context,
+        tangentIndex,
+        ["VEC4"],
+        "none",
+        where + ".attributes.TANGENT",
+      );
+    if (tangents.length !== vertexCount * 4)
+      refuse(
+        url,
+        where + ".attributes.TANGENT",
+        "Tangent stream length differs from the vertex count.",
+      );
+    for (let i = 0; i < tangents.length; i += 4) {
+      const hand = tangents[i + 3];
+      if (
+        !(
+          Math.abs(
+            Math.hypot(tangents[i], tangents[i + 1], tangents[i + 2]) - 1,
+          ) <= 0.0005
+        ) ||
+        (hand !== 1 && hand !== -1)
+      )
+        refuse(
+          url,
+          where + ".attributes.TANGENT",
+          "Tangents require unit XYZ and W of +1 or -1.",
+        );
+      tangents[i + 3] = -hand;
+    }
+  }
+
   function textureCoordinates(
     key: string,
     decoded: Float32Array | undefined,
@@ -4470,6 +4569,7 @@ function parsePrimitive(
     ...(normals === undefined ? {} : { normals }),
     ...(uvs === undefined ? {} : { uvs }),
     ...(uvs1 === undefined ? {} : { uvs1 }),
+    ...(tangents === undefined ? {} : { tangents }),
     ...(colors === undefined ? {} : { colors }),
     ...(joints === undefined ? {} : { joints }),
     ...(weights === undefined ? {} : { weights }),

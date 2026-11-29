@@ -1,0 +1,43 @@
+import { expect, it } from "vitest";
+import { Matrix4 } from "@fourjs/math";
+import {
+  BufferGeometry,
+  CpuSkinning,
+  transformGeometry,
+} from "../src/index.js";
+
+it("owns tangent streams, updates versions and rejects mismatched vertex counts", () => {
+  const mesh = new BufferGeometry({ mode:"points",positions: new Float32Array(3) });
+  const version = mesh.version;
+  mesh.tangents = new Float32Array([1, 0, 0, -1]);
+  expect(mesh.version).toBeGreaterThan(version);
+  expect(mesh.byteLength).toBe(28);
+  expect(mesh.clone().tangents).not.toBe(mesh.tangents);
+  expect(() => {
+    mesh.positions = new Float32Array(6);
+  }).toThrow();
+  expect(() => {
+    mesh.tangents = new Float32Array(3);
+  }).toThrow();
+  mesh.dispose();
+  expect(mesh.tangents).toBeUndefined();
+});
+it("applies a reflected joint and baked shear consistently to tangent XYZ and handedness", () => {
+  const mesh = new BufferGeometry({
+    mode:"points",
+    positions: new Float32Array([0, 0, 0]),
+    normals: new Float32Array([0, 0, 1]),
+    tangents: new Float32Array([1, 0, 0, 1]),
+    joints: new Uint16Array(4),
+    weights: new Float32Array([1, 0, 0, 0]),
+  });
+  const m = new Matrix4().makeScale(-2, 1, 3);
+  m.elements[1] = 2;
+  const baked = transformGeometry(mesh, m);
+  const skinned = new CpuSkinning(mesh).update(new Float32Array(m.elements));
+  expect(baked.tangents).toEqual(
+    new Float32Array([-Math.SQRT1_2, Math.SQRT1_2, 0, -1]),
+  );
+  expect(skinned.tangents).toEqual(baked.tangents);
+  expect(mesh.tangents).toEqual(new Float32Array([1, 0, 0, 1]));
+});

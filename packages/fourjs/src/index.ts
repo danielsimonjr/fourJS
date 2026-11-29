@@ -170,11 +170,31 @@ export type { MeshSceneClip } from "./export-transform-clips.js";
 export type {
   WebXRView,
   WebXRFrame,
+  WebXRTransform,
+  WebXRInputSource,
   WebXRLayer,
   WebXRSession,
   WebXRPresentationOptions,
   WebXRPresentation,
 } from "./webxr.js";
+export {
+  WebXRController,
+  WebXRHand,
+  WebXRHandJoint,
+  type WebXRControllerEvent,
+  type WebXRAction,
+} from "./webxr-input.js";
+export type {
+  WebXREnvironmentHit,
+  WebXRHitTest,
+  WebXRHitTestOptions,
+} from "./webxr-hits.js";
+export type {
+  WebXRTrackable,
+  WebXRHitSource,
+  WebXRHitResult,
+  WebXRHitRayOptions,
+} from "./webxr-types.js";
 export { startWebXRPresentation } from "./webxr.js";
 
 export { SkeletonGuide } from "./skeleton-guide.js";
