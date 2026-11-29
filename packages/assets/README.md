@@ -18,6 +18,7 @@ Implements the MVP tier of §76–78 in [`docs/SPECIFICATION.md`](../../docs/SPE
 - **Content hashing (§76)** — `load(url, loader, { hashContent: true })` records a hash readable through `contentHash(url, loader)`; `{ expectedHash }` verifies it and **refuses** a mismatch (`context.reason === "hash-mismatch"`), which is the §96 integrity feature. SHA-256 over `crypto.subtle` by default, overridable through `digest`; `canHashContent` reports whether the runtime has one, and a hash that cannot be computed refuses rather than passes. See `src/content-hash.ts` for the algorithm argument.
 - **The §79 manifest** — `manifestLoader` / `parseAssetManifest` (a manifest is untrusted content too), `loadFromManifest(assets, manifest, key, loader)` resolving logical key → URL → verified bytes, and `manifestUrl` for the matching `release`.
 - **Loaders** — `textLoader`, `jsonLoader`, `binaryLoader`, `createImageLoader` (over an injectable `ImageDecodeLike`), and `createTextureLoader`; `AssetLoader` is the contract a custom loader implements.
+- **VTK surface geometry** — `createVtkLoader()` reads classic ASCII and big-endian binary POLYDATA, plus single-piece XML PolyData with inline ASCII, binary, or appended base64 arrays. Compressed VTP uses the host deflate `DecompressionStream`. Polygon fans and alternating triangle strips produce native triangles. The loader preserves point normals, UVs and legacy RGB/RGBA colors, and expands cell attributes across triangle corners. Encoded and decoded limits default to 64 MiB.
 - **PLY geometry** — `createPlyLoader()` reads ASCII and both binary byte orders. Polygon faces produce triangle geometry and vertex-only files produce point clouds. It preserves normals, texture coordinates and linear RGBA vertex or face colors. Face-local texture coordinates expand triangle corners. Configure `maximumBytes` and `maximumDecodedBytes` to bound encoded input and typed-array storage.
 - **Radiance environments** — `createRgbeLoader()` decodes RGBE scanlines into bottom-row-first linear float32 RGBA and retains header exposure and gamma as metadata. `equirectangularToCube(image, { faceSize })` bilinearly samples a full-sphere panorama into six packed float faces in +X, -X, +Y, -Y, +Z, -Z order. The longitude seam wraps and the poles clamp. The input and output byte limits default to 64 MiB.
 - **`ImageAsset` / `TextureAsset`** — disposal wrappers (§83) around a decoded image and around decoded RGBA8 texels. `TextureAsset` is shaped as `@fourjs/render`'s `TextureSource` **structurally** (no dependency edge; `tests/integration/texture-manifest.test.ts` keeps the two spellings honest), carries §60a/§77 `colorSpace`/`filter`/`wrap`, and flips the codec's top-first rows so row 0 is `v = 0` (§7a).
@@ -33,6 +34,12 @@ Use `createXyzLoader()` to read ASCII XYZ or XYZRGB point clouds with the asset 
 Unit tests are colocated in `tests/` per §92.
 
 Workspace name `@fourjs/assets`; publishes as `@danielsimonjr/fourjs-assets`.
+
+## 3MF build packages
+
+`createThreeMfLoader()` resolves the package’s internal start relationship and reads indexed meshes, build items, nested component transforms, named base materials, per-corner color groups, and embedded PNG/JPEG texture files with their UV groups and sampler declarations. Geometry coordinates and transform translations are in metres. The loader preserves model axes, the declared unit, mesh sharing, and contiguous material ranges. The texture records retain encoded bytes for a caller’s chosen texture decoder.
+
+Stored and deflated ZIP and ZIP64 parts use per-entry length and CRC checks. Encoded files default to 64 MiB and the cumulative model and geometry working budget defaults to 256 MiB. Required beam-lattice, implicit/volumetric, and production cross-model extensions are refused. Optional extension namespaces are listed in `ignoredExtensions`. A referenced material property group must be supported to render the surface.
 
 ## Bounded PNG decoding (§96)
 
@@ -124,8 +131,12 @@ Sampling interpolates between the file's timestamps and holds the endpoints.
 
 An omitted glTF accessor buffer view initializes a native stream to zero. These streams share the aggregate decoded byte budget with sparse accessors. Optional Draco primitives still require usable uncompressed data when no decoder is supplied.
 
-## 3MF build packages
+Load a 3D `.cube` color grade with `createCubeLutLoader()`. Use
+`sampleCubeLut(lut, rgb)` for float output, including values outside 0–1.
+`cubeLutTextureSource(lut)` creates a normalized RGBA8 volume. For GPU sampling,
+normalize each channel over its input domain, clamp it to [0, 1], then sample
+at `(normalized * (size - 1) + 0.5) / size` to align with texel centers.
 
-`createThreeMfLoader()` resolves the package’s internal start relationship and reads indexed meshes, build items, nested component transforms, named base materials, per-corner color groups, and embedded PNG/JPEG texture files with their UV groups and sampler declarations. Geometry coordinates and transform translations are in metres. The loader preserves model axes, the declared unit, mesh sharing, and contiguous material ranges. The texture records retain encoded bytes for a caller’s chosen texture decoder.
-
-Stored and deflated ZIP and ZIP64 parts use per-entry length and CRC checks. Encoded files default to 64 MiB and the cumulative model and geometry working budget defaults to 256 MiB. Required beam-lattice, implicit/volumetric, and production cross-model extensions are refused. Optional extension namespaces are listed in `ignoredExtensions`. A referenced material property group must be supported to render the surface.
+`create3dlLutLoader()` reads uniformly spaced Autodesk 3DL tables into the
+same representation. Both formats work with the float sampler and 3D texture
+conversion.
