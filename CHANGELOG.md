@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-11-29 — material texture transforms
+
+- Standard materials support independent offset, repeat and rotation for each of their five texture slots. glTF imports preserve `KHR_texture_transform` on the first UV set when multiple slots or materials share a texture.
+
 ### 2026-11-29 — point-list meshes
 
 - Added one-pixel point lists to native WebGL 2 and WebGPU meshes, batching, and ID picking. The glTF loader preserves POINTS primitives and their index order.
