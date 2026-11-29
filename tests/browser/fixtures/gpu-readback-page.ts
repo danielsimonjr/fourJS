@@ -8,6 +8,7 @@ import { planeGeometry } from "@fourjs/geometry";
 import { UnlitMaterial } from "@fourjs/materials";
 import {
   CanvasTexture,
+  Texture,
   GpuReadbackSource,
   RenderTarget,
   Renderable,
@@ -32,7 +33,7 @@ declare global {
     fourUnlitBlendProbe?: typeof probeUnlitBlend;
     fourReadbackProbe?: (
       backend: "webgl" | "webgpu",
-    ) => Promise<{ snapshot: number[]; sampled: number[] }>;
+    ) => Promise<{ snapshot: number[]; sampled: number[]; wrapped: number[] }>;
   }
 }
 window.fourSkinnedGltfProbe = probeSkinnedGltf;
@@ -85,6 +86,40 @@ window.fourReadbackProbe = async (backend) => {
   const sampled = Array.from(
     new Uint8Array(await renderer.readPixels!(output)),
   );
+  // Outside both axes, repeating S samples the left column and clamping T samples the top row.
+  const axes = new Texture({
+    width: 2,
+    height: 2,
+    data: Uint8Array.of(
+      255,
+      0,
+      0,
+      255,
+      0,
+      255,
+      0,
+      255,
+      0,
+      0,
+      255,
+      255,
+      255,
+      255,
+      0,
+      255,
+    ),
+    filter: "nearest",
+    wrapS: "repeat",
+    wrapT: "clamp-to-edge",
+  });
+  material.map = axes;
+  geometry.uvs!.fill(1.25);
+  geometry.markDirty();
+  renderer.render(scene, [view], undefined, output);
+  const wrapped = Array.from(
+    new Uint8Array(await renderer.readPixels!(output)).subarray(0, 4),
+  );
+  axes.dispose();
   texture.dispose();
   source.dispose();
   geometry.dispose();
@@ -92,7 +127,7 @@ window.fourReadbackProbe = async (backend) => {
   target.dispose();
   output.dispose();
   renderer.dispose();
-  return { snapshot, sampled };
+  return { snapshot, sampled, wrapped };
 };
 /** Reads successive opaque and explicitly blended draws of the same half-alpha mesh. */
 async function probeUnlitBlend(backend: "webgl" | "webgpu") {
