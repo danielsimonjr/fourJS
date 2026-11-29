@@ -61,6 +61,7 @@ voice.connect(panner);
 voice.start();
 ```
 
+Pass `{ animations: [{ clip, nodes: instance.nodes }] }` to `exportMeshSceneGlb` for imported transform clips. For a clip authored against one node, pass `{ clip, target: node }`. Position, rotation and scale support step, linear and authored Hermite keys. Scalar morph tracks targeting the same mesh share a glTF weights channel. Step and linear tracks may have different key times. Hermite tracks use aligned keys and explicit tangents. Event markers and pivot animations require separate representations.
 glTF node `extras` are available at `node.metadata["gltfExtras"]` on each
 instantiated node. Edit this value or set it on a native node to include
 application-defined JSON in a GLB export. Each instance owns its metadata.
