@@ -12,7 +12,19 @@ export { BufferGeometry, MAX_MORPH_TARGETS } from "./buffer-geometry.js";
 export type { BoundingVolume } from "./geometry.js";
 export { Geometry } from "./geometry.js";
 export { exportBinaryStl, type StlMesh } from "./stl-export.js";
+export { edgesGeometry, wireframeGeometry } from "./mesh-edges.js";
 // --- R-21: §53 geometry base + bounding volume (end) ---
+export type {
+  PolyhedronGeometryOptions,
+  SolidGeometryOptions,
+} from "./polyhedron.js";
+export {
+  tetrahedronGeometry,
+  octahedronGeometry,
+  icosahedronGeometry,
+  dodecahedronGeometry,
+  polyhedronGeometry,
+} from "./polyhedron.js";
 export type {
   CapsuleGeometryOptions,
   ExtrudeGeometryOptions,
@@ -76,6 +88,7 @@ export type {
   BoxGeometryOptions,
   CircleGeometry2DOptions,
   PlaneGeometryOptions,
+  RingGeometryOptions,
   PolygonGeometry2DOptions,
 } from "./primitives.js";
 export {
@@ -83,6 +96,7 @@ export {
   circleGeometry2D,
   planeGeometry,
   polygonGeometry2D,
+  ringGeometry,
 } from "./primitives.js";
 export { geometryMemoryBytes, liveGeometryCount } from "./resource-memory.js";
 export type {
