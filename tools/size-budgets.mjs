@@ -136,6 +136,22 @@
  * GL program, measured 14.73 kB gzip. Limit 15.5 kB (~5 % headroom). The
  * backend pulls only core/math/render's list builder, so it is the smallest
  * rendering example by design; first-2d-scene's 150 kB gate is untouched.
+ *
+ * **2026-11-29 (#152, Three.js r187 vector operations):** production-build A/B
+ * with Bun 1.4.2 and Vite 8.3.8 on #150 (`9942186`) and #152 (`55f0182`).
+ * Vector arithmetic, coordinate conversion, and buffer access now live on the
+ * existing vector prototypes, so examples that instantiate them retain these
+ * methods. Box2 and Line3 remain tree-shakable independent exports.
+ *
+ * | Example | #150 gzip | #152 gzip | Prior limit | New limit |
+ * |---------|-----------|-----------|-------------|-----------|
+ * | first-3d-scene | 49.19 kB | 50.84 kB | 50.7 kB | 51.7 kB |
+ * | canvas-backend | 15.06 kB | 16.06 kB | 15.5 kB | 16.3 kB |
+ *
+ * Sharing the vector mutation paths reduced these two bundles by 134 B and
+ * 44 B, respectively, and brought particles-demo back under its 52.7 kB
+ * ceiling. The two updated limits allow 1.5–1.7% headroom. The §86 minimal
+ * 2D example measured 68.79 kB against its original 150 kB ceiling.
  */
 
 export const SIZE_BUDGETS_DOC = "tools/size-budgets.mjs";
