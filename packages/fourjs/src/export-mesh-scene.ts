@@ -58,7 +58,7 @@ export function exportMeshSceneGlb(
       throw new RangeError("Skinned mesh export requires a scene skeleton.");
     let surface: GlbSurface | undefined;
     if (options.materials && node instanceof Mesh) {
-      const material = node.material;
+      const material: unknown = node.material;
       if (!(material instanceof StandardMaterial))
         throw new RangeError(
           "Material export requires an untextured StandardMaterial.",
