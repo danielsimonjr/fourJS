@@ -565,3 +565,40 @@ it.each(["linear", "step", "hermite"] as const)(
     expect(restored.animations[0].channels[0].interpolation).toBe(mode);
   },
 );
+it("round-trips arbitrary node extras and isolates metadata between instances", async () => {
+  const root = new Group();
+  const values = [
+    { display: { labels: ["a", "b"] } },
+    [1, false],
+    0,
+    null,
+    "marker",
+  ];
+  for (const extras of values) {
+    const child = new Group();
+    child.metadata["gltfExtras"] = extras;
+    root.add(child);
+  }
+  root.metadata["runtimeOnly"] = () => {};
+  const bytes = exportMeshSceneGlb(root);
+  const asset = await createGltfLoader().load(
+    new Response(bytes),
+    "metadata.glb",
+  );
+  expect(asset.nodes.map((n) => n.extras)).toEqual([undefined, ...values]);
+  const first = instantiateGltf(asset),
+    second = instantiateGltf(asset);
+  const data = first.nodes[1].metadata["gltfExtras"] as {
+    display: { labels: string[] };
+  };
+  data.display.labels.push("edited");
+  expect(second.nodes[1].metadata["gltfExtras"]).toEqual(values[0]);
+  expect(asset.nodes[1].extras).toEqual(values[0]);
+  const edited = await createGltfLoader().load(
+    new Response(exportMeshSceneGlb(first.nodes[0])),
+    "edited.glb",
+  );
+  expect(edited.nodes[1].extras).toEqual(data);
+  root.metadata["gltfExtras"] = root;
+  expect(() => exportMeshSceneGlb(root)).toThrow();
+});
