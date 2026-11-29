@@ -1,3 +1,4 @@
+import { Rectangle2 } from "@fourjs/math";
 import { Texture } from "@fourjs/render";
 import { describe, expect, it } from "vitest";
 
@@ -169,4 +170,57 @@ describe("cube / array / 3D WebGPU uploads (§77, R-30c)", () => {
     expect([odd.w, odd.h, odd.d]).toEqual([1, 1, 1]);
     expect(Array.from(odd.data)).toEqual([8, 8, 8, 8]);
   });
+});
+
+it("preserves half-float radiance in cube writes, dirty 2D regions and volumetric mips", () => {
+  const { gpu, cache } = setup();
+  const tex = new Texture({
+    width: 2,
+    height: 2,
+    dimension: "cube",
+    format: "rgba16float",
+    data: new Uint8Array(192),
+  });
+  expect(cache.acquireResource(tex)!.byteLength).toBe(192);
+  expect(gpu.callsOf("device.createTexture")[0].args[0]).toMatchObject({
+    format: "rgba16float",
+  });
+  expect(gpu.callsOf("queue.writeTexture")[0].args[2]).toMatchObject({
+    bytesPerRow: 16,
+  });
+  tex.source = {
+    width: 2,
+    height: 2,
+    format: "rgba16float",
+    data: new Uint8Array(32),
+    mipmaps: true,
+  };
+  cache.acquire(tex);
+  tex.markDirty(new Rectangle2(1, 1, 1, 1));
+  cache.acquire(tex);
+  expect(gpu.callsOf("queue.writeTexture").at(-1)!.args[2]).toMatchObject({
+    offset: 24,
+    bytesPerRow: 16,
+  });
+  const words = new Uint16Array(32).fill(0x4000);
+  words.fill(0x4400, 16);
+  tex.source = {
+    width: 2,
+    height: 2,
+    depth: 2,
+    dimension: "3d",
+    format: "rgba16float",
+    data: new Uint8Array(words.buffer),
+    mipmaps: true,
+  };
+  const result = cache.acquireResource(tex)!;
+  expect(result.byteLength).toBe(72);
+  const upload = gpu.callsOf("queue.writeTexture").at(-1)!;
+  expect(upload.args[2]).toMatchObject({ bytesPerRow: 8 });
+  const mip = downsampleVolume(new Uint8Array(words.buffer), 2, 2, 2, true);
+  expect(new Uint16Array(mip.data.buffer)).toEqual(
+    new Uint16Array(4).fill(0x4200),
+  );
+  tex.dispose();
+  cache.dispose();
 });

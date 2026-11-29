@@ -29,6 +29,9 @@ test("scene positions pan a real Web Audio source to the left and right", async 
       .map((chunk) => chunk.code)
       .join("\n"),
   });
+  await page.waitForFunction(
+    () => typeof window.spatialAudioSides === "function",
+  );
   const [left, right] = await page.evaluate(() => window.spatialAudioSides());
   expect(left[0]).toBeGreaterThan(1);
   expect(left[1]).toBeLessThan(left[0] * 0.001);

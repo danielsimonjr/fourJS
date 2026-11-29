@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-11-29 — HDR environment textures
+
+- WebGL and WebGPU sample filterable half-float textures. Radiance cubes retain bright panorama values for skies, reflections and diffuse environment lighting.
+
 ### 2026-11-29 — material texture transforms
 
 - Standard materials support independent offset, repeat and rotation for each of their five texture slots. glTF imports preserve `KHR_texture_transform` on the first UV set when multiple slots or materials share a texture.
@@ -88,6 +92,7 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ### 2026-11-29 — glTF cameras
 
+- GLB scene export preserves punctual lights through `KHR_lights_punctual`, including range and spotlight cones.
 - GLB scene export can include perspective and centered orthographic cameras in mesh hierarchies and camera-only files.
 - The glTF loader imports perspective and orthographic cameras. Instances expose each camera with its node transform, projection and clipping planes. Perspective cameras with an omitted far plane support infinite viewing distance.
 

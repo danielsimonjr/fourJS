@@ -180,6 +180,11 @@ export {
 } from "./image-probe.js";
 export type { ImageDimensions } from "./image-probe.js";
 export {
+  createPcdLoader,
+  type PcdAsset,
+  type PcdLoaderOptions,
+} from "./pcd.js";
+export {
   createXyzLoader,
   type XyzAsset,
   type XyzLoaderOptions,
@@ -208,3 +213,8 @@ export {
   type LinearCubeSource,
   type LinearPanorama,
 } from "./equirectangular.js";
+export {
+  createMddLoader,
+  type MddAsset,
+  type MddLoaderOptions,
+} from "./mdd.js";

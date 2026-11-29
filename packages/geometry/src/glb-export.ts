@@ -1,3 +1,4 @@
+import { cloneJsonValue } from "@fourjs/core";
 import type { BufferGeometry } from "./buffer-geometry.js";
 
 type Stream = Float32Array | Uint16Array | Uint32Array;
@@ -20,6 +21,8 @@ export interface GlbSurface {
   readonly ior: number;
   readonly transparent: boolean;
   readonly alphaCutoff?: number | null;
+  /** Omit COLOR_0 on primitives where the native surface disables vertex colours. Defaults to preserving the stream. */
+  readonly vertexColors?: boolean;
 }
 
 /** Lens parameters for a glTF 2.0 camera, in radians and scene units. */
@@ -77,6 +80,53 @@ function validateCamera(camera: GlbCamera): void {
   }
 }
 
+/** Linear colour, photometric intensity, and attenuation for KHR_lights_punctual. */
+export type GlbPunctualLight = {
+  readonly name?: string;
+  readonly color: readonly [number, number, number];
+  readonly intensity: number;
+} & (
+  | { readonly type: "directional" }
+  | { readonly type: "point"; readonly range?: number }
+  | {
+      readonly type: "spot";
+      readonly range?: number;
+      readonly spot: {
+        readonly innerConeAngle: number;
+        readonly outerConeAngle: number;
+      };
+    }
+);
+
+const LIGHTS_EXTENSION = "KHR_lights_punctual";
+
+/** Refuse values which would lose energy or alter the native spotlight cone in glTF. */
+function validateLight(light: GlbPunctualLight): void {
+  if (
+    light.color.length !== 3 ||
+    light.color.some((v) => !(v >= 0 && v <= 1)) ||
+    !(Number.isFinite(light.intensity) && light.intensity >= 0)
+  ) {
+    throw new RangeError("Invalid glTF punctual light color or intensity.");
+  }
+  if (
+    light.type !== "directional" &&
+    light.range !== undefined &&
+    !(Number.isFinite(light.range) && light.range > 0)
+  ) {
+    throw new RangeError("Invalid glTF punctual light range.");
+  }
+  if (light.type === "spot") {
+    const { innerConeAngle, outerConeAngle } = light.spot;
+    if (!(
+      innerConeAngle >= 0 &&
+      innerConeAngle < outerConeAngle &&
+      outerConeAngle <= Math.PI / 2
+    ))
+      throw new RangeError("Invalid glTF spot light cone angles.");
+  }
+}
+
 /** Joint node indices in palette order, with column-major inverse bind matrices. */
 export interface GlbSkin {
   readonly joints: readonly number[];
@@ -100,10 +150,13 @@ export interface GlbAnimation {
 
 /** A node in an exported static mesh scene. Children refer to indices in the node list. */
 export interface GlbMeshNode {
+  /** Optional application metadata, validated as JSON when exporting. */
+  readonly extras?: unknown;
   readonly name?: string;
   readonly geometry?: BufferGeometry;
   readonly surface?: GlbSurface;
   readonly camera?: GlbCamera;
+  readonly light?: GlbPunctualLight;
   readonly skin?: GlbSkin;
   readonly trs?: {
     readonly translation: readonly number[];
@@ -206,6 +259,14 @@ export function exportMeshHierarchyGlb(
     return index;
   }
 
+  // A shared stream must be emitted once if any draw uses it. An unused native
+  // colour stream need not meet glTF's tighter normalized range constraints.
+  const coloredGeometries = new Set<BufferGeometry>();
+  for (const { geometry, surface } of nodes) {
+    if (geometry?.colors && surface?.vertexColors !== false)
+      coloredGeometries.add(geometry);
+  }
+
   /** Encodes shared geometry streams exactly once. */
   function primitiveFor(geometry: BufferGeometry) {
     if (geometry.drawCount === 0)
@@ -250,7 +311,7 @@ export function exportMeshHierarchyGlb(
         geometry.uvs.map((value, i) => (i % 2 === 1 ? 1 - value : value)),
         2,
       );
-    if (geometry.colors) {
+    if (geometry.colors && coloredGeometries.has(geometry)) {
       if (geometry.colors.some((value) => value < 0 || value > 1))
         throw new RangeError("glTF vertex colors must be in [0, 1].");
       attributes.COLOR_0 = append(geometry.colors, 4);
@@ -355,11 +416,19 @@ export function exportMeshHierarchyGlb(
     name?: string;
     primitives: (ReturnType<typeof primitiveFor> & { material?: number })[];
   }[] = [];
+  const lights: GlbPunctualLight[] = [];
   const cameras: GlbCamera[] = [];
   const skins: { joints: readonly number[]; inverseBindMatrices: number }[] =
     [];
   const skinIndices = new Map<GlbSkin, number>();
   const encodedNodes = nodes.map((node) => {
+    let light: number | undefined;
+    if (node.light) {
+      validateLight(node.light);
+      light = lights.length;
+      lights.push(node.light);
+      extensionsUsed.add(LIGHTS_EXTENSION);
+    }
     let camera: number | undefined;
     if (node.camera) {
       validateCamera(node.camera);
@@ -428,10 +497,18 @@ export function exportMeshHierarchyGlb(
           materials.push(encodeSurface(node.surface));
           surfaces.set(node.surface, material);
         }
+        let attributes = geometry.attributes;
+        if (
+          node.surface?.vertexColors === false &&
+          attributes.COLOR_0 !== undefined
+        ) {
+          attributes = { ...attributes };
+          delete attributes.COLOR_0;
+        }
         mesh = meshes.length;
         meshes.push({
           name: node.name,
-          primitives: [{ ...geometry, material }],
+          primitives: [{ ...geometry, attributes, material }],
         });
         instances.set(node.surface, mesh);
       }
@@ -460,9 +537,15 @@ export function exportMeshHierarchyGlb(
     )
       throw new RangeError("Invalid glTF node morph weights.");
     return {
+      extras:
+        node.extras === undefined
+          ? undefined
+          : cloneJsonValue(node.extras, "node.extras"),
       name: node.name,
       mesh,
       camera,
+      extensions:
+        light === undefined ? undefined : { [LIGHTS_EXTENSION]: { light } },
       skin,
       matrix: node.matrix,
       ...node.trs,
@@ -558,6 +641,7 @@ export function exportMeshHierarchyGlb(
     scene: 0,
     scenes: [{ nodes: roots.length ? roots : undefined }],
     nodes: encodedNodes.length ? encodedNodes : undefined,
+    extensions: lights.length ? { [LIGHTS_EXTENSION]: { lights } } : undefined,
     animations: encodedAnimations.length ? encodedAnimations : undefined,
     cameras: cameras.length ? cameras : undefined,
     skins: skins.length ? skins : undefined,

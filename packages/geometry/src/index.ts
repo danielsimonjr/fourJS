@@ -16,6 +16,7 @@ export { edgesGeometry, wireframeGeometry } from "./mesh-edges.js";
 export {
   exportGeometryGlb,
   exportMeshHierarchyGlb,
+  type GlbPunctualLight,
   type GlbCamera,
   type GlbMeshNode,
   type GlbSurface,
@@ -143,6 +144,8 @@ export {
 export { exportObj, type ObjMesh } from "./obj-export.js";
 export { exportPly, type PlyFormat, type PlyMesh } from "./ply-export.js";
 export { computeTangents } from "./tangent-frames.js";
+
+export { parametricGeometry } from "./parametric.js";
 export {
   ConvexHull,
   convexGeometry,
