@@ -120,7 +120,27 @@ void renderer.initialize({ canvas }).then(() => {
       });
     };
     const assets = new AssetManager({ fetch: fetchFixture });
-    const loader = createGltfLoader({ fetch: fetchFixture });
+    async function decodeRaster(bytes: ArrayBuffer) {
+      const bitmap = await createImageBitmap(new Blob([bytes]));
+      try {
+        const surface = new OffscreenCanvas(bitmap.width, bitmap.height);
+        const ctx = surface.getContext("2d")!;
+        ctx.drawImage(bitmap, 0, 0);
+        const { data } = ctx.getImageData(0, 0, bitmap.width, bitmap.height);
+        return {
+          width: bitmap.width,
+          height: bitmap.height,
+          data: new Uint8Array(data.buffer),
+        };
+      } finally {
+        bitmap.close();
+      }
+    }
+    const loader = createGltfLoader({
+      fetch: fetchFixture,
+      decodeWebp: decodeRaster,
+      decodeAvif: decodeRaster,
+    });
     const asset = await assets.load("/fixtures/quad.gltf", loader);
     const instance = instantiateGltf(asset);
     if (instance.scene !== null) {

@@ -28,6 +28,46 @@ await presentation.end();
 
 The controller requests local reference space by default. Supply `referenceSpace` for an offset space or `referenceSpaceType` for another supported tracking space. A synchronous `onFrame(time, frame, views)` callback can advance simulation once per tracked frame before the controller draws the scene. `presentation.views` holds native viewports and cameras for that frame. The XR render loop ends when the device ends the session or the application calls `end()`.
 
+### Environmental hit testing
+
+Request the WebXR `"hit-test"` feature when creating the session. Call
+`await presentation.requestHitTest()` to cast from viewer space, or pass an
+explicit XR `space`, native `offsetRay` and supported `entityTypes`.
+For screen taps, `await presentation.requestHitTest({ profile: "generic-touchscreen" })`
+requests a transient-input source. Each returned hit identifies its input source.
+
+Read the handle's `results` in `onFrame`. Each hit matrix is expressed in the
+presentation reference space. Clone a matrix to keep it beyond the current
+frame. Call `cancel()` to release a source early. Ending the session cancels
+all active sources and clears their results. Browser API behavior is covered
+by deterministic session fixtures. Physical AR surface detection is unverified.
+
+### XR controllers and picking
+
+`presentation.controllers` maps each current XR input source to a stable
+`WebXRController`. In `onInput`, attach a controller's `targetRay` and `grip`
+groups to your scene on `"connected"`. The groups receive poses relative to
+the presentation's reference space. An unparented group is in world space.
+A missing pose hides only its corresponding group. Removed sources release
+their groups from the scene and emit `"disconnected"`, including at session end.
+
+Selection and squeeze events use the event frame's poses. For example,
+`if (event.type === "select") { const hit = event.controller.pick(pickables)[0]; }`
+returns the closest native CPU hit along the controller's forward axis.
+Simulated sessions verify tracking, input lifecycle and picking. Physical
+headsets and controllers have not been tested.
+
+Request the optional WebXR `"hand-tracking"` feature when starting a session.
+A hand source exposes `controller.hand`, a native scene group. Its `joints`
+map holds stable named nodes with reference-space positions, orientations
+and radii in meters. On tracking loss, affected joints become invisible and
+their radii become null. The whole hand becomes invisible if no joint has a
+pose. Thumb and index fingertip centers 15 mm apart or closer start a pinch.
+A separation over 25 mm, loss of a fingertip or disconnection ends it.
+Listen for `"pinchstart"` and `"pinchend"` through `onInput`. The 25-joint
+hand and pinch lifecycle have been verified with a deterministic simulated
+runtime. Physical hand-tracking hardware remains unverified.
+
 ## Notes and deviations
 
 - `ApplicationOptions.renderer` takes a `Renderer` **instance**, not §45's string union — string/`"auto"` backend selection is deferred to a §62 registry so this package never imports backends at runtime (recorded spec §45 departure).
@@ -45,7 +85,7 @@ and can resume it on a user gesture.
 
 ```ts
 import { Application } from "fourJS";
-import { SpatialAudioPlugin } from "fourJS/scene/audio";
+import { AudioBufferPlayer, SpatialAudioPlugin } from "fourJS/scene/audio";
 
 const audio = new AudioContext();
 const spatial = new SpatialAudioPlugin(camera, audio.listener);
@@ -55,11 +95,20 @@ panner.connect(audio.destination);
 const app = new Application({ plugins: [spatial] });
 await app.initialize();
 
-const voice = audio.createBufferSource();
-voice.buffer = decodedAudioBuffer;
-voice.connect(panner);
-voice.start();
+const player = new AudioBufferPlayer(audio, decodedAudioBuffer, panner);
+player.play();
 ```
+
+`pause()` preserves the playhead for the next `play()`. Its `position` reports
+buffer seconds and follows `playbackRate` changes. `setLoop(true, start, end)`
+plays the intro and repeats the specified interval. An explicit offset passed
+to `play(offset)` starts a stopped or paused player at that position. `stop()`
+disconnects the player's source and returns the playhead to zero.
+
+Route the player through an `AnalyserNode` and pass that node to
+`new AudioFrequencyAnalyser(node, fftSize)` to inspect its FFT magnitudes.
+`getFrequencyData()` fills a reusable byte array, and `getAverageFrequency()`
+returns the mean magnitude across its bins.
 
 Pass `{ animations: [{ clip, nodes: instance.nodes }] }` to `exportMeshSceneGlb` for imported transform clips. For a clip authored against one node, pass `{ clip, target: node }`. Position, rotation and scale support step, linear and authored Hermite keys. Scalar morph tracks targeting the same mesh share a glTF weights channel. Step and linear tracks may have different key times. Hermite tracks use aligned keys and explicit tangents. Event markers and pivot animations require separate representations.
 
@@ -77,3 +126,7 @@ application-defined JSON in a GLB export. Each instance owns its metadata.
 shaded mesh for each volume. It computes missing vertex normals and preserves
 per-corner color and opacity. Call the returned instance's `dispose()` to detach
 its scene and release its meshes, geometry and materials.
+
+## Inspecting joint poses
+
+Add a `SkeletonGuide` for a native skeleton to the scene, then call `guide.updatePose()` after sampling animation. Lines connect each joint to its nearest ancestor in the same rig, including across intermediate transform nodes. The guide can have its own transformed parent. Call `guide.dispose()` when removing it permanently.
