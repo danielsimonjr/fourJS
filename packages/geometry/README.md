@@ -36,6 +36,8 @@ geometry, node names, local transforms, shared meshes and morph weights, use
 `exportMeshSceneGlb(root)` from `fourJS`. This geometry export uses the glTF
 default material. Pass `{ materials: true }` to include untextured standard-material color, opacity, metallic and roughness factors, emission and IOR.
 
+Use `exportAsciiStl(meshes, name)` or `exportBinaryStl(meshes)` to write the transformed triangles of one or more native meshes. Both encodings derive facet normals from the emitted winding.
+
 Pass `{ cameras: true }` to include native perspective or centered orthographic cameras, including subtrees containing only cameras. Fixed aspect ratios and finite far planes are preserved. An automatic aspect ratio or infinite perspective far plane is omitted so the viewer applies the glTF default. Clear camera tiles before export. A scaled native camera must use `ignoreViewScale` to match glTF's camera transform semantics.
 
 GLB hierarchy export supports skinned mesh nodes. Each skin retains joint order, inverse bind matrices and the mesh's bind-pose joint and weight streams. Multiple mesh nodes may share one palette.

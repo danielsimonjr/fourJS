@@ -11,8 +11,7 @@ export interface StlMesh {
 export function exportBinaryStl(meshes: readonly StlMesh[]): ArrayBuffer {
   let faces = 0;
   for (const { geometry } of meshes) {
-    if (geometry.mode !== "triangles")
-      throw new RangeError("STL requires triangle geometry.");
+    assertTriangles(geometry);
     faces += geometry.drawCount / 3;
   }
   if (faces > 0xffffffff)
@@ -21,11 +20,30 @@ export function exportBinaryStl(meshes: readonly StlMesh[]): ArrayBuffer {
   const data = new DataView(buffer);
   data.setUint32(80, faces, true);
   let offset = 84;
+  visitFacets(meshes, (normal, vertices) => {
+    for (let field = -1; field < 3; field++) {
+      const vector = field < 0 ? normal : vertices[field];
+      data.setFloat32(offset, vector.x, true);
+      data.setFloat32(offset + 4, vector.y, true);
+      data.setFloat32(offset + 8, vector.z, true);
+      offset += 12;
+    }
+    offset += 2; // No per-facet color or other vendor attributes.
+  });
+  return buffer;
+}
+
+/** Visits transformed facets in draw order, computing the geometric normal after transformation. */
+function visitFacets(
+  meshes: readonly StlMesh[],
+  write: (normal: Vector3, vertices: readonly Vector3[]) => void,
+): void {
   const vertices = [new Vector3(), new Vector3(), new Vector3()];
   const normal = new Vector3();
   const side = new Vector3();
 
   for (const { geometry, transform } of meshes) {
+    assertTriangles(geometry);
     const { indices, positions, drawCount } = geometry;
     for (let face = 0; face < drawCount; face += 3) {
       for (let corner = 0; corner < 3; corner++) {
@@ -58,15 +76,36 @@ export function exportBinaryStl(meshes: readonly StlMesh[]): ArrayBuffer {
         .cross(side.copy(vertices[2]).sub(vertices[0]));
       const length = Math.hypot(normal.x, normal.y, normal.z);
       if (length > 0) normal.scale(1 / length);
-      for (let field = -1; field < 3; field++) {
-        const vector = field < 0 ? normal : vertices[field];
-        data.setFloat32(offset, vector.x, true);
-        data.setFloat32(offset + 4, vector.y, true);
-        data.setFloat32(offset + 8, vector.z, true);
-        offset += 12;
-      }
-      offset += 2; // No per-facet color or other vendor attributes.
+      write(normal, vertices);
     }
   }
-  return buffer;
+}
+
+/** Writes a named ASCII STL solid from native triangle meshes. */
+export function exportAsciiStl(
+  meshes: readonly StlMesh[],
+  name = "mesh",
+): string {
+  if (/[^ -~]/u.test(name))
+    throw new RangeError(
+      "An ASCII STL solid name must contain printable ASCII characters.",
+    );
+  const lines = [`solid ${name}`];
+  visitFacets(meshes, (normal, vertices) => {
+    lines.push(
+      `  facet normal ${normal.x} ${normal.y} ${normal.z}`,
+      "    outer loop",
+    );
+    for (const vertex of vertices)
+      lines.push(`      vertex ${vertex.x} ${vertex.y} ${vertex.z}`);
+    lines.push("    endloop", "  endfacet");
+  });
+  lines.push(`endsolid ${name}`, "");
+  return lines.join("\n");
+}
+
+/** Checks the primitive topology before encoding facets. */
+function assertTriangles(geometry: BufferGeometry): void {
+  if (geometry.mode !== "triangles")
+    throw new RangeError("STL requires triangle geometry.");
 }
