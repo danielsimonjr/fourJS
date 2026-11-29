@@ -150,6 +150,7 @@ export {
   type RoundedBoxGeometryOptions,
 } from "./rounded-box.js";
 
+export { creasedNormalsGeometry } from "./creased-normals.js";
 export { computeTangents } from "./tangent-frames.js";
 
 export { transformGeometry, centerGeometry } from "./transform-geometry.js";
@@ -160,6 +161,4 @@ export {
   convexGeometry,
   type ConvexHullFace,
 } from "./convex-hull.js";
-export { creasedNormalsGeometry } from "./creased-normals.js";
-
 export { mergeVertices } from "./merge-vertices.js";
