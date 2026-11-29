@@ -14,6 +14,7 @@ export {
 } from "./color.js";
 export { Cylindrical } from "./cylindrical.js";
 export { Frustum } from "./frustum.js";
+export type { ComponentArray } from "./math-utils.js";
 export { MathUtils } from "./math-utils.js";
 export { Matrix3 } from "./matrix3.js";
 export {
@@ -22,6 +23,7 @@ export {
   WebGPUCoordinateSystem,
 } from "./matrix4.js";
 export type { DepthRange } from "./matrix4.js";
+export type { QuaternionArray } from "./quaternion.js";
 export { Quaternion } from "./quaternion.js";
 export { Rectangle2 } from "./rectangle2.js";
 export { Spherical } from "./spherical.js";

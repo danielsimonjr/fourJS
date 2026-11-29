@@ -94,7 +94,8 @@ function floorPowerOfTwo(value: number): number {
   return 2 ** Math.floor(Math.log(value) / Math.LN2);
 }
 
-type ComponentArray =
+/** Typed arrays supported for normalized vertex attribute components. */
+export type ComponentArray =
   | Float32Array
   | Uint32Array
   | Uint16Array
