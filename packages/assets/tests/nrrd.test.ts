@@ -9,7 +9,7 @@ const fields = {
 };
 function read(
   overrides: Record<string, string> = {},
-  body: BlobPart = "0 1 2 3 4 5 6 7",
+  body: string | ArrayBuffer | Uint8Array<ArrayBuffer> = "0 1 2 3 4 5 6 7",
   options = {},
 ) {
   const header = [
