@@ -30,13 +30,13 @@ it("matches all 256 polygonisation cases, including ambiguous configurations, ag
 it("matches the additive and subtractive reciprocal fields and interpolated normal directions", () => {
   const grid = new MarchingCubesField(24),
     three = reference(24, 6000);
-  for (const ball of [
+  for (const [x, y, z, strength, subtract] of [
     [0.37, 0.5, 0.5, 1, 10],
     [0.62, 0.5, 0.5, 1.2, 12],
     [0.53, 0.6, 0.51, -0.12, 6],
   ] as const) {
-    grid.addBall(...ball);
-    three.addBall(...ball);
+    grid.addBall(x, y, z, strength, subtract);
+    three.addBall(x, y, z, strength, subtract);
   }
   expect(grid.values).toEqual(three.field);
   three.isolation = 35;
