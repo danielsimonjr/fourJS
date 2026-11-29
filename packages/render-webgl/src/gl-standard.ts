@@ -451,7 +451,7 @@ void main() {
 /** Standard material data maps occupy units above albedo, shadow, MR and emission. */
 export const NORMAL_TEXTURE_UNIT = 4;
 export const OCCLUSION_TEXTURE_UNIT = 5;
-/** First of two dielectric intensity/color texture units. */
+/** First unit of the five specular and clearcoat texture bindings. */
 export const SPECULAR_TEXTURE_UNIT = 8;
 const WHITE_SPECULAR = [1, 1, 1];
 
@@ -970,7 +970,7 @@ export class StandardProgram implements Disposable {
     this.#gl.uniform3fv(this.#cameraPositionLocation, vec3Scratch);
   }
 
-  /** Selects the dielectric Fresnel factors and their two optional texture channels. */
+  /** Selects dielectric Fresnel factors and the active specular and clearcoat maps. */
   setSpecular(
     intensity = 1,
     color: readonly number[] = WHITE_SPECULAR,
