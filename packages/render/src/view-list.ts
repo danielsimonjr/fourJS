@@ -63,7 +63,11 @@
  */
 
 import { Frustum, type Matrix4, Vector3 } from "@fourjs/math";
-import { layersMatch, type Viewport } from "@fourjs/scene";
+import {
+  layersMatch,
+  resolveWorldTransform,
+  type Viewport,
+} from "@fourjs/scene";
 
 import { computeWorldBoundingSphere, type BoundingSphere } from "./bounds.js";
 import {
@@ -162,11 +166,28 @@ export function buildViewRenderList(
 ): RenderItem[] {
   const mask = viewLayerMask(view);
   const frustum = options.frustum ?? null;
+  let cameraWorld: Matrix4 | undefined;
   let count = 0;
-  for (let index = 0; index < source.length; index += 1) {
+  items: for (let index = 0; index < source.length; index += 1) {
     const item = source[index];
     if (!layersMatch(item.layers, mask)) {
       continue;
+    }
+    if (item.lod != null) {
+      cameraWorld ??= resolveWorldTransform(view.camera);
+      const eye = cameraWorld.elements;
+      for (
+        let range: typeof item.lod | null = item.lod;
+        range !== null;
+        range = range.parent
+      ) {
+        const distance = Math.hypot(
+          eye[12] - range.x,
+          eye[13] - range.y,
+          eye[14] - range.z,
+        );
+        if (distance < range.min || distance >= range.max) continue items;
+      }
     }
     if (
       frustum !== null &&

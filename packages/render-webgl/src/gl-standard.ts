@@ -138,6 +138,7 @@ void main() {
   vWorldPosition = world.xyz;
   vNormal = normalMatrix * normal;
   vUv = uv;
+  gl_PointSize = 1.0;
   gl_Position = viewProjection * world;
 }
 `;

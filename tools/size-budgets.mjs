@@ -136,6 +136,30 @@
  * GL program, measured 14.73 kB gzip. Limit 15.5 kB (~5 % headroom). The
  * backend pulls only core/math/render's list builder, so it is the smallest
  * rendering example by design; first-2d-scene's 150 kB gate is untouched.
+ *
+ * **2026-11-29, native math and geometry (#151).** Clean worktrees at
+ * 0829d49 and the PR head used the same frozen Bun 1.4.2 install, Vite 8.3.8
+ * example builds and size-limit gzip measurement. Matrix and quaternion
+ * instance methods travel with the classes used by all five examples. Entries
+ * that parse CSS colors also retain HSL and the 148 named colors. A plain
+ * object for named colors avoids allocating 148 entry pairs during startup.
+ * The last two columns preserve each example's prior absolute margin, rounded
+ * up to 0.1 kB. The minimal 2D example measured 69.29 kB against §86's 150 kB.
+ *
+ * | Example | Base (kB) | PR (kB) | Prior limit (kB) | New limit (kB) |
+ * | ------- | --------: | ------: | ---------------: | -------------: |
+ * | first-3d-scene | 49.15 | 52.93 | 50.7 | 54.5 |
+ * | particles-demo | 51.16 | 53.31 | 52.7 | 54.9 |
+ * | ui-demo | 59.20 | 61.41 | 60.7 | 63.0 |
+ * | canvas-backend | 15.02 | 16.73 | 15.5 | 17.3 |
+ * | soft-body | 47.90 | 51.77 | 49.5 | 53.4 |
+ *
+ * **2026-11-29, per-viewport LOD (#158).** Frozen Bun 1.4.2, Vite 8.3.8 and
+ * size-limit measured Canvas at 17.23 kB gzip on main f61f4fe and 17.73 kB
+ * with LOD. Canvas now filters its render items by the view's distance gates.
+ * A structural marker lets ordinary scenes omit the LOD authoring class.
+ * The 17.3 kB limit increases to 17.9 kB, retaining 0.17 kB of headroom.
+ * All eight other budgets held, including 70.39 kB for the 150 kB 2D gate.
  */
 
 export const SIZE_BUDGETS_DOC = "tools/size-budgets.mjs";

@@ -863,12 +863,12 @@ class TestGeometry {
 
   indices: Uint16Array | Uint32Array | undefined;
 
-  mode: "triangles" | "lines" = "triangles";
+  mode: "triangles" | "lines" | "points" = "triangles";
 
   constructor(
     positions: Float32Array,
     indices?: Uint16Array | Uint32Array,
-    mode: "triangles" | "lines" = "triangles",
+    mode: "triangles" | "lines" | "points" = "triangles",
     normals?: Float32Array,
     uvs?: Float32Array,
     colors?: Float32Array,
@@ -10765,36 +10765,38 @@ describe("WebglRenderer — §65 batching, opt-in (R-9)", () => {
     expect(gl.countOf("drawElements")).toBe(2);
   });
 
-  it("batches a run of line geometries, counting no triangles (§84)", async () => {
-    const { renderer, gl, camera } = await initialized();
-    const statistics = createRenderStatistics();
-    renderer.statistics = statistics;
-    renderer.batching = createGlBatching();
-    const material = new TestMaterial();
-    const lines = (): TestGeometry =>
-      new TestGeometry(
-        new Float32Array([0, 0, 0, 1, 0, 0]),
-        undefined,
-        "lines",
+  it.each([
+    ["lines", GL.LINES],
+    ["points", GL.POINTS],
+  ] as const)(
+    "batches a %s run without counting triangles",
+    async (mode, expected) => {
+      const { renderer, gl, camera } = await initialized();
+      const statistics = createRenderStatistics();
+      renderer.statistics = statistics;
+      renderer.batching = createGlBatching();
+      const material = new TestMaterial();
+      const lines = (): TestGeometry =>
+        new TestGeometry(new Float32Array([0, 0, 0, 1, 0, 0]), undefined, mode);
+      const root = createRoot();
+      root.add(
+        new Renderable(lines().asGeometry, material.asMaterial),
+        new Renderable(lines().asGeometry, material.asMaterial),
       );
-    const root = createRoot();
-    root.add(
-      new Renderable(lines().asGeometry, material.asMaterial),
-      new Renderable(lines().asGeometry, material.asMaterial),
-    );
-    gl.reset();
+      gl.reset();
 
-    renderer.render(root, [createView(camera)]);
+      renderer.render(root, [createView(camera)]);
 
-    expect(gl.callsOf("drawElements")[0].args).toEqual([
-      GL.LINES,
-      4,
-      GL.UNSIGNED_INT,
-      0,
-    ]);
-    expect(statistics.drawCalls).toBe(1);
-    expect(statistics.triangles).toBe(0);
-  });
+      expect(gl.callsOf("drawElements")[0].args).toEqual([
+        expected,
+        4,
+        GL.UNSIGNED_INT,
+        0,
+      ]);
+      expect(statistics.drawCalls).toBe(1);
+      expect(statistics.triangles).toBe(0);
+    },
+  );
 
   it("does not leak the survivor when only one of the two buffers is allocated", () => {
     let created = 0;

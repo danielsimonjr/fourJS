@@ -56,7 +56,13 @@
  */
 
 import { BufferGeometry } from "./buffer-geometry.js";
-import { createIndices, requirePositive } from "./primitive-support.js";
+import {
+  createIndices,
+  gridIndices,
+  requireNonNegative,
+  requirePositive,
+  requireSegments,
+} from "./primitive-support.js";
 import { triangulatePolygon, type Point2D } from "./tessellation.js";
 
 /** Options of {@link boxGeometry}. All extents default to 1. */
@@ -88,6 +94,75 @@ export interface CircleGeometry2DOptions {
    * on-screen size. Must be a finite integer ≥ 3.
    */
   segments?: number;
+}
+
+/** Options of {@link ringGeometry}. Angles are in radians. */
+export interface RingGeometryOptions {
+  /** Radius of the hole. Defaults to 0.5; zero creates a disk. */
+  innerRadius?: number;
+  /** Radius of the outer edge. Defaults to 1. */
+  outerRadius?: number;
+  /** Angular subdivisions. Defaults to 32, minimum 3. */
+  thetaSegments?: number;
+  /** Radial subdivisions. Defaults to 1, minimum 1. */
+  phiSegments?: number;
+  /** Starting angle counter-clockwise from +X. Defaults to zero. */
+  thetaStart?: number;
+  /** Positive sweep angle. Defaults to a full turn. */
+  thetaLength?: number;
+}
+
+/**
+ * Builds a flat annulus or annular sector in the XY plane facing +Z.
+ * UV coordinates project the entire outer disk into the unit square, so
+ * changing the sweep or inner radius preserves the texture placement.
+ */
+export function ringGeometry(
+  options: RingGeometryOptions = {},
+): BufferGeometry {
+  const inner = requireNonNegative("innerRadius", options.innerRadius ?? 0.5);
+  const outer = requirePositive("outerRadius", options.outerRadius ?? 1);
+  if (inner >= outer)
+    throw new RangeError("innerRadius must be less than outerRadius.");
+  const columns = requireSegments(
+    "thetaSegments",
+    options.thetaSegments ?? 32,
+    3,
+  );
+  const rows = requireSegments("phiSegments", options.phiSegments ?? 1, 1);
+  const start = options.thetaStart ?? 0;
+  if (!Number.isFinite(start))
+    throw new RangeError("thetaStart must be finite.");
+  const sweep = requirePositive(
+    "thetaLength",
+    options.thetaLength ?? 2 * Math.PI,
+  );
+  if (sweep > 2 * Math.PI)
+    throw new RangeError("thetaLength must be at most one turn.");
+
+  const vertexCount = (columns + 1) * (rows + 1);
+  const positions = new Float32Array(vertexCount * 3);
+  const normals = new Float32Array(vertexCount * 3);
+  const uvs = new Float32Array(vertexCount * 2);
+  const indices = createIndices(rows * columns * 6, vertexCount);
+  let vertex = 0;
+  for (let row = 0; row <= rows; row += 1) {
+    const radius = inner + (row / rows) * (outer - inner);
+    for (let column = 0; column <= columns; column += 1) {
+      const angle = start + (column / columns) * sweep;
+      const x = radius * Math.cos(angle);
+      const y = radius * Math.sin(angle);
+      positions[3 * vertex] = x;
+      positions[3 * vertex + 1] = y;
+      normals[3 * vertex + 2] = 1;
+      uvs[2 * vertex] = 0.5 * (x / outer + 1);
+      uvs[2 * vertex + 1] = 0.5 * (y / outer + 1);
+      vertex += 1;
+    }
+  }
+
+  gridIndices(rows, columns, indices);
+  return new BufferGeometry({ positions, normals, uvs, indices });
 }
 
 /** Options of {@link polygonGeometry2D}. */
