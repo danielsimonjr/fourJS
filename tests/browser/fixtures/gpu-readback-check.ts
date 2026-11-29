@@ -56,7 +56,7 @@ export function registerGpuReadbackTest(): void {
     const backend = info.project.name === "webgpu" ? "webgpu" : "webgl";
     expect(
       await page.evaluate(
-        (b: "webgpu" | "webgl") => window.fourStereoCameraProbe!(b),
+        (b) => window.fourStereoCameraProbe!(b as "webgl" | "webgpu"),
         backend,
       ),
     ).toEqual([
