@@ -67,6 +67,11 @@
  * too (asserted in `tests/integration/pixel-picking.test.ts`).
  */
 
+import {
+  CUTOUT_VERTEX_INPUT,
+  CUTOUT_FRAGMENT,
+  GlCutoutUniforms,
+} from "./gl-cutout.js";
 import { DEV, FourError, devWarnOnce } from "@fourjs/core";
 import { Frustum, Matrix4 } from "@fourjs/math";
 import {
@@ -180,11 +185,13 @@ const STENCIL_ALL_BITS = 0xff;
  */
 const ID_VERTEX_SHADER_SOURCE = `#version 300 es
 layout(location = 0) in vec3 position;
+${CUTOUT_VERTEX_INPUT}
 
 uniform mat4 viewProjection;
 uniform mat4 model;
 
 void main() {
+  maskUv = uv;
   gl_PointSize = 1.0;
   gl_Position = viewProjection * model * vec4(position, 1.0);
 }
@@ -213,6 +220,7 @@ void main() {
  * on its first pass, never at registration or service creation.
  */
 export class IdPassProgram {
+  readonly cutout: GlCutoutUniforms;
   readonly #gl: WebglContext;
 
   readonly #program: GlProgramHandle;
@@ -232,6 +240,7 @@ export class IdPassProgram {
     modelLocation: GlUniformLocation,
     idLocation: GlUniformLocation,
   ) {
+    this.cutout = new GlCutoutUniforms(gl, program, "pick-id");
     this.#gl = gl;
     this.#program = program;
     this.#viewProjectionLocation = viewProjectionLocation;
@@ -249,7 +258,13 @@ export class IdPassProgram {
       gl,
       "pick-id",
       ID_VERTEX_SHADER_SOURCE,
-      ID_FRAGMENT_SHADER_SOURCE,
+      ID_FRAGMENT_SHADER_SOURCE.replace(
+        "out vec4 fragColor;",
+        `${CUTOUT_FRAGMENT}\nout vec4 fragColor;`,
+      ).replace(
+        "  fragColor = pickId;",
+        "  applyCutout();\n  fragColor = pickId;",
+      ),
     );
     try {
       return new IdPassProgram(
@@ -1150,6 +1165,7 @@ export class WebglPickingService implements PickingService {
     let appliedClip: RenderItemClip | null = null;
     let activeKind: "id" | "particles" | "skinned" = "id";
 
+    let sampledMask = false;
     try {
       gl.bindFramebuffer(GL.FRAMEBUFFER, record.framebuffer);
       gl.viewport(rect.x, rect.y, rect.width, rect.height);
@@ -1374,6 +1390,23 @@ export class WebglPickingService implements PickingService {
           program.setViewProjection(passViewProjection);
           activeKind = "id";
         }
+        const material = item.kind === "standard" ? item.material : null;
+        const cutoff = material?.alphaCutoff ?? null;
+        const factor =
+          material === null
+            ? 1
+            : material.baseColor[3] * (material.opacity ?? 1);
+        const texture =
+          cutoff !== null && material?.map != null
+            ? (this.#host.cutoutTexture?.(material.map) ?? null)
+            : null;
+        if (texture === null && cutoff !== null && factor < cutoff) continue;
+        if (texture !== null) {
+          gl.activeTexture(GL.TEXTURE0);
+          gl.bindTexture(GL.TEXTURE_2D, texture);
+          sampledMask = true;
+        }
+        program.cutout.set(factor, texture === null ? null : cutoff);
         if (!maskPass) {
           encodePickId(tableIndex, idScratch);
           program.setId(idScratch);
@@ -1388,6 +1421,7 @@ export class WebglPickingService implements PickingService {
       }
       gl.bindVertexArray(null);
     } finally {
+      if (sampledMask) gl.bindTexture(GL.TEXTURE_2D, null);
       // Back to the baseline, issuing a call only for what moved.
       if (!colorWrite) {
         gl.colorMask(true, true, true, true);

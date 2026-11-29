@@ -131,3 +131,4 @@ export {
   type GridGuideOptions,
   type PolarGridGuideOptions,
 } from "./guides.js";
+export { exportObj, type ObjMesh } from "./obj-export.js";
