@@ -5371,6 +5371,7 @@ describe("LitProgram — compilation and linking (§61, §68, §89)", () => {
       "hemisphereGround",
       "hemisphereUp",
       "useHemisphere",
+      "probe[0]",
       // §69's shadow map (R-18, 2026-08-09). Six more locations resolved once,
       // at program creation, and — exactly as R-17's five — not one call
       // issued by a frame in which no light casts (see the byte-identity
@@ -8546,6 +8547,7 @@ describe("StandardProgram — compilation and linking (§59, §61, §89)", () =>
       "hemisphereGround",
       "hemisphereUp",
       "useHemisphere",
+      "probe[0]",
       // §69's shadow map (R-18, 2026-08-09) — the same six names, in the same
       // order, as the lit pipeline's, because both resolve them through the
       // one `ShadowUniforms.resolve`.

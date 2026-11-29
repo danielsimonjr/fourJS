@@ -4,6 +4,7 @@ import {
   DirectionalLight,
   Group,
   HemisphereLight,
+  LightProbe,
   PointLight,
   Scene,
   SpotLight,
@@ -593,6 +594,32 @@ describe("collectSceneLights — §69 shadows (R-18)", () => {
 
     expect(out.hasDirectionalLight).toBe(true);
     expect(out.hasShadow).toBe(false);
+  });
+});
+
+describe("diffuse light probes", () => {
+  it("sums visible coefficients by intensity and layer, and clears a reused record", () => {
+    const scene = new Scene();
+    const a = new LightProbe(undefined, 2),
+      b = new LightProbe();
+    a.sh.coefficients[8].set(1, -1, 2);
+    b.sh.coefficients[8].set(3, 4, 5);
+    a.layers = 1;
+    b.layers = 2;
+    scene.add(a, b);
+    const out = createSceneLights();
+    collectSceneLights(scene, out, 3);
+    [5, 2, 9].forEach((value, i) =>
+      expect(out.probeCoefficients[24 + i]).toBeCloseTo(value * 0.136569),
+    );
+    collectSceneLights(scene, out, 2);
+    [3, 4, 5].forEach((value, i) =>
+      expect(out.probeCoefficients[24 + i]).toBeCloseTo(value * 0.136569),
+    );
+    b.visible = false;
+    collectSceneLights(scene, out, 2);
+    expect(out.hasLightProbe).toBe(false);
+    expect(slice3(out.probeCoefficients, 8)).toEqual([0, 0, 0]);
   });
 });
 
