@@ -4,6 +4,9 @@ import {
   resetConstructionCount,
 } from "@fourjs/math";
 import * as three from "three";
+import { NURBSCurve } from "three/addons/curves/NURBSCurve.js";
+import { NURBSSurface } from "three/addons/curves/NURBSSurface.js";
+import { NURBSVolume } from "three/addons/curves/NURBSVolume.js";
 import { describe, expect, it } from "vitest";
 import {
   ArcLengthPath,
@@ -11,6 +14,8 @@ import {
   CatmullRomTrajectory,
   CubicBezierTrajectory,
   LinearTrajectory,
+  NurbsTrajectory,
+  NurbsLattice,
 } from "../src/index.js";
 
 const points = [
@@ -195,6 +200,145 @@ describe("distance table boundaries", () => {
   });
 });
 
+describe("rational B-spline trajectories", () => {
+  const options = {
+    degree: 2,
+    knots: [0, 0, 0, 1, 1, 1],
+    duration: 2,
+    points: [
+      { x: 1, y: 0, z: 0 },
+      { x: 1, y: 1, z: 0, w: Math.SQRT1_2 },
+      { x: 0, y: 1, z: 0 },
+    ],
+  };
+  it("traverses an exact quarter circle and differentiates rational position in seconds", () => {
+    const curve = new NurbsTrajectory(options);
+    const out = new Vector3();
+    const mid = curve.samplePosition(1, out);
+    expect(mid).toBe(out);
+    expectPoint(mid, { x: Math.SQRT1_2, y: Math.SQRT1_2, z: 0 });
+    const velocity = curve.sampleVelocity(1),
+      accel = curve.sampleAcceleration(1);
+    const h = 1e-4,
+      before = curve.samplePosition(1 - h),
+      after = curve.samplePosition(1 + h);
+    for (const axis of ["x", "y", "z"] as const) {
+      expect(velocity[axis]).toBeCloseTo(
+        (after[axis] - before[axis]) / (2 * h),
+        7,
+      );
+      expect(accel[axis]).toBeCloseTo(
+        (after[axis] + before[axis] - 2 * mid[axis]) / (h * h),
+        6,
+      );
+    }
+    expect(new ArcLengthPath([curve], 500).length).toBeCloseTo(Math.PI / 2, 5);
+    expectPoint(curve.samplePosition(2), options.points[2]);
+    expect(curve.samplePosition(-0.1).y).toBeLessThan(0);
+  });
+  it("chooses the right derivative at repeated knots and handles nonclamped knots", () => {
+    const curve = new NurbsTrajectory({
+      ...options,
+      degree: 1,
+      knots: [-1, 0, 0.5, 1, 2],
+    });
+    expectPoint(curve.samplePosition(1), options.points[1]);
+    expect(curve.sampleVelocity(1).x).toBeLessThan(0);
+    const broken = new NurbsTrajectory({
+      ...options,
+      knots: [0, 0, 0, 0.5, 0.5, 0.5, 1, 1, 1],
+      points: [...options.points, ...options.points],
+    });
+    expectPoint(broken.samplePosition(1), options.points[0]);
+  });
+  it("matches upstream rational cubic positions and tangent directions across nonuniform spans", () => {
+    const knots = [0, 0, 0, 0, 0.15, 0.7, 1, 1, 1, 1];
+    const weighted = [...refPoints, new three.Vector3(4, -1, 3)].map(
+      (p, i) => new three.Vector4(p.x, p.y, p.z, (i + 1) / 3),
+    );
+    const reference = new NURBSCurve(3, knots, weighted);
+    const native = new NurbsTrajectory({
+      degree: 3,
+      points: weighted,
+      knots,
+      duration: 3,
+    });
+    for (let i = 0; i <= 128; i++) {
+      const fraction = i / 128;
+      expectPoint(
+        native.samplePosition(3 * fraction),
+        reference.getPoint(fraction),
+      );
+      const velocity = native.sampleVelocity(3 * fraction);
+      velocity.normalize();
+      expectPoint(velocity, reference.getTangent(fraction));
+    }
+  });
+  it("rejects invalid configuration and rational poles", () => {
+    for (const override of [
+      { degree: 3 },
+      { knots: [1, 0] },
+      { duration: 0 },
+      { points: options.points.map((p) => ({ ...p, x: NaN })) },
+    ])
+      expect(() => new NurbsTrajectory({ ...options, ...override })).toThrow(
+        RangeError,
+      );
+    const pole = new NurbsTrajectory({
+      ...options,
+      points: options.points.map((p) => ({ ...p, w: 0 })),
+    });
+    expect(() => pole.samplePosition(0)).toThrow(RangeError);
+  });
+});
+
+describe("rational tensor-product lattices", () => {
+  const u = { degree: 2, knots: [0, 0, 0, 0.25, 1, 1, 1] },
+    v = { degree: 1, knots: [0, 0, 0.6, 1, 1] },
+    w = { degree: 1, knots: [0, 0, 1, 1] };
+  const grid = Array.from({ length: 4 }, (_, i) =>
+    Array.from({ length: 3 }, (_, j) =>
+      Array.from(
+        { length: 2 },
+        (_, k) =>
+          new three.Vector4(
+            i * j + k,
+            i + k * k,
+            j - i * k,
+            1 + (i + j + k) / 4,
+          ),
+      ),
+    ),
+  );
+  it("matches upstream nonuniform surfaces and volumes at faces and interior points", () => {
+    const sheet = grid.map((row) => row.map((column) => column[0]));
+    const surface = new NurbsLattice([u, v], sheet.flat()),
+      volume = new NurbsLattice([u, v, w], grid.flat(2));
+    const refSheet = new NURBSSurface(2, 1, u.knots, v.knots, sheet),
+      refVolume = new NURBSVolume(2, 1, 1, u.knots, v.knots, w.knots, grid);
+    const expected = new three.Vector3(),
+      out = new Vector3();
+    for (const a of [0, 0.1, 0.25, 0.85, 1])
+      for (const b of [0, 0.3, 0.6, 1]) {
+        refSheet.getPoint(a, b, expected);
+        expect(surface.getPoint([a, b], out)).toBe(out);
+        expectPoint(out, expected);
+        for (const c of [0, 0.55, 1]) {
+          refVolume.getPoint(a, b, c, expected);
+          expectPoint(volume.getPoint([a, b, c]), expected);
+        }
+      }
+  });
+  it("validates lattice dimensions, cardinality and rational poles", () => {
+    const plane = new NurbsLattice(
+      [w, w],
+      Array(4).fill({ x: 1, y: 2, z: 3, w: 0 }),
+    );
+    expect(() => plane.getPoint([0, 1, 0])).toThrow(RangeError);
+    expect(() => plane.getPoint([0, 1])).toThrow(RangeError);
+    expect(() => new NurbsLattice([w, w], [])).toThrow(RangeError);
+  });
+});
 describe("transported curve frames", () => {
   it("matches r187 transport on open and closed spatial curves", () => {
     for (const closed of [false, true]) {
