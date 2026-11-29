@@ -23,3 +23,5 @@ Implements §14–§18 (§100, Part III) of [`docs/SPECIFICATION.md`](../../docs
 Unit tests are colocated in `tests/` per §92.
 
 Workspace name `@fourjs/animation`; publishes as `@danielsimonjr/fourjs-animation`.
+
+`subclip(clip, start, end, name)` extracts an interval in seconds for independent playback, including event markers at both boundaries. A cut between keys preserves the source interpolation, including cubic motion and authored Hermite tangents.
