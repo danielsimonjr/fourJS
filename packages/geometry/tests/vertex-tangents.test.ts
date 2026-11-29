@@ -3,11 +3,15 @@ import { Matrix4 } from "@fourjs/math";
 import {
   BufferGeometry,
   CpuSkinning,
+  tessellateMesh,
   transformGeometry,
 } from "../src/index.js";
 
 it("owns tangent streams, updates versions and rejects mismatched vertex counts", () => {
-  const mesh = new BufferGeometry({ mode:"points",positions: new Float32Array(3) });
+  const mesh = new BufferGeometry({
+    mode: "points",
+    positions: new Float32Array(3),
+  });
   const version = mesh.version;
   mesh.tangents = new Float32Array([1, 0, 0, -1]);
   expect(mesh.version).toBeGreaterThan(version);
@@ -24,7 +28,7 @@ it("owns tangent streams, updates versions and rejects mismatched vertex counts"
 });
 it("applies a reflected joint and baked shear consistently to tangent XYZ and handedness", () => {
   const mesh = new BufferGeometry({
-    mode:"points",
+    mode: "points",
     positions: new Float32Array([0, 0, 0]),
     normals: new Float32Array([0, 0, 1]),
     tangents: new Float32Array([1, 0, 0, 1]),
@@ -40,4 +44,15 @@ it("applies a reflected joint and baked shear consistently to tangent XYZ and ha
   );
   expect(skinned.tangents).toEqual(baked.tangents);
   expect(mesh.tangents).toEqual(new Float32Array([1, 0, 0, 1]));
+});
+
+it("subdivides an authored frame with normalized midpoint XYZ and a discrete handedness", () => {
+  const mesh = new BufferGeometry({
+    positions: new Float32Array([-2, 0, 0, 2, 0, 0, 0, 1, 0]),
+    tangents: new Float32Array([1, 0, 0, -1, 0, 1, 0, -1, 1, 0, 0, -1]),
+  });
+  const out = tessellateMesh(mesh, 3, 1);
+  expect(out.tangents?.slice(4, 8)).toEqual(
+    new Float32Array([Math.SQRT1_2, Math.SQRT1_2, 0, -1]),
+  );
 });
