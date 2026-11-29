@@ -2,6 +2,7 @@ import { probeWideLines } from "./wide-line-page.js";
 import { probeDepthOfField } from "./depth-of-field-page.js";
 import { probeFxaa } from "./fxaa-page.js";
 import { probeSpecular } from "./specular-page.js";
+import { probeVolume } from "./volume-page.js";
 import { probeTransmission } from "./transmission-page.js";
 import { probeSheen } from "./sheen-page.js";
 import { probeClearcoat } from "./clearcoat-page.js";
@@ -39,6 +40,7 @@ declare global {
     fourFxaaProbe?: typeof probeFxaa;
     fourSpecularProbe?: typeof probeSpecular;
     fourSheenProbe?: typeof probeSheen;
+    fourVolumeProbe?: typeof probeVolume;
     fourTransmissionProbe?: typeof probeTransmission;
     fourClearcoatProbe?: typeof probeClearcoat;
     fourSkinnedGltfProbe?: typeof probeSkinnedGltf;
@@ -59,6 +61,7 @@ declare global {
 window.fourFxaaProbe = probeFxaa;
 window.fourSpecularProbe = probeSpecular;
 window.fourSheenProbe = probeSheen;
+window.fourVolumeProbe = probeVolume;
 window.fourTransmissionProbe = probeTransmission;
 window.fourClearcoatProbe = probeClearcoat;
 window.fourSkinnedGltfProbe = probeSkinnedGltf;

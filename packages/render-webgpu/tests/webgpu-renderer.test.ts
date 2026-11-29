@@ -4883,6 +4883,37 @@ describe("WebgpuRenderer standard surface maps (WP-W4.2)", () => {
       .filter((desc) => desc.label === "fourJS:surface");
   }
 
+  it("encodes an optical field for independently transformed volume thickness and masked transmission", () => {
+    const material = Object.assign(new TestStandardMaterial(), {
+      transmission: 1,
+      thickness: 0.825,
+      attenuationColor: [0.25, 0.514, 1],
+      attenuationDistance: 2,
+      thicknessMap: new TestTexture(),
+      transmissionMap: new TestTexture(),
+      map: new TestTexture(),
+    });
+    const geometry = uvTriangle();
+    geometry.uvs1 = new Float32Array(6);
+    material.alphaCutoff = 0.2;
+    material.textureTransformRows = new Float32Array(112);
+    material.textureTransformRows[107] = 1;
+    draw(material, geometry);
+    expect(drawUniformUpload(harness.gpu)).toContain(Math.fround(0.514));
+    expect(
+      moduleLabels(harness.gpu).some((label) => label.includes("|uv1")),
+    ).toBe(true);
+    material.alphaCutoff = null;
+    draw(material, geometry);
+    draw(material, litTriangle());
+    material.thickness = 0;
+    draw(material, geometry);
+    expect(
+      surfaceGroups().every((group) =>
+        group.entries.every((entry) => entry.binding <= 22),
+      ),
+    ).toBe(true);
+  });
   it("captures an opaque view and binds scalar, mapped and UV-less transmission independently", () => {
     const material = Object.assign(new TestStandardMaterial(), {
       transmission: 0.75,
@@ -4987,7 +5018,7 @@ describe("WebgpuRenderer standard surface maps (WP-W4.2)", () => {
     ).toBe(true);
     const words = drawUniformUpload(harness.gpu);
     const end = words.indexOf(0.375);
-    expect(end % (UNIFORM_STRIDE_BYTES / 4)).toBe(43);
+    expect(end % (UNIFORM_STRIDE_BYTES / 4)).toBe(51);
     expect(words.slice(end - 3, end + 1)).toEqual([2, 0.25, 0.5, 0.375]);
   });
   it("binds the surface group at group 2 for a normal map", () => {

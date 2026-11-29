@@ -481,6 +481,7 @@ function collectSampledTargets(root: Node, out: Set<RenderTarget>): void {
       "specularIntensityMap",
       "specularColorMap",
       "transmissionMap",
+      "thicknessMap",
       "clearcoatMap",
       "clearcoatRoughnessMap",
       "clearcoatNormalMap",

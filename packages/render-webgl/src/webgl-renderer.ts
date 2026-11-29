@@ -48,7 +48,6 @@ import {
   getCubeBackground,
   getSceneFog,
   packViewFog,
-  getEnvironmentLight,
   buildViewRenderList,
   MAX_SHADOWED_PUNCTUAL_LIGHTS,
   MAX_SHADOW_CASCADES,
@@ -147,7 +146,6 @@ import {
   type ShadowCasterPipeline,
 } from "./gl-shadow-registry.js";
 import {
-  ENVIRONMENT_TEXTURE_UNIT,
   resolveStandardPipelineFactory,
   type StandardPipeline,
   type StandardMaterialBindings,
@@ -922,8 +920,9 @@ function resolveTexture(
   textures: TextureCache,
   renderTargets: RenderTargetCache,
   activeTarget: RenderTargetArgument | null,
-  texture: CacheableTexture,
+  texture: CacheableTexture | null,
 ): GlTexture | null {
+  if (texture === null) return null;
   if (!isRenderTargetTexture(texture)) {
     return textures.acquire(texture)?.texture ?? null;
   }
@@ -2327,7 +2326,6 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
 
       const fog = getSceneFog(root);
       const background = getCubeBackground(root);
-      const environment = getEnvironmentLight(root);
       for (const view of views) {
         // §60's per-view stamp (RFC 0001): one increment per view, so each
         // node program uploads its view state once per view however many
@@ -2616,10 +2614,12 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
                 }
               }
               const map = mapOf(item.material);
-              const texture =
-                map === null
-                  ? null
-                  : resolveTexture(textures, renderTargets, activeTarget, map);
+              const texture = resolveTexture(
+                textures,
+                renderTargets,
+                activeTarget,
+                map,
+              );
               if (texture !== null) {
                 if (!mapUnitActive) {
                   gl.activeTexture(GL.TEXTURE0 + MAP_TEXTURE_UNIT);
@@ -2695,10 +2695,12 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
                 }
               }
               const map = mapOf(item.material);
-              const texture =
-                map === null
-                  ? null
-                  : resolveTexture(textures, renderTargets, activeTarget, map);
+              const texture = resolveTexture(
+                textures,
+                renderTargets,
+                activeTarget,
+                map,
+              );
               if (texture !== null) {
                 if (!mapUnitActive) {
                   gl.activeTexture(GL.TEXTURE0 + MAP_TEXTURE_UNIT);
@@ -2766,15 +2768,12 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
             let texturesResolved = true;
             for (let unit = 0; unit < samplers.length; unit += 1) {
               const bound = nodeMaterial.getTexture(samplers[unit]);
-              const handle =
-                bound === null
-                  ? null
-                  : resolveTexture(
-                      textures,
-                      renderTargets,
-                      activeTarget,
-                      bound,
-                    );
+              const handle = resolveTexture(
+                textures,
+                renderTargets,
+                activeTarget,
+                bound,
+              );
               if (handle === null) {
                 texturesResolved = false;
                 break;
@@ -3037,10 +3036,12 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
                 }
               }
               const map = mapOf(item.material);
-              const texture =
-                map === null
-                  ? null
-                  : resolveTexture(textures, renderTargets, activeTarget, map);
+              const texture = resolveTexture(
+                textures,
+                renderTargets,
+                activeTarget,
+                map,
+              );
               if (texture !== null) {
                 if (!mapUnitActive) {
                   gl.activeTexture(GL.TEXTURE0 + MAP_TEXTURE_UNIT);
@@ -3108,15 +3109,12 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
                 }
               }
               const litMap = mapOf(item.material);
-              const litTexture =
-                litMap === null
-                  ? null
-                  : resolveTexture(
-                      textures,
-                      renderTargets,
-                      activeTarget,
-                      litMap,
-                    );
+              const litTexture = resolveTexture(
+                textures,
+                renderTargets,
+                activeTarget,
+                litMap,
+              );
               if (litTexture !== null) {
                 if (!mapUnitActive) {
                   gl.activeTexture(GL.TEXTURE0 + MAP_TEXTURE_UNIT);
@@ -3273,10 +3271,12 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
             // A material with no map — every material authored before R-19 —
             // acquires nothing, binds nothing, and uploads nothing.
             const litMap = mapOf(item.material);
-            const litTexture =
-              litMap === null
-                ? null
-                : resolveTexture(textures, renderTargets, activeTarget, litMap);
+            const litTexture = resolveTexture(
+              textures,
+              renderTargets,
+              activeTarget,
+              litMap,
+            );
             if (litTexture !== null) {
               if (!mapUnitActive) {
                 gl.activeTexture(GL.TEXTURE0 + MAP_TEXTURE_UNIT);
@@ -3338,57 +3338,31 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               // upload holds for every standard draw into this view even when
               // other pipelines run in between.
               standardProgram.setViewProjection(viewProjection);
-              let environmentIntensity = 0;
-              if (environment !== undefined) {
-                gl.activeTexture(GL.TEXTURE0 + ENVIRONMENT_TEXTURE_UNIT);
+              if (
+                baseStandard.applyViewLighting(
+                  standardProgram,
+                  sceneLights,
+                  camera.transform.worldMatrix,
+                  root,
+                  textures,
+                )
+              )
                 mapUnitActive = false;
-                const cube = textures.acquireResource(environment.texture);
-                if (cube !== null) {
-                  gl.bindTexture(GL.TEXTURE_CUBE_MAP, cube.texture);
-                  environmentIntensity = environment.intensity;
-                }
-              }
-              standardProgram.setEnvironment(
-                environmentIntensity,
-                environment?.texture.radianceMips?.length,
-              );
-              standardProgram.setAmbientLight(sceneLights.ambientColor);
-              standardProgram.setHemisphereLight(sceneLights);
-              standardProgram.setDirectionalLight(
-                sceneLights.direction,
-                sceneLights.directionalColor,
-              );
-              standardProgram.setPunctualLights(sceneLights);
-              // §69 (R-18), exactly as the lit branch above: nothing at all for
-              // a frame in which no light casts.
-              standardProgram.setShadow(sceneLights);
-              // The eye, read straight out of the camera's world matrix
-              // translation column — `updateViewMatrix()` above resolved that
-              // matrix, so this needs no second resolve and allocates nothing.
-              const cameraElements = camera.transform.worldMatrix.elements;
-              standardProgram.setCameraPosition(
-                cameraElements[12],
-                cameraElements[13],
-                cameraElements[14],
-              );
               if (instStandard === null) standardViewUploaded = true;
               else instStandardViewUploaded = true;
             }
-            const standardMap = mapOf(item.material);
+            const standardMap = baseStandard.baseMap(item.material);
             if (standardMap !== null && !mapUnitActive) {
               gl.activeTexture(GL.TEXTURE0 + MAP_TEXTURE_UNIT);
               mapUnitActive = true;
               boundMapTexture = null;
             }
-            const standardTexture =
-              standardMap === null
-                ? null
-                : resolveTexture(
-                    textures,
-                    renderTargets,
-                    activeTarget,
-                    standardMap,
-                  );
+            const standardTexture = resolveTexture(
+              textures,
+              renderTargets,
+              activeTarget,
+              standardMap,
+            );
             if (standardTexture !== null) {
               if (
                 boundMapTexture !== standardTexture ||
@@ -3409,7 +3383,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               bindSurfaceTexture,
               item.worldMatrix,
               shadowActive && item.receiveShadow,
-              this.#transmission?.texture(view),
+              view,
             );
           } else {
             if (activeKind !== "unlit") {
@@ -3417,10 +3391,12 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               activeKind = "unlit";
             }
             const map = mapOf(item.material);
-            const texture =
-              map === null
-                ? null
-                : resolveTexture(textures, renderTargets, activeTarget, map);
+            const texture = resolveTexture(
+              textures,
+              renderTargets,
+              activeTarget,
+              map,
+            );
             if (texture !== null) {
               if (!mapUnitActive) {
                 gl.activeTexture(GL.TEXTURE0 + MAP_TEXTURE_UNIT);
@@ -4185,7 +4161,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
       return null;
     }
     try {
-      const compiled = factory.create(gl);
+      const compiled = factory.create(gl, this.#transmission);
       this.#standardProgram = compiled;
       return compiled;
     } catch (error: unknown) {

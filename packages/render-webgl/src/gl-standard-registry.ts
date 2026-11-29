@@ -22,6 +22,8 @@
  * measured what an eager pipeline costs every bundle.
  */
 
+import type { Node } from "@fourjs/scene";
+import type { TextureCache } from "./gl-texture.js";
 import type { Matrix4 } from "@fourjs/math";
 import type {
   SceneLights,
@@ -65,6 +67,10 @@ export interface StandardPipeline {
     clearcoatNormalScale?: number,
   ): void;
   /** Selects dielectric strength, tint and authored texture flags. */
+  setVolume?(
+    color: readonly number[] | undefined,
+    distance: number | undefined,
+  ): void;
   setTransmission?(weight: number, thickness: number, ior: number): void;
   setSheen?(color: readonly number[], roughness: number): void;
   setSpecular?(
@@ -146,6 +152,16 @@ export type BindStandardTexture = (
 
 /** Internal native bindings shared by the ordinary and instanced standard programs. */
 export interface StandardMaterialBindings extends StandardPipeline {
+  applyViewLighting(
+    program: StandardPipeline,
+    lights: SceneLights,
+    cameraWorld: Matrix4,
+    root: Node,
+    textures: TextureCache,
+  ): boolean;
+  baseMap(
+    material: StandardRenderItem["material"],
+  ): StandardRenderItem["material"]["map"];
   applyMaterial(
     program: StandardPipeline,
     material: StandardRenderItem["material"],
@@ -155,7 +171,7 @@ export interface StandardMaterialBindings extends StandardPipeline {
     bind: BindStandardTexture,
     model: Matrix4,
     receivesShadow: boolean,
-    sceneColor?: StandardRenderItem["material"]["map"],
+    view: Parameters<TransmissionCapture["texture"]>[0],
   ): void;
   releaseMaps(
     units: number,
@@ -165,7 +181,10 @@ export interface StandardMaterialBindings extends StandardPipeline {
   ): void;
 }
 interface NativeStandardFactory extends StandardPipelineFactory {
-  create(gl: WebglContext): StandardMaterialBindings;
+  create(
+    gl: WebglContext,
+    capture?: TransmissionCapture,
+  ): StandardMaterialBindings;
 }
 
 /** The slot. `null` until `registerStandardPipeline()` fills it. */

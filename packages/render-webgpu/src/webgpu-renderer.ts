@@ -2237,7 +2237,15 @@ export class WebgpuRenderer implements Renderer {
           // texture that fails — disposed (§83), or a feedback loop on the
           // active target (R-4) — skips the draw, a missing uv stream
           // degrades to the untextured variant's absence.
-          const map = material.map ?? null;
+          const opticalPass =
+            item.kind === "standard" && this.#transmission.opticalPass;
+          const opticalField =
+            item.kind === "standard" && !opticalPass
+              ? this.#transmission.opticalTexture(view, item.material)
+              : null;
+          const map = opticalPass
+            ? item.material.thicknessMap
+            : (material.map ?? null);
           const mapBindGroup =
             map === null || record.uvBuffer === null
               ? null
@@ -2255,9 +2263,10 @@ export class WebgpuRenderer implements Renderer {
           // or a feedback loop) skips the draw; named without a uv stream
           // degrades to the scalar factors. Lit items have no such field.
           const usesLighting = item.kind === "standard" && !item.material.unlit;
-          const metalRoughnessSource = usesLighting
-            ? metalRoughnessMapOf(item.material)
-            : null;
+          const metalRoughnessSource =
+            usesLighting && !opticalPass
+              ? metalRoughnessMapOf(item.material)
+              : null;
           const metalRoughnessBindGroup =
             metalRoughnessSource === null || record.uvBuffer === null
               ? null
@@ -2287,7 +2296,7 @@ export class WebgpuRenderer implements Renderer {
           let useSpecularMaps = false;
           let useClearcoatMaps = false;
           const sceneColor =
-            usesLighting && item.material.transmission > 0
+            usesLighting && !opticalPass && item.material.transmission > 0
               ? this.#transmission.texture(view)
               : null;
           let useTransmissionMap = false;
@@ -2296,17 +2305,19 @@ export class WebgpuRenderer implements Renderer {
             (record.uvBuffer !== null || sceneColor !== null)
           ) {
             const sampledMaterial =
-              record.uvBuffer === null ? null : item.material;
+              record.uvBuffer === null || opticalPass ? null : item.material;
             const normalSource = surfaceMapOf(sampledMaterial, "normalMap");
             const occlusionSource = surfaceMapOf(
               sampledMaterial,
               "occlusionMap",
             );
             const emissiveSource = surfaceMapOf(sampledMaterial, "emissiveMap");
-            const specularIntensity = surfaceMapOf(
-              sampledMaterial,
-              "specularIntensityMap",
-            );
+            const specularIntensity =
+              opticalPass &&
+              item.material.alphaCutoff != null &&
+              record.uvBuffer !== null
+                ? item.material.map
+                : surfaceMapOf(sampledMaterial, "specularIntensityMap");
             const specularColor = surfaceMapOf(
               sampledMaterial,
               "specularColorMap",
@@ -2327,8 +2338,9 @@ export class WebgpuRenderer implements Renderer {
               "clearcoatNormalMap",
             );
             const transmissionSource =
-              sceneColor !== null && record.uvBuffer !== null
-                ? surfaceMapOf(sampledMaterial, "transmissionMap")
+              (sceneColor !== null || opticalPass) && record.uvBuffer !== null
+                ? (opticalField ??
+                  surfaceMapOf(item.material, "transmissionMap"))
                 : null;
             useTransmissionMap = transmissionSource !== null;
             useClearcoatMaps =
@@ -2340,6 +2352,7 @@ export class WebgpuRenderer implements Renderer {
             if (
               sceneColor !== null ||
               useClearcoatMaps ||
+              useTransmissionMap ||
               useSheenMaps ||
               useSpecularMaps ||
               normalSource !== null ||
@@ -2456,7 +2469,7 @@ export class WebgpuRenderer implements Renderer {
           request.sheenMaps = useSheenMaps;
           request.specularMaps = useSpecularMaps;
           request.clearcoatMaps = useClearcoatMaps;
-          request.transmission = sceneColor !== null;
+          request.transmission = sceneColor !== null && !opticalPass;
           request.transmissionMap = useTransmissionMap;
           const uvRows =
             item.kind === "standard" &&
@@ -2490,7 +2503,8 @@ export class WebgpuRenderer implements Renderer {
               uvRows[75] === 1 ||
               uvRows[83] === 1 ||
               uvRows[91] === 1 ||
-              uvRows[99] === 1);
+              uvRows[99] === 1 ||
+              uvRows[107] === 1);
           request.environment = useEnvironment;
           const morph =
             item.kind === "lit" || item.kind === "standard"
@@ -2524,10 +2538,16 @@ export class WebgpuRenderer implements Renderer {
             if (extended) {
               const start = (block + 1) * UNIFORM_STRIDE_FLOATS;
               // Partial row arrays remain valid for pre-extension callers.
-              this.#uniformStaging.fill(0, start, start + 104);
+              this.#uniformStaging.fill(0, start, start + 112);
               if (uvRows) this.#uniformStaging.set(uvRows, start);
               const color = item.material.specularColor;
-              const factors = start + 104;
+              const factors = start + 112;
+              this.#uniformStaging[factors + 7] = opticalField ? 1 : 0;
+              for (let i = 0; i < 3; i++)
+                this.#uniformStaging[factors + 12 + i] =
+                  item.material.attenuationColor?.[i] ?? 1;
+              this.#uniformStaging[factors + 15] =
+                1 / (item.material.attenuationDistance ?? Infinity);
               const sheen = item.material.sheenColor;
               this.#uniformStaging[factors + 8] = sheen?.[0] ?? 0;
               this.#uniformStaging[factors + 9] = sheen?.[1] ?? 0;
@@ -4856,15 +4876,19 @@ export class WebgpuRenderer implements Renderer {
     staging[normal + 7] = material.alphaCutoff ?? 0;
     // The coverage word preserves the lit opaque/mask values 0/1. Unlit
     // opaque, blend and mask use 2, 3 and 4 in the same uniform layout.
-    staging[normal + 11] = material.unlit
-      ? material.alphaCutoff != null
-        ? 4
-        : material.transparent
-          ? 3
-          : 2
-      : material.alphaCutoff == null
-        ? 0
-        : 1;
+    staging[normal + 11] = this.#transmission.opticalPass
+      ? material.alphaCutoff == null
+        ? 5
+        : 6
+      : material.unlit
+        ? material.alphaCutoff != null
+          ? 4
+          : material.transparent
+            ? 3
+            : 2
+        : material.alphaCutoff == null
+          ? 0
+          : 1;
     const emissiveBase = base + STANDARD_EMISSIVE_OFFSET / 4;
     const emissive = material.emissive;
     staging[emissiveBase] = emissive[0];
