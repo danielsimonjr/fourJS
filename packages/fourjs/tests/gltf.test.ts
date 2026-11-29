@@ -17,7 +17,14 @@ import { AnimationMixer } from "@fourjs/animation";
 import { isFourError, resetDevWarnings } from "@fourjs/core";
 import { StandardMaterial } from "@fourjs/materials";
 import { Mesh } from "@fourjs/render";
-import { Bone, Group, MorphWeights } from "@fourjs/scene";
+import {
+  Bone,
+  Group,
+  MorphWeights,
+  PointLight,
+  DirectionalLight,
+  resolveWorldTransforms,
+} from "@fourjs/scene";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { instantiateGltf } from "../src/index.js";
@@ -1000,4 +1007,66 @@ describe("instantiateGltf: KHR_texture_basisu compressed maps (R-30c)", () => {
     expect(map.source.format).toBe("bc7-rgba-unorm");
     expect(map.source.levels).toBe(levels);
   });
+});
+
+it("instantiates each punctual light reference under its transformed glTF node", async () => {
+  const extension = "KHR_lights_punctual";
+  const asset = await parse(
+    triangleDocument((doc) => {
+      doc["extensionsRequired"] = doc["extensionsUsed"] = [extension];
+      doc["extensions"] = {
+        [extension]: {
+          lights: [
+            {
+              type: "point",
+              name: "Bulb",
+              intensity: 12,
+              color: [0.5, 1, 0.25],
+              range: 15,
+            },
+            { type: "directional" },
+            {
+              type: "spot",
+              spot: { innerConeAngle: 0.1, outerConeAngle: 0.6 },
+            },
+          ],
+        },
+      };
+      doc["nodes"] = [
+        {
+          mesh: 0,
+          translation: [2, 0, 0],
+          children: [1, 2, 3],
+          extensions: { [extension]: { light: 0 } },
+        },
+        { translation: [0, 3, 0], extensions: { [extension]: { light: 0 } } },
+        { extensions: { [extension]: { light: 1 } } },
+        { extensions: { [extension]: { light: 2 } } },
+      ];
+    }),
+  );
+  const instance = instantiateGltf(asset);
+  expect(asset.ignored).toEqual([]);
+  expect(instance.nodes[0]).toBeInstanceOf(Mesh);
+  const [bulb] = instance.nodes[0].children;
+  const [other] = instance.nodes[1].children;
+  expect(bulb).toBeInstanceOf(PointLight);
+  expect(other).not.toBe(bulb);
+  expect(bulb).toMatchObject({
+    name: "Bulb",
+    range: 15,
+    intensity: 12,
+    color: [0.5, 1, 0.25],
+  });
+  expect(instance.nodes[2].children[0]).toBeInstanceOf(DirectionalLight);
+  expect(instance.nodes[3].children[0]).toMatchObject({
+    lightType: "spot",
+    innerConeAngle: 0.1,
+    outerConeAngle: 0.6,
+  });
+  resolveWorldTransforms(instance.scene!);
+  expect(other.transform.worldMatrix.elements.slice(12, 15)).toEqual(
+    new Float64Array([2, 3, 0]),
+  );
+  expect(instantiateGltf(asset).nodes[0].children[0]).not.toBe(bulb);
 });

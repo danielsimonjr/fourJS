@@ -1002,6 +1002,8 @@ class TestLitMaterial {
  * property, so a double is possible at all.
  */
 class TestStandardMaterial {
+  alphaCutoff?: number | null;
+  opacity?: number;
   readonly kind = "standard" as const;
 
   readonly baseColor: [number, number, number, number];
@@ -8408,7 +8410,7 @@ function standardRenderable(
 }
 
 describe("StandardProgram — compilation and linking (§59, §61, §89)", () => {
-  it("compiles both stages, links, and resolves the standard material and lighting uniforms", () => {
+  it("compiles both stages, links, and resolves the standard material and alpha mask uniforms", () => {
     const gl = createFakeGl();
 
     const program = StandardProgram.create(gl);
@@ -8478,6 +8480,8 @@ describe("StandardProgram — compilation and linking (§59, §61, §89)", () =>
       "shadowPunctualParams",
       "shadowPunctualRange",
       "shadowSpotMatrix",
+      "alphaCutoff",
+      "alphaMaskEnabled",
     ]);
     expect(program.disposed).toBe(false);
   });
@@ -9752,7 +9756,7 @@ function names(calls: readonly RecordedCall[]): string[] {
 }
 
 describe("ShadowProgram — the §69 caster pipeline (R-18)", () => {
-  it("compiles both stages, links, and resolves its two uniforms", () => {
+  it("compiles both stages, links, and resolves its transform and mask uniforms", () => {
     const gl = createFakeGl();
 
     const program = ShadowProgram.create(gl);
@@ -9761,11 +9765,11 @@ describe("ShadowProgram — the §69 caster pipeline (R-18)", () => {
     expect(gl.countOf("linkProgram")).toBe(1);
     expect(
       gl.callsOf("getUniformLocation").map((call) => call.args[1]),
-    ).toEqual(["shadowViewProjection", "model"]);
+    ).toEqual(["shadowViewProjection", "model", "maskParameters"]);
     expect(program.disposed).toBe(false);
   });
 
-  it("declares position only — no normal, no uv, no colour", () => {
+  it("declares position and base UV inputs for masked silhouettes", () => {
     const gl = createFakeGl();
 
     ShadowProgram.create(gl);
@@ -9779,7 +9783,7 @@ describe("ShadowProgram — the §69 caster pipeline (R-18)", () => {
       ),
     ).toBe(true);
     expect(sources[0]).not.toContain("in vec3 normal");
-    expect(sources[0]).not.toContain("in vec2 uv");
+    expect(sources[0]).toContain("in vec2 uv");
     // The product association is the lit stage's, deliberately: the depth a
     // receiver computes and the depth the map holds must agree.
     expect(sources[0]).toContain(
@@ -13361,7 +13365,9 @@ describe("Standard material normal and occlusion maps", () => {
     expect(source).toContain("dFdx(vWorldPosition)");
     expect(source).toContain("frameLength <= 1e-20");
     expect(source).toContain("diffuseColor * occlusion");
-    expect(source).toContain("vec4(shaded + emit, base.a)");
+    expect(source).toContain(
+      "vec4(shaded + emit, alphaMaskEnabled ? 1.0 : base.a)",
+    );
     program.dispose();
   });
 });
@@ -13414,6 +13420,54 @@ describe("WebglRenderer.render — the §69 shadow seam (2026-09-11)", () => {
   beforeEach(() => {
     resetDevWarnings();
     clearRegisteredShadowPipeline();
+  });
+
+  it("updates and clears the same alpha mask across colour, picking and casting", async () => {
+    const { renderer, gl, camera } = await initialized();
+    renderer.resize(16, 16);
+    registerShadowPipeline();
+    registerPickingPipeline();
+    const service = renderer.createPickingService();
+    try {
+      const { root } = shadowScene();
+      const material = new TestStandardMaterial([1, 1, 1, 0.8]);
+      material.alphaCutoff = 0.5;
+      material.opacity = 0.75;
+      material.map = new TestTexture().asTexture;
+      const geometry = triangleGeometry();
+      geometry.uvs = new Float32Array([0, 0, 1, 0, 0, 1]);
+      const mesh = new Renderable(geometry.asGeometry, material.asMaterial);
+      root.add(mesh);
+      const view = createView(camera);
+      camera.projectionMatrix.identity();
+      camera.viewMatrix.identity();
+      renderer.render(root, [view]);
+      service.update(mesh, view);
+      expect(
+        gl
+          .callsOf("uniform3fv")
+          .some((call) => (call.args[1] as number[])[2] === 1),
+      ).toBe(true);
+      const drawn = () => {
+        gl.reset();
+        service.update(mesh, view);
+        return gl.countOf("drawArrays");
+      };
+      material.map = null;
+      expect(drawn()).toBe(1);
+      expect(gl.callsOf("uniform3fv")).toHaveLength(1);
+      material.alphaCutoff = 0.7;
+      expect(drawn()).toBe(0);
+      renderer.render(root, [view]);
+      material.alphaCutoff = 0;
+      renderer.render(root, [view]);
+      material.alphaCutoff = null;
+      renderer.render(root, [view]);
+      expect(drawn()).toBe(1);
+    } finally {
+      service.dispose();
+      clearRegisteredPickingPipeline();
+    }
   });
 
   it("skips the shadow pass with one warning when nothing is registered, and still lights", async () => {

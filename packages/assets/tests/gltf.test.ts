@@ -1812,14 +1812,42 @@ describe("materials (§59 tier)", () => {
     expect(material.extras).toEqual({ paint: "candy" });
   });
 
-  it("refuses MASK alpha by name", async () => {
+  it("retains MASK thresholds, applies the glTF default and preserves opaque sorting", async () => {
+    const asset = await load(
+      corrupt(triangleDocument(), (c) => {
+        c["materials"] = [
+          { alphaMode: "MASK" },
+          { alphaMode: "MASK", alphaCutoff: 0 },
+          { alphaMode: "MASK", alphaCutoff: 1.5 },
+          { alphaMode: "BLEND", alphaCutoff: 0.25 },
+          {},
+        ];
+      }),
+    );
+    expect(asset.materials.map((m) => m.alphaCutoff)).toEqual([
+      0.5,
+      0,
+      1.5,
+      undefined,
+      undefined,
+    ]);
+    expect(asset.materials.map((m) => m.transparent)).toEqual([
+      false,
+      false,
+      false,
+      true,
+      false,
+    ]);
+  });
+
+  it("rejects a negative glTF alpha cutoff", async () => {
     await expectRefusal(
       load(
         corrupt(triangleDocument(), (c) => {
-          c["materials"] = [{ alphaMode: "MASK", alphaCutoff: 0.5 }];
+          c["materials"] = [{ alphaMode: "MASK", alphaCutoff: -0.1 }];
         }),
       ),
-      /MASK needs an alpha cutoff/,
+      /alphaCutoff/,
     );
   });
 
@@ -3354,6 +3382,37 @@ describe("Draco route primitive-size and weight rules (wave 11)", () => {
         }),
       }),
       /negative weight/,
+    );
+  });
+});
+
+describe("KHR_lights_punctual validation", () => {
+  it.each([
+    [{ type: "area" }, /directional, point or spot/],
+    [{ type: "point", color: [1, 2, 1] }, /linear RGB/],
+    [{ type: "point", intensity: -1 }, /intensity/],
+    [{ type: "point", range: 0 }, /range/],
+    [{ type: "spot", spot: { outerConeAngle: 0 } }, /innerConeAngle/],
+  ])("rejects invalid light definitions", async (light, message) => {
+    await expectRefusal(
+      load(
+        corrupt(triangleDocument(), (doc) => {
+          doc["extensions"] = { KHR_lights_punctual: { lights: [light] } };
+        }),
+      ),
+      message,
+    );
+  });
+  it("refuses an invalid node light index", async () => {
+    await expectRefusal(
+      load(
+        corrupt(triangleDocument(), (doc) => {
+          doc["nodes"] = [
+            { extensions: { KHR_lights_punctual: { light: 1 } } },
+          ];
+        }),
+      ),
+      /light/,
     );
   });
 });

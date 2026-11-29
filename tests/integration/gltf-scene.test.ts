@@ -33,13 +33,14 @@ import { Mesh } from "@fourjs/render";
 import { WebglRenderer, registerStandardPipeline } from "@fourjs/render-webgl";
 import {
   Bone,
+  Group,
   OrthographicCamera,
   Scene,
   createFullscreenViewport,
   resolveWorldTransforms,
   type Viewport,
 } from "@fourjs/scene";
-import { instantiateGltf } from "fourJS";
+import { exportMeshSceneGlb, instantiateGltf } from "fourJS";
 import { describe, expect, it } from "vitest";
 
 import { RecordingCanvas, createRecordingGl } from "./helpers/recording-gl.js";
@@ -205,4 +206,50 @@ it("round-trips indexed geometry, UVs and absolute morph positions through a bin
   manager.release("triangle.glb", loader);
   manager.dispose();
   geometry.dispose();
+});
+
+it("round-trips a transformed hierarchy with two references to the same mesh", async () => {
+  const root = new Group();
+  root.name = "assembly";
+  root.position.set(2, 3, 4);
+  const geom = new BufferGeometry({
+    positions: new Float32Array([0, 0, 0]),
+    mode: "points",
+  });
+  const material = new StandardMaterial();
+  const left = new Mesh(geom, material);
+  const right = new Mesh(geom, material);
+  left.name = "left";
+  right.name = "right";
+  left.position.set(-4, 0, 0);
+  right.position.set(4, 0, 0);
+  root.add(left);
+  root.add(right);
+  const bytes = exportMeshSceneGlb(root);
+  const asset = await createGltfLoader().load(
+    new Response(bytes),
+    "assembly.glb",
+  );
+  expect(asset.meshes).toHaveLength(1);
+  const instance = instantiateGltf(asset);
+  expect(instance.nodes[0].children.map((node) => node.name)).toEqual([
+    "left",
+    "right",
+  ]);
+  const l = instance.nodes[1],
+    r = instance.nodes[2];
+  if (!(l instanceof Mesh) || !(r instanceof Mesh))
+    throw new Error("missing mesh");
+  expect(l.bindGeometry).toBe(r.bindGeometry);
+  expect(l.bindGeometry.mode).toBe("points");
+  resolveWorldTransforms(instance.nodes[0]);
+  expect([...l.transform.worldMatrix.elements.slice(12, 15)]).toEqual([
+    -2, 3, 4,
+  ]);
+  expect([...r.transform.worldMatrix.elements.slice(12, 15)]).toEqual([
+    6, 3, 4,
+  ]);
+  asset.dispose();
+  geom.dispose();
+  material.dispose();
 });

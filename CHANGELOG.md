@@ -27,6 +27,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 - Added Three.js scalar multiplication and division names to Vector2, Vector3 and Vector4. Vector2 and Vector3 also expose scaled addition and squared distance under their Three.js names.
 
+### 2026-11-29 — XYZ point cloud loading
+
+- Added a bounded asset loader for plain and colored XYZ point clouds.
+
 ### 2026-11-29 — camera-specific level of detail
 
 - Register alternative scene subtrees with `LOD.addLevel(node, distance)`. Each viewport
