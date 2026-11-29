@@ -62,6 +62,7 @@ export function mergeGeometries(
     positions: floats((s) => s.positions)!,
     normals: floats((s) => s.normals),
     uvs: floats((s) => s.uvs),
+    uvs1: floats((s) => s.uvs1),
     colors: floats((s) => s.colors),
     joints: join((s) => s.joints, Uint16Array),
     weights: floats((s) => s.weights),

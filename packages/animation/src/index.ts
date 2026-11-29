@@ -159,4 +159,5 @@ export {
   vector4Adapter,
 } from "./values.js";
 
+export { optimizeClip } from "./optimize-clip.js";
 export { makeAdditiveClip } from "./additive-clip.js";

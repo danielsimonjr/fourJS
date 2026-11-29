@@ -280,6 +280,7 @@ function attributeMask(geometry: CacheableGeometry): number {
     (+!!geometry.positions1 << 5) |
     (+!!geometry.normals1 << 6) |
     (+!!geometry.indices << 7) |
+    (+!!geometry.uvs1 << 14) |
     extraMorphMask(geometry)
   );
 }
@@ -323,6 +324,23 @@ function glIndexType(indices: CacheableGeometry["indices"]): number | null {
  * ```
  */
 export class GeometryCache {
+  #uvScratch = new Float32Array(0);
+  /** Share one attribute location for both UV sets, keeping all morph and instance slots available. */
+  #uvData(geometry: CacheableGeometry): Float32Array | undefined {
+    const first = geometry.uvs;
+    const second = geometry.uvs1;
+    if (!first || !second) return first;
+    if (this.#uvScratch.length !== first.length * 2)
+      this.#uvScratch = new Float32Array(first.length * 2);
+    for (let i = 0, j = 0; i < first.length; i += 2, j += 4) {
+      this.#uvScratch[j] = first[i];
+      this.#uvScratch[j + 1] = first[i + 1];
+      this.#uvScratch[j + 2] = second[i];
+      this.#uvScratch[j + 3] = second[i + 1];
+    }
+    return this.#uvScratch;
+  }
+
   readonly #gl: WebglContext;
 
   /** Records by `BufferGeometry.id`; see the module header for eviction. */
@@ -414,6 +432,7 @@ export class GeometryCache {
    * would be a GL call against a lost context for no benefit.
    */
   forget(): void {
+    this.#uvScratch = new Float32Array(0);
     this.#records.clear();
   }
 
@@ -424,6 +443,7 @@ export class GeometryCache {
    * instead when the context is lost.
    */
   dispose(): void {
+    this.#uvScratch = new Float32Array(0);
     if (this.#disposed) {
       return;
     }
@@ -538,7 +558,7 @@ export class GeometryCache {
       const row = ring.slots[stream];
       if (row === null) continue;
       const [key, field, location, components, type] = RING_STREAMS[stream];
-      const data = geometry[key];
+      const data = key === "uvs" ? this.#uvData(geometry) : geometry[key];
       const buffer = row[ring.cursor];
       gl.bindBuffer(GL.ARRAY_BUFFER, buffer);
       const sizes = ring.capacity[stream];
@@ -550,7 +570,14 @@ export class GeometryCache {
           sizes[ring.cursor] = data.byteLength;
         }
       }
-      gl.vertexAttribPointer(location, components, type, false, 0, 0);
+      gl.vertexAttribPointer(
+        location,
+        key === "uvs" && geometry.uvs1 ? 4 : components,
+        type,
+        false,
+        0,
+        0,
+      );
       record[field] = buffer;
     }
     if (geometry.indices !== undefined) {
@@ -700,9 +727,9 @@ export class GeometryCache {
     this.#writeAttribute(
       setup,
       record.uvBuffer,
-      geometry.uvs,
+      this.#uvData(geometry),
       UV_ATTRIBUTE_LOCATION,
-      2,
+      geometry.uvs1 ? 4 : 2,
     );
     this.#writeAttribute(
       setup,
