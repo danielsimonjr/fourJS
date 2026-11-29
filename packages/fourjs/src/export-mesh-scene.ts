@@ -1,5 +1,6 @@
 import {
   exportMeshHierarchyGlb,
+  type GlbPunctualLight,
   type GlbCamera,
   type GlbMeshNode,
   type GlbSurface,
@@ -9,6 +10,9 @@ import { StandardMaterial } from "@fourjs/materials";
 import { Mesh } from "@fourjs/render";
 import {
   Camera,
+  DirectionalLight,
+  PointLight,
+  SpotLight,
   OrthographicCamera,
   PerspectiveCamera,
   type Node,
@@ -19,13 +23,44 @@ import {
   exportTransformClips,
   type MeshSceneClip,
 } from "./export-transform-clips.js";
+import { materialTextureWriter } from "./glb-material-textures.js";
 
-/** Controls whether the geometry export also writes native untextured standard surfaces. */
+/** Controls whether the geometry export also writes native standard surfaces. */
 export interface MeshSceneGlbOptions {
   readonly materials?: boolean;
   readonly animations?: readonly MeshSceneClip[];
   /** Include perspective and centered orthographic lenses. Core glTF has no off-axis or tiled camera lens. */
   readonly cameras?: boolean;
+  /** Include native directional, point and spot lights using KHR_lights_punctual. */
+  readonly lights?: boolean;
+}
+
+/** Reads the native local-light axis, intensity and range conventions used by the glTF importer. */
+function readLight(node: Node): GlbPunctualLight | undefined {
+  if (!(
+    node instanceof DirectionalLight ||
+    node instanceof PointLight ||
+    node instanceof SpotLight
+  ))
+    return undefined;
+  const common = {
+    name: node.name || undefined,
+    color: node.color,
+    intensity: node.intensity,
+  };
+  if (node instanceof DirectionalLight)
+    return { ...common, type: "directional" };
+  const range = node.range === 0 ? undefined : node.range;
+  if (node instanceof PointLight) return { ...common, type: "point", range };
+  return {
+    ...common,
+    type: "spot",
+    range,
+    spot: {
+      innerConeAngle: node.innerConeAngle,
+      outerConeAngle: node.outerConeAngle,
+    },
+  };
 }
 
 /** Translates the authored lens into its core glTF camera representation. */
@@ -83,19 +118,15 @@ function readCamera(camera: Camera, root: Node): GlbCamera {
 }
 
 /** Captures uniform standard material state, including authored HDR emission and opacity. */
-function readSurface(material: StandardMaterial): GlbSurface {
-  if (
-    material.map ||
-    material.normalMap ||
-    material.metalRoughnessMap ||
-    material.emissiveMap ||
-    material.occlusionMap
-  )
-    throw new RangeError("Textured materials require image export.");
+function readSurface(
+  material: StandardMaterial,
+  textures: GlbSurface["textures"],
+): GlbSurface {
   if (material.transparent && material.blendMode !== "normal")
     throw new RangeError("glTF requires normal alpha blending.");
   const [r, g, b, a] = material.baseColor;
   return {
+    textures,
     color: [r, g, b, a * material.opacity],
     metalness: material.metalness,
     roughness: material.roughness,
@@ -103,17 +134,19 @@ function readSurface(material: StandardMaterial): GlbSurface {
     ior: material.ior,
     transparent: material.transparent,
     alphaCutoff: material.alphaCutoff,
+    vertexColors: material.vertexColors,
   };
 }
 
 /** Exports the mesh geometry, morph weights, names and local transforms of a native subtree.
- * Options select materials, camera lenses and transform or morph animation clips. Lights are
- * outside this geometry-only export. Non-mesh nodes preserve their transform and children.
+ * Options select native materials, camera lenses, punctual lights and animation clips.
+ * Non-mesh nodes preserve their transform and children.
  */
 export function exportMeshSceneGlb(
   root: Node,
   options: MeshSceneGlbOptions = {},
 ): ArrayBuffer {
+  const writeTextures = materialTextureWriter();
   const surfaces = new Map<StandardMaterial, GlbSurface>();
   const ordered: Node[] = [root];
   const indices = new Map<Node, number>([[root, 0]]);
@@ -158,12 +191,10 @@ export function exportMeshSceneGlb(
     if (options.materials && node instanceof Mesh) {
       const material: unknown = node.material;
       if (!(material instanceof StandardMaterial))
-        throw new RangeError(
-          "Material export requires an untextured StandardMaterial.",
-        );
+        throw new RangeError("Material export requires a StandardMaterial.");
       surface = surfaces.get(material);
       if (!surface) {
-        surface = readSurface(material);
+        surface = readSurface(material, writeTextures(material));
         surfaces.set(material, surface);
       }
     }
@@ -182,6 +213,7 @@ export function exportMeshSceneGlb(
       };
     }
     nodes.push({
+      light: options.lights ? readLight(node) : undefined,
       camera:
         options.cameras && node instanceof Camera
           ? readCamera(node, root)

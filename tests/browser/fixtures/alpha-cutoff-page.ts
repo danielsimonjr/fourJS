@@ -51,11 +51,18 @@ export async function probeAlphaCutoff(backend: "webgl" | "webgpu") {
     clearColor: [0, 0, 0, 1] as [number, number, number, number],
   };
   const geometry = planeGeometry({ width: 2, height: 2 });
+  geometry.uvs1 = geometry.uvs!.map((v, i) => (i % 2 ? v : 1 - v));
   const texture = new Texture({
     width: 2,
     height: 1,
     data: new Uint8Array([255, 255, 255, 64, 255, 255, 255, 255]),
     role: "data",
+    filter: "nearest",
+  });
+  const emission = new Texture({
+    width: 2,
+    height: 1,
+    data: Uint8Array.of(64, 0, 0, 255, 192, 0, 0, 255),
     filter: "nearest",
   });
   const frontMaterial = new StandardMaterial({
@@ -92,6 +99,17 @@ export async function probeAlphaCutoff(backend: "webgl" | "webgpu") {
       offset: [1, 0],
     });
     const mirrored = await samples();
+    frontMaterial.setTextureTransform("map", { texCoord: 1 });
+    const secondary = await samples();
+    frontMaterial.emissiveMap = emission;
+    const separateSlots = await samples();
+    frontMaterial.setTextureTransform("emissiveMap", {
+      texCoord: 1,
+      offset: [0.01, 0],
+    });
+    const secondaryEmission = await samples();
+    frontMaterial.setTextureTransform("emissiveMap", null);
+    frontMaterial.emissiveMap = null;
     picking.update(scene, view);
     const mirroredLeft = await picking.pick({
       viewport: view,
@@ -132,6 +150,8 @@ export async function probeAlphaCutoff(backend: "webgl" | "webgpu") {
       offset: [1, 0],
     });
     const mirroredShadow = await samples();
+    frontMaterial.setTextureTransform("map", { texCoord: 1 });
+    const secondaryShadow = await samples();
     frontMaterial.setTextureTransform("map", null);
     const vertexColors = new Float32Array(geometry.vertexCount * 4);
     for (let index = 0; index < geometry.vertexCount; index++) {
@@ -177,6 +197,10 @@ export async function probeAlphaCutoff(backend: "webgl" | "webgpu") {
       transformedPick,
       mirrored,
       mirroredShadow,
+      secondary,
+      separateSlots,
+      secondaryEmission,
+      secondaryShadow,
       mirroredPicks: [
         mirroredLeft.nodeId === front.id,
         mirroredRight.nodeId === back.id,
@@ -197,6 +221,7 @@ export async function probeAlphaCutoff(backend: "webgl" | "webgpu") {
     receiverMaterial.dispose();
     geometry.dispose();
     texture.dispose();
+    emission.dispose();
     frontMaterial.dispose();
     backMaterial.dispose();
     target.dispose();

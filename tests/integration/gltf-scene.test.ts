@@ -30,11 +30,12 @@ import {
 import {
   AssetManager,
   createGltfLoader,
+  createBoundedPngDecoder,
   type FetchResponse,
 } from "@fourjs/assets";
 import { BufferGeometry, exportGeometryGlb } from "@fourjs/geometry";
 import { StandardMaterial } from "@fourjs/materials";
-import { Mesh } from "@fourjs/render";
+import { Mesh, Texture } from "@fourjs/render";
 import { WebglRenderer, registerStandardPipeline } from "@fourjs/render-webgl";
 import {
   Bone,
@@ -42,6 +43,9 @@ import {
   Group,
   OrthographicCamera,
   PerspectiveCamera,
+  DirectionalLight,
+  PointLight,
+  SpotLight,
   Scene,
   createFullscreenViewport,
   resolveWorldTransforms,
@@ -216,7 +220,7 @@ it("round-trips indexed geometry, UVs and absolute morph positions through a bin
   geometry.dispose();
 });
 
-async function validateCameraGlb(bytes: ArrayBuffer) {
+async function validateSceneGlb(bytes: ArrayBuffer) {
   const { issues } = await validateBytes(new Uint8Array(bytes));
   expect(issues.numErrors, JSON.stringify(issues.messages)).toBe(0);
   expect(issues.numWarnings, JSON.stringify(issues.messages)).toBe(0);
@@ -230,7 +234,7 @@ it("writes a JSON-only camera GLB with automatic aspect and infinite far", async
   });
   camera.name = "wide";
   const bytes = exportMeshSceneGlb(camera, { cameras: true });
-  await validateCameraGlb(bytes);
+  await validateSceneGlb(bytes);
   expect(20 + new DataView(bytes).getUint32(12, true)).toBe(bytes.byteLength);
   const asset = await createGltfLoader().load(
     new Response(bytes),
@@ -278,7 +282,7 @@ it("round-trips both authored lens types in a mesh hierarchy", async () => {
   root.add(mesh, perspective);
   mesh.add(orthographic);
   const bytes = exportMeshSceneGlb(root, { materials: true, cameras: true });
-  await validateCameraGlb(bytes);
+  await validateSceneGlb(bytes);
   const asset = await createGltfLoader().load(new Response(bytes), "rig.glb");
   const { nodes } = instantiateGltf(asset);
   expect(nodes[1]).toBeInstanceOf(Mesh);
@@ -303,6 +307,81 @@ it("round-trips both authored lens types in a mesh hierarchy", async () => {
   expect([...nodes[3].transform.worldMatrix.elements.slice(12, 15)]).toEqual([
     6, 4, 3,
   ]);
+  asset.dispose();
+  geometry.dispose();
+  material.dispose();
+});
+
+it("round-trips directional, point and spot emitters with a camera and mesh", async () => {
+  const root = new Group();
+  root.position.set(1, 2, 3);
+  const geometry = new BufferGeometry({
+    positions: new Float32Array([0, 0, 0]),
+    mode: "points",
+  });
+  const material = new StandardMaterial();
+  const mesh = new Mesh(geometry, material),
+    camera = new PerspectiveCamera();
+  mesh.position.set(2, 0, 0);
+  const sun = new DirectionalLight({ color: [0.5, 1, 0.25], intensity: 2 });
+  sun.name = "sun";
+  const bulb = new PointLight({ range: 0, intensity: 0 });
+  bulb.name = "bulb";
+  const spot = new SpotLight({
+    range: 12,
+    intensity: 7,
+    color: [1, 0.25, 0.5],
+    innerConeAngle: 0.12,
+    outerConeAngle: 0.6,
+  });
+  spot.name = "key";
+  spot.position.set(0, 3, 0);
+  spot.rotation.set(0, Math.SQRT1_2, 0, Math.SQRT1_2);
+  root.add(sun, mesh);
+  mesh.add(camera, bulb, spot);
+  const bytes = exportMeshSceneGlb(root, {
+    lights: true,
+    cameras: true,
+    materials: true,
+  });
+  await validateSceneGlb(bytes);
+  const asset = await createGltfLoader().load(
+    new Response(bytes),
+    "lighting.glb",
+  );
+  expect(asset.lights.map((light) => light.type)).toEqual([
+    "directional",
+    "point",
+    "spot",
+  ]);
+  const { nodes } = instantiateGltf(asset);
+  expect(nodes[2]).toBeInstanceOf(Mesh);
+  expect(nodes[3]).toBeInstanceOf(PerspectiveCamera);
+  const sunlight = nodes[1].children[0],
+    point = nodes[4].children[0],
+    cone = nodes[5].children[0];
+  expect(sunlight).toBeInstanceOf(DirectionalLight);
+  expect(sunlight).toMatchObject({
+    name: "sun",
+    intensity: 2,
+    color: [0.5, 1, 0.25],
+  });
+  expect(point).toBeInstanceOf(PointLight);
+  expect(point).toMatchObject({ name: "bulb", range: 0, intensity: 0 });
+  expect(cone).toBeInstanceOf(SpotLight);
+  expect(cone).toMatchObject({
+    name: "key",
+    range: 12,
+    intensity: 7,
+    color: [1, 0.25, 0.5],
+    innerConeAngle: 0.12,
+    outerConeAngle: 0.6,
+  });
+  resolveWorldTransforms(nodes[0]);
+  const transform = cone.transform.worldMatrix.elements;
+  expect([...transform.slice(12, 15)]).toEqual([3, 5, 3]);
+  expect(transform[8]).toBeCloseTo(1);
+  expect(transform[10]).toBeCloseTo(0);
   asset.dispose();
   geometry.dispose();
   material.dispose();
@@ -395,6 +474,68 @@ it("round-trips shared PBR factors, optical IOR and HDR emissive energy", async 
   asset.dispose();
 });
 
+it.each([false, true])(
+  "preserves mixed vertex colour usage on shared geometry (coloured first: %s)",
+  async (coloredFirst) => {
+    const colors = new Float32Array([0.25, 0.5, 1, 0.125]);
+    const geometry = new BufferGeometry({
+      positions: new Float32Array(3),
+      colors,
+      mode: "points",
+    });
+    const colored = new StandardMaterial({
+      vertexColors: true,
+      alphaCutoff: 0.5,
+    });
+    const plain = new StandardMaterial({
+      vertexColors: false,
+      alphaCutoff: 0.5,
+    });
+    const root = new Group();
+    const pair = coloredFirst ? [colored, plain] : [plain, colored];
+    root.add(
+      ...[...pair, ...pair].map((material) => new Mesh(geometry, material)),
+    );
+    const bytes = exportMeshSceneGlb(root, { materials: true });
+    const document = JSON.parse(
+      new TextDecoder().decode(
+        new Uint8Array(bytes, 20, new DataView(bytes).getUint32(12, true)),
+      ),
+    ) as {
+      accessors: unknown[];
+      meshes: {
+        primitives: { attributes: { POSITION: number; COLOR_0?: number } }[];
+      }[];
+    };
+    expect(document.accessors).toHaveLength(2);
+    const attributes = document.meshes.map(
+      (mesh) => mesh.primitives[0].attributes,
+    );
+    expect(attributes).toHaveLength(2);
+    expect(attributes[0].POSITION).toBe(attributes[1].POSITION);
+    expect(attributes.map((a) => a.COLOR_0 !== undefined)).toEqual([
+      coloredFirst,
+      !coloredFirst,
+    ]);
+    const asset = await createGltfLoader().load(
+      new Response(bytes),
+      "mixed.glb",
+    );
+    const meshes = instantiateGltf(asset).nodes.slice(
+      1,
+    ) as Mesh<StandardMaterial>[];
+    expect(meshes.map((mesh) => mesh.geometry.colors)).toEqual(
+      [...pair, ...pair].map((material) =>
+        material.vertexColors ? colors : undefined,
+      ),
+    );
+    expect(meshes.every((mesh) => mesh.material.alphaCutoff === 0.5)).toBe(
+      true,
+    );
+    expect(geometry.colors).toBe(colors);
+    asset.dispose();
+  },
+);
 it("round-trips a live glTF skeleton, its bind attributes and current joint palette", async () => {
   const source = instantiateGltf(
     await gltfLoader.load(
@@ -407,10 +548,73 @@ it("round-trips a live glTF skeleton, its bind attributes and current joint pale
   mixer.advance(0.75);
   resolveWorldTransforms(source.scene!);
   column.skeleton!.update(column);
-  const data = exportMeshSceneGlb(source.scene!);
-  const round = instantiateGltf(
-    await gltfLoader.load(new Response(data), "round.glb"),
+  const lens = new PerspectiveCamera({ far: Infinity });
+  const spot = new SpotLight({ range: 7, intensity: 3 });
+  lens.add(spot);
+  column.skeleton!.bones[1].add(lens);
+  const pixels = Uint8Array.of(11, 29, 213, 255);
+  const label = new Mesh(
+    new BufferGeometry({
+      positions: Float32Array.of(0, 0, 0, 1, 0, 0, 0, 1, 0),
+      uvs: Float32Array.of(0, 0, 1, 0, 0, 1),
+    }),
+    new StandardMaterial({
+      map: new Texture({
+        width: 1,
+        height: 1,
+        data: pixels,
+        colorSpace: "srgb",
+      }),
+    }),
   );
+  label.name = "joint-label";
+  lens.add(label);
+  const data = exportMeshSceneGlb(source.scene!, {
+    materials: true,
+    animations: source.animations.map((clip) => ({
+      clip,
+      nodes: source.nodes,
+    })),
+    cameras: true,
+    lights: true,
+  });
+  const { issues } = await validateBytes(new Uint8Array(data));
+  expect(issues.numErrors).toBe(0);
+  // This input scene wraps the skinned mesh in an identity scene-root node.
+  expect(
+    issues.messages.filter((message: unknown) => {
+      const issue = message as { severity: number; code: string };
+      return (
+        issue.severity === 1 && issue.code !== "NODE_SKINNED_MESH_NON_ROOT"
+      );
+    }),
+  ).toEqual([]);
+  const wasmBinary = await readFile(
+    new URL(
+      "../../packages/assets/tests/fixtures/squoosh-png-3.1.1.wasm",
+      import.meta.url,
+    ),
+  );
+  const loader = createGltfLoader({
+    decodeTexture: await createBoundedPngDecoder({ wasmBinary }),
+  });
+  const round = instantiateGltf(
+    await loader.load(new Response(data), "round.glb"),
+  );
+  const restoredLabel = round.nodes.find(
+    (n) => n.name === "joint-label",
+  ) as Mesh<StandardMaterial>;
+  expect(restoredLabel.material.map?.data).toEqual(pixels);
+  expect(round.animations[0].name).toBe(source.animations[0].name);
+  const restoredLens = round.nodes.find(
+    (node): node is PerspectiveCamera => node instanceof PerspectiveCamera,
+  );
+  expect(restoredLens?.far).toBe(Infinity);
+  expect(restoredLens?.parent).toBeInstanceOf(Bone);
+  expect(restoredLens?.children[0].children[0]).toMatchObject({
+    range: 7,
+    intensity: 3,
+  });
   const restored = round.nodes.find(
     (node): node is Mesh => node instanceof Mesh,
   )!;
@@ -502,3 +706,127 @@ it.each(["linear", "step", "hermite"] as const)(
     expect(restored.animations[0].channels[0].interpolation).toBe(mode);
   },
 );
+
+it("round-trips embedded PNG rows, RGBA channels, sampler reuse and transformed material slots", async () => {
+  const pixels = Uint8Array.of(
+    19,
+    43,
+    67,
+    83,
+    97,
+    103,
+    107,
+    109,
+    127,
+    131,
+    137,
+    139,
+    157,
+    163,
+    167,
+    173,
+  );
+  const color = new Texture({
+    width: 2,
+    height: 2,
+    data: pixels,
+    colorSpace: "srgb",
+    wrap: "clamp-to-edge",
+    wrapS: "repeat",
+    wrapT: "mirrored-repeat",
+    filter: "nearest",
+    minFilter: "linear-mipmap-nearest",
+    mipmaps: true,
+  });
+  const packed = new Texture({
+    width: 2,
+    height: 2,
+    data: pixels,
+    wrap: "clamp-to-edge",
+    wrapS: "repeat",
+    wrapT: "mirrored-repeat",
+    filter: "nearest",
+    minFilter: "linear-mipmap-nearest",
+    mipmaps: true,
+  });
+  const material = new StandardMaterial({
+    map: color,
+    emissiveMap: color,
+    metalRoughnessMap: packed,
+    normalMap: packed,
+    occlusionMap: packed,
+    normalScale: 0.75,
+    occlusionStrength: 0.25,
+    textureTransforms: {
+      map: {
+        texCoord: 1,
+        rotation: 0.4,
+        repeat: [0.8, -1.7],
+        offset: [0.3, 0.7],
+      },
+    },
+  });
+  const root = new Group();
+  for (const x of [1, 2]) {
+    const geometry = new BufferGeometry({
+      positions: Float32Array.of(x, 0, 0),
+      uvs: Float32Array.of(0.4, 0.9),
+      uvs1: Float32Array.of(0.8, 0.2),
+      mode: "points",
+    });
+    root.add(new Mesh(geometry, material));
+  }
+  const bytes = exportMeshSceneGlb(root, { materials: true });
+  const document = JSON.parse(
+    new TextDecoder().decode(
+      new Uint8Array(bytes, 20, new DataView(bytes).getUint32(12, true)),
+    ),
+  );
+  expect(document.images).toHaveLength(2);
+  expect(document.textures).toHaveLength(2);
+  expect(document.samplers).toEqual([
+    { magFilter: 9728, minFilter: 9985, wrapS: 10497, wrapT: 33648 },
+  ]);
+  for (const image of document.images) {
+    expect(image.mimeType).toBe("image/png");
+    expect(document.bufferViews[image.bufferView].target).toBeUndefined();
+  }
+  const wasmBinary = await readFile(
+    new URL(
+      "../../packages/assets/tests/fixtures/squoosh-png-3.1.1.wasm",
+      import.meta.url,
+    ),
+  );
+  const asset = await createGltfLoader({
+    decodeTexture: await createBoundedPngDecoder({ wasmBinary }),
+  }).load(new Response(bytes), "textured.glb");
+  const [a, b] = instantiateGltf(asset).nodes.slice(
+    1,
+  ) as Mesh<StandardMaterial>[];
+  expect(b.geometry.positions[0]).toBe(2);
+  expect(b.geometry.uvs).toEqual(Float32Array.of(0.4, 0.9));
+  expect(b.geometry.uvs1![0]).toBeCloseTo(0.8);
+  expect(b.geometry.uvs1![1]).toBeCloseTo(0.2);
+  expect(
+    document.materials[0].pbrMetallicRoughness.baseColorTexture.texCoord,
+  ).toBe(1);
+  expect(a.material.map?.data).toEqual(pixels);
+  expect(a.material.metalRoughnessMap?.data).toEqual(pixels);
+  expect(a.material.emissiveMap).toBe(a.material.map);
+  expect(a.material.occlusionMap).toBe(a.material.normalMap);
+  expect(a.material.normalMap).toBe(a.material.metalRoughnessMap);
+  expect(a.material.normalScale).toBe(0.75);
+  expect(a.material.occlusionStrength).toBe(0.25);
+  expect(a.material.map).toMatchObject({
+    colorSpace: "srgb",
+    wrapS: "repeat",
+    wrapT: "mirrored-repeat",
+    filter: "nearest",
+    minFilter: "linear-mipmap-nearest",
+    mipmaps: true,
+  });
+  expect(a.material.normalMap?.colorSpace).toBe("linear");
+  for (const [i, value] of material.textureTransformRows!.entries())
+    expect(a.material.textureTransformRows![i]).toBeCloseTo(value, 6);
+  asset.dispose();
+});

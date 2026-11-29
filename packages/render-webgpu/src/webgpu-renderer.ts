@@ -2365,6 +2365,14 @@ export class WebgpuRenderer implements Renderer {
               ? (item.material.textureTransformRows ?? null)
               : null;
           request.uvTransform = uvRows !== null;
+          request.secondaryUv =
+            !!record.uv1Buffer &&
+            !!uvRows &&
+            (uvRows[3] === 1 ||
+              uvRows[11] === 1 ||
+              uvRows[19] === 1 ||
+              uvRows[27] === 1 ||
+              uvRows[35] === 1);
           request.environment = useEnvironment;
           const morph =
             item.kind === "lit" || item.kind === "standard"
@@ -2465,6 +2473,8 @@ export class WebgpuRenderer implements Renderer {
           if (useMap || useMetalRoughness || useSurface) {
             slot += 1;
             pass.setVertexBuffer(slot, record.uvBuffer);
+            if (request.secondaryUv)
+              pass.setVertexBuffer(++slot, record.uv1Buffer!);
           }
           if (vertexColors) pass.setVertexBuffer(++slot, record.colorBuffer);
           if (morph !== undefined) {
@@ -2574,6 +2584,7 @@ export class WebgpuRenderer implements Renderer {
         request.occlusionMap = false;
         request.emissiveMap = false;
         request.uvTransform = false;
+        request.secondaryUv = false;
         request.environment = false;
         const pipeline = this.#pipelineMemo.acquire(pipelines, request);
         if (pipeline === null) {
@@ -3882,6 +3893,7 @@ export class WebgpuRenderer implements Renderer {
     request.occlusionMap = false;
     request.emissiveMap = false;
     request.uvTransform = false;
+    request.secondaryUv = false;
     request.environment = false;
     const pipeline = this.#pipelineMemo.acquire(pipelines, request);
     if (pipeline === null) {
@@ -4000,6 +4012,7 @@ export class WebgpuRenderer implements Renderer {
     request.occlusionMap = false;
     request.emissiveMap = false;
     request.uvTransform = false;
+    request.secondaryUv = false;
     request.environment = false;
     const pipeline = this.#pipelineMemo.acquire(pipelines, request);
     if (pipeline === null) {
@@ -4641,7 +4654,12 @@ export class WebgpuRenderer implements Renderer {
         pass.setVertexBuffer(0, geometry.positionBuffer);
         if (maskGroup !== null && geometry.uvBuffer !== null) {
           pass.setBindGroup(1, maskGroup);
-          pass.setVertexBuffer(1, geometry.uvBuffer);
+          pass.setVertexBuffer(
+            1,
+            material?.textureTransformRows?.[3] === 1
+              ? (geometry.uv1Buffer ?? geometry.uvBuffer)
+              : geometry.uvBuffer,
+          );
         }
         if (vertexColors)
           pass.setVertexBuffer(maskGroup ? 2 : 1, geometry.colorBuffer);

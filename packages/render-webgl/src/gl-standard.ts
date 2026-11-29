@@ -127,7 +127,7 @@ import {
 const STANDARD_VERTEX_SHADER_SOURCE = `#version 300 es
 layout(location = 0) in vec3 position;
 layout(location = 1) in vec3 normal;
-layout(location = 2) in vec2 uv;
+layout(location = 2) in vec4 uv;
 layout(location = 3) in vec4 vertexColor;
 out vec4 vColor;
 
@@ -137,7 +137,7 @@ uniform mat3 normalMatrix;
 
 out vec3 vNormal;
 out vec3 vWorldPosition;
-out vec2 vUv;
+out vec4 vUv;
 
 void main() {
   vec4 world = model * vec4(position, 1.0);
@@ -237,7 +237,7 @@ uniform float environmentIntensity;
 
 in vec3 vNormal;
 in vec3 vWorldPosition;
-in vec2 vUv;
+in vec4 vUv;
 
 out vec4 fragColor;
 
@@ -303,7 +303,8 @@ vec3 directLobe(
 
 // Reconstruct the tangent frame from world-position and UV derivatives.
 // Evaluate derivatives outside normal/light branches to preserve quad coherence.
-vec2 slotUv(vec2 uv, int slot) {
+vec2 slotUv(vec4 coordinates, int slot) {
+  vec2 uv=textureUvRows[slot*2].w==1.0 ? coordinates.zw : coordinates.xy;
   vec3 inputUv = vec3(uv, 1.0);
   return uv + vec2(dot(textureUvRows[slot * 2].xyz, inputUv), dot(textureUvRows[slot * 2 + 1].xyz, inputUv));
 }

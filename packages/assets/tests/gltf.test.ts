@@ -2071,6 +2071,7 @@ describe("materials (§59 tier)", () => {
       Float32Array.of(0.125, 0.75, 0.5, 0.375, 0.75, 0.125),
     );
     expect(second.uvs).toEqual(Float32Array.of(0, 1, 0, 1, 0, 1));
+    expect(second.uvs1).toEqual(first.uvs);
     const compressed = {
       ...document,
       meshes: [
@@ -2105,9 +2106,44 @@ describe("materials (§59 tier)", () => {
         emissiveTexture: { index: 0 },
       },
     ];
+    document.meshes = [
+      { primitives: [{ attributes, material: 0, indices: 1 }] },
+    ];
+    const mixed = await load(document, { decodeTexture: fakeDecode });
+    expect(mixed.materials[0].secondaryUvSlots).toEqual(["normalTexture"]);
+    expect(mixed.meshes[0].primitives[0].uvs).toEqual(second.uvs);
+    expect(mixed.meshes[0].primitives[0].uvs1).toEqual(first.uvs);
+    const dualCompressed = await load(
+      { ...compressed, materials: document.materials },
+      {
+        decodeTexture: fakeDecode,
+        dracoDecoder: (_bytes, ids) => {
+          expect(ids).toMatchObject({ TEXCOORD_0: 10, TEXCOORD_1: 12 });
+          return {
+            vertexCount: 3,
+            positions: TRI_POSITIONS,
+            uvs: new Float32Array(6),
+            uvs1: raw,
+          };
+        },
+      },
+    );
+    expect(dualCompressed.meshes[0].primitives[0].uvs1).toEqual(first.uvs);
     await expectRefusal(
-      load(document, { decodeTexture: fakeDecode }),
-      /distinct coordinate sets/,
+      load(
+        {
+          ...document,
+          materials: [
+            {
+              normalTexture: { index: 0, texCoord: 1 },
+              emissiveTexture: { index: 0 },
+              occlusionTexture: { index: 0, texCoord: 2 },
+            },
+          ],
+        },
+        { decodeTexture: fakeDecode },
+      ),
+      /two simultaneous/,
     );
   });
   it("decodes default normal and occlusion maps as linear data", async () => {
@@ -2385,7 +2421,7 @@ describe("textures, images, samplers", () => {
     );
   });
 
-  it("records mip-selecting minFilter and preserves distinct S and T wrapping", async () => {
+  it("preserves mip-selecting filters and distinct S and T wrapping", async () => {
     const asset = await load(
       corrupt(texturedDocument(), (c) => {
         c["samplers"] = [{ minFilter: 9987, wrapS: 10497, wrapT: 33071 }];
@@ -2393,10 +2429,12 @@ describe("textures, images, samplers", () => {
       { decodeTexture: fakeDecode },
     );
     expect(asset.textures[0]).toMatchObject({
+      minFilter: "linear-mipmap-linear",
+      mipmaps: true,
       wrap: "repeat",
       wrapT: "clamp-to-edge",
     });
-    expect(asset.ignored).toEqual(["samplers[0].minFilter (mip-selecting)"]);
+    expect(asset.ignored).toEqual([]);
   });
 
   it("accepts a plain nearest minFilter without a record", async () => {
@@ -3620,6 +3658,42 @@ describe("KHR_texture_basisu routing (R-30c)", () => {
     expect(Array.from(seen[0])).toEqual(Array.from(KTX2));
     expect(requests[0]).toMatchObject({ supportedFormats: ["bc7-rgba-unorm"] });
     asset.dispose();
+  });
+
+  it("handles mip-filtered Basis images for single-level, multilevel and RGBA fallbacks", async () => {
+    const source = basisDocument((d) => {
+      d["samplers"] = [{ minFilter: 9987, magFilter: 9728 }];
+    });
+    const single = await load(source, { basisTranscoder: transcoder });
+    expect(single.textures[0]).toMatchObject({ minFilter: "nearest" });
+    expect(single.ignored).toContain(
+      "textures[0].minFilter (no compressed mip chain)",
+    );
+    const multiple = await load(source, {
+      basisTranscoder: () => ({
+        width: 4,
+        height: 4,
+        format: "bc7-rgba-unorm",
+        colorSpace: "linear",
+        levels: [new Uint8Array(16), new Uint8Array(16)],
+      }),
+    });
+    expect(multiple.textures[0]).toMatchObject({
+      minFilter: "linear-mipmap-linear",
+    });
+    const rgba = await load(source, {
+      basisTranscoder: () => ({
+        width: 4,
+        height: 4,
+        format: "rgba8unorm",
+        colorSpace: "linear",
+        data: new Uint8Array(64),
+      }),
+    });
+    expect(rgba.textures[0]).toMatchObject({
+      minFilter: "linear-mipmap-linear",
+      mipmaps: true,
+    });
   });
 
   it("passes no request when supportedFormats is absent", async () => {
