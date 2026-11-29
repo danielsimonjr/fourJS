@@ -3381,6 +3381,10 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               gl.bindTexture(GL.TEXTURE_2D, occlusionTexture);
               occlusionBound = true;
             }
+            standardProgram.setTextureTransforms?.(
+              item.material.textureTransformRows ?? null,
+              item.material.version,
+            );
             standardProgram.setFeatures(
               standardTexture !== null,
               metalRoughnessTexture !== null,

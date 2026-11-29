@@ -17,7 +17,7 @@ export type StandardTextureTransforms = Readonly<
   Partial<Record<StandardTextureSlot, TextureUvTransform>>
 >;
 
-// This order matches the slots sampled by the WebGL and WebGPU standard shaders.
+/** Texture slot order shared by the WebGL and WebGPU standard shaders. */
 export const STANDARD_TEXTURE_SLOTS = [
   "map",
   "metalRoughnessMap",

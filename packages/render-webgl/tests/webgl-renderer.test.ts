@@ -8508,7 +8508,7 @@ describe("StandardProgram — compilation and linking (§59, §61, §89)", () =>
     expect(sources[1]).toContain("uniform vec3 emissive;");
     expect(sources[1]).toContain("uniform sampler2D emissiveMap;");
     expect(sources[1]).toContain("uniform bool useEmissiveMap;");
-    expect(sources[1]).toContain("texture(emissiveMap, vUv)");
+    expect(sources[1]).toContain("texture(emissiveMap, slotUv(vUv, 2))");
     expect(sources[1]).toContain("const float DIELECTRIC_F0 = 0.04;");
     expect(sources[1]).toContain("const float MIN_ROUGHNESS = 0.045;");
   });
