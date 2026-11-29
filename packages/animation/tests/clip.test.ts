@@ -592,6 +592,6 @@ it("optimizes color components and discrete identity while preserving nonunit ro
     times,
     times,
   ]);
-  expect(result.tracks[0].sample(2)).toBe(discrete.values[2]);
+  expect(result.tracks[0].sample(2, undefined)).toBe(discrete.values[2]);
   expect(result.tracks[3]).toBe(unchanged);
 });
