@@ -8404,7 +8404,7 @@ function standardRenderable(
 }
 
 describe("StandardProgram — compilation and linking (§59, §61, §89)", () => {
-  it("compiles both stages, links, and resolves the forty-two uniforms", () => {
+  it("compiles both stages, links, and resolves the standard material and lighting uniforms", () => {
     const gl = createFakeGl();
 
     const program = StandardProgram.create(gl);
@@ -8437,6 +8437,7 @@ describe("StandardProgram — compilation and linking (§59, §61, §89)", () =>
       "useOcclusionMap",
       "normalScaleOffset",
       "occlusionStrengthOffset",
+      "dielectricReflectanceOffset",
       // §68's light set (R-17, 2026-08-09) — the same five names, in the same
       // order, as the lit pipeline's, because both resolve them through the
       // one `PunctualLightUniforms.resolve`.
@@ -8557,7 +8558,10 @@ describe("StandardProgram — compilation and linking (§59, §61, §89)", () =>
     const uniforms = standardUniforms(gl);
 
     const emissive: [number, number, number] = [4, 2, 1];
-    program.setSurface(0.75, 0.2, emissive);
+    program.setSurface(0.75, 0.2, emissive, 0.25);
+    expect(uploadsAt(gl, uniforms.get("dielectricReflectanceOffset"))).toEqual([
+      0.21,
+    ]);
 
     expect(uploadsAt(gl, uniforms.get("metalness"))).toEqual([0.75]);
     expect(uploadsAt(gl, uniforms.get("roughness"))).toEqual([0.2]);

@@ -423,7 +423,7 @@ ${
   let metalness = draw.surface.x;`
   }
   let diffuseColor = albedo * (1.0 - metalness);
-  let f0 = mix(vec3<f32>(DIELECTRIC_F0), albedo, metalness);
+  let f0 = mix(vec3<f32>(DIELECTRIC_F0 + draw.emissive.w), albedo, metalness);
   let normalLength = length(input.normal);
   var nHemi = select(vec3<f32>(0.0), input.normal / normalLength, normalLength > 0.0);${
     surface.normal
