@@ -221,6 +221,7 @@ uniform float alphaCutoff;
 uniform bool alphaMaskEnabled;
 uniform float metalness;
 uniform float roughness;
+uniform vec3 clearcoatFactors;
 uniform float dielectricReflectanceOffset;
 uniform vec3 emissive;
 uniform vec3 ambientLight;
@@ -296,6 +297,16 @@ vec3 directLobe(
   return diffuseColor + specular;
 }
 
+// A dielectric GGX top layer attenuates the base and adds a separate reflection.
+vec3 layeredLobe(vec3 n, vec3 v, vec3 l, float nDotL, vec3 diffuseColor, vec3 f0, float alpha2) {
+  vec3 base = directLobe(n,v,l,nDotL,diffuseColor,f0,alpha2);
+  if (clearcoatFactors.x == 0.0) return base;
+  float fresnel = 0.04 + 0.96 * pow(1.0 - clamp(dot(n,v),0.0,1.0),5.0);
+  float r = max(clearcoatFactors.y, MIN_ROUGHNESS);
+  return base * (1.0 - clearcoatFactors.x * fresnel) + clearcoatFactors.x *
+    directLobe(n,v,l,nDotL,vec3(0.0),vec3(0.04),r*r*r*r);
+}
+
 // Reconstruct the tangent frame from world-position and UV derivatives.
 // Evaluate derivatives outside normal/light branches to preserve quad coherence.
 vec2 slotUv(vec2 uv, int slot) {
@@ -356,17 +367,26 @@ void main() {
   if (normalLength > 0.0) {
     vec3 v = normalize(cameraPosition - vWorldPosition);
 
+    float coatTransmission = 1.0 - clearcoatFactors.x * (0.04 + 0.96 * pow(1.0-clamp(dot(n,v),0.0,1.0),5.0));
+    shaded *= coatTransmission;
+    emit *= coatTransmission;
     float alpha = max(rough, MIN_ROUGHNESS);
     alpha = alpha * alpha;
     float alpha2 = alpha * alpha;
 
     if (environmentIntensity > 0.0) {
-      shaded += environmentLobe(n,v,diffuseColor,f0,alpha2) * occlusion;
+      vec3 indirect = environmentLobe(n,v,diffuseColor,f0,alpha2) * coatTransmission;
+      if (clearcoatFactors.x > 0.0) {
+        float coatAlpha = max(clearcoatFactors.y,MIN_ROUGHNESS);
+        coatAlpha *= coatAlpha;
+        indirect += clearcoatFactors.x * environmentLobe(n,v,vec3(0),vec3(0.04),coatAlpha*coatAlpha);
+      }
+      shaded += indirect * occlusion;
     }
     vec3 l = -lightDirection;
     float nDotL = dot(n, l);
     if (nDotL > 0.0) {
-      vec3 direct = directLobe(n, v, l, nDotL, diffuseColor, f0, alpha2)
+      vec3 direct = layeredLobe(n, v, l, nDotL, diffuseColor, f0, alpha2)
         * lightColor * nDotL;
       if (useShadow) {
         direct *= shadowFactor(vWorldPosition, n);
@@ -382,7 +402,7 @@ void main() {
       }
       float pnDotL = dot(n, pl);
       if (pnDotL > 0.0) {
-        shaded += directLobe(n, v, pl, pnDotL, diffuseColor, f0, alpha2)
+        shaded += layeredLobe(n, v, pl, pnDotL, diffuseColor, f0, alpha2)
           * irradiance * pnDotL;
       }
     }
@@ -452,6 +472,9 @@ export class StandardProgram implements Disposable {
 
   readonly #roughnessLocation: GlUniformLocation;
 
+  readonly #coatLocation: GlUniformLocation;
+  #coat = 0;
+  #coatRoughness = 0;
   readonly #emissiveLocation: GlUniformLocation;
 
   readonly #ambientLightLocation: GlUniformLocation;
@@ -571,6 +594,12 @@ export class StandardProgram implements Disposable {
     this.#baseColorLocation = locations[3];
     this.#metalnessLocation = locations[4];
     this.#roughnessLocation = locations[5];
+    this.#coatLocation = requireUniform(
+      gl,
+      program,
+      "clearcoatFactors",
+      "standard",
+    );
     this.#emissiveLocation = locations[6];
     this.#ambientLightLocation = locations[7];
     this.#lightDirectionLocation = locations[8];
@@ -743,7 +772,20 @@ export class StandardProgram implements Disposable {
     roughness: number,
     emissive: readonly [number, number, number],
     dielectricReflectance = 0.04,
+    clearcoat = 0,
+    clearcoatRoughness = 0,
   ): void {
+    if (
+      clearcoat !== this.#coat ||
+      clearcoatRoughness !== this.#coatRoughness
+    ) {
+      vec3Scratch[0] = clearcoat;
+      vec3Scratch[1] = clearcoatRoughness;
+      vec3Scratch[2] = 0;
+      this.#gl.uniform3fv(this.#coatLocation, vec3Scratch);
+      this.#coat = clearcoat;
+      this.#coatRoughness = clearcoatRoughness;
+    }
     if (dielectricReflectance !== this.#lastDielectricReflectance) {
       this.#gl.uniform1f(
         this.#dielectricReflectanceLocation,

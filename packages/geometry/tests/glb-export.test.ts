@@ -150,6 +150,8 @@ it("shares binary positions across materials and validates glTF factor bounds", 
   ).toMatchObject({ materials: [{ alphaMode: "MASK", alphaCutoff: 0.75 }] });
   for (const invalid of [
     { ...surface, metalness: 2 },
+    { ...surface, clearcoatRoughness: Infinity },
+    { ...surface, clearcoat: -1 },
     { ...surface, emissive: [-1, 0, 0] as const },
     { ...surface, ior: NaN },
     { ...surface, ior: 0.5 },

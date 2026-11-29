@@ -18,6 +18,8 @@ export interface GlbSurface {
   readonly roughness: number;
   readonly emissive: readonly [number, number, number];
   readonly ior: number;
+  readonly clearcoat?: number;
+  readonly clearcoatRoughness?: number;
   readonly transparent: boolean;
   readonly alphaCutoff?: number | null;
 }
@@ -290,10 +292,16 @@ export function exportMeshHierarchyGlb(
   const extensionsUsed = new Set<string>();
   const surfaces = new Map<GlbSurface, number>();
   function encodeSurface(s: GlbSurface) {
+    const clearcoatFactor = s.clearcoat ?? 0;
+    const clearcoatRoughnessFactor = s.clearcoatRoughness ?? 0;
     if (
-      [...s.color, s.metalness, s.roughness].some(
-        (n) => !Number.isFinite(n) || n < 0 || n > 1,
-      ) ||
+      [
+        ...s.color,
+        s.metalness,
+        s.roughness,
+        clearcoatFactor,
+        clearcoatRoughnessFactor,
+      ].some((n) => !Number.isFinite(n) || n < 0 || n > 1) ||
       s.emissive.some((n) => !Number.isFinite(n) || n < 0) ||
       !Number.isFinite(s.ior) ||
       (s.ior !== 0 && s.ior < 1)
@@ -314,6 +322,11 @@ export function exportMeshHierarchyGlb(
         emissiveStrength: strength,
       };
     if (s.ior !== 1.5) extensions["KHR_materials_ior"] = { ior: s.ior };
+    if (clearcoatFactor || clearcoatRoughnessFactor)
+      extensions["KHR_materials_clearcoat"] = {
+        clearcoatFactor,
+        clearcoatRoughnessFactor,
+      };
     for (const key of Object.keys(extensions)) extensionsUsed.add(key);
     return {
       pbrMetallicRoughness: {

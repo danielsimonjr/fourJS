@@ -27,3 +27,9 @@ _Corrected 2026-09-19 (dogfood cycle 9): this section listed only `UnlitMaterial
 Unit tests are colocated in `tests/` per §92.
 
 Workspace name `@fourjs/materials`; publishes as `@danielsimonjr/fourjs-materials`.
+
+`StandardMaterial.clearcoat` sets the coverage of a dielectric top layer and
+`clearcoatRoughness` controls its specular highlight. Both accept values from
+zero to one. The WebGL and WebGPU standard pipelines evaluate the layer for
+directional and punctual lights. The glTF loader reads the uniform factors
+from `KHR_materials_clearcoat`.

@@ -163,6 +163,7 @@ import {
 
 const UV_TRANSFORM_EXTENSION = "KHR_texture_transform";
 const LIGHTS_EXTENSION = "KHR_lights_punctual";
+const CLEARCOAT_EXTENSION = "KHR_materials_clearcoat";
 const IOR_EXTENSION = "KHR_materials_ior";
 const EMISSION_EXTENSION = "KHR_materials_emissive_strength";
 const BASISU_EXTENSION = "KHR_texture_basisu";
@@ -314,6 +315,9 @@ export interface GltfMaterialRecord {
   readonly metalness: number;
   /** Authored dielectric index from KHR_materials_ior. Defaults to 1.5 when absent. */
   readonly ior?: number;
+  /** Dielectric clearcoat layer and its perceptual roughness. */
+  readonly clearcoat?: number;
+  readonly clearcoatRoughness?: number;
   /** Roughness factor; glTF's default is `1`. */
   readonly roughness: number;
   /** Emissive factor, RGB, finite. */
@@ -2029,6 +2033,7 @@ async function parseGltf(
         !(
           entry === UV_TRANSFORM_EXTENSION ||
           entry === LIGHTS_EXTENSION ||
+          entry === CLEARCOAT_EXTENSION ||
           entry === IOR_EXTENSION ||
           entry === EMISSION_EXTENSION ||
           (entry === DRACO_EXTENSION && options.dracoDecoder !== undefined) ||
@@ -2066,6 +2071,7 @@ async function parseGltf(
     const ignoredExtensions = asArray(used, url, "extensionsUsed").filter(
       (name) =>
         name !== LIGHTS_EXTENSION &&
+        name !== CLEARCOAT_EXTENSION &&
         name !== IOR_EXTENSION &&
         name !== EMISSION_EXTENSION,
     );
@@ -2493,6 +2499,7 @@ async function parseGltf(
       where,
     );
     let ior: number | undefined;
+    let clearcoat: number | undefined, clearcoatRoughness: number | undefined;
     let emissiveStrength = 1;
     if (record["extensions"] !== undefined) {
       const extensions = asObject(
@@ -2500,6 +2507,33 @@ async function parseGltf(
         url,
         where + ".extensions",
       );
+      if (extensions[CLEARCOAT_EXTENSION] !== undefined) {
+        const at = where + ".extensions." + CLEARCOAT_EXTENSION;
+        const coat = asObject(extensions[CLEARCOAT_EXTENSION], url, at);
+        clearcoat = optionalNumber(coat, "clearcoatFactor", 0, url, at);
+        clearcoatRoughness = optionalNumber(
+          coat,
+          "clearcoatRoughnessFactor",
+          0,
+          url,
+          at,
+        );
+        if (
+          clearcoat < 0 ||
+          clearcoat > 1 ||
+          clearcoatRoughness < 0 ||
+          clearcoatRoughness > 1
+        )
+          refuse(url, at, "Clearcoat factors must be in [0,1].");
+        for (const key of [
+          "clearcoatTexture",
+          "clearcoatRoughnessTexture",
+          "clearcoatNormalTexture",
+        ]) {
+          if (coat[key] !== undefined)
+            refuse(url, at + "." + key, "Textured clearcoat is not supported.");
+        }
+      }
       if (extensions[IOR_EXTENSION] !== undefined) {
         const path = where + ".extensions." + IOR_EXTENSION;
         ior = optionalNumber(
@@ -2585,6 +2619,7 @@ async function parseGltf(
       metalness,
       roughness,
       ...(ior === undefined ? {} : { ior }),
+      ...(clearcoat === undefined ? {} : { clearcoat, clearcoatRoughness }),
       emissive: [
         emissive[0] * emissiveStrength,
         emissive[1] * emissiveStrength,

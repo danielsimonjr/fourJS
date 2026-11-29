@@ -54,6 +54,8 @@ export interface StandardPipeline {
     roughness: number,
     emissive: readonly [number, number, number],
     dielectricReflectance?: number,
+    clearcoat?: number,
+    clearcoatRoughness?: number,
   ): void;
   /** Selects the cube-map lighting strength for this view. */
   setEnvironment(intensity: number): void;

@@ -33,6 +33,20 @@ export function registerGpuReadbackTest(): void {
     });
   });
 
+  test("clearcoat adds a roughness-dependent highlight to a black substrate", async ({
+    page,
+  }, info) => {
+    const backend = info.project.name === "webgpu" ? "webgpu" : "webgl";
+    const result = await page.evaluate(
+      (b) => window.fourClearcoatProbe!(b as "webgl" | "webgpu"),
+      backend,
+    );
+    expect(result.bare).toBe(0);
+    expect(result.shiny).toBeGreaterThan(50);
+    expect(result.rough).toBeGreaterThan(0);
+    expect(result.rough).toBeLessThan(result.shiny);
+    expect(result.reset).toBe(0);
+  });
   test("glTF PBR skin renders and picks the animated GLB elbow", async ({
     page,
   }, info) => {

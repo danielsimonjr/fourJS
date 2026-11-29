@@ -210,6 +210,10 @@ export interface StandardMaterialOptions extends MaterialOptions {
 
   /** Index of refraction of the dielectric surface. Defaults to 1.5; zero denotes the glTF infinite-IOR compatibility mode. */
   ior?: number;
+  /** Strength of the dielectric clearcoat layer, from zero to one. */
+  clearcoat?: number;
+  /** Perceptual roughness of the clearcoat reflection, from zero to one. */
+  clearcoatRoughness?: number;
 
   /**
    * Initial {@link StandardMaterial.emissive}, copied into the material's own
@@ -275,6 +279,13 @@ function validIor(value: number): number {
     throw new RangeError(
       "StandardMaterial ior must be zero or finite and at least one.",
     );
+  return value;
+}
+
+/** Validates physically bounded scalar clearcoat factors. */
+function coatFactor(value: number): number {
+  if (!Number.isFinite(value) || value < 0 || value > 1)
+    throw new RangeError("Clearcoat factors must be in [0,1].");
   return value;
 }
 
@@ -375,6 +386,8 @@ export class StandardMaterial extends Material {
   #metalness: number;
 
   #roughness: number;
+  #clearcoat: number;
+  #clearcoatRoughness: number;
   #ior: number;
 
   constructor(options: StandardMaterialOptions = {}) {
@@ -414,6 +427,8 @@ export class StandardMaterial extends Material {
     );
     this.#metalness = requireFiniteScalar("metalness", options.metalness ?? 0);
     this.#roughness = requireFiniteScalar("roughness", options.roughness ?? 1);
+    this.#clearcoat = coatFactor(options.clearcoat ?? 0);
+    this.#clearcoatRoughness = coatFactor(options.clearcoatRoughness ?? 0);
     this.#ior = validIor(options.ior ?? 1.5);
   }
 
@@ -532,6 +547,23 @@ export class StandardMaterial extends Material {
 
   set alphaCutoff(value: number | null) {
     this.#alphaCutoff = checkedAlphaCutoff(value);
+    this.markDirty();
+  }
+
+  /** Dielectric top-layer coverage, zero for the ordinary metallic-roughness model. */
+  get clearcoat(): number {
+    return this.#clearcoat;
+  }
+  set clearcoat(value: number) {
+    this.#clearcoat = coatFactor(value);
+    this.markDirty();
+  }
+  /** Perceptual roughness of the top layer's GGX highlight. */
+  get clearcoatRoughness(): number {
+    return this.#clearcoatRoughness;
+  }
+  set clearcoatRoughness(value: number) {
+    this.#clearcoatRoughness = coatFactor(value);
     this.markDirty();
   }
 

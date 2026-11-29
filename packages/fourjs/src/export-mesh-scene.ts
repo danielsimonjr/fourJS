@@ -95,6 +95,8 @@ function readSurface(material: StandardMaterial): GlbSurface {
     roughness: material.roughness,
     emissive: material.emissive,
     ior: material.ior,
+    clearcoat: material.clearcoat,
+    clearcoatRoughness: material.clearcoatRoughness,
     transparent: material.transparent,
     alphaCutoff: material.alphaCutoff,
   };
