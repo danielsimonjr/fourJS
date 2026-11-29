@@ -187,6 +187,18 @@ type RenderInterpolationArgument = NonNullable<
  */
 type RenderTargetArgument = NonNullable<Parameters<Renderer["render"]>[3]>;
 
+/** A framebuffer borrowed from the host, including a WebXR compositor layer. The host owns its attachments. */
+export interface WebglFramebufferSurface {
+  /** Native framebuffer handle supplied by the host. */
+  readonly framebuffer: object;
+  /** Attachment width in physical pixels. */
+  readonly width: number;
+  /** Attachment height in physical pixels. */
+  readonly height: number;
+  /** Whether the host allocated a stencil attachment. */
+  readonly stencil: boolean;
+}
+
 /**
  * The minimum a DOM event has to offer this backend: a way to stop the default
  * handling of `webglcontextlost`.
@@ -1871,6 +1883,19 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     return this.#gl !== null;
   }
 
+  /** Makes this renderer’s initialized native context compatible with WebXR layer creation. */
+  async getXRCompatibleContext(): Promise<object> {
+    const gl = this.#requireContext("getXRCompatibleContext");
+    if (!gl.makeXRCompatible) {
+      throw new FourError(
+        "UNSUPPORTED_GPU_FEATURE",
+        "WebXR requires a WebGL context with makeXRCompatible().",
+      );
+    }
+    await gl.makeXRCompatible();
+    return gl;
+  }
+
   /**
    * Acquires the WebGL 2 context from `options.canvas`, compiles the unlit
    * program, sets the fixed GL state, and wires the context-loss events (§61,
@@ -1994,7 +2019,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     root: RenderRoot,
     views: readonly RenderView[],
     interpolation?: RenderInterpolationArgument,
-    target?: RenderTargetArgument | null,
+    target?: RenderTargetArgument | WebglFramebufferSurface | null,
   ): void {
     const gl = this.#requireContext("render");
     if (this.#contextLost || views.length === 0) {
@@ -2029,7 +2054,9 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     // is disposed, that GL would not allocate, or whose framebuffer is
     // incomplete skips the whole frame here rather than half-drawing it. The
     // *binding* is inside the envelope, where its `finally` can see it.
-    const activeTarget = target ?? null;
+    const external = target != null && "framebuffer" in target ? target : null;
+    const activeTarget =
+      target != null && !("framebuffer" in target) ? target : null;
     let targetRecord: RenderTargetRecord | null = null;
     if (activeTarget !== null) {
       targetRecord = renderTargets.acquire(activeTarget);
@@ -2042,14 +2069,14 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     // drawn into: the drawing buffer on screen, the target's own size off
     // screen. Read off the *record*, so the `viewport` call and the allocation
     // agree even if the application resized the target after this call began.
-    const surfaceWidth = targetRecord?.width ?? this.#bufferWidth;
-    const surfaceHeight = targetRecord?.height ?? this.#bufferHeight;
+    const surface = external ?? targetRecord;
+    const surfaceWidth = surface?.width ?? this.#bufferWidth;
+    const surfaceHeight = surface?.height ?? this.#bufferHeight;
     // Whether the surface this frame draws into *has* a stencil buffer (§67,
     // R-7): on screen that is the context attribute this renderer was
     // initialized with, off screen the target's own attachment. Read once for
     // the frame beside the surface size, for the same reason.
-    const stencilAttached =
-      targetRecord === null ? this.#stencil : targetRecord.stencil;
+    const stencilAttached = surface?.stencil ?? this.#stencil;
 
     // This renderer's own state mirror, and the two frame-scoped bindings the
     // `finally` below has to see (F13, 2026-08-07).
@@ -2114,7 +2141,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     // into a shadow map nobody is looking at. `false` for a frame that casts
     // nothing and draws on screen, which is what keeps that frame's GL
     // sequence free of framebuffer calls entirely.
-    let framebufferBound = targetRecord !== null;
+    let framebufferBound = surface !== null;
 
     try {
       // Inside the envelope on purpose (R-4): the `finally` below unbinds it,
@@ -2122,8 +2149,8 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
       // bound for whatever touches the context next. On the on-screen path this
       // issues no call at all — which is what keeps that path's GL sequence
       // byte-identical to the one it issued before targets existed.
-      if (targetRecord !== null) {
-        gl.bindFramebuffer(GL.FRAMEBUFFER, targetRecord.framebuffer);
+      if (surface !== null) {
+        gl.bindFramebuffer(GL.FRAMEBUFFER, surface.framebuffer);
       }
 
       const items =
@@ -2245,7 +2272,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
           // Back to the surface this frame is actually drawing into. The
           // on-screen path is `null`, which is where the shadow pass found
           // the binding; an off-screen frame re-binds its own target.
-          gl.bindFramebuffer(GL.FRAMEBUFFER, targetRecord?.framebuffer ?? null);
+          gl.bindFramebuffer(GL.FRAMEBUFFER, surface?.framebuffer ?? null);
         }
       }
       // Whether the shaded pipelines may compare against a map this frame: the

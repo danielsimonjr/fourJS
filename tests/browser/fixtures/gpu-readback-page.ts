@@ -1,3 +1,4 @@
+import { probeXrFramebuffer } from "./webxr-page.js";
 import { probePointLists } from "./point-list-page.js";
 import { planeGeometry } from "@fourjs/geometry";
 import { UnlitMaterial } from "@fourjs/materials";
@@ -19,12 +20,14 @@ import {
 
 declare global {
   interface Window {
+    fourXrFramebufferProbe?: typeof probeXrFramebuffer;
     fourPointListProbe?: typeof probePointLists;
     fourReadbackProbe?: (
       backend: "webgl" | "webgpu",
     ) => Promise<{ snapshot: number[]; sampled: number[] }>;
   }
 }
+window.fourXrFramebufferProbe = probeXrFramebuffer;
 window.fourPointListProbe = probePointLists;
 window.fourReadbackProbe = async (backend) => {
   const canvas = document.createElement("canvas");

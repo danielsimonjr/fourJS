@@ -22,6 +22,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
   renders and picks the level selected by the distance between its camera and the group.
   Nested levels follow ancestor transforms. Shared shadow maps use the closest level.
 
+### 2026-11-29 — WebXR presentation
+
+- `startWebXRPresentation` renders tracked views through native cameras into a WebGL 2 compositor framebuffer. Session end releases the frame loop and leaves the renderer available for ordinary canvas rendering.
+
 ### 2026-11-28 — code-docs gate: every exported symbol has a doc comment
 
 - `repo-tools docs check .` failed with 200 MUST issues and 2 unparsed files. It exits 0 now (2299 of

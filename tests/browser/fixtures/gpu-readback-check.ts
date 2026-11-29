@@ -32,6 +32,19 @@ export function registerGpuReadbackTest(): void {
     });
   });
 
+  test("WebXR renders left and right views into the compositor framebuffer", async ({
+    page,
+  }, info) => {
+    test.skip(info.project.name === "webgpu", "WebXR base layers use WebGL");
+    expect(await page.evaluate(() => window.fourXrFramebufferProbe!())).toEqual(
+      [
+        [255, 0, 0, 255],
+        [0, 255, 0, 255],
+        [0, 0, 0, 0],
+      ],
+    );
+  });
+
   test("one-pixel indexed points draw and pick only their vertices", async ({
     page,
   }, info) => {

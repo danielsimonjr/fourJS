@@ -19,7 +19,7 @@ of a transformed direction, so retain the fourJS transform contract.
 | Assets and interchange | Asset manager, glTF, textures and bounded image/mesh decoding in `@fourjs/assets` | Track import and export separately, including STL, OBJ and glTF export. Test round trips on actual geometry. |
 | Materials, textures and rendering | Standard and node materials, WebGL/WebGPU backends, shadow and post-processing passes | Compare environment lighting, physical material lobes, texture sampling, draw topologies and post-processing with rendered fixtures. |
 | Math and spatial queries | Native vectors, matrices, quaternions and frustum queries; r187 differential tests for vector arithmetic | Verify geometric queries and new operations with representative native callers. |
-| Platform features and add-ons | Coverage has not been established for spatial audio, WebXR, the remaining interchange formats and the full add-on collection. | Inventory the capabilities and identify native equivalents or missing application paths before claiming parity. |
+| Platform features and add-ons | Native Web Audio listener and panners follow scene transforms. WebXR base-layer presentation supports native per-eye cameras and WebGL 2 compositor framebuffers. | Inventory the remaining spatial audio and add-on capabilities. WebXR controller and hand tracking, hit tests, anchors, depth sensing, composition layers and hardware verification remain open. |
 
 These rows track work at the capability level. A matching method name or a
 passing math test alone does not establish renderer, loader or add-on parity.
