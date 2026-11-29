@@ -1,3 +1,4 @@
+import { useFogProgram } from "./gl-program.js";
 /**
  * The batched particle pipeline for the WebGL 2 backend (§36, §64 stage 6,
  * §112; plan P9-3).
@@ -357,7 +358,7 @@ export class ParticleProgram implements Disposable {
 
   /** Makes this the current program. Call before any upload below. */
   use(): void {
-    this.#gl.useProgram(this.#program);
+    useFogProgram(this.#gl, this.#program);
   }
 
   /**
@@ -543,7 +544,7 @@ export class ParticleAppearanceProgram implements Disposable {
   }
 
   use(): void {
-    this.#gl.useProgram(this.#program);
+    useFogProgram(this.#gl, this.#program);
   }
 
   setProjection(matrix: Matrix4): void {
@@ -934,7 +935,7 @@ export class ParticleTrailProgram implements Disposable {
   }
 
   use(): void {
-    this.#gl.useProgram(this.#program);
+    useFogProgram(this.#gl, this.#program);
   }
 
   setProjection(matrix: Matrix4): void {
