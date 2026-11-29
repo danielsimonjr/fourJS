@@ -1,15 +1,77 @@
 import {
   exportMeshHierarchyGlb,
+  type GlbCamera,
   type GlbMeshNode,
   type GlbSurface,
 } from "@fourjs/geometry";
 import { StandardMaterial } from "@fourjs/materials";
 import { Mesh } from "@fourjs/render";
-import type { Node } from "@fourjs/scene";
+import {
+  Camera,
+  OrthographicCamera,
+  PerspectiveCamera,
+  type Node,
+} from "@fourjs/scene";
 
 /** Controls whether the geometry export also writes native untextured standard surfaces. */
 export interface MeshSceneGlbOptions {
   readonly materials?: boolean;
+  /** Include perspective and centered orthographic lenses. Core glTF has no off-axis or tiled camera lens. */
+  readonly cameras?: boolean;
+}
+
+/** Translates the authored lens into its core glTF camera representation. */
+function readCamera(camera: Camera, root: Node): GlbCamera {
+  if (!(
+    camera instanceof PerspectiveCamera || camera instanceof OrthographicCamera
+  )) {
+    throw new RangeError(
+      "glTF camera export requires a perspective or orthographic lens.",
+    );
+  }
+  // Core glTF ignores scale for camera views. Compose only the exported
+  // hierarchy, since ancestors outside the exported root are not serialized.
+  if (!camera.ignoreViewScale) {
+    const pose = camera.transform.localMatrix.clone();
+    let node: Node = camera;
+    while (node !== root && node.parent) {
+      node = node.parent;
+      pose.premultiply(node.transform.localMatrix);
+    }
+    // A proper rigid basis has unit-length axes and unit oriented volume.
+    if (
+      Math.abs(pose.getMaxScaleOnAxis() - 1) > 1e-6 ||
+      Math.abs(pose.determinant() - 1) > 1e-6
+    ) {
+      throw new RangeError("glTF cannot preserve scale in a camera view.");
+    }
+  }
+  if (camera.view?.enabled) {
+    throw new RangeError("glTF cannot represent an active camera view offset.");
+  }
+  if (camera instanceof PerspectiveCamera) {
+    return {
+      type: "perspective",
+      perspective: {
+        yfov: camera.fieldOfView,
+        aspectRatio: camera.autoAspect ? undefined : camera.aspect,
+        znear: camera.near,
+        zfar: camera.far === Infinity ? undefined : camera.far,
+      },
+    };
+  }
+  if (camera.left !== -camera.right || camera.bottom !== -camera.top) {
+    throw new RangeError("glTF orthographic cameras require centered bounds.");
+  }
+  return {
+    type: "orthographic",
+    orthographic: {
+      xmag: camera.right,
+      ymag: camera.top,
+      znear: camera.near,
+      zfar: camera.far,
+    },
+  };
 }
 
 /** Captures uniform standard material state, including authored HDR emission and opacity. */
@@ -38,7 +100,7 @@ function readSurface(material: StandardMaterial): GlbSurface {
 }
 
 /** Exports the mesh geometry, morph weights, names and local transforms of a native subtree.
- * Set materials to export untextured standard materials. Lights, cameras, skins and animation clips are
+ * Set materials to export untextured standard materials and cameras to export core glTF lenses. Lights, skins and animation clips are
  * outside this geometry-only export. Non-mesh nodes preserve their transform and children.
  */
 export function exportMeshSceneGlb(
@@ -72,6 +134,10 @@ export function exportMeshSceneGlb(
       }
     }
     nodes.push({
+      camera:
+        options.cameras && node instanceof Camera
+          ? readCamera(node, root)
+          : undefined,
       surface,
       name: node.name || undefined,
       geometry: node instanceof Mesh ? node.bindGeometry : undefined,

@@ -24,11 +24,67 @@ export interface GlbSurface {
   readonly vertexColors?: boolean;
 }
 
+/** Lens parameters for a glTF 2.0 camera, in radians and scene units. */
+export type GlbCamera =
+  | {
+      readonly type: "perspective";
+      readonly perspective: {
+        readonly yfov: number;
+        readonly aspectRatio?: number;
+        readonly znear: number;
+        readonly zfar?: number;
+      };
+    }
+  | {
+      readonly type: "orthographic";
+      readonly orthographic: {
+        readonly xmag: number;
+        readonly ymag: number;
+        readonly znear: number;
+        readonly zfar: number;
+      };
+    };
+
+/** Checks the bounds and finite JSON numbers required by core glTF camera projections. */
+function validateCamera(camera: GlbCamera): void {
+  const lens =
+    camera.type === "perspective" ? camera.perspective : camera.orthographic;
+  if (
+    !Number.isFinite(lens.znear) ||
+    lens.znear < 0 ||
+    (lens.zfar !== undefined &&
+      !(Number.isFinite(lens.zfar) && lens.zfar > lens.znear))
+  ) {
+    throw new RangeError("Invalid glTF camera clipping distances.");
+  }
+  if (camera.type === "perspective") {
+    const { yfov, aspectRatio, znear } = camera.perspective;
+    if (
+      !(yfov > 0 && yfov < Math.PI) ||
+      znear === 0 ||
+      (aspectRatio !== undefined &&
+        !(Number.isFinite(aspectRatio) && aspectRatio > 0))
+    ) {
+      throw new RangeError("Invalid glTF perspective camera.");
+    }
+  } else {
+    const { xmag, ymag } = camera.orthographic;
+    if (!(
+      Number.isFinite(xmag) &&
+      xmag !== 0 &&
+      Number.isFinite(ymag) &&
+      ymag !== 0
+    ))
+      throw new RangeError("Invalid glTF orthographic magnification.");
+  }
+}
+
 /** A node in an exported static mesh scene. Children refer to indices in the node list. */
 export interface GlbMeshNode {
   readonly name?: string;
   readonly geometry?: BufferGeometry;
   readonly surface?: GlbSurface;
+  readonly camera?: GlbCamera;
   readonly matrix?: readonly number[];
   readonly children?: readonly number[];
   readonly weights?: readonly number[];
@@ -257,7 +313,14 @@ export function exportMeshHierarchyGlb(
     name?: string;
     primitives: (ReturnType<typeof primitiveFor> & { material?: number })[];
   }[] = [];
+  const cameras: GlbCamera[] = [];
   const encodedNodes = nodes.map((node) => {
+    let camera: number | undefined;
+    if (node.camera) {
+      validateCamera(node.camera);
+      camera = cameras.length;
+      cameras.push(node.camera);
+    }
     let mesh: number | undefined;
     if (node.geometry) {
       let instances = meshIndices.get(node.geometry);
@@ -306,6 +369,7 @@ export function exportMeshHierarchyGlb(
     return {
       name: node.name,
       mesh,
+      camera,
       matrix: node.matrix,
       children: node.children?.length ? node.children : undefined,
       weights: node.weights,
@@ -328,6 +392,7 @@ export function exportMeshHierarchyGlb(
     scene: 0,
     scenes: [{ nodes: roots.length ? roots : undefined }],
     nodes: encodedNodes.length ? encodedNodes : undefined,
+    cameras: cameras.length ? cameras : undefined,
     materials: materials.length ? materials : undefined,
     extensionsUsed: extensionsUsed.size ? [...extensionsUsed] : undefined,
     meshes: meshes.length ? meshes : undefined,

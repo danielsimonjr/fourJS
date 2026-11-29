@@ -98,6 +98,19 @@ export function registerGpuReadbackTest(): void {
     for (const [i, expected] of [128, 0, 128, 191].entries())
       expect(Math.abs(pixels.blended[i] - expected)).toBeLessThanOrEqual(1);
   });
+  test("WebXR renders left and right views into the compositor framebuffer", async ({
+    page,
+  }, info) => {
+    test.skip(info.project.name === "webgpu", "WebXR base layers use WebGL");
+    expect(await page.evaluate(() => window.fourXrFramebufferProbe!())).toEqual(
+      [
+        [255, 0, 0, 255],
+        [0, 255, 0, 255],
+        [0, 0, 0, 0],
+      ],
+    );
+  });
+
   test("alpha cutouts preserve colour, depth, picking and shadow silhouettes", async ({
     page,
   }, info) => {
