@@ -567,7 +567,9 @@ export interface GpuSamplerDescriptor {
   readonly label?: string;
   /** §77's wrap mode on the U axis. */
   readonly addressModeU: string;
-  /** §77's wrap mode on the V axis; one field feeds both (§77's single `wrap`). */
+  /** Wrap mode on the W axis for a sampled volume. */
+  readonly addressModeW?: string;
+  /** Wrap mode on the V axis. */
   readonly addressModeV: string;
   /** §77's magnification filter. */
   readonly magFilter: string;

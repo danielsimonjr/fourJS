@@ -51,6 +51,8 @@ Call `setEnvironmentLight(scene, cubeTexture, intensity)` to light standard mate
 
 Use `setCubeBackground(scene, cubeTexture)` separately to show a sky. Either assignment can use its own texture and can be cleared with `null`. The caller owns both textures.
 
+Texture sources accept independent `wrapS`, `wrapT` and `wrapR` address modes. Each axis defaults to the existing `wrap` setting. UVs can repeat across one axis while clamping or mirroring across another.
+
 ## Scene fog
 
 Use `setSceneFog(scene, { kind: "linear", near: 10, far: 75, color: [0.4, 0.5, 0.6] })` to blend surface colors smoothly across a camera-depth interval. For exponential-squared haze, use `{ kind: "exp2", density: 0.03, color: [0.4, 0.5, 0.6] }`. Color channels are linear values between zero and one.
