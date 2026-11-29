@@ -325,7 +325,9 @@ describe("the shaded WGSL builders", () => {
     expect(flat).toContain("MIN_ROUGHNESS : f32 = 0.045");
     expect(flat).toContain("lights.cameraPosition.xyz");
     expect(flat).not.toContain("textureSample");
-    expect(flat).toContain("draw.normalMatrix * normal");
+    expect(flat).toContain(
+      "draw.normalColumn1.xyz, draw.normalColumn2.xyz) * normal",
+    );
     expect(flat).not.toContain("fn normalMatrix");
     expect(flat).not.toContain(NORMAL_MATRIX_WGSL);
 
@@ -375,7 +377,7 @@ describe("the shaded WGSL builders", () => {
     expect(STANDARD_NORMAL_OFFSET).toBe(144);
     expect(STANDARD_EMISSIVE_OFFSET).toBe(192);
     expect(STANDARD_SURFACE_OFFSET).toBe(208);
-    expect(STANDARD_UNIFORM_WGSL).toContain("normalMatrix : mat3x3<f32>");
+    expect(STANDARD_UNIFORM_WGSL).toContain("normalColumn1 : vec4<f32>");
     expect(STANDARD_UNIFORM_WGSL).toContain("emissive : vec4<f32>");
   });
 

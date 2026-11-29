@@ -1873,14 +1873,42 @@ describe("materials (§59 tier)", () => {
     expect(material.extras).toEqual({ paint: "candy" });
   });
 
-  it("refuses MASK alpha by name", async () => {
+  it("retains MASK thresholds, applies the glTF default and preserves opaque sorting", async () => {
+    const asset = await load(
+      corrupt(triangleDocument(), (c) => {
+        c["materials"] = [
+          { alphaMode: "MASK" },
+          { alphaMode: "MASK", alphaCutoff: 0 },
+          { alphaMode: "MASK", alphaCutoff: 1.5 },
+          { alphaMode: "BLEND", alphaCutoff: 0.25 },
+          {},
+        ];
+      }),
+    );
+    expect(asset.materials.map((m) => m.alphaCutoff)).toEqual([
+      0.5,
+      0,
+      1.5,
+      undefined,
+      undefined,
+    ]);
+    expect(asset.materials.map((m) => m.transparent)).toEqual([
+      false,
+      false,
+      false,
+      true,
+      false,
+    ]);
+  });
+
+  it("rejects a negative glTF alpha cutoff", async () => {
     await expectRefusal(
       load(
         corrupt(triangleDocument(), (c) => {
-          c["materials"] = [{ alphaMode: "MASK", alphaCutoff: 0.5 }];
+          c["materials"] = [{ alphaMode: "MASK", alphaCutoff: -0.1 }];
         }),
       ),
-      /MASK needs an alpha cutoff/,
+      /alphaCutoff/,
     );
   });
 
