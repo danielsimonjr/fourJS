@@ -3332,7 +3332,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               item.material,
               false,
               item.clip ?? null,
-              this.#transmission.opticalPass,
+              this.#transmission?.opticalPass,
             );
             if (
               instStandard === null
