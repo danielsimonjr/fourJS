@@ -143,6 +143,7 @@ export { ComputePass } from "./compute-pass.js";
 // §78's sharing rule. Never referenced by `Application`; tree-shakes when
 // unused.
 export type { GltfInstance } from "./gltf.js";
+export { instantiateAmf, type AmfInstance } from "./amf.js";
 export { instantiateGltf } from "./gltf.js";
 export {
   exportMeshSceneGlb,
@@ -175,3 +176,5 @@ export type {
   WebXRPresentation,
 } from "./webxr.js";
 export { startWebXRPresentation } from "./webxr.js";
+
+export { instantiateBvh, type BvhInstance } from "./bvh.js";

@@ -50,6 +50,8 @@ export interface EffectPipeline {
   setSampler(unit: number): void;
   /** Selects §70's bit-exact copy. */
   setCopy(): void;
+  /** Selects directional FXAA on the source texture. */
+  setFxaa(): void;
   /** Selects §60a's sRGB output transform. */
   setOutputTransform(effect?: OutputTransformEffect): void;
   /** Selects §70's colour grade with `ColorGradeEffect`'s three coefficients. */
