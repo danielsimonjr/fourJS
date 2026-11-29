@@ -8404,7 +8404,7 @@ function standardRenderable(
 }
 
 describe("StandardProgram — compilation and linking (§59, §61, §89)", () => {
-  it("compiles both stages, links, and resolves the forty-two uniforms", () => {
+  it("compiles both stages, links, and resolves the standard material and alpha mask uniforms", () => {
     const gl = createFakeGl();
 
     const program = StandardProgram.create(gl);
@@ -8471,6 +8471,8 @@ describe("StandardProgram — compilation and linking (§59, §61, §89)", () =>
       "shadowPunctualParams",
       "shadowPunctualRange",
       "shadowSpotMatrix",
+      "alphaCutoff",
+      "alphaMaskEnabled",
     ]);
     expect(program.disposed).toBe(false);
   });
@@ -9727,7 +9729,7 @@ function names(calls: readonly RecordedCall[]): string[] {
 }
 
 describe("ShadowProgram — the §69 caster pipeline (R-18)", () => {
-  it("compiles both stages, links, and resolves its two uniforms", () => {
+  it("compiles both stages, links, and resolves its transform and mask uniforms", () => {
     const gl = createFakeGl();
 
     const program = ShadowProgram.create(gl);
@@ -9736,11 +9738,11 @@ describe("ShadowProgram — the §69 caster pipeline (R-18)", () => {
     expect(gl.countOf("linkProgram")).toBe(1);
     expect(
       gl.callsOf("getUniformLocation").map((call) => call.args[1]),
-    ).toEqual(["shadowViewProjection", "model"]);
+    ).toEqual(["shadowViewProjection", "model", "maskParameters"]);
     expect(program.disposed).toBe(false);
   });
 
-  it("declares position only — no normal, no uv, no colour", () => {
+  it("declares position and base UV inputs for masked silhouettes", () => {
     const gl = createFakeGl();
 
     ShadowProgram.create(gl);
@@ -9754,7 +9756,7 @@ describe("ShadowProgram — the §69 caster pipeline (R-18)", () => {
       ),
     ).toBe(true);
     expect(sources[0]).not.toContain("in vec3 normal");
-    expect(sources[0]).not.toContain("in vec2 uv");
+    expect(sources[0]).toContain("in vec2 uv");
     // The product association is the lit stage's, deliberately: the depth a
     // receiver computes and the depth the map holds must agree.
     expect(sources[0]).toContain(
@@ -13336,7 +13338,9 @@ describe("Standard material normal and occlusion maps", () => {
     expect(source).toContain("dFdx(vWorldPosition)");
     expect(source).toContain("frameLength <= 1e-20");
     expect(source).toContain("diffuseColor * occlusion");
-    expect(source).toContain("vec4(shaded + emit, base.a)");
+    expect(source).toContain(
+      "vec4(shaded + emit, alphaMaskEnabled ? 1.0 : base.a)",
+    );
     program.dispose();
   });
 });

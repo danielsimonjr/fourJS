@@ -39,7 +39,7 @@ export interface ShadowCasterPipeline {
   /** Uploads one caster's world matrix. */
   setModel(matrix: Matrix4): void;
   /** Optional base-map alpha test for cutout shadow casters. */
-  readonly cutout?: {set(factor:number, cutoff:number|null):void};
+  readonly cutout?: { set(factor: number, cutoff: number | null): void };
   /** Deletes the program. Live context only; idempotent. */
   dispose(): void;
 }

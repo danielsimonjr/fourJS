@@ -2011,7 +2011,11 @@ async function parseGltf(
       where,
     );
     const alphaMode = record["alphaMode"] ?? "OPAQUE";
-    if (alphaMode !== "OPAQUE" && alphaMode !== "BLEND" && alphaMode !== "MASK") {
+    if (
+      alphaMode !== "OPAQUE" &&
+      alphaMode !== "BLEND" &&
+      alphaMode !== "MASK"
+    ) {
       const label = typeof alphaMode === "string" ? alphaMode : "(non-string)";
       refuse(
         url,
@@ -2021,7 +2025,8 @@ async function parseGltf(
       );
     }
     const alphaCutoff = optionalNumber(record, "alphaCutoff", 0.5, url, where);
-    if (alphaCutoff < 0) refuse(url, `${where}.alphaCutoff`, "must be non-negative.");
+    if (alphaCutoff < 0)
+      refuse(url, `${where}.alphaCutoff`, "must be non-negative.");
     // A KHR_texture_basisu-only texture with no transcoder has no usable
     // image: drop the slot and record it, as the fallback-less spec demands.
     const usable = (slot: string, index: number | null): number | null => {
@@ -2060,7 +2065,7 @@ async function parseGltf(
       normalScale,
       occlusionStrength,
       transparent: alphaMode === "BLEND",
-      ...(alphaMode === "MASK" ? {alphaCutoff} : {}),
+      ...(alphaMode === "MASK" ? { alphaCutoff } : {}),
       doubleSided: record["doubleSided"] === true,
       ignoredTextures,
     };

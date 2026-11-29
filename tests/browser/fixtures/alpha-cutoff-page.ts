@@ -1,49 +1,130 @@
 import { planeGeometry } from "@fourjs/geometry";
-import { StandardMaterial, UnlitMaterial } from "@fourjs/materials";
+import {
+  LitMaterial,
+  StandardMaterial,
+  UnlitMaterial,
+} from "@fourjs/materials";
 import { Mesh, RenderTarget, Texture } from "@fourjs/render";
-import { WebglRenderer, registerStandardPipeline } from "@fourjs/render-webgl";
-import { WebgpuRenderer } from "@fourjs/render-webgpu";
-import { Scene, OrthographicCamera, createFullscreenViewport, resolveWorldTransforms } from "@fourjs/scene";
+import {
+  WebglRenderer,
+  registerPickingPipeline as registerGlPicking,
+  registerStandardPipeline,
+  registerShadowPipeline,
+} from "@fourjs/render-webgl";
+import {
+  WebgpuRenderer,
+  registerPickingPipeline as registerGpuPicking,
+} from "@fourjs/render-webgpu";
+import {
+  Scene,
+  OrthographicCamera,
+  DirectionalLight,
+  createFullscreenViewport,
+  resolveWorldTransforms,
+} from "@fourjs/scene";
 
 /** Draws a textured mask in front of a blue plane drawn later to verify colour and depth. */
 export async function probeAlphaCutoff(backend: "webgl" | "webgpu") {
   registerStandardPipeline();
+  registerShadowPipeline();
+  registerGlPicking();
+  registerGpuPicking();
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 16;
-  const renderer = backend === "webgpu" ? new WebgpuRenderer() : new WebglRenderer();
-  await renderer.initialize({canvas});
-  renderer.resize(16,16);
-  const camera = new OrthographicCamera({left:-1,right:1,bottom:-1,top:1,near:0.1,far:10});
+  const renderer =
+    backend === "webgpu" ? new WebgpuRenderer() : new WebglRenderer();
+  await renderer.initialize({ canvas });
+  renderer.resize(16, 16);
+  const camera = new OrthographicCamera({
+    left: -1,
+    right: 1,
+    bottom: -1,
+    top: 1,
+    near: 0.1,
+    far: 10,
+  });
   camera.transform.position.z = 2;
   camera.updateProjectionMatrix();
   resolveWorldTransforms(camera);
-  const view = {...createFullscreenViewport(camera), clearColor:[0,0,0,1] as [number,number,number,number]};
-  const geometry = planeGeometry({width:2,height:2});
-  const texture = new Texture({width:2,height:1, data: new Uint8Array([255,255,255,64,255,255,255,255]), role:"data",filter:"nearest"});
-  const frontMaterial = new StandardMaterial({baseColor:[1,0,0,0.5],emissive:[1,0,0],alphaCutoff:0.5,map:texture});
-  const backMaterial = new UnlitMaterial({color:[0,0,1,1]});
+  const view = {
+    ...createFullscreenViewport(camera),
+    clearColor: [0, 0, 0, 1] as [number, number, number, number],
+  };
+  const geometry = planeGeometry({ width: 2, height: 2 });
+  const texture = new Texture({
+    width: 2,
+    height: 1,
+    data: new Uint8Array([255, 255, 255, 64, 255, 255, 255, 255]),
+    role: "data",
+    filter: "nearest",
+  });
+  const frontMaterial = new StandardMaterial({
+    baseColor: [1, 0, 0, 0.5],
+    emissive: [1, 0, 0],
+    alphaCutoff: 0.5,
+    map: texture,
+  });
+  const backMaterial = new UnlitMaterial({ color: [0, 0, 1, 1] });
   const front = new Mesh(geometry, frontMaterial);
   const back = new Mesh(geometry, backMaterial);
   back.transform.position.z = -0.5;
   back.renderOrder = 1;
   const scene = new Scene();
-  scene.add(front,back);
+  scene.add(front, back);
   resolveWorldTransforms(scene);
-  const target = new RenderTarget({width:16,height:16});
+  const target = new RenderTarget({ width: 16, height: 16 });
   const samples = async () => {
     renderer.render(scene, [view], undefined, target);
     const pixels = new Uint8Array(await renderer.readPixels(target));
-    const at = (x:number) => Array.from(pixels.slice((8*16+x)*4,(8*16+x)*4+4));
-    return [at(3),at(12)];
+    const at = (x: number) =>
+      Array.from(pixels.slice((8 * 16 + x) * 4, (8 * 16 + x) * 4 + 4));
+    return [at(3), at(12)];
   };
+  const receiverMaterial = new LitMaterial({ color: [1, 1, 1, 1] });
+  const picking = renderer.createPickingService();
   try {
     const masked = await samples();
+    picking.update(scene, view);
+    const left = await picking.pick({ viewport: view, ndcX: -0.5, ndcY: 0 });
+    const right = await picking.pick({ viewport: view, ndcX: 0.5, ndcY: 0 });
     frontMaterial.alphaCutoff = 0;
     const zero = await samples();
     frontMaterial.alphaCutoff = null;
     const disabled = await samples();
-    return {masked,zero,disabled};
+    // Hide the caster from the colour pass and read its shadow on a white receiver.
+    scene.remove(back);
+    const receiver = new Mesh(geometry, receiverMaterial);
+    receiver.transform.position.z = -0.5;
+    receiver.receiveShadow = true;
+    receiver.castShadow = false;
+    const sun = new DirectionalLight({
+      castShadow: true,
+      shadow: { extent: 2, mapSize: 64, far: 10 },
+    });
+    sun.transform.position.z = 2;
+    scene.add(receiver, sun);
+    frontMaterial.colorWrite = false;
+    frontMaterial.depthWrite = false;
+
+    resolveWorldTransforms(scene);
+    front.castShadow = true;
+    frontMaterial.alphaCutoff = 0.5;
+    const shadow = await samples();
+    return {
+      shadow,
+      masked,
+      zero,
+      disabled,
+      picked: [left.nodeId === back.id, right.nodeId === front.id],
+    };
   } finally {
-    geometry.dispose();texture.dispose();frontMaterial.dispose();backMaterial.dispose();target.dispose();renderer.dispose();
+    picking.dispose();
+    receiverMaterial.dispose();
+    geometry.dispose();
+    texture.dispose();
+    frontMaterial.dispose();
+    backMaterial.dispose();
+    target.dispose();
+    renderer.dispose();
   }
 }

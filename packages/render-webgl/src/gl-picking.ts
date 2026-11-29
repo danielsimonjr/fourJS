@@ -67,7 +67,11 @@
  * too (asserted in `tests/integration/pixel-picking.test.ts`).
  */
 
-import {CUTOUT_VERTEX_INPUT, CUTOUT_FRAGMENT, GlCutoutUniforms} from "./gl-cutout.js";
+import {
+  CUTOUT_VERTEX_INPUT,
+  CUTOUT_FRAGMENT,
+  GlCutoutUniforms,
+} from "./gl-cutout.js";
 import { DEV, FourError, devWarnOnce } from "@fourjs/core";
 import { Frustum, Matrix4 } from "@fourjs/math";
 import {
@@ -236,7 +240,7 @@ export class IdPassProgram {
     modelLocation: GlUniformLocation,
     idLocation: GlUniformLocation,
   ) {
-    this.cutout = new GlCutoutUniforms(gl,program,"pick-id");
+    this.cutout = new GlCutoutUniforms(gl, program, "pick-id");
     this.#gl = gl;
     this.#program = program;
     this.#viewProjectionLocation = viewProjectionLocation;
@@ -254,7 +258,13 @@ export class IdPassProgram {
       gl,
       "pick-id",
       ID_VERTEX_SHADER_SOURCE,
-      ID_FRAGMENT_SHADER_SOURCE.replace("out vec4 fragColor;", `${CUTOUT_FRAGMENT}\nout vec4 fragColor;`).replace("  fragColor = pickId;", "  applyCutout();\n  fragColor = pickId;"),
+      ID_FRAGMENT_SHADER_SOURCE.replace(
+        "out vec4 fragColor;",
+        `${CUTOUT_FRAGMENT}\nout vec4 fragColor;`,
+      ).replace(
+        "  fragColor = pickId;",
+        "  applyCutout();\n  fragColor = pickId;",
+      ),
     );
     try {
       return new IdPassProgram(
@@ -1382,8 +1392,14 @@ export class WebglPickingService implements PickingService {
         }
         const material = item.kind === "standard" ? item.material : null;
         const cutoff = material?.alphaCutoff ?? null;
-        const factor = material === null ? 1 : material.baseColor[3] * (material.opacity ?? 1);
-        const texture = cutoff !== null && material?.map != null ? this.#host.cutoutTexture?.(material.map) ?? null : null;
+        const factor =
+          material === null
+            ? 1
+            : material.baseColor[3] * (material.opacity ?? 1);
+        const texture =
+          cutoff !== null && material?.map != null
+            ? (this.#host.cutoutTexture?.(material.map) ?? null)
+            : null;
         if (texture === null && cutoff !== null && factor < cutoff) continue;
         if (texture !== null) {
           gl.activeTexture(GL.TEXTURE0);

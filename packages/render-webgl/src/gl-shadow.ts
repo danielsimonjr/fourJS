@@ -39,7 +39,11 @@
  * re-walking the scene.
  */
 
-import {CUTOUT_VERTEX_INPUT, CUTOUT_FRAGMENT, GlCutoutUniforms} from "./gl-cutout.js";
+import {
+  CUTOUT_VERTEX_INPUT,
+  CUTOUT_FRAGMENT,
+  GlCutoutUniforms,
+} from "./gl-cutout.js";
 import type { Disposable } from "@fourjs/core";
 import type { Matrix4 } from "@fourjs/math";
 
@@ -135,7 +139,7 @@ export class ShadowProgram implements Disposable {
     viewProjectionLocation: GlUniformLocation,
     modelLocation: GlUniformLocation,
   ) {
-    this.cutout = new GlCutoutUniforms(gl,program,"shadow");
+    this.cutout = new GlCutoutUniforms(gl, program, "shadow");
     this.#gl = gl;
     this.#program = program;
     this.#viewProjectionLocation = viewProjectionLocation;

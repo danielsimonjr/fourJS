@@ -24,7 +24,7 @@ import type { PickingService } from "@fourjs/render";
 
 import type { GeometryCache } from "./gl-geometry.js";
 import type { ParticleBatchCache } from "./gl-particles.js";
-import type {CacheableTexture} from "./gl-texture.js";
+import type { CacheableTexture } from "./gl-texture.js";
 import type { GlTexture, WebglContext } from "./gl-program.js";
 import type { RenderTargetCache } from "./gl-render-target.js";
 

@@ -876,9 +876,13 @@ describe("StandardMaterial alpha cutoffs", () => {
     material.alphaCutoff = 0;
     expect(material.version).toBe(version + 1);
     expect(material.alphaCutoff).toBe(0);
-    expect(() => { material.alphaCutoff = -1; }).toThrow(RangeError);
+    expect(() => {
+      material.alphaCutoff = -1;
+    }).toThrow(RangeError);
     expect(material.alphaCutoff).toBe(0);
-    expect(() => new StandardMaterial({alphaCutoff: NaN})).toThrow(RangeError);
+    expect(() => new StandardMaterial({ alphaCutoff: NaN })).toThrow(
+      RangeError,
+    );
     material.alphaCutoff = null;
     expect(material.alphaCutoff).toBeNull();
     material.dispose();

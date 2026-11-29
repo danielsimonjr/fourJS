@@ -3827,7 +3827,10 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     const host: PickingRendererHost = {
       context: () => this.#gl,
       geometries: () => this.#geometries,
-      cutoutTexture: map => this.#textures !== null && this.#renderTargets !== null ? resolveTexture(this.#textures, this.#renderTargets, null, map) : null,
+      cutoutTexture: (map) =>
+        this.#textures !== null && this.#renderTargets !== null
+          ? resolveTexture(this.#textures, this.#renderTargets, null, map)
+          : null,
       particleBatches: () => this.#particlePrograms?.batches ?? null,
       renderTargets: () => this.#renderTargets,
       surfaceWidth: () => this.#bufferWidth,
@@ -4939,8 +4942,17 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
         }
         const material = item.kind === "standard" ? item.material : null;
         const cutoff = material?.alphaCutoff ?? null;
-        const factor = material === null ? 1 : material.baseColor[3] * opacityOf(material);
-        const map = cutoff !== null && material?.map != null && this.#textures !== null ? resolveTexture(this.#textures, renderTargets, target, material.map) : null;
+        const factor =
+          material === null ? 1 : material.baseColor[3] * opacityOf(material);
+        const map =
+          cutoff !== null && material?.map != null && this.#textures !== null
+            ? resolveTexture(
+                this.#textures,
+                renderTargets,
+                target,
+                material.map,
+              )
+            : null;
         if (map === null && cutoff !== null && factor < cutoff) continue;
         if (map !== null) {
           gl.activeTexture(GL.TEXTURE0);

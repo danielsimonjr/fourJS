@@ -249,7 +249,9 @@ function requireFiniteScalar(name: string, value: number): number {
 /** Validates the glTF non-negative cutoff, which may exceed one. */
 function checkedAlphaCutoff(value: number | null): number | null {
   if (value !== null && (!Number.isFinite(value) || value < 0)) {
-    throw new RangeError("StandardMaterial.alphaCutoff must be null or a finite non-negative number.");
+    throw new RangeError(
+      "StandardMaterial.alphaCutoff must be null or a finite non-negative number.",
+    );
   }
   return value;
 }

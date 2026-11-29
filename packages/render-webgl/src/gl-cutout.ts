@@ -1,7 +1,13 @@
-import { requireUniform, type GlProgramHandle, type GlUniformLocation, type WebglContext } from "./gl-program.js";
+import {
+  requireUniform,
+  type GlProgramHandle,
+  type GlUniformLocation,
+  type WebglContext,
+} from "./gl-program.js";
 
 /** The geometry VAO binds base UVs at location two for colour, ID and shadow passes. */
-export const CUTOUT_VERTEX_INPUT = "layout(location = 2) in vec2 uv;\nout vec2 maskUv;";
+export const CUTOUT_VERTEX_INPUT =
+  "layout(location = 2) in vec2 uv;\nout vec2 maskUv;";
 
 /** The mask's base texture uses the default sampler unit zero. */
 export const CUTOUT_FRAGMENT = `in vec2 maskUv;

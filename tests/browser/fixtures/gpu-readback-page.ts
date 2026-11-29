@@ -1,4 +1,4 @@
-import {probeAlphaCutoff} from "./alpha-cutoff-page.js";
+import { probeAlphaCutoff } from "./alpha-cutoff-page.js";
 import { probePointLists } from "./point-list-page.js";
 import { planeGeometry } from "@fourjs/geometry";
 import { UnlitMaterial } from "@fourjs/materials";

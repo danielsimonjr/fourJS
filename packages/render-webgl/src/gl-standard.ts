@@ -497,8 +497,18 @@ export class StandardProgram implements Disposable {
     // more than a constructor parameter list can carry without every call site
     // becoming a puzzle, and the array is written once, next to the names it
     // resolves.
-    this.#cutoffLocation = requireUniform(gl, program, "alphaCutoff", "standard");
-    this.#maskLocation = requireUniform(gl, program, "alphaMaskEnabled", "standard");
+    this.#cutoffLocation = requireUniform(
+      gl,
+      program,
+      "alphaCutoff",
+      "standard",
+    );
+    this.#maskLocation = requireUniform(
+      gl,
+      program,
+      "alphaMaskEnabled",
+      "standard",
+    );
     this.#viewProjectionLocation = locations[0];
     this.#modelLocation = locations[1];
     this.#normalMatrixLocation = locations[2];
@@ -623,7 +633,8 @@ export class StandardProgram implements Disposable {
   ): void {
     if (alphaCutoff !== this.#alphaCutoff) {
       this.#gl.uniform1i(this.#maskLocation, alphaCutoff === null ? 0 : 1);
-      if (alphaCutoff !== null) this.#gl.uniform1f(this.#cutoffLocation, alphaCutoff);
+      if (alphaCutoff !== null)
+        this.#gl.uniform1f(this.#cutoffLocation, alphaCutoff);
       this.#alphaCutoff = alphaCutoff;
     }
     const alpha = color[3] * opacity;
