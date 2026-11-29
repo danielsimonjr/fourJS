@@ -1103,7 +1103,9 @@ it.each(["texture", "texture-array"] as const)(
       depthTexture = {};
     const attachArray = vi.fn(),
       allocateDepth = vi.fn();
+    const depthAttachment = 0x8d00;
     Object.assign(gl, {
+      DEPTH_ATTACHMENT: depthAttachment,
       DRAW_FRAMEBUFFER: 0x8ca9,
       FRAMEBUFFER_COMPLETE: 0x8cd5,
       checkFramebufferStatus: () => 0x8cd5,
@@ -1142,7 +1144,7 @@ it.each(["texture", "texture-array"] as const)(
     if (textureType === "texture-array")
       expect(attachArray).toHaveBeenCalledWith(
         0x8ca9,
-        gl.DEPTH_ATTACHMENT,
+        depthAttachment,
         depthTexture,
         0,
         0,
