@@ -540,17 +540,13 @@ describe("document shell", () => {
     }
   });
 
-  it("records extensionsUsed and cameras as ignored", async () => {
+  it("records extensionsUsed as ignored", async () => {
     const asset = await load(
       corrupt(triangleDocument(), (c) => {
         c["extensionsUsed"] = ["KHR_materials_unlit"];
-        c["cameras"] = [{ type: "perspective" }];
       }),
     );
-    expect(asset.ignored).toEqual([
-      "extensionsUsed (KHR_materials_unlit)",
-      "cameras",
-    ]);
+    expect(asset.ignored).toEqual(["extensionsUsed (KHR_materials_unlit)"]);
   });
 
   it("carries document extras through, detached (§78 user metadata)", async () => {
@@ -2324,14 +2320,59 @@ describe("nodes and hierarchy", () => {
     expect(Array.from(asset.nodes[0].morphWeights ?? [])).toEqual([1]);
   });
 
-  it("validates and ignores a node camera, with a record", async () => {
+  it("retains node camera references and projection definitions", async () => {
     const asset = await load(
       corrupt(triangleDocument(), (c) => {
-        c["cameras"] = [{ type: "perspective" }];
+        c["cameras"] = [
+          { type: "perspective", perspective: { yfov: 1, znear: 0.5 } },
+        ];
         c["nodes"] = [{ mesh: 0, camera: 0 }];
       }),
     );
-    expect(asset.ignored).toEqual(["cameras", "nodes[0].camera"]);
+    expect(asset.ignored).toEqual([]);
+    expect(asset.nodes[0].camera).toBe(0);
+    expect(asset.cameras).toEqual([
+      { type: "perspective", name: "", yfov: 1, znear: 0.5 },
+    ]);
+  });
+
+  it.each([
+    [{ type: "unknown" }, "type"],
+    [{ type: "perspective" }, "perspective"],
+    [{ type: "perspective", perspective: { yfov: 1 } }, "znear"],
+    [{ type: "perspective", perspective: { yfov: 1, znear: 0 } }, "znear"],
+    [{ type: "perspective", perspective: { yfov: -1, znear: 1 } }, "yfov"],
+    [
+      { type: "perspective", perspective: { yfov: 1, znear: 2, zfar: 1 } },
+      "zfar",
+    ],
+    [
+      {
+        type: "perspective",
+        perspective: { yfov: 1, znear: 1, aspectRatio: 0 },
+      },
+      "aspectRatio",
+    ],
+    [
+      { type: "orthographic", orthographic: { xmag: 1, ymag: 1, znear: 0 } },
+      "zfar",
+    ],
+    [
+      {
+        type: "orthographic",
+        orthographic: { xmag: 0, ymag: 1, znear: 0, zfar: 5 },
+      },
+      "magnifications",
+    ],
+  ])("refuses malformed camera definitions (%j)", async (camera, field) => {
+    await expectRefusal(
+      load(
+        corrupt(triangleDocument(), (c) => {
+          c["cameras"] = [camera];
+        }),
+      ),
+      new RegExp(String(field)),
+    );
   });
 
   it("refuses a camera index out of range", async () => {
