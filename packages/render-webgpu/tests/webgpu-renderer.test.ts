@@ -5474,17 +5474,30 @@ describe("bone-texture skinning in WebgpuRenderer (decision D7)", () => {
       limits: { maxTextureDimension2D: 2048 },
     });
     const root = createRoot();
-    // 2048 rows of room for one view; three rigs of 1000 rows each.
-    const nodes = [0, 1, 2].map(() => {
-      const n = renderable(skinnedTriangle());
-      withTextureSkeleton(n, 1000 * 512);
-      return n;
+    // A draw that fills the atlas cannot follow even one occupied texel.
+    // Keep the accepted palettes small so the recording device copies one
+    // uploaded row instead of expanding a full atlas into JavaScript numbers.
+    const first = renderable(skinnedTriangle());
+    const tooLarge = renderable(skinnedTriangle());
+    const last = renderable(skinnedTriangle());
+    withTextureSkeleton(first, 1);
+    const fullAtlasJoints = 2048 * 512;
+    Object.assign(tooLarge, {
+      skinningMode: "texture",
+      skeleton: {
+        update: () => undefined,
+        jointMatrices: new Float32Array(fullAtlasJoints * 16),
+        bones: new Array<null>(fullAtlasJoints),
+      },
     });
-    root.add(...nodes);
-    // Past the uint16 cap rigs are refused at setup; here the doubles bypass it.
+    withTextureSkeleton(last, 1);
+    root.add(first, tooLarge, last);
     harness.renderer.render(root, [createView()]);
-    const draws = harness.gpu.countOf("pass.draw");
-    expect(draws).toBeLessThan(4);
+    // Clear and the two small rigs. The rejected rig consumes no palette slot.
+    expect(harness.gpu.countOf("pass.draw")).toBe(3);
+    expect(textureUploads(harness.gpu).map((upload) => upload.size)).toEqual([
+      [2048, 1],
+    ]);
   });
 
   it("casts no shadow for a texture rig over 48 joints but casts a small one", async () => {

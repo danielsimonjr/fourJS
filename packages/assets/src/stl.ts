@@ -1,9 +1,10 @@
 import { FourError } from "@fourjs/core";
-import { DEFAULT_MAXIMUM_BYTES, type AssetLoader } from "./asset-manager.js";
+import type { AssetLoader } from "./asset-manager.js";
 import {
-  resolveGlobalTextDecoder,
-  type TextDecodeLike,
-} from "./content-hash.js";
+  linearMeshChannel,
+  meshLoaderSettings,
+  type MeshLoaderOptions,
+} from "./mesh-loader-support.js";
 
 /** A named, contiguous range of vertices from one ASCII STL solid. */
 export interface StlSolid {
@@ -23,14 +24,7 @@ export interface StlAsset {
 }
 
 /** Independent limits on encoded input and decoded attribute arrays. */
-export interface StlLoaderOptions {
-  /** Maximum bytes of STL input. Defaults to 64 MiB. */
-  readonly maximumBytes?: number;
-  /** Maximum total bytes of positions, normals and colors. Defaults to 64 MiB. */
-  readonly maximumDecodedBytes?: number;
-  /** Optional replacement for the runtime UTF-8 decoder on ASCII STL loads. */
-  readonly decodeText?: TextDecodeLike;
-}
+export type StlLoaderOptions = MeshLoaderOptions;
 
 /** Constructs the §96 rejection for malformed or oversized STL input. */
 function invalidStl(reason: string): FourError {
@@ -55,11 +49,6 @@ function allocateStreams(
     ...(colored ? { colors: new Float32Array(vertices * 4) } : {}),
     solids,
   };
-}
-
-/** Converts an encoded Magics channel to linear light. */
-function linearChannel(value: number): number {
-  return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
 }
 
 /** Reads 50-byte little-endian facet records after their exact total size has been verified. */
@@ -99,7 +88,7 @@ function binaryStl(view: DataView, count: number, limit: number): StlAsset {
           channel === 3 || (attribute & 0x8000) !== 0
             ? bytes[colorOffset + channel] / 255
             : ((attribute >> (channel * 5)) & 31) / 31;
-        const value = channel === 3 ? component : linearChannel(component);
+        const value = channel === 3 ? component : linearMeshChannel(component);
         for (let corner = 0; corner < 3; corner++)
           mesh.colors[face * 12 + corner * 4 + channel] = value;
       }
@@ -197,13 +186,10 @@ function scanSolids(
 export function createStlLoader(
   options: StlLoaderOptions = {},
 ): AssetLoader<StlAsset> {
-  const maximumBytes = options.maximumBytes ?? DEFAULT_MAXIMUM_BYTES;
-  const maximumDecodedBytes =
-    options.maximumDecodedBytes ?? DEFAULT_MAXIMUM_BYTES;
-  for (const limit of [maximumBytes, maximumDecodedBytes])
-    if (!Number.isSafeInteger(limit) || limit < 1)
-      throw new RangeError("STL byte limits must be positive safe integers.");
-  const decode = options.decodeText ?? resolveGlobalTextDecoder();
+  const { maximumBytes, maximumDecodedBytes, decode } = meshLoaderSettings(
+    options,
+    "STL",
+  );
   return {
     name: "stl",
     /** Detects binary STL by its exact record length, including headers beginning with "solid". */
