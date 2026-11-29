@@ -59,7 +59,7 @@ export function registerGpuReadbackTest(): void {
     page,
   }, info) => {
     const r = await page.evaluate(
-      (b) => window.fourSheenProbe!(b),
+      (b) => window.fourSheenProbe!(b as "webgl" | "webgpu"),
       info.project.name === "webgpu" ? "webgpu" : "webgl",
     );
     expect(r.bare).toEqual([0, 0, 0]);
