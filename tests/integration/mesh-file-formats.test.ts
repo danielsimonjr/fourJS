@@ -4,7 +4,7 @@ import {
   createPlyLoader,
   createStlLoader,
 } from "@fourjs/assets";
-import { BufferGeometry, exportBinaryStl } from "@fourjs/geometry";
+import { BufferGeometry, exportBinaryStl, exportObj } from "@fourjs/geometry";
 import { Matrix4 } from "@fourjs/math";
 import { expect, it } from "vitest";
 
@@ -158,4 +158,90 @@ it("constructs native line-list geometry from an OBJ polyline alongside its poin
   lineMesh.dispose();
   manager.release("path.obj", loader);
   manager.dispose();
+});
+
+it("round-trips a transformed native triangle mesh and a named line group through ASCII Wavefront OBJ", async () => {
+  const triangle = new BufferGeometry({
+    positions: new Float32Array([0, 0, 0, 0, 0, 1, 1, -1, 0]),
+    normals: new Float32Array([1, 1, 0, 1, 1, 0, 1, 1, 0]),
+    uvs: new Float32Array([0, 0, 1, 0, 0, 1]),
+    colors: new Float32Array([0.25, 0, 1, 0.5, 1, 1, 1, 1, 0, 1, 0, 1]),
+    indices: new Uint16Array([0, 1, 2]),
+  });
+  const line = new BufferGeometry({
+    mode: "lines",
+    positions: new Float32Array([1, 2, 3, 4, 5, 6, 7, 8, 9]),
+    uvs: new Float32Array([0, 0, 0.5, 0.5, 1, 1]),
+    indices: new Uint16Array([2, 0, 0, 1]),
+  });
+  const transform = new Matrix4();
+  transform.elements[0] = -2;
+  transform.elements[5] = 3;
+  transform.elements[12] = 5;
+  transform.elements[14] = 2;
+  const obj = exportObj([
+    {
+      geometry: triangle,
+      objectName: "sloping roof",
+      groups: ["top", "shell"],
+      material: "paint",
+      transform,
+    },
+    { geometry: line, objectName: "edge", groups: ["outline"] },
+  ]);
+  const manager = new AssetManager({
+    fetch: () => Promise.resolve(new Response(obj)),
+  });
+  const loader = createObjLoader();
+  const decoded = await manager.load("roundtrip.obj", loader);
+  expect([...decoded.positions]).toEqual([5, 0, 2, 3, -3, 2, 5, 0, 3]);
+  expect([...decoded.uvs!]).toEqual([0, 0, 0, 1, 1, 0]);
+  expect(decoded.normals[0]).toBeCloseTo(-3 / Math.sqrt(13), 6);
+  expect(decoded.normals[1]).toBeCloseTo(2 / Math.sqrt(13), 6);
+  expect(decoded.normals[2]).toBe(0);
+  expect(decoded.colors![0]).toBeCloseTo(0.25, 6);
+  expect(decoded.colors![3]).toBe(0.5);
+  expect(decoded.ranges[0]).toMatchObject({
+    objectName: "sloping roof",
+    groups: ["top", "shell"],
+    material: "paint",
+  });
+  expect(decoded.lines?.ranges[0]).toMatchObject({
+    objectName: "edge",
+    groups: ["outline"],
+    material: "",
+  });
+  expect([...decoded.lines!.positions]).toEqual([
+    7, 8, 9, 1, 2, 3, 1, 2, 3, 4, 5, 6,
+  ]);
+  expect([...decoded.lines!.uvs!]).toEqual([1, 1, 0, 0, 0, 0, 0.5, 0.5]);
+  manager.release("roundtrip.obj", loader);
+  manager.dispose();
+  triangle.dispose();
+  line.dispose();
+});
+
+it("round-trips indexed OBJ point samples into native renderable point geometry", async () => {
+  const points = new BufferGeometry({
+    mode: "points",
+    positions: new Float32Array([1, 2, 3, 4, 5, 6]),
+    indices: new Uint16Array([1, 0, 1]),
+    colors: new Float32Array([1, 0, 0, 1, 0, 1, 0, 1]),
+  });
+  const text = exportObj([
+    { geometry: points, objectName: "scanner", groups: ["samples"] },
+  ]);
+  const loaded = await createObjLoader().load(new Response(text), "scan.obj");
+  if (!loaded.points) throw new Error("Expected exported point samples");
+  const mesh = new BufferGeometry(loaded.points);
+  expect(mesh.mode).toBe("points");
+  expect(mesh.drawCount).toBe(3);
+  expect([...mesh.positions]).toEqual([4, 5, 6, 1, 2, 3, 4, 5, 6]);
+  expect([...mesh.colors!]).toEqual([0, 1, 0, 1, 1, 0, 0, 1, 0, 1, 0, 1]);
+  expect(loaded.points.ranges[0]).toMatchObject({
+    objectName: "scanner",
+    groups: ["samples"],
+  });
+  mesh.dispose();
+  points.dispose();
 });
