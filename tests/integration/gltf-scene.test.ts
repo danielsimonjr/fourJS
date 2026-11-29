@@ -27,6 +27,7 @@ import {
   createGltfLoader,
   type FetchResponse,
 } from "@fourjs/assets";
+import { BufferGeometry, exportGeometryGlb } from "@fourjs/geometry";
 import { StandardMaterial } from "@fourjs/materials";
 import { Mesh } from "@fourjs/render";
 import { WebglRenderer, registerStandardPipeline } from "@fourjs/render-webgl";
@@ -179,4 +180,29 @@ describe("§78: the GLB skinned fixture animates through the mixer", () => {
 
     asset.dispose();
   });
+});
+
+it("round-trips indexed geometry, UVs and absolute morph positions through a binary glTF scene", async () => {
+  const positions = new Float32Array([-1, 0, 0, 1, 0, 0, 0, 1, 0]);
+  const uvs = new Float32Array([0, 0, 1, 0.25, 0.5, 1]);
+  const indices = new Uint32Array([0, 1, 2]);
+  const positions1 = positions.map((n) => n + 1);
+  const geometry = new BufferGeometry({ positions, uvs, indices, positions1 });
+  const data = exportGeometryGlb(geometry, "triangle");
+  const manager = new AssetManager({
+    fetch: () => Promise.resolve(new Response(data)),
+  });
+  const loader = createGltfLoader();
+  const asset = await manager.load("triangle.glb", loader);
+  const mesh = instantiateGltf(asset).nodes[0];
+  expect(mesh).toBeInstanceOf(Mesh);
+  if (!(mesh instanceof Mesh)) throw new Error("expected exported mesh");
+  expect(mesh.name).toBe("triangle");
+  expect(mesh.geometry.positions).toEqual(positions);
+  expect(mesh.geometry.uvs).toEqual(uvs);
+  expect(Array.from(mesh.geometry.indices!)).toEqual(Array.from(indices));
+  expect(mesh.bindGeometry.positions1).toEqual(positions1);
+  manager.release("triangle.glb", loader);
+  manager.dispose();
+  geometry.dispose();
 });
