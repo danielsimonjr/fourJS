@@ -1,3 +1,4 @@
+import { useFogProgram } from "./gl-program.js";
 /**
  * The metallic-roughness pipeline (§59, §68) — this backend's sixth program,
  * added by R-13 on 2026-08-08.
@@ -685,7 +686,7 @@ export class StandardProgram implements Disposable {
 
   /** Makes this the current program. Call before any upload below. */
   use(): void {
-    this.#gl.useProgram(this.#program);
+    useFogProgram(this.#gl, this.#program);
     if (!this.#environmentUnitSet) {
       // A cube sampler needs its own unit even when the shader skips sampling.
       this.#gl.uniform1i(this.#environmentMap, ENVIRONMENT_TEXTURE_UNIT);

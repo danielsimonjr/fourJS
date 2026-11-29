@@ -97,4 +97,36 @@ export function registerCubeBackgroundTest(): void {
     expect(samples[15][0]).toBeLessThan(samples[13][0]);
     expect(samples[15][2]).toBeGreaterThan(1);
   });
+  test("linear and exponential fog use camera depth across surface families", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "scene-fog-page.ts", "[data-fog-probe='ready']");
+    const result = await page.evaluate(
+      (backend) => window.fourFogProbe!(backend as "webgl" | "webgpu"),
+      info.project.name === "webgpu" ? "webgpu" : "webgl",
+    );
+    function check(actual: number[], factor: number): void {
+      expect(Math.abs(actual[0] - 255 * (1 - factor))).toBeLessThanOrEqual(2);
+      expect(actual[1]).toBe(0);
+      expect(Math.abs(actual[2] - 255 * factor)).toBeLessThanOrEqual(2);
+    }
+    for (let i = 0; i < 5; i++) {
+      const base = i * 6;
+      check(result[base], 0.15625);
+      check(result[base + 1], 0.84375);
+      check(result[base + 3], 1 - Math.exp(-0.36));
+      check(result[base + 4], 1 - Math.exp(-1.96));
+      expect(result[base + 2]).toEqual([0, 255, 0]);
+      expect(result[base + 5]).toEqual([0, 255, 0]);
+    }
+    check(result[30], 0);
+    check(result[31], 0);
+    const blended = result[33];
+    for (const [channel, value] of [
+      [0, 108],
+      [1, 128],
+      [2, 20],
+    ])
+      expect(Math.abs(blended[channel] - value)).toBeLessThanOrEqual(2);
+  });
 }

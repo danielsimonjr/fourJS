@@ -11,7 +11,7 @@ export { BufferGeometry, MAX_MORPH_TARGETS } from "./buffer-geometry.js";
 // --- R-21: §53 geometry base + bounding volume (begin) ---
 export type { BoundingVolume } from "./geometry.js";
 export { Geometry } from "./geometry.js";
-export { exportBinaryStl, type StlMesh } from "./stl-export.js";
+export { exportAsciiStl, exportBinaryStl, type StlMesh } from "./stl-export.js";
 export { edgesGeometry, wireframeGeometry } from "./mesh-edges.js";
 export {
   exportGeometryGlb,
@@ -19,6 +19,7 @@ export {
   type GlbCamera,
   type GlbMeshNode,
   type GlbSurface,
+  type GlbSkin,
 } from "./glb-export.js";
 // --- R-21: §53 geometry base + bounding volume (end) ---
 export type {

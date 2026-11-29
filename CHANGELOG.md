@@ -59,6 +59,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
   renders and picks the level selected by the distance between its camera and the group.
   Nested levels follow ancestor transforms. Shared shadow maps use the closest level.
 
+### 2026-11-29 — scene fog
+
+- Set a linear range or exponential-squared density on a render root with `setSceneFog`. Both GPU backends apply fog per viewport before blending transparent surfaces.
+
 ### 2026-11-29 — cube-map material lighting
 
 - Light standard materials on WebGL and WebGPU with `setEnvironmentLight(scene, texture, intensity)`. Both backends sample diffuse radiance and roughness-dependent reflections independently of the scene background.
@@ -72,6 +76,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 ### 2026-11-29 — glTF cubic spline animation
 
 - Load CUBICSPLINE translation, scale, rotation and morph-weight channels as native Hermite tracks. Rotations preserve the authored signs and normalize after sampling. Morph animation accepts normalized integer weights.
+
+### 2026-11-29 — 3D path traversal
+
+- Added quadratic Bézier authoring, closed Catmull–Rom trajectories and distance-based sampling across composite native paths. Tube geometry can sweep an open or closed curve with equally spaced rings and a continuous seam.
 
 ### 2026-11-29 — glTF cameras
 

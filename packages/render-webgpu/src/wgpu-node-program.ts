@@ -1,3 +1,4 @@
+import { fogFragmentEntry } from "./wgpu-fog.js";
 /**
  * The node-material pipeline for WebGPU (§60, §62; RFC 0001 — WP-R1.9): a
  * WGSL emitter over `@fourjs/materials`' shader-graph IR, and the per-renderer
@@ -1140,6 +1141,9 @@ export class WgpuNodePipelineStore
       }
     }
 
+    if (frame.fog)
+      staging.set(frame.fog, base + record.emitted.blockBytes / 4 - 4);
+
     // 5. Record the draw.
     pass.setPipeline(pipeline);
     pass.setBindGroup(
@@ -1351,6 +1355,23 @@ export class WgpuNodePipelineStore
 
   /** Builds one program record: module, layouts, empty pipeline map. */
   #createRecord(emitted: EmittedWgslNodeShader): NodeProgramRecord {
+    // The backend decorates runtime material programs; the standalone graph
+    // compiler and its source maps retain their authored layout.
+    if (emitted.domain === "surface") {
+      const code = fogFragmentEntry(
+        emitted.code.replace(
+          /(struct NodeUniforms \{[\s\S]*?)\n\};/,
+          "$1 sceneFog : vec4<f32>,\n};",
+        ),
+        "node.sceneFog",
+      );
+      emitted = {
+        ...emitted,
+        code,
+        sourceMap: createShaderSourceMap(code),
+        blockBytes: emitted.blockBytes + 16,
+      };
+    }
     const device = this.#host.device;
     const module = device.createShaderModule({
       label: `fourJS:node:${emitted.domain}`,

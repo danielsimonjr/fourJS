@@ -69,8 +69,37 @@ or above the minimum that can make a surface. Violations throw `RangeError`
 | `torusGeometry({ radius, tube, radialSegments, tubularSegments })`             | ring in the XZ plane                            | major radius in XZ; tube radius                                      |
 | `latheGeometry({ points, segments })`                                          | profile in the (r, y) half-plane swept about +Y | `points[i].x` is radius (≥ 0); `x = 0` is a pole                     |
 | `extrudeGeometry({ shape, depth, capped })`                                    | closed XY outline extruded along **Z**          | `shape` is `{ x, y }[]` (≥ 3); the solid spans `[-depth/2, depth/2]` |
-| `tubeGeometry({ path, radius, tubularSegments, radialSegments })`              | circle swept along a 3D polyline                | `path` is `{ x, y, z }[]`                                            |
+| `tubeGeometry({ path, radius, tubularSegments, radialSegments })`              | circle swept along a 3D path                    | `path` accepts polyline points or an arc-length sampler              |
 | `heightFieldGeometry({ columns, rows, width, depth, heights })`                | sampled Y height over XZ                        | `heights.length === rows * columns`; open grid, no seam              |
+
+A curved tube can share its centerline with a moving object. `tubularSegments`
+controls mesh resolution, while the distance table resolution controls traversal
+accuracy. The example sweeps a closed centripetal Catmull–Rom loop:
+
+```ts
+import { tubeGeometry } from "@fourjs/geometry";
+import { Vector3 } from "@fourjs/math";
+import { ArcLengthPath, CatmullRomTrajectory } from "@fourjs/motion";
+
+const loop = new CatmullRomTrajectory({
+  points: [
+    new Vector3(-2, 0, 0),
+    new Vector3(0, 1, 2),
+    new Vector3(2, 0, 1),
+    new Vector3(0, -1, -2),
+  ],
+  duration: 4,
+  closed: true,
+});
+const path = new ArcLengthPath([loop]);
+const tube = tubeGeometry({
+  path,
+  closed: true,
+  tubularSegments: 64,
+  radius: 0.1,
+});
+const halfway = path.sampleDistance(path.length / 2);
+```
 
 A first call that looks like a scene:
 

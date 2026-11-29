@@ -1,0 +1,117 @@
+import { Vector3 } from "@fourjs/math";
+import type { Trajectory } from "./trajectories.js";
+
+/**
+ * Traverses a sequence of native 3D trajectories by distance. Each section
+ * contributes its sampled chord length, independently of its authored duration.
+ * Give adjacent sections a common endpoint for a continuous path. At a joint
+ * the point and tangent belong to the preceding section.
+ *
+ * Construction samples each section at `divisions` equal time intervals.
+ * Increase this resolution for tight bends. Subsequent queries use binary
+ * search and evaluate the original trajectory at the estimated time.
+ */
+export class ArcLengthPath {
+  readonly #sections: readonly Trajectory[];
+  readonly #divisions: number;
+  readonly #velocity = new Vector3();
+  #lengths: Float64Array = new Float64Array(0);
+
+  constructor(sections: readonly Trajectory[], divisions = 200) {
+    if (sections.length === 0)
+      throw new RangeError("ArcLengthPath needs at least one trajectory.");
+    if (!Number.isSafeInteger(divisions) || divisions < 1)
+      throw new RangeError("divisions must be a positive integer.");
+    this.#sections = sections.slice();
+    this.#divisions = divisions;
+    this.updateArcLengths();
+  }
+
+  /** Approximate total distance in world units. */
+  get length(): number {
+    return this.#lengths[this.#lengths.length - 1];
+  }
+
+  /** Rebuilds the distance table after editing a trajectory's control data. */
+  updateArcLengths(): void {
+    const divisions = this.#divisions;
+    const lengths = new Float64Array(this.#sections.length * divisions + 1);
+    const point = new Vector3();
+    let total = 0;
+    let index = 1;
+    for (const section of this.#sections) {
+      if (!Number.isFinite(section.duration) || section.duration <= 0) {
+        throw new RangeError(
+          "ArcLengthPath sections need positive finite durations.",
+        );
+      }
+      let previous = section.samplePosition(0, point);
+      for (let i = 1; i <= divisions; i++) {
+        const { x, y, z } = previous;
+        previous = section.samplePosition(
+          (i / divisions) * section.duration,
+          point,
+        );
+        total += Math.hypot(previous.x - x, previous.y - y, previous.z - z);
+        if (!Number.isFinite(total))
+          throw new RangeError(
+            "ArcLengthPath needs finite positions and total length.",
+          );
+        lengths[index++] = total;
+      }
+    }
+    this.#lengths = lengths;
+  }
+
+  /** Returns a position at a fraction of total length, clamped to the endpoints. */
+  getPointAt(fraction: number, out?: Vector3): Vector3 {
+    return this.sampleDistance(
+      this.length * Math.max(0, Math.min(1, fraction)),
+      out,
+    );
+  }
+
+  /** Returns the unit tangent at a fraction of total length, or zero at a stationary point. */
+  getTangentAt(fraction: number, out?: Vector3): Vector3 {
+    const distance = this.length * Math.max(0, Math.min(1, fraction));
+    const v = this.#sample(distance, "sampleVelocity", this.#velocity);
+    const length = Math.hypot(v.x, v.y, v.z) || 1;
+    return (out ?? new Vector3()).set(v.x / length, v.y / length, v.z / length);
+  }
+
+  /** Returns a position at an absolute distance in world units; clamps outside the path. */
+  sampleDistance(distance: number, out?: Vector3): Vector3 {
+    return this.#sample(distance, "samplePosition", out);
+  }
+
+  /** Evaluates a trajectory at the time determined by the distance table. */
+  #sample(
+    distance: number,
+    method: "samplePosition" | "sampleVelocity",
+    out?: Vector3,
+  ): Vector3 {
+    const position = this.#locate(distance);
+    const index = Math.max(0, Math.ceil(position) - 1);
+    const section = this.#sections[index];
+    return section[method]((position - index) * section.duration, out);
+  }
+
+  /** Finds the section and local time fraction, encoded as index + fraction. */
+  #locate(distance: number): number {
+    if (Number.isNaN(distance))
+      throw new RangeError("ArcLengthPath distance must not be NaN.");
+    if (distance <= 0 || this.length === 0) return 0;
+    if (distance >= this.length) return this.#sections.length;
+    const lengths = this.#lengths;
+    let low = 1;
+    let high = lengths.length - 1;
+    while (low < high) {
+      const mid = Math.floor((low + high) / 2);
+      if (lengths[mid] < distance) low = mid + 1;
+      else high = mid;
+    }
+    const start = lengths[low - 1];
+    const fraction = (distance - start) / (lengths[low] - start);
+    return (low - 1 + fraction) / this.#divisions;
+  }
+}

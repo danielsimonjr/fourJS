@@ -3,6 +3,7 @@ import {
   type GlbCamera,
   type GlbMeshNode,
   type GlbSurface,
+  type GlbSkin,
 } from "@fourjs/geometry";
 import { StandardMaterial } from "@fourjs/materials";
 import { Mesh } from "@fourjs/render";
@@ -11,6 +12,7 @@ import {
   OrthographicCamera,
   PerspectiveCamera,
   type Node,
+  type Skeleton,
 } from "@fourjs/scene";
 
 /** Controls whether the geometry export also writes native untextured standard surfaces. */
@@ -110,17 +112,36 @@ export function exportMeshSceneGlb(
 ): ArrayBuffer {
   const surfaces = new Map<StandardMaterial, GlbSurface>();
   const ordered: Node[] = [root];
+  const indices = new Map<Node, number>([[root, 0]]);
+  const skins = new Map<Skeleton, GlbSkin>();
   const nodes: GlbMeshNode[] = [];
   for (let i = 0; i < ordered.length; i++) {
     const node = ordered[i];
-    const children: number[] = [];
     for (const child of node.children) {
-      children.push(ordered.length);
+      indices.set(child, ordered.length);
       ordered.push(child);
     }
+  }
+  for (const node of ordered) {
+    const children = node.children.map((child) => indices.get(child)!);
     node.transform.updateLocalMatrix();
-    if (node instanceof Mesh && node.skeleton)
-      throw new RangeError("Skinned mesh export requires a scene skeleton.");
+    let skin: GlbSkin | undefined;
+    if (node instanceof Mesh && node.skeleton) {
+      const rig = node.skeleton;
+      skin = skins.get(rig);
+      if (!skin) {
+        const joints = rig.bones.map((bone) => {
+          const index = indices.get(bone);
+          if (index === undefined)
+            throw new RangeError(
+              "A skeleton bone lies outside the exported subtree.",
+            );
+          return index;
+        });
+        skin = { joints, inverseBindMatrices: rig.inverseBindMatrices };
+        skins.set(rig, skin);
+      }
+    }
     let surface: GlbSurface | undefined;
     if (options.materials && node instanceof Mesh) {
       const material: unknown = node.material;
@@ -140,6 +161,7 @@ export function exportMeshSceneGlb(
           ? readCamera(node, root)
           : undefined,
       surface,
+      skin,
       name: node.name || undefined,
       geometry: node instanceof Mesh ? node.bindGeometry : undefined,
       weights:
