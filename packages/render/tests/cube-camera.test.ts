@@ -53,19 +53,22 @@ describe("CubeCamera", () => {
   it("keeps the published image intact on errors, parallel capture or disposal", async () => {
     const rig = new CubeCamera({ size: 1 }),
       root = new Group();
-    const deferred = Promise.withResolvers<ArrayBuffer>();
+    let finishReadback!: (bytes: ArrayBuffer) => void;
+    const readback = new Promise<ArrayBuffer>((resolve) => {
+      finishReadback = resolve;
+    });
     const pending = rig.update(
-      backend(() => deferred.promise),
+      backend(() => readback),
       root,
     );
     await expect(
       rig.update(
-        backend(() => deferred.promise),
+        backend(() => readback),
         root,
       ),
     ).rejects.toThrow(/progress/);
     rig.dispose();
-    deferred.resolve(new ArrayBuffer(24));
+    finishReadback(new ArrayBuffer(24));
     await expect(pending).rejects.toThrow(/disposed during/);
     await expect(rig.update(new NullRenderer(), root)).rejects.toThrow(
       /disposed/,
