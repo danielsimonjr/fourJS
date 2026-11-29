@@ -26,6 +26,7 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 - Added vector component access, interpolation, clamping, rounding, spherical and cylindrical conversions, matrix transforms, and array and buffer attribute transfers.
 - Added Box2 bounds and Line3 segment queries to the public math package.
+- Static meshes can share a local-space triangle hierarchy for nearest-hit input picking.
 - Added forward ray queries for spatial bounds, planes, triangles, points and segments. Transformed rays retain their direction scale, including in the input picker.
 
 ### 2026-11-29 — unlit mesh alpha blending
