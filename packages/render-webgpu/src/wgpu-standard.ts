@@ -309,6 +309,38 @@ export const MORPH_N_STANDARD_UNIFORM_WGSL =
 /** Byte offset of `morphWeights` in {@link MORPH_N_STANDARD_UNIFORM_WGSL}. */
 export const STANDARD_MORPH_WEIGHTS_OFFSET = 240;
 
+const ENVIRONMENT_WGSL = `
+@group(1) @binding(3) var environmentMap : texture_cube<f32>;
+@group(1) @binding(4) var environmentSampler : sampler;
+fn environmentLobe(n: vec3<f32>, v: vec3<f32>, diffuse: vec3<f32>, f0: vec3<f32>, alpha2: f32) -> vec3<f32> {
+  let r = reflect(-v,n);
+  let upN = select(vec3<f32>(1,0,0), vec3<f32>(0,0,1), abs(n.z)<0.99);
+  let upR = select(vec3<f32>(1,0,0), vec3<f32>(0,0,1), abs(r.z)<0.99);
+  let tN = normalize(cross(upN,n));
+  let tR = normalize(cross(upR,r));
+  let bN = cross(n,tN);
+  let bR = cross(r,tR);
+  var irradiance = vec3<f32>(0);
+  var radiance = vec3<f32>(0);
+  var weight = 0.0;
+  for (var i = 0; i < 32; i++) {
+    let u = (f32(i)+0.5)/32.0;
+    let phi = f32(i)*2.39996323;
+    let az = vec2<f32>(cos(phi),sin(phi));
+    let d = sqrt(u)*(tN*az.x + bN*az.y) + n*sqrt(1.0-u);
+    irradiance += textureSampleLevel(environmentMap,environmentSampler,d,0).rgb;
+    let hz = sqrt((1.0-u)/(1.0+(alpha2-1.0)*u));
+    let h = sqrt(max(0.0,1.0-hz*hz))*(tR*az.x+bR*az.y) + r*hz;
+    let l = reflect(-r,h);
+    let w = max(dot(r,l),0.0);
+    radiance += textureSampleLevel(environmentMap,environmentSampler,l,0).rgb*w;
+    weight += w;
+  }
+  let nv = clamp(dot(n,v),0.0,1.0);
+  let fresnel = f0 + (max(vec3<f32>(1.0-sqrt(sqrt(alpha2))),f0)-f0)*pow(1.0-nv,5.0);
+  return lights.counts.y*(irradiance*diffuse*(1.0-fresnel)/32.0 + radiance*fresnel/max(weight,1e-5));
+}`;
+
 /**
  * The standard WGSL module for one variant quadruple — the lit family's
  * (`normals`, `map`, WP-R1.7's `shadow`) plus §59's packed metallic-roughness
@@ -334,6 +366,7 @@ export function standardShaderSource(
   surface: SurfaceMaps = NO_SURFACE_MAPS,
   morph?: WgpuMorph,
   instanced = false,
+  environment = false,
 ): string {
   const detail = surface.normal || surface.occlusion || surface.emissive;
   const surfaceGroup = map
@@ -396,6 +429,8 @@ ${SHADOW_FACTOR_WGSL}`
 
 const DIELECTRIC_F0 : f32 = 0.04;
 const MIN_ROUGHNESS : f32 = 0.045;${surface.normal ? `\n\n${MAPPED_NORMAL_WGSL}` : ""}
+
+${environment ? ENVIRONMENT_WGSL : ""}
 
 fn directLobe(
   n : vec3<f32>,
@@ -486,7 +521,13 @@ ${
     shaded *= coatTransmission;
     var alpha = max(${metalRoughness ? "roughness" : "draw.surface.y"}, MIN_ROUGHNESS);
     alpha = alpha * alpha;
-    let alpha2 = alpha * alpha;
+    let alpha2 = alpha * alpha;${
+      environment
+        ? `
+    shaded += environmentLobe(n, v, diffuseColor, f0, alpha2)${surface.occlusion ? " * occlusion" : ""};`
+        : ""
+    }
+
 
     let l = -lights.lightDirection.xyz;
     let nDotL = dot(n, l);

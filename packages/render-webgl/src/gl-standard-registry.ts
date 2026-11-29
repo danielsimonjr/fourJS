@@ -27,6 +27,9 @@ import type { SceneLights } from "@fourjs/render";
 
 import type { WebglContext } from "./gl-program.js";
 
+/** Texture unit reserved for a standard material's environment cube. */
+export const ENVIRONMENT_TEXTURE_UNIT = 7;
+
 /**
  * The surface the renderer's draw loop needs from §59's program —
  * `StandardProgram`'s contract, structural so the renderer never names the
@@ -54,6 +57,8 @@ export interface StandardPipeline {
     clearcoat?: number,
     clearcoatRoughness?: number,
   ): void;
+  /** Selects the cube-map lighting strength for this view. */
+  setEnvironment(intensity: number): void;
   /** Uploads the scene ambient term (§68). */
   setAmbientLight(color: readonly [number, number, number]): void;
   /** Uploads the directional light (§68). */

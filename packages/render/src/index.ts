@@ -420,3 +420,8 @@ export type {
   VideoTextureSource,
 } from "./host-texture.js";
 export { getCubeBackground, setCubeBackground } from "./cube-background.js";
+export {
+  getEnvironmentLight,
+  setEnvironmentLight,
+  type EnvironmentLight,
+} from "./environment-light.js";
