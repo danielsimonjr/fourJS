@@ -12,6 +12,12 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 - Standard materials support independent offset, repeat and rotation for each of their five texture slots. glTF imports preserve `KHR_texture_transform` on the first UV set when multiple slots or materials share a texture.
 
+### 2026-11-29 — tiled camera views, projections and swept geometry
+
+- Perspective and orthographic cameras can render tiles of one full image. Picking and scene serialization preserve the tile, including its pixel offsets and dimensions.
+- Matrix4 can build off-center and reversed-depth projections and construct rotations from Euler angles and quaternions. MathUtils adds scalar interpolation, angle conversion and normalized attribute encoding.
+- Geometry now supports torus knots and partial-angle lathe sweeps.
+
 ### 2026-11-29 — point-list meshes
 
 - Added one-pixel point lists to native WebGL 2 and WebGPU meshes, batching, and ID picking. The glTF loader preserves POINTS primitives and their index order.

@@ -117,5 +117,11 @@ test.describe("§71 id-buffer picking on a real driver (RFC 0005)", () => {
     await expect(probe(ON_ASIDE)).resolves.toBe(ids.aside);
     // The empty corner reads the cleared texel: identity 0, "nothing there".
     await expect(probe(ON_NOTHING)).resolves.toBeNull();
+
+    const tile = await page.evaluate(() => window.fourPickRightTile?.());
+    expect(tile?.nodeId).toBe(ids.aside);
+    expect(tile?.tilePixel).toEqual(tile?.fullPixel);
+    // The aside material is blue. Two cleared pixels could also be identical.
+    expect(tile?.tilePixel[2]).toBeGreaterThan(100);
   });
 });
