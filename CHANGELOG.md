@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-11-29 — 3D LUT grading
+
+- WebGL and WebGPU color-grade render targets with loaded numeric or image LUTs, preserving alpha, color domains and HDR output.
+
 ### 2026-11-29 — BVH motion capture
 
 - Load BVH joint hierarchies, rest offsets and ordered motion channels into native skeletons and mixer-ready animation clips.

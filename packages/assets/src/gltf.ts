@@ -249,6 +249,8 @@ export interface GltfPrimitiveRecord {
   readonly uvs?: Float32Array;
   /** Secondary UV stream for mixed texture-coordinate bindings. */
   readonly uvs1?: Float32Array;
+  /** Tangent frame in the native bottom-origin UV convention. */
+  readonly tangents?: Float32Array;
   /** Optional straight RGBA colors, 4 floats per vertex (VEC3 gains alpha 1). */
   readonly colors?: Float32Array;
   /** Optional joint indices, 4 per vertex, validated against the skin. */
@@ -3738,6 +3740,7 @@ async function parseGltf(
 const KNOWN_ATTRIBUTES = new Set([
   "POSITION",
   "NORMAL",
+  "TANGENT",
   "TEXCOORD_0",
   "COLOR_0",
   "JOINTS_0",
@@ -4050,6 +4053,56 @@ function parsePrimitive(
           `${where}.attributes.NORMAL`,
         ));
 
+  const tangentIndex = attributeIndex("TANGENT");
+  let tangents: Float32Array | undefined;
+  if (tangentIndex !== null) {
+    if (!normals)
+      refuse(url, where + ".attributes.TANGENT", "Tangents require NORMAL.");
+    const accessor = context.accessors[tangentIndex];
+    if (
+      accessor.type !== "VEC4" ||
+      accessor.componentType !== 5126 ||
+      accessor.normalized
+    )
+      refuse(
+        url,
+        where + ".attributes.TANGENT",
+        "Tangents require a FLOAT VEC4 accessor.",
+      );
+    tangents =
+      compressed?.tangents?.slice() ??
+      readFloats(
+        context,
+        tangentIndex,
+        ["VEC4"],
+        "none",
+        where + ".attributes.TANGENT",
+      );
+    if (tangents.length !== vertexCount * 4)
+      refuse(
+        url,
+        where + ".attributes.TANGENT",
+        "Tangent stream length differs from the vertex count.",
+      );
+    for (let i = 0; i < tangents.length; i += 4) {
+      const hand = tangents[i + 3];
+      if (
+        !(
+          Math.abs(
+            Math.hypot(tangents[i], tangents[i + 1], tangents[i + 2]) - 1,
+          ) <= 0.0005
+        ) ||
+        (hand !== 1 && hand !== -1)
+      )
+        refuse(
+          url,
+          where + ".attributes.TANGENT",
+          "Tangents require unit XYZ and W of +1 or -1.",
+        );
+      tangents[i + 3] = -hand;
+    }
+  }
+
   function textureCoordinates(
     key: string,
     decoded: Float32Array | undefined,
@@ -4302,6 +4355,7 @@ function parsePrimitive(
     ...(normals === undefined ? {} : { normals }),
     ...(uvs === undefined ? {} : { uvs }),
     ...(uvs1 === undefined ? {} : { uvs1 }),
+    ...(tangents === undefined ? {} : { tangents }),
     ...(colors === undefined ? {} : { colors }),
     ...(joints === undefined ? {} : { joints }),
     ...(weights === undefined ? {} : { weights }),
