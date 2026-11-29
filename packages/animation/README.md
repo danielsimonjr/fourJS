@@ -23,3 +23,5 @@ Implements §14–§18 (§100, Part III) of [`docs/SPECIFICATION.md`](../../docs
 Unit tests are colocated in `tests/` per §92.
 
 Workspace name `@fourjs/animation`; publishes as `@danielsimonjr/fourjs-animation`.
+
+Use `makeAdditiveClip(source, referenceTime, referenceClip)` to apply authored motion over another pose in an additive layer. The reference defaults to the first instant of the source clip. Quaternion tracks compose local rotational differences.
