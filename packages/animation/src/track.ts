@@ -65,9 +65,9 @@
  * weighted sums of four values, not a two-point mix — so they read a value's
  * numeric components directly, chosen by {@link ValueAdapter.kind}. They are
  * available for `number`, `vector2`, `vector3`, `vector4`, and `color`, and are
- * rejected at construction for `quaternion` (cubic quaternion interpolation is
- * squad, which needs its own log/exp machinery and is out of Phase 4 scope),
- * `boolean`, and `discrete` (no meaningful arithmetic). A custom adapter
+ * rejected for `boolean` and `discrete`. Quaternion tracks support explicit
+ * Hermite tangents as defined by glTF: interpolate four signed components, then
+ * normalize the result. Automatic cubic tangents are unavailable for rotations. A custom adapter
  * inherits the rules of the `kind` it declares, so it must use a kind whose
  * runtime shape matches — `number` → a number, `vector3` → an object with
  * `x`/`y`/`z`, `color` → a 4-element array — or stay on `"step"`/`"linear"`.
@@ -87,7 +87,7 @@
  */
 
 import { FourError } from "@fourjs/core";
-import type { Vector2, Vector3, Vector4 } from "@fourjs/math";
+import type { Quaternion, Vector2, Vector3, Vector4 } from "@fourjs/math";
 
 import type { ColorRGBA, ValueAdapter, ValueKind } from "./values.js";
 
@@ -189,6 +189,23 @@ const vector4Layout: ComponentLayout = {
       from[offset + 2],
       from[offset + 3],
     );
+  },
+};
+
+/** glTF Hermite rotations preserve the signs of authored keys and tangents. */
+const quaternionHermiteLayout: ComponentLayout = {
+  size: 4,
+  read: vector4Layout.read,
+  write(from, offset, out): Quaternion {
+    const x = from[offset];
+    const y = from[offset + 1];
+    const z = from[offset + 2];
+    const w = from[offset + 3];
+    const length = Math.hypot(x, y, z, w);
+    const q = out as Quaternion;
+    return length === 0
+      ? q.set(0, 0, 0, 1)
+      : q.set(x / length, y / length, z / length, w / length);
   },
 };
 
@@ -416,10 +433,15 @@ export class AnimationTrack<T> implements AnimationTrackLike {
 
     const needsComponents =
       interpolation === "cubic" || interpolation === "hermite";
-    const layout = needsComponents ? layoutFor(adapter.kind) : undefined;
+    const layout =
+      interpolation === "hermite" && adapter.kind === "quaternion"
+        ? quaternionHermiteLayout
+        : needsComponents
+          ? layoutFor(adapter.kind)
+          : undefined;
     if (needsComponents && layout === undefined) {
       invalidTrack(
-        `Animation track "${path}" cannot use "${interpolation}" interpolation with a "${adapter.kind}" value: only number, vector2/3/4, and color values have the component arithmetic a cubic needs. Use "step" or "linear".`,
+        `Animation track "${path}" cannot use "${interpolation}" interpolation with a "${adapter.kind}" value: this value kind does not support that interpolation mode. Use "step" or "linear".`,
         { path, interpolation, kind: adapter.kind },
       );
     }
@@ -550,11 +572,17 @@ export class AnimationTrack<T> implements AnimationTrackLike {
     const values = this.values;
     const lastIndex = times.length - 1;
 
-    if (lastIndex === 0 || timeSeconds <= times[0]) {
-      return this.adapter.copy(values[0], out);
-    }
-    if (timeSeconds >= times[lastIndex]) {
-      return this.adapter.copy(values[lastIndex], out);
+    if (
+      lastIndex === 0 ||
+      timeSeconds <= times[0] ||
+      timeSeconds >= times[lastIndex]
+    ) {
+      const key = timeSeconds <= times[0] ? values[0] : values[lastIndex];
+      if (this.#layout === quaternionHermiteLayout) {
+        this.#layout.read(key, this.#scratch, 0);
+        return this.#layout.write(this.#scratch, 0, out) as T;
+      }
+      return this.adapter.copy(key, out);
     }
 
     const index = this.#spanIndex(timeSeconds);
