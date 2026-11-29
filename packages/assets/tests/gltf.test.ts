@@ -4121,6 +4121,12 @@ describe.each([
       ],
       materials: [
         {
+          extensions: {
+            KHR_materials_specular: {
+              specularTexture: { index: 0 },
+              specularColorTexture: { index: 0 },
+            },
+          },
           pbrMetallicRoughness: {
             baseColorTexture: { index: 0 },
             metallicRoughnessTexture: { index: 0 },
@@ -4148,7 +4154,9 @@ describe.each([
       m.normalTexture,
       m.occlusionTexture,
       m.emissiveTexture,
-    ]).toEqual([0, 0, 0, 0, 0]);
+      m.specularTexture,
+      m.specularColorTexture,
+    ]).toEqual([0, 0, 0, 0, 0, 0, 0]);
     expect(a.textures[0]?.width).toBe(8);
     await expect(
       load(document(true, false), {
@@ -4172,7 +4180,7 @@ describe.each([
     expect(a.textures[0]?.width).toBe(1);
     expect(
       (await load(document(false, false))).materials[0].ignoredTextures,
-    ).toHaveLength(5);
+    ).toHaveLength(7);
     fallback.textures[0].extensions[extension].source = 5;
     await expect(load(fallback)).rejects.toThrow();
   });
