@@ -79,6 +79,7 @@ export interface WgpuPipelineRequest {
   readonly occlusionMap: boolean;
   readonly emissiveMap: boolean;
   readonly uvTransform?: boolean;
+  readonly secondaryUv?: boolean;
   readonly environment?: boolean;
 }
 
@@ -114,6 +115,7 @@ export class WgpuPipelineMemo {
   #occlusionMap = false;
   #emissiveMap = false;
   #uvTransform = false;
+  #secondaryUv = false;
   #environment = false;
 
   #hasStencil = false;
@@ -178,6 +180,7 @@ export class WgpuPipelineMemo {
       this.#normalMap === request.normalMap &&
       this.#occlusionMap === request.occlusionMap &&
       this.#emissiveMap === request.emissiveMap &&
+      this.#secondaryUv === (request.secondaryUv === true) &&
       this.#uvTransform === (request.uvTransform === true) &&
       this.#environment === (request.environment === true) &&
       this.#hasStencil === hasStencil &&
@@ -217,6 +220,7 @@ export class WgpuPipelineMemo {
       ...(request.normalMap ? { normalMap: true } : {}),
       ...(request.occlusionMap ? { occlusionMap: true } : {}),
       ...(request.emissiveMap ? { emissiveMap: true } : {}),
+      ...(request.secondaryUv ? { secondaryUv: true } : {}),
       ...(request.uvTransform ? { uvTransform: true } : {}),
       ...(request.environment ? { environment: true } : {}),
     };
@@ -244,6 +248,7 @@ export class WgpuPipelineMemo {
     this.#occlusionMap = request.occlusionMap;
     this.#emissiveMap = request.emissiveMap;
     this.#uvTransform = request.uvTransform === true;
+    this.#secondaryUv = request.secondaryUv === true;
     this.#environment = request.environment === true;
     this.#hasStencil = hasStencil;
     this.#stencilFunc = stencilFunc;
@@ -284,6 +289,7 @@ export interface MutableWgpuPipelineRequest {
   occlusionMap: boolean;
   emissiveMap: boolean;
   uvTransform: boolean;
+  secondaryUv: boolean;
   environment: boolean;
 }
 
@@ -311,6 +317,7 @@ export function createPipelineRequest(): MutableWgpuPipelineRequest {
     occlusionMap: false,
     emissiveMap: false,
     uvTransform: false,
+    secondaryUv: false,
     environment: false,
   };
 }

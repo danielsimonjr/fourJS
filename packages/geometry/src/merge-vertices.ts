@@ -23,6 +23,7 @@ export function mergeVertices(
   }
   add(source.normals, 3);
   add(source.uvs, 2);
+  add(source.uvs1, 2);
   add(source.colors, 4);
   add(source.joints, 4);
   add(source.weights, 4);

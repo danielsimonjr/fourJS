@@ -114,6 +114,7 @@ class TestGeometry {
   weights: Float32Array | undefined;
 
   uvs: Float32Array | undefined;
+  uvs1?: Float32Array;
 
   colors: Float32Array | undefined;
 
@@ -3180,6 +3181,8 @@ describe("WebgpuRenderer shadows (§69, WP-R1.7)", () => {
     material.textureTransformRows[2] = 0.25;
     material.map = new TestTexture();
     const geometry = texturedTriangle(new Float32Array(12).fill(1));
+    geometry.uvs1 = new Float32Array(6);
+    material.textureTransformRows[3] = 1;
     const mesh = new Renderable(geometry.asGeometry, material.asMaterial);
     root.add(mesh);
     const view = createView();
@@ -4880,6 +4883,27 @@ describe("WebgpuRenderer standard surface maps (WP-W4.2)", () => {
         label.includes("uv-transform"),
       ),
     ).toHaveLength(1);
+  });
+
+  it("builds the mixed-coordinate variant for all five slot selectors and restores primary-only draws", () => {
+    const geometry = uvTriangle();
+    geometry.uvs1 = new Float32Array(6);
+    const material = new TestStandardMaterial();
+    material.map = new TestTexture();
+    material.textureTransformRows = new Float32Array(40);
+    for (const index of [3, 11, 19, 27, 35]) {
+      material.textureTransformRows.fill(0);
+      material.textureTransformRows[index] = 1;
+      draw(material, geometry);
+    }
+    expect(
+      moduleLabels(harness.gpu).some((label) => label.includes("|uv1")),
+    ).toBe(true);
+    material.textureTransformRows.fill(0);
+    draw(material, geometry);
+    geometry.uvs1 = undefined;
+    geometry.version++;
+    draw(material, geometry);
   });
 
   it("binds the five-entry surface group at group 2 for a normal map", () => {
