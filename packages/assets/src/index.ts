@@ -275,3 +275,10 @@ export {
   type BvhChannel,
   type BvhJoint,
 } from "./bvh.js";
+
+export {
+  createNrrdLoader,
+  sliceNrrd,
+  nrrdWorldPoint,
+  type NrrdVolume,
+} from "./nrrd.js";

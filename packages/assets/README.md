@@ -205,3 +205,5 @@ edges are unsupported.
 ## KTX 1.1 textures
 
 `createKtx1TextureLoader({ face, level })` decodes 2D and cubemap surfaces stored as RGB/BGR, RGBA/BGRA or BC1/2/3 or ETC1 blocks. It reads both byte orders and normalizes explicit `KTXOrientation` metadata. Without orientation metadata it preserves the stored row order. Select the sampling color space with the native texture loader's `colorSpace` option.
+
+Load an attached 3D NRRD scalar volume with `createNrrdLoader()`. Raw, hexadecimal, text and gzip payloads retain their signed, unsigned or floating-point scalar type. `sliceNrrd(volume, axis, index)` copies a 2D plane in file-axis order. `nrrdWorldPoint(volume, x, y, z)` maps voxel coordinates into the file's physical space using the recorded origin and direction vectors.
