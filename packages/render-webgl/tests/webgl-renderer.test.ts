@@ -46,6 +46,8 @@ import {
   PARTICLE_SOFTNESS_OFFSET,
   PARTICLE_WIDE_INSTANCE_FLOATS,
   TRAIL_VERTEX_FLOATS,
+  Texture,
+  setCubeBackground,
   RenderTarget,
   Renderable,
   Sprite,
@@ -1165,6 +1167,7 @@ class TestSpriteMaterial {
 
 /** A `Camera` reduced to what the backend reads and calls (§47). */
 class TestCamera {
+  readonly inverseProjectionMatrix = new Matrix4();
   readonly projectionMatrix = new Matrix4();
 
   readonly viewMatrix = new Matrix4();
@@ -15401,3 +15404,66 @@ function lightProgramUniforms(gl: FakeGl): Map<string, object> {
   }
   throw new Error("the light-reading node program never resolved its uniforms");
 }
+
+describe("cube background rendering", () => {
+  it("draws and counts one background per viewport while reusing the program and texture", async () => {
+    const { renderer, camera, gl } = await initialized(),
+      root = createRoot(),
+      view = createView(camera);
+    const texture = new Texture({
+      width: 1,
+      height: 1,
+      dimension: "cube",
+      data: new Uint8Array(24),
+    });
+    const statistics = createRenderStatistics();
+    setCubeBackground(root, texture);
+    const before = gl.callsOf("createProgram").length;
+    renderer.render(root, [view]);
+    renderer.statistics = statistics;
+    renderer.render(root, [view, view]);
+    expect(gl.callsOf("createProgram")).toHaveLength(before + 1);
+    expect(statistics.drawCalls).toBe(2);
+    expect(gl.callsOf("drawArrays")).toHaveLength(3);
+    setCubeBackground(root, null);
+    renderer.render(root, [view]);
+    expect(gl.callsOf("drawArrays")).toHaveLength(3);
+    renderer.dispose();
+    texture.dispose();
+  });
+  it("skips an unavailable texture and latches a failed shader on its context", async () => {
+    const texture = new Texture({ width: 1, height: 1, dimension: "cube" });
+    for (const mode of ["allocation", "compile"] as const) {
+      const { renderer, camera, gl } = await initialized({
+        allocateTextures: mode !== "allocation",
+      });
+      const root = createRoot();
+      setCubeBackground(root, texture);
+      if (mode === "compile")
+        vi.spyOn(gl, "getUniformLocation").mockReturnValue(null);
+      const before = gl.callsOf("createProgram").length;
+      renderer.render(root, [createView(camera), createView(camera)]);
+      expect(gl.callsOf("createProgram")).toHaveLength(before + 1);
+      expect(gl.callsOf("drawArrays")).toHaveLength(0);
+      renderer.dispose();
+    }
+    texture.dispose();
+  });
+});
+
+it("keeps batched foreground sprites textured when two views share the background sampler unit", async () => {
+  const { renderer, gl, camera } = await initialized();
+  renderer.batching = createGlBatching();
+  const root = createRoot(),
+    spriteAtlas = new TestSpriteMaterial(new TestTexture());
+  root.add(sprite(spriteAtlas), sprite(spriteAtlas));
+  const background = new Texture({ width: 1, height: 1, dimension: "cube" });
+  setCubeBackground(root, background);
+  gl.reset();
+  renderer.render(root, [createView(camera), createView(camera)]);
+  expect(gl.countOf("drawArrays")).toBe(2);
+  expect(gl.countOf("drawElements")).toBe(2);
+  expect(uploadsAt(gl, unlitUniforms(gl).get("useMap"))[0]).toBe(1);
+  renderer.dispose();
+  background.dispose();
+});
