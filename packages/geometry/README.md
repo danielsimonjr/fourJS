@@ -63,6 +63,8 @@ Pass `{ lights: true }` to export directional, point and spot lights through `KH
 
 GLB hierarchy export supports skinned mesh nodes. Each skin retains joint order, inverse bind matrices and the mesh's bind-pose joint and weight streams. Multiple mesh nodes may share one palette.
 
+`roundedBoxGeometry({ width, height, depth, radius, segments })` builds an indexed box with smooth cylindrical edges and spherical corners. Dimensions include the rounded surface. Each face has its own UV chart.
+
 `computeTangents(geometry)` produces a packed four-component tangent stream
 from triangle positions, normals, and UVs. The fourth component gives the
 bitangent sign for mirrored charts. Indexed meshes share tangent contributions

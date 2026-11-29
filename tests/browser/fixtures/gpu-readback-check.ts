@@ -33,6 +33,42 @@ export function registerGpuReadbackTest(): void {
     });
   });
 
+  test("FXAA smooths a diagonal edge while preserving flat RGB and center alpha", async ({
+    page,
+  }, info) => {
+    const backend = info.project.name === "webgpu" ? "webgpu" : "webgl";
+    const result = await page.evaluate(
+      (b) => window.fourFxaaProbe!(b as "webgl" | "webgpu"),
+      backend,
+    );
+    expect(result.intermediate).toBeGreaterThan(15);
+    expect(result.flatChanges).toBe(0);
+    expect(result.alphaChanges).toBe(0);
+    expect(result.reset).toBe(true);
+  });
+
+  test("dielectric specular tint and strength respond to direct light and independently transformed RGB/alpha maps", async ({
+    page,
+  }, info) => {
+    const backend = info.project.name === "webgpu" ? "webgpu" : "webgl";
+    const r = await page.evaluate(
+      (b) => window.fourSpecularProbe!(b as "webgl" | "webgpu"),
+      backend,
+    );
+    expect(r.direct[0]).toBeGreaterThan(10);
+    const near = (actual: number[], expected: number[]) => {
+      for (let i = 0; i < 3; i++)
+        expect(Math.abs(actual[i] - expected[i])).toBeLessThanOrEqual(2);
+    };
+    near(r.directTint, [r.direct[0] / 2, 0, r.direct[0] / 8]);
+    near(r.environment, [32, 0, 8]);
+    near(r.mapped, [0, 7, 32]);
+    near(r.brightTint, [0, 55, 128]);
+    near(r.disabled, [0, 0, 0]);
+    near(r.metal, [128, 64, 255]);
+    near(r.grazing, [113, 113, 113]);
+    near(r.grazingDisabled, [0, 0, 0]);
+  });
   test("clearcoat adds a roughness-dependent highlight to a black substrate", async ({
     page,
   }, info) => {
