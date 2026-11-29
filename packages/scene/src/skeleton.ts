@@ -429,8 +429,9 @@ export const MORPH_WEIGHTS_SERIALIZER: MorphWeightsSerializerShape<MorphWeights>
       return { weights: Array.from(component.weights) };
     },
     /**
-     * Builds a {@link MorphWeights} from a JSON record. Throws when the weight
-     * list is empty or holds a value that is not a finite number.
+     * Builds a {@link MorphWeights} from a JSON record. A missing, empty or
+     * malformed weight list gives one zero weight. The constructor refuses a
+     * weight that is not finite (§85).
      */
     deserialize(data: JsonValue): MorphWeights {
       const record =
