@@ -8571,6 +8571,7 @@ describe("StandardProgram — compilation and linking (§59, §61, §89)", () =>
       "unlitMode",
       "alphaMaskEnabled",
       "useVertexColors",
+      "clearcoatFactors",
     ]);
     expect(program.disposed).toBe(false);
   });
@@ -8690,6 +8691,20 @@ describe("StandardProgram — compilation and linking (§59, §61, §89)", () =>
     // Scratch is copied at upload time, as everywhere in this backend.
     emissive[0] = 0;
     expect(uploadsAt(gl, uniforms.get("emissive"))).toEqual([[4, 2, 1]]);
+  });
+
+  it("restores clearcoat when switching surfaces and skips repeated uploads", () => {
+    const gl = createFakeGl(),
+      program = StandardProgram.create(gl);
+    program.setSurface(0, 1, [0, 0, 0], 0.04, 0.75, 0.5);
+    program.setSurface(0, 1, [0, 0, 0], 0.04, 0.75, 0.5);
+    program.setSurface(0, 1, [0, 0, 0]);
+    expect(uploadsAt(gl, standardUniforms(gl).get("clearcoatFactors"))).toEqual(
+      [
+        [0.75, 0.5, 0],
+        [0, 0, 0],
+      ],
+    );
   });
 
   it("restores the default dielectric when switching surface materials", () => {

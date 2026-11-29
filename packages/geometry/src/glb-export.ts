@@ -48,6 +48,8 @@ export interface GlbSurface {
   readonly roughness: number;
   readonly emissive: readonly [number, number, number];
   readonly ior: number;
+  readonly clearcoat?: number;
+  readonly clearcoatRoughness?: number;
   readonly transparent: boolean;
   readonly alphaCutoff?: number | null;
   /** Omit COLOR_0 on primitives where the native surface disables vertex colours. Defaults to preserving the stream. */
@@ -487,13 +489,18 @@ export function exportMeshHierarchyGlb(
           baseColorFactor: s.color,
           baseColorTexture: textureInfo(s.textures?.baseColorTexture),
         },
-        alphaMode:
-          cutoff !== null ? "MASK" : s.transparent ? "BLEND" : "OPAQUE",
-        alphaCutoff: cutoff ?? undefined,
+        ...coverage,
       };
     }
+    const clearcoatFactor = s.clearcoat ?? 0;
+    const clearcoatRoughnessFactor = s.clearcoatRoughness ?? 0;
     if (
-      ![s.metalness, s.roughness].every((n) => n >= 0 && n <= 1) ||
+      ![
+        s.metalness,
+        s.roughness,
+        clearcoatFactor,
+        clearcoatRoughnessFactor,
+      ].every((n) => n >= 0 && n <= 1) ||
       s.emissive.some((n) => !Number.isFinite(n) || n < 0) ||
       !Number.isFinite(s.ior) ||
       (s.ior !== 0 && s.ior < 1)
@@ -506,6 +513,11 @@ export function exportMeshHierarchyGlb(
         emissiveStrength: strength,
       };
     if (s.ior !== 1.5) extensions["KHR_materials_ior"] = { ior: s.ior };
+    if (clearcoatFactor || clearcoatRoughnessFactor)
+      extensions["KHR_materials_clearcoat"] = {
+        clearcoatFactor,
+        clearcoatRoughnessFactor,
+      };
     for (const key of Object.keys(extensions)) extensionsUsed.add(key);
     return {
       pbrMetallicRoughness: {

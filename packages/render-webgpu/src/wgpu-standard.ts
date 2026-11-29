@@ -54,7 +54,9 @@
  *    144  normalMatrix    as DrawUniforms             (3 columns × vec4 stride)
  *    192  emissive        rgb (§59);                   w dielectric reflectance minus 0.04
  *    208  surface         x metalness, y roughness;    z normalScale - 1, w occlusionStrength - 1
- *    224  = STANDARD_UNIFORM_BYTES
+ *    224  clearcoat strength and roughness (vec4 padded)
+ *    240  optional 2–4-target morph weights
+ *    256  = STANDARD_UNIFORM_BYTES
  * ```
  *
  * 16-byte slots for `wgpu-lights.ts`'s alignment reason: every byte named,
@@ -232,7 +234,10 @@ export const STANDARD_SURFACE_OFFSET = 208;
  * Size of the `StandardUniforms` block in bytes — the binding size, not the
  * 256-byte stride (`SPRITE_UNIFORM_BYTES`' distinction, restated).
  */
-export const STANDARD_UNIFORM_BYTES = 224;
+export const STANDARD_UNIFORM_BYTES = 256;
+
+/** Byte offset of clearcoat strength and roughness in the physical material block. */
+export const STANDARD_COAT_OFFSET = 224;
 
 /** Two aligned draw blocks: the second holds five pairs of vec4 affine rows. */
 export const STANDARD_UV_UNIFORM_BYTES = 512;
@@ -283,6 +288,7 @@ export const STANDARD_UNIFORM_WGSL = `struct StandardUniforms {
   normalColumn2 : vec4<f32>,
   emissive : vec4<f32>,
   surface : vec4<f32>,
+  coat : vec4<f32>,
 };
 
 @group(0) @binding(0) var<uniform> draw : StandardUniforms;`;
@@ -302,7 +308,7 @@ export const MORPH_N_STANDARD_UNIFORM_WGSL =
   );
 
 /** Byte offset of `morphWeights` in {@link MORPH_N_STANDARD_UNIFORM_WGSL}. */
-export const STANDARD_MORPH_WEIGHTS_OFFSET = 224;
+export const STANDARD_MORPH_WEIGHTS_OFFSET = 240;
 
 const ENVIRONMENT_WGSL = `
 @group(1) @binding(3) var environmentMap : texture_cube<f32>;
@@ -458,6 +464,15 @@ fn directLobe(
   return diffuseColor + specular;
 }
 
+fn layeredLobe(n:vec3<f32>, v:vec3<f32>, l:vec3<f32>, nDotL:f32, diffuseColor:vec3<f32>, f0:vec3<f32>, alpha2:f32) -> vec3<f32> {
+  let base = directLobe(n,v,l,nDotL,diffuseColor,f0,alpha2);
+  if(draw.coat.x==0.0) { return base; }
+  let fresnel = 0.04 + 0.96 * pow(1.0 - clamp(dot(n,v),0.0,1.0),5.0);
+  let r=max(draw.coat.y,MIN_ROUGHNESS);
+  return base*(1.0-draw.coat.x*fresnel) + draw.coat.x*
+    directLobe(n,v,l,nDotL,vec3<f32>(0.0),vec3<f32>(0.04),r*r*r*r);
+}
+
 @fragment
 fn ${FRAGMENT_ENTRY_POINT}(input : VertexOutput) -> @location(0) vec4<f32> {
 ${
@@ -504,17 +519,26 @@ ${
   let occlusion = mix(1.0, textureSample(occlusionTexture, surfaceSampler, ${uv(4)}).r, 1.0 + draw.surface.w);`
       : ""
   }
+  var coatTransmission = 1.0;
   var shaded = (lights.ambientColor.xyz + hemisphereAmbient(normalLength, nHemi)) * diffuseColor${surface.occlusion ? " * occlusion" : ""};
   if (normalLength > 0.0) {
     let n = ${surface.normal ? "nHemi" : "input.normal / normalLength"};
     let v = normalize(lights.cameraPosition.xyz - input.worldPosition);
 
+    coatTransmission = 1.0 - draw.coat.x * (0.04 + 0.96 * pow(1.0-clamp(dot(n,v),0.0,1.0),5.0));
+    shaded *= coatTransmission;
     var alpha = max(${metalRoughness ? "roughness" : "draw.surface.y"}, MIN_ROUGHNESS);
     alpha = alpha * alpha;
     let alpha2 = alpha * alpha;${
       environment
         ? `
-    shaded += environmentLobe(n, v, diffuseColor, f0, alpha2)${surface.occlusion ? " * occlusion" : ""};`
+    var indirect = environmentLobe(n, v, diffuseColor, f0, alpha2) * coatTransmission;
+    if (draw.coat.x > 0.0) {
+      var coatAlpha = max(draw.coat.y,MIN_ROUGHNESS);
+      coatAlpha *= coatAlpha;
+      indirect += draw.coat.x * environmentLobe(n,v,vec3<f32>(0),vec3<f32>(0.04),coatAlpha*coatAlpha);
+    }
+    shaded += indirect${surface.occlusion ? " * occlusion" : ""};`
         : ""
     }
 
@@ -524,11 +548,11 @@ ${
     if (nDotL > 0.0) {
       ${
         shadow
-          ? `var direct = directLobe(n, v, l, nDotL, diffuseColor, f0, alpha2)
+          ? `var direct = layeredLobe(n, v, l, nDotL, diffuseColor, f0, alpha2)
         * lights.lightColor.xyz * nDotL;
       direct = direct * shadowFactor(input.worldPosition, n);
       shaded = shaded + direct;`
-          : `shaded = shaded + directLobe(n, v, l, nDotL, diffuseColor, f0, alpha2)
+          : `shaded = shaded + layeredLobe(n, v, l, nDotL, diffuseColor, f0, alpha2)
         * lights.lightColor.xyz * nDotL;`
       }
     }
@@ -539,7 +563,7 @@ ${
       let pnDotL = dot(n, punctual.direction);
       if (pnDotL > 0.0) {
         shaded = shaded
-          + directLobe(n, v, punctual.direction, pnDotL, diffuseColor, f0, alpha2)
+          + layeredLobe(n, v, punctual.direction, pnDotL, diffuseColor, f0, alpha2)
           * punctual.irradiance * pnDotL${
             shadow
               ? `
@@ -550,7 +574,7 @@ ${
     }
   }
 
-  result = vec4<f32>(shaded + ${
+  result = vec4<f32>(shaded + coatTransmission * ${
     surface.emissive
       ? `draw.emissive.xyz * textureSample(emissiveTexture, surfaceSampler, ${uv(2)}).rgb`
       : "draw.emissive.xyz"

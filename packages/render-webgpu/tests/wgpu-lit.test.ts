@@ -373,7 +373,7 @@ describe("the shaded WGSL builders", () => {
     expect(NORMAL_MATRIX_WGSL).toContain(
       "fn normalMatrix(model : mat4x4<f32>)",
     );
-    expect(STANDARD_UNIFORM_BYTES).toBe(224);
+    expect(STANDARD_UNIFORM_BYTES).toBe(256);
     expect(STANDARD_NORMAL_OFFSET).toBe(144);
     expect(STANDARD_EMISSIVE_OFFSET).toBe(192);
     expect(STANDARD_SURFACE_OFFSET).toBe(208);

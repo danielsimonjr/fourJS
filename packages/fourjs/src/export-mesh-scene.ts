@@ -134,6 +134,8 @@ function readSurface(
     roughness: standard?.roughness ?? 1,
     emissive: standard?.emissive ?? [0, 0, 0],
     ior: standard?.ior ?? 1.5,
+    clearcoat: standard?.clearcoat,
+    clearcoatRoughness: standard?.clearcoatRoughness,
     transparent: material.transparent,
     alphaCutoff: standard?.alphaCutoff,
     vertexColors: material.vertexColors,

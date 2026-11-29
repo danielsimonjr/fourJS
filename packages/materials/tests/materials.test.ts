@@ -955,3 +955,18 @@ it("derives normal-incidence reflectance from a validated dielectric IOR", () =>
   expect(material.ior).toBe(2);
   expect(() => new StandardMaterial({ ior: 0.5 })).toThrow(RangeError);
 });
+
+it("validates dielectric clearcoat and dirties modified surfaces", () => {
+  const material = new StandardMaterial();
+  expect([material.clearcoat, material.clearcoatRoughness]).toEqual([0, 0]);
+  material.clearcoat = 0.8;
+  material.clearcoatRoughness = 0.2;
+  expect(material.version).toBe(2);
+  expect(() => {
+    material.clearcoat = 2;
+  }).toThrow(RangeError);
+  expect(() => {
+    material.clearcoatRoughness = NaN;
+  }).toThrow(RangeError);
+  expect([material.clearcoat, material.clearcoatRoughness]).toEqual([0.8, 0.2]);
+});
