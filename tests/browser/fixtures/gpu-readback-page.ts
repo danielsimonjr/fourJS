@@ -1,4 +1,5 @@
 import { probeWideLines } from "./wide-line-page.js";
+import { probeDepthOfField } from "./depth-of-field-page.js";
 import { probeFxaa } from "./fxaa-page.js";
 import { probeSpecular } from "./specular-page.js";
 import { probeTransmission } from "./transmission-page.js";
@@ -48,6 +49,7 @@ declare global {
     fourHdrOutputProbe?: typeof probeHdrOutput;
     fourReflectionCameraProbe?: typeof probeReflectionCamera;
     fourColorLutProbe?: typeof probeColorLut;
+    fourDepthOfFieldProbe?: typeof probeDepthOfField;
     fourBloomProbe?: typeof probeBloom;
     fourPointListProbe?: typeof probePointLists;
     fourUnlitBlendProbe?: typeof probeUnlitBlend;
@@ -68,6 +70,7 @@ window.fourWideLinesProbe = probeWideLines;
 window.fourHdrOutputProbe = probeHdrOutput;
 window.fourReflectionCameraProbe = probeReflectionCamera;
 window.fourColorLutProbe = probeColorLut;
+window.fourDepthOfFieldProbe = probeDepthOfField;
 window.fourBloomProbe = probeBloom;
 window.fourPointListProbe = probePointLists;
 window.fourReadbackProbe = async (backend) => {
