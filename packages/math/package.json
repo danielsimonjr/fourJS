@@ -16,5 +16,9 @@
   "scripts": {
     "build": "node ../../node_modules/typescript/bin/tsc -b tsconfig.build.json",
     "test": "vitest run --passWithNoTests"
+  },
+  "devDependencies": {
+    "@types/three": "0.187.0",
+    "three": "0.187.0"
   }
 }

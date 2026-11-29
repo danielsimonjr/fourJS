@@ -4,6 +4,10 @@ Task tracker for four.js. Keep entries short and actionable; move finished items
 (newest first) with the date. Larger context and decisions belong in `MEMORY.md`; released
 changes in `CHANGELOG.md`.
 
+## Three.js parity
+
+- Vector scalar multiplication and division, plus Vector2/Vector3 scaled addition and squared distance, have differential tests against three@0.187.0. Other math, rendering, asset and add-on APIs remain open.
+
 ## 2026-09-12 — §96 image decoder memory
 
 - Implemented `createBoundedPngDecoder`: a pinned PNG Wasm heap capped before

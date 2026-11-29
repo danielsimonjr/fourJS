@@ -99,6 +99,16 @@ export class Vector4 {
     return this;
   }
 
+  /** Multiplies every component by a scalar. */
+  multiplyScalar(s: number): this {
+    return this.scale(s);
+  }
+
+  /** Divides every component by a scalar. */
+  divideScalar(s: number): this {
+    return this.scale(1 / s);
+  }
+
   /** Dot product with `v`, including `w`. Does not mutate. */
   dot(v: Vector4): number {
     return this.x * v.x + this.y * v.y + this.z * v.z + this.w * v.w;
