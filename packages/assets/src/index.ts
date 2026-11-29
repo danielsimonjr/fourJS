@@ -83,6 +83,7 @@ export type {
   TexelProbeLike,
   TextureColorSpace,
   TextureFilterMode,
+  TextureMinFilterMode,
   TextureLoaderOptions,
   TextureWrapMode,
 } from "./texture.js";
@@ -223,6 +224,13 @@ export {
   type LinearCubeSource,
   type LinearPanorama,
 } from "./equirectangular.js";
+export {
+  createCubeLutLoader,
+  create3dlLutLoader,
+  sampleCubeLut,
+  cubeLutTextureSource,
+  type CubeLut,
+} from "./cube-lut.js";
 export {
   createMddLoader,
   type MddAsset,

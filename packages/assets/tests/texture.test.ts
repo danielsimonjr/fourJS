@@ -1,3 +1,10 @@
+import { createImageLutLoader } from "../src/image-lut.js";
+import {
+  createCubeLutLoader,
+  create3dlLutLoader,
+  sampleCubeLut,
+  cubeLutTextureSource,
+} from "../src/cube-lut.js";
 import { isFourError } from "@fourjs/core";
 import { describe, expect, it, vi } from "vitest";
 
@@ -9,7 +16,6 @@ import {
   DEFAULT_MAXIMUM_EXPANSION_RATIO,
   TextureAsset,
   createTextureLoader,
-  createImageLutLoader,
   createTgaTextureLoader,
   type DecodedTexels,
   type FetchResponse,
@@ -496,6 +502,86 @@ describe("TGA textures", () => {
       tga(2, 24, 0, 300, 300, []),
     ])
       await expect(load(bytes, 1024)).rejects.toThrow();
+  });
+});
+
+describe("3D .cube color-grading tables", () => {
+  const rows = Array.from({ length: 8 }, (_, i) =>
+    [2 * (i & 1), (i >> 1) & 1, -((i >> 2) & 1)].join(" "),
+  ).join("\n");
+  const load = (text: string) =>
+    createCubeLutLoader().load(new Response(text), "grade.cube");
+  it("keeps authored domain and float range, with red varying fastest", async () => {
+    const lut = await load(
+      '# file\r\nTITLE "A # B" # title\nDOMAIN_MIN -1 0 1\nDOMAIN_MAX 1 2 5\nLUT_3D_SIZE 2\n' +
+        rows,
+    );
+    expect(lut.title).toBe("A # B");
+    const out = new Float32Array(3);
+    expect(sampleCubeLut(lut, [0, 0.5, 4], out)).toBe(out);
+    expect([...out]).toEqual([1, 0.25, -0.75]);
+    expect([...sampleCubeLut(lut, [8, -2, 9])]).toEqual([2, 0, -1]);
+    const src = cubeLutTextureSource(lut);
+    expect([...src.data.slice(4, 8)]).toEqual([255, 0, 0, 255]);
+    expect(src.depth).toBe(2);
+    expect(() => sampleCubeLut(lut, [0, 0, NaN])).toThrow(RangeError);
+  });
+  it("checks declared extent, sample count, scalar syntax and budgets", async () => {
+    for (const text of [
+      "",
+      "1 0 0",
+      "LUT_3D_SIZE 1",
+      "LUT_3D_SIZE 128000",
+      "LUT_3D_SIZE 2\n0 frog 1",
+      "LUT_3D_SIZE 2\n" + rows + "\n0 0 0",
+      "DOMAIN_MAX 0 1 1\nLUT_3D_SIZE 2\n" + rows,
+      "LUT_3D_SIZE 2\nLUT_3D_SIZE 2",
+    ])
+      await expect(load(text)).rejects.toThrow();
+    await expect(
+      createCubeLutLoader({ maximumBytes: 2 }).load(
+        new Response(rows),
+        "large.cube",
+      ),
+    ).rejects.toThrow();
+  });
+});
+
+describe("Autodesk 3DL color tables", () => {
+  const parse = (s: string) =>
+    create3dlLutLoader().load(new Response(s), "grade.3dl");
+  it("reorders blue-fastest rows and scales unsigned codes to the inferred bit depth", async () => {
+    const rows = Array.from({ length: 8 }, (_, i) =>
+      [i >> 2, (i >> 1) & 1, i & 1].map((x) => x * 1023).join(" "),
+    );
+    const lut = await parse(
+      ["# grade", "3DMESH", "Mesh 0 10", "0 1023", ...rows].join("\n"),
+    );
+    expect([...sampleCubeLut(lut, [1, 0, 0.5])]).toEqual([
+      1023 / 1024,
+      0,
+      1023 / 2048,
+    ]);
+    expect([
+      ...sampleCubeLut(await parse("0 1\n" + "0 0 0\n".repeat(8)), [1, 1, 1]),
+    ]).toEqual([0, 0, 0]);
+  });
+  it("rejects inconsistent grids and incomplete or oversized tables", async () => {
+    for (const s of [
+      "0",
+      "0 0",
+      "0 1 3",
+      "0 -1",
+      "0 1\n0 0 0",
+      "0 1\n" + "0 0 0\n".repeat(9),
+    ])
+      await expect(parse(s)).rejects.toThrow();
+    await expect(
+      create3dlLutLoader({ maximumDecodedBytes: 64 }).load(
+        new Response("0 1"),
+        "size.3dl",
+      ),
+    ).rejects.toThrow();
   });
 });
 

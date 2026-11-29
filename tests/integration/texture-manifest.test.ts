@@ -1,3 +1,4 @@
+import { createImageLutLoader } from "@fourjs/assets";
 /**
  * The two cross-package contracts this wave's assets packet rests on (A-18,
  * A-19; 2026-08-21).
@@ -21,7 +22,8 @@
 import {
   AssetManager,
   createTextureLoader,
-  createImageLutLoader,
+  createCubeLutLoader,
+  cubeLutTextureSource,
   loadFromManifest,
   manifestLoader,
   type AssetManifest,
@@ -194,6 +196,21 @@ async function sha256(bytes: Uint8Array): Promise<string> {
   }
   return `sha256-${hex}`;
 }
+
+it("constructs a filterable native 3D texture directly from a graded cube", async () => {
+  const rows = Array.from({ length: 8 }, (_, i) =>
+    [i & 1, (i >> 1) & 1, (i >> 2) & 1].join(" "),
+  );
+  const lut = await createCubeLutLoader().load(
+    new Response(["LUT_3D_SIZE 2", ...rows].join("\n")),
+    "identity.cube",
+  );
+  const texture = new Texture(cubeLutTextureSource(lut));
+  expect(texture.dimension).toBe("3d");
+  expect(texture.depth).toBe(2);
+  expect(Array.from(texture.data!.slice(-4))).toEqual([255, 255, 255, 255]);
+  texture.dispose();
+});
 
 it("loads horizontal and vertical LUT image strips as identical native color volumes", async () => {
   const sample = (x: number, y: number, z: number) => [
