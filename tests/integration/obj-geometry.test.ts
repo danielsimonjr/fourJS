@@ -118,3 +118,28 @@ it("round-trips a transformed native triangle mesh and a named line group throug
   triangle.dispose();
   line.dispose();
 });
+
+it("round-trips indexed OBJ point samples into native renderable point geometry", async () => {
+  const points = new BufferGeometry({
+    mode: "points",
+    positions: new Float32Array([1, 2, 3, 4, 5, 6]),
+    indices: new Uint16Array([1, 0, 1]),
+    colors: new Float32Array([1, 0, 0, 1, 0, 1, 0, 1]),
+  });
+  const text = exportObj([
+    { geometry: points, objectName: "scanner", groups: ["samples"] },
+  ]);
+  const loaded = await createObjLoader().load(new Response(text), "scan.obj");
+  if (!loaded.points) throw new Error("Expected exported point samples");
+  const mesh = new BufferGeometry(loaded.points);
+  expect(mesh.mode).toBe("points");
+  expect(mesh.drawCount).toBe(3);
+  expect([...mesh.positions]).toEqual([4, 5, 6, 1, 2, 3, 4, 5, 6]);
+  expect([...mesh.colors!]).toEqual([0, 1, 0, 1, 1, 0, 0, 1, 0, 1, 0, 1]);
+  expect(loaded.points.ranges[0]).toMatchObject({
+    objectName: "scanner",
+    groups: ["samples"],
+  });
+  mesh.dispose();
+  points.dispose();
+});

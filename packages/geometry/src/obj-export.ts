@@ -41,7 +41,7 @@ function objColor(value: number): string {
 }
 
 /**
- * Writes Wavefront OBJ text for indexed or unindexed triangle and line meshes.
+ * Writes Wavefront OBJ text for indexed or unindexed triangle, line and point meshes.
  * Vertex references are global across meshes; normals and UVs have independent
  * index spaces. Transformed normals use the inverse transpose, and mirrored
  * meshes reverse their face winding so transformed front faces remain outward.
@@ -69,8 +69,6 @@ export function exportObj(meshes: readonly ObjMesh[]): string {
       drawCount,
       mode,
     } = geometry;
-    if (mode !== "triangles" && mode !== "lines")
-      throw new RangeError("OBJ export expects native triangles or lines.");
     records.push(
       "o " + objLabel(objectName),
       "g " + groups.map((name) => objLabel(name, true)).join(" "),
@@ -149,9 +147,9 @@ export function exportObj(meshes: readonly ObjMesh[]): string {
       }
     }
     const faces = mode === "triangles";
-    const width = faces ? 3 : 2;
+    const width = faces ? 3 : mode === "lines" ? 2 : 1;
     for (let i = 0; i < drawCount; i += width) {
-      let record = faces ? "f" : "l";
+      let record = faces ? "f" : mode === "lines" ? "l" : "p";
       for (let corner = 0; corner < width; corner++) {
         const local =
           i + (faces && mirrored && corner > 0 ? 3 - corner : corner);
@@ -159,7 +157,7 @@ export function exportObj(meshes: readonly ObjMesh[]): string {
         if (index >= vertexCount)
           throw new RangeError("OBJ index exceeds the vertex count.");
         record += " " + String(index + positionBase);
-        if (uvs || (faces && normals))
+        if (mode !== "points" && (uvs || (faces && normals)))
           record += "/" + (uvs ? String(index + uvBase) : "");
         if (faces && normals) record += "/" + String(index + normalBase);
       }
