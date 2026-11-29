@@ -212,3 +212,9 @@ export { startWebXRPresentation } from "./webxr.js";
 
 export { SkeletonGuide } from "./skeleton-guide.js";
 export { instantiateBvh, type BvhInstance } from "./bvh.js";
+
+export {
+  instantiateTds,
+  type TdsInstance,
+  type TdsTextureResolver,
+} from "./tds.js";
