@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { BufferGeometry, geometryMemoryBytes } from "../src/index.js";
+import {
+  BufferGeometry,
+  computeTangents,
+  geometryMemoryBytes,
+} from "../src/index.js";
 
 describe("BufferGeometry processing", () => {
   it("accumulates face area at shared vertices and clears unused and degenerate normals", () => {
@@ -147,5 +151,36 @@ describe("BufferGeometry processing", () => {
     g.dispose();
     expect(() => g.computeVertexNormals()).toThrow("disposed");
     expect(() => g.toNonIndexed()).toThrow("disposed");
+  });
+});
+
+describe("UV tangent frames", () => {
+  it("orients mirrored charts and orthogonalizes against authored normals", () => {
+    const mesh = new BufferGeometry({
+      positions: new Float32Array([0, 0, 0, 1, 0, 1, 0, 1, 0]),
+      normals: new Float32Array([0, 0, 2, 0, 0, 2, 0, 0, 2]),
+      uvs: new Float32Array([0, 0, -1, 0, 0, 1]),
+      indices: new Uint16Array([0, 1, 2]),
+    });
+    const expected = new Float32Array([
+      -1, 0, 0, -1, -1, 0, 0, -1, -1, 0, 0, -1,
+    ]);
+    expect(computeTangents(mesh)).toEqual(expected);
+    const expanded = mesh.toNonIndexed();
+    expect(computeTangents(expanded)).toEqual(expected);
+    mesh.uvs?.fill(0);
+    expect([...computeTangents(mesh)]).toEqual([
+      0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1,
+    ]);
+    mesh.dispose();
+    expanded.dispose();
+    expect(() => computeTangents(mesh)).toThrow(TypeError);
+  });
+  it("requires triangle normals and UVs", () => {
+    const mesh = new BufferGeometry({ positions: new Float32Array(9) });
+    expect(() => computeTangents(mesh)).toThrow(TypeError);
+    mesh.computeVertexNormals();
+    expect(() => computeTangents(mesh)).toThrow(TypeError);
+    mesh.dispose();
   });
 });
