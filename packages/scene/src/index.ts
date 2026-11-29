@@ -12,6 +12,7 @@ export {
   warnAuthorityConflict,
 } from "./authority.js";
 export type {
+  CameraViewOffset,
   OrthographicCameraOptions,
   PerspectiveCameraOptions,
 } from "./camera.js";

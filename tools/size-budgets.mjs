@@ -187,6 +187,13 @@
  * limits above. Canvas reaches 18.56 kB and soft-body 53.54 kB; their limits
  * are 18.9 and 54.4 kB with the same measured plus 1.5% rule. The minimal
  * 2D example measures 71.80 kB.
+ *
+ * **2026-11-29, tiled camera views and projections (#153).** Production
+ * builds before (5e65f21) and after integrating camera and matrix changes
+ * measured 55.27 → 56.01 kB for first-3D, 55.52 → 56.32 kB for particles,
+ * 63.59 → 64.48 kB for UI, and 18.56 → 19.23 kB for canvas. The new
+ * limits allow 1.5% headroom rounded up to 0.1 kB. Soft-body measured
+ * 54.31 kB and the minimal 2D example measured 72.61 kB.
  */
 
 export const SIZE_BUDGETS_DOC = "tools/size-budgets.mjs";

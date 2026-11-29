@@ -3,7 +3,7 @@ import type { Matrix4 } from "./matrix4.js";
 import type { Vector3 } from "./vector3.js";
 
 /** Numeric storage writable by index, including ordinary and typed arrays. */
-type QuaternionArray = { [index: number]: number };
+export type QuaternionArray = { [index: number]: number };
 
 /**
  * Above this dot product the two ends of a {@link Quaternion.slerp} are treated
