@@ -67,7 +67,7 @@
  * and `KHR_materials_emissive_strength`,
  * sparse accessors, more than four morph targets (`primitive.targets.length`
  * or `meshes.weights`/`nodes.weights` outside 1..4, a target `TANGENT`
- * stream), strip/fan primitive modes, and texture slots using a UV set other than zero,
+ * stream), strip/fan primitive modes, texture slots using a UV set other than zero,
  * accessors without a buffer view (except Draco-backed ones), and non-base64
  * `data:` URIs.
  *
