@@ -14,7 +14,8 @@ export interface ObjMesh {
 function objLabel(value: string, group = false): string {
   if (
     value.trim() !== value ||
-    /[#\\\r\n\u0000]/.test(value) ||
+    value.includes("\0") ||
+    /[#\\\r\n]/.test(value) ||
     (group && (!value || /\s/.test(value)))
   ) {
     throw new RangeError("Invalid OBJ object, group or material name.");
