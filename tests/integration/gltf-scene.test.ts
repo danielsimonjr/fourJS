@@ -731,7 +731,9 @@ it("round-trips embedded PNG rows, RGBA channels, sampler reuse and transformed 
     height: 2,
     data: pixels,
     colorSpace: "srgb",
-    wrap: "repeat",
+    wrap: "clamp-to-edge",
+    wrapS: "repeat",
+    wrapT: "mirrored-repeat",
     filter: "nearest",
     minFilter: "linear-mipmap-nearest",
     mipmaps: true,
@@ -740,7 +742,9 @@ it("round-trips embedded PNG rows, RGBA channels, sampler reuse and transformed 
     width: 2,
     height: 2,
     data: pixels,
-    wrap: "repeat",
+    wrap: "clamp-to-edge",
+    wrapS: "repeat",
+    wrapT: "mirrored-repeat",
     filter: "nearest",
     minFilter: "linear-mipmap-nearest",
     mipmaps: true,
@@ -781,7 +785,7 @@ it("round-trips embedded PNG rows, RGBA channels, sampler reuse and transformed 
   expect(document.images).toHaveLength(2);
   expect(document.textures).toHaveLength(2);
   expect(document.samplers).toEqual([
-    { magFilter: 9728, minFilter: 9985, wrapS: 10497, wrapT: 10497 },
+    { magFilter: 9728, minFilter: 9985, wrapS: 10497, wrapT: 33648 },
   ]);
   for (const image of document.images) {
     expect(image.mimeType).toBe("image/png");
@@ -815,7 +819,8 @@ it("round-trips embedded PNG rows, RGBA channels, sampler reuse and transformed 
   expect(a.material.occlusionStrength).toBe(0.25);
   expect(a.material.map).toMatchObject({
     colorSpace: "srgb",
-    wrap: "repeat",
+    wrapS: "repeat",
+    wrapT: "mirrored-repeat",
     filter: "nearest",
     minFilter: "linear-mipmap-nearest",
     mipmaps: true,

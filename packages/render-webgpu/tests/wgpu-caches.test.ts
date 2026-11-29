@@ -802,6 +802,23 @@ describe("WgpuTextureCache", () => {
     });
   });
 
+  it("uses independent U and V address modes in the shared sampler cache", () => {
+    const { device: gpuDevice, gpu } = device();
+    const cache = new WgpuTextureCache(gpuDevice);
+    const first = {
+      ...texture({ wrap: "repeat" }),
+      wrapT: "mirrored-repeat",
+    } as const;
+    cache.acquire(first);
+    cache.acquire({ ...texture({ wrap: "repeat" }), wrapT: "clamp-to-edge" });
+    cache.acquire({ ...texture({ wrap: "repeat" }), wrapT: "mirrored-repeat" });
+    expect(cache.samplerCount).toBe(2);
+    expect(gpu.callsOf("device.createSampler")[0].args[0]).toMatchObject({
+      addressModeU: "repeat",
+      addressModeV: "mirror-repeat",
+    });
+  });
+
   it("maps §77's wrap modes onto WebGPU's address modes", () => {
     const { device: gpuDevice, gpu } = device();
     const cache = new WgpuTextureCache(gpuDevice);

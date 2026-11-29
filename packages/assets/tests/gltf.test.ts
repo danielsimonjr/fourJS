@@ -2423,7 +2423,7 @@ describe("textures, images, samplers", () => {
     );
   });
 
-  it("retains mip-selecting minFilter and records mismatched wrapT as ignored", async () => {
+  it("preserves mip-selecting filters and distinct S and T wrapping", async () => {
     const asset = await load(
       corrupt(texturedDocument(), (c) => {
         c["samplers"] = [{ minFilter: 9987, wrapS: 10497, wrapT: 33071 }];
@@ -2433,10 +2433,10 @@ describe("textures, images, samplers", () => {
     expect(asset.textures[0]).toMatchObject({
       minFilter: "linear-mipmap-linear",
       mipmaps: true,
+      wrap: "repeat",
+      wrapT: "clamp-to-edge",
     });
-    expect(asset.ignored).toEqual([
-      "samplers[0].wrapT (differs from wrapS; one wrap mode per texture)",
-    ]);
+    expect(asset.ignored).toEqual([]);
   });
 
   it("accepts a plain nearest minFilter without a record", async () => {
