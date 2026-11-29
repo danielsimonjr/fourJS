@@ -242,4 +242,5 @@ export type {
   WebglContextAttributes,
   WebglContextEventLike,
 } from "./webgl-renderer.js";
+export type { WebglFramebufferSurface } from "./webgl-renderer.js";
 export { WebglRenderer } from "./webgl-renderer.js";
