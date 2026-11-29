@@ -53,4 +53,7 @@ export {
   dispatchThreePhase,
 } from "./propagation.js";
 
-export { StaticTriangleIndex } from "./static-triangle-index.js";
+export {
+  StaticTriangleIndex,
+  StaticMeshContact,
+} from "./static-triangle-index.js";
