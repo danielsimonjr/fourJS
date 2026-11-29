@@ -56,3 +56,8 @@ geometry, including its absolute morph poses. Normals follow the inverse
 transpose and become zero for singular transforms. `centerGeometry(mesh)`
 shifts the base bounding-box center to the origin. Both return independent
 vertex streams and preserve the source mesh.
+
+`mergeVertices(geometry, tolerance)` creates an indexed mesh from unique
+attribute tuples. Shared corners keep the first vertex in draw order.
+Differences in UVs, normals, colors, skinning or morph poses preserve seams.
+The default quantization step is 0.0001. Use zero for exact matching.
