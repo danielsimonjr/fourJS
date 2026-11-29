@@ -788,3 +788,130 @@ describe("Quaternion dot / invert / equalsApprox", () => {
     expect(constructionCount()).toBe(0);
   });
 });
+
+describe("Quaternion rotation operations", () => {
+  it("preserves multiplication order with aliased inputs", () => {
+    const a = new Quaternion().setFromAxisAngle(AXIS_X, 0.9);
+    const b = new Quaternion().setFromAxisAngle(AXIS_Y, -0.7);
+    const expected = a.clone().multiply(b);
+    expect(b.clone().premultiply(a).equals(expected)).toBe(true);
+    const out = b.clone();
+    expect(out.multiplyQuaternions(a, out)).toBe(out);
+    expect(out.equals(expected)).toBe(true);
+    expect(out.equals(a)).toBe(false);
+    expect(new Quaternion(1, 2, 2, 4).lengthSq()).toBe(25);
+    expect(new Quaternion(1, 2, 2, 4).length()).toBe(5);
+  });
+
+  it("converts an orthonormal basis and maps unit directions, including opposite axes", () => {
+    const expected = new Quaternion().setFromAxisAngle(AXIS_Z, 1.3);
+    const matrix = new Matrix4().compose(
+      new Vector3(2, 3, 4),
+      expected,
+      new Vector3(1, 1, 1),
+      new Vector3(),
+    );
+    const q = new Quaternion();
+    let calls = 0;
+    q.onChanged = () => calls++;
+    expect(q.setFromRotationMatrix(matrix).angleTo(expected)).toBeCloseTo(0, 6);
+    for (const [from, to] of [
+      [AXIS_X, AXIS_Y],
+      [AXIS_X, new Vector3(-1, 0, 0)],
+      [AXIS_Z, new Vector3(0, 0, -1)],
+      [AXIS_Y, AXIS_Y],
+    ]) {
+      expect(q.setFromUnitVectors(from, to)).toBe(q);
+      expect(rotated(q, from).equalsApprox(to)).toBe(true);
+    }
+    expect(calls).toBe(5);
+  });
+
+  it("interpolates between two endpoints with one notification and caps positive angular steps", () => {
+    const start = new Quaternion();
+    const target = new Quaternion().setFromAxisAngle(AXIS_Y, Math.PI);
+    const q = target.clone();
+    let calls = 0;
+    q.onChanged = () => calls++;
+    expect(q.slerpQuaternions(start, q, 0.25)).toBe(q);
+    expect(q.angleTo(start)).toBeCloseTo(Math.PI / 4, 12);
+    q.rotateTowards(target, Math.PI / 8);
+    expect(q.angleTo(start)).toBeCloseTo((3 * Math.PI) / 8, 12);
+    q.rotateTowards(target, Math.PI);
+    expect(q.equalsApprox(target)).toBe(true);
+    q.rotateTowards(target, 0.5);
+    expect(calls).toBe(3);
+  });
+});
+
+describe("packed quaternion interoperability", () => {
+  it("loads and stores xyzw at arbitrary offsets and accepts vertex attributes", () => {
+    const q = new Quaternion();
+    expect(q.isQuaternion).toBe(true);
+    expect(q.fromArray(new Float32Array([8, 1, 2, 3, 4]), 1)).toBe(q);
+    expect([...q]).toEqual([1, 2, 3, 4]);
+    const target = new Float64Array(6);
+    expect(q.toArray(target, 2)).toBe(target);
+    expect([...target]).toEqual([0, 0, 1, 2, 3, 4]);
+    let calls = 0;
+    q.onChanged = () => calls++;
+    q.fromBufferAttribute(
+      {
+        getX: (i) => i,
+        getY: (i) => i + 1,
+        getZ: (i) => i + 2,
+        getW: (i) => i + 3,
+      },
+      5,
+    );
+    expect(q.toArray()).toEqual([5, 6, 7, 8]);
+    expect(calls).toBe(1);
+  });
+
+  it("matches object operations with overlapping inputs and output", () => {
+    const a = new Quaternion().setFromAxisAngle(AXIS_Y, 1);
+    for (const b of [
+      a,
+      a.clone().setFromAxisAngle(AXIS_Y, 1.00001),
+      new Quaternion().setFromAxisAngle(AXIS_X, 4),
+    ]) {
+      const data = new Float64Array([...a, ...b]);
+      Quaternion.slerpFlat(data, 2, data, 0, data, 4, 0.3);
+      expect(
+        new Quaternion()
+          .fromArray(data, 2)
+          .equalsApprox(a.clone().slerp(b, 0.3), 1e-12),
+      ).toBe(true);
+      a.toArray(data);
+      b.toArray(data, 4);
+      expect(
+        Quaternion.multiplyQuaternionsFlat(data, 2, data, 0, data, 4),
+      ).toBe(data);
+      expect(
+        new Quaternion().fromArray(data, 2).equals(a.clone().multiply(b)),
+      ).toBe(true);
+    }
+  });
+});
+
+it("converts all six intrinsic Euler orders and supports coupled change hooks", () => {
+  const angles = { x: 0.61, y: -1.21, z: 2.23 };
+  const factors = {
+    X: new Quaternion().setFromAxisAngle(AXIS_X, angles.x),
+    Y: new Quaternion().setFromAxisAngle(AXIS_Y, angles.y),
+    Z: new Quaternion().setFromAxisAngle(AXIS_Z, angles.z),
+  };
+  const q = new Quaternion();
+  let changes = 0;
+  q.onChanged = () => changes++;
+  for (const order of ["XYZ", "YXZ", "ZXY", "ZYX", "YZX", "XZY"] as const) {
+    const expected = new Quaternion();
+    for (const axis of order)
+      expected.multiply(factors[axis as keyof typeof factors]);
+    expect(q.setFromEuler({ ...angles, order }, false)).toBe(q);
+    expect(q.equalsApprox(expected, 1e-14)).toBe(true);
+  }
+  expect(changes).toBe(0);
+  q.setFromEuler({ ...angles, order: "XYZ" });
+  expect(changes).toBe(1);
+});

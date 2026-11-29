@@ -1,5 +1,9 @@
 import { noteConstruction } from "./alloc-counter.js";
+import type { Matrix4 } from "./matrix4.js";
 import type { Vector3 } from "./vector3.js";
+
+/** Numeric storage writable by index, including ordinary and typed arrays. */
+type QuaternionArray = { [index: number]: number };
 
 /**
  * Above this dot product the two ends of a {@link Quaternion.slerp} are treated
@@ -81,7 +85,7 @@ export function setQuaternionFromBasis(
  * vector part defaults to 0.
  *
  * Allocation policy (§7b, plan D7): mutating methods mutate in place and return
- * `this`; only {@link Quaternion.clone} allocates. {@link Quaternion.rotateVector3}
+ * `this`; only {@link Quaternion.clone} constructs a quaternion. {@link Quaternion.rotateVector3}
  * produces a result that is *not* `this`, so it takes a required `out`
  * parameter and returns it — nothing on that path allocates either.
  *
@@ -114,6 +118,134 @@ export class Quaternion {
     noteConstruction();
   }
 
+  /** Identifies a quaternion through the Three.js runtime type marker. */
+  get isQuaternion(): true {
+    return true;
+  }
+
+  /** Loads four consecutive components starting at the given offset. */
+  fromArray(source: ArrayLike<number>, offset = 0): this {
+    return this.set(
+      source[offset],
+      source[offset + 1],
+      source[offset + 2],
+      source[offset + 3],
+    );
+  }
+
+  /** Writes components in xyzw order into new or caller-owned storage. */
+  toArray(): number[];
+  toArray<T extends QuaternionArray>(target: T, offset?: number): T;
+  toArray(target: QuaternionArray = [], offset = 0): QuaternionArray {
+    target[offset] = this.x;
+    target[offset + 1] = this.y;
+    target[offset + 2] = this.z;
+    target[offset + 3] = this.w;
+    return target;
+  }
+
+  /** Loads the four components at a vertex attribute index. */
+  fromBufferAttribute(
+    attribute: {
+      getX(index: number): number;
+      getY(index: number): number;
+      getZ(index: number): number;
+      getW(index: number): number;
+    },
+    index: number,
+  ): this {
+    return this.set(
+      attribute.getX(index),
+      attribute.getY(index),
+      attribute.getZ(index),
+      attribute.getW(index),
+    );
+  }
+
+  /** Iterates over components in xyzw order. */
+  *[Symbol.iterator](): IterableIterator<number> {
+    yield this.x;
+    yield this.y;
+    yield this.z;
+    yield this.w;
+  }
+
+  /** Writes a Hamilton product into packed quaternion storage, including overlapping ranges. */
+  static multiplyQuaternionsFlat<T extends QuaternionArray>(
+    target: T,
+    offset: number,
+    first: ArrayLike<number>,
+    firstOffset: number,
+    second: ArrayLike<number>,
+    secondOffset: number,
+  ): T {
+    const ax = first[firstOffset],
+      ay = first[firstOffset + 1],
+      az = first[firstOffset + 2],
+      aw = first[firstOffset + 3];
+    const bx = second[secondOffset],
+      by = second[secondOffset + 1],
+      bz = second[secondOffset + 2],
+      bw = second[secondOffset + 3];
+    target[offset] = aw * bx + ax * bw + ay * bz - az * by;
+    target[offset + 1] = aw * by - ax * bz + ay * bw + az * bx;
+    target[offset + 2] = aw * bz + ax * by - ay * bx + az * bw;
+    target[offset + 3] = aw * bw - ax * bx - ay * by - az * bz;
+    return target;
+  }
+
+  /** Interpolates two packed unit rotations into a possibly overlapping output range. */
+  static slerpFlat(
+    target: QuaternionArray,
+    offset: number,
+    first: ArrayLike<number>,
+    firstOffset: number,
+    second: ArrayLike<number>,
+    secondOffset: number,
+    t: number,
+  ): void {
+    const ax = first[firstOffset],
+      ay = first[firstOffset + 1],
+      az = first[firstOffset + 2],
+      aw = first[firstOffset + 3];
+    const bx = second[secondOffset],
+      by = second[secondOffset + 1],
+      bz = second[secondOffset + 2],
+      bw = second[secondOffset + 3];
+    let x = ax,
+      y = ay,
+      z = az,
+      w = aw;
+    if (ax !== bx || ay !== by || az !== bz || aw !== bw) {
+      const dot = ax * bx + ay * by + az * bz + aw * bw;
+      const cosine = Math.abs(dot);
+      let startWeight = 1 - t,
+        endWeight = t;
+      if (cosine < SLERP_LINEAR_THRESHOLD) {
+        const angle = Math.acos(cosine);
+        const sine = Math.sin(angle);
+        startWeight = Math.sin(startWeight * angle) / sine;
+        endWeight = Math.sin(endWeight * angle) / sine;
+      }
+      if (dot < 0) endWeight = -endWeight;
+      x = startWeight * ax + endWeight * bx;
+      y = startWeight * ay + endWeight * by;
+      z = startWeight * az + endWeight * bz;
+      w = startWeight * aw + endWeight * bw;
+      if (cosine >= SLERP_LINEAR_THRESHOLD) {
+        const inverseLength = 1 / Math.sqrt(x * x + y * y + z * z + w * w);
+        x *= inverseLength;
+        y *= inverseLength;
+        z *= inverseLength;
+        w *= inverseLength;
+      }
+    }
+    target[offset] = x;
+    target[offset + 1] = y;
+    target[offset + 2] = z;
+    target[offset + 3] = w;
+  }
+
   /** Sets all four components. */
   set(x: number, y: number, z: number, w: number): this {
     this.x = x;
@@ -136,7 +268,7 @@ export class Quaternion {
 
   /**
    * Allocates a new quaternion with the same components. The clone has no
-   * change hook. This is the only allocating method on the type (§7b).
+   * change hook. This is the only method constructing a quaternion (§7b).
    */
   clone(): Quaternion {
     return new Quaternion(this.x, this.y, this.z, this.w);
@@ -181,6 +313,110 @@ export class Quaternion {
     }
     this.onChanged?.();
     return this;
+  }
+
+  /** Converts intrinsic Euler angles in radians using the supplied axis order.
+   * Pass `update = false` when synchronizing coupled Euler and quaternion properties.
+   */
+  setFromEuler(
+    euler: {
+      x: number;
+      y: number;
+      z: number;
+      order: "XYZ" | "YXZ" | "ZXY" | "ZYX" | "YZX" | "XZY";
+    },
+    update = true,
+  ): this {
+    const { x, y, z, order } = euler;
+    const sx = Math.sin(x / 2),
+      cx = Math.cos(x / 2);
+    const sy = Math.sin(y / 2),
+      cy = Math.cos(y / 2);
+    const sz = Math.sin(z / 2),
+      cz = Math.cos(z / 2);
+    // In the Hamilton product, Y×Z = X, Z×X = Y, X×Y = Z. Reversing
+    // the order of a pair reverses the sign of its contribution.
+    const xIndex = order.indexOf("X");
+    const yIndex = order.indexOf("Y");
+    const zIndex = order.indexOf("Z");
+    const yz = yIndex < zIndex ? 1 : -1;
+    const zx = zIndex < xIndex ? 1 : -1;
+    const xy = xIndex < yIndex ? 1 : -1;
+    this.x = sx * cy * cz + yz * cx * sy * sz;
+    this.y = cx * sy * cz + zx * sx * cy * sz;
+    this.z = cx * cy * sz + xy * sx * sy * cz;
+    this.w = cx * cy * cz + yz * zx * xy * sx * sy * sz;
+    if (update) this.onChanged?.();
+    return this;
+  }
+
+  /** Reads a pure rotation from the upper-left 3×3 basis of a column-major matrix. */
+  setFromRotationMatrix(matrix: Matrix4): this {
+    const e = matrix.elements;
+    setQuaternionFromBasis(
+      this,
+      e[0],
+      e[1],
+      e[2],
+      e[4],
+      e[5],
+      e[6],
+      e[8],
+      e[9],
+      e[10],
+    );
+    return this;
+  }
+
+  /** Builds the shortest rotation carrying one normalized direction to another. */
+  setFromUnitVectors(from: Vector3, to: Vector3): this {
+    const scalar = 1 + from.dot(to);
+    if (scalar < 1e-8) {
+      // Opposite directions admit many half-turns. Choose a stable perpendicular axis.
+      if (Math.abs(from.x) > Math.abs(from.z)) {
+        const radius = Math.hypot(from.x, from.y);
+        return this.set(-from.y / radius, from.x / radius, 0, 0);
+      }
+      const radius = Math.hypot(from.z, from.y);
+      return this.set(0, -from.z / radius, from.y / radius, 0);
+    }
+    const x = from.y * to.z - from.z * to.y;
+    const y = from.z * to.x - from.x * to.z;
+    const z = from.x * to.y - from.y * to.x;
+    const inverseLength = 1 / Math.hypot(x, y, z, scalar);
+    return this.set(
+      x * inverseLength,
+      y * inverseLength,
+      z * inverseLength,
+      scalar * inverseLength,
+    );
+  }
+
+  /** Returns the shortest angular separation in radians between unit rotations. */
+  angleTo(q: Quaternion): number {
+    return 2 * Math.acos(Math.min(1, Math.abs(this.dot(q))));
+  }
+
+  /** Rotates toward a unit quaternion by at most `step` radians. */
+  rotateTowards(q: Quaternion, step: number): this {
+    const angle = this.angleTo(q);
+    if (angle === 0) return this;
+    return this.slerp(q, Math.min(1, step / angle));
+  }
+
+  /** Returns the squared four-dimensional Euclidean length. */
+  lengthSq(): number {
+    return this.dot(this);
+  }
+
+  /** Returns the four-dimensional Euclidean length. */
+  length(): number {
+    return Math.sqrt(this.lengthSq());
+  }
+
+  /** Compares all four components exactly, including their signs. */
+  equals(q: Quaternion): boolean {
+    return this.x === q.x && this.y === q.y && this.z === q.z && this.w === q.w;
   }
 
   /**
@@ -267,11 +503,18 @@ export class Quaternion {
    * first and this quaternion second. Aliasing-safe — `q` may be `this`.
    */
   multiply(q: Quaternion): this {
-    const { x: ax, y: ay, z: az, w: aw } = this;
-    const bx = q.x;
-    const by = q.y;
-    const bz = q.z;
-    const bw = q.w;
+    return this.multiplyQuaternions(this, q);
+  }
+
+  /** Composes the rotation on the left, applying this quaternion first. */
+  premultiply(q: Quaternion): this {
+    return this.multiplyQuaternions(q, this);
+  }
+
+  /** Writes the Hamilton product of two quaternions. Either input may be the receiver. */
+  multiplyQuaternions(a: Quaternion, b: Quaternion): this {
+    const { x: ax, y: ay, z: az, w: aw } = a;
+    const { x: bx, y: by, z: bz, w: bw } = b;
     this.x = aw * bx + ax * bw + ay * bz - az * by;
     this.y = aw * by - ax * bz + ay * bw + az * bx;
     this.z = aw * bz + ax * by - ay * bx + az * bw;
@@ -355,13 +598,18 @@ export class Quaternion {
    * bound.
    */
   slerp(target: Quaternion, t: number): this {
-    const { x: ax, y: ay, z: az, w: aw } = this;
+    return this.slerpQuaternions(this, target, t);
+  }
+
+  /** Interpolates along the shortest arc between two unit quaternions into this receiver. */
+  slerpQuaternions(start: Quaternion, target: Quaternion, t: number): this {
+    const { x: ax, y: ay, z: az, w: aw } = start;
     let bx = target.x;
     let by = target.y;
     let bz = target.z;
     let bw = target.w;
 
-    let cosHalfTheta = this.dot(target);
+    let cosHalfTheta = start.dot(target);
     if (cosHalfTheta < 0) {
       bx = -bx;
       by = -by;

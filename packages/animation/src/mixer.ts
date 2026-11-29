@@ -251,6 +251,13 @@ export interface MixerPlayOptions {
    */
   readonly loop?: number;
 
+  /**
+   * Alternates forward and backward clip sampling on successive iterations.
+   * Each leg counts as one iteration. Markers fire on forward legs only,
+   * matching Timeline's reverse traversal policy. Default false.
+   */
+  readonly pingPong?: boolean;
+
   /** Multiplier applied to every advance delta; finite and `> 0`. Default `1`. */
   readonly speed?: number;
 
@@ -466,6 +473,9 @@ export class AnimationMixer {
   /** Total iterations: `1` plays once, `Infinity` loops forever. */
   #iterations = 1;
 
+  /** Mirrors local clip time on odd-numbered iterations. */
+  #pingPong = false;
+
   /** Multiplier applied to every {@link AnimationMixer.advance} delta. */
   #speed = 1;
 
@@ -633,6 +643,7 @@ export class AnimationMixer {
     if (options.speed !== undefined) {
       this.speed(options.speed);
     }
+    this.#pingPong = options.pingPong ?? false;
     this.#declaredNode = options.authority;
     this.#onEvent = options.onEvent;
     this.#replayOnSeek = options.replayOnSeek ?? false;
@@ -1072,7 +1083,11 @@ export class AnimationMixer {
     if (root === undefined) {
       return;
     }
-    const wraps = this.#iterationAt(toElapsed) - this.#iterationAt(fromElapsed);
+    // Ping-pong samples are continuous at every turn, so their root deltas
+    // telescope even across many legs. Only a restarting loop needs strides.
+    const wraps = this.#pingPong
+      ? 0
+      : this.#iterationAt(toElapsed) - this.#iterationAt(fromElapsed);
     if (root.kind === "quaternion") {
       const sampled = sampleTrackQuaternion(
         root.track,
@@ -1192,11 +1207,18 @@ export class AnimationMixer {
    * The first iteration is returned unshifted rather than as
    * `elapsed - 0 * duration`, so an infinite `duration` cannot produce
    * `0 * Infinity === NaN`. Landing exactly on the end of the final iteration
-   * reads as `duration`, not as `0` of an iteration that does not exist.
+   * reads as the endpoint of its last leg (zero for a backward ping-pong leg).
    */
   #localAt(elapsed: number): number {
     const iteration = this.#iterationAt(elapsed);
-    return iteration === 0 ? elapsed : elapsed - iteration * this.#duration;
+    const phase =
+      iteration === 0 ? elapsed : elapsed - iteration * this.#duration;
+    return this.#backwardLeg(iteration) ? this.#duration - phase : phase;
+  }
+
+  /** Whether local clip time decreases on this iteration. */
+  #backwardLeg(iteration: number): boolean {
+    return this.#pingPong && iteration % 2 === 1;
   }
 
   /**
@@ -1238,11 +1260,16 @@ export class AnimationMixer {
       iteration += 1
     ) {
       const localTo =
-        iteration === lastIteration ? this.#localAt(target) : duration;
+        iteration === lastIteration
+          ? this.#localAt(target)
+          : this.#backwardLeg(iteration)
+            ? 0
+            : duration;
       // As in `#localAt`: never `0 * Infinity`.
       const localFrom = iteration === 0 ? from : from - iteration * duration;
       this.#applyPose(localTo);
-      this.#fireEvents(localFrom, localTo, mode);
+      if (!this.#backwardLeg(iteration))
+        this.#fireEvents(localFrom, localTo, mode);
     }
     this.#cursor = target;
   }
