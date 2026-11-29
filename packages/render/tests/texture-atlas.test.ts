@@ -76,6 +76,16 @@ describe("TextureAtlas — canPack", () => {
   it("rejects what would sample differently from a slot", () => {
     expect(atlas.canPack(tex(15, 4))).toBe(false); // wider than a page less padding
     expect(atlas.canPack(tex(4, 15))).toBe(false);
+    expect(atlas.canPack(tex(4, 4, 0, { wrapT: "repeat" }))).toBe(false);
+    expect(
+      atlas.canPack(
+        tex(4, 4, 0, {
+          wrap: "repeat",
+          wrapS: "clamp-to-edge",
+          wrapT: "clamp-to-edge",
+        }),
+      ),
+    ).toBe(true);
     expect(atlas.canPack(tex(4, 4, 0, { wrap: "repeat" }))).toBe(false);
     expect(atlas.canPack(tex(4, 4, 0, { wrap: "mirrored-repeat" }))).toBe(
       false,
@@ -102,7 +112,7 @@ describe("TextureAtlas — canPack", () => {
         format: "bc7",
         version: 0,
         disposed: false,
-      } as never),
+      }),
     ).toBe(false);
   });
 });

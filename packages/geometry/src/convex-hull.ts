@@ -1,0 +1,254 @@
+import { FourError } from "@fourjs/core";
+import { Vector3 } from "@fourjs/math";
+import { BufferGeometry } from "./buffer-geometry.js";
+import type { Point3D } from "./primitives-3d.js";
+
+/** Outward-facing triangle and unit normal in the hull's coordinate space. */
+export interface ConvexHullFace {
+  readonly a: Point3D;
+  readonly b: Point3D;
+  readonly c: Point3D;
+  readonly normal: Point3D;
+}
+
+interface WorkingFace {
+  a: number;
+  b: number;
+  c: number;
+  normal: Vector3;
+  outside: number[];
+}
+
+const tolerance = 64 * Number.EPSILON;
+
+function degenerate(): never {
+  throw new FourError(
+    "INVALID_APPLICATION_STATE",
+    "A 3D convex hull needs four noncoplanar finite points.",
+  );
+}
+
+function distance(p: Point3D, a: Point3D, n: Point3D): number {
+  return (p.x - a.x) * n.x + (p.y - a.y) * n.y + (p.z - a.z) * n.z;
+}
+
+/** Creates a unit normal without squaring tiny cross products. */
+function normalOf(a: Vector3, b: Vector3, c: Vector3): Vector3 {
+  const normal = new Vector3()
+    .subVectors(b, a)
+    .cross(new Vector3().subVectors(c, a));
+  const length = Math.hypot(normal.x, normal.y, normal.z);
+  return length > 0 ? normal.divideScalar(length) : normal;
+}
+
+/** Returns the index which maximizes a nonnegative metric; ties retain input order. */
+function farthest(
+  points: readonly Vector3[],
+  metric: (p: Vector3) => number,
+): number {
+  let best = 0,
+    maximum = -1;
+  for (let i = 0; i < points.length; i++) {
+    const value = metric(points[i]);
+    if (value > maximum) {
+      maximum = value;
+      best = i;
+    }
+  }
+  return best;
+}
+
+/** Builds the hull in coordinates whose longest bounding-box extent is one. */
+function build(points: Vector3[], a: number, b: number): WorkingFace[] {
+  const ab = new Vector3().subVectors(points[b], points[a]);
+  const offset = new Vector3();
+  const c = farthest(points, (p) =>
+    offset.subVectors(p, points[a]).cross(ab).lengthSq(),
+  );
+  const n = normalOf(points[a], points[b], points[c]);
+  const d = farthest(points, (p) => Math.abs(distance(p, points[a], n)));
+  if (Math.abs(distance(points[d], points[a], n)) <= tolerance) degenerate();
+  const interior = points[a]
+    .clone()
+    .add(points[b])
+    .add(points[c])
+    .add(points[d])
+    .scale(0.25);
+  const face = (a: number, b: number, c: number): WorkingFace => {
+    const normal = normalOf(points[a], points[b], points[c]);
+    if (distance(interior, points[a], normal) > 0) {
+      const swap = b;
+      b = c;
+      c = swap;
+      normal.scale(-1);
+    }
+    return { a, b, c, normal, outside: [] };
+  };
+  let faces = [face(a, b, c), face(a, d, b), face(b, d, c), face(c, d, a)];
+  const assign = (index: number, options: WorkingFace[]) => {
+    let best: WorkingFace | undefined,
+      maximum = tolerance;
+    for (const f of options) {
+      const s = distance(points[index], points[f.a], f.normal);
+      if (s > maximum) {
+        maximum = s;
+        best = f;
+      }
+    }
+    best?.outside.push(index);
+  };
+  for (let i = 0; i < points.length; i++) assign(i, faces);
+  let seed: WorkingFace | undefined;
+  while ((seed = faces.find((f) => f.outside.length > 0))) {
+    let tip = seed.outside[0],
+      maximum = -Infinity;
+    for (const index of seed.outside) {
+      const s = distance(points[index], points[seed.a], seed.normal);
+      if (s > maximum) {
+        maximum = s;
+        tip = index;
+      }
+    }
+    const horizon = new Map<string, [number, number]>();
+    // Interior edges occur twice with opposite winding. The unpaired edges
+    // bound the hole left by removing the visible faces.
+    const edge = (a: number, b: number) => {
+      if (!horizon.delete(b + "," + a)) horizon.set(a + "," + b, [a, b]);
+    };
+    const remaining: WorkingFace[] = [],
+      removed: WorkingFace[] = [];
+    for (const f of faces) {
+      if (distance(points[tip], points[f.a], f.normal) > tolerance) {
+        edge(f.a, f.b);
+        edge(f.b, f.c);
+        edge(f.c, f.a);
+        removed.push(f);
+      } else remaining.push(f);
+    }
+    const added: WorkingFace[] = [];
+    for (const [a, b] of horizon.values()) added.push(face(a, b, tip));
+    for (const f of removed)
+      for (const index of f.outside) if (index !== tip) assign(index, added);
+    faces = remaining.concat(added);
+  }
+  return faces;
+}
+
+/**
+ * Triangulated three-dimensional convex hull computed from finite local-space
+ * points. The result snapshots its vertices and rejects lower-dimensional inputs.
+ */
+export class ConvexHull {
+  /** Hull boundary triangles with shared vertex snapshots and flat outward normals. */
+  readonly faces: readonly ConvexHullFace[];
+  readonly #scale: number;
+  readonly #extent: number;
+  readonly #lower: Vector3;
+  readonly #anchors: Vector3[];
+
+  constructor(source: readonly Point3D[]) {
+    if (source.length < 4) degenerate();
+    // When a complete facet ties for an extreme, choose a vertex of that
+    // facet. A face-interior point chosen as a seed would add redundant seams.
+    const points = [...source].sort(
+      (a, b) => a.x - b.x || a.y - b.y || a.z - b.z,
+    );
+    const min = [0, 0, 0],
+      max = [0, 0, 0],
+      axes = ["x", "y", "z"] as const;
+    let scale = 0;
+    for (let i = 0; i < points.length; i++) {
+      for (let k = 0; k < 3; k++) {
+        const axis = axes[k],
+          value = points[i][axis];
+        if (!Number.isFinite(value)) degenerate();
+        scale = Math.max(scale, Math.abs(value));
+        if (value < points[min[k]][axis]) min[k] = i;
+        if (value > points[max[k]][axis]) max[k] = i;
+      }
+    }
+    if (scale === 0) degenerate();
+    // A power of two preserves the significand when rescaling translated clouds.
+    scale = 2 ** Math.min(1023, Math.floor(Math.log2(scale)));
+    this.#scale = scale;
+    this.#lower = new Vector3(
+      points[min[0]].x / scale,
+      points[min[1]].y / scale,
+      points[min[2]].z / scale,
+    );
+    const ranges = axes.map(
+      (axis, k) => points[max[k]][axis] / scale - this.#lower[axis],
+    );
+    this.#extent = Math.max(...ranges);
+    if (this.#extent === 0) degenerate();
+    const axis = ranges.indexOf(this.#extent);
+    const normalized = points.map(
+      (p) =>
+        new Vector3(
+          (p.x / scale - this.#lower.x) / this.#extent,
+          (p.y / scale - this.#lower.y) / this.#extent,
+          (p.z / scale - this.#lower.z) / this.#extent,
+        ),
+    );
+    const faces = build(normalized, min[axis], max[axis]);
+    const vertices = new Map<number, Point3D>();
+    const vertex = (i: number): Point3D => {
+      let v = vertices.get(i);
+      if (!v) {
+        const { x, y, z } = points[i];
+        v = Object.freeze({ x, y, z });
+        vertices.set(i, v);
+      }
+      return v;
+    };
+    this.#anchors = faces.map((f) => normalized[f.a]);
+    this.faces = Object.freeze(
+      faces.map((f) =>
+        Object.freeze({
+          a: vertex(f.a),
+          b: vertex(f.b),
+          c: vertex(f.c),
+          normal: Object.freeze({
+            x: f.normal.x,
+            y: f.normal.y,
+            z: f.normal.z,
+          }),
+        }),
+      ),
+    );
+  }
+
+  /** Tests whether a point lies inside or on the hull boundary. */
+  containsPoint(point: Point3D): boolean {
+    const x = (point.x / this.#scale - this.#lower.x) / this.#extent;
+    const y = (point.y / this.#scale - this.#lower.y) / this.#extent;
+    const z = (point.z / this.#scale - this.#lower.z) / this.#extent;
+    for (let i = 0; i < this.faces.length; i++) {
+      const n = this.faces[i].normal,
+        a = this.#anchors[i];
+      if (!((x - a.x) * n.x + (y - a.y) * n.y + (z - a.z) * n.z <= tolerance))
+        return false;
+    }
+    return true;
+  }
+}
+
+/** Builds a flat-shaded native triangle mesh from a point cloud or an existing hull. */
+export function convexGeometry(
+  source: readonly Point3D[] | ConvexHull,
+): BufferGeometry {
+  const hull = source instanceof ConvexHull ? source : new ConvexHull(source);
+  const positions = new Float32Array(hull.faces.length * 9);
+  const normals = new Float32Array(positions.length);
+  let i = 0;
+  for (const f of hull.faces)
+    for (const p of [f.a, f.b, f.c]) {
+      positions[i] = p.x;
+      normals[i++] = f.normal.x;
+      positions[i] = p.y;
+      normals[i++] = f.normal.y;
+      positions[i] = p.z;
+      normals[i++] = f.normal.z;
+    }
+  return new BufferGeometry({ positions, normals });
+}

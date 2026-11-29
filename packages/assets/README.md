@@ -58,7 +58,7 @@ in `bc7-rgba-unorm`, `etc2-rgba8unorm` or `astc-4x4-unorm` (per the caller's
 `supportedFormats`) with a mip chain in `levels`, or `rgba8unorm` data as the
 fallback. ABI and limits: `docs/guides/security-and-untrusted-content.md`.
 
-glTF materials with `alphaMode: "MASK"` use the authored `alphaCutoff`, defaulting to 0.5.
+glTF primitives with `COLOR_0` multiply their base colour by RGB or RGBA vertex colours. Materials with `alphaMode: "MASK"` use the authored `alphaCutoff`, defaulting to 0.5.
 
 ## Draco mesh compression (glTF `KHR_draco_mesh_compression`)
 
@@ -115,5 +115,10 @@ The glTF loader converts uncompressed line loops, line strips, triangle strips a
 When the sampled slots of a glTF material share one coordinate set, the loader selects that primitive's corresponding `TEXCOORD_n` stream, including overrides from `KHR_texture_transform`. Different primitives may select different sets. Simultaneous per-slot UV streams on one primitive are a separate renderer capability.
 
 `createTgaTextureLoader()` loads direct-color, grayscale and palette-indexed TGA textures, including RLE packets. It converts the file's horizontal and vertical origins to the native texture orientation and accepts the texture loader's decoded-size and expansion limits.
+
+Use `createMddLoader()` to load LightWave MDD vertex animation. Call
+`cache.sample(timeInSeconds, positions)` with a reusable XYZ buffer matching the
+original mesh's vertex order, then assign the result to `geometry.positions`.
+Sampling interpolates between the file's timestamps and holds the endpoints.
 
 An omitted glTF accessor buffer view initializes a native stream to zero. These streams share the aggregate decoded byte budget with sparse accessors. Optional Draco primitives still require usable uncompressed data when no decoder is supplied.

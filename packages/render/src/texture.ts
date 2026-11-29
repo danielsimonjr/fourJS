@@ -144,8 +144,7 @@ export type TextureMinFilter = MaterialTextureMinFilter;
  * How a texture is addressed outside `[0, 1]` (§77's "wrap modes"; R-30,
  * 2026-08-13).
  *
- * One field for both axes — see {@link MaterialTextureWrap} for why, and for how
- * it widens.
+ * Used by the shared wrap mode and the individual S, T and R overrides.
  */
 export type TextureWrap = MaterialTextureWrap;
 
@@ -170,14 +169,19 @@ export type TextureMapRole = "color" | "data";
 
 /**
  * Texel formats a {@link TextureSource} can hold (§77, R-30c compressed
- * containers). `"rgba8unorm"` is the default tightly packed RGBA8 `data`; the
+ * containers). `"rgba8unorm"` is the default tightly packed RGBA8 data.
+ * `"rgba16float"` stores linear RGBA binary16 values at eight bytes per texel. The
  * rest are block-compressed (WebGPU names), 4x4 blocks of 16 bytes each,
  * carried as per-level byte arrays in {@link TextureSource.levels}. A closed
  * set: a backend reports which it can upload through
  * `RendererCapabilities.compressedTextureFormats`.
  */
 export type TextureFormat =
-  "rgba8unorm" | "bc7-rgba-unorm" | "etc2-rgba8unorm" | "astc-4x4-unorm";
+  | "rgba8unorm"
+  | "rgba16float"
+  | "bc7-rgba-unorm"
+  | "etc2-rgba8unorm"
+  | "astc-4x4-unorm";
 
 /** The block-compressed members of {@link TextureFormat}. */
 export const COMPRESSED_TEXTURE_FORMATS: readonly TextureFormat[] =
@@ -185,6 +189,7 @@ export const COMPRESSED_TEXTURE_FORMATS: readonly TextureFormat[] =
 
 const TEXTURE_FORMATS: readonly TextureFormat[] = [
   "rgba8unorm",
+  "rgba16float",
   ...COMPRESSED_TEXTURE_FORMATS,
 ];
 
@@ -286,7 +291,7 @@ export interface TextureSource {
   readonly depth?: number;
 
   /**
-   * Texel format. Defaults to `"rgba8unorm"` (`data`). A compressed format
+   * Texel format. Defaults to `"rgba8unorm"`. For `"rgba16float"`, pass the byte view of four packed binary16 components per texel. A compressed format
    * (R-30c) is 2D only, needs `levels` (and no `data`), `width`/`height`
    * multiples of 4 (WebGPU's block rule), and no `mipmaps` flag: the chain is
    * whatever `levels` holds. `colorSpace: "srgb"` selects the sRGB variant.
@@ -301,7 +306,7 @@ export interface TextureSource {
   readonly levels?: readonly Uint8Array[];
 
   /**
-   * Tightly packed RGBA8 texels — four bytes per texel, exactly
+   * Tightly packed RGBA texels. RGBA8 uses four bytes per texel, exactly
    * `width * height * 4` bytes — or absent for a texture with no CPU-side
    * content (a backend then allocates zero-filled storage of the given size,
    * which samples as transparent black).
@@ -416,6 +421,12 @@ export interface TextureSource {
    * than silently sample black.
    */
   readonly wrap?: TextureWrap;
+  /** Optional S-axis addressing override. */
+  readonly wrapS?: TextureWrap;
+  /** Optional T-axis addressing override. */
+  readonly wrapT?: TextureWrap;
+  /** Optional R-axis addressing override. */
+  readonly wrapR?: TextureWrap;
 
   /**
    * Whether the backend builds a full mip chain for this texture at upload
@@ -686,6 +697,9 @@ export function validateTextureSource(source: TextureSource): void {
   if (source.filter !== undefined) {
     validateEnum(source.filter, FILTERS, "filter");
   }
+  for (const axis of ["wrapS", "wrapT", "wrapR"] as const) {
+    if (source[axis] !== undefined) validateEnum(source[axis], WRAPS, axis);
+  }
   if (source.wrap !== undefined) {
     validateEnum(source.wrap, WRAPS, "wrap");
   }
@@ -726,8 +740,17 @@ export function validateTextureSource(source: TextureSource): void {
     }
   }
 
+  const half = source.format === "rgba16float";
+  if (
+    half &&
+    (source.colorSpace ?? (source.role === "color" ? "srgb" : "linear")) !==
+      "linear"
+  ) {
+    throw new RangeError("RGBA16F texture channels must be linear.");
+  }
   const compressed =
-    source.format !== undefined && source.format !== "rgba8unorm";
+    source.format !== undefined &&
+    COMPRESSED_TEXTURE_FORMATS.includes(source.format);
   if (!compressed && source.levels !== undefined) {
     throw new RangeError(
       "Texture levels belong to a compressed format; set `format` (R-30c, §77).",
@@ -743,14 +766,14 @@ export function validateTextureSource(source: TextureSource): void {
   if (data === undefined) {
     return;
   }
-  const expected = source.width * source.height * layers * 4;
+  const expected = source.width * source.height * layers * (half ? 8 : 4);
   if (data.length !== expected) {
     const kind = source.dimension ?? "2d";
     throw new RangeError(
-      `A ${String(source.width)}×${String(source.height)} RGBA8 ${kind} texture ` +
+      `A ${String(source.width)}×${String(source.height)} ${half ? "RGBA16F" : "RGBA8"} ${kind} texture ` +
         (kind === "2d" ? "" : `with ${String(layers)} layers/faces/slices `) +
         `needs ${String(expected)} bytes; got ${String(data.length)} ` +
-        "(§77: four bytes per texel, tightly packed, layer 0 first).",
+        "(§77: tightly packed, layer 0 first).",
     );
   }
 }
@@ -945,6 +968,20 @@ export class Texture implements Disposable, SpriteTexture {
   get wrap(): TextureWrap {
     return this.#source.wrap ?? "clamp-to-edge";
   }
+  /** Effective S-axis addressing. */
+  get wrapS(): TextureWrap {
+    return this.#source.wrapS ?? this.wrap;
+  }
+
+  /** Effective T-axis addressing. */
+  get wrapT(): TextureWrap {
+    return this.#source.wrapT ?? this.wrap;
+  }
+
+  /** Effective R-axis addressing. */
+  get wrapR(): TextureWrap {
+    return this.#source.wrapR ?? this.wrap;
+  }
 
   /**
    * Whether this texture carries a mip chain (§77; R-30b), `false` when the
@@ -1064,12 +1101,15 @@ export class Texture implements Disposable, SpriteTexture {
       for (const level of levels) total += level.length;
       return total;
     }
-    return textureChainBytes(
-      this.#source.width,
-      this.#source.height,
-      this.depth,
-      this.dimension,
-      this.mipmaps,
+    return (
+      (this.format === "rgba16float" ? 2 : 1) *
+      textureChainBytes(
+        this.#source.width,
+        this.#source.height,
+        this.depth,
+        this.dimension,
+        this.mipmaps,
+      )
     );
   }
 

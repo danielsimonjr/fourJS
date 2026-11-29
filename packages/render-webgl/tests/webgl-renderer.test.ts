@@ -1002,6 +1002,7 @@ class TestLitMaterial {
  * property, so a double is possible at all.
  */
 class TestStandardMaterial {
+  vertexColors?: boolean;
   alphaCutoff?: number | null;
   opacity?: number;
   readonly kind = "standard" as const;
@@ -3486,6 +3487,21 @@ describe("TextureCache — textures keyed by id and version (§77, §61)", () =>
       [GL.TEXTURE_WRAP_S, GL.REPEAT],
       [GL.TEXTURE_WRAP_T, GL.REPEAT],
     ]);
+  });
+
+  it("uploads independent wrap modes for each sampled coordinate", () => {
+    const gl = createFakeGl();
+    const texture = new TestTexture(2, 2);
+    Object.assign(texture, { wrap: "repeat", wrapT: "mirrored-repeat" });
+    new TextureCache(gl).acquire(texture.asTexture);
+    expect(
+      gl.callsOf("texParameteri").map((c) => [c.args[1], c.args[2]]),
+    ).toEqual(
+      expect.arrayContaining([
+        [GL.TEXTURE_WRAP_S, GL.REPEAT],
+        [GL.TEXTURE_WRAP_T, GL.MIRRORED_REPEAT],
+      ]),
+    );
   });
 
   it("maps mirrored-repeat, and every unset field to its default (§77, R-30)", () => {
@@ -8530,6 +8546,7 @@ describe("StandardProgram — compilation and linking (§59, §61, §89)", () =>
       "shadowSpotMatrix",
       "alphaCutoff",
       "alphaMaskEnabled",
+      "useVertexColors",
     ]);
     expect(program.disposed).toBe(false);
   });
@@ -13544,6 +13561,7 @@ describe("WebglRenderer.render — the §69 shadow seam (2026-09-11)", () => {
       material.opacity = 0.75;
       material.map = new TestTexture().asTexture;
       const geometry = triangleGeometry();
+      geometry.colors = new Float32Array(12).fill(1);
       geometry.uvs = new Float32Array([0, 0, 1, 0, 0, 1]);
       const mesh = new Renderable(geometry.asGeometry, material.asMaterial);
       root.add(mesh);
@@ -13570,6 +13588,17 @@ describe("WebglRenderer.render — the §69 shadow seam (2026-09-11)", () => {
       renderer.render(root, [view]);
       material.alphaCutoff = 0;
       renderer.render(root, [view]);
+      material.vertexColors = true;
+      for (const map of [null, new TestTexture().asTexture]) {
+        material.map = map;
+        expect(drawn()).toBe(1);
+        const maskFlags = gl
+          .callsOf("uniform3fv")
+          .map((call) => (call.args[1] as number[])[2]);
+        expect(maskFlags).toContain(map ? 3 : 2);
+        renderer.render(root, [view]);
+      }
+      material.vertexColors = false;
       material.alphaCutoff = null;
       renderer.render(root, [view]);
       expect(drawn()).toBe(1);
