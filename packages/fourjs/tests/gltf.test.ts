@@ -654,6 +654,81 @@ describe("instantiateGltf: animations (§17, RFC 0003)", () => {
   });
 });
 
+describe("glTF CUBICSPLINE playback", () => {
+  it("unpacks per-key groups and samples all four paths over a two-second span", async () => {
+    const times = new Float32Array([0, 2]);
+    // For each key: incoming derivative, value, outgoing derivative.
+    const trs = new Float32Array([
+      0, 0, 0, 1, 2, 3, 4, 0, 0, 0, 2, 0, 3, 4, 5, 0, 0, 0,
+    ]);
+    const rotation = new Float32Array([
+      0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, -1, 0, 0, 0, 0,
+    ]);
+    const weights = new Int8Array([0, 0, 0, 127, 127, 0, 0, 127, 127, 0, 0, 0]);
+    const parts = [TRI_POSITIONS, times, trs, rotation, weights];
+    const { bytes, offsets } = pack(...parts);
+    const asset = await parse({
+      asset: { version: "2.0" },
+      buffers: [{ byteLength: bytes.byteLength, uri: dataUri(bytes) }],
+      bufferViews: parts.map((data, i) => ({
+        buffer: 0,
+        byteOffset: offsets[i],
+        byteLength: data.byteLength,
+      })),
+      accessors: [
+        { bufferView: 0, componentType: 5126, count: 3, type: "VEC3" },
+        { bufferView: 1, componentType: 5126, count: 2, type: "SCALAR" },
+        { bufferView: 2, componentType: 5126, count: 6, type: "VEC3" },
+        { bufferView: 3, componentType: 5126, count: 6, type: "VEC4" },
+        {
+          bufferView: 4,
+          componentType: 5120,
+          normalized: true,
+          count: 12,
+          type: "SCALAR",
+        },
+      ],
+      meshes: [
+        {
+          primitives: [
+            {
+              attributes: { POSITION: 0 },
+              targets: [{ POSITION: 0 }, { POSITION: 0 }],
+            },
+          ],
+        },
+      ],
+      nodes: [{ mesh: 0 }],
+      scenes: [{ nodes: [0] }],
+      scene: 0,
+      animations: [
+        {
+          samplers: [2, 3, 4].map((output) => ({
+            input: 1,
+            output,
+            interpolation: "CUBICSPLINE",
+          })),
+          channels: [
+            { sampler: 0, target: { node: 0, path: "translation" } },
+            { sampler: 0, target: { node: 0, path: "scale" } },
+            { sampler: 1, target: { node: 0, path: "rotation" } },
+            { sampler: 2, target: { node: 0, path: "weights" } },
+          ],
+        },
+      ],
+    });
+    const instance = instantiateGltf(asset);
+    const mixer = new AnimationMixer(instance);
+    mixer.play(instance.animations[0]);
+    mixer.advance(1);
+    const { position, scale, rotation: q } = instance.nodes[0].transform;
+    expect([position.x, position.y, position.z]).toEqual([3, 2.5, 4]);
+    expect([scale.x, scale.y, scale.z]).toEqual([3, 2.5, 4]);
+    expect([q.x, q.y, q.z, q.w]).toEqual([0, 0, 1, 0]);
+    expect(Array.from(instance.morphWeights[0]!)).toEqual([0.75, 0.25]);
+  });
+});
+
 describe("instantiateGltf: one-target morph (RFC 0003 WP-SK.4)", () => {
   it("builds positions1 and attaches MorphWeights, preferring node weights", async () => {
     const deltas = new Float32Array([0, 1, 0, 0, 1, 0, 0, 1, 0]);
