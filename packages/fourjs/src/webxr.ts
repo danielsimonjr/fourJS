@@ -163,7 +163,8 @@ export async function startWebXRPresentation<Layer extends WebXRLayer>(
     const layer = (options.createLayer ?? createBaseLayer)(session, gl);
     await session.updateRenderState({ baseLayer: layer });
     if (!active) throw new Error("XR session ended during presentation setup.");
-    hits = trackWebXRHits(session, referenceSpace);
+    const hitTests = trackWebXRHits(session, referenceSpace);
+    hits = hitTests;
     inputs = trackWebXRInputs(session, referenceSpace, options.onInput);
     inputs.start();
     if (!active) throw new Error("XR session ended during input setup.");
@@ -244,7 +245,7 @@ export async function startWebXRPresentation<Layer extends WebXRLayer>(
     return {
       referenceSpace,
       controllers: inputs.controllers,
-      requestHitTest: hits.request,
+      requestHitTest: (options) => hitTests.request(options),
       views,
       get active() {
         return active;

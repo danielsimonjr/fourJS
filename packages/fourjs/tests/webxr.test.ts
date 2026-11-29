@@ -254,8 +254,8 @@ it("queries WebXR environmental and transient surfaces in the presentation refer
     profiles: ["touch"],
   };
   const session = Object.assign(h.session, {
-    requestHitTestSource: vi.fn(async () => first),
-    requestHitTestSourceForTransientInput: vi.fn(async () => second),
+    requestHitTestSource: vi.fn(() => Promise.resolve(first)),
+    requestHitTestSourceForTransientInput: vi.fn(() => Promise.resolve(second)),
   });
   const p = await startWebXRPresentation({
     ...h,
@@ -371,7 +371,7 @@ it("cancels a native hit source delivered after presentation shutdown and report
 it("retries a failed viewer-space acquisition and propagates native hit-test feature refusal", async () => {
   const h = await harness();
   const session = Object.assign(h.session, {
-    requestHitTestSource: vi.fn(async () => ({ cancel: vi.fn() })),
+    requestHitTestSource: vi.fn(() => Promise.resolve({ cancel: vi.fn() })),
   });
   const p = await startWebXRPresentation({
     ...h,

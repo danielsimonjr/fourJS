@@ -111,7 +111,7 @@ export function trackWebXRHits(session: WebXRSession, referenceSpace: object) {
         get active() {
           return entries.has(entry);
         },
-        cancel: entry.cancel,
+        cancel: () => entry.cancel(),
       };
     },
     update(frame: WebXRFrame): void {
