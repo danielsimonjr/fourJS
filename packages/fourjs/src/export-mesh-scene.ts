@@ -32,6 +32,7 @@ function readSurface(material: StandardMaterial): GlbSurface {
     emissive: material.emissive,
     ior: material.ior,
     transparent: material.transparent,
+    alphaCutoff: material.alphaCutoff,
   };
 }
 

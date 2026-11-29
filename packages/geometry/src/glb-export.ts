@@ -19,6 +19,7 @@ export interface GlbSurface {
   readonly emissive: readonly [number, number, number];
   readonly ior: number;
   readonly transparent: boolean;
+  readonly alphaCutoff?: number | null;
 }
 
 /** A node in an exported static mesh scene. Children refer to indices in the node list. */
@@ -213,6 +214,14 @@ export function exportMeshHierarchyGlb(
       (s.ior !== 0 && s.ior < 1)
     )
       throw new RangeError("Material factors exceed glTF limits.");
+    const cutoff = s.alphaCutoff ?? null;
+    if (
+      cutoff !== null &&
+      (s.transparent || !Number.isFinite(cutoff) || cutoff < 0)
+    )
+      throw new RangeError(
+        "glTF alpha masking needs a nonnegative cutoff and opaque blending.",
+      );
     const strength = Math.max(1, ...s.emissive);
     const extensions: Record<string, Record<string, number>> = {};
     if (strength > 1)
@@ -228,7 +237,8 @@ export function exportMeshHierarchyGlb(
         roughnessFactor: s.roughness,
       },
       emissiveFactor: s.emissive.map((value) => value / strength),
-      alphaMode: s.transparent ? "BLEND" : "OPAQUE",
+      alphaMode: cutoff !== null ? "MASK" : s.transparent ? "BLEND" : "OPAQUE",
+      alphaCutoff: cutoff ?? undefined,
       extensions: Object.keys(extensions).length ? extensions : undefined,
     };
   }

@@ -144,6 +144,10 @@ it("shares binary positions across materials and validates glTF factor bounds", 
       { alphaMode: "OPAQUE" },
     ],
   });
+  const mask = { ...surface, transparent: false, alphaCutoff: 0.75 };
+  expect(
+    json(exportMeshHierarchyGlb([{ geometry, surface: mask }], [0])),
+  ).toMatchObject({ materials: [{ alphaMode: "MASK", alphaCutoff: 0.75 }] });
   for (const invalid of [
     { ...surface, metalness: 2 },
     { ...surface, emissive: [-1, 0, 0] as const },
