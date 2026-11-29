@@ -69,8 +69,13 @@ describe("DirectionalLight (§68)", () => {
     ]);
   });
 
+  it("decodes HSL from sRGB to linear-light", () => {
+    const light = new DirectionalLight({ color: "hsl(120 100% 25%)" });
+    expect(light.color).toEqual([0, srgbToLinear(0.5), 0]);
+  });
+
   it("rejects a CSS string this tier does not parse", () => {
-    expect(() => new DirectionalLight({ color: "hsl(0 0% 0%)" })).toThrow(
+    expect(() => new DirectionalLight({ color: "currentColor" })).toThrow(
       TypeError,
     );
   });
