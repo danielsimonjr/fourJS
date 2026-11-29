@@ -65,14 +65,14 @@ function particleItem(
 }
 
 describe("the particle uniform block (§36, WP-R1.8)", () => {
-  it("lays out three matrices — projection, view, model — before the fog word", () => {
+  it("lays out three matrices — projection, view, model — in 192 bytes", () => {
     expect(PARTICLE_PROJECTION_OFFSET).toBe(0);
     expect(PARTICLE_VIEW_OFFSET).toBe(64);
     expect(PARTICLE_MODEL_OFFSET).toBe(128);
-    expect(PARTICLE_UNIFORM_BYTES).toBe(256);
+    expect(PARTICLE_UNIFORM_BYTES).toBe(192);
   });
 
-  it("declares a vertex and fragment visible, dynamically-offset binding of the block size", () => {
+  it("declares a vertex-only, dynamically-offset binding of the block size", () => {
     const gpu = createRecordingGpu();
     createParticleBindGroupLayout(gpu.device as GpuDevice);
     expect(gpu.callsOf("device.createBindGroupLayout")[0]?.args[0]).toEqual({
@@ -80,7 +80,7 @@ describe("the particle uniform block (§36, WP-R1.8)", () => {
       entries: [
         {
           binding: 0,
-          visibility: GPU_SHADER_STAGE.VERTEX | GPU_SHADER_STAGE.FRAGMENT,
+          visibility: GPU_SHADER_STAGE.VERTEX,
           buffer: {
             type: "uniform",
             hasDynamicOffset: true,

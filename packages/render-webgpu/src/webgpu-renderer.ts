@@ -1,4 +1,4 @@
-import { FOG_OFFSET } from "./wgpu-fog.js";
+import { FOG_OFFSET, FOG_BINDING_BYTES } from "./wgpu-fog.js";
 /**
  * Draws fourJS scenes with WebGPU (§61, §62 backend 1).
  *
@@ -173,7 +173,6 @@ import {
   DRAW_COLOR_OFFSET,
   DRAW_MODEL_OFFSET,
   DRAW_NORMAL_OFFSET,
-  DRAW_UNIFORM_BYTES,
   DRAW_VIEW_PROJECTION_OFFSET,
   MAP_BIND_GROUP_INDEX,
   createDrawBindGroupLayout,
@@ -220,7 +219,6 @@ import {
 import {
   PARTICLE_MODEL_OFFSET,
   PARTICLE_PROJECTION_OFFSET,
-  PARTICLE_UNIFORM_BYTES,
   PARTICLE_VIEW_OFFSET,
   WgpuParticleCache,
   createParticleBindGroupLayout,
@@ -254,10 +252,7 @@ import {
   STANDARD_UNIFORM_BYTES,
   createStandardBindGroupLayout,
 } from "./wgpu-standard.js";
-import {
-  SPRITE_UNIFORM_BYTES,
-  createSpriteBindGroupLayout,
-} from "./wgpu-sprite.js";
+import { createSpriteBindGroupLayout } from "./wgpu-sprite.js";
 import {
   SHADOW_LIGHT_UNIFORM_BYTES,
   SHADOW_MAP_BINDING,
@@ -1220,7 +1215,7 @@ export class WebgpuRenderer implements Renderer {
       alphaMode: "premultiplied",
     });
 
-    const bindGroupLayout = createDrawBindGroupLayout(device);
+    const bindGroupLayout = createDrawBindGroupLayout(device, true);
     this.#bindGroupLayout = bindGroupLayout;
     const textures = new WgpuTextureCache(device);
     this.#textures = textures;
@@ -1242,6 +1237,7 @@ export class WebgpuRenderer implements Renderer {
       () => this.#acquireParticleLayout(device),
       () => this.#acquireSurfaceLayout(device),
       (shadow) => this.#environmentLayout(device, shadow),
+      true,
     );
     this.#surfaces = new WgpuSurfaceGroupCache(device, () =>
       this.#acquireSurfaceLayout(device),
@@ -3315,6 +3311,7 @@ export class WebgpuRenderer implements Renderer {
       return null;
     }
     const host: SkinningPipelineHost = {
+      sceneFog: true,
       device: () => this.#device,
       drawLayout: () => this.#bindGroupLayout,
       textureLayout: () => this.#textures?.bindGroupLayout ?? null,
@@ -4017,7 +4014,7 @@ export class WebgpuRenderer implements Renderer {
 
   /** §36's group-0 layout, one per renderer, created on first use (WP-R1.8). */
   #acquireParticleLayout(device: GpuDevice): GpuBindGroupLayout {
-    this.#particleLayout ??= createParticleBindGroupLayout(device);
+    this.#particleLayout ??= createParticleBindGroupLayout(device, true);
     return this.#particleLayout;
   }
 
@@ -4036,7 +4033,7 @@ export class WebgpuRenderer implements Renderer {
       entries: [
         {
           binding: 0,
-          resource: { buffer, offset: 0, size: PARTICLE_UNIFORM_BYTES },
+          resource: { buffer, offset: 0, size: FOG_BINDING_BYTES },
         },
       ],
     });
@@ -4170,7 +4167,7 @@ export class WebgpuRenderer implements Renderer {
 
   /** §55's group-0 layout, one per renderer, created on first use. */
   #acquireSpriteLayout(device: GpuDevice): GpuBindGroupLayout {
-    this.#spriteLayout ??= createSpriteBindGroupLayout(device);
+    this.#spriteLayout ??= createSpriteBindGroupLayout(device, true);
     return this.#spriteLayout;
   }
 
@@ -4186,7 +4183,7 @@ export class WebgpuRenderer implements Renderer {
       entries: [
         {
           binding: 0,
-          resource: { buffer, offset: 0, size: SPRITE_UNIFORM_BYTES },
+          resource: { buffer, offset: 0, size: FOG_BINDING_BYTES },
         },
       ],
     });
@@ -4762,7 +4759,7 @@ export class WebgpuRenderer implements Renderer {
       entries: [
         {
           binding: 0,
-          resource: { buffer, offset: 0, size: DRAW_UNIFORM_BYTES },
+          resource: { buffer, offset: 0, size: FOG_BINDING_BYTES },
         },
       ],
     });

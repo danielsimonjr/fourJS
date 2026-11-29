@@ -1,3 +1,4 @@
+import { FOG_BINDING_BYTES } from "./wgpu-fog.js";
 /**
  * The sprite pipeline in hand-written WGSL (§55, WP-R1.3), plus the uniform
  * block a sprite draw reads.
@@ -51,8 +52,8 @@ export const SPRITE_MODEL_OFFSET = 64;
 /** Byte offset of `SpriteUniforms.tint` — `DrawUniforms.color`'s slot, renamed. */
 export const SPRITE_TINT_OFFSET = 128;
 
-/** Sprite binding size. Two matrices and tint occupy the prefix; per-view fog occupies bytes 240–255. */
-export const SPRITE_UNIFORM_BYTES = 256;
+/** Byte size of the standalone shader block. The renderer extends its color binding with per-view fog. */
+export const SPRITE_UNIFORM_BYTES = 144;
 
 /**
  * The sprite draw's group-0 layout: binding 0, a dynamically-offset uniform
@@ -64,6 +65,7 @@ export const SPRITE_UNIFORM_BYTES = 256;
  */
 export function createSpriteBindGroupLayout(
   device: GpuDevice,
+  fog = false,
 ): GpuBindGroupLayout {
   return device.createBindGroupLayout({
     label: "fourJS:sprite-uniforms",
@@ -74,7 +76,7 @@ export function createSpriteBindGroupLayout(
         buffer: {
           type: "uniform",
           hasDynamicOffset: true,
-          minBindingSize: SPRITE_UNIFORM_BYTES,
+          minBindingSize: fog ? FOG_BINDING_BYTES : SPRITE_UNIFORM_BYTES,
         },
       },
     ],

@@ -1,6 +1,9 @@
 /** Byte offset of the per-view fog parameters in each 256-byte draw block. */
 export const FOG_OFFSET = 240;
 
+/** Size of a color draw binding that includes per-view fog. */
+export const FOG_BINDING_BYTES = FOG_OFFSET + 16;
+
 /** Extends a color shader's draw block and preserves its entry-point discard and alpha. */
 export function withSceneFog(source: string): string {
   // Shaded pipelines already bind per-view lighting. Four spare scalar lanes

@@ -1,3 +1,4 @@
+import { FOG_BINDING_BYTES } from "./wgpu-fog.js";
 /**
  * This backend's binding layout, **declared as data** (§7 of the R-1 plan).
  *
@@ -66,8 +67,8 @@ export const DRAW_COLOR_OFFSET = 128;
  */
 export const DRAW_NORMAL_OFFSET = 144;
 
-/** Dynamic binding size. Unlit color shaders read the fog parameters at bytes 240–255. All members fit within the existing 256-byte draw stride. */
-export const DRAW_UNIFORM_BYTES = 256;
+/** Byte size of the standalone shader block. The renderer extends its color binding with per-view fog. */
+export const DRAW_UNIFORM_BYTES = 192;
 
 /** `DRAW_UNIFORM_BYTES` in `Float32Array` elements — the packing loop's unit. */
 export const DRAW_UNIFORM_FLOATS = DRAW_UNIFORM_BYTES / 4;
@@ -86,6 +87,7 @@ export const DRAW_UNIFORM_FLOATS = DRAW_UNIFORM_BYTES / 4;
  */
 export function createDrawBindGroupLayout(
   device: GpuDevice,
+  fog = false,
 ): GpuBindGroupLayout {
   return device.createBindGroupLayout({
     label: "fourJS:draw-uniforms",
@@ -96,7 +98,7 @@ export function createDrawBindGroupLayout(
         buffer: {
           type: "uniform",
           hasDynamicOffset: true,
-          minBindingSize: DRAW_UNIFORM_BYTES,
+          minBindingSize: fog ? FOG_BINDING_BYTES : DRAW_UNIFORM_BYTES,
         },
       },
     ],

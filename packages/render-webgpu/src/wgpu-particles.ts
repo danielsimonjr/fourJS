@@ -1,3 +1,4 @@
+import { FOG_BINDING_BYTES } from "./wgpu-fog.js";
 /**
  * The batched particle pipeline for the WebGPU backend (§36, §64 stage 6,
  * WP-R1.8) — the port of `gl-particles.ts`'s instanced billboard draw.
@@ -94,8 +95,8 @@ export const PARTICLE_VIEW_OFFSET = 64;
 /** Byte offset of `ParticleUniforms.model`. */
 export const PARTICLE_MODEL_OFFSET = 128;
 
-/** Particle binding size. Three matrices occupy bytes 0–191 and fragment fog occupies bytes 240–255. */
-export const PARTICLE_UNIFORM_BYTES = 256;
+/** Byte size of the standalone shader block. The renderer extends its color binding with per-view fog. */
+export const PARTICLE_UNIFORM_BYTES = 192;
 
 /** Bytes per instance — `@fourjs/render`'s interleaved 8-float stride. */
 export const PARTICLE_INSTANCE_STRIDE_BYTES =
@@ -104,17 +105,20 @@ export const PARTICLE_INSTANCE_STRIDE_BYTES =
 /** Creates the dynamic particle binding. The vertex stage reads its matrices and the fragment stage reads its fog parameters. */
 export function createParticleBindGroupLayout(
   device: GpuDevice,
+  fog = false,
 ): GpuBindGroupLayout {
   return device.createBindGroupLayout({
     label: "fourJS:particle-uniforms",
     entries: [
       {
         binding: 0,
-        visibility: GPU_SHADER_STAGE.VERTEX | GPU_SHADER_STAGE.FRAGMENT,
+        visibility: fog
+          ? GPU_SHADER_STAGE.VERTEX | GPU_SHADER_STAGE.FRAGMENT
+          : GPU_SHADER_STAGE.VERTEX,
         buffer: {
           type: "uniform",
           hasDynamicOffset: true,
-          minBindingSize: PARTICLE_UNIFORM_BYTES,
+          minBindingSize: fog ? FOG_BINDING_BYTES : PARTICLE_UNIFORM_BYTES,
         },
       },
     ],

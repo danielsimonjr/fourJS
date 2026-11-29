@@ -619,6 +619,7 @@ export class WgpuPipelineCache {
     private readonly environmentLayout?: (
       shadow: boolean,
     ) => GpuBindGroupLayout,
+    private readonly sceneFog = false,
   ) {
     this.#device = device;
     this.#textureLayout = textureLayout;
@@ -1041,7 +1042,7 @@ export class WgpuPipelineCache {
     const color = kind !== "shadow" && kind !== "effect" && kind !== "clear";
     const module = this.#device.createShaderModule({
       label: `fourJS:${key}`,
-      code: color ? withSceneFog(source) : source,
+      code: color && this.sceneFog ? withSceneFog(source) : source,
     });
     this.#modules.set(key, module);
     return module;

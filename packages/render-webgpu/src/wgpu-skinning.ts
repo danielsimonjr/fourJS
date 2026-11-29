@@ -968,22 +968,22 @@ class WgpuSkinnedProgramPair implements SkinnedPrograms {
     if (existing !== undefined) {
       return existing;
     }
+    const source =
+      family === "unlit"
+        ? skinnedUnlitShaderSource(
+            descriptor.vertexColors,
+            descriptor.map,
+            descriptor.paletteTexture === true,
+          )
+        : skinnedLitShaderSource(
+            descriptor.normals,
+            descriptor.map,
+            descriptor.shadow,
+            descriptor.paletteTexture === true,
+          );
     const module = device.createShaderModule({
       label: `fourJS:skinned-${moduleKey}`,
-      code: withSceneFog(
-        family === "unlit"
-          ? skinnedUnlitShaderSource(
-              descriptor.vertexColors,
-              descriptor.map,
-              descriptor.paletteTexture === true,
-            )
-          : skinnedLitShaderSource(
-              descriptor.normals,
-              descriptor.map,
-              descriptor.shadow,
-              descriptor.paletteTexture === true,
-            ),
-      ),
+      code: this.#host.sceneFog ? withSceneFog(source) : source,
     });
     this.#modules.set(moduleKey, module);
     return module;
