@@ -137,7 +137,8 @@ function editableExtras(value: JsonValue): unknown {
 function materialTextureTransforms(
   record: GltfMaterialRecord,
 ): Partial<Record<StandardTextureSlot, TextureUvTransform>> | undefined {
-  if (record.textureTransforms === undefined) return undefined;
+  if (record.textureTransforms === undefined && !record.secondaryUvSlots)
+    return undefined;
   const transforms: Partial<Record<StandardTextureSlot, TextureUvTransform>> =
     {};
   const slots = {
@@ -146,14 +147,22 @@ function materialTextureTransforms(
     emissiveTexture: "emissiveMap",
     normalTexture: "normalMap",
     occlusionTexture: "occlusionMap",
+    specularTexture: "specularIntensityMap",
+    specularColorTexture: "specularColorMap",
   } as const;
   for (const key of Object.keys(slots) as (keyof typeof slots)[]) {
-    const source = record.textureTransforms[key];
-    if (source === undefined || record[key] === null) continue;
+    const source = record.textureTransforms?.[key];
+    const secondary = record.secondaryUvSlots?.includes(key);
+    if (record[key] === null) continue;
+    if (!source) {
+      if (secondary) transforms[slots[key]] = { texCoord: 1 };
+      continue;
+    }
     const { offset, scale, rotation } = source;
     // F(T(F(uv))), where F(u,v) = (u,1-v). The two reflections reverse the
     // rotation and move the translation when V is scaled or rotated.
     transforms[slots[key]] = {
+      ...(secondary ? { texCoord: 1 as const } : {}),
       repeat: scale,
       rotation: -rotation,
       offset: [
@@ -285,6 +294,7 @@ function resourcesFor(asset: GltfAsset): SharedResources {
           positions: primitive.positions,
           normals: primitive.normals,
           uvs: primitive.uvs,
+          uvs1: primitive.uvs1,
           colors: primitive.colors,
           joints: primitive.joints,
           weights: primitive.weights,
@@ -437,6 +447,16 @@ export function instantiateGltf(asset: GltfAsset): GltfInstance {
         baseColor: record.baseColor,
         metalness: record.metalness,
         ior: record.ior ?? 1.5,
+        specularIntensity: record.specularIntensity,
+        specularColor: record.specularColor,
+        specularIntensityMap:
+          record.specularTexture == null
+            ? null
+            : resources.textures[record.specularTexture],
+        specularColorMap:
+          record.specularColorTexture == null
+            ? null
+            : resources.textures[record.specularColorTexture],
         clearcoat: record.clearcoat ?? 0,
         clearcoatRoughness: record.clearcoatRoughness ?? 0,
         roughness: record.roughness,

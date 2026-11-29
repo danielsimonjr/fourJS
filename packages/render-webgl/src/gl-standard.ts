@@ -77,9 +77,10 @@ import { useFogProgram } from "./gl-program.js";
 
 import type { Disposable } from "@fourjs/core";
 import type { Matrix4, Vector3 } from "@fourjs/math";
-import type { SceneLights } from "@fourjs/render";
+import type { SceneLights, StandardRenderItem } from "@fourjs/render";
 
 import {
+  GL,
   EMISSIVE_TEXTURE_UNIT,
   MAP_TEXTURE_UNIT,
   METAL_ROUGHNESS_TEXTURE_UNIT,
@@ -100,6 +101,8 @@ import {
 import {
   ENVIRONMENT_TEXTURE_UNIT,
   setStandardPipelineFactory,
+  type StandardPipeline,
+  type BindStandardTexture,
 } from "./gl-standard-registry.js";
 
 /**
@@ -127,7 +130,7 @@ import {
 const STANDARD_VERTEX_SHADER_SOURCE = `#version 300 es
 layout(location = 0) in vec3 position;
 layout(location = 1) in vec3 normal;
-layout(location = 2) in vec2 uv;
+layout(location = 2) in vec4 uv;
 layout(location = 3) in vec4 vertexColor;
 out vec4 vColor;
 
@@ -137,7 +140,7 @@ uniform mat3 normalMatrix;
 
 out vec3 vNormal;
 out vec3 vWorldPosition;
-out vec2 vUv;
+out vec4 vUv;
 
 void main() {
   vec4 world = model * vec4(position, 1.0);
@@ -150,7 +153,7 @@ void main() {
 }
 `;
 
-const IDENTITY_UV_ROWS = new Float32Array(40);
+const IDENTITY_UV_ROWS = new Float32Array(56);
 
 /**
  * The fragment stage: §59's metallic-roughness BRDF under §68's one directional
@@ -217,7 +220,11 @@ uniform sampler2D normalMap;
 uniform bool useNormalMap;
 uniform sampler2D occlusionMap;
 uniform bool useOcclusionMap;
-uniform vec4 textureUvRows[10];
+uniform vec4 textureUvRows[14];
+uniform vec4 specularOffset;
+uniform int specularMaps;
+uniform sampler2D specularIntensityMap;
+uniform sampler2D specularColorMap;
 uniform float normalScaleOffset;
 uniform float occlusionStrengthOffset;
 uniform float alphaCutoff;
@@ -239,7 +246,7 @@ uniform float environmentMaxLod;
 
 in vec3 vNormal;
 in vec3 vWorldPosition;
-in vec2 vUv;
+in vec4 vUv;
 
 out vec4 fragColor;
 
@@ -250,7 +257,7 @@ ${PUNCTUAL_LIGHT_GLSL}
 ${HEMISPHERE_LIGHT_GLSL}
 ${SHADOW_GLSL}
 // Cosine-weighted diffuse irradiance and a GGX-prefiltered reflection.
-vec3 environmentLobe(vec3 n, vec3 v, vec3 diffuse, vec3 f0, float alpha2) {
+vec3 environmentLobe(vec3 n, vec3 v, vec3 diffuse, vec3 f0, float f90, float alpha2) {
   vec3 r = reflect(-v, n);
   vec3 upN = abs(n.z) < 0.99 ? vec3(0,0,1) : vec3(1,0,0);
   vec3 upR = abs(r.z) < 0.99 ? vec3(0,0,1) : vec3(1,0,0);
@@ -278,7 +285,7 @@ vec3 environmentLobe(vec3 n, vec3 v, vec3 diffuse, vec3 f0, float alpha2) {
     weight = 1.0;
   }
   float nv = clamp(dot(n,v),0.0,1.0);
-  vec3 fresnel = f0 + (max(vec3(1.0-sqrt(sqrt(alpha2))),f0)-f0)*pow(1.0-nv,5.0);
+  vec3 fresnel = f0 + (max(vec3(f90*(1.0-sqrt(sqrt(alpha2)))),f0)-f0)*pow(1.0-nv,5.0);
   return environmentIntensity * (irradiance * diffuse * (1.0-fresnel) / 32.0 + radiance * fresnel / max(weight,1e-5));
 }
 
@@ -289,6 +296,7 @@ vec3 directLobe(
   float nDotL,
   vec3 diffuseColor,
   vec3 f0,
+  float f90,
   float alpha2
 ) {
   vec3 h = normalize(l + v);
@@ -303,25 +311,26 @@ vec3 directLobe(
   float visibilityL = nDotV * sqrt(nDotL * nDotL * (1.0 - alpha2) + alpha2);
   float visibility = 0.5 / max(visibilityV + visibilityL, 1e-6);
 
-  vec3 fresnel = f0 + (vec3(1.0) - f0) * pow(1.0 - vDotH, 5.0);
+  vec3 fresnel = f0 + (vec3(f90) - f0) * pow(1.0 - vDotH, 5.0);
   vec3 specular = vec3(distribution * visibility) * fresnel;
 
   return diffuseColor + specular;
 }
 
 // A dielectric GGX top layer attenuates the base and adds a separate reflection.
-vec3 layeredLobe(vec3 n, vec3 v, vec3 l, float nDotL, vec3 diffuseColor, vec3 f0, float alpha2) {
-  vec3 base = directLobe(n,v,l,nDotL,diffuseColor,f0,alpha2);
+vec3 layeredLobe(vec3 n, vec3 v, vec3 l, float nDotL, vec3 diffuseColor, vec3 f0, float f90, float alpha2) {
+  vec3 base = directLobe(n,v,l,nDotL,diffuseColor,f0,f90,alpha2);
   if (clearcoatFactors.x == 0.0) return base;
   float fresnel = 0.04 + 0.96 * pow(1.0 - clamp(dot(n,v),0.0,1.0),5.0);
   float r = max(clearcoatFactors.y, MIN_ROUGHNESS);
   return base * (1.0 - clearcoatFactors.x * fresnel) + clearcoatFactors.x *
-    directLobe(n,v,l,nDotL,vec3(0.0),vec3(0.04),r*r*r*r);
+    directLobe(n,v,l,nDotL,vec3(0.0),vec3(0.04),1.0,r*r*r*r);
 }
 
 // Reconstruct the tangent frame from world-position and UV derivatives.
 // Evaluate derivatives outside normal/light branches to preserve quad coherence.
-vec2 slotUv(vec2 uv, int slot) {
+vec2 slotUv(vec4 coordinates, int slot) {
+  vec2 uv=textureUvRows[slot*2].w==1.0 ? coordinates.zw : coordinates.xy;
   vec3 inputUv = vec3(uv, 1.0);
   return uv + vec2(dot(textureUvRows[slot * 2].xyz, inputUv), dot(textureUvRows[slot * 2 + 1].xyz, inputUv));
 }
@@ -365,7 +374,11 @@ void main() {
 
   vec3 albedo = base.rgb;
   vec3 diffuseColor = albedo * (1.0 - metal);
-  vec3 f0 = mix(vec3(DIELECTRIC_F0 + dielectricReflectanceOffset), albedo, metal);
+  vec4 specularFactors = vec4(1.0) + specularOffset;
+  if ((specularMaps & 1) != 0) specularFactors.a *= texture(specularIntensityMap, slotUv(vUv, 5)).a;
+  if ((specularMaps & 2) != 0) specularFactors.rgb *= texture(specularColorMap, slotUv(vUv, 6)).rgb;
+  vec3 f0 = mix(min(vec3(1.0), (DIELECTRIC_F0 + dielectricReflectanceOffset) * specularFactors.rgb) * specularFactors.a, albedo, metal);
+  float f90 = mix(specularFactors.a, 1.0, metal);
   float normalLength = length(vNormal);
   vec3 n = normalLength > 0.0 ? vNormal / normalLength : vec3(0.0);
   if (useNormalMap && normalLength > 0.0) {
@@ -387,16 +400,16 @@ void main() {
     float alpha2 = alpha * alpha;
 
     if (environmentIntensity > 0.0) {
-      vec3 indirect = environmentLobe(n,v,diffuseColor,f0,pow(rough,4.0)) * coatTransmission;
+      vec3 indirect = environmentLobe(n,v,diffuseColor,f0,f90,pow(rough,4.0)) * coatTransmission;
       if (clearcoatFactors.x > 0.0) {
-        indirect += clearcoatFactors.x * environmentLobe(n,v,vec3(0),vec3(0.04),pow(clearcoatFactors.y,4.0));
+        indirect += clearcoatFactors.x * environmentLobe(n,v,vec3(0),vec3(0.04),1.0,pow(clearcoatFactors.y,4.0));
       }
       shaded += indirect * occlusion;
     }
     vec3 l = -lightDirection;
     float nDotL = dot(n, l);
     if (nDotL > 0.0) {
-      vec3 direct = layeredLobe(n, v, l, nDotL, diffuseColor, f0, alpha2)
+      vec3 direct = layeredLobe(n, v, l, nDotL, diffuseColor, f0, f90, alpha2)
         * lightColor * nDotL;
       if (useShadow) {
         direct *= shadowFactor(vWorldPosition, n);
@@ -412,7 +425,7 @@ void main() {
       }
       float pnDotL = dot(n, pl);
       if (pnDotL > 0.0) {
-        shaded += layeredLobe(n, v, pl, pnDotL, diffuseColor, f0, alpha2)
+        shaded += layeredLobe(n, v, pl, pnDotL, diffuseColor, f0, f90, alpha2)
           * irradiance * pnDotL;
       }
     }
@@ -426,6 +439,17 @@ void main() {
 /** Standard material data maps occupy units above albedo, shadow, MR and emission. */
 export const NORMAL_TEXTURE_UNIT = 4;
 export const OCCLUSION_TEXTURE_UNIT = 5;
+/** First of two dielectric intensity/color texture units. */
+export const SPECULAR_TEXTURE_UNIT = 8;
+const SURFACE_TEXTURE_UNITS = [
+  ["metalRoughnessMap", METAL_ROUGHNESS_TEXTURE_UNIT],
+  ["emissiveMap", EMISSIVE_TEXTURE_UNIT],
+  ["normalMap", NORMAL_TEXTURE_UNIT],
+  ["occlusionMap", OCCLUSION_TEXTURE_UNIT],
+  ["specularIntensityMap", SPECULAR_TEXTURE_UNIT],
+  ["specularColorMap", SPECULAR_TEXTURE_UNIT + 1],
+] as const;
+const WHITE_SPECULAR = [1, 1, 1];
 
 /** Scratch for this pipeline's `vec4` uploads; see `matrixScratch`. */
 const colorScratch = new Float32Array(4);
@@ -549,6 +573,11 @@ export class StandardProgram implements Disposable {
 
   #emissiveSamplerUploaded = false;
 
+  #specularMaps = 0;
+  readonly #specularMirror = [1, 1, 1, 1];
+  readonly #specularLocation: GlUniformLocation;
+  readonly #specularMapsLocation: GlUniformLocation;
+  readonly #specularSamplerLocations: readonly GlUniformLocation[];
   #disposed = false;
 
   /**
@@ -640,7 +669,10 @@ export class StandardProgram implements Disposable {
     this.#dielectricReflectanceLocation = locations[23];
     this.#environmentMap = locations[24];
     this.#environmentIntensity = locations[25];
-    this.#environmentMaxLod = locations[26];
+    this.#specularLocation = locations[26];
+    this.#specularMapsLocation = locations[27];
+    this.#specularSamplerLocations = locations.slice(28, 30);
+    this.#environmentMaxLod = locations[30];
   }
 
   /**
@@ -685,6 +717,10 @@ export class StandardProgram implements Disposable {
         "dielectricReflectanceOffset",
         "environmentMap",
         "environmentIntensity",
+        "specularOffset",
+        "specularMaps",
+        "specularIntensityMap",
+        "specularColorMap",
         "environmentMaxLod",
       ];
       return new StandardProgram(
@@ -923,6 +959,154 @@ export class StandardProgram implements Disposable {
     this.#gl.uniform3fv(this.#cameraPositionLocation, vec3Scratch);
   }
 
+  /** Configures ordinary or instanced programs using the material's authored texture slots. */
+  applyMaterial(
+    program: StandardPipeline,
+    material: StandardRenderItem["material"],
+    hasMap: boolean,
+    vertexColors: boolean,
+    opacity: number,
+    bind: BindStandardTexture,
+    model: Matrix4,
+    receivesShadow: boolean,
+  ): void {
+    let maps = 0;
+    for (const [slot, unit] of SURFACE_TEXTURE_UNITS) {
+      const source = material[slot];
+      if (source && bind(unit, source)) maps |= 1 << unit;
+    }
+    program.setSpecular?.(
+      material.specularIntensity,
+      material.specularColor,
+      maps >> SPECULAR_TEXTURE_UNIT,
+    );
+    program.setTextureTransforms?.(
+      material.textureTransformRows ?? null,
+      material.version,
+    );
+    program.setFeatures(
+      hasMap,
+      !!(maps & (1 << METAL_ROUGHNESS_TEXTURE_UNIT)),
+      !!(maps & (1 << EMISSIVE_TEXTURE_UNIT)),
+      !!(maps & (1 << NORMAL_TEXTURE_UNIT)),
+      !!(maps & (1 << OCCLUSION_TEXTURE_UNIT)),
+    );
+    program.setMapFactors(material.normalScale, material.occlusionStrength);
+    program.setReceivesShadow(receivesShadow);
+    program.setModel(model);
+    program.setBaseColor(
+      material.baseColor,
+      opacity,
+      material.alphaCutoff,
+      material.vertexColors && vertexColors,
+    );
+    program.setSurface(
+      material.metalness,
+      material.roughness,
+      material.emissive,
+      material.dielectricReflectance,
+      material.clearcoat,
+      material.clearcoatRoughness,
+    );
+  }
+
+  /** Restores the texture units touched by the standard pipeline, including on a failed draw. */
+  releaseMaps(
+    units: number,
+    nodeUnitsBound: number,
+    textureBound: boolean,
+    mapUnitActive: boolean,
+  ): void {
+    const gl = this.#gl;
+    const metalRoughnessBound = !!(units & (1 << METAL_ROUGHNESS_TEXTURE_UNIT));
+    const emissiveBound = !!(units & (1 << EMISSIVE_TEXTURE_UNIT));
+    const normalBound = !!(units & (1 << NORMAL_TEXTURE_UNIT));
+    const occlusionBound = !!(units & (1 << OCCLUSION_TEXTURE_UNIT));
+    const specularBound = units >> SPECULAR_TEXTURE_UNIT;
+    if (metalRoughnessBound && nodeUnitsBound === 0) {
+      // Unit 2 is already active when this frame bound only the packed map.
+      // If unit 0 was also borrowed, the restore above moved the active
+      // unit back to 0 and we have to re-select 2 before unbinding. Binding
+      // unit 3 after unit 2 does the same: the active unit is no longer 2.
+      if (
+        textureBound ||
+        mapUnitActive ||
+        emissiveBound ||
+        normalBound ||
+        occlusionBound ||
+        specularBound !== 0
+      ) {
+        gl.activeTexture(GL.TEXTURE0 + METAL_ROUGHNESS_TEXTURE_UNIT);
+      }
+      gl.bindTexture(GL.TEXTURE_2D, null);
+      if (!emissiveBound) {
+        gl.activeTexture(GL.TEXTURE0);
+      }
+    }
+    if (emissiveBound) {
+      // Unit 3 is already active when this frame bound only the emissive
+      // map. Restoring unit 0 and/or unit 2 first leaves a different unit
+      // active, so re-select 3 before unbinding.
+      if (
+        textureBound ||
+        metalRoughnessBound ||
+        mapUnitActive ||
+        normalBound ||
+        occlusionBound ||
+        specularBound !== 0
+      ) {
+        gl.activeTexture(GL.TEXTURE0 + EMISSIVE_TEXTURE_UNIT);
+      }
+      gl.bindTexture(GL.TEXTURE_2D, null);
+      gl.activeTexture(GL.TEXTURE0);
+    }
+    if (normalBound) {
+      gl.activeTexture(GL.TEXTURE0 + NORMAL_TEXTURE_UNIT);
+      gl.bindTexture(GL.TEXTURE_2D, null);
+    }
+    if (occlusionBound) {
+      gl.activeTexture(GL.TEXTURE0 + OCCLUSION_TEXTURE_UNIT);
+      gl.bindTexture(GL.TEXTURE_2D, null);
+    }
+    for (let i = 0; i < 2; i++)
+      if (specularBound & (1 << i)) {
+        gl.activeTexture(GL.TEXTURE0 + SPECULAR_TEXTURE_UNIT + i);
+        gl.bindTexture(GL.TEXTURE_2D, null);
+      }
+    if (normalBound || occlusionBound || specularBound !== 0)
+      gl.activeTexture(GL.TEXTURE0);
+  }
+
+  /** Selects dielectric Fresnel factors and the active specular and clearcoat maps. */
+  setSpecular(
+    intensity = 1,
+    color: readonly number[] = WHITE_SPECULAR,
+    maps = 0,
+  ): void {
+    const mirror = this.#specularMirror;
+    if (
+      mirror[0] !== color[0] ||
+      mirror[1] !== color[1] ||
+      mirror[2] !== color[2] ||
+      mirror[3] !== intensity
+    ) {
+      for (let i = 0; i < 4; i++) {
+        mirror[i] = i === 3 ? intensity : color[i];
+        colorScratch[i] = mirror[i] - 1;
+      }
+      this.#gl.uniform4fv(this.#specularLocation, colorScratch);
+    }
+    if (maps !== this.#specularMaps) {
+      this.#gl.uniform1i(this.#specularMapsLocation, maps);
+      for (let i = 0; i < 2; i++)
+        if (maps & (1 << i))
+          this.#gl.uniform1i(
+            this.#specularSamplerLocations[i],
+            SPECULAR_TEXTURE_UNIT + i,
+          );
+      this.#specularMaps = maps;
+    }
+  }
   /** Uploads per-slot UV rows on change and restores identity after a transformed draw. */
   setTextureTransforms(rows: Float32Array | null, version: number): void {
     if (rows === this.#uvRows && (rows === null || version === this.#uvVersion))

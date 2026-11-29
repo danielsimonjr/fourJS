@@ -160,6 +160,7 @@ export function shadedVertexBufferLayouts(
   morph?: WgpuMorph,
   instanced = false,
   vertexColors = false,
+  secondaryUv = false,
 ): readonly GpuVertexBufferLayout[] {
   const layouts: GpuVertexBufferLayout[] = [POSITION_BUFFER_LAYOUT];
   if (normals) {
@@ -167,6 +168,11 @@ export function shadedVertexBufferLayouts(
   }
   if (map) {
     layouts.push(UV_BUFFER_LAYOUT);
+    if (secondaryUv)
+      layouts.push({
+        arrayStride: 8,
+        attributes: [{ shaderLocation: 4, offset: 0, format: "float32x2" }],
+      });
   }
   if (vertexColors) layouts.push(COLOR_BUFFER_LAYOUT);
   if (morph !== undefined) {
@@ -222,6 +228,7 @@ export function shadedVertexStageWgsl(
   instanced = false,
   paddedNormalColumns = morph !== undefined,
   vertexColors = false,
+  secondaryUv = false,
 ): string {
   let input = `  @location(${String(POSITION_SHADER_LOCATION)}) position : vec3<f32>,`;
   if (normals) {
@@ -232,6 +239,7 @@ export function shadedVertexStageWgsl(
     input += `
   @location(${String(UV_SHADER_LOCATION)}) uv : vec2<f32>,`;
   }
+  if (secondaryUv) input += "\n  @location(4) uv1 : vec2<f32>,";
   if (vertexColors)
     input += `\n  @location(${String(COLOR_SHADER_LOCATION)}) vertexColor : vec4<f32>,`;
   if (morph !== undefined) {
@@ -276,7 +284,7 @@ ${
   @location(1) worldPosition : vec3<f32>,${vertexColors ? "\n  @location(3) color : vec4<f32>," : ""}${
     map
       ? `
-  @location(2) uv : vec2<f32>,`
+  @location(2) uv : vec2<f32>,${secondaryUv ? "\n  @location(4) uv1 : vec2<f32>," : ""}`
       : ""
   }
 };
@@ -293,7 +301,7 @@ ${morphed}${instanced ? INSTANCE_MATRICES_WGSL : ""}  let world = ${instanced ? 
   };${
     map
       ? `
-  output.uv = uv;`
+  output.uv = uv;${secondaryUv ? "\n  output.uv1 = uv1;" : ""}`
       : ""
   }
   let clip = draw.viewProjection * world;

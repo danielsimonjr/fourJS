@@ -524,6 +524,31 @@ describe("document shell", () => {
     expect(asset.ignored).toEqual([]);
   });
 
+  it("accepts required dielectric specular and checks its distinct factor domains", async () => {
+    const scene = (spec: Record<string, unknown>) =>
+      corrupt(triangleDocument(), (c) => {
+        c["extensionsUsed"] = c["extensionsRequired"] = [
+          "KHR_materials_specular",
+        ];
+        c["materials"] = [{ extensions: { KHR_materials_specular: spec } }];
+      });
+    expect((await load(scene({}))).materials[0]).toMatchObject({
+      specularIntensity: 1,
+      specularColor: [1, 1, 1],
+    });
+    expect(
+      (
+        await load(
+          scene({ specularFactor: 0.5, specularColorFactor: [5, 0.2, 1] }),
+        )
+      ).materials[0],
+    ).toMatchObject({ specularIntensity: 0.5, specularColor: [5, 0.2, 1] });
+    for (const spec of [
+      { specularFactor: 1.01 },
+      { specularColorFactor: [-0.1, 0, 1] },
+    ])
+      await expectRefusal(load(scene(spec)), /Specular strength/);
+  });
   it("reads scalar clearcoat factors and diagnoses unsupported texture slots", async () => {
     const fixture = (coat: Record<string, unknown>) =>
       corrupt(triangleDocument(), (c) => {
@@ -2096,6 +2121,7 @@ describe("materials (§59 tier)", () => {
       Float32Array.of(0.125, 0.75, 0.5, 0.375, 0.75, 0.125),
     );
     expect(second.uvs).toEqual(Float32Array.of(0, 1, 0, 1, 0, 1));
+    expect(second.uvs1).toEqual(first.uvs);
     const compressed = {
       ...document,
       meshes: [
@@ -2130,9 +2156,44 @@ describe("materials (§59 tier)", () => {
         emissiveTexture: { index: 0 },
       },
     ];
+    document.meshes = [
+      { primitives: [{ attributes, material: 0, indices: 1 }] },
+    ];
+    const mixed = await load(document, { decodeTexture: fakeDecode });
+    expect(mixed.materials[0].secondaryUvSlots).toEqual(["normalTexture"]);
+    expect(mixed.meshes[0].primitives[0].uvs).toEqual(second.uvs);
+    expect(mixed.meshes[0].primitives[0].uvs1).toEqual(first.uvs);
+    const dualCompressed = await load(
+      { ...compressed, materials: document.materials },
+      {
+        decodeTexture: fakeDecode,
+        dracoDecoder: (_bytes, ids) => {
+          expect(ids).toMatchObject({ TEXCOORD_0: 10, TEXCOORD_1: 12 });
+          return {
+            vertexCount: 3,
+            positions: TRI_POSITIONS,
+            uvs: new Float32Array(6),
+            uvs1: raw,
+          };
+        },
+      },
+    );
+    expect(dualCompressed.meshes[0].primitives[0].uvs1).toEqual(first.uvs);
     await expectRefusal(
-      load(document, { decodeTexture: fakeDecode }),
-      /distinct coordinate sets/,
+      load(
+        {
+          ...document,
+          materials: [
+            {
+              normalTexture: { index: 0, texCoord: 1 },
+              emissiveTexture: { index: 0 },
+              occlusionTexture: { index: 0, texCoord: 2 },
+            },
+          ],
+        },
+        { decodeTexture: fakeDecode },
+      ),
+      /two simultaneous/,
     );
   });
   it("decodes default normal and occlusion maps as linear data", async () => {

@@ -178,6 +178,8 @@ export interface BufferGeometryOptions {
    * bottom edge; see the module header.
    */
   uvs?: Float32Array;
+  /** Secondary UV coordinates for materials that select a second texture coordinate set. */
+  uvs1?: Float32Array;
   /**
    * Optional per-vertex straight RGBA colors, index-aligned with `positions`
    * (§53, §60a). Length must be `4 / 3` of `positions.length` — four floats
@@ -459,6 +461,7 @@ export class BufferGeometry extends Geometry {
   #normals: Float32Array | undefined;
 
   #uvs: Float32Array | undefined;
+  #uvs1: Float32Array | undefined;
 
   #colors: Float32Array | undefined;
 
@@ -519,7 +522,15 @@ export class BufferGeometry extends Geometry {
     this.#extraMorphTargets = options.extraMorphTargets;
     this.#positions = options.positions;
     this.#normals = options.normals;
+    validateAttribute(
+      "uvs1",
+      options.uvs1,
+      2,
+      options.positions.length / 3,
+      "§53, §55",
+    );
     this.#uvs = options.uvs;
+    this.#uvs1 = options.uvs1;
     this.#colors = options.colors;
     this.#joints = options.joints;
     this.#weights = options.weights;
@@ -557,6 +568,7 @@ export class BufferGeometry extends Geometry {
   }
 
   set positions(value: Float32Array) {
+    validateAttribute("uvs1", this.#uvs1, 2, value.length / 3, "§53, §55");
     validate(
       value,
       this.#normals,
@@ -646,6 +658,17 @@ export class BufferGeometry extends Geometry {
     );
     const before = this.byteLength;
     this.#uvs = value;
+    this.#mutated(before);
+  }
+
+  /** Secondary UVs, two finite floats per vertex. Edits in place require markDirty(). */
+  get uvs1(): Float32Array | undefined {
+    return this.#uvs1;
+  }
+  set uvs1(value: Float32Array | undefined) {
+    validateAttribute("uvs1", value, 2, this.#positions.length / 3, "§53, §55");
+    const before = this.byteLength;
+    this.#uvs1 = value;
     this.#mutated(before);
   }
 
@@ -948,6 +971,7 @@ export class BufferGeometry extends Geometry {
       this.#positions.byteLength +
       (this.#normals?.byteLength ?? 0) +
       (this.#uvs?.byteLength ?? 0) +
+      (this.#uvs1?.byteLength ?? 0) +
       (this.#colors?.byteLength ?? 0) +
       (this.#joints?.byteLength ?? 0) +
       (this.#weights?.byteLength ?? 0) +
@@ -1187,6 +1211,7 @@ export class BufferGeometry extends Geometry {
     this.#positions = EMPTY_POSITIONS;
     this.#normals = undefined;
     this.#uvs = undefined;
+    this.#uvs1 = undefined;
     this.#colors = undefined;
     this.#joints = undefined;
     this.#weights = undefined;
@@ -1217,6 +1242,7 @@ export function copyGeometryStreams(
     positions: copy(source.positions),
     normals: optional(source.normals),
     uvs: optional(source.uvs, 2),
+    uvs1: optional(source.uvs1, 2),
     colors: optional(source.colors, 4),
     joints:
       source.joints === undefined

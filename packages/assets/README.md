@@ -120,9 +120,17 @@ height at `infoPtr` and RGBA8 at `outPtr`). Tests use a hand-assembled stand-in.
 
 The glTF loader converts uncompressed line loops, line strips, triangle strips and triangle fans into native indexed line or triangle lists. The expanded indices share a document-wide byte bound equal to `maximumBytes`. Vertex, skin and morph streams retain their original indexing.
 
-When the sampled slots of a glTF material share one coordinate set, the loader selects that primitive's corresponding `TEXCOORD_n` stream, including overrides from `KHR_texture_transform`. Different primitives may select different sets. Simultaneous per-slot UV streams on one primitive are a separate renderer capability.
+When the sampled slots of a glTF material share one coordinate set, the loader selects that primitive's corresponding `TEXCOORD_n` stream, including overrides from `KHR_texture_transform`. Different primitives may select different sets.
+
+A primitive can sample two distinct glTF UV sets across its material slots. The loader orders the used sets by index, converts them to bottom-origin `uvs` and `uvs1`, and records the slots that select the secondary stream. Both uncompressed and Draco attributes use this mapping.
 
 `createTgaTextureLoader()` loads direct-color, grayscale and palette-indexed TGA textures, including RLE packets. It converts the file's horizontal and vertical origins to the native texture orientation and accepts the texture loader's decoded-size and expansion limits.
+
+Use `createBvhLoader()` to load text BVH motion capture. The returned
+`BvhAsset` retains the source hierarchy, local joint offsets, ordered motion
+channels and frame interval in seconds. `instantiateBvh(asset)` from `fourJS`
+returns a root bone, skeleton and animation clip. Add the root to your scene
+and call `new AnimationMixer(skeleton).play(clip)` to animate the hierarchy.
 
 Use `createMddLoader()` to load LightWave MDD vertex animation. Call
 `cache.sample(timeInSeconds, positions)` with a reusable XYZ buffer matching the
@@ -145,3 +153,14 @@ at `(normalized * (size - 1) + 0.5) / size` to align with texel centers.
 `create3dlLutLoader()` reads uniformly spaced Autodesk 3DL tables into the
 same representation. Both formats work with the float sampler and 3D texture
 conversion.
+
+### Additive Manufacturing File Format
+
+Register `createAmfLoader()` to read AMF XML or ZIP/ZIP64 archives containing one
+`.amf` document. Positions are converted to metres, and each named object retains
+its indexed volumes, optional vertex normals and material assignments. Colors
+may be bound to materials, objects, volumes, vertices or triangles. Undefined
+material IDs retain the object tint or the original AMF loader's default blue.
+The loader bounds input with `maximumBytes` and cumulative decoded storage with
+`maximumDecodedBytes`. Constellations, textures, composite materials and curved
+edges are unsupported.

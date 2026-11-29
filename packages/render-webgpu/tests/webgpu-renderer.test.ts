@@ -114,6 +114,7 @@ class TestGeometry {
   weights: Float32Array | undefined;
 
   uvs: Float32Array | undefined;
+  uvs1?: Float32Array;
 
   colors: Float32Array | undefined;
 
@@ -2325,6 +2326,10 @@ class TestLitMaterial {
 
 /** §59's `StandardMaterial`, reduced the same way. */
 class TestStandardMaterial {
+  specularIntensity?: number;
+  specularColor?: [number, number, number];
+  specularIntensityMap?: TestTexture | null;
+  specularColorMap?: TestTexture | null;
   vertexColors?: boolean;
   alphaCutoff?: number | null;
   readonly kind: string = "standard";
@@ -3180,6 +3185,8 @@ describe("WebgpuRenderer shadows (§69, WP-R1.7)", () => {
     material.textureTransformRows[2] = 0.25;
     material.map = new TestTexture();
     const geometry = texturedTriangle(new Float32Array(12).fill(1));
+    geometry.uvs1 = new Float32Array(6);
+    material.textureTransformRows[3] = 1;
     const mesh = new Renderable(geometry.asGeometry, material.asMaterial);
     root.add(mesh);
     const view = createView();
@@ -4882,7 +4889,50 @@ describe("WebgpuRenderer standard surface maps (WP-W4.2)", () => {
     ).toHaveLength(1);
   });
 
-  it("binds the five-entry surface group at group 2 for a normal map", () => {
+  it("builds the mixed-coordinate variant for all seven slot selectors and restores primary-only draws", () => {
+    const geometry = uvTriangle();
+    geometry.uvs1 = new Float32Array(6);
+    const material = new TestStandardMaterial();
+    material.map = new TestTexture();
+    material.textureTransformRows = new Float32Array(56);
+    for (const index of [3, 11, 19, 27, 35, 43, 51]) {
+      material.textureTransformRows.fill(0);
+      material.textureTransformRows[index] = 1;
+      draw(material, geometry);
+    }
+    expect(
+      moduleLabels(harness.gpu).some((label) => label.includes("|uv1")),
+    ).toBe(true);
+    material.textureTransformRows.fill(0);
+    draw(material, geometry);
+    geometry.uvs1 = undefined;
+    geometry.version++;
+    draw(material, geometry);
+  });
+
+  it("packs full-range dielectric factors and caches independent surface variants", () => {
+    const material = new TestStandardMaterial();
+    material.specularIntensity = 0.375;
+    material.specularColor = [2, 0.25, 0.5];
+    draw(material);
+    expect(drawUniformUpload(harness.gpu)).toContain(2);
+    material.specularIntensityMap = new TestTexture();
+    draw(material);
+    material.specularIntensityMap = null;
+    material.specularColorMap = new TestTexture();
+    draw(material);
+    expect(surfaceGroups()).toHaveLength(2);
+    expect(
+      moduleLabels(harness.gpu).some((label) =>
+        label.includes("|specular-maps"),
+      ),
+    ).toBe(true);
+    const words = drawUniformUpload(harness.gpu);
+    const end = words.indexOf(0.375);
+    expect(end % (UNIFORM_STRIDE_BYTES / 4)).toBe(59);
+    expect(words.slice(end - 3, end + 1)).toEqual([2, 0.25, 0.5, 0.375]);
+  });
+  it("binds the surface group at group 2 for a normal map", () => {
     const material = new TestStandardMaterial();
     material.normalMap = new TestTexture();
     draw(material);
@@ -4891,7 +4941,9 @@ describe("WebgpuRenderer standard surface maps (WP-W4.2)", () => {
     expect(layoutLabels(harness.gpu)).toContain("fourJS:surface");
     const groups = surfaceGroups();
     expect(groups).toHaveLength(1);
-    expect(groups[0]?.entries.map((e) => e.binding)).toEqual([0, 1, 2, 3, 4]);
+    expect(groups[0]?.entries.map((e) => e.binding)).toEqual([
+      0, 1, 2, 3, 4, 5, 6, 7, 8,
+    ]);
     expect(bindGroupOffsets(harness.gpu, 2)).toHaveLength(1);
     expect(bindGroupOffsets(harness.gpu, 3)).toEqual([]);
     expect(

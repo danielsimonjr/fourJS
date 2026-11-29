@@ -1,6 +1,26 @@
 import { FourError } from "@fourjs/core";
-import { Vector3, rayBoxParameter } from "@fourjs/math";
+import {
+  Vector3,
+  rayBoxParameter,
+  Box3,
+  CapsuleTriangleContact,
+  Triangle,
+  capsuleTriangleContact,
+  type Capsule,
+  type Matrix4,
+} from "@fourjs/math";
 import { triangleParameter, type PickableTriangles } from "./triangle-data.js";
+
+/** Deepest triangle contact of a capsule with a static mesh. All vectors are in the capsule's space. */
+export class StaticMeshContact extends CapsuleTriangleContact {
+  /** Triangle ordinal in the original indexed or nonindexed draw order. */
+  triangleIndex = -1;
+}
+
+const nodeBounds = new Box3(),
+  capsuleBounds = new Box3();
+const triangle = new Triangle(),
+  candidate = new CapsuleTriangleContact();
 
 interface BoundsNode {
   min: Vector3;
@@ -98,6 +118,63 @@ export class StaticTriangleIndex {
     if (rayBoxParameter(origin, direction, root.min, root.max) < 0) return -1;
     const hit = this.#visit(root, origin, direction, Infinity);
     return hit === Infinity ? -1 : hit;
+  }
+
+  /**
+   * Finds the deepest individual triangle contact. Ties select the lower source
+   * triangle ordinal. The optional affine matrix maps mesh vertices into the
+   * capsule's space, including shear, reflection and singular transforms.
+   * On a miss the supplied contact is left untouched.
+   */
+  intersectCapsule(
+    capsule: Capsule,
+    out: StaticMeshContact,
+    worldMatrix?: Matrix4,
+  ): StaticMeshContact | null {
+    this.#lastTriangleTests = 0;
+    if (capsule.radius < 0 || this.#root.end === 0) return null;
+    capsule.getBoundingBox(capsuleBounds);
+    let best = -1,
+      bestIndex = Infinity;
+    const { positions, indices } = this.#triangles;
+    const read = (v: Vector3, corner: number) => {
+      v.fromArray(positions, 3 * (indices?.[corner] ?? corner));
+      if (worldMatrix) v.applyMatrix4(worldMatrix);
+    };
+    const visit = (node: BoundsNode): void => {
+      nodeBounds.set(node.min, node.max);
+      if (worldMatrix) nodeBounds.applyMatrix4(worldMatrix);
+      if (
+        !capsuleBounds.intersectsBox(nodeBounds) ||
+        !capsule.intersectsBox(nodeBounds)
+      )
+        return;
+      if (node.left && node.right) {
+        visit(node.left);
+        visit(node.right);
+        return;
+      }
+      for (let i = node.start; i < node.end; i++) {
+        const index = this.#order[i],
+          first = index * 3;
+        read(triangle.a, first);
+        read(triangle.b, first + 1);
+        read(triangle.c, first + 2);
+        this.#lastTriangleTests++;
+        if (
+          capsuleTriangleContact(capsule, triangle, candidate) &&
+          (candidate.depth > best ||
+            (candidate.depth === best && index < bestIndex))
+        ) {
+          best = candidate.depth;
+          bestIndex = index;
+          out.copy(candidate);
+          out.triangleIndex = index;
+        }
+      }
+    };
+    visit(this.#root);
+    return best < 0 ? null : out;
   }
 
   #visit(

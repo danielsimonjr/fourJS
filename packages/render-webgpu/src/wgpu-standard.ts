@@ -90,12 +90,13 @@
  * surface group = createSurfaceBindGroupLayout (wgpu-bindings.ts):
  *   binding 0 mrTexture   1 surfaceSampler (shared, filtering)
  *   binding 2 normalTexture  3 occlusionTexture  4 emissiveTexture
+ *   bindings 5,6 dielectric weight/color textures, 7,8 their samplers
  * ```
  *
  * MR keeps bindings 0/1, so a draw with any of the three new maps binds this
  * layout *instead of* the 2-entry MR layout, at `map ? 3 : 2`. The shader
  * declares only the bindings its variant samples; the bind group supplies all
- * five, absent ones as 1x1 defaults ({@link SURFACE_DEFAULT_TEXELS}: white for
+ * of them, absent textures as 1x1 defaults ({@link SURFACE_DEFAULT_TEXELS}: white for
  * mr/occlusion/emissive, flat `(0.5, 0.5, 1)` for normal). WebGL's switches
  * are runtime booleans; here each is a compile-time variant flag, so absent
  * maps cost nothing in the shader.
@@ -111,6 +112,10 @@
 
 import {
   SURFACE_EMISSIVE_BINDING,
+  SURFACE_SPECULAR_INTENSITY_BINDING,
+  SURFACE_SPECULAR_COLOR_BINDING,
+  SURFACE_SPECULAR_INTENSITY_SAMPLER,
+  SURFACE_SPECULAR_COLOR_SAMPLER,
   SURFACE_MR_BINDING,
   SURFACE_NORMAL_BINDING,
   SURFACE_OCCLUSION_BINDING,
@@ -148,6 +153,9 @@ export interface SurfaceMaps {
   readonly emissive: boolean;
   /** Sample each slot with its material UV transform. */
   readonly uvTransform?: boolean;
+  /** Sample dielectric weight and color maps, using white for a missing slot. */
+  readonly specularMaps?: boolean;
+  readonly secondaryUv?: boolean;
 }
 
 /** No detail maps — the landed variants, byte-identical. */
@@ -167,6 +175,8 @@ export const SURFACE_DEFAULT_TEXELS = Object.freeze({
   normal: [128, 128, 255, 255],
   occlusion: [255, 255, 255, 255],
   emissive: [255, 255, 255, 255],
+  specularIntensity: [255, 255, 255, 255],
+  specularColor: [255, 255, 255, 255],
 } as const);
 
 /**
@@ -192,6 +202,13 @@ export function surfaceBindingWgsl(
   if (surface.emissive) {
     lines.push(decl(SURFACE_EMISSIVE_BINDING, "emissiveTexture"));
   }
+  if (surface.specularMaps)
+    lines.push(
+      decl(SURFACE_SPECULAR_INTENSITY_BINDING, "specularIntensityTexture"),
+      decl(SURFACE_SPECULAR_COLOR_BINDING, "specularColorTexture"),
+      `@group(${g}) @binding(${String(SURFACE_SPECULAR_INTENSITY_SAMPLER)}) var specularIntensitySampler : sampler;`,
+      `@group(${g}) @binding(${String(SURFACE_SPECULAR_COLOR_SAMPLER)}) var specularColorSampler : sampler;`,
+    );
   return lines.join("\n");
 }
 
@@ -238,7 +255,7 @@ export const STANDARD_UNIFORM_BYTES = 256;
 /** Byte offset of clearcoat strength and roughness in the physical material block. */
 export const STANDARD_COAT_OFFSET = 224;
 
-/** Two aligned draw blocks: the second holds five pairs of vec4 affine rows. */
+/** Two aligned draw blocks. The second holds seven pairs of UV rows and dielectric factors. */
 export const STANDARD_UV_UNIFORM_BYTES = 512;
 
 /**
@@ -312,7 +329,7 @@ export const STANDARD_MORPH_WEIGHTS_OFFSET = 240;
 const ENVIRONMENT_WGSL = `
 @group(1) @binding(3) var environmentMap : texture_cube<f32>;
 @group(1) @binding(4) var environmentSampler : sampler;
-fn environmentLobe(n: vec3<f32>, v: vec3<f32>, diffuse: vec3<f32>, f0: vec3<f32>, alpha2: f32) -> vec3<f32> {
+fn environmentLobe(n: vec3<f32>, v: vec3<f32>, diffuse: vec3<f32>, f0: vec3<f32>, f90: f32, alpha2: f32) -> vec3<f32> {
   let r = reflect(-v,n);
   let upN = select(vec3<f32>(1,0,0), vec3<f32>(0,0,1), abs(n.z)<0.99);
   let upR = select(vec3<f32>(1,0,0), vec3<f32>(0,0,1), abs(r.z)<0.99);
@@ -343,7 +360,7 @@ fn environmentLobe(n: vec3<f32>, v: vec3<f32>, diffuse: vec3<f32>, f0: vec3<f32>
     weight = 1.0;
   }
   let nv = clamp(dot(n,v),0.0,1.0);
-  let fresnel = f0 + (max(vec3<f32>(1.0-sqrt(sqrt(alpha2))),f0)-f0)*pow(1.0-nv,5.0);
+  let fresnel = f0 + (max(vec3<f32>(f90*(1.0-sqrt(sqrt(alpha2)))),f0)-f0)*pow(1.0-nv,5.0);
   return lights.counts.y*(irradiance*diffuse*(1.0-fresnel)/32.0 + radiance*fresnel/max(weight,1e-5));
 }`;
 
@@ -375,7 +392,11 @@ export function standardShaderSource(
   environment = false,
   vertexColors = false,
 ): string {
-  const detail = surface.normal || surface.occlusion || surface.emissive;
+  const detail =
+    surface.normal ||
+    surface.occlusion ||
+    surface.emissive ||
+    surface.specularMaps === true;
   const surfaceGroup = map
     ? SHADED_MR_BIND_GROUP_INDEX
     : SHADED_MAP_BIND_GROUP_INDEX;
@@ -388,16 +409,19 @@ export function standardShaderSource(
   if (surface.uvTransform) {
     drawBlock = drawBlock.replace(
       "\n};",
-      "\n  @align(256) uvRows : array<vec4<f32>, 10>,\n};",
+      "\n  @align(256) uvRows : array<vec4<f32>, 14>,\n  specularFactors : vec4<f32>,\n};",
     );
     drawBlock += `
-fn materialUv(uv: vec2<f32>, row: u32) -> vec2<f32> {
+fn materialUv(${surface.secondaryUv ? "primary: vec2<f32>, secondary: vec2<f32>" : "uv: vec2<f32>"}, row: u32) -> vec2<f32> {
+  ${surface.secondaryUv ? "let uv=select(primary,secondary,draw.uvRows[row].w==1.0);" : ""}
   let p = vec3<f32>(uv, 1.0);
   return uv + vec2<f32>(dot(draw.uvRows[row].xyz, p), dot(draw.uvRows[row + 1u].xyz, p));
 }`;
   }
   const uv = (slot: number): string =>
-    surface.uvTransform ? `materialUv(input.uv, ${slot * 2}u)` : "input.uv";
+    surface.uvTransform
+      ? `materialUv(input.uv, ${surface.secondaryUv ? "input.uv1, " : ""}${slot * 2}u)`
+      : "input.uv";
   return `${drawBlock}
 
 ${shadow ? SHADOW_LIGHT_UNIFORM_WGSL : LIGHT_UNIFORM_WGSL}${
@@ -422,7 +446,7 @@ ${surfaceBindingWgsl(surfaceGroup, surface, false)}`
         : ""
   }
 
-${shadedVertexStageWgsl(normals, map || metalRoughness || detail, morph, instanced, true, vertexColors)}
+${shadedVertexStageWgsl(normals, map || metalRoughness || detail, morph, instanced, true, vertexColors, surface.secondaryUv)}
 
 ${PUNCTUAL_LIGHT_WGSL}
 
@@ -446,6 +470,7 @@ fn directLobe(
   nDotL : f32,
   diffuseColor : vec3<f32>,
   f0 : vec3<f32>,
+  f90 : f32,
   alpha2 : f32,
 ) -> vec3<f32> {
   let h = normalize(l + v);
@@ -460,19 +485,19 @@ fn directLobe(
   let visibilityL = nDotV * sqrt(nDotL * nDotL * (1.0 - alpha2) + alpha2);
   let visibility = 0.5 / max(visibilityV + visibilityL, 1e-6);
 
-  let fresnel = f0 + (vec3<f32>(1.0) - f0) * pow(1.0 - vDotH, 5.0);
+  let fresnel = f0 + (vec3<f32>(f90) - f0) * pow(1.0 - vDotH, 5.0);
   let specular = vec3<f32>(distribution * visibility) * fresnel;
 
   return diffuseColor + specular;
 }
 
-fn layeredLobe(n:vec3<f32>, v:vec3<f32>, l:vec3<f32>, nDotL:f32, diffuseColor:vec3<f32>, f0:vec3<f32>, alpha2:f32) -> vec3<f32> {
-  let base = directLobe(n,v,l,nDotL,diffuseColor,f0,alpha2);
+fn layeredLobe(n:vec3<f32>, v:vec3<f32>, l:vec3<f32>, nDotL:f32, diffuseColor:vec3<f32>, f0:vec3<f32>, f90:f32, alpha2:f32) -> vec3<f32> {
+  let base = directLobe(n,v,l,nDotL,diffuseColor,f0,f90,alpha2);
   if(draw.coat.x==0.0) { return base; }
   let fresnel = 0.04 + 0.96 * pow(1.0 - clamp(dot(n,v),0.0,1.0),5.0);
   let r=max(draw.coat.y,MIN_ROUGHNESS);
   return base*(1.0-draw.coat.x*fresnel) + draw.coat.x*
-    directLobe(n,v,l,nDotL,vec3<f32>(0.0),vec3<f32>(0.04),r*r*r*r);
+    directLobe(n,v,l,nDotL,vec3<f32>(0.0),vec3<f32>(0.04),1.0,r*r*r*r);
 }
 
 @fragment
@@ -503,7 +528,14 @@ ${
   let metalness = draw.surface.x;`
   }
   let diffuseColor = albedo * (1.0 - metalness);
-  let f0 = mix(vec3<f32>(DIELECTRIC_F0 + draw.emissive.w), albedo, metalness);
+  var specularFactors = ${surface.uvTransform ? "draw.specularFactors" : "vec4<f32>(1.0)"};${
+    surface.specularMaps
+      ? `
+  specularFactors *= vec4<f32>(textureSample(specularColorTexture, specularColorSampler, ${uv(6)}).rgb, textureSample(specularIntensityTexture, specularIntensitySampler, ${uv(5)}).a);`
+      : ""
+  }
+  let f0 = mix(min(vec3<f32>(1.0), (DIELECTRIC_F0 + draw.emissive.w) * specularFactors.rgb) * specularFactors.a, albedo, metalness);
+  let f90 = mix(specularFactors.a, 1.0, metalness);
   let normalLength = length(input.normal);
   var nHemi = select(vec3<f32>(0.0), input.normal / normalLength, normalLength > 0.0);${
     surface.normal
@@ -531,9 +563,9 @@ ${
     let alpha2 = alpha * alpha;${
       environment
         ? `
-    var indirect = environmentLobe(n, v, diffuseColor, f0, pow(${metalRoughness ? "roughness" : "draw.surface.y"},4.0)) * coatTransmission;
+    var indirect = environmentLobe(n, v, diffuseColor, f0, f90, pow(${metalRoughness ? "roughness" : "draw.surface.y"},4.0)) * coatTransmission;
     if (draw.coat.x > 0.0) {
-      indirect += draw.coat.x * environmentLobe(n,v,vec3<f32>(0),vec3<f32>(0.04),pow(draw.coat.y,4.0));
+      indirect += draw.coat.x * environmentLobe(n,v,vec3<f32>(0),vec3<f32>(0.04),1.0,pow(draw.coat.y,4.0));
     }
     shaded += indirect${surface.occlusion ? " * occlusion" : ""};`
         : ""
@@ -545,11 +577,11 @@ ${
     if (nDotL > 0.0) {
       ${
         shadow
-          ? `var direct = layeredLobe(n, v, l, nDotL, diffuseColor, f0, alpha2)
+          ? `var direct = layeredLobe(n, v, l, nDotL, diffuseColor, f0, f90, alpha2)
         * lights.lightColor.xyz * nDotL;
       direct = direct * shadowFactor(input.worldPosition, n);
       shaded = shaded + direct;`
-          : `shaded = shaded + layeredLobe(n, v, l, nDotL, diffuseColor, f0, alpha2)
+          : `shaded = shaded + layeredLobe(n, v, l, nDotL, diffuseColor, f0, f90, alpha2)
         * lights.lightColor.xyz * nDotL;`
       }
     }
@@ -560,7 +592,7 @@ ${
       let pnDotL = dot(n, punctual.direction);
       if (pnDotL > 0.0) {
         shaded = shaded
-          + layeredLobe(n, v, punctual.direction, pnDotL, diffuseColor, f0, alpha2)
+          + layeredLobe(n, v, punctual.direction, pnDotL, diffuseColor, f0, f90, alpha2)
           * punctual.irradiance * pnDotL${
             shadow
               ? `

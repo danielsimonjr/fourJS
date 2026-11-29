@@ -23,11 +23,16 @@ const slots = [
   ["emissiveMap", "emissiveTexture"],
   ["normalMap", "normalTexture"],
   ["occlusionMap", "occlusionTexture"],
+  ["specularIntensityMap", "specularTexture"],
+  ["specularColorMap", "specularColorTexture"],
 ] as const;
 
 /** Converts F(T(F(uv))) into glTF offset, scale and rotation, where F flips V. */
 function transform(rows: Float32Array | null, base: number) {
-  if (!rows || !rows.subarray(base, base + 8).some((v) => v !== 0))
+  if (
+    !rows ||
+    !rows.subarray(base, base + 8).some((v, i) => i !== 3 && v !== 0)
+  )
     return undefined;
   const a = 1 + rows[base],
     b = -rows[base + 1],
@@ -62,7 +67,10 @@ export function materialTextureWriter() {
         throw new RangeError(
           "glTF image export requires live CPU-backed 2D RGBA8 textures and isotropic filtering.",
         );
-      const color = native === "map" || native === "emissiveMap";
+      const color =
+        native === "map" ||
+        native === "emissiveMap" ||
+        native === "specularColorMap";
       const cache = color ? colorImages : dataImages;
       let image = cache.get(texture);
       if (!image) {
@@ -85,6 +93,8 @@ export function materialTextureWriter() {
         throw new RangeError("glTF occlusion strength must be in [0, 1].");
       result[key] = {
         image,
+        texCoord:
+          material.textureTransformRows?.[i * 8 + 3] === 1 ? 1 : undefined,
         sampler: {
           magFilter: filters[mag],
           minFilter: filters[texture.minFilter ?? mag],

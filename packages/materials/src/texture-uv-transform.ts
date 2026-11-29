@@ -1,9 +1,17 @@
 /** A texture binding on a metallic-roughness material. */
 export type StandardTextureSlot =
-  "map" | "metalRoughnessMap" | "emissiveMap" | "normalMap" | "occlusionMap";
+  | "map"
+  | "metalRoughnessMap"
+  | "emissiveMap"
+  | "normalMap"
+  | "occlusionMap"
+  | "specularIntensityMap"
+  | "specularColorMap";
 
 /** Scales UVs about the origin, rotates them counterclockwise in radians, then adds an offset. */
 export interface TextureUvTransform {
+  /** Native UV stream to sample before applying the transform. Defaults to primary UVs. */
+  readonly texCoord?: 0 | 1;
   /** Translation in UV coordinates, defaulting to zero. */
   readonly offset?: readonly [number, number];
   /** Scale along the U and V axes, defaulting to one. Negative values mirror. */
@@ -24,6 +32,8 @@ export const STANDARD_TEXTURE_SLOTS = [
   "emissiveMap",
   "normalMap",
   "occlusionMap",
+  "specularIntensityMap",
+  "specularColorMap",
 ] as const;
 
 /** Writes two padded affine rows relative to identity, ready for either backend. */
@@ -46,6 +56,10 @@ export function writeTextureUvTransform(
   }
   const c = Math.cos(angle);
   const s = Math.sin(angle);
+  const set = transform?.texCoord ?? 0;
+  if (set !== 0 && set !== 1)
+    throw new RangeError("Texture coordinate set must be 0 or 1.");
+  rows[base + 3] = set;
   rows[base] = c * sx - 1;
   rows[base + 1] = -s * sy;
   rows[base + 2] = u;
