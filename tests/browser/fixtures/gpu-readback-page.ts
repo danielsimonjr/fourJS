@@ -1,3 +1,4 @@
+import { probeAlphaCutoff } from "./alpha-cutoff-page.js";
 import { probeXrFramebuffer } from "./webxr-page.js";
 import { probePointLists } from "./point-list-page.js";
 import { planeGeometry } from "@fourjs/geometry";
@@ -20,6 +21,7 @@ import {
 
 declare global {
   interface Window {
+    fourAlphaCutoffProbe?: typeof probeAlphaCutoff;
     fourXrFramebufferProbe?: typeof probeXrFramebuffer;
     fourPointListProbe?: typeof probePointLists;
     fourReadbackProbe?: (
@@ -27,6 +29,7 @@ declare global {
     ) => Promise<{ snapshot: number[]; sampled: number[] }>;
   }
 }
+window.fourAlphaCutoffProbe = probeAlphaCutoff;
 window.fourXrFramebufferProbe = probeXrFramebuffer;
 window.fourPointListProbe = probePointLists;
 window.fourReadbackProbe = async (backend) => {

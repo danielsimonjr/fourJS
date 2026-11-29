@@ -115,6 +115,7 @@ import {
   RenderTarget,
   buildInterpolatedRenderList,
   buildRenderList,
+  getCubeBackground,
   buildViewRenderList,
   MAX_SKINNING_JOINTS,
   MAX_TEXTURE_SKINNING_JOINTS,
@@ -143,6 +144,7 @@ import {
   type RendererOptions,
   type ScissorRect,
 } from "@fourjs/render";
+import { WgpuCubeBackground } from "./wgpu-cube-background.js";
 import type { Node, Viewport } from "@fourjs/scene";
 
 import {
@@ -846,6 +848,8 @@ export class WebgpuRenderer implements Renderer {
   #geometries: WgpuGeometryCache | null = null;
 
   #textures: WgpuTextureCache | null = null;
+  /** Device-local environment shaders and attachment-format variants. */
+  #cubeBackground: WgpuCubeBackground | null = null;
 
   /**
    * §61's render targets (WP-R1.6, `wgpu-render-target.ts`) — the fourth
@@ -1526,6 +1530,9 @@ export class WebgpuRenderer implements Renderer {
       }
     }
 
+    const background = getCubeBackground(root);
+    const cube =
+      background === undefined ? null : textures.acquireResource(background);
     // Sized before recording: one clear block per view plus, at worst, one
     // block per item per view — plus one block per caster when §69's pass
     // will run (WP-R1.7; `+ 0` on every other frame, so the growth sequence
@@ -1534,7 +1541,8 @@ export class WebgpuRenderer implements Renderer {
     this.#growUniforms(
       device,
       layout,
-      views.length * (1 + items.length) + items.length * shadowTiles,
+      views.length * (1 + items.length + (cube === null ? 0 : 1)) +
+        items.length * shadowTiles,
     );
     const bindGroup = this.#bindGroup;
     const uniformBuffer = this.#uniformBuffer;
@@ -1761,6 +1769,35 @@ export class WebgpuRenderer implements Renderer {
           frameStencil,
         );
         block += 1;
+      }
+
+      if (cube !== null) {
+        this.#cubeBackground ??= new WgpuCubeBackground(
+          device,
+          layout,
+          textures.cubeBindGroupLayout,
+        );
+        this.#writeBlock(
+          block,
+          camera.inverseProjectionMatrix,
+          camera.transform.worldMatrix,
+          0,
+          0,
+          0,
+          0,
+        );
+        pass.setPipeline(
+          this.#cubeBackground.pipeline(this.#frameFormat, depthFormat),
+        );
+        pass.setBindGroup(
+          0,
+          bindGroup,
+          dynamicOffset(block * UNIFORM_STRIDE_BYTES),
+        );
+        pass.setBindGroup(1, cube.bindGroup);
+        pass.draw(3);
+        block++;
+        if (statistics !== null) countDraw(statistics, "triangle-list", 3, 1);
       }
 
       // §87's cull, against the un-remapped matrix in the WebGL clip convention
@@ -2812,6 +2849,11 @@ export class WebgpuRenderer implements Renderer {
     const host: PickingRendererHost = {
       device: () => this.#device,
       geometries: () => this.#geometries,
+      cutoutLayout: () => this.#textures?.bindGroupLayout ?? null,
+      cutoutTexture: (map) =>
+        this.#textures && this.#renderTargets
+          ? resolveFrameTexture(this.#textures, this.#renderTargets, null, map)
+          : null,
       particles: () => this.#particles,
       renderTargets: () => this.#renderTargets,
       surfaceWidth: () => Math.round(this.#width * this.#resolution),
@@ -3622,6 +3664,7 @@ export class WebgpuRenderer implements Renderer {
     this.#shadowBindGroupView = null;
     this.#geometries = null;
     this.#textures = null;
+    this.#cubeBackground = null;
     this.#renderTargets = null;
     this.#particles = null;
     this.#pipelines = null;
@@ -4376,10 +4419,27 @@ export class WebgpuRenderer implements Renderer {
         if (geometry === null) {
           continue;
         }
+        const material = item.kind === "standard" ? item.material : null;
+        const cutoff = material?.alphaCutoff ?? null;
+        const factor =
+          material === null
+            ? 1
+            : material.baseColor[3] * (material.opacity ?? 1);
+        const map = material?.map;
+        let maskGroup: GpuBindGroup | null = null;
+        if (cutoff !== null) {
+          if (factor < cutoff) continue;
+          if (map != null && geometry.uvBuffer !== null) {
+            maskGroup =
+              this.#textures &&
+              resolveFrameTexture(this.#textures, renderTargets, target, map);
+            if (maskGroup === null) continue;
+          }
+        }
         const pipeline = pipelines.acquire({
           kind: "shadow",
           vertexColors: false,
-          map: false,
+          map: maskGroup !== null,
           blend: "none",
           depthTest: true,
           depthWrite: true,
@@ -4395,6 +4455,11 @@ export class WebgpuRenderer implements Renderer {
           continue;
         }
         this.#writeBlock(block, tileMatrix, item.worldMatrix, 0, 0, 0, 0);
+        if (maskGroup !== null) {
+          const offset = block * UNIFORM_STRIDE_FLOATS + DRAW_NORMAL_OFFSET / 4;
+          this.#uniformStaging[offset] = factor;
+          this.#uniformStaging[offset + 1] = cutoff ?? 0;
+        }
         pass.setPipeline(pipeline);
         pass.setBindGroup(
           0,
@@ -4402,6 +4467,10 @@ export class WebgpuRenderer implements Renderer {
           dynamicOffset(block * UNIFORM_STRIDE_BYTES),
         );
         pass.setVertexBuffer(0, geometry.positionBuffer);
+        if (maskGroup !== null && geometry.uvBuffer !== null) {
+          pass.setBindGroup(1, maskGroup);
+          pass.setVertexBuffer(1, geometry.uvBuffer);
+        }
         if (geometry.indexBuffer !== null && geometry.indexFormat !== null) {
           pass.setIndexBuffer(geometry.indexBuffer, geometry.indexFormat);
           pass.drawIndexed(geometry.count);
@@ -4431,6 +4500,11 @@ export class WebgpuRenderer implements Renderer {
   #writeSurface(block: number, material: StandardMaterialLike): void {
     const staging = this.#uniformStaging;
     const base = block * UNIFORM_STRIDE_FLOATS;
+    // Standard's final two normal-column padding words hold cutoff and enable.
+    // Column zero remains the independent one-target morph weight.
+    const normal = base + DRAW_NORMAL_OFFSET / 4;
+    staging[normal + 7] = material.alphaCutoff ?? 0;
+    staging[normal + 11] = material.alphaCutoff == null ? 0 : 1;
     const emissiveBase = base + STANDARD_EMISSIVE_OFFSET / 4;
     const emissive = material.emissive;
     staging[emissiveBase] = emissive[0];
@@ -4686,6 +4760,7 @@ export class WebgpuRenderer implements Renderer {
       // The frame-level handles too: `render` already returns while lost,
       // but a handle that outlives its device is the kind of thing a future
       // restore path would trip over (2026-09-11 stability audit).
+      this.#cubeBackground = null;
       this.#bindGroupLayout = null;
       this.#uniformBuffer = null;
       this.#bindGroup = null;

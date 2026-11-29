@@ -106,6 +106,7 @@ import {
   type GpuTextureView,
   type GpuVertexBufferLayout,
 } from "./webgpu-device.js";
+import { CUTOUT_SHADER_SOURCE } from "./wgpu-cutout.js";
 import type { WgpuGeometryCache, WgpuGeometryRecord } from "./wgpu-geometry.js";
 import {
   PARTICLE_VERTEX_BUFFER_LAYOUTS,
@@ -125,6 +126,7 @@ import {
 import {
   FRAGMENT_ENTRY_POINT,
   POSITION_BUFFER_LAYOUT,
+  UV_BUFFER_LAYOUT,
   VERTEX_ENTRY_POINT,
 } from "./wgpu-unlit.js";
 
@@ -149,10 +151,9 @@ export const ID_MODEL_OFFSET = 64;
 export const ID_PICK_OFFSET = 128;
 
 /**
- * Size of the `IdUniforms` block in bytes — viewProjection + model + pickId.
- * Not the 256-byte stride: this is `minBindingSize`.
+ * Size of the shared ID binding, including the optional cutout parameter tail.
  */
-export const ID_UNIFORM_BYTES = 144;
+export const ID_UNIFORM_BYTES = 160;
 
 /** Byte offset of `ParticleIdUniforms.projection`. */
 export const PARTICLE_ID_PROJECTION_OFFSET = 0;
@@ -370,6 +371,7 @@ function createMeshIdPipelines(
 
 /** One item the pass will actually draw. */
 interface PackedDraw {
+  readonly mask?: { group: GpuBindGroup; factor: number; cutoff: number };
   readonly pipeline: GpuRenderPipeline;
   readonly geometry: WgpuGeometryRecord;
   readonly model: Matrix4;
@@ -454,6 +456,8 @@ export class WebgpuPickingService implements PickingService {
   /** The offscreen id buffer; created on the first pass, resized with the surface. */
   #target: RenderTarget | null = null;
 
+  #masked: MeshIdPipeline | null = null;
+  #meshDescriptor: GpuRenderPipelineDescriptor | null = null;
   #pipeline: MeshIdPipeline | null = null;
 
   #bindGroupLayout: GpuBindGroupLayout | null = null;
@@ -719,13 +723,50 @@ export class WebgpuPickingService implements PickingService {
       if (geometry === null) {
         continue;
       }
-      const pipeline = compiled.pipeline(geometry.topology);
+      let family = compiled.pipeline;
+      let mask: PackedDraw["mask"];
+      if (item.kind === "standard" && item.material.alphaCutoff != null) {
+        const material = item.material;
+        const cutoff = item.material.alphaCutoff;
+        const factor = material.baseColor[3] * (material.opacity ?? 1);
+        if (factor < cutoff) continue;
+        if (material.map != null && geometry.uvBuffer !== null) {
+          const group = host.cutoutTexture?.(material.map);
+          const mapLayout = host.cutoutLayout?.();
+          const descriptor = this.#meshDescriptor;
+          if (!group || !mapLayout || !descriptor || !descriptor.fragment)
+            continue;
+          if (this.#masked === null) {
+            const module = device.createShaderModule({
+              label: "fourJS:pick-id:map",
+              code: CUTOUT_SHADER_SOURCE,
+            });
+            this.#masked = createMeshIdPipelines(device, {
+              ...descriptor,
+              label: "fourJS:pick-id:map",
+              layout: device.createPipelineLayout({
+                bindGroupLayouts: [compiled.layout, mapLayout],
+              }),
+              vertex: {
+                ...descriptor.vertex,
+                module,
+                buffers: [POSITION_BUFFER_LAYOUT, UV_BUFFER_LAYOUT],
+              },
+              fragment: { ...descriptor.fragment, module },
+            });
+          }
+          family = this.#masked;
+          mask = { group, cutoff, factor };
+        }
+      }
+      const pipeline = family(geometry.topology);
       if (pipeline === null) continue;
       packedDraws.push({
         pipeline,
         geometry,
         model: item.worldMatrix,
         tableIndex: joined,
+        ...(mask && { mask }),
         palette: null,
       });
     }
@@ -884,6 +925,8 @@ export class WebgpuPickingService implements PickingService {
     this.#uniformBuffer = null;
     this.#bindGroup = null;
     this.#pipeline = null;
+    this.#masked = null;
+    this.#meshDescriptor = null;
     this.#bindGroupLayout = null;
     this.#uniformStaging = new Float32Array(0);
     this.#uniformCapacity = 0;
@@ -920,6 +963,8 @@ export class WebgpuPickingService implements PickingService {
   ): { pipeline: MeshIdPipeline; layout: GpuBindGroupLayout } | null {
     if (this.#pipelineEra !== era) {
       this.#pipeline = null;
+      this.#masked = null;
+      this.#meshDescriptor = null;
       this.#bindGroupLayout = null;
       this.#bindGroup = null;
       this.#uniformBuffer = null;
@@ -968,7 +1013,7 @@ export class WebgpuPickingService implements PickingService {
         label: "fourJS:pick-id",
         code: ID_SHADER_SOURCE,
       });
-      const pipeline = createMeshIdPipelines(device, {
+      const descriptor: GpuRenderPipelineDescriptor = {
         label: "fourJS:pick-id",
         layout: pipelineLayout,
         vertex: {
@@ -994,7 +1039,9 @@ export class WebgpuPickingService implements PickingService {
           depthWriteEnabled: true,
           depthCompare: "less",
         },
-      });
+      };
+      const pipeline = createMeshIdPipelines(device, descriptor);
+      this.#meshDescriptor = descriptor;
       this.#bindGroupLayout = bindGroupLayout;
       this.#pipeline = pipeline;
       return { pipeline, layout: bindGroupLayout };
@@ -1247,6 +1294,8 @@ export class WebgpuPickingService implements PickingService {
         staging[idBase + 1] = idScratch[1];
         staging[idBase + 2] = idScratch[2];
         staging[idBase + 3] = idScratch[3];
+        staging[idBase + 4] = draw.mask?.factor ?? 0;
+        staging[idBase + 5] = draw.mask?.cutoff ?? 0;
       }
       const buffer = this.#uniformBuffer;
       if (buffer !== null) {
@@ -1382,6 +1431,10 @@ export class WebgpuPickingService implements PickingService {
           pass.setVertexBuffer(2, weights);
         } else {
           pass.setVertexBuffer(0, geometry.positionBuffer);
+          if (draw.mask && geometry.uvBuffer !== null) {
+            pass.setBindGroup(1, draw.mask.group);
+            pass.setVertexBuffer(1, geometry.uvBuffer);
+          }
         }
         if (geometry.indexBuffer !== null && geometry.indexFormat !== null) {
           pass.setIndexBuffer(geometry.indexBuffer, geometry.indexFormat);
