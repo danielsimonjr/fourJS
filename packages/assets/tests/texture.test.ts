@@ -1,5 +1,6 @@
 import {
   createCubeLutLoader,
+  create3dlLutLoader,
   sampleCubeLut,
   cubeLutTextureSource,
 } from "../src/cube-lut.js";
@@ -540,6 +541,44 @@ describe("3D .cube color-grading tables", () => {
       createCubeLutLoader({ maximumBytes: 2 }).load(
         new Response(rows),
         "large.cube",
+      ),
+    ).rejects.toThrow();
+  });
+});
+
+describe("Autodesk 3DL color tables", () => {
+  const parse = (s: string) =>
+    create3dlLutLoader().load(new Response(s), "grade.3dl");
+  it("reorders blue-fastest rows and scales unsigned codes to the inferred bit depth", async () => {
+    const rows = Array.from({ length: 8 }, (_, i) =>
+      [i >> 2, (i >> 1) & 1, i & 1].map((x) => x * 1023).join(" "),
+    );
+    const lut = await parse(
+      ["# grade", "3DMESH", "Mesh 0 10", "0 1023", ...rows].join("\n"),
+    );
+    expect([...sampleCubeLut(lut, [1, 0, 0.5])]).toEqual([
+      1023 / 1024,
+      0,
+      1023 / 2048,
+    ]);
+    expect([
+      ...sampleCubeLut(await parse("0 1\n" + "0 0 0\n".repeat(8)), [1, 1, 1]),
+    ]).toEqual([0, 0, 0]);
+  });
+  it("rejects inconsistent grids and incomplete or oversized tables", async () => {
+    for (const s of [
+      "0",
+      "0 0",
+      "0 1 3",
+      "0 -1",
+      "0 1\n0 0 0",
+      "0 1\n" + "0 0 0\n".repeat(9),
+    ])
+      await expect(parse(s)).rejects.toThrow();
+    await expect(
+      create3dlLutLoader({ maximumDecodedBytes: 64 }).load(
+        new Response("0 1"),
+        "size.3dl",
       ),
     ).rejects.toThrow();
   });

@@ -210,6 +210,7 @@ export {
 } from "./equirectangular.js";
 export {
   createCubeLutLoader,
+  create3dlLutLoader,
   sampleCubeLut,
   cubeLutTextureSource,
   type CubeLut,

@@ -123,3 +123,7 @@ Load a 3D `.cube` color grade with `createCubeLutLoader()`. Use
 `cubeLutTextureSource(lut)` creates a normalized RGBA8 volume. For GPU sampling,
 normalize each channel over its input domain, clamp it to [0, 1], then sample
 at `(normalized * (size - 1) + 0.5) / size` to align with texel centers.
+
+`create3dlLutLoader()` reads uniformly spaced Autodesk 3DL tables into the
+same representation. Both formats work with the float sampler and 3D texture
+conversion.
