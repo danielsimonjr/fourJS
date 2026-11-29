@@ -65,7 +65,7 @@ function effectPass(
 
 describe("effectShaderSource", () => {
   it("is a pure function of the kind — byte-identical across calls", () => {
-    for (const kind of ["copy", "grade", "output-transform"] as const) {
+    for (const kind of ["copy", "fxaa", "grade", "output-transform"] as const) {
       expect(effectShaderSource(kind)).toBe(effectShaderSource(kind));
     }
   });

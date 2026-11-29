@@ -28,6 +28,8 @@ Unit tests are colocated in `tests/` per §92.
 
 Workspace name `@fourjs/materials`; publishes as `@danielsimonjr/fourjs-materials`.
 
+Standard materials select either native UV stream per texture binding. For example, `textureTransforms: { map: { texCoord: 1 }, occlusionMap: { texCoord: 0 } }` samples base colour at `BufferGeometry.uvs1` and occlusion at `uvs`. Supply both streams when selecting the secondary set. Each slot's offset, repeat and rotation apply to the selected coordinates.
+
 `StandardMaterial.clearcoat` sets the coverage of a dielectric top layer and
 `clearcoatRoughness` controls its specular highlight. Both accept values from
 zero to one. The WebGL and WebGPU standard pipelines evaluate the layer for

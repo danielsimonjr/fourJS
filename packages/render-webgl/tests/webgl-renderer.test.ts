@@ -7904,6 +7904,16 @@ describe("EffectProgram — the §70 pipeline (R-6)", () => {
     ]);
   });
 
+  it("switches FXAA once and disables it for subsequent copies", () => {
+    const gl = createFakeGl();
+    const program = EffectProgram.create(gl);
+    gl.reset();
+    program.setFxaa();
+    program.setFxaa();
+    program.setCopy();
+    expect(gl.callsOf("uniform1i").map((call) => call.args[1])).toEqual([1, 0]);
+  });
+
   it("issues nothing at all for a chain of copies", () => {
     // The R-19 property, restated for §70: the mirror starts at GL's own
     // initial `0`, so `useGrade` is never uploaded by a program that has only
@@ -8573,7 +8583,7 @@ describe("StandardProgram — compilation and linking (§59, §61, §89)", () =>
       `layout(location = ${String(NORMAL_ATTRIBUTE_LOCATION)}) in vec3 normal;`,
     );
     expect(sources[0]).toContain(
-      `layout(location = ${String(UV_ATTRIBUTE_LOCATION)}) in vec2 uv;`,
+      `layout(location = ${String(UV_ATTRIBUTE_LOCATION)}) in vec4 uv;`,
     );
     expect(sources[0]).toContain("uniform mat3 normalMatrix;");
     expect(sources[0]).toContain("vNormal = normalMatrix * normal;");
@@ -9899,7 +9909,7 @@ describe("ShadowProgram — the §69 caster pipeline (R-18)", () => {
       ),
     ).toBe(true);
     expect(sources[0]).not.toContain("in vec3 normal");
-    expect(sources[0]).toContain("in vec2 uv");
+    expect(sources[0]).toContain("in vec4 uv");
     // The product association is the lit stage's, deliberately: the depth a
     // receiver computes and the depth the map holds must agree.
     expect(sources[0]).toContain(

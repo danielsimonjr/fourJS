@@ -32,6 +32,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   parametricGeometry,
+  roundedBoxGeometry,
   BufferGeometry,
   capsuleGeometry,
   coneGeometry,
@@ -1292,4 +1293,52 @@ it("extrudes through-holes with inward walls, open cap area and per-ring UVs", (
     mesh.dispose();
   }
   expect(() => extrudeGeometry({ shape, holes: [square(12, 0, 1)] })).toThrow();
+});
+
+describe("rounded box mesh", () => {
+  it("keeps rounded edges on the analytic surface with outward normals and no collapsed faces", () => {
+    for (const radius of [0, 0.25, 0.5, 2]) {
+      const mesh = roundedBoxGeometry({
+        width: 1,
+        height: 2,
+        depth: 3,
+        radius,
+        segments: 2,
+      });
+      expect(assertSurface(mesh, "rounded").degenerate).toBe(0);
+      const r = Math.min(radius, 0.5);
+      const core = [0.5 - r, 1 - r, 1.5 - r];
+      for (let i = 0; i < mesh.vertexCount; i++) {
+        const p = mesh.positions.subarray(i * 3, i * 3 + 3);
+        const d = Array.from(
+          p,
+          (v, k) => v - Math.max(-core[k], Math.min(core[k], v)),
+        );
+        expect(Math.hypot(...d)).toBeCloseTo(r, 6);
+        if (r > 0)
+          for (let k = 0; k < 3; k++)
+            expect(mesh.normals![i * 3 + k]).toBeCloseTo(d[k] / r, 5);
+      }
+      mesh.dispose();
+    }
+    const sphere = roundedBoxGeometry({ radius: 1 });
+    expect(assertSurface(sphere, "sphere limit").degenerate).toBe(0);
+    sphere.dispose();
+  });
+  it("validates dimensions and uses 32-bit indices for dense surfaces", () => {
+    const defaultMesh = roundedBoxGeometry();
+    expect(defaultMesh.vertexCount).toBe(216);
+    defaultMesh.dispose();
+    for (const options of [
+      { radius: -1 },
+      { width: 0 },
+      { height: NaN },
+      { depth: -1 },
+      { segments: 1.5 },
+    ])
+      expect(() => roundedBoxGeometry(options)).toThrow(RangeError);
+    const dense = roundedBoxGeometry({ segments: 52 });
+    expect(dense.indices).toBeInstanceOf(Uint32Array);
+    dense.dispose();
+  });
 });

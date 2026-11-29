@@ -19,6 +19,10 @@ export { Cylindrical } from "./cylindrical.js";
 export { Frustum } from "./frustum.js";
 export type { ComponentArray } from "./math-utils.js";
 export { MathUtils } from "./math-utils.js";
+export {
+  capsuleTriangleContact,
+  CapsuleTriangleContact,
+} from "./capsule-triangle.js";
 export { Capsule } from "./capsule.js";
 export { Line3 } from "./line3.js";
 export { Matrix3 } from "./matrix3.js";
@@ -30,8 +34,9 @@ export {
   WebGPUCoordinateSystem,
 } from "./matrix4.js";
 export type { DepthRange } from "./matrix4.js";
-export type { QuaternionArray } from "./quaternion.js";
+export type { EulerOrder, QuaternionArray } from "./quaternion.js";
 export { Quaternion } from "./quaternion.js";
+export { Euler } from "./euler.js";
 export { OBB } from "./obb.js";
 export { Ray } from "./ray.js";
 export { rayBoxParameter } from "./ray-box.js";

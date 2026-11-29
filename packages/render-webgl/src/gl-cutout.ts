@@ -7,10 +7,10 @@ import {
 
 /** The geometry VAO binds base UVs at location two for colour, ID and shadow passes. */
 export const CUTOUT_VERTEX_INPUT =
-  "layout(location = 2) in vec2 uv;\nout vec2 maskUv;\nlayout(location = 3) in vec4 vertexColor;\nout float maskColorAlpha;";
+  "layout(location = 2) in vec4 uv;\nout vec4 maskUv;\nlayout(location = 3) in vec4 vertexColor;\nout float maskColorAlpha;";
 
 /** The mask's base texture uses the default sampler unit zero. */
-export const CUTOUT_FRAGMENT = `in vec2 maskUv;
+export const CUTOUT_FRAGMENT = `in vec4 maskUv;
 in float maskColorAlpha;
 uniform sampler2D maskMap;
 uniform vec3 maskParameters;
@@ -18,7 +18,8 @@ uniform vec4 maskUvRows[2];
 void applyCutout() {
   if (maskParameters.z == 0.0) return;
   float alpha = maskParameters.x;
-  if (maskParameters.z != 2.0) alpha *= texture(maskMap, maskUv + vec2(dot(maskUvRows[0].xyz, vec3(maskUv, 1.0)), dot(maskUvRows[1].xyz, vec3(maskUv, 1.0)))).a;
+  vec2 uv=maskUvRows[0].w==1.0 ? maskUv.zw : maskUv.xy;
+  if (maskParameters.z != 2.0) alpha *= texture(maskMap, uv + vec2(dot(maskUvRows[0].xyz, vec3(uv, 1.0)), dot(maskUvRows[1].xyz, vec3(uv, 1.0)))).a;
   if (maskParameters.z >= 2.0) alpha *= maskColorAlpha;
   if (alpha < maskParameters.y) discard;
 }`;
