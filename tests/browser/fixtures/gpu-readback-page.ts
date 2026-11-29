@@ -1,3 +1,4 @@
+import { probeClearcoat } from "./clearcoat-page.js";
 import { probeSkinnedGltf } from "./skinned-gltf-page.js";
 import { probeAlphaCutoff } from "./alpha-cutoff-page.js";
 import { probeXrFramebuffer } from "./webxr-page.js";
@@ -25,6 +26,7 @@ import {
 
 declare global {
   interface Window {
+    fourClearcoatProbe?: typeof probeClearcoat;
     fourSkinnedGltfProbe?: typeof probeSkinnedGltf;
     fourAlphaCutoffProbe?: typeof probeAlphaCutoff;
     fourXrFramebufferProbe?: typeof probeXrFramebuffer;
@@ -36,6 +38,7 @@ declare global {
     ) => Promise<{ snapshot: number[]; sampled: number[]; wrapped: number[] }>;
   }
 }
+window.fourClearcoatProbe = probeClearcoat;
 window.fourSkinnedGltfProbe = probeSkinnedGltf;
 window.fourAlphaCutoffProbe = probeAlphaCutoff;
 window.fourXrFramebufferProbe = probeXrFramebuffer;

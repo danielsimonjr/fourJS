@@ -1,4 +1,5 @@
 import { isFourError } from "@fourjs/core";
+import { Texture } from "@fourjs/render";
 import { describe, expect, it } from "vitest";
 
 import { createBoundedBasisTranscoder } from "../src/bounded-basis.js";
@@ -534,7 +535,6 @@ describe("createBoundedBasisTranscoder", () => {
 
 describe("block alignment and single-level fallback", () => {
   it("falls back to RGBA8 for non-multiple-of-4 sizes and builds a Texture", async () => {
-    const { Texture } = await import("@fourjs/render");
     const bytes = 100 * 75 * 4;
     const transcode = await createBoundedBasisTranscoder({
       wasmBinary: fakeTranscoder({

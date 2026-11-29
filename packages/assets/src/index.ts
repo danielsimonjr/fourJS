@@ -83,6 +83,7 @@ export type {
   TexelProbeLike,
   TextureColorSpace,
   TextureFilterMode,
+  TextureMinFilterMode,
   TextureLoaderOptions,
   TextureWrapMode,
 } from "./texture.js";
