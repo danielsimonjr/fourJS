@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 import * as three from "three";
 
-import { Matrix4, Vector2, Vector3, Vector4 } from "../src/index.js";
+import {
+  Matrix3,
+  Matrix4,
+  Quaternion,
+  Vector2,
+  Vector3,
+  Vector4,
+} from "../src/index.js";
 
 const dimensions = [
   [2, Vector2, three.Vector2],
@@ -130,3 +137,99 @@ for (const [dimension, Vector, Reference] of dimensions) {
     });
   });
 }
+
+for (const [dimension, Vector, Reference] of dimensions) {
+  describe(`Vector${dimension} interop`, () => {
+    it("round-trips typed arrays, positive offsets, attribute getters and iteration", () => {
+      const data = Float32Array.from([0.5, 1, 2, 3, 4, 5.25, 6, 7, 8, 9]);
+      const actual = new Vector();
+      const reference = new Reference();
+      let changes = 0;
+      actual.onChanged = () => changes++;
+      const attribute = new three.BufferAttribute(data, dimension);
+      for (const [name, source, offset] of [
+        ["fromArray", data, 1],
+        ["fromBufferAttribute", attribute, 1],
+      ]) {
+        expect(actual[name](source, offset)).toBe(actual);
+        reference[name](source, offset);
+        expect([...actual]).toEqual([...reference]);
+        expect(actual.toArray()).toEqual(reference.toArray());
+        expect(actual.toArray(undefined, 2)).toEqual(
+          reference.toArray(undefined, 2),
+        );
+        const target = new Float64Array(8);
+        expect(actual.toArray(target, 2)).toBe(target);
+        expect(target).toEqual(reference.toArray(new Float64Array(8), 2));
+      }
+      expect(changes).toBe(2);
+    });
+    if (dimension !== 3) {
+      it("maps width and height to the Three.js components", () => {
+        const actual = new Vector(1, 2, 3, 4);
+        const reference = new Reference(1, 2, 3, 4);
+        let changes = 0;
+        actual.onChanged = () => changes++;
+        for (const key of ["width", "height"]) {
+          expect(actual[key]).toBe(reference[key]);
+          actual[key] = reference[key] = -9;
+          expect([...actual]).toEqual([...reference]);
+        }
+        expect(changes).toBe(2);
+      });
+    }
+  });
+}
+
+describe("matrix, color, Euler and quaternion conversions", () => {
+  const values = [2, -3, 4, -1, 0, 1, 5, 2, -3, -2, 1, 1, 9, -1, 3, 5];
+  const m3 = new Matrix3();
+  m3.elements.set(values.slice(0, 9));
+  const m4 = new Matrix4().fromArray(values);
+  const m3ref = new three.Matrix3().fromArray(values);
+  const m4ref = new three.Matrix4().fromArray(values);
+  const quaternion = new Quaternion(0, 0.5, 0, Math.sqrt(0.75));
+  const qref = new three.Quaternion(0, 0.5, 0, Math.sqrt(0.75));
+  const color = new three.Color(0.12, 0.34, 0.56);
+  const euler = new three.Euler(-1.2, 3.5, -0.1, "YZX");
+  const cases = [
+    [2, "applyMatrix3", [m3], [m3ref]],
+    [3, "applyMatrix3", [m3], [m3ref]],
+    [3, "applyNormalMatrix", [m3], [m3ref]],
+    [
+      3,
+      "applyNormalMatrix",
+      [new Matrix3().fromArray(Array(9).fill(0))],
+      [new three.Matrix3().fromArray(Array(9).fill(0))],
+    ],
+    [3, "applyQuaternion", [quaternion], [qref]],
+    [3, "setFromMatrixScale", [m4], [m4ref]],
+    [3, "setFromMatrixPosition", [m4], [m4ref]],
+    [3, "setFromMatrixColumn", [m4, 2], [m4ref, 2]],
+    [3, "setFromMatrix3Column", [m3, 1], [m3ref, 1]],
+    [3, "setFromColor", [color], [color]],
+    [3, "setFromEuler", [euler], [euler]],
+    [4, "setFromMatrixPosition", [m4], [m4ref]],
+    [4, "setAxisAngleFromQuaternion", [quaternion], [qref]],
+    [
+      4,
+      "setAxisAngleFromQuaternion",
+      [new Quaternion()],
+      [new three.Quaternion()],
+    ],
+  ];
+  it.each(cases)(
+    "Vector%i.%s reports a single final value",
+    (dim, name, args, referenceArgs) => {
+      const [, Vector, Reference] = dimensions[dim - 2];
+      const actual = new Vector(2, -3, 4, 1);
+      const expected = new Reference(2, -3, 4, 1)[name](...referenceArgs);
+      const snapshots = [];
+      actual.onChanged = () => snapshots.push([...actual]);
+      expect(actual[name](...args)).toBe(actual);
+      expect(snapshots).toHaveLength(1);
+      for (let i = 0; i < dim; i++)
+        expect(snapshots[0][i]).toBeCloseTo(expected.getComponent(i), 14);
+    },
+  );
+});

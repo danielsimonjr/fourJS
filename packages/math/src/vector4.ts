@@ -1,3 +1,4 @@
+import type { Quaternion } from "./quaternion.js";
 import type { Matrix4 } from "./matrix4.js";
 import { noteConstruction } from "./alloc-counter.js";
 
@@ -13,7 +14,8 @@ const DEFAULT_EPSILON = 1e-6;
  *
  * Allocation policy (§7b, plan D7): instance methods that produce a
  * "this-shaped" result mutate in place and return `this`; only
- * {@link Vector4.clone} allocates. Scalar queries (`dot`, `lengthSq`,
+ * {@link Vector4.clone} constructs another vector. Array export without a
+ * destination and component iteration allocate their respective containers. Scalar queries (`dot`, `lengthSq`,
  * `length`) and `equalsApprox` never allocate and never mutate. All four
  * components — `w` included — participate in every operation; there is no
  * perspective divide here.
@@ -69,7 +71,7 @@ export class Vector4 {
 
   /**
    * Allocates a new vector with the same components. The clone has no change
-   * hook. This is the only allocating method on the type (§7b).
+   * hook. This is the only method that constructs another vector (§7b).
    */
   clone(): Vector4 {
     return new Vector4(this.x, this.y, this.z, this.w);
@@ -453,5 +455,83 @@ export class Vector4 {
       default:
         throw new Error(`index is out of range: ${index}`);
     }
+  }
+  /** Dimension alias for the z component. */
+  get width(): number {
+    return this.z;
+  }
+  set width(value: number) {
+    this.setZ(value);
+  }
+
+  /** Dimension alias for the w component. */
+  get height(): number {
+    return this.w;
+  }
+  set height(value: number) {
+    this.setW(value);
+  }
+
+  /** Reads consecutive components from an array or typed array. */
+  fromArray(array: ArrayLike<number>, offset = 0): this {
+    return this.set(
+      array[offset],
+      array[offset + 1],
+      array[offset + 2],
+      array[offset + 3],
+    );
+  }
+
+  /** Writes to a supplied array or typed array. Omitting the destination creates a new array. */
+  toArray(array?: undefined, offset?: number): number[];
+  toArray<T extends { [index: number]: number }>(array: T, offset?: number): T;
+  toArray(
+    array: { [index: number]: number } = [],
+    offset = 0,
+  ): { [index: number]: number } {
+    array[offset] = this.x;
+    array[offset + 1] = this.y;
+    array[offset + 2] = this.z;
+    array[offset + 3] = this.w;
+    return array;
+  }
+
+  /** Reads already-decoded components from one buffer attribute element. */
+  fromBufferAttribute(
+    attribute: {
+      getX(index: number): number;
+      getY(index: number): number;
+      getZ(index: number): number;
+      getW(index: number): number;
+    },
+    index: number,
+  ): this {
+    return this.set(
+      attribute.getX(index),
+      attribute.getY(index),
+      attribute.getZ(index),
+      attribute.getW(index),
+    );
+  }
+
+  /** Iterates over components in index order. */
+  *[Symbol.iterator](): IterableIterator<number> {
+    yield this.x;
+    yield this.y;
+    yield this.z;
+    yield this.w;
+  }
+
+  /** Copies the translation column from a homogeneous transform. */
+  setFromMatrixPosition(m: Matrix4): this {
+    return this.fromArray(m.elements, 12);
+  }
+
+  /** Extracts a rotation axis and angle in radians from a unit quaternion. */
+  setAxisAngleFromQuaternion(q: Quaternion): this {
+    const angle = 2 * Math.acos(q.w);
+    const sine = Math.sqrt(1 - q.w * q.w);
+    if (sine < 0.0001) return this.set(1, 0, 0, angle);
+    return this.set(q.x / sine, q.y / sine, q.z / sine, angle);
   }
 }

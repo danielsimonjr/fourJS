@@ -1,3 +1,4 @@
+import type { Matrix3 } from "./matrix3.js";
 import { noteConstruction } from "./alloc-counter.js";
 
 /**
@@ -13,7 +14,8 @@ const DEFAULT_EPSILON = 1e-6;
  *
  * Allocation policy (§7b, plan D7): instance methods that produce a
  * "this-shaped" result mutate in place and return `this`; only
- * {@link Vector2.clone} allocates. Scalar queries (`dot`, `lengthSq`,
+ * {@link Vector2.clone} constructs another vector. Array export without a
+ * destination and component iteration allocate their respective containers. Scalar queries (`dot`, `lengthSq`,
  * `length`) and `equalsApprox` never allocate and never mutate.
  *
  * Change notification (plan D3): every mutator invokes {@link Vector2.onChanged}
@@ -63,7 +65,7 @@ export class Vector2 {
 
   /**
    * Allocates a new vector with the same components. The clone has no change
-   * hook. This is the only allocating method on the type (§7b).
+   * hook. This is the only method that constructs another vector (§7b).
    */
   clone(): Vector2 {
     return new Vector2(this.x, this.y);
@@ -404,5 +406,61 @@ export class Vector2 {
       default:
         throw new Error(`index is out of range: ${index}`);
     }
+  }
+  /** Dimension alias for the x component. */
+  get width(): number {
+    return this.x;
+  }
+  set width(value: number) {
+    this.setX(value);
+  }
+
+  /** Dimension alias for the y component. */
+  get height(): number {
+    return this.y;
+  }
+  set height(value: number) {
+    this.setY(value);
+  }
+
+  /** Reads consecutive components from an array or typed array. */
+  fromArray(array: ArrayLike<number>, offset = 0): this {
+    return this.set(array[offset], array[offset + 1]);
+  }
+
+  /** Writes to a supplied array or typed array. Omitting the destination creates a new array. */
+  toArray(array?: undefined, offset?: number): number[];
+  toArray<T extends { [index: number]: number }>(array: T, offset?: number): T;
+  toArray(
+    array: { [index: number]: number } = [],
+    offset = 0,
+  ): { [index: number]: number } {
+    array[offset] = this.x;
+    array[offset + 1] = this.y;
+    return array;
+  }
+
+  /** Reads already-decoded components from one buffer attribute element. */
+  fromBufferAttribute(
+    attribute: {
+      getX(index: number): number;
+      getY(index: number): number;
+    },
+    index: number,
+  ): this {
+    return this.set(attribute.getX(index), attribute.getY(index));
+  }
+
+  /** Iterates over components in index order. */
+  *[Symbol.iterator](): IterableIterator<number> {
+    yield this.x;
+    yield this.y;
+  }
+
+  /** Applies a column-major homogeneous 2D transform with an implicit third component of one. */
+  applyMatrix3(m: Matrix3): this {
+    const { x, y } = this;
+    const e = m.elements;
+    return this.set(e[0] * x + e[3] * y + e[6], e[1] * x + e[4] * y + e[7]);
   }
 }

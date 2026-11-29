@@ -1,3 +1,5 @@
+import type { Quaternion } from "./quaternion.js";
+import type { Matrix3 } from "./matrix3.js";
 import { noteConstruction } from "./alloc-counter.js";
 import type { Matrix4 } from "./matrix4.js";
 
@@ -14,7 +16,8 @@ const DEFAULT_EPSILON = 1e-6;
  *
  * Allocation policy (§7b, plan D7): instance methods that produce a
  * "this-shaped" result mutate in place and return `this`; only
- * {@link Vector3.clone} allocates. Scalar queries (`dot`, `lengthSq`,
+ * {@link Vector3.clone} constructs another vector. Array export without a
+ * destination and component iteration allocate their respective containers. Scalar queries (`dot`, `lengthSq`,
  * `length`) and `equalsApprox` never allocate and never mutate.
  *
  * Change notification (plan D3): every mutator invokes {@link Vector3.onChanged}
@@ -64,7 +67,7 @@ export class Vector3 {
 
   /**
    * Allocates a new vector with the same components. The clone has no change
-   * hook. This is the only allocating method on the type (§7b).
+   * hook. This is the only method that constructs another vector (§7b).
    */
   clone(): Vector3 {
     return new Vector3(this.x, this.y, this.z);
@@ -566,5 +569,108 @@ export class Vector3 {
   /** Converts a horizontal radius, azimuth in radians from +Z toward +X, and height. */
   setFromCylindricalCoords(radius: number, theta: number, y: number): this {
     return this.set(radius * Math.sin(theta), y, radius * Math.cos(theta));
+  }
+  /** Reads consecutive components from an array or typed array. */
+  fromArray(array: ArrayLike<number>, offset = 0): this {
+    return this.set(array[offset], array[offset + 1], array[offset + 2]);
+  }
+
+  /** Writes to a supplied array or typed array. Omitting the destination creates a new array. */
+  toArray(array?: undefined, offset?: number): number[];
+  toArray<T extends { [index: number]: number }>(array: T, offset?: number): T;
+  toArray(
+    array: { [index: number]: number } = [],
+    offset = 0,
+  ): { [index: number]: number } {
+    array[offset] = this.x;
+    array[offset + 1] = this.y;
+    array[offset + 2] = this.z;
+    return array;
+  }
+
+  /** Reads already-decoded components from one buffer attribute element. */
+  fromBufferAttribute(
+    attribute: {
+      getX(index: number): number;
+      getY(index: number): number;
+      getZ(index: number): number;
+    },
+    index: number,
+  ): this {
+    return this.set(
+      attribute.getX(index),
+      attribute.getY(index),
+      attribute.getZ(index),
+    );
+  }
+
+  /** Iterates over components in index order. */
+  *[Symbol.iterator](): IterableIterator<number> {
+    yield this.x;
+    yield this.y;
+    yield this.z;
+  }
+
+  /** Copies the translation column from a homogeneous transform. */
+  setFromMatrixPosition(m: Matrix4): this {
+    return this.fromArray(m.elements, 12);
+  }
+
+  /** Applies a column-major linear 3D transform. */
+  applyMatrix3(m: Matrix3): this {
+    const { x, y, z } = this;
+    const e = m.elements;
+    return this.set(
+      e[0] * x + e[3] * y + e[6] * z,
+      e[1] * x + e[4] * y + e[7] * z,
+      e[2] * x + e[5] * y + e[8] * z,
+    );
+  }
+
+  /** Applies a normal matrix and normalizes the transformed normal. */
+  applyNormalMatrix(m: Matrix3): this {
+    const { x, y, z } = this;
+    const e = m.elements;
+    const nx = e[0] * x + e[3] * y + e[6] * z;
+    const ny = e[1] * x + e[4] * y + e[7] * z;
+    const nz = e[2] * x + e[5] * y + e[8] * z;
+    const inverseLength = 1 / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1);
+    return this.set(nx * inverseLength, ny * inverseLength, nz * inverseLength);
+  }
+
+  /** Rotates this vector in place with a unit quaternion. */
+  applyQuaternion(q: Quaternion): this {
+    q.rotateVector3(this, this);
+    return this;
+  }
+
+  /** Reads the lengths of the three basis columns, ignoring translation and handedness. */
+  setFromMatrixScale(m: Matrix4): this {
+    const e = m.elements;
+    return this.set(
+      Math.sqrt(e[0] * e[0] + e[1] * e[1] + e[2] * e[2]),
+      Math.sqrt(e[4] * e[4] + e[5] * e[5] + e[6] * e[6]),
+      Math.sqrt(e[8] * e[8] + e[9] * e[9] + e[10] * e[10]),
+    );
+  }
+
+  /** Reads the first three components of a column of a 4×4 matrix. */
+  setFromMatrixColumn(m: Matrix4, index: number): this {
+    return this.fromArray(m.elements, 4 * index);
+  }
+
+  /** Reads one column of a 3×3 matrix. */
+  setFromMatrix3Column(m: Matrix3, index: number): this {
+    return this.fromArray(m.elements, 3 * index);
+  }
+
+  /** Stores Euler angle components in radians, independent of rotation order. */
+  setFromEuler(e: { x: number; y: number; z: number }): this {
+    return this.set(e.x, e.y, e.z);
+  }
+
+  /** Copies RGB channel values into XYZ components without converting color spaces. */
+  setFromColor(c: { r: number; g: number; b: number }): this {
+    return this.set(c.r, c.g, c.b);
   }
 }
