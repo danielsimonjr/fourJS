@@ -50,6 +50,7 @@ export interface WebXRFrame {
     readonly inputSource: WebXRInputSource;
     readonly results: readonly WebXRHitResult[];
   }[];
+  getDepthInformation?(view: WebXRView): WebXRRuntimeCpuDepth | null;
 }
 
 /** The compositor's conventional WebGL base layer. */
@@ -76,6 +77,10 @@ export interface WebXRSession<Layer extends WebXRLayer = WebXRLayer> {
   requestHitTestSourceForTransientInput?(
     options: WebXRHitRayOptions & { profile: string },
   ): Promise<WebXRHitSource>;
+  readonly enabledFeatures?: readonly string[];
+  readonly depthUsage?: "cpu-optimized" | "gpu-optimized";
+  readonly depthActive?: boolean;
+  readonly depthDataFormat?: WebXRDepthFormat;
   readonly inputSources?: ArrayLike<WebXRInputSource>;
   readonly renderState: {
     readonly depthNear: number;
@@ -115,4 +120,32 @@ export interface WebXRHitResult {
 export interface WebXRHitRayOptions {
   readonly offsetRay?: object;
   readonly entityTypes?: WebXRTrackable[];
+}
+
+/** Raw depth formats negotiated by the WebXR Depth Sensing Module. */
+export type WebXRDepthFormat = "luminance-alpha" | "unsigned-short" | "float32";
+
+/** The WebXR runtime's common per-eye depth metadata. */
+export interface WebXRDepthInformation {
+  readonly width: number;
+  readonly height: number;
+  readonly rawValueToMeters: number;
+  readonly normDepthBufferFromNormView: { readonly matrix: Float32Array };
+}
+
+/** Raw WebXR CPU depth, stored row-major without padding. */
+export interface WebXRRuntimeCpuDepth extends WebXRDepthInformation {
+  readonly data: ArrayBuffer;
+}
+
+/** Raw opaque WebGL texture supplied by the WebXR runtime. */
+export interface WebXRRuntimeGpuDepth extends WebXRDepthInformation {
+  readonly texture: object;
+  readonly textureType: "texture" | "texture-array";
+  readonly imageIndex: number | null;
+}
+
+/** Structural depth-sensing portion of XRWebGLBinding. */
+export interface WebXRDepthBinding {
+  getDepthInformation(view: WebXRView): WebXRRuntimeGpuDepth | null;
 }
