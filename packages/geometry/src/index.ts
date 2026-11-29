@@ -12,6 +12,7 @@ export { BufferGeometry, MAX_MORPH_TARGETS } from "./buffer-geometry.js";
 export type { BoundingVolume } from "./geometry.js";
 export { Geometry } from "./geometry.js";
 export { exportAsciiStl, exportBinaryStl, type StlMesh } from "./stl-export.js";
+export { decalGeometry, type DecalGeometryOptions } from "./decal.js";
 export { edgesGeometry, wireframeGeometry } from "./mesh-edges.js";
 export {
   exportGeometryGlb,
@@ -143,6 +144,8 @@ export {
 } from "./guides.js";
 export { exportObj, type ObjMesh } from "./obj-export.js";
 export { exportPly, type PlyFormat, type PlyMesh } from "./ply-export.js";
+export { computeTangents } from "./tangent-frames.js";
+
 export { transformGeometry, centerGeometry } from "./transform-geometry.js";
 
 export { parametricGeometry } from "./parametric.js";
