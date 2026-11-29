@@ -126,6 +126,12 @@ A primitive can sample two distinct glTF UV sets across its material slots. The 
 
 `createTgaTextureLoader()` loads direct-color, grayscale and palette-indexed TGA textures, including RLE packets. It converts the file's horizontal and vertical origins to the native texture orientation and accepts the texture loader's decoded-size and expansion limits.
 
+Use `createBvhLoader()` to load text BVH motion capture. The returned
+`BvhAsset` retains the source hierarchy, local joint offsets, ordered motion
+channels and frame interval in seconds. `instantiateBvh(asset)` from `fourJS`
+returns a root bone, skeleton and animation clip. Add the root to your scene
+and call `new AnimationMixer(skeleton).play(clip)` to animate the hierarchy.
+
 Use `createMddLoader()` to load LightWave MDD vertex animation. Call
 `cache.sample(timeInSeconds, positions)` with a reusable XYZ buffer matching the
 original mesh's vertex order, then assign the result to `geometry.positions`.
