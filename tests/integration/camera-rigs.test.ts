@@ -28,6 +28,9 @@
  *    by hand.
  */
 
+import { CameraFrustumGeometry } from "@fourjs/geometry";
+import { UnlitMaterial } from "@fourjs/materials";
+import { Mesh } from "@fourjs/render";
 import { Vector3 } from "@fourjs/math";
 import {
   CircularTrajectory,
@@ -55,6 +58,7 @@ import {
   PerspectiveCamera,
   Scene,
   runOwnedTransformWrite,
+  resolveWorldTransforms,
 } from "@fourjs/scene";
 import * as four from "fourJS";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -303,4 +307,35 @@ describe("§44 path animation, composed from two nodes", () => {
       world.dispose();
     }
   });
+});
+
+it("a parented frustum guide follows the pose and tiled lens of a scene camera", () => {
+  const camera = new PerspectiveCamera({ near: 0.3, far: 30 });
+  camera.setViewOffset(800, 600, 200, 150, 400, 300);
+  camera.position.set(4, 5, 6);
+  camera.transform.rotation.setFromAxisAngle(new Vector3(0, 1, 0), 0.8);
+  const geometry = new CameraFrustumGeometry(camera.inverseProjectionMatrix);
+  const material = new UnlitMaterial(),
+    mesh = new Mesh(geometry, material);
+  camera.add(mesh);
+  resolveWorldTransforms(camera);
+  camera.updateViewMatrix();
+  for (const [i, x, y, z] of [
+    [0, -1, -1, -1],
+    [2, 1, 1, -1],
+    [4, -1, -1, 1],
+    [6, 1, 1, 1],
+  ]) {
+    const world = new Vector3()
+      .fromArray(geometry.positions, i * 3)
+      .applyMatrix4(mesh.transform.worldMatrix);
+    const projected = projectToNdc(camera, world);
+    expect([projected.x, projected.y, projected.z]).toEqual([
+      expect.closeTo(x, 5),
+      expect.closeTo(y, 5),
+      expect.closeTo(z, 5),
+    ]);
+  }
+  geometry.dispose();
+  material.dispose();
 });
