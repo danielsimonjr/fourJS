@@ -233,6 +233,8 @@ describe("parseColor — the CSS subset (§60a: strings denote sRGB)", () => {
       "rgba(1, 2, 3, x)",
       "currentColor",
       "unknowncolor",
+      "__proto__",
+      "constructor",
       "",
     ]) {
       expect(() => parseColor(bad)).toThrow(TypeError);
