@@ -1162,3 +1162,88 @@ describe("matrix products and transform factories", () => {
     );
   });
 });
+
+describe("matrix basis and interchange", () => {
+  it("extracts 3×3 columns, writes row/column order, and premultiplies 2D transforms", () => {
+    const matrix = new Matrix3(1, 2, 3, 4, 5, 6, 7, 8, 9);
+    expect(matrix.isMatrix3).toBe(true);
+    const x = new Vector3(),
+      y = new Vector3(),
+      z = new Vector3();
+    matrix.extractBasis(x, y, z);
+    expect(x.equalsApprox(new Vector3(1, 4, 7))).toBe(true);
+    expect(y.equalsApprox(new Vector3(2, 5, 8))).toBe(true);
+    expect(z.equalsApprox(new Vector3(3, 6, 9))).toBe(true);
+    const rows: number[] = [];
+    expect(matrix.transposeIntoArray(rows)).toBe(matrix);
+    expect(rows).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    expect(matrix.toArray()).toEqual([1, 4, 7, 2, 5, 8, 3, 6, 9]);
+    const target = new Float32Array(12);
+    expect(matrix.toArray(target, 3)).toBe(target);
+    expect(Array.from(target.slice(3))).toEqual(matrix.toArray());
+    const expected = new Matrix3()
+      .makeTranslation(3, 4)
+      .multiply(new Matrix3().makeRotation(-0.3))
+      .multiply(new Matrix3().makeScale(2, 3))
+      .multiply(matrix);
+    expect(
+      matrix.scale(2, 3).rotate(0.3).translate(3, 4).equalsApprox(expected),
+    ).toBe(true);
+  });
+
+  it("builds zero for a singular normal matrix and keeps the native no-op contract", () => {
+    const m = new Matrix4().makeScale(0, 2, 3);
+    const normal = new Matrix3().makeScale(4, 5);
+    let writes = 0;
+    normal.onChanged = () => writes++;
+    expect(normal.setNormalFromMatrix4(m).elements[0]).toBe(4);
+    expect(writes).toBe(0);
+    expect(normal.getNormalMatrix(m).toArray()).toEqual(Array(9).fill(0));
+    expect(writes).toBe(1);
+    expect(
+      normal.getNormalMatrix(new Matrix4().makeScale(2, 4, 8)).toArray(),
+    ).toEqual([0.5, 0, 0, 0, 0.25, 0, 0, 0, 0.125]);
+  });
+
+  it("extracts rotation in place and handles singular affine transforms", () => {
+    const rotation = new Matrix4().makeRotationAxis(new Vector3(0, 1, 0), 0.3);
+    expect(rotation.isMatrix4).toBe(true);
+    expect(rotation.equalsApprox(new Matrix4().makeRotationY(0.3))).toBe(true);
+    const m = rotation
+      .clone()
+      .scale(new Vector3(2, 3, 4))
+      .setPosition(1, 2, 3);
+    expect(m.determinantAffine()).toBeCloseTo(24);
+    expect(m.extractRotation(m).equalsApprox(rotation)).toBe(true);
+    const x = new Vector3(),
+      y = new Vector3(),
+      z = new Vector3();
+    m.extractBasis(x, y, z);
+    expect(new Matrix4().makeBasis(x, y, z).equalsApprox(rotation)).toBe(true);
+    m.makeScale(0, 2, 3).extractBasis(x, y, z);
+    expect(new Matrix4().makeBasis(x, y, z).equals(new Matrix4())).toBe(true);
+    expect(m.extractRotation(m).equals(new Matrix4())).toBe(true);
+    const rows = new Matrix4(
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+    );
+    const target = new Float32Array(17);
+    expect(rows.toArray(target, 1)).toBe(target);
+    expect(Array.from(target.slice(1))).toEqual(rows.toArray());
+    expect(target[2]).toBe(5);
+  });
+});

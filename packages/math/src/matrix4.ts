@@ -46,7 +46,7 @@ export type DepthRange = "negative-one-to-one" | "zero-to-one";
  * determinism tiers (§33) care about.
  *
  * Allocation policy (§7b, plan D7): every method mutates in place and returns
- * `this`; only {@link Matrix4.clone} allocates. {@link Matrix4.decompose}
+ * `this`; {@link Matrix4.clone} allocates a matrix and {@link Matrix4.toArray} can allocate its output. {@link Matrix4.decompose}
  * produces three results that are not `this`, so it takes three **required**
  * out objects and allocates nothing either.
  *
@@ -70,14 +70,20 @@ export class Matrix4 {
    */
   onChanged?: () => void;
 
-  /** Constructs the identity matrix. */
-  constructor() {
+  /** Identifies this matrix to Three.js consumers across module boundaries. */
+  get isMatrix4(): true {
+    return true;
+  }
+
+  /** Constructs an identity matrix, or reads all elements in row-major order. */
+  constructor(...rows: [] | Parameters<Matrix4["set"]>) {
     const e = new Float64Array(16);
     e[0] = 1;
     e[5] = 1;
     e[10] = 1;
     e[15] = 1;
     this.elements = e;
+    if (rows.length === 16) this.set(...rows);
     noteConstruction();
   }
 
@@ -198,6 +204,108 @@ export class Matrix4 {
     const c = Math.cos(angle);
     const s = Math.sin(angle);
     return this.set(c, -s, 0, 0, s, c, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1);
+  }
+
+  /** Writes column-major elements into an optional target at the given offset. */
+  toArray(): number[];
+  toArray<T extends { [index: number]: number }>(target: T, offset?: number): T;
+  toArray(
+    target: { [index: number]: number } = [],
+    offset = 0,
+  ): { [index: number]: number } {
+    const e = this.elements;
+    for (let i = 0; i < e.length; i++) target[offset + i] = e[i];
+    return target;
+  }
+
+  /** Determinant of the upper-left linear 3×3 transformation. */
+  determinantAffine(): number {
+    const e = this.elements;
+    return (
+      e[0] * (e[5] * e[10] - e[9] * e[6]) -
+      e[4] * (e[1] * e[10] - e[9] * e[2]) +
+      e[8] * (e[1] * e[6] - e[5] * e[2])
+    );
+  }
+
+  /** Writes the basis columns, using the canonical axes for a singular transform. */
+  extractBasis(xAxis: Vector3, yAxis: Vector3, zAxis: Vector3): this {
+    const e = this.elements;
+    if (this.determinantAffine() === 0) {
+      xAxis.set(1, 0, 0);
+      yAxis.set(0, 1, 0);
+      zAxis.set(0, 0, 1);
+    } else {
+      xAxis.set(e[0], e[1], e[2]);
+      yAxis.set(e[4], e[5], e[6]);
+      zAxis.set(e[8], e[9], e[10]);
+    }
+    return this;
+  }
+
+  /** Normalizes the linear basis columns, using identity for a singular transform. */
+  extractRotation(m: Matrix4): this {
+    if (m.determinantAffine() === 0) return this.identity();
+    const e = m.elements;
+    const x = 1 / Math.sqrt(e[0] * e[0] + e[1] * e[1] + e[2] * e[2]);
+    const y = 1 / Math.sqrt(e[4] * e[4] + e[5] * e[5] + e[6] * e[6]);
+    const z = 1 / Math.sqrt(e[8] * e[8] + e[9] * e[9] + e[10] * e[10]);
+    return this.set(
+      e[0] * x,
+      e[4] * y,
+      e[8] * z,
+      0,
+      e[1] * x,
+      e[5] * y,
+      e[9] * z,
+      0,
+      e[2] * x,
+      e[6] * y,
+      e[10] * z,
+      0,
+      0,
+      0,
+      0,
+      1,
+    );
+  }
+
+  /** Right-multiplies by a scale, preserving the translation column. */
+  scale(factors: Vector3): this {
+    const e = this.elements;
+    for (let i = 0; i < 4; i++) {
+      e[i] *= factors.x;
+      e[4 + i] *= factors.y;
+      e[8 + i] *= factors.z;
+    }
+    this.onChanged?.();
+    return this;
+  }
+
+  /** Builds a rotation about a unit axis using Rodrigues' formula. */
+  makeRotationAxis(axis: Vector3, angle: number): this {
+    const { x, y, z } = axis;
+    const c = Math.cos(angle),
+      s = Math.sin(angle),
+      t = 1 - c;
+    return this.set(
+      t * x * x + c,
+      t * x * y - s * z,
+      t * x * z + s * y,
+      0,
+      t * x * y + s * z,
+      t * y * y + c,
+      t * y * z - s * x,
+      0,
+      t * x * z - s * y,
+      t * y * z + s * x,
+      t * z * z + c,
+      0,
+      0,
+      0,
+      0,
+      1,
+    );
   }
 
   /** Sets all elements in row-major argument order. */

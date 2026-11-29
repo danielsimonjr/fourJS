@@ -1,3 +1,4 @@
+import type { Vector3 } from "./vector3.js";
 import type { Vector2 } from "./vector2.js";
 import { noteConstruction } from "./alloc-counter.js";
 import type { Matrix4 } from "./matrix4.js";
@@ -26,7 +27,7 @@ const DEFAULT_EPSILON = 1e-6;
  * determinism tiers (§33) care about.
  *
  * Allocation policy (§7b, plan D7): every method mutates in place and returns
- * `this`; only {@link Matrix3.clone} allocates. Scalar queries
+ * `this`; {@link Matrix3.clone} allocates a matrix and {@link Matrix3.toArray} can allocate its output. Scalar queries
  * ({@link Matrix3.determinant}) never allocate and never mutate.
  *
  * Change notification (plan D3): every mutator invokes {@link Matrix3.onChanged}
@@ -49,13 +50,19 @@ export class Matrix3 {
    */
   onChanged?: () => void;
 
-  /** Constructs the identity matrix. */
-  constructor() {
+  /** Identifies this matrix to Three.js consumers across module boundaries. */
+  get isMatrix3(): true {
+    return true;
+  }
+
+  /** Constructs an identity matrix, or reads all elements in row-major order. */
+  constructor(...rows: [] | Parameters<Matrix3["set"]>) {
     const e = new Float64Array(9);
     e[0] = 1;
     e[4] = 1;
     e[8] = 1;
     this.elements = e;
+    if (rows.length === 9) this.set(...rows);
     noteConstruction();
   }
 
@@ -107,6 +114,75 @@ export class Matrix3 {
       0,
       1,
     );
+  }
+
+  /** Writes column-major elements into an optional target at the given offset. */
+  toArray(): number[];
+  toArray<T extends { [index: number]: number }>(target: T, offset?: number): T;
+  toArray(
+    target: { [index: number]: number } = [],
+    offset = 0,
+  ): { [index: number]: number } {
+    const e = this.elements;
+    for (let i = 0; i < e.length; i++) target[offset + i] = e[i];
+    return target;
+  }
+
+  /** Writes each matrix column to a corresponding output vector. */
+  extractBasis(xAxis: Vector3, yAxis: Vector3, zAxis: Vector3): this {
+    const e = this.elements;
+    xAxis.set(e[0], e[1], e[2]);
+    yAxis.set(e[3], e[4], e[5]);
+    zAxis.set(e[6], e[7], e[8]);
+    return this;
+  }
+
+  /** Writes the transpose into the supplied array. */
+  transposeIntoArray(target: { [index: number]: number }): this {
+    const e = this.elements;
+    for (let row = 0; row < 3; row++) {
+      for (let column = 0; column < 3; column++) {
+        target[row * 3 + column] = e[column * 3 + row];
+      }
+    }
+    return this;
+  }
+
+  /** Scales rows to apply a two-dimensional scale after this transform. */
+  scale(x: number, y: number): this {
+    const e = this.elements;
+    for (let i = 0; i < 9; i += 3) {
+      e[i] *= x;
+      e[i + 1] *= y;
+    }
+    this.onChanged?.();
+    return this;
+  }
+
+  /** Applies a clockwise rotation after this transform. */
+  rotate(angle: number): this {
+    const c = Math.cos(angle);
+    const s = Math.sin(angle);
+    const e = this.elements;
+    for (let i = 0; i < 9; i += 3) {
+      const x = e[i],
+        y = e[i + 1];
+      e[i] = c * x + s * y;
+      e[i + 1] = -s * x + c * y;
+    }
+    this.onChanged?.();
+    return this;
+  }
+
+  /** Translates after this transform in homogeneous coordinates. */
+  translate(x: number, y: number): this {
+    const e = this.elements;
+    for (let i = 0; i < 9; i += 3) {
+      e[i] += x * e[i + 2];
+      e[i + 1] += y * e[i + 2];
+    }
+    this.onChanged?.();
+    return this;
   }
 
   /** Sets all elements in row-major argument order. */
@@ -390,6 +466,15 @@ export class Matrix3 {
    * one notification.
    */
   setNormalFromMatrix4(m: Matrix4): this {
+    return this.writeNormalMatrix(m, false);
+  }
+
+  /** Builds the inverse-transpose linear map, writing zeros for a singular input. */
+  getNormalMatrix(m: Matrix4): this {
+    return this.writeNormalMatrix(m, true);
+  }
+
+  private writeNormalMatrix(m: Matrix4, zeroOnSingular: boolean): this {
     const src = m.elements;
     const n11 = src[0];
     const n21 = src[1];
@@ -408,6 +493,7 @@ export class Matrix3 {
     const t13 = n23 * n12 - n22 * n13;
     const determinant = n11 * t11 + n21 * t12 + n31 * t13;
     if (determinant === 0) {
+      if (zeroOnSingular) return this.set(0, 0, 0, 0, 0, 0, 0, 0, 0);
       return this;
     }
 
