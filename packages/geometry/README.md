@@ -29,4 +29,4 @@ Workspace name `@fourjs/geometry`; publishes as `@danielsimonjr/fourjs-geometry`
 `exportGeometryGlb` writes one unskinned mesh. To preserve a scene subtree's
 geometry, node names, local transforms, shared meshes and morph weights, use
 `exportMeshSceneGlb(root)` from `fourJS`. This geometry export uses the glTF
-default material.
+default material. Pass `{ materials: true }` to include untextured standard-material color, opacity, metallic and roughness factors, emission and IOR.

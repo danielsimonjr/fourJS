@@ -11,10 +11,21 @@ interface Accessor {
   max?: number[];
 }
 
+/** Uniform PBR factors of an untextured glTF material in linear color space. */
+export interface GlbSurface {
+  readonly color: readonly [number, number, number, number];
+  readonly metalness: number;
+  readonly roughness: number;
+  readonly emissive: readonly [number, number, number];
+  readonly ior: number;
+  readonly transparent: boolean;
+}
+
 /** A node in an exported static mesh scene. Children refer to indices in the node list. */
 export interface GlbMeshNode {
   readonly name?: string;
   readonly geometry?: BufferGeometry;
+  readonly surface?: GlbSurface;
   readonly matrix?: readonly number[];
   readonly children?: readonly number[];
   readonly weights?: readonly number[];
@@ -182,22 +193,77 @@ export function exportMeshHierarchyGlb(
       targets: targets.length ? targets : undefined,
     };
   }
-  const meshIndices = new Map<BufferGeometry, number>();
+  const primitiveCache = new Map<
+    BufferGeometry,
+    ReturnType<typeof primitiveFor>
+  >();
+  const meshIndices = new Map<
+    BufferGeometry,
+    Map<GlbSurface | undefined, number>
+  >();
+  const extensionsUsed = new Set<string>();
+  const surfaces = new Map<GlbSurface, number>();
+  function encodeSurface(s: GlbSurface) {
+    if (
+      [...s.color, s.metalness, s.roughness].some(
+        (n) => !Number.isFinite(n) || n < 0 || n > 1,
+      ) ||
+      s.emissive.some((n) => !Number.isFinite(n) || n < 0) ||
+      !Number.isFinite(s.ior) ||
+      (s.ior !== 0 && s.ior < 1)
+    )
+      throw new RangeError("Material factors exceed glTF limits.");
+    const strength = Math.max(1, ...s.emissive);
+    const extensions: Record<string, Record<string, number>> = {};
+    if (strength > 1)
+      extensions["KHR_materials_emissive_strength"] = {
+        emissiveStrength: strength,
+      };
+    if (s.ior !== 1.5) extensions["KHR_materials_ior"] = { ior: s.ior };
+    for (const key of Object.keys(extensions)) extensionsUsed.add(key);
+    return {
+      pbrMetallicRoughness: {
+        baseColorFactor: s.color,
+        metallicFactor: s.metalness,
+        roughnessFactor: s.roughness,
+      },
+      emissiveFactor: s.emissive.map((value) => value / strength),
+      alphaMode: s.transparent ? "BLEND" : "OPAQUE",
+      extensions: Object.keys(extensions).length ? extensions : undefined,
+    };
+  }
+  const materials: ReturnType<typeof encodeSurface>[] = [];
   const meshes: {
     name?: string;
-    primitives: ReturnType<typeof primitiveFor>[];
+    primitives: (ReturnType<typeof primitiveFor> & { material?: number })[];
   }[] = [];
   const encodedNodes = nodes.map((node) => {
     let mesh: number | undefined;
     if (node.geometry) {
-      mesh = meshIndices.get(node.geometry);
+      let instances = meshIndices.get(node.geometry);
+      if (!instances) {
+        instances = new Map();
+        meshIndices.set(node.geometry, instances);
+      }
+      mesh = instances.get(node.surface);
       if (mesh === undefined) {
+        let geometry = primitiveCache.get(node.geometry);
+        if (!geometry) {
+          geometry = primitiveFor(node.geometry);
+          primitiveCache.set(node.geometry, geometry);
+        }
+        let material = node.surface ? surfaces.get(node.surface) : undefined;
+        if (node.surface && material === undefined) {
+          material = materials.length;
+          materials.push(encodeSurface(node.surface));
+          surfaces.set(node.surface, material);
+        }
         mesh = meshes.length;
         meshes.push({
           name: node.name,
-          primitives: [primitiveFor(node.geometry)],
+          primitives: [{ ...geometry, material }],
         });
-        meshIndices.set(node.geometry, mesh);
+        instances.set(node.surface, mesh);
       }
     }
     if (node.matrix && !isTrsMatrix(node.matrix))
@@ -234,6 +300,8 @@ export function exportMeshHierarchyGlb(
     scene: 0,
     scenes: [{ nodes: roots.length ? roots : undefined }],
     nodes: encodedNodes.length ? encodedNodes : undefined,
+    materials: materials.length ? materials : undefined,
+    extensionsUsed: extensionsUsed.size ? [...extensionsUsed] : undefined,
     meshes: meshes.length ? meshes : undefined,
     accessors: accessors.length ? accessors : undefined,
     bufferViews: bufferViews.length ? bufferViews : undefined,
