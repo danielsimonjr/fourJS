@@ -361,6 +361,26 @@ export function exportMeshHierarchyGlb(
       }
       attributes.NORMAL = append(geometry.normals, 3);
     }
+    if (geometry.tangents) {
+      if (!geometry.normals)
+        throw new RangeError("glTF tangents require normals.");
+      const tangents = geometry.tangents.slice();
+      for (let i = 0; i < tangents.length; i += 4) {
+        if (
+          !(
+            Math.abs(
+              Math.hypot(tangents[i], tangents[i + 1], tangents[i + 2]) - 1,
+            ) <= 0.0005
+          ) ||
+          Math.abs(tangents[i + 3]) !== 1
+        )
+          throw new RangeError(
+            "glTF tangents require unit XYZ and W of +1 or -1.",
+          );
+        tangents[i + 3] = -tangents[i + 3];
+      }
+      attributes.TANGENT = append(tangents, 4);
+    }
     if (geometry.uvs)
       attributes.TEXCOORD_0 = append(
         geometry.uvs.map((value, i) => (i % 2 === 1 ? 1 - value : value)),

@@ -167,6 +167,7 @@ export type { PreloadManifestIntoCatalogOptions } from "./manifest-catalog.js";
 export { preloadManifestIntoCatalog } from "./manifest-catalog.js";
 
 export type { MeshSceneClip } from "./export-transform-clips.js";
+export { CurveFlow, type CurveFlowOptions } from "./curve-flow.js";
 
 export type {
   WebXRView,
@@ -196,6 +197,8 @@ export type {
   WebXRHitResult,
   WebXRHitRayOptions,
 } from "./webxr-types.js";
+export type { WebXRAnchor, WebXRAnchorOptions } from "./webxr-anchors.js";
+export type { WebXRNativeAnchor } from "./webxr-types.js";
 export { startWebXRPresentation } from "./webxr.js";
 
 export { SkeletonGuide } from "./skeleton-guide.js";
