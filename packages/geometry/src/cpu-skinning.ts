@@ -1,11 +1,22 @@
-import { BufferGeometry } from "./buffer-geometry.js";
+import { BufferGeometry, MAX_MORPH_TARGETS } from "./buffer-geometry.js";
+
+/** Adds one absolute morph target relative to the untouched bind stream. */
+function accumulateMorph(
+  base: Float32Array,
+  target: Float32Array,
+  out: Float32Array,
+  weight: number,
+): void {
+  for (let i = 0; i < base.length; i++)
+    out[i] += (target[i] - base[i]) * weight;
+}
 
 /**
  * Reusable CPU linear-blend skinning (§54, RFC 0003).
  *
  * Update with `Skeleton.jointMatrices` after updating the skeleton. The output
- * is independent geometry suitable for bounds, picking, and CPU renderers; it
- * has no joint attributes, preventing a second deformation by GPU skinning.
+ * is independent geometry suitable for bounds, picking, and rendering. Its
+ * positions and normals already incorporate morph weights and joint transforms.
  * Source vertices remain in bind pose. Changes to source topology require a
  * new instance. Other attributes are copied once at construction.
  *
@@ -15,7 +26,7 @@ import { BufferGeometry } from "./buffer-geometry.js";
  * simulation transforms. Weights are used as authored, never normalized.
  *
  * **Skip when unchanged:** a copy of the last palette and the source geometry
- * `version` are kept; an `update` with an identical palette (element-wise,
+ * `version` and morph weights are kept; an `update` with an identical palette (element-wise,
  * early exit) and unchanged source version returns the output untouched, so
  * its version is not bumped and renderers skip re-upload. Bind matrices are
  * folded into the palette (`Skeleton.jointMatrices`), so a bind change shows
@@ -29,6 +40,8 @@ export class CpuSkinning {
 
   readonly #matrix = new Float64Array(16);
 
+  readonly #lastWeights = new Float32Array(MAX_MORPH_TARGETS);
+
   #lastPalette: Float32Array | null = null;
 
   #lastSourceVersion = -1;
@@ -41,13 +54,20 @@ export class CpuSkinning {
       throw new TypeError("CPU skinning requires joints and weights.");
     }
     this.#source = source;
-    this.geometry = source.clone();
-    this.geometry.joints = undefined;
-    this.geometry.weights = undefined;
+    // Only the final pose reaches consumers. Keep authored morph and joint
+    // streams on the source, where future weight or palette updates read them.
+    this.geometry = new BufferGeometry({
+      positions: source.positions.slice(),
+      normals: source.normals?.slice(),
+      uvs: source.uvs?.slice(),
+      colors: source.colors?.slice(),
+      indices: source.indices?.slice(),
+      mode: source.mode,
+    });
   }
 
-  /** Deforms in place without allocating; returns the same output geometry. */
-  update(palette: Float32Array): BufferGeometry {
+  /** Applies weighted bind-space morphs before the joint palette, reusing the output. */
+  update(palette: Float32Array, morphWeights?: Float32Array): BufferGeometry {
     const source = this.#source;
     const output = this.geometry;
     const joints = source.joints;
@@ -79,8 +99,18 @@ export class CpuSkinning {
         );
       }
     }
+    let weightsChanged = false;
+    let hasMorph = false;
+    for (let i = 0; i < MAX_MORPH_TARGETS; i++) {
+      const weight = morphWeights?.[i] ?? 0;
+      if (!Number.isFinite(weight))
+        throw new TypeError("CPU morph weights must be finite.");
+      if (this.#lastWeights[i] !== weight) weightsChanged = true;
+      if (weight !== 0) hasMorph = true;
+    }
     const last = this.#lastPalette;
     if (
+      !weightsChanged &&
       last !== null &&
       last.length === palette.length &&
       this.#lastSourceVersion === source.version &&
@@ -97,6 +127,27 @@ export class CpuSkinning {
         return output;
       }
     }
+    let positions = source.positions;
+    let inputNormals = normals;
+    if (hasMorph) {
+      positions = output.positions;
+      positions.set(source.positions);
+      if (normals && outNormals) {
+        outNormals.set(normals);
+        inputNormals = outNormals;
+      }
+      for (let i = 0; i < MAX_MORPH_TARGETS; i++) {
+        const weight = morphWeights?.[i] ?? 0;
+        if (weight === 0) continue;
+        const extra = source.extraMorphTargets?.[i - 1];
+        const target = i === 0 ? source.positions1 : extra?.positions;
+        const targetNormals = i === 0 ? source.normals1 : extra?.normals;
+        if (target)
+          accumulateMorph(source.positions, target, positions, weight);
+        if (normals && outNormals && targetNormals)
+          accumulateMorph(normals, targetNormals, outNormals, weight);
+      }
+    }
     const m = this.#matrix;
     for (let vertex = 0; vertex < source.vertexCount; vertex += 1) {
       m.fill(0);
@@ -109,13 +160,13 @@ export class CpuSkinning {
         }
       }
       const p = vertex * 3;
-      const x = source.positions[p];
-      const y = source.positions[p + 1];
-      const z = source.positions[p + 2];
+      const x = positions[p];
+      const y = positions[p + 1];
+      const z = positions[p + 2];
       output.positions[p] = m[0] * x + m[4] * y + m[8] * z + m[12];
       output.positions[p + 1] = m[1] * x + m[5] * y + m[9] * z + m[13];
       output.positions[p + 2] = m[2] * x + m[6] * y + m[10] * z + m[14];
-      if (normals !== undefined && outNormals !== undefined) {
+      if (inputNormals !== undefined && outNormals !== undefined) {
         // Cofactor matrix / determinant is the inverse transpose. A singular
         // blend has no normal transform: use zero instead of propagating NaN.
         const a = m[0],
@@ -130,9 +181,9 @@ export class CpuSkinning {
         const determinant =
           a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g);
         const inverse = determinant === 0 ? 0 : 1 / determinant;
-        const nx = normals[p],
-          ny = normals[p + 1],
-          nz = normals[p + 2];
+        const nx = inputNormals[p],
+          ny = inputNormals[p + 1],
+          nz = inputNormals[p + 2];
         const tx =
           ((e * i - f * h) * nx + (f * g - d * i) * ny + (d * h - e * g) * nz) *
           inverse;
@@ -153,6 +204,8 @@ export class CpuSkinning {
       this.#lastPalette = new Float32Array(palette.length);
     }
     (this.#lastPalette as Float32Array).set(palette);
+    for (let i = 0; i < MAX_MORPH_TARGETS; i++)
+      this.#lastWeights[i] = morphWeights?.[i] ?? 0;
     this.#lastSourceVersion = source.version;
     output.markDirty();
     this.#lastOutputVersion = output.version;

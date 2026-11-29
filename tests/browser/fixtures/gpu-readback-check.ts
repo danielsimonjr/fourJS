@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
 import { build } from "vite";
@@ -30,6 +31,27 @@ export function registerGpuReadbackTest(): void {
     await page.waitForSelector("body[data-readback-ready='1']", {
       state: "attached",
     });
+  });
+
+  test("glTF PBR skin renders and picks the animated GLB elbow", async ({
+    page,
+  }, info) => {
+    const backend = info.project.name === "webgpu" ? "webgpu" : "webgl";
+    const bytes = Array.from(
+      await readFile(
+        new URL("../../fixtures/gltf/skinned-column.glb", import.meta.url),
+      ),
+    );
+    const result = await page.evaluate(
+      ({ backend, bytes }) =>
+        window.fourSkinnedGltfProbe!(backend as "webgl" | "webgpu", bytes),
+      { backend, bytes },
+    );
+    expect(result.bind.all).toBeGreaterThan(100);
+    expect(result.bind.right).toBe(0);
+    expect(result.bent.right).toBeGreaterThan(20);
+    expect(result.bind.picks).toEqual([true, false]);
+    expect(result.bent.picks).toEqual([false, true]);
   });
 
   test("one-pixel indexed points draw and pick only their vertices", async ({
