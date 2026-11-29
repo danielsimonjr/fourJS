@@ -685,3 +685,40 @@ describe("root motion budgets", () => {
     expect(positions[1].z).toBe(positions[0].z);
   });
 });
+
+it("ping-pong root motion retraces its translation and rotation across multiple legs", () => {
+  const walker = animatedWalker();
+  const translation = new AnimationMixer(walker).play(walkClip(), {
+    pingPong: true,
+    loop: 4,
+    rootMotion: { trackPath: "rootMotion", target: walker },
+  });
+  translation.advance(2.5);
+  expectVector(walker.transform.position, strides(0.5));
+  translation.advance(1.5);
+  expectVector(walker.transform.position, new Vector3());
+  const rotationClip = new AnimationClip({
+    name: "turn-around",
+    duration: 1,
+    tracks: [
+      new AnimationTrack({
+        path: "rootMotion",
+        adapter: quaternionAdapter,
+        times: [0, 1],
+        values: [
+          new Quaternion(),
+          new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.PI / 2),
+        ],
+      }),
+    ],
+  });
+  const rotation = new AnimationMixer(walker).play(rotationClip, {
+    pingPong: true,
+    loop: 4,
+    rootMotion: { trackPath: "rootMotion", target: walker },
+  });
+  rotation.advance(3);
+  expect(walker.transform.rotation.y).toBeCloseTo(Math.sin(Math.PI / 4));
+  rotation.advance(1);
+  expect(walker.transform.rotation.equalsApprox(new Quaternion())).toBe(true);
+});
