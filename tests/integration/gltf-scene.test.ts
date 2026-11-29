@@ -387,6 +387,81 @@ it("round-trips directional, point and spot emitters with a camera and mesh", as
   material.dispose();
 });
 
+it("round-trips native unlit and masked base-color materials, vertex RGBA and embedded textures", async () => {
+  const pixels = Uint8Array.of(255, 32, 64, 128);
+  const texture = new Texture({
+    width: 1,
+    height: 1,
+    data: pixels,
+    colorSpace: "srgb",
+  });
+  const material = new UnlitMaterial({
+    map: texture,
+    color: [1, 0.5, 0.25, 0.75],
+    transparent: true,
+    vertexColors: true,
+  });
+  const masked = new StandardMaterial({
+    unlit: true,
+    alphaCutoff: 0.25,
+    map: texture,
+    emissive: [0, 30, 0],
+    ior: 2,
+    vertexColors: true,
+  });
+  const geometry = new BufferGeometry({
+    positions: Float32Array.of(0, 0, 0),
+    uvs: Float32Array.of(0, 0),
+    colors: Float32Array.of(1, 0.5, 1, 0.5),
+    mode: "points",
+  });
+  const root = new Group();
+  root.add(new Mesh(geometry, material), new Mesh(geometry, masked));
+  const bytes = exportMeshSceneGlb(root, { materials: true });
+  const { issues } = await validateBytes(new Uint8Array(bytes));
+  expect(issues.numErrors, JSON.stringify(issues.messages)).toBe(0);
+  const json = JSON.parse(
+    new TextDecoder().decode(
+      new Uint8Array(bytes, 20, new DataView(bytes).getUint32(12, true)),
+    ),
+  );
+  expect(json.extensionsUsed).toEqual(["KHR_materials_unlit"]);
+  expect(json.materials.map((m: { alphaMode: string }) => m.alphaMode)).toEqual(
+    ["BLEND", "MASK"],
+  );
+  const wasmBinary = await readFile(
+    new URL(
+      "../../packages/assets/tests/fixtures/squoosh-png-3.1.1.wasm",
+      import.meta.url,
+    ),
+  );
+  const asset = await createGltfLoader({
+    decodeTexture: await createBoundedPngDecoder({ wasmBinary }),
+  }).load(new Response(bytes), "unlit.glb");
+  const [a, b] = instantiateGltf(asset).nodes.slice(
+    1,
+  ) as Mesh<StandardMaterial>[];
+  expect(a.material).toMatchObject({
+    unlit: true,
+    transparent: true,
+    baseColor: [1, 0.5, 0.25, 0.75],
+    vertexColors: true,
+  });
+  expect(b.material).toMatchObject({
+    unlit: true,
+    alphaCutoff: 0.25,
+    emissive: [0, 0, 0],
+  });
+  expect(a.material.map?.data).toEqual(pixels);
+  expect(b.material.map).toBe(a.material.map);
+  expect(a.geometry.colors).toEqual(geometry.colors);
+  asset.dispose();
+  geometry.dispose();
+  material.dispose();
+  masked.dispose();
+  texture.dispose();
+});
+
 it("round-trips a transformed hierarchy with two references to the same mesh", async () => {
   const root = new Group();
   root.name = "assembly";
@@ -831,77 +906,40 @@ it("round-trips embedded PNG rows, RGBA channels, sampler reuse and transformed 
   asset.dispose();
 });
 
-it("round-trips native unlit and masked base-color materials, vertex RGBA and embedded textures", async () => {
-  const pixels = Uint8Array.of(255, 32, 64, 128);
-  const texture = new Texture({
-    width: 1,
-    height: 1,
-    data: pixels,
-    colorSpace: "srgb",
-  });
-  const material = new UnlitMaterial({
-    map: texture,
-    color: [1, 0.5, 0.25, 0.75],
-    transparent: true,
-    vertexColors: true,
-  });
-  const masked = new StandardMaterial({
-    unlit: true,
-    alphaCutoff: 0.25,
-    map: texture,
-    emissive: [0, 30, 0],
-    ior: 2,
-    vertexColors: true,
-  });
-  const geometry = new BufferGeometry({
-    positions: Float32Array.of(0, 0, 0),
-    uvs: Float32Array.of(0, 0),
-    colors: Float32Array.of(1, 0.5, 1, 0.5),
-    mode: "points",
-  });
+it("round-trips arbitrary node extras and isolates metadata between instances", async () => {
   const root = new Group();
-  root.add(new Mesh(geometry, material), new Mesh(geometry, masked));
-  const bytes = exportMeshSceneGlb(root, { materials: true });
-  const { issues } = await validateBytes(new Uint8Array(bytes));
-  expect(issues.numErrors, JSON.stringify(issues.messages)).toBe(0);
-  const json = JSON.parse(
-    new TextDecoder().decode(
-      new Uint8Array(bytes, 20, new DataView(bytes).getUint32(12, true)),
-    ),
+  const values = [
+    { display: { labels: ["a", "b"] } },
+    [1, false],
+    0,
+    null,
+    "marker",
+  ];
+  for (const extras of values) {
+    const child = new Group();
+    child.metadata["gltfExtras"] = extras;
+    root.add(child);
+  }
+  root.metadata["runtimeOnly"] = () => {};
+  const bytes = exportMeshSceneGlb(root);
+  const asset = await createGltfLoader().load(
+    new Response(bytes),
+    "metadata.glb",
   );
-  expect(json.extensionsUsed).toEqual(["KHR_materials_unlit"]);
-  expect(json.materials.map((m: { alphaMode: string }) => m.alphaMode)).toEqual(
-    ["BLEND", "MASK"],
+  expect(asset.nodes.map((n) => n.extras)).toEqual([undefined, ...values]);
+  const first = instantiateGltf(asset),
+    second = instantiateGltf(asset);
+  const data = first.nodes[1].metadata["gltfExtras"] as {
+    display: { labels: string[] };
+  };
+  data.display.labels.push("edited");
+  expect(second.nodes[1].metadata["gltfExtras"]).toEqual(values[0]);
+  expect(asset.nodes[1].extras).toEqual(values[0]);
+  const edited = await createGltfLoader().load(
+    new Response(exportMeshSceneGlb(first.nodes[0])),
+    "edited.glb",
   );
-  const wasmBinary = await readFile(
-    new URL(
-      "../../packages/assets/tests/fixtures/squoosh-png-3.1.1.wasm",
-      import.meta.url,
-    ),
-  );
-  const asset = await createGltfLoader({
-    decodeTexture: await createBoundedPngDecoder({ wasmBinary }),
-  }).load(new Response(bytes), "unlit.glb");
-  const [a, b] = instantiateGltf(asset).nodes.slice(
-    1,
-  ) as Mesh<StandardMaterial>[];
-  expect(a.material).toMatchObject({
-    unlit: true,
-    transparent: true,
-    baseColor: [1, 0.5, 0.25, 0.75],
-    vertexColors: true,
-  });
-  expect(b.material).toMatchObject({
-    unlit: true,
-    alphaCutoff: 0.25,
-    emissive: [0, 0, 0],
-  });
-  expect(a.material.map?.data).toEqual(pixels);
-  expect(b.material.map).toBe(a.material.map);
-  expect(a.geometry.colors).toEqual(geometry.colors);
-  asset.dispose();
-  geometry.dispose();
-  material.dispose();
-  masked.dispose();
-  texture.dispose();
+  expect(edited.nodes[1].extras).toEqual(data);
+  root.metadata["gltfExtras"] = root;
+  expect(() => exportMeshSceneGlb(root)).toThrow();
 });

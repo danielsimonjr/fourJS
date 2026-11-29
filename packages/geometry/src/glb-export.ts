@@ -1,3 +1,4 @@
+import { cloneJsonValue } from "@fourjs/core";
 import type { BufferGeometry } from "./buffer-geometry.js";
 
 import { encodeRgbaPng } from "./glb-png.js";
@@ -179,6 +180,8 @@ export interface GlbAnimation {
 
 /** A node in an exported static mesh scene. Children refer to indices in the node list. */
 export interface GlbMeshNode {
+  /** Optional application metadata, validated as JSON when exporting. */
+  readonly extras?: unknown;
   readonly name?: string;
   readonly geometry?: BufferGeometry;
   readonly surface?: GlbSurface;
@@ -653,6 +656,10 @@ export function exportMeshHierarchyGlb(
     )
       throw new RangeError("Invalid glTF node morph weights.");
     return {
+      extras:
+        node.extras === undefined
+          ? undefined
+          : cloneJsonValue(node.extras, "node.extras"),
       name: node.name,
       mesh,
       camera,
