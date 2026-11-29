@@ -1,0 +1,101 @@
+import type { GlbSurface } from "@fourjs/geometry";
+import type { MaterialTexture, StandardMaterial } from "@fourjs/materials";
+import { linearToSrgb, srgbToLinear } from "@fourjs/math";
+
+type Slots = NonNullable<GlbSurface["textures"]>;
+type Image = NonNullable<Slots["normalTexture"]>["image"];
+const filters = {
+  nearest: 9728,
+  linear: 9729,
+  "nearest-mipmap-nearest": 9984,
+  "linear-mipmap-nearest": 9985,
+  "nearest-mipmap-linear": 9986,
+  "linear-mipmap-linear": 9987,
+};
+const wraps = {
+  "clamp-to-edge": 33071,
+  repeat: 10497,
+  "mirrored-repeat": 33648,
+};
+const slots = [
+  ["map", "baseColorTexture"],
+  ["metalRoughnessMap", "metallicRoughnessTexture"],
+  ["emissiveMap", "emissiveTexture"],
+  ["normalMap", "normalTexture"],
+  ["occlusionMap", "occlusionTexture"],
+] as const;
+
+/** Converts F(T(F(uv))) into glTF offset, scale and rotation, where F flips V. */
+function transform(rows: Float32Array | null, base: number) {
+  if (!rows || !rows.subarray(base, base + 8).some((v) => v !== 0))
+    return undefined;
+  const a = 1 + rows[base],
+    b = -rows[base + 1],
+    c = -rows[base + 4],
+    d = 1 + rows[base + 5];
+  const sx = Math.hypot(a, c);
+  const rotation = sx ? Math.atan2(c, a) : Math.atan2(-b, d);
+  return {
+    offset: [rows[base + 2] - b, 1 - rows[base + 6] - d],
+    rotation,
+    scale: [sx, -Math.sin(rotation) * b + Math.cos(rotation) * d],
+  };
+}
+
+/** Caches the image encodings needed by this export. glTF colour slots use sRGB. */
+export function materialTextureWriter() {
+  const colorImages = new Map<MaterialTexture, Image>();
+  const dataImages = new Map<MaterialTexture, Image>();
+  return (material: StandardMaterial): Slots => {
+    const result: Slots = {};
+    for (const [i, [native, key]] of slots.entries()) {
+      const texture = material[native];
+      if (!texture) continue;
+      const { data, width, height } = texture;
+      if (
+        !data ||
+        texture.disposed ||
+        (texture.dimension ?? "2d") !== "2d" ||
+        (texture.anisotropy ?? 1) > 1
+      )
+        throw new RangeError(
+          "glTF image export requires live CPU-backed 2D RGBA8 textures and isotropic filtering.",
+        );
+      const color = native === "map" || native === "emissiveMap";
+      const cache = color ? colorImages : dataImages;
+      let image = cache.get(texture);
+      if (!image) {
+        let pixels = data;
+        if ((texture.colorSpace === "srgb") !== color) {
+          const convert = color ? linearToSrgb : srgbToLinear;
+          pixels = data.map((byte, j) =>
+            j % 4 === 3 ? byte : Math.round(255 * convert(byte / 255)),
+          );
+        }
+        image = { width, height, data: pixels };
+        cache.set(texture, image);
+      }
+      const mag = texture.filter ?? "linear";
+      const wrap = wraps[texture.wrap ?? "clamp-to-edge"];
+      if (
+        native === "occlusionMap" &&
+        (material.occlusionStrength < 0 || material.occlusionStrength > 1)
+      )
+        throw new RangeError("glTF occlusion strength must be in [0, 1].");
+      result[key] = {
+        image,
+        sampler: {
+          magFilter: filters[mag],
+          minFilter: filters[texture.minFilter ?? mag],
+          wrapS: wrap,
+          wrapT: wrap,
+        },
+        transform: transform(material.textureTransformRows, i * 8),
+        scale: native === "normalMap" ? material.normalScale : undefined,
+        strength:
+          native === "occlusionMap" ? material.occlusionStrength : undefined,
+      };
+    }
+    return result;
+  };
+}
