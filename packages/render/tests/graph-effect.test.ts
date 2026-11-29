@@ -12,12 +12,17 @@ import {
   ShaderGraphBuilder,
   type ShaderGraph,
 } from "@fourjs/materials";
-import { Scene, resolveWorldTransforms } from "@fourjs/scene";
+import {
+  PerspectiveCamera,
+  Scene,
+  resolveWorldTransforms,
+} from "@fourjs/scene";
 import { describe, expect, it } from "vitest";
 
 import {
   RenderGraph,
   createBloomPasses,
+  createDepthOfFieldPass,
   ColorLutEffect,
   RenderTarget,
   Renderable,
@@ -331,4 +336,38 @@ it("packs loaded numeric and image LUTs in red-fastest order, validates domains 
   grade.dispose();
   numeric.dispose();
   expect(grade.textures.lut.disposed).toBe(true);
+});
+
+it("updates lens projection and texel size for resized sampleable targets", () => {
+  const source = new RenderTarget({ width: 16, height: 8, depthTexture: true }),
+    camera = new PerspectiveCamera();
+  camera.updateProjectionMatrix();
+  const opts = { source, camera, focusDistance: 3 };
+  const pass = createDepthOfFieldPass(opts);
+  expect(() => validateEffectRenderPass(pass)).not.toThrow();
+  const graph = pass.effect as GraphEffect;
+  expect(graph.uniforms!.texel).toEqual([1 / 16, 1 / 8]);
+  source.resize(32, 16);
+  expect(graph.uniforms!.texel).toEqual([1 / 32, 1 / 16]);
+  camera.near = 0.25;
+  camera.updateProjectionMatrix();
+  const e = camera.projectionMatrix.elements;
+  expect(graph.uniforms!.projection).toEqual([e[10], e[14], e[11], e[15]]);
+  for (const bad of [
+    { source: target() },
+    { target: source },
+    { aperture: -1 },
+    { maxRadius: NaN },
+    { focusDistance: 0 },
+  ])
+    expect(() => createDepthOfFieldPass({ ...opts, ...bad })).toThrow();
+  expect(() =>
+    validateEffectRenderPass({ ...pass, source: target().colorTexture }),
+  ).toThrow(/sourceDepth/);
+  expect(() =>
+    validateEffectRenderPass({
+      ...pass,
+      effect: { ...graph, textures: { sourceDepth: source.colorTexture } },
+    }),
+  ).toThrow(/sourceDepth/);
 });
