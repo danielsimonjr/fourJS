@@ -207,7 +207,7 @@ export const MAP_BINDING_WGSL = `@group(${String(MAP_BIND_GROUP_INDEX)}) @bindin
 
 /** Surface group (WP-W4.2) binding 0 — packed metallic-roughness texture. */
 export const SURFACE_MR_BINDING = 0;
-/** Surface group binding 1 — the one sampler shared by every surface texture. */
+/** Surface group binding 1 — sampler shared by the metallic-roughness, normal, occlusion and emissive textures. */
 export const SURFACE_SAMPLER_BINDING = 1;
 /** Surface group binding 2 — tangent-space normal map. */
 export const SURFACE_NORMAL_BINDING = 2;
@@ -215,6 +215,14 @@ export const SURFACE_NORMAL_BINDING = 2;
 export const SURFACE_OCCLUSION_BINDING = 3;
 /** Surface group binding 4 — emissive map (rgb). */
 export const SURFACE_EMISSIVE_BINDING = 4;
+/** Binding for the specular intensity binding. */
+export const SURFACE_SPECULAR_INTENSITY_BINDING = 5;
+/** Binding for the specular color binding. */
+export const SURFACE_SPECULAR_COLOR_BINDING = 6;
+/** Binding for the specular intensity sampler. */
+export const SURFACE_SPECULAR_INTENSITY_SAMPLER = 7;
+/** Binding for the specular color sampler. */
+export const SURFACE_SPECULAR_COLOR_SAMPLER = 8;
 
 /**
  * The standard family's surface bind-group layout: the metallic-roughness
@@ -244,9 +252,12 @@ export function createSurfaceBindGroupLayout(
       tex(SURFACE_NORMAL_BINDING),
       tex(SURFACE_OCCLUSION_BINDING),
       tex(SURFACE_EMISSIVE_BINDING),
-      tex(5),
-      tex(6),
-      ...[7, 8].map((binding) => ({
+      tex(SURFACE_SPECULAR_INTENSITY_BINDING),
+      tex(SURFACE_SPECULAR_COLOR_BINDING),
+      ...[
+        SURFACE_SPECULAR_INTENSITY_SAMPLER,
+        SURFACE_SPECULAR_COLOR_SAMPLER,
+      ].map((binding) => ({
         binding,
         visibility: GPU_SHADER_STAGE.FRAGMENT,
         sampler: { type: "filtering" as const },

@@ -1002,6 +1002,10 @@ class TestLitMaterial {
  * property, so a double is possible at all.
  */
 class TestStandardMaterial {
+  specularIntensity?: number;
+  specularColor?: [number, number, number];
+  specularIntensityMap?: ItemTexture | null;
+  specularColorMap?: ItemTexture | null;
   vertexColors?: boolean;
   alphaCutoff?: number | null;
   opacity?: number;
@@ -13392,6 +13396,35 @@ describe("WebglRenderer.readPixels (§61, §92; 2026-08-29)", () => {
 });
 
 describe("Standard material normal and occlusion maps", () => {
+  it("binds dielectric maps before upload, restores separate units and updates changing factors", async () => {
+    const { renderer, gl, camera } = await initialized();
+    const root = createRoot(),
+      material = new TestStandardMaterial();
+    const intensity = new TestTexture(),
+      color = new TestTexture();
+    material.specularColor = [2, 0.5, 0.25];
+    material.specularIntensity = 0.3;
+    material.specularIntensityMap = intensity.asTexture;
+    material.specularColorMap = color.asTexture;
+    root.add(standardRenderable(litUvTriangleGeometry(), material));
+    renderer.render(root, [createView(camera)]);
+    const uniforms = standardUniforms(gl);
+    expect(uploadsAt(gl, uniforms.get("specularMaps"))).toEqual([3]);
+    expect(uploadsAt(gl, uniforms.get("specularIntensityMap"))).toEqual([8]);
+    expect(uploadsAt(gl, uniforms.get("specularColorMap"))).toEqual([9]);
+    expect(gl.callsOf("activeTexture").at(-1)?.args[0]).toBe(GL.TEXTURE0);
+    gl.reset();
+    color.dispose();
+    material.specularColor[1] = 0.8;
+    renderer.render(root, [createView(camera)]);
+    expect(uploadsAt(gl, uniforms.get("specularMaps"))).toEqual([1]);
+    gl.reset();
+    material.specularIntensityMap = null;
+    material.specularColor[2] = 0.1;
+    renderer.render(root, [createView(camera)]);
+    expect(uploadsAt(gl, uniforms.get("specularMaps"))).toEqual([0]);
+    renderer.dispose();
+  });
   it("binds both linear data maps, transitions to scalar shading, and releases units", async () => {
     const { renderer, gl, camera } = await initialized();
     const root = createRoot();

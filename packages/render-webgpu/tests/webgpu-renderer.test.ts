@@ -2327,6 +2327,10 @@ class TestLitMaterial {
 
 /** §59's `StandardMaterial`, reduced the same way. */
 class TestStandardMaterial {
+  specularIntensity?: number;
+  specularColor?: [number, number, number];
+  specularIntensityMap?: TestTexture | null;
+  specularColorMap?: TestTexture | null;
   vertexColors?: boolean;
   alphaCutoff?: number | null;
   readonly kind: string = "standard";
@@ -4886,7 +4890,7 @@ describe("WebgpuRenderer standard surface maps (WP-W4.2)", () => {
     ).toHaveLength(1);
   });
 
-  it("builds the mixed-coordinate variant for all five slot selectors and restores primary-only draws", () => {
+  it("builds the mixed-coordinate variant for all seven slot selectors and restores primary-only draws", () => {
     const geometry = uvTriangle();
     geometry.uvs1 = new Float32Array(6);
     const material = new TestStandardMaterial();
@@ -4907,6 +4911,28 @@ describe("WebgpuRenderer standard surface maps (WP-W4.2)", () => {
     draw(material, geometry);
   });
 
+  it("packs full-range dielectric factors and caches independent surface variants", () => {
+    const material = new TestStandardMaterial();
+    material.specularIntensity = 0.375;
+    material.specularColor = [2, 0.25, 0.5];
+    draw(material);
+    expect(drawUniformUpload(harness.gpu)).toContain(2);
+    material.specularIntensityMap = new TestTexture();
+    draw(material);
+    material.specularIntensityMap = null;
+    material.specularColorMap = new TestTexture();
+    draw(material);
+    expect(surfaceGroups()).toHaveLength(2);
+    expect(
+      moduleLabels(harness.gpu).some((label) =>
+        label.includes("|specular-maps"),
+      ),
+    ).toBe(true);
+    const words = drawUniformUpload(harness.gpu);
+    const end = words.indexOf(0.375);
+    expect(end % (UNIFORM_STRIDE_BYTES / 4)).toBe(59);
+    expect(words.slice(end - 3, end + 1)).toEqual([2, 0.25, 0.5, 0.375]);
+  });
   it("binds the surface group at group 2 for a normal map", () => {
     const material = new TestStandardMaterial();
     material.normalMap = new TestTexture();

@@ -112,6 +112,10 @@
 
 import {
   SURFACE_EMISSIVE_BINDING,
+  SURFACE_SPECULAR_INTENSITY_BINDING,
+  SURFACE_SPECULAR_COLOR_BINDING,
+  SURFACE_SPECULAR_INTENSITY_SAMPLER,
+  SURFACE_SPECULAR_COLOR_SAMPLER,
   SURFACE_MR_BINDING,
   SURFACE_NORMAL_BINDING,
   SURFACE_OCCLUSION_BINDING,
@@ -200,10 +204,10 @@ export function surfaceBindingWgsl(
   }
   if (surface.specularMaps)
     lines.push(
-      decl(5, "specularIntensityTexture"),
-      decl(6, "specularColorTexture"),
-      `@group(${g}) @binding(7) var specularIntensitySampler : sampler;`,
-      `@group(${g}) @binding(8) var specularColorSampler : sampler;`,
+      decl(SURFACE_SPECULAR_INTENSITY_BINDING, "specularIntensityTexture"),
+      decl(SURFACE_SPECULAR_COLOR_BINDING, "specularColorTexture"),
+      `@group(${g}) @binding(${String(SURFACE_SPECULAR_INTENSITY_SAMPLER)}) var specularIntensitySampler : sampler;`,
+      `@group(${g}) @binding(${String(SURFACE_SPECULAR_COLOR_SAMPLER)}) var specularColorSampler : sampler;`,
     );
   return lines.join("\n");
 }

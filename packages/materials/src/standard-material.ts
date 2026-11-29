@@ -293,7 +293,7 @@ function validIor(value: number): number {
   return value;
 }
 
-/** Validates bounded physical material factors. */
+/** Validates the unbounded nonnegative linear dielectric tint. */
 function tintComponent(value: number): number {
   if (!Number.isFinite(value) || value < 0)
     throw new RangeError(
