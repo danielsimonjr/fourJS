@@ -95,3 +95,27 @@ it("handles duplicate names by explicit indices and rejects unmatched or invalid
   expect(() => link.update()).toThrow(/singular/);
   expect(t.hips.transform.rotation.w).toBe(1);
 });
+it("can retarget a standalone world-space hip and leaves rotation-only target translations authored", () => {
+  const source = new Bone(),
+    target = new Bone();
+  source.name = target.name = "hip";
+  target.transform.position.set(5, 1, 0);
+  const a = new Skeleton([source]),
+    b = new Skeleton([target]);
+  const angles = new SkeletonRetarget(a, b);
+  const motion = new SkeletonRetarget(a, b, { translationJoint: 0 });
+  source.transform.position.set(-2, 3, 1);
+  angles.update();
+  expect(target.transform.position.toArray()).toEqual([5, 1, 0]);
+  motion.update();
+  expect(target.transform.position.toArray()).toEqual([3, 4, 1]);
+  expect(() => new SkeletonRetarget(a, b, { translationJoint: 4 })).toThrow(
+    /mapped/,
+  );
+  expect(() => new SkeletonRetarget(a, b, { translationScale: NaN })).toThrow(
+    /finite/,
+  );
+  target.transform.matrixAutoUpdate = false;
+  expect(() => angles.update()).toThrow(/writable/);
+  expect(() => new SkeletonRetarget(a, b)).toThrow(/TRS/);
+});
