@@ -4,6 +4,23 @@ Geometry primitives and buffers. Part of [fourJS](../../README.md).
 
 Implements the MVP tier of §50–53 in [`docs/SPECIFICATION.md`](../../docs/SPECIFICATION.md); shipped in Phase 3 (§106). Coordinates follow the §7a right-handed Y-up convention.
 
+## Projecting decals
+
+`decalGeometry` clips base mesh triangles to an oriented projector and returns a world-space triangle mesh. Attach the decal mesh to a world-space root with an identity transform. A negative width or height mirrors its projected UVs. The output includes interpolated normals when the source supplies them.
+
+```ts
+const decal = new Mesh(
+  decalGeometry(source.geometry, {
+    worldMatrix: resolveWorldTransform(source),
+    position: hit.point,
+    orientation: projectorRotation,
+    size: { x: 0.5, y: 0.5, z: 0.1 },
+  }),
+  decalMaterial,
+);
+scene.add(decal);
+```
+
 ## What's here
 
 - **`BufferGeometry`** — positions, optional normals, index (`GeometryIndexArray`), draw mode (`GeometryDrawMode`, including `"lines"`), and bounds (`GeometryBounds`).

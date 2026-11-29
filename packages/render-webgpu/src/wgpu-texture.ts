@@ -871,6 +871,7 @@ export class WgpuTextureCache {
     const carried = texture as typeof texture & {
       readonly format?: string;
       readonly levels?: readonly Uint8Array[] | null;
+      readonly radianceMips?: readonly Uint8Array[];
     };
     const compressedLevels =
       carried.format !== undefined &&
@@ -914,7 +915,11 @@ export class WgpuTextureCache {
     // A 2D / cube / array chain is *drawn*, so its texture must be attachable
     // and readable; a volume's chain is filtered on the CPU (a volume cannot
     // be a 2D blit source), and a one-level texture is neither.
-    const generate = levels > 1 && data !== null && !volume;
+    const generate =
+      levels > 1 &&
+      data !== null &&
+      !volume &&
+      carried.radianceMips === undefined;
     const handle = device.createTexture({
       label: `fourJS:texture:${texture.id}`,
       size: dimension === "2d" ? [width, height] : [width, height, layers],
@@ -950,7 +955,17 @@ export class WgpuTextureCache {
         dimension === "2d" ? [width, height] : [width, height, layers],
       );
     }
-    if (generate) {
+    if (carried.radianceMips) {
+      carried.radianceMips.forEach((bytes, i) => {
+        const edge = Math.max(1, width >> (i + 1));
+        device.queue.writeTexture(
+          { texture: handle, mipLevel: i + 1 },
+          bytes,
+          { offset: 0, bytesPerRow: edge * bytesPerTexel, rowsPerImage: edge },
+          [edge, edge, 6],
+        );
+      });
+    } else if (generate) {
       this.#generateMipmaps(
         handle,
         format,
