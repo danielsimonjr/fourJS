@@ -81,6 +81,11 @@ texture coordinates and indexed triangles from the supplied function.
 
 The GLB hierarchy exporter accepts named transform channels with STEP, LINEAR or CUBICSPLINE interpolation. Each animation target uses local translation, rotation and scale. Time accessors store their first and last sample and are independent of vertex buffers.
 
+`tessellateMesh(mesh, maxEdgeLength, maxIterations, maxTriangles)` bisects
+the longest edge of each oversized triangle per pass. The output has independent
+corners with interpolated UVs, colors, normals and absolute morph streams.
+Skinned midpoints retain the four strongest combined joint influences.
+
 GLB material export writes `KHR_materials_unlit` for native `UnlitMaterial` and for `StandardMaterial` with `unlit: true`. Unlit exports include the base color, its texture, and alpha settings.
 
 Use `transformGeometry(mesh, matrix)` to bake an affine matrix into a new

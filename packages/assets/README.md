@@ -79,6 +79,16 @@ without it a required extension is refused and an optional one uses the
 uncompressed accessors. Counts, sizes and budgets are verified and any ABI
 failure poisons the instance. ABI: `docs/guides/security-and-untrusted-content.md`.
 
+## glTF WebP and AVIF images
+
+Pass `decodeWebp` or `decodeAvif` to `createGltfLoader` to enable
+`EXT_texture_webp` or `EXT_texture_avif`. The existing bounded decoder factories
+supply these callbacks. Each source uses its format-specific header probe and
+the ordinary texture limits, row flip, sampler and material color-space rules.
+Without a decoder, an optional extension uses the core image when present. A
+required extension needs its decoder. If multiple supported formats are offered,
+the loader prefers a usable Basis source, then WebP, AVIF and the core source.
+
 ## glTF `KHR_texture_basisu` and morph-weight clips
 
 `createGltfLoader({ basisTranscoder, supportedFormats? })` routes a texture

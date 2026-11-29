@@ -177,3 +177,43 @@ test.describe("§78: the committed glTF fixture renders on a real driver", () =>
     expect(outside).toBeLessThan(areaOf(OUT) * 0.02);
   });
 });
+
+for (const [extension, suffix] of [
+  ["EXT_texture_webp", "webp"],
+  ["EXT_texture_avif", "avif"],
+] as const) {
+  test(
+    extension + " emissive image samples green on a native WebGL quad",
+    async ({ page }) => {
+      const files = fixtureFiles();
+      const doc = JSON.parse(
+        Buffer.from(files["quad.gltf"], "base64").toString("utf8"),
+      );
+      doc.images = [{ uri: "green." + suffix }];
+      doc.textures = [{ extensions: { [extension]: { source: 0 } } }];
+      doc.extensionsRequired = [extension];
+      doc.extensionsUsed = [extension];
+      doc.materials[0].emissiveFactor = [1, 1, 1];
+      doc.materials[0].emissiveTexture = { index: 0 };
+      files["quad.gltf"] = Buffer.from(JSON.stringify(doc)).toString("base64");
+      files["green." + suffix] = readFileSync(
+        new URL("../fixtures/gltf/raster/green." + suffix, import.meta.url),
+      ).toString("base64");
+      await page.goto("http://localhost:" + String(PORT) + "/");
+      await page.setContent("<body></body>");
+      await page.addScriptTag({
+        type: "module",
+        content: await bundleFixture(),
+      });
+      await page.waitForSelector("body[data-gltf-ready='1']");
+      const sample = await page.evaluate(async (files) => {
+        const result = await window.fourGltfProbe!(files);
+        // (0.5, 0.25) projects to the interior at (180, 130).
+        const offset = (130 * 320 + 180) * 4;
+        return result.pixels.slice(offset, offset + 3);
+      }, files);
+      expect(sample[1]).toBeGreaterThan(220);
+      expect(Math.max(sample[0], sample[2])).toBeLessThan(30);
+    },
+  );
+}
