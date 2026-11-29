@@ -1,12 +1,23 @@
 import {
   exportMeshHierarchyGlb,
+  type GlbPunctualLight,
+  type GlbCamera,
   type GlbMeshNode,
   type GlbSurface,
   type GlbSkin,
 } from "@fourjs/geometry";
 import { StandardMaterial } from "@fourjs/materials";
 import { Mesh } from "@fourjs/render";
-import type { Node, Skeleton } from "@fourjs/scene";
+import {
+  Camera,
+  DirectionalLight,
+  PointLight,
+  SpotLight,
+  OrthographicCamera,
+  PerspectiveCamera,
+  type Node,
+  type Skeleton,
+} from "@fourjs/scene";
 
 import {
   exportTransformClips,
@@ -17,6 +28,92 @@ import {
 export interface MeshSceneGlbOptions {
   readonly materials?: boolean;
   readonly animations?: readonly MeshSceneClip[];
+  /** Include perspective and centered orthographic lenses. Core glTF has no off-axis or tiled camera lens. */
+  readonly cameras?: boolean;
+  /** Include native directional, point and spot lights using KHR_lights_punctual. */
+  readonly lights?: boolean;
+}
+
+/** Reads the native local-light axis, intensity and range conventions used by the glTF importer. */
+function readLight(node: Node): GlbPunctualLight | undefined {
+  if (!(
+    node instanceof DirectionalLight ||
+    node instanceof PointLight ||
+    node instanceof SpotLight
+  ))
+    return undefined;
+  const common = {
+    name: node.name || undefined,
+    color: node.color,
+    intensity: node.intensity,
+  };
+  if (node instanceof DirectionalLight)
+    return { ...common, type: "directional" };
+  const range = node.range === 0 ? undefined : node.range;
+  if (node instanceof PointLight) return { ...common, type: "point", range };
+  return {
+    ...common,
+    type: "spot",
+    range,
+    spot: {
+      innerConeAngle: node.innerConeAngle,
+      outerConeAngle: node.outerConeAngle,
+    },
+  };
+}
+
+/** Translates the authored lens into its core glTF camera representation. */
+function readCamera(camera: Camera, root: Node): GlbCamera {
+  if (!(
+    camera instanceof PerspectiveCamera || camera instanceof OrthographicCamera
+  )) {
+    throw new RangeError(
+      "glTF camera export requires a perspective or orthographic lens.",
+    );
+  }
+  // Core glTF ignores scale for camera views. Compose only the exported
+  // hierarchy, since ancestors outside the exported root are not serialized.
+  if (!camera.ignoreViewScale) {
+    const pose = camera.transform.localMatrix.clone();
+    let node: Node = camera;
+    while (node !== root && node.parent) {
+      node = node.parent;
+      pose.premultiply(node.transform.localMatrix);
+    }
+    // A proper rigid basis has unit-length axes and unit oriented volume.
+    if (
+      Math.abs(pose.getMaxScaleOnAxis() - 1) > 1e-6 ||
+      Math.abs(pose.determinant() - 1) > 1e-6
+    ) {
+      throw new RangeError("glTF cannot preserve scale in a camera view.");
+    }
+  }
+  if (camera.view?.enabled) {
+    throw new RangeError("glTF cannot represent an active camera view offset.");
+  }
+  if (camera instanceof PerspectiveCamera) {
+    return {
+      type: "perspective",
+      perspective: {
+        yfov: camera.fieldOfView,
+        aspectRatio: camera.autoAspect ? undefined : camera.aspect,
+        znear: camera.near,
+        zfar: camera.far === Infinity ? undefined : camera.far,
+      },
+    };
+  }
+  if (camera.left !== -camera.right || camera.bottom !== -camera.top) {
+    throw new RangeError("glTF orthographic cameras require centered bounds.");
+  }
+  return {
+    type: "orthographic",
+    orthographic: {
+      xmag: camera.right,
+      ymag: camera.top,
+      znear: camera.near,
+      zfar: camera.far,
+    },
+  };
 }
 
 /** Captures uniform standard material state, including authored HDR emission and opacity. */
@@ -44,8 +141,8 @@ function readSurface(material: StandardMaterial): GlbSurface {
 }
 
 /** Exports the mesh geometry, morph weights, names and local transforms of a native subtree.
- * Set materials to export untextured standard materials. Lights and cameras are
- * outside this geometry-only export. Non-mesh nodes preserve their transform and children.
+ * Options select native materials, camera lenses, punctual lights and animation clips.
+ * Non-mesh nodes preserve their transform and children.
  */
 export function exportMeshSceneGlb(
   root: Node,
@@ -119,6 +216,11 @@ export function exportMeshSceneGlb(
       };
     }
     nodes.push({
+      light: options.lights ? readLight(node) : undefined,
+      camera:
+        options.cameras && node instanceof Camera
+          ? readCamera(node, root)
+          : undefined,
       surface,
       skin,
       name: node.name || undefined,

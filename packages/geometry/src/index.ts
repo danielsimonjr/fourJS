@@ -16,6 +16,8 @@ export { edgesGeometry, wireframeGeometry } from "./mesh-edges.js";
 export {
   exportGeometryGlb,
   exportMeshHierarchyGlb,
+  type GlbPunctualLight,
+  type GlbCamera,
   type GlbMeshNode,
   type GlbSurface,
   type GlbSkin,
