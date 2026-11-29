@@ -71,9 +71,11 @@ describe("the widened shadow-light layout (wgpu-shadow.ts)", () => {
     expect(SHADOW_MATRIX_OFFSET % 16).toBe(0);
     expect(SHADOW_PARAMS_OFFSET - SHADOW_MATRIX_OFFSET).toBe(64);
     expect(SHADOW_LEGACY_UNIFORM_BYTES).toBe(SHADOW_PARAMS_OFFSET + 16 + 48);
-    // W6.3: the atlas tail begins at the landed end and is 752 bytes.
-    expect(SHADOW_CASCADE_MATRIX_OFFSET).toBe(SHADOW_LEGACY_UNIFORM_BYTES);
-    expect(SHADOW_LIGHT_UNIFORM_BYTES).toBe(SHADOW_LEGACY_UNIFORM_BYTES + 752);
+    // The SH coefficients occupy nine aligned vectors ahead of the 752-byte atlas.
+    expect(SHADOW_CASCADE_MATRIX_OFFSET).toBe(
+      SHADOW_LEGACY_UNIFORM_BYTES + 9 * 16,
+    );
+    expect(SHADOW_LIGHT_UNIFORM_BYTES).toBe(SHADOW_CASCADE_MATRIX_OFFSET + 752);
     expect(SHADOW_UNIFORM_SPARE_BYTES).toBe(
       LIGHT_UNIFORM_STRIDE_BYTES - SHADOW_LIGHT_UNIFORM_BYTES,
     );

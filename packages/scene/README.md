@@ -20,3 +20,7 @@ Implements §6–8, §42–43, and §46–48 of [`docs/SPECIFICATION.md`](../../
 Unit tests are colocated in `tests/` per §92.
 
 Workspace name `@fourjs/scene`; publishes as `@danielsimonjr/fourjs-scene`.
+
+### Diffuse light probes
+
+Add a `LightProbe` to a scene to illuminate matte surfaces with a world-space radiance field. Write linear RGB values into the nine vectors of `probe.sh.coefficients` in real spherical harmonics order from L00 to L22. Visible probes on the active layers add together, each weighted by its `intensity`. Lit and standard materials receive the cosine-convolved diffuse term on WebGL 2 and WebGPU. Probe position and rotation do not affect the authored world-space coefficients.

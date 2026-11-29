@@ -1136,15 +1136,17 @@ export const HEMISPHERE_LIGHT_GLSL = `uniform vec3 hemisphereSky;
 uniform vec3 hemisphereGround;
 uniform vec3 hemisphereUp;
 uniform bool useHemisphere;
+uniform vec3 probe[9];
 
 vec3 hemisphereAmbient(float normalLength, vec3 n) {
-  if (!useHemisphere) {
-    return vec3(0.0);
-  }
+  vec3 indirect = normalLength > 0.0 ? max(vec3(0.0), probe[0].xyz + (probe[1].xyz*n.y + probe[2].xyz*n.z + probe[3].xyz*n.x) +
+    (probe[4].xyz*n.x*n.y + probe[5].xyz*n.y*n.z + probe[7].xyz*n.x*n.z) +
+    probe[6].xyz*(3.0*n.z*n.z-1.0) + probe[8].xyz*(n.x*n.x-n.y*n.y)) : max(vec3(0.0), probe[0]);
+  if (!useHemisphere) return indirect;
   float w = normalLength > 0.0
     ? clamp(0.5 * dot(n, hemisphereUp) + 0.5, 0.0, 1.0)
     : 0.5;
-  return mix(hemisphereGround, hemisphereSky, w);
+  return indirect + mix(hemisphereGround, hemisphereSky, w);
 }
 `;
 
@@ -1153,6 +1155,7 @@ const HEMISPHERE_UNIFORM_NAMES = [
   "hemisphereGround",
   "hemisphereUp",
   "useHemisphere",
+  "probe[0]",
 ] as const;
 
 /**
@@ -1175,6 +1178,7 @@ export class HemisphereLightUniforms {
 
   /** CPU mirror of `useHemisphere`, seeded at GL's initial value. */
   #enabled = false;
+  #probeEnabled = false;
 
   private constructor(
     gl: WebglContext,
@@ -1209,6 +1213,10 @@ export class HemisphereLightUniforms {
   upload(lights: SceneLights): void {
     const gl = this.#gl;
     const at = this.#locations;
+    if (lights.hasLightProbe || this.#probeEnabled) {
+      gl.uniform3fv(at[4], lights.probeCoefficients);
+      this.#probeEnabled = lights.hasLightProbe;
+    }
     if (lights.hasHemisphereLight) {
       const up = lights.hemisphereUp;
       vec3Scratch.set(lights.hemisphereSky);
