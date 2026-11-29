@@ -47,6 +47,7 @@
  * `FourError`s.
  */
 
+import { Vector3 } from "@fourjs/math";
 import { BufferGeometry } from "./buffer-geometry.js";
 import {
   createIndices,
@@ -163,8 +164,12 @@ export interface ExtrudeGeometryOptions {
 
 /** Options of {@link tubeGeometry}. */
 export interface TubeGeometryOptions {
-  /** The path to sweep along, as at least two distinct 3D points. */
-  path: readonly Point3D[];
+  /** A polyline or a distance-parameterized curve, such as a motion ArcLengthPath. */
+  path: readonly Point3D[] | { getPointAt(fraction: number): Point3D };
+  /** Rings along a curve (default 64). A polyline supplies its own ring centers. */
+  tubularSegments?: number;
+  /** Close the sweep back to the first ring and align the transported seam frames. */
+  closed?: boolean;
   /** Radius of the swept circle; defaults to 0.1. */
   radius?: number;
   /** Segments around the path; defaults to 16. A finite integer ≥ 3. */
@@ -969,13 +974,40 @@ export function extrudeGeometry(
  * curvature vanishes (a straight run) or reverses (an inflection), which is
  * exactly what a cable, a pipe run, or a §119 winding path is full of.
  *
- * The tube is open at both ends: capping a swept path means answering what a
+ * An open tube has no end caps. Capping a swept path means answering what a
  * cap looks like at an arbitrary orientation, and a caller who needs closed
  * ends adds a sphere. Normals are the analytic radial direction in the local
  * frame. Uv is `u` around the tube and `v = i / (path.length − 1)` along it.
  */
 export function tubeGeometry(options: TubeGeometryOptions): BufferGeometry {
-  const path = options.path;
+  const source = options.path;
+  const closed = options.closed ?? false;
+  let path: readonly Point3D[];
+  if ("getPointAt" in source) {
+    const segments = requireSegments(
+      "tubularSegments",
+      options.tubularSegments ?? 64,
+      closed ? 3 : 1,
+    );
+    path = Array.from({ length: segments + (closed ? 0 : 1) }, (_, i) => {
+      const { x, y, z } = source.getPointAt(i / segments);
+      return { x, y, z };
+    });
+  } else {
+    path = source;
+  }
+  if (closed) {
+    if (path.length < 3)
+      throw new RangeError("A closed tube needs at least three path points.");
+    const first = path[0];
+    const last = path[path.length - 1];
+    if (first.x !== last.x || first.y !== last.y || first.z !== last.z)
+      path = [...path, first];
+    if (path.length < 4)
+      throw new RangeError(
+        "A closed tube needs at least three path points before the seam.",
+      );
+  }
   if (path.length < 2) {
     throw new RangeError(
       `tubeGeometry needs at least 2 path points to sweep along; got ` +
@@ -1013,8 +1045,8 @@ export function tubeGeometry(options: TubeGeometryOptions): BufferGeometry {
   let normalZ = 0;
 
   for (let ring = 0; ring < path.length; ring += 1) {
-    const previous = path[ring === 0 ? 0 : ring - 1];
-    const next = path[ring === rings ? rings : ring + 1];
+    const previous = path[ring === 0 ? (closed ? rings - 1 : 0) : ring - 1];
+    const next = path[ring === rings ? (closed ? 1 : rings) : ring + 1];
     let tangentX = next.x - previous.x;
     let tangentY = next.y - previous.y;
     let tangentZ = next.z - previous.z;
@@ -1029,8 +1061,10 @@ export function tubeGeometry(options: TubeGeometryOptions): BufferGeometry {
     tangentY /= tangentLength;
     tangentZ /= tangentLength;
 
-    if (ring === 0) {
-      // Seed the frame with the axis least aligned with the tangent, so the
+    const alignment =
+      normalX * tangentX + normalY * tangentY + normalZ * tangentZ;
+    if (ring === 0 || Math.abs(alignment) > 1 - 1e-12) {
+      // Seed the frame (also handles a corner turning directly into the previous normal) with the axis least aligned with the tangent, so the
       // cross product below is never degenerate.
       const ax = Math.abs(tangentX);
       const ay = Math.abs(tangentY);
@@ -1079,6 +1113,7 @@ export function tubeGeometry(options: TubeGeometryOptions): BufferGeometry {
     }
   }
 
+  if (closed) alignClosedTubeFrames(path, stride, radius, positions, normals);
   const indices = createIndices(rings * columns * 6, vertexCount);
   gridIndices(rings, columns, indices);
   return new BufferGeometry({
@@ -1088,6 +1123,54 @@ export function tubeGeometry(options: TubeGeometryOptions): BufferGeometry {
     indices,
     mode: "triangles",
   });
+}
+
+/**
+ * Distributes the transported frame's residual rotation around a loop.
+ * The final row duplicates the first exactly while retaining its terminal UV.
+ */
+function alignClosedTubeFrames(
+  path: readonly Point3D[],
+  stride: number,
+  radius: number,
+  positions: Float32Array,
+  normals: Float32Array,
+): void {
+  const rings = path.length - 1;
+  const seam = rings * stride * 3;
+  const tangent = new Vector3();
+  const normal = new Vector3().fromArray(normals, seam);
+  const first = new Vector3().fromArray(normals);
+  const perpendicular = new Vector3().crossVectors(normal, first);
+  const before = path[rings - 1];
+  const after = path[1];
+  tangent
+    .set(after.x - before.x, after.y - before.y, after.z - before.z)
+    .normalize();
+  const twist = Math.atan2(tangent.dot(perpendicular), normal.dot(first));
+  for (let ring = 1; ring < rings; ring += 1) {
+    const previous = path[ring - 1];
+    const next = path[ring + 1];
+    tangent
+      .set(next.x - previous.x, next.y - previous.y, next.z - previous.z)
+      .normalize();
+    const angle = twist * (ring / rings);
+    const cosine = Math.cos(angle);
+    const sine = Math.sin(angle);
+    const center = path[ring];
+    for (let column = 0; column < stride; column += 1) {
+      const index = (ring * stride + column) * 3;
+      normal.fromArray(normals, index);
+      perpendicular.crossVectors(tangent, normal);
+      normal.scale(cosine).addScaled(perpendicular, sine);
+      normal.toArray(normals, index);
+      positions[index] = center.x + radius * normal.x;
+      positions[index + 1] = center.y + radius * normal.y;
+      positions[index + 2] = center.z + radius * normal.z;
+    }
+  }
+  normals.copyWithin(seam, 0, stride * 3);
+  positions.copyWithin(seam, 0, stride * 3);
 }
 
 /**
