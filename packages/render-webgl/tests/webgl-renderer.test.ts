@@ -8543,7 +8543,13 @@ describe("StandardProgram — compilation and linking (§59, §61, §89)", () =>
       "clearcoatMap",
       "clearcoatRoughnessMap",
       "clearcoatNormalMap",
-      "transmissionScene", "transmissionMap","transmissionParams",
+      "transmissionScene",
+      "transmissionMap",
+      "transmissionParams",
+      "environmentMaxLod",
+      "sheenFactors",
+      "sheenColorMap",
+      "sheenRoughnessMap",
       // §68's light set (R-17, 2026-08-09) — the same five names, in the same
       // order, as the lit pipeline's, because both resolve them through the
       // one `PunctualLightUniforms.resolve`.
@@ -8645,7 +8651,7 @@ describe("StandardProgram — compilation and linking (§59, §61, §89)", () =>
     expect(gl.countOf("uniform4fv")).toBe(3);
     expect(
       Array.from(gl.callsOf("uniform4fv").at(-1)?.args[1] as Float32Array),
-    ).toEqual(Array(88).fill(0));
+    ).toEqual(Array(104).fill(0));
   });
 
   it("uploads the view-projection, the model matrix and the base colour", () => {
@@ -13488,6 +13494,37 @@ describe("WebglRenderer.readPixels (§61, §92; 2026-08-29)", () => {
 });
 
 describe("Standard material normal and occlusion maps", () => {
+  it("borrows scene and red-channel transmission units and restores the destination framebuffer", async () => {
+    const { renderer, gl, camera } = await initialized();
+    const root = createRoot();
+    const material = Object.assign(new TestStandardMaterial(), {
+      transmission: 0.75,
+      thickness: 0.25,
+      ior: 1.25,
+      transmissionMap: new TestTexture().asTexture,
+    });
+    root.add(standardRenderable(litUvTriangleGeometry(), material));
+    const target = new RenderTarget({ width: 16, height: 16 });
+    const view = {
+      ...createView(camera),
+      normalized: true,
+      x: 0,
+      y: 0,
+      width: 1,
+      height: 1,
+    };
+    renderer.render(root, [view], undefined, target);
+    const uniforms = standardUniforms(gl);
+    expect(uploadsAt(gl, uniforms.get("transmissionScene"))).toContain(13);
+    expect(uploadsAt(gl, uniforms.get("transmissionMap"))).toContain(14);
+    expect(gl.callsOf("activeTexture").at(-1)?.args[0]).toBe(GL.TEXTURE0);
+    material.transmission = 0;
+    gl.reset();
+    renderer.render(root, [view], undefined, target);
+    expect(uploadsAt(gl, uniforms.get("transmissionParams"))).toHaveLength(1);
+    renderer.dispose();
+    target.dispose();
+  });
   it("binds dielectric maps before upload, restores separate units and updates changing factors", async () => {
     const { renderer, gl, camera } = await initialized();
     const root = createRoot(),

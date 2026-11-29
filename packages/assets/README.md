@@ -135,6 +135,11 @@ An omitted glTF accessor buffer view initializes a native stream to zero. These 
 
 The glTF loader recognizes optional and required `KHR_materials_unlit`. Imported unlit materials combine the linear base-color factor, the base-color texture and vertex RGBA. They retain the selected UV set and texture transform. Opaque draws ignore base alpha, masked draws apply the cutoff, and blended draws use the native material blending path.
 
+`createImageLutLoader({ decode })` reads a color-grading image containing a
+horizontal or vertical strip of square slices and returns a native RGBA8 3D
+texture source. The decoder supplies top-row-first texels. Use
+`flipSliceRows: true` for images with the green axis reversed.
+
 Load a 3D `.cube` color grade with `createCubeLutLoader()`. Use
 `sampleCubeLut(lut, rgb)` for float output, including values outside 0–1.
 `cubeLutTextureSource(lut)` creates a normalized RGBA8 volume. For GPU sampling,

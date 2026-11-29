@@ -2,6 +2,14 @@ import type { Viewport } from "@fourjs/scene";
 import type { RenderItem } from "./render-list.js";
 import { RenderTarget, type RenderTargetFormat } from "./render-target.js";
 
+function isTransmissive(item: RenderItem): boolean {
+  return (
+    item.kind === "standard" &&
+    !item.material.unlit &&
+    item.material.transmission > 0
+  );
+}
+
 /** Per-camera opaque color attachments used to shade transmissive surfaces. */
 export class TransmissionCapture {
   readonly #targets = new Map<string, RenderTarget>();
@@ -27,18 +35,14 @@ export class TransmissionCapture {
     stencil: boolean,
     draw: (items: RenderItem[], view: Viewport, target: RenderTarget) => void,
   ): boolean {
-    if (
-      !items.some(
-        (item) => item.kind === "standard" && item.material.transmission > 0,
-      )
-    ) {
+    if (!items.some(isTransmissive)) {
       this.dispose();
       return false;
     }
+    // Four-channel half floats can be filtered on both GPU backends.
+    const captureFormat = format === "rgba32float" ? "rgba16float" : format;
     const opaque = items.filter(
-      (item) =>
-        !item.transparent &&
-        !(item.kind === "standard" && item.material.transmission > 0),
+      (item) => !item.transparent && !isTransmissive(item),
     );
     const live = new Set<string>();
     for (const view of views) {
@@ -47,9 +51,18 @@ export class TransmissionCapture {
       if (w <= 0 || h <= 0) continue;
       live.add(view.id);
       let target = this.#targets.get(view.id);
-      if (!target || target.format !== format || target.stencil !== stencil) {
+      if (
+        !target ||
+        target.format !== captureFormat ||
+        target.stencil !== stencil
+      ) {
         target?.dispose();
-        target = new RenderTarget({ width: w, height: h, format, stencil });
+        target = new RenderTarget({
+          width: w,
+          height: h,
+          format: captureFormat,
+          stencil,
+        });
         this.#targets.set(view.id, target);
       } else if (target.width !== w || target.height !== h) target.resize(w, h);
       draw(

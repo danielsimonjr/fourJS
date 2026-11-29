@@ -1,3 +1,8 @@
+import {
+  convertRgbColor,
+  rgbLuminance,
+  type RgbColorSpace,
+} from "../src/rgb-spaces.js";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -263,5 +268,37 @@ describe("parseColorRGB — the light/emissive form (§68, §59)", () => {
 
   it("refuses what parseColor refuses", () => {
     expect(() => parseColorRGB("color(display-p3 1 1 1)")).toThrow(TypeError);
+  });
+});
+
+describe("wide-gamut authoring colors", () => {
+  const spaces: RgbColorSpace[] = [
+    "linear",
+    "srgb",
+    "display-p3",
+    "display-p3-linear",
+    "rec2020-linear",
+  ];
+  it("preserves relative luminance and round-trips HDR and out-of-gamut colors in place", () => {
+    for (const from of spaces)
+      for (const to of spaces) {
+        const original: [number, number, number] = [1.4, -0.25, 0.35];
+        const converted = convertRgbColor(original, from, to);
+        expect(rgbLuminance(converted, to)).toBeCloseTo(
+          rgbLuminance(original, from),
+          5,
+        );
+        expect(convertRgbColor(converted, to, from, converted)).toBe(converted);
+        for (let i = 0; i < 3; i++)
+          expect(converted[i]).toBeCloseTo(original[i], 5);
+      }
+  });
+  it("maps Display P3 red into extended linear sRGB and measures BT.2020 primaries", () => {
+    const [r, g, b] = convertRgbColor([1, 0, 0], "display-p3", "linear");
+    expect(r).toBeCloseTo(1.22494, 4);
+    expect(g).toBeCloseTo(-0.04206, 4);
+    expect(b).toBeCloseTo(-0.01964, 4);
+    expect(rgbLuminance([0, 1, 0], "rec2020-linear")).toBeCloseTo(0.6779981);
+    expect(rgbLuminance([1, 1, 1])).toBeCloseTo(1);
   });
 });
