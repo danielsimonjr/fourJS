@@ -77,6 +77,7 @@ it("rounds binary16 boundaries to nearest even and decodes unaligned bytes", () 
     [1 + 3 * 2 ** -11, 15362],
     [-4, 0xc400],
     [1e6, 0x7bff],
+    [-Number.MAX_VALUE, 0xfbff],
     [Infinity, 0x7c00],
     [-Infinity, 0xfc00],
   ])

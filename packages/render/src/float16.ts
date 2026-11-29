@@ -1,14 +1,16 @@
 const floats = new Float32Array(1);
 const words = new Uint32Array(floats.buffer);
 
-/** Converts a float to binary16 with round-to-nearest-even and finite overflow saturation. */
+/** Converts a float32 sample to binary16 with round-to-nearest-even and finite overflow saturation. */
 export function encodeFloat16(value: number): number {
   floats[0] = value;
   const bits = words[0];
   const sign = (bits >>> 16) & 0x8000;
   const exponent = (bits >>> 23) & 255;
-  if (exponent === 255)
+  if (exponent === 255) {
+    if (Number.isFinite(value)) return sign | 0x7bff;
     return sign | ((bits & 0x7fffff) !== 0 ? 0x7e00 : 0x7c00);
+  }
   if (exponent < 102) return sign;
   if (exponent >= 143) return sign | 0x7bff;
   const mantissa = (bits & 0x7fffff) | 0x800000;
