@@ -40,7 +40,7 @@ export function getSceneFog(root: Node): SceneFog | undefined {
   return fogs.get(root);
 }
 
-/** Packs per-view fog into the final 16 bytes of a 256-byte draw block. */
+/** Packs fog color, equation and camera-depth coefficients into four floats. */
 export function packViewFog(
   out: Float32Array,
   fog: SceneFog | undefined,

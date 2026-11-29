@@ -51,15 +51,7 @@ export const SPRITE_MODEL_OFFSET = 64;
 /** Byte offset of `SpriteUniforms.tint` — `DrawUniforms.color`'s slot, renamed. */
 export const SPRITE_TINT_OFFSET = 128;
 
-/**
- * Size of the `SpriteUniforms` block in bytes — `viewProjection`, `model`,
- * `tint`. Stays 144 after `DRAW_UNIFORM_BYTES` widened for `normalMatrix`;
- * the retired `quad` member is what used to make this 160.
- *
- * The binding size, not the 256-byte stride — `DRAW_UNIFORM_BYTES`'s
- * distinction, restated because both bindings still read the same strided
- * buffer and only the *sizes* are declared here.
- */
+/** Sprite binding size. Two matrices and tint occupy the prefix; per-view fog occupies bytes 240–255. */
 export const SPRITE_UNIFORM_BYTES = 256;
 
 /**

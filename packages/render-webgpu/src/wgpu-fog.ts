@@ -1,4 +1,4 @@
-/** Byte offset of the shared view fog word in each 256-byte draw block. */
+/** Byte offset of the per-view fog parameters in each 256-byte draw block. */
 export const FOG_OFFSET = 240;
 
 /** Extends a color shader's draw block and preserves its entry-point discard and alpha. */

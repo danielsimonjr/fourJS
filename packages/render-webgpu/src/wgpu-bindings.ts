@@ -66,15 +66,7 @@ export const DRAW_COLOR_OFFSET = 128;
  */
 export const DRAW_NORMAL_OFFSET = 144;
 
-/**
- * Size of the `DrawUniforms` block in bytes — the layout above, ending on its
- * last member.
- *
- * Not the 256-byte *stride*: this is the size a binding declares
- * (`minBindingSize`) and the size a bind group binds, while the stride is how
- * far apart two blocks sit in the buffer. Conflating them would bind 64 bytes
- * of the next draw's block into this draw's shader.
- */
+/** Dynamic binding size. Unlit color shaders read the fog parameters at bytes 240–255. All members fit within the existing 256-byte draw stride. */
 export const DRAW_UNIFORM_BYTES = 256;
 
 /** `DRAW_UNIFORM_BYTES` in `Float32Array` elements — the packing loop's unit. */
