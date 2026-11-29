@@ -1,5 +1,6 @@
 import {
   exportMeshHierarchyGlb,
+  type GlbPunctualLight,
   type GlbCamera,
   type GlbMeshNode,
   type GlbSurface,
@@ -8,6 +9,9 @@ import { StandardMaterial } from "@fourjs/materials";
 import { Mesh } from "@fourjs/render";
 import {
   Camera,
+  DirectionalLight,
+  PointLight,
+  SpotLight,
   OrthographicCamera,
   PerspectiveCamera,
   type Node,
@@ -18,6 +22,36 @@ export interface MeshSceneGlbOptions {
   readonly materials?: boolean;
   /** Include perspective and centered orthographic lenses. Core glTF has no off-axis or tiled camera lens. */
   readonly cameras?: boolean;
+  /** Include native directional, point and spot lights using KHR_lights_punctual. */
+  readonly lights?: boolean;
+}
+
+/** Reads the native local-light axis, intensity and range conventions used by the glTF importer. */
+function readLight(node: Node): GlbPunctualLight | undefined {
+  if (!(
+    node instanceof DirectionalLight ||
+    node instanceof PointLight ||
+    node instanceof SpotLight
+  ))
+    return undefined;
+  const common = {
+    name: node.name || undefined,
+    color: node.color,
+    intensity: node.intensity,
+  };
+  if (node instanceof DirectionalLight)
+    return { ...common, type: "directional" };
+  const range = node.range === 0 ? undefined : node.range;
+  if (node instanceof PointLight) return { ...common, type: "point", range };
+  return {
+    ...common,
+    type: "spot",
+    range,
+    spot: {
+      innerConeAngle: node.innerConeAngle,
+      outerConeAngle: node.outerConeAngle,
+    },
+  };
 }
 
 /** Translates the authored lens into its core glTF camera representation. */
@@ -99,7 +133,7 @@ function readSurface(material: StandardMaterial): GlbSurface {
 }
 
 /** Exports the mesh geometry, morph weights, names and local transforms of a native subtree.
- * Set materials to export untextured standard materials and cameras to export core glTF lenses. Lights, skins and animation clips are
+ * Set materials to export untextured standard materials and cameras to export core glTF lenses. Set lights for directional, point and spot emitters. Skins and animation clips are
  * outside this geometry-only export. Non-mesh nodes preserve their transform and children.
  */
 export function exportMeshSceneGlb(
@@ -133,6 +167,7 @@ export function exportMeshSceneGlb(
       }
     }
     nodes.push({
+      light: options.lights ? readLight(node) : undefined,
       camera:
         options.cameras && node instanceof Camera
           ? readCamera(node, root)
