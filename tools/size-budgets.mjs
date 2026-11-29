@@ -206,10 +206,10 @@
  * limit provides 1.5% headroom rounded up to 0.1 kB. All eight other
  * examples fit their existing budgets.
  *
- * RGBA16Float target allocation and presentation increase the soft-body
- * production bundle from 54.32 to 54.47 kB gzip on the #153 merge tree.
- * Integrated with cube backgrounds and transformed alpha masks, it measured
- * 55.17 kB against the existing 55.7 kB limit. All nine budgets pass.
+ * With HDR output, sharing format validation and removing temporary dimension
+ * arrays keeps all nine examples under their existing limits. Against the
+ * combined environment/UV tree, first-3D measures 56.77 → 56.73 kB, particles
+ * 57.07 → 57.07 kB, UI 65.23 → 65.19 kB and soft-body 55.07 → 55.04 kB.
  */
 
 export const SIZE_BUDGETS_DOC = "tools/size-budgets.mjs";
