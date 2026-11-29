@@ -43,7 +43,8 @@
  * spare stride bytes were already allocated; a standard block reads 32 more of
  * them. The `normalMatrix` member sits at the same offset as
  * `DrawUniforms.normalMatrix` so `shadedVertexStageWgsl` can read
- * `draw.normalMatrix` on both structs.
+ * the same normal data on both structs. Standard names each padded column to
+ * store the cutoff in column 1.w and its enable flag in column 2.w.
  *
  * ```text
  * offset  member          contents
@@ -268,22 +269,17 @@ export const STANDARD_UNIFORM_WGSL = `struct StandardUniforms {
   viewProjection : mat4x4<f32>,
   model : mat4x4<f32>,
   baseColor : vec4<f32>,
-  normalMatrix : mat3x3<f32>,
+  normalColumn0 : vec4<f32>,
+  normalColumn1 : vec4<f32>,
+  normalColumn2 : vec4<f32>,
   emissive : vec4<f32>,
   surface : vec4<f32>,
 };
 
 @group(0) @binding(0) var<uniform> draw : StandardUniforms;`;
 
-/**
- * {@link STANDARD_UNIFORM_WGSL} with `normalMatrix` spelled as its three padded
- * columns (`MORPH_DRAW_UNIFORM_WGSL`'s move): same layout, but column 0's pad
- * word — the one-target morph weight — is nameable.
- */
-export const MORPH_STANDARD_UNIFORM_WGSL = STANDARD_UNIFORM_WGSL.replace(
-  "normalMatrix : mat3x3<f32>,",
-  "normalColumn0 : vec4<f32>,\n  normalColumn1 : vec4<f32>,\n  normalColumn2 : vec4<f32>,",
-);
+/** One-target morphs use column zero's padding word in the common standard layout. */
+export const MORPH_STANDARD_UNIFORM_WGSL = STANDARD_UNIFORM_WGSL;
 
 /**
  * {@link MORPH_STANDARD_UNIFORM_WGSL} plus the trailing `morphWeights` vec4
@@ -329,7 +325,7 @@ export function standardShaderSource(
   const surfaceGroup = map
     ? SHADED_MR_BIND_GROUP_INDEX
     : SHADED_MAP_BIND_GROUP_INDEX;
-  return `${morph === undefined ? STANDARD_UNIFORM_WGSL : morphTargetCount(morph) === 1 ? MORPH_STANDARD_UNIFORM_WGSL : MORPH_N_STANDARD_UNIFORM_WGSL}
+  return `${morph !== undefined && morphTargetCount(morph) > 1 ? MORPH_N_STANDARD_UNIFORM_WGSL : MORPH_STANDARD_UNIFORM_WGSL}
 
 ${shadow ? SHADOW_LIGHT_UNIFORM_WGSL : LIGHT_UNIFORM_WGSL}${
     map
@@ -353,7 +349,7 @@ ${surfaceBindingWgsl(surfaceGroup, surface, false)}`
         : ""
   }
 
-${shadedVertexStageWgsl(normals, map || metalRoughness || detail, morph, instanced)}
+${shadedVertexStageWgsl(normals, map || metalRoughness || detail, morph, instanced, true)}
 
 ${PUNCTUAL_LIGHT_WGSL}
 
@@ -478,11 +474,16 @@ ${
     }
   }
 
-  return vec4<f32>(shaded + ${
+  let result = vec4<f32>(shaded + ${
     surface.emissive
       ? "draw.emissive.xyz * textureSample(emissiveTexture, surfaceSampler, input.uv).rgb"
       : "draw.emissive.xyz"
   }, base.a);
+  if (draw.normalColumn2.w != 0.0) {
+    if (base.a < draw.normalColumn1.w) { discard; }
+    return vec4<f32>(result.rgb, 1.0);
+  }
+  return result;
 }
 `;
 }
