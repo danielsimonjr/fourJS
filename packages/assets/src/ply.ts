@@ -1,0 +1,500 @@
+import { FourError } from "@fourjs/core";
+import type { AssetLoader } from "./asset-manager.js";
+import {
+  linearMeshChannel,
+  meshLoaderSettings,
+  type MeshLoaderOptions,
+} from "./mesh-loader-support.js";
+
+/** Native geometry attributes decoded from a polygon mesh or a vertex-only PLY file. */
+export interface PlyAsset {
+  readonly mode: "triangles" | "points";
+  readonly positions: Float32Array;
+  readonly normals?: Float32Array;
+  readonly uvs?: Float32Array;
+  readonly colors?: Float32Array;
+  readonly indices?: Uint16Array | Uint32Array;
+}
+
+/** Limits on encoded PLY bytes and the typed streams allocated during decoding. */
+export type PlyLoaderOptions = Pick<
+  MeshLoaderOptions,
+  "maximumBytes" | "maximumDecodedBytes"
+>;
+
+type Scalar =
+  | "int8"
+  | "uint8"
+  | "int16"
+  | "uint16"
+  | "int32"
+  | "uint32"
+  | "float32"
+  | "float64";
+const TYPES: Readonly<Record<string, Scalar>> = {
+  char: "int8",
+  uchar: "uint8",
+  short: "int16",
+  ushort: "uint16",
+  int: "int32",
+  uint: "uint32",
+  float: "float32",
+  double: "float64",
+  int8: "int8",
+  uint8: "uint8",
+  int16: "int16",
+  uint16: "uint16",
+  int32: "int32",
+  uint32: "uint32",
+  float32: "float32",
+  float64: "float64",
+};
+const BYTES = {
+  int8: 1,
+  uint8: 1,
+  int16: 2,
+  uint16: 2,
+  int32: 4,
+  uint32: 4,
+  float32: 4,
+  float64: 8,
+};
+const DECIMAL = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
+const INTEGER = /^[+-]?\d+$/;
+const MAX_HEADER = 65536;
+const MAX_FACE_CORNERS = 65536;
+
+interface Property {
+  name: string;
+  type: Scalar;
+  countType?: Scalar;
+}
+interface Element {
+  name: string;
+  count: number;
+  properties: Property[];
+}
+
+/** Refuses malformed or oversized PLY content at the asset boundary. */
+function invalidPly(message: string): never {
+  throw new FourError("UNTRUSTED_INPUT_REJECTED", message, {
+    context: { loader: "ply" },
+  });
+}
+
+/** Resolves one standard PLY scalar spelling, including its explicit-width aliases. */
+function plyType(name: string): Scalar {
+  if (!Object.hasOwn(TYPES, name)) invalidPly("Unknown PLY scalar type.");
+  return TYPES[name];
+}
+
+/** Reads the bounded ASCII header and retains the exact byte offset of the payload. */
+function plyHeader(bytes: Uint8Array) {
+  const header = bytes.subarray(0, MAX_HEADER);
+  const elements: Element[] = [];
+  let cursor = 0,
+    format = "";
+  let current: Element | undefined;
+  while (cursor < header.length) {
+    const end = header.indexOf(10, cursor);
+    if (end < 0) break;
+    const line = String.fromCharCode(...header.subarray(cursor, end)).trim();
+    if (cursor === 0 && line !== "ply") invalidPly("Missing PLY identifier.");
+    cursor = end + 1;
+    const [key, ...args] = line.split(/\s+/);
+    if (key === "ply" && end <= 4) continue;
+    if (key === "comment" || key === "obj_info" || line === "") continue;
+    if (key === "format") {
+      if (
+        format ||
+        elements.length ||
+        args.length !== 2 ||
+        args[1] !== "1.0" ||
+        !["ascii", "binary_little_endian", "binary_big_endian"].includes(
+          args[0],
+        )
+      )
+        invalidPly("Expected a single PLY 1.0 format declaration.");
+      format = args[0];
+    } else if (key === "element") {
+      const count = Number(args[1]);
+      if (
+        !format ||
+        args.length !== 2 ||
+        !/^\d+$/.test(args[1]) ||
+        !Number.isSafeInteger(count) ||
+        elements.some((e) => e.name === args[0])
+      )
+        invalidPly("Invalid or duplicate PLY element declaration.");
+      current = { name: args[0], count, properties: [] };
+      elements.push(current);
+    } else if (key === "property") {
+      if (!current) invalidPly("PLY property without an element.");
+      const list = args[0] === "list";
+      if (args.length !== (list ? 4 : 2)) invalidPly("Malformed PLY property.");
+      const type = plyType(args[list ? 2 : 0]),
+        name = args[list ? 3 : 1];
+      const countType = list ? plyType(args[1]) : undefined;
+      if (
+        countType?.startsWith("float") ||
+        current.properties.some((p) => p.name === name)
+      )
+        invalidPly("Invalid list count type or duplicate PLY property.");
+      current.properties.push({ type, name, countType });
+    } else if (key === "end_header" && args.length === 0) {
+      if (
+        !format ||
+        elements.some((e) => e.count > 0 && e.properties.length === 0)
+      )
+        invalidPly("Incomplete PLY schema.");
+      return { elements, format, cursor };
+    } else invalidPly("Unknown PLY header record.");
+  }
+  return invalidPly("PLY header is unterminated or exceeds 64 KiB.");
+}
+
+/** Reads ASCII tokens or endian-aware binary scalars without tokenizing the whole file. */
+function plyReader(bytes: Uint8Array, format: string, start: number) {
+  const binary = format !== "ascii",
+    little = format === "binary_little_endian";
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let cursor = start;
+  const whitespace = (value: number): boolean =>
+    value === 32 || (value >= 9 && value <= 13);
+  return {
+    read(type: Scalar): number {
+      if (!binary) {
+        while (cursor < bytes.length && whitespace(bytes[cursor])) cursor++;
+        const begin = cursor;
+        while (cursor < bytes.length && !whitespace(bytes[cursor])) cursor++;
+        const length = cursor - begin;
+        if (length < 1 || length > 128)
+          invalidPly("Missing or oversized PLY numeric token.");
+        const token = String.fromCharCode(...bytes.subarray(begin, cursor));
+        const value = Number(token);
+        const integer = !type.startsWith("float");
+        if (
+          !(integer ? INTEGER : DECIMAL).test(token) ||
+          !Number.isFinite(value)
+        )
+          invalidPly("Malformed PLY numeric value.");
+        if (integer) {
+          const signed = type.startsWith("int"),
+            range = 2 ** (BYTES[type] * 8 - (signed ? 1 : 0));
+          if (value < (signed ? -range : 0) || value >= range)
+            invalidPly("PLY integer is outside its declared width.");
+        }
+        return value;
+      }
+      const at = cursor;
+      cursor += BYTES[type];
+      if (cursor > bytes.length) invalidPly("Truncated binary PLY payload.");
+      switch (type) {
+        case "int8":
+          return view.getInt8(at);
+        case "uint8":
+          return view.getUint8(at);
+        case "int16":
+          return view.getInt16(at, little);
+        case "uint16":
+          return view.getUint16(at, little);
+        case "int32":
+          return view.getInt32(at, little);
+        case "uint32":
+          return view.getUint32(at, little);
+        case "float32":
+          return view.getFloat32(at, little);
+        case "float64":
+          return view.getFloat64(at, little);
+      }
+    },
+    /** Rejects trailing records after the declared counts are consumed. */
+    finish(): void {
+      if (!binary)
+        while (cursor < bytes.length && whitespace(bytes[cursor])) cursor++;
+      if (cursor !== bytes.length)
+        invalidPly("Unexpected data after the PLY payload.");
+    },
+  };
+}
+
+/** Finds a scalar attribute tuple by common PLY property names. */
+function tuple(
+  element: Element,
+  components: readonly string[][],
+): number[] | undefined {
+  const indices = components.map((names) =>
+    element.properties.findIndex((p) => !p.countType && names.includes(p.name)),
+  );
+  if (indices.every((i) => i < 0)) return undefined;
+  if (indices.some((i) => i < 0))
+    invalidPly("Incomplete PLY vertex or face attribute.");
+  return indices;
+}
+
+const COLOR = [
+  ["red", "r", "diffuse_red", "diffuse_r"],
+  ["green", "g", "diffuse_green", "diffuse_g"],
+  ["blue", "b", "diffuse_blue", "diffuse_b"],
+];
+const ALPHA = [["alpha", "a", "diffuse_alpha"]];
+
+/** Converts and validates a component stored in a native float32 attribute. */
+function plyFloat(value: number): number {
+  const f = Math.fround(value);
+  if (!Number.isFinite(f))
+    invalidPly("Non-finite PLY attribute or value outside float32 range.");
+  return f;
+}
+
+/** Writes scalar attributes for one vertex or face, converting sRGB to linear RGBA when requested. */
+function writeTuple(
+  out: Float32Array,
+  vertex: number,
+  values: Float64Array,
+  fields: number[],
+  element: Element,
+  color = false,
+  alpha?: number,
+): void {
+  const width = color ? 4 : fields.length;
+  for (let c = 0; c < width; c++) {
+    const field = c === 3 && color ? alpha : fields[c];
+    if (field === undefined) {
+      out[vertex * width + c] = 1;
+      continue;
+    }
+    let value = values[field];
+    if (color) {
+      const type = element.properties[field].type;
+      const divisor = type.startsWith("float")
+        ? 1
+        : type === "uint16"
+          ? 65535
+          : 255;
+      value /= divisor;
+      if (!(value >= 0 && value <= 1))
+        invalidPly("PLY color channel is outside its declared range.");
+      if (c < 3) value = linearMeshChannel(value);
+    }
+    out[vertex * width + c] = plyFloat(value);
+  }
+}
+
+/** Builds native arrays after preflighting the complete schema, face expansion and output sizes. */
+function decodePly(bytes: Uint8Array, budget: number): PlyAsset {
+  const { elements, format, cursor } = plyHeader(bytes);
+  const vertices = elements.find((e) => e.name === "vertex");
+  if (!vertices) invalidPly("PLY requires a vertex element.");
+  const faces = elements.find((e) => e.name === "face");
+  const position = tuple(vertices, [
+    ["x", "px", "posx"],
+    ["y", "py", "posy"],
+    ["z", "pz", "posz"],
+  ]);
+  if (!position) invalidPly("PLY vertices require x, y and z.");
+  const normal = tuple(vertices, [
+    ["nx", "normalx"],
+    ["ny", "normaly"],
+    ["nz", "normalz"],
+  ]);
+  const uv = tuple(vertices, [
+    ["s", "u", "texture_u", "tx"],
+    ["t", "v", "texture_v", "ty"],
+  ]);
+  const color = tuple(vertices, COLOR),
+    alpha = tuple(vertices, ALPHA)?.[0];
+  const faceColor = faces && tuple(faces, COLOR),
+    faceAlpha = faces && tuple(faces, ALPHA)?.[0];
+  const indexProp = faces?.properties.find(
+    (p) => p.name === "vertex_indices" || p.name === "vertex_index",
+  );
+  const faceUvProp = faces?.properties.find((p) => p.name === "texcoord");
+  if (
+    faces &&
+    faces.count &&
+    (!indexProp?.countType || indexProp.type.startsWith("float"))
+  )
+    invalidPly("PLY faces require an integer vertex-index list.");
+  if (faceUvProp && !faceUvProp.countType)
+    invalidPly("Face texture coordinates must be a PLY list.");
+  const expand = Boolean(faces?.count && (faceColor || faceUvProp));
+  const Index = vertices.count <= 65536 ? Uint16Array : Uint32Array;
+  const vertexWidth = 3 + (normal ? 3 : 0) + (uv ? 2 : 0) + (color ? 4 : 0);
+  const outputWidth =
+    3 +
+    (normal ? 3 : 0) +
+    (uv || faceUvProp ? 2 : 0) +
+    (color || faceColor ? 4 : 0);
+  const maxProperties = Math.max(
+    ...elements.map((element) => element.properties.length),
+  );
+  const baseBytes =
+    vertices.count * 4 * vertexWidth +
+    maxProperties * Float64Array.BYTES_PER_ELEMENT;
+  const bytesPerCorner =
+    Index.BYTES_PER_ELEMENT + (expand ? 4 * outputWidth : 0);
+  if (baseBytes > budget)
+    invalidPly("PLY vertex streams exceed maximumDecodedBytes.");
+  const values = new Float64Array(maxProperties);
+  let corners = 0;
+  /** Walks declared records twice, counting triangle corners before allocating, then writing streams. */
+  function scan(write: boolean): void {
+    const reader = plyReader(bytes, format, cursor);
+    let out = 0;
+    for (const element of elements) {
+      for (let row = 0; row < element.count; row++) {
+        let faceSize = 0,
+          uvCount = 0;
+        const firstOut = out;
+        for (let p = 0; p < element.properties.length; p++) {
+          const property = element.properties[p];
+          if (!property.countType) {
+            values[p] = reader.read(property.type);
+            continue;
+          }
+          const count = reader.read(property.countType);
+          if (count < 0 || count > bytes.length)
+            invalidPly("Invalid PLY list length.");
+          if (property === indexProp) {
+            if (count < 3 || count > MAX_FACE_CORNERS)
+              invalidPly("PLY face cardinality is outside 3..65536.");
+            faceSize = count;
+            if (!write) {
+              corners += 3 * (count - 2);
+              if (baseBytes + corners * bytesPerCorner > budget)
+                invalidPly("PLY triangulation exceeds maximumDecodedBytes.");
+            }
+            let first = 0,
+              previous = 0;
+            for (let j = 0; j < count; j++) {
+              const index = reader.read(property.type);
+              if (index < 0 || index >= vertices!.count)
+                invalidPly("PLY face index is out of range.");
+              if (j === 0) first = index;
+              if (j >= 2 && write) {
+                indices![out++] = first;
+                indices![out++] = previous;
+                indices![out++] = index;
+              }
+              previous = index;
+            }
+          } else if (property === faceUvProp) {
+            if (count > 2 * MAX_FACE_CORNERS)
+              invalidPly("Oversized PLY face texcoord list.");
+            uvCount = count;
+            if (count % 2) invalidPly("PLY face needs a UV pair per corner.");
+            let firstU = 0,
+              firstV = 0,
+              previousU = 0,
+              previousV = 0;
+            for (let j = 0; j < count; j += 2) {
+              const u = plyFloat(reader.read(property.type));
+              const v = plyFloat(reader.read(property.type));
+              if (j === 0) {
+                firstU = u;
+                firstV = v;
+              }
+              if (j >= 4 && write && result?.uvs) {
+                const offset = firstOut * 2 + (j - 4) * 3;
+                result.uvs[offset] = firstU;
+                result.uvs[offset + 1] = firstV;
+                result.uvs[offset + 2] = previousU;
+                result.uvs[offset + 3] = previousV;
+                result.uvs[offset + 4] = u;
+                result.uvs[offset + 5] = v;
+              }
+              previousU = u;
+              previousV = v;
+            }
+          } else {
+            for (let j = 0; j < count; j++) reader.read(property.type);
+          }
+        }
+        if (element === faces && faceUvProp && uvCount !== 2 * faceSize)
+          invalidPly("PLY face needs a UV pair per corner.");
+        if (!write) continue;
+        if (element === vertices) {
+          writeTuple(source.positions, row, values, position!, element);
+          if (normal && source.normals)
+            writeTuple(source.normals, row, values, normal, element);
+          if (uv && source.uvs)
+            writeTuple(source.uvs, row, values, uv, element);
+          if (color && source.colors)
+            writeTuple(source.colors, row, values, color, element, true, alpha);
+        } else if (element === faces && expand) {
+          for (let i = firstOut; i < out; i++) {
+            if (faceColor && result.colors)
+              writeTuple(
+                result.colors,
+                i,
+                values,
+                faceColor,
+                element,
+                true,
+                faceAlpha,
+              );
+          }
+        }
+      }
+    }
+    reader.finish();
+  }
+
+  scan(false);
+  const mode = corners ? "triangles" : "points";
+  const source: PlyAsset = {
+    mode,
+    positions: new Float32Array(vertices.count * 3),
+    normals: normal ? new Float32Array(vertices.count * 3) : undefined,
+    uvs: uv ? new Float32Array(vertices.count * 2) : undefined,
+    colors: color ? new Float32Array(vertices.count * 4) : undefined,
+  };
+  const indices = corners ? new Index(corners) : undefined;
+  const result: PlyAsset = expand
+    ? {
+        mode,
+        positions: new Float32Array(corners * 3),
+        normals: normal ? new Float32Array(corners * 3) : undefined,
+        uvs: uv || faceUvProp ? new Float32Array(corners * 2) : undefined,
+        colors: color || faceColor ? new Float32Array(corners * 4) : undefined,
+      }
+    : { ...source, indices };
+  scan(true);
+  if (expand && indices) {
+    for (let i = 0; i < corners; i++) {
+      const j = indices[i];
+      for (let c = 0; c < 3; c++) {
+        result.positions[i * 3 + c] = source.positions[j * 3 + c];
+        if (result.normals && source.normals)
+          result.normals[i * 3 + c] = source.normals[j * 3 + c];
+      }
+      if (!faceUvProp && result.uvs && source.uvs)
+        for (let c = 0; c < 2; c++)
+          result.uvs[i * 2 + c] = source.uvs[j * 2 + c];
+      if (!faceColor && result.colors && source.colors)
+        for (let c = 0; c < 4; c++)
+          result.colors[i * 4 + c] = source.colors[j * 4 + c];
+    }
+  }
+  return result;
+}
+
+/** Loads ASCII or binary (little- or big-endian) PLY meshes and point clouds. */
+export function createPlyLoader(
+  options: PlyLoaderOptions = {},
+): AssetLoader<PlyAsset> {
+  const { maximumBytes, maximumDecodedBytes } = meshLoaderSettings(
+    options,
+    "PLY",
+  );
+  return {
+    name: "ply",
+    async load(response) {
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      if (bytes.byteLength > maximumBytes)
+        invalidPly("PLY exceeds maximumBytes.");
+      return decodePly(bytes, maximumDecodedBytes);
+    },
+  };
+}

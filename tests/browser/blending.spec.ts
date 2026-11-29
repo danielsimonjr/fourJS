@@ -1064,6 +1064,39 @@ test.describe("§110: animated ↔ kinematic ↔ physical control in the browser
     expect(errors).toEqual([]);
   });
 
+  test("accepts a plate click before the first simulation step", async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      const request = window.requestAnimationFrame.bind(window);
+      const pending: FrameRequestCallback[] = [];
+      window.requestAnimationFrame = (callback) => pending.push(callback);
+      window.addEventListener(
+        "release-test-frames",
+        () => {
+          window.requestAnimationFrame = request;
+          for (const callback of pending) request(callback);
+        },
+        { once: true },
+      );
+    });
+    const errors = await openBlending(page);
+    await waitForRunning(page);
+    await clickWorldPoint(
+      page,
+      await cssRectOf(page.locator("#scene")),
+      PLATE_POINT,
+    );
+    await page.evaluate(() =>
+      window.dispatchEvent(new Event("release-test-frames")),
+    );
+    expect(errors).toEqual([]);
+    await expect(page.locator("#status")).toHaveAttribute(
+      "data-mode",
+      "ragdoll",
+    );
+  });
+
   test("RECOVER: a second click blends the chain back onto its animation (§19, §110)", async ({
     page,
   }) => {
