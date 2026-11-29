@@ -12,6 +12,7 @@ export { BufferGeometry, MAX_MORPH_TARGETS } from "./buffer-geometry.js";
 export type { BoundingVolume } from "./geometry.js";
 export { Geometry } from "./geometry.js";
 export { edgesGeometry, wireframeGeometry } from "./mesh-edges.js";
+export { exportGeometryGlb } from "./glb-export.js";
 // --- R-21: §53 geometry base + bounding volume (end) ---
 export type {
   PolyhedronGeometryOptions,
