@@ -8,6 +8,13 @@ Implements the MVP tier of §50–53 in [`docs/SPECIFICATION.md`](../../docs/SPE
 
 `dashedLineGeometry(points, { dashSize, gapSize, offset, scale })` returns native line geometry. The pattern follows local 3D distance through corners. Use `closed` to include the closing edge or `segments` to restart the pattern at each independent pair.
 
+## Crease-angle normals
+
+`creasedNormalsGeometry(mesh, angle)` rebuilds base normals with an angular
+smoothing threshold in radians. Coincident triangle corners can share shading
+across UV seams. The default threshold is 60 degrees, and zero gives flat
+shading. The output owns its expanded attribute streams.
+
 ## Projecting decals
 
 `decalGeometry` clips base mesh triangles to an oriented projector and returns a world-space triangle mesh. Attach the decal mesh to a world-space root with an identity transform. A negative width or height mirrors its projected UVs. The output includes interpolated normals when the source supplies them.
@@ -86,6 +93,11 @@ to build a renderable UV patch. The builder generates positions, surface normals
 texture coordinates and indexed triangles from the supplied function.
 
 The GLB hierarchy exporter accepts named transform channels with STEP, LINEAR or CUBICSPLINE interpolation. Each animation target uses local translation, rotation and scale. Time accessors store their first and last sample and are independent of vertex buffers.
+
+`mergeGeometries(meshes)` combines compatible geometry streams in draw order.
+It offsets indices, preserves unindexed output for all-unindexed inputs, and
+copies all base, skin and morph attributes. For skinned meshes, supply geometry
+whose joint indices refer to the same palette.
 
 `tessellateMesh(mesh, maxEdgeLength, maxIterations, maxTriangles)` bisects
 the longest edge of each oversized triangle per pass. The output has independent

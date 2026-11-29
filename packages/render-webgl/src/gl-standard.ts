@@ -77,7 +77,11 @@ import { useFogProgram } from "./gl-program.js";
 
 import type { Disposable } from "@fourjs/core";
 import type { Matrix4, Vector3 } from "@fourjs/math";
-import type { SceneLights, StandardRenderItem } from "@fourjs/render";
+import {
+  TransmissionCapture,
+  type SceneLights,
+  type StandardRenderItem,
+} from "@fourjs/render";
 
 import {
   GL,
@@ -153,7 +157,7 @@ void main() {
 }
 `;
 
-const IDENTITY_UV_ROWS = new Float32Array(56);
+const IDENTITY_UV_ROWS = new Float32Array(104);
 
 /**
  * The fragment stage: §59's metallic-roughness BRDF under §68's one directional
@@ -220,11 +224,22 @@ uniform sampler2D normalMap;
 uniform bool useNormalMap;
 uniform sampler2D occlusionMap;
 uniform bool useOcclusionMap;
-uniform vec4 textureUvRows[14];
+uniform vec4 textureUvRows[26];
+uniform mat4 viewProjection;
+uniform mat4 model;
+uniform vec3 transmissionParams;
+uniform sampler2D transmissionScene;
+uniform sampler2D transmissionMap;
+uniform vec4 sheenFactors;
+uniform sampler2D sheenColorMap;
+uniform sampler2D sheenRoughnessMap;
 uniform vec4 specularOffset;
 uniform int specularMaps;
 uniform sampler2D specularIntensityMap;
 uniform sampler2D specularColorMap;
+uniform sampler2D clearcoatMap;
+uniform sampler2D clearcoatRoughnessMap;
+uniform sampler2D clearcoatNormalMap;
 uniform float normalScaleOffset;
 uniform float occlusionStrengthOffset;
 uniform float alphaCutoff;
@@ -319,13 +334,23 @@ vec3 directLobe(
 }
 
 // A dielectric GGX top layer attenuates the base and adds a separate reflection.
-vec3 layeredLobe(vec3 n, vec3 v, vec3 l, float nDotL, vec3 diffuseColor, vec3 f0, float f90, float alpha2) {
-  vec3 base = directLobe(n,v,l,nDotL,diffuseColor,f0,f90,alpha2);
-  if (clearcoatFactors.x == 0.0) return base;
-  float fresnel = 0.04 + 0.96 * pow(1.0 - clamp(dot(n,v),0.0,1.0),5.0);
-  float r = max(clearcoatFactors.y, MIN_ROUGHNESS);
-  return base * (1.0 - clearcoatFactors.x * fresnel) + clearcoatFactors.x *
-    directLobe(n,v,l,nDotL,vec3(0.0),vec3(0.04),1.0,r*r*r*r);
+vec3 layeredLobe(vec3 n, vec3 v, vec3 l, float nDotL, vec3 diffuseColor, vec3 f0, float f90, float alpha2, vec2 coat, vec3 coatNormal, vec4 sheen) {
+  nDotL=max(nDotL,0.0);
+  vec3 base = nDotL * directLobe(n,v,l,nDotL,diffuseColor,f0,f90,alpha2);
+  if (any(greaterThan(sheen.rgb,vec3(0.0))) && nDotL > 0.0) {
+    float invAlpha=1.0/max(sheen.a*sheen.a,0.0049);
+    vec3 h=normalize(v+l);
+    float nh=clamp(dot(n,h),0.0,1.0), nv=max(dot(n,v),0.0);
+    float d=(2.0+invAlpha)*pow(max(1.0-nh*nh,0.0),0.5*invAlpha)*0.5;
+    base=base*(1.0-0.157*max(max(sheen.r,sheen.g),sheen.b))+
+      sheen.rgb*nDotL*d/max(4.0*(nDotL+nv-nDotL*nv),1e-6);
+  }
+  float coatDotL=max(dot(coatNormal,l),0.0);
+  if (coat.x == 0.0) return base;
+  float fresnel = 0.04 + 0.96 * pow(1.0 - clamp(dot(coatNormal,v),0.0,1.0),5.0);
+  float r = max(coat.y, MIN_ROUGHNESS);
+  return base * (1.0 - coat.x * fresnel) + coat.x *
+    coatDotL * directLobe(coatNormal,v,l,coatDotL,vec3(0.0),vec3(0.04),1.0,r*r*r*r);
 }
 
 // Reconstruct the tangent frame from world-position and UV derivatives.
@@ -336,13 +361,13 @@ vec2 slotUv(vec4 coordinates, int slot) {
   return uv + vec2(dot(textureUvRows[slot * 2].xyz, inputUv), dot(textureUvRows[slot * 2 + 1].xyz, inputUv));
 }
 
-vec3 mappedNormal(vec3 n, vec3 dpdx, vec3 dpdy, vec2 duvdx, vec2 duvdy, vec2 normalUv) {
+vec3 mappedNormal(vec3 n, vec3 dpdx, vec3 dpdy, vec2 duvdx, vec2 duvdy, vec2 normalUv, sampler2D source, float scale) {
   vec3 tangent = cross(dpdy, n) * duvdx.x + cross(n, dpdx) * duvdy.x;
   vec3 bitangent = cross(dpdy, n) * duvdx.y + cross(n, dpdx) * duvdy.y;
   float frameLength = max(dot(tangent, tangent), dot(bitangent, bitangent));
   if (frameLength <= 1e-20) return n;
-  vec3 sampleNormal = textureGrad(normalMap, normalUv, duvdx, duvdy).xyz * 2.0 - 1.0;
-  sampleNormal.xy *= 1.0 + normalScaleOffset;
+  vec3 sampleNormal = textureGrad(source, normalUv, duvdx, duvdy).xyz * 2.0 - 1.0;
+  sampleNormal.xy *= scale;
   vec3 perturbed = mat3(tangent * inversesqrt(frameLength),
     bitangent * inversesqrt(frameLength), n) * sampleNormal;
   float magnitude = length(perturbed);
@@ -376,7 +401,12 @@ void main() {
     }
 
     vec3 albedo = base.rgb;
-    vec3 diffuseColor = albedo * (1.0 - metal);
+    float transmitted = transmissionParams.x;
+    if ((specularMaps & 64) != 0) transmitted *= texture(transmissionMap, slotUv(vUv,10)).r;
+    vec3 diffuseColor = albedo * (1.0 - metal) * (1.0-transmitted);
+    vec4 sheen=sheenFactors;
+    if ((specularMaps & 128)!=0) sheen.rgb*=texture(sheenColorMap,slotUv(vUv,11)).rgb;
+    if ((specularMaps & 256)!=0) sheen.a*=texture(sheenRoughnessMap,slotUv(vUv,12)).a;
     vec4 specularFactors = vec4(1.0) + specularOffset;
     if ((specularMaps & 1) != 0) specularFactors.a *= texture(specularIntensityMap, slotUv(vUv, 5)).a;
     if ((specularMaps & 2) != 0) specularFactors.rgb *= texture(specularColorMap, slotUv(vUv, 6)).rgb;
@@ -384,8 +414,17 @@ void main() {
     float f90 = mix(specularFactors.a, 1.0, metal);
     float normalLength = length(vNormal);
     vec3 n = normalLength > 0.0 ? vNormal / normalLength : vec3(0.0);
+    vec2 coat = clearcoatFactors.xy;
+    if ((specularMaps & 4)!=0) coat.x *= texture(clearcoatMap, slotUv(vUv,7)).r;
+    if ((specularMaps & 8)!=0) coat.y *= texture(clearcoatRoughnessMap, slotUv(vUv,8)).g;
+    vec3 coatNormal = n;
+    vec2 coatUv=slotUv(vUv,9);
+    vec2 coatDx=dFdx(coatUv), coatDy=dFdy(coatUv);
+    if ((specularMaps & 16) != 0 && normalLength > 0.0) {
+      coatNormal = mappedNormal(coatNormal, dpdx, dpdy, coatDx, coatDy, coatUv, clearcoatNormalMap, 1.0 + clearcoatFactors.z);
+    }
     if (useNormalMap && normalLength > 0.0) {
-      n = mappedNormal(n, dpdx, dpdy, duvdx, duvdy, normalUv);
+      n = mappedNormal(n, dpdx, dpdy, duvdx, duvdy, normalUv, normalMap, 1.0 + normalScaleOffset);
     }
     float occlusion = useOcclusionMap
       ? mix(1.0, texture(occlusionMap, slotUv(vUv, 4)).r, 1.0 + occlusionStrengthOffset) : 1.0;
@@ -395,25 +434,45 @@ void main() {
     if (normalLength > 0.0) {
       vec3 v = normalize(cameraPosition - vWorldPosition);
 
-      float coatTransmission = 1.0 - clearcoatFactors.x * (0.04 + 0.96 * pow(1.0-clamp(dot(n,v),0.0,1.0),5.0));
+      float coatTransmission = 1.0 - coat.x * (0.04 + 0.96 * pow(1.0-clamp(dot(coatNormal,v),0.0,1.0),5.0));
       shaded *= coatTransmission;
       emit *= coatTransmission;
+      if (transmitted > 0.0) {
+        vec3 ray = refract(-v,n,transmissionParams.z);
+        vec3 scale = vec3(length(model[0].xyz),length(model[1].xyz),length(model[2].xyz));
+        vec4 exitClip = viewProjection * vec4(vWorldPosition + ray * scale * transmissionParams.y,1.0);
+        vec2 uv = 0.5 + 0.5 * exitClip.xy / exitClip.w;
+        vec3 fresnel = mix(f0,vec3(f90),pow(1.0-clamp(dot(n,v),0.0,1.0),5.0));
+        vec2 spread = vec2(rough*rough*(1.0-transmissionParams.z)*16.0)/vec2(textureSize(transmissionScene,0));
+        vec3 transmittedColor = texture(transmissionScene,uv).rgb;
+        if (spread.x > 0.0) {
+          transmittedColor = 0.4*transmittedColor + 0.15*(texture(transmissionScene,uv+spread).rgb+texture(transmissionScene,uv-spread).rgb+
+            texture(transmissionScene,uv+vec2(spread.x,-spread.y)).rgb+texture(transmissionScene,uv+vec2(-spread.x,spread.y)).rgb);
+        }
+        shaded += transmittedColor * albedo * (1.0-metal) * transmitted * (1.0-fresnel) * coatTransmission;
+      }
       float alpha = max(rough, MIN_ROUGHNESS);
       alpha = alpha * alpha;
       float alpha2 = alpha * alpha;
 
       if (environmentIntensity > 0.0) {
-        vec3 indirect = environmentLobe(n,v,diffuseColor,f0,f90,pow(rough,4.0)) * coatTransmission;
-        if (clearcoatFactors.x > 0.0) {
-          indirect += clearcoatFactors.x * environmentLobe(n,v,vec3(0),vec3(0.04),1.0,pow(clearcoatFactors.y,4.0));
+      float sr=sheen.a;
+      float sr2=sr*sr;
+      float inv=1.0/(sr+0.1);
+      float a=-1.9362+1.0678*sr+0.4573*sr2-0.8469*inv;
+      float b=-0.6014+0.5538*sr-0.4670*sr2-0.1255*inv;
+      float sheenEnergy=clamp(exp(a*clamp(dot(n,v),0.0,1.0)+b),0.0,1.0);
+        vec3 indirect = environmentLobe(n,v,diffuseColor*(1.0-0.157*max(max(sheen.r,sheen.g),sheen.b))+sheen.rgb*sheenEnergy,f0,f90,pow(rough,4.0)) * coatTransmission;
+        if (coat.x > 0.0) {
+          indirect += coat.x * environmentLobe(coatNormal,v,vec3(0),vec3(0.04),1.0,pow(coat.y,4.0));
         }
         shaded += indirect * occlusion;
       }
       vec3 l = -lightDirection;
       float nDotL = dot(n, l);
-      if (nDotL > 0.0) {
-        vec3 direct = layeredLobe(n, v, l, nDotL, diffuseColor, f0, f90, alpha2)
-          * lightColor * nDotL;
+      if (nDotL > 0.0 || (coat.x>0.0 && dot(coatNormal,l)>0.0)) {
+        vec3 direct = layeredLobe(n, v, l, nDotL, diffuseColor, f0, f90, alpha2, coat, coatNormal,sheen)
+          * lightColor;
         if (useShadow) {
           direct *= shadowFactor(vWorldPosition, n);
         }
@@ -427,9 +486,9 @@ void main() {
           irradiance *= punctualShadowFactor(i, vWorldPosition, n);
         }
         float pnDotL = dot(n, pl);
-        if (pnDotL > 0.0) {
-          shaded += layeredLobe(n, v, pl, pnDotL, diffuseColor, f0, f90, alpha2)
-            * irradiance * pnDotL;
+        if (pnDotL > 0.0 || (coat.x>0.0 && dot(coatNormal,pl)>0.0)) {
+          shaded += layeredLobe(n, v, pl, pnDotL, diffuseColor, f0, f90, alpha2, coat, coatNormal,sheen)
+            * irradiance;
         }
       }
     }
@@ -445,8 +504,11 @@ void main() {
 /** Standard material data maps occupy units above albedo, shadow, MR and emission. */
 export const NORMAL_TEXTURE_UNIT = 4;
 export const OCCLUSION_TEXTURE_UNIT = 5;
-/** First of two dielectric intensity/color texture units. */
+/** First unit of the five specular and clearcoat texture bindings. */
 export const SPECULAR_TEXTURE_UNIT = 8;
+/** Unit 6 is available in the standard program, where skinning is CPU-deformed. */
+const physicalTextureUnit = (index: number): number =>
+  index === 7 ? 6 : index === 8 ? 15 : SPECULAR_TEXTURE_UNIT + index;
 const SURFACE_TEXTURE_UNITS = [
   ["metalRoughnessMap", METAL_ROUGHNESS_TEXTURE_UNIT],
   ["emissiveMap", EMISSIVE_TEXTURE_UNIT],
@@ -454,7 +516,19 @@ const SURFACE_TEXTURE_UNITS = [
   ["occlusionMap", OCCLUSION_TEXTURE_UNIT],
   ["specularIntensityMap", SPECULAR_TEXTURE_UNIT],
   ["specularColorMap", SPECULAR_TEXTURE_UNIT + 1],
+  ["clearcoatMap", SPECULAR_TEXTURE_UNIT + 2],
+  ["clearcoatRoughnessMap", SPECULAR_TEXTURE_UNIT + 3],
+  ["clearcoatNormalMap", SPECULAR_TEXTURE_UNIT + 4],
+  ["sheenColorMap", 6],
+  ["sheenRoughnessMap", 15],
 ] as const;
+function physicalMapFlags(units: number): number {
+  return (
+    ((units >> SPECULAR_TEXTURE_UNIT) & 127) |
+    ((units & (1 << 6)) << 1) |
+    ((units & (1 << 15)) >> 7)
+  );
+}
 const WHITE_SPECULAR = [1, 1, 1];
 
 /** Scratch for this pipeline's `vec4` uploads; see `matrixScratch`. */
@@ -518,6 +592,7 @@ export class StandardProgram implements Disposable {
 
   readonly #coatLocation: GlUniformLocation;
   #coat = 0;
+  #coatNormalScale = 1;
   #coatRoughness = 0;
   readonly #emissiveLocation: GlUniformLocation;
 
@@ -585,6 +660,9 @@ export class StandardProgram implements Disposable {
   readonly #specularMirror = [1, 1, 1, 1];
   readonly #specularLocation: GlUniformLocation;
   readonly #specularMapsLocation: GlUniformLocation;
+  readonly #sheenLocation: GlUniformLocation;
+  readonly #transmissionLocation: GlUniformLocation;
+  #transmitting = false;
   readonly #specularSamplerLocations: readonly GlUniformLocation[];
   #disposed = false;
 
@@ -680,8 +758,13 @@ export class StandardProgram implements Disposable {
     this.#environmentIntensity = locations[25];
     this.#specularLocation = locations[26];
     this.#specularMapsLocation = locations[27];
-    this.#specularSamplerLocations = locations.slice(28, 30);
-    this.#environmentMaxLod = locations[30];
+    this.#specularSamplerLocations = [
+      ...locations.slice(28, 35),
+      ...locations.slice(38, 40),
+    ];
+    this.#sheenLocation = locations[37];
+    this.#transmissionLocation = locations[35];
+    this.#environmentMaxLod = locations[36];
   }
 
   /**
@@ -730,7 +813,16 @@ export class StandardProgram implements Disposable {
         "specularMaps",
         "specularIntensityMap",
         "specularColorMap",
+        "clearcoatMap",
+        "clearcoatRoughnessMap",
+        "clearcoatNormalMap",
+        "transmissionScene",
+        "transmissionMap",
+        "transmissionParams",
         "environmentMaxLod",
+        "sheenFactors",
+        "sheenColorMap",
+        "sheenRoughnessMap",
       ];
       return new StandardProgram(
         gl,
@@ -851,15 +943,18 @@ export class StandardProgram implements Disposable {
     dielectricReflectance = 0.04,
     clearcoat = 0,
     clearcoatRoughness = 0,
+    clearcoatNormalScale = 1,
   ): void {
     if (
       clearcoat !== this.#coat ||
+      clearcoatNormalScale !== this.#coatNormalScale ||
       clearcoatRoughness !== this.#coatRoughness
     ) {
       vec3Scratch[0] = clearcoat;
       vec3Scratch[1] = clearcoatRoughness;
-      vec3Scratch[2] = 0;
+      vec3Scratch[2] = clearcoatNormalScale - 1;
       this.#gl.uniform3fv(this.#coatLocation, vec3Scratch);
+      this.#coatNormalScale = clearcoatNormalScale;
       this.#coat = clearcoat;
       this.#coatRoughness = clearcoatRoughness;
     }
@@ -973,6 +1068,26 @@ export class StandardProgram implements Disposable {
     this.#gl.uniform3fv(this.#cameraPositionLocation, vec3Scratch);
   }
 
+  /** Configures refraction by the dielectric layer in world space. */
+  #sheenActive = false;
+  setSheen(color?: readonly number[], roughness = 0): void {
+    const active = !!color && (color[0] > 0 || color[1] > 0 || color[2] > 0);
+    if (!active && !this.#sheenActive) return;
+    this.#sheenActive = active;
+    colorScratch[0] = color?.[0] ?? 0;
+    colorScratch[1] = color?.[1] ?? 0;
+    colorScratch[2] = color?.[2] ?? 0;
+    colorScratch[3] = roughness;
+    this.#gl.uniform4fv(this.#sheenLocation, colorScratch);
+  }
+  setTransmission(weight: number, thickness: number, ior: number): void {
+    if (!weight && !this.#transmitting) return;
+    vec3Scratch[0] = weight;
+    vec3Scratch[1] = thickness;
+    vec3Scratch[2] = ior > 0 ? 1 / ior : 0;
+    this.#gl.uniform3fv(this.#transmissionLocation, vec3Scratch);
+    this.#transmitting = weight > 0;
+  }
   /** Configures ordinary or instanced programs using the material's authored texture slots. */
   applyMaterial(
     program: StandardPipeline,
@@ -983,16 +1098,35 @@ export class StandardProgram implements Disposable {
     bind: BindStandardTexture,
     model: Matrix4,
     receivesShadow: boolean,
+    sceneColor?: StandardRenderItem["material"]["map"],
   ): void {
     let maps = 0;
-    for (const [slot, unit] of SURFACE_TEXTURE_UNITS) {
-      const source = material[slot];
-      if (source && bind(unit, source)) maps |= 1 << unit;
+    if (!material.unlit) {
+      for (const [slot, unit] of SURFACE_TEXTURE_UNITS) {
+        const source = material[slot];
+        if (source && bind(unit, source)) maps |= 1 << unit;
+      }
     }
+    if (
+      !material.unlit &&
+      material.transmission > 0 &&
+      sceneColor &&
+      bind(13, sceneColor)
+    ) {
+      maps |= 1 << 13;
+      if (material.transmissionMap && bind(14, material.transmissionMap))
+        maps |= 1 << 14;
+    }
+    program.setTransmission?.(
+      maps & (1 << 13) ? material.transmission : 0,
+      material.thickness,
+      material.ior,
+    );
+    program.setSheen?.(material.sheenColor, material.sheenRoughness);
     program.setSpecular?.(
       material.specularIntensity,
       material.specularColor,
-      maps >> SPECULAR_TEXTURE_UNIT,
+      physicalMapFlags(maps),
     );
     program.setTextureTransforms?.(
       material.textureTransformRows ?? null,
@@ -1026,6 +1160,7 @@ export class StandardProgram implements Disposable {
       material.dielectricReflectance,
       material.clearcoat,
       material.clearcoatRoughness,
+      material.clearcoatNormalScale,
     );
   }
 
@@ -1041,7 +1176,7 @@ export class StandardProgram implements Disposable {
     const emissiveBound = !!(units & (1 << EMISSIVE_TEXTURE_UNIT));
     const normalBound = !!(units & (1 << NORMAL_TEXTURE_UNIT));
     const occlusionBound = !!(units & (1 << OCCLUSION_TEXTURE_UNIT));
-    const specularBound = units >> SPECULAR_TEXTURE_UNIT;
+    const specularBound = physicalMapFlags(units);
     if (metalRoughnessBound && nodeUnitsBound === 0) {
       // Unit 2 is already active when this frame bound only the packed map.
       // If unit 0 was also borrowed, the restore above moved the active
@@ -1087,9 +1222,9 @@ export class StandardProgram implements Disposable {
       gl.activeTexture(GL.TEXTURE0 + OCCLUSION_TEXTURE_UNIT);
       gl.bindTexture(GL.TEXTURE_2D, null);
     }
-    for (let i = 0; i < 2; i++)
+    for (let i = 0; i < 9; i++)
       if (specularBound & (1 << i)) {
-        gl.activeTexture(GL.TEXTURE0 + SPECULAR_TEXTURE_UNIT + i);
+        gl.activeTexture(GL.TEXTURE0 + physicalTextureUnit(i));
         gl.bindTexture(GL.TEXTURE_2D, null);
       }
     if (normalBound || occlusionBound || specularBound !== 0)
@@ -1117,11 +1252,11 @@ export class StandardProgram implements Disposable {
     }
     if (maps !== this.#specularMaps) {
       this.#gl.uniform1i(this.#specularMapsLocation, maps);
-      for (let i = 0; i < 2; i++)
+      for (let i = 0; i < 9; i++)
         if (maps & (1 << i))
           this.#gl.uniform1i(
             this.#specularSamplerLocations[i],
-            SPECULAR_TEXTURE_UNIT + i,
+            physicalTextureUnit(i),
           );
       this.#specularMaps = maps;
     }
@@ -1256,6 +1391,7 @@ export class StandardProgram implements Disposable {
  */
 export function registerStandardPipeline(): void {
   setStandardPipelineFactory({
+    createTransmissionCapture: () => new TransmissionCapture(),
     create(gl: WebglContext): StandardProgram {
       return StandardProgram.create(gl);
     },

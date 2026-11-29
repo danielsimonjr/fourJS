@@ -155,17 +155,20 @@ export {
   type RoundedBoxGeometryOptions,
 } from "./rounded-box.js";
 
+export { creasedNormalsGeometry } from "./creased-normals.js";
 export { computeTangents } from "./tangent-frames.js";
 
 export { transformGeometry, centerGeometry } from "./transform-geometry.js";
 
+export { simplifyGeometry } from "./simplify.js";
 export { parametricGeometry } from "./parametric.js";
 export {
   ConvexHull,
   convexGeometry,
   type ConvexHullFace,
 } from "./convex-hull.js";
-export { simplifyGeometry } from "./simplify.js";
+export { mergeGeometries } from "./merge-geometries.js";
+
 export { tessellateMesh } from "./tessellate-mesh.js";
 
 export { mergeVertices } from "./merge-vertices.js";
