@@ -133,6 +133,11 @@ Sampling interpolates between the file's timestamps and holds the endpoints.
 
 An omitted glTF accessor buffer view initializes a native stream to zero. These streams share the aggregate decoded byte budget with sparse accessors. Optional Draco primitives still require usable uncompressed data when no decoder is supplied.
 
+`createImageLutLoader({ decode })` reads a color-grading image containing a
+horizontal or vertical strip of square slices and returns a native RGBA8 3D
+texture source. The decoder supplies top-row-first texels. Use
+`flipSliceRows: true` for images with the green axis reversed.
+
 Load a 3D `.cube` color grade with `createCubeLutLoader()`. Use
 `sampleCubeLut(lut, rgb)` for float output, including values outside 0–1.
 `cubeLutTextureSource(lut)` creates a normalized RGBA8 volume. For GPU sampling,

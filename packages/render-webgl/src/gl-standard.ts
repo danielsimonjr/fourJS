@@ -239,6 +239,7 @@ uniform vec3 lightColor;
 uniform vec3 cameraPosition;
 uniform samplerCube environmentMap;
 uniform float environmentIntensity;
+uniform float environmentMaxLod;
 
 in vec3 vNormal;
 in vec3 vWorldPosition;
@@ -261,18 +262,24 @@ vec3 environmentLobe(vec3 n, vec3 v, vec3 diffuse, vec3 f0, float f90, float alp
   vec3 bN = cross(n,tN), bR = cross(r,tR);
   vec3 irradiance = vec3(0), radiance = vec3(0);
   float weight = 0.0;
-  for (int i = 0; i < 32; i++) {
+  bool sampleDirections = environmentMaxLod == 0.0 || any(notEqual(diffuse, vec3(0)));
+  for (int i = 0; i < 32 && sampleDirections; i++) {
     float u = (float(i) + 0.5) / 32.0;
     float phi = float(i) * 2.39996323;
     vec2 az = vec2(cos(phi),sin(phi));
     vec3 d = sqrt(u) * (tN * az.x + bN * az.y) + n * sqrt(1.0-u);
     irradiance += textureLod(environmentMap,d,0.0).rgb;
+    if (environmentMaxLod > 0.0) continue;
     float hz = sqrt((1.0-u)/(1.0 + (alpha2-1.0)*u));
     vec3 h = sqrt(max(0.0,1.0-hz*hz)) * (tR*az.x + bR*az.y) + r*hz;
     vec3 l = reflect(-r,h);
     float w = max(dot(r,l),0.0);
     radiance += textureLod(environmentMap,l,0.0).rgb * w;
     weight += w;
+  }
+  if (environmentMaxLod > 0.0) {
+    radiance = textureLod(environmentMap, r, sqrt(sqrt(alpha2)) * environmentMaxLod).rgb;
+    weight = 1.0;
   }
   float nv = clamp(dot(n,v),0.0,1.0);
   vec3 fresnel = f0 + (max(vec3(f90*(1.0-sqrt(sqrt(alpha2)))),f0)-f0)*pow(1.0-nv,5.0);
@@ -390,11 +397,9 @@ void main() {
     float alpha2 = alpha * alpha;
 
     if (environmentIntensity > 0.0) {
-      vec3 indirect = environmentLobe(n,v,diffuseColor,f0,f90,alpha2) * coatTransmission;
+      vec3 indirect = environmentLobe(n,v,diffuseColor,f0,f90,pow(rough,4.0)) * coatTransmission;
       if (clearcoatFactors.x > 0.0) {
-        float coatAlpha = max(clearcoatFactors.y,MIN_ROUGHNESS);
-        coatAlpha *= coatAlpha;
-        indirect += clearcoatFactors.x * environmentLobe(n,v,vec3(0),vec3(0.04),1.0,coatAlpha*coatAlpha);
+        indirect += clearcoatFactors.x * environmentLobe(n,v,vec3(0),vec3(0.04),1.0,pow(clearcoatFactors.y,4.0));
       }
       shaded += indirect * occlusion;
     }
@@ -509,6 +514,8 @@ export class StandardProgram implements Disposable {
   readonly #environmentIntensity: GlUniformLocation;
   #environmentUnitSet = false;
   #environmentStrength = 0;
+  readonly #environmentMaxLod: GlUniformLocation;
+  #environmentLod = 0;
   readonly #mapLocation: GlUniformLocation;
 
   readonly #useMapLocation: GlUniformLocation;
@@ -654,6 +661,7 @@ export class StandardProgram implements Disposable {
     this.#specularLocation = locations[26];
     this.#specularMapsLocation = locations[27];
     this.#specularSamplerLocations = locations.slice(28, 30);
+    this.#environmentMaxLod = locations[30];
   }
 
   /**
@@ -702,6 +710,7 @@ export class StandardProgram implements Disposable {
         "specularMaps",
         "specularIntensityMap",
         "specularColorMap",
+        "environmentMaxLod",
       ];
       return new StandardProgram(
         gl,
@@ -913,7 +922,11 @@ export class StandardProgram implements Disposable {
   }
 
   /** Selects the cube sampler and indirect-light intensity for the active view. */
-  setEnvironment(intensity: number): void {
+  setEnvironment(intensity: number, maxLod = 0): void {
+    if (maxLod !== this.#environmentLod) {
+      this.#gl.uniform1f(this.#environmentMaxLod, maxLod);
+      this.#environmentLod = maxLod;
+    }
     if (intensity !== this.#environmentStrength) {
       this.#gl.uniform1f(this.#environmentIntensity, intensity);
       this.#environmentStrength = intensity;
