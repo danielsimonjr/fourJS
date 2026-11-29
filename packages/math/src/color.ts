@@ -516,6 +516,13 @@ export function parseColor(css: string, out?: ColorRGBA): ColorRGBA {
     }
     const alpha = tokens.length === 4 ? parseComponent(tokens[3], 1) : 1;
     if (call[1].toLowerCase() === "hsl") {
+      // In space-separated HSL the slash separates alpha from three channels.
+      if (
+        !call[2].includes(",") &&
+        call[2].includes("/") !== (tokens.length === 4)
+      ) {
+        refuse(css);
+      }
       const hueToken = tokens[0].toLowerCase().replace(/deg$/, "");
       if (
         hueToken.endsWith("%") ||
