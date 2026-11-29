@@ -1,3 +1,4 @@
+import { float16Words } from "@fourjs/render";
 /**
  * GPU-side textures for the WebGL 2 backend: one `WebGLTexture` per
  * `@fourjs/render` `Texture`, cached and invalidated by version (§77, §61, §55).
@@ -301,12 +302,17 @@ export class TextureCache {
         this.#states.get(existing) === textureState(texture)
       ) {
         const gl = this.#gl;
-        const pixels = new Uint8Array(region.width * region.height * 4);
+        const half = texture.format === "rgba16float";
+        const bytesPerTexel = half ? 8 : 4;
+        const pixels = new Uint8Array(
+          region.width * region.height * bytesPerTexel,
+        );
         for (let row = 0; row < region.height; row += 1) {
-          const start = ((region.y + row) * texture.width + region.x) * 4;
+          const start =
+            ((region.y + row) * texture.width + region.x) * bytesPerTexel;
           pixels.set(
-            texture.data.subarray(start, start + region.width * 4),
-            row * region.width * 4,
+            texture.data.subarray(start, start + region.width * bytesPerTexel),
+            row * region.width * bytesPerTexel,
           );
         }
         gl.bindTexture(GL.TEXTURE_2D, existing.texture);
@@ -318,8 +324,8 @@ export class TextureCache {
           region.width,
           region.height,
           GL.RGBA,
-          GL.UNSIGNED_BYTE,
-          pixels,
+          half ? GL.HALF_FLOAT : GL.UNSIGNED_BYTE,
+          half ? float16Words(pixels) : pixels,
         );
         if (texture.mipmaps === true) gl.generateMipmap?.(GL.TEXTURE_2D);
         gl.bindTexture(GL.TEXTURE_2D, null);
@@ -559,8 +565,15 @@ export class TextureCache {
         : compressedLevels.length > 1;
 
     gl.bindTexture(target, handle);
-    const internal =
-      (texture.colorSpace ?? "linear") === "srgb" ? GL.SRGB8_ALPHA8 : GL.RGBA8;
+    const half = texture.format === "rgba16float";
+    const data =
+      half && texture.data !== null ? float16Words(texture.data) : texture.data;
+    const type = half ? GL.HALF_FLOAT : GL.UNSIGNED_BYTE;
+    const internal = half
+      ? GL.RGBA16F
+      : (texture.colorSpace ?? "linear") === "srgb"
+        ? GL.SRGB8_ALPHA8
+        : GL.RGBA8;
     if (compressedLevels !== null) {
       const code =
         compressedEntry!.gl[
@@ -586,12 +599,12 @@ export class TextureCache {
         texture.height,
         0,
         GL.RGBA,
-        GL.UNSIGNED_BYTE,
-        texture.data,
+        type,
+        data,
       );
     } else if (target === GL.TEXTURE_CUBE_MAP) {
       // Six faces, +X -X +Y -Y +Z -Z, each a `width * height * 4` slice.
-      const faceBytes = texture.width * texture.height * 4;
+      const faceComponents = texture.width * texture.height * 4;
       for (let face = 0; face < 6; face += 1) {
         gl.texImage2D(
           GL.TEXTURE_CUBE_MAP_POSITIVE_X + face,
@@ -601,10 +614,10 @@ export class TextureCache {
           texture.height,
           0,
           GL.RGBA,
-          GL.UNSIGNED_BYTE,
-          texture.data === null
+          type,
+          data === null
             ? null
-            : texture.data.subarray(face * faceBytes, (face + 1) * faceBytes),
+            : data.subarray(face * faceComponents, (face + 1) * faceComponents),
         );
       }
     } else {
@@ -617,8 +630,8 @@ export class TextureCache {
         texture.depth ?? 1,
         0,
         GL.RGBA,
-        GL.UNSIGNED_BYTE,
-        texture.data,
+        type,
+        data,
       );
     }
     // R-30: the arguments are the texture's own, defaulting to the pair this
@@ -735,6 +748,7 @@ function textureState(texture: CacheableTexture): string {
     texture.width,
     texture.height,
     texture.dimension,
+    texture.format,
     texture.depth,
     texture.colorSpace,
     texture.filter,

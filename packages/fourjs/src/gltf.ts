@@ -100,7 +100,7 @@ import {
   type AnimationTrackLike,
   type ValueAdapter,
 } from "@fourjs/animation";
-import { FourError } from "@fourjs/core";
+import { FourError, type JsonValue } from "@fourjs/core";
 import { BufferGeometry } from "@fourjs/geometry";
 import {
   StandardMaterial,
@@ -122,6 +122,16 @@ import {
   SpotLight,
   type Node,
 } from "@fourjs/scene";
+
+/** Copies a validated asset's immutable extras into independently editable node metadata. */
+function editableExtras(value: JsonValue): unknown {
+  if (Array.isArray(value)) return value.map(editableExtras);
+  if (value !== null && typeof value === "object")
+    return Object.fromEntries(
+      Object.entries(value).map(([key, child]) => [key, editableExtras(child)]),
+    );
+  return value;
+}
 
 /** Converts top-left glTF UV transforms into the loader's bottom-left geometry coordinates. */
 function materialTextureTransforms(
@@ -551,6 +561,8 @@ export function instantiateGltf(asset: GltfAsset): GltfInstance {
     }
     if (camera && camera !== node) node.add(camera);
     node.name = record.name || (node === camera ? camera.name : "");
+    if (record.extras !== undefined)
+      node.metadata["gltfExtras"] = editableExtras(record.extras);
     let sharedWeights: Float32Array | undefined;
     // The loader refuses differing `targets.length` across a mesh's
     // primitives, so one count sizes the array every Mesh of this node shares.

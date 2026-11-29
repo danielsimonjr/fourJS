@@ -1,3 +1,4 @@
+import { decodeFloat16 } from "@fourjs/render";
 /**
  * `readPixels`' mechanism: `copyTextureToBuffer` + `mapAsync` (WP-R1.6; §61,
  * §92, RFC 0005).
@@ -168,21 +169,11 @@ export async function readTexturePixels(
     }
     buffer.unmap();
     if (floating) {
-      return Float32Array.from(new Uint16Array(packed.buffer), halfToFloat)
+      return Float32Array.from(new Uint16Array(packed.buffer), decodeFloat16)
         .buffer;
     }
     return packed.buffer;
   } finally {
     buffer.destroy();
   }
-}
-
-/** Decodes one IEEE 754 binary16 component, including subnormal and nonfinite values. */
-function halfToFloat(bits: number): number {
-  const sign = (bits & 0x8000) === 0 ? 1 : -1;
-  const exponent = (bits >>> 10) & 31;
-  const fraction = bits & 1023;
-  if (exponent === 0) return sign * fraction * 2 ** -24;
-  if (exponent === 31) return fraction === 0 ? sign * Infinity : NaN;
-  return sign * (1 + fraction / 1024) * 2 ** (exponent - 15);
 }

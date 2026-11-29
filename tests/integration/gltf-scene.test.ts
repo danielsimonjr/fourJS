@@ -433,6 +433,130 @@ it("round-trips a transformed hierarchy with two references to the same mesh", a
   material.dispose();
 });
 
+it("round-trips embedded PNG rows, RGBA channels, sampler reuse and transformed material slots", async () => {
+  const pixels = Uint8Array.of(
+    19,
+    43,
+    67,
+    83,
+    97,
+    103,
+    107,
+    109,
+    127,
+    131,
+    137,
+    139,
+    157,
+    163,
+    167,
+    173,
+  );
+  const color = new Texture({
+    width: 2,
+    height: 2,
+    data: pixels,
+    colorSpace: "srgb",
+    wrap: "clamp-to-edge",
+    wrapS: "repeat",
+    wrapT: "mirrored-repeat",
+    filter: "nearest",
+    minFilter: "linear-mipmap-nearest",
+    mipmaps: true,
+  });
+  const packed = new Texture({
+    width: 2,
+    height: 2,
+    data: pixels,
+    wrap: "clamp-to-edge",
+    wrapS: "repeat",
+    wrapT: "mirrored-repeat",
+    filter: "nearest",
+    minFilter: "linear-mipmap-nearest",
+    mipmaps: true,
+  });
+  const material = new StandardMaterial({
+    map: color,
+    emissiveMap: color,
+    metalRoughnessMap: packed,
+    normalMap: packed,
+    occlusionMap: packed,
+    normalScale: 0.75,
+    occlusionStrength: 0.25,
+    textureTransforms: {
+      map: {
+        texCoord: 1,
+        rotation: 0.4,
+        repeat: [0.8, -1.7],
+        offset: [0.3, 0.7],
+      },
+    },
+  });
+  const root = new Group();
+  for (const x of [1, 2]) {
+    const geometry = new BufferGeometry({
+      positions: Float32Array.of(x, 0, 0),
+      uvs: Float32Array.of(0.4, 0.9),
+      uvs1: Float32Array.of(0.8, 0.2),
+      mode: "points",
+    });
+    root.add(new Mesh(geometry, material));
+  }
+  const bytes = exportMeshSceneGlb(root, { materials: true });
+  const document = JSON.parse(
+    new TextDecoder().decode(
+      new Uint8Array(bytes, 20, new DataView(bytes).getUint32(12, true)),
+    ),
+  );
+  expect(document.images).toHaveLength(2);
+  expect(document.textures).toHaveLength(2);
+  expect(document.samplers).toEqual([
+    { magFilter: 9728, minFilter: 9985, wrapS: 10497, wrapT: 33648 },
+  ]);
+  for (const image of document.images) {
+    expect(image.mimeType).toBe("image/png");
+    expect(document.bufferViews[image.bufferView].target).toBeUndefined();
+  }
+  const wasmBinary = await readFile(
+    new URL(
+      "../../packages/assets/tests/fixtures/squoosh-png-3.1.1.wasm",
+      import.meta.url,
+    ),
+  );
+  const asset = await createGltfLoader({
+    decodeTexture: await createBoundedPngDecoder({ wasmBinary }),
+  }).load(new Response(bytes), "textured.glb");
+  const [a, b] = instantiateGltf(asset).nodes.slice(
+    1,
+  ) as Mesh<StandardMaterial>[];
+  expect(b.geometry.positions[0]).toBe(2);
+  expect(b.geometry.uvs).toEqual(Float32Array.of(0.4, 0.9));
+  expect(b.geometry.uvs1![0]).toBeCloseTo(0.8);
+  expect(b.geometry.uvs1![1]).toBeCloseTo(0.2);
+  expect(
+    document.materials[0].pbrMetallicRoughness.baseColorTexture.texCoord,
+  ).toBe(1);
+  expect(a.material.map?.data).toEqual(pixels);
+  expect(a.material.metalRoughnessMap?.data).toEqual(pixels);
+  expect(a.material.emissiveMap).toBe(a.material.map);
+  expect(a.material.occlusionMap).toBe(a.material.normalMap);
+  expect(a.material.normalMap).toBe(a.material.metalRoughnessMap);
+  expect(a.material.normalScale).toBe(0.75);
+  expect(a.material.occlusionStrength).toBe(0.25);
+  expect(a.material.map).toMatchObject({
+    colorSpace: "srgb",
+    wrapS: "repeat",
+    wrapT: "mirrored-repeat",
+    filter: "nearest",
+    minFilter: "linear-mipmap-nearest",
+    mipmaps: true,
+  });
+  expect(a.material.normalMap?.colorSpace).toBe("linear");
+  for (const [i, value] of material.textureTransformRows!.entries())
+    expect(a.material.textureTransformRows![i]).toBeCloseTo(value, 6);
+  asset.dispose();
+});
+
 it("round-trips shared PBR factors, optical IOR and HDR emissive energy", async () => {
   const geometry = new BufferGeometry({
     positions: new Float32Array([0, 0, 0]),
@@ -706,127 +830,40 @@ it.each(["linear", "step", "hermite"] as const)(
     expect(restored.animations[0].channels[0].interpolation).toBe(mode);
   },
 );
-
-it("round-trips embedded PNG rows, RGBA channels, sampler reuse and transformed material slots", async () => {
-  const pixels = Uint8Array.of(
-    19,
-    43,
-    67,
-    83,
-    97,
-    103,
-    107,
-    109,
-    127,
-    131,
-    137,
-    139,
-    157,
-    163,
-    167,
-    173,
-  );
-  const color = new Texture({
-    width: 2,
-    height: 2,
-    data: pixels,
-    colorSpace: "srgb",
-    wrap: "clamp-to-edge",
-    wrapS: "repeat",
-    wrapT: "mirrored-repeat",
-    filter: "nearest",
-    minFilter: "linear-mipmap-nearest",
-    mipmaps: true,
-  });
-  const packed = new Texture({
-    width: 2,
-    height: 2,
-    data: pixels,
-    wrap: "clamp-to-edge",
-    wrapS: "repeat",
-    wrapT: "mirrored-repeat",
-    filter: "nearest",
-    minFilter: "linear-mipmap-nearest",
-    mipmaps: true,
-  });
-  const material = new StandardMaterial({
-    map: color,
-    emissiveMap: color,
-    metalRoughnessMap: packed,
-    normalMap: packed,
-    occlusionMap: packed,
-    normalScale: 0.75,
-    occlusionStrength: 0.25,
-    textureTransforms: {
-      map: {
-        texCoord: 1,
-        rotation: 0.4,
-        repeat: [0.8, -1.7],
-        offset: [0.3, 0.7],
-      },
-    },
-  });
+it("round-trips arbitrary node extras and isolates metadata between instances", async () => {
   const root = new Group();
-  for (const x of [1, 2]) {
-    const geometry = new BufferGeometry({
-      positions: Float32Array.of(x, 0, 0),
-      uvs: Float32Array.of(0.4, 0.9),
-      uvs1: Float32Array.of(0.8, 0.2),
-      mode: "points",
-    });
-    root.add(new Mesh(geometry, material));
+  const values = [
+    { display: { labels: ["a", "b"] } },
+    [1, false],
+    0,
+    null,
+    "marker",
+  ];
+  for (const extras of values) {
+    const child = new Group();
+    child.metadata["gltfExtras"] = extras;
+    root.add(child);
   }
-  const bytes = exportMeshSceneGlb(root, { materials: true });
-  const document = JSON.parse(
-    new TextDecoder().decode(
-      new Uint8Array(bytes, 20, new DataView(bytes).getUint32(12, true)),
-    ),
+  root.metadata["runtimeOnly"] = () => {};
+  const bytes = exportMeshSceneGlb(root);
+  const asset = await createGltfLoader().load(
+    new Response(bytes),
+    "metadata.glb",
   );
-  expect(document.images).toHaveLength(2);
-  expect(document.textures).toHaveLength(2);
-  expect(document.samplers).toEqual([
-    { magFilter: 9728, minFilter: 9985, wrapS: 10497, wrapT: 33648 },
-  ]);
-  for (const image of document.images) {
-    expect(image.mimeType).toBe("image/png");
-    expect(document.bufferViews[image.bufferView].target).toBeUndefined();
-  }
-  const wasmBinary = await readFile(
-    new URL(
-      "../../packages/assets/tests/fixtures/squoosh-png-3.1.1.wasm",
-      import.meta.url,
-    ),
+  expect(asset.nodes.map((n) => n.extras)).toEqual([undefined, ...values]);
+  const first = instantiateGltf(asset),
+    second = instantiateGltf(asset);
+  const data = first.nodes[1].metadata["gltfExtras"] as {
+    display: { labels: string[] };
+  };
+  data.display.labels.push("edited");
+  expect(second.nodes[1].metadata["gltfExtras"]).toEqual(values[0]);
+  expect(asset.nodes[1].extras).toEqual(values[0]);
+  const edited = await createGltfLoader().load(
+    new Response(exportMeshSceneGlb(first.nodes[0])),
+    "edited.glb",
   );
-  const asset = await createGltfLoader({
-    decodeTexture: await createBoundedPngDecoder({ wasmBinary }),
-  }).load(new Response(bytes), "textured.glb");
-  const [a, b] = instantiateGltf(asset).nodes.slice(
-    1,
-  ) as Mesh<StandardMaterial>[];
-  expect(b.geometry.positions[0]).toBe(2);
-  expect(b.geometry.uvs).toEqual(Float32Array.of(0.4, 0.9));
-  expect(b.geometry.uvs1![0]).toBeCloseTo(0.8);
-  expect(b.geometry.uvs1![1]).toBeCloseTo(0.2);
-  expect(
-    document.materials[0].pbrMetallicRoughness.baseColorTexture.texCoord,
-  ).toBe(1);
-  expect(a.material.map?.data).toEqual(pixels);
-  expect(a.material.metalRoughnessMap?.data).toEqual(pixels);
-  expect(a.material.emissiveMap).toBe(a.material.map);
-  expect(a.material.occlusionMap).toBe(a.material.normalMap);
-  expect(a.material.normalMap).toBe(a.material.metalRoughnessMap);
-  expect(a.material.normalScale).toBe(0.75);
-  expect(a.material.occlusionStrength).toBe(0.25);
-  expect(a.material.map).toMatchObject({
-    colorSpace: "srgb",
-    wrapS: "repeat",
-    wrapT: "mirrored-repeat",
-    filter: "nearest",
-    minFilter: "linear-mipmap-nearest",
-    mipmaps: true,
-  });
-  expect(a.material.normalMap?.colorSpace).toBe("linear");
-  for (const [i, value] of material.textureTransformRows!.entries())
-    expect(a.material.textureTransformRows![i]).toBeCloseTo(value, 6);
-  asset.dispose();
+  expect(edited.nodes[1].extras).toEqual(data);
+  root.metadata["gltfExtras"] = root;
+  expect(() => exportMeshSceneGlb(root)).toThrow();
 });
