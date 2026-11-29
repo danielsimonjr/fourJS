@@ -83,6 +83,7 @@ export type {
   TexelProbeLike,
   TextureColorSpace,
   TextureFilterMode,
+  TextureMinFilterMode,
   TextureLoaderOptions,
   TextureWrapMode,
 } from "./texture.js";
@@ -180,10 +181,20 @@ export {
 } from "./image-probe.js";
 export type { ImageDimensions } from "./image-probe.js";
 export {
+  createPcdLoader,
+  type PcdAsset,
+  type PcdLoaderOptions,
+} from "./pcd.js";
+export {
   createXyzLoader,
   type XyzAsset,
   type XyzLoaderOptions,
 } from "./xyz.js";
+export {
+  createVtkLoader,
+  type VtkAsset,
+  type VtkLoaderOptions,
+} from "./vtk.js";
 export { createStlLoader } from "./stl.js";
 export type { StlAsset, StlLoaderOptions, StlSolid } from "./stl.js";
 export { createObjLoader } from "./obj.js";
@@ -208,6 +219,13 @@ export {
   type LinearCubeSource,
   type LinearPanorama,
 } from "./equirectangular.js";
+export {
+  createCubeLutLoader,
+  create3dlLutLoader,
+  sampleCubeLut,
+  cubeLutTextureSource,
+  type CubeLut,
+} from "./cube-lut.js";
 export {
   createMddLoader,
   type MddAsset,

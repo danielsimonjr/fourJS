@@ -1,7 +1,53 @@
 import { tessellateMesh } from "../src/tessellate-mesh.js";
+import { mergeVertices } from "../src/merge-vertices.js";
 import { describe, expect, it } from "vitest";
 
 import { BufferGeometry, geometryMemoryBytes } from "../src/index.js";
+
+describe("longest-edge triangle tessellation", () => {
+  it("bisects the longest edge and interpolates UV, skin and absolute morph data", () => {
+    const positions = new Float32Array([0, 0, 0, 4, 0, 0, 2, 1, 0]);
+    const g = new BufferGeometry({
+      positions,
+      uvs: new Float32Array([0, 0, 1, 0, 0.5, 1]),
+      indices: new Uint16Array([0, 1, 2]),
+      positions1: positions,
+      extraMorphTargets: [{ positions }],
+      joints: new Uint16Array([2, 0, 0, 0, 3, 0, 0, 0, 2, 0, 0, 0]),
+      weights: new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]),
+    });
+    const mesh = tessellateMesh(g, 3, 3, 2);
+    expect(mesh.vertexCount).toBe(6);
+    expect([...mesh.positions.slice(3, 6)]).toEqual([2, 0, 0]);
+    expect([...mesh.uvs!.slice(2, 4)]).toEqual([0.5, 0]);
+    expect([...mesh.joints!.slice(4, 8)]).toEqual([2, 3, 0, 0]);
+    expect([...mesh.weights!.slice(4, 8)]).toEqual([0.5, 0.5, 0, 0]);
+    expect(mesh.extraMorphTargets![0].positions).toEqual(mesh.positions);
+    expect(() => tessellateMesh(g, 1, 5, 2)).toThrow(RangeError);
+    mesh.dispose();
+    g.dispose();
+  });
+  it("preserves orientation regardless of which edge is longest and accepts zero subdivision", () => {
+    for (const vertices of [
+      [2, 1, 0, 0, 0, 0, 4, 0, 0],
+      [4, 0, 0, 2, 1, 0, 0, 0, 0],
+    ]) {
+      const g = new BufferGeometry({ positions: new Float32Array(vertices) });
+      const mesh = tessellateMesh(g, 3, 1);
+      mesh.computeVertexNormals();
+      expect([...mesh.normals!].filter((_, i) => i % 3 === 2)).toEqual(
+        Array(6).fill(1),
+      );
+      const unchanged = tessellateMesh(g, 1, 0);
+      expect(unchanged.positions).toEqual(g.positions);
+      expect(() => tessellateMesh(g, 0)).toThrow(RangeError);
+      mesh.dispose();
+      unchanged.dispose();
+      g.dispose();
+      expect(() => tessellateMesh(g)).toThrow(RangeError);
+    }
+  });
+});
 
 describe("BufferGeometry processing", () => {
   it("accumulates face area at shared vertices and clears unused and degenerate normals", () => {
@@ -151,47 +197,44 @@ describe("BufferGeometry processing", () => {
   });
 });
 
-describe("longest-edge triangle tessellation", () => {
-  it("bisects the longest edge and interpolates UV, skin and absolute morph data", () => {
-    const positions = new Float32Array([0, 0, 0, 4, 0, 0, 2, 1, 0]);
+describe("mesh vertex welding", () => {
+  it("preserves draw order, UV seams and distinct absolute morph poses", () => {
+    const pos = new Float32Array([
+      0, 0, 0, 1, 0, 0, 0, 1, 0, 0.00001, 0, 0, 1, 0, 0, 0, 1, 0,
+    ]);
+    const morph = pos.slice();
+    morph[15] = 2;
     const g = new BufferGeometry({
-      positions,
-      uvs: new Float32Array([0, 0, 1, 0, 0.5, 1]),
-      indices: new Uint16Array([0, 1, 2]),
-      positions1: positions,
-      extraMorphTargets: [{ positions }],
-      joints: new Uint16Array([2, 0, 0, 0, 3, 0, 0, 0, 2, 0, 0, 0]),
-      weights: new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]),
+      positions: pos,
+      uvs: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 0.5, 0, 0, 1]),
+      positions1: pos,
+      extraMorphTargets: [{ positions: morph }],
     });
-    const mesh = tessellateMesh(g, 3, 3, 2);
-    expect(mesh.vertexCount).toBe(6);
-    expect([...mesh.positions.slice(3, 6)]).toEqual([2, 0, 0]);
-    expect([...mesh.uvs!.slice(2, 4)]).toEqual([0.5, 0]);
-    expect([...mesh.joints!.slice(4, 8)]).toEqual([2, 3, 0, 0]);
-    expect([...mesh.weights!.slice(4, 8)]).toEqual([0.5, 0.5, 0, 0]);
-    expect(mesh.extraMorphTargets![0].positions).toEqual(mesh.positions);
-    expect(() => tessellateMesh(g, 1, 5, 2)).toThrow(RangeError);
-    mesh.dispose();
-    g.dispose();
+    const compact = mergeVertices(g);
+    expect(compact.indices).toEqual(new Uint16Array([0, 1, 2, 0, 3, 4]));
+    expect(compact.vertexCount).toBe(5);
+    const exact = mergeVertices(g, 0);
+    expect(exact.vertexCount).toBe(6);
+    const again = mergeVertices(compact);
+    expect(again.indices).toEqual(compact.indices);
+    expect(again.positions).not.toBe(compact.positions);
+    expect([...again.extraMorphTargets![0].positions.slice(-3)]).toEqual([
+      2, 1, 0,
+    ]);
+    for (const geometry of [again, exact, compact, g]) geometry.dispose();
   });
-  it("preserves orientation regardless of which edge is longest and accepts zero subdivision", () => {
-    for (const vertices of [
-      [2, 1, 0, 0, 0, 0, 4, 0, 0],
-      [4, 0, 0, 2, 1, 0, 0, 0, 0],
-    ]) {
-      const g = new BufferGeometry({ positions: new Float32Array(vertices) });
-      const mesh = tessellateMesh(g, 3, 1);
-      mesh.computeVertexNormals();
-      expect([...mesh.normals!].filter((_, i) => i % 3 === 2)).toEqual(
-        Array(6).fill(1),
-      );
-      const unchanged = tessellateMesh(g, 1, 0);
-      expect(unchanged.positions).toEqual(g.positions);
-      expect(() => tessellateMesh(g, 0)).toThrow(RangeError);
-      mesh.dispose();
-      unchanged.dispose();
-      g.dispose();
-      expect(() => tessellateMesh(g)).toThrow(RangeError);
-    }
+  it("keeps different joint IDs distinct and checks tolerance and lifetime", () => {
+    const g = new BufferGeometry({
+      mode: "points",
+      positions: new Float32Array(6),
+      joints: new Uint16Array([1, 0, 0, 0, 2, 0, 0, 0]),
+      weights: new Float32Array([1, 0, 0, 0, 1, 0, 0, 0]),
+    });
+    const merged = mergeVertices(g, 10);
+    expect(merged.vertexCount).toBe(2);
+    expect(() => mergeVertices(g, -1)).toThrow(RangeError);
+    merged.dispose();
+    g.dispose();
+    expect(() => mergeVertices(g)).toThrow(TypeError);
   });
 });
