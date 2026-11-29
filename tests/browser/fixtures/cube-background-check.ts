@@ -2,7 +2,8 @@ import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
 import { build } from "vite";
 
-async function loadProbe(
+/** Loads a native GPU fixture into a fresh browser page. */
+export async function loadProbe(
   page: Page,
   fixture: string,
   selector: string,

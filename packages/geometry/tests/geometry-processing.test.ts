@@ -1,3 +1,4 @@
+import { mergeVertices } from "../src/merge-vertices.js";
 import { describe, expect, it } from "vitest";
 
 import { BufferGeometry, geometryMemoryBytes } from "../src/index.js";
@@ -173,4 +174,60 @@ describe("BufferGeometry processing", () => {
     expect(() => g.computeVertexNormals()).toThrow("disposed");
     expect(() => g.toNonIndexed()).toThrow("disposed");
   });
+});
+
+describe("mesh vertex welding", () => {
+  it("preserves draw order, UV seams and distinct absolute morph poses", () => {
+    const pos = new Float32Array([
+      0, 0, 0, 1, 0, 0, 0, 1, 0, 0.00001, 0, 0, 1, 0, 0, 0, 1, 0,
+    ]);
+    const morph = pos.slice();
+    morph[15] = 2;
+    const g = new BufferGeometry({
+      positions: pos,
+      uvs: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 0.5, 0, 0, 1]),
+      positions1: pos,
+      extraMorphTargets: [{ positions: morph }],
+    });
+    const compact = mergeVertices(g);
+    expect(compact.indices).toEqual(new Uint16Array([0, 1, 2, 0, 3, 4]));
+    expect(compact.vertexCount).toBe(5);
+    const exact = mergeVertices(g, 0);
+    expect(exact.vertexCount).toBe(6);
+    const again = mergeVertices(compact);
+    expect(again.indices).toEqual(compact.indices);
+    expect(again.positions).not.toBe(compact.positions);
+    expect([...again.extraMorphTargets![0].positions.slice(-3)]).toEqual([
+      2, 1, 0,
+    ]);
+    for (const geometry of [again, exact, compact, g]) geometry.dispose();
+  });
+  it("keeps different joint IDs distinct and checks tolerance and lifetime", () => {
+    const g = new BufferGeometry({
+      mode: "points",
+      positions: new Float32Array(6),
+      joints: new Uint16Array([1, 0, 0, 0, 2, 0, 0, 0]),
+      weights: new Float32Array([1, 0, 0, 0, 1, 0, 0, 0]),
+    });
+    const merged = mergeVertices(g, 10);
+    expect(merged.vertexCount).toBe(2);
+    expect(() => mergeVertices(g, -1)).toThrow(RangeError);
+    merged.dispose();
+    g.dispose();
+    expect(() => mergeVertices(g)).toThrow(TypeError);
+  });
+});
+
+it("preserves seams authored only on the second UV stream when welding", () => {
+  const geometry = new BufferGeometry({
+    mode: "points",
+    positions: new Float32Array(9),
+    uvs: new Float32Array(6),
+    uvs1: new Float32Array([0, 0, 1, 0, 0, 0]),
+  });
+  const merged = mergeVertices(geometry);
+  expect([...merged.indices!]).toEqual([0, 1, 0]);
+  expect([...merged.uvs1!]).toEqual([0, 0, 1, 0]);
+  merged.dispose();
+  geometry.dispose();
 });
