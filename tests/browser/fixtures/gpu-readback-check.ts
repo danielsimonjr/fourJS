@@ -189,6 +189,7 @@ export function registerGpuReadbackTest(): void {
       expect(result.below[i][0]).toBeCloseTo(i === 0 ? 4 : 0, 2);
     }
   });
+
   test("wide lines retain their pixel width at different depths", async ({
     page,
   }, info) => {
