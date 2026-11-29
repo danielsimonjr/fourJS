@@ -483,6 +483,18 @@ function revolutionTime(angularVelocity: number): number {
   return magnitude > 0 ? (2 * Math.PI) / magnitude : Number.POSITIVE_INFINITY;
 }
 
+/** Three control points and travel time for a quadratic Bézier trajectory. */
+export interface QuadraticBezierTrajectoryOptions {
+  /** Start point. */
+  p0: Vector3;
+  /** Quadratic control point. */
+  p1: Vector3;
+  /** End point. */
+  p2: Vector3;
+  /** Finite positive duration in seconds. */
+  duration: number;
+}
+
 /** Options for {@link CubicBezierTrajectory}. */
 export interface CubicBezierTrajectoryOptions {
   /** Start point, reached at `time = 0`. Copied. */
@@ -529,6 +541,20 @@ export class CubicBezierTrajectory implements Trajectory {
     this.p2 = options.p2.clone();
     this.p3 = options.p3.clone();
     this.duration = options.duration;
+  }
+
+  /** Builds the exact degree-elevated cubic for a start, quadratic control and end point. */
+  static fromQuadratic(
+    options: QuadraticBezierTrajectoryOptions,
+  ): CubicBezierTrajectory {
+    const { p0, p1, p2, duration } = options;
+    return new CubicBezierTrajectory({
+      p0,
+      p1: p0.clone().lerp(p1, 2 / 3),
+      p2: p2.clone().lerp(p1, 2 / 3),
+      p3: p2,
+      duration,
+    });
   }
 
   samplePosition(time: number, out?: Vector3): Vector3 {
@@ -592,6 +618,8 @@ export interface CatmullRomTrajectoryOptions {
    * default, §13's spline of choice), `1` chordal.
    */
   alpha?: number;
+  /** Join the last waypoint back to the first with continuous velocity; supply each waypoint once. */
+  closed?: boolean;
 }
 
 /**
@@ -613,6 +641,7 @@ export interface CatmullRomTrajectoryOptions {
  * end — rather than duplicated endpoints, which would produce a zero knot
  * spacing in exactly the formula that divides by it. With two waypoints the
  * reflection makes the spline the straight line between them at constant speed.
+ * A closed spline uses its wrapped neighbours at both ends of the loop.
  *
  * Each segment is the non-uniform cubic Hermite whose tangents are the
  * Catmull-Rom finite differences
@@ -643,7 +672,7 @@ export class CatmullRomTrajectory implements Trajectory {
   /** Knot exponent: 0 uniform, 0.5 centripetal, 1 chordal. */
   readonly alpha: number;
 
-  /** Waypoints with the two reflected virtual end points, indices 0…n+1. */
+  /** Extended waypoint sequence providing both neighbours of every sampled segment. */
   readonly #extended: readonly Vector3[];
 
   /** Knot value per entry of {@link CatmullRomTrajectory.#extended}. */
@@ -653,9 +682,14 @@ export class CatmullRomTrajectory implements Trajectory {
   readonly #span: number;
 
   constructor(options: CatmullRomTrajectoryOptions) {
-    if (options.points.length < 2) {
+    if (
+      options.points.length < 2 ||
+      (options.closed && options.points.length < 3)
+    ) {
       throw new RangeError(
-        `CatmullRomTrajectory needs at least two points; received ${String(options.points.length)}`,
+        options.closed
+          ? "A closed CatmullRomTrajectory needs at least three points."
+          : `CatmullRomTrajectory needs at least two points; received ${String(options.points.length)}`,
       );
     }
     assertPositiveDuration(options.duration, "CatmullRomTrajectory duration");
@@ -668,11 +702,13 @@ export class CatmullRomTrajectory implements Trajectory {
 
     const points = options.points.map((p) => p.clone());
     const last = points.length - 1;
-    const extended: Vector3[] = [
-      reflect(points[0], points[1]),
-      ...points,
-      reflect(points[last], points[last - 1]),
-    ];
+    const extended = options.closed
+      ? [points[last], ...points, points[0], points[1]]
+      : [
+          reflect(points[0], points[1]),
+          ...points,
+          reflect(points[last], points[last - 1]),
+        ];
     const knots: number[] = [0];
     for (let i = 1; i < extended.length; i += 1) {
       knots.push(
@@ -714,10 +750,12 @@ export class CatmullRomTrajectory implements Trajectory {
 
     // Segment j spans extended[j] → extended[j+1]; clamp so out-of-range times
     // extrapolate the end segments (module note).
-    const lastSegment = extended.length - 3;
     let j = 1;
-    while (j < lastSegment && s >= knots[j + 1]) {
-      j += 1;
+    let high = extended.length - 3;
+    while (j < high) {
+      const mid = Math.ceil((j + high) / 2);
+      if (s >= knots[mid]) j = mid;
+      else high = mid - 1;
     }
 
     const t0 = knots[j - 1];

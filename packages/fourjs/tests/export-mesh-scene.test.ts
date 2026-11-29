@@ -1,3 +1,10 @@
+import {
+  AnimationClip,
+  AnimationTrack,
+  vector3Adapter,
+  numberAdapter,
+} from "@fourjs/animation";
+import { Vector3 } from "@fourjs/math";
 import { BufferGeometry } from "@fourjs/geometry";
 import { StandardMaterial } from "@fourjs/materials";
 import { Mesh } from "@fourjs/render";
@@ -62,6 +69,124 @@ it("captures shared standard factors and rejects unsupported image and blending 
   expect(() => exportMeshSceneGlb(group, { materials: true })).toThrow(
     /blending/,
   );
+});
+
+it("exports Hermite derivatives and rejects tracks whose glTF representation would change playback", () => {
+  const root = new Group();
+  const v = new Vector3(1, 2, 3);
+  const options = {
+    path: "transform.position",
+    adapter: vector3Adapter,
+    times: [0, 1],
+    values: [new Vector3(), v],
+  };
+  const hermite = new AnimationTrack({
+    ...options,
+    interpolation: "hermite",
+    inTangents: [v, v],
+    outTangents: [v, v],
+  });
+  const clip = new AnimationClip({ name: "move", tracks: [hermite] });
+  const encode = () => exportMeshSceneGlb(root, { animations: [{ clip }] });
+  const bytes = encode();
+  const json = JSON.parse(
+    new TextDecoder().decode(
+      new Uint8Array(bytes, 20, new DataView(bytes).getUint32(12, true)),
+    ),
+  );
+  expect(json.animations[0].samplers[0].interpolation).toBe("CUBICSPLINE");
+  expect(json.nodes[0].matrix).toBeUndefined();
+  root.transform.pivot.x = 1;
+  expect(encode).toThrow(/pivot/);
+  root.transform.pivot.x = 0;
+  for (const track of [
+    new AnimationTrack({ ...options, interpolation: "cubic" }),
+    new AnimationTrack({ ...options, path: "opacity" }),
+    new AnimationTrack({ ...options, path: "nodes.2.transform.scale" }),
+    new AnimationTrack({
+      path: "transform.rotation",
+      adapter: numberAdapter,
+      times: [0, 1],
+      values: [1, 1],
+    }),
+  ]) {
+    expect(() =>
+      exportMeshSceneGlb(root, {
+        animations: [
+          { clip: new AnimationClip({ name: "bad", tracks: [track] }) },
+        ],
+      }),
+    ).toThrow();
+  }
+  clip.duration = 2;
+  expect(encode).toThrow(/duration/);
+});
+
+it("validates morph bindings and combines separately timed native weight tracks", () => {
+  const positions = new Float32Array(9);
+  const mesh = new Mesh(
+    new BufferGeometry({
+      positions,
+      positions1: positions,
+      extraMorphTargets: [{ positions }],
+    }),
+    new StandardMaterial(),
+  );
+  mesh.addComponent(new MorphWeights(2));
+  const scalar = (
+    slot: number,
+    times: number[],
+    interpolation: "linear" | "hermite" | "step" | "cubic" = "linear",
+  ) =>
+    new AnimationTrack({
+      path: "morphTargetWeights." + String(slot),
+      adapter: numberAdapter,
+      times,
+      values: times,
+      interpolation,
+      inTangents: times,
+      outTangents: times,
+    });
+  const encode = (tracks: AnimationTrack<number>[], target = mesh) =>
+    exportMeshSceneGlb(mesh, {
+      animations: [
+        { clip: new AnimationClip({ name: "morph", tracks }), target },
+      ],
+    });
+  const a = scalar(0, [0, 1]);
+  expect(() => encode([scalar(0, [0, 1], "hermite")])).not.toThrow();
+  expect(() => encode([scalar(0, [0, 1], "step")])).not.toThrow();
+  const group = new Group();
+  group.add(mesh);
+  const indexed = new AnimationTrack({
+    path: "morphWeights.0.0",
+    adapter: numberAdapter,
+    times: [0, 1],
+    values: [1, 0],
+  });
+  expect(() =>
+    exportMeshSceneGlb(group, {
+      animations: [
+        {
+          clip: new AnimationClip({ name: "fromGroup", tracks: [indexed] }),
+          nodes: [group],
+        },
+      ],
+    }),
+  ).not.toThrow();
+  expect(() => encode([a, scalar(1, [0, 0.3, 1])])).not.toThrow();
+  expect(() => encode([a, a])).toThrow(/Duplicate/);
+  expect(() => encode([scalar(2, [0, 1])])).toThrow(/Invalid/);
+  expect(() => encode([a, scalar(1, [0, 1], "step")])).toThrow(/interpolation/);
+  expect(() => encode([scalar(0, [0, 1], "cubic")])).toThrow(/interpolation/);
+  expect(() =>
+    encode([scalar(0, [0, 1], "hermite"), scalar(1, [0, 0.3, 1], "hermite")]),
+  ).toThrow(/aligned/);
+  expect(() =>
+    exportMeshSceneGlb(new Group(), {
+      animations: [{ clip: new AnimationClip({ name: "bad", tracks: [a] }) }],
+    }),
+  ).toThrow(/bound/);
 });
 
 it("rejects unrepresentable lens offsets and leaves camera export optional", () => {

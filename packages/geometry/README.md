@@ -46,3 +46,5 @@ GLB hierarchy export supports skinned mesh nodes. Each skin retains joint order,
 from triangle positions, normals, and UVs. The fourth component gives the
 bitangent sign for mirrored charts. Indexed meshes share tangent contributions
 across incident faces.
+
+The GLB hierarchy exporter accepts named transform channels with STEP, LINEAR or CUBICSPLINE interpolation. Each animation target uses local translation, rotation and scale. Time accessors store their first and last sample and are independent of vertex buffers.

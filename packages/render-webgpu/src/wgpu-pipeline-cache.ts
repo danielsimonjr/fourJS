@@ -783,7 +783,7 @@ export class WgpuPipelineCache {
     if (texture === undefined) {
       return null;
     }
-    if ((descriptor.effect ?? null) === "grade") {
+    if (descriptor.effect === "grade" || descriptor.effect === "tone-map") {
       const effect = this.#effectLayout;
       if (effect === undefined) {
         return null;

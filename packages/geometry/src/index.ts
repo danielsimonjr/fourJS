@@ -20,6 +20,8 @@ export {
   type GlbMeshNode,
   type GlbSurface,
   type GlbSkin,
+  type GlbAnimation,
+  type GlbAnimationChannel,
 } from "./glb-export.js";
 // --- R-21: §53 geometry base + bounding volume (end) ---
 export type {
