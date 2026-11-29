@@ -1,7 +1,26 @@
+import { Matrix4 } from "@fourjs/math";
+import {
+  transformGeometry,
+  centerGeometry,
+} from "../src/transform-geometry.js";
 import { mergeVertices } from "../src/merge-vertices.js";
 import { describe, expect, it } from "vitest";
 
 import { BufferGeometry, geometryMemoryBytes } from "../src/index.js";
+
+it("preserves seams authored only on the second UV stream when welding", () => {
+  const geometry = new BufferGeometry({
+    mode: "points",
+    positions: new Float32Array(9),
+    uvs: new Float32Array(6),
+    uvs1: new Float32Array([0, 0, 1, 0, 0, 0]),
+  });
+  const merged = mergeVertices(geometry);
+  expect([...merged.indices!]).toEqual([0, 1, 0]);
+  expect([...merged.uvs1!]).toEqual([0, 0, 1, 0]);
+  merged.dispose();
+  geometry.dispose();
+});
 
 describe("BufferGeometry processing", () => {
   it("tracks, copies and deindexes the secondary UV stream", () => {
@@ -218,16 +237,68 @@ describe("mesh vertex welding", () => {
   });
 });
 
-it("preserves seams authored only on the second UV stream when welding", () => {
-  const geometry = new BufferGeometry({
-    mode: "points",
-    positions: new Float32Array(9),
-    uvs: new Float32Array(6),
-    uvs1: new Float32Array([0, 0, 1, 0, 0, 0]),
+describe("native geometry transform baking", () => {
+  it("transforms absolute base and morph positions and inverse-transpose normals", () => {
+    const pos = new Float32Array([1, 2, 3]),
+      normals = new Float32Array([1, 1, 0]);
+    const g = new BufferGeometry({
+      mode: "points",
+      positions: pos,
+      normals,
+      positions1: new Float32Array([2, 3, 4]),
+      normals1: normals,
+      extraMorphTargets: [{ positions: pos, normals }],
+    });
+    const m = new Matrix4().makeScale(2, 3, 4);
+    m.elements[12] = 5;
+    const result = transformGeometry(g, m);
+    expect([...result.positions]).toEqual([7, 6, 12]);
+    expect([...result.positions1!]).toEqual([9, 9, 16]);
+    expect(result.extraMorphTargets![0].positions).toEqual(result.positions);
+    expect(result.normals![0]).toBeCloseTo(3 / Math.sqrt(13));
+    expect(result.normals1).toEqual(result.normals);
+    expect(result.extraMorphTargets![0].normals).toEqual(result.normals);
+    expect([...pos]).toEqual([1, 2, 3]);
+    const centered = centerGeometry(g);
+    expect([...centered.positions]).toEqual([0, 0, 0]);
+    expect([...centered.positions1!]).toEqual([1, 1, 1]);
+    const flat = transformGeometry(g, new Matrix4().makeScale(1, 0, 1));
+    expect([...flat.normals!]).toEqual([0, 0, 0]);
+    for (const owned of [result, centered, flat, g]) owned.dispose();
   });
-  const merged = mergeVertices(geometry);
-  expect([...merged.indices!]).toEqual([0, 1, 0]);
-  expect([...merged.uvs1!]).toEqual([0, 0, 1, 0]);
-  merged.dispose();
-  geometry.dispose();
+  it("keeps empty meshes empty and releases failed clones", () => {
+    const empty = new BufferGeometry({ positions: new Float32Array() });
+    const centered = centerGeometry(empty);
+    expect(centered.vertexCount).toBe(0);
+    centered.dispose();
+    empty.dispose();
+    const g = new BufferGeometry({
+      mode: "points",
+      positions: new Float32Array([2e38, 0, 0]),
+    });
+    const bytes = geometryMemoryBytes();
+    expect(() =>
+      transformGeometry(g, new Matrix4().makeScale(2, 1, 1)),
+    ).toThrow(RangeError);
+    expect(geometryMemoryBytes()).toBe(bytes);
+    const projective = new Matrix4();
+    projective.elements[3] = 1;
+    expect(() => transformGeometry(g, projective)).toThrow(RangeError);
+    g.dispose();
+  });
+});
+
+it("transforms normals authored only on an additional morph target", () => {
+  const positions = new Float32Array([1, 0, 0]);
+  const source = new BufferGeometry({
+    mode: "points",
+    positions,
+    positions1: positions,
+    extraMorphTargets: [{ positions, normals: new Float32Array([1, 1, 0]) }],
+  });
+  const baked = transformGeometry(source, new Matrix4().makeScale(1, 2, 3));
+  expect(baked.normals).toBeUndefined();
+  expect(baked.extraMorphTargets![0].normals![1]).toBeCloseTo(1 / Math.sqrt(5));
+  baked.dispose();
+  source.dispose();
 });
