@@ -37,6 +37,12 @@ specification; until then, entries are grouped by date under **Unreleased**.
   renders and picks the level selected by the distance between its camera and the group.
   Nested levels follow ancestor transforms. Shared shadow maps use the closest level.
 
+### 2026-11-29 — cube-map backgrounds
+
+- WebGL and WebGPU draw a camera-relative cube texture behind scene geometry.
+  Use `setCubeBackground(scene, texture)` from `@fourjs/render` with a six-face
+  cube texture. Each viewport uses its own projection and camera orientation.
+
 ### 2026-11-29 — glTF cubic spline animation
 
 - Load CUBICSPLINE translation, scale, rotation and morph-weight channels as native Hermite tracks. Rotations preserve the authored signs and normalize after sampling. Morph animation accepts normalized integer weights.

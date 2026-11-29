@@ -419,3 +419,4 @@ export type {
   HostTextureOptions,
   VideoTextureSource,
 } from "./host-texture.js";
+export { getCubeBackground, setCubeBackground } from "./cube-background.js";
