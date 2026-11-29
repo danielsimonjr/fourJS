@@ -83,6 +83,21 @@ export interface GlbSkin {
   readonly inverseBindMatrices: Float32Array;
 }
 
+/** A packed glTF transform or morph-weight animation channel. Cubic output stores incoming tangent, value and outgoing tangent per key. */
+export interface GlbAnimationChannel {
+  readonly node: number;
+  readonly path: "translation" | "rotation" | "scale" | "weights";
+  readonly times: Float32Array;
+  readonly values: Float32Array;
+  readonly interpolation: "LINEAR" | "STEP" | "CUBICSPLINE";
+}
+
+/** Named animation channels played on one timeline. */
+export interface GlbAnimation {
+  readonly name: string;
+  readonly channels: readonly GlbAnimationChannel[];
+}
+
 /** A node in an exported static mesh scene. Children refer to indices in the node list. */
 export interface GlbMeshNode {
   readonly name?: string;
@@ -90,6 +105,11 @@ export interface GlbMeshNode {
   readonly surface?: GlbSurface;
   readonly camera?: GlbCamera;
   readonly skin?: GlbSkin;
+  readonly trs?: {
+    readonly translation: readonly number[];
+    readonly rotation: readonly number[];
+    readonly scale: readonly number[];
+  };
   readonly matrix?: readonly number[];
   readonly children?: readonly number[];
   readonly weights?: readonly number[];
@@ -127,6 +147,7 @@ function isTrsMatrix(m: readonly number[]): boolean {
 export function exportMeshHierarchyGlb(
   nodes: readonly GlbMeshNode[],
   roots: readonly number[],
+  animations: readonly GlbAnimation[] = [],
 ): ArrayBuffer {
   const streams: Stream[] = [];
   const accessors: Accessor[] = [];
@@ -143,6 +164,7 @@ export function exportMeshHierarchyGlb(
     data: Stream,
     size: 1 | 2 | 3 | 4 | 16,
     bounds = false,
+    animationData = false,
   ): number {
     const index = streams.length;
     const componentType =
@@ -175,7 +197,8 @@ export function exportMeshHierarchyGlb(
       buffer: 0,
       byteOffset: binarySize,
       byteLength: data.byteLength,
-      target: size === 16 ? undefined : size === 1 ? 34963 : 34962,
+      target:
+        animationData || size === 16 ? undefined : size === 1 ? 34963 : 34962,
     });
     binarySize += Math.ceil(data.byteLength / 4) * 4;
     streams.push(data);
@@ -413,6 +436,20 @@ export function exportMeshHierarchyGlb(
         instances.set(node.surface, mesh);
       }
     }
+    if (
+      node.trs &&
+      (node.matrix ||
+        node.trs.translation.length !== 3 ||
+        node.trs.rotation.length !== 4 ||
+        node.trs.scale.length !== 3 ||
+        ![
+          ...node.trs.translation,
+          ...node.trs.rotation,
+          ...node.trs.scale,
+        ].every(Number.isFinite) ||
+        Math.abs(Math.hypot(...node.trs.rotation) - 1) > 0.00001)
+    )
+      throw new RangeError("Invalid glTF node TRS.");
     if (node.matrix && !isTrsMatrix(node.matrix))
       throw new RangeError("Invalid glTF node matrix.");
     if (
@@ -428,6 +465,7 @@ export function exportMeshHierarchyGlb(
       camera,
       skin,
       matrix: node.matrix,
+      ...node.trs,
       children: node.children?.length ? node.children : undefined,
       weights: node.weights,
     };
@@ -452,11 +490,75 @@ export function exportMeshHierarchyGlb(
     if (skin.joints.some((joint) => treeRoots.get(joint) !== root))
       throw new RangeError("glTF skin joints must share a common ancestor.");
   }
+  const encodedAnimations = animations.map((clip) => {
+    if (!clip.channels.length)
+      throw new RangeError("A glTF animation needs channels.");
+    const targets = new Set<string>();
+    const samplers = clip.channels.map((channel) => {
+      const { node, path, times, values, interpolation } = channel;
+      const target = String(node) + "." + path;
+      const size = path === "weights" ? 1 : path === "rotation" ? 4 : 3;
+      const mesh = encodedNodes[node]?.mesh;
+      const components =
+        path === "weights"
+          ? mesh === undefined
+            ? 0
+            : (meshes[mesh].primitives[0].targets?.length ?? 0)
+          : size;
+      const cubic = interpolation === "CUBICSPLINE";
+      if (
+        !Number.isInteger(node) ||
+        !nodes[node] ||
+        nodes[node].matrix ||
+        targets.has(target) ||
+        !times.length ||
+        times.some(
+          (t, i) =>
+            !Number.isFinite(t) || t < 0 || (i > 0 && t <= times[i - 1]),
+        ) ||
+        !components ||
+        values.length !== times.length * components * (cubic ? 3 : 1)
+      )
+        throw new RangeError("Invalid glTF animation target, times or values.");
+      if (path === "rotation") {
+        for (let i = cubic ? 4 : 0; i < values.length; i += cubic ? 12 : 4) {
+          if (
+            Math.abs(
+              Math.hypot(
+                values[i],
+                values[i + 1],
+                values[i + 2],
+                values[i + 3],
+              ) - 1,
+            ) > 0.00001
+          )
+            throw new RangeError(
+              "glTF rotation keyframes must be unit quaternions.",
+            );
+        }
+      }
+      targets.add(target);
+      return {
+        input: append(times, 1, true, true),
+        output: append(values, size, false, true),
+        interpolation,
+      };
+    });
+    return {
+      name: clip.name,
+      samplers,
+      channels: clip.channels.map(({ node, path }, sampler) => ({
+        sampler,
+        target: { node, path },
+      })),
+    };
+  });
   const document = {
     asset: { version: "2.0" },
     scene: 0,
     scenes: [{ nodes: roots.length ? roots : undefined }],
     nodes: encodedNodes.length ? encodedNodes : undefined,
+    animations: encodedAnimations.length ? encodedAnimations : undefined,
     cameras: cameras.length ? cameras : undefined,
     skins: skins.length ? skins : undefined,
     materials: materials.length ? materials : undefined,
