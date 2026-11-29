@@ -88,6 +88,11 @@ texture coordinates and indexed triangles from the supplied function.
 
 The GLB hierarchy exporter accepts named transform channels with STEP, LINEAR or CUBICSPLINE interpolation. Each animation target uses local translation, rotation and scale. Time accessors store their first and last sample and are independent of vertex buffers.
 
+`mergeGeometries(meshes)` combines compatible geometry streams in draw order.
+It offsets indices, preserves unindexed output for all-unindexed inputs, and
+copies all base, skin and morph attributes. For skinned meshes, supply geometry
+whose joint indices refer to the same palette.
+
 `tessellateMesh(mesh, maxEdgeLength, maxIterations, maxTriangles)` bisects
 the longest edge of each oversized triangle per pass. The output has independent
 corners with interpolated UVs, colors, normals and absolute morph streams.
