@@ -1011,3 +1011,49 @@ it("updates the three independent clearcoat maps and validates tangent-space sca
   }).toThrow();
   m.dispose();
 });
+
+it("validates optical thickness and transmission and tracks their mutations", () => {
+  const material = new StandardMaterial();
+  expect([
+    material.transmission,
+    material.thickness,
+    material.transmissionMap,
+  ]).toEqual([0, 0, null]);
+  const version = material.version;
+  material.transmission = 0.75;
+  material.thickness = 0.25;
+  material.transmissionMap = null;
+  expect(material.version).toBe(version + 3);
+  expect(() => {
+    material.transmission = 1.1;
+  }).toThrow();
+  for (const value of [-1, Infinity, NaN]) {
+    expect(() => {
+      material.thickness = value;
+    }).toThrow();
+    expect(() => new StandardMaterial({ thickness: value })).toThrow();
+  }
+  expect(material.thickness).toBe(0.25);
+});
+
+it("keeps sheen factor edits atomic, validates roughness and tracks both maps", () => {
+  const tint: [number, number, number] = [0.25, 0.5, 1];
+  const material = new StandardMaterial({ sheenColor: tint });
+  tint[0] = 0;
+  expect(material.sheenColor).toEqual([0.25, 0.5, 1]);
+  expect([
+    material.sheenRoughness,
+    material.sheenColorMap,
+    material.sheenRoughnessMap,
+  ]).toEqual([0, null, null]);
+  expect(() => material.setSheenColor(0, 0, 2)).toThrow();
+  expect(material.sheenColor).toEqual([0.25, 0.5, 1]);
+  expect(() => {
+    material.sheenRoughness = -1;
+  }).toThrow();
+  material.sheenRoughness = 0.75;
+  material.setSheenColor(1, 0, 0);
+  material.sheenColorMap = null;
+  material.sheenRoughnessMap = null;
+  expect(material.version).toBe(4);
+});

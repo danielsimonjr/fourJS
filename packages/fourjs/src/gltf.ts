@@ -148,6 +148,9 @@ function materialTextureTransforms(
     normalTexture: "normalMap",
     occlusionTexture: "occlusionMap",
     specularTexture: "specularIntensityMap",
+    sheenColorTexture: "sheenColorMap",
+    sheenRoughnessTexture: "sheenRoughnessMap",
+    transmissionTexture: "transmissionMap",
     clearcoatTexture: "clearcoatMap",
     clearcoatRoughnessTexture: "clearcoatRoughnessMap",
     clearcoatNormalTexture: "clearcoatNormalMap",
@@ -461,6 +464,21 @@ export function instantiateGltf(asset: GltfAsset): GltfInstance {
           record.specularColorTexture == null
             ? null
             : resources.textures[record.specularColorTexture],
+        sheenColor: record.sheenColor,
+        sheenRoughness: record.sheenRoughness,
+        sheenColorMap:
+          record.sheenColorTexture == null
+            ? null
+            : resources.textures[record.sheenColorTexture],
+        sheenRoughnessMap:
+          record.sheenRoughnessTexture == null
+            ? null
+            : resources.textures[record.sheenRoughnessTexture],
+        transmission: record.transmission ?? 0,
+        transmissionMap:
+          record.transmissionTexture == null
+            ? null
+            : resources.textures[record.transmissionTexture],
         clearcoat: record.clearcoat ?? 0,
         clearcoatNormalScale: record.clearcoatNormalScale,
         clearcoatMap:

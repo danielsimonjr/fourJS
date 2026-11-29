@@ -32,6 +32,9 @@ const slots = [
   ["clearcoatMap", "clearcoatTexture"],
   ["clearcoatRoughnessMap", "clearcoatRoughnessTexture"],
   ["clearcoatNormalMap", "clearcoatNormalTexture"],
+  ["transmissionMap", "transmissionTexture"],
+  ["sheenColorMap", "sheenColorTexture"],
+  ["sheenRoughnessMap", "sheenRoughnessTexture"],
 ] as const;
 
 /** Converts F(T(F(uv))) into glTF offset, scale and rotation, where F flips V. */
@@ -84,6 +87,7 @@ export function materialTextureWriter() {
       const color =
         native === "map" ||
         native === "emissiveMap" ||
+        native === "sheenColorMap" ||
         native === "specularColorMap";
       const cache = color ? colorImages : dataImages;
       let image = cache.get(texture);

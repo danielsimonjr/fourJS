@@ -529,13 +529,19 @@ describe("instantiateGltf: materials and textures", () => {
     const encoded = new Uint8Array([1, 1, 128, 128, 255, 255]);
     const document = triangleDocument((c) => {
       c["images"] = [{ uri: `data:image/png;base64,${b64(encoded)}` }];
-      c["textures"] = [{ source: 0 }];
+      c["textures"] = [{ source: 0 }, { source: 0 }];
       c["materials"] = [
         {
           normalTexture: { index: 0, scale: 0.5 },
           occlusionTexture: { index: 0, strength: 0.25 },
           extensions: {
             KHR_materials_specular: { specularTexture: { index: 0 } },
+            KHR_materials_sheen: {
+              sheenColorFactor: [1, 0, 0],
+              sheenRoughnessFactor: 0.7,
+              sheenColorTexture: { index: 1 },
+              sheenRoughnessTexture: { index: 0 },
+            },
             KHR_materials_clearcoat: {
               clearcoatFactor: 0.8,
               clearcoatRoughnessFactor: 0.4,
@@ -553,10 +559,14 @@ describe("instantiateGltf: materials and textures", () => {
     });
     const instance = instantiateGltf(asset);
     const m = instance.materials[0];
+    expect(m.sheenColorMap?.colorSpace).toBe("srgb");
+    expect(m.sheenColor).toEqual([1, 0, 0]);
+    expect(m.sheenRoughness).toBe(0.7);
     expect(m.clearcoat).toBe(0.8);
     expect(m.clearcoatRoughness).toBe(0.4);
     expect(m.clearcoatNormalScale).toBe(0.75);
     for (const map of [
+      m.sheenRoughnessMap,
       m.clearcoatMap,
       m.clearcoatRoughnessMap,
       m.clearcoatNormalMap,

@@ -655,6 +655,41 @@ describe("document shell", () => {
     expect(asset.ignored).toEqual([]);
   });
 
+  it("reads required sheen defaults and enforces factor ranges", async () => {
+    const scene = (sheen: Record<string, unknown>) =>
+      corrupt(triangleDocument(), (c) => {
+        c["extensionsUsed"] = c["extensionsRequired"] = ["KHR_materials_sheen"];
+        c["materials"] = [{ extensions: { KHR_materials_sheen: sheen } }];
+      });
+    expect((await load(scene({}))).materials[0]).toMatchObject({
+      sheenColor: [0, 0, 0],
+      sheenRoughness: 0,
+    });
+    for (const ext of [
+      { sheenColorFactor: [0, 0, 1.1] },
+      { sheenRoughnessFactor: -1 },
+    ])
+      await expectRefusal(load(scene(ext)), /Sheen factors/);
+  });
+  it("reads required transmission, its default, and its allowed range", async () => {
+    const scene = (ext: Record<string, unknown>) =>
+      corrupt(triangleDocument(), (c) => {
+        c.extensionsUsed = c.extensionsRequired = [
+          "KHR_materials_transmission",
+        ];
+        c.materials = [{ extensions: { KHR_materials_transmission: ext } }];
+      });
+    expect((await load(scene({}))).materials[0].transmission).toBe(0);
+    expect(
+      (await load(scene({ transmissionFactor: 0.5 }))).materials[0]
+        .transmission,
+    ).toBe(0.5);
+    await expectRefusal(
+      load(scene({ transmissionFactor: 1.3 })),
+      /Transmission must/,
+    );
+  });
+
   it("accepts required dielectric specular and checks its distinct factor domains", async () => {
     const scene = (spec: Record<string, unknown>) =>
       corrupt(triangleDocument(), (c) => {
