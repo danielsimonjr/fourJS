@@ -126,3 +126,5 @@ Differences in UVs, normals, colors, skinning or morph poses preserve seams.
 The default quantization step is 0.0001. Use zero for exact matching.
 
 Use `splitConvexHull(hull, plane)` to cut a convex solid into closed positive and negative pieces in local coordinates. A tangent or disjoint plane returns the original solid on its occupied side. `measureConvexHull(piece)` returns its volume and centroid for assigning uniform-density masses, and `convexGeometry(piece)` builds its shaded surface.
+
+Use `buildMeshlets(geometry)` to group nearby triangles into independently cullable draws. Each cluster gives a local bounding box and a range in the returned index buffer. The indices address the original geometry's vertex attributes. For material groups, pass `firstTriangle` and `triangleCount`. Rebuild bounds after changing positions.

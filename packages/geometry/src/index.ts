@@ -14,6 +14,7 @@ export { Geometry } from "./geometry.js";
 export { exportAsciiStl, exportBinaryStl, type StlMesh } from "./stl-export.js";
 export { decalGeometry, type DecalGeometryOptions } from "./decal.js";
 export { dashedLineGeometry, type DashedLineOptions } from "./dashed-line.js";
+export { buildMeshlets, type MeshletRange, type MeshletSet } from "./meshlets.js";
 export { edgesGeometry, wireframeGeometry } from "./mesh-edges.js";
 export {
   exportGeometryGlb,
