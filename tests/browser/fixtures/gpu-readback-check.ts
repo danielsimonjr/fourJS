@@ -116,6 +116,26 @@ export function registerGpuReadbackTest(): void {
     expect(resultBytes.sampled).toEqual(expected);
     expect(resultBytes.wrapped).toEqual([0, 0, 255, 255]);
   });
+  test("bloom spreads HDR scene light and retains local alpha", async ({
+    page,
+  }, info) => {
+    const result = await page.evaluate(
+      (b) => window.fourBloomProbe!(b),
+      info.project.name === "webgpu" ? ("webgpu" as const) : ("webgl" as const),
+    );
+    const expected = [
+      4 + (4 * 36) / 256,
+      (4 * 24) / 256,
+      (4 * 24) / 256,
+      (4 * 16) / 256,
+      0,
+    ];
+    for (let i = 0; i < expected.length; i++) {
+      expect(result.bloom[i][0]).toBeCloseTo(expected[i], 2);
+      expect(result.bloom[i].slice(1)).toEqual([0, 0, i === 0 ? 1 : 0.5]);
+      expect(result.below[i][0]).toBeCloseTo(i === 0 ? 4 : 0, 2);
+    }
+  });
   test("HDR scene values survive storage and selectable output tone mapping", async ({
     page,
   }, info) => {
