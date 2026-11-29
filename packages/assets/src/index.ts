@@ -192,3 +192,4 @@ export type {
   ObjPointData,
   ObjRange,
 } from "./obj.js";
+export { createTgaTextureLoader, type TgaTextureOptions } from "./tga.js";
