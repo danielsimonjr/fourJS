@@ -42,6 +42,8 @@ export async function probeUnlitMaterial(backend: "webgl" | "webgpu") {
     map: texture,
     vertexColors: true,
     emissive: [0, 7, 2],
+    clearcoat: 1,
+    clearcoatRoughness: 0.5,
     ior: 2,
     metalness: 1,
   });

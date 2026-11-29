@@ -406,6 +406,7 @@ it("round-trips native unlit and masked base-color materials, vertex RGBA and em
     alphaCutoff: 0.25,
     map: texture,
     emissive: [0, 30, 0],
+    clearcoat: 1,
     ior: 2,
     vertexColors: true,
   });
