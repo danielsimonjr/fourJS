@@ -27,3 +27,5 @@ _Corrected 2026-09-19 (dogfood cycle 9): this section listed only `UnlitMaterial
 Unit tests are colocated in `tests/` per §92.
 
 Workspace name `@fourjs/materials`; publishes as `@danielsimonjr/fourjs-materials`.
+
+Standard materials select either native UV stream per texture binding. For example, `textureTransforms: { map: { texCoord: 1 }, occlusionMap: { texCoord: 0 } }` samples base colour at `BufferGeometry.uvs1` and occlusion at `uvs`. Supply both streams when selecting the secondary set. Each slot's offset, repeat and rotation apply to the selected coordinates.

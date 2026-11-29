@@ -1456,7 +1456,12 @@ export class WebgpuPickingService implements PickingService {
           pass.setVertexBuffer(0, geometry.positionBuffer);
           if (draw.mask?.group && geometry.uvBuffer !== null) {
             pass.setBindGroup(1, draw.mask.group);
-            pass.setVertexBuffer(1, geometry.uvBuffer);
+            pass.setVertexBuffer(
+              1,
+              draw.mask.rows?.[3] === 1
+                ? (geometry.uv1Buffer ?? geometry.uvBuffer)
+                : geometry.uvBuffer,
+            );
           }
           if (draw.mask?.vertexColors)
             pass.setVertexBuffer(draw.mask.group ? 2 : 1, geometry.colorBuffer);

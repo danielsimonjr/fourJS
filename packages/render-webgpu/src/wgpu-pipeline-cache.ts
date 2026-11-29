@@ -362,6 +362,7 @@ export interface WgpuPipelineDescriptor {
   readonly emissiveMap?: boolean;
   /** Extended standard draw block with per-slot UV transforms. */
   readonly uvTransform?: boolean;
+  readonly secondaryUv?: boolean;
   readonly environment?: boolean;
 }
 
@@ -440,6 +441,7 @@ export function pipelineKey(descriptor: WgpuPipelineDescriptor): string {
     key += "|oc:y";
   }
   if (descriptor.uvTransform) key += "|uv-transform";
+  if (descriptor.secondaryUv) key += "|uv1";
   if (descriptor.environment) key += "|env";
   if (descriptor.emissiveMap === true) {
     key += "|em:y";
@@ -1011,7 +1013,7 @@ export class WgpuPipelineCache {
               : kind === "effect"
                 ? `effect|${effect ?? "copy"}`
                 : kind === "lit" || kind === "standard"
-                  ? `${kind}${vertexColors ? "|vc" : ""}${normals ? "|n" : ""}${map ? "|map" : ""}${kind === "standard" && metalRoughness ? "|mr" : ""}${shadow ? "|sh" : ""}${morph !== undefined ? `|mo:${morph}` : ""}${kind === "standard" ? `${surface.normal ? "|nm" : ""}${surface.occlusion ? "|oc" : ""}${surface.emissive ? "|em" : ""}${surface.uvTransform ? "|uv-transform" : ""}` : ""}${instanced ? "|ins" : ""}${environment ? "|env" : ""}`
+                  ? `${kind}${vertexColors ? "|vc" : ""}${normals ? "|n" : ""}${map ? "|map" : ""}${kind === "standard" && metalRoughness ? "|mr" : ""}${shadow ? "|sh" : ""}${morph !== undefined ? `|mo:${morph}` : ""}${kind === "standard" ? `${surface.normal ? "|nm" : ""}${surface.occlusion ? "|oc" : ""}${surface.emissive ? "|em" : ""}${surface.uvTransform ? "|uv-transform" : ""}${surface.secondaryUv ? "|uv1" : ""}` : ""}${instanced ? "|ins" : ""}${environment ? "|env" : ""}`
                   : `unlit${vertexColors ? "|vc" : ""}${map ? "|map" : ""}${morph === undefined ? "" : `|mo:${morph}`}`;
     const existing = this.#modules.get(key);
     if (existing !== undefined) {
@@ -1098,6 +1100,7 @@ export class WgpuPipelineCache {
         descriptor.morph,
         descriptor.instanced === true,
         descriptor.vertexColors,
+        descriptor.secondaryUv,
       );
     }
     const batch = descriptor.batch ?? null;
@@ -1142,6 +1145,7 @@ export class WgpuPipelineCache {
             occlusion: descriptor.occlusionMap === true,
             emissive: descriptor.emissiveMap === true,
             uvTransform: descriptor.uvTransform,
+            secondaryUv: descriptor.secondaryUv,
           }
         : NO_SURFACE_MAPS,
       (descriptor.kind === "lit" || descriptor.kind === "standard") &&

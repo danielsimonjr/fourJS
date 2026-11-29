@@ -8,6 +8,8 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+- Standard materials can select either of two UV streams independently for base colour, emission, metalness/roughness, normal and occlusion maps. Both GPU backends preserve masked picking and shadows, and GLB material export/import retains mixed bindings.
+
 ### 2026-11-29 — textured GLB scene export
 
 - Native standard materials export all five texture slots as embedded RGBA8 PNGs with glTF channel encodings, shared resources, sampler settings and independent UV transforms.
