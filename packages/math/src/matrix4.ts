@@ -1,3 +1,4 @@
+import type { Matrix3 } from "./matrix3.js";
 import { noteConstruction } from "./alloc-counter.js";
 import { setQuaternionFromBasis, type Quaternion } from "./quaternion.js";
 import type { Vector3 } from "./vector3.js";
@@ -80,6 +81,184 @@ export class Matrix4 {
     noteConstruction();
   }
 
+  /** Embeds the supplied linear transformation in homogeneous coordinates. */
+  setFromMatrix3(m: Matrix3): this {
+    const e = m.elements;
+    return this.set(
+      e[0],
+      e[3],
+      e[6],
+      0,
+      e[1],
+      e[4],
+      e[7],
+      0,
+      e[2],
+      e[5],
+      e[8],
+      0,
+      0,
+      0,
+      0,
+      1,
+    );
+  }
+
+  /** Replaces the translation column and preserves all other elements. */
+  setPosition(position: Vector3): this;
+  setPosition(x: number, y: number, z: number): this;
+  setPosition(x: Vector3 | number, y?: number, z?: number): this {
+    if (typeof x !== "number") return this.setPosition(x.x, x.y, x.z);
+    const e = this.elements;
+    e[12] = x;
+    e[13] = y!;
+    e[14] = z!;
+    this.onChanged?.();
+    return this;
+  }
+
+  /** Copies only the translation from the supplied matrix. */
+  copyPosition(m: Matrix4): this {
+    const e = m.elements;
+    return this.setPosition(e[12], e[13], e[14]);
+  }
+
+  /** Builds a homogeneous translation matrix. */
+  makeTranslation(offset: Vector3): this;
+  makeTranslation(x: number, y: number, z: number): this;
+  makeTranslation(x: number | Vector3, y?: number, z?: number): this {
+    if (typeof x !== "number") return this.makeTranslation(x.x, x.y, x.z);
+    return this.set(1, 0, 0, x, 0, 1, 0, y!, 0, 0, 1, z!, 0, 0, 0, 1);
+  }
+
+  /** Builds a diagonal scale matrix. */
+  makeScale(x: number, y: number, z: number): this {
+    return this.set(x, 0, 0, 0, 0, y, 0, 0, 0, 0, z, 0, 0, 0, 0, 1);
+  }
+
+  /** Builds a shear matrix from the six axis contributions. */
+  makeShear(
+    xy: number,
+    xz: number,
+    yx: number,
+    yz: number,
+    zx: number,
+    zy: number,
+  ): this {
+    return this.set(1, yx, zx, 0, xy, 1, zy, 0, xz, yz, 1, 0, 0, 0, 0, 1);
+  }
+
+  /** Builds a transform whose columns are the three supplied basis vectors. */
+  makeBasis(x: Vector3, y: Vector3, z: Vector3): this {
+    return this.set(
+      x.x,
+      y.x,
+      z.x,
+      0,
+      x.y,
+      y.y,
+      z.y,
+      0,
+      x.z,
+      y.z,
+      z.z,
+      0,
+      0,
+      0,
+      0,
+      1,
+    );
+  }
+
+  /** Returns the largest length among the first three axis columns. */
+  getMaxScaleOnAxis(): number {
+    const e = this.elements;
+    const x = e[0] * e[0] + e[1] * e[1] + e[2] * e[2];
+    const y = e[4] * e[4] + e[5] * e[5] + e[6] * e[6];
+    const z = e[8] * e[8] + e[9] * e[9] + e[10] * e[10];
+    return Math.sqrt(Math.max(x, y, z));
+  }
+
+  /** Builds a right-handed rotation about the X axis in radians. */
+  makeRotationX(angle: number): this {
+    const c = Math.cos(angle);
+    const s = Math.sin(angle);
+    return this.set(1, 0, 0, 0, 0, c, -s, 0, 0, s, c, 0, 0, 0, 0, 1);
+  }
+
+  /** Builds a right-handed rotation about the Y axis in radians. */
+  makeRotationY(angle: number): this {
+    const c = Math.cos(angle);
+    const s = Math.sin(angle);
+    return this.set(c, 0, s, 0, 0, 1, 0, 0, -s, 0, c, 0, 0, 0, 0, 1);
+  }
+
+  /** Builds a right-handed rotation about the Z axis in radians. */
+  makeRotationZ(angle: number): this {
+    const c = Math.cos(angle);
+    const s = Math.sin(angle);
+    return this.set(c, -s, 0, 0, s, c, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1);
+  }
+
+  /** Sets all elements in row-major argument order. */
+  set(
+    n11: number,
+    n12: number,
+    n13: number,
+    n14: number,
+    n21: number,
+    n22: number,
+    n23: number,
+    n24: number,
+    n31: number,
+    n32: number,
+    n33: number,
+    n34: number,
+    n41: number,
+    n42: number,
+    n43: number,
+    n44: number,
+  ): this {
+    const e = this.elements;
+    e[0] = n11;
+    e[4] = n12;
+    e[8] = n13;
+    e[12] = n14;
+    e[1] = n21;
+    e[5] = n22;
+    e[9] = n23;
+    e[13] = n24;
+    e[2] = n31;
+    e[6] = n32;
+    e[10] = n33;
+    e[14] = n34;
+    e[3] = n41;
+    e[7] = n42;
+    e[11] = n43;
+    e[15] = n44;
+    this.onChanged?.();
+    return this;
+  }
+
+  /** Multiplies every element by the scalar. */
+  multiplyScalar(scalar: number): this {
+    const e = this.elements;
+    for (let i = 0; i < e.length; i++) {
+      e[i] *= scalar;
+    }
+    this.onChanged?.();
+    return this;
+  }
+
+  /** Returns whether every corresponding element is exactly equal. */
+  equals(m: Matrix4): boolean {
+    const e = this.elements;
+    for (let i = 0; i < e.length; i++) {
+      if (e[i] !== m.elements[i]) return false;
+    }
+    return true;
+  }
+
   /** Resets this matrix to the identity. */
   identity(): this {
     const e = this.elements;
@@ -140,8 +319,19 @@ export class Matrix4 {
    * formula is written in). Aliasing-safe: `m` may be `this`.
    */
   multiply(m: Matrix4): this {
-    const a = this.elements;
-    const b = m.elements;
+    return this.multiplyMatrices(this, m);
+  }
+
+  /** Left-multiplies this matrix by the supplied matrix. */
+  premultiply(m: Matrix4): this {
+    return this.multiplyMatrices(m, this);
+  }
+
+  /** Replaces this matrix with left times right. Either input may be the receiver. */
+  multiplyMatrices(left: Matrix4, right: Matrix4): this {
+    const a = left.elements;
+    const b = right.elements;
+    const result = this.elements;
 
     const a11 = a[0];
     const a21 = a[1];
@@ -177,25 +367,25 @@ export class Matrix4 {
     const b34 = b[14];
     const b44 = b[15];
 
-    a[0] = a11 * b11 + a12 * b21 + a13 * b31 + a14 * b41;
-    a[1] = a21 * b11 + a22 * b21 + a23 * b31 + a24 * b41;
-    a[2] = a31 * b11 + a32 * b21 + a33 * b31 + a34 * b41;
-    a[3] = a41 * b11 + a42 * b21 + a43 * b31 + a44 * b41;
+    result[0] = a11 * b11 + a12 * b21 + a13 * b31 + a14 * b41;
+    result[1] = a21 * b11 + a22 * b21 + a23 * b31 + a24 * b41;
+    result[2] = a31 * b11 + a32 * b21 + a33 * b31 + a34 * b41;
+    result[3] = a41 * b11 + a42 * b21 + a43 * b31 + a44 * b41;
 
-    a[4] = a11 * b12 + a12 * b22 + a13 * b32 + a14 * b42;
-    a[5] = a21 * b12 + a22 * b22 + a23 * b32 + a24 * b42;
-    a[6] = a31 * b12 + a32 * b22 + a33 * b32 + a34 * b42;
-    a[7] = a41 * b12 + a42 * b22 + a43 * b32 + a44 * b42;
+    result[4] = a11 * b12 + a12 * b22 + a13 * b32 + a14 * b42;
+    result[5] = a21 * b12 + a22 * b22 + a23 * b32 + a24 * b42;
+    result[6] = a31 * b12 + a32 * b22 + a33 * b32 + a34 * b42;
+    result[7] = a41 * b12 + a42 * b22 + a43 * b32 + a44 * b42;
 
-    a[8] = a11 * b13 + a12 * b23 + a13 * b33 + a14 * b43;
-    a[9] = a21 * b13 + a22 * b23 + a23 * b33 + a24 * b43;
-    a[10] = a31 * b13 + a32 * b23 + a33 * b33 + a34 * b43;
-    a[11] = a41 * b13 + a42 * b23 + a43 * b33 + a44 * b43;
+    result[8] = a11 * b13 + a12 * b23 + a13 * b33 + a14 * b43;
+    result[9] = a21 * b13 + a22 * b23 + a23 * b33 + a24 * b43;
+    result[10] = a31 * b13 + a32 * b23 + a33 * b33 + a34 * b43;
+    result[11] = a41 * b13 + a42 * b23 + a43 * b33 + a44 * b43;
 
-    a[12] = a11 * b14 + a12 * b24 + a13 * b34 + a14 * b44;
-    a[13] = a21 * b14 + a22 * b24 + a23 * b34 + a24 * b44;
-    a[14] = a31 * b14 + a32 * b24 + a33 * b34 + a34 * b44;
-    a[15] = a41 * b14 + a42 * b24 + a43 * b34 + a44 * b44;
+    result[12] = a11 * b14 + a12 * b24 + a13 * b34 + a14 * b44;
+    result[13] = a21 * b14 + a22 * b24 + a23 * b34 + a24 * b44;
+    result[14] = a31 * b14 + a32 * b24 + a33 * b34 + a34 * b44;
+    result[15] = a41 * b14 + a42 * b24 + a43 * b34 + a44 * b44;
 
     this.onChanged?.();
     return this;

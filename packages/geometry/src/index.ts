@@ -75,6 +75,7 @@ export type {
   BoxGeometryOptions,
   CircleGeometry2DOptions,
   PlaneGeometryOptions,
+  RingGeometryOptions,
   PolygonGeometry2DOptions,
 } from "./primitives.js";
 export {
@@ -82,6 +83,7 @@ export {
   circleGeometry2D,
   planeGeometry,
   polygonGeometry2D,
+  ringGeometry,
 } from "./primitives.js";
 export { geometryMemoryBytes, liveGeometryCount } from "./resource-memory.js";
 export type {

@@ -1089,3 +1089,76 @@ describe("Matrix3 / Matrix4 equalsApprox and Matrix4.transpose", () => {
     expect(constructionCount()).toBe(0);
   });
 });
+
+describe("matrix products and transform factories", () => {
+  it("multiplies into either 3×3 operand with a single notification", () => {
+    const a = new Matrix3().makeTranslation(5, 7);
+    const b = new Matrix3().makeScale(2, 3);
+    let writes = 0;
+    b.onChanged = () => writes++;
+    expect(b.premultiply(a)).toBe(b);
+    expect(writes).toBe(1);
+    expect(b.equals(new Matrix3().set(2, 0, 5, 0, 3, 7, 0, 0, 1))).toBe(true);
+    expect(a.multiplyMatrices(a, b).elements[6]).toBe(10);
+    expect(a.multiplyScalar(2).elements[7]).toBe(28);
+  });
+
+  it("rotates UVs clockwise about the specified center before translation", () => {
+    const m = new Matrix3().setUvTransform(5, 7, 2, 3, Math.PI / 2, 1, 2);
+    expectElementsCloseTo(m, [0, -3, 0, 2, 0, 0, 2, 12, 1]);
+    expectElementsCloseTo(
+      new Matrix3().makeRotation(Math.PI / 2),
+      [0, 1, 0, -1, 0, 0, 0, 0, 1],
+    );
+  });
+
+  it("composes translation and scale and copies only the position", () => {
+    const offset = new Vector3(2, 3, 4);
+    const translation = new Matrix4().makeTranslation(offset);
+    const scale = new Matrix4().makeScale(5, 6, 7);
+    let writes = 0;
+    scale.onChanged = () => writes++;
+    expect(scale.premultiply(translation)).toBe(scale);
+    expect(writes).toBe(1);
+    expect(
+      scale.equals(
+        new Matrix4().set(5, 0, 0, 2, 0, 6, 0, 3, 0, 0, 7, 4, 0, 0, 0, 1),
+      ),
+    ).toBe(true);
+    expect(scale.getMaxScaleOnAxis()).toBe(7);
+    expect(
+      scale.copyPosition(translation.setPosition(1, 2, 3)).elements[14],
+    ).toBe(3);
+    expect(scale.multiplyScalar(2).elements[0]).toBe(10);
+  });
+
+  it("round trips linear transforms and follows the right-handed rotation convention", () => {
+    const basis = new Matrix4().makeBasis(
+      new Vector3(1, 2, 3),
+      new Vector3(4, 5, 6),
+      new Vector3(7, 8, 9),
+    );
+    expect(
+      new Matrix4()
+        .setFromMatrix3(new Matrix3().setFromMatrix4(basis))
+        .equals(basis),
+    ).toBe(true);
+    const shear = new Matrix4().makeShear(2, 3, 4, 5, 6, 7);
+    expectElementsExactly(
+      shear,
+      [1, 2, 3, 0, 4, 1, 5, 0, 6, 7, 1, 0, 0, 0, 0, 1],
+    );
+    expectElementsCloseTo(
+      new Matrix4().makeRotationX(Math.PI / 2),
+      [1, 0, 0, 0, 0, 0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1],
+    );
+    expectElementsCloseTo(
+      new Matrix4().makeRotationY(Math.PI / 2),
+      [0, 0, -1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1],
+    );
+    expectElementsCloseTo(
+      new Matrix4().makeRotationZ(Math.PI / 2),
+      [0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
+    );
+  });
+});

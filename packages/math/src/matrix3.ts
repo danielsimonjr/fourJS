@@ -1,3 +1,4 @@
+import type { Vector2 } from "./vector2.js";
 import { noteConstruction } from "./alloc-counter.js";
 import type { Matrix4 } from "./matrix4.js";
 
@@ -58,6 +59,101 @@ export class Matrix3 {
     noteConstruction();
   }
 
+  /** Copies the linear part of a 4×4 transformation. */
+  setFromMatrix4(m: Matrix4): this {
+    return this.setFromMatrix4Upper3x3(m);
+  }
+
+  /** Builds a two-dimensional translation in homogeneous coordinates. */
+  makeTranslation(offset: Vector2): this;
+  makeTranslation(x: number, y: number): this;
+  makeTranslation(x: number | Vector2, y?: number): this {
+    if (typeof x !== "number") return this.makeTranslation(x.x, x.y);
+    return this.set(1, 0, x, 0, 1, y!, 0, 0, 1);
+  }
+
+  /** Builds a counterclockwise rotation in radians. */
+  makeRotation(angle: number): this {
+    const c = Math.cos(angle);
+    const s = Math.sin(angle);
+    return this.set(c, -s, 0, s, c, 0, 0, 0, 1);
+  }
+
+  /** Builds a two-dimensional scale in homogeneous coordinates. */
+  makeScale(x: number, y: number): this {
+    return this.set(x, 0, 0, 0, y, 0, 0, 0, 1);
+  }
+
+  /** Builds a UV transform with rotation and scale about a supplied center. */
+  setUvTransform(
+    tx: number,
+    ty: number,
+    sx: number,
+    sy: number,
+    angle: number,
+    cx: number,
+    cy: number,
+  ): this {
+    const c = Math.cos(angle);
+    const s = Math.sin(angle);
+    return this.set(
+      sx * c,
+      sx * s,
+      tx + cx - sx * (c * cx + s * cy),
+      -sy * s,
+      sy * c,
+      ty + cy - sy * (-s * cx + c * cy),
+      0,
+      0,
+      1,
+    );
+  }
+
+  /** Sets all elements in row-major argument order. */
+  set(
+    n11: number,
+    n12: number,
+    n13: number,
+    n21: number,
+    n22: number,
+    n23: number,
+    n31: number,
+    n32: number,
+    n33: number,
+  ): this {
+    const e = this.elements;
+    e[0] = n11;
+    e[3] = n12;
+    e[6] = n13;
+    e[1] = n21;
+    e[4] = n22;
+    e[7] = n23;
+    e[2] = n31;
+    e[5] = n32;
+    e[8] = n33;
+    this.onChanged?.();
+    return this;
+  }
+
+  /** Multiplies every element by the scalar. */
+  multiplyScalar(scalar: number): this {
+    const e = this.elements;
+    for (let i = 0; i < e.length; i++) {
+      e[i] *= scalar;
+    }
+    this.onChanged?.();
+    return this;
+  }
+
+  /** Returns whether every corresponding element is exactly equal. */
+  equals(m: Matrix3): boolean {
+    const e = this.elements;
+    for (let i = 0; i < e.length; i++) {
+      if (e[i] !== m.elements[i]) return false;
+    }
+    return true;
+  }
+
   /** Resets this matrix to the identity. */
   identity(): this {
     const e = this.elements;
@@ -109,8 +205,19 @@ export class Matrix3 {
    * ordering as `Quaternion.multiply`). Aliasing-safe: `m` may be `this`.
    */
   multiply(m: Matrix3): this {
-    const a = this.elements;
-    const b = m.elements;
+    return this.multiplyMatrices(this, m);
+  }
+
+  /** Left-multiplies this matrix by the supplied matrix. */
+  premultiply(m: Matrix3): this {
+    return this.multiplyMatrices(m, this);
+  }
+
+  /** Replaces this matrix with left times right. Either input may be the receiver. */
+  multiplyMatrices(left: Matrix3, right: Matrix3): this {
+    const a = left.elements;
+    const b = right.elements;
+    const result = this.elements;
 
     const a11 = a[0];
     const a21 = a[1];
@@ -132,17 +239,17 @@ export class Matrix3 {
     const b23 = b[7];
     const b33 = b[8];
 
-    a[0] = a11 * b11 + a12 * b21 + a13 * b31;
-    a[1] = a21 * b11 + a22 * b21 + a23 * b31;
-    a[2] = a31 * b11 + a32 * b21 + a33 * b31;
+    result[0] = a11 * b11 + a12 * b21 + a13 * b31;
+    result[1] = a21 * b11 + a22 * b21 + a23 * b31;
+    result[2] = a31 * b11 + a32 * b21 + a33 * b31;
 
-    a[3] = a11 * b12 + a12 * b22 + a13 * b32;
-    a[4] = a21 * b12 + a22 * b22 + a23 * b32;
-    a[5] = a31 * b12 + a32 * b22 + a33 * b32;
+    result[3] = a11 * b12 + a12 * b22 + a13 * b32;
+    result[4] = a21 * b12 + a22 * b22 + a23 * b32;
+    result[5] = a31 * b12 + a32 * b22 + a33 * b32;
 
-    a[6] = a11 * b13 + a12 * b23 + a13 * b33;
-    a[7] = a21 * b13 + a22 * b23 + a23 * b33;
-    a[8] = a31 * b13 + a32 * b23 + a33 * b33;
+    result[6] = a11 * b13 + a12 * b23 + a13 * b33;
+    result[7] = a21 * b13 + a22 * b23 + a23 * b33;
+    result[8] = a31 * b13 + a32 * b23 + a33 * b33;
 
     this.onChanged?.();
     return this;

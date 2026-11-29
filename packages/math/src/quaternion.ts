@@ -1,4 +1,5 @@
 import { noteConstruction } from "./alloc-counter.js";
+import type { Matrix4 } from "./matrix4.js";
 import type { Vector3 } from "./vector3.js";
 
 /**
@@ -183,6 +184,75 @@ export class Quaternion {
     return this;
   }
 
+  /** Reads a pure rotation from the upper-left 3×3 basis of a column-major matrix. */
+  setFromRotationMatrix(matrix: Matrix4): this {
+    const e = matrix.elements;
+    setQuaternionFromBasis(
+      this,
+      e[0],
+      e[1],
+      e[2],
+      e[4],
+      e[5],
+      e[6],
+      e[8],
+      e[9],
+      e[10],
+    );
+    return this;
+  }
+
+  /** Builds the shortest rotation carrying one normalized direction to another. */
+  setFromUnitVectors(from: Vector3, to: Vector3): this {
+    const scalar = 1 + from.dot(to);
+    if (scalar < 1e-8) {
+      // Opposite directions admit many half-turns. Choose a stable perpendicular axis.
+      if (Math.abs(from.x) > Math.abs(from.z)) {
+        const radius = Math.hypot(from.x, from.y);
+        return this.set(-from.y / radius, from.x / radius, 0, 0);
+      }
+      const radius = Math.hypot(from.z, from.y);
+      return this.set(0, -from.z / radius, from.y / radius, 0);
+    }
+    const x = from.y * to.z - from.z * to.y;
+    const y = from.z * to.x - from.x * to.z;
+    const z = from.x * to.y - from.y * to.x;
+    const inverseLength = 1 / Math.hypot(x, y, z, scalar);
+    return this.set(
+      x * inverseLength,
+      y * inverseLength,
+      z * inverseLength,
+      scalar * inverseLength,
+    );
+  }
+
+  /** Returns the shortest angular separation in radians between unit rotations. */
+  angleTo(q: Quaternion): number {
+    return 2 * Math.acos(Math.min(1, Math.abs(this.dot(q))));
+  }
+
+  /** Rotates toward a unit quaternion by at most `step` radians. */
+  rotateTowards(q: Quaternion, step: number): this {
+    const angle = this.angleTo(q);
+    if (angle === 0) return this;
+    return this.slerp(q, Math.min(1, step / angle));
+  }
+
+  /** Returns the squared four-dimensional Euclidean length. */
+  lengthSq(): number {
+    return this.dot(this);
+  }
+
+  /** Returns the four-dimensional Euclidean length. */
+  length(): number {
+    return Math.sqrt(this.lengthSq());
+  }
+
+  /** Compares all four components exactly, including their signs. */
+  equals(q: Quaternion): boolean {
+    return this.x === q.x && this.y === q.y && this.z === q.z && this.w === q.w;
+  }
+
   /**
    * Sets this quaternion to the rotation that aims the **−Z axis** along
    * `direction` while keeping the +Y axis as close to `up` as the aim allows
@@ -267,11 +337,18 @@ export class Quaternion {
    * first and this quaternion second. Aliasing-safe — `q` may be `this`.
    */
   multiply(q: Quaternion): this {
-    const { x: ax, y: ay, z: az, w: aw } = this;
-    const bx = q.x;
-    const by = q.y;
-    const bz = q.z;
-    const bw = q.w;
+    return this.multiplyQuaternions(this, q);
+  }
+
+  /** Composes the rotation on the left, applying this quaternion first. */
+  premultiply(q: Quaternion): this {
+    return this.multiplyQuaternions(q, this);
+  }
+
+  /** Writes the Hamilton product of two quaternions. Either input may be the receiver. */
+  multiplyQuaternions(a: Quaternion, b: Quaternion): this {
+    const { x: ax, y: ay, z: az, w: aw } = a;
+    const { x: bx, y: by, z: bz, w: bw } = b;
     this.x = aw * bx + ax * bw + ay * bz - az * by;
     this.y = aw * by - ax * bz + ay * bw + az * bx;
     this.z = aw * bz + ax * by - ay * bx + az * bw;
@@ -355,13 +432,18 @@ export class Quaternion {
    * bound.
    */
   slerp(target: Quaternion, t: number): this {
-    const { x: ax, y: ay, z: az, w: aw } = this;
+    return this.slerpQuaternions(this, target, t);
+  }
+
+  /** Interpolates along the shortest arc between two unit quaternions into this receiver. */
+  slerpQuaternions(start: Quaternion, target: Quaternion, t: number): this {
+    const { x: ax, y: ay, z: az, w: aw } = start;
     let bx = target.x;
     let by = target.y;
     let bz = target.z;
     let bw = target.w;
 
-    let cosHalfTheta = this.dot(target);
+    let cosHalfTheta = start.dot(target);
     if (cosHalfTheta < 0) {
       bx = -bx;
       by = -by;

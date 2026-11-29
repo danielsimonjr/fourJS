@@ -788,3 +788,58 @@ describe("Quaternion dot / invert / equalsApprox", () => {
     expect(constructionCount()).toBe(0);
   });
 });
+
+describe("Quaternion rotation operations", () => {
+  it("preserves multiplication order with aliased inputs", () => {
+    const a = new Quaternion().setFromAxisAngle(AXIS_X, 0.9);
+    const b = new Quaternion().setFromAxisAngle(AXIS_Y, -0.7);
+    const expected = a.clone().multiply(b);
+    expect(b.clone().premultiply(a).equals(expected)).toBe(true);
+    const out = b.clone();
+    expect(out.multiplyQuaternions(a, out)).toBe(out);
+    expect(out.equals(expected)).toBe(true);
+    expect(out.equals(a)).toBe(false);
+    expect(new Quaternion(1, 2, 2, 4).lengthSq()).toBe(25);
+    expect(new Quaternion(1, 2, 2, 4).length()).toBe(5);
+  });
+
+  it("converts an orthonormal basis and maps unit directions, including opposite axes", () => {
+    const expected = new Quaternion().setFromAxisAngle(AXIS_Z, 1.3);
+    const matrix = new Matrix4().compose(
+      new Vector3(2, 3, 4),
+      expected,
+      new Vector3(1, 1, 1),
+      new Vector3(),
+    );
+    const q = new Quaternion();
+    let calls = 0;
+    q.onChanged = () => calls++;
+    expect(q.setFromRotationMatrix(matrix).angleTo(expected)).toBeCloseTo(0, 6);
+    for (const [from, to] of [
+      [AXIS_X, AXIS_Y],
+      [AXIS_X, new Vector3(-1, 0, 0)],
+      [AXIS_Z, new Vector3(0, 0, -1)],
+      [AXIS_Y, AXIS_Y],
+    ]) {
+      expect(q.setFromUnitVectors(from, to)).toBe(q);
+      expect(rotated(q, from).equalsApprox(to)).toBe(true);
+    }
+    expect(calls).toBe(5);
+  });
+
+  it("interpolates between two endpoints with one notification and caps positive angular steps", () => {
+    const start = new Quaternion();
+    const target = new Quaternion().setFromAxisAngle(AXIS_Y, Math.PI);
+    const q = target.clone();
+    let calls = 0;
+    q.onChanged = () => calls++;
+    expect(q.slerpQuaternions(start, q, 0.25)).toBe(q);
+    expect(q.angleTo(start)).toBeCloseTo(Math.PI / 4, 12);
+    q.rotateTowards(target, Math.PI / 8);
+    expect(q.angleTo(start)).toBeCloseTo((3 * Math.PI) / 8, 12);
+    q.rotateTowards(target, Math.PI);
+    expect(q.equalsApprox(target)).toBe(true);
+    q.rotateTowards(target, 0.5);
+    expect(calls).toBe(3);
+  });
+});
