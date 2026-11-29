@@ -192,6 +192,7 @@ describe("matrix, color, Euler and quaternion conversions", () => {
   const qref = new three.Quaternion(0, 0.5, 0, Math.sqrt(0.75));
   const color = new three.Color(0.12, 0.34, 0.56);
   const euler = new three.Euler(-1.2, 3.5, -0.1, "YZX");
+  /** @type {Array<[number, string, unknown[], unknown[]]>} */
   const cases = [
     [2, "applyMatrix3", [m3], [m3ref]],
     [3, "applyMatrix3", [m3], [m3ref]],
