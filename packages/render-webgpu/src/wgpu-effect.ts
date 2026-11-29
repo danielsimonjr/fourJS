@@ -60,7 +60,8 @@ import { FRAGMENT_ENTRY_POINT, VERTEX_ENTRY_POINT } from "./wgpu-unlit.js";
  * (`wgpu-node-program.ts`), so it is dispatched before this family and never
  * becomes a fourth member here.
  */
-export type WgpuEffectKind = "copy" | "grade" | "output-transform" | "tone-map";
+export type WgpuEffectKind =
+  "fxaa" | "copy" | "grade" | "output-transform" | "tone-map";
 
 /** Vertices of the effect's full-screen triangle — the clear draw's idiom. */
 export const EFFECT_PASS_VERTEX_COUNT = 3;
@@ -153,6 +154,35 @@ fn ${VERTEX_ENTRY_POINT}(@builtin(vertex_index) index : u32) -> EffectOutput {
  *   Alpha is a coverage fraction, not a light quantity, and is not encoded.
  */
 export function effectShaderSource(kind: WgpuEffectKind): string {
+  if (kind === "fxaa") {
+    return `${EFFECT_COMMON_WGSL}
+const LUMA = vec3<f32>(0.2126, 0.7152, 0.0722);
+fn sampleColor(uv: vec2<f32>) -> vec3<f32> {
+  return textureSampleLevel(sourceTexture, sourceSampler, uv, 0.0).rgb;
+}
+@fragment
+fn ${FRAGMENT_ENTRY_POINT}(input: EffectOutput) -> @location(0) vec4<f32> {
+  let uv = input.uv;
+  let texel = textureSampleLevel(sourceTexture, sourceSampler, uv, 0.0);
+  let center = texel.rgb;
+  let pixel = vec2<f32>(1.0) / vec2<f32>(textureDimensions(sourceTexture));
+  let nw = dot(sampleColor(uv + pixel * vec2<f32>(-1,-1)), LUMA);
+  let ne = dot(sampleColor(uv + pixel * vec2<f32>(1,-1)), LUMA);
+  let sw = dot(sampleColor(uv + pixel * vec2<f32>(-1,1)), LUMA);
+  let se = dot(sampleColor(uv + pixel * vec2<f32>(1,1)), LUMA);
+  let m = dot(center, LUMA);
+  let low = min(m, min(min(nw, ne), min(sw, se)));
+  let high = max(m, max(max(nw, ne), max(sw, se)));
+  if (high - low < max(0.0312, high * 0.125)) { return vec4<f32>(center, texel.a); }
+  var dir = vec2<f32>(sw + se - nw - ne, nw + sw - ne - se);
+  let reduce = max((nw + ne + sw + se) * 0.03125, 0.0078125);
+  dir = clamp(dir / (min(abs(dir.x), abs(dir.y)) + reduce), vec2<f32>(-8.0), vec2<f32>(8.0)) * pixel;
+  let a = 0.5 * (sampleColor(uv - dir / 6.0) + sampleColor(uv + dir / 6.0));
+  let b = 0.5 * a + 0.25 * (sampleColor(uv - dir * 0.5) + sampleColor(uv + dir * 0.5));
+  let luma = dot(b, LUMA);
+  return vec4<f32>(select(b, a, luma < low || luma > high), texel.a);
+}`;
+  }
   if (kind === "copy") {
     return `${EFFECT_COMMON_WGSL}
 

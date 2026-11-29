@@ -3778,6 +3778,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     // effect is a compile error, and a value that arrived from JSON or from
     // JavaScript must not become a different picture than the one asked for.
     if (
+      effect.kind !== "fxaa" &&
       effect.kind !== "copy" &&
       effect.kind !== "grade" &&
       effect.kind !== "output-transform"
@@ -3825,7 +3826,9 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
       gl.bindTexture(GL.TEXTURE_2D, sourceRecord.texture);
       textureBound = true;
 
-      if (effect.kind === "grade") {
+      if (effect.kind === "fxaa") {
+        effectProgram.setFxaa();
+      } else if (effect.kind === "grade") {
         effectProgram.setGrade(
           effect.exposure ?? COLOR_GRADE_DEFAULTS.exposure,
           effect.contrast ?? COLOR_GRADE_DEFAULTS.contrast,

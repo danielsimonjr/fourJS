@@ -132,6 +132,7 @@ precision highp float;
 
 uniform sampler2D source;
 uniform bool useGrade;
+uniform bool useFxaa;
 uniform vec3 grade;
 uniform bool useEncode;
 uniform vec3 tone;
@@ -142,8 +143,30 @@ out vec4 fragColor;
 
 const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
 
+vec3 sampleColor(vec2 uv) { return textureLod(source, uv, 0.0).rgb; }
+
+vec3 fxaa(vec2 uv, vec3 center) {
+  vec2 pixel = 1.0 / vec2(textureSize(source, 0));
+  float nw = dot(sampleColor(uv + pixel * vec2(-1,-1)), LUMA);
+  float ne = dot(sampleColor(uv + pixel * vec2(1,-1)), LUMA);
+  float sw = dot(sampleColor(uv + pixel * vec2(-1,1)), LUMA);
+  float se = dot(sampleColor(uv + pixel * vec2(1,1)), LUMA);
+  float m = dot(center, LUMA);
+  float low = min(m, min(min(nw, ne), min(sw, se)));
+  float high = max(m, max(max(nw, ne), max(sw, se)));
+  if (high - low < max(0.0312, high * 0.125)) return center;
+  vec2 dir = vec2(sw + se - nw - ne, nw + sw - ne - se);
+  float reduce = max((nw + ne + sw + se) * 0.03125, 0.0078125);
+  dir = clamp(dir / (min(abs(dir.x), abs(dir.y)) + reduce), -8.0, 8.0) * pixel;
+  vec3 a = 0.5 * (sampleColor(uv - dir / 6.0) + sampleColor(uv + dir / 6.0));
+  vec3 b = 0.5 * a + 0.25 * (sampleColor(uv - dir * 0.5) + sampleColor(uv + dir * 0.5));
+  float luma = dot(b, LUMA);
+  return (luma < low || luma > high) ? a : b;
+}
+
 void main() {
   vec4 texel = texture(source, vUv);
+  if (useFxaa) texel.rgb = fxaa(vUv, texel.rgb);
   if (useGrade) {
     vec3 color = texel.rgb * grade.x;
     color = (color - 0.5) * grade.y + 0.5;
@@ -202,6 +225,8 @@ export class EffectProgram implements Disposable {
    * and therefore a new mirror.
    */
   #useGrade = false;
+  #useFxaa = false;
+  #fxaaLocation: GlUniformLocation | null = null;
 
   readonly #grade = new Float32Array(3);
 
@@ -302,6 +327,7 @@ export class EffectProgram implements Disposable {
    * runs its no-arithmetic path.
    */
   setCopy(): void {
+    this.#setFxaaSwitch(false);
     this.#setGradeSwitch(false);
     this.#setEncodeSwitch(false);
   }
@@ -315,6 +341,7 @@ export class EffectProgram implements Disposable {
    * in the lifetime of the program.
    */
   setOutputTransform(effect?: OutputTransformEffect): void {
+    this.#setFxaaSwitch(false);
     const toneMapping = effect?.toneMapping;
     const exposure = effect?.exposure ?? 1;
     const op = toneMapping === "reinhard" ? 1 : toneMapping === "aces" ? 2 : 0;
@@ -338,6 +365,25 @@ export class EffectProgram implements Disposable {
     }
     this.#setGradeSwitch(false);
     this.#setEncodeSwitch(true);
+  }
+
+  /** Selects directional filtering and turns off grading and encoding. */
+  setFxaa(): void {
+    this.#setGradeSwitch(false);
+    this.#setEncodeSwitch(false);
+    this.#setFxaaSwitch(true);
+  }
+
+  #setFxaaSwitch(enabled: boolean): void {
+    if (this.#useFxaa === enabled) return;
+    this.#fxaaLocation ??= requireUniform(
+      this.#gl,
+      this.#program,
+      "useFxaa",
+      "effect",
+    );
+    this.#gl.uniform1i(this.#fxaaLocation, enabled ? 1 : 0);
+    this.#useFxaa = enabled;
   }
 
   /** Moves the grade switch if it is not already where it is wanted. */
@@ -367,6 +413,7 @@ export class EffectProgram implements Disposable {
    * with the same numbers every frame therefore uploads them once.
    */
   setGrade(exposure: number, contrast: number, saturation: number): void {
+    this.#setFxaaSwitch(false);
     this.#setGradeSwitch(true);
     this.#setEncodeSwitch(false);
     const mirror = this.#grade;
