@@ -283,3 +283,26 @@ it("validates punctual color, energy, range, and spot cone limits", () => {
     });
   }
 });
+
+it("preserves a mesh, light and camera attached to one glTF node", () => {
+  const geometry = new BufferGeometry({
+    positions: new Float32Array([0, 0, 0]),
+    mode: "points",
+  });
+  const bytes = exportMeshHierarchyGlb(
+    [
+      {
+        geometry,
+        light: { type: "point", color: [1, 1, 1], intensity: 2 },
+        camera: { type: "perspective", perspective: { yfov: 1, znear: 0.1 } },
+      },
+    ],
+    [0],
+  );
+  expect(json(bytes)).toMatchObject({
+    nodes: [
+      { mesh: 0, camera: 0, extensions: { KHR_lights_punctual: { light: 0 } } },
+    ],
+  });
+  geometry.dispose();
+});
