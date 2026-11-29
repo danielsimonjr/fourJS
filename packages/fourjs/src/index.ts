@@ -204,3 +204,8 @@ export { startWebXRPresentation } from "./webxr.js";
 
 export { SkeletonGuide } from "./skeleton-guide.js";
 export { instantiateBvh, type BvhInstance } from "./bvh.js";
+
+export {
+  SceneCollisionIndex,
+  type SceneTriangleSource,
+} from "./scene-collision.js";
