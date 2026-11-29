@@ -30,6 +30,7 @@ import {
   LIGHT_PUNCTUAL_COLOR_OFFSET,
   LIGHT_PUNCTUAL_POSITION_OFFSET,
   STANDARD_UNIFORM_BYTES,
+  STANDARD_UV_UNIFORM_BYTES,
   litShaderSource,
   standardShaderSource,
 } from "@fourjs/render-webgpu";
@@ -223,7 +224,7 @@ const PAGE_PRELUDE = `
  * broken variant whichever axis broke it.
  */
 const VARIANTS_SCRIPT = `async (options) => {
-  const { size, variants, lightBytes, standardBytes, drawBytes } = options;
+  const { size, variants, lightBytes, standardBytes, standardUvBytes, drawBytes } = options;
   if (navigator.gpu === undefined) return { adapter: false, variants: [] };
   const adapter = await navigator.gpu.requestAdapter();
   if (adapter === null) return { adapter: false, variants: [] };
@@ -272,7 +273,7 @@ const VARIANTS_SCRIPT = `async (options) => {
   const results = [];
   for (const variant of variants) {
     const transformed = variant.offset !== undefined;
-    const blockBytes = transformed ? 512 : variant.standard ? standardBytes : drawBytes;
+    const blockBytes = transformed ? standardUvBytes : variant.standard ? standardBytes : drawBytes;
     const words = new Float32Array(blockBytes / 4);
     words.set(drawBlock(variant.standard));
     if (transformed) words[66] = variant.offset;
@@ -547,6 +548,7 @@ test.describe("WebGPU shaded pipelines, on a real adapter", () => {
       variants: variantCases(),
       lightBytes: LIGHT_BINDING_BYTES,
       standardBytes: STANDARD_UNIFORM_BYTES,
+      standardUvBytes: STANDARD_UV_UNIFORM_BYTES,
       drawBytes: DRAW_UNIFORM_BYTES,
     });
     test.skip(
