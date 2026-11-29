@@ -352,10 +352,13 @@ export interface GltfMaterialRecord {
   readonly ior?: number;
   /** Weight and linear tint from KHR_materials_specular. */
   readonly specularIntensity?: number;
-  /** Thin-film interference strength in [0, 1]. Zero disables the film. */
+  /** Directional microfacet stretch from KHR_materials_anisotropy. */
   readonly anisotropy?: number;
+  /** Authored counterclockwise rotation in the glTF tangent frame, in radians. */
   readonly anisotropyRotation?: number;
+  /** Linear RG tangent direction and blue strength texture index. */
   readonly anisotropyTexture?: number | null;
+  /** Thin-film interference strength in [0, 1]. Zero disables the film. */
   readonly iridescence?: number;
   /** Refractive index of the thin film, at least one. */
   readonly iridescenceIOR?: number;
