@@ -1,0 +1,128 @@
+import { expect, it, vi } from "vitest";
+import {
+  AudioBufferPlayer,
+  AudioFrequencyAnalyser,
+} from "../src/scene-audio.js";
+
+function fixture() {
+  const voices: ReturnType<typeof voice>[] = [];
+  function voice() {
+    let ended: (() => void) | undefined;
+    return {
+      buffer: null as { duration: number } | null,
+      playbackRate: { value: 1 },
+      loop: false,
+      loopStart: 0,
+      loopEnd: 0,
+      connect: vi.fn(),
+      disconnect: vi.fn(),
+      start: vi.fn(),
+      stop: vi.fn(),
+      addEventListener: (_type: "ended", fn: () => void) => {
+        ended = fn;
+      },
+      removeEventListener: () => {
+        ended = undefined;
+      },
+      get ended() {
+        return ended;
+      },
+    };
+  }
+  const ctx = {
+    currentTime: 0,
+    createBufferSource() {
+      const v = voice();
+      voices.push(v);
+      return v;
+    },
+  };
+  const output = {},
+    player = new AudioBufferPlayer(ctx, { duration: 10 }, output);
+  return { ctx, voices, player, output };
+}
+it("tracks piecewise playback, wraps loop intervals and releases one-shot sources", () => {
+  const { player, ctx, voices, output } = fixture();
+  player.play(1);
+  const first = voices[0];
+  const oldEnded = first.ended!;
+  expect(first.connect).toHaveBeenCalledWith(output);
+  expect(first.start).toHaveBeenCalledWith(0, 1);
+  player.play(5);
+  expect(voices).toHaveLength(1);
+  ctx.currentTime = 2;
+  player.playbackRate = 2;
+  expect(player.playbackRate).toBe(2);
+  ctx.currentTime = 3;
+  expect(player.position).toBe(5);
+  player.pause();
+  expect(first.stop).toHaveBeenCalledOnce();
+  expect(first.disconnect).toHaveBeenCalledOnce();
+  ctx.currentTime = 7;
+  expect(player.position).toBe(5);
+  player.setLoop(true, 2, 4);
+  player.play();
+  expect(voices[1].start).toHaveBeenCalledWith(0, 3);
+  oldEnded();
+  expect(player.playing).toBe(true);
+  ctx.currentTime = 9;
+  expect(player.position).toBe(3);
+  player.setLoop(false);
+  expect(voices[2].loop).toBe(false);
+  expect(voices[2].start).toHaveBeenCalledWith(0, 3);
+  ctx.currentTime = 20;
+  expect(player.position).toBe(10);
+  voices[2].ended!();
+  expect(player.playing).toBe(false);
+  expect(player.position).toBe(0);
+  player.play();
+  player.stop();
+  player.stop();
+  expect(player.position).toBe(0);
+});
+it("rejects invalid settings and releases a source that fails to start", () => {
+  const { ctx, player } = fixture();
+  expect(() => new AudioBufferPlayer(ctx, { duration: NaN }, {})).toThrow();
+  for (const x of [0, NaN, -1, Infinity])
+    expect(() => {
+      player.playbackRate = x;
+    }).toThrow();
+  for (const x of [-1, 11, NaN]) expect(() => player.play(x)).toThrow();
+  for (const [start, end] of [
+    [-1, 4],
+    [3, 3],
+    [4, 2],
+    [2, 12],
+    [NaN, 1],
+    [1, NaN],
+  ])
+    expect(() => player.setLoop(true, start, end)).toThrow();
+  const voice = ctx.createBufferSource();
+  voice.start.mockImplementation(() => {
+    throw Error("unavailable");
+  });
+  ctx.createBufferSource = () => voice;
+  expect(() => player.play()).toThrow("unavailable");
+  expect(voice.disconnect).toHaveBeenCalledOnce();
+  expect(player.playing).toBe(false);
+});
+it("reuses the frequency spectrum and follows external FFT-size changes", () => {
+  const node = {
+    fftSize: 128,
+    get frequencyBinCount() {
+      return this.fftSize / 2;
+    },
+    getByteFrequencyData(x: Uint8Array) {
+      x.fill(40);
+      x[0] = 8;
+    },
+  };
+  for (const size of [16, 63, 65536, NaN])
+    expect(() => new AudioFrequencyAnalyser(node, size)).toThrow();
+  const analyser = new AudioFrequencyAnalyser(node, 32);
+  const bins = analyser.getFrequencyData();
+  expect(analyser.getFrequencyData()).toBe(bins);
+  expect(analyser.getAverageFrequency()).toBe(38);
+  node.fftSize = 64;
+  expect(analyser.getFrequencyData()).toHaveLength(32);
+});

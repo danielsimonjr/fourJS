@@ -45,7 +45,7 @@ and can resume it on a user gesture.
 
 ```ts
 import { Application } from "fourJS";
-import { SpatialAudioPlugin } from "fourJS/scene/audio";
+import { AudioBufferPlayer, SpatialAudioPlugin } from "fourJS/scene/audio";
 
 const audio = new AudioContext();
 const spatial = new SpatialAudioPlugin(camera, audio.listener);
@@ -55,11 +55,20 @@ panner.connect(audio.destination);
 const app = new Application({ plugins: [spatial] });
 await app.initialize();
 
-const voice = audio.createBufferSource();
-voice.buffer = decodedAudioBuffer;
-voice.connect(panner);
-voice.start();
+const player = new AudioBufferPlayer(audio, decodedAudioBuffer, panner);
+player.play();
 ```
+
+`pause()` preserves the playhead for the next `play()`. Its `position` reports
+buffer seconds and follows `playbackRate` changes. `setLoop(true, start, end)`
+plays the intro and repeats the specified interval. An explicit offset passed
+to `play(offset)` starts a stopped or paused player at that position. `stop()`
+disconnects the player's source and returns the playhead to zero.
+
+Route the player through an `AnalyserNode` and pass that node to
+`new AudioFrequencyAnalyser(node, fftSize)` to inspect its FFT magnitudes.
+`getFrequencyData()` fills a reusable byte array, and `getAverageFrequency()`
+returns the mean magnitude across its bins.
 
 Pass `{ animations: [{ clip, nodes: instance.nodes }] }` to `exportMeshSceneGlb` for imported transform clips. For a clip authored against one node, pass `{ clip, target: node }`. Position, rotation and scale support step, linear and authored Hermite keys. Scalar morph tracks targeting the same mesh share a glTF weights channel. Step and linear tracks may have different key times. Hermite tracks use aligned keys and explicit tangents. Event markers and pivot animations require separate representations.
 

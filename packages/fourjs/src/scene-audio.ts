@@ -129,3 +129,10 @@ export class SpatialAudioPlugin implements FourPlugin {
     panner.orientationZ.value = length ? -m[10] / length : -1;
   }
 }
+
+export {
+  AudioBufferPlayer,
+  AudioFrequencyAnalyser,
+  type AudioSpectrumNode,
+  type BufferPlaybackContext,
+} from "./buffer-audio.js";
