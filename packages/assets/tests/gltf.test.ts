@@ -923,14 +923,14 @@ describe("buffer views and accessors (§96 bounds checking)", () => {
     );
   });
 
-  it("refuses a sparse accessor by name", async () => {
+  it("refuses a sparse accessor without a patch count", async () => {
     await expectRefusal(
       load(
         corrupt(triangleDocument(), (c) => {
           (c["accessors"] as Record<string, unknown>[])[0]["sparse"] = {};
         }),
       ),
-      /sparse accessors are refused/,
+      /sparse.count/,
     );
   });
 
@@ -2562,6 +2562,299 @@ describe("skins", () => {
       ),
       /indexes joint 1/,
     );
+  });
+});
+
+describe("sparse accessor overlays", () => {
+  /** Adds packed patch data to a fixture and returns the three sparse records for validation tests. */
+  function patch(
+    doc: Record<string, unknown>,
+    index: number,
+    indices: Uint8Array | Uint16Array | Uint32Array,
+    values: ArrayBufferView,
+    zeroBase = false,
+  ) {
+    const accessors = doc["accessors"] as Record<string, unknown>[];
+    const views = doc["bufferViews"] as Record<string, unknown>[];
+    const buffers = doc["buffers"] as Record<string, unknown>[];
+    const { bytes, offsets } = pack(indices, values);
+    const buffer = buffers.length;
+    buffers.push({ byteLength: bytes.byteLength, uri: dataUri(bytes) });
+    const first = views.length;
+    views.push(
+      { buffer, byteLength: indices.byteLength },
+      { buffer, byteLength: values.byteLength, byteOffset: offsets[1] },
+    );
+    const indexRecord = {
+      bufferView: first,
+      componentType:
+        indices instanceof Uint8Array
+          ? 5121
+          : indices instanceof Uint16Array
+            ? 5123
+            : 5125,
+    } as Record<string, unknown>;
+    const valueRecord = { bufferView: first + 1 } as Record<string, unknown>;
+    const sparse: Record<string, unknown> = {
+      count: indices.length,
+      indices: indexRecord,
+      values: valueRecord,
+    };
+    if (zeroBase) delete accessors[index]["bufferView"];
+    accessors[index]["sparse"] = sparse;
+    return {
+      sparse,
+      indexRecord,
+      valueRecord,
+      views,
+      accessor: accessors[index],
+    };
+  }
+
+  it("reads zero-based positions, normalized colors and triangle indices across the three sparse index widths", async () => {
+    const doc = triangleDocument();
+    patch(
+      doc,
+      0,
+      new Uint8Array([1, 2]),
+      new Float32Array([2, 0, 0, 0, 3, 0]),
+      true,
+    );
+    patch(doc, 1, new Uint32Array([1, 2]), new Uint16Array([2, 1]), true);
+    (doc["accessors"] as unknown[]).push({
+      type: "VEC4",
+      componentType: 5121,
+      normalized: true,
+      count: 3,
+    });
+    patch(
+      doc,
+      2,
+      new Uint16Array([1]),
+      new Uint8Array([255, 128, 64, 255]),
+      true,
+    );
+    const prim = (
+      doc["meshes"] as {
+        primitives: { attributes: Record<string, number> }[];
+      }[]
+    )[0].primitives[0];
+    prim.attributes["COLOR_0"] = 2;
+    const result = (await load(doc)).meshes[0].primitives[0];
+    expect([...result.positions]).toEqual([0, 0, 0, 2, 0, 0, 0, 3, 0]);
+    expect([...result.indices!]).toEqual([0, 2, 1]);
+    expect(result.colors![4]).toBe(1);
+    expect(result.colors![5]).toBeCloseTo(128 / 255, 6);
+    expect(result.colors![8]).toBe(0);
+  });
+
+  it("reads a strided dense base and sparse byte offsets, keeping the original views accessible", async () => {
+    const doc = triangleDocument();
+    const rows = new Float32Array([99, 1, 2, 3, 99, 4, 5, 6, 99, 7, 8, 9]);
+    const { bytes, offsets } = pack(rows, TRI_INDICES);
+    doc["buffers"] = [{ byteLength: bytes.length, uri: dataUri(bytes) }];
+    doc["bufferViews"] = [
+      { buffer: 0, byteLength: rows.byteLength, byteStride: 16 },
+      { buffer: 0, byteLength: 6, byteOffset: offsets[1] },
+    ];
+    (doc["accessors"] as Record<string, unknown>[])[0]["byteOffset"] = 4;
+    const { indexRecord, valueRecord, sparse } = patch(
+      doc,
+      0,
+      new Uint16Array([99, 1]),
+      new Float32Array([99, 99, 99, 10, 11, 12]),
+    );
+    indexRecord["byteOffset"] = 2;
+    valueRecord["byteOffset"] = 12;
+    sparse["count"] = 1;
+    const result = (await load(doc)).meshes[0].primitives[0];
+    expect([...result.positions]).toEqual([1, 2, 3, 10, 11, 12, 7, 8, 9]);
+  });
+
+  it("applies sparse joint, inverse bind, animation and morph values along the ordinary read paths", async () => {
+    const doc = skinnedDocument();
+    patch(doc, 1, new Uint8Array([0]), new Uint16Array([1, 0, 0, 0]));
+    const matrix = new Float32Array(16);
+    matrix[0] = matrix[5] = matrix[10] = matrix[15] = 1;
+    matrix[12] = 4;
+    patch(doc, 4, new Uint8Array([1]), matrix);
+    patch(doc, 5, new Uint8Array([1]), new Float32Array([2]));
+    patch(doc, 6, new Uint8Array([1]), new Float32Array([0, 0, 0, 1]));
+    const target = (doc["accessors"] as unknown[]).length;
+    (doc["accessors"] as unknown[]).push({
+      componentType: 5126,
+      type: "VEC3",
+      count: 4,
+    });
+    patch(doc, target, new Uint8Array([1]), new Float32Array([0, 2, 0]), true);
+    (
+      doc["meshes"] as { primitives: Record<string, unknown>[] }[]
+    )[0].primitives[0]["targets"] = [{ POSITION: target }];
+    const asset = await load(doc);
+    expect(asset.meshes[0].primitives[0].joints![0]).toBe(1);
+    expect(asset.skins[0].inverseBindMatrices![28]).toBe(4);
+    expect([...asset.animations[0].channels[0].times]).toEqual([0, 2]);
+    expect([...asset.animations[0].channels[0].values.slice(-4)]).toEqual([
+      0, 0, 0, 1,
+    ]);
+    expect(asset.meshes[0].primitives[0].positions1![4]).toBe(2);
+  });
+
+  it("bounds the aggregate expanded output, including repeated reads of one sparse accessor", async () => {
+    const doc = triangleDocument();
+    patch(doc, 0, new Uint8Array([1]), new Float32Array([1, 2, 3]), true);
+    const primitives = (doc["meshes"] as { primitives: unknown[] }[])[0]
+      .primitives;
+    primitives.push(primitives[0]);
+    await expectRefusal(
+      load(doc, { maximumBytes: Infinity, maximumSparseBytes: 71 }),
+      /maximumSparseBytes/,
+    );
+    expect(
+      (await load(doc, { maximumSparseBytes: 72 })).meshes[0].primitives,
+    ).toHaveLength(2);
+    expect(() => createGltfLoader({ maximumSparseBytes: Infinity })).toThrow(
+      "maximumSparseBytes",
+    );
+    expect(() => createGltfLoader({ maximumSparseBytes: 0 })).toThrow(
+      "maximumSparseBytes",
+    );
+  });
+
+  it("reads sparse cubic key values and leaves implicit tangents at zero", async () => {
+    const doc = skinnedDocument();
+    (doc["accessors"] as Record<string, unknown>[])[6]["count"] = 6;
+    patch(
+      doc,
+      6,
+      new Uint8Array([1, 4]),
+      new Float32Array([0, 0, 0, 1, 0, 0, 1, 0]),
+      true,
+    );
+    (
+      doc["animations"] as { samplers: Record<string, unknown>[] }[]
+    )[0].samplers[0]["interpolation"] = "CUBICSPLINE";
+    const channel = (await load(doc)).animations[0].channels[0];
+    expect(channel.interpolation).toBe("hermite");
+    expect([...channel.values]).toEqual([
+      0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0,
+    ]);
+  });
+
+  it("includes normalized RGB-to-RGBA expansion in the aggregate bound", async () => {
+    const doc = triangleDocument();
+    (doc["accessors"] as unknown[]).push({
+      type: "VEC3",
+      componentType: 5121,
+      count: 3,
+      normalized: true,
+    });
+    patch(doc, 2, new Uint8Array([0]), new Uint8Array([255, 0, 0]), true);
+    (
+      doc["meshes"] as {
+        primitives: { attributes: Record<string, number> }[];
+      }[]
+    )[0].primitives[0].attributes["COLOR_0"] = 2;
+    await expectRefusal(
+      load(doc, { maximumSparseBytes: 83 }),
+      /maximumSparseBytes/,
+    );
+    const asset = await load(doc, { maximumSparseBytes: 84 });
+    expect([...asset.meshes[0].primitives[0].colors!]).toEqual([
+      1, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1,
+    ]);
+  });
+
+  it("uses a sparse Draco fallback only when the decoded attribute is unavailable", async () => {
+    const doc = triangleDocument();
+    patch(doc, 0, new Uint8Array([1]), new Float32Array([2, 3, 4]), true);
+    const primitive = (
+      doc["meshes"] as { primitives: Record<string, unknown>[] }[]
+    )[0].primitives[0];
+    primitive["extensions"] = {
+      KHR_draco_mesh_compression: {
+        attributes: { POSITION: 0 },
+        bufferView: 0,
+      },
+    };
+    const plain = await load(doc);
+    expect([...plain.meshes[0].primitives[0].positions.slice(3, 6)]).toEqual([
+      2, 3, 4,
+    ]);
+    const compressed = await load(doc, {
+      maximumSparseBytes: 1,
+      dracoDecoder: () => ({ vertexCount: 3, positions: TRI_POSITIONS }),
+    });
+    expect(compressed.meshes[0].primitives[0].positions).toEqual(TRI_POSITIONS);
+  });
+
+  it("rejects unsorted, duplicate or out-of-range sparse destinations", async () => {
+    for (const values of [
+      [2, 1],
+      [1, 1],
+      [3, 4],
+    ]) {
+      const doc = triangleDocument();
+      patch(doc, 0, new Uint8Array(values), new Float32Array(6));
+      await expectRefusal(load(doc), /increase strictly/);
+    }
+  });
+
+  it("validates sparse view ranges, alignment, count, index type and absent base offsets", async () => {
+    const edits: ((data: ReturnType<typeof patch>) => void)[] = [
+      (x) => {
+        x.sparse["count"] = 0;
+      },
+      (x) => {
+        x.sparse["count"] = 4;
+      },
+      (x) => {
+        x.indexRecord["componentType"] = 5126;
+      },
+      (x) => {
+        x.indexRecord["byteOffset"] = 1;
+      },
+      (x) => {
+        x.indexRecord["byteOffset"] = 2;
+      },
+      (x) => {
+        x.valueRecord["byteOffset"] = 4;
+      },
+      (x) => {
+        x.valueRecord["byteOffset"] = -1;
+      },
+      (x) => {
+        x.views[2]["target"] = 34962;
+      },
+      (x) => {
+        x.views[3]["byteStride"] = 12;
+      },
+      (x) => {
+        x.accessor["byteOffset"] = 0;
+      },
+      (x) => {
+        x.accessor["bufferView"] = 0;
+        x.accessor["byteOffset"] = 1;
+      },
+      (x) => {
+        x.valueRecord["bufferView"] = 4;
+      },
+    ];
+    for (const edit of edits) {
+      const doc = triangleDocument();
+      edit(patch(doc, 0, new Uint16Array([1]), new Float32Array(3), true));
+      await expectRefusal(load(doc), /sparse|out of range/);
+    }
+    const bad = triangleDocument();
+    patch(bad, 0, new Uint16Array([1]), new Float32Array([0, NaN, 0]), true);
+    await expectRefusal(load(bad), /non-finite float/);
+  });
+
+  it("keeps the file's own bufferView index space when resolving independent accessors", async () => {
+    const doc = triangleDocument();
+    patch(doc, 0, new Uint8Array([1]), new Float32Array(3), true);
+    (doc["accessors"] as Record<string, unknown>[])[1]["bufferView"] = 4;
+    await expectRefusal(load(doc), /bufferView: index 4 is out of range/);
   });
 });
 
