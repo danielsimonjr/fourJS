@@ -31,12 +31,6 @@ export interface WebXRTransform {
 
 /** The subset of XRFrame consumed by the stereo rendering loop. */
 export interface WebXRFrame {
-  getHitTestResults?(source: WebXRHitSource): readonly WebXRHitResult[];
-  getHitTestResultsForTransientInput?(source: WebXRHitSource): readonly {
-    readonly inputSource: WebXRInputSource;
-    readonly results: readonly WebXRHitResult[];
-  }[];
-
   getPose?(
     space: object,
     referenceSpace: object,
@@ -44,6 +38,11 @@ export interface WebXRFrame {
   getViewerPose(
     referenceSpace: object,
   ): { readonly views: readonly WebXRView[] } | null | undefined;
+  getHitTestResults?(source: WebXRHitSource): readonly WebXRHitResult[];
+  getHitTestResultsForTransientInput?(source: WebXRHitSource): readonly {
+    readonly inputSource: WebXRInputSource;
+    readonly results: readonly WebXRHitResult[];
+  }[];
 }
 
 /** The compositor's conventional WebGL base layer. */
