@@ -19,6 +19,7 @@ export { Cylindrical } from "./cylindrical.js";
 export { Frustum } from "./frustum.js";
 export type { ComponentArray } from "./math-utils.js";
 export { MathUtils } from "./math-utils.js";
+export { Capsule } from "./capsule.js";
 export { Line3 } from "./line3.js";
 export { Matrix3 } from "./matrix3.js";
 export { Plane } from "./plane.js";
