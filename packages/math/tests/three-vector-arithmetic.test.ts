@@ -18,7 +18,7 @@ describe("Three.js r187 vector arithmetic", () => {
         expect(actual.multiplyScalar(-2).divideScalar(divisor)).toBe(actual);
         reference.multiplyScalar(-2).divideScalar(divisor);
         for (const component of reference.toArray().keys()) {
-          const key = (["x", "y", "z", "w"] as const)[component]!;
+          const key = (["x", "y", "z", "w"] as const)[component];
           expect(Reflect.get(actual, key)).toBe(Reflect.get(reference, key));
         }
         expect(notifications).toBe(2);
