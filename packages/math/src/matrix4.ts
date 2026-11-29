@@ -369,7 +369,7 @@ export class Matrix4 {
     return this;
   }
 
-  /** Builds a perspective projection from the four edges of the near plane. */
+  /** Builds an off-center perspective projection. A positive infinite far plane keeps arbitrarily distant geometry visible. */
   makePerspective(
     left: number,
     right: number,
@@ -383,16 +383,18 @@ export class Matrix4 {
     const width = right - left,
       height = top - bottom,
       depth = far - near;
+    const nearRatio = near / depth;
+    const farRatio = far === Infinity ? 1 : far / depth;
     let zScale: number, zOffset: number;
     if (reversedDepth) {
-      zScale = near / depth;
-      zOffset = (far * near) / depth;
+      zScale = nearRatio;
+      zOffset = near * farRatio;
     } else if (projectionDepthRange(coordinateSystem) === "zero-to-one") {
-      zScale = -far / depth;
-      zOffset = (-far * near) / depth;
+      zScale = -farRatio;
+      zOffset = -near * farRatio;
     } else {
-      zScale = -(near + far) / depth;
-      zOffset = (-2 * far * near) / depth;
+      zScale = -(farRatio + nearRatio);
+      zOffset = -2 * near * farRatio;
     }
     return this.set(
       (2 * near) / width,

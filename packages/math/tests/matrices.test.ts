@@ -1280,6 +1280,34 @@ describe("camera matrix interoperability", () => {
     expect(m.elements[10]).toBeGreaterThan(0);
   });
 
+  it("maps infinite-far perspective depth without non-finite elements", () => {
+    for (const [system, reversed, nearZ, limitZ] of [
+      [2000, false, -1, 1],
+      [2001, false, 0, 1],
+      [2001, true, 1, 0],
+    ] as const) {
+      const projection = new Matrix4().makePerspective(
+        -2,
+        3,
+        4,
+        -1,
+        2,
+        Infinity,
+        system,
+        reversed,
+      );
+      expect(projection.elements.every(Number.isFinite)).toBe(true);
+      expect(
+        new Vector3(3, 4, -2)
+          .applyProjection(projection)
+          .equalsApprox(new Vector3(1, 1, nearZ)),
+      ).toBe(true);
+      expect(
+        new Vector3(0, 0, -1e18).applyProjection(projection).z,
+      ).toBeCloseTo(limitZ, 14);
+    }
+  });
+
   it("maps off-center frustum edges and near/far depth under both GPU conventions", () => {
     for (const method of ["makeOrthographic", "makePerspective"] as const) {
       for (const [system, reversed, nearZ, farZ] of [
