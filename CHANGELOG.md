@@ -18,6 +18,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 - Added one-pixel point lists to native WebGL 2 and WebGPU meshes, batching, and ID picking. The glTF loader preserves POINTS primitives and their index order.
 
+### 2026-11-29 — coordinate guides
+
+- Added colored axes, Cartesian grids and polar grids as native line geometry.
+
 ### 2026-11-29 — vector operations and spatial queries
 
 - Added vector component access, interpolation, clamping, rounding, spherical and cylindrical conversions, matrix transforms, and array and buffer attribute transfers.
@@ -30,6 +34,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 ### 2026-11-29 — vector arithmetic
 
 - Added Three.js scalar multiplication and division names to Vector2, Vector3 and Vector4. Vector2 and Vector3 also expose scaled addition and squared distance under their Three.js names.
+
+### 2026-11-29 — TGA textures
+
+- Load raw and run-length encoded TGA textures through the native asset manager. Color maps, grayscale alpha and all four image origins are supported.
 
 ### 2026-11-29 — XYZ point cloud loading
 
