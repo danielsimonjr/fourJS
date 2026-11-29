@@ -213,6 +213,15 @@ export {
   type ThreeMfReference,
   type ThreeMfTexture,
 } from "./three-mf.js";
+export {
+  createAmfLoader,
+  type AmfAsset,
+  type AmfColor,
+  type AmfLoaderOptions,
+  type AmfMaterial,
+  type AmfObject,
+  type AmfVolume,
+} from "./amf.js";
 export { createObjLoader } from "./obj.js";
 export type {
   ObjAsset,
