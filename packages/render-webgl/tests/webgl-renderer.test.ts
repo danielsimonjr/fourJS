@@ -1006,6 +1006,8 @@ class TestStandardMaterial {
   specularColor?: [number, number, number];
   specularIntensityMap?: ItemTexture | null;
   specularColorMap?: ItemTexture | null;
+  transparent?: boolean;
+  unlit?: boolean;
   vertexColors?: boolean;
   alphaCutoff?: number | null;
   opacity?: number;
@@ -8465,6 +8467,27 @@ function standardUniforms(gl: FakeGl): Map<string, object> {
   throw new Error("the standard program never resolved its uniforms");
 }
 
+it("uploads unlit opaque, blended and restored lighting modes on consecutive standard draws", async () => {
+  registerStandardPipeline();
+  const { renderer, gl, camera } = await initialized();
+  const m = new TestStandardMaterial();
+  const root = createRoot();
+  root.add(standardRenderable(undefined, m));
+  m.unlit = true;
+  renderer.render(root, [createView(camera)]);
+  m.transparent = true;
+  renderer.render(root, [createView(camera)]);
+  m.unlit = false;
+  renderer.render(root, [createView(camera)]);
+  const loc = standardUniforms(gl).get("unlitMode");
+  expect(
+    gl
+      .callsOf("uniform1i")
+      .filter((call) => call.args[0] === loc)
+      .map((call) => call.args[1]),
+  ).toEqual([1, 2, 0]);
+});
+
 function standardRenderable(
   geometry: TestGeometry = litTriangleGeometry(),
   material: TestStandardMaterial = new TestStandardMaterial(),
@@ -8556,6 +8579,7 @@ describe("StandardProgram — compilation and linking (§59, §61, §89)", () =>
       "shadowPunctualRange",
       "shadowSpotMatrix",
       "alphaCutoff",
+      "unlitMode",
       "alphaMaskEnabled",
       "useVertexColors",
       "clearcoatFactors",

@@ -48,6 +48,7 @@ export interface StandardPipeline {
     opacity?: number,
     alphaCutoff?: number | null,
     vertexColors?: boolean,
+    unlitMode?: number,
   ): void;
   /** Uploads metalness, roughness and the emissive term. */
   setSurface(

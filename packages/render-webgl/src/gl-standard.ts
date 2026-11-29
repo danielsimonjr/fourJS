@@ -229,6 +229,7 @@ uniform float normalScaleOffset;
 uniform float occlusionStrengthOffset;
 uniform float alphaCutoff;
 uniform bool alphaMaskEnabled;
+uniform int unlitMode;
 uniform bool useVertexColors;
 in vec4 vColor;
 uniform float metalness;
@@ -354,91 +355,96 @@ void main() {
     base *= texture(map, slotUv(vUv, 0));
   }
 
-  float metal = metalness;
-  float rough = roughness;
-  if (useMetalRoughnessMap) {
-    vec4 mr = texture(metalRoughnessMap, slotUv(vUv, 1));
-    metal *= mr.b;
-    rough *= mr.g;
-  }
-
-  vec3 emit = emissive;
-  if (useEmissiveMap) {
-    emit *= texture(emissiveMap, slotUv(vUv, 2)).rgb;
-  }
-
-  vec3 albedo = base.rgb;
-  vec3 diffuseColor = albedo * (1.0 - metal);
-  vec4 specularFactors = vec4(1.0) + specularOffset;
-  if ((specularMaps & 1) != 0) specularFactors.a *= texture(specularIntensityMap, slotUv(vUv, 5)).a;
-  if ((specularMaps & 2) != 0) specularFactors.rgb *= texture(specularColorMap, slotUv(vUv, 6)).rgb;
-  vec3 f0 = mix(min(vec3(1.0), (DIELECTRIC_F0 + dielectricReflectanceOffset) * specularFactors.rgb) * specularFactors.a, albedo, metal);
-  float f90 = mix(specularFactors.a, 1.0, metal);
-  float normalLength = length(vNormal);
-  vec3 n = normalLength > 0.0 ? vNormal / normalLength : vec3(0.0);
-  vec2 coat = clearcoatFactors.xy;
-  if ((specularMaps & 4)!=0) coat.x *= texture(clearcoatMap, slotUv(vUv,7)).r;
-  if ((specularMaps & 8)!=0) coat.y *= texture(clearcoatRoughnessMap, slotUv(vUv,8)).g;
-  vec3 coatNormal = n;
-  vec2 coatUv=slotUv(vUv,9);
-  vec2 coatDx=dFdx(coatUv), coatDy=dFdy(coatUv);
-  if ((specularMaps & 16) != 0 && normalLength > 0.0) {
-    coatNormal = mappedNormal(coatNormal, dpdx, dpdy, coatDx, coatDy, coatUv, clearcoatNormalMap, 1.0 + clearcoatFactors.z);
-  }
-  if (useNormalMap && normalLength > 0.0) {
-    n = mappedNormal(n, dpdx, dpdy, duvdx, duvdy, normalUv, normalMap, 1.0 + normalScaleOffset);
-  }
-  float occlusion = useOcclusionMap
-    ? mix(1.0, texture(occlusionMap, slotUv(vUv, 4)).r, 1.0 + occlusionStrengthOffset) : 1.0;
-  vec3 shaded =
-    (ambientLight + hemisphereAmbient(normalLength, n)) * diffuseColor * occlusion;
-
-  if (normalLength > 0.0) {
-    vec3 v = normalize(cameraPosition - vWorldPosition);
-
-    float coatTransmission = 1.0 - coat.x * (0.04 + 0.96 * pow(1.0-clamp(dot(coatNormal,v),0.0,1.0),5.0));
-    shaded *= coatTransmission;
-    emit *= coatTransmission;
-    float alpha = max(rough, MIN_ROUGHNESS);
-    alpha = alpha * alpha;
-    float alpha2 = alpha * alpha;
-
-    if (environmentIntensity > 0.0) {
-      vec3 indirect = environmentLobe(n,v,diffuseColor,f0,f90,alpha2) * coatTransmission;
-      if (coat.x > 0.0) {
-        float coatAlpha = max(coat.y,MIN_ROUGHNESS);
-        coatAlpha *= coatAlpha;
-        indirect += coat.x * environmentLobe(coatNormal,v,vec3(0),vec3(0.04),1.0,coatAlpha*coatAlpha);
-      }
-      shaded += indirect * occlusion;
-    }
-    vec3 l = -lightDirection;
-    float nDotL = dot(n, l);
-    if (nDotL > 0.0 || (coat.x>0.0 && dot(coatNormal,l)>0.0)) {
-      vec3 direct = layeredLobe(n, v, l, nDotL, diffuseColor, f0, f90, alpha2, coat, coatNormal)
-        * lightColor;
-      if (useShadow) {
-        direct *= shadowFactor(vWorldPosition, n);
-      }
-      shaded += direct;
+  vec4 result = base;
+  if (unlitMode == 0) {
+    float metal = metalness;
+    float rough = roughness;
+    if (useMetalRoughnessMap) {
+      vec4 mr = texture(metalRoughnessMap, slotUv(vUv, 1));
+      metal *= mr.b;
+      rough *= mr.g;
     }
 
-    for (int i = 0; i < punctualCount; i += 1) {
-      vec3 pl;
-      vec3 irradiance = punctualIrradiance(i, vWorldPosition, pl);
-      if (useShadow) {
-        irradiance *= punctualShadowFactor(i, vWorldPosition, n);
+    vec3 emit = emissive;
+    if (useEmissiveMap) {
+      emit *= texture(emissiveMap, slotUv(vUv, 2)).rgb;
+    }
+
+    vec3 albedo = base.rgb;
+    vec3 diffuseColor = albedo * (1.0 - metal);
+    vec4 specularFactors = vec4(1.0) + specularOffset;
+    if ((specularMaps & 1) != 0) specularFactors.a *= texture(specularIntensityMap, slotUv(vUv, 5)).a;
+    if ((specularMaps & 2) != 0) specularFactors.rgb *= texture(specularColorMap, slotUv(vUv, 6)).rgb;
+    vec3 f0 = mix(min(vec3(1.0), (DIELECTRIC_F0 + dielectricReflectanceOffset) * specularFactors.rgb) * specularFactors.a, albedo, metal);
+    float f90 = mix(specularFactors.a, 1.0, metal);
+    float normalLength = length(vNormal);
+    vec3 n = normalLength > 0.0 ? vNormal / normalLength : vec3(0.0);
+    vec2 coat = clearcoatFactors.xy;
+    if ((specularMaps & 4)!=0) coat.x *= texture(clearcoatMap, slotUv(vUv,7)).r;
+    if ((specularMaps & 8)!=0) coat.y *= texture(clearcoatRoughnessMap, slotUv(vUv,8)).g;
+    vec3 coatNormal = n;
+    vec2 coatUv=slotUv(vUv,9);
+    vec2 coatDx=dFdx(coatUv), coatDy=dFdy(coatUv);
+    if ((specularMaps & 16) != 0 && normalLength > 0.0) {
+      coatNormal = mappedNormal(coatNormal, dpdx, dpdy, coatDx, coatDy, coatUv, clearcoatNormalMap, 1.0 + clearcoatFactors.z);
+    }
+    if (useNormalMap && normalLength > 0.0) {
+      n = mappedNormal(n, dpdx, dpdy, duvdx, duvdy, normalUv, normalMap, 1.0 + normalScaleOffset);
+    }
+    float occlusion = useOcclusionMap
+      ? mix(1.0, texture(occlusionMap, slotUv(vUv, 4)).r, 1.0 + occlusionStrengthOffset) : 1.0;
+    vec3 shaded =
+      (ambientLight + hemisphereAmbient(normalLength, n)) * diffuseColor * occlusion;
+
+    if (normalLength > 0.0) {
+      vec3 v = normalize(cameraPosition - vWorldPosition);
+
+      float coatTransmission = 1.0 - coat.x * (0.04 + 0.96 * pow(1.0-clamp(dot(coatNormal,v),0.0,1.0),5.0));
+      shaded *= coatTransmission;
+      emit *= coatTransmission;
+      float alpha = max(rough, MIN_ROUGHNESS);
+      alpha = alpha * alpha;
+      float alpha2 = alpha * alpha;
+
+      if (environmentIntensity > 0.0) {
+        vec3 indirect = environmentLobe(n,v,diffuseColor,f0,f90,alpha2) * coatTransmission;
+        if (coat.x > 0.0) {
+          float coatAlpha = max(coat.y,MIN_ROUGHNESS);
+          coatAlpha *= coatAlpha;
+          indirect += coat.x * environmentLobe(coatNormal,v,vec3(0),vec3(0.04),1.0,coatAlpha*coatAlpha);
+        }
+        shaded += indirect * occlusion;
       }
-      float pnDotL = dot(n, pl);
-      if (pnDotL > 0.0 || (coat.x>0.0 && dot(coatNormal,pl)>0.0)) {
-        shaded += layeredLobe(n, v, pl, pnDotL, diffuseColor, f0, f90, alpha2, coat, coatNormal)
-          * irradiance;
+      vec3 l = -lightDirection;
+      float nDotL = dot(n, l);
+      if (nDotL > 0.0 || (coat.x>0.0 && dot(coatNormal,l)>0.0)) {
+        vec3 direct = layeredLobe(n, v, l, nDotL, diffuseColor, f0, f90, alpha2, coat, coatNormal)
+          * lightColor;
+        if (useShadow) {
+          direct *= shadowFactor(vWorldPosition, n);
+        }
+        shaded += direct;
+      }
+
+      for (int i = 0; i < punctualCount; i += 1) {
+        vec3 pl;
+        vec3 irradiance = punctualIrradiance(i, vWorldPosition, pl);
+        if (useShadow) {
+          irradiance *= punctualShadowFactor(i, vWorldPosition, n);
+        }
+        float pnDotL = dot(n, pl);
+        if (pnDotL > 0.0 || (coat.x>0.0 && dot(coatNormal,pl)>0.0)) {
+          shaded += layeredLobe(n, v, pl, pnDotL, diffuseColor, f0, f90, alpha2, coat, coatNormal)
+            * irradiance;
+        }
       }
     }
+    result = vec4(shaded + emit, alphaMaskEnabled ? 1.0 : base.a);
+  } else if (unlitMode == 1) {
+    result.a = 1.0;
   }
-
   if (alphaMaskEnabled && base.a < alphaCutoff) discard;
-  fragColor = vec4(shaded + emit, alphaMaskEnabled ? 1.0 : base.a);
+  fragColor = result;
 }
 `;
 
@@ -499,6 +505,8 @@ export class StandardProgram implements Disposable {
   #vertexColors = false;
   readonly #vertexColorsLocation: GlUniformLocation;
   readonly #cutoffLocation: GlUniformLocation;
+  #unlitMode = 0;
+  readonly #unlitLocation: GlUniformLocation;
   readonly #maskLocation: GlUniformLocation;
   #alphaCutoff: number | null = null;
 
@@ -622,6 +630,7 @@ export class StandardProgram implements Disposable {
       "alphaCutoff",
       "standard",
     );
+    this.#unlitLocation = requireUniform(gl, program, "unlitMode", "standard");
     this.#maskLocation = requireUniform(
       gl,
       program,
@@ -783,7 +792,12 @@ export class StandardProgram implements Disposable {
     opacity = 1,
     alphaCutoff: number | null = null,
     vertexColors = false,
+    unlitMode = 0,
   ): void {
+    if (unlitMode !== this.#unlitMode) {
+      this.#gl.uniform1i(this.#unlitLocation, unlitMode);
+      this.#unlitMode = unlitMode;
+    }
     if (vertexColors !== this.#vertexColors) {
       this.#gl.uniform1i(this.#vertexColorsLocation, vertexColors ? 1 : 0);
       this.#vertexColors = vertexColors;

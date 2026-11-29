@@ -530,6 +530,9 @@ ${
   base = base * textureSample(mapTexture, mapSampler, ${uv(0)});`
       : ""
   }
+  var result = base;
+  let mode = draw.normalColumn2.w;
+  if (mode < 2.0) {
   let albedo = base.rgb;${
     metalRoughness
       ? `
@@ -632,14 +635,17 @@ ${
     }
   }
 
-  let result = vec4<f32>(shaded + coatTransmission * ${
+  result = vec4<f32>(shaded + coatTransmission * ${
     surface.emissive
       ? `draw.emissive.xyz * textureSample(emissiveTexture, surfaceSampler, ${uv(2)}).rgb`
       : "draw.emissive.xyz"
   }, base.a);
-  if (draw.normalColumn2.w != 0.0) {
+  }
+  if (mode == 1.0 || mode == 4.0) {
     if (base.a < draw.normalColumn1.w) { discard; }
-    return vec4<f32>(result.rgb, 1.0);
+    result.a = 1.0;
+  } else if (mode == 2.0) {
+    result.a = 1.0;
   }
   return result;
 }

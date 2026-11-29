@@ -901,6 +901,15 @@ it("versions and validates normal scale and occlusion strength", () => {
 });
 
 describe("StandardMaterial alpha cutoffs", () => {
+  it("invalidates a material when switching between unlit and lit shading", () => {
+    const material = new StandardMaterial({ unlit: true });
+    const version = material.version;
+    expect(material.unlit).toBe(true);
+    material.unlit = false;
+    expect(material.unlit).toBe(false);
+    expect(material.version).toBe(version + 1);
+  });
+
   it("supports a binary mask with a finite non-negative threshold or disables it", () => {
     const material = new StandardMaterial();
     expect(material.alphaCutoff).toBeNull();

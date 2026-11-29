@@ -127,6 +127,8 @@ Sampling interpolates between the file's timestamps and holds the endpoints.
 
 An omitted glTF accessor buffer view initializes a native stream to zero. These streams share the aggregate decoded byte budget with sparse accessors. Optional Draco primitives still require usable uncompressed data when no decoder is supplied.
 
+The glTF loader recognizes optional and required `KHR_materials_unlit`. Imported unlit materials combine the linear base-color factor, the base-color texture and vertex RGBA. They retain the selected UV set and texture transform. Opaque draws ignore base alpha, masked draws apply the cutoff, and blended draws use the native material blending path.
+
 Load a 3D `.cube` color grade with `createCubeLutLoader()`. Use
 `sampleCubeLut(lut, rgb)` for float output, including values outside 0–1.
 `cubeLutTextureSource(lut)` creates a normalized RGBA8 volume. For GPU sampling,
