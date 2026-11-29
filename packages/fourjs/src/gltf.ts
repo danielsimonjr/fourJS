@@ -251,6 +251,7 @@ function morphCountOf(asset: GltfAsset, index: number): number | null {
   if (mesh.morphWeights !== undefined) {
     return mesh.morphWeights.length;
   }
+  if (mesh.morphTargetCount !== undefined) return mesh.morphTargetCount;
   for (const primitive of mesh.primitives) {
     if (primitive.positions1 || primitive.normals1 || primitive.tangents1) {
       return 1 + (primitive.extraMorphTargets?.length ?? 0);
@@ -649,23 +650,16 @@ export function instantiateGltf(asset: GltfAsset): GltfInstance {
     let sharedWeights: Float32Array | undefined;
     // The loader refuses differing `targets.length` across a mesh's
     // primitives, so one count sizes the array every Mesh of this node shares.
-    const meshTargetCount =
-      record.mesh === null
-        ? undefined
-        : asset.meshes[record.mesh].morphTargetCount;
+    const meshTargetCount = morphCountOf(asset, i);
     const authoredWeights =
       record.morphWeights ??
       (record.mesh === null
         ? undefined
         : asset.meshes[record.mesh].morphWeights);
     for (const mesh of meshes) {
-      if (meshTargetCount !== undefined || authoredWeights !== undefined) {
+      if (meshTargetCount !== null) {
         sharedWeights ??=
-          authoredWeights?.slice() ??
-          new Float32Array(
-            meshTargetCount ??
-              1 + (mesh.geometry.extraMorphTargets?.length ?? 0),
-          );
+          authoredWeights?.slice() ?? new Float32Array(meshTargetCount);
         mesh.addComponent(new MorphWeights(sharedWeights));
       }
     }

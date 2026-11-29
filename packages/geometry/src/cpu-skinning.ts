@@ -86,7 +86,9 @@ export class CpuMorphing {
       weights.some((v, i) => v !== this.#weights[i])
     ) {
       writeMorphPose(source, output, weights);
-      this.#weights = weights.slice();
+      if (this.#weights.length !== weights.length)
+        this.#weights = weights.slice();
+      else this.#weights.set(weights);
       output.markDirty();
       this.#outputVersion = output.version;
     }
