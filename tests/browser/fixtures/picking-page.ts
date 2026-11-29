@@ -8,11 +8,12 @@
  * a call sequence (`registerPickingPipeline()` → `createPickingService()` →
  * `update` → `pick`) no shipped page performs.
  *
- * It publishes one async function and one id table on `window`:
+ * It publishes the picking probes and an id table on `window`:
  *
  * ```ts
  * fourPickProbe(ndcX: number, ndcY: number): Promise<string | null>
  * fourPickIds: { back: string; front: string; aside: string }
+ * fourPickRightTile(): Promise<{ fullPixel: number[]; tilePixel: number[]; nodeId: string | null }>
  * ```
  *
  * ## The scene is §71's identity claim, and nothing else
@@ -55,6 +56,11 @@ const VIEW_HALF_HEIGHT = 3;
 declare global {
   interface Window {
     fourPickProbe?: (ndcX: number, ndcY: number) => Promise<string | null>;
+    fourPickRightTile?: () => Promise<{
+      fullPixel: number[];
+      tilePixel: number[];
+      nodeId: string | null;
+    }>;
     fourPickIds?: { back: string; front: string; aside: string };
   }
 }
@@ -122,6 +128,23 @@ void renderer.initialize({ canvas }).then(() => {
   window.fourPickProbe = async (ndcX: number, ndcY: number) => {
     const result = await picking.pick({ viewport: view, ndcX, ndcY });
     return result.nodeId ?? null;
+  };
+  window.fourPickRightTile = async () => {
+    const gl = canvas.getContext("webgl2");
+    if (gl === null) throw new Error("Missing WebGL 2 context for tile probe.");
+    const pixel = new Uint8Array(4);
+    const renderPixel = (x: number) => {
+      renderer.render(scene, [view]);
+      gl.readPixels(x, HEIGHT / 2, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+      return Array.from(pixel);
+    };
+    // The rightmost quarter spans world x in [2, 4]. Its center lies on aside.
+    const fullPixel = renderPixel((WIDTH * 7) / 8);
+    camera.setViewOffset(WIDTH, HEIGHT, (WIDTH * 3) / 4, 0, WIDTH / 4, HEIGHT);
+    const tilePixel = renderPixel(WIDTH / 2);
+    picking.update(scene, view);
+    const pick = await picking.pick({ viewport: view, ndcX: 0, ndcY: 0 });
+    return { fullPixel, tilePixel, nodeId: pick.nodeId ?? null };
   };
   document.body.dataset["pickingReady"] = "1";
 });

@@ -8,9 +8,20 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-11-29 — tiled camera views, projections and swept geometry
+
+- Perspective and orthographic cameras can render tiles of one full image. Picking and scene serialization preserve the tile, including its pixel offsets and dimensions.
+- Matrix4 can build off-center and reversed-depth projections and construct rotations from Euler angles and quaternions. MathUtils adds scalar interpolation, angle conversion and normalized attribute encoding.
+- Geometry now supports torus knots and partial-angle lathe sweeps.
+
 ### 2026-11-29 — point-list meshes
 
 - Added one-pixel point lists to native WebGL 2 and WebGPU meshes, batching, and ID picking. The glTF loader preserves POINTS primitives and their index order.
+
+### 2026-11-29 — vector operations and spatial queries
+
+- Added vector component access, interpolation, clamping, rounding, spherical and cylindrical conversions, matrix transforms, and array and buffer attribute transfers.
+- Added Box2 bounds and Line3 segment queries to the public math package.
 
 ### 2026-11-29 — vector arithmetic
 
@@ -21,6 +32,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 - Register alternative scene subtrees with `LOD.addLevel(node, distance)`. Each viewport
   renders and picks the level selected by the distance between its camera and the group.
   Nested levels follow ancestor transforms. Shared shadow maps use the closest level.
+
+### 2026-11-29 — glTF cubic spline animation
+
+- Load CUBICSPLINE translation, scale, rotation and morph-weight channels as native Hermite tracks. Rotations preserve the authored signs and normalize after sampling. Morph animation accepts normalized integer weights.
 
 ### 2026-11-28 — code-docs gate: every exported symbol has a doc comment
 

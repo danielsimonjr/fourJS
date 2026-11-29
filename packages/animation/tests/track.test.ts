@@ -542,6 +542,28 @@ describe("AnimationTrack cubic interpolation", () => {
   });
 });
 
+it("normalizes quaternion Hermite endpoints and supplies identity at a zero crossing", () => {
+  const zero = new Quaternion(0, 0, 0, 0);
+  const track = new AnimationTrack({
+    path: "rotation",
+    adapter: quaternionAdapter,
+    times: [0, 2],
+    values: [new Quaternion(0, 0, 0, 2), new Quaternion(0, 0, 0, -2)],
+    interpolation: "hermite",
+    inTangents: [zero, zero],
+    outTangents: [zero, zero],
+  });
+  const out = new Quaternion();
+  let changes = 0;
+  out.onChanged = () => changes++;
+  resetConstructionCount();
+  expect(track.sample(-1, out).w).toBe(1);
+  expect(track.sample(1, out).w).toBe(1);
+  expect(track.sample(3, out).w).toBe(-1);
+  expect(changes).toBe(3);
+  expect(constructionCount()).toBe(0);
+});
+
 describe("AnimationTrack hermite interpolation", () => {
   it("matches the hand-derived flat-tangent case", () => {
     // Zero tangents on a 1 s span: p(u) = h01 = -2u³ + 3u² (smoothstep).
