@@ -104,6 +104,7 @@ export type {
   GltfTextureTransform,
   GltfTextureSlot,
   GltfMeshRecord,
+  GltfLightRecord,
   GltfNodeRecord,
   GltfPrimitiveMode,
   GltfPrimitiveRecord,

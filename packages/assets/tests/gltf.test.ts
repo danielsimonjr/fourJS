@@ -3444,3 +3444,34 @@ describe("Draco route primitive-size and weight rules (wave 11)", () => {
     );
   });
 });
+
+describe("KHR_lights_punctual validation", () => {
+  it.each([
+    [{ type: "area" }, /directional, point or spot/],
+    [{ type: "point", color: [1, 2, 1] }, /linear RGB/],
+    [{ type: "point", intensity: -1 }, /intensity/],
+    [{ type: "point", range: 0 }, /range/],
+    [{ type: "spot", spot: { outerConeAngle: 0 } }, /innerConeAngle/],
+  ])("rejects invalid light definitions", async (light, message) => {
+    await expectRefusal(
+      load(
+        corrupt(triangleDocument(), (doc) => {
+          doc["extensions"] = { KHR_lights_punctual: { lights: [light] } };
+        }),
+      ),
+      message,
+    );
+  });
+  it("refuses an invalid node light index", async () => {
+    await expectRefusal(
+      load(
+        corrupt(triangleDocument(), (doc) => {
+          doc["nodes"] = [
+            { extensions: { KHR_lights_punctual: { light: 1 } } },
+          ];
+        }),
+      ),
+      /light/,
+    );
+  });
+});

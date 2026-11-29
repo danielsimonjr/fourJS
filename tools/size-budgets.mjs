@@ -194,6 +194,10 @@
  * 63.59 → 64.48 kB for UI, and 18.56 → 19.23 kB for canvas. The new
  * limits allow 1.5% headroom rounded up to 0.1 kB. Soft-body measured
  * 54.31 kB and the minimal 2D example measured 72.61 kB.
+ *
+ * With transformed alpha masks (#172 and #173), soft-body measured 54.48 kB
+ * versus 54.32 kB on the #153 merge tree. The 55.4 kB ceiling includes 1.5%
+ * headroom rounded up to 0.1 kB. The other eight examples remain within budget.
  */
 
 export const SIZE_BUDGETS_DOC = "tools/size-budgets.mjs";
