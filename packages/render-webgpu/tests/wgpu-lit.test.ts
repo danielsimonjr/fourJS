@@ -252,7 +252,7 @@ describe("the light uniform layout (wgpu-lights.ts)", () => {
     // push the block to 784 bytes and the hemisphere tail to 864.
     expect(LIGHT_UNIFORM_BYTES).toBe(784);
     expect(HEMISPHERE_SKY_OFFSET).toBe(LIGHT_UNIFORM_BYTES + 80);
-    expect(LIGHT_BINDING_BYTES).toBe(912);
+    expect(LIGHT_BINDING_BYTES).toBe(912 + 9 * 16);
     expect(LIGHT_UNIFORM_STRIDE_BYTES).toBe(2048);
   });
 
