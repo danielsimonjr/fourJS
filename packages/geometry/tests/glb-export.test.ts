@@ -159,3 +159,85 @@ it("shares binary positions across materials and validates glTF factor bounds", 
     ).toThrow(/factors/);
   }
 });
+
+it("validates camera clipping, magnifications, field of view and fixed aspect before encoding JSON", () => {
+  const lens = { yfov: 1, znear: 1, zfar: 10 };
+  for (const override of [
+    { yfov: NaN },
+    { yfov: Math.PI },
+    { znear: 0 },
+    { znear: -1 },
+    { znear: NaN },
+    { zfar: 1 },
+    { zfar: Infinity },
+    { aspectRatio: 0 },
+    { aspectRatio: NaN },
+  ]) {
+    expect(() =>
+      exportMeshHierarchyGlb(
+        [
+          {
+            camera: {
+              type: "perspective",
+              perspective: { ...lens, ...override },
+            },
+          },
+        ],
+        [0],
+      ),
+    ).toThrow(RangeError);
+  }
+  for (const [xmag, ymag] of [
+    [0, 1],
+    [1, 0],
+    [1, Infinity],
+    [NaN, 1],
+  ]) {
+    expect(() =>
+      exportMeshHierarchyGlb(
+        [
+          {
+            camera: {
+              type: "orthographic",
+              orthographic: { xmag, ymag, znear: 0, zfar: 1 },
+            },
+          },
+        ],
+        [0],
+      ),
+    ).toThrow(RangeError);
+  }
+  expect(
+    json(
+      exportMeshHierarchyGlb(
+        [
+          {
+            camera: {
+              type: "orthographic",
+              orthographic: { xmag: 1, ymag: 2, znear: 0, zfar: 1 },
+            },
+          },
+        ],
+        [0],
+      ),
+    ),
+  ).toMatchObject({
+    nodes: [{ camera: 0 }],
+    cameras: [{ type: "orthographic" }],
+  });
+  expect(
+    json(
+      exportMeshHierarchyGlb(
+        [
+          {
+            camera: {
+              type: "perspective",
+              perspective: { yfov: 1, znear: 0.1 },
+            },
+          },
+        ],
+        [0],
+      ),
+    ),
+  ).toMatchObject({ cameras: [{ type: "perspective" }] });
+});

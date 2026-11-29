@@ -4,12 +4,29 @@ Umbrella package and application composition root. Part of [fourJS](../../README
 
 Implements §45 and §98 of [`docs/SPECIFICATION.md`](../../docs/SPECIFICATION.md). `import * as Four from "fourJS"` exposes every workspace package as a namespace (`Four.scene`, `Four.physics`, `Four.animation`, …).
 
+Imported glTF skins use per-mesh CPU deformation with native standard shading. Animation weights blend morph targets in bind space before the joint palette deforms positions and normals. Colour, depth, picking and shadow passes read the resulting geometry. Instances share their authored bind geometry.
+
 ## What's here
 
 - **`Application`** — the §45 composition root and the only API this package owns rather than re-exports: it wires the §10 fixed-step scheduler, the §39 system registry, world-transform resolution, and the `fixedUpdate` / `update` / `render` events (`ApplicationEventMap`), with an optional injected renderer.
 - **`createPickProvider`** — RFC 0005's four-line adapter: a `@fourjs/render` `PickingService` presented as `@fourjs/input`'s `PickProvider`. Import from `"fourJS"` (the umbrella root), not `fourJS/input`. Never referenced by `Application`; tree-shakes when unused. Pair with `registerPickingPipeline()` from `@fourjs/render-webgl` or `@fourjs/render-webgpu`.
 - **Namespace re-exports** — one namespace per package (`core`, `math`, `scene`, `geometry`, `materials`, `assets`, `motion`, `input`, `serialization`, `diagnostics`, `particles`, `text`, `render`, `animation`, `physics`, the render backends (including `renderCanvas` / `renderSvg`, with `registerCanvasRenderer` / `registerSvgRenderer`), `ui`, and the physics solver packages).
 - A renderer-free headless composition path via the `four/application` subpath.
+
+## Present a scene in WebXR
+
+From a browser user gesture, request a session and pass it to the presentation controller with an initialized WebGL 2 renderer and your scene.
+
+```js
+import { startWebXRPresentation } from "fourJS";
+
+const session = await navigator.xr.requestSession("immersive-vr");
+const presentation = await startWebXRPresentation({ session, renderer, scene });
+// To leave XR from application code:
+await presentation.end();
+```
+
+The controller requests local reference space by default. Supply `referenceSpace` for an offset space or `referenceSpaceType` for another supported tracking space. A synchronous `onFrame(time, frame, views)` callback can advance simulation once per tracked frame before the controller draws the scene. `presentation.views` holds native viewports and cameras for that frame. The XR render loop ends when the device ends the session or the application calls `end()`.
 
 ## Notes and deviations
 

@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
 import { build } from "vite";
@@ -32,6 +33,27 @@ export function registerGpuReadbackTest(): void {
     });
   });
 
+  test("glTF PBR skin renders and picks the animated GLB elbow", async ({
+    page,
+  }, info) => {
+    const backend = info.project.name === "webgpu" ? "webgpu" : "webgl";
+    const bytes = Array.from(
+      await readFile(
+        new URL("../../fixtures/gltf/skinned-column.glb", import.meta.url),
+      ),
+    );
+    const result = await page.evaluate(
+      ({ backend, bytes }) =>
+        window.fourSkinnedGltfProbe!(backend as "webgl" | "webgpu", bytes),
+      { backend, bytes },
+    );
+    expect(result.bind.all).toBeGreaterThan(100);
+    expect(result.bind.right).toBe(0);
+    expect(result.bent.right).toBeGreaterThan(20);
+    expect(result.bind.picks).toEqual([true, false]);
+    expect(result.bent.picks).toEqual([false, true]);
+  });
+
   test("one-pixel indexed points draw and pick only their vertices", async ({
     page,
   }, info) => {
@@ -48,6 +70,21 @@ export function registerGpuReadbackTest(): void {
       hit: true,
       empty: true,
     });
+  });
+
+  test("desktop stereo renders opposite foreground parallax in adjacent viewports", async ({
+    page,
+  }, info) => {
+    const backend = info.project.name === "webgpu" ? "webgpu" : "webgl";
+    expect(
+      await page.evaluate(
+        (b) => window.fourStereoCameraProbe!(b as "webgl" | "webgpu"),
+        backend,
+      ),
+    ).toEqual([
+      { count: 4, center: 20 },
+      { count: 4, center: 12 },
+    ]);
   });
 
   test("RFC 0009 refresh then CanvasTexture upload preserves target pixels", async ({
@@ -76,6 +113,19 @@ export function registerGpuReadbackTest(): void {
     for (const [i, expected] of [128, 0, 128, 191].entries())
       expect(Math.abs(pixels.blended[i] - expected)).toBeLessThanOrEqual(1);
   });
+  test("WebXR renders left and right views into the compositor framebuffer", async ({
+    page,
+  }, info) => {
+    test.skip(info.project.name === "webgpu", "WebXR base layers use WebGL");
+    expect(await page.evaluate(() => window.fourXrFramebufferProbe!())).toEqual(
+      [
+        [255, 0, 0, 255],
+        [0, 255, 0, 255],
+        [0, 0, 0, 0],
+      ],
+    );
+  });
+
   test("alpha cutouts preserve colour, depth, picking and shadow silhouettes", async ({
     page,
   }, info) => {
