@@ -71,6 +71,7 @@ import {
   GL,
   JOINTS_ATTRIBUTE_LOCATION,
   NORMAL_ATTRIBUTE_LOCATION,
+  TANGENT_ATTRIBUTE_LOCATION,
   NORMAL1_ATTRIBUTE_LOCATION,
   POSITION_ATTRIBUTE_LOCATION,
   POSITION1_ATTRIBUTE_LOCATION,
@@ -98,6 +99,9 @@ export type CacheableGeometry = RenderItem["geometry"];
 export interface GeometryRecord {
   /** Vertex array holding the attribute and element-array bindings. */
   readonly vertexArray: GlVertexArray;
+  /** Alternative layout for Standard draws when morph normal four occupies slot 15. */
+  readonly tangentVertexArray?: GlVertexArray | null;
+  readonly tangentBuffer: GlBuffer | null;
 
   /** Buffer backing the position attribute. */
   readonly positionBuffer: GlBuffer;
@@ -194,6 +198,7 @@ const OPTIONAL_ATTRIBUTES = [
   ["weights", "weightBuffer"],
   ["positions1", "position1Buffer"],
   ["normals1", "normal1Buffer"],
+  ["tangents", "tangentBuffer"],
 ] as const;
 
 /** Mutable only while a new record's optional buffers are being allocated. */
@@ -223,6 +228,7 @@ const RING_STREAMS = [
   ["weights", "weightBuffer", WEIGHTS_ATTRIBUTE_LOCATION, 4, GL.FLOAT],
   ["positions1", "position1Buffer", POSITION1_ATTRIBUTE_LOCATION, 3, GL.FLOAT],
   ["normals1", "normal1Buffer", NORMAL1_ATTRIBUTE_LOCATION, 3, GL.FLOAT],
+  ["tangents", "tangentBuffer", TANGENT_ATTRIBUTE_LOCATION, 4, GL.FLOAT],
 ] as const;
 
 /** The `bufferSubData` entry point, optional on structural test contexts. */
@@ -281,6 +287,7 @@ function attributeMask(geometry: CacheableGeometry): number {
     (+!!geometry.normals1 << 6) |
     (+!!geometry.indices << 7) |
     (+!!geometry.uvs1 << 14) |
+    (+!!geometry.tangents << 15) |
     extraMorphMask(geometry)
   );
 }
@@ -624,6 +631,7 @@ export class GeometryCache {
       vertexArray,
       positionBuffer,
       normalBuffer: null,
+      tangentBuffer: null,
       uvBuffer: null,
       colorBuffer: null,
       jointBuffer: null,
@@ -670,6 +678,28 @@ export class GeometryCache {
       }
     }
 
+    if (record.tangentBuffer && extra?.[2]?.normals) {
+      record.tangentVertexArray = gl.createVertexArray();
+      if (!record.tangentVertexArray) {
+        this.#deleteRecord(record);
+        return null;
+      }
+      gl.bindVertexArray(record.tangentVertexArray);
+      for (const [key, field, location, components, type] of RING_STREAMS) {
+        if (!record[field]) continue;
+        gl.bindBuffer(GL.ARRAY_BUFFER, record[field]);
+        gl.enableVertexAttribArray(location);
+        gl.vertexAttribPointer(
+          location,
+          key === "uvs" && geometry.uvs1 ? 4 : components,
+          type,
+          false,
+          0,
+          0,
+        );
+      }
+      gl.bindBuffer(GL.ELEMENT_ARRAY_BUFFER, record.indexBuffer);
+    }
     this.#writeGeometry(geometry, record, true);
     return record;
   }
@@ -765,6 +795,13 @@ export class GeometryCache {
       geometry.normals1,
       NORMAL1_ATTRIBUTE_LOCATION,
     );
+    this.#writeAttribute(
+      setup,
+      record.tangentBuffer,
+      geometry.tangents,
+      TANGENT_ATTRIBUTE_LOCATION,
+      4,
+    );
     const extra = geometry.extraMorphTargets;
     if (extra !== undefined) {
       for (let j = 0; j < extra.length; j += 1) {
@@ -814,6 +851,8 @@ export class GeometryCache {
   #deleteRecord(record: GeometryRecord): void {
     const gl = this.#gl;
     gl.deleteVertexArray(record.vertexArray);
+    if (record.tangentVertexArray)
+      gl.deleteVertexArray(record.tangentVertexArray);
     gl.deleteBuffer(record.positionBuffer);
     for (const [, field] of OPTIONAL_ATTRIBUTES) {
       const buffer = record[field];
