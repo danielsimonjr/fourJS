@@ -194,6 +194,11 @@ export {
   type ImageLutSource,
   type ImageLutOptions,
 } from "./image-lut.js";
+export {
+  createVtkLoader,
+  type VtkAsset,
+  type VtkLoaderOptions,
+} from "./vtk.js";
 export { createStlLoader } from "./stl.js";
 export type { StlAsset, StlLoaderOptions, StlSolid } from "./stl.js";
 export { createObjLoader } from "./obj.js";
