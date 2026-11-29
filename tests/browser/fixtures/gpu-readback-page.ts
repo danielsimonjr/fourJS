@@ -1,4 +1,5 @@
 import { probeWideLines } from "./wide-line-page.js";
+import { probeAmbientOcclusion } from "./ambient-occlusion-page.js";
 import { probeDepthOfField } from "./depth-of-field-page.js";
 import { probeFxaa } from "./fxaa-page.js";
 import { probeSpecular } from "./specular-page.js";
@@ -53,6 +54,7 @@ declare global {
     fourWideLinesProbe?: typeof probeWideLines;
     fourHdrOutputProbe?: typeof probeHdrOutput;
     fourColorLutProbe?: typeof probeColorLut;
+    fourAmbientOcclusionProbe?: typeof probeAmbientOcclusion;
     fourDepthOfFieldProbe?: typeof probeDepthOfField;
     fourBloomProbe?: typeof probeBloom;
     fourPointListProbe?: typeof probePointLists;
@@ -76,6 +78,7 @@ window.fourXrFramebufferProbe = probeXrFramebuffer;
 window.fourWideLinesProbe = probeWideLines;
 window.fourHdrOutputProbe = probeHdrOutput;
 window.fourColorLutProbe = probeColorLut;
+window.fourAmbientOcclusionProbe = probeAmbientOcclusion;
 window.fourDepthOfFieldProbe = probeDepthOfField;
 window.fourBloomProbe = probeBloom;
 window.fourPointListProbe = probePointLists;
