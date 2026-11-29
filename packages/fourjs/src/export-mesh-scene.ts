@@ -136,6 +136,8 @@ function readSurface(
     roughness: material.roughness,
     emissive: material.emissive,
     ior: material.ior,
+    specularIntensity: material.specularIntensity,
+    specularColor: material.specularColor,
     clearcoat: material.clearcoat,
     clearcoatRoughness: material.clearcoatRoughness,
     transparent: material.transparent,
