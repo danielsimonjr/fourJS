@@ -1,10 +1,11 @@
 import { isFourError } from "@fourjs/core";
+import { Group, resolveWorldTransforms } from "@fourjs/scene";
 import {
   Vector3,
   constructionCount,
   resetConstructionCount,
 } from "@fourjs/math";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   AnimationClip,
@@ -13,6 +14,7 @@ import {
   type TrackSampleSink,
 } from "../src/clip.js";
 import { AnimationTrack, type AnimationTrackLike } from "../src/track.js";
+import { AnimationClipGroup } from "../src/clip-group.js";
 import { numberAdapter, vector3Adapter } from "../src/values.js";
 
 /** Asserts that `run` throws the §89 error every malformed clip reports. */
@@ -484,4 +486,88 @@ describe("AnimationClip.subclip", () => {
     ])
       expectInvalid(() => subclip(source, a, b));
   });
+});
+
+describe("shared animation clip sampling", () => {
+  it("evaluates each channel once per pose and writes existing transforms in place", () => {
+    const track = new AnimationTrack({
+      path: "transform.position",
+      adapter: vector3Adapter,
+      times: [0, 1],
+      values: [new Vector3(), new Vector3(2, 4, 8)],
+    });
+    const evaluate = vi.spyOn(track, "sample");
+    const clip = new AnimationClip({ name: "shared", tracks: [track] });
+    const a = { transform: { position: new Vector3() } },
+      b = { transform: { position: new Vector3() } };
+    const before = b.transform.position;
+    const group = new AnimationClipGroup(clip, a, b, b);
+    group.sample(0.5);
+    expect(group.size).toBe(2);
+    expect(evaluate).toHaveBeenCalledTimes(1);
+    expect(before.toArray()).toEqual([1, 2, 4]);
+    expect(b.transform.position).toBe(before);
+    group.remove(a).sample(0.75);
+    expect(a.transform.position.x).toBe(1);
+    expect(b.transform.position.x).toBe(1.5);
+    expect(() => group.add(a, { transform: { position: 3 } })).toThrow();
+    expect(group.size).toBe(1);
+    group.remove(b).sample(1);
+    expect(evaluate).toHaveBeenCalledTimes(2);
+  });
+  it("applies membership changes on the next sample and recovers from a throwing setter", () => {
+    const clip = new AnimationClip({
+      name: "state",
+      tracks: [scalarTrack("value", 1)],
+    });
+    const later = { value: 0 };
+    const group = new AnimationClipGroup(clip);
+    let recurse = true;
+    const active = {
+      get value() {
+        return 0;
+      },
+      set value(_v: number) {
+        group.remove(later);
+        if (recurse) group.sample(0);
+      },
+    };
+    group.add(active, later);
+    expect(() => group.sample(0.5)).toThrow(/reenter/);
+    recurse = false;
+    group.add(later).sample(0.5);
+    expect(later.value).toBe(50);
+    group.sample(1);
+    expect(later.value).toBe(50);
+  });
+});
+
+it("shares clip-local motion across independent node hierarchies", () => {
+  const root = new Group(),
+    left = new Group(),
+    right = new Group(),
+    a = new Group(),
+    b = new Group();
+  left.transform.position.x = 10;
+  right.transform.scale.x = 2;
+  root.add(left, right);
+  left.add(a);
+  right.add(b);
+  const track = new AnimationTrack({
+    path: "transform.position",
+    adapter: vector3Adapter,
+    times: [0, 1],
+    values: [new Vector3(), new Vector3(4, 0, 0)],
+  });
+  const group = new AnimationClipGroup(
+    new AnimationClip({ name: "stride", tracks: [track] }),
+    a,
+    b,
+  );
+  group.sample(0.5);
+  resolveWorldTransforms(root);
+  expect([
+    a.transform.worldMatrix.elements[12],
+    b.transform.worldMatrix.elements[12],
+  ]).toEqual([12, 4]);
 });
