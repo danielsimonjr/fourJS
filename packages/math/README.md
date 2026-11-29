@@ -32,3 +32,5 @@ So this package is `same-runtime` in §33's terms, and the three operations abov
 Unit tests are colocated in `tests/` per §92.
 
 Workspace name `@fourjs/math`; publishes as `@danielsimonjr/fourjs-math`.
+
+`SphericalHarmonics3` stores the first three bands of an RGB radiance field. Evaluate radiance with `getAt` and diffuse hemispherical irradiance with `getIrradianceAt` using a unit direction or normal and a caller-owned result.

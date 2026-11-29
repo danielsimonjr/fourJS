@@ -33,6 +33,7 @@ export type { QuaternionArray } from "./quaternion.js";
 export { Quaternion } from "./quaternion.js";
 export { Rectangle2 } from "./rectangle2.js";
 export { Spherical } from "./spherical.js";
+export { SphericalHarmonics3 } from "./spherical-harmonics3.js";
 export { Vector2 } from "./vector2.js";
 export { Vector3 } from "./vector3.js";
 export { Vector4 } from "./vector4.js";
