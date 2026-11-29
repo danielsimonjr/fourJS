@@ -1,0 +1,120 @@
+import { Matrix4 } from "@fourjs/math";
+import { expect, it } from "vitest";
+import { BufferGeometry, exportPly } from "../src/index.js";
+
+const triangle = () =>
+  new BufferGeometry({
+    positions: new Float32Array([-2.5, 0.25, 4, 0, 1, 0, 1, 0, 0]),
+    normals: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1]),
+    uvs: new Float32Array([0.25, 0.5, 0.5, 0.75, 1, 1]),
+    colors: new Float32Array([0.5, 0.0031308, 1, 0.5, 1, 0, 0, 1, 0, 0, 0, 0]),
+    indices: new Uint16Array([0, 2, 1]),
+  });
+
+it.each(["binary_little_endian", "binary_big_endian"] as const)(
+  "writes scalar bytes and face indices according to the independent %s layout",
+  (format) => {
+    const mesh = triangle();
+    const output = exportPly([{ geometry: mesh }], format);
+    const expectedHeader = [
+      "ply",
+      "format " + format + " 1.0",
+      "element vertex 3",
+      ...["x", "y", "z", "nx", "ny", "nz", "s", "t"].map(
+        (name) => "property float " + name,
+      ),
+      ...["red", "green", "blue", "alpha"].map(
+        (name) => "property uchar " + name,
+      ),
+      "element face 1",
+      "property list uchar int vertex_indices",
+      "end_header",
+      "",
+    ].join("\n");
+    const bytes = new Uint8Array(output);
+    expect(
+      String.fromCharCode(...bytes.subarray(0, expectedHeader.length)),
+    ).toBe(expectedHeader);
+    const start = expectedHeader.length,
+      little = format === "binary_little_endian";
+    expect(output.byteLength).toBe(start + 3 * 36 + 13);
+    expect([...bytes.subarray(start, start + 4)]).toEqual(
+      little ? [0, 0, 32, 192] : [192, 32, 0, 0],
+    );
+    const reader = new DataView(output);
+    expect(reader.getFloat32(start + 28, little)).toBe(0.5);
+    expect([...bytes.subarray(start + 32, start + 36)]).toEqual([
+      188, 10, 255, 128,
+    ]);
+    const face = start + 3 * 36;
+    expect(bytes[face]).toBe(3);
+    expect(
+      [1, 5, 9].map((offset) => reader.getInt32(face + offset, little)),
+    ).toEqual([0, 2, 1]);
+    mesh.dispose();
+  },
+);
+
+it("offsets unindexed triangles, fills missing attributes and reverses mirrored face winding", () => {
+  const a = triangle(),
+    b = new BufferGeometry({
+      positions: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]),
+    });
+  const transform = new Matrix4();
+  transform.elements[0] = -2;
+  transform.elements[12] = 10;
+  const text = exportPly([{ geometry: a, transform }, { geometry: b }]);
+  const body = text.split("end_header\n")[1].trim().split("\n");
+  expect(body[0]).toBe("15 0.25 4 0 0 1 0.25 0.5 188 10 255 128");
+  expect(body[3]).toBe("0 0 0 0 0 0 0 0 255 255 255 255");
+  expect(body.slice(-2)).toEqual(["3 0 1 2", "3 3 4 5"]);
+  a.dispose();
+  b.dispose();
+});
+
+it("writes indexed points in draw order and preserves repeated samples", () => {
+  const points = new BufferGeometry({
+    mode: "points",
+    positions: new Float32Array([0, 1, 2, 3, 4, 5]),
+    indices: new Uint16Array([1, 0, 1]),
+  });
+  const text = exportPly([{ geometry: points }]);
+  expect(text).toContain("element vertex 3\n");
+  expect(text).not.toContain("element face");
+  expect(text.split("end_header\n")[1]).toBe("3 4 5\n0 1 2\n3 4 5\n");
+  points.dispose();
+});
+
+it("rejects incompatible topology, invalid placement, color components and mutated indices", () => {
+  const tri = triangle();
+  const point = new BufferGeometry({
+    mode: "points",
+    positions: new Float32Array(3),
+  });
+  const line = new BufferGeometry({
+    mode: "lines",
+    positions: new Float32Array(6),
+  });
+  expect(() => exportPly([{ geometry: line }])).toThrow(/topology/);
+  expect(() => exportPly([{ geometry: point }, { geometry: tri }])).toThrow(
+    /topology/,
+  );
+  const m = new Matrix4();
+  m.elements[15] = 2;
+  expect(() => exportPly([{ geometry: tri, transform: m }])).toThrow(/affine/);
+  m.identity();
+  m.elements[0] = 0;
+  expect(() => exportPly([{ geometry: tri, transform: m }])).toThrow(
+    /invertible/,
+  );
+  tri.colors![0] = 1.01;
+  expect(() => exportPly([{ geometry: tri }])).toThrow(/unit range/);
+  tri.colors![0] = 1;
+  tri.indices![0] = 80;
+  expect(() => exportPly([{ geometry: tri }])).toThrow(/index/);
+  tri.positions[0] = NaN;
+  expect(() => exportPly([{ geometry: tri }])).toThrow(/finite/);
+  tri.dispose();
+  point.dispose();
+  line.dispose();
+});

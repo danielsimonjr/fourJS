@@ -975,6 +975,7 @@ function syncStatus(scene: Scene): void {
   data["cycles"] = String(cycles);
   data["weight"] = animationWeight.toFixed(3);
   data["tipY"] = chainTipY(scene).toFixed(3);
+  data["simulationTime"] = String(app.time.simulationTime);
   data["chainY"] = (
     scene.links.reduce((sum, link) => sum + link.node.transform.position.y, 0) /
     scene.links.length

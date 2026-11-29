@@ -340,3 +340,59 @@ export class AnimationClip {
     return low;
   }
 }
+
+/**
+ * Extracts a closed interval in seconds and rebases its keyframes and events to zero.
+ * Sampling delegates to the original tracks, preserving cubic and custom interpolation
+ * at cuts between authored keys. The returned clip plays independently in a mixer.
+ */
+export function subclip(
+  clip: AnimationClip,
+  start: number,
+  end: number,
+  name = clip.name,
+): AnimationClip {
+  if (
+    !Number.isFinite(start) ||
+    !Number.isFinite(end) ||
+    start < 0 ||
+    end < start ||
+    end > clip.duration
+  )
+    invalidClip(
+      "Subclip bounds must be a finite ordered interval inside the clip.",
+      { start, end, duration: clip.duration },
+    );
+  const duration = end - start;
+  const tracks = clip.tracks.map((track): AnimationTrackLike => {
+    const sourceTimes = [
+      start,
+      ...track.times.filter((time) => time > start && time < end),
+    ];
+    if (duration > 0) sourceTimes.push(end);
+    const times = sourceTimes.map((time) => time - start);
+    const values = sourceTimes.map((time) =>
+      track.sample(time, track.adapter.clone(track.values[0])),
+    );
+    return {
+      path: track.path,
+      adapter: track.adapter,
+      interpolation: track.interpolation,
+      times,
+      values,
+      startTime: 0,
+      endTime: duration,
+      keyframeCount: times.length,
+      sample(time, out) {
+        return track.sample(
+          time <= 0 ? start : time >= duration ? end : start + time,
+          out,
+        );
+      },
+    };
+  });
+  const events = clip.events
+    .filter((event) => event.time >= start && event.time <= end)
+    .map((event) => ({ ...event, time: event.time - start }));
+  return new AnimationClip({ name, duration, tracks, events });
+}

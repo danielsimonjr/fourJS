@@ -162,3 +162,13 @@ export { createPickProvider } from "./pick-provider.js";
 // Never referenced by `Application`; tree-shakes when unused.
 export type { PreloadManifestIntoCatalogOptions } from "./manifest-catalog.js";
 export { preloadManifestIntoCatalog } from "./manifest-catalog.js";
+
+export type {
+  WebXRView,
+  WebXRFrame,
+  WebXRLayer,
+  WebXRSession,
+  WebXRPresentationOptions,
+  WebXRPresentation,
+} from "./webxr.js";
+export { startWebXRPresentation } from "./webxr.js";
