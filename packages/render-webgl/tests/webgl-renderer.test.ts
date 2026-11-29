@@ -13507,6 +13507,45 @@ describe("WebglRenderer.readPixels (§61, §92; 2026-08-29)", () => {
 });
 
 describe("Standard material normal and occlusion maps", () => {
+  it("packs anisotropy with sheen and film with independent view-local resources", async () => {
+    const { renderer, gl, camera } = await initialized();
+    const root = createRoot();
+    const tex = () => new TestTexture().asTexture;
+    const material = Object.assign(new TestStandardMaterial(), {
+      anisotropy: 0.7,
+      anisotropyRotation: 0.4,
+      anisotropyMap: tex(),
+      anisotropyMapFlipY: true,
+      sheenRoughnessMap: tex(),
+      iridescence: 0.8,
+      iridescenceIOR: 1.5,
+      iridescenceThicknessRange: [100, 400],
+      iridescenceMap: tex(),
+      iridescenceThicknessMap: tex(),
+      alphaCutoff: 0.3,
+      map: tex(),
+    });
+    root.add(standardRenderable(litUvTriangleGeometry(), material));
+    renderer.render(root, [createView(camera)]);
+    const uniforms = standardUniforms(gl);
+    expect(uploadsAt(gl, uniforms.get("unlitMode"))).toEqual(
+      expect.arrayContaining([3, 4, 0]),
+    );
+    expect(
+      uploadsAt(gl, uniforms.get("specularMaps")).some(
+        (v) => (Number(v) & 1536) === 1536,
+      ),
+    ).toBe(true);
+    material.anisotropyMapFlipY = false;
+    material.iridescence = 0;
+    renderer.render(root, [createView(camera)]);
+    material.anisotropy = 0;
+    renderer.render(root, [createView(camera)]);
+    expect(
+      uploadsAt(gl, uniforms.get("anisotropyFactors")).length,
+    ).toBeGreaterThan(2);
+    renderer.dispose();
+  });
   it("packs masked independent optical maps without reserving another fragment sampler", async () => {
     const { renderer, gl, camera } = await initialized();
     const root = createRoot();

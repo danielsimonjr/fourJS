@@ -2251,7 +2251,7 @@ export class WebgpuRenderer implements Renderer {
           const map = directionPass
             ? null
             : opticalPass
-              ? item.material.thicknessMap
+              ? (item.material.thicknessMap ?? null)
               : (material.map ?? null);
           const mapBindGroup =
             map === null || record.uvBuffer === null
@@ -2331,13 +2331,13 @@ export class WebgpuRenderer implements Renderer {
             );
             const sheenColor =
               directionPass && item.kind === "standard"
-                ? item.material.anisotropyMap
+                ? (item.material.anisotropyMap ?? null)
                 : opticalPass
                   ? (item.material.iridescenceMap ?? null)
                   : surfaceMapOf(sampledMaterial, "sheenColorMap");
             const sheenRoughness =
               directionPass && item.kind === "standard"
-                ? item.material.sheenRoughnessMap
+                ? (item.material.sheenRoughnessMap ?? null)
                 : (directionField ??
                   (opticalPass
                     ? (item.material.iridescenceThicknessMap ?? null)

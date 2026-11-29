@@ -11,6 +11,14 @@ function isTransmissive(item: RenderItem): item is StandardRenderItem {
     item.material.transmission > 0
   );
 }
+function addFieldItem(
+  groups: Map<OpticalMaterial, RenderItem[]>,
+  item: StandardRenderItem,
+): void {
+  const group = groups.get(item.material);
+  if (group) group.push(item);
+  else groups.set(item.material, [item]);
+}
 function releaseTargets(
   targets: Map<string, RenderTarget>,
   live?: Set<string>,
@@ -105,11 +113,6 @@ export class TransmissionCapture {
       )
         continue;
       const material = item.material;
-      const add = (groups: Map<OpticalMaterial, RenderItem[]>) => {
-        const group = groups.get(material);
-        if (group) group.push(item);
-        else groups.set(material, [item]);
-      };
       if (
         (material.transmission > 0 &&
           material.thickness > 0 &&
@@ -117,8 +120,9 @@ export class TransmissionCapture {
         (material.iridescence > 0 &&
           (material.iridescenceMap || material.iridescenceThicknessMap))
       )
-        add(volumes);
-      if (material.anisotropy > 0 && material.anisotropyMap) add(directions);
+        addFieldItem(volumes, item);
+      if (material.anisotropy > 0 && material.anisotropyMap)
+        addFieldItem(directions, item);
     }
     if (!needsColor) releaseTargets(this.#targets);
     const passes = [

@@ -48,6 +48,11 @@ export async function probeAnisotropy(backend: "webgl" | "webgpu") {
     filter: "nearest",
     data: Uint8Array.of(255, 128, 255, 255, 128, 255, 255, 255),
   });
+  const zeroStrength = new Texture({
+    width: 1,
+    height: 1,
+    data: Uint8Array.of(128, 255, 0, 255),
+  });
   const read = async () => {
     renderer.render(scene, [view], undefined, target);
     const bytes = new Uint8Array(await renderer.readPixels(target));
@@ -69,6 +74,8 @@ export async function probeAnisotropy(backend: "webgl" | "webgpu") {
     const mappedHorizontal = await read();
     material.setTextureTransform("anisotropyMap", { texCoord: 1 });
     const mappedVertical = await read();
+    material.anisotropyMap = zeroStrength;
+    const mappedIsotropic = await read();
     material.anisotropyMap = null;
     geometry.tangents = new Float32Array((geometry.positions.length / 3) * 4);
     for (let i = 0; i < geometry.tangents.length; i += 4)
@@ -77,6 +84,20 @@ export async function probeAnisotropy(backend: "webgl" | "webgpu") {
     const authoredVertical = await read();
     material.anisotropyRotation = Math.PI / 2;
     const authoredHorizontal = await read();
+    const tilt = Math.sin(0.25) * Math.SQRT1_2;
+    lamp.transform.rotation.set(-tilt, tilt, 0, Math.cos(0.25));
+    for (let i = 0; i < geometry.tangents.length; i += 4)
+      geometry.tangents.set([1, 0, 0, 1], i);
+    geometry.markDirty();
+    material.anisotropyRotation = Math.PI / 4;
+    const positiveHanded = await read();
+    for (let i = 3; i < geometry.tangents.length; i += 4)
+      geometry.tangents[i] = -1;
+    geometry.markDirty();
+    const negativeHanded = await read();
+    material.anisotropyRotation = -Math.PI / 4;
+    const convertedRotation = await read();
+
     return {
       bare,
       horizontal,
@@ -85,9 +106,20 @@ export async function probeAnisotropy(backend: "webgl" | "webgpu") {
       mappedVertical,
       authoredVertical,
       authoredHorizontal,
+      mappedIsotropic,
+      positiveHanded,
+      negativeHanded,
+      convertedRotation,
     };
   } finally {
-    for (const resource of [geometry, material, directions, target, renderer])
+    for (const resource of [
+      geometry,
+      material,
+      directions,
+      zeroStrength,
+      target,
+      renderer,
+    ])
       resource.dispose();
   }
 }

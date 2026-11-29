@@ -514,6 +514,7 @@ ${environment ? ENVIRONMENT_WGSL : ""}
 ${IRIDESCENCE_WGSL}
 
 fn anisotropyFrame(n:vec3<f32>,authored:vec4<f32>,dx:vec3<f32>,dy:vec3<f32>,ux:vec2<f32>,uy:vec2<f32>,sampleValue:vec3<f32>,factors:vec4<f32>)->vec4<f32>{
+  if(factors.x<=0.0){return vec4<f32>(0.0);}
   var t = authored.xyz-n*dot(n,authored.xyz);
   var handed=authored.w;
   if(dot(t,t)<1e-10){

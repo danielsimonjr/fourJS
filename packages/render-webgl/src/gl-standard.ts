@@ -316,6 +316,7 @@ vec3 environmentLobe(vec3 n, vec3 v, vec3 diffuse, vec3 f0, float f90, float alp
 ${IRIDESCENCE_GLSL}
 
 vec4 anisotropyFrame(vec3 n,vec4 authored,vec3 dx,vec3 dy,vec2 ux,vec2 uy,vec3 sampleValue,vec4 factors){
+  if(factors.x<=0.0){return vec4(0.0);}
   vec3 t = authored.xyz-n*dot(n,authored.xyz);
   float handed=authored.w;
   if(dot(t,t)<1e-10){
@@ -1179,12 +1180,10 @@ export class StandardProgram implements Disposable {
   setAnisotropy(strength = 0, rotation = 0, flipY = false): void {
     if (!strength && !this.#anisotropyActive) return;
     this.#anisotropyActive = strength > 0;
-    colorScratch.set([
-      strength,
-      Math.cos(rotation),
-      Math.sin(rotation),
-      flipY ? -1 : 1,
-    ]);
+    colorScratch[0] = strength;
+    colorScratch[1] = Math.cos(rotation);
+    colorScratch[2] = Math.sin(rotation);
+    colorScratch[3] = flipY ? -1 : 1;
     this.#gl.uniform4fv(this.#anisotropyLocation, colorScratch);
   }
   setFilm(weight = 0, ior = 1.3, range?: readonly [number, number]): void {

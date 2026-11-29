@@ -4883,6 +4883,50 @@ describe("WebgpuRenderer standard surface maps (WP-W4.2)", () => {
       .filter((desc) => desc.label === "fourJS:surface");
   }
 
+  it("binds authored and derived anisotropy frames and packs independent film and sheen maps", () => {
+    const geometry = uvTriangle();
+    geometry.uvs1 = new Float32Array(6);
+    const material = Object.assign(new TestStandardMaterial(), {
+      anisotropy: 0.8,
+      anisotropyRotation: 0.39,
+      anisotropyMapFlipY: true,
+      anisotropyMap: new TestTexture(),
+      sheenRoughnessMap: new TestTexture(),
+      iridescence: 0.7,
+      iridescenceMap: new TestTexture(),
+      iridescenceThicknessMap: new TestTexture(),
+    });
+    material.alphaCutoff = 0.2;
+    material.map = new TestTexture();
+    material.textureTransformRows = new Float32Array(136);
+    material.textureTransformRows[131] = 1;
+    draw(material, geometry);
+    expect(moduleLabels(harness.gpu).some((v) => v.includes("|aniso-uv"))).toBe(
+      true,
+    );
+    expect(drawUniformUpload(harness.gpu)).toContain(
+      Math.fround(Math.sin(0.39)),
+    );
+    material.alphaCutoff = null;
+    material.anisotropyMapFlipY = false;
+    Object.assign(geometry, {
+      tangents: Float32Array.of(1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1),
+    });
+    geometry.version++;
+    draw(material, geometry);
+    expect(
+      moduleLabels(harness.gpu).some((v) => v.includes("|aniso-tangent")),
+    ).toBe(true);
+    draw(material, litTriangle());
+    material.anisotropy = 0;
+    material.iridescence = 0;
+    draw(material, geometry);
+    expect(
+      surfaceGroups().every((group) =>
+        group.entries.every((e) => e.binding <= 22),
+      ),
+    ).toBe(true);
+  });
   it("encodes an optical field for independently transformed volume thickness and masked transmission", () => {
     const material = Object.assign(new TestStandardMaterial(), {
       transmission: 1,
