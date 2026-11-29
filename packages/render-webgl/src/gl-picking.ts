@@ -192,6 +192,7 @@ uniform mat4 model;
 
 void main() {
   maskUv = uv;
+  maskColorAlpha = vertexColor.a;
   gl_PointSize = 1.0;
   gl_Position = viewProjection * model * vec4(position, 1.0);
 }
@@ -1400,7 +1401,15 @@ export class WebglPickingService implements PickingService {
           cutoff !== null && material?.map != null
             ? (this.#host.cutoutTexture?.(material.map) ?? null)
             : null;
-        if (texture === null && cutoff !== null && factor < cutoff) continue;
+        const vertexColors =
+          material?.vertexColors === true && geometry.colorBuffer !== null;
+        if (
+          !vertexColors &&
+          texture === null &&
+          cutoff !== null &&
+          factor < cutoff
+        )
+          continue;
         if (texture !== null) {
           gl.activeTexture(GL.TEXTURE0);
           gl.bindTexture(GL.TEXTURE_2D, texture);
@@ -1408,8 +1417,10 @@ export class WebglPickingService implements PickingService {
         }
         program.cutout.set(
           factor,
-          texture === null ? null : cutoff,
+          texture !== null || vertexColors ? cutoff : null,
           material?.textureTransformRows,
+          texture !== null,
+          vertexColors,
         );
         if (!maskPass) {
           encodePickId(tableIndex, idScratch);

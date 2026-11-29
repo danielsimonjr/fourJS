@@ -202,7 +202,7 @@ export interface RasterSource {
 /** Construction options for a {@link CanvasTexture}. */
 export interface CanvasTextureOptions extends Pick<
   TextureSource,
-  "filter" | "wrap" | "mipmaps" | "minFilter" | "anisotropy"
+  "filter" | "wrap" | "wrapS" | "wrapT" | "mipmaps" | "minFilter" | "anisotropy"
 > {
   /**
    * §96 ceiling on `width * height * 4` — refused at construction and on
@@ -551,6 +551,16 @@ export class CanvasTexture implements MaterialTexture, Disposable {
   get wrap(): NonNullable<TextureSource["wrap"]> {
     return this.#sampler.wrap ?? "clamp-to-edge";
   }
+  /** Effective S-axis addressing. */
+  get wrapS() {
+    return this.#sampler.wrapS ?? this.wrap;
+  }
+
+  /** Effective T-axis addressing. */
+  get wrapT() {
+    return this.#sampler.wrapT ?? this.wrap;
+  }
+
   get mipmaps(): boolean {
     return this.#sampler.mipmaps === true;
   }
