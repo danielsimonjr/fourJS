@@ -43,6 +43,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 - Added a bounded asset loader for plain and colored XYZ point clouds.
 
+### 2026-11-29 — WebXR presentation
+
+- `startWebXRPresentation` renders tracked views through native cameras into a WebGL 2 compositor framebuffer. Session end releases the frame loop and leaves the renderer available for ordinary canvas rendering.
+
 ### 2026-11-29 — camera-specific level of detail
 
 - Register alternative scene subtrees with `LOD.addLevel(node, distance)`. Each viewport
