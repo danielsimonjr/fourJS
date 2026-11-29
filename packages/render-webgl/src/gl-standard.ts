@@ -1096,6 +1096,8 @@ export class StandardProgram implements Disposable {
     vertexColors: boolean,
     opacity: number,
     bind: BindStandardTexture,
+    model: Matrix4,
+    receivesShadow: boolean,
     sceneColor: StandardRenderItem["material"]["map"],
   ): void {
     let maps = 0;
@@ -1138,6 +1140,8 @@ export class StandardProgram implements Disposable {
       !!(maps & (1 << OCCLUSION_TEXTURE_UNIT)),
     );
     program.setMapFactors(material.normalScale, material.occlusionStrength);
+    program.setReceivesShadow(receivesShadow);
+    program.setModel(model);
     program.setBaseColor(
       material.baseColor,
       opacity,
