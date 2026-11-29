@@ -27,7 +27,7 @@
  *   normals, uvs, colors, joints, weights, and up to four morph targets (`targets[0]`
  *   `POSITION`/`NORMAL` stored as absolute `positions1`/`normals1`, further
  *   targets as absolute `extraMorphTargets`) — plus
- *   indices, `triangles` and `lines` modes, interleaved and strided accessors.
+ *   indices, `triangles` and `lines` modes, interleaved, strided and sparse accessors.
  * - **Materials**: §59's metallic-roughness tier — base colour factor and
  *   texture, metallic/roughness factors, packed `metallicRoughnessTexture`
  *   (linear), emissive factor, `OPAQUE`/`BLEND`. Packed MR and emissive
@@ -63,11 +63,11 @@
  * **Refused, loudly and by name** (§85, §96 — retrying cannot fix a file):
  * any `extensionsRequired` entry other than `KHR_draco_mesh_compression`
  * (with `dracoDecoder`) and `KHR_texture_basisu` (with `basisTranscoder`),
- * sparse accessors, more than four morph targets (`primitive.targets.length`
+ * more than four morph targets (`primitive.targets.length`
  * or `meshes.weights`/`nodes.weights` outside 1..4, a target `TANGENT`
  * stream), `CUBICSPLINE` samplers, `MASK` alpha (no cutoff in the material
  * tier), point/strip/fan primitive modes, `TEXCOORD_1`-indexed texture slots,
- * accessors without a buffer view (except Draco-backed ones), and non-base64
+ * accessors without a buffer view (except sparse and Draco-backed ones), and non-base64
  * `data:` URIs.
  *
  * **Ignored with a record** (content whose absence cannot corrupt the
@@ -427,6 +427,8 @@ export interface GltfLoaderOptions {
    * `AssetManager` that fetched it.
    */
   readonly maximumBytes?: number;
+  /** Aggregate decoded bytes produced by sparse accessor reads per document. Defaults to 64 MiB. */
+  readonly maximumSparseBytes?: number;
 
   /**
    * Whether a document may name an **absolute** or root-relative subresource
@@ -960,12 +962,14 @@ function parseGlbContainer(bytes: Uint8Array, url: string): GlbChunks {
 
 /** A structural buffer-view record, bounds-checked against its buffer. */
 interface ViewRecord {
+  readonly hasTarget: boolean;
   readonly bytes: Uint8Array;
   readonly byteStride: number | null;
 }
 
 /** A structural accessor record, bounds-checked lazily per read. */
 interface AccessorRecord {
+  readonly sparse?: SparseOverlay;
   readonly view: number;
   readonly byteOffset: number;
   readonly componentType: number;
@@ -982,6 +986,7 @@ type NormalizedPolicy = "none" | "unsigned" | "all";
  * options, so helper signatures stay legible.
  */
 interface ParseContext {
+  remainingSparseBytes: number;
   readonly url: string;
   readonly views: readonly ViewRecord[];
   readonly accessors: readonly AccessorRecord[];
@@ -1050,16 +1055,16 @@ function readFloats(
 
   const components = TYPE_COMPONENTS[accessor.type];
   const componentBytes = COMPONENT_BYTES[componentType];
-  const view = viewOf(context, accessor, accessorIndex, where);
-  const elementBytes = components * componentBytes;
-  const stride = view.byteStride ?? elementBytes;
-  boundAccessor(context, accessor, accessorIndex, stride, elementBytes, where);
-
-  const data = view.bytes;
-  const reader = new DataView(data.buffer, data.byteOffset, data.byteLength);
+  const visit = accessorElements(
+    context,
+    accessor,
+    accessorIndex,
+    components * componentBytes,
+    components * 4,
+    where,
+  );
   const out = new Float32Array(accessor.count * components);
-  for (let element = 0; element < accessor.count; element += 1) {
-    const base = accessor.byteOffset + element * stride;
+  visit((element, reader, base) => {
     for (let component = 0; component < components; component += 1) {
       const offset = base + component * componentBytes;
       let value: number;
@@ -1084,7 +1089,7 @@ function readFloats(
       }
       out[element * components + component] = value;
     }
-  }
+  });
   return out;
 }
 
@@ -1111,16 +1116,16 @@ function readJoints(
     );
   }
   const componentBytes = COMPONENT_BYTES[componentType];
-  const view = viewOf(context, accessor, accessorIndex, where);
-  const elementBytes = 4 * componentBytes;
-  const stride = view.byteStride ?? elementBytes;
-  boundAccessor(context, accessor, accessorIndex, stride, elementBytes, where);
-
-  const data = view.bytes;
-  const reader = new DataView(data.buffer, data.byteOffset, data.byteLength);
+  const visit = accessorElements(
+    context,
+    accessor,
+    accessorIndex,
+    4 * componentBytes,
+    8,
+    where,
+  );
   const out = new Uint16Array(accessor.count * 4);
-  for (let element = 0; element < accessor.count; element += 1) {
-    const base = accessor.byteOffset + element * stride;
+  visit((element, reader, base) => {
     for (let component = 0; component < 4; component += 1) {
       const offset = base + component * componentBytes;
       out[element * 4 + component] =
@@ -1128,7 +1133,7 @@ function readJoints(
           ? reader.getUint8(offset)
           : reader.getUint16(offset, true);
     }
-  }
+  });
   return out;
 }
 
@@ -1164,30 +1169,21 @@ function readIndices(
       { accessor: accessorIndex, componentType },
     );
   }
-  const view = viewOf(context, accessor, accessorIndex, where);
-  if (view.byteStride !== null) {
-    refuse(url, where, "an index buffer view must not declare byteStride.", {
-      accessor: accessorIndex,
-    });
-  }
   const componentBytes = COMPONENT_BYTES[componentType];
-  boundAccessor(
+  const visit = accessorElements(
     context,
     accessor,
     accessorIndex,
     componentBytes,
-    componentBytes,
+    componentType === 5125 ? 4 : 2,
     where,
+    true,
   );
-
-  const data = view.bytes;
-  const reader = new DataView(data.buffer, data.byteOffset, data.byteLength);
   const out =
     componentType === 5125
       ? new Uint32Array(accessor.count)
       : new Uint16Array(accessor.count);
-  for (let i = 0; i < accessor.count; i += 1) {
-    const offset = accessor.byteOffset + i * componentBytes;
+  visit((i, reader, offset) => {
     const value =
       componentType === 5121
         ? reader.getUint8(offset)
@@ -1203,51 +1199,197 @@ function readIndices(
       );
     }
     out[i] = value;
-  }
+  });
   return out;
 }
 
-/** Resolves an accessor's view; a view-less accessor is refused by name. */
-function viewOf(
+/** Sparse indices and replacements are read directly from the original file buffers. */
+interface SparseOverlay {
+  readonly indices: DataView;
+  readonly indexBytes: number;
+  readonly values: DataView;
+  readonly count: number;
+}
+
+/** Reads a sparse destination index at the declared unsigned width. */
+function sparseDestination(sparse: SparseOverlay, slot: number): number {
+  const offset = slot * sparse.indexBytes;
+  if (sparse.indexBytes === 1) return sparse.indices.getUint8(offset);
+  return sparse.indexBytes === 2
+    ? sparse.indices.getUint16(offset, true)
+    : sparse.indices.getUint32(offset, true);
+}
+
+/** Validates one packed sparse indices or values span without copying it. */
+function sparseSpan(
+  context: ParseContext,
+  record: Record<string, unknown>,
+  bytes: number,
+  alignment: number,
+  where: string,
+  absoluteAlignment = alignment,
+): DataView {
+  const { url, views } = context;
+  const view =
+    views[
+      requiredIndex(
+        record["bufferView"],
+        views.length,
+        url,
+        where + ".bufferView",
+      )
+    ];
+  if (view.byteStride !== null || view.hasTarget)
+    refuse(
+      url,
+      where,
+      "sparse buffer views must have no byteStride or target.",
+    );
+  const offset = optionalNumber(record, "byteOffset", 0, url, where);
+  if (
+    !Number.isSafeInteger(offset) ||
+    offset < 0 ||
+    offset % alignment ||
+    (view.bytes.byteOffset + offset) % absoluteAlignment
+  )
+    refuse(url, where, "sparse byte offset must be aligned and non-negative.");
+  if (bytes > view.bytes.byteLength - offset)
+    refuse(url, where, "sparse span exceeds its buffer view.");
+  return new DataView(view.bytes.buffer, view.bytes.byteOffset + offset, bytes);
+}
+
+/** Validates ordered indices and packed values, including glTF matrix column padding. */
+function parseSparseOverlay(
+  context: ParseContext,
+  value: unknown,
+  type: string,
+  componentType: number,
+  accessorCount: number,
+  where: string,
+): SparseOverlay {
+  const { url } = context;
+  const record = asObject(value, url, where);
+  const count = record["count"];
+  if (
+    typeof count !== "number" ||
+    !Number.isSafeInteger(count) ||
+    count < 1 ||
+    count > accessorCount
+  )
+    refuse(
+      url,
+      where + ".count",
+      "expected a positive sparse count no greater than the accessor count.",
+    );
+  const indices = asObject(record["indices"], url, where + ".indices");
+  const values = asObject(record["values"], url, where + ".values");
+  const indexType = indices["componentType"];
+  if (indexType !== 5121 && indexType !== 5123 && indexType !== 5125)
+    refuse(
+      url,
+      where + ".indices.componentType",
+      "expected unsigned byte, short or int.",
+    );
+  const indexBytes = COMPONENT_BYTES[indexType];
+  const bytes = COMPONENT_BYTES[componentType];
+  const dimension = type.startsWith("MAT") ? Number(type.slice(3)) : 0;
+  const columnBytes = dimension * bytes;
+  const columnStride = Math.ceil(columnBytes / 4) * 4;
+  const stride = dimension
+    ? columnStride * dimension
+    : TYPE_COMPONENTS[type] * bytes;
+  // Padding after the last matrix column of the last element may be omitted.
+  const span = stride * count - (dimension ? columnStride - columnBytes : 0);
+  const result = {
+    count,
+    indexBytes,
+    indices: sparseSpan(
+      context,
+      indices,
+      count * indexBytes,
+      indexBytes,
+      where + ".indices",
+    ),
+    values: sparseSpan(
+      context,
+      values,
+      span,
+      bytes,
+      where + ".values",
+      dimension ? Math.max(4, bytes) : bytes,
+    ),
+  };
+  let previous = -1;
+  for (let i = 0; i < count; i++) {
+    const index = sparseDestination(result, i);
+    if (index <= previous || index >= accessorCount)
+      refuse(
+        url,
+        where + ".indices",
+        "sparse indices must increase strictly within the accessor.",
+      );
+    previous = index;
+  }
+  return result;
+}
+
+/** Reserves expanded native attribute storage only for an accessor backed by sparse data. */
+function reserveSparseOutput(
+  context: ParseContext,
+  accessorIndex: number,
+  bytesPerElement: number,
+  where: string,
+): void {
+  const accessor = context.accessors[accessorIndex];
+  if (!accessor.sparse) return;
+  const bytes = bytesPerElement * accessor.count;
+  if (!Number.isSafeInteger(bytes) || bytes > context.remainingSparseBytes)
+    refuse(
+      context.url,
+      where,
+      "expanded sparse accessor streams exceed maximumSparseBytes.",
+      { accessor: accessorIndex, limitName: "maximumSparseBytes" },
+    );
+  context.remainingSparseBytes -= bytes;
+}
+
+/** Bounds-checks the base and reserves sparse output before a native attribute is allocated. */
+function accessorElements(
   context: ParseContext,
   accessor: AccessorRecord,
   accessorIndex: number,
+  elementBytes: number,
+  outputBytes: number,
   where: string,
-): ViewRecord {
-  if (accessor.view < 0) {
+  indices = false,
+) {
+  const { url } = context;
+  const view = context.views[accessor.view];
+  const sparse = accessor.sparse;
+  const stride = view?.byteStride ?? elementBytes;
+  if (!view && !sparse)
     refuse(
-      context.url,
+      url,
       where,
       `accessor ${String(accessorIndex)} has no bufferView (an all-zeros accessor), refused by name at this tier.`,
       { accessor: accessorIndex },
     );
-  }
-  return context.views[accessor.view];
-}
-
-/** Bounds-checks one accessor read against its buffer view (§96). */
-function boundAccessor(
-  context: ParseContext,
-  accessor: AccessorRecord,
-  accessorIndex: number,
-  stride: number,
-  elementBytes: number,
-  where: string,
-): void {
-  if (stride < elementBytes) {
+  if (indices && view && view.byteStride !== null)
+    refuse(url, where, "an index buffer view must not declare byteStride.", {
+      accessor: accessorIndex,
+    });
+  if (stride < elementBytes)
     refuse(
-      context.url,
+      url,
       where,
       `accessor ${String(accessorIndex)}: byteStride ${String(stride)} is smaller than one ${String(elementBytes)}-byte element.`,
       { accessor: accessorIndex, stride, elementBytes },
     );
-  }
-  const view = viewOf(context, accessor, accessorIndex, where);
   const needed =
     accessor.byteOffset + stride * (accessor.count - 1) + elementBytes;
-  if (needed > view.bytes.byteLength) {
+  if (view && needed > view.bytes.byteLength)
     refuse(
-      context.url,
+      url,
       where,
       `accessor ${String(accessorIndex)} reads ${String(needed)} bytes from a ${String(view.bytes.byteLength)}-byte buffer view (§96 bounds checking).`,
       {
@@ -1256,7 +1398,40 @@ function boundAccessor(
         viewByteLength: view.bytes.byteLength,
       },
     );
-  }
+  reserveSparseOutput(context, accessorIndex, outputBytes, where);
+  const base =
+    view &&
+    new DataView(
+      view.bytes.buffer,
+      view.bytes.byteOffset,
+      view.bytes.byteLength,
+    );
+  return (
+    visit: (element: number, reader: DataView, offset: number) => void,
+  ): void => {
+    if (!base && sparse) {
+      // Typed output is initialized to zero. Visit only the actual overrides.
+      for (let slot = 0; slot < sparse.count; slot++)
+        visit(
+          sparseDestination(sparse, slot),
+          sparse.values,
+          slot * elementBytes,
+        );
+      return;
+    }
+    if (!base) return;
+    let slot = 0;
+    let next = sparse ? sparseDestination(sparse, 0) : -1;
+    for (let i = 0; i < accessor.count; i++) {
+      if (sparse && i === next) {
+        visit(i, sparse.values, slot * elementBytes);
+        slot++;
+        next = slot < sparse.count ? sparseDestination(sparse, slot) : -1;
+      } else {
+        visit(i, base, accessor.byteOffset + i * stride);
+      }
+    }
+  };
 }
 
 /** Reads a strictly-increasing keyframe time accessor (§85, §17). */
@@ -1343,6 +1518,14 @@ export function createGltfLoader(
       { context: { limitName: "maximumBytes", found: maximumBytes } },
     );
   }
+  const maximumSparseBytes =
+    options.maximumSparseBytes ?? DEFAULT_MAXIMUM_BYTES;
+  if (!Number.isSafeInteger(maximumSparseBytes) || maximumSparseBytes < 1) {
+    throw new FourError(
+      "INVALID_APPLICATION_STATE",
+      "maximumSparseBytes must be a positive safe integer.",
+    );
+  }
   const decodeText = options.decodeText ?? resolveGlobalTextDecoder();
 
   return {
@@ -1364,6 +1547,7 @@ export function createGltfLoader(
         decodeTexture: options.decodeTexture,
         probeTexture: options.probeTexture,
         maximumBytes,
+        maximumSparseBytes,
         maximumDecodedBytes: options.maximumDecodedBytes,
         maximumExpansionRatio: options.maximumExpansionRatio,
         maximumWorkingBytes: options.maximumWorkingBytes,
@@ -1386,6 +1570,7 @@ interface ResolvedOptions {
   readonly decodeTexture: TexelDecodeLike | undefined;
   readonly probeTexture: TexelProbeLike | undefined;
   readonly maximumBytes: number;
+  readonly maximumSparseBytes: number;
   readonly maximumDecodedBytes: number | undefined;
   readonly maximumExpansionRatio: number | undefined;
   readonly maximumWorkingBytes: number | undefined;
@@ -1644,6 +1829,7 @@ async function parseGltf(
   }
 
   const context: ParseContext = {
+    remainingSparseBytes: options.maximumSparseBytes,
     url,
     views: [],
     accessors: [],
@@ -1728,6 +1914,7 @@ async function parseGltf(
       byteStride = strideValue;
     }
     views.push({
+      hasTarget: record["target"] !== undefined,
       bytes: buffers[buffer].subarray(byteOffset, byteOffset + byteLength),
       byteStride,
     });
@@ -1738,12 +1925,13 @@ async function parseGltf(
   for (let i = 0; i < accessorRecords.length; i += 1) {
     const where = `accessors[${String(i)}]`;
     const record = asObject(accessorRecords[i], url, where);
-    if (record["sparse"] !== undefined) {
-      refuse(url, where, "sparse accessors are refused by name at this tier.");
-    }
     const viewValue = record["bufferView"];
     // Draco accessors carry only metadata; every read guards `view < 0`.
-    if (viewValue === undefined && options.dracoDecoder === undefined) {
+    if (
+      viewValue === undefined &&
+      record["sparse"] === undefined &&
+      options.dracoDecoder === undefined
+    ) {
       refuse(
         url,
         where,
@@ -1781,12 +1969,38 @@ async function parseGltf(
       });
     }
     const type = record["type"];
-    if (typeof type !== "string" || TYPE_COMPONENTS[type] === undefined) {
+    if (typeof type !== "string" || !Object.hasOwn(TYPE_COMPONENTS, type)) {
       refuse(url, `${where}.type`, `unknown accessor type ${String(type)}.`, {
         found: type,
       });
     }
+    let sparse: SparseOverlay | undefined;
+    if (record["sparse"] !== undefined) {
+      if (view < 0 && record["byteOffset"] !== undefined)
+        refuse(
+          url,
+          where,
+          "sparse accessor byteOffset requires a base bufferView.",
+        );
+      if (
+        view >= 0 &&
+        (byteOffset % COMPONENT_BYTES[componentType] !== 0 ||
+          (views[view].bytes.byteOffset + byteOffset) %
+            (type.startsWith("MAT") ? 4 : COMPONENT_BYTES[componentType]) !==
+            0)
+      )
+        refuse(url, where, "sparse accessor base is misaligned.");
+      sparse = parseSparseOverlay(
+        context,
+        record["sparse"],
+        type,
+        componentType,
+        count,
+        where + ".sparse",
+      );
+    }
     accessors.push({
+      sparse,
       view,
       byteOffset,
       componentType,
@@ -3041,6 +3255,12 @@ function parsePrimitive(
       `${where}.attributes.COLOR_0`,
     );
     if (context.accessors[colorIndex].type === "VEC3") {
+      reserveSparseOutput(
+        context,
+        colorIndex,
+        16,
+        where + ".attributes.COLOR_0",
+      );
       colors = new Float32Array(vertexCount * 4);
       for (let v = 0; v < vertexCount; v += 1) {
         colors[v * 4] = raw[v * 3];
@@ -3186,7 +3406,7 @@ function parsePrimitive(
           "none",
           `${targetWhere}.POSITION`,
         );
-        targetPositions = new Float32Array(delta.length);
+        targetPositions = delta;
         for (let i = 0; i < delta.length; i += 1) {
           targetPositions[i] = positions[i] + delta[i];
         }
@@ -3208,7 +3428,7 @@ function parsePrimitive(
           "none",
           `${targetWhere}.NORMAL`,
         );
-        targetNormals = new Float32Array(delta.length);
+        targetNormals = delta;
         for (let i = 0; i < delta.length; i += 1) {
           targetNormals[i] = normals[i] + delta[i];
         }

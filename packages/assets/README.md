@@ -82,7 +82,10 @@ an application that pre-flipped its rows. Transcodes are capped per call by
 `maximumDecodedBytes` and per document by `maximumWorkingBytes`. `weights`
 animation channels parse (SCALAR output, N values per key)
 and bind at `morphWeights.<node>.<k>`. Still refused: `CUBICSPLINE`, `TANGENT`
-morph streams, more than four targets, sparse accessors.
+morph streams and more than four targets. Sparse accessors overlay ordered index
+and value records on zero-filled or strided dense bases. The per-document
+`maximumSparseBytes` limit defaults to 64 MiB and bounds expanded typed arrays
+across all sparse reads, including repeated references and RGB-to-RGBA conversion.
 
 ## Bounded WebP and AVIF decoding (§96)
 
