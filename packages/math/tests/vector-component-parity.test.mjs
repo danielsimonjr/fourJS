@@ -234,3 +234,25 @@ describe("matrix, color, Euler and quaternion conversions", () => {
     },
   );
 });
+
+it("rotates around a distant center before adding back its translation", () => {
+  const center = 1e16;
+  const angle = Math.PI / 3;
+  const actual = new Vector2(center + 2, 7).rotateAround(
+    new Vector2(center, 0),
+    angle,
+  );
+  const expected = new three.Vector2(center + 2, 7).rotateAround(
+    new three.Vector2(center, 0),
+    angle,
+  );
+  expect([...actual]).toEqual([...expected]);
+});
+
+it("keeps signed zero when projecting onto a plane with a zero normal", () => {
+  const actual = new Vector3(-0, 0, -0).projectOnPlane(new Vector3());
+  const expected = new three.Vector3(-0, 0, -0).projectOnPlane(
+    new three.Vector3(),
+  );
+  expect([...actual]).toEqual([...expected]);
+});

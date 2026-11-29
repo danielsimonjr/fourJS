@@ -459,8 +459,8 @@ export class Vector3 {
   /** Projects onto the plane through the origin perpendicular to the supplied normal. */
   projectOnPlane(normal: Vector3): this {
     const lengthSq = normal.lengthSq();
-    const factor = lengthSq === 0 ? 0 : -this.dot(normal) / lengthSq;
-    return this.addScaled(normal, factor);
+    if (lengthSq === 0) return this.set(this.x, this.y, this.z);
+    return this.addScaled(normal, -this.dot(normal) / lengthSq);
   }
 
   /** Reflects across a plane through the origin with the supplied unit normal. */

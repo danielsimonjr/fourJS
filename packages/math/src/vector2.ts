@@ -347,7 +347,7 @@ export class Vector2 {
     const y = this.y - center.y;
     const cos = Math.cos(angle);
     const sin = Math.sin(angle);
-    return this.set(center.x + x * cos - y * sin, center.y + x * sin + y * cos);
+    return this.set(x * cos - y * sin + center.x, x * sin + y * cos + center.y);
   }
 
   /** Reads a zero-based component and throws for an invalid index. */
