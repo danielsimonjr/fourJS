@@ -437,6 +437,8 @@ export function instantiateGltf(asset: GltfAsset): GltfInstance {
         baseColor: record.baseColor,
         metalness: record.metalness,
         ior: record.ior ?? 1.5,
+        clearcoat: record.clearcoat ?? 0,
+        clearcoatRoughness: record.clearcoatRoughness ?? 0,
         roughness: record.roughness,
         emissive: record.emissive,
         transparent: record.transparent,

@@ -5369,6 +5369,7 @@ describe("LitProgram — compilation and linking (§61, §68, §89)", () => {
       "hemisphereGround",
       "hemisphereUp",
       "useHemisphere",
+      "probe[0]",
       // §69's shadow map (R-18, 2026-08-09). Six more locations resolved once,
       // at program creation, and — exactly as R-17's five — not one call
       // issued by a frame in which no light casts (see the byte-identity
@@ -8524,6 +8525,7 @@ describe("StandardProgram — compilation and linking (§59, §61, §89)", () =>
       "hemisphereGround",
       "hemisphereUp",
       "useHemisphere",
+      "probe[0]",
       // §69's shadow map (R-18, 2026-08-09) — the same six names, in the same
       // order, as the lit pipeline's, because both resolve them through the
       // one `ShadowUniforms.resolve`.
@@ -8546,6 +8548,7 @@ describe("StandardProgram — compilation and linking (§59, §61, §89)", () =>
       "alphaCutoff",
       "alphaMaskEnabled",
       "useVertexColors",
+      "clearcoatFactors",
     ]);
     expect(program.disposed).toBe(false);
   });
@@ -8665,6 +8668,20 @@ describe("StandardProgram — compilation and linking (§59, §61, §89)", () =>
     // Scratch is copied at upload time, as everywhere in this backend.
     emissive[0] = 0;
     expect(uploadsAt(gl, uniforms.get("emissive"))).toEqual([[4, 2, 1]]);
+  });
+
+  it("restores clearcoat when switching surfaces and skips repeated uploads", () => {
+    const gl = createFakeGl(),
+      program = StandardProgram.create(gl);
+    program.setSurface(0, 1, [0, 0, 0], 0.04, 0.75, 0.5);
+    program.setSurface(0, 1, [0, 0, 0], 0.04, 0.75, 0.5);
+    program.setSurface(0, 1, [0, 0, 0]);
+    expect(uploadsAt(gl, standardUniforms(gl).get("clearcoatFactors"))).toEqual(
+      [
+        [0.75, 0.5, 0],
+        [0, 0, 0],
+      ],
+    );
   });
 
   it("restores the default dielectric when switching surface materials", () => {
