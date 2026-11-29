@@ -116,7 +116,12 @@
  */
 
 import type { StaticTriangleIndex } from "./static-triangle-index.js";
-import { triangleParameter, type PickableTriangles } from "./triangle-data.js";
+import {
+  triangleParameter,
+  type TrianglePickSurface,
+  type TrianglePickPool,
+  type PickableTriangles,
+} from "./triangle-data.js";
 import { FourError } from "@fourjs/core";
 import {
   Matrix4,
@@ -185,40 +190,23 @@ const inverseCache = new WeakMap<Node, InverseEntry>();
  * hit is rejected. NaN comparisons are false, so non-finite inputs fall
  * through to the exact test. Non-affine matrices skip the broad phase.
  */
-function passesBroadPhase(
-  e: Float64Array,
-  min: Vector3,
-  max: Vector3,
-  ox: number,
-  oy: number,
-  oz: number,
-  dx: number,
-  dy: number,
-  dz: number,
-): boolean {
-  if (e[3] !== 0 || e[7] !== 0 || e[11] !== 0 || e[15] !== 1) {
-    return true;
-  }
-  const cx = (min.x + max.x) * 0.5;
-  const cy = (min.y + max.y) * 0.5;
-  const cz = (min.z + max.z) * 0.5;
-  const hx = (max.x - min.x) * 0.5;
-  const hy = (max.y - min.y) * 0.5;
-  const hz = (max.z - min.z) * 0.5;
-  const wx = e[0] * cx + e[4] * cy + e[8] * cz + e[12] - ox;
-  const wy = e[1] * cx + e[5] * cy + e[9] * cz + e[13] - oy;
-  const wz = e[2] * cx + e[6] * cy + e[10] * cz + e[14] - oz;
-  const r =
-    hx * Math.sqrt(e[0] * e[0] + e[1] * e[1] + e[2] * e[2]) +
-    hy * Math.sqrt(e[4] * e[4] + e[5] * e[5] + e[6] * e[6]) +
-    hz * Math.sqrt(e[8] * e[8] + e[9] * e[9] + e[10] * e[10]);
-  const dd = dx * dx + dy * dy + dz * dz;
-  // |w x d|^2 / |d|^2 == |w|^2 - (w.d)^2 / |d|^2, computed via the cross product (no cancellation).
-  const crx = wy * dz - wz * dy;
-  const cry = wz * dx - wx * dz;
-  const crz = wx * dy - wy * dx;
-  const distSq = (crx * crx + cry * cry + crz * crz) / dd;
-  return !(distSq > r * r * (1 + 1e-9) + 1e-300);
+function passesBroadPhase(world: Matrix4, min: Vector3, max: Vector3): boolean {
+  const e = world.elements;
+  if (e[3] !== 0 || e[7] !== 0 || e[11] !== 0 || e[15] !== 1) return true;
+  // Reuse the candidate-ray scratch before it is overwritten by the inverse transform.
+  localOrigin
+    .addVectors(min, max)
+    .scale(0.5)
+    .applyMatrix4(world)
+    .sub(rayOrigin);
+  localDirection.crossVectors(localOrigin, rayDirection);
+  const distSq = localDirection.lengthSq() / rayDirection.lengthSq();
+  const radius =
+    0.5 *
+    ((max.x - min.x) * Math.hypot(e[0], e[1], e[2]) +
+      (max.y - min.y) * Math.hypot(e[4], e[5], e[6]) +
+      (max.z - min.z) * Math.hypot(e[8], e[9], e[10]));
+  return !(distSq > radius * radius * (1 + 1e-9) + 1e-300);
 }
 
 /**
@@ -463,6 +451,8 @@ export interface PickHit {
    * copy it, never keep it across the next {@link pick} into the same array.
    */
   point: Vector3;
+  /** Pooled source-face details for exact triangle hits. Bounds and pixel-only hits omit them. */
+  surface?: TrianglePickSurface;
 }
 
 /** Pooled backing store for one `out` array. */
@@ -660,15 +650,25 @@ function assertTriangles(triangles: PickableTriangles, node: Node): void {
  * describes this candidate — immediately after {@link rayBoxParameter}, exactly
  * as {@link passesAlphaMask} must.
  */
-function intersectTriangles(triangles: PickableTriangles): number {
+function intersectTriangles(
+  triangles: PickableTriangles,
+  surface?: TrianglePickSurface,
+): number {
   const count =
     (triangles.indices?.length ?? triangles.positions.length / 3) / 3;
-  let best = MISS;
+  let best = Infinity;
   for (let i = 0; i < count; i++) {
-    const t = triangleParameter(triangles, i, localOrigin, localDirection);
-    if (t >= 0 && (best === MISS || t < best)) best = t;
+    const t = triangleParameter(
+      triangles,
+      i,
+      localOrigin,
+      localDirection,
+      surface,
+      best,
+    );
+    if (t >= 0 && t < best) best = t;
   }
-  return best;
+  return best === Infinity ? MISS : best;
 }
 
 /**
@@ -743,9 +743,10 @@ export function pick(
   pickables: readonly Pickable[],
   out: PickHit[] = [],
   depthRange: DepthRange = DEFAULT_DEPTH_RANGE,
+  surfaces?: TrianglePickPool,
 ): PickHit[] {
   createPickRay(camera, ndcX, ndcY, rayOrigin, rayDirection, depthRange);
-  return intersectCandidates(camera, pickables, out);
+  return intersectCandidates(camera, pickables, out, surfaces);
 }
 
 /** Intersects a node's world-space forward (local −Z) ray using native hit-test modes.
@@ -754,17 +755,19 @@ export function pickFromNode(
   node: Node,
   pickables: readonly Pickable[],
   out: PickHit[] = [],
+  surfaces?: TrianglePickPool,
 ): PickHit[] {
   const world = resolveWorldTransform(node);
   rayOrigin.setFromMatrixPosition(world);
   rayDirection.set(0, 0, -1).transformDirection(world).normalize();
-  return intersectCandidates(node, pickables, out);
+  return intersectCandidates(node, pickables, out, surfaces);
 }
 
 function intersectCandidates(
   viewer: Node,
   pickables: readonly Pickable[],
   out: PickHit[],
+  surfaces?: TrianglePickPool,
 ): PickHit[] {
   const pool = poolFor(out);
 
@@ -793,21 +796,7 @@ function intersectCandidates(
         continue;
       }
       // World-space broad phase before the inverse (M4); see passesBroadPhase.
-      if (
-        !passesBroadPhase(
-          world.elements,
-          min,
-          max,
-          rayOrigin.x,
-          rayOrigin.y,
-          rayOrigin.z,
-          rayDirection.x,
-          rayDirection.y,
-          rayDirection.z,
-        )
-      ) {
-        continue;
-      }
+      if (!passesBroadPhase(world, min, max)) continue;
       const version = pickable.node.transform.worldVersion;
       let entry = inverseCache.get(pickable.node);
       if (entry === undefined) {
@@ -840,12 +829,19 @@ function intersectCandidates(
       // explicit mode selects one strategy and requires its data (§85);
       // "bounds" runs neither block. Validated here — the first moment each
       // record is actually consulted.
+      let surface: TrianglePickSurface | undefined;
       if (mode === null || mode === "geometry") {
+        if (pickable.triangleIndex || pickable.triangles)
+          surface = surfaces?.at(count);
         if (pickable.triangleIndex !== undefined) {
-          t = pickable.triangleIndex.intersectRay(localOrigin, localDirection);
+          t = pickable.triangleIndex.intersectRay(
+            localOrigin,
+            localDirection,
+            surface,
+          );
         } else if (pickable.triangles !== undefined) {
           assertTriangles(pickable.triangles, pickable.node);
-          t = intersectTriangles(pickable.triangles);
+          t = intersectTriangles(pickable.triangles, surface);
         } else if (mode === "geometry") {
           refuseMissingModeData(pickable.node, mode, "triangles");
         }
@@ -867,6 +863,7 @@ function intersectCandidates(
       }
 
       const hit = hitAt(pool, count, pickable.node);
+      hit.surface = surface;
       hit.node = pickable.node;
       hit.distance = t;
       hit.point.copy(rayDirection).scale(t).add(rayOrigin);

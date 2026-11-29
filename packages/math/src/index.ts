@@ -19,6 +19,7 @@ export {
 export { Cylindrical } from "./cylindrical.js";
 export { Frustum } from "./frustum.js";
 export type { ComponentArray } from "./math-utils.js";
+export { improvedNoise, SimplexNoise } from "./gradient-noise.js";
 export { MathUtils } from "./math-utils.js";
 export {
   capsuleTriangleContact,

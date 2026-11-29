@@ -41,7 +41,12 @@
  */
 
 import type { Matrix4 } from "@fourjs/math";
-import type { NodeRenderItem, SceneLights, ShaderGraph } from "@fourjs/render";
+import type {
+  GraphEffect,
+  NodeRenderItem,
+  SceneLights,
+  ShaderGraph,
+} from "@fourjs/render";
 
 import type { WebglContext } from "./gl-program.js";
 
@@ -69,6 +74,8 @@ export type NodeItemMaterial = NodeRenderItem["material"];
  * per context; any number of materials share it.
  */
 export interface NodeMaterialProgram {
+  /** Uploads authored screen-pass uniforms in deterministic name order. */
+  setScreenUniforms(uniforms: GraphEffect["uniforms"]): void;
   /**
    * The per-view upload stamp: the renderer compares it against its own view
    * counter and re-uploads the view-projection (and render time) only when
