@@ -1,3 +1,4 @@
+import { writeEtc1Block } from "./etc1.js";
 import type { DecodedTexels } from "./texture.js";
 
 function rgb565(value: number): number[] {
@@ -49,6 +50,18 @@ export function decodeLegacySurface(
         data[dst + 2] = bytes[src + (redFirst ? 2 : 0)];
         data[dst + 3] = alpha ? bytes[src + 3] : 255;
       }
+  } else if (format === "ETC1") {
+    for (let y = 0; y < height; y += 4)
+      for (let x = 0; x < width; x += 4)
+        writeEtc1Block(
+          view,
+          offset + (y / 4) * stride + (x / 4) * 8,
+          data,
+          x,
+          y,
+          width,
+          height,
+        );
   } else {
     for (let y = 0; y < height; y += 4)
       for (let x = 0; x < width; x += 4) {

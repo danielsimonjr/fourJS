@@ -13,6 +13,7 @@ const identifier = [
   0xab, 0x4b, 0x54, 0x58, 0x20, 0x31, 0x31, 0xbb, 0x0d, 0x0a, 0x1a, 0x0a,
 ];
 const blocks = new Map([
+  [0x8d64, "ETC1"],
   [0x83f0, "DXT1"],
   [0x83f1, "DXT1"],
   [0x83f2, "DXT3"],
@@ -65,7 +66,7 @@ function surface(encoded: ArrayBuffer, face: number, level: number) {
   )
     throw new RangeError("Unsupported KTX texel format.");
   const pixelBytes = alpha ? 4 : 3,
-    blockBytes = format === "DXT1" ? 8 : 16,
+    blockBytes = format === "DXT1" || format === "ETC1" ? 8 : 16,
     metaEnd = 64 + word(60);
   if (metaEnd > bytes.length || metaEnd % 4)
     throw new RangeError("Invalid KTX metadata length.");
@@ -136,7 +137,7 @@ function surface(encoded: ArrayBuffer, face: number, level: number) {
   };
 }
 
-/** Loads byte RGB(A) and BC1/2/3 KTX 1.1 textures. Explicit axis metadata is normalized to top-left order. */
+/** Loads byte RGB(A) and BC1/2/3 or ETC1 KTX 1.1 textures. Explicit axis metadata is normalized to top-left order. */
 export function createKtx1TextureLoader(options: Ktx1TextureOptions = {}) {
   const { face = 0, level = 0, ...texture } = options;
   if (![face, level].every((n) => Number.isSafeInteger(n) && n >= 0))

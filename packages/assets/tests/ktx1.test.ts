@@ -85,3 +85,19 @@ it("rejects unsupported storage, malformed orientation, out-of-range surfaces an
   ).rejects.toThrow();
   expect(() => createKtx1TextureLoader({ level: -1 })).toThrow();
 });
+it("reads ETC1 individual and differential colors and rejects invalid differential endpoints", async () => {
+  const { bytes, put, starts } = file(0x8d64, [8]);
+  put(36, 4);
+  put(40, 4);
+  const start = starts[0];
+  bytes.set([0x47, 0x58, 0x69, 0, 0, 0, 0, 0], start);
+  const flat = await load(bytes);
+  expect([...flat.data.slice(0, 4)]).toEqual([70, 87, 104, 255]);
+  expect([...flat.data.slice(12, 16)]).toEqual([121, 138, 155, 255]);
+  bytes.set([0x51, 0x57, 0x50, 3, 0, 0, 0, 0], start);
+  const split = await load(bytes);
+  expect([...split.data.slice(0, 4)]).toEqual([84, 84, 84, 255]);
+  expect([...split.data.slice(32, 36)]).toEqual([92, 76, 84, 255]);
+  bytes[start] = 4;
+  await expect(load(bytes)).rejects.toThrow();
+});
