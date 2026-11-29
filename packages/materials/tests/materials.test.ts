@@ -1057,3 +1057,21 @@ it("keeps sheen factor edits atomic, validates roughness and tracks both maps", 
   material.sheenRoughnessMap = null;
   expect(material.version).toBe(4);
 });
+
+it("validates optical volume tint and attenuation distance atomically", () => {
+  const m = new StandardMaterial();
+  expect(m.attenuationColor).toEqual([1, 1, 1]);
+  expect(m.attenuationDistance).toBe(Infinity);
+  m.setAttenuationColor(0, 0.5, 1);
+  m.attenuationDistance = 2;
+  m.thicknessMap = null;
+  expect(() => m.setAttenuationColor(0.2, 1.1, 0)).toThrow();
+  expect(m.attenuationColor).toEqual([0, 0.5, 1]);
+  expect(m.thicknessMap).toBeNull();
+  for (const distance of [0, -1, NaN])
+    expect(() => {
+      m.attenuationDistance = distance;
+    }).toThrow();
+  expect(m.attenuationDistance).toBe(2);
+  expect(() => new StandardMaterial({ attenuationDistance: 0 })).toThrow();
+});

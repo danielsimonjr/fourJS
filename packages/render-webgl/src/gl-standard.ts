@@ -75,10 +75,13 @@ import { useFogProgram } from "./gl-program.js";
  * them. Tone mapping — §60a's other half — waits on HDR float targets.
  */
 
+import type { Node } from "@fourjs/scene";
+import type { TextureCache } from "./gl-texture.js";
 import type { Disposable } from "@fourjs/core";
 import type { Matrix4, Vector3 } from "@fourjs/math";
 import {
   TransmissionCapture,
+  getEnvironmentLight,
   type SceneLights,
   type StandardRenderItem,
 } from "@fourjs/render";
@@ -157,7 +160,7 @@ void main() {
 }
 `;
 
-const IDENTITY_UV_ROWS = new Float32Array(104);
+const IDENTITY_UV_ROWS = new Float32Array(112);
 
 /**
  * The fragment stage: §59's metallic-roughness BRDF under §68's one directional
@@ -224,10 +227,11 @@ uniform sampler2D normalMap;
 uniform bool useNormalMap;
 uniform sampler2D occlusionMap;
 uniform bool useOcclusionMap;
-uniform vec4 textureUvRows[26];
+uniform vec4 textureUvRows[28];
 uniform mat4 viewProjection;
 uniform mat4 model;
 uniform vec3 transmissionParams;
+uniform vec4 volumeAttenuation;
 uniform sampler2D transmissionScene;
 uniform sampler2D transmissionMap;
 uniform vec4 sheenFactors;
@@ -380,6 +384,14 @@ void main() {
   vec2 normalUv = slotUv(vUv, 3);
   vec2 duvdx = dFdx(normalUv);
   vec2 duvdy = dFdy(normalUv);
+  if (unlitMode==3) {
+    float coverage=baseColor.a*(useVertexColors ? vColor.a : 1.0);
+    if ((specularMaps & 1)!=0) coverage*=texture(specularIntensityMap,slotUv(vUv,0)).a;
+    if (alphaMaskEnabled && coverage<alphaCutoff) discard;
+    float weight=(specularMaps & 64)!=0 ? texture(transmissionMap,slotUv(vUv,10)).r : 1.0;
+    fragColor=vec4(weight,useMap ? texture(map,slotUv(vUv,13)).g:1.0,0,1);
+    return;
+  }
   vec4 base = useVertexColors ? baseColor * vColor : baseColor;
   if (useMap) {
     base *= texture(map, slotUv(vUv, 0));
@@ -402,7 +414,13 @@ void main() {
 
     vec3 albedo = base.rgb;
     float transmitted = transmissionParams.x;
-    if ((specularMaps & 64) != 0) transmitted *= texture(transmissionMap, slotUv(vUv,10)).r;
+    float thickness=transmissionParams.y;
+    if ((specularMaps & 512)!=0) {
+      vec4 entry=viewProjection*vec4(vWorldPosition,1);
+      vec2 field=texture(transmissionMap,entry.xy/entry.w*0.5+0.5).rg;
+      transmitted*=field.r;
+      thickness*=field.g;
+    } else if ((specularMaps & 64) != 0) transmitted *= texture(transmissionMap, slotUv(vUv,10)).r;
     vec3 diffuseColor = albedo * (1.0 - metal) * (1.0-transmitted);
     vec4 sheen=sheenFactors;
     if ((specularMaps & 128)!=0) sheen.rgb*=texture(sheenColorMap,slotUv(vUv,11)).rgb;
@@ -440,7 +458,8 @@ void main() {
       if (transmitted > 0.0) {
         vec3 ray = refract(-v,n,transmissionParams.z);
         vec3 scale = vec3(length(model[0].xyz),length(model[1].xyz),length(model[2].xyz));
-        vec4 exitClip = viewProjection * vec4(vWorldPosition + ray * scale * transmissionParams.y,1.0);
+        vec3 path=ray*scale*thickness;
+        vec4 exitClip = viewProjection * vec4(vWorldPosition + path,1.0);
         vec2 uv = 0.5 + 0.5 * exitClip.xy / exitClip.w;
         vec3 fresnel = mix(f0,vec3(f90),pow(1.0-clamp(dot(n,v),0.0,1.0),5.0));
         vec2 spread = vec2(rough*rough*(1.0-transmissionParams.z)*16.0)/vec2(textureSize(transmissionScene,0));
@@ -449,6 +468,8 @@ void main() {
           transmittedColor = 0.4*transmittedColor + 0.15*(texture(transmissionScene,uv+spread).rgb+texture(transmissionScene,uv-spread).rgb+
             texture(transmissionScene,uv+vec2(spread.x,-spread.y)).rgb+texture(transmissionScene,uv+vec2(-spread.x,spread.y)).rgb);
         }
+        float absorption=length(path)*volumeAttenuation.w;
+        if(absorption>0.0) transmittedColor*=pow(volumeAttenuation.rgb,vec3(absorption));
         shaded += transmittedColor * albedo * (1.0-metal) * transmitted * (1.0-fresnel) * coatTransmission;
       }
       float alpha = max(rough, MIN_ROUGHNESS);
@@ -661,6 +682,8 @@ export class StandardProgram implements Disposable {
   readonly #specularLocation: GlUniformLocation;
   readonly #specularMapsLocation: GlUniformLocation;
   readonly #sheenLocation: GlUniformLocation;
+  readonly #volumeLocation: GlUniformLocation;
+  #absorbing = false;
   readonly #transmissionLocation: GlUniformLocation;
   #transmitting = false;
   readonly #specularSamplerLocations: readonly GlUniformLocation[];
@@ -762,6 +785,7 @@ export class StandardProgram implements Disposable {
       ...locations.slice(28, 35),
       ...locations.slice(38, 40),
     ];
+    this.#volumeLocation = locations[40];
     this.#sheenLocation = locations[37];
     this.#transmissionLocation = locations[35];
     this.#environmentMaxLod = locations[36];
@@ -823,6 +847,7 @@ export class StandardProgram implements Disposable {
         "sheenFactors",
         "sheenColorMap",
         "sheenRoughnessMap",
+        "volumeAttenuation",
       ];
       return new StandardProgram(
         gl,
@@ -1080,6 +1105,15 @@ export class StandardProgram implements Disposable {
     colorScratch[3] = roughness;
     this.#gl.uniform4fv(this.#sheenLocation, colorScratch);
   }
+  /** Configures Beer–Lambert absorption over a world-space reference distance. */
+  setVolume(color: readonly number[] | undefined, distance = Infinity): void {
+    const active = Number.isFinite(distance);
+    if (!active && !this.#absorbing) return;
+    this.#absorbing = active;
+    for (let i = 0; i < 3; i++) colorScratch[i] = color?.[i] ?? 1;
+    colorScratch[3] = 1 / distance;
+    this.#gl.uniform4fv(this.#volumeLocation, colorScratch);
+  }
   setTransmission(weight: number, thickness: number, ior: number): void {
     if (!weight && !this.#transmitting) return;
     vec3Scratch[0] = weight;
@@ -1087,6 +1121,44 @@ export class StandardProgram implements Disposable {
     vec3Scratch[2] = ior > 0 ? 1 / ior : 0;
     this.#gl.uniform3fv(this.#transmissionLocation, vec3Scratch);
     this.#transmitting = weight > 0;
+  }
+  capture?: TransmissionCapture;
+  /** Uploads camera lighting and returns whether the environment used a texture unit. */
+  applyViewLighting(
+    program: StandardPipeline,
+    lights: SceneLights,
+    cameraWorld: Matrix4,
+    root: Node,
+    textures: TextureCache,
+  ): boolean {
+    const environment = getEnvironmentLight(root);
+    let intensity = 0;
+    if (environment) {
+      this.#gl.activeTexture(GL.TEXTURE0 + ENVIRONMENT_TEXTURE_UNIT);
+      const cube = textures.acquireResource(environment.texture);
+      if (cube) {
+        this.#gl.bindTexture(GL.TEXTURE_CUBE_MAP, cube.texture);
+        intensity = environment.intensity;
+      }
+    }
+    program.setEnvironment(
+      intensity,
+      environment?.texture.radianceMips?.length,
+    );
+    program.setAmbientLight(lights.ambientColor);
+    program.setHemisphereLight(lights);
+    program.setDirectionalLight(lights.direction, lights.directionalColor);
+    program.setPunctualLights(lights);
+    program.setShadow(lights);
+    const eye = cameraWorld.elements;
+    program.setCameraPosition(eye[12], eye[13], eye[14]);
+    return environment !== undefined;
+  }
+  /** The optical pass uses the albedo binding for its independently transformed thickness map. */
+  baseMap(material: StandardRenderItem["material"]) {
+    return (
+      (this.capture?.opticalPass ? material.thicknessMap : material.map) ?? null
+    );
   }
   /** Configures ordinary or instanced programs using the material's authored texture slots. */
   applyMaterial(
@@ -1098,10 +1170,14 @@ export class StandardProgram implements Disposable {
     bind: BindStandardTexture,
     model: Matrix4,
     receivesShadow: boolean,
-    sceneColor?: StandardRenderItem["material"]["map"],
+    view: Parameters<TransmissionCapture["texture"]>[0],
   ): void {
+    const capture = this.capture;
+    const opticalPass = capture?.opticalPass;
+    const sceneColor = capture?.texture(view);
+    const opticalField = capture?.opticalTexture(view, material);
     let maps = 0;
-    if (!material.unlit) {
+    if (!material.unlit && !opticalPass) {
       for (const [slot, unit] of SURFACE_TEXTURE_UNITS) {
         const source = material[slot];
         if (source && bind(unit, source)) maps |= 1 << unit;
@@ -1110,13 +1186,28 @@ export class StandardProgram implements Disposable {
     if (
       !material.unlit &&
       material.transmission > 0 &&
+      !opticalPass &&
       sceneColor &&
       bind(13, sceneColor)
     ) {
       maps |= 1 << 13;
-      if (material.transmissionMap && bind(14, material.transmissionMap))
-        maps |= 1 << 14;
     }
+    if (
+      opticalPass &&
+      material.alphaCutoff != null &&
+      material.map &&
+      bind(8, material.map)
+    )
+      maps |= 1 << 8;
+    const weights = opticalPass
+      ? material.transmissionMap
+      : (opticalField ?? material.transmissionMap);
+    if ((opticalPass || maps & (1 << 13)) && weights && bind(14, weights))
+      maps |= 1 << 14;
+    program.setVolume?.(
+      material.attenuationColor,
+      material.attenuationDistance,
+    );
     program.setTransmission?.(
       maps & (1 << 13) ? material.transmission : 0,
       material.thickness,
@@ -1126,7 +1217,7 @@ export class StandardProgram implements Disposable {
     program.setSpecular?.(
       material.specularIntensity,
       material.specularColor,
-      physicalMapFlags(maps),
+      physicalMapFlags(maps) | (opticalField && !opticalPass ? 512 : 0),
     );
     program.setTextureTransforms?.(
       material.textureTransformRows ?? null,
@@ -1147,11 +1238,13 @@ export class StandardProgram implements Disposable {
       opacity,
       material.alphaCutoff,
       material.vertexColors && vertexColors,
-      material.unlit
-        ? material.transparent && material.alphaCutoff == null
-          ? 2
-          : 1
-        : 0,
+      opticalPass
+        ? 3
+        : material.unlit
+          ? material.transparent && material.alphaCutoff == null
+            ? 2
+            : 1
+          : 0,
     );
     program.setSurface(
       material.metalness,
@@ -1392,8 +1485,10 @@ export class StandardProgram implements Disposable {
 export function registerStandardPipeline(): void {
   setStandardPipelineFactory({
     createTransmissionCapture: () => new TransmissionCapture(),
-    create(gl: WebglContext): StandardProgram {
-      return StandardProgram.create(gl);
+    create(gl: WebglContext, capture?: TransmissionCapture): StandardProgram {
+      const program = StandardProgram.create(gl);
+      program.capture = capture;
+      return program;
     },
   });
 }

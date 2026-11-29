@@ -28,6 +28,7 @@ export interface GlbSurface {
       | "specularColorTexture"
       | "sheenColorTexture"
       | "sheenRoughnessTexture"
+      | "thicknessTexture"
       | "transmissionTexture"
       | "clearcoatTexture"
       | "clearcoatRoughnessTexture"
@@ -61,6 +62,9 @@ export interface GlbSurface {
   readonly specularColor?: readonly [number, number, number];
   readonly sheenColor?: readonly [number, number, number];
   readonly sheenRoughness?: number;
+  readonly thickness?: number;
+  readonly attenuationColor?: readonly [number, number, number];
+  readonly attenuationDistance?: number;
   readonly transmission?: number;
   readonly clearcoat?: number;
   readonly clearcoatRoughness?: number;
@@ -548,6 +552,29 @@ export function exportMeshHierarchyGlb(
       throw new RangeError("Material factors exceed glTF limits.");
     const strength = Math.max(1, ...s.emissive);
     const extensions: Record<string, Record<string, unknown>> = {};
+    const thicknessFactor = s.thickness ?? 0;
+    const attenuationDistance = s.attenuationDistance ?? Infinity;
+    const attenuationColor = s.attenuationColor ?? [1, 1, 1];
+    if (
+      !Number.isFinite(thicknessFactor) ||
+      thicknessFactor < 0 ||
+      !(attenuationDistance > 0) ||
+      attenuationColor.some((c) => !(c >= 0 && c <= 1))
+    )
+      throw new RangeError("Invalid volume attenuation or thickness.");
+    if (
+      thicknessFactor ||
+      attenuationDistance !== Infinity ||
+      attenuationColor.some((c) => c !== 1) ||
+      s.textures?.thicknessTexture
+    )
+      extensions["KHR_materials_volume"] = {
+        thicknessFactor,
+        attenuationDistance:
+          attenuationDistance === Infinity ? undefined : attenuationDistance,
+        attenuationColor,
+        thicknessTexture: textureInfo(s.textures?.thicknessTexture),
+      };
     const sheenColorFactor = s.sheenColor ?? [0, 0, 0];
     const sheenRoughnessFactor = s.sheenRoughness ?? 0;
     if (
