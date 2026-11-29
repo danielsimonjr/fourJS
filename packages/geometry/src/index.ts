@@ -13,7 +13,11 @@ export type { BoundingVolume } from "./geometry.js";
 export { Geometry } from "./geometry.js";
 export { exportBinaryStl, type StlMesh } from "./stl-export.js";
 export { edgesGeometry, wireframeGeometry } from "./mesh-edges.js";
-export { exportGeometryGlb } from "./glb-export.js";
+export {
+  exportGeometryGlb,
+  exportMeshHierarchyGlb,
+  type GlbMeshNode,
+} from "./glb-export.js";
 // --- R-21: §53 geometry base + bounding volume (end) ---
 export type {
   PolyhedronGeometryOptions,
