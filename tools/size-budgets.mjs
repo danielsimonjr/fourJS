@@ -164,6 +164,24 @@
  * change. The combined first-3D, particles, UI and soft-body examples measure
  * 54.33, 54.66, 62.52 and 52.69 kB. The minimal 2D example measures
  * 70.76 kB against the §86 150 kB ceiling.
+ *
+ * 2026-11-29, tiled cameras and projection builders (#153). The same Bun 1.4.2
+ * install built the examples at 3c5a104 with native vector and spatial query
+ * support, then at 0ae5305 with tiled camera projections, picking and scene
+ * serialization. The added camera code is reachable from ordinary views.
+ * Scalar helpers and procedural geometry can be tree-shaken when unused.
+ *
+ * | Example | Before (gzip kB) | With tiled views | Limit (kB) |
+ * | --- | ---: | ---: | ---: |
+ * | first-3d-scene | 54.33 | 55.08 | 56.0 |
+ * | particles-demo | 54.66 | 55.47 | 56.4 |
+ * | ui-demo | 62.52 | 63.38 | 64.4 |
+ * | canvas-backend | 17.59 | 18.42 | 18.7 |
+ * | soft-body | 52.69 | 53.42 | 54.3 |
+ *
+ * These measured ceilings leave 1.5–1.7% headroom. The minimal 2D example
+ * measured 71.61 kB against its 150 kB gate. The three solver examples still
+ * fit their established limits.
  */
 
 export const SIZE_BUDGETS_DOC = "tools/size-budgets.mjs";
