@@ -57,6 +57,7 @@
  *   through {@link GltfLoaderOptions.basisTranscoder} into a compressed
  *   {@link GltfCompressedTexture} (`format` + `levels`), falling back to
  *   `textures[i].source` or an `ignoredTextures` record when absent.
+ * - **Cameras**: orthographic and finite or infinite perspective projections.
  * - **Lights**: node attachments for the directional, point and spot lights in
  *   `KHR_lights_punctual`. Each instance inherits its glTF node transform.
  * - **User metadata**: `extras` on the document, nodes, meshes, and materials,
@@ -74,7 +75,7 @@
  *
  * **Ignored with a record** (content whose absence cannot corrupt the
  * picture; each is pushed into {@link GltfAsset.ignored} and §85-warned
- * once): cameras, `extensionsUsed`-only extensions, unrecognized vertex
+ * once): `extensionsUsed`-only extensions, unrecognized vertex
  * attributes (`TANGENT`, `TEXCOOORD_1`, second sets), mip-selecting
  * `minFilter` values, and a `wrapT` differing from `wrapS` (the texture tier
  * carries one wrap mode).
@@ -324,6 +325,24 @@ export interface GltfMaterialRecord {
   readonly extras?: JsonValue;
 }
 
+/** A validated camera definition. Magnifications are half extents and angles are radians. */
+export type GltfCameraRecord =
+  | {
+      readonly type: "perspective";
+      readonly name: string;
+      readonly yfov: number;
+      readonly aspectRatio?: number;
+      readonly znear: number;
+      readonly zfar?: number;
+    }
+  | {
+      readonly type: "orthographic";
+      readonly name: string;
+      readonly xmag: number;
+      readonly ymag: number;
+      readonly znear: number;
+      readonly zfar: number;
+    };
 /** A KHR_lights_punctual definition. Each node reference creates a separate light. */
 export interface GltfLightRecord {
   readonly type: "directional" | "point" | "spot";
@@ -356,6 +375,8 @@ export interface GltfNodeRecord {
   readonly matrix: Float32Array | null;
   /** Index into {@link GltfAsset.meshes}, or `null`. */
   readonly mesh: number | null;
+  /** Index into {@link GltfAsset.cameras} when the node instantiates a camera. */
+  readonly camera?: number;
   /** Index of the punctual light attached to this node, when present. */
   readonly light?: number;
   /** Index into {@link GltfAsset.skins}, or `null`. */
@@ -542,6 +563,9 @@ export class GltfAsset implements Disposable {
    */
   readonly textures: readonly (GltfTexture | null)[];
 
+  /** The camera definitions, in file order. */
+  readonly cameras: readonly GltfCameraRecord[];
+
   /** The nodes, in file order — the index is the animation-binding ABI. */
   readonly nodes: readonly GltfNodeRecord[];
 
@@ -576,6 +600,7 @@ export class GltfAsset implements Disposable {
     meshes: readonly GltfMeshRecord[];
     materials: readonly GltfMaterialRecord[];
     textures: readonly (GltfTexture | null)[];
+    cameras?: readonly GltfCameraRecord[];
     nodes: readonly GltfNodeRecord[];
     scenes: readonly GltfSceneRecord[];
     defaultScene: number | null;
@@ -589,6 +614,7 @@ export class GltfAsset implements Disposable {
     this.meshes = fields.meshes;
     this.materials = fields.materials;
     this.textures = fields.textures;
+    this.cameras = fields.cameras ?? [];
     this.nodes = fields.nodes;
     this.scenes = fields.scenes;
     this.defaultScene = fields.defaultScene;
@@ -827,6 +853,62 @@ function optionalNumber(
     });
   }
   return value;
+}
+
+/** Reads one glTF camera, enforcing required parameters and their projection-specific ranges. */
+function parseCamera(
+  value: unknown,
+  url: string,
+  index: number,
+): GltfCameraRecord {
+  const where = `cameras[${index}]`;
+  const record = asObject(value, url, where);
+  const name = nameOf(record, url, where);
+  const type = record["type"];
+  if (type !== "orthographic" && type !== "perspective")
+    refuse(url, `${where}.type`, "expected perspective or orthographic.");
+  const location = `${where}.${type}`;
+  const params = asObject(record[type], url, location);
+  const read = (key: string): number => {
+    if (params[key] === undefined)
+      refuse(url, `${location}.${key}`, "missing camera parameter.");
+    return optionalNumber(params, key, 0, url, location);
+  };
+  const znear = read("znear");
+  const zfar =
+    type === "perspective" && params["zfar"] === undefined
+      ? undefined
+      : read("zfar");
+  if (znear < 0 || (type === "perspective" && znear === 0))
+    refuse(
+      url,
+      `${location}.znear`,
+      "near distance is outside the projection range.",
+    );
+  if (zfar !== undefined && zfar <= znear)
+    refuse(url, `${location}.zfar`, "far distance must exceed near distance.");
+  if (type === "orthographic") {
+    const xmag = read("xmag"),
+      ymag = read("ymag");
+    if (xmag === 0 || ymag === 0)
+      refuse(url, location, "orthographic magnifications must be nonzero.");
+    return { type, name, xmag, ymag, znear, zfar: zfar! };
+  }
+  const yfov = read("yfov");
+  if (yfov <= 0)
+    refuse(url, `${location}.yfov`, "vertical field of view must be positive.");
+  const aspectRatio =
+    params["aspectRatio"] === undefined ? undefined : read("aspectRatio");
+  if (aspectRatio !== undefined && aspectRatio <= 0)
+    refuse(url, `${location}.aspectRatio`, "aspect ratio must be positive.");
+  return {
+    type,
+    name,
+    yfov,
+    znear,
+    ...(zfar === undefined ? {} : { zfar }),
+    ...(aspectRatio === undefined ? {} : { aspectRatio }),
+  };
 }
 
 /** Reads an optional fixed-length finite-number tuple, defaulting. */
@@ -1778,9 +1860,9 @@ async function parseGltf(
         `extensionsUsed (${ignoredExtensions.map(String).join(", ")})`,
       );
   }
-  if (collection(document, "cameras", url).length > 0) {
-    ignore(context, "cameras");
-  }
+  const cameras = collection(document, "cameras", url).map((value, i) =>
+    parseCamera(value, url, i),
+  );
 
   // --- buffers → views → accessors (structure first, reads later) ------
   const bufferRecords = collection(document, "buffers", url);
@@ -2519,7 +2601,6 @@ async function parseGltf(
   // --- nodes ------------------------------------------------------------
   const nodeRecords = collection(document, "nodes", url);
   const lights = punctualLights(document, url);
-  const cameraCount = collection(document, "cameras", url).length;
   const nodes: GltfNodeRecord[] = [];
   for (let i = 0; i < nodeRecords.length; i += 1) {
     const where = `nodes[${String(i)}]`;
@@ -2586,10 +2667,7 @@ async function parseGltf(
         "a node with a skin must also carry a mesh.",
       );
     }
-    if (record["camera"] !== undefined) {
-      requiredIndex(record["camera"], cameraCount, url, `${where}.camera`);
-      ignore(context, `${where}.camera`);
-    }
+    const camera = optionalIndex(record, "camera", cameras.length, url, where);
     const translation = optionalTuple(
       record,
       "translation",
@@ -2625,6 +2703,7 @@ async function parseGltf(
       rotation: [rotation[0], rotation[1], rotation[2], rotation[3]],
       scale: [scale[0], scale[1], scale[2]],
       matrix,
+      ...(camera === null ? {} : { camera }),
       mesh,
       skin,
       ...(nodeMorphWeights === undefined
@@ -2979,6 +3058,7 @@ async function parseGltf(
   const documentExtras = extrasOf(document);
   return new GltfAsset({
     url,
+    cameras,
     lights,
     meshes,
     materials,

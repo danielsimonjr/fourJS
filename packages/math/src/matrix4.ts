@@ -1042,7 +1042,7 @@ export class Matrix4 {
    *
    * The camera looks down its own **−Z** axis with +Y up (§7a), so `near` and
    * `far` are positive *distances* in front of the camera, not Z coordinates:
-   * `0 < near < far`. `fovYRadians` is the full vertical field of view in
+   * `0 < near < far`. Use `Infinity` for a perspective view with no far clip. `fovYRadians` is the full vertical field of view in
    * radians (§7a — there is no degree overload) and `aspect` is width ÷ height.
    *
    * The name says `set` because this **overwrites every element** rather than
@@ -1065,35 +1065,19 @@ export class Matrix4 {
     far: number,
     depthRange: DepthRange = "negative-one-to-one",
   ): this {
-    const focalLength = 1 / Math.tan(fovYRadians * 0.5);
-    const nearMinusFar = near - far;
-
-    const e = this.elements;
-    e[0] = focalLength / aspect;
-    e[1] = 0;
-    e[2] = 0;
-    e[3] = 0;
-    e[4] = 0;
-    e[5] = focalLength;
-    e[6] = 0;
-    e[7] = 0;
-    e[8] = 0;
-    e[9] = 0;
-    e[11] = -1;
-    e[12] = 0;
-    e[13] = 0;
-    e[15] = 0;
-
-    if (depthRange === "zero-to-one") {
-      e[10] = far / nearMinusFar;
-      e[14] = (far * near) / nearMinusFar;
-    } else {
-      e[10] = (far + near) / nearMinusFar;
-      e[14] = (2 * far * near) / nearMinusFar;
-    }
-
-    this.onChanged?.();
-    return this;
+    const top = near * Math.tan(fovYRadians * 0.5);
+    const right = top * aspect;
+    return this.makePerspective(
+      -right,
+      right,
+      top,
+      -top,
+      near,
+      far,
+      depthRange === "zero-to-one"
+        ? WebGPUCoordinateSystem
+        : WebGLCoordinateSystem,
+    );
   }
 
   /**
