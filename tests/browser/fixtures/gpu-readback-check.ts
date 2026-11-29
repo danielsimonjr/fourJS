@@ -87,6 +87,9 @@ export function registerGpuReadbackTest(): void {
     expect(result.noWeight).toBe(0);
     expect(result.mapped).toBeGreaterThan(50);
     expect(result.tilted).toBeLessThan(result.mapped / 8);
+    expect(Math.abs(result.otherNormalUv - result.mapped)).toBeLessThanOrEqual(
+      2,
+    );
     expect(Math.abs(result.flat - result.mapped)).toBeLessThanOrEqual(1);
     expect(result.environmentFlat).toBeGreaterThan(5);
     expect(result.environmentTilted).toBeGreaterThan(

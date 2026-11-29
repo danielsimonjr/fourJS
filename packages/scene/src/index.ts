@@ -16,6 +16,7 @@ export type {
   OrthographicCameraOptions,
   PerspectiveCameraOptions,
 } from "./camera.js";
+export { getCameraViewBounds, getCameraViewSize } from "./camera-framing.js";
 export { Camera, OrthographicCamera, PerspectiveCamera } from "./camera.js";
 export type {
   ScreenCameraOptions,

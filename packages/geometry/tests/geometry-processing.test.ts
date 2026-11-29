@@ -8,6 +8,20 @@ import { describe, expect, it } from "vitest";
 
 import { BufferGeometry, geometryMemoryBytes } from "../src/index.js";
 
+it("preserves seams authored only on the second UV stream when welding", () => {
+  const geometry = new BufferGeometry({
+    mode: "points",
+    positions: new Float32Array(9),
+    uvs: new Float32Array(6),
+    uvs1: new Float32Array([0, 0, 1, 0, 0, 0]),
+  });
+  const merged = mergeVertices(geometry);
+  expect([...merged.indices!]).toEqual([0, 1, 0]);
+  expect([...merged.uvs1!]).toEqual([0, 0, 1, 0]);
+  merged.dispose();
+  geometry.dispose();
+});
+
 describe("BufferGeometry processing", () => {
   it("tracks, copies and deindexes the secondary UV stream", () => {
     const secondary = Float32Array.of(1, 0, 0, 0, 1, 1);
@@ -221,20 +235,6 @@ describe("mesh vertex welding", () => {
     g.dispose();
     expect(() => mergeVertices(g)).toThrow(TypeError);
   });
-});
-
-it("preserves seams authored only on the second UV stream when welding", () => {
-  const geometry = new BufferGeometry({
-    mode: "points",
-    positions: new Float32Array(9),
-    uvs: new Float32Array(6),
-    uvs1: new Float32Array([0, 0, 1, 0, 0, 0]),
-  });
-  const merged = mergeVertices(geometry);
-  expect([...merged.indices!]).toEqual([0, 1, 0]);
-  expect([...merged.uvs1!]).toEqual([0, 0, 1, 0]);
-  merged.dispose();
-  geometry.dispose();
 });
 
 describe("native geometry transform baking", () => {

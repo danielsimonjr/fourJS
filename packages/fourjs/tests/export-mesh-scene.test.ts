@@ -280,6 +280,10 @@ it("encodes colour and data slots in their designated transfer functions and rej
     normalMap: srgb,
     metalRoughnessMap: srgb,
     occlusionMap: srgb,
+    clearcoatMap: srgb,
+    clearcoatRoughnessMap: srgb,
+    clearcoatNormalMap: srgb,
+    clearcoatNormalScale: -0.25,
   });
   m.setTextureTransform("map", { repeat: [0, -2], rotation: 0.5 });
   const write = materialTextureWriter();
@@ -292,6 +296,13 @@ it("encodes colour and data slots in their designated transfer functions and rej
   );
   expect(slots.baseColorTexture?.image).toBe(slots.emissiveTexture?.image);
   expect(slots.normalTexture?.image).toBe(slots.occlusionTexture?.image);
+  expect(slots.clearcoatNormalTexture?.scale).toBe(-0.25);
+  for (const tex of [
+    slots.clearcoatTexture,
+    slots.clearcoatRoughnessTexture,
+    slots.clearcoatNormalTexture,
+  ])
+    expect(tex?.image).toBe(slots.normalTexture?.image);
   expect(slots.baseColorTexture?.transform?.scale[0]).toBe(0);
   m.occlusionStrength = 2;
   expect(() => write(m)).toThrow(/occlusion/);

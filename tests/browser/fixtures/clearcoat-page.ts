@@ -59,9 +59,10 @@ export async function probeClearcoat(backend: "webgl" | "webgpu") {
     data: Uint8Array.of(255, 77, 0, 0, 0, 255, 255, 255),
   });
   const normal = new Texture({
-    width: 1,
+    width: 2,
     height: 1,
-    data: Uint8Array.of(250, 128, 160, 255),
+    filter: "nearest",
+    data: Uint8Array.of(128, 128, 255, 255, 250, 128, 160, 255),
   });
   const environment = new Texture({
     width: 1,
@@ -83,6 +84,9 @@ export async function probeClearcoat(backend: "webgl" | "webgpu") {
     const mapped = await read();
     material.clearcoatNormalMap = normal;
     const tilted = await read();
+    material.setTextureTransform("clearcoatNormalMap", { texCoord: 1 });
+    const otherNormalUv = await read();
+    material.setTextureTransform("clearcoatNormalMap", { texCoord: 0 });
     material.clearcoatNormalScale = 0;
     const flat = await read();
     scene.remove(lamp);
@@ -100,6 +104,7 @@ export async function probeClearcoat(backend: "webgl" | "webgpu") {
       noWeight,
       mapped,
       tilted,
+      otherNormalUv,
       flat,
       environmentFlat,
       environmentTilted,
