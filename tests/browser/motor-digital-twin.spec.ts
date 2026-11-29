@@ -674,21 +674,24 @@ test.describe("examples/flagship/motor-digital-twin (§119)", () => {
     // changed pixels at that phase, against ~9 000 half a vane-pitch away).
     // Three samples 180 ms apart cannot all land on a repeat.
     let changed = 0;
-    let angleAfter = angleBefore;
+    let angularTravel = 0;
     for (let sample = 0; sample < 3; sample += 1) {
       await waitForFrames(page, framesFor(0.18));
       const after = await shoot(page);
       changed = Math.max(changed, changedIn(before, after, MACHINE_BAY));
-      angleAfter = Number((await readStatus(page))["angle"]);
+      const delta = Number((await readStatus(page))["angle"]) - angleBefore;
+      angularTravel = Math.max(
+        angularTravel,
+        Math.abs(Math.atan2(Math.sin(delta), Math.cos(delta))),
+      );
     }
     expect(
       changed,
       "the machine bay did not change while the rotor turned",
     ).toBeGreaterThan(2500);
 
-    // And the same rotation, in the engine's own account of it. The shaft angle
-    // wraps at 2π, so the assertion is that it *moved*, not that it increased.
-    expect(Math.abs(angleAfter - angleBefore)).toBeGreaterThan(0.05);
+    // Any sampled phase can witness motion, including across the angle wrap.
+    expect(angularTravel).toBeGreaterThan(0.05);
 
     // The nameplate is drawn: §55/§56 text in the same frame as the machine.
     expect(countIn(before, MACHINE_BAY, isGlyphPixel)).toBeGreaterThan(50);
