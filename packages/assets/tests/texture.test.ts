@@ -9,6 +9,7 @@ import {
   DEFAULT_MAXIMUM_EXPANSION_RATIO,
   TextureAsset,
   createTextureLoader,
+  createTgaTextureLoader,
   type DecodedTexels,
   type FetchResponse,
   type TextureLoaderOptions,
@@ -385,5 +386,114 @@ describe("TextureAsset", () => {
 
     asset.dispose();
     expect(asset.isDisposed).toBe(true);
+  });
+});
+
+describe("TGA textures", () => {
+  /** Builds an on-disk TGA header and payload. */
+  function tga(
+    type: number,
+    depth: number,
+    descriptor: number,
+    width: number,
+    height: number,
+    payload: number[],
+    palette = false,
+  ) {
+    const header = [
+      0,
+      Number(palette),
+      type,
+      palette ? 7 : 0,
+      0,
+      Number(palette),
+      0,
+      palette ? 24 : 0,
+      0,
+      0,
+      0,
+      0,
+      width & 255,
+      width >> 8,
+      height & 255,
+      height >> 8,
+      depth,
+      descriptor,
+    ];
+    return new Uint8Array([...header, ...payload]);
+  }
+  /** Loads test bytes through the public asset manager. */
+  function load(bytes: Uint8Array, maximumDecodedBytes?: number) {
+    return new AssetManager({ fetch: fetchOf(bytes) }).load(
+      "native.tga",
+      createTgaTextureLoader({ maximumDecodedBytes }),
+    );
+  }
+  it("maps all four file origins to bottom-first native RGBA rows", async () => {
+    for (const origin of [0, 16, 32, 48]) {
+      const pixels = [1, 2, 3, 4].map(
+        (_, i) =>
+          1 +
+          (origin & 16 ? 1 - (i % 2) : i % 2) +
+          2 * (origin & 32 ? 1 - Math.floor(i / 2) : Math.floor(i / 2)),
+      );
+      const asset = await load(
+        tga(
+          2,
+          24,
+          origin,
+          2,
+          2,
+          pixels.flatMap((v) => [0, 0, v]),
+        ),
+      );
+      expect([...asset.data]).toEqual([
+        1, 0, 0, 255, 2, 0, 0, 255, 3, 0, 0, 255, 4, 0, 0, 255,
+      ]);
+    }
+  });
+  it("combines raw and repeated packets and preserves grayscale alpha", async () => {
+    expect([
+      ...(await load(tga(11, 16, 8, 3, 1, [128 + 1, 90, 120, 0, 50, 40]))).data,
+    ]).toEqual([90, 90, 90, 120, 90, 90, 90, 120, 50, 50, 50, 40]);
+    expect([...(await load(tga(3, 8, 0, 1, 1, [31]))).data]).toEqual([
+      31, 31, 31, 255,
+    ]);
+  });
+  it("reads palette origin, 8- and 16-bit indices and native alpha formats", async () => {
+    for (const depth of [8, 16]) {
+      expect([
+        ...(
+          await load(
+            tga(
+              9,
+              depth,
+              0,
+              1,
+              1,
+              [33, 22, 11, 128, 7, ...(depth === 16 ? [0] : [])],
+              true,
+            ),
+          )
+        ).data,
+      ]).toEqual([11, 22, 33, 255]);
+    }
+    expect([
+      ...(await load(tga(2, 16, 1, 2, 1, [0, 124, 31, 128]))).data,
+    ]).toEqual([255, 0, 0, 0, 0, 0, 255, 255]);
+    expect([
+      ...(await load(tga(2, 32, 8, 1, 1, [33, 22, 11, 77]))).data,
+    ]).toEqual([11, 22, 33, 77]);
+  });
+  it("rejects truncated headers or packets, overruns, unknown formats, invalid palette indices and oversized images", async () => {
+    for (const bytes of [
+      new Uint8Array(12),
+      tga(10, 24, 0, 1, 1, [129, 0, 0, 0]),
+      tga(2, 24, 0, 1, 1, [0]),
+      tga(5, 8, 0, 1, 1, [0]),
+      tga(1, 8, 0, 1, 1, [0, 0, 0, 8], true),
+      tga(2, 24, 0, 300, 300, []),
+    ])
+      await expect(load(bytes, 1024)).rejects.toThrow();
   });
 });

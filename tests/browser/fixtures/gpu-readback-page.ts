@@ -1,6 +1,8 @@
 import { probeSkinnedGltf } from "./skinned-gltf-page.js";
 import { probeAlphaCutoff } from "./alpha-cutoff-page.js";
+import { probeXrFramebuffer } from "./webxr-page.js";
 import { probePointLists } from "./point-list-page.js";
+import { probeStereoCamera } from "./stereo-camera-page.js";
 import { planeGeometry } from "@fourjs/geometry";
 import { UnlitMaterial } from "@fourjs/materials";
 import {
@@ -23,6 +25,7 @@ declare global {
   interface Window {
     fourSkinnedGltfProbe?: typeof probeSkinnedGltf;
     fourAlphaCutoffProbe?: typeof probeAlphaCutoff;
+    fourXrFramebufferProbe?: typeof probeXrFramebuffer;
     fourPointListProbe?: typeof probePointLists;
     fourUnlitBlendProbe?: typeof probeUnlitBlend;
     fourReadbackProbe?: (
@@ -32,6 +35,7 @@ declare global {
 }
 window.fourSkinnedGltfProbe = probeSkinnedGltf;
 window.fourAlphaCutoffProbe = probeAlphaCutoff;
+window.fourXrFramebufferProbe = probeXrFramebuffer;
 window.fourPointListProbe = probePointLists;
 window.fourReadbackProbe = async (backend) => {
   const canvas = document.createElement("canvas");
@@ -135,3 +139,10 @@ async function probeUnlitBlend(backend: "webgl" | "webgpu") {
 }
 window.fourUnlitBlendProbe = probeUnlitBlend;
 document.body.dataset["readbackReady"] = "1";
+
+declare global {
+  interface Window {
+    fourStereoCameraProbe?: typeof probeStereoCamera;
+  }
+}
+window.fourStereoCameraProbe = probeStereoCamera;
