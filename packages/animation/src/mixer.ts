@@ -89,7 +89,7 @@ import {
 } from "@fourjs/scene";
 import type { TransformAuthority } from "@fourjs/scene";
 
-import { createBinding, type PropertyBinding } from "./binding.js";
+import { bindClipTrack, type PropertyBinding } from "./binding.js";
 import type { AnimationClip, AnimationEvent, TrackSampleSink } from "./clip.js";
 import type { AnimationTrackLike } from "./track.js";
 import {
@@ -99,7 +99,6 @@ import {
   requireNonNegativeSeconds,
   type PropertyClaim,
 } from "./tween.js";
-import { detectAdapter, type ValueAdapter } from "./values.js";
 
 /**
  * The §42 authority a mixer writes transforms under — the same `"animation"` a
@@ -714,8 +713,7 @@ export class AnimationMixer {
         continue;
       }
       const adapter = track.adapter;
-      const binding = createBinding(this.#target, track.path, adapter);
-      this.#assertBindable(armed, track, binding);
+      const binding = bindClipTrack(this.#target, armed, track);
       const isTransform =
         node !== undefined && isTransformOwner(node, binding.owner);
       hasTransformEntries = hasTransformEntries || isTransform;
@@ -941,40 +939,6 @@ export class AnimationMixer {
   }
 
   // --- internals ----------------------------------------------------------
-
-  /**
-   * Rejects a track whose bound property cannot hold the track's value type.
-   *
-   * `createBinding` was given the track's adapter, so it accepted the property
-   * without inspecting it (§16's "typed property reference" form, where the
-   * caller owns the type). This is that inspection, done once at play rather
-   * than never: `detectAdapter` reports what the property actually holds, and a
-   * `vector3` track bound to a number is a configuration error, not a runtime
-   * surprise. Discrete tracks bind to anything — assignment always works — which
-   * is also the escape hatch for a property whose type is not detectable.
-   */
-  #assertBindable(
-    clip: AnimationClip,
-    track: AnimationTrackLike,
-    binding: PropertyBinding,
-  ): void {
-    const adapter: ValueAdapter<unknown> = track.adapter;
-    if (adapter.kind === "discrete") {
-      return;
-    }
-    const detected = detectAdapter(binding.get());
-    if (detected === undefined || detected.kind !== adapter.kind) {
-      invalidMixer(
-        `Animation clip "${clip.name}" has a ${adapter.kind} track on "${track.path}", but that property holds ${detected === undefined ? "a value of no known type" : `a ${detected.kind}`}. Fix the path, the track's adapter, or use a discrete track.`,
-        {
-          clip: clip.name,
-          path: track.path,
-          expected: adapter.kind,
-          received: detected?.kind,
-        },
-      );
-    }
-  }
 
   /**
    * Index of the {@link MixerRootMotionOptions.trackPath} track in `clip.tracks`
