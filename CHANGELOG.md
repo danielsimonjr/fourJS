@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-11-29 — HDR render targets and tone mapping
+
+- WebGPU and supported WebGL 2 contexts render to half-float RGBA targets. Output passes support exposure, Reinhard and ACES fitted tone mapping before sRGB encoding. Float readback preserves values above one.
+
 ### 2026-11-29 — tiled camera views, projections and swept geometry
 
 - Perspective and orthographic cameras can render tiles of one full image. Picking and scene serialization preserve the tile, including its pixel offsets and dimensions.

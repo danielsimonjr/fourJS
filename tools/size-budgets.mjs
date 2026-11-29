@@ -194,6 +194,10 @@
  * 63.59 → 64.48 kB for UI, and 18.56 → 19.23 kB for canvas. The new
  * limits allow 1.5% headroom rounded up to 0.1 kB. Soft-body measured
  * 54.31 kB and the minimal 2D example measured 72.61 kB.
+ *
+ * RGBA16Float target allocation and presentation increase the soft-body
+ * production bundle from 54.32 to 54.47 kB gzip on the #153 merge tree.
+ * The 55.3 kB budget includes 1.5% headroom rounded up to 0.1 kB.
  */
 
 export const SIZE_BUDGETS_DOC = "tools/size-budgets.mjs";
