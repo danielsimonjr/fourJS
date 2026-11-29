@@ -160,6 +160,7 @@ export { computeTangents } from "./tangent-frames.js";
 
 export { transformGeometry, centerGeometry } from "./transform-geometry.js";
 
+export { simplifyGeometry } from "./simplify.js";
 export { parametricGeometry } from "./parametric.js";
 export {
   ConvexHull,

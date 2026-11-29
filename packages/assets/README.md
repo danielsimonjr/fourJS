@@ -79,6 +79,21 @@ without it a required extension is refused and an optional one uses the
 uncompressed accessors. Counts, sizes and budgets are verified and any ABI
 failure poisons the instance. ABI: `docs/guides/security-and-untrusted-content.md`.
 
+## MagicaVoxel models and scenes
+
+`createVoxLoader()` reads version 150/200 VOX chunks. It meshes exposed voxel
+faces into same-color rectangles, preserves the custom or default palette and
+converts sRGB face colors to linear RGBA. Each centered model uses voxel units
+in the native Y-up convention. Transform, group and shape nodes retain names,
+signed-permutation rotations, translations, layer visibility and shared model
+references. Pass `{ frame: n }` to sample transform and shape animation at a
+nonnegative integer frame. Legacy multi-model files retain every model.
+
+`maximumBytes` bounds the file and `maximumDecodedBytes` bounds modeled working
+storage, including voxel grids, face records and mesh streams. Palette index
+remapping (IMAP) is unsupported. Material definitions, cameras and editor
+metadata are skipped. Surface colors and opacity come from the palette.
+
 ## OpenEXR images
 
 `createExrLoader()` imports a version 2, single-part scanline image with
@@ -205,3 +220,5 @@ edges are unsupported.
 ## KTX 1.1 textures
 
 `createKtx1TextureLoader({ face, level })` decodes 2D and cubemap surfaces stored as RGB/BGR, RGBA/BGRA or BC1/2/3 or ETC1 blocks. It reads both byte orders and normalizes explicit `KTXOrientation` metadata. Without orientation metadata it preserves the stored row order. Select the sampling color space with the native texture loader's `colorSpace` option.
+
+Use `createGcodeLoader()` to display linear G0/G1 toolpaths. Both `travel` and `extrusion` feed directly into `BufferGeometry` as independent Z-up line segments in millimetres. Draw a single deposition layer with the vertex ranges in `layers.travelStart` and `layers.extrusionStart`. The parser handles coordinate resets, relative extrusion, inch units, and modal linear moves. Linearize G2/G3 arcs before import.
