@@ -1094,25 +1094,31 @@ function resolveUri(baseUrl: string, uri: string): string {
   if (isAbsoluteUri(uri)) {
     return uri;
   }
-  const slash = baseUrl.lastIndexOf("/");
-  const base = slash === -1 ? "" : baseUrl.slice(0, slash + 1);
+  const documentPath = baseUrl.split(/[?#]/, 1)[0];
+  if (uri.startsWith("#")) return baseUrl.split("#", 1)[0] + uri;
+  if (uri.startsWith("?")) return documentPath + uri;
+  // Keep the authority outside path normalization, including a host with no path.
+  const authority =
+    /^(?:[a-z][a-z0-9+.-]*:)?\/\/[^/]*/i.exec(documentPath)?.[0] ?? "";
+  const path = documentPath.slice(authority.length);
+  const directory = path.slice(0, path.lastIndexOf("/") + 1);
+  const suffixStart = uri.search(/[?#]/);
+  const suffix = suffixStart < 0 ? "" : uri.slice(suffixStart);
+  const relative = suffixStart < 0 ? uri : uri.slice(0, suffixStart);
+  const rooted = !!authority || path.startsWith("/");
   const segments: string[] = [];
-  for (const segment of (base + uri).split("/")) {
-    if (segment === "" && segments.length === 0) {
-      segments.push("");
-    } else if (segment === ".") {
-      // The current directory: contributes nothing.
-    } else if (segment === "..") {
-      if (segments.length > 0 && segments[segments.length - 1] !== "..") {
+  for (const segment of (directory + relative).split("/")) {
+    if (!segment || segment === ".") continue;
+    if (segment === "..") {
+      if (segments.length && segments[segments.length - 1] !== "..")
         segments.pop();
-      } else {
-        segments.push("..");
-      }
-    } else if (segment !== "") {
-      segments.push(segment);
-    }
+      else if (!rooted) segments.push("..");
+    } else segments.push(segment);
   }
-  return segments.join("/");
+  const resolved = segments.join("/");
+  const trailing =
+    resolved && /(?:\/|(?:^|\/)\.\.?)$/.test(relative) ? "/" : "";
+  return authority + (rooted ? "/" : "") + resolved + trailing + suffix;
 }
 
 /** A parsed GLB container: the JSON chunk's bytes and the optional BIN chunk. */
