@@ -478,6 +478,8 @@ function collectSampledTargets(root: Node, out: Set<RenderTarget>): void {
       "map",
       "metalRoughnessMap",
       "emissiveMap",
+      "specularIntensityMap",
+      "specularColorMap",
       "normalMap",
       "occlusionMap",
     ] as const) {

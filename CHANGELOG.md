@@ -20,6 +20,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 - WebGL and WebGPU sample filterable half-float textures. Radiance cubes retain bright panorama values for skies, reflections and diffuse environment lighting.
 
+### 2026-11-29 — dielectric specular materials
+
+- WebGL and WebGPU shade standard materials with independent dielectric reflection strength, tint and texture bindings. glTF import and textured GLB export preserve `KHR_materials_specular` factors, textures and UV transforms.
+
 ### 2026-11-29 — material texture transforms
 
 - Standard materials support independent offset, repeat and rotation for each of their five texture slots. glTF imports preserve `KHR_texture_transform` on the first UV set when multiple slots or materials share a texture.
