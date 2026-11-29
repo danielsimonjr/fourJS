@@ -38,6 +38,10 @@ test("standard normal maps perturb lighting and AO attenuates ambient only", asy
   });
   const pixels = await page.evaluate(() => window.fourStandardMapsProbe!());
   expect(errors).toEqual([]);
+  // One atlas shared between albedo and emission contributes two separate texels.
+  expect(pixels.independentSlots).toEqual([255, 255, 0, 255]);
+  expect(pixels.rotatedSlot).toEqual([255, 0, 255, 255]);
+  expect(pixels.restoredUvs).toEqual([0, 0, 0, 255]);
   for (const sample of Object.values(pixels)) expect(sample[3]).toBe(255);
   for (let channel = 0; channel < 3; channel += 1) {
     expect(pixels.diamondIndex[channel]).toBeGreaterThan(

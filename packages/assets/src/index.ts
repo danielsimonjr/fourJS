@@ -101,6 +101,8 @@ export type {
   GltfChannelRecord,
   GltfLoaderOptions,
   GltfMaterialRecord,
+  GltfTextureTransform,
+  GltfTextureSlot,
   GltfMeshRecord,
   GltfLightRecord,
   GltfNodeRecord,
@@ -195,3 +197,14 @@ export type {
 export { createTgaTextureLoader, type TgaTextureOptions } from "./tga.js";
 export { createPlyLoader } from "./ply.js";
 export type { PlyAsset, PlyLoaderOptions } from "./ply.js";
+export {
+  createRgbeLoader,
+  type RgbeAsset,
+  type RgbeLoaderOptions,
+} from "./rgbe.js";
+export {
+  equirectangularToCube,
+  type EquirectangularCubeOptions,
+  type LinearCubeSource,
+  type LinearPanorama,
+} from "./equirectangular.js";

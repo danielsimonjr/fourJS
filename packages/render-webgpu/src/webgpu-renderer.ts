@@ -1,3 +1,4 @@
+import { FOG_OFFSET, FOG_BINDING_BYTES } from "./wgpu-fog.js";
 /**
  * Draws fourJS scenes with WebGPU (§61, §62 backend 1).
  *
@@ -116,6 +117,8 @@ import {
   buildInterpolatedRenderList,
   buildRenderList,
   getCubeBackground,
+  getSceneFog,
+  packViewFog,
   getEnvironmentLight,
   buildViewRenderList,
   MAX_SKINNING_JOINTS,
@@ -170,12 +173,12 @@ import {
   DRAW_COLOR_OFFSET,
   DRAW_MODEL_OFFSET,
   DRAW_NORMAL_OFFSET,
-  DRAW_UNIFORM_BYTES,
   DRAW_VIEW_PROJECTION_OFFSET,
   MAP_BIND_GROUP_INDEX,
   createDrawBindGroupLayout,
   createSurfaceBindGroupLayout,
 } from "./wgpu-bindings.js";
+import { writeCutoutUvRows } from "./wgpu-cutout.js";
 // **`import type` only**, deliberately (R-9's seam, restated for this
 // backend): a value import here would link §65's uploader — and the planner
 // behind it — into every bundle that carries this renderer, whether the
@@ -217,7 +220,6 @@ import {
 import {
   PARTICLE_MODEL_OFFSET,
   PARTICLE_PROJECTION_OFFSET,
-  PARTICLE_UNIFORM_BYTES,
   PARTICLE_VIEW_OFFSET,
   WgpuParticleCache,
   createParticleBindGroupLayout,
@@ -249,12 +251,10 @@ import {
   STANDARD_MORPH_WEIGHTS_OFFSET,
   STANDARD_SURFACE_OFFSET,
   STANDARD_UNIFORM_BYTES,
+  STANDARD_UV_UNIFORM_BYTES,
   createStandardBindGroupLayout,
 } from "./wgpu-standard.js";
-import {
-  SPRITE_UNIFORM_BYTES,
-  createSpriteBindGroupLayout,
-} from "./wgpu-sprite.js";
+import { createSpriteBindGroupLayout } from "./wgpu-sprite.js";
 import {
   SHADOW_LIGHT_UNIFORM_BYTES,
   SHADOW_MAP_BINDING,
@@ -890,6 +890,8 @@ export class WebgpuRenderer implements Renderer {
    * bind group dropped on regrowth and recreated by the next one.
    */
   #standardLayout: GpuBindGroupLayout | null = null;
+  #standardUvLayout: GpuBindGroupLayout | null = null;
+  #standardUvBindGroup: GpuBindGroup | null = null;
 
   #standardBindGroup: GpuBindGroup | null = null;
 
@@ -1006,6 +1008,7 @@ export class WebgpuRenderer implements Renderer {
 
   #lightsBuffer: GpuBuffer | null = null;
 
+  readonly #fog = new Float32Array(4);
   #lightsBindGroup: GpuBindGroup | null = null;
   #environmentLayouts = new Map<boolean, GpuBindGroupLayout>();
   #environmentGroups = new WeakMap<
@@ -1216,7 +1219,7 @@ export class WebgpuRenderer implements Renderer {
       alphaMode: "premultiplied",
     });
 
-    const bindGroupLayout = createDrawBindGroupLayout(device);
+    const bindGroupLayout = createDrawBindGroupLayout(device, true);
     this.#bindGroupLayout = bindGroupLayout;
     const textures = new WgpuTextureCache(device);
     this.#textures = textures;
@@ -1232,12 +1235,13 @@ export class WebgpuRenderer implements Renderer {
       () => textures.bindGroupLayout,
       () => this.#acquireSpriteLayout(device),
       () => this.#acquireLightsLayout(device),
-      () => this.#acquireStandardLayout(device),
+      (uvTransform) => this.#acquireStandardLayout(device, uvTransform),
       () => this.#acquireEffectLayout(device),
       () => this.#acquireShadowLightsLayout(device),
       () => this.#acquireParticleLayout(device),
       () => this.#acquireSurfaceLayout(device),
       (shadow) => this.#environmentLayout(device, shadow),
+      true,
     );
     this.#surfaces = new WgpuSurfaceGroupCache(device, () =>
       this.#acquireSurfaceLayout(device),
@@ -1445,10 +1449,13 @@ export class WebgpuRenderer implements Renderer {
     // wants the frame's lights collected without joining the shaded families'
     // block (the node block carries its own copy).
     let hasNodeLights = false;
+    let standardUvBlocks = 0;
     let skinnedCount = 0;
     let skinnedTextureDraws = 0;
     let skinnedTextureTexels = 0;
     for (const item of items) {
+      if (item.kind === "standard" && item.material.textureTransformRows)
+        standardUvBlocks++;
       if (item.kind === "node" && item.material.reflection.lights.length > 0) {
         hasNodeLights = true;
       }
@@ -1542,6 +1549,7 @@ export class WebgpuRenderer implements Renderer {
     const environmentRecord = environment
       ? textures.acquireResource(environment.texture)
       : null;
+    const fog = getSceneFog(root);
     const background = getCubeBackground(root);
     const cube =
       background === undefined ? null : textures.acquireResource(background);
@@ -1553,7 +1561,8 @@ export class WebgpuRenderer implements Renderer {
     this.#growUniforms(
       device,
       layout,
-      views.length * (1 + items.length + (cube === null ? 0 : 1)) +
+      views.length *
+        (1 + items.length + standardUvBlocks + (cube === null ? 0 : 1)) +
         items.length * shadowTiles,
     );
     const bindGroup = this.#bindGroup;
@@ -1715,6 +1724,7 @@ export class WebgpuRenderer implements Renderer {
       pass.setScissorRect(rect.x, top, rect.width, rect.height);
 
       const camera = view.camera;
+      packViewFog(this.#fog, fog, camera.projectionMatrix);
       camera.updateViewMatrix();
       this.#viewProjection
         .copy(camera.projectionMatrix)
@@ -1738,6 +1748,7 @@ export class WebgpuRenderer implements Renderer {
           eye[13],
           eye[14],
           environment?.intensity,
+          this.#fog,
         );
         // §69's tail of the same block (WP-R1.7): the shadow matrix and
         // biases when a light casts, zeros when none does — written on every
@@ -1979,6 +1990,7 @@ export class WebgpuRenderer implements Renderer {
             continue;
           }
           const state = this.#nodeFrame;
+          state.fog = this.#fog;
           state.viewProjection = this.#viewProjection;
           state.renderTime = this.renderTime;
           state.colorFormat = this.#frameFormat;
@@ -2346,6 +2358,16 @@ export class WebgpuRenderer implements Renderer {
           request.normalMap = useNormalMap;
           request.occlusionMap = useOcclusionMap;
           request.emissiveMap = useEmissiveMap;
+          const uvRows =
+            item.kind === "standard" &&
+            (useMap ||
+              useMetalRoughness ||
+              useNormalMap ||
+              useOcclusionMap ||
+              useEmissiveMap)
+              ? (item.material.textureTransformRows ?? null)
+              : null;
+          request.uvTransform = uvRows !== null;
           request.environment = useEnvironment;
           const morph =
             item.kind === "lit" || item.kind === "standard"
@@ -2373,15 +2395,25 @@ export class WebgpuRenderer implements Renderer {
               baseColor[1],
               baseColor[2],
               baseColor[3] * opacity,
+              false,
             );
             this.#writeSurface(block, item.material);
+            if (uvRows)
+              this.#uniformStaging.set(
+                uvRows,
+                (block + 1) * UNIFORM_STRIDE_FLOATS,
+              );
             if (morph !== undefined) {
               this.#writeMorphWeight(block, item.morphWeights, morph, true);
             }
             pass.setPipeline(pipeline);
             pass.setBindGroup(
               0,
-              this.#acquireStandardBindGroup(device, uniformBuffer),
+              this.#acquireStandardBindGroup(
+                device,
+                uniformBuffer,
+                uvRows !== null,
+              ),
               dynamicOffset(block * UNIFORM_STRIDE_BYTES),
             );
           } else {
@@ -2477,7 +2509,7 @@ export class WebgpuRenderer implements Renderer {
           if (statistics !== null) {
             countDraw(statistics, record.topology, record.count, instances);
           }
-          block += 1;
+          block += uvRows ? 2 : 1;
           continue;
         }
         // By elimination this is the unlit arm: masks, particles, sprites and
@@ -2543,6 +2575,7 @@ export class WebgpuRenderer implements Renderer {
         request.normalMap = false;
         request.occlusionMap = false;
         request.emissiveMap = false;
+        request.uvTransform = false;
         request.environment = false;
         const pipeline = this.#pipelineMemo.acquire(pipelines, request);
         if (pipeline === null) {
@@ -3306,6 +3339,7 @@ export class WebgpuRenderer implements Renderer {
       return null;
     }
     const host: SkinningPipelineHost = {
+      sceneFog: true,
       device: () => this.#device,
       drawLayout: () => this.#bindGroupLayout,
       textureLayout: () => this.#textures?.bindGroupLayout ?? null,
@@ -3705,7 +3739,9 @@ export class WebgpuRenderer implements Renderer {
     this.#particleLayout = null;
     this.#particleBindGroup = null;
     this.#standardLayout = null;
+    this.#standardUvLayout = null;
     this.#standardBindGroup = null;
+    this.#standardUvBindGroup = null;
     this.#surfaceLayout = null;
     this.#surfaces = null;
     this.#lightsLayout = null;
@@ -3829,6 +3865,7 @@ export class WebgpuRenderer implements Renderer {
     request.normalMap = false;
     request.occlusionMap = false;
     request.emissiveMap = false;
+    request.uvTransform = false;
     request.environment = false;
     const pipeline = this.#pipelineMemo.acquire(pipelines, request);
     if (pipeline === null) {
@@ -3946,6 +3983,7 @@ export class WebgpuRenderer implements Renderer {
     request.normalMap = false;
     request.occlusionMap = false;
     request.emissiveMap = false;
+    request.uvTransform = false;
     request.environment = false;
     const pipeline = this.#pipelineMemo.acquire(pipelines, request);
     if (pipeline === null) {
@@ -4008,7 +4046,7 @@ export class WebgpuRenderer implements Renderer {
 
   /** §36's group-0 layout, one per renderer, created on first use (WP-R1.8). */
   #acquireParticleLayout(device: GpuDevice): GpuBindGroupLayout {
-    this.#particleLayout ??= createParticleBindGroupLayout(device);
+    this.#particleLayout ??= createParticleBindGroupLayout(device, true);
     return this.#particleLayout;
   }
 
@@ -4027,7 +4065,7 @@ export class WebgpuRenderer implements Renderer {
       entries: [
         {
           binding: 0,
-          resource: { buffer, offset: 0, size: PARTICLE_UNIFORM_BYTES },
+          resource: { buffer, offset: 0, size: FOG_BINDING_BYTES },
         },
       ],
     });
@@ -4049,6 +4087,7 @@ export class WebgpuRenderer implements Renderer {
   ): void {
     const staging = this.#uniformStaging;
     const base = block * UNIFORM_STRIDE_FLOATS;
+    staging.set(this.#fog, base + FOG_OFFSET / 4);
     const projectionBase = base + PARTICLE_PROJECTION_OFFSET / 4;
     const viewBase = base + PARTICLE_VIEW_OFFSET / 4;
     const modelBase = base + PARTICLE_MODEL_OFFSET / 4;
@@ -4160,7 +4199,7 @@ export class WebgpuRenderer implements Renderer {
 
   /** §55's group-0 layout, one per renderer, created on first use. */
   #acquireSpriteLayout(device: GpuDevice): GpuBindGroupLayout {
-    this.#spriteLayout ??= createSpriteBindGroupLayout(device);
+    this.#spriteLayout ??= createSpriteBindGroupLayout(device, true);
     return this.#spriteLayout;
   }
 
@@ -4176,7 +4215,7 @@ export class WebgpuRenderer implements Renderer {
       entries: [
         {
           binding: 0,
-          resource: { buffer, offset: 0, size: SPRITE_UNIFORM_BYTES },
+          resource: { buffer, offset: 0, size: FOG_BINDING_BYTES },
         },
       ],
     });
@@ -4196,7 +4235,15 @@ export class WebgpuRenderer implements Renderer {
   }
 
   /** §59's group-0 layout, one per renderer, created on first use (WP-R1.5). */
-  #acquireStandardLayout(device: GpuDevice): GpuBindGroupLayout {
+  #acquireStandardLayout(
+    device: GpuDevice,
+    uvTransform = false,
+  ): GpuBindGroupLayout {
+    if (uvTransform)
+      return (this.#standardUvLayout ??= createStandardBindGroupLayout(
+        device,
+        true,
+      ));
     this.#standardLayout ??= createStandardBindGroupLayout(device);
     return this.#standardLayout;
   }
@@ -4209,18 +4256,31 @@ export class WebgpuRenderer implements Renderer {
   #acquireStandardBindGroup(
     device: GpuDevice,
     buffer: GpuBuffer,
+    uvTransform: boolean,
   ): GpuBindGroup {
-    this.#standardBindGroup ??= device.createBindGroup({
+    const cached = uvTransform
+      ? this.#standardUvBindGroup
+      : this.#standardBindGroup;
+    if (cached) return cached;
+    const group = device.createBindGroup({
       label: "fourJS:standard-uniforms",
-      layout: this.#acquireStandardLayout(device),
+      layout: this.#acquireStandardLayout(device, uvTransform),
       entries: [
         {
           binding: 0,
-          resource: { buffer, offset: 0, size: STANDARD_UNIFORM_BYTES },
+          resource: {
+            buffer,
+            offset: 0,
+            size: uvTransform
+              ? STANDARD_UV_UNIFORM_BYTES
+              : STANDARD_UNIFORM_BYTES,
+          },
         },
       ],
     });
-    return this.#standardBindGroup;
+    if (uvTransform) this.#standardUvBindGroup = group;
+    else this.#standardBindGroup = group;
+    return group;
   }
 
   /** §69's group-1 layout for receiving draws, created on first use (WP-R1.7). */
@@ -4546,6 +4606,11 @@ export class WebgpuRenderer implements Renderer {
           const offset = block * UNIFORM_STRIDE_FLOATS + DRAW_NORMAL_OFFSET / 4;
           this.#uniformStaging[offset] = factor;
           this.#uniformStaging[offset + 1] = cutoff ?? 0;
+          writeCutoutUvRows(
+            this.#uniformStaging,
+            offset + 4,
+            material?.textureTransformRows,
+          );
         }
         pass.setPipeline(pipeline);
         pass.setBindGroup(
@@ -4682,9 +4747,11 @@ export class WebgpuRenderer implements Renderer {
     green: number,
     blue: number,
     alpha: number,
+    includeFog = true,
   ): void {
     const staging = this.#uniformStaging;
     const base = block * UNIFORM_STRIDE_FLOATS;
+    if (includeFog) staging.set(this.#fog, base + FOG_OFFSET / 4);
     const viewBase = base + DRAW_VIEW_PROJECTION_OFFSET / 4;
     const modelBase = base + DRAW_MODEL_OFFSET / 4;
     const colorBase = base + DRAW_COLOR_OFFSET / 4;
@@ -4750,7 +4817,7 @@ export class WebgpuRenderer implements Renderer {
       entries: [
         {
           binding: 0,
-          resource: { buffer, offset: 0, size: DRAW_UNIFORM_BYTES },
+          resource: { buffer, offset: 0, size: FOG_BINDING_BYTES },
         },
       ],
     });
@@ -4761,6 +4828,7 @@ export class WebgpuRenderer implements Renderer {
     // is recorded, so no recorded draw can be holding a dropped group.
     this.#spriteBindGroup = null;
     this.#standardBindGroup = null;
+    this.#standardUvBindGroup = null;
     this.#particleBindGroup = null;
   }
 
@@ -4859,7 +4927,9 @@ export class WebgpuRenderer implements Renderer {
       // §68's block, like every allocation above: the handles died with the
       // device — dropped, never destroyed.
       this.#standardLayout = null;
+      this.#standardUvLayout = null;
       this.#standardBindGroup = null;
+      this.#standardUvBindGroup = null;
       this.#surfaceLayout = null;
       this.#surfaces = null;
       this.#lightsLayout = null;

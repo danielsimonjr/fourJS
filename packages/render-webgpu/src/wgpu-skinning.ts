@@ -1,3 +1,4 @@
+import { withSceneFog } from "./wgpu-fog.js";
 /**
  * The skinned colour pipelines (§54, §62; RFC 0003) — a skinned variant of
  * the unlit family and of the lit family, reached only through
@@ -967,21 +968,22 @@ class WgpuSkinnedProgramPair implements SkinnedPrograms {
     if (existing !== undefined) {
       return existing;
     }
+    const source =
+      family === "unlit"
+        ? skinnedUnlitShaderSource(
+            descriptor.vertexColors,
+            descriptor.map,
+            descriptor.paletteTexture === true,
+          )
+        : skinnedLitShaderSource(
+            descriptor.normals,
+            descriptor.map,
+            descriptor.shadow,
+            descriptor.paletteTexture === true,
+          );
     const module = device.createShaderModule({
       label: `fourJS:skinned-${moduleKey}`,
-      code:
-        family === "unlit"
-          ? skinnedUnlitShaderSource(
-              descriptor.vertexColors,
-              descriptor.map,
-              descriptor.paletteTexture === true,
-            )
-          : skinnedLitShaderSource(
-              descriptor.normals,
-              descriptor.map,
-              descriptor.shadow,
-              descriptor.paletteTexture === true,
-            ),
+      code: this.#host.sceneFog ? withSceneFog(source) : source,
     });
     this.#modules.set(moduleKey, module);
     return module;
