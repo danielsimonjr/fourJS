@@ -833,6 +833,7 @@ let nextTestGeometryId = 0;
 
 /** A `BufferGeometry` reduced to what the backend reads (§53). */
 class TestGeometry {
+  tangents?: Float32Array;
   readonly id: string;
 
   version = 0;
@@ -13507,6 +13508,33 @@ describe("WebglRenderer.readPixels (§61, §92; 2026-08-29)", () => {
 });
 
 describe("Standard material normal and occlusion maps", () => {
+  it("selects signed authored frames independently for base and coat normals", async () => {
+    const { renderer, gl, camera } = await initialized();
+    const root = createRoot();
+    const geometry = litUvTriangleGeometry();
+    geometry.tangents = new Float32Array([1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, -1]);
+    const material = Object.assign(new TestStandardMaterial(), {
+      normalMapFlipY: true,
+      clearcoatNormalMapFlipY: true,
+      normalMap: new TestTexture().asTexture as ItemTexture | null,
+      clearcoatNormalMap: new TestTexture().asTexture as ItemTexture | null,
+    });
+    root.add(standardRenderable(geometry, material));
+    const draw = () => {
+      gl.reset();
+      renderer.render(root, [createView(camera)]);
+      return (
+        Number(uploadsAt(gl, standardUniforms(gl).get("specularMaps")).at(-1)) &
+        14336
+      );
+    };
+    expect(draw()).toBe(14336);
+    material.normalMap = null;
+    expect(draw()).toBe(12288);
+    material.clearcoatNormalMap = null;
+    expect(draw()).toBe(0);
+    renderer.dispose();
+  });
   it("packs anisotropy with sheen and film with independent view-local resources", async () => {
     const { renderer, gl, camera } = await initialized();
     const root = createRoot();
