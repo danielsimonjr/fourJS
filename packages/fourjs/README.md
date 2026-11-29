@@ -13,6 +13,21 @@ Imported glTF skins use per-mesh CPU deformation with native standard shading. A
 - **Namespace re-exports** — one namespace per package (`core`, `math`, `scene`, `geometry`, `materials`, `assets`, `motion`, `input`, `serialization`, `diagnostics`, `particles`, `text`, `render`, `animation`, `physics`, the render backends (including `renderCanvas` / `renderSvg`, with `registerCanvasRenderer` / `registerSvgRenderer`), `ui`, and the physics solver packages).
 - A renderer-free headless composition path via the `four/application` subpath.
 
+## Present a scene in WebXR
+
+From a browser user gesture, request a session and pass it to the presentation controller with an initialized WebGL 2 renderer and your scene.
+
+```js
+import { startWebXRPresentation } from "fourJS";
+
+const session = await navigator.xr.requestSession("immersive-vr");
+const presentation = await startWebXRPresentation({ session, renderer, scene });
+// To leave XR from application code:
+await presentation.end();
+```
+
+The controller requests local reference space by default. Supply `referenceSpace` for an offset space or `referenceSpaceType` for another supported tracking space. A synchronous `onFrame(time, frame, views)` callback can advance simulation once per tracked frame before the controller draws the scene. `presentation.views` holds native viewports and cameras for that frame. The XR render loop ends when the device ends the session or the application calls `end()`.
+
 ## Notes and deviations
 
 - `ApplicationOptions.renderer` takes a `Renderer` **instance**, not §45's string union — string/`"auto"` backend selection is deferred to a §62 registry so this package never imports backends at runtime (recorded spec §45 departure).

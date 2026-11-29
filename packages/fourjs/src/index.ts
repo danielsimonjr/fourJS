@@ -164,3 +164,13 @@ export type { PreloadManifestIntoCatalogOptions } from "./manifest-catalog.js";
 export { preloadManifestIntoCatalog } from "./manifest-catalog.js";
 
 export type { MeshSceneClip } from "./export-transform-clips.js";
+
+export type {
+  WebXRView,
+  WebXRFrame,
+  WebXRLayer,
+  WebXRSession,
+  WebXRPresentationOptions,
+  WebXRPresentation,
+} from "./webxr.js";
+export { startWebXRPresentation } from "./webxr.js";
