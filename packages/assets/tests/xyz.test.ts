@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { createXyzLoader } from "../src/index.js";
+import { createMddLoader, createXyzLoader } from "../src/index.js";
 
 describe("XYZ point-cloud loading", () => {
   it("preserves positions and aligns linear colors across mixed rows", async () => {
@@ -45,5 +45,61 @@ describe("XYZ point-cloud loading", () => {
       ).rejects.toThrow();
     }
     expect(() => createXyzLoader({ maximumBytes: 0 })).toThrow(RangeError);
+  });
+});
+
+describe("MDD animated point caches", () => {
+  function file(times: number[], poses: number[], points = 1): ArrayBuffer {
+    const data = new DataView(
+      new ArrayBuffer(8 + 4 * (times.length + poses.length)),
+    );
+    data.setUint32(0, times.length);
+    data.setUint32(4, points);
+    [...times, ...poses].forEach((value, i) =>
+      data.setFloat32(8 + 4 * i, value),
+    );
+    return data.buffer;
+  }
+  const load = (bytes: ArrayBuffer) =>
+    createMddLoader().load(new Response(bytes), "pose.mdd");
+  it("samples absolute points between nonuniform timestamps and holds end frames", async () => {
+    const cache = await load(file([1, 2, 5], [0, 1, 2, 2, 3, 4, 20, 21, 22]));
+    const out = new Float32Array(3);
+    expect(cache.pointCount).toBe(1);
+    expect([...cache.times]).toEqual([1, 2, 5]);
+    for (const [t, x] of [
+      [0, 0],
+      [1.5, 1],
+      [2, 2],
+      [3, 8],
+      [10, 20],
+    ] as const) {
+      expect(cache.sample(t, out)).toBe(out);
+      expect([...out]).toEqual([x, x + 1, x + 2]);
+    }
+    expect(() => cache.sample(NaN, out)).toThrow(RangeError);
+    expect(() => cache.sample(0, new Float32Array(6))).toThrow(RangeError);
+    const still = await load(file([0], [1, 2, 3, 4, 5, 6], 2));
+    expect([...still.sample(9, new Float32Array(6))]).toEqual([
+      1, 2, 3, 4, 5, 6,
+    ]);
+  });
+  it("validates file length, times, coordinates and configured limits", async () => {
+    for (const bytes of [
+      new ArrayBuffer(7),
+      file([], []),
+      file([0], [], 0),
+      file([0], [1]),
+      file([2, 2], Array(6).fill(0)),
+      file([0], [1, Infinity, 3]),
+    ])
+      await expect(load(bytes)).rejects.toThrow();
+    await expect(
+      createMddLoader({ maximumBytes: 8 }).load(
+        new Response(file([0], [1, 2, 3])),
+        "pose.mdd",
+      ),
+    ).rejects.toThrow();
+    expect(() => createMddLoader({ maximumBytes: 0 })).toThrow(RangeError);
   });
 });

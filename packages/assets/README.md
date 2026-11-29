@@ -113,3 +113,8 @@ height at `infoPtr` and RGBA8 at `outPtr`). Tests use a hand-assembled stand-in.
 The glTF loader converts uncompressed line loops, line strips, triangle strips and triangle fans into native indexed line or triangle lists. The expanded indices share a document-wide byte bound equal to `maximumBytes`. Vertex, skin and morph streams retain their original indexing.
 
 `createTgaTextureLoader()` loads direct-color, grayscale and palette-indexed TGA textures, including RLE packets. It converts the file's horizontal and vertical origins to the native texture orientation and accepts the texture loader's decoded-size and expansion limits.
+
+Use `createMddLoader()` to load LightWave MDD vertex animation. Call
+`cache.sample(timeInSeconds, positions)` with a reusable XYZ buffer matching the
+original mesh's vertex order, then assign the result to `geometry.positions`.
+Sampling interpolates between the file's timestamps and holds the endpoints.
