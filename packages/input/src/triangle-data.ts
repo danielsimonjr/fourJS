@@ -15,12 +15,80 @@ export interface PickableTriangles {
   indices?: Uint16Array | Uint32Array;
 }
 
+/** Source triangle ordinal, vertex indices and barycentric weights of a geometry hit. */
+export class TrianglePickSurface {
+  faceIndex = -1;
+  a = 0;
+  b = 0;
+  c = 0;
+  weightA = 0;
+  weightB = 0;
+  weightC = 0;
+  /** @internal Records a nearer forward intersection, breaking exact ties by source face. */
+  record(
+    t: number,
+    nearest: number,
+    i: number,
+    a: number,
+    b: number,
+    c: number,
+    u: number,
+    v: number,
+  ): void {
+    if (t > nearest || (t === nearest && i >= this.faceIndex)) return;
+    this.faceIndex = i;
+    this.a = a / 3;
+    this.b = b / 3;
+    this.c = c / 3;
+    this.weightA = 1 - u - v;
+    this.weightB = u;
+    this.weightC = v;
+  }
+}
+
+/** Optional reusable surface records for one pick result list. Pass it as the final pick argument. */
+export class TrianglePickPool {
+  readonly #records: TrianglePickSurface[] = [];
+  /** @internal Reuses one record per output slot across queries. */
+  at(slot: number): TrianglePickSurface {
+    return (this.#records[slot] ??= new TrianglePickSurface());
+  }
+}
+
+/** Interpolates a vertex stream at a picked surface, including UV, normal and color streams.
+ * The caller owns the output. Normalize interpolated direction vectors when needed.
+ */
+export function samplePickAttribute(
+  surface: TrianglePickSurface,
+  values: ArrayLike<number>,
+  width: number,
+  out: Float32Array | Float64Array | number[],
+): void {
+  if (
+    surface.faceIndex < 0 ||
+    !Number.isSafeInteger(width) ||
+    width < 1 ||
+    out.length < width ||
+    (Math.max(surface.a, surface.b, surface.c) + 1) * width > values.length
+  )
+    throw new RangeError(
+      "Expected a triangle hit, a complete vertex stream and enough output components.",
+    );
+  for (let i = 0; i < width; i++)
+    out[i] =
+      values[surface.a * width + i] * surface.weightA +
+      values[surface.b * width + i] * surface.weightB +
+      values[surface.c * width + i] * surface.weightC;
+}
+
 /** Returns the forward ray parameter for one triangle, or -1 when it misses. */
 export function triangleParameter(
   triangles: PickableTriangles,
   i: number,
   origin: Vector3,
   direction: Vector3,
+  surface?: TrianglePickSurface,
+  nearest = Infinity,
 ): number {
   const { positions, indices } = triangles;
   const ox = origin.x;
@@ -73,5 +141,6 @@ export function triangleParameter(
   }
 
   const t = (edge2x * qx + edge2y * qy + edge2z * qz) * inverseDet;
+  if (t >= 0) surface?.record(t, nearest, i, a, b, c, u, v);
   return t >= 0 ? t : -1;
 }
