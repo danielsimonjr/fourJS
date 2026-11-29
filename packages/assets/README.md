@@ -155,3 +155,14 @@ at `(normalized * (size - 1) + 0.5) / size` to align with texel centers.
 `create3dlLutLoader()` reads uniformly spaced Autodesk 3DL tables into the
 same representation. Both formats work with the float sampler and 3D texture
 conversion.
+
+### Additive Manufacturing File Format
+
+Register `createAmfLoader()` to read AMF XML or ZIP/ZIP64 archives containing one
+`.amf` document. Positions are converted to metres, and each named object retains
+its indexed volumes, optional vertex normals and material assignments. Colors
+may be bound to materials, objects, volumes, vertices or triangles. Undefined
+material IDs retain the object tint or the original AMF loader's default blue.
+The loader bounds input with `maximumBytes` and cumulative decoded storage with
+`maximumDecodedBytes`. Constellations, textures, composite materials and curved
+edges are unsupported.
