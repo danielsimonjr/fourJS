@@ -104,7 +104,16 @@ import { BufferGeometry } from "@fourjs/geometry";
 import { StandardMaterial } from "@fourjs/materials";
 import { Matrix4, Quaternion, Vector3 } from "@fourjs/math";
 import { Mesh, Texture } from "@fourjs/render";
-import { Bone, Group, MorphWeights, Skeleton, type Node } from "@fourjs/scene";
+import {
+  Bone,
+  Group,
+  MorphWeights,
+  Skeleton,
+  DirectionalLight,
+  PointLight,
+  SpotLight,
+  type Node,
+} from "@fourjs/scene";
 
 /**
  * One instantiation of a parsed glTF asset: fresh nodes over shared geometry,
@@ -446,6 +455,23 @@ export function instantiateGltf(asset: GltfAsset): GltfInstance {
           node.add(mesh);
         }
       }
+    }
+    if (record.light !== undefined) {
+      const options = asset.lights[record.light];
+      let light: Node;
+      switch (options.type) {
+        case "directional":
+          light = new DirectionalLight(options);
+          break;
+        case "point":
+          light = new PointLight(options);
+          break;
+        case "spot":
+          light = new SpotLight(options);
+          break;
+      }
+      light.name = options.name;
+      node.add(light);
     }
     node.name = record.name;
     let sharedWeights: Float32Array | undefined;
