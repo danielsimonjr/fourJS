@@ -1,0 +1,105 @@
+import { createGltfLoader } from "@fourjs/assets";
+import { BufferGeometry, type GeometryDrawMode } from "@fourjs/geometry";
+import { StandardMaterial } from "@fourjs/materials";
+import { Mesh } from "@fourjs/render";
+import { expect, it } from "vitest";
+import { exportMeshSceneGlb } from "../src/export-mesh-scene.js";
+import { instantiateGltf } from "../src/gltf.js";
+
+const positions = new Float32Array([-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0]);
+async function read(bytes: ArrayBuffer) {
+  return createGltfLoader().load(new Response(bytes), "mesh.glb");
+}
+it.each(["lines", "points"] as const)(
+  "round trips indexed and unindexed %s through native meshes and GLB",
+  async (mode) => {
+    for (const indices of [undefined, new Uint16Array([3, 0, 1, 2])]) {
+      const geometry = new BufferGeometry({ positions, indices, mode });
+      const mesh = new Mesh(geometry, new StandardMaterial());
+      const a = await read(exportMeshSceneGlb(mesh));
+      const p = a.meshes[0].primitives[0];
+      expect(p.mode).toBe(mode);
+      expect(p.positions).toEqual(positions);
+      expect(p.indices).toEqual(indices);
+      const b = await read(exportMeshSceneGlb(instantiateGltf(a).scene!));
+      expect(b.meshes[0].primitives[0]).toMatchObject({ mode, positions });
+      expect(b.meshes[0].primitives[0].indices).toEqual(indices);
+      geometry.dispose();
+      mesh.material.dispose();
+    }
+  },
+);
+
+it.each([
+  [2, "lines", [0, 1, 1, 2, 2, 3, 3, 0]],
+  [3, "lines", [0, 1, 1, 2, 2, 3]],
+  [5, "triangles", [0, 1, 2, 2, 1, 3]],
+  [6, "triangles", [0, 1, 2, 0, 2, 3]],
+] as const)(
+  "exports the ordered segments or triangles of imported glTF mode %i",
+  async (mode, native, expected) => {
+    const data = {
+      asset: { version: "2.0" },
+      buffers: [
+        {
+          byteLength: positions.byteLength,
+          uri:
+            "data:application/octet-stream;base64," +
+            Buffer.from(positions.buffer).toString("base64"),
+        },
+      ],
+      bufferViews: [{ buffer: 0, byteLength: positions.byteLength }],
+      accessors: [
+        { bufferView: 0, componentType: 5126, count: 4, type: "VEC3" },
+      ],
+      meshes: [{ primitives: [{ attributes: { POSITION: 0 }, mode }] }],
+      nodes: [{ mesh: 0 }],
+      scenes: [{ nodes: [0] }],
+      scene: 0,
+    };
+    const asset = await createGltfLoader().load(
+      new Response(JSON.stringify(data)),
+      "strip.gltf",
+    );
+    const exported = await read(
+      exportMeshSceneGlb(instantiateGltf(asset).scene!),
+    );
+    const p = exported.meshes[0].primitives[0];
+    expect(p.mode).toBe(native);
+    expect(p.positions).toEqual(positions);
+    expect(Array.from(p.indices!)).toEqual(expected);
+  },
+);
+
+it("rejects unknown draw modes, odd line lists and invalid mutable index references", () => {
+  const invalidMode = "line-strip" as GeometryDrawMode;
+  expect(() => new BufferGeometry({ positions, mode: invalidMode })).toThrow(
+    /draw mode/,
+  );
+  const indices = new Uint16Array([0, 1]);
+  const geometry = new BufferGeometry({ positions, mode: "lines", indices });
+  expect(() => {
+    geometry.mode = invalidMode;
+  }).toThrow(/draw mode/);
+  expect(geometry.mode).toBe("lines");
+  expect(
+    () =>
+      new BufferGeometry({
+        positions: positions.subarray(0, 9),
+        mode: "lines",
+      }),
+  ).toThrow(/multiple/);
+  expect(
+    () =>
+      new BufferGeometry({
+        positions,
+        mode: "lines",
+        indices: new Uint16Array([0]),
+      }),
+  ).toThrow(/multiple/);
+  indices[0] = 5;
+  const mesh = new Mesh(geometry, new StandardMaterial());
+  expect(() => exportMeshSceneGlb(mesh)).toThrow(/indices/);
+  geometry.dispose();
+  mesh.material.dispose();
+});

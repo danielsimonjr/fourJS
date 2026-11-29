@@ -235,7 +235,16 @@ const EMPTY_POSITIONS = new Float32Array(0);
 
 /** Vertices (or indices) that make up one primitive, per draw mode. */
 function primitiveSize(mode: GeometryDrawMode): number {
-  return mode === "points" ? 1 : mode === "triangles" ? 3 : 2;
+  switch (mode) {
+    case "points":
+      return 1;
+    case "lines":
+      return 2;
+    case "triangles":
+      return 3;
+    default:
+      throw new RangeError("Unsupported geometry draw mode: " + String(mode));
+  }
 }
 
 /**

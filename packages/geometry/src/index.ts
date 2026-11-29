@@ -143,7 +143,12 @@ export {
   type GridGuideOptions,
   type PolarGridGuideOptions,
 } from "./guides.js";
+export {
+  CameraFrustumGeometry,
+  type CameraFrustumGuideOptions,
+} from "./camera-frustum.js";
 export { exportObj, type ObjMesh } from "./obj-export.js";
+export { wideLineGeometry, type WideLineOptions } from "./wide-lines.js";
 export { exportPly, type PlyFormat, type PlyMesh } from "./ply-export.js";
 export {
   roundedBoxGeometry,
@@ -161,5 +166,7 @@ export {
   type ConvexHullFace,
 } from "./convex-hull.js";
 export { mergeGeometries } from "./merge-geometries.js";
+
+export { tessellateMesh } from "./tessellate-mesh.js";
 
 export { mergeVertices } from "./merge-vertices.js";
