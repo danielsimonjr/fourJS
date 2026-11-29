@@ -84,6 +84,7 @@ export {
   CIRCLE_NODE_TYPE,
   DIRECTIONAL_LIGHT_NODE_TYPE,
   HEMISPHERE_LIGHT_NODE_TYPE,
+  LIGHT_PROBE_NODE_TYPE,
   ELLIPSE_NODE_TYPE,
   IMAGE_NODE_TYPE,
   LABEL_NODE_TYPE,
@@ -164,6 +165,7 @@ export type { PreloadManifestIntoCatalogOptions } from "./manifest-catalog.js";
 export { preloadManifestIntoCatalog } from "./manifest-catalog.js";
 
 export type { MeshSceneClip } from "./export-transform-clips.js";
+
 export type {
   WebXRView,
   WebXRFrame,

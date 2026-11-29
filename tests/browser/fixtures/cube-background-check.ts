@@ -2,7 +2,8 @@ import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
 import { build } from "vite";
 
-async function loadProbe(
+/** Loads a native GPU fixture into a fresh browser page. */
+export async function loadProbe(
   page: Page,
   fixture: string,
   selector: string,
@@ -36,6 +37,24 @@ async function loadProbe(
 
 /** Checks the actual pixels produced by each GPU backend's cube-map pass. */
 export function registerCubeBackgroundTest(): void {
+  test("RGBE panorama radiance survives sky and standard material sampling above one", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "hdr-environment-page.ts", "[data-hdr-cube='ready']");
+    const pixels = await page.evaluate(
+      (backend) => window.fourHdrCubeProbe!(backend as "webgl" | "webgpu"),
+      info.project.name === "webgpu" ? "webgpu" : "webgl",
+    );
+    for (const i of [0, 1, 2]) {
+      expect(pixels[i][0]).toBeCloseTo(4, 2);
+      expect(pixels[i][1]).toBeCloseTo(2.01, 1);
+      expect(pixels[i].slice(2)).toEqual([0, 1]);
+    }
+    expect(pixels[3][0]).toBeCloseTo(2, 2);
+    expect(pixels[3][1]).toBeCloseTo(1.005, 1);
+    expect(Math.abs(pixels[4][0] - 231)).toBeLessThanOrEqual(1);
+    expect(Math.abs(pixels[4][1] - 213)).toBeLessThanOrEqual(1);
+  });
   test("cube backgrounds follow each camera's direction behind foreground geometry", async ({
     page,
   }, info) => {
@@ -106,6 +125,11 @@ export function registerCubeBackgroundTest(): void {
     for (const c of [0, 2])
       expect(Math.abs(samples[7][c] * 2 - diffuse[c])).toBeLessThanOrEqual(2);
     expect(samples[9]).toEqual([0, 0, 0]);
+    expect(samples[11]).toEqual([0, 0, 0]);
+    expect(samples[13][0]).toBeGreaterThan(8);
+    expect(samples[13][2]).toBe(0);
+    expect(samples[15][0]).toBeLessThan(samples[13][0]);
+    expect(samples[15][2]).toBeGreaterThan(1);
   });
   test("linear and exponential fog use camera depth across surface families", async ({
     page,

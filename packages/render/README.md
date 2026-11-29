@@ -55,6 +55,8 @@ WebGL 2 and WebGPU render six 90-degree views into a 3 × 2 atlas, read it back 
 
 Call `setEnvironmentLight(scene, cubeTexture, intensity)` to light standard materials from a six-face cube map on WebGL and WebGPU. Intensity defaults to 1 and scales linear radiance. Sharp metals reflect the cube along the view-dependent reflection direction. Rough surfaces integrate a wider GGX reflection lobe, and dielectrics also receive cosine-weighted diffuse illumination. Both lobes use 32 deterministic directions per shaded pixel. Direct lights, material maps, ambient occlusion and emissive color still participate in shading.
 
+To use a Radiance panorama, pass the decoded image to `equirectangularToCube` from `@fourjs/assets`, then pass its result to `createRadianceCube` from `@fourjs/render`. The texture stores six filterable, linear RGBA16F faces. Finite components retain values above one up to 65,504. Supply `{ mipmaps: true }` as the second argument to generate mipmaps.
+
 Use `setCubeBackground(scene, cubeTexture)` separately to show a sky. Either assignment can use its own texture and can be cleared with `null`. The caller owns both textures.
 
 Texture sources accept independent `wrapS`, `wrapT` and `wrapR` address modes. Each axis defaults to the existing `wrap` setting. UVs can repeat across one axis while clamping or mirroring across another.
@@ -64,3 +66,7 @@ Texture sources accept independent `wrapS`, `wrapT` and `wrapR` address modes. E
 Use `setSceneFog(scene, { kind: "linear", near: 10, far: 75, color: [0.4, 0.5, 0.6] })` to blend surface colors smoothly across a camera-depth interval. For exponential-squared haze, use `{ kind: "exp2", density: 0.03, color: [0.4, 0.5, 0.6] }`. Color channels are linear values between zero and one.
 
 Both GPU backends evaluate depth for each viewport camera. Fog blends the shaded RGB before transparency blending, preserving fragment alpha and the sky or clear color behind objects. Pass `null` to clear it.
+
+### Project an environment into diffuse coefficients
+
+`projectCubeToSH(cube)` returns nine world-space RGB radiance coefficients. Pass it the float32 faces returned by `equirectangularToCube` or a CPU-backed native cube texture. Native half-float inputs retain radiance above one, and byte textures use their declared color space. The projection uses the six base-level faces in +X, −X, +Y, −Y, +Z, −Z order and weights texel centers by solid angle. Supply a second argument to reuse an existing spherical harmonics field.

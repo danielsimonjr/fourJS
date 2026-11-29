@@ -150,6 +150,8 @@ it("shares binary positions across materials and validates glTF factor bounds", 
   ).toMatchObject({ materials: [{ alphaMode: "MASK", alphaCutoff: 0.75 }] });
   for (const invalid of [
     { ...surface, metalness: 2 },
+    { ...surface, clearcoatRoughness: Infinity },
+    { ...surface, clearcoat: -1 },
     { ...surface, emissive: [-1, 0, 0] as const },
     { ...surface, ior: NaN },
     { ...surface, ior: 0.5 },
@@ -240,6 +242,94 @@ it("validates camera clipping, magnifications, field of view and fixed aspect be
       ),
     ),
   ).toMatchObject({ cameras: [{ type: "perspective" }] });
+});
+
+it("validates punctual color, energy, range, and spot cone limits", () => {
+  const base = { color: [1, 1, 1] as [number, number, number], intensity: 1 };
+  const bad: import("../src/index.js").GlbPunctualLight[] = [
+    { ...base, type: "point", color: [1, Infinity, 0] },
+    { ...base, type: "directional", intensity: -1 },
+    { ...base, type: "point", intensity: NaN },
+    { ...base, type: "point", range: 0 },
+    {
+      ...base,
+      type: "spot",
+      range: Infinity,
+      spot: { innerConeAngle: 0, outerConeAngle: 1 },
+    },
+    ...[
+      [-0.1, 0.2],
+      [0.4, 0.4],
+      [0.1, Math.PI],
+    ].map(([innerConeAngle, outerConeAngle]) => ({
+      ...base,
+      type: "spot" as const,
+      spot: { innerConeAngle, outerConeAngle },
+    })),
+  ];
+  for (const light of bad)
+    expect(() => exportMeshHierarchyGlb([{ light }], [0])).toThrow(RangeError);
+  for (const light of [
+    { ...base, type: "directional" as const },
+    { ...base, type: "point" as const, range: 2 },
+    { ...base, type: "point" as const },
+    {
+      ...base,
+      type: "spot" as const,
+      spot: { innerConeAngle: 0, outerConeAngle: 1 },
+    },
+  ]) {
+    expect(json(exportMeshHierarchyGlb([{ light }], [0]))).toMatchObject({
+      extensionsUsed: ["KHR_lights_punctual"],
+      nodes: [{ extensions: { KHR_lights_punctual: { light: 0 } } }],
+    });
+  }
+});
+
+it("omits unused native color streams without validating or allocating glTF accessors for them", () => {
+  const geometry = new BufferGeometry({
+    positions: new Float32Array(9),
+    colors: new Float32Array(12).fill(2),
+  });
+  const surface = {
+    color: [1, 1, 1, 1] as const,
+    emissive: [0, 0, 0] as const,
+    metalness: 0,
+    roughness: 1,
+    ior: 1.5,
+    transparent: false,
+    vertexColors: false,
+  };
+  expect(
+    json(exportMeshHierarchyGlb([{ geometry, surface }], [0])).accessors,
+  ).toHaveLength(1);
+  expect(() => exportGeometryGlb(geometry)).toThrow(/vertex colors/);
+  expect(() =>
+    exportMeshHierarchyGlb([{ geometry, surface }, { geometry }], [0, 1]),
+  ).toThrow(/vertex colors/);
+});
+
+it("preserves a mesh, light and camera attached to one glTF node", () => {
+  const geometry = new BufferGeometry({
+    positions: new Float32Array([0, 0, 0]),
+    mode: "points",
+  });
+  const bytes = exportMeshHierarchyGlb(
+    [
+      {
+        geometry,
+        light: { type: "point", color: [1, 1, 1], intensity: 2 },
+        camera: { type: "perspective", perspective: { yfov: 1, znear: 0.1 } },
+      },
+    ],
+    [0],
+  );
+  expect(json(bytes)).toMatchObject({
+    nodes: [
+      { mesh: 0, camera: 0, extensions: { KHR_lights_punctual: { light: 0 } } },
+    ],
+  });
+  geometry.dispose();
 });
 
 it("shares a joint palette, validates vertex influences and rejects malformed bind matrices", () => {
