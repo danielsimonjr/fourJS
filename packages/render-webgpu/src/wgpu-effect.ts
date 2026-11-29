@@ -60,7 +60,7 @@ import { FRAGMENT_ENTRY_POINT, VERTEX_ENTRY_POINT } from "./wgpu-unlit.js";
  * (`wgpu-node-program.ts`), so it is dispatched before this family and never
  * becomes a fourth member here.
  */
-export type WgpuEffectKind = "copy" | "grade" | "output-transform";
+export type WgpuEffectKind = "copy" | "grade" | "output-transform" | "tone-map";
 
 /** Vertices of the effect's full-screen triangle — the clear draw's idiom. */
 export const EFFECT_PASS_VERTEX_COUNT = 3;
@@ -181,12 +181,26 @@ fn ${FRAGMENT_ENTRY_POINT}(input : EffectOutput) -> @location(0) vec4<f32> {
   }
   return `${EFFECT_COMMON_WGSL}
 
+${kind === "tone-map" ? EFFECT_UNIFORM_WGSL : ""}
 @fragment
 fn ${FRAGMENT_ENTRY_POINT}(input : EffectOutput) -> @location(0) vec4<f32> {
   let texel = textureSample(sourceTexture, sourceSampler, input.uv);
-  let m = abs(texel.rgb);
+  ${
+    kind === "tone-map"
+      ? `var color = texel.rgb * effect.grade.x;
+  if (effect.grade.y > 0.0) {
+    let x = max(color, vec3<f32>(0));
+    if (effect.grade.y == 1.0) {
+      color = x / (1.0 + x);
+    } else {
+      color = clamp((x * (2.51*x + 0.03)) / (x * (2.43*x + 0.59) + 0.14), vec3<f32>(0), vec3<f32>(1));
+    }
+  }`
+      : "let color = texel.rgb;"
+  }
+  let m = abs(color);
   let high = 1.055 * pow(m, vec3<f32>(1.0 / 2.4)) - 0.055;
-  let encoded = sign(texel.rgb) * mix(high, m * 12.92, step(m, vec3<f32>(0.0031308)));
+  let encoded = sign(color) * mix(high, m * 12.92, step(m, vec3<f32>(0.0031308)));
   return vec4<f32>(encoded, texel.a);
 }
 `;

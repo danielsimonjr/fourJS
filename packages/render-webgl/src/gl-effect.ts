@@ -44,6 +44,7 @@
  * bit-exact blit its documentation promises.
  */
 
+import type { OutputTransformEffect } from "@fourjs/render";
 import type { Disposable } from "@fourjs/core";
 
 import {
@@ -123,9 +124,8 @@ void main() {
  * that only ever copies uploads neither, and adding the second changed no call
  * any existing frame issues.
  *
- * Nothing is clamped here: `rgba8` saturates on write, and the float targets
- * R-4 staged will not — clamping in the shader would silently make the two
- * behave the same and hide the difference the format was chosen for.
+ * The output pass can multiply exposure and compress highlights with a
+ * Reinhard or ACES fitted curve before encoding. Alpha is preserved.
  */
 const EFFECT_FRAGMENT_SHADER_SOURCE = `#version 300 es
 precision highp float;
@@ -134,6 +134,7 @@ uniform sampler2D source;
 uniform bool useGrade;
 uniform vec3 grade;
 uniform bool useEncode;
+uniform vec3 tone;
 
 in vec2 vUv;
 
@@ -150,6 +151,11 @@ void main() {
     texel = vec4(color, texel.a);
   }
   if (useEncode) {
+    if (tone.z != 0.0) texel.rgb *= tone.x;
+    if (tone.y > 0.0) {
+      vec3 x = max(texel.rgb, vec3(0.0));
+      texel.rgb = tone.y == 1.0 ? x / (1.0 + x) : clamp((x * (2.51*x + 0.03)) / (x * (2.43*x + 0.59) + 0.14), 0.0, 1.0);
+    }
     vec3 m = abs(texel.rgb);
     vec3 high = 1.055 * pow(m, vec3(1.0 / 2.4)) - 0.055;
     texel = vec4(sign(texel.rgb) * mix(high, m * 12.92, step(m, vec3(0.0031308))), texel.a);
@@ -206,6 +212,8 @@ export class EffectProgram implements Disposable {
    * to this program without changing one GL call any existing frame issues.
    */
   #useEncode = false;
+  #toneLocation: GlUniformLocation | null = null;
+  readonly #tone = new Float32Array(3);
 
   /** Whether the sampler unit has been uploaded — see {@link setSampler}. */
   #samplerUploaded = false;
@@ -306,7 +314,28 @@ export class EffectProgram implements Disposable {
    * change — a chain that presents the same way every frame uploads them once
    * in the lifetime of the program.
    */
-  setOutputTransform(): void {
+  setOutputTransform(effect?: OutputTransformEffect): void {
+    const toneMapping = effect?.toneMapping;
+    const exposure = effect?.exposure ?? 1;
+    const op = toneMapping === "reinhard" ? 1 : toneMapping === "aces" ? 2 : 0;
+    const useExposure = exposure === 1 ? 0 : 1;
+    const multiplier = useExposure ? Math.fround(exposure) : 0;
+    if (
+      multiplier !== this.#tone[0] ||
+      op !== this.#tone[1] ||
+      useExposure !== this.#tone[2]
+    ) {
+      this.#tone[0] = multiplier;
+      this.#tone[2] = useExposure;
+      this.#tone[1] = op;
+      this.#toneLocation ??= requireUniform(
+        this.#gl,
+        this.#program,
+        "tone",
+        "effect",
+      );
+      this.#gl.uniform3fv(this.#toneLocation, this.#tone);
+    }
     this.#setGradeSwitch(false);
     this.#setEncodeSwitch(true);
   }

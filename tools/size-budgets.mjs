@@ -206,6 +206,11 @@
  * limit provides 1.5% headroom rounded up to 0.1 kB. All eight other
  * examples fit their existing budgets.
  *
+ * With HDR output, sharing format validation and removing temporary dimension
+ * arrays keeps all nine examples under their existing limits. Against the
+ * combined environment/UV tree, first-3D measures 56.77 → 56.73 kB, particles
+ * 57.07 → 57.07 kB, UI 65.23 → 65.19 kB and soft-body 55.07 → 55.04 kB.
+ *
  * **2026-11-29, per-view linear and exponential fog.** Building main 9ccc1dc
  * with environment lighting, and again with fog, measures first-3D 56.74 →
  * 57.33 kB, particles 57.04 → 57.69 kB, UI 65.20 → 65.80 kB and soft-body
