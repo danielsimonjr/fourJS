@@ -36,3 +36,5 @@ geometry, node names, local transforms, shared meshes and morph weights, use
 default material. Pass `{ materials: true }` to include untextured standard-material color, opacity, metallic and roughness factors, emission and IOR.
 
 Pass `{ cameras: true }` to include native perspective or centered orthographic cameras, including subtrees containing only cameras. Fixed aspect ratios and finite far planes are preserved. An automatic aspect ratio or infinite perspective far plane is omitted so the viewer applies the glTF default. Clear camera tiles before export. A scaled native camera must use `ignoreViewScale` to match glTF's camera transform semantics.
+
+Pass `{ lights: true }` to export directional, point and spot lights through `KHR_lights_punctual`. The exporter retains linear RGB, intensity, local transforms and spot cone angles. A native range of zero produces an unbounded glTF light. Shadow-map settings and hemisphere illumination are engine-specific and are omitted.

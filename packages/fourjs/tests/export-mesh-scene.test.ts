@@ -7,6 +7,9 @@ import {
   MorphWeights,
   Skeleton,
   ScreenCamera,
+  DirectionalLight,
+  PointLight,
+  SpotLight,
   OrthographicCamera,
   PerspectiveCamera,
 } from "@fourjs/scene";
@@ -96,4 +99,33 @@ it("preserves camera scale semantics within the exported subtree", () => {
   expect(() =>
     exportMeshSceneGlb(new ScreenCamera(), { cameras: true }),
   ).toThrow(/perspective or orthographic/);
+});
+
+it("exports selected punctual lights with bounded or unbounded range and leaves geometry-only exports unchanged", () => {
+  const root = new Group();
+  root.add(
+    new DirectionalLight(),
+    new PointLight({ range: 6 }),
+    new SpotLight(),
+  );
+  for (const enabled of [false, true]) {
+    const bytes = exportMeshSceneGlb(root, { lights: enabled });
+    const text = new TextDecoder().decode(
+      new Uint8Array(bytes, 20, new DataView(bytes).getUint32(12, true)),
+    );
+    const document = JSON.parse(text);
+    if (enabled)
+      expect(document).toMatchObject({
+        extensions: {
+          KHR_lights_punctual: {
+            lights: [
+              { type: "directional" },
+              { type: "point", range: 6 },
+              { type: "spot" },
+            ],
+          },
+        },
+      });
+    else expect(document.extensions).toBeUndefined();
+  }
 });

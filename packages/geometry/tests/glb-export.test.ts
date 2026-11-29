@@ -241,3 +241,45 @@ it("validates camera clipping, magnifications, field of view and fixed aspect be
     ),
   ).toMatchObject({ cameras: [{ type: "perspective" }] });
 });
+
+it("validates punctual color, energy, range, and spot cone limits", () => {
+  const base = { color: [1, 1, 1] as [number, number, number], intensity: 1 };
+  const bad: import("../src/index.js").GlbPunctualLight[] = [
+    { ...base, type: "point", color: [1, Infinity, 0] },
+    { ...base, type: "directional", intensity: -1 },
+    { ...base, type: "point", intensity: NaN },
+    { ...base, type: "point", range: 0 },
+    {
+      ...base,
+      type: "spot",
+      range: Infinity,
+      spot: { innerConeAngle: 0, outerConeAngle: 1 },
+    },
+    ...[
+      [-0.1, 0.2],
+      [0.4, 0.4],
+      [0.1, Math.PI],
+    ].map(([innerConeAngle, outerConeAngle]) => ({
+      ...base,
+      type: "spot" as const,
+      spot: { innerConeAngle, outerConeAngle },
+    })),
+  ];
+  for (const light of bad)
+    expect(() => exportMeshHierarchyGlb([{ light }], [0])).toThrow(RangeError);
+  for (const light of [
+    { ...base, type: "directional" as const },
+    { ...base, type: "point" as const, range: 2 },
+    { ...base, type: "point" as const },
+    {
+      ...base,
+      type: "spot" as const,
+      spot: { innerConeAngle: 0, outerConeAngle: 1 },
+    },
+  ]) {
+    expect(json(exportMeshHierarchyGlb([{ light }], [0]))).toMatchObject({
+      extensionsUsed: ["KHR_lights_punctual"],
+      nodes: [{ extensions: { KHR_lights_punctual: { light: 0 } } }],
+    });
+  }
+});

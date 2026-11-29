@@ -36,6 +36,9 @@ import {
   Group,
   OrthographicCamera,
   PerspectiveCamera,
+  DirectionalLight,
+  PointLight,
+  SpotLight,
   Scene,
   createFullscreenViewport,
   resolveWorldTransforms,
@@ -210,7 +213,7 @@ it("round-trips indexed geometry, UVs and absolute morph positions through a bin
   geometry.dispose();
 });
 
-async function validateCameraGlb(bytes: ArrayBuffer) {
+async function validateSceneGlb(bytes: ArrayBuffer) {
   const { issues } = await validateBytes(new Uint8Array(bytes));
   expect(issues.numErrors, JSON.stringify(issues.messages)).toBe(0);
   expect(issues.numWarnings, JSON.stringify(issues.messages)).toBe(0);
@@ -224,7 +227,7 @@ it("writes a JSON-only camera GLB with automatic aspect and infinite far", async
   });
   camera.name = "wide";
   const bytes = exportMeshSceneGlb(camera, { cameras: true });
-  await validateCameraGlb(bytes);
+  await validateSceneGlb(bytes);
   expect(20 + new DataView(bytes).getUint32(12, true)).toBe(bytes.byteLength);
   const asset = await createGltfLoader().load(
     new Response(bytes),
@@ -272,7 +275,7 @@ it("round-trips both authored lens types in a mesh hierarchy", async () => {
   root.add(mesh, perspective);
   mesh.add(orthographic);
   const bytes = exportMeshSceneGlb(root, { materials: true, cameras: true });
-  await validateCameraGlb(bytes);
+  await validateSceneGlb(bytes);
   const asset = await createGltfLoader().load(new Response(bytes), "rig.glb");
   const { nodes } = instantiateGltf(asset);
   expect(nodes[1]).toBeInstanceOf(Mesh);
@@ -297,6 +300,81 @@ it("round-trips both authored lens types in a mesh hierarchy", async () => {
   expect([...nodes[3].transform.worldMatrix.elements.slice(12, 15)]).toEqual([
     6, 4, 3,
   ]);
+  asset.dispose();
+  geometry.dispose();
+  material.dispose();
+});
+
+it("round-trips directional, point and spot emitters with a camera and mesh", async () => {
+  const root = new Group();
+  root.position.set(1, 2, 3);
+  const geometry = new BufferGeometry({
+    positions: new Float32Array([0, 0, 0]),
+    mode: "points",
+  });
+  const material = new StandardMaterial();
+  const mesh = new Mesh(geometry, material),
+    camera = new PerspectiveCamera();
+  mesh.position.set(2, 0, 0);
+  const sun = new DirectionalLight({ color: [0.5, 1, 0.25], intensity: 2 });
+  sun.name = "sun";
+  const bulb = new PointLight({ range: 0, intensity: 0 });
+  bulb.name = "bulb";
+  const spot = new SpotLight({
+    range: 12,
+    intensity: 7,
+    color: [1, 0.25, 0.5],
+    innerConeAngle: 0.12,
+    outerConeAngle: 0.6,
+  });
+  spot.name = "key";
+  spot.position.set(0, 3, 0);
+  spot.rotation.set(0, Math.SQRT1_2, 0, Math.SQRT1_2);
+  root.add(sun, mesh);
+  mesh.add(camera, bulb, spot);
+  const bytes = exportMeshSceneGlb(root, {
+    lights: true,
+    cameras: true,
+    materials: true,
+  });
+  await validateSceneGlb(bytes);
+  const asset = await createGltfLoader().load(
+    new Response(bytes),
+    "lighting.glb",
+  );
+  expect(asset.lights.map((light) => light.type)).toEqual([
+    "directional",
+    "point",
+    "spot",
+  ]);
+  const { nodes } = instantiateGltf(asset);
+  expect(nodes[2]).toBeInstanceOf(Mesh);
+  expect(nodes[3]).toBeInstanceOf(PerspectiveCamera);
+  const sunlight = nodes[1].children[0],
+    point = nodes[4].children[0],
+    cone = nodes[5].children[0];
+  expect(sunlight).toBeInstanceOf(DirectionalLight);
+  expect(sunlight).toMatchObject({
+    name: "sun",
+    intensity: 2,
+    color: [0.5, 1, 0.25],
+  });
+  expect(point).toBeInstanceOf(PointLight);
+  expect(point).toMatchObject({ name: "bulb", range: 0, intensity: 0 });
+  expect(cone).toBeInstanceOf(SpotLight);
+  expect(cone).toMatchObject({
+    name: "key",
+    range: 12,
+    intensity: 7,
+    color: [1, 0.25, 0.5],
+    innerConeAngle: 0.12,
+    outerConeAngle: 0.6,
+  });
+  resolveWorldTransforms(nodes[0]);
+  const transform = cone.transform.worldMatrix.elements;
+  expect([...transform.slice(12, 15)]).toEqual([3, 5, 3]);
+  expect(transform[8]).toBeCloseTo(1);
+  expect(transform[10]).toBeCloseTo(0);
   asset.dispose();
   geometry.dispose();
   material.dispose();
