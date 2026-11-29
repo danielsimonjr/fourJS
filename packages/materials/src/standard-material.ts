@@ -213,6 +213,14 @@ export interface StandardMaterialOptions extends MaterialOptions {
 
   /** Index of refraction of the dielectric surface. Defaults to 1.5; zero denotes the glTF infinite-IOR compatibility mode. */
   ior?: number;
+  /** Dielectric reflection weight, from zero to one. */
+  specularIntensity?: number;
+  /** Linear RGB tint of dielectric reflection at normal incidence. */
+  specularColor?: readonly [number, number, number];
+  /** Multiplies dielectric reflection weight with the sampled alpha channel. */
+  specularIntensityMap?: MaterialTexture | null;
+  /** Multiplies the dielectric tint with sampled linear RGB. */
+  specularColorMap?: MaterialTexture | null;
   /** Strength of the dielectric clearcoat layer, from zero to one. */
   clearcoat?: number;
   /** Perceptual roughness of the clearcoat reflection, from zero to one. */
@@ -285,10 +293,19 @@ function validIor(value: number): number {
   return value;
 }
 
-/** Validates physically bounded scalar clearcoat factors. */
-function coatFactor(value: number): number {
+/** Validates the unbounded nonnegative linear dielectric tint. */
+function tintComponent(value: number): number {
+  if (!Number.isFinite(value) || value < 0)
+    throw new RangeError(
+      "Dielectric tint components must be finite and nonnegative.",
+    );
+  return value;
+}
+
+/** Validates bounded physical material factors. */
+function physicalFactor(value: number): number {
   if (!Number.isFinite(value) || value < 0 || value > 1)
-    throw new RangeError("Clearcoat factors must be in [0,1].");
+    throw new RangeError("Physical material factors must be in [0,1].");
   return value;
 }
 
@@ -393,6 +410,11 @@ export class StandardMaterial extends Material {
   #clearcoat: number;
   #clearcoatRoughness: number;
   #ior: number;
+  #specularIntensity: number;
+  /** Linear dielectric reflection tint. Mutations take effect on the next draw. */
+  readonly specularColor: ColorRGB;
+  #specularIntensityMap: MaterialTexture | null;
+  #specularColorMap: MaterialTexture | null;
 
   constructor(options: StandardMaterialOptions = {}) {
     super(ID_PREFIX, options);
@@ -432,9 +454,18 @@ export class StandardMaterial extends Material {
     );
     this.#metalness = requireFiniteScalar("metalness", options.metalness ?? 0);
     this.#roughness = requireFiniteScalar("roughness", options.roughness ?? 1);
-    this.#clearcoat = coatFactor(options.clearcoat ?? 0);
-    this.#clearcoatRoughness = coatFactor(options.clearcoatRoughness ?? 0);
+    this.#clearcoat = physicalFactor(options.clearcoat ?? 0);
+    this.#clearcoatRoughness = physicalFactor(options.clearcoatRoughness ?? 0);
     this.#ior = validIor(options.ior ?? 1.5);
+    this.#specularIntensity = physicalFactor(options.specularIntensity ?? 1);
+    const tint = options.specularColor ?? [1, 1, 1];
+    this.specularColor = [
+      tintComponent(tint[0]),
+      tintComponent(tint[1]),
+      tintComponent(tint[2]),
+    ];
+    this.#specularIntensityMap = options.specularIntensityMap ?? null;
+    this.#specularColorMap = options.specularColorMap ?? null;
   }
 
   /** Packed affine rows for the renderer, or null for identity. Treat this storage as read-only. */
@@ -570,7 +601,7 @@ export class StandardMaterial extends Material {
     return this.#clearcoat;
   }
   set clearcoat(value: number) {
-    this.#clearcoat = coatFactor(value);
+    this.#clearcoat = physicalFactor(value);
     this.markDirty();
   }
   /** Perceptual roughness of the top layer's GGX highlight. */
@@ -578,10 +609,45 @@ export class StandardMaterial extends Material {
     return this.#clearcoatRoughness;
   }
   set clearcoatRoughness(value: number) {
-    this.#clearcoatRoughness = coatFactor(value);
+    this.#clearcoatRoughness = physicalFactor(value);
     this.markDirty();
   }
 
+  /** Weight applied to both normal-incidence and grazing dielectric reflection. */
+  get specularIntensity(): number {
+    return this.#specularIntensity;
+  }
+  set specularIntensity(value: number) {
+    this.#specularIntensity = physicalFactor(value);
+    this.markDirty();
+  }
+  /** Multiplies reflection weight by texture alpha. */
+  get specularIntensityMap(): MaterialTexture | null {
+    return this.#specularIntensityMap;
+  }
+  set specularIntensityMap(value: MaterialTexture | null) {
+    this.#specularIntensityMap = value;
+    this.markDirty();
+  }
+  /** Multiplies normal-incidence dielectric tint by sampled RGB. */
+  get specularColorMap(): MaterialTexture | null {
+    return this.#specularColorMap;
+  }
+  set specularColorMap(value: MaterialTexture | null) {
+    this.#specularColorMap = value;
+    this.markDirty();
+  }
+  /** Replaces the linear RGB dielectric tint. */
+  setSpecularColor(r: number, g: number, b: number): this {
+    const red = tintComponent(r),
+      green = tintComponent(g),
+      blue = tintComponent(b);
+    this.specularColor[0] = red;
+    this.specularColor[1] = green;
+    this.specularColor[2] = blue;
+    this.markDirty();
+    return this;
+  }
   /** Optical index of refraction relative to air. A value of 1 disables dielectric reflection at normal incidence. */
   get ior(): number {
     return this.#ior;
