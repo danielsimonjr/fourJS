@@ -6648,6 +6648,42 @@ function callsSince(gl: FakeGl, mark: number): string[] {
   return gl.calls.slice(mark).map((call) => call.name);
 }
 
+describe("WebXR compositor framebuffers", () => {
+  it("requires an initialized, XR-compatible context and returns it after preparation", async () => {
+    const { renderer, gl } = await initialized();
+    await expect(renderer.getXRCompatibleContext()).rejects.toThrow(
+      /makeXRCompatible/,
+    );
+    const prepare = vi.fn(() => Promise.resolve());
+    Object.assign(gl, { makeXRCompatible: prepare });
+    expect(await renderer.getXRCompatibleContext()).toBe(gl);
+    expect(prepare).toHaveBeenCalledOnce();
+  });
+
+  it("renders a normalized view at compositor size and releases the borrowed framebuffer", async () => {
+    const { renderer, camera, gl } = await initialized();
+    const framebuffer = {};
+    gl.reset();
+    renderer.render(createRoot(), [createView(camera)], undefined, {
+      framebuffer,
+      width: 1024,
+      height: 512,
+      stencil: false,
+    });
+    expect(gl.callsOf("bindFramebuffer").map((call) => call.args[1])).toEqual([
+      framebuffer,
+      null,
+    ]);
+    expect(
+      gl
+        .callsOf("viewport")
+        .some((call) => call.args[2] === 1024 && call.args[3] === 512),
+    ).toBe(true);
+    renderer.dispose();
+    expect(gl.callsOf("deleteFramebuffer")).toHaveLength(0);
+  });
+});
+
 describe("WebglRenderer.render — a throw costs one frame (F13)", () => {
   it("gives back every piece of state the frame borrowed", async () => {
     const { renderer, gl, camera } = await initialized();

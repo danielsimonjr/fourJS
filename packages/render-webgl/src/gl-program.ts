@@ -344,6 +344,8 @@ export type GlQuery = object;
  * ({@link WebglContext.getParameter}), so the caller has to narrow.
  */
 export interface WebglContext {
+  /** Enables browser-managed WebXR compositor framebuffers on this context. */
+  makeXRCompatible?(): Promise<void>;
   // --- Shaders and programs (this module) ---
 
   createShader(type: number): GlShader | null;
