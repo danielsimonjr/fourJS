@@ -58,7 +58,8 @@ function geo(positions = 9, withNormals = false) {
     version: 0,
     positions: new Float32Array(positions),
     normals: withNormals ? new Float32Array(positions) : undefined,
-    uvs: undefined,
+    uvs: undefined as Float32Array | undefined,
+    uvs1: undefined as Float32Array | undefined,
     colors: undefined,
     joints: undefined,
     weights: undefined,
@@ -112,6 +113,21 @@ describe("GeometryCache VBO ring (§65)", () => {
     const second = bump(cache, g, 1);
     expect(second).toBe(first);
     expect(second.version).toBe(g.version);
+  });
+
+  it("uploads and refreshes both UV streams at the shared location without allocating another attribute", () => {
+    const ctx = ringContext();
+    const cache = new GeometryCache(ctx.gl);
+    const g = geo();
+    g.uvs = Float32Array.of(0, 0, 1, 0, 0, 1);
+    g.uvs1 = Float32Array.of(1, 0, 0, 0, 1, 1);
+    cache.acquire(c(g));
+    bump(cache, g, GEOMETRY_RING_PROMOTE_AFTER + GEOMETRY_RING_SLOTS);
+    expect(cache.ringBytes).toBe(GEOMETRY_RING_SLOTS * (36 + 48));
+    g.uvs1 = undefined;
+    bump(cache, g, 1);
+    expect(cache.isRinged(g.id)).toBe(false);
+    cache.dispose();
   });
 
   it("promotes, rotates slots, and allocates nothing after warm-up", () => {

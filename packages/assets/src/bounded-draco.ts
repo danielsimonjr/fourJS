@@ -70,6 +70,7 @@ export interface DracoAttributeIds {
   readonly POSITION: number;
   readonly NORMAL?: number;
   readonly TEXCOORD_0?: number;
+  readonly TEXCOORD_1?: number;
   readonly COLOR_0?: number;
   readonly JOINTS_0?: number;
   readonly WEIGHTS_0?: number;
@@ -85,6 +86,7 @@ export interface DracoStreams {
   readonly positions: Float32Array;
   readonly normals?: Float32Array;
   readonly uvs?: Float32Array;
+  readonly uvs1?: Float32Array;
   readonly colors?: Float32Array;
   readonly joints?: Uint16Array;
   readonly weights?: Float32Array;
@@ -114,6 +116,7 @@ const SEMANTICS = [
   "POSITION",
   "NORMAL",
   "TEXCOORD_0",
+  "TEXCOORD_1",
   "COLOR_0",
   "JOINTS_0",
   "WEIGHTS_0",
@@ -127,6 +130,7 @@ const RULES: Readonly<
   POSITION: { counts: [3], types: [0] },
   NORMAL: { counts: [3], types: [0] },
   TEXCOORD_0: { counts: [2], types: [0] },
+  TEXCOORD_1: { counts: [2], types: [0] },
   COLOR_0: { counts: [3, 4], types: [0] },
   JOINTS_0: { counts: [4], types: [1, 2] },
   WEIGHTS_0: { counts: [4], types: [0] },
@@ -365,6 +369,7 @@ export async function createBoundedDracoDecoder(
         positions,
         ...(normals === undefined ? {} : { normals }),
         ...(uvs === undefined ? {} : { uvs }),
+        ...(seen.has("TEXCOORD_1") ? { uvs1: floats("TEXCOORD_1") } : {}),
         ...(colors === undefined ? {} : { colors }),
         ...(joints === undefined ? {} : { joints }),
         ...(weights === undefined ? {} : { weights }),

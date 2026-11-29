@@ -28,6 +28,21 @@ await presentation.end();
 
 The controller requests local reference space by default. Supply `referenceSpace` for an offset space or `referenceSpaceType` for another supported tracking space. A synchronous `onFrame(time, frame, views)` callback can advance simulation once per tracked frame before the controller draws the scene. `presentation.views` holds native viewports and cameras for that frame. The XR render loop ends when the device ends the session or the application calls `end()`.
 
+### XR controllers and picking
+
+`presentation.controllers` maps each current XR input source to a stable
+`WebXRController`. In `onInput`, attach a controller's `targetRay` and `grip`
+groups to your scene on `"connected"`. The groups receive poses relative to
+the presentation's reference space. An unparented group is in world space.
+A missing pose hides only its corresponding group. Removed sources release
+their groups from the scene and emit `"disconnected"`, including at session end.
+
+Selection and squeeze events use the event frame's poses. For example,
+`if (event.type === "select") { const hit = event.controller.pick(pickables)[0]; }`
+returns the closest native CPU hit along the controller's forward axis.
+Simulated sessions verify tracking, input lifecycle and picking. Physical
+headsets and controllers have not been tested.
+
 ## Notes and deviations
 
 - `ApplicationOptions.renderer` takes a `Renderer` **instance**, not §45's string union — string/`"auto"` backend selection is deferred to a §62 registry so this package never imports backends at runtime (recorded spec §45 departure).
@@ -67,21 +82,13 @@ When exporting a GLB with `exportMeshSceneGlb(root, { materials: true })`, each 
 
 With material export enabled, the GLB embeds PNG images for base colour, emission, metallic-roughness, normals and occlusion. Export requires CPU-readable 2D RGBA8 textures, a mesh UV stream and isotropic sampling. Rows and UV transforms are converted to glTF's top-origin convention. Base colour and emission use sRGB, other maps use linear RGB, and alpha stays linear. Conversion between encodings rounds each channel to eight bits. Repeated uses of a texture in compatible slots share its image and sampler. PNGs use stored DEFLATE blocks, so encoded size is close to the raw RGBA8 size. The GLB records native minification and magnification filters separately. On reimport, decoded RGBA8 images using a mip-selecting filter generate their mip chain on upload.
 
+Mixed-coordinate material bindings export with `TEXCOORD_0`, `TEXCOORD_1` and the corresponding textureInfo selectors. Embedded images and samplers still share resources independently of UV selection.
+
 glTF node `extras` are available at `node.metadata["gltfExtras"]` on each
 instantiated node. Edit this value or set it on a native node to include
 application-defined JSON in a GLB export. Each instance owns its metadata.
 
-### XR controllers and picking
-
-`presentation.controllers` maps each current XR input source to a stable
-`WebXRController`. In `onInput`, attach a controller's `targetRay` and `grip`
-groups to your scene on `"connected"`. The groups receive poses relative to
-the presentation's reference space. An unparented group is in world space.
-A missing pose hides only its corresponding group. Removed sources release
-their groups from the scene and emit `"disconnected"`, including at session end.
-
-Selection and squeeze events use the event frame's poses. For example,
-`if (event.type === "select") { const hit = event.controller.pick(pickables)[0]; }`
-returns the closest native CPU hit along the controller's forward axis.
-Simulated sessions verify tracking, input lifecycle and picking. Physical
-headsets and controllers have not been tested.
+`instantiateAmf(asset)` creates a named group for each print object and a
+shaded mesh for each volume. It computes missing vertex normals and preserves
+per-corner color and opacity. Call the returned instance's `dispose()` to detach
+its scene and release its meshes, geometry and materials.

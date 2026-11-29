@@ -97,6 +97,7 @@ export interface WgpuGeometryRecord {
    * uncoloured, textured one binds them to slot 1.
    */
   readonly uvBuffer: GpuBuffer | null;
+  readonly uv1Buffer?: GpuBuffer | null;
   /**
    * Buffer backing the optional per-vertex joint-index attribute (§54,
    * RFC 0003: four `uint16` influences, shader location 4), or `null` —
@@ -149,7 +150,7 @@ type MutableRecord = {
 };
 
 /** Fixed streams walked by `#rewriteInPlace`; extra morph buffers follow. */
-const STREAM_COUNT = 9;
+const STREAM_COUNT = 10;
 
 /** Record buffer for stream `k` (extra morph buffers from `STREAM_COUNT`). */
 function bufferAt(record: WgpuGeometryRecord, k: number): GpuBuffer | null {
@@ -172,6 +173,8 @@ function bufferAt(record: WgpuGeometryRecord, k: number): GpuBuffer | null {
       return record.normal1Buffer;
     case 8:
       return record.indexBuffer;
+    case 9:
+      return record.uv1Buffer ?? null;
     default:
       return record.extraMorphBuffers[k - STREAM_COUNT];
   }
@@ -201,6 +204,8 @@ function dataAt(
       return geometry.normals1;
     case 8:
       return geometry.indices;
+    case 9:
+      return geometry.uvs1;
     default: {
       const j = k - STREAM_COUNT;
       const target = geometry.extraMorphTargets?.[j >> 1];
@@ -383,7 +388,7 @@ export class WgpuGeometryCache {
         // Colours, uvs and indices are uploaded with the record, so a stream
         // that appeared since cannot be added in place. The lazily uploaded
         // ones (normals, skinning, morph) are picked up by `#upgrade`.
-        if (data !== undefined && (k === 2 || k === 3 || k === 8)) {
+        if (data !== undefined && (k === 2 || k === 3 || k === 8 || k === 9)) {
           return false;
         }
         continue;
@@ -612,6 +617,13 @@ export class WgpuGeometryCache {
       normalBuffer,
       colorBuffer,
       uvBuffer,
+      uv1Buffer: geometry.uvs1
+        ? this.#uploadBuffer(
+            geometry.uvs1,
+            GPU_BUFFER_USAGE.VERTEX,
+            `fourJS:uvs1:${geometry.id}`,
+          )
+        : null,
       jointBuffer,
       weightBuffer,
       position1Buffer,
@@ -654,6 +666,7 @@ export class WgpuGeometryCache {
     record.normalBuffer?.destroy();
     record.colorBuffer?.destroy();
     record.uvBuffer?.destroy();
+    record.uv1Buffer?.destroy();
     record.jointBuffer?.destroy();
     record.weightBuffer?.destroy();
     record.position1Buffer?.destroy();

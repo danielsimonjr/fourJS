@@ -106,6 +106,12 @@ describe("validateEffectRenderPass — the §85 boundary (§70)", () => {
     }).not.toThrow();
   });
 
+  it("accepts a single-source FXAA effect", () => {
+    expect(() =>
+      validateEffectRenderPass(pass({ kind: "fxaa" })),
+    ).not.toThrow();
+  });
+
   it("accepts a grade that omits every coefficient", () => {
     expect(() => {
       validateEffectRenderPass(pass({ kind: "grade" }));

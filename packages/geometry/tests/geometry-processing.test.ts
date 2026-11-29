@@ -1,3 +1,5 @@
+import { computeTangents } from "../src/tangent-frames.js";
+
 import { Matrix4 } from "@fourjs/math";
 import {
   transformGeometry,
@@ -8,7 +10,46 @@ import { describe, expect, it } from "vitest";
 
 import { BufferGeometry, geometryMemoryBytes } from "../src/index.js";
 
+it("preserves seams authored only on the second UV stream when welding", () => {
+  const geometry = new BufferGeometry({
+    mode: "points",
+    positions: new Float32Array(9),
+    uvs: new Float32Array(6),
+    uvs1: new Float32Array([0, 0, 1, 0, 0, 0]),
+  });
+  const merged = mergeVertices(geometry);
+  expect([...merged.indices!]).toEqual([0, 1, 0]);
+  expect([...merged.uvs1!]).toEqual([0, 0, 1, 0]);
+  merged.dispose();
+  geometry.dispose();
+});
+
 describe("BufferGeometry processing", () => {
+  it("tracks, copies and deindexes the secondary UV stream", () => {
+    const secondary = Float32Array.of(1, 0, 0, 0, 1, 1);
+    const g = new BufferGeometry({
+      positions: new Float32Array(9),
+      uvs: new Float32Array(6),
+      uvs1: secondary,
+      indices: Uint16Array.of(2, 0, 1),
+    });
+    expect(g.clone().uvs1).not.toBe(secondary);
+    expect(g.toNonIndexed().uvs1).toEqual(Float32Array.of(1, 1, 1, 0, 0, 0));
+    expect(() => {
+      g.uvs1 = new Float32Array(3);
+    }).toThrow();
+    expect(() => {
+      g.positions = new Float32Array(3);
+    }).toThrow(/uvs1/);
+    const size = g.byteLength,
+      version = g.version;
+    g.uvs1 = undefined;
+    expect(g.byteLength).toBe(size - secondary.byteLength);
+    expect(g.version).toBe(version + 1);
+    g.uvs1 = secondary;
+    g.dispose();
+    expect(g.uvs1).toBeUndefined();
+  });
   it("accumulates face area at shared vertices and clears unused and degenerate normals", () => {
     const g = new BufferGeometry({
       positions: new Float32Array([
@@ -195,6 +236,37 @@ describe("mesh vertex welding", () => {
     merged.dispose();
     g.dispose();
     expect(() => mergeVertices(g)).toThrow(TypeError);
+  });
+});
+
+describe("UV tangent frames", () => {
+  it("orients mirrored charts and orthogonalizes against authored normals", () => {
+    const mesh = new BufferGeometry({
+      positions: new Float32Array([0, 0, 0, 1, 0, 1, 0, 1, 0]),
+      normals: new Float32Array([0, 0, 2, 0, 0, 2, 0, 0, 2]),
+      uvs: new Float32Array([0, 0, -1, 0, 0, 1]),
+      indices: new Uint16Array([0, 1, 2]),
+    });
+    const expected = new Float32Array([
+      -1, 0, 0, -1, -1, 0, 0, -1, -1, 0, 0, -1,
+    ]);
+    expect(computeTangents(mesh)).toEqual(expected);
+    const expanded = mesh.toNonIndexed();
+    expect(computeTangents(expanded)).toEqual(expected);
+    mesh.uvs?.fill(0);
+    expect([...computeTangents(mesh)]).toEqual([
+      0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1,
+    ]);
+    mesh.dispose();
+    expanded.dispose();
+    expect(() => computeTangents(mesh)).toThrow(TypeError);
+  });
+  it("requires triangle normals and UVs", () => {
+    const mesh = new BufferGeometry({ positions: new Float32Array(9) });
+    expect(() => computeTangents(mesh)).toThrow(TypeError);
+    mesh.computeVertexNormals();
+    expect(() => computeTangents(mesh)).toThrow(TypeError);
+    mesh.dispose();
   });
 });
 
