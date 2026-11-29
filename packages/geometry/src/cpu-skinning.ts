@@ -1,3 +1,4 @@
+import { transformTangent } from "./transform-tangent.js";
 import { BufferGeometry, MAX_MORPH_TARGETS } from "./buffer-geometry.js";
 
 /** Adds one absolute morph target relative to the untouched bind stream. */
@@ -59,6 +60,7 @@ export class CpuSkinning {
     this.geometry = new BufferGeometry({
       positions: source.positions.slice(),
       normals: source.normals?.slice(),
+      tangents: source.tangents?.slice(),
       uvs: source.uvs?.slice(),
       uvs1: source.uvs1?.slice(),
       colors: source.colors?.slice(),
@@ -79,6 +81,7 @@ export class CpuSkinning {
       source.disposed ||
       output.disposed ||
       source.positions.length !== output.positions.length ||
+      (source.tangents === undefined) !== (output.tangents === undefined) ||
       (normals === undefined) !== (outNormals === undefined) ||
       joints === undefined ||
       weights === undefined ||
@@ -200,6 +203,14 @@ export class CpuSkinning {
         outNormals[p + 1] = ty * scale;
         outNormals[p + 2] = tz * scale;
       }
+      if (source.tangents && output.tangents)
+        transformTangent(
+          source.tangents,
+          output.tangents,
+          vertex,
+          m,
+          outNormals,
+        );
     }
     if (last === null || last.length !== palette.length) {
       this.#lastPalette = new Float32Array(palette.length);

@@ -9,7 +9,11 @@ import {
   type Capsule,
   type Matrix4,
 } from "@fourjs/math";
-import { triangleParameter, type PickableTriangles } from "./triangle-data.js";
+import {
+  triangleParameter,
+  type PickableTriangles,
+  type TrianglePickSurface,
+} from "./triangle-data.js";
 
 /** Deepest triangle contact of a capsule with a static mesh. All vectors are in the capsule's space. */
 export class StaticMeshContact extends CapsuleTriangleContact {
@@ -111,12 +115,16 @@ export class StaticTriangleIndex {
     return this.#lastTriangleTests;
   }
 
-  /** Returns the nearest forward hit parameter or -1. Direction may be non-unit. */
-  intersectRay(origin: Vector3, direction: Vector3): number {
+  /** Returns the nearest forward hit parameter or -1. Direction may be non-unit. On a hit, optionally writes its source triangle and weights. */
+  intersectRay(
+    origin: Vector3,
+    direction: Vector3,
+    surface?: TrianglePickSurface,
+  ): number {
     this.#lastTriangleTests = 0;
     const root = this.#root;
     if (rayBoxParameter(origin, direction, root.min, root.max) < 0) return -1;
-    const hit = this.#visit(root, origin, direction, Infinity);
+    const hit = this.#visit(root, origin, direction, Infinity, surface);
     return hit === Infinity ? -1 : hit;
   }
 
@@ -182,6 +190,7 @@ export class StaticTriangleIndex {
     origin: Vector3,
     direction: Vector3,
     best: number,
+    surface?: TrianglePickSurface,
   ): number {
     if (node.left && node.right) {
       let first = node.left,
@@ -197,9 +206,9 @@ export class StaticTriangleIndex {
         t2 = t;
       }
       if (t1 >= 0 && t1 <= best)
-        best = this.#visit(first, origin, direction, best);
+        best = this.#visit(first, origin, direction, best, surface);
       if (t2 >= 0 && t2 <= best)
-        best = this.#visit(second, origin, direction, best);
+        best = this.#visit(second, origin, direction, best, surface);
     } else {
       for (let k = node.start; k < node.end; k++) {
         this.#lastTriangleTests++;
@@ -208,6 +217,8 @@ export class StaticTriangleIndex {
           this.#order[k],
           origin,
           direction,
+          surface,
+          best,
         );
         if (t >= 0 && t < best) best = t;
       }
