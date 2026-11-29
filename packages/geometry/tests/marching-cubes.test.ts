@@ -1,0 +1,131 @@
+import { BufferAttribute, MeshBasicMaterial } from "three";
+import { MarchingCubes } from "three/addons/objects/MarchingCubes.js";
+import { expect, it } from "vitest";
+import { MarchingCubesField } from "../src/index.js";
+
+function reference(n: number, limit: number) {
+  return new MarchingCubes(n, new MeshBasicMaterial(), false, false, limit);
+}
+it("matches all 256 polygonisation cases, including ambiguous configurations, against r187", () => {
+  const grid = new MarchingCubesField(4),
+    three = reference(4, 5);
+  const corners = [0, 1, 5, 4, 16, 17, 21, 20];
+  three.isolation = 0;
+  for (let mask = 0; mask < 256; mask++) {
+    grid.values.fill(2);
+    for (let i = 0; i < 8; i++)
+      grid.values[21 + corners[i]] = mask & (1 << i) ? -1 : 2;
+    three.reset();
+    three.field.set(grid.values);
+    three.update();
+    const result = grid.extract(0);
+    expect(result.vertexCount).toBe(three.count);
+    expect(result.positions).toEqual(
+      three.positionArray.slice(0, three.count * 3),
+    );
+    result.dispose();
+  }
+  three.geometry.dispose();
+});
+it("matches the additive and subtractive reciprocal fields and interpolated normal directions", () => {
+  const grid = new MarchingCubesField(24),
+    three = reference(24, 6000);
+  for (const ball of [
+    [0.37, 0.5, 0.5, 1, 10],
+    [0.62, 0.5, 0.5, 1.2, 12],
+    [0.53, 0.6, 0.51, -0.12, 6],
+  ] as const) {
+    grid.addBall(...ball);
+    three.addBall(...ball);
+  }
+  expect(grid.values).toEqual(three.field);
+  three.isolation = 35;
+  three.update();
+  const result = grid.extract(35);
+  expect(result.vertexCount).toBe(three.count);
+  let maxPositionError = 0,
+    maxNormalError = 0;
+  for (let i = 0; i < three.count * 3; i += 3) {
+    const n = three.normalArray,
+      len = Math.hypot(n[i], n[i + 1], n[i + 2]) || 1;
+    for (let j = 0; j < 3; j++) {
+      maxPositionError = Math.max(
+        maxPositionError,
+        Math.abs(result.positions[i + j] - three.positionArray[i + j]),
+      );
+      maxNormalError = Math.max(
+        maxNormalError,
+        Math.abs(result.normals![i + j] - n[i + j] / len),
+      );
+    }
+  }
+  expect(maxPositionError).toBeLessThan(1e-6);
+  expect(maxNormalError).toBeLessThan(2e-6);
+  grid.reset();
+  expect(grid.extract().vertexCount).toBe(0);
+  expect(result.vertexCount).toBeGreaterThan(0);
+});
+it("extracts a closed sphere with Euler characteristic two, outward winding and bounded radial error", () => {
+  const grid = new MarchingCubesField(30),
+    radius = 0.47;
+  grid.sample((x, y, z) => radius * radius - x * x - y * y - z * z);
+  const mesh = grid.extract(0);
+  const points = new Set<string>(),
+    edges = new Map<string, number>();
+  const pos = new BufferAttribute(mesh.positions, 3);
+  for (let i = 0; i < mesh.vertexCount; i += 3) {
+    const keys: string[] = [];
+    for (let k = i; k < i + 3; k++) {
+      const x = pos.getX(k),
+        y = pos.getY(k),
+        z = pos.getZ(k),
+        key = [x, y, z].join(",");
+      points.add(key);
+      keys.push(key);
+      expect(Math.abs(Math.hypot(x, y, z) - radius)).toBeLessThan(0.002);
+      const n = mesh.normals!;
+      expect(
+        x * n[k * 3] + y * n[k * 3 + 1] + z * n[k * 3 + 2],
+      ).toBeGreaterThan(radius - 0.002);
+    }
+    const a = i * 3,
+      p = mesh.positions;
+    const ux = p[a + 3] - p[a],
+      uy = p[a + 4] - p[a + 1],
+      uz = p[a + 5] - p[a + 2];
+    const vx = p[a + 6] - p[a],
+      vy = p[a + 7] - p[a + 1],
+      vz = p[a + 8] - p[a + 2];
+    expect(
+      (uy * vz - uz * vy) * p[a] +
+        (uz * vx - ux * vz) * p[a + 1] +
+        (ux * vy - uy * vx) * p[a + 2],
+    ).toBeGreaterThan(0);
+    for (let j = 0; j < 3; j++) {
+      const key = [keys[j], keys[(j + 1) % 3]].sort().join("/");
+      edges.set(key, (edges.get(key) ?? 0) + 1);
+    }
+  }
+  expect(new Set(edges.values())).toEqual(new Set([2]));
+  expect(points.size - edges.size + mesh.vertexCount / 3).toBe(2);
+  expect(() => grid.extract(0, mesh.vertexCount / 3 - 1)).toThrow(/budget/);
+  expect(grid.extract(0, mesh.vertexCount / 3).positions).toEqual(
+    mesh.positions,
+  );
+});
+it("bounds grid and output memory and preserves the previous samples on invalid writes", () => {
+  for (const resolution of [3, 257, NaN, 5.5])
+    expect(() => new MarchingCubesField(resolution)).toThrow();
+  const grid = new MarchingCubesField(8);
+  grid.sample((x) => x);
+  const saved = grid.values.slice();
+  expect(() => grid.sample((x) => (x > 0 ? Infinity : 0))).toThrow();
+  expect(() => grid.addBall(0.5, 0.5, 0.5, 1e39, 1)).toThrow();
+  expect(() => grid.addBall(0.5, 0.5, 0.5, 1, 0)).toThrow();
+  expect(grid.values).toEqual(saved);
+  for (const limit of [NaN, -1, 1.5, 1_000_001])
+    expect(() => grid.extract(0, limit)).toThrow();
+  expect(() => grid.extract(NaN)).toThrow();
+  grid.values[0] = Infinity;
+  expect(() => grid.extract()).toThrow(/nonfinite/);
+});
