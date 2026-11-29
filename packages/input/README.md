@@ -55,3 +55,5 @@ An oriented mesh bound can refine picking without a triangle index. Set `candida
 ## Static mesh capsule contacts
 
 `index.intersectCapsule(capsule, contact, resolveWorldTransform(mesh))` tests a world-space capsule against a static triangle mesh. Allocate a `StaticMeshContact` once and reuse it. A hit returns the deepest individual triangle contact, including its original triangle index, closest points on the central segment and triangle, and a normal oriented toward the capsule. The depth measures radius minus closest distance. For an axis crossing a face, the depth equals the radius. The query tests the current pose and does not integrate motion.
+
+Pass a reusable `TrianglePickPool` as the final argument to `pick` or `pickFromNode` to expose a pooled `hit.surface` containing the original face ordinal, its three vertex indices, and barycentric weights. Use `samplePickAttribute(hit.surface, geometry.uvs, 2, out)` to read a UV at the hit. The same helper interpolates a secondary UV stream, local-space normals, or per-vertex colors. Both live triangle arrays and static BVH picks follow the original draw order when two faces tie.

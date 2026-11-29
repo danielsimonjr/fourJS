@@ -1,0 +1,163 @@
+import { readFileSync } from "node:fs";
+import { deflateSync } from "node:zlib";
+import { expect, it } from "vitest";
+import {
+  createExrLoader,
+  exportExr,
+  type ExrCompression,
+  type ExrLoaderOptions,
+} from "../src/index.js";
+
+function fixture(name: string) {
+  return readFileSync(
+    new URL("./fixtures/exr/" + name + ".exr", import.meta.url),
+  );
+}
+const parse = (input: Uint8Array | ArrayBuffer, options?: ExrLoaderOptions) =>
+  createExrLoader(options).load(
+    new Response(
+      input instanceof ArrayBuffer ? input : Uint8Array.from(input).buffer,
+    ),
+    "f.exr",
+  );
+
+it.each(["none", "zip", "zips"] as const)(
+  "reads decreasing-order mixed channel types from the OpenEXR reference writer (%s)",
+  async (c) => {
+    const a = await parse(fixture("mixed-" + c));
+    expect(a.dataWindow).toEqual([-3, 7, 5, 25]);
+    expect(a.displayWindow).toEqual([-7, 0, 20, 40]);
+    expect([a.width, a.height, a.colorSpace]).toEqual([9, 19, "linear"]);
+    for (let y = 0; y < 19; y++)
+      for (let x = 0; x < 9; x++) {
+        const i = ((18 - y) * 9 + x) * 4;
+        expect([...a.data.subarray(i, i + 4)]).toEqual([
+          x - 4 + y * 0.5,
+          x * 1000 - y * 0.125,
+          y / 4 - 2,
+          ((x + y) % 8) / 8,
+        ]);
+      }
+    for (const sampleType of ["float", "half"] as const) {
+      const bytes = await exportExr(a, { sampleType, compression: c });
+      const b = await parse(bytes);
+      expect(b.displayWindow).toEqual(a.displayWindow);
+      expect(b.dataWindow).toEqual(a.dataWindow);
+      if (sampleType === "float") expect(b.data).toEqual(a.data);
+      else {
+        for (let i = 0; i < b.data.length; i++)
+          expect(Math.abs(b.data[i] - a.data[i])).toBeLessThanOrEqual(
+            Math.abs(a.data[i]) * 0.001,
+          );
+      }
+    }
+  },
+);
+it("reads named luminance/alpha and refuses a missing layer", async () => {
+  const bytes = fixture("layer-y");
+  await expect(parse(bytes)).rejects.toThrow(/layer/);
+  const a = await parse(bytes, { layer: "beauty" });
+  expect([...a.data.slice(0, 8)]).toEqual([
+    4.5, 4.5, 4.5, 0, 4.75, 4.75, 4.75, 1,
+  ]);
+});
+const pixel = {
+  width: 1,
+  height: 1,
+  data: Float32Array.of(-0, Infinity, -Infinity, NaN),
+};
+it("keeps special float values and defaults to half ZIP with a raw fallback on a tiny block", async () => {
+  const result = await parse(await exportExr(pixel));
+  expect(Object.is(result.data[0], -0)).toBe(true);
+  expect(result.data[1]).toBe(Infinity);
+  expect(result.data[2]).toBe(-Infinity);
+  expect(result.data[3]).toBeNaN();
+  const huge = { ...pixel, data: Float32Array.of(-1e20, 0, 70000, 2) };
+  expect(
+    (await parse(await exportExr(huge, { sampleType: "float" }))).data,
+  ).toEqual(huge.data);
+  await expect(exportExr(huge)).rejects.toThrow(/binary16/);
+});
+function fields(b: Buffer) {
+  let at = 8;
+  const fields: Record<string, number> = {};
+  while (b[at]) {
+    const n = b.indexOf(0, at),
+      t = b.indexOf(0, n + 1);
+    const size = b.readUInt32LE(t + 1);
+    fields[b.toString("utf8", at, n)] = t + 5;
+    at = t + 5 + size;
+  }
+  return { fields, table: at + 1 };
+}
+it("rejects invalid headers, channel declarations, chunk sizes, overlaps and bounded inflation failures", async () => {
+  const raw = fixture("mixed-none"),
+    zip = fixture("mixed-zip");
+  const { fields: f, table } = fields(raw),
+    offset = Number(raw.readBigUInt64LE(table));
+  const mutations: ((b: Buffer) => void)[] = [
+    (b) => b.writeUInt32LE(0, 0),
+    (b) => b.writeUInt32LE(0x1002, 4),
+    (b) => b.fill(65, 8, 52),
+    (b) => b.writeUInt32LE(0xffffffff, f.channels - 4),
+    (b) => b.writeUInt8(6, f.compression),
+    (b) => b.writeUInt8(9, f.lineOrder),
+    (b) => b.writeInt32LE(-500, f.dataWindow + 8),
+    (b) => b.writeInt32LE(3, f.channels + 2),
+    (b) => b.writeInt32LE(0, f.channels + 2),
+    (b) => b.writeInt32LE(2, f.channels + 10),
+    (b) => {
+      b[f.channels + 18] = b[f.channels];
+    },
+    (b) => b.writeBigUInt64LE(8n, table),
+    (b) => b.writeBigUInt64LE(2n ** 54n, table),
+    (b) => b.writeBigUInt64LE(b.readBigUInt64LE(table), table + 8),
+    (b) => b.writeInt32LE(9999, offset),
+    (b) => b.writeUInt32LE(1, offset + 4),
+  ];
+  for (const mutate of mutations) {
+    const b = Buffer.from(raw);
+    mutate(b);
+    await expect(parse(b)).rejects.toThrow();
+  }
+  for (const n of [0, 8, 30, table + 5, raw.length - 1])
+    await expect(parse(raw.subarray(0, n))).rejects.toThrow();
+  const { table: zt } = fields(zip);
+  const z = Number(zip.readBigUInt64LE(zt));
+  for (const length of [4, 65536]) {
+    const b = Buffer.from(zip),
+      packed = deflateSync(Buffer.alloc(length));
+    b.writeUInt32LE(packed.length, z + 4);
+    b.set(packed, z + 8);
+    await expect(parse(b)).rejects.toThrow();
+  }
+  const corrupt = Buffer.from(zip);
+  corrupt[z + 8] = 0;
+  await expect(parse(corrupt)).rejects.toThrow();
+});
+it("checks independent file, working and export bounds before allocating", async () => {
+  const b = fixture("mixed-zip");
+  await expect(parse(b, { maximumBytes: b.length - 1 })).rejects.toThrow();
+  await expect(parse(b, { maximumDecodedBytes: 1000 })).rejects.toThrow();
+  expect(() => createExrLoader({ maximumDecodedBytes: 0 })).toThrow();
+  await expect(exportExr(pixel, { maximumBytes: 20 })).rejects.toThrow();
+  await expect(exportExr(pixel, { maximumWorkingBytes: 1 })).rejects.toThrow();
+  for (const data of [
+    { ...pixel, width: 0 },
+    { ...pixel, height: 2 },
+    { ...pixel, dataWindow: [0, 0, 1, 1] as const },
+    { ...pixel, displayWindow: [1, 0, 0, 0] as const },
+  ])
+    await expect(exportExr(data)).rejects.toThrow();
+  await expect(
+    exportExr(pixel, { compression: "piz" as ExrCompression }),
+  ).rejects.toThrow();
+});
+
+it("defaults absent color components to zero and alpha to one for single-channel data", async () => {
+  const b = fixture("mixed-none"),
+    { fields: f } = fields(b);
+  for (const entry of [0, 1, 3]) b[f.channels + entry * 18] += 32;
+  const a = await parse(b);
+  expect([...a.data.slice(0, 4)]).toEqual([0, -2.25, 0, 1]);
+});

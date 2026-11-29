@@ -34,3 +34,7 @@ millimeters. Use `setFocalLength(mm)` to refresh the lens. Both perspective
 and orthographic cameras support `zoom`, `getCameraViewBounds(camera, distance, min, max)`
 and `getCameraViewSize(camera, distance)`, including tiled projections. Refresh the projection
 after directly editing lens fields.
+
+## Skeletal bind poses
+
+`captureSkeletonBindPose(bones, skinRoot)` records the current pose of a native rig relative to its mesh or skin root. Assign the resulting skeleton to the mesh. To return an imported or captured skeleton to its bind pose after animation, call `restoreSkeletonBindPose(skeleton, skinRoot)`. It updates the joint palette immediately and retains animated TRS channels for ordinary joints. A sheared local bind transform uses manual matrix mode.

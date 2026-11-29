@@ -53,9 +53,9 @@ import { fogFragmentEntry } from "./wgpu-fog.js";
  * stage documents — so a procedural screen gradient paints the same picture
  * on both backends. But a sampled *render target* stores its picture
  * top-down on WebGPU (texel row 0 is the top — `wgpu-effect.ts`'s
- * orientation note), so every screen-domain `texture` node samples at
+ * orientation note), so screen-domain `texture` nodes backed by rendering sample at
  * `(u, 1 − v)`: a graph copy is then the per-pixel identity the fixed
- * `"copy"` effect ships, never a mirror. Surface-domain samples are **not**
+ * `"copy"` effect ships. Authored textures retain their storage coordinates. Surface-domain samples are **not**
  * flipped — mesh uvs address plain textures identically on both backends
  * (the landed `map` path's convention), and a surface graph sampling a
  * render-target texture inherits this backend's top-left target origin,
@@ -331,6 +331,7 @@ interface EmissionContext {
   readonly uniformSlots: Readonly<Record<string, number>>;
   /** The graph's domain — screen samples flip, surface samples do not. */
   readonly domain: ShaderDomain;
+  readonly authoredTextures?: readonly string[];
   /** The expression §9 render time reads back from. */
   readonly timeExpression: string;
   /** The graph's compile-time defines (select resolution). */
@@ -431,7 +432,10 @@ function nodeExpression(
       // Screen-domain samples flip `v` (module header: a sampled target
       // stores its picture top-down here); surface-domain samples do not.
       const coordinate =
-        context.domain === "screen" ? `vec2<f32>(${uv}.x, 1.0 - ${uv}.y)` : uv;
+        context.domain === "screen" &&
+        !context.authoredTextures?.includes(node.name)
+          ? `vec2<f32>(${uv}.x, 1.0 - ${uv}.y)`
+          : uv;
       return `textureSample(t_${node.name}, s_${node.name}, ${coordinate})`;
     }
     case "time":
@@ -589,7 +593,10 @@ function emitStorageDeclarations(
  * `analyzeShaderGraph`'s and throws its `RangeError` for a malformed graph; a
  * graph that validates always emits.
  */
-export function emitShaderGraphWgsl(graph: ShaderGraph): EmittedWgslNodeShader {
+export function emitShaderGraphWgsl(
+  graph: ShaderGraph,
+  authoredTextures?: readonly string[],
+): EmittedWgslNodeShader {
   const analysis: ShaderGraphAnalysis = analyzeShaderGraph(graph);
   const usesTime = graph.nodes.some(
     (node, index) =>
@@ -600,7 +607,15 @@ export function emitShaderGraphWgsl(graph: ShaderGraph): EmittedWgslNodeShader {
   const { slots, total } = assignUniformSlots(analysis.reflection.uniforms);
 
   if (graph.domain === "screen") {
-    return emitScreen(graph, analysis, usesTime, textures, slots, total);
+    return emitScreen(
+      graph,
+      analysis,
+      usesTime,
+      textures,
+      slots,
+      total,
+      authoredTextures,
+    );
   }
 
   const usesLights = analysis.reflection.lights.length > 0;
@@ -724,6 +739,7 @@ function emitScreen(
   textures: readonly string[],
   slots: Record<string, number>,
   total: number,
+  authoredTextures?: readonly string[],
 ): EmittedWgslNodeShader {
   const hasBlock = usesTime || total > 0;
   const blockBytes = hasBlock ? NODE_SCREEN_BLOCK_BASE_BYTES + total * 16 : 0;
@@ -733,6 +749,7 @@ function emitScreen(
     types: analysis.nodeTypes,
     uniformSlots: slots,
     domain: "screen",
+    authoredTextures,
     timeExpression: "node.params.x",
     defines: graph.defines,
   };
@@ -898,6 +915,10 @@ export class WgpuNodePipelineStore
   readonly #host: WgpuNodePipelineHost;
 
   /** Identity fast path plus the per-graph emission-failure latch (`null`). */
+  readonly #screenLayouts = new Map<
+    string,
+    WeakMap<ShaderGraph, NodeProgramRecord | null>
+  >();
   readonly #byGraph = new WeakMap<ShaderGraph, NodeProgramRecord | null>();
 
   /** The structural cache: emitted WGSL → the one program record. */
@@ -1207,7 +1228,13 @@ export class WgpuNodePipelineStore
     if (this.#disposed) {
       return;
     }
-    const record = this.#acquire(effect.graph);
+    const inputs = effect.textures;
+    const authored =
+      inputs &&
+      Object.keys(inputs)
+        .filter((name) => !isRenderTargetTexture(inputs[name]))
+        .sort();
+    const record = this.#acquire(effect.graph, authored);
     // A latched graph, or a `"surface"` graph reaching `renderEffect` past
     // `validateEffectRenderPass` (a hand-built pass): skipped, the module
     // header's divergence 2.
@@ -1279,6 +1306,7 @@ export class WgpuNodePipelineStore
    * path (§61): the allocations belong to a device that no longer exists.
    */
   forget(): void {
+    this.#screenLayouts.clear();
     this.#bySource.clear();
     this.#blockLayouts.clear();
     this.#textureLayouts.clear();
@@ -1316,22 +1344,31 @@ export class WgpuNodePipelineStore
    * error scopes and the invalid pipeline draws nothing
    * (`wgpu-pipeline-cache.ts`'s recorded reading of the error model).
    */
-  #acquire(graph: ShaderGraph): NodeProgramRecord | null {
+  #acquire(
+    graph: ShaderGraph,
+    authored?: readonly string[],
+  ): NodeProgramRecord | null {
     if (this.#disposed) {
       // A reentrant teardown inside an earlier item's `graph` accessor (the
       // pinned family): the rest of the scan must not compile modules onto a
       // device the application just released.
       return null;
     }
-    const cached = this.#byGraph.get(graph);
+    let cache = this.#byGraph;
+    if (authored?.length) {
+      const key = authored.join(",");
+      cache = this.#screenLayouts.get(key) ?? new WeakMap();
+      this.#screenLayouts.set(key, cache);
+    }
+    const cached = cache.get(graph);
     if (cached !== undefined) {
       return cached;
     }
     let emitted: EmittedWgslNodeShader;
     try {
-      emitted = emitShaderGraphWgsl(graph);
+      emitted = emitShaderGraphWgsl(graph, authored);
     } catch (error: unknown) {
-      this.#byGraph.set(graph, null);
+      cache.set(graph, null);
       if (DEV) {
         this.#failureSerial += 1;
         devWarnOnce(
@@ -1344,12 +1381,12 @@ export class WgpuNodePipelineStore
     }
     const existing = this.#bySource.get(emitted.code);
     if (existing !== undefined) {
-      this.#byGraph.set(graph, existing);
+      cache.set(graph, existing);
       return existing;
     }
     const record = this.#createRecord(emitted);
     this.#bySource.set(emitted.code, record);
-    this.#byGraph.set(graph, record);
+    cache.set(graph, record);
     return record;
   }
 
@@ -1858,23 +1895,20 @@ export class WgpuNodePipelineStore
     const names = record.emitted.textures;
     for (let index = 0; index < names.length; index += 1) {
       const name = names[index];
-      let view: GpuTextureView | null = null;
       if (name === "source") {
-        view = renderTargets.sampleView(source);
+        const view = renderTargets.sampleView(source);
+        if (!view) return null;
+        pairScratch[index * 2] = view;
+        pairScratch[index * 2 + 1] = renderTargets.sampleSampler();
       } else {
         const input = effect.textures?.[name];
-        if (input !== undefined && isRenderTargetTexture(input)) {
-          const target = input.renderTarget;
-          if (target !== destination) {
-            view = renderTargets.sampleView(target);
-          }
-        }
+        if (
+          !input ||
+          (!isRenderTargetTexture(input) && input.dimension !== "2d") ||
+          !this.#resolveTexture(input, destination, index)
+        )
+          return null;
       }
-      if (view === null) {
-        return null;
-      }
-      pairScratch[index * 2] = view;
-      pairScratch[index * 2 + 1] = renderTargets.sampleSampler();
     }
     return this.#textureGroup(effect, names.length);
   }

@@ -2042,11 +2042,11 @@ describe("mesh primitives", () => {
         const meshes = c["meshes"] as {
           primitives: { attributes: Record<string, number> }[];
         }[];
-        meshes[0].primitives[0].attributes["TANGENT"] = 0;
+        meshes[0].primitives[0].attributes["_CUSTOM"] = 0;
       }),
     );
     expect(asset.ignored).toEqual([
-      "meshes[0].primitives[0].attributes.TANGENT",
+      "meshes[0].primitives[0].attributes._CUSTOM",
     ]);
   });
 
@@ -4298,4 +4298,48 @@ it("accepts required KHR_materials_unlit and rejects malformed extension payload
     /KHR_materials_unlit/,
   );
   asset.dispose();
+});
+
+it("converts glTF tangent handedness and rejects incomplete tangent frames", async () => {
+  const normals = new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1]);
+  const tangents = new Float32Array([1, 0, 0, -1, 1, 0, 0, 1, 1, 0, 0, -1]);
+  function document(normal = true, type = "VEC4") {
+    const { bytes, offsets } = pack(TRI_POSITIONS, normals, tangents);
+    return {
+      asset: { version: "2.0" },
+      buffers: [{ uri: dataUri(bytes), byteLength: bytes.byteLength }],
+      bufferViews: [TRI_POSITIONS, normals, tangents].map((s, i) => ({
+        buffer: 0,
+        byteOffset: offsets[i],
+        byteLength: s.byteLength,
+      })),
+      accessors: ["VEC3", "VEC3", type].map((t, i) => ({
+        bufferView: i,
+        componentType: 5126,
+        type: t,
+        count: 3,
+      })),
+      meshes: [
+        {
+          primitives: [
+            {
+              attributes: {
+                POSITION: 0,
+                ...(normal ? { NORMAL: 1 } : {}),
+                TANGENT: 2,
+              },
+            },
+          ],
+        },
+      ],
+    };
+  }
+  const mesh = (await load(document())).meshes[0].primitives[0];
+  expect(mesh.tangents).toEqual(
+    new Float32Array([1, 0, 0, 1, 1, 0, 0, -1, 1, 0, 0, 1]),
+  );
+  await expectRefusal(load(document(false)), /require NORMAL/);
+  await expectRefusal(load(document(true, "VEC3")), /FLOAT VEC4/);
+  tangents[3] = 0;
+  await expectRefusal(load(document()), /unit XYZ and W/);
 });

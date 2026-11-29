@@ -1151,7 +1151,8 @@ export class RenderGraph {
           if (effect.kind === "graph" && effect.textures !== undefined) {
             const inputs = effect.textures;
             for (const name of Object.keys(inputs).sort()) {
-              sampled.add(inputs[name].renderTarget);
+              const input = inputs[name];
+              if (isRenderTargetTexture(input)) sampled.add(input.renderTarget);
             }
           }
         } else {
