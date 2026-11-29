@@ -587,11 +587,11 @@ const EMPTY_SOURCE: TextureSource = Object.freeze({ width: 1, height: 1 });
  * value is that a wrong one is louder than a plausible-looking rewrite.
  */
 function validateEnum<T extends string>(
-  value: T,
+  value: T | undefined,
   legal: readonly T[],
   field: string,
 ): void {
-  if (!legal.includes(value)) {
+  if (value !== undefined && !legal.includes(value)) {
     throw new RangeError(
       `Texture ${field} must be one of ${legal.map((one) => JSON.stringify(one)).join(", ")}; ` +
         `got ${JSON.stringify(value)} (§77, §85).`,
@@ -682,26 +682,15 @@ function validateCompressed(source: TextureSource): void {
 
 /** Runs the §85 checks for one source. Throws on the first violation. */
 export function validateTextureSource(source: TextureSource): void {
-  if (source.dimension !== undefined) {
-    validateEnum(source.dimension, DIMENSIONS, "dimension");
-  }
-  if (source.format !== undefined) {
-    validateEnum(source.format, TEXTURE_FORMATS, "format");
-  }
+  validateEnum(source.dimension, DIMENSIONS, "dimension");
+  validateEnum(source.format, TEXTURE_FORMATS, "format");
   if (source.colorSpace !== undefined) {
     validateColorSpace(source.colorSpace, "Texture");
   }
-  if (source.role !== undefined) {
-    // Caller mistake, same as a misspelled `filter`: RangeError via
-    // `validateEnum`, not `NOT_IMPLEMENTED`. Both roles are implemented;
-    // `"cube"` on `dimension` is the one that is named and refused.
-    validateEnum(source.role, MAP_ROLES, "role");
-  }
-  if (source.filter !== undefined) {
-    validateEnum(source.filter, FILTERS, "filter");
-  }
+  validateEnum(source.role, MAP_ROLES, "role");
+  validateEnum(source.filter, FILTERS, "filter");
   for (const axis of ["wrapS", "wrapT", "wrapR", "wrap"] as const) {
-    if (source[axis] !== undefined) validateEnum(source[axis], WRAPS, axis);
+    validateEnum(source[axis], WRAPS, axis);
   }
   if (source.minFilter !== undefined) {
     validateEnum(source.minFilter, MIN_FILTERS, "minFilter");
@@ -715,8 +704,7 @@ export function validateTextureSource(source: TextureSource): void {
       // to refuse rather than to substitute around (R-30b).
       throw new RangeError(
         `Texture minFilter ${JSON.stringify(source.minFilter)} samples between ` +
-          "mip levels, so the texture needs `mipmaps: true`; without a mip " +
-          "chain GL treats it as incomplete and samples it as black (§77, §85).",
+          "mip levels, so the texture needs `mipmaps: true` or an authored chain.",
       );
     }
   }
@@ -726,8 +714,7 @@ export function validateTextureSource(source: TextureSource): void {
   ) {
     throw new RangeError(
       "Texture anisotropy must be an integer of at least 1; got " +
-        `${String(source.anisotropy)} (§77, §85). A device that cannot honour a ` +
-        "legal request is a §62 capability, and is clamped rather than refused.",
+        `${String(source.anisotropy)} (§77, §85).`,
     );
   }
   for (const axis of ["width", "height"] as const) {
