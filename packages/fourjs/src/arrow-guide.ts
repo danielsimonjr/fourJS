@@ -79,7 +79,7 @@ export class ArrowGuide extends Group {
     this.shaft.visible = shaftLength > 0;
     this.shaft.transform.scale.set(1, shaftLength, 1);
     this.head.visible = headLength > 0 && headWidth > 0;
-    this.head.transform.position.y = length - headLength / 2;
+    this.head.transform.position.set(0, length - headLength / 2, 0);
     this.head.transform.scale.set(headWidth, headLength, headWidth);
     return this;
   }
