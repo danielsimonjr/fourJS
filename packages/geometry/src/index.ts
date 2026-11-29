@@ -142,6 +142,10 @@ export {
   type GridGuideOptions,
   type PolarGridGuideOptions,
 } from "./guides.js";
+export {
+  CameraFrustumGeometry,
+  type CameraFrustumGuideOptions,
+} from "./camera-frustum.js";
 export { exportObj, type ObjMesh } from "./obj-export.js";
 export { exportPly, type PlyFormat, type PlyMesh } from "./ply-export.js";
 export { computeTangents } from "./tangent-frames.js";
