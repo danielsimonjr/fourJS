@@ -69,7 +69,12 @@
  * not rewrite `viewMatrix`. A renderer calls it once per view per frame.
  */
 
-import { Matrix4, type DepthRange } from "@fourjs/math";
+import {
+  Matrix4,
+  WebGLCoordinateSystem,
+  WebGPUCoordinateSystem,
+  type DepthRange,
+} from "@fourjs/math";
 
 import { ALL_LAYERS, type LayerMask } from "./layers.js";
 import { Node } from "./node.js";
@@ -238,6 +243,84 @@ export abstract class Camera extends Node {
   }
 }
 
+/** A tile within the complete image. Offsets are measured from its top-left corner. */
+export interface CameraViewOffset {
+  /** Whether this tile affects the projection. */
+  enabled: boolean;
+  /** Width of the full image in pixels. */
+  fullWidth: number;
+  /** Height of the full image in pixels. */
+  fullHeight: number;
+  /** Horizontal tile origin in pixels. */
+  offsetX: number;
+  /** Vertical tile origin in pixels. */
+  offsetY: number;
+  /** Width of the tile in pixels. */
+  width: number;
+  /** Height of the tile in pixels. */
+  height: number;
+}
+
+/** Common view-offset controls for perspective and orthographic projections. */
+abstract class TiledCamera extends Camera {
+  /** The tile last configured by {@link setViewOffset}. Null until first use. */
+  view: CameraViewOffset | null = null;
+
+  /** Backend convention used to rebuild a projection when a tile changes. */
+  protected lastDepthRange: DepthRange = DEFAULT_DEPTH_RANGE;
+
+  /** Selects a tile of the full image and rebuilds both projection matrices immediately. */
+  setViewOffset(
+    fullWidth: number,
+    fullHeight: number,
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+  ): void {
+    if (!(
+      Number.isFinite(fullWidth) &&
+      fullWidth > 0 &&
+      Number.isFinite(fullHeight) &&
+      fullHeight > 0 &&
+      Number.isFinite(width) &&
+      width > 0 &&
+      Number.isFinite(height) &&
+      height > 0 &&
+      Number.isFinite(x) &&
+      Number.isFinite(y)
+    )) {
+      throw new RangeError(
+        "Camera view dimensions must be finite and positive, with finite offsets.",
+      );
+    }
+    if (this instanceof PerspectiveCamera) this.aspect = fullWidth / fullHeight;
+    const view = (this.view ??= {
+      enabled: true,
+      fullWidth,
+      fullHeight,
+      offsetX: x,
+      offsetY: y,
+      width,
+      height,
+    });
+    view.enabled = true;
+    view.fullWidth = fullWidth;
+    view.fullHeight = fullHeight;
+    view.offsetX = x;
+    view.offsetY = y;
+    view.width = width;
+    view.height = height;
+    this.updateProjectionMatrix(this.lastDepthRange);
+  }
+
+  /** Restores the complete view, keeping the tile settings available for inspection. */
+  clearViewOffset(): void {
+    if (this.view) this.view.enabled = false;
+    this.updateProjectionMatrix(this.lastDepthRange);
+  }
+}
+
 /** Construction options for {@link PerspectiveCamera} (§47, §97). */
 export interface PerspectiveCameraOptions {
   /**
@@ -255,7 +338,7 @@ export interface PerspectiveCameraOptions {
 
 /**
  * Perspective camera (§47): objects shrink with distance, the projection of a
- * symmetric frustum.
+ * symmetric frustum by default. A view offset selects an asymmetric tile.
  *
  * ```ts
  * const camera = new PerspectiveCamera({ fieldOfView: Math.PI / 3, near: 0.1, far: 1000 });
@@ -270,7 +353,7 @@ export interface PerspectiveCameraOptions {
  * `@fourjs/core` change this packet may not make (decision, WP-3.1 — revisit when
  * the diagnostics phase adds validation).
  */
-export class PerspectiveCamera extends Camera {
+export class PerspectiveCamera extends TiledCamera {
   /** Full vertical field of view in radians (§7a). */
   fieldOfView: number;
 
@@ -289,6 +372,7 @@ export class PerspectiveCamera extends Camera {
   override updateProjectionMatrix(
     depthRange: DepthRange = DEFAULT_DEPTH_RANGE,
   ): void {
+    this.lastDepthRange = depthRange;
     this.#writeProjection(depthRange);
   }
 
@@ -297,13 +381,34 @@ export class PerspectiveCamera extends Camera {
    * calling an overridable method on a half-constructed subclass.
    */
   #writeProjection(depthRange: DepthRange): void {
-    this.projectionMatrix.setPerspective(
-      this.fieldOfView,
-      this.aspect,
-      this.near,
-      this.far,
-      depthRange,
-    );
+    const view = this.view;
+    if (view?.enabled) {
+      const halfHeight = this.near * Math.tan(this.fieldOfView / 2);
+      const halfWidth = halfHeight * this.aspect;
+      const pixelX = (2 * halfWidth) / view.fullWidth;
+      const pixelY = (2 * halfHeight) / view.fullHeight;
+      const left = -halfWidth + pixelX * view.offsetX;
+      const top = halfHeight - pixelY * view.offsetY;
+      this.projectionMatrix.makePerspective(
+        left,
+        left + pixelX * view.width,
+        top,
+        top - pixelY * view.height,
+        this.near,
+        this.far,
+        depthRange === "zero-to-one"
+          ? WebGPUCoordinateSystem
+          : WebGLCoordinateSystem,
+      );
+    } else {
+      this.projectionMatrix.setPerspective(
+        this.fieldOfView,
+        this.aspect,
+        this.near,
+        this.far,
+        depthRange,
+      );
+    }
     this.inverseProjectionMatrix.copy(this.projectionMatrix).invert();
   }
 }
@@ -344,7 +449,7 @@ export interface OrthographicCameraOptions {
  * produces non-finite elements rather than throwing — see
  * {@link PerspectiveCamera}.
  */
-export class OrthographicCamera extends Camera {
+export class OrthographicCamera extends TiledCamera {
   /** Left edge of the view volume in camera space. */
   left: number;
 
@@ -371,16 +476,27 @@ export class OrthographicCamera extends Camera {
   override updateProjectionMatrix(
     depthRange: DepthRange = DEFAULT_DEPTH_RANGE,
   ): void {
+    this.lastDepthRange = depthRange;
     this.#writeProjection(depthRange);
   }
 
   /** See {@link PerspectiveCamera}'s private writer. */
   #writeProjection(depthRange: DepthRange): void {
+    let { left, right, bottom, top } = this;
+    const view = this.view;
+    if (view?.enabled) {
+      const pixelX = (right - left) / view.fullWidth;
+      const pixelY = (top - bottom) / view.fullHeight;
+      left += pixelX * view.offsetX;
+      top -= pixelY * view.offsetY;
+      right = left + pixelX * view.width;
+      bottom = top - pixelY * view.height;
+    }
     this.projectionMatrix.setOrthographic(
-      this.left,
-      this.right,
-      this.bottom,
-      this.top,
+      left,
+      right,
+      bottom,
+      top,
       this.near,
       this.far,
       depthRange,
