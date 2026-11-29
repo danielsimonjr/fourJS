@@ -843,3 +843,53 @@ describe("Quaternion rotation operations", () => {
     expect(calls).toBe(3);
   });
 });
+
+describe("packed quaternion interoperability", () => {
+  it("loads and stores xyzw at arbitrary offsets and accepts vertex attributes", () => {
+    const q = new Quaternion();
+    expect(q.isQuaternion).toBe(true);
+    expect(q.fromArray(new Float32Array([8, 1, 2, 3, 4]), 1)).toBe(q);
+    expect([...q]).toEqual([1, 2, 3, 4]);
+    const target = new Float64Array(6);
+    expect(q.toArray(target, 2)).toBe(target);
+    expect([...target]).toEqual([0, 0, 1, 2, 3, 4]);
+    let calls = 0;
+    q.onChanged = () => calls++;
+    q.fromBufferAttribute(
+      {
+        getX: (i) => i,
+        getY: (i) => i + 1,
+        getZ: (i) => i + 2,
+        getW: (i) => i + 3,
+      },
+      5,
+    );
+    expect(q.toArray()).toEqual([5, 6, 7, 8]);
+    expect(calls).toBe(1);
+  });
+
+  it("matches object operations with overlapping inputs and output", () => {
+    const a = new Quaternion().setFromAxisAngle(AXIS_Y, 1);
+    for (const b of [
+      a,
+      a.clone().setFromAxisAngle(AXIS_Y, 1.00001),
+      new Quaternion().setFromAxisAngle(AXIS_X, 4),
+    ]) {
+      const data = new Float64Array([...a, ...b]);
+      Quaternion.slerpFlat(data, 2, data, 0, data, 4, 0.3);
+      expect(
+        new Quaternion()
+          .fromArray(data, 2)
+          .equalsApprox(a.clone().slerp(b, 0.3), 1e-12),
+      ).toBe(true);
+      a.toArray(data);
+      b.toArray(data, 4);
+      expect(
+        Quaternion.multiplyQuaternionsFlat(data, 2, data, 0, data, 4),
+      ).toBe(data);
+      expect(
+        new Quaternion().fromArray(data, 2).equals(a.clone().multiply(b)),
+      ).toBe(true);
+    }
+  });
+});

@@ -2,6 +2,9 @@ import { noteConstruction } from "./alloc-counter.js";
 import type { Matrix4 } from "./matrix4.js";
 import type { Vector3 } from "./vector3.js";
 
+/** Numeric storage writable by index, including ordinary and typed arrays. */
+type QuaternionArray = { [index: number]: number };
+
 /**
  * Above this dot product the two ends of a {@link Quaternion.slerp} are treated
  * as nearly parallel and normalized linear interpolation (nlerp) is used
@@ -82,7 +85,7 @@ export function setQuaternionFromBasis(
  * vector part defaults to 0.
  *
  * Allocation policy (§7b, plan D7): mutating methods mutate in place and return
- * `this`; only {@link Quaternion.clone} allocates. {@link Quaternion.rotateVector3}
+ * `this`; only {@link Quaternion.clone} constructs a quaternion. {@link Quaternion.rotateVector3}
  * produces a result that is *not* `this`, so it takes a required `out`
  * parameter and returns it — nothing on that path allocates either.
  *
@@ -115,6 +118,134 @@ export class Quaternion {
     noteConstruction();
   }
 
+  /** Identifies a quaternion through the Three.js runtime type marker. */
+  get isQuaternion(): true {
+    return true;
+  }
+
+  /** Loads four consecutive components starting at the given offset. */
+  fromArray(source: ArrayLike<number>, offset = 0): this {
+    return this.set(
+      source[offset],
+      source[offset + 1],
+      source[offset + 2],
+      source[offset + 3],
+    );
+  }
+
+  /** Writes components in xyzw order into new or caller-owned storage. */
+  toArray(): number[];
+  toArray<T extends QuaternionArray>(target: T, offset?: number): T;
+  toArray(target: QuaternionArray = [], offset = 0): QuaternionArray {
+    target[offset] = this.x;
+    target[offset + 1] = this.y;
+    target[offset + 2] = this.z;
+    target[offset + 3] = this.w;
+    return target;
+  }
+
+  /** Loads the four components at a vertex attribute index. */
+  fromBufferAttribute(
+    attribute: {
+      getX(index: number): number;
+      getY(index: number): number;
+      getZ(index: number): number;
+      getW(index: number): number;
+    },
+    index: number,
+  ): this {
+    return this.set(
+      attribute.getX(index),
+      attribute.getY(index),
+      attribute.getZ(index),
+      attribute.getW(index),
+    );
+  }
+
+  /** Iterates over components in xyzw order. */
+  *[Symbol.iterator](): IterableIterator<number> {
+    yield this.x;
+    yield this.y;
+    yield this.z;
+    yield this.w;
+  }
+
+  /** Writes a Hamilton product into packed quaternion storage, including overlapping ranges. */
+  static multiplyQuaternionsFlat<T extends QuaternionArray>(
+    target: T,
+    offset: number,
+    first: ArrayLike<number>,
+    firstOffset: number,
+    second: ArrayLike<number>,
+    secondOffset: number,
+  ): T {
+    const ax = first[firstOffset],
+      ay = first[firstOffset + 1],
+      az = first[firstOffset + 2],
+      aw = first[firstOffset + 3];
+    const bx = second[secondOffset],
+      by = second[secondOffset + 1],
+      bz = second[secondOffset + 2],
+      bw = second[secondOffset + 3];
+    target[offset] = aw * bx + ax * bw + ay * bz - az * by;
+    target[offset + 1] = aw * by - ax * bz + ay * bw + az * bx;
+    target[offset + 2] = aw * bz + ax * by - ay * bx + az * bw;
+    target[offset + 3] = aw * bw - ax * bx - ay * by - az * bz;
+    return target;
+  }
+
+  /** Interpolates two packed unit rotations into a possibly overlapping output range. */
+  static slerpFlat(
+    target: QuaternionArray,
+    offset: number,
+    first: ArrayLike<number>,
+    firstOffset: number,
+    second: ArrayLike<number>,
+    secondOffset: number,
+    t: number,
+  ): void {
+    const ax = first[firstOffset],
+      ay = first[firstOffset + 1],
+      az = first[firstOffset + 2],
+      aw = first[firstOffset + 3];
+    const bx = second[secondOffset],
+      by = second[secondOffset + 1],
+      bz = second[secondOffset + 2],
+      bw = second[secondOffset + 3];
+    let x = ax,
+      y = ay,
+      z = az,
+      w = aw;
+    if (ax !== bx || ay !== by || az !== bz || aw !== bw) {
+      const dot = ax * bx + ay * by + az * bz + aw * bw;
+      const cosine = Math.abs(dot);
+      let startWeight = 1 - t,
+        endWeight = t;
+      if (cosine < SLERP_LINEAR_THRESHOLD) {
+        const angle = Math.acos(cosine);
+        const sine = Math.sin(angle);
+        startWeight = Math.sin(startWeight * angle) / sine;
+        endWeight = Math.sin(endWeight * angle) / sine;
+      }
+      if (dot < 0) endWeight = -endWeight;
+      x = startWeight * ax + endWeight * bx;
+      y = startWeight * ay + endWeight * by;
+      z = startWeight * az + endWeight * bz;
+      w = startWeight * aw + endWeight * bw;
+      if (cosine >= SLERP_LINEAR_THRESHOLD) {
+        const inverseLength = 1 / Math.sqrt(x * x + y * y + z * z + w * w);
+        x *= inverseLength;
+        y *= inverseLength;
+        z *= inverseLength;
+        w *= inverseLength;
+      }
+    }
+    target[offset] = x;
+    target[offset + 1] = y;
+    target[offset + 2] = z;
+    target[offset + 3] = w;
+  }
+
   /** Sets all four components. */
   set(x: number, y: number, z: number, w: number): this {
     this.x = x;
@@ -137,7 +268,7 @@ export class Quaternion {
 
   /**
    * Allocates a new quaternion with the same components. The clone has no
-   * change hook. This is the only allocating method on the type (§7b).
+   * change hook. This is the only method constructing a quaternion (§7b).
    */
   clone(): Quaternion {
     return new Quaternion(this.x, this.y, this.z, this.w);
