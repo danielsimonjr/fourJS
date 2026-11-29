@@ -700,11 +700,8 @@ export function validateTextureSource(source: TextureSource): void {
   if (source.filter !== undefined) {
     validateEnum(source.filter, FILTERS, "filter");
   }
-  for (const axis of ["wrapS", "wrapT", "wrapR"] as const) {
+  for (const axis of ["wrapS", "wrapT", "wrapR", "wrap"] as const) {
     if (source[axis] !== undefined) validateEnum(source[axis], WRAPS, axis);
-  }
-  if (source.wrap !== undefined) {
-    validateEnum(source.wrap, WRAPS, "wrap");
   }
   if (source.minFilter !== undefined) {
     validateEnum(source.minFilter, MIN_FILTERS, "minFilter");
