@@ -79,9 +79,7 @@
  * name. The **GPU identifier buffer** landed with RFC 0005 (2026-08-28) in
  * `@fourjs/render` / `@fourjs/render-webgl`, adapted by `four`'s
  * `createPickProvider`; **pixel-alpha testing** for CPU-resident texels is
- * {@link Pickable.alphaMask} (alternative D). **Custom callbacks** are the
- * one §71 strategy still absent, and `HitTestMode` deliberately omits
- * `"custom"` until they exist.
+ * {@link Pickable.alphaMask} (alternative D). Custom rays use the candidate's runtime callback after the bounds test.
  *
  * ## Why the box test runs in local space
  *
@@ -160,6 +158,10 @@ const rayDirection = new Vector3();
 /** The pick ray, in the candidate's local space. */
 const localOrigin = new Vector3();
 const localDirection = new Vector3();
+
+/** Reuses local callback rays and suspended world rays at each active query depth. */
+const callbackRays: Vector3[][] = [];
+let callbackDepth = 0;
 
 /**
  * Per-node inverse-world cache (M4). Keyed by the node, validated by
@@ -433,6 +435,15 @@ export interface Pickable {
    * `hitTestMode` `null` and `"geometry"`; see {@link PickableTriangles}.
    */
   triangles?: PickableTriangles;
+  /** Custom narrow phase. Return a nonnegative world-distance parameter or null for a miss.
+   * The two vectors are borrowed local-space snapshots valid until the callback returns. Direction preserves the scale of the world ray.
+   * A callback may perform another pick using its own result array.
+   */
+  customRaycast?(
+    origin: Vector3,
+    direction: Vector3,
+    boundsDistance: number,
+  ): number | null;
   /** Prebuilt local-space triangle hierarchy for static meshes. Takes precedence over the live arrays. */
   triangleIndex?: StaticTriangleIndex;
 }
@@ -846,6 +857,34 @@ function intersectCandidates(
           refuseMissingModeData(pickable.node, mode, "triangles");
         }
         if (t === MISS) continue;
+      }
+      if (mode === "custom") {
+        if (!pickable.customRaycast)
+          refuseMissingModeData(pickable.node, mode, "customRaycast");
+        const frame = (callbackRays[callbackDepth++] ??= Array.from(
+          { length: 4 },
+          () => new Vector3(),
+        ));
+        frame[0].copy(rayOrigin);
+        frame[1].copy(rayDirection);
+        let distance: number | null;
+        try {
+          distance = pickable.customRaycast(
+            frame[2].copy(localOrigin),
+            frame[3].copy(localDirection),
+            t,
+          );
+        } finally {
+          rayOrigin.copy(frame[0]);
+          rayDirection.copy(frame[1]);
+          callbackDepth--;
+        }
+        if (distance === null) continue;
+        if (!(Number.isFinite(distance) && distance >= 0))
+          throw new RangeError(
+            "Invalid custom raycast distance.",
+          );
+        t = distance;
       }
       const mask =
         mode === null || mode === "pixel" ? pickable.alphaMask : undefined;
