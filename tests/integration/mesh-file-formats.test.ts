@@ -1,6 +1,7 @@
 import {
   AssetManager,
   createObjLoader,
+  createPcdLoader,
   createPlyLoader,
   createStlLoader,
 } from "@fourjs/assets";
@@ -13,6 +14,25 @@ import {
 } from "@fourjs/geometry";
 import { Matrix4 } from "@fourjs/math";
 import { expect, it } from "vitest";
+
+it("loads a labeled PCD cloud as native point geometry and retains its attributes", async () => {
+  const text =
+    "FIELDS x y z intensity label\nSIZE 4 4 4 4 4\nTYPE F F F F I\nPOINTS 2\nDATA ascii\n-2 0 1 .5 12\n1 3 2 2.25 -7";
+  const manager = new AssetManager({
+    fetch: () => Promise.resolve(new Response(text)),
+  });
+  const loader = createPcdLoader(),
+    cloud = await manager.load("scan.pcd", loader);
+  const native = new BufferGeometry(cloud);
+  expect(native.mode).toBe("points");
+  expect(native.drawCount).toBe(2);
+  expect(native.computeBounds().min.x).toBe(-2);
+  expect(cloud.intensity).toEqual(new Float32Array([0.5, 2.25]));
+  expect(cloud.labels).toEqual(new Int32Array([12, -7]));
+  native.dispose();
+  manager.release("scan.pcd", loader);
+  manager.dispose();
+});
 
 it.each(["points", "triangles"] as const)(
   "loads PLY %s through the asset manager into native geometry",

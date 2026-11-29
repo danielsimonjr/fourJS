@@ -180,6 +180,11 @@ export {
 } from "./image-probe.js";
 export type { ImageDimensions } from "./image-probe.js";
 export {
+  createPcdLoader,
+  type PcdAsset,
+  type PcdLoaderOptions,
+} from "./pcd.js";
+export {
   createXyzLoader,
   type XyzAsset,
   type XyzLoaderOptions,
