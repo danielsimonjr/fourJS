@@ -1,3 +1,4 @@
+import { transformTangent } from "./transform-tangent.js";
 import { Matrix3, Matrix4, Vector3 } from "@fourjs/math";
 import type { BufferGeometry } from "./buffer-geometry.js";
 
@@ -49,6 +50,15 @@ export function transformGeometry(
   try {
     bake(output.positions, false);
     bake(output.normals, true);
+    if (output.tangents)
+      for (let v = 0; v < output.vertexCount; v++)
+        transformTangent(
+          output.tangents,
+          output.tangents,
+          v,
+          m,
+          output.normals,
+        );
     bake(output.positions1, false);
     bake(output.normals1, true);
     for (const target of output.extraMorphTargets ?? []) {

@@ -69,6 +69,7 @@ export interface BoundedDracoDecoderOptions {
 export interface DracoAttributeIds {
   readonly POSITION: number;
   readonly NORMAL?: number;
+  readonly TANGENT?: number;
   readonly TEXCOORD_0?: number;
   readonly TEXCOORD_1?: number;
   readonly COLOR_0?: number;
@@ -85,6 +86,7 @@ export interface DracoStreams {
   readonly vertexCount: number;
   readonly positions: Float32Array;
   readonly normals?: Float32Array;
+  readonly tangents?: Float32Array;
   readonly uvs?: Float32Array;
   readonly uvs1?: Float32Array;
   readonly colors?: Float32Array;
@@ -115,6 +117,7 @@ const refuse = (message: string, cause?: unknown): FourError =>
 const SEMANTICS = [
   "POSITION",
   "NORMAL",
+  "TANGENT",
   "TEXCOORD_0",
   "TEXCOORD_1",
   "COLOR_0",
@@ -129,6 +132,7 @@ const RULES: Readonly<
 > = {
   POSITION: { counts: [3], types: [0] },
   NORMAL: { counts: [3], types: [0] },
+  TANGENT: { counts: [4], types: [0] },
   TEXCOORD_0: { counts: [2], types: [0] },
   TEXCOORD_1: { counts: [2], types: [0] },
   COLOR_0: { counts: [3, 4], types: [0] },
@@ -315,6 +319,8 @@ export async function createBoundedDracoDecoder(
       };
       const positions = floats("POSITION");
       const normals = seen.has("NORMAL") ? floats("NORMAL") : undefined;
+      const tangents = seen.has("TANGENT") ? floats("TANGENT") : undefined;
+      const uvs1 = seen.has("TEXCOORD_1") ? floats("TEXCOORD_1") : undefined;
       const uvs = seen.has("TEXCOORD_0") ? floats("TEXCOORD_0") : undefined;
       let colors: Float32Array | undefined;
       if (seen.has("COLOR_0")) {
@@ -369,7 +375,8 @@ export async function createBoundedDracoDecoder(
         positions,
         ...(normals === undefined ? {} : { normals }),
         ...(uvs === undefined ? {} : { uvs }),
-        ...(seen.has("TEXCOORD_1") ? { uvs1: floats("TEXCOORD_1") } : {}),
+        ...(uvs1 === undefined ? {} : { uvs1 }),
+        ...(tangents === undefined ? {} : { tangents }),
         ...(colors === undefined ? {} : { colors }),
         ...(joints === undefined ? {} : { joints }),
         ...(weights === undefined ? {} : { weights }),

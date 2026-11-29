@@ -95,6 +95,26 @@ export function tessellateMesh(
     }
     return gather(values, width, Float32Array);
   }
+  function tangentFrames(): Float32Array | undefined {
+    if (!source.tangents) return undefined;
+    const frames = Array.from(source.tangents);
+    for (let i = 0; i < parents.length; i += 2) {
+      const a = parents[i] * 4,
+        b = parents[i + 1] * 4;
+      const x = frames[a] + frames[b],
+        y = frames[a + 1] + frames[b + 1],
+        z = frames[a + 2] + frames[b + 2];
+      const length = Math.hypot(x, y, z);
+      // Opposite directions have no unique midpoint. Retain the first frame.
+      frames.push(
+        length ? x / length : frames[a],
+        length ? y / length : frames[a + 1],
+        length ? z / length : frames[a + 2],
+        frames[a + 3],
+      );
+    }
+    return gather(frames, 4, Float32Array);
+  }
   let joints: Uint16Array | undefined, weights: Float32Array | undefined;
   if (source.joints && source.weights) {
     const ids = Array.from(source.joints),
@@ -123,6 +143,7 @@ export function tessellateMesh(
   return new BufferGeometry({
     positions: gather(positions, 3, Float32Array),
     normals: interpolate(source.normals),
+    tangents: tangentFrames(),
     uvs: interpolate(source.uvs, 2),
     uvs1: interpolate(source.uvs1, 2),
     colors: interpolate(source.colors, 4),

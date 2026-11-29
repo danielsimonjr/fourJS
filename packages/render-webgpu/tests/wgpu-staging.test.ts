@@ -327,3 +327,25 @@ describe("WgpuGeometryCache dynamic refresh residues (wave 5)", () => {
     expect(encoders).toBe(1);
   });
 });
+
+it("allocates, refreshes and releases a vertex tangent stream", () => {
+  const { device, gpu } = setup();
+  const cache = new WgpuGeometryCache(device);
+  const g = geo(9);
+  expect(cache.acquire(g)?.tangentBuffer).toBeNull();
+  g.tangents = new Float32Array(12);
+  bump(g, 1);
+  const tangentBuffer = cache.acquire(g)?.tangentBuffer;
+  expect(tangentBuffer).toBeTruthy();
+  gpu.reset();
+  g.tangents[3] = -1;
+  bump(g, 2);
+  expect(cache.acquire(g)?.tangentBuffer).toBe(tangentBuffer);
+  expect(gpu.countOf("queue.writeBuffer")).toBe(2);
+  gpu.reset();
+  g.tangents = undefined;
+  bump(g, 3);
+  expect(cache.acquire(g)?.tangentBuffer).toBeNull();
+  expect(gpu.countOf("buffer.destroy")).toBe(2);
+  cache.dispose();
+});

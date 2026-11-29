@@ -448,7 +448,7 @@ function compressed(
             extensions: {
               [EXT]: {
                 bufferView: 0,
-                attributes: { POSITION: POS_ID, TEXCOORD_0: UV_ID, TANGENT: 5 },
+                attributes: { POSITION: POS_ID, TEXCOORD_0: UV_ID, _CUSTOM: 5 },
               },
             },
           },
@@ -478,7 +478,7 @@ describe("glTF KHR_draco_mesh_compression", () => {
     expect([...(b.indices as Uint16Array)]).toEqual([
       ...(a.indices as Uint16Array),
     ]);
-    expect(viaDraco.ignored.some((one) => one.includes("TANGENT"))).toBe(true);
+    expect(viaDraco.ignored.some((one) => one.includes("_CUSTOM"))).toBe(true);
   });
 
   it("refuses a required extension without a decoder, and other extensions", async () => {
