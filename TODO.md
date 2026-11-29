@@ -24,6 +24,8 @@ of a transformed direction, so retain the fourJS transform contract.
 These rows track work at the capability level. A matching method name or a
 passing math test alone does not establish renderer, loader or add-on parity.
 
+The native `Ray` supports point and segment distance queries and box, sphere, plane and triangle intersections. Picking shares the box slab test and preserves world-distance ordering under nonuniform scale.
+
 ### Open functionality to verify against r187
 
 - **Core rendering.** Alpha-mask color, picking and shadow passes have real WebGL and WebGPU pixel coverage (#172). Test environment illumination separately from the merged cube background (#171). Track physical transmission and thickness, clearcoat, sheen, anisotropy, iridescence, dispersion and scene fog individually.
