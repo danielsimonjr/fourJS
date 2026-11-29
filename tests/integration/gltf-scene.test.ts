@@ -388,3 +388,39 @@ it("round-trips shared PBR factors, optical IOR and HDR emissive energy", async 
   expect(document.accessors).toHaveLength(1);
   asset.dispose();
 });
+
+it("round-trips a live glTF skeleton, its bind attributes and current joint palette", async () => {
+  const source = instantiateGltf(
+    await gltfLoader.load(
+      await fetchFile(FIXTURES + "skinned-column.glb"),
+      "source.glb",
+    ),
+  );
+  const column = source.nodes[0] as Mesh;
+  const mixer = new AnimationMixer(source).play(source.animations[0]);
+  mixer.advance(0.75);
+  resolveWorldTransforms(source.scene!);
+  column.skeleton!.update(column);
+  const data = exportMeshSceneGlb(source.scene!);
+  const round = instantiateGltf(
+    await gltfLoader.load(new Response(data), "round.glb"),
+  );
+  const restored = round.nodes.find(
+    (node): node is Mesh => node instanceof Mesh,
+  )!;
+  expect(restored.skeleton!.bones.map((b) => b.name)).toEqual(
+    column.skeleton!.bones.map((b) => b.name),
+  );
+  expect(restored.skeleton!.inverseBindMatrices).toEqual(
+    column.skeleton!.inverseBindMatrices,
+  );
+  expect(restored.bindGeometry.joints).toEqual(column.bindGeometry.joints);
+  expect(restored.bindGeometry.weights).toEqual(column.bindGeometry.weights);
+  resolveWorldTransforms(round.scene!);
+  restored.skeleton!.update(restored);
+  for (let i = 0; i < column.skeleton!.jointMatrices.length; i++)
+    expect(restored.skeleton!.jointMatrices[i]).toBeCloseTo(
+      column.skeleton!.jointMatrices[i],
+      5,
+    );
+});
