@@ -552,7 +552,29 @@ it("round-trips a live glTF skeleton, its bind attributes and current joint pale
   const spot = new SpotLight({ range: 7, intensity: 3 });
   lens.add(spot);
   column.skeleton!.bones[1].add(lens);
+  const pixels = Uint8Array.of(11, 29, 213, 255);
+  const label = new Mesh(
+    new BufferGeometry({
+      positions: Float32Array.of(0, 0, 0, 1, 0, 0, 0, 1, 0),
+      uvs: Float32Array.of(0, 0, 1, 0, 0, 1),
+    }),
+    new StandardMaterial({
+      map: new Texture({
+        width: 1,
+        height: 1,
+        data: pixels,
+        colorSpace: "srgb",
+      }),
+    }),
+  );
+  label.name = "joint-label";
+  lens.add(label);
   const data = exportMeshSceneGlb(source.scene!, {
+    materials: true,
+    animations: source.animations.map((clip) => ({
+      clip,
+      nodes: source.nodes,
+    })),
     cameras: true,
     lights: true,
   });
@@ -567,9 +589,23 @@ it("round-trips a live glTF skeleton, its bind attributes and current joint pale
       );
     }),
   ).toEqual([]);
-  const round = instantiateGltf(
-    await gltfLoader.load(new Response(data), "round.glb"),
+  const wasmBinary = await readFile(
+    new URL(
+      "../../packages/assets/tests/fixtures/squoosh-png-3.1.1.wasm",
+      import.meta.url,
+    ),
   );
+  const loader = createGltfLoader({
+    decodeTexture: await createBoundedPngDecoder({ wasmBinary }),
+  });
+  const round = instantiateGltf(
+    await loader.load(new Response(data), "round.glb"),
+  );
+  const restoredLabel = round.nodes.find(
+    (n) => n.name === "joint-label",
+  ) as Mesh<StandardMaterial>;
+  expect(restoredLabel.material.map?.data).toEqual(pixels);
+  expect(round.animations[0].name).toBe(source.animations[0].name);
   const restoredLens = round.nodes.find(
     (node): node is PerspectiveCamera => node instanceof PerspectiveCamera,
   );
