@@ -67,7 +67,7 @@
  * any `extensionsRequired` entry other than `KHR_draco_mesh_compression`
  * (with `dracoDecoder`), `KHR_texture_basisu` (with `basisTranscoder`),
  * `KHR_texture_transform` (a shared selected coordinate set per primitive), `KHR_materials_ior`,
- * `KHR_materials_emissive_strength`, and `KHR_lights_punctual`,
+ * `KHR_materials_emissive_strength`, `KHR_materials_unlit`, and `KHR_lights_punctual`,
  * more than four morph targets (`primitive.targets.length`
  * or `meshes.weights`/`nodes.weights` outside 1..4, a target `TANGENT`
  * stream), texture slots using a UV set other than zero,
@@ -162,6 +162,7 @@ import {
 
 const UV_TRANSFORM_EXTENSION = "KHR_texture_transform";
 const LIGHTS_EXTENSION = "KHR_lights_punctual";
+const UNLIT_EXTENSION = "KHR_materials_unlit";
 const SPECULAR_EXTENSION = "KHR_materials_specular";
 const CLEARCOAT_EXTENSION = "KHR_materials_clearcoat";
 const IOR_EXTENSION = "KHR_materials_ior";
@@ -355,6 +356,8 @@ export interface GltfMaterialRecord {
   readonly occlusionStrength: number;
   /** Minimum surviving alpha for a MASK material; absent for OPAQUE and BLEND. */
   readonly alphaCutoff?: number;
+  /** Surface uses only base RGBA and coverage (KHR_materials_unlit). */
+  readonly unlit?: boolean;
   /** Whether `alphaMode` was `"BLEND"`. */
   readonly transparent: boolean;
   /**
@@ -1091,25 +1094,31 @@ function resolveUri(baseUrl: string, uri: string): string {
   if (isAbsoluteUri(uri)) {
     return uri;
   }
-  const slash = baseUrl.lastIndexOf("/");
-  const base = slash === -1 ? "" : baseUrl.slice(0, slash + 1);
+  const documentPath = baseUrl.split(/[?#]/, 1)[0];
+  if (uri.startsWith("#")) return baseUrl.split("#", 1)[0] + uri;
+  if (uri.startsWith("?")) return documentPath + uri;
+  // Keep the authority outside path normalization, including a host with no path.
+  const authority =
+    /^(?:[a-z][a-z0-9+.-]*:)?\/\/[^/]*/i.exec(documentPath)?.[0] ?? "";
+  const path = documentPath.slice(authority.length);
+  const directory = path.slice(0, path.lastIndexOf("/") + 1);
+  const suffixStart = uri.search(/[?#]/);
+  const suffix = suffixStart < 0 ? "" : uri.slice(suffixStart);
+  const relative = suffixStart < 0 ? uri : uri.slice(0, suffixStart);
+  const rooted = !!authority || path.startsWith("/");
   const segments: string[] = [];
-  for (const segment of (base + uri).split("/")) {
-    if (segment === "" && segments.length === 0) {
-      segments.push("");
-    } else if (segment === ".") {
-      // The current directory: contributes nothing.
-    } else if (segment === "..") {
-      if (segments.length > 0 && segments[segments.length - 1] !== "..") {
+  for (const segment of (directory + relative).split("/")) {
+    if (!segment || segment === ".") continue;
+    if (segment === "..") {
+      if (segments.length && segments[segments.length - 1] !== "..")
         segments.pop();
-      } else {
-        segments.push("..");
-      }
-    } else if (segment !== "") {
-      segments.push(segment);
-    }
+      else if (!rooted) segments.push("..");
+    } else segments.push(segment);
   }
-  return segments.join("/");
+  const resolved = segments.join("/");
+  const trailing =
+    resolved && /(?:\/|(?:^|\/)\.\.?)$/.test(relative) ? "/" : "";
+  return authority + (rooted ? "/" : "") + resolved + trailing + suffix;
 }
 
 /** A parsed GLB container: the JSON chunk's bytes and the optional BIN chunk. */
@@ -2052,6 +2061,7 @@ async function parseGltf(
         !(
           entry === UV_TRANSFORM_EXTENSION ||
           entry === LIGHTS_EXTENSION ||
+          entry === UNLIT_EXTENSION ||
           entry === SPECULAR_EXTENSION ||
           entry === CLEARCOAT_EXTENSION ||
           entry === IOR_EXTENSION ||
@@ -2091,6 +2101,7 @@ async function parseGltf(
     const ignoredExtensions = asArray(used, url, "extensionsUsed").filter(
       (name) =>
         name !== LIGHTS_EXTENSION &&
+        name !== UNLIT_EXTENSION &&
         name !== SPECULAR_EXTENSION &&
         name !== CLEARCOAT_EXTENSION &&
         name !== IOR_EXTENSION &&
@@ -2502,6 +2513,7 @@ async function parseGltf(
       url,
       where,
     );
+    let unlit = false;
     let ior: number | undefined;
     let specularIntensity: number | undefined,
       specularColor: readonly [number, number, number] | undefined;
@@ -2515,6 +2527,14 @@ async function parseGltf(
         url,
         where + ".extensions",
       );
+      if (extensions[UNLIT_EXTENSION] !== undefined) {
+        asObject(
+          extensions[UNLIT_EXTENSION],
+          url,
+          where + ".extensions." + UNLIT_EXTENSION,
+        );
+        unlit = true;
+      }
       if (extensions[SPECULAR_EXTENSION] !== undefined) {
         const at = where + ".extensions." + SPECULAR_EXTENSION;
         const spec = asObject(extensions[SPECULAR_EXTENSION], url, at);
@@ -2694,6 +2714,7 @@ async function parseGltf(
       occlusionTexture,
       normalScale,
       occlusionStrength,
+      ...(unlit ? { unlit } : {}),
       transparent: alphaMode === "BLEND",
       ...(alphaMode === "MASK" ? { alphaCutoff } : {}),
       doubleSided: record["doubleSided"] === true,

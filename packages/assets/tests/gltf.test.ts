@@ -101,6 +101,44 @@ async function expectRefusal(
 const TRI_POSITIONS = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]);
 const TRI_INDICES = new Uint16Array([0, 1, 2]);
 
+describe("relative glTF dependencies from network and virtual asset URLs", () => {
+  it.each([
+    [
+      "https://cdn.example:9443/a/b/model.gltf?t=/x#one",
+      "../mesh.bin?v=/a/../b",
+      "https://cdn.example:9443/a/mesh.bin?v=/a/../b",
+    ],
+    ["//cdn.example/a.gltf", "./images/t.bin", "//cdn.example/images/t.bin"],
+    ["https://example.test", "../../t.bin", "https://example.test/t.bin"],
+    ["/a/model.gltf", "../../t.bin", "/t.bin"],
+    ["a/model.gltf", "../../t.bin", "../t.bin"],
+    ["model.gltf", "file.bin", "file.bin"],
+    [
+      "https://example.test/a/model.gltf?v=/bc",
+      "?v=2",
+      "https://example.test/a/model.gltf?v=2",
+    ],
+    [
+      "https://example.test/a/model.gltf?v=1#old",
+      "#new",
+      "https://example.test/a/model.gltf?v=1#new",
+    ],
+    ["/a/b/model.gltf", "../c/", "/a/c/"],
+  ])("loads %s + %s using %s", async (base, uri, expected) => {
+    const fetch = vi.fn(() =>
+      Promise.resolve(bytesResponse(new Uint8Array([1]))),
+    );
+    await createGltfLoader({ fetch }).load(
+      jsonResponse({
+        asset: { version: "2.0" },
+        buffers: [{ uri, byteLength: 1 }],
+      }),
+      base,
+    );
+    expect(fetch).toHaveBeenCalledWith(expected, undefined);
+  });
+});
+
 /** A minimal valid one-triangle document over an embedded buffer. */
 function triangleDocument(): Record<string, unknown> {
   const { bytes, offsets } = pack(TRI_POSITIONS, TRI_INDICES);
@@ -593,10 +631,12 @@ describe("document shell", () => {
   it("records extensionsUsed as ignored", async () => {
     const asset = await load(
       corrupt(triangleDocument(), (c) => {
-        c["extensionsUsed"] = ["KHR_materials_unlit"];
+        c["extensionsUsed"] = ["EXT_unrecognized_for_test"];
       }),
     );
-    expect(asset.ignored).toEqual(["extensionsUsed (KHR_materials_unlit)"]);
+    expect(asset.ignored).toEqual([
+      "extensionsUsed (EXT_unrecognized_for_test)",
+    ]);
   });
 
   it("carries document extras through, detached (§78 user metadata)", async () => {
@@ -4091,4 +4131,24 @@ describe("KHR_lights_punctual validation", () => {
       /light/,
     );
   });
+});
+
+it("accepts required KHR_materials_unlit and rejects malformed extension payloads", async () => {
+  const extension = "KHR_materials_unlit";
+  const header = {
+    asset: { version: "2.0" },
+    extensionsUsed: [extension],
+    extensionsRequired: [extension],
+  };
+  const asset = await load({
+    ...header,
+    materials: [{ extensions: { [extension]: {} } }, {}],
+  });
+  expect(asset.materials[0].unlit).toBe(true);
+  expect(asset.materials[1].unlit).toBeUndefined();
+  await expectRefusal(
+    load({ ...header, materials: [{ extensions: { [extension]: false } }] }),
+    /KHR_materials_unlit/,
+  );
+  asset.dispose();
 });
