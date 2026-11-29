@@ -20,6 +20,8 @@ Implements the MVP tier of §76–78 in [`docs/SPECIFICATION.md`](../../docs/SPE
 - **`ImageAsset` / `TextureAsset`** — disposal wrappers (§83) around a decoded image and around decoded RGBA8 texels. `TextureAsset` is shaped as `@fourjs/render`'s `TextureSource` **structurally** (no dependency edge; `tests/integration/texture-manifest.test.ts` keeps the two spellings honest), carries §60a/§77 `colorSpace`/`filter`/`wrap`, and flips the codec's top-first rows so row 0 is `v = 0` (§7a).
 - **§96 decompression limits** — `createTextureLoader` bounds decoded output (`maximumDecodedBytes`, default 64 MiB = 4096²) _and_ expansion ratio (`maximumExpansionRatio`, default 1000×), post-decode by default and pre-decode when an optional `probe` reads the header.
 
+Use `createXyzLoader()` to read ASCII XYZ or XYZRGB point clouds with the asset manager. Pass the result to `new BufferGeometry(cloud)` and use a vertex-color unlit material for colored clouds. The loader converts 0–255 sRGB into linear RGBA, and fills missing colors with white in mixed files.
+
 ## Staged / not yet implemented
 
 - The rest of the texture system (§77): cube/array/3D targets, mipmaps, anisotropy, compressed containers, render targets, video textures — all renderer-side (`R-30b`). What ships here is the loader tier that feeds it.
@@ -53,6 +55,8 @@ runs an application-pinned raw-ABI Basis transcoder and returns a texture source
 in `bc7-rgba-unorm`, `etc2-rgba8unorm` or `astc-4x4-unorm` (per the caller's
 `supportedFormats`) with a mip chain in `levels`, or `rgba8unorm` data as the
 fallback. ABI and limits: `docs/guides/security-and-untrusted-content.md`.
+
+glTF materials with `alphaMode: "MASK"` use the authored `alphaCutoff`, defaulting to 0.5.
 
 ## Draco mesh compression (glTF `KHR_draco_mesh_compression`)
 

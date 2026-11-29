@@ -43,6 +43,7 @@ import {
   RenderTarget,
   buildInterpolatedRenderList,
   buildRenderList,
+  getCubeBackground,
   buildViewRenderList,
   MAX_SHADOWED_PUNCTUAL_LIGHTS,
   MAX_SHADOW_CASCADES,
@@ -82,6 +83,7 @@ import {
 // (see `WebglRenderer.batching` and `gl-batch.ts`'s header). The context this
 // backend narrows to (`ParticleGlContext`) already satisfies the batcher's own
 // `BatchGlContext` structurally, so no second narrowing is needed either.
+import { GlCubeBackground } from "./gl-cube-background.js";
 import type { InstanceGlContext, RenderBatching } from "./gl-batch.js";
 import {
   EFFECT_TEXTURE_UNIT,
@@ -1537,6 +1539,10 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
    */
   #effectProgram: EffectPipeline | null = null;
 
+  /** Lazily linked once per context. A failed link leaves ordinary scene draws available. */
+  #cubeProgram: GlCubeBackground | null = null;
+  #cubeProgramFailed = false;
+
   /** The once-per-context latch for a refused effect compile. */
   #effectProgramFailed = false;
 
@@ -1791,6 +1797,8 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     this.#particlePrograms = null;
     this.#particleProgramsFailed = false;
     this.#effectProgram = null;
+    this.#cubeProgram = null;
+    this.#cubeProgramFailed = false;
     this.#effectProgramFailed = false;
     this.#shadowProgram = null;
     this.#shadowProgramFailed = false;
@@ -2287,6 +2295,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
       // left it; every draw below moves it only where its material asks.
       resetGlState(state);
 
+      const background = getCubeBackground(root);
       for (const view of views) {
         // §60's per-view stamp (RFC 0001): one increment per view, so each
         // node program uploads its view state once per view however many
@@ -2346,6 +2355,34 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
         viewProjection
           .copy(camera.projectionMatrix)
           .multiply(camera.viewMatrix);
+
+        if (background !== undefined && !this.#cubeProgramFailed) {
+          try {
+            this.#cubeProgram ??= new GlCubeBackground(gl);
+          } catch (error) {
+            this.#cubeProgramFailed = true;
+            if (DEV) devWarnOnce("cube-background-link", String(error));
+          }
+          if (this.#cubeProgram !== null) {
+            gl.activeTexture(GL.TEXTURE0);
+            mapUnitActive = true;
+            const cube = textures.acquireResource(background);
+            if (cube !== null) {
+              applyDepthColorState(gl, state, false, false, true);
+              applyStencilState(gl, state, undefined);
+              applyBlendState(gl, state, false, "normal");
+              this.#cubeProgram.draw(
+                cube.texture,
+                camera.inverseProjectionMatrix,
+                camera.transform.worldMatrix,
+              );
+              if (statistics !== null)
+                countDraw(statistics, GL.TRIANGLES, 3, 1);
+              program.use();
+              activeKind = "unlit";
+            }
+          }
+        }
 
         // A uniform belongs to the program it was uploaded into, so the unlit
         // pipeline has to be current before its view-projection is written — and
@@ -3397,6 +3434,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
             standardProgram.setBaseColor(
               item.material.baseColor,
               opacityOf(item.material),
+              item.material.alphaCutoff,
             );
             standardProgram.setSurface(
               item.material.metalness,
@@ -3827,6 +3865,10 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     const host: PickingRendererHost = {
       context: () => this.#gl,
       geometries: () => this.#geometries,
+      cutoutTexture: (map) =>
+        this.#textures !== null && this.#renderTargets !== null
+          ? resolveTexture(this.#textures, this.#renderTargets, null, map)
+          : null,
       particleBatches: () => this.#particlePrograms?.batches ?? null,
       renderTargets: () => this.#renderTargets,
       surfaceWidth: () => this.#bufferWidth,
@@ -4033,6 +4075,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
       this.#standardProgram?.dispose();
       this.#particlePrograms?.dispose();
       this.#effectProgram?.dispose();
+      this.#cubeProgram?.dispose();
       this.#shadowProgram?.dispose();
       this.#skinnedPrograms?.dispose();
       this.#skinnedTexturePrograms?.dispose();
@@ -4058,6 +4101,8 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     this.#litProgram = null;
     this.#standardProgram = null;
     this.#effectProgram = null;
+    this.#cubeProgram = null;
+    this.#cubeProgramFailed = false;
     this.#shadowProgram = null;
     this.#skinnedPrograms = null;
     this.#skinnedTexturePrograms = null;
@@ -4795,6 +4840,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
   ): RenderTargetRecord | null {
     // W6.3: the atlas — one tile for the classic single map, so `1 × 1`
     // tiles of `mapSize` is the pre-W6.3 target exactly.
+    let sampledMask = false;
     const atlasWidth = sceneLights.shadowAtlasWidth;
     const atlasHeight = sceneLights.shadowAtlasHeight;
     let target = this.#shadowTarget;
@@ -4935,6 +4981,26 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
           shadowProgram.use();
           activeKind = "shadow";
         }
+        const material = item.kind === "standard" ? item.material : null;
+        const cutoff = material?.alphaCutoff ?? null;
+        const factor =
+          material === null ? 1 : material.baseColor[3] * opacityOf(material);
+        const map =
+          cutoff !== null && material?.map != null && this.#textures !== null
+            ? resolveTexture(
+                this.#textures,
+                renderTargets,
+                target,
+                material.map,
+              )
+            : null;
+        if (map === null && cutoff !== null && factor < cutoff) continue;
+        if (map !== null) {
+          gl.activeTexture(GL.TEXTURE0);
+          gl.bindTexture(GL.TEXTURE_2D, map);
+          sampledMask = true;
+        }
+        shadowProgram.cutout?.set(factor, map === null ? null : cutoff);
         shadowProgram.setModel(item.worldMatrix);
         gl.bindVertexArray(geometry.vertexArray);
         if (geometry.indexType === null) {
@@ -4951,6 +5017,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
         }
       }
     }
+    if (sampledMask) gl.bindTexture(GL.TEXTURE_2D, null);
     return record;
   }
 

@@ -68,8 +68,7 @@
  * `KHR_materials_ior`, `KHR_materials_emissive_strength`, and `KHR_lights_punctual`,
  * more than four morph targets (`primitive.targets.length`
  * or `meshes.weights`/`nodes.weights` outside 1..4, a target `TANGENT`
- * stream), `MASK` alpha (no cutoff in the material tier), strip/fan
- * primitive modes, `TEXCOORD_1`-indexed texture slots,
+ * stream), strip/fan primitive modes, `TEXCOORD_1`-indexed texture slots,
  * accessors without a buffer view (except sparse and Draco-backed ones), and non-base64
  * `data:` URIs.
  *
@@ -305,6 +304,8 @@ export interface GltfMaterialRecord {
   /** Linear ambient occlusion map index. */
   readonly occlusionTexture: number | null;
   readonly occlusionStrength: number;
+  /** Minimum surviving alpha for a MASK material; absent for OPAQUE and BLEND. */
+  readonly alphaCutoff?: number;
   /** Whether `alphaMode` was `"BLEND"`. */
   readonly transparent: boolean;
   /**
@@ -2386,15 +2387,22 @@ async function parseGltf(
       }
     }
     const alphaMode = record["alphaMode"] ?? "OPAQUE";
-    if (alphaMode !== "OPAQUE" && alphaMode !== "BLEND") {
+    if (
+      alphaMode !== "OPAQUE" &&
+      alphaMode !== "BLEND" &&
+      alphaMode !== "MASK"
+    ) {
       const label = typeof alphaMode === "string" ? alphaMode : "(non-string)";
       refuse(
         url,
         `${where}.alphaMode`,
-        `alphaMode ${label} is refused by name — the material tier has OPAQUE and BLEND (MASK needs an alpha cutoff it does not carry).`,
+        `alphaMode ${label} is refused by name — expected OPAQUE, MASK, or BLEND.`,
         { found: alphaMode },
       );
     }
+    const alphaCutoff = optionalNumber(record, "alphaCutoff", 0.5, url, where);
+    if (alphaCutoff < 0)
+      refuse(url, `${where}.alphaCutoff`, "must be non-negative.");
     // A KHR_texture_basisu-only texture with no transcoder has no usable
     // image: drop the slot and record it, as the fallback-less spec demands.
     const usable = (slot: string, index: number | null): number | null => {
@@ -2438,6 +2446,7 @@ async function parseGltf(
       normalScale,
       occlusionStrength,
       transparent: alphaMode === "BLEND",
+      ...(alphaMode === "MASK" ? { alphaCutoff } : {}),
       doubleSided: record["doubleSided"] === true,
       ignoredTextures,
     };

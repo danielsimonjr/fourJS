@@ -20,7 +20,12 @@
 
 import type { PickingService } from "@fourjs/render";
 
-import type { GpuDevice } from "./webgpu-device.js";
+import type { WgpuCacheableTexture } from "./wgpu-texture.js";
+import type {
+  GpuBindGroup,
+  GpuBindGroupLayout,
+  GpuDevice,
+} from "./webgpu-device.js";
 import type { WgpuGeometryCache } from "./wgpu-geometry.js";
 import type { WgpuParticleCache } from "./wgpu-particles.js";
 import type { WgpuRenderTargetCache } from "./wgpu-render-target.js";
@@ -41,6 +46,9 @@ import type { WgpuRenderTargetCache } from "./wgpu-render-target.js";
  * deliberate: the id pass draws the same geometries the frame drew.
  */
 export interface PickingRendererHost {
+  /** Shared texture layout and lookup for masked mesh silhouettes. */
+  cutoutLayout?(): GpuBindGroupLayout | null;
+  cutoutTexture?(map: WgpuCacheableTexture): GpuBindGroup | null;
   /** The renderer's device, or `null` before `initialize` / after `dispose`. */
   device(): GpuDevice | null;
   /** The renderer's geometry cache, or `null` when the device is down. */
