@@ -44,3 +44,5 @@ const candidate = {
 };
 const hits = pick(camera, ndcX, ndcY, [candidate]);
 ```
+
+An oriented mesh bound can refine picking without a triangle index. Set `candidate.orientedBounds` to a local-space `OBB` and use its `getBoundingBox(out)` result for `boundsMin` and `boundsMax`. Node transforms apply to both bounds.
