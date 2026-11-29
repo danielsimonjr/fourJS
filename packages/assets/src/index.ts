@@ -222,6 +222,8 @@ export {
   type AmfObject,
   type AmfVolume,
 } from "./amf.js";
+export { createVoxLoader } from "./vox.js";
+export type { VoxAsset, VoxModel, VoxNode, VoxLoaderOptions } from "./vox.js";
 export { createObjLoader } from "./obj.js";
 export type {
   ObjAsset,
@@ -275,3 +277,15 @@ export {
   type BvhChannel,
   type BvhJoint,
 } from "./bvh.js";
+
+export {
+  createTdsLoader,
+  type TdsAsset,
+  type TdsMesh,
+  type TdsMap,
+  type TdsMaterial,
+} from "./tds.js";
+
+export { createGcodeLoader, type GcodeAsset } from "./gcode.js";
+
+export { createMd2Loader, type Md2Asset } from "./md2.js";

@@ -88,3 +88,13 @@ The default face size follows the source width between 16 and 128 texels, and ea
 ### 3D LUT color grading
 
 Pass a table from `createCubeLutLoader`, `create3dlLutLoader`, or `createImageLutLoader` to `new ColorLutEffect(table, intensity)` and use the result as a render graph pass’s `effect`. Register the native node-material pipeline for your backend. The grade interpolates the table in three dimensions after mapping linear source RGB to the table’s input domain. It clamps input coordinates to the domain, preserves source alpha, and blends by `effect.intensity` from zero to one. Numeric tables retain HDR and signed output within binary16 precision. Dispose the effect when its atlas is no longer needed.
+
+### Depth of field
+
+Render one camera view into a `RenderTarget` constructed with `depthTexture: true`, then add `createDepthOfFieldPass({ source, camera, target, focusDistance, aperture, maxRadius })` after the scene pass. Register the node-material pipeline for the active GPU backend. The output preserves the center pixel’s alpha. A zero aperture or radius copies the source.
+
+`focusDistance` is a positive distance along the camera’s forward axis (negative camera-space Z), in the same world units as the projection’s near and far planes. It is measured to a plane parallel to the image plane. The shader reconstructs reciprocal distance from the projection matrix and the nearest-sampled normalized depth, with zero at the near clip plane and one at the far clip plane. Perspective, infinite-far perspective and orthographic cameras use the same expression. The pass reads the camera projection and source size each draw.
+
+`aperture` is a pixel-radius control at infinity. An eight-tap gather uses the radius `min(maxRadius, aperture * abs(1 - focusDistance / distance))`, measured in source texels. It uses the depth written by the scene, so transparent surfaces with depth writes disabled follow the depth behind them. A single scene-color buffer provides the samples at silhouette edges.
+
+`createAmbientOcclusionPass({ source, camera, target, radius, intensity })` darkens visible creases using four pairs of screen-space depth samples. Render the camera view into a target with `depthTexture: true` and register the renderer's node-material pipeline. The pass converts normalized attachment depth to clip-space Z in [−1, 1] and reconstructs view positions with the camera's inverse projection. Radius is measured in scene units and intensity scales the darkening. Both default to one. Paired directions cancel on planar surfaces. Clear pixels and source alpha pass through. Geometry hidden from the camera cannot contribute occlusion.

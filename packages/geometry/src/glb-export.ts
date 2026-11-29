@@ -70,6 +70,7 @@ export interface GlbSurface {
   readonly iridescenceThicknessRange?: readonly [number, number];
   readonly sheenColor?: readonly [number, number, number];
   readonly sheenRoughness?: number;
+  readonly dispersion?: number;
   readonly thickness?: number;
   readonly attenuationColor?: readonly [number, number, number];
   readonly attenuationDistance?: number;
@@ -560,6 +561,10 @@ export function exportMeshHierarchyGlb(
       throw new RangeError("Material factors exceed glTF limits.");
     const strength = Math.max(1, ...s.emissive);
     const extensions: Record<string, Record<string, unknown>> = {};
+    const dispersion = s.dispersion ?? 0;
+    if (!Number.isFinite(dispersion) || dispersion < 0)
+      throw new RangeError("Dispersion must be finite and nonnegative.");
+    if (dispersion) extensions["KHR_materials_dispersion"] = { dispersion };
     const thicknessFactor = s.thickness ?? 0;
     const attenuationDistance = s.attenuationDistance ?? Infinity;
     const attenuationColor = s.attenuationColor ?? [1, 1, 1];

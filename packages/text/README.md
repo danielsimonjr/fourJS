@@ -68,3 +68,5 @@ in the original source, including the offset of preceding explicit lines.
 The fixtures and wasm hash pin deterministic tests. `benchmarks/text-shaping-init.mjs`
 records startup and warm shaping cost with host metadata. Initial instances share one
 runtime and may benefit from its compilation cache; these are observations, not gates.
+
+Load typeface.json through the native JSON asset loader and pass its decoded value to `new TypefaceFont(data)`. `font.paths(text, { size })` returns editable native glyph paths. `font.geometry(text, { size, depth, tolerance })` returns a single mesh with optional extrusion, including the interior openings of letters. Size and baseline advances use scene units. The layout supports newlines, fallback glyphs, and horizontal or vertical typeface drawing order.

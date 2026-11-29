@@ -8,6 +8,14 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-11-29 — screen-space ambient occlusion
+
+- Darken visible depth creases on WebGL and WebGPU with camera-space radius and adjustable intensity.
+
+### 2026-11-29 — depth of field
+
+- Focus a scene at a camera-space distance on WebGL and WebGPU, with adjustable aperture and blur radius.
+
 ### 2026-11-29 — 3D LUT grading
 
 - WebGL and WebGPU color-grade render targets with loaded numeric or image LUTs, preserving alpha, color domains and HDR output.
@@ -157,6 +165,7 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ### Added
 
+- Added wavelength-dependent dielectric refraction and glTF `KHR_materials_dispersion` round trips.
 - **WebGL shader-family seams (2026-11-04, W11.5)**: the shadow atlas and the 2–4 morph target
   programs are opt-in registrations (`registerGlShadowAtlas()`, `registerGlMorphTargets()`), like
   skinning and batching already were; an unregistered family degrades to the single-map shadow or

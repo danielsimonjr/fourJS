@@ -2578,6 +2578,8 @@ export class WebgpuRenderer implements Renderer {
               if (uvRows) this.#uniformStaging.set(uvRows, start);
               const color = item.material.specularColor;
               const factors = start + 136;
+              this.#uniformStaging[factors + 24] =
+                item.material.dispersion ?? 0;
               this.#uniformStaging[factors + 7] = opticalField ? 1 : 0;
               for (let i = 0; i < 3; i++)
                 this.#uniformStaging[factors + 12 + i] =

@@ -162,3 +162,9 @@ export {
 
 export { optimizeClip } from "./optimize-clip.js";
 export { makeAdditiveClip } from "./additive-clip.js";
+
+export {
+  createMorphSequenceClip,
+  createNamedMorphClips,
+  type MorphSequenceOptions,
+} from "./morph-sequence.js";

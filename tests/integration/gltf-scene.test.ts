@@ -596,6 +596,7 @@ it("round-trips embedded PNG rows, RGBA channels, sampler reuse and transformed 
     normalScale: 0.75,
     occlusionStrength: 0.25,
     thickness: 0.85,
+    dispersion: 0.82,
     attenuationDistance: 2.5,
     attenuationColor: [0, 0.45, 0.9],
     thicknessMap: packed,
@@ -723,6 +724,8 @@ it("round-trips embedded PNG rows, RGBA channels, sampler reuse and transformed 
     expect(tex).toBe(a.material.normalMap);
   expect(document.extensionsUsed).toContain("KHR_materials_transmission");
   expect(document.extensionsUsed).toContain("KHR_materials_volume");
+  expect(document.extensionsUsed).toContain("KHR_materials_dispersion");
+  expect(a.material.dispersion).toBe(0.82);
   expect(a.material.thickness).toBe(0.85);
   expect(a.material.attenuationDistance).toBe(2.5);
   expect(a.material.attenuationColor).toEqual([0, 0.45, 0.9]);

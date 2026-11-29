@@ -205,7 +205,22 @@ it("shares binary positions across materials and validates glTF factor bounds", 
         [0],
       ),
     ).toThrow(/iridescence/);
-  const glass = { ...surface, transmission: 1 };
+  const disperse = (dispersion: number) =>
+    exportMeshHierarchyGlb(
+      [{ geometry, surface: { ...surface, dispersion } }],
+      [0],
+    );
+  expect(json(disperse(1.25))).toMatchObject({
+    materials: [
+      { extensions: { KHR_materials_dispersion: { dispersion: 1.25 } } },
+    ],
+  });
+  expect(json(disperse(0))).not.toHaveProperty(
+    "materials.0.extensions.KHR_materials_dispersion",
+  );
+  for (const invalid of [NaN, -1])
+    expect(() => disperse(invalid)).toThrow(/Dispersion/);
+  const glass = { ...surface, dispersion: 1.25, transmission: 1 };
   for (const volume of [
     { thickness: 1 },
     { attenuationDistance: 2 },
@@ -221,6 +236,7 @@ it("shares binary positions across materials and validates glTF factor bounds", 
       materials: [
         {
           extensions: {
+            KHR_materials_dispersion: { dispersion: 1.25 },
             KHR_materials_transmission: { transmissionFactor: 1 },
             KHR_materials_volume: {
               thicknessFactor: volume.thickness ?? 0,
