@@ -19,23 +19,11 @@
  *   spelling here is kept as a getter — the amendment §54 records (spec
  *   revision 1.8; RFC 0003 §1c).
  *
- * ## Which §54 rows this class carries, and which stay staged (RFC 0003 §7)
- *
- * **Ships:** the class itself; skeletal deformation (through the skinned
- * render-item kinds and `@fourjs/render-webgl`'s registered skinning pipeline);
- * the morph-target plumbing (component, §17 binding form, weights on the
- * render item) **and the GPU morph path** for up to four targets
- * (`positions1`/`normals1` at attribute locations 6/7, targets 2–4 via
- * `extraMorphTargets` at 10/11, 12/13, 14/15; `morphTargetWeights[0..3]`
- * blend as Σ wᵢ(pᵢ − p) on WebGL and WebGPU). **Staged, deliberately:**
- * morph-weight animation clips from glTF; multiple material groups (R-12's follow-up — `material` stays
- * single here as on `Renderable`); hardware instancing (needs an
- * instance-transform attribute; the blocker for §86's 100 000-instance row);
- * indirect rendering (WebGPU); static-versus-dynamic GPU buffer usage (every
- * geometry uploads `STATIC_DRAW` today); level of detail, impostors,
- * billboards, and the merging tools (ordinary packets). CPU skinning is
- * available explicitly through `CpuSkinning` in `@fourjs/geometry`; bone
- * textures and dual-quaternion skinning remain deferred.
+ * Weighted StandardMaterial meshes use a CPU-deformed geometry on both GPU
+ * backends. The pose includes up to four position, normal and tangent morphs
+ * before skinning. Unlit and lit surfaces use the selected uniform-palette,
+ * bone-texture or CPU path. glTF weight tracks drive the same MorphWeights
+ * component as native animation clips.
  *
  * ## Two known inaccuracies, entered deliberately (RFC 0003 §6)
  *
@@ -138,14 +126,10 @@ const pendingSkeletons = new WeakMap<Mesh<Material>, PendingSkeleton>();
  * scene.add(mesh, hip);          // bones are ordinary scene nodes (§42, §79)
  * ```
  *
- * A mesh draws **skinned** exactly when it has a skeleton *and* its geometry
- * carries both `joints` and `weights` (§53) *and* its material's family has a
- * skinned pipeline — `"unlit"` and `"lit"` at this tier (a development build
- * warns about each mismatch; see `render-list.ts`). The render list makes that
- * decision per frame and updates the skeleton's palette in the same pass the
- * way it repacks a particle system, so the uploaded matrices can never be a
- * step older than the item pointing at them. A mesh with no skeleton is an
- * ordinary `Renderable` with §54's name.
+ * Meshes with joint indices, weights and a skeleton deform each frame.
+ * StandardMaterial uses the native CPU pose. Lit and unlit materials can use
+ * uniform or texture GPU palettes, or opt into CPU deformation for bounds
+ * and picking. Meshes without joint influences retain their authored geometry.
  */
 export class Mesh<M extends Material = SurfaceMaterial> extends Renderable<M> {
   #skeleton: Skeleton | null = null;
@@ -156,6 +140,7 @@ export class Mesh<M extends Material = SurfaceMaterial> extends Renderable<M> {
   #cpuSkinning: CpuSkinning | null = null;
 
   /**
+   * The effective skinning mode of the current geometry and material.
    * CPU mode supplies deformed geometry to rendering, bounds and picking.
    * It supports palettes larger than the GPU uniform tier. Set this before
    * assigning a large skeleton. CPU results belong to the same-runtime tier.
@@ -167,6 +152,25 @@ export class Mesh<M extends Material = SurfaceMaterial> extends Renderable<M> {
    * rig over 48 joints with a development warning).
    */
   get skinningMode(): "gpu" | "cpu" | "texture" {
+    // A StandardMaterial draw consumes a final geometry pose on both backends.
+    if (
+      this.material.kind === "standard" &&
+      super.geometry.joints &&
+      super.geometry.weights
+    )
+      return "cpu";
+    // A material may change after a large rig was assigned in CPU mode.
+    const count = this.#skeleton?.jointCount ?? 0;
+    if (
+      (this.#skinningMode === "gpu" && count > MAX_SKINNING_JOINTS) ||
+      (this.#skinningMode === "texture" && count > MAX_TEXTURE_SKINNING_JOINTS)
+    )
+      return "cpu";
+    return this.#skinningMode;
+  }
+
+  /** Requested mode retained for serialization and subsequent material changes. */
+  get preferredSkinningMode(): "gpu" | "cpu" | "texture" {
     return this.#skinningMode;
   }
 
@@ -224,7 +228,12 @@ export class Mesh<M extends Material = SurfaceMaterial> extends Renderable<M> {
       if (weights)
         return (this.#cpuMorphing ??= new CpuMorphing(source)).update(weights);
     }
-    if (this.#skinningMode !== "cpu" || skeleton === null) {
+    if (
+      this.skinningMode !== "cpu" ||
+      skeleton === null ||
+      !source.joints ||
+      !source.weights
+    ) {
       return source;
     }
     const deformation = (this.#cpuSkinning ??= new CpuSkinning(source));
@@ -284,7 +293,7 @@ export class Mesh<M extends Material = SurfaceMaterial> extends Renderable<M> {
 
   set skeleton(value: Skeleton | null) {
     if (
-      this.#skinningMode === "gpu" &&
+      this.skinningMode === "gpu" &&
       value !== null &&
       value.bones.length > MAX_SKINNING_JOINTS
     ) {
@@ -298,7 +307,7 @@ export class Mesh<M extends Material = SurfaceMaterial> extends Renderable<M> {
       );
     }
     if (
-      this.#skinningMode === "texture" &&
+      this.skinningMode === "texture" &&
       value !== null &&
       value.bones.length > MAX_TEXTURE_SKINNING_JOINTS
     ) {

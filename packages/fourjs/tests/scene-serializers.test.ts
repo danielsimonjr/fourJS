@@ -16,6 +16,7 @@ import { planeGeometry, type BufferGeometry } from "@fourjs/geometry";
 import {
   LitMaterial,
   SpriteMaterial,
+  StandardMaterial,
   UnlitMaterial,
   type Material,
 } from "@fourjs/materials";
@@ -2207,6 +2208,28 @@ describe("registerSceneNodeTypes — Mesh, Bone, and MorphWeights (RFC 0003)", (
     expect(restored.skinningMode).toBe("cpu");
     expect(restored.bindGeometry).toBe(skinnedPlane);
     expect(serializeScene(reloaded, io.components, io.write)).toEqual(document);
+  });
+
+  it("preserves the requested GPU mode while a physical material uses CPU deformation", () => {
+    const standard = new StandardMaterial();
+    const io = registerSceneNodeTypes({
+      geometries,
+      materials: resourceCatalog<Material>([
+        ["standard", standard],
+        ["skin", skin],
+      ]),
+    });
+    const scene = buildSkinnedScene();
+    const mesh = scene.children[0] as Mesh;
+    mesh.skinningMode = "texture";
+    mesh.material = standard;
+    const document = serializeScene(scene, io.components, io.write);
+    const restored = instantiateScene(document, io.components, io.read)
+      .children[0] as Mesh;
+    expect(restored.skinningMode).toBe("cpu");
+    expect(restored.preferredSkinningMode).toBe("texture");
+    restored.material = skin;
+    expect(restored.skinningMode).toBe("texture");
   });
 
   it('round-trips the bone-texture mode ("texture") and ignores an unknown mode', () => {
