@@ -205,6 +205,21 @@ it("shares binary positions across materials and validates glTF factor bounds", 
         [0],
       ),
     ).toThrow(/iridescence/);
+  const disperse = (dispersion: number) =>
+    exportMeshHierarchyGlb(
+      [{ geometry, surface: { ...surface, dispersion } }],
+      [0],
+    );
+  expect(json(disperse(1.25))).toMatchObject({
+    materials: [
+      { extensions: { KHR_materials_dispersion: { dispersion: 1.25 } } },
+    ],
+  });
+  expect(json(disperse(0))).not.toHaveProperty(
+    "materials.0.extensions.KHR_materials_dispersion",
+  );
+  for (const invalid of [NaN, -1])
+    expect(() => disperse(invalid)).toThrow(/Dispersion/);
   const mask = { ...surface, transparent: false, alphaCutoff: 0.75 };
   expect(
     json(exportMeshHierarchyGlb([{ geometry, surface: mask }], [0])),
