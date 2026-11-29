@@ -1,3 +1,4 @@
+import { FOG_BINDING_BYTES } from "../src/wgpu-fog.js";
 /**
  * Unit tests for the WebGPU backend, driven by the recording device double.
  *
@@ -64,7 +65,6 @@ import {
   PARTICLE_INSTANCE_BUFFER_LAYOUT,
   PARTICLE_MODEL_OFFSET,
   PARTICLE_PROJECTION_OFFSET,
-  PARTICLE_UNIFORM_BYTES,
   PARTICLE_VIEW_OFFSET,
   POSITION_BUFFER_LAYOUT,
   SHADOW_ATLAS_OFFSET,
@@ -3853,7 +3853,7 @@ describe("WebgpuRenderer particles (§36, §112, WP-R1.8)", () => {
     expect(groups).toHaveLength(1);
     expect(
       (groups[0]?.entries[0] as { resource: { size?: number } }).resource.size,
-    ).toBe(PARTICLE_UNIFORM_BYTES);
+    ).toBe(FOG_BINDING_BYTES);
   });
 
   it("packs projection, view and model separately into the particle block", () => {
