@@ -240,3 +240,470 @@ it("preserves the original failure when session shutdown also fails", async () =
   expect(h.session.callbacks.size).toBe(0);
   expect(h.session.listeners.size).toBe(0);
 });
+
+it("queries WebXR environmental and transient surfaces in the presentation reference space", async () => {
+  const h = await harness(),
+    viewer = {},
+    offsetRay = {},
+    first = { cancel: vi.fn() },
+    second = { cancel: vi.fn() };
+  const source = {
+    targetRaySpace: {},
+    handedness: "none",
+    targetRayMode: "screen",
+    profiles: ["touch"],
+  };
+  const session = Object.assign(h.session, {
+    requestHitTestSource: vi.fn(() => Promise.resolve(first)),
+    requestHitTestSourceForTransientInput: vi.fn(() => Promise.resolve(second)),
+  });
+  const p = await startWebXRPresentation({
+    ...h,
+    session,
+    referenceSpace: h.session.space,
+    createLayer: () => h.layer,
+  });
+  h.session.requestReferenceSpace.mockResolvedValue(viewer);
+  const permanent = await p.requestHitTest({
+      offsetRay,
+      entityTypes: ["plane"],
+    }),
+    transient = await p.requestHitTest({
+      profile: "generic-touchscreen",
+      entityTypes: ["point", "mesh"],
+    });
+  expect(session.requestReferenceSpace).toHaveBeenCalledWith("viewer");
+  expect(session.requestHitTestSource).toHaveBeenCalledWith({
+    space: viewer,
+    offsetRay,
+    entityTypes: ["plane"],
+  });
+  expect(session.requestHitTestSourceForTransientInput).toHaveBeenCalledWith({
+    profile: "generic-touchscreen",
+    entityTypes: ["point", "mesh"],
+  });
+  let available = true,
+    x = 2;
+  const matrix = new Matrix4().makeRotationY(Math.PI / 2);
+  const hit = {
+    getPose: (space: object) => {
+      expect(space).toBe(h.session.space);
+      matrix.elements[12] = x;
+      return { transform: { matrix: new Float32Array(matrix.elements) } };
+    },
+  };
+  const frame: WebXRFrame = {
+    getViewerPose: () => ({ views: [h.left] }),
+    getHitTestResults: (handle) => {
+      expect(handle).toBe(first);
+      return available ? [{ getPose: () => null }, hit] : [];
+    },
+    getHitTestResultsForTransientInput: (handle) => {
+      expect(handle).toBe(second);
+      return available ? [{ inputSource: source, results: [hit, hit] }] : [];
+    },
+  };
+  const tick = () => {
+    const [id, fn] = [...session.callbacks][0];
+    session.callbacks.delete(id);
+    fn(12, frame);
+  };
+  tick();
+  expect(permanent.results).toHaveLength(1);
+  const record = permanent.results[0];
+  expect(record.inputSource).toBeNull();
+  expect(record.matrix.elements[12]).toBe(2);
+  expect(record.matrix.elements[8]).toBeCloseTo(1);
+  expect(transient.results.map((r) => r.inputSource)).toEqual([source, source]);
+  const retained = record.matrix.clone();
+  available = false;
+  tick();
+  expect(permanent.results).toHaveLength(0);
+  expect(transient.results).toHaveLength(0);
+  available = true;
+  x = 4;
+  tick();
+  expect(permanent.results[0]).toBe(record);
+  expect(record.matrix.elements[12]).toBe(4);
+  expect(retained.elements[12]).toBe(2);
+  permanent.cancel();
+  permanent.cancel();
+  tick();
+  expect(permanent.active).toBe(false);
+  expect(permanent.results).toHaveLength(0);
+  expect(first.cancel).toHaveBeenCalledOnce();
+  await h.session.end();
+  expect(transient.active).toBe(false);
+  expect(second.cancel).toHaveBeenCalledOnce();
+  await expect(p.requestHitTest()).rejects.toThrow("ended");
+  h.renderer.dispose();
+});
+
+it("cancels a native hit source delivered after presentation shutdown and reports unsupported sessions", async () => {
+  const h = await harness();
+  const session = h.session as WebXRSession;
+  const p = await startWebXRPresentation({
+    ...h,
+    session,
+    createLayer: () => h.layer,
+  });
+  await expect(p.requestHitTest()).rejects.toThrow(
+    "does not provide hit testing",
+  );
+  await expect(p.requestHitTest({ profile: "touch" })).rejects.toThrow(
+    "transient",
+  );
+  const handle = { cancel: vi.fn() };
+  let resolve!: (value: typeof handle) => void;
+  session.requestHitTestSource = (options) => {
+    expect(options.space).toBe(h.session.space);
+    return new Promise((r) => {
+      resolve = r;
+    });
+  };
+  const request = p.requestHitTest({ space: h.session.space });
+  await p.end();
+  resolve(handle);
+  await expect(request).rejects.toThrow("ended");
+  expect(handle.cancel).toHaveBeenCalledOnce();
+});
+
+it("retries a failed viewer-space acquisition and propagates native hit-test feature refusal", async () => {
+  const h = await harness();
+  const session = Object.assign(h.session, {
+    requestHitTestSource: vi.fn(() => Promise.resolve({ cancel: vi.fn() })),
+  });
+  const p = await startWebXRPresentation({
+    ...h,
+    session,
+    referenceSpace: h.session.space,
+    createLayer: () => h.layer,
+  });
+  session.requestReferenceSpace.mockRejectedValueOnce(
+    new Error("viewer unavailable"),
+  );
+  await expect(p.requestHitTest()).rejects.toThrow("viewer unavailable");
+  session.requestHitTestSource.mockRejectedValueOnce(
+    new Error("hit-test not granted"),
+  );
+  await expect(p.requestHitTest()).rejects.toThrow("not granted");
+  const req = await p.requestHitTest();
+  expect(session.requestReferenceSpace).toHaveBeenCalledTimes(2);
+  expect(req.active).toBe(true);
+  await p.end();
+});
+
+it("releases remaining hit sources and ends the XR session if a native cancel throws", async () => {
+  const h = await harness();
+  const failed = {
+      cancel: () => {
+        throw new Error("already gone");
+      },
+    },
+    healthy = { cancel: vi.fn() };
+  const session = Object.assign(h.session, {
+    requestHitTestSource: vi
+      .fn()
+      .mockResolvedValueOnce(failed)
+      .mockResolvedValueOnce(healthy),
+  });
+  const p = await startWebXRPresentation({
+    ...h,
+    session,
+    createLayer: () => h.layer,
+  });
+  const first = await p.requestHitTest({ space: session.space }),
+    second = await p.requestHitTest({ space: session.space });
+  await expect(p.end()).rejects.toThrow("cancel all");
+  expect(first.active).toBe(false);
+  expect(second.active).toBe(false);
+  expect(healthy.cancel).toHaveBeenCalledOnce();
+  expect(session.end).toHaveBeenCalledOnce();
+});
+
+it("tracks XR inputs independently and picks from the action frame, including after losing and regaining tracking", async () => {
+  const h = await harness();
+  const source = {
+    handedness: "right",
+    targetRayMode: "tracked-pointer",
+    profiles: ["test-pad"],
+    targetRaySpace: {},
+    gripSpace: {},
+  };
+  const gaze = {
+    handedness: "none",
+    targetRayMode: "gaze",
+    profiles: [],
+    targetRaySpace: {},
+  };
+  const events = new EventTarget();
+  const session = Object.assign(h.session, {
+    inputSources: [source],
+    addEventListener: events.addEventListener.bind(events),
+    removeEventListener: events.removeEventListener.bind(events),
+  });
+  const names: string[] = [];
+  const hits: number[] = [];
+  const bounds = h.mesh.geometry.computeBounds();
+  const candidates = [
+    { node: h.mesh, boundsMin: bounds.min, boundsMax: bounds.max },
+  ];
+  const p = await startWebXRPresentation({
+    ...h,
+    session,
+    createLayer: () => h.layer,
+    onInput: (e) => {
+      names.push(e.type);
+      if (e.type === "connected")
+        h.scene.add(e.controller.grip, e.controller.targetRay);
+      if (e.type === "select")
+        hits.push(e.controller.pick(candidates)[0]?.distance ?? -1);
+    },
+  });
+  const pad = p.controllers.get(source)!;
+  expect(pad.source.profiles).toEqual(["test-pad"]);
+  expect(pad.targetRay.visible).toBe(false);
+  let z = 5;
+  let tracking = true;
+  const frame: WebXRFrame = {
+    getViewerPose: () => null,
+    getPose: (space, referenceSpace) => {
+      expect(referenceSpace).toBe(h.session.space);
+      if (!tracking) return null;
+      return {
+        transform: {
+          position: { x: space === source.gripSpace ? 1 : 0, y: 0, z },
+          orientation: { x: 0, y: 0, z: 0, w: 1 },
+        },
+      };
+    },
+  };
+  const tick = () => {
+    const [id, fn] = [...session.callbacks][0];
+    session.callbacks.delete(id);
+    fn(10, frame);
+  };
+  const send = (name: string, fields: object) =>
+    events.dispatchEvent(Object.assign(new Event(name), fields));
+  tick();
+  expect(pad.targetRay.visible).toBe(true);
+  expect(pad.grip.transform.position.x).toBe(1);
+  expect(pad.pick(candidates)[0].distance).toBeCloseTo(5 - bounds.max.z);
+  tracking = false;
+  tick();
+  expect(pad.targetRay.visible).toBe(false);
+  expect(pad.grip.visible).toBe(false);
+  expect(pad.pick(candidates)).toEqual([]);
+  tracking = true;
+  z = 2;
+  send("inputsourceschange", { removed: [], added: [gaze, source] });
+  expect(p.controllers.get(source)).toBe(pad);
+  const gazeController = p.controllers.get(gaze)!;
+  tick();
+  expect(gazeController.grip.visible).toBe(false);
+  z = 3;
+  for (const type of [
+    "selectstart",
+    "select",
+    "selectend",
+    "squeezestart",
+    "squeeze",
+    "squeezeend",
+  ])
+    send(type, { frame, inputSource: source });
+  expect(hits).toEqual([3 - bounds.max.z]);
+  send("inputsourceschange", { removed: [gaze], added: [] });
+  expect(gazeController.targetRay.parent).toBe(null);
+  expect(gazeController.targetRay.visible).toBe(false);
+  send("select", { frame, inputSource: gaze });
+  events.dispatchEvent(new Event("end"));
+  expect(p.active).toBe(false);
+  expect(p.controllers.size).toBe(0);
+  expect(pad.grip.parent).toBe(null);
+  send("inputsourceschange", { added: [gaze], removed: [] });
+  expect(names).toEqual([
+    "connected",
+    "connected",
+    "selectstart",
+    "select",
+    "selectend",
+    "squeezestart",
+    "squeeze",
+    "squeezeend",
+    "disconnected",
+    "disconnected",
+  ]);
+  h.renderer.dispose();
+  h.mesh.geometry.dispose();
+  h.mesh.material.dispose();
+});
+
+it("releases every controller and ends the runtime even when a disconnect callback throws", async () => {
+  const h = await harness(),
+    events = new EventTarget();
+  const inputSources = [{}, {}].map((targetRaySpace) => ({
+    targetRaySpace,
+    handedness: "none",
+    targetRayMode: "screen",
+    profiles: [],
+  }));
+  const session = Object.assign(h.session, {
+    inputSources,
+    addEventListener: events.addEventListener.bind(events),
+    removeEventListener: events.removeEventListener.bind(events),
+  });
+  const p = await startWebXRPresentation({
+    ...h,
+    session,
+    createLayer: () => h.layer,
+    onInput: (event) => {
+      if (event.type === "connected") h.scene.add(event.controller.targetRay);
+      if (event.type === "disconnected")
+        throw new Error("disconnect handler failed");
+    },
+  });
+  const controllers = Array.from(p.controllers.values());
+  await expect(p.end()).rejects.toThrow("disconnect handler failed");
+  expect(session.end).toHaveBeenCalledOnce();
+  expect(controllers.every((c) => !c.targetRay.parent)).toBe(true);
+  expect(p.controllers.size).toBe(0);
+});
+
+it("updates all 25 hand joints and radii, applies pinch hysteresis, and invalidates lost poses", async () => {
+  const h = await harness(),
+    events = new EventTarget();
+  const names = [
+    "wrist",
+    "thumb-metacarpal",
+    "thumb-phalanx-proximal",
+    "thumb-phalanx-distal",
+    "thumb-tip",
+  ];
+  for (const finger of [
+    "index-finger",
+    "middle-finger",
+    "ring-finger",
+    "pinky-finger",
+  ])
+    for (const suffix of [
+      "metacarpal",
+      "phalanx-proximal",
+      "phalanx-intermediate",
+      "phalanx-distal",
+      "tip",
+    ])
+      names.push(finger + "-" + suffix);
+  const hand = new Map(names.map((name) => [name, { name }]));
+  const source = {
+    hand,
+    targetRaySpace: {},
+    handedness: "left",
+    targetRayMode: "tracked-pointer",
+    profiles: ["generic-hand"],
+  };
+  const session = Object.assign(h.session, {
+    inputSources: [source],
+    addEventListener: events.addEventListener.bind(events),
+    removeEventListener: events.removeEventListener.bind(events),
+  });
+  const transitions: string[] = [];
+  const p = await startWebXRPresentation({
+    ...h,
+    session,
+    createLayer: () => h.layer,
+    onInput: (e) => {
+      if (e.type === "connected") h.scene.add(e.controller.hand!);
+      if (e.type === "pinchstart" || e.type === "pinchend")
+        transitions.push(e.type + (e.frame ? "@frame" : "@disconnect"));
+    },
+  });
+  const controller = p.controllers.get(source)!;
+  const native = controller.hand!,
+    wrist = native.joints.get("wrist")!,
+    index = native.joints.get("index-finger-tip")!;
+  expect(native.joints.size).toBe(25);
+  expect(native.visible).toBe(false);
+  expect(wrist.radius).toBe(null);
+  let distance = 0.03,
+    visible = true,
+    indexTracked = true;
+  const frame: WebXRFrame = {
+    getViewerPose: () => null,
+    getJointPose: (space, referenceSpace) => {
+      expect(referenceSpace).toBe(h.session.space);
+      const key = (space as { name: string }).name;
+      if (!visible || (!indexTracked && key === "index-finger-tip"))
+        return null;
+      return {
+        radius: key === "wrist" ? 0.012 : 0.007,
+        transform: {
+          position: {
+            x: key === "index-finger-tip" ? distance : 0,
+            y: 1.2,
+            z: -0.4,
+          },
+          orientation: { x: 0, y: 1, z: 0, w: 0 },
+        },
+      };
+    },
+  };
+  const tick = () => {
+    const [id, fn] = [...session.callbacks][0];
+    session.callbacks.delete(id);
+    fn(100, frame);
+  };
+  tick();
+  expect(native.visible).toBe(true);
+  expect(wrist.radius).toBe(0.012);
+  expect(wrist.transform.position.toArray()).toEqual([0, 1.2, -0.4]);
+  expect(wrist.transform.rotation.toArray()).toEqual([0, 1, 0, 0]);
+  expect(index.radius).toBe(0.007);
+  distance = 0.015;
+  tick();
+  expect(native.pinching).toBe(true);
+  distance = 0.025;
+  tick();
+  expect(native.pinching).toBe(true);
+  distance = 0.026;
+  tick();
+  expect(native.pinching).toBe(false);
+  distance = 0.01;
+  tick();
+  indexTracked = false;
+  tick();
+  expect(native.pinching).toBe(false);
+  expect(index.visible).toBe(false);
+  expect(index.radius).toBeNull();
+  expect(wrist.visible).toBe(true);
+  visible = false;
+  tick();
+  expect(native.visible).toBe(false);
+  expect(wrist.radius).toBeNull();
+  visible = true;
+  indexTracked = true;
+  tick();
+  expect(native.joints.get("index-finger-tip")).toBe(index);
+  expect(native.pinching).toBe(true);
+  events.dispatchEvent(
+    Object.assign(new Event("inputsourceschange"), {
+      removed: [source],
+      added: [],
+    }),
+  );
+  expect(native.parent).toBeNull();
+  expect(native.visible).toBe(false);
+  expect(native.pinching).toBe(false);
+  expect(index.radius).toBeNull();
+  expect(transitions).toEqual([
+    "pinchstart@frame",
+    "pinchend@frame",
+    "pinchstart@frame",
+    "pinchend@frame",
+    "pinchstart@frame",
+    "pinchend@disconnect",
+  ]);
+  await p.end();
+  h.renderer.dispose();
+  h.mesh.geometry.dispose();
+  h.mesh.material.dispose();
+});

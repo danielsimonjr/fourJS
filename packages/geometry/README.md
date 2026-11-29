@@ -31,6 +31,8 @@ scene.add(decal);
 - **PLY export** — `exportPly(meshes, format)` writes indexed or unindexed triangles, or point clouds, with optional affine transforms, normals, UVs, and vertex colors. The default format is `"ascii"`. Choose `"binary_little_endian"` or `"binary_big_endian"` for binary output. RGB uses sRGB bytes and alpha uses linear bytes.
 - **2D primitive factories** — `boxGeometry`, `planeGeometry`, `circleGeometry2D`, `polygonGeometry2D`, each with an options type.
 - **3D primitive factories** — `sphereGeometry`, `cylinderGeometry`, `coneGeometry`, `capsuleGeometry`, `torusGeometry`, `latheGeometry`, `tubeGeometry`, `extrudeGeometry`, `heightFieldGeometry`. Pass `holes` to `extrudeGeometry` to cut openings through its end caps and build their interior walls.
+
+- **Camera frustum guides** — `new CameraFrustumGeometry(camera.inverseProjectionMatrix)` shows the local clip volume and up direction. Attach the line mesh to the camera and call `updateProjection` after changing its lens. Set `depthRange` for zero-to-one projections and `farDistance` for an infinite far plane.
 - **Wide 3D lines** — `wideLineGeometry(points, { clipFromLocal, viewportWidth, viewportHeight, width })` converts a polyline to native triangles at a constant pixel width. Supply the active projection × view × world matrix and rebuild when it changes. Supports independent segments, closed loops and bounded miter joins.
 - **`Path`** (§51) — the six segment kinds, a fluent builder, flatten / subdivide / simplify / reverse / transform, length and point/tangent/normal evaluation, closest-point queries, `fillRings` for the two fill rules, and flatten-then-clip Booleans (`booleanOp` / `union` / `intersect` / `subtract` / `xor`).
 - **Convex hulls** — `new ConvexHull(points)` snapshots a 3D point cloud, exposes its outward-facing triangles, and tests point containment. `convexGeometry(points)` or `convexGeometry(hull)` creates a flat-shaded triangle mesh. The input must span three dimensions. Hull construction and containment use double precision. Mesh attributes use 32-bit floats.
@@ -84,6 +86,11 @@ The GLB hierarchy exporter accepts named transform channels with STEP, LINEAR or
 It offsets indices, preserves unindexed output for all-unindexed inputs, and
 copies all base, skin and morph attributes. For skinned meshes, supply geometry
 whose joint indices refer to the same palette.
+
+`tessellateMesh(mesh, maxEdgeLength, maxIterations, maxTriangles)` bisects
+the longest edge of each oversized triangle per pass. The output has independent
+corners with interpolated UVs, colors, normals and absolute morph streams.
+Skinned midpoints retain the four strongest combined joint influences.
 
 GLB material export writes `KHR_materials_unlit` for native `UnlitMaterial` and for `StandardMaterial` with `unlit: true`. Unlit exports include the base color, its texture, and alpha settings.
 
