@@ -45,4 +45,8 @@ Pass `{ lights: true }` to export directional, point and spot lights through `KH
 
 GLB hierarchy export supports skinned mesh nodes. Each skin retains joint order, inverse bind matrices and the mesh's bind-pose joint and weight streams. Multiple mesh nodes may share one palette.
 
+Use `parametricGeometry((u, v, out) => out.set(u, v, u * v), slices, stacks)`
+to build a renderable UV patch. The builder generates positions, surface normals,
+texture coordinates and indexed triangles from the supplied function.
+
 The GLB hierarchy exporter accepts named transform channels with STEP, LINEAR or CUBICSPLINE interpolation. Each animation target uses local translation, rotation and scale. Time accessors store their first and last sample and are independent of vertex buffers.

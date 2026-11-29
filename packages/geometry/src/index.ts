@@ -143,6 +143,7 @@ export {
 } from "./guides.js";
 export { exportObj, type ObjMesh } from "./obj-export.js";
 export { exportPly, type PlyFormat, type PlyMesh } from "./ply-export.js";
+export { parametricGeometry } from "./parametric.js";
 export {
   ConvexHull,
   convexGeometry,
