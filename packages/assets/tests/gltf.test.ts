@@ -2482,7 +2482,7 @@ describe("animations", () => {
     expect([...animation.channels[0].values]).toEqual([0, 0, 0, 1, 2, 3]);
   });
 
-  it("refuses CUBICSPLINE by name", async () => {
+  it("refuses CUBICSPLINE without three output groups per key", async () => {
     await expectRefusal(
       load(
         corrupt(skinnedDocument(), (c) => {
@@ -2492,7 +2492,24 @@ describe("animations", () => {
           animations[0].samplers[0].interpolation = "CUBICSPLINE";
         }),
       ),
-      /CUBICSPLINE samplers are refused/,
+      /CUBICSPLINE requires an incoming tangent/,
+    );
+  });
+
+  it("requires at least two timestamps for a CUBICSPLINE sampler", async () => {
+    await expectRefusal(
+      load(
+        corrupt(skinnedDocument(), (document) => {
+          const animations = document["animations"] as {
+            samplers: { input: number; interpolation: string }[];
+          }[];
+          const sampler = animations[0].samplers[0];
+          sampler.interpolation = "CUBICSPLINE";
+          (document["accessors"] as { count: number }[])[sampler.input].count =
+            1;
+        }),
+      ),
+      /CUBICSPLINE requires at least two keyframes/,
     );
   });
 
@@ -3495,6 +3512,26 @@ describe("sparse accessor overlays", () => {
     expect(() => createGltfLoader({ maximumSparseBytes: 0 })).toThrow(
       "maximumSparseBytes",
     );
+  });
+
+  it("reads sparse cubic key values and leaves implicit tangents at zero", async () => {
+    const doc = skinnedDocument();
+    (doc["accessors"] as Record<string, unknown>[])[6]["count"] = 6;
+    patch(
+      doc,
+      6,
+      new Uint8Array([1, 4]),
+      new Float32Array([0, 0, 0, 1, 0, 0, 1, 0]),
+      true,
+    );
+    (
+      doc["animations"] as { samplers: Record<string, unknown>[] }[]
+    )[0].samplers[0]["interpolation"] = "CUBICSPLINE";
+    const channel = (await load(doc)).animations[0].channels[0];
+    expect(channel.interpolation).toBe("hermite");
+    expect([...channel.values]).toEqual([
+      0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0,
+    ]);
   });
 
   it("includes normalized RGB-to-RGBA expansion in the aggregate bound", async () => {
