@@ -65,6 +65,21 @@ export function registerCubeBackgroundTest(): void {
       black,
     ]);
   });
+  test("cube capture preserves all six face orientations and publishes live scene changes", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "cube-camera-page.ts", "[data-cube-capture='ready']");
+    const capture = await page.evaluate(
+      (b) => window.fourCubeCameraProbe!(b as "webgl" | "webgpu"),
+      info.project.name === "webgpu" ? "webgpu" : "webgl",
+    );
+    expect(capture).toEqual({
+      differences: 0,
+      foreground: [255, 0, 0, 255],
+      sampled: [255, 0, 0, 255],
+      restored: true,
+    });
+  });
   test("cube radiance lights diffuse and reflective standard materials independently of the background", async ({
     page,
   }, info) => {
