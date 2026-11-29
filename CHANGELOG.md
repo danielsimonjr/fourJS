@@ -31,6 +31,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 - Added vector component access, interpolation, clamping, rounding, spherical and cylindrical conversions, matrix transforms, and array and buffer attribute transfers.
 - Added Box2 bounds and Line3 segment queries to the public math package.
 
+### 2026-11-29 — unlit mesh alpha blending
+
+- WebGL 2 and WebGPU honor `Material.transparent` on unlit meshes. An opaque mesh can write half-alpha colour directly to a render target. Set `transparent: true` for ordinary alpha compositing.
+
 ### 2026-11-29 — vector arithmetic
 
 - Added Three.js scalar multiplication and division names to Vector2, Vector3 and Vector4. Vector2 and Vector3 also expose scaled addition and squared distance under their Three.js names.
@@ -44,6 +48,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 - Register alternative scene subtrees with `LOD.addLevel(node, distance)`. Each viewport
   renders and picks the level selected by the distance between its camera and the group.
   Nested levels follow ancestor transforms. Shared shadow maps use the closest level.
+
+### 2026-11-29 — cube-map material lighting
+
+- Light standard materials on WebGL and WebGPU with `setEnvironmentLight(scene, texture, intensity)`. Both backends sample diffuse radiance and roughness-dependent reflections independently of the scene background.
 
 ### 2026-11-29 — cube-map backgrounds
 

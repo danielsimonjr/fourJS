@@ -44,6 +44,7 @@ import {
   buildInterpolatedRenderList,
   buildRenderList,
   getCubeBackground,
+  getEnvironmentLight,
   buildViewRenderList,
   MAX_SHADOWED_PUNCTUAL_LIGHTS,
   MAX_SHADOW_CASCADES,
@@ -145,6 +146,7 @@ import {
   type ShadowCasterPipeline,
 } from "./gl-shadow-registry.js";
 import {
+  ENVIRONMENT_TEXTURE_UNIT,
   resolveStandardPipelineFactory,
   type StandardPipeline,
 } from "./gl-standard-registry.js";
@@ -591,8 +593,7 @@ function resetGlState(state: GlState): void {
  * `blend` is the material's `transparent` flag — except on the two pipelines
  * that blend by construction (sprites and §36 particles), where the caller
  * passes `true` because they did so before the flag existed and a scene that
- * never heard of it must not lose its compositing, and on unlit draws whose
- * authored `color[3]` is not 1 (WP-4.7).
+ * never heard of it must not lose its compositing.
  *
  * The blend *function* is only re-issued while blending is on: a mode change on
  * an opaque material would be a call with no observable effect, and `render`
@@ -902,13 +903,6 @@ function emissiveMapOf(material: {
   emissiveMap?: CacheableTexture | null;
 }): CacheableTexture | null {
   return material.emissiveMap ?? null;
-}
-
-function unlitColorBlends(material: object): boolean {
-  const color = (
-    material as { color?: readonly [number, number, number, number] }
-  ).color;
-  return color !== undefined && color[3] !== 1;
 }
 
 /**
@@ -1373,7 +1367,7 @@ function effectiveMorphCount(count: number): number {
  * driven by {@link WebglRenderer.renderEffect} and never by a render item):
  *
  * - **unlit** — flat colour, the §120 MVP pipeline, depth-tested, and opaque
- *   unless its material declares `transparent` or its colour alpha is not 1;
+ *   unless its material declares `transparent`;
  * - **lit** — Lambert diffuse under §68's directional light plus the scene
  *   ambient term, depth-tested and opaque-by-default like unlit. The
  *   frame's lights are collected once per `render` call (`collectSceneLights`,
@@ -2298,6 +2292,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
       resetGlState(state);
 
       const background = getCubeBackground(root);
+      const environment = getEnvironmentLight(root);
       for (const view of views) {
         // §60's per-view stamp (RFC 0001): one increment per view, so each
         // node program uploads its view state once per view however many
@@ -2492,7 +2487,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
                   gl,
                   state,
                   batch.material,
-                  batch.kind === "sprite" || unlitColorBlends(batch.material),
+                  batch.kind === "sprite",
                   // §67 (R-23): the run's shared clip — the batcher broke the
                   // run wherever the record changed, so one apply covers every
                   // merged draw. `?? null` for a hand-built batch predating
@@ -2615,7 +2610,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
                 gl,
                 state,
                 item.material,
-                unlitColorBlends(item.material),
+                false,
                 item.clip ?? null,
               );
               skinnedProgram.setModel(item.worldMatrix);
@@ -3033,7 +3028,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
                 gl,
                 state,
                 item.material,
-                unlitColorBlends(item.material),
+                false,
                 item.clip ?? null,
               );
               if (multi) {
@@ -3306,6 +3301,17 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               // upload holds for every standard draw into this view even when
               // other pipelines run in between.
               standardProgram.setViewProjection(viewProjection);
+              let environmentIntensity = 0;
+              if (environment !== undefined) {
+                gl.activeTexture(GL.TEXTURE0 + ENVIRONMENT_TEXTURE_UNIT);
+                mapUnitActive = false;
+                const cube = textures.acquireResource(environment.texture);
+                if (cube !== null) {
+                  gl.bindTexture(GL.TEXTURE_CUBE_MAP, cube.texture);
+                  environmentIntensity = environment.intensity;
+                }
+              }
+              standardProgram.setEnvironment(environmentIntensity);
               standardProgram.setAmbientLight(sceneLights.ambientColor);
               standardProgram.setHemisphereLight(sceneLights);
               standardProgram.setDirectionalLight(
@@ -3484,7 +3490,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               gl,
               state,
               item.material,
-              unlitColorBlends(item.material),
+              false,
               item.clip ?? null,
             );
             program.setModel(item.worldMatrix);

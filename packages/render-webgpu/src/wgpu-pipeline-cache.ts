@@ -362,6 +362,7 @@ export interface WgpuPipelineDescriptor {
   readonly emissiveMap?: boolean;
   /** Extended standard draw block with per-slot UV transforms. */
   readonly uvTransform?: boolean;
+  readonly environment?: boolean;
 }
 
 /**
@@ -439,6 +440,7 @@ export function pipelineKey(descriptor: WgpuPipelineDescriptor): string {
     key += "|oc:y";
   }
   if (descriptor.uvTransform) key += "|uv-transform";
+  if (descriptor.environment) key += "|env";
   if (descriptor.emissiveMap === true) {
     key += "|em:y";
   }
@@ -617,6 +619,9 @@ export class WgpuPipelineCache {
     shadowLightsLayout?: () => GpuBindGroupLayout,
     particleLayout?: () => GpuBindGroupLayout,
     surfaceLayout?: () => GpuBindGroupLayout,
+    private readonly environmentLayout?: (
+      shadow: boolean,
+    ) => GpuBindGroupLayout,
   ) {
     this.#device = device;
     this.#textureLayout = textureLayout;
@@ -815,7 +820,13 @@ export class WgpuPipelineCache {
     descriptor: WgpuPipelineDescriptor,
   ): GpuPipelineLayout | null {
     const shadow = descriptor.shadow === true;
-    const lights = shadow ? this.#shadowLightsLayout : this.#lightsLayout;
+    const env = descriptor.environment === true;
+    const provider = this.environmentLayout;
+    const lights = env
+      ? provider && (() => provider(shadow))
+      : shadow
+        ? this.#shadowLightsLayout
+        : this.#lightsLayout;
     if (lights === undefined) {
       return null;
     }
@@ -850,14 +861,14 @@ export class WgpuPipelineCache {
       bindGroupLayouts.push(texture());
     }
     const suffix = `${descriptor.map ? ":map" : ""}${metalRoughness ? ":mr" : ""}`;
-    if (shadow || descriptor.uvTransform) {
-      const key = `${shadow ? "shadow" : "plain"}${descriptor.uvTransform ? "|uv-transform" : ""}|${family}${descriptor.map ? "|map" : ""}${metalRoughness ? "|mr" : ""}`;
+    if (shadow || env || descriptor.uvTransform) {
+      const key = `${env ? "env|" : ""}${shadow ? "shadow" : "plain"}${descriptor.uvTransform ? "|uv-transform" : ""}|${family}${descriptor.map ? "|map" : ""}${metalRoughness ? "|mr" : ""}`;
       const existing = this.#shadowShadedLayouts.get(key);
       if (existing !== undefined) {
         return existing;
       }
       const created = this.#device.createPipelineLayout({
-        label: `fourJS:pipeline-layout:${family}${shadow ? ":shadow" : ""}${suffix}${descriptor.uvTransform ? ":uv-transform" : ""}`,
+        label: `fourJS:pipeline-layout:${family}${env ? ":environment" : ""}${shadow ? ":shadow" : ""}${suffix}${descriptor.uvTransform ? ":uv-transform" : ""}`,
         bindGroupLayouts,
       });
       this.#shadowShadedLayouts.set(key, created);
@@ -937,7 +948,7 @@ export class WgpuPipelineCache {
       return null;
     }
     const shadow = descriptor.shadow === true;
-    const key = `${shadow ? "sh" : "-"}|${descriptor.map ? "map" : "-"}${descriptor.uvTransform ? "|uv-transform" : ""}`;
+    const key = `${descriptor.environment ? "env|" : ""}${shadow ? "sh" : "-"}|${descriptor.map ? "map" : "-"}${descriptor.uvTransform ? "|uv-transform" : ""}`;
     const existing = this.#surfaceShadedLayouts.get(key);
     if (existing !== undefined) {
       return existing;
@@ -986,6 +997,7 @@ export class WgpuPipelineCache {
     morph: WgpuMorph | undefined,
     surface: SurfaceMaps,
     instanced: boolean,
+    environment: boolean,
   ): GpuShaderModule {
     const key =
       kind === "clear"
@@ -1001,7 +1013,7 @@ export class WgpuPipelineCache {
               : kind === "effect"
                 ? `effect|${effect ?? "copy"}`
                 : kind === "lit" || kind === "standard"
-                  ? `${kind}${normals ? "|n" : ""}${map ? "|map" : ""}${kind === "standard" && metalRoughness ? "|mr" : ""}${shadow ? "|sh" : ""}${morph !== undefined ? `|mo:${morph}` : ""}${kind === "standard" ? `${surface.normal ? "|nm" : ""}${surface.occlusion ? "|oc" : ""}${surface.emissive ? "|em" : ""}${surface.uvTransform ? "|uv-transform" : ""}` : ""}${instanced ? "|ins" : ""}`
+                  ? `${kind}${normals ? "|n" : ""}${map ? "|map" : ""}${kind === "standard" && metalRoughness ? "|mr" : ""}${shadow ? "|sh" : ""}${morph !== undefined ? `|mo:${morph}` : ""}${kind === "standard" ? `${surface.normal ? "|nm" : ""}${surface.occlusion ? "|oc" : ""}${surface.emissive ? "|em" : ""}${surface.uvTransform ? "|uv-transform" : ""}` : ""}${instanced ? "|ins" : ""}${environment ? "|env" : ""}`
                   : `unlit${vertexColors ? "|vc" : ""}${map ? "|map" : ""}${morph === undefined ? "" : `|mo:${morph}`}`;
     const existing = this.#modules.get(key);
     if (existing !== undefined) {
@@ -1033,6 +1045,7 @@ export class WgpuPipelineCache {
                           surface,
                           morph,
                           instanced,
+                          environment,
                         )
                       : unlitShaderSource(vertexColors, map, morph),
     });
@@ -1135,6 +1148,7 @@ export class WgpuPipelineCache {
         : NO_SURFACE_MAPS,
       (descriptor.kind === "lit" || descriptor.kind === "standard") &&
         descriptor.instanced === true,
+      descriptor.environment === true,
     );
     const blend = blendStateFor(descriptor.blend);
     return this.#device.createRenderPipeline({

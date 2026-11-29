@@ -98,6 +98,18 @@ export function registerGpuReadbackTest(): void {
     expect(resultBytes.snapshot).toEqual(expected);
     expect(resultBytes.sampled).toEqual(expected);
   });
+  test("unlit half alpha blends only on explicitly transparent meshes", async ({
+    page,
+  }, info) => {
+    const pixels = await page.evaluate(
+      (b) => window.fourUnlitBlendProbe!(b),
+      info.project.name === "webgpu" ? ("webgpu" as const) : ("webgl" as const),
+    );
+    expect(pixels.opaque).toEqual([255, 0, 0, 128]);
+    expect(pixels.restored).toEqual(pixels.opaque);
+    for (const [i, expected] of [128, 0, 128, 191].entries())
+      expect(Math.abs(pixels.blended[i] - expected)).toBeLessThanOrEqual(1);
+  });
   test("alpha cutouts preserve colour, depth, picking and shadow silhouettes", async ({
     page,
   }, info) => {

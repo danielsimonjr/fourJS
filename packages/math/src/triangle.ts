@@ -1,0 +1,149 @@
+import { noteConstruction } from "./alloc-counter.js";
+import { Plane } from "./plane.js";
+import { Vector3 } from "./vector3.js";
+
+const ab = new Vector3(),
+  ac = new Vector3(),
+  ap = new Vector3(),
+  weights = new Vector3(),
+  candidate = new Vector3(),
+  best = new Vector3();
+
+/** Triangle point queries in 3D; methods write into caller-owned vectors. */
+export class Triangle {
+  constructor(
+    public a = new Vector3(),
+    public b = new Vector3(),
+    public c = new Vector3(),
+  ) {
+    noteConstruction();
+  }
+  /** Sets all three vertices. */
+  set(a: Vector3, b: Vector3, c: Vector3): this {
+    const bx = b.x,
+      by = b.y,
+      bz = b.z,
+      cx = c.x,
+      cy = c.y,
+      cz = c.z;
+    this.a.copy(a);
+    this.b.set(bx, by, bz);
+    this.c.set(cx, cy, cz);
+    return this;
+  }
+  /** Copies the vertices from another triangle. */
+  copy(other: Triangle): this {
+    return this.set(other.a, other.b, other.c);
+  }
+  /** Creates an independent copy. */
+  clone(): Triangle {
+    return new Triangle(this.a.clone(), this.b.clone(), this.c.clone());
+  }
+  /** Uses the vertex order to orient the normal; collinear vertices yield zero. */
+  getNormal(target: Vector3): Vector3 {
+    ab.subVectors(this.b, this.a);
+    ac.subVectors(this.c, this.a);
+    return target.crossVectors(ab, ac).normalize();
+  }
+  /** Computes the unsigned triangle area. */
+  getArea(): number {
+    return (
+      ab
+        .subVectors(this.b, this.a)
+        .cross(ac.subVectors(this.c, this.a))
+        .length() / 2
+    );
+  }
+  /** Returns the centroid of the three vertices. */
+  getMidpoint(target: Vector3): Vector3 {
+    return target.set(
+      (this.a.x + this.b.x + this.c.x) / 3,
+      (this.a.y + this.b.y + this.c.y) / 3,
+      (this.a.z + this.b.z + this.c.z) / 3,
+    );
+  }
+  /** Writes the oriented plane through the triangle. */
+  getPlane(target: Plane): Plane {
+    return target.setFromCoplanarPoints(this.a, this.b, this.c);
+  }
+  /** Computes barycentric coordinates of the projected point in (a,b,c) order. */
+  getBarycoord(p: Vector3, target: Vector3): Vector3 | null {
+    ab.subVectors(this.b, this.a);
+    ac.subVectors(this.c, this.a);
+    ap.subVectors(p, this.a);
+    const d00 = ab.dot(ab),
+      d01 = ab.dot(ac),
+      d11 = ac.dot(ac);
+    const denom = d00 * d11 - d01 * d01;
+    if (denom <= 0) {
+      target.set(0, 0, 0);
+      return null;
+    }
+    const d20 = ap.dot(ab),
+      d21 = ap.dot(ac);
+    const v = (d11 * d20 - d01 * d21) / denom,
+      w = (d00 * d21 - d01 * d20) / denom;
+    return target.set(1 - v - w, v, w);
+  }
+  /** Tests the orthogonal projection of a point, including edges. */
+  containsPoint(p: Vector3): boolean {
+    return (
+      this.getBarycoord(p, weights) !== null &&
+      weights.x >= 0 &&
+      weights.y >= 0 &&
+      weights.z >= 0
+    );
+  }
+  /** Whether a ray travelling along the direction approaches the oriented front face. */
+  isFrontFacing(direction: Vector3): boolean {
+    return this.getNormal(ap).dot(direction) < 0;
+  }
+  /** Interpolates three vector attributes using the point's barycentric coordinates. */
+  getInterpolation(
+    p: Vector3,
+    a: Vector3,
+    b: Vector3,
+    c: Vector3,
+    target: Vector3,
+  ): Vector3 | null {
+    if (!this.getBarycoord(p, weights)) return null;
+    return target.set(
+      a.x * weights.x + b.x * weights.y + c.x * weights.z,
+      a.y * weights.x + b.y * weights.y + c.y * weights.z,
+      a.z * weights.x + b.z * weights.y + c.z * weights.z,
+    );
+  }
+  /** Closest point on the filled triangle, including collapsed triangles and edges. */
+  closestPointToPoint(p: Vector3, target: Vector3): Vector3 {
+    if (this.containsPoint(p)) {
+      return target.set(
+        this.a.x * weights.x + this.b.x * weights.y + this.c.x * weights.z,
+        this.a.y * weights.x + this.b.y * weights.y + this.c.y * weights.z,
+        this.a.z * weights.x + this.b.z * weights.y + this.c.z * weights.z,
+      );
+    }
+    let distance = Infinity;
+    for (let i = 0; i < 3; i++) {
+      const start = i === 0 ? this.a : i === 1 ? this.b : this.c;
+      const end = i === 0 ? this.b : i === 1 ? this.c : this.a;
+      ab.subVectors(end, start);
+      const squared = ab.lengthSq();
+      const t = squared
+        ? Math.max(0, Math.min(1, ap.subVectors(p, start).dot(ab) / squared))
+        : 0;
+      candidate.copy(start).addScaled(ab, t);
+      const next = candidate.distanceToSquared(p);
+      if (next < distance) {
+        distance = next;
+        best.copy(candidate);
+      }
+    }
+    return target.copy(best);
+  }
+  /** Tests equality with the same vertex ordering. */
+  equals(other: Triangle): boolean {
+    return (
+      this.a.equals(other.a) && this.b.equals(other.b) && this.c.equals(other.c)
+    );
+  }
+}

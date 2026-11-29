@@ -88,7 +88,10 @@ animation channels parse (SCALAR output, N values per key)
 and bind at `morphWeights.<node>.<k>`. `CUBICSPLINE` transform and morph channels
 use explicit per-key incoming and outgoing derivatives; rotations normalize after
 interpolation. Still refused: `TANGENT`
-morph streams, more than four targets, sparse accessors.
+morph streams and more than four targets. Sparse accessors overlay ordered index
+and value records on zero-filled or strided dense bases. The per-document
+`maximumSparseBytes` limit defaults to 64 MiB and bounds expanded typed arrays
+across all sparse reads, including repeated references and RGB-to-RGBA conversion.
 
 ## Bounded WebP and AVIF decoding (§96)
 
@@ -104,3 +107,5 @@ The codec lineage is libwebp / libavif (the codecs behind `@jsquash/webp` and
 codec to the glue-free raw ABI (no imports; exports `memory`, `malloc(len)`,
 `free(ptr,len)`, `decode(ptr,len,infoPtr) -> outPtr`, writing u32 LE width and
 height at `infoPtr` and RGBA8 at `outPtr`). Tests use a hand-assembled stand-in.
+
+The glTF loader converts uncompressed line loops, line strips, triangle strips and triangle fans into native indexed line or triangle lists. The expanded indices share a document-wide byte bound equal to `maximumBytes`. Vertex, skin and morph streams retain their original indexing.

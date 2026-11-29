@@ -573,10 +573,9 @@ function advanceVaneColor(): void {
 //   frame. A material whose *pipeline* had to change with the colour would need
 //   the version, and this one does not (finding, WP-4.7).
 // - **numeric** — two scalars of the vane's scale, the plain `number` kind.
-//   Alpha would have been the more obvious non-transform number, but this tier
-//   enables `GL_BLEND` for sprites only, so an unlit material's alpha never
-//   reaches a blend equation and animating it would be invisible (finding,
-//   WP-4.7).
+//   Alpha would have been the more obvious non-transform number, but the vane is
+//   opaque. Its material would need `transparent: true` to composite an
+//   animated alpha over the scene.
 //
 // Both children are handed over *unplayed* — `tween(...)` builds without
 // playing, and the timeline owns playback, so the §16 property claims are taken

@@ -11,7 +11,7 @@ Implements the MVP tier of §61–66 in [`docs/SPECIFICATION.md`](../../docs/SPE
 - **Per-view lists and §87 culling (§64 stages 2–3)** — `buildViewRenderList` derives one viewport's draws from the frame's list by §46's layer mask and an optional `Frustum`, and `computeWorldBoundingSphere` is the world bound it tests. The frame traverses once; a view is a query over what it produced, so §69's shadow map stays frame state no viewport filters.
 - **§66's sort keys as verbs** — `groupRenderListByPipeline` (key 3, for §65 batching) and `sortRenderListByDepth` (key 4, opaque near-to-far and blended far-to-near, on a view's own list). Neither is a default: under §61's `LEQUAL` both permute co-planar opaque draws, which is what a 2D scene is made of.
 - **`Renderable`** — the geometry + material scene attachment.
-- **`Sprite` and `Texture`** — the §55/§77 MVP tier (`TextureSource` accepts what `@fourjs/text`'s glyph atlas emits). `Sprite.frame` is the atlas cell; `groupSpritesByTexture` reports consecutive same-texture runs. Non-2D `TextureSource.dimension` values are refused with `NOT_IMPLEMENTED` (R-30c).
+- **`Sprite` and `Texture`** — the §55/§77 MVP tier (`TextureSource` accepts what `@fourjs/text`'s glyph atlas emits). `Sprite.frame` is the atlas cell; `groupSpritesByTexture` reports consecutive same-texture runs. `TextureSource.dimension` supports 2D, cube, array and 3D resources.
 - **Particle contract** — `ParticleDrawable` (duck-typed toward `@fourjs/particles`; the dependency matrix forbids the direct edge), `particleQuadGeometry`, and the stride-8 instance layout constants (`PARTICLE_INSTANCE_FLOATS` and offsets).
 - **`Shape2D` and §50's twelve shape nodes** — `Circle`, `Ellipse`, `Rectangle` (rounded or not), `RegularPolygon`, `Polygon`, `Star`, `Sector`, `Ring`, `PathShape`, and the three stroke-only primitives `Line`, `Polyline`, `Arc`. Every one derives and owns its geometry from a §51 `Path`.
 - **§58 paints, fills and strokes** — `Paint`/`SolidPaint` at the solid tier, `ShapeFill`, and `StrokeStyle` over §52's `expandStroke`. Solid colours travel as per-vertex colour through the existing unlit pipeline, so a stroked, painted shape is still one draw with no new render-item kind. The **paint-object tier** (2026-08-29, behind `registerShapePaints()`) adds `LinearGradientPaint`, `RadialGradientPaint`, and `PatternPaint` (image _and_ render-target textures): a shape constructed without a `material` derives a §60 `NodeMaterial` that evaluates its paints exactly per fragment, drawn through RFC 0001's `"node"` pipeline — still one geometry, one draw. Conic gradients are refused naming §60's missing angle operator; the anti-alias fringe remains staged (it needs a coverage attribute no §57 pipeline reads).
@@ -44,3 +44,9 @@ _Amended 2026-08-09 (`R-8`, `R-9`, `R-6`): this list said "the render graph, cul
 Unit tests are colocated in `tests/` per §92.
 
 Workspace name `@fourjs/render`; publishes as `@danielsimonjr/fourjs-render`.
+
+## Cube-map lighting
+
+Call `setEnvironmentLight(scene, cubeTexture, intensity)` to light standard materials from a six-face cube map on WebGL and WebGPU. Intensity defaults to 1 and scales linear radiance. Sharp metals reflect the cube along the view-dependent reflection direction. Rough surfaces integrate a wider GGX reflection lobe, and dielectrics also receive cosine-weighted diffuse illumination. Both lobes use 32 deterministic directions per shaded pixel. Direct lights, material maps, ambient occlusion and emissive color still participate in shading.
+
+Use `setCubeBackground(scene, cubeTexture)` separately to show a sky. Either assignment can use its own texture and can be cleared with `null`. The caller owns both textures.

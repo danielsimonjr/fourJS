@@ -2646,10 +2646,9 @@ leak + `pointercancel`), `A-15` (unregistered components no longer dropped on sa
       package gate stays ≥95%. Weakest real file is `physics-rapier/src/init.ts`
       at 86.95%. Branches stay package-only (`alloc-counter.ts` is 75% on the
       wrap).
-- [x] Unlit materials render with GL_BLEND off (WP-4.7 finding) — DONE
-      2026-09-06: unlit enables `SRC_ALPHA` / `ONE_MINUS_SRC_ALPHA` when
-      `color[3] !== 1` or `transparent === true`; opaque unlit stays
-      `GL_BLEND` off. §60a color management remains a separate follow-up.
+- [x] Unlit alpha blending — verified on WebGL 2 and WebGPU on 2026-11-29.
+      Opaque unlit meshes write their authored alpha. Set `transparent: true`
+      to composite their colour over earlier draws using the material blend mode.
 
 ### Backlog additions (Phase 3 exit findings)
 
