@@ -216,11 +216,14 @@ describe("mesh simplification", () => {
     const joints = Uint16Array.from({ length: count * 4 }, (_, i) =>
       i % 4 === 0 ? Math.floor(i / 4) % 3 : 0,
     );
+    const tangents = weights.slice();
+    for (let i = 0; i < count; i++) tangents[i * 4 + 3] = i < 36 ? 1 : -1;
     const colors = weights.map((_, i) => i / count / 4);
     const source = new BufferGeometry({
       positions,
       uvs: uv,
       uvs1: secondUvs,
+      tangents,
       colors,
       joints,
       weights,
@@ -253,6 +256,7 @@ describe("mesh simplification", () => {
         ],
         [out.uvs!, uv, 2],
         [out.uvs1!, secondUvs, 2],
+        [out.tangents!, tangents, 4],
         [out.weights!, weights, 4],
         [out.joints!, joints, 4],
       ] as const)

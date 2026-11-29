@@ -94,6 +94,7 @@ function simplifyIndexed(
   const features: [Float32Array, number][] = [];
   for (const [s, w] of [
     [source.normals, 3],
+    [source.tangents, 4],
     [source.uvs, 2],
     [source.uvs1, 2],
     [source.colors, 4],
