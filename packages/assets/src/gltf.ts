@@ -162,8 +162,8 @@ import {
 
 const UV_TRANSFORM_EXTENSION = "KHR_texture_transform";
 const LIGHTS_EXTENSION = "KHR_lights_punctual";
-const SPECULAR_EXTENSION = "KHR_materials_specular";
 const UNLIT_EXTENSION = "KHR_materials_unlit";
+const SPECULAR_EXTENSION = "KHR_materials_specular";
 const CLEARCOAT_EXTENSION = "KHR_materials_clearcoat";
 const IOR_EXTENSION = "KHR_materials_ior";
 const EMISSION_EXTENSION = "KHR_materials_emissive_strength";
@@ -2062,8 +2062,8 @@ async function parseGltf(
         !(
           entry === UV_TRANSFORM_EXTENSION ||
           entry === LIGHTS_EXTENSION ||
-          entry === SPECULAR_EXTENSION ||
           entry === UNLIT_EXTENSION ||
+          entry === SPECULAR_EXTENSION ||
           entry === CLEARCOAT_EXTENSION ||
           entry === IOR_EXTENSION ||
           entry === EMISSION_EXTENSION ||
@@ -2102,8 +2102,8 @@ async function parseGltf(
     const ignoredExtensions = asArray(used, url, "extensionsUsed").filter(
       (name) =>
         name !== LIGHTS_EXTENSION &&
-        name !== SPECULAR_EXTENSION &&
         name !== UNLIT_EXTENSION &&
+        name !== SPECULAR_EXTENSION &&
         name !== CLEARCOAT_EXTENSION &&
         name !== IOR_EXTENSION &&
         name !== EMISSION_EXTENSION,
@@ -2530,6 +2530,14 @@ async function parseGltf(
         url,
         where + ".extensions",
       );
+      if (extensions[UNLIT_EXTENSION] !== undefined) {
+        asObject(
+          extensions[UNLIT_EXTENSION],
+          url,
+          where + ".extensions." + UNLIT_EXTENSION,
+        );
+        unlit = true;
+      }
       if (extensions[SPECULAR_EXTENSION] !== undefined) {
         const at = where + ".extensions." + SPECULAR_EXTENSION;
         const spec = asObject(extensions[SPECULAR_EXTENSION], url, at);
@@ -2572,14 +2580,6 @@ async function parseGltf(
           if (slot === "specularTexture") specularTexture = index;
           else specularColorTexture = index;
         }
-      }
-      if (extensions[UNLIT_EXTENSION] !== undefined) {
-        asObject(
-          extensions[UNLIT_EXTENSION],
-          url,
-          where + ".extensions." + UNLIT_EXTENSION,
-        );
-        unlit = true;
       }
       if (extensions[CLEARCOAT_EXTENSION] !== undefined) {
         const at = where + ".extensions." + CLEARCOAT_EXTENSION;

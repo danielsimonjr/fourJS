@@ -2326,11 +2326,11 @@ class TestLitMaterial {
 
 /** §59's `StandardMaterial`, reduced the same way. */
 class TestStandardMaterial {
+  unlit?: boolean;
   specularIntensity?: number;
   specularColor?: [number, number, number];
   specularIntensityMap?: TestTexture | null;
   specularColorMap?: TestTexture | null;
-  unlit?: boolean;
   vertexColors?: boolean;
   alphaCutoff?: number | null;
   readonly kind: string = "standard";

@@ -1002,12 +1002,12 @@ class TestLitMaterial {
  * property, so a double is possible at all.
  */
 class TestStandardMaterial {
+  transparent?: boolean;
+  unlit?: boolean;
   specularIntensity?: number;
   specularColor?: [number, number, number];
   specularIntensityMap?: ItemTexture | null;
   specularColorMap?: ItemTexture | null;
-  transparent?: boolean;
-  unlit?: boolean;
   vertexColors?: boolean;
   alphaCutoff?: number | null;
   opacity?: number;
