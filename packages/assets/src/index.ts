@@ -275,3 +275,11 @@ export {
   type BvhChannel,
   type BvhJoint,
 } from "./bvh.js";
+
+export {
+  createTdsLoader,
+  type TdsAsset,
+  type TdsMesh,
+  type TdsMap,
+  type TdsMaterial,
+} from "./tds.js";

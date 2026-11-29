@@ -205,3 +205,5 @@ edges are unsupported.
 ## KTX 1.1 textures
 
 `createKtx1TextureLoader({ face, level })` decodes 2D and cubemap surfaces stored as RGB/BGR, RGBA/BGRA or BC1/2/3 or ETC1 blocks. It reads both byte orders and normalizes explicit `KTXOrientation` metadata. Without orientation metadata it preserves the stored row order. Select the sampling color space with the native texture loader's `colorSpace` option.
+
+Use `createTdsLoader()` to decode static 3D Studio meshes. Each mesh supplies indexed triangles, optional UVs and a material name for each contiguous index range. Positions use file-space coordinates. Apply the file's `masterScale` once. The local frame and smoothing masks are available separately. Material records include diffuse, specular, opacity and bump texture names with their UV transforms.
