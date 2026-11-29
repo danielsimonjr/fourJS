@@ -437,30 +437,31 @@ export function writeLightUniforms(
   cameraY: number,
   cameraZ: number,
   environmentIntensity = 0,
+  fog?: Float32Array,
 ): void {
   const ambient = floatBase + LIGHT_AMBIENT_OFFSET / 4;
   staging[ambient] = lights.ambientColor[0];
   staging[ambient + 1] = lights.ambientColor[1];
   staging[ambient + 2] = lights.ambientColor[2];
-  staging[ambient + 3] = 0;
+  staging[ambient + 3] = fog?.[0] ?? 0;
 
   const direction = floatBase + LIGHT_DIRECTION_OFFSET / 4;
   staging[direction] = lights.direction.x;
   staging[direction + 1] = lights.direction.y;
   staging[direction + 2] = lights.direction.z;
-  staging[direction + 3] = 0;
+  staging[direction + 3] = fog?.[1] ?? 0;
 
   const color = floatBase + LIGHT_COLOR_OFFSET / 4;
   staging[color] = lights.directionalColor[0];
   staging[color + 1] = lights.directionalColor[1];
   staging[color + 2] = lights.directionalColor[2];
-  staging[color + 3] = 0;
+  staging[color + 3] = fog?.[2] ?? 0;
 
   const camera = floatBase + LIGHT_CAMERA_OFFSET / 4;
   staging[camera] = cameraX;
   staging[camera + 1] = cameraY;
   staging[camera + 2] = cameraZ;
-  staging[camera + 3] = 0;
+  staging[camera + 3] = fog?.[3] ?? 0;
 
   const counts = floatBase + LIGHT_COUNTS_OFFSET / 4;
   staging[counts] = lights.punctualCount;
