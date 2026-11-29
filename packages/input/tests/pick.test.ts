@@ -6,6 +6,7 @@ import {
 import {
   Camera,
   Group,
+  LOD,
   OrthographicCamera,
   PerspectiveCamera,
   resolveWorldTransform,
@@ -528,4 +529,24 @@ it("picks the same world ray through a tile and its full-image position", () => 
     expectVector(tileOrigin, original.x, original.y, original.z);
     expectVector(tileDirection, direction.x, direction.y, direction.z);
   }
+});
+
+it("picks only descendants of the camera's active LOD subtree", () => {
+  const camera = orthoCamera(),
+    rig = new Group(),
+    lod = new LOD();
+  const near = boxAt(0, 0, 0),
+    far = boxAt(0, 0, 0),
+    nearGroup = new Group(),
+    farGroup = new Group();
+  lod.addLevel(nearGroup.add(near.node), 0).addLevel(farGroup.add(far.node), 5);
+  rig.add(lod);
+  rig.transform.position.set(0, 0, -4);
+  expect(pick(camera, 0, 0, [far, near]).map((hit) => hit.node)).toEqual([
+    near.node,
+  ]);
+  camera.transform.position.set(0, 0, 1);
+  expect(pick(camera, 0, 0, [far, near]).map((hit) => hit.node)).toEqual([
+    far.node,
+  ]);
 });
