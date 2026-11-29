@@ -24,6 +24,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 - Render Khronos glTF sheen factors and texture maps in WebGL and WebGPU and preserve them through GLB export.
 
+### 2026-11-29 — optical volume absorption
+
+- Standard materials apply Beer–Lambert absorption over the refracted world-space path. glTF import and GLB export preserve `KHR_materials_volume` thickness, its independent green-channel map, attenuation color and distance.
+
 ### 2026-11-29 — dielectric specular materials
 
 - WebGL and WebGPU shade standard materials with independent dielectric reflection strength, tint and texture bindings. glTF import and textured GLB export preserve `KHR_materials_specular` factors, textures and UV transforms.

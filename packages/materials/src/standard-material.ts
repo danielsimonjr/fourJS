@@ -246,7 +246,7 @@ export interface StandardMaterialOptions extends MaterialOptions {
   /** Green-channel multiplier for thickness, in linear space. */
   thicknessMap?: MaterialTexture | null;
   /** Linear RGB remaining after one attenuation distance. */
-  attenuationColor?: readonly [number,number,number];
+  attenuationColor?: readonly [number, number, number];
   /** World-space reference distance for absorption. Defaults to infinity. */
   attenuationDistance?: number;
   /** Linear red-channel multiplier for transmission. */
@@ -339,8 +339,9 @@ function tintComponent(value: number): number {
 }
 
 /** Validates bounded physical material factors. */
-function validAttenuationDistance(value:number):number {
-  if (!(value>0)) throw new RangeError("Attenuation distance must be positive.");
+function validAttenuationDistance(value: number): number {
+  if (!(value > 0))
+    throw new RangeError("Attenuation distance must be positive.");
   return value;
 }
 function validThickness(value: number): number {
@@ -476,9 +477,9 @@ export class StandardMaterial extends Material {
   #sheenRoughnessMap: MaterialTexture | null;
   #transmission: number;
   #thickness: number;
-  #thicknessMap:MaterialTexture | null;
+  #thicknessMap: MaterialTexture | null;
   readonly attenuationColor: ColorRGB;
-  #attenuationDistance:number;
+  #attenuationDistance: number;
   #transmissionMap: MaterialTexture | null;
   #clearcoat: number;
   #clearcoatRoughness: number;
@@ -551,10 +552,16 @@ export class StandardMaterial extends Material {
     this.#sheenRoughnessMap = options.sheenRoughnessMap ?? null;
     this.#transmission = physicalFactor(options.transmission ?? 0);
     this.#thickness = validThickness(options.thickness ?? 0);
-    this.#thicknessMap=options.thicknessMap ?? null;
-    const tint=options.attenuationColor ?? [1,1,1];
-    this.attenuationColor=[physicalFactor(tint[0]),physicalFactor(tint[1]),physicalFactor(tint[2])];
-    this.#attenuationDistance=validAttenuationDistance(options.attenuationDistance ?? Infinity);
+    this.#thicknessMap = options.thicknessMap ?? null;
+    const volumeTint = options.attenuationColor ?? [1, 1, 1];
+    this.attenuationColor = [
+      physicalFactor(volumeTint[0]),
+      physicalFactor(volumeTint[1]),
+      physicalFactor(volumeTint[2]),
+    ];
+    this.#attenuationDistance = validAttenuationDistance(
+      options.attenuationDistance ?? Infinity,
+    );
     this.#transmissionMap = options.transmissionMap ?? null;
     this.#clearcoat = physicalFactor(options.clearcoat ?? 0);
     this.#clearcoatRoughness = physicalFactor(options.clearcoatRoughness ?? 0);
@@ -769,15 +776,27 @@ export class StandardMaterial extends Material {
     this.markDirty();
   }
   /** Linear green-channel optical thickness multiplier. */
-  get thicknessMap(): MaterialTexture|null {return this.#thicknessMap;}
-  set thicknessMap(value:MaterialTexture|null){this.#thicknessMap=value;this.markDirty();}
+  get thicknessMap(): MaterialTexture | null {
+    return this.#thicknessMap;
+  }
+  set thicknessMap(value: MaterialTexture | null) {
+    this.#thicknessMap = value;
+    this.markDirty();
+  }
   /** Reference distance in world units. Infinite distance disables absorption. */
-  get attenuationDistance():number{return this.#attenuationDistance;}
-  set attenuationDistance(value:number){this.#attenuationDistance=validAttenuationDistance(value);this.markDirty();}
+  get attenuationDistance(): number {
+    return this.#attenuationDistance;
+  }
+  set attenuationDistance(value: number) {
+    this.#attenuationDistance = validAttenuationDistance(value);
+    this.markDirty();
+  }
   /** Sets transmittance after one reference distance, in linear RGB. */
-  setAttenuationColor(r:number,g:number,b:number):this{
-    const color = [physicalFactor(r),physicalFactor(g),physicalFactor(b)];
-    this.attenuationColor.splice(0,3,...color);this.markDirty();return this;
+  setAttenuationColor(r: number, g: number, b: number): this {
+    const color = [physicalFactor(r), physicalFactor(g), physicalFactor(b)];
+    this.attenuationColor.splice(0, 3, ...color);
+    this.markDirty();
+    return this;
   }
   /** Linear red-channel transmission weight. */
   get transmissionMap(): MaterialTexture | null {

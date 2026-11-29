@@ -8560,6 +8560,7 @@ describe("StandardProgram — compilation and linking (§59, §61, §89)", () =>
       "sheenFactors",
       "sheenColorMap",
       "sheenRoughnessMap",
+      "volumeAttenuation",
       // §68's light set (R-17, 2026-08-09) — the same five names, in the same
       // order, as the lit pipeline's, because both resolve them through the
       // one `PunctualLightUniforms.resolve`.
@@ -8661,7 +8662,7 @@ describe("StandardProgram — compilation and linking (§59, §61, §89)", () =>
     expect(gl.countOf("uniform4fv")).toBe(3);
     expect(
       Array.from(gl.callsOf("uniform4fv").at(-1)?.args[1] as Float32Array),
-    ).toEqual(Array(104).fill(0));
+    ).toEqual(Array(112).fill(0));
   });
 
   it("uploads the view-projection, the model matrix and the base colour", () => {
@@ -13504,6 +13505,33 @@ describe("WebglRenderer.readPixels (§61, §92; 2026-08-29)", () => {
 });
 
 describe("Standard material normal and occlusion maps", () => {
+  it("packs masked independent optical maps without reserving another fragment sampler", async () => {
+    const { renderer, gl, camera } = await initialized();
+    const root = createRoot();
+    const material = Object.assign(new TestStandardMaterial(), {
+      transmission: 1,
+      thickness: 0.75,
+      ior: 1.5,
+      attenuationColor: [0.25, 0.5, 1],
+      attenuationDistance: 2,
+      alphaCutoff: 0.2,
+      map: new TestTexture().asTexture,
+      thicknessMap: new TestTexture().asTexture,
+      transmissionMap: new TestTexture().asTexture,
+    });
+    root.add(standardRenderable(litUvTriangleGeometry(), material));
+    renderer.render(root, [createView(camera)]);
+    const uniforms = standardUniforms(gl);
+    expect(uploadsAt(gl, uniforms.get("unlitMode"))).toContain(3);
+    expect(uploadsAt(gl, uniforms.get("specularMaps"))).toContain(608);
+    expect(
+      uploadsAt(gl, uniforms.get("volumeAttenuation")).length,
+    ).toBeGreaterThan(0);
+    material.attenuationDistance = Infinity;
+    material.thickness = 0;
+    renderer.render(root, [createView(camera)]);
+    renderer.dispose();
+  });
   it("borrows scene and red-channel transmission units and restores the destination framebuffer", async () => {
     const { renderer, gl, camera } = await initialized();
     const root = createRoot();
