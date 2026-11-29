@@ -104,26 +104,6 @@ export class Vector3 {
     return this.addScaled(v, s);
   }
 
-  /** Multiplies every component by a scalar. */
-  multiplyScalar(s: number): this {
-    return this.scale(s);
-  }
-
-  /** Divides every component by a scalar. */
-  divideScalar(s: number): this {
-    return this.scale(1 / s);
-  }
-
-  /** Returns the squared Euclidean distance to the other vector. */
-  distanceToSquared(v: Vector3): number {
-    return this.distanceToSq(v);
-  }
-
-  /** Adds a scaled vector component-wise. */
-  addScaledVector(v: Vector3, s: number): this {
-    return this.addScaled(v, s);
-  }
-
   /** Dot product with `v`. Does not mutate. */
   dot(v: Vector3): number {
     return this.x * v.x + this.y * v.y + this.z * v.z;
