@@ -215,6 +215,12 @@ void main() {
 `);
   });
 
+  it("emits a one-pixel point size for surface programs shared across mesh topologies", () => {
+    expect(emitShaderGraphGlsl(displacedGraph(), true).vertex).toContain(
+      "gl_PointSize = 1.0;",
+    );
+  });
+
   it("emits a displaced surface graph exactly, byte for byte", () => {
     const emitted = emitShaderGraphGlsl(displacedGraph());
     expect(emitted.usesTime).toBe(true);
@@ -227,7 +233,6 @@ uniform mat4 model;
 uniform float time;
 
 void main() {
-  gl_PointSize = 1.0;
   vec3 n0 = normal;
   float n1 = time;
   float n2 = sin(n1);
