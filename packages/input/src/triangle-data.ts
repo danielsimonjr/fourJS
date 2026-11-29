@@ -24,7 +24,9 @@ export class TrianglePickSurface {
   weightA = 0;
   weightB = 0;
   weightC = 0;
-  /** @internal Records a nearer forward intersection, breaking exact ties by source face. */
+  /** Records a nearer forward intersection, breaking exact ties by source face.
+   * @internal
+   */
   record(
     t: number,
     nearest: number,
@@ -49,7 +51,9 @@ export class TrianglePickSurface {
 /** Optional reusable surface records for one pick result list. Pass it as the final pick argument. */
 export class TrianglePickPool {
   readonly #records: TrianglePickSurface[] = [];
-  /** @internal Reuses one record per output slot across queries. */
+  /** Reuses one record per output slot across queries.
+   * @internal
+   */
   at(slot: number): TrianglePickSurface {
     return (this.#records[slot] ??= new TrianglePickSurface());
   }
