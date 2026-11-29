@@ -110,3 +110,5 @@ vertex streams and preserve the source mesh.
 attribute tuples. Shared corners keep the first vertex in draw order.
 Differences in UVs, normals, colors, skinning or morph poses preserve seams.
 The default quantization step is 0.0001. Use zero for exact matching.
+
+Store absolute tangent directions as three floats per vertex in `tangents1` and in each additional morph target's `tangents` array. All poses share the base tangent's handedness. CPU skinning blends these directions in bind space before applying the joint palette.

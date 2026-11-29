@@ -103,3 +103,38 @@ it("rejects unknown draw modes, odd line lists and invalid mutable index referen
   geometry.dispose();
   mesh.material.dispose();
 });
+
+it("round trips tangent-only morphs and poses the original signed tangent before rendering", async () => {
+  const xyz = Float32Array.of(0, 0, 0, 1, 0, 0, 0, 1, 0);
+  const normals = xyz.map((_, i) => (i % 3 === 2 ? 1 : 0));
+  const tangents = Float32Array.of(1, 0, 0, -1, 1, 0, 0, 1, 1, 0, 0, -1);
+  const target = xyz.map((_, i) => (i % 3 === 1 ? 1 : 0));
+  const geometry = new BufferGeometry({
+    positions: xyz,
+    normals,
+    tangents,
+    tangents1: target,
+    extraMorphTargets: [
+      { positions: xyz, tangents: target.map((v) => (v ? -v : 0)) },
+    ],
+  });
+  const mesh = new Mesh(geometry, new StandardMaterial());
+  const first = await read(exportMeshSceneGlb(mesh));
+  const inst = instantiateGltf(first);
+  const native = inst.nodes[0] as Mesh;
+  expect(native.morphTargetWeights).toEqual(new Float32Array(2));
+  native.morphTargetWeights![0] = 0.75;
+  native.morphTargetWeights![1] = 0.25;
+  expect(Array.from(native.geometry.tangents!.slice(0, 4))).toEqual([
+    0, 0.5, 0, -1,
+  ]);
+  const again = await read(exportMeshSceneGlb(inst.scene!));
+  expect(again.meshes[0].primitives[0]).toMatchObject({
+    tangents,
+    tangents1: target,
+    extraMorphTargets: [{ tangents: target.map((v) => (v ? -v : 0)) }],
+  });
+  expect(again.nodes.find((n) => n.mesh !== null)?.morphWeights).toEqual(
+    Float32Array.of(0.75, 0.25),
+  );
+});

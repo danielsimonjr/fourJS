@@ -3,6 +3,9 @@ import { Matrix4 } from "@fourjs/math";
 import {
   BufferGeometry,
   CpuSkinning,
+  CpuMorphing,
+  mergeGeometries,
+  mergeVertices,
   tessellateMesh,
   transformGeometry,
 } from "../src/index.js";
@@ -55,4 +58,77 @@ it("subdivides an authored frame with normalized midpoint XYZ and a discrete han
   expect(out.tangents?.slice(4, 8)).toEqual(
     new Float32Array([Math.SQRT1_2, Math.SQRT1_2, 0, -1]),
   );
+});
+
+it("preserves independently weighted tangent targets through topology changes and skinning", () => {
+  const mesh = new BufferGeometry({
+    positions: new Float32Array([0, 0, 0, 0, 0, 0, 0, 1, 0]),
+    tangents: new Float32Array([1, 0, 0, -1, 1, 0, 0, -1, 1, 0, 0, -1]),
+    joints: new Uint16Array(12),
+    weights: Float32Array.from({ length: 12 }, (_, i) => (i % 4 === 0 ? 1 : 0)),
+  });
+  const target = new Float32Array([0, 1, 0, 0, -1, 0, 0, 1, 0]);
+  mesh.tangents1 = target;
+  mesh.extraMorphTargets = [{ positions: mesh.positions, tangents: target }];
+  expect(() => {
+    mesh.tangents = undefined;
+  }).toThrow(/base tangents/);
+  expect(() => {
+    mesh.tangents1 = new Float32Array(1);
+  }).toThrow();
+  expect(mesh.clone().extraMorphTargets![0].tangents).toEqual(target);
+  expect(mergeVertices(mesh).vertexCount).toBe(3);
+  expect(mergeGeometries([mesh, mesh]).tangents1!.length).toBe(18);
+  expect(
+    tessellateMesh(mesh, 0.75, 1).extraMorphTargets![0].tangents!.length,
+  ).toBeGreaterThan(9);
+  const reflected = new Matrix4().makeScale(1, -1, 1);
+  const baked = transformGeometry(mesh, reflected);
+  expect(baked.tangents1![1]).toBe(-1);
+  expect(baked.extraMorphTargets![0].tangents![1]).toBe(-1);
+  const skin = new CpuSkinning(mesh);
+  const palette = new Float32Array(reflected.elements);
+  expect(
+    Array.from(
+      skin.update(palette, Float32Array.of(0.5, 0.5)).tangents!.slice(0, 4),
+    ),
+  ).toEqual([0, -1, 0, 1]);
+  mesh.uvs1 = new Float32Array(6).fill(0.25);
+  expect(skin.update(palette).uvs1).toEqual(mesh.uvs1);
+  const morph = new CpuMorphing(mesh);
+  const pose = morph.update(Float32Array.of(1));
+  expect(pose.tangents![1]).toBe(1);
+  expect(morph.update(Float32Array.of(1)).version).toBe(pose.version);
+  expect(() => morph.update(Float32Array.of(NaN))).toThrow(/finite/);
+  const refreshed = morph.update(Float32Array.of(0, 0.5));
+  expect(refreshed).toBe(pose);
+  expect(refreshed.tangents![0]).toBe(0.5);
+  mesh.markDirty();
+  expect(morph.update(Float32Array.of(1))).not.toBe(pose);
+  expect(pose.disposed).toBe(true);
+  morph.dispose();
+  expect(morph.update(Float32Array.of(1)).disposed).toBe(false);
+  mesh.dispose();
+  expect(() => morph.update(Float32Array.of(1))).toThrow(/disposed/);
+});
+
+it("rejects tangent-only morphs without a rest frame and counts each independent stream", () => {
+  const positions = new Float32Array(3),
+    tangents = Float32Array.of(1, 0, 0, 1);
+  const g = new BufferGeometry({ mode: "points", positions });
+  expect(() => {
+    g.extraMorphTargets = [{ positions, tangents: positions }];
+  }).toThrow(/base tangents/);
+  g.tangents = tangents;
+  const before = g.byteLength;
+  g.tangents1 = positions;
+  g.extraMorphTargets = [{ positions, tangents: positions }];
+  expect(g.byteLength - before).toBe(36);
+  g.tangents1 = undefined;
+  g.extraMorphTargets = undefined;
+  g.tangents = undefined;
+  expect(g.byteLength).toBe(12);
+  const morph = new CpuMorphing(g);
+  expect(morph.update(Float32Array.of(1)).tangents).toBeUndefined();
+  morph.dispose();
 });

@@ -264,6 +264,8 @@ export interface GltfPrimitiveRecord {
   readonly positions1?: Float32Array;
   /** Optional first morph-target normals (`NORMAL` of `targets[0]`). */
   readonly normals1?: Float32Array;
+  /** Absolute target tangent xyz; base handedness is retained. */
+  readonly tangents1?: Float32Array;
   /**
    * Optional morph targets 2..4 (`targets[1..]`), as absolute streams in
    * `BufferGeometry.extraMorphTargets`' shape. Only present with 2+ targets.
@@ -271,6 +273,7 @@ export interface GltfPrimitiveRecord {
   readonly extraMorphTargets?: readonly {
     readonly positions: Float32Array;
     readonly normals?: Float32Array;
+    readonly tangents?: Float32Array;
   }[];
   /** Optional indices, each validated `< vertexCount` (§96). */
   readonly indices?: Uint16Array | Uint32Array;
@@ -4459,9 +4462,11 @@ function parsePrimitive(
 
   let positions1: Float32Array | undefined;
   let normals1: Float32Array | undefined;
+  let tangents1: Float32Array | undefined;
   const extraMorphTargets: {
     positions: Float32Array;
     normals?: Float32Array;
+    tangents?: Float32Array;
   }[] = [];
   if (record["targets"] !== undefined) {
     const targets = asArray(record["targets"], url, `${where}.targets`);
@@ -4476,15 +4481,8 @@ function parsePrimitive(
     for (let t = 0; t < targets.length; t += 1) {
       const targetWhere = `${where}.targets[${String(t)}]`;
       const target = asObject(targets[t], url, targetWhere);
-      if (target["TANGENT"] !== undefined) {
-        refuse(
-          url,
-          `${targetWhere}.TANGENT`,
-          "morph-target tangents are refused by name at this tier.",
-        );
-      }
       for (const key of Object.keys(target)) {
-        if (key !== "POSITION" && key !== "NORMAL") {
+        if (key !== "POSITION" && key !== "NORMAL" && key !== "TANGENT") {
           ignore(context, `${targetWhere}.${key}`);
         }
       }
@@ -4550,6 +4548,25 @@ function parsePrimitive(
           targetNormals[i] = normals[i] + delta[i];
         }
       }
+      let targetTangents: Float32Array | undefined;
+      const tangentIndex = morphIndex("TANGENT");
+      if (tangentIndex !== null) {
+        if (!tangents)
+          refuse(
+            url,
+            `${targetWhere}.TANGENT`,
+            "a morph TANGENT requires attributes.TANGENT on the primitive.",
+          );
+        targetTangents = readFloats(
+          context,
+          tangentIndex,
+          ["VEC3"],
+          "none",
+          `${targetWhere}.TANGENT`,
+        );
+        for (let i = 0; i < targetTangents.length; i++)
+          targetTangents[i] += tangents[4 * Math.floor(i / 3) + (i % 3)];
+      }
       if (t === 0) {
         // Target 0 keeps its one-target spelling: `positions1` only when the
         // target carries POSITION (byte-identical to the pre-residue loader).
@@ -4557,10 +4574,12 @@ function parsePrimitive(
           positions1 = targetPositions;
         }
         normals1 = targetNormals;
+        tangents1 = targetTangents;
       } else {
         extraMorphTargets.push({
           positions: targetPositions,
           ...(targetNormals === undefined ? {} : { normals: targetNormals }),
+          ...(targetTangents ? { tangents: targetTangents } : {}),
         });
       }
     }
@@ -4578,6 +4597,7 @@ function parsePrimitive(
     ...(weights === undefined ? {} : { weights }),
     ...(positions1 === undefined ? {} : { positions1 }),
     ...(normals1 === undefined ? {} : { normals1 }),
+    ...(tangents1 ? { tangents1 } : {}),
     ...(extraMorphTargets.length === 0 ? {} : { extraMorphTargets }),
     ...(indices === undefined ? {} : { indices }),
   };

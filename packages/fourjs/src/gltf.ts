@@ -252,7 +252,7 @@ function morphCountOf(asset: GltfAsset, index: number): number | null {
     return mesh.morphWeights.length;
   }
   for (const primitive of mesh.primitives) {
-    if (primitive.positions1 !== undefined) {
+    if (primitive.positions1 || primitive.normals1 || primitive.tangents1) {
       return 1 + (primitive.extraMorphTargets?.length ?? 0);
     }
   }
@@ -311,6 +311,7 @@ function resourcesFor(asset: GltfAsset): SharedResources {
           weights: primitive.weights,
           positions1: primitive.positions1,
           normals1: primitive.normals1,
+          tangents1: primitive.tangents1,
           extraMorphTargets: primitive.extraMorphTargets,
           indices: primitive.indices,
           mode: primitive.mode,
@@ -657,10 +658,7 @@ export function instantiateGltf(asset: GltfAsset): GltfInstance {
         ? undefined
         : asset.meshes[record.mesh].morphWeights);
     for (const mesh of meshes) {
-      if (
-        mesh.geometry.positions1 !== undefined ||
-        authoredWeights !== undefined
-      ) {
+      if (meshTargetCount !== undefined || authoredWeights !== undefined) {
         sharedWeights ??=
           authoredWeights?.slice() ??
           new Float32Array(

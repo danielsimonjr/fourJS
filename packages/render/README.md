@@ -88,3 +88,5 @@ The default face size follows the source width between 16 and 128 texels, and ea
 ### 3D LUT color grading
 
 Pass a table from `createCubeLutLoader`, `create3dlLutLoader`, or `createImageLutLoader` to `new ColorLutEffect(table, intensity)` and use the result as a render graph pass’s `effect`. Register the native node-material pipeline for your backend. The grade interpolates the table in three dimensions after mapping linear source RGB to the table’s input domain. It clamps input coordinates to the domain, preserves source alpha, and blends by `effect.intensity` from zero to one. Numeric tables retain HDR and signed output within binary16 precision. Dispose the effect when its atlas is no longer needed.
+
+For a morphing StandardMaterial mesh, `mesh.geometry` exposes its current CPU pose for rendering, bounds, and picking. Read `mesh.bindGeometry` for authored positions, normals, tangents, and morph targets. CPU skinning applies the same morph weights before joint deformation.

@@ -148,6 +148,11 @@ export function registerGpuReadbackTest(): void {
       (b) => window.fourNormalFramesProbe!(b as "webgl" | "webgpu"),
       info.project.name === "webgpu" ? "webgpu" : "webgl",
     );
+    expect(r.morphRest).toBe(r.authored);
+    expect(r.morphTurned).toBe(r.turned);
+    expect(r.morphHalf).toBeGreaterThan(r.morphTurned);
+    expect(r.morphHalf).toBeLessThan(r.morphRest);
+    expect(r.morphMoved).toBe(0);
     expect(Math.abs(r.authored - r.derivative)).toBeLessThanOrEqual(2);
     expect(r.authored).toBeGreaterThan(r.turned + 10);
     expect(r.mirrored).toBeGreaterThan(r.flipped + 15);

@@ -205,3 +205,5 @@ edges are unsupported.
 ## KTX 1.1 textures
 
 `createKtx1TextureLoader({ face, level })` decodes 2D and cubemap surfaces stored as RGB/BGR, RGBA/BGRA or BC1/2/3 or ETC1 blocks. It reads both byte orders and normalizes explicit `KTXOrientation` metadata. Without orientation metadata it preserves the stored row order. Select the sampling color space with the native texture loader's `colorSpace` option.
+
+glTF morph targets support `POSITION`, `NORMAL`, and `TANGENT` deltas. Tangent targets use VEC3 accessors and require a VEC4 base tangent. The importer keeps the base handedness for every pose.

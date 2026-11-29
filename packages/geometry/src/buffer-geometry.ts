@@ -216,6 +216,8 @@ export interface BufferGeometryOptions {
    * Bound at attribute location **7**.
    */
   normals1?: Float32Array;
+  /** Absolute xyz for the first tangent morph; W comes from base tangents. */
+  tangents1?: Float32Array;
   /**
    * Optional further morph targets 2..{@link MAX_MORPH_TARGETS} (RFC 0003
    * residue): entry `j` is target `j + 2`, bound at attribute locations
@@ -264,6 +266,7 @@ export interface MorphTargetStreams {
   readonly positions: Float32Array;
   /** Optional absolute target normals (xyz triplets). */
   readonly normals?: Float32Array;
+  readonly tangents?: Float32Array;
 }
 
 /** Morph targets the GPU path supports (locations 6/7, 10/11, 12/13, 14/15). */
@@ -285,16 +288,30 @@ function validateExtraMorphs(
   for (const target of extra) {
     validateAttribute("positions", target.positions, 3, vertexCount, "§54");
     validateAttribute("normals", target.normals, 3, vertexCount, "§54");
+    validateAttribute("tangents", target.tangents, 3, vertexCount, "§54");
   }
 }
 
+function validateTangentTargets(
+  base: Float32Array | undefined,
+  first: Float32Array | undefined,
+  extra: readonly MorphTargetStreams[] | undefined,
+  vertices: number,
+): void {
+  if (!base && (first || extra?.some((t) => t.tangents)))
+    throw new RangeError("Tangent morph targets require base tangents.");
+  validateAttribute("tangents1", first, 3, vertices, "§54");
+}
 function extraMorphBytes(
   extra: readonly MorphTargetStreams[] | undefined,
 ): number {
   let bytes = 0;
   if (extra !== undefined) {
     for (const target of extra) {
-      bytes += target.positions.byteLength + (target.normals?.byteLength ?? 0);
+      bytes +=
+        target.positions.byteLength +
+        (target.normals?.byteLength ?? 0) +
+        (target.tangents?.byteLength ?? 0);
     }
   }
   return bytes;
@@ -483,6 +500,7 @@ export class BufferGeometry extends Geometry {
 
   #positions1: Float32Array | undefined;
 
+  #tangents1: Float32Array | undefined;
   #normals1: Float32Array | undefined;
 
   #extraMorphTargets: readonly MorphTargetStreams[] | undefined;
@@ -531,6 +549,13 @@ export class BufferGeometry extends Geometry {
       mode,
       options.extraMorphTargets,
     );
+    validateTangentTargets(
+      options.tangents,
+      options.tangents1,
+      options.extraMorphTargets,
+      options.positions.length / 3,
+    );
+    this.#tangents1 = options.tangents1;
     this.#extraMorphTargets = options.extraMorphTargets;
     this.#positions = options.positions;
     this.#normals = options.normals;
@@ -588,6 +613,12 @@ export class BufferGeometry extends Geometry {
   }
 
   set positions(value: Float32Array) {
+    validateTangentTargets(
+      this.#tangents,
+      this.#tangents1,
+      this.#extraMorphTargets,
+      value.length / 3,
+    );
     validateAttribute("tangents", this.#tangents, 4, value.length / 3, "§53");
     validateAttribute("uvs1", this.#uvs1, 2, value.length / 3, "§53, §55");
     validate(
@@ -687,6 +718,12 @@ export class BufferGeometry extends Geometry {
     return this.#tangents;
   }
   set tangents(value: Float32Array | undefined) {
+    validateTangentTargets(
+      value,
+      this.#tangents1,
+      this.#extraMorphTargets,
+      this.vertexCount,
+    );
     validateAttribute("tangents", value, 4, this.vertexCount, "§53");
     const before = this.byteLength;
     this.#tangents = value;
@@ -841,6 +878,20 @@ export class BufferGeometry extends Geometry {
    * Optional first morph-target normals, or `undefined` (§54 GPU morph).
    * Location **7**. Same assignment rules as {@link BufferGeometry.normals}.
    */
+  get tangents1(): Float32Array | undefined {
+    return this.#tangents1;
+  }
+  set tangents1(value: Float32Array | undefined) {
+    validateTangentTargets(
+      this.#tangents,
+      value,
+      this.#extraMorphTargets,
+      this.vertexCount,
+    );
+    const before = this.byteLength;
+    this.#tangents1 = value;
+    this.#mutated(before);
+  }
   get normals1(): Float32Array | undefined {
     return this.#normals1;
   }
@@ -873,6 +924,12 @@ export class BufferGeometry extends Geometry {
   }
 
   set extraMorphTargets(value: readonly MorphTargetStreams[] | undefined) {
+    validateTangentTargets(
+      this.#tangents,
+      this.#tangents1,
+      value,
+      this.vertexCount,
+    );
     validateExtraMorphs(value, this.#positions.length / 3);
     const before = this.byteLength;
     this.#extraMorphTargets = value;
@@ -1010,6 +1067,7 @@ export class BufferGeometry extends Geometry {
       (this.#weights?.byteLength ?? 0) +
       (this.#positions1?.byteLength ?? 0) +
       (this.#normals1?.byteLength ?? 0) +
+      (this.#tangents1?.byteLength ?? 0) +
       extraMorphBytes(this.#extraMorphTargets) +
       (this.#indices?.byteLength ?? 0)
     );
@@ -1251,6 +1309,7 @@ export class BufferGeometry extends Geometry {
     this.#weights = undefined;
     this.#positions1 = undefined;
     this.#normals1 = undefined;
+    this.#tangents1 = undefined;
     this.#extraMorphTargets = undefined;
     this.#indices = undefined;
     noteGeometry(-1, -before);
@@ -1286,8 +1345,10 @@ export function copyGeometryStreams(
     weights: optional(source.weights, 4),
     positions1: optional(source.positions1),
     normals1: optional(source.normals1),
+    tangents1: optional(source.tangents1),
     extraMorphTargets: source.extraMorphTargets?.map((target) => ({
       positions: copy(target.positions),
+      ...(target.tangents ? { tangents: copy(target.tangents) } : {}),
       ...(target.normals === undefined
         ? {}
         : { normals: copy(target.normals) }),

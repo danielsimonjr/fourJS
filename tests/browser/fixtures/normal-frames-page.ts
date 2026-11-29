@@ -5,6 +5,7 @@ import { registerStandardPipeline, WebglRenderer } from "@fourjs/render-webgl";
 import { WebgpuRenderer } from "@fourjs/render-webgpu";
 import {
   Scene,
+  MorphWeights,
   OrthographicCamera,
   DirectionalLight,
   createFullscreenViewport,
@@ -39,9 +40,13 @@ export async function probeNormalFrames(backend: "webgl" | "webgpu") {
   const lamp = new DirectionalLight({ intensity: 0.5 });
   const angle = 0.7;
   lamp.transform.rotation.set(0, Math.sin(angle / 2), 0, Math.cos(angle / 2));
-  scene.add(new Mesh(geometry, material), camera, lamp);
+  const mesh = new Mesh(geometry, material);
+  scene.add(mesh, camera, lamp);
   resolveWorldTransforms(scene);
-  const view = createFullscreenViewport(camera);
+  const view = {
+    ...createFullscreenViewport(camera),
+    clearColor: [0, 0, 0, 1] as [number, number, number, number],
+  };
   const plusX = new Texture({
     width: 1,
     height: 1,
@@ -90,7 +95,33 @@ export async function probeNormalFrames(backend: "webgl" | "webgpu") {
     const coatDerivative = (await read())[0];
     frame(1, 0, 1);
     const coatAuthored = (await read())[0];
+    material.clearcoat = 0;
+    material.clearcoatNormalMap = null;
+    material.normalMap = plusX;
+    material.normalMapFlipY = false;
+    material.setBaseColor(1, 1, 1, 1);
+    geometry.tangents1 = geometry.positions.map((_, i) =>
+      i % 3 === 1 ? 1 : 0,
+    );
+    geometry.extraMorphTargets = [
+      {
+        positions: geometry.positions.map((v, i) => v + (i % 3 === 0 ? 4 : 0)),
+      },
+    ];
+    const weights = new MorphWeights([0, 0]);
+    mesh.addComponent(weights);
+    const morphRest = (await read())[0];
+    mesh.morphTargetWeights![0] = 0.5;
+    const morphHalf = (await read())[0];
+    mesh.morphTargetWeights![0] = 1;
+    const morphTurned = (await read())[0];
+    mesh.morphTargetWeights![1] = 1;
+    const morphMoved = (await read())[0];
     return {
+      morphRest,
+      morphHalf,
+      morphTurned,
+      morphMoved,
       derivative,
       authored,
       turned,
@@ -102,7 +133,15 @@ export async function probeNormalFrames(backend: "webgl" | "webgpu") {
       coatAuthored,
     };
   } finally {
-    for (const resource of [plusX, plusY, geometry, material, target, renderer])
+    for (const resource of [
+      mesh,
+      plusX,
+      plusY,
+      geometry,
+      material,
+      target,
+      renderer,
+    ])
       resource.dispose();
   }
 }

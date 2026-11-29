@@ -1949,7 +1949,7 @@ describe("mesh primitives", () => {
           meshes[0].primitives[0].targets = [{ TANGENT: 0 }];
         }),
       ),
-      /morph-target tangents are refused/,
+      /morph TANGENT requires attributes.TANGENT/,
     );
   });
 

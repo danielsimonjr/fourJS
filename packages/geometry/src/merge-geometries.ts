@@ -61,6 +61,7 @@ export function mergeGeometries(
     mode: first.mode,
     positions: floats((s) => s.positions)!,
     normals: floats((s) => s.normals),
+    tangents: floats((s) => s.tangents),
     uvs: floats((s) => s.uvs),
     uvs1: floats((s) => s.uvs1),
     colors: floats((s) => s.colors),
@@ -68,10 +69,12 @@ export function mergeGeometries(
     weights: floats((s) => s.weights),
     positions1: floats((s) => s.positions1),
     normals1: floats((s) => s.normals1),
+    tangents1: floats((s) => s.tangents1),
     extraMorphTargets: targetCount
       ? Array.from({ length: targetCount }, (_, i) => ({
           positions: floats((s) => s.extraMorphTargets?.[i].positions)!,
           normals: floats((s) => s.extraMorphTargets?.[i].normals),
+          tangents: floats((s) => s.extraMorphTargets?.[i].tangents),
         }))
       : undefined,
     indices,
