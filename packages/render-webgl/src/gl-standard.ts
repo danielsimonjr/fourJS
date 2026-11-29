@@ -140,6 +140,8 @@ layout(location = 0) in vec3 position;
 layout(location = 1) in vec3 normal;
 layout(location = 2) in vec4 uv;
 layout(location = 3) in vec4 vertexColor;
+layout(location = 15) in vec4 tangent;
+out vec4 vTangent;
 out vec4 vColor;
 
 uniform mat4 viewProjection;
@@ -154,6 +156,7 @@ void main() {
   vec4 world = model * vec4(position, 1.0);
   vWorldPosition = world.xyz;
   vNormal = normalMatrix * normal;
+  vTangent=vec4(mat3(model)*tangent.xyz,tangent.w*sign(determinant(mat3(model))));
   vUv = uv;
   vColor = vertexColor;
   gl_PointSize = 1.0;
@@ -161,7 +164,7 @@ void main() {
 }
 `;
 
-const IDENTITY_UV_ROWS = new Float32Array(128);
+const IDENTITY_UV_ROWS = new Float32Array(136);
 
 /**
  * The fragment stage: §59's metallic-roughness BRDF under §68's one directional
@@ -228,7 +231,7 @@ uniform sampler2D normalMap;
 uniform bool useNormalMap;
 uniform sampler2D occlusionMap;
 uniform bool useOcclusionMap;
-uniform vec4 textureUvRows[32];
+uniform vec4 textureUvRows[34];
 uniform mat4 viewProjection;
 uniform mat4 model;
 uniform vec3 transmissionParams;
@@ -237,6 +240,7 @@ uniform sampler2D transmissionScene;
 uniform sampler2D transmissionMap;
 uniform vec4 sheenFactors;
 uniform vec4 filmFactors;
+uniform vec4 anisotropyFactors;
 uniform sampler2D sheenColorMap;
 uniform sampler2D sheenRoughnessMap;
 uniform vec4 specularOffset;
@@ -268,6 +272,7 @@ uniform float environmentMaxLod;
 
 in vec3 vNormal;
 in vec3 vWorldPosition;
+in vec4 vTangent;
 in vec4 vUv;
 
 out vec4 fragColor;
@@ -279,8 +284,8 @@ ${PUNCTUAL_LIGHT_GLSL}
 ${HEMISPHERE_LIGHT_GLSL}
 ${SHADOW_GLSL}
 // Cosine-weighted diffuse irradiance and a GGX-prefiltered reflection.
-vec3 environmentLobe(vec3 n, vec3 v, vec3 diffuse, vec3 f0, float f90, float alpha2) {
-  vec3 r = reflect(-v, n);
+vec3 environmentLobe(vec3 n, vec3 v, vec3 diffuse, vec3 f0, float f90, float alpha2, vec3 reflectionNormal) {
+  vec3 r = reflect(-v, reflectionNormal);
   vec3 upN = abs(n.z) < 0.99 ? vec3(0,0,1) : vec3(1,0,0);
   vec3 upR = abs(r.z) < 0.99 ? vec3(0,0,1) : vec3(1,0,0);
   vec3 tN = normalize(cross(upN,n)), tR = normalize(cross(upR,r));
@@ -313,6 +318,26 @@ vec3 environmentLobe(vec3 n, vec3 v, vec3 diffuse, vec3 f0, float f90, float alp
 
 ${IRIDESCENCE_GLSL}
 
+vec4 anisotropyFrame(vec3 n,vec4 authored,vec3 dx,vec3 dy,vec2 ux,vec2 uy,vec3 sampleValue,vec4 factors){
+  if(factors.x<=0.0){return vec4(0.0);}
+  vec3 t = authored.xyz-n*dot(n,authored.xyz);
+  float handed=authored.w;
+  if(dot(t,t)<1e-10){
+    float determinantUV=ux.x*uy.y-ux.y*uy.x;
+    t=(dx*uy.y-dy*ux.y)*sign(determinantUV);
+    t=t-n*dot(t,n);
+    handed=sign(determinantUV*dot(cross(dx,dy),n));
+    if(dot(t,t)<1e-10){ t=cross(n,(abs(n.z)<0.9?vec3(0,0,1):vec3(0,1,0))); handed=1.0; }
+  }
+  t=normalize(t);
+  vec3 b=cross(n,t)*handed;
+  vec2 dir=sampleValue.rg*2.0-vec2(1.0);
+  if(dot(dir,dir)<1e-6){dir=vec2(1.0,0.0);}
+  if(factors.w<0.0){dir.y=-dir.y;}
+  dir=normalize(dir);
+  vec2 rotated=vec2(factors.y*dir.x-factors.z*dir.y,factors.z*dir.x+factors.y*dir.y);
+  return vec4(t*rotated.x+b*rotated.y,factors.x*sampleValue.b);
+}
 vec3 directLobe(
   vec3 n,
   vec3 v,
@@ -321,7 +346,7 @@ vec3 directLobe(
   vec3 diffuseColor,
   vec3 f0,
   float f90,
-  float alpha2, vec4 film
+  float alpha2, vec4 film, vec4 aniso
 ) {
   vec3 h = normalize(l + v);
   float nDotV = max(dot(n, v), 1e-4);
@@ -335,6 +360,18 @@ vec3 directLobe(
   float visibilityL = nDotV * sqrt(nDotL * nDotL * (1.0 - alpha2) + alpha2);
   float visibility = 0.5 / max(visibilityV + visibilityL, 1e-6);
 
+  if(aniso.w>0.0){
+    vec3 tangent=aniso.xyz;
+    vec3 bitangent=cross(n,tangent);
+    float alphaB=sqrt(alpha2);
+    float alphaT=mix(alphaB,1.0,aniso.w*aniso.w);
+    vec3 ellipse=vec3(dot(tangent,h)/alphaT,dot(bitangent,h)/alphaB,nDotH);
+    float e=dot(ellipse,ellipse);
+    distribution=1.0/max(alphaT*alphaB*e*e,1e-8);
+    float lambdaV=nDotL*length(vec3(alphaT*dot(tangent,v),alphaB*dot(bitangent,v),nDotV));
+    float lambdaL=nDotV*length(vec3(alphaT*dot(tangent,l),alphaB*dot(bitangent,l),nDotL));
+    visibility=0.5/max(lambdaV+lambdaL,1e-6);
+  }
   vec3 fresnel = f0 + (vec3(f90) - f0) * pow(1.0 - vDotH, 5.0);
   vec3 specular = vec3(distribution * visibility) * mix(fresnel,film.rgb,film.a);
 
@@ -342,9 +379,9 @@ vec3 directLobe(
 }
 
 // A dielectric GGX top layer attenuates the base and adds a separate reflection.
-vec3 layeredLobe(vec3 n, vec3 v, vec3 l, float nDotL, vec3 diffuseColor, vec3 f0, float f90, float alpha2, vec2 coat, vec3 coatNormal, vec4 sheen, vec4 film) {
+vec3 layeredLobe(vec3 n, vec3 v, vec3 l, float nDotL, vec3 diffuseColor, vec3 f0, float f90, float alpha2, vec2 coat, vec3 coatNormal, vec4 sheen, vec4 film, vec4 aniso) {
   nDotL=max(nDotL,0.0);
-  vec3 base = nDotL * directLobe(n,v,l,nDotL,diffuseColor,f0,f90,alpha2,film);
+  vec3 base = nDotL * directLobe(n,v,l,nDotL,diffuseColor,f0,f90,alpha2,film,aniso);
   if (any(greaterThan(sheen.rgb,vec3(0.0))) && nDotL > 0.0) {
     float invAlpha=1.0/max(sheen.a*sheen.a,0.0049);
     vec3 h=normalize(v+l);
@@ -358,7 +395,7 @@ vec3 layeredLobe(vec3 n, vec3 v, vec3 l, float nDotL, vec3 diffuseColor, vec3 f0
   float fresnel = 0.04 + 0.96 * pow(1.0 - clamp(dot(coatNormal,v),0.0,1.0),5.0);
   float r = max(coat.y, MIN_ROUGHNESS);
   return base * (1.0 - coat.x * fresnel) + coat.x *
-    coatDotL * directLobe(coatNormal,v,l,coatDotL,vec3(0.0),vec3(0.04),1.0,r*r*r*r,vec4(0.0));
+    coatDotL * directLobe(coatNormal,v,l,coatDotL,vec3(0.0),vec3(0.04),1.0,r*r*r*r,vec4(0.0),vec4(0.0));
 }
 
 // Reconstruct the tangent frame from world-position and UV derivatives.
@@ -388,10 +425,15 @@ void main() {
   vec2 normalUv = slotUv(vUv, 3);
   vec2 duvdx = dFdx(normalUv);
   vec2 duvdy = dFdy(normalUv);
-  if (unlitMode==3) {
+  if (unlitMode>=3) {
     float coverage=baseColor.a*(useVertexColors ? vColor.a : 1.0);
     if ((specularMaps & 1)!=0) coverage*=texture(specularIntensityMap,slotUv(vUv,0)).a;
     if (alphaMaskEnabled && coverage<alphaCutoff) discard;
+    if(unlitMode==4){
+      vec3 direction=texture(sheenColorMap,slotUv(vUv,16)).rgb;
+      float sheen=(specularMaps&256)!=0?texture(sheenRoughnessMap,slotUv(vUv,12)).a:1.0;
+      fragColor=vec4(direction,sheen); return;
+    }
     float weight=(specularMaps & 64)!=0 ? texture(transmissionMap,slotUv(vUv,10)).r : 1.0;
     // The optical pass reuses the two sheen units for independent film data maps.
     float filmWeight = (specularMaps & 128)!=0 ? texture(sheenColorMap,slotUv(vUv,14)).r : 1.0;
@@ -433,7 +475,12 @@ void main() {
     vec3 diffuseColor = albedo * (1.0 - metal) * (1.0-transmitted);
     vec4 sheen=sheenFactors;
     if ((specularMaps & 128)!=0) sheen.rgb*=texture(sheenColorMap,slotUv(vUv,11)).rgb;
-    if ((specularMaps & 256)!=0) sheen.a*=texture(sheenRoughnessMap,slotUv(vUv,12)).a;
+    vec3 directionSample=vec3(1,0.5,1);
+    if((specularMaps & 1024)!=0){
+      vec4 entry=viewProjection*vec4(vWorldPosition,1);
+      vec4 packedDirection=texture(sheenRoughnessMap,entry.xy/entry.w*0.5+0.5);
+      directionSample=packedDirection.rgb; sheen.a*=packedDirection.a;
+    }else if ((specularMaps & 256)!=0) sheen.a*=texture(sheenRoughnessMap,slotUv(vUv,12)).a;
     vec4 specularFactors = vec4(1.0) + specularOffset;
     if ((specularMaps & 1) != 0) specularFactors.a *= texture(specularIntensityMap, slotUv(vUv, 5)).a;
     if ((specularMaps & 2) != 0) specularFactors.rgb *= texture(specularColorMap, slotUv(vUv, 6)).rgb;
@@ -460,6 +507,7 @@ void main() {
 
     if (normalLength > 0.0) {
       vec3 v = normalize(cameraPosition - vWorldPosition);
+      vec4 aniso=anisotropyFrame(n,abs(anisotropyFactors.w)>1.5?vTangent:vec4(0.0),dpdx,dpdy,dFdx(vUv.xy),dFdy(vUv.xy),directionSample,anisotropyFactors);
       vec4 film=vec4(0.0);
       vec3 indirectF0=f0;
       float filmWeight=filmFactors.x*filmMaps.x;
@@ -505,16 +553,23 @@ void main() {
       float a=-1.9362+1.0678*sr+0.4573*sr2-0.8469*inv;
       float b=-0.6014+0.5538*sr-0.4670*sr2-0.1255*inv;
       float sheenEnergy=clamp(exp(a*clamp(dot(n,v),0.0,1.0)+b),0.0,1.0);
-        vec3 indirect = environmentLobe(n,v,diffuseColor*(1.0-0.157*max(max(sheen.r,sheen.g),sheen.b))+sheen.rgb*sheenEnergy,indirectF0,f90,pow(rough,4.0)) * coatTransmission;
+            vec3 reflectionNormal=n;
+    if(aniso.w>0.0){
+      vec3 b=cross(n,aniso.xyz);
+      vec3 projected=v-b*dot(b,v);
+      float bend=1.0-aniso.w*(1.0-rough);
+      if(dot(projected,projected)>1e-10){reflectionNormal=normalize(mix(normalize(projected),n,bend*bend*bend*bend));}
+    }
+vec3 indirect = environmentLobe(n,v,diffuseColor*(1.0-0.157*max(max(sheen.r,sheen.g),sheen.b))+sheen.rgb*sheenEnergy,indirectF0,f90,pow(rough,4.0),reflectionNormal) * coatTransmission;
         if (coat.x > 0.0) {
-          indirect += coat.x * environmentLobe(coatNormal,v,vec3(0),vec3(0.04),1.0,pow(coat.y,4.0));
+          indirect += coat.x * environmentLobe(coatNormal,v,vec3(0),vec3(0.04),1.0,pow(coat.y,4.0),coatNormal);
         }
         shaded += indirect * occlusion;
       }
       vec3 l = -lightDirection;
       float nDotL = dot(n, l);
       if (nDotL > 0.0 || (coat.x>0.0 && dot(coatNormal,l)>0.0)) {
-        vec3 direct = layeredLobe(n, v, l, nDotL, diffuseColor, f0, f90, alpha2, coat, coatNormal,sheen,film)
+        vec3 direct = layeredLobe(n, v, l, nDotL, diffuseColor, f0, f90, alpha2, coat, coatNormal,sheen,film,aniso)
           * lightColor;
         if (useShadow) {
           direct *= shadowFactor(vWorldPosition, n);
@@ -530,7 +585,7 @@ void main() {
         }
         float pnDotL = dot(n, pl);
         if (pnDotL > 0.0 || (coat.x>0.0 && dot(coatNormal,pl)>0.0)) {
-          shaded += layeredLobe(n, v, pl, pnDotL, diffuseColor, f0, f90, alpha2, coat, coatNormal,sheen,film)
+          shaded += layeredLobe(n, v, pl, pnDotL, diffuseColor, f0, f90, alpha2, coat, coatNormal,sheen,film,aniso)
             * irradiance;
         }
       }
@@ -704,6 +759,8 @@ export class StandardProgram implements Disposable {
   readonly #specularLocation: GlUniformLocation;
   readonly #specularMapsLocation: GlUniformLocation;
   readonly #sheenLocation: GlUniformLocation;
+  #anisotropyActive = false;
+  readonly #anisotropyLocation: GlUniformLocation;
   readonly #filmLocation: GlUniformLocation;
   #filmActive = false;
   readonly #volumeLocation: GlUniformLocation;
@@ -811,6 +868,7 @@ export class StandardProgram implements Disposable {
     ];
     this.#volumeLocation = locations[40];
     this.#filmLocation = locations[41];
+    this.#anisotropyLocation = locations[42];
     this.#sheenLocation = locations[37];
     this.#transmissionLocation = locations[35];
     this.#environmentMaxLod = locations[36];
@@ -874,6 +932,7 @@ export class StandardProgram implements Disposable {
         "sheenRoughnessMap",
         "volumeAttenuation",
         "filmFactors",
+        "anisotropyFactors",
       ];
       return new StandardProgram(
         gl,
@@ -1121,6 +1180,20 @@ export class StandardProgram implements Disposable {
 
   /** Configures refraction by the dielectric layer in world space. */
   #sheenActive = false;
+  setAnisotropy(
+    strength = 0,
+    rotation = 0,
+    flipY = false,
+    hasTangent = false,
+  ): void {
+    if (!strength && !this.#anisotropyActive) return;
+    this.#anisotropyActive = strength > 0;
+    colorScratch[0] = strength;
+    colorScratch[1] = Math.cos(rotation);
+    colorScratch[2] = Math.sin(rotation);
+    colorScratch[3] = (flipY ? -1 : 1) * (hasTangent ? 2 : 1);
+    this.#gl.uniform4fv(this.#anisotropyLocation, colorScratch);
+  }
   setFilm(weight = 0, ior = 1.3, range?: readonly [number, number]): void {
     if (!weight && !this.#filmActive) return;
     this.#filmActive = weight > 0;
@@ -1192,7 +1265,11 @@ export class StandardProgram implements Disposable {
   /** The optical pass uses the albedo binding for its independently transformed thickness map. */
   baseMap(material: StandardRenderItem["material"]) {
     return (
-      (this.capture?.opticalPass ? material.thicknessMap : material.map) ?? null
+      (this.capture?.directionPass
+        ? null
+        : this.capture?.opticalPass
+          ? material.thicknessMap
+          : material.map) ?? null
     );
   }
   /** Configures ordinary or instanced programs using the material's authored texture slots. */
@@ -1205,16 +1282,24 @@ export class StandardProgram implements Disposable {
     model: Matrix4,
     receivesShadow: boolean,
     view: Parameters<TransmissionCapture["texture"]>[0],
+    hasTangent: boolean,
   ): void {
     const opacity = material.opacity ?? 1;
     const capture = this.capture;
     const opticalPass = capture?.opticalPass;
+    const directionPass = capture?.directionPass;
+    const directionField = opticalPass
+      ? null
+      : capture?.directionTexture(view, material);
     const sceneColor = capture?.texture(view);
     const opticalField = capture?.opticalTexture(view, material);
     let maps = 0;
     if (!material.unlit && !opticalPass) {
       for (const [slot, unit] of SURFACE_TEXTURE_UNITS) {
-        const source = material[slot];
+        const source =
+          slot === "sheenRoughnessMap" && directionField
+            ? directionField
+            : material[slot];
         if (source && bind(unit, source)) maps |= 1 << unit;
       }
     }
@@ -1234,7 +1319,12 @@ export class StandardProgram implements Disposable {
       bind(8, material.map)
     )
       maps |= 1 << 8;
-    if (opticalPass) {
+    if (directionPass) {
+      if (material.anisotropyMap && bind(6, material.anisotropyMap))
+        maps |= 1 << 6;
+      if (material.sheenRoughnessMap && bind(15, material.sheenRoughnessMap))
+        maps |= 1 << 15;
+    } else if (opticalPass) {
       if (material.iridescenceMap && bind(6, material.iridescenceMap))
         maps |= 1 << 6;
       if (
@@ -1252,6 +1342,12 @@ export class StandardProgram implements Disposable {
       bind(14, weights)
     )
       maps |= 1 << 14;
+    program.setAnisotropy?.(
+      material.anisotropy,
+      material.anisotropyRotation,
+      material.anisotropyMapFlipY,
+      hasTangent,
+    );
     program.setFilm?.(
       material.iridescence,
       material.iridescenceIOR,
@@ -1270,7 +1366,9 @@ export class StandardProgram implements Disposable {
     program.setSpecular?.(
       material.specularIntensity,
       material.specularColor,
-      physicalMapFlags(maps) | (opticalField && !opticalPass ? 512 : 0),
+      physicalMapFlags(maps) |
+        (opticalField && !opticalPass ? 512 : 0) |
+        (directionField ? 1024 : 0),
     );
     program.setTextureTransforms?.(
       material.textureTransformRows ?? null,
@@ -1292,7 +1390,9 @@ export class StandardProgram implements Disposable {
       material.alphaCutoff,
       material.vertexColors && vertexColors,
       opticalPass
-        ? 3
+        ? directionPass
+          ? 4
+          : 3
         : material.unlit
           ? material.transparent && material.alphaCutoff == null
             ? 2

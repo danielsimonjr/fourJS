@@ -286,6 +286,7 @@ it("encodes colour and data slots in their designated transfer functions and rej
     clearcoatRoughnessMap: srgb,
     clearcoatNormalMap: srgb,
     clearcoatNormalScale: -0.25,
+    anisotropyMap: srgb,
     iridescenceMap: srgb,
     iridescenceThicknessMap: srgb,
   });
@@ -294,6 +295,9 @@ it("encodes colour and data slots in their designated transfer functions and rej
   const slots = write(m);
   expect(slots.baseColorTexture?.image.data).toEqual(
     Uint8Array.of(188, 188, 188, 64),
+  );
+  expect(slots.anisotropyTexture?.image.data).toEqual(
+    Uint8Array.of(55, 200, 55, 64),
   );
   expect(slots.normalTexture?.image.data).toEqual(
     Uint8Array.of(55, 55, 55, 64),

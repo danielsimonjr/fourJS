@@ -84,6 +84,7 @@ export interface WgpuPipelineRequest {
   readonly sheenMaps: boolean;
   readonly clearcoatMaps: boolean;
   readonly uvTransform?: boolean;
+  readonly anisotropyFrame?: "uv" | "tangent";
   readonly secondaryUv?: boolean;
   readonly environment?: boolean;
 }
@@ -125,6 +126,7 @@ export class WgpuPipelineMemo {
   #sheenMaps = false;
   #clearcoatMaps = false;
   #uvTransform = false;
+  #anisotropyFrame: "uv" | "tangent" | undefined;
   #secondaryUv = false;
   #environment = false;
 
@@ -195,6 +197,7 @@ export class WgpuPipelineMemo {
       this.#transmissionMap === request.transmissionMap &&
       this.#sheenMaps === request.sheenMaps &&
       this.#clearcoatMaps === request.clearcoatMaps &&
+      this.#anisotropyFrame === request.anisotropyFrame &&
       this.#secondaryUv === (request.secondaryUv === true) &&
       this.#uvTransform === (request.uvTransform === true) &&
       this.#environment === (request.environment === true) &&
@@ -240,6 +243,9 @@ export class WgpuPipelineMemo {
       ...(request.transmissionMap ? { transmissionMap: true } : {}),
       ...(request.sheenMaps ? { sheenMaps: true } : {}),
       ...(request.clearcoatMaps ? { clearcoatMaps: true } : {}),
+      ...(request.anisotropyFrame
+        ? { anisotropyFrame: request.anisotropyFrame }
+        : {}),
       ...(request.secondaryUv ? { secondaryUv: true } : {}),
       ...(request.uvTransform ? { uvTransform: true } : {}),
       ...(request.environment ? { environment: true } : {}),
@@ -273,6 +279,7 @@ export class WgpuPipelineMemo {
     this.#sheenMaps = request.sheenMaps;
     this.#clearcoatMaps = request.clearcoatMaps;
     this.#uvTransform = request.uvTransform === true;
+    this.#anisotropyFrame = request.anisotropyFrame;
     this.#secondaryUv = request.secondaryUv === true;
     this.#environment = request.environment === true;
     this.#hasStencil = hasStencil;
@@ -319,6 +326,7 @@ export interface MutableWgpuPipelineRequest {
   sheenMaps: boolean;
   clearcoatMaps: boolean;
   uvTransform: boolean;
+  anisotropyFrame: "uv" | "tangent" | undefined;
   secondaryUv: boolean;
   environment: boolean;
 }
@@ -352,6 +360,7 @@ export function createPipelineRequest(): MutableWgpuPipelineRequest {
     sheenMaps: false,
     clearcoatMaps: false,
     uvTransform: false,
+    anisotropyFrame: undefined,
     secondaryUv: false,
     environment: false,
   };

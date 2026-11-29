@@ -1112,3 +1112,25 @@ it("validates film parameters and tracks independently mapped film strength and 
   }
   material.dispose();
 });
+
+it("validates and dirties directional specular factors and the linear map", () => {
+  const m = new StandardMaterial();
+  expect([m.anisotropy, m.anisotropyRotation, m.anisotropyMap]).toEqual([
+    0,
+    0,
+    null,
+  ]);
+  const v = m.version;
+  m.anisotropy = 0.75;
+  m.anisotropyRotation = -2 * Math.PI;
+  m.anisotropyMap = fakeTexture();
+  expect(m.version).toBeGreaterThan(v);
+  expect(m.anisotropyMap).not.toBeNull();
+  expect(() => {
+    m.anisotropyRotation = NaN;
+  }).toThrow();
+  expect(() => {
+    m.anisotropy = 1.1;
+  }).toThrow();
+  m.dispose();
+});

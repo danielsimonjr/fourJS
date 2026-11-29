@@ -144,6 +144,67 @@ it("shares binary positions across materials and validates glTF factor bounds", 
       { alphaMode: "OPAQUE" },
     ],
   });
+  for (const props of [
+    { anisotropy: NaN },
+    { anisotropy: -0.1 },
+    { anisotropy: 1.1 },
+    { anisotropyRotation: Infinity },
+  ]) {
+    expect(() =>
+      exportMeshHierarchyGlb(
+        [{ geometry, surface: { ...surface, ...props } }],
+        [0],
+      ),
+    ).toThrow(/anisotropy/);
+  }
+  const film = {
+    iridescence: 0.5,
+    iridescenceIOR: 1.75,
+    iridescenceThicknessRange: [80, 510] as const,
+  };
+  const physical = exportMeshHierarchyGlb(
+    [
+      {
+        geometry,
+        surface: {
+          ...surface,
+          ...film,
+          anisotropy: 0.6,
+          anisotropyRotation: -0.4,
+        },
+      },
+    ],
+    [0],
+  );
+  expect(json(physical)).toMatchObject({
+    materials: [
+      {
+        extensions: {
+          KHR_materials_anisotropy: {
+            anisotropyStrength: 0.6,
+            anisotropyRotation: -0.4,
+          },
+          KHR_materials_iridescence: {
+            iridescenceFactor: 0.5,
+            iridescenceIor: 1.75,
+            iridescenceThicknessMinimum: 80,
+            iridescenceThicknessMaximum: 510,
+          },
+        },
+      },
+    ],
+  });
+  for (const props of [
+    { iridescence: -1 },
+    { iridescenceIOR: 0.5 },
+    { iridescenceThicknessRange: [40, 20] as const },
+  ])
+    expect(() =>
+      exportMeshHierarchyGlb(
+        [{ geometry, surface: { ...surface, ...props } }],
+        [0],
+      ),
+    ).toThrow(/iridescence/);
   const glass = { ...surface, transmission: 1 };
   for (const volume of [
     { thickness: 1 },

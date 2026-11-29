@@ -228,6 +228,14 @@ export interface StandardMaterialOptions extends MaterialOptions {
   /** Linear RGB tint of the fabric sheen layer. Black disables sheen. */
   /** Fraction of the base specular response replaced by thin-film interference. */
   iridescence?: number;
+  /** Directional specular stretch in [0,1]. */
+  anisotropy?: number;
+  /** Counterclockwise angle in the surface tangent plane, in radians. */
+  anisotropyRotation?: number;
+  /** Linear RG tangent direction and blue strength. */
+  anisotropyMap?: MaterialTexture | null;
+  /** Reverse the green direction component for textures authored with a downward V axis. */
+  anisotropyMapFlipY?: boolean;
   /** Refractive index of the film, starting at one. Defaults to 1.3. */
   iridescenceIOR?: number;
   /** Minimum and maximum film thickness in nanometres. Defaults to [100, 400]. */
@@ -366,6 +374,11 @@ function filmThickness(
   return Object.freeze([min, max] as const);
 }
 
+function anisotropyAngle(value: number): number {
+  if (!Number.isFinite(value))
+    throw new RangeError("Anisotropy rotation must be finite.");
+  return value;
+}
 function physicalFactor(value: number): number {
   if (!Number.isFinite(value) || value < 0 || value > 1)
     throw new RangeError("Physical material factors must be in [0,1].");
@@ -473,6 +486,10 @@ export class StandardMaterial extends Material {
 
   #roughness: number;
   readonly sheenColor: ColorRGB;
+  #anisotropy: number;
+  #anisotropyRotation: number;
+  #anisotropyMap: MaterialTexture | null;
+  readonly anisotropyMapFlipY: boolean;
   #iridescence: number;
   #iridescenceIOR: number;
   #iridescenceThicknessRange: readonly [number, number];
@@ -542,6 +559,10 @@ export class StandardMaterial extends Material {
     );
     this.#metalness = requireFiniteScalar("metalness", options.metalness ?? 0);
     this.#roughness = requireFiniteScalar("roughness", options.roughness ?? 1);
+    this.#anisotropy = physicalFactor(options.anisotropy ?? 0);
+    this.#anisotropyRotation = anisotropyAngle(options.anisotropyRotation ?? 0);
+    this.#anisotropyMap = options.anisotropyMap ?? null;
+    this.anisotropyMapFlipY = options.anisotropyMapFlipY ?? false;
     this.#iridescence = physicalFactor(options.iridescence ?? 0);
     this.#iridescenceIOR = filmIor(options.iridescenceIOR ?? 1.3);
     this.#iridescenceThicknessRange = filmThickness(
@@ -735,6 +756,30 @@ export class StandardMaterial extends Material {
     this.sheenColor.splice(0, 3, ...color);
     this.markDirty();
     return this;
+  }
+  /** Directional specular stretch in [0,1]. */
+  get anisotropy() {
+    return this.#anisotropy;
+  }
+  set anisotropy(value: number) {
+    this.#anisotropy = physicalFactor(value);
+    this.markDirty();
+  }
+  /** Counterclockwise tangent-space rotation in radians. */
+  get anisotropyRotation() {
+    return this.#anisotropyRotation;
+  }
+  set anisotropyRotation(value: number) {
+    this.#anisotropyRotation = anisotropyAngle(value);
+    this.markDirty();
+  }
+  /** Linear RG tangent direction and blue strength texture. */
+  get anisotropyMap() {
+    return this.#anisotropyMap;
+  }
+  set anisotropyMap(value: MaterialTexture | null) {
+    this.#anisotropyMap = value;
+    this.markDirty();
   }
   /** Thin-film interference strength in [0, 1]. Zero disables the film. */
   get iridescence(): number {
