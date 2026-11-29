@@ -230,7 +230,16 @@ export type {
   ObjPointData,
   ObjRange,
 } from "./obj.js";
+export { createExrLoader, exportExr } from "./exr.js";
+export type {
+  ExrImage,
+  ExrLoaderOptions,
+  ExrExportOptions,
+  ExrWindow,
+  ExrCompression,
+} from "./exr.js";
 export { exportRgbe } from "./rgbe-export.js";
+export { createKtx1TextureLoader, type Ktx1TextureOptions } from "./ktx1.js";
 export { createDdsTextureLoader, type DdsTextureOptions } from "./dds.js";
 export { createTgaTextureLoader, type TgaTextureOptions } from "./tga.js";
 export { createPlyLoader } from "./ply.js";

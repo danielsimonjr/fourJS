@@ -36,6 +36,12 @@ export async function probeUnlitMaterial(backend: "webgl" | "webgpu") {
     colorSpace: "srgb",
     data: Uint8Array.of(255, 0, 0, 255, 0, 255, 0, 0),
   });
+  const ignoredMap = new Texture({
+    width: 1,
+    height: 1,
+    data: Uint8Array.of(255, 128, 128, 255),
+  });
+  ignoredMap.dispose();
   const material = new StandardMaterial({
     unlit: true,
     baseColor: [1, 1, 1, 0.5],
@@ -43,6 +49,8 @@ export async function probeUnlitMaterial(backend: "webgl" | "webgpu") {
     vertexColors: true,
     emissive: [0, 7, 2],
     clearcoat: 1,
+    clearcoatNormalMap: ignoredMap,
+    metalRoughnessMap: ignoredMap,
     clearcoatRoughness: 0.5,
     ior: 2,
     metalness: 1,

@@ -164,8 +164,10 @@ import {
 
 const UV_TRANSFORM_EXTENSION = "KHR_texture_transform";
 const LIGHTS_EXTENSION = "KHR_lights_punctual";
-const UNLIT_EXTENSION = "KHR_materials_unlit";
+const SHEEN_EXTENSION = "KHR_materials_sheen";
 const SPECULAR_EXTENSION = "KHR_materials_specular";
+const UNLIT_EXTENSION = "KHR_materials_unlit";
+const TRANSMISSION_EXTENSION = "KHR_materials_transmission";
 const CLEARCOAT_EXTENSION = "KHR_materials_clearcoat";
 const IOR_EXTENSION = "KHR_materials_ior";
 const EMISSION_EXTENSION = "KHR_materials_emissive_strength";
@@ -308,7 +310,13 @@ export type GltfTextureSlot =
   | "normalTexture"
   | "occlusionTexture"
   | "specularTexture"
-  | "specularColorTexture";
+  | "sheenColorTexture"
+  | "sheenRoughnessTexture"
+  | "specularColorTexture"
+  | "transmissionTexture"
+  | "clearcoatTexture"
+  | "clearcoatRoughnessTexture"
+  | "clearcoatNormalTexture";
 
 /**
  * One glTF material at §59's metallic-roughness tier.
@@ -335,9 +343,20 @@ export interface GltfMaterialRecord {
   readonly ior?: number;
   /** Weight and linear tint from KHR_materials_specular. */
   readonly specularIntensity?: number;
+  readonly sheenColor?: readonly [number, number, number];
+  readonly sheenRoughness?: number;
+  readonly sheenColorTexture?: number | null;
+  readonly sheenRoughnessTexture?: number | null;
   readonly specularColor?: readonly [number, number, number];
   /** Dielectric reflection weight uses alpha, and its color texture uses sRGB components. */
   readonly specularTexture?: number | null;
+  /** Fraction of dielectric light transmitted and its linear red-channel texture. */
+  readonly transmission?: number;
+  readonly transmissionTexture?: number | null;
+  readonly clearcoatTexture?: number | null;
+  readonly clearcoatRoughnessTexture?: number | null;
+  readonly clearcoatNormalTexture?: number | null;
+  readonly clearcoatNormalScale?: number;
   readonly specularColorTexture?: number | null;
   /** Dielectric clearcoat layer and its perceptual roughness. */
   readonly clearcoat?: number;
@@ -2073,8 +2092,10 @@ async function parseGltf(
         !(
           entry === UV_TRANSFORM_EXTENSION ||
           entry === LIGHTS_EXTENSION ||
-          entry === UNLIT_EXTENSION ||
+          entry === SHEEN_EXTENSION ||
           entry === SPECULAR_EXTENSION ||
+          entry === UNLIT_EXTENSION ||
+          entry === TRANSMISSION_EXTENSION ||
           entry === CLEARCOAT_EXTENSION ||
           entry === IOR_EXTENSION ||
           entry === EMISSION_EXTENSION ||
@@ -2115,8 +2136,10 @@ async function parseGltf(
     const ignoredExtensions = asArray(used, url, "extensionsUsed").filter(
       (name) =>
         name !== LIGHTS_EXTENSION &&
-        name !== UNLIT_EXTENSION &&
+        name !== SHEEN_EXTENSION &&
         name !== SPECULAR_EXTENSION &&
+        name !== UNLIT_EXTENSION &&
+        name !== TRANSMISSION_EXTENSION &&
         name !== CLEARCOAT_EXTENSION &&
         name !== IOR_EXTENSION &&
         name !== EMISSION_EXTENSION,
@@ -2557,7 +2580,15 @@ async function parseGltf(
       specularColor: readonly [number, number, number] | undefined;
     let specularTexture: number | null = null,
       specularColorTexture: number | null = null;
+    let sheenColor: readonly [number, number, number] | undefined;
+    let sheenRoughness = 0;
+    let sheenColorTexture: number | null = null,
+      sheenRoughnessTexture: number | null = null;
+    let transmission: number | undefined;
+    let transmissionTexture: number | null = null;
     let clearcoat: number | undefined, clearcoatRoughness: number | undefined;
+    const coatMaps: Partial<Record<GltfTextureSlot, number>> = {};
+    let clearcoatNormalScale = 1;
     let emissiveStrength = 1;
     if (record["extensions"] !== undefined) {
       const extensions = asObject(
@@ -2565,13 +2596,46 @@ async function parseGltf(
         url,
         where + ".extensions",
       );
-      if (extensions[UNLIT_EXTENSION] !== undefined) {
-        asObject(
-          extensions[UNLIT_EXTENSION],
+      if (extensions[SHEEN_EXTENSION] !== undefined) {
+        const at = where + ".extensions." + SHEEN_EXTENSION;
+        const ext = asObject(extensions[SHEEN_EXTENSION], url, at);
+        const rgb = optionalTuple(
+          ext,
+          "sheenColorFactor",
+          3,
+          [0, 0, 0],
           url,
-          where + ".extensions." + UNLIT_EXTENSION,
+          at,
         );
-        unlit = true;
+        sheenRoughness = optionalNumber(
+          ext,
+          "sheenRoughnessFactor",
+          0,
+          url,
+          at,
+        );
+        if ([...rgb, sheenRoughness].some((v) => v < 0 || v > 1))
+          refuse(url, at, "Sheen factors must be in [0,1].");
+        sheenColor = [rgb[0], rgb[1], rgb[2]];
+        for (const key of [
+          "sheenColorTexture",
+          "sheenRoughnessTexture",
+        ] as const) {
+          if (ext[key] === undefined) continue;
+          const index = textureInfo(
+            ext[key],
+            at + "." + key,
+            key,
+            coordinates,
+            transforms,
+          );
+          referenceTexture(
+            index,
+            key === "sheenColorTexture" ? "srgb" : "linear",
+          );
+          if (key === "sheenColorTexture") sheenColorTexture = index;
+          else sheenRoughnessTexture = index;
+        }
       }
       if (extensions[SPECULAR_EXTENSION] !== undefined) {
         const at = where + ".extensions." + SPECULAR_EXTENSION;
@@ -2616,6 +2680,31 @@ async function parseGltf(
           else specularColorTexture = index;
         }
       }
+      if (extensions[UNLIT_EXTENSION] !== undefined) {
+        asObject(
+          extensions[UNLIT_EXTENSION],
+          url,
+          where + ".extensions." + UNLIT_EXTENSION,
+        );
+        unlit = true;
+      }
+      if (extensions[TRANSMISSION_EXTENSION] !== undefined) {
+        const at = where + ".extensions." + TRANSMISSION_EXTENSION;
+        const ext = asObject(extensions[TRANSMISSION_EXTENSION], url, at);
+        transmission = optionalNumber(ext, "transmissionFactor", 0, url, at);
+        if (transmission < 0 || transmission > 1)
+          refuse(url, at, "Transmission must be in [0,1].");
+        if (ext.transmissionTexture !== undefined) {
+          transmissionTexture = textureInfo(
+            ext.transmissionTexture,
+            at + ".transmissionTexture",
+            "transmissionTexture",
+            coordinates,
+            transforms,
+          );
+          referenceTexture(transmissionTexture, "linear");
+        }
+      }
       if (extensions[CLEARCOAT_EXTENSION] !== undefined) {
         const at = where + ".extensions." + CLEARCOAT_EXTENSION;
         const coat = asObject(extensions[CLEARCOAT_EXTENSION], url, at);
@@ -2638,9 +2727,26 @@ async function parseGltf(
           "clearcoatTexture",
           "clearcoatRoughnessTexture",
           "clearcoatNormalTexture",
-        ]) {
-          if (coat[key] !== undefined)
-            refuse(url, at + "." + key, "Textured clearcoat is not supported.");
+        ] as const) {
+          if (coat[key] === undefined) continue;
+          const path = at + "." + key;
+          const index = textureInfo(
+            coat[key],
+            path,
+            key,
+            coordinates,
+            transforms,
+          );
+          coatMaps[key] = index;
+          referenceTexture(index, "linear");
+          if (key === "clearcoatNormalTexture")
+            clearcoatNormalScale = optionalNumber(
+              asObject(coat[key], url, path),
+              "scale",
+              1,
+              url,
+              path,
+            );
         }
       }
       if (extensions[IOR_EXTENSION] !== undefined) {
@@ -2739,7 +2845,45 @@ async function parseGltf(
               specularColorTexture,
             ),
           }),
-      ...(clearcoat === undefined ? {} : { clearcoat, clearcoatRoughness }),
+      ...(sheenColor === undefined
+        ? {}
+        : {
+            sheenColor,
+            sheenRoughness,
+            sheenColorTexture: usable("sheenColorTexture", sheenColorTexture),
+            sheenRoughnessTexture: usable(
+              "sheenRoughnessTexture",
+              sheenRoughnessTexture,
+            ),
+          }),
+      ...(transmission === undefined
+        ? {}
+        : {
+            transmission,
+            transmissionTexture: usable(
+              "transmissionTexture",
+              transmissionTexture,
+            ),
+          }),
+      ...(clearcoat === undefined
+        ? {}
+        : {
+            clearcoat,
+            clearcoatRoughness,
+            clearcoatNormalScale,
+            clearcoatTexture: usable(
+              "clearcoatTexture",
+              coatMaps.clearcoatTexture ?? null,
+            ),
+            clearcoatRoughnessTexture: usable(
+              "clearcoatRoughnessTexture",
+              coatMaps.clearcoatRoughnessTexture ?? null,
+            ),
+            clearcoatNormalTexture: usable(
+              "clearcoatNormalTexture",
+              coatMaps.clearcoatNormalTexture ?? null,
+            ),
+          }),
       emissive: [
         emissive[0] * emissiveStrength,
         emissive[1] * emissiveStrength,
@@ -2958,6 +3102,42 @@ async function parseGltf(
         emissiveTexture: drop("emissiveTexture", material.emissiveTexture),
         normalTexture: drop("normalTexture", material.normalTexture),
         occlusionTexture: drop("occlusionTexture", material.occlusionTexture),
+        ...(material.sheenColor === undefined
+          ? {}
+          : {
+              sheenColorTexture: drop(
+                "sheenColorTexture",
+                material.sheenColorTexture ?? null,
+              ),
+              sheenRoughnessTexture: drop(
+                "sheenRoughnessTexture",
+                material.sheenRoughnessTexture ?? null,
+              ),
+            }),
+        ...(material.transmission === undefined
+          ? {}
+          : {
+              transmissionTexture: drop(
+                "transmissionTexture",
+                material.transmissionTexture ?? null,
+              ),
+            }),
+        ...(material.clearcoat === undefined
+          ? {}
+          : {
+              clearcoatTexture: drop(
+                "clearcoatTexture",
+                material.clearcoatTexture ?? null,
+              ),
+              clearcoatRoughnessTexture: drop(
+                "clearcoatRoughnessTexture",
+                material.clearcoatRoughnessTexture ?? null,
+              ),
+              clearcoatNormalTexture: drop(
+                "clearcoatNormalTexture",
+                material.clearcoatNormalTexture ?? null,
+              ),
+            }),
         ...(material.specularIntensity === undefined
           ? {}
           : {

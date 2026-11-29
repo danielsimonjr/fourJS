@@ -44,3 +44,5 @@ Workspace name `@fourjs/math`; publishes as `@danielsimonjr/fourjs-math`.
 linear Rec. 2020 colors. Use `"linear"` as the destination for native material
 colors. Negative and HDR components are preserved. `rgbLuminance(rgb, space)`
 returns relative luminance in the source gamut.
+
+`boxIntersectsTriangle(box, triangle)` tests inclusive overlap of a finite axis-aligned box and a triangle. Boundary contacts count, including a triangle that collapses to a point or a segment.

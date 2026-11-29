@@ -48,6 +48,7 @@ export { ComputeWorkloadRegistry } from "./compute-workloads.js";
 export type { ClipScope, RenderItemClip, RenderItemStencil } from "./clip.js";
 export { ClipPlaneAllocator, MAX_CLIP_PLANES } from "./clip.js";
 
+export { ColorLutEffect, type ColorLutSource } from "./color-lut.js";
 export { createBloomPasses, type BloomOptions } from "./bloom.js";
 
 export type { ScissorRect } from "./scissor.js";
@@ -441,3 +442,5 @@ export {
   packViewFog,
   type SceneFog,
 } from "./scene-fog.js";
+
+export { TransmissionCapture } from "./transmission-capture.js";
