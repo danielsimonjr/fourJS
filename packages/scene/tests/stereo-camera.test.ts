@@ -44,6 +44,18 @@ describe("StereoCamera", () => {
     expect(rig.left.transform.worldMatrix.elements[12]).toBeCloseTo(5);
     expect(source.parent).toBe(parent);
   });
+  it("honors cameras that exclude inherited scale when measuring the eye baseline", () => {
+    const source = new PerspectiveCamera();
+    const parent = new Group();
+    parent.transform.scale.set(3, 4, 5);
+    parent.add(source);
+    const rig = new StereoCamera({ eyeSeparation: 2 });
+    rig.update(source);
+    expect(rig.right.transform.worldMatrix.elements[12]).toBeCloseTo(3);
+    source.ignoreViewScale = true;
+    rig.update(source);
+    expect(rig.right.transform.worldMatrix.elements[12]).toBeCloseTo(1);
+  });
   it("inherits image tiles, masks and infinite clipping in both backend conventions", () => {
     const source = new PerspectiveCamera({ near: 0.5, far: Infinity });
     source.setViewOffset(200, 100, 20, 0, 100, 100);

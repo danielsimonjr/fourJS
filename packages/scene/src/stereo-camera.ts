@@ -85,8 +85,7 @@ export class StereoCamera {
       );
     }
     source.updateProjectionMatrix(depthRange);
-    source.updateViewMatrix();
-    this.#world.copy(source.viewMatrix).invert();
+    source.getViewWorldMatrix(this.#world);
     this.#updateEye(this.#left, source, -this.eyeSeparation / 2, depthRange);
     this.#updateEye(this.#right, source, this.eyeSeparation / 2, depthRange);
   }
