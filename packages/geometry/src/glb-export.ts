@@ -463,7 +463,10 @@ export function exportMeshHierarchyGlb(
     )
       throw new RangeError("Invalid glTF node morph weights.");
     return {
-      extras: node.extras === undefined ? undefined : cloneJsonValue(node.extras, "node.extras"),
+      extras:
+        node.extras === undefined
+          ? undefined
+          : cloneJsonValue(node.extras, "node.extras"),
       name: node.name,
       mesh,
       camera,

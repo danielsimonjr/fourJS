@@ -127,7 +127,9 @@ import {
 function editableExtras(value: JsonValue): unknown {
   if (Array.isArray(value)) return value.map(editableExtras);
   if (value !== null && typeof value === "object")
-    return Object.fromEntries(Object.entries(value).map(([key, child]) => [key, editableExtras(child)]));
+    return Object.fromEntries(
+      Object.entries(value).map(([key, child]) => [key, editableExtras(child)]),
+    );
   return value;
 }
 
@@ -551,7 +553,8 @@ export function instantiateGltf(asset: GltfAsset): GltfInstance {
     }
     if (camera && camera !== node) node.add(camera);
     node.name = record.name || (node === camera ? camera.name : "");
-    if (record.extras !== undefined) node.metadata["gltfExtras"] = editableExtras(record.extras);
+    if (record.extras !== undefined)
+      node.metadata["gltfExtras"] = editableExtras(record.extras);
     let sharedWeights: Float32Array | undefined;
     // The loader refuses differing `targets.length` across a mesh's
     // primitives, so one count sizes the array every Mesh of this node shares.
