@@ -122,7 +122,15 @@ it("round trips tangent-only morphs and poses the original signed tangent before
   const first = await read(exportMeshSceneGlb(mesh));
   const fromStreams = instantiateGltf(
     new GltfAsset({
-      ...first,
+      url: first.url,
+      materials: first.materials,
+      textures: first.textures,
+      nodes: first.nodes,
+      scenes: first.scenes,
+      defaultScene: first.defaultScene,
+      skins: first.skins,
+      animations: first.animations,
+      ignored: first.ignored,
       meshes: first.meshes.map((m) => ({ ...m, morphTargetCount: undefined })),
     }),
   );
