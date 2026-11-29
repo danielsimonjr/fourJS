@@ -1029,6 +1029,7 @@ class TestStandardMaterial {
 
   emissiveMap?: ItemTexture | null;
   normalMap?: ItemTexture | null;
+  clearcoatNormalMap?: ItemTexture | null;
   occlusionMap?: ItemTexture | null;
   normalScale = 1;
   occlusionStrength = 1;
@@ -13516,9 +13517,9 @@ describe("Standard material normal and occlusion maps", () => {
     const material = Object.assign(new TestStandardMaterial(), {
       normalMapFlipY: true,
       clearcoatNormalMapFlipY: true,
-      normalMap: new TestTexture().asTexture,
-      clearcoatNormalMap: new TestTexture().asTexture,
     });
+    material.normalMap = new TestTexture().asTexture;
+    material.clearcoatNormalMap = new TestTexture().asTexture;
     root.add(standardRenderable(geometry, material));
     const draw = () => {
       gl.reset();
