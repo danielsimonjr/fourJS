@@ -1,4 +1,14 @@
 import {
+  trackWebXRHits,
+  type WebXRHitTestOptions,
+  type WebXRHitTest,
+} from "./webxr-hits.js";
+import {
+  trackWebXRInputs,
+  type WebXRControllerEvent,
+  type WebXRController,
+} from "./webxr-input.js";
+import {
   Camera,
   resolveWorldTransforms,
   type Node,
@@ -6,68 +16,20 @@ import {
 } from "@fourjs/scene";
 import type { WebglRenderer } from "@fourjs/render-webgl";
 
-/** The pose and projection supplied by the XR runtime for one eye. */
-export interface WebXRView {
-  readonly eye: string;
-  readonly projectionMatrix: Float32Array;
-  readonly transform: {
-    readonly position: {
-      readonly x: number;
-      readonly y: number;
-      readonly z: number;
-    };
-    readonly orientation: {
-      readonly x: number;
-      readonly y: number;
-      readonly z: number;
-      readonly w: number;
-    };
-  };
-}
-
-/** The subset of XRFrame consumed by the stereo rendering loop. */
-export interface WebXRFrame {
-  getViewerPose(
-    referenceSpace: object,
-  ): { readonly views: readonly WebXRView[] } | null | undefined;
-}
-
-/** The compositor's conventional WebGL base layer. */
-export interface WebXRLayer {
-  readonly framebuffer: object | null;
-  readonly framebufferWidth: number;
-  readonly framebufferHeight: number;
-  getViewport(view: WebXRView):
-    | {
-        readonly x: number;
-        readonly y: number;
-        readonly width: number;
-        readonly height: number;
-      }
-    | null
-    | undefined;
-}
-
-/** The session operations used for WebGL base-layer presentation. */
-export interface WebXRSession<Layer extends WebXRLayer = WebXRLayer> {
-  readonly renderState: {
-    readonly depthNear: number;
-    readonly depthFar: number;
-  };
-  requestReferenceSpace(
-    type: "viewer" | "local" | "local-floor" | "bounded-floor" | "unbounded",
-  ): Promise<object>;
-  updateRenderState(state: {
-    baseLayer?: Layer | undefined;
-  }): void | Promise<void>;
-  requestAnimationFrame(
-    callback: (time: number, frame: WebXRFrame) => void,
-  ): number;
-  cancelAnimationFrame(handle: number): void;
-  addEventListener(type: "end", listener: () => void): void;
-  removeEventListener(type: "end", listener: () => void): void;
-  end(): Promise<void>;
-}
+import type {
+  WebXRFrame,
+  WebXRSession,
+  WebXRLayer,
+  WebXRInputSource,
+} from "./webxr-types.js";
+export type {
+  WebXRFrame,
+  WebXRSession,
+  WebXRLayer,
+  WebXRView,
+  WebXRTransform,
+  WebXRInputSource,
+} from "./webxr-types.js";
 
 /** Configuration for a WebXR presentation using an initialized WebGL 2 renderer. */
 export interface WebXRPresentationOptions<
@@ -81,6 +43,8 @@ export interface WebXRPresentationOptions<
   referenceSpaceType?: Parameters<WebXRSession["requestReferenceSpace"]>[0];
   /** Defaults to the browser's XRWebGLLayer constructor, with depth and alpha enabled. */
   createLayer?: (session: WebXRSession<Layer>, gl: object) => Layer;
+  /** Receives source connection, disconnection and selection or squeeze actions. */
+  onInput?: (event: WebXRControllerEvent) => void;
   /** Runs once per tracked XR frame before rendering all of its views. */
   onFrame?: (
     time: number,
@@ -94,6 +58,9 @@ export interface WebXRPresentation {
   readonly referenceSpace: object;
   readonly views: readonly Viewport[];
   readonly active: boolean;
+  /** Request persistent or transient environmental hits from the active session. */
+  requestHitTest(options?: WebXRHitTestOptions): Promise<WebXRHitTest>;
+  readonly controllers: ReadonlyMap<WebXRInputSource, WebXRController>;
   end(): Promise<void>;
 }
 
@@ -142,6 +109,8 @@ export async function startWebXRPresentation<Layer extends WebXRLayer>(
   let active = true;
   let scheduled: number | null = null;
   let ending: Promise<void> | undefined;
+  let hits: ReturnType<typeof trackWebXRHits> | undefined;
+  let inputs: ReturnType<typeof trackWebXRInputs> | undefined;
   const views: Viewport[] = [];
   const eyeViews: Viewport[] = [];
 
@@ -153,11 +122,23 @@ export async function startWebXRPresentation<Layer extends WebXRLayer>(
     if (scheduled !== null) session.cancelAnimationFrame(scheduled);
     scheduled = null;
     views.length = 0;
+    try {
+      hits?.end();
+    } finally {
+      inputs?.end();
+    }
   }
 
   function end(): Promise<void> {
     if (!active) return ending ?? Promise.resolve();
-    detach();
+    try {
+      detach();
+    } catch (error) {
+      ending = session.end().then(() => {
+        throw error;
+      });
+      return ending;
+    }
     ending = session.end();
     return ending;
   }
@@ -182,6 +163,11 @@ export async function startWebXRPresentation<Layer extends WebXRLayer>(
     const layer = (options.createLayer ?? createBaseLayer)(session, gl);
     await session.updateRenderState({ baseLayer: layer });
     if (!active) throw new Error("XR session ended during presentation setup.");
+    const hitTests = trackWebXRHits(session, referenceSpace);
+    hits = hitTests;
+    inputs = trackWebXRInputs(session, referenceSpace, options.onInput);
+    inputs.start();
+    if (!active) throw new Error("XR session ended during input setup.");
     const surface = {
       framebuffer: {} as object,
       width: 0,
@@ -193,6 +179,8 @@ export async function startWebXRPresentation<Layer extends WebXRLayer>(
       scheduled = null;
       if (!active) return;
       try {
+        hits?.update(xrFrame);
+        inputs?.update(xrFrame);
         const pose = xrFrame.getViewerPose(referenceSpace);
         views.length = 0;
         if (pose) {
@@ -256,6 +244,8 @@ export async function startWebXRPresentation<Layer extends WebXRLayer>(
     scheduled = session.requestAnimationFrame(frame);
     return {
       referenceSpace,
+      controllers: inputs.controllers,
+      requestHitTest: (options) => hitTests.request(options),
       views,
       get active() {
         return active;

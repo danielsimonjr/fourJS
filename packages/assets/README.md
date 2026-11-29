@@ -79,6 +79,16 @@ without it a required extension is refused and an optional one uses the
 uncompressed accessors. Counts, sizes and budgets are verified and any ABI
 failure poisons the instance. ABI: `docs/guides/security-and-untrusted-content.md`.
 
+## glTF WebP and AVIF images
+
+Pass `decodeWebp` or `decodeAvif` to `createGltfLoader` to enable
+`EXT_texture_webp` or `EXT_texture_avif`. The existing bounded decoder factories
+supply these callbacks. Each source uses its format-specific header probe and
+the ordinary texture limits, row flip, sampler and material color-space rules.
+Without a decoder, an optional extension uses the core image when present. A
+required extension needs its decoder. If multiple supported formats are offered,
+the loader prefers a usable Basis source, then WebP, AVIF and the core source.
+
 ## glTF `KHR_texture_basisu` and morph-weight clips
 
 `createGltfLoader({ basisTranscoder, supportedFormats? })` routes a texture
@@ -166,3 +176,11 @@ material IDs retain the object tint or the original AMF loader's default blue.
 The loader bounds input with `maximumBytes` and cumulative decoded storage with
 `maximumDecodedBytes`. Constellations, textures, composite materials and curved
 edges are unsupported.
+
+## DDS textures
+
+`createDdsTextureLoader({ face, level })` loads a selected surface as a native RGBA8 texture. It supports DXT1, DXT3, DXT5, 24-bit RGB/BGR and 32-bit RGBA/BGRA DDS files, including complete cubemaps. Face order is +X, −X, +Y, −Y, +Z, −Z. Both selectors default to zero. The loader checks the complete mip and face layout before decoding the selected surface.
+
+## KTX 1.1 textures
+
+`createKtx1TextureLoader({ face, level })` decodes 2D and cubemap surfaces stored as RGB/BGR, RGBA/BGRA or BC1/2/3 or ETC1 blocks. It reads both byte orders and normalizes explicit `KTXOrientation` metadata. Without orientation metadata it preserves the stored row order. Select the sampling color space with the native texture loader's `colorSpace` option.

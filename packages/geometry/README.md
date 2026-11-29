@@ -8,6 +8,13 @@ Implements the MVP tier of §50–53 in [`docs/SPECIFICATION.md`](../../docs/SPE
 
 `dashedLineGeometry(points, { dashSize, gapSize, offset, scale })` returns native line geometry. The pattern follows local 3D distance through corners. Use `closed` to include the closing edge or `segments` to restart the pattern at each independent pair.
 
+## Crease-angle normals
+
+`creasedNormalsGeometry(mesh, angle)` rebuilds base normals with an angular
+smoothing threshold in radians. Coincident triangle corners can share shading
+across UV seams. The default threshold is 60 degrees, and zero gives flat
+shading. The output owns its expanded attribute streams.
+
 ## Projecting decals
 
 `decalGeometry` clips base mesh triangles to an oriented projector and returns a world-space triangle mesh. Attach the decal mesh to a world-space root with an identity transform. A negative width or height mirrors its projected UVs. The output includes interpolated normals when the source supplies them.
@@ -30,6 +37,7 @@ scene.add(decal);
 - **`BufferGeometry`** — positions, optional normals, index (`GeometryIndexArray`), draw mode (`GeometryDrawMode`, including `"lines"`), and bounds (`GeometryBounds`).
 - **PLY export** — `exportPly(meshes, format)` writes indexed or unindexed triangles, or point clouds, with optional affine transforms, normals, UVs, and vertex colors. The default format is `"ascii"`. Choose `"binary_little_endian"` or `"binary_big_endian"` for binary output. RGB uses sRGB bytes and alpha uses linear bytes.
 - **2D primitive factories** — `boxGeometry`, `planeGeometry`, `circleGeometry2D`, `polygonGeometry2D`, each with an options type.
+- **Camera frustum guides** — `new CameraFrustumGeometry(camera.inverseProjectionMatrix)` shows the local clip volume and up direction. Attach the line mesh to the camera and call `updateProjection` after changing its lens. Set `depthRange` for zero-to-one projections and `farDistance` for an infinite far plane.
 - **Wide 3D lines** — `wideLineGeometry(points, { clipFromLocal, viewportWidth, viewportHeight, width })` converts a polyline to native triangles at a constant pixel width. Supply the active projection × view × world matrix and rebuild when it changes. Supports independent segments, closed loops and bounded miter joins.
 - **3D primitive factories** — `sphereGeometry`, `cylinderGeometry`, `coneGeometry`, `capsuleGeometry`, `torusGeometry`, `latheGeometry`, `tubeGeometry`, `extrudeGeometry`, `heightFieldGeometry`.
 - **`Path`** (§51) — the six segment kinds, a fluent builder, flatten / subdivide / simplify / reverse / transform, length and point/tangent/normal evaluation, closest-point queries, `fillRings` for the two fill rules, and flatten-then-clip Booleans (`booleanOp` / `union` / `intersect` / `subtract` / `xor`).
@@ -79,6 +87,11 @@ to build a renderable UV patch. The builder generates positions, surface normals
 texture coordinates and indexed triangles from the supplied function.
 
 The GLB hierarchy exporter accepts named transform channels with STEP, LINEAR or CUBICSPLINE interpolation. Each animation target uses local translation, rotation and scale. Time accessors store their first and last sample and are independent of vertex buffers.
+
+`tessellateMesh(mesh, maxEdgeLength, maxIterations, maxTriangles)` bisects
+the longest edge of each oversized triangle per pass. The output has independent
+corners with interpolated UVs, colors, normals and absolute morph streams.
+Skinned midpoints retain the four strongest combined joint influences.
 
 GLB material export writes `KHR_materials_unlit` for native `UnlitMaterial` and for `StandardMaterial` with `unlit: true`. Unlit exports include the base color, its texture, and alpha settings.
 
