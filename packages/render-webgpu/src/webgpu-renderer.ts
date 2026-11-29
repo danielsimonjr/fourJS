@@ -1548,7 +1548,8 @@ export class WebgpuRenderer implements Renderer {
     this.#growUniforms(
       device,
       layout,
-      views.length * (1 + items.length + standardUvBlocks + (cube === null ? 0 : 1)) +
+      views.length *
+        (1 + items.length + standardUvBlocks + (cube === null ? 0 : 1)) +
         items.length * shadowTiles,
     );
     const bindGroup = this.#bindGroup;
