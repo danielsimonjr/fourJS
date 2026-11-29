@@ -34,6 +34,7 @@ export {
 export type { TrackballRigOptions } from "./trackball.js";
 export { DEFAULT_TRACKBALL_RADIUS, TrackballRig } from "./trackball.js";
 export { Group } from "./group.js";
+export { LOD, isLODVisible, type LODLevel } from "./lod.js";
 export type {
   NodeSpaceOptions,
   NodeSpaceSerializerShape,

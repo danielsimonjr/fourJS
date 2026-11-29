@@ -23,6 +23,8 @@ import {
 import {
   ALL_LAYERS,
   Group,
+  LOD,
+  PoseBuffer,
   Node,
   OrthographicCamera,
   PerspectiveCamera,
@@ -41,6 +43,7 @@ import {
   Sprite,
   Texture,
   buildRenderList,
+  buildInterpolatedRenderList,
   buildViewRenderList,
   compareRenderItems,
   sortRenderListByDepth,
@@ -563,5 +566,72 @@ describe("buildViewRenderList — allocation (§7b, plan D7)", () => {
     expect(constructionCount()).toBe(0);
     expect(out.length).toBeGreaterThan(0);
     expect(out.length).toBeLessThan(100);
+  });
+});
+
+describe("per-view LOD", () => {
+  it("selects nested subtrees independently for two transformed cameras without altering visibility", () => {
+    const scene = new Scene(),
+      parent = new Group(),
+      outer = new LOD(),
+      inner = new LOD();
+    const near = quad(),
+      medium = quad(),
+      far = quad(),
+      ordinary = quad();
+    outer.addLevel(inner, 0).addLevel(far, 10).add(ordinary);
+    inner.addLevel(near, 0).addLevel(medium, 3);
+    parent.transform.position.set(20, 0, 0);
+    parent.add(outer);
+    scene.add(parent);
+    const a = orthoView(),
+      b = orthoView();
+    const rig = new Group();
+    rig.transform.position.set(20, 0, 0);
+    rig.add(a.camera, b.camera);
+    a.camera.transform.position.set(0, 0, 2);
+    b.camera.transform.position.set(0, 0, 10);
+    const items = frameList(scene);
+    const geometries = (v: Viewport) =>
+      buildViewRenderList(items, v, []).map((i) => i.geometry);
+    expect(geometries(a.view)).toEqual([near.geometry, ordinary.geometry]);
+    expect(geometries(b.view)).toEqual([far.geometry, ordinary.geometry]);
+    a.camera.transform.position.set(0, 0, 3);
+    expect(geometries(a.view)).toEqual([medium.geometry, ordinary.geometry]);
+    expect([inner, near, medium, far].every((n) => n.visible)).toBe(true);
+    expect(
+      items.filter((item) => item.castShadow).map((i) => i.geometry),
+    ).toEqual([near.geometry, ordinary.geometry]);
+    const fromInside = buildRenderList(medium, []);
+    expect(buildViewRenderList(fromInside, b.view, [])).toHaveLength(0);
+    scene.add(medium);
+    expect(
+      buildViewRenderList(buildRenderList(medium, fromInside), b.view, []),
+    ).toHaveLength(1);
+  });
+
+  it("uses an interpolated LOD origin for the corresponding frame and retains independently built lists", () => {
+    const scene = new Scene(),
+      rig = new Group(),
+      lod = new LOD(),
+      near = quad(),
+      far = quad();
+    rig.add(lod.addLevel(near).addLevel(far, 5));
+    scene.add(rig);
+    const poses = new PoseBuffer();
+    poses.track(rig);
+    poses.capture();
+    rig.transform.position.set(10, 0, 0);
+    poses.capture();
+    const { camera, view } = orthoView();
+    camera.transform.position.set(0, 0, 0);
+    const before = buildInterpolatedRenderList(scene, poses, 0, []);
+    const after = buildInterpolatedRenderList(scene, poses, 1, []);
+    expect(
+      buildViewRenderList(before, view, []).map((i) => i.geometry),
+    ).toEqual([near.geometry]);
+    expect(buildViewRenderList(after, view, []).map((i) => i.geometry)).toEqual(
+      [far.geometry],
+    );
   });
 });
