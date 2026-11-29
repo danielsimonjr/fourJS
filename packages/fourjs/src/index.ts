@@ -175,3 +175,5 @@ export type {
   WebXRPresentation,
 } from "./webxr.js";
 export { startWebXRPresentation } from "./webxr.js";
+
+export { instantiateBvh, type BvhInstance } from "./bvh.js";

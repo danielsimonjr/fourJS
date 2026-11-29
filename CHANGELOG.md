@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-11-29 — BVH motion capture
+
+- Load BVH joint hierarchies, rest offsets and ordered motion channels into native skeletons and mixer-ready animation clips.
+
 ### 2026-11-29 — dielectric specular materials
 
 - WebGL and WebGPU shade standard materials with independent dielectric reflection strength, tint and texture bindings. glTF import and textured GLB export preserve `KHR_materials_specular` factors, textures and UV transforms.

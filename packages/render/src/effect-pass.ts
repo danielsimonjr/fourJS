@@ -100,6 +100,15 @@ import {
 import type { RenderTarget, RenderTargetTexture } from "./render-target.js";
 import { isRenderTargetTexture } from "./render-target.js";
 
+/** Output operators in the order used by the backend shader uniforms. */
+export const TONE_MAPPING_OPERATORS = Object.freeze([
+  "none",
+  "reinhard",
+  "aces",
+  "cineon",
+  "neutral",
+] as const);
+
 /**
  * A straight copy of the source texture — §70's blit, and the identity element
  * of an effect chain.
@@ -206,7 +215,7 @@ export interface ColorGradeEffect {
  *
  * ## Exposure and tone mapping
  *
- * Exposure multiplies linear RGB before the optional per-channel operator.
+ * Exposure multiplies linear RGB before the selected operator. Cineon applies a filmic toe and shoulder. Khronos PBR Neutral compresses and desaturates bright highlights.
  * Reinhard maps nonnegative x to x/(1+x). ACES uses the Narkowicz fitted
  * filmic curve. The default leaves the source's linear intensity unchanged.
  * Alpha passes through unchanged. An 8-bit source saturates before the
@@ -225,8 +234,8 @@ export interface OutputTransformEffect {
   readonly kind: "output-transform";
   /** Linear RGB multiplier before tone mapping. Defaults to 1. */
   readonly exposure?: number;
-  /** Channel-wise operator before sRGB encoding. Defaults to none. */
-  readonly toneMapping?: "none" | "reinhard" | "aces";
+  /** Tone-mapping operator before sRGB encoding. Defaults to none. */
+  readonly toneMapping?: (typeof TONE_MAPPING_OPERATORS)[number];
 }
 
 /**
@@ -682,7 +691,7 @@ export function validateEffectRenderPass(pass: EffectRenderPass): void {
       validateCoefficient("exposure", effect.exposure);
       if (
         effect.toneMapping !== undefined &&
-        !["none", "reinhard", "aces"].includes(effect.toneMapping)
+        !TONE_MAPPING_OPERATORS.includes(effect.toneMapping)
       ) {
         throw new RangeError("Unknown output tone-mapping operator.");
       }
