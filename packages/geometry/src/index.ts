@@ -23,6 +23,8 @@ export {
   dodecahedronGeometry,
   polyhedronGeometry,
 } from "./polyhedron.js";
+export type { TorusKnotGeometryOptions } from "./torus-knot.js";
+export { torusKnotGeometry } from "./torus-knot.js";
 export type {
   CapsuleGeometryOptions,
   ExtrudeGeometryOptions,
