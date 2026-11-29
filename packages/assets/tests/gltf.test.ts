@@ -934,15 +934,23 @@ describe("buffer views and accessors (§96 bounds checking)", () => {
     );
   });
 
-  it("refuses an accessor without a bufferView by name", async () => {
-    await expectRefusal(
-      load(
-        corrupt(triangleDocument(), (c) => {
-          delete (c["accessors"] as Record<string, unknown>[])[0]["bufferView"];
-        }),
-      ),
-      /without a bufferView/,
+  it("materializes bounded implicit-zero accessors and rejects a byte offset without storage", async () => {
+    const doc = corrupt(triangleDocument(), (c) => {
+      const accessors = c.accessors as Record<string, unknown>[];
+      delete accessors[0].bufferView;
+      delete accessors[1].bufferView;
+    });
+    const asset = await load(doc, { maximumSparseBytes: 42 });
+    expect(asset.meshes[0].primitives[0].positions).toEqual(
+      new Float32Array(9),
     );
+    expect(asset.meshes[0].primitives[0].indices).toEqual(new Uint16Array(3));
+    await expectRefusal(
+      load(doc, { maximumSparseBytes: 41 }),
+      /maximumSparseBytes/,
+    );
+    (doc.accessors as Record<string, unknown>[])[0].byteOffset = 0;
+    await expectRefusal(load(doc), /byteOffset/);
   });
 
   it("refuses an unknown componentType", async () => {
@@ -2845,7 +2853,10 @@ describe("sparse accessor overlays", () => {
     for (const edit of edits) {
       const doc = triangleDocument();
       edit(patch(doc, 0, new Uint16Array([1]), new Float32Array(3), true));
-      await expectRefusal(load(doc), /sparse|out of range/);
+      await expectRefusal(
+        load(doc),
+        /sparse|out of range|byteOffset requires a base bufferView/,
+      );
     }
     const bad = triangleDocument();
     patch(bad, 0, new Uint16Array([1]), new Float32Array([0, NaN, 0]), true);
