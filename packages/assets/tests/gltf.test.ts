@@ -501,6 +501,45 @@ describe("document shell", () => {
     );
   });
 
+  it("loads dielectric IOR and scales linear emission for required material extensions", async () => {
+    const asset = await load(
+      corrupt(triangleDocument(), (c) => {
+        c["extensionsRequired"] = c["extensionsUsed"] = [
+          "KHR_materials_ior",
+          "KHR_materials_emissive_strength",
+        ];
+        c["materials"] = [
+          {
+            emissiveFactor: [0.25, 0.5, 1],
+            extensions: {
+              KHR_materials_ior: { ior: 2.4 },
+              KHR_materials_emissive_strength: { emissiveStrength: 4 },
+            },
+          },
+        ];
+      }),
+    );
+    expect(asset.materials[0].ior).toBe(2.4);
+    expect(asset.materials[0].emissive).toEqual([1, 2, 4]);
+    expect(asset.ignored).toEqual([]);
+  });
+
+  it("rejects invalid optical material factors", async () => {
+    for (const extensions of [
+      { KHR_materials_ior: { ior: 0.5 } },
+      { KHR_materials_emissive_strength: { emissiveStrength: -1 } },
+    ]) {
+      await expectRefusal(
+        load(
+          corrupt(triangleDocument(), (c) => {
+            c["materials"] = [{ extensions }];
+          }),
+        ),
+        /ior must|emissiveStrength must/,
+      );
+    }
+  });
+
   it("records extensionsUsed and cameras as ignored", async () => {
     const asset = await load(
       corrupt(triangleDocument(), (c) => {
@@ -2443,7 +2482,7 @@ describe("animations", () => {
     expect([...animation.channels[0].values]).toEqual([0, 0, 0, 1, 2, 3]);
   });
 
-  it("refuses CUBICSPLINE by name", async () => {
+  it("refuses CUBICSPLINE without three output groups per key", async () => {
     await expectRefusal(
       load(
         corrupt(skinnedDocument(), (c) => {
@@ -2453,7 +2492,24 @@ describe("animations", () => {
           animations[0].samplers[0].interpolation = "CUBICSPLINE";
         }),
       ),
-      /CUBICSPLINE samplers are refused/,
+      /CUBICSPLINE requires an incoming tangent/,
+    );
+  });
+
+  it("requires at least two timestamps for a CUBICSPLINE sampler", async () => {
+    await expectRefusal(
+      load(
+        corrupt(skinnedDocument(), (document) => {
+          const animations = document["animations"] as {
+            samplers: { input: number; interpolation: string }[];
+          }[];
+          const sampler = animations[0].samplers[0];
+          sampler.interpolation = "CUBICSPLINE";
+          (document["accessors"] as { count: number }[])[sampler.input].count =
+            1;
+        }),
+      ),
+      /CUBICSPLINE requires at least two keyframes/,
     );
   });
 

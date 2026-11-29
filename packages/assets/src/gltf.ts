@@ -62,11 +62,12 @@
  *
  * **Refused, loudly and by name** (§85, §96 — retrying cannot fix a file):
  * any `extensionsRequired` entry other than `KHR_draco_mesh_compression`
- * (with `dracoDecoder`) and `KHR_texture_basisu` (with `basisTranscoder`),
+ * (with `dracoDecoder`), `KHR_texture_basisu` (with `basisTranscoder`),
+ * `KHR_materials_ior`, and `KHR_materials_emissive_strength`,
  * sparse accessors, more than four morph targets (`primitive.targets.length`
  * or `meshes.weights`/`nodes.weights` outside 1..4, a target `TANGENT`
- * stream), `CUBICSPLINE` samplers, `MASK` alpha (no cutoff in the material
- * tier), strip/fan primitive modes, `TEXCOORD_1`-indexed texture slots,
+ * stream), `MASK` alpha (no cutoff in the material tier), strip/fan
+ * primitive modes, `TEXCOORD_1`-indexed texture slots,
  * accessors without a buffer view (except Draco-backed ones), and non-base64
  * `data:` URIs.
  *
@@ -157,6 +158,8 @@ import {
   type TextureWrapMode,
 } from "./texture.js";
 
+const IOR_EXTENSION = "KHR_materials_ior";
+const EMISSION_EXTENSION = "KHR_materials_emissive_strength";
 const BASISU_EXTENSION = "KHR_texture_basisu";
 
 /**
@@ -281,6 +284,8 @@ export interface GltfMaterialRecord {
   readonly baseColor: readonly [number, number, number, number];
   /** Metallic factor; glTF's default is `1`. */
   readonly metalness: number;
+  /** Authored dielectric index from KHR_materials_ior. Defaults to 1.5 when absent. */
+  readonly ior?: number;
   /** Roughness factor; glTF's default is `1`. */
   readonly roughness: number;
   /** Emissive factor, RGB, finite. */
@@ -375,13 +380,15 @@ export interface GltfChannelRecord {
   /** Which transform channel the keyframes drive. */
   readonly path: GltfChannelPath;
   /** Sampler interpolation, in the engine's §17 spelling. */
-  readonly interpolation: "linear" | "step";
+  readonly interpolation: "linear" | "step" | "hermite";
   /** Keyframe times in seconds — finite, strictly increasing (§85). */
   readonly times: Float32Array;
   /**
    * Keyframe values, tightly packed — 3 floats per key for
    * `translation`/`scale`, 4 for `rotation`, N (the node's target count) for
-   * `weights`. Finite (§96).
+   * `weights`. Hermite channels pack three consecutive groups of that width
+   * per key: incoming derivative, value, outgoing derivative. Derivatives
+   * are per second and all entries are finite (§96).
    */
   readonly values: Float32Array;
 }
@@ -1623,6 +1630,8 @@ async function parseGltf(
     const unsupported = list.filter(
       (entry) =>
         !(
+          entry === IOR_EXTENSION ||
+          entry === EMISSION_EXTENSION ||
           (entry === DRACO_EXTENSION && options.dracoDecoder !== undefined) ||
           (entry === BASISU_EXTENSION && options.basisTranscoder !== undefined)
         ),
@@ -1632,7 +1641,7 @@ async function parseGltf(
         url,
         "extensionsRequired",
         `the document requires extension(s) ${unsupported.map(String).join(", ")}; ` +
-          "no extension — compression included — is in the §78 tier" +
+          "the enabled loader cannot decode those extensions" +
           (unsupported.includes(DRACO_EXTENSION)
             ? " (supply GltfLoaderOptions.dracoDecoder for Draco)."
             : unsupported.includes(BASISU_EXTENSION)
@@ -1652,11 +1661,15 @@ async function parseGltf(
   };
 
   const used = document["extensionsUsed"];
-  if (used !== undefined && asArray(used, url, "extensionsUsed").length > 0) {
-    ignore(
-      context,
-      `extensionsUsed (${asArray(used, url, "extensionsUsed").map(String).join(", ")})`,
+  if (used !== undefined) {
+    const ignoredExtensions = asArray(used, url, "extensionsUsed").filter(
+      (name) => name !== IOR_EXTENSION && name !== EMISSION_EXTENSION,
     );
+    if (ignoredExtensions.length)
+      ignore(
+        context,
+        `extensionsUsed (${ignoredExtensions.map(String).join(", ")})`,
+      );
   }
   if (collection(document, "cameras", url).length > 0) {
     ignore(context, "cameras");
@@ -2009,6 +2022,49 @@ async function parseGltf(
       url,
       where,
     );
+    let ior: number | undefined;
+    let emissiveStrength = 1;
+    if (record["extensions"] !== undefined) {
+      const extensions = asObject(
+        record["extensions"],
+        url,
+        where + ".extensions",
+      );
+      if (extensions[IOR_EXTENSION] !== undefined) {
+        const path = where + ".extensions." + IOR_EXTENSION;
+        ior = optionalNumber(
+          asObject(extensions[IOR_EXTENSION], url, path),
+          "ior",
+          1.5,
+          url,
+          path,
+        );
+        if (ior !== 0 && ior < 1)
+          refuse(url, path, "ior must be zero or at least 1.");
+      }
+      if (extensions[EMISSION_EXTENSION] !== undefined) {
+        const path = where + ".extensions." + EMISSION_EXTENSION;
+        emissiveStrength = optionalNumber(
+          asObject(extensions[EMISSION_EXTENSION], url, path),
+          "emissiveStrength",
+          1,
+          url,
+          path,
+        );
+        if (
+          emissiveStrength < 0 ||
+          emissive.some(
+            (channel) => !Number.isFinite(channel * emissiveStrength),
+          )
+        ) {
+          refuse(
+            url,
+            path,
+            "emissiveStrength must produce finite emission and be nonnegative.",
+          );
+        }
+      }
+    }
     const alphaMode = record["alphaMode"] ?? "OPAQUE";
     if (alphaMode !== "OPAQUE" && alphaMode !== "BLEND") {
       const label = typeof alphaMode === "string" ? alphaMode : "(non-string)";
@@ -2048,7 +2104,12 @@ async function parseGltf(
       baseColor: [baseColor[0], baseColor[1], baseColor[2], baseColor[3]],
       metalness,
       roughness,
-      emissive: [emissive[0], emissive[1], emissive[2]],
+      ...(ior === undefined ? {} : { ior }),
+      emissive: [
+        emissive[0] * emissiveStrength,
+        emissive[1] * emissiveStrength,
+        emissive[2] * emissiveStrength,
+      ],
       baseColorTexture,
       metallicRoughnessTexture,
       emissiveTexture,
@@ -2682,14 +2743,12 @@ async function parseGltf(
       );
       const samplerWhere = `${where}.samplers[${String(samplerIndex)}]`;
       const interpolationValue = sampler["interpolation"] ?? "LINEAR";
-      if (interpolationValue === "CUBICSPLINE") {
-        refuse(
-          url,
-          `${samplerWhere}.interpolation`,
-          "CUBICSPLINE samplers are refused by name at this tier.",
-        );
-      }
-      if (interpolationValue !== "LINEAR" && interpolationValue !== "STEP") {
+      const cubic = interpolationValue === "CUBICSPLINE";
+      if (
+        !cubic &&
+        interpolationValue !== "LINEAR" &&
+        interpolationValue !== "STEP"
+      ) {
         const label =
           typeof interpolationValue === "string"
             ? interpolationValue
@@ -2714,13 +2773,21 @@ async function parseGltf(
         `${samplerWhere}.output`,
       );
       const times = readTimes(context, inputIndex, `${samplerWhere}.input`);
+      if (cubic && times.length < 2) {
+        refuse(
+          url,
+          `${samplerWhere}.input`,
+          "CUBICSPLINE requires at least two keyframes.",
+        );
+      }
+      const groups = times.length * (cubic ? 3 : 1);
       const values =
         path === "weights"
           ? readFloats(
               context,
               outputIndex,
               ["SCALAR"],
-              "none",
+              "all",
               `${samplerWhere}.output`,
             )
           : path === "rotation"
@@ -2742,7 +2809,7 @@ async function parseGltf(
         path === "rotation"
           ? 4
           : path === "weights"
-            ? values.length / times.length
+            ? values.length / groups
             : 3;
       if (
         path === "weights" &&
@@ -2757,18 +2824,24 @@ async function parseGltf(
           { found: components },
         );
       }
-      if (values.length !== times.length * components) {
+      if (values.length !== groups * components) {
         refuse(
           url,
           `${samplerWhere}.output`,
-          `carries ${String(values.length / components)} keys for ${String(times.length)} times.`,
+          cubic
+            ? `CUBICSPLINE requires an incoming tangent, value and outgoing tangent for each of ${String(times.length)} times.`
+            : `carries ${String(values.length / components)} keys for ${String(times.length)} times.`,
           { keys: values.length / components, times: times.length },
         );
       }
       channels.push({
         node,
         path,
-        interpolation: interpolationValue === "STEP" ? "step" : "linear",
+        interpolation: cubic
+          ? "hermite"
+          : interpolationValue === "STEP"
+            ? "step"
+            : "linear",
         times,
         values,
       });

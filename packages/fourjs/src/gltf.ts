@@ -90,7 +90,7 @@
  * `transformAuthority` on the nodes it hands to each system (§42).
  */
 
-import type { GltfAsset } from "@fourjs/assets";
+import type { GltfAsset, GltfChannelRecord } from "@fourjs/assets";
 import {
   AnimationClip,
   AnimationTrack,
@@ -98,6 +98,7 @@ import {
   quaternionAdapter,
   vector3Adapter,
   type AnimationTrackLike,
+  type ValueAdapter,
 } from "@fourjs/animation";
 import { FourError } from "@fourjs/core";
 import { BufferGeometry } from "@fourjs/geometry";
@@ -179,6 +180,29 @@ function morphCountOf(asset: GltfAsset, index: number): number | null {
   return null;
 }
 
+/** Unpacks glTF key groups into native values and per-second Hermite tangents. */
+function channelTrack<T>(
+  channel: GltfChannelRecord,
+  path: string,
+  adapter: ValueAdapter<T>,
+  width: number,
+  read: (offset: number) => T,
+): AnimationTrack<T> {
+  const times = Array.from(channel.times);
+  const cubic = channel.interpolation === "hermite";
+  const stride = width * (cubic ? 3 : 1);
+  const keys = (group: number): T[] =>
+    times.map((_, i) => read(i * stride + group * width));
+  return new AnimationTrack({
+    path,
+    adapter,
+    times,
+    interpolation: channel.interpolation,
+    values: keys(cubic ? 1 : 0),
+    ...(cubic ? { inTangents: keys(0), outTangents: keys(2) } : {}),
+  });
+}
+
 /** Scratch for matrix-form node decomposition (§7b: no per-call allocation). */
 const matrixScratch = new Matrix4();
 
@@ -224,14 +248,12 @@ function resourcesFor(asset: GltfAsset): SharedResources {
     const animation = asset.animations[i];
     const tracks: AnimationTrackLike[] = [];
     for (const channel of animation.channels) {
-      const times = Array.from(channel.times);
-      // The parse tier's path union is the three transform channels; a
-      // `weights` channel (RFC 0003) is read through the widened string.
-      const channelPath: string = channel.path;
-      if (channelPath === "weights") {
+      const data = channel.values;
+      if (channel.path === "weights") {
         const count = morphCountOf(asset, channel.node);
-        const perKey =
-          times.length === 0 ? 0 : channel.values.length / times.length;
+        const groups =
+          channel.times.length * (channel.interpolation === "hermite" ? 3 : 1);
+        const perKey = groups === 0 ? 0 : data.length / groups;
         if (count === null || perKey !== count) {
           throw new FourError(
             "ASSET_LOAD_FAILED",
@@ -240,63 +262,43 @@ function resourcesFor(asset: GltfAsset): SharedResources {
           );
         }
         for (let k = 0; k < count; k += 1) {
-          const values: number[] = [];
-          for (let key = 0; key < times.length; key += 1) {
-            values.push(channel.values[key * count + k]);
-          }
           tracks.push(
-            new AnimationTrack({
-              path: `morphWeights.${String(channel.node)}.${String(k)}`,
-              adapter: numberAdapter,
-              times,
-              values,
-              interpolation: channel.interpolation,
-            }),
-          );
-        }
-        continue;
-      }
-      if (channel.path === "rotation") {
-        const values: Quaternion[] = [];
-        for (let k = 0; k < times.length; k += 1) {
-          values.push(
-            new Quaternion(
-              channel.values[k * 4],
-              channel.values[k * 4 + 1],
-              channel.values[k * 4 + 2],
-              channel.values[k * 4 + 3],
+            channelTrack(
+              channel,
+              `morphWeights.${String(channel.node)}.${String(k)}`,
+              numberAdapter,
+              count,
+              (offset) => data[offset + k],
             ),
           );
         }
+      } else if (channel.path === "rotation") {
         tracks.push(
-          new AnimationTrack({
-            path: `nodes.${String(channel.node)}.transform.rotation`,
-            adapter: quaternionAdapter,
-            times,
-            values,
-            interpolation: channel.interpolation,
-          }),
+          channelTrack(
+            channel,
+            `nodes.${String(channel.node)}.transform.rotation`,
+            quaternionAdapter,
+            4,
+            (offset) =>
+              new Quaternion(
+                data[offset],
+                data[offset + 1],
+                data[offset + 2],
+                data[offset + 3],
+              ),
+          ),
         );
       } else {
-        const values: Vector3[] = [];
-        for (let k = 0; k < times.length; k += 1) {
-          values.push(
-            new Vector3(
-              channel.values[k * 3],
-              channel.values[k * 3 + 1],
-              channel.values[k * 3 + 2],
-            ),
-          );
-        }
         const field = channel.path === "translation" ? "position" : "scale";
         tracks.push(
-          new AnimationTrack({
-            path: `nodes.${String(channel.node)}.transform.${field}`,
-            adapter: vector3Adapter,
-            times,
-            values,
-            interpolation: channel.interpolation,
-          }),
+          channelTrack(
+            channel,
+            `nodes.${String(channel.node)}.transform.${field}`,
+            vector3Adapter,
+            3,
+            (offset) =>
+              new Vector3(data[offset], data[offset + 1], data[offset + 2]),
+          ),
         );
       }
     }
@@ -350,6 +352,7 @@ export function instantiateGltf(asset: GltfAsset): GltfInstance {
       new StandardMaterial({
         baseColor: record.baseColor,
         metalness: record.metalness,
+        ior: record.ior ?? 1.5,
         roughness: record.roughness,
         emissive: record.emissive,
         transparent: record.transparent,
