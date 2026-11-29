@@ -177,3 +177,5 @@ export {
 export type { ImageDimensions } from "./image-probe.js";
 export { createStlLoader } from "./stl.js";
 export type { StlAsset, StlLoaderOptions, StlSolid } from "./stl.js";
+export { createObjLoader } from "./obj.js";
+export type { ObjAsset, ObjLoaderOptions, ObjRange } from "./obj.js";
