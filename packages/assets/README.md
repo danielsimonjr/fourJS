@@ -118,4 +118,9 @@ When the sampled slots of a glTF material share one coordinate set, the loader s
 
 A primitive can sample two distinct glTF UV sets across its material slots. The loader orders the used sets by index, converts them to bottom-origin `uvs` and `uvs1`, and records the slots that select the secondary stream. Both uncompressed and Draco attributes use this mapping.
 
+Use `createMddLoader()` to load LightWave MDD vertex animation. Call
+`cache.sample(timeInSeconds, positions)` with a reusable XYZ buffer matching the
+original mesh's vertex order, then assign the result to `geometry.positions`.
+Sampling interpolates between the file's timestamps and holds the endpoints.
+
 An omitted glTF accessor buffer view initializes a native stream to zero. These streams share the aggregate decoded byte budget with sparse accessors. Optional Draco primitives still require usable uncompressed data when no decoder is supplied.

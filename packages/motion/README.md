@@ -24,3 +24,14 @@ Implements §9–§13, §38–§39, and the §111 advanced-motion tier (§99, Pa
 Unit tests are colocated in `tests/` per §92.
 
 Workspace name `@fourjs/motion`; publishes as `@danielsimonjr/fourjs-motion`.
+
+`NurbsTrajectory` samples weighted spatial B-splines over a nonuniform knot
+vector. Supply the degree, control points (XYZ and optional W), knots, and
+duration in seconds. It supplies analytic velocity and acceleration and works
+with `ArcLengthPath` for distance-based traversal. At an internal knot it
+uses the span to the right. Extrapolation continues the rational end span.
+
+Use `new NurbsLattice([uAxis, vAxis], points)` for a rational surface or add a
+third axis for a volume. Each axis has a degree and a knot vector. Store the
+control points with the last axis varying fastest, then call
+`getPoint([u, v], out)` or `getPoint([u, v, w], out)` with normalized coordinates.
