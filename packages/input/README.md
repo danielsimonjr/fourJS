@@ -23,3 +23,24 @@ Implements §71 and the MVP subset of §72 in [`docs/SPECIFICATION.md`](../../do
 Unit tests are colocated in `tests/` per §92.
 
 Workspace name `@fourjs/input`; publishes as `@danielsimonjr/fourjs-input`.
+
+## Picking static triangle meshes
+
+Build a `StaticTriangleIndex` once for a mesh and attach it to a picking candidate. The index copies the local vertices and indices at construction. Instances with different transforms can share it. Rebuild it after editing the source mesh. Candidates that supply live `triangles` arrays continue to read those arrays on each pick.
+
+```ts
+import { pick, StaticTriangleIndex } from "@fourjs/input";
+
+const index = new StaticTriangleIndex({
+  positions: geometry.positions,
+  indices: geometry.indices ?? undefined,
+});
+const bounds = geometry.computeBounds();
+const candidate = {
+  node,
+  boundsMin: bounds.min,
+  boundsMax: bounds.max,
+  triangleIndex: index,
+};
+const hits = pick(camera, ndcX, ndcY, [candidate]);
+```

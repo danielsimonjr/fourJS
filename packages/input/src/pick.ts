@@ -115,6 +115,8 @@
  * mid-pick.
  */
 
+import type { StaticTriangleIndex } from "./static-triangle-index.js";
+import { triangleParameter, type PickableTriangles } from "./triangle-data.js";
 import { FourError } from "@fourjs/core";
 import {
   Matrix4,
@@ -405,19 +407,7 @@ export interface PickableAlphaMask {
  * re-validated — `markDirty`'s own rule — and an index left dangling by one
  * reads as `NaN` arithmetic, which misses rather than crashes.
  */
-export interface PickableTriangles {
-  /**
-   * Vertex positions, 3 floats per vertex, in the node's local space —
-   * `BufferGeometry.positions`' layout, and usually that very array.
-   */
-  positions: Float32Array;
-  /**
-   * Triangle indices into `positions`, 3 per triangle —
-   * `BufferGeometry.indices`' layout. Absent means non-indexed: consecutive
-   * position triples are the triangles.
-   */
-  indices?: Uint16Array | Uint32Array;
-}
+export type { PickableTriangles } from "./triangle-data.js";
 
 /**
  * A picking candidate: a node plus the box, **in that node's local space**,
@@ -452,6 +442,8 @@ export interface Pickable {
    * `hitTestMode` `null` and `"geometry"`; see {@link PickableTriangles}.
    */
   triangles?: PickableTriangles;
+  /** Prebuilt local-space triangle hierarchy for static meshes. Takes precedence over the live arrays. */
+  triangleIndex?: StaticTriangleIndex;
 }
 
 /** One intersection between a pick ray and a {@link Pickable}. */
@@ -666,65 +658,12 @@ function assertTriangles(triangles: PickableTriangles, node: Node): void {
  * as {@link passesAlphaMask} must.
  */
 function intersectTriangles(triangles: PickableTriangles): number {
-  const positions = triangles.positions;
-  const indices = triangles.indices;
-  const triangleCount =
-    (indices === undefined ? positions.length / 3 : indices.length) / 3;
-  const ox = localOrigin.x;
-  const oy = localOrigin.y;
-  const oz = localOrigin.z;
-  const dx = localDirection.x;
-  const dy = localDirection.y;
-  const dz = localDirection.z;
-
+  const count =
+    (triangles.indices?.length ?? triangles.positions.length / 3) / 3;
   let best = MISS;
-  for (let i = 0; i < triangleCount; i += 1) {
-    const corner = 3 * i;
-    const a = 3 * (indices === undefined ? corner : indices[corner]);
-    const b = 3 * (indices === undefined ? corner + 1 : indices[corner + 1]);
-    const c = 3 * (indices === undefined ? corner + 2 : indices[corner + 2]);
-    const ax = positions[a];
-    const ay = positions[a + 1];
-    const az = positions[a + 2];
-
-    const edge1x = positions[b] - ax;
-    const edge1y = positions[b + 1] - ay;
-    const edge1z = positions[b + 2] - az;
-    const edge2x = positions[c] - ax;
-    const edge2y = positions[c + 1] - ay;
-    const edge2z = positions[c + 2] - az;
-
-    // p = direction × edge2; det = edge1 · p.
-    const px = dy * edge2z - dz * edge2y;
-    const py = dz * edge2x - dx * edge2z;
-    const pz = dx * edge2y - dy * edge2x;
-    const det = edge1x * px + edge1y * py + edge1z * pz;
-    if (det === 0) {
-      continue;
-    }
-    const inverseDet = 1 / det;
-
-    const sx = ox - ax;
-    const sy = oy - ay;
-    const sz = oz - az;
-    const u = (sx * px + sy * py + sz * pz) * inverseDet;
-    if (!(u >= 0 && u <= 1)) {
-      continue;
-    }
-
-    // q = s × edge1.
-    const qx = sy * edge1z - sz * edge1y;
-    const qy = sz * edge1x - sx * edge1z;
-    const qz = sx * edge1y - sy * edge1x;
-    const v = (dx * qx + dy * qy + dz * qz) * inverseDet;
-    if (!(v >= 0 && u + v <= 1)) {
-      continue;
-    }
-
-    const t = (edge2x * qx + edge2y * qy + edge2z * qz) * inverseDet;
-    if (t >= 0 && (best === MISS || t < best)) {
-      best = t;
-    }
+  for (let i = 0; i < count; i++) {
+    const t = triangleParameter(triangles, i, localOrigin, localDirection);
+    if (t >= 0 && (best === MISS || t < best)) best = t;
   }
   return best;
 }
@@ -874,21 +813,16 @@ export function pick(
       // explicit mode selects one strategy and requires its data (§85);
       // "bounds" runs neither block. Validated here — the first moment each
       // record is actually consulted.
-      const triangles =
-        mode === null || mode === "geometry" ? pickable.triangles : undefined;
-      if (triangles === undefined) {
-        if (mode === "geometry") {
+      if (mode === null || mode === "geometry") {
+        if (pickable.triangleIndex !== undefined) {
+          t = pickable.triangleIndex.intersectRay(localOrigin, localDirection);
+        } else if (pickable.triangles !== undefined) {
+          assertTriangles(pickable.triangles, pickable.node);
+          t = intersectTriangles(pickable.triangles);
+        } else if (mode === "geometry") {
           refuseMissingModeData(pickable.node, mode, "triangles");
         }
-      } else {
-        // §71's `"geometry"` refinement (A-11's analytic tier): the exact
-        // surface distance replaces the box-entry distance, so the reported
-        // hit lies on the triangle actually under the pointer.
-        assertTriangles(triangles, pickable.node);
-        t = intersectTriangles(triangles);
-        if (t === MISS) {
-          continue;
-        }
+        if (t === MISS) continue;
       }
       const mask =
         mode === null || mode === "pixel" ? pickable.alphaMask : undefined;
