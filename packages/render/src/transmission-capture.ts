@@ -12,6 +12,11 @@ function isTransmissive(item: RenderItem): boolean {
 
 /** Per-camera opaque color attachments used to shade transmissive surfaces. */
 export class TransmissionCapture {
+  #renderingItems: RenderItem[] | null = null;
+  /** Opaque items already collected by the outer draw during a capture. */
+  get renderingItems(): RenderItem[] | null {
+    return this.#renderingItems;
+  }
   readonly #targets = new Map<string, RenderTarget>();
 
   /** Releases captures when the renderer stops drawing glass or is disposed. */
@@ -31,16 +36,18 @@ export class TransmissionCapture {
     views: readonly Viewport[],
     width: number,
     height: number,
-    format: RenderTargetFormat,
+    format: RenderTargetFormat | undefined,
     stencil: boolean,
     draw: (items: RenderItem[], view: Viewport, target: RenderTarget) => void,
   ): boolean {
+    if (this.#renderingItems !== null) return false;
     if (!items.some(isTransmissive)) {
       this.dispose();
       return false;
     }
     // Four-channel half floats can be filtered on both GPU backends.
-    const captureFormat = format === "rgba32float" ? "rgba16float" : format;
+    const captureFormat =
+      format === undefined || format === "rgba8" ? "rgba8" : "rgba16float";
     const opaque = items.filter(
       (item) => !item.transparent && !isTransmissive(item),
     );
@@ -65,19 +72,24 @@ export class TransmissionCapture {
         });
         this.#targets.set(view.id, target);
       } else if (target.width !== w || target.height !== h) target.resize(w, h);
-      draw(
-        opaque,
-        {
-          ...view,
-          x: 0,
-          y: 0,
-          width: w,
-          height: h,
-          normalized: false,
-          clearColor: view.clearColor ?? [0, 0, 0, 0],
-        },
-        target,
-      );
+      this.#renderingItems = opaque;
+      try {
+        draw(
+          opaque,
+          {
+            ...view,
+            x: 0,
+            y: 0,
+            width: w,
+            height: h,
+            normalized: false,
+            clearColor: view.clearColor ?? [0, 0, 0, 0],
+          },
+          target,
+        );
+      } finally {
+        this.#renderingItems = null;
+      }
     }
     for (const [id, target] of this.#targets)
       if (!live.has(id)) {

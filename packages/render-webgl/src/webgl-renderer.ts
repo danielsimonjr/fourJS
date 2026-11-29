@@ -1451,8 +1451,7 @@ function effectiveMorphCount(count: number): number {
  * context, and a silent no-op would hide the bug.
  */
 export class WebglRenderer implements Renderer, ScreenEffectRenderer {
-  #transmission: TransmissionCapture | null = null;
-  #captureItems: RenderItem[] | null = null;
+  #transmission?: TransmissionCapture;
 
   /** The §6b channel required by `Renderer` — `contextlost`/`contextrestored`. */
   readonly events = new EventEmitter<RendererEventMap>();
@@ -2080,7 +2079,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     // byte-identity contract A-1's counters make.
     const batching = this.batching;
     const gpuTimer =
-      this.#captureItems === null &&
+      !this.#transmission?.renderingItems &&
       this.#gpuTimer !== null &&
       this.#gpuTimer.armed
         ? this.#gpuTimer
@@ -2148,17 +2147,8 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     let framebufferBound = surface !== null;
 
     try {
-      // Inside the envelope on purpose (R-4): the `finally` below unbinds it,
-      // so a draw that throws mid-pass cannot leave this renderer's framebuffer
-      // bound for whatever touches the context next. On the on-screen path this
-      // issues no call at all — which is what keeps that path's GL sequence
-      // byte-identical to the one it issued before targets existed.
-      if (surface !== null) {
-        gl.bindFramebuffer(GL.FRAMEBUFFER, surface.framebuffer);
-      }
-
       const items =
-        this.#captureItems ??
+        this.#transmission?.renderingItems ??
         (interpolation === undefined
           ? buildRenderList(root, renderList)
           : buildInterpolatedRenderList(
@@ -2168,28 +2158,24 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               renderList,
             ));
       this.#transmission ??=
-        resolveStandardPipelineFactory()?.createTransmissionCapture?.() ?? null;
-      if (
-        this.#captureItems === null &&
-        this.#transmission?.prepare(
-          items,
-          views,
-          surfaceWidth,
-          surfaceHeight,
-          activeTarget?.format ?? "rgba8",
-          stencilAttached,
-          (opaque, view, capture) => {
-            this.#captureItems = opaque;
-            try {
-              this.render(root, [view], interpolation, capture);
-            } finally {
-              this.#captureItems = null;
-            }
-          },
-        ) &&
-        surface !== null
-      )
+        resolveStandardPipelineFactory()?.createTransmissionCapture?.();
+      this.#transmission?.prepare(
+        items,
+        views,
+        surfaceWidth,
+        surfaceHeight,
+        activeTarget?.format,
+        stencilAttached,
+        (_, view, capture) => this.render(root, [view], interpolation, capture),
+      );
+      // Inside the envelope on purpose (R-4): the `finally` below unbinds it,
+      // so a draw that throws mid-pass cannot leave this renderer's framebuffer
+      // bound for whatever touches the context next. On the on-screen path this
+      // issues no call at all — which is what keeps that path's GL sequence
+      // byte-identical to the one it issued before targets existed.
+      if (surface !== null) {
         gl.bindFramebuffer(GL.FRAMEBUFFER, surface.framebuffer);
+      }
 
       // §67's other exhaustion case, and a development build only (R-23): a
       // clip on a surface with no stencil buffer has nothing to write its mask
@@ -3426,7 +3412,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               bindSurfaceTexture,
               item.worldMatrix,
               shadowActive && item.receiveShadow,
-              this.#transmission?.texture(view) ?? null,
+              this.#transmission?.texture(view),
             );
           } else {
             if (activeKind !== "unlit") {
