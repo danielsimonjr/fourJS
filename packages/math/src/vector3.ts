@@ -21,6 +21,11 @@ const DEFAULT_EPSILON = 1e-6;
  * after writing. Direct field writes (`v.x = 1`) bypass the hook by design.
  */
 export class Vector3 {
+  /** Identifies this vector dimension across realms. */
+  get isVector3(): true {
+    return true;
+  }
+
   x: number;
   y: number;
   z: number;
@@ -330,5 +335,236 @@ export class Vector3 {
     }
     this.onChanged?.();
     return this;
+  }
+
+  /** Sets every component to the same value. */
+  setScalar(value: number): this {
+    return this.set(value, value, value);
+  }
+
+  /** Sets the x component. */
+  setX(value: number): this {
+    this.x = value;
+    this.onChanged?.();
+    return this;
+  }
+
+  /** Sets the y component. */
+  setY(value: number): this {
+    this.y = value;
+    this.onChanged?.();
+    return this;
+  }
+
+  /** Sets the z component. */
+  setZ(value: number): this {
+    this.z = value;
+    this.onChanged?.();
+    return this;
+  }
+
+  /** Applies the scalar sum to each component. */
+  addScalar(value: number): this {
+    return this.set(this.x + value, this.y + value, this.z + value);
+  }
+
+  /** Sets this vector to the component-wise sum of the two operands. */
+  addVectors(a: Vector3, b: Vector3): this {
+    return this.set(a.x + b.x, a.y + b.y, a.z + b.z);
+  }
+
+  /** Applies the scalar difference to each component. */
+  subScalar(value: number): this {
+    return this.set(this.x - value, this.y - value, this.z - value);
+  }
+
+  /** Sets this vector to the component-wise difference of the two operands. */
+  subVectors(a: Vector3, b: Vector3): this {
+    return this.set(a.x - b.x, a.y - b.y, a.z - b.z);
+  }
+
+  /** Divides by the corresponding components of the other vector. */
+  divide(v: Vector3): this {
+    return this.set(this.x / v.x, this.y / v.y, this.z / v.z);
+  }
+
+  /** Writes the component-wise product of the two vectors. */
+  multiplyVectors(a: Vector3, b: Vector3): this {
+    return this.set(a.x * b.x, a.y * b.y, a.z * b.z);
+  }
+
+  /** Clamps each component between its corresponding lower and upper bounds. */
+  clamp(min: Vector3, max: Vector3): this {
+    return this.set(
+      Math.max(min.x, Math.min(max.x, this.x)),
+      Math.max(min.y, Math.min(max.y, this.y)),
+      Math.max(min.z, Math.min(max.z, this.z)),
+    );
+  }
+
+  /** Clamps all components to a common interval. */
+  clampScalar(min: number, max: number): this {
+    return this.set(
+      Math.max(min, Math.min(max, this.x)),
+      Math.max(min, Math.min(max, this.y)),
+      Math.max(min, Math.min(max, this.z)),
+    );
+  }
+
+  /** Rounds each component down. */
+  floor(): this {
+    return this.set(Math.floor(this.x), Math.floor(this.y), Math.floor(this.z));
+  }
+
+  /** Rounds each component up. */
+  ceil(): this {
+    return this.set(Math.ceil(this.x), Math.ceil(this.y), Math.ceil(this.z));
+  }
+
+  /** Rounds each component to its nearest integer. */
+  round(): this {
+    return this.set(Math.round(this.x), Math.round(this.y), Math.round(this.z));
+  }
+
+  /** Truncates each component toward zero. */
+  roundToZero(): this {
+    return this.set(Math.trunc(this.x), Math.trunc(this.y), Math.trunc(this.z));
+  }
+
+  /** Returns the sum of absolute component magnitudes. */
+  manhattanLength(): number {
+    return Math.abs(this.x) + Math.abs(this.y) + Math.abs(this.z);
+  }
+
+  /** Returns the sum of absolute component differences. */
+  manhattanDistanceTo(v: Vector3): number {
+    return (
+      Math.abs(this.x - v.x) + Math.abs(this.y - v.y) + Math.abs(this.z - v.z)
+    );
+  }
+
+  /** Returns the unsigned angle in radians, or π/2 if either vector is zero. */
+  angleTo(v: Vector3): number {
+    const denominator = Math.sqrt(this.lengthSq() * v.lengthSq());
+    if (denominator === 0) return Math.PI / 2;
+    return Math.acos(Math.max(-1, Math.min(1, this.dot(v) / denominator)));
+  }
+
+  /** Scales to the requested Euclidean length. Zero vectors stay zero. */
+  setLength(length: number): this {
+    const inverseLength = 1 / (this.length() || 1);
+    return this.set(
+      this.x * inverseLength * length,
+      this.y * inverseLength * length,
+      this.z * inverseLength * length,
+    );
+  }
+
+  /** Scales the length into the inclusive interval while preserving direction. */
+  clampLength(min: number, max: number): this {
+    const currentLength = this.length();
+    const inverseLength = 1 / (currentLength || 1);
+    const length = Math.max(min, Math.min(max, currentLength));
+    return this.set(
+      this.x * inverseLength * length,
+      this.y * inverseLength * length,
+      this.z * inverseLength * length,
+    );
+  }
+
+  /** Writes the linear interpolation between two vectors. Both inputs may alias this vector. */
+  lerpVectors(a: Vector3, b: Vector3, t: number): this {
+    return this.set(
+      a.x + (b.x - a.x) * t,
+      a.y + (b.y - a.y) * t,
+      a.z + (b.z - a.z) * t,
+    );
+  }
+
+  /** Compares every component using strict numeric equality. */
+  equals(v: Vector3): boolean {
+    return this.x === v.x && this.y === v.y && this.z === v.z;
+  }
+
+  /** Writes the right-handed cross product of the two operands. */
+  crossVectors(a: Vector3, b: Vector3): this {
+    return this.set(
+      a.y * b.z - a.z * b.y,
+      a.z * b.x - a.x * b.z,
+      a.x * b.y - a.y * b.x,
+    );
+  }
+
+  /** Projects onto the supplied vector, returning zero for a zero direction. */
+  projectOnVector(v: Vector3): this {
+    const lengthSq = v.lengthSq();
+    if (lengthSq === 0) return this.set(0, 0, 0);
+    const factor = this.dot(v) / lengthSq;
+    return this.set(v.x * factor, v.y * factor, v.z * factor);
+  }
+
+  /** Projects onto the plane through the origin perpendicular to the supplied normal. */
+  projectOnPlane(normal: Vector3): this {
+    const lengthSq = normal.lengthSq();
+    const factor = lengthSq === 0 ? 0 : -this.dot(normal) / lengthSq;
+    return this.addScaled(normal, factor);
+  }
+
+  /** Reflects across a plane through the origin with the supplied unit normal. */
+  reflect(normal: Vector3): this {
+    return this.addScaled(normal, -2 * this.dot(normal));
+  }
+
+  /** Reads a zero-based component and throws for an invalid index. */
+  getComponent(index: number): number {
+    switch (index) {
+      case 0:
+        return this.x;
+      case 1:
+        return this.y;
+      case 2:
+        return this.z;
+      default:
+        throw new Error(`index is out of range: ${index}`);
+    }
+  }
+
+  /** Sets a zero-based component and throws for an invalid index. */
+  setComponent(index: number, value: number): this {
+    switch (index) {
+      case 0:
+        return this.setX(value);
+      case 1:
+        return this.setY(value);
+      case 2:
+        return this.setZ(value);
+      default:
+        throw new Error(`index is out of range: ${index}`);
+    }
+  }
+
+  /** Sets Cartesian coordinates from spherical radius, polar angle and azimuth. */
+  setFromSpherical(s: { radius: number; phi: number; theta: number }): this {
+    return this.setFromSphericalCoords(s.radius, s.phi, s.theta);
+  }
+
+  /** Converts angles in radians measured from +Y (polar) and +Z toward +X (azimuth). */
+  setFromSphericalCoords(radius: number, phi: number, theta: number): this {
+    const horizontalRadius = Math.sin(phi) * radius;
+    return this.set(
+      horizontalRadius * Math.sin(theta),
+      radius * Math.cos(phi),
+      horizontalRadius * Math.cos(theta),
+    );
+  }
+
+  /** Sets Cartesian coordinates from cylindrical radius, azimuth and height. */
+  setFromCylindrical(c: { radius: number; theta: number; y: number }): this {
+    return this.setFromCylindricalCoords(c.radius, c.theta, c.y);
+  }
+
+  /** Converts a horizontal radius, azimuth in radians from +Z toward +X, and height. */
+  setFromCylindricalCoords(radius: number, theta: number, y: number): this {
+    return this.set(radius * Math.sin(theta), y, radius * Math.cos(theta));
   }
 }

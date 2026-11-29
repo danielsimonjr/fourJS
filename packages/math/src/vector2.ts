@@ -23,6 +23,11 @@ const DEFAULT_EPSILON = 1e-6;
  * on the owner.
  */
 export class Vector2 {
+  /** Identifies this vector dimension across realms. */
+  get isVector2(): true {
+    return true;
+  }
+
   x: number;
   y: number;
 
@@ -234,5 +239,170 @@ export class Vector2 {
   /** 2D cross product (z of the 3D cross): `this.x * v.y - this.y * v.x`. Positive when `v` is counter-clockwise of this. Does not mutate. */
   cross(v: Vector2): number {
     return this.x * v.y - this.y * v.x;
+  }
+
+  /** Sets every component to the same value. */
+  setScalar(value: number): this {
+    return this.set(value, value);
+  }
+
+  /** Sets the x component. */
+  setX(value: number): this {
+    this.x = value;
+    this.onChanged?.();
+    return this;
+  }
+
+  /** Sets the y component. */
+  setY(value: number): this {
+    this.y = value;
+    this.onChanged?.();
+    return this;
+  }
+
+  /** Applies the scalar sum to each component. */
+  addScalar(value: number): this {
+    return this.set(this.x + value, this.y + value);
+  }
+
+  /** Sets this vector to the component-wise sum of the two operands. */
+  addVectors(a: Vector2, b: Vector2): this {
+    return this.set(a.x + b.x, a.y + b.y);
+  }
+
+  /** Applies the scalar difference to each component. */
+  subScalar(value: number): this {
+    return this.set(this.x - value, this.y - value);
+  }
+
+  /** Sets this vector to the component-wise difference of the two operands. */
+  subVectors(a: Vector2, b: Vector2): this {
+    return this.set(a.x - b.x, a.y - b.y);
+  }
+
+  /** Divides by the corresponding components of the other vector. */
+  divide(v: Vector2): this {
+    return this.set(this.x / v.x, this.y / v.y);
+  }
+
+  /** Clamps each component between its corresponding lower and upper bounds. */
+  clamp(min: Vector2, max: Vector2): this {
+    return this.set(
+      Math.max(min.x, Math.min(max.x, this.x)),
+      Math.max(min.y, Math.min(max.y, this.y)),
+    );
+  }
+
+  /** Clamps all components to a common interval. */
+  clampScalar(min: number, max: number): this {
+    return this.set(
+      Math.max(min, Math.min(max, this.x)),
+      Math.max(min, Math.min(max, this.y)),
+    );
+  }
+
+  /** Rounds each component down. */
+  floor(): this {
+    return this.set(Math.floor(this.x), Math.floor(this.y));
+  }
+
+  /** Rounds each component up. */
+  ceil(): this {
+    return this.set(Math.ceil(this.x), Math.ceil(this.y));
+  }
+
+  /** Rounds each component to its nearest integer. */
+  round(): this {
+    return this.set(Math.round(this.x), Math.round(this.y));
+  }
+
+  /** Truncates each component toward zero. */
+  roundToZero(): this {
+    return this.set(Math.trunc(this.x), Math.trunc(this.y));
+  }
+
+  /** Returns the sum of absolute component magnitudes. */
+  manhattanLength(): number {
+    return Math.abs(this.x) + Math.abs(this.y);
+  }
+
+  /** Returns the sum of absolute component differences. */
+  manhattanDistanceTo(v: Vector2): number {
+    return Math.abs(this.x - v.x) + Math.abs(this.y - v.y);
+  }
+
+  /** Returns the unsigned angle in radians, or π/2 if either vector is zero. */
+  angleTo(v: Vector2): number {
+    const denominator = Math.sqrt(this.lengthSq() * v.lengthSq());
+    if (denominator === 0) return Math.PI / 2;
+    return Math.acos(Math.max(-1, Math.min(1, this.dot(v) / denominator)));
+  }
+
+  /** Scales to the requested Euclidean length. Zero vectors stay zero. */
+  setLength(length: number): this {
+    const inverseLength = 1 / (this.length() || 1);
+    return this.set(
+      this.x * inverseLength * length,
+      this.y * inverseLength * length,
+    );
+  }
+
+  /** Scales the length into the inclusive interval while preserving direction. */
+  clampLength(min: number, max: number): this {
+    const currentLength = this.length();
+    const inverseLength = 1 / (currentLength || 1);
+    const length = Math.max(min, Math.min(max, currentLength));
+    return this.set(
+      this.x * inverseLength * length,
+      this.y * inverseLength * length,
+    );
+  }
+
+  /** Writes the linear interpolation between two vectors. Both inputs may alias this vector. */
+  lerpVectors(a: Vector2, b: Vector2, t: number): this {
+    return this.set(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t);
+  }
+
+  /** Compares every component using strict numeric equality. */
+  equals(v: Vector2): boolean {
+    return this.x === v.x && this.y === v.y;
+  }
+
+  /** Returns the angle from the positive x axis in radians. */
+  angle(): number {
+    return Math.atan2(-this.y, -this.x) + Math.PI;
+  }
+
+  /** Rotates this point about the supplied center in radians. */
+  rotateAround(center: Vector2, angle: number): this {
+    const x = this.x - center.x;
+    const y = this.y - center.y;
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    return this.set(center.x + x * cos - y * sin, center.y + x * sin + y * cos);
+  }
+
+  /** Reads a zero-based component and throws for an invalid index. */
+  getComponent(index: number): number {
+    switch (index) {
+      case 0:
+        return this.x;
+      case 1:
+        return this.y;
+      default:
+        throw new Error(`index is out of range: ${index}`);
+    }
+  }
+
+  /** Sets a zero-based component and throws for an invalid index. */
+  setComponent(index: number, value: number): this {
+    switch (index) {
+      case 0:
+        return this.setX(value);
+      case 1:
+        return this.setY(value);
+      default:
+        throw new Error(`index is out of range: ${index}`);
+    }
   }
 }

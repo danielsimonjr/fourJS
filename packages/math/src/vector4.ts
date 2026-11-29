@@ -1,3 +1,4 @@
+import type { Matrix4 } from "./matrix4.js";
 import { noteConstruction } from "./alloc-counter.js";
 
 /**
@@ -21,6 +22,11 @@ const DEFAULT_EPSILON = 1e-6;
  * after writing. Direct field writes (`v.x = 1`) bypass the hook by design.
  */
 export class Vector4 {
+  /** Identifies this vector dimension across realms. */
+  get isVector4(): true {
+    return true;
+  }
+
   x: number;
   y: number;
   z: number;
@@ -189,5 +195,263 @@ export class Vector4 {
       Math.abs(this.z - v.z) <= epsilon &&
       Math.abs(this.w - v.w) <= epsilon
     );
+  }
+
+  /** Sets every component to the same value. */
+  setScalar(value: number): this {
+    return this.set(value, value, value, value);
+  }
+
+  /** Sets the x component. */
+  setX(value: number): this {
+    this.x = value;
+    this.onChanged?.();
+    return this;
+  }
+
+  /** Sets the y component. */
+  setY(value: number): this {
+    this.y = value;
+    this.onChanged?.();
+    return this;
+  }
+
+  /** Sets the z component. */
+  setZ(value: number): this {
+    this.z = value;
+    this.onChanged?.();
+    return this;
+  }
+
+  /** Sets the w component. */
+  setW(value: number): this {
+    this.w = value;
+    this.onChanged?.();
+    return this;
+  }
+
+  /** Applies the scalar sum to each component. */
+  addScalar(value: number): this {
+    return this.set(
+      this.x + value,
+      this.y + value,
+      this.z + value,
+      this.w + value,
+    );
+  }
+
+  /** Sets this vector to the component-wise sum of the two operands. */
+  addVectors(a: Vector4, b: Vector4): this {
+    return this.set(a.x + b.x, a.y + b.y, a.z + b.z, a.w + b.w);
+  }
+
+  /** Applies the scalar difference to each component. */
+  subScalar(value: number): this {
+    return this.set(
+      this.x - value,
+      this.y - value,
+      this.z - value,
+      this.w - value,
+    );
+  }
+
+  /** Sets this vector to the component-wise difference of the two operands. */
+  subVectors(a: Vector4, b: Vector4): this {
+    return this.set(a.x - b.x, a.y - b.y, a.z - b.z, a.w - b.w);
+  }
+
+  /** Divides by the corresponding components of the other vector. */
+  divide(v: Vector4): this {
+    return this.set(this.x / v.x, this.y / v.y, this.z / v.z, this.w / v.w);
+  }
+
+  /** Multiplies by the corresponding components of the other vector. */
+  multiply(v: Vector4): this {
+    return this.set(this.x * v.x, this.y * v.y, this.z * v.z, this.w * v.w);
+  }
+
+  /** Adds the other vector multiplied by the scalar. */
+  addScaledVector(v: Vector4, s: number): this {
+    return this.set(
+      this.x + v.x * s,
+      this.y + v.y * s,
+      this.z + v.z * s,
+      this.w + v.w * s,
+    );
+  }
+
+  /** Reverses all four component signs. */
+  negate(): this {
+    return this.set(-this.x, -this.y, -this.z, -this.w);
+  }
+
+  /** Keeps the component-wise minimum. */
+  min(v: Vector4): this {
+    return this.set(
+      Math.min(this.x, v.x),
+      Math.min(this.y, v.y),
+      Math.min(this.z, v.z),
+      Math.min(this.w, v.w),
+    );
+  }
+
+  /** Keeps the component-wise maximum. */
+  max(v: Vector4): this {
+    return this.set(
+      Math.max(this.x, v.x),
+      Math.max(this.y, v.y),
+      Math.max(this.z, v.z),
+      Math.max(this.w, v.w),
+    );
+  }
+
+  /** Clamps each component between its corresponding lower and upper bounds. */
+  clamp(min: Vector4, max: Vector4): this {
+    return this.set(
+      Math.max(min.x, Math.min(max.x, this.x)),
+      Math.max(min.y, Math.min(max.y, this.y)),
+      Math.max(min.z, Math.min(max.z, this.z)),
+      Math.max(min.w, Math.min(max.w, this.w)),
+    );
+  }
+
+  /** Clamps all components to a common interval. */
+  clampScalar(min: number, max: number): this {
+    return this.set(
+      Math.max(min, Math.min(max, this.x)),
+      Math.max(min, Math.min(max, this.y)),
+      Math.max(min, Math.min(max, this.z)),
+      Math.max(min, Math.min(max, this.w)),
+    );
+  }
+
+  /** Rounds each component down. */
+  floor(): this {
+    return this.set(
+      Math.floor(this.x),
+      Math.floor(this.y),
+      Math.floor(this.z),
+      Math.floor(this.w),
+    );
+  }
+
+  /** Rounds each component up. */
+  ceil(): this {
+    return this.set(
+      Math.ceil(this.x),
+      Math.ceil(this.y),
+      Math.ceil(this.z),
+      Math.ceil(this.w),
+    );
+  }
+
+  /** Rounds each component to its nearest integer. */
+  round(): this {
+    return this.set(
+      Math.round(this.x),
+      Math.round(this.y),
+      Math.round(this.z),
+      Math.round(this.w),
+    );
+  }
+
+  /** Truncates each component toward zero. */
+  roundToZero(): this {
+    return this.set(
+      Math.trunc(this.x),
+      Math.trunc(this.y),
+      Math.trunc(this.z),
+      Math.trunc(this.w),
+    );
+  }
+
+  /** Returns the sum of absolute component magnitudes. */
+  manhattanLength(): number {
+    return (
+      Math.abs(this.x) + Math.abs(this.y) + Math.abs(this.z) + Math.abs(this.w)
+    );
+  }
+
+  /** Scales to the requested Euclidean length. Zero vectors stay zero. */
+  setLength(length: number): this {
+    const inverseLength = 1 / (this.length() || 1);
+    return this.set(
+      this.x * inverseLength * length,
+      this.y * inverseLength * length,
+      this.z * inverseLength * length,
+      this.w * inverseLength * length,
+    );
+  }
+
+  /** Scales the length into the inclusive interval while preserving direction. */
+  clampLength(min: number, max: number): this {
+    const currentLength = this.length();
+    const inverseLength = 1 / (currentLength || 1);
+    const length = Math.max(min, Math.min(max, currentLength));
+    return this.set(
+      this.x * inverseLength * length,
+      this.y * inverseLength * length,
+      this.z * inverseLength * length,
+      this.w * inverseLength * length,
+    );
+  }
+
+  /** Writes the linear interpolation between two vectors. Both inputs may alias this vector. */
+  lerpVectors(a: Vector4, b: Vector4, t: number): this {
+    return this.set(
+      a.x + (b.x - a.x) * t,
+      a.y + (b.y - a.y) * t,
+      a.z + (b.z - a.z) * t,
+      a.w + (b.w - a.w) * t,
+    );
+  }
+
+  /** Compares every component using strict numeric equality. */
+  equals(v: Vector4): boolean {
+    return this.x === v.x && this.y === v.y && this.z === v.z && this.w === v.w;
+  }
+
+  /** Transforms all four homogeneous coordinates by a column-major matrix. */
+  applyMatrix4(m: Matrix4): this {
+    const e = m.elements;
+    const { x, y, z, w } = this;
+    return this.set(
+      e[0] * x + e[4] * y + e[8] * z + e[12] * w,
+      e[1] * x + e[5] * y + e[9] * z + e[13] * w,
+      e[2] * x + e[6] * y + e[10] * z + e[14] * w,
+      e[3] * x + e[7] * y + e[11] * z + e[15] * w,
+    );
+  }
+
+  /** Reads a zero-based component and throws for an invalid index. */
+  getComponent(index: number): number {
+    switch (index) {
+      case 0:
+        return this.x;
+      case 1:
+        return this.y;
+      case 2:
+        return this.z;
+      case 3:
+        return this.w;
+      default:
+        throw new Error(`index is out of range: ${index}`);
+    }
+  }
+
+  /** Sets a zero-based component and throws for an invalid index. */
+  setComponent(index: number, value: number): this {
+    switch (index) {
+      case 0:
+        return this.setX(value);
+      case 1:
+        return this.setY(value);
+      case 2:
+        return this.setZ(value);
+      case 3:
+        return this.setW(value);
+      default:
+        throw new Error(`index is out of range: ${index}`);
+    }
   }
 }
