@@ -208,3 +208,175 @@ it.each([
 ])("rejects malformed VTK or VTP input %#", async (input) => {
   await expect(load(input)).rejects.toThrow();
 });
+
+it("reads auxiliary VTK fields without losing the following attributes", async () => {
+  const mesh = await load(
+    quad +
+      "POINT_DATA 4\nFIELD arbitrary 2\ntemp 1 4 int\n1 2 3 4\nlabels 1 4 unsigned_char\n0 0 0 0\nVECTORS v float\n" +
+      "1 2 3 ".repeat(4) +
+      "\nTENSORS t float\n" +
+      "1 0 0 0 1 0 0 0 1 ".repeat(4) +
+      "\nSCALARS p float\nLOOKUP_TABLE default\n0 0 0 0\nCOLOR_SCALARS p 4\n" +
+      "1 0 1 .25 ".repeat(4) +
+      "\nCELL_DATA 1\nNORMALS face double\n0 -1 0\n",
+  );
+  expect([...mesh.normals!.slice(0, 3)]).toEqual([0, -1, 0]);
+  expect([...mesh.colors!.slice(0, 4)]).toEqual([1, 0, 1, 0.25]);
+  expect(mesh.uvs).toBeUndefined();
+});
+
+it("preserves surface cell attributes after non-surface cell records", async () => {
+  const mesh = await load(
+    hdr +
+      points +
+      "VERTICES 1 2\n1 0\nLINES 1 3\n2 0 1\nPOLYGONS 1 5\n4 0 1 2 3\nCELL_DATA 3\nNORMALS n float\n1 0 0 0 1 0 0 0 -1\n",
+  );
+  expect([...mesh.normals!.slice(0, 3)]).toEqual([0, 0, -1]);
+});
+
+it.each([
+  hdr.replace("3.0", "version"),
+  hdr.replace("ASCII", "foo"),
+  hdr + "POINTS 1 float\n1 2",
+  hdr + "POINTS 1 float\n1 2 " + "9".repeat(129),
+  hdr + "POINTS 1 float\n1e100 0 0",
+  hdr + "POINTS 1 short\n0 0 0",
+  hdr + "POINTS -1 float",
+  hdr,
+  quad + points,
+  quad.replace("1 5\n4", "2 1\n4"),
+  quad.replace("1 5\n4", "1 6\n4"),
+  quad.replace("0 1 2 3\n", "0 1 1.5 3\n"),
+  hdr + points + "POLYGONS 1 3\n2 0 1\n",
+  quad + "NORMALS X float\n",
+  quad + "POINT_DATA 4\nTEXTURE_COORDINATES uv 3 float\n",
+  quad + "POINT_DATA 4\nCOLOR_SCALARS rgba 4\n1 2 3 4",
+  quad + "SCALARS v float\n",
+  quad + "POINT_DATA 4\nSCALARS v float\nNOT_A_TABLE\n",
+  quad + "VECTORS v float\n",
+  quad + "FIELD a 1\nv 1 1 string\n",
+  quad + "unexpected",
+  hdr + "#".repeat(4097),
+  vtp.replace("PolyData", "UnstructuredGrid"),
+  vtp.replace("LittleEndian", "middle"),
+  vtp.replace("byte_order=", 'header_type="Int16" byte_order='),
+  vtp.replace("<Piece ", "<NotPiece ").replace("</Piece>", "</NotPiece>"),
+  vtp.replace('NumberOfComponents="3"', 'NumberOfComponents="2"'),
+  vtp.replace('type="Float32"', 'type="Int8"'),
+  vtp.replace('type="Int32"', 'type="Float32"'),
+  vtp.replace("0 1 2", "0 inf 2"),
+  vtp.replace("<Points>", '<PointData Normals="missing"/><Points>'),
+  vtp.replace("<Polys>", "<Extra>").replace("</Polys>", "</Extra>"),
+  vtp.replace('Name="connectivity"', 'Name="missing"'),
+  vtp.replace('format="ascii"', 'format="other"'),
+  vtp.replace("LittleEndian", 'LittleEndian" byte_order="LittleEndian'),
+  "text before " + vtp,
+  vtp + "text after",
+  vtp + "<!--",
+  vtp + "<abc",
+  vtp.slice(0, -10),
+  "<x>" + "<x>".repeat(20),
+  "<foo a=no/>",
+  vtp.replace("1 0 0", "1 1e100 0"),
+])(
+  "rejects invalid section headers, attribute associations and scalar declarations %#",
+  async (input) => {
+    await expect(load(input)).rejects.toThrow();
+  },
+);
+
+it("reads comments, empty cell groups, additional XML metadata, and single-quoted VTP attributes", async () => {
+  const source = vtp
+    .replace("<PolyData>", "<!-- ignored --><PolyData>")
+    .replaceAll('"', "'")
+    .replace("<Polys>", "<Strips/><Polys>")
+    .replace(
+      "<Points>",
+      "<FieldData><DataArray>arbitrary metadata</DataArray></FieldData><Points>",
+    );
+  expect((await load(source)).indices?.length).toBe(3);
+});
+
+it.each([
+  "A",
+  "A?AA",
+  "AA=A",
+  "A===",
+  "AAAA",
+  Buffer.alloc(4, 255).toString("base64"),
+])("rejects invalid VTP base64 or binary length %s", async (payload) => {
+  const document = vtp.replace(
+    'format="ascii">0 0 0 1 0 0 0 1 0',
+    'format="binary">' + payload,
+  );
+  await expect(load(document)).rejects.toThrow();
+});
+
+it("rejects invalid declared block sizes before retaining inflated data", async () => {
+  function words(values: number[]) {
+    const bytes = Buffer.alloc(4 * values.length);
+    values.forEach((v, i) => bytes.writeUInt32LE(v, i * 4));
+    return bytes;
+  }
+  const actual = deflateSync(Buffer.alloc(36));
+  for (const [header, body] of [
+    [words([0, 8, 0]), Buffer.from([1])],
+    [words([1, 8, 9, 1]), Buffer.alloc(1)],
+    [words([1, 0, 0, 1]), Buffer.alloc(1)],
+    [words([1, 8, 8, 0]), Buffer.alloc(0)],
+    [words([1, 40, 38, actual.length]), actual],
+    [words([1, 40, 35, actual.length]), actual],
+    [words([2, 40, 0]), Buffer.alloc(0)],
+  ] as const) {
+    const content = header.toString("base64") + body.toString("base64");
+    const doc = vtp
+      .replace(
+        'byte_order="LittleEndian"',
+        'byte_order="LittleEndian" compressor="vtkZLibDataCompressor"',
+      )
+      .replace(
+        'format="ascii">0 0 0 1 0 0 0 1 0',
+        'format="binary">' + content,
+      );
+    await expect(load(doc)).rejects.toThrow();
+  }
+});
+
+it("reads double points and unsigned 32/64-bit connectivity while validating appended maps", async () => {
+  const from = formatted(true, true, false);
+  await expect(
+    load(from.replace('encoding="base64"', 'encoding="raw"')),
+  ).rejects.toThrow();
+  await expect(load(from.replace(">_", ">?"))).rejects.toThrow();
+  const encode = (
+    values: number[],
+    size: number,
+    method: "float" | "unsigned",
+  ) => {
+    const buf = Buffer.alloc(4 + values.length * size);
+    buf.writeUInt32LE(values.length * size);
+    values.forEach((v, i) =>
+      method === "float"
+        ? buf.writeDoubleLE(v, 4 + i * size)
+        : size === 8
+          ? buf.writeBigUInt64LE(BigInt(v), 4 + i * size)
+          : buf.writeUInt32LE(v, 4 + i * size),
+    );
+    return buf.toString("base64");
+  };
+  const document = vtp
+    .replace('type="Float32"', 'type="Float64"')
+    .replace(
+      'format="ascii">0 0 0 1 0 0 0 1 0',
+      'format="binary">' + encode([0, 0, 0, 1, 0, 0, 0, 1, 0], 8, "float"),
+    )
+    .replace(
+      'type="Int32">0 1 2',
+      'type="UInt32" format="binary">' + encode([0, 1, 2], 4, "unsigned"),
+    )
+    .replace(
+      'type="Int32">3',
+      'type="UInt64" format="binary">' + encode([3], 8, "unsigned"),
+    );
+  expect((await load(document)).indices).toEqual(new Uint32Array([0, 1, 2]));
+});
