@@ -1,0 +1,87 @@
+import { expect, it } from "vitest";
+import {
+  createKtx1TextureLoader,
+  type Ktx1TextureOptions,
+} from "../src/ktx1.js";
+const signature = [171, 75, 84, 88, 32, 49, 49, 187, 13, 10, 26, 10];
+function file(
+  internal: number,
+  sizes: number[],
+  faces = 1,
+  big = false,
+  orientation = "",
+) {
+  const meta = orientation
+    ? new TextEncoder().encode("KTXOrientation\0" + orientation + "\0")
+    : new Uint8Array();
+  const extra = meta.length ? 4 + 4 * Math.ceil(meta.length / 4) : 0;
+  const bytes = new Uint8Array(
+    64 + extra + sizes.reduce((a, n) => a + 4 + n * faces, 0),
+  );
+  const v = new DataView(bytes.buffer);
+  const put = (i: number, n: number) => v.setUint32(i, n, !big);
+  bytes.set(signature);
+  put(12, 0x04030201);
+  put(20, 1);
+  put(28, internal);
+  put(32, 0x1908);
+  put(36, 2);
+  put(40, 2);
+  put(52, faces);
+  put(56, sizes.length);
+  put(60, extra);
+  if (extra) {
+    put(64, meta.length);
+    bytes.set(meta, 68);
+  }
+  let pos = 64 + extra;
+  const starts = sizes.map((n) => {
+    put(pos, n);
+    pos += 4;
+    const start = pos;
+    pos += n * faces;
+    return start;
+  });
+  return { bytes, put, starts };
+}
+const load = (data: Uint8Array<ArrayBuffer>, opts: Ktx1TextureOptions = {}) =>
+  createKtx1TextureLoader({ flipY: false, ...opts }).load(
+    new Response(data),
+    "sample.ktx",
+  );
+it("normalizes explicit S and T orientation and reads padded big-endian RGB rows", async () => {
+  const { bytes, put, starts } = file(0x8051, [16], 1, true, "S=l,T=u");
+  put(16, 0x1401);
+  put(24, 0x1907);
+  put(32, 0x1907);
+  bytes.set([1, 2, 3, 4, 5, 6, 0, 0, 7, 8, 9, 10, 11, 12, 0, 0], starts[0]);
+  expect([...(await load(bytes)).data]).toEqual([
+    10, 11, 12, 255, 7, 8, 9, 255, 4, 5, 6, 255, 1, 2, 3, 255,
+  ]);
+});
+it("distinguishes BC1 RGB opaque black from BC1 RGBA transparency on selected cube mips", async () => {
+  const { bytes, put, starts } = file(0x83f0, [8, 8], 6);
+  bytes.fill(255, starts[1] + 5 * 8 + 4, starts[1] + 6 * 8);
+  expect([...(await load(bytes, { face: 5, level: 1 })).data]).toEqual([
+    0, 0, 0, 255,
+  ]);
+  put(28, 0x83f1);
+  expect([...(await load(bytes, { face: 5, level: 1 })).data]).toEqual([
+    0, 0, 0, 0,
+  ]);
+  await expect(load(bytes.slice(0, -1))).rejects.toThrow();
+});
+it("rejects unsupported storage, malformed orientation, out-of-range surfaces and oversized output", async () => {
+  const { bytes, put } = file(0x83f2, [16]);
+  await expect(load(bytes, { level: 1 })).rejects.toThrow();
+  await expect(load(bytes, { maximumDecodedBytes: 2 })).rejects.toThrow();
+  await expect(load(bytes, { face: 6 })).rejects.toThrow();
+  put(28, 0);
+  await expect(load(bytes)).rejects.toThrow();
+  put(12, 0);
+  await expect(load(bytes)).rejects.toThrow();
+  await expect(
+    load(file(0x83f3, [16], 1, false, "bad").bytes),
+  ).rejects.toThrow();
+  expect(() => createKtx1TextureLoader({ level: -1 })).toThrow();
+});
