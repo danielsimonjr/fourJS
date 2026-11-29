@@ -100,9 +100,11 @@ describe("GGX-prefiltered HDR cubes", () => {
       mipmaps: true,
       data: new Uint8Array(192),
     } as const;
-    expect(() => new Texture({ ...source, radianceMips: [] })).toThrow(/full/);
+    expect(() => new Texture({ ...source, radianceMips: [] })).toThrow(
+      /mip chain/,
+    );
     expect(
       () => new Texture({ ...source, radianceMips: [new Uint8Array(4)] }),
-    ).toThrow(/length/);
+    ).toThrow(/mip chain/);
   });
 });

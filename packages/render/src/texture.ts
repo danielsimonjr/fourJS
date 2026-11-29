@@ -751,23 +751,20 @@ export function validateTextureSource(source: TextureSource): void {
   ) {
     throw new RangeError("RGBA16F texture channels must be linear.");
   }
-  if (source.radianceMips !== undefined) {
-    if (
-      !half ||
+  const mips = source.radianceMips;
+  if (
+    mips &&
+    (!half ||
       source.dimension !== "cube" ||
       !source.mipmaps ||
       !source.data ||
-      source.radianceMips.length !== Math.floor(Math.log2(source.width))
-    ) {
-      throw new RangeError(
-        "Prefiltered radiance needs a full linear RGBA16F cube mip chain.",
-      );
-    }
-    source.radianceMips.forEach((level, i) => {
-      const edge = levelExtent(source.width, i + 1);
-      if (level.length !== 48 * edge * edge)
-        throw new RangeError("Invalid prefiltered radiance mip length.");
-    });
+      mips.length !== Math.floor(Math.log2(source.width)) ||
+      mips.some(
+        (level, i) =>
+          level.length !== 48 * levelExtent(source.width, i + 1) ** 2,
+      ))
+  ) {
+    throw new RangeError("Invalid RGBA16F radiance cube mip chain.");
   }
   const compressed =
     source.format !== undefined &&

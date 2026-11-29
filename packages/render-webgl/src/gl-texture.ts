@@ -607,13 +607,12 @@ export class TextureCache {
       );
     } else if (target === GL.TEXTURE_CUBE_MAP) {
       // Six faces, +X -X +Y -Y +Z -Z, each a `width * height * 4` slice.
-      const uploadLevel = (
-        level: number,
-        edge: number,
-        values: typeof data,
-      ) => {
-        const faceComponents = edge * edge * 4;
-        for (let face = 0; face < 6; face += 1) {
+      const mips = carried.radianceMips;
+      for (let level = 0; level <= (mips?.length ?? 0); level++) {
+        const edge = Math.max(1, texture.width >> level),
+          faceComponents = edge * edge * 4;
+        const values = level === 0 ? data : float16Words(mips![level - 1]);
+        for (let face = 0; face < 6; face++) {
           gl.texImage2D(
             GL.TEXTURE_CUBE_MAP_POSITIVE_X + face,
             level,
@@ -629,15 +628,7 @@ export class TextureCache {
             ) ?? null,
           );
         }
-      };
-      uploadLevel(0, texture.width, data);
-      carried.radianceMips?.forEach((bytes, i) =>
-        uploadLevel(
-          i + 1,
-          Math.max(1, texture.width >> (i + 1)),
-          float16Words(bytes),
-        ),
-      );
+      }
     } else {
       gl.texImage3D?.(
         target,
