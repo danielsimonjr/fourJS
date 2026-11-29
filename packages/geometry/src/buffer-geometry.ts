@@ -396,6 +396,52 @@ function validate(
   }
 }
 
+/** Uses vertex-buffer precision when the component fits, retaining finite extremes. */
+function faceNormalComponent(value: number): number {
+  const rounded = Math.fround(value);
+  return Number.isFinite(rounded) && (rounded !== 0 || value === 0)
+    ? rounded
+    : value;
+}
+
+/** Writes one unit vector per xyz triplet; a zero vector stays zero. */
+function writeUnitNormals(
+  source: Float32Array | Float64Array,
+  output: Float32Array,
+): void {
+  for (let i = 0; i < source.length; i += 3) {
+    const x = source[i],
+      y = source[i + 1],
+      z = source[i + 2];
+    const length = Math.hypot(x, y, z) || 1;
+    output[i] = x / length;
+    output[i + 1] = y / length;
+    output[i + 2] = z / length;
+  }
+}
+
+/** Copies vertex tuples into an independent stream, expanding an optional draw order. */
+function copyVertexStream<T extends Float32Array | Uint16Array>(
+  source: T,
+  indices: GeometryIndexArray | undefined,
+  width: number,
+  ArrayType: new (length: number) => T,
+): T {
+  if (indices === undefined) {
+    const copy = new ArrayType(source.length);
+    copy.set(source);
+    return copy;
+  }
+  const result = new ArrayType(indices.length * width);
+  for (let i = 0; i < indices.length; i++) {
+    const offset = indices[i] * width;
+    for (let component = 0; component < width; component++) {
+      result[i * width + component] = source[offset + component];
+    }
+  }
+  return result;
+}
+
 /**
  * Vertex positions plus optional indices — the geometry every MVP-tier
  * renderable draws (§53).
@@ -930,6 +976,100 @@ export class BufferGeometry extends Geometry {
   }
 
   /**
+   * Computes area-weighted normals at shared vertices of a triangle mesh.
+   * Unindexed vertices receive their triangle's face normal. Unused vertices
+   * and degenerate faces with no incident nonzero area retain a zero normal.
+   * Updates the base normal stream and advances the geometry version once.
+   */
+  computeVertexNormals(): void {
+    if (this.#disposed)
+      throw new TypeError("Cannot compute normals on a disposed geometry.");
+    if (this.#mode !== "triangles")
+      throw new TypeError("Vertex normals require triangle geometry.");
+    const positions = this.#positions;
+    const indices = this.#indices;
+    // Cross products of finite Float32 positions can exceed the Float32 range.
+    // Keep those extremes representable while matching normal-buffer rounding elsewhere.
+    const sums = new Float64Array(positions.length);
+    const count = this.drawCount;
+    for (let i = 0; i < count; i += 3) {
+      const a = 3 * (indices?.[i] ?? i);
+      const b = 3 * (indices?.[i + 1] ?? i + 1);
+      const c = 3 * (indices?.[i + 2] ?? i + 2);
+      const cbx = positions[c] - positions[b];
+      const cby = positions[c + 1] - positions[b + 1];
+      const cbz = positions[c + 2] - positions[b + 2];
+      const abx = positions[a] - positions[b];
+      const aby = positions[a + 1] - positions[b + 1];
+      const abz = positions[a + 2] - positions[b + 2];
+      const nx = cby * abz - cbz * aby;
+      const ny = cbz * abx - cbx * abz;
+      const nz = cbx * aby - cby * abx;
+      for (let corner = i; corner < i + 3; corner++) {
+        const offset = 3 * (indices?.[corner] ?? corner);
+        sums[offset] = faceNormalComponent(sums[offset] + nx);
+        sums[offset + 1] = faceNormalComponent(sums[offset + 1] + ny);
+        sums[offset + 2] = faceNormalComponent(sums[offset + 2] + nz);
+      }
+    }
+    const before = this.byteLength;
+    this.#normals ??= new Float32Array(positions.length);
+    writeUnitNormals(sums, this.#normals);
+    this.#mutated(before);
+  }
+
+  /** Normalizes the base normal stream in place and announces the edit to renderers. */
+  normalizeNormals(): void {
+    if (this.#normals === undefined) return;
+    writeUnitNormals(this.#normals, this.#normals);
+    this.markDirty();
+  }
+
+  /**
+   * Expands indexed vertices into draw order, including UV, skin and morph streams.
+   * The returned geometry owns its buffers. An already unindexed geometry returns itself.
+   */
+  toNonIndexed(): BufferGeometry {
+    if (this.#disposed)
+      throw new TypeError("Cannot expand a disposed geometry.");
+    return this.#indices === undefined
+      ? this
+      : this.#copyStreams(this.#indices);
+  }
+
+  /** Copies all aligned vertex streams using the same vertex order. */
+  #copyStreams(indices?: GeometryIndexArray): BufferGeometry {
+    const copy = (source: Float32Array, width = 3): Float32Array =>
+      copyVertexStream(source, indices, width, Float32Array);
+    const optional = (
+      source: Float32Array | undefined,
+      width = 3,
+    ): Float32Array | undefined =>
+      source === undefined ? undefined : copy(source, width);
+    return new BufferGeometry({
+      positions: copy(this.#positions),
+      normals: optional(this.#normals),
+      uvs: optional(this.#uvs, 2),
+      colors: optional(this.#colors, 4),
+      joints:
+        this.#joints === undefined
+          ? undefined
+          : copyVertexStream(this.#joints, indices, 4, Uint16Array),
+      weights: optional(this.#weights, 4),
+      positions1: optional(this.#positions1),
+      normals1: optional(this.#normals1),
+      extraMorphTargets: this.#extraMorphTargets?.map((target) => ({
+        positions: copy(target.positions),
+        ...(target.normals === undefined
+          ? {}
+          : { normals: copy(target.normals) }),
+      })),
+      indices: indices === undefined ? this.#indices?.slice() : undefined,
+      mode: this.#mode,
+    });
+  }
+
+  /**
    * Returns this geometry's local {@link BoundingVolume}, recomputing it only
    * when {@link BufferGeometry.version} has advanced since the last call (§53:
    * bounds are computed, then cached against the version).
@@ -1051,22 +1191,7 @@ export class BufferGeometry extends Geometry {
           "data (§83: disposed resource still in use).",
       );
     }
-    return new BufferGeometry({
-      positions: this.#positions.slice(),
-      normals: this.#normals?.slice(),
-      uvs: this.#uvs?.slice(),
-      colors: this.#colors?.slice(),
-      joints: this.#joints?.slice(),
-      weights: this.#weights?.slice(),
-      positions1: this.#positions1?.slice(),
-      normals1: this.#normals1?.slice(),
-      extraMorphTargets: this.#extraMorphTargets?.map((t) => ({
-        positions: t.positions.slice(),
-        ...(t.normals === undefined ? {} : { normals: t.normals.slice() }),
-      })),
-      indices: this.#indices?.slice(),
-      mode: this.#mode,
-    });
+    return this.#copyStreams();
   }
 
   /**

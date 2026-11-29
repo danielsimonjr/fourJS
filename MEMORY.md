@@ -5088,3 +5088,10 @@ componentType (0 f32, 1 u8, 2 u16, 3 u32), byteLength}`; output = attribute stre
   chains; it flags any workspace `@fourjs/…` name that survives in emitted code outside a comment,
   including one embedded mid-string in a runtime message (W11.5's morph-targets error). Keep package
   names out of runtime strings; name the export instead. Added to the local gate list from here on.
+
+## 2026-11-29 — Three.js comparison contract
+
+The owner requested parity in features and functionality and explicitly allows
+different semantics. Use r187 as the comparison release for this pass. Keep
+fourJS contracts when they serve the same application need, including
+magnitude-preserving direction transforms for ray picking.
