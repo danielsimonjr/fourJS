@@ -77,9 +77,10 @@ import { useFogProgram } from "./gl-program.js";
 
 import type { Disposable } from "@fourjs/core";
 import type { Matrix4, Vector3 } from "@fourjs/math";
-import type { SceneLights } from "@fourjs/render";
+import type { SceneLights, StandardRenderItem } from "@fourjs/render";
 
 import {
+  GL,
   EMISSIVE_TEXTURE_UNIT,
   MAP_TEXTURE_UNIT,
   METAL_ROUGHNESS_TEXTURE_UNIT,
@@ -100,6 +101,8 @@ import {
 import {
   ENVIRONMENT_TEXTURE_UNIT,
   setStandardPipelineFactory,
+  type StandardPipeline,
+  type BindStandardTexture,
 } from "./gl-standard-registry.js";
 
 /**
@@ -438,6 +441,14 @@ export const NORMAL_TEXTURE_UNIT = 4;
 export const OCCLUSION_TEXTURE_UNIT = 5;
 /** First of two dielectric intensity/color texture units. */
 export const SPECULAR_TEXTURE_UNIT = 8;
+const SURFACE_TEXTURE_UNITS = [
+  ["metalRoughnessMap", METAL_ROUGHNESS_TEXTURE_UNIT],
+  ["emissiveMap", EMISSIVE_TEXTURE_UNIT],
+  ["normalMap", NORMAL_TEXTURE_UNIT],
+  ["occlusionMap", OCCLUSION_TEXTURE_UNIT],
+  ["specularIntensityMap", SPECULAR_TEXTURE_UNIT],
+  ["specularColorMap", SPECULAR_TEXTURE_UNIT + 1],
+] as const;
 const WHITE_SPECULAR = [1, 1, 1];
 
 /** Scratch for this pipeline's `vec4` uploads; see `matrixScratch`. */
@@ -948,7 +959,125 @@ export class StandardProgram implements Disposable {
     this.#gl.uniform3fv(this.#cameraPositionLocation, vec3Scratch);
   }
 
-  /** Selects the dielectric Fresnel factors and their two optional texture channels. */
+  /** Configures ordinary or instanced programs using the material's authored texture slots. */
+  applyMaterial(
+    program: StandardPipeline,
+    material: StandardRenderItem["material"],
+    hasMap: boolean,
+    vertexColors: boolean,
+    opacity: number,
+    bind: BindStandardTexture,
+    model: Matrix4,
+    receivesShadow: boolean,
+  ): void {
+    let maps = 0;
+    for (const [slot, unit] of SURFACE_TEXTURE_UNITS) {
+      const source = material[slot];
+      if (source && bind(unit, source)) maps |= 1 << unit;
+    }
+    program.setSpecular?.(
+      material.specularIntensity,
+      material.specularColor,
+      maps >> SPECULAR_TEXTURE_UNIT,
+    );
+    program.setTextureTransforms?.(
+      material.textureTransformRows ?? null,
+      material.version,
+    );
+    program.setFeatures(
+      hasMap,
+      !!(maps & (1 << METAL_ROUGHNESS_TEXTURE_UNIT)),
+      !!(maps & (1 << EMISSIVE_TEXTURE_UNIT)),
+      !!(maps & (1 << NORMAL_TEXTURE_UNIT)),
+      !!(maps & (1 << OCCLUSION_TEXTURE_UNIT)),
+    );
+    program.setMapFactors(material.normalScale, material.occlusionStrength);
+    program.setReceivesShadow(receivesShadow);
+    program.setModel(model);
+    program.setBaseColor(
+      material.baseColor,
+      opacity,
+      material.alphaCutoff,
+      material.vertexColors && vertexColors,
+    );
+    program.setSurface(
+      material.metalness,
+      material.roughness,
+      material.emissive,
+      material.dielectricReflectance,
+      material.clearcoat,
+      material.clearcoatRoughness,
+    );
+  }
+
+  /** Restores the texture units touched by the standard pipeline, including on a failed draw. */
+  releaseMaps(
+    units: number,
+    nodeUnitsBound: number,
+    textureBound: boolean,
+    mapUnitActive: boolean,
+  ): void {
+    const gl = this.#gl;
+    const metalRoughnessBound = !!(units & (1 << METAL_ROUGHNESS_TEXTURE_UNIT));
+    const emissiveBound = !!(units & (1 << EMISSIVE_TEXTURE_UNIT));
+    const normalBound = !!(units & (1 << NORMAL_TEXTURE_UNIT));
+    const occlusionBound = !!(units & (1 << OCCLUSION_TEXTURE_UNIT));
+    const specularBound = units >> SPECULAR_TEXTURE_UNIT;
+    if (metalRoughnessBound && nodeUnitsBound === 0) {
+      // Unit 2 is already active when this frame bound only the packed map.
+      // If unit 0 was also borrowed, the restore above moved the active
+      // unit back to 0 and we have to re-select 2 before unbinding. Binding
+      // unit 3 after unit 2 does the same: the active unit is no longer 2.
+      if (
+        textureBound ||
+        mapUnitActive ||
+        emissiveBound ||
+        normalBound ||
+        occlusionBound ||
+        specularBound !== 0
+      ) {
+        gl.activeTexture(GL.TEXTURE0 + METAL_ROUGHNESS_TEXTURE_UNIT);
+      }
+      gl.bindTexture(GL.TEXTURE_2D, null);
+      if (!emissiveBound) {
+        gl.activeTexture(GL.TEXTURE0);
+      }
+    }
+    if (emissiveBound) {
+      // Unit 3 is already active when this frame bound only the emissive
+      // map. Restoring unit 0 and/or unit 2 first leaves a different unit
+      // active, so re-select 3 before unbinding.
+      if (
+        textureBound ||
+        metalRoughnessBound ||
+        mapUnitActive ||
+        normalBound ||
+        occlusionBound ||
+        specularBound !== 0
+      ) {
+        gl.activeTexture(GL.TEXTURE0 + EMISSIVE_TEXTURE_UNIT);
+      }
+      gl.bindTexture(GL.TEXTURE_2D, null);
+      gl.activeTexture(GL.TEXTURE0);
+    }
+    if (normalBound) {
+      gl.activeTexture(GL.TEXTURE0 + NORMAL_TEXTURE_UNIT);
+      gl.bindTexture(GL.TEXTURE_2D, null);
+    }
+    if (occlusionBound) {
+      gl.activeTexture(GL.TEXTURE0 + OCCLUSION_TEXTURE_UNIT);
+      gl.bindTexture(GL.TEXTURE_2D, null);
+    }
+    for (let i = 0; i < 2; i++)
+      if (specularBound & (1 << i)) {
+        gl.activeTexture(GL.TEXTURE0 + SPECULAR_TEXTURE_UNIT + i);
+        gl.bindTexture(GL.TEXTURE_2D, null);
+      }
+    if (normalBound || occlusionBound || specularBound !== 0)
+      gl.activeTexture(GL.TEXTURE0);
+  }
+
+  /** Selects dielectric Fresnel factors and the active specular and clearcoat maps. */
   setSpecular(
     intensity = 1,
     color: readonly number[] = WHITE_SPECULAR,
