@@ -92,6 +92,7 @@ import {
 } from "./shadow-atlas.js";
 import {
   ALL_LAYERS,
+  type LightProbe,
   type LayerMask,
   type Node,
   type Viewport,
@@ -618,6 +619,10 @@ export interface SceneLights {
    * the zero sky and ground are what make the mix contribute nothing.
    */
   readonly hemisphereUp: Vector3;
+
+  /** Packed, cosine-convolved diffuse polynomial coefficients for all visible diffuse probes. */
+  readonly probeCoefficients: Float32Array;
+  hasLightProbe: boolean;
 }
 
 /** Narrows any value to a {@link DirectionalLightSource} — see `isParticleDrawable`. */
@@ -735,19 +740,17 @@ export function createSceneLights(): SceneLights {
     hemisphereSky: [0, 0, 0],
     hemisphereGround: [0, 0, 0],
     hemisphereUp: new Vector3(0, 1, 0),
+    probeCoefficients: new Float32Array(27),
+    hasLightProbe: false,
   };
 }
 
 /** Resets `out` to the documented no-light values. */
 function clearSceneLights(out: SceneLights): void {
-  out.ambientColor[0] = 0;
-  out.ambientColor[1] = 0;
-  out.ambientColor[2] = 0;
+  out.ambientColor.fill(0);
   out.hasDirectionalLight = false;
   out.direction.set(0, 0, -1);
-  out.directionalColor[0] = 0;
-  out.directionalColor[1] = 0;
-  out.directionalColor[2] = 0;
+  out.directionalColor.fill(0);
   out.punctualCount = 0;
   // Whole-array fills rather than "clear what the last frame wrote": the dead
   // tail is uploaded along with the live head (one `uniform3fv` per array, no
@@ -785,13 +788,11 @@ function clearSceneLights(out: SceneLights): void {
   out.shadowAtlasHeight = 0;
   out.shadowExtended = false;
   out.hasHemisphereLight = false;
-  out.hemisphereSky[0] = 0;
-  out.hemisphereSky[1] = 0;
-  out.hemisphereSky[2] = 0;
-  out.hemisphereGround[0] = 0;
-  out.hemisphereGround[1] = 0;
-  out.hemisphereGround[2] = 0;
+  out.hemisphereSky.fill(0);
+  out.hemisphereGround.fill(0);
   out.hemisphereUp.set(0, 1, 0);
+  if (out.hasLightProbe) out.probeCoefficients.fill(0);
+  out.hasLightProbe = false;
 }
 
 /** Scratch for the world position and axis reads below (plan D7). */
@@ -857,13 +858,8 @@ function writeExtraDirectional(
   const slot = MAX_PUNCTUAL_LIGHTS + walkExtraCount;
   walkExtraCount += 1;
   const vector = slot * 3;
-  light.getWorldDirection(lightScratch);
-  out.punctualDirections[vector] = lightScratch.x;
-  out.punctualDirections[vector + 1] = lightScratch.y;
-  out.punctualDirections[vector + 2] = lightScratch.z;
-  out.punctualColors[vector] = light.color[0] * light.intensity;
-  out.punctualColors[vector + 1] = light.color[1] * light.intensity;
-  out.punctualColors[vector + 2] = light.color[2] * light.intensity;
+  light.getWorldDirection(lightScratch).toArray(out.punctualDirections, vector);
+  writeLightColor(out.punctualColors, vector, light.color, light.intensity);
   out.punctualParams[slot * 4 + 3] = EXTRA_DIRECTIONAL_FLAG;
 }
 
@@ -875,21 +871,22 @@ function writeExtraDirectional(
 function compactExtraDirectionals(out: SceneLights): void {
   const base = out.punctualCount;
   if (walkExtraCount > 0 && base < MAX_PUNCTUAL_LIGHTS) {
-    for (let i = 0; i < walkExtraCount; i += 1) {
-      const from = MAX_PUNCTUAL_LIGHTS + i;
-      const to = base + i;
-      for (let c = 0; c < 3; c += 1) {
-        out.punctualDirections[to * 3 + c] =
-          out.punctualDirections[from * 3 + c];
-        out.punctualColors[to * 3 + c] = out.punctualColors[from * 3 + c];
-        out.punctualDirections[from * 3 + c] = 0;
-        out.punctualColors[from * 3 + c] = 0;
-      }
-      out.punctualParams[to * 4 + 3] = EXTRA_DIRECTIONAL_FLAG;
-      out.punctualParams[from * 4 + 3] = 0;
-    }
+    moveExtraSlots(out.punctualDirections, 3, base);
+    moveExtraSlots(out.punctualColors, 3, base);
+    moveExtraSlots(out.punctualParams, 4, base);
   }
   out.punctualCount = base + walkExtraCount;
+}
+
+/** Moves contiguous extra-light slots, including overlapping source and destination. */
+function moveExtraSlots(
+  values: Float32Array,
+  width: number,
+  base: number,
+): void {
+  const end = width * (MAX_PUNCTUAL_LIGHTS + walkExtraCount);
+  values.copyWithin(base * width, MAX_PUNCTUAL_LIGHTS * width, end);
+  values.fill(0, (base + walkExtraCount) * width, end);
 }
 
 /**
@@ -909,21 +906,15 @@ function writePunctualLight(
   const vector = index * 3;
   const params = index * 4;
 
-  light.getWorldPosition(lightScratch);
-  out.punctualPositions[vector] = lightScratch.x;
-  out.punctualPositions[vector + 1] = lightScratch.y;
-  out.punctualPositions[vector + 2] = lightScratch.z;
+  light.getWorldPosition(lightScratch).toArray(out.punctualPositions, vector);
 
-  out.punctualColors[vector] = light.color[0] * light.intensity;
-  out.punctualColors[vector + 1] = light.color[1] * light.intensity;
-  out.punctualColors[vector + 2] = light.color[2] * light.intensity;
+  writeLightColor(out.punctualColors, vector, light.color, light.intensity);
 
   out.punctualParams[params] = light.range;
   if (light.lightType === "spot") {
-    light.getWorldDirection(lightScratch);
-    out.punctualDirections[vector] = lightScratch.x;
-    out.punctualDirections[vector + 1] = lightScratch.y;
-    out.punctualDirections[vector + 2] = lightScratch.z;
+    light
+      .getWorldDirection(lightScratch)
+      .toArray(out.punctualDirections, vector);
 
     const cosOuter = Math.cos(light.outerConeAngle);
     const cosInner = Math.cos(light.innerConeAngle);
@@ -935,6 +926,16 @@ function writePunctualLight(
   }
 }
 
+/** Writes one intensity-weighted linear RGB triple to a packed or tuple destination. */
+function writeLightColor(
+  out: Float32Array | number[],
+  offset: number,
+  rgb: readonly number[],
+  intensity: number,
+): void {
+  for (let i = 0; i < 3; i++) out[offset + i] = rgb[i] * intensity;
+}
+
 /** Packs the first hemisphere into `out` — sky, ground, and +Y axis. */
 function writeHemisphereLight(
   light: HemisphereLightSource,
@@ -942,12 +943,8 @@ function writeHemisphereLight(
 ): void {
   out.hasHemisphereLight = true;
   light.getWorldUp(out.hemisphereUp);
-  out.hemisphereSky[0] = light.color[0] * light.intensity;
-  out.hemisphereSky[1] = light.color[1] * light.intensity;
-  out.hemisphereSky[2] = light.color[2] * light.intensity;
-  out.hemisphereGround[0] = light.groundColor[0] * light.intensity;
-  out.hemisphereGround[1] = light.groundColor[1] * light.intensity;
-  out.hemisphereGround[2] = light.groundColor[2] * light.intensity;
+  writeLightColor(out.hemisphereSky, 0, light.color, light.intensity);
+  writeLightColor(out.hemisphereGround, 0, light.groundColor, light.intensity);
 }
 
 /**
@@ -981,6 +978,14 @@ function collectFrom(node: Node, out: SceneLights): void {
         writeExtraDirectional(node, out);
       }
     }
+  } else if (
+    "isLightProbe" in node &&
+    node.isLightProbe === true &&
+    lightOnLayer(node)
+  ) {
+    const probe = node as LightProbe;
+    out.hasLightProbe = true;
+    probe.addDiffuseCoefficients(out.probeCoefficients);
   } else if (isHemisphereLightSource(node)) {
     if (!out.hasHemisphereLight && lightOnLayer(node)) {
       writeHemisphereLight(node, out);
@@ -1169,9 +1174,7 @@ export function collectSceneLights(
   }
 
   if (isAmbientLightSource(root)) {
-    out.ambientColor[0] = root.ambientLight[0];
-    out.ambientColor[1] = root.ambientLight[1];
-    out.ambientColor[2] = root.ambientLight[2];
+    writeLightColor(out.ambientColor, 0, root.ambientLight, 1);
   }
 
   walkPunctualFound = 0;
@@ -1188,9 +1191,7 @@ export function collectSceneLights(
   if (light !== null) {
     out.hasDirectionalLight = true;
     light.getWorldDirection(out.direction);
-    out.directionalColor[0] = light.color[0] * light.intensity;
-    out.directionalColor[1] = light.color[1] * light.intensity;
-    out.directionalColor[2] = light.color[2] * light.intensity;
+    writeLightColor(out.directionalColor, 0, light.color, light.intensity);
     // §69 (R-18). The shadow belongs to the *same* light that lights the frame
     // — the first one in scene-graph order — so this is read here rather than
     // in the walk: a second directional light's `castShadow` is ignored exactly
