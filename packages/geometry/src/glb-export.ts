@@ -26,6 +26,8 @@ export interface GlbSurface {
       | "occlusionTexture"
       | "specularTexture"
       | "specularColorTexture"
+      | "sheenColorTexture"
+      | "sheenRoughnessTexture"
       | "transmissionTexture"
       | "clearcoatTexture"
       | "clearcoatRoughnessTexture"
@@ -57,6 +59,8 @@ export interface GlbSurface {
   /** Dielectric reflection weight and linear tint of a standard material. */
   readonly specularIntensity?: number;
   readonly specularColor?: readonly [number, number, number];
+  readonly sheenColor?: readonly [number, number, number];
+  readonly sheenRoughness?: number;
   readonly transmission?: number;
   readonly clearcoat?: number;
   readonly clearcoatRoughness?: number;
@@ -524,6 +528,26 @@ export function exportMeshHierarchyGlb(
       throw new RangeError("Material factors exceed glTF limits.");
     const strength = Math.max(1, ...s.emissive);
     const extensions: Record<string, Record<string, unknown>> = {};
+    const sheenColorFactor = s.sheenColor ?? [0, 0, 0];
+    const sheenRoughnessFactor = s.sheenRoughness ?? 0;
+    if (
+      [...sheenColorFactor, sheenRoughnessFactor].some(
+        (v) => !Number.isFinite(v) || v < 0 || v > 1,
+      )
+    )
+      throw new RangeError("Sheen factors must be in [0,1].");
+    if (
+      sheenColorFactor.some((v) => v !== 0) ||
+      sheenRoughnessFactor ||
+      s.textures?.sheenColorTexture ||
+      s.textures?.sheenRoughnessTexture
+    )
+      extensions["KHR_materials_sheen"] = {
+        sheenColorFactor,
+        sheenRoughnessFactor,
+        sheenColorTexture: textureInfo(s.textures?.sheenColorTexture),
+        sheenRoughnessTexture: textureInfo(s.textures?.sheenRoughnessTexture),
+      };
     if (transmissionFactor || s.textures?.transmissionTexture)
       extensions["KHR_materials_transmission"] = {
         transmissionFactor,

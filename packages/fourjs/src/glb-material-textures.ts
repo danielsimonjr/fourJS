@@ -29,6 +29,8 @@ const slots = [
   ["occlusionMap", "occlusionTexture"],
   ["specularIntensityMap", "specularTexture"],
   ["specularColorMap", "specularColorTexture"],
+  ["sheenColorMap", "sheenColorTexture"],
+  ["sheenRoughnessMap", "sheenRoughnessTexture"],
   ["transmissionMap", "transmissionTexture"],
   ["clearcoatMap", "clearcoatTexture"],
   ["clearcoatRoughnessMap", "clearcoatRoughnessTexture"],
@@ -85,6 +87,7 @@ export function materialTextureWriter() {
       const color =
         native === "map" ||
         native === "emissiveMap" ||
+        native === "sheenColorMap" ||
         native === "specularColorMap";
       const cache = color ? colorImages : dataImages;
       let image = cache.get(texture);

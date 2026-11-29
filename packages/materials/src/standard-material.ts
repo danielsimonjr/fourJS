@@ -226,6 +226,10 @@ export interface StandardMaterialOptions extends MaterialOptions {
   /** Multiplies the dielectric tint with sampled linear RGB. */
   specularColorMap?: MaterialTexture | null;
   /** Fraction of dielectric light transmitted through the surface. */
+  sheenColor?: readonly [number, number, number];
+  sheenRoughness?: number;
+  sheenColorMap?: MaterialTexture | null;
+  sheenRoughnessMap?: MaterialTexture | null;
   transmission?: number;
   /** Optical path length through the surface in local scene units. */
   thickness?: number;
@@ -431,6 +435,10 @@ export class StandardMaterial extends Material {
   #metalness: number;
 
   #roughness: number;
+  readonly sheenColor: ColorRGB;
+  #sheenRoughness: number;
+  #sheenColorMap: MaterialTexture | null;
+  #sheenRoughnessMap: MaterialTexture | null;
   #transmission: number;
   #thickness: number;
   #transmissionMap: MaterialTexture | null;
@@ -489,6 +497,15 @@ export class StandardMaterial extends Material {
     );
     this.#metalness = requireFiniteScalar("metalness", options.metalness ?? 0);
     this.#roughness = requireFiniteScalar("roughness", options.roughness ?? 1);
+    const sheen = options.sheenColor ?? [0, 0, 0];
+    this.sheenColor = [
+      physicalFactor(sheen[0]),
+      physicalFactor(sheen[1]),
+      physicalFactor(sheen[2]),
+    ];
+    this.#sheenRoughness = physicalFactor(options.sheenRoughness ?? 0);
+    this.#sheenColorMap = options.sheenColorMap ?? null;
+    this.#sheenRoughnessMap = options.sheenRoughnessMap ?? null;
     this.#transmission = physicalFactor(options.transmission ?? 0);
     this.#thickness = validThickness(options.thickness ?? 0);
     this.#transmissionMap = options.transmissionMap ?? null;
@@ -647,6 +664,37 @@ export class StandardMaterial extends Material {
   }
 
   /** Fraction of the dielectric substrate lit by the scene behind it. */
+  setSheenColor(r: number, g: number, b: number): this {
+    const color: ColorRGB = [
+      physicalFactor(r),
+      physicalFactor(g),
+      physicalFactor(b),
+    ];
+    this.sheenColor.splice(0, 3, ...color);
+    this.markDirty();
+    return this;
+  }
+  get sheenRoughness(): number {
+    return this.#sheenRoughness;
+  }
+  set sheenRoughness(value: number) {
+    this.#sheenRoughness = physicalFactor(value);
+    this.markDirty();
+  }
+  get sheenColorMap(): MaterialTexture | null {
+    return this.#sheenColorMap;
+  }
+  set sheenColorMap(value: MaterialTexture | null) {
+    this.#sheenColorMap = value;
+    this.markDirty();
+  }
+  get sheenRoughnessMap(): MaterialTexture | null {
+    return this.#sheenRoughnessMap;
+  }
+  set sheenRoughnessMap(value: MaterialTexture | null) {
+    this.#sheenRoughnessMap = value;
+    this.markDirty();
+  }
   get transmission(): number {
     return this.#transmission;
   }
