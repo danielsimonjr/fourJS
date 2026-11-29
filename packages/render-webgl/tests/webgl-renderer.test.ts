@@ -8561,6 +8561,7 @@ describe("StandardProgram — compilation and linking (§59, §61, §89)", () =>
       "sheenColorMap",
       "sheenRoughnessMap",
       "volumeAttenuation",
+      "filmFactors",
       // §68's light set (R-17, 2026-08-09) — the same five names, in the same
       // order, as the lit pipeline's, because both resolve them through the
       // one `PunctualLightUniforms.resolve`.
@@ -8662,7 +8663,7 @@ describe("StandardProgram — compilation and linking (§59, §61, §89)", () =>
     expect(gl.countOf("uniform4fv")).toBe(3);
     expect(
       Array.from(gl.callsOf("uniform4fv").at(-1)?.args[1] as Float32Array),
-    ).toEqual(Array(112).fill(0));
+    ).toEqual(Array(128).fill(0));
   });
 
   it("uploads the view-projection, the model matrix and the base colour", () => {
@@ -13505,6 +13506,31 @@ describe("WebglRenderer.readPixels (§61, §92; 2026-08-29)", () => {
 });
 
 describe("Standard material normal and occlusion maps", () => {
+  it("reuses physical samplers for an iridescent film without capturing opaque color", async () => {
+    const { renderer, gl, camera } = await initialized();
+    const root = createRoot();
+    const material = Object.assign(new TestStandardMaterial(), {
+      iridescence: 0.65,
+      iridescenceIOR: 1.7,
+      iridescenceThicknessRange: [150, 440],
+      iridescenceMap: new TestTexture().asTexture,
+      iridescenceThicknessMap: new TestTexture().asTexture,
+    });
+    root.add(standardRenderable(litUvTriangleGeometry(), material));
+    renderer.render(root, [createView(camera)]);
+    const uniforms = standardUniforms(gl);
+    expect(uploadsAt(gl, uniforms.get("unlitMode"))).toEqual(
+      expect.arrayContaining([3, 0]),
+    );
+    expect(uploadsAt(gl, uniforms.get("specularMaps"))).toContain(384);
+    expect(uploadsAt(gl, uniforms.get("transmissionScene"))).toEqual([]);
+    expect(uploadsAt(gl, uniforms.get("filmFactors")).length).toBeGreaterThan(
+      0,
+    );
+    material.iridescence = 0;
+    renderer.render(root, [createView(camera)]);
+    renderer.dispose();
+  });
   it("packs masked independent optical maps without reserving another fragment sampler", async () => {
     const { renderer, gl, camera } = await initialized();
     const root = createRoot();

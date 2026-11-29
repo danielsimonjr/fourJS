@@ -655,6 +655,28 @@ describe("document shell", () => {
     expect(asset.ignored).toEqual([]);
   });
 
+  it("loads required thin films with defaults and validates their finite domains", async () => {
+    const scene = (film: Record<string, unknown>) =>
+      corrupt(triangleDocument(), (c) => {
+        c.extensionsUsed = c.extensionsRequired = ["KHR_materials_iridescence"];
+        c.materials = [{ extensions: { KHR_materials_iridescence: film } }];
+      });
+    expect((await load(scene({}))).materials[0]).toMatchObject({
+      iridescence: 0,
+      iridescenceIOR: 1.3,
+      iridescenceThicknessRange: [100, 400],
+      iridescenceTexture: null,
+      iridescenceThicknessTexture: null,
+    });
+    for (const ext of [
+      { iridescenceFactor: 1.01 },
+      { iridescenceIor: 0.9 },
+      { iridescenceThicknessMinimum: -1 },
+      { iridescenceThicknessMinimum: 410 },
+    ]) {
+      await expectRefusal(load(scene(ext)), /Invalid iridescence/);
+    }
+  });
   it("reads required sheen defaults and enforces factor ranges", async () => {
     const scene = (sheen: Record<string, unknown>) =>
       corrupt(triangleDocument(), (c) => {

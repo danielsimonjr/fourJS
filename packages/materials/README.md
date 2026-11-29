@@ -50,3 +50,11 @@ The camera capture excludes blended and transmissive geometry. Rays reaching the
 Each camera packs the independent transmission and thickness textures of a mapped volume into one screen-space optical image, preserving per-slot UVs, transforms and filtering. Distinct materials have independent images. The final refraction draw uses the existing transmission sampler, including when a volume also uses sheen, clearcoat, shadows and environment lighting.
 
 `StandardMaterial.sheenColor` takes linear RGB in [0,1]. Black disables the sheen layer. `sheenRoughness` sets its width. WebGL and WebGPU evaluate the Charlie distribution under directional and punctual lights and integrate a fitted sheen response under cube environment lighting. The glTF `KHR_materials_sheen` color map contributes sRGB-decoded RGB and the roughness map contributes linear alpha. Each map supports its own UV set and transform.
+
+`StandardMaterial.iridescence` sets the thin-film strength from zero to one.
+`iridescenceIOR` defaults to 1.3 and `iridescenceThicknessRange` defaults to
+[100, 400] nanometres. A linear red map scales strength and a linear green map
+interpolates thickness across that range. Without a thickness map the surface
+uses the maximum thickness. Both maps have independent UVs and transforms.
+WebGL and WebGPU evaluate film interference under direct and environment light.
+glTF import and GLB export preserve these properties through `KHR_materials_iridescence`.

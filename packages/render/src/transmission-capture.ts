@@ -2,7 +2,7 @@ import type { Viewport } from "@fourjs/scene";
 import type { RenderItem, StandardRenderItem } from "./render-list.js";
 import { RenderTarget, type RenderTargetFormat } from "./render-target.js";
 
-type VolumeMaterial = StandardRenderItem["material"];
+type OpticalMaterial = StandardRenderItem["material"];
 function isTransmissive(item: RenderItem): item is StandardRenderItem {
   return (
     item.kind === "standard" &&
@@ -41,7 +41,7 @@ function captureTarget(
     target.resize(view.width, view.height);
   return target;
 }
-/** Per-camera opaque scene color and per-material optical fields for refraction. */
+/** Per-camera opaque scene color and per-material optical fields for refraction and thin films. */
 export class TransmissionCapture {
   #renderingItems: RenderItem[] | null = null;
   /** Items collected by the outer frame while a capture is rendered. */
@@ -49,12 +49,12 @@ export class TransmissionCapture {
     return this.#renderingItems;
   }
   #opticalPass = false;
-  /** True while packing independently sampled transmission and thickness into one image. */
+  /** True while packing independently sampled transmission, volume thickness and film maps into one image. */
   get opticalPass() {
     return this.#opticalPass;
   }
   readonly #targets = new Map<string, RenderTarget>();
-  readonly #fields = new Map<VolumeMaterial, Map<string, RenderTarget>>();
+  readonly #fields = new Map<OpticalMaterial, Map<string, RenderTarget>>();
   /** Releases color and optical-field attachments. */
   dispose(): void {
     releaseTargets(this.#targets);
@@ -65,11 +65,11 @@ export class TransmissionCapture {
   texture(view: Viewport) {
     return this.#targets.get(view.id)?.colorTexture ?? null;
   }
-  /** Returns the projected transmission-red/thickness-green image for this camera and material. */
-  opticalTexture(view: Viewport, material: VolumeMaterial) {
+  /** Returns the projected optical RGBA image for this camera and material. */
+  opticalTexture(view: Viewport, material: OpticalMaterial) {
     return this.#fields.get(material)?.get(view.id)?.colorTexture ?? null;
   }
-  /** Draws opaque color, then packs each textured volume's two optical maps. */
+  /** Packs material optical maps before capturing the opaque background. */
   prepare(
     items: RenderItem[],
     views: readonly Viewport[],
@@ -80,27 +80,27 @@ export class TransmissionCapture {
     draw: (items: RenderItem[], view: Viewport, target: RenderTarget) => void,
   ): boolean {
     if (this.#renderingItems !== null) return false;
-    if (!items.some(isTransmissive)) {
-      this.dispose();
-      return false;
-    }
+    const needsColor = items.some(isTransmissive);
     const captureFormat =
       format === undefined || format === "rgba8" ? "rgba8" : "rgba16float";
-    const opaque = items.filter(
-      (item) =>
-        item.clip?.maskPass || (!item.transparent && !isTransmissive(item)),
-    );
-    const volumes = new Map<VolumeMaterial, RenderItem[]>();
+    const volumes = new Map<OpticalMaterial, RenderItem[]>();
     for (const item of items)
       if (
-        isTransmissive(item) &&
-        item.material.thickness > 0 &&
-        item.material.thicknessMap
+        item.kind === "standard" &&
+        !item.clip?.maskPass &&
+        !item.material.unlit &&
+        ((item.material.transmission > 0 &&
+          item.material.thickness > 0 &&
+          item.material.thicknessMap) ||
+          (item.material.iridescence > 0 &&
+            (item.material.iridescenceMap ||
+              item.material.iridescenceThicknessMap)))
       ) {
         const group = volumes.get(item.material);
         if (group) group.push(item);
         else volumes.set(item.material, [item]);
       }
+    if (!needsColor) releaseTargets(this.#targets);
     // Reuse the original draw order so clip masks populate the field's stencil.
     for (const [material, group] of volumes)
       if (group.some((item) => item.clip))
@@ -117,6 +117,13 @@ export class TransmissionCapture {
         releaseTargets(targets);
         this.#fields.delete(material);
       }
+    if (!needsColor && volumes.size === 0) return false;
+    const opaque = needsColor
+      ? items.filter(
+          (item) =>
+            item.clip?.maskPass || (!item.transparent && !isTransmissive(item)),
+        )
+      : [];
     const live = new Set<string>();
     try {
       for (const view of views) {
@@ -133,13 +140,6 @@ export class TransmissionCapture {
           normalized: false,
           clearColor: view.clearColor ?? [0, 0, 0, 0],
         };
-        this.#renderingItems = opaque;
-        this.#opticalPass = false;
-        draw(
-          opaque,
-          captureView,
-          captureTarget(this.#targets, captureView, captureFormat, stencil),
-        );
         this.#opticalPass = true;
         for (const [material, group] of volumes) {
           let targets = this.#fields.get(material);
@@ -150,8 +150,17 @@ export class TransmissionCapture {
           this.#renderingItems = group;
           draw(
             group,
-            { ...captureView, clearColor: [1, 1, 0, 1] },
+            { ...captureView, clearColor: [1, 1, 1, 1] },
             captureTarget(targets, captureView, captureFormat, stencil),
+          );
+        }
+        if (needsColor) {
+          this.#renderingItems = opaque;
+          this.#opticalPass = false;
+          draw(
+            opaque,
+            captureView,
+            captureTarget(this.#targets, captureView, captureFormat, stencil),
           );
         }
       }
