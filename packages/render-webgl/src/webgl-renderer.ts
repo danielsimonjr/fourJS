@@ -48,7 +48,6 @@ import {
   getCubeBackground,
   getSceneFog,
   packViewFog,
-  getEnvironmentLight,
   buildViewRenderList,
   MAX_SHADOWED_PUNCTUAL_LIGHTS,
   MAX_SHADOW_CASCADES,
@@ -147,7 +146,6 @@ import {
   type ShadowCasterPipeline,
 } from "./gl-shadow-registry.js";
 import {
-  ENVIRONMENT_TEXTURE_UNIT,
   resolveStandardPipelineFactory,
   type StandardPipeline,
   type StandardMaterialBindings,
@@ -2331,7 +2329,6 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
 
       const fog = getSceneFog(root);
       const background = getCubeBackground(root);
-      const environment = getEnvironmentLight(root);
       for (const view of views) {
         // §60's per-view stamp (RFC 0001): one increment per view, so each
         // node program uploads its view state once per view however many
@@ -3344,39 +3341,16 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               // upload holds for every standard draw into this view even when
               // other pipelines run in between.
               standardProgram.setViewProjection(viewProjection);
-              let environmentIntensity = 0;
-              if (environment !== undefined) {
-                gl.activeTexture(GL.TEXTURE0 + ENVIRONMENT_TEXTURE_UNIT);
+              if (
+                baseStandard.applyViewLighting(
+                  standardProgram,
+                  sceneLights,
+                  camera.transform.worldMatrix,
+                  root,
+                  textures,
+                )
+              )
                 mapUnitActive = false;
-                const cube = textures.acquireResource(environment.texture);
-                if (cube !== null) {
-                  gl.bindTexture(GL.TEXTURE_CUBE_MAP, cube.texture);
-                  environmentIntensity = environment.intensity;
-                }
-              }
-              standardProgram.setEnvironment(
-                environmentIntensity,
-                environment?.texture.radianceMips?.length,
-              );
-              standardProgram.setAmbientLight(sceneLights.ambientColor);
-              standardProgram.setHemisphereLight(sceneLights);
-              standardProgram.setDirectionalLight(
-                sceneLights.direction,
-                sceneLights.directionalColor,
-              );
-              standardProgram.setPunctualLights(sceneLights);
-              // §69 (R-18), exactly as the lit branch above: nothing at all for
-              // a frame in which no light casts.
-              standardProgram.setShadow(sceneLights);
-              // The eye, read straight out of the camera's world matrix
-              // translation column — `updateViewMatrix()` above resolved that
-              // matrix, so this needs no second resolve and allocates nothing.
-              const cameraElements = camera.transform.worldMatrix.elements;
-              standardProgram.setCameraPosition(
-                cameraElements[12],
-                cameraElements[13],
-                cameraElements[14],
-              );
               if (instStandard === null) standardViewUploaded = true;
               else instStandardViewUploaded = true;
             }
