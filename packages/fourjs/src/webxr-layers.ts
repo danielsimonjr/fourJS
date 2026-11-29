@@ -17,6 +17,7 @@ export interface WebXRProjectionSubImage {
   readonly colorTextureHeight?: number;
 }
 
+/** The XRWebGLBinding operations that create a projection layer and acquire its current eye textures. */
 export interface WebXRProjectionBinding {
   createProjectionLayer(init: {
     textureType: "texture" | "texture-array";
@@ -30,6 +31,7 @@ export interface WebXRProjectionBinding {
   ): WebXRProjectionSubImage;
 }
 
+/** Selects the compositor texture layout, resolution and stacking order for a presentation. */
 export interface WebXRProjectionOptions {
   binding?: WebXRProjectionBinding;
   textureType?: "texture" | "texture-array";
@@ -87,6 +89,7 @@ interface ProjectionGL {
   getParameter(name: number): object | null;
 }
 
+/** Creates a session-owned projection layer and attaches each borrowed sub-image to a private draw framebuffer. */
 export function createProjectionTarget(
   session: WebXRSession,
   context: object,
