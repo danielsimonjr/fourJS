@@ -2326,6 +2326,8 @@ class TestStandardMaterial {
 
   readonly baseColor: [number, number, number, number];
 
+  textureTransformRows?: Float32Array;
+
   metalness = 0;
 
   roughness = 1;
@@ -4723,6 +4725,32 @@ describe("WebgpuRenderer standard surface maps (WP-W4.2)", () => {
       )
       .filter((desc) => desc.label === "fourJS:surface");
   }
+
+  it("uploads independent UV rows for adjacent draws with a shared pipeline", () => {
+    const root = createRoot();
+    const texture = new TestTexture();
+    for (const offset of [0.25, 0.75, 0]) {
+      const material = new TestStandardMaterial();
+      material.map = texture;
+      if (offset) {
+        material.textureTransformRows = new Float32Array(40);
+        material.textureTransformRows[2] = offset;
+      }
+      root.add(new Renderable(uvTriangle().asGeometry, material.asMaterial));
+    }
+    harness.renderer.render(root, [createView()]);
+    const words = drawUniformUpload(harness.gpu);
+    const offsets = words.filter(
+      (_, index) => index % (UNIFORM_STRIDE_BYTES / 4) === 2,
+    );
+    expect(offsets).toContain(0.25);
+    expect(offsets).toContain(0.75);
+    expect(
+      moduleLabels(harness.gpu).filter((label) =>
+        label.includes("uv-transform"),
+      ),
+    ).toHaveLength(1);
+  });
 
   it("binds the five-entry surface group at group 2 for a normal map", () => {
     const material = new TestStandardMaterial();

@@ -143,6 +143,8 @@ export interface SurfaceMaps {
   readonly normal: boolean;
   readonly occlusion: boolean;
   readonly emissive: boolean;
+  /** Sample each slot with its material UV transform. */
+  readonly uvTransform?: boolean;
 }
 
 /** No detail maps — the landed variants, byte-identical. */
@@ -230,6 +232,9 @@ export const STANDARD_SURFACE_OFFSET = 208;
  */
 export const STANDARD_UNIFORM_BYTES = 224;
 
+/** Two aligned draw blocks: the second holds five pairs of vec4 affine rows. */
+export const STANDARD_UV_UNIFORM_BYTES = 512;
+
 /**
  * The standard draw's group-0 layout: binding 0, a dynamically-offset uniform
  * buffer of {@link STANDARD_UNIFORM_BYTES}, visible to both stages (the vertex
@@ -240,6 +245,7 @@ export const STANDARD_UNIFORM_BYTES = 224;
  */
 export function createStandardBindGroupLayout(
   device: GpuDevice,
+  uvTransform = false,
 ): GpuBindGroupLayout {
   return device.createBindGroupLayout({
     label: "fourJS:standard-uniforms",
@@ -250,7 +256,9 @@ export function createStandardBindGroupLayout(
         buffer: {
           type: "uniform",
           hasDynamicOffset: true,
-          minBindingSize: STANDARD_UNIFORM_BYTES,
+          minBindingSize: uvTransform
+            ? STANDARD_UV_UNIFORM_BYTES
+            : STANDARD_UNIFORM_BYTES,
         },
       },
     ],
@@ -329,7 +337,26 @@ export function standardShaderSource(
   const surfaceGroup = map
     ? SHADED_MR_BIND_GROUP_INDEX
     : SHADED_MAP_BIND_GROUP_INDEX;
-  return `${morph === undefined ? STANDARD_UNIFORM_WGSL : morphTargetCount(morph) === 1 ? MORPH_STANDARD_UNIFORM_WGSL : MORPH_N_STANDARD_UNIFORM_WGSL}
+  let drawBlock =
+    morph === undefined
+      ? STANDARD_UNIFORM_WGSL
+      : morphTargetCount(morph) === 1
+        ? MORPH_STANDARD_UNIFORM_WGSL
+        : MORPH_N_STANDARD_UNIFORM_WGSL;
+  if (surface.uvTransform) {
+    drawBlock = drawBlock.replace(
+      "\n};",
+      "\n  @align(256) uvRows : array<vec4<f32>, 10>,\n};",
+    );
+    drawBlock += `
+fn materialUv(uv: vec2<f32>, row: u32) -> vec2<f32> {
+  let p = vec3<f32>(uv, 1.0);
+  return uv + vec2<f32>(dot(draw.uvRows[row].xyz, p), dot(draw.uvRows[row + 1u].xyz, p));
+}`;
+  }
+  const uv = (slot: number): string =>
+    surface.uvTransform ? `materialUv(input.uv, ${slot * 2}u)` : "input.uv";
+  return `${drawBlock}
 
 ${shadow ? SHADOW_LIGHT_UNIFORM_WGSL : LIGHT_UNIFORM_WGSL}${
     map
@@ -401,14 +428,14 @@ ${
   surface.normal
     ? `  let wpdx = dpdx(input.worldPosition);
   let wpdy = dpdy(input.worldPosition);
-  let uvdx = dpdx(input.uv);
-  let uvdy = dpdy(input.uv);
+  let uvdx = dpdx(${uv(3)});
+  let uvdy = dpdy(${uv(3)});
 `
     : ""
 }  var base = draw.baseColor;${
     map
       ? `
-  base = base * textureSample(mapTexture, mapSampler, input.uv);`
+  base = base * textureSample(mapTexture, mapSampler, ${uv(0)});`
       : ""
   }
   let albedo = base.rgb;${
@@ -416,7 +443,7 @@ ${
       ? `
   var metalness = draw.surface.x;
   var roughness = draw.surface.y;
-  let mr = textureSample(mrTexture, ${detail ? "surfaceSampler" : "mrSampler"}, input.uv);
+  let mr = textureSample(mrTexture, ${detail ? "surfaceSampler" : "mrSampler"}, ${uv(1)});
   metalness = metalness * mr.b;
   roughness = roughness * mr.g;`
       : `
@@ -429,13 +456,13 @@ ${
     surface.normal
       ? `
   if (normalLength > 0.0) {
-    nHemi = mappedNormal(nHemi, wpdx, wpdy, uvdx, uvdy, input.uv);
+    nHemi = mappedNormal(nHemi, wpdx, wpdy, uvdx, uvdy, ${uv(3)});
   }`
       : ""
   }${
     surface.occlusion
       ? `
-  let occlusion = mix(1.0, textureSample(occlusionTexture, surfaceSampler, input.uv).r, 1.0 + draw.surface.w);`
+  let occlusion = mix(1.0, textureSample(occlusionTexture, surfaceSampler, ${uv(4)}).r, 1.0 + draw.surface.w);`
       : ""
   }
   var shaded = (lights.ambientColor.xyz + hemisphereAmbient(normalLength, nHemi)) * diffuseColor${surface.occlusion ? " * occlusion" : ""};
@@ -480,7 +507,7 @@ ${
 
   return vec4<f32>(shaded + ${
     surface.emissive
-      ? "draw.emissive.xyz * textureSample(emissiveTexture, surfaceSampler, input.uv).rgb"
+      ? `draw.emissive.xyz * textureSample(emissiveTexture, surfaceSampler, ${uv(2)}).rgb`
       : "draw.emissive.xyz"
   }, base.a);
 }
