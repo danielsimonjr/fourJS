@@ -59,6 +59,7 @@ export interface GlbSurface {
   readonly alphaCutoff?: number | null;
   /** Omit COLOR_0 on primitives where the native surface disables vertex colours. Defaults to preserving the stream. */
   readonly vertexColors?: boolean;
+  readonly unlit?: boolean;
 }
 
 /** Lens parameters for a glTF 2.0 camera, in radians and scene units. */
@@ -471,24 +472,7 @@ export function exportMeshHierarchyGlb(
   }
 
   function encodeSurface(s: GlbSurface) {
-    const specularFactor = s.specularIntensity ?? 1;
-    const specularColorFactor = s.specularColor ?? [1, 1, 1];
-    const clearcoatFactor = s.clearcoat ?? 0;
-    const clearcoatRoughnessFactor = s.clearcoatRoughness ?? 0;
-    if (
-      [
-        ...s.color,
-        s.metalness,
-        s.roughness,
-        clearcoatFactor,
-        clearcoatRoughnessFactor,
-        specularFactor,
-      ].some((n) => !Number.isFinite(n) || n < 0 || n > 1) ||
-      specularColorFactor.some((n) => !Number.isFinite(n) || n < 0) ||
-      s.emissive.some((n) => !Number.isFinite(n) || n < 0) ||
-      !Number.isFinite(s.ior) ||
-      (s.ior !== 0 && s.ior < 1)
-    )
+    if (s.color.some((n) => !(n >= 0 && n <= 1)))
       throw new RangeError("Material factors exceed glTF limits.");
     const cutoff = s.alphaCutoff ?? null;
     if (
@@ -498,6 +482,39 @@ export function exportMeshHierarchyGlb(
       throw new RangeError(
         "glTF alpha masking needs a nonnegative cutoff and opaque blending.",
       );
+    const coverage = {
+      alphaMode: cutoff !== null ? "MASK" : s.transparent ? "BLEND" : "OPAQUE",
+      alphaCutoff: cutoff ?? undefined,
+    };
+    if (s.unlit) {
+      extensionsUsed.add("KHR_materials_unlit");
+      return {
+        extensions: { KHR_materials_unlit: {} },
+        pbrMetallicRoughness: {
+          baseColorFactor: s.color,
+          baseColorTexture: textureInfo(s.textures?.baseColorTexture),
+        },
+        ...coverage,
+      };
+    }
+    const specularFactor = s.specularIntensity ?? 1;
+    const specularColorFactor = s.specularColor ?? [1, 1, 1];
+    const clearcoatFactor = s.clearcoat ?? 0;
+    const clearcoatRoughnessFactor = s.clearcoatRoughness ?? 0;
+    if (
+      ![
+        s.metalness,
+        s.roughness,
+        clearcoatFactor,
+        clearcoatRoughnessFactor,
+        specularFactor,
+      ].every((n) => n >= 0 && n <= 1) ||
+      specularColorFactor.some((n) => !Number.isFinite(n) || n < 0) ||
+      s.emissive.some((n) => !Number.isFinite(n) || n < 0) ||
+      !Number.isFinite(s.ior) ||
+      (s.ior !== 0 && s.ior < 1)
+    )
+      throw new RangeError("Material factors exceed glTF limits.");
     const strength = Math.max(1, ...s.emissive);
     const extensions: Record<string, Record<string, unknown>> = {};
     if (strength > 1)
@@ -537,8 +554,7 @@ export function exportMeshHierarchyGlb(
       emissiveTexture: textureInfo(s.textures?.emissiveTexture),
       occlusionTexture: textureInfo(s.textures?.occlusionTexture),
       emissiveFactor: s.emissive.map((value) => value / strength),
-      alphaMode: cutoff !== null ? "MASK" : s.transparent ? "BLEND" : "OPAQUE",
-      alphaCutoff: cutoff ?? undefined,
+      ...coverage,
       extensions: Object.keys(extensions).length ? extensions : undefined,
     };
   }
