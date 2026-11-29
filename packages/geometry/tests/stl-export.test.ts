@@ -1,6 +1,10 @@
 import { expect, it } from "vitest";
 import { Matrix4 } from "@fourjs/math";
-import { BufferGeometry, exportBinaryStl } from "../src/index.js";
+import {
+  BufferGeometry,
+  exportAsciiStl,
+  exportBinaryStl,
+} from "../src/index.js";
 
 it("emits a zero normal for degenerate facets and a valid empty header", () => {
   const mesh = new BufferGeometry({ positions: new Float32Array(9) });
@@ -22,4 +26,18 @@ it("rejects line topology and coordinates outside the finite STL range", () => {
   expect(() => exportBinaryStl([{ geometry: mesh, transform }])).toThrow(
     RangeError,
   );
+});
+
+it("writes named ASCII facets in winding order and normalizes transformed normals", () => {
+  const geometry = new BufferGeometry({
+    positions: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]),
+    indices: new Uint16Array([0, 2, 1]),
+  });
+  const transform = new Matrix4();
+  transform.elements[12] = 2;
+  expect(exportAsciiStl([{ geometry, transform }], "Test part")).toBe(
+    "solid Test part\n  facet normal 0 0 -1\n    outer loop\n      vertex 2 0 0\n      vertex 2 1 0\n      vertex 3 0 0\n    endloop\n  endfacet\nendsolid Test part\n",
+  );
+  expect(exportAsciiStl([])).toBe("solid mesh\nendsolid mesh\n");
+  expect(() => exportAsciiStl([], "a\nendsolid")).toThrow(RangeError);
 });

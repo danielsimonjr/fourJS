@@ -195,12 +195,24 @@
  * limits allow 1.5% headroom rounded up to 0.1 kB. Soft-body measured
  * 54.31 kB and the minimal 2D example measured 72.61 kB.
  *
+ * With transformed alpha masks (#172 and #173), soft-body measured 54.48 kB
+ * versus 54.32 kB on the #153 merge tree. The other eight examples remain
+ * within their previous budgets.
+ *
  * **2026-11-29, camera-relative cube backgrounds (#171).** Building main
  * 4d53a00 and the integrated branch with the same frozen Bun toolchain
  * measures 54.32 → 54.84 kB for soft-body. The native WebGL cube draw and
  * shader are retained by applications that use this renderer. The 55.7 kB
  * limit provides 1.5% headroom rounded up to 0.1 kB. All eight other
  * examples fit their existing budgets.
+ *
+ * **2026-11-29, per-view linear and exponential fog.** Building main 9ccc1dc
+ * with environment lighting, and again with fog, measures first-3D 56.74 →
+ * 57.33 kB, particles 57.04 → 57.69 kB, UI 65.20 → 65.80 kB and soft-body
+ * 55.04 → 55.70 kB. The prospective UV-transform, clearcoat and HDR stack
+ * measures 57.30, 57.71, 65.82 and 55.73 kB with fog respectively. Revised
+ * gates use the higher of the two fog builds, plus 1.5% rounded up to
+ * 0.1 kB. Canvas measures 19.21 kB in both A/B builds.
  */
 
 export const SIZE_BUDGETS_DOC = "tools/size-budgets.mjs";

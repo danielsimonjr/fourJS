@@ -639,6 +639,38 @@ describe("LitMaterial.map (§53, §57, §59; R-19)", () => {
   });
 });
 
+describe("material texture-coordinate transforms", () => {
+  it("packs offset, repeat and rotation per slot and restores identity independently", () => {
+    const material = new StandardMaterial({
+      textureTransforms: {
+        map: { offset: [0.2, 0.3], repeat: [2, 3], rotation: Math.PI / 2 },
+      },
+    });
+    const rows = material.textureTransformRows!;
+    expect(rows[0]).toBeCloseTo(-1);
+    expect(rows[1]).toBeCloseTo(-3);
+    expect(rows[2]).toBeCloseTo(0.2);
+    expect(rows[4]).toBeCloseTo(2);
+    expect(rows[5]).toBeCloseTo(-1);
+    expect(rows[6]).toBeCloseTo(0.3);
+    const version = material.version;
+    material.setTextureTransform("normalMap", { repeat: [-1, 1] });
+    expect(material.version).toBe(version + 1);
+    expect(rows[24]).toBe(-2);
+    material.setTextureTransform("map", null);
+    expect(material.textureTransformRows).toBe(rows);
+    material.setTextureTransform("normalMap", {});
+    expect(material.textureTransformRows).toBeNull();
+    expect(() =>
+      material.setTextureTransform("map", { rotation: Infinity }),
+    ).toThrow(RangeError);
+    expect(() =>
+      material.setTextureTransform("invalid" as "map", null),
+    ).toThrow(RangeError);
+    expect(material.textureTransformRows).toBeNull();
+  });
+});
+
 describe("StandardMaterial — §59's metallic-roughness workflow (R-13)", () => {
   it("defaults to a fully rough white dielectric that emits nothing", () => {
     const material = new StandardMaterial();

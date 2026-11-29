@@ -1,8 +1,9 @@
 import { isFourError } from "@fourjs/core";
-import { Vector3 } from "@fourjs/math";
+import { Quaternion, Vector3 } from "@fourjs/math";
 import { Group, Node } from "@fourjs/scene";
 import { describe, expect, it, vi } from "vitest";
 
+import { makeAdditiveClip } from "../src/additive-clip.js";
 import { AnimationClip } from "../src/clip.js";
 import { AnimationController } from "../src/controller.js";
 import { AnimationLayerStack } from "../src/layer-stack.js";
@@ -11,6 +12,8 @@ import { AnimationTrack } from "../src/track.js";
 import { animate } from "../src/tween.js";
 import {
   discreteAdapterFor,
+  booleanAdapter,
+  quaternionAdapter,
   numberAdapter,
   vector3Adapter,
 } from "../src/values.js";
@@ -398,4 +401,68 @@ describe("AnimationLayerStack", () => {
     expect(warn).toHaveBeenCalled();
     warn.mockRestore();
   });
+});
+
+it("plays an authored pose relative to a reference on a weighted additive layer", () => {
+  const widget = new Widget();
+  const source = hold("opacity", 7);
+  const clip = makeAdditiveClip(source, 0, hold("opacity", 3));
+  const controller = (pose: AnimationClip) =>
+    new AnimationController({ target: widget, states: { pose } });
+  new AnimationLayerStack({
+    target: widget,
+    layers: [
+      { controller: controller(hold("opacity", 10)) },
+      { controller: controller(clip), weight: 0.5, additive: true },
+    ],
+  }).play();
+  expect(widget.opacity).toBe(12);
+  expect(source.tracks[0].values[0]).toBe(7);
+});
+it("preserves noncommuting quaternion motion and exact curved translation", () => {
+  const base = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), 0.7);
+  const turn = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), 0.9);
+  const rotation = new AnimationTrack({
+    path: "transform.rotation",
+    adapter: quaternionAdapter,
+    times: [0, 1],
+    values: [base, base.clone().multiply(turn)],
+  });
+  const translation = new AnimationTrack({
+    path: "transform.position",
+    adapter: vector3Adapter,
+    times: [0, 1, 2],
+    values: [new Vector3(3, 1, 0), new Vector3(0, 5, 1), new Vector3(8, 1, 2)],
+    interpolation: "cubic",
+  });
+  const flag = new AnimationTrack({
+    path: "flag",
+    adapter: booleanAdapter,
+    times: [0],
+    values: [true],
+  });
+  const source = new AnimationClip({
+    name: "pose",
+    tracks: [rotation, translation, flag],
+    events: [{ time: 1, name: "turn" }],
+  });
+  const clip = makeAdditiveClip(source, 0.25);
+  expect(clip.tracks).toHaveLength(2);
+  expect(clip.events).toEqual(source.events);
+  const ref = rotation.sample(0.25, new Quaternion());
+  const delta = clip.tracks[0].sample(0.8, new Quaternion()) as Quaternion;
+  expect(
+    ref.multiply(delta).angleTo(rotation.sample(0.8, new Quaternion())),
+  ).toBeLessThan(1e-6);
+  const out = new Vector3();
+  expect(clip.tracks[1].sample(0.7, out)).toBe(out);
+  expect(out).toEqual(
+    translation
+      .sample(0.7, new Vector3())
+      .sub(translation.sample(0.25, new Vector3())),
+  );
+  expect(() => makeAdditiveClip(source, Infinity)).toThrow(/finite/);
+  expect(() => makeAdditiveClip(source, 0, hold("other", 0))).toThrow(
+    /matching/,
+  );
 });

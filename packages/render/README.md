@@ -29,14 +29,20 @@ Unit tests are colocated in `tests/` per §92.
 
 Workspace name `@fourjs/render`; publishes as `@danielsimonjr/fourjs-render`.
 
+### Capturing a scene environment
+
+Place a `CubeCamera` at the capture position and call `await camera.update(renderer, scene)`. Pass `camera.texture` to `setCubeBackground` or `setEnvironmentLight`. Subsequent captures update the same texture. Dispose the camera when finished to release the cube and render target.
+
+WebGL 2 and WebGPU render six 90-degree views into a 3 × 2 atlas, read it back once and publish the linear RGBA8 faces together. Each face defaults to 128 × 128 pixels. The atlas width is three times the face size and must fit the renderer's texture limit. Capture after the scene changes to avoid unnecessary readbacks.
+
 ## Cube-map lighting
 
 Call `setEnvironmentLight(scene, cubeTexture, intensity)` to light standard materials from a six-face cube map on WebGL and WebGPU. Intensity defaults to 1 and scales linear radiance. Sharp metals reflect the cube along the view-dependent reflection direction. Rough surfaces integrate a wider GGX reflection lobe, and dielectrics also receive cosine-weighted diffuse illumination. Both lobes use 32 deterministic directions per shaded pixel. Direct lights, material maps, ambient occlusion and emissive color still participate in shading.
 
 Use `setCubeBackground(scene, cubeTexture)` separately to show a sky. Either assignment can use its own texture and can be cleared with `null`. The caller owns both textures.
 
-### Capturing a scene environment
+## Scene fog
 
-Place a `CubeCamera` at the capture position and call `await camera.update(renderer, scene)`. Pass `camera.texture` to `setCubeBackground` or `setEnvironmentLight`. Subsequent captures update the same texture. Dispose the camera when finished to release the cube and render target.
+Use `setSceneFog(scene, { kind: "linear", near: 10, far: 75, color: [0.4, 0.5, 0.6] })` to blend surface colors smoothly across a camera-depth interval. For exponential-squared haze, use `{ kind: "exp2", density: 0.03, color: [0.4, 0.5, 0.6] }`. Color channels are linear values between zero and one.
 
-WebGL 2 and WebGPU render six 90-degree views into a 3 × 2 atlas, read it back once and publish the linear RGBA8 faces together. Each face defaults to 128 × 128 pixels. The atlas width is three times the face size and must fit the renderer's texture limit. Capture after the scene changes to avoid unnecessary readbacks.
+Both GPU backends evaluate depth for each viewport camera. Fog blends the shaded RGB before transparency blending, preserving fragment alpha and the sky or clear color behind objects. Pass `null` to clear it.

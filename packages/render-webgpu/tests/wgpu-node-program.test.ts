@@ -1607,7 +1607,7 @@ it("retains asynchronous WebGPU compiler diagnostics with node provenance", asyn
   await vi.waitFor(() => expect(store.compilationErrors).toHaveLength(1));
   const context = store.compilationErrors[0].context;
   expect(context).toMatchObject({
-    source: emitted.code,
+    source: expect.stringContaining("fn applySceneFog"),
     sourceMap: emitted.sourceMap,
     messages: [{ node: location }, { node: undefined }],
   });

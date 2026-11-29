@@ -419,11 +419,17 @@ export type {
   HostTextureOptions,
   VideoTextureSource,
 } from "./host-texture.js";
+export { CubeCamera, type CubeCameraOptions } from "./cube-camera.js";
+
 export { getCubeBackground, setCubeBackground } from "./cube-background.js";
 export {
   getEnvironmentLight,
   setEnvironmentLight,
   type EnvironmentLight,
 } from "./environment-light.js";
-
-export { CubeCamera, type CubeCameraOptions } from "./cube-camera.js";
+export {
+  setSceneFog,
+  getSceneFog,
+  packViewFog,
+  type SceneFog,
+} from "./scene-fog.js";
