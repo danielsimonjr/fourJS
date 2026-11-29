@@ -17,6 +17,7 @@ export {
   exportGeometryGlb,
   exportMeshHierarchyGlb,
   type GlbMeshNode,
+  type GlbSurface,
 } from "./glb-export.js";
 // --- R-21: §53 geometry base + bounding volume (end) ---
 export type {
