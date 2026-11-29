@@ -26,7 +26,11 @@ Unit tests are colocated in `tests/` per §92.
 
 Workspace name `@fourjs/geometry`; publishes as `@danielsimonjr/fourjs-geometry`.
 
+Use `axesGeometry()`, `gridGeometry()` or `polarGridGeometry()` with
+`new UnlitMaterial({ vertexColors: true })` on a native mesh to display
+coordinate guides. The grids lie in the XZ plane and accept linear RGB colors.
+
 `exportGeometryGlb` writes one unskinned mesh. To preserve a scene subtree's
 geometry, node names, local transforms, shared meshes and morph weights, use
 `exportMeshSceneGlb(root)` from `fourJS`. This geometry export uses the glTF
-default material.
+default material. Pass `{ materials: true }` to include untextured standard-material color, opacity, metallic and roughness factors, emission and IOR.

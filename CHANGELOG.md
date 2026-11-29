@@ -18,11 +18,19 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 - Added one-pixel point lists to native WebGL 2 and WebGPU meshes, batching, and ID picking. The glTF loader preserves POINTS primitives and their index order.
 
+### 2026-11-29 — coordinate guides
+
+- Added colored axes, Cartesian grids and polar grids as native line geometry.
+
 ### 2026-11-29 — vector operations and spatial queries
 
 - Added vector component access, interpolation, clamping, rounding, spherical and cylindrical conversions, matrix transforms, and array and buffer attribute transfers.
 - Added Box2 bounds and Line3 segment queries to the public math package.
 - Added forward ray queries for spatial bounds, planes, triangles, points and segments. Transformed rays retain their direction scale, including in the input picker.
+
+### 2026-11-29 — unlit mesh alpha blending
+
+- WebGL 2 and WebGPU honor `Material.transparent` on unlit meshes. An opaque mesh can write half-alpha colour directly to a render target. Set `transparent: true` for ordinary alpha compositing.
 
 ### 2026-11-29 — vector arithmetic
 

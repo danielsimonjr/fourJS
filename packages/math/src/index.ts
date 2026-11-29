@@ -21,6 +21,8 @@ export type { ComponentArray } from "./math-utils.js";
 export { MathUtils } from "./math-utils.js";
 export { Line3 } from "./line3.js";
 export { Matrix3 } from "./matrix3.js";
+export { Plane } from "./plane.js";
+export { Triangle } from "./triangle.js";
 export {
   Matrix4,
   WebGLCoordinateSystem,

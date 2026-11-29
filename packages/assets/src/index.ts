@@ -192,3 +192,5 @@ export type {
   ObjPointData,
   ObjRange,
 } from "./obj.js";
+export { createPlyLoader } from "./ply.js";
+export type { PlyAsset, PlyLoaderOptions } from "./ply.js";
