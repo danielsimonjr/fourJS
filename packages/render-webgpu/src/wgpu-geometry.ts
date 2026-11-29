@@ -97,6 +97,7 @@ export interface WgpuGeometryRecord {
    * uncoloured, textured one binds them to slot 1.
    */
   readonly uvBuffer: GpuBuffer | null;
+  readonly tangentBuffer?: GpuBuffer | null;
   readonly uv1Buffer?: GpuBuffer | null;
   /**
    * Buffer backing the optional per-vertex joint-index attribute (§54,
@@ -150,7 +151,7 @@ type MutableRecord = {
 };
 
 /** Fixed streams walked by `#rewriteInPlace`; extra morph buffers follow. */
-const STREAM_COUNT = 10;
+const STREAM_COUNT = 11;
 
 /** Record buffer for stream `k` (extra morph buffers from `STREAM_COUNT`). */
 function bufferAt(record: WgpuGeometryRecord, k: number): GpuBuffer | null {
@@ -175,6 +176,8 @@ function bufferAt(record: WgpuGeometryRecord, k: number): GpuBuffer | null {
       return record.indexBuffer;
     case 9:
       return record.uv1Buffer ?? null;
+    case 10:
+      return record.tangentBuffer ?? null;
     default:
       return record.extraMorphBuffers[k - STREAM_COUNT];
   }
@@ -206,6 +209,8 @@ function dataAt(
       return geometry.indices;
     case 9:
       return geometry.uvs1;
+    case 10:
+      return geometry.tangents;
     default: {
       const j = k - STREAM_COUNT;
       const target = geometry.extraMorphTargets?.[j >> 1];
@@ -388,7 +393,10 @@ export class WgpuGeometryCache {
         // Colours, uvs and indices are uploaded with the record, so a stream
         // that appeared since cannot be added in place. The lazily uploaded
         // ones (normals, skinning, morph) are picked up by `#upgrade`.
-        if (data !== undefined && (k === 2 || k === 3 || k === 8 || k === 9)) {
+        if (
+          data !== undefined &&
+          (k === 2 || k === 3 || k === 8 || k === 9 || k === 10)
+        ) {
           return false;
         }
         continue;
@@ -617,6 +625,13 @@ export class WgpuGeometryCache {
       normalBuffer,
       colorBuffer,
       uvBuffer,
+      tangentBuffer: geometry.tangents
+        ? this.#uploadBuffer(
+            geometry.tangents,
+            GPU_BUFFER_USAGE.VERTEX,
+            `fourJS:tangents:${geometry.id}`,
+          )
+        : null,
       uv1Buffer: geometry.uvs1
         ? this.#uploadBuffer(
             geometry.uvs1,
@@ -667,6 +682,7 @@ export class WgpuGeometryCache {
     record.colorBuffer?.destroy();
     record.uvBuffer?.destroy();
     record.uv1Buffer?.destroy();
+    record.tangentBuffer?.destroy();
     record.jointBuffer?.destroy();
     record.weightBuffer?.destroy();
     record.position1Buffer?.destroy();
