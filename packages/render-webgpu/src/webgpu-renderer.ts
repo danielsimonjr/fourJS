@@ -147,6 +147,7 @@ import {
   type RendererEventMap,
   type RendererOptions,
   type ScissorRect,
+  TONE_MAPPING_OPERATORS,
 } from "@fourjs/render";
 import { WgpuCubeBackground } from "./wgpu-cube-background.js";
 import type { Node, Viewport } from "@fourjs/scene";
@@ -2826,12 +2827,9 @@ export class WebgpuRenderer implements Renderer {
         (effect.exposure ?? 1) !== 1);
     if (tone) {
       effectGradeScratch[0] = effect.exposure ?? 1;
-      effectGradeScratch[1] =
-        effect.toneMapping === "reinhard"
-          ? 1
-          : effect.toneMapping === "aces"
-            ? 2
-            : 0;
+      effectGradeScratch[1] = TONE_MAPPING_OPERATORS.indexOf(
+        effect.toneMapping ?? "none",
+      );
       effectGradeScratch[2] = effectGradeScratch[3] = 0;
     } else if (kind === "grade") {
       // The coefficient reads are *application accessors* (a structurally

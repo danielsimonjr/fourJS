@@ -75,6 +75,7 @@ export {
   COLOR_GRADE_DEFAULTS,
   COPY_EFFECT,
   OUTPUT_TRANSFORM_EFFECT,
+  TONE_MAPPING_OPERATORS,
   supportsScreenEffects,
   validateEffectRenderPass,
 } from "./effect-pass.js";
