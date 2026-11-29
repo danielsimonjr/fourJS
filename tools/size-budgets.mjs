@@ -158,30 +158,40 @@
  * frozen Bun 1.4.2 dependencies and Vite 8.3.8, the canvas example measured
  * 16.73 kB gzip on #151 and 17.59 kB with the added vector operations. The
  * example imports Vector3 directly, so it retains the extended prototype.
- * Box2 and Line3 remain independently tree-shakable. The canvas limit moves
- * from 17.3 to 17.9 kB, allowing 1.8% headroom. Sharing vector mutation
- * paths reduced the first-3D example by 134 bytes in the isolated vector
- * change. The combined first-3D, particles, UI and soft-body examples measure
- * 54.33, 54.66, 62.52 and 52.69 kB. The minimal 2D example measures
- * 70.76 kB against the §86 150 kB ceiling.
+ * Box2 and Line3 remain independently tree-shakable. Sharing vector mutation
+ * paths reduced the first-3D example by 134 bytes in the isolated vector change.
  *
- * 2026-11-29, tiled cameras and projection builders (#153). The same Bun 1.4.2
- * install built the examples at 3c5a104 with native vector and spatial query
- * support, then at 0ae5305 with tiled camera projections, picking and scene
- * serialization. The added camera code is reachable from ordinary views.
- * Scalar helpers and procedural geometry can be tree-shaken when unused.
+ * After integrating #155 and the BufferGeometry operations in #156 (main
+ * f61f4fe), four example bundles exceed their previous limits. Each new
+ * limit rounds measured gzip size plus 1.5% headroom up to 0.1 kB.
  *
- * | Example | Before (gzip kB) | With tiled views | Limit (kB) |
- * | --- | ---: | ---: | ---: |
- * | first-3d-scene | 54.33 | 55.08 | 56.0 |
- * | particles-demo | 54.66 | 55.47 | 56.4 |
- * | ui-demo | 62.52 | 63.38 | 64.4 |
- * | canvas-backend | 17.59 | 18.42 | 18.7 |
- * | soft-body | 52.69 | 53.42 | 54.3 |
+ * | Example | #151 + #152 (kB) | Integrated (kB) | Prior limit (kB) | New limit (kB) |
+ * |---------|-----------------:|----------------:|-----------------:|---------------:|
+ * | first-3d-scene | 54.33 | 54.86 | 54.5 | 55.7 |
+ * | particles-demo | 54.66 | 55.14 | 54.9 | 56.0 |
+ * | ui-demo | 62.52 | 63.06 | 63.0 | 64.1 |
+ * | canvas-backend | 17.59 | 18.05 | 17.3 | 18.4 |
  *
- * These measured ceilings leave 1.5–1.7% headroom. The minimal 2D example
- * measured 71.61 kB against its 150 kB gate. The three solver examples still
- * fit their established limits.
+ * The soft-body example measures 53.17 kB against its 53.4 kB budget.
+ * The minimal 2D example measures 71.32 kB against the §86 150 kB ceiling.
+ *
+ * **2026-11-29, tiled camera rendering (#153).** Bun 1.4.2 and Vite 8.3.8
+ * built the integrated #152/#156 source (3d3ef42) and the same source with
+ * tiled rendering, picking, projection builders and scene serialization.
+ * Removing the dependency on the perspective camera constructor from shared
+ * tile setup reduced the canvas build from 18.87 to 18.72 kB.
+ *
+ * | Example | Before (gzip kB) | With tiled views (kB) | Limit (kB) |
+ * |---------|-----------------:|----------------------:|-----------:|
+ * | first-3d-scene | 54.86 | 55.60 | 55.7 |
+ * | particles-demo | 55.14 | 55.96 | 56.0 |
+ * | ui-demo | 63.06 | 63.96 | 64.1 |
+ * | canvas-backend | 18.05 | 18.72 | 19.1 |
+ * | soft-body | 53.17 | 53.91 | 54.8 |
+ *
+ * The canvas and soft-body limits include 1.5% headroom rounded up to 0.1 kB.
+ * The minimal 2D example measured 72.12 kB against its 150 kB gate. The
+ * three solver examples still fit their established limits.
  */
 
 export const SIZE_BUDGETS_DOC = "tools/size-budgets.mjs";
