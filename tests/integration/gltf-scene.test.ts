@@ -252,6 +252,30 @@ it("writes a JSON-only camera GLB with automatic aspect and infinite far", async
   asset.dispose();
 });
 
+it("bakes camera zoom into glTF lens parameters and rejects a shifted lens", async () => {
+  const group = new Group();
+  const camera = new PerspectiveCamera({ fieldOfView: 1, zoom: 2 });
+  group.add(
+    camera,
+    new OrthographicCamera({ left: -4, right: 4, top: 3, bottom: -3, zoom: 2 }),
+  );
+  const asset = await createGltfLoader().load(
+    new Response(exportMeshSceneGlb(group, { cameras: true })),
+    "zoom.glb",
+  );
+  const { nodes } = instantiateGltf(asset);
+  expect(nodes[1]).toMatchObject({ fieldOfView: camera.getEffectiveFOV() });
+  expect(nodes[2]).toMatchObject({
+    left: -2,
+    right: 2,
+    top: 1.5,
+    bottom: -1.5,
+  });
+  camera.filmOffset = 1;
+  expect(() => exportMeshSceneGlb(group, { cameras: true })).toThrow(/shifted/);
+  asset.dispose();
+});
+
 it("round-trips both authored lens types in a mesh hierarchy", async () => {
   const root = new Group();
   root.position.set(1, 2, 3);

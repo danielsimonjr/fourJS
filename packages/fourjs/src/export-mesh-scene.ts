@@ -92,10 +92,14 @@ function readCamera(camera: Camera, root: Node): GlbCamera {
     throw new RangeError("glTF cannot represent an active camera view offset.");
   }
   if (camera instanceof PerspectiveCamera) {
+    if (camera.filmOffset !== 0)
+      throw new RangeError(
+        "glTF perspective cameras cannot encode a shifted film plane.",
+      );
     return {
       type: "perspective",
       perspective: {
-        yfov: camera.fieldOfView,
+        yfov: camera.getEffectiveFOV(),
         aspectRatio: camera.autoAspect ? undefined : camera.aspect,
         znear: camera.near,
         zfar: camera.far === Infinity ? undefined : camera.far,
@@ -108,8 +112,8 @@ function readCamera(camera: Camera, root: Node): GlbCamera {
   return {
     type: "orthographic",
     orthographic: {
-      xmag: camera.right,
-      ymag: camera.top,
+      xmag: camera.right / camera.zoom,
+      ymag: camera.top / camera.zoom,
       znear: camera.near,
       zfar: camera.far,
     },

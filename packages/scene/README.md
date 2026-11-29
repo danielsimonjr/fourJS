@@ -24,3 +24,9 @@ Workspace name `@fourjs/scene`; publishes as `@danielsimonjr/fourjs-scene`.
 ### Desktop stereo views
 
 Pass the full display's perspective camera to `StereoCamera.update(source)` after moving it. Render `rig.left` and `rig.right` into the left and right halves of the display. The rig defaults to 0.064 units of eye separation and a convergence distance of 10 units. Points on that plane have equal eye-relative image positions. Set `aspect: 1` when each eye viewport has the source camera's full aspect ratio.
+
+Perspective cameras accept physical film gauge and horizontal film offset in
+millimeters. Use `setFocalLength(mm)` to refresh the lens. Both perspective
+and orthographic cameras support `zoom`, `getCameraViewBounds(camera, distance, min, max)`
+and `getCameraViewSize(camera, distance)`, including tiled projections. Refresh the projection
+after directly editing lens fields.

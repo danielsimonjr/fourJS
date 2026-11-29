@@ -1251,8 +1251,12 @@ describe("registerRenderSerializers — the drawing tier survives §79 (A-16)", 
 
   it("restores active and disabled camera tiles through JSON", () => {
     const scene = new Scene();
-    const first = new PerspectiveCamera();
-    const second = new OrthographicCamera();
+    const first = new PerspectiveCamera({
+      zoom: 1.4,
+      filmOffset: 3,
+      filmGauge: 42,
+    });
+    const second = new OrthographicCamera({ zoom: 1.8 });
     first.setViewOffset(300, 200, 0, 25, 100, 100);
     second.setViewOffset(800, 400, 50, 20, 400, 300);
     second.clearViewOffset();
@@ -1266,6 +1270,8 @@ describe("registerRenderSerializers — the drawing tier survives §79 (A-16)", 
       io.read,
     );
     const [a, b] = restored.children as [PerspectiveCamera, OrthographicCamera];
+    expect(a).toMatchObject({ zoom: 1.4, filmOffset: 3, filmGauge: 42 });
+    expect(b.zoom).toBe(1.8);
     expect(a.view).toEqual(first.view);
     expect(a.projectionMatrix.elements).toEqual(
       first.projectionMatrix.elements,
