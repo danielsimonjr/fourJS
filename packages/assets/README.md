@@ -110,3 +110,5 @@ codec to the glue-free raw ABI (no imports; exports `memory`, `malloc(len)`,
 height at `infoPtr` and RGBA8 at `outPtr`). Tests use a hand-assembled stand-in.
 
 The glTF loader converts uncompressed line loops, line strips, triangle strips and triangle fans into native indexed line or triangle lists. The expanded indices share a document-wide byte bound equal to `maximumBytes`. Vertex, skin and morph streams retain their original indexing.
+
+When the sampled slots of a glTF material share one coordinate set, the loader selects that primitive's corresponding `TEXCOORD_n` stream, including overrides from `KHR_texture_transform`. Different primitives may select different sets. Simultaneous per-slot UV streams on one primitive are a separate renderer capability.
