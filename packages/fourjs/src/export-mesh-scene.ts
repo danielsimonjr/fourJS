@@ -33,6 +33,7 @@ function readSurface(material: StandardMaterial): GlbSurface {
     ior: material.ior,
     transparent: material.transparent,
     alphaCutoff: material.alphaCutoff,
+    vertexColors: material.vertexColors,
   };
 }
 

@@ -43,3 +43,5 @@ voice.buffer = decodedAudioBuffer;
 voice.connect(panner);
 voice.start();
 ```
+
+When exporting a GLB with `exportMeshSceneGlb(root, { materials: true })`, each primitive includes `COLOR_0` only if its standard material uses vertex colours. Shared geometry streams are encoded once. Geometry-only GLB export preserves all authored colour streams.

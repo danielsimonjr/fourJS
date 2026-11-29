@@ -294,3 +294,66 @@ it("round-trips shared PBR factors, optical IOR and HDR emissive energy", async 
   expect(document.accessors).toHaveLength(1);
   asset.dispose();
 });
+
+it.each([false, true])(
+  "preserves mixed vertex colour usage on shared geometry (coloured first: %s)",
+  async (coloredFirst) => {
+    const colors = new Float32Array([0.25, 0.5, 1, 0.125]);
+    const geometry = new BufferGeometry({
+      positions: new Float32Array(3),
+      colors,
+      mode: "points",
+    });
+    const colored = new StandardMaterial({
+      vertexColors: true,
+      alphaCutoff: 0.5,
+    });
+    const plain = new StandardMaterial({
+      vertexColors: false,
+      alphaCutoff: 0.5,
+    });
+    const root = new Group();
+    const pair = coloredFirst ? [colored, plain] : [plain, colored];
+    root.add(
+      ...[...pair, ...pair].map((material) => new Mesh(geometry, material)),
+    );
+    const bytes = exportMeshSceneGlb(root, { materials: true });
+    const document = JSON.parse(
+      new TextDecoder().decode(
+        new Uint8Array(bytes, 20, new DataView(bytes).getUint32(12, true)),
+      ),
+    ) as {
+      accessors: unknown[];
+      meshes: {
+        primitives: { attributes: { POSITION: number; COLOR_0?: number } }[];
+      }[];
+    };
+    expect(document.accessors).toHaveLength(2);
+    const attributes = document.meshes.map(
+      (mesh) => mesh.primitives[0].attributes,
+    );
+    expect(attributes).toHaveLength(2);
+    expect(attributes[0].POSITION).toBe(attributes[1].POSITION);
+    expect(attributes.map((a) => a.COLOR_0 !== undefined)).toEqual([
+      coloredFirst,
+      !coloredFirst,
+    ]);
+    const asset = await createGltfLoader().load(
+      new Response(bytes),
+      "mixed.glb",
+    );
+    const meshes = instantiateGltf(asset).nodes.slice(
+      1,
+    ) as Mesh<StandardMaterial>[];
+    expect(meshes.map((mesh) => mesh.geometry.colors)).toEqual(
+      [...pair, ...pair].map((material) =>
+        material.vertexColors ? colors : undefined,
+      ),
+    );
+    expect(meshes.every((mesh) => mesh.material.alphaCutoff === 0.5)).toBe(
+      true,
+    );
+    expect(geometry.colors).toBe(colors);
+    asset.dispose();
+  },
+);
