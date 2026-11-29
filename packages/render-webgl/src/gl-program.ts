@@ -1,3 +1,4 @@
+import { fogFragment, useFogProgram } from "./gl-fog.js";
 /**
  * The WebGL 2 surface this backend uses, and the pipelines it draws with
  * (§61, §62, §120, §106a).
@@ -1942,6 +1943,17 @@ export function createLinkedProgram(
   vertexSource: string,
   fragmentSource: string,
 ): GlProgramHandle {
+  if (
+    /^(unlit|lit|sprite|standard|particle|skinned-(?:unlit|lit)|node-material)(?:-|$)/.test(
+      label,
+    )
+  ) {
+    if (
+      label !== "node-material" ||
+      fragmentSource.includes("uniform float opacity;")
+    )
+      fragmentSource = fogFragment(fragmentSource);
+  }
   if (fragmentSource.includes(SHADOW_ATLAS_MARKER)) {
     fragmentSource = withShadowAtlas(fragmentSource);
   }
@@ -2209,7 +2221,7 @@ export class UnlitProgram implements Disposable {
 
   /** Makes this the current program. Call once per frame, before any upload. */
   use(): void {
-    this.#gl.useProgram(this.#program);
+    useFogProgram(this.#gl, this.#program);
     this.#colorMirrorValid = false;
   }
 
@@ -2465,7 +2477,7 @@ export class SpriteProgram implements Disposable {
 
   /** Makes this the current program. Call before any upload below. */
   use(): void {
-    this.#gl.useProgram(this.#program);
+    useFogProgram(this.#gl, this.#program);
     this.#colorMirrorValid = false;
   }
 
@@ -2766,7 +2778,7 @@ export class LitProgram implements Disposable {
 
   /** Makes this the current program. Call before any upload below. */
   use(): void {
-    this.#gl.useProgram(this.#program);
+    useFogProgram(this.#gl, this.#program);
     this.#colorMirrorValid = false;
   }
 

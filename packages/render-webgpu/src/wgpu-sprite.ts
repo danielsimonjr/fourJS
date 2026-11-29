@@ -60,7 +60,7 @@ export const SPRITE_TINT_OFFSET = 128;
  * distinction, restated because both bindings still read the same strided
  * buffer and only the *sizes* are declared here.
  */
-export const SPRITE_UNIFORM_BYTES = 144;
+export const SPRITE_UNIFORM_BYTES = 256;
 
 /**
  * The sprite draw's group-0 layout: binding 0, a dynamically-offset uniform

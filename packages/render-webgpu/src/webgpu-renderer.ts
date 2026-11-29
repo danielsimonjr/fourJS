@@ -1,3 +1,4 @@
+import { FOG_OFFSET } from "./wgpu-fog.js";
 /**
  * Draws fourJS scenes with WebGPU (§61, §62 backend 1).
  *
@@ -116,6 +117,8 @@ import {
   buildInterpolatedRenderList,
   buildRenderList,
   getCubeBackground,
+  getSceneFog,
+  packViewFog,
   getEnvironmentLight,
   buildViewRenderList,
   MAX_SKINNING_JOINTS,
@@ -1006,6 +1009,7 @@ export class WebgpuRenderer implements Renderer {
 
   #lightsBuffer: GpuBuffer | null = null;
 
+  readonly #fog = new Float32Array(4);
   #lightsBindGroup: GpuBindGroup | null = null;
   #environmentLayouts = new Map<boolean, GpuBindGroupLayout>();
   #environmentGroups = new WeakMap<
@@ -1542,6 +1546,7 @@ export class WebgpuRenderer implements Renderer {
     const environmentRecord = environment
       ? textures.acquireResource(environment.texture)
       : null;
+    const fog = getSceneFog(root);
     const background = getCubeBackground(root);
     const cube =
       background === undefined ? null : textures.acquireResource(background);
@@ -1715,6 +1720,7 @@ export class WebgpuRenderer implements Renderer {
       pass.setScissorRect(rect.x, top, rect.width, rect.height);
 
       const camera = view.camera;
+      packViewFog(this.#fog, fog, camera.projectionMatrix);
       camera.updateViewMatrix();
       this.#viewProjection
         .copy(camera.projectionMatrix)
@@ -1738,6 +1744,7 @@ export class WebgpuRenderer implements Renderer {
           eye[13],
           eye[14],
           environment?.intensity,
+          this.#fog,
         );
         // §69's tail of the same block (WP-R1.7): the shadow matrix and
         // biases when a light casts, zeros when none does — written on every
@@ -1979,6 +1986,7 @@ export class WebgpuRenderer implements Renderer {
             continue;
           }
           const state = this.#nodeFrame;
+          state.fog = this.#fog;
           state.viewProjection = this.#viewProjection;
           state.renderTime = this.renderTime;
           state.colorFormat = this.#frameFormat;
@@ -2373,6 +2381,7 @@ export class WebgpuRenderer implements Renderer {
               baseColor[1],
               baseColor[2],
               baseColor[3] * opacity,
+              false,
             );
             this.#writeSurface(block, item.material);
             if (morph !== undefined) {
@@ -4049,6 +4058,7 @@ export class WebgpuRenderer implements Renderer {
   ): void {
     const staging = this.#uniformStaging;
     const base = block * UNIFORM_STRIDE_FLOATS;
+    staging.set(this.#fog, base + FOG_OFFSET / 4);
     const projectionBase = base + PARTICLE_PROJECTION_OFFSET / 4;
     const viewBase = base + PARTICLE_VIEW_OFFSET / 4;
     const modelBase = base + PARTICLE_MODEL_OFFSET / 4;
@@ -4682,9 +4692,11 @@ export class WebgpuRenderer implements Renderer {
     green: number,
     blue: number,
     alpha: number,
+    includeFog = true,
   ): void {
     const staging = this.#uniformStaging;
     const base = block * UNIFORM_STRIDE_FLOATS;
+    if (includeFog) staging.set(this.#fog, base + FOG_OFFSET / 4);
     const viewBase = base + DRAW_VIEW_PROJECTION_OFFSET / 4;
     const modelBase = base + DRAW_MODEL_OFFSET / 4;
     const colorBase = base + DRAW_COLOR_OFFSET / 4;

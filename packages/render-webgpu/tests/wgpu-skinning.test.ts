@@ -165,7 +165,7 @@ describe("joint palette layout (RFC 0003)", () => {
     expect(JOINT_PALETTE_BYTES).toBe(3072);
     expect(JOINT_PALETTE_FLOATS).toBe(768);
     expect(JOINT_PALETTE_BYTES % 256).toBe(0);
-    expect(DRAW_UNIFORM_BYTES).toBe(192);
+    expect(DRAW_UNIFORM_BYTES).toBe(256);
   });
 
   it("occupies the slot after the family's existing groups", () => {

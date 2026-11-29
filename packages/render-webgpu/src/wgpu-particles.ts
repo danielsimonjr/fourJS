@@ -102,7 +102,7 @@ export const PARTICLE_MODEL_OFFSET = 128;
  * sizes differ. A particle block fills its whole binding, so no spare byte
  * inside it is ever uploaded unwritten.
  */
-export const PARTICLE_UNIFORM_BYTES = 192;
+export const PARTICLE_UNIFORM_BYTES = 256;
 
 /** Bytes per instance — `@fourjs/render`'s interleaved 8-float stride. */
 export const PARTICLE_INSTANCE_STRIDE_BYTES =
@@ -127,7 +127,7 @@ export function createParticleBindGroupLayout(
     entries: [
       {
         binding: 0,
-        visibility: GPU_SHADER_STAGE.VERTEX,
+        visibility: GPU_SHADER_STAGE.VERTEX | GPU_SHADER_STAGE.FRAGMENT,
         buffer: {
           type: "uniform",
           hasDynamicOffset: true,

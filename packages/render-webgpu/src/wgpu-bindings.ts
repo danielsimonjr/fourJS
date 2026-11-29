@@ -75,7 +75,7 @@ export const DRAW_NORMAL_OFFSET = 144;
  * far apart two blocks sit in the buffer. Conflating them would bind 64 bytes
  * of the next draw's block into this draw's shader.
  */
-export const DRAW_UNIFORM_BYTES = 192;
+export const DRAW_UNIFORM_BYTES = 256;
 
 /** `DRAW_UNIFORM_BYTES` in `Float32Array` elements — the packing loop's unit. */
 export const DRAW_UNIFORM_FLOATS = DRAW_UNIFORM_BYTES / 4;

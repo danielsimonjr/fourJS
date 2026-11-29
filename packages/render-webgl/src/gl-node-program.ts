@@ -1,3 +1,4 @@
+import { useFogProgram } from "./gl-fog.js";
 /**
  * The node-material pipeline (§60, §62; RFC 0001 — gap R-14): a GLSL ES 3.00
  * emitter over `@fourjs/materials`' shader-graph IR, a program class, and the
@@ -672,7 +673,7 @@ export class GlNodeProgram implements NodeMaterialProgram, Disposable {
   }
 
   use(): void {
-    this.#gl.useProgram(this.#program);
+    useFogProgram(this.#gl, this.#program);
     this.#block?.bind();
     if (!this.#samplersUploaded) {
       // Once per program lifetime, and only with the program current

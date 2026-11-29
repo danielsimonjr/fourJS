@@ -1,3 +1,4 @@
+import { withSceneFog } from "./wgpu-fog.js";
 /**
  * The lazy, descriptor-keyed render-pipeline cache (§4.2 of the R-1 plan).
  *
@@ -1010,35 +1011,37 @@ export class WgpuPipelineCache {
     if (existing !== undefined) {
       return existing;
     }
+    const source =
+      kind === "clear"
+        ? CLEAR_SHADER_SOURCE
+        : kind === "sprite"
+          ? SPRITE_SHADER_SOURCE
+          : kind === "shadow"
+            ? map
+              ? CUTOUT_SHADER_SOURCE
+              : SHADOW_SHADER_SOURCE
+            : kind === "particles"
+              ? PARTICLE_SHADER_SOURCE
+              : kind === "effect"
+                ? effectShaderSource(effect ?? "copy")
+                : kind === "lit"
+                  ? litShaderSource(normals, map, shadow, morph, instanced)
+                  : kind === "standard"
+                    ? standardShaderSource(
+                        normals,
+                        map,
+                        shadow,
+                        metalRoughness,
+                        surface,
+                        morph,
+                        instanced,
+                        environment,
+                      )
+                    : unlitShaderSource(vertexColors, map, morph);
+    const color = kind !== "shadow" && kind !== "effect" && kind !== "clear";
     const module = this.#device.createShaderModule({
       label: `fourJS:${key}`,
-      code:
-        kind === "clear"
-          ? CLEAR_SHADER_SOURCE
-          : kind === "sprite"
-            ? SPRITE_SHADER_SOURCE
-            : kind === "shadow"
-              ? map
-                ? CUTOUT_SHADER_SOURCE
-                : SHADOW_SHADER_SOURCE
-              : kind === "particles"
-                ? PARTICLE_SHADER_SOURCE
-                : kind === "effect"
-                  ? effectShaderSource(effect ?? "copy")
-                  : kind === "lit"
-                    ? litShaderSource(normals, map, shadow, morph, instanced)
-                    : kind === "standard"
-                      ? standardShaderSource(
-                          normals,
-                          map,
-                          shadow,
-                          metalRoughness,
-                          surface,
-                          morph,
-                          instanced,
-                          environment,
-                        )
-                      : unlitShaderSource(vertexColors, map, morph),
+      code: color ? withSceneFog(source) : source,
     });
     this.#modules.set(key, module);
     return module;

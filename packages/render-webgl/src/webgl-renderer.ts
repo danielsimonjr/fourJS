@@ -1,3 +1,4 @@
+import { setGlViewFog } from "./gl-fog.js";
 /**
  * The WebGL 2 backend (§61, §62, §120) — the MVP's only renderer.
  *
@@ -44,6 +45,8 @@ import {
   buildInterpolatedRenderList,
   buildRenderList,
   getCubeBackground,
+  getSceneFog,
+  packViewFog,
   getEnvironmentLight,
   buildViewRenderList,
   MAX_SHADOWED_PUNCTUAL_LIGHTS,
@@ -1542,6 +1545,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
   #effectProgram: EffectPipeline | null = null;
 
   /** Lazily linked once per context. A failed link leaves ordinary scene draws available. */
+  readonly #fog = new Float32Array(4);
   #cubeProgram: GlCubeBackground | null = null;
   #cubeProgramFailed = false;
 
@@ -2297,6 +2301,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
       // left it; every draw below moves it only where its material asks.
       resetGlState(state);
 
+      const fog = getSceneFog(root);
       const background = getCubeBackground(root);
       const environment = getEnvironmentLight(root);
       for (const view of views) {
@@ -2354,6 +2359,8 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
         gl.clear(mask);
 
         const camera = view.camera;
+        packViewFog(this.#fog, fog, camera.projectionMatrix);
+        setGlViewFog(gl, this.#fog);
         camera.updateViewMatrix();
         viewProjection
           .copy(camera.projectionMatrix)

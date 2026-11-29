@@ -1,3 +1,4 @@
+import { withSceneFog } from "../src/wgpu-fog.js";
 /**
  * The three pieces the renderer is assembled from, tested directly: the
  * lazy pipeline cache and its canonical key, the geometry cache, and the
@@ -546,11 +547,9 @@ describe("the bind-group layout, declared as data (§7)", () => {
     });
   });
 
-  it("keeps the block size and the stride distinct", () => {
-    // Conflating them would bind 64 bytes of the next draw's block into this
-    // draw's shader — see `wgpu-bindings.ts`.
-    expect(DRAW_UNIFORM_BYTES).toBe(192);
-    expect(DRAW_UNIFORM_FLOATS).toBe(48);
+  it("keeps the fog-inclusive block within a single aligned stride", () => {
+    expect(DRAW_UNIFORM_BYTES).toBe(256);
+    expect(DRAW_UNIFORM_FLOATS).toBe(64);
     expect(UNIFORM_STRIDE_BYTES).toBe(256);
     expect(DRAW_VIEW_PROJECTION_OFFSET).toBe(0);
     expect(DRAW_MODEL_OFFSET).toBe(64);
@@ -1115,7 +1114,7 @@ describe("the sprite pipeline family (§55, WP-R1.3)", () => {
     const sources = gpu
       .callsOf("device.createShaderModule")
       .map((call) => (call.args[0] as { code: string }).code);
-    expect(sources).toEqual([SPRITE_SHADER_SOURCE]);
+    expect(sources).toEqual([withSceneFog(SPRITE_SHADER_SOURCE)]);
   });
 
   it("builds the sprite pipeline layout lazily, once, over both providers", () => {
@@ -1197,7 +1196,7 @@ describe("the particle pipeline family (§36, WP-R1.8)", () => {
     const sources = gpu
       .callsOf("device.createShaderModule")
       .map((call) => (call.args[0] as { code: string }).code);
-    expect(sources).toEqual([PARTICLE_SHADER_SOURCE]);
+    expect(sources).toEqual([withSceneFog(PARTICLE_SHADER_SOURCE)]);
   });
 
   it("builds the particle pipeline layout lazily, once, over its own group 0", () => {
@@ -1370,7 +1369,7 @@ describe("§67's stencil state on a pipeline (WP-R1.3)", () => {
 
 describe("the sprite uniform block, declared as data (§7's discipline)", () => {
   it("declares the binding the WGSL reads, side by side", () => {
-    expect(SPRITE_UNIFORM_BYTES).toBe(144);
+    expect(SPRITE_UNIFORM_BYTES).toBe(256);
     expect(SPRITE_TINT_OFFSET).toBe(128);
     expect(SPRITE_SHADER_SOURCE).toContain(SPRITE_UNIFORM_WGSL);
     expect(SPRITE_UNIFORM_WGSL).not.toContain("quad");
