@@ -19,6 +19,7 @@ export { Cylindrical } from "./cylindrical.js";
 export { Frustum } from "./frustum.js";
 export type { ComponentArray } from "./math-utils.js";
 export { MathUtils } from "./math-utils.js";
+export { Capsule } from "./capsule.js";
 export { Line3 } from "./line3.js";
 export { Matrix3 } from "./matrix3.js";
 export { Plane } from "./plane.js";
@@ -40,3 +41,8 @@ export { SphericalHarmonics3 } from "./spherical-harmonics3.js";
 export { Vector2 } from "./vector2.js";
 export { Vector3 } from "./vector3.js";
 export { Vector4 } from "./vector4.js";
+export {
+  convertRgbColor,
+  rgbLuminance,
+  type RgbColorSpace,
+} from "./rgb-spaces.js";
