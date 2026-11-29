@@ -8,6 +8,12 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-11-29 — camera-specific level of detail
+
+- Register alternative scene subtrees with `LOD.addLevel(node, distance)`. Each viewport
+  renders and picks the level selected by the distance between its camera and the group.
+  Nested levels follow ancestor transforms. Shared shadow maps use the closest level.
+
 ### 2026-11-28 — code-docs gate: every exported symbol has a doc comment
 
 - `repo-tools docs check .` failed with 200 MUST issues and 2 unparsed files. It exits 0 now (2299 of
