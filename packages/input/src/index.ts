@@ -27,7 +27,7 @@ export type {
   PickableTriangles,
   PickProvider,
 } from "./pick.js";
-export { createPickRay, pick } from "./pick.js";
+export { createPickRay, pick, pickFromNode } from "./pick.js";
 export type {
   PointerDeviceType,
   PropagatingPointerEventType,
