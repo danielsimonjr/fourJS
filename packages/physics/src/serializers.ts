@@ -648,6 +648,13 @@ export interface RigidBodyDocument {
  * beside the §79 document.
  */
 export const RIGID_BODY_SERIALIZER: ComponentSerializerShape<RigidBody> = {
+  /**
+   * Writes the state of a {@link RigidBody} as a JSON record. The record holds
+   * the type, the velocities, the damping, the gravity scale, the CCD mode, the
+   * blend weights and the sleep state. Mass, centre of mass, prediction
+   * distance, space, inertia tensor and the initial pose are written only when
+   * they are set.
+   */
   serialize(body: RigidBody): JsonValue {
     // The descriptor decides *presence* for mass, centre of mass, and the
     // prediction distance — it is where §23's authoredness rule and §31's
@@ -692,6 +699,11 @@ export const RIGID_BODY_SERIALIZER: ComponentSerializerShape<RigidBody> = {
     return document;
   },
 
+  /**
+   * Builds a {@link RigidBody} from a JSON record. A field that is missing
+   * takes its default. A mass that is missing stays derived from the colliders
+   * (§23, §25).
+   */
   deserialize(data: JsonValue): RigidBody {
     const source = record(data);
     const descriptor: RigidBodyDescriptor = {
@@ -848,6 +860,11 @@ function readMaterial(value: JsonValue): PhysicsMaterial {
  * document must not carry.
  */
 export const COLLIDER_SERIALIZER: ComponentSerializerShape<Collider> = {
+  /**
+   * Writes a {@link Collider} as a JSON record. The record holds the shape, the
+   * offset, the sensor flag and the collision groups. Friction, restitution,
+   * density and material are written only when they are set.
+   */
   serialize(collider: Collider): JsonValue {
     const document: Record<string, JsonValue> = {
       shape: serializeCollisionShape(collider.shape),
@@ -874,6 +891,10 @@ export const COLLIDER_SERIALIZER: ComponentSerializerShape<Collider> = {
     return document;
   },
 
+  /**
+   * Builds a {@link Collider} from a JSON record. Throws when the shape is not
+   * valid. A field that is missing takes its default.
+   */
   deserialize(data: JsonValue): Collider {
     const source = record(data);
     const options: ColliderOptions = {
@@ -951,6 +972,12 @@ export const COLLIDER_SERIALIZER: ComponentSerializerShape<Collider> = {
  */
 export const SWEPT_CHARACTER_CONTROLLER_SERIALIZER: ComponentSerializerShape<SweptCharacterController> =
   {
+    /**
+     * Writes the size, the speeds, the slope and step limits, the collision
+     * filter and the vertical state of a {@link SweptCharacterController} as a
+     * JSON record. The fall-speed limit is written only when it is finite. The
+     * push settings are written only when they are not the defaults.
+     */
     serialize(component: SweptCharacterController): JsonValue {
       const payload: Record<string, JsonValue> = {
         radius: component.radius,
@@ -985,6 +1012,11 @@ export const SWEPT_CHARACTER_CONTROLLER_SERIALIZER: ComponentSerializerShape<Swe
       return payload;
     },
 
+    /**
+     * Builds a {@link SweptCharacterController} from a JSON record. The
+     * `radius` and `halfHeight` fields are required. A field that is missing
+     * takes its default.
+     */
     deserialize(data: JsonValue): SweptCharacterController {
       const source = record(data);
       return new SweptCharacterController({

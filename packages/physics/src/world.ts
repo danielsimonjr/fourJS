@@ -755,6 +755,11 @@ function selectAdapter(init: PhysicsWorldInit): PhysicsWorldAdapter {
   );
 }
 
+/**
+ * The physics world of one scene (§20, §37). It owns the solver adapter, moves
+ * poses and commands between the scene and the solver on each fixed step, and
+ * publishes the solver results and events back to the bodies and the nodes.
+ */
 export class PhysicsWorld {
   /** The adapter this world drives (plan P5-5). */
   readonly #adapter: PhysicsWorldAdapter;

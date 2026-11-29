@@ -81,6 +81,10 @@ export interface PressureDescriptor extends SoftBodyTuning {
   pressureStiffness?: number;
 }
 
+/**
+ * The description of one soft body: a rope, a cloth or a pressure body. The
+ * `kind` field tells which one.
+ */
 export type SoftBodyDescriptor =
   RopeDescriptor | ClothDescriptor | PressureDescriptor;
 

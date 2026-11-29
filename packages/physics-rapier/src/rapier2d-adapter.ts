@@ -1952,7 +1952,10 @@ export class Rapier2dAdapter
 
   // ---------------------------------------------------------------- accessors
 
-  /** @inheritDoc */
+  /**
+   * Reads the world transform of a body into `outPosition` and `outRotation`.
+   * The z position is 0 and the rotation is about the z axis (§21).
+   */
   getBodyTransform(
     handle: PhysicsBodyHandle,
     outPosition: Vector3,
@@ -1963,7 +1966,11 @@ export class Rapier2dAdapter
     fromRapierAngle(record.body.rotation(), outRotation);
   }
 
-  /** @inheritDoc */
+  /**
+   * Teleports a body to `position` and `rotation`. The solver derives no
+   * motion. Use {@link Rapier2dAdapter.setNextKinematicTransform} for a
+   * kinematic body that must push other bodies. `wake` defaults to `true`.
+   */
   setBodyTransform(
     handle: PhysicsBodyHandle,
     position: Vector3Input,
@@ -1981,7 +1988,11 @@ export class Rapier2dAdapter
     );
   }
 
-  /** @inheritDoc */
+  /**
+   * Reads the linear velocity (m/s) and the angular velocity (rad/s) of a body
+   * into `outLinear` and `outAngular`. The z component of `outLinear` is 0, and
+   * `outAngular` holds the turn rate about the z axis (§21).
+   */
   getBodyVelocities(
     handle: PhysicsBodyHandle,
     outLinear: Vector3,
@@ -1992,7 +2003,10 @@ export class Rapier2dAdapter
     outAngular.set(0, 0, record.body.angvel());
   }
 
-  /** @inheritDoc */
+  /**
+   * Writes the linear and the angular velocity of a body. This call also drives
+   * a `kinematic-velocity` body. `wake` defaults to `true`.
+   */
   setBodyVelocities(
     handle: PhysicsBodyHandle,
     linear: Vector3Input,
@@ -2010,7 +2024,10 @@ export class Rapier2dAdapter
     );
   }
 
-  /** @inheritDoc */
+  /**
+   * Applies `force` in newtons at the centre of mass of a body. The force acts
+   * for the next step.
+   */
   applyForce(handle: PhysicsBodyHandle, force: Vector3Input): void {
     const record = this.#requireBodyMut(handle);
     record.body.addForce(
@@ -2019,7 +2036,10 @@ export class Rapier2dAdapter
     );
   }
 
-  /** @inheritDoc */
+  /**
+   * Applies `force` in newtons at the world point `worldPoint` of a body. The
+   * force acts for the next step.
+   */
   applyForceAtPoint(
     handle: PhysicsBodyHandle,
     force: Vector3Input,
@@ -2033,7 +2053,10 @@ export class Rapier2dAdapter
     );
   }
 
-  /** @inheritDoc */
+  /**
+   * Applies `torque` in newton-metres to a body. The torque acts for the next
+   * step. The torque acts about the z axis.
+   */
   applyTorque(handle: PhysicsBodyHandle, torque: AngularVelocityInput): void {
     const record = this.#requireBodyMut(handle);
     record.body.addTorque(
@@ -2042,7 +2065,10 @@ export class Rapier2dAdapter
     );
   }
 
-  /** @inheritDoc */
+  /**
+   * Changes the momentum of a body at once by `impulse` in newton-seconds at
+   * its centre of mass.
+   */
   applyImpulse(handle: PhysicsBodyHandle, impulse: Vector3Input): void {
     const record = this.#requireBodyMut(handle);
     record.body.applyImpulse(
@@ -2051,7 +2077,10 @@ export class Rapier2dAdapter
     );
   }
 
-  /** @inheritDoc */
+  /**
+   * Changes the momentum of a body at once by `impulse` at the world point
+   * `worldPoint`.
+   */
   applyImpulseAtPoint(
     handle: PhysicsBodyHandle,
     impulse: Vector3Input,
@@ -2065,7 +2094,10 @@ export class Rapier2dAdapter
     );
   }
 
-  /** @inheritDoc */
+  /**
+   * Changes the angular momentum of a body at once by `angularImpulse`. The
+   * value acts about the z axis.
+   */
   applyAngularImpulse(
     handle: PhysicsBodyHandle,
     angularImpulse: AngularVelocityInput,
@@ -2077,14 +2109,21 @@ export class Rapier2dAdapter
     );
   }
 
-  /** @inheritDoc */
+  /**
+   * Clears the forces and the torques that are stored on a body. Impulses are
+   * not stored, so they stay.
+   */
   resetForces(handle: PhysicsBodyHandle): void {
     const record = this.#requireBodyMut(handle);
     record.body.resetForces(false);
     record.body.resetTorques(false);
   }
 
-  /** @inheritDoc */
+  /**
+   * Sets the target pose of a `kinematic-position` body for the next step. The
+   * solver derives the motion to the target, so dynamic bodies in the way react
+   * to it.
+   */
   setNextKinematicTransform(
     handle: PhysicsBodyHandle,
     position: Vector3Input,
@@ -2123,17 +2162,20 @@ export class Rapier2dAdapter
     record.body.setBodyType(toRapierBodyType(type), wake);
   }
 
-  /** @inheritDoc */
+  /** Wakes a body that sleeps (§32). */
   wakeBody(handle: PhysicsBodyHandle): void {
     this.#requireBodyMut(handle).body.wakeUp();
   }
 
-  /** @inheritDoc */
+  /** Puts a body to sleep (§32). */
   sleepBody(handle: PhysicsBodyHandle): void {
     this.#requireBodyMut(handle).body.sleep();
   }
 
-  /** @inheritDoc */
+  /**
+   * Returns `true` when the solver holds the body asleep after the last step
+   * (§32).
+   */
   isBodySleeping(handle: PhysicsBodyHandle): boolean {
     const record = this.#requireBody(handle);
     if (!record.sleepingCacheValid) {
@@ -2143,7 +2185,10 @@ export class Rapier2dAdapter
     return record.sleepingCached;
   }
 
-  /** @inheritDoc */
+  /**
+   * Returns the continuous collision mode that the solver runs for a body
+   * (§31). The value comes from the solver, not from the descriptor.
+   */
   getBodyCcdMode(handle: PhysicsBodyHandle): CCDMode {
     const body = this.#requireBody(handle).body;
     if (body.isCcdEnabled()) {
@@ -2152,23 +2197,35 @@ export class Rapier2dAdapter
     return body.softCcdPrediction() > 0 ? "speculative" : "disabled";
   }
 
-  /** @inheritDoc */
+  /**
+   * Returns the mass of a body in kilograms, as the solver computed it (§23,
+   * §25).
+   */
   getBodyMass(handle: PhysicsBodyHandle): number {
     return this.#requireBody(handle).body.mass();
   }
 
-  /** @inheritDoc */
+  /**
+   * Reads the world-space centre of mass of a body into `out` (§25). The z
+   * component is 0 (§21).
+   */
   getBodyCenterOfMass(handle: PhysicsBodyHandle, out: Vector3): void {
     const com = this.#requireBody(handle).body.worldCom();
     out.set(com.x, com.y, 0);
   }
 
-  /** @inheritDoc */
+  /**
+   * Returns the monotonic id of a body. The §33 checksum orders bodies by this
+   * id.
+   */
   getBodyId(handle: PhysicsBodyHandle): number {
     return this.#requireBody(handle).id;
   }
 
-  /** @inheritDoc */
+  /**
+   * Calls `visit` for each live body in creation order, which is the ascending
+   * body id (§33). The order does not change when a body is destroyed.
+   */
   forEachBody(visit: (handle: PhysicsBodyHandle, id: number) => void): void {
     this.#requireWorld();
     for (const record of this.#bodies.values()) {
@@ -2176,17 +2233,20 @@ export class Rapier2dAdapter
     }
   }
 
-  /** @inheritDoc */
+  /** Returns the body that owns a collider (§24, §37). */
   getColliderBody(handle: PhysicsColliderHandle): PhysicsBodyHandle {
     return this.#bodyHandleOf(this.#requireCollider(handle));
   }
 
-  /** @inheritDoc */
+  /**
+   * Returns the monotonic id of a collider. The id orders like {@link
+   * Rapier2dAdapter.getBodyId}.
+   */
   getColliderId(handle: PhysicsColliderHandle): number {
     return this.#requireCollider(handle).id;
   }
 
-  /** @inheritDoc */
+  /** Calls `visit` for each live collider in creation order. */
   forEachCollider(
     visit: (handle: PhysicsColliderHandle, id: number) => void,
   ): void {
@@ -2307,7 +2367,10 @@ export class Rapier2dAdapter
     record.body.recomputeMassPropertiesFromColliders();
   }
 
-  /** @inheritDoc */
+  /**
+   * Replaces the linear and the angular damping of a body (§23). Both values
+   * are 0 or more.
+   */
   setBodyDamping(
     handle: PhysicsBodyHandle,
     linear: number,
@@ -2318,7 +2381,10 @@ export class Rapier2dAdapter
     record.body.setAngularDamping(angular);
   }
 
-  /** @inheritDoc */
+  /**
+   * Replaces the gravity multiplier of a body (§23). The value 1 keeps gravity,
+   * and the value 0 removes it. `wake` defaults to `true`.
+   */
   setBodyGravityScale(
     handle: PhysicsBodyHandle,
     scale: number,
@@ -2559,7 +2625,7 @@ export class Rapier2dAdapter
     record.joint.setAnchor2(this.#jointAnchor("anchorB", anchorB));
   }
 
-  /** @inheritDoc */
+  /** Returns the monotonic id of a joint (§28, §33). */
   getJointId(handle: PhysicsJointHandle): number {
     return this.#requireJoint(handle).id;
   }
