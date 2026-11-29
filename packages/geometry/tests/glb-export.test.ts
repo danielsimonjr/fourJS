@@ -113,3 +113,45 @@ it("validates hierarchy references, transforms and per-node morph weights", () =
   const empty = exportMeshHierarchyGlb([], []);
   expect(empty.byteLength).toBe(20 + new DataView(empty).getUint32(12, true));
 });
+
+it("shares binary positions across materials and validates glTF factor bounds", () => {
+  const geometry = new BufferGeometry({ positions: new Float32Array(9) });
+  const surface = {
+    color: [1, 1, 1, 0.5],
+    emissive: [2, 1, 0],
+    metalness: 0.2,
+    roughness: 0.8,
+    ior: 2,
+    transparent: true,
+  } as const;
+  const other = {
+    ...surface,
+    ior: 1.5,
+    emissive: [0, 0, 0],
+    transparent: false,
+  } as const;
+  const nodes = [
+    { geometry, surface },
+    { geometry, surface: other },
+    { geometry, surface },
+  ];
+  const result = exportMeshHierarchyGlb(nodes, [0, 1, 2]);
+  expect(json(result)).toMatchObject({
+    extensionsUsed: ["KHR_materials_emissive_strength", "KHR_materials_ior"],
+    nodes: [{ mesh: 0 }, { mesh: 1 }, { mesh: 0 }],
+    materials: [
+      { alphaMode: "BLEND", emissiveFactor: [1, 0.5, 0] },
+      { alphaMode: "OPAQUE" },
+    ],
+  });
+  for (const invalid of [
+    { ...surface, metalness: 2 },
+    { ...surface, emissive: [-1, 0, 0] as const },
+    { ...surface, ior: NaN },
+    { ...surface, ior: 0.5 },
+  ]) {
+    expect(() =>
+      exportMeshHierarchyGlb([{ geometry, surface: invalid }], [0]),
+    ).toThrow(/factors/);
+  }
+});
