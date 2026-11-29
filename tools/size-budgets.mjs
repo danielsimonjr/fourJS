@@ -195,6 +195,10 @@
  * limits allow 1.5% headroom rounded up to 0.1 kB. Soft-body measured
  * 54.31 kB and the minimal 2D example measured 72.61 kB.
  *
+ * With transformed alpha masks (#172 and #173), soft-body measured 54.48 kB
+ * versus 54.32 kB on the #153 merge tree. The other eight examples remain
+ * within their previous budgets.
+ *
  * **2026-11-29, camera-relative cube backgrounds (#171).** Building main
  * 4d53a00 and the integrated branch with the same frozen Bun toolchain
  * measures 54.32 → 54.84 kB for soft-body. The native WebGL cube draw and
@@ -202,13 +206,13 @@
  * limit provides 1.5% headroom rounded up to 0.1 kB. All eight other
  * examples fit their existing budgets.
  *
- * **2026-11-29, spherical harmonics light probes.** Frozen production builds
- * of 9282c6b (HDR and UV integration) and the same tree with probes measured
- * 56.83 → 56.94 kB for first-3D and 57.16 → 57.35 kB for particles.
- * The shared Lambert fragment stage includes the diffuse SH polynomial.
- * Packing cosine factors on the probe node keeps authoring code tree-shakable,
- * and shared light packing avoids duplicated per-channel writes. Limits of
- * 57.1 and 57.5 kB retain 0.15 kB of margin. UI measured 65.48 kB.
+ * **2026-11-29, per-view linear and exponential fog.** Building main 9ccc1dc
+ * with environment lighting, and again with fog, measures first-3D 56.74 →
+ * 57.33 kB, particles 57.04 → 57.69 kB, UI 65.20 → 65.80 kB and soft-body
+ * 55.04 → 55.70 kB. The prospective UV-transform, clearcoat and HDR stack
+ * measures 57.30, 57.71, 65.82 and 55.73 kB with fog respectively. Revised
+ * gates use the higher of the two fog builds, plus 1.5% rounded up to
+ * 0.1 kB. Canvas measures 19.21 kB in both A/B builds.
  */
 
 export const SIZE_BUDGETS_DOC = "tools/size-budgets.mjs";

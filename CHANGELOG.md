@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-11-29 — material texture transforms
+
+- Standard materials support independent offset, repeat and rotation for each of their five texture slots. glTF imports preserve `KHR_texture_transform` on the first UV set when multiple slots or materials share a texture.
+
 ### 2026-11-29 — tiled camera views, projections and swept geometry
 
 - A desktop stereo rig derives two native eye cameras with parallel axes, configurable eye separation and an off-axis convergence plane.
@@ -54,6 +58,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 - Register alternative scene subtrees with `LOD.addLevel(node, distance)`. Each viewport
   renders and picks the level selected by the distance between its camera and the group.
   Nested levels follow ancestor transforms. Shared shadow maps use the closest level.
+
+### 2026-11-29 — scene fog
+
+- Set a linear range or exponential-squared density on a render root with `setSceneFog`. Both GPU backends apply fog per viewport before blending transparent surfaces.
 
 ### 2026-11-29 — cube-map material lighting
 

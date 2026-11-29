@@ -1,3 +1,4 @@
+import { FOG_BINDING_BYTES } from "../src/wgpu-fog.js";
 /**
  * Unit tests for the WebGPU backend, driven by the recording device double.
  *
@@ -64,7 +65,6 @@ import {
   PARTICLE_INSTANCE_BUFFER_LAYOUT,
   PARTICLE_MODEL_OFFSET,
   PARTICLE_PROJECTION_OFFSET,
-  PARTICLE_UNIFORM_BYTES,
   PARTICLE_VIEW_OFFSET,
   POSITION_BUFFER_LAYOUT,
   SHADOW_ATLAS_OFFSET,
@@ -2331,6 +2331,8 @@ class TestStandardMaterial {
 
   readonly baseColor: [number, number, number, number];
 
+  textureTransformRows?: Float32Array;
+
   metalness = 0;
 
   dielectricReflectance?: number;
@@ -3174,6 +3176,8 @@ describe("WebgpuRenderer shadows (§69, WP-R1.7)", () => {
     const material = new TestStandardMaterial([1, 1, 1, 0.8]);
     material.opacity = 0.75;
     material.alphaCutoff = 0.5;
+    material.textureTransformRows = new Float32Array(40);
+    material.textureTransformRows[2] = 0.25;
     material.map = new TestTexture();
     const mesh = new Renderable(
       texturedTriangle().asGeometry,
@@ -3829,7 +3833,7 @@ describe("WebgpuRenderer particles (§36, §112, WP-R1.8)", () => {
     expect(groups).toHaveLength(1);
     expect(
       (groups[0]?.entries[0] as { resource: { size?: number } }).resource.size,
-    ).toBe(PARTICLE_UNIFORM_BYTES);
+    ).toBe(FOG_BINDING_BYTES);
   });
 
   it("packs projection, view and model separately into the particle block", () => {
@@ -4835,6 +4839,32 @@ describe("WebgpuRenderer standard surface maps (WP-W4.2)", () => {
       )
       .filter((desc) => desc.label === "fourJS:surface");
   }
+
+  it("uploads independent UV rows for adjacent draws with a shared pipeline", () => {
+    const root = createRoot();
+    const texture = new TestTexture();
+    for (const offset of [0.25, 0.75, 0]) {
+      const material = new TestStandardMaterial();
+      material.map = texture;
+      if (offset) {
+        material.textureTransformRows = new Float32Array(40);
+        material.textureTransformRows[2] = offset;
+      }
+      root.add(new Renderable(uvTriangle().asGeometry, material.asMaterial));
+    }
+    harness.renderer.render(root, [createView()]);
+    const words = drawUniformUpload(harness.gpu);
+    const offsets = words.filter(
+      (_, index) => index % (UNIFORM_STRIDE_BYTES / 4) === 2,
+    );
+    expect(offsets).toContain(0.25);
+    expect(offsets).toContain(0.75);
+    expect(
+      moduleLabels(harness.gpu).filter((label) =>
+        label.includes("uv-transform"),
+      ),
+    ).toHaveLength(1);
+  });
 
   it("binds the five-entry surface group at group 2 for a normal map", () => {
     const material = new TestStandardMaterial();

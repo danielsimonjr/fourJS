@@ -6,7 +6,7 @@ interface Accessor {
   bufferView: number;
   componentType: number;
   count: number;
-  type: "SCALAR" | "VEC2" | "VEC3" | "VEC4";
+  type: "SCALAR" | "VEC2" | "VEC3" | "VEC4" | "MAT4";
   min?: number[];
   max?: number[];
 }
@@ -77,12 +77,19 @@ function validateCamera(camera: GlbCamera): void {
   }
 }
 
+/** Joint node indices in palette order, with column-major inverse bind matrices. */
+export interface GlbSkin {
+  readonly joints: readonly number[];
+  readonly inverseBindMatrices: Float32Array;
+}
+
 /** A node in an exported static mesh scene. Children refer to indices in the node list. */
 export interface GlbMeshNode {
   readonly name?: string;
   readonly geometry?: BufferGeometry;
   readonly surface?: GlbSurface;
   readonly camera?: GlbCamera;
+  readonly skin?: GlbSkin;
   readonly matrix?: readonly number[];
   readonly children?: readonly number[];
   readonly weights?: readonly number[];
@@ -127,12 +134,16 @@ export function exportMeshHierarchyGlb(
     buffer: number;
     byteOffset: number;
     byteLength: number;
-    target: number;
+    target?: number;
   }[] = [];
   let binarySize = 0;
 
   /** Appends an aligned attribute or index stream and returns its accessor index. */
-  function append(data: Stream, size: 1 | 2 | 3 | 4, bounds = false): number {
+  function append(
+    data: Stream,
+    size: 1 | 2 | 3 | 4 | 16,
+    bounds = false,
+  ): number {
     const index = streams.length;
     const componentType =
       data instanceof Float32Array
@@ -144,7 +155,10 @@ export function exportMeshHierarchyGlb(
       bufferView: index,
       componentType,
       count: data.length / size,
-      type: (["SCALAR", "VEC2", "VEC3", "VEC4"] as const)[size - 1],
+      type:
+        size === 16
+          ? "MAT4"
+          : (["SCALAR", "VEC2", "VEC3", "VEC4"] as const)[size - 1],
     };
     if (bounds) {
       const min = Array<number>(size).fill(Infinity),
@@ -161,7 +175,7 @@ export function exportMeshHierarchyGlb(
       buffer: 0,
       byteOffset: binarySize,
       byteLength: data.byteLength,
-      target: size === 1 ? 34963 : 34962,
+      target: size === 16 ? undefined : size === 1 ? 34963 : 34962,
     });
     binarySize += Math.ceil(data.byteLength / 4) * 4;
     streams.push(data);
@@ -173,11 +187,26 @@ export function exportMeshHierarchyGlb(
   function primitiveFor(geometry: BufferGeometry) {
     if (geometry.drawCount === 0)
       throw new RangeError("A glTF mesh needs at least one primitive.");
-    if (geometry.joints || geometry.weights)
-      throw new RangeError("Skinned geometry requires a scene skeleton.");
     const attributes: Record<string, number> = {
       POSITION: append(geometry.positions, 3, true),
     };
+    if (geometry.joints && geometry.weights) {
+      const w = geometry.weights;
+      for (let i = 0; i < w.length; i += 4) {
+        if (
+          w[i] < 0 ||
+          w[i + 1] < 0 ||
+          w[i + 2] < 0 ||
+          w[i + 3] < 0 ||
+          Math.abs(w[i] + w[i + 1] + w[i + 2] + w[i + 3] - 1) > 0.00001
+        )
+          throw new RangeError(
+            "glTF skin weights must be nonnegative and sum to one per vertex.",
+          );
+      }
+      attributes.JOINTS_0 = append(geometry.joints, 4);
+      attributes.WEIGHTS_0 = append(w, 4);
+    }
     if (geometry.normals) {
       for (let i = 0; i < geometry.normals.length; i += 3) {
         if (
@@ -304,6 +333,9 @@ export function exportMeshHierarchyGlb(
     primitives: (ReturnType<typeof primitiveFor> & { material?: number })[];
   }[] = [];
   const cameras: GlbCamera[] = [];
+  const skins: { joints: readonly number[]; inverseBindMatrices: number }[] =
+    [];
+  const skinIndices = new Map<GlbSkin, number>();
   const encodedNodes = nodes.map((node) => {
     let camera: number | undefined;
     if (node.camera) {
@@ -311,6 +343,48 @@ export function exportMeshHierarchyGlb(
       camera = cameras.length;
       cameras.push(node.camera);
     }
+    let skin: number | undefined;
+    const joints = node.geometry?.joints;
+    if (node.skin) {
+      const rig = node.skin;
+      if (
+        !joints ||
+        !node.geometry?.weights ||
+        joints.some((index) => index >= rig.joints.length)
+      )
+        throw new RangeError("Mesh joint streams do not match the skeleton.");
+      skin = skinIndices.get(rig);
+      if (skin === undefined) {
+        if (
+          !rig.joints.length ||
+          new Set(rig.joints).size !== rig.joints.length ||
+          rig.joints.some(
+            (index) => !Number.isInteger(index) || !nodes[index],
+          ) ||
+          rig.inverseBindMatrices.length !== rig.joints.length * 16
+        )
+          throw new RangeError(
+            "Invalid glTF skin joint list or inverse bind matrices.",
+          );
+        for (let i = 0; i < rig.inverseBindMatrices.length; i += 16) {
+          const m = rig.inverseBindMatrices;
+          if (
+            m[i + 3] !== 0 ||
+            m[i + 7] !== 0 ||
+            m[i + 11] !== 0 ||
+            m[i + 15] !== 1
+          )
+            throw new RangeError("glTF inverse bind matrices must be affine.");
+        }
+        skin = skins.length;
+        skins.push({
+          joints: rig.joints,
+          inverseBindMatrices: append(rig.inverseBindMatrices, 16),
+        });
+        skinIndices.set(rig, skin);
+      }
+    } else if (joints || node.geometry?.weights)
+      throw new RangeError("Skinned geometry requires a scene skeleton.");
     let mesh: number | undefined;
     if (node.geometry) {
       let instances = meshIndices.get(node.geometry);
@@ -352,6 +426,7 @@ export function exportMeshHierarchyGlb(
       name: node.name,
       mesh,
       camera,
+      skin,
       matrix: node.matrix,
       children: node.children?.length ? node.children : undefined,
       weights: node.weights,
@@ -359,22 +434,31 @@ export function exportMeshHierarchyGlb(
   });
   // Each serialized node must be reachable once from the scene roots.
   const seen = new Set<number>();
-  const pending = [...roots];
+  const pending = roots.map((root) => ({ index: root, root }));
+  const treeRoots = new Map<number, number>();
   while (pending.length) {
-    const index = pending.pop()!;
+    const { index, root } = pending.pop()!;
     if (!Number.isInteger(index) || !nodes[index] || seen.has(index))
       throw new RangeError("Invalid glTF node hierarchy.");
     seen.add(index);
-    for (const child of nodes[index].children ?? []) pending.push(child);
+    treeRoots.set(index, root);
+    for (const child of nodes[index].children ?? [])
+      pending.push({ index: child, root });
   }
   if (seen.size !== nodes.length)
     throw new RangeError("Unreachable glTF scene node.");
+  for (const skin of skins) {
+    const root = treeRoots.get(skin.joints[0]);
+    if (skin.joints.some((joint) => treeRoots.get(joint) !== root))
+      throw new RangeError("glTF skin joints must share a common ancestor.");
+  }
   const document = {
     asset: { version: "2.0" },
     scene: 0,
     scenes: [{ nodes: roots.length ? roots : undefined }],
     nodes: encodedNodes.length ? encodedNodes : undefined,
     cameras: cameras.length ? cameras : undefined,
+    skins: skins.length ? skins : undefined,
     materials: materials.length ? materials : undefined,
     extensionsUsed: extensionsUsed.size ? [...extensionsUsed] : undefined,
     meshes: meshes.length ? meshes : undefined,

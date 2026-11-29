@@ -24,4 +24,6 @@ Unit tests are colocated in `tests/` per §92.
 
 Workspace name `@fourjs/animation`; publishes as `@danielsimonjr/fourjs-animation`.
 
+Use `makeAdditiveClip(source, referenceTime, referenceClip)` to apply authored motion over another pose in an additive layer. The reference defaults to the first instant of the source clip. Quaternion tracks compose local rotational differences.
+
 `subclip(clip, start, end, name)` extracts an interval in seconds for independent playback, including event markers at both boundaries. A cut between keys preserves the source interpolation, including cubic motion and authored Hermite tangents.

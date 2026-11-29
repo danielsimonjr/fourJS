@@ -98,6 +98,8 @@ export interface StandardPipeline {
    * the glTF defaults; callers pass the material values directly.
    */
   setMapFactors(normalScale?: number, occlusionStrength?: number): void;
+  /** Updates the texture-coordinate transforms used by the five texture slots. */
+  setTextureTransforms?(rows: Float32Array | null, version: number): void;
   /** Deletes the program. Live context only; idempotent. */
   dispose(): void;
 }

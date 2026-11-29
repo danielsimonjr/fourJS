@@ -58,6 +58,15 @@ window.fourStandardMapsProbe = async () => {
   const neutral = texture([128, 128, 255, 255]);
   const sideways = texture([255, 128, 128, 255]);
   const blackAo = texture([0, 255, 255, 255]);
+  const atlas = new Texture({
+    width: 2,
+    height: 2,
+    role: "data",
+    filter: "nearest",
+    data: new Uint8Array([
+      255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 0, 0, 0, 255,
+    ]),
+  });
   const samples: Record<string, number[]> = {};
   const sample = async (name: string): Promise<void> => {
     renderer.render(scene, [view], undefined, target);
@@ -105,11 +114,35 @@ window.fourStandardMapsProbe = async () => {
     material.occlusionMap = blackAo;
     light.intensity = 0;
     await sample("emissionWithAo");
+    scene.ambientLight.fill(1);
+    material.baseColor.fill(1);
+    material.emissive.fill(1);
+    material.occlusionMap = null;
+    material.map = material.emissiveMap = atlas;
+    material.setTextureTransform("map", {
+      repeat: [0, 0],
+      offset: [0.25, 0.25],
+    });
+    material.setTextureTransform("emissiveMap", {
+      repeat: [0, 0],
+      offset: [0.75, 0.25],
+    });
+    await sample("independentSlots");
+    material.setTextureTransform("emissiveMap", {
+      repeat: [0.5, 0.5],
+      rotation: Math.PI / 2,
+      offset: [0.5, 0.5],
+    });
+    await sample("rotatedSlot");
+    material.setTextureTransform("map", null);
+    material.setTextureTransform("emissiveMap", null);
+    await sample("restoredUvs");
     return samples;
   } finally {
     neutral.dispose();
     sideways.dispose();
     blackAo.dispose();
+    atlas.dispose();
     material.dispose();
     geometry.dispose();
     target.dispose();

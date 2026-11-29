@@ -425,3 +425,9 @@ export {
   setEnvironmentLight,
   type EnvironmentLight,
 } from "./environment-light.js";
+export {
+  setSceneFog,
+  getSceneFog,
+  packViewFog,
+  type SceneFog,
+} from "./scene-fog.js";
