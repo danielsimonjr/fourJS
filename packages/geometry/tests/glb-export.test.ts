@@ -241,3 +241,62 @@ it("validates camera clipping, magnifications, field of view and fixed aspect be
     ),
   ).toMatchObject({ cameras: [{ type: "perspective" }] });
 });
+
+it("shares a joint palette, validates vertex influences and rejects malformed bind matrices", () => {
+  const geometry = new BufferGeometry({
+    positions: new Float32Array(9),
+    joints: new Uint16Array(12),
+    weights: new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]),
+  });
+  const inverseBindMatrices = new Float32Array([
+    1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1,
+  ]);
+  const skin = { joints: [1], inverseBindMatrices };
+  const encode = () =>
+    exportMeshHierarchyGlb(
+      [{ children: [1, 2, 3] }, {}, { geometry, skin }, { geometry, skin }],
+      [0],
+    );
+  expect(json(encode())).toMatchObject({
+    skins: [{ joints: [1] }],
+    nodes: [{}, {}, { skin: 0, mesh: 0 }, { skin: 0, mesh: 0 }],
+    meshes: [
+      {
+        primitives: [
+          {
+            attributes: {
+              JOINTS_0: expect.any(Number),
+              WEIGHTS_0: expect.any(Number),
+            },
+          },
+        ],
+      },
+    ],
+  });
+  geometry.weights![0] = -1;
+  expect(encode).toThrow(/weights/);
+  geometry.weights![0] = 0.5;
+  expect(encode).toThrow(/weights/);
+  geometry.weights![0] = 1;
+  geometry.joints![0] = 4;
+  expect(encode).toThrow(/skeleton/);
+  geometry.joints![0] = 0;
+  inverseBindMatrices[3] = 1;
+  expect(encode).toThrow(/affine/);
+  inverseBindMatrices[3] = 0;
+  skin.joints[0] = 10;
+  expect(encode).toThrow(/joint/);
+  skin.joints[0] = 1;
+  skin.joints.push(1);
+  expect(encode).toThrow(/joint/);
+  const splitSkin = {
+    joints: [1, 2],
+    inverseBindMatrices: new Float32Array([
+      ...inverseBindMatrices,
+      ...inverseBindMatrices,
+    ]),
+  };
+  expect(() =>
+    exportMeshHierarchyGlb([{ geometry, skin: splitSkin }, {}, {}], [0, 1, 2]),
+  ).toThrow(/common ancestor/);
+});
