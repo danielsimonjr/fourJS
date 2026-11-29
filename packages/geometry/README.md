@@ -79,6 +79,8 @@ texture coordinates and indexed triangles from the supplied function.
 
 The GLB hierarchy exporter accepts named transform channels with STEP, LINEAR or CUBICSPLINE interpolation. Each animation target uses local translation, rotation and scale. Time accessors store their first and last sample and are independent of vertex buffers.
 
+GLB material export writes `KHR_materials_unlit` for native `UnlitMaterial` and for `StandardMaterial` with `unlit: true`. Unlit exports include the base color, its texture, and alpha settings.
+
 Use `transformGeometry(mesh, matrix)` to bake an affine matrix into a new
 geometry, including its absolute morph poses. Normals follow the inverse
 transpose and become zero for singular transforms. `centerGeometry(mesh)`
