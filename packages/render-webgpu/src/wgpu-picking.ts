@@ -16,7 +16,7 @@
  *
  * Per-item state is deliberately thinner than the WebGL twin, because WebGPU
  * bakes depth, blend, and stencil into pipeline identity. This packet keeps
- * **one** id pipeline (triangle-list, depth test/write on, blending ignored)
+ * an id pipeline per geometry topology (depth test/write on, blending ignored)
  * and reuses it:
  *
  * - **blending is ignored** — a transparent surface writes its id over its
@@ -102,6 +102,7 @@ import {
   type GpuBuffer,
   type GpuDevice,
   type GpuRenderPipeline,
+  type GpuRenderPipelineDescriptor,
   type GpuTextureView,
   type GpuVertexBufferLayout,
 } from "./webgpu-device.js";
@@ -333,8 +334,43 @@ interface PassRect {
   height: number;
 }
 
+type MeshIdPipeline = (
+  topology: WgpuGeometryRecord["topology"],
+) => GpuRenderPipeline | null;
+
+/** Shares the shader and bind group layouts across one era's mesh id topologies. */
+function createMeshIdPipelines(
+  device: GpuDevice,
+  descriptor: GpuRenderPipelineDescriptor,
+): MeshIdPipeline {
+  const triangles = device.createRenderPipeline(descriptor);
+  const variants = new Map<string, GpuRenderPipeline | null>();
+  return (topology) => {
+    if (topology === "triangle-list") return triangles;
+    const cached = variants.get(topology);
+    if (cached !== undefined) return cached;
+    try {
+      const pipeline = device.createRenderPipeline({
+        ...descriptor,
+        primitive: { ...descriptor.primitive, topology },
+      });
+      variants.set(topology, pipeline);
+      return pipeline;
+    } catch (error: unknown) {
+      variants.set(topology, null);
+      if (DEV)
+        devWarnOnce(
+          `webgpu-picking-${descriptor.label}-${topology}`,
+          `Unable to compile ${topology} picking pipeline: ${String(error)}`,
+        );
+      return null;
+    }
+  };
+}
+
 /** One item the pass will actually draw. */
 interface PackedDraw {
+  readonly pipeline: GpuRenderPipeline;
   readonly geometry: WgpuGeometryRecord;
   readonly model: Matrix4;
   readonly tableIndex: number;
@@ -418,7 +454,7 @@ export class WebgpuPickingService implements PickingService {
   /** The offscreen id buffer; created on the first pass, resized with the surface. */
   #target: RenderTarget | null = null;
 
-  #pipeline: GpuRenderPipeline | null = null;
+  #pipeline: MeshIdPipeline | null = null;
 
   #bindGroupLayout: GpuBindGroupLayout | null = null;
 
@@ -450,7 +486,7 @@ export class WebgpuPickingService implements PickingService {
    * The skinned id pipeline — compiled on the first skinned item of an
    * era, never at construction. `null` until then.
    */
-  #skinnedPipeline: GpuRenderPipeline | null = null;
+  #skinnedPipeline: MeshIdPipeline | null = null;
 
   #skinnedPaletteLayout: GpuBindGroupLayout | null = null;
 
@@ -668,7 +704,10 @@ export class WebgpuPickingService implements PickingService {
         ) {
           continue;
         }
+        const pipeline = skinnedCompiled.pipeline(geometry.topology);
+        if (pipeline === null) continue;
         packedDraws.push({
+          pipeline,
           geometry,
           model: item.worldMatrix,
           tableIndex: joined,
@@ -680,7 +719,10 @@ export class WebgpuPickingService implements PickingService {
       if (geometry === null) {
         continue;
       }
+      const pipeline = compiled.pipeline(geometry.topology);
+      if (pipeline === null) continue;
       packedDraws.push({
+        pipeline,
         geometry,
         model: item.worldMatrix,
         tableIndex: joined,
@@ -690,7 +732,6 @@ export class WebgpuPickingService implements PickingService {
 
     this.#drawPass(
       device,
-      compiled.pipeline,
       compiled.layout,
       record,
       depthView,
@@ -876,7 +917,7 @@ export class WebgpuPickingService implements PickingService {
   #acquirePipeline(
     device: GpuDevice,
     era: WgpuGeometryCache,
-  ): { pipeline: GpuRenderPipeline; layout: GpuBindGroupLayout } | null {
+  ): { pipeline: MeshIdPipeline; layout: GpuBindGroupLayout } | null {
     if (this.#pipelineEra !== era) {
       this.#pipeline = null;
       this.#bindGroupLayout = null;
@@ -927,7 +968,7 @@ export class WebgpuPickingService implements PickingService {
         label: "fourJS:pick-id",
         code: ID_SHADER_SOURCE,
       });
-      const pipeline = device.createRenderPipeline({
+      const pipeline = createMeshIdPipelines(device, {
         label: "fourJS:pick-id",
         layout: pipelineLayout,
         vertex: {
@@ -1077,7 +1118,7 @@ export class WebgpuPickingService implements PickingService {
   #acquireSkinnedPipeline(
     device: GpuDevice,
     era: WgpuGeometryCache,
-  ): { pipeline: GpuRenderPipeline; layout: GpuBindGroupLayout } | null {
+  ): { pipeline: MeshIdPipeline; layout: GpuBindGroupLayout } | null {
     if (this.#pipelineEra !== era) {
       this.#skinnedPipeline = null;
       this.#skinnedPaletteLayout = null;
@@ -1122,7 +1163,7 @@ export class WebgpuPickingService implements PickingService {
         label: "fourJS:pick-skinned-id",
         code: SKINNED_ID_SHADER_SOURCE,
       });
-      const pipeline = device.createRenderPipeline({
+      const pipeline = createMeshIdPipelines(device, {
         label: "fourJS:pick-skinned-id",
         layout: pipelineLayout,
         vertex: {
@@ -1178,7 +1219,6 @@ export class WebgpuPickingService implements PickingService {
    */
   #drawPass(
     device: GpuDevice,
-    pipeline: GpuRenderPipeline,
     layout: GpuBindGroupLayout,
     record: WgpuRenderTargetRecord,
     depthView: GpuTextureView,
@@ -1313,28 +1353,21 @@ export class WebgpuPickingService implements PickingService {
     pass.setScissorRect(rect.x, top, rect.width, rect.height);
 
     const bindGroup = this.#bindGroup;
-    const skinnedPipeline = this.#skinnedPipeline;
     const skinnedPaletteGroup = this.#skinnedPaletteBindGroup;
     if (draws.length > 0 && bindGroup !== null) {
-      let activeKind: "id" | "skinned" = "id";
-      pass.setPipeline(pipeline);
+      let activePipeline: GpuRenderPipeline | null = null;
       let paletteSlot = 0;
       for (let index = 0; index < draws.length; index += 1) {
         const draw = draws[index];
         const geometry = draw.geometry;
         const skinned = draw.palette !== null;
-        if (skinned && activeKind !== "skinned") {
-          if (skinnedPipeline === null || skinnedPaletteGroup === null) {
-            continue;
-          }
-          pass.setPipeline(skinnedPipeline);
-          activeKind = "skinned";
-        } else if (!skinned && activeKind !== "id") {
-          pass.setPipeline(pipeline);
-          activeKind = "id";
+        if (draw.pipeline !== activePipeline) {
+          pass.setPipeline(draw.pipeline);
+          activePipeline = draw.pipeline;
         }
         pass.setBindGroup(0, bindGroup, [index * UNIFORM_STRIDE_BYTES]);
-        if (skinned && skinnedPaletteGroup !== null) {
+        if (skinned) {
+          if (skinnedPaletteGroup === null) continue;
           pass.setBindGroup(1, skinnedPaletteGroup, [
             paletteSlot * SKINNED_ID_PALETTE_BYTES,
           ]);
