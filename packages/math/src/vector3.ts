@@ -58,11 +58,7 @@ export class Vector3 {
 
   /** Copies the components of `v` into this vector. The change hook is not copied. */
   copy(v: Vector3): this {
-    this.x = v.x;
-    this.y = v.y;
-    this.z = v.z;
-    this.onChanged?.();
-    return this;
+    return this.set(v.x, v.y, v.z);
   }
 
   /**
@@ -75,29 +71,17 @@ export class Vector3 {
 
   /** Adds `v` component-wise. */
   add(v: Vector3): this {
-    this.x += v.x;
-    this.y += v.y;
-    this.z += v.z;
-    this.onChanged?.();
-    return this;
+    return this.addVectors(this, v);
   }
 
   /** Subtracts `v` component-wise. */
   sub(v: Vector3): this {
-    this.x -= v.x;
-    this.y -= v.y;
-    this.z -= v.z;
-    this.onChanged?.();
-    return this;
+    return this.subVectors(this, v);
   }
 
   /** Multiplies every component by the scalar `s`. */
   scale(s: number): this {
-    this.x *= s;
-    this.y *= s;
-    this.z *= s;
-    this.onChanged?.();
-    return this;
+    return this.set(this.x * s, this.y * s, this.z * s);
   }
 
   /** Multiplies every component by a scalar. */
@@ -126,23 +110,11 @@ export class Vector3 {
   }
 
   /**
-   * Right-handed cross product, mutating this vector to `this × v` (this
-   * vector is the left operand). Reading the result requires the temporaries
-   * below because two components are overwritten before the third is read.
-   *
-   * Aliasing-safe: `v` may be `this`. **Both** operands are read into scalars
-   * first, not just the receiver — reading `v` live while writing `this` is
-   * the whole bug when the two are the same object, and `a.cross(a)` must be
-   * the zero vector.
+   * Right-handed cross product, writing `this × v` into the receiver.
+   * Both operands are read before the first write, so `a.cross(a)` produces zero.
    */
   cross(v: Vector3): this {
-    const { x, y, z } = this;
-    const { x: vx, y: vy, z: vz } = v;
-    this.x = y * vz - z * vy;
-    this.y = z * vx - x * vz;
-    this.z = x * vy - y * vx;
-    this.onChanged?.();
-    return this;
+    return this.crossVectors(this, v);
   }
 
   /** Squared length. Preferred over {@link Vector3.length} for comparisons. */
@@ -202,11 +174,7 @@ export class Vector3 {
    * outside `[0, 1]` extrapolate; no clamping is applied.
    */
   lerp(target: Vector3, t: number): this {
-    this.x += (target.x - this.x) * t;
-    this.y += (target.y - this.y) * t;
-    this.z += (target.z - this.z) * t;
-    this.onChanged?.();
-    return this;
+    return this.lerpVectors(this, target, t);
   }
 
   /**
@@ -236,47 +204,35 @@ export class Vector3 {
 
   /** Negates every component in place (reverses direction without allocating). */
   negate(): this {
-    this.x = -this.x;
-    this.y = -this.y;
-    this.z = -this.z;
-    this.onChanged?.();
-    return this;
+    return this.scale(-1);
   }
 
   /** Multiplies by `v` component-wise (Hadamard product), e.g. for non-uniform scale. Alias-safe: `a.multiply(a)` squares. */
   multiply(v: Vector3): this {
-    this.x *= v.x;
-    this.y *= v.y;
-    this.z *= v.z;
-    this.onChanged?.();
-    return this;
+    return this.multiplyVectors(this, v);
   }
 
   /** Replaces each component with the smaller of it and the matching component of `v` (AABB min accumulation). */
   min(v: Vector3): this {
-    this.x = Math.min(this.x, v.x);
-    this.y = Math.min(this.y, v.y);
-    this.z = Math.min(this.z, v.z);
-    this.onChanged?.();
-    return this;
+    return this.set(
+      Math.min(this.x, v.x),
+      Math.min(this.y, v.y),
+      Math.min(this.z, v.z),
+    );
   }
 
   /** Replaces each component with the larger of it and the matching component of `v` (AABB max accumulation). */
   max(v: Vector3): this {
-    this.x = Math.max(this.x, v.x);
-    this.y = Math.max(this.y, v.y);
-    this.z = Math.max(this.z, v.z);
-    this.onChanged?.();
-    return this;
+    return this.set(
+      Math.max(this.x, v.x),
+      Math.max(this.y, v.y),
+      Math.max(this.z, v.z),
+    );
   }
 
   /** Adds `v * s` in place (`this += v * s`) — the fused step integrators need, with no temporary vector. */
   addScaled(v: Vector3, s: number): this {
-    this.x += v.x * s;
-    this.y += v.y * s;
-    this.z += v.z * s;
-    this.onChanged?.();
-    return this;
+    return this.set(this.x + v.x * s, this.y + v.y * s, this.z + v.z * s);
   }
 
   /**
@@ -347,23 +303,17 @@ export class Vector3 {
 
   /** Sets the x component. */
   setX(value: number): this {
-    this.x = value;
-    this.onChanged?.();
-    return this;
+    return this.set(value, this.y, this.z);
   }
 
   /** Sets the y component. */
   setY(value: number): this {
-    this.y = value;
-    this.onChanged?.();
-    return this;
+    return this.set(this.x, value, this.z);
   }
 
   /** Sets the z component. */
   setZ(value: number): this {
-    this.z = value;
-    this.onChanged?.();
-    return this;
+    return this.set(this.x, this.y, value);
   }
 
   /** Applies the scalar sum to each component. */

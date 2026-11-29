@@ -61,12 +61,7 @@ export class Vector4 {
 
   /** Copies the components of `v` into this vector. The change hook is not copied. */
   copy(v: Vector4): this {
-    this.x = v.x;
-    this.y = v.y;
-    this.z = v.z;
-    this.w = v.w;
-    this.onChanged?.();
-    return this;
+    return this.set(v.x, v.y, v.z, v.w);
   }
 
   /**
@@ -79,32 +74,17 @@ export class Vector4 {
 
   /** Adds `v` component-wise. */
   add(v: Vector4): this {
-    this.x += v.x;
-    this.y += v.y;
-    this.z += v.z;
-    this.w += v.w;
-    this.onChanged?.();
-    return this;
+    return this.addVectors(this, v);
   }
 
   /** Subtracts `v` component-wise. */
   sub(v: Vector4): this {
-    this.x -= v.x;
-    this.y -= v.y;
-    this.z -= v.z;
-    this.w -= v.w;
-    this.onChanged?.();
-    return this;
+    return this.subVectors(this, v);
   }
 
   /** Multiplies every component by the scalar `s`. */
   scale(s: number): this {
-    this.x *= s;
-    this.y *= s;
-    this.z *= s;
-    this.w *= s;
-    this.onChanged?.();
-    return this;
+    return this.set(this.x * s, this.y * s, this.z * s, this.w * s);
   }
 
   /** Multiplies every component by a scalar. */
@@ -178,12 +158,7 @@ export class Vector4 {
    * outside `[0, 1]` extrapolate; no clamping is applied.
    */
   lerp(target: Vector4, t: number): this {
-    this.x += (target.x - this.x) * t;
-    this.y += (target.y - this.y) * t;
-    this.z += (target.z - this.z) * t;
-    this.w += (target.w - this.w) * t;
-    this.onChanged?.();
-    return this;
+    return this.lerpVectors(this, target, t);
   }
 
   /**
@@ -206,30 +181,22 @@ export class Vector4 {
 
   /** Sets the x component. */
   setX(value: number): this {
-    this.x = value;
-    this.onChanged?.();
-    return this;
+    return this.set(value, this.y, this.z, this.w);
   }
 
   /** Sets the y component. */
   setY(value: number): this {
-    this.y = value;
-    this.onChanged?.();
-    return this;
+    return this.set(this.x, value, this.z, this.w);
   }
 
   /** Sets the z component. */
   setZ(value: number): this {
-    this.z = value;
-    this.onChanged?.();
-    return this;
+    return this.set(this.x, this.y, value, this.w);
   }
 
   /** Sets the w component. */
   setW(value: number): this {
-    this.w = value;
-    this.onChanged?.();
-    return this;
+    return this.set(this.x, this.y, this.z, value);
   }
 
   /** Applies the scalar sum to each component. */
@@ -284,7 +251,7 @@ export class Vector4 {
 
   /** Reverses all four component signs. */
   negate(): this {
-    return this.set(-this.x, -this.y, -this.z, -this.w);
+    return this.scale(-1);
   }
 
   /** Keeps the component-wise minimum. */

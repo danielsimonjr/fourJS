@@ -57,10 +57,7 @@ export class Vector2 {
 
   /** Copies the components of `v` into this vector. The change hook is not copied. */
   copy(v: Vector2): this {
-    this.x = v.x;
-    this.y = v.y;
-    this.onChanged?.();
-    return this;
+    return this.set(v.x, v.y);
   }
 
   /**
@@ -73,26 +70,17 @@ export class Vector2 {
 
   /** Adds `v` component-wise. */
   add(v: Vector2): this {
-    this.x += v.x;
-    this.y += v.y;
-    this.onChanged?.();
-    return this;
+    return this.addVectors(this, v);
   }
 
   /** Subtracts `v` component-wise. */
   sub(v: Vector2): this {
-    this.x -= v.x;
-    this.y -= v.y;
-    this.onChanged?.();
-    return this;
+    return this.subVectors(this, v);
   }
 
   /** Multiplies both components by the scalar `s`. */
   scale(s: number): this {
-    this.x *= s;
-    this.y *= s;
-    this.onChanged?.();
-    return this;
+    return this.set(this.x * s, this.y * s);
   }
 
   /** Multiplies every component by a scalar. */
@@ -170,10 +158,7 @@ export class Vector2 {
    * outside `[0, 1]` extrapolate; no clamping is applied.
    */
   lerp(target: Vector2, t: number): this {
-    this.x += (target.x - this.x) * t;
-    this.y += (target.y - this.y) * t;
-    this.onChanged?.();
-    return this;
+    return this.lerpVectors(this, target, t);
   }
 
   /**
@@ -200,42 +185,27 @@ export class Vector2 {
 
   /** Negates every component in place (reverses direction without allocating). */
   negate(): this {
-    this.x = -this.x;
-    this.y = -this.y;
-    this.onChanged?.();
-    return this;
+    return this.scale(-1);
   }
 
   /** Multiplies by `v` component-wise (Hadamard product), e.g. for non-uniform scale. Alias-safe: `a.multiply(a)` squares. */
   multiply(v: Vector2): this {
-    this.x *= v.x;
-    this.y *= v.y;
-    this.onChanged?.();
-    return this;
+    return this.set(this.x * v.x, this.y * v.y);
   }
 
   /** Replaces each component with the smaller of it and the matching component of `v` (AABB min accumulation). */
   min(v: Vector2): this {
-    this.x = Math.min(this.x, v.x);
-    this.y = Math.min(this.y, v.y);
-    this.onChanged?.();
-    return this;
+    return this.set(Math.min(this.x, v.x), Math.min(this.y, v.y));
   }
 
   /** Replaces each component with the larger of it and the matching component of `v` (AABB max accumulation). */
   max(v: Vector2): this {
-    this.x = Math.max(this.x, v.x);
-    this.y = Math.max(this.y, v.y);
-    this.onChanged?.();
-    return this;
+    return this.set(Math.max(this.x, v.x), Math.max(this.y, v.y));
   }
 
   /** Adds `v * s` in place (`this += v * s`) — the fused step integrators need, with no temporary vector. */
   addScaled(v: Vector2, s: number): this {
-    this.x += v.x * s;
-    this.y += v.y * s;
-    this.onChanged?.();
-    return this;
+    return this.set(this.x + v.x * s, this.y + v.y * s);
   }
 
   /** 2D cross product (z of the 3D cross): `this.x * v.y - this.y * v.x`. Positive when `v` is counter-clockwise of this. Does not mutate. */
@@ -250,16 +220,12 @@ export class Vector2 {
 
   /** Sets the x component. */
   setX(value: number): this {
-    this.x = value;
-    this.onChanged?.();
-    return this;
+    return this.set(value, this.y);
   }
 
   /** Sets the y component. */
   setY(value: number): this {
-    this.y = value;
-    this.onChanged?.();
-    return this;
+    return this.set(this.x, value);
   }
 
   /** Applies the scalar sum to each component. */
