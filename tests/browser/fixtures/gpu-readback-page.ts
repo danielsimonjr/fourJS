@@ -24,6 +24,7 @@ declare global {
     fourAlphaCutoffProbe?: typeof probeAlphaCutoff;
     fourXrFramebufferProbe?: typeof probeXrFramebuffer;
     fourPointListProbe?: typeof probePointLists;
+    fourUnlitBlendProbe?: typeof probeUnlitBlend;
     fourReadbackProbe?: (
       backend: "webgl" | "webgpu",
     ) => Promise<{ snapshot: number[]; sampled: number[] }>;
@@ -86,4 +87,51 @@ window.fourReadbackProbe = async (backend) => {
   renderer.dispose();
   return { snapshot, sampled };
 };
+/** Reads successive opaque and explicitly blended draws of the same half-alpha mesh. */
+async function probeUnlitBlend(backend: "webgl" | "webgpu") {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 4;
+  const renderer =
+    backend === "webgpu" ? new WebgpuRenderer() : new WebglRenderer();
+  await renderer.initialize({ canvas });
+  const target = new RenderTarget({ width: 4, height: 4 });
+  const geometry = planeGeometry({ width: 2, height: 2 });
+  const material = new UnlitMaterial({ color: [1, 0, 0, 0.5] });
+  try {
+    const camera = new OrthographicCamera({
+      left: -1,
+      right: 1,
+      bottom: -1,
+      top: 1,
+      near: 0.1,
+      far: 10,
+    });
+    camera.transform.position.z = 2;
+    camera.updateProjectionMatrix();
+    const scene = new Scene();
+    scene.add(camera, new Renderable(geometry, material));
+    resolveWorldTransforms(scene);
+    const view = {
+      ...createFullscreenViewport(camera),
+      clearColor: [0, 0, 1, 1] as [number, number, number, number],
+    };
+    const draw = async () => {
+      renderer.render(scene, [view], undefined, target);
+      return Array.from(
+        new Uint8Array(await renderer.readPixels(target)).slice(0, 4),
+      );
+    };
+    const opaque = await draw();
+    material.transparent = true;
+    const blended = await draw();
+    material.transparent = false;
+    return { opaque, blended, restored: await draw() };
+  } finally {
+    material.dispose();
+    geometry.dispose();
+    target.dispose();
+    renderer.dispose();
+  }
+}
+window.fourUnlitBlendProbe = probeUnlitBlend;
 document.body.dataset["readbackReady"] = "1";

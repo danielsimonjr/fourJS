@@ -603,8 +603,7 @@ function resetGlState(state: GlState): void {
  * `blend` is the material's `transparent` flag — except on the two pipelines
  * that blend by construction (sprites and §36 particles), where the caller
  * passes `true` because they did so before the flag existed and a scene that
- * never heard of it must not lose its compositing, and on unlit draws whose
- * authored `color[3]` is not 1 (WP-4.7).
+ * never heard of it must not lose its compositing.
  *
  * The blend *function* is only re-issued while blending is on: a mode change on
  * an opaque material would be a call with no observable effect, and `render`
@@ -914,13 +913,6 @@ function emissiveMapOf(material: {
   emissiveMap?: CacheableTexture | null;
 }): CacheableTexture | null {
   return material.emissiveMap ?? null;
-}
-
-function unlitColorBlends(material: object): boolean {
-  const color = (
-    material as { color?: readonly [number, number, number, number] }
-  ).color;
-  return color !== undefined && color[3] !== 1;
 }
 
 /**
@@ -1383,7 +1375,7 @@ function effectiveMorphCount(count: number): number {
  * driven by {@link WebglRenderer.renderEffect} and never by a render item):
  *
  * - **unlit** — flat colour, the §120 MVP pipeline, depth-tested, and opaque
- *   unless its material declares `transparent` or its colour alpha is not 1;
+ *   unless its material declares `transparent`;
  * - **lit** — Lambert diffuse under §68's directional light plus the scene
  *   ambient term, depth-tested and opaque-by-default like unlit. The
  *   frame's lights are collected once per `render` call (`collectSceneLights`,
@@ -2517,7 +2509,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
                   gl,
                   state,
                   batch.material,
-                  batch.kind === "sprite" || unlitColorBlends(batch.material),
+                  batch.kind === "sprite",
                   // §67 (R-23): the run's shared clip — the batcher broke the
                   // run wherever the record changed, so one apply covers every
                   // merged draw. `?? null` for a hand-built batch predating
@@ -2640,7 +2632,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
                 gl,
                 state,
                 item.material,
-                unlitColorBlends(item.material),
+                false,
                 item.clip ?? null,
               );
               skinnedProgram.setModel(item.worldMatrix);
@@ -3058,7 +3050,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
                 gl,
                 state,
                 item.material,
-                unlitColorBlends(item.material),
+                false,
                 item.clip ?? null,
               );
               if (multi) {
@@ -3505,7 +3497,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               gl,
               state,
               item.material,
-              unlitColorBlends(item.material),
+              false,
               item.clip ?? null,
             );
             program.setModel(item.worldMatrix);

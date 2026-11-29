@@ -57,6 +57,7 @@
  *   through {@link GltfLoaderOptions.basisTranscoder} into a compressed
  *   {@link GltfCompressedTexture} (`format` + `levels`), falling back to
  *   `textures[i].source` or an `ignoredTextures` record when absent.
+ * - **Cameras**: orthographic and finite or infinite perspective projections.
  * - **Lights**: node attachments for the directional, point and spot lights in
  *   `KHR_lights_punctual`. Each instance inherits its glTF node transform.
  * - **User metadata**: `extras` on the document, nodes, meshes, and materials,
@@ -68,13 +69,13 @@
  * `KHR_materials_ior`, `KHR_materials_emissive_strength`, and `KHR_lights_punctual`,
  * sparse accessors, more than four morph targets (`primitive.targets.length`
  * or `meshes.weights`/`nodes.weights` outside 1..4, a target `TANGENT`
- * stream), strip/fan primitive modes, `TEXCOORD_1`-indexed texture slots,
+ * stream), `TEXCOORD_1`-indexed texture slots,
  * accessors without a buffer view (except Draco-backed ones), and non-base64
  * `data:` URIs.
  *
  * **Ignored with a record** (content whose absence cannot corrupt the
  * picture; each is pushed into {@link GltfAsset.ignored} and §85-warned
- * once): cameras, `extensionsUsed`-only extensions, unrecognized vertex
+ * once): `extensionsUsed`-only extensions, unrecognized vertex
  * attributes (`TANGENT`, `TEXCOOORD_1`, second sets), mip-selecting
  * `minFilter` values, and a `wrapT` differing from `wrapS` (the texture tier
  * carries one wrap mode).
@@ -210,7 +211,7 @@ const TYPE_COMPONENTS: Readonly<Record<string, number>> = {
 
 /**
  * How a primitive's vertices assemble — the three list modes the geometry layer
- * draws (§53). The strip, loop, and fan modes are refused by name.
+ * draws (§53). Strips, loops and fans are assembled as indexed native line or triangle lists.
  */
 export type GltfPrimitiveMode = "triangles" | "lines" | "points";
 
@@ -324,6 +325,24 @@ export interface GltfMaterialRecord {
   readonly extras?: JsonValue;
 }
 
+/** A validated camera definition. Magnifications are half extents and angles are radians. */
+export type GltfCameraRecord =
+  | {
+      readonly type: "perspective";
+      readonly name: string;
+      readonly yfov: number;
+      readonly aspectRatio?: number;
+      readonly znear: number;
+      readonly zfar?: number;
+    }
+  | {
+      readonly type: "orthographic";
+      readonly name: string;
+      readonly xmag: number;
+      readonly ymag: number;
+      readonly znear: number;
+      readonly zfar: number;
+    };
 /** A KHR_lights_punctual definition. Each node reference creates a separate light. */
 export interface GltfLightRecord {
   readonly type: "directional" | "point" | "spot";
@@ -356,6 +375,8 @@ export interface GltfNodeRecord {
   readonly matrix: Float32Array | null;
   /** Index into {@link GltfAsset.meshes}, or `null`. */
   readonly mesh: number | null;
+  /** Index into {@link GltfAsset.cameras} when the node instantiates a camera. */
+  readonly camera?: number;
   /** Index of the punctual light attached to this node, when present. */
   readonly light?: number;
   /** Index into {@link GltfAsset.skins}, or `null`. */
@@ -542,6 +563,9 @@ export class GltfAsset implements Disposable {
    */
   readonly textures: readonly (GltfTexture | null)[];
 
+  /** The camera definitions, in file order. */
+  readonly cameras: readonly GltfCameraRecord[];
+
   /** The nodes, in file order — the index is the animation-binding ABI. */
   readonly nodes: readonly GltfNodeRecord[];
 
@@ -576,6 +600,7 @@ export class GltfAsset implements Disposable {
     meshes: readonly GltfMeshRecord[];
     materials: readonly GltfMaterialRecord[];
     textures: readonly (GltfTexture | null)[];
+    cameras?: readonly GltfCameraRecord[];
     nodes: readonly GltfNodeRecord[];
     scenes: readonly GltfSceneRecord[];
     defaultScene: number | null;
@@ -589,6 +614,7 @@ export class GltfAsset implements Disposable {
     this.meshes = fields.meshes;
     this.materials = fields.materials;
     this.textures = fields.textures;
+    this.cameras = fields.cameras ?? [];
     this.nodes = fields.nodes;
     this.scenes = fields.scenes;
     this.defaultScene = fields.defaultScene;
@@ -827,6 +853,62 @@ function optionalNumber(
     });
   }
   return value;
+}
+
+/** Reads one glTF camera, enforcing required parameters and their projection-specific ranges. */
+function parseCamera(
+  value: unknown,
+  url: string,
+  index: number,
+): GltfCameraRecord {
+  const where = `cameras[${index}]`;
+  const record = asObject(value, url, where);
+  const name = nameOf(record, url, where);
+  const type = record["type"];
+  if (type !== "orthographic" && type !== "perspective")
+    refuse(url, `${where}.type`, "expected perspective or orthographic.");
+  const location = `${where}.${type}`;
+  const params = asObject(record[type], url, location);
+  const read = (key: string): number => {
+    if (params[key] === undefined)
+      refuse(url, `${location}.${key}`, "missing camera parameter.");
+    return optionalNumber(params, key, 0, url, location);
+  };
+  const znear = read("znear");
+  const zfar =
+    type === "perspective" && params["zfar"] === undefined
+      ? undefined
+      : read("zfar");
+  if (znear < 0 || (type === "perspective" && znear === 0))
+    refuse(
+      url,
+      `${location}.znear`,
+      "near distance is outside the projection range.",
+    );
+  if (zfar !== undefined && zfar <= znear)
+    refuse(url, `${location}.zfar`, "far distance must exceed near distance.");
+  if (type === "orthographic") {
+    const xmag = read("xmag"),
+      ymag = read("ymag");
+    if (xmag === 0 || ymag === 0)
+      refuse(url, location, "orthographic magnifications must be nonzero.");
+    return { type, name, xmag, ymag, znear, zfar: zfar! };
+  }
+  const yfov = read("yfov");
+  if (yfov <= 0)
+    refuse(url, `${location}.yfov`, "vertical field of view must be positive.");
+  const aspectRatio =
+    params["aspectRatio"] === undefined ? undefined : read("aspectRatio");
+  if (aspectRatio !== undefined && aspectRatio <= 0)
+    refuse(url, `${location}.aspectRatio`, "aspect ratio must be positive.");
+  return {
+    type,
+    name,
+    yfov,
+    znear,
+    ...(zfar === undefined ? {} : { zfar }),
+    ...(aspectRatio === undefined ? {} : { aspectRatio }),
+  };
 }
 
 /** Reads an optional fixed-length finite-number tuple, defaulting. */
@@ -1092,6 +1174,8 @@ type NormalizedPolicy = "none" | "unsigned" | "all";
  * options, so helper signatures stay legible.
  */
 interface ParseContext {
+  /** Remaining bytes for indices generated from strip, loop and fan primitives. */
+  remainingAssemblyBytes: number;
   readonly url: string;
   readonly views: readonly ViewRecord[];
   readonly accessors: readonly AccessorRecord[];
@@ -1757,6 +1841,7 @@ async function parseGltf(
   }
 
   const context: ParseContext = {
+    remainingAssemblyBytes: options.maximumBytes,
     url,
     views: [],
     accessors: [],
@@ -1778,9 +1863,9 @@ async function parseGltf(
         `extensionsUsed (${ignoredExtensions.map(String).join(", ")})`,
       );
   }
-  if (collection(document, "cameras", url).length > 0) {
-    ignore(context, "cameras");
-  }
+  const cameras = collection(document, "cameras", url).map((value, i) =>
+    parseCamera(value, url, i),
+  );
 
   // --- buffers → views → accessors (structure first, reads later) ------
   const bufferRecords = collection(document, "buffers", url);
@@ -2519,7 +2604,6 @@ async function parseGltf(
   // --- nodes ------------------------------------------------------------
   const nodeRecords = collection(document, "nodes", url);
   const lights = punctualLights(document, url);
-  const cameraCount = collection(document, "cameras", url).length;
   const nodes: GltfNodeRecord[] = [];
   for (let i = 0; i < nodeRecords.length; i += 1) {
     const where = `nodes[${String(i)}]`;
@@ -2586,10 +2670,7 @@ async function parseGltf(
         "a node with a skin must also carry a mesh.",
       );
     }
-    if (record["camera"] !== undefined) {
-      requiredIndex(record["camera"], cameraCount, url, `${where}.camera`);
-      ignore(context, `${where}.camera`);
-    }
+    const camera = optionalIndex(record, "camera", cameras.length, url, where);
     const translation = optionalTuple(
       record,
       "translation",
@@ -2625,6 +2706,7 @@ async function parseGltf(
       rotation: [rotation[0], rotation[1], rotation[2], rotation[3]],
       scale: [scale[0], scale[1], scale[2]],
       matrix,
+      ...(camera === null ? {} : { camera }),
       mesh,
       skin,
       ...(nodeMorphWeights === undefined
@@ -2979,6 +3061,7 @@ async function parseGltf(
   const documentExtras = extrasOf(document);
   return new GltfAsset({
     url,
+    cameras,
     lights,
     meshes,
     materials,
@@ -3032,6 +3115,13 @@ function decodeDraco(
     return undefined;
   }
   const at = `${where}.extensions.${DRACO_EXTENSION}`;
+  if ([2, 3, 5, 6].includes(record["mode"] as number)) {
+    refuse(
+      url,
+      at,
+      "The native Draco decoder produces primitive lists and cannot reconstruct a compressed strip, loop or fan.",
+    );
+  }
   const body = asObject(extension, url, at);
   const view = requiredIndex(
     body["bufferView"],
@@ -3112,6 +3202,48 @@ function decodeDraco(
   return streams;
 }
 
+/** Converts a primitive's draw order without duplicating any vertex or morph attributes. */
+function assembleIndices(
+  context: ParseContext,
+  mode: 2 | 3 | 5 | 6,
+  source: Uint16Array | Uint32Array | undefined,
+  vertexCount: number,
+  where: string,
+): Uint16Array | Uint32Array {
+  const count = source?.length ?? vertexCount;
+  const lines = mode === 2 || mode === 3;
+  if (count < (lines ? 2 : 3))
+    refuse(context.url, where, "Too few entries for the primitive mode.");
+  const outputCount = lines
+    ? 2 * (mode === 2 ? count : count - 1)
+    : 3 * (count - 2);
+  const Index = vertexCount <= 65536 ? Uint16Array : Uint32Array;
+  const bytes = outputCount * Index.BYTES_PER_ELEMENT;
+  if (bytes > context.remainingAssemblyBytes)
+    refuse(
+      context.url,
+      where,
+      "Expanded primitive indices exceed the document assembly byte budget.",
+    );
+  context.remainingAssemblyBytes -= bytes;
+  const output = new Index(outputCount);
+  const at = (index: number): number => (source ? source[index] : index);
+  if (lines) {
+    for (let i = 0; i < outputCount / 2; i++) {
+      output[2 * i] = at(i);
+      output[2 * i + 1] = at((i + 1) % count);
+    }
+  } else {
+    for (let i = 0; i < count - 2; i++) {
+      const odd = mode === 5 && (i & 1) !== 0;
+      output[3 * i] = at(mode === 6 ? 0 : odd ? i + 1 : i);
+      output[3 * i + 1] = at(odd ? i : i + 1);
+      output[3 * i + 2] = at(i + 2);
+    }
+  }
+  return output;
+}
+
 /** Parses one mesh primitive into the geometry layer's layout (§53, §96). */
 function parsePrimitive(
   context: ParseContext,
@@ -3122,18 +3254,18 @@ function parsePrimitive(
   const { url } = context;
   const modeValue = record["mode"] ?? 4;
   let mode: GltfPrimitiveMode;
-  if (modeValue === 4) {
+  if (modeValue === 4 || modeValue === 5 || modeValue === 6) {
     mode = "triangles";
   } else if (modeValue === 0) {
     mode = "points";
-  } else if (modeValue === 1) {
+  } else if (modeValue === 1 || modeValue === 2 || modeValue === 3) {
     mode = "lines";
   } else {
     const label = typeof modeValue === "number" ? String(modeValue) : "?";
     refuse(
       url,
       `${where}.mode`,
-      `primitive mode ${label} is refused by name — the geometry layer draws points (0), lines (1), and triangles (4).`,
+      `primitive mode ${label} is refused by name — expected a glTF mode from 0 through 6.`,
       { found: modeValue },
     );
   }
@@ -3310,6 +3442,9 @@ function parsePrimitive(
       "a Draco primitive with indices needs primitive.indices.",
     );
   }
+
+  if (modeValue === 2 || modeValue === 3 || modeValue === 5 || modeValue === 6)
+    indices = assembleIndices(context, modeValue, indices, vertexCount, where);
 
   const primitiveSize = mode === "points" ? 1 : mode === "triangles" ? 3 : 2;
   const drawCount = indices === undefined ? vertexCount : indices.length;

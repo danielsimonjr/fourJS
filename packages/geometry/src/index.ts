@@ -17,6 +17,7 @@ export {
   exportGeometryGlb,
   exportMeshHierarchyGlb,
   type GlbMeshNode,
+  type GlbSurface,
 } from "./glb-export.js";
 // --- R-21: §53 geometry base + bounding volume (end) ---
 export type {
@@ -123,4 +124,16 @@ export {
   triangulatePolygon,
 } from "./tessellation.js";
 
+export {
+  MeshSurfaceSampler,
+  type SurfaceSampleAttributes,
+} from "./surface-sampler.js";
 export { CpuSkinning } from "./cpu-skinning.js";
+export {
+  axesGeometry,
+  gridGeometry,
+  polarGridGeometry,
+  type GridGuideOptions,
+  type PolarGridGuideOptions,
+} from "./guides.js";
+export { exportObj, type ObjMesh } from "./obj-export.js";

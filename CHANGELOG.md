@@ -18,10 +18,18 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 - Added one-pixel point lists to native WebGL 2 and WebGPU meshes, batching, and ID picking. The glTF loader preserves POINTS primitives and their index order.
 
+### 2026-11-29 — coordinate guides
+
+- Added colored axes, Cartesian grids and polar grids as native line geometry.
+
 ### 2026-11-29 — vector operations and spatial queries
 
 - Added vector component access, interpolation, clamping, rounding, spherical and cylindrical conversions, matrix transforms, and array and buffer attribute transfers.
 - Added Box2 bounds and Line3 segment queries to the public math package.
+
+### 2026-11-29 — unlit mesh alpha blending
+
+- WebGL 2 and WebGPU honor `Material.transparent` on unlit meshes. An opaque mesh can write half-alpha colour directly to a render target. Set `transparent: true` for ordinary alpha compositing.
 
 ### 2026-11-29 — vector arithmetic
 
@@ -50,6 +58,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 ### 2026-11-29 — glTF cubic spline animation
 
 - Load CUBICSPLINE translation, scale, rotation and morph-weight channels as native Hermite tracks. Rotations preserve the authored signs and normalize after sampling. Morph animation accepts normalized integer weights.
+
+### 2026-11-29 — glTF cameras
+
+- The glTF loader imports perspective and orthographic cameras. Instances expose each camera with its node transform, projection and clipping planes. Perspective cameras with an omitted far plane support infinite viewing distance.
 
 ### 2026-11-28 — code-docs gate: every exported symbol has a doc comment
 
