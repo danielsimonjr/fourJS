@@ -24,3 +24,8 @@ Implements §9–§13, §38–§39, and the §111 advanced-motion tier (§99, Pa
 Unit tests are colocated in `tests/` per §92.
 
 Workspace name `@fourjs/motion`; publishes as `@danielsimonjr/fourjs-motion`.
+
+`computePathFrames(path, segments, closed)` returns unit tangents, normals and
+binormals at equal distances along a native path. Use these bases to orient
+objects along a rail or sweep a cross-section. Pass `true` for a smooth closed
+loop to distribute twist across the seam.

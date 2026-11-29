@@ -7,6 +7,7 @@ import * as three from "three";
 import { describe, expect, it } from "vitest";
 import {
   ArcLengthPath,
+  computePathFrames,
   CatmullRomTrajectory,
   CubicBezierTrajectory,
   LinearTrajectory,
@@ -191,5 +192,48 @@ describe("distance table boundaries", () => {
           duration: 1,
         }),
     ).toThrow(/three points/);
+  });
+});
+
+describe("transported curve frames", () => {
+  it("matches r187 transport on open and closed spatial curves", () => {
+    for (const closed of [false, true]) {
+      const curve = new three.CatmullRomCurve3(refPoints, closed);
+      const frames = computePathFrames(
+        {
+          getTangentAt(t, out = new Vector3()) {
+            const v = curve.getTangentAt(t);
+            return out.set(v.x, v.y, v.z);
+          },
+        },
+        40,
+        closed,
+      );
+      const ref = curve.computeFrenetFrames(40, closed);
+      for (let i = 0; i <= 40; i++)
+        for (const key of ["tangents", "normals", "binormals"] as const)
+          expectPoint(frames[key][i], ref[key][i], 8);
+    }
+  });
+  it("supports native distance paths and axis-aligned tangents", () => {
+    for (const to of [
+      new Vector3(1, 1, 1),
+      new Vector3(1, 0, 1),
+      new Vector3(0, 1, 1),
+    ]) {
+      const section = new LinearTrajectory({
+        from: new Vector3(),
+        to,
+        duration: 2,
+      });
+      const frames = computePathFrames(new ArcLengthPath([section]), 3);
+      expect(frames.normals[0].dot(frames.tangents[0])).toBeCloseTo(0);
+      expect(frames.binormals[0].length()).toBeCloseTo(1);
+    }
+    const still = new ArcLengthPath([
+      new LinearTrajectory({ from: points[0], to: points[0], duration: 1 }),
+    ]);
+    expect(() => computePathFrames(still, 1)).toThrow(RangeError);
+    expect(() => computePathFrames(still, 0)).toThrow(RangeError);
   });
 });
