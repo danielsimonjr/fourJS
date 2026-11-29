@@ -116,4 +116,9 @@ When the sampled slots of a glTF material share one coordinate set, the loader s
 
 `createTgaTextureLoader()` loads direct-color, grayscale and palette-indexed TGA textures, including RLE packets. It converts the file's horizontal and vertical origins to the native texture orientation and accepts the texture loader's decoded-size and expansion limits.
 
+Use `createMddLoader()` to load LightWave MDD vertex animation. Call
+`cache.sample(timeInSeconds, positions)` with a reusable XYZ buffer matching the
+original mesh's vertex order, then assign the result to `geometry.positions`.
+Sampling interpolates between the file's timestamps and holds the endpoints.
+
 An omitted glTF accessor buffer view initializes a native stream to zero. These streams share the aggregate decoded byte budget with sparse accessors. Optional Draco primitives still require usable uncompressed data when no decoder is supplied.

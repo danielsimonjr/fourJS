@@ -20,5 +20,9 @@
   "dependencies": {
     "@fourjs/core": "workspace:*",
     "@fourjs/math": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/three": "0.187.0",
+    "three": "0.187.0"
   }
 }

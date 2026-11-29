@@ -209,3 +209,8 @@ export {
   type LinearCubeSource,
   type LinearPanorama,
 } from "./equirectangular.js";
+export {
+  createMddLoader,
+  type MddAsset,
+  type MddLoaderOptions,
+} from "./mdd.js";
