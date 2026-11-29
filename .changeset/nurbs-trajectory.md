@@ -2,4 +2,4 @@
 "@fourjs/motion": minor
 ---
 
-Sample NURBS trajectories and their analytic velocity and acceleration.
+Sample NURBS trajectories and their analytic derivatives, plus rational surfaces and volumes.

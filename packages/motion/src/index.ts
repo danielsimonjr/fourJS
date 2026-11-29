@@ -219,4 +219,9 @@ export type { WaypointGraphOptions } from "./waypoint-graph-planner.js";
 export { followWaypoints } from "./steering.js";
 export type { WaypointCursor, FollowWaypointsOptions } from "./steering.js";
 export { PATH_PLANNERS } from "./capabilities.js";
-export { NurbsTrajectory, type NurbsTrajectoryOptions } from "./nurbs.js";
+export {
+  NurbsTrajectory,
+  NurbsLattice,
+  type NurbsAxis,
+  type NurbsTrajectoryOptions,
+} from "./nurbs.js";

@@ -5,6 +5,8 @@ import {
 } from "@fourjs/math";
 import * as three from "three";
 import { NURBSCurve } from "three/addons/curves/NURBSCurve.js";
+import { NURBSSurface } from "three/addons/curves/NURBSSurface.js";
+import { NURBSVolume } from "three/addons/curves/NURBSVolume.js";
 import { describe, expect, it } from "vitest";
 import {
   ArcLengthPath,
@@ -12,6 +14,7 @@ import {
   CubicBezierTrajectory,
   LinearTrajectory,
   NurbsTrajectory,
+  NurbsLattice,
 } from "../src/index.js";
 
 const points = [
@@ -285,5 +288,53 @@ describe("rational B-spline trajectories", () => {
       points: options.points.map((p) => ({ ...p, w: 0 })),
     });
     expect(() => pole.samplePosition(0)).toThrow(RangeError);
+  });
+});
+
+describe("rational tensor-product lattices", () => {
+  const u = { degree: 2, knots: [0, 0, 0, 0.25, 1, 1, 1] },
+    v = { degree: 1, knots: [0, 0, 0.6, 1, 1] },
+    w = { degree: 1, knots: [0, 0, 1, 1] };
+  const grid = Array.from({ length: 4 }, (_, i) =>
+    Array.from({ length: 3 }, (_, j) =>
+      Array.from(
+        { length: 2 },
+        (_, k) =>
+          new three.Vector4(
+            i * j + k,
+            i + k * k,
+            j - i * k,
+            1 + (i + j + k) / 4,
+          ),
+      ),
+    ),
+  );
+  it("matches upstream nonuniform surfaces and volumes at faces and interior points", () => {
+    const sheet = grid.map((row) => row.map((column) => column[0]));
+    const surface = new NurbsLattice([u, v], sheet.flat()),
+      volume = new NurbsLattice([u, v, w], grid.flat(2));
+    const refSheet = new NURBSSurface(2, 1, u.knots, v.knots, sheet),
+      refVolume = new NURBSVolume(2, 1, 1, u.knots, v.knots, w.knots, grid);
+    const expected = new three.Vector3(),
+      out = new Vector3();
+    for (const a of [0, 0.1, 0.25, 0.85, 1])
+      for (const b of [0, 0.3, 0.6, 1]) {
+        refSheet.getPoint(a, b, expected);
+        expect(surface.getPoint([a, b], out)).toBe(out);
+        expectPoint(out, expected);
+        for (const c of [0, 0.55, 1]) {
+          refVolume.getPoint(a, b, c, expected);
+          expectPoint(volume.getPoint([a, b, c]), expected);
+        }
+      }
+  });
+  it("validates lattice dimensions, cardinality and rational poles", () => {
+    const plane = new NurbsLattice(
+      [w, w],
+      Array(4).fill({ x: 1, y: 2, z: 3, w: 0 }),
+    );
+    expect(() => plane.getPoint([0, 1, 0])).toThrow(RangeError);
+    expect(() => plane.getPoint([0, 1])).toThrow(RangeError);
+    expect(() => new NurbsLattice([w, w], [])).toThrow(RangeError);
   });
 });
