@@ -178,3 +178,5 @@ Add an `ArrowGuide` to a scene or parent node to mark a direction in its local c
 ## Inspecting joint poses
 
 Add a `SkeletonGuide` for a native skeleton to the scene, then call `guide.updatePose()` after sampling animation. Lines connect each joint to its nearest ancestor in the same rig, including across intermediate transform nodes. The guide can have its own transformed parent. Call `guide.dispose()` when removing it permanently.
+
+Call `instantiateTds(asset, resolveTexture)` to build a scene from a decoded 3D Studio file. The root applies the file's unit scale. The optional resolver supplies externally owned diffuse and specular textures. The instance owns its meshes, geometries and materials.
