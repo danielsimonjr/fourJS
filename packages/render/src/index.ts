@@ -52,6 +52,10 @@ export {
   setMaterialClippingPlanes,
   type MaterialClipping,
 } from "./world-clipping.js";
+export {
+  createAmbientOcclusionPass,
+  type AmbientOcclusionOptions,
+} from "./ambient-occlusion.js";
 export { ColorLutEffect, type ColorLutSource } from "./color-lut.js";
 export {
   createDepthOfFieldPass,

@@ -1058,6 +1058,19 @@ it("keeps sheen factor edits atomic, validates roughness and tracks both maps", 
   expect(material.version).toBe(4);
 });
 
+it("tracks and validates nonnegative chromatic dispersion", () => {
+  const material = new StandardMaterial();
+  expect(material.dispersion).toBe(0);
+  const version = material.version;
+  material.dispersion = 1.75;
+  expect(material.version).toBeGreaterThan(version);
+  for (const value of [-1, Infinity, NaN])
+    expect(() => {
+      material.dispersion = value;
+    }).toThrow(/Dispersion/);
+  expect(material.dispersion).toBe(1.75);
+});
+
 it("validates optical volume tint and attenuation distance atomically", () => {
   const m = new StandardMaterial();
   expect(m.attenuationColor).toEqual([1, 1, 1]);
@@ -1111,4 +1124,26 @@ it("validates film parameters and tracks independently mapped film strength and 
     expect(material.version).toBeGreaterThan(before);
   }
   material.dispose();
+});
+
+it("validates and dirties directional specular factors and the linear map", () => {
+  const m = new StandardMaterial();
+  expect([m.anisotropy, m.anisotropyRotation, m.anisotropyMap]).toEqual([
+    0,
+    0,
+    null,
+  ]);
+  const v = m.version;
+  m.anisotropy = 0.75;
+  m.anisotropyRotation = -2 * Math.PI;
+  m.anisotropyMap = fakeTexture();
+  expect(m.version).toBeGreaterThan(v);
+  expect(m.anisotropyMap).not.toBeNull();
+  expect(() => {
+    m.anisotropyRotation = NaN;
+  }).toThrow();
+  expect(() => {
+    m.anisotropy = 1.1;
+  }).toThrow();
+  m.dispose();
 });

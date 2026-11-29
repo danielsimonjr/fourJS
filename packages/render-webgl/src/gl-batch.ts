@@ -389,6 +389,7 @@ export interface RenderBatching {
     gl: InstanceGlContext,
     record: InstancedGeometryRecord,
     run: InstancedRun,
+    vertexArray?: GlVertexArray,
   ): void;
 
   /**
@@ -537,6 +538,7 @@ export class GlBatching implements RenderBatching {
     gl: InstanceGlContext,
     record: InstancedGeometryRecord,
     run: InstancedRun,
+    vertexArray = record.vertexArray,
   ): void {
     if (this.#instanceGlFor !== gl) {
       this.#resetInstanced(gl);
@@ -546,7 +548,7 @@ export class GlBatching implements RenderBatching {
       if (this.#instanceBuffer === null) return;
     }
     const floats = run.items * INSTANCE_FLOATS;
-    gl.bindVertexArray(record.vertexArray);
+    gl.bindVertexArray(vertexArray);
     gl.bindBuffer(GL.ARRAY_BUFFER, this.#instanceBuffer);
     const version = run.contentVersion;
     if (

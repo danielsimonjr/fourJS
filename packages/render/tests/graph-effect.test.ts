@@ -23,6 +23,7 @@ import {
   RenderGraph,
   createBloomPasses,
   createDepthOfFieldPass,
+  createAmbientOcclusionPass,
   ColorLutEffect,
   RenderTarget,
   Renderable,
@@ -370,4 +371,35 @@ it("updates lens projection and texel size for resized sampleable targets", () =
       effect: { ...graph, textures: { sourceDepth: source.colorTexture } },
     }),
   ).toThrow(/sourceDepth/);
+});
+
+it("validates occlusion inputs and follows camera projection and target resize", () => {
+  const source = new RenderTarget({
+      width: 32,
+      height: 16,
+      depthTexture: true,
+    }),
+    camera = new PerspectiveCamera();
+  const options = { source, camera };
+  const pass = createAmbientOcclusionPass(options);
+  validateEffectRenderPass(pass);
+  const uniforms = (pass.effect as GraphEffect).uniforms!;
+  source.resize(64, 32);
+  camera.aspect = 2;
+  camera.updateProjectionMatrix();
+  expect(uniforms.halfPixel).toEqual([0.5 / 64, 0.5 / 32]);
+  expect(uniforms.inverseProjection).toEqual(
+    Array.from(camera.inverseProjectionMatrix.elements),
+  );
+  expect(uniforms.scale).toEqual([
+    camera.projectionMatrix.elements[0] / 2,
+    camera.projectionMatrix.elements[5] / 2,
+  ]);
+  for (const bad of [
+    { source: target() },
+    { target: source },
+    { radius: NaN },
+    { intensity: -1 },
+  ])
+    expect(() => createAmbientOcclusionPass({ ...options, ...bad })).toThrow();
 });

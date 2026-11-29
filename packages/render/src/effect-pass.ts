@@ -61,7 +61,7 @@
  * | Anti-aliasing | Single-pass FXAA on WebGL 2 and WebGPU. SMAA and multisampled target resolve remain open. |
  * | Depth of field | Camera-space focus blur uses scene color and a sampled depth attachment. |
  * | Motion blur | No velocity-buffer blur pass. |
- * | Screen-space ambient occlusion | No built-in SSAO pass. |
+ * | Screen-space ambient occlusion | createAmbientOcclusionPass samples paired depth horizons. |
  * | Outlines and selection highlighting | Picking and stencil masking are available. A screen-space outline pass remains open. |
  * | Distortion | Custom graph effects can sample named textures. No built-in displacement pass. |
  * | Custom full-screen passes | {@link GraphEffect} runs a screen-domain shader graph. |

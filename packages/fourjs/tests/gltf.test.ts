@@ -545,6 +545,11 @@ describe("instantiateGltf: materials and textures", () => {
               transmissionFactor: 0.8,
               transmissionTexture: { index: 0 },
             },
+            KHR_materials_anisotropy: {
+              anisotropyStrength: 0.6,
+              anisotropyRotation: 0.4,
+              anisotropyTexture: { index: 0 },
+            },
             KHR_materials_iridescence: {
               iridescenceFactor: 0.7,
               iridescenceTexture: { index: 0 },
@@ -574,6 +579,8 @@ describe("instantiateGltf: materials and textures", () => {
     });
     const instance = instantiateGltf(asset);
     const m = instance.materials[0];
+    expect(m.anisotropyRotation).toBe(-0.4);
+    expect(m.anisotropyMap).toBe(m.normalMap);
     expect(m.iridescence).toBe(0.7);
     expect(m.iridescenceThicknessRange).toEqual([100, 400]);
     expect(m.thickness).toBe(0.32);

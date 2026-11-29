@@ -148,6 +148,7 @@ function materialTextureTransforms(
     normalTexture: "normalMap",
     occlusionTexture: "occlusionMap",
     specularTexture: "specularIntensityMap",
+    anisotropyTexture: "anisotropyMap",
     iridescenceTexture: "iridescenceMap",
     iridescenceThicknessTexture: "iridescenceThicknessMap",
     sheenColorTexture: "sheenColorMap",
@@ -468,6 +469,13 @@ export function instantiateGltf(asset: GltfAsset): GltfInstance {
           record.specularColorTexture == null
             ? null
             : resources.textures[record.specularColorTexture],
+        anisotropy: record.anisotropy,
+        anisotropyRotation: -(record.anisotropyRotation ?? 0),
+        anisotropyMapFlipY: true,
+        anisotropyMap:
+          record.anisotropyTexture == null
+            ? null
+            : resources.textures[record.anisotropyTexture],
         iridescence: record.iridescence,
         iridescenceIOR: record.iridescenceIOR,
         iridescenceThicknessRange: record.iridescenceThicknessRange,
@@ -489,6 +497,7 @@ export function instantiateGltf(asset: GltfAsset): GltfInstance {
           record.sheenRoughnessTexture == null
             ? null
             : resources.textures[record.sheenRoughnessTexture],
+        dispersion: record.dispersion,
         thickness: record.thickness,
         attenuationColor: record.attenuationColor,
         attenuationDistance: record.attenuationDistance,

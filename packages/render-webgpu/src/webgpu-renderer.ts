@@ -2239,13 +2239,20 @@ export class WebgpuRenderer implements Renderer {
           // degrades to the untextured variant's absence.
           const opticalPass =
             item.kind === "standard" && this.#transmission.opticalPass;
+          const directionPass = this.#transmission.directionPass;
+          const directionField =
+            item.kind === "standard" && !opticalPass
+              ? this.#transmission.directionTexture(view, item.material)
+              : null;
           const opticalField =
             item.kind === "standard" && !opticalPass
               ? this.#transmission.opticalTexture(view, item.material)
               : null;
-          const map = opticalPass
-            ? item.material.thicknessMap
-            : (material.map ?? null);
+          const map = directionPass
+            ? null
+            : opticalPass
+              ? (item.material.thicknessMap ?? null)
+              : (material.map ?? null);
           const mapBindGroup =
             map === null || record.uvBuffer === null
               ? null
@@ -2322,12 +2329,19 @@ export class WebgpuRenderer implements Renderer {
               sampledMaterial,
               "specularColorMap",
             );
-            const sheenColor = opticalPass
-              ? (item.material.iridescenceMap ?? null)
-              : surfaceMapOf(sampledMaterial, "sheenColorMap");
-            const sheenRoughness = opticalPass
-              ? (item.material.iridescenceThicknessMap ?? null)
-              : surfaceMapOf(sampledMaterial, "sheenRoughnessMap");
+            const sheenColor =
+              directionPass && item.kind === "standard"
+                ? (item.material.anisotropyMap ?? null)
+                : opticalPass
+                  ? (item.material.iridescenceMap ?? null)
+                  : surfaceMapOf(sampledMaterial, "sheenColorMap");
+            const sheenRoughness =
+              directionPass && item.kind === "standard"
+                ? (item.material.sheenRoughnessMap ?? null)
+                : (directionField ??
+                  (opticalPass
+                    ? (item.material.iridescenceThicknessMap ?? null)
+                    : surfaceMapOf(sampledMaterial, "sheenRoughnessMap")));
             useSheenMaps = sheenColor !== null || sheenRoughness !== null;
             const clearcoat = surfaceMapOf(sampledMaterial, "clearcoatMap");
             const clearcoatRoughness = surfaceMapOf(
@@ -2491,6 +2505,17 @@ export class WebgpuRenderer implements Renderer {
             uvRows !== null ||
             (item.kind === "standard" && hasSpecularFactors(item.material));
           request.uvTransform = extended;
+          const tangentBuffer = record.tangentBuffer;
+          request.anisotropyFrame =
+            item.kind === "standard" &&
+            !opticalPass &&
+            item.material.anisotropy > 0
+              ? tangentBuffer
+                ? "tangent"
+                : record.uvBuffer
+                  ? "uv"
+                  : undefined
+              : undefined;
           request.secondaryUv =
             !!record.uv1Buffer &&
             !!uvRows &&
@@ -2509,7 +2534,8 @@ export class WebgpuRenderer implements Renderer {
               uvRows[99] === 1 ||
               uvRows[107] === 1 ||
               uvRows[115] === 1 ||
-              uvRows[123] === 1);
+              uvRows[123] === 1 ||
+              uvRows[131] === 1);
           request.environment = useEnvironment;
           const morph =
             item.kind === "lit" || item.kind === "standard"
@@ -2543,10 +2569,12 @@ export class WebgpuRenderer implements Renderer {
             if (extended) {
               const start = (block + 1) * UNIFORM_STRIDE_FLOATS;
               // Partial row arrays remain valid for pre-extension callers.
-              this.#uniformStaging.fill(0, start, start + 128);
+              this.#uniformStaging.fill(0, start, start + 136);
               if (uvRows) this.#uniformStaging.set(uvRows, start);
               const color = item.material.specularColor;
-              const factors = start + 128;
+              const factors = start + 136;
+              this.#uniformStaging[factors + 24] =
+                item.material.dispersion ?? 0;
               this.#uniformStaging[factors + 7] = opticalField ? 1 : 0;
               for (let i = 0; i < 3; i++)
                 this.#uniformStaging[factors + 12 + i] =
@@ -2561,6 +2589,19 @@ export class WebgpuRenderer implements Renderer {
                 item.material.iridescenceThicknessRange?.[0] ?? 100;
               this.#uniformStaging[factors + 19] =
                 item.material.iridescenceThicknessRange?.[1] ?? 400;
+              this.#uniformStaging[factors + 20] =
+                item.material.anisotropy ?? 0;
+              this.#uniformStaging[factors + 21] = Math.cos(
+                item.material.anisotropyRotation ?? 0,
+              );
+              this.#uniformStaging[factors + 22] = Math.sin(
+                item.material.anisotropyRotation ?? 0,
+              );
+              this.#uniformStaging[factors + 23] = directionField
+                ? item.material.anisotropyMapFlipY
+                  ? -1
+                  : 1
+                : 0;
               const sheen = item.material.sheenColor;
               this.#uniformStaging[factors + 8] = sheen?.[0] ?? 0;
               this.#uniformStaging[factors + 9] = sheen?.[1] ?? 0;
@@ -2645,7 +2686,8 @@ export class WebgpuRenderer implements Renderer {
             useSheenMaps ||
             useSpecularMaps ||
             useClearcoatMaps ||
-            useTransmissionMap
+            useTransmissionMap ||
+            request.anisotropyFrame === "uv"
           ) {
             slot += 1;
             pass.setVertexBuffer(slot, record.uvBuffer);
@@ -2653,6 +2695,8 @@ export class WebgpuRenderer implements Renderer {
               pass.setVertexBuffer(++slot, record.uv1Buffer!);
           }
           if (vertexColors) pass.setVertexBuffer(++slot, record.colorBuffer);
+          if (request.anisotropyFrame === "tangent")
+            pass.setVertexBuffer(++slot, tangentBuffer!);
           if (morph !== undefined) {
             slot = setMorphVertexBuffers(pass, slot + 1, record, morph);
           }
@@ -2764,6 +2808,7 @@ export class WebgpuRenderer implements Renderer {
         request.transmission = false;
         request.transmissionMap = false;
         request.uvTransform = false;
+        request.anisotropyFrame = undefined;
         request.secondaryUv = false;
         request.environment = false;
         const pipeline = this.#pipelineMemo.acquire(pipelines, request);
@@ -4080,6 +4125,7 @@ export class WebgpuRenderer implements Renderer {
     request.transmission = false;
     request.transmissionMap = false;
     request.uvTransform = false;
+    request.anisotropyFrame = undefined;
     request.secondaryUv = false;
     request.environment = false;
     const pipeline = this.#pipelineMemo.acquire(pipelines, request);
@@ -4203,6 +4249,7 @@ export class WebgpuRenderer implements Renderer {
     request.transmission = false;
     request.transmissionMap = false;
     request.uvTransform = false;
+    request.anisotropyFrame = undefined;
     request.secondaryUv = false;
     request.environment = false;
     const pipeline = this.#pipelineMemo.acquire(pipelines, request);
@@ -4890,9 +4937,8 @@ export class WebgpuRenderer implements Renderer {
     // The coverage word preserves the lit opaque/mask values 0/1. Unlit
     // opaque, blend and mask use 2, 3 and 4 in the same uniform layout.
     staging[normal + 11] = this.#transmission.opticalPass
-      ? material.alphaCutoff == null
-        ? 5
-        : 6
+      ? (this.#transmission.directionPass ? 7 : 5) +
+        (material.alphaCutoff == null ? 0 : 1)
       : material.unlit
         ? material.alphaCutoff != null
           ? 4
@@ -5221,6 +5267,7 @@ export class WebgpuRenderer implements Renderer {
 function hasSpecularFactors(material: StandardMaterialLike): boolean {
   const c = material.specularColor;
   return (
+    (material.anisotropy ?? 0) > 0 ||
     (material.iridescence ?? 0) > 0 ||
     !!material.sheenColor?.some((component) => component > 0) ||
     (material.transmission ?? 0) > 0 ||
