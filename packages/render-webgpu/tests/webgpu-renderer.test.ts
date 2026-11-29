@@ -4883,6 +4883,44 @@ describe("WebgpuRenderer standard surface maps (WP-W4.2)", () => {
       .filter((desc) => desc.label === "fourJS:surface");
   }
 
+  it("captures an opaque view and binds scalar, mapped and UV-less transmission independently", () => {
+    const material = Object.assign(new TestStandardMaterial(), {
+      transmission: 0.75,
+      thickness: 0.325,
+      ior: 1.25,
+      transmissionMap: null as TestTexture | null,
+    });
+    const geometry = uvTriangle();
+    draw(material, geometry);
+    expect(
+      moduleLabels(harness.gpu).some((label) =>
+        label.includes("|transmission"),
+      ),
+    ).toBe(true);
+    expect(drawUniformUpload(harness.gpu)).toContain(Math.fround(0.325));
+    material.transmissionMap = new TestTexture();
+    material.metalRoughnessMap = new TestTexture();
+    material.textureTransformRows = new Float32Array(88);
+    material.textureTransformRows[83] = 1;
+    geometry.uvs1 = new Float32Array(6);
+    geometry.version++;
+    draw(material, geometry);
+    expect(
+      moduleLabels(harness.gpu).some(
+        (label) =>
+          label.includes("|transmission-map") && label.includes("|uv1"),
+      ),
+    ).toBe(true);
+    expect(
+      surfaceGroups()
+        .at(-1)
+        ?.entries.some((entry) => entry.binding === 18),
+    ).toBe(true);
+    draw(material, litTriangle());
+    material.transmission = 0;
+    draw(material, geometry);
+  });
+
   it("uploads independent UV rows for adjacent draws with a shared pipeline", () => {
     const root = createRoot();
     const texture = new TestTexture();
@@ -4909,13 +4947,13 @@ describe("WebgpuRenderer standard surface maps (WP-W4.2)", () => {
     ).toHaveLength(1);
   });
 
-  it("builds the mixed-coordinate variant for all ten slot selectors and restores primary-only draws", () => {
+  it("builds the mixed-coordinate variant for all eleven slot selectors and restores primary-only draws", () => {
     const geometry = uvTriangle();
     geometry.uvs1 = new Float32Array(6);
     const material = new TestStandardMaterial();
     material.map = new TestTexture();
-    material.textureTransformRows = new Float32Array(80);
-    for (const index of [3, 11, 19, 27, 35, 43, 51, 59, 67, 75]) {
+    material.textureTransformRows = new Float32Array(88);
+    for (const index of [3, 11, 19, 27, 35, 43, 51, 59, 67, 75, 83]) {
       material.textureTransformRows.fill(0);
       material.textureTransformRows[index] = 1;
       draw(material, geometry);
