@@ -80,8 +80,8 @@ export function registerCubeBackgroundTest(): void {
     expect(samples[0]).toEqual([0, 255, 0]);
     expect(samples[1]).toEqual([255, 0, 0]);
     expect(samples[2]).toEqual(samples[0]);
-    const rough = samples[3]!;
-    const diffuse = samples[5]!;
+    const rough = samples[3];
+    const diffuse = samples[5];
     for (const lit of [rough, diffuse]) {
       expect(lit[0]).toBeGreaterThan(50);
       expect(lit[2]).toBeGreaterThan(40);
@@ -89,9 +89,7 @@ export function registerCubeBackgroundTest(): void {
     }
     expect(samples[6]).toEqual([0, 0, 0]);
     for (const c of [0, 2])
-      expect(Math.abs(samples[7]![c]! * 2 - diffuse[c]!)).toBeLessThanOrEqual(
-        2,
-      );
+      expect(Math.abs(samples[7][c] * 2 - diffuse[c])).toBeLessThanOrEqual(2);
     expect(samples[9]).toEqual([0, 0, 0]);
   });
 }
