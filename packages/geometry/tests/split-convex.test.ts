@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import {
   ConvexHull,
+  convexGeometry,
   splitConvexHull,
   measureConvexHull,
 } from "../src/index.js";
@@ -103,4 +104,23 @@ it("preserves an irregular solid's mass and produces watertight shared edges", (
           m.volume,
       ).toBeCloseTo(m.centroid[key], 11);
   }
+});
+
+it("converts fragments to native shaded geometry and detects volumes beyond scalar range", () => {
+  const h = box(),
+    half = splitConvexHull(h, {
+      normal: { x: 1e150, y: 0, z: 0 },
+      constant: 0,
+    }).positive!;
+  const g = convexGeometry(half);
+  expect(g.positions.length).toBe(half.faces.length * 9);
+  expect(g.normals?.length).toBe(g.positions.length);
+  expect(half.containsPoint({ x: -0.2, y: 0, z: 0 })).toBe(false);
+  const huge = new ConvexHull([
+    { x: 0, y: 0, z: 0 },
+    { x: 1e200, y: 0, z: 0 },
+    { x: 0, y: 1e200, z: 0 },
+    { x: 0, y: 0, z: 1e200 },
+  ]);
+  expect(() => measureConvexHull(huge)).toThrow(/Unrepresentable/);
 });
