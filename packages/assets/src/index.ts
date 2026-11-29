@@ -191,6 +191,11 @@ export {
   type XyzLoaderOptions,
 } from "./xyz.js";
 export {
+  createImageLutLoader,
+  type ImageLutSource,
+  type ImageLutOptions,
+} from "./image-lut.js";
+export {
   createVtkLoader,
   type VtkAsset,
   type VtkLoaderOptions,
@@ -225,6 +230,7 @@ export type {
   ObjPointData,
   ObjRange,
 } from "./obj.js";
+export { exportRgbe } from "./rgbe-export.js";
 export { createTgaTextureLoader, type TgaTextureOptions } from "./tga.js";
 export { createPlyLoader } from "./ply.js";
 export type { PlyAsset, PlyLoaderOptions } from "./ply.js";
