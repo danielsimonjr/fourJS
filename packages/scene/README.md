@@ -38,3 +38,7 @@ after directly editing lens fields.
 ## Planar reflection captures
 
 Call `reflection.update(sourceCamera, worldPlane)` on a `PlanarReflectionCamera` before rendering it into a target. On a true result, draw the scene with the mirror surface excluded. The camera mirrors the eye and clips geometry across the plane for both GPU depth conventions. The projection preserves tiled or asymmetric source lenses. A false result leaves the last usable capture camera in place.
+
+## Skeletal bind poses
+
+`captureSkeletonBindPose(bones, skinRoot)` records the current pose of a native rig relative to its mesh or skin root. Assign the resulting skeleton to the mesh. To return an imported or captured skeleton to its bind pose after animation, call `restoreSkeletonBindPose(skeleton, skinRoot)`. It updates the joint palette immediately and retains animated TRS channels for ordinary joints. A sheared local bind transform uses manual matrix mode.

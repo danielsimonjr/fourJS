@@ -23,7 +23,11 @@
  */
 
 import type { Matrix4 } from "@fourjs/math";
-import type { SceneLights, StandardRenderItem } from "@fourjs/render";
+import type {
+  SceneLights,
+  StandardRenderItem,
+  TransmissionCapture,
+} from "@fourjs/render";
 
 import type { WebglContext } from "./gl-program.js";
 
@@ -58,8 +62,11 @@ export interface StandardPipeline {
     dielectricReflectance?: number,
     clearcoat?: number,
     clearcoatRoughness?: number,
+    clearcoatNormalScale?: number,
   ): void;
   /** Selects dielectric strength, tint and authored texture flags. */
+  setTransmission?(weight: number, thickness: number, ior: number): void;
+  setSheen?(color: readonly number[], roughness: number): void;
   setSpecular?(
     intensity?: number,
     color?: readonly number[],
@@ -127,6 +134,8 @@ export interface StandardPipelineFactory {
    * warns once, and draws no standard surface on that context.
    */
   create(gl: WebglContext): StandardPipeline;
+  /** Allocates camera-specific refraction targets for this renderer. */
+  createTransmissionCapture?(): TransmissionCapture;
 }
 
 /** The frame supplies the texture cache and tracks any borrowed unit for cleanup. */
@@ -146,6 +155,7 @@ export interface StandardMaterialBindings extends StandardPipeline {
     bind: BindStandardTexture,
     model: Matrix4,
     receivesShadow: boolean,
+    sceneColor?: StandardRenderItem["material"]["map"],
   ): void;
   releaseMaps(
     units: number,

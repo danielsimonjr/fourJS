@@ -112,6 +112,8 @@
 
 import {
   SURFACE_EMISSIVE_BINDING,
+  SURFACE_COAT_BINDING,
+  SURFACE_COAT_SAMPLER,
   SURFACE_SPECULAR_INTENSITY_BINDING,
   SURFACE_SPECULAR_COLOR_BINDING,
   SURFACE_SPECULAR_INTENSITY_SAMPLER,
@@ -155,6 +157,11 @@ export interface SurfaceMaps {
   readonly uvTransform?: boolean;
   /** Sample dielectric weight and color maps, using white for a missing slot. */
   readonly specularMaps?: boolean;
+  readonly transmission?: boolean;
+  readonly transmissionMap?: boolean;
+  /** Sample independent coat strength, roughness and tangent-space normal. */
+  readonly sheenMaps?: boolean;
+  readonly clearcoatMaps?: boolean;
   readonly secondaryUv?: boolean;
 }
 
@@ -177,6 +184,13 @@ export const SURFACE_DEFAULT_TEXELS = Object.freeze({
   emissive: [255, 255, 255, 255],
   specularIntensity: [255, 255, 255, 255],
   specularColor: [255, 255, 255, 255],
+  clearcoat: [255, 255, 255, 255],
+  clearcoatRoughness: [255, 255, 255, 255],
+  sheenColor: [255, 255, 255, 255],
+  sheenRoughness: [255, 255, 255, 255],
+  sceneColor: [0, 0, 0, 255],
+  transmission: [255, 255, 255, 255],
+  clearcoatNormal: [128, 128, 255, 255],
 } as const);
 
 /**
@@ -209,19 +223,47 @@ export function surfaceBindingWgsl(
       `@group(${g}) @binding(${String(SURFACE_SPECULAR_INTENSITY_SAMPLER)}) var specularIntensitySampler : sampler;`,
       `@group(${g}) @binding(${String(SURFACE_SPECULAR_COLOR_SAMPLER)}) var specularColorSampler : sampler;`,
     );
+  if (surface.clearcoatMaps)
+    for (const [i, slot] of [
+      "clearcoat",
+      "clearcoatRoughness",
+      "clearcoatNormal",
+    ].entries()) {
+      lines.push(
+        decl(SURFACE_COAT_BINDING + i, slot + "Texture"),
+        `@group(${g}) @binding(${SURFACE_COAT_SAMPLER + i}) var ${slot}Sampler : sampler;`,
+      );
+    }
+  if (surface.sheenMaps) {
+    for (const [i, name] of ["sheenColor", "sheenRoughness"].entries())
+      lines.push(
+        decl(19 + i, name + "Texture"),
+        `@group(${g}) @binding(${21 + i}) var ${name}Sampler:sampler;`,
+      );
+  }
+  if (surface.transmission)
+    lines.push(
+      decl(15, "sceneTexture"),
+      `@group(${g}) @binding(17) var sceneSampler:sampler;`,
+    );
+  if (surface.transmissionMap)
+    lines.push(
+      decl(16, "transmissionTexture"),
+      `@group(${g}) @binding(18) var transmissionSampler:sampler;`,
+    );
   return lines.join("\n");
 }
 
 /** `gl-standard.ts`'s `mappedNormal`, ported (derivatives passed in, uniform flow). */
-const MAPPED_NORMAL_WGSL = `fn mappedNormal(n : vec3<f32>, dpdxV : vec3<f32>, dpdyV : vec3<f32>, duvdx : vec2<f32>, duvdy : vec2<f32>, uv : vec2<f32>) -> vec3<f32> {
+const MAPPED_NORMAL_WGSL = `fn mappedNormal(n : vec3<f32>, dpdxV : vec3<f32>, dpdyV : vec3<f32>, duvdx : vec2<f32>, duvdy : vec2<f32>, sampled: vec3<f32>, scale:f32) -> vec3<f32> {
   let tangent = cross(dpdyV, n) * duvdx.x + cross(n, dpdxV) * duvdy.x;
   let bitangent = cross(dpdyV, n) * duvdx.y + cross(n, dpdxV) * duvdy.y;
   let frameLength = max(dot(tangent, tangent), dot(bitangent, bitangent));
   if (frameLength <= 1e-20) {
     return n;
   }
-  var sampleNormal = textureSampleGrad(normalTexture, surfaceSampler, uv, duvdx, duvdy).xyz * 2.0 - vec3<f32>(1.0);
-  sampleNormal = vec3<f32>(sampleNormal.xy * (1.0 + draw.surface.z), sampleNormal.z);
+  var sampleNormal = sampled * 2.0 - vec3<f32>(1.0);
+  sampleNormal = vec3<f32>(sampleNormal.xy * scale, sampleNormal.z);
   let invFrame = inverseSqrt(frameLength);
   let perturbed = mat3x3<f32>(tangent * invFrame, bitangent * invFrame, n) * sampleNormal;
   let magnitude = length(perturbed);
@@ -255,8 +297,8 @@ export const STANDARD_UNIFORM_BYTES = 256;
 /** Byte offset of clearcoat strength and roughness in the physical material block. */
 export const STANDARD_COAT_OFFSET = 224;
 
-/** Two aligned draw blocks. The second holds seven pairs of UV rows and dielectric factors. */
-export const STANDARD_UV_UNIFORM_BYTES = 512;
+/** Three aligned blocks hold the base draw, ten UV transforms and dielectric factors. */
+export const STANDARD_UV_UNIFORM_BYTES = 768;
 
 /**
  * The standard draw's group-0 layout: binding 0, a dynamically-offset uniform
@@ -396,7 +438,11 @@ export function standardShaderSource(
     surface.normal ||
     surface.occlusion ||
     surface.emissive ||
-    surface.specularMaps === true;
+    surface.specularMaps === true ||
+    surface.sheenMaps === true ||
+    surface.clearcoatMaps === true ||
+    surface.transmissionMap === true;
+  const surfaceGroupUsed = detail || surface.transmission;
   const surfaceGroup = map
     ? SHADED_MR_BIND_GROUP_INDEX
     : SHADED_MAP_BIND_GROUP_INDEX;
@@ -409,7 +455,7 @@ export function standardShaderSource(
   if (surface.uvTransform) {
     drawBlock = drawBlock.replace(
       "\n};",
-      "\n  @align(256) uvRows : array<vec4<f32>, 14>,\n  specularFactors : vec4<f32>,\n};",
+      "\n  @align(256) uvRows : array<vec4<f32>, 26>,\n  specularFactors : vec4<f32>,\n  transmissionParams:vec4<f32>,\n  sheenFactors:vec4<f32>,\n};",
     );
     drawBlock += `
 fn materialUv(${surface.secondaryUv ? "primary: vec2<f32>, secondary: vec2<f32>" : "uv: vec2<f32>"}, row: u32) -> vec2<f32> {
@@ -435,11 +481,11 @@ ${SHADED_MAP_BINDING_WGSL}`
       ? `
 
 ${
-  detail
+  surfaceGroupUsed
     ? surfaceBindingWgsl(surfaceGroup, surface, true)
     : shadedMrBindingWgsl(surfaceGroup)
 }`
-      : detail
+      : surfaceGroupUsed
         ? `
 
 ${surfaceBindingWgsl(surfaceGroup, surface, false)}`
@@ -459,7 +505,7 @@ ${SHADOW_FACTOR_WGSL}`
   }
 
 const DIELECTRIC_F0 : f32 = 0.04;
-const MIN_ROUGHNESS : f32 = 0.045;${surface.normal ? `\n\n${MAPPED_NORMAL_WGSL}` : ""}
+const MIN_ROUGHNESS : f32 = 0.045;${surface.normal || surface.clearcoatMaps ? `\n\n${MAPPED_NORMAL_WGSL}` : ""}
 
 ${environment ? ENVIRONMENT_WGSL : ""}
 
@@ -491,19 +537,29 @@ fn directLobe(
   return diffuseColor + specular;
 }
 
-fn layeredLobe(n:vec3<f32>, v:vec3<f32>, l:vec3<f32>, nDotL:f32, diffuseColor:vec3<f32>, f0:vec3<f32>, f90:f32, alpha2:f32) -> vec3<f32> {
-  let base = directLobe(n,v,l,nDotL,diffuseColor,f0,f90,alpha2);
-  if(draw.coat.x==0.0) { return base; }
-  let fresnel = 0.04 + 0.96 * pow(1.0 - clamp(dot(n,v),0.0,1.0),5.0);
-  let r=max(draw.coat.y,MIN_ROUGHNESS);
-  return base*(1.0-draw.coat.x*fresnel) + draw.coat.x*
-    directLobe(n,v,l,nDotL,vec3<f32>(0.0),vec3<f32>(0.04),1.0,r*r*r*r);
+fn layeredLobe(n:vec3<f32>, v:vec3<f32>, l:vec3<f32>, nDotL:f32, diffuseColor:vec3<f32>, f0:vec3<f32>, f90:f32, alpha2:f32, coat:vec2<f32>,coatNormal:vec3<f32>,sheen:vec4<f32>) -> vec3<f32> {
+  let baseDot=max(nDotL,0.0);
+  let coatDot=max(dot(coatNormal,l),0.0);
+  var base = baseDot * directLobe(n,v,l,baseDot,diffuseColor,f0,f90,alpha2);
+  if (any(sheen.rgb>vec3<f32>(0.0)) && baseDot>0.0) {
+    let invAlpha=1.0/max(sheen.a*sheen.a,0.0049);
+    let nh=clamp(dot(n,normalize(v+l)),0.0,1.0);
+    let nv=max(dot(n,v),0.0);
+    let d=(2.0+invAlpha)*pow(max(1.0-nh*nh,0.0),0.5*invAlpha)*0.5;
+    base=base*(1.0-0.157*max(max(sheen.r,sheen.g),sheen.b))+
+      sheen.rgb*baseDot*d/max(4.0*(baseDot+nv-baseDot*nv),1e-6);
+  }
+  if(coat.x==0.0) { return base; }
+  let fresnel = 0.04 + 0.96 * pow(1.0 - clamp(dot(coatNormal,v),0.0,1.0),5.0);
+  let r=max(coat.y,MIN_ROUGHNESS);
+  return base*(1.0-coat.x*fresnel) + coat.x*
+    coatDot * directLobe(coatNormal,v,l,coatDot,vec3<f32>(0.0),vec3<f32>(0.04),1.0,r*r*r*r);
 }
 
 @fragment
 fn ${FRAGMENT_ENTRY_POINT}(input : VertexOutput) -> @location(0) vec4<f32> {
 ${
-  surface.normal
+  surface.normal || surface.clearcoatMaps
     ? `  let wpdx = dpdx(input.worldPosition);
   let wpdy = dpdy(input.worldPosition);
   let uvdx = dpdx(${uv(3)});
@@ -524,13 +580,16 @@ ${
       ? `
   var metalness = draw.surface.x;
   var roughness = draw.surface.y;
-  let mr = textureSample(mrTexture, ${detail ? "surfaceSampler" : "mrSampler"}, ${uv(1)});
+  let mr = textureSample(mrTexture, ${surfaceGroupUsed ? "surfaceSampler" : "mrSampler"}, ${uv(1)});
   metalness = metalness * mr.b;
   roughness = roughness * mr.g;`
       : `
   let metalness = draw.surface.x;`
   }
-  let diffuseColor = albedo * (1.0 - metalness);
+  ${surface.transmission ? `let transmitted=draw.transmissionParams.x${surface.transmissionMap ? ` * textureSample(transmissionTexture,transmissionSampler,${uv(10)}).r` : ""};` : ""}
+  let diffuseColor = albedo * (1.0 - metalness)${surface.transmission ? " * (1.0-transmitted)" : ""};
+  var sheen = ${surface.uvTransform ? "draw.sheenFactors" : "vec4<f32>(0.0)"};
+  ${surface.sheenMaps ? `sheen*=vec4<f32>(textureSample(sheenColorTexture,sheenColorSampler,${uv(11)}).rgb,textureSample(sheenRoughnessTexture,sheenRoughnessSampler,${uv(12)}).a);` : ""}
   var specularFactors = ${surface.uvTransform ? "draw.specularFactors" : "vec4<f32>(1.0)"};${
     surface.specularMaps
       ? `
@@ -540,11 +599,24 @@ ${
   let f0 = mix(min(vec3<f32>(1.0), (DIELECTRIC_F0 + draw.emissive.w) * specularFactors.rgb) * specularFactors.a, albedo, metalness);
   let f90 = mix(specularFactors.a, 1.0, metalness);
   let normalLength = length(input.normal);
-  var nHemi = select(vec3<f32>(0.0), input.normal / normalLength, normalLength > 0.0);${
+  var nHemi = select(vec3<f32>(0.0), input.normal / normalLength, normalLength > 0.0);
+  var coatNormal = nHemi;
+  var coat = draw.coat.xy;${
+    surface.clearcoatMaps
+      ? `
+  coat *= vec2<f32>(textureSample(clearcoatTexture,clearcoatSampler,${uv(7)}).r,textureSample(clearcoatRoughnessTexture,clearcoatRoughnessSampler,${uv(8)}).g);
+  let coatUv=${uv(9)};
+  let coatDx=dpdx(coatUv); let coatDy=dpdy(coatUv);
+  let coatSample=textureSampleGrad(clearcoatNormalTexture,clearcoatNormalSampler,coatUv,coatDx,coatDy).xyz;
+  if (draw.coat.w > 0.0 && normalLength > 0.0) {
+    coatNormal = mappedNormal(coatNormal, wpdx, wpdy, coatDx, coatDy, coatSample, draw.coat.z);
+  }`
+      : ""
+  }${
     surface.normal
       ? `
   if (normalLength > 0.0) {
-    nHemi = mappedNormal(nHemi, wpdx, wpdy, uvdx, uvdy, ${uv(3)});
+    nHemi = mappedNormal(nHemi, wpdx, wpdy, uvdx, uvdy, textureSampleGrad(normalTexture,surfaceSampler,${uv(3)},uvdx,uvdy).xyz,1.0+draw.surface.z);
   }`
       : ""
   }${
@@ -559,16 +631,39 @@ ${
     let n = ${surface.normal ? "nHemi" : "input.normal / normalLength"};
     let v = normalize(lights.cameraPosition.xyz - input.worldPosition);
 
-    coatTransmission = 1.0 - draw.coat.x * (0.04 + 0.96 * pow(1.0-clamp(dot(n,v),0.0,1.0),5.0));
-    shaded *= coatTransmission;
+    coatTransmission = 1.0 - coat.x * (0.04 + 0.96 * pow(1.0-clamp(dot(coatNormal,v),0.0,1.0),5.0));
+    shaded *= coatTransmission;${
+      surface.transmission
+        ? `
+    let ray=refract(-v,n,draw.transmissionParams.z);
+    let scale=vec3<f32>(length(draw.model[0].xyz),length(draw.model[1].xyz),length(draw.model[2].xyz));
+    let exitClip=draw.viewProjection*vec4<f32>(input.worldPosition+ray*scale*draw.transmissionParams.y,1.0);
+    let sceneUv=vec2<f32>(0.5)+vec2<f32>(0.5,-0.5)*exitClip.xy/exitClip.w;
+    let fresnel=mix(f0,vec3<f32>(f90),pow(1.0-clamp(dot(n,v),0.0,1.0),5.0));
+    let rough = ${metalRoughness ? "roughness" : "draw.surface.y"};
+    let spread=vec2<f32>(rough*rough*(1.0-draw.transmissionParams.z)*16.0)/vec2<f32>(textureDimensions(sceneTexture));
+    var transmittedColor=textureSampleLevel(sceneTexture,sceneSampler,sceneUv,0.0).rgb;
+    if (spread.x>0.0) {
+      transmittedColor=0.4*transmittedColor+0.15*(textureSampleLevel(sceneTexture,sceneSampler,sceneUv+spread,0.0).rgb+textureSampleLevel(sceneTexture,sceneSampler,sceneUv-spread,0.0).rgb+
+        textureSampleLevel(sceneTexture,sceneSampler,sceneUv+vec2<f32>(spread.x,-spread.y),0.0).rgb+textureSampleLevel(sceneTexture,sceneSampler,sceneUv+vec2<f32>(-spread.x,spread.y),0.0).rgb);
+    }
+    shaded+=transmittedColor*albedo*(1.0-metalness)*transmitted*(1.0-fresnel)*coatTransmission;`
+        : ""
+    }
     var alpha = max(${metalRoughness ? "roughness" : "draw.surface.y"}, MIN_ROUGHNESS);
     alpha = alpha * alpha;
     let alpha2 = alpha * alpha;${
       environment
         ? `
-    var indirect = environmentLobe(n, v, diffuseColor, f0, f90, pow(${metalRoughness ? "roughness" : "draw.surface.y"},4.0)) * coatTransmission;
-    if (draw.coat.x > 0.0) {
-      indirect += draw.coat.x * environmentLobe(n,v,vec3<f32>(0),vec3<f32>(0.04),1.0,pow(draw.coat.y,4.0));
+      let sr=sheen.a;
+      let sr2=sr*sr;
+      let inv=1.0/(sr+0.1);
+      let a=-1.9362+1.0678*sr+0.4573*sr2-0.8469*inv;
+      let b=-0.6014+0.5538*sr-0.4670*sr2-0.1255*inv;
+      let sheenEnergy=clamp(exp(a*clamp(dot(n,v),0.0,1.0)+b),0.0,1.0);
+    var indirect = environmentLobe(n, v, diffuseColor*(1.0-0.157*max(max(sheen.r,sheen.g),sheen.b))+sheen.rgb*sheenEnergy, f0, f90, pow(${metalRoughness ? "roughness" : "draw.surface.y"},4.0)) * coatTransmission;
+    if (coat.x > 0.0) {
+      indirect += coat.x * environmentLobe(coatNormal,v,vec3<f32>(0),vec3<f32>(0.04),1.0,pow(coat.y,4.0));
     }
     shaded += indirect${surface.occlusion ? " * occlusion" : ""};`
         : ""
@@ -577,15 +672,15 @@ ${
 
     let l = -lights.lightDirection.xyz;
     let nDotL = dot(n, l);
-    if (nDotL > 0.0) {
+    if (nDotL > 0.0 || (coat.x>0.0 && dot(coatNormal,l)>0.0)) {
       ${
         shadow
-          ? `var direct = layeredLobe(n, v, l, nDotL, diffuseColor, f0, f90, alpha2)
-        * lights.lightColor.xyz * nDotL;
+          ? `var direct = layeredLobe(n, v, l, nDotL, diffuseColor, f0, f90, alpha2,coat,coatNormal,sheen)
+        * lights.lightColor.xyz;
       direct = direct * shadowFactor(input.worldPosition, n);
       shaded = shaded + direct;`
-          : `shaded = shaded + layeredLobe(n, v, l, nDotL, diffuseColor, f0, f90, alpha2)
-        * lights.lightColor.xyz * nDotL;`
+          : `shaded = shaded + layeredLobe(n, v, l, nDotL, diffuseColor, f0, f90, alpha2,coat,coatNormal,sheen)
+        * lights.lightColor.xyz;`
       }
     }
 
@@ -593,10 +688,10 @@ ${
     for (var index = 0; index < punctualCount; index = index + 1) {
       let punctual = punctualLight(index, input.worldPosition);
       let pnDotL = dot(n, punctual.direction);
-      if (pnDotL > 0.0) {
+      if (pnDotL > 0.0 || (coat.x>0.0 && dot(coatNormal,punctual.direction)>0.0)) {
         shaded = shaded
-          + layeredLobe(n, v, punctual.direction, pnDotL, diffuseColor, f0, f90, alpha2)
-          * punctual.irradiance * pnDotL${
+          + layeredLobe(n, v, punctual.direction, pnDotL, diffuseColor, f0, f90, alpha2,coat,coatNormal,sheen)
+          * punctual.irradiance${
             shadow
               ? `
           * punctualShadowFactor(index, input.worldPosition, n)`

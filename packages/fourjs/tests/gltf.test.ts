@@ -525,15 +525,31 @@ describe("instantiateGltf: materials and textures", () => {
     expect(second.textureTransformRows).not.toBeNull();
   });
 
-  it("hands linear normal and occlusion maps to the material", async () => {
+  it("shares linear clearcoat, specular intensity, normal and occlusion maps across the material", async () => {
     const encoded = new Uint8Array([1, 1, 128, 128, 255, 255]);
     const document = triangleDocument((c) => {
       c["images"] = [{ uri: `data:image/png;base64,${b64(encoded)}` }];
-      c["textures"] = [{ source: 0 }];
+      c["textures"] = [{ source: 0 }, { source: 0 }];
       c["materials"] = [
         {
           normalTexture: { index: 0, scale: 0.5 },
           occlusionTexture: { index: 0, strength: 0.25 },
+          extensions: {
+            KHR_materials_specular: { specularTexture: { index: 0 } },
+            KHR_materials_sheen: {
+              sheenColorFactor: [1, 0, 0],
+              sheenRoughnessFactor: 0.7,
+              sheenColorTexture: { index: 1 },
+              sheenRoughnessTexture: { index: 0 },
+            },
+            KHR_materials_clearcoat: {
+              clearcoatFactor: 0.8,
+              clearcoatRoughnessFactor: 0.4,
+              clearcoatTexture: { index: 0 },
+              clearcoatRoughnessTexture: { index: 0 },
+              clearcoatNormalTexture: { index: 0, scale: 0.75 },
+            },
+          },
         },
       ];
     });
@@ -542,6 +558,21 @@ describe("instantiateGltf: materials and textures", () => {
       return { width: bytes[0], height: bytes[1], data: bytes.slice(2) };
     });
     const instance = instantiateGltf(asset);
+    const m = instance.materials[0];
+    expect(m.sheenColorMap?.colorSpace).toBe("srgb");
+    expect(m.sheenColor).toEqual([1, 0, 0]);
+    expect(m.sheenRoughness).toBe(0.7);
+    expect(m.clearcoat).toBe(0.8);
+    expect(m.clearcoatRoughness).toBe(0.4);
+    expect(m.clearcoatNormalScale).toBe(0.75);
+    for (const map of [
+      m.sheenRoughnessMap,
+      m.clearcoatMap,
+      m.clearcoatRoughnessMap,
+      m.clearcoatNormalMap,
+      m.specularIntensityMap,
+    ])
+      expect(map).toBe(m.normalMap);
     expect(instance.materials[0].normalScale).toBe(0.5);
     expect(instance.materials[0].occlusionStrength).toBe(0.25);
     expect(instance.materials[0].normalMap?.colorSpace).toBe("linear");

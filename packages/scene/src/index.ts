@@ -100,6 +100,10 @@ export type {
 } from "./node.js";
 export { Node, restoreNodeId } from "./node.js";
 export { PoseTarget } from "./pose-target.js";
+export {
+  captureSkeletonBindPose,
+  restoreSkeletonBindPose,
+} from "./bind-pose.js";
 export type { MorphWeightsSerializerShape } from "./skeleton.js";
 export {
   Bone,

@@ -84,6 +84,40 @@ export function registerGpuReadbackTest(): void {
     near(r.grazing, [113, 113, 113]);
     near(r.grazingDisabled, [0, 0, 0]);
   });
+  test("sheen responds to grazing light, independently transformed color and alpha maps, and environment lighting", async ({
+    page,
+  }, info) => {
+    const r = await page.evaluate(
+      (b) => window.fourSheenProbe!(b as "webgl" | "webgpu"),
+      info.project.name === "webgpu" ? "webgpu" : "webgl",
+    );
+    expect(r.bare).toEqual([0, 0, 0]);
+    expect(r.direct[0]).toBeGreaterThan(10);
+    expect(r.mapped[0]).toBe(0);
+    expect(r.mapped[2]).toBeGreaterThan(10);
+    expect(Math.abs(r.mapped[1] - r.mapped[2] * 0.216)).toBeLessThan(2);
+    expect(r.smooth[2]).toBeLessThan(r.mapped[2]);
+    expect(r.indirect[2]).toBeGreaterThan(5);
+  });
+  test("physical transmission refracts the opaque scene and uses the red map channel", async ({
+    page,
+  }, info) => {
+    const result = await page.evaluate(
+      (b) => window.fourTransmissionProbe!(b as "webgl" | "webgpu"),
+      info.project.name === "webgpu" ? "webgpu" : "webgl",
+    );
+    expect(result.blurred[0]).toBeGreaterThan(20);
+    expect(result.blurred[2]).toBeGreaterThan(80);
+    expect(result.foreground).toEqual([0, 0, 255]);
+    expect(result.green[1]).toBeGreaterThan(240);
+    expect(result.green[0]).toBe(0);
+    expect(result.red[0]).toBeGreaterThan(240);
+    expect(result.red[1]).toBe(0);
+    expect(result.thin).toEqual([0, 0, 251]);
+    expect(result.thick[0]).toBeGreaterThan(200);
+    expect(result.thick[2]).toBe(0);
+    expect(result.blocked).toEqual([0, 0, 0]);
+  });
   test("clearcoat adds a roughness-dependent highlight to a black substrate", async ({
     page,
   }, info) => {
@@ -94,6 +128,17 @@ export function registerGpuReadbackTest(): void {
     );
     expect(result.bare).toBe(0);
     expect(result.shiny).toBeGreaterThan(50);
+    expect(result.noWeight).toBe(0);
+    expect(result.mapped).toBeGreaterThan(50);
+    expect(result.tilted).toBeLessThan(result.mapped / 8);
+    expect(Math.abs(result.otherNormalUv - result.mapped)).toBeLessThanOrEqual(
+      2,
+    );
+    expect(Math.abs(result.flat - result.mapped)).toBeLessThanOrEqual(1);
+    expect(result.environmentFlat).toBeGreaterThan(5);
+    expect(result.environmentTilted).toBeGreaterThan(
+      result.environmentFlat + 10,
+    );
     expect(result.rough).toBeGreaterThan(0);
     expect(result.rough).toBeLessThan(result.shiny);
     expect(result.reset).toBe(0);

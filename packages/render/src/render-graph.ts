@@ -480,9 +480,15 @@ function collectSampledTargets(root: Node, out: Set<RenderTarget>): void {
       "emissiveMap",
       "specularIntensityMap",
       "specularColorMap",
+      "transmissionMap",
+      "clearcoatMap",
+      "clearcoatRoughnessMap",
+      "clearcoatNormalMap",
       "normalMap",
       "occlusionMap",
     ] as const) {
+      if (item.kind === "standard" && item.material.unlit && key !== "map")
+        continue;
       const texture: unknown =
         key in material
           ? (material as unknown as Record<string, unknown>)[key]

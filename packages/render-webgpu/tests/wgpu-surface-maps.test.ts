@@ -32,7 +32,7 @@ describe("surface bind-group layout", () => {
       entries: { binding: number; texture?: unknown; sampler?: unknown }[];
     };
     expect(desc.label).toBe("fourJS:surface");
-    expect(desc.entries.map((e) => e.binding)).toEqual([
+    expect(desc.entries.map((e) => e.binding).sort((a, b) => a - b)).toEqual([
       SURFACE_MR_BINDING,
       SURFACE_SAMPLER_BINDING,
       SURFACE_NORMAL_BINDING,
@@ -42,8 +42,24 @@ describe("surface bind-group layout", () => {
       6,
       7,
       8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
     ]);
-    expect(desc.entries.filter((e) => e.sampler !== undefined)).toHaveLength(3);
+    expect(desc.entries.filter((e) => e.sampler !== undefined)).toHaveLength(
+      10,
+    );
   });
 
   it("declares defaults: white identities, flat normal", () => {
@@ -109,7 +125,7 @@ describe("standardShaderSource surface variants", () => {
     });
     expect(src).toContain("fn mappedNormal");
     expect(src).toContain("textureSampleGrad(normalTexture");
-    expect(src).toContain("* (1.0 + draw.surface.z)");
+    expect(src).toContain("sampleNormal.xy * scale");
     expect(src).toContain("1e-20");
     expect(src).toContain("dpdx(input.worldPosition)");
     expect(src).toContain("let n = nHemi;");

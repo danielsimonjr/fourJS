@@ -44,6 +44,8 @@ import {
 } from "./webgpu-device.js";
 import {
   SURFACE_EMISSIVE_BINDING,
+  SURFACE_COAT_BINDING,
+  SURFACE_COAT_SAMPLER,
   SURFACE_SPECULAR_INTENSITY_BINDING,
   SURFACE_SPECULAR_COLOR_BINDING,
   SURFACE_SPECULAR_INTENSITY_SAMPLER,
@@ -67,6 +69,13 @@ const SLOTS: readonly SlotName[] = [
   "emissive",
   "specularIntensity",
   "specularColor",
+  "clearcoat",
+  "clearcoatRoughness",
+  "clearcoatNormal",
+  "sceneColor",
+  "transmission",
+  "sheenColor",
+  "sheenRoughness",
 ];
 
 /** The texture sources of one standard draw; `null` is an absent slot. */
@@ -79,6 +88,13 @@ export interface SurfaceSources {
   readonly specularIntensity?: WgpuCacheableTexture | null;
   /** RGB dielectric tint. */
   readonly specularColor?: WgpuCacheableTexture | null;
+  readonly sheenColor?: WgpuCacheableTexture | null;
+  readonly sheenRoughness?: WgpuCacheableTexture | null;
+  readonly sceneColor?: WgpuCacheableTexture | null;
+  readonly transmission?: WgpuCacheableTexture | null;
+  readonly clearcoat?: WgpuCacheableTexture | null;
+  readonly clearcoatRoughness?: WgpuCacheableTexture | null;
+  readonly clearcoatNormal?: WgpuCacheableTexture | null;
 }
 
 /** Per-renderer store of surface bind groups and the default texels. */
@@ -118,7 +134,11 @@ export class WgpuSurfaceGroupCache {
       const source = sources[SLOTS[i]] ?? null;
       if (source === null) {
         samplers[i] = null;
-        views.push(this.#defaultView(i >= 4 ? "emissive" : SLOTS[i]));
+        views.push(
+          this.#defaultView(
+            i === 8 ? "normal" : i >= 4 ? "emissive" : SLOTS[i],
+          ),
+        );
         continue;
       }
       if (isRenderTargetTexture(source)) {
@@ -183,6 +203,19 @@ export class WgpuSurfaceGroupCache {
           binding: SURFACE_EMISSIVE_BINDING,
           resource: views[3],
         },
+        ...[0, 1].flatMap((i) => [
+          { binding: 19 + i, resource: views[11 + i] },
+          { binding: 21 + i, resource: this.#slotSamplers[11 + i] ?? sampler },
+          { binding: 15 + i, resource: views[9 + i] },
+          { binding: 17 + i, resource: this.#slotSamplers[9 + i] ?? sampler },
+        ]),
+        ...[0, 1, 2].flatMap((i) => [
+          { binding: SURFACE_COAT_BINDING + i, resource: views[6 + i] },
+          {
+            binding: SURFACE_COAT_SAMPLER + i,
+            resource: this.#slotSamplers[6 + i] ?? sampler,
+          },
+        ]),
         { binding: SURFACE_SPECULAR_INTENSITY_BINDING, resource: views[4] },
         { binding: SURFACE_SPECULAR_COLOR_BINDING, resource: views[5] },
         {

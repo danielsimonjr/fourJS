@@ -29,6 +29,12 @@ const slots = [
   ["occlusionMap", "occlusionTexture"],
   ["specularIntensityMap", "specularTexture"],
   ["specularColorMap", "specularColorTexture"],
+  ["clearcoatMap", "clearcoatTexture"],
+  ["clearcoatRoughnessMap", "clearcoatRoughnessTexture"],
+  ["clearcoatNormalMap", "clearcoatNormalTexture"],
+  ["transmissionMap", "transmissionTexture"],
+  ["sheenColorMap", "sheenColorTexture"],
+  ["sheenRoughnessMap", "sheenRoughnessTexture"],
 ] as const;
 
 /** Converts F(T(F(uv))) into glTF offset, scale and rotation, where F flips V. */
@@ -81,6 +87,7 @@ export function materialTextureWriter() {
       const color =
         native === "map" ||
         native === "emissiveMap" ||
+        native === "sheenColorMap" ||
         native === "specularColorMap";
       const cache = color ? colorImages : dataImages;
       let image = cache.get(texture);
@@ -113,7 +120,12 @@ export function materialTextureWriter() {
           wrapT: wraps[texture.wrapT ?? wrap],
         },
         transform: transform(rows, i * 8),
-        scale: native === "normalMap" ? standard?.normalScale : undefined,
+        scale:
+          native === "normalMap"
+            ? standard?.normalScale
+            : native === "clearcoatNormalMap"
+              ? standard?.clearcoatNormalScale
+              : undefined,
         strength:
           native === "occlusionMap" ? standard?.occlusionStrength : undefined,
       };

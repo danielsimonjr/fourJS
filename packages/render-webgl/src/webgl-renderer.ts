@@ -42,6 +42,7 @@ import {
   MAX_SKINNING_JOINTS,
   MAX_TEXTURE_SKINNING_JOINTS,
   RenderTarget,
+  type TransmissionCapture,
   buildInterpolatedRenderList,
   buildRenderList,
   getCubeBackground,
@@ -1450,6 +1451,8 @@ function effectiveMorphCount(count: number): number {
  * context, and a silent no-op would hide the bug.
  */
 export class WebglRenderer implements Renderer, ScreenEffectRenderer {
+  #transmission?: TransmissionCapture;
+
   /** The §6b channel required by `Renderer` — `contextlost`/`contextrestored`. */
   readonly events = new EventEmitter<RendererEventMap>();
 
@@ -2076,7 +2079,11 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     // byte-identity contract A-1's counters make.
     const batching = this.batching;
     const gpuTimer =
-      this.#gpuTimer !== null && this.#gpuTimer.armed ? this.#gpuTimer : null;
+      !this.#transmission?.renderingItems &&
+      this.#gpuTimer !== null &&
+      this.#gpuTimer.armed
+        ? this.#gpuTimer
+        : null;
     gpuTimer?.begin(gl);
     // Whether a texture is bound to unit 0 — the sprite path binds one, and
     // since R-19 so does an unlit or lit draw whose material carries a `map`,
@@ -2140,6 +2147,27 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     let framebufferBound = surface !== null;
 
     try {
+      const items =
+        this.#transmission?.renderingItems ??
+        (interpolation === undefined
+          ? buildRenderList(root, renderList)
+          : buildInterpolatedRenderList(
+              root,
+              interpolation.poseBuffer,
+              interpolation.alpha,
+              renderList,
+            ));
+      this.#transmission ??=
+        resolveStandardPipelineFactory()?.createTransmissionCapture?.();
+      this.#transmission?.prepare(
+        items,
+        views,
+        surfaceWidth,
+        surfaceHeight,
+        activeTarget?.format,
+        stencilAttached,
+        (_, view, capture) => this.render(root, [view], interpolation, capture),
+      );
       // Inside the envelope on purpose (R-4): the `finally` below unbinds it,
       // so a draw that throws mid-pass cannot leave this renderer's framebuffer
       // bound for whatever touches the context next. On the on-screen path this
@@ -2148,16 +2176,6 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
       if (surface !== null) {
         gl.bindFramebuffer(GL.FRAMEBUFFER, surface.framebuffer);
       }
-
-      const items =
-        interpolation === undefined
-          ? buildRenderList(root, renderList)
-          : buildInterpolatedRenderList(
-              root,
-              interpolation.poseBuffer,
-              interpolation.alpha,
-              renderList,
-            );
 
       // §67's other exhaustion case, and a development build only (R-23): a
       // clip on a surface with no stencil buffer has nothing to write its mask
@@ -3394,6 +3412,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               bindSurfaceTexture,
               item.worldMatrix,
               shadowActive && item.receiveShadow,
+              this.#transmission?.texture(view),
             );
           } else {
             if (activeKind !== "unlit") {
@@ -3973,6 +3992,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
    * them (§83).
    */
   dispose(): void {
+    this.#transmission?.dispose();
     if (this.#disposed) {
       return;
     }

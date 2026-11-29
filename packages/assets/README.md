@@ -79,6 +79,27 @@ without it a required extension is refused and an optional one uses the
 uncompressed accessors. Counts, sizes and budgets are verified and any ABI
 failure poisons the instance. ABI: `docs/guides/security-and-untrusted-content.md`.
 
+## OpenEXR images
+
+`createExrLoader()` imports a version 2, single-part scanline image with
+uncompressed, ZIPS (one-line zlib) or ZIP (sixteen-line zlib) storage.
+It produces bottom-row-first float32 RGBA and retains the signed data and
+display windows. Full-resolution half and float color channels may be mixed.
+Missing RGB components default to zero, and missing alpha defaults to one.
+A Y channel supplies grayscale when the selected layer has no RGB channels.
+Pass `{ layer: "beauty" }` to select names such as `beauty.R`. Other
+full-resolution channels are skipped. Stored alpha and channel values,
+including negatives, HDR, NaN and infinity, pass through without compositing
+or color-primary conversion.
+
+`await exportExr(image, { sampleType: "float", compression: "zip" })` returns
+an ArrayBuffer. The defaults are half and ZIP. Half export rejects finite
+values outside ±65504. The input file and decoded storage have independent
+`maximumBytes` and `maximumDecodedBytes` limits. Export bounds its worst-case
+uncompressed container with `maximumBytes` and temporary storage with
+`maximumWorkingBytes`. ZIP requires the host's zlib compression streams.
+Tiled, multipart, deep, subsampled and other compression modes are unsupported.
+
 ## glTF WebP and AVIF images
 
 Pass `decodeWebp` or `decodeAvif` to `createGltfLoader` to enable
@@ -180,3 +201,7 @@ edges are unsupported.
 ## DDS textures
 
 `createDdsTextureLoader({ face, level })` loads a selected surface as a native RGBA8 texture. It supports DXT1, DXT3, DXT5, 24-bit RGB/BGR and 32-bit RGBA/BGRA DDS files, including complete cubemaps. Face order is +X, −X, +Y, −Y, +Z, −Z. Both selectors default to zero. The loader checks the complete mip and face layout before decoding the selected surface.
+
+## KTX 1.1 textures
+
+`createKtx1TextureLoader({ face, level })` decodes 2D and cubemap surfaces stored as RGB/BGR, RGBA/BGRA or BC1/2/3 or ETC1 blocks. It reads both byte orders and normalizes explicit `KTXOrientation` metadata. Without orientation metadata it preserves the stored row order. Select the sampling color space with the native texture loader's `colorSpace` option.

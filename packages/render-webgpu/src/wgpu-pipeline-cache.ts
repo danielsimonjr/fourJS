@@ -363,6 +363,10 @@ export interface WgpuPipelineDescriptor {
   readonly emissiveMap?: boolean;
   /** Sample specular intensity and color using the extended surface group. */
   readonly specularMaps?: boolean;
+  readonly transmission?: boolean;
+  readonly transmissionMap?: boolean;
+  readonly sheenMaps?: boolean;
+  readonly clearcoatMaps?: boolean;
   /** Extended standard draw block with per-slot UV transforms. */
   readonly uvTransform?: boolean;
   readonly secondaryUv?: boolean;
@@ -444,6 +448,10 @@ export function pipelineKey(descriptor: WgpuPipelineDescriptor): string {
     key += "|oc:y";
   }
   if (descriptor.uvTransform) key += "|uv-transform";
+  if (descriptor.transmission) key += "|transmission";
+  if (descriptor.transmissionMap) key += "|transmission-map";
+  if (descriptor.sheenMaps) key += "|sheen-maps";
+  if (descriptor.clearcoatMaps) key += "|coat-maps";
   if (descriptor.specularMaps) key += "|specular-maps";
   if (descriptor.secondaryUv) key += "|uv1";
   if (descriptor.environment) key += "|env";
@@ -848,7 +856,10 @@ export class WgpuPipelineCache {
       (descriptor.normalMap === true ||
         descriptor.occlusionMap === true ||
         descriptor.emissiveMap === true ||
-        descriptor.specularMaps === true);
+        descriptor.specularMaps === true ||
+        descriptor.sheenMaps === true ||
+        descriptor.clearcoatMaps === true ||
+        descriptor.transmission === true);
     if (detail) {
       return this.#surfaceShadedLayoutFor(descriptor, drawProvider, lights);
     }
@@ -1019,7 +1030,7 @@ export class WgpuPipelineCache {
               : kind === "effect"
                 ? `effect|${effect ?? "copy"}`
                 : kind === "lit" || kind === "standard"
-                  ? `${kind}${vertexColors ? "|vc" : ""}${normals ? "|n" : ""}${map ? "|map" : ""}${kind === "standard" && metalRoughness ? "|mr" : ""}${shadow ? "|sh" : ""}${morph !== undefined ? `|mo:${morph}` : ""}${kind === "standard" ? `${surface.normal ? "|nm" : ""}${surface.occlusion ? "|oc" : ""}${surface.emissive ? "|em" : ""}${surface.specularMaps ? "|specular-maps" : ""}${surface.uvTransform ? "|uv-transform" : ""}${surface.secondaryUv ? "|uv1" : ""}` : ""}${instanced ? "|ins" : ""}${environment ? "|env" : ""}`
+                  ? `${kind}${vertexColors ? "|vc" : ""}${normals ? "|n" : ""}${map ? "|map" : ""}${kind === "standard" && metalRoughness ? "|mr" : ""}${shadow ? "|sh" : ""}${morph !== undefined ? `|mo:${morph}` : ""}${kind === "standard" ? `${surface.normal ? "|nm" : ""}${surface.occlusion ? "|oc" : ""}${surface.emissive ? "|em" : ""}${surface.transmission ? "|transmission" : ""}${surface.transmissionMap ? "|transmission-map" : ""}${surface.sheenMaps ? "|sheen-maps" : ""}${surface.clearcoatMaps ? "|coat-maps" : ""}${surface.specularMaps ? "|specular-maps" : ""}${surface.uvTransform ? "|uv-transform" : ""}${surface.secondaryUv ? "|uv1" : ""}` : ""}${instanced ? "|ins" : ""}${environment ? "|env" : ""}`
                   : `unlit${vertexColors ? "|vc" : ""}${map ? "|map" : ""}${morph === undefined ? "" : `|mo:${morph}`}`;
     const existing = this.#modules.get(key);
     if (existing !== undefined) {
@@ -1105,7 +1116,10 @@ export class WgpuPipelineCache {
               descriptor.normalMap === true ||
               descriptor.occlusionMap === true ||
               descriptor.emissiveMap === true ||
-              descriptor.specularMaps === true)),
+              descriptor.specularMaps === true ||
+              descriptor.sheenMaps === true ||
+              descriptor.clearcoatMaps === true ||
+              descriptor.transmissionMap === true)),
         descriptor.morph,
         descriptor.instanced === true,
         descriptor.vertexColors,
@@ -1154,6 +1168,10 @@ export class WgpuPipelineCache {
             occlusion: descriptor.occlusionMap === true,
             emissive: descriptor.emissiveMap === true,
             specularMaps: descriptor.specularMaps,
+            sheenMaps: descriptor.sheenMaps,
+            clearcoatMaps: descriptor.clearcoatMaps,
+            transmission: descriptor.transmission,
+            transmissionMap: descriptor.transmissionMap,
             uvTransform: descriptor.uvTransform,
             secondaryUv: descriptor.secondaryUv,
           }
