@@ -145,3 +145,65 @@ describe("native 3D convex hull construction", () => {
       expect(() => convexGeometry(points)).toThrow(/noncoplanar finite points/);
   });
 });
+
+it("keeps opposite half-edges, outward normals and the Qhull volume for a nearly coplanar cap", () => {
+  // Reduced from the positive half of a plane-clipped point cloud. The two
+  // nearby vertices delimit a very narrow triangle on the clipping plane.
+  const points = [
+    point(-0.5953042944971965, 0.26105595132212245, 0.25667082206065495),
+    point(-0.30898147837528034, 0.534466087315879, 0.8602271208291997),
+    point(-0.3088044739568137, 0.5345284151101705, 0.8603692442401586),
+    point(0.822451904173096, 0.007307911573784673, -0.23516670714040946),
+    point(0.49777806105378897, -0.17660556525315324, -0.6465174731250467),
+    point(-0.9229055889882147, -0.9533746624365449, 0.5121437557972968),
+    point(0.08668841514736414, -0.49364088801667094, 0.8730099964886904),
+  ];
+  for (let start = 0; start < points.length; start++) {
+    const order = points.slice(start).concat(points.slice(0, start));
+    for (const cloud of [order, [...order].reverse()]) {
+      const hull = new ConvexHull(cloud),
+        faces = hull.faces;
+      expect(faces).toHaveLength(10);
+      expect(cloud.every((p) => hull.containsPoint(p))).toBe(true);
+      const ids = new Map(
+        faces.flatMap((f) => [f.a, f.b, f.c]).map((p, i) => [p, i]),
+      );
+      const directed = new Set<string>();
+      let volume = 0;
+      for (const { a, b, c, normal } of faces) {
+        for (const [u, v] of [
+          [a, b],
+          [b, c],
+          [c, a],
+        ]) {
+          const key = ids.get(u) + "," + ids.get(v);
+          expect(directed.has(key)).toBe(false);
+          directed.add(key);
+        }
+        const center = point(
+          (a.x + b.x + c.x) / 3,
+          (a.y + b.y + c.y) / 3,
+          (a.z + b.z + c.z) / 3,
+        );
+        expect(
+          hull.containsPoint(
+            point(
+              center.x + normal.x * 1e-8,
+              center.y + normal.y * 1e-8,
+              center.z + normal.z * 1e-8,
+            ),
+          ),
+        ).toBe(false);
+        volume +=
+          (a.x * (b.y * c.z - b.z * c.y) +
+            a.y * (b.z * c.x - b.x * c.z) +
+            a.z * (b.x * c.y - b.y * c.x)) /
+          6;
+      }
+      for (const edge of directed)
+        expect(directed.has(edge.split(",").reverse().join(","))).toBe(true);
+      // Independent scipy.spatial.ConvexHull result for these binary64 points.
+      expect(volume).toBeCloseTo(0.68706093172352, 13);
+    }
+  }
+});
