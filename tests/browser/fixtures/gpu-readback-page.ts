@@ -1,3 +1,4 @@
+import { probeSkinnedGltf } from "./skinned-gltf-page.js";
 import { probeAlphaCutoff } from "./alpha-cutoff-page.js";
 
 import { probeHdrOutput } from "./hdr-output-page.js";
@@ -22,6 +23,7 @@ import {
 
 declare global {
   interface Window {
+    fourSkinnedGltfProbe?: typeof probeSkinnedGltf;
     fourAlphaCutoffProbe?: typeof probeAlphaCutoff;
 
     fourHdrOutputProbe?: typeof probeHdrOutput;
@@ -32,6 +34,7 @@ declare global {
     ) => Promise<{ snapshot: number[]; sampled: number[] }>;
   }
 }
+window.fourSkinnedGltfProbe = probeSkinnedGltf;
 window.fourAlphaCutoffProbe = probeAlphaCutoff;
 
 window.fourHdrOutputProbe = probeHdrOutput;
