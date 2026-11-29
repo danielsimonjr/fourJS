@@ -780,7 +780,6 @@ function countDraw(
  */
 export class WebgpuRenderer implements Renderer {
   readonly #transmission = new TransmissionCapture();
-  #captureItems: RenderItem[] | null = null;
 
   /** The §6b channel required by `Renderer` — `contextlost` (see the module header). */
   readonly events = new EventEmitter<RendererEventMap>();
@@ -1344,7 +1343,7 @@ export class WebgpuRenderer implements Renderer {
     // §36's once-per-frame instance-upload gate (WP-R1.8): pure CPU state,
     // advanced per render call, compared by nothing else — a particle-less
     // frame records not one call more or less for it.
-    if (this.#captureItems === null) this.#frameOrdinal += 1;
+    if (this.#transmission.renderingItems === null) this.#frameOrdinal += 1;
 
     // §61's fourth argument (R-4): resolved before anything else, because a
     // disposed target skips the whole frame and an allocation is what gives
@@ -1364,7 +1363,7 @@ export class WebgpuRenderer implements Renderer {
       targetRecord === null ? this.#format : targetRecord.colorFormat;
 
     const items =
-      this.#captureItems ??
+      this.#transmission.renderingItems ??
       (interpolation === undefined
         ? buildRenderList(root, this.#renderList)
         : buildInterpolatedRenderList(
@@ -1380,22 +1379,15 @@ export class WebgpuRenderer implements Renderer {
       targetRecord?.height ??
       Math.max(1, Math.round(this.#height * this.#resolution));
 
-    if (this.#captureItems === null) {
+    if (this.#transmission.renderingItems === null) {
       this.#transmission.prepare(
         items,
         views,
         surfaceWidth,
         surfaceHeight,
-        activeTarget?.format ?? "rgba8",
+        activeTarget?.format,
         activeTarget?.stencil ?? true,
-        (opaque, view, capture) => {
-          this.#captureItems = opaque;
-          try {
-            this.render(root, [view], interpolation, capture);
-          } finally {
-            this.#captureItems = null;
-          }
-        },
+        (_, view, capture) => this.render(root, [view], interpolation, capture),
       );
       this.#frameFormat = targetRecord?.colorFormat ?? this.#format;
     }
