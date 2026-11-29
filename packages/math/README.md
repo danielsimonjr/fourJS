@@ -44,3 +44,7 @@ Workspace name `@fourjs/math`; publishes as `@danielsimonjr/fourjs-math`.
 linear Rec. 2020 colors. Use `"linear"` as the destination for native material
 colors. Negative and HDR components are preserved. `rgbLuminance(rgb, space)`
 returns relative luminance in the source gamut.
+
+## Procedural noise
+
+Use `improvedNoise(x, y, z)` for a repeatable Perlin field with a 256-unit lattice period. A `SimplexNoise` instance samples planes, volumes, and time-varying volumes through `sample2`, `sample3`, and `sample4`. Pass a seeded random function to its constructor to choose a different reproducible field.
