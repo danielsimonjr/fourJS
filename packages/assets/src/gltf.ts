@@ -67,8 +67,8 @@
  * `KHR_materials_ior`, and `KHR_materials_emissive_strength`,
  * sparse accessors, more than four morph targets (`primitive.targets.length`
  * or `meshes.weights`/`nodes.weights` outside 1..4, a target `TANGENT`
- * stream), `CUBICSPLINE` samplers, `MASK` alpha (no cutoff in the material
- * tier), strip/fan primitive modes, `TEXCOORD_1`-indexed texture slots,
+ * stream), `MASK` alpha (no cutoff in the material tier), strip/fan
+ * primitive modes, `TEXCOORD_1`-indexed texture slots,
  * accessors without a buffer view (except Draco-backed ones), and non-base64
  * `data:` URIs.
  *
@@ -402,13 +402,15 @@ export interface GltfChannelRecord {
   /** Which transform channel the keyframes drive. */
   readonly path: GltfChannelPath;
   /** Sampler interpolation, in the engine's §17 spelling. */
-  readonly interpolation: "linear" | "step";
+  readonly interpolation: "linear" | "step" | "hermite";
   /** Keyframe times in seconds — finite, strictly increasing (§85). */
   readonly times: Float32Array;
   /**
    * Keyframe values, tightly packed — 3 floats per key for
    * `translation`/`scale`, 4 for `rotation`, N (the node's target count) for
-   * `weights`. Finite (§96).
+   * `weights`. Hermite channels pack three consecutive groups of that width
+   * per key: incoming derivative, value, outgoing derivative. Derivatives
+   * are per second and all entries are finite (§96).
    */
   readonly values: Float32Array;
 }
@@ -2821,14 +2823,12 @@ async function parseGltf(
       );
       const samplerWhere = `${where}.samplers[${String(samplerIndex)}]`;
       const interpolationValue = sampler["interpolation"] ?? "LINEAR";
-      if (interpolationValue === "CUBICSPLINE") {
-        refuse(
-          url,
-          `${samplerWhere}.interpolation`,
-          "CUBICSPLINE samplers are refused by name at this tier.",
-        );
-      }
-      if (interpolationValue !== "LINEAR" && interpolationValue !== "STEP") {
+      const cubic = interpolationValue === "CUBICSPLINE";
+      if (
+        !cubic &&
+        interpolationValue !== "LINEAR" &&
+        interpolationValue !== "STEP"
+      ) {
         const label =
           typeof interpolationValue === "string"
             ? interpolationValue
@@ -2853,13 +2853,21 @@ async function parseGltf(
         `${samplerWhere}.output`,
       );
       const times = readTimes(context, inputIndex, `${samplerWhere}.input`);
+      if (cubic && times.length < 2) {
+        refuse(
+          url,
+          `${samplerWhere}.input`,
+          "CUBICSPLINE requires at least two keyframes.",
+        );
+      }
+      const groups = times.length * (cubic ? 3 : 1);
       const values =
         path === "weights"
           ? readFloats(
               context,
               outputIndex,
               ["SCALAR"],
-              "none",
+              "all",
               `${samplerWhere}.output`,
             )
           : path === "rotation"
@@ -2881,7 +2889,7 @@ async function parseGltf(
         path === "rotation"
           ? 4
           : path === "weights"
-            ? values.length / times.length
+            ? values.length / groups
             : 3;
       if (
         path === "weights" &&
@@ -2896,18 +2904,24 @@ async function parseGltf(
           { found: components },
         );
       }
-      if (values.length !== times.length * components) {
+      if (values.length !== groups * components) {
         refuse(
           url,
           `${samplerWhere}.output`,
-          `carries ${String(values.length / components)} keys for ${String(times.length)} times.`,
+          cubic
+            ? `CUBICSPLINE requires an incoming tangent, value and outgoing tangent for each of ${String(times.length)} times.`
+            : `carries ${String(values.length / components)} keys for ${String(times.length)} times.`,
           { keys: values.length / components, times: times.length },
         );
       }
       channels.push({
         node,
         path,
-        interpolation: interpolationValue === "STEP" ? "step" : "linear",
+        interpolation: cubic
+          ? "hermite"
+          : interpolationValue === "STEP"
+            ? "step"
+            : "linear",
         times,
         values,
       });
