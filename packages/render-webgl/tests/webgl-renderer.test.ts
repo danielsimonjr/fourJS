@@ -8470,7 +8470,7 @@ describe("StandardProgram — compilation and linking (§59, §61, §89)", () =>
       "occlusionStrengthOffset",
       "dielectricReflectanceOffset",
       "environmentMap",
-      "environmentIntensity",
+      "environmentIntensity", "specularOffset","specularMaps","specularIntensityMap","specularColorMap",
       // §68's light set (R-17, 2026-08-09) — the same five names, in the same
       // order, as the lit pipeline's, because both resolve them through the
       // one `PunctualLightUniforms.resolve`.
@@ -8569,7 +8569,7 @@ describe("StandardProgram — compilation and linking (§59, §61, §89)", () =>
     expect(gl.countOf("uniform4fv")).toBe(3);
     expect(
       Array.from(gl.callsOf("uniform4fv").at(-1)?.args[1] as Float32Array),
-    ).toEqual(Array(40).fill(0));
+    ).toEqual(Array(56).fill(0));
   });
 
   it("uploads the view-projection, the model matrix and the base colour", () => {

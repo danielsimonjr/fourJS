@@ -141,7 +141,7 @@ import {
   type NodeMaterialProgram,
   type NodeMaterialPrograms,
 } from "./node-pipeline-registry.js";
-import { NORMAL_TEXTURE_UNIT, OCCLUSION_TEXTURE_UNIT } from "./gl-standard.js";
+import { NORMAL_TEXTURE_UNIT, OCCLUSION_TEXTURE_UNIT, SPECULAR_TEXTURE_UNIT } from "./gl-standard.js";
 import { resolveMorphSources } from "./gl-morph-registry.js";
 import { resolveShadowAtlasGlsl } from "./gl-shadow-atlas-registry.js";
 import {
@@ -2126,6 +2126,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     let emissiveBound = false;
     let normalBound = false;
     let occlusionBound = false;
+    let specularBound = 0;
     // §69 (R-18): whether this frame bound a shadow map to
     // `SHADOW_TEXTURE_UNIT`, so the `finally` knows whether it has one to
     // unbind. A frame in which nothing casts never touches unit 1 at all.
@@ -3456,6 +3457,19 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               gl.bindTexture(GL.TEXTURE_2D, occlusionTexture);
               occlusionBound = true;
             }
+            let specularMaps=0;
+            for(let i=0;i<2;i++){
+              const source = i===0 ? item.material.specularIntensityMap : item.material.specularColorMap;
+              if(!source) continue;
+              const texture=resolveTexture(textures, renderTargets,activeTarget,source);
+              if(texture===null) continue;
+              gl.activeTexture(GL.TEXTURE0 + SPECULAR_TEXTURE_UNIT+i);
+              mapUnitActive=false;
+              gl.bindTexture(GL.TEXTURE_2D,texture);
+              specularMaps |= 1<<i;
+              specularBound |= 1<<i;
+            }
+            standardProgram.setSpecular?.(item.material.specularIntensity,item.material.specularColor,specularMaps);
             standardProgram.setTextureTransforms?.(
               item.material.textureTransformRows ?? null,
               item.material.version,
@@ -3589,7 +3603,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
           mapUnitActive ||
           emissiveBound ||
           normalBound ||
-          occlusionBound
+          occlusionBound || specularBound !== 0
         ) {
           gl.activeTexture(GL.TEXTURE0 + METAL_ROUGHNESS_TEXTURE_UNIT);
         }
@@ -3607,7 +3621,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
           metalRoughnessBound ||
           mapUnitActive ||
           normalBound ||
-          occlusionBound
+          occlusionBound || specularBound !== 0
         ) {
           gl.activeTexture(GL.TEXTURE0 + EMISSIVE_TEXTURE_UNIT);
         }
@@ -3622,7 +3636,11 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
         gl.activeTexture(GL.TEXTURE0 + OCCLUSION_TEXTURE_UNIT);
         gl.bindTexture(GL.TEXTURE_2D, null);
       }
-      if (normalBound || occlusionBound) gl.activeTexture(GL.TEXTURE0);
+      for(let i=0;i<2;i++) if(specularBound & (1<<i)){
+        gl.activeTexture(GL.TEXTURE0+SPECULAR_TEXTURE_UNIT+i);
+        gl.bindTexture(GL.TEXTURE_2D,null);
+      }
+      if (normalBound || occlusionBound || specularBound !== 0) gl.activeTexture(GL.TEXTURE0);
       // §60's node texture units (RFC 0001), released on the same terms as
       // unit 0's albedo: bound during the frame, left bound by nothing. Zero
       // iterations — and zero calls — in every frame that drew no textured

@@ -4866,7 +4866,7 @@ describe("WebgpuRenderer standard surface maps (WP-W4.2)", () => {
     ).toHaveLength(1);
   });
 
-  it("binds the five-entry surface group at group 2 for a normal map", () => {
+  it("binds the surface group at group 2 for a normal map", () => {
     const material = new TestStandardMaterial();
     material.normalMap = new TestTexture();
     draw(material);
@@ -4875,7 +4875,7 @@ describe("WebgpuRenderer standard surface maps (WP-W4.2)", () => {
     expect(layoutLabels(harness.gpu)).toContain("fourJS:surface");
     const groups = surfaceGroups();
     expect(groups).toHaveLength(1);
-    expect(groups[0]?.entries.map((e) => e.binding)).toEqual([0, 1, 2, 3, 4]);
+    expect(groups[0]?.entries.map((e) => e.binding)).toEqual([0, 1, 2, 3, 4,5,6,7,8]);
     expect(bindGroupOffsets(harness.gpu, 2)).toHaveLength(1);
     expect(bindGroupOffsets(harness.gpu, 3)).toEqual([]);
     expect(

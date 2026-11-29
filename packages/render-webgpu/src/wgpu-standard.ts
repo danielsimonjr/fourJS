@@ -148,6 +148,8 @@ export interface SurfaceMaps {
   readonly emissive: boolean;
   /** Sample each slot with its material UV transform. */
   readonly uvTransform?: boolean;
+  /** Sample dielectric weight and color maps, using white for a missing slot. */
+  readonly specularMaps?: boolean;
 }
 
 /** No detail maps — the landed variants, byte-identical. */
@@ -167,6 +169,8 @@ export const SURFACE_DEFAULT_TEXELS = Object.freeze({
   normal: [128, 128, 255, 255],
   occlusion: [255, 255, 255, 255],
   emissive: [255, 255, 255, 255],
+  specularIntensity: [255,255,255,255],
+  specularColor: [255,255,255,255],
 } as const);
 
 /**
@@ -192,6 +196,7 @@ export function surfaceBindingWgsl(
   if (surface.emissive) {
     lines.push(decl(SURFACE_EMISSIVE_BINDING, "emissiveTexture"));
   }
+  if(surface.specularMaps) lines.push(decl(5,"specularIntensityTexture"),decl(6,"specularColorTexture"), `@group(${g}) @binding(7) var specularIntensitySampler : sampler;`, `@group(${g}) @binding(8) var specularColorSampler : sampler;`);
   return lines.join("\n");
 }
 
@@ -312,7 +317,7 @@ export const STANDARD_MORPH_WEIGHTS_OFFSET = 240;
 const ENVIRONMENT_WGSL = `
 @group(1) @binding(3) var environmentMap : texture_cube<f32>;
 @group(1) @binding(4) var environmentSampler : sampler;
-fn environmentLobe(n: vec3<f32>, v: vec3<f32>, diffuse: vec3<f32>, f0: vec3<f32>, alpha2: f32) -> vec3<f32> {
+fn environmentLobe(n: vec3<f32>, v: vec3<f32>, diffuse: vec3<f32>, f0: vec3<f32>, f90: f32, alpha2: f32) -> vec3<f32> {
   let r = reflect(-v,n);
   let upN = select(vec3<f32>(1,0,0), vec3<f32>(0,0,1), abs(n.z)<0.99);
   let upR = select(vec3<f32>(1,0,0), vec3<f32>(0,0,1), abs(r.z)<0.99);
@@ -337,7 +342,7 @@ fn environmentLobe(n: vec3<f32>, v: vec3<f32>, diffuse: vec3<f32>, f0: vec3<f32>
     weight += w;
   }
   let nv = clamp(dot(n,v),0.0,1.0);
-  let fresnel = f0 + (max(vec3<f32>(1.0-sqrt(sqrt(alpha2))),f0)-f0)*pow(1.0-nv,5.0);
+  let fresnel = f0 + (max(vec3<f32>(f90*(1.0-sqrt(sqrt(alpha2)))),f0)-f0)*pow(1.0-nv,5.0);
   return lights.counts.y*(irradiance*diffuse*(1.0-fresnel)/32.0 + radiance*fresnel/max(weight,1e-5));
 }`;
 
@@ -368,7 +373,7 @@ export function standardShaderSource(
   instanced = false,
   environment = false,
 ): string {
-  const detail = surface.normal || surface.occlusion || surface.emissive;
+  const detail = surface.normal || surface.occlusion || surface.emissive || surface.specularMaps === true;
   const surfaceGroup = map
     ? SHADED_MR_BIND_GROUP_INDEX
     : SHADED_MAP_BIND_GROUP_INDEX;
@@ -381,7 +386,7 @@ export function standardShaderSource(
   if (surface.uvTransform) {
     drawBlock = drawBlock.replace(
       "\n};",
-      "\n  @align(256) uvRows : array<vec4<f32>, 10>,\n};",
+      "\n  @align(256) uvRows : array<vec4<f32>, 14>,\n};",
     );
     drawBlock += `
 fn materialUv(uv: vec2<f32>, row: u32) -> vec2<f32> {
@@ -439,6 +444,7 @@ fn directLobe(
   nDotL : f32,
   diffuseColor : vec3<f32>,
   f0 : vec3<f32>,
+  f90 : f32,
   alpha2 : f32,
 ) -> vec3<f32> {
   let h = normalize(l + v);
@@ -453,19 +459,19 @@ fn directLobe(
   let visibilityL = nDotV * sqrt(nDotL * nDotL * (1.0 - alpha2) + alpha2);
   let visibility = 0.5 / max(visibilityV + visibilityL, 1e-6);
 
-  let fresnel = f0 + (vec3<f32>(1.0) - f0) * pow(1.0 - vDotH, 5.0);
+  let fresnel = f0 + (vec3<f32>(f90) - f0) * pow(1.0 - vDotH, 5.0);
   let specular = vec3<f32>(distribution * visibility) * fresnel;
 
   return diffuseColor + specular;
 }
 
-fn layeredLobe(n:vec3<f32>, v:vec3<f32>, l:vec3<f32>, nDotL:f32, diffuseColor:vec3<f32>, f0:vec3<f32>, alpha2:f32) -> vec3<f32> {
-  let base = directLobe(n,v,l,nDotL,diffuseColor,f0,alpha2);
+fn layeredLobe(n:vec3<f32>, v:vec3<f32>, l:vec3<f32>, nDotL:f32, diffuseColor:vec3<f32>, f0:vec3<f32>, f90:f32, alpha2:f32) -> vec3<f32> {
+  let base = directLobe(n,v,l,nDotL,diffuseColor,f0,f90,alpha2);
   if(draw.coat.x==0.0) { return base; }
   let fresnel = 0.04 + 0.96 * pow(1.0 - clamp(dot(n,v),0.0,1.0),5.0);
   let r=max(draw.coat.y,MIN_ROUGHNESS);
   return base*(1.0-draw.coat.x*fresnel) + draw.coat.x*
-    directLobe(n,v,l,nDotL,vec3<f32>(0.0),vec3<f32>(0.04),r*r*r*r);
+    directLobe(n,v,l,nDotL,vec3<f32>(0.0),vec3<f32>(0.04),1.0,r*r*r*r);
 }
 
 @fragment
@@ -496,7 +502,10 @@ ${
   let metalness = draw.surface.x;`
   }
   let diffuseColor = albedo * (1.0 - metalness);
-  let f0 = mix(vec3<f32>(DIELECTRIC_F0 + draw.emissive.w), albedo, metalness);
+  var specularFactors = vec4<f32>(1.0) - vec4<f32>(unpack2x16unorm(bitcast<u32>(draw.coat.z)), unpack2x16unorm(bitcast<u32>(draw.coat.w)));${surface.specularMaps ? `
+  specularFactors *= vec4<f32>(textureSample(specularColorTexture, specularColorSampler, ${uv(6)}).rgb, textureSample(specularIntensityTexture, specularIntensitySampler, ${uv(5)}).a);` : ""}
+  let f0 = mix(min(vec3<f32>(1.0), (DIELECTRIC_F0 + draw.emissive.w) * specularFactors.rgb) * specularFactors.a, albedo, metalness);
+  let f90 = mix(specularFactors.a, 1.0, metalness);
   let normalLength = length(input.normal);
   var nHemi = select(vec3<f32>(0.0), input.normal / normalLength, normalLength > 0.0);${
     surface.normal
@@ -524,11 +533,11 @@ ${
     let alpha2 = alpha * alpha;${
       environment
         ? `
-    var indirect = environmentLobe(n, v, diffuseColor, f0, alpha2) * coatTransmission;
+    var indirect = environmentLobe(n, v, diffuseColor, f0, f90, alpha2) * coatTransmission;
     if (draw.coat.x > 0.0) {
       var coatAlpha = max(draw.coat.y,MIN_ROUGHNESS);
       coatAlpha *= coatAlpha;
-      indirect += draw.coat.x * environmentLobe(n,v,vec3<f32>(0),vec3<f32>(0.04),coatAlpha*coatAlpha);
+      indirect += draw.coat.x * environmentLobe(n,v,vec3<f32>(0),vec3<f32>(0.04),1.0,coatAlpha*coatAlpha);
     }
     shaded += indirect${surface.occlusion ? " * occlusion" : ""};`
         : ""
@@ -540,11 +549,11 @@ ${
     if (nDotL > 0.0) {
       ${
         shadow
-          ? `var direct = layeredLobe(n, v, l, nDotL, diffuseColor, f0, alpha2)
+          ? `var direct = layeredLobe(n, v, l, nDotL, diffuseColor, f0, f90, alpha2)
         * lights.lightColor.xyz * nDotL;
       direct = direct * shadowFactor(input.worldPosition, n);
       shaded = shaded + direct;`
-          : `shaded = shaded + layeredLobe(n, v, l, nDotL, diffuseColor, f0, alpha2)
+          : `shaded = shaded + layeredLobe(n, v, l, nDotL, diffuseColor, f0, f90, alpha2)
         * lights.lightColor.xyz * nDotL;`
       }
     }
@@ -555,7 +564,7 @@ ${
       let pnDotL = dot(n, punctual.direction);
       if (pnDotL > 0.0) {
         shaded = shaded
-          + layeredLobe(n, v, punctual.direction, pnDotL, diffuseColor, f0, alpha2)
+          + layeredLobe(n, v, punctual.direction, pnDotL, diffuseColor, f0, f90, alpha2)
           * punctual.irradiance * pnDotL${
             shadow
               ? `

@@ -57,6 +57,8 @@ export interface StandardPipeline {
     clearcoat?: number,
     clearcoatRoughness?: number,
   ): void;
+  /** Selects dielectric strength, tint and authored texture flags. */
+  setSpecular?(intensity?: number, color?: readonly number[], maps?: number): void;
   /** Selects the cube-map lighting strength for this view. */
   setEnvironment(intensity: number): void;
   /** Uploads the scene ambient term (§68). */

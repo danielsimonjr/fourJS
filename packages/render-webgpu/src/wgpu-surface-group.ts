@@ -65,6 +65,7 @@ const SLOTS: readonly SlotName[] = [
   "normal",
   "occlusion",
   "emissive",
+  "specularIntensity", "specularColor",
 ];
 
 /** The texture sources of one standard draw; `null` is an absent slot. */
@@ -73,6 +74,10 @@ export interface SurfaceSources {
   readonly normal: WgpuCacheableTexture | null;
   readonly occlusion: WgpuCacheableTexture | null;
   readonly emissive: WgpuCacheableTexture | null;
+  /** Alpha-channel dielectric strength. */
+  readonly specularIntensity?: WgpuCacheableTexture | null;
+  /** RGB dielectric tint. */
+  readonly specularColor?: WgpuCacheableTexture | null;
 }
 
 /** Per-renderer store of surface bind groups and the default texels. */
@@ -109,10 +114,10 @@ export class WgpuSurfaceGroupCache {
     views.length = 0;
     let sampler: GpuSampler | null = null;
     for (let i = 0; i < SLOTS.length; i += 1) {
-      const source = sources[SLOTS[i]];
+      const source = sources[SLOTS[i]] ?? null;
       if (source === null) {
         records[i] = null;
-        views.push(this.#defaultView(SLOTS[i]));
+        views.push(this.#defaultView(i >= 4 ? "emissive" : SLOTS[i]));
         continue;
       }
       if (isRenderTargetTexture(source)) {
@@ -144,7 +149,7 @@ export class WgpuSurfaceGroupCache {
 
   #lookup(views: readonly GpuTextureView[], sampler: GpuSampler): GpuBindGroup {
     let map: WeakMap<object, unknown> = this.#groups;
-    for (let i = 0; i < 3; i += 1) {
+    for (let i = 0; i < views.length-1; i += 1) {
       const key = views[i];
       let next = map.get(key) as WeakMap<object, unknown> | undefined;
       if (next === undefined) {
@@ -153,7 +158,7 @@ export class WgpuSurfaceGroupCache {
       }
       map = next;
     }
-    const last = views[3];
+    const last = views[views.length-1];
     const existing = map.get(last) as GpuBindGroup | undefined;
     if (existing !== undefined) {
       return existing;
@@ -176,6 +181,10 @@ export class WgpuSurfaceGroupCache {
           binding: SURFACE_EMISSIVE_BINDING,
           resource: views[3],
         },
+        {binding:5, resource:views[4]},
+        {binding:6, resource:views[5]},
+        {binding:7, resource:this.#records[4]?.sampler ?? sampler},
+        {binding:8, resource:this.#records[5]?.sampler ?? sampler},
       ],
     });
     map.set(last, group);

@@ -78,6 +78,7 @@ export interface WgpuPipelineRequest {
   readonly normalMap: boolean;
   readonly occlusionMap: boolean;
   readonly emissiveMap: boolean;
+  readonly specularMaps: boolean;
   readonly uvTransform?: boolean;
   readonly environment?: boolean;
 }
@@ -113,6 +114,7 @@ export class WgpuPipelineMemo {
   #normalMap = false;
   #occlusionMap = false;
   #emissiveMap = false;
+  #specularMaps = false;
   #uvTransform = false;
   #environment = false;
 
@@ -178,6 +180,7 @@ export class WgpuPipelineMemo {
       this.#normalMap === request.normalMap &&
       this.#occlusionMap === request.occlusionMap &&
       this.#emissiveMap === request.emissiveMap &&
+      this.#specularMaps === request.specularMaps &&
       this.#uvTransform === (request.uvTransform === true) &&
       this.#environment === (request.environment === true) &&
       this.#hasStencil === hasStencil &&
@@ -217,6 +220,7 @@ export class WgpuPipelineMemo {
       ...(request.normalMap ? { normalMap: true } : {}),
       ...(request.occlusionMap ? { occlusionMap: true } : {}),
       ...(request.emissiveMap ? { emissiveMap: true } : {}),
+      ...(request.specularMaps ? { specularMaps: true } : {}),
       ...(request.uvTransform ? { uvTransform: true } : {}),
       ...(request.environment ? { environment: true } : {}),
     };
@@ -243,6 +247,7 @@ export class WgpuPipelineMemo {
     this.#normalMap = request.normalMap;
     this.#occlusionMap = request.occlusionMap;
     this.#emissiveMap = request.emissiveMap;
+    this.#specularMaps = request.specularMaps;
     this.#uvTransform = request.uvTransform === true;
     this.#environment = request.environment === true;
     this.#hasStencil = hasStencil;
@@ -283,6 +288,7 @@ export interface MutableWgpuPipelineRequest {
   normalMap: boolean;
   occlusionMap: boolean;
   emissiveMap: boolean;
+  specularMaps: boolean;
   uvTransform: boolean;
   environment: boolean;
 }
@@ -310,6 +316,7 @@ export function createPipelineRequest(): MutableWgpuPipelineRequest {
     normalMap: false,
     occlusionMap: false,
     emissiveMap: false,
+    specularMaps: false,
     uvTransform: false,
     environment: false,
   };

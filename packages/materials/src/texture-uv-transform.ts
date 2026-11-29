@@ -1,6 +1,6 @@
 /** A texture binding on a metallic-roughness material. */
 export type StandardTextureSlot =
-  "map" | "metalRoughnessMap" | "emissiveMap" | "normalMap" | "occlusionMap";
+  "map" | "metalRoughnessMap" | "emissiveMap" | "normalMap" | "occlusionMap" | "specularIntensityMap" | "specularColorMap";
 
 /** Scales UVs about the origin, rotates them counterclockwise in radians, then adds an offset. */
 export interface TextureUvTransform {
@@ -24,6 +24,8 @@ export const STANDARD_TEXTURE_SLOTS = [
   "emissiveMap",
   "normalMap",
   "occlusionMap",
+  "specularIntensityMap",
+  "specularColorMap",
 ] as const;
 
 /** Writes two padded affine rows relative to identity, ready for either backend. */

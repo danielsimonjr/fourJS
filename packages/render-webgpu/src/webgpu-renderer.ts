@@ -717,7 +717,7 @@ function resolveFrameTexture(
  */
 function surfaceMapOf(
   material: object,
-  field: "normalMap" | "occlusionMap" | "emissiveMap",
+  field: "normalMap" | "occlusionMap" | "emissiveMap" | "specularIntensityMap" | "specularColorMap",
 ): WgpuCacheableTexture | null {
   return (
     (material as Record<string, WgpuCacheableTexture | null | undefined>)[
@@ -1079,6 +1079,7 @@ export class WebgpuRenderer implements Renderer {
   #uniformCapacity = 0;
 
   #uniformStaging = new Float32Array(0);
+  #uniformWords = new Uint32Array(0);
 
   #depthTexture: GpuTexture | null = null;
 
@@ -2256,12 +2257,16 @@ export class WebgpuRenderer implements Renderer {
           let useNormalMap = false;
           let useOcclusionMap = false;
           let useEmissiveMap = false;
+          let useSpecularMaps=false;
           if (item.kind === "standard" && record.uvBuffer !== null) {
             const normalSource = surfaceMapOf(item.material, "normalMap");
             const occlusionSource = surfaceMapOf(item.material, "occlusionMap");
             const emissiveSource = surfaceMapOf(item.material, "emissiveMap");
+            const specularIntensity=surfaceMapOf(item.material, "specularIntensityMap");
+            const specularColor=surfaceMapOf(item.material,"specularColorMap");
+            useSpecularMaps=specularIntensity!==null || specularColor!==null;
             if (
-              normalSource !== null ||
+              useSpecularMaps || normalSource !== null ||
               occlusionSource !== null ||
               emissiveSource !== null
             ) {
@@ -2270,6 +2275,8 @@ export class WebgpuRenderer implements Renderer {
               sources.normal = normalSource;
               sources.occlusion = occlusionSource;
               sources.emissive = emissiveSource;
+              sources.specularIntensity=specularIntensity;
+              sources.specularColor=specularColor;
               surfaceBindGroup =
                 this.#surfaces?.acquire(
                   textures,
@@ -2359,13 +2366,14 @@ export class WebgpuRenderer implements Renderer {
           request.normalMap = useNormalMap;
           request.occlusionMap = useOcclusionMap;
           request.emissiveMap = useEmissiveMap;
+          request.specularMaps = useSpecularMaps;
           const uvRows =
             item.kind === "standard" &&
             (useMap ||
               useMetalRoughness ||
               useNormalMap ||
               useOcclusionMap ||
-              useEmissiveMap)
+              useEmissiveMap || useSpecularMaps)
               ? (item.material.textureTransformRows ?? null)
               : null;
           request.uvTransform = uvRows !== null;
@@ -2576,6 +2584,7 @@ export class WebgpuRenderer implements Renderer {
         request.normalMap = false;
         request.occlusionMap = false;
         request.emissiveMap = false;
+        request.specularMaps = false;
         request.uvTransform = false;
         request.environment = false;
         const pipeline = this.#pipelineMemo.acquire(pipelines, request);
@@ -3866,6 +3875,7 @@ export class WebgpuRenderer implements Renderer {
     request.normalMap = false;
     request.occlusionMap = false;
     request.emissiveMap = false;
+        request.specularMaps = false;
     request.uvTransform = false;
     request.environment = false;
     const pipeline = this.#pipelineMemo.acquire(pipelines, request);
@@ -3984,6 +3994,7 @@ export class WebgpuRenderer implements Renderer {
     request.normalMap = false;
     request.occlusionMap = false;
     request.emissiveMap = false;
+        request.specularMaps = false;
     request.uvTransform = false;
     request.environment = false;
     const pipeline = this.#pipelineMemo.acquire(pipelines, request);
@@ -4667,6 +4678,12 @@ export class WebgpuRenderer implements Renderer {
     staging[base + STANDARD_COAT_OFFSET / 4] = material.clearcoat ?? 0;
     staging[base + STANDARD_COAT_OFFSET / 4 + 1] =
       material.clearcoatRoughness ?? 0;
+    // The two spare coat words hold four normalized factors without consuming
+    // the morph-weight or UV block. Zero bits encode the neutral white dielectric.
+    const tint = material.specularColor;
+    const spec = base + STANDARD_COAT_OFFSET / 4 + 2;
+    this.#uniformWords[spec] = packSpecularPair(tint?.[0] ?? 1,tint?.[1] ?? 1);
+    this.#uniformWords[spec+1] = packSpecularPair(tint?.[2] ?? 1,material.specularIntensity ?? 1);
     const surfaceBase = base + STANDARD_SURFACE_OFFSET / 4;
     staging[surfaceBase] = material.metalness;
     staging[surfaceBase + 1] = material.roughness;
@@ -4814,6 +4831,7 @@ export class WebgpuRenderer implements Renderer {
     });
     this.#uniformBuffer = buffer;
     this.#uniformStaging = new Float32Array(capacity * UNIFORM_STRIDE_FLOATS);
+    this.#uniformWords = new Uint32Array(this.#uniformStaging.buffer);
     this.#uniformCapacity = capacity;
     this.#bindGroup = device.createBindGroup({
       label: "fourJS:draw-uniforms",
@@ -4967,3 +4985,6 @@ export class WebgpuRenderer implements Renderer {
     }
   }
 }
+
+/** Packs two dielectric factor complements into a pair of UNORM16 channels. */
+function packSpecularPair(low:number,high:number):number { return Math.round((1-low)*65535) | (Math.round((1-high)*65535) << 16); }
