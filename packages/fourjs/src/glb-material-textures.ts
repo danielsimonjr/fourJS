@@ -60,6 +60,7 @@ export function materialTextureWriter() {
       if (
         !data ||
         texture.disposed ||
+        (texture.format ?? "rgba8unorm") !== "rgba8unorm" ||
         (texture.dimension ?? "2d") !== "2d" ||
         (texture.anisotropy ?? 1) > 1
       )

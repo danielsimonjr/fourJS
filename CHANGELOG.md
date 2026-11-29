@@ -11,11 +11,6 @@ specification; until then, entries are grouped by date under **Unreleased**.
 ### 2026-11-29 — dielectric specular materials
 
 - WebGL and WebGPU shade standard materials with independent dielectric reflection strength, tint and texture bindings. glTF import and textured GLB export preserve `KHR_materials_specular` factors, textures and UV transforms.
-- Standard materials can select either of two UV streams independently for base colour, emission, metalness/roughness, normal and occlusion maps. Both GPU backends preserve masked picking and shadows, and GLB material export/import retains mixed bindings.
-
-### 2026-11-29 — textured GLB scene export
-
-- Native standard materials export all five texture slots as embedded RGBA8 PNGs with glTF channel encodings, shared resources, sampler settings and independent UV transforms.
 
 ### 2026-11-29 — HDR environment textures
 
@@ -24,6 +19,11 @@ specification; until then, entries are grouped by date under **Unreleased**.
 ### 2026-11-29 — material texture transforms
 
 - Standard materials support independent offset, repeat and rotation for each of their five texture slots. glTF imports preserve `KHR_texture_transform` on the first UV set when multiple slots or materials share a texture.
+
+### 2026-11-29 — textured GLB scene export
+
+- Native standard materials export all five texture slots as embedded RGBA8 PNGs with glTF channel encodings, shared resources, sampler settings and independent UV transforms.
+- Standard materials can select either of two UV streams independently for base colour, emission, metalness/roughness, normal and occlusion maps. Both GPU backends preserve masked picking and shadows, and GLB material export/import retains mixed bindings.
 
 ### 2026-11-29 — HDR render targets and tone mapping
 
