@@ -155,7 +155,7 @@ export interface StandardMaterialBindings extends StandardPipeline {
     bind: BindStandardTexture,
     model: Matrix4,
     receivesShadow: boolean,
-    sceneColor: StandardRenderItem["material"]["map"],
+    sceneColor?: StandardRenderItem["material"]["map"],
   ): void;
   releaseMaps(
     units: number,

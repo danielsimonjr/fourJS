@@ -1098,7 +1098,7 @@ export class StandardProgram implements Disposable {
     bind: BindStandardTexture,
     model: Matrix4,
     receivesShadow: boolean,
-    sceneColor: StandardRenderItem["material"]["map"],
+    sceneColor?: StandardRenderItem["material"]["map"],
   ): void {
     let maps = 0;
     if (!material.unlit) {
