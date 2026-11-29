@@ -25,7 +25,6 @@ import { PARTICLE_INSTANCE_FLOATS } from "@fourjs/render";
 import { WebglRenderer, registerParticlePipeline } from "@fourjs/render-webgl";
 import {
   PARTICLE_MODEL_OFFSET,
-  PARTICLE_UNIFORM_BYTES,
   UNIFORM_STRIDE_BYTES,
   WebgpuRenderer,
 } from "@fourjs/render-webgpu";
@@ -168,7 +167,7 @@ describe("WebGPU particles — the real @fourjs/particles node (§36, WP-R1.8)",
     expect(
       (particleGroups[0]?.entries[0] as { resource: { size?: number } })
         .resource.size,
-    ).toBe(PARTICLE_UNIFORM_BYTES);
+    ).toBe(UNIFORM_STRIDE_BYTES);
     renderer.dispose();
   });
 
