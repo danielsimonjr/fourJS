@@ -182,23 +182,18 @@
  * The soft-body example measures 53.17 kB against its 53.4 kB budget.
  * The minimal 2D example measures 71.32 kB against the §86 150 kB ceiling.
  *
- * **2026-11-29, tiled camera rendering (#153).** Bun 1.4.2 and Vite 8.3.8
- * built the integrated #152/#156 source (3d3ef42) and the same source with
- * tiled rendering, picking, projection builders and scene serialization.
- * Removing the dependency on the perspective camera constructor from shared
- * tile setup reduced the canvas build from 18.87 to 18.72 kB.
+ * Repeating the build on main 70398a3 with #158 and #163 integrated measures
+ * 55.27 kB first-3D, 55.52 kB particles and 63.59 kB UI, all inside the
+ * limits above. Canvas reaches 18.56 kB and soft-body 53.54 kB; their limits
+ * are 18.9 and 54.4 kB with the same measured plus 1.5% rule. The minimal
+ * 2D example measures 71.80 kB.
  *
- * | Example | Before (gzip kB) | With tiled views (kB) | Limit (kB) |
- * |---------|-----------------:|----------------------:|-----------:|
- * | first-3d-scene | 54.86 | 55.60 | 55.7 |
- * | particles-demo | 55.14 | 55.96 | 56.0 |
- * | ui-demo | 63.06 | 63.96 | 64.1 |
- * | canvas-backend | 18.05 | 18.72 | 19.1 |
- * | soft-body | 53.17 | 53.91 | 54.8 |
- *
- * The canvas and soft-body limits include 1.5% headroom rounded up to 0.1 kB.
- * The minimal 2D example measured 72.12 kB against its 150 kB gate. The
- * three solver examples still fit their established limits.
+ * **2026-11-29, tiled camera views and projections (#153).** Production
+ * builds before (5e65f21) and after integrating camera and matrix changes
+ * measured 55.27 → 56.01 kB for first-3D, 55.52 → 56.32 kB for particles,
+ * 63.59 → 64.48 kB for UI, and 18.56 → 19.23 kB for canvas. The new
+ * limits allow 1.5% headroom rounded up to 0.1 kB. Soft-body measured
+ * 54.31 kB and the minimal 2D example measured 72.61 kB.
  */
 
 export const SIZE_BUDGETS_DOC = "tools/size-budgets.mjs";

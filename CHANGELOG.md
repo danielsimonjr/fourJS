@@ -14,6 +14,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 - Matrix4 can build off-center and reversed-depth projections and construct rotations from Euler angles and quaternions. MathUtils adds scalar interpolation, angle conversion and normalized attribute encoding.
 - Geometry now supports torus knots and partial-angle lathe sweeps.
 
+### 2026-11-29 — point-list meshes
+
+- Added one-pixel point lists to native WebGL 2 and WebGPU meshes, batching, and ID picking. The glTF loader preserves POINTS primitives and their index order.
+
 ### 2026-11-29 — vector operations and spatial queries
 
 - Added vector component access, interpolation, clamping, rounding, spherical and cylindrical conversions, matrix transforms, and array and buffer attribute transfers.
