@@ -1,3 +1,4 @@
+import { mergeGeometries } from "../src/merge-geometries.js";
 import { describe, expect, it } from "vitest";
 
 import { BufferGeometry, geometryMemoryBytes } from "../src/index.js";
@@ -147,5 +148,47 @@ describe("BufferGeometry processing", () => {
     g.dispose();
     expect(() => g.computeVertexNormals()).toThrow("disposed");
     expect(() => g.toNonIndexed()).toThrow("disposed");
+  });
+});
+
+describe("combining native geometry", () => {
+  it("rebases indexed and unindexed draws and concatenates skin and morph streams", () => {
+    const make = (x: number, indexed: boolean) => {
+      const pos = new Float32Array([x, 0, 0, x, 1, 0, x, 0, 1]);
+      return new BufferGeometry({
+        positions: pos,
+        indices: indexed ? new Uint16Array([2, 0, 1]) : undefined,
+        joints: new Uint16Array(12).fill(x),
+        weights: new Float32Array(12).fill(0.25),
+        positions1: pos,
+        normals1: pos,
+        extraMorphTargets: [{ positions: pos, normals: pos }],
+      });
+    };
+    const a = make(1, true),
+      b = make(2, false);
+    const merged = mergeGeometries([a, b]);
+    expect([...merged.indices!]).toEqual([2, 0, 1, 3, 4, 5]);
+    expect(merged.vertexCount).toBe(6);
+    expect(merged.joints![12]).toBe(2);
+    expect(merged.extraMorphTargets![0].normals).toEqual(merged.positions);
+    const unindexed = mergeGeometries([b, b]);
+    expect(unindexed.indices).toBeUndefined();
+    expect(unindexed.positions1!.length).toBe(18);
+    merged.positions1![0] = 77;
+    expect(a.positions1![0]).toBe(1);
+    for (const g of [a, b, merged, unindexed]) g.dispose();
+  });
+  it("refuses incompatible topology or streams and empty input", () => {
+    const plain = new BufferGeometry({ positions: new Float32Array(9) });
+    const other = plain.clone();
+    other.uvs = new Float32Array(6);
+    expect(() => mergeGeometries([plain, other])).toThrow(RangeError);
+    other.mode = "points";
+    expect(() => mergeGeometries([plain, other])).toThrow(RangeError);
+    expect(() => mergeGeometries([])).toThrow(RangeError);
+    plain.dispose();
+    other.dispose();
+    expect(() => mergeGeometries([plain])).toThrow(RangeError);
   });
 });

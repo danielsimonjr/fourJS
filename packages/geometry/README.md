@@ -44,3 +44,8 @@ Pass `{ cameras: true }` to include native perspective or centered orthographic 
 GLB hierarchy export supports skinned mesh nodes. Each skin retains joint order, inverse bind matrices and the mesh's bind-pose joint and weight streams. Multiple mesh nodes may share one palette.
 
 The GLB hierarchy exporter accepts named transform channels with STEP, LINEAR or CUBICSPLINE interpolation. Each animation target uses local translation, rotation and scale. Time accessors store their first and last sample and are independent of vertex buffers.
+
+`mergeGeometries(meshes)` combines compatible geometry streams in draw order.
+It offsets indices, preserves unindexed output for all-unindexed inputs, and
+copies all base, skin and morph attributes. For skinned meshes, supply geometry
+whose joint indices refer to the same palette.
