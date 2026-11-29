@@ -43,6 +43,7 @@ import {
   RenderTarget,
   buildInterpolatedRenderList,
   buildRenderList,
+  getCubeBackground,
   buildViewRenderList,
   MAX_SHADOWED_PUNCTUAL_LIGHTS,
   MAX_SHADOW_CASCADES,
@@ -82,6 +83,7 @@ import {
 // (see `WebglRenderer.batching` and `gl-batch.ts`'s header). The context this
 // backend narrows to (`ParticleGlContext`) already satisfies the batcher's own
 // `BatchGlContext` structurally, so no second narrowing is needed either.
+import { GlCubeBackground } from "./gl-cube-background.js";
 import type { InstanceGlContext, RenderBatching } from "./gl-batch.js";
 import {
   EFFECT_TEXTURE_UNIT,
@@ -1537,6 +1539,10 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
    */
   #effectProgram: EffectPipeline | null = null;
 
+  /** Lazily linked once per context. A failed link leaves ordinary scene draws available. */
+  #cubeProgram: GlCubeBackground | null = null;
+  #cubeProgramFailed = false;
+
   /** The once-per-context latch for a refused effect compile. */
   #effectProgramFailed = false;
 
@@ -1791,6 +1797,8 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     this.#particlePrograms = null;
     this.#particleProgramsFailed = false;
     this.#effectProgram = null;
+    this.#cubeProgram = null;
+    this.#cubeProgramFailed = false;
     this.#effectProgramFailed = false;
     this.#shadowProgram = null;
     this.#shadowProgramFailed = false;
@@ -2287,6 +2295,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
       // left it; every draw below moves it only where its material asks.
       resetGlState(state);
 
+      const background = getCubeBackground(root);
       for (const view of views) {
         // §60's per-view stamp (RFC 0001): one increment per view, so each
         // node program uploads its view state once per view however many
@@ -2346,6 +2355,34 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
         viewProjection
           .copy(camera.projectionMatrix)
           .multiply(camera.viewMatrix);
+
+        if (background !== undefined && !this.#cubeProgramFailed) {
+          try {
+            this.#cubeProgram ??= new GlCubeBackground(gl);
+          } catch (error) {
+            this.#cubeProgramFailed = true;
+            if (DEV) devWarnOnce("cube-background-link", String(error));
+          }
+          if (this.#cubeProgram !== null) {
+            gl.activeTexture(GL.TEXTURE0);
+            mapUnitActive = true;
+            const cube = textures.acquireResource(background);
+            if (cube !== null) {
+              applyDepthColorState(gl, state, false, false, true);
+              applyStencilState(gl, state, undefined);
+              applyBlendState(gl, state, false, "normal");
+              this.#cubeProgram.draw(
+                cube.texture,
+                camera.inverseProjectionMatrix,
+                camera.transform.worldMatrix,
+              );
+              if (statistics !== null)
+                countDraw(statistics, GL.TRIANGLES, 3, 1);
+              program.use();
+              activeKind = "unlit";
+            }
+          }
+        }
 
         // A uniform belongs to the program it was uploaded into, so the unlit
         // pipeline has to be current before its view-projection is written — and
@@ -4043,6 +4080,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
       this.#standardProgram?.dispose();
       this.#particlePrograms?.dispose();
       this.#effectProgram?.dispose();
+      this.#cubeProgram?.dispose();
       this.#shadowProgram?.dispose();
       this.#skinnedPrograms?.dispose();
       this.#skinnedTexturePrograms?.dispose();
@@ -4068,6 +4106,8 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     this.#litProgram = null;
     this.#standardProgram = null;
     this.#effectProgram = null;
+    this.#cubeProgram = null;
+    this.#cubeProgramFailed = false;
     this.#shadowProgram = null;
     this.#skinnedPrograms = null;
     this.#skinnedTexturePrograms = null;

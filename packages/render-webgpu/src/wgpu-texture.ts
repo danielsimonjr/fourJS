@@ -549,6 +549,11 @@ export class WgpuTextureCache {
     return this.#bindGroupLayout;
   }
 
+  /** Layout shared by the cube background pipeline and cube texture bind groups. */
+  get cubeBindGroupLayout(): GpuBindGroupLayout {
+    return this.#layoutFor("cube");
+  }
+
   /** Group-1 layout for a view dimension other than `"2d"` (R-30c). */
   #layoutFor(viewDimension: string): GpuBindGroupLayout {
     let layout = this.#layouts.get(viewDimension);
