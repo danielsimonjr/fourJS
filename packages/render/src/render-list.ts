@@ -1622,7 +1622,9 @@ function collect(
         // weights to whatever lands in it next. `?? undefined ?? null`-free: a
         // plain `Renderable` has no such property and reports `undefined`.
         item.morphWeights =
-          (node as SkinnedDrawable).morphTargetWeights ?? null;
+          drawable.skinningMode === "cpu" && drawable.skeleton != null
+            ? null
+            : (drawable.morphTargetWeights ?? null);
         // §54's palette (RFC 0003), refreshed in the same pass that builds the
         // item — the particle-repack precedent: the uploaded matrices can never
         // be a step older than the item that points at them. `update` reads

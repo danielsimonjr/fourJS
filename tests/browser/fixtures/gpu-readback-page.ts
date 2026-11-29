@@ -1,4 +1,5 @@
 import { probeClearcoat } from "./clearcoat-page.js";
+import { probeSkinnedGltf } from "./skinned-gltf-page.js";
 import { probeAlphaCutoff } from "./alpha-cutoff-page.js";
 import { probePointLists } from "./point-list-page.js";
 import { planeGeometry } from "@fourjs/geometry";
@@ -22,6 +23,7 @@ import {
 declare global {
   interface Window {
     fourClearcoatProbe?: typeof probeClearcoat;
+    fourSkinnedGltfProbe?: typeof probeSkinnedGltf;
     fourAlphaCutoffProbe?: typeof probeAlphaCutoff;
     fourPointListProbe?: typeof probePointLists;
     fourUnlitBlendProbe?: typeof probeUnlitBlend;
@@ -31,6 +33,7 @@ declare global {
   }
 }
 window.fourClearcoatProbe = probeClearcoat;
+window.fourSkinnedGltfProbe = probeSkinnedGltf;
 window.fourAlphaCutoffProbe = probeAlphaCutoff;
 window.fourPointListProbe = probePointLists;
 window.fourReadbackProbe = async (backend) => {
