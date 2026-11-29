@@ -19,9 +19,15 @@ import {
   type Skeleton,
 } from "@fourjs/scene";
 
+import {
+  exportTransformClips,
+  type MeshSceneClip,
+} from "./export-transform-clips.js";
+
 /** Controls whether the geometry export also writes native untextured standard surfaces. */
 export interface MeshSceneGlbOptions {
   readonly materials?: boolean;
+  readonly animations?: readonly MeshSceneClip[];
   /** Include perspective and centered orthographic lenses. Core glTF has no off-axis or tiled camera lens. */
   readonly cameras?: boolean;
   /** Include native directional, point and spot lights using KHR_lights_punctual. */
@@ -134,9 +140,8 @@ function readSurface(material: StandardMaterial): GlbSurface {
   };
 }
 
-/** Exports the mesh geometry, morph weights, names and local transforms of a native subtree.
- * Set materials to export untextured standard materials and cameras to export core glTF lenses. Set lights for directional, point and spot emitters. Skins and animation clips are
- * outside this geometry-only export. Non-mesh nodes preserve their transform and children.
+/** Exports a subtree's node transforms, mesh geometry, morph weights and skin palettes.
+ * Options include untextured standard materials, glTF camera lenses, punctual lights and transform or morph animation clips.
  */
 export function exportMeshSceneGlb(
   root: Node,
@@ -154,6 +159,14 @@ export function exportMeshSceneGlb(
       ordered.push(child);
     }
   }
+  const animations = exportTransformClips(
+    options.animations ?? [],
+    root,
+    indices,
+  );
+  const animatedNodes = new Set(
+    animations.flatMap((clip) => clip.channels.map((channel) => channel.node)),
+  );
   for (const node of ordered) {
     const children = node.children.map((child) => indices.get(child)!);
     node.transform.updateLocalMatrix();
@@ -187,6 +200,20 @@ export function exportMeshSceneGlb(
         surfaces.set(material, surface);
       }
     }
+    let trs: GlbMeshNode["trs"];
+    if (animatedNodes.has(indices.get(node)!)) {
+      const { matrixAutoUpdate, pivot, position, rotation, scale } =
+        node.transform;
+      if (!matrixAutoUpdate || pivot.x || pivot.y || pivot.z)
+        throw new RangeError(
+          "Animated glTF nodes require authored TRS and a zero pivot.",
+        );
+      trs = {
+        translation: [position.x, position.y, position.z],
+        rotation: [rotation.x, rotation.y, rotation.z, rotation.w],
+        scale: [scale.x, scale.y, scale.z],
+      };
+    }
     nodes.push({
       light: options.lights ? readLight(node) : undefined,
       camera:
@@ -201,9 +228,10 @@ export function exportMeshSceneGlb(
         node instanceof Mesh && node.morphTargetWeights
           ? Array.from(node.morphTargetWeights)
           : undefined,
-      matrix: Array.from(node.transform.localMatrix.elements),
+      trs,
+      matrix: trs ? undefined : Array.from(node.transform.localMatrix.elements),
       children,
     });
   }
-  return exportMeshHierarchyGlb(nodes, [0]);
+  return exportMeshHierarchyGlb(nodes, [0], animations);
 }

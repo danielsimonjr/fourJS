@@ -67,9 +67,12 @@ const BYTES_PER_TEXEL = 4;
  * The aligned `bytesPerRow` for a `width`-texel row of rgba8 texels — the
  * smallest multiple of {@link READBACK_ROW_ALIGNMENT} that holds the row.
  */
-export function readbackBytesPerRow(width: number): number {
+export function readbackBytesPerRow(
+  width: number,
+  bytesPerTexel = BYTES_PER_TEXEL,
+): number {
   return (
-    Math.ceil((width * BYTES_PER_TEXEL) / READBACK_ROW_ALIGNMENT) *
+    Math.ceil((width * bytesPerTexel) / READBACK_ROW_ALIGNMENT) *
     READBACK_ROW_ALIGNMENT
   );
 }
@@ -101,6 +104,7 @@ export async function readTexturePixels(
   width: number,
   height: number,
   region?: Rectangle2,
+  floating = false,
 ): Promise<ArrayBuffer | null> {
   const encoder = device.createCommandEncoder({ label: "fourJS:readback" });
   if (encoder.copyTextureToBuffer === undefined) {
@@ -108,7 +112,8 @@ export async function readTexturePixels(
   }
   const readWidth = region === undefined ? width : region.width;
   const readHeight = region === undefined ? height : region.height;
-  const bytesPerRow = readbackBytesPerRow(readWidth);
+  const bytesPerTexel = floating ? 8 : BYTES_PER_TEXEL;
+  const bytesPerRow = readbackBytesPerRow(readWidth, bytesPerTexel);
   const buffer = device.createBuffer({
     label: "fourJS:readback",
     size: bytesPerRow * readHeight,
@@ -150,7 +155,7 @@ export async function readTexturePixels(
       );
     }
     const mapped = new Uint8Array(buffer.getMappedRange());
-    const rowBytes = readWidth * BYTES_PER_TEXEL;
+    const rowBytes = readWidth * bytesPerTexel;
     const packed = new Uint8Array(rowBytes * readHeight);
     for (let row = 0; row < readHeight; row += 1) {
       const source = row * bytesPerRow;
@@ -162,8 +167,22 @@ export async function readTexturePixels(
       );
     }
     buffer.unmap();
+    if (floating) {
+      return Float32Array.from(new Uint16Array(packed.buffer), halfToFloat)
+        .buffer;
+    }
     return packed.buffer;
   } finally {
     buffer.destroy();
   }
+}
+
+/** Decodes one IEEE 754 binary16 component, including subnormal and nonfinite values. */
+function halfToFloat(bits: number): number {
+  const sign = (bits & 0x8000) === 0 ? 1 : -1;
+  const exponent = (bits >>> 10) & 31;
+  const fraction = bits & 1023;
+  if (exponent === 0) return sign * fraction * 2 ** -24;
+  if (exponent === 31) return fraction === 0 ? sign * Infinity : NaN;
+  return sign * (1 + fraction / 1024) * 2 ** (exponent - 15);
 }

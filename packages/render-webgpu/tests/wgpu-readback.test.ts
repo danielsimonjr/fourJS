@@ -54,6 +54,44 @@ describe("readbackBytesPerRow", () => {
 });
 
 describe("readTexturePixels", () => {
+  it("expands half-float subnormals, normal numbers, infinities and NaN", async () => {
+    const gpu = createRecordingGpu();
+    const original = gpu.device as GpuDevice;
+    const half = new Uint16Array([
+      0x3c00, 0x4000, 0x8001, 0x7c00, 0xfc00, 0x7e00, 0, 0xbc00,
+    ]);
+    const device: GpuDevice = {
+      ...original,
+      createBuffer: (desc) => ({
+        ...original.createBuffer(desc),
+        getMappedRange: () => half.buffer,
+      }),
+    };
+    const texture = device.createTexture({
+      size: [2, 1],
+      format: "rgba16float",
+      usage: 0,
+    });
+    const data = await readTexturePixels(
+      device,
+      texture,
+      2,
+      1,
+      undefined,
+      true,
+    );
+    expect(Array.from(new Float32Array(data!))).toEqual([
+      1,
+      2,
+      -(2 ** -24),
+      Infinity,
+      -Infinity,
+      NaN,
+      0,
+      -1,
+    ]);
+  });
+
   it("copies with aligned rows, strips the padding, and flips to §7a order", async () => {
     const gpu = createRecordingGpu();
     const device = gpu.device as GpuDevice;
