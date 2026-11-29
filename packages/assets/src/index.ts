@@ -175,3 +175,5 @@ export {
   probeWebp,
 } from "./image-probe.js";
 export type { ImageDimensions } from "./image-probe.js";
+export { createStlLoader } from "./stl.js";
+export type { StlAsset, StlLoaderOptions, StlSolid } from "./stl.js";
