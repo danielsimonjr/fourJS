@@ -21,6 +21,7 @@
 import {
   AssetManager,
   createTextureLoader,
+  createImageLutLoader,
   loadFromManifest,
   manifestLoader,
   type AssetManifest,
@@ -193,3 +194,45 @@ async function sha256(bytes: Uint8Array): Promise<string> {
   }
   return `sha256-${hex}`;
 }
+
+it("loads horizontal and vertical LUT image strips as identical native color volumes", async () => {
+  const sample = (x: number, y: number, z: number) => [
+    x * 128,
+    y * 192,
+    z * 255,
+    127 + x + y + z,
+  ];
+  for (const horizontal of [true, false]) {
+    const data = [];
+    const width = horizontal ? 4 : 2,
+      height = horizontal ? 2 : 4;
+    for (let row = 0; row < height; row++)
+      for (let col = 0; col < width; col++)
+        data.push(
+          ...sample(
+            col % 2,
+            row % 2,
+            horizontal ? Math.floor(col / 2) : Math.floor(row / 2),
+          ),
+        );
+    for (const flipSliceRows of [true, false]) {
+      const loader = createImageLutLoader({
+        decode: () => ({ width, height, data: Uint8Array.from(data) }),
+        flipSliceRows,
+      });
+      const texture = new Texture(
+        await loader.load(new Response(new Uint8Array(32)), "grade.png"),
+      );
+      expect(texture.depth).toBe(2);
+      for (let z = 0; z < 2; z++)
+        for (let y = 0; y < 2; y++)
+          for (let x = 0; x < 2; x++) {
+            const i = 4 * (4 * z + 2 * y + x);
+            expect([...texture.data!.subarray(i, i + 4)]).toEqual(
+              sample(x, flipSliceRows ? 1 - y : y, z),
+            );
+          }
+      texture.dispose();
+    }
+  }
+});

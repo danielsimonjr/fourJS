@@ -189,6 +189,11 @@ export {
   type XyzAsset,
   type XyzLoaderOptions,
 } from "./xyz.js";
+export {
+  createImageLutLoader,
+  type ImageLutSource,
+  type ImageLutOptions,
+} from "./image-lut.js";
 export { createStlLoader } from "./stl.js";
 export type { StlAsset, StlLoaderOptions, StlSolid } from "./stl.js";
 export { createObjLoader } from "./obj.js";

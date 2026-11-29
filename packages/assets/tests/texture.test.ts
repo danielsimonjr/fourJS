@@ -9,6 +9,7 @@ import {
   DEFAULT_MAXIMUM_EXPANSION_RATIO,
   TextureAsset,
   createTextureLoader,
+  createImageLutLoader,
   createTgaTextureLoader,
   type DecodedTexels,
   type FetchResponse,
@@ -496,4 +497,41 @@ describe("TGA textures", () => {
     ])
       await expect(load(bytes, 1024)).rejects.toThrow();
   });
+});
+
+it("validates LUT image shape, honors decode limits and flips rows within slices", async () => {
+  const data = Uint8Array.from({ length: 32 }, (_, i) => i);
+  for (const [width, height] of [
+    [4, 2],
+    [2, 4],
+  ]) {
+    for (const flipSliceRows of [true, false]) {
+      const lut = await createImageLutLoader({
+        decode: () => ({ width, height, data }),
+        flipSliceRows,
+      }).load(new Response(data), "grade.png");
+      expect(lut.depth).toBe(2);
+      expect(lut.data[0]).toBe(flipSliceRows ? width * 4 : 0);
+    }
+  }
+  for (const [width, height] of [
+    [1, 1],
+    [3, 3],
+  ]) {
+    await expect(
+      createImageLutLoader({
+        decode: () => ({
+          width,
+          height,
+          data: new Uint8Array(width * height * 4),
+        }),
+      }).load(new Response(data), "bad.png"),
+    ).rejects.toThrow();
+  }
+  await expect(
+    createImageLutLoader({
+      decode: () => ({ width: 2, height: 4, data }),
+      maximumDecodedBytes: 16,
+    }).load(new Response(data), "large.png"),
+  ).rejects.toThrow();
 });
