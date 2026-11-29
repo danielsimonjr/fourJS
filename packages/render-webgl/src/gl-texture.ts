@@ -164,15 +164,10 @@ function glMinFilter(
     // A texture — or a test double — that names no minFilter samples both
     // directions with `filter`, which is what R-30's single field meant and
     // what this module wrote before this function existed.
-    return hasMipmaps
-      ? glMinFilter(
-          filter === "nearest"
-            ? "nearest-mipmap-nearest"
-            : "linear-mipmap-linear",
-          filter,
-          true,
-        )
-      : glFilter(filter);
+    if (!hasMipmaps) return glFilter(filter);
+    return filter === "nearest"
+      ? GL.NEAREST_MIPMAP_NEAREST
+      : GL.LINEAR_MIPMAP_LINEAR;
   }
   if (!hasMipmaps) {
     return minFilter.startsWith("nearest") ? GL.NEAREST : GL.LINEAR;
