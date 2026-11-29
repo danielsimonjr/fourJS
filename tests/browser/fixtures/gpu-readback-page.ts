@@ -1,3 +1,4 @@
+import { probeWideLines } from "./wide-line-page.js";
 import { probeFxaa } from "./fxaa-page.js";
 import { probeSpecular } from "./specular-page.js";
 import { probeClearcoat } from "./clearcoat-page.js";
@@ -38,6 +39,7 @@ declare global {
     fourSkinnedGltfProbe?: typeof probeSkinnedGltf;
     fourAlphaCutoffProbe?: typeof probeAlphaCutoff;
     fourXrFramebufferProbe?: typeof probeXrFramebuffer;
+    fourWideLinesProbe?: typeof probeWideLines;
     fourHdrOutputProbe?: typeof probeHdrOutput;
     fourColorLutProbe?: typeof probeColorLut;
     fourBloomProbe?: typeof probeBloom;
@@ -54,6 +56,7 @@ window.fourClearcoatProbe = probeClearcoat;
 window.fourSkinnedGltfProbe = probeSkinnedGltf;
 window.fourAlphaCutoffProbe = probeAlphaCutoff;
 window.fourXrFramebufferProbe = probeXrFramebuffer;
+window.fourWideLinesProbe = probeWideLines;
 window.fourHdrOutputProbe = probeHdrOutput;
 window.fourColorLutProbe = probeColorLut;
 window.fourBloomProbe = probeBloom;
