@@ -1,3 +1,4 @@
+export { ArrowGuide, type ArrowGuideOptions } from "./arrow-guide.js";
 // The umbrella package (§98): one namespace per workspace package, plus the
 // §45 composition root, which is the only API `four` owns rather than re-exports.
 export * as core from "@fourjs/core";
@@ -170,11 +171,31 @@ export type { MeshSceneClip } from "./export-transform-clips.js";
 export type {
   WebXRView,
   WebXRFrame,
+  WebXRTransform,
+  WebXRInputSource,
   WebXRLayer,
   WebXRSession,
   WebXRPresentationOptions,
   WebXRPresentation,
 } from "./webxr.js";
+export {
+  WebXRController,
+  WebXRHand,
+  WebXRHandJoint,
+  type WebXRControllerEvent,
+  type WebXRAction,
+} from "./webxr-input.js";
+export type {
+  WebXREnvironmentHit,
+  WebXRHitTest,
+  WebXRHitTestOptions,
+} from "./webxr-hits.js";
+export type {
+  WebXRTrackable,
+  WebXRHitSource,
+  WebXRHitResult,
+  WebXRHitRayOptions,
+} from "./webxr-types.js";
 export { startWebXRPresentation } from "./webxr.js";
 
 export { SkeletonGuide } from "./skeleton-guide.js";

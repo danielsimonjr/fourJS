@@ -1,0 +1,195 @@
+/** The subset of an AudioBuffer needed to track its playhead, measured in seconds. */
+interface TimedBuffer {
+  readonly duration: number;
+}
+/** One Web Audio buffer source. Each call to play creates a fresh one-shot source. */
+interface BufferVoice<B, D> {
+  buffer: B | null;
+  loop: boolean;
+  loopStart: number;
+  loopEnd: number;
+  readonly playbackRate: { value: number };
+  connect(destination: D): unknown;
+  disconnect(): void;
+  start(when?: number, offset?: number): void;
+  stop(): void;
+  addEventListener(type: "ended", listener: () => void): void;
+  removeEventListener(type: "ended", listener: () => void): void;
+}
+
+/** A live or offline audio context providing a clock and one-shot buffer sources. */
+export interface BufferPlaybackContext<B, D> {
+  readonly currentTime: number;
+  createBufferSource(): BufferVoice<B, D>;
+}
+
+/**
+ * Plays an audio buffer into a caller-owned node, such as a GainNode, analyser or
+ * positional panner. Playback positions and loop bounds are in buffer seconds.
+ */
+export class AudioBufferPlayer<B extends TimedBuffer, D> {
+  private voice?: BufferVoice<B, D>;
+  private ended?: () => void;
+  private offset = 0;
+  private anchor = 0;
+  private rate = 1;
+  private loop = false;
+  private start = 0;
+  private end: number;
+
+  constructor(
+    private readonly context: BufferPlaybackContext<B, NoInfer<D>>,
+    private readonly buffer: B,
+    private readonly destination: D,
+  ) {
+    if (!Number.isFinite(buffer.duration) || buffer.duration <= 0)
+      throw new RangeError("An audio buffer needs a positive finite duration.");
+    this.end = buffer.duration;
+  }
+
+  /** True from play until pause, stop, or natural completion. */
+  get playing(): boolean {
+    return this.voice !== undefined;
+  }
+  /** Current position, with elapsed context time converted at the active playback rate. */
+  get position(): number {
+    const p =
+      this.offset +
+      (this.voice ? (this.context.currentTime - this.anchor) * this.rate : 0);
+    return this.bufferPosition(p);
+  }
+
+  private bufferPosition(p: number): number {
+    if (this.loop && p >= this.end)
+      return this.start + ((p - this.end) % (this.end - this.start));
+    return Math.min(this.buffer.duration, p);
+  }
+
+  /** Source seconds advanced per context second. Changes apply at the current playhead. */
+  get playbackRate(): number {
+    return this.rate;
+  }
+  set playbackRate(rate: number) {
+    if (!Number.isFinite(rate) || rate <= 0)
+      throw new RangeError("Playback rate must be finite and positive.");
+    this.offset = this.position;
+    this.anchor = this.context.currentTime;
+    if (this.voice) this.voice.playbackRate.value = rate;
+    this.rate = rate;
+  }
+
+  /** Enables or disables looping over [start,end); playback before start is preserved as an introduction. */
+  setLoop(enabled: boolean, start = 0, end = this.buffer.duration): void {
+    if (
+      !Number.isFinite(start) ||
+      !Number.isFinite(end) ||
+      start < 0 ||
+      start >= end ||
+      end > this.buffer.duration
+    )
+      throw new RangeError("Invalid audio loop interval.");
+    const p = this.position,
+      active = this.playing;
+    if (active) this.pause();
+    this.loop = enabled;
+    this.start = start;
+    this.end = end;
+    this.offset = p;
+    if (active) this.play();
+  }
+
+  /** Plays from the paused position or an explicit offset. Calls during playback leave the current voice running. */
+  play(offset = this.position): void {
+    if (this.voice) return;
+    if (!Number.isFinite(offset) || offset < 0 || offset > this.buffer.duration)
+      throw new RangeError("Invalid audio playback offset.");
+    const startOffset = this.bufferPosition(offset);
+    const voice = this.context.createBufferSource();
+    voice.buffer = this.buffer;
+    voice.loop = this.loop;
+    voice.loopStart = this.start;
+    voice.loopEnd = this.end;
+    voice.playbackRate.value = this.rate;
+    const ended = () => {
+      if (this.voice === voice) {
+        this.release(false);
+        this.offset = 0;
+      }
+    };
+    voice.addEventListener("ended", ended);
+    try {
+      voice.connect(this.destination);
+      voice.start(0, startOffset);
+    } catch (error) {
+      voice.removeEventListener("ended", ended);
+      voice.disconnect();
+      throw error;
+    }
+    this.offset = startOffset;
+    this.voice = voice;
+    this.ended = ended;
+    this.anchor = this.context.currentTime;
+  }
+
+  /** Stops the active one-shot source and preserves its position for play(). */
+  pause(): void {
+    this.offset = this.position;
+    this.release(true);
+  }
+  /** Stops playback and returns the playhead to zero. */
+  stop(): void {
+    this.release(true);
+    this.offset = 0;
+  }
+  private release(stop: boolean): void {
+    const voice = this.voice;
+    if (!voice) return;
+    this.voice = undefined;
+    voice.removeEventListener("ended", this.ended!);
+    this.ended = undefined;
+    if (stop) voice.stop();
+    voice.disconnect();
+  }
+}
+
+/** Web Audio AnalyserNode methods used to read byte-valued spectra. */
+export interface AudioSpectrumNode {
+  fftSize: number;
+  readonly frequencyBinCount: number;
+  getByteFrequencyData(array: Uint8Array<ArrayBuffer>): void;
+}
+
+/** Reads frequency magnitudes from an analyser connected to the desired signal path. */
+export class AudioFrequencyAnalyser {
+  private bins: Uint8Array<ArrayBuffer>;
+  constructor(
+    private readonly analyser: AudioSpectrumNode,
+    fftSize = 2048,
+  ) {
+    if (
+      !Number.isInteger(fftSize) ||
+      fftSize < 32 ||
+      fftSize > 32768 ||
+      (fftSize & (fftSize - 1)) !== 0
+    )
+      throw new RangeError(
+        "Audio FFT size must be a power of two between 32 and 32768.",
+      );
+    analyser.fftSize = fftSize;
+    this.bins = new Uint8Array(analyser.frequencyBinCount);
+  }
+  /** Updates and returns a reusable array with the spectrum's bin magnitudes in [0,255]. */
+  getFrequencyData(): Uint8Array<ArrayBuffer> {
+    if (this.bins.length !== this.analyser.frequencyBinCount)
+      this.bins = new Uint8Array(this.analyser.frequencyBinCount);
+    this.analyser.getByteFrequencyData(this.bins);
+    return this.bins;
+  }
+  /** Arithmetic mean of the current frequency magnitudes. */
+  getAverageFrequency(): number {
+    const bins = this.getFrequencyData();
+    let sum = 0;
+    for (const bin of bins) sum += bin;
+    return sum / bins.length;
+  }
+}
