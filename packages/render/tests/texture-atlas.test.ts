@@ -102,7 +102,7 @@ describe("TextureAtlas — canPack", () => {
         format: "bc7",
         version: 0,
         disposed: false,
-      } as never),
+      }),
     ).toBe(false);
   });
 });
