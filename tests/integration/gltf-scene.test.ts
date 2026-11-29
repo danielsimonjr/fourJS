@@ -508,7 +508,12 @@ it("round-trips embedded PNG rows, RGBA channels, sampler reuse and transformed 
     normalScale: 0.75,
     occlusionStrength: 0.25,
     textureTransforms: {
-      map: { rotation: 0.4, repeat: [0.8, -1.7], offset: [0.3, 0.7] },
+      map: {
+        texCoord: 1,
+        rotation: 0.4,
+        repeat: [0.8, -1.7],
+        offset: [0.3, 0.7],
+      },
     },
   });
   const root = new Group();
@@ -516,6 +521,7 @@ it("round-trips embedded PNG rows, RGBA channels, sampler reuse and transformed 
     const geometry = new BufferGeometry({
       positions: Float32Array.of(x, 0, 0),
       uvs: Float32Array.of(0.4, 0.9),
+      uvs1: Float32Array.of(0.8, 0.2),
       mode: "points",
     });
     root.add(new Mesh(geometry, material));
@@ -549,6 +555,11 @@ it("round-trips embedded PNG rows, RGBA channels, sampler reuse and transformed 
   ) as Mesh<StandardMaterial>[];
   expect(b.geometry.positions[0]).toBe(2);
   expect(b.geometry.uvs).toEqual(Float32Array.of(0.4, 0.9));
+  expect(b.geometry.uvs1![0]).toBeCloseTo(0.8);
+  expect(b.geometry.uvs1![1]).toBeCloseTo(0.2);
+  expect(
+    document.materials[0].pbrMetallicRoughness.baseColorTexture.texCoord,
+  ).toBe(1);
   expect(a.material.map?.data).toEqual(pixels);
   expect(a.material.metalRoughnessMap?.data).toEqual(pixels);
   expect(a.material.emissiveMap).toBe(a.material.map);

@@ -1,3 +1,4 @@
+import { probeFxaa } from "./fxaa-page.js";
 import { probeClearcoat } from "./clearcoat-page.js";
 import { probeSkinnedGltf } from "./skinned-gltf-page.js";
 import { probeAlphaCutoff } from "./alpha-cutoff-page.js";
@@ -26,6 +27,7 @@ import {
 
 declare global {
   interface Window {
+    fourFxaaProbe?: typeof probeFxaa;
     fourClearcoatProbe?: typeof probeClearcoat;
     fourSkinnedGltfProbe?: typeof probeSkinnedGltf;
     fourAlphaCutoffProbe?: typeof probeAlphaCutoff;
@@ -39,6 +41,7 @@ declare global {
     ) => Promise<{ snapshot: number[]; sampled: number[]; wrapped: number[] }>;
   }
 }
+window.fourFxaaProbe = probeFxaa;
 window.fourClearcoatProbe = probeClearcoat;
 window.fourSkinnedGltfProbe = probeSkinnedGltf;
 window.fourAlphaCutoffProbe = probeAlphaCutoff;

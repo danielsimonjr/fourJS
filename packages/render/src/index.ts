@@ -65,6 +65,7 @@ export { COMPUTE_ENTRY_POINT, supportsCompute } from "./compute.js";
 export type {
   ColorGradeEffect,
   CopyEffect,
+  FxaaEffect,
   EffectDestinationRect,
   EffectRenderPass,
   GraphEffect,
@@ -77,6 +78,7 @@ export {
   COLOR_GRADE_DEFAULTS,
   COPY_EFFECT,
   OUTPUT_TRANSFORM_EFFECT,
+  TONE_MAPPING_OPERATORS,
   supportsScreenEffects,
   validateEffectRenderPass,
 } from "./effect-pass.js";

@@ -37,6 +37,7 @@ export interface GlbSurface {
           scale: number[];
           rotation: number;
         };
+        readonly texCoord?: 0 | 1;
         readonly scale?: number;
         readonly strength?: number;
       }
@@ -341,6 +342,15 @@ export function exportMeshHierarchyGlb(
         geometry.uvs.map((value, i) => (i % 2 === 1 ? 1 - value : value)),
         2,
       );
+    if (geometry.uvs1 && !geometry.uvs)
+      throw new RangeError(
+        "glTF TEXCOORD_1 requires TEXCOORD_0 on the same primitive.",
+      );
+    if (geometry.uvs1)
+      attributes.TEXCOORD_1 = append(
+        geometry.uvs1.map((v, i) => (i % 2 ? 1 - v : v)),
+        2,
+      );
     if (geometry.colors && coloredGeometries.has(geometry)) {
       if (geometry.colors.some((value) => value < 0 || value > 1))
         throw new RangeError("glTF vertex colors must be in [0, 1].");
@@ -446,6 +456,7 @@ export function exportMeshHierarchyGlb(
     if (slot.transform) extensionsUsed.add("KHR_texture_transform");
     return {
       index,
+      texCoord: slot.texCoord,
       scale: slot.scale,
       strength: slot.strength,
       extensions: slot.transform
@@ -537,8 +548,11 @@ export function exportMeshHierarchyGlb(
     let skin: number | undefined;
     if (
       node.geometry &&
-      !node.geometry.uvs &&
-      Object.values(node.surface?.textures ?? {}).some(Boolean)
+      Object.values(node.surface?.textures ?? {}).some(
+        (slot) =>
+          slot &&
+          !(slot.texCoord === 1 ? node.geometry!.uvs1 : node.geometry!.uvs),
+      )
     )
       throw new RangeError("Textured glTF geometry requires UV coordinates.");
     const joints = node.geometry?.joints;

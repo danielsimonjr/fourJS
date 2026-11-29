@@ -85,6 +85,21 @@ export async function probeHdrOutput(backend: "webgl" | "webgpu") {
         toneMapping: "aces",
         exposure: 0.5,
       }),
+      cineon: await present({
+        kind: "output-transform",
+        toneMapping: "cineon",
+        exposure: 0.5,
+      }),
+      neutral: await present({
+        kind: "output-transform",
+        toneMapping: "neutral",
+        exposure: 0.5,
+      }),
+      neutralDark: await present({
+        kind: "output-transform",
+        toneMapping: "neutral",
+        exposure: 0.0625,
+      }),
       linear: await present({ kind: "output-transform", exposure: 0.125 }),
       defaults: await present({ kind: "output-transform" }),
     };
