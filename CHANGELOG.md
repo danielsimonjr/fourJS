@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-11-29 — BVH motion capture
+
+- Load BVH joint hierarchies, rest offsets and ordered motion channels into native skeletons and mixer-ready animation clips.
+
 ### 2026-11-29 — HDR environment textures
 
 - WebGL and WebGPU sample filterable half-float textures. Radiance cubes retain bright panorama values for skies, reflections and diffuse environment lighting.

@@ -123,3 +123,9 @@ original mesh's vertex order, then assign the result to `geometry.positions`.
 Sampling interpolates between the file's timestamps and holds the endpoints.
 
 An omitted glTF accessor buffer view initializes a native stream to zero. These streams share the aggregate decoded byte budget with sparse accessors. Optional Draco primitives still require usable uncompressed data when no decoder is supplied.
+
+Use `createBvhLoader()` to load text BVH motion capture. The returned
+`BvhAsset` retains the source hierarchy, local joint offsets, ordered motion
+channels and frame interval in seconds. `instantiateBvh(asset)` from `fourJS`
+returns a root bone, skeleton and animation clip. Add the root to your scene
+and call `new AnimationMixer(skeleton).play(clip)` to animate the hierarchy.
