@@ -181,6 +181,12 @@
  *
  * The soft-body example measures 53.17 kB against its 53.4 kB budget.
  * The minimal 2D example measures 71.32 kB against the §86 150 kB ceiling.
+ *
+ * Repeating the build on main 70398a3 with #158 and #163 integrated measures
+ * 55.27 kB first-3D, 55.52 kB particles and 63.59 kB UI, all inside the
+ * limits above. Canvas reaches 18.56 kB and soft-body 53.54 kB; their limits
+ * are 18.9 and 54.4 kB with the same measured plus 1.5% rule. The minimal
+ * 2D example measures 71.80 kB.
  */
 
 export const SIZE_BUDGETS_DOC = "tools/size-budgets.mjs";
