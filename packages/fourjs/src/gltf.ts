@@ -45,6 +45,8 @@
  * - a node with a **single-primitive mesh** becomes that `Mesh` itself;
  * - a node with a **multi-primitive mesh** becomes a `Group` with one `Mesh`
  *   child per primitive;
+ * - a camera-only node becomes its camera. A camera sharing a mesh or a joint
+ *   is attached as an identity-transform child of that host;
  * - every other node becomes a `Group`.
  *
  * A matrix-form node is decomposed here (`Matrix4.decompose`), where
@@ -90,7 +92,11 @@
  * `transformAuthority` on the nodes it hands to each system (§42).
  */
 
-import type { GltfAsset, GltfChannelRecord } from "@fourjs/assets";
+import type {
+  GltfAsset,
+  GltfCameraRecord,
+  GltfChannelRecord,
+} from "@fourjs/assets";
 import {
   AnimationClip,
   AnimationTrack,
@@ -110,6 +116,9 @@ import {
   Group,
   MorphWeights,
   Skeleton,
+  PerspectiveCamera,
+  OrthographicCamera,
+  type Camera,
   DirectionalLight,
   PointLight,
   SpotLight,
@@ -127,6 +136,8 @@ export interface GltfInstance {
    * default would hide an authoring decision.
    */
   readonly scene: Group | null;
+  /** Instantiated cameras in referencing node order. Shared definitions produce independent cameras. */
+  readonly cameras: readonly Camera[];
   /** Every scene, in file order, each a `Group` over its root nodes. */
   readonly scenes: readonly Group[];
   /**
@@ -326,6 +337,30 @@ function resourcesFor(asset: GltfAsset): SharedResources {
   return built;
 }
 
+/** Creates a fresh camera for a node referencing a glTF projection definition. */
+function instantiateCamera(record: GltfCameraRecord): Camera {
+  const camera =
+    record.type === "perspective"
+      ? new PerspectiveCamera({
+          fieldOfView: record.yfov,
+          aspect: record.aspectRatio ?? 1,
+          autoAspect: record.aspectRatio === undefined,
+          near: record.znear,
+          far: record.zfar ?? Infinity,
+        })
+      : new OrthographicCamera({
+          left: -record.xmag,
+          right: record.xmag,
+          bottom: -record.ymag,
+          top: record.ymag,
+          near: record.znear,
+          far: record.zfar,
+        });
+  camera.name = record.name;
+  camera.ignoreViewScale = true;
+  return camera;
+}
+
 /**
  * Instantiates a parsed {@link GltfAsset} into live scene content (§78).
  *
@@ -414,6 +449,7 @@ export function instantiateGltf(asset: GltfAsset): GltfInstance {
 
   // --- nodes, one engine node per glTF node (module header) -------------
   const nodes: Node[] = [];
+  const cameras: Camera[] = [];
   const morphWeights: (Float32Array | null)[] = [];
   /** The meshes each node carries, for skeleton assignment below. */
   const nodeMeshes: Mesh<StandardMaterial>[][] = [];
@@ -440,25 +476,23 @@ export function instantiateGltf(asset: GltfAsset): GltfInstance {
       return built;
     };
 
+    const camera =
+      record.camera === undefined
+        ? null
+        : instantiateCamera(asset.cameras[record.camera]);
+    if (camera) cameras.push(camera);
+    const meshes = buildMeshes();
     let node: Node;
-    let meshes: Mesh<StandardMaterial>[];
     if (jointNodes.has(i)) {
       node = new Bone();
-      meshes = buildMeshes();
-      for (const mesh of meshes) {
-        node.add(mesh);
-      }
+    } else if (meshes.length === 1) {
+      node = meshes[0];
+    } else if (meshes.length === 0 && camera) {
+      node = camera;
     } else {
-      meshes = buildMeshes();
-      if (meshes.length === 1) {
-        node = meshes[0];
-      } else {
-        node = new Group();
-        for (const mesh of meshes) {
-          node.add(mesh);
-        }
-      }
+      node = new Group();
     }
+    for (const mesh of meshes) if (mesh !== node) node.add(mesh);
     if (record.light !== undefined) {
       const options = asset.lights[record.light];
       let light: Node;
@@ -476,7 +510,8 @@ export function instantiateGltf(asset: GltfAsset): GltfInstance {
       light.name = options.name;
       node.add(light);
     }
-    node.name = record.name;
+    if (camera && camera !== node) node.add(camera);
+    node.name = record.name || (node === camera ? camera.name : "");
     let sharedWeights: Float32Array | undefined;
     // The loader refuses differing `targets.length` across a mesh's
     // primitives, so one count sizes the array every Mesh of this node shares.
@@ -578,6 +613,7 @@ export function instantiateGltf(asset: GltfAsset): GltfInstance {
   return {
     scene: asset.defaultScene === null ? null : scenes[asset.defaultScene],
     scenes,
+    cameras,
     nodes,
     materials,
     animations: resources.clips,

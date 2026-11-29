@@ -17,6 +17,7 @@ export {
   exportGeometryGlb,
   exportMeshHierarchyGlb,
   type GlbMeshNode,
+  type GlbSurface,
 } from "./glb-export.js";
 // --- R-21: §53 geometry base + bounding volume (end) ---
 export type {
@@ -124,3 +125,4 @@ export {
 } from "./tessellation.js";
 
 export { CpuSkinning } from "./cpu-skinning.js";
+export { exportObj, type ObjMesh } from "./obj-export.js";

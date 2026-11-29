@@ -540,17 +540,13 @@ describe("document shell", () => {
     }
   });
 
-  it("records extensionsUsed and cameras as ignored", async () => {
+  it("records extensionsUsed as ignored", async () => {
     const asset = await load(
       corrupt(triangleDocument(), (c) => {
         c["extensionsUsed"] = ["KHR_materials_unlit"];
-        c["cameras"] = [{ type: "perspective" }];
       }),
     );
-    expect(asset.ignored).toEqual([
-      "extensionsUsed (KHR_materials_unlit)",
-      "cameras",
-    ]);
+    expect(asset.ignored).toEqual(["extensionsUsed (KHR_materials_unlit)"]);
   });
 
   it("carries document extras through, detached (§78 user metadata)", async () => {
@@ -1315,6 +1311,67 @@ describe("mesh primitives", () => {
     expect(primitive.mode).toBe("points");
     expect(Array.from(primitive.indices ?? [])).toEqual(
       Array.from(TRI_INDICES),
+    );
+  });
+
+  it("assembles indexed and sequential loops, strips and fans, preserving winding", async () => {
+    for (const [mode, expected] of [
+      [2, [3, 1, 1, 2, 2, 0, 0, 3]],
+      [3, [3, 1, 1, 2, 2, 0]],
+      [5, [3, 1, 2, 2, 1, 0]],
+      [6, [3, 1, 2, 3, 2, 0]],
+    ] as const) {
+      for (const indexed of [true, false]) {
+        const vertices = new Float32Array(12);
+        const order = new Uint16Array([3, 1, 2, 0]);
+        const { bytes } = pack(vertices, order);
+        const document = corrupt(triangleDocument(), (c) => {
+          c["buffers"] = [
+            { byteLength: bytes.byteLength, uri: dataUri(bytes) },
+          ];
+          c["bufferViews"] = [
+            { buffer: 0, byteLength: 48 },
+            { buffer: 0, byteOffset: 48, byteLength: 8 },
+          ];
+          c["accessors"] = [
+            { bufferView: 0, componentType: 5126, count: 4, type: "VEC3" },
+            { bufferView: 1, componentType: 5123, count: 4, type: "SCALAR" },
+          ];
+          c["meshes"] = [
+            {
+              primitives: [
+                {
+                  attributes: { POSITION: 0 },
+                  ...(indexed ? { indices: 1 } : {}),
+                  mode,
+                },
+              ],
+            },
+          ];
+        });
+        const asset = await load(document);
+        const result = asset.meshes[0].primitives[0];
+        expect(result.mode).toBe(mode < 4 ? "lines" : "triangles");
+        expect(Array.from(result.indices!)).toEqual(
+          indexed ? expected : expected.map((v) => order.indexOf(v)),
+        );
+        expect(result.positions).toHaveLength(12);
+        asset.dispose();
+      }
+    }
+  });
+
+  it("bounds cumulative strip expansion before allocating a new index stream", async () => {
+    const document = corrupt(triangleDocument(), (c) => {
+      const mesh = (
+        c["meshes"] as { primitives: Record<string, unknown>[] }[]
+      )[0];
+      const primitive = { ...mesh.primitives[0], mode: 2 };
+      mesh.primitives = Array.from({ length: 100 }, () => primitive);
+    });
+    await expectRefusal(
+      load(document, { maximumBytes: 512 }),
+      /assembly byte budget/,
     );
   });
 
@@ -2324,14 +2381,59 @@ describe("nodes and hierarchy", () => {
     expect(Array.from(asset.nodes[0].morphWeights ?? [])).toEqual([1]);
   });
 
-  it("validates and ignores a node camera, with a record", async () => {
+  it("retains node camera references and projection definitions", async () => {
     const asset = await load(
       corrupt(triangleDocument(), (c) => {
-        c["cameras"] = [{ type: "perspective" }];
+        c["cameras"] = [
+          { type: "perspective", perspective: { yfov: 1, znear: 0.5 } },
+        ];
         c["nodes"] = [{ mesh: 0, camera: 0 }];
       }),
     );
-    expect(asset.ignored).toEqual(["cameras", "nodes[0].camera"]);
+    expect(asset.ignored).toEqual([]);
+    expect(asset.nodes[0].camera).toBe(0);
+    expect(asset.cameras).toEqual([
+      { type: "perspective", name: "", yfov: 1, znear: 0.5 },
+    ]);
+  });
+
+  it.each([
+    [{ type: "unknown" }, "type"],
+    [{ type: "perspective" }, "perspective"],
+    [{ type: "perspective", perspective: { yfov: 1 } }, "znear"],
+    [{ type: "perspective", perspective: { yfov: 1, znear: 0 } }, "znear"],
+    [{ type: "perspective", perspective: { yfov: -1, znear: 1 } }, "yfov"],
+    [
+      { type: "perspective", perspective: { yfov: 1, znear: 2, zfar: 1 } },
+      "zfar",
+    ],
+    [
+      {
+        type: "perspective",
+        perspective: { yfov: 1, znear: 1, aspectRatio: 0 },
+      },
+      "aspectRatio",
+    ],
+    [
+      { type: "orthographic", orthographic: { xmag: 1, ymag: 1, znear: 0 } },
+      "zfar",
+    ],
+    [
+      {
+        type: "orthographic",
+        orthographic: { xmag: 0, ymag: 1, znear: 0, zfar: 5 },
+      },
+      "magnifications",
+    ],
+  ])("refuses malformed camera definitions (%j)", async (camera, field) => {
+    await expectRefusal(
+      load(
+        corrupt(triangleDocument(), (c) => {
+          c["cameras"] = [camera];
+        }),
+      ),
+      new RegExp(String(field)),
+    );
   });
 
   it("refuses a camera index out of range", async () => {

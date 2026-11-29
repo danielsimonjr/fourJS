@@ -26,3 +26,32 @@ it("exports per-node morph weights and excludes skinned bind poses", () => {
   );
   expect(() => exportMeshSceneGlb(root)).toThrow(/skeleton/);
 });
+
+it("captures shared standard factors and rejects unsupported image and blending state", () => {
+  const g = new BufferGeometry({ positions: new Float32Array(9) });
+  const m = new StandardMaterial({ emissive: [0, 3, 0], ior: 1.8 });
+  const group = new Group();
+  group.add(new Mesh(g, m), new Mesh(g, m));
+  const bytes = exportMeshSceneGlb(group, { materials: true });
+  const data = JSON.parse(
+    new TextDecoder().decode(
+      new Uint8Array(bytes, 20, new DataView(bytes).getUint32(12, true)),
+    ),
+  );
+  expect(data).toMatchObject({
+    materials: [
+      {
+        emissiveFactor: [0, 1, 0],
+        extensions: {
+          KHR_materials_ior: { ior: 1.8 },
+          KHR_materials_emissive_strength: { emissiveStrength: 3 },
+        },
+      },
+    ],
+  });
+  m.transparent = true;
+  m.blendMode = "additive";
+  expect(() => exportMeshSceneGlb(group, { materials: true })).toThrow(
+    /blending/,
+  );
+});

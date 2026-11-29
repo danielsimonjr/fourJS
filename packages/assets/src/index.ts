@@ -104,6 +104,7 @@ export type {
   GltfMeshRecord,
   GltfLightRecord,
   GltfNodeRecord,
+  GltfCameraRecord,
   GltfPrimitiveMode,
   GltfPrimitiveRecord,
   GltfSceneRecord,
