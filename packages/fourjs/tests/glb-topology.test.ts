@@ -1,4 +1,4 @@
-import { createGltfLoader } from "@fourjs/assets";
+import { createGltfLoader, GltfAsset } from "@fourjs/assets";
 import { BufferGeometry, type GeometryDrawMode } from "@fourjs/geometry";
 import { StandardMaterial } from "@fourjs/materials";
 import { Mesh } from "@fourjs/render";
@@ -120,10 +120,12 @@ it("round trips tangent-only morphs and poses the original signed tangent before
   });
   const mesh = new Mesh(geometry, new StandardMaterial());
   const first = await read(exportMeshSceneGlb(mesh));
-  const fromStreams = instantiateGltf({
-    ...first,
-    meshes: first.meshes.map((m) => ({ ...m, morphTargetCount: undefined })),
-  });
+  const fromStreams = instantiateGltf(
+    new GltfAsset({
+      ...first,
+      meshes: first.meshes.map((m) => ({ ...m, morphTargetCount: undefined })),
+    }),
+  );
   expect((fromStreams.nodes[0] as Mesh).morphTargetWeights).toEqual(
     new Float32Array(2),
   );
