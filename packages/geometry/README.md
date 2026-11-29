@@ -35,3 +35,5 @@ coordinate guides. The grids lie in the XZ plane and accept linear RGB colors.
 geometry, node names, local transforms, shared meshes and morph weights, use
 `exportMeshSceneGlb(root)` from `fourJS`. This geometry export uses the glTF
 default material. Pass `{ materials: true }` to include untextured standard-material color, opacity, metallic and roughness factors, emission and IOR.
+
+Pass `{ cameras: true }` to include native perspective or centered orthographic cameras, including subtrees containing only cameras. Fixed aspect ratios and finite far planes are preserved. An automatic aspect ratio or infinite perspective far plane is omitted so the viewer applies the glTF default. Clear camera tiles before export. A scaled native camera must use `ignoreViewScale` to match glTF's camera transform semantics.
