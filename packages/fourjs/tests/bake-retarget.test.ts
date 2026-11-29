@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { AnimationClip, AnimationMixer } from "@fourjs/animation";
 import { parseBvh } from "@fourjs/assets";
 import { Group, SkeletonRetarget } from "@fourjs/scene";
-import { bakeRetargetClip, instantiateBvh } from "fourJS";
+import { bakeRetargetClip, instantiateBvh } from "../src/index.js";
 
 function makeRig(length: number) {
   return instantiateBvh(
