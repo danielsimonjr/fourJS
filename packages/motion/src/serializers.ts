@@ -663,7 +663,7 @@ export const CAMERA_SHAKE_SERIALIZER: ComponentSerializerShape<CameraShake> = {
   /**
    * Builds a {@link CameraShake} from a JSON record. A field that is missing or
    * has the wrong type takes its default. A payload that is not a record gives
-   * a component with every default. A missing amplitude gives the unit vector.
+   * a component with every default. A missing amplitude gives (1, 1, 1).
    * A missing rotation amplitude gives no rotational shake.
    */
   deserialize(data: JsonValue): CameraShake {
