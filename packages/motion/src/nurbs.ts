@@ -9,6 +9,7 @@ export interface NurbsTrajectoryOptions {
   readonly duration: number;
 }
 
+/** Degree and nondecreasing knot vector for one parameter of a rational spline. */
 export interface NurbsAxis {
   readonly degree: number;
   readonly knots: readonly number[];
