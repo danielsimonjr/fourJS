@@ -115,6 +115,7 @@
  * them; {@link GlBatching.dispose} deletes them on a live context.
  */
 
+import { glMode } from "./gl-geometry.js";
 import { Matrix4 } from "@fourjs/math";
 import {
   INSTANCE_FLOATS,
@@ -653,12 +654,7 @@ export class GlBatching implements RenderBatching {
     program.setModel(IDENTITY_MODEL);
     program.setColor(batch.color, batch.opacity);
     program.setFeatures(useMap, batch.hasColors);
-    gl.drawElements(
-      batch.mode === "lines" ? GL.LINES : GL.TRIANGLES,
-      batch.indexCount,
-      GL.UNSIGNED_INT,
-      0,
-    );
+    gl.drawElements(glMode(batch.mode), batch.indexCount, GL.UNSIGNED_INT, 0);
   }
 
   forget(): void {

@@ -227,6 +227,7 @@ uniform mat4 model;
 uniform float time;
 
 void main() {
+  gl_PointSize = 1.0;
   vec3 n0 = normal;
   float n1 = time;
   float n2 = sin(n1);

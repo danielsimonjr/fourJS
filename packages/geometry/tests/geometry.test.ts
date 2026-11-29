@@ -932,3 +932,27 @@ describe("circleGeometry2D", () => {
     );
   });
 });
+
+describe("point-list geometry", () => {
+  it("accepts arbitrary whole vertex and index counts and preserves bounds and mode on clone", () => {
+    const geometry = new BufferGeometry({
+      positions: new Float32Array([0, 1, 2]),
+      mode: "points",
+    });
+    expect(geometry.drawCount).toBe(1);
+    expect(geometry.bounds.center.y).toBe(1);
+    geometry.indices = new Uint16Array([0, 0, 0, 0, 0]);
+    expect(geometry.drawCount).toBe(5);
+    expect(() => {
+      geometry.mode = "lines";
+    }).toThrow(RangeError);
+    expect(() => {
+      geometry.indices = new Uint16Array([1]);
+    }).toThrow(RangeError);
+    const clone = geometry.clone();
+    expect(clone.mode).toBe("points");
+    expect(clone.indices).toEqual(geometry.indices);
+    clone.dispose();
+    geometry.dispose();
+  });
+});

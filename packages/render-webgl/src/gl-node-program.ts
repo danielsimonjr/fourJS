@@ -469,7 +469,7 @@ export function emitShaderGraphGlsl(graph: ShaderGraph): EmittedNodeShader {
   for (const name of fragmentAttributes) {
     vertex += `out ${VARYING_TYPES[name]} ${VARYING_NAMES[name]};\n`;
   }
-  vertex += "\nvoid main() {\n";
+  vertex += "\nvoid main() {\n  gl_PointSize = 1.0;\n";
   for (const name of fragmentAttributes) {
     vertex += `  ${VARYING_NAMES[name]} = ${VERTEX_ATTRIBUTE_REFERENCES[name]};\n`;
   }

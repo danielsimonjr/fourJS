@@ -133,14 +133,10 @@ import {
 /**
  * How a geometry's vertices assemble into primitives.
  *
- * The MVP tier (§120) draws filled shapes and debug/wire lines, so the two
- * modes are `"triangles"` and `"lines"`; strips, fans, and points are not
- * exposed because nothing in this phase emits them (a fan is expanded into
- * indexed triangles by {@link circleGeometry2D} instead — see `primitives.ts`).
- * The mode fixes how many indices — or, unindexed, how many vertices — make one
- * primitive: three for `"triangles"`, two for `"lines"`.
+ * A point uses one vertex or index, a line uses two, and a triangle uses
+ * three. Points rasterize to one framebuffer pixel on WebGL 2 and WebGPU.
  */
-export type GeometryDrawMode = "triangles" | "lines";
+export type GeometryDrawMode = "triangles" | "lines" | "points";
 
 /**
  * The two index element types WebGL 2 accepts (`UNSIGNED_SHORT` and
@@ -237,7 +233,7 @@ const EMPTY_POSITIONS = new Float32Array(0);
 
 /** Vertices (or indices) that make up one primitive, per draw mode. */
 function primitiveSize(mode: GeometryDrawMode): number {
-  return mode === "triangles" ? 3 : 2;
+  return mode === "points" ? 1 : mode === "triangles" ? 3 : 2;
 }
 
 /**
