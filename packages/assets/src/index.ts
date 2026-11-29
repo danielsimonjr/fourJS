@@ -248,3 +248,11 @@ export {
   type MddAsset,
   type MddLoaderOptions,
 } from "./mdd.js";
+
+export {
+  createBvhLoader,
+  parseBvh,
+  type BvhAsset,
+  type BvhChannel,
+  type BvhJoint,
+} from "./bvh.js";
