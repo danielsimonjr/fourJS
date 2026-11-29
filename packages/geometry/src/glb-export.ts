@@ -26,6 +26,7 @@ export interface GlbSurface {
       | "occlusionTexture"
       | "specularTexture"
       | "specularColorTexture"
+      | "anisotropyTexture"
       | "iridescenceTexture"
       | "iridescenceThicknessTexture"
       | "sheenColorTexture"
@@ -62,6 +63,8 @@ export interface GlbSurface {
   /** Dielectric reflection weight and linear tint of a standard material. */
   readonly specularIntensity?: number;
   readonly specularColor?: readonly [number, number, number];
+  readonly anisotropy?: number;
+  readonly anisotropyRotation?: number;
   readonly iridescence?: number;
   readonly iridescenceIOR?: number;
   readonly iridescenceThicknessRange?: readonly [number, number];
@@ -559,6 +562,25 @@ export function exportMeshHierarchyGlb(
           attenuationDistance === Infinity ? undefined : attenuationDistance,
         attenuationColor,
         thicknessTexture: textureInfo(s.textures?.thicknessTexture),
+      };
+    const anisotropyStrength = s.anisotropy ?? 0,
+      anisotropyRotation = s.anisotropyRotation ?? 0;
+    if (
+      !Number.isFinite(anisotropyStrength) ||
+      !Number.isFinite(anisotropyRotation) ||
+      anisotropyStrength < 0 ||
+      anisotropyStrength > 1
+    )
+      throw new RangeError("Invalid anisotropy strength or rotation.");
+    if (
+      anisotropyStrength !== 0 ||
+      anisotropyRotation !== 0 ||
+      s.textures?.anisotropyTexture
+    )
+      extensions["KHR_materials_anisotropy"] = {
+        anisotropyStrength,
+        anisotropyRotation,
+        anisotropyTexture: textureInfo(s.textures?.anisotropyTexture),
       };
     const iridescenceFactor = s.iridescence ?? 0,
       iridescenceIor = s.iridescenceIOR ?? 1.3;

@@ -138,6 +138,8 @@ function readSurface(
     roughness: standard?.roughness ?? 1,
     emissive: standard?.emissive ?? [0, 0, 0],
     ior: standard?.ior ?? 1.5,
+    anisotropy: standard?.anisotropy,
+    anisotropyRotation: -(standard?.anisotropyRotation ?? 0),
     iridescence: standard?.iridescence,
     iridescenceIOR: standard?.iridescenceIOR,
     iridescenceThicknessRange: standard?.iridescenceThicknessRange,

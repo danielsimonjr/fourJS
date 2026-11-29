@@ -48,6 +48,11 @@ export class TransmissionCapture {
   get renderingItems() {
     return this.#renderingItems;
   }
+  #directionPass = false;
+  /** True while packing the RG direction, blue anisotropy and alpha sheen roughness. */
+  get directionPass() {
+    return this.#directionPass;
+  }
   #opticalPass = false;
   /** True while packing independently sampled transmission, volume thickness and film maps into one image. */
   get opticalPass() {
@@ -55,11 +60,14 @@ export class TransmissionCapture {
   }
   readonly #targets = new Map<string, RenderTarget>();
   readonly #fields = new Map<OpticalMaterial, Map<string, RenderTarget>>();
+  readonly #directions = new Map<OpticalMaterial, Map<string, RenderTarget>>();
   /** Releases color and optical-field attachments. */
   dispose(): void {
     releaseTargets(this.#targets);
-    for (const targets of this.#fields.values()) releaseTargets(targets);
-    this.#fields.clear();
+    for (const cache of [this.#fields, this.#directions]) {
+      for (const targets of cache.values()) releaseTargets(targets);
+      cache.clear();
+    }
   }
   /** Returns a camera's opaque color image. */
   texture(view: Viewport) {
@@ -68,6 +76,10 @@ export class TransmissionCapture {
   /** Returns the projected optical RGBA image for this camera and material. */
   opticalTexture(view: Viewport, material: OpticalMaterial) {
     return this.#fields.get(material)?.get(view.id)?.colorTexture ?? null;
+  }
+  /** Projected tangent-space anisotropy and sheen roughness for a mapped material. */
+  directionTexture(view: Viewport, material: OpticalMaterial) {
+    return this.#directions.get(material)?.get(view.id)?.colorTexture ?? null;
   }
   /** Packs material optical maps before capturing the opaque background. */
   prepare(
@@ -84,40 +96,53 @@ export class TransmissionCapture {
     const captureFormat =
       format === undefined || format === "rgba8" ? "rgba8" : "rgba16float";
     const volumes = new Map<OpticalMaterial, RenderItem[]>();
-    for (const item of items)
+    const directions = new Map<OpticalMaterial, RenderItem[]>();
+    for (const item of items) {
       if (
-        item.kind === "standard" &&
-        !item.clip?.maskPass &&
-        !item.material.unlit &&
-        ((item.material.transmission > 0 &&
-          item.material.thickness > 0 &&
-          item.material.thicknessMap) ||
-          (item.material.iridescence > 0 &&
-            (item.material.iridescenceMap ||
-              item.material.iridescenceThicknessMap)))
-      ) {
-        const group = volumes.get(item.material);
+        item.kind !== "standard" ||
+        item.clip?.maskPass ||
+        item.material.unlit
+      )
+        continue;
+      const material = item.material;
+      const add = (groups: Map<OpticalMaterial, RenderItem[]>) => {
+        const group = groups.get(material);
         if (group) group.push(item);
-        else volumes.set(item.material, [item]);
-      }
+        else groups.set(material, [item]);
+      };
+      if (
+        (material.transmission > 0 &&
+          material.thickness > 0 &&
+          material.thicknessMap) ||
+        (material.iridescence > 0 &&
+          (material.iridescenceMap || material.iridescenceThicknessMap))
+      )
+        add(volumes);
+      if (material.anisotropy > 0 && material.anisotropyMap) add(directions);
+    }
     if (!needsColor) releaseTargets(this.#targets);
-    // Reuse the original draw order so clip masks populate the field's stencil.
-    for (const [material, group] of volumes)
-      if (group.some((item) => item.clip))
-        volumes.set(
-          material,
-          items.filter(
-            (item) =>
-              item.clip?.maskPass ||
-              (item.kind === "standard" && item.material === material),
-          ),
-        );
-    for (const [material, targets] of this.#fields)
-      if (!volumes.has(material)) {
-        releaseTargets(targets);
-        this.#fields.delete(material);
-      }
-    if (!needsColor && volumes.size === 0) return false;
+    const passes = [
+      [volumes, this.#fields],
+      [directions, this.#directions],
+    ] as const;
+    for (const [groups, cache] of passes) {
+      for (const [material, group] of groups)
+        if (group.some((item) => item.clip))
+          groups.set(
+            material,
+            items.filter(
+              (item) =>
+                item.clip?.maskPass ||
+                (item.kind === "standard" && item.material === material),
+            ),
+          );
+      for (const [material, targets] of cache)
+        if (!groups.has(material)) {
+          releaseTargets(targets);
+          cache.delete(material);
+        }
+    }
+    if (!needsColor && !volumes.size && !directions.size) return false;
     const opaque = needsColor
       ? items.filter(
           (item) =>
@@ -141,19 +166,22 @@ export class TransmissionCapture {
           clearColor: view.clearColor ?? [0, 0, 0, 0],
         };
         this.#opticalPass = true;
-        for (const [material, group] of volumes) {
-          let targets = this.#fields.get(material);
-          if (!targets) {
-            targets = new Map();
-            this.#fields.set(material, targets);
+        for (const [groups, cache] of passes)
+          for (const [material, group] of groups) {
+            this.#directionPass = cache === this.#directions;
+            let targets = cache.get(material);
+            if (!targets) {
+              targets = new Map();
+              cache.set(material, targets);
+            }
+            this.#renderingItems = group;
+            draw(
+              group,
+              { ...captureView, clearColor: [1, 1, 1, 1] },
+              captureTarget(targets, captureView, captureFormat, stencil),
+            );
           }
-          this.#renderingItems = group;
-          draw(
-            group,
-            { ...captureView, clearColor: [1, 1, 1, 1] },
-            captureTarget(targets, captureView, captureFormat, stencil),
-          );
-        }
+        this.#directionPass = false;
         if (needsColor) {
           this.#renderingItems = opaque;
           this.#opticalPass = false;
@@ -165,11 +193,13 @@ export class TransmissionCapture {
         }
       }
     } finally {
+      this.#directionPass = false;
       this.#renderingItems = null;
       this.#opticalPass = false;
     }
     releaseTargets(this.#targets, live);
-    for (const targets of this.#fields.values()) releaseTargets(targets, live);
+    for (const [, cache] of passes)
+      for (const targets of cache.values()) releaseTargets(targets, live);
     return live.size > 0;
   }
 }

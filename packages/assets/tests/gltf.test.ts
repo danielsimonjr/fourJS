@@ -524,6 +524,26 @@ describe("document shell", () => {
     expect(asset.ignored).toEqual([]);
   });
 
+  it("accepts required anisotropy, negative rotations and validates strength", async () => {
+    const scene = (ext: Record<string, unknown>) =>
+      corrupt(triangleDocument(), (c) => {
+        c.extensionsUsed = c.extensionsRequired = ["KHR_materials_anisotropy"];
+        c.materials = [{ extensions: { KHR_materials_anisotropy: ext } }];
+      });
+    expect((await load(scene({}))).materials[0]).toMatchObject({
+      anisotropy: 0,
+      anisotropyRotation: 0,
+      anisotropyTexture: null,
+    });
+    expect(
+      (await load(scene({ anisotropyStrength: 0.7, anisotropyRotation: -3 })))
+        .materials[0],
+    ).toMatchObject({ anisotropy: 0.7, anisotropyRotation: -3 });
+    await expectRefusal(
+      load(scene({ anisotropyStrength: -1 })),
+      /Anisotropy strength/,
+    );
+  });
   it("loads required thin films with defaults and validates their finite domains", async () => {
     const scene = (film: Record<string, unknown>) =>
       corrupt(triangleDocument(), (c) => {

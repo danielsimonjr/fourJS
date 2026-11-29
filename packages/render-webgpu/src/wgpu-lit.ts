@@ -161,6 +161,7 @@ export function shadedVertexBufferLayouts(
   instanced = false,
   vertexColors = false,
   secondaryUv = false,
+  tangent = false,
 ): readonly GpuVertexBufferLayout[] {
   const layouts: GpuVertexBufferLayout[] = [POSITION_BUFFER_LAYOUT];
   if (normals) {
@@ -175,6 +176,11 @@ export function shadedVertexBufferLayouts(
       });
   }
   if (vertexColors) layouts.push(COLOR_BUFFER_LAYOUT);
+  if (tangent)
+    layouts.push({
+      arrayStride: 16,
+      attributes: [{ shaderLocation: 15, offset: 0, format: "float32x4" }],
+    });
   if (morph !== undefined) {
     layouts.push(...morphVertexBufferLayouts(morph));
   }
@@ -229,6 +235,7 @@ export function shadedVertexStageWgsl(
   paddedNormalColumns = morph !== undefined,
   vertexColors = false,
   secondaryUv = false,
+  tangent = false,
 ): string {
   let input = `  @location(${String(POSITION_SHADER_LOCATION)}) position : vec3<f32>,`;
   if (normals) {
@@ -239,6 +246,7 @@ export function shadedVertexStageWgsl(
     input += `
   @location(${String(UV_SHADER_LOCATION)}) uv : vec2<f32>,`;
   }
+  if (tangent) input += "\n  @location(15) tangent: vec4<f32>,";
   if (secondaryUv) input += "\n  @location(4) uv1 : vec2<f32>,";
   if (vertexColors)
     input += `\n  @location(${String(COLOR_SHADER_LOCATION)}) vertexColor : vec4<f32>,`;
@@ -281,7 +289,7 @@ ${
   return `struct VertexOutput {
   @builtin(position) position : vec4<f32>,
   @location(0) normal : vec3<f32>,
-  @location(1) worldPosition : vec3<f32>,${vertexColors ? "\n  @location(3) color : vec4<f32>," : ""}${
+  @location(1) worldPosition : vec3<f32>,${tangent ? "\n  @location(5) tangent: vec4<f32>," : ""}${vertexColors ? "\n  @location(3) color : vec4<f32>," : ""}${
     map
       ? `
   @location(2) uv : vec2<f32>,${secondaryUv ? "\n  @location(4) uv1 : vec2<f32>," : ""}`
@@ -295,7 +303,14 @@ ${input}
 ) -> VertexOutput {
   var output : VertexOutput;
 ${morphed}${instanced ? INSTANCE_MATRICES_WGSL : ""}  let world = ${instanced ? "instanceModel" : "draw.model"} * vec4<f32>(${positionName}, 1.0);
-  output.worldPosition = world.xyz;${vertexColors ? "\n  output.color = vertexColor;" : ""}
+  output.worldPosition = world.xyz;${
+    tangent
+      ? `
+  let tangentModel=${instanced ? "instanceModel" : "draw.model"};
+  let linearModel=mat3x3<f32>(tangentModel[0].xyz,tangentModel[1].xyz,tangentModel[2].xyz);
+  output.tangent=vec4<f32>(linearModel*tangent.xyz,tangent.w*sign(determinant(linearModel)));`
+      : ""
+  }${vertexColors ? "\n  output.color = vertexColor;" : ""}
   output.normal = ${
     normals ? `${normalMatrix} * ${normalName}` : "vec3<f32>(0.0, 0.0, 0.0)"
   };${

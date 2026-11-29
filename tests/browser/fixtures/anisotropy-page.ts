@@ -1,0 +1,77 @@
+import { planeGeometry } from "@fourjs/geometry";
+import { StandardMaterial } from "@fourjs/materials";
+import { Mesh, RenderTarget, Texture } from "@fourjs/render";
+import { registerStandardPipeline, WebglRenderer } from "@fourjs/render-webgl";
+import { WebgpuRenderer } from "@fourjs/render-webgpu";
+import {
+  Scene,
+  OrthographicCamera,
+  DirectionalLight,
+  createFullscreenViewport,
+  resolveWorldTransforms,
+} from "@fourjs/scene";
+
+/** Measures the directional GGX lobe under a light oblique to the surface. */
+export async function probeAnisotropy(backend: "webgl" | "webgpu") {
+  registerStandardPipeline();
+  const renderer =
+    backend === "webgpu" ? new WebgpuRenderer() : new WebglRenderer();
+  const canvas = document.createElement("canvas");
+  await renderer.initialize({ canvas });
+  renderer.resize(17, 17);
+  const target = new RenderTarget({ width: 17, height: 17 });
+  const scene = new Scene();
+  const camera = new OrthographicCamera({
+    left: -1,
+    right: 1,
+    top: 1,
+    bottom: -1,
+    near: 0.1,
+    far: 10,
+  });
+  camera.position.z = 2;
+  const geometry = planeGeometry({ width: 2, height: 2 });
+  geometry.uvs1 = geometry.uvs!.map((v, i) => (i % 2 ? v : 0.875));
+  const material = new StandardMaterial({
+    baseColor: [0, 0, 0, 1],
+    ior: 2.0,
+    roughness: 0.35,
+  });
+  const lamp = new DirectionalLight({ intensity: 0.4 });
+  lamp.transform.rotation.set(0, Math.sin(0.25), 0, Math.cos(0.25));
+  scene.add(new Mesh(geometry, material), camera, lamp);
+  resolveWorldTransforms(scene);
+  const view = createFullscreenViewport(camera);
+  const directions = new Texture({
+    width: 2,
+    height: 1,
+    filter: "nearest",
+    data: Uint8Array.of(255, 128, 255, 255, 128, 255, 255, 255),
+  });
+  const read = async () => {
+    renderer.render(scene, [view], undefined, target);
+    const bytes = new Uint8Array(await renderer.readPixels(target));
+    const offset = 4 * (8 * 17 + 8);
+    return Array.from(bytes.slice(offset, offset + 3));
+  };
+  try {
+    const bare = await read();
+    material.anisotropy = 0.9;
+    const horizontal = await read();
+    material.anisotropyRotation = Math.PI / 2;
+    const vertical = await read();
+    material.anisotropyRotation = 0;
+    material.anisotropyMap = directions;
+    material.setTextureTransform("anisotropyMap", {
+      repeat: [0, 0],
+      offset: [0.25, 0.5],
+    });
+    const mappedHorizontal = await read();
+    material.setTextureTransform("anisotropyMap", { texCoord: 1 });
+    const mappedVertical = await read();
+    return { bare, horizontal, vertical, mappedHorizontal, mappedVertical };
+  } finally {
+    for (const resource of [geometry, material, directions, target, renderer])
+      resource.dispose();
+  }
+}

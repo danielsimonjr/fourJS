@@ -162,6 +162,7 @@ import {
 
 const UV_TRANSFORM_EXTENSION = "KHR_texture_transform";
 const LIGHTS_EXTENSION = "KHR_lights_punctual";
+const ANISOTROPY_EXTENSION = "KHR_materials_anisotropy";
 const IRIDESCENCE_EXTENSION = "KHR_materials_iridescence";
 const SHEEN_EXTENSION = "KHR_materials_sheen";
 const SPECULAR_EXTENSION = "KHR_materials_specular";
@@ -308,6 +309,7 @@ export type GltfTextureSlot =
   | "normalTexture"
   | "occlusionTexture"
   | "specularTexture"
+  | "anisotropyTexture"
   | "iridescenceTexture"
   | "iridescenceThicknessTexture"
   | "sheenColorTexture"
@@ -345,6 +347,9 @@ export interface GltfMaterialRecord {
   /** Weight and linear tint from KHR_materials_specular. */
   readonly specularIntensity?: number;
   /** Thin-film interference strength in [0, 1]. Zero disables the film. */
+  readonly anisotropy?: number;
+  readonly anisotropyRotation?: number;
+  readonly anisotropyTexture?: number | null;
   readonly iridescence?: number;
   /** Refractive index of the thin film, at least one. */
   readonly iridescenceIOR?: number;
@@ -2093,6 +2098,7 @@ async function parseGltf(
         !(
           entry === UV_TRANSFORM_EXTENSION ||
           entry === LIGHTS_EXTENSION ||
+          entry === ANISOTROPY_EXTENSION ||
           entry === IRIDESCENCE_EXTENSION ||
           entry === SHEEN_EXTENSION ||
           entry === SPECULAR_EXTENSION ||
@@ -2137,6 +2143,7 @@ async function parseGltf(
     const ignoredExtensions = asArray(used, url, "extensionsUsed").filter(
       (name) =>
         name !== LIGHTS_EXTENSION &&
+        name !== ANISOTROPY_EXTENSION &&
         name !== IRIDESCENCE_EXTENSION &&
         name !== SHEEN_EXTENSION &&
         name !== SPECULAR_EXTENSION &&
@@ -2559,6 +2566,9 @@ async function parseGltf(
       specularColor: readonly [number, number, number] | undefined;
     let specularTexture: number | null = null,
       specularColorTexture: number | null = null;
+    let anisotropy: number | undefined,
+      anisotropyRotation = 0,
+      anisotropyTexture: number | null = null;
     let iridescence: number | undefined;
     let iridescenceIOR = 1.3;
     let iridescenceThicknessRange: readonly [number, number] = [100, 400];
@@ -2584,6 +2594,30 @@ async function parseGltf(
         url,
         where + ".extensions",
       );
+      if (extensions[ANISOTROPY_EXTENSION] !== undefined) {
+        const at = where + ".extensions." + ANISOTROPY_EXTENSION;
+        const ext = asObject(extensions[ANISOTROPY_EXTENSION], url, at);
+        anisotropy = optionalNumber(ext, "anisotropyStrength", 0, url, at);
+        anisotropyRotation = optionalNumber(
+          ext,
+          "anisotropyRotation",
+          0,
+          url,
+          at,
+        );
+        if (anisotropy < 0 || anisotropy > 1)
+          refuse(url, at, "Anisotropy strength must be in [0,1].");
+        if (ext["anisotropyTexture"] !== undefined) {
+          anisotropyTexture = textureInfo(
+            ext["anisotropyTexture"],
+            at + ".anisotropyTexture",
+            "anisotropyTexture",
+            coordinates,
+            transforms,
+          );
+          referenceTexture(anisotropyTexture, "linear");
+        }
+      }
       if (extensions[IRIDESCENCE_EXTENSION] !== undefined) {
         const at = where + ".extensions." + IRIDESCENCE_EXTENSION;
         const ext = asObject(extensions[IRIDESCENCE_EXTENSION], url, at);
@@ -2923,6 +2957,13 @@ async function parseGltf(
               specularColorTexture,
             ),
           }),
+      ...(anisotropy === undefined
+        ? {}
+        : {
+            anisotropy,
+            anisotropyRotation,
+            anisotropyTexture: usable("anisotropyTexture", anisotropyTexture),
+          }),
       ...(iridescence === undefined
         ? {}
         : {
@@ -3201,6 +3242,14 @@ async function parseGltf(
         emissiveTexture: drop("emissiveTexture", material.emissiveTexture),
         normalTexture: drop("normalTexture", material.normalTexture),
         occlusionTexture: drop("occlusionTexture", material.occlusionTexture),
+        ...(material.anisotropy === undefined
+          ? {}
+          : {
+              anisotropyTexture: drop(
+                "anisotropyTexture",
+                material.anisotropyTexture ?? null,
+              ),
+            }),
         ...(material.iridescence === undefined
           ? {}
           : {

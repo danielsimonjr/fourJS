@@ -124,6 +124,21 @@ export function registerGpuReadbackTest(): void {
     expect(result.thick[2]).toBe(0);
     expect(result.blocked).toEqual([0, 0, 0]);
   });
+  test("anisotropy rotates directional GGX highlights with mapped tangent vectors", async ({
+    page,
+  }, info) => {
+    const result = await page.evaluate(
+      (b) => window.fourAnisotropyProbe!(b as "webgl" | "webgpu"),
+      info.project.name === "webgpu" ? "webgpu" : "webgl",
+    );
+    expect(result.horizontal[0]).toBeGreaterThan(result.vertical[0] + 10);
+    expect(
+      Math.abs(result.mappedVertical[0] - result.vertical[0]),
+    ).toBeLessThanOrEqual(2);
+    expect(
+      Math.abs(result.mappedHorizontal[0] - result.horizontal[0]),
+    ).toBeLessThanOrEqual(2);
+  });
   test("iridescence shifts reflected color with independently mapped film thickness and strength", async ({
     page,
   }, info) => {

@@ -71,6 +71,8 @@ export interface StandardPipeline {
   ): void;
   setTransmission?(weight: number, thickness: number, ior: number): void;
   /** Uploads thin-film strength, IOR and its nanometre thickness interval. */
+  /** Sets specular stretch and tangent-space rotation. */
+  setAnisotropy?(strength: number, rotation: number, flipY: boolean): void;
   setFilm?(weight: number, ior: number, range: readonly [number, number]): void;
   setSheen?(color: readonly number[], roughness: number): void;
   setSpecular?(

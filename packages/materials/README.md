@@ -58,3 +58,11 @@ interpolates thickness across that range. Without a thickness map the surface
 uses the maximum thickness. Both maps have independent UVs and transforms.
 WebGL and WebGPU evaluate film interference under direct and environment light.
 glTF import and GLB export preserve these properties through `KHR_materials_iridescence`.
+
+A standard material's `anisotropy` ranges from zero to one. The native
+`anisotropyRotation` rotates its specular lobe in the tangent plane in
+radians. An optional linear map stores the tangent direction in red and
+green, and scales strength with blue. The glTF reader and GLB writer adapt
+these directions to the native upward V axis. `anisotropyMapFlipY` accepts
+a map authored in a downward V basis. Direct lights evaluate anisotropic GGX
+and environment reflections follow the bent reflection direction.

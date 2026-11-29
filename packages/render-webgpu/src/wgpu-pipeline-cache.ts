@@ -369,6 +369,7 @@ export interface WgpuPipelineDescriptor {
   readonly clearcoatMaps?: boolean;
   /** Extended standard draw block with per-slot UV transforms. */
   readonly uvTransform?: boolean;
+  readonly anisotropyFrame?: "uv" | "tangent";
   readonly secondaryUv?: boolean;
   readonly environment?: boolean;
 }
@@ -453,6 +454,7 @@ export function pipelineKey(descriptor: WgpuPipelineDescriptor): string {
   if (descriptor.sheenMaps) key += "|sheen-maps";
   if (descriptor.clearcoatMaps) key += "|coat-maps";
   if (descriptor.specularMaps) key += "|specular-maps";
+  if (descriptor.anisotropyFrame) key += "|aniso-" + descriptor.anisotropyFrame;
   if (descriptor.secondaryUv) key += "|uv1";
   if (descriptor.environment) key += "|env";
   if (descriptor.emissiveMap === true || descriptor.specularMaps === true) {
@@ -1031,7 +1033,7 @@ export class WgpuPipelineCache {
               : kind === "effect"
                 ? `effect|${effect ?? "copy"}`
                 : kind === "lit" || kind === "standard"
-                  ? `${kind}${vertexColors ? "|vc" : ""}${normals ? "|n" : ""}${map ? "|map" : ""}${kind === "standard" && metalRoughness ? "|mr" : ""}${shadow ? "|sh" : ""}${morph !== undefined ? `|mo:${morph}` : ""}${kind === "standard" ? `${surface.normal ? "|nm" : ""}${surface.occlusion ? "|oc" : ""}${surface.emissive ? "|em" : ""}${surface.transmission ? "|transmission" : ""}${surface.transmissionMap ? "|transmission-map" : ""}${surface.sheenMaps ? "|sheen-maps" : ""}${surface.clearcoatMaps ? "|coat-maps" : ""}${surface.specularMaps ? "|specular-maps" : ""}${surface.uvTransform ? "|uv-transform" : ""}${surface.secondaryUv ? "|uv1" : ""}` : ""}${instanced ? "|ins" : ""}${environment ? "|env" : ""}`
+                  ? `${kind}${vertexColors ? "|vc" : ""}${normals ? "|n" : ""}${map ? "|map" : ""}${kind === "standard" && metalRoughness ? "|mr" : ""}${shadow ? "|sh" : ""}${morph !== undefined ? `|mo:${morph}` : ""}${kind === "standard" ? `${surface.normal ? "|nm" : ""}${surface.occlusion ? "|oc" : ""}${surface.emissive ? "|em" : ""}${surface.transmission ? "|transmission" : ""}${surface.transmissionMap ? "|transmission-map" : ""}${surface.sheenMaps ? "|sheen-maps" : ""}${surface.clearcoatMaps ? "|coat-maps" : ""}${surface.specularMaps ? "|specular-maps" : ""}${surface.uvTransform ? "|uv-transform" : ""}${surface.secondaryUv ? "|uv1" : ""}${surface.anisotropyFrame ? "|aniso-" + surface.anisotropyFrame : ""}` : ""}${instanced ? "|ins" : ""}${environment ? "|env" : ""}`
                   : `unlit${vertexColors ? "|vc" : ""}${map ? "|map" : ""}${morph === undefined ? "" : `|mo:${morph}`}`;
     const existing = this.#modules.get(key);
     if (existing !== undefined) {
@@ -1113,7 +1115,8 @@ export class WgpuPipelineCache {
         descriptor.normals === true,
         descriptor.map ||
           (descriptor.kind === "standard" &&
-            (descriptor.metalRoughness === true ||
+            (descriptor.anisotropyFrame === "uv" ||
+              descriptor.metalRoughness === true ||
               descriptor.normalMap === true ||
               descriptor.occlusionMap === true ||
               descriptor.emissiveMap === true ||
@@ -1125,6 +1128,7 @@ export class WgpuPipelineCache {
         descriptor.instanced === true,
         descriptor.vertexColors,
         descriptor.secondaryUv,
+        descriptor.anisotropyFrame === "tangent",
       );
     }
     const batch = descriptor.batch ?? null;
@@ -1175,6 +1179,7 @@ export class WgpuPipelineCache {
             transmissionMap: descriptor.transmissionMap,
             uvTransform: descriptor.uvTransform,
             secondaryUv: descriptor.secondaryUv,
+            anisotropyFrame: descriptor.anisotropyFrame,
           }
         : NO_SURFACE_MAPS,
       (descriptor.kind === "lit" || descriptor.kind === "standard") &&
