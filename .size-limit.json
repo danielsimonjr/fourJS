@@ -41,7 +41,7 @@
   },
   {
     "path": "examples/soft-body/dist/assets/*.js",
-    "limit": "55.4 kB",
+    "limit": "55.3 kB",
     "gzip": true
   }
 ]
