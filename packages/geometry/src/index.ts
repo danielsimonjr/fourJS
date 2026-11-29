@@ -126,3 +126,4 @@ export {
 
 export { CpuSkinning } from "./cpu-skinning.js";
 export { exportObj, type ObjMesh } from "./obj-export.js";
+export { exportPly, type PlyFormat, type PlyMesh } from "./ply-export.js";
