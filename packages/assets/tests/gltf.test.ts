@@ -2316,15 +2316,18 @@ describe("textures, images, samplers", () => {
     );
   });
 
-  it("records mip-selecting minFilter and mismatched wrapT as ignored", async () => {
+  it("retains mip-selecting minFilter and records mismatched wrapT as ignored", async () => {
     const asset = await load(
       corrupt(texturedDocument(), (c) => {
         c["samplers"] = [{ minFilter: 9987, wrapS: 10497, wrapT: 33071 }];
       }),
       { decodeTexture: fakeDecode },
     );
+    expect(asset.textures[0]).toMatchObject({
+      minFilter: "linear-mipmap-linear",
+      mipmaps: true,
+    });
     expect(asset.ignored).toEqual([
-      "samplers[0].minFilter (mip-selecting)",
       "samplers[0].wrapT (differs from wrapS; one wrap mode per texture)",
     ]);
   });
@@ -3547,6 +3550,42 @@ describe("KHR_texture_basisu routing (R-30c)", () => {
     expect(Array.from(seen[0])).toEqual(Array.from(KTX2));
     expect(requests[0]).toMatchObject({ supportedFormats: ["bc7-rgba-unorm"] });
     asset.dispose();
+  });
+
+  it("handles mip-filtered Basis images for single-level, multilevel and RGBA fallbacks", async () => {
+    const source = basisDocument((d) => {
+      d["samplers"] = [{ minFilter: 9987, magFilter: 9728 }];
+    });
+    const single = await load(source, { basisTranscoder: transcoder });
+    expect(single.textures[0]).toMatchObject({ minFilter: "nearest" });
+    expect(single.ignored).toContain(
+      "textures[0].minFilter (no compressed mip chain)",
+    );
+    const multiple = await load(source, {
+      basisTranscoder: () => ({
+        width: 4,
+        height: 4,
+        format: "bc7-rgba-unorm",
+        colorSpace: "linear",
+        levels: [new Uint8Array(16), new Uint8Array(16)],
+      }),
+    });
+    expect(multiple.textures[0]).toMatchObject({
+      minFilter: "linear-mipmap-linear",
+    });
+    const rgba = await load(source, {
+      basisTranscoder: () => ({
+        width: 4,
+        height: 4,
+        format: "rgba8unorm",
+        colorSpace: "linear",
+        data: new Uint8Array(64),
+      }),
+    });
+    expect(rgba.textures[0]).toMatchObject({
+      minFilter: "linear-mipmap-linear",
+      mipmaps: true,
+    });
   });
 
   it("passes no request when supportedFormats is absent", async () => {

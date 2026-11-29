@@ -2817,6 +2817,8 @@ gets read as history and never actioned. None is urgent; none blocks anything.
 
 ## Done
 
+- 2026-11-29: Embedded native RGBA8 material textures in GLB scenes and verified decoded image rows, channel roles and UV transforms after reimport.
+
 - 2026-11-29 — Added per-slot texture transforms to standard materials and glTF imports, with rendered atlas-sampling checks.
 
 - 2026-11-29: Render and pick native one-pixel point lists on WebGL 2 and WebGPU, including glTF POINTS.

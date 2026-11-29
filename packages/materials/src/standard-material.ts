@@ -186,6 +186,9 @@ export interface StandardMaterialOptions extends MaterialOptions {
   /** Discard fragments below this alpha and write opaque alpha for survivors. Null disables masking. */
   alphaCutoff?: number | null;
 
+  /** Multiply base RGBA by the geometry colour stream when present. Defaults to false. */
+  vertexColors?: boolean;
+
   /** Linear tangent-space normal texture (WebGL); defaults to null. */
   normalMap?: MaterialTexture | null;
 
@@ -387,6 +390,7 @@ export class StandardMaterial extends Material {
   #normalMap: MaterialTexture | null;
 
   #occlusionMap: MaterialTexture | null;
+  #vertexColors: boolean;
   #alphaCutoff: number | null;
   #normalScale: number;
   #occlusionStrength: number;
@@ -427,6 +431,7 @@ export class StandardMaterial extends Material {
     this.#map = options.map ?? null;
     this.#metalRoughnessMap = options.metalRoughnessMap ?? null;
     this.#emissiveMap = options.emissiveMap ?? null;
+    this.#vertexColors = options.vertexColors ?? false;
     this.#alphaCutoff = checkedAlphaCutoff(options.alphaCutoff ?? null);
     this.#normalMap = options.normalMap ?? null;
     this.#occlusionMap = options.occlusionMap ?? null;
@@ -555,6 +560,16 @@ export class StandardMaterial extends Material {
 
   set occlusionMap(value: MaterialTexture | null) {
     this.#occlusionMap = value;
+    this.markDirty();
+  }
+
+  /** Whether an authored vertex colour stream modulates base RGBA. */
+  get vertexColors(): boolean {
+    return this.#vertexColors;
+  }
+
+  set vertexColors(value: boolean) {
+    this.#vertexColors = value;
     this.markDirty();
   }
 

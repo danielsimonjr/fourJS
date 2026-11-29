@@ -244,6 +244,71 @@ it("validates camera clipping, magnifications, field of view and fixed aspect be
   ).toMatchObject({ cameras: [{ type: "perspective" }] });
 });
 
+it("validates punctual color, energy, range, and spot cone limits", () => {
+  const base = { color: [1, 1, 1] as [number, number, number], intensity: 1 };
+  const bad: import("../src/index.js").GlbPunctualLight[] = [
+    { ...base, type: "point", color: [1, Infinity, 0] },
+    { ...base, type: "directional", intensity: -1 },
+    { ...base, type: "point", intensity: NaN },
+    { ...base, type: "point", range: 0 },
+    {
+      ...base,
+      type: "spot",
+      range: Infinity,
+      spot: { innerConeAngle: 0, outerConeAngle: 1 },
+    },
+    ...[
+      [-0.1, 0.2],
+      [0.4, 0.4],
+      [0.1, Math.PI],
+    ].map(([innerConeAngle, outerConeAngle]) => ({
+      ...base,
+      type: "spot" as const,
+      spot: { innerConeAngle, outerConeAngle },
+    })),
+  ];
+  for (const light of bad)
+    expect(() => exportMeshHierarchyGlb([{ light }], [0])).toThrow(RangeError);
+  for (const light of [
+    { ...base, type: "directional" as const },
+    { ...base, type: "point" as const, range: 2 },
+    { ...base, type: "point" as const },
+    {
+      ...base,
+      type: "spot" as const,
+      spot: { innerConeAngle: 0, outerConeAngle: 1 },
+    },
+  ]) {
+    expect(json(exportMeshHierarchyGlb([{ light }], [0]))).toMatchObject({
+      extensionsUsed: ["KHR_lights_punctual"],
+      nodes: [{ extensions: { KHR_lights_punctual: { light: 0 } } }],
+    });
+  }
+});
+
+it("omits unused native color streams without validating or allocating glTF accessors for them", () => {
+  const geometry = new BufferGeometry({
+    positions: new Float32Array(9),
+    colors: new Float32Array(12).fill(2),
+  });
+  const surface = {
+    color: [1, 1, 1, 1] as const,
+    emissive: [0, 0, 0] as const,
+    metalness: 0,
+    roughness: 1,
+    ior: 1.5,
+    transparent: false,
+    vertexColors: false,
+  };
+  expect(
+    json(exportMeshHierarchyGlb([{ geometry, surface }], [0])).accessors,
+  ).toHaveLength(1);
+  expect(() => exportGeometryGlb(geometry)).toThrow(/vertex colors/);
+  expect(() =>
+    exportMeshHierarchyGlb([{ geometry, surface }, { geometry }], [0, 1]),
+  ).toThrow(/vertex colors/);
+});
+
 it("shares a joint palette, validates vertex influences and rejects malformed bind matrices", () => {
   const geometry = new BufferGeometry({
     positions: new Float32Array(9),
@@ -301,4 +366,37 @@ it("shares a joint palette, validates vertex influences and rejects malformed bi
   expect(() =>
     exportMeshHierarchyGlb([{ geometry, skin: splitSkin }, {}, {}], [0, 1, 2]),
   ).toThrow(/common ancestor/);
+});
+
+it("validates animated targets, keyframe timing, component counts and unit quaternions", () => {
+  const times = new Float32Array([0, 1]);
+  const values = new Float32Array([0, 0, 0, 1, 0, 0, 1, 0]);
+  const channel = {
+    node: 0,
+    path: "rotation",
+    interpolation: "LINEAR",
+    times,
+    values,
+  } as const;
+  const encode = (
+    channels: readonly import("../src/index.js").GlbAnimationChannel[],
+  ) => exportMeshHierarchyGlb([{}], [0], [{ name: "turn", channels }]);
+  expect(json(encode([channel]))).toMatchObject({
+    animations: [{ channels: [{ target: { node: 0, path: "rotation" } }] }],
+  });
+  for (const invalid of [
+    [],
+    [channel, channel],
+    [{ ...channel, node: 1 }],
+    [{ ...channel, times: new Float32Array([1, 1]) }],
+    [{ ...channel, values: new Float32Array(3) }],
+    [{ ...channel, values: new Float32Array(8) }],
+  ])
+    expect(() => encode(invalid)).toThrow();
+  expect(() =>
+    exportMeshHierarchyGlb(
+      [{ trs: { translation: [], scale: [], rotation: [] } }],
+      [0],
+    ),
+  ).toThrow(/TRS/);
 });

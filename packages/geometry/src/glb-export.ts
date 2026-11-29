@@ -1,5 +1,7 @@
 import type { BufferGeometry } from "./buffer-geometry.js";
 
+import { encodeRgbaPng } from "./glb-png.js";
+
 type Stream = Float32Array | Uint16Array | Uint32Array;
 
 interface Accessor {
@@ -11,8 +13,34 @@ interface Accessor {
   max?: number[];
 }
 
-/** Uniform PBR factors of an untextured glTF material in linear color space. */
+/** Linear PBR factors and optional embedded texture bindings of a glTF material. */
 export interface GlbSurface {
+  /** Images contain bottom-up RGBA8 texels encoded for the target binding. Samplers use glTF numeric enums. */
+  readonly textures?: Partial<
+    Record<
+      | "baseColorTexture"
+      | "metallicRoughnessTexture"
+      | "emissiveTexture"
+      | "normalTexture"
+      | "occlusionTexture",
+      {
+        readonly image: { width: number; height: number; data: Uint8Array };
+        readonly sampler: {
+          magFilter: number;
+          minFilter: number;
+          wrapS: number;
+          wrapT: number;
+        };
+        readonly transform?: {
+          offset: number[];
+          scale: number[];
+          rotation: number;
+        };
+        readonly scale?: number;
+        readonly strength?: number;
+      }
+    >
+  >;
   readonly color: readonly [number, number, number, number];
   readonly metalness: number;
   readonly roughness: number;
@@ -22,6 +50,8 @@ export interface GlbSurface {
   readonly clearcoatRoughness?: number;
   readonly transparent: boolean;
   readonly alphaCutoff?: number | null;
+  /** Omit COLOR_0 on primitives where the native surface disables vertex colours. Defaults to preserving the stream. */
+  readonly vertexColors?: boolean;
 }
 
 /** Lens parameters for a glTF 2.0 camera, in radians and scene units. */
@@ -79,10 +109,72 @@ function validateCamera(camera: GlbCamera): void {
   }
 }
 
+/** Linear colour, photometric intensity, and attenuation for KHR_lights_punctual. */
+export type GlbPunctualLight = {
+  readonly name?: string;
+  readonly color: readonly [number, number, number];
+  readonly intensity: number;
+} & (
+  | { readonly type: "directional" }
+  | { readonly type: "point"; readonly range?: number }
+  | {
+      readonly type: "spot";
+      readonly range?: number;
+      readonly spot: {
+        readonly innerConeAngle: number;
+        readonly outerConeAngle: number;
+      };
+    }
+);
+
+const LIGHTS_EXTENSION = "KHR_lights_punctual";
+
+/** Refuse values which would lose energy or alter the native spotlight cone in glTF. */
+function validateLight(light: GlbPunctualLight): void {
+  if (
+    light.color.length !== 3 ||
+    light.color.some((v) => !(v >= 0 && v <= 1)) ||
+    !(Number.isFinite(light.intensity) && light.intensity >= 0)
+  ) {
+    throw new RangeError("Invalid glTF punctual light color or intensity.");
+  }
+  if (
+    light.type !== "directional" &&
+    light.range !== undefined &&
+    !(Number.isFinite(light.range) && light.range > 0)
+  ) {
+    throw new RangeError("Invalid glTF punctual light range.");
+  }
+  if (light.type === "spot") {
+    const { innerConeAngle, outerConeAngle } = light.spot;
+    if (!(
+      innerConeAngle >= 0 &&
+      innerConeAngle < outerConeAngle &&
+      outerConeAngle <= Math.PI / 2
+    ))
+      throw new RangeError("Invalid glTF spot light cone angles.");
+  }
+}
+
 /** Joint node indices in palette order, with column-major inverse bind matrices. */
 export interface GlbSkin {
   readonly joints: readonly number[];
   readonly inverseBindMatrices: Float32Array;
+}
+
+/** A packed glTF transform or morph-weight animation channel. Cubic output stores incoming tangent, value and outgoing tangent per key. */
+export interface GlbAnimationChannel {
+  readonly node: number;
+  readonly path: "translation" | "rotation" | "scale" | "weights";
+  readonly times: Float32Array;
+  readonly values: Float32Array;
+  readonly interpolation: "LINEAR" | "STEP" | "CUBICSPLINE";
+}
+
+/** Named animation channels played on one timeline. */
+export interface GlbAnimation {
+  readonly name: string;
+  readonly channels: readonly GlbAnimationChannel[];
 }
 
 /** A node in an exported static mesh scene. Children refer to indices in the node list. */
@@ -91,7 +183,13 @@ export interface GlbMeshNode {
   readonly geometry?: BufferGeometry;
   readonly surface?: GlbSurface;
   readonly camera?: GlbCamera;
+  readonly light?: GlbPunctualLight;
   readonly skin?: GlbSkin;
+  readonly trs?: {
+    readonly translation: readonly number[];
+    readonly rotation: readonly number[];
+    readonly scale: readonly number[];
+  };
   readonly matrix?: readonly number[];
   readonly children?: readonly number[];
   readonly weights?: readonly number[];
@@ -129,8 +227,9 @@ function isTrsMatrix(m: readonly number[]): boolean {
 export function exportMeshHierarchyGlb(
   nodes: readonly GlbMeshNode[],
   roots: readonly number[],
+  animations: readonly GlbAnimation[] = [],
 ): ArrayBuffer {
-  const streams: Stream[] = [];
+  const streams: (Stream | Uint8Array)[] = [];
   const accessors: Accessor[] = [];
   const bufferViews: {
     buffer: number;
@@ -145,8 +244,9 @@ export function exportMeshHierarchyGlb(
     data: Stream,
     size: 1 | 2 | 3 | 4 | 16,
     bounds = false,
+    animationData = false,
   ): number {
-    const index = streams.length;
+    const index = accessors.length;
     const componentType =
       data instanceof Float32Array
         ? 5126
@@ -154,7 +254,7 @@ export function exportMeshHierarchyGlb(
           ? 5123
           : 5125;
     const accessor: Accessor = {
-      bufferView: index,
+      bufferView: bufferViews.length,
       componentType,
       count: data.length / size,
       type:
@@ -177,12 +277,21 @@ export function exportMeshHierarchyGlb(
       buffer: 0,
       byteOffset: binarySize,
       byteLength: data.byteLength,
-      target: size === 16 ? undefined : size === 1 ? 34963 : 34962,
+      target:
+        animationData || size === 16 ? undefined : size === 1 ? 34963 : 34962,
     });
     binarySize += Math.ceil(data.byteLength / 4) * 4;
     streams.push(data);
     accessors.push(accessor);
     return index;
+  }
+
+  // A shared stream must be emitted once if any draw uses it. An unused native
+  // colour stream need not meet glTF's tighter normalized range constraints.
+  const coloredGeometries = new Set<BufferGeometry>();
+  for (const { geometry, surface } of nodes) {
+    if (geometry?.colors && surface?.vertexColors !== false)
+      coloredGeometries.add(geometry);
   }
 
   /** Encodes shared geometry streams exactly once. */
@@ -229,7 +338,7 @@ export function exportMeshHierarchyGlb(
         geometry.uvs.map((value, i) => (i % 2 === 1 ? 1 - value : value)),
         2,
       );
-    if (geometry.colors) {
+    if (geometry.colors && coloredGeometries.has(geometry)) {
       if (geometry.colors.some((value) => value < 0 || value > 1))
         throw new RangeError("glTF vertex colors must be in [0, 1].");
       attributes.COLOR_0 = append(geometry.colors, 4);
@@ -291,6 +400,57 @@ export function exportMeshHierarchyGlb(
   >();
   const extensionsUsed = new Set<string>();
   const surfaces = new Map<GlbSurface, number>();
+  type Slots = NonNullable<GlbSurface["textures"]>;
+  const images: { bufferView: number; mimeType: string }[] = [];
+  const samplers: NonNullable<Slots["normalTexture"]>["sampler"][] = [];
+  const textures: { source: number; sampler: number }[] = [];
+  const imageCache = new Map<
+    NonNullable<Slots["normalTexture"]>["image"],
+    number
+  >();
+  function textureInfo(slot: Slots[keyof Slots]) {
+    if (!slot) return undefined;
+    let source = imageCache.get(slot.image);
+    if (source === undefined) {
+      const png = encodeRgbaPng(
+        slot.image.width,
+        slot.image.height,
+        slot.image.data,
+      );
+      source = images.length;
+      imageCache.set(slot.image, source);
+      images.push({ bufferView: bufferViews.length, mimeType: "image/png" });
+      bufferViews.push({
+        buffer: 0,
+        byteOffset: binarySize,
+        byteLength: png.length,
+      });
+      streams.push(png);
+      binarySize += Math.ceil(png.length / 4) * 4;
+    }
+    let sampler = samplers.findIndex(
+      (s) =>
+        s.magFilter === slot.sampler.magFilter &&
+        s.minFilter === slot.sampler.minFilter &&
+        s.wrapS === slot.sampler.wrapS &&
+        s.wrapT === slot.sampler.wrapT,
+    );
+    if (sampler === -1) sampler = samplers.push(slot.sampler) - 1;
+    let index = textures.findIndex(
+      (t) => t.source === source && t.sampler === sampler,
+    );
+    if (index === -1) index = textures.push({ source, sampler }) - 1;
+    if (slot.transform) extensionsUsed.add("KHR_texture_transform");
+    return {
+      index,
+      scale: slot.scale,
+      strength: slot.strength,
+      extensions: slot.transform
+        ? { KHR_texture_transform: slot.transform }
+        : undefined,
+    };
+  }
+
   function encodeSurface(s: GlbSurface) {
     const clearcoatFactor = s.clearcoat ?? 0;
     const clearcoatRoughnessFactor = s.clearcoatRoughness ?? 0;
@@ -331,9 +491,16 @@ export function exportMeshHierarchyGlb(
     return {
       pbrMetallicRoughness: {
         baseColorFactor: s.color,
+        baseColorTexture: textureInfo(s.textures?.baseColorTexture),
+        metallicRoughnessTexture: textureInfo(
+          s.textures?.metallicRoughnessTexture,
+        ),
         metallicFactor: s.metalness,
         roughnessFactor: s.roughness,
       },
+      normalTexture: textureInfo(s.textures?.normalTexture),
+      emissiveTexture: textureInfo(s.textures?.emissiveTexture),
+      occlusionTexture: textureInfo(s.textures?.occlusionTexture),
       emissiveFactor: s.emissive.map((value) => value / strength),
       alphaMode: cutoff !== null ? "MASK" : s.transparent ? "BLEND" : "OPAQUE",
       alphaCutoff: cutoff ?? undefined,
@@ -345,11 +512,19 @@ export function exportMeshHierarchyGlb(
     name?: string;
     primitives: (ReturnType<typeof primitiveFor> & { material?: number })[];
   }[] = [];
+  const lights: GlbPunctualLight[] = [];
   const cameras: GlbCamera[] = [];
   const skins: { joints: readonly number[]; inverseBindMatrices: number }[] =
     [];
   const skinIndices = new Map<GlbSkin, number>();
   const encodedNodes = nodes.map((node) => {
+    let light: number | undefined;
+    if (node.light) {
+      validateLight(node.light);
+      light = lights.length;
+      lights.push(node.light);
+      extensionsUsed.add(LIGHTS_EXTENSION);
+    }
     let camera: number | undefined;
     if (node.camera) {
       validateCamera(node.camera);
@@ -357,6 +532,12 @@ export function exportMeshHierarchyGlb(
       cameras.push(node.camera);
     }
     let skin: number | undefined;
+    if (
+      node.geometry &&
+      !node.geometry.uvs &&
+      Object.values(node.surface?.textures ?? {}).some(Boolean)
+    )
+      throw new RangeError("Textured glTF geometry requires UV coordinates.");
     const joints = node.geometry?.joints;
     if (node.skin) {
       const rig = node.skin;
@@ -418,14 +599,36 @@ export function exportMeshHierarchyGlb(
           materials.push(encodeSurface(node.surface));
           surfaces.set(node.surface, material);
         }
+        let attributes = geometry.attributes;
+        if (
+          node.surface?.vertexColors === false &&
+          attributes.COLOR_0 !== undefined
+        ) {
+          attributes = { ...attributes };
+          delete attributes.COLOR_0;
+        }
         mesh = meshes.length;
         meshes.push({
           name: node.name,
-          primitives: [{ ...geometry, material }],
+          primitives: [{ ...geometry, attributes, material }],
         });
         instances.set(node.surface, mesh);
       }
     }
+    if (
+      node.trs &&
+      (node.matrix ||
+        node.trs.translation.length !== 3 ||
+        node.trs.rotation.length !== 4 ||
+        node.trs.scale.length !== 3 ||
+        ![
+          ...node.trs.translation,
+          ...node.trs.rotation,
+          ...node.trs.scale,
+        ].every(Number.isFinite) ||
+        Math.abs(Math.hypot(...node.trs.rotation) - 1) > 0.00001)
+    )
+      throw new RangeError("Invalid glTF node TRS.");
     if (node.matrix && !isTrsMatrix(node.matrix))
       throw new RangeError("Invalid glTF node matrix.");
     if (
@@ -439,8 +642,11 @@ export function exportMeshHierarchyGlb(
       name: node.name,
       mesh,
       camera,
+      extensions:
+        light === undefined ? undefined : { [LIGHTS_EXTENSION]: { light } },
       skin,
       matrix: node.matrix,
+      ...node.trs,
       children: node.children?.length ? node.children : undefined,
       weights: node.weights,
     };
@@ -465,13 +671,81 @@ export function exportMeshHierarchyGlb(
     if (skin.joints.some((joint) => treeRoots.get(joint) !== root))
       throw new RangeError("glTF skin joints must share a common ancestor.");
   }
+  const encodedAnimations = animations.map((clip) => {
+    if (!clip.channels.length)
+      throw new RangeError("A glTF animation needs channels.");
+    const targets = new Set<string>();
+    const samplers = clip.channels.map((channel) => {
+      const { node, path, times, values, interpolation } = channel;
+      const target = String(node) + "." + path;
+      const size = path === "weights" ? 1 : path === "rotation" ? 4 : 3;
+      const mesh = encodedNodes[node]?.mesh;
+      const components =
+        path === "weights"
+          ? mesh === undefined
+            ? 0
+            : (meshes[mesh].primitives[0].targets?.length ?? 0)
+          : size;
+      const cubic = interpolation === "CUBICSPLINE";
+      if (
+        !Number.isInteger(node) ||
+        !nodes[node] ||
+        nodes[node].matrix ||
+        targets.has(target) ||
+        !times.length ||
+        times.some(
+          (t, i) =>
+            !Number.isFinite(t) || t < 0 || (i > 0 && t <= times[i - 1]),
+        ) ||
+        !components ||
+        values.length !== times.length * components * (cubic ? 3 : 1)
+      )
+        throw new RangeError("Invalid glTF animation target, times or values.");
+      if (path === "rotation") {
+        for (let i = cubic ? 4 : 0; i < values.length; i += cubic ? 12 : 4) {
+          if (
+            Math.abs(
+              Math.hypot(
+                values[i],
+                values[i + 1],
+                values[i + 2],
+                values[i + 3],
+              ) - 1,
+            ) > 0.00001
+          )
+            throw new RangeError(
+              "glTF rotation keyframes must be unit quaternions.",
+            );
+        }
+      }
+      targets.add(target);
+      return {
+        input: append(times, 1, true, true),
+        output: append(values, size, false, true),
+        interpolation,
+      };
+    });
+    return {
+      name: clip.name,
+      samplers,
+      channels: clip.channels.map(({ node, path }, sampler) => ({
+        sampler,
+        target: { node, path },
+      })),
+    };
+  });
   const document = {
     asset: { version: "2.0" },
     scene: 0,
     scenes: [{ nodes: roots.length ? roots : undefined }],
     nodes: encodedNodes.length ? encodedNodes : undefined,
+    animations: encodedAnimations.length ? encodedAnimations : undefined,
+    extensions: lights.length ? { [LIGHTS_EXTENSION]: { lights } } : undefined,
     cameras: cameras.length ? cameras : undefined,
     skins: skins.length ? skins : undefined,
+    images: images.length ? images : undefined,
+    samplers: samplers.length ? samplers : undefined,
+    textures: textures.length ? textures : undefined,
     materials: materials.length ? materials : undefined,
     extensionsUsed: extensionsUsed.size ? [...extensionsUsed] : undefined,
     meshes: meshes.length ? meshes : undefined,
@@ -501,6 +775,10 @@ export function exportMeshHierarchyGlb(
   for (let i = 0; i < streams.length; i++) {
     const stream = streams[i];
     let offset = binaryHeader + 8 + bufferViews[i].byteOffset;
+    if (stream instanceof Uint8Array) {
+      new Uint8Array(buffer, offset, stream.length).set(stream);
+      continue;
+    }
     for (const value of stream) {
       if (stream instanceof Float32Array) {
         if (!Number.isFinite(value))

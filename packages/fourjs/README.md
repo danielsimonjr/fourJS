@@ -60,3 +60,9 @@ voice.buffer = decodedAudioBuffer;
 voice.connect(panner);
 voice.start();
 ```
+
+Pass `{ animations: [{ clip, nodes: instance.nodes }] }` to `exportMeshSceneGlb` for imported transform clips. For a clip authored against one node, pass `{ clip, target: node }`. Position, rotation and scale support step, linear and authored Hermite keys. Scalar morph tracks targeting the same mesh share a glTF weights channel. Step and linear tracks may have different key times. Hermite tracks use aligned keys and explicit tangents. Event markers and pivot animations require separate representations.
+
+When exporting a GLB with `exportMeshSceneGlb(root, { materials: true })`, each primitive includes `COLOR_0` only if its standard material uses vertex colours. Shared geometry streams are encoded once. Geometry-only GLB export preserves all authored colour streams.
+
+With material export enabled, the GLB embeds PNG images for base colour, emission, metallic-roughness, normals and occlusion. Export requires CPU-readable 2D RGBA8 textures, a mesh UV stream and isotropic sampling. Rows and UV transforms are converted to glTF's top-origin convention. Base colour and emission use sRGB, other maps use linear RGB, and alpha stays linear. Conversion between encodings rounds each channel to eight bits. Repeated uses of a texture in compatible slots share its image and sampler. PNGs use stored DEFLATE blocks, so encoded size is close to the raw RGBA8 size. The GLB records native minification and magnification filters separately. On reimport, decoded RGBA8 images using a mip-selecting filter generate their mip chain on upload.

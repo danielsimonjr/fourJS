@@ -7,15 +7,20 @@ import {
 
 /** The geometry VAO binds base UVs at location two for colour, ID and shadow passes. */
 export const CUTOUT_VERTEX_INPUT =
-  "layout(location = 2) in vec2 uv;\nout vec2 maskUv;";
+  "layout(location = 2) in vec2 uv;\nout vec2 maskUv;\nlayout(location = 3) in vec4 vertexColor;\nout float maskColorAlpha;";
 
 /** The mask's base texture uses the default sampler unit zero. */
 export const CUTOUT_FRAGMENT = `in vec2 maskUv;
+in float maskColorAlpha;
 uniform sampler2D maskMap;
 uniform vec3 maskParameters;
 uniform vec4 maskUvRows[2];
 void applyCutout() {
-  if (maskParameters.z != 0.0 && texture(maskMap, maskUv + vec2(dot(maskUvRows[0].xyz, vec3(maskUv, 1.0)), dot(maskUvRows[1].xyz, vec3(maskUv, 1.0)))).a * maskParameters.x < maskParameters.y) discard;
+  if (maskParameters.z == 0.0) return;
+  float alpha = maskParameters.x;
+  if (maskParameters.z != 2.0) alpha *= texture(maskMap, maskUv + vec2(dot(maskUvRows[0].xyz, vec3(maskUv, 1.0)), dot(maskUvRows[1].xyz, vec3(maskUv, 1.0)))).a;
+  if (maskParameters.z >= 2.0) alpha *= maskColorAlpha;
+  if (alpha < maskParameters.y) discard;
 }`;
 
 /** Updates the base-alpha, cutoff and enable uniforms of an auxiliary mesh pass. */
@@ -36,7 +41,13 @@ export class GlCutoutUniforms {
   }
 
   /** Null disables texture masking. A fresh unmasked program needs no uniform upload. */
-  set(factor: number, cutoff: number | null, rows?: Float32Array | null): void {
+  set(
+    factor: number,
+    cutoff: number | null,
+    rows?: Float32Array | null,
+    map = true,
+    vertexColors = false,
+  ): void {
     const values = this.#values;
     if (cutoff === null && values[2] === 0) return;
     if (cutoff !== null && (rows || this.#uvLocation !== null)) {
@@ -52,7 +63,7 @@ export class GlCutoutUniforms {
     }
     values[0] = factor;
     values[1] = cutoff ?? 0;
-    values[2] = cutoff === null ? 0 : 1;
+    values[2] = cutoff === null ? 0 : Number(map) + 2 * Number(vertexColors);
     this.#gl.uniform3fv(this.#location, values);
   }
 }
