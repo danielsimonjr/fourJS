@@ -258,6 +258,12 @@ export interface PhysicsCapabilities {
   readonly tuning?: PhysicsTuningCapabilities;
 }
 
+/** The derived-event interests a world can switch off (see {@link PhysicsSolverAdapter.setEventInterest}). */
+export interface PhysicsEventInterest {
+  /** Whether any registered body listens for `collisionstay`. */
+  readonly collisionstay: boolean;
+}
+
 /**
  * A concrete physics engine, bound to the fourJS API (§37).
  *
@@ -274,12 +280,6 @@ export interface PhysicsCapabilities {
  * lists; the member is restated below only to carry the physics-specific
  * contract.
  */
-/** The derived-event interests a world can switch off (see {@link PhysicsSolverAdapter.setEventInterest}). */
-export interface PhysicsEventInterest {
-  /** Whether any registered body listens for `collisionstay`. */
-  readonly collisionstay: boolean;
-}
-
 export interface PhysicsSolverAdapter extends Disposable {
   /**
    * Stable identifier of the backing solver, e.g. `"rapier2d"`. Recorded in

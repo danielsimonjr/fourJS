@@ -124,9 +124,17 @@ function readDescriptor(data: JsonValue): SoftBodyDescriptor {
 
 /** §79 serializer for {@link SoftBody}: descriptor and tuning, never simulation state. */
 export const SOFT_BODY_SERIALIZER: ComponentSerializerShape<SoftBody> = {
+  /**
+   * Writes the descriptor of a {@link SoftBody} as a JSON record. The record
+   * holds no simulation state.
+   */
   serialize(component: SoftBody): JsonValue {
     return descriptorJson(component.descriptor);
   },
+  /**
+   * Builds a {@link SoftBody} from a JSON record. A record that the body
+   * constructor refuses is rejected with the reason of the constructor.
+   */
   deserialize(data: JsonValue): SoftBody {
     const descriptor = readDescriptor(data);
     try {

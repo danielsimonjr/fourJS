@@ -465,6 +465,11 @@ function fixtureDensity(
   return density * (index === 0 ? boxScale : discScale);
 }
 
+/**
+ * The 2D solver adapter over `@box2d/core` (§37). It implements the body,
+ * tuning and joint access seams of `@fourjs/physics`. The module header lists
+ * the scope and the body type mappings.
+ */
 export class Box2dAdapter
   implements
     PhysicsSolverAdapter,
