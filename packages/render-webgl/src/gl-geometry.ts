@@ -285,8 +285,12 @@ function attributeMask(geometry: CacheableGeometry): number {
 }
 
 /** Maps §53's draw mode onto its GL enumerant. */
-function glMode(mode: CacheableGeometry["mode"]): number {
-  return mode === "lines" ? GL.LINES : GL.TRIANGLES;
+export function glMode(mode: CacheableGeometry["mode"]): number {
+  return mode === "points"
+    ? GL.POINTS
+    : mode === "lines"
+      ? GL.LINES
+      : GL.TRIANGLES;
 }
 
 /**

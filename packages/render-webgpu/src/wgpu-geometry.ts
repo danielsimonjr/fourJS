@@ -59,6 +59,17 @@ import { WgpuStagingRing } from "./wgpu-staging.js";
 /** What this cache needs of a geometry: exactly `RenderItem["geometry"]`. */
 export type CacheableGeometry = RenderItem["geometry"];
 
+/** WebGPU topology for the geometry's primitive assembly mode. */
+export function geometryTopology(
+  mode: CacheableGeometry["mode"],
+): WgpuGeometryRecord["topology"] {
+  return mode === "points"
+    ? "point-list"
+    : mode === "lines"
+      ? "line-list"
+      : "triangle-list";
+}
+
 /** Everything one cached geometry needs at draw time. */
 export interface WgpuGeometryRecord {
   /** Buffer backing the position attribute (slot 0). */
@@ -129,7 +140,7 @@ export interface WgpuGeometryRecord {
   /** Vertices or indices to draw (§53's `drawCount`). */
   readonly count: number;
   /** WebGPU topology for §53's draw mode. */
-  readonly topology: "triangle-list" | "line-list";
+  readonly topology: "triangle-list" | "line-list" | "point-list";
 }
 
 /** Mutable view of a record, for the in-place refresh. */
@@ -310,8 +321,7 @@ export class WgpuGeometryCache {
         const live: MutableRecord = existing;
         live.version = geometry.version;
         live.count = geometry.drawCount;
-        live.topology =
-          geometry.mode === "lines" ? "line-list" : "triangle-list";
+        live.topology = geometryTopology(geometry.mode);
         this.#upgrade(existing, geometry, normals, skinning, morph);
         return existing;
       }
@@ -616,7 +626,7 @@ export class WgpuGeometryCache {
             : "uint32",
       version: geometry.version,
       count: geometry.drawCount,
-      topology: geometry.mode === "lines" ? "line-list" : "triangle-list",
+      topology: geometryTopology(geometry.mode),
     };
     if (morph) {
       this.#upgradeMorph(record, geometry, normals);
