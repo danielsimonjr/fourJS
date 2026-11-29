@@ -35,6 +35,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 - Added Three.js scalar multiplication and division names to Vector2, Vector3 and Vector4. Vector2 and Vector3 also expose scaled addition and squared distance under their Three.js names.
 
+### 2026-11-29 — TGA textures
+
+- Load raw and run-length encoded TGA textures through the native asset manager. Color maps, grayscale alpha and all four image origins are supported.
+
 ### 2026-11-29 — XYZ point cloud loading
 
 - Added a bounded asset loader for plain and colored XYZ point clouds.
