@@ -1,5 +1,6 @@
 import {
   exportMeshHierarchyGlb,
+  type GlbPunctualLight,
   type GlbCamera,
   type GlbMeshNode,
   type GlbSurface,
@@ -9,6 +10,9 @@ import { StandardMaterial } from "@fourjs/materials";
 import { Mesh } from "@fourjs/render";
 import {
   Camera,
+  DirectionalLight,
+  PointLight,
+  SpotLight,
   OrthographicCamera,
   PerspectiveCamera,
   type Node,
@@ -26,6 +30,36 @@ export interface MeshSceneGlbOptions {
   readonly animations?: readonly MeshSceneClip[];
   /** Include perspective and centered orthographic lenses. Core glTF has no off-axis or tiled camera lens. */
   readonly cameras?: boolean;
+  /** Include native directional, point and spot lights using KHR_lights_punctual. */
+  readonly lights?: boolean;
+}
+
+/** Reads the native local-light axis, intensity and range conventions used by the glTF importer. */
+function readLight(node: Node): GlbPunctualLight | undefined {
+  if (!(
+    node instanceof DirectionalLight ||
+    node instanceof PointLight ||
+    node instanceof SpotLight
+  ))
+    return undefined;
+  const common = {
+    name: node.name || undefined,
+    color: node.color,
+    intensity: node.intensity,
+  };
+  if (node instanceof DirectionalLight)
+    return { ...common, type: "directional" };
+  const range = node.range === 0 ? undefined : node.range;
+  if (node instanceof PointLight) return { ...common, type: "point", range };
+  return {
+    ...common,
+    type: "spot",
+    range,
+    spot: {
+      innerConeAngle: node.innerConeAngle,
+      outerConeAngle: node.outerConeAngle,
+    },
+  };
 }
 
 /** Translates the authored lens into its core glTF camera representation. */
@@ -103,12 +137,12 @@ function readSurface(material: StandardMaterial): GlbSurface {
     ior: material.ior,
     transparent: material.transparent,
     alphaCutoff: material.alphaCutoff,
+    vertexColors: material.vertexColors,
   };
 }
 
-/** Exports the mesh geometry, morph weights, names and local transforms of a native subtree.
- * Options select materials, camera lenses and transform or morph animation clips. Lights are
- * outside this geometry-only export. Non-mesh nodes preserve their transform and children.
+/** Exports a subtree's node transforms, mesh geometry, morph weights and skin palettes.
+ * Options include untextured standard materials, glTF camera lenses, punctual lights and transform or morph animation clips.
  */
 export function exportMeshSceneGlb(
   root: Node,
@@ -182,6 +216,7 @@ export function exportMeshSceneGlb(
       };
     }
     nodes.push({
+      light: options.lights ? readLight(node) : undefined,
       camera:
         options.cameras && node instanceof Camera
           ? readCamera(node, root)
@@ -189,6 +224,7 @@ export function exportMeshSceneGlb(
       surface,
       skin,
       name: node.name || undefined,
+      extras: node.metadata["gltfExtras"],
       geometry: node instanceof Mesh ? node.bindGeometry : undefined,
       weights:
         node instanceof Mesh && node.morphTargetWeights

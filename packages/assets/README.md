@@ -8,6 +8,7 @@ Implements the MVP tier of §76–78 in [`docs/SPECIFICATION.md`](../../docs/SPE
 
 - **`AssetManager`** — deduplicating, reference-counted cache over an injectable `fetch` (`FetchLike`); concurrent requests for the same URL coalesce into one load, and releasing the last reference disposes the asset.
 - **§96 untrusted-content limits** — `maximumBytes` (default `DEFAULT_MAXIMUM_BYTES`, 64 MiB) checked against the declared `content-length` _and_ against the body a loader reads, plus `timeoutSeconds` (default `DEFAULT_TIMEOUT_SECONDS`, 30 s) over transport and decode together, through an injectable `TimerLike`. Both finite by default; see [`docs/guides/security-and-untrusted-content.md`](../../docs/guides/security-and-untrusted-content.md).
+- **PCD point clouds** — `createPcdLoader()` reads ASCII, interleaved binary, and LZF-compressed field-major records. It retains organized grid dimensions, positions, normals, linearized RGB/RGBA, intensity, and signed or unsigned integer labels in file order. Encoded input and total decoded attribute and LZF storage have independent 64 MiB limits by default.
 - **Cancellation (§76)** — `load(url, loader, { signal })` takes any `AbortSignalLike` (the DOM's `AbortSignal` fits with no adapter). An aborted load rejects with `ASSET_LOAD_FAILED` / `context.reason === "aborted"` and hands back the reference it took, so it must not be released; a coalesced load survives one waiter's abort and is abandoned only when the last one goes; `release` is not `abort`. Pass `abortController: () => new AbortController()` to extend cancellation to the request itself (`canAbortTransport` reports whether it was), which also cancels a request that outran `timeoutSeconds`.
 - **Progress (§76)** — `load(url, loader, { onProgress })` receives `{ loaded, total, url }`. `total` comes from `content-length` or `FetchResponse.contentLength` when the transport exposes one, otherwise `null`. Incremental events fire when `body.getReader` exists.
 - **Streaming (§76)** — `assets.stream(url)` yields `Uint8Array` chunks from `body.getReader`, or the whole buffer once. A loader may also implement `loadStream(chunks, url)`.
@@ -115,5 +116,10 @@ The glTF loader converts uncompressed line loops, line strips, triangle strips a
 When the sampled slots of a glTF material share one coordinate set, the loader selects that primitive's corresponding `TEXCOORD_n` stream, including overrides from `KHR_texture_transform`. Different primitives may select different sets. Simultaneous per-slot UV streams on one primitive are a separate renderer capability.
 
 `createTgaTextureLoader()` loads direct-color, grayscale and palette-indexed TGA textures, including RLE packets. It converts the file's horizontal and vertical origins to the native texture orientation and accepts the texture loader's decoded-size and expansion limits.
+
+Use `createMddLoader()` to load LightWave MDD vertex animation. Call
+`cache.sample(timeInSeconds, positions)` with a reusable XYZ buffer matching the
+original mesh's vertex order, then assign the result to `geometry.positions`.
+Sampling interpolates between the file's timestamps and holds the endpoints.
 
 An omitted glTF accessor buffer view initializes a native stream to zero. These streams share the aggregate decoded byte budget with sparse accessors. Optional Draco primitives still require usable uncompressed data when no decoder is supplied.

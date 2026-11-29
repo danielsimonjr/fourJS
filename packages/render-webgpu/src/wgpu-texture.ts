@@ -1,3 +1,4 @@
+import { float16Words, encodeFloat16, decodeFloat16 } from "@fourjs/render";
 /**
  * GPU-side textures and samplers for the WebGPU backend: one `GPUTexture` per
  * `@fourjs/render` `Texture`, cached and invalidated by version, plus a
@@ -253,11 +254,14 @@ export function downsampleVolume(
   w: number,
   h: number,
   d: number,
+  half = false,
 ): { data: Uint8Array; w: number; h: number; d: number } {
   const nw = Math.max(1, w >> 1);
   const nh = Math.max(1, h >> 1);
   const nd = Math.max(1, d >> 1);
-  const data = new Uint8Array(nw * nh * nd * BYTES_PER_TEXEL);
+  const data = new Uint8Array(nw * nh * nd * (half ? 8 : 4));
+  const input = half ? float16Words(source) : source;
+  const output = half ? float16Words(data) : data;
   for (let z = 0; z < nd; z += 1) {
     for (let y = 0; y < nh; y += 1) {
       for (let x = 0; x < nw; x += 1) {
@@ -270,14 +274,16 @@ export function downsampleVolume(
                 const sx = Math.min(w - 1, x * 2 + dx);
                 const sy = Math.min(h - 1, y * 2 + dy);
                 const sz = Math.min(d - 1, z * 2 + dz);
-                sum += source[((sz * h + sy) * w + sx) * BYTES_PER_TEXEL + c];
+                const sample = input[((sz * h + sy) * w + sx) * 4 + c];
+                sum += half ? decodeFloat16(sample) : sample;
                 count += 1;
               }
             }
           }
-          data[((z * nh + y) * nw + x) * BYTES_PER_TEXEL + c] = Math.round(
-            sum / count,
-          );
+          const average = sum / count;
+          output[((z * nh + y) * nw + x) * 4 + c] = half
+            ? encodeFloat16(average)
+            : Math.round(average);
         }
       }
     }
@@ -630,12 +636,13 @@ export class WgpuTextureCache {
         region != null &&
         this.#states.get(existing) === textureState(texture)
       ) {
+        const bytesPerTexel = texture.format === "rgba16float" ? 8 : 4;
         this.#device.queue.writeTexture(
           { texture: existing.texture, origin: [region.x, region.y, 0] },
           texture.data,
           {
-            offset: (region.y * texture.width + region.x) * BYTES_PER_TEXEL,
-            bytesPerRow: texture.width * BYTES_PER_TEXEL,
+            offset: (region.y * texture.width + region.x) * bytesPerTexel,
+            bytesPerRow: texture.width * bytesPerTexel,
             rowsPerImage: texture.height,
           },
           [region.width, region.height],
@@ -643,9 +650,11 @@ export class WgpuTextureCache {
         if (existing.levels > 1)
           this.#generateMipmaps(
             existing.texture,
-            (texture.colorSpace ?? "linear") === "srgb"
-              ? "rgba8unorm-srgb"
-              : "rgba8unorm",
+            texture.format === "rgba16float"
+              ? "rgba16float"
+              : (texture.colorSpace ?? "linear") === "srgb"
+                ? "rgba8unorm-srgb"
+                : "rgba8unorm",
             texture.width,
             texture.height,
             existing.levels,
@@ -886,8 +895,11 @@ export class WgpuTextureCache {
           "feature, which this device lacks; the texture is allocated empty.",
       );
     }
-    const format =
-      compressedLevels === null
+    const half = texture.format === "rgba16float";
+    const bytesPerTexel = half ? 8 : 4;
+    const format = half
+      ? "rgba16float"
+      : compressedLevels === null
         ? srgb
           ? "rgba8unorm-srgb"
           : "rgba8unorm"
@@ -932,7 +944,7 @@ export class WgpuTextureCache {
         data,
         {
           offset: 0,
-          bytesPerRow: width * BYTES_PER_TEXEL,
+          bytesPerRow: width * bytesPerTexel,
           rowsPerImage: height,
         },
         dimension === "2d" ? [width, height] : [width, height, layers],
@@ -953,13 +965,13 @@ export class WgpuTextureCache {
       let lh = height;
       let ld = layers;
       for (let mip = 1; mip < levels; mip += 1) {
-        const next = downsampleVolume(level, lw, lh, ld);
+        const next = downsampleVolume(level, lw, lh, ld, half);
         device.queue.writeTexture(
           { texture: handle, mipLevel: mip },
           next.data,
           {
             offset: 0,
-            bytesPerRow: next.w * BYTES_PER_TEXEL,
+            bytesPerRow: next.w * bytesPerTexel,
             rowsPerImage: next.h,
           },
           [next.w, next.h, next.d],
@@ -1003,7 +1015,8 @@ export class WgpuTextureCache {
       levels,
       byteLength:
         compressedLevels === null
-          ? textureByteLength(width, height, mipmaps, layers, volume)
+          ? (half ? 2 : 1) *
+            textureByteLength(width, height, mipmaps, layers, volume)
           : compressedLevels.reduce((sum, bytes) => sum + bytes.length, 0),
     };
   }
@@ -1147,6 +1160,7 @@ function textureState(texture: WgpuCacheableTexture): string {
     texture.width,
     texture.height,
     texture.dimension,
+    texture.format,
     texture.depth,
     texture.colorSpace,
     texture.filter,
