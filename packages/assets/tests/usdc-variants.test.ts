@@ -1,3 +1,4 @@
+import { composeUsd } from "../src/usd-compose.js";
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { createUsdLoader } from "../src/usd.js";
@@ -33,4 +34,18 @@ it("attaches nested sets and same-path properties to their authored branch", asy
   expect(red.properties.get("color")?.value).toEqual([1, 0, 0]);
   expect(red.children[0].path).toBe("/World/Panel");
   expect(a.prims.has(red.children[0].path)).toBe(false);
+});
+
+it("composes the same binary Cube and Sphere alternatives as OpenUSD", async () => {
+  const layer = await load("variants.usdc");
+  expect((await composeUsd(layer)).prims.get("/Model/Solid")?.typeName).toBe(
+    "Cube",
+  );
+  const override = await composeUsd(layer, {
+    variantSelections: new Map([["/Model", new Map([["shape", "round"]])]]),
+  });
+  expect(override.prims.get("/Model/Solid")?.typeName).toBe("Sphere");
+  expect(
+    override.prims.get("/Model/Solid")?.properties.get("radius")?.value,
+  ).toBe(3);
 });
