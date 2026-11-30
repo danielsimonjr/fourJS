@@ -17,7 +17,7 @@ export type AttributeRate = "vertex" | "instance";
 interface AttributeHost {
   readonly vertexCount: number;
   readonly disposed: boolean;
-  namedAttributes?: GeometryAttributes;
+  attributes?: GeometryAttributes;
   markDirty(): void;
 }
 
@@ -68,13 +68,14 @@ export class BufferAttribute {
     if (host.disposed)
       throw new Error("Cannot attach an attribute to disposed geometry.");
     if (
-      !/^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(name) ||
+      !/^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(name) ||
+      name.includes("__") ||
       ["position", "normal", "uv", "color"].includes(name)
     )
       throw new RangeError("Expected a distinct named shader input.");
     if (this.rate === "vertex" && this.count !== host.vertexCount)
       throw new RangeError("Vertex attribute count must match positions.");
-    const attributes = (host.namedAttributes ??= new GeometryAttributes());
+    const attributes = (host.attributes ??= new GeometryAttributes());
     attributes.set(name, this);
     host.markDirty();
   }

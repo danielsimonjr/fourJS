@@ -12,6 +12,16 @@ type Attribute = NonNullable<
   ReturnType<NodeRenderItem["geometry"]["getAttribute"]>
 >;
 
+function scalarType(array: Attribute["array"]): number {
+  if (array instanceof Float32Array) return GL.FLOAT;
+  if (array instanceof Int8Array) return 0x1400;
+  if (array instanceof Uint8Array) return GL.UNSIGNED_BYTE;
+  if (array instanceof Int16Array) return 0x1402;
+  if (array instanceof Uint16Array) return GL.UNSIGNED_SHORT;
+  if (array instanceof Int32Array) return 0x1404;
+  return GL.UNSIGNED_INT;
+}
+
 /** Owns the node program's isolated vertex array and versioned vertex buffers. */
 export class GlNamedAttributes {
   readonly #gl: WebglContext & InstanceGlContext;
@@ -19,7 +29,7 @@ export class GlNamedAttributes {
   #vao: GlVertexArray | null = null;
   readonly #streams: {
     buffer: GlBuffer;
-    source?: Attribute;
+    source?: WeakRef<Attribute>;
     version?: number;
   }[] = [];
 
@@ -61,7 +71,14 @@ export class GlNamedAttributes {
       if (buffer) {
         gl.bindBuffer(GL.ARRAY_BUFFER, buffer);
         gl.enableVertexAttribArray(slot);
-        gl.vertexAttribPointer(slot, [3, 3, 2, 4][slot], GL.FLOAT, false, 0, 0);
+        gl.vertexAttribPointer(
+          slot,
+          [3, 3, item.geometry.uvs1 ? 4 : 2, 4][slot],
+          GL.FLOAT,
+          false,
+          0,
+          0,
+        );
       } else gl.disableVertexAttribArray(slot);
     }
     for (const [index, source] of inputs.entries()) {
@@ -73,32 +90,20 @@ export class GlNamedAttributes {
         this.#streams[index] = stream;
       }
       gl.bindBuffer(GL.ARRAY_BUFFER, stream.buffer);
-      if (stream.source !== source || stream.version !== source.version) {
+      if (
+        stream.source?.deref() !== source ||
+        stream.version !== source.version
+      ) {
         gl.bufferData(GL.ARRAY_BUFFER, source.array, GL.STATIC_DRAW);
-        stream.source = source;
+        stream.source = new WeakRef(source);
         stream.version = source.version;
       }
-      const array = source.array;
-      const type =
-        array instanceof Float32Array
-          ? GL.FLOAT
-          : array instanceof Int8Array
-            ? 0x1400
-            : array instanceof Uint8Array
-              ? GL.UNSIGNED_BYTE
-              : array instanceof Int16Array
-                ? 0x1402
-                : array instanceof Uint16Array
-                  ? GL.UNSIGNED_SHORT
-                  : array instanceof Int32Array
-                    ? 0x1404
-                    : GL.UNSIGNED_INT;
       const slot = index + 4;
       gl.enableVertexAttribArray(slot);
       gl.vertexAttribPointer(
         slot,
         source.itemSize,
-        type,
+        scalarType(source.array),
         source.normalized,
         0,
         0,

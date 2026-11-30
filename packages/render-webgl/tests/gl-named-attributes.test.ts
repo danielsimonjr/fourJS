@@ -1,0 +1,146 @@
+import { expect, it, vi } from "vitest";
+import type { NodeRenderItem, ShaderCustomAttribute } from "@fourjs/render";
+import { GlNamedAttributes } from "../src/gl-named-attributes.js";
+import { GL, type WebglContext } from "../src/gl-program.js";
+import type { GeometryRecord } from "../src/gl-geometry.js";
+import { emitShaderGraphGlsl } from "../src/gl-node-program.js";
+
+const fields: ShaderCustomAttribute[] = [
+  { name: "colorData", type: "vec4", rate: "vertex" },
+  { name: "offset", type: "vec3", rate: "instance" },
+];
+function setup() {
+  const gl = {
+    createVertexArray: vi.fn(() => ({})),
+    createBuffer: vi.fn(() => ({})),
+    bindVertexArray: vi.fn(),
+    bindBuffer: vi.fn(),
+    bufferData: vi.fn(),
+    enableVertexAttribArray: vi.fn(),
+    disableVertexAttribArray: vi.fn(),
+    vertexAttribPointer: vi.fn(),
+    vertexAttribDivisor: vi.fn(),
+    drawArraysInstanced: vi.fn(),
+    drawElementsInstanced: vi.fn(),
+    deleteBuffer: vi.fn(),
+    deleteVertexArray: vi.fn(),
+  };
+  const tint = {
+    rate: "vertex",
+    itemSize: 4,
+    count: 3,
+    normalized: true,
+    version: 1,
+    array: new Uint8Array(12) as ArrayBufferView,
+  };
+  const offset = {
+    rate: "instance",
+    itemSize: 3,
+    count: 2,
+    normalized: false,
+    version: 0,
+    array: new Float32Array(6),
+  };
+  const sources = new Map<string, typeof tint>([
+    ["colorData", tint],
+    ["offset", offset],
+  ]);
+  const item = {
+    geometry: { getAttribute: (name: string) => sources.get(name) },
+    drawCount: 2,
+    drawStart: 1,
+  } as unknown as NodeRenderItem;
+  const record = {
+    positionBuffer: {},
+    normalBuffer: null,
+    uvBuffer: null,
+    colorBuffer: {},
+    indexBuffer: {},
+    mode: 4,
+    count: 3,
+    indexType: GL.UNSIGNED_SHORT,
+  } as unknown as GeometryRecord;
+  const create = (inputs = fields) =>
+    new GlNamedAttributes(gl as unknown as WebglContext, inputs);
+  return { create, gl, item, record, tint, offset, sources };
+}
+it("emits typed attributes and forwards fragment inputs only", () => {
+  const result = emitShaderGraphGlsl({
+    domain: "surface",
+    nodes: fields.map((f) => ({ kind: "customAttribute", ...f })),
+    color: 0,
+    positionOffset: 1,
+  });
+  expect(result.vertex).toContain(
+    "layout(location = 4) in vec4 a_named_colorData",
+  );
+  expect(result.vertex).toContain("= a_named_offset;");
+  expect(result.fragment).toContain("in vec4 v_named_colorData;");
+  expect(result.fragment).not.toContain("v_named_offset");
+});
+it("uses native scalar types, strides, divisors and indexed byte offsets", () => {
+  const { create, gl, item, record, tint, offset } = setup();
+  const binding = create();
+  expect(binding.draw(record, item)).toBe(2);
+  expect(gl.drawElementsInstanced).toHaveBeenCalledWith(
+    4,
+    2,
+    GL.UNSIGNED_SHORT,
+    2,
+    2,
+  );
+  expect(gl.vertexAttribPointer).toHaveBeenCalledWith(
+    4,
+    4,
+    GL.UNSIGNED_BYTE,
+    true,
+    0,
+    0,
+  );
+  expect(gl.vertexAttribDivisor).toHaveBeenCalledWith(5, 1);
+  binding.draw(record, item);
+  expect(gl.bufferData).toHaveBeenCalledTimes(2);
+  for (const [array, type] of [
+    [new Int8Array(12), 0x1400],
+    [new Int16Array(12), 0x1402],
+    [new Uint16Array(12), 0x1403],
+    [new Int32Array(12), 0x1404],
+    [new Uint32Array(12), 0x1405],
+  ] as const) {
+    tint.array = array;
+    tint.version++;
+    binding.draw({ ...record, indexType: GL.UNSIGNED_INT }, item);
+    expect(gl.vertexAttribPointer).toHaveBeenCalledWith(4, 4, type, true, 0, 0);
+  }
+  offset.count = 0;
+  expect(binding.draw(record, item)).toBe(0);
+  binding.dispose();
+  expect(gl.deleteBuffer).toHaveBeenCalledTimes(2);
+  expect(gl.deleteVertexArray).toHaveBeenCalledTimes(1);
+});
+it("handles nonindexed draws, absent streams, incompatible metadata and allocation refusals", () => {
+  const { create, gl, item, record, tint, sources } = setup();
+  const binding = create([fields[0]]);
+  gl.createVertexArray.mockReturnValueOnce(null as never);
+  expect(binding.draw(record, item)).toBe(0);
+  gl.createBuffer.mockReturnValueOnce(null as never);
+  expect(binding.draw(record, item)).toBe(0);
+  expect(
+    binding.draw(
+      { ...record, indexType: null },
+      {
+        ...item,
+        drawStart: undefined,
+        drawCount: undefined,
+      },
+    ),
+  ).toBe(1);
+  expect(gl.drawArraysInstanced).toHaveBeenCalledWith(4, 0, 3, 1);
+  tint.itemSize = 3;
+  expect(binding.draw(record, item)).toBe(0);
+  tint.rate = "instance";
+  expect(binding.draw(record, item)).toBe(0);
+  sources.clear();
+  expect(binding.draw(record, item)).toBe(0);
+  create().dispose();
+});
