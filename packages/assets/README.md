@@ -366,3 +366,6 @@ Load an MTL file with `createMtlLoader()` and look up each OBJ draw range’s `m
 `createMaterialXLoader()` reads named MaterialX surface materials linked to
 `standard_surface` definitions. Authored scalar and color values may be literal
 inputs or references to top-level constant nodes.
+Named graph outputs may use interface inputs, constant colors and component-wise
+add, subtract, multiply, divide, power, minimum and maximum operations. Scalar
+operands broadcast across color components.

@@ -34,3 +34,25 @@ it("reports invalid connections, properties and bounded allocations", async () =
     /maximumDecodedBytes/,
   );
 });
+it("evaluates scoped graph outputs, shared inputs and scalar broadcasts", async () => {
+  const graph = `<nodegraph name="NG"><input name="tint" value="0.2, 0.4, 0.6"/>
+ <constant name="color"><input name="value" interfacename="tint"/></constant>
+ <multiply name="scale"><input name="in1" nodename="color"/><input name="in2" value="2"/></multiply>
+ <add name="sum"><input name="in1" nodename="scale"/><input name="in2" nodename="scale"/></add>
+ <output name="result" nodename="sum"/></nodegraph>`;
+  const xml = fixture
+    .replace(
+      'name="base_color" nodename="color"',
+      'name="base_color" nodegraph="NG" output="result"',
+    )
+    .replace("</materialx>", graph + "</materialx>");
+  expect((await load(xml)).materials[0].inputs.get("base_color")).toEqual([
+    0.8, 1.6, 2.4,
+  ]);
+  for (const bad of [
+    xml.replace('nodename="sum"', 'nodename="missing"'),
+    xml.replace('interfacename="tint"', 'nodename="sum"'),
+    xml.replace('value="2"', 'value="1,2"'),
+  ])
+    await expect(load(bad)).rejects.toThrow();
+});
