@@ -9,6 +9,7 @@ export function smoothSculptVertices(
   center: Point3D,
   radius: number,
   strength: number,
+  vertexSelection?: Uint32Array,
 ): number {
   if (strength === 0) return 0;
   const p = geometry.positions;
@@ -44,7 +45,9 @@ export function smoothSculptVertices(
   }
   const intensity = Math.min(strength, 1);
   let changed = 0;
-  for (let i = 0; i < geometry.vertexCount; i++) {
+  const vertexCount = vertexSelection?.length ?? geometry.vertexCount;
+  for (let vertex = 0; vertex < vertexCount; vertex++) {
+    const i = vertexSelection?.[vertex] ?? vertex;
     const j = 3 * i,
       id = vertexIds[i],
       neighbors = ring.get(id)!;

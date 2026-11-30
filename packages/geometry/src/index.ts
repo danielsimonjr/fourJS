@@ -237,6 +237,7 @@ export { tessellateMesh } from "./tessellate-mesh.js";
 
 export { mergeVertices } from "./merge-vertices.js";
 
+export { selectSculptSurface } from "./sculpt-selection.js";
 export { TubeBrush } from "./tube-brush.js";
 export { sculptGeometry, type SculptDeformation } from "./sculpt.js";
 export { fractureConvexHull } from "./convex-impact.js";
@@ -303,3 +304,7 @@ export {
   type GeneratedTerrain,
 } from "./terrain-generator.js";
 export { generateCity, type CityOptions } from "./city-layout.js";
+export {
+  subdivideSculptGeometry,
+  decimateSculptGeometry,
+} from "./sculpt-topology.js";

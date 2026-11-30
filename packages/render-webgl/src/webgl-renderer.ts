@@ -2771,6 +2771,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
                 textures,
                 renderTargets,
                 activeTarget,
+                root,
               )
             ) {
               // A sampler with no binding, a disposed texture, or a feedback

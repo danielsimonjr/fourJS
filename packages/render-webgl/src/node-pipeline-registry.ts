@@ -1,3 +1,4 @@
+import type { Node as SceneRoot } from "@fourjs/scene";
 /**
  * The node-material pipeline's registration slot (§60, §62; RFC 0001, gap
  * R-14) — the lazily-filled module `let` that keeps the GLSL emitter and the
@@ -88,6 +89,7 @@ export interface NodeMaterialProgram {
     textures: TextureCache,
     targets: RenderTargetCache,
     activeTarget: TextureDrawTarget | null,
+    root?: SceneRoot,
   ): boolean;
   /** Bind the prepared samplers for the surface draw. */
   bindTextures(): void;

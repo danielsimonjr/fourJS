@@ -66,3 +66,15 @@ it("reflects named sampler inputs and retains explicit mip, bias and gradient se
     transpileGlsl("vec4 shade(vec2 uv){return texture(missing,uv);}"),
   ).toThrow(/sampler2D/);
 });
+
+it("binds only used ShaderToy builtins and reflects channel textures", () => {
+  const compile = (body) =>
+    transpileGlsl(`void mainImage(out vec4 dst, vec2 p){${body}}`);
+  const plain = compile("dst=vec4(iTime); return;");
+  expect(plain.nodes.map((n) => n.kind)).toEqual(["time", "compose"]);
+  const sampled = compile("dst=texture(iChannel3,p/iResolution.xy);");
+  const { reflection } = analyzeShaderGraph(sampled);
+  expect(reflection.textures.map((t) => t.name)).toEqual(["iChannel3"]);
+  expect(reflection.uniforms.map((u) => u.name)).toEqual(["iResolution"]);
+  expect(() => compile("dst=texture(iChannel4,p);")).toThrow(/sampler/);
+});

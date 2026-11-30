@@ -1,3 +1,4 @@
+import { selectSculptSurface } from "./sculpt-selection.js";
 import { smoothSculptVertices } from "./sculpt-smooth.js";
 import type { BufferGeometry } from "./buffer-geometry.js";
 import type { Point3D } from "./primitives-3d.js";
@@ -30,6 +31,7 @@ export function sculptGeometry(
   center: Point3D,
   radius: number,
   stroke: SculptDeformation,
+  eyeDirection?: Point3D,
 ): number {
   const direction =
     stroke.tool === "drag"
@@ -80,11 +82,22 @@ export function sculptGeometry(
     throw new RangeError(
       "Expected live triangle geometry and finite brush parameters with a positive radius.",
     );
+  const selected = eyeDirection
+    ? selectSculptSurface(geometry, center, radius, eyeDirection).indices
+    : undefined;
   if (stroke.tool === "smooth")
-    return smoothSculptVertices(geometry, center, radius, stroke.strength);
+    return smoothSculptVertices(
+      geometry,
+      center,
+      radius,
+      stroke.strength,
+      selected,
+    );
   const positions = geometry.positions;
   let changed = 0;
-  for (let i = 0; i < positions.length; i += 3) {
+  const count = selected?.length ?? geometry.vertexCount;
+  for (let vertex = 0; vertex < count; vertex++) {
+    const i = 3 * (selected?.[vertex] ?? vertex);
     const x = positions[i],
       y = positions[i + 1],
       z = positions[i + 2];

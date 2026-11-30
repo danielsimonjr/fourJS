@@ -1,3 +1,4 @@
+import type { Node as SceneRoot } from "@fourjs/scene";
 import type { EffectDestinationRect } from "@fourjs/render";
 /**
  * The WebGPU node-material pipeline's registration slot (§60, §62; RFC 0001;
@@ -144,7 +145,11 @@ export interface WgpuNodeMaterialPipelines {
    * this frame. Runs **material accessors** (`material.graph`), so the
    * renderer re-checks its own disposal after calling it.
    */
-  beginFrame(items: readonly RenderItem[], viewCount: number): boolean;
+  beginFrame(
+    items: readonly RenderItem[],
+    viewCount: number,
+    root?: SceneRoot,
+  ): boolean;
 
   /**
    * Records one surface node draw into the frame's pass, or skips it on the
