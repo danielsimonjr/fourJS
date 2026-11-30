@@ -19,6 +19,7 @@ export function weldGeometryStreams(
   source: BufferGeometry,
   tolerance: number,
   includeBaseNormals: boolean,
+  truncateBuckets = false,
 ): BufferGeometry {
   if (source.disposed)
     throw new TypeError("Cannot merge vertices in a disposed geometry.");
@@ -45,6 +46,18 @@ export function weldGeometryStreams(
     add(target.normals, 3);
     add(target.tangents, 3);
   }
+  const named = Array.from(source.attributes?.entries() ?? [])
+    .map(([, attribute]) => attribute)
+    .filter((attribute) => attribute.rate === "vertex");
+  const multiplier = 1 / tolerance;
+  function encode(value: number, quantize: boolean): string {
+    if (truncateBuckets)
+      return ":" + String(Math.trunc(value * multiplier + 0.5));
+    const bucket = tolerance && quantize ? Math.round(value / tolerance) : NaN;
+    return Number.isSafeInteger(bucket)
+      ? ":" + String(bucket)
+      : "=" + String(value);
+  }
   const keys = new Map<string, number>(),
     unique: number[] = [];
   const remap = new Int32Array(source.vertexCount).fill(-1);
@@ -57,13 +70,15 @@ export function weldGeometryStreams(
       for (const [stream, width] of streams)
         for (let c = 0; c < width; c++) {
           const value = stream[vertex * width + c];
-          const bucket =
-            tolerance && !(stream instanceof Uint16Array)
-              ? Math.round(value / tolerance)
-              : NaN;
-          key += Number.isSafeInteger(bucket)
-            ? ":" + String(bucket)
-            : "=" + String(value);
+          key += encode(value, !(stream instanceof Uint16Array));
+        }
+      // Shader inputs can carry identity, normalized integers or UV seams independently of built-in streams.
+      for (const attribute of named)
+        for (let c = 0; c < attribute.itemSize; c++) {
+          const value = truncateBuckets
+            ? attribute.getComponent(vertex, c)
+            : attribute.array[vertex * attribute.itemSize + c];
+          key += encode(value, attribute.array instanceof Float32Array);
         }
       index = keys.get(key) ?? unique.length;
       if (index === unique.length) {
