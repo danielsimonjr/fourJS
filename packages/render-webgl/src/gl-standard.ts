@@ -1646,7 +1646,7 @@ export class StandardProgram implements Disposable {
       material.alphaToCoverage && material.alphaCutoff != null && !opticalPass
         ? -1 - material.alphaCutoff
         : material.alphaCutoff,
-      material.vertexColors && vertexColors,
+      vertexColors,
       material.alphaHash ? mode + (mode < 0 ? -32 : 32) : mode,
     );
     program.setSurface(

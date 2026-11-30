@@ -1396,7 +1396,9 @@ export class WebglPickingService implements PickingService {
             ? (this.#host.cutoutTexture?.(material.map) ?? null)
             : null;
         const vertexColors =
-          material?.vertexColors === true && geometry.colorBuffer !== null;
+          (material?.vertexColors === true ||
+            item.geometry.instanceTinted === true) &&
+          geometry.colorBuffer !== null;
         if (
           !vertexColors &&
           texture === null &&
