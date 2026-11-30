@@ -49,7 +49,26 @@ const program = ts.createProgram(
 );
 const checker = program.getTypeChecker();
 const modules = {};
-for (const [name, file] of [...entries].sort(([a], [b]) => (a < b ? -1 : 1))) {
+function compareNames(a, b) {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+function collectDescriptors(value, members, prefix = "") {
+  for (const [name, descriptor] of Object.entries(
+    Object.getOwnPropertyDescriptors(value),
+  )) {
+    if (
+      name !== "constructor" &&
+      !name.startsWith("_") &&
+      (typeof descriptor.value === "function" ||
+        descriptor.get ||
+        descriptor.set)
+    )
+      members.add(prefix + name);
+  }
+}
+for (const [name, file] of [...entries].sort(([a], [b]) =>
+  compareNames(a, b),
+)) {
   const source = program.getSourceFile(join(root, file));
   const symbol = checker.getSymbolAtLocation(source);
   const exports = {};
@@ -58,6 +77,7 @@ for (const [name, file] of [...entries].sort(([a], [b]) => (a < b ? -1 : 1))) {
       entry.flags & ts.SymbolFlags.Alias
         ? checker.getAliasedSymbol(entry)
         : entry;
+    if (!(target.flags & ts.SymbolFlags.Value)) continue;
     const declaration = target.valueDeclaration ?? target.declarations?.[0];
     const members = [];
     if (declaration && ts.isClassDeclaration(declaration)) {
@@ -82,10 +102,10 @@ for (const [name, file] of [...entries].sort(([a], [b]) => (a < b ? -1 : 1))) {
         members.push(prefix + member.name.getText());
       }
     }
-    exports[entry.name] = [...new Set(members)].sort();
+    exports[entry.name] = [...new Set(members)].sort(compareNames);
   }
   modules[name] = Object.fromEntries(
-    Object.entries(exports).sort(([a], [b]) => (a < b ? -1 : 1)),
+    Object.entries(exports).sort(([a], [b]) => compareNames(a, b)),
   );
 }
 // The distribution bundles can re-export additional TSL nodes. Their runtime
@@ -99,21 +119,13 @@ for (const [name, bundle] of Object.entries({
   modules[name] = Object.fromEntries(
     Object.entries(api).map(([key, value]) => {
       const members = new Set(modules[name][key] ?? []);
-      if (typeof value === "function" && value.prototype) {
-        for (const [member, descriptor] of Object.entries(
-          Object.getOwnPropertyDescriptors(value.prototype),
-        )) {
-          if (
-            member !== "constructor" &&
-            !member.startsWith("_") &&
-            (typeof descriptor.value === "function" ||
-              descriptor.get ||
-              descriptor.set)
-          )
-            members.add(member);
-        }
+      if (typeof value === "function") {
+        collectDescriptors(value, members, "static ");
+        if (value.prototype) collectDescriptors(value.prototype, members);
+      } else if (value !== null && typeof value === "object") {
+        collectDescriptors(value, members);
       }
-      return [key, [...members].sort()];
+      return [key, [...members].sort(compareNames)];
     }),
   );
 }
