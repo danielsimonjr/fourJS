@@ -76,30 +76,7 @@ export function writeThreeCamera(
       node instanceof PerspectiveCamera ||
       node instanceof OrthographicCamera
     ) {
-      if (
-        !Number.isFinite(node.far) ||
-        (node instanceof PerspectiveCamera && !Number.isFinite(node.focus))
-      )
-        throw new RangeError(
-          "Three camera JSON requires finite far and focus distances.",
-        );
-      Object.assign(data, { near: node.near, far: node.far, zoom: node.zoom });
-      if (node.view) data.view = { ...node.view };
-      if (node instanceof PerspectiveCamera)
-        Object.assign(data, {
-          fov: (node.fieldOfView * 180) / Math.PI,
-          focus: node.focus,
-          aspect: node.aspect,
-          filmGauge: node.filmGauge,
-          filmOffset: node.filmOffset,
-        });
-      else
-        Object.assign(data, {
-          left: node.left,
-          right: node.right,
-          bottom: node.bottom,
-          top: node.top,
-        });
+      Object.assign(data, threeCameraLens(node));
     }
     if (node.children.length) data.children = node.children.map(encode);
     return data;
@@ -108,4 +85,34 @@ export function writeThreeCamera(
     metadata: { version: 4.7, type: "Object", generator: "fourJS" },
     object: encode(camera),
   };
+}
+
+/** Encodes authored perspective or orthographic lens parameters for Three ObjectLoader. */
+export function threeCameraLens(node: PerspectiveCamera | OrthographicCamera) {
+  const data: Partial<ThreeCameraRecord> = {};
+  if (
+    !Number.isFinite(node.far) ||
+    (node instanceof PerspectiveCamera && !Number.isFinite(node.focus))
+  )
+    throw new RangeError(
+      "Three camera JSON requires finite far and focus distances.",
+    );
+  Object.assign(data, { near: node.near, far: node.far, zoom: node.zoom });
+  if (node.view) data.view = { ...node.view };
+  if (node instanceof PerspectiveCamera)
+    Object.assign(data, {
+      fov: (node.fieldOfView * 180) / Math.PI,
+      focus: node.focus,
+      aspect: node.aspect,
+      filmGauge: node.filmGauge,
+      filmOffset: node.filmOffset,
+    });
+  else
+    Object.assign(data, {
+      left: node.left,
+      right: node.right,
+      bottom: node.bottom,
+      top: node.top,
+    });
+  return data;
 }

@@ -399,3 +399,8 @@ export {
   writeThreeCamera,
   type ThreeCameraRecord,
 } from "./three-camera-writer.js";
+
+export {
+  writeThreeObject,
+  type ThreeSceneWriteOptions,
+} from "./three-scene-writer.js";
