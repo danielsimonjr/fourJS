@@ -1,3 +1,4 @@
+import { readColladaKinematics } from "./collada-kinematics.js";
 import {
   readColladaSkins,
   type ColladaSkin,
@@ -32,6 +33,8 @@ import { multiplyModelMatrices } from "./model-matrix.js";
 
 /** Material symbols bind independently for every geometry instance. */
 export interface ColladaGeometryInstance {
+  morph?: ColladaMorph;
+  skin?: ColladaSkinInstance;
   geometry: string;
   materials: ReadonlyMap<string, string>;
   /** Texture-coordinate semantic to UV set for each bound material symbol. */
@@ -54,6 +57,7 @@ export interface ColladaSceneNode {
 }
 /** Selected hierarchy, document units and shared geometry library. */
 export interface ColladaScene {
+  kinematics?: ReturnType<typeof readColladaKinematics>;
   materials: ReadonlyMap<string, ColladaMaterial>;
   animations: readonly ColladaAnimationClip[];
   cameras: ReadonlyMap<string, ColladaCamera>;
@@ -130,16 +134,6 @@ function transform(kind: string, v: readonly number[]) {
     ]);
   }
   return m;
-}
-function bindings(part: Element, budget: ModelBudget) {
-  const materials = new Map<string, string>();
-  for (const binding of children(part, "bind_material")
-    .flatMap((b) => children(b, "technique_common"))
-    .flatMap((b) => children(b, "instance_material"))) {
-    budget.take(64);
-    materials.set(binding.attrs.symbol, local(binding.attrs.target));
-  }
-  return materials;
 }
 /** Instantiate the active visual scene and resolve its shared asset libraries. */
 export function buildVisualScene(
@@ -220,22 +214,6 @@ export function buildVisualScene(
         const target = definitions.get(local(part.attrs.url));
         if (!target) reject("Unknown COLLADA instance node.");
         node.children.push(instantiate(target));
-      } else if (part.name === "instance_controller") {
-        const m = morphs.get(local(part.attrs.url));
-        const skin = skins.get(local(part.attrs.url));
-        if (skin) {
-          budget.take(64);
-          node.skins.push({
-            skin,
-            skeletons: children(part, "skeleton").map((e) =>
-              local(e.text.trim()),
-            ),
-            materials: bindings(part, budget),
-          });
-        } else if (m) {
-          budget.take(8);
-          node.morphs.push(m);
-        }
       } else if (part.name === "instance_light") {
         const light = optics.lights.get(local(part.attrs.url));
         if (!light) reject("Unknown COLLADA light.");
@@ -246,7 +224,17 @@ export function buildVisualScene(
         if (!camera) reject("Unknown COLLADA camera.");
         budget.take(8);
         node.cameras.push(camera);
-      } else if (part.name === "instance_geometry") {
+      } else if (
+        part.name === "instance_geometry" ||
+        part.name === "instance_controller"
+      ) {
+        const id = local(part.attrs.url);
+        const morph =
+          part.name === "instance_controller" ? morphs.get(id) : undefined;
+        const skin =
+          part.name === "instance_controller" ? skins.get(id) : undefined;
+        if (part.name === "instance_controller" && !morph && !skin) continue;
+        if (morph) node.morphs.push(morph);
         const materials = new Map<string, string>();
         const textureCoordinates = new Map<string, Map<string, number>>();
         for (const binding of children(part, "bind_material")
@@ -267,8 +255,18 @@ export function buildVisualScene(
           if (sets.size) textureCoordinates.set(binding.attrs.symbol, sets);
         }
         budget.take(64);
+        const skinInstance = skin && {
+          skin,
+          skeletons: children(part, "skeleton").map((e) =>
+            local(e.text.trim()),
+          ),
+          materials,
+        };
+        if (skinInstance) node.skins.push(skinInstance);
         node.geometries.push({
-          geometry: local(part.attrs.url),
+          geometry: skin?.geometry ?? morph?.geometry ?? id,
+          skin: skinInstance,
+          morph,
           materials,
           textureCoordinates,
         });
@@ -278,6 +276,7 @@ export function buildVisualScene(
     return node;
   }
   return {
+    kinematics: readColladaKinematics(root, budget),
     animations: readColladaAnimations(root, budget),
     materials: readColladaMaterials(root, budget),
     ...optics,
@@ -369,4 +368,19 @@ export function applyColladaTransformAnimation(
   scene.nodes.forEach(visit);
   for (const [node, matrix] of matrices) node.matrix.set(matrix);
   return matrices.size;
+}
+
+/** Compose an ordered visual transform stack with per-operation joint overrides. */
+export function composeColladaJointMatrix(
+  node: ColladaSceneNode,
+  overrides: ReadonlyMap<string, readonly number[]>,
+): Float32Array {
+  let result: Float32Array = identity();
+  for (const op of node.transforms) {
+    const values = op.sid ? (overrides.get(op.sid) ?? op.values) : op.values;
+    result = multiplyModelMatrices(result, transform(op.kind, values), () =>
+      reject("COLLADA joint transform overflow."),
+    );
+  }
+  return result;
 }
