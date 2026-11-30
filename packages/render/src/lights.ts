@@ -400,6 +400,8 @@ export interface HemisphereLightSource {
  * follows (plan D7). Copy anything you need to keep.
  */
 export interface SceneLights {
+  /** Contiguous per-view light and shadow uniform arrays, cleared together before collection. */
+  readonly uniformData: Float32Array;
   /** Optional filtered moment parameters for this view. */
   varianceShadows?: Float32Array;
   /** Photometric maps indexed by positional light slot, allocated on first IES use. */
@@ -725,16 +727,31 @@ const SHADOW_SLOT_ENTRIES = Math.ceil(MAX_LIGHT_SLOTS / 4) * 4;
  * state. Create one per consumer and reuse it every frame (plan D7).
  */
 export function createSceneLights(): SceneLights {
+  // Position, color, direction and cone data; then the fixed shadow blocks.
+  const uniformData = new Float32Array(
+    MAX_LIGHT_SLOTS * 13 +
+      8 +
+      MAX_SHADOW_CASCADES * 16 +
+      SHADOW_SLOT_ENTRIES +
+      MAX_SHADOWED_PUNCTUAL_LIGHTS * 24,
+  );
+  let offset = 0;
+  const take = (count: number) => {
+    const start = offset;
+    offset += count;
+    return uniformData.subarray(start, offset);
+  };
   return {
+    uniformData,
     ambientColor: [0, 0, 0],
     hasDirectionalLight: false,
     direction: new Vector3(0, 0, -1),
     directionalColor: [0, 0, 0],
     punctualCount: 0,
-    punctualPositions: new Float32Array(MAX_LIGHT_SLOTS * 3),
-    punctualColors: new Float32Array(MAX_LIGHT_SLOTS * 3),
-    punctualDirections: new Float32Array(MAX_LIGHT_SLOTS * 3),
-    punctualParams: new Float32Array(MAX_LIGHT_SLOTS * 4),
+    punctualPositions: take(MAX_LIGHT_SLOTS * 3),
+    punctualColors: take(MAX_LIGHT_SLOTS * 3),
+    punctualDirections: take(MAX_LIGHT_SLOTS * 3),
+    punctualParams: take(MAX_LIGHT_SLOTS * 4),
     hasShadow: false,
     shadowMatrix: new Matrix4(),
     shadowMapSize: 0,
@@ -742,14 +759,14 @@ export function createSceneLights(): SceneLights {
     shadowNormalBias: 0,
     shadowCascadeCount: 0,
     shadowCascadeFade: 0,
-    shadowCascadeSplits: new Float32Array(4),
-    shadowViewDepth: new Float32Array(4),
-    shadowCascadeMatrices: new Float32Array(MAX_SHADOW_CASCADES * 16),
+    shadowCascadeSplits: take(4),
+    shadowViewDepth: take(4),
+    shadowCascadeMatrices: take(MAX_SHADOW_CASCADES * 16),
     shadowPunctualCount: 0,
-    shadowPunctualSlot: new Float32Array(SHADOW_SLOT_ENTRIES),
-    shadowPunctualParams: new Float32Array(MAX_SHADOWED_PUNCTUAL_LIGHTS * 4),
-    shadowPunctualRange: new Float32Array(MAX_SHADOWED_PUNCTUAL_LIGHTS * 4),
-    shadowSpotMatrices: new Float32Array(MAX_SHADOWED_PUNCTUAL_LIGHTS * 16),
+    shadowPunctualSlot: take(SHADOW_SLOT_ENTRIES),
+    shadowPunctualParams: take(MAX_SHADOWED_PUNCTUAL_LIGHTS * 4),
+    shadowPunctualRange: take(MAX_SHADOWED_PUNCTUAL_LIGHTS * 4),
+    shadowSpotMatrices: take(MAX_SHADOWED_PUNCTUAL_LIGHTS * 16),
     shadowTileCount: 0,
     shadowTileMatrices: Array.from(
       { length: MAX_SHADOW_TILES },
@@ -778,14 +795,11 @@ function clearSceneLights(out: SceneLights): void {
   out.directionalColor.fill(0);
   out.punctualCount = 0;
   out.iesMaps?.fill(null);
+  out.uniformData.fill(0);
   // Whole-array fills rather than "clear what the last frame wrote": the dead
   // tail is uploaded along with the live head (one `uniform3fv` per array, no
   // sub-range), so leaving last frame's numbers there would make the upload
   // depend on history and a recorded transcript unreadable.
-  out.punctualPositions.fill(0);
-  out.punctualColors.fill(0);
-  out.punctualDirections.fill(0);
-  out.punctualParams.fill(0);
   // §69, and the same argument as the array fills above: the shadow matrix is
   // uploaded whole whenever it is uploaded at all, so leaving last frame's
   // numbers in it would make the upload depend on history. `identity()` costs
@@ -800,14 +814,7 @@ function clearSceneLights(out: SceneLights): void {
   // matrices are only ever read below `shadowTileCount`, so they are left.
   out.shadowCascadeCount = 0;
   out.shadowCascadeFade = 0;
-  out.shadowCascadeSplits.fill(0);
-  out.shadowViewDepth.fill(0);
-  out.shadowCascadeMatrices.fill(0);
   out.shadowPunctualCount = 0;
-  out.shadowPunctualSlot.fill(0);
-  out.shadowPunctualParams.fill(0);
-  out.shadowPunctualRange.fill(0);
-  out.shadowSpotMatrices.fill(0);
   out.shadowTileCount = 0;
   out.shadowAtlasColumns = 0;
   out.shadowAtlasRows = 0;
@@ -1176,6 +1183,22 @@ function allocateShadowAtlas(
 
 const gridScratch: number[] = [0, 0, 0, 0];
 
+function warnLightOverflow(
+  root: Node,
+  kind: string,
+  count: number,
+  limit: number,
+  warned: WeakSet<object>,
+): void {
+  if (!DEV && warned.has(root)) return;
+  const message = `${String(count)} ${kind} lights; rendering the first ${String(limit)} in scene order.`;
+  if (DEV) devWarnOnce(`${kind}-overflow:${root.id}`, message);
+  else {
+    warned.add(root);
+    console.warn(`${DEV_WARNING_PREFIX} ${message}`);
+  }
+}
+
 /** One development warning per root for a shadow-budget overflow. */
 function warnShadowOverflow(root: Node, detail: string): void {
   const message = `Shadow budget exceeded: ${detail} Further overflows in this scene are suppressed.`;
@@ -1304,34 +1327,22 @@ export function collectSceneLights(
   }
   allocateShadowAtlas(root, out, owners);
 
-  if (walkPunctualFound > MAX_PUNCTUAL_LIGHTS) {
-    const message =
-      `${String(walkPunctualFound)} positional lights, but a frame ` +
-      `shades with at most ${String(MAX_PUNCTUAL_LIGHTS)} (§68): the first ` +
-      "in scene-graph order are used and the rest are skipped. Reorder the " +
-      "nodes to choose differently. Further overflows in this scene are " +
-      "suppressed.";
-    if (DEV) {
-      devWarnOnce(`punctual-overflow:${root.id}`, message);
-    } else if (!warnedOverflowRoots.has(root)) {
-      warnedOverflowRoots.add(root);
-      console.warn(`${DEV_WARNING_PREFIX} ${message}`);
-    }
-  }
-  if (walkDirectionalFound > MAX_DIRECTIONAL_LIGHTS) {
-    const message =
-      `${String(walkDirectionalFound)} directional lights, but a frame ` +
-      `shades with at most ${String(MAX_DIRECTIONAL_LIGHTS)} (§68): the ` +
-      "first in scene-graph order are used and the rest are skipped. Only " +
-      "the first casts a shadow. Further overflows in this scene are " +
-      "suppressed.";
-    if (DEV) {
-      devWarnOnce(`directional-overflow:${root.id}`, message);
-    } else if (!warnedDirectionalRoots.has(root)) {
-      warnedDirectionalRoots.add(root);
-      console.warn(`${DEV_WARNING_PREFIX} ${message}`);
-    }
-  }
+  if (walkPunctualFound > MAX_PUNCTUAL_LIGHTS)
+    warnLightOverflow(
+      root,
+      "positional",
+      walkPunctualFound,
+      MAX_PUNCTUAL_LIGHTS,
+      warnedOverflowRoots,
+    );
+  if (walkDirectionalFound > MAX_DIRECTIONAL_LIGHTS)
+    warnLightOverflow(
+      root,
+      "directional",
+      walkDirectionalFound,
+      MAX_DIRECTIONAL_LIGHTS,
+      warnedDirectionalRoots,
+    );
   return out;
 }
 

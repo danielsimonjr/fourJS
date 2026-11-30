@@ -1,3 +1,4 @@
+export { getLightPower, setLightPower } from "./light-power.js";
 export { LightProbeGrid } from "./light-probe-grid.js";
 export const PACKAGE_NAME = "@fourjs/scene";
 

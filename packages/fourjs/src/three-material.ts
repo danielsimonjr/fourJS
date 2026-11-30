@@ -18,6 +18,7 @@ import {
   type StencilOp,
 } from "@fourjs/materials";
 
+import { buildThreeNodeMaterial } from "./three-shader-node.js";
 import { ThreeSpriteMaterial } from "./three-sprite-material.js";
 
 type Document = Readonly<Record<string, unknown>>;
@@ -27,6 +28,8 @@ export interface ThreeMaterialImportOptions {
     uuid: string,
     definition?: Document,
   ): MaterialTexture | null | undefined;
+  /** Root Object JSON shader-node records shared by node materials. */
+  nodeDefinitions?: readonly unknown[];
   /** Root Object JSON texture records when they are separate from the material. */
   textureDefinitions?: readonly unknown[];
 }
@@ -35,6 +38,8 @@ export interface ThreeMaterialAsset {
   uuid?: string;
   name: string;
   userData: Document;
+  /** Node material uniform UUIDs mapped to native update names. */
+  nodeUniforms?: ReadonlyMap<string, string>;
   /** Authored lineDistance pattern (dash, gap, scale) for a dashed line draw. */
   lineDash?: readonly [number, number, number];
   material:
@@ -151,7 +156,9 @@ export function parseThreeMaterial(
     sprite = type === "SpriteMaterial",
     point = type === "PointsMaterial",
     line = type === "LineBasicMaterial" || type === "LineDashedMaterial",
-    basic = type === "MeshBasicMaterial" || point || line || sprite,
+    nodeBasic = type === "MeshBasicNodeMaterial",
+    basic =
+      nodeBasic || type === "MeshBasicMaterial" || point || line || sprite,
     classic = type === "MeshLambertMaterial" || type === "MeshPhongMaterial",
     physical = type === "MeshPhysicalMaterial";
   if (!basic && !classic && !physical && type !== "MeshStandardMaterial")
@@ -494,6 +501,26 @@ export function parseThreeMaterial(
     : undefined;
   if (sprite && (vertexColors || transforms.map?.texCoord))
     fail("Sprite vertexColors or secondary UV channel");
+  if (nodeBasic) {
+    const inputs = record(get("inputNodes", {}), "inputNodes");
+    const nodes = get("nodes", options.nodeDefinitions ?? []);
+    if (
+      !Array.isArray(nodes) ||
+      config.map ||
+      vertexColors ||
+      alpha ||
+      alphaHash ||
+      state.alphaToCoverage
+    )
+      fail("node material surface");
+    if (fields.size) fail([...fields].join(", "));
+    return {
+      uuid: id,
+      name,
+      userData,
+      ...buildThreeNodeMaterial(inputs, nodes, baseColor, state),
+    };
+  }
   if (fields.size) fail([...fields].join(", "));
   config.textureTransforms = transforms;
   const material = spriteOptions
