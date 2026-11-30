@@ -286,6 +286,10 @@ it("imports r187 Phong colors, shininess and borrowed diffuse, emission and spec
     map: texture,
     emissiveMap: texture,
     specularMap: texture,
+    lightMap: texture,
+    aoMap: texture,
+    lightMapIntensity: 1.75,
+    aoMapIntensity: 0.25,
     vertexColors: true,
   });
   const native = new Texture({ width: 1, height: 1 }),
@@ -302,6 +306,8 @@ it("imports r187 Phong colors, shininess and borrowed diffuse, emission and spec
       .forEach((v, i) => expect(material.getUniform(key)[i]).toBeCloseTo(v, 6));
   }
   expect(material.getUniform("shininess")[0]).toBe(64);
+  expect(material.getUniform("aoMapIntensity")[0]).toBe(0.25);
+  expect(material.getUniform("lightMapIntensity")[0]).toBe(1.75);
   expect(resolveTexture).toHaveBeenCalledTimes(1);
   for (const name of ["map", "emissiveMap", "specularMap"])
     expect(material.getTexture(name)).toBe(native);
