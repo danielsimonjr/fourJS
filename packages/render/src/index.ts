@@ -479,3 +479,9 @@ export {
   validateTextureSliceCopy,
   type TextureSlice,
 } from "./texture-slice.js";
+
+export {
+  BatchedMesh,
+  type BatchedMeshOptions,
+  type BatchSortMode,
+} from "./batched-mesh.js";

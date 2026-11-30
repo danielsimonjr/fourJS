@@ -1,6 +1,6 @@
 /** §63 transient pooling, aliasing and usage transitions (W6.1). */
 import { FourError, resetDevWarnings } from "@fourjs/core";
-import { Scene, createFullscreenViewport } from "@fourjs/scene";
+import { Scene } from "@fourjs/scene";
 import { describe, expect, it, vi } from "vitest";
 
 import {
@@ -18,11 +18,6 @@ import {
 } from "../src/index.js";
 
 const spec = { width: 64, height: 32 };
-const view = createFullscreenViewport(
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  undefined as any,
-);
-void view;
 
 function chain(): { graph: RenderGraph; scene: Scene } {
   const scene = new Scene();

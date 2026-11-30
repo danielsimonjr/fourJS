@@ -65,10 +65,9 @@ import { Rapier3dAdapter } from "./rapier3d-adapter.js";
  *
  * `options` is unread: Rapier's availability does not depend on the world.
  */
-export function isRapierSupported(options?: PhysicsWorldOptions): boolean {
+export function isRapierSupported(_options?: PhysicsWorldOptions): boolean {
   // Accepted to satisfy `SolverRegistration.isSupported` and deliberately
   // unread: Rapier's availability does not depend on the world.
-  void options;
   // Read through `globalThis` so this package needs no host lib for the
   // probe (the workspace pins `lib: ["ES2022"]`; DOM-free is enforced, not
   // assumed — 2026-09-11).

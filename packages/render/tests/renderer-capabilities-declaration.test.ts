@@ -360,8 +360,6 @@ describe("an explicitly named backend under a required declaration (§62)", () =
       isSupported: () => true,
       create: () => broken,
     });
-    const { built } = { built: new Map<RendererBackend, CapableBackend>() };
-    void built;
     const fallback = new CapableBackend("webgl2", { computeShaders: true });
     registry.register({
       backend: "webgl2",
