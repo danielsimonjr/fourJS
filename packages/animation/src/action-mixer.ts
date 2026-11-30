@@ -114,7 +114,8 @@ export class AnimationActionMixer {
     mode: BlendMode,
   ): MixerAction[] {
     let clips = this.#cache.get(root);
-    if (!clips) this.#cache.set(root, (clips = new Map()));
+    if (!clips)
+      this.#cache.set(root, (clips = new Map<AnimationClip, ActionModes>()));
     let modes = clips.get(clip);
     if (!modes) clips.set(clip, (modes = new Map()));
     let actions = modes.get(mode);
