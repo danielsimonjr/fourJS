@@ -8691,7 +8691,7 @@ describe("StandardProgram — compilation and linking (§59, §61, §89)", () =>
     expect(gl.countOf("uniform4fv")).toBe(3);
     expect(
       Array.from(gl.callsOf("uniform4fv").at(-1)?.args[1] as Float32Array),
-    ).toEqual(Array(152).fill(0));
+    ).toEqual(Array(160).fill(0));
   });
 
   it("uploads the view-projection, the model matrix and the base colour", () => {
@@ -13661,6 +13661,8 @@ describe("Standard material normal and occlusion maps", () => {
     const { renderer, gl, camera } = await initialized();
     const root = createRoot();
     const material = Object.assign(new TestStandardMaterial(), {
+      diffuseRoughness: 0.8125,
+      diffuseRoughnessMap: new TestTexture().asTexture,
       diffuseTransmission: 0.625,
       diffuseTransmissionColor: [0.375, 0.5, 1],
       diffuseTransmissionMap: new TestTexture().asTexture,
@@ -13683,6 +13685,8 @@ describe("Standard material normal and occlusion maps", () => {
     ).toBe(true);
     Object.assign(material, {
       diffuseTransmissionColorMap: null,
+      diffuseRoughnessMap: null,
+      diffuseRoughness: 0,
       thicknessMap: null,
       occlusionMap: null,
       alphaCutoff: null,

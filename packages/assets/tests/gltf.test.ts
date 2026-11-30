@@ -713,6 +713,30 @@ describe("document shell", () => {
     ])
       await expectRefusal(load(scene(ext)), /Sheen factors/);
   });
+  it("parses required diffuse roughness with its default and bounded factor", async () => {
+    const scene = (ext: Record<string, unknown>) =>
+      corrupt(triangleDocument(), (c) => {
+        c.extensionsUsed = c.extensionsRequired = [
+          "KHR_materials_diffuse_roughness",
+        ];
+        c.materials = [
+          { extensions: { KHR_materials_diffuse_roughness: ext } },
+        ];
+      });
+    expect((await load(scene({}))).materials[0]).toMatchObject({
+      diffuseRoughness: 0,
+      diffuseRoughnessTexture: null,
+    });
+    for (const value of [-0.1, 1.1])
+      await expectRefusal(
+        load(scene({ diffuseRoughnessFactor: value })),
+        /Diffuse roughness/,
+      );
+    await expectRefusal(
+      load(scene({ diffuseRoughnessTexture: { index: 2 } })),
+      /texture/i,
+    );
+  });
   it("reads diffuse transmission defaults and validates the individual factors", async () => {
     const scene = (ext: Record<string, unknown>) =>
       corrupt(triangleDocument(), (c) => {

@@ -1,3 +1,4 @@
+import { probeDiffuseRoughness } from "./diffuse-roughness-page.js";
 import { probeGaussianSplats } from "./gaussian-page.js";
 import { probeWorldClipping } from "./world-clipping-page.js";
 import { probeWideLines } from "./wide-line-page.js";
@@ -56,6 +57,7 @@ declare global {
     fourSpecularProbe?: typeof probeSpecular;
     fourSheenProbe?: typeof probeSheen;
     fourVolumeProbe?: typeof probeVolume;
+    fourDiffuseRoughnessProbe?: typeof probeDiffuseRoughness;
     fourDiffuseTransmissionProbe?: typeof probeDiffuseTransmission;
     fourMatcapProbe?: typeof probeMatcap;
     fourTransmissionProbe?: typeof probeTransmission;
@@ -259,3 +261,5 @@ declare global {
   }
 }
 window.fourStereoCameraProbe = probeStereoCamera;
+
+window.fourDiffuseRoughnessProbe = probeDiffuseRoughness;

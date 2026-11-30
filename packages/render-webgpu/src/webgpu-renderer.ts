@@ -2248,11 +2248,13 @@ export class WebgpuRenderer implements Renderer {
               ? this.#transmission.opticalTexture(view, item.material)
               : null;
           const map =
-            diffusePass || directionPass
-              ? null
-              : opticalPass
-                ? (item.material.thicknessMap ?? null)
-                : (material.map ?? null);
+            diffusePass === "auxiliary" && item.kind === "standard"
+              ? (item.material.diffuseRoughnessMap ?? null)
+              : diffusePass || directionPass
+                ? null
+                : opticalPass
+                  ? (item.material.thicknessMap ?? null)
+                  : (material.map ?? null);
           const mapBindGroup =
             map === null || record.uvBuffer === null
               ? null
@@ -2582,12 +2584,13 @@ export class WebgpuRenderer implements Renderer {
             if (extended) {
               const start = (block + 1) * UNIFORM_STRIDE_FLOATS;
               // Partial row arrays remain valid for pre-extension callers.
-              this.#uniformStaging.fill(0, start, start + 152);
+              this.#uniformStaging.fill(0, start, start + 160);
               if (uvRows) this.#uniformStaging.set(uvRows, start);
               const color = item.material.specularColor;
-              const factors = start + 152;
+              const factors = start + 160;
               this.#uniformStaging[factors + 25] = diffuseField
-                ? item.material.occlusionMap ||
+                ? item.material.diffuseRoughnessMap ||
+                  item.material.occlusionMap ||
                   (item.material.thickness > 0 && item.material.thicknessMap)
                   ? 2
                   : 1
@@ -2597,6 +2600,8 @@ export class WebgpuRenderer implements Renderer {
                 this.#uniformStaging[factors + 28 + i] = scatterTint?.[i] ?? 1;
               this.#uniformStaging[factors + 31] =
                 item.material.diffuseTransmission ?? 0;
+              this.#uniformStaging[factors + 26] =
+                item.material.diffuseRoughness ?? 0;
               this.#uniformStaging[factors + 24] =
                 item.material.dispersion ?? 0;
               this.#uniformStaging[factors + 7] = opticalField ? 1 : 0;
@@ -5307,6 +5312,7 @@ export class WebgpuRenderer implements Renderer {
 function hasSpecularFactors(material: StandardMaterialLike): boolean {
   const c = material.specularColor;
   return (
+    (material.diffuseRoughness ?? 0) > 0 ||
     (material.diffuseTransmission ?? 0) > 0 ||
     (material.anisotropy ?? 0) > 0 ||
     (material.iridescence ?? 0) > 0 ||
