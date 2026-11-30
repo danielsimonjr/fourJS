@@ -1171,6 +1171,11 @@ export function registerGpuReadbackTest(): void {
         expect(p[0]).toBeGreaterThan(90);
         expect(p[2]).toBe(0);
       }
+    expect(r.tinted.triangles).toBe(4);
+    expect(r.tinted.samples).toEqual([
+      [0, 255, 0],
+      [0, 255, 0],
+    ]);
     expect(r.ranged.triangles).toBe(2);
     for (const p of r.ranged.samples) {
       expect(p[0]).toBe(0);
