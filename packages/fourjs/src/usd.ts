@@ -2,14 +2,25 @@ import type { UsdAsset, UsdPrim, UsdValue } from "@fourjs/assets";
 import { Matrix4, Quaternion, Vector3 } from "@fourjs/math";
 import { StandardMaterial } from "@fourjs/materials";
 import { Mesh } from "@fourjs/render";
-import { Group } from "@fourjs/scene";
 import { usdLinearGeometry } from "./usd-linear-geometry.js";
+import {
+  Camera,
+  DirectionalLight,
+  PointLight,
+  SpotLight,
+  Group,
+} from "@fourjs/scene";
+import { usdOptics } from "./usd-optics.js";
 import { usdNumbers, usdGeometry } from "./usd-geometry.js";
 
 /** A native USD hierarchy with path lookup and owned mesh resources. */
 export interface UsdInstance {
   readonly scene: Group;
+  /** Preview Surface shader for each bound native material. */
+  readonly shaders: ReadonlyMap<StandardMaterial, UsdPrim>;
   readonly nodes: ReadonlyMap<string, Group>;
+  readonly cameras: readonly Camera[];
+  readonly lights: readonly (DirectionalLight | PointLight | SpotLight)[];
   readonly meshes: readonly Mesh<StandardMaterial>[];
   dispose(): void;
 }
@@ -67,6 +78,9 @@ function transform(prim: UsdPrim) {
 
 /** Builds the static polygonal scene at the layer's authored default values. */
 export function instantiateUsd(asset: UsdAsset): UsdInstance {
+  const cameras: Camera[] = [],
+    lights: (DirectionalLight | PointLight | SpotLight)[] = [];
+  const shaders = new Map<StandardMaterial, UsdPrim>();
   const scene = new Group(),
     nodes = new Map<string, Group>(),
     meshes: Mesh<StandardMaterial>[] = [];
@@ -106,6 +120,13 @@ export function instantiateUsd(asset: UsdAsset): UsdInstance {
     );
     parent.add(node);
     nodes.set(prim.path, node);
+    const optical = usdOptics(prim, units);
+    if (optical) {
+      node.add(optical);
+      optical.name = prim.name;
+      if (optical instanceof Camera) cameras.push(optical);
+      else lights.push(optical);
+    }
     const materialPath =
       prim.properties.get("material:binding")?.value ?? binding;
     const linear =
@@ -151,6 +172,7 @@ export function instantiateUsd(asset: UsdAsset): UsdInstance {
             (a < 1 || !!geom.colors?.some((v, i) => i % 4 === 3 && v < 1)),
           vertexColors: !!geom.colors,
         });
+        if (shader) shaders.set(material, shader);
         const mesh = new Mesh(geom, material);
         if (draw?.widths) mesh.metadata.usdWidths = draw.widths;
         meshes.push(mesh);
@@ -170,5 +192,5 @@ export function instantiateUsd(asset: UsdAsset): UsdInstance {
     dispose();
     throw error;
   }
-  return { scene, nodes, meshes, dispose };
+  return { scene, nodes, meshes, cameras, lights, shaders, dispose };
 }

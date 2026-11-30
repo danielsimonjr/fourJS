@@ -298,6 +298,15 @@ Add a `SkeletonGuide` for a native skeleton to the scene, then call `guide.updat
 ordered affine transforms and scalar UsdPreviewSurface inputs. It converts
 stage units to metres, preserves face-varying seams, and exposes prims by path.
 
+`instantiateTexturedUsd(asset, { decode, readExternalImage })` also follows
+UsdUVTexture, UsdPrimvarReader_float2 and UsdTransform2d connections. Pass
+the image decoder used by the asset pipeline. Packaged images resolve inside
+the USDZ archive. Standalone layers can resolve images via the optional callback.
+
+USD camera prims retain perspective or orthographic projection, both aperture
+offsets, and clipping planes. Distant and sphere lights become directional,
+point or shaped spot emitters. The instance exposes its cameras and lights.
+
 Call `instantiateTds(asset, resolveTexture)` to build a scene from a decoded 3D Studio file. The root applies the file's unit scale. The optional resolver supplies externally owned diffuse and specular textures. The instance owns its meshes, geometries and materials.
 
 `exportMeshSceneObj(root, materialName?)` writes authored triangle meshes, line segments and points in world coordinates, including transforms inherited from outside the subtree. Material references use native IDs unless a resolver supplies names from your MTL library.
