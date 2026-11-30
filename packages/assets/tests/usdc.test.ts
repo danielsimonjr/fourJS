@@ -140,9 +140,9 @@ it("rejects invalid value references and unsupported compressed value codecs", (
   expect(() => d(99, flags(11, 0x40000000))).toThrow(/index/);
   expect(() => d(8, flags(11, 0xa0000000))).toThrow(/compressed/);
   expect(() => d(8, flags(8, 0xa0000000))).toThrow(/codec/);
-  expect(() => d(8, flags(35))).toThrow();
-  v.setUint8(8, 8);
-  expect(() => d(8, flags(34))).toThrow(/list editing/);
+  expect(d(8, flags(35))).toEqual([]);
+  v.setUint8(8, 128);
+  expect(() => d(8, flags(34))).toThrow(/list edit flags/);
   v.setBigInt64(8, -99n, true);
   expect(() => d(8, flags(46))).toThrow(/relative/);
   v.setBigInt64(8, 8n, true);

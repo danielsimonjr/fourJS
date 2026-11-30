@@ -120,6 +120,10 @@ storage, including voxel grids, face records and mesh streams. Palette index
 remapping (IMAP) is unsupported. Material definitions, cameras and editor
 metadata are skipped. Surface colors and opacity come from the palette.
 
+## Photometric profiles
+
+`createIesLoader()` reads LM-63 photometric profiles into a linear, peak-normalized float image. X spans the polar angle from 0° to 180°. Azimuth wraps along Y, with one row for rotationally symmetric lamps. The result includes the measured peak in candela and any embedded tilt table.
+
 ## OpenEXR images
 
 `createExrLoader()` imports a version 2, single-part scanline image with
@@ -152,6 +156,10 @@ Pass `MeshoptDecoder` from `meshoptimizer/decoder` as `createGltfLoader({ meshop
 ## glTF Gaussian splats
 
 Pass `{ gaussianSplats: decodeGltfGaussianSplats }` to `createGltfLoader` for `KHR_gaussian_splatting` ellipse primitives. Each decoded primitive exposes local covariance, RGBA, the authored Rec.709 display encoding and unquantized RGB spherical harmonics through degree three. `instantiateGltf` builds a native `GaussianSplatMesh`; call its `updateSplats(camera, width, height, depthRange)` before drawing each camera view. An optional extension falls back to ordinary points when the decoder is omitted.
+
+## glTF height maps
+
+The glTF loader supports `EXT_materials_bump`, including signed bump factors and transformed texture coordinates. An authored tangent-space normal texture takes precedence when the material specifies both.
 
 ## glTF WebP and AVIF images
 
@@ -267,7 +275,11 @@ may be bound to materials, objects, volumes, vertices or triangles. Undefined
 material IDs retain the object tint or the original AMF loader's default blue.
 The loader bounds input with `maximumBytes` and cumulative decoded storage with
 `maximumDecodedBytes`. Constellations, textures, composite materials and curved
-edges are unsupported.
+edges are unsupported. AMF names may combine escaped XML text and literal CDATA sections.
+
+## TIFF images
+
+`createTiffTextureLoader()` reads the first image of classic TIFF files. It supports tiled and stripped storage, separate planes, grayscale, RGB, palette and CMYK pixels, associated alpha, and 1–16-bit unsigned integer samples. Raw, PackBits, LZW and Deflate blocks are supported, including horizontal prediction and image orientation.
 
 ## DDS textures
 
@@ -303,12 +315,12 @@ metadata. Packaged resources can be read by name through `asset.readFile()`.
 
 `createKsplatLoader()` reads version 0.1 GaussianSplats3D KSPLAT files at compression levels 0–2, including section capacity, full and partial spatial buckets, and spherical harmonics through degree three. It returns Gaussian positions, covariances and RGBA bytes. The `harmonics` array holds interleaved RGB coefficient bytes for each splat through `harmonicDegree`. Lower-degree sections receive neutral coefficients for missing bands. The encoded and decoded byte limits apply across the entire file.
 
-The USD loader also accepts binary PXR-USDC layers with compressed structural tables, standalone or as the root of a USDZ package. It decodes prim hierarchy, typed attributes, relationships, connections, dictionaries, transforms and time samples into the same layer model. Binary variant sets retain separate overlays for each choice until composition selects a branch. Crate versions before 0.4, multi-chunk (multi-gigabyte) compression, array edits, splines, relocates and list deletion/reordering are outside the current binary reader. Unsupported value codecs report a parse error.
+The USD loader also accepts binary PXR-USDC layers with compressed structural tables, standalone or as the root of a USDZ package. It decodes prim hierarchy, typed attributes, relationships, connections, dictionaries, transforms and time samples into the same layer model. Binary variant sets retain separate overlays for each choice until composition selects a branch. Binary opinions preserve explicit, added, prepended, appended, deleted and ordered list items. Crate versions before 0.4, multi-chunk (multi-gigabyte) compression, array edits, splines and relocates are outside the current binary reader. Unsupported value codecs report a parse error.
 
 `composeUsd(asset, options)` resolves sublayers, internal and external
 references, payloads and inherited prims before scene assembly. Subordinate
 layers may be USDA or USDC. Packaged references stay inside the archive.
-Standalone layers can provide a `readExternalLayer` resolver.
+Standalone layers can provide a `readExternalLayer` resolver. Relationship targets and metadata lists preserve explicit, add, prepend, append, delete and reorder operations.
 
 USD prims expose authored variant sets separately. Composition applies the
 authored selections, and `variantSelections` can override a set by prim path. Layer time offsets, scales and different time code rates compose into the stage timeline.
@@ -316,3 +328,11 @@ authored selections, and `variantSelections` can override a set by prim path. La
 `createPdbLoader()` reads fixed-column PDB atom coordinates and CONECT bonds. Its `atoms` and `bonds` streams can each construct a native BufferGeometry. Atom serials and element names retain file order. Use `model` to select a numbered MODEL from a multi-model structure.
 
 Atom colors use the [Jmol element palette](https://jmol.sourceforge.net/jscolors/) in linear RGB, with opaque alpha.
+
+### Ultra HDR JPEG
+
+`createUltraHdrLoader({ decodeJpeg, displayBoost })` reconstructs an SDR-base Ultra HDR JPEG as bottom-row-first, linear sRGB `rgba16float` texels. Pass the returned source directly to `new Texture(source)`. Bright highlights retain their radiance above one. The default uses the full authored HDR headroom. Set `displayBoost` to the ratio of peak display luminance to diffuse white to adapt the reconstruction.
+
+The loader reads ISO 21496-1 binary and Adobe XMP gain metadata, single- and three-channel gains, and MPF image offsets. The gain map uses bilinear sampling at base-image pixel centers. RGB matrix ICC primaries are converted to native linear sRGB, applying gain in the indicated color space. Supply a JPEG decoder that returns unrotated RGBA8 samples without applying an ICC conversion, such as `await createBoundedJpegDecoder({ wasmBinary })`. SDR base samples use the sRGB transfer function. HDR-base reverse maps and non-matrix ICC profiles fall outside this loader's supported inputs.
+
+`maximumBytes` limits the encoded file. `maximumDecodedBytes` limits the combined two decoded JPEGs and output texture before invoking the decoder. Both default to 64 MiB.

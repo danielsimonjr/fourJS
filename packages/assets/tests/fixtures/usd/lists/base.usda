@@ -1,0 +1,4 @@
+#usda 1.0
+def "Scene" {
+    rel members = [</A>, </B>, </C>, </D>, </E>]
+}

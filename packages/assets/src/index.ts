@@ -188,6 +188,7 @@ export {
   type PcdAsset,
   type PcdLoaderOptions,
 } from "./pcd.js";
+export { createIesLoader, type IesProfile } from "./ies.js";
 export {
   createPdbLoader,
   type PdbAsset,
@@ -260,6 +261,7 @@ export { createSpzLoader, type SpzAsset, type SpzOptions } from "./spz.js";
 export { createPvrLoader, type PvrMip, type PvrTexture } from "./pvr.js";
 export { createKtx1TextureLoader, type Ktx1TextureOptions } from "./ktx1.js";
 export { createDdsTextureLoader, type DdsTextureOptions } from "./dds.js";
+export { createTiffTextureLoader, type TiffTextureOptions } from "./tiff.js";
 export { createTgaTextureLoader, type TgaTextureOptions } from "./tga.js";
 export {
   createGaussianSplatPlyLoader,
@@ -320,5 +322,11 @@ export { createMd2Loader, type Md2Asset } from "./md2.js";
 
 export { composeUsd, type UsdComposeOptions } from "./usd-compose.js";
 export { createUsdLoader, type UsdAsset } from "./usd.js";
+export type { UsdListEdit } from "./usd-list.js";
 export type { UsdValue, UsdProperty, UsdPrim, UsdLayer } from "./usda.js";
 export { createKsplatLoader, type KsplatAsset } from "./ksplat.js";
+export {
+  createUltraHdrLoader,
+  type UltraHdrImage,
+  type UltraHdrLoaderOptions,
+} from "./ultra-hdr.js";

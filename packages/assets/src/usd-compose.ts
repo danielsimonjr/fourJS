@@ -1,3 +1,4 @@
+import { applyUsdListEdit, type UsdListEdit } from "./usd-list.js";
 import { parseUsdLayer, type UsdAsset } from "./usd.js";
 import {
   type UsdLayer,
@@ -22,6 +23,32 @@ const fail = (message: string): never => modelError("usd", message);
 function list(value: UsdValue | undefined): readonly UsdValue[] {
   return value == null ? [] : Array.isArray(value) ? value : [value];
 }
+// Preserve the full operator sequence when already-merged sublayers are themselves
+// overlaid onto a weaker layer. Intermediate opinions are owned by this module.
+const sequences = new WeakMap<UsdListEdit, readonly UsdListEdit[]>();
+function combinedEdit(weak: UsdListEdit | undefined, strong: UsdListEdit) {
+  if (!weak) return strong;
+  const edit = { ...strong };
+  sequences.set(edit, [
+    ...(sequences.get(weak) ?? [weak]),
+    ...(sequences.get(strong) ?? [strong]),
+  ]);
+  return edit;
+}
+function applyList(value: UsdValue | undefined, edit: UsdListEdit): UsdValue[] {
+  return (sequences.get(edit) ?? [edit]).reduce<UsdValue[]>(
+    (out, e) => applyUsdListEdit(out, e),
+    [...list(value)],
+  );
+}
+function targets(key: string, values: UsdValue[]): UsdValue {
+  return values.length === 1 &&
+    (key.endsWith(".connect") ||
+      key === "material:binding" ||
+      key.startsWith("skel:"))
+    ? values[0]
+    : values;
+}
 function stronger(weak: UsdPrim | undefined, strong: UsdPrim): UsdPrim {
   if (!weak) return strong;
   const children = new Map(weak.children.map((x) => [x.name, x]));
@@ -36,7 +63,17 @@ function stronger(weak: UsdPrim | undefined, strong: UsdPrim): UsdPrim {
         ? {
             ...base,
             ...value,
-            value: value.value === undefined ? base.value : value.value,
+            value: value.listOp
+              ? targets(key, applyList(base.value, value.listOp))
+              : value.value === undefined
+                ? base.value
+                : value.value,
+            listOp: value.listOp
+              ? combinedEdit(
+                  base.listOp ?? { explicit: list(base.value) },
+                  value.listOp,
+                )
+              : undefined,
             metadata: new Map([...base.metadata, ...value.metadata]),
           }
         : value,
@@ -49,6 +86,20 @@ function stronger(weak: UsdPrim | undefined, strong: UsdPrim): UsdPrim {
     variantSets.set(name, choices);
   }
   const metadata = new Map([...weak.metadata, ...strong.metadata]);
+  const metadataListOps = new Map(weak.metadataListOps);
+  for (const [k, v] of strong.metadata) {
+    const edit = strong.metadataListOps?.get(k);
+    if (edit) {
+      metadata.set(k, applyList(weak.metadata.get(k), edit));
+      const lower =
+        weak.metadataListOps?.get(k) ??
+        (weak.metadata.has(k)
+          ? { explicit: list(weak.metadata.get(k)) }
+          : undefined);
+      metadataListOps.set(k, combinedEdit(lower, edit));
+    } else if (metadataListOps.has(k))
+      metadataListOps.set(k, { explicit: list(v) });
+  }
   const ws = weak.metadata.get("variants"),
     ss = strong.metadata.get("variants");
   if (ws instanceof Map && ss instanceof Map)
@@ -66,6 +117,7 @@ function stronger(weak: UsdPrim | undefined, strong: UsdPrim): UsdPrim {
     typeName: strong.typeName || weak.typeName,
     children: [...children.values()],
     metadata,
+    metadataListOps,
     variantSets,
     properties,
   };
@@ -244,6 +296,15 @@ export async function composeUsd(
         return v;
       }
       const metadata = new Map(p.metadata);
+      const metadataListOps = new Map(p.metadataListOps);
+      for (const key of ["payload", "references"]) {
+        const edit = metadataListOps.get(key);
+        if (!edit) continue;
+        const normalized: Partial<Record<keyof UsdListEdit, UsdValue[]>> = {};
+        for (const field of Object.keys(edit) as (keyof UsdListEdit)[])
+          normalized[field] = edit[field]!.map(anchor);
+        metadataListOps.set(key, normalized);
+      }
       for (const key of ["payload", "references"]) {
         const arc = metadata.get(key);
         if (arc !== undefined) metadata.set(key, anchor(arc));
@@ -257,6 +318,7 @@ export async function composeUsd(
       return {
         ...p,
         metadata,
+        metadataListOps,
         variantSets,
         properties,
         children: p.children.map(tag),

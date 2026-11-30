@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { createUsdLoader, createBoundedPngDecoder } from "@fourjs/assets";
 import { expect, it } from "vitest";
-import { instantiateTexturedUsd } from "../src/index.js";
+import { createUsdSceneLoader, instantiateTexturedUsd } from "../src/index.js";
 const fixture = (name: string) =>
   readFile(new URL("./fixtures/usd/" + name, import.meta.url));
 const decode = await createBoundedPngDecoder({
@@ -156,6 +156,15 @@ it.each(["../outside.png", "/absolute.png"])(
   },
 );
 
+it("loads packaged images through the native scene asset loader entry point", async () => {
+  const bytes = await fixture("painted.usdz");
+  const scene = await createUsdSceneLoader({ images: { decode } }).load(
+    new Response(Uint8Array.from(bytes).buffer),
+    "painted.usdz",
+  );
+  expect(scene.meshes[0].material.metalRoughnessMap!.data![2]).toBe(128);
+  scene.dispose();
+});
 it("resolves the UVMap primvar reader to the primary native UV stream", async () => {
   const text = (await fixture("painted.usda"))
     .toString()

@@ -100,7 +100,9 @@ export function materialTextureWriter() {
         native === "specularColorMap";
       const flipDirection =
         (native === "anisotropyMap" && !standard?.anisotropyMapFlipY) ||
-        (native === "normalMap" && !standard?.normalMapFlipY) ||
+        (native === "normalMap" &&
+          !standard?.heightMapped &&
+          !standard?.normalMapFlipY) ||
         (native === "clearcoatNormalMap" && !standard?.clearcoatNormalMapFlipY);
       const cache = color
         ? colorImages
@@ -131,7 +133,9 @@ export function materialTextureWriter() {
         (standard.occlusionStrength < 0 || standard.occlusionStrength > 1)
       )
         throw new RangeError("glTF occlusion strength must be in [0, 1].");
-      result[key] = {
+      result[
+        native === "normalMap" && standard?.heightMapped ? "bumpTexture" : key
+      ] = {
         image,
         texCoord: rows?.[i * 8 + 3] === 1 ? 1 : undefined,
         sampler: {
