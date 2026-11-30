@@ -82,7 +82,7 @@ it("binds only used ShaderToy builtins and reflects channel textures", () => {
 it("links typed helpers by signature and lexical scope, including forward calls", () => {
   const graph = transpileGlsl(`uniform float gain;
   vec4 shade(vec2 uv){float k=0.5;return vec4(scale(uv,k), scale(k), gain);}
-  float scale(float gain){return gain*gain;}
+  float scale(const in float gain){const float result=gain*gain;return result;}
   vec2 scale(vec2 uv,float k){return uv*scale(k);}
   `);
   expect(analyzeShaderGraph(graph).reflection.uniforms).toMatchObject([

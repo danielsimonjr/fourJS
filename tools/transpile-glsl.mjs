@@ -132,6 +132,8 @@ export function transpileGlsl(source) {
     return value;
   }
   function call(name, args) {
+    if (name === "shade" || name === "mainImage")
+      fail("recursive call to shader entry point: " + name);
     if (helpers.has(name)) return invoke(name, args);
     if (types.has(name) && name !== "float") {
       if (args.length === 1 && builder.typeOf(args[0]) === "float")
@@ -248,6 +250,7 @@ export function transpileGlsl(source) {
       const params = [];
       if (current !== ")")
         do {
+          take("const");
           take("in");
           const declared = type(),
             param = identifier();
@@ -323,6 +326,7 @@ export function transpileGlsl(source) {
   function body(output) {
     expect("{");
     while (current !== (output ?? "return")) {
+      take("const");
       const declared = type(),
         name = identifier();
       expect("=");
