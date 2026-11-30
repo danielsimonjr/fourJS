@@ -524,3 +524,32 @@ it("reflects query-only textures and preserves their dimensions and mip in funct
     /mip must be float/,
   );
 });
+
+it("checks gather channels, stage and sampling mode and preserves channel zero through inlining", () => {
+  const b = new ShaderGraphBuilder("surface");
+  b.output.color = b.gatherTexture("image", b.uv());
+  const fn = new ShaderFunction({
+    name: "gather",
+    graph: b.graph(),
+    parameters: [],
+  });
+  const c = new ShaderGraphBuilder("surface");
+  c.output.color = fn.call(c);
+  expect(c.graph().nodes[c.graph().color]).toMatchObject({
+    gather: 0,
+    name: "image",
+  });
+  for (const channel of [-1, 4, 0.5]) {
+    const bad = new ShaderGraphBuilder("surface");
+    expect(() =>
+      bad.typeOf(bad.gatherTexture("image", [0, 0], channel as 0)),
+    ).toThrow(/channel/);
+  }
+  expect(() => b.typeOf(b.gatherTexture("image", b.uv(), 2).level(1))).toThrow(
+    /gather/,
+  );
+  const effect = new ShaderGraphBuilder("screen");
+  expect(() =>
+    effect.typeOf(effect.gatherTexture("source", effect.uv(), 1)),
+  ).toThrow(/surface/);
+});

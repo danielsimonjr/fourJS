@@ -191,6 +191,14 @@ export class ShaderFunction {
           );
           break;
         case "texture":
+          if (node.gather !== undefined) {
+            values[index] = builder.gatherTexture(
+              node.name,
+              values[node.uv],
+              node.gather,
+            );
+            break;
+          }
           if (node.load) {
             values[index] = builder.loadTexel(
               node.name,

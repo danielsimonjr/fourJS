@@ -534,6 +534,8 @@ function nodeExpression(
       return `vec2<f32>(textureDimensions(t_${node.name}, i32(n${String(node.level)})).xy)`;
     case "texture": {
       const uv = `n${String(node.uv)}`;
+      if (node.gather !== undefined)
+        return `textureGather(${node.gather}, t_${node.name}, s_${node.name}, ${uv})`;
       if (node.load) {
         const coords =
           node.dimension === "array"
