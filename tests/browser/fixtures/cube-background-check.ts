@@ -37,6 +37,28 @@ export async function loadProbe(
 
 /** Checks the actual pixels produced by each GPU backend's cube-map pass. */
 export function registerCubeBackgroundTest(): void {
+  test("live scene texture helper samples 2D, cube and GPU-written array and volume slices", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "texture-helper-page.ts",
+      "[data-texture-helper='ready']",
+    );
+    const samples = await page.evaluate(
+      (gpu) => window.textureHelperProbe(gpu ? "webgpu" : "webgl"),
+      info.project.name === "webgpu",
+    );
+    expect(samples).toEqual([
+      [255, 0, 0],
+      [0, 255, 0],
+      [64, 0, 128],
+      [64, 128, 0],
+      [64, 0, 128],
+      [64, 128, 0],
+    ]);
+  });
+
   test("lens flare ghosts follow the viewport and fade behind camera-space occluders", async ({
     page,
   }, info) => {

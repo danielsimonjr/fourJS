@@ -108,7 +108,13 @@ export class NodeMaterial extends Material {
   >();
 
   /** Texture bindings, keyed by name; every reflected sampler has an entry. */
-  readonly #textures = new Map<string, MaterialTexture | null>();
+  readonly #textures = new Map<
+    string,
+    {
+      dimension: NonNullable<MaterialTexture["dimension"]>;
+      value: MaterialTexture | null;
+    }
+  >();
 
   /** Storage bindings (§82), keyed by name; every reflected buffer has an entry. */
   readonly #storage = new Map<string, ShaderStorageBuffer | null>();
@@ -136,7 +142,10 @@ export class NodeMaterial extends Material {
       });
     }
     for (const texture of analysis.reflection.textures) {
-      this.#textures.set(texture.name, null);
+      this.#textures.set(texture.name, {
+        dimension: texture.dimension ?? "2d",
+        value: null,
+      });
     }
     for (const buffer of analysis.reflection.storage) {
       this.#storage.set(buffer.name, null);
@@ -218,7 +227,8 @@ export class NodeMaterial extends Material {
    * disposed texture) is **skipped**, never drawn with undefined content.
    */
   setTexture(name: string, texture: MaterialTexture | null): this {
-    if (!this.#textures.has(name)) {
+    const binding = this.#textures.get(name);
+    if (!binding) {
       throw new RangeError(
         `NodeMaterial has no texture ${JSON.stringify(name)}; the graph ` +
           "samples (reachably) only: " +
@@ -226,7 +236,9 @@ export class NodeMaterial extends Material {
           "(§60, §85).",
       );
     }
-    this.#textures.set(name, texture);
+    if (texture && (texture.dimension ?? "2d") !== binding.dimension)
+      throw new RangeError("Texture dimension does not match sampler " + name);
+    binding.value = texture;
     return this;
   }
 
@@ -290,12 +302,15 @@ export class NodeMaterial extends Material {
    * Throws on a name the graph does not sample (§85).
    */
   getTexture(name: string): MaterialTexture | null {
-    const value = this.#textures.get(name);
-    if (value === undefined) {
+    const binding = this.#textures.get(name);
+    if (binding === undefined) {
       throw new RangeError(
         `NodeMaterial has no texture ${JSON.stringify(name)} (§60, §85).`,
       );
     }
-    return value;
+    // A caller can replace a live texture's source with a different GPU dimension.
+    return (binding.value?.dimension ?? "2d") === binding.dimension
+      ? binding.value
+      : null;
   }
 }

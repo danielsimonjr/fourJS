@@ -153,7 +153,11 @@ export class ShaderFunction {
           values[index] = builder.attribute(node.name);
           break;
         case "texture":
-          values[index] = builder.sampler(node.name, values[node.uv]);
+          values[index] = builder.sampler(
+            node.name,
+            values[node.uv],
+            node.dimension,
+          );
           break;
         case "time":
           values[index] = builder.time();
