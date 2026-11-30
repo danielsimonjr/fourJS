@@ -670,3 +670,8 @@ export {
   createDepthVisualizationEffect,
   type DepthVisualizationOptions,
 } from "./composite-effects.js";
+export {
+  copyTextureSource,
+  cloneDataTexture,
+  cloneRenderTarget,
+} from "./copy-texture.js";
