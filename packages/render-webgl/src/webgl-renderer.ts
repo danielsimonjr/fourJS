@@ -1,5 +1,6 @@
 import { isViewMirrored, materialFace } from "@fourjs/render";
 import { applyGlFace } from "./gl-material-face.js";
+import { GlPolygonOffset } from "./gl-polygon-offset.js";
 import { resolveTexture } from "./resolve-texture.js";
 import {
   glDepthFunc,
@@ -509,6 +510,7 @@ const STENCIL_ALL_BITS = 0xff;
  */
 interface GlState {
   face: number;
+  readonly polygonOffset: GlPolygonOffset;
   reversed: boolean;
   blending: boolean;
   blendMode: ItemBlendMode;
@@ -562,6 +564,7 @@ const INITIAL_STENCIL = {
 function createGlState(): GlState {
   return {
     face: 0,
+    polygonOffset: new GlPolygonOffset(),
     reversed: false,
     blending: false,
     blendMode: "normal",
@@ -646,7 +649,9 @@ function applyDepthColorState(
   depthWrite: boolean,
   colorWrite: boolean,
   depthFunc: number = GL.LEQUAL,
+  offset?: ItemMaterial["polygonOffset"],
 ): void {
+  state.polygonOffset.apply(gl, offset, state.reversed);
   depthFunc = glDepthFunc(depthFunc, state.reversed);
   if (depthFunc !== state.depthFunc) {
     gl.depthFunc(depthFunc);
@@ -825,6 +830,7 @@ function applyMaterialState(
       opticalField || material?.depthWrite !== false,
       material?.colorWrite !== false,
       GL_COMPARES[material?.depthFunc ?? "lequal"],
+      material?.polygonOffset,
     );
   }
   // §67's seam, and its whole per-item cost (R-7): one property load and one

@@ -1,5 +1,6 @@
 import { materialFace } from "@fourjs/render";
 import { wgpuPrimitive } from "./wgpu-material-face.js";
+import { biasKey, biasState, polygonBias } from "./wgpu-depth-bias.js";
 import { forwardClipZ, cameraDepthShader } from "./camera-depth.js";
 import { countDraw, submitMeshDraw } from "./wgpu-geometry.js";
 import { fogFragmentEntry } from "./wgpu-fog.js";
@@ -914,6 +915,7 @@ interface NodePipelineState {
   readonly face?: number;
   readonly blend: WgpuPipelineDescriptor["blend"];
   readonly depthTest: WgpuDepthTest;
+  readonly polygonOffset?: WgpuPipelineDescriptor["polygonOffset"];
   readonly depthWrite: boolean;
   readonly colorWrite: boolean;
   readonly topology: "triangle-list" | "line-list" | "point-list";
@@ -951,6 +953,7 @@ function nodePipelineKey(state: NodePipelineState): string {
     state.colorFormat,
     state.depthFormat ?? "-",
   ].join("|");
+  key += biasKey(state.polygonOffset);
   const stencil = state.stencil;
   if (stencil !== null) {
     key +=
@@ -1162,6 +1165,11 @@ export class WgpuNodePipelineStore
         material.transparent === true
           ? (material.blendMode ?? "normal")
           : "none",
+      polygonOffset: polygonBias(
+        material.polygonOffset,
+        geometry.topology,
+        frame.depthFormat,
+      ),
       depthTest: frame.depthFormat !== null && materialDepthTest(material),
       depthWrite: frame.depthFormat !== null && material.depthWrite !== false,
       colorWrite: material.colorWrite !== false,
@@ -1793,6 +1801,7 @@ export class WgpuNodePipelineStore
         : {
             depthStencil: {
               format: state.depthFormat,
+              ...biasState(state.polygonOffset, this.#host.reversedDepthBuffer),
               depthWriteEnabled: state.depthWrite,
               depthCompare: depthCompareFor(
                 state.depthTest,

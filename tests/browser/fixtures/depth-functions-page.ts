@@ -1,5 +1,10 @@
 import { planeGeometry } from "@fourjs/geometry";
-import { UnlitMaterial } from "@fourjs/materials";
+import {
+  UnlitMaterial,
+  type DepthFunc,
+  type PolygonOffset,
+} from "@fourjs/materials";
+import { Vector3 } from "@fourjs/math";
 import { Mesh, RenderTarget } from "@fourjs/render";
 import {
   WebglRenderer,
@@ -54,18 +59,46 @@ export async function probeDepthFunctions(
   const picking = renderer.createPickingService();
   const samples: Record<string, { color: number[]; id: number[] }> = {};
   try {
-    for (const func of [
-      undefined,
-      "never",
-      "less",
-      "equal",
-      "lequal",
-      "greater",
-      "notequal",
-      "gequal",
-      "always",
-    ] as const) {
+    const scenarios: {
+      name: string;
+      func?: DepthFunc;
+      offset?: PolygonOffset;
+      tilt?: number;
+    }[] = [
+      { name: "default" },
+      ...(
+        [
+          "never",
+          "less",
+          "equal",
+          "lequal",
+          "greater",
+          "notequal",
+          "gequal",
+          "always",
+        ] as const
+      ).map((func) => ({ name: func, func })),
+      { name: "polygonPull", func: "less", offset: { factor: 0, units: -16 } },
+      { name: "polygonPush", func: "less", offset: { factor: 0, units: 16 } },
+      {
+        name: "slopePull",
+        func: "less",
+        offset: { factor: -1, units: 0 },
+        tilt: 0.3,
+      },
+      {
+        name: "slopePush",
+        func: "less",
+        offset: { factor: 1, units: 0 },
+        tilt: 0.3,
+      },
+      { name: "polygonOff", func: "less" },
+    ];
+    for (const { name, func, offset, tilt } of scenarios) {
       if (func) green.depthFunc = func;
+      green.polygonOffset = offset;
+      base.rotation.setFromAxisAngle(new Vector3(1, 0, 0), tilt ?? 0);
+      overlay.rotation.copy(base.rotation);
       const values = { color: [] as number[], id: [] as number[] };
       for (const z of [0.5, 0, -0.5]) {
         overlay.position.set(0, 0, z);
@@ -81,7 +114,7 @@ export async function probeDepthFunctions(
           ),
         );
       }
-      samples[func ?? "default"] = values;
+      samples[name] = values;
     }
     return samples;
   } finally {

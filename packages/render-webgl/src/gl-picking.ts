@@ -1,5 +1,6 @@
 import { isViewMirrored, materialFace } from "@fourjs/render";
 import { applyGlFace } from "./gl-material-face.js";
+import { GlPolygonOffset } from "./gl-polygon-offset.js";
 import {
   glDepthFunc,
   glProjection,
@@ -1149,6 +1150,7 @@ export class WebglPickingService implements PickingService {
     // way the frame renderer tracks `activeKind` across unlit/particle.
     let colorWrite = true;
     let depthTest = true;
+    const polygonOffset = new GlPolygonOffset();
     let depthFunc: number = GL.LEQUAL;
     const viewMirrored = isViewMirrored(
       view.camera.projectionMatrix,
@@ -1308,6 +1310,11 @@ export class WebglPickingService implements PickingService {
             ? materialFace(item.material, item.worldMatrix, false, viewMirrored)
             : 0,
         );
+        polygonOffset.apply(
+          gl,
+          maskPass ? undefined : item.material?.polygonOffset,
+          !!extension,
+        );
         const compare = glDepthFunc(
           GL_COMPARES[item.material?.depthFunc ?? "lequal"],
           !!extension,
@@ -1463,6 +1470,7 @@ export class WebglPickingService implements PickingService {
       if (!depthWrite) {
         gl.depthMask(true);
       }
+      polygonOffset.apply(gl);
       if (depthFunc !== GL.LEQUAL) gl.depthFunc(GL.LEQUAL);
       if (!depthTest) {
         gl.enable(GL.DEPTH_TEST);

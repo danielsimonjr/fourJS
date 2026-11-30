@@ -461,6 +461,8 @@ export interface WebglContext {
   enable(capability: number): void;
   disable(capability: number): void;
   depthFunc(func: number): void;
+  /** Present on WebGL2. Structural test hosts can omit it when drawing without bias. */
+  polygonOffset?(factor: number, units: number): void;
   frontFace(mode: number): void;
   /** Selects the front or back polygons to discard. */
   cullFace?(mode: number): void;
