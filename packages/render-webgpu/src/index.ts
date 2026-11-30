@@ -463,3 +463,4 @@ export { registerWebgpuLightProbeGrids } from "./wgpu-probe-grid.js";
 export { biasState as depthBiasFor } from "./wgpu-depth-bias.js";
 
 export { importWebgpuTexture } from "./external-texture.js";
+export { WebgpuScalarVolumePass } from "./scalar-volume.js";

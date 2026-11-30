@@ -557,7 +557,11 @@ export function registerCubeBackgroundTest(): void {
     page,
   }, info) => {
     await loadProbe(page, "bokeh-rings-page.ts", "[data-bokeh-rings='ready']");
-    const { results: frames, optical } = await page.evaluate(
+    const {
+      results: frames,
+      optical,
+      depthBlur,
+    } = await page.evaluate(
       (gpu) => window.bokehRingProbe(gpu),
       info.project.name === "webgpu",
     );
@@ -573,6 +577,10 @@ export function registerCubeBackgroundTest(): void {
         expect(f.change[0]).toBeGreaterThan(2000);
       }
     }
+    expect(
+      Math.max(...depthBlur),
+      JSON.stringify(depthBlur),
+    ).toBeLessThanOrEqual(2);
     for (const frame of optical) {
       expect(frame.max, JSON.stringify(optical)).toBeLessThanOrEqual(3);
       expect(frame.mean).toBeLessThan(0.5);
@@ -756,6 +764,24 @@ export function registerCubeBackgroundTest(): void {
     if (r.restored) expect(r.restored).toEqual([0x8006, 0x8006, 0, 0, 0, 0]);
   });
 
+  test("scalar volume projections match r187 for maximum intensity and lit isosurfaces", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "scalar-volume-page.ts",
+      "[data-scalar-volume='ready']",
+    );
+    const results = await page.evaluate(
+      (gpu) => window.scalarVolumeProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    for (const row of results) {
+      expect(row.visible, JSON.stringify(row)).toBeGreaterThan(8);
+      expect(row.bad, JSON.stringify(row)).toBeLessThanOrEqual(3);
+      expect(row.mean, JSON.stringify(row)).toBeLessThan(1.2);
+    }
+  });
   test("hashed transparency matches r187 layer populations and preserves repeatable depth coverage", async ({
     page,
   }, info) => {

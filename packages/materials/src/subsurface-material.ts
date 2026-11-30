@@ -15,7 +15,8 @@ type ClassicMap =
   | "lightMap"
   | "aoMap"
   | "normalMap"
-  | "bumpMap";
+  | "bumpMap"
+  | "alphaMap";
 
 type RGB = readonly [number, number, number];
 /** Blinn–Phong surface with the r187 direct-light thickness approximation. Colors are linear. */
@@ -44,6 +45,9 @@ export interface ClassicLightingOptions extends MaterialOptions {
   specularMap?: MaterialTexture;
   emissive?: RGB;
   emissiveMap?: MaterialTexture;
+  alphaMap?: MaterialTexture;
+  alphaCutoff?: number;
+  alphaHash?: boolean;
   normalMap?: MaterialTexture;
   normalSpace?: "object" | "tangent";
   normalScale?: readonly [number, number];
@@ -95,6 +99,16 @@ function buildLighting(
     ...state
   } = options;
   const g = new NodeMaterialBuilder();
+  if (classic && (classic.alphaCutoff || classic.alphaHash))
+    g.alphaDiscard = {
+      cutoff: classic.alphaCutoff,
+      hash: classic.alphaHash,
+      smooth: classic.alphaToCoverage,
+      opaque:
+        !classic.transparent &&
+        !classic.alphaToCoverage &&
+        (!classic.blendMode || classic.blendMode === "source-over"),
+    };
   const zero = g.constant(0),
     one = g.constant(1),
     two = g.constant(2),
@@ -342,6 +356,8 @@ function buildLighting(
   }
   let alpha = texel?.swizzle("w") ?? one;
   if (vertex) alpha = alpha.multiply(vertex.swizzle("w"));
+  if (classic?.alphaMap)
+    alpha = alpha.multiply(sample("alphaMap").swizzle("y"));
   g.output.color = g.vec4(result, alpha);
   return g.build({
     ...state,
@@ -374,6 +390,7 @@ function buildLighting(
         },
     textures: {
       ...(map && { map }),
+      ...(classic?.alphaMap && { alphaMap: classic.alphaMap }),
       ...(classic?.normalMap && { normalMap: classic.normalMap }),
       ...(classic?.bumpMap &&
         !classic.normalMap && { bumpMap: classic.bumpMap }),

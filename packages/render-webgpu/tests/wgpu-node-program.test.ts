@@ -2276,3 +2276,17 @@ it("emits vertex interpolation separately from lower-left fragment coordinates",
   expect(result.code).toContain("output.v_value0 = n0;");
   expect(result.code).toContain("node.params.z - input.position.y");
 });
+
+it("emits hard, smooth and hashed surface coverage using object coordinates", () => {
+  const graph: ShaderGraph = {
+    domain: "surface",
+    nodes: [{ kind: "constant", type: "vec4", value: [1, 1, 1, 0.5] }],
+    color: 0,
+  };
+  const emit = (alphaDiscard: ShaderGraph["alphaDiscard"]) =>
+    emitShaderGraphWgsl({ ...graph, alphaDiscard }).code;
+  expect(emit({ cutoff: 0.4 })).toContain("alpha < 0.4");
+  expect(emit({ cutoff: 0.4, smooth: true })).toContain("smoothstep(0.4");
+  expect(emit({ hash: true, opaque: true })).toContain("hashThreshold(");
+  expect(emit({ hash: true, opaque: true })).toContain("v_position");
+});

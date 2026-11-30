@@ -3,6 +3,7 @@ import {
   createSubsurfaceMaterial,
   createClassicLightingMaterial,
   type ClassicLightingOptions,
+  NodeMaterialBuilder,
   ShaderFunction,
   ShaderGraphBuilder,
   type MaterialTexture,
@@ -125,4 +126,44 @@ it("uses independently scaled tangent normals, object normals or a red-channel h
     ),
   ).toBe(false);
   expect(classic({ bumpMap: map }).getUniform("bumpScale")[0]).toBe(1);
+});
+
+it("validates graph alpha discard rules and snapshots authored classic cutoffs", () => {
+  const g = new NodeMaterialBuilder();
+  g.output.color = g.constant([1, 1, 1, 1]);
+  for (const invalid of [
+    { cutoff: -1 },
+    { cutoff: Infinity },
+    { hash: 2 },
+    { opaque: 2 },
+    { smooth: 2 },
+    {},
+  ]) {
+    g.alphaDiscard = invalid as NonNullable<typeof g.alphaDiscard>;
+    expect(() => g.graph()).toThrow(/alpha discard/);
+  }
+  const screen = new ShaderGraphBuilder("screen");
+  screen.output.color = screen.constant([1, 1, 1, 1]);
+  screen.alphaDiscard = { hash: true };
+  expect(() => screen.graph()).toThrow(/alpha discard/);
+  const source = { cutoff: 0.4, hash: true };
+  g.alphaDiscard = source;
+  const m = g.build();
+  source.cutoff = 0.9;
+  expect(m.graph.alphaDiscard).toEqual({ cutoff: 0.4, hash: true });
+  expect(Object.isFrozen(m.graph.alphaDiscard)).toBe(true);
+  const classic = createClassicLightingMaterial({
+    model: "lambert",
+    alphaHash: true,
+    alphaCutoff: 0.2,
+    alphaMap: {} as MaterialTexture,
+    alphaToCoverage: true,
+  });
+  expect(classic.graph.alphaDiscard).toMatchObject({
+    hash: true,
+    cutoff: 0.2,
+    smooth: true,
+    opaque: false,
+  });
+  expect(classic.reflection.textures[0].name).toBe("alphaMap");
 });

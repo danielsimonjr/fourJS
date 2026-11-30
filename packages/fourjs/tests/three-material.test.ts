@@ -323,8 +323,7 @@ it("imports diffuse-only Lambert and rejects unsupported authored shading fields
     "emissive",
   ]);
   for (const edit of [
-    { alphaTest: 0.2 },
-    { alphaHash: true },
+    { alphaTest: -0.2 },
     { reflectivity: 0.5 },
     { normalMapType: 2 },
   ])

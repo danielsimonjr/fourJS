@@ -1,12 +1,14 @@
 import * as THREE from "three";
 import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 import { BokehShader as OpticalShader } from "three/addons/shaders/BokehShader2.js";
+import { DepthLimitedBlurShader } from "three/addons/shaders/DepthLimitedBlurShader.js";
 import { BokehShader } from "three/addons/shaders/BokehShader.js";
 import {
   Texture,
   RenderTarget,
   Mesh,
   createBokehPass,
+  createDepthLimitedBlurPass,
   createOpticalBokehPass,
   createBokehDepthPass,
   type OpticalBokehOptions,
@@ -51,7 +53,7 @@ async function probe(gpu: boolean) {
           (x * 71 + y * 37) % 256,
           (x * 11 + y * 83) % 256,
           (x * 31 + y * 13) % 256,
-          123,
+          32 + ((x * 19 + y * 3) % 190),
         ],
         4 * (y * w + x),
       );
@@ -63,7 +65,8 @@ async function probe(gpu: boolean) {
     }),
     material = new UnlitMaterial({ map }),
     results = [],
-    optical = [];
+    optical = [],
+    depthBlur = [];
   try {
     for (const perspective of [false, true]) {
       const camera = perspective
@@ -266,6 +269,80 @@ async function probe(gpu: boolean) {
             alpha: depths[3],
           });
         }
+        const weights = [1.2, 0.7, 0.25, 0.9],
+          offsets = [
+            [1, 0],
+            [2, 1],
+            [4, -1],
+          ] as const;
+        const limited = new ShaderPass(
+          {
+            ...DepthLimitedBlurShader,
+            defines: {
+              KERNEL_RADIUS: 3,
+              DEPTH_PACKING: 0,
+              PERSPECTIVE_CAMERA: Number(perspective),
+            },
+          },
+          "unused",
+        );
+        try {
+          limited.uniforms.tDiffuse.value = srcColor;
+          limited.uniforms.tDepth.value = srcDepth;
+          limited.uniforms.size.value.set(w, h);
+          limited.uniforms.cameraNear.value = near;
+          limited.uniforms.cameraFar.value = far;
+          limited.uniforms.sampleWeights.value = weights;
+          limited.uniforms.sampleUvOffsets.value = [
+            new THREE.Vector2(),
+            ...offsets.map(([x, y]) => new THREE.Vector2(x, y)),
+          ];
+          for (const cutoff of [0.2, 10]) {
+            limited.uniforms.depthCutoff.value = cutoff;
+            renderer.renderEffect(
+              createDepthLimitedBlurPass({
+                source,
+                camera,
+                target,
+                depthCutoff: cutoff,
+                weights,
+                offsets,
+              }),
+            );
+            limited.render(reference, rt, rs, 0, false);
+            const pixels = new Uint8Array(await renderer.readPixels(target)),
+              expected = new Uint8Array(pixels.length);
+            reference.readRenderTargetPixels(rt, 0, 0, w, h, expected);
+            let error = 0;
+            for (let i = 0; i < pixels.length; i++)
+              error = Math.max(error, Math.abs(pixels[i] - expected[i]));
+            depthBlur.push(error);
+          }
+          const blank = new Scene(),
+            v = createFullscreenViewport(camera);
+          renderer.render(blank, [v], undefined, source);
+          renderer.render(
+            blank,
+            [{ ...v, clearColor: [0.2, 0.4, 0.6, 0.8] }],
+            undefined,
+            target,
+          );
+          const before = new Uint8Array(await renderer.readPixels(target));
+          renderer.renderEffect(
+            createDepthLimitedBlurPass({
+              source,
+              camera,
+              target,
+              depthCutoff: 1,
+              weights,
+              offsets,
+            }),
+          );
+          const after = new Uint8Array(await renderer.readPixels(target));
+          depthBlur.push(after.every((v, i) => v === before[i]) ? 0 : 255);
+        } finally {
+          limited.dispose();
+        }
       } finally {
         pass.dispose();
         srcColor.dispose();
@@ -273,7 +350,7 @@ async function probe(gpu: boolean) {
         for (const g of geometries) g.dispose();
       }
     }
-    return { results, optical };
+    return { results, optical, depthBlur };
   } finally {
     map.dispose();
     material.dispose();

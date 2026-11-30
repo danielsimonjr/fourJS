@@ -6,7 +6,12 @@ import {
   type RenderTarget,
   type AttachmentShader,
 } from "@fourjs/render";
-import type { GpuDevice, GpuRenderPipeline } from "./webgpu-device.js";
+import type {
+  GpuDevice,
+  GpuBindGroup,
+  GpuBindGroupLayout,
+  GpuRenderPipeline,
+} from "./webgpu-device.js";
 import type { WebgpuRenderer } from "./webgpu-renderer.js";
 import { webgpuTargetResources } from "./target-resources.js";
 const vertex = `
@@ -18,6 +23,7 @@ struct VertexOutput {@builtin(position) position: vec4f, @location(0) uv: vec2f}
 /** Draws one fragment per pixel to up to four independent native color attachments. */
 export class WebgpuColorAttachmentPass {
   private device?: GpuDevice;
+  private layout?: GpuBindGroupLayout;
   private readonly pipelines = new Map<string, GpuRenderPipeline>();
   constructor(private readonly shader: AttachmentShader) {}
   /** Writes each WGSL fragment output to the correspondingly numbered target in one render pass. */
@@ -25,6 +31,7 @@ export class WebgpuColorAttachmentPass {
     renderer: WebgpuRenderer,
     targets: readonly RenderTarget[],
     geometry?: BufferGeometry,
+    bindings?: { layout: GpuBindGroupLayout; group: GpuBindGroup },
   ): void {
     validateColorAttachments(targets);
     if (Boolean(geometry) !== Boolean(this.shader.meshVertex))
@@ -32,9 +39,10 @@ export class WebgpuColorAttachmentPass {
     const [device, cache, , geometries] = renderer[webgpuTargetResources]();
     if (!device || !cache || renderer.deviceLost)
       throw new Error("A live renderer is required.");
-    if (this.device !== device) {
+    if (this.device !== device || this.layout !== bindings?.layout) {
       this.dispose();
       this.device = device;
+      this.layout = bindings?.layout;
     }
     const records = targets.map((t) => {
       const r = cache.acquire(t);
@@ -55,7 +63,9 @@ export class WebgpuColorAttachmentPass {
     if (!pipeline) {
       pipeline = device.createRenderPipeline({
         ...(samples > 1 && { multisample: { count: samples } }),
-        layout: device.createPipelineLayout({ bindGroupLayouts: [] }),
+        layout: device.createPipelineLayout({
+          bindGroupLayouts: bindings ? [bindings.layout] : [],
+        }),
         vertex: {
           module: device.createShaderModule({
             code: this.shader.meshVertex?.wgsl ?? vertex,
@@ -94,6 +104,7 @@ export class WebgpuColorAttachmentPass {
       ),
     });
     pass.setPipeline(pipeline);
+    if (bindings) pass.setBindGroup(0, bindings.group);
     if (mesh) {
       let slot = 0;
       for (const buffer of streams)
@@ -107,5 +118,6 @@ export class WebgpuColorAttachmentPass {
   dispose(): void {
     this.pipelines.clear();
     this.device = undefined;
+    this.layout = undefined;
   }
 }

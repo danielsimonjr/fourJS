@@ -8,6 +8,12 @@ Implements the MVP tier of §61–66 in [`docs/SPECIFICATION.md`](../../docs/SPE
 
 Attach a silhouette with `new MeshOutline(mesh, new HullOutlineMaterial({ thickness: 0.025, color: [0, 0, 0] }))`. The source mesh supplies position, normal, deformation and group ranges. Register the native node-material pipeline before drawing. Back faces expand along projected normals in each viewport, and the depth buffer preserves the fill and nearer occluders. An array of outline materials selects an ink by geometry group. The source owns the outline child. Remove it to detach the effect and dispose caller-owned inks when finished.
 
+### Scalar volume projection
+
+Use `WebglScalarVolumePass` or `WebgpuScalarVolumePass` from the corresponding backend. Call `pass.render(renderer, target, { data, colorMap, mode: "mip" }, camera)` to project the maximum red-channel scalar from a linear 3D texture. Set `mode: "isosurface"` and `threshold` to light the first threshold crossing. Both modes map `colorLimits` (default `[0, 1]`) through the center row of the 2D color map.
+
+`matrixWorld` maps voxel coordinates to world space. The first voxel center is at the origin. The pass replaces the target image, writes transparent pixels for empty rays, and takes up to 887 voxel-length steps per ray. Dispose the pass separately from the caller-owned textures and target.
+
 ### Planar mesh shadows
 
 Create a `PlanarShadow(caster)`, add it to the scene and call `shadow.update(plane, light)` after moving the caster, light, receiver or shadow parent. Use a world-space plane expressed as `normal.dot(point) + constant = 0`. A light with `w = 1` supplies a position, and `w = 0` supplies the direction toward a directional light. A parallel direction or point light on the plane returns `false` and leaves the last valid transform intact. Hide the shadow for that frame. A zero-cleared stencil attachment limits overlapping projected triangles to a single blend. The default shadow is black with 60% opacity. The caller owns the caster, and `shadow.dispose()` releases the shadow's material.
@@ -241,6 +247,8 @@ Use `new StereoCamera({ aspect: 1 })` for full-frame eye targets. Update the rig
 `createRgbHalftonePasses({ source, scratch: [a, b], target })` simulates separate red, green and blue print screens. Give it two linear RGBA targets matching the source size and execute the returned passes in order with the native node-material pipeline registered. Linear `rgba16float` scratch targets preserve the separation values before blending. The default dots use four-pixel spacing and 15°, 30° and 45° rotations. Each pixel evaluates four neighboring cells and samples nine source colors per cell. Use `shape` to select dot, ellipse, line, square or diamond. `scatter` jitters the cell positions. `blendMode` selects linear, multiply, add, lighter or darker, and `blending` controls the mix. Greyscale averages the screened RGB result. Enabled screening writes opaque alpha. Set `disabled` for a direct RGBA copy.
 
 `createImageEdgeEffect(filter, source.width, source.height)` produces an opaque grayscale edge map for `renderer.renderEffect`. Choose `"sobel"` for the gradient of the red channel, or `"frei-chen"` for edges relative to the total energy of the local RGB neighborhood. Both sample adjacent source texels on WebGL and WebGPU.
+
+`createDepthLimitedBlurPass({source, camera, target, depthCutoff, weights, offsets})` filters all four color channels using arbitrary pixel offsets and weights. Each side stops independently upon crossing the view-space depth cutoff. Pixels at the far plane preserve the target contents.
 
 `createMipDepthOfFieldEffect(color, focus, maxBlur, useDepthAttachment)` biases the mip level of a borrowed 2D color texture by twice the blur factor times the distance between sampled depth and focus. Use a mipmap minification filter. The pass reads the source color’s red channel by default, or the source depth attachment when selected, and writes opaque RGB.
 

@@ -102,6 +102,10 @@ export {
   type BokehOptions,
   type DepthOfFieldOptions,
 } from "./depth-of-field.js";
+export {
+  createDepthLimitedBlurPass,
+  type DepthLimitedBlurOptions,
+} from "./depth-limited-blur.js";
 export { createMipDepthOfFieldEffect } from "./mip-depth-of-field.js";
 export {
   createOpticalBokehPass,
@@ -657,6 +661,7 @@ export {
   getSceneTextureBackground,
   setSceneTextureBackground,
 } from "./texture-background.js";
+export { scalarVolumeParameters, type ScalarVolume } from "./scalar-volume.js";
 
 export {
   createCopyEffect,
