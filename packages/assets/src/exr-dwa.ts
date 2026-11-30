@@ -1,4 +1,4 @@
-import { inflateBlock, unfilter, decodeRle, reject } from "./exr-block.js";
+import { inflateBlock, unfilter, decodeRle, rejectExr } from "./exr-block.js";
 import { decodeDwaGroup, type DwaChannel } from "./exr-dwa-dct.js";
 import { decodeExrHuffman } from "./exr-huffman.js";
 import { planeRow, type ExrPlane } from "./exr-layout.js";
@@ -21,7 +21,7 @@ function readRules(
     const start = at;
     while (at < end && bytes[at]) at++;
     if (at === start || at - start > 128 || at + 3 > end)
-      reject("Invalid OpenEXR DWA rule.");
+      rejectExr("Invalid OpenEXR DWA rule.");
     const suffix = String.fromCharCode(...bytes.subarray(start, at)),
       flags = bytes[++at],
       type = bytes[++at];
@@ -35,7 +35,7 @@ function readRules(
       (scheme === 1 && type === 0) ||
       (csc !== -1 && scheme !== 1)
     )
-      reject("Unsupported OpenEXR DWA channel rule.");
+      rejectExr("Unsupported OpenEXR DWA channel rule.");
     for (let i = 0; i < channels.length; i++) {
       if (
         channels[i].type === type &&
@@ -72,13 +72,13 @@ export async function decodeExrDwa(
   rawSize: number,
   budget: number,
 ) {
-  if (bytes.length < 88) reject("Truncated OpenEXR DWA header.");
+  if (bytes.length < 88) rejectExr("Truncated OpenEXR DWA header.");
   const header = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const fields = Array.from({ length: 11 }, (_, i) =>
     Number(header.getBigUint64(i * 8, true)),
   );
   if (!fields.every(Number.isSafeInteger))
-    reject("Invalid OpenEXR DWA counter.");
+    rejectExr("Invalid OpenEXR DWA counter.");
   const [
     version,
     uncRaw,
@@ -93,14 +93,14 @@ export async function decodeExrDwa(
     acMode,
   ] = fields;
   if (version > 2 || acMode > 1 || (version === 2 && bytes.length < 90))
-    reject("Unsupported OpenEXR DWA header.");
+    rejectExr("Unsupported OpenEXR DWA header.");
   let at = 88;
   if (version === 2) at += header.getUint16(88, true);
   if (
     (version === 2 && at < 90) ||
     at + uncSize + acSize + dcSize + rleSize !== bytes.length
   )
-    reject("Invalid OpenEXR DWA stream extents.");
+    rejectExr("Invalid OpenEXR DWA stream extents.");
   const rules =
     version === 2
       ? readRules(bytes, at, channels)
@@ -140,7 +140,7 @@ export async function decodeExrDwa(
     Boolean(rleRaw) !== Boolean(rleSize) ||
     Boolean(rleRaw) !== Boolean(rleEncoded)
   )
-    reject("Invalid OpenEXR DWA stream counts.");
+    rejectExr("Invalid OpenEXR DWA stream counts.");
   // Include the output, compressed stream copies, inflated byte planes, AC/DC
   // storage, Huffman prefix tree and constant-sized inverse-transform scratch.
   if (
@@ -155,7 +155,7 @@ export async function decodeExrDwa(
       (acSize && acMode === 0 ? 1024 * 1024 : 0) >
     budget
   )
-    reject("OpenEXR DWA decoded byte limit exceeded.");
+    rejectExr("OpenEXR DWA decoded byte limit exceeded.");
   function take(length: number) {
     const start = at;
     at += length;
@@ -223,6 +223,6 @@ export async function decodeExrDwa(
     }
     if (rules[i].scheme === 2) r += samples * plane.size;
   }
-  if (cursor.ac !== acCount) reject("Trailing OpenEXR DWA AC coefficients.");
+  if (cursor.ac !== acCount) rejectExr("Trailing OpenEXR DWA AC coefficients.");
   return raw;
 }

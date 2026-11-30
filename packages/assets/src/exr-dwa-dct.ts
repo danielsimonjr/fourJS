@@ -1,5 +1,5 @@
 import { decodeFloat16, encodeFloat16 } from "@fourjs/core";
-import { reject } from "./exr-block.js";
+import { rejectExr } from "./exr-block.js";
 import { planeRow, type ExrPlane } from "./exr-layout.js";
 
 /** One DWA channel's file layout and transfer-function flag. */
@@ -71,12 +71,12 @@ function decodeBlock(
   coeff[0] = decodeFloat16(dc);
   let count = 1;
   while (count < 64) {
-    if (cursor.ac >= ac.length) reject("Truncated OpenEXR DWA AC block.");
+    if (cursor.ac >= ac.length) rejectExr("Truncated OpenEXR DWA AC block.");
     const word = ac[cursor.ac++];
     if (word === 0xff00) break;
     if (word >> 8 === 255) {
       count += word & 255;
-      if (count > 64) reject("Invalid OpenEXR DWA AC run.");
+      if (count > 64) rejectExr("Invalid OpenEXR DWA AC run.");
     } else coeff[zigzag[count++]] = decodeFloat16(word);
   }
   if (count === 1) {

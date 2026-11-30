@@ -1,7 +1,7 @@
 import { FourError } from "@fourjs/core";
 
 /** Rejects a malformed or unsupported EXR block with the loader error code. */
-export function reject(message: string): never {
+export function rejectExr(message: string): never {
   throw new FourError("UNTRUSTED_INPUT_REJECTED", message, {
     context: { loader: "exr" },
   });
@@ -12,7 +12,7 @@ export async function inflateBlock(
   expected: number,
 ): Promise<Uint8Array> {
   if (typeof DecompressionStream === "undefined")
-    reject("Compressed OpenEXR requires DecompressionStream.");
+    rejectExr("Compressed OpenEXR requires DecompressionStream.");
   const reader = new Response(Uint8Array.from(packed).buffer)
     .body!.pipeThrough(new DecompressionStream("deflate"))
     .getReader();
@@ -23,17 +23,17 @@ export async function inflateBlock(
       const chunk = await reader.read();
       if (chunk.done) break;
       if (chunk.value.length > expected - at)
-        reject("Oversized OpenEXR inflated block.");
+        rejectExr("Oversized OpenEXR inflated block.");
       decoded.set(chunk.value, at);
       at += chunk.value.length;
     }
   } catch (error) {
     await reader.cancel(error).catch(() => {});
-    reject("Invalid compressed OpenEXR block.");
+    rejectExr("Invalid compressed OpenEXR block.");
   } finally {
     reader.releaseLock();
   }
-  if (at !== expected) reject("Truncated OpenEXR inflated block.");
+  if (at !== expected) rejectExr("Truncated OpenEXR inflated block.");
   return decoded;
 }
 /** Reverses OpenEXR’s byte predictor and even/odd shuffle. */
@@ -58,13 +58,13 @@ export function decodeRle(packed: Uint8Array, expected: number) {
     const literal = header >= 128;
     const count = literal ? 256 - header : header + 1;
     if (count > expected - dst || (literal ? count : 1) > packed.length - src)
-      reject("Invalid OpenEXR RLE packet length.");
+      rejectExr("Invalid OpenEXR RLE packet length.");
     if (literal) {
       filtered.set(packed.subarray(src, src + count), dst);
       src += count;
     } else filtered.fill(packed[src++], dst, dst + count);
     dst += count;
   }
-  if (dst !== expected) reject("Truncated OpenEXR RLE scanline.");
+  if (dst !== expected) rejectExr("Truncated OpenEXR RLE scanline.");
   return filtered;
 }
