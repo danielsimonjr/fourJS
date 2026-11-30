@@ -24,7 +24,10 @@ import {
 } from "@fourjs/scene";
 import { materialTextureWriter } from "../src/glb-material-textures.js";
 import { expect, it } from "vitest";
-import { exportMeshSceneGlb } from "../src/export-mesh-scene.js";
+import {
+  exportMeshSceneGlb,
+  exportMeshSceneGltf,
+} from "../src/export-mesh-scene.js";
 
 it("exports per-node morph weights and excludes skinned bind poses", () => {
   const root = new Group();
@@ -449,4 +452,20 @@ it("round-trips front and double-sided lit and unlit glTF materials on mirrored 
     /back-face-only/,
   );
   asset.dispose();
+});
+
+it("writes a standalone JSON scene with every binary byte accessible through its buffer URI", async () => {
+  const root = new Group();
+  root.name = "船";
+  expect(JSON.parse(exportMeshSceneGltf(root)).buffers).toBeUndefined();
+  const positions = new Float32Array([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  root.add(new Mesh(new BufferGeometry({ positions }), new StandardMaterial()));
+  const document = JSON.parse(exportMeshSceneGltf(root, { materials: true }));
+  expect(document.nodes[0].name).toBe("船");
+  expect(document.materials).toHaveLength(1);
+  const buffer = await (await fetch(document.buffers[0].uri)).arrayBuffer();
+  expect(buffer.byteLength).toBe(document.buffers[0].byteLength);
+  const index = document.meshes[0].primitives[0].attributes.POSITION;
+  const view = document.bufferViews[document.accessors[index].bufferView];
+  expect(new Float32Array(buffer, view.byteOffset, 9)).toEqual(positions);
 });

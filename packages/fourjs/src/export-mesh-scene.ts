@@ -1,3 +1,4 @@
+import { encodeBase64 } from "@fourjs/diagnostics";
 import {
   exportMeshHierarchyGlb,
   geometryPrimitiveRange,
@@ -302,4 +303,23 @@ export function exportMeshSceneGlb(
     });
   }
   return exportMeshHierarchyGlb(nodes, [0], animations);
+}
+
+/** Writes a self-contained glTF 2.0 JSON file with binary data embedded in a base64 buffer URI. */
+export function exportMeshSceneGltf(
+  root: Node,
+  options: MeshSceneGlbOptions = {},
+): string {
+  const glb = exportMeshSceneGlb(root, options);
+  const jsonLength = new DataView(glb).getUint32(12, true);
+  const json = new TextDecoder()
+    .decode(new Uint8Array(glb, 20, jsonLength))
+    .trimEnd();
+  const binaryHeader = 20 + jsonLength;
+  if (binaryHeader === glb.byteLength) return json;
+  const document = JSON.parse(json);
+  document.buffers[0].uri =
+    "data:application/octet-stream;base64," +
+    encodeBase64(glb.slice(binaryHeader + 8));
+  return JSON.stringify(document);
 }
