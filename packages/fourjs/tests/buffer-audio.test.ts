@@ -192,3 +192,28 @@ it("notifies once after the active voice ends and allows immediate replay", () =
   player.stop();
   expect(played).toHaveBeenCalledOnce();
 });
+
+it("retains the remaining buffer seconds across pitch, loop changes and pause", () => {
+  const { player, ctx, voices } = fixture();
+  for (const duration of [-1, NaN, Infinity])
+    expect(() => player.play(0, 0, duration)).toThrow(/duration/);
+  player.play(1, 2, 6);
+  expect(voices[0].start).toHaveBeenCalledWith(2, 1, 6);
+  ctx.currentTime = 3;
+  player.playbackRate = 2;
+  ctx.currentTime = 4;
+  player.setLoop(true, 2, 5);
+  expect(voices[1].start).toHaveBeenCalledWith(0, 4, 3);
+  ctx.currentTime = 5;
+  player.pause();
+  player.play();
+  expect(voices[2].start).toHaveBeenCalledWith(0, 3, 1);
+  ctx.currentTime = 8;
+  expect(player.position).toBe(4);
+  voices[2].ended!();
+  player.play(0, 0, 0);
+  expect(voices[3].start).toHaveBeenCalledWith(0, 0, 0);
+  player.stop();
+  player.play();
+  expect(voices[4].start).toHaveBeenCalledWith(0, 0);
+});

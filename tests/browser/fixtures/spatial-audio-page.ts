@@ -1,3 +1,4 @@
+import { Audio as ReferenceAudio, type AudioListener } from "three";
 import { AssetManager } from "@fourjs/assets";
 import { Group } from "@fourjs/scene";
 import {
@@ -196,3 +197,52 @@ declare global {
   }
 }
 window.decodeAudioProbe = decodeAudioProbe;
+
+async function boundedAudioReference() {
+  const hz = 8192;
+  async function render(reference: boolean, loop: boolean) {
+    const ctx = new OfflineAudioContext(1, 1536, hz);
+    const buffer = ctx.createBuffer(1, 1024, hz);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = (i + 1) / 1024;
+    const offset = 192 / hz,
+      delay = 128 / hz,
+      duration = 384 / hz;
+    if (reference) {
+      const player = new ReferenceAudio({
+        context: ctx,
+        getInput: () => ctx.destination,
+      } as unknown as AudioListener);
+      player.setBuffer(buffer);
+      player.offset = offset;
+      player.duration = duration;
+      player.setLoop(loop);
+      player.setLoopStart(128 / hz);
+      player.setLoopEnd(384 / hz);
+      player.play(delay);
+    } else {
+      const player = new AudioBufferPlayer(ctx, buffer, ctx.destination);
+      player.setLoop(loop, 128 / hz, 384 / hz);
+      player.play(offset, delay, duration);
+    }
+    return (await ctx.startRendering()).getChannelData(0);
+  }
+  return Promise.all(
+    [false, true].map(async (loop) => {
+      const [a, b] = await Promise.all([
+        render(false, loop),
+        render(true, loop),
+      ]);
+      let error = 0;
+      for (let i = 0; i < a.length; i++)
+        error = Math.max(error, Math.abs(a[i] - b[i]));
+      return [error, a[127], a[128], a[511], a[512]];
+    }),
+  );
+}
+declare global {
+  interface Window {
+    boundedAudioReference: typeof boundedAudioReference;
+  }
+}
+window.boundedAudioReference = boundedAudioReference;
