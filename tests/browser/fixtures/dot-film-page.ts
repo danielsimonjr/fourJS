@@ -1,6 +1,9 @@
+import { SobelOperatorShader } from "three/addons/shaders/SobelOperatorShader.js";
+import { FreiChenShader } from "three/addons/shaders/FreiChenShader.js";
 import { DigitalGlitch } from "three/addons/shaders/DigitalGlitch.js";
 import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 import {
+  createImageEdgeEffect,
   DotScreenPass,
   FilmPass,
   GlitchPass,
@@ -196,6 +199,72 @@ async function probe(gpu: boolean) {
       heightMap.dispose();
       shader.dispose();
       glitch.dispose();
+    }
+    for (const [name, definition, sizeUniform] of [
+      ["sobel", SobelOperatorShader, "resolution"],
+      ["frei-chen", FreiChenShader, "aspect"],
+    ] as const) {
+      // r187 FreiChenShader uses a reserved GLSL ES 3 identifier and a uniform in a global initializer.
+      // Move the same texel calculation into main and keep the nine reference convolutions intact.
+      const compatible =
+        name === "frei-chen"
+          ? {
+              ...definition,
+              fragmentShader: definition.fragmentShader
+                .replace(/\bsample\b/g, "sampleColor")
+                .replace(
+                  /(vec2 texel = [^;]+;)([\s\S]*?void main\(void\)\s*\{)/,
+                  "$2\n$1",
+                ),
+            }
+          : definition;
+      const referencePass = new ShaderPass(compatible);
+      try {
+        for (const [w, h] of [
+          [8, 4],
+          [14, 10],
+        ]) {
+          input(w, h);
+          const patch = [0.1, 0.85, 0.2, 0.35] as const;
+          const px = Math.floor(w / 4),
+            py = Math.floor(h / 4);
+          native.render(
+            scene,
+            [
+              {
+                ...view,
+                x: px / w,
+                y: py / h,
+                width: (w - 2 * px) / w,
+                height: (h - 2 * py) / h,
+                clearColor: [...patch],
+              },
+            ],
+            undefined,
+            source,
+          );
+          reference.setRenderTarget(rs);
+          reference.setScissorTest(true);
+          reference.setScissor(px, py, w - 2 * px, h - 2 * py);
+          reference.setClearColor(
+            new THREE.Color(patch[0], patch[1], patch[2]),
+            patch[3],
+          );
+          reference.clear();
+          reference.setScissorTest(false);
+          referencePass.uniforms[sizeUniform].value.set(w, h);
+          referencePass.render(reference, rt, rs, 0, false);
+          native.renderEffect({
+            kind: "effect",
+            source: source.colorTexture,
+            target,
+            effect: createImageEdgeEffect(name, w, h),
+          });
+          await compare(name);
+        }
+      } finally {
+        referencePass.dispose();
+      }
     }
     return samples;
   } finally {
