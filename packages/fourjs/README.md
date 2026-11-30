@@ -632,3 +632,12 @@ Each build returns independent geometry. Dispose the mesh and geometry when fini
 The Three scene writer emits light probes, ambient, hemisphere, point, spot, directional and rectangular area lighting. Native directional and spot emitters acquire a child target along local −Z. Imported Three targets retain their shared node identity. A native hemisphere light uses a grouping node and a positioned child emitter to preserve its world up direction and its descendants' transforms.
 
 `writeThreeObject` exports LOD level thresholds and hysteresis with stable child references. The document captures the last view’s selected level. Pass `{ lodView: camera }` to preserve a particular camera’s selection. Frozen LODs also retain an authored initial level before their first update.
+
+### Tile crease normals
+
+Before displaying a loaded tile, await `new TileCreasedNormalsPlugin().processTileModel(root)`
+or reuse a plugin across tile loads. It computes triangle normals in a browser worker,
+using r187's position quantization and strict crease threshold. Indexed meshes expand
+to draw order. Meshes sharing a source within a tile share one replacement. The tile
+owner disposes the replacement geometries on unload and retains ownership of the
+original assets. Call `plugin.dispose()` to stop the worker and reject unfinished jobs.
