@@ -24,7 +24,7 @@ type Channel = {
   weight: number;
   users: number;
   claim: PropertyClaim;
-  transform: boolean;
+  authority: Node | undefined;
 };
 type Entry = { channel: Channel; track: AnimationTrackLike; sample: unknown };
 type BlendMode = "normal" | "additive";
@@ -39,9 +39,13 @@ function mix(channel: Channel, value: unknown, fraction: number): unknown {
 export class AnimationActionMixer {
   #time = 0;
   timeScale = 1;
-  readonly #cache = new Map<AnimationClip, Map<BlendMode, AnimationAction>>();
+  readonly #cache = new Map<
+    object,
+    Map<AnimationClip, Map<BlendMode, AnimationAction>>
+  >();
   readonly #active = new Map<AnimationAction, Entry[]>();
-  readonly #channels = new Map<string, Channel>();
+  readonly #channels = new Set<Channel>();
+  readonly #paths = new WeakMap<object, Map<string, Channel>>();
   readonly #events: AnimationActionEvent[] = [];
   readonly #host: {
     now(): number;
@@ -80,15 +84,21 @@ export class AnimationActionMixer {
     return false;
   }
   /** Retrieves the cached action for a clip and blend mode, creating it on first use. */
-  action(clip: AnimationClip, mode: BlendMode = "normal"): AnimationAction {
-    let modes = this.#cache.get(clip);
+  action(
+    clip: AnimationClip,
+    mode: BlendMode = "normal",
+    root: object = this.target,
+  ): AnimationAction {
+    let clips = this.#cache.get(root);
+    if (!clips) this.#cache.set(root, (clips = new Map()));
+    let modes = clips.get(clip);
     if (!modes) {
       modes = new Map();
-      this.#cache.set(clip, modes);
+      clips.set(clip, modes);
     }
     let action = modes.get(mode);
     if (!action) {
-      action = new AnimationAction(clip, mode, this.#host);
+      action = new AnimationAction(clip, mode, this, root, this.#host);
       modes.set(mode, action);
     }
     return action;
@@ -97,15 +107,45 @@ export class AnimationActionMixer {
   existingAction(
     clip: AnimationClip,
     mode: BlendMode = "normal",
+    root: object = this.target,
   ): AnimationAction | undefined {
-    return this.#cache.get(clip)?.get(mode);
+    return this.#cache.get(root)?.get(clip)?.get(mode);
   }
   /** Stops and evicts all action handles for a clip. */
   uncache(clip: AnimationClip): this {
-    const modes = this.#cache.get(clip);
-    if (modes) {
+    for (const [root, clips] of this.#cache) {
+      const modes = clips.get(clip);
+      if (!modes) continue;
       for (const action of modes.values()) action.stop();
-      this.#cache.delete(clip);
+      clips.delete(clip);
+      if (!clips.size) this.#cache.delete(root);
+    }
+    return this;
+  }
+  /** Releases all actions bound to this root, restoring its original pose. */
+  uncacheRoot(root: object = this.target): this {
+    const clips = this.#cache.get(root);
+    if (clips) {
+      for (const modes of clips.values())
+        for (const action of modes.values()) action.stop();
+      this.#cache.delete(root);
+    }
+    return this;
+  }
+  /** Releases a single cached clip, blend mode and root combination. */
+  uncacheAction(
+    clip: AnimationClip,
+    mode: BlendMode = "normal",
+    root: object = this.target,
+  ): this {
+    const clips = this.#cache.get(root);
+    const modes = clips?.get(clip);
+    const action = modes?.get(mode);
+    if (action && modes && clips) {
+      action.stop();
+      modes.delete(mode);
+      if (!modes.size) clips.delete(clip);
+      if (!clips.size) this.#cache.delete(root);
     }
     return this;
   }
@@ -179,17 +219,25 @@ export class AnimationActionMixer {
     if (this.#active.has(action)) return;
     // Bind every path before acquiring claims, so an invalid clip leaves other writers intact.
     const entries: Entry[] = [];
+    const root = action.root;
+    const authority =
+      root === this.target
+        ? this.authority
+        : root instanceof Node
+          ? root
+          : undefined;
+    const paths = this.#paths.get(root) ?? new Map<string, Channel>();
     const unique = new Map(
       action.clip.tracks.map((track) => [track.path, track]),
     );
     for (const [path, track] of unique) {
-      let channel = this.#channels.get(path);
+      let channel = paths.get(path);
       if (channel && channel.adapter.kind !== track.adapter.kind)
         throw new TypeError(
           "Animation actions cannot blend different value kinds at " + path,
         );
       if (!channel) {
-        const binding = bindClipTrack(this.target, action.clip, track),
+        const binding = bindClipTrack(root, action.clip, track),
           adapter = track.adapter;
         const baseline = adapter.clone(binding.get());
         channel = {
@@ -200,8 +248,10 @@ export class AnimationActionMixer {
           weight: 0,
           users: 0,
           claim: { held: false, writerKind: "animation actions" },
-          transform:
-            !!this.authority && isTransformOwner(this.authority, binding.owner),
+          authority:
+            authority && isTransformOwner(authority, binding.owner)
+              ? authority
+              : undefined,
         };
       }
       entries.push({
@@ -210,9 +260,11 @@ export class AnimationActionMixer {
         sample: track.adapter.clone(track.values[0]),
       });
     }
+    this.#paths.set(root, paths);
     for (const { channel, track } of entries) {
       if (!channel.users) {
-        this.#channels.set(track.path, channel);
+        this.#channels.add(channel);
+        paths.set(track.path, channel);
         claimProperty(
           channel.binding.owner,
           channel.binding.key,
@@ -242,7 +294,8 @@ export class AnimationActionMixer {
               channel.binding.key,
               channel.claim,
             );
-            this.#channels.delete(track.path);
+            this.#channels.delete(channel);
+            this.#paths.get(action.root)?.delete(track.path);
           }
         }
       }
@@ -253,11 +306,10 @@ export class AnimationActionMixer {
   #write(channel: Channel, value: unknown): void {
     if (!channel.claim.held) return;
     if (
-      channel.transform &&
-      this.authority &&
-      this.authority.transformAuthority !== "animation"
+      channel.authority &&
+      channel.authority.transformAuthority !== "animation"
     ) {
-      warnAuthorityConflict(this.authority, "animation");
+      warnAuthorityConflict(channel.authority, "animation");
       return;
     }
     channel.binding.set(value);

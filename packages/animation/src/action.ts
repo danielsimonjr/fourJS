@@ -1,3 +1,4 @@
+import type { AnimationActionMixer } from "./action-mixer.js";
 import type { AnimationClip } from "./clip.js";
 
 /** Repeats a clip, alternates its direction, or finishes after a single traversal. */
@@ -59,6 +60,8 @@ export class AnimationAction {
   constructor(
     readonly clip: AnimationClip,
     readonly blendMode: "normal" | "additive",
+    readonly mixer: AnimationActionMixer,
+    readonly root: object,
     private readonly host: {
       now(): number;
       activate(action: AnimationAction): void;
@@ -81,6 +84,16 @@ export class AnimationAction {
   /** Indicates whether this action is registered with its mixer. */
   get scheduled(): boolean {
     return this.host.active(this);
+  }
+  /** True while active and advancing without a pending scheduled start. */
+  get running(): boolean {
+    return (
+      this.enabled &&
+      !this.paused &&
+      this.timeScale !== 0 &&
+      this.#start === undefined &&
+      this.scheduled
+    );
   }
   /** Starts or resumes contributing to its mixer's pose. */
   play(): this {
@@ -224,12 +237,12 @@ export class AnimationAction {
     }
     if (this.#start !== undefined) {
       const since = now - this.#start;
-      if ((delta >= 0 && since < 0) || (delta < 0 && since > 0)) {
-        this.#effectiveWeight = 0;
-        return;
+      if (delta === 0 || since * Math.sign(delta) < 0) {
+        delta = 0;
+      } else {
+        delta = since;
+        this.#start = undefined;
       }
-      delta = since;
-      this.#start = undefined;
     }
     const warp = this.#warp;
     this.#effectiveSpeed = this.paused
