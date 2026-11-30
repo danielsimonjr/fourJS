@@ -339,16 +339,10 @@ describe("R-18 — a scene whose light does not cast is byte-identical (§69)", 
         handles.push(JSON.stringify({ kind: "getUniformLocation", serial }));
       }
     }
-    // Six names each in the two shaded pipelines — resolved once, at
-    // initialization, which is the whole cost of R-18 to a scene that casts
-    // nothing. Thirteen until 2026-09-11: the caster pipeline's
-    // `shadowViewProjection` no longer resolves at initialize, because the
-    // caster compiles behind `registerShadowPipeline()` on the first frame
-    // that actually casts. Sixteen names each since W6.3 (2026-11-04): the
-    // atlas path adds ten (`shadowExtended` … `shadowSpotMatrix`) to each of
-    // the two pipelines, resolved at initialization and uploaded never by a
-    // frame that uses one cascade and no punctual shadow.
-    expect(handles).toHaveLength(32);
+    // Each shaded pipeline resolves six single-map uniforms and eleven atlas
+    // uniforms, including the optional cascade fade. A shadowless frame
+    // must never upload to any of these handles.
+    expect(handles).toHaveLength(34);
 
     test.recorder.reset();
     test.renderer.render(test.scene, test.views);

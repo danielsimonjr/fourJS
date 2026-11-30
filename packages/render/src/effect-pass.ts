@@ -96,12 +96,15 @@ import type { RenderTarget, RenderTargetTexture } from "./render-target.js";
 import { isRenderTargetTexture } from "./render-target.js";
 
 /** Output operators in the order used by the backend shader uniforms. */
-export const TONE_MAPPING_OPERATORS = Object.freeze([
+export const TONE_MAPPING_OPERATORS = /* @__PURE__ */ Object.freeze([
   "none",
   "reinhard",
   "aces",
   "cineon",
   "neutral",
+  "linear",
+  "aces-filmic",
+  "agx",
 ] as const);
 
 /**
@@ -217,7 +220,8 @@ export interface ColorGradeEffect {
  *
  * Exposure multiplies linear RGB before the selected operator. Cineon applies a filmic toe and shoulder. Khronos PBR Neutral compresses and desaturates bright highlights.
  * Reinhard maps nonnegative x to x/(1+x). ACES uses the Narkowicz fitted
- * filmic curve. The default leaves the source's linear intensity unchanged.
+ * filmic curve under "aces". "aces-filmic" and "agx" use the r187 color-space transforms.
+ * "linear" clamps the exposed RGB channels. The default leaves the source's linear intensity unchanged.
  * Alpha passes through unchanged. An 8-bit source saturates before the
  * output pass; use a floating-point scene target for overbright highlights.
  *
