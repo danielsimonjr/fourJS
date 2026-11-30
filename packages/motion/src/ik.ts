@@ -380,6 +380,12 @@ export interface IKSolveOptions {
   limits?: ReadonlyArray<JointLimit | undefined | null>;
 }
 
+/** Per-iteration angular step bounds for cyclic coordinate descent, in radians. */
+export interface CCDSolveOptions extends IKSolveOptions {
+  readonly minAngle?: number;
+  readonly maxAngle?: number;
+}
+
 /**
  * The report {@link solveCCD} and {@link solveFABRIK} return. Positions
  * live in `out`, not here — this record is three numbers and a flag.
@@ -416,11 +422,17 @@ export interface IKSolveResult {
 export function solveCCD(
   chain: IKChain,
   target: Vector3,
-  options?: IKSolveOptions,
+  options?: CCDSolveOptions,
   out?: Vector3[],
 ): IKSolveResult {
   const positions = prepareChain(chain, out);
   const { tolerance, maxIterations, limits } = readSolveOptions(options);
+  const minAngle = options?.minAngle ?? 0;
+  const maxAngle = options?.maxAngle ?? Math.PI;
+  if (!(minAngle >= 0 && maxAngle <= Math.PI && minAngle <= maxAngle))
+    throw new RangeError(
+      "CCD angular steps require 0 <= minAngle <= maxAngle <= pi.",
+    );
   const n = positions.length;
   captureRestAndLengths(positions, n);
 
@@ -433,7 +445,7 @@ export function solveCCD(
   for (let iter = 1; iter <= maxIterations; iter += 1) {
     iterations = iter;
     for (let j = n - 2; j >= 0; j -= 1) {
-      rotateJointToward(positions, j, n, target);
+      rotateJointToward(positions, j, n, target, minAngle, maxAngle);
       applyJointLimit(positions, j, n, limits[j], true);
     }
     error = tipError(positions[n - 1], target);
@@ -688,6 +700,8 @@ function rotateJointToward(
   j: number,
   n: number,
   target: Vector3,
+  minAngle: number,
+  maxAngle: number,
 ): void {
   const joint = positions[j];
   const tip = positions[n - 1];
@@ -727,11 +741,24 @@ function rotateJointToward(
       return;
     }
     const perp = writePerpendicular(ux, uy, uz);
-    rotateSuffix(positions, j, n, joint, perp.x, perp.y, perp.z, -1, 0);
+    rotateSuffix(
+      positions,
+      j,
+      n,
+      joint,
+      perp.x,
+      perp.y,
+      perp.z,
+      Math.cos(maxAngle),
+      maxAngle === Math.PI ? 0 : Math.sin(maxAngle),
+    );
     return;
   }
   const invAxis = 1 / axisLength;
-  const angle = Math.atan2(axisLength, cos);
+  const angle = Math.max(
+    minAngle,
+    Math.min(maxAngle, Math.atan2(axisLength, cos)),
+  );
   const sin = Math.sin(angle);
   const cosA = Math.cos(angle);
   rotateSuffix(
