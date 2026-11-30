@@ -280,8 +280,10 @@ async function probeUnlitBlend(backend: "webgl" | "webgpu") {
     const opaque = await draw();
     material.transparent = true;
     const blended = await draw();
+    material.blendMode = "premultiplied";
+    const premultiplied = await draw();
     material.transparent = false;
-    return { opaque, blended, restored: await draw() };
+    return { opaque, blended, premultiplied, restored: await draw() };
   } finally {
     material.dispose();
     geometry.dispose();
