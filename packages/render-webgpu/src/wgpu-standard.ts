@@ -383,8 +383,11 @@ export const STANDARD_MORPH_WEIGHTS_OFFSET = 240;
 const ENVIRONMENT_WGSL = `
 @group(1) @binding(3) var environmentMap : texture_cube<f32>;
 @group(1) @binding(4) var environmentSampler : sampler;
-fn environmentLobe(n: vec3<f32>, v: vec3<f32>, diffuse: vec3<f32>, backColor:vec3<f32>, f0: vec3<f32>, f90: f32, alpha2: f32, reflectionNormal:vec3<f32>) -> vec3<f32> {
-  let r = reflect(-v,reflectionNormal);
+fn orientEnvironment(d:vec3f,q:vec4f)->vec3f { return d+2.0*cross(q.xyz,cross(q.xyz,d)+q.w*d); }
+fn environmentLobe(worldN: vec3<f32>, worldV: vec3<f32>, diffuse: vec3<f32>, backColor:vec3<f32>, f0: vec3<f32>, f90: f32, alpha2: f32, reflectionNormal:vec3<f32>) -> vec3<f32> {
+  let q=vec4f(lights.probe[0].w,lights.probe[1].w,lights.probe[2].w,lights.probe[3].w);
+  let n=orientEnvironment(worldN,q); let v=orientEnvironment(worldV,q);
+  let r = orientEnvironment(reflect(-worldV,reflectionNormal),q);
   let upN = select(vec3<f32>(1,0,0), vec3<f32>(0,0,1), abs(n.z)<0.99);
   let upR = select(vec3<f32>(1,0,0), vec3<f32>(0,0,1), abs(r.z)<0.99);
   let tN = normalize(cross(upN,n));

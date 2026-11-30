@@ -1,3 +1,5 @@
+import { Quaternion } from "@fourjs/math";
+import type { CubeBackgroundOptions } from "./cube-background.js";
 import type { Node } from "@fourjs/scene";
 import type { Texture } from "./texture.js";
 
@@ -7,6 +9,8 @@ export interface EnvironmentLight {
   readonly texture: Texture;
   /** Linear radiance multiplier. */
   readonly intensity: number;
+  /** Inverse world-space orientation as an xyzw unit quaternion. */
+  readonly orientation?: Float32Array;
 }
 
 const environments = new WeakMap<Node, EnvironmentLight>();
@@ -16,6 +20,7 @@ export function setEnvironmentLight(
   root: Node,
   texture: Texture | null,
   intensity = 1,
+  rotation?: CubeBackgroundOptions["rotation"],
 ): void {
   if (texture === null) {
     environments.delete(root);
@@ -27,7 +32,19 @@ export function setEnvironmentLight(
     throw new RangeError(
       "Environment intensity must be finite and nonnegative.",
     );
-  environments.set(root, { texture, intensity });
+  let orientation: Float32Array | undefined;
+  if (rotation) {
+    const { x, y, z, order = "XYZ" } = rotation;
+    if (
+      ![x, y, z].every(Number.isFinite) ||
+      !["XYZ", "YXZ", "ZXY", "ZYX", "YZX", "XZY"].includes(order)
+    )
+      throw new RangeError("Invalid environment rotation.");
+    orientation = Float32Array.from(
+      new Quaternion().setFromEuler({ x, y, z, order }).invert().toArray(),
+    );
+  }
+  environments.set(root, { texture, intensity, orientation });
 }
 
 /** Retrieves the live lighting source. The render root never owns its texture. */

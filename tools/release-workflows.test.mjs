@@ -24,7 +24,7 @@ const changesets = publish.steps.find((step) =>
   step.uses?.startsWith("changesets/action@"),
 );
 
-test("routes each main push through full CI once and preserves the standalone PR and dispatch gate", () => {
+test("routes eligible main pushes through full CI once and preserves the standalone PR and dispatch gate", () => {
   assert.deepEqual(release.on.push.branches, ["main"]);
   assert.deepEqual(Object.keys(ci.on).sort(), [
     "pull_request",
@@ -34,7 +34,16 @@ test("routes each main push through full CI once and preserves the standalone PR
   assert.deepEqual(ci.on.pull_request.branches, ["main"]);
   assert.ok("workflow_dispatch" in release.on);
   assert.equal(release.jobs.ci.uses, "./.github/workflows/ci.yml");
-  assert.equal(release.jobs.ci.if, undefined);
+  assert.equal(release.jobs.ci.needs, "candidate");
+  assert.equal(
+    release.jobs.ci.if,
+    "needs.candidate.outputs.superseded != 'true'",
+  );
+  assert.deepEqual(release.jobs.candidate.permissions, { contents: "read" });
+  assert.equal(
+    release.jobs.candidate.steps[0].if,
+    "github.event_name == 'push'",
+  );
   assert.equal(release.concurrency, undefined);
   assert.equal(ci.jobs.ci.name, "Build, test, and checks");
   assert.deepEqual(ci.jobs.ci.needs.toSorted(), [
@@ -166,11 +175,11 @@ test("skips the privileged queue only after a successful lookup of a different v
     current = "a".repeat(40),
     next = "b".repeat(40);
   const script = ci.jobs.checks.steps.at(-1).run;
-  const lookup = (tip, status, shard = "", event = "push") => {
+  const lookup = (tip, status, shard = "", event = "push", check = script) => {
     writeFileSync(output, "");
     const shell =
       'gh() { [[ "$*" == "api repos/example/four/git/ref/heads/main --jq .object.sha" ]] || return 99; echo "$TEST_TIP"; return "$TEST_STATUS"; }\n';
-    const result = spawnSync("bash", ["-e", "-c", shell + script], {
+    const result = spawnSync("bash", ["-e", "-c", shell + check], {
       env: {
         ...process.env,
         GITHUB_REPOSITORY: "example/four",
@@ -186,6 +195,13 @@ test("skips the privileged queue only after a successful lookup of a different v
     assert.equal(result.status, 0);
     return readFileSync(output, "utf8").trim();
   };
+  const candidate = release.jobs.candidate.steps[0].run;
+  const preflight = (tip, status) => lookup(tip, status, "", "push", candidate);
+  assert.equal(preflight(next, 0), "superseded=true");
+  assert.equal(preflight(current, 0), "");
+  assert.equal(preflight(next, 1), "");
+  for (const invalid of ["", "null", "incomplete", next + "\n" + current])
+    assert.equal(preflight(invalid, 0), "");
   assert.equal(lookup(next, 0), "verified=true\nsuperseded=true");
   assert.equal(lookup(next, 0, "3"), "verified_3=true\nsuperseded_3=true");
   assert.equal(lookup(current, 0), "verified=true");

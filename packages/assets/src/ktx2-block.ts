@@ -65,15 +65,16 @@ export function createKtx2BlockLoader(
         (options.supportedFormats && !options.supportedFormats.includes(format))
       )
         throw new RangeError("Unsupported KTX2 GPU block format.");
-      const [vk, blockBytes, extent] = textureBlockLayouts[format]!;
+      const [vk, blockBytes, blockWidth, , , , , blockHeight = blockWidth] =
+        textureBlockLayouts[format]!;
       const { width, height } = info,
         layers = Math.max(1, info.layerCount);
       if (
         info.typeSize !== 1 ||
         info.depth ||
         !height ||
-        width % extent ||
-        height % extent ||
+        width % blockWidth ||
+        height % blockHeight ||
         face >= info.faceCount ||
         layer >= layers ||
         info.levels.length > 1 + Math.floor(Math.log2(Math.max(width, height)))
@@ -92,8 +93,8 @@ export function createKtx2BlockLoader(
         const mipWidth = Math.max(1, Math.floor(width / 2 ** mip)),
           mipHeight = Math.max(1, Math.floor(height / 2 ** mip));
         const imageBytes =
-            Math.ceil(mipWidth / extent) *
-            Math.ceil(mipHeight / extent) *
+            Math.ceil(mipWidth / blockWidth) *
+            Math.ceil(mipHeight / blockHeight) *
             blockBytes,
           expected = imageBytes * layers * info.faceCount;
         const compressed = info.supercompression !== "none";

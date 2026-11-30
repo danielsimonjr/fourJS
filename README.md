@@ -9,16 +9,18 @@ rigid bodies, joints, and particle emitters are all nodes and components in one 
 graph, over one fixed-step simulation loop with interpolated rendering.
 
 The full implementation plan (§103–§113a) is complete: 25 workspace packages build,
-test (≈3,000 unit tests, coverage ≥95% per package, browser-verified rendering and
+test (coverage ≥95% per package, browser-verified rendering and
 input), and lint. The §120 MVP audit stands at **43/43 shipped-or-MVP** — this line read
 "42/43 … lighting is the single staged absence" until 2026-08-05, which stopped being
 true when the lighting packet landed 2026-08-04 (`docs/AUDIT-120.md`, S-5). Six of the 43
 ship at a pinned MVP tier with a dated widening staged; see that audit's staged lines
-before quoting the count. The packages are not yet published to npm.
+before quoting the count. The first public release shipped 24 packages on 2026-09-13.
+[Release notes](https://github.com/danielsimonjr/fourJS/releases/tag/v0.1.0)
 
 ## Quick start (§93)
 
-Until first publish, clone the repository and build the workspace
+Install the published release with `npm install @danielsimonjr/fourjs`.
+To run the current workspace examples below, clone the repository and build the workspace
 (`bun install && bun run build`), then run any example with
 `bunx vite examples/first-2d-scene`. The smallest program looks like this:
 
