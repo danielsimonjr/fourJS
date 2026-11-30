@@ -103,8 +103,20 @@ export interface TaperedGeometryOptions {
   radialSegments?: number;
   /** Subdivisions along the axis; defaults to 1. A finite integer ≥ 1. */
   heightSegments?: number;
+  /** Starting angle about Y, measured from +X towards +Z. Defaults to zero. */
+  thetaStart?: number;
+  /** Positive sweep in radians up to one full turn (the default). */
+  thetaLength?: number;
   /** Whether to close the flat end(s) with a cap disc; defaults to `true`. */
   capped?: boolean;
+}
+
+/** End radii of a cylinder or frustum. Each defaults to the shared radius. */
+export interface CylinderGeometryOptions extends TaperedGeometryOptions {
+  /** Radius at +Y. A zero radius produces an apex without a cap. */
+  radiusTop?: number;
+  /** Radius at -Y. A zero radius produces an inverted apex without a cap. */
+  radiusBottom?: number;
 }
 
 /** Options of {@link capsuleGeometry}. */
@@ -312,17 +324,36 @@ export function sphereGeometry(
 function taperedGeometry(
   radiusBottom: number,
   radiusTop: number,
-  height: number,
-  radialSegments: number,
-  heightSegments: number,
-  capped: boolean,
+  options: TaperedGeometryOptions,
 ): BufferGeometry {
+  const height = requirePositive("height", options.height ?? 1);
+  const radialSegments = requireSegments(
+    "radialSegments",
+    options.radialSegments ?? 32,
+    3,
+  );
+  const heightSegments = requireSegments(
+    "heightSegments",
+    options.heightSegments ?? 1,
+    1,
+  );
+  const capped = options.capped ?? true;
+  const thetaStart = options.thetaStart ?? 0;
+  if (!Number.isFinite(thetaStart))
+    throw new RangeError("thetaStart must be finite.");
+  const thetaLength = requirePositive(
+    "thetaLength",
+    options.thetaLength ?? 2 * Math.PI,
+  );
+  if (thetaLength > 2 * Math.PI)
+    throw new RangeError("thetaLength must be at most one turn.");
   const stride = radialSegments + 1;
   const sideVertices = stride * (heightSegments + 1);
-  // The `-Y` end always has a radius (both callers validate it positive); the
-  // `+Y` end is a point on a cone, and a point needs no disc.
-  const capCount = capped ? 1 + (radiusTop > 0 ? 1 : 0) : 0;
-  const vertexCount = sideVertices + capCount * (radialSegments + 1);
+  const capCount = capped
+    ? Number(radiusTop > 0) + Number(radiusBottom > 0)
+    : 0;
+  const capVertices = radialSegments + 1 + Number(thetaLength < 2 * Math.PI);
+  const vertexCount = sideVertices + capCount * capVertices;
   const positions = new Float32Array(vertexCount * 3);
   const normals = new Float32Array(vertexCount * 3);
   const uvs = new Float32Array(vertexCount * 2);
@@ -338,7 +369,7 @@ function taperedGeometry(
     const y = -halfHeight + height * v;
     for (let column = 0; column <= radialSegments; column += 1) {
       const u = column / radialSegments;
-      const theta = 2 * Math.PI * u;
+      const theta = thetaStart + thetaLength * u;
       const cos = Math.cos(theta);
       const sin = Math.sin(theta);
       const index = ring * stride + column;
@@ -370,6 +401,8 @@ function taperedGeometry(
       -halfHeight,
       -1,
       radialSegments,
+      thetaStart,
+      thetaLength,
     );
     nextIndex += radialSegments * 3;
   }
@@ -385,6 +418,8 @@ function taperedGeometry(
       halfHeight,
       1,
       radialSegments,
+      thetaStart,
+      thetaLength,
     );
   }
 
@@ -399,8 +434,9 @@ function taperedGeometry(
     cap = radialSegments * 3;
   geometry.addGroup(0, sides, 0);
   if (capped) {
-    if (radiusTop > 0) geometry.addGroup(sides + cap, cap, 1);
-    geometry.addGroup(sides, cap, 2);
+    if (radiusTop > 0)
+      geometry.addGroup(sides + (radiusBottom > 0 ? cap : 0), cap, 1);
+    if (radiusBottom > 0) geometry.addGroup(sides, cap, 2);
   }
   return geometry;
 }
@@ -423,28 +459,19 @@ function taperedGeometry(
  * its own unit square with `(0.5, 0.5)` at the centre.
  */
 export function cylinderGeometry(
-  options: TaperedGeometryOptions = {},
+  options: CylinderGeometryOptions = {},
 ): BufferGeometry {
-  const radius = requirePositive("radius", options.radius ?? 1);
-  const height = requirePositive("height", options.height ?? 1);
-  const radialSegments = requireSegments(
-    "radialSegments",
-    options.radialSegments ?? 32,
-    3,
+  const radius = requireNonNegative("radius", options.radius ?? 1);
+  const bottom = requireNonNegative(
+    "radiusBottom",
+    options.radiusBottom ?? radius,
   );
-  const heightSegments = requireSegments(
-    "heightSegments",
-    options.heightSegments ?? 1,
-    1,
-  );
-  return taperedGeometry(
-    radius,
-    radius,
-    height,
-    radialSegments,
-    heightSegments,
-    options.capped ?? true,
-  );
+  const top = requireNonNegative("radiusTop", options.radiusTop ?? radius);
+  if (bottom === 0 && top === 0)
+    throw new RangeError(
+      "At least one cylinder end must have a positive radius.",
+    );
+  return taperedGeometry(bottom, top, options);
 }
 
 /**
@@ -468,25 +495,7 @@ export function coneGeometry(
   options: TaperedGeometryOptions = {},
 ): BufferGeometry {
   const radius = requirePositive("radius", options.radius ?? 1);
-  const height = requirePositive("height", options.height ?? 1);
-  const radialSegments = requireSegments(
-    "radialSegments",
-    options.radialSegments ?? 32,
-    3,
-  );
-  const heightSegments = requireSegments(
-    "heightSegments",
-    options.heightSegments ?? 1,
-    1,
-  );
-  return taperedGeometry(
-    radius,
-    0,
-    height,
-    radialSegments,
-    heightSegments,
-    options.capped ?? true,
-  );
+  return taperedGeometry(radius, 0, options);
 }
 
 /**
