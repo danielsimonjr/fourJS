@@ -1187,7 +1187,7 @@ function composeRenderPoseMatrix(
     if (parentMatrix === null) {
       entry.matrix.copy(local);
     } else {
-      entry.matrix.copy(parentMatrix).multiply(local);
+      current.composeWorldMatrix(parentMatrix, local, entry.matrix);
     }
     parentMatrix = entry.matrix;
   }
