@@ -250,3 +250,5 @@ export const SIZE_BUDGETS_DOC = "tools/size-budgets.mjs";
 // on 71a9d1e6 and 58.77/59.10/67.57/57.12 with the rectangular emitter.
 // With native bounds queries and indirect drawing integrated, they measured
 // 58.85/59.20/67.65/57.21. Four limits retain 0.15–0.30 kB of headroom.
+// After scene animation bindings (#379), first 3D measures 59.04 kB with
+// the same emitter; its 59.2 kB ceiling retains 0.16 kB of headroom.
