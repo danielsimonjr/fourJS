@@ -393,6 +393,7 @@ export type {
 } from "./statistics.js";
 export {
   createRenderStatistics,
+  countDraw,
   resetRenderStatistics,
   supportsRenderStatistics,
 } from "./statistics.js";

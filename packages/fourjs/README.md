@@ -506,3 +506,7 @@ Mount the corresponding renderer’s `domElement` over the scene canvas, call `s
 viewport’s CSS dimensions, and call `render(scene, camera)` after updating the scene. CSS labels
 respect camera layers, ancestor visibility, and near and far clipping. GPU scene geometry does
 not occlude DOM content. Call `dispose()` when removing an overlay.
+
+Sunlit water receives directional shadows on its diffuse and scattered light. Set
+`water.receiveShadow = false` to disable this. On WebGL2, register the shadow pipeline
+alongside the node-material pipeline.

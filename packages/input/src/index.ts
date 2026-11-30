@@ -99,3 +99,5 @@ export {
   FirstPersonControls,
   type FirstPersonSurface,
 } from "./first-person-controls.js";
+
+export { createMeshPickable } from "./mesh-pick.js";

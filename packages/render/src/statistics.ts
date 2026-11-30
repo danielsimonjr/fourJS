@@ -133,3 +133,16 @@ export function supportsRenderStatistics<TRenderer extends object>(
 ): renderer is TRenderer & RenderStatisticsReporter {
   return "statistics" in renderer;
 }
+
+/** Records a submitted draw and its complete triangle primitives across all instances. */
+export function countDraw(
+  statistics: RenderStatistics,
+  triangles: boolean,
+  elementCount: number,
+  instances = 1,
+): void {
+  statistics.drawCalls++;
+  statistics.instances += instances;
+  if (triangles)
+    statistics.triangles += Math.floor(elementCount / 3) * instances;
+}

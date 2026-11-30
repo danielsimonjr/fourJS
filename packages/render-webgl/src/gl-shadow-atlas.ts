@@ -87,6 +87,7 @@ float directionalShadowAtlas(vec3 worldPosition, vec3 n) {
   return shadowTileTaps(float(cascade), c.xy, c.z - shadowBias);
 }
 
+#ifndef FOUR_DIRECTIONAL_NODE
 float punctualShadowFactor(int i, vec3 worldPosition, vec3 n) {
   if (!shadowExtended) {
     return 1.0;
@@ -131,6 +132,7 @@ float punctualShadowFactor(int i, vec3 worldPosition, vec3 n) {
     params.x + float(f), uv,
     shadowReceiverDepth(vz, range.x, range.y, params.y));
 }
+#endif
 `;
 
 /**
@@ -162,9 +164,10 @@ function bindUniforms(
   if (first === null) return;
   const atlas = [
     first,
-    ...SHADOW_ATLAS_UNIFORM_NAMES.slice(1).map((name) =>
-      requireUniform(gl, program, name, label),
-    ),
+    ...SHADOW_ATLAS_UNIFORM_NAMES.slice(
+      1,
+      label === "node-material" ? 6 : undefined,
+    ).map((name) => requireUniform(gl, program, name, label)),
   ];
   let extended = false;
   return (lights: SceneLights) => {
@@ -192,6 +195,8 @@ function bindUniforms(
     atlasScratch[2] = 1 / lights.shadowAtlasWidth;
     atlasScratch[3] = 1 / lights.shadowAtlasHeight;
     gl.uniform4fv(atlas[5], atlasScratch);
+    // Directional-only node graphs have no live punctual tile uniforms.
+    if (atlas.length === 6) return;
     gl.uniform4fv(atlas[6], lights.shadowPunctualSlot);
     gl.uniform4fv(atlas[7], lights.shadowPunctualParams);
     gl.uniform4fv(atlas[8], lights.shadowPunctualRange);

@@ -16,6 +16,7 @@ import type {
   RenderStatisticsReporter,
 } from "../src/statistics.js";
 import {
+  countDraw,
   createRenderStatistics,
   resetRenderStatistics,
   supportsRenderStatistics,
@@ -33,6 +34,14 @@ describe("createRenderStatistics", () => {
   it("allocates a distinct record per call", () => {
     expect(createRenderStatistics()).not.toBe(createRenderStatistics());
   });
+});
+
+it("counts submitted elements per instance, dropping incomplete triangles and excluding other topologies", () => {
+  const statistics = createRenderStatistics();
+  countDraw(statistics, true, 8, 3);
+  expect(statistics).toEqual({ drawCalls: 1, triangles: 6, instances: 3 });
+  countDraw(statistics, false, 12);
+  expect(statistics).toEqual({ drawCalls: 2, triangles: 6, instances: 4 });
 });
 
 describe("resetRenderStatistics", () => {

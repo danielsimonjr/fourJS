@@ -1833,6 +1833,66 @@ function storageGraph(withTexture = false): ShaderGraph {
   };
 }
 
+function withDirectionalShadow(base: ShaderGraph): ShaderGraph {
+  const i = base.nodes.length;
+  return {
+    domain: "surface",
+    nodes: [
+      ...base.nodes,
+      { kind: "attribute", name: "position" },
+      { kind: "constant", type: "vec3", value: [0, 0, 1] },
+      { kind: "directionalShadow", position: i, normal: i + 1 },
+      { kind: "compose", type: "vec4", parts: [i + 2, i + 2, i + 2, i + 2] },
+      { kind: "binary", op: "multiply", left: base.color, right: i + 3 },
+    ],
+    color: i + 4,
+  };
+}
+
+it("places the native comparison atlas after all authored texture and storage groups", () => {
+  for (const [base, group] of [
+    [colorGraph(), 1],
+    [texturedGraph(), 2],
+    [storageGraph(), 2],
+    [storageGraph(true), 3],
+  ] as const) {
+    const graph = withDirectionalShadow(base);
+    const shader = emitShaderGraphWgsl(graph);
+    expect(shader.shadowGroup).toBe(group);
+    expect(shader.code).toContain(
+      `@group(${group}) @binding(0) var<uniform> lights : ShadowLightUniforms;`,
+    );
+    const neutral = emitShaderGraphWgsl(graph, undefined, false, false);
+    expect(neutral.shadowGroup).toBeUndefined();
+    expect(neutral.code).not.toContain("shadowMap");
+  }
+});
+
+it("reuses shadowed and neutral variants and offsets native shadow lighting per viewport", () => {
+  const { gpu, store, pass } = createStore();
+  const material = new TestNodeMaterial(withDirectionalShadow(colorGraph()));
+  const item = nodeItem(triangle(), material);
+  const group = {};
+  store.beginFrame([item], 3);
+  store.draw(pass, item as never, frameState());
+  expect(store.programCount).toBe(1);
+  for (const offset of [0, 2048]) {
+    gpu.reset();
+    store.draw(
+      pass,
+      item as never,
+      frameState({ shadowGroup: group, lightOffset: offset }),
+    );
+    expect(gpu.callsOf("pass.setBindGroup").at(-1)?.args).toEqual([
+      1,
+      group,
+      [offset],
+    ]);
+    expect(store.programCount).toBe(2);
+  }
+  store.dispose();
+});
+
 function lightGraph(): ShaderGraph {
   return {
     domain: "surface",
