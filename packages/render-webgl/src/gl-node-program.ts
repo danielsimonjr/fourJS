@@ -262,6 +262,8 @@ function nodeExpression(
       return node.kind === "modelMatrix" ? "model" : "viewProjection";
     case "modelViewProjection":
       return "(viewProjection * model)";
+    case "faceDirection":
+      return "(gl_FrontFacing ? 1.0 : -1.0)";
     case "time":
       return "time";
     case "compose":

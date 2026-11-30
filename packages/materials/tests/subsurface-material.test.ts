@@ -80,3 +80,29 @@ it("builds classic lighting graphs with independent emissive and specular unifor
   expect(phong.getUniform("shininess")[0]).toBe(30);
   expect(phong.reflection.attributes).toContain("color");
 });
+
+it("uses raster facing only for double-sided classic materials and only in surface fragments", () => {
+  for (const side of ["front", "double", "back"] as const) {
+    const material = createClassicLightingMaterial({ model: "phong", side });
+    expect(material.graph.nodes.some((n) => n.kind === "faceDirection")).toBe(
+      side === "double",
+    );
+    expect(material.side).toBe(side);
+  }
+  const surface = new ShaderGraphBuilder("surface");
+  const dir = surface.faceDirection();
+  surface.output.color = surface.vec4(dir, dir, dir, 1);
+  const fn = new ShaderFunction({
+    name: "faceTint",
+    graph: surface.graph(),
+    parameters: [],
+  });
+  const same = new ShaderGraphBuilder("surface");
+  same.output.color = fn.call(same);
+  expect(same.graph().nodes).toEqual(surface.graph().nodes);
+  surface.output.positionOffset = surface.vec3(dir, dir, dir);
+  expect(() => surface.graph()).toThrow(/fragment-stage/);
+  const screen = new ShaderGraphBuilder("screen");
+  screen.output.color = screen.vec4(screen.faceDirection(), 0, 0, 1);
+  expect(() => screen.graph()).toThrow(/surface graph/);
+});
