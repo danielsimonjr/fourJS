@@ -307,3 +307,5 @@ indices are 0 for caps and 1 for walls.
 Use `capsuleGeometry({ heightSegments })` to subdivide the straight body independently of the two hemispherical caps.
 
 Use `torusGeometry({ arc, thetaStart, thetaLength })` to build an open ring or a partial tube cross-section. All angles are in radians. Both sweeps default to a full turn.
+
+Use `spherePatchGeometry({ phiStart, phiLength, thetaStart, thetaLength })` for an open spherical sector with the r187 longitude and polar-angle conventions. For example, `{ phiLength: Math.PI, thetaLength: Math.PI / 2 }` covers half the longitudes of the northern hemisphere. The texture chart runs from north to south, with half-column offsets at the poles. The existing `sphereGeometry` factory retains its south-first grid for native full-sphere meshes.
