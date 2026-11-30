@@ -1,5 +1,6 @@
 import { modelError } from "./model-package.js";
 const fail = (s: string): never => modelError("lwo", s);
+/** Reads big-endian LightWave records within a bounded region of the source buffer. */
 export class LwoReader {
   at: number;
   constructor(
