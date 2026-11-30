@@ -228,3 +228,5 @@ Use `createTdsLoader()` to decode static 3D Studio meshes. Each mesh supplies in
 Use `createGcodeLoader()` to display linear G0/G1 toolpaths. Both `travel` and `extrusion` feed directly into `BufferGeometry` as independent Z-up line segments in millimetres. Draw a single deposition layer with the vertex ranges in `layers.travelStart` and `layers.extrusionStart`. The parser handles coordinate resets, relative extrusion, inch units, and modal linear moves. Linearize G2/G3 arcs before import.
 
 Use `createMd2Loader()` to load a Quake II MD2 model with named frames and skin references. Pass the asset directly to `BufferGeometry` for its first pose. To animate any pair of frames, call `asset.sample(first, second, weight, geometry.positions, geometry.normals)` and then `geometry.markDirty()`. Sampling decodes packed keyframes on demand and preserves UV seams.
+
+`createSplatLoader()` reads standard fixed-width Gaussian splat files. Each record yields a center, six independent entries of its rotated 3D covariance, and four color/opacity bytes.
