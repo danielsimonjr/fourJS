@@ -735,6 +735,13 @@ function surfaceMapOf(
   );
 }
 
+/** Reads the UV channel word in each pair of packed texture-transform rows. */
+function usesSecondaryUv(rows: Float32Array | null): boolean {
+  if (rows)
+    for (let i = 3; i < rows.length; i += 8) if (rows[i] === 1) return true;
+  return false;
+}
+
 function metalRoughnessMapOf(material: {
   metalRoughnessMap?: WgpuCacheableTexture | null;
 }): WgpuCacheableTexture | null {
@@ -2576,27 +2583,7 @@ export class WebgpuRenderer implements Renderer {
               !!item.material.lightMap &&
               item.material.lightMapChannel === 1 &&
               (useOcclusionMap || diffusePass === "irradiance")) ||
-              (!!uvRows &&
-                (uvRows[3] === 1 ||
-                  uvRows[11] === 1 ||
-                  uvRows[19] === 1 ||
-                  uvRows[27] === 1 ||
-                  uvRows[35] === 1 ||
-                  uvRows[43] === 1 ||
-                  uvRows[51] === 1 ||
-                  uvRows[59] === 1 ||
-                  uvRows[67] === 1 ||
-                  uvRows[75] === 1 ||
-                  uvRows[83] === 1 ||
-                  uvRows[91] === 1 ||
-                  uvRows[99] === 1 ||
-                  uvRows[107] === 1 ||
-                  uvRows[115] === 1 ||
-                  uvRows[123] === 1 ||
-                  uvRows[131] === 1 ||
-                  uvRows[139] === 1 ||
-                  uvRows[147] === 1 ||
-                  uvRows[155] === 1)));
+              usesSecondaryUv(uvRows));
           request.environment = useEnvironment;
           const morph =
             item.kind === "lit" || item.kind === "standard"
