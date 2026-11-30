@@ -208,6 +208,8 @@ export interface RendererCapabilities {
 
   /** §62 "multisampling": whether the backend can allocate a multisampled surface. */
   readonly multisampling?: boolean;
+  /** Maximum offscreen raster sample count; individual attachment formats can support fewer. */
+  readonly maxSamples?: number;
 
   /**
    * §62 "floating-point targets": whether a render target may hold

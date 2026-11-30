@@ -292,6 +292,7 @@ export interface GpuBlendComponent {
 
 /** A render pipeline descriptor, reduced to the members this backend sets. */
 export interface GpuRenderPipelineDescriptor {
+  readonly multisample?: { readonly count: number };
   /** Diagnostic name, echoed by implementations in validation errors. */
   readonly label?: string;
   /** Explicit layout — never `"auto"`; see `wgpu-bindings.ts`. */
@@ -363,6 +364,7 @@ export interface GpuRenderPassDescriptor {
   /** Color attachments indexed by fragment output location. */
   readonly colorAttachments: readonly {
     readonly view: GpuTextureView;
+    readonly resolveTarget?: GpuTextureView;
     /** Z slice when a render pass attaches a 3D texture view. */
     readonly depthSlice?: number;
     readonly loadOp: "load" | "clear";
@@ -630,6 +632,7 @@ export interface GpuBufferDescriptor {
 
 /** A texture allocation request — the depth attachment and §77's uploads. */
 export interface GpuTextureDescriptor {
+  readonly sampleCount?: number;
   /** Diagnostic name. */
   readonly label?: string;
   /**

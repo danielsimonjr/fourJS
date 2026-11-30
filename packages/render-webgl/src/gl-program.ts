@@ -343,6 +343,30 @@ export interface WebglContext {
 
   createRenderbuffer(): GlRenderbuffer | null;
   bindRenderbuffer(target: number, renderbuffer: GlRenderbuffer | null): void;
+  renderbufferStorageMultisample?(
+    target: number,
+    samples: number,
+    format: number,
+    width: number,
+    height: number,
+  ): void;
+  getInternalformatParameter?(
+    target: number,
+    format: number,
+    pname: number,
+  ): ArrayLike<number>;
+  blitFramebuffer?(
+    sx0: number,
+    sy0: number,
+    sx1: number,
+    sy1: number,
+    dx0: number,
+    dy0: number,
+    dx1: number,
+    dy1: number,
+    mask: number,
+    filter: number,
+  ): void;
   renderbufferStorage(
     target: number,
     internalFormat: number,
