@@ -51,11 +51,18 @@ function pentagonWeight(x: number, y: number, rings: number): number {
   return Math.max(0, Math.min(1, weight));
 }
 
+interface GatherRange {
+  /** Half-open ordinal range of off-center samples. */
+  start: number;
+  end: number;
+  total: number;
+}
 function makeGraph(
   o: OpticalBokehOptions,
   rings: number,
   samples: number,
   auto: boolean,
+  range?: GatherRange,
 ): ShaderGraph {
   const b = new ShaderGraphBuilder("screen"),
     uv = b.uv(),
@@ -135,18 +142,36 @@ function makeGraph(
   const zero = b.expression(0),
     luminance = b.constant([0.299, 0.587, 0.114]);
   const center = b.sampler("source").swizzle("xyz");
-  let sum = center,
-    weight = one;
-  for (let ring = 1; ring <= rings; ring++) {
-    const ringWeight = one.mix(b.expression(ring / rings), bias);
+  // Keep partial RGB and the accumulated weight in a common normalized scale so
+  // an HDR scratch target does not overflow simply because the kernel is large.
+  const unit = range ? b.expression(1 / (range.total + 1)) : one;
+  const previous = range && range.start > 0 ? b.sampler("bokehSum") : undefined;
+  let sum = previous
+    ? previous.swizzle("xyz")
+    : range
+      ? center.multiply(unit)
+      : center;
+  let weight = previous ? previous.swizzle("w") : unit;
+  const start = range?.start ?? 0,
+    end = range?.end ?? Infinity;
+  const firstRing = Math.floor((1 + Math.sqrt(1 + (8 * start) / samples)) / 2);
+  for (let ring = firstRing; ring <= rings; ring++) {
+    const first = ((ring - 1) * ring * samples) / 2;
+    if (first >= end) break;
+    const biasWeight = one.mix(b.expression(ring / rings), bias);
+    const ringWeight = range ? biasWeight.multiply(unit) : biasWeight;
     let ringSum: ShaderExpression | undefined,
       shapeWeight = 0;
-    for (let j = 0; j < ring * samples; j++) {
+    for (
+      let j = Math.max(0, start - first);
+      j < Math.min(ring * samples, end - first);
+      j++
+    ) {
       const angle = (2 * Math.PI * j) / (ring * samples),
         x = ring * Math.cos(angle),
         y = ring * Math.sin(angle);
       const p = o.pentagon ? pentagonWeight(x, y, rings) : 1;
-      if (p === 0 && (ring !== 1 || j !== 0)) continue;
+      if (p === 0 && first + j !== start) continue;
       const coord = step.multiply([x, y]);
       const color = b.vec3(
         b.sampler("source", coord.add(offsets[0])).swizzle("x"),
@@ -167,6 +192,10 @@ function makeGraph(
       sum = sum.add(ringSum.multiply(ringWeight));
       weight = weight.add(ringWeight.multiply(shapeWeight));
     }
+  }
+  if (range && range.end < range.total) {
+    b.output.color = b.vec4(sum, weight);
+    return b.graph();
   }
   let result = center.mix(sum.divide(weight), b.expression(0.05).step(blur));
   if (o.showFocus) {
@@ -195,6 +224,14 @@ let previousKey = "",
 export function createOpticalBokehPass(
   o: OpticalBokehOptions,
 ): EffectRenderPass {
+  return opticalPass(o);
+}
+
+function opticalPass(
+  o: OpticalBokehOptions,
+  range?: GatherRange,
+  previous?: RenderTarget,
+): EffectRenderPass {
   const {
     source,
     target = null,
@@ -221,7 +258,7 @@ export function createOpticalBokehPass(
     rings < 1 ||
     !Number.isSafeInteger(samples) ||
     samples < 1 ||
-    (rings * (rings + 1) * samples) / 2 > 40
+    (!range && (rings * (rings + 1) * samples) / 2 > 40)
   )
     throw new RangeError(
       "Optical bokeh requires positive integer rings and samples with at most 40 off-center samples.",
@@ -248,6 +285,8 @@ export function createOpticalBokehPass(
   const key = [
     rings,
     samples,
+    range?.start,
+    range?.end,
     auto,
     !!o.manualFocusFalloff,
     !!o.pentagon,
@@ -256,7 +295,7 @@ export function createOpticalBokehPass(
     !!o.showFocus,
   ].join(",");
   if (previousKey !== key || !previousGraph) {
-    previousGraph = makeGraph(o, rings, samples, auto);
+    previousGraph = makeGraph(o, rings, samples, auto, range);
     previousKey = key;
   }
   const projection = projectionUniform(camera, source),
@@ -269,6 +308,7 @@ export function createOpticalBokehPass(
       kind: "graph",
       graph: previousGraph,
       sourceDepth: true,
+      ...(previous && { textures: { bokehSum: previous.colorTexture } }),
       uniforms: {
         get projection() {
           return projection();
@@ -280,7 +320,10 @@ export function createOpticalBokehPass(
         },
         ...(auto ? { focusPoint: [...focusPoint] } : { focusDistance }),
         ...(!o.manualFocusFalloff && { focalLength }),
-        ...((!o.manualFocusFalloff || o.vignetting) && { fStop }),
+        ...((!o.manualFocusFalloff ||
+          (o.vignetting && (!range || range.end === range.total))) && {
+          fStop,
+        }),
         maxBlur,
         highlightThreshold,
         highlightGain,
@@ -290,6 +333,54 @@ export function createOpticalBokehPass(
       },
     },
   };
+}
+
+/** Builds an ordered optical bokeh chain. Larger apertures accumulate RGBA sums
+ * in two caller-owned floating-point targets matching the source size. */
+export function createOpticalBokehPasses(
+  o: OpticalBokehOptions,
+  scratch?: readonly [RenderTarget, RenderTarget],
+): EffectRenderPass[] {
+  const rings = o.rings ?? 3,
+    samples = o.samples ?? 4,
+    total = (rings * (rings + 1) * samples) / 2;
+  if (
+    !Number.isSafeInteger(rings) ||
+    rings < 1 ||
+    !Number.isSafeInteger(samples) ||
+    samples < 1 ||
+    !Number.isSafeInteger(total)
+  )
+    throw new RangeError(
+      "Optical bokeh requires whole positive ring and sample counts.",
+    );
+  if (total <= 40) return [createOpticalBokehPass(o)];
+  if (
+    !scratch ||
+    scratch[0] === scratch[1] ||
+    scratch.some(
+      (t) =>
+        t === o.source ||
+        t === o.target ||
+        t.width !== o.source.width ||
+        t.height !== o.source.height ||
+        t.format === "rgba8",
+    )
+  )
+    throw new RangeError(
+      "Larger optical bokeh apertures require two distinct, source-sized floating-point scratch targets.",
+    );
+  const passes: EffectRenderPass[] = [];
+  let previous: RenderTarget | undefined;
+  for (let start = 0; start < total; start += 32) {
+    const end = Math.min(total, start + 32),
+      dest = end === total ? o.target : scratch[passes.length % 2];
+    passes.push(
+      opticalPass({ ...o, target: dest }, { start, end, total }, previous),
+    );
+    previous = dest ?? undefined;
+  }
+  return passes;
 }
 
 let depthGraph: ShaderGraph | undefined;

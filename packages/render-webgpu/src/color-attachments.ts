@@ -31,7 +31,11 @@ export class WebgpuColorAttachmentPass {
     renderer: WebgpuRenderer,
     targets: readonly RenderTarget[],
     geometry?: BufferGeometry,
-    bindings?: { layout: GpuBindGroupLayout; group: GpuBindGroup },
+    bindings?: {
+      layout: GpuBindGroupLayout;
+      group: GpuBindGroup;
+      depthEntryPoint?: string;
+    },
   ): void {
     validateColorAttachments(targets);
     if (Boolean(geometry) !== Boolean(this.shader.meshVertex))
@@ -57,7 +61,21 @@ export class WebgpuColorAttachmentPass {
       : [];
     const topology = mesh?.topology ?? "triangle-list";
     const samples = targets[0].samples;
-    const key = [samples, formats, topology, ...streams.map(Boolean)].join(",");
+    const depthFormat = bindings?.depthEntryPoint
+      ? records[0].depthFormat
+      : null;
+    const compare = renderer.reversedDepthBuffer
+      ? "greater-equal"
+      : "less-equal";
+    const key = [
+      bindings?.depthEntryPoint,
+      depthFormat,
+      compare,
+      samples,
+      formats,
+      topology,
+      ...streams.map(Boolean),
+    ].join(",");
 
     let pipeline = this.pipelines.get(key);
     if (!pipeline) {
@@ -88,9 +106,16 @@ export class WebgpuColorAttachmentPass {
               : [],
           ),
         },
+        ...(depthFormat && {
+          depthStencil: {
+            format: depthFormat,
+            depthWriteEnabled: true,
+            depthCompare: compare,
+          },
+        }),
         fragment: {
           module: device.createShaderModule({ code: this.shader.wgsl }),
-          entryPoint: "fs",
+          entryPoint: bindings?.depthEntryPoint ?? "fs",
           targets: formats.map((format) => ({ format, writeMask: 15 })),
         },
         primitive: { topology },
@@ -99,6 +124,17 @@ export class WebgpuColorAttachmentPass {
     }
     const encoder = device.createCommandEncoder();
     const pass = encoder.beginRenderPass({
+      ...(depthFormat && {
+        depthStencilAttachment: {
+          view: records[0].depthView!,
+          depthLoadOp: "load",
+          depthStoreOp: "store",
+          ...(depthFormat.includes("stencil") && {
+            stencilLoadOp: "load",
+            stencilStoreOp: "store",
+          }),
+        },
+      }),
       colorAttachments: records.map((r) =>
         targetColorAttachment(r.colorView, r.multisampleView),
       ),
