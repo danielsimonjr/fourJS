@@ -830,7 +830,33 @@ export function instantiateGltf(asset: GltfAsset): GltfInstance {
 
   // --- hierarchy, in file order (§33) -----------------------------------
   for (let i = 0; i < asset.nodes.length; i += 1) {
-    for (const child of asset.nodes[i].children) {
+    const record = asset.nodes[i];
+    const extras = record.extras;
+    if (
+      record.children.length === 1 &&
+      extras &&
+      typeof extras === "object" &&
+      "pivot" in extras
+    ) {
+      const pivot = extras.pivot;
+      const child = nodes[record.children[0]];
+      const offset = child.transform.position;
+      // The r187 exporter wraps a pivoted object in a container and moves its
+      // contents by -pivot. A generic application-defined pivot has no such contract.
+      if (
+        Array.isArray(pivot) &&
+        pivot.length === 3 &&
+        pivot[0] === -offset.x &&
+        pivot[1] === -offset.y &&
+        pivot[2] === -offset.z
+      ) {
+        const transform = nodes[i].transform;
+        transform.pivot.set(-offset.x, -offset.y, -offset.z);
+        transform.position.sub(transform.pivot);
+        offset.set(0, 0, 0);
+      }
+    }
+    for (const child of record.children) {
       nodes[i].add(nodes[child]);
     }
   }
