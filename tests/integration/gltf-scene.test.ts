@@ -1100,3 +1100,31 @@ it("writes tangent morph displacements as validator-compliant VEC3 accessors", a
     componentType: 5126,
   });
 });
+
+it("instantiates a quantized interleaved GLB at the r187 reference pose", async () => {
+  const asset = await new AssetManager({ fetch: fetchFile }).load(
+    FIXTURES + "quantized/interleaved.glb",
+    gltfLoader,
+  );
+  const instance = instantiateGltf(asset),
+    mesh = instance.nodes[0] as Mesh;
+  const g = mesh.bindGeometry;
+  expect([...g.positions.slice(0, 3)]).toEqual([-100, -100, 0]);
+  expect([...g.positions1!.slice(0, 3)]).toEqual([-105, -98, 0]);
+  expect([...g.uvs!.slice(0, 2)]).toEqual([-100, 26]);
+  expect([...g.uvs1!.slice(0, 2)]).toEqual([0, 0]);
+  expect(g.tangents![0]).toBeCloseTo(Math.SQRT1_2, 6);
+  expect(g.tangents![3]).toBe(-1);
+  expect(g.normals1![0]).toBeCloseTo(-4 / 127, 6);
+  expect(g.tangents1![1]).toBeCloseTo(Math.SQRT1_2 + 3 / 127, 6);
+  resolveWorldTransforms(instance.scene!);
+  const world = mesh.transform.worldMatrix.elements;
+  const result = Array.from(
+    mesh.geometry.positions.slice(0, 3),
+    (value, i) => value * world[i * 5] + world[12 + i],
+  );
+  expect(result[0]).toBeCloseTo(0.975, 6);
+  expect(result[1]).toBeCloseTo(2.01, 6);
+  expect(result[2]).toBe(-5);
+  asset.dispose();
+});
