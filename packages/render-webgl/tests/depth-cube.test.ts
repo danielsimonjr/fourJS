@@ -93,7 +93,7 @@ it("allocates all six reversed-depth cube faces as floating-point depth storage"
       getContext: () => gl,
       addEventListener: vi.fn(),
       removeEventListener: vi.fn(),
-    } as never,
+    },
     reversedDepthBuffer: true,
   });
   const query = gl.getParameter.bind(gl);
