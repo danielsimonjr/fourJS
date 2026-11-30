@@ -1,5 +1,9 @@
 import { Vector3 } from "@fourjs/math";
-import { BufferGeometry, copyGeometryStreams } from "./buffer-geometry.js";
+import {
+  BufferGeometry,
+  copyGeometryDrawState,
+  copyGeometryStreams,
+} from "./buffer-geometry.js";
 import { weldGeometryStreams } from "./merge-vertices.js";
 import { createIndices } from "./primitive-support.js";
 
@@ -135,5 +139,5 @@ function splitIndexed(
           result.normals![p + 2] = mesh.normals[p + 2];
         }
   }
-  return result;
+  return copyGeometryDrawState(mesh, result);
 }
