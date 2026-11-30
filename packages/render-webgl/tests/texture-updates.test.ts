@@ -99,7 +99,8 @@ it.each(["r8unorm", "rg8unorm"] as const)(
 
 it("transfers only distinct requested layers and falls back when subimage support is absent", () => {
   const { gl } = createRecordingGl();
-  gl.texImage3D = vi.fn();
+  const full = vi.fn();
+  gl.texImage3D = full;
   gl.generateMipmap = vi.fn();
   const sub = vi.fn<NonNullable<WebglContext["texSubImage3D"]>>();
   gl.texSubImage3D = sub;
@@ -119,11 +120,11 @@ it("transfers only distinct requested layers and falls back when subimage suppor
     [2, 1, data.slice(32)],
     [0, 1, data.slice(0, 16)],
   ]);
-  expect(gl.texImage3D).toHaveBeenCalledTimes(1);
+  expect(full).toHaveBeenCalledTimes(1);
   cache.forget();
   t.addLayerUpdate(0);
   expect(cache.acquireResource(t)!.texture).not.toBe(first.texture);
-  expect(gl.texImage3D).toHaveBeenCalledTimes(2);
+  expect(full).toHaveBeenCalledTimes(2);
   expect(sub).toHaveBeenCalledTimes(2);
   gl.texSubImage3D = undefined;
   t.addLayerUpdate(0);
