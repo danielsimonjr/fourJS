@@ -1061,7 +1061,8 @@ it("binds the tangent VAO where the fourth normal morph target occupies the usua
     color: 2,
   };
   const gl = createFakeGl();
-  gl.bindVertexArray = vi.fn();
+  const bindVertexArray = vi.fn();
+  gl.bindVertexArray = bindVertexArray;
   gl.drawArrays = vi.fn();
   const cache = new GlNodeProgramCache(gl),
     program = cache.acquire(graph)!;
@@ -1074,7 +1075,7 @@ it("binds the tangent VAO where the fourth normal morph target occupies the usua
       { ...v, indexType: null, mode: 4, count: 3 } as never,
       item as never,
     );
-    expect(gl.bindVertexArray).toHaveBeenLastCalledWith(
+    expect(bindVertexArray).toHaveBeenLastCalledWith(
       v.tangentVertexArray ?? v.vertexArray,
     );
   }
