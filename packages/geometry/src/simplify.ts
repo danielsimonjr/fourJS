@@ -4,6 +4,7 @@ import { mergeVertices } from "./merge-vertices.js";
 import { createIndices } from "./primitive-support.js";
 
 interface Face {
+  source: number;
   vertices: [number, number, number];
   normal: Vector3;
   originalNormal: Vector3;
@@ -46,10 +47,14 @@ function error(q: Float64Array, p: Vector3): number {
   );
 }
 
-function simplifyIndexed(
+/** Reduces an indexed draw while retaining source vertex IDs. Optional radii accumulate the maximum displacement of collapsed vertices. */
+export function reduceMeshIndices(
   source: BufferGeometry,
+  indices: Uint16Array | Uint32Array,
   target: number,
-): BufferGeometry {
+  radii?: Float64Array,
+  surviving?: number[],
+): number[] {
   const pos = source.positions,
     count = source.vertexCount;
   const center = source.computeBounds().min;
@@ -77,7 +82,6 @@ function simplifyIndexed(
     );
   }
   let faces: Face[] = [];
-  const indices = source.indices!;
   for (let i = 0; i < indices.length; i += 3) {
     const vertices: [number, number, number] = [
       indices[i],
@@ -89,7 +93,12 @@ function simplifyIndexed(
     n.normalize();
     const d = -n.dot(points[vertices[0]]);
     for (const v of vertices) addPlane(quadrics[v], n, d);
-    faces.push({ vertices, normal: n, originalNormal: n.clone() });
+    faces.push({
+      source: i / 3,
+      vertices,
+      normal: n,
+      originalNormal: n.clone(),
+    });
   }
   const features: [Float32Array, number][] = [];
   for (const [s, w] of [
@@ -236,6 +245,11 @@ function simplifyIndexed(
       }
       if (!valid || faces.length - removed.size - discard.length < target)
         continue;
+      if (radii)
+        radii[keep] = Math.max(
+          radii[keep],
+          radii[drop] + points[drop].distanceTo(points[keep]),
+        );
       for (const i of discard) removed.add(i);
       for (const i of replacements) {
         const f = faces[i];
@@ -251,19 +265,27 @@ function simplifyIndexed(
     if (!removed.size) break;
     faces = faces.filter((_, i) => !removed.has(i));
   }
+  if (surviving) for (const face of faces) surviving.push(face.source);
+  return faces.flatMap((face) => face.vertices);
+}
+
+function simplifyIndexed(
+  source: BufferGeometry,
+  target: number,
+): BufferGeometry {
+  const sourceIndices = reduceMeshIndices(source, source.indices!, target);
   const order: number[] = [],
     draw: number[] = [],
     remap = new Map<number, number>();
-  for (const f of faces)
-    for (const v of f.vertices) {
-      let index = remap.get(v);
-      if (index === undefined) {
-        index = order.length;
-        order.push(v);
-        remap.set(v, index);
-      }
-      draw.push(index);
+  for (const v of sourceIndices) {
+    let index = remap.get(v);
+    if (index === undefined) {
+      index = order.length;
+      order.push(v);
+      remap.set(v, index);
     }
+    draw.push(index);
+  }
   const outputIndices = createIndices(draw.length, order.length);
   outputIndices.set(draw);
   return copyGeometryStreams(source, Uint32Array.from(order), outputIndices);

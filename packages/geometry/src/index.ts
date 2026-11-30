@@ -18,6 +18,11 @@ export {
   type GaussianRayHit,
 } from "./gaussian-raycast.js";
 export { gosperGeometry, hilbertGeometry } from "./fractal-lines.js";
+export {
+  buildMeshletLODs,
+  type MeshletLevel,
+  type MeshletLODs,
+} from "./meshlet-lods.js";
 export { decalGeometry, type DecalGeometryOptions } from "./decal.js";
 export { dashedLineGeometry, type DashedLineOptions } from "./dashed-line.js";
 export {
