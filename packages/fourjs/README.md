@@ -21,6 +21,10 @@ normalizes coat reflectance and preserves thin-walled transmission. For
 
 Use `createGroundedSkybox(panorama, height, radius)` to surround a scene with a ground-projected photograph. Set the returned mesh's Y position to the photograph's capture height to place its ground at Y=0. The camera can move inside the mesh. Dispose its geometry and material when removing it. The supplied 2D panorama stays caller-owned.
 
+## LightWave 3 materials
+
+For textured LWO3 models, pass `readImage(url, context)` to `createNativeLwoLoader`. Return top-row-first RGBA8 texels with width and height. Image paths resolve relative to the model URL or the optional LightWave content directory `resourcePath`. Alternatively, pass a map of authored image paths to decoded texels as `instantiateLwo(asset, { images })`. Each instance owns its textures and releases them on disposal. Normal maps take precedence over bump maps. Roughness and metallic maps share a native packed texture and require matching UVs and wrapping.
+
 ## USDZ scene export
 
 For Quick Look placement, pass `{ anchoring: { type: "plane", alignment: "vertical" } }` as the second argument to `exportMeshSceneUsdz`. Plane alignment defaults to horizontal. Omit anchoring to export the scene without AR placement metadata.
@@ -50,10 +54,6 @@ await presentation.end();
 ```
 
 The controller requests local reference space by default. Supply `referenceSpace` for an offset space or `referenceSpaceType` for another supported tracking space. A synchronous `onFrame(time, frame, views)` callback can advance simulation once per tracked frame before the controller draws the scene. `presentation.views` holds native viewports and cameras for that frame. The XR render loop ends when the device ends the session or the application calls `end()`.
-
-### LightWave 3 materials
-
-For textured LWO3 models, pass `readImage(url, context)` to `createNativeLwoLoader`. Return top-row-first RGBA8 texels with width and height. Image paths resolve relative to the model URL or the optional LightWave content directory `resourcePath`. Alternatively, pass a map of authored image paths to decoded texels as `instantiateLwo(asset, { images })`. Each instance owns its textures and releases them on disposal. Normal maps take precedence over bump maps. Roughness and metallic maps share a native packed texture and require matching UVs and wrapping.
 
 ### Environmental hit testing
 
