@@ -90,3 +90,14 @@ it("multiplies independent alpha coverage into the matcap output", () => {
       .alphaDiscard,
   ).toMatchObject({ smooth: true, opaque: false });
 });
+
+it("derives flat capture normals without an authored normal stream", () => {
+  for (const side of ["front", "back", "double"] as const) {
+    const material = createMatcapMaterial({ flatShading: true, side });
+    expect(material.reflection.attributes).not.toContain("normal");
+    expect(
+      material.graph.nodes.some((n) => n.kind === "unary" && n.op === "dFdy"),
+    ).toBe(true);
+    material.dispose();
+  }
+});

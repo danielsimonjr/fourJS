@@ -42,6 +42,13 @@ window.matcapDefaultProbe = async (gpu) => {
       .setAttribute("normal", new T.BufferAttribute(n, 3))
       .setAttribute("uv", new T.BufferAttribute(uv, 2))
       .setIndex(new T.BufferAttribute(idx, 1));
+  const folded = p.slice();
+  folded[2] = 1.3;
+  folded[11] = 1.3;
+  const flatGeometry = new BufferGeometry({ positions: folded, indices: idx });
+  const flatReference = new T.BufferGeometry()
+    .setAttribute("position", new T.BufferAttribute(folded, 3))
+    .setIndex(new T.BufferAttribute(idx, 1));
   const scene = new Scene(),
     rs = new T.Scene(),
     c = new OrthographicCamera({
@@ -72,8 +79,14 @@ window.matcapDefaultProbe = async (gpu) => {
       "tinted-map",
       "displaced",
       "biased",
+      "flat",
+      "flat-mirrored",
+      "flat-back",
     ]) {
+      const flat = variant.startsWith("flat");
       const rm = new T.MeshMatcapMaterial({
+        flatShading: flat,
+        side: flat ? T.DoubleSide : T.FrontSide,
         matcap: variant === "paint" ? threeTextures[0] : null,
         map: variant === "tinted-map" ? threeTextures[1] : null,
         displacementMap: ["displaced", "biased"].includes(variant)
@@ -87,8 +100,13 @@ window.matcapDefaultProbe = async (gpu) => {
         resolveTexture: (uuid) =>
           nativeTextures[threeTextures.findIndex((t) => t.uuid === uuid)],
       });
-      const mesh = new Mesh(g, material),
-        rmesh = new T.Mesh(rg, rm);
+      const mesh = new Mesh(flat ? flatGeometry : g, material),
+        rmesh = new T.Mesh(flat ? flatReference : rg, rm);
+      if (variant === "flat-mirrored") mesh.scale.x = rmesh.scale.x = -1;
+      if (variant === "flat-back") {
+        mesh.rotation.set(0, 1, 0, 0);
+        rmesh.rotation.y = Math.PI;
+      }
       scene.add(mesh);
       rs.add(rmesh);
       for (const roll of [0, Math.PI]) {
@@ -111,6 +129,8 @@ window.matcapDefaultProbe = async (gpu) => {
           ...[bytes, expected].map((image) => [
             ...image.slice(offset, offset + 3),
             image.filter((value, i) => i % 4 === 0 && value > 0).length,
+            image[4 * (5 * 32 + 10)],
+            image[4 * (27 * 32 + 18)],
           ]),
         ]);
       }
@@ -127,6 +147,8 @@ window.matcapDefaultProbe = async (gpu) => {
     rt.dispose();
     g.dispose();
     rg.dispose();
+    flatGeometry.dispose();
+    flatReference.dispose();
     for (const texture of [...nativeTextures, ...threeTextures])
       texture.dispose();
   }

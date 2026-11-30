@@ -219,6 +219,14 @@ export function registerTextureUploadTest(): void {
     expect(rows[6][0][3]).toBeLessThan(512);
     expect(rows[8][0]).toEqual(rows[0][0]);
     expect(rows[9][0]).toEqual(rows[1][0]);
+    for (const [native, reference] of rows.slice(10)) {
+      expect(Math.abs(native[4] - native[5])).toBeGreaterThan(30);
+      for (const i of [4, 5])
+        expect(
+          Math.abs(native[i] - reference[i]),
+          JSON.stringify(rows),
+        ).toBeLessThanOrEqual(2);
+    }
   });
   test("material visibility and grouped scene overrides match r187", async ({
     page,

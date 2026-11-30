@@ -1086,8 +1086,8 @@ export function registerGpuReadbackTest(): void {
     expect(r.scaled[0]).toBeGreaterThan(150);
     expect(r.scaled[0]).toBeLessThan(185);
     expect(r.right[0]).toBeGreaterThan(r.left[0] + 30);
-    expect(r.orthoLeft).toEqual(r.orthoRight);
-    expect(r.tinted.slice(0, 3)).toEqual([28, 28, 28]);
+    expect(r.orthoRight[0]).toBeGreaterThan(r.orthoLeft[0] + 20);
+    expect(r.tinted.slice(0, 3)).toEqual([29, 29, 28]);
   });
   test("physical transmission refracts the opaque scene with a red map and wavelength-dependent dispersion", async ({
     page,
