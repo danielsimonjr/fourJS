@@ -8,12 +8,16 @@ import {
   Scene,
   OrthographicCamera,
   PlanarReflectionCamera,
+  PlanarRefractionCamera,
   createFullscreenViewport,
   resolveWorldTransforms,
 } from "@fourjs/scene";
 
 /** Reads the two reflected objects with a blue occluder on the discarded side of the mirror. */
-export async function probeReflectionCamera(backend: "webgl" | "webgpu") {
+export async function probeReflectionCamera(
+  backend: "webgl" | "webgpu",
+  refract = false,
+) {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 32;
   const renderer =
@@ -28,7 +32,9 @@ export async function probeReflectionCamera(backend: "webgl" | "webgpu") {
       near: 0.1,
       far: 25,
     }),
-    mirror = new PlanarReflectionCamera();
+    mirror = refract
+      ? new PlanarRefractionCamera()
+      : new PlanarReflectionCamera();
   source.transform.position.set(0, 0, 4);
   const cube = boxGeometry(),
     red = new UnlitMaterial({ color: [1, 0, 0, 1] }),
@@ -39,9 +45,10 @@ export async function probeReflectionCamera(backend: "webgl" | "webgpu") {
     cover = new Mesh(cube, blue),
     target = new RenderTarget({ width: 32, height: 32 });
   try {
-    left.transform.position.set(0.875, 0, 1);
-    right.transform.position.set(-0.875, 0, 1);
-    cover.transform.position.set(0, 0, -1);
+    const depth = refract ? -1 : 1;
+    left.transform.position.set(0.875, 0, depth);
+    right.transform.position.set(-0.875, 0, depth);
+    cover.transform.position.set(0, 0, -depth);
     cover.transform.scale.set(4, 4, 0.25);
     scene.add(left, right, cover, mirror);
     resolveWorldTransforms(scene);
