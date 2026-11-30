@@ -15,6 +15,7 @@ export interface GltfMeshoptDecoder {
 }
 const KHR = "KHR_meshopt_compression",
   EXT = "EXT_meshopt_compression";
+/** Recognizes either standardized meshopt buffer-view extension name. */
 export function isMeshoptExtension(value: unknown): boolean {
   return value === KHR || value === EXT;
 }
