@@ -280,3 +280,7 @@ export {
   readWebglPixelsAsync,
   type AsyncPixelReadOptions,
 } from "./async-pixel-read.js";
+export {
+  copyWebglFramebufferToTexture,
+  type WebglFramebufferCopyOptions,
+} from "./framebuffer-copy.js";
