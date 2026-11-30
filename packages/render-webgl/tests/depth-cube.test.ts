@@ -72,3 +72,43 @@ it("restores framebuffer bindings on failure and releases the six depth faces to
       .filter((call) => call.args[0] === last.texture),
   ).toHaveLength(1);
 });
+
+it("allocates all six reversed-depth cube faces as floating-point depth storage", async () => {
+  const renderer = new WebglRenderer(),
+    rec = createRecordingGl(),
+    gl = rec.gl as WebglContext;
+  gl.getExtension = (name) =>
+    name === "EXT_clip_control"
+      ? {
+          LOWER_LEFT_EXT: 1,
+          ZERO_TO_ONE_EXT: 2,
+          NEGATIVE_ONE_TO_ONE_EXT: 3,
+          clipControlEXT: vi.fn(),
+        }
+      : null;
+  await renderer.initialize({
+    canvas: {
+      width: 8,
+      height: 8,
+      getContext: () => gl,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    } as never,
+    reversedDepthBuffer: true,
+  });
+  const query = gl.getParameter.bind(gl);
+  gl.getParameter = (p) => (p === 0x851c ? 8 : query(p));
+  rec.reset();
+  const cube = new WebglDepthCube(renderer, 4);
+  expect(
+    rec.callsOf("texImage2D").map(({ args }) => [args[0], args[2], args[7]]),
+  ).toEqual(
+    Array.from({ length: 6 }, (_, i) => [
+      GL.TEXTURE_CUBE_MAP_POSITIVE_X + i,
+      GL.DEPTH_COMPONENT32F,
+      GL.FLOAT,
+    ]),
+  );
+  cube.dispose();
+  renderer.dispose();
+});
