@@ -4,7 +4,6 @@ Asset system. Part of [fourJS](../../README.md).
 
 Implements the MVP tier of §76–78 in [`docs/SPECIFICATION.md`](../../docs/SPECIFICATION.md); shipped in Phase 11 (§113a).
 
-
 ## HDR JPEG XL
 
 Import `createJxlLoader` from `@fourjs/assets/jxl`. The returned first-frame
