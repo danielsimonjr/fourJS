@@ -115,6 +115,10 @@ fallback. ABI and limits: `docs/guides/security-and-untrusted-content.md`.
 
 glTF primitives with `COLOR_0` multiply their base colour by RGB or RGBA vertex colours. Materials with `alphaMode: "MASK"` use the authored `alphaCutoff`, defaulting to 0.5.
 
+## Standalone Draco geometry
+
+Register `createDracoLoader(module, { maximumBytes, maximumDecodedBytes })` with an initialized Google Draco decoder module to read a `.drc` file. Pass the result to `new BufferGeometry(asset)`. The loader discovers positions, normals, texture coordinates and RGB/RGBA colors by Draco attribute type. It preserves mesh faces and point-cloud topology, and converts standalone sRGB colors to linear RGB. The byte limits cover the encoded file and native geometry arrays. Configure the decoder's own memory ceiling separately when accepting untrusted files.
+
 ## Draco mesh compression (glTF `KHR_draco_mesh_compression`)
 
 `createBoundedDracoDecoder({ wasmBinary, maximumWorkingBytes?,

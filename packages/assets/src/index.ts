@@ -223,6 +223,11 @@ export {
   type VtkPrimitive,
   type VtkLoaderOptions,
 } from "./vtk.js";
+export {
+  createDracoLoader,
+  type DracoFileAsset,
+  type DracoFileDecoderModule,
+} from "./draco.js";
 export { createStlLoader } from "./stl.js";
 export type { StlAsset, StlLoaderOptions, StlSolid } from "./stl.js";
 export {
