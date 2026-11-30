@@ -90,3 +90,21 @@ it("validates per-format block extent, byte length and linear-only channels", ()
       }),
   ).toThrow(/linear/);
 });
+
+it("counts all array layers at every block-aligned mip", () => {
+  const levels = [level(192), level(48), level(48)];
+  const t = new Texture(base({ dimension: "array", depth: 3, levels }));
+  expect(t.byteLength).toBe(288);
+  expect(t.depth).toBe(3);
+  for (const options of [
+    { depth: undefined },
+    { depth: 2 },
+    { levels: [...levels, level(16)] },
+    { dimension: "3d" as const },
+  ])
+    expect(
+      () =>
+        new Texture(base({ dimension: "array", depth: 3, levels, ...options })),
+    ).toThrow(RangeError);
+  t.dispose();
+});

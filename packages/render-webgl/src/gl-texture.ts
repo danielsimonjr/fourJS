@@ -559,11 +559,13 @@ export class TextureCache {
       readonly radianceMips?: readonly Uint8Array[];
     };
     const compressedEntry =
-      target === GL.TEXTURE_2D && carried.levels != null
+      carried.levels != null
         ? textureBlockLayouts[carried.format as TextureBlockFormat]
         : undefined;
     const compressedLevels =
       compressedEntry !== undefined &&
+      (target === GL.TEXTURE_2D ||
+        (gl as CompressedUpload).compressedTexImage3D) &&
       queryCompressedFormats(gl).includes(carried.format!)
         ? carried.levels!
         : null;
@@ -613,15 +615,30 @@ export class TextureCache {
             ? compressedEntry![4]
             : compressedEntry![3];
         compressedLevels.forEach((bytes, level) => {
-          (gl as CompressedUpload).compressedTexImage2D?.(
-            GL.TEXTURE_2D,
-            level,
-            code,
-            Math.max(1, texture.width >> level),
-            Math.max(1, texture.height >> level),
-            0,
-            bytes,
-          );
+          const ctx = gl as CompressedUpload;
+          const width = Math.max(1, texture.width >> level),
+            height = Math.max(1, texture.height >> level);
+          if (target === GL.TEXTURE_2D)
+            ctx.compressedTexImage2D!(
+              target,
+              level,
+              code,
+              width,
+              height,
+              0,
+              bytes,
+            );
+          else
+            ctx.compressedTexImage3D!(
+              target,
+              level,
+              code,
+              width,
+              height,
+              texture.depth!,
+              0,
+              bytes,
+            );
         });
       } else if (target === GL.TEXTURE_2D) {
         gl.texImage2D(
@@ -727,6 +744,16 @@ export class TextureCache {
 
 /** `compressedTexImage2D` is optional on the context double, like `texImage3D`. */
 interface CompressedUpload {
+  compressedTexImage3D?(
+    target: number,
+    level: number,
+    format: number,
+    width: number,
+    height: number,
+    depth: number,
+    border: number,
+    data: ArrayBufferView,
+  ): void;
   compressedTexImage2D?(
     target: number,
     level: number,
