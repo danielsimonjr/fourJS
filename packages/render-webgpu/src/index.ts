@@ -477,3 +477,4 @@ export {
 export { WebgpuDepthCube } from "./depth-cube.js";
 export { copyWebgpuTextureRegion } from "./texture-region-copy.js";
 export { copyWebgpuFramebufferToTexture } from "./framebuffer-copy.js";
+export { clearWebgpuTarget } from "./clear-attachments.js";

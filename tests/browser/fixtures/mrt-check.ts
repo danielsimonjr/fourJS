@@ -1,9 +1,33 @@
+import { loadProbe } from "./cube-background-check.js";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
 import { build } from "vite";
 
 /** Checks independent attachment values in the selected browser backend. */
 export function registerMrtTest(backend: "webgl" | "webgpu"): void {
+  test("selective attachment clears preserve depth, stencil and color like r187", async ({
+    page,
+  }) => {
+    await loadProbe(
+      page,
+      "attachment-clear-page.mjs",
+      "[data-attachment-clear='ready']",
+    );
+    const got = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            probeAttachmentClear(gpu: boolean): Promise<number[][]>;
+          }
+        ).probeAttachmentClear(gpu),
+      backend === "webgpu",
+    );
+    const red = [255, 0, 0, 255],
+      green = [0, 255, 0, 255],
+      blue = [0, 0, 255, 255];
+    const sequence = [red, green, blue, blue, green, red];
+    expect(got).toEqual([...sequence, ...sequence]);
+  });
   test("writes distinct rgba8 and floating attachments in one draw", async ({
     page,
   }) => {

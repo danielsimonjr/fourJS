@@ -732,3 +732,7 @@ export {
   resolveFramebufferCopy,
   type FramebufferCopyRegion,
 } from "./framebuffer-copy.js";
+export {
+  validateAttachmentClear,
+  type AttachmentClear,
+} from "./clear-attachments.js";

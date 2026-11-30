@@ -525,6 +525,14 @@ export interface WebglContext {
   clearColor(red: number, green: number, blue: number, alpha: number): void;
   clearDepth(depth: number): void;
   clear(mask: number): void;
+  /** WebGL2 per-attachment clears use these values without modifying the context clear values. */
+  clearBufferfv?(
+    buffer: number,
+    drawbuffer: number,
+    values: Float32Array,
+  ): void;
+  clearBufferiv?(buffer: number, drawbuffer: number, values: Int32Array): void;
+  stencilMaskSeparate?(face: number, mask: number): void;
   blendFunc(sourceFactor: number, destinationFactor: number): void;
   blendEquationSeparate?(rgb: number, alpha: number): void;
   blendColor?(red: number, green: number, blue: number, alpha: number): void;

@@ -391,6 +391,7 @@ export interface GpuRenderPassDescriptor {
      * scissored draw per view, exactly as the colour and depth clears are.
      */
     readonly stencilLoadOp?: "load" | "clear";
+    readonly stencilClearValue?: number;
     readonly stencilStoreOp?: "store" | "discard";
   };
   /**
