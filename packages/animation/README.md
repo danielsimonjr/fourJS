@@ -58,3 +58,13 @@ fades and time-scale warps. The optional mixer event callback reports signed
 loop crossings and completion after the blended pose has been written.
 `AnimationMixer` continues to provide single-clip marker replay and extracted
 root motion. Use `AnimationClipGroup` to sample one clip across many targets.
+
+### Editing authored keyframes
+
+`track.clone(path?)` creates independent keys and tangents, optionally rebinding
+the copy to a different property path. `track.retime(scale, offset)` scales key
+times and shifts them in seconds. Hermite tangents retain their derivative units
+under the new clock, including quaternion derivatives. `track.trim(start, end)`
+keeps keys inside an inclusive interval at their original times. An interval
+between keys retains the preceding key. Use `subclip` to sample new boundary
+poses and restart a clip's clock at zero.
