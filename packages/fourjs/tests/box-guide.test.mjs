@@ -93,7 +93,7 @@ it("tracks a transformed subtree as its mesh moves and supports changing targets
   guide.target = target;
   const ref = new THREE.BoxHelper(refTarget);
   for (const x of [2, -5]) {
-    mesh.position.x = x;
+    mesh.position.set(x, 0, 0);
     other.position.x = x;
     refScene.updateMatrixWorld(true);
     ref.update();
