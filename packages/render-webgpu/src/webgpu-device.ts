@@ -292,7 +292,10 @@ export interface GpuBlendComponent {
 
 /** A render pipeline descriptor, reduced to the members this backend sets. */
 export interface GpuRenderPipelineDescriptor {
-  readonly multisample?: { readonly count: number };
+  readonly multisample?: {
+    readonly count: number;
+    readonly alphaToCoverageEnabled?: boolean;
+  };
   /** Diagnostic name, echoed by implementations in validation errors. */
   readonly label?: string;
   /** Explicit layout — never `"auto"`; see `wgpu-bindings.ts`. */

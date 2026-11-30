@@ -1,3 +1,5 @@
 The three original LWO2 binary fixtures come from [Assimp at 822c853](https://github.com/assimp/assimp/tree/822c853f5e8b6534fb6a4ed7c9c489acd3cf58d0/test/models/LWO/LWO2). The repository license is included alongside them.
 
 The vertex-stream digests in the loader tests come from npm Three.js r187 LWOLoader. Each digest covers the entire ordered, indexed triangle stream as little-endian float32 XYZ. For the reference reader, the hierarchy fixture’s complete layer records were reordered parent-first. The native test reads the original child-first file.
+
+`demo-surfaces.lwo` contains five unchanged LWO3 surface records and their document-level image clips from [Demo.lwo, Three.js commit 42cf8a3](https://github.com/mrdoob/three.js/blob/42cf8a3abb8391b675d1ce3951b9f45204420ee6/examples/models/lwo/Objects/LWO3/Demo.lwo). Models by **on the z**, licensed under [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/). The fixture replaces the geometry with five test triangles and retains the original material nodes, links, values and image paths. The referenced image files are not included.

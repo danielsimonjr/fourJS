@@ -2,6 +2,13 @@ import type { Matrix4 } from "./matrix4.js";
 import { noteConstruction } from "./alloc-counter.js";
 import { Vector3 } from "./vector3.js";
 
+type BoundCoordinate = number | "Infinity" | "-Infinity";
+function encodeBound(value: number): BoundCoordinate {
+  if (value === Infinity) return "Infinity";
+  if (value === -Infinity) return "-Infinity";
+  return value;
+}
+
 /** Axis-aligned bounds with inclusive edges. An empty box accepts its first point anywhere. */
 export class Box3 {
   readonly isBox3 = true;
@@ -11,6 +18,24 @@ export class Box3 {
     public max = new Vector3(-Infinity, -Infinity, -Infinity),
   ) {
     noteConstruction();
+  }
+
+  /** Returns corner arrays, preserving infinite bounds through JSON text. */
+  toJSON(): { min: BoundCoordinate[]; max: BoundCoordinate[] } {
+    return {
+      min: this.min.toArray().map(encodeBound),
+      max: this.max.toArray().map(encodeBound),
+    };
+  }
+
+  /** Restores both corners in place from their JSON representation. */
+  fromJSON(data: {
+    min: readonly BoundCoordinate[];
+    max: readonly BoundCoordinate[];
+  }): this {
+    this.min.fromArray(data.min.map(Number));
+    this.max.fromArray(data.max.map(Number));
+    return this;
   }
 
   /** Copies the two corners into the existing vectors. */

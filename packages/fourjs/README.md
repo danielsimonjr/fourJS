@@ -21,6 +21,10 @@ normalizes coat reflectance and preserves thin-walled transmission. For
 
 Use `createGroundedSkybox(panorama, height, radius)` to surround a scene with a ground-projected photograph. Set the returned mesh's Y position to the photograph's capture height to place its ground at Y=0. The camera can move inside the mesh. Dispose its geometry and material when removing it. The supplied 2D panorama stays caller-owned.
 
+## LightWave 3 materials
+
+For textured LWO3 models, pass `readImage(url, context)` to `createNativeLwoLoader`. Return top-row-first RGBA8 texels with width and height. Image paths resolve relative to the model URL or the optional LightWave content directory `resourcePath`. Alternatively, pass a map of authored image paths to decoded texels as `instantiateLwo(asset, { images })`. Each instance owns its textures and releases them on disposal. Normal maps take precedence over bump maps. Roughness and metallic maps share a native packed texture and require matching UVs and wrapping.
+
 ## USDZ scene export
 
 For Quick Look placement, pass `{ anchoring: { type: "plane", alignment: "vertical" } }` as the second argument to `exportMeshSceneUsdz`. Plane alignment defaults to horizontal. Omit anchoring to export the scene without AR placement metadata.
@@ -427,6 +431,10 @@ Add `new TextureHelper(texture, width, height, depth)` to a scene to inspect a l
 GLB scene export intersects each mesh's draw range with its material groups. It writes one primitive per submitted group, including overlaps, and shares vertex and morph attributes between primitives. Missing material slots and incomplete trailing primitives contribute no geometry. Single-material meshes use the draw range directly.
 
 Use `await renderTargetToAscii(renderer, target)` after drawing a frame into a readable render target. It returns top-down monospace text. Set `color: true` for preformatted HTML, `alpha: true` to retain opacity, or `block: true` to color cell backgrounds. The character ramp, sampling resolution, inversion and HTML font scale are configurable.
+
+### Map navigation
+
+Use `new MapControls(camera, target, viewport)` to navigate a Y-up map. Drag with the left mouse button to keep a ground point beneath the cursor, drag with the right button to orbit, and use the wheel or middle button to zoom. A single finger pans on the ground, and two fingers pinch and rotate. Set `screenSpacePanning` for camera-plane panning. The controller exposes its `OrbitRig` and world-space target, and `dispose()` removes its viewport listeners.
 
 ### Pointer-lock controls
 

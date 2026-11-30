@@ -16,6 +16,18 @@ export class Sphere {
     noteConstruction();
   }
 
+  /** Returns independent JSON data for the sphere. */
+  toJSON(): { center: number[]; radius: number } {
+    return { center: this.center.toArray(), radius: this.radius };
+  }
+
+  /** Restores the sphere while retaining its center vector. */
+  fromJSON(data: { center: ArrayLike<number>; radius: number }): this {
+    this.center.fromArray(data.center);
+    this.radius = data.radius;
+    return this;
+  }
+
   /** Sets a center and radius while retaining the existing center vector. */
   set(center: Vector3, radius: number): this {
     this.center.copy(center);

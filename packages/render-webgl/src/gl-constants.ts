@@ -137,6 +137,8 @@ export const POLYGON_OFFSET_FILL = 0x8037;
 /** `GL_DEPTH_TEST`. */
 export const DEPTH_TEST = 0x0b71;
 /** `GL_BLEND` — enabled around sprite and particle passes; see `webgl-renderer.ts`. */
+/** Convert fragment alpha to a multisample coverage mask. */
+export const SAMPLE_ALPHA_TO_COVERAGE = 0x809e;
 export const BLEND = 0x0be2;
 /** `GL_SCISSOR_TEST` — enabled for the lifetime of the renderer. */
 export const SCISSOR_TEST = 0x0c11;
