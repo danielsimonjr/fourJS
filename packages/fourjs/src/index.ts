@@ -1,3 +1,4 @@
+export { instantiateMaterialXSurface } from "./materialx.js";
 export { instantiateLwo, type LwoInstance } from "./lwo.js";
 export { ArrowGuide, type ArrowGuideOptions } from "./arrow-guide.js";
 // The umbrella package (§98): one namespace per workspace package, plus the
@@ -284,6 +285,8 @@ export {
   type ColladaInstance,
   type ColladaMorphInstance,
 } from "./collada.js";
+
+export { instantiateVrml, type VrmlInstance } from "./vrml.js";
 
 export type { ColladaJointControl } from "./collada-joints.js";
 export {
