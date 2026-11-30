@@ -189,7 +189,7 @@ export type ShaderNode =
       readonly normal: ShaderNodeId;
     }
   | { readonly kind: "modelViewProjection" | "modelMatrix" | "viewProjection" }
-  | { readonly kind: "time" }
+  | { readonly kind: "faceDirection" | "time" }
   | {
       readonly kind: "compose";
       readonly type: ShaderValueType;
@@ -949,6 +949,11 @@ function analyzeGraph(
           refuse(index, node.kind + " requires a surface graph");
         types.push("mat4");
         break;
+      case "faceDirection":
+        if (graph.domain !== "surface")
+          refuse(index, "faceDirection requires a surface graph");
+        types.push("float");
+        break;
       case "time": {
         types.push("float");
         break;
@@ -1269,6 +1274,7 @@ function analyzeGraph(
       offsetReachable[index] &&
       (nodes[index].kind === "storage" ||
         nodes[index].kind === "light" ||
+        nodes[index].kind === "faceDirection" ||
         nodes[index].kind === "matcapUv" ||
         nodes[index].kind === "directionalShadow")
     ) {

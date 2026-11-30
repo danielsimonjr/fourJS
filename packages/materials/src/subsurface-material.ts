@@ -96,12 +96,14 @@ function buildLighting(
     c = xyz(model, 0, 0, 1, 0),
     bc = b.cross(c);
   const n = g.attribute("normal");
-  const normal = unit(
+  let normal = unit(
     bc
       .multiply(n.swizzle("x"))
       .add(c.cross(a).multiply(n.swizzle("y")))
       .add(a.cross(b).multiply(n.swizzle("z"))),
   ).multiply(g.unary("sign", a.dot(bc)));
+  if (classic?.side === "back") normal = normal.negate();
+  if (classic?.side === "double") normal = normal.multiply(g.faceDirection());
   const position = model
     .multiply(g.vec4(g.attribute("position"), one))
     .swizzle("xyz");

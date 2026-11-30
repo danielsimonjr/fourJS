@@ -153,3 +153,5 @@ lighting contribution that the caster should block by this value.
 For a centered rotation, shear, or an imported affine transform, call `material.setTextureTransform("map", { matrix, texCoord: 0 })` with a `Matrix3`. The material copies its coefficients. Supply a new binding after editing the matrix. The GLB and USDZ material exporters preserve representable scale, rotation and translation. Bake sheared coordinates into a UV stream before exporting them.
 
 `mapTextureUv(texture, uv, out, matrix?, flipY?)` maps picking coordinates through an optional UV matrix, wraps each texture axis, and optionally converts V to a top-first image coordinate. For a centered texture rotation, build the matrix with `Matrix3.setUvTransform`. Supply the input vector as `out` to update it in place.
+
+A surface graph can read `builder.faceDirection()` in its fragment output. It returns +1 on a front-facing primitive and −1 on a back-facing primitive, accounting for the renderer's winding state and reflected transforms. Classic double-sided Lambert and Phong graphs use it to orient the lighting normal.
