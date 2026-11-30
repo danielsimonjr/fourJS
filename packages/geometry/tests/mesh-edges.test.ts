@@ -1,6 +1,7 @@
 import {
   BufferGeometry as ThreeGeometry,
   BufferAttribute as ThreeAttribute,
+  EdgesGeometry as ThreeEdges,
   WireframeGeometry as ThreeWireframe,
 } from "three";
 import { expect, it } from "vitest";
@@ -59,5 +60,30 @@ it.each([true, false])(
       new ThreeWireframe(upstream).getAttribute("position").array,
     );
     expect(result.vertexCount).toBe(indexed ? 12 : 18);
+  },
+);
+
+it.each([
+  [0, 1, 2, 0, 1, 2],
+  [0, 1, 2, 1, 0, 3, 0, 1, 4],
+  [0, 1, 2, 1, 5, 3, 0, 5, 4],
+])(
+  "matches r187 directed boundary and crease pairing for faces %j",
+  (...faces) => {
+    const positions = new Float32Array([
+      0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1, 0, 0.00001, 0, 0,
+    ]);
+    const indices = new Uint16Array(faces);
+    const geometry = new BufferGeometry({ positions, indices });
+    const upstream = new ThreeGeometry();
+    upstream.setAttribute("position", new ThreeAttribute(positions, 3));
+    upstream.setIndex(new ThreeAttribute(indices, 1));
+    for (const degrees of [1, 75, 135]) {
+      expect(
+        edgesGeometry(geometry, (degrees * Math.PI) / 180).positions,
+      ).toEqual(
+        new ThreeEdges(upstream, degrees).getAttribute("position").array,
+      );
+    }
   },
 );
