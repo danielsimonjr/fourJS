@@ -123,9 +123,15 @@ export const GPU_DISJOINT_EXT = 0x8fbb;
 export const QUERY_RESULT = 0x8866;
 /** `GL_QUERY_RESULT_AVAILABLE` — whether {@link GL.QUERY_RESULT} may be read. */
 export const QUERY_RESULT_AVAILABLE = 0x8867;
+/** Clockwise triangle winding. */
+export const CW = 0x0900;
+/** Front polygons when choosing cull faces. */
+export const FRONT = 0x0404;
+/** Back polygons when choosing cull faces. */
+export const BACK = 0x0405;
 /** `GL_CCW` — counter-clockwise front faces (§7a right-handed, Y-up). */
 export const CCW = 0x0901;
-/** `GL_CULL_FACE`, deliberately left disabled — see `webgl-renderer.ts`. */
+/** `GL_CULL_FACE`, triangle culling enable. */
 export const CULL_FACE = 0x0b44;
 /** `GL_DEPTH_TEST`. */
 export const DEPTH_TEST = 0x0b71;

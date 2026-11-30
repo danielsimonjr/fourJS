@@ -185,13 +185,20 @@ function twoPassScene(test: Harness): {
 
   const offscreenRoot = new Scene();
   offscreenRoot.add(
-    new Renderable(planeGeometry(), new UnlitMaterial({ color: [1, 0, 0, 1] })),
+    new Renderable(
+      planeGeometry(),
+      new UnlitMaterial({ side: "double", color: [1, 0, 0, 1] }),
+    ),
   );
 
   test.scene.add(
     new Renderable(
       planeGeometry(),
-      new UnlitMaterial({ color: [1, 1, 1, 1], map: target.colorTexture }),
+      new UnlitMaterial({
+        side: "double",
+        color: [1, 1, 1, 1],
+        map: target.colorTexture,
+      }),
     ),
   );
 
