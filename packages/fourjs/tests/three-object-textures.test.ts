@@ -27,8 +27,10 @@ it("restores the same native map on basic and standard scene materials, with sce
   const { doc, tex, a, b } = fixture();
   const model = parseThreeObject(doc);
   const map = model.textureResources.resolveTexture(tex.uuid)!;
-  expect(model.materials.get(a.uuid)!.material.map).toBe(map);
-  expect(model.materials.get(b.uuid)!.material.map).toBe(map);
+  for (const source of [a, b]) {
+    const material = model.materials.get(source.uuid)!.material;
+    expect("map" in material && material.map).toBe(map);
+  }
   const rows = (model.materials.get(b.uuid)!.material as StandardMaterial)
     .textureTransformRows!;
   const [u, v] = [0.13, 0.83];

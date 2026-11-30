@@ -42,6 +42,7 @@
 import { DEV, EventEmitter, FourError, devWarnOnce } from "@fourjs/core";
 import { Matrix4, linearToSrgb } from "@fourjs/math";
 import {
+  getSceneBackgroundColor,
   buildInterpolatedRenderList,
   buildRenderList,
   buildUnculledViewRenderList,
@@ -283,7 +284,7 @@ export class SvgRenderer implements Renderer {
       const vw = view.width * scaleX;
       const vh = view.height * scaleY;
       const top = height - (view.y * scaleY + vh);
-      const clear = view.clearColor;
+      const clear = getSceneBackgroundColor(root) ?? view.clearColor;
       this.#write(vs.clipRect, 0, "x", num(vx));
       this.#write(vs.clipRect, 1, "y", num(top));
       this.#write(vs.clipRect, 2, "width", num(vw));

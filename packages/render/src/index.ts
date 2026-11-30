@@ -330,6 +330,10 @@ export type {
   RenderTargetOptions,
   RenderTargetTexture,
 } from "./render-target.js";
+export {
+  createRgbShiftEffect,
+  createBleachBypassEffect,
+} from "./channel-effects.js";
 export { RenderTarget, isRenderTargetTexture } from "./render-target.js";
 export {
   RENDER_TARGET_COLOR_BYTES,
@@ -630,6 +634,10 @@ export {
   type PoissonDenoiseOptions,
 } from "./poisson-denoise.js";
 
+export {
+  getSceneBackgroundColor,
+  setSceneBackgroundColor,
+} from "./scene-background-color.js";
 export {
   getSceneTextureBackground,
   setSceneTextureBackground,

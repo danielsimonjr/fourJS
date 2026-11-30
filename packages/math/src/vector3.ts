@@ -48,7 +48,7 @@ export class Vector3 {
   }
 
   /** Sets all three components. */
-  set(x: number, y: number, z: number): this {
+  set(x: number, y: number, z = this.z): this {
     this.x = x;
     this.y = y;
     this.z = z;

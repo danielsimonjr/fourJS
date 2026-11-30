@@ -322,6 +322,8 @@ For WebGL, bind and populate a complete 2D color texture on the renderer's canva
 
 Assign the returned wrapper to a material map. Writes to the original allocation become visible on subsequent draws. The application must keep the handle valid while it is sampled, dispose the wrapper when finished, and release its own native texture. After context or device loss, create a new allocation and wrapper for the restored renderer.
 
+A render root can supply an opaque linear RGB background with `setSceneBackgroundColor(root, rgb)`. Each viewport clears its own rectangle to that color. Passing `null` restores each viewport's clear settings. WebGL2, WebGPU, Canvas 2D and SVG honor the same root setting.
+
 `setSceneTextureBackground(root, texture, { matrix, intensity })` draws a 2D image across each WebGL2 or WebGPU viewport behind scene geometry. The optional affine UV matrix is copied when assigned. Intensity scales sampled RGB and preserves alpha. Passing `null` reveals the cube background or viewport clear. The caller owns the texture.
 
 For photographic adjustments, pass `createExposureEffect(exposure)`, `createBrightnessContrastEffect(brightness, contrast)`, `createHueSaturationEffect(hue, saturation)`, or `createColorCorrectionEffect(power, multiply, add)` to `renderEffect`. All four operate on linear RGB and retain source alpha. Hue and saturation range from −1 to 1. Color correction accepts a separate exponent, gain and offset for each channel.
@@ -329,3 +331,5 @@ For photographic adjustments, pass `createExposureEffect(exposure)`, `createBrig
 Use `createSepiaEffect(amount)` for a variable-strength sepia matrix, `createColorifyEffect(tint)` to tint linear-sRGB luminance, or `createTechnicolorEffect()` for the opaque red/cyan two-strip approximation. Each factory returns a screen effect accepted by `renderEffect`. Sepia and colorify preserve source alpha.
 
 `createTriangleBlurEffect([du, dv])` samples RGBA along a line in normalized texture coordinates. For a separable two-dimensional blur, render a horizontal pass to an intermediate target and a vertical pass to the destination.
+
+`createRgbShiftEffect(amount, angle)` separates red and blue in opposite directions, with distance in UV units and angle in radians. `createBleachBypassEffect(opacity)` blends a luminance-based bleach bypass treatment with the original RGB. Both effects retain source alpha.

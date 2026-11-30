@@ -18,6 +18,7 @@ function workflow(name) {
 
 const ci = workflow("ci");
 const release = workflow("release");
+const verifyRelease = workflow("verify-release");
 const publish = release.jobs.release;
 const guard = publish.steps.find((step) => step.id === "current");
 const changesets = publish.steps.find((step) =>
@@ -33,16 +34,34 @@ test("routes eligible main pushes through full CI once and preserves the standal
   ]);
   assert.deepEqual(ci.on.pull_request.branches, ["main"]);
   assert.ok("workflow_dispatch" in release.on);
-  assert.equal(release.jobs.ci.uses, "./.github/workflows/ci.yml");
-  assert.equal(release.jobs.ci.needs, "candidate");
+  assert.equal(verifyRelease.jobs.ci.uses, "./.github/workflows/ci.yml");
+  assert.equal(verifyRelease.jobs.ci.needs, "candidate");
   assert.equal(
-    release.jobs.ci.if,
+    verifyRelease.jobs.ci.if,
     "needs.candidate.outputs.superseded != 'true'",
   );
-  assert.deepEqual(release.jobs.candidate.permissions, { contents: "read" });
+  assert.deepEqual(verifyRelease.jobs.candidate.permissions, {
+    contents: "read",
+  });
   assert.equal(
-    release.jobs.candidate.steps[0].if,
+    verifyRelease.jobs.candidate.steps[0].if,
     "github.event_name == 'push'",
+  );
+  assert.equal(release.jobs.ci.uses, "./.github/workflows/verify-release.yml");
+  assert.deepEqual(release.jobs.ci.concurrency, {
+    group:
+      "release-verify-${{ github.event_name == 'push' && github.ref || github.run_id }}",
+    "cancel-in-progress": false,
+    queue: "max",
+  });
+  assert.deepEqual(verifyRelease.permissions, { contents: "read" });
+  assert.equal(
+    verifyRelease.on.workflow_call.outputs.verified.value,
+    "${{ jobs.ci.outputs.verified }}",
+  );
+  assert.equal(
+    verifyRelease.on.workflow_call.outputs.superseded.value,
+    "${{ jobs.candidate.outputs.superseded == 'true' || jobs.ci.outputs.superseded == 'true' }}",
   );
   assert.equal(release.concurrency, undefined);
   assert.equal(ci.jobs.ci.name, "Build, test, and checks");
@@ -135,7 +154,7 @@ test("release consumes all verification results without queuing a status runner"
   assert.equal(tip.id, "tip");
   assert.equal(tip.if, "inputs.release_verification");
   assert.equal(ci.on.workflow_call.inputs.release_verification.default, false);
-  assert.equal(release.jobs.ci.with.release_verification, true);
+  assert.equal(verifyRelease.jobs.ci.with.release_verification, true);
   for (const job of [ci.jobs.unit, ci.jobs.coverage, ci.jobs.browser])
     assert.deepEqual(job.steps.at(-1), tip);
   const gates = ci.on.workflow_call.outputs.superseded.value;
@@ -203,7 +222,7 @@ test("skips the privileged queue only after a successful lookup of a different v
     assert.equal(result.status, 0);
     return readFileSync(output, "utf8").trim();
   };
-  const candidate = release.jobs.candidate.steps[0].run;
+  const candidate = verifyRelease.jobs.candidate.steps[0].run;
   const preflight = (tip, status) => lookup(tip, status, "", "push", candidate);
   assert.equal(preflight(next, 0), "superseded=true");
   assert.equal(preflight(current, 0), "");
