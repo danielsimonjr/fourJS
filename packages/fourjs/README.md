@@ -524,7 +524,7 @@ The VRML instance disposes embedded textures along with its generated materials 
 
 `parseThreeMaterial(document, { resolveTexture })` imports Three r187 Basic, Standard and Physical mesh material JSON. The result contains the native `material` and the source `uuid`, `name` and `userData`. Use `createThreeMaterialLoader(options)` with AssetManager for JSON files. The resolver receives each referenced texture UUID and its serialized definition, when available, and supplies caller-owned native storage with matching orientation, sampler and color space. For an Object JSON hierarchy, pass its texture records as `textureDefinitions`.
 
-The importer decodes sRGB hex colors into linear RGB, applies emission and sheen intensities, maps depth, side and stencil state, and preserves representable per-slot UV transforms. Native metallic and roughness sampling shares one texture’s B and G channels. Unsupported authored settings, including independent active metallic/roughness maps, UV shear, wireframe and shader materials, produce a field-specific error.
+The importer decodes sRGB hex colors into linear RGB, applies emission and sheen intensities, maps depth, side and stencil state, and preserves centered per-slot UV rotations with nonuniform or mirrored repeat. Native metallic and roughness sampling shares one texture’s B and G channels. Unsupported authored settings, including independent active metallic/roughness maps, light-map UV transforms, wireframe and shader materials, produce a field-specific error.
 
 ### Three.js texture resources
 
@@ -541,6 +541,8 @@ Look up a native map with `resources.resolveTexture(textureUuid)`. The binding i
 `parseThreeObject(json)` or `createThreeObjectLoader(options)` reads an `Object3D.toJSON()` document into a native root, node/resource UUID maps and node-to-animation attachments. Scene, Group, Object3D and Mesh nodes retain hierarchy, local transforms, visibility, layers and user data. Meshes reuse geometry and materials by UUID, honor material group assignments, and carry authored morph weights. Explicit matrix ownership preserves static shear. Supply a texture resolver for materials that reference texture UUIDs.
 
 Object JSON also imports PointsMaterial sprites and one-pixel LineBasicMaterial or LineDashedMaterial draws. Connected and closed lines expand into independent native line pairs per material group. Draws with matching topology share a geometry view. Dashed lines bake the imported lineDistance pattern and interpolate vertex colors and UVs at each dash boundary.
+
+Imported LOD groups resolve level UUIDs to their existing children. Distances and hysteresis control per-camera selection. A frozen group starts at the visible level saved by the producer and can switch through an explicit update.
 
 Use `asset.animationTarget(node)` to play a clip from `asset.nodeAnimations.get(node)` relative to that subtree. It also resolves named morph targets. Set `transformAuthority = "animation"` on nodes whose transforms are animated. `asset.dispose()` detaches the imported root and releases owned GPU-facing resources.
 
