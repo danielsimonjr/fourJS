@@ -1,0 +1,109 @@
+import { planeGeometry } from "@fourjs/geometry";
+import { ShadowMaterial, UnlitMaterial } from "@fourjs/materials";
+import { Mesh, RenderTarget } from "@fourjs/render";
+import {
+  WebglRenderer,
+  registerShadowPipeline,
+  registerGlShadowAtlas,
+} from "@fourjs/render-webgl";
+import { WebgpuRenderer } from "@fourjs/render-webgpu";
+import {
+  Scene,
+  OrthographicCamera,
+  DirectionalLight,
+  createFullscreenViewport,
+  resolveWorldTransforms,
+} from "@fourjs/scene";
+
+/** A fully shadowed receiver moves across both custom splits and the far transition. */
+export async function probeCascadeFade(backend: "webgl" | "webgpu") {
+  registerGlShadowAtlas();
+  registerShadowPipeline();
+  const renderer =
+    backend === "webgl" ? new WebglRenderer() : new WebgpuRenderer();
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 16;
+  await renderer.initialize({ canvas });
+  renderer.resize(16, 16);
+  const scene = new Scene(),
+    camera = new OrthographicCamera({
+      left: -1,
+      right: 1,
+      top: 1,
+      bottom: -1,
+      near: 0.1,
+      far: 5,
+    });
+  camera.position.set(0, 0, 4);
+  camera.updateProjectionMatrix();
+  const geometry = planeGeometry({ width: 2, height: 2 }),
+    half = planeGeometry({ width: 4, height: 4 });
+  const material = new ShadowMaterial(),
+    hidden = new UnlitMaterial({
+      shadowSide: "double",
+      colorWrite: false,
+      depthWrite: false,
+    });
+  const receiver = new Mesh(geometry, material),
+    blocker = new Mesh(half, hidden);
+  receiver.castShadow = false;
+  blocker.position.set(0, 0, 3);
+  const sun = new DirectionalLight({
+    castShadow: true,
+    shadow: {
+      mapSize: 64,
+      cascades: 2,
+      cascadeDistance: 4,
+      cascadeFade: 0.5,
+      cascadeBreaks: () => [0.5, 1],
+      far: 6,
+      bias: 0,
+    },
+  });
+  sun.position.z = 2;
+  scene.add(camera, receiver, blocker, sun);
+  const target = new RenderTarget({ width: 16, height: 16 });
+  const sampleRow = async (depth: number) => {
+    receiver.position.set(0, 0, 4 - depth);
+    resolveWorldTransforms(scene);
+    renderer.render(
+      scene,
+      [{ ...createFullscreenViewport(camera), clearColor: [1, 1, 1, 1] }],
+      undefined,
+      target,
+    );
+    const bytes = new Uint8Array(await renderer.readPixels(target));
+    return Array.from({ length: 16 }, (_, x) => bytes[(8 * 16 + x) * 4]);
+  };
+  try {
+    const values = [];
+    for (const depth of [1.75, 2, 2.5, 3, 3.25, 3.5, 3.75, 4, 4.25])
+      values.push((await sampleRow(depth))[8]);
+    sun.shadow.cascadeFade = 0;
+    const hard = (await sampleRow(3.75))[8];
+    // With the light parallel to the camera, translating the receiver in depth
+    // keeps each tile's filter pattern stationary while its blend weight changes.
+    sun.shadow.cascadeFade = 0.5;
+    sun.shadow.mapSize = 8;
+    blocker.position.set(-1.8, 0, 3.8);
+    const nearEdge = await sampleRow(1);
+    const midpoint = await sampleRow(1.5);
+    const farEdge = await sampleRow(2);
+    return { values, hard, nearEdge, midpoint, farEdge };
+  } finally {
+    renderer.dispose();
+    target.dispose();
+    geometry.dispose();
+    half.dispose();
+    material.dispose();
+    hidden.dispose();
+  }
+}
+
+declare global {
+  interface Window {
+    cascadeFadeProbe: typeof probeCascadeFade;
+  }
+}
+window.cascadeFadeProbe = probeCascadeFade;
+document.body.dataset["cascadeFade"] = "ready";
