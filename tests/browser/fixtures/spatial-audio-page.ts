@@ -1,6 +1,7 @@
 import { Group } from "@fourjs/scene";
 import {
   AudioBufferPlayer,
+  AudioBus,
   AudioFrequencyAnalyser,
   SpatialAudioPlugin,
 } from "fourJS/scene/audio";
@@ -94,3 +95,47 @@ declare global {
   }
 }
 window.audioBufferProbe = audioBufferProbe;
+
+/** Renders a delayed detuned ramp through a directional cone and replaceable listener filters. */
+async function renderCone(z: number) {
+  const hz = 8192;
+  const audio = new OfflineAudioContext(1, 1024, hz);
+  const spatial = new SpatialAudioPlugin(new Group(), audio.listener);
+  const emitter = new Group();
+  emitter.transform.position.z = z;
+  const listener = new AudioBus(audio.destination);
+  const filter = audio.createGain();
+  filter.gain.value = 0.25;
+  listener.setFilters([filter]);
+  listener.output.gain.value = 0.5;
+  const source = spatial.createPanner(emitter, listener.input, (panner) => {
+    panner.panningModel = "equalpower";
+    panner.coneInnerAngle = 30;
+    panner.coneOuterAngle = 60;
+    panner.coneOuterGain = 0;
+    panner.rolloffFactor = 0;
+  });
+  spatial.update();
+  const buffer = audio.createBuffer(1, 2048, hz);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = i / 2048;
+  const player = new AudioBufferPlayer(audio, buffer, source.panner);
+  player.detune = 1200;
+  player.play(0, 128 / hz);
+  const change = audio.suspend(512 / hz).then(() => {
+    listener.setFilters([]);
+    return audio.resume();
+  });
+  const [rendered] = await Promise.all([audio.startRendering(), change]);
+  source.dispose();
+  source.dispose();
+  listener.dispose();
+  listener.dispose();
+  return [64, 256, 640].map((i) => rendered.getChannelData(0)[i]);
+}
+declare global {
+  interface Window {
+    renderAudioCone: typeof renderCone;
+  }
+}
+window.renderAudioCone = renderCone;
