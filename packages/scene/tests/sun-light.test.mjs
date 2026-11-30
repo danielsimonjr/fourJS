@@ -1,12 +1,12 @@
 import { expect, it } from "vitest";
-import { SunLight } from "three/addons/lights/SunLight.js";
+import { SunLight as ThreeSunLight } from "three/addons/lights/SunLight.js";
 import { Group, Vector3 as ThreeVector } from "three";
 import { Matrix4, Vector3 } from "@fourjs/math";
-import { DirectionalLight, Node } from "../src/index.js";
+import { SunLight, Node } from "../src/index.js";
 
 it("emits parallel rays from the resolved world position like r187 SunLight", () => {
-  const sun = DirectionalLight.sun(),
-    reference = new SunLight();
+  const sun = new SunLight(),
+    reference = new ThreeSunLight();
   const rig = new Node(),
     upstreamRig = new Group();
   rig.add(sun);

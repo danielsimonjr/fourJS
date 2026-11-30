@@ -75,4 +75,4 @@ A `Gyroscope` group keeps its locally authored orientation in world space while 
 
 ### Position-driven sunlight
 
-Create a sun with `DirectionalLight.sun({ castShadow: true })`. Its parallel rays point from the resolved world position toward the origin. The sun starts directly overhead and defaults to two 1024-pixel shadow cascades with a 10% blend and a 500-unit range.
+Create a sun with `new SunLight({ castShadow: true })`. Its parallel rays point from the resolved world position toward the origin. The sun starts directly overhead and defaults to two 1024-pixel shadow cascades with a 10% blend and a 500-unit range.

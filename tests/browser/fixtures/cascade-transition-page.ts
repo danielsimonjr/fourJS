@@ -18,7 +18,7 @@ import {
 import {
   Scene,
   OrthographicCamera,
-  DirectionalLight,
+  SunLight,
   createFullscreenViewport,
   resolveWorldTransforms,
 } from "@fourjs/scene";
@@ -72,7 +72,7 @@ export async function probeCascadeFade(backend: "webgl" | "webgpu") {
   nodeReceiver.visible = false;
   receiver.castShadow = false;
   blocker.position.set(0, 0, 3);
-  const sun = DirectionalLight.sun({
+  const sun = new SunLight({
     castShadow: true,
     shadow: {
       mapSize: 64,

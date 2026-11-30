@@ -1,14 +1,14 @@
 import { expect, it } from "vitest";
 import { PerspectiveCamera as ThreeCamera } from "three";
-import { SunLight } from "three/addons/lights/SunLight.js";
-import { DirectionalLight, PerspectiveCamera, Scene } from "@fourjs/scene";
+import { SunLight as ThreeSunLight } from "three/addons/lights/SunLight.js";
+import { SunLight, PerspectiveCamera, Scene } from "@fourjs/scene";
 import { collectSceneLights, createSceneLights } from "../src/index.js";
 
 it("matches the r187 camera-dependent sunlight split depths and atlas dimensions", () => {
   const scene = new Scene();
-  const sun = DirectionalLight.sun({ castShadow: true });
+  const sun = new SunLight({ castShadow: true });
   scene.add(sun);
-  const reference = new SunLight();
+  const reference = new ThreeSunLight();
   reference.position.set(3, 6, 2);
   reference.updateMatrixWorld();
   sun.position.set(3, 6, 2);
