@@ -133,3 +133,66 @@ it("applies whole, component and matrix element channels atomically", async () =
     expect([...scene.nodes[0].matrix.slice(12, 15)]).toEqual([3, 6, 10]);
   }
 });
+it("inverts Bezier key time before evaluating independently curved vector components", async () => {
+  const data = (id: string, values: number[]) =>
+    src(id, "float_array", values.map(String), "float4", 4);
+  const tangents =
+    data("incoming", [0, 1, 0, 2, 0.7, 7, 0.8, 9, 2, 9, 2, 10]) +
+    data("outgoing", [0.1, 3, 0.4, 4, 1, 5, 1, 6, 2, 9, 2, 10]);
+  const controls =
+    '<input semantic="IN_TANGENT" source="#incoming"/><input semantic="OUT_TANGENT" source="#outgoing"/>';
+  const document = xml
+    .replace(
+      src(
+        "v",
+        "float_array",
+        ["1", "2", "3", "0", "5", "6", "7", "0", "9", "10", "11", "0"],
+        "float3",
+        4,
+      ),
+      src("v", "float_array", ["1", "2", "5", "6", "9", "10"], "float2", 2),
+    )
+    .replace('<sampler id="s">', tangents + '<sampler id="s">' + controls)
+    .replace("STEP LINEAR LINEAR", "BEZIER LINEAR LINEAR");
+  const [track] = (await load(document)).animations[0].tracks;
+  expect(sampleColladaTrack(track, 0.425)[0]).toBeCloseTo(
+    (1 + 3 * 3 + 3 * 7 + 5) / 8,
+    6,
+  );
+  expect(sampleColladaTrack(track, 0.575)[1]).toBeCloseTo(
+    (2 + 3 * 4 + 3 * 9 + 6) / 8,
+    6,
+  );
+  expect([...sampleColladaTrack(track, 0)]).toEqual([1, 2]);
+  expect([...sampleColladaTrack(track, 1.5)]).toEqual([7, 8]);
+  const shared =
+    src(
+      "incoming",
+      "float_array",
+      ["0", "1", "2", "0.7", "7", "9", "2", "9", "10"],
+      "float3",
+      3,
+    ) +
+    src(
+      "outgoing",
+      "float_array",
+      ["0.1", "3", "4", "1", "5", "6", "2", "9", "10"],
+      "float3",
+      3,
+    );
+  const [sharedTrack] = (await load(document.replace(tangents, shared)))
+    .animations[0].tracks;
+  expect([...sampleColladaTrack(sharedTrack, 0.425)]).toEqual([4.5, 5.875]);
+  expect(() =>
+    sampleColladaTrack({ ...track, incoming: undefined }, 0.5),
+  ).toThrow(/controls/);
+  await expect(
+    load(document.replace('type="float4"', 'type="float2"')),
+  ).rejects.toThrow(/dimensions/);
+  for (const [from, to] of [
+    ["0.7 7", "1.1 7"],
+    ["0.7 7", "NaN 7"],
+    ['source="#outgoing"', 'source="#absent"'],
+  ])
+    await expect(load(document.replace(from, to))).rejects.toThrow();
+});

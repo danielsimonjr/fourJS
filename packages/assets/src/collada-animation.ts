@@ -14,7 +14,10 @@ export interface ColladaAnimationTrack {
   times: Float64Array;
   values: Float32Array;
   width: number;
-  interpolation: readonly ("LINEAR" | "STEP")[];
+  interpolation: readonly ("LINEAR" | "STEP" | "BEZIER")[];
+  /** Per-key, per-component (time, value) control points. */
+  incoming?: Float64Array;
+  outgoing?: Float64Array;
 }
 /** Channels belonging to a clip, with times expressed in document seconds. */
 export interface ColladaAnimationClip {
@@ -136,16 +139,57 @@ export function readColladaAnimations(
         !v.every(Number.isFinite)
       )
         reject("Invalid COLLADA animation key.");
-      const modes: ("LINEAR" | "STEP")[] = [];
+      const modes: ("LINEAR" | "STEP" | "BEZIER")[] = [];
       if (inputs.some((i) => i.attrs.semantic === "INTERPOLATION")) {
         const m = input("INTERPOLATION");
         if (m.width !== 1 || m.count !== times.count)
           reject("Invalid COLLADA interpolation count.");
         for (const mode of m.data) {
-          if (mode !== "LINEAR" && mode !== "STEP")
+          if (mode !== "LINEAR" && mode !== "STEP" && mode !== "BEZIER")
             reject("Unsupported COLLADA interpolation " + mode + ".");
           modes.push(mode);
         }
+      }
+      let incoming: Float64Array | undefined,
+        outgoing: Float64Array | undefined;
+      if (modes.slice(0, -1).includes("BEZIER")) {
+        function controls(key: string) {
+          const data = input(key),
+            width = values.width;
+          if (
+            data.count !== t.length ||
+            (data.width !== width * 2 && data.width !== width + 1)
+          )
+            reject("Incompatible COLLADA Bezier tangent dimensions.");
+          budget.take(data.count * width * 16);
+          const pairs = new Float64Array(data.count * width * 2);
+          for (let i = 0; i < data.count; i++)
+            for (let j = 0; j < width; j++) {
+              const at = i * data.width,
+                pair = (i * width + j) * 2;
+              pairs[pair] = Number(
+                data.data[at + (data.width === width * 2 ? 2 * j : 0)],
+              );
+              pairs[pair + 1] = Number(
+                data.data[at + (data.width === width * 2 ? 2 * j + 1 : j + 1)],
+              );
+            }
+          if (!pairs.every(Number.isFinite))
+            reject("Invalid COLLADA Bezier control point.");
+          return pairs;
+        }
+        incoming = controls("IN_TANGENT");
+        outgoing = controls("OUT_TANGENT");
+        for (let i = 0; i < t.length - 1; i++)
+          if (modes[i] === "BEZIER") {
+            for (let j = 0; j < values.width; j++) {
+              const k = (i * values.width + j) * 2,
+                a = outgoing[k],
+                b = incoming[k + 2 * values.width];
+              if (a < t[i] || a > t[i + 1] || b < t[i] || b > t[i + 1])
+                reject("COLLADA Bezier tangent time outside key interval.");
+            }
+          }
       }
       result.push({
         target: ch.attrs.target,
@@ -153,6 +197,8 @@ export function readColladaAnimations(
         values: v,
         width: values.width,
         interpolation: modes,
+        incoming,
+        outgoing,
       });
     }
     tracks.set(a, result);
@@ -206,6 +252,10 @@ export function readColladaAnimations(
   });
 }
 
+function cubic(a: number, b: number, c: number, d: number, u: number) {
+  const t = 1 - u;
+  return t * t * t * a + 3 * t * t * u * b + 3 * t * u * u * c + u * u * u * d;
+}
 /** Samples scalar, vector or matrix channels, clamping outside their authored keys. */
 export function sampleColladaTrack(
   track: ColladaAnimationTrack,
@@ -223,7 +273,39 @@ export function sampleColladaTrack(
   }
   const key = Math.max(0, lo - 1),
     out = values.slice(key * width, (key + 1) * width);
-  if (lo > 0 && lo < times.length && track.interpolation[key] !== "STEP") {
+  if (lo === 0 || lo === times.length || time === times[key]) return out;
+  if (track.interpolation[key] === "BEZIER") {
+    if (!track.incoming || !track.outgoing)
+      reject("Missing COLLADA Bezier controls.");
+    for (let j = 0; j < width; j++) {
+      const a = 2 * (key * width + j),
+        b = a + 2 * width;
+      let lower = 0,
+        upper = 1;
+      // Control times need not be uniformly spaced, so invert the time curve first.
+      for (let step = 0; step < 52; step++) {
+        const u = (lower + upper) / 2;
+        if (
+          cubic(
+            times[key],
+            track.outgoing[a],
+            track.incoming[b],
+            times[lo],
+            u,
+          ) < time
+        )
+          lower = u;
+        else upper = u;
+      }
+      out[j] = cubic(
+        out[j],
+        track.outgoing[a + 1],
+        track.incoming[b + 1],
+        values[lo * width + j],
+        (lower + upper) / 2,
+      );
+    }
+  } else if (track.interpolation[key] !== "STEP") {
     const weight = (time - times[key]) / (times[lo] - times[key]);
     for (let j = 0; j < width; j++)
       out[j] += weight * (values[lo * width + j] - out[j]);
