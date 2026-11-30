@@ -1,7 +1,7 @@
-export { instantiateFbx, type FbxInstance } from "./fbx.js";
 export { instantiateMaterialXSurface } from "./materialx.js";
 export { instantiateLwo, type LwoInstance } from "./lwo.js";
 export { ArrowGuide, type ArrowGuideOptions } from "./arrow-guide.js";
+export { instantiateFbx, type FbxInstance } from "./fbx.js";
 // The umbrella package (§98): one namespace per workspace package, plus the
 // §45 composition root, which is the only API `four` owns rather than re-exports.
 export * as core from "@fourjs/core";
