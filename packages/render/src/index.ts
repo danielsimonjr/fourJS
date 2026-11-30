@@ -285,6 +285,7 @@ export {
   SHADER_LIGHT_SLOTS,
   SHADER_VALUE_COMPONENTS,
   analyzeShaderGraph,
+  graphForTangentStream,
   forEachShaderNodeReference,
   integerSampleType,
   resolveShaderSelect,
@@ -670,3 +671,8 @@ export {
   createDepthVisualizationEffect,
   type DepthVisualizationOptions,
 } from "./composite-effects.js";
+export {
+  copyTextureSource,
+  cloneDataTexture,
+  cloneRenderTarget,
+} from "./copy-texture.js";
