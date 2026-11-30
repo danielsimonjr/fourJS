@@ -59,3 +59,31 @@ it("checks file limits, topology, declared lengths and input dialect", async () 
     /maximumDecodedBytes/,
   );
 });
+
+it("rejects malformed ASCII records and incomplete geometry arrays", async () => {
+  for (const [text, message] of [
+    [fixture + 'Bad: "unfinished', /Invalid FBX token/],
+    [fixture + "Bad: value:", /Unexpected FBX colon/],
+    [fixture + "{", /Invalid FBX nesting/],
+    [fixture + "Group:{".repeat(130), /Invalid FBX nesting/],
+    [fixture.replace("Vertices:", "Unknown:"), /Vertices array count/],
+    [fixture.replace("a: 0,0,0", "unknown: 0,0,0"), /Vertices array count/],
+    [
+      fixture.replace("*15", "*14").replace("1,1,0, 0,2,0", "1,1,0, 0,2"),
+      /vertex components/,
+    ],
+    [fixture.replace("0,0,0", '"",0,0'), /coordinate/],
+    [fixture.replace("0,1,2,3,-5", '"",1,2,3,-5'), /control point/],
+    [fixture.replace("0,1,2,3,-5", "0,1.5,2,3,-5"), /control point/],
+  ] as const)
+    await expect(load(text)).rejects.toThrow(message);
+});
+
+it("accepts CR and CRLF records with quoted escaped names", async () => {
+  for (const newline of ["\r", "\r\n"]) {
+    const renamed = fixture
+      .replace("panel; {left}", String.raw`a\"b\\c`)
+      .replaceAll("\n", newline);
+    expect((await load(renamed)).meshes[0].name).toBe('a"b\\c');
+  }
+});

@@ -148,3 +148,26 @@ it("checks record and decoded-array extents", async () => {
     await expect(read(bad)).rejects.toThrow();
   }
 });
+
+it("validates typed object IDs, geometry names, null records and property extents", async () => {
+  const original = fixture(7400, false);
+  const props = original.indexOf("Geometry") + 8;
+  const string = props + 9;
+  const edits: [number, number, number, string][] = [
+    [23, 4, 8000, "version"],
+    [props, 1, 73, "identifier"],
+    [original.indexOf("Vertices") + 8, 1, 105, "numeric property"],
+    [original.indexOf("PolygonVertexIndex") + 18, 1, 100, "numeric property"],
+    [string, 1, 70, "geometry string"],
+    [string + 1, 4, 10000, "geometry string"],
+    [original.length - 9, 4, 1, "null record"],
+    [original.lastIndexOf("Objects"), 1, 88, "Missing FBX Objects"],
+  ];
+  for (const [offset, width, value, message] of edits) {
+    const b = Buffer.from(original);
+    b.writeUIntLE(value, offset, width);
+    await expect(read(b)).rejects.toThrow(message);
+  }
+  const short = original.subarray(0, original.length - 8);
+  await expect(read(short)).rejects.toThrow("Truncated FBX record");
+});
