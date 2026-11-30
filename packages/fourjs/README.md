@@ -409,5 +409,4 @@ For asset-manager loading, `createNativeObjLoader({ readLibrary, resolveTexture 
 FBX polygons with different material slots become ordered native draws. Shared
 models reuse the range geometries while resolving their own material connections.
 
-
 Use `instantiateRhino(asset)` to build a native layer hierarchy containing shaded triangle meshes and unlit point draws in original Rhino coordinates. The returned instance owns its geometries and materials. Call `dispose()` when removing it.
