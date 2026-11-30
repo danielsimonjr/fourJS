@@ -24,7 +24,7 @@ import { varianceShadowParams } from "./variance-shadows.js";
  *   frame's views, so a renderer passes the union of its views' layer masks.
  *   Per-item light lists would need a per-draw uniform in every shader
  *   family and are not supported;
- * - the first visible, enabled **hemisphere** light — a two-colour
+ * - visible, enabled **hemisphere** lights — a two-colour
  *   directional ambient (sky / ground) beside the scene term. Exactly
  *   one, the same first-match rule;
  * - up to {@link MAX_PUNCTUAL_LIGHTS} **point, spot and rectangular** lights, flattened
@@ -330,6 +330,11 @@ export interface PointLightSource extends PunctualLightSourceBase {
 
 /** A {@link PunctualLightSourceBase} with a cone — §68's spot light. */
 export interface SpotLightSource extends PunctualLightSourceBase {
+  /** Authored lens for the spotlight's perspective shadow tile. */
+  readonly shadowProjection?: {
+    readonly focus: number;
+    readonly aspect: number;
+  };
   /** Optional photometric distribution. */
   readonly iesMap?: IesAngularTexture | null;
   /** Packs the emitter frame into this light slot. */
@@ -373,6 +378,8 @@ export interface AmbientLightSource {
  * node's +Y in world space.
  */
 export interface HemisphereLightSource {
+  /** Accumulates additional hemisphere emitters into constant and linear RGB terms. */
+  addHemisphereCoefficients?(coefficients: Float32Array, axis: Vector3): void;
   /** The brand {@link collectSceneLights} recognises. A literal `true`. */
   readonly isHemisphereLight: true;
 
@@ -997,52 +1004,42 @@ function collectFrom(node: Node, out: SceneLights): void {
   if (!node.visible || !node.enabled) {
     return;
   }
-  if (isDirectionalLightSource(node)) {
-    if (lightOnLayer(node)) {
+  if (lightOnLayer(node)) {
+    if (isDirectionalLightSource(node)) {
       walkDirectionalFound += 1;
       if (walkPrimary === null) {
         walkPrimary = node;
       } else if (walkExtraCount < MAX_DIRECTIONAL_LIGHTS - 1) {
         writeExtraDirectional(node, out);
       }
-    }
-  } else if (
-    "isLightProbeGrid" in node &&
-    node.isLightProbeGrid === true &&
-    lightOnLayer(node)
-  ) {
-    out.probeGrids.push(node as LightProbeGrid);
-  } else if (
-    "isLightProbe" in node &&
-    node.isLightProbe === true &&
-    lightOnLayer(node)
-  ) {
-    const probe = node as LightProbe;
-    out.hasLightProbe = true;
-    probe.addDiffuseCoefficients(out.probeCoefficients, out.ambientColor);
-  } else if (isHemisphereLightSource(node)) {
-    if (!out.hasHemisphereLight && lightOnLayer(node)) {
-      writeHemisphereLight(node, out);
-    }
-  } else if (
-    "isRectAreaLight" in node &&
-    node.isRectAreaLight === true &&
-    lightOnLayer(node)
-  ) {
-    walkPunctualFound += 1;
-    if (out.punctualCount < MAX_PUNCTUAL_LIGHTS) {
-      (node as RectAreaLight).writeLightSlot(out, out.punctualCount++);
-    }
-  } else if (isPunctualLightSource(node) && lightOnLayer(node)) {
-    walkPunctualFound += 1;
-    if (out.punctualCount < MAX_PUNCTUAL_LIGHTS) {
-      writePunctualLight(node, out);
-      if (node.castShadow === true && node.shadow !== undefined) {
-        walkShadowFound += 1;
-        if (walkShadowCount < MAX_SHADOWED_PUNCTUAL_LIGHTS) {
-          walkShadowLights[walkShadowCount] = node;
-          walkShadowSlots[walkShadowCount] = out.punctualCount - 1;
-          walkShadowCount += 1;
+    } else if ("isLightProbeGrid" in node && node.isLightProbeGrid === true) {
+      out.probeGrids.push(node as LightProbeGrid);
+    } else if ("isLightProbe" in node && node.isLightProbe === true) {
+      const probe = node as LightProbe;
+      out.hasLightProbe = true;
+      probe.addDiffuseCoefficients(out.probeCoefficients, out.ambientColor);
+    } else if (isHemisphereLightSource(node)) {
+      if (!out.hasHemisphereLight) writeHemisphereLight(node, out);
+      else if (node.addHemisphereCoefficients) {
+        out.hasLightProbe = true;
+        node.addHemisphereCoefficients(out.probeCoefficients, lightScratch);
+      }
+    } else if ("isRectAreaLight" in node && node.isRectAreaLight === true) {
+      walkPunctualFound += 1;
+      if (out.punctualCount < MAX_PUNCTUAL_LIGHTS) {
+        (node as RectAreaLight).writeLightSlot(out, out.punctualCount++);
+      }
+    } else if (isPunctualLightSource(node)) {
+      walkPunctualFound += 1;
+      if (out.punctualCount < MAX_PUNCTUAL_LIGHTS) {
+        writePunctualLight(node, out);
+        if (node.castShadow === true && node.shadow !== undefined) {
+          walkShadowFound += 1;
+          if (walkShadowCount < MAX_SHADOWED_PUNCTUAL_LIGHTS) {
+            walkShadowLights[walkShadowCount] = node;
+            walkShadowSlots[walkShadowCount] = out.punctualCount - 1;
+            walkShadowCount += 1;
+          }
         }
       }
     }
@@ -1106,6 +1103,10 @@ function allocateShadowAtlas(
     out.shadowPunctualRange[params] = shadow.near;
     out.shadowPunctualRange[params + 1] = shadow.far;
     if (kind === SHADOW_KIND_SPOT) {
+      const spot = light as SpotLightSource;
+      const lens = spot.shadowProjection;
+      const far = lens && spot.range > shadow.near ? spot.range : shadow.far;
+      out.shadowPunctualRange[params + 1] = far;
       const matrix = out.shadowTileMatrices[tiles];
       writeSpotShadowMatrix(
         matrix,
@@ -1115,9 +1116,10 @@ function allocateShadowAtlas(
         out.punctualDirections[vector],
         out.punctualDirections[vector + 1],
         out.punctualDirections[vector + 2],
-        (light as SpotLightSource).outerConeAngle,
+        spot.outerConeAngle * (lens?.focus ?? 1),
         shadow.near,
-        shadow.far,
+        far,
+        lens?.aspect,
       );
       out.shadowSpotMatrices.set(matrix.elements, accepted * 16);
     } else {

@@ -10,6 +10,7 @@ import {
   PointLight,
   RectAreaLight,
   SpotLight,
+  setSpotShadowProjection,
   resolveWorldTransform,
   type Node,
 } from "@fourjs/scene";
@@ -161,6 +162,17 @@ function shadow(
       value({ w: size[0] }, "w", 512),
       value({ h: size[1] }, "h", 512),
     );
+  if (light instanceof SpotLight) {
+    const tileAspect =
+      Array.isArray(size) && size.length === 2
+        ? value({ w: size[0] }, "w", 512) / value({ h: size[1] }, "h", 512)
+        : 1;
+    setSpotShadowProjection(
+      light,
+      value(s, "focus", 1),
+      value(s, "aspect", 1) * tileAspect,
+    );
+  }
   settings.near = value(c, "near", 0.5);
   settings.far = value(c, "far", 500);
   if (light instanceof TargetDirectional) {
