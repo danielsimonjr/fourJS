@@ -296,7 +296,7 @@ use linear sRGB, straight alpha, and bottom-row-first storage with linear filter
 The default decoder uses native JPEG XL with linear float16 Canvas2D and
 unlimited HDR headroom where supported. Otherwise it loads the portable JPEG XL
 decoder on demand, converts source primaries to linear Rec.709, and packs binary16
-components. Select `decoder: "native"` or `"portable"` to require one path.
+components. PQ and HLG use 203 cd/m² as extended-sRGB reference white. Select `decoder: "native"` or `"portable"` to require one path.
 The portable decoder accepts enumerated color encodings and supported RGB/gray
 ICC profiles. Unsupported profiles produce a decode error.
 

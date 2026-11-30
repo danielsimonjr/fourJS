@@ -162,3 +162,25 @@ it("converts wide-gamut primaries to linear sRGB and retains negative components
     1.0419921875, -0.07861328125, 0.25,
   ]);
 });
+
+it.each([
+  ["pq", 10000 / 203],
+  ["hlg", 1000 / 203],
+] as const)(
+  "maps %s display luminance to 203-nit extended-sRGB reference white",
+  async (mode, peak) => {
+    const image = await parse(
+      readFileSync(
+        new URL("./fixtures/jxl/rec2020-" + mode + ".jxl", import.meta.url),
+      ),
+      { decoder: "portable" },
+    );
+    const values = Array.from(
+      new Uint16Array(image.data.buffer),
+      decodeFloat16,
+    );
+    expect(values[0]).toBeCloseTo(peak, 1);
+    expect(values[3]).toBe(1);
+    expect(values[12]).toBeCloseTo(mode === "hlg" ? 1 : 4.844, 2);
+  },
+);

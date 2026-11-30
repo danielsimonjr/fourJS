@@ -54,6 +54,33 @@ test("preserves JPEG XL HDR range and alpha through available decoders and nativ
       "Native JPEG XL with linear float16 HDR Canvas2D is unavailable",
     );
   else expect(native).toEqual(samples);
+  for (const transfer of ["pq", "hlg"]) {
+    const hdr = [
+      ...readFileSync(
+        new URL(
+          "../../packages/assets/tests/fixtures/jxl/rec2020-" +
+            transfer +
+            ".jxl",
+          import.meta.url,
+        ),
+      ),
+    ];
+    const portable = await page.evaluate(
+      (b) => window.probeJxl(b, "portable"),
+      hdr,
+    );
+    const actual = await page.evaluate((b) => window.probeJxl(b, "auto"), hdr);
+    expect(portable[0]).toBeCloseTo(
+      (transfer === "pq" ? 10000 : 1000) / 203,
+      1,
+    );
+    // Platform color management and transfer precision can vary at half-float boundaries.
+    actual.forEach((v, i) =>
+      expect(Math.abs(v - portable[i])).toBeLessThan(
+        Math.max(0.001, Math.abs(portable[i]) * 0.01),
+      ),
+    );
+  }
   for (const backend of ["webgl", "webgpu"] as const) {
     const stored = await page.evaluate(
       ([b, r]) => window.probeJxl(b, "auto", r),

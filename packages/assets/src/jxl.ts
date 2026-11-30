@@ -82,10 +82,27 @@ export function createJxlLoader(
           source.linearColorSpace,
           "linear-rec709",
         );
+        const metadata = source.metadata;
+        let transfer = metadata?.transferFunction;
+        if (metadata?.iccProfile instanceof Uint8Array) {
+          const { interpretIccProfile } =
+            await import("hdrify/dist/color/iccPolicy.js");
+          transfer = interpretIccProfile(metadata.iccProfile, "JPEG XL").cicp
+            ?.transferFunction;
+        }
+        // Absolute PQ and display-referred HLG are expressed relative to the decoder's peak.
+        // Extended linear sRGB uses BT.2408 reference white (203 cd/m²).
+        const peak = metadata?.linearReferenceWhiteNits;
+        const scale =
+          (transfer === "pq" || transfer === "hlg") && typeof peak === "number"
+            ? peak / 203
+            : 1;
         image = {
           width,
           height,
-          pixels: Uint16Array.from(values, encodeFloat16),
+          pixels: Uint16Array.from(values, (v, i) =>
+            encodeFloat16(i % 4 === 3 ? v : v * scale),
+          ),
         };
       }
       const { width, height, pixels } = image;
