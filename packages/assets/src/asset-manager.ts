@@ -1503,6 +1503,7 @@ export class AssetManager<TSignal = never> implements Disposable {
   /** Cancels current pending loads and active raw streams. Settled references and future requests remain usable. */
   abort(): this {
     const pending = [...this.#pending];
+    this.#pending.clear();
     for (const operation of pending) operation.abort();
     return this;
   }
@@ -2055,9 +2056,13 @@ export class AssetManager<TSignal = never> implements Disposable {
     const timer = this.#timer;
     const handle = this.#abortController?.();
     let aborted = false;
+    let body: AsyncGenerator<Uint8Array> | undefined;
     const pending = new PendingAsset(url, "stream", () => {
       aborted = true;
       handle?.abort();
+      // A consumer may be paused at a yielded chunk and never ask for the next one.
+      void body?.return(undefined).catch(() => undefined);
+      this.#pending.delete(pending);
     });
     this.#pending.add(pending);
     const onAbort = () => pending.abort();
@@ -2129,7 +2134,8 @@ export class AssetManager<TSignal = never> implements Disposable {
         throw abortFailure(url, "stream");
       }
       let loaded = 0;
-      for await (const chunk of iterateBody(response, pending)) {
+      body = iterateBody(response, pending);
+      for await (const chunk of body) {
         if (aborted || isAborted()) {
           throw abortFailure(url, "stream");
         }
@@ -2141,6 +2147,7 @@ export class AssetManager<TSignal = never> implements Disposable {
           throw refuse(loaded);
         }
         yield chunk;
+        if (pending.failure) throw pending.failure;
       }
     } finally {
       this.#pending.delete(pending);
