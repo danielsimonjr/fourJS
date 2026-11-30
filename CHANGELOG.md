@@ -165,6 +165,7 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ### Added
 
+- Added backlit dielectric scattering on both GPUs and glTF `KHR_materials_diffuse_transmission` import and GLB export.
 - Added wavelength-dependent dielectric refraction and glTF `KHR_materials_dispersion` round trips.
 - **WebGL shader-family seams (2026-11-04, W11.5)**: the shadow atlas and the 2–4 morph target
   programs are opt-in registrations (`registerGlShadowAtlas()`, `registerGlMorphTargets()`), like

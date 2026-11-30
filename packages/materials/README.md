@@ -74,3 +74,9 @@ handedness when available. Without tangents, the renderer reconstructs the
 frame using the selected texture coordinates. Each layer’s map can use a
 downward-V convention through `normalMapFlipY` or `clearcoatNormalMapFlipY`.
 The glTF importer and exporter convert between the two conventions.
+
+### Diffuse transmission
+
+`diffuseTransmission` moves a fraction of the dielectric diffuse response from the lit side of a surface to its opposite side. `diffuseTransmissionColor` controls the transmitted linear RGB independently of reflected base color. The factor map uses linear alpha and the color map uses sRGB RGB. Both maps retain independent UV sets and transforms. Metalness and specular transmission reduce the remaining diffuse energy. Thin surfaces scatter locally. Volumes use the authored optical thickness and Beer–Lambert attenuation as a local approximation of transport through the medium.
+
+Both GPU backends support directional, punctual, ambient, probe and cube environment lighting. For mapped diffuse transmission, each camera samples the authored textures into a per-material color/strength image. A second region stores occlusion and thickness when needed. The image uses the existing occlusion texture binding, preserving the baseline sampler count.
