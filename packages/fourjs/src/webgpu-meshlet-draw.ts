@@ -146,6 +146,14 @@ export class WebgpuMeshletDraw<M extends Material> {
         throw error;
       }
   }
+  /** Encodes this selection with vertex pulling. Its indexed commands use zero base vertex and first instance, so their first four words also describe a vertex-pulling draw. */
+  drawVisibleTriangles(
+    pass: import("@fourjs/render-webgpu").GpuRenderPassEncoder,
+  ): void {
+    if (this.#disposed) throw new RangeError("Meshlet draw is disposed.");
+    for (let i = 0; i < this.#count; i++)
+      pass.drawIndirect(this.#resources[2].buffer, 20 * i);
+  }
   /** Dispatches frustum, LOD and optional backface visibility before drawing the mesh with this camera. */
   update(
     camera: Camera,

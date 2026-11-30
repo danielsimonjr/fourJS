@@ -3,7 +3,13 @@ import { ModelBudget, modelError } from "./model-package.js";
 
 /** An authored scalar, tuple, array or dictionary in a USD layer. */
 export type UsdValue =
-  string | number | boolean | null | UsdValue[] | ReadonlyMap<string, UsdValue>;
+  | string
+  | number
+  | bigint
+  | boolean
+  | null
+  | UsdValue[]
+  | ReadonlyMap<string, UsdValue>;
 /** An attribute or relationship and its authored metadata. */
 export interface UsdProperty {
   readonly typeName: string;
