@@ -89,7 +89,7 @@ function prepareBakeFaces(
       const material = slots
         ? slots[group!.materialIndex]
         : (mesh.material as Material);
-      if (!material) continue;
+      if (!material || material.visible === false) continue;
       const range = geometryPrimitiveRange(geometry, group);
       for (let i = range.start; i < range.start + range.count; i += 3) {
         const a = vertices[indices?.[i] ?? i],

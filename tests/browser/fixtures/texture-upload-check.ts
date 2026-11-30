@@ -126,6 +126,28 @@ export function registerTextureUploadTest(): void {
       }
     }
   });
+  test("material visibility and grouped scene overrides match r187", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "material-visibility-page.mjs",
+      "[data-material-visibility=ready]",
+    );
+    const rows = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            materialVisibilityProbe(gpu: boolean): Promise<number[][][]>;
+          }
+        ).materialVisibilityProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    for (const [actual, expected] of rows) expect(actual).toEqual(expected);
+    expect(rows[0][0]).toEqual([255, 0, 0, 0, 255, 0]);
+    expect(rows[2][0]).toEqual([0, 0, 0, 0, 0, 255]);
+    expect(rows[4][0]).toEqual([0, 0, 0, 0, 0, 0]);
+  });
   test("PBR tinted dielectric and mixed-metal diffuse energy matches r187", async ({
     page,
   }, info) => {

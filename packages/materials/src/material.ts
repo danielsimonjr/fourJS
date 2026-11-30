@@ -188,6 +188,8 @@ export interface PolygonOffset {
  * initializes — see {@link Material}.
  */
 export interface MaterialOptions {
+  /** Whether surfaces using this material are rendered. Defaults to true. */
+  visible?: boolean;
   /** Faces drawn in color and picking passes. Defaults to front. */
   side?: MaterialSide;
   /** Draw double-sided transparent triangles once. Defaults to false. */
@@ -308,6 +310,9 @@ export abstract class Material implements Disposable {
    * test double stand in for a material at all.
    */
   abstract readonly kind: string;
+
+  /** Controls rendering of each surface or geometry group using this material. */
+  visible: boolean;
 
   /** Whether this surface accepts the scene override during rendering. */
   allowOverride: boolean;
@@ -527,6 +532,7 @@ export abstract class Material implements Disposable {
     this.id = `${idPrefix}-${String(nextMaterialId)}`;
     nextMaterialId += 1;
     this.forceSinglePass = options.forceSinglePass ?? false;
+    this.visible = options.visible ?? true;
     this.allowOverride = options.allowOverride ?? true;
     if (options.side !== undefined) this.side = options.side;
     if (options.shadowSide !== undefined) this.shadowSide = options.shadowSide;

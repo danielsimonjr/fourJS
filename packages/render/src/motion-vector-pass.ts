@@ -147,6 +147,7 @@ export class MotionVectorPass {
         const m = original[i];
         if (
           !m ||
+          m.visible === false ||
           m.disposed ||
           m.transparent ||
           !m.depthTest ||

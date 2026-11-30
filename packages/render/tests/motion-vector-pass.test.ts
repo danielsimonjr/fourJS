@@ -65,6 +65,10 @@ it("commits exposure history after a successful draw and isolates caller resourc
   pass.reset();
   capture();
   expect(delta).toBe(0);
+  material.visible = false;
+  capture();
+  expect(count).toBe(0);
+  material.visible = true;
   mesh.layers = 2;
   camera.layers = 1;
   capture();
