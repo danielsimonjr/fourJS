@@ -109,14 +109,12 @@ it("uses each triangle's material slot, preserves draw order and shares draws ac
     renderGeometry: { ...geometry, materialIndices: indices },
   };
   const slots = [...asset.materials.keys()];
-  const models = asset.models
-    .slice(0, 2)
-    .map((m) => ({
-      ...m,
-      parent: undefined,
-      meshIds: [mesh.id],
-      materialIds: slots,
-    }));
+  const models = asset.models.slice(0, 2).map((m) => ({
+    ...m,
+    parent: undefined,
+    meshIds: [mesh.id],
+    materialIds: slots,
+  }));
   const out = instantiateFbx({ ...asset, meshes: [mesh], models });
   expect(out.meshes).toHaveLength(6);
   expect(out.meshes.slice(0, 3).map((m) => m.material)).toEqual(
