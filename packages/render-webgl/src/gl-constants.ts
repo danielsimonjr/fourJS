@@ -133,6 +133,7 @@ export const BACK = 0x0405;
 export const CCW = 0x0901;
 /** `GL_CULL_FACE`, triangle culling enable. */
 export const CULL_FACE = 0x0b44;
+export const POLYGON_OFFSET_FILL = 0x8037;
 /** `GL_DEPTH_TEST`. */
 export const DEPTH_TEST = 0x0b71;
 /** `GL_BLEND` — enabled around sprite and particle passes; see `webgl-renderer.ts`. */
