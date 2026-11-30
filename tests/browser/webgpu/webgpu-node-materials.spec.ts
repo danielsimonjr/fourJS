@@ -43,6 +43,7 @@
  * quantisation.
  */
 
+import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
@@ -533,6 +534,43 @@ function pageStreams(
 const SKIP = "no WebGPU adapter — is --enable-unsafe-webgpu still set?";
 
 test.describe("§60 node materials on a real WebGPU adapter (WP-R1.9)", () => {
+  test("renders offline GLSL graph output against the r187 WGSL transpiler", async ({
+    page,
+  }) => {
+    await page.goto(`http://localhost:${String(PORT)}/`);
+    const file = (relative: string) =>
+      fileURLToPath(new URL(relative, import.meta.url));
+    const input = file("../fixtures/transpiler-gradient.glsl");
+    const compile = (script: string) =>
+      execFileSync(process.execPath, [file(script), input], {
+        encoding: "utf8",
+      });
+    const graph = JSON.parse(
+      compile("../../../tools/transpile-glsl.mjs"),
+    ) as ShaderGraph;
+    const native = emitShaderGraphWgsl(graph).code;
+    const reference = compile("../fixtures/reference-glsl-wgsl.mjs");
+    // Keep vertex coordinates and attachment state identical for both fragment functions.
+    const oracle =
+      native.slice(0, native.indexOf("@fragment")) +
+      reference +
+      "\n@fragment fn fragmentMain(input: VertexOutput) -> @location(0) vec4f { return shade(input.v_uv); }";
+    const draw = (shader: string) =>
+      inPage<ScreenResult>(page, SCREEN_SCRIPT, {
+        size: SIZE,
+        shader,
+        blockBytes: 0,
+        blockFloats: [],
+        blockGroup: -1,
+        withTexture: false,
+      });
+    const expected = await draw(oracle);
+    test.skip(!expected.adapter, SKIP);
+    expect(expected.error).toBeNull();
+    expect(expected.top[1] - expected.bottom[1]).toBeGreaterThan(200);
+    expect(await draw(native)).toEqual(expected);
+  });
+
   test("the block-only and full surface module shapes compile and rasterise", async ({
     page,
   }) => {
