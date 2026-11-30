@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { createSpzLoader } from "../src/spz.js";
 function header(version: number, count = 1) {
   const b = new Uint8Array(16),
@@ -74,6 +74,32 @@ it("validates each v4 stream before passing its range to the decoder", async () 
     );
   }
   await expect(load(b)).rejects.toThrow();
+  // Stand in for host Zstandard support and vary the emitted chunk sizes.
+  for (const extra of [0, 1, -1]) {
+    vi.stubGlobal(
+      "DecompressionStream",
+      class extends TransformStream<Uint8Array, Uint8Array> {
+        constructor() {
+          super({
+            transform(chunk, controller) {
+              const length = chunk.length + extra;
+              controller.enqueue(new Uint8Array(length).subarray(0, 1));
+              controller.enqueue(new Uint8Array(Math.max(0, length - 1)));
+            },
+          });
+        }
+      },
+    );
+    try {
+      if (extra === 0) expect((await load(b)).positions.length).toBe(3);
+      else
+        await expect(load(b)).rejects.toThrow(
+          "Unexpected SPZ stream output length",
+        );
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  }
   v.setBigUint64(20, 999n, true);
   await expect(loader.load(new Response(b), "sample")).rejects.toThrow();
   await expect(load(new Uint8Array(12))).rejects.toThrow();
