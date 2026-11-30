@@ -1,6 +1,10 @@
 import type { Material } from "@fourjs/materials";
 import { Frustum, Matrix4, Vector3, type DepthRange } from "@fourjs/math";
-import { resolveWorldTransform, type Camera } from "@fourjs/scene";
+import {
+  copyCameraProjection,
+  resolveWorldTransform,
+  type Camera,
+} from "@fourjs/scene";
 import { computeWorldBoundingSphere } from "./bounds.js";
 import type { Renderable } from "./renderable.js";
 import type { Sprite } from "./sprite.js";
@@ -23,19 +27,22 @@ export class FrustumArray {
     return this.#count;
   }
 
-  /** Rebuilds each camera's projection and parent-aware view, then caches their world-space planes. Accepts native cameras or viewports. */
+  /** Caches world-space planes from each camera's authored projection and current parent-aware view. Accepts native cameras or viewports. */
   setFromCameras(
     views: readonly (Camera | FrustumView)[],
-    depthRange: DepthRange = "negative-one-to-one",
+    depthRange?: DepthRange,
   ): this {
     for (let i = 0; i < views.length; i++) {
       const view = views[i];
       const camera = "camera" in view ? view.camera : view;
       const range =
-        "camera" in view ? (view.depthRange ?? depthRange) : depthRange;
-      camera.updateProjectionMatrix(range);
+        ("camera" in view ? view.depthRange : undefined) ??
+        depthRange ??
+        camera.projectionDepthRange;
       camera.updateViewMatrix();
-      this.#matrix.multiplyMatrices(camera.projectionMatrix, camera.viewMatrix);
+      copyCameraProjection(camera, this.#matrix, range).multiply(
+        camera.viewMatrix,
+      );
       (this.#pool[i] ??= new Frustum()).setFromViewProjection(
         this.#matrix,
         range,
