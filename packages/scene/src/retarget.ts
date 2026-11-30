@@ -151,6 +151,11 @@ export class SkeletonRetarget {
     }
   }
 
+  /** Target joints in the same order as the resolved mapping. */
+  get targetJoints(): readonly Bone[] {
+    return this.#pairs.map((pair) => pair.target);
+  }
+
   /** Applies source rest-relative angular motion and optional scaled root displacement to the target. */
   update(): void {
     for (const p of this.#pairs) {

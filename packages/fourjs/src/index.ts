@@ -219,6 +219,8 @@ export { startWebXRPresentation } from "./webxr.js";
 export { SkeletonGuide } from "./skeleton-guide.js";
 export { instantiateBvh, type BvhInstance } from "./bvh.js";
 
+export { bakeRetargetClip, type BakeRetargetOptions } from "./retarget-clip.js";
+
 export {
   SceneCollisionIndex,
   type SceneTriangleSource,
@@ -229,3 +231,10 @@ export {
   type TdsInstance,
   type TdsTextureResolver,
 } from "./tds.js";
+
+export type {
+  WebXRCompositionLayer,
+  WebXRShapeInit,
+  WebXRShapeBinding,
+  WebXRShape,
+} from "./webxr-composition.js";

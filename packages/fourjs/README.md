@@ -59,6 +59,52 @@ presenting. Both packed 2D views and separate texture-array slices are covered
 by Chromium WebGL 2 readbacks with a simulated XR runtime. Physical headset
 composition, reprojection and display quality remain unverified.
 
+### Quad, cylinder, equirectangular and cube layers
+
+Request `"layers"` as an optional session feature for devices that also need a
+base-layer fallback. Give `startWebXRPresentation` a `compositionLayers` array.
+Each entry supplies shape geometry, per-eye pixel dimensions and a synchronous
+texture writer. For example, a two-meter-wide quad can use a native scene node
+when the runtime cannot create that layer.
+
+```ts
+const quad = {
+  init: {
+    kind: "quad" as const,
+    width: 2,
+    height: 1,
+    viewPixelWidth: 1024,
+    viewPixelHeight: 512,
+    transform: panelPose,
+  },
+  fallback: panelMesh,
+  draw: (image: WebXRProjectionSubImage) => paintPanel(gl, image),
+};
+const presentation = await startWebXRPresentation({
+  session,
+  scene,
+  renderer,
+  compositionLayers: [quad],
+});
+```
+
+`panelPose` is an `XRRigidTransform`; `paintPanel` writes to the supplied
+color texture and viewport during the current frame. A cube writer addresses
+the six cube-map faces. Stereo writers receive left and right sub-images.
+Static surfaces draw when the compositor requests a redraw. The native layer
+handle is available in `presentation.compositionLayers.get(quad)`.
+
+Set `placement` to `"underlay"` to draw behind the projection layer. Overlays
+are the default. Layers in each group follow declaration order. Optional
+`init.space` overrides the presentation reference space. A missing shape API
+or unsupported layout activates that entry's fallback. A device without the
+layers feature uses a regular base layer for all fallbacks. Author fallback
+placement and materials in scene coordinates. The presentation attaches an
+unparented fallback to the scene and removes it at session end.
+
+Chromium readbacks verify all four texture writers, including six cube faces.
+Physical headset composition and image quality remain unverified.
+
 ### Per-eye depth sensing
 
 When requesting the session, include the `"depth-sensing"` feature and the
