@@ -46,3 +46,30 @@ it("submits overlapping intersections, preserves gaps, skips missing slots and c
   g.setDrawRange(5, 0);
   expect(buildRenderList(scene, pool)).toEqual([]);
 });
+
+it("uses the same intervals for color and stencil masks with independently visible children", () => {
+  const g = new BufferGeometry({ positions: new Float32Array(27) }),
+    m = new UnlitMaterial();
+  g.addGroup(0, 3);
+  g.addGroup(3, 3, 7);
+  g.addGroup(6, 3);
+  const parent = new Renderable(g, [m], { clip: true }),
+    child = new Renderable(g, m);
+  parent.add(child);
+  const items = buildRenderList(parent, []);
+  expect(
+    items
+      .filter((i) => i.clip?.maskPass)
+      .map((i) => [i.drawStart, i.drawCount]),
+  ).toEqual([
+    [0, 3],
+    [6, 3],
+  ]);
+  expect(
+    items.filter((i) => !i.clip).map((i) => [i.drawStart, i.drawCount]),
+  ).toEqual([
+    [0, 3],
+    [6, 3],
+  ]);
+  expect(items.filter((i) => i.clip && !i.clip.maskPass)).toHaveLength(1);
+});

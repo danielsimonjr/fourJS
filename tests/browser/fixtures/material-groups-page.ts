@@ -1,8 +1,14 @@
 import { BufferGeometry } from "@fourjs/geometry";
 import { UnlitMaterial } from "@fourjs/materials";
 import { Mesh, RenderTarget } from "@fourjs/render";
-import { WebglRenderer } from "@fourjs/render-webgl";
-import { WebgpuRenderer } from "@fourjs/render-webgpu";
+import {
+  WebglRenderer,
+  registerPickingPipeline as registerGlPicking,
+} from "@fourjs/render-webgl";
+import {
+  WebgpuRenderer,
+  registerPickingPipeline as registerGpuPicking,
+} from "@fourjs/render-webgpu";
 import {
   Scene,
   OrthographicCamera,
@@ -11,9 +17,13 @@ import {
 import * as THREE from "three";
 
 async function checkGroups(backend: "webgl" | "webgpu") {
+  registerGlPicking();
+  registerGpuPicking();
   const native =
     backend === "webgl" ? new WebglRenderer() : new WebgpuRenderer();
   await native.initialize({ canvas: document.createElement("canvas") });
+  native.resize(32, 8);
+  const picking = native.createPickingService();
   const camera = new OrthographicCamera({
     left: -2,
     right: 2,
@@ -121,12 +131,29 @@ async function checkGroups(backend: "webgl" | "webgpu") {
           for (let c = 0; c < 3; c++)
             if (bytes[at + c] !== refBytes[at + c]) mismatches++;
         }
-      results.push({ mismatches, colored });
+      picking.update(scene, view);
+      let pickMismatches = 0;
+      for (const x of [2, 10, 18, 26]) {
+        const y = 5,
+          at = 4 * (y * 32 + x);
+        const hit = await picking.pick({
+          viewport: view,
+          ndcX: (x + 0.5) / 16 - 1,
+          ndcY: (y + 0.5) / 4 - 1,
+        });
+        if (
+          (hit.nodeId === mesh.id) !==
+          Boolean(refBytes[at] || refBytes[at + 1] || refBytes[at + 2])
+        )
+          pickMismatches++;
+      }
+      results.push({ mismatches, colored, pickMismatches });
       g.dispose();
       rg.dispose();
     }
     return results;
   } finally {
+    picking.dispose();
     target.dispose();
     referenceTarget.dispose();
     materials.forEach((m) => m.dispose());

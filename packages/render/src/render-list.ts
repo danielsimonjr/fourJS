@@ -1029,8 +1029,6 @@ function itemAt(
     };
     pool.items[index] = item;
   }
-  item.drawStart = undefined;
-  item.drawCount = undefined;
   return item;
 }
 
@@ -1319,6 +1317,38 @@ function isRenderable(node: Node): node is Renderable<Material> {
   return node instanceof Renderable;
 }
 
+/** Selects the indexed material and writes the same element interval for color and stencil. */
+function selectSurfaceGroup(
+  node: Renderable<Material>,
+  source: BufferGeometry,
+  index: number,
+  item: MutableRenderItem,
+): Material | undefined {
+  item.shadowDraw = undefined;
+  item.drawStart = undefined;
+  item.drawCount = undefined;
+  const slots = Array.isArray(node.material)
+    ? (node.material as Material[])
+    : null;
+  const group = slots ? source.groups[index] : undefined;
+  const range = source.drawRange;
+  if (!group && (!range || (range.start === 0 && range.count === Infinity)))
+    return node.material;
+  const total = source.drawCount;
+  const start = Math.max(0, range.start, group?.start ?? 0);
+  const end = Math.min(
+    total,
+    range.start + range.count,
+    group ? group.start + group.count : Infinity,
+  );
+  if (!(end > start)) return undefined;
+  if (start !== 0 || end !== total) {
+    item.drawStart = start;
+    item.drawCount = end - start;
+  }
+  return slots ? slots[group!.materialIndex] : node.material;
+}
+
 function writeSurfaceState(
   item: MutableRenderItem,
   node: Renderable<Material>,
@@ -1502,31 +1532,13 @@ function collect(
   const onLayer = nodeOnLayer(nodeLayers, mask);
   if (onLayer && isRenderable(node)) {
     const source = (node as SkinnedDrawable).bindGeometry ?? node.geometry;
-    const total =
-      source.drawCount ?? source.indices?.length ?? source.positions.length / 3;
-    const { start: rangeStart = 0, count: rangeCount = Infinity } =
-      source.drawRange ?? {};
-    const slots = Array.isArray(node.material)
-      ? (node.material as Material[])
-      : null;
-    for (let gi = 0; gi < (slots ? source.groups.length : 1); gi++) {
-      const group = slots ? source.groups[gi] : undefined;
-      const original = slots ? slots[group!.materialIndex] : node.material;
+    const grouped = Array.isArray(node.material);
+    for (let gi = 0; gi < (grouped ? source.groups.length : 1); gi++) {
+      const item = itemAt(pool, next, source, node.transform.worldMatrix);
+      const original = selectSurfaceGroup(node, source, gi, item);
       if (!original) continue;
       const material =
         override && original.allowOverride !== false ? override : original;
-      const start = Math.max(0, rangeStart, group?.start ?? 0);
-      const end = Math.min(
-        total,
-        rangeStart + rangeCount,
-        group ? group.start + group.count : Infinity,
-      );
-      if (
-        end <= start &&
-        (group || rangeStart !== 0 || rangeCount !== Infinity)
-      )
-        continue;
-      const before = next;
       if (material.kind === "sprite") {
         next = collectSpriteItem(
           node,
@@ -1606,7 +1618,6 @@ function collect(
         if (skinSkipped) {
           // Skipped with the one-time warning above; children are still visited.
         } else {
-          const item = itemAt(pool, next, geometry, node.transform.worldMatrix);
           item.kind = kind;
           item.geometry = geometry;
           // The cast is the union's, not the material's: `MutableRenderItem` types
@@ -1671,25 +1682,17 @@ function collect(
           // construction. TypeScript cannot
           // see that across two assignments to a pooled object — see
           // `MutableRenderItem`.
-          out[next] = item as RenderItem;
-          noteSortKeys(sortTracker, item);
-          next += 1;
-        }
-      }
-      if (next > before) {
-        const item = out[before];
-        if (start !== 0 || end !== total) {
-          item.drawStart = start;
-          item.drawCount = end - start;
-        }
-        if (item.kind !== "sprite")
           item.shadowDraw = clipWorldDraw?.(
             node,
-            item as MutableRenderItem,
+            item,
             poses && poseMemo,
             material,
             gi,
           ) as RenderItem | undefined;
+          out[next] = item as RenderItem;
+          noteSortKeys(sortTracker, item);
+          next += 1;
+        }
       }
     }
   } else if (onLayer && isParticleDrawable(node)) {
@@ -1700,6 +1703,9 @@ function collect(
     node.updateParticleInstances();
     const quad = particleQuadGeometry();
     const item = itemAt(pool, next, quad, node.transform.worldMatrix);
+    item.drawStart = undefined;
+    item.drawCount = undefined;
+    item.shadowDraw = undefined;
     item.kind = "particles";
     item.geometry = quad;
     // Drop a material this pooled slot may have carried for a `Renderable` in
@@ -1783,49 +1789,54 @@ function collect(
       // `null` is §67's exhaustion case: the frame's eight bit planes are gone,
       // `clip.ts` has warned, and this subtree keeps the clips it inherited —
       // it spills past this boundary rather than vanishing behind it.
-      const material = Array.isArray(node.material)
-        ? (node.material[0] as Material | undefined)
-        : node.material;
-      if (scope !== null && material) {
-        // The mask draw: this node's own geometry again, writing the plane and
-        // nothing else. It carries §46's every-layer mask and `frustumCulled:
-        // false` deliberately — a mask is not content, and a view that dropped
-        // it would draw *none* of this subtree rather than less of it.
+      if (scope !== null) {
         const geometry = node.geometry;
-        const item = itemAt(pool, next, geometry, node.transform.worldMatrix);
-        item.kind = pipelineOf(material);
-        item.geometry = geometry;
-        item.material = material as
-          | UnlitMaterial
-          | LitMaterial
-          | StandardMaterial
-          | SpriteMaterial
-          | NodeMaterial;
-        item.frame =
-          item.kind === "sprite"
-            ? ((node as FramedDrawable).frame ?? null)
-            : null;
-        // A mask is not content (R-23), so it is never skinned or morphed:
-        // the mask a skinned mesh writes is its bind-pose shape, the §67
-        // analogue of the bind-pose bounds `Mesh` documents.
-        item.morphWeights = null;
-        item.renderLayer = node.renderLayer;
-        item.renderOrder = node.renderOrder;
-        item.layers = ALL_LAYERS;
-        item.transparent = false;
-        item.materialId = material.id ?? "";
-        item.castShadow = false;
-        item.receiveShadow = false;
-        item.frustumCulled = false;
-        item.viewDepth = 0;
-        item.worldBounds = null;
-        item.transformVersion = node.transform.worldVersion;
-        item.clip = scope.write;
-        item.scissor = scissorOf(node);
-        writeWorldMatrix(item, node, pool, next, poses, alpha);
-        out[next] = item as RenderItem;
-        noteSortKeys(sortTracker, item);
-        next += 1;
+        for (
+          let gi = 0;
+          gi < (Array.isArray(node.material) ? geometry.groups.length : 1);
+          gi++
+        ) {
+          const item = itemAt(pool, next, geometry, node.transform.worldMatrix);
+          const material = selectSurfaceGroup(node, geometry, gi, item);
+          if (!material) continue;
+          // The mask draw: this node's own geometry again, writing the plane and
+          // nothing else. It carries §46's every-layer mask and `frustumCulled:
+          // false` deliberately — a mask is not content, and a view that dropped
+          // it would draw *none* of this subtree rather than less of it.
+          item.kind = pipelineOf(material);
+          item.geometry = geometry;
+          item.material = material as
+            | UnlitMaterial
+            | LitMaterial
+            | StandardMaterial
+            | SpriteMaterial
+            | NodeMaterial;
+          item.frame =
+            item.kind === "sprite"
+              ? ((node as FramedDrawable).frame ?? null)
+              : null;
+          // A mask is not content (R-23), so it is never skinned or morphed:
+          // the mask a skinned mesh writes is its bind-pose shape, the §67
+          // analogue of the bind-pose bounds `Mesh` documents.
+          item.morphWeights = null;
+          item.renderLayer = node.renderLayer;
+          item.renderOrder = node.renderOrder;
+          item.layers = ALL_LAYERS;
+          item.transparent = false;
+          item.materialId = material.id ?? "";
+          item.castShadow = false;
+          item.receiveShadow = false;
+          item.frustumCulled = false;
+          item.viewDepth = 0;
+          item.worldBounds = null;
+          item.transformVersion = node.transform.worldVersion;
+          item.clip = scope.write;
+          item.scissor = scissorOf(node);
+          writeWorldMatrix(item, node, pool, next, poses, alpha);
+          out[next] = item as RenderItem;
+          noteSortKeys(sortTracker, item);
+          next += 1;
+        }
         childBits = scope.bits;
         childClip = scope.test;
       }

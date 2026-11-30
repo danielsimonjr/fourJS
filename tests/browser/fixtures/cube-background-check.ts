@@ -218,6 +218,7 @@ export function registerCubeBackgroundTest(): void {
     for (const r of results) {
       expect(r.colored).toBeGreaterThan(30);
       expect(r.mismatches).toBe(0);
+      expect(r.pickMismatches).toBe(0);
     }
   });
 
