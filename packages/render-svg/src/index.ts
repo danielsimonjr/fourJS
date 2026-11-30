@@ -14,3 +14,10 @@ export type {
   SvgElementFactory,
   SvgSurface,
 } from "./svg-surface.js";
+
+export { projectScene } from "./scene-projector.js";
+export type {
+  ProjectedPrimitive,
+  SceneProjection,
+  SceneProjectionOptions,
+} from "./scene-projector.js";
