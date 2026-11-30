@@ -1,4 +1,8 @@
-import { sampleColladaMorph, type ColladaMorph } from "@fourjs/assets";
+import {
+  sampleColladaMorph,
+  sampleColladaSkinGeometry,
+  type ColladaMorph,
+} from "@fourjs/assets";
 import type {
   ColladaScene,
   ColladaSceneNode,
@@ -150,11 +154,12 @@ export function instantiateCollada(
 ): ColladaInstance {
   const scene = new Group(),
     nodes = new Map<ColladaSceneNode, Group>(),
-    meshes: Mesh<StandardMaterial>[] = [],
-    cameras: ReturnType<typeof colladaCamera>[] = [],
-    lights: ReturnType<typeof colladaLight>[] = [];
+    meshes: Mesh<StandardMaterial>[] = [];
   const morphs: ColladaMorphInstance[] = [];
+  const skinUpdates: (() => void)[] = [];
   const deformable: BufferGeometry[] = [];
+  const cameras: ReturnType<typeof colladaCamera>[] = [],
+    lights: ReturnType<typeof colladaLight>[] = [];
   const byId = new Map<string, ColladaMeshDraw[]>();
   for (const draw of asset.draws) {
     const group = byId.get(draw.geometry) ?? [];
@@ -197,7 +202,8 @@ export function instantiateCollada(
       lights.push(child);
     }
     for (const instance of source.geometries) {
-      const controller = instance.morph;
+      const skin = instance.skin;
+      const controller = skin?.skin.morph ?? instance.morph;
       const parts: { draw: ColladaMeshDraw; geometry: BufferGeometry }[] = [];
       for (const draw of byId.get(instance.geometry) ?? []) {
         const symbol = draw.material ?? "",
@@ -215,7 +221,7 @@ export function instantiateCollada(
           materials.set(mat, material);
         }
         let geom: BufferGeometry | undefined;
-        if (controller) {
+        if (controller || skin) {
           geom = geometryFor(draw, set);
           deformable.push(geom);
           parts.push({ draw, geometry: geom });
@@ -234,10 +240,36 @@ export function instantiateCollada(
           geom.uvs = new Float32Array((geom.positions.length / 3) * 2);
         const mesh = new Mesh(geom, material);
         mesh.name = draw.geometry;
-        group.add(mesh);
+        (skin ? scene : group).add(mesh);
         meshes.push(mesh);
       }
-      if (controller) {
+      if (skin) {
+        let activeWeights = controller?.weights.slice();
+        function update(weights = activeWeights) {
+          const poses = parts.map(({ draw }) =>
+            sampleColladaSkinGeometry(asset, skin!, draw, weights),
+          );
+          for (let i = 0; i < parts.length; i++) {
+            const { draw, geometry } = parts[i],
+              pose = poses[i];
+            geometry.positions = pose.positions;
+            if (pose.normals) geometry.normals = pose.normals;
+            else if (draw.mode === "triangles") geometry.computeVertexNormals();
+          }
+        }
+        update();
+        skinUpdates.push(update);
+        if (controller)
+          morphs.push({
+            node: group,
+            controller,
+            setWeights(weights) {
+              const next = Float32Array.from(weights);
+              update(next);
+              activeWeights = next;
+            },
+          });
+      } else if (controller) {
         const setWeights = (weights: ArrayLike<number>) => {
           const poses = parts.map(({ draw }) =>
             sampleColladaMorph(controller, draw, weights),
@@ -281,6 +313,7 @@ export function instantiateCollada(
     lights,
     dispose,
     syncTransforms() {
+      for (const update of skinUpdates) update();
       for (const [source, node] of nodes)
         node.transform.setLocalMatrix(new Matrix4().fromArray(source.matrix));
     },
