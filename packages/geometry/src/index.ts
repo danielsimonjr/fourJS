@@ -282,3 +282,4 @@ export {
   copyAttributeElement,
   transformAttribute,
 } from "./edit-attribute.js";
+export { InterleavedStream } from "./interleaved-stream.js";
