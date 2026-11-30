@@ -4,6 +4,7 @@ import { parseThreeEuler } from "./three-euler.js";
 import { readThreeColor as color } from "./three-color.js";
 import {
   createClassicLightingMaterial,
+  createMatcapMaterial,
   type NodeMaterial,
   PointMaterial,
   StandardMaterial,
@@ -157,8 +158,15 @@ export function parseThreeMaterial(
     basic =
       nodeBasic || type === "MeshBasicMaterial" || point || line || sprite,
     classic = type === "MeshLambertMaterial" || type === "MeshPhongMaterial",
+    matcap = type === "MeshMatcapMaterial",
     physical = type === "MeshPhysicalMaterial";
-  if (!basic && !classic && !physical && type !== "MeshStandardMaterial")
+  if (
+    !basic &&
+    !classic &&
+    !physical &&
+    !matcap &&
+    type !== "MeshStandardMaterial"
+  )
     fail("type " + String(type));
   const id = get("uuid"),
     name = get("name", ""),
@@ -282,6 +290,35 @@ export function parseThreeMaterial(
     return texture;
   }
   bind("map", get("map"));
+  if (matcap) {
+    const captureId = get("matcap");
+    let capture: MaterialTexture | undefined;
+    if (captureId != null) {
+      if (typeof captureId !== "string") fail("matcap");
+      capture =
+        cache.get(captureId) ??
+        options.resolveTexture?.(captureId, definitions.get(captureId)) ??
+        undefined;
+      if (!capture || capture.disposed || (capture.dimension ?? "2d") !== "2d")
+        fail("matcap texture");
+    }
+    if (flatShading || alpha || alphaHash)
+      fail("matcap flatShading/alphaTest/alphaHash");
+    if (fields.size) fail([...fields].join(", "));
+    return {
+      uuid: id,
+      name,
+      userData,
+      material: createMatcapMaterial({
+        ...state,
+        matcap: capture,
+        map: config.map ?? undefined,
+        mapTransform: transforms.map,
+        vertexColors,
+        color: baseColor,
+      }),
+    };
+  }
   if (classic) {
     const reflectivity = num("reflectivity", 1),
       envId = get("envMap");

@@ -126,6 +126,33 @@ export function registerTextureUploadTest(): void {
       }
     }
   });
+  test("r187 authored matcap fallback, capture and mapped tint match native pixels", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "matcap-default-page.mjs",
+      "[data-matcap-default=ready]",
+    );
+    const rows = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            matcapDefaultProbe(gpu: boolean): Promise<number[][][]>;
+          }
+        ).matcapDefaultProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    for (const [sample, reference] of rows)
+      for (let i = 0; i < 3; i++)
+        expect(
+          Math.abs(sample[i] - reference[i]),
+          JSON.stringify(rows),
+        ).toBeLessThanOrEqual(2);
+    expect(rows[0][0][0] - rows[1][0][0]).toBeGreaterThan(100);
+    expect(rows[2][0]).toEqual([24, 190, 32]);
+    expect(rows[3][0]).toEqual(rows[2][0]);
+  });
   test("material visibility and grouped scene overrides match r187", async ({
     page,
   }, info) => {
