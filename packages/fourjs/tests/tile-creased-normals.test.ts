@@ -9,6 +9,8 @@ import { Mesh } from "@fourjs/render";
 import { Group } from "@fourjs/scene";
 import { TileCreasedNormalsPlugin } from "../src/tile-creased-normals.js";
 
+import { tileNormals } from "../src/tile-normal-kernel.js";
+
 // Run each implementation's actual browser-worker script in a separate V8 thread.
 class BrowserThread extends EventTarget {
   onmessage?: (event: MessageEvent) => void;
@@ -92,6 +94,9 @@ it("matches both real r187 worker paths across quantized seams, crease boundarie
         );
         expect(actual[i].geometry.indices).toBeUndefined();
       }
+      expect(tileNormals({ positions: plain.positions, angle })).toEqual(
+        expected[1].geometry.attributes.normal.array,
+      );
       expect(actual[0].geometry).toBe(actual[2].geometry);
       expect(src.normals).toBeUndefined();
       expect(plain.positions.byteLength).toBeGreaterThan(0);

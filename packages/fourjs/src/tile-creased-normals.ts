@@ -3,76 +3,22 @@ import type { BufferGeometry } from "@fourjs/geometry";
 import { Mesh } from "@fourjs/render";
 import type { Node } from "@fourjs/scene";
 
-interface Request {
-  positions: Float32Array;
-  angle: number;
-}
-
-// This function runs in an isolated worker. Keep all dependencies local.
-function tileNormals({ positions, angle }: Request): Float32Array {
-  const faces = new Float64Array(positions.length / 3);
-  const buckets = new Map<string, number[]>();
-  const corners: number[][] = [];
-  const multiplier = (1 + 1e-10) * 100;
-  for (let i = 0; i < positions.length; i += 9) {
-    const ax = positions[i + 6] - positions[i + 3],
-      ay = positions[i + 7] - positions[i + 4],
-      az = positions[i + 8] - positions[i + 5],
-      bx = positions[i] - positions[i + 3],
-      by = positions[i + 1] - positions[i + 4],
-      bz = positions[i + 2] - positions[i + 5];
-    const x = ay * bz - az * by,
-      y = az * bx - ax * bz,
-      z = ax * by - ay * bx;
-    const inv = 1 / (Math.sqrt(x * x + y * y + z * z) || 1);
-    faces.set([x * inv, y * inv, z * inv], i / 3);
-    for (let j = i; j < i + 9; j += 3) {
-      const key = [positions[j], positions[j + 1], positions[j + 2]]
-        .map((v) => (v * multiplier) | 0)
-        .join(",");
-      let bucket = buckets.get(key);
-      if (!bucket) buckets.set(key, (bucket = []));
-      bucket.push(i / 3);
-      corners.push(bucket);
-    }
-  }
-  const result = new Float32Array(positions.length),
-    threshold = Math.cos(angle);
-  for (let i = 0; i < corners.length; i++) {
-    const f = i - (i % 3);
-    let x = 0,
-      y = 0,
-      z = 0;
-    for (const j of corners[i]) {
-      if (
-        faces[f] * faces[j] +
-          faces[f + 1] * faces[j + 1] +
-          faces[f + 2] * faces[j + 2] >
-        threshold
-      ) {
-        x += faces[j];
-        y += faces[j + 1];
-        z += faces[j + 2];
-      }
-    }
-    const inv = 1 / (Math.sqrt(x * x + y * y + z * z) || 1);
-    result.set([x * inv, y * inv, z * inv], 3 * i);
-  }
-  return result;
-}
+import { tileNormals, type TileNormalRequest } from "./tile-normal-kernel.js";
 
 /** Computes r187 quantized crease normals off-thread before a native tile is displayed. */
 export class TileCreasedNormalsPlugin {
   /** Incident faces are averaged when their angular separation is below this angle in radians. */
   creaseAngle: number;
-  readonly #pool = new WorkerPool<Request, Float32Array>(() => {
+  readonly #pool = new WorkerPool<TileNormalRequest, Float32Array>(() => {
     const code = `onmessage = ({data}) => {const normals = (${tileNormals.toString()})(data); postMessage(normals,[normals.buffer]);};`;
     const url = URL.createObjectURL(
       new Blob([code], { type: "text/javascript" }),
     );
     try {
       const { Worker } = globalThis as typeof globalThis & {
-        Worker: new (url: string) => PoolWorker<Request, Float32Array>;
+        Worker: new (
+          url: string,
+        ) => PoolWorker<TileNormalRequest, Float32Array>;
       };
       return new Worker(url);
     } finally {
