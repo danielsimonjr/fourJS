@@ -1,4 +1,4 @@
-import { resolveNodeEnvironment } from "@fourjs/render";
+import { isShaderComparison, resolveNodeEnvironment } from "@fourjs/render";
 import type { Node as SceneRoot } from "@fourjs/scene";
 import { integerSampleType } from "@fourjs/render";
 import { ALPHA_HASH_GLSL } from "./alpha-hash.js";
@@ -314,6 +314,8 @@ function nodeExpression(
       return `${node.op}(${source})`;
     }
     case "binary": {
+      if (isShaderComparison(node.op))
+        return `(n${String(node.left)} ${node.op} n${String(node.right)} ? 1.0 : 0.0)`;
       const operator = BINARY_OPERATORS[node.op];
       let left = `n${String(node.left)}`;
       let right = `n${String(node.right)}`;

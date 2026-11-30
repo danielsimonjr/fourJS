@@ -131,3 +131,16 @@ it("bounds pure per-fragment folds and serializes their operations without callb
     }),
   ).toThrow(/budget/);
 });
+
+it("types scalar comparisons as numeric predicates and rejects vector operands", () => {
+  for (const op of ["<", "<=", ">", ">=", "==", "!="] as const) {
+    const b = new ShaderGraphBuilder("screen");
+    const x = b.uniform("x", "float");
+    const pred = x.compare(op, 0);
+    expect(b.typeOf(pred)).toBe("float");
+    expect(b.typeOf(pred.choose([1, 0], [0, 1]))).toBe("vec2");
+    expect(() => b.typeOf(x.compare(op, [1, 2]))).toThrow(
+      /requires two floats/,
+    );
+  }
+});

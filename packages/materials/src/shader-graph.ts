@@ -129,11 +129,20 @@ const unaryOperators = [
 /** Scalar and vector operations supported by native shader graphs. */
 export type ShaderUnaryOp = (typeof unaryOperators)[number];
 
+/** Scalar comparisons produce numeric predicates for runtime selection. */
+export type ShaderComparisonOp = "<" | "<=" | ">" | ">=" | "==" | "!=";
+
+/** Identifies binary operations that compare two scalar values. */
+export function isShaderComparison(op: string): op is ShaderComparisonOp {
+  return ["<", "<=", ">", ">=", "==", "!="].includes(op);
+}
+
 /**
  * The binary operators (§60), closed. `"step"`'s left operand is the edge and
  * its right the value, matching GLSL's `step(edge, x)`.
  */
 export type ShaderBinaryOp =
+  | ShaderComparisonOp
   | "add"
   | "subtract"
   | "multiply"
@@ -603,6 +612,10 @@ function binaryResultType(
   left: ShaderValueType,
   right: ShaderValueType,
 ): ShaderValueType {
+  if (isShaderComparison(op)) {
+    if (left === "float" && right === "float") return "float";
+    refuse(index, `scalar comparison ${op} requires two floats`);
+  }
   if (
     ![
       "add",

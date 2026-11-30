@@ -29,6 +29,7 @@ import {
   type ShaderAttributeName,
   type ShaderCustomAttribute,
   type ShaderBinaryOp,
+  type ShaderComparisonOp,
   type ShaderTernaryOp,
   type ShaderDomain,
   type ShaderGraph,
@@ -190,6 +191,11 @@ export class ShaderExpression {
   /** GLSL `step(this, x)`: 0 where `x < this`, 1 elsewhere (`this` is the edge). */
   step(x: ShaderOperand): ShaderExpression {
     return this.#builder.binary("step", this, x);
+  }
+
+  /** Compares two scalars, producing 1 for true and 0 for false. */
+  compare(op: ShaderComparisonOp, other: ShaderOperand): ShaderExpression {
+    return this.#builder.binary(op, this, other);
   }
 
   /** Selects a value at runtime. A nonzero scalar chooses the first alternative. */
