@@ -48,3 +48,16 @@ it("builds a local camera basis from an eye, target and non-orthogonal up vector
       load(xml.replace("2 0 0 0 0 0 1 2 0", values)),
     ).rejects.toThrow();
 });
+it("composes a skew in authored order and normalizes the two axes", async () => {
+  const transform = (values: string) =>
+    fixture.replace(
+      /<rotate>.*?<\/scale>/,
+      `<skew>${values}</skew><scale>2 3 4</scale>`,
+    );
+  const matrix = (await load(transform("-45 0 3 0 4 0 0"))).nodes[0].matrix;
+  expect(Array.from(matrix)).toEqual([
+    2, 0, 0, 0, -3, 3, 0, 0, 0, 0, 4, 0, 1, 2, 3, 1,
+  ]);
+  for (const invalid of ["0", "90 1 0 0 0 1 0", "30 0 0 0 1 0 0"])
+    await expect(load(transform(invalid))).rejects.toThrow();
+});

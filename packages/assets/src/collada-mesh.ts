@@ -397,6 +397,7 @@ function documentLoader<T>(
                   "scale",
                   "translate",
                   "lookat",
+                  "skew",
                   "up_axis",
                   "init_from",
                   "ref",
