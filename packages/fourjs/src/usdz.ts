@@ -68,6 +68,8 @@ function drawStreams(g: BufferGeometry, range: GeometryDrawRange) {
 
 /** Options for scene animation and Quick Look placement. */
 export interface UsdzExportOptions {
+  /** Omit invisible nodes and their descendants, including their geometry, materials and rigs. */
+  readonly onlyVisible?: boolean;
   /** Transform and morph-weight tracks for the stage timeline. */
   readonly animation?: MeshSceneClip;
   /** Samples per second for curved transform and morph-weight tracks and composed skeletal motion. Defaults to 60. */
@@ -97,8 +99,12 @@ export function exportMeshSceneUsdz(
   >();
   const definitions: string[] = [];
   let rigCount = 0;
-  root.traverse((node) => {
-    if (!(node instanceof Mesh)) return;
+  function collectRigs(node: Node): void {
+    if (options.onlyVisible && !node.visible) return;
+    if (node instanceof Mesh) collectMeshRig(node);
+    for (const child of node.children) collectRigs(child);
+  }
+  function collectMeshRig(node: Mesh): void {
     const rate = options.animationSampleRate ?? 60;
     const shapes = usdExportShapes(
       node,
@@ -139,7 +145,8 @@ export function exportMeshSceneUsdz(
     if (shapes) shapeBindings.set(node, { shapes, rig });
     else if (node.skeleton) rigs.set(node.skeleton, rig);
     for (const line of rig.lines) definitions.push(line);
-  });
+  }
+  collectRigs(root);
   const lines = [
     "#usda 1.0",
     "(",
@@ -176,6 +183,7 @@ export function exportMeshSceneUsdz(
   >();
   let next = 0;
   function visit(node: Node, parent: string) {
+    if (options.onlyVisible && !node.visible) return;
     const name = "N" + next++ + "_" + node.name.replace(/[^A-Za-z0-9_]/g, "_"),
       path = parent + "/" + name;
     node.transform.updateLocalMatrix();
