@@ -10,7 +10,9 @@ it("prints top-down code points and area-averages each character", async () => {
     v,
     255,
   ]);
-  const renderer = { readPixels: async () => Uint8Array.from(rgba).buffer };
+  const renderer = {
+    readPixels: () => Promise.resolve(Uint8Array.from(rgba).buffer),
+  };
   const options = { resolution: 1, characters: " 🟧#" };
   expect(await renderTargetToAscii(renderer, target, options)).toBe("# \n 🟧");
   expect(
@@ -26,8 +28,10 @@ it("escapes colored glyphs, converts linear HDR values and preserves fractional 
     format: "rgba16float",
   });
   const renderer = {
-    readPixels: async () =>
-      Float32Array.of(0.5, 2, -1, 0.5, NaN, Infinity, 0, 0).buffer,
+    readPixels: () =>
+      Promise.resolve(
+        Float32Array.of(0.5, 2, -1, 0.5, NaN, Infinity, 0, 0).buffer,
+      ),
   };
   expect(
     await renderTargetToAscii(renderer, target, {
@@ -41,7 +45,9 @@ it("escapes colored glyphs, converts linear HDR values and preserves fractional 
   ).toBe(
     '<pre style="margin:0;font:4px/1 monospace"><span style="color:rgb(188,255,0);background-color:rgb(188,255,0);opacity:0.25;">&lt;</span></pre>',
   );
-  const blank = { readPixels: async () => new Float32Array(8).buffer };
+  const blank = {
+    readPixels: () => Promise.resolve(new Float32Array(8).buffer),
+  };
   expect(
     await renderTargetToAscii(blank, target, { color: true, characters: "&>" }),
   ).toContain('color:rgb(0,0,0);">&amp;</span>');
