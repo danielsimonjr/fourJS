@@ -852,15 +852,10 @@ let walkPrimary: DirectionalLightSource | null = null;
 let walkExtraCount = 0;
 
 /** Punctual lights that asked to cast this walk, in scene order (W6.3). */
-const walkShadowLights: (PunctualLightSource | null)[] =
-  new Array<PunctualLightSource | null>(MAX_SHADOWED_PUNCTUAL_LIGHTS).fill(
-    null,
-  );
+const walkShadowLights: PunctualLightSource[] = [];
 
-/** The packed light slot of each entry of {@link walkShadowLights}. */
-const walkShadowSlots: number[] = new Array<number>(
-  MAX_SHADOWED_PUNCTUAL_LIGHTS,
-).fill(0);
+/** Packed light indices are bounded by MAX_PUNCTUAL_LIGHTS. */
+const walkShadowSlots = new Uint8Array(MAX_SHADOWED_PUNCTUAL_LIGHTS);
 
 /** Entries of {@link walkShadowLights} in use. */
 let walkShadowCount = 0;
@@ -1078,8 +1073,7 @@ function allocateShadowAtlas(
   if (walkShadowCount === 0 && out.shadowCascadeCount === 0) return;
   let tileSize = out.shadowMapSize;
   for (let k = 0; k < walkShadowCount; k += 1) {
-    const mapSize = (walkShadowLights[k] as PunctualLightSource).shadow
-      ?.mapSize as number;
+    const mapSize = walkShadowLights[k].shadow?.mapSize as number;
     tileSize = Math.max(tileSize, mapSize);
   }
   if (tileSize <= 0) {
@@ -1090,7 +1084,7 @@ function allocateShadowAtlas(
   let tiles = out.shadowCascadeCount;
   let accepted = 0;
   for (let k = 0; k < walkShadowCount; k += 1) {
-    const light = walkShadowLights[k] as PunctualLightSource;
+    const light = walkShadowLights[k];
     const shadow = light.shadow as PunctualShadowSource;
     const kind =
       light.lightType === "spot" ? SHADOW_KIND_SPOT : SHADOW_KIND_POINT;
@@ -1161,9 +1155,7 @@ function allocateShadowAtlas(
       `${String(walkShadowFound)} shadow casters; using the first ${String(MAX_SHADOWED_PUNCTUAL_LIGHTS)} in scene order.`,
     );
   }
-  for (let k = 0; k < walkShadowCount; k += 1) {
-    walkShadowLights[k] = null;
-  }
+  walkShadowLights.length = 0;
   out.shadowPunctualCount = accepted;
   for (let c = 0; c < out.shadowCascadeCount; c += 1) {
     out.shadowCascadeMatrices.set(out.shadowTileMatrices[c].elements, c * 16);
