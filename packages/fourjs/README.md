@@ -464,6 +464,8 @@ Create `new ViewHelper(camera, canvas)`, set its world-space `center` to the cam
 
 ### Environment lighting
 
+`createCubeTextureLoader({ format: "rgba8", decode })` creates a reusable loader accepting an AssetManager, six image URLs in +X, −X, +Y, −Y, +Z, −Z order, and optional per-request cancellation or progress settings. The RGBA8 decoder returns top-first rows. Use `{ format: "rgbe" }` for Radiance files. The promise resolves with one caller-owned cube after all faces decode. RGBA8 defaults to sRGB with generated mips. Radiance defaults to linear half-float with one level. The loader releases every successful face request even if a sibling fails. `maximumCubeBytes` bounds the output alongside per-face decode limits.
+
 For uniform image-based lighting, create a texture with `createColorEnvironment([0.25, 1, 2])` and apply it with `setEnvironmentLight(scene, texture)`. The RGB components are linear and can exceed 1. The returned HDR cube is ready to sample at every roughness and belongs to the caller.
 
 To light a model with an indoor studio, capture a `RoomEnvironment` from the
@@ -591,4 +593,4 @@ Three shader node JSON can be imported with `parseThreeShaderNode(input, builder
 
 `writeThreeObject(root)` exports static scene, group, bone, camera and mesh hierarchies for Three.js ObjectLoader. Meshes retain their local matrices, layers, grouped material slots and shared geometry and material identities. The default material conversion covers basic color and standard metallic/roughness surfaces. For authored shader or texture state, pass a `material` writer with Three texture and image tables. Native components and render-only root settings are outside the Three document format. Skinned meshes retain skeleton resources, bone references and bind frames. Imported instance sets retain their live matrices, linear colors and shared material slots.
 
-`createCubeTextureLoader({ format: "rgba8", decode })` creates a reusable loader accepting an AssetManager, six image URLs in +X, −X, +Y, −Y, +Z, −Z order, and optional per-request cancellation or progress settings. The RGBA8 decoder returns top-first rows. Use `{ format: "rgbe" }` for Radiance files. The promise resolves with one caller-owned cube after all faces decode. RGBA8 defaults to sRGB with generated mips. Radiance defaults to linear half-float with one level. The loader releases every successful face request even if a sibling fails. `maximumCubeBytes` bounds the output alongside per-face decode limits.
+The Three scene writer emits light probes, ambient, hemisphere, point, spot, directional and rectangular area lighting. Native directional and spot emitters acquire a child target along local −Z. Imported Three targets retain their shared node identity. A native hemisphere light uses a grouping node and a positioned child emitter to preserve its world up direction and its descendants' transforms.
