@@ -20,6 +20,8 @@ interface CandidateBounds {
 export interface PickPrimitiveData {
   readonly positions: Float32Array;
   readonly indices?: Uint16Array | Uint32Array;
+  /** Live geometry draw range, in index or vertex entries, intersected with the pick options. */
+  readonly drawRange?: Readonly<{ start: number; count: number }>;
 }
 /** World-space hit radius and ray distance range, with a source draw range in vertices or index entries. */
 export interface PrimitivePickOptions {
@@ -83,10 +85,22 @@ export class PrimitivePickGeometry {
     out: PickHit[],
     next: number,
   ): number {
-    const { positions, indices } = this.geometry;
+    const { positions, indices, drawRange } = this.geometry;
+    const geometryStart = drawRange?.start ?? 0;
+    const geometryCount = drawRange?.count ?? Infinity;
+    if (
+      !Number.isSafeInteger(geometryStart) ||
+      !(geometryCount === Infinity || Number.isSafeInteger(geometryCount))
+    ) {
+      throw new RangeError(
+        "Invalid geometry draw interval for primitive picking.",
+      );
+    }
+    const start = Math.max(this.start, geometryStart);
     const end = Math.min(
       indices?.length ?? positions.length / 3,
       this.start + this.count,
+      geometryStart + geometryCount,
     );
     const points = this.kind === "points",
       loop = this.kind === "line-loop";
@@ -100,14 +114,10 @@ export class PrimitivePickGeometry {
     }
     const ray = this.#ray.set(origin, direction);
     const thresholdSq = this.threshold * this.threshold;
-    const last = points || (loop && end - this.start > 1) ? end : end - 1;
-    for (
-      let i = this.start;
-      i < last;
-      i += this.kind === "line-segments" ? 2 : 1
-    ) {
+    const last = points || (loop && end - start > 1) ? end : end - 1;
+    for (let i = start; i < last; i += this.kind === "line-segments" ? 2 : 1) {
       const a = indices?.[i] ?? i;
-      const j = points ? i : i + 1 === end ? this.start : i + 1;
+      const j = points ? i : i + 1 === end ? start : i + 1;
       const b = indices?.[j] ?? j;
       this.#a.fromArray(positions, a * 3).applyMatrix4(world);
       let gap: number;
