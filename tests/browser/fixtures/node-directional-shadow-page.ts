@@ -72,7 +72,7 @@ export async function probeNodeShadow(backend: "webgl" | "webgpu") {
     resolveWorldTransforms(scene);
     renderer.render(
       scene,
-      [{ ...createFullscreenViewport(camera), clearColor: [1, 1, 1, 1] }],
+      [{ ...createFullscreenViewport(camera), clearColor: [0.25, 0, 0, 1] }],
       undefined,
       target,
     );
