@@ -48,7 +48,7 @@ import { withSceneFog } from "./wgpu-fog.js";
  * test can assert the key rather than infer it from a cache hit.
  */
 
-import type { RenderItemStencil } from "@fourjs/render";
+import type { BlendMode, RenderItemStencil } from "@fourjs/render";
 
 import {
   type GpuBindGroupLayout,
@@ -135,11 +135,28 @@ function blendState(srcFactor: string, dstFactor: string): GpuBlendState {
 export function blendStateFor(
   blend: WgpuPipelineDescriptor["blend"],
 ): GpuBlendState | undefined {
+  if (typeof blend === "object") return blend.gpuBlend;
   return blend === "none" ? undefined : BLEND_STATES[blend];
 }
 
 /** All four colour channels writable (`GPUColorWrite.ALL`). */
 const COLOR_WRITE_ALL = 0xf;
+
+/** Immutable pipeline key for a preset or a custom blend mode. */
+export function blendKey(blend: WgpuPipelineDescriptor["blend"]): string {
+  return typeof blend === "object" ? blend.pipelineKey : blend;
+}
+
+/** Resolves a surface blend mode, allowing explicit custom blends on opaque-list materials. */
+export function materialBlend(
+  material: { blendMode?: BlendMode; transparent?: boolean },
+  always = false,
+): WgpuPipelineDescriptor["blend"] {
+  const mode = material.blendMode ?? "normal";
+  return always || material.transparent || typeof mode === "object"
+    ? mode
+    : "none";
+}
 
 /** Boolean true selects the normal less-or-equal depth test. False disables comparison. */
 export type WgpuDepthTest = boolean | RenderItemStencil["func"];
@@ -294,14 +311,7 @@ export interface WgpuPipelineDescriptor {
    */
   readonly map: boolean;
   /** §57's blend mode, or `"none"` for an opaque draw. */
-  readonly blend:
-    | "none"
-    | "normal"
-    | "source-over"
-    | "premultiplied"
-    | "additive"
-    | "multiply"
-    | "screen";
+  readonly blend: BlendMode | "none";
   /** §57's `depthTest` — `"always"` when off, `"less"` when on (GL's default). */
   readonly depthTest: WgpuDepthTest;
   /** §57's `depthWrite`. */
@@ -455,7 +465,7 @@ export function pipelineKey(descriptor: WgpuPipelineDescriptor): string {
     descriptor.kind,
     descriptor.vertexColors ? "vc" : "-",
     descriptor.map ? "map" : "-",
-    descriptor.blend,
+    blendKey(descriptor.blend),
     depthKey(descriptor.depthTest),
     descriptor.depthWrite ? "dw" : "-",
     descriptor.colorWrite ? "cw" : "-",

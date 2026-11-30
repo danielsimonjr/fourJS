@@ -149,6 +149,8 @@ import { EFFECT_PASS_VERTEX_COUNT } from "./wgpu-effect.js";
 import { NORMAL_BUFFER_LAYOUT } from "./wgpu-lit.js";
 import {
   blendStateFor,
+  blendKey,
+  materialBlend,
   depthCompareFor,
   depthKey,
   materialDepthTest,
@@ -1022,7 +1024,7 @@ interface NodeProgramRecord {
 /** The canonical key for one pipeline's state — fixed order, total (§33). */
 function nodePipelineKey(state: NodePipelineState): string {
   let key = [
-    state.blend,
+    blendKey(state.blend),
     depthKey(state.depthTest),
     state.depthWrite ? "dw" : "-",
     state.colorWrite ? "cw" : "-",
@@ -1290,10 +1292,7 @@ export class WgpuNodePipelineStore
         : material.stencil
       : undefined;
     const pipeline = this.#pipelineFor(record, {
-      blend:
-        material.transparent === true
-          ? (material.blendMode ?? "normal")
-          : "none",
+      blend: materialBlend(material),
       polygonOffset: polygonBias(
         material.polygonOffset,
         geometry.topology,
