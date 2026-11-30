@@ -56,7 +56,7 @@ it("loads real basic JSON with identifiers, linear color, depth, stencil and bor
 });
 it("reconstructs r187 physical parameters, packed maps, normal handedness and transformed UVs", () => {
   const map = new THREE.DataTexture(new Uint8Array(4), 1, 1);
-  map.repeat.set(2, 2);
+  map.repeat.set(-2, 0.5);
   map.center.set(0.25, 0.75);
   map.offset.set(0.1, -0.3);
   map.rotation = 0.31;
@@ -113,8 +113,14 @@ it("reconstructs r187 physical parameters, packed maps, normal handedness and tr
   const rows = mat.textureTransformRows!.subarray(8, 16);
   map.updateMatrix();
   const expected = new THREE.Vector2(0.2, 0.7).applyMatrix3(map.matrix);
-  expect(0.2 * (1 + rows[0]) + 0.7 * rows[1] + rows[2]).toBeCloseTo(expected.x);
-  expect(0.2 * rows[4] + 0.7 * (1 + rows[5]) + rows[6]).toBeCloseTo(expected.y);
+  expect(0.2 * (1 + rows[0]) + 0.7 * rows[1] + rows[2]).toBeCloseTo(
+    expected.x,
+    6,
+  );
+  expect(0.2 * rows[4] + 0.7 * (1 + rows[5]) + rows[6]).toBeCloseTo(
+    expected.y,
+    6,
+  );
   expect(rows[3]).toBe(1);
   mat.dispose();
   nativeTexture.dispose();
