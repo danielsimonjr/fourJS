@@ -131,6 +131,30 @@ export function exportMeshSceneUsdz(
             Array.from({ length: g.vertexCount }, (_, i) => i).join(",")) +
           "]",
       );
+      if (g.colors) {
+        const rgb: string[] = [],
+          opacity: number[] = [];
+        for (let i = 0; i < g.colors.length; i += 4) {
+          rgb.push(
+            "(" +
+              g.colors[i] +
+              ", " +
+              g.colors[i + 1] +
+              ", " +
+              g.colors[i + 2] +
+              ")",
+          );
+          opacity.push(g.colors[i + 3]);
+        }
+        lines.push(
+          "color3f[] primvars:displayColor = [" +
+            rgb.join(", ") +
+            '] (interpolation = "vertex")',
+          "float[] primvars:displayOpacity = [" +
+            opacity.join(", ") +
+            '] (interpolation = "vertex")',
+        );
+      }
       if (g.normals)
         lines.push(
           "normal3f[] normals = [" +

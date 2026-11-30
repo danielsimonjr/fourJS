@@ -14,6 +14,7 @@ it("packages a mesh subtree and binds preview materials using distinct paths", (
   const flat = new Mesh(
     new BufferGeometry({
       positions: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]),
+      colors: Float32Array.of(1, 0, 0, 1, 0, 0.25, 0, 0.5, 0, 0, 0.75, 0),
     }),
     new UnlitMaterial({ color: [1, 0, 0, 1] }),
   );
@@ -38,6 +39,12 @@ it("packages a mesh subtree and binds preview materials using distinct paths", (
   expect(text).toContain("(2, 3, 4, 1)");
   expect(text).toContain('visibility = "invisible"');
   expect(text).toContain("inputs:emissiveColor = (1, 0, 0)");
+  expect(text).toContain(
+    'primvars:displayColor = [(1, 0, 0), (0, 0.25, 0), (0, 0, 0.75)] (interpolation = "vertex")',
+  );
+  expect(text).toContain(
+    'primvars:displayOpacity = [1, 0.5, 0] (interpolation = "vertex")',
+  );
   expect(text).toContain("faceVertexIndices = [0,1,2]");
   expect(v.getUint32(offset + length, true)).toBe(0x02014b50);
   expect(v.getUint32(bytes.length - 22, true)).toBe(0x06054b50);
