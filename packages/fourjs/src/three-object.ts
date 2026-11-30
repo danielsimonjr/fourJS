@@ -5,10 +5,8 @@ import {
   type ThreeAnimationClip,
 } from "@fourjs/animation";
 import { jsonLoader, type AssetLoader } from "@fourjs/assets";
-import {
-  parseThreeBufferGeometry,
-  type ThreeGeometryAsset,
-} from "@fourjs/geometry";
+import type { ThreeGeometryAsset } from "@fourjs/geometry";
+import { parseObjectGeometry } from "./three-primitive.js";
 import { Matrix4, Euler, type EulerOrder } from "@fourjs/math";
 import { Mesh } from "@fourjs/render";
 import { Group, MorphWeights, Node, Scene, restoreNodeId } from "@fourjs/scene";
@@ -147,7 +145,7 @@ export function parseThreeObject(
     for (const value of records(source.geometries)) {
       const key = id(doc(value).uuid);
       unique(geometries, key);
-      geometries.set(key, parseThreeBufferGeometry(value));
+      geometries.set(key, parseObjectGeometry(doc(value)));
     }
     const materialOptions = {
       ...options,
