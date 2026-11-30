@@ -20,6 +20,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 - Focus a scene at a camera-space distance on WebGL and WebGPU, with adjustable aperture and blur radius.
 
+### 2026-11-30 — GPU-driven mesh draws
+
+- Dispatch indexed and non-indexed draws from compute-writable WebGPU command buffers, including shadow and picking passes.
+
 ### 2026-11-30 — transparent shadow receivers
 
 - Composite tinted cast shadows onto the scene or a transparent render target with `ShadowMaterial` on WebGL and WebGPU.

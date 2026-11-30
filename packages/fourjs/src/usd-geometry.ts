@@ -1,0 +1,132 @@
+import type { UsdPrim, UsdValue } from "@fourjs/assets";
+import { BufferGeometry, triangulatePolygon } from "@fourjs/geometry";
+
+/** Validates one USD numeric tuple or array. */
+export function usdNumbers(
+  value: UsdValue | undefined,
+  count?: number,
+): number[] {
+  if (
+    !Array.isArray(value) ||
+    (count !== undefined && value.length !== count) ||
+    !value.every(
+      (n): n is number => typeof n === "number" && Number.isFinite(n),
+    )
+  )
+    throw new Error("Invalid USD numeric array.");
+  return value;
+}
+
+/** Expands USD face corners to preserve independently indexed primvar seams. */
+export function usdGeometry(prim: UsdPrim): BufferGeometry {
+  const prop = (name: string) => prim.properties.get(name)?.value;
+  const rawPoints = prop("points");
+  if (!Array.isArray(rawPoints)) throw new Error("USD mesh requires points.");
+  const points = rawPoints.map((p) => usdNumbers(p, 3));
+  const counts = usdNumbers(prop("faceVertexCounts")),
+    indices = usdNumbers(prop("faceVertexIndices"));
+  if (
+    !counts.every((n) => Number.isSafeInteger(n) && n >= 3) ||
+    counts.reduce((a, b) => a + b, 0) !== indices.length ||
+    indices.some((n) => !Number.isSafeInteger(n) || !points[n])
+  )
+    throw new Error("Invalid USD face topology.");
+  const holes = new Set(usdNumbers(prop("holeIndices") ?? []));
+  const positions: number[] = [];
+  function stream(name: string, size: number, fallback: string) {
+    const attribute = prim.properties.get(name);
+    if (!attribute) return;
+    if (!Array.isArray(attribute.value))
+      throw new Error("Invalid USD primvar.");
+    const values = attribute.value.map((v) =>
+      size === 1 ? [...usdNumbers([v], 1)] : usdNumbers(v, size),
+    );
+    const lookup = prop(name + ":indices");
+    const remap = lookup === undefined ? undefined : usdNumbers(lookup);
+    const mode = attribute.metadata.get("interpolation") ?? fallback;
+    return (face: number, corner: number) => {
+      const i =
+        mode === "faceVarying"
+          ? corner
+          : mode === "uniform"
+            ? face
+            : mode === "constant"
+              ? 0
+              : mode === "vertex" || mode === "varying"
+                ? indices[corner]
+                : -1;
+      const value = values[remap ? remap[i] : i];
+      if (!value)
+        throw new Error("Invalid USD primvar interpolation or index.");
+      return value;
+    };
+  }
+  const normal = stream("normals", 3, "vertex"),
+    uv = stream("primvars:st", 2, "constant"),
+    uv1 = stream("primvars:st1", 2, "constant"),
+    color = stream("primvars:displayColor", 3, "constant"),
+    opacity = stream("primvars:displayOpacity", 1, "constant");
+  const normals: number[] = [],
+    uvs: number[] = [],
+    uvs1: number[] = [],
+    colors: number[] = [];
+  let offset = 0;
+  counts.forEach((count, face) => {
+    if (!holes.has(face)) {
+      const corners = indices
+        .slice(offset, offset + count)
+        .map((i) => points[i]);
+      const normalSum = [0, 0, 0];
+      for (let i = 0; i < count; i++) {
+        const a = corners[i],
+          b = corners[(i + 1) % count];
+        for (let j = 0; j < 3; j++)
+          normalSum[j] +=
+            (a[(j + 1) % 3] - b[(j + 1) % 3]) *
+            (a[(j + 2) % 3] + b[(j + 2) % 3]);
+      }
+      const axis = normalSum
+        .map(Math.abs)
+        .indexOf(Math.max(...normalSum.map(Math.abs)));
+      const triangles =
+        count === 3
+          ? [0, 1, 2]
+          : Array.from(
+              triangulatePolygon(
+                corners.map((p) => ({
+                  x: p[(axis + 1) % 3],
+                  y: p[(axis + 2) % 3],
+                })),
+              ),
+            );
+      // The tessellator emits positive projected winding, independent of its input.
+      const reverse =
+        (count > 3 && normalSum[axis] < 0) !==
+        (prop("orientation") === "leftHanded");
+      for (let k = 0; k < triangles.length; k += 3) {
+        for (const t of reverse ? [0, 2, 1] : [0, 1, 2]) {
+          const corner = offset + triangles[k + t];
+          positions.push(...points[indices[corner]]);
+          if (normal) normals.push(...normal(face, corner));
+          if (uv) uvs.push(...uv(face, corner));
+          if (uv1) uvs1.push(...uv1(face, corner));
+          if (color || opacity)
+            colors.push(
+              ...(color?.(face, corner) ?? [1, 1, 1]),
+              opacity?.(face, corner)[0] ?? 1,
+            );
+        }
+      }
+    }
+    offset += count;
+  });
+  const geometry = new BufferGeometry({
+    positions: new Float32Array(positions),
+    normals: normal ? new Float32Array(normals) : undefined,
+    uvs: uv ? new Float32Array(uvs) : undefined,
+    uvs1: uv1 ? new Float32Array(uvs1) : undefined,
+    colors: color || opacity ? new Float32Array(colors) : undefined,
+  });
+  if (!normal) geometry.computeVertexNormals();
+  return geometry;
+}

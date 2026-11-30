@@ -29,3 +29,9 @@ WebGPU: block-compressed 2D textures (`format` + `levels`) upload with `writeTex
 After rendering a camera into a depth-bearing target, pass its projection × view matrix and world-space boxes to the backend's `queryBoundsVisibility(renderer, target, viewProjection, boxes)`. The promise resolves to booleans in input order. Both perspective and orthographic cameras use the engine's [-1, 1] projection-depth convention and the full target viewport.
 
 The hardware tests a pixel rectangle at the nearest depth of each projected box. Partial coverage and near-plane crossings remain potentially visible. Fully clipped and empty boxes return false. The query preserves color, depth, and stencil. Use a result for the scene and camera configuration that produced it.
+
+### GPU-driven mesh draws
+
+Create a compute buffer with `renderer.createComputeBuffer({ size: 20, indirect: true })` and attach it with `renderer.setIndirectDraw(geometry, buffer, byteOffset)`. Both CPU uploads and WGSL storage writes can populate the buffer. Non-indexed commands use four 32-bit words: vertex count, instance count, first vertex and first instance. Indexed commands use five: index count, instance count, first index, signed base vertex and first instance. Use zero for first instance on a baseline device. Offsets must be four-byte aligned. All mesh draws using the attached geometry on that renderer consume the command, including shadows and GPU picking. A zero count suppresses a draw without a CPU readback.
+
+Attach the command to the geometry actually drawn, including any CPU deformation or clipping output. Rebind after switching between indexed and non-indexed geometry. A disposed command buffer suppresses that draw. Pass `null` to restore the full geometry, then dispose the command buffer when finished. Draw-call statistics include indirect submissions. Vertex-dependent primitive and instance totals include only direct submissions.

@@ -197,6 +197,9 @@ import {
 } from "./wgpu-effect.js";
 import {
   geometryTopology,
+  submitMeshDraw,
+  countDraw,
+  type CacheableGeometry,
   WgpuGeometryCache,
   type WgpuGeometryRecord,
 } from "./wgpu-geometry.js";
@@ -737,20 +740,6 @@ function metalRoughnessMapOf(material: {
   metalRoughnessMap?: WgpuCacheableTexture | null;
 }): WgpuCacheableTexture | null {
   return material.metalRoughnessMap ?? null;
-}
-
-/** Adds one *submitted* draw to §84's counters — the twin of the GL backend's. */
-function countDraw(
-  statistics: RenderStatistics,
-  topology: string,
-  vertexCount: number,
-  instances: number,
-): void {
-  statistics.drawCalls += 1;
-  statistics.instances += instances;
-  if (topology === "triangle-list") {
-    statistics.triangles += Math.floor(vertexCount / 3) * instances;
-  }
 }
 
 /**
@@ -1881,7 +1870,10 @@ export class WebgpuRenderer implements Renderer {
         // batched run draws from the uploader's own buffers.
         if (batching !== null) {
           const batch = batching.next(viewItems, index);
-          if (batch !== null) {
+          if (
+            batch !== null &&
+            !geometries.hasIndirectRun(viewItems, index, batch.items)
+          ) {
             // §55 and §57 resolve their texture from different fields; the
             // batch carries whichever one its material named (`batch.ts`). A
             // sprite batch whose texture will not resolve is skipped whole —
@@ -2093,7 +2085,8 @@ export class WebgpuRenderer implements Renderer {
           (item.kind === "lit" || item.kind === "standard") &&
           !maskPass
         ) {
-          instRun = batching.nextInstanced(viewItems, index);
+          if (!geometries.hasIndirectRun(viewItems, index, 1))
+            instRun = batching.nextInstanced(viewItems, index);
           if (instRun !== null) {
             index += instRun.items - 1;
           }
@@ -2757,21 +2750,12 @@ export class WebgpuRenderer implements Renderer {
               metalRoughnessBindGroup,
             );
           }
-          if (record.indexBuffer !== null && record.indexFormat !== null) {
-            pass.setIndexBuffer(record.indexBuffer, record.indexFormat);
-            if (instRun === null) {
-              pass.drawIndexed(record.count);
-            } else {
-              pass.drawIndexed(record.count, instances);
-            }
-          } else if (instRun === null) {
-            pass.draw(record.count);
-          } else {
-            pass.draw(record.count, instances);
-          }
-          if (statistics !== null) {
-            countDraw(statistics, record.topology, record.count, instances);
-          }
+          submitMeshDraw(
+            pass,
+            record,
+            statistics,
+            instRun ? instances : undefined,
+          );
           block += extended ? 4 : 1;
           continue;
         }
@@ -2900,15 +2884,7 @@ export class WebgpuRenderer implements Renderer {
         if (morph !== undefined) {
           slot = setMorphVertexBuffers(pass, slot + 1, record, morph);
         }
-        if (record.indexBuffer !== null && record.indexFormat !== null) {
-          pass.setIndexBuffer(record.indexBuffer, record.indexFormat);
-          pass.drawIndexed(record.count);
-        } else {
-          pass.draw(record.count);
-        }
-        if (statistics !== null) {
-          countDraw(statistics, record.topology, record.count, 1);
-        }
+        submitMeshDraw(pass, record, statistics);
         block += 1;
       }
       if (itemScissorActive) {
@@ -3345,6 +3321,16 @@ export class WebgpuRenderer implements Renderer {
       this.#computeDevice("createComputeBuffer"),
       options,
     );
+  }
+
+  /** Selects a GPU-written draw range for all mesh draws using this geometry on this renderer. Pass null to restore direct draws. */
+  setIndirectDraw(
+    geometry: CacheableGeometry,
+    buffer: WgpuComputeBuffer | null,
+    offset = 0,
+  ): void {
+    this.#computeDevice("setIndirectDraw");
+    this.#geometries!.setIndirectDraw(geometry, buffer, offset);
   }
 
   /**
@@ -3884,15 +3870,7 @@ export class WebgpuRenderer implements Renderer {
     pass.setVertexBuffer(slot, joints);
     slot += 1;
     pass.setVertexBuffer(slot, weights);
-    if (record.indexBuffer !== null && record.indexFormat !== null) {
-      pass.setIndexBuffer(record.indexBuffer, record.indexFormat);
-      pass.drawIndexed(record.count);
-    } else {
-      pass.draw(record.count);
-    }
-    if (statistics !== null) {
-      countDraw(statistics, record.topology, record.count, 1);
-    }
+    submitMeshDraw(pass, record, statistics);
     return { stencilReference: nextStencil, drew: true };
   }
 
@@ -4876,15 +4854,7 @@ export class WebgpuRenderer implements Renderer {
           pass.setVertexBuffer(0, geometry.positionBuffer);
           pass.setVertexBuffer(1, geometry.jointBuffer);
           pass.setVertexBuffer(2, geometry.weightBuffer);
-          if (geometry.indexBuffer !== null && geometry.indexFormat !== null) {
-            pass.setIndexBuffer(geometry.indexBuffer, geometry.indexFormat);
-            pass.drawIndexed(geometry.count);
-          } else {
-            pass.draw(geometry.count);
-          }
-          if (statistics !== null) {
-            countDraw(statistics, geometry.topology, geometry.count, 1);
-          }
+          submitMeshDraw(pass, geometry, statistics);
           block += 1;
           continue;
         }
@@ -4960,17 +4930,7 @@ export class WebgpuRenderer implements Renderer {
         }
         if (vertexColors)
           pass.setVertexBuffer(maskGroup ? 2 : 1, geometry.colorBuffer);
-        if (geometry.indexBuffer !== null && geometry.indexFormat !== null) {
-          pass.setIndexBuffer(geometry.indexBuffer, geometry.indexFormat);
-          pass.drawIndexed(geometry.count);
-        } else {
-          pass.draw(geometry.count);
-        }
-        if (statistics !== null) {
-          // A caster pass draw is a draw (§84) — the GL pass's counter
-          // argument, verbatim.
-          countDraw(statistics, geometry.topology, geometry.count, 1);
-        }
+        submitMeshDraw(pass, geometry, statistics);
         block += 1;
       }
     }

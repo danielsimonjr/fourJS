@@ -251,6 +251,10 @@ export function createRecordingGpu(
         firstInstance,
       );
     },
+    drawIndirect: (buffer, offset) =>
+      record("pass.drawIndirect", buffer, offset),
+    drawIndexedIndirect: (buffer, offset) =>
+      record("pass.drawIndexedIndirect", buffer, offset),
     drawIndexed: (indexCount, instanceCount, firstIndex): void => {
       record("pass.drawIndexed", indexCount, instanceCount, firstIndex);
     },
