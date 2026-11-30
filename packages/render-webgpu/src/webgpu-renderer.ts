@@ -1390,6 +1390,7 @@ export class WebgpuRenderer implements Renderer {
         activeTarget?.format,
         activeTarget?.stencil ?? true,
         (_, view, capture) => this.render(root, [view], interpolation, capture),
+        this.#capabilities.maxTextureSize,
       );
       this.#frameFormat = targetRecord?.colorFormat ?? this.#format;
     }
@@ -2240,6 +2241,11 @@ export class WebgpuRenderer implements Renderer {
           const opticalPass =
             item.kind === "standard" && this.#transmission.opticalPass;
           const directionPass = this.#transmission.directionPass;
+          const diffusePass = this.#transmission.diffusePass;
+          const diffuseField =
+            item.kind === "standard" && !opticalPass
+              ? this.#transmission.diffuseTexture(view, item.material)
+              : null;
           const directionField =
             item.kind === "standard" && !opticalPass
               ? this.#transmission.directionTexture(view, item.material)
@@ -2248,11 +2254,12 @@ export class WebgpuRenderer implements Renderer {
             item.kind === "standard" && !opticalPass
               ? this.#transmission.opticalTexture(view, item.material)
               : null;
-          const map = directionPass
-            ? null
-            : opticalPass
-              ? (item.material.thicknessMap ?? null)
-              : (material.map ?? null);
+          const map =
+            diffusePass || directionPass
+              ? null
+              : opticalPass
+                ? (item.material.thicknessMap ?? null)
+                : (material.map ?? null);
           const mapBindGroup =
             map === null || record.uvBuffer === null
               ? null
@@ -2314,10 +2321,8 @@ export class WebgpuRenderer implements Renderer {
             const sampledMaterial =
               record.uvBuffer === null || opticalPass ? null : item.material;
             const normalSource = surfaceMapOf(sampledMaterial, "normalMap");
-            const occlusionSource = surfaceMapOf(
-              sampledMaterial,
-              "occlusionMap",
-            );
+            const occlusionSource =
+              diffuseField ?? surfaceMapOf(sampledMaterial, "occlusionMap");
             const emissiveSource = surfaceMapOf(sampledMaterial, "emissiveMap");
             const specularIntensity =
               opticalPass &&
@@ -2330,18 +2335,26 @@ export class WebgpuRenderer implements Renderer {
               "specularColorMap",
             );
             const sheenColor =
-              directionPass && item.kind === "standard"
-                ? (item.material.anisotropyMap ?? null)
-                : opticalPass
-                  ? (item.material.iridescenceMap ?? null)
-                  : surfaceMapOf(sampledMaterial, "sheenColorMap");
+              diffusePass && item.kind === "standard"
+                ? ((diffusePass === "color"
+                    ? item.material.diffuseTransmissionColorMap
+                    : item.material.occlusionMap) ?? null)
+                : directionPass && item.kind === "standard"
+                  ? (item.material.anisotropyMap ?? null)
+                  : opticalPass
+                    ? (item.material.iridescenceMap ?? null)
+                    : surfaceMapOf(sampledMaterial, "sheenColorMap");
             const sheenRoughness =
-              directionPass && item.kind === "standard"
-                ? (item.material.sheenRoughnessMap ?? null)
-                : (directionField ??
-                  (opticalPass
-                    ? (item.material.iridescenceThicknessMap ?? null)
-                    : surfaceMapOf(sampledMaterial, "sheenRoughnessMap")));
+              diffusePass && item.kind === "standard"
+                ? ((diffusePass === "color"
+                    ? item.material.diffuseTransmissionMap
+                    : item.material.thicknessMap) ?? null)
+                : directionPass && item.kind === "standard"
+                  ? (item.material.sheenRoughnessMap ?? null)
+                  : (directionField ??
+                    (opticalPass
+                      ? (item.material.iridescenceThicknessMap ?? null)
+                      : surfaceMapOf(sampledMaterial, "sheenRoughnessMap")));
             useSheenMaps = sheenColor !== null || sheenRoughness !== null;
             const clearcoat = surfaceMapOf(sampledMaterial, "clearcoatMap");
             const clearcoatRoughness = surfaceMapOf(
@@ -2540,7 +2553,9 @@ export class WebgpuRenderer implements Renderer {
               uvRows[107] === 1 ||
               uvRows[115] === 1 ||
               uvRows[123] === 1 ||
-              uvRows[131] === 1);
+              uvRows[131] === 1 ||
+              uvRows[139] === 1 ||
+              uvRows[147] === 1);
           request.environment = useEnvironment;
           const morph =
             item.kind === "lit" || item.kind === "standard"
@@ -2574,10 +2589,21 @@ export class WebgpuRenderer implements Renderer {
             if (extended) {
               const start = (block + 1) * UNIFORM_STRIDE_FLOATS;
               // Partial row arrays remain valid for pre-extension callers.
-              this.#uniformStaging.fill(0, start, start + 136);
+              this.#uniformStaging.fill(0, start, start + 152);
               if (uvRows) this.#uniformStaging.set(uvRows, start);
               const color = item.material.specularColor;
-              const factors = start + 136;
+              const factors = start + 152;
+              this.#uniformStaging[factors + 25] = diffuseField
+                ? item.material.occlusionMap ||
+                  (item.material.thickness > 0 && item.material.thicknessMap)
+                  ? 2
+                  : 1
+                : 0;
+              const scatterTint = item.material.diffuseTransmissionColor;
+              for (let i = 0; i < 3; i++)
+                this.#uniformStaging[factors + 28 + i] = scatterTint?.[i] ?? 1;
+              this.#uniformStaging[factors + 31] =
+                item.material.diffuseTransmission ?? 0;
               this.#uniformStaging[factors + 24] =
                 item.material.dispersion ?? 0;
               this.#uniformStaging[factors + 7] = opticalField ? 1 : 0;
@@ -4942,8 +4968,13 @@ export class WebgpuRenderer implements Renderer {
     // The coverage word preserves the lit opaque/mask values 0/1. Unlit
     // opaque, blend and mask use 2, 3 and 4 in the same uniform layout.
     staging[normal + 11] = this.#transmission.opticalPass
-      ? (this.#transmission.directionPass ? 7 : 5) +
-        (material.alphaCutoff == null ? 0 : 1)
+      ? (this.#transmission.diffusePass === "color"
+          ? 9
+          : this.#transmission.diffusePass === "auxiliary"
+            ? 11
+            : this.#transmission.directionPass
+              ? 7
+              : 5) + (material.alphaCutoff == null ? 0 : 1)
       : material.unlit
         ? material.alphaCutoff != null
           ? 4
@@ -5274,6 +5305,7 @@ export class WebgpuRenderer implements Renderer {
 function hasSpecularFactors(material: StandardMaterialLike): boolean {
   const c = material.specularColor;
   return (
+    (material.diffuseTransmission ?? 0) > 0 ||
     (material.anisotropy ?? 0) > 0 ||
     (material.iridescence ?? 0) > 0 ||
     !!material.sheenColor?.some((component) => component > 0) ||

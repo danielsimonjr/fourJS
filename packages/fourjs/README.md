@@ -6,6 +6,12 @@ Implements §45 and §98 of [`docs/SPECIFICATION.md`](../../docs/SPECIFICATION.m
 
 Imported glTF skins use per-mesh CPU deformation with native standard shading. Animation weights blend morph targets in bind space before the joint palette deforms positions and normals. Colour, depth, picking and shadow passes read the resulting geometry. Instances share their authored bind geometry.
 
+## USDZ scene export
+
+`exportMeshSceneUsdz(root)` writes a static triangle-mesh hierarchy to a USDZ package. It exports authored positions, indices, normals, UVs, visibility, local transforms, and uniform standard or unlit material values. Geometry is exported in bind pose.
+
+USDZ scene export embeds CPU-backed RGBA8 images in the package. Shared images and materials are stored once when their interpretation agrees. USD Preview Surface represents base color and opacity, emissive, metallic/roughness, normal, occlusion, clearcoat and clearcoat roughness maps. Each binding preserves its UV set, transform and independent wrap axes. Unlit surfaces use emission. Normal images encode signed green orientation and normal scale in raw texels. Preview renderers derive the normal frame from mesh UVs and choose texture filtering. The export covers the listed Preview Surface inputs. Additional physical lobes and clearcoat-normal maps require another material model.
+
 ## What's here
 
 - **`Application`** — the §45 composition root and the only API this package owns rather than re-exports: it wires the §10 fixed-step scheduler, the §39 system registry, world-transform resolution, and the `fixedUpdate` / `update` / `render` events (`ApplicationEventMap`), with an optional injected renderer.
@@ -58,6 +64,52 @@ their content. `presentation.projectionLayer` exposes the native layer while
 presenting. Both packed 2D views and separate texture-array slices are covered
 by Chromium WebGL 2 readbacks with a simulated XR runtime. Physical headset
 composition, reprojection and display quality remain unverified.
+
+### Quad, cylinder, equirectangular and cube layers
+
+Request `"layers"` as an optional session feature for devices that also need a
+base-layer fallback. Give `startWebXRPresentation` a `compositionLayers` array.
+Each entry supplies shape geometry, per-eye pixel dimensions and a synchronous
+texture writer. For example, a two-meter-wide quad can use a native scene node
+when the runtime cannot create that layer.
+
+```ts
+const quad = {
+  init: {
+    kind: "quad" as const,
+    width: 2,
+    height: 1,
+    viewPixelWidth: 1024,
+    viewPixelHeight: 512,
+    transform: panelPose,
+  },
+  fallback: panelMesh,
+  draw: (image: WebXRProjectionSubImage) => paintPanel(gl, image),
+};
+const presentation = await startWebXRPresentation({
+  session,
+  scene,
+  renderer,
+  compositionLayers: [quad],
+});
+```
+
+`panelPose` is an `XRRigidTransform`; `paintPanel` writes to the supplied
+color texture and viewport during the current frame. A cube writer addresses
+the six cube-map faces. Stereo writers receive left and right sub-images.
+Static surfaces draw when the compositor requests a redraw. The native layer
+handle is available in `presentation.compositionLayers.get(quad)`.
+
+Set `placement` to `"underlay"` to draw behind the projection layer. Overlays
+are the default. Layers in each group follow declaration order. Optional
+`init.space` overrides the presentation reference space. A missing shape API
+or unsupported layout activates that entry's fallback. A device without the
+layers feature uses a regular base layer for all fallbacks. Author fallback
+placement and materials in scene coordinates. The presentation attaches an
+unparented fallback to the scene and removes it at session end.
+
+Chromium readbacks verify all four texture writers, including six cube faces.
+Physical headset composition and image quality remain unverified.
 
 ### Per-eye depth sensing
 
@@ -199,7 +251,3 @@ Add a `SkeletonGuide` for a native skeleton to the scene, then call `guide.updat
 `new SceneCollisionIndex(root, include)` captures selected triangle renderables and their current world transforms into a shared spatial index. Query with rays, spheres or capsules. `sourceOf(triangleIndex)` identifies the original renderable and local face. `resolveCapsule(capsule, translation)` computes a correction across multiple surfaces and leaves the supplied capsule in place.
 
 Call `instantiateTds(asset, resolveTexture)` to build a scene from a decoded 3D Studio file. The root applies the file's unit scale. The optional resolver supplies externally owned diffuse and specular textures. The instance owns its meshes, geometries and materials.
-
-`exportMeshSceneUsdz(root)` writes a static triangle-mesh hierarchy to a USDZ package. It exports authored positions, indices, normals, UVs, visibility, local transforms, and uniform standard or unlit material values. Geometry is exported in bind pose.
-
-USDZ scene export embeds CPU-backed RGBA8 images in the package. Shared images and materials are stored once when their interpretation agrees. USD Preview Surface represents base color and opacity, emissive, metallic/roughness, normal, occlusion, clearcoat and clearcoat roughness maps. Each binding preserves its UV set, transform and independent wrap axes. Unlit surfaces use emission. Normal images encode signed green orientation and normal scale in raw texels. Preview renderers derive the normal frame from mesh UVs and choose texture filtering. The export covers the listed Preview Surface inputs. Additional physical lobes and clearcoat-normal maps require another material model.

@@ -1,3 +1,6 @@
+import type { TextDecodeLike } from "./content-hash.js";
+import { linearMeshChannel } from "./mesh-loader-support.js";
+import { vtkGrid } from "./vtk-grid.js";
 import {
   invalidVtk,
   VtkBudget,
@@ -13,6 +16,39 @@ interface Element {
   attrs: Record<string, string>;
   children: Element[];
   text: string;
+}
+
+/** Separates the arbitrary raw appended bytes before invoking the XML text decoder. */
+export function readVtkXmlInput(
+  bytes: Uint8Array<ArrayBuffer>,
+  decode: TextDecodeLike,
+): { text: string; raw?: Uint8Array<ArrayBuffer> } {
+  const match = (at: number, str: string) => {
+    for (let j = 0; j < str.length; j++)
+      if (bytes[at + j] !== str.charCodeAt(j)) return false;
+    return true;
+  };
+  for (let at = bytes.indexOf(60); at !== -1; at = bytes.indexOf(60, at + 1)) {
+    if (!match(at, "<AppendedData")) continue;
+    const close = bytes.indexOf(62, at + 13);
+    if (close < 0 || close - at > 8192)
+      invalidVtk("Invalid VTK appended data header.");
+    const tag = String.fromCharCode(...bytes.subarray(at, close + 1));
+    if (!/\sencoding\s*=\s*(["'])raw\1/.test(tag)) continue;
+    let begin = close + 1;
+    while ([9, 10, 13, 32].includes(bytes[begin])) begin++;
+    if (bytes[begin++] !== 95) invalidVtk("Missing raw VTK data sentinel.");
+    let end = bytes.lastIndexOf(60);
+    while (end >= begin && !match(end, "</AppendedData>"))
+      end = bytes.lastIndexOf(60, end - 1);
+    if (end < begin) invalidVtk("Missing raw VTK data terminator.");
+    return {
+      text:
+        decode(bytes.slice(0, begin).buffer) + decode(bytes.slice(end).buffer),
+      raw: bytes.subarray(begin, end),
+    };
+  }
+  return { text: decode(bytes.buffer) };
 }
 
 /** Parses the structural XML subset used by VTP, with no DTD, external entities, or DOM dependency. */
@@ -137,11 +173,18 @@ async function inflate(
 }
 
 async function payload(
-  text: string,
+  content: string | Uint8Array<ArrayBuffer>,
   root: Element,
   budget: VtkBudget,
 ): Promise<DataView> {
-  const bytes = base64(text, budget);
+  const bytes = typeof content === "string" ? base64(content, budget) : content;
+  const complete = (length: number) =>
+    length === bytes.length ||
+    (typeof content !== "string" &&
+      length < bytes.length &&
+      bytes
+        .subarray(length)
+        .every((b) => b === 9 || b === 10 || b === 13 || b === 32));
   const little = root.attrs.byte_order === "LittleEndian";
   const width = root.attrs.header_type === "UInt64" ? 8 : 4;
   const data = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -157,7 +200,7 @@ async function payload(
   }
   if (!root.attrs.compressor) {
     const length = word(0);
-    if (length !== bytes.length - width)
+    if (!complete(width + length))
       invalidVtk("VTP binary array length mismatch.");
     return new DataView(bytes.buffer, bytes.byteOffset + width, length);
   }
@@ -180,7 +223,7 @@ async function payload(
     );
     offset += n;
   }
-  if (offset !== bytes.length) invalidVtk("Trailing VTP block data.");
+  if (!complete(offset)) invalidVtk("Trailing VTP block data.");
   return new DataView(out.buffer);
 }
 
@@ -188,10 +231,12 @@ async function payload(
 export async function readVtp(
   text: string,
   budget: VtkBudget,
+  raw?: Uint8Array<ArrayBuffer>,
 ): Promise<VtkAsset> {
   const root = xml(text);
-  if (root.name !== "VTKFile" || root.attrs.type !== "PolyData")
-    invalidVtk("VTP requires a PolyData dataset.");
+  const grid = root.attrs.type === "UnstructuredGrid";
+  if (root.name !== "VTKFile" || (!grid && root.attrs.type !== "PolyData"))
+    invalidVtk("Unsupported VTK XML dataset.");
   if (
     !["LittleEndian", "BigEndian"].includes(root.attrs.byte_order) ||
     !["UInt32", "UInt64"].includes(root.attrs.header_type ?? "UInt32")
@@ -203,30 +248,32 @@ export async function readVtp(
   )
     invalidVtk("Unsupported VTP compression.");
   const pieces = root.children
-    .find((c) => c.name === "PolyData")
+    .find((c) => c.name === root.attrs.type)
     ?.children.filter((c) => c.name === "Piece");
-  if (pieces?.length !== 1) invalidVtk("Expected one VTP PolyData Piece.");
+  if (pieces?.length !== 1) invalidVtk("Expected one VTK XML Piece.");
   const piece = pieces[0],
     points = vtkCount(piece.attrs.NumberOfPoints);
   const appended = root.children.find((c) => c.name === "AppendedData");
   let appendedText = "";
   if (appended) {
     if (
-      appended.attrs.encoding !== "base64" ||
+      appended.attrs.encoding !== (raw ? "raw" : "base64") ||
       !appended.text.trimStart().startsWith("_")
     )
       invalidVtk("Expected base64 VTP AppendedData.");
     appendedText = appended.text.trim().slice(1).replace(/\s/g, "");
   }
-  const offsets = piece.children
-    .flatMap((section) =>
-      section.children
-        .filter((c) => c.attrs.format === "appended")
-        .map((c) => vtkCount(c.attrs.offset)),
-    )
-    .sort((a, b) => a - b);
+  const offsets: number[] = [];
+  function collect(node: Element) {
+    if (node.name === "DataArray" && node.attrs.format === "appended")
+      offsets.push(vtkCount(node.attrs.offset));
+    for (const child of node.children) collect(child);
+  }
+  collect(root);
+  offsets.sort((a, b) => a - b);
+  const appendedLength = raw?.length ?? appendedText.length;
   const ends = new Map(
-    offsets.map((offset, i) => [offset, offsets[i + 1] ?? appendedText.length]),
+    offsets.map((offset, i) => [offset, offsets[i + 1] ?? appendedLength]),
   );
   async function array(
     node: Element | undefined,
@@ -238,7 +285,7 @@ export async function readVtp(
     const type = node.attrs.type;
     if (
       integer
-        ? !["Int32", "Int64", "UInt32", "UInt64"].includes(type)
+        ? !["UInt8", "Int32", "Int64", "UInt32", "UInt64"].includes(type)
         : !["Float32", "Float64"].includes(type)
     )
       invalidVtk("Unsupported VTP DataArray scalar type.");
@@ -249,7 +296,7 @@ export async function readVtp(
       count = 0;
       for (const _token of node.text.matchAll(/\S+/g)) count++;
     } else {
-      let content = node.text;
+      let content: string | Uint8Array<ArrayBuffer> = node.text;
       if (format === "appended") {
         const offset = vtkCount(node.attrs.offset),
           end = ends.get(offset);
@@ -257,14 +304,18 @@ export async function readVtp(
           !appended ||
           end === undefined ||
           offset > end ||
-          end > appendedText.length
+          end > appendedLength
         )
           invalidVtk("Invalid VTP appended offset.");
-        content = appendedText.slice(offset, end);
+        content = raw
+          ? raw.subarray(offset, end)
+          : appendedText.slice(offset, end);
       } else if (format !== "binary")
         invalidVtk("Unsupported VTP array format.");
       values = await payload(content, root, budget);
-      count = values.byteLength / (type.endsWith("64") ? 8 : 4);
+      count =
+        values.byteLength /
+        (type === "UInt8" ? 1 : type.endsWith("64") ? 8 : 4);
     }
     if (
       !Number.isInteger(count) ||
@@ -283,6 +334,9 @@ export async function readVtp(
       for (let i = 0; i < count; i++) {
         let value: number;
         switch (type) {
+          case "UInt8":
+            value = values.getUint8(i);
+            break;
           case "Int32":
             value = values.getInt32(4 * i, little);
             break;
@@ -343,6 +397,63 @@ export async function readVtp(
     )) as Float32Array;
     if (selector === "Normals") geometry.normals = values;
     else geometry.uvs = values;
+  }
+  if (grid) {
+    const n = vtkCount(piece.attrs.NumberOfCells),
+      cells = piece.children.find((c) => c.name === "Cells");
+    if (!cells) invalidVtk("Missing VTK grid Cells.");
+    const named = (name: string) =>
+      cells.children.find((c) => c.attrs.Name === name);
+    const offsets = (await array(named("offsets"), true, n)) as Uint32Array;
+    const connectivity = (await array(
+      named("connectivity"),
+      true,
+      n ? offsets[n - 1] : 0,
+    )) as Uint32Array;
+    const types = (await array(named("types"), true, n)) as Uint32Array;
+    const cellData = piece.children.find((c) => c.name === "CellData");
+    if (cellData?.attrs.Normals) {
+      const normal = cellData.children.find(
+        (c) => c.attrs.Name === cellData.attrs.Normals,
+      );
+      if (normal?.attrs.NumberOfComponents !== "3")
+        invalidVtk("Invalid VTK cell normals.");
+      geometry.cellNormals = (await array(
+        normal,
+        false,
+        n * 3,
+      )) as Float32Array;
+    }
+    for (const section of [pointData, cellData]) {
+      const name = section?.attrs.Scalars;
+      if (!name) continue;
+      const node = section.children.find((c) => c.attrs.Name === name),
+        components = Number(node?.attrs.NumberOfComponents);
+      if (
+        !node ||
+        ![3, 4].includes(components) ||
+        (node.attrs.type !== "UInt8" && !/^(?:colors?|rgba?)$/i.test(name))
+      )
+        continue;
+      const isByte = node.attrs.type === "UInt8",
+        tuples = section === pointData ? points : n;
+      const values = await array(node, isByte, tuples * components);
+      budget.reserve(tuples * 16);
+      const colors = new Float32Array(tuples * 4);
+      for (let i = 0; i < tuples; i++)
+        for (let k = 0; k < 4; k++) {
+          const value =
+            k < components
+              ? values[i * components + k] / (isByte ? 255 : 1)
+              : 1;
+          if (value < 0 || value > 1)
+            invalidVtk("Invalid VTK color component.");
+          colors[4 * i + k] = k < 3 ? linearMeshChannel(value) : value;
+        }
+      if (section === pointData) geometry.colors = colors;
+      else geometry.cellColors = colors;
+    }
+    return vtkGrid(geometry, connectivity, offsets, types, budget);
   }
   for (const name of ["Strips", "Polys"]) {
     const n = vtkCount(piece.attrs["NumberOf" + name] ?? "0");
