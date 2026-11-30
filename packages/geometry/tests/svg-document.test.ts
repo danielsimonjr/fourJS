@@ -418,3 +418,26 @@ it("inherits and overrides geometric stroke presentation before scaling each ele
     { width: 2, lineCap: "round", lineJoin: "miter-clip", miterLimit: 2 },
   ]);
 });
+
+it("cascades inline presentation declarations ahead of XML attributes, with local priorities and nested paint references", () => {
+  const doc = parseSvgDocument(
+    `<svg fill="red" stroke="black"><g style="fill:url('paint;stroke:red'); STROKE-WIDTH: 5px; fill-rule:evenodd"><path fill="green" stroke-width="1" d="M0 0L4 0L4 4Z" style="bad; fill:blue !important; fill:yellow; stroke-width:2; stroke-width:3px; stroke-linecap:/* gap */round; d: M9 9"/><path d="M1 1L2 2"/><g display="none" style="display:inline"><line x2="5"/></g><g style="display:none"><line x2="8"/></g></g></svg>`,
+  );
+  expect(doc.paths).toHaveLength(3);
+  const [own, child] = doc.paths;
+  expect(own.fill).toBe("blue");
+  expect(own.path.fillRule).toBe("even-odd");
+  expect(own.strokeStyle).toMatchObject({ width: 3, lineCap: "round" });
+  expect(own.path.commands[0]).toMatchObject({ x: 0, y: 0 });
+  expect(child.fill).toBe("url('paint;stroke:red')");
+  expect(child.stroke).toBe("black");
+  expect(child.strokeStyle.width).toBe(5);
+});
+it("keeps escaped delimiters and ignores incomplete function or string values", () => {
+  const paths = parseSvgDocument(
+    `<svg stroke="red"><path style="fill:url(a\\;b);stroke:;stroke:nope('broken" d="M0 0L1 1"/><path style="fill:blue;/* unterminated" d="M0 0L1 1"/></svg>`,
+  ).paths;
+  expect(paths[0].fill).toBe("url(a\\;b)");
+  expect(paths[0].stroke).toBe("red");
+  expect(paths[1].fill).toBe("blue");
+});
