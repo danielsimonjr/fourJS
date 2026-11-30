@@ -1,6 +1,6 @@
 import { noteConstruction } from "./alloc-counter.js";
 import type { Matrix4 } from "./matrix4.js";
-import type { Vector3 } from "./vector3.js";
+import { lookBack, lookRight, lookUp, type Vector3 } from "./vector3.js";
 
 /** Intrinsic order of the three rotation axes. */
 export type EulerOrder = "XYZ" | "YXZ" | "ZXY" | "ZYX" | "YZX" | "XZY";
@@ -444,7 +444,7 @@ export class Quaternion {
    *
    * and converted with Shepperd's method, so the result is a unit quaternion
    * built from an exactly orthonormal basis. Allocates nothing — the basis
-   * lives in plain scalars — and writes through a single `set(...)`, so the
+   * uses reusable vectors — and writes through a single `set(...)`, so the
    * change hook fires exactly once.
    *
    * ## Degenerate input leaves this quaternion **unchanged**
@@ -465,39 +465,27 @@ export class Quaternion {
    * node never reaches the silent branch.
    */
   setFromLookDirection(direction: Vector3, up: Vector3): this {
-    // Local +Z is opposite the aim: the frame looks down its own −Z.
-    const zx = -direction.x;
-    const zy = -direction.y;
-    const zz = -direction.z;
-    const zLengthSquared = zx * zx + zy * zy + zz * zz;
-    if (!(zLengthSquared > 0)) {
-      return this;
-    }
-    const inverseZLength = 1 / Math.sqrt(zLengthSquared);
-    const m13 = zx * inverseZLength;
-    const m23 = zy * inverseZLength;
-    const m33 = zz * inverseZLength;
-
-    // xAxis = up × zAxis, zero exactly when `up` is parallel to the aim.
-    const xx = up.y * m33 - up.z * m23;
-    const xy = up.z * m13 - up.x * m33;
-    const xz = up.x * m23 - up.y * m13;
-    const xLengthSquared = xx * xx + xy * xy + xz * xz;
-    if (!(xLengthSquared > 0)) {
-      return this;
-    }
-    const inverseXLength = 1 / Math.sqrt(xLengthSquared);
-    const m11 = xx * inverseXLength;
-    const m21 = xy * inverseXLength;
-    const m31 = xz * inverseXLength;
-
-    // yAxis = zAxis × xAxis; unit already, both operands being unit and
-    // perpendicular.
-    const m12 = m23 * m31 - m33 * m21;
-    const m22 = m33 * m11 - m13 * m31;
-    const m32 = m13 * m21 - m23 * m11;
-
-    setQuaternionFromBasis(this, m11, m21, m31, m12, m22, m32, m13, m23, m33);
+    lookBack.set(-direction.x, -direction.y, -direction.z);
+    const backLengthSquared = lookBack.lengthSq();
+    if (!(backLengthSquared > 0)) return this;
+    lookBack.scale(1 / Math.sqrt(backLengthSquared));
+    lookRight.crossVectors(up, lookBack);
+    const rightLengthSquared = lookRight.lengthSq();
+    if (!(rightLengthSquared > 0)) return this;
+    lookRight.scale(1 / Math.sqrt(rightLengthSquared));
+    lookUp.crossVectors(lookBack, lookRight);
+    setQuaternionFromBasis(
+      this,
+      lookRight.x,
+      lookRight.y,
+      lookRight.z,
+      lookUp.x,
+      lookUp.y,
+      lookUp.z,
+      lookBack.x,
+      lookBack.y,
+      lookBack.z,
+    );
     return this;
   }
 
