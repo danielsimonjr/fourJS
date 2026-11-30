@@ -25,6 +25,8 @@ export interface PlanarSurfaceOptions {
   readonly dudvMap?: MaterialTexture;
   /** Borrow an existing target; otherwise the surface owns its capture. */
   readonly target?: RenderTarget;
+  /** Optional processed capture projected in place of the raw color, including straight alpha. */
+  readonly projectedCapture?: MaterialTexture;
   /** Dimensions of an owned linear HDR capture, default 512 by 512. */
   readonly width?: number;
   readonly height?: number;
@@ -75,7 +77,11 @@ export class PlanarSurface extends Mesh<NodeMaterial> {
     const uv = ndc
       .multiply(g.vec2(0.5, g.uniform("planarY", "float")))
       .add(0.5);
-    const base = g.texture(target.colorTexture, uv).swizzle("xyz");
+    const sampled = g.texture(
+      options.projectedCapture ?? target.colorTexture,
+      uv,
+    );
+    const base = sampled.swizzle("xyz");
     const tint = g.uniform("planarColor", "vec3");
     // Channel-wise overlay, including captured radiance above one.
     const blend = base.add(
@@ -84,8 +90,17 @@ export class PlanarSurface extends Mesh<NodeMaterial> {
         .subtract(1)
         .multiply(base.min(g.constant([1, 1, 1]).subtract(base))),
     );
-    g.output.color = g.vec4(blend, 1);
-    super(geometry, g.build());
+    const alpha = options.projectedCapture
+      ? sampled.swizzle("w")
+      : g.constant(1);
+    g.output.color = g.vec4(blend, alpha);
+    super(
+      geometry,
+      g.build({
+        transparent: !!options.projectedCapture,
+        depthWrite: !options.projectedCapture,
+      }),
+    );
     this.#animated = options.dudvMap !== undefined;
     this.target = target;
     this.#ownsTarget = options.target === undefined;
@@ -98,6 +113,11 @@ export class PlanarSurface extends Mesh<NodeMaterial> {
       "planarColor",
       options.color ?? [0.21223076, 0.21223076, 0.21223076],
     );
+  }
+
+  /** Camera used for the most recent capture, including its oblique projection. */
+  protected get captureCamera(): Camera {
+    return this.#camera;
   }
 
   /** Refresh before rendering a viewport. Skips back-facing or clipped-out surfaces. */
@@ -135,12 +155,9 @@ export class PlanarSurface extends Mesh<NodeMaterial> {
           hidden.push(node);
           node.visible = false;
         }
-      renderer.render(
-        root,
-        [createFullscreenViewport(this.#camera)],
-        undefined,
-        this.target,
-      );
+      const viewport = createFullscreenViewport(this.#camera);
+      if (this.material.transparent) viewport.clearColor = [0, 0, 0, 0];
+      renderer.render(root, [viewport], undefined, this.target);
     } finally {
       for (const node of hidden) node.visible = true;
       this.visible = visible;
