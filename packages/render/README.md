@@ -258,6 +258,8 @@ may close it as soon as the call returns.
 
 `SelectiveOutlinePass` draws screen-space silhouettes around selected meshes, including mesh descendants of selected groups. Render the scene color into a target, then call `pass.render(renderer, scene, camera, selected, source, destination)`. Omit the destination to present on the drawing buffer. The pass captures selected and occluding depths independently, detects exterior edges and applies a separable Gaussian blur. Set `visibleEdgeColor` and `hiddenEdgeColor` as linear RGB triples, `edgeStrength` for the additive overlay, and `edgeThickness` for its blur radius. The default `downSampleRatio` is 2. The overlay preserves the source alpha. Register the backend node-material pipeline and the WebGL effect pipeline before renderer initialization. Call `dispose()` to release the capture material and intermediate targets.
 
+Use `createMotionBlurPass({ source, velocity, samples: 16, target })` to integrate color and alpha over an exposure. Supply a signed RG velocity texture in bottom-left-origin UV units. A displacement of 0.25 on X spans one quarter of the source width. The samples are centered on the current frame. Constant colors and zero-motion regions retain their brightness. Use a floating-point attachment for negative velocities.
+
 Use `createSceneTransitionPass({ from, to, progress, mask, threshold, target })`
 to blend two rendered scenes. Progress runs from zero to one. Omit the mask
 for a crossfade, or use its red channel to reveal low-valued regions first.
