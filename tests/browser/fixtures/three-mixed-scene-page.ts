@@ -52,7 +52,8 @@ function producer(textureBackground: boolean) {
   batched.setMatrixAt(bid, new THREE.Matrix4().makeTranslation(-1, 1, 0));
   batched.setColorAt(bid, new THREE.Color(0.2, 0.8, 0.35));
   group.add(batched);
-  const instanced = new THREE.InstancedMesh(panel, white, 1);
+  const sharedTriangles = new THREE.BufferGeometry().copy(panel);
+  const instanced = new THREE.InstancedMesh(sharedTriangles, white, 1);
   instanced.setMatrixAt(0, new THREE.Matrix4().makeTranslation(1, 1, 0));
   instanced.setColorAt(0, new THREE.Color(1, 0.25, 0));
   group.add(instanced);
@@ -105,7 +106,13 @@ function producer(textureBackground: boolean) {
         sizeAttenuation: false,
       }),
     );
-  group.add(line, point);
+  const topologyOverlay = new THREE.Group();
+  topologyOverlay.visible = false;
+  topologyOverlay.add(
+    new THREE.Points(skinGeo, point.material),
+    new THREE.Points(sharedTriangles, point.material),
+  );
+  group.add(line, point, topologyOverlay);
   const sprite = new THREE.Sprite(
     new THREE.SpriteMaterial({ color: 0xff00ff, rotation: 0.25 }),
   );

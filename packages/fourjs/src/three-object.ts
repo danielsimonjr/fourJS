@@ -190,7 +190,7 @@ export function parseThreeObject(
         "colorsTexture",
       ])
         if (node[name] !== undefined) batchTextures.add(doc(node[name]).uuid);
-    } else if (node.type === "Mesh") triangleSources.add(node.geometry);
+    } else if (node.type === "Mesh" || node.type==="SkinnedMesh" || node.type==="InstancedMesh") triangleSources.add(node.geometry);
     else if (
       ["Points", "Line", "LineSegments", "LineLoop"].includes(String(node.type))
     )
