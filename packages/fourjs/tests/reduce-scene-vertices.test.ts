@@ -40,3 +40,26 @@ it("reduces visible posed positions once per vertex and resolves ancestors", () 
   root.visible = false;
   expect(reduceSceneVertices(root, () => 0, 42)).toBe(42);
 });
+
+it("visits each instance of shared geometry with its own world transform", () => {
+  const geometry = new BufferGeometry({
+    positions: Float32Array.of(0, 0, 0, 1, 0, 0, 0, 1, 0),
+  });
+  const material = new UnlitMaterial(),
+    root = new Group();
+  for (const translation of [2, 5]) {
+    const mesh = new Mesh(geometry, material);
+    mesh.position.set(translation, 0, 0);
+    root.add(mesh);
+  }
+  expect(
+    reduceSceneVertices<number[]>(
+      root,
+      (xs, p) => {
+        xs.push(p.x);
+        return xs;
+      },
+      [],
+    ),
+  ).toEqual([2, 3, 2, 5, 6, 5]);
+});
