@@ -2,6 +2,8 @@ import {
   graphDisplacedPosition,
   type GraphDisplacementOptions,
 } from "./graph-displacement.js";
+import { graphTextureUv } from "./graph-texture-uv.js";
+import type { TextureUvTransform } from "./texture-uv-transform.js";
 import type { MaterialOptions } from "./material.js";
 import { NodeMaterialBuilder } from "./node-material-builder.js";
 import type { NodeMaterial } from "./node-material.js";
@@ -14,6 +16,12 @@ export type DepthPacking = "basic" | "rgba" | "rgb" | "rg";
 export interface DepthMaterialOptions
   extends MaterialOptions, GraphDisplacementOptions {
   packing?: DepthPacking;
+  map?: MaterialTexture;
+  alphaMap?: MaterialTexture;
+  mapTransform?: TextureUvTransform;
+  alphaMapTransform?: TextureUvTransform;
+  alphaCutoff?: number;
+  alphaHash?: boolean;
 }
 
 /** Encodes the current raster depth into color using the r187 MeshDepthMaterial packing. */
@@ -22,6 +30,12 @@ export function createDepthMaterial(
 ): NodeMaterial {
   const {
     packing = "basic",
+    map,
+    alphaMap,
+    mapTransform,
+    alphaMapTransform,
+    alphaCutoff = 0,
+    alphaHash = false,
     displacementMap,
     displacementScale,
     displacementBias,
@@ -45,6 +59,27 @@ export function createDepthMaterial(
     );
   const depth = b.fragmentDepth(),
     one = b.constant(1);
+  if (alphaCutoff || alphaHash) {
+    let coverage = one;
+    if (map) {
+      textures.map = map;
+      coverage = b.sampler("map", graphTextureUv(b, mapTransform)).swizzle("w");
+    }
+    if (alphaMap) {
+      textures.alphaMap = alphaMap;
+      coverage = coverage.multiply(
+        b
+          .sampler("alphaMap", graphTextureUv(b, alphaMapTransform))
+          .swizzle("y"),
+      );
+    }
+    b.alphaDiscard = {
+      source: coverage.nodeId,
+      cutoff: alphaCutoff,
+      hash: alphaHash,
+      smooth: state.alphaToCoverage,
+    };
+  }
   if (packing === "basic") {
     const inverse = one.subtract(depth);
     b.output.color = b.vec4(inverse, inverse, inverse, one);

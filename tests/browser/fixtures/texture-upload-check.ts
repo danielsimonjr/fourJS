@@ -185,6 +185,41 @@ export function registerTextureUploadTest(): void {
     expect(rows[1][0][8]).toBeGreaterThan(rows[2][0][8] + 70);
     expect(rows[3][0].slice(8)).toEqual([255, 0, 0, 255]);
   });
+  test("masked depth colors and coverage match r187 across packing modes", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "depth-material-page.mjs",
+      "[data-depth-material=ready]",
+    );
+    const rows = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            depthMaterialProbe(g: boolean, m: boolean): Promise<number[][][]>;
+          }
+        ).depthMaterialProbe(gpu, true),
+      info.project.name === "webgpu",
+    );
+    expect(rows).toHaveLength(16);
+    for (const [i, [native, reference]] of rows.entries()) {
+      const hash = i % 4 === 1 || i % 4 === 2;
+      for (let j = 4; j < 8; j++)
+        expect(
+          Math.abs(native[j] - reference[j]),
+          JSON.stringify([i, native, reference]),
+        ).toBeLessThanOrEqual(hash ? 38 : 0);
+      if (!hash || i >= 4)
+        expect(native.slice(0, 4)).toEqual(reference.slice(0, 4));
+    }
+    expect(rows[0][0].slice(4)).toEqual([0, 0, 0, 144]);
+    expect(rows[4][0].slice(4)).toEqual([0, 144, 144, 144]);
+    expect(rows[5][0][5]).toBeGreaterThan(20);
+    expect(rows[5][0][5]).toBeLessThan(135);
+    for (let i = 3; i < 16; i += 4)
+      expect(rows[i][0].slice(4)).toEqual([144, 144, 144, 144]);
+  });
   test("standalone projected depth packing matches r187 authored materials", async ({
     page,
   }, info) => {

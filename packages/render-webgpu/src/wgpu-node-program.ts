@@ -1043,7 +1043,8 @@ fn matcapUv(position:vec3<f32>, normal:vec3<f32>, eye:vec3<f32>)->vec2<f32> {
   // §57's opacity multiplies the graph's alpha — the family rule, packed per
   // draw into `params.x`.
   if (rule) {
-    code += "  var alpha = c.a * node.params.x;\n";
+    const source = rule.source === undefined ? "c.a" : `n${rule.source}`;
+    code += `  var alpha = ${source} * node.params.x;\n`;
     if (rule.cutoff) {
       const cutoff = wgslNumber(rule.cutoff);
       code += rule.smooth
@@ -1052,7 +1053,7 @@ fn matcapUv(position:vec3<f32>, normal:vec3<f32>, eye:vec3<f32>)->vec2<f32> {
     }
     if (rule.hash)
       code += "  if (alpha < hashThreshold(input.v_position)) { discard; }\n";
-    code += `  return vec4<f32>(c.rgb, ${rule.opaque ? "1.0" : "alpha"});\n}\n`;
+    code += `  return vec4<f32>(c.rgb, ${rule.opaque ? "1.0" : rule.source !== undefined ? "c.a * node.params.x" : "alpha"});\n}\n`;
   } else code += "  return vec4<f32>(c.rgb, c.a * node.params.x);\n}\n";
 
   return {

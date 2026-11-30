@@ -19,7 +19,7 @@ import {
 } from "@fourjs/scene";
 
 /** Render upstream and native authored depth materials into matching linear byte targets. */
-window.depthMaterialProbe = async (gpu) => {
+window.depthMaterialProbe = async (gpu, masked = false) => {
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
   const renderer = gpu ? new WebgpuRenderer() : new WebglRenderer();
@@ -30,17 +30,39 @@ window.depthMaterialProbe = async (gpu) => {
   const pos = Float32Array.of(-2, -2, 0, 2, -2, 0, -2, 2, 0, 2, 2, 0),
     indices = Uint16Array.of(0, 1, 2, 1, 3, 2),
     normals = Float32Array.of(0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1),
-    uv = new Float32Array(8);
-  const g = new BufferGeometry({ positions: pos, indices, normals, uvs: uv }),
+    uv = Float32Array.of(-0.5, 0, 1.5, 0, -0.5, 1, 1.5, 1),
+    uv1 = Float32Array.of(1.5, 0, -0.5, 0, 1.5, 1, -0.5, 1);
+  const g = new BufferGeometry({
+      positions: pos,
+      indices,
+      normals,
+      uvs: uv,
+      uvs1: uv1,
+    }),
     rg = new T.BufferGeometry()
       .setAttribute("position", new T.BufferAttribute(pos, 3))
       .setAttribute("normal", new T.BufferAttribute(normals, 3))
       .setAttribute("uv", new T.BufferAttribute(uv, 2))
+      .setAttribute("uv1", new T.BufferAttribute(uv1, 2))
       .setIndex(new T.BufferAttribute(indices, 1));
   const bytes = Uint8Array.of(127, 0, 0, 255),
     tex = new Texture({ width: 1, height: 1, data: bytes }),
     rtex = new T.DataTexture(bytes, 1, 1);
   rtex.needsUpdate = true;
+  const maps = [
+    Uint8Array.of(0, 0, 0, 0, 0, 0, 0, 200, 0, 0, 0, 150, 0, 0, 0, 255),
+    Uint8Array.of(0, 255, 0, 0, 0, 180, 0, 0, 0, 255, 0, 0, 0, 255, 0, 0),
+  ].map((data) => {
+    const source = new T.DataTexture(data, 4, 1);
+    source.needsUpdate = true;
+    return {
+      source,
+      native: new Texture({ width: 4, height: 1, data, filter: "nearest" }),
+    };
+  });
+  maps[1].source.channel = 1;
+  maps[1].source.repeat.x = -1;
+  maps[1].source.offset.x = 1;
   const scene = new Scene(),
     rs = new T.Scene(),
     rows = [];
@@ -51,22 +73,23 @@ window.depthMaterialProbe = async (gpu) => {
       T.RGBDepthPacking,
       T.RGDepthPacking,
     ]) {
-      for (const variant of [
-        "near",
-        "middle",
-        "far",
-        "displacement",
-        "perspective",
-      ]) {
+      for (const variant of masked
+        ? ["cutoff", "hash", "both", "inactive"]
+        : ["near", "middle", "far", "displacement", "perspective"]) {
         const rm = new T.MeshDepthMaterial({
           depthPacking: packing,
           opacity: 0.75,
+          map: masked ? maps[0].source : null,
+          alphaMap: masked ? maps[1].source : null,
+          alphaTest: variant === "cutoff" || variant === "both" ? 0.5 : 0,
+          alphaHash: variant === "hash" || variant === "both",
           displacementMap: variant === "displacement" ? rtex : null,
           displacementScale: 0.93,
           displacementBias: 0.21,
         });
         const { material } = parseThreeMaterial(rm.toJSON(), {
-          resolveTexture: () => tex,
+          resolveTexture: (uuid) =>
+            maps.find((m) => m.source.uuid === uuid)?.native ?? tex,
         });
         const mesh = new Mesh(g, material),
           rmesh = new T.Mesh(rg, rm);
@@ -105,12 +128,22 @@ window.depthMaterialProbe = async (gpu) => {
         ref.setRenderTarget(rt);
         ref.render(rs, rc);
         const rgba = new Uint8Array(await renderer.readPixels(target)),
-          sample = new Uint8Array(4);
-        ref.readRenderTargetPixels(rt, 12, 12, 1, 1, sample);
-        rows.push([
-          Array.from(rgba.slice(4 * (24 * 12 + 12), 4 * (24 * 12 + 13))),
-          Array.from(sample),
-        ]);
+          reference = new Uint8Array(24 * 24 * 4);
+        ref.readRenderTargetPixels(rt, 0, 0, 24, 24, reference);
+        rows.push(
+          [rgba, reference].map((image) => {
+            const index = 4 * (24 * 12 + (masked ? 21 : 12));
+            const color = Array.from(image.slice(index, index + 4));
+            if (masked) {
+              const counts = [0, 0, 0, 0];
+              for (let i = 0; i < 24 * 24; i++)
+                if (image[4 * i] !== 255 || image[4 * i + 2] !== 255)
+                  counts[Math.floor((i % 24) / 6)]++;
+              color.push(...counts);
+            }
+            return color;
+          }),
+        );
         scene.remove(mesh);
         rs.remove(rmesh);
         material.dispose();
@@ -119,6 +152,10 @@ window.depthMaterialProbe = async (gpu) => {
     }
     return rows;
   } finally {
+    for (const m of maps) {
+      m.source.dispose();
+      m.native.dispose();
+    }
     tex.dispose();
     rtex.dispose();
     g.dispose();
