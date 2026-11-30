@@ -111,6 +111,8 @@ export type AnimationEventVisitor = (
 
 /** Construction inputs for {@link AnimationClip}. */
 export interface AnimationClipOptions {
+  /** Default action blending for this motion. */
+  blendMode?: "normal" | "additive";
   /** Clip name, used for lookup and diagnostics. */
   name: string;
 
@@ -161,6 +163,8 @@ function isSortedByTime(events: readonly AnimationEvent[]): boolean {
  * ```
  */
 export class AnimationClip {
+  /** Default blending used by cached mixer actions. */
+  readonly blendMode: "normal" | "additive";
   /** Clip name (§17). */
   name: string;
 
@@ -238,6 +242,7 @@ export class AnimationClip {
     }
 
     this.name = options.name;
+    this.blendMode = options.blendMode ?? "normal";
     this.duration = duration;
     this.tracks = tracks;
     this.events = events;
@@ -394,5 +399,11 @@ export function subclip(
   const events = clip.events
     .filter((event) => event.time >= start && event.time <= end)
     .map((event) => ({ ...event, time: event.time - start }));
-  return new AnimationClip({ name, duration, tracks, events });
+  return new AnimationClip({
+    name,
+    duration,
+    tracks,
+    events,
+    blendMode: clip.blendMode,
+  });
 }

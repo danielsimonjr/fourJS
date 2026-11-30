@@ -30,6 +30,6 @@ Counts describe methods introduced by each reference family. Private helpers, pr
 | setDuration, syncWith, halt, warp, stopWarping | Same-name methods                                                                                                      |
 | getMixer, getClip, getRoot                     | mixer, clip and root                                                                                                   |
 
-The native mixer accepts a resolved clip object. Three also searches by clip name through animations attached to the root. On a scheduled action, the starting pose contributes immediately and local time starts advancing once the scheduled clock is reached.
+The native mixer accepts a resolved clip, an authored name from its root, or the UUID of an already cached imported clip. A clipsForRoot callback can supply the per-node clip arrays exposed by scene loaders. Actions default to the blend mode authored on the clip. On a scheduled action, the starting pose contributes immediately and local time starts advancing once the scheduled clock is reached.
 
 [Optional-root differential tests](../../packages/animation/tests/action-roots.test.mjs) · [Native scheduling, blending, authority and playback tests](../../packages/animation/tests/action-mixer.test.ts)

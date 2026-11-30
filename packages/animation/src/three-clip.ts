@@ -295,6 +295,7 @@ export function parseThreeAnimationClip(
   const duration = c.duration === undefined ? -1 : numeric(c.duration);
   const clip = new AnimationClip({
     name: text(c.name),
+    blendMode: blend === 2501 ? "additive" : "normal",
     duration: duration < 0 ? undefined : duration,
     tracks: list(c.tracks).flatMap((t) => parseTrack(t, fps, options)),
   });
@@ -302,7 +303,6 @@ export function parseThreeAnimationClip(
     c.userData === undefined ? {} : JSON.parse(text(c.userData));
   return Object.assign(clip, {
     uuid: c.uuid === undefined ? undefined : text(c.uuid),
-    blendMode: blend === 2501 ? ("additive" as const) : ("normal" as const),
     userData,
   });
 }
