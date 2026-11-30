@@ -222,7 +222,8 @@ export function createFbxLoader(
         return {
           meshes,
           models: table.finish(meshes),
-          skins: table.skins(meshes), bindPoses: table.deformations.poses,
+          skins: table.skins(meshes),
+          bindPoses: table.deformations.poses,
           materials: table.materials,
           textureBindings: table.textures.finish(),
           morphChannels: table.shapes.resolve(meshes, table.edges),
@@ -241,16 +242,23 @@ export function createFbxLoader(
       const meshes: FbxMesh[] = [];
       for (const node of objects.children) {
         if (node.key === "Pose" && node.values[2] === "BindPose") {
-          for(const pose of node.children.filter(n=>n.key==="PoseNode")) {
-            const id=pose.children.find(n=>n.key==="Node")?.values[0];
-            if(!id) reject("Missing FBX bind pose node.");
-            table.deformations.pose(id,array(pose,"Matrix"));
+          for (const pose of node.children.filter(
+            (n) => n.key === "PoseNode",
+          )) {
+            const id = pose.children.find((n) => n.key === "Node")?.values[0];
+            if (!id) reject("Missing FBX bind pose node.");
+            table.deformations.pose(id, array(pose, "Matrix"));
           }
         }
-        if(node.key==="Deformer" && ["Skin","Cluster"].includes(node.values[2])) {
-          const fields=new Map<string,string[]>();
-          for(const field of node.children) if(["Indexes","Weights","TransformLink"].includes(field.key)) fields.set(field.key,array(node,field.key));
-          table.deformations.deformer(node.values[0],node.values[2],fields);
+        if (
+          node.key === "Deformer" &&
+          ["Skin", "Cluster"].includes(node.values[2])
+        ) {
+          const fields = new Map<string, string[]>();
+          for (const field of node.children)
+            if (["Indexes", "Weights", "TransformLink"].includes(field.key))
+              fields.set(field.key, array(node, field.key));
+          table.deformations.deformer(node.values[0], node.values[2], fields);
         }
         if (node.key === "Texture" || node.key === "Video") {
           const field = (key: string) =>
@@ -347,7 +355,8 @@ export function createFbxLoader(
       return {
         meshes,
         models: table.finish(meshes),
-          skins: table.skins(meshes), bindPoses: table.deformations.poses,
+        skins: table.skins(meshes),
+        bindPoses: table.deformations.poses,
         materials: table.materials,
         textureBindings: table.textures.finish(),
         morphChannels: table.shapes.resolve(meshes, table.edges),
