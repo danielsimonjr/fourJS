@@ -118,3 +118,37 @@ it("matches terrain hits, crossed triangles and linear tree colors from r187", a
   terrain.dispose();
   mesh.material.dispose();
 });
+
+it("matches r187 low, banked and elevated support triangles and normals", async () => {
+  const { RollerCoasterLiftersGeometry } =
+    await import("three/addons/misc/RollerCoaster.js");
+  const { rollerCoasterSupportsGeometry } = await import("../src/index.js");
+  const curve = {
+    getPointAt(t) {
+      return new Vector3(
+        3 * Math.sin(2 * Math.PI * t),
+        10 + 4 * Math.sin(2 * Math.PI * t),
+        3 * Math.cos(2 * Math.PI * t),
+      );
+    },
+    getTangentAt(t) {
+      return new Vector3(
+        3 * Math.cos(2 * Math.PI * t),
+        4 * Math.cos(2 * Math.PI * t),
+        -3 * Math.sin(2 * Math.PI * t),
+      ).normalize();
+    },
+  };
+  const ref = new RollerCoasterLiftersGeometry(curve, 16),
+    native = rollerCoasterSupportsGeometry(curve, 16);
+  for (const [attribute, values] of [
+    ["position", native.positions],
+    ["normal", native.normals],
+  ]) {
+    const expected = ref.attributes[attribute].array;
+    expect(values.length).toBe(expected.length);
+    values.forEach((v, i) => expect(v).toBeCloseTo(expected[i], 6));
+  }
+  native.dispose();
+  ref.dispose();
+});

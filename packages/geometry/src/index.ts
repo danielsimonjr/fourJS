@@ -241,6 +241,7 @@ export {
   rollerCoasterShadowGeometry,
   rollerCoasterSkyGeometry,
   rollerCoasterTreesGeometry,
+  rollerCoasterSupportsGeometry,
 } from "./roller-coaster.js";
 export { TubeBrush } from "./tube-brush.js";
 export { fractureConvexHull } from "./convex-impact.js";

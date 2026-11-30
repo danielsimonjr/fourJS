@@ -1,4 +1,4 @@
-import { srgbToLinear } from "@fourjs/math";
+import { Quaternion, Vector3, srgbToLinear } from "@fourjs/math";
 import { BufferGeometry } from "./buffer-geometry.js";
 import { requirePositive, requireSegments } from "./primitive-support.js";
 import type { Point3D } from "./primitives-3d.js";
@@ -137,5 +137,89 @@ export function rollerCoasterTreesGeometry(
   return new BufferGeometry({
     positions: new Float32Array(positions),
     colors: new Float32Array(colors),
+  });
+}
+
+/** Builds ground supports from arc-length samples and unit tangents. Low track
+ * uses a banked attachment; elevated track uses two columns and a crossbeam.
+ */
+export function rollerCoasterSupportsGeometry(
+  curve: { getPointAt(t: number): Point3D; getTangentAt(t: number): Point3D },
+  divisions: number,
+): BufferGeometry {
+  requireSegments("divisions", divisions, 1);
+  const positions: number[] = [],
+    normals: number[] = [];
+  const crossbar = [
+    [0, 0.05, -0.05],
+    [0, 0.05, 0.05],
+    [0, -0.05, 0],
+  ];
+  const leftColumn = [
+    [-0.05, 0, 0.05],
+    [-0.05, 0, -0.05],
+    [0.05, 0, 0],
+  ];
+  const rightColumn = [
+    [0.05, 0, -0.05],
+    [0.05, 0, 0.05],
+    [-0.05, 0, 0],
+  ];
+  const up = new Vector3(0, 1, 0),
+    yaw = new Quaternion(),
+    roll = new Quaternion();
+  const normal = new Vector3();
+  function beam(profile: number[][], from: Vector3, to: Vector3) {
+    const ring = profile.map(([x, y, z]) =>
+      new Vector3(x, y, z).applyQuaternion(yaw),
+    );
+    for (let i = 0; i < ring.length; i++) {
+      const a = ring[i],
+        b = ring[(i + 1) % ring.length];
+      for (const [corner, base] of [
+        [a, from],
+        [b, from],
+        [a, to],
+        [b, from],
+        [b, to],
+        [a, to],
+      ]) {
+        positions.push(base.x + corner.x, base.y + corner.y, base.z + corner.z);
+        normal.copy(corner).normalize();
+        normals.push(normal.x, normal.y, normal.z);
+      }
+    }
+  }
+  const position = new Vector3();
+  for (let i = 1; i <= divisions; i++) {
+    const t = i / divisions,
+      p = curve.getPointAt(t);
+    position.set(p.x, p.y, p.z);
+    const tangent = curve.getTangentAt(t);
+    yaw.setFromAxisAngle(up, Math.atan2(tangent.x, tangent.z));
+    const anchor = (x: number, y: number) =>
+      new Vector3(x, y, 0).applyQuaternion(yaw).add(position);
+    if (p.y > 10) {
+      beam(crossbar, anchor(-0.75, -0.35), anchor(0.75, -0.35));
+      beam(leftColumn, anchor(-0.7, -0.3), anchor(-0.7, -p.y));
+      beam(rightColumn, anchor(0.7, -0.3), anchor(0.7, -p.y));
+    } else {
+      const axis = new Vector3(tangent.x, tangent.y, tangent.z);
+      const before = curve.getTangentAt((((t - 0.01) % 1) + 1) % 1);
+      const headingBefore = Math.atan2(before.x, before.z);
+      const after = curve.getTangentAt((t + 0.01) % 1);
+      const delta = Math.atan2(after.x, after.z) - headingBefore;
+      const turn = Math.atan2(Math.sin(delta), Math.cos(delta));
+      roll.setFromAxisAngle(axis, -0.5 * Math.atan(8 * turn));
+      const top = new Vector3(0, -0.2, 0)
+        .applyQuaternion(yaw)
+        .applyQuaternion(roll)
+        .add(position);
+      beam(rightColumn, top, new Vector3(top.x, 0, top.z));
+    }
+  }
+  return new BufferGeometry({
+    positions: new Float32Array(positions),
+    normals: new Float32Array(normals),
   });
 }
