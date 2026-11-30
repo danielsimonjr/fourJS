@@ -337,3 +337,7 @@ Set `extrudePath.closed` on a closed 3D curve to distribute residual orientation
 Each entry in `parseSvgDocument(svg).paths` exposes `strokeStyle` with inherited stroke width, cap, join and miter limit from SVG presentation attributes. Widths in user units, px, in, cm, mm, pt and pc follow r187’s default 90 DPI and transform scale. To tessellate a painted path with positive width, call `expandStroke(path.polylines(tolerance), { ...strokeStyle, tolerance })`. Skip unpainted and zero-width strokes.
 
 Inline `style` declarations on SVG elements and groups override matching presentation attributes for fill, stroke, fill rule, stroke width, caps, joins, miter limit and display. Children inherit the resolved presentation. Inline declarations support local `!important` priority. Paint-server URLs remain authored strings; gradient definition resolution and stylesheet selector matching are outside this parser.
+
+## Authored morph bounds
+
+Use `computeMorphBoundingBox(mesh, box)` or `computeMorphBoundingSphere(mesh, sphere)` to enclose a mesh's base positions and all authored absolute position targets in local space. The sphere uses the combined box midpoint and the greatest vertex distance. These bounds cover convex blends of the poses. Extrapolated or additive weights can exceed them. Both functions reuse the supplied output.
