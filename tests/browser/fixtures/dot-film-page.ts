@@ -1,3 +1,6 @@
+import { HorizontalBlurShader } from "three/addons/shaders/HorizontalBlurShader.js";
+import { VerticalBlurShader } from "three/addons/shaders/VerticalBlurShader.js";
+import { ConvolutionShader } from "three/addons/shaders/ConvolutionShader.js";
 import { FocusShader } from "three/addons/shaders/FocusShader.js";
 import { VerticalTiltShiftShader } from "three/addons/shaders/VerticalTiltShiftShader.js";
 import { HorizontalTiltShiftShader } from "three/addons/shaders/HorizontalTiltShiftShader.js";
@@ -19,6 +22,9 @@ import {
   createImageEdgeEffect,
   createTiltShiftEffect,
   createFocusEffect,
+  createConvolutionEffect,
+  createGaussianKernel,
+  createDirectionalBlurEffect,
   createVignetteEffect,
   createMirrorEffect,
   createKaleidoscopeEffect,
@@ -408,6 +414,18 @@ async function probe(gpu: boolean) {
       }
     for (const [name, effect, definition, values] of [
       [
+        "blur horizontal",
+        createDirectionalBlurEffect("horizontal", 0.083),
+        HorizontalBlurShader,
+        { h: 0.083 },
+      ] as const,
+      [
+        "blur vertical",
+        createDirectionalBlurEffect("vertical", 0.12),
+        VerticalBlurShader,
+        { v: 0.12 },
+      ] as const,
+      [
         "tilt h",
         createTiltShiftEffect("horizontal", 0.13, 0.35),
         HorizontalTiltShiftShader,
@@ -484,6 +502,34 @@ async function probe(gpu: boolean) {
         await compare(name);
       } finally {
         pass.dispose();
+      }
+    }
+    for (const [weights, x, y] of [
+      [[1], 0.2, 0],
+      [[1.25, -0.25], 1 / 24, -1 / 16],
+      [[-0.2, 0.3, 0.4, 0.5], -1 / 24, 1 / 16],
+      [createGaussianKernel(5), 1 / 24, 0],
+    ] as const) {
+      const referencePass = new ShaderPass({
+        ...ConvolutionShader,
+        defines: {
+          KERNEL_SIZE_FLOAT: weights.length.toFixed(1),
+          KERNEL_SIZE_INT: String(weights.length),
+        },
+      });
+      try {
+        referencePass.uniforms.uImageIncrement.value.set(x, y);
+        referencePass.uniforms.cKernel.value = [...weights];
+        native.renderEffect({
+          kind: "effect",
+          source: source.colorTexture,
+          target,
+          effect: createConvolutionEffect(weights, [x, y]),
+        });
+        referencePass.render(reference, rt, rs, 0, false);
+        await compare("convolution");
+      } finally {
+        referencePass.dispose();
       }
     }
     return samples;
