@@ -71,6 +71,13 @@ export class SceneRaycaster {
     this.ray.set(origin, direction);
     return this;
   }
+  /** Uses the resolved world origin and negative local Z axis of a controller or other scene node. */
+  setFromNode(node: Node): this {
+    const world = resolveWorldTransform(node);
+    this.ray.origin.setFromMatrixPosition(world);
+    this.ray.direction.set(0, 0, -1).transformDirection(world).normalize();
+    return this;
+  }
   /** Builds the ray through NDC. Perspective distances start at the eye and orthographic distances start in the camera plane. */
   setFromCamera(ndc: { x: number; y: number }, camera: Camera): this {
     this.camera = camera;
@@ -146,7 +153,7 @@ export class SceneRaycaster {
         throw new Error("Camera-facing sprite raycasting requires a camera.");
       world = node.worldMatrixForView(this.camera, world);
     }
-    const mat = node.material;
+    const mat = node.material as Material | readonly Material[];
     if (node instanceof BatchedMesh) {
       node.visitInstances(
         (
@@ -234,7 +241,7 @@ export class SceneRaycaster {
     for (const group of groups) {
       const slot = group?.materialIndex ?? 0;
       const material: Material = Array.isArray(materials)
-        ? materials[slot]
+        ? (materials as readonly Material[])[slot]
         : (materials as Material);
       if (!material || material.disposed) continue;
       const span = geometryPrimitiveRange(geometry, group);

@@ -227,3 +227,35 @@ it("retains source indices for imported strips and loops and supports a custom n
   parent.layers = 2;
   expect(ray().intersectObject(parent)).toHaveLength(1);
 });
+
+it("matches XR target-ray world poses and near/far LOD selection", () => {
+  const group = new Group();
+  group.position.set(1, 0, 2);
+  group.rotation.setFromAxisAngle(new Vector3(0, 1, 0), 0.5);
+  const r = new three.Group();
+  r.position.set(1, 0, 2);
+  r.rotation.y = 0.5;
+  r.updateMatrixWorld(true);
+  const q = new SceneRaycaster().setFromNode(group),
+    rq = new three.Raycaster().setFromXRController(r);
+  compare(q.ray.origin.toArray(), rq.ray.origin.toArray());
+  compare(q.ray.direction.toArray(), rq.ray.direction.toArray());
+  const scene = new three.Scene(),
+    lod = new three.LOD(),
+    g = new three.PlaneGeometry(2, 2),
+    m = new three.MeshBasicMaterial(),
+    a = new three.Mesh(g, m),
+    b = new three.Mesh(g, m);
+  lod.addLevel(a, 0);
+  lod.addLevel(b, 3);
+  scene.add(lod);
+  scene.updateMatrixWorld(true);
+  const asset = parseThreeObject(scene.toJSON());
+  for (const z of [1, 4]) {
+    const query = ray();
+    query.ray.origin.z = z;
+    const [h] = query.intersectObject(asset.root);
+    expect(h.object).toBe(asset.nodes.get((z < 3 ? a : b).uuid));
+  }
+  asset.dispose();
+});
