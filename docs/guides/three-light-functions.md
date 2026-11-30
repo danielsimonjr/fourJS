@@ -51,3 +51,7 @@ The WebGL2 and WebGPU reference fixture renders the pinned r187 `SunShadowNode` 
 ### Inspecting fitted cascade geometry
 
 `CascadeShadowHelper(camera, lights)` draws the fitted camera frustum, its split planes and the world-space bounds of each shadow tile. Pass the `SceneLights` collected for that camera and call `update()` after recollecting the view. An observer camera can render the helper from outside the fitted volume. Use `displayFrustum`, `displayPlanes` and `displayShadowBounds` with `updateVisibility()` to select the overlays. A single fixed-volume shadow shows its light-space bounds. Call `dispose()` to release the helper’s meshes and materials. [r187 geometry comparison](../../packages/fourjs/tests/cascade-shadow-helper.test.mjs)
+
+### Inspecting a spotlight cone
+
+Add `new SpotLightHelper(light)` to the scene and call its `update()` method after moving the light or changing its outer cone angle, range or color. The helper shows the axis, four boundary rays and a 32-segment rim. An unlimited light uses a 1,000-unit visualization length. Supply a linear RGB tuple as the second argument to override the light color. [r187 segment comparison](../../packages/fourjs/tests/spot-light-helper.test.mjs)
