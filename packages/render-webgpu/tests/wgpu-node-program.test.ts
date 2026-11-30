@@ -2199,3 +2199,63 @@ it.each(["sint", "uint"] as const)(
     expect(code).toContain("textureLoad");
   },
 );
+
+it("binds primary and secondary UVs alongside a named vertex input", () => {
+  const graph: ShaderGraph = {
+    domain: "surface",
+    nodes: [
+      { kind: "attribute", name: "uv" },
+      { kind: "attribute", name: "uv1" },
+      {
+        kind: "customAttribute",
+        name: "weightsUV",
+        type: "vec2",
+        rate: "vertex",
+      },
+      { kind: "binary", op: "add", left: 1, right: 2 },
+      { kind: "compose", type: "vec4", parts: [0, 3] },
+    ],
+    color: 4,
+  };
+  const { code, vertexStreams } = emitShaderGraphWgsl(graph);
+  expect(vertexStreams).toEqual(["position", "uv", "uv1"]);
+  expect(code).toContain("@location(4) uv1 : vec2<f32>");
+  expect(code).toContain("@location(5) attr_vertex_weightsUV : vec2<f32>");
+});
+
+it("draws a facing graph with secondary UVs and an independent custom stream, and skips missing UV1", () => {
+  const { gpu, pass, store } = createStore();
+  const graph: ShaderGraph = {
+    domain: "surface",
+    nodes: [
+      { kind: "attribute", name: "uv1" },
+      { kind: "faceDirection" },
+      { kind: "customAttribute", name: "mask", type: "float", rate: "vertex" },
+      { kind: "compose", type: "vec4", parts: [0, 1, 2] },
+    ],
+    color: 3,
+  };
+  expect(emitShaderGraphWgsl(graph).code).toContain("@builtin(front_facing)");
+  const material = new TestNodeMaterial(graph),
+    source = {
+      itemSize: 1,
+      rate: "vertex",
+      count: 3,
+      array: new Float32Array(3),
+      version: 0,
+      toFloat32: () => Float32Array.of(1, 1, 1),
+    };
+  for (const present of [false, true]) {
+    const geom = Object.assign(triangle(), {
+      uvs1: present ? new Float32Array(6) : undefined,
+      getAttribute: () => source,
+    });
+    const item = nodeItem(geom, material);
+    store.beginFrame([item], 1);
+    store.draw(pass, item as never, frameState());
+    store.endFrame();
+    expect(gpu.countOf("pass.draw")).toBe(present ? 1 : 0);
+  }
+  expect(gpu.countOf("pass.setVertexBuffer")).toBe(3);
+  store.dispose();
+});

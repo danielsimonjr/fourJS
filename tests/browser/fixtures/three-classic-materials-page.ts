@@ -27,7 +27,34 @@ async function sample(gpu: boolean) {
   const scene = new THREE.Scene(),
     eye = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 20);
   eye.position.z = 3;
-  const shape = new THREE.PlaneGeometry(2.5, 2.5);
+  const shape = new THREE.BufferGeometry().copy(
+    new THREE.PlaneGeometry(2.5, 2.5),
+  );
+  const uvs = shape.getAttribute("uv"),
+    uv1 = new Float32Array(uvs.count * 2);
+  for (let i = 0; i < uvs.count; i++) {
+    uv1[i * 2] = 1 - uvs.getX(i);
+    uv1[i * 2 + 1] = uvs.getY(i);
+  }
+  shape.setAttribute("uv1", new THREE.BufferAttribute(uv1, 2));
+  const maps = Array.from({ length: 3 }, (_, i) => {
+    const texture = new THREE.DataTexture(
+      new Uint8Array([
+        201, 46, 16, 255, 14, 153, 244, 255, 70, 190, 25, 255, 183, 83, 129,
+        255,
+      ]),
+      4,
+      1,
+    );
+    texture.channel = i === 1 ? 0 : 1;
+    texture.offset.set([0.1, 0.33, -0.17][i], 0);
+    texture.center.set(0.5, 0.5);
+    texture.repeat.set(i === 2 ? -0.75 : 0.7, 1);
+    texture.rotation = 0.18 * i;
+    texture.wrapS = THREE.RepeatWrapping;
+    texture.needsUpdate = true;
+    return texture;
+  });
   const common = {
     color: 0x976a4b,
     emissive: 0x192612,
@@ -39,7 +66,7 @@ async function sample(gpu: boolean) {
     specular: 0xdb9463,
     shininess: 9,
   });
-  const mesh = new THREE.Mesh<THREE.PlaneGeometry, THREE.Material>(
+  const mesh = new THREE.Mesh<THREE.BufferGeometry, THREE.Material>(
     shape,
     diffuse,
   );
@@ -74,7 +101,12 @@ async function sample(gpu: boolean) {
         ["mirrored-front", sun, THREE.DoubleSide, 0, -1],
         ["mirrored-back", sun, THREE.DoubleSide, Math.PI, -1],
         ["culled", sun, THREE.BackSide, 0, 1],
+        ["mapped", sun, THREE.DoubleSide, 0, 1],
       ] as const) {
+        material.map = lightName === "mapped" ? maps[0] : null;
+        material.emissiveMap = lightName === "mapped" ? maps[1] : null;
+        if (material instanceof THREE.MeshPhongMaterial)
+          material.specularMap = lightName === "mapped" ? maps[2] : null;
         material.side = side;
         material.needsUpdate = true;
         mesh.rotation.y = angle;
@@ -110,6 +142,7 @@ async function sample(gpu: boolean) {
     }
     return samples;
   } finally {
+    for (const texture of maps) texture.dispose();
     shape.dispose();
     diffuse.dispose();
     glossy.dispose();

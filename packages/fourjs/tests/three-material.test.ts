@@ -325,8 +325,8 @@ it("imports diffuse-only Lambert and rejects unsupported authored shading fields
     expect(() => parseThreeMaterial({ ...source, ...edit })).toThrow();
   expect(() =>
     parseThreeMaterial(
-      { ...source, map: "m", textures: [{ uuid: "m", channel: 1 }] },
+      { ...source, map: "m", textures: [{ uuid: "m", channel: 2 }] },
       { resolveTexture: () => new Texture({ width: 1, height: 1 }) },
     ),
-  ).toThrow(/UV/);
+  ).toThrow(/channel/);
 });
