@@ -113,6 +113,8 @@ Pass `{ lights: true }` to export directional, point and spot lights through `KH
 
 GLB hierarchy export supports skinned mesh nodes. Each skin retains joint order, inverse bind matrices and the mesh's bind-pose joint and weight streams. Multiple mesh nodes may share one palette.
 
+`cylinderGeometry` accepts independent `radiusBottom` and `radiusTop` values, each defaulting to `radius`. Set one end to zero for an apex. Cylinders and cones accept `thetaStart` and `thetaLength` in radians, measured from +X toward +Z. A partial sweep leaves its radial sides open and caps each nonzero end with a sector unless `capped: false`.
+
 `roundedBoxGeometry({ width, height, depth, radius, segments })` builds an indexed box with smooth cylindrical edges and spherical corners. Dimensions include the rounded surface. The six material slots follow +X, −X, +Y, −Y, +Z and −Z. Each face has its own UV chart. Pass `uvMode: "rounded"` to distribute the chart over the flat span and curved edge lengths as in r187, or keep the default planar chart.
 
 `computeTangents(geometry)` produces a packed four-component tangent stream

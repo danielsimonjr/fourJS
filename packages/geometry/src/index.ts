@@ -90,6 +90,7 @@ export type {
   Point3D,
   SphereGeometryOptions,
   TaperedGeometryOptions,
+  CylinderGeometryOptions,
   TorusGeometryOptions,
   TubeGeometryOptions,
 } from "./primitives-3d.js";

@@ -166,6 +166,8 @@ export function writeCap(
   y: number,
   sign: number,
   segments: number,
+  thetaStart: number,
+  thetaLength: number,
 ): number {
   let v = vertexOffset;
   positions[v * 3] = 0;
@@ -179,8 +181,9 @@ export function writeCap(
   const centre = v;
   v += 1;
 
-  for (let i = 0; i < segments; i += 1) {
-    const angle = (2 * Math.PI * i) / segments;
+  const rimCount = segments + Number(thetaLength < 2 * Math.PI);
+  for (let i = 0; i < rimCount; i += 1) {
+    const angle = thetaStart + (thetaLength * i) / segments;
     const cos = Math.cos(angle);
     const sin = Math.sin(angle);
     positions[v * 3] = radius * cos;
@@ -197,7 +200,7 @@ export function writeCap(
   let next = indexOffset;
   for (let i = 0; i < segments; i += 1) {
     const first = centre + 1 + i;
-    const second = centre + 1 + ((i + 1) % segments);
+    const second = centre + 1 + ((i + 1) % rimCount);
     indices[next] = centre;
     // A +Y cap seen from above has its rim advancing clockwise in the XZ plane
     // (z = sin grows towards the viewer's *near* side), so the +Y winding is
