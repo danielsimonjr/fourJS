@@ -7,17 +7,17 @@ export function usdLinearGeometry(prim: UsdPrim): {
   geometry: BufferGeometry;
   widths?: Float32Array;
 } {
-  const raw = prim.properties.get("points")?.value;
+  const raw = prim.properties.get("points")?.value ?? [];
   if (!Array.isArray(raw))
     throw new Error("USD point geometry requires positions.");
   const points = raw.map((p) => usdNumbers(p, 3));
   const curves = prim.typeName === "BasisCurves";
   const counts = curves
-    ? usdNumbers(prim.properties.get("curveVertexCounts")?.value)
+    ? usdNumbers(prim.properties.get("curveVertexCounts")?.value ?? [])
     : [points.length];
   if (
     curves &&
-    (counts.some((n) => !Number.isSafeInteger(n) || n < 2) ||
+    (counts.some((n) => !Number.isSafeInteger(n) || n < 1) ||
       counts.reduce((a, b) => a + b, 0) !== points.length)
   )
     throw new RangeError("Invalid USD curve topology.");

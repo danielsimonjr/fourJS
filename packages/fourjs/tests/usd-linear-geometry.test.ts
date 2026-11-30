@@ -50,3 +50,21 @@ it("reads indexed primvar normals ahead of the built-in normal stream", async ()
   expect([...s.meshes[0].geometry.normals!]).toEqual([0, 1, 0, 1, 0, 0]);
   s.dispose();
 });
+
+it.each([
+  ["nonperiodic", 2],
+  ["pinned", 2],
+  ["periodic", 6],
+] as const)(
+  "preserves OpenUSD segment counts for singleton %s curves",
+  async (wrap, drawCount) => {
+    const s = await load(
+      'def BasisCurves "C" { uniform token type="linear" uniform token wrap="' +
+        wrap +
+        '" int[] curveVertexCounts=[1,2] point3f[] points=[(0,0,0),(1,0,0),(2,0,0)] } def Points "Empty" {}',
+    );
+    expect(s.meshes[0].geometry.drawCount).toBe(drawCount);
+    expect(s.meshes[1].geometry.drawCount).toBe(0);
+    s.dispose();
+  },
+);
