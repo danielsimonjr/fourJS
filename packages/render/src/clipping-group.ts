@@ -35,6 +35,8 @@ export class ClippingGroup extends Group {
     node: Node,
     item: ClipItem,
     poses: WeakMap<Node, { matrix: Matrix4 }> | null,
+    _material: unknown,
+    groupIndex: number,
   ) {
     let first = node.parent;
     while (first && !(first instanceof ClippingGroup)) first = first.parent;
@@ -80,11 +82,25 @@ export class ClippingGroup extends Group {
         !shadowUnion.length &&
         !shadowIntersection.length &&
         !!caster.morphWeights?.length;
-      owner.#shadow[0].apply(node, caster, shadowUnion, false, bakeMorph);
-      owner.#shadow[1].apply(node, caster, shadowIntersection, true);
+      owner.#shadow[0].apply(
+        node,
+        caster,
+        shadowUnion,
+        false,
+        bakeMorph,
+        groupIndex,
+      );
+      owner.#shadow[1].apply(
+        node,
+        caster,
+        shadowIntersection,
+        true,
+        false,
+        groupIndex,
+      );
     }
-    owner.#color[0].apply(node, item, union, false);
-    owner.#color[1].apply(node, item, intersection, true);
+    owner.#color[0].apply(node, item, union, false, false, groupIndex);
+    owner.#color[1].apply(node, item, intersection, true, false, groupIndex);
     return caster;
   }
 

@@ -366,13 +366,21 @@ function taperedGeometry(
     );
   }
 
-  return new BufferGeometry({
+  const geometry = new BufferGeometry({
     positions,
     normals,
     uvs,
     indices,
     mode: "triangles",
   });
+  const sides = heightSegments * radialSegments * 6,
+    cap = radialSegments * 3;
+  geometry.addGroup(0, sides, 0);
+  if (capped) {
+    if (radiusTop > 0) geometry.addGroup(sides + cap, cap, 1);
+    geometry.addGroup(sides, cap, 2);
+  }
+  return geometry;
 }
 
 /**
@@ -1006,13 +1014,17 @@ export function extrudeGeometry(
     }
   }
 
-  return new BufferGeometry({
+  const geometry = new BufferGeometry({
     positions,
     normals,
     uvs,
     indices,
     mode: "triangles",
   });
+  const sideCount = 6 * n * walls.length;
+  if (capIndices) geometry.addGroup(sideCount, 2 * capIndices.length, 0);
+  geometry.addGroup(0, sideCount, 1);
+  return geometry;
 }
 
 /**

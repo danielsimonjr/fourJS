@@ -1,3 +1,4 @@
+import { readBoundedBytes } from "./bounded-body.js";
 import type { Mesh, PointCloud, RhinoModule } from "rhino3dm";
 import { FourError } from "@fourjs/core";
 import type { AssetLoader } from "./asset-manager.js";
@@ -59,9 +60,12 @@ export function createRhinoLoader(
   return {
     name: "rhino3dm",
     async load(response) {
-      const bytes = new Uint8Array(await response.arrayBuffer());
-      if (bytes.length > limits.maximumBytes)
-        invalid("3DM exceeds maximumBytes.");
+      const bytes = new Uint8Array(
+        await readBoundedBytes(response, limits.maximumBytes, () =>
+          invalid("3DM exceeds maximumBytes."),
+        ),
+      );
+
       const doc = codec.File3dm.fromByteArray(bytes);
       if (!doc) invalid("Invalid 3DM archive.");
       // Embind table classes overload delete(id). Use the base handle destructor for every wrapper.

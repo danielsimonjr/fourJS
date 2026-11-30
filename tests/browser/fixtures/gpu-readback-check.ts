@@ -85,6 +85,45 @@ export function registerGpuReadbackTest(): void {
       );
     });
   });
+  test("shader distance, cross and reflect match signed geometric results", async ({
+    page,
+  }, info) => {
+    const pixels = await page.evaluate(
+      (backend) => window.fourBinaryMathProbe!(backend, "geometric"),
+      info.project.name === "webgpu" ? ("webgpu" as const) : ("webgl" as const),
+    );
+    [-1.25, 2.75].forEach((x, i) => {
+      const expected = [
+        (3 + x) / 6,
+        (3 - x) / 6,
+        Math.hypot(x, 1) / 4,
+        Math.abs(x) / 4,
+      ];
+      expected.forEach((v, k) =>
+        expect(Math.abs(pixels[i][k] - 255 * v)).toBeLessThan(1.6),
+      );
+    });
+  });
+  test("shader interpolation, refraction and normal orientation agree with the native formulas", async ({
+    page,
+  }, info) => {
+    const pixels = await page.evaluate(
+      (backend) => window.fourBinaryMathProbe!(backend, "ternary"),
+      info.project.name === "webgpu" ? ("webgpu" as const) : ("webgl" as const),
+    );
+    [-1.25, 2.75].forEach((x, i) => {
+      const t = (x / 4 + 1) / 2;
+      const expected = [
+        Math.min(0.3, Math.max(-0.2, x / 4)) + 0.2,
+        t * t * (3 - 2 * t),
+        x < 0 ? 0.75 : 0,
+        x < 0 ? 1 : 0,
+      ];
+      expected.forEach((v, k) =>
+        expect(Math.abs(pixels[i][k] - 255 * v)).toBeLessThan(1.6),
+      );
+    });
+  });
   test("HDR-base PQ JPEG preserves its highlights and reverses gain at SDR display headroom", async ({
     page,
   }, info) => {
@@ -542,6 +581,11 @@ export function registerGpuReadbackTest(): void {
       notequal: [1, 0, 1],
       gequal: [0, 1, 1],
       always: [1, 1, 1],
+      polygonPull: [1, 1, 0],
+      polygonPush: [1, 0, 0],
+      slopePull: [1, 1, 0],
+      slopePush: [1, 0, 0],
+      polygonOff: [1, 0, 0],
     })) {
       expect(result[func], func).toEqual({ color: expected, id: expected });
     }

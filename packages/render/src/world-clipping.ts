@@ -8,7 +8,7 @@ import {
 
 const materialClippers = new WeakMap<
   Material,
-  (node: object, draw: WorldClipDraw) => void
+  (node: object, draw: WorldClipDraw, groupIndex: number) => void
 >();
 type ApplyClip = Parameters<typeof registerWorldClip>[0];
 /** Registers the optional group pass after per-material primitive clipping. */
@@ -18,9 +18,15 @@ export const groupClipping: { apply?: ApplyClip } = {};
 export function enableWorldClipping(): void {
   registerWorldClip(applyWorldClipping);
 }
-const applyWorldClipping: ApplyClip = (node, item, poses, material) => {
-  materialClippers.get(material)?.(node, item);
-  return groupClipping.apply?.(node, item, poses, material);
+const applyWorldClipping: ApplyClip = (
+  node,
+  item,
+  poses,
+  material,
+  groupIndex,
+) => {
+  materialClippers.get(material)?.(node, item, groupIndex);
+  return groupClipping.apply?.(node, item, poses, material, groupIndex);
 };
 
 type Vertex = number[];
@@ -74,6 +80,8 @@ function clipGeometry(
   equations: Equation[],
   intersection: boolean,
   morph: Float32Array | null,
+  start: number,
+  count: number,
 ) {
   const streams = (Object.keys(widths) as Stream[]).filter(
     (k) => source[k] !== undefined,
@@ -126,7 +134,7 @@ function clipGeometry(
       }
     }
   };
-  for (let offset = 0; offset < source.drawCount; offset += stride) {
+  for (let offset = start; offset + stride <= start + count; offset += stride) {
     let pending: Polygon = [];
     for (let i = 0; i < stride; i++)
       pending.push(vertex(source.indices?.[offset + i] ?? offset + i));
@@ -180,8 +188,15 @@ export function setMaterialClippingPlanes(
     throw new RangeError("Unknown clipping mode.");
   enableWorldClipping();
   const clipper = new GeometryClipper();
-  const apply = (node: object, draw: WorldClipDraw) =>
-    clipper.apply(node, draw, planes, mode === "intersection");
+  const apply = (node: object, draw: WorldClipDraw, groupIndex: number) =>
+    clipper.apply(
+      node,
+      draw,
+      planes,
+      mode === "intersection",
+      false,
+      groupIndex,
+    );
   materialClippers.set(material, apply);
   return {
     dispose() {
@@ -194,7 +209,7 @@ export function setMaterialClippingPlanes(
 
 /** Reuses the generated geometry for each draw affected by one clipping stage. */
 export class GeometryClipper {
-  private readonly caches = new Map<object, CachedClip>();
+  private readonly caches = new Map<object, CachedClip[]>();
   /** Clips the current draw, caching its interpolated vertex streams. */
   apply(
     node: object,
@@ -202,6 +217,7 @@ export class GeometryClipper {
     planes: readonly Plane[],
     intersection: boolean,
     bakeMorph = false,
+    groupIndex = 0,
   ) {
     if (!planes.length && !bakeMorph) return;
     const m = draw.worldMatrix.elements;
@@ -214,13 +230,15 @@ export class GeometryClipper {
         (i) => m[i] * x + m[i + 1] * y + m[i + 2] * z + m[i + 3] * c,
       );
     });
-    let cache = this.caches.get(node);
+    let groups = this.caches.get(node);
+    if (!groups) this.caches.set(node, (groups = []));
+    let cache = groups[groupIndex];
     if (!cache) {
       cache = {
         output: new BufferGeometry({ positions: new Float32Array(0) }),
         state: [],
       };
-      this.caches.set(node, cache);
+      groups[groupIndex] = cache;
     }
     let source = draw.geometry,
       morph = draw.morphWeights;
@@ -235,7 +253,15 @@ export class GeometryClipper {
       draw.kind = draw.kind === "skinned-lit" ? "lit" : "unlit";
       morph = null;
     }
-    const state = [Number(intersection), equations.length, ...equations.flat()];
+    const start = draw.drawStart ?? 0,
+      count = draw.drawCount ?? source.drawCount;
+    const state = [
+      start,
+      count,
+      Number(intersection),
+      equations.length,
+      ...equations.flat(),
+    ];
     if (morph) state.push(...morph);
     if (
       cache.source !== source ||
@@ -243,20 +269,32 @@ export class GeometryClipper {
       state.length !== cache.state.length ||
       state.some((v, i) => v !== cache.state[i])
     ) {
-      clipGeometry(source, cache.output, equations, intersection, morph);
+      clipGeometry(
+        source,
+        cache.output,
+        equations,
+        intersection,
+        morph,
+        start,
+        count,
+      );
       cache.source = source;
       cache.version = source.version;
       cache.state = state;
     }
+    draw.drawStart = undefined;
+    draw.drawCount = undefined;
     draw.geometry = cache.output;
     draw.morphWeights = null;
   }
   /** Releases all generated geometries and deformation caches. */
   dispose() {
-    for (const cache of this.caches.values()) {
-      cache.output.dispose();
-      cache.skin?.dispose();
-    }
+    for (const groups of this.caches.values())
+      for (const cache of groups) {
+        if (!cache) continue;
+        cache.output.dispose();
+        cache.skin?.dispose();
+      }
     this.caches.clear();
   }
 }

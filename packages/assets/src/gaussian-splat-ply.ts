@@ -1,3 +1,4 @@
+import { readBoundedBytes } from "./bounded-body.js";
 import type { AssetLoader } from "./asset-manager.js";
 import {
   type GaussianSplatAsset,
@@ -48,9 +49,12 @@ export function createGaussianSplatPlyLoader(
   return {
     name: "gaussian-splat-ply",
     async load(response) {
-      const bytes = new Uint8Array(await response.arrayBuffer());
-      if (bytes.length > maximumBytes)
-        invalidPly("Gaussian PLY exceeds maximumBytes.");
+      const bytes = new Uint8Array(
+        await readBoundedBytes(response, maximumBytes, () =>
+          invalidPly("Gaussian PLY exceeds maximumBytes."),
+        ),
+      );
+
       const { elements, format, cursor } = plyHeader(bytes);
       const vertex = elements.find((e) => e.name === "vertex");
       if (!vertex) return invalidPly("Gaussian PLY requires a vertex element.");

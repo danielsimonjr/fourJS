@@ -1,3 +1,4 @@
+import { readBoundedBytes } from "./bounded-body.js";
 import { decodeFloat16 } from "@fourjs/core";
 import type { AssetLoader } from "./asset-manager.js";
 import { createGzipLoader } from "./gzip.js";
@@ -77,9 +78,10 @@ export function createSpzLoader(
   return {
     name: "spz",
     async load(response, url) {
-      let buffer = await response.arrayBuffer();
-      if (buffer.byteLength > maximumBytes)
+      let buffer = await readBoundedBytes(response, maximumBytes, () => {
         throw new RangeError("Oversized SPZ file.");
+      });
+
       const encoded = new Uint8Array(buffer);
       if (encoded[0] === 31 && encoded[1] === 139)
         buffer = await gzip.load(new Response(buffer), url);

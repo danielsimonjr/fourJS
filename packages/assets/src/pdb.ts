@@ -1,3 +1,4 @@
+import { readBoundedBytes } from "./bounded-body.js";
 import { FourError } from "@fourjs/core";
 import type { AssetLoader } from "./asset-manager.js";
 import {
@@ -185,9 +186,12 @@ export function createPdbLoader(
   return {
     name: "pdb",
     async load(response) {
-      const bytes = await response.arrayBuffer();
-      if (bytes.byteLength > settings.maximumBytes)
-        reject("PDB exceeds maximumBytes.");
+      const bytes = await readBoundedBytes(
+        response,
+        settings.maximumBytes,
+        () => reject("PDB exceeds maximumBytes."),
+      );
+
       if (!settings.decode)
         throw new FourError(
           "ASSET_LOAD_FAILED",

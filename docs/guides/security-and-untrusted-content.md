@@ -67,6 +67,9 @@ Two details are worth knowing because they change what an attacker can do:
   bytes. The manager counts streamed bytes before passing a chunk to a loader
   or reporting progress. If a chunk crosses the limit, the manager cancels the
   transfer. One-shot text transports use the UTF-8 size of their decoded text.
+  Standalone decoders with an encoded-byte limit also count streamed input
+  before buffering it. For glTF, the loader’s limit covers external resources.
+  The manager’s limit applies to the top-level glTF document.
 - **The deadline covers decode, not just transport.** §96's phrase is
   "expensive decoders", and a decoder that never returns is exactly as fatal as
   a socket that never closes.

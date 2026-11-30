@@ -12,6 +12,7 @@ export { LitMaterial } from "./lit-material.js";
 export type {
   BlendMode,
   DepthFunc,
+  PolygonOffset,
   MaterialOptions,
   MaterialSide,
 } from "./material.js";
@@ -28,6 +29,7 @@ export {
 export type {
   ShaderAttributeName,
   ShaderBinaryOp,
+  ShaderTernaryOp,
   ShaderDomain,
   ShaderGraph,
   ShaderGraphAnalysis,
