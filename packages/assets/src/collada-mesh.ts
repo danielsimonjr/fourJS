@@ -1,56 +1,23 @@
+import type { ColladaMeshDraw } from "./collada-draw.js";
+export type { ColladaMeshDraw } from "./collada-draw.js";
+import {
+  type Element,
+  reject,
+  integer,
+  local,
+  children,
+  one,
+  numbers,
+} from "./collada-xml.js";
+import { buildVisualScene, type ColladaScene } from "./collada-visual.js";
 import { splitMeshPolygon } from "./mesh-polygon.js";
 import type { AssetLoader } from "./asset-manager.js";
 import {
   meshLoaderSettings,
   type MeshLoaderOptions,
 } from "./mesh-loader-support.js";
-import { ModelBudget, modelError, visitModelXml } from "./model-package.js";
+import { ModelBudget, visitModelXml } from "./model-package.js";
 
-/** One draw in authored coordinates with separate attribute indices resolved into corner streams. */
-export interface ColladaMeshDraw {
-  geometry: string;
-  material?: string;
-  mode: "triangles" | "lines";
-  attributes: Map<string, { width: number; array: Float32Array }>;
-}
-
-interface Element {
-  name: string;
-  attrs: Record<string, string>;
-  children: Element[];
-  text: string;
-}
-function reject(message: string): never {
-  return modelError("collada", message);
-}
-function integer(value: string | undefined): number {
-  if (!value || !/^\d+$/.test(value) || !Number.isSafeInteger(Number(value)))
-    reject("Invalid COLLADA integer.");
-  return Number(value);
-}
-function local(value: string | undefined): string {
-  if (!value?.startsWith("#") || value.length < 2)
-    reject("Expected local COLLADA reference.");
-  return value.slice(1);
-}
-function children(el: Element, name: string) {
-  return el.children.filter((c) => c.name === name);
-}
-function one(el: Element, name: string) {
-  const found = children(el, name);
-  if (found.length !== 1) reject("Expected one COLLADA " + name + ".");
-  return found[0];
-}
-function numbers(el: Element, budget: ModelBudget, indices = false) {
-  const result: number[] = [];
-  for (const match of el.text.matchAll(/\S+/g)) {
-    budget.take(8);
-    const n = indices ? integer(match[0]) : Number(match[0]);
-    if (!Number.isFinite(Math.fround(n))) reject("Invalid COLLADA number.");
-    result.push(n);
-  }
-  return result;
-}
 function source(el: Element, budget: ModelBudget) {
   const accessor = one(one(el, "technique_common"), "accessor");
   const id = local(accessor.attrs.source);
@@ -195,7 +162,11 @@ function primitiveIndices(
   }
   return expanded;
 }
-function build(geometry: Element, budget: ModelBudget): ColladaMeshDraw[] {
+function build(
+  geometry: Element,
+  budget: ModelBudget,
+  positions?: Map<string, Float32Array>,
+): ColladaMeshDraw[] {
   const mesh = one(geometry, "mesh");
   const vertices = children(mesh, "vertices");
   const sources = new Map<string, ReturnType<typeof source>>();
@@ -210,6 +181,23 @@ function build(geometry: Element, budget: ModelBudget): ColladaMeshDraw[] {
       sources.set(id, entry);
     }
     return entry;
+  }
+  if (positions) {
+    const binding = vertices
+      .flatMap((v) => children(v, "input"))
+      .find((input) => input.attrs.semantic === "POSITION");
+    if (binding) {
+      const pos = resolve(local(binding.attrs.source));
+      if (pos.components.length === 3) {
+        budget.take(pos.count * 12);
+        const xyz = new Float32Array(pos.count * 3);
+        for (let i = 0; i < pos.count; i++)
+          for (let j = 0; j < 3; j++)
+            xyz[3 * i + j] =
+              pos.values[pos.offset + i * pos.stride + pos.components[j]];
+        positions.set(geometry.attrs.id, xyz);
+      }
+    }
   }
   return mesh.children
     .filter((p) => primitiveNames.has(p.name))
@@ -262,7 +250,16 @@ function build(geometry: Element, budget: ModelBudget): ColladaMeshDraw[] {
         }
         attributes.set(key, { width: size, array });
       }
+      let positionIndices: Uint32Array | undefined;
+      if (positions) {
+        budget.take(count * 4);
+        positionIndices = Uint32Array.from(
+          { length: count },
+          (_, i) => indices[i * width + pos.offset],
+        );
+      }
       return {
+        positionIndices,
         geometry: geometry.attrs.id,
         material: p.attrs.material,
         mode: p.name.startsWith("line") ? "lines" : "triangles",
@@ -275,12 +272,31 @@ function build(geometry: Element, budget: ModelBudget): ColladaMeshDraw[] {
 export function createColladaMeshLoader(
   options: MeshLoaderOptions = {},
 ): AssetLoader<ColladaMeshDraw[]> {
+  return documentLoader(options, false, (_root, draws) => draws);
+}
+
+/** Loads the selected visual scene, geometry bindings and document coordinate conventions. */
+export function createColladaSceneLoader(
+  options: MeshLoaderOptions = {},
+): AssetLoader<ColladaScene> {
+  return documentLoader(options, true, buildVisualScene);
+}
+function documentLoader<T>(
+  options: MeshLoaderOptions,
+  scene: boolean,
+  finish: (
+    root: Element,
+    draws: ColladaMeshDraw[],
+    budget: ModelBudget,
+    positions: Map<string, Float32Array>,
+  ) => T,
+): AssetLoader<T> {
   const { decode, maximumBytes, maximumDecodedBytes } = meshLoaderSettings(
     options,
     "COLLADA",
   );
   return {
-    name: "collada-mesh",
+    name: scene ? "collada-scene" : "collada-mesh",
     async load(response) {
       const buffer = await response.arrayBuffer();
       if (buffer.byteLength > maximumBytes || !decode)
@@ -289,7 +305,9 @@ export function createColladaMeshLoader(
       budget.take(buffer.byteLength * 2);
       const stack: (Element | undefined)[] = [],
         draws: ColladaMeshDraw[] = [];
+      const positions = new Map<string, Float32Array>();
       let namespace = "";
+      let root: Element | undefined;
       visitModelXml(
         decode(buffer),
         reject,
@@ -304,7 +322,22 @@ export function createColladaMeshLoader(
             (!stack.length ||
               (parent &&
                 (parent.name === "COLLADA"
-                  ? tag.name === "library_geometries"
+                  ? tag.name === "library_geometries" ||
+                    (scene &&
+                      [
+                        "asset",
+                        "library_visual_scenes",
+                        "library_cameras",
+                        "library_controllers",
+                        "library_materials",
+                        "library_effects",
+                        "library_images",
+                        "library_animations",
+                        "library_animation_clips",
+                        "library_lights",
+                        "library_nodes",
+                        "scene",
+                      ].includes(tag.name))
                   : parent.name === "library_geometries"
                     ? tag.name === "geometry"
                     : true)));
@@ -319,6 +352,7 @@ export function createColladaMeshLoader(
             children: [],
             text: "",
           };
+          if (!stack.length) root = node;
           if (parent && parent.name !== "library_geometries")
             parent.children.push(node);
           stack.push(node);
@@ -330,7 +364,12 @@ export function createColladaMeshLoader(
             stack.at(-1)?.name === "library_geometries" &&
             children(node, "mesh").length
           )
-            for (const draw of build(node, budget)) draws.push(draw);
+            for (const draw of build(
+              node,
+              budget,
+              scene ? positions : undefined,
+            ))
+              draws.push(draw);
         },
         (_, value) => {
           const node = stack.at(-1);
@@ -338,12 +377,48 @@ export function createColladaMeshLoader(
             node &&
             (node.name === "float_array" ||
               node.name === "p" ||
-              node.name === "vcount")
+              node.name === "vcount" ||
+              (scene &&
+                node.name === "source" &&
+                node.attrs.id === undefined) ||
+              (scene &&
+                [
+                  "matrix",
+                  "rotate",
+                  "scale",
+                  "translate",
+                  "lookat",
+                  "up_axis",
+                  "init_from",
+                  "ref",
+                  "float",
+                  "float4",
+                  "float3",
+                  "wrap_s",
+                  "wrap_t",
+                  "minfilter",
+                  "magfilter",
+                  "IDREF_array",
+                  "Name_array",
+                  "color",
+                  "xfov",
+                  "yfov",
+                  "xmag",
+                  "ymag",
+                  "aspect_ratio",
+                  "znear",
+                  "zfar",
+                  "constant_attenuation",
+                  "linear_attenuation",
+                  "quadratic_attenuation",
+                  "falloff_angle",
+                  "falloff_exponent",
+                ].includes(node.name)))
           )
             node.text += value;
         },
       );
-      return draws;
+      return finish(root!, draws, budget, positions);
     },
   };
 }

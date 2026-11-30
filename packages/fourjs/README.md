@@ -1,5 +1,9 @@
 # four
 
+`instantiateCollada(asset, textures)` builds native mesh nodes in metres with Y up. Geometry and material instances share resources. Supply image textures by authored URI and call `syncTransforms()` after sampling a COLLADA node animation. Dispose the instance when unloading the model.
+
+`instance.cameras` and `instance.lights` list optics in visual-scene traversal order. Each occurrence of a shared node has a distinct camera or emitter. Perspective lenses retain the authored aspect ratio and orthographic lenses use the parsed half extents. Clip distances and light ranges are in metres. Ambient emitters add constant lighting through native diffuse probes. The native punctual model uses inverse-square attenuation and hard spot cones. The quadratic coefficient sets the range to its reciprocal square root in document units. All source attenuation coefficients and the spot falloff exponent remain in light metadata.
+
 Umbrella package and application composition root. Part of [fourJS](../../README.md).
 
 Implements §45 and §98 of [`docs/SPECIFICATION.md`](../../docs/SPECIFICATION.md). `import * as Four from "fourJS"` exposes every workspace package as a namespace (`Four.scene`, `Four.physics`, `Four.animation`, …).

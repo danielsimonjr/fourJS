@@ -1,3 +1,4 @@
+import { multiplyModelMatrices } from "./model-matrix.js";
 import type { AssetLoader } from "./asset-manager.js";
 import {
   linearMeshChannel,
@@ -159,21 +160,6 @@ function matrix(s: string | undefined, scale: number): Float32Array {
     }
   return m;
 }
-function multiply(a: Float32Array, b: Float32Array): Float32Array {
-  const m = new Float32Array(16);
-  for (let c = 0; c < 4; c++)
-    for (let r = 0; r < 4; r++) {
-      m[4 * c + r] =
-        a[r] * b[4 * c] +
-        a[4 + r] * b[4 * c + 1] +
-        a[8 + r] * b[4 * c + 2] +
-        a[12 + r] * b[4 * c + 3];
-      if (!Number.isFinite(m[4 * c + r]))
-        invalid3mf("Composed 3MF transform exceeds float32 range.");
-    }
-  return m;
-}
-
 function makeGeometry(
   raw: RawObject,
   tables: Map<number, Properties>,
@@ -541,7 +527,9 @@ export function createThreeMfLoader(
         if (!object) invalid3mf("Unknown 3MF build object.");
         budget.take(128);
         const transform = parent
-          ? multiply(parent, ref.transform)
+          ? multiplyModelMatrices(parent, ref.transform, () =>
+              invalid3mf("Composed 3MF transform exceeds float32 range."),
+            )
           : ref.transform;
         if (object.geometry) {
           instances.push({ objectId: object.id, transform });

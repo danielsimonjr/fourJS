@@ -660,6 +660,38 @@ export function registerGpuReadbackTest(): void {
       true,
     ]);
   });
+  test("COLLADA native cameras and lights project and illuminate the instanced mesh", async ({
+    page,
+  }, info) => {
+    const xml = await readFile(
+      new URL(
+        "../../../packages/fourjs/tests/fixtures/collada/cameras-lights.dae",
+        import.meta.url,
+      ),
+      "utf8",
+    );
+    const value = await page.evaluate(
+      ({ backend, xml }) => window.fourColladaOpticsProbe!(backend, xml),
+      {
+        backend:
+          info.project.name === "webgpu"
+            ? ("webgpu" as const)
+            : ("webgl" as const),
+        xml,
+      },
+    );
+    expect(value.dark.center).toEqual([0, 0, 0]);
+    expect(value.sun.center[0]).toBeGreaterThan(30);
+    expect(value.sun.center[1]).toBe(0);
+    expect(value.ambient.center[1]).toBeGreaterThan(20);
+    expect(value.both.center[1]).toBeGreaterThan(value.ambient.center[1]);
+    expect(value.point.center[2]).toBeGreaterThan(20);
+    expect(value.spot.center[2]).toBeGreaterThan(20);
+    expect(value.sun.lit).toBe(24 * 24);
+    expect(value.perspective.lit).toBeLessThan(value.sun.lit);
+    expect(value.perspective.lit).toBeGreaterThan(300);
+    expect(value.offscreen.lit).toBe(0);
+  });
   test("glTF PBR skin renders and picks the animated GLB elbow", async ({
     page,
   }, info) => {
