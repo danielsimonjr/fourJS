@@ -180,6 +180,8 @@ Pass an optional fifth callback to `builder.fold(count, maximum, initial, update
 
 Use `value.compare("<=", limit).choose(whenTrue, whenFalse)` for runtime scalar conditions in surface or screen graphs. Comparisons support `<`, `<=`, `>`, `>=`, `==`, and `!=` and return numeric 1 or 0.
 
+In screen graphs, `builder.screenCoordinate()` gives the destination fragment center in physical pixels from the top left. `builder.screenSize()` gives the full destination extent, including when a pass writes a smaller rectangle or samples a differently sized source. Divide the coordinate by the size for normalized screen UVs.
+
 Use `builder.gatherTexture(name, uv, channel)` in a surface fragment shader to read one channel from the four texels surrounding a normalized coordinate. The result follows GPU gather order: upper left, upper right, lower right, lower left in native Y-up texture space. The channel defaults to red; valid channels are 0 through 3. Sampler wrapping applies at the edges.
 
 Use `builder.textureSize(name, level, dimension)` to read a bound texture’s mip width and height as a `vec2` in a vertex or fragment expression. The defaults query level zero of a 2D texture.

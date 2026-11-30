@@ -128,6 +128,8 @@ export interface EmittedNodeShader {
   };
   /** Whether any reachable node reads §9 render time. */
   readonly usesTime: boolean;
+  /** The screen program reads the destination extent. */
+  readonly usesScreenSize?: boolean;
   /** Opaque output with no discard test can compile out opacity entirely. */
   readonly ignoresOpacity?: boolean;
   /** Reachable uniforms, reflection order (§33). */
@@ -295,6 +297,10 @@ function nodeExpression(
       return "(viewProjection * model)";
     case "interpolate":
       return `v_value${node.source}`;
+    case "screenSize":
+      return "destinationSize.xy";
+    case "screenCoordinate":
+      return "vec2(gl_FragCoord.x, destinationSize.y - gl_FragCoord.y)";
     case "fragmentDepth":
       return "gl_FragCoord.z";
     case "fragmentPixel":
@@ -526,6 +532,11 @@ export function emitShaderGraphGlsl(
   const textures = analysis.reflection.textures.map((record) => record.name);
 
   if (graph.domain === "screen") {
+    const usesScreenSize = graph.nodes.some(
+      (node, i) =>
+        analysis.colorReachable[i] &&
+        (node.kind === "screenSize" || node.kind === "screenCoordinate"),
+    );
     const varyingLine =
       attributesUsed(graph, analysis.colorReachable).length > 0
         ? "in vec2 v_uv;\n"
@@ -533,6 +544,7 @@ export function emitShaderGraphGlsl(
     const fragment =
       "#version 300 es\nprecision highp float;\n\n" +
       varyingLine +
+      (usesScreenSize ? "uniform vec4 destinationSize;\n" : "") +
       emitTimeDeclaration(graph, analysis.colorReachable) +
       emitUniformDeclarations(graph, analysis.colorReachable) +
       textures.map((name) => `uniform sampler2D s_${name};\n`).join("") +
@@ -544,6 +556,7 @@ export function emitShaderGraphGlsl(
       `  fragColor = n${String(graph.color)};\n}\n`;
     return {
       domain: "screen",
+      ...(usesScreenSize && { usesScreenSize: true }),
       ...(graph.uniformTransport === "std140" &&
       analysis.reflection.uniforms.length > 0
         ? { uniformBlock: true }
@@ -867,6 +880,7 @@ export class GlNodeProgram implements NodeMaterialProgram, Disposable {
 
   readonly #opacityLocation: GlUniformLocation | null;
 
+  readonly #screenSizeLocation: GlUniformLocation | null;
   readonly #timeLocation: GlUniformLocation | null;
 
   readonly #uniforms: readonly UniformBinding[];
@@ -943,6 +957,9 @@ export class GlNodeProgram implements NodeMaterialProgram, Disposable {
         surface && !emitted.ignoresOpacity
           ? requireUniform(gl, program, "opacity", "node-material")
           : null;
+      this.#screenSizeLocation = emitted.usesScreenSize
+        ? gl.getUniformLocation(program, "destinationSize")
+        : null;
       this.#timeLocation = emitted.usesTime
         ? requireUniform(gl, program, "time", "node-material")
         : null;
@@ -1171,7 +1188,16 @@ export class GlNodeProgram implements NodeMaterialProgram, Disposable {
   }
 
   /** Uploads all scalar and vector inputs of a screen pass. */
-  setScreenUniforms(uniforms: GraphEffect["uniforms"]): void {
+  setScreenUniforms(
+    uniforms: GraphEffect["uniforms"],
+    width = 0,
+    height = 0,
+  ): void {
+    if (this.#screenSizeLocation !== null) {
+      vec4Scratch[0] = width;
+      vec4Scratch[1] = height;
+      this.#gl.uniform4fv(this.#screenSizeLocation, vec4Scratch);
+    }
     if (uniforms !== undefined) {
       // Sorted so the upload order is a function of the pass, not of a
       // record's key order (§33). Setup-scale work: an effect pass draws

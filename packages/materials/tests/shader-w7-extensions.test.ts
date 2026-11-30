@@ -553,3 +553,22 @@ it("checks gather channels, stage and sampling mode and preserves channel zero t
     effect.typeOf(effect.gatherTexture("source", effect.uv(), 1)),
   ).toThrow(/surface/);
 });
+
+it("retains screen-coordinate inputs through function inlining and checks their domain", () => {
+  const b = new ShaderGraphBuilder("screen");
+  b.output.color = b.vec4(b.screenCoordinate(), b.screenSize());
+  const fn = new ShaderFunction({
+    name: "address",
+    graph: b.graph(),
+    parameters: [],
+  });
+  const c = new ShaderGraphBuilder("screen");
+  c.output.color = fn.call(c);
+  expect(c.graph().nodes.map((n) => n.kind)).toEqual([
+    "screenCoordinate",
+    "screenSize",
+    "compose",
+  ]);
+  const surface = new ShaderGraphBuilder("surface");
+  expect(() => surface.typeOf(surface.screenSize())).toThrow(/screen graph/);
+});

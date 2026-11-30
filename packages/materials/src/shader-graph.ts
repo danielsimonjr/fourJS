@@ -219,7 +219,12 @@ export type ShaderNode =
   | { readonly kind: "modelViewProjection" | "modelMatrix" | "viewProjection" }
   | {
       readonly kind:
-        "faceDirection" | "time" | "fragmentPixel" | "fragmentDepth";
+        | "faceDirection"
+        | "time"
+        | "fragmentPixel"
+        | "screenCoordinate"
+        | "screenSize"
+        | "fragmentDepth";
     }
   | { readonly kind: "interpolate"; readonly source: ShaderNodeId }
   | {
@@ -1082,6 +1087,12 @@ function analyzeGraph(
         if (graph.domain !== "surface" || !isScalarOrVector(types[node.source]))
           refuse(index, "interpolation requires a surface scalar or vector");
         types.push(types[node.source]);
+        break;
+      case "screenCoordinate":
+      case "screenSize":
+        if (graph.domain !== "screen")
+          refuse(index, node.kind + " requires a screen graph");
+        types.push("vec2");
         break;
       case "fragmentDepth":
         if (graph.domain !== "surface")

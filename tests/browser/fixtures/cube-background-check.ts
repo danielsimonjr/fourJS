@@ -836,6 +836,31 @@ export function registerCubeBackgroundTest(): void {
       frames[0].actual.slice(12, 16),
     );
   });
+  test("screen pixel centers and target sizes match r187 for unequal source and destination extents", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "screen-coordinate-page.ts",
+      "[data-screen-coordinate='ready']",
+    );
+    const frames = await page.evaluate(
+      (gpu) => window.screenCoordinateProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    for (const { w, h, actual, expected, crop } of frames) {
+      expect(actual).toEqual(expected);
+      for (let y = 0; y < h; y++)
+        for (let x = 0; x < w; x++) {
+          const i = 4 * (y * w + x);
+          expect(crop.slice(i, i + 4)).toEqual(
+            y === 1 && (x === 1 || x === 2)
+              ? expected.slice(i, i + 4)
+              : [0, 0, 0, 255],
+          );
+        }
+    }
+  });
   test("nearest and filtered depth comparison match r187 shadow samplers", async ({
     page,
   }, info) => {
