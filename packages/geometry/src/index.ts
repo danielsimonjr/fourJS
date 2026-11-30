@@ -206,3 +206,11 @@ export {
 } from "./split-convex.js";
 
 export { loftGeometry, type LoftOptions } from "./loft.js";
+export {
+  interleaveAttributes,
+  deinterleaveAttribute,
+  type InterleavedVertices,
+  type VertexArray,
+  type VertexField,
+  type VertexStream,
+} from "./interleave-attributes.js";
