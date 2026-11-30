@@ -41,3 +41,9 @@ material.lightMapChannel = 1;
 ```
 
 The CPU baker supports up to 256 Halton samples, coverage-weighted averaging and two texels of chart padding. Both GPU backends sample the result as a regular light map. Pass directional, point or spot lights in the optional `lights` array to bake direct irradiance. The optional `visibility(light, position, normal, sample)` callback supplies shadow visibility. Exclude those lights from runtime diffuse lighting to avoid double counting. Call `reset()` before baking changed lighting or geometry and `dispose()` to release the atlas.
+
+### Solar cascade transitions
+
+`SunLight` fits its second shadow cascade over the end of the first. Both GPU receivers start the first fade from the camera’s near plane, interpolate adjacent visibility with a smoothstep curve and fade the final cascade into daylight. Ordinary directional lights retain their linear fade setting.
+
+The WebGL2 and WebGPU reference fixture renders the pinned r187 `SunShadowNode` at five depths across each band. It gives the two reference tiles different visibility to isolate the first blend, then compares a real opaque caster across the far fade. The comparison covers an orthographic receiver and a two-cascade atlas. It does not establish identical PCF footprints, atlas padding or texel snapping between renderers. [GPU comparison](../../tests/browser/fixtures/cube-background-check.ts)

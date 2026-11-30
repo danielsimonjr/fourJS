@@ -1145,10 +1145,7 @@ function allocateShadowAtlas(
     tiles += need;
     accepted += 1;
   }
-  if (
-    walkShadowFound > accepted &&
-    walkShadowFound > MAX_SHADOWED_PUNCTUAL_LIGHTS
-  ) {
+  if (walkShadowFound > MAX_SHADOWED_PUNCTUAL_LIGHTS) {
     warnShadowOverflow(
       root,
       `${String(walkShadowFound)} shadow casters; using the first ${String(MAX_SHADOWED_PUNCTUAL_LIGHTS)} in scene order.`,
