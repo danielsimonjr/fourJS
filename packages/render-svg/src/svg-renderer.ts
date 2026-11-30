@@ -22,7 +22,7 @@
  *
  * ## Scope (deliberate)
  *
- * Unlit triangles, line segments, point clouds and tinted sprites draw in painter's
+ * Flat-shaded faces, line segments, point clouds and tinted sprites draw in painter's
  * order with no depth test, no back-face culling and no texture. Each view's
  * output sits in a retained `<g>` clipped by a `<clipPath>` of the view
  * rectangle (§48), ids `fourjs-svg-clip-<viewIndex>` (so two renderers sharing
@@ -39,11 +39,14 @@
  * bottom-left-origin. `viewBox` is `0 0 W H` in drawing-buffer pixels.
  */
 
+import { FaceLighting } from "./face-lighting.js";
 import { clipDepthPlane, clipLineDepth, clipVertices } from "./clip-polygon.js";
 import { DEV, EventEmitter, FourError, devWarnOnce } from "@fourjs/core";
 import { Matrix4, linearToSrgb } from "@fourjs/math";
 import {
   getSceneBackgroundColor,
+  collectUnshadowedSceneLights,
+  viewLayerMask,
   buildInterpolatedRenderList,
   buildRenderList,
   buildUnculledViewRenderList,
@@ -221,6 +224,7 @@ export class SvgRenderer implements Renderer {
   #viewBox = "";
   #lineStyles = new WeakMap<object, string>();
   #vertices = clipVertices(4);
+  #lighting?: FaceLighting;
   #draws: ProjectedDraw[] = [];
   #lower = clipVertices(5);
   #upper = clipVertices(6);
@@ -397,12 +401,18 @@ export class SvgRenderer implements Renderer {
         { width: vw, height: vh, nativePoints: true },
       );
       let drawCount = 0;
+      let lightsCollected = false;
       const depthSign =
         camera.projectionDepthRange === "reversed-zero-to-one" ? -1 : 1;
       for (const item of viewItems) {
         if (
           item.kind !== "unlit" &&
-          !(item.kind === "sprite" && item.geometry.mode === "triangles") &&
+          !(
+            (item.kind === "sprite" ||
+              item.kind === "lit" ||
+              item.kind === "standard") &&
+            item.geometry.mode === "triangles"
+          ) &&
           !(
             item.kind === "standard" &&
             item.geometry.mode === "points" &&
@@ -413,7 +423,7 @@ export class SvgRenderer implements Renderer {
           if (DEV) {
             devWarnOnce(
               `render-svg:skip:${item.kind}:${item.geometry.mode}`,
-              `SvgRenderer draws unlit geometry and sprites; skipped a "${item.kind}" item with mode "${item.geometry.mode}" (§62).`,
+              `SvgRenderer skipped an unsupported material or topology; skipped a "${item.kind}" item with mode "${item.geometry.mode}" (§62).`,
             );
           }
           continue;
@@ -435,7 +445,26 @@ export class SvgRenderer implements Renderer {
               : item.material.color;
         const opacity = (item.material.opacity ?? 1) * color[3];
         const fill = rgb(color);
-        if (item.kind !== "sprite" && item.geometry.mode === "points") {
+        const lighting =
+          item.kind === "lit" ||
+          (item.kind === "standard" && !item.material.unlit)
+            ? (this.#lighting ??= new FaceLighting())
+            : undefined;
+        if (lighting) {
+          if (!lightsCollected) {
+            collectUnshadowedSceneLights(
+              root,
+              lighting.lights,
+              viewLayerMask(view),
+            );
+            lightsCollected = true;
+          }
+          lighting.normalMatrix.getNormalMatrix(item.worldMatrix);
+        }
+        if (
+          (item.kind === "unlit" || item.kind === "standard") &&
+          item.geometry.mode === "points"
+        ) {
           const material = item.material;
           const size =
             "size" in material && typeof material.size === "number"
@@ -555,7 +584,34 @@ export class SvgRenderer implements Renderer {
           if (!points) continue;
           const depth =
             depthSign * (this.sortElements ? depthSum / count : objectDepth);
-          this.#record(drawCount++, item, points, depth, fill, opacity);
+          const first = idx?.[t] ?? t;
+          const colors =
+            (item.kind === "unlit" || item.kind === "standard") &&
+            item.material.vertexColors &&
+            item.geometry.colors;
+          const base = colors
+            ? [
+                color[0] * colors[4 * first],
+                color[1] * colors[4 * first + 1],
+                color[2] * colors[4 * first + 2],
+              ]
+            : color;
+          const faceFill = lighting
+            ? rgb(
+                lighting.shade(
+                  pos,
+                  first,
+                  idx?.[t + 1] ?? t + 1,
+                  idx?.[t + 2] ?? t + 2,
+                  item.worldMatrix,
+                  base,
+                  item.kind === "standard" ? item.material.emissive : undefined,
+                ),
+              )
+            : colors
+              ? rgb(base)
+              : fill;
+          this.#record(drawCount++, item, points, depth, faceFill, opacity);
           if (stats !== null) {
             stats.drawCalls += 1;
             stats.triangles += count - 2;
