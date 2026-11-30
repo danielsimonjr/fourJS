@@ -422,6 +422,51 @@ export function registerGpuReadbackTest(): void {
       expect(b, name).toEqual(a);
     }
   });
+  test("WebGL reversed depth preserves distant separation, authored comparisons and forward shadows", async ({
+    page,
+  }, info) => {
+    test.skip(info.project.name === "webgpu");
+    const active = await page.evaluate(() =>
+      window.fourGlDepthPrecision!(false),
+    );
+    expect(active).toEqual({
+      active: true,
+      stored: true,
+      pixel: [0, 255, 0],
+      pickedNear: true,
+      unchanged: true,
+      restoredTest: true,
+      restoredClear: true,
+    });
+    const fallback = await page.evaluate(() =>
+      window.fourGlDepthPrecision!(true),
+    );
+    expect(fallback).toEqual({
+      active: false,
+      stored: false,
+      pixel: [255, 0, 0],
+      pickedNear: false,
+      unchanged: true,
+      restoredTest: true,
+      restoredClear: true,
+    });
+    const [forward, reversed] = await page.evaluate(async () => [
+      await window.fourDepthFunctions!("webgl"),
+      await window.fourDepthFunctions!("webgl", true),
+    ]);
+    expect(reversed).toEqual(forward);
+    const [shadowForward, shadowReversed] = await page.evaluate(async () => [
+      await window.fourWorldClippingProbe!("webgl", true),
+      await window.fourWorldClippingProbe!("webgl", true, true),
+    ]);
+    const [boundsForward, boundsReversed] = await page.evaluate(async () => [
+      await window.fourBoundsVisibilityProbe!("webgl"),
+      await window.fourBoundsVisibilityProbe!("webgl", true),
+    ]);
+    expect(boundsReversed).toEqual(boundsForward);
+    expect(shadowReversed.shadows).toEqual(shadowForward.shadows);
+    expect(shadowReversed.fullCaster).toEqual(shadowForward.fullCaster);
+  });
   test("all depth comparisons select matching color and picking IDs at near, equal and far depths", async ({
     page,
   }, info) => {

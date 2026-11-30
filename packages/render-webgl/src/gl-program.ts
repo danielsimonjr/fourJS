@@ -243,6 +243,10 @@ export const GL = {
    * before any bias can help; WebGL 2 requires this format for textures.
    */
   DEPTH_COMPONENT24: 0x81a6,
+  /** Floating-point depth for reverse-depth targets. */
+  DEPTH_COMPONENT32F: 0x8cac,
+  /** Floating-point depth with an eight-bit stencil attachment. */
+  DEPTH32F_STENCIL8: 0x8cad,
   /**
    * `GL_DEPTH24_STENCIL8` — the packed depth-plus-stencil renderbuffer storage
    * a render target asks for with `stencil: true` (R-7, §67).

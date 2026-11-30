@@ -11,6 +11,7 @@ import {
 } from "@fourjs/render-webgpu";
 import {
   OrthographicCamera,
+  PerspectiveCamera,
   Scene,
   createFullscreenViewport,
   resolveWorldTransforms,
@@ -90,5 +91,64 @@ export async function probeDepthFunctions(
     red.dispose();
     green.dispose();
     renderer.dispose();
+  }
+}
+
+/** Compares close distant polygons on a real floating depth target and on a context without clip control. */
+export async function probeGlDepthPrecision(disableExtension: boolean) {
+  glPicking();
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 16;
+  const gl = canvas.getContext("webgl2")!;
+  if (disableExtension) {
+    const get = gl.getExtension.bind(gl);
+    Object.defineProperty(gl, "getExtension", {
+      value: (name: string) => (name === "EXT_clip_control" ? null : get(name)),
+    });
+  }
+  const r = new WebglRenderer();
+  await r.initialize({ canvas, reversedDepthBuffer: true });
+  r.resize(16, 16);
+  const c = new PerspectiveCamera({ near: 0.01, far: 1e8, aspect: 1 });
+  const view = createFullscreenViewport(c);
+  const g = planeGeometry({ width: 20000, height: 20000 });
+  const red = new UnlitMaterial({ color: [1, 0, 0, 1] }),
+    green = new UnlitMaterial({ color: [0, 1, 0, 1] });
+  const near = new Mesh(g, green),
+    far = new Mesh(g, red);
+  near.position.set(0, 0, -9000);
+  far.position.set(0, 0, -9001);
+  far.renderOrder = 1;
+  const scene = new Scene();
+  scene.add(near, far);
+  resolveWorldTransforms(scene);
+  const target = new RenderTarget({
+      width: 16,
+      height: 16,
+      depthTexture: true,
+    }),
+    pick = r.createPickingService();
+  const before = Array.from(c.projectionMatrix.elements);
+  try {
+    r.render(scene, [view], undefined, target);
+    const colors = new Uint8Array(await r.readPixels(target));
+    pick.update(scene, view);
+    const hit = await pick.pick({ viewport: view, ndcX: 0, ndcY: 0 });
+    return {
+      active: r.reversedDepthBuffer,
+      stored: target.reversedDepthBuffer,
+      pixel: Array.from(colors.slice((8 * 16 + 8) * 4, (8 * 16 + 8) * 4 + 3)),
+      pickedNear: hit.nodeId === near.id,
+      unchanged: before.every((v, i) => v === c.projectionMatrix.elements[i]),
+      restoredTest: gl.getParameter(gl.DEPTH_FUNC) === gl.LEQUAL,
+      restoredClear: gl.getParameter(gl.DEPTH_CLEAR_VALUE) === 1,
+    };
+  } finally {
+    pick.dispose();
+    target.dispose();
+    g.dispose();
+    red.dispose();
+    green.dispose();
+    r.dispose();
   }
 }
