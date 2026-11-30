@@ -88,7 +88,6 @@ import {
   type PickingService,
   type RenderItem,
   type RenderItemClip,
-  type RenderItemStencil,
 } from "@fourjs/render";
 
 import type { GeometryCache } from "./gl-geometry.js";
@@ -103,6 +102,8 @@ import {
 } from "./gl-picking-registry.js";
 import {
   GL,
+  GL_COMPARES,
+  GL_STENCIL_OPS,
   createLinkedProgram,
   matrixScratch,
   requireUniform,
@@ -148,30 +149,6 @@ export const PICKING_GL = {
   /** `GL_WAIT_FAILED` — the wait itself failed (a lost context, typically). */
   WAIT_FAILED: 0x911d,
 } as const;
-
-/** §67's stencil comparisons, by their §57 names (`webgl-renderer.ts`'s map, restated for this pass). */
-const STENCIL_FUNC: Record<RenderItemStencil["func"], number> = {
-  never: GL.NEVER,
-  less: GL.LESS,
-  equal: GL.EQUAL,
-  lequal: GL.LEQUAL,
-  greater: GL.GREATER,
-  notequal: GL.NOTEQUAL,
-  gequal: GL.GEQUAL,
-  always: GL.ALWAYS,
-};
-
-/** §67's stencil operations, by their §57 names. */
-const STENCIL_OP: Record<RenderItemStencil["failOp"], number> = {
-  keep: GL.KEEP,
-  zero: GL.ZERO,
-  replace: GL.REPLACE,
-  increment: GL.INCR,
-  "increment-wrap": GL.INCR_WRAP,
-  decrement: GL.DECR,
-  "decrement-wrap": GL.DECR_WRAP,
-  invert: GL.INVERT,
-};
 
 /** All eight stencil bits — the write mask's between-frames baseline. */
 const STENCIL_ALL_BITS = 0xff;
@@ -1266,14 +1243,14 @@ export class WebglPickingService implements PickingService {
             }
             const stencil = clip.stencil;
             gl.stencilFunc(
-              STENCIL_FUNC[stencil.func],
+              GL_COMPARES[stencil.func],
               stencil.ref,
               stencil.readMask,
             );
             gl.stencilOp(
-              STENCIL_OP[stencil.failOp],
-              STENCIL_OP[stencil.depthFailOp],
-              STENCIL_OP[stencil.passOp],
+              GL_STENCIL_OPS[stencil.failOp],
+              GL_STENCIL_OPS[stencil.depthFailOp],
+              GL_STENCIL_OPS[stencil.passOp],
             );
             gl.stencilMask(stencil.writeMask);
             stencilTouched = true;
@@ -1305,7 +1282,7 @@ export class WebglPickingService implements PickingService {
           wantDepthTest = maskPass ? false : material?.depthTest !== false;
           wantDepthWrite = maskPass ? false : material?.depthWrite !== false;
         }
-        const compare = STENCIL_FUNC[item.material?.depthFunc ?? "lequal"];
+        const compare = GL_COMPARES[item.material?.depthFunc ?? "lequal"];
         if (compare !== depthFunc) {
           gl.depthFunc(compare);
           depthFunc = compare;

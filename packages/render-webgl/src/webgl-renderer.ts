@@ -114,6 +114,8 @@ import {
 import type { ParticleGlContext } from "./gl-particles.js";
 import {
   GL,
+  GL_COMPARES,
+  GL_STENCIL_OPS,
   LitProgram,
   MAP_TEXTURE_UNIT,
   SHADOW_TEXTURE_UNIT,
@@ -467,38 +469,6 @@ type ItemClip = NonNullable<RenderItem["clip"]>;
 const STENCIL_ALL_BITS = 0xff;
 
 /**
- * §67's eight comparisons as GL enums (R-7).
- *
- * A record rather than a `switch`, matching `BLEND_FUNCTIONS`: the lookup is
- * one property load, and `StencilState` validates every assignment against
- * these same eight names (`@fourjs/materials`), so the table is total over its
- * key type and a missing arm is a compile error rather than an `undefined`
- * reaching `stencilFunc` inside a frame.
- */
-const STENCIL_FUNCS: Record<ItemStencil["func"], number> = {
-  never: GL.NEVER,
-  less: GL.LESS,
-  equal: GL.EQUAL,
-  lequal: GL.LEQUAL,
-  greater: GL.GREATER,
-  notequal: GL.NOTEQUAL,
-  gequal: GL.GEQUAL,
-  always: GL.ALWAYS,
-};
-
-/** §67's eight operations as GL enums, for {@link STENCIL_FUNCS}' reason. */
-const STENCIL_OPS: Record<ItemStencil["passOp"], number> = {
-  keep: GL.KEEP,
-  zero: GL.ZERO,
-  replace: GL.REPLACE,
-  increment: GL.INCR,
-  "increment-wrap": GL.INCR_WRAP,
-  decrement: GL.DECR,
-  "decrement-wrap": GL.DECR_WRAP,
-  invert: GL.INVERT,
-};
-
-/**
  * The GL state this backend toggles per draw (§57), mirrored on the CPU so a
  * frame issues a call only where a draw actually *changes* something.
  *
@@ -732,7 +702,7 @@ function applyStencilState(
   // partial record, and a missing field has to mean the documented default
   // rather than `undefined` reaching a GL entry point. A real `StencilState`
   // always declares all seven and validates each on assignment (F14).
-  const func = STENCIL_FUNCS[stencil.func ?? "always"];
+  const func = GL_COMPARES[stencil.func ?? "always"];
   const ref = stencil.ref ?? 0;
   const readMask = stencil.readMask ?? STENCIL_ALL_BITS;
   if (
@@ -745,9 +715,9 @@ function applyStencilState(
     state.stencilRef = ref;
     state.stencilReadMask = readMask;
   }
-  const failOp = STENCIL_OPS[stencil.failOp ?? "keep"];
-  const depthFailOp = STENCIL_OPS[stencil.depthFailOp ?? "keep"];
-  const passOp = STENCIL_OPS[stencil.passOp ?? "keep"];
+  const failOp = GL_STENCIL_OPS[stencil.failOp ?? "keep"];
+  const depthFailOp = GL_STENCIL_OPS[stencil.depthFailOp ?? "keep"];
+  const passOp = GL_STENCIL_OPS[stencil.passOp ?? "keep"];
   if (
     failOp !== state.stencilFailOp ||
     depthFailOp !== state.stencilDepthFailOp ||
@@ -835,7 +805,7 @@ function applyMaterialState(
       material?.depthTest !== false,
       opticalField || material?.depthWrite !== false,
       material?.colorWrite !== false,
-      STENCIL_FUNCS[material?.depthFunc ?? "lequal"],
+      GL_COMPARES[material?.depthFunc ?? "lequal"],
     );
   }
   // §67's seam, and its whole per-item cost (R-7): one property load and one
