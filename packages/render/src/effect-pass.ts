@@ -58,22 +58,20 @@
  * | Tone mapping | Output transform with exposure, Reinhard or ACES fitted, and sRGB encoding. |
  * | Color grading | Exposure, contrast and saturation. |
  * | Bloom | Threshold extraction, separable Gaussian blur and additive composition are available through `createBloomPasses` with caller-owned scratch targets. |
- * | Anti-aliasing | Single-pass FXAA on WebGL 2 and WebGPU. Offscreen multisampled targets resolve before the effect samples them. |
+ * | Anti-aliasing | FXAA, SMAA and temporal antialiasing are available. Offscreen multisampled targets resolve before the effect samples them. |
  * | Depth of field | Camera-space focus blur uses scene color and a sampled depth attachment. |
- * | Motion blur | No velocity-buffer blur pass. |
+ * | Motion blur | createMotionBlurPass averages source RGBA along a signed velocity texture. |
  * | Screen-space ambient occlusion | createAmbientOcclusionPass samples paired depth horizons. createGroundTruthAmbientOcclusionPasses integrates angular horizons and supports a depth-aware Poisson resolve. |
- * | Outlines and selection highlighting | Picking and stencil masking are available. A screen-space outline pass remains open. |
- * | Distortion | Custom graph effects can sample named textures. No built-in displacement pass. |
+ * | Outlines and selection highlighting | SelectiveOutlinePass draws visible and occluded edges for selected objects. |
+ * | Distortion | GlitchPass applies displacement bands, channel separation and noise. Graph effects can sample additional displacement textures. |
  * | Custom full-screen passes | {@link GraphEffect} runs a screen-domain shader graph. |
  * | Per-viewport composition | Chain passes between targets and use {@link EffectRenderPass.rect} to limit the destination. |
  *
  * ## The closed union is the point, not a placeholder
  *
  * {@link ScreenEffect} is a discriminated union of named effects rather than a
- * `string` or a shader source, with fixed descriptors: `{ kind: "bloom" }` has to be a **compile error** while
- * bloom is staged, not a value that reaches a backend which quietly copies
- * instead. Every entry in the table above that says *staged* is therefore
- * unwritable, and the day one ships it is the day the union grows a member.
+ * `string` or a shader source, with fixed descriptors. Multi-pass effects such as bloom compose existing
+ * descriptors through the render graph.
  *
  * ## Where an effect is validated (§85)
  *
