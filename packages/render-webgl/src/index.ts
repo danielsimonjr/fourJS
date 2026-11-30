@@ -256,3 +256,5 @@ export {
   renderWebglTextureSlice,
   readWebglTextureSlice,
 } from "./texture-slice.js";
+
+export { registerGlVarianceShadows } from "./gl-variance-shadows.js";

@@ -1,3 +1,4 @@
+import { varianceShadowParams } from "./variance-shadows.js";
 /**
  * Light collection (§68, §64) — scene graph in, one flat light state out.
  *
@@ -392,6 +393,8 @@ export interface HemisphereLightSource {
  * follows (plan D7). Copy anything you need to keep.
  */
 export interface SceneLights {
+  /** Optional filtered moment parameters for this view. */
+  varianceShadows?: Float32Array;
   /** Photometric maps indexed by positional light slot, allocated on first IES use. */
   iesMaps?: (IesAngularTexture | null)[];
   /** The scene ambient term; `[0, 0, 0]` when the root offers none. */
@@ -1193,6 +1196,7 @@ export function collectSceneLights(
   shadowCamera: ShadowFitCamera | null = null,
 ): SceneLights {
   clearSceneLights(out);
+  if (varianceShadowParams) out.varianceShadows = varianceShadowParams(root);
 
   if (!root.visible || !root.enabled) {
     return out;

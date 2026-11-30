@@ -455,3 +455,5 @@ export {
   renderWebgpuTextureSlice,
   readWebgpuTextureSlice,
 } from "./texture-slice.js";
+
+export { registerWebgpuVarianceShadows } from "./wgpu-variance-shadows.js";

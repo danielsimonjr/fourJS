@@ -481,6 +481,11 @@ export {
 } from "./texture-slice.js";
 
 export {
+  setVarianceShadows,
+  type VarianceShadowOptions,
+} from "./variance-shadows.js";
+
+export {
   BatchedMesh,
   type BatchedMeshOptions,
   type BatchSortMode,
