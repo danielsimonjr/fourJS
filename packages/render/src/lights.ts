@@ -306,6 +306,8 @@ export interface PunctualLightSourceBase {
    * the `KHR_lights_punctual` window `@fourjs/scene`'s `PunctualLight` documents.
    */
   readonly range: number;
+  /** Explicit smooth-window falloff exponent. */
+  readonly decay?: number;
 
   /** Writes this light's world-space position into `out` and returns it. */
   getWorldPosition(out: Vector3): Vector3;
@@ -400,6 +402,8 @@ export interface HemisphereLightSource {
  * follows (plan D7). Copy anything you need to keep.
  */
 export interface SceneLights {
+  /** Contiguous per-view light and shadow uniform arrays, cleared together before collection. */
+  readonly uniformData: Float32Array;
   /** Optional filtered moment parameters for this view. */
   varianceShadows?: Float32Array;
   /** Photometric maps indexed by positional light slot, allocated on first IES use. */
@@ -455,6 +459,8 @@ export interface SceneLights {
    * rather than showing the previous frame's leftovers.
    */
   readonly punctualPositions: Float32Array;
+  /** Zero selects native attenuation; positive entries encode the authored exponent plus one. */
+  readonly punctualFalloff: Float32Array;
 
   /**
    * Each light's colour premultiplied by its intensity, `r, g, b` per light —
@@ -725,16 +731,33 @@ const SHADOW_SLOT_ENTRIES = Math.ceil(MAX_LIGHT_SLOTS / 4) * 4;
  * state. Create one per consumer and reuse it every frame (plan D7).
  */
 export function createSceneLights(): SceneLights {
+  // Position, color, direction and cone data; then the fixed shadow blocks.
+  const uniformData = new Float32Array(
+    MAX_PUNCTUAL_LIGHTS +
+      MAX_LIGHT_SLOTS * 13 +
+      8 +
+      MAX_SHADOW_CASCADES * 16 +
+      SHADOW_SLOT_ENTRIES +
+      MAX_SHADOWED_PUNCTUAL_LIGHTS * 24,
+  );
+  let offset = 0;
+  const take = (count: number) => {
+    const start = offset;
+    offset += count;
+    return uniformData.subarray(start, offset);
+  };
   return {
+    uniformData,
     ambientColor: [0, 0, 0],
     hasDirectionalLight: false,
     direction: new Vector3(0, 0, -1),
     directionalColor: [0, 0, 0],
     punctualCount: 0,
-    punctualPositions: new Float32Array(MAX_LIGHT_SLOTS * 3),
-    punctualColors: new Float32Array(MAX_LIGHT_SLOTS * 3),
-    punctualDirections: new Float32Array(MAX_LIGHT_SLOTS * 3),
-    punctualParams: new Float32Array(MAX_LIGHT_SLOTS * 4),
+    punctualFalloff: take(MAX_PUNCTUAL_LIGHTS),
+    punctualPositions: take(MAX_LIGHT_SLOTS * 3),
+    punctualColors: take(MAX_LIGHT_SLOTS * 3),
+    punctualDirections: take(MAX_LIGHT_SLOTS * 3),
+    punctualParams: take(MAX_LIGHT_SLOTS * 4),
     hasShadow: false,
     shadowMatrix: new Matrix4(),
     shadowMapSize: 0,
@@ -742,14 +765,14 @@ export function createSceneLights(): SceneLights {
     shadowNormalBias: 0,
     shadowCascadeCount: 0,
     shadowCascadeFade: 0,
-    shadowCascadeSplits: new Float32Array(4),
-    shadowViewDepth: new Float32Array(4),
-    shadowCascadeMatrices: new Float32Array(MAX_SHADOW_CASCADES * 16),
+    shadowCascadeSplits: take(4),
+    shadowViewDepth: take(4),
+    shadowCascadeMatrices: take(MAX_SHADOW_CASCADES * 16),
     shadowPunctualCount: 0,
-    shadowPunctualSlot: new Float32Array(SHADOW_SLOT_ENTRIES),
-    shadowPunctualParams: new Float32Array(MAX_SHADOWED_PUNCTUAL_LIGHTS * 4),
-    shadowPunctualRange: new Float32Array(MAX_SHADOWED_PUNCTUAL_LIGHTS * 4),
-    shadowSpotMatrices: new Float32Array(MAX_SHADOWED_PUNCTUAL_LIGHTS * 16),
+    shadowPunctualSlot: take(SHADOW_SLOT_ENTRIES),
+    shadowPunctualParams: take(MAX_SHADOWED_PUNCTUAL_LIGHTS * 4),
+    shadowPunctualRange: take(MAX_SHADOWED_PUNCTUAL_LIGHTS * 4),
+    shadowSpotMatrices: take(MAX_SHADOWED_PUNCTUAL_LIGHTS * 16),
     shadowTileCount: 0,
     shadowTileMatrices: Array.from(
       { length: MAX_SHADOW_TILES },
@@ -778,14 +801,11 @@ function clearSceneLights(out: SceneLights): void {
   out.directionalColor.fill(0);
   out.punctualCount = 0;
   out.iesMaps?.fill(null);
+  out.uniformData.fill(0);
   // Whole-array fills rather than "clear what the last frame wrote": the dead
   // tail is uploaded along with the live head (one `uniform3fv` per array, no
   // sub-range), so leaving last frame's numbers there would make the upload
   // depend on history and a recorded transcript unreadable.
-  out.punctualPositions.fill(0);
-  out.punctualColors.fill(0);
-  out.punctualDirections.fill(0);
-  out.punctualParams.fill(0);
   // §69, and the same argument as the array fills above: the shadow matrix is
   // uploaded whole whenever it is uploaded at all, so leaving last frame's
   // numbers in it would make the upload depend on history. `identity()` costs
@@ -800,14 +820,7 @@ function clearSceneLights(out: SceneLights): void {
   // matrices are only ever read below `shadowTileCount`, so they are left.
   out.shadowCascadeCount = 0;
   out.shadowCascadeFade = 0;
-  out.shadowCascadeSplits.fill(0);
-  out.shadowViewDepth.fill(0);
-  out.shadowCascadeMatrices.fill(0);
   out.shadowPunctualCount = 0;
-  out.shadowPunctualSlot.fill(0);
-  out.shadowPunctualParams.fill(0);
-  out.shadowPunctualRange.fill(0);
-  out.shadowSpotMatrices.fill(0);
   out.shadowTileCount = 0;
   out.shadowAtlasColumns = 0;
   out.shadowAtlasRows = 0;
@@ -939,6 +952,7 @@ function writePunctualLight(
   writeLightColor(out.punctualColors, vector, light.color, light.intensity);
 
   out.punctualParams[params] = light.range;
+  if (light.decay !== undefined) out.punctualFalloff[index] = 1 + light.decay;
   if (light.lightType === "spot") {
     light
       .getWorldDirection(lightScratch)

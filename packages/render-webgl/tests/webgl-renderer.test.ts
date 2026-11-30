@@ -5419,6 +5419,7 @@ describe("LitProgram — compilation and linking (§61, §68, §89)", () => {
       "punctualColor[0]",
       "punctualDirection[0]",
       "punctualParams[0]",
+      "falloff[0]",
       // §68's hemisphere (2026-09-10). Four more locations resolved once;
       // a frame with no hemisphere issues no call for them.
       "hemisphereSky",
@@ -8659,6 +8660,7 @@ describe("StandardProgram — compilation and linking (§59, §61, §89)", () =>
       "punctualColor[0]",
       "punctualDirection[0]",
       "punctualParams[0]",
+      "falloff[0]",
       // §68's hemisphere — the same four names, in the same order, as the
       // lit pipeline's, because both resolve them through the one
       // `HemisphereLightUniforms.resolve`.
@@ -9888,7 +9890,7 @@ describe("PunctualLightUniforms — the light set (§68, R-17)", () => {
     program.setPunctualLights(lights);
     expect(gl.countOf("uniform1i")).toBe(0);
     expect(gl.countOf("uniform3fv")).toBe(3);
-    expect(gl.countOf("uniform4fv")).toBe(1);
+    expect(gl.countOf("uniform4fv")).toBe(2);
   });
 
   it("puts the count back to zero when the last lamp leaves, and then goes quiet", () => {
