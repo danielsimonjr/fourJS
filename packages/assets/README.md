@@ -279,6 +279,10 @@ cells are unsupported. Legacy 4.2 and 5.1 connectivity can be ASCII or binary.
 VTU arrays can be ASCII, inline binary, or appended base64/raw, with optional
 zlib block compression. Encoded and decoded byte limits apply.
 
+### VRML97 indexed scenes
+
+`createVrmlLoader()` reads UTF-8 VRML 2.0 `.wrl` scenes containing Group, Transform, Shape, IndexedFaceSet and IndexedLineSet. Scene instances retain DEF names and share geometry and appearance resources across USE references. Independent color, normal and texture indices, face winding, concave polygons and generated crease-angle normals are supported. Appearance colors are linear RGB and ImageTexture URLs are retained in authored order. The encoded and decoded byte limits both default to 64 MiB.
+
 ### LightWave object meshes
 
 `createLwoLoader()` reads LWO2 and LWO3 IFF geometry, including point and line polygons, triangle fans, named polygon surfaces and a primary UV map with discontinuous seams. `instantiateLwo(asset)` from `fourJS` creates native layer groups, preserves rotation and scale pivots, and computes triangle normals. Subdivision surfaces load as control meshes. LWO2 constant diffuse colour is supported. LWO3 shader graphs, texture images, morph maps and legacy LWOB files are outside the mesh importer’s scope.
