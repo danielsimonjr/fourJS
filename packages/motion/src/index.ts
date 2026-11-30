@@ -49,6 +49,7 @@ export type {
 export { ConstraintSystem, LookAtConstraint } from "./constraints.js";
 export type {
   IKChain,
+  CCDSolveOptions,
   IKSolveOptions,
   IKSolveResult,
   JointLimit,
