@@ -123,7 +123,7 @@ export function flattenThreeKeyframes(
       value = key[property];
     if (value === undefined) continue;
     times.push(numeric(key.time));
-    if (Array.isArray(value)) values.push(...value);
+    if (Array.isArray(value)) values.push(...(value as unknown[]));
     else if (
       value &&
       typeof value === "object" &&
