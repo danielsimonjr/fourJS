@@ -1,3 +1,4 @@
+import { rayTriangleParameter } from "./ray-triangle.js";
 import type { Matrix4 } from "./matrix4.js";
 import { rayBoxParameter } from "./ray-box.js";
 import { Vector3 } from "./vector3.js";
@@ -225,41 +226,14 @@ export class Ray {
     backfaceCulling: boolean,
     target: Vector3,
   ): Vector3 | null {
-    const { origin, direction } = this;
-    // Project parallel to the dominant ray axis (Woop, Benthin & Wald, 2013).
-    // Adjacent triangles evaluate their shared edge from the same two vertices.
-    const dx = Math.abs(direction.x),
-      dy = Math.abs(direction.y),
-      dz = Math.abs(direction.z);
-    const depth = dx >= dy && dx >= dz ? "x" : dy >= dz ? "y" : "z";
-    const along = direction[depth];
-    if (along === 0) return null;
-    const next = depth === "x" ? "y" : depth === "y" ? "z" : "x";
-    const last = depth === "x" ? "z" : depth === "y" ? "x" : "y";
-    const x = along > 0 ? next : last,
-      y = along > 0 ? last : next;
-    const sx = direction[x] / along,
-      sy = direction[y] / along;
-    const az = a[depth] - origin[depth],
-      bz = b[depth] - origin[depth],
-      cz = c[depth] - origin[depth];
-    const ax = a[x] - origin[x] - sx * az,
-      ay = a[y] - origin[y] - sy * az;
-    const bx = b[x] - origin[x] - sx * bz,
-      by = b[y] - origin[y] - sy * bz;
-    const cx = c[x] - origin[x] - sx * cz,
-      cy = c[y] - origin[y] - sy * cz;
-    const u = cx * by - cy * bx,
-      v = ax * cy - ay * cx,
-      w = bx * ay - by * ax;
-    if (
-      (u < 0 || v < 0 || w < 0) &&
-      (backfaceCulling || u > 0 || v > 0 || w > 0)
-    )
-      return null;
-    const det = u + v + w;
-    if (det === 0) return null;
-    const t = (u * az + v * bz + w * cz) / along / det;
-    return t >= 0 ? this.at(t, target) : null;
+    const t = rayTriangleParameter(
+      this.origin,
+      this.direction,
+      a,
+      b,
+      c,
+      backfaceCulling ? "front" : "double",
+    );
+    return t < 0 ? null : this.at(t, target);
   }
 }
