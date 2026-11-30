@@ -5,7 +5,10 @@ export interface PoolWorker<Input, Output, Transfer = ArrayBuffer> {
     type: "message",
     listener: (event: { data: Output }) => void,
   ): void;
-  addEventListener(type: "error" | "messageerror", listener: () => void): void;
+  addEventListener(
+    type: "error" | "messageerror",
+    listener: (event: unknown) => void,
+  ): void;
   terminate(): void;
 }
 
@@ -110,11 +113,18 @@ export class WorkerPool<Input, Output, Transfer = ArrayBuffer> {
       job.resolve(data);
       this.#drain();
     });
-    const fail = () => {
+    const fail = (event: unknown) => {
       const job = this.#workers.get(worker);
       if (!this.#workers.delete(worker)) return;
       worker.terminate();
-      job?.reject(new Error("Worker request failed."));
+      const message =
+        event &&
+        typeof event === "object" &&
+        "message" in event &&
+        typeof event.message === "string"
+          ? event.message
+          : "Worker request failed.";
+      job?.reject(new Error(message, { cause: event }));
       this.#drain();
     };
     worker.addEventListener("error", fail);

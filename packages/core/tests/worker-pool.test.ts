@@ -15,8 +15,8 @@ class EchoWorker implements PoolWorker<number, number> {
   terminate() {
     this.stopped = true;
   }
-  emit(type: string, data = 0) {
-    this.listeners.get(type)?.({ data });
+  emit(type: string, data = 0, message?: string) {
+    this.listeners.get(type)?.(Object.assign({ data }, { message }));
   }
 }
 it("resizes a FIFO queue, retains in-flight requests and replaces a failed worker", async () => {
@@ -35,8 +35,8 @@ it("resizes a FIFO queue, retains in-flight requests and replaces a failed worke
   expect(workers[1].stopped).toBe(true);
   workers[0].emit("message", 11);
   expect(workers[0].sent).toEqual([1, 3]);
-  workers[0].emit("error");
-  await expect(requests[2]).rejects.toThrow("failed");
+  workers[0].emit("error", 0, "decoder failed");
+  await expect(requests[2]).rejects.toThrow("decoder failed");
   expect(workers[2].sent).toEqual([4]);
   workers[2].emit("message", 44);
   expect(await Promise.all([requests[0], requests[1], requests[3]])).toEqual([
