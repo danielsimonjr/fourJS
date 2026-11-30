@@ -304,6 +304,7 @@ const ATTRIBUTE_ORDER: readonly ShaderAttributeName[] = [
   "normal",
   "uv",
   "color",
+  "uv1",
 ];
 
 /**
@@ -318,6 +319,10 @@ const ATTRIBUTE_LAYOUTS: Readonly<
   position: POSITION_BUFFER_LAYOUT,
   normal: NORMAL_BUFFER_LAYOUT,
   uv: UV_BUFFER_LAYOUT,
+  uv1: {
+    arrayStride: 8,
+    attributes: [{ shaderLocation: 4, offset: 0, format: "float32x2" }],
+  },
   color: COLOR_BUFFER_LAYOUT,
 };
 
@@ -325,6 +330,7 @@ const ATTRIBUTE_LAYOUTS: Readonly<
 const ATTRIBUTE_DECLARATIONS: Readonly<Record<ShaderAttributeName, string>> = {
   position: `@location(${String(POSITION_BUFFER_LAYOUT.attributes[0].shaderLocation)}) position : vec3<f32>`,
   normal: `@location(${String(NORMAL_BUFFER_LAYOUT.attributes[0].shaderLocation)}) normal : vec3<f32>`,
+  uv1: "@location(4) uv1 : vec2<f32>",
   uv: `@location(${String(UV_BUFFER_LAYOUT.attributes[0].shaderLocation)}) uv : vec2<f32>`,
   color: `@location(${String(COLOR_BUFFER_LAYOUT.attributes[0].shaderLocation)}) color : vec4<f32>`,
 };
@@ -334,6 +340,7 @@ const VARYING_NAMES: Readonly<Record<ShaderAttributeName, string>> = {
   position: "v_position",
   normal: "v_normal",
   uv: "v_uv",
+  uv1: "v_uv1",
   color: "v_color",
 };
 
@@ -342,6 +349,7 @@ const VARYING_TYPES: Readonly<Record<ShaderAttributeName, string>> = {
   position: "vec3<f32>",
   normal: "vec3<f32>",
   uv: "vec2<f32>",
+  uv1: "vec2<f32>",
   color: "vec4<f32>",
 };
 
@@ -885,7 +893,7 @@ fn matcapUv(position:vec3<f32>, normal:vec3<f32>, eye:vec3<f32>)->vec2<f32> {
     .map((name) => `  ${ATTRIBUTE_DECLARATIONS[name]},`)
     .join("\n");
   for (const [index, input] of customAttributes.entries()) {
-    code += `\n  @location(${String(index + 4)}) ${customInputName(input)} : ${WGSL_TYPES[input.type]},`;
+    code += `\n  @location(${String(index + (declared.has("uv1") ? 5 : 4))}) ${customInputName(input)} : ${WGSL_TYPES[input.type]},`;
   }
   code += "\n) -> VertexOutput {\n  var output : VertexOutput;\n";
   for (const name of fragmentAttributes) {
@@ -1801,7 +1809,12 @@ export class WgpuNodePipelineStore
       pipelineLayout,
       vertexLayouts: [
         ...emitted.vertexStreams.map((stream) => ATTRIBUTE_LAYOUTS[stream]),
-        ...(emitted.customAttributes ?? []).map(customLayout),
+        ...(emitted.customAttributes ?? []).map((input, index) =>
+          customLayout(
+            input,
+            index + (emitted.vertexStreams.includes("uv1") ? 1 : 0),
+          ),
+        ),
       ],
       pipelines: new Map<string, GpuRenderPipeline>(),
       drawBindGroup: null,
@@ -2149,6 +2162,7 @@ export class WgpuNodePipelineStore
       readonly positionBuffer: GpuBuffer;
       readonly normalBuffer: GpuBuffer | null;
       readonly uvBuffer: GpuBuffer | null;
+      readonly uv1Buffer?: GpuBuffer | null;
       readonly colorBuffer: GpuBuffer | null;
     },
     stream: ShaderAttributeName,
@@ -2160,6 +2174,8 @@ export class WgpuNodePipelineStore
         return geometry.normalBuffer;
       case "uv":
         return geometry.uvBuffer;
+      case "uv1":
+        return geometry.uv1Buffer ?? null;
       default:
         // "color" — the union's last member.
         return geometry.colorBuffer;

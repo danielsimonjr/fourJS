@@ -232,3 +232,8 @@ export {
   classicTrajectory,
   type ClassicTrajectoryName,
 } from "./classic-trajectories.js";
+
+export {
+  cardinalSplineTrajectory,
+  type CardinalSplineOptions,
+} from "./cardinal-path.js";

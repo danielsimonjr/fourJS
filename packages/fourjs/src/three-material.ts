@@ -238,10 +238,14 @@ export function parseThreeMaterial(
     alphaHash,
     unlit: basic,
   };
-  const transforms: Partial<Record<StandardTextureSlot, TextureUvTransform>> =
-    {};
+  const transforms: Partial<
+    Record<StandardTextureSlot | "lightMap" | "bumpMap", TextureUvTransform>
+  > = {};
   const cache = new Map<string, MaterialTexture>();
-  function bind(slot: StandardTextureSlot | "lightMap", value: unknown) {
+  function bind(
+    slot: StandardTextureSlot | "lightMap" | "bumpMap",
+    value: unknown,
+  ) {
     if (value == null) return;
     if (typeof value !== "string") fail(slot);
     const def = definitions.get(value);
@@ -251,14 +255,15 @@ export function parseThreeMaterial(
     if (texture.disposed || (texture.dimension ?? "2d") !== "2d")
       fail(slot + " texture");
     cache.set(value, texture);
-    config[slot] = texture;
+    if (slot !== "bumpMap") config[slot] = texture;
     const transform = uv(def);
-    if (slot !== "lightMap") {
+    if (slot !== "lightMap" || classic) {
       if (transform) transforms[slot] = transform;
     } else {
       config.lightMapChannel = transform?.texCoord ?? 0;
       if (transform?.matrix) fail("lightMap transform");
     }
+    return texture;
   }
   bind("map", get("map"));
   if (classic) {
@@ -276,8 +281,16 @@ export function parseThreeMaterial(
       : undefined;
     const shininess = phong ? num("shininess", 30) : undefined;
     if (phong) bind("specularIntensityMap", get("specularMap"));
-    if (Object.keys(transforms).length)
-      fail("classic texture UV transform/channel");
+    const normalMap = bind("normalMap", get("normalMap")),
+      bumpMap = bind("bumpMap", get("bumpMap"));
+    const normalMapType = num("normalMapType", 0),
+      normalScale = pair(get("normalScale", [1, 1]), "normalScale"),
+      bumpScale = num("bumpScale", 1);
+    if (normalMapType !== 0 && normalMapType !== 1) fail("normalMapType");
+    bind("lightMap", get("lightMap"));
+    bind("occlusionMap", get("aoMap"));
+    const lightMapIntensity = num("lightMapIntensity", 1),
+      aoMapIntensity = num("aoMapIntensity", 1);
     if (fields.size) fail([...fields].join(", "));
     const material = createClassicLightingMaterial({
       ...state,
@@ -288,6 +301,24 @@ export function parseThreeMaterial(
       emissive,
       vertexColors,
       map: config.map ?? undefined,
+      textureCoordinates: {
+        map: transforms.map,
+        emissiveMap: transforms.emissiveMap,
+        specularMap: transforms.specularIntensityMap,
+        normalMap: transforms.normalMap,
+        bumpMap: transforms.bumpMap,
+        aoMap: transforms.occlusionMap,
+        lightMap: transforms.lightMap,
+      },
+      normalMap,
+      normalSpace: normalMapType === 1 ? "object" : "tangent",
+      normalScale,
+      bumpMap,
+      bumpScale,
+      lightMap: config.lightMap ?? undefined,
+      aoMap: config.occlusionMap ?? undefined,
+      lightMapIntensity,
+      aoMapIntensity,
       specularMap: config.specularIntensityMap ?? undefined,
       emissiveMap: config.emissiveMap ?? undefined,
     });

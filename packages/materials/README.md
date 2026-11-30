@@ -156,4 +156,6 @@ For a centered rotation, shear, or an imported affine transform, call `material.
 
 A surface graph can read `builder.faceDirection()` in its fragment output. It returns +1 on a front-facing primitive and −1 on a back-facing primitive, accounting for the renderer's winding state and reflected transforms. Classic double-sided Lambert and Phong graphs use it to orient the lighting normal.
 
+Surface graphs read the second geometry UV set with `builder.attribute("uv1")`. Classic lighting accepts independent `textureCoordinates` entries for diffuse, emissive, specular, baked-light and ambient-occlusion maps, each selecting a UV channel and optional homogeneous UV matrix.
+
 SpriteMaterial accepts an `alphaCutoff` and `alphaHash` for color draws. Both use texture alpha multiplied by tint alpha and opacity. Hashing is anchored in the sprite’s local coordinates and uses the same derivative-scaled threshold as standard surfaces. Cutout and hashed sprites use individual draws and honor their transparent blend setting.

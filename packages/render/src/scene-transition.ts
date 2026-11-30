@@ -1,4 +1,5 @@
 import { ShaderGraphBuilder, type ShaderGraph } from "@fourjs/materials";
+import { createBlendEffect } from "./composite-effects.js";
 import type { EffectRenderPass } from "./effect-pass.js";
 import type { RenderTarget, RenderTargetTexture } from "./render-target.js";
 import type { Texture } from "./texture.js";
@@ -16,25 +17,22 @@ export interface SceneTransitionOptions {
   readonly target?: RenderTarget | null;
 }
 
-function transitionGraph(mode: "fade" | "hard" | "soft"): ShaderGraph {
+function transitionGraph(mode: "hard" | "soft"): ShaderGraph {
   const b = new ShaderGraphBuilder("screen"),
     from = b.sampler("source"),
     to = b.sampler("destination"),
     progress = b.uniform("progress", "float");
-  if (mode === "fade") b.output.color = from.mix(to, progress);
+  const mask = b.sampler("mask").swizzle("x");
+  if (mode === "hard") b.output.color = from.mix(to, mask.step(progress));
   else {
-    const mask = b.sampler("mask").swizzle("x");
-    if (mode === "hard") b.output.color = from.mix(to, mask.step(progress));
-    else {
-      const width = b.uniform("threshold", "float");
-      const edge = progress.multiply(width.multiply(2).add(1)).subtract(width);
-      b.output.color = to.mix(from, mask.subtract(edge).divide(width).clamp());
-    }
+    const width = b.uniform("threshold", "float");
+    const edge = progress.multiply(width.multiply(2).add(1)).subtract(width);
+    b.output.color = to.mix(from, mask.subtract(edge).divide(width).clamp());
   }
   return b.graph();
 }
 
-const graphs: Partial<Record<"fade" | "hard" | "soft", ShaderGraph>> = {};
+const graphs: Partial<Record<"hard" | "soft", ShaderGraph>> = {};
 
 /** Composes caller-owned scene targets with a linear RGBA crossfade or a red-channel mask. */
 export function createSceneTransitionPass(
@@ -52,7 +50,14 @@ export function createSceneTransitionPass(
       target,
       effect: { kind: "copy" },
     };
-  const mode = !mask ? "fade" : threshold === 0 ? "hard" : "soft";
+  if (!mask)
+    return {
+      kind: "effect",
+      source: from.colorTexture,
+      target,
+      effect: createBlendEffect(to.colorTexture, progress),
+    };
+  const mode = threshold === 0 ? "hard" : "soft";
   return {
     kind: "effect",
     source: from.colorTexture,
@@ -60,7 +65,7 @@ export function createSceneTransitionPass(
     effect: {
       kind: "graph",
       graph: (graphs[mode] ??= transitionGraph(mode)),
-      textures: { destination: to.colorTexture, ...(mask && { mask }) },
+      textures: { destination: to.colorTexture, mask },
       uniforms: { progress, ...(mode === "soft" && { threshold }) },
     },
   };

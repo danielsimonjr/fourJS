@@ -653,3 +653,10 @@ export {
   setSceneTextureBackground,
 } from "./texture-background.js";
 export { scalarVolumeParameters, type ScalarVolume } from "./scalar-volume.js";
+
+export {
+  createCopyEffect,
+  createBlendEffect,
+  createDepthVisualizationEffect,
+  type DepthVisualizationOptions,
+} from "./composite-effects.js";

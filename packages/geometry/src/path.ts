@@ -759,13 +759,10 @@ export class Path {
    *
    * ## How the grouping is decided
    *
-   * Ring bounds reject impossible containment first; remaining candidates are
-   * probed by winding number, which gives both rules at once: under `even-odd` a ring is filled when an even number
-   * of rings contain it, under `nonzero` when the winding just inside it — the
-   * winding of the containing rings plus its own — is not zero. Each unfilled
-   * ring is then attached to the innermost ring containing it, which is always
-   * a filled one (if a container were unfilled, everything it contains would
-   * see winding zero from outside and be filled by its own turn alone).
+   * For each ring, compare the fill state on either side of its boundary.
+   * A transition into filled space starts an outline. A transition out cuts a
+   * hole in the innermost containing outline. A ring with filled space on both
+   * sides contributes no boundary, including nested rings of the same winding.
    *
    * That grouping is what makes an **island** — a filled ring inside a hole,
    * the middle of a letter "e" drawn as three rings — expressible: it comes
@@ -781,14 +778,6 @@ export class Path {
    * are filled as if closed, the SVG and Canvas rule — so an open subpath that
    * happened to end where it began loses that final point, which under the
    * closing rule is the implicit edge drawn a second time.
-   *
-   * ## The one overlap this can produce
-   *
-   * Under `nonzero`, a ring nested inside another with the *same* winding is
-   * filled in its own right, so the inner region is covered by two groups. For
-   * an opaque fill that is invisible; for a translucent one it double-blends.
-   * The exact answer is a boolean union ({@link booleanOp}); reporting the
-   * overlap honestly beats dropping a ring the caller drew.
    *
    * @param tolerance Flattening tolerance, as {@link Path.flatten}.
    */
@@ -865,52 +854,36 @@ export class Path {
       surrounding.push(winding);
     }
 
-    // The innermost container is the one with the most containers of its own.
-    // Ties cannot happen between two rings that both contain `j` — one would
-    // have to contain the other and so be deeper — and the strict comparison
-    // keeps the lower index anyway, which is this module's tie rule.
-    const parent: number[] = [];
-    for (let j = 0; j < count; j += 1) {
-      let innermost = -1;
-      let innermostDepth = -1;
+    const outlines = new Map<
+      number,
+      { outline: Point2D[]; holes: Point2D[][] }
+    >();
+    const holes: number[] = [];
+    for (let j = 0; j < count; j++) {
+      const winding = surrounding[j];
+      const odd = this.fillRule === "even-odd";
+      const outsideFilled = odd
+        ? containers[j].length % 2 !== 0
+        : winding !== 0;
+      const insideFilled = odd
+        ? !outsideFilled
+        : winding + Math.sign(areas[j]) !== 0;
+      if (outsideFilled === insideFilled) continue;
+      if (insideFilled) outlines.set(j, { outline: rings[j], holes: [] });
+      else holes.push(j);
+    }
+    for (const j of holes) {
+      let owner = -1;
       for (const i of containers[j]) {
-        if (containers[i].length > innermostDepth) {
-          innermostDepth = containers[i].length;
-          innermost = i;
-        }
+        if (
+          outlines.has(i) &&
+          (owner < 0 || containers[i].length > containers[owner].length)
+        )
+          owner = i;
       }
-      parent.push(innermost);
+      outlines.get(owner)?.holes.push(rings[j]);
     }
-
-    const evenOdd = this.fillRule === "even-odd";
-    const filled: boolean[] = [];
-    for (let j = 0; j < count; j += 1) {
-      filled.push(
-        evenOdd
-          ? containers[j].length % 2 === 0
-          : surrounding[j] + (areas[j] > 0 ? 1 : -1) !== 0,
-      );
-    }
-
-    // Slot 0 is the bin for a ring with no container, which cannot be a hole
-    // (see the doc comment's proof) — indexing by `parent + 1` keeps that
-    // impossible case a discarded array rather than a branch nobody can test.
-    const holeLists: Point2D[][][] = [];
-    for (let j = 0; j <= count; j += 1) {
-      holeLists.push([]);
-    }
-    for (let j = 0; j < count; j += 1) {
-      if (!filled[j]) {
-        holeLists[parent[j] + 1].push(rings[j]);
-      }
-    }
-
-    const groups: PathFillRings[] = [];
-    for (let j = 0; j < count; j += 1) {
-      if (filled[j]) {
-        groups.push({ outline: rings[j], holes: holeLists[j + 1] });
-      }
-    }
+    const groups = Array.from(outlines.values());
     return groups;
   }
 

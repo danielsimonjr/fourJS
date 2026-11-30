@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 import {
   createSubsurfaceMaterial,
   createClassicLightingMaterial,
+  type ClassicLightingOptions,
   ShaderFunction,
   ShaderGraphBuilder,
   type MaterialTexture,
@@ -72,11 +73,15 @@ it("builds classic lighting graphs with independent emissive and specular unifor
   const phong = createClassicLightingMaterial({
     model: "phong",
     specularMap: map,
+    lightMap: map,
+    aoMap: map,
     emissiveMap: map,
     vertexColors: true,
   });
   expect(phong.getTexture("specularMap")).toBe(map);
   expect(phong.getTexture("emissiveMap")).toBe(map);
+  expect(phong.getUniform("aoMapIntensity")[0]).toBe(1);
+  expect(phong.getUniform("lightMapIntensity")[0]).toBe(1);
   expect(phong.getUniform("shininess")[0]).toBe(30);
   expect(phong.reflection.attributes).toContain("color");
 });
@@ -105,4 +110,19 @@ it("uses raster facing only for double-sided classic materials and only in surfa
   const screen = new ShaderGraphBuilder("screen");
   screen.output.color = screen.vec4(screen.faceDirection(), 0, 0, 1);
   expect(() => screen.graph()).toThrow(/surface graph/);
+});
+
+it("uses independently scaled tangent normals, object normals or a red-channel height map", () => {
+  const map = {} as MaterialTexture;
+  const classic = (options: Partial<ClassicLightingOptions>) =>
+    createClassicLightingMaterial({ model: "phong", ...options });
+  const tangent = classic({ normalMap: map, bumpMap: map });
+  expect(tangent.getUniform("normalScale")).toEqual(Float32Array.of(1, 1));
+  expect(tangent.reflection.textures.map((t) => t.name)).toEqual(["normalMap"]);
+  expect(
+    classic({ normalMap: map, normalSpace: "object" }).reflection.uniforms.some(
+      (u) => u.name === "normalScale",
+    ),
+  ).toBe(false);
+  expect(classic({ bumpMap: map }).getUniform("bumpScale")[0]).toBe(1);
 });
