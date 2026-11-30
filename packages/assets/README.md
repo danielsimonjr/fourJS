@@ -4,6 +4,26 @@ Asset system. Part of [fourJS](../../README.md).
 
 Implements the MVP tier of §76–78 in [`docs/SPECIFICATION.md`](../../docs/SPECIFICATION.md); shipped in Phase 11 (§113a).
 
+## HDR JPEG XL
+
+Import `createJxlLoader` from `@fourjs/assets/jxl`. The returned first-frame
+asset can be passed directly to `new Texture(asset)`. Its `rgba16float` pixels
+use linear sRGB, straight alpha, and bottom-row-first storage with linear filtering.
+
+The default decoder uses native JPEG XL with linear float16 Canvas2D and
+unlimited HDR headroom where supported. Otherwise it loads the portable JPEG XL
+decoder on demand, converts source primaries to linear Rec.709, and packs binary16
+components. PQ and HLG use 203 cd/m² as extended-sRGB reference white. Select `decoder: "native"` or `"portable"` to require one path.
+The portable decoder accepts enumerated color encodings and supported RGB/gray
+ICC profiles. Unsupported profiles produce a decode error.
+
+The loader checks the encoded byte count and the codestream dimensions before
+decoding. `maximumBytes` and `maximumDecodedBytes` each default to 64 MiB;
+`maximumExpansionRatio` defaults to 1,000 output bytes per encoded byte. The
+decoded limit counts eight output bytes per texel. Browser and JavaScript
+decoder intermediates can use more memory. Requesting a hard
+`maximumWorkingBytes` fails at loader creation.
+
 ## What's here
 
 Use `createPlyLoader({ vertexProperties: ["temperature"] })` to retain authored scalar vertex data. The returned `asset.properties.temperature` follows the same vertex order as positions, including duplicated vertices at face UV seams. Requested streams count toward the decoded byte limit.
