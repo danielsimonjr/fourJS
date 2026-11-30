@@ -1,4 +1,8 @@
-import { BufferGeometry, copyGeometryStreams } from "./buffer-geometry.js";
+import {
+  BufferGeometry,
+  copyGeometryDrawState,
+  copyGeometryStreams,
+} from "./buffer-geometry.js";
 import { createIndices } from "./primitive-support.js";
 
 /**
@@ -98,5 +102,8 @@ export function weldGeometryStreams(
   }
   const indices = createIndices(drawOrder.length, unique.length);
   indices.set(drawOrder);
-  return copyGeometryStreams(source, Uint32Array.from(unique), indices);
+  return copyGeometryDrawState(
+    source,
+    copyGeometryStreams(source, Uint32Array.from(unique), indices),
+  );
 }

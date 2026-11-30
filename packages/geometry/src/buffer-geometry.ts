@@ -1212,7 +1212,7 @@ export class BufferGeometry extends Geometry {
       throw new TypeError("Cannot expand a disposed geometry.");
     return this.#indices === undefined
       ? this
-      : this.#copyDrawState(copyGeometryStreams(this, this.#indices));
+      : copyGeometryDrawState(this, copyGeometryStreams(this, this.#indices));
   }
 
   /**
@@ -1329,16 +1329,10 @@ export class BufferGeometry extends Geometry {
           "data (§83: disposed resource still in use).",
       );
     }
-    return this.#copyDrawState(
+    return copyGeometryDrawState(
+      this,
       copyGeometryStreams(this, undefined, this.#indices?.slice()),
     );
-  }
-
-  #copyDrawState(clone: BufferGeometry): BufferGeometry {
-    Object.assign(clone.drawRange, this.drawRange);
-    for (const g of this.groups)
-      clone.addGroup(g.start, g.count, g.materialIndex);
-    return clone;
   }
 
   /**
@@ -1439,4 +1433,15 @@ export function setGeometryInstanceCount(
       "Instance count must be a nonnegative integer or Infinity.",
     );
   geometry.drawRange.instanceCount = count;
+}
+
+/** Copies element ranges between geometries with identical draw order. */
+export function copyGeometryDrawState(
+  source: BufferGeometry,
+  result: BufferGeometry,
+): BufferGeometry {
+  Object.assign(result.drawRange, source.drawRange);
+  for (const group of source.groups)
+    result.addGroup(group.start, group.count, group.materialIndex);
+  return result;
 }
