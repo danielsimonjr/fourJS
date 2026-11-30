@@ -188,6 +188,11 @@ export {
   type PcdLoaderOptions,
 } from "./pcd.js";
 export {
+  createPdbLoader,
+  type PdbAsset,
+  type PdbLoaderOptions,
+} from "./pdb.js";
+export {
   createXyzLoader,
   type XyzAsset,
   type XyzLoaderOptions,
