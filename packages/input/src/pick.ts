@@ -116,6 +116,7 @@
 import type { StaticTriangleIndex } from "./static-triangle-index.js";
 import {
   triangleParameter,
+  validateTriangleDrawRange,
   type TrianglePickSurface,
   type TrianglePickPool,
   type TrianglePickSide,
@@ -515,13 +516,18 @@ function intersectTriangles(
   surface: TrianglePickSurface | undefined,
   side: TrianglePickSide,
 ): number {
-  const count =
-    (triangles.indices?.length ?? triangles.positions.length / 3) / 3;
+  const range = triangles.drawRange;
+  if (range) validateTriangleDrawRange(range);
+  const start = Math.max(0, range?.start ?? 0);
+  const end = Math.min(
+    triangles.indices?.length ?? triangles.positions.length / 3,
+    range ? range.start + range.count : Infinity,
+  );
   let best = Infinity;
-  for (let i = 0; i < count; i++) {
+  for (let corner = start; corner + 2 < end; corner += 3) {
     const t = triangleParameter(
       triangles,
-      i * 3,
+      corner,
       localOrigin,
       localDirection,
       surface,

@@ -5,6 +5,8 @@ export type TrianglePickSide = "front" | "back" | "double";
 
 /** Local-space indexed or consecutive triangle position triples for picking. */
 export interface PickableTriangles {
+  /** Visible interval in index entries or sequential vertices. Changes apply to subsequent picks. */
+  readonly drawRange?: Readonly<{ start: number; count: number }>;
   /**
    * Vertex positions, 3 floats per vertex, in the node's local space —
    * `BufferGeometry.positions`' layout, and usually that very array.
@@ -16,6 +18,19 @@ export interface PickableTriangles {
    * position triples are the triangles.
    */
   indices?: Uint16Array | Uint32Array;
+}
+
+/** Rejects fractional offsets before an element-based triangle traversal. */
+export function validateTriangleDrawRange(
+  range: NonNullable<PickableTriangles["drawRange"]>,
+): void {
+  if (
+    !Number.isSafeInteger(range.start) ||
+    !(Number.isSafeInteger(range.count) || range.count === Infinity)
+  )
+    throw new RangeError(
+      "Triangle draw ranges require integral offsets and counts.",
+    );
 }
 
 /** Source triangle ordinal, vertex indices and barycentric weights of a geometry hit. */
