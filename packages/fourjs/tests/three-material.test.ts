@@ -503,6 +503,6 @@ it("imports smooth and faceted Three normal materials with independent opacity",
     smooth.dispose();
   }
   expect(() =>
-    parseThreeMaterial({ type: "MeshNormalMaterial", bumpMap: "unsupported" }),
-  ).toThrow(/normal material/);
+    parseThreeMaterial({ type: "MeshNormalMaterial", bumpMap: "unresolved" }),
+  ).toThrow(/Unresolved/);
 });

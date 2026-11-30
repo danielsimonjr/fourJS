@@ -32,17 +32,71 @@ window.normalMaterialProbe = async (gpu) => {
       0, 0.8, 0.6, 0.8, 0, 0.6, 0, 0, 1, 0.6, 0, 0.8,
     ]),
     indices = new Uint16Array([0, 1, 2, 1, 3, 2]),
-    uv = new Float32Array(8);
-  const g = new BufferGeometry({ positions, normals, indices, uvs: uv });
+    uv = new Float32Array(8),
+    uv1 = Float32Array.of(0, 0, 1, 0, 0, 1, 1, 1);
+  const g = new BufferGeometry({
+    positions,
+    normals,
+    indices,
+    uvs: uv,
+    uvs1: uv1,
+  });
   const rg = new T.BufferGeometry()
     .setAttribute("position", new T.BufferAttribute(positions, 3))
     .setAttribute("normal", new T.BufferAttribute(normals, 3))
     .setAttribute("uv", new T.BufferAttribute(uv, 2))
+    .setAttribute("uv1", new T.BufferAttribute(uv1, 2))
     .setIndex(new T.BufferAttribute(indices, 1));
+  const tangentNormals = Float32Array.of(0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1);
+  const tangents = Float32Array.of(
+    0,
+    1,
+    0,
+    -1,
+    0,
+    1,
+    0,
+    -1,
+    0,
+    1,
+    0,
+    -1,
+    0,
+    1,
+    0,
+    -1,
+  );
+  const authored = new BufferGeometry({
+    positions,
+    indices,
+    normals: tangentNormals,
+    tangents,
+    uvs1: uv1,
+  });
+  const refAuthored = rg
+    .clone()
+    .setAttribute("normal", new T.BufferAttribute(tangentNormals, 3))
+    .setAttribute("tangent", new T.BufferAttribute(tangents, 4));
   const bytes = Uint8Array.of(140, 0, 0, 255),
     tex = new Texture({ width: 1, height: 1, data: bytes }),
     rtex = new T.DataTexture(bytes, 1, 1);
   rtex.needsUpdate = true;
+  const mapBytes = new Uint8Array(16 * 16 * 4);
+  for (let y = 0; y < 16; y++)
+    for (let x = 0; x < 16; x++)
+      mapBytes.set([48 + 9 * x, 56 + 8 * y, 232, 255], 4 * (16 * y + x));
+  const map = new Texture({
+      width: 16,
+      height: 16,
+      data: mapBytes,
+      filter: "linear",
+    }),
+    rmap = new T.DataTexture(mapBytes, 16, 16);
+  rmap.magFilter = rmap.minFilter = T.LinearFilter;
+  rmap.channel = 1;
+  rmap.rotation = 0.22;
+  rmap.offset.set(0.08, 0.03);
+  rmap.needsUpdate = true;
   const scene = new Scene(),
     rs = new T.Scene(),
     rows = [];
@@ -54,10 +108,36 @@ window.normalMaterialProbe = async (gpu) => {
       "mirror",
       "displacement",
       "transparent",
+      "tangent",
+      "object",
+      "bump",
+      "flat-bump",
+      "both",
+      "authored",
+      "back-bump",
+      "back-normal",
     ]) {
       const rm = new T.MeshNormalMaterial({
-        flatShading: variant === "flat",
-        side: T.DoubleSide,
+        flatShading: ["flat", "flat-bump"].includes(variant),
+        normalMap: [
+          "tangent",
+          "object",
+          "both",
+          "authored",
+          "back-normal",
+        ].includes(variant)
+          ? rmap
+          : null,
+        normalMapType:
+          variant === "object"
+            ? T.ObjectSpaceNormalMap
+            : T.TangentSpaceNormalMap,
+        normalScale: new T.Vector2(0.75, -0.9),
+        bumpMap: ["bump", "flat-bump", "both", "back-bump"].includes(variant)
+          ? rmap
+          : null,
+        bumpScale: 4,
+        side: variant.startsWith("back-") ? T.BackSide : T.DoubleSide,
         opacity: 0.65,
         transparent: variant === "transparent",
         displacementMap: variant === "displacement" ? rtex : null,
@@ -65,13 +145,13 @@ window.normalMaterialProbe = async (gpu) => {
         displacementBias: 0.1,
       });
       const { material } = parseThreeMaterial(rm.toJSON(), {
-        resolveTexture: () => tex,
+        resolveTexture: (uuid) => (uuid === rmap.uuid ? map : tex),
       });
-      const mesh = new Mesh(g, material),
-        rmesh = new T.Mesh(rg, rm);
+      const mesh = new Mesh(variant === "authored" ? authored : g, material),
+        rmesh = new T.Mesh(variant === "authored" ? refAuthored : rg, rm);
       mesh.scale.set(variant === "mirror" ? -0.85 : 0.85, 1.1, 0.7);
       rmesh.scale.set(mesh.scale.x, mesh.scale.y, mesh.scale.z);
-      if (variant === "back") {
+      if (variant.startsWith("back")) {
         mesh.rotation.set(0, 1, 0, 0);
         rmesh.rotation.y = Math.PI;
       }
@@ -141,6 +221,10 @@ window.normalMaterialProbe = async (gpu) => {
     target.dispose();
     g.dispose();
     rg.dispose();
+    authored.dispose();
+    refAuthored.dispose();
+    rmap.dispose();
+    map.dispose();
     rtex.dispose();
     tex.dispose();
   }

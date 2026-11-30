@@ -35,3 +35,27 @@ it("selects normal streams and sidedness for smooth, faceted and displaced surfa
     expect(createNormalMaterial(options).graph.alphaDiscard).toBeUndefined();
   }
 });
+
+it("selects the normal or bump sampler, its UV channel, and live strength", () => {
+  const normalMap = {} as MaterialTexture,
+    bumpMap = {} as MaterialTexture;
+  const tangent = createNormalMaterial({
+    normalMap,
+    bumpMap,
+    normalScale: [-0.5, 0.8],
+    normalMapTransform: { texCoord: 1 },
+  });
+  expect(tangent.reflection.attributes).toContain("uv1");
+  expect(tangent.getTexture("normalMap")).toBe(normalMap);
+  expect(() => tangent.getTexture("bumpMap")).toThrow();
+  expect(tangent.getUniform("normalScale")[0]).toBe(-0.5);
+  const object = createNormalMaterial({ normalSpace: "object", normalMap });
+  expect(() => object.getUniform("normalScale")).toThrow();
+  const bump = createNormalMaterial({
+    bumpMap,
+    bumpMapTransform: { texCoord: 1 },
+    bumpScale: -2,
+  });
+  expect(bump.reflection.attributes).toContain("uv1");
+  expect(bump.getUniform("bumpScale")[0]).toBe(-2);
+});
