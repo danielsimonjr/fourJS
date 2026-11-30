@@ -166,3 +166,5 @@ export {
 } from "./buffer-audio.js";
 
 export { AudioBus, type AudioRouteNode } from "./audio-bus.js";
+
+export { createAudioBufferLoader } from "./audio-loader.js";

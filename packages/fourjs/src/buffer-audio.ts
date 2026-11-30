@@ -12,7 +12,7 @@ interface BufferVoice<B, D> {
   connect(destination: D): unknown;
   disconnect(): void;
   start(when?: number, offset?: number): void;
-  stop(): void;
+  stop(when?: number): void;
   addEventListener(type: "ended", listener: () => void): void;
   removeEventListener(type: "ended", listener: () => void): void;
 }
@@ -32,6 +32,7 @@ export class AudioBufferPlayer<B extends TimedBuffer, D> {
   private ended?: () => void;
   private offset = 0;
   private anchor = 0;
+  private stopAt = Infinity;
   private rate = 1;
   private cents = 0;
   private loop = false;
@@ -57,8 +58,10 @@ export class AudioBufferPlayer<B extends TimedBuffer, D> {
     const p =
       this.offset +
       (this.voice
-        ? Math.max(0, this.context.currentTime - this.anchor) *
-          this.effectiveRate
+        ? Math.max(
+            0,
+            Math.min(this.stopAt, this.context.currentTime) - this.anchor,
+          ) * this.effectiveRate
         : 0);
     return this.bufferPosition(p);
   }
@@ -117,12 +120,17 @@ export class AudioBufferPlayer<B extends TimedBuffer, D> {
     const p = this.position,
       active = this.playing;
     const delay = Math.max(0, this.anchor - this.context.currentTime);
+    const stopAt = this.stopAt;
     if (active) this.pause();
     this.loop = enabled;
     this.start = start;
     this.end = end;
     this.offset = p;
-    if (active) this.play(this.position, delay);
+    if (active) {
+      this.play(this.position, delay);
+      if (Number.isFinite(stopAt))
+        this.stop(Math.max(0, stopAt - this.context.currentTime));
+    }
   }
 
   /** Plays from the paused position or an explicit offset, after an optional delay in context seconds. Calls during playback leave the current voice running. */
@@ -166,8 +174,16 @@ export class AudioBufferPlayer<B extends TimedBuffer, D> {
     this.offset = this.position;
     this.release(true);
   }
-  /** Stops playback and returns the playhead to zero. */
-  stop(): void {
+  /** Stops now or after a delay in context seconds. A later call replaces the scheduled stop. */
+  stop(delay = 0): void {
+    if (!Number.isFinite(delay) || delay < 0)
+      throw new RangeError("Invalid audio stop delay.");
+    if (delay > 0 && this.voice) {
+      const when = this.context.currentTime + delay;
+      this.voice.stop(when);
+      this.stopAt = when;
+      return;
+    }
     this.release(true);
     this.offset = 0;
   }
@@ -175,6 +191,7 @@ export class AudioBufferPlayer<B extends TimedBuffer, D> {
     const voice = this.voice;
     if (!voice) return;
     this.voice = undefined;
+    this.stopAt = Infinity;
     voice.removeEventListener("ended", this.ended!);
     this.ended = undefined;
     if (stop) voice.stop();
