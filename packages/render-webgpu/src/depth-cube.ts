@@ -42,14 +42,19 @@ export class WebgpuDepthCube {
         GPU_TEXTURE_USAGE.TEXTURE_BINDING |
         GPU_TEXTURE_USAGE.COPY_SRC,
     });
-    this.view = this.texture.createView({ dimension: "cube" });
-    this.faces = Array.from({ length: 6 }, (_, baseArrayLayer) =>
-      this.texture.createView({
-        dimension: "2d",
-        baseArrayLayer,
-        arrayLayerCount: 1,
-      }),
-    );
+    try {
+      this.view = this.texture.createView({ dimension: "cube" });
+      this.faces = Array.from({ length: 6 }, (_, baseArrayLayer) =>
+        this.texture.createView({
+          dimension: "2d",
+          baseArrayLayer,
+          arrayLayerCount: 1,
+        }),
+      );
+    } catch (error) {
+      this.texture.destroy?.();
+      throw error;
+    }
     this.surface = new RenderTarget({
       width: size,
       height: size,

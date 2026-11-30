@@ -14,6 +14,17 @@ it("restores owned attachments after interrupted face rendering and releases the
   await withHostGpu(rec.gpu, () => renderer.initialize({ canvas: rec.canvas }));
   for (const size of [0, 1.5, Infinity, 1e9])
     expect(() => new WebgpuDepthCube(renderer, size)).toThrow(/size/);
+  const failedAllocation = {
+    createView: () => {
+      throw new Error("invalid layer");
+    },
+    destroy: vi.fn(),
+  };
+  vi.spyOn(renderer.nativeDevice!, "createTexture").mockReturnValueOnce(
+    failedAllocation,
+  );
+  expect(() => new WebgpuDepthCube(renderer, 4)).toThrow("invalid layer");
+  expect(failedAllocation.destroy).toHaveBeenCalledOnce();
   const cube = new WebgpuDepthCube(renderer, 4),
     cache = renderer[webgpuTargetResources]()[1]!;
   expect(() => cube.renderFace(-1, root, [])).toThrow(/face/);

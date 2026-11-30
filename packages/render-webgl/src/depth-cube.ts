@@ -123,7 +123,7 @@ export class WebglDepthCube {
     this.surface.dispose();
     if (
       cache &&
-      this.renderer[webglTargetResources]()[1] === cache &&
+      (this.renderer[webglTargetResources]()[1] === cache || cache.disposed) &&
       !this.renderer.contextLost
     ) {
       this.framebufferCache.dispose();

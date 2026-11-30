@@ -62,5 +62,13 @@ it("restores framebuffer bindings on failure and releases the six depth faces to
     rec.callsOf("deleteTexture").filter((c) => c.args[0] === cube.texture),
   ).toHaveLength(1);
   expect(() => cube.renderFace(2, root, [])).toThrow(/unavailable/);
+  const last = new WebglDepthCube(renderer, 2);
+  last.renderFace(0, root, []);
   renderer.dispose();
+  last.dispose();
+  expect(
+    rec
+      .callsOf("deleteTexture")
+      .filter((call) => call.args[0] === last.texture),
+  ).toHaveLength(1);
 });
