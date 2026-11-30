@@ -266,6 +266,8 @@ edges are unsupported. AMF names may combine escaped XML text and literal CDATA 
 
 `createTiffTextureLoader()` reads the first image of classic TIFF files. It supports tiled and stripped storage, separate planes, grayscale, RGB, palette and CMYK pixels, associated alpha, and 1–16-bit unsigned integer samples. Raw, PackBits, LZW and Deflate blocks are supported, including horizontal prediction and image orientation.
 
+For TIFF compression 7, pass a JPEG-to-RGBA8 decoder as `decodeJpeg`. The loader joins any shared JPEG tables and verifies the JPEG block dimensions before calling the decoder. Grayscale and YCbCr JPEG blocks are supported.
+
 ## DDS textures
 
 `createDdsTextureLoader({ face, level })` loads a selected surface as a native RGBA8 texture. It supports DXT1, DXT3, DXT5, 24-bit RGB/BGR and 32-bit RGBA/BGRA DDS files, including complete cubemaps. Face order is +X, −X, +Y, −Y, +Z, −Z. Both selectors default to zero. The loader checks the complete mip and face layout before decoding the selected surface.
