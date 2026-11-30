@@ -402,3 +402,5 @@ FBX `morphChannels` associates each mesh ID with its blend-shape channels. Each 
 FBX animation stacks expose the first connected layer's transform and blend-shape curves. Tracks retain their target object IDs, scalar values and independent axis times in seconds. Morph curve values use FBX percentages.
 
 FBX skins expose four normalized influences per original mesh control point and each joint’s authored TransformLink matrix. Native FBX instances expand influences at UV and material seams and use the live bone hierarchy to deform standard materials.
+
+Pass `{part: index}` to `createExrLoader` to select a zero-based scanline or tiled image from a multipart OpenEXR. The default is the first part. Channel-layer selection applies within that part.
