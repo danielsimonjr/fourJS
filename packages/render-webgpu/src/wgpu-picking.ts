@@ -1,3 +1,5 @@
+import { copyCameraProjection } from "@fourjs/render";
+import { forwardClipZ, cameraDepthShader } from "./camera-depth.js";
 import { depthCompareFor, materialDepthTest } from "./wgpu-pipeline-cache.js";
 /**
  * The WebGPU picking service (§71, §62; RFC 0005) — the id-buffer pass and
@@ -216,7 +218,7 @@ export const ID_SHADER_SOURCE = `struct IdUniforms {
 fn ${VERTEX_ENTRY_POINT}(@location(0) position : vec3<f32>) -> @builtin(position) vec4<f32> {
   let clip = id.viewProjection * id.model * vec4<f32>(position, 1.0);
   // WebGL clip depth [-w, w] onto WebGPU's [0, w]; see wgpu-unlit.ts.
-  return vec4<f32>(clip.x, clip.y, (clip.z + clip.w) * 0.5, clip.w);
+  return vec4<f32>(clip.x, clip.y, ${forwardClipZ}, clip.w);
 }
 
 @fragment
@@ -254,7 +256,7 @@ fn ${VERTEX_ENTRY_POINT}(
   center.y = center.y + corner.y * instanceSize;
   let clip = id.projection * center;
   // WebGL clip depth [-w, w] onto WebGPU's [0, w]; see wgpu-unlit.ts.
-  return vec4<f32>(clip.x, clip.y, (clip.z + clip.w) * 0.5, clip.w);
+  return vec4<f32>(clip.x, clip.y, ${forwardClipZ}, clip.w);
 }
 
 @fragment
@@ -300,7 +302,7 @@ fn ${VERTEX_ENTRY_POINT}(
 ) -> @builtin(position) vec4<f32> {
   let clip = id.viewProjection * id.model * (skinMatrix(joints, weights) * vec4<f32>(position, 1.0));
   // WebGL clip depth [-w, w] onto WebGPU's [0, w]; see wgpu-unlit.ts.
-  return vec4<f32>(clip.x, clip.y, (clip.z + clip.w) * 0.5, clip.w);
+  return vec4<f32>(clip.x, clip.y, ${forwardClipZ}, clip.w);
 }
 
 @fragment
@@ -352,13 +354,18 @@ type MeshIdPipeline = (
 function createMeshIdPipelines(
   device: GpuDevice,
   descriptor: GpuRenderPipelineDescriptor,
+  reversed = false,
 ): MeshIdPipeline {
   const triangles = device.createRenderPipeline(descriptor);
   const variants = new Map<string, GpuRenderPipeline | null>();
   return (topology, material) => {
-    const compare = depthCompareFor(materialDepthTest(material));
+    const compare = depthCompareFor(materialDepthTest(material), reversed);
     const write = material?.depthWrite !== false;
-    if (topology === "triangle-list" && compare === "less-equal" && write)
+    if (
+      topology === "triangle-list" &&
+      compare === descriptor.depthStencil?.depthCompare &&
+      write
+    )
       return triangles;
     const key = [topology, compare, write].join("|");
     const cached = variants.get(key);
@@ -643,12 +650,13 @@ export class WebgpuPickingService implements PickingService {
 
     const camera = view.camera;
     camera.updateViewMatrix();
-    passViewProjection
-      .copy(camera.projectionMatrix)
-      .multiply(camera.viewMatrix);
-    passProjection.copy(camera.projectionMatrix);
+    const range = host.reversedDepthBuffer
+      ? "reversed-zero-to-one"
+      : "negative-one-to-one";
+    copyCameraProjection(camera, passProjection, range);
+    passViewProjection.copy(passProjection).multiply(camera.viewMatrix);
     passView.copy(camera.viewMatrix);
-    passFrustum.setFromViewProjection(passViewProjection);
+    passFrustum.setFromViewProjection(passViewProjection, range);
     const viewItems = buildViewRenderList(items, view, passViewItems, {
       frustum: passFrustum,
     });
@@ -770,23 +778,30 @@ export class WebgpuPickingService implements PickingService {
           if (!variant) {
             const module = device.createShaderModule({
               label,
-              code: cutoutShaderSource(!!map, vertexColors),
+              code: cameraDepthShader(
+                cutoutShaderSource(!!map, vertexColors),
+                this.#host.reversedDepthBuffer,
+              ),
             });
-            variant = createMeshIdPipelines(device, {
-              ...descriptor,
-              label,
-              layout: mapLayout
-                ? device.createPipelineLayout({
-                    bindGroupLayouts: [compiled.layout, mapLayout],
-                  })
-                : descriptor.layout,
-              vertex: {
-                ...descriptor.vertex,
-                module,
-                buffers: cutoutVertexLayouts(!!map, vertexColors),
+            variant = createMeshIdPipelines(
+              device,
+              {
+                ...descriptor,
+                label,
+                layout: mapLayout
+                  ? device.createPipelineLayout({
+                      bindGroupLayouts: [compiled.layout, mapLayout],
+                    })
+                  : descriptor.layout,
+                vertex: {
+                  ...descriptor.vertex,
+                  module,
+                  buffers: cutoutVertexLayouts(!!map, vertexColors),
+                },
+                fragment: { ...descriptor.fragment, module },
               },
-              fragment: { ...descriptor.fragment, module },
-            });
+              this.#host.reversedDepthBuffer,
+            );
             this.#masked.set(label, variant);
           }
           family = variant;
@@ -1051,7 +1066,10 @@ export class WebgpuPickingService implements PickingService {
       });
       const module = device.createShaderModule({
         label: "fourJS:pick-id",
-        code: ID_SHADER_SOURCE,
+        code: cameraDepthShader(
+          ID_SHADER_SOURCE,
+          this.#host.reversedDepthBuffer,
+        ),
       });
       const descriptor: GpuRenderPipelineDescriptor = {
         label: "fourJS:pick-id",
@@ -1075,12 +1093,18 @@ export class WebgpuPickingService implements PickingService {
           topology: "triangle-list",
         },
         depthStencil: {
-          format: RENDER_TARGET_DEPTH_FORMAT,
+          format: this.#host.reversedDepthBuffer
+            ? "depth32float"
+            : RENDER_TARGET_DEPTH_FORMAT,
           depthWriteEnabled: true,
-          depthCompare: "less-equal",
+          depthCompare: depthCompareFor(true, this.#host.reversedDepthBuffer),
         },
       };
-      const pipeline = createMeshIdPipelines(device, descriptor);
+      const pipeline = createMeshIdPipelines(
+        device,
+        descriptor,
+        this.#host.reversedDepthBuffer,
+      );
       this.#meshDescriptor = descriptor;
       this.#bindGroupLayout = bindGroupLayout;
       this.#pipeline = pipeline;
@@ -1149,7 +1173,10 @@ export class WebgpuPickingService implements PickingService {
       });
       const module = device.createShaderModule({
         label: "fourJS:pick-particle-id",
-        code: PARTICLE_ID_SHADER_SOURCE,
+        code: cameraDepthShader(
+          PARTICLE_ID_SHADER_SOURCE,
+          this.#host.reversedDepthBuffer,
+        ),
       });
       const pipeline = device.createRenderPipeline({
         label: "fourJS:pick-particle-id",
@@ -1173,9 +1200,11 @@ export class WebgpuPickingService implements PickingService {
           topology: "triangle-list",
         },
         depthStencil: {
-          format: RENDER_TARGET_DEPTH_FORMAT,
+          format: this.#host.reversedDepthBuffer
+            ? "depth32float"
+            : RENDER_TARGET_DEPTH_FORMAT,
           depthWriteEnabled: true,
-          depthCompare: "less-equal",
+          depthCompare: depthCompareFor(true, this.#host.reversedDepthBuffer),
         },
       });
       this.#particleBindGroupLayout = bindGroupLayout;
@@ -1248,39 +1277,48 @@ export class WebgpuPickingService implements PickingService {
       });
       const module = device.createShaderModule({
         label: "fourJS:pick-skinned-id",
-        code: SKINNED_ID_SHADER_SOURCE,
+        code: cameraDepthShader(
+          SKINNED_ID_SHADER_SOURCE,
+          this.#host.reversedDepthBuffer,
+        ),
       });
-      const pipeline = createMeshIdPipelines(device, {
-        label: "fourJS:pick-skinned-id",
-        layout: pipelineLayout,
-        vertex: {
-          module,
-          entryPoint: VERTEX_ENTRY_POINT,
-          buffers: [
-            POSITION_BUFFER_LAYOUT,
-            SKINNED_ID_JOINTS_LAYOUT,
-            SKINNED_ID_WEIGHTS_LAYOUT,
-          ],
+      const pipeline = createMeshIdPipelines(
+        device,
+        {
+          label: "fourJS:pick-skinned-id",
+          layout: pipelineLayout,
+          vertex: {
+            module,
+            entryPoint: VERTEX_ENTRY_POINT,
+            buffers: [
+              POSITION_BUFFER_LAYOUT,
+              SKINNED_ID_JOINTS_LAYOUT,
+              SKINNED_ID_WEIGHTS_LAYOUT,
+            ],
+          },
+          fragment: {
+            module,
+            entryPoint: FRAGMENT_ENTRY_POINT,
+            targets: [
+              {
+                format: RENDER_TARGET_COLOR_FORMAT,
+                writeMask: COLOR_WRITE_ALL,
+              },
+            ],
+          },
+          primitive: {
+            topology: "triangle-list",
+          },
+          depthStencil: {
+            format: this.#host.reversedDepthBuffer
+              ? "depth32float"
+              : RENDER_TARGET_DEPTH_FORMAT,
+            depthWriteEnabled: true,
+            depthCompare: depthCompareFor(true, this.#host.reversedDepthBuffer),
+          },
         },
-        fragment: {
-          module,
-          entryPoint: FRAGMENT_ENTRY_POINT,
-          targets: [
-            {
-              format: RENDER_TARGET_COLOR_FORMAT,
-              writeMask: COLOR_WRITE_ALL,
-            },
-          ],
-        },
-        primitive: {
-          topology: "triangle-list",
-        },
-        depthStencil: {
-          format: RENDER_TARGET_DEPTH_FORMAT,
-          depthWriteEnabled: true,
-          depthCompare: "less-equal",
-        },
-      });
+        this.#host.reversedDepthBuffer,
+      );
       this.#skinnedPaletteLayout = paletteLayout;
       this.#skinnedPipeline = pipeline;
       return { pipeline, layout: paletteLayout };
@@ -1435,7 +1473,7 @@ export class WebgpuPickingService implements PickingService {
         view: depthView,
         depthLoadOp: "clear",
         depthStoreOp: "store",
-        depthClearValue: 1,
+        depthClearValue: this.#host.reversedDepthBuffer ? 0 : 1,
       },
     });
     const top = Math.max(0, record.height - (rect.y + rect.height));

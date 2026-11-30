@@ -17,12 +17,12 @@ import {
 import { WebgpuVisibilityPass, WebgpuMeshletDraw } from "fourJS";
 
 /** Compares the two-pass resolve with normal hardware interpolation, then shades the same winners by primitive ID. */
-export async function probeVisibilityMaterials() {
+export async function probeVisibilityMaterials(reversedDepthBuffer = false) {
   const canvas = document.createElement("canvas");
   canvas.width = 65;
   canvas.height = 49;
   const renderer = new WebgpuRenderer();
-  await renderer.initialize({ canvas });
+  await renderer.initialize({ canvas, reversedDepthBuffer });
   renderer.resize(65, 49);
   const target = new RenderTarget({ width: 65, height: 49 }),
     camera = new PerspectiveCamera({

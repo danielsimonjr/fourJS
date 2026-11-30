@@ -72,6 +72,8 @@ export type WgpuNodeItemMaterial = NodeRenderItem["material"];
  * capture these objects rather than re-reading them through accessors.
  */
 export interface WgpuNodePipelineHost {
+  /** Camera pass depth convention for this renderer. */
+  readonly reversedDepthBuffer?: boolean;
   /** The device every allocation and submission goes through. */
   readonly device: GpuDevice;
   /** The renderer's geometry cache — node draws share its uploads. */

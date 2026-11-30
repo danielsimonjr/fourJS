@@ -1,9 +1,9 @@
 import { Matrix4 } from "@fourjs/math";
 import type { RenderTarget } from "@fourjs/render";
 import type { WebgpuRenderer, WgpuComputeBuffer } from "@fourjs/render-webgpu";
-import type { Camera } from "@fourjs/scene";
+import { copyCameraProjection, type Camera } from "@fourjs/scene";
 
-const reduceShader = `
+const reduceShader = (reduce: "min" | "max") => `
 struct Level{source:u32,stride:u32,width:u32,height:u32,destination:u32};
 @group(0) @binding(0) var<storage,read_write> depth:array<f32>;
 @group(0) @binding(1) var<storage,read> p:Level;
@@ -13,7 +13,7 @@ struct Level{source:u32,stride:u32,width:u32,height:u32,destination:u32};
   let edge=vec2u(p.width,p.height)-1u;
   let a=id.xy*2u;let b=min(a+1u,edge);
   let rowA=p.source+a.y*p.stride;let rowB=p.source+b.y*p.stride;
-  depth[p.destination+id.y*size.x+id.x]=max(max(depth[rowA+a.x],depth[rowA+b.x]),max(depth[rowB+a.x],depth[rowB+b.x]));
+  depth[p.destination+id.y*size.x+id.x]=${reduce}(${reduce}(depth[rowA+a.x],depth[rowA+b.x]),${reduce}(depth[rowB+a.x],depth[rowB+b.x]));
 }`;
 
 /** GPU maximum-depth hierarchy for a full-target opaque occluder prepass. One instance owns one target size. */
@@ -71,7 +71,7 @@ export class WebgpuDepthPyramid {
     for (const p of this.#levels) {
       renderer.writeComputeBuffer(this.#parameters, p);
       renderer.compute({
-        shader: reduceShader,
+        shader: reduceShader(renderer.reversedDepthBuffer ? "min" : "max"),
         workgroups: [Math.ceil(p[2] / 16), Math.ceil(p[3] / 16), 1],
         bindings: [
           this.storage,
@@ -79,12 +79,14 @@ export class WebgpuDepthPyramid {
         ],
       });
     }
-    camera.updateProjectionMatrix("negative-one-to-one");
     camera.updateViewMatrix();
-    this.#captureView.multiplyMatrices(
-      camera.projectionMatrix,
-      camera.viewMatrix,
-    );
+    copyCameraProjection(
+      camera,
+      this.#captureView,
+      this.renderer.reversedDepthBuffer
+        ? "reversed-zero-to-one"
+        : "negative-one-to-one",
+    ).multiply(camera.viewMatrix);
     this.#version = target.version;
   }
   /** True while the captured depth and the draw's projection/world-to-view matrix still agree. */
@@ -95,12 +97,14 @@ export class WebgpuDepthPyramid {
       this.target.version !== this.#version
     )
       return false;
-    camera.updateProjectionMatrix("negative-one-to-one");
     camera.updateViewMatrix();
-    this.#currentView.multiplyMatrices(
-      camera.projectionMatrix,
-      camera.viewMatrix,
-    );
+    copyCameraProjection(
+      camera,
+      this.#currentView,
+      this.renderer.reversedDepthBuffer
+        ? "reversed-zero-to-one"
+        : "negative-one-to-one",
+    ).multiply(camera.viewMatrix);
     return this.#currentView.elements.every(
       (v, i) => v === this.#captureView.elements[i],
     );

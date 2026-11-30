@@ -27,6 +27,10 @@
  * 57.42 kB. Integrating material depth functions at 661ea485 measures
  * 59.42/67.96/19.90/57.55 kB, requiring one additional 0.1 kB on first 3D.
  *
+ * Combined reversed WebGL/WebGPU depth, scene overrides and main 3c5b3576
+ * measure 68,601 B for UI. Sharing renderer options trimmed 30 B from the
+ * initial combined build. A 68,610 B ceiling covers the measured example.
+ *
  * Measure after `bun run examples:build` with `bun run size`. The numbers
  * below are the CI measurement from `cursor/browser-gate-after-76-8caa`
  * (run 34068239028) after #76 — that PR never reached the size step.
