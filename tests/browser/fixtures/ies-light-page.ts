@@ -46,7 +46,10 @@ export async function probeIesLight(backend: "webgl" | "webgpu") {
   );
   const target = new RenderTarget({ width: 33, height: 33 });
   const geom = planeGeometry({ width: 4, height: 4 });
-  const diffuse = new LitMaterial({ color: [1, 1, 1, 1] }),
+  const diffuse = new LitMaterial({
+      shadowSide: "double",
+      color: [1, 1, 1, 1],
+    }),
     physical = new StandardMaterial({ baseColor: [1, 1, 1, 1], roughness: 1 });
   const receiver = new Mesh(geom, diffuse),
     standard = new Mesh(geom, physical);

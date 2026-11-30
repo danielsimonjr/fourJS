@@ -32,6 +32,7 @@ export {
 } from "./capsule-triangle.js";
 export { Capsule } from "./capsule.js";
 export { Line3 } from "./line3.js";
+export { writeNormalMatrixOrIdentity } from "./normal-matrix.js";
 export { Matrix3 } from "./matrix3.js";
 export { Plane } from "./plane.js";
 export { Triangle } from "./triangle.js";

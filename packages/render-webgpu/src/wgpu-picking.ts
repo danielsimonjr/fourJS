@@ -1,4 +1,4 @@
-import { materialFace } from "@fourjs/render";
+import { isViewMirrored, materialFace } from "@fourjs/render";
 import { wgpuPrimitive } from "./wgpu-material-face.js";
 import { copyCameraProjection } from "@fourjs/render";
 import { forwardClipZ, cameraDepthShader } from "./camera-depth.js";
@@ -664,6 +664,7 @@ export class WebgpuPickingService implements PickingService {
     copyCameraProjection(camera, passProjection, range);
     passViewProjection.copy(passProjection).multiply(camera.viewMatrix);
     passView.copy(camera.viewMatrix);
+    const viewMirrored = isViewMirrored(passProjection, passView);
     passFrustum.setFromViewProjection(passViewProjection, range);
     const viewItems = buildViewRenderList(items, view, passViewItems, {
       frustum: passFrustum,
@@ -752,7 +753,7 @@ export class WebgpuPickingService implements PickingService {
           geometry.topology,
           item.material,
           geometry.topology === "triangle-list"
-            ? materialFace(item.material, item.worldMatrix)
+            ? materialFace(item.material, item.worldMatrix, false, viewMirrored)
             : 0,
         );
         if (pipeline === null) continue;
@@ -830,7 +831,7 @@ export class WebgpuPickingService implements PickingService {
         geometry.topology,
         item.material,
         geometry.topology === "triangle-list"
-          ? materialFace(item.material, item.worldMatrix)
+          ? materialFace(item.material, item.worldMatrix, false, viewMirrored)
           : 0,
       );
       if (pipeline === null) continue;

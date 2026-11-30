@@ -52,7 +52,11 @@ import { varianceReceiver } from "./gl-variance-registry.js";
 import { glProbeGrid } from "./gl-probe-grid-registry.js";
 import { glIesShader } from "./gl-ies-shader.js";
 import { FourError, type Disposable } from "@fourjs/core";
-import { Matrix3, type Matrix4, type Vector3 } from "@fourjs/math";
+import {
+  writeNormalMatrixOrIdentity,
+  type Matrix4,
+  type Vector3,
+} from "@fourjs/math";
 import { MAX_LIGHT_SLOTS, type SceneLights } from "@fourjs/render";
 
 import {
@@ -236,6 +240,8 @@ export interface WebglContext {
 
   // --- Textures (`gl-texture.ts`) ---
 
+  /** Changes a pixel transfer parameter such as row alignment. */
+  pixelStorei?(parameter: number, value: number): void;
   createTexture(): GlTexture | null;
   bindTexture(target: number, texture: GlTexture | null): void;
   /**
@@ -1649,6 +1655,7 @@ ${SHADOW_GLSL}
 void main() {
   float len = length(vNormal);
   vec3 n = len > 0.0 ? vNormal / len : vec3(0.0);
+  if (!gl_FrontFacing) n = -n;
   float diffuse = len > 0.0
     ? max(dot(n, -lightDirection), 0.0)
     : 0.0;
@@ -1707,25 +1714,13 @@ export const matrixScratch = new Float32Array(16);
  */
 const matrix3Scratch = new Float32Array(9);
 
-/**
- * Reused {@link Matrix3} for {@link uploadNormalMatrix}. Constructed once;
- * `setNormalFromMatrix4` mutates in place and allocates nothing (plan D7).
- */
-const normalMatrixScratch = new Matrix3();
-
-/**
- * Derives `transpose(inverse(upper 3×3))` of `model` and uploads it as a
- * column-major `mat3`. Seeds the scratch to identity first so a singular
- * model (invert no-op) cannot leak the previous draw's inverse-transpose.
- */
+/** Uploads the model's inverse-transpose, or identity for a singular transform. */
 export function uploadNormalMatrix(
   gl: WebglContext,
   location: GlUniformLocation,
   model: Matrix4,
 ): void {
-  normalMatrixScratch.identity();
-  normalMatrixScratch.setNormalFromMatrix4(model);
-  matrix3Scratch.set(normalMatrixScratch.elements);
+  writeNormalMatrixOrIdentity(model, matrix3Scratch);
   gl.uniformMatrix3fv(location, false, matrix3Scratch);
 }
 

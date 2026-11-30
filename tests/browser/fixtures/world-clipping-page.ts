@@ -55,7 +55,10 @@ export async function probeWorldClipping(
     clearColor: [0, 0, 0, 1] as [number, number, number, number],
   };
   const geometry = planeGeometry({ width: 2, height: 2 });
-  const frontMaterial = new UnlitMaterial({ color: [1, 0, 0, 1] }),
+  const frontMaterial = new UnlitMaterial({
+      shadowSide: "double",
+      color: [1, 0, 0, 1],
+    }),
     backMaterial = new UnlitMaterial({ color: [0, 0, 1, 1] });
   const front = new Mesh(geometry, frontMaterial),
     back = new Mesh(geometry, backMaterial);

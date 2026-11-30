@@ -1,3 +1,4 @@
+import { isViewMirrored, materialFace } from "@fourjs/render";
 import {
   targetColorAttachment,
   targetPipeline,
@@ -112,7 +113,12 @@ import { wgpuIes, wgpuProbeGrid } from "./wgpu-ies-registry.js";
 import { webgpuTargetResources } from "./target-resources.js";
 import { webgpuVisibilityTarget } from "./visibility-target.js";
 import { DEV, EventEmitter, FourError, devWarnOnce } from "@fourjs/core";
-import { Frustum, Matrix3, Matrix4, type Rectangle2 } from "@fourjs/math";
+import {
+  Frustum,
+  writeNormalMatrixOrIdentity,
+  Matrix4,
+  type Rectangle2,
+} from "@fourjs/math";
 import {
   COLOR_GRADE_DEFAULTS,
   RenderTarget,
@@ -361,15 +367,6 @@ const DEPTH_FORMAT = "depth24plus";
  * frame that names it, no option required.
  */
 const DEPTH_STENCIL_FORMAT = "depth24plus-stencil8";
-
-/**
- * Scratch for the per-draw `normalMatrix` pack in {@link WebgpuRenderer}.
- * Constructed once; `setNormalFromMatrix4` mutates in place and allocates
- * nothing (plan D7). Seeded to identity before each use so a singular model
- * (invert no-op) cannot leak the previous draw's inverse-transpose — the
- * math helper's documented policy, not a second one.
- */
-const normalMatrixScratch = new Matrix3();
 
 /** The swap-chain format used when the host will not name a preferred one. */
 const FALLBACK_CANVAS_FORMAT = "bgra8unorm";
@@ -1791,6 +1788,7 @@ export class WebgpuRenderer implements Renderer {
       packViewFog(this.#fog, fog, this.#forwardProjection);
       camera.updateViewMatrix();
       this.#viewProjection.copy(this.#projection).multiply(camera.viewMatrix);
+      const viewMirrored = isViewMirrored(this.#projection, camera.viewMatrix);
       const viewEye = camera.transform.worldMatrix.elements;
 
       // §68 (WP-R1.5): this view's light block — the frame's lights plus the
@@ -1896,6 +1894,17 @@ export class WebgpuRenderer implements Renderer {
 
       for (let index = 0; index < viewItems.length; index += 1) {
         const item = viewItems[index];
+        this.#pipelineRequest.face =
+          item.kind === "particles" ||
+          item.kind === "sprite" ||
+          item.geometry.mode !== "triangles"
+            ? 0
+            : materialFace(
+                item.material,
+                item.worldMatrix,
+                false,
+                viewMirrored,
+              );
         if (itemScissorActive) {
           pass.setScissorRect(
             viewScissor.x,
@@ -2058,6 +2067,7 @@ export class WebgpuRenderer implements Renderer {
           const state = this.#nodeFrame;
           state.fog = this.#fog;
           state.viewProjection = this.#viewProjection;
+          state.viewMirrored = viewMirrored;
           state.renderTime = this.renderTime;
           state.colorFormat = this.#frameFormat;
           state.depthFormat = depthFormat;
@@ -2168,6 +2178,7 @@ export class WebgpuRenderer implements Renderer {
           // must not occlude, be occluded by, or be depth-rejected against
           // the content it masks.
           const pipeline = pipelines.acquire({
+            face: this.#pipelineRequest.face,
             kind: "unlit",
             vertexColors: false,
             map: false,
@@ -3787,6 +3798,7 @@ export class WebgpuRenderer implements Renderer {
   #acquireSkinnedShadowPipeline(
     programs: SkinnedPrograms,
     descriptor: {
+      face?: number;
       topology: "triangle-list" | "line-list" | "point-list";
       colorFormat: string;
       depthFormat: string;
@@ -3889,6 +3901,7 @@ export class WebgpuRenderer implements Renderer {
         : material.stencil
       : undefined;
     const descriptor: WgpuSkinnedDrawDescriptor = {
+      face: this.#pipelineRequest.face,
       paletteTexture: textured,
       vertexColors,
       map: useMap,
@@ -4551,6 +4564,7 @@ export class WebgpuRenderer implements Renderer {
     const mapGroup = batch.hasUvs ? mapBindGroup : null;
     const topology = geometryTopology(batch.mode);
     const pipeline = pipelines.acquire({
+      face: this.#pipelineRequest.face,
       kind: "batch",
       vertexColors: batch.hasColors,
       map: mapGroup !== null,
@@ -4948,6 +4962,10 @@ export class WebgpuRenderer implements Renderer {
           const skinnedPipeline = this.#acquireSkinnedShadowPipeline(
             skinnedPrograms,
             {
+              face:
+                geometry.topology === "triangle-list"
+                  ? materialFace(item.material, item.worldMatrix, true)
+                  : 0,
               topology: geometry.topology,
               colorFormat: RENDER_TARGET_COLOR_FORMAT,
               depthFormat,
@@ -5002,6 +5020,10 @@ export class WebgpuRenderer implements Renderer {
           }
         }
         const pipeline = pipelines.acquire({
+          face:
+            geometry.topology === "triangle-list"
+              ? materialFace(item.material, item.worldMatrix, true)
+              : 0,
           kind: "shadow",
           vertexColors,
           map: maskGroup !== null,
@@ -5222,20 +5244,10 @@ export class WebgpuRenderer implements Renderer {
     // Inverse-transpose of the model's upper 3×3, packed as a WGSL uniform
     // `mat3x3` (three columns padded to vec4). Identity when the mat4 upload
     // was identity (`model === null`) or when the upper 3×3 is singular.
-    normalMatrixScratch.identity();
-    if (model !== null) {
-      normalMatrixScratch.setNormalFromMatrix4(model);
-    }
-    const n = normalMatrixScratch.elements;
     const normalBase = base + DRAW_NORMAL_OFFSET / 4;
-    for (let column = 0; column < 3; column += 1) {
-      const dst = normalBase + column * 4;
-      const src = column * 3;
-      staging[dst] = n[src];
-      staging[dst + 1] = n[src + 1];
-      staging[dst + 2] = n[src + 2];
-      staging[dst + 3] = 0;
-    }
+    writeNormalMatrixOrIdentity(model, staging, normalBase, 4);
+    for (let column = 0; column < 3; column++)
+      staging[normalBase + column * 4 + 3] = 0;
   }
 
   /**
