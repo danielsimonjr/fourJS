@@ -29,3 +29,5 @@ The reference digest in the test comes from Three.js r187 `HDRLoader.setDataType
 ## VTK PolyData cube
 
 `vtk/cube_binary.vtp` is the unmodified binary-compressed example from Three.js r180. The VTKLoader examples were removed before r187. The reference digest in the test uses the r187 VTKLoader to read the file and covers all positions, triangulated indices and normals, serialized in little-endian order. [Source fixture](https://github.com/mrdoob/three.js/blob/r180/examples/models/vtk/cube_binary.vtp) · [Three.js license](https://github.com/mrdoob/three.js/blob/r180/LICENSE)
+
+`rhino/cached.3dm` is an original 3DM archive authored with OpenNURBS through rhino3dm 8.32.1. It contains a colored UV quad, a colored point cloud, a box Brep with one cached face, an extrusion with a cached render mesh, one point and one unsupported line.

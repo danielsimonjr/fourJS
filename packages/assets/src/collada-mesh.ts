@@ -405,6 +405,7 @@ function documentLoader<T>(
                   "scale",
                   "translate",
                   "lookat",
+                  "skew",
                   "v",
                   "bind_shape_matrix",
                   "skeleton",

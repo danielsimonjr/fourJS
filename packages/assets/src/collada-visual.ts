@@ -75,7 +75,7 @@ function identity() {
 }
 function normalized(x: number, y: number, z: number): number[] {
   const length = Math.hypot(x, y, z);
-  if (!length) reject("Degenerate COLLADA look-at axes.");
+  if (!length) reject("Degenerate COLLADA transform axis.");
   return [x / length, y / length, z / length];
 }
 function cross(a: number[], b: number[]) {
@@ -87,6 +87,19 @@ function cross(a: number[], b: number[]) {
 }
 function transform(kind: string, v: readonly number[]) {
   const m = identity();
+  if (kind === "skew") {
+    if (v.length !== 7) reject("Invalid COLLADA skew length.");
+    const direction = normalized(v[1], v[2], v[3]);
+    const displacement = normalized(v[4], v[5], v[6]);
+    const degrees = v[0] % 180;
+    if (Math.abs(degrees) === 90) reject("Undefined COLLADA skew angle.");
+    const slope = Math.tan((degrees * Math.PI) / 180);
+    // Displace a point along the second axis by its projection on the first.
+    for (let col = 0; col < 3; col++)
+      for (let row = 0; row < 3; row++)
+        m[col * 4 + row] += slope * direction[col] * displacement[row];
+    return m;
+  }
   if (kind === "lookat") {
     if (v.length !== 9) reject("Invalid COLLADA look-at length.");
     const back = normalized(v[0] - v[3], v[1] - v[4], v[2] - v[5]);
@@ -198,7 +211,9 @@ export function buildVisualScene(
     };
     for (const part of el.children) {
       if (
-        ["matrix", "translate", "scale", "rotate", "lookat"].includes(part.name)
+        ["matrix", "translate", "scale", "rotate", "lookat", "skew"].includes(
+          part.name,
+        )
       ) {
         const values = numbers(part, budget);
         node.transforms.push({ kind: part.name, sid: part.attrs.sid, values });
@@ -207,9 +222,7 @@ export function buildVisualScene(
           transform(part.name, values),
           () => reject("COLLADA transform overflow."),
         );
-      } else if (part.name === "skew")
-        reject("Unsupported COLLADA node transform.");
-      else if (part.name === "node") node.children.push(instantiate(part));
+      } else if (part.name === "node") node.children.push(instantiate(part));
       else if (part.name === "instance_node") {
         const target = definitions.get(local(part.attrs.url));
         if (!target) reject("Unknown COLLADA instance node.");
@@ -337,7 +350,11 @@ export function applyColladaTransformAnimation(
         for (const t of tracks) {
           if (t.sid !== op.sid) continue;
           let component: number | undefined;
-          if (t.member) component = ["X", "Y", "Z", "ANGLE"].indexOf(t.member);
+          if (t.member)
+            component =
+              op.kind === "skew" && t.member === "ANGLE"
+                ? 0
+                : ["X", "Y", "Z", "ANGLE"].indexOf(t.member);
           else if (t.row !== undefined) {
             const row = Number(t.row);
             if (t.column !== undefined) {
