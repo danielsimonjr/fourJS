@@ -74,6 +74,28 @@ it("retains immutable streams and pipelines, rebuilds changed geometry, handles 
   t.dispose();
   r.dispose();
 });
+it("reuses resolve shading while distinguishing biased primitive ID and depth rasterization", async () => {
+  const { gpu, r, t, p, c } = await setup();
+  const material = new UnlitMaterial();
+  const mesh = new Mesh(planeGeometry(), material);
+  const input = [{ source: mesh }];
+  p.render(t, c, input);
+  const count = gpu.countOf("device.createRenderPipeline");
+  material.polygonOffset = { factor: 1.5, units: 4 };
+  p.render(t, c, input);
+  expect(gpu.countOf("device.createRenderPipeline")).toBe(count + 1);
+  expect(
+    gpu.callsOf("device.createRenderPipeline").at(-1)?.args[0],
+  ).toMatchObject({ depthStencil: { depthBias: 4, depthBiasSlopeScale: 1.5 } });
+  material.polygonOffset = undefined;
+  p.render(t, c, input);
+  expect(gpu.countOf("device.createRenderPipeline")).toBe(count + 1);
+  p.dispose();
+  t.dispose();
+  mesh.geometry.dispose();
+  material.dispose();
+  r.dispose();
+});
 it("selects meshlet commands, falls through missing attributes and handles hidden nodes, material maps and lights", async () => {
   const { gpu, r, t, p, c } = await setup(),
     g = new BufferGeometry({

@@ -58,6 +58,7 @@ export interface WgpuPipelineRequest {
   readonly map: boolean;
   readonly blend: WgpuPipelineDescriptor["blend"];
   readonly depthTest: WgpuPipelineDescriptor["depthTest"];
+  readonly polygonOffset?: WgpuPipelineDescriptor["polygonOffset"];
   readonly depthWrite: boolean;
   readonly colorWrite: boolean;
   readonly topology: WgpuPipelineDescriptor["topology"];
@@ -106,6 +107,7 @@ export class WgpuPipelineMemo {
   #map = false;
   #blend: WgpuPipelineDescriptor["blend"] = "none";
   #depthTest: WgpuPipelineDescriptor["depthTest"] = false;
+  #polygonOffset: WgpuPipelineDescriptor["polygonOffset"];
   #depthWrite = false;
   #colorWrite = false;
   #topology: WgpuPipelineDescriptor["topology"] = "triangle-list";
@@ -178,6 +180,7 @@ export class WgpuPipelineMemo {
       this.#map === request.map &&
       this.#blend === request.blend &&
       this.#depthTest === request.depthTest &&
+      this.#polygonOffset === request.polygonOffset &&
       this.#depthWrite === request.depthWrite &&
       this.#colorWrite === request.colorWrite &&
       this.#topology === request.topology &&
@@ -222,6 +225,7 @@ export class WgpuPipelineMemo {
       map: request.map,
       blend: request.blend,
       depthTest: request.depthTest,
+      polygonOffset: request.polygonOffset,
       depthWrite: request.depthWrite,
       colorWrite: request.colorWrite,
       topology: request.topology,
@@ -259,6 +263,7 @@ export class WgpuPipelineMemo {
     this.#map = request.map;
     this.#blend = request.blend;
     this.#depthTest = request.depthTest;
+    this.#polygonOffset = request.polygonOffset;
     this.#depthWrite = request.depthWrite;
     this.#colorWrite = request.colorWrite;
     this.#topology = request.topology;
@@ -305,6 +310,7 @@ export interface MutableWgpuPipelineRequest {
   map: boolean;
   blend: WgpuPipelineDescriptor["blend"];
   depthTest: WgpuPipelineDescriptor["depthTest"];
+  polygonOffset?: WgpuPipelineDescriptor["polygonOffset"];
   depthWrite: boolean;
   colorWrite: boolean;
   topology: WgpuPipelineDescriptor["topology"];

@@ -19,6 +19,7 @@ import {
 import {
   LIGHT_UNIFORM_STRIDE_FLOATS,
   depthCompareFor,
+  depthBiasFor,
   writeLightUniforms,
   LIGHT_UNIFORM_WGSL,
   HEMISPHERE_IRRADIANCE_WGSL,
@@ -208,6 +209,7 @@ export class WebgpuVisibilityPass {
     shade = flat,
     maps = 0,
     depthCompare = "less-equal",
+    bias?: ReturnType<typeof depthBiasFor>,
   ): GpuRenderPipeline {
     const { device, attachment } = ctx,
       id = phase === "id",
@@ -215,6 +217,8 @@ export class WebgpuVisibilityPass {
     const key = JSON.stringify([
       phase,
       depthCompare,
+      bias?.depthBias ?? 0,
+      bias?.depthBiasSlopeScale ?? 0,
       id ? attachment.depthFormat : format,
       mapped,
       maps,
@@ -243,6 +247,7 @@ export class WebgpuVisibilityPass {
           ? {
               depthStencil: {
                 format: attachment.depthFormat!,
+                ...bias,
                 depthWriteEnabled: true,
                 depthCompare,
               },
@@ -525,6 +530,7 @@ export class WebgpuVisibilityPass {
           flat,
           0,
           depthCompareFor(m.depthFunc, reversed),
+          depthBiasFor(m.polygonOffset, reversed),
         ),
         count: g.drawCount,
         map,

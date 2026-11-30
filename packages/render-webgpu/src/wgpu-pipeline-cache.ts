@@ -1,3 +1,5 @@
+import type { PolygonOffset } from "@fourjs/materials";
+import { biasKey, biasState } from "./wgpu-depth-bias.js";
 import { cameraDepthShader } from "./camera-depth.js";
 import { withSceneFog } from "./wgpu-fog.js";
 /**
@@ -300,6 +302,7 @@ export interface WgpuPipelineDescriptor {
   /** §57's `depthTest` — `"always"` when off, `"less"` when on (GL's default). */
   readonly depthTest: WgpuDepthTest;
   /** §57's `depthWrite`. */
+  readonly polygonOffset?: PolygonOffset;
   readonly depthWrite: boolean;
   /** §57's `colorWrite`, all four channels together as §57 declares it. */
   readonly colorWrite: boolean;
@@ -457,6 +460,7 @@ export function pipelineKey(descriptor: WgpuPipelineDescriptor): string {
     descriptor.colorFormat,
     descriptor.depthFormat ?? "-",
   ].join("|");
+  key += biasKey(descriptor.polygonOffset);
   const stencil = descriptor.stencil ?? null;
   if (stencil !== null) {
     key +=
@@ -1273,6 +1277,7 @@ export class WgpuPipelineCache {
         : {
             depthStencil: {
               format: descriptor.depthFormat,
+              ...biasState(descriptor.polygonOffset, this.reversedDepth),
               depthWriteEnabled: descriptor.depthWrite,
               // §57's `depthTest: false` is "draw regardless of what is in
               // front", which is `"always"` — not a missing depth state: the

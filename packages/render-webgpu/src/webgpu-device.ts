@@ -321,6 +321,8 @@ export interface GpuRenderPipelineDescriptor {
   /** Depth-stencil state, absent for a pass with no depth attachment. */
   readonly depthStencil?: {
     readonly format: string;
+    readonly depthBias?: number;
+    readonly depthBiasSlopeScale?: number;
     readonly depthWriteEnabled: boolean;
     readonly depthCompare: string;
     /**

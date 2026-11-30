@@ -1,3 +1,4 @@
+import { biasKey, biasState, polygonBias } from "./wgpu-depth-bias.js";
 import { copyCameraProjection } from "@fourjs/render";
 import { forwardClipZ, cameraDepthShader } from "./camera-depth.js";
 import { depthCompareFor, materialDepthTest } from "./wgpu-pipeline-cache.js";
@@ -361,13 +362,19 @@ function createMeshIdPipelines(
   return (topology, material) => {
     const compare = depthCompareFor(materialDepthTest(material), reversed);
     const write = material?.depthWrite !== false;
+    const offset = polygonBias(
+      material?.polygonOffset,
+      topology,
+      descriptor.depthStencil!.format,
+    );
     if (
       topology === "triangle-list" &&
       compare === descriptor.depthStencil?.depthCompare &&
-      write
+      write &&
+      !offset
     )
       return triangles;
-    const key = [topology, compare, write].join("|");
+    const key = [topology, compare, write].join("|") + biasKey(offset);
     const cached = variants.get(key);
     if (cached !== undefined) return cached;
     try {
@@ -376,6 +383,7 @@ function createMeshIdPipelines(
         primitive: { ...descriptor.primitive, topology },
         depthStencil: {
           ...descriptor.depthStencil!,
+          ...biasState(offset, reversed),
           depthCompare: compare,
           depthWriteEnabled: write,
         },

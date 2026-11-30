@@ -1,3 +1,4 @@
+import { polygonBias } from "./wgpu-depth-bias.js";
 import { FOG_OFFSET, FOG_BINDING_BYTES } from "./wgpu-fog.js";
 /**
  * Draws fourJS scenes with WebGPU (§61, §62 backend 1).
@@ -2491,6 +2492,11 @@ export class WebgpuRenderer implements Renderer {
           // descriptor, the key string and the map lookup.
           const request = this.#pipelineRequest;
           request.kind = item.kind;
+          request.polygonOffset = polygonBias(
+            material.polygonOffset,
+            record.topology,
+            depthFormat,
+          );
           const vertexColors =
             item.kind === "standard" &&
             item.material.vertexColors &&
@@ -2832,6 +2838,11 @@ export class WebgpuRenderer implements Renderer {
         // §57's state as data, through the A3 memo (the shaded arm's note).
         const request = this.#pipelineRequest;
         request.kind = "unlit";
+        request.polygonOffset = polygonBias(
+          material.polygonOffset,
+          record.topology,
+          depthFormat,
+        );
         request.vertexColors = vertexColors;
         request.map = useMap;
         request.blend =
@@ -3889,6 +3900,11 @@ export class WebgpuRenderer implements Renderer {
           ? (material.blendMode ?? "normal")
           : "none",
       depthTest: depthFormat !== null && materialDepthTest(material),
+      polygonOffset: polygonBias(
+        material.polygonOffset,
+        record.topology,
+        depthFormat,
+      ),
       depthWrite: depthFormat !== null && material.depthWrite !== false,
       colorWrite: material.colorWrite !== false,
       topology: record.topology,
@@ -4246,6 +4262,11 @@ export class WebgpuRenderer implements Renderer {
     // Through the A3 memo (the shaded arm's note).
     const request = this.#pipelineRequest;
     request.kind = "sprite";
+    request.polygonOffset = polygonBias(
+      material.polygonOffset,
+      record.topology,
+      depthFormat,
+    );
     request.vertexColors = false;
     // Not a variant: a sprite always samples (§55), so the flag is fixed
     // and the family has exactly one WGSL module.
@@ -4372,6 +4393,7 @@ export class WebgpuRenderer implements Renderer {
     // Through the A3 memo (the shaded arm's note).
     const request = this.#pipelineRequest;
     request.kind = "particles";
+    request.polygonOffset = undefined;
     request.vertexColors = false;
     request.map = false;
     request.blend = "normal";
@@ -4560,6 +4582,7 @@ export class WebgpuRenderer implements Renderer {
           : "none",
       // Normalized off on a depthless pass (WP-R1.6) — the shaded arm's note.
       depthTest: depthFormat !== null && materialDepthTest(material),
+      polygonOffset: polygonBias(material.polygonOffset, topology, depthFormat),
       depthWrite: depthFormat !== null && material.depthWrite !== false,
       colorWrite: material.colorWrite !== false,
       topology,

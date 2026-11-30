@@ -94,6 +94,7 @@ export interface WgpuSkinnedDrawDescriptor {
   /** §57's blend mode, or `"none"` for an opaque draw. */
   readonly blend: WgpuPipelineDescriptor["blend"];
   readonly depthTest: WgpuDepthTest;
+  readonly polygonOffset?: WgpuPipelineDescriptor["polygonOffset"];
   readonly depthWrite: boolean;
   readonly colorWrite: boolean;
   readonly topology: "triangle-list" | "line-list" | "point-list";
