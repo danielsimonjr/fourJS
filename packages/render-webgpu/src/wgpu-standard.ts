@@ -595,7 +595,7 @@ ${surfaceBindingWgsl(surfaceGroup, surface, false)}`
         : ""
   }
 
-${shadedVertexStageWgsl(normals, map || metalRoughness || detail || surface.anisotropyFrame === "uv", morph, instanced, true, vertexColors, surface.secondaryUv, surface.anisotropyFrame === "tangent")}
+${shadedVertexStageWgsl(normals, map || metalRoughness || detail || surface.anisotropyFrame === "uv", morph, instanced, true, vertexColors, surface.secondaryUv, surface.anisotropyFrame === "tangent", true)}
 
 ${wgpuIes?.shader(PUNCTUAL_LIGHT_WGSL) ?? PUNCTUAL_LIGHT_WGSL}
 
@@ -655,6 +655,20 @@ fn transmissionRay(position:vec3<f32>,v:vec3<f32>,n:vec3<f32>,scaledThickness:ve
 `
     : ""
 }
+fn hash2D(p:vec2f)->f32{return fract(1e4*sin(17.0*p.x+0.1*p.y)*(0.1+abs(sin(13.0*p.y+p.x))));}
+fn hash3D(p:vec3f)->f32{return hash2D(vec2f(hash2D(p.xy),p.z));}
+fn hashThreshold(p:vec3f)->f32{
+  let footprint=max(length(dpdx(p)),length(dpdy(p)));
+  let level=log2(20.0/max(footprint,1e-20));
+  let t=fract(level); let a=min(t,1.0-t);
+  let x=mix(hash3D(floor(p*exp2(floor(level)))),hash3D(floor(p*exp2(ceil(level)))),t);
+  var threshold=x;
+  if(a>0.0){
+    let d=2.0*a*(1.0-a);
+    if(x<a){threshold=x*x/d;}else if(x<1.0-a){threshold=(x-0.5*a)/(1.0-a);}else{threshold=1.0-(1.0-x)*(1.0-x)/d;}
+  }
+  return clamp(threshold,1e-6,1.0);
+}
 @fragment
 fn ${FRAGMENT_ENTRY_POINT}(input : VertexOutput, @builtin(front_facing) front:bool) -> @location(0) vec4<f32> {
 ${
@@ -678,9 +692,11 @@ ${
       : ""
   }
   var result = base;
-  let mode = draw.normalColumn2.w;
+  let hashed=abs(draw.normalColumn2.w)>=32.0;
+  let mode = select(draw.normalColumn2.w,draw.normalColumn2.w-sign(draw.normalColumn2.w)*32.0,hashed);
   if (mode>=5.0) {
     let coverage=draw.baseColor.a${vertexColors ? " * input.color.a" : ""}${surface.specularMaps ? ` * textureSample(specularIntensityTexture,specularIntensitySampler,${uv(0)}).a` : ""};
+    if(hashed && coverage<hashThreshold(input.hashPosition)){discard;}
     if((u32(mode)%2u)==0u && coverage<draw.normalColumn1.w){discard;}
     if(mode>=13.0){
       let rgb=${surface.sheenMaps ? `textureSample(sheenColorTexture,sheenColorSampler,${lightUv}).rgb` : "vec3f(0)"};
@@ -692,6 +708,7 @@ ${
     if(mode>=7.0){ return ${surface.sheenMaps ? `vec4<f32>(textureSample(sheenColorTexture,sheenColorSampler,${uv(16)}).rgb,textureSample(sheenRoughnessTexture,sheenRoughnessSampler,${uv(12)}).a)` : "vec4<f32>(1.0)"}; }
     return vec4<f32>(${surface.transmissionMap ? `textureSample(transmissionTexture,transmissionSampler,${uv(10)}).r` : "1.0"}, ${map ? `textureSample(mapTexture,mapSampler,${uv(13)}).g` : "1.0"},${surface.sheenMaps ? `textureSample(sheenColorTexture,sheenColorSampler,${uv(14)}).r,textureSample(sheenRoughnessTexture,sheenRoughnessSampler,${uv(15)}).g` : "1.0,1.0"});
   }
+  if(hashed && base.a<hashThreshold(input.hashPosition)){discard;}
   if (mode < 2.0) {
   let albedo = base.rgb;${
     metalRoughness
@@ -951,6 +968,7 @@ var indirect = environmentLobe(n, v, diffuseColor*(1.0-0.157*max(max(sheen.r,she
   } else if (mode == 2.0) {
     result.a = 1.0;
   }
+  if(hashed){result.a=1.0;}
   return result;
 }
 `;

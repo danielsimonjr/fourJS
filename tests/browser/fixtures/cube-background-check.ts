@@ -37,6 +37,30 @@ export async function loadProbe(
 
 /** Checks the actual pixels produced by each GPU backend's cube-map pass. */
 export function registerCubeBackgroundTest(): void {
+  test("SMAA edges, search weights and neighborhood pixels match r187 on diagonal and intersecting edges", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "smaa-page.ts", "[data-smaa='ready']");
+    const stages = await page.evaluate(
+      (gpu) => window.smaaProbe(gpu ? "webgpu" : "webgl", 64, 32),
+      info.project.name === "webgpu",
+    );
+    expect(stages[0].nonzero).toBeGreaterThan(100);
+    expect(stages[1].nonzero).toBeGreaterThan(30);
+    for (const stage of stages)
+      expect(stage.maxError, JSON.stringify(stages)).toBeLessThanOrEqual(2);
+    expect(stages[2].smoothed).toBeGreaterThan(40);
+    const odd = await page.evaluate(
+      (gpu) => window.smaaProbe(gpu ? "webgpu" : "webgl", 40, 28),
+      info.project.name === "webgpu",
+    );
+    expect(odd[0].maxError).toBe(0);
+    // The reference branches on nonzero residues of bilinear filtering at empty edge centers.
+    // Native treats the binary edge center as a flag, eliminating those isolated ghost weights.
+    expect(odd[1].changed, JSON.stringify(odd)).toBeLessThanOrEqual(16);
+    expect(odd[2].changed, JSON.stringify(odd)).toBeLessThanOrEqual(16);
+    expect(odd[2].smoothed).toBeGreaterThan(40);
+  });
   test("GTAO horizon visibility and edge-aware denoise follow the r187 GPU reference", async ({
     page,
   }, info) => {
@@ -277,6 +301,27 @@ export function registerCubeBackgroundTest(): void {
     if (r.restored) expect(r.restored).toEqual([0x8006, 0x8006, 0, 0, 0, 0]);
   });
 
+  test("hashed transparency matches r187 layer populations and preserves repeatable depth coverage", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "alpha-hash-page.ts", "[data-alpha-hash='ready']");
+    const r = await page.evaluate(
+      (gpu) => window.alphaHashProbe(gpu ? "webgpu" : "webgl"),
+      info.project.name === "webgpu",
+    );
+    for (const [i, row] of r.evidence.entries()) {
+      const alpha = [0, 0.25, 0.5, 1][i];
+      expect(row.stable).toBe(true);
+      const expected = [alpha, (1 - alpha) * 0.5, (1 - alpha) * 0.5];
+      for (let ch = 0; ch < 3; ch++) {
+        expect(Math.abs(row.native[ch] - row.reference[ch])).toBeLessThan(0.04);
+        expect(Math.abs(row.native[ch] - expected[ch])).toBeLessThan(0.04);
+      }
+    }
+    expect(r.shaded).toEqual(r.evidence[1].native);
+    expect(r.anchored).toBe(true);
+    expect(r.disabled).toEqual([1, 0, 0]);
+  });
   test("multisample targets resolve four-sample triangle edges, effects and isolated mip layers", async ({
     page,
   }, info) => {
