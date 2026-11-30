@@ -688,3 +688,7 @@ export {
 } from "./copy-texture.js";
 
 export { assignClusteredLights } from "./clustered-lights.js";
+export {
+  ClusteredLambertMaterial,
+  type ClusteredLambertOptions,
+} from "./clustered-lambert.js";

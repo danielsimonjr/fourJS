@@ -337,6 +337,23 @@ export function registerCubeBackgroundTest(): void {
       expect(v.error, JSON.stringify(values)).toBeLessThanOrEqual(3);
     expect(values[0].centerColors[0]).not.toEqual(values[1].centerColors[0]);
   });
+  test("clustered lighting matches r187 across depth slices and moving local lights", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "clustered-lights-page.ts",
+      "[data-clustered='ready']",
+    );
+    const frames = await page.evaluate(
+      (gpu) => window.clusteredLightingProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    for (const frame of frames)
+      expect(frame.error, JSON.stringify(frame)).toBeLessThanOrEqual(2);
+    expect(frames[0].lateGreen).toBeGreaterThan(frames[1].lateGreen + 20);
+    expect(frames[2].lateBlue).toBeGreaterThan(frames[0].lateBlue + 20);
+  });
   test("subsurface thickness scattering matches the r187 shader for front and back lights", async ({
     page,
   }, info) => {
