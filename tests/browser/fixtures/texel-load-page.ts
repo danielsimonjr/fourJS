@@ -16,24 +16,45 @@ import {
   resolveWorldTransforms,
 } from "@fourjs/scene";
 import * as T from "three/webgpu";
-import { textureLoad, uniform, uv, ivec2, int } from "three/tsl";
+import {
+  textureLoad,
+  texture3DLoad,
+  uniform,
+  uv,
+  ivec2,
+  ivec3,
+  int,
+} from "three/tsl";
 
-async function probe(gpu: boolean) {
+async function probe(gpu: boolean, dimension: "2d" | "array" | "3d" = "2d") {
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
   const native = gpu ? new WebgpuRenderer() : new WebglRenderer();
   await native.initialize({ canvas: document.createElement("canvas") });
   const reference = new T.WebGPURenderer({
     canvas: document.createElement("canvas"),
-    forceWebGL: !gpu,
+    // r187 WebGPU generates no populated volume mip chain for Data3DTexture.
+    // Use its WebGL2 volume chain as the independent oracle for both native backends.
+    forceWebGL: !gpu || dimension === "3d",
   });
   await reference.init();
   const geometry = planeGeometry({ width: 2, height: 2 });
-  const data = Uint8Array.from({ length: 4 * 4 * 4 }, (_, i) => {
-    const pixel = Math.floor(i / 4);
-    return [pixel * 8, Math.floor(pixel / 4) * 64, 240 - pixel * 8, 255][i % 4];
-  });
+  const data = Uint8Array.from(
+    { length: 4 * 4 * 4 * (dimension === "2d" ? 1 : 4) },
+    (_, i) => {
+      const pixel = Math.floor(i / 4) % 16;
+      const slice = Math.floor(i / 64);
+      return [
+        pixel * 8,
+        Math.floor(pixel / 4) * 64,
+        dimension === "2d" ? 240 - pixel * 8 : slice * 64,
+        255,
+      ][i % 4];
+    },
+  );
   const map = new Texture({
+    dimension,
+    ...(dimension !== "2d" && { depth: 4 }),
     width: 4,
     height: 4,
     data,
@@ -48,10 +69,16 @@ async function probe(gpu: boolean) {
     .multiply(4)
     .floor()
     .divide(graph.constant(2).pow(level));
+  const xy = graph.vec2(x, level.compare("==", 0).choose(2, 0));
+  const slice =
+    dimension === "3d"
+      ? graph.constant(3).divide(graph.constant(2).pow(level))
+      : graph.constant(3);
   graph.output.color = graph.loadTexel(
     "map",
-    graph.vec2(x, level.compare("==", 0).choose(2, 0)),
+    dimension === "2d" ? xy : graph.vec3(xy, slice),
     level,
+    dimension,
   );
   const a = graph.build({ textures: { map } });
   const scene = new Scene();
@@ -71,19 +98,31 @@ async function probe(gpu: boolean) {
   const rg = new T.PlaneGeometry(2, 2),
     ra = new T.MeshBasicNodeMaterial();
   const mip = uniform(0);
-  const rm = new T.DataTexture(data, 4, 4);
+  const rm =
+    dimension === "3d"
+      ? new T.Data3DTexture(data, 4, 4, 4)
+      : dimension === "array"
+        ? new T.DataArrayTexture(data, 4, 4, 4)
+        : new T.DataTexture(data, 4, 4);
+  rm.format = T.RGBAFormat;
   rm.generateMipmaps = true;
   rm.magFilter = T.LinearFilter;
   rm.minFilter = T.LinearMipmapLinearFilter;
   rm.needsUpdate = true;
-  ra.fragmentNode = textureLoad(
-    rm,
-    ivec2(
-      int(uv().x.mul(4).floor().div(mip.exp2())),
-      int(mip.equal(0).select(2, 0)),
-    ),
-    int(mip),
+  const coord = ivec2(
+    int(uv().x.mul(4).floor().div(mip.exp2())),
+    int(mip.equal(0).select(2, 0)),
   );
+  ra.fragmentNode =
+    rm instanceof T.Data3DTexture
+      ? texture3DLoad(
+          rm,
+          ivec3(coord, int(mip.exp2().reciprocal().mul(3))),
+          int(mip),
+        )
+      : dimension === "array"
+        ? textureLoad(rm, coord, int(mip)).depth(int(3))
+        : textureLoad(rm, coord, int(mip));
   const rs = new T.Scene(),
     rc = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
   rc.position.z = 2;

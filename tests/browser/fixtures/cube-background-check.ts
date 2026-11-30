@@ -836,6 +836,22 @@ export function registerCubeBackgroundTest(): void {
       frames[0].actual.slice(12, 16),
     );
   });
+  test("array and volume texel loads address distinct layers and mip slices like r187", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "texel-load-page.ts", "[data-texel-load='ready']");
+    for (const dimension of ["array", "3d"] as const) {
+      const frames = await page.evaluate(
+        ({ gpu, dim }) => window.texelLoadProbe(gpu, dim),
+        { gpu: info.project.name === "webgpu", dim: dimension },
+      );
+      for (const { actual, expected } of frames)
+        expect(actual).toEqual(expected);
+      expect(frames.map((f) => f.actual[2])).toEqual(
+        dimension === "array" ? [192, 192, 192] : [192, 160, 96],
+      );
+    }
+  });
   test("integer texel coordinates fetch exact color mip levels like r187 textureLoad", async ({
     page,
   }, info) => {

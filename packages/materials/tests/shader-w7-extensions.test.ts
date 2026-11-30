@@ -466,10 +466,34 @@ it("keeps unfiltered color texel coordinates and mip level through function inli
   });
   const effect = new ShaderGraphBuilder("screen");
   expect(() => effect.typeOf(effect.loadTexel("source", [1, 2]))).toThrow(
-    /2D surface/,
+    /surface texture/,
   );
   expect(() => b.typeOf(b.loadTexel("albedo", 1))).toThrow(/uv must be vec2/);
   expect(() => c.typeOf(c.loadTexel("albedo", [0, 1]).bias(1))).toThrow(
     /explicit mip/,
   );
+});
+
+it("keeps layered texel dimensions through function calls and checks coordinate widths", () => {
+  for (const dimension of ["array", "3d"] as const) {
+    const b = new ShaderGraphBuilder("surface");
+    b.output.color = b.loadTexel("map", [1, 2, 3], 1, dimension);
+    const fn = new ShaderFunction({
+      name: "fetch",
+      graph: b.graph(),
+      parameters: [],
+    });
+    const c = new ShaderGraphBuilder("surface");
+    c.output.color = fn.call(c);
+    expect(analyzeShaderGraph(c.graph()).reflection.textures).toEqual([
+      { name: "map", dimension },
+    ]);
+    expect(() => c.typeOf(c.loadTexel("map", [0, 0], 0, dimension))).toThrow(
+      /vec3/,
+    );
+  }
+  const cube = new ShaderGraphBuilder("surface");
+  expect(() =>
+    cube.typeOf(cube.loadTexel("sky", [0, 0, 1], 0, "cube")),
+  ).toThrow(/surface texture/);
 });
