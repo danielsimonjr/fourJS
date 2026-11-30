@@ -357,3 +357,4 @@ export {
   type UltraHdrImage,
   type UltraHdrLoaderOptions,
 } from "./ultra-hdr.js";
+export { createKmzLoader, type KmzAsset } from "./kmz.js";
