@@ -232,3 +232,4 @@ export {
   type ThreeClipWriteOptions,
   type ThreeTrackRecord,
 } from "./three-clip-writer.js";
+export { createShakeClip, createPulsationClip } from "./procedural-clips.js";
