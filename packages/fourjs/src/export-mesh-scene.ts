@@ -31,6 +31,8 @@ import { materialTextureWriter } from "./glb-material-textures.js";
 export interface MeshSceneGlbOptions {
   /** Include optional extension objects from each node’s gltfExtensions metadata. */
   readonly includeCustomExtensions?: boolean;
+  /** Omit invisible nodes and their descendants. Explicit skin, animation and instance targets must be exported. */
+  readonly onlyVisible?: boolean;
   readonly materials?: boolean;
   /** Instance attribute streams for each source mesh, expressed in its local frame. */
   readonly instances?: ReadonlyMap<Node, NonNullable<GlbMeshNode["instances"]>>;
@@ -200,13 +202,15 @@ export function exportMeshSceneGlb(
     }
     return surface;
   }
-  const ordered: Node[] = [root];
-  const indices = new Map<Node, number>([[root, 0]]);
+  const ordered: Node[] = options.onlyVisible && !root.visible ? [] : [root];
+  const indices = new Map<Node, number>();
+  if (ordered.length) indices.set(root, 0);
   const skins = new Map<Skeleton, GlbSkin>();
   const nodes: GlbMeshNode[] = [];
   for (let i = 0; i < ordered.length; i++) {
     const node = ordered[i];
     for (const child of node.children) {
+      if (options.onlyVisible && !child.visible) continue;
       indices.set(child, ordered.length);
       ordered.push(child);
     }
@@ -227,7 +231,9 @@ export function exportMeshSceneGlb(
     animations.flatMap((clip) => clip.channels.map((channel) => channel.node)),
   );
   for (const node of ordered) {
-    const children = node.children.map((child) => indices.get(child)!);
+    const children = node.children
+      .filter((child) => indices.has(child))
+      .map((child) => indices.get(child)!);
     node.transform.updateLocalMatrix();
     let skin: GlbSkin | undefined;
     if (node instanceof Mesh && node.skeleton) {
@@ -307,7 +313,7 @@ export function exportMeshSceneGlb(
       children,
     });
   }
-  return exportMeshHierarchyGlb(nodes, [0], animations);
+  return exportMeshHierarchyGlb(nodes, nodes.length ? [0] : [], animations);
 }
 
 /** Writes a self-contained glTF 2.0 JSON file with binary data embedded in a base64 buffer URI. */
