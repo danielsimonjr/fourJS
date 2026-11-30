@@ -18,7 +18,7 @@ export function expandBoxByObject(
     if (!(node instanceof Renderable)) return;
     const geometry =
       node instanceof Mesh
-        ? node.updateCpuGeometry(undefined, node.material, true)
+        ? node.updateCpuGeometry(undefined, undefined, true)
         : node.geometry;
     const world = node.transform.worldMatrix;
     if (precise) {
