@@ -6,18 +6,30 @@ on:
   # Release calls this once per main push and for manual release verification.
   workflow_call:
     inputs:
-      check_release_tip:
-        description: Check whether the verified main push has been superseded.
+      release_verification:
+        description: Return verified job outputs and check whether a main push has been superseded.
         type: boolean
         default: false
     outputs:
+      verified:
+        description: All build, unit, and browser jobs passed.
+        value: >-
+          ${{ jobs.checks.outputs.verified == 'true' && jobs.unit.outputs.verified == 'true' &&
+          jobs.browser.outputs.verified_1 == 'true' && jobs.browser.outputs.verified_2 == 'true' &&
+          jobs.browser.outputs.verified_3 == 'true' }}
       superseded:
         description: True only when a successful lookup identifies a newer main tip.
-        value: ${{ jobs.ci.outputs.superseded }}
+        value: >-
+          ${{ jobs.checks.outputs.superseded == 'true' || jobs.unit.outputs.superseded == 'true' ||
+          jobs.browser.outputs.superseded_1 == 'true' || jobs.browser.outputs.superseded_2 == 'true' ||
+          jobs.browser.outputs.superseded_3 == 'true' }}
   # dependabot-bun-lock.yml dispatches this onto a regenerated lockfile commit.
   # A GITHUB_TOKEN push does not create a new pull_request run, so this is how
   # that SHA gets a CI check. The install step below stays --frozen-lockfile.
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
@@ -25,6 +37,9 @@ concurrency:
 
 jobs:
   checks:
+    outputs: &tip_outputs
+      verified: ${{ steps.tip.outputs.verified }}
+      superseded: ${{ steps.tip.outputs.superseded }}
     name: Build and static checks
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -108,7 +123,26 @@ jobs:
       - name: Audit dependencies (gate, critical)
         run: bun audit --audit-level=critical
 
+      - &release_verification
+        name: Record successful verification and check for a newer main push
+        id: tip
+        if: inputs.release_verification
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "verified${RELEASE_CHECK_SHARD:+_$RELEASE_CHECK_SHARD}=true" >> "$GITHUB_OUTPUT"
+          if [[ "$GITHUB_EVENT_NAME" != push || "$GITHUB_REF" != refs/heads/main ]]; then exit 0; fi
+          if tip=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha') && [[ $tip =~ ^[0-9a-f]{40}$ ]]; then
+            if [[ $tip != "$GITHUB_SHA" ]]; then
+              echo "Skipping release queue for superseded commit $GITHUB_SHA (main is $tip)"
+              echo "superseded${RELEASE_CHECK_SHARD:+_$RELEASE_CHECK_SHARD}=true" >> "$GITHUB_OUTPUT"
+            fi
+          else
+            echo "::warning::Could not determine the main tip; the release job will recheck before writing."
+          fi
+
   unit:
+    outputs: *tip_outputs
     name: Unit and integration tests
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -130,7 +164,19 @@ jobs:
       - name: Unit test coverage thresholds
         run: bun run coverage
 
+      - *release_verification
+
   browser:
+    env:
+      RELEASE_CHECK_SHARD: ${{ matrix.shard }}
+    # Matrix outputs have distinct keys so late shards cannot overwrite another shard's result.
+    outputs:
+      verified_1: ${{ steps.tip.outputs.verified_1 }}
+      verified_2: ${{ steps.tip.outputs.verified_2 }}
+      verified_3: ${{ steps.tip.outputs.verified_3 }}
+      superseded_1: ${{ steps.tip.outputs.superseded_1 }}
+      superseded_2: ${{ steps.tip.outputs.superseded_2 }}
+      superseded_3: ${{ steps.tip.outputs.superseded_3 }}
     name: Browser tests (${{ matrix.shard }}/3)
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -164,32 +210,19 @@ jobs:
         if: matrix.shard == 1
         run: bun run size
 
+      - *release_verification
+
   ci:
     name: Build, test, and checks
     needs: [checks, unit, browser]
-    if: always()
+    # Release consumes the three job results directly. PRs and standalone dispatches keep their required check.
+    if: always() && !inputs.release_verification
     runs-on: ubuntu-slim
     timeout-minutes: 5
     permissions:
       contents: read
-    outputs:
-      superseded: ${{ steps.tip.outputs.superseded }}
     steps:
       - name: Require every job to pass
         env:
           RESULTS: ${{ join(needs.*.result, ',') }}
         run: test "$RESULTS" = success,success,success
-      - name: Check whether the verified main push has been superseded
-        id: tip
-        if: inputs.check_release_tip && github.event_name == 'push' && github.ref == 'refs/heads/main'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          if tip=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha') && [[ $tip =~ ^[0-9a-f]{40}$ ]]; then
-            if [[ $tip != "$GITHUB_SHA" ]]; then
-              echo "Skipping release queue for superseded commit $GITHUB_SHA (main is $tip)"
-              echo "superseded=true" >> "$GITHUB_OUTPUT"
-            fi
-          else
-            echo "::warning::Could not determine the main tip; the release job will recheck before writing."
-          fi

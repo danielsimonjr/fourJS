@@ -936,6 +936,7 @@ class TestGeometry {
  */
 class TestMaterial {
   readonly side = "double" as const;
+  readonly forceSinglePass = true;
   readonly color: [number, number, number, number];
 
   transparent?: boolean;
@@ -985,6 +986,7 @@ class TestMaterial {
  */
 class TestLitMaterial {
   readonly side = "double" as const;
+  readonly forceSinglePass = true;
   readonly kind = "lit" as const;
 
   readonly color: [number, number, number, number];
@@ -1010,6 +1012,7 @@ class TestLitMaterial {
  */
 class TestStandardMaterial {
   readonly side = "double" as const;
+  readonly forceSinglePass = true;
   specularIntensity?: number;
   specularColor?: [number, number, number];
   specularIntensityMap?: ItemTexture | null;
@@ -12728,6 +12731,7 @@ let nextTestNodeMaterialId = 0;
  */
 class TestNodeMaterial {
   readonly side = "double" as const;
+  readonly forceSinglePass = true;
   readonly kind = "node" as const;
 
   readonly id: string;
