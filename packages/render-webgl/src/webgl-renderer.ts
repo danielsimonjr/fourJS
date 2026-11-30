@@ -37,7 +37,7 @@ import { setGlViewFog } from "./gl-program.js";
  */
 
 import { glIes, type GlIesAtlas } from "./gl-ies-registry.js";
-import { webglVisibilityTarget } from "./visibility-target.js";
+import { webglTargetResources } from "./target-resources.js";
 import { DEV, devWarnOnce, EventEmitter, FourError } from "@fourjs/core";
 import { Frustum, Matrix4, type Rectangle2 } from "@fourjs/math";
 import {
@@ -3842,15 +3842,12 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     return (await textures.acquireAsync(texture)) !== null;
   }
 
-  /** Acquires the depth attachment for hardware visibility tests.
-   * @internal
-   */
-  [webglVisibilityTarget](target: RenderTarget) {
+  /** Acquires native color resources for optional attachment passes. @internal */
+  [webglTargetResources]() {
     return {
       gl: this.#gl,
-      framebuffer: this.#contextLost
-        ? null
-        : this.#renderTargets?.acquire(target)?.framebuffer,
+      targets: this.#renderTargets,
+      textures: this.#textures,
     };
   }
 
