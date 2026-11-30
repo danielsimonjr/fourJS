@@ -81,6 +81,17 @@ export function createImageEdgeEffect(
   width: number,
   height: number,
 ): GraphEffect {
+  validateSourceSize(width, height);
+  if (filter !== "sobel" && filter !== "frei-chen")
+    throw new RangeError("Unknown image edge filter.");
+  return {
+    kind: "graph",
+    graph: (graphs[filter] ??= edgeGraph(filter)),
+    uniforms: { texel: [1 / width, 1 / height] },
+  };
+}
+
+function validateSourceSize(width: number, height: number): void {
   if (!(
     Number.isInteger(width) &&
     width > 0 &&
@@ -88,11 +99,50 @@ export function createImageEdgeEffect(
     height > 0
   ))
     throw new RangeError("Expected positive integer source dimensions.");
-  if (filter !== "sobel" && filter !== "frei-chen")
-    throw new RangeError("Unknown image edge filter.");
+}
+
+let heightNormals: ShaderGraph | undefined;
+
+/** Encodes forward differences of red-channel heights as opaque tangent-space RGB normals. */
+export function createHeightNormalEffect(
+  width: number,
+  height: number,
+  normalZ = 0.05,
+): GraphEffect {
+  validateSourceSize(width, height);
+  if (!Number.isFinite(normalZ))
+    throw new RangeError("Height normal Z must be finite.");
+  if (!heightNormals) {
+    const b = new ShaderGraphBuilder("screen"),
+      uv = b.uv(),
+      texel = b.uniform("texel", "vec2");
+    const center = b.sampler("source").swizzle("x");
+    const right = b
+      .sampler("source", uv.add(texel.multiply([1, 0])))
+      .swizzle("x");
+    const above = b
+      .sampler("source", uv.add(texel.multiply([0, 1])))
+      .swizzle("x");
+    const vector = b.vec3(
+      center.subtract(right),
+      center.subtract(above),
+      b.uniform("normalZ", "float"),
+    );
+    const rgb = vector
+      .divide(vector.length().max(1e-20))
+      .multiply(0.5)
+      .add(0.5);
+    b.output.color = b.vec4(
+      rgb.swizzle("x"),
+      rgb.swizzle("y"),
+      rgb.swizzle("z"),
+      1,
+    );
+    heightNormals = b.graph();
+  }
   return {
     kind: "graph",
-    graph: (graphs[filter] ??= edgeGraph(filter)),
-    uniforms: { texel: [1 / width, 1 / height] },
+    graph: heightNormals,
+    uniforms: { texel: [1 / width, 1 / height], normalZ },
   };
 }

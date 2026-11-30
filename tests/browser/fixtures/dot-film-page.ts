@@ -7,6 +7,7 @@ import { VignetteShader } from "three/addons/shaders/VignetteShader.js";
 import { SepiaShader } from "three/addons/shaders/SepiaShader.js";
 import { ColorifyShader } from "three/addons/shaders/ColorifyShader.js";
 import { TechnicolorShader } from "three/addons/shaders/TechnicolorShader.js";
+import { NormalMapShader } from "three/addons/shaders/NormalMapShader.js";
 import { SobelOperatorShader } from "three/addons/shaders/SobelOperatorShader.js";
 import { RGBShiftShader } from "three/addons/shaders/RGBShiftShader.js";
 import { BleachBypassShader } from "three/addons/shaders/BleachBypassShader.js";
@@ -19,6 +20,7 @@ import { DigitalGlitch } from "three/addons/shaders/DigitalGlitch.js";
 import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 import {
   createImageEdgeEffect,
+  createHeightNormalEffect,
   createTiltShiftEffect,
   createFocusEffect,
   createVignetteEffect,
@@ -349,6 +351,7 @@ async function probe(gpu: boolean) {
     }
     for (const [name, definition, sizeUniform] of [
       ["sobel", SobelOperatorShader, "resolution"],
+      ["height normal", NormalMapShader, "resolution"],
       ["frei-chen", FreiChenShader, "aspect"],
     ] as const) {
       // r187 FreiChenShader uses a reserved GLSL ES 3 identifier and a uniform in a global initializer.
@@ -365,7 +368,10 @@ async function probe(gpu: boolean) {
                 ),
             }
           : definition;
-      const referencePass = new ShaderPass(compatible);
+      const referencePass = new ShaderPass(
+        compatible,
+        name === "height normal" ? "heightMap" : "tDiffuse",
+      );
       try {
         for (const [w, h] of [
           [8, 4],
@@ -400,12 +406,18 @@ async function probe(gpu: boolean) {
           reference.clear();
           reference.setScissorTest(false);
           referencePass.uniforms[sizeUniform].value.set(w, h);
+          const normalZ = w === 8 ? 0.05 : 0.3;
+          if (name === "height normal")
+            referencePass.uniforms.height.value = normalZ;
           referencePass.render(reference, rt, rs, 0, false);
           native.renderEffect({
             kind: "effect",
             source: source.colorTexture,
             target,
-            effect: createImageEdgeEffect(name, w, h),
+            effect:
+              name === "height normal"
+                ? createHeightNormalEffect(w, h, normalZ)
+                : createImageEdgeEffect(name, w, h),
           });
           await compare(name);
         }
