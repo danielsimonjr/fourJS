@@ -44,6 +44,18 @@ describe("compressed GL uploads (§77, R-30c)", () => {
       "eac-rg11unorm",
       "eac-rg11snorm",
       "astc-6x6-unorm",
+      "astc-5x4-unorm",
+      "astc-5x5-unorm",
+      "astc-6x5-unorm",
+      "astc-8x5-unorm",
+      "astc-8x6-unorm",
+      "astc-8x8-unorm",
+      "astc-10x5-unorm",
+      "astc-10x6-unorm",
+      "astc-10x8-unorm",
+      "astc-10x10-unorm",
+      "astc-12x10-unorm",
+      "astc-12x12-unorm",
     ]);
   });
 

@@ -294,6 +294,7 @@ uniform vec3 lightDirection;
 uniform vec3 lightColor;
 uniform vec3 cameraPosition;
 uniform samplerCube environmentMap;
+uniform vec4 environmentOrientation;
 uniform float environmentIntensity;
 uniform float environmentMaxLod;
 
@@ -312,8 +313,10 @@ ${PUNCTUAL_LIGHT_GLSL}
 ${HEMISPHERE_LIGHT_GLSL}
 ${SHADOW_GLSL}
 // Cosine-weighted diffuse irradiance and a GGX-prefiltered reflection.
-vec3 environmentLobe(vec3 n, vec3 v, vec3 diffuse, vec3 backColor, vec3 f0, float f90, float alpha2, vec3 reflectionNormal) {
-  vec3 r = reflect(-v, reflectionNormal);
+vec3 orientEnvironment(vec3 d) { vec4 q=environmentOrientation; return d+2.0*cross(q.xyz,cross(q.xyz,d)+q.w*d); }
+vec3 environmentLobe(vec3 worldN, vec3 worldV, vec3 diffuse, vec3 backColor, vec3 f0, float f90, float alpha2, vec3 reflectionNormal) {
+  vec3 n=orientEnvironment(worldN),v=orientEnvironment(worldV);
+  vec3 r = orientEnvironment(reflect(-worldV, reflectionNormal));
   vec3 upN = abs(n.z) < 0.99 ? vec3(0,0,1) : vec3(1,0,0);
   vec3 upR = abs(r.z) < 0.99 ? vec3(0,0,1) : vec3(1,0,0);
   vec3 tN = normalize(cross(upN,n)), tR = normalize(cross(upR,r));
@@ -844,6 +847,8 @@ export class StandardProgram implements Disposable {
   readonly #environmentIntensity: GlUniformLocation;
   #environmentUnitSet = false;
   #environmentStrength = 0;
+  #orientation: Float32Array | undefined;
+  readonly #orientationLocation: GlUniformLocation;
   readonly #environmentMaxLod: GlUniformLocation;
   #environmentLod = 0;
   readonly #mapLocation: GlUniformLocation;
@@ -1016,6 +1021,7 @@ export class StandardProgram implements Disposable {
     this.#sheenLocation = locations[37];
     this.#transmissionLocation = locations[35];
     this.#environmentMaxLod = locations[36];
+    this.#orientationLocation = locations[43];
   }
 
   /**
@@ -1077,6 +1083,7 @@ export class StandardProgram implements Disposable {
         "volumeAttenuation",
         "filmFactors",
         "anisotropyFactors",
+        "environmentOrientation",
       ];
       return new StandardProgram(
         gl,
@@ -1290,7 +1297,18 @@ export class StandardProgram implements Disposable {
   }
 
   /** Selects the cube sampler and indirect-light intensity for the active view. */
-  setEnvironment(intensity: number, maxLod = 0): void {
+  setEnvironment(
+    intensity: number,
+    maxLod = 0,
+    orientation?: Float32Array,
+  ): void {
+    if (orientation !== this.#orientation) {
+      this.#gl.uniform4fv(
+        this.#orientationLocation,
+        orientation ?? colorScratch.fill(0),
+      );
+      this.#orientation = orientation;
+    }
     if (maxLod !== this.#environmentLod) {
       this.#gl.uniform1f(this.#environmentMaxLod, maxLod);
       this.#environmentLod = maxLod;
@@ -1437,6 +1455,7 @@ export class StandardProgram implements Disposable {
     program.setEnvironment(
       intensity,
       environment?.texture.radianceMips?.length,
+      environment?.orientation,
     );
     program.setAmbientLight(lights.ambientColor);
     program.setHemisphereLight(lights);
