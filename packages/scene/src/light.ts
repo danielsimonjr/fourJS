@@ -935,6 +935,8 @@ function requireNonNegative(name: string, value: number): number {
 
 /** Construction arguments shared by {@link PointLight} and {@link SpotLight}. */
 export interface PunctualLightOptions {
+  /** Optional authored distance exponent with a squared cutoff window and smooth spot penumbra. */
+  decay?: number;
   /**
    * Initial color, copied into the light's own array as linear-light RGB.
    * A CSS string is parsed as sRGB and decoded first (§60a). Defaults to
@@ -1152,6 +1154,8 @@ export abstract class PunctualLight extends Node {
    * window this switches on. Must be finite and non-negative.
    */
   range: number;
+  /** Explicit decay exponent selects the smooth authored falloff; undefined retains the native inverse-square window. */
+  declare decay?: number;
 
   /**
    * Whether this light casts a shadow (§69; W6.3). **Defaults to `false`** for
@@ -1170,6 +1174,8 @@ export abstract class PunctualLight extends Node {
     this.color = resolveLightColor(options.color);
     this.intensity = requireFinite("intensity", options.intensity ?? 1);
     this.range = requireNonNegative("range", options.range ?? 0);
+    if (options.decay !== undefined)
+      this.decay = requireNonNegative("decay", options.decay);
     this.castShadow = options.castShadow ?? false;
     this.shadow = new PunctualLightShadow(options.shadow);
   }

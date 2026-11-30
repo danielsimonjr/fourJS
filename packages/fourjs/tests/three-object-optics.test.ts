@@ -151,7 +151,7 @@ it("uses world origin for absent target nodes and reports unsupported optics", (
     -1,
   );
   for (const d of [
-    { type: "PointLight", decay: 1 },
+    { type: "PointLight", decay: -1 },
     { type: "SpotLight", map: "cookie" },
     { type: "PointLight", color: -1 },
     { type: "LightProbe", sh: [] },
