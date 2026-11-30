@@ -30,7 +30,10 @@ export interface ThreeTextureResources {
   readonly images: ReadonlyMap<string, RecordData>;
   readonly textures: ReadonlyMap<string, MaterialTexture>;
   readonly bindings: ReadonlyMap<string, ThreeTextureBinding>;
-  resolveTexture(uuid: string): MaterialTexture | undefined;
+  resolveTexture(
+    uuid: string,
+    definition?: RecordData,
+  ): MaterialTexture | undefined;
   dispose(): void;
 }
 function bad(field: string): never {
@@ -269,9 +272,10 @@ export function parseThreeTextureResources(
     images.clear();
     decoded.clear();
   }
-  function resolveTexture(id: string) {
+  function resolveTexture(id: string, definition?: RecordData) {
     if (disposed) return undefined;
-    const texture = textures.get(id) ?? options.resolveTexture?.(id);
+    const texture =
+      textures.get(id) ?? options.resolveTexture?.(id, definition);
     if (texture) textures.set(id, texture);
     return texture ?? undefined;
   }
