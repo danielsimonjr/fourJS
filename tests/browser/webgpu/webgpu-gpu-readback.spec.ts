@@ -83,3 +83,11 @@ test("visibility resolves metallic-roughness, layered direct lights and alpha-te
   expect(frames[3].pixels[0]).not.toEqual(frames[4].pixels[0]);
   expect(frames[5].pixels[0]).not.toEqual(frames[3].pixels[0]);
 });
+
+test("GPU sorting networks and histogram permutations match r187", async ({
+  page,
+}) => {
+  expect(await page.evaluate(() => window.fourGpuSortProbe!())).toEqual(
+    Array(10).fill(true),
+  );
+});
