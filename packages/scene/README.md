@@ -42,3 +42,5 @@ Construct a `SkeletonRetarget` with source and target skeletons in their rest po
 ## Skeletal bind poses
 
 `captureSkeletonBindPose(bones, skinRoot)` records the current pose of a native rig relative to its mesh or skin root. Assign the resulting skeleton to the mesh. To return an imported or captured skeleton to its bind pose after animation, call `restoreSkeletonBindPose(skeleton, skinRoot)`. It updates the joint palette immediately and retains animated TRS channels for ordinary joints. A sheared local bind transform uses manual matrix mode.
+
+Use `frameCameraWindow(camera, eye, bottomLeft, bottomRight, topLeft)` for a tracked display or portal. Supply the eye and rectangle in the camera parent's coordinates and refit when either moves. The helper sets the camera pose and lens, keeps its clip distances, and preserves the off-axis window when switching backend depth conventions.
