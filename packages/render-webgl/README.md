@@ -42,3 +42,7 @@ WebGL: block-compressed 2D textures (`format` + `levels`) upload via `compressed
 After rendering a camera into a depth-bearing target, pass its projection × view matrix and world-space boxes to the backend's `queryBoundsVisibility(renderer, target, viewProjection, boxes)`. The promise resolves to booleans in input order. Both perspective and orthographic cameras use the engine's [-1, 1] projection-depth convention and the full target viewport.
 
 The hardware tests a pixel rectangle at the nearest depth of each projected box. Partial coverage and near-plane crossings remain potentially visible. Fully clipped and empty boxes return false. The query preserves color, depth, and stencil. Use a result for the scene and camera configuration that produced it.
+
+### Reversed camera depth
+
+Pass `reversedDepthBuffer: true` to `initialize` to use `EXT_clip_control`. Read `renderer.reversedDepthBuffer` to see whether the context supports the request. An unsupported context renders with forward depth. Camera and picking passes preserve the authored projection, clear depth to zero, and reverse the ordered material comparisons. Shadow maps still use forward depth. Offscreen depth targets use floating-point depth when the mode is active; the browser selects the drawing buffer's depth precision. Render targets expose the depth convention of their most recent render for depth-based effects.

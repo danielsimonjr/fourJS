@@ -1,3 +1,10 @@
+import {
+  glDepthFunc,
+  glProjection,
+  readClipControl,
+  setClipControl,
+  type GlClipControl,
+} from "./gl-reversed-depth.js";
 import { setGlViewFog } from "./gl-program.js";
 /**
  * The WebGL 2 backend (§61, §62, §120) — the MVP's only renderer.
@@ -370,6 +377,9 @@ const viewList: RenderItem[] = [];
 
 /** Scratch for `projection * view`; see {@link renderList} for the policy. */
 const viewProjection = new Matrix4();
+const clipProjection = new Matrix4(),
+  forwardProjection = new Matrix4(),
+  forwardInverse = new Matrix4();
 
 /**
  * The current view's clip planes (§87), extracted from {@link viewProjection}
@@ -494,6 +504,7 @@ const STENCIL_ALL_BITS = 0xff;
  * (depth mask on, colour mask on) — the state a frame starts and ends in.
  */
 interface GlState {
+  reversed: boolean;
   blending: boolean;
   blendMode: ItemBlendMode;
   depthTest: boolean;
@@ -545,6 +556,7 @@ const INITIAL_STENCIL = {
 /** A mirror of the state a frame starts and ends in; see `GlState`. */
 function createGlState(): GlState {
   return {
+    reversed: false,
     blending: false,
     blendMode: "normal",
     depthTest: true,
@@ -629,6 +641,7 @@ function applyDepthColorState(
   colorWrite: boolean,
   depthFunc: number = GL.LEQUAL,
 ): void {
+  depthFunc = glDepthFunc(depthFunc, state.reversed);
   if (depthFunc !== state.depthFunc) {
     gl.depthFunc(depthFunc);
     state.depthFunc = depthFunc;
@@ -1739,6 +1752,12 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
    * every renderer built before R-7 got: the attribute was hard-coded off.
    */
   #stencil = false;
+  #reverseRequested = false;
+  #clipControl: GlClipControl | null = null;
+  /** Whether this context is using the requested EXT_clip_control reverse-depth mode. */
+  get reversedDepthBuffer(): boolean {
+    return this.#clipControl !== null;
+  }
 
   /** Whether `resize` has been called, so `initialize` knows whose size wins. */
   #sizeRequested = false;
@@ -1756,6 +1775,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
       return;
     }
     this.#contextLost = true;
+    this.#clipControl = null;
     this.#iesAtlas = null;
     // Every handle died with the context: drop them, never delete them.
     this.#program = null;
@@ -1815,7 +1835,8 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     this.#litProgram = LitProgram.create(gl);
     this.#geometries = new GeometryCache(gl);
     this.#textures = new TextureCache(gl);
-    this.#renderTargets = new RenderTargetCache(gl);
+    this.#clipControl = readClipControl(gl, this.#reverseRequested);
+    this.#renderTargets = new RenderTargetCache(gl, this.reversedDepthBuffer);
     this.#applyFixedState(gl);
     // Textures are re-uploaded lazily from the CPU-side sources their `Texture`
     // objects still retain — §61's "re-uploads user resources that retain
@@ -2033,6 +2054,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
         activeTarget = target;
         surface = renderTargets.acquire(target);
         if (!surface) return;
+        activeTarget.reversedDepthBuffer = this.reversedDepthBuffer;
       }
     }
 
@@ -2324,6 +2346,9 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
 
       const fog = getSceneFog(root);
       const background = getCubeBackground(root);
+      const reversed = this.reversedDepthBuffer;
+      setClipControl(this.#clipControl, true);
+      state.reversed = reversed;
       for (const view of views) {
         // §60's per-view stamp (RFC 0001): one increment per view, so each
         // node program uploads its view state once per view however many
@@ -2375,16 +2400,20 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
         if (stencilAttached) {
           mask |= GL.STENCIL_BUFFER_BIT;
         }
-        gl.clearDepth(1);
+        gl.clearDepth(reversed ? 0 : 1);
         gl.clear(mask);
 
         const camera = view.camera;
-        packViewFog(this.#fog, fog, camera.projectionMatrix);
+        const projection = glProjection(camera, clipProjection, reversed);
+        const forward =
+          fog || background
+            ? glProjection(camera, forwardProjection, false)
+            : camera.projectionMatrix;
+        packViewFog(this.#fog, fog, forward);
+        if (reversed) this.#fog[2] *= -1;
         setGlViewFog(gl, this.#fog);
         camera.updateViewMatrix();
-        viewProjection
-          .copy(camera.projectionMatrix)
-          .multiply(camera.viewMatrix);
+        viewProjection.copy(projection).multiply(camera.viewMatrix);
 
         if (background !== undefined && !this.#cubeProgramFailed) {
           try {
@@ -2403,7 +2432,9 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               applyBlendState(gl, state, false, "normal");
               this.#cubeProgram.draw(
                 cube.texture,
-                camera.inverseProjectionMatrix,
+                forward === camera.projectionMatrix
+                  ? camera.inverseProjectionMatrix
+                  : forwardInverse.copy(forward).invert(),
                 camera.transform.worldMatrix,
               );
               if (statistics !== null)
@@ -2456,7 +2487,10 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
         // composed above for the uniforms: culling costs one plane extraction
         // per view, not a second matrix multiply. `Frustum` reads the WebGL 2
         // clip convention by default, which is the one D8's projections write.
-        viewFrustum.setFromViewProjection(viewProjection);
+        viewFrustum.setFromViewProjection(
+          viewProjection,
+          reversed ? "reversed-zero-to-one" : "negative-one-to-one",
+        );
         const viewItems = buildViewRenderList(
           items,
           view,
@@ -2930,10 +2964,10 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               // so this pipeline takes the two matrices separately rather than
               // the premultiplied `viewProjection` the other two use.
               if (appearanceProgram !== null) {
-                appearanceProgram.setProjection(camera.projectionMatrix);
+                appearanceProgram.setProjection(projection);
                 appearanceProgram.setView(camera.viewMatrix);
               } else {
-                particleProgram.setProjection(camera.projectionMatrix);
+                particleProgram.setProjection(projection);
                 particleProgram.setView(camera.viewMatrix);
               }
               particleViewUploaded = true;
@@ -2976,7 +3010,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
                   item.clip ?? null,
                 );
                 if (!particleViewUploaded) {
-                  particleTrailProgram.setProjection(camera.projectionMatrix);
+                  particleTrailProgram.setProjection(projection);
                   particleTrailProgram.setView(camera.viewMatrix);
                   particleViewUploaded = true;
                 }
@@ -3472,6 +3506,11 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
         }
       }
     } finally {
+      if (state.reversed) {
+        setClipControl(this.#clipControl, false);
+        state.reversed = false;
+        gl.clearDepth(1);
+      }
       gpuTimer?.end(gl);
       // Restore the fixed state the frame borrowed, and leave nothing bound:
       // the next thing to touch this context may not be this renderer (§61
@@ -3790,6 +3829,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     // trim-the-refusal precedent, applied to a factory).
     const host: PickingRendererHost = {
       context: () => this.#gl,
+      clipControl: () => this.#clipControl,
       geometries: () => this.#geometries,
       cutoutTexture: (map) =>
         this.#textures !== null && this.#renderTargets !== null
@@ -3990,6 +4030,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
    * them (§83).
    */
   dispose(): void {
+    this.#clipControl = null;
     this.#iesAtlas?.dispose();
     this.#iesAtlas = null;
     this.#transmission?.dispose();
@@ -4087,6 +4128,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     // for neither. R-7, 2026-08-11; the attribute was hard-coded `false` until
     // then. An application that masks into a render target instead asks that
     // *target* for a stencil and leaves this alone.
+    this.#reverseRequested = options?.reversedDepthBuffer === true;
     this.#stencil = options?.stencil ?? false;
     const raw = canvas.getContext("webgl2", {
       alpha: true,
@@ -4140,7 +4182,8 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     this.#litProgram = litProgram;
     this.#geometries = new GeometryCache(gl);
     this.#textures = new TextureCache(gl);
-    this.#renderTargets = new RenderTargetCache(gl);
+    this.#clipControl = readClipControl(gl, this.#reverseRequested);
+    this.#renderTargets = new RenderTargetCache(gl, this.reversedDepthBuffer);
     this.#capabilities = readCapabilities(gl);
     this.#applyFixedState(gl);
 

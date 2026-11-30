@@ -19,6 +19,8 @@ For `open_pbr_surface`, the importer converts thin-film micrometers to nanometer
 normalizes coat reflectance and preserves thin-walled transmission. For
 `gltf_pbr`, it applies glTF metallic defaults and opaque, masked or blended alpha.
 
+Use `createGroundedSkybox(panorama, height, radius)` to surround a scene with a ground-projected photograph. Set the returned mesh's Y position to the photograph's capture height to place its ground at Y=0. The camera can move inside the mesh. Dispose its geometry and material when removing it. The supplied 2D panorama stays caller-owned.
+
 ## USDZ scene export
 
 For Quick Look placement, pass `{ anchoring: { type: "plane", alignment: "vertical" } }` as the second argument to `exportMeshSceneUsdz`. Plane alignment defaults to horizontal. Omit anchoring to export the scene without AR placement metadata.
@@ -408,6 +410,9 @@ For asset-manager loading, `createNativeObjLoader({ readLibrary, resolveTexture 
 
 FBX polygons with different material slots become ordered native draws. Shared
 models reuse the range geometries while resolving their own material connections.
+The optional texture resolver on `instantiateFbx` receives each map’s role,
+source filename, embedded content where present, and sampler settings. It can
+supply caller-owned diffuse, emissive, specular, normal and occlusion textures.
 
 Use `instantiateRhino(asset)` to build a native layer hierarchy containing shaded triangle meshes and unlit point draws in original Rhino coordinates. The returned instance owns its geometries and materials. Call `dispose()` when removing it.
 

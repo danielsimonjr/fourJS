@@ -440,6 +440,7 @@ export type {
   HostTextureOptions,
   VideoTextureSource,
 } from "./host-texture.js";
+export { copyCameraProjection } from "@fourjs/scene";
 export { CubeCamera, type CubeCameraOptions } from "./cube-camera.js";
 
 export { getCubeBackground, setCubeBackground } from "./cube-background.js";

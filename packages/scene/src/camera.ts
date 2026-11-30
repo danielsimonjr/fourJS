@@ -143,6 +143,9 @@ export abstract class Camera extends Node {
    */
   readonly projectionMatrix: Matrix4 = new Matrix4();
 
+  /** Clip-depth convention of the currently authored projection, including custom matrices. */
+  projectionDepthRange: DepthRange = DEFAULT_DEPTH_RANGE;
+
   /**
    * Inverse of {@link Camera.projectionMatrix} (§47) — clip space back to
    * camera space, the first half of unprojecting a pointer position (§71) or
@@ -284,9 +287,6 @@ abstract class TiledCamera extends Camera {
   /** The tile last configured by {@link setViewOffset}. Null until first use. */
   view: CameraViewOffset | null = null;
 
-  /** Backend convention used to rebuild a projection when a tile changes. */
-  protected lastDepthRange: DepthRange = DEFAULT_DEPTH_RANGE;
-
   /** Perspective projections follow the full image's aspect ratio. */
   protected updateFullImageAspect?(width: number, height: number): void;
 
@@ -328,13 +328,13 @@ abstract class TiledCamera extends Camera {
     view.offsetY = y;
     view.width = width;
     view.height = height;
-    this.updateProjectionMatrix(this.lastDepthRange);
+    this.updateProjectionMatrix(this.projectionDepthRange);
   }
 
   /** Restores the complete view, keeping the tile settings available for inspection. */
   clearViewOffset(): void {
     if (this.view) this.view.enabled = false;
-    this.updateProjectionMatrix(this.lastDepthRange);
+    this.updateProjectionMatrix(this.projectionDepthRange);
   }
 }
 
@@ -402,7 +402,7 @@ export class PerspectiveCamera extends TiledCamera {
     if (!positiveFinite(length))
       throw new RangeError("Focal length must be positive and finite.");
     this.fieldOfView = 2 * Math.atan((0.5 * this.getFilmHeight()) / length);
-    this.updateProjectionMatrix(this.lastDepthRange);
+    this.updateProjectionMatrix(this.projectionDepthRange);
   }
   /** Vertical field of view after zoom, in radians. */
   getEffectiveFOV(): number {
@@ -443,7 +443,7 @@ export class PerspectiveCamera extends TiledCamera {
   override updateProjectionMatrix(
     depthRange: DepthRange = DEFAULT_DEPTH_RANGE,
   ): void {
-    this.lastDepthRange = depthRange;
+    this.projectionDepthRange = depthRange;
     this.#writeProjection(depthRange);
   }
 
@@ -557,7 +557,7 @@ export class OrthographicCamera extends TiledCamera {
   override updateProjectionMatrix(
     depthRange: DepthRange = DEFAULT_DEPTH_RANGE,
   ): void {
-    this.lastDepthRange = depthRange;
+    this.projectionDepthRange = depthRange;
     this.#writeProjection(depthRange);
   }
 
@@ -596,4 +596,31 @@ export class OrthographicCamera extends TiledCamera {
     );
     this.inverseProjectionMatrix.copy(this.projectionMatrix).invert();
   }
+}
+
+/** Copies the authored projection into a pass-specific depth convention in float64.
+ * Preserves oblique, tiled and compositor-supplied projections and the original camera.
+ */
+export function copyCameraProjection(
+  camera: Camera,
+  out: Matrix4,
+  target: DepthRange,
+): Matrix4 {
+  const source = camera.projectionDepthRange ?? DEFAULT_DEPTH_RANGE;
+  out.copy(camera.projectionMatrix);
+  if (source === target) return out;
+  // Map the source near/far endpoints to the target endpoints in homogeneous clip coordinates.
+  const near = (range: DepthRange) =>
+    range === "negative-one-to-one"
+      ? -1
+      : range === "reversed-zero-to-one"
+        ? 1
+        : 0;
+  const far = (range: DepthRange) => (range === "reversed-zero-to-one" ? 0 : 1);
+  const scale = (far(target) - near(target)) / (far(source) - near(source));
+  const offset = near(target) - scale * near(source);
+  const e = out.elements;
+  for (let i = 0; i < 16; i += 4)
+    e[i + 2] = scale * e[i + 2] + offset * e[i + 3];
+  return out;
 }
