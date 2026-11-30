@@ -168,7 +168,7 @@ jobs:
     name: Build, test, and checks
     needs: [checks, unit, browser]
     if: always()
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     timeout-minutes: 5
     permissions:
       contents: read
