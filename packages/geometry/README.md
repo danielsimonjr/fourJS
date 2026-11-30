@@ -46,6 +46,7 @@ scene.add(decal);
 
 ## What's here
 
+- Pass a material array to `Mesh` or `Renderable` and call `geometry.addGroup(start, count, materialIndex)` for each draw. Indexed geometry measures intervals in indices, and non-indexed geometry measures them in vertices. `setDrawRange(start, count)` intersects every group. Overlapping groups issue independent draws, while gaps and unavailable material slots contribute no geometry. A single material draws the whole selected range.
 - **`BufferGeometry`** — positions, optional normals, index (`GeometryIndexArray`), draw mode (`GeometryDrawMode`, including `"lines"`), and bounds (`GeometryBounds`).
 - **PLY export** — `exportPly(meshes, format)` writes indexed or unindexed triangles, or point clouds, with optional affine transforms, normals, UVs, and vertex colors. The default format is `"ascii"`. Choose `"binary_little_endian"` or `"binary_big_endian"` for binary output. RGB uses sRGB bytes and alpha uses linear bytes.
 - **2D primitive factories** — `boxGeometry`, `planeGeometry`, `circleGeometry2D`, `polygonGeometry2D`, each with an options type.

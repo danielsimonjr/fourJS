@@ -96,3 +96,33 @@ it("submits each packed command and validates the entire range for both draw lay
   cmd.dispose();
   cache.dispose();
 });
+
+it("uses element offsets and counts partial indexed and nonindexed draws", () => {
+  const gpu = createRecordingGpu(),
+    device = gpu.device!,
+    cache = new WgpuGeometryCache(device);
+  const g = new BufferGeometry({
+    positions: new Float32Array(18),
+    indices: Uint32Array.of(5, 4, 3, 2, 1, 0),
+  });
+  const pass = device
+      .createCommandEncoder()
+      .beginRenderPass({ colorAttachments: [] }),
+    stats = createRenderStatistics();
+  submitMeshDraw(pass, cache.acquire(g)!, stats, undefined, {
+    drawStart: 3,
+    drawCount: 3,
+  });
+  expect(gpu.callsOf("pass.drawIndexed")[0].args).toEqual([3, 1, 3]);
+  g.indices = undefined;
+  submitMeshDraw(pass, cache.acquire(g)!, stats, 2, {
+    drawStart: 1,
+    drawCount: 3,
+  });
+  expect(gpu.callsOf("pass.draw")[0].args.slice(0, 3)).toEqual([3, 2, 1]);
+  expect([stats.drawCalls, stats.triangles, stats.instances]).toEqual([
+    2, 3, 3,
+  ]);
+  cache.dispose();
+  g.dispose();
+});

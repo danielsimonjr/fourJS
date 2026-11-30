@@ -1,3 +1,4 @@
+import { readBoundedBytes } from "./bounded-body.js";
 import { isAbsoluteUri, resolveAssetUri as resolveUri } from "./asset-uri.js";
 /**
  * The §78 glTF 2.0 loader — the **parse tier** (A-19's last half, 2026-08-29).
@@ -2077,21 +2078,21 @@ async function fetchSubresource(
       },
     );
   }
-  const bytes = new Uint8Array(await response.arrayBuffer());
-  if (bytes.byteLength > options.maximumBytes) {
-    refuse(
-      baseUrl,
-      where,
-      `"${resolved}" is ${String(bytes.byteLength)} bytes, over the ${String(options.maximumBytes)}-byte subresource limit (§96).`,
-      {
-        uri: resolved,
-        limitName: "maximumBytes",
-        limit: options.maximumBytes,
-        observed: bytes.byteLength,
-      },
-    );
-  }
-  return bytes;
+  return new Uint8Array(
+    await readBoundedBytes(response, options.maximumBytes, (observed) => {
+      refuse(
+        baseUrl,
+        where,
+        `"${resolved}" is ${String(observed)} bytes, over the ${String(options.maximumBytes)}-byte subresource limit (§96).`,
+        {
+          uri: resolved,
+          limitName: "maximumBytes",
+          limit: options.maximumBytes,
+          observed: observed,
+        },
+      );
+    }),
+  );
 }
 
 /** The transport-failure refusal, split out so the `catch` stays typed. */

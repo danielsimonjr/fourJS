@@ -1287,3 +1287,65 @@ describe("WebgpuPickingService.pick — mapAsync read-back", () => {
     ).toBe("UNSUPPORTED_GPU_FEATURE");
   });
 });
+
+it("picks material groups at their indexed offsets with reversed depth and per-group face state", () => {
+  const { gpu, host, view } = createRig();
+  const service = new WebgpuPickingService({
+    ...host,
+    reversedDepthBuffer: true,
+  });
+  const geometry = indexedTriangleGeometry();
+  geometry.indices = new Uint16Array([0, 1, 2, 2, 1, 0]);
+  Object.assign(geometry, {
+    drawRange: { start: 0, count: 6 },
+    groups: [
+      { start: 0, count: 3, materialIndex: 0 },
+      { start: 3, count: 3, materialIndex: 1 },
+    ],
+  });
+  const front = new PickMaterial();
+  const back = Object.assign(new PickMaterial(), { side: "back" });
+  const mesh = new Renderable(geometry.asGeometry, [
+    front.asMaterial,
+    back.asMaterial,
+  ]);
+  mesh.frustumCulled = false;
+  const rigged = skinnedDrawable();
+  rigged.frustumCulled = false;
+  const root = {
+    visible: true,
+    enabled: true,
+    children: [mesh, rigged, particleEmitter(1)],
+  };
+  service.update(
+    root as unknown as Parameters<PickingService["update"]>[0],
+    view,
+  );
+  expect(
+    gpu.callsOf("pass.drawIndexed").map((c) => c.args.slice(0, 3)),
+  ).toEqual([
+    [3, 1, 0],
+    [3, 1, 3],
+  ]);
+  const descriptors = gpu.callsOf("device.createRenderPipeline").map(
+    (c) =>
+      c.args[0] as {
+        label: string;
+        primitive: { cullMode?: string };
+        depthStencil: { format: string; depthCompare: string };
+      },
+  );
+  expect(
+    descriptors
+      .filter((d) => d.label === "fourJS:pick-id")
+      .map((d) => d.primitive.cullMode),
+  ).toEqual(["back", "front"]);
+  for (const descriptor of descriptors) {
+    expect(descriptor.depthStencil.format).toBe("depth32float");
+    expect(descriptor.depthStencil.depthCompare).toBe("greater-equal");
+  }
+  expect(gpu.callsOf("encoder.beginRenderPass")[0]?.args[0]).toMatchObject({
+    depthStencilAttachment: { depthClearValue: 0 },
+  });
+  service.dispose();
+});

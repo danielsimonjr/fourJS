@@ -201,6 +201,10 @@ The flare samples nine scene-depth positions across a 16-pixel source footprint.
 
 Cloud banks use four drifting gradient-noise octaves. Set `cloudCoverage` to zero for a clear sky. Adjust `cloudScale`, `cloudDensity`, `cloudElevation` and `cloudSpeed` to shape the layer. Call `sky.update({ time: elapsedSeconds })` to bake a new cloud frame into the existing cube. Smaller face sizes reduce CPU work during animation. The default `cloudOccludesSunDisc: true` follows r187 SkyMesh's direct-disc attenuation. Set it to false for r187 Sky's brighter disc beneath cloud.
 
+### Point clouds
+
+`PointCloud` takes point-mode `BufferGeometry` and a `PointMaterial` from `@fourjs/materials`. Indices and draw ranges select the points. Its fixed size is measured in physical viewport pixels. Perspective attenuation multiplies the size by half the viewport height divided by positive view depth. Orthographic cameras use fixed sizes. The WebGL standard pipeline must be registered. Both native renderers and their ID passes use the same oriented quads, RGBA vertex colors, sprite texture and alpha cutoff. Each view caches its expanded geometry. Dispose the cloud to release those buffers.
+
 ### Offscreen multisampling
 
 Pass `samples: 4` to `RenderTarget`, a render-graph transient, a cube camera, or the surface options of `TextureSliceTarget`. The default is one sample per pixel. Both GPU backends retain per-sample color and depth across scene draws and resolve color after each pass. Materials, effects, copies and `readPixels` consume the resolved color texture. A slice write resolves into the selected mip and layer. Other layers and levels keep their contents.

@@ -1,3 +1,4 @@
+import { readBoundedBytes } from "./bounded-body.js";
 import type { AssetLoader } from "./asset-manager.js";
 import {
   linearMeshChannel,
@@ -450,7 +451,13 @@ export function createLdrawLoader(
       }
       const title = url.split(/[?#]/)[0].split("/").pop() || "model.ldr";
       const root = parse(
-        input(new Uint8Array(await response.arrayBuffer())),
+        input(
+          new Uint8Array(
+            await readBoundedBytes(response, maximumBytes, () =>
+              fail("LDraw exceeds maximumBytes."),
+            ),
+          ),
+        ),
         title,
         files,
         budget,

@@ -1217,6 +1217,25 @@ it("validates the depth function at construction and on live material changes", 
   expect(new StandardMaterial().depthFunc).toBe("lequal");
 });
 
+it("snapshots polygon slope and signed depth units and accepts live removal", () => {
+  const options = { factor: 1.5, units: -8 };
+  const material = new UnlitMaterial({ polygonOffset: options });
+  options.units = 5;
+  expect(material.polygonOffset).toEqual({ factor: 1.5, units: -8 });
+  for (const invalid of [
+    { factor: 1e100, units: 0 },
+    { factor: 0, units: 0.5 },
+    { factor: 0, units: 2 ** 31 },
+  ]) {
+    expect(() => {
+      material.polygonOffset = invalid;
+    }).toThrow(RangeError);
+  }
+  expect(material.polygonOffset?.units).toBe(-8);
+  material.polygonOffset = undefined;
+  expect(material.polygonOffset).toBeUndefined();
+});
+
 it("tracks independently authored light-map coordinates and irradiance intensity", () => {
   const plain = new StandardMaterial();
   expect([

@@ -864,3 +864,21 @@ export class GeometryCache {
     if (record.indexBuffer !== null) gl.deleteBuffer(record.indexBuffer);
   }
 }
+
+/** Draws an element interval, converting index units to a byte offset for WebGL. */
+export function drawGeometryRange(
+  gl: WebglContext,
+  record: GeometryRecord,
+  item: RenderItem,
+): void {
+  const start = item.drawStart ?? 0,
+    count = item.drawCount ?? record.count;
+  if (record.indexType === null) gl.drawArrays(record.mode, start, count);
+  else
+    gl.drawElements(
+      record.mode,
+      count,
+      record.indexType,
+      start * (record.indexType === GL.UNSIGNED_SHORT ? 2 : 4),
+    );
+}

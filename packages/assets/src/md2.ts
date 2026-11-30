@@ -1,3 +1,4 @@
+import { readBoundedBytes } from "./bounded-body.js";
 import type { AssetLoader } from "./asset-manager.js";
 import {
   meshLoaderSettings,
@@ -43,11 +44,12 @@ export function createMd2Loader(
   return {
     name: "md2",
     async load(response) {
-      const file = await response.arrayBuffer(),
+      const file = await readBoundedBytes(response, limits.maximumBytes, () =>
+          invalid("Invalid MD2 file length."),
+        ),
         buffer = new Uint8Array(file),
         v = new DataView(file);
-      if (file.byteLength < 68 || file.byteLength > limits.maximumBytes)
-        invalid("Invalid MD2 file length.");
+      if (file.byteLength < 68) invalid("Invalid MD2 file length.");
       const h = Array.from({ length: 17 }, (_, i) => v.getInt32(i * 4, true));
       const [
         magic,

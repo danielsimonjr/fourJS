@@ -84,6 +84,25 @@ export async function collectBody(
   }
 }
 
+/** Reads encoded bytes with the owning decoder's limit and error contract. */
+export async function readBoundedBytes(
+  response: {
+    readonly body?: ReadableBodyLike | null;
+    arrayBuffer(): Promise<ArrayBuffer>;
+  },
+  maximum: number,
+  refuse: (observed: number) => never,
+): Promise<ArrayBuffer> {
+  const validate = (size: number): void => {
+    if (size > maximum) refuse(size);
+  };
+  if (response.body && Number.isFinite(maximum))
+    return collectBody(boundBody(response.body, validate));
+  const data = await response.arrayBuffer();
+  validate(data.byteLength);
+  return data;
+}
+
 /** Concatenate streamed chunks into one buffer (hashing / worker / fallback). */
 export function concatChunks(chunks: readonly Uint8Array[]): ArrayBuffer {
   let total = 0;
