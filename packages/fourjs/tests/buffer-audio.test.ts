@@ -148,3 +148,22 @@ it("preserves the scheduled start across pitch and loop changes", () => {
     player.detune = Infinity;
   }).toThrow();
 });
+
+it("reschedules stops and keeps the deadline across loop changes", () => {
+  const { player, ctx, voices } = fixture();
+  expect(() => player.stop(-1)).toThrow();
+  player.play();
+  player.stop(2);
+  ctx.currentTime = 1;
+  player.stop(4);
+  expect(voices[0].stop).toHaveBeenLastCalledWith(5);
+  player.setLoop(true, 0, 8);
+  expect(voices[1].stop).toHaveBeenLastCalledWith(5);
+  ctx.currentTime = 6;
+  expect(player.position).toBe(5);
+  voices[1].ended!();
+  expect(player.position).toBe(0);
+  player.play();
+  ctx.currentTime = 7;
+  expect(player.position).toBe(1);
+});

@@ -336,3 +336,8 @@ cone angles and stereo rendering. Call the returned `dispose()` to release it.
 Buffer players support `detune` in cents and `play(offset, delay)` in seconds.
 Media-element, media-stream and procedural Web Audio sources can connect directly
 to a bus or positional panner and retain their native transport.
+
+Use a shared `createAudioBufferLoader(audioContext)` with `assets.load(url, loader)`
+to fetch, decode and cache an AudioBuffer. The context's decoder selects supported
+formats and resamples to its sample rate. Call `player.stop(delay)` to schedule a
+stop on the context clock, or `player.stop()` for an immediate reset.
