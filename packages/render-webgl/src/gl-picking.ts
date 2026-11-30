@@ -610,7 +610,7 @@ function resolvePassRect(
  * (browsers, workers, Node), a microtask where it does not, so the poll loop
  * still terminates on an exotic host instead of never running.
  */
-function nextPoll(): Promise<void> {
+export function nextPoll(): Promise<void> {
   const host = globalThis as {
     setTimeout?: (callback: () => void, delay: number) => unknown;
   };

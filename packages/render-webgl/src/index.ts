@@ -275,3 +275,8 @@ export {
 } from "./external-buffer-attribute.js";
 export { WebglDepthCube } from "./depth-cube.js";
 export { copyWebglTextureRegion } from "./texture-region-copy.js";
+
+export {
+  readWebglPixelsAsync,
+  type AsyncPixelReadOptions,
+} from "./async-pixel-read.js";

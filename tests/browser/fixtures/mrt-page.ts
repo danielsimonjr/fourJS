@@ -1,5 +1,10 @@
+import { Rectangle2 } from "@fourjs/math";
 import { RenderTarget } from "@fourjs/render";
-import { WebglRenderer, WebglColorAttachmentPass } from "@fourjs/render-webgl";
+import {
+  WebglRenderer,
+  WebglColorAttachmentPass,
+  readWebglPixelsAsync,
+} from "@fourjs/render-webgl";
 import {
   WebgpuRenderer,
   WebgpuColorAttachmentPass,
@@ -39,12 +44,68 @@ async function probeMrt(backend: "webgl" | "webgpu", samples = 1) {
     else gpuPass.render(renderer, [albedo, position]);
   };
   try {
-    await renderer.initialize({ canvas: document.createElement("canvas") });
+    const canvas = document.createElement("canvas");
+    await renderer.initialize({ canvas });
     draw();
     const first = Array.from(new Uint8Array(await renderer.readPixels(albedo)));
     const second = Array.from(
       new Float32Array(await renderer.readPixels(position)),
     );
+    if (renderer instanceof WebglRenderer) {
+      const gl = canvas.getContext("webgl2")!;
+      const read = gl.createFramebuffer(),
+        draw = gl.createFramebuffer();
+      const pack = gl.createBuffer(),
+        nextPack = gl.createBuffer();
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, read);
+      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, draw);
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pack);
+      gl.pixelStorei(gl.PACK_ROW_LENGTH, 12);
+      gl.pixelStorei(gl.PACK_SKIP_ROWS, 2);
+      gl.pixelStorei(gl.PACK_SKIP_PIXELS, 1);
+      gl.pixelStorei(gl.PACK_ALIGNMENT, 8);
+      try {
+        const options = { region: new Rectangle2(1, 0, 1, 2) };
+        const bytes = readWebglPixelsAsync(renderer, albedo, options);
+        const floats = readWebglPixelsAsync(renderer, position, options);
+        const check = (expectedPack: WebGLBuffer | null) => {
+          if (
+            gl.getParameter(gl.READ_FRAMEBUFFER_BINDING) !== read ||
+            gl.getParameter(gl.DRAW_FRAMEBUFFER_BINDING) !== draw ||
+            gl.getParameter(gl.PIXEL_PACK_BUFFER_BINDING) !== expectedPack ||
+            gl.getParameter(gl.PACK_ALIGNMENT) !== 8 ||
+            gl.getParameter(gl.PACK_ROW_LENGTH) !== 12 ||
+            gl.getParameter(gl.PACK_SKIP_ROWS) !== 2 ||
+            gl.getParameter(gl.PACK_SKIP_PIXELS) !== 1
+          )
+            throw Error("Asynchronous readback changed caller state.");
+        };
+        check(pack);
+        gl.bindBuffer(gl.PIXEL_PACK_BUFFER, nextPack);
+        const [a, b] = await Promise.all([bytes, floats]);
+        check(nextPack);
+        if (
+          !(a instanceof Uint8Array) ||
+          !(b instanceof Float32Array) ||
+          Array.from(a).join() !==
+            [...first.slice(4, 8), ...first.slice(12, 16)].join() ||
+          Array.from(b).join() !==
+            [...second.slice(4, 8), ...second.slice(12, 16)].join()
+        )
+          throw Error("Asynchronous region mismatch.");
+      } finally {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+        gl.pixelStorei(gl.PACK_ROW_LENGTH, 0);
+        gl.pixelStorei(gl.PACK_SKIP_ROWS, 0);
+        gl.pixelStorei(gl.PACK_SKIP_PIXELS, 0);
+        gl.pixelStorei(gl.PACK_ALIGNMENT, 4);
+        gl.deleteFramebuffer(read);
+        gl.deleteFramebuffer(draw);
+        gl.deleteBuffer(pack);
+        gl.deleteBuffer(nextPack);
+      }
+    }
     albedo.resize(1, 1);
     position.resize(1, 1);
     draw();
