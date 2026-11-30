@@ -1102,9 +1102,22 @@ uniform vec3 punctualColor[MAX_LIGHT_SLOTS];
 uniform vec3 punctualDirection[MAX_LIGHT_SLOTS];
 uniform vec4 punctualParams[MAX_LIGHT_SLOTS];
 
-vec3 punctualIrradiance(int i, vec3 p, out vec3 l) {
+const float rectNodes[4] = float[4](-0.8611363, -0.3399810, 0.3399810, 0.8611363);
+const float rectWeights[4] = float[4](0.3478548, 0.6521452, 0.6521452, 0.3478548);
+
+vec3 punctualIrradiance(int i, vec3 p, int sampleIndex, out vec3 l) {
+  if (punctualParams[i].w < 0.0) {
+    int x = sampleIndex & 3;
+    int y = sampleIndex >> 2;
+    vec3 u = punctualDirection[i];
+    vec3 v = punctualParams[i].xyz;
+    vec3 delta = punctualPosition[i] + u * rectNodes[x] + v * rectNodes[y] - p;
+    float distanceSquared = max(dot(delta, delta), 1e-8);
+    l = delta * inversesqrt(distanceSquared);
+    float projected = max(dot(cross(u, v), l), 0.0);
+    return punctualColor[i] * (projected / distanceSquared * rectWeights[x] * rectWeights[y] / 3.14159265);
+  }
   if (punctualParams[i].w > 1.5) {
-    // W5.1: an extra directional light rides the same slots (flag 2).
     l = -punctualDirection[i];
     return punctualColor[i];
   }
@@ -1790,14 +1803,17 @@ void main() {
   vec3 lighting = ambientLight + hemisphereAmbient(len, n) + direct;
   if (sampleLighting) {
     for (int i = 0; i < punctualCount; i += 1) {
+      int samples = punctualParams[i].w < 0.0 ? 16 : 1;
+      for (int sampleIndex = 0; sampleIndex < samples; sampleIndex++) {
       vec3 l;
-      vec3 irradiance = punctualIrradiance(i, vWorldPosition, l);
+      vec3 irradiance = punctualIrradiance(i, vWorldPosition, sampleIndex, l);
       if (useShadow) {
         float factor = punctualShadowFactor(i, vWorldPosition, n);
         irradiance *= factor;
         visibility *= factor;
       }
       lighting += irradiance * max(dot(n, l), 0.0);
+      }
     }
   }
   fragColor = shadowOnly ? vec4(base.rgb, base.a * (1.0 - visibility)) : vec4(base.rgb * lighting, base.a);

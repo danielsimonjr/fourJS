@@ -244,3 +244,5 @@ export type {
 } from "./webgl-renderer.js";
 export type { WebglFramebufferSurface } from "./webgl-renderer.js";
 export { WebglRenderer } from "./webgl-renderer.js";
+
+export { queryBoundsVisibility } from "./bounds-visibility.js";

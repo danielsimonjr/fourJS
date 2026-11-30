@@ -845,20 +845,28 @@ export class RectAreaLight extends Node {
     this.height = requireNonNegative("height", options.height ?? 10);
   }
 
-  /** Packs world-space center and half-edge vectors for finite-emitter integration. */
-  writeWorldRectangle(
-    center: Float32Array,
-    halfX: Float32Array,
-    halfY: Float32Array,
-    vectorOffset: number,
-    parameterOffset: number,
+  /** Packs radiance, world center and half-edge vectors into one native positional light slot.
+   * @internal
+   */
+  writeLightSlot(
+    slot: {
+      punctualPositions: Float32Array;
+      punctualDirections: Float32Array;
+      punctualParams: Float32Array;
+      punctualColors: Float32Array;
+    },
+    index: number,
   ): void {
     const e = resolveWorldTransform(this).elements;
+    const vectorOffset = index * 3,
+      parameterOffset = index * 4;
     for (let i = 0; i < 3; i++) {
-      center[vectorOffset + i] = e[12 + i];
-      halfX[vectorOffset + i] = e[i] * this.width * 0.5;
-      halfY[parameterOffset + i] = e[4 + i] * this.height * 0.5;
+      slot.punctualPositions[vectorOffset + i] = e[12 + i];
+      slot.punctualDirections[vectorOffset + i] = e[i] * this.width * 0.5;
+      slot.punctualParams[parameterOffset + i] = e[4 + i] * this.height * 0.5;
+      slot.punctualColors[vectorOffset + i] = this.color[i] * this.intensity;
     }
+    slot.punctualParams[parameterOffset + 3] = -1;
   }
 }
 

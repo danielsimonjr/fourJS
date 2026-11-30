@@ -624,8 +624,10 @@ vec3 indirect = environmentLobe(n,v,diffuseColor*(1.0-0.157*max(max(sheen.r,shee
       }
 
       for (int i = 0; i < punctualCount; i += 1) {
+      int samples = punctualParams[i].w < 0.0 ? 16 : 1;
+      for (int sampleIndex = 0; sampleIndex < samples; sampleIndex++) {
         vec3 pl;
-        vec3 irradiance = punctualIrradiance(i, vWorldPosition, pl);
+        vec3 irradiance = punctualIrradiance(i, vWorldPosition, sampleIndex, pl);
         if (useShadow) {
           irradiance *= punctualShadowFactor(i, vWorldPosition, dot(n,pl)<0.0 && scatter.a>0.0 ? -n : n);
         }
@@ -635,6 +637,7 @@ vec3 indirect = environmentLobe(n,v,diffuseColor*(1.0-0.157*max(max(sheen.r,shee
           shaded += layeredLobe(n, v, pl, pnDotL, diffuseColor, f0, f90, alpha2, coat, coatNormal,sheen,film,aniso)
             * irradiance;
         }
+      }
       }
     }
     result = vec4(shaded + emit, alphaMaskEnabled ? 1.0 : base.a);
