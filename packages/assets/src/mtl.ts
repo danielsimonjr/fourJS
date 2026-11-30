@@ -1,3 +1,4 @@
+import { readBoundedBytes } from "./bounded-body.js";
 import type { AssetLoader } from "./asset-manager.js";
 import {
   meshLoaderSettings,
@@ -112,9 +113,10 @@ export function createMtlLoader(
   return {
     name: "mtl",
     async load(response) {
-      const bytes = await response.arrayBuffer();
-      if (!decode || bytes.byteLength > maximumBytes)
-        invalid("MTL exceeds input limit or lacks a text decoder.");
+      const bytes = await readBoundedBytes(response, maximumBytes, () =>
+        invalid("MTL exceeds input limit or lacks a text decoder."),
+      );
+      if (!decode) invalid("MTL exceeds input limit or lacks a text decoder.");
       const budget = new ModelBudget(maximumDecodedBytes, "mtl");
       const text = decode(bytes);
       budget.take(text.length * 2);

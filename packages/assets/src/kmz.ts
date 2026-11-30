@@ -1,3 +1,4 @@
+import { readBoundedBytes } from "./bounded-body.js";
 import type { AssetLoader } from "./asset-manager.js";
 import type { ColladaScene } from "./collada-visual.js";
 import { packagedColladaLoader } from "./collada-mesh.js";
@@ -85,9 +86,10 @@ export function createKmzLoader(
   return {
     name: "kmz",
     async load(response, url, context) {
-      const buffer = await response.arrayBuffer();
-      if (buffer.byteLength > maximumBytes || !decode)
-        reject("KMZ exceeds input limit or lacks a text decoder.");
+      const buffer = await readBoundedBytes(response, maximumBytes, () =>
+        reject("KMZ exceeds input limit or lacks a text decoder."),
+      );
+      if (!decode) reject("KMZ exceeds input limit or lacks a text decoder.");
       const budget = new ModelBudget(maximumDecodedBytes, "kmz"),
         archive = packageReader(new Uint8Array(buffer), decode, budget);
       let modelPath = archive.names.find((p) =>

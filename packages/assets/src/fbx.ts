@@ -1,3 +1,4 @@
+import { readBoundedBytes } from "./bounded-body.js";
 import type { FbxTexture, FbxTextureSlot } from "./fbx-texture.js";
 import type { FbxMorphChannel } from "./fbx-shape.js";
 import {
@@ -206,9 +207,12 @@ export function createFbxLoader(
   return {
     name: "fbx",
     async load(response) {
-      const bytes = await response.arrayBuffer();
-      if (bytes.byteLength > settings.maximumBytes)
-        reject("FBX exceeds maximumBytes.");
+      const bytes = await readBoundedBytes(
+        response,
+        settings.maximumBytes,
+        () => reject("FBX exceeds maximumBytes."),
+      );
+
       if (!settings.decode) reject("FBX requires a text decoder.");
       const budget = new ModelBudget(settings.maximumDecodedBytes, "FBX");
       const table = new FbxModelTable(budget);
