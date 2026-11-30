@@ -184,6 +184,11 @@ export class Sculptor extends EventEmitter<{
   get worldRadius() {
     return this.#worldRadius;
   }
+  /** Returns an independent snapshot of the current sculpted geometry. */
+  getGeometry(): BufferGeometry {
+    this.#assertWorking();
+    return this.#working.clone();
+  }
   /** Starts a stroke and emits start once. */
   beginStroke() {
     if (!this.#active) {
@@ -222,13 +227,17 @@ export class Sculptor extends EventEmitter<{
   /** Applies one world-ray stamp and leaves the stroke open for further stamps. Drag and scale consume pointer movement. */
   strokeFromRay(ray: Ray, worldRadius: number): boolean {
     if (this.#pointer !== null) return false;
-    if (this.tool === "drag" || this.tool === "scale")
-      throw new Error("Drag and scale require pointer movement.");
+    this.#checkRayTool();
     if (!this.pickFromRay(ray, worldRadius)) return false;
     this.beginStroke();
     if (!this.#active) return false;
+    this.#checkRayTool();
     if (this.#stamp()) this.emit("change", undefined);
     return true;
+  }
+  #checkRayTool() {
+    if (this.tool === "drag" || this.tool === "scale")
+      throw new Error("Drag and scale require pointer movement.");
   }
   #assertWorking() {
     if (this.mesh.bindGeometry !== this.#working || this.#working.disposed)

@@ -234,3 +234,93 @@ it("applies the r187 detail thresholds with zero strength and preserves the call
     dispose();
   }
 });
+
+it("handles reentrant start listeners, idle cursor misses and independent snapshots", () => {
+  const { native, mesh, dispose } = rig();
+  try {
+    const ray = new Ray(new Vector3(0, 0, 3)),
+      miss = new Ray(new Vector3(20, 0, 3));
+    expect(native.strokeFromRay(miss, 1)).toBe(false);
+    const stop = native.on("start", () => native.endStroke());
+    expect(native.strokeFromRay(ray, 1)).toBe(false);
+    stop();
+    const change = native.on("start", () => {
+      native.tool = "drag";
+    });
+    expect(() => native.strokeFromRay(ray, 1)).toThrow("pointer");
+    change();
+    native.endStroke();
+    native.tool = "clay";
+    native.negative = true;
+    native.beginStroke();
+    native.beginStroke();
+    native.strokeFromRay(ray, 2);
+    const snapshot = native.getGeometry();
+    expect(snapshot.positions).toEqual(mesh.bindGeometry.positions);
+    expect(snapshot.positions).not.toBe(mesh.bindGeometry.positions);
+    native.detail = 0.1;
+    native.strokeFromRay(ray, 30);
+    expect(snapshot.disposed).toBe(false);
+    snapshot.dispose();
+    native.detail = 0;
+    expect(native.strokeFromRay(new Ray(new Vector3(0.5, 0.5, 2)), 0.01)).toBe(
+      true,
+    );
+    native.endStroke();
+    const saved = mesh.bindGeometry,
+      replacement = saved.clone();
+    mesh.geometry = replacement;
+    expect(() => native.strokeFromRay(ray, 1)).toThrow("replaced");
+    mesh.geometry = saved;
+    replacement.dispose();
+  } finally {
+    dispose();
+  }
+});
+it("reacquires the cursor after a move misses, excludes concurrent input and releases on disconnect", () => {
+  const { native, surface, dispose } = rig();
+  try {
+    native.tool = "brush";
+    native.size = 10;
+    surface.send("pointerdown", 110, 105);
+    expect(native.strokeFromRay(new Ray(new Vector3(0, 0, 2)), 1)).toBe(false);
+    surface.send("pointerup", 110, 105, 100);
+    expect(native.isSculpting).toBe(true);
+    surface.send("pointermove", 190, 185);
+    expect(native.hit).toBeNull();
+    native.tool = "scale";
+    surface.send("pointermove", 110, 105);
+    expect(native.hit).not.toBeNull();
+    surface.send("pointermove", 110, 106);
+    native.strength = 0;
+    native.tool = "brush";
+    surface.send("pointermove", 115, 110);
+    surface.send("pointermove", 190, 185);
+    native.tool = "drag";
+    surface.send("pointermove", 110, 105);
+    surface.send("pointermove", 110, 105);
+    surface.send("pointermove", 160, 150);
+    native.disconnect();
+    expect(surface.captures).toEqual([3, -3]);
+  } finally {
+    dispose();
+  }
+});
+it("rejects invalid shapes without replacing or disposing the caller's input", () => {
+  const a = new BufferGeometry({ positions: new Float32Array(9) }),
+    b = new BufferGeometry({ mode: "points", positions: new Float32Array(3) }),
+    m = new UnlitMaterial(),
+    camera = new OrthographicCamera();
+  try {
+    for (const g of [a, b]) {
+      const mesh = new Mesh(g, m);
+      expect(() => new Sculptor(mesh, camera)).toThrow();
+      expect(mesh.bindGeometry).toBe(g);
+      expect(g.disposed).toBe(false);
+    }
+  } finally {
+    a.dispose();
+    b.dispose();
+    m.dispose();
+  }
+});
