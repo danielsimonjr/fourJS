@@ -119,16 +119,16 @@ The 73 loader-family paths include 53 top-level loader modules and 20 nested sup
 
 The r187 `src/helpers` directory has 13 modules. The table maps their visible functionality to native entry points.
 
-| r187 helper | Native entry point and verified scope |
-| --- | --- |
-| ArrowHelper | `ArrowGuide` has a movable shaft, cone, direction and length. |
-| AxesHelper, GridHelper, PolarGridHelper | `axesGeometry`, `gridGeometry` and `polarGridGeometry` provide colored line streams. |
-| Box3Helper, BoxHelper | `boxLineGeometry` and `setBoxFromObject` provide box edges and subtree bounds. A live bound-to-target guide remains unverified. |
-| CameraHelper | `CameraHelper` draws the camera frustum and updates its colors and pose. |
-| DirectionalLightHelper, HemisphereLightHelper, PointLightHelper | `collectLightGuide` draws directional, hemispherical and point light shapes. Exact r187 geometry and update behavior remain unverified. |
-| PlaneHelper | `PlaneGuide` updates an outline and translucent face from a mutable plane. [Transformed r187 vertex comparisons](../packages/fourjs/tests/plane-guide.test.mjs) |
-| SkeletonHelper | `SkeletonGuide.updatePose` refreshes bone links. |
-| SpotLightHelper | `SpotLightHelper` displays and updates the light cone. |
+| r187 helper                                                     | Native entry point and verified scope                                                                                                                           |
+| --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ArrowHelper                                                     | `ArrowGuide` has a movable shaft, cone, direction and length.                                                                                                   |
+| AxesHelper, GridHelper, PolarGridHelper                         | `axesGeometry`, `gridGeometry` and `polarGridGeometry` provide colored line streams.                                                                            |
+| Box3Helper, BoxHelper                                           | `boxLineGeometry` and `setBoxFromObject` provide box edges and subtree bounds. A live bound-to-target guide remains unverified.                                 |
+| CameraHelper                                                    | `CameraHelper` draws the camera frustum and updates its colors and pose.                                                                                        |
+| DirectionalLightHelper, HemisphereLightHelper, PointLightHelper | `collectLightGuide` draws directional, hemispherical and point light shapes. Exact r187 geometry and update behavior remain unverified.                         |
+| PlaneHelper                                                     | `PlaneGuide` updates an outline and translucent face from a mutable plane. [Transformed r187 vertex comparisons](../packages/fourjs/tests/plane-guide.test.mjs) |
+| SkeletonHelper                                                  | `SkeletonGuide.updatePose` refreshes bone links.                                                                                                                |
+| SpotLightHelper                                                 | `SpotLightHelper` displays and updates the light cone.                                                                                                          |
 
 ### Core curve modules and ShapeUtils
 
