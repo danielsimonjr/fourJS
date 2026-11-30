@@ -80,3 +80,5 @@ slot 1 for its walls and bevels. Set `bevelEnabled` with `bevelThickness`,
 `bevelSize`, `bevelOffset` and `bevelSegments` for rounded edges, or provide an
 arc-length `extrudePath` and `steps` to sweep the outlines along a curve. Both
 this builder and `font.geometry()` accept an `uvMapper` for solid text.
+
+With fixed `curveSegments`, typeface geometry classifies glyph outlines and holes at the r187 font resolution before sampling the requested display resolution. Reducing subdivisions preserves the glyph’s contour roles. Omitting `curveSegments` from `TypefaceFont.geometry` retains tolerance-based flattening.
