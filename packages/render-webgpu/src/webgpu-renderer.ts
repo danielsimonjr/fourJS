@@ -5112,7 +5112,7 @@ export class WebgpuRenderer implements Renderer {
         : (material.alphaCutoff ?? 0);
     // The coverage word preserves the lit opaque/mask values 0/1. Unlit
     // opaque, blend and mask use 2, 3 and 4 in the same uniform layout.
-    staging[normal + 11] = this.#transmission.opticalPass
+    const surfaceMode = this.#transmission.opticalPass
       ? (this.#transmission.diffusePass === "color"
           ? 9
           : this.#transmission.diffusePass === "auxiliary"
@@ -5135,6 +5135,9 @@ export class WebgpuRenderer implements Renderer {
           : material.alphaCutoff == null
             ? 0
             : 1;
+    staging[normal + 11] = material.alphaHash
+      ? surfaceMode + (surfaceMode < 0 ? -32 : 32)
+      : surfaceMode;
     const emissiveBase = base + STANDARD_EMISSIVE_OFFSET / 4;
     const emissive = material.emissive;
     staging[emissiveBase] = emissive[0];

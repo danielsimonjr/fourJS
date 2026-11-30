@@ -327,11 +327,14 @@ export {
   type PointerLockSurface,
 } from "./pointer-lock-controls.js";
 export { createGroundedSkybox } from "./grounded-skybox.js";
+export { RoomEnvironment } from "./room-environment.js";
 export {
   collectAudioConeGuide,
   type AudioConeGuideOptions,
 } from "./audio-cone-guide.js";
 export { TextureHelper } from "./texture-helper.js";
+export { ArcballControls, type ArcballClock } from "./arcball-controls.js";
+export { ArcballGizmo } from "./arcball-gizmo.js";
 export { MapControls, type MapControlSurface } from "./map-controls.js";
 export { TransformGizmo } from "./transform-gizmo.js";
 

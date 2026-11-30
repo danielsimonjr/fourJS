@@ -598,9 +598,9 @@ export class Vector3 {
   setFromMatrixScale(m: Matrix4): this {
     const e = m.elements;
     return this.set(
-      Math.sqrt(axisLengthSquared(e, 0)),
-      Math.sqrt(axisLengthSquared(e, 4)),
-      Math.sqrt(axisLengthSquared(e, 8)),
+      Math.hypot(e[0], e[1], e[2]),
+      Math.hypot(e[4], e[5], e[6]),
+      Math.hypot(e[8], e[9], e[10]),
     );
   }
 

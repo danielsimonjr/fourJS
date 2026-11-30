@@ -118,6 +118,10 @@ A `ClippingGroup` applies its `clippingPlanes` to descendant meshes, including w
 
 `setMaterialClippingPlanes(material, planes, mode)` clips mesh triangles, lines and points in world coordinates before color, depth, shadow and GPU picking. Meshes that share the material share the live `Plane[]`. A negative signed distance falls behind a plane. The default `"union"` removes points behind any plane. `"intersection"` removes only points behind every plane. An empty list keeps all primitives. Call the returned controller's `dispose()` to remove clipping and release its generated meshes. The native render list caches clipped geometry per mesh until its world transform, planes, source or deformation changes. Vertex attributes are interpolated at cut edges and section interiors remain open.
 
+`new SmaaPass().createPasses({ source, edges, weights, target })` builds the color edge, blending weight and neighborhood stages of SMAA 1x medium. Supply two distinct linear RGBA scratch targets matching the source size and register the backend’s node-material pipeline. Execute the passes in order and call `dispose()` on the `SmaaPass` when finished. Edge detection compares local RGB contrast at a default threshold of 0.1. The weight pass searches up to 16 source pixels per direction using the original SMAA lookup values. The final pass blends RGB in gamma-corrected space and interpolates alpha. The area table contains only the texels addressable by this preset.
+
+Uses SMAA. Copyright (C) 2011 by Jorge Jimenez, Jose I. Echevarria, Tiago Sousa, Belen Masia, Fernando Navarro and Diego Gutierrez. [SMAA license](SMAA-LICENSE)
+
 `createScreenSpaceReflectionPass({ source, camera, target, maxDistance, thickness, opacity })` reflects visible scene color from surfaces of any orientation. Render one camera into a target with sampleable depth and register the backend’s node-material pipeline. Sixteen samples trace each view-space ray. The first visible surface within the thickness band contributes its color. Distance falloff is enabled by default. An optional linear `normals` texture encodes view-space normals as RGB in [0, 1] and reflectivity in alpha. Otherwise the pass derives geometric normals from depth. Only the nearest depth surface at each pixel is available, so hidden geometry, geometry outside the view and intersections between samples can be missed. Planar capture remains available for mirrors that need offscreen content.
 
 `createGroundTruthAmbientOcclusionPasses({ source, camera, scratch: [a, b], target })` computes ambient visibility by integrating the two angular horizons in each view-space slice. Render a single camera into a target with sampleable depth. Provide two separate, equally sized linear color targets, preferably `rgba16float`, and register the native node-material pipeline. Execute the returned passes in order. The default resolve uses a 16-tap Poisson filter weighted by visibility, plane distance and surface normal. It multiplies scene RGB by visibility and preserves alpha.
@@ -215,6 +219,8 @@ Cloud banks use four drifting gradient-noise octaves. Set `cloudCoverage` to zer
 
 `PointCloud` takes point-mode `BufferGeometry` and a `PointMaterial` from `@fourjs/materials`. Indices and draw ranges select the points. Its fixed size is measured in physical viewport pixels. Perspective attenuation multiplies the size by half the viewport height divided by positive view depth. Orthographic cameras use fixed sizes. The WebGL standard pipeline must be registered. Both native renderers and their ID passes use the same oriented quads, RGBA vertex colors, sprite texture and alpha cutoff. Each view caches its expanded geometry. Dispose the cloud to release those buffers.
 
+Use `CameraFacingSprite(material, { anchor, width, height, screenRotation, sizeAttenuation })` for a textured quad that faces each active camera. Rotation is in radians around the anchor. Set `sizeAttenuation: false` for a constant apparent size as perspective depth changes. The standard `Sprite` draws in its local XY plane. Color rendering, GPU picking and CPU camera-ray picking share the facing transform. A camera-facing sprite owns its quad and borrows its material and texture.
+
 ### Offscreen multisampling
 
 Pass `samples: 4` to `RenderTarget`, a render-graph transient, a cube camera, or the surface options of `TextureSliceTarget`. The default is one sample per pixel. Both GPU backends retain per-sample color and depth across scene draws and resolve color after each pass. Materials, effects, copies and `readPixels` consume the resolved color texture. A slice write resolves into the selected mip and layer. Other layers and levels keep their contents.
@@ -231,6 +237,8 @@ Use `new StereoCamera({ aspect: 1 })` for full-frame eye targets. Update the rig
 
 ### Dot screen and film effects
 
+`createRgbHalftonePasses({ source, scratch: [a, b], target })` simulates separate red, green and blue print screens. Give it two linear RGBA targets matching the source size and execute the returned passes in order with the native node-material pipeline registered. Linear `rgba16float` scratch targets preserve the separation values before blending. The default dots use four-pixel spacing and 15°, 30° and 45° rotations. Each pixel evaluates four neighboring cells and samples nine source colors per cell. Use `shape` to select dot, ellipse, line, square or diamond. `scatter` jitters the cell positions. `blendMode` selects linear, multiply, add, lighter or darker, and `blending` controls the mix. Greyscale averages the screened RGB result. Enabled screening writes opaque alpha. Set `disabled` for a direct RGBA copy.
+
 `DotScreenPass` rotates and scales a halftone pattern in source-pixel coordinates. Edit its `center`, `angle` or `scale` and call `pass.render(renderer, source, target)` after rendering the scene. It reads the current source dimensions each frame.
 
 `FilmPass(intensity, grayscale)` adds animated grain. Call `pass.render(renderer, source, target, deltaSeconds)` to advance its clock. For a declarative screen-effect pass, `film.effect(timeSeconds)` evaluates at an absolute time and `dots.effect(source.width, source.height)` produces the halftone graph. Both preserve source alpha and use the native screen shader pipeline.
@@ -245,6 +253,10 @@ For a WebCodecs decoder, construct a `VideoFrameTexture` with a readable
 surface such as `new OffscreenCanvas(1, 1)`. Each `setFrame(frame)` copies the
 displayed image into restorable texture storage. The caller owns the frame and
 may close it as soon as the call returns.
+
+### Selected mesh outlines
+
+`SelectiveOutlinePass` draws screen-space silhouettes around selected meshes, including mesh descendants of selected groups. Render the scene color into a target, then call `pass.render(renderer, scene, camera, selected, source, destination)`. Omit the destination to present on the drawing buffer. The pass captures selected and occluding depths independently, detects exterior edges and applies a separable Gaussian blur. Set `visibleEdgeColor` and `hiddenEdgeColor` as linear RGB triples, `edgeStrength` for the additive overlay, and `edgeThickness` for its blur radius. The default `downSampleRatio` is 2. The overlay preserves the source alpha. Register the backend node-material pipeline and the WebGL effect pipeline before renderer initialization. Call `dispose()` to release the capture material and intermediate targets.
 
 Use `createSceneTransitionPass({ from, to, progress, mask, threshold, target })`
 to blend two rendered scenes. Progress runs from zero to one. Omit the mask

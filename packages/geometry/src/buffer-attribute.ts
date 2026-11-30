@@ -36,6 +36,7 @@ export class BufferAttribute {
   /** Monotonic revision used by GPU uploads after in-place edits. */
   version = 0;
   readonly count: number;
+  readonly #divisor: number;
   constructor(
     readonly array: AttributeArray,
     readonly itemSize: AttributeSize,
@@ -64,6 +65,14 @@ export class BufferAttribute {
     if (rate !== "vertex" && rate !== "instance")
       throw new RangeError("Unknown attribute input rate.");
     this.count = array.length / itemSize;
+    const signed =
+      array instanceof Int8Array ||
+      array instanceof Int16Array ||
+      array instanceof Int32Array;
+    this.#divisor =
+      normalized && !(array instanceof Float32Array)
+        ? 2 ** (array.BYTES_PER_ELEMENT * 8 - Number(signed)) - 1
+        : 0;
   }
   /** Announces in-place edits to the packed source data. */
   markDirty(): void {
@@ -89,13 +98,41 @@ export class BufferAttribute {
   toFloat32(): Float32Array {
     const a = this.array;
     if (a instanceof Float32Array) return a;
-    if (!this.normalized) return Float32Array.from(a);
-    const signed =
-      a instanceof Int8Array ||
-      a instanceof Int16Array ||
-      a instanceof Int32Array;
-    const max = 2 ** (a.BYTES_PER_ELEMENT * 8 - Number(signed)) - 1;
-    return Float32Array.from(a, (value) => Math.max(-1, value / max));
+    return this.#divisor
+      ? Float32Array.from(a, (value) => this.decode(value))
+      : Float32Array.from(a);
+  }
+  private decode(value: number): number {
+    return this.#divisor ? Math.max(-1, value / this.#divisor) : value;
+  }
+  /** Reads one decoded scalar from a packed element. */
+  getComponent(index: number, component: number): number {
+    if (
+      !Number.isInteger(index) ||
+      index < 0 ||
+      index >= this.count ||
+      !Number.isInteger(component) ||
+      component < 0 ||
+      component >= this.itemSize
+    )
+      throw new RangeError("Attribute component outside packed storage.");
+    return this.decode(this.array[index * this.itemSize + component]);
+  }
+  /** Reads component 0 of a packed element. */
+  getX(index: number): number {
+    return this.getComponent(index, 0);
+  }
+  /** Reads component 1 of a packed element. */
+  getY(index: number): number {
+    return this.getComponent(index, 1);
+  }
+  /** Reads component 2 of a packed element. */
+  getZ(index: number): number {
+    return this.getComponent(index, 2);
+  }
+  /** Reads component 3 of a packed element. */
+  getW(index: number): number {
+    return this.getComponent(index, 3);
   }
   /** Copies source storage, optionally gathering per-vertex entries in a new order. */
   clone(order?: Uint16Array | Uint32Array): BufferAttribute {

@@ -37,6 +37,46 @@ export async function loadProbe(
 
 /** Checks the actual pixels produced by each GPU backend's cube-map pass. */
 export function registerCubeBackgroundTest(): void {
+  test("RGB halftone screen shapes and blend modes follow the r187 pixel output", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "rgb-halftone-page.ts", "[data-halftone='ready']");
+    const results = await page.evaluate(
+      (gpu) => window.rgbHalftoneProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    for (const r of results) {
+      expect(r.alpha).toBe(0);
+      expect(r.max, JSON.stringify(results)).toBeLessThanOrEqual(1);
+      if (r.name === "copy") expect(r.max).toBe(0);
+      else expect(r.levels).toBeGreaterThan(8);
+      if (r.name === "grey") expect(r.grey).toBe(0);
+    }
+  });
+  test("SMAA edges, search weights and neighborhood pixels match r187 on diagonal and intersecting edges", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "smaa-page.ts", "[data-smaa='ready']");
+    const stages = await page.evaluate(
+      (gpu) => window.smaaProbe(gpu ? "webgpu" : "webgl", 64, 32),
+      info.project.name === "webgpu",
+    );
+    expect(stages[0].nonzero).toBeGreaterThan(100);
+    expect(stages[1].nonzero).toBeGreaterThan(30);
+    for (const stage of stages)
+      expect(stage.maxError, JSON.stringify(stages)).toBeLessThanOrEqual(2);
+    expect(stages[2].smoothed).toBeGreaterThan(40);
+    const odd = await page.evaluate(
+      (gpu) => window.smaaProbe(gpu ? "webgpu" : "webgl", 40, 28),
+      info.project.name === "webgpu",
+    );
+    expect(odd[0].maxError).toBe(0);
+    // The reference branches on nonzero residues of bilinear filtering at empty edge centers.
+    // Native treats the binary edge center as a flag, eliminating those isolated ghost weights.
+    expect(odd[1].changed, JSON.stringify(odd)).toBeLessThanOrEqual(16);
+    expect(odd[2].changed, JSON.stringify(odd)).toBeLessThanOrEqual(16);
+    expect(odd[2].smoothed).toBeGreaterThan(40);
+  });
   test("GTAO horizon visibility and edge-aware denoise follow the r187 GPU reference", async ({
     page,
   }, info) => {
@@ -171,6 +211,29 @@ export function registerCubeBackgroundTest(): void {
     ]);
   });
 
+  test("room capture preserves r187 emitter positions and HDR radiance on all six faces", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "room-environment-page.ts",
+      "[data-studio-room='ready']",
+    );
+    for (const size of [48, 64]) {
+      const frame = await page.evaluate(
+        ({ gpu, size }) => window.captureRoom(gpu, size),
+        { gpu: info.project.name === "webgpu", size },
+      );
+      expect(frame.referenceBright).toBeGreaterThan(100);
+      expect(
+        Math.abs(frame.nativeBright - frame.referenceBright),
+      ).toBeLessThanOrEqual(4);
+      expect(frame.interiorMismatches).toBe(0);
+      expect(frame.mismatches).toBeLessThanOrEqual(size === 48 ? 24 : 2);
+      expect(frame.highest).toBeGreaterThanOrEqual(99);
+      expect(frame.levels).toBe(3);
+    }
+  });
   test("dot screen and film passes match r187 on native targets", async ({
     page,
   }, info) => {
@@ -184,6 +247,24 @@ export function registerCubeBackgroundTest(): void {
       expect(frame.alpha).toBe(0);
       expect(frame.range).toBeGreaterThan(10);
     }
+  });
+
+  test("arcball rings render at the picked pivot on native targets", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "arcball-rings-page.ts",
+      "[data-arcball-rings='ready']",
+    );
+    const { initial, shifted, hidden } = await page.evaluate(
+      (gpu) => window.arcballRingPixels(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(Math.min(...initial.counts)).toBeGreaterThan(30);
+    expect(Math.min(...shifted.counts)).toBeGreaterThan(30);
+    expect(shifted.blueX - initial.blueX).toBeCloseTo(12, 0);
+    expect(hidden.counts).toEqual([0, 0, 0]);
   });
 
   test("orientation widget renders colored pickable axes and matches the r187 click orbit", async ({
@@ -206,6 +287,29 @@ export function registerCubeBackgroundTest(): void {
     expect(r.zColor[0]).toBeLessThan(100);
     expect(r.background[0]).toBeGreaterThan(10);
     expect(r.background[0]).toBe(r.background[1]);
+  });
+  test("selected screen outlines distinguish visible and occluded edges against r187", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "selective-outline-page.ts",
+      "[data-selective-outline='ready']",
+    );
+    const frames = await page.evaluate(
+      (gpu) => window.selectiveOutlineProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    for (const f of frames) {
+      expect(f.left[0], JSON.stringify(frames)).toBeGreaterThan(12);
+      expect(f.right[1]).toBeGreaterThan(12);
+      expect(f.left[1] + f.right[0]).toBe(0);
+      expect(f.inside).toEqual([0, 0]);
+      expect(f.max, JSON.stringify(frames)).toBeLessThanOrEqual(4);
+    }
+    expect(frames[1].red + frames[1].green).toBeGreaterThan(
+      frames[0].red + frames[0].green,
+    );
   });
   test("transform gizmo renders axis handles and follows a captured drag", async ({
     page,
@@ -259,6 +363,27 @@ export function registerCubeBackgroundTest(): void {
     if (r.restored) expect(r.restored).toEqual([0x8006, 0x8006, 0, 0, 0, 0]);
   });
 
+  test("hashed transparency matches r187 layer populations and preserves repeatable depth coverage", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "alpha-hash-page.ts", "[data-alpha-hash='ready']");
+    const r = await page.evaluate(
+      (gpu) => window.alphaHashProbe(gpu ? "webgpu" : "webgl"),
+      info.project.name === "webgpu",
+    );
+    for (const [i, row] of r.evidence.entries()) {
+      const alpha = [0, 0.25, 0.5, 1][i];
+      expect(row.stable).toBe(true);
+      const expected = [alpha, (1 - alpha) * 0.5, (1 - alpha) * 0.5];
+      for (let ch = 0; ch < 3; ch++) {
+        expect(Math.abs(row.native[ch] - row.reference[ch])).toBeLessThan(0.04);
+        expect(Math.abs(row.native[ch] - expected[ch])).toBeLessThan(0.04);
+      }
+    }
+    expect(r.shaded).toEqual(r.evidence[1].native);
+    expect(r.anchored).toBe(true);
+    expect(r.disabled).toEqual([1, 0, 0]);
+  });
   test("multisample targets resolve four-sample triangle edges, effects and isolated mip layers", async ({
     page,
   }, info) => {
@@ -288,6 +413,26 @@ export function registerCubeBackgroundTest(): void {
     expect(r.resized.some((x) => x > 0 && x < 255)).toBe(true);
   });
 
+  test("camera-facing textured sprites match r187 anchor, scale, rotation, picking and perspective attenuation", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "camera-sprite-page.ts",
+      "[data-camera-sprite='ready']",
+    );
+    const cases = await page.evaluate(
+      (gpu) => window.cameraSpriteProbe(gpu ? "webgpu" : "webgl"),
+      info.project.name === "webgpu",
+    );
+    for (const r of cases) {
+      expect(r.ink).toBeGreaterThan(50);
+      expect(r.changed).toBeLessThanOrEqual(3);
+      expect(r.hitCount).toBeGreaterThan(0);
+      expect(r.hitMismatch).toBe(0);
+      expect(r.maxHitError).toBeLessThan(0.0001);
+    }
+  });
   test("live scene texture helper samples 2D, cube and GPU-written array and volume slices", async ({
     page,
   }, info) => {

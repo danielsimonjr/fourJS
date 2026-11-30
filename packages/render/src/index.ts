@@ -79,12 +79,20 @@ export {
   createGroundTruthAmbientOcclusionPasses,
   type GroundTruthAmbientOcclusionOptions,
 } from "./ground-truth-ambient-occlusion.js";
+export { SmaaPass, type SmaaOptions } from "./smaa.js";
+export {
+  createRgbHalftonePasses,
+  type RgbHalftoneOptions,
+  type HalftoneBlendMode,
+  type HalftoneShape,
+} from "./rgb-halftone.js";
 export { ColorLutEffect, type ColorLutSource } from "./color-lut.js";
 export {
   createDepthOfFieldPass,
   type DepthOfFieldOptions,
 } from "./depth-of-field.js";
 export { AfterimagePass } from "./afterimage.js";
+export { SelectiveOutlinePass } from "./selective-outline.js";
 export { TemporalAntialiasingPass } from "./temporal-antialiasing.js";
 export { createBloomPasses, type BloomOptions } from "./bloom.js";
 export {
@@ -564,3 +572,7 @@ export {
 export { DotScreenPass, FilmPass } from "./dot-film.js";
 
 export { registerExtendedTextureFormats } from "@fourjs/core";
+export {
+  CameraFacingSprite,
+  type CameraFacingSpriteOptions,
+} from "./camera-facing-sprite.js";

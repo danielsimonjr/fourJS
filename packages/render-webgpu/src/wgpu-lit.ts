@@ -239,6 +239,7 @@ export function shadedVertexStageWgsl(
   vertexColors = false,
   secondaryUv = false,
   tangent = false,
+  hashPosition = false,
 ): string {
   let input = `  @location(${String(POSITION_SHADER_LOCATION)}) position : vec3<f32>,`;
   if (normals) {
@@ -292,7 +293,7 @@ ${
   return `struct VertexOutput {
   @builtin(position) position : vec4<f32>,
   @location(0) normal : vec3<f32>,
-  @location(1) worldPosition : vec3<f32>,${tangent ? "\n  @location(5) tangent: vec4<f32>," : ""}${vertexColors ? "\n  @location(3) color : vec4<f32>," : ""}${
+  @location(1) worldPosition : vec3<f32>,${hashPosition ? "\n  @location(6) hashPosition:vec3f," : ""}${tangent ? "\n  @location(5) tangent: vec4<f32>," : ""}${vertexColors ? "\n  @location(3) color : vec4<f32>," : ""}${
     map
       ? `
   @location(2) uv : vec2<f32>,${secondaryUv ? "\n  @location(4) uv1 : vec2<f32>," : ""}`
@@ -306,7 +307,7 @@ ${input}
 ) -> VertexOutput {
   var output : VertexOutput;
 ${morphed}${instanced ? INSTANCE_MATRICES_WGSL : ""}  let world = ${instanced ? "instanceModel" : "draw.model"} * vec4<f32>(${positionName}, 1.0);
-  output.worldPosition = world.xyz;${
+  output.worldPosition = world.xyz;${hashPosition ? "\n  output.hashPosition=position;" : ""}${
     tangent
       ? `
   let tangentModel=${instanced ? "instanceModel" : "draw.model"};

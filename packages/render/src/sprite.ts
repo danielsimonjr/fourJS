@@ -83,8 +83,8 @@
  *
  * `sizeMode: "pixels" | "world"` — world only; pixel sizing needs the viewport's
  * drawing-buffer size inside the vertex stage, which is §61 state the render
- * item does not carry. `billboardMode` — needs the camera inside the model
- * transform, i.e. a per-view render list, which arrives with §87 culling.
+ * item does not carry. CameraFacingSprite supplies billboard orientation and
+ * optional depth-independent sizing separately for each camera.
  * Nine-slice, per-instance data, alpha masks, and normal-mapped sprites each
  * need either a second geometry path or a second texture binding.
  *

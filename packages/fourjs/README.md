@@ -432,6 +432,10 @@ GLB scene export intersects each mesh's draw range with its material groups. It 
 
 Use `await renderTargetToAscii(renderer, target)` after drawing a frame into a readable render target. It returns top-down monospace text. Set `color: true` for preformatted HTML, `alpha: true` to retain opacity, or `block: true` to color cell backgrounds. The character ramp, sampling resolution, inversion and HTML font scale are configurable.
 
+### Arcball focus and orbit
+
+Create `new ArcballControls(camera, () => pickables, target, viewport)` to orbit around a pivot. Double-click or double-tap a surface to ease into focus. A quick rotation continues with angular deceleration on release. Set `enableAnimations = false` for immediate focus and a stationary release. Supply triangle candidates for exact surface intersections. Drag to orbit, use the wheel to zoom, or Shift-wheel on a perspective camera to change the lens while keeping the pivot plane's apparent size. The rig retains camera roll across drags. To display the three axis rings, attach `new ArcballGizmo(controls)` beside the camera and call its `update()` before rendering. Hide it through `visible` and call its `dispose()` to release the line geometry and materials. Call `dispose()` to remove input listeners.
+
 ### Map navigation
 
 Use `new MapControls(camera, target, viewport)` to navigate a Y-up map. Drag with the left mouse button to keep a ground point beneath the cursor, drag with the right button to orbit, and use the wheel or middle button to zoom. A single finger pans on the ground, and two fingers pinch and rotate. Set `screenSpacePanning` for camera-plane panning. The controller exposes its `OrbitRig` and world-space target, and `dispose()` removes its viewport listeners.
@@ -447,3 +451,20 @@ Create a `TransformControls` from `@fourjs/input` and attach the object to edit.
 ### Camera orientation widget
 
 Create `new ViewHelper(camera, canvas)`, set its world-space `center` to the camera's orbit pivot, and forward click events to `handleClick(event)`. In each frame call `update(deltaSeconds)`, render the scene, then call `helper.render(renderer, target)` to overlay the axes on the same destination. The default 128-CSS-pixel widget occupies the bottom-right corner. Set `location.left` or `location.top` to anchor the other edges. Positive endpoints can display custom text with `setLabels("X", "Y", "Z")` and `setLabelStyle(font, color, radius)`. Use `orientTo("negZ")` to select a view programmatically and `dispose()` to release the widget.
+
+To light a model with an indoor studio, capture a `RoomEnvironment` from the
+world origin and filter its HDR cube for the scene's material roughnesses.
+
+```ts
+const room = new RoomEnvironment();
+const camera = new CubeCamera({ hdr: true });
+try {
+  const cube = await camera.update(renderer, room);
+  const environment = createPrefilteredEnvironment(cube);
+  setEnvironmentLight(scene, environment);
+  // Dispose environment when the scene no longer uses it.
+} finally {
+  camera.dispose();
+  room.dispose();
+}
+```

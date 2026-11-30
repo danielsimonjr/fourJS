@@ -312,6 +312,8 @@ interface RenderItemBase {
    * upload it, do not mutate it.
    */
   worldMatrix: Matrix4;
+  /** Authored node transform used for picking when a per-view drawable replaces worldMatrix. */
+  sourceWorldMatrix?: Matrix4;
   /** Vertex data to draw (§53). */
   geometry: BufferGeometry;
   /** §66 sort key 5, copied from the drawable node. */
