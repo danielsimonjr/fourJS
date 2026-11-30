@@ -269,7 +269,7 @@ export function parseThreeObject(
           if (Array.isArray(d.material)) {
             node = new Group();
             for (const group of geometry.groups) {
-              const key = d.material[group.materialIndex];
+              const key: unknown = d.material[group.materialIndex];
               if (key !== undefined && group.start < total)
                 node.add(
                   create(
