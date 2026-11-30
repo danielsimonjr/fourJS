@@ -1,3 +1,4 @@
+import type { AssetLoadingLifecycle } from "./loading-lifecycle.js";
 import type { ReadableBodyLike } from "./bounded-body.js";
 export type { ReadableBodyLike, ByteReaderLike } from "./bounded-body.js";
 import { boundBody, collectBody, concatChunks } from "./bounded-body.js";
@@ -648,6 +649,8 @@ export interface AssetLoader<T> {
  * compile error here rather than a `TypeError` at the first load.
  */
 export interface AssetManagerOptions<TSignal = never> {
+  /** Optional aggregate request activity. Deduplicated waiters share one item. */
+  readonly lifecycle?: AssetLoadingLifecycle;
   /**
    * The IO implementation. Defaults to `globalThis.fetch` bound to
    * `globalThis`; see the module comment for why an IO manager is allowed a
@@ -783,6 +786,8 @@ class PendingAsset {
 
 /** One cache slot: a pending or settled load, plus its reference count. */
 interface CacheEntry {
+  /** Shared cancellation while this entry still has a pending transport or decoder. */
+  pending?: PendingAsset;
   /** The URL, kept for eviction and diagnostics. */
   readonly url: string;
   /**
@@ -1361,6 +1366,7 @@ export class AssetManager<TSignal = never> implements Disposable {
    * reverse insertion order within a loader, loader groups in reverse
    * first-use order.
    */
+  readonly #lifecycle?: AssetLoadingLifecycle;
   readonly #pending = new Set<PendingAsset>();
   readonly #entries = new Map<AssetLoader<unknown>, Map<string, CacheEntry>>();
 
@@ -1401,6 +1407,7 @@ export class AssetManager<TSignal = never> implements Disposable {
   #disposed = false;
 
   constructor(options?: AssetManagerOptions<TSignal>) {
+    this.#lifecycle = options?.lifecycle;
     const transport = options?.fetch ?? resolveGlobalFetch<TSignal>();
     this.#fetch = transport === undefined ? undefined : eraseFetch(transport);
     // Assignable without a cast: `signal` is a covariant position, so an
@@ -1646,8 +1653,10 @@ export class AssetManager<TSignal = never> implements Disposable {
       this.#evict(loader, url, entry);
       entry.abort?.();
     });
+    entry.pending = pending;
     this.#pending.add(pending);
-    const promise = this.#withDeadline(
+    let finish: ((failed?: boolean) => void) | undefined;
+    const work = this.#withDeadline(
       pending.wait(
         this.#run(
           fetchImpl,
@@ -1667,6 +1676,7 @@ export class AssetManager<TSignal = never> implements Disposable {
       entry.abort,
     ).then(
       (value): T => {
+        entry.pending = undefined;
         this.#pending.delete(pending);
         if (pending.failure) {
           disposeValue(value);
@@ -1684,12 +1694,25 @@ export class AssetManager<TSignal = never> implements Disposable {
         return value;
       },
       (error: unknown): never => {
+        entry.pending = undefined;
         this.#pending.delete(pending);
         // Failures are never cached (§76 "retries").
         this.#evict(loader, url, entry);
         throw error;
       },
     );
+    const promise = this.#lifecycle
+      ? work.then(
+          (value) => {
+            finish?.();
+            return value;
+          },
+          (error) => {
+            finish?.(true);
+            throw error;
+          },
+        )
+      : work;
     entry.promise = promise;
     if (!entry.evicted) byUrl.set(url, entry);
     const guarded =
@@ -1699,7 +1722,9 @@ export class AssetManager<TSignal = never> implements Disposable {
     const verified = wantHash
       ? this.#verified(guarded, entry, url, loader, expectedHash)
       : guarded;
-    return this.#withProgress(verified, entry, options?.onProgress);
+    const result = this.#withProgress(verified, entry, options?.onProgress);
+    finish = this.#lifecycle?.start(url);
+    return result;
   }
 
   /**
@@ -2055,15 +2080,18 @@ export class AssetManager<TSignal = never> implements Disposable {
     const timer = this.#timer;
     const handle = this.#abortController?.();
     let aborted = false;
+    let finish: ((failed?: boolean) => void) | undefined;
     const pending = new PendingAsset(url, "stream", () => {
       aborted = true;
       handle?.abort();
+      finish?.(true);
     });
     this.#pending.add(pending);
     const onAbort = () => pending.abort();
     if (signal !== undefined) {
       signal.addEventListener("abort", onAbort);
     }
+    finish = this.#lifecycle?.start(url);
     const refuse = (observed: number): FourError =>
       new FourError(
         "ASSET_LOAD_FAILED",
@@ -2079,6 +2107,7 @@ export class AssetManager<TSignal = never> implements Disposable {
         },
       );
     try {
+      if (pending.failure) throw pending.failure;
       const response = await this.#withDeadline(
         pending.wait(
           (async (): Promise<FetchResponse> => {
@@ -2142,8 +2171,12 @@ export class AssetManager<TSignal = never> implements Disposable {
         }
         yield chunk;
       }
+    } catch (error) {
+      finish?.(true);
+      throw error;
     } finally {
       this.#pending.delete(pending);
+      finish?.();
       signal?.removeEventListener("abort", onAbort);
     }
   }
@@ -2328,7 +2361,7 @@ export class AssetManager<TSignal = never> implements Disposable {
     }
     entry.evicted = true;
     this.#evict(loader, url, entry);
-    entry.abort?.();
+    entry.pending?.abort();
   }
 
   /**
