@@ -1,3 +1,4 @@
+import { FbxModelTable, type FbxModel } from "./fbx-model.js";
 import { binaryFbxMeshes, isBinaryFbx } from "./fbx-binary.js";
 import type { AssetLoader } from "./asset-manager.js";
 import {
@@ -14,6 +15,12 @@ export interface FbxMesh {
   readonly mode: "triangles";
   readonly positions: Float32Array;
   readonly indices: Uint32Array;
+}
+
+/** Static mesh definitions and scene placements from an FBX 7 document. */
+export interface FbxAsset {
+  readonly meshes: readonly FbxMesh[];
+  readonly models: readonly FbxModel[];
 }
 
 /** One named FBX property list and its nested records. */
@@ -150,7 +157,7 @@ function buildMesh(
 /** Loads static mesh definitions from ASCII and binary FBX 7.x files. */
 export function createFbxLoader(
   options: MeshLoaderOptions = {},
-): AssetLoader<{ readonly meshes: readonly FbxMesh[] }> {
+): AssetLoader<FbxAsset> {
   const settings = meshLoaderSettings(options, "FBX");
   return {
     name: "fbx",
@@ -160,15 +167,17 @@ export function createFbxLoader(
         reject("FBX exceeds maximumBytes.");
       if (!settings.decode) reject("FBX requires a text decoder.");
       const budget = new ModelBudget(settings.maximumDecodedBytes, "FBX");
-      if (isBinaryFbx(bytes))
-        return {
-          meshes: await binaryFbxMeshes(
-            bytes,
-            settings.decode,
-            budget,
-            buildMesh,
-          ),
-        };
+      const table = new FbxModelTable(budget);
+      if (isBinaryFbx(bytes)) {
+        const meshes = await binaryFbxMeshes(
+          bytes,
+          settings.decode,
+          budget,
+          buildMesh,
+          table,
+        );
+        return { meshes, models: table.finish(meshes) };
+      }
       const roots = records(settings.decode(bytes), budget);
       const header = roots.find((node) => node.key === "FBXHeaderExtension");
       const version = Number(
@@ -181,6 +190,14 @@ export function createFbxLoader(
         reject("Missing FBX Objects.");
       const meshes: FbxMesh[] = [];
       for (const node of objects.children) {
+        if (node.key === "Model")
+          table.model(
+            node.values,
+            node.children
+              .find((n) => n.key === "Properties70")
+              ?.children.filter((n) => n.key === "P")
+              .map((n) => n.values) ?? [],
+          );
         if (node.key !== "Geometry" || node.values[2] !== "Mesh") continue;
         meshes.push(
           buildMesh(
@@ -192,7 +209,10 @@ export function createFbxLoader(
           ),
         );
       }
-      return { meshes };
+      for (const c of roots.find((n) => n.key === "Connections")?.children ??
+        [])
+        if (c.key === "C") table.connection(c.values);
+      return { meshes, models: table.finish(meshes) };
     },
   };
 }
