@@ -246,6 +246,8 @@ Use `new StereoCamera({ aspect: 1 })` for full-frame eye targets. Update the rig
 
 `createBokehPass({source, camera, target, focusDistance, aperture, maxBlur})` filters a scene color/depth target with a 41-tap aperture. Focus distance is in world units. Signed defocus and horizontal UV blur limits scale the four rings, while aspect defaults to the source target’s current width divided by height.
 
+`createOpticalBokehPass({source, camera, ...lens})` supports thin-lens or manual near/far falloff, normalized autofocus coordinates, chromatic fringing, highlight gain, aperture bias, pentagonal masking, depth smoothing, focus visualization, dithering and vignetting. Pass `focusPoint: null` to use `focusDistance` in meters. The default aperture uses three rings with four samples on the first ring; the graph supports up to 40 off-center gathers. `createBokehDepthPass(source, camera, near, far, target)` provides the companion inverted smooth view-depth visualization.
+
 `createLuminosityHighPassEffect(threshold, width, fallback)` smoothly blends the fallback RGBA into the full source texel as linear luminance rises from `threshold` to `threshold + width`. Defaults are a threshold and width of one and transparent black. A width of zero gives a hard cutoff.
 
 `createHeightNormalEffect(source.width, source.height, normalZ)` converts a red-channel height map to an opaque RGB normal map. The default Z component is 0.05. Smaller positive values make height differences appear steeper.

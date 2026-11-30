@@ -103,6 +103,11 @@ export {
   type DepthOfFieldOptions,
 } from "./depth-of-field.js";
 export { createMipDepthOfFieldEffect } from "./mip-depth-of-field.js";
+export {
+  createOpticalBokehPass,
+  createBokehDepthPass,
+  type OpticalBokehOptions,
+} from "./optical-bokeh.js";
 export { AfterimagePass } from "./afterimage.js";
 export { SelectiveOutlinePass } from "./selective-outline.js";
 export { SceneOptimizer } from "./scene-optimizer.js";
