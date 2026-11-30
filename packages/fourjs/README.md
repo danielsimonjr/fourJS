@@ -8,6 +8,7 @@ Imported glTF skins use per-mesh CPU deformation with native standard shading. A
 
 ## USDZ scene export
 
+`exportMeshSceneUsdz(root)` writes a static triangle-mesh hierarchy to a USDZ package. It exports authored positions, indices, normals, UVs, visibility, local transforms, and standard, Lambert or unlit material values. Geometry is exported in bind pose.
 
 USDZ scene export embeds CPU-backed RGBA8 images in the package. Shared images and materials are stored once when their interpretation agrees. USD Preview Surface represents base color and opacity, emissive, metallic/roughness, normal, occlusion, clearcoat and clearcoat roughness maps. Each binding preserves its UV set, transform and independent wrap axes. Lambert surfaces use diffuse color with zero dielectric reflection. Unlit surfaces use emission. Normal images encode signed green orientation and normal scale in raw texels. Preview renderers derive the normal frame from mesh UVs and choose texture filtering. The export covers the listed Preview Surface inputs. Additional physical lobes and clearcoat-normal maps require another material model.
 
@@ -290,7 +291,6 @@ Add a `SkeletonGuide` for a native skeleton to the scene, then call `guide.updat
 `new SceneCollisionIndex(root, include)` captures selected triangle renderables and their current world transforms into a shared spatial index. Query with rays, spheres or capsules. `sourceOf(triangleIndex)` identifies the original renderable and local face. `resolveCapsule(capsule, translation)` computes a correction across multiple surfaces and leaves the supplied capsule in place.
 
 Call `instantiateTds(asset, resolveTexture)` to build a scene from a decoded 3D Studio file. The root applies the file's unit scale. The optional resolver supplies externally owned diffuse and specular textures. The instance owns its meshes, geometries and materials.
-
 
 `exportMeshSceneObj(root, materialName?)` writes authored triangle meshes, line segments and points in world coordinates, including transforms inherited from outside the subtree. Material references use native IDs unless a resolver supplies names from your MTL library.
 
