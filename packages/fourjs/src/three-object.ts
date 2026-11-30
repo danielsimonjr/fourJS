@@ -14,7 +14,12 @@ import {
 import { parseObjectGeometry } from "./three-primitive.js";
 import { Matrix4 } from "@fourjs/math";
 import { PointMaterial } from "@fourjs/materials";
-import { CameraFacingSprite, Mesh, PointCloud, type Texture } from "@fourjs/render";
+import {
+  CameraFacingSprite,
+  Mesh,
+  PointCloud,
+  type Texture,
+} from "@fourjs/render";
 import { parseThreeEuler } from "./three-euler.js";
 import { bindThreeEnvironment } from "./three-environment.js";
 import {
