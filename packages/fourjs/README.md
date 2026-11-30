@@ -375,3 +375,5 @@ Use a shared `createAudioBufferLoader(audioContext)` with `assets.load(url, load
 to fetch, decode and cache an AudioBuffer. The context's decoder selects supported
 formats and resamples to its sample rate. Call `player.stop(delay)` to schedule a
 stop on the context clock, or `player.stop()` for an immediate reset.
+
+`collectLightGuide(buffer, light, options)` appends the emitter shape to a world-space debug line buffer. Point and spot guides use the light’s range or an explicit display distance. Area-light guides use the transformed emitter corners. Call again after moving the light or changing its shape.
