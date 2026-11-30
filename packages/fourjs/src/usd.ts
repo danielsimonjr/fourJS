@@ -176,6 +176,7 @@ export function instantiateUsd(asset: UsdAsset): UsdInstance {
         });
         if (shader) shaders.set(material, shader);
         const mesh = new Mesh(geom, material);
+        if (draw?.ids) mesh.metadata.usdPointIds = draw.ids;
         if (draw?.widths) mesh.metadata.usdWidths = draw.widths;
         meshes.push(mesh);
         mesh.name = prim.name;

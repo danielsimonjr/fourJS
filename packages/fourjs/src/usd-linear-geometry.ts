@@ -6,11 +6,30 @@ import { usdNumbers, usdStream } from "./usd-geometry.js";
 export function usdLinearGeometry(prim: UsdPrim): {
   geometry: BufferGeometry;
   widths?: Float32Array;
+  ids?: BigInt64Array;
 } {
   const raw = prim.properties.get("points")?.value ?? [];
   if (!Array.isArray(raw))
     throw new Error("USD point geometry requires positions.");
   const points = raw.map((p) => usdNumbers(p, 3));
+  const rawIds =
+    prim.typeName === "Points" ? prim.properties.get("ids")?.value : undefined;
+  let ids: BigInt64Array | undefined;
+  if (rawIds !== undefined) {
+    if (!Array.isArray(rawIds) || rawIds.length !== points.length)
+      throw new RangeError("USD points require one ID per vertex.");
+    ids = BigInt64Array.from(rawIds, (value) => {
+      if (
+        typeof value !== "bigint" &&
+        !(typeof value === "number" && Number.isSafeInteger(value))
+      )
+        throw new RangeError("Invalid USD point ID.");
+      const id = BigInt(value);
+      if (BigInt.asIntN(64, id) !== id)
+        throw new RangeError("USD point ID outside int64 range.");
+      return id;
+    });
+  }
   const curves = prim.typeName === "BasisCurves";
   const counts = curves
     ? usdNumbers(prim.properties.get("curveVertexCounts")?.value ?? [])
@@ -71,6 +90,7 @@ export function usdLinearGeometry(prim: UsdPrim): {
     offset += count;
   });
   return {
+    ids,
     widths: width ? Float32Array.from(widths) : undefined,
     geometry: new BufferGeometry({
       mode: curves ? "lines" : "points",

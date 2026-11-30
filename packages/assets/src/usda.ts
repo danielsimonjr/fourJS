@@ -2,7 +2,13 @@ import { ModelBudget, modelError } from "./model-package.js";
 
 /** An authored scalar, tuple, array or dictionary in a USD layer. */
 export type UsdValue =
-  string | number | boolean | null | UsdValue[] | ReadonlyMap<string, UsdValue>;
+  | string
+  | number
+  | bigint
+  | boolean
+  | null
+  | UsdValue[]
+  | ReadonlyMap<string, UsdValue>;
 /** An attribute or relationship and its authored metadata. */
 export interface UsdProperty {
   readonly typeName: string;
@@ -58,14 +64,14 @@ export function parseUsda(text: string, budget: ModelBudget): UsdLayer {
   function literal(t: string): string {
     return /^["'@<]/.test(t) ? t.slice(1, -1).replace(/\\(["'\\])/g, "$1") : t;
   }
-  function value(depth: number): UsdValue {
+  function value(depth: number, integer64 = false): UsdValue {
     if (depth > 128 || !token) fail("Invalid USDA value nesting.");
     budget.take(16);
     if (token === "[" || token === "(") {
       const end = next() === "[" ? "]" : ")";
       const result: UsdValue[] = [];
       while (String(token) !== end) {
-        result.push(value(depth + 1));
+        result.push(value(depth + 1, integer64));
         if (String(token) === ",") next();
       }
       next();
@@ -74,6 +80,8 @@ export function parseUsda(text: string, budget: ModelBudget): UsdLayer {
     if (token === "{") return fields("{", "}", depth + 1);
     if (/^[}\]),=]$/.test(token)) fail("Unexpected delimiter in USDA value.");
     const t = next();
+    if (integer64 && /^[-+]?\d+$/.test(t) && !Number.isSafeInteger(Number(t)))
+      return BigInt(t);
     if (t === "true" || t === "false") return t === "true";
     if (t === "None") return null;
     return /^[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?$/i.test(t)
@@ -154,7 +162,7 @@ export function parseUsda(text: string, budget: ModelBudget): UsdLayer {
       let authored: UsdValue | undefined;
       if (String(token) === "=") {
         next();
-        authored = value(depth);
+        authored = value(depth, /^(?:u?int64)(?:\[\])?$/.test(type));
       }
       const meta =
         String(token) === "("

@@ -68,3 +68,13 @@ it.each([
     s.dispose();
   },
 );
+
+it("retains exact signed 64-bit point IDs", async () => {
+  const s = await load(
+    'def Points "P" { point3f[] points=[(0,0,0),(1,0,0),(2,0,0)] int64[] ids=[-9223372036854775808,42,9223372036854775807] }',
+  );
+  expect(s.meshes[0].metadata.usdPointIds).toEqual(
+    BigInt64Array.of(-(1n << 63n), 42n, (1n << 63n) - 1n),
+  );
+  s.dispose();
+});
