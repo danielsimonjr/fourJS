@@ -193,14 +193,15 @@ jobs:
 
       - *install_dependencies
 
-      - name: Build
-        run: bun run build
-
-      - name: Build examples
-        run: bun run examples:build
-
-      - name: Install Playwright Chromium
-        run: bunx playwright install --with-deps --only-shell chromium
+      - name: Build examples and install Playwright Chromium
+        run: |
+          # The examples need compiled packages. Chromium and its OS dependencies can install independently.
+          (bun run build && bun run examples:build) &
+          build_pid=$!
+          install_status=0
+          bunx playwright install --with-deps --only-shell chromium || install_status=$?
+          wait "$build_pid" || exit $?
+          exit "$install_status"
 
       - name: Browser test
         timeout-minutes: 20

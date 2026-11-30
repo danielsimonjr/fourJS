@@ -7,6 +7,7 @@ import {
 } from "@fourjs/materials";
 import { Group, MorphWeights, OrthographicCamera, Scene } from "@fourjs/scene";
 import {
+  BatchedMesh,
   Mesh,
   MotionVectorPass,
   Renderable,
@@ -169,4 +170,50 @@ it("keeps completed morph poses independent of failed frames and releases its sc
   pass.dispose();
   expect(owned.disposed).toBe(true);
   expect(shape.disposed || next.disposed || material.disposed).toBe(false);
+});
+
+it("submits one camera-sorted batch draw, honors per-instance ranges and borrows registered shapes", () => {
+  const material = new UnlitMaterial(),
+    tile = planeGeometry(),
+    batch = new BatchedMesh(material);
+  const id = batch.addGeometry(tile),
+    first = batch.addInstance(id),
+    second = batch.addInstance(id);
+  batch.setDrawRangeAt(second, 3, 3);
+  const scene = new Scene(),
+    c = new OrthographicCamera(),
+    dst = new RenderTarget({ width: 4, height: 4, format: "rgba16float" });
+  scene.add(batch);
+  let geometry = tile,
+    draw = 0;
+  const r = {
+    render(s: Scene) {
+      draw = s.children.length;
+      geometry = (s.children[0] as Mesh).geometry;
+    },
+  };
+  const pass = new MotionVectorPass();
+  pass.render(r, scene, c, dst);
+  expect(draw).toBe(1);
+  expect(geometry.drawCount).toBe(9);
+  expect(
+    geometry.getAttribute("previousBatchPosition")!.array.every((v) => v === 0),
+  ).toBe(true);
+  batch.setVisibleAt(first, false);
+  pass.render(r, scene, c, dst);
+  expect(draw).toBe(1);
+  expect(geometry.drawCount).toBe(3);
+  expect(
+    Array.from(geometry.getAttribute("previousBatchPosition")!.array).filter(
+      (_, i) => i % 4 === 3,
+    ),
+  ).toEqual([0, 0, 0, 0, 1, 1, 1, 1]);
+  batch.setDrawRangeAt(second, 0, 0);
+  pass.render(r, scene, c, dst);
+  expect(geometry.drawCount).toBe(0);
+  pass.dispose();
+  expect(geometry.disposed).toBe(true);
+  expect(batch.geometry.disposed || tile.disposed || material.disposed).toBe(
+    false,
+  );
 });
