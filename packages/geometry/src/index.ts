@@ -158,6 +158,10 @@ export {
   polygonGeometry2D,
   ringGeometry,
 } from "./primitives.js";
+export {
+  segmentedBoxGeometry,
+  type SegmentedBoxGeometryOptions,
+} from "./segmented-box.js";
 export { geometryMemoryBytes, liveGeometryCount } from "./resource-memory.js";
 export type {
   Point2D,
