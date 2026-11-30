@@ -77,6 +77,10 @@ export interface BoxGeometryOptions {
 
 /** Options of {@link planeGeometry}. Both extents default to 1. */
 export interface PlaneGeometryOptions {
+  /** Number of horizontal subdivisions. Defaults to one. */
+  widthSegments?: number;
+  /** Number of vertical subdivisions. Defaults to one. */
+  heightSegments?: number;
   /** Size along X. */
   width?: number;
   /** Size along Y. */
@@ -325,6 +329,38 @@ export function planeGeometry(
 ): BufferGeometry {
   const hw = requirePositive("width", options.width ?? 1) / 2;
   const hh = requirePositive("height", options.height ?? 1) / 2;
+
+  const columns = requireSegments(
+    "widthSegments",
+    options.widthSegments ?? 1,
+    1,
+  );
+  const rows = requireSegments(
+    "heightSegments",
+    options.heightSegments ?? 1,
+    1,
+  );
+  if (columns > 1 || rows > 1) {
+    const count = (columns + 1) * (rows + 1);
+    const positions = new Float32Array(count * 3);
+    const normals = new Float32Array(count * 3);
+    const uvs = new Float32Array(count * 2);
+    const indices = createIndices(columns * rows * 6, count);
+    for (let row = 0; row <= rows; row++) {
+      const v = 1 - row / rows;
+      for (let column = 0; column <= columns; column++) {
+        const i = row * (columns + 1) + column;
+        const u = column / columns;
+        positions[3 * i] = (2 * u - 1) * hw;
+        positions[3 * i + 1] = (2 * v - 1) * hh;
+        normals[3 * i + 2] = 1;
+        uvs[2 * i] = u;
+        uvs[2 * i + 1] = v;
+      }
+    }
+    gridIndices(rows, columns, indices);
+    return new BufferGeometry({ positions, normals, uvs, indices });
+  }
 
   // prettier-ignore
   const positions = new Float32Array([

@@ -73,7 +73,7 @@ import {
   buildViewRenderList,
   MAX_SHADOWED_PUNCTUAL_LIGHTS,
   MAX_SHADOW_CASCADES,
-  collectSceneLights,
+  collectUnshadowedSceneLights,
   unionViewLayerMask,
   createSceneLights,
   isRenderTargetTexture,
@@ -2252,7 +2252,10 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
         // W6.3: cascades are fitted to the first view's camera (§33: authored
         // view order decides); a frame with no views has nothing to fit.
         if (glClusters) sceneLights.clustered ??= [];
-        collectSceneLights(
+        const collectLights =
+          resolveShadowPipelineFactory()?.collectLights ??
+          collectUnshadowedSceneLights;
+        collectLights(
           root,
           sceneLights,
           unionViewLayerMask(views),

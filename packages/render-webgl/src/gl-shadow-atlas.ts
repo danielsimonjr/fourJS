@@ -104,6 +104,37 @@ float directionalShadowAtlas(vec3 worldPosition, vec3 n) {
 }
 
 #ifndef FOUR_DIRECTIONAL_NODE
+float sampleExtraSun(int k, vec3 position, vec3 n) {
+  vec4 params = shadowPunctualParams[k];
+  vec4 clip = shadowSpotMatrix[k] * vec4(position + n * params.z, 1.0);
+  vec3 c = clip.xyz / clip.w * 0.5 + 0.5;
+  if (any(lessThan(c, vec3(0))) || any(greaterThan(c, vec3(1)))) return 1.0;
+  return shadowTileTaps(params.x, c.xy, c.z - params.y);
+}
+
+float extraSunVisibility(int i, int first, vec3 position, vec3 n) {
+  vec3 settings = punctualParams[i].xyz;
+  int count = int(settings.x);
+  if (count == 1) return sampleExtraSun(first, position, n);
+  float depth = dot(shadowViewDepth, vec4(position, 1.0));
+  for (int j = 0; j < count; j++) {
+    int k = first + j;
+    vec2 range = shadowPunctualRange[k].xy;
+    if (depth > range.y) continue;
+    float visibility = sampleExtraSun(k, position, n);
+    if (settings.y > 0.0) {
+      float blend = 1.0 - (range.y - depth) / ((range.y - range.x) * settings.y);
+      if (blend > 0.0) {
+        float next = 1.0;
+        if (j + 1 < count) next = sampleExtraSun(k + 1, position, n);
+        return mix(visibility, next, settings.z > 0.0 ? smoothstep(0.0, 1.0, blend) : blend);
+      }
+    }
+    return visibility;
+  }
+  return 1.0;
+}
+
 float punctualShadowFactor(int i, vec3 worldPosition, vec3 n) {
   if (!shadowExtended) {
     return 1.0;
@@ -114,6 +145,7 @@ float punctualShadowFactor(int i, vec3 worldPosition, vec3 n) {
   }
   int k = int(entry) - 1;
   vec4 params = shadowPunctualParams[k];
+  if (params.w == 3.0) return extraSunVisibility(i, k, worldPosition, n);
   vec4 range = shadowPunctualRange[k];
   vec3 p = worldPosition + n * params.z;
   if (params.w < 1.5) {

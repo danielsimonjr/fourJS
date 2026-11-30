@@ -4,6 +4,8 @@ Geometry primitives and buffers. Part of [fourJS](../../README.md).
 
 Implements the MVP tier of §50–53 in [`docs/SPECIFICATION.md`](../../docs/SPECIFICATION.md); shipped in Phase 3 (§106). Coordinates follow the §7a right-handed Y-up convention.
 
+Use `planeGeometry({ widthSegments, heightSegments })` to subdivide a lit XY plane along either axis. Each grid vertex has a +Z normal and planar UV coordinates.
+
 ## Dashed paths
 
 `dashedLineGeometry(points, { dashSize, gapSize, offset, scale })` returns native line geometry. The pattern follows local 3D distance through corners. Use `closed` to include the closing edge or `segments` to restart the pattern at each independent pair.
@@ -298,5 +300,7 @@ uses the transported normal and binormal. The path supplies the extent and suppr
 the axial bevel. Both endpoints have caps by default; pass `capped: false` to open
 them. Path walls have flat triangle normals and world-projected UVs. The material
 indices are 0 for caps and 1 for walls.
+
+Use `torusGeometry({ arc, thetaStart, thetaLength })` to build an open ring or a partial tube cross-section. All angles are in radians. Both sweeps default to a full turn.
 
 Use `spherePatchGeometry({ phiStart, phiLength, thetaStart, thetaLength })` for an open spherical sector with the r187 longitude and polar-angle conventions. For example, `{ phiLength: Math.PI, thetaLength: Math.PI / 2 }` covers half the longitudes of the northern hemisphere. The texture chart runs from north to south, with half-column offsets at the poles. The existing `sphereGeometry` factory retains its south-first grid for native full-sphere meshes.
