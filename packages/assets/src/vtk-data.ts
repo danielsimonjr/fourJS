@@ -1,13 +1,18 @@
 import { FourError } from "@fourjs/core";
 
-/** Native surface geometry decoded from a VTK POLYDATA dataset. */
-export interface VtkAsset {
-  readonly mode: "triangles";
+/** Native VTK draw primitive, using shared point data or expanded cell attributes. */
+export interface VtkPrimitive {
+  readonly mode: "triangles" | "lines" | "points";
   readonly positions: Float32Array;
   readonly normals?: Float32Array;
   readonly colors?: Float32Array;
   readonly uvs?: Float32Array;
   readonly indices?: Uint32Array;
+}
+
+/** Primary geometry and, for an unstructured grid, all populated primitive streams. */
+export interface VtkAsset extends VtkPrimitive {
+  readonly primitives?: readonly VtkPrimitive[];
 }
 
 /** Raises a format-specific error at the asset boundary. */
@@ -77,6 +82,31 @@ export function vtkSurface(piece: VtkPiece, budget: VtkBudget): VtkAsset {
     for (const i of connectivity)
       if (i >= count) invalidVtk("VTK point index exceeds point count.");
   }
+  return vtkPrimitive(piece, "triangles", corners, budget, (emit) => {
+    for (const { strips, connectivity, offsets, firstCell } of piece.cells) {
+      let start = 0;
+      for (let cell = 0; cell < offsets.length; cell++) {
+        const end = offsets[cell];
+        for (let j = start; j < end - 2; j++) {
+          const flipped = strips && (j - start) % 2 === 1;
+          emit(connectivity[strips ? j : start], firstCell + cell);
+          emit(connectivity[j + (flipped ? 2 : 1)], firstCell + cell);
+          emit(connectivity[j + (flipped ? 1 : 2)], firstCell + cell);
+        }
+        start = end;
+      }
+    }
+  });
+}
+
+/** Copies native streams and resolves each emitted point/cell pair against its source attributes. */
+export function vtkPrimitive(
+  piece: VtkPiece,
+  mode: VtkPrimitive["mode"],
+  corners: number,
+  budget: VtkBudget,
+  draw: (emit: (index: number, cell: number) => void) => void,
+): VtkPrimitive {
   const expand = !!(piece.cellColors || piece.cellNormals);
   const hasNormals = !!(piece.normals || piece.cellNormals),
     hasColors = !!(piece.colors || piece.cellColors);
@@ -113,18 +143,6 @@ export function vtkSurface(piece: VtkPiece, budget: VtkBudget): VtkAsset {
     }
     out++;
   }
-  for (const { strips, connectivity, offsets, firstCell } of piece.cells) {
-    let start = 0;
-    for (let cell = 0; cell < offsets.length; cell++) {
-      const end = offsets[cell];
-      for (let j = start; j < end - 2; j++) {
-        const flipped = strips && (j - start) % 2 === 1;
-        emit(connectivity[strips ? j : start], firstCell + cell);
-        emit(connectivity[j + (flipped ? 2 : 1)], firstCell + cell);
-        emit(connectivity[j + (flipped ? 1 : 2)], firstCell + cell);
-      }
-      start = end;
-    }
-  }
-  return { mode: "triangles", positions, normals, colors, uvs, indices };
+  draw(emit);
+  return { mode, positions, normals, colors, uvs, indices };
 }

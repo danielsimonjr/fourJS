@@ -220,6 +220,44 @@ it("shares binary positions across materials and validates glTF factor bounds", 
   );
   for (const invalid of [NaN, -1])
     expect(() => disperse(invalid)).toThrow(/Dispersion/);
+  for (const props of [
+    { diffuseTransmission: -0.1 },
+    { diffuseTransmissionColor: [0, 2, 0] as const },
+  ])
+    expect(() =>
+      exportMeshHierarchyGlb(
+        [{ geometry, surface: { ...surface, ...props } }],
+        [0],
+      ),
+    ).toThrow(/Diffuse transmission factors/);
+  expect(
+    json(
+      exportMeshHierarchyGlb(
+        [
+          {
+            geometry,
+            surface: {
+              ...surface,
+              diffuseTransmission: 0.55,
+              diffuseTransmissionColor: [0, 0.5, 1],
+            },
+          },
+        ],
+        [0],
+      ),
+    ),
+  ).toMatchObject({
+    materials: [
+      {
+        extensions: {
+          KHR_materials_diffuse_transmission: {
+            diffuseTransmissionFactor: 0.55,
+            diffuseTransmissionColorFactor: [0, 0.5, 1],
+          },
+        },
+      },
+    ],
+  });
   const glass = { ...surface, dispersion: 1.25, transmission: 1 };
   for (const volume of [
     { thickness: 1 },

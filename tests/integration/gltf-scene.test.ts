@@ -597,6 +597,10 @@ it("round-trips embedded PNG rows, RGBA channels, sampler reuse and transformed 
     occlusionStrength: 0.25,
     thickness: 0.85,
     dispersion: 0.82,
+    diffuseTransmission: 0.7,
+    diffuseTransmissionColor: [0.125, 0.5, 1],
+    diffuseTransmissionMap: packed,
+    diffuseTransmissionColorMap: color,
     attenuationDistance: 2.5,
     attenuationColor: [0, 0.45, 0.9],
     thicknessMap: packed,
@@ -633,6 +637,8 @@ it("round-trips embedded PNG rows, RGBA channels, sampler reuse and transformed 
       specularIntensityMap: { rotation: 0.23, offset: [0.4, 0.7] },
       sheenColorMap: { texCoord: 1, rotation: 0.95 },
       sheenRoughnessMap: { offset: [0.3, 0.4] },
+      diffuseTransmissionMap: { offset: [0.125, 0.25] },
+      diffuseTransmissionColorMap: { texCoord: 1, rotation: 0.4 },
       thicknessMap: { texCoord: 1, rotation: 0.6, offset: [0.25, 0.75] },
       transmissionMap: { texCoord: 1, offset: [0.25, 0.5] },
       specularColorMap: { texCoord: 1, repeat: [0.8, 0.6] },
@@ -726,6 +732,15 @@ it("round-trips embedded PNG rows, RGBA channels, sampler reuse and transformed 
   expect(document.extensionsUsed).toContain("KHR_materials_volume");
   expect(document.extensionsUsed).toContain("KHR_materials_dispersion");
   expect(a.material.dispersion).toBe(0.82);
+  expect(document.extensionsUsed).toContain(
+    "KHR_materials_diffuse_transmission",
+  );
+  expect(a.material.diffuseTransmission).toBe(0.7);
+  expect(a.material.diffuseTransmissionColor).toEqual([0.125, 0.5, 1]);
+  expect(a.material.diffuseTransmissionMap).toBe(a.material.normalMap);
+  expect(a.material.diffuseTransmissionColorMap).toBe(a.material.map);
+  expect(a.material.textureTransformRows?.[147]).toBe(1);
+  expect(a.material.textureTransformRows?.[138]).toBeCloseTo(0.125);
   expect(a.material.thickness).toBe(0.85);
   expect(a.material.attenuationDistance).toBe(2.5);
   expect(a.material.attenuationColor).toEqual([0, 0.45, 0.9]);
@@ -1056,4 +1071,32 @@ it("round-trips arbitrary node extras and isolates metadata between instances", 
   expect(edited.nodes[1].extras).toEqual(data);
   root.metadata["gltfExtras"] = root;
   expect(() => exportMeshSceneGlb(root)).toThrow();
+});
+
+it("writes tangent morph displacements as validator-compliant VEC3 accessors", async () => {
+  const geometry = new BufferGeometry({
+    positions: Float32Array.of(0, 0, 0, 1, 0, 0, 0, 1, 0),
+    normals: Float32Array.of(0, 0, 1, 0, 0, 1, 0, 0, 1),
+    uvs: Float32Array.of(0, 0, 1, 0, 0, 1),
+    tangents: Float32Array.of(1, 0, 0, -1, 1, 0, 0, -1, 1, 0, 0, -1),
+    tangents1: Float32Array.of(0, 1, 0, 0, 1, 0, 0, 1, 0),
+  });
+  const mesh = new Mesh(geometry, new StandardMaterial());
+  mesh.addComponent(new MorphWeights([0.5]));
+  const bytes = exportMeshSceneGlb(mesh);
+  const { issues } = await validateBytes(new Uint8Array(bytes));
+  expect(issues.numErrors, JSON.stringify(issues.messages)).toBe(0);
+  const data = new DataView(bytes);
+  const json = JSON.parse(
+    new TextDecoder().decode(
+      new Uint8Array(bytes, 20, data.getUint32(12, true)),
+    ),
+  );
+  const [target] = json.meshes[0].primitives[0].targets;
+  expect(Object.keys(target)).toEqual(["TANGENT"]);
+  expect(json.accessors[target.TANGENT]).toMatchObject({
+    type: "VEC3",
+    count: 3,
+    componentType: 5126,
+  });
 });

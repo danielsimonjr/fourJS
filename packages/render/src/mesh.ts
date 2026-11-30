@@ -65,7 +65,11 @@
  */
 
 import { FourError } from "@fourjs/core";
-import { CpuSkinning, type BufferGeometry } from "@fourjs/geometry";
+import {
+  CpuMorphing,
+  CpuSkinning,
+  type BufferGeometry,
+} from "@fourjs/geometry";
 import type { Material } from "@fourjs/materials";
 import type { Matrix4 } from "@fourjs/math";
 import { Bone, MorphWeights, Skeleton, type Node } from "@fourjs/scene";
@@ -148,6 +152,7 @@ export class Mesh<M extends Material = SurfaceMaterial> extends Renderable<M> {
 
   #skinningMode: "gpu" | "cpu" | "texture" = "gpu";
 
+  #cpuMorphing: CpuMorphing | null = null;
   #cpuSkinning: CpuSkinning | null = null;
 
   /**
@@ -207,6 +212,18 @@ export class Mesh<M extends Material = SurfaceMaterial> extends Renderable<M> {
   updateCpuGeometry(worldOf?: (node: Node) => Matrix4): BufferGeometry {
     const source = super.geometry;
     const skeleton = this.skeleton;
+    if (
+      !skeleton &&
+      this.material.kind === "standard" &&
+      (source.positions1 ||
+        source.normals1 ||
+        source.tangents1 ||
+        source.extraMorphTargets?.length)
+    ) {
+      const weights = this.morphTargetWeights;
+      if (weights)
+        return (this.#cpuMorphing ??= new CpuMorphing(source)).update(weights);
+    }
     if (this.#skinningMode !== "cpu" || skeleton === null) {
       return source;
     }
@@ -216,6 +233,8 @@ export class Mesh<M extends Material = SurfaceMaterial> extends Renderable<M> {
   }
 
   override set geometry(value: BufferGeometry) {
+    this.#cpuMorphing?.dispose();
+    this.#cpuMorphing = null;
     this.#cpuSkinning?.dispose();
     this.#cpuSkinning = null;
     super.geometry = value;
@@ -223,6 +242,8 @@ export class Mesh<M extends Material = SurfaceMaterial> extends Renderable<M> {
 
   /** Releases only generated CPU geometry; shared authored resources remain alive. */
   dispose(): void {
+    this.#cpuMorphing?.dispose();
+    this.#cpuMorphing = null;
     this.#cpuSkinning?.dispose();
     this.#cpuSkinning = null;
   }

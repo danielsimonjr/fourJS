@@ -90,6 +90,7 @@ export class CurveFlow {
       positions: Float32Array | undefined,
       normals: Float32Array | undefined,
       tangents?: Float32Array,
+      tangentWidth = 4,
     ) {
       for (let i = 0; i < original.length; i += 3) {
         const x = original[i] - originX,
@@ -106,7 +107,7 @@ export class CurveFlow {
             center.z + along * tangent.z + y * normal.z + z * binormal.z;
         }
         if (normals) rotate(normals, i);
-        if (tangents) rotate(tangents, (i / 3) * 4);
+        if (tangents) rotate(tangents, (i / 3) * tangentWidth);
       }
       if (
         (positions && !positions.every(Number.isFinite)) ||
@@ -120,14 +121,22 @@ export class CurveFlow {
     const output = source.clone();
     try {
       bake(source.positions, output.positions, output.normals, output.tangents);
-      if (output.positions1 || output.normals1)
+      if (output.positions1 || output.normals1 || output.tangents1)
         bake(
           source.positions1 ?? source.positions,
           output.positions1,
           output.normals1,
+          output.tangents1,
+          3,
         );
       for (const target of output.extraMorphTargets ?? [])
-        bake(target.positions, target.positions, target.normals);
+        bake(
+          target.positions,
+          target.positions,
+          target.normals,
+          target.tangents,
+          3,
+        );
       output.markDirty();
       return output;
     } catch (error) {

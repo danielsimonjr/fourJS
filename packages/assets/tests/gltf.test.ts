@@ -713,6 +713,28 @@ describe("document shell", () => {
     ])
       await expectRefusal(load(scene(ext)), /Sheen factors/);
   });
+  it("reads diffuse transmission defaults and validates the individual factors", async () => {
+    const scene = (ext: Record<string, unknown>) =>
+      corrupt(triangleDocument(), (c) => {
+        c.extensionsUsed = c.extensionsRequired = [
+          "KHR_materials_diffuse_transmission",
+        ];
+        c.materials = [
+          { extensions: { KHR_materials_diffuse_transmission: ext } },
+        ];
+      });
+    expect((await load(scene({}))).materials[0]).toMatchObject({
+      diffuseTransmission: 0,
+      diffuseTransmissionColor: [1, 1, 1],
+      diffuseTransmissionTexture: null,
+      diffuseTransmissionColorTexture: null,
+    });
+    for (const ext of [
+      { diffuseTransmissionFactor: -1 },
+      { diffuseTransmissionColorFactor: [0, 2, 1] },
+    ])
+      await expectRefusal(load(scene(ext)), /Diffuse transmission factors/);
+  });
   it("loads required dispersion with a zero default and a nonnegative domain", async () => {
     const scene = (ext: Record<string, unknown>) =>
       corrupt(triangleDocument(), (c) => {
@@ -1961,7 +1983,7 @@ describe("mesh primitives", () => {
           meshes[0].primitives[0].targets = [{ TANGENT: 0 }];
         }),
       ),
-      /morph-target tangents are refused/,
+      /morph TANGENT requires attributes.TANGENT/,
     );
   });
 

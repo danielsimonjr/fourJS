@@ -26,6 +26,8 @@ export interface GlbSurface {
       | "occlusionTexture"
       | "specularTexture"
       | "specularColorTexture"
+      | "diffuseTransmissionTexture"
+      | "diffuseTransmissionColorTexture"
       | "anisotropyTexture"
       | "iridescenceTexture"
       | "iridescenceThicknessTexture"
@@ -70,6 +72,8 @@ export interface GlbSurface {
   readonly iridescenceThicknessRange?: readonly [number, number];
   readonly sheenColor?: readonly [number, number, number];
   readonly sheenRoughness?: number;
+  readonly diffuseTransmission?: number;
+  readonly diffuseTransmissionColor?: readonly [number, number, number];
   readonly dispersion?: number;
   readonly thickness?: number;
   readonly attenuationColor?: readonly [number, number, number];
@@ -417,6 +421,7 @@ export function exportMeshHierarchyGlb(
     function appendTarget(
       positions?: Float32Array,
       normals?: Float32Array,
+      tangents?: Float32Array,
     ): void {
       const target: Record<string, number> = {};
       if (positions)
@@ -434,15 +439,24 @@ export function exportMeshHierarchyGlb(
           3,
         );
       }
+      if (tangents) {
+        const base = geometry.tangents!;
+        target.TANGENT = append(
+          tangents.map(
+            (value, i) => value - base[4 * Math.floor(i / 3) + (i % 3)],
+          ),
+          3,
+        );
+      }
       targets.push(target);
     }
-    if (geometry.positions1 || geometry.normals1)
-      appendTarget(geometry.positions1, geometry.normals1);
+    if (geometry.positions1 || geometry.normals1 || geometry.tangents1)
+      appendTarget(geometry.positions1, geometry.normals1, geometry.tangents1);
     if (geometry.extraMorphTargets) {
       if (!targets.length && geometry.extraMorphTargets.length)
         throw new RangeError("An extra morph target requires a first target.");
       for (const target of geometry.extraMorphTargets)
-        appendTarget(target.positions, target.normals);
+        appendTarget(target.positions, target.normals, target.tangents);
     }
     return {
       attributes,
@@ -561,6 +575,30 @@ export function exportMeshHierarchyGlb(
       throw new RangeError("Material factors exceed glTF limits.");
     const strength = Math.max(1, ...s.emissive);
     const extensions: Record<string, Record<string, unknown>> = {};
+    const diffuseTransmissionFactor = s.diffuseTransmission ?? 0,
+      diffuseTransmissionColorFactor = s.diffuseTransmissionColor ?? [1, 1, 1];
+    if (
+      ![diffuseTransmissionFactor, ...diffuseTransmissionColorFactor].every(
+        (v) => v >= 0 && v <= 1,
+      )
+    )
+      throw new RangeError("Diffuse transmission factors must be in [0,1].");
+    if (
+      diffuseTransmissionFactor ||
+      diffuseTransmissionColorFactor.some((v) => v !== 1) ||
+      s.textures?.diffuseTransmissionTexture ||
+      s.textures?.diffuseTransmissionColorTexture
+    )
+      extensions["KHR_materials_diffuse_transmission"] = {
+        diffuseTransmissionFactor,
+        diffuseTransmissionColorFactor,
+        diffuseTransmissionTexture: textureInfo(
+          s.textures?.diffuseTransmissionTexture,
+        ),
+        diffuseTransmissionColorTexture: textureInfo(
+          s.textures?.diffuseTransmissionColorTexture,
+        ),
+      };
     const dispersion = s.dispersion ?? 0;
     if (!Number.isFinite(dispersion) || dispersion < 0)
       throw new RangeError("Dispersion must be finite and nonnegative.");

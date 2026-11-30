@@ -1212,3 +1212,208 @@ it("reports unavailable, incomplete or unallocated projection surfaces and tears
     h.renderer.dispose();
   }
 });
+
+it("creates each compositor shape in its requested space and eye layout, observes static redraw and owns only its layers", async () => {
+  const h = await harness(),
+    space = {},
+    fallback = new Group(),
+    under = {},
+    over = {};
+  const image = {
+    colorTexture: {},
+    depthStencilTexture: null,
+    imageIndex: null,
+    viewport: { x: 0, y: 0, width: 8, height: 8 },
+  };
+  const projection = { textureWidth: 8, textureHeight: 8, destroy: vi.fn() };
+  const native = Array.from({ length: 4 }, () => ({
+    needsRedraw: true,
+    destroy: vi.fn(),
+  }));
+  const binding = {
+    createProjectionLayer: () => projection,
+    getViewSubImage: () => image,
+    getSubImage: vi.fn(() => image),
+    createQuadLayer: vi.fn(() => native[0]),
+    createCylinderLayer: vi.fn(() => native[1]),
+    createEquirectLayer: vi.fn(() => native[2]),
+    createCubeLayer: vi.fn(() => native[3]),
+  };
+  const requests: import("../src/webxr-composition.js").WebXRShape[] = [
+    {
+      init: {
+        kind: "quad",
+        width: 3,
+        height: 1,
+        viewPixelWidth: 8,
+        viewPixelHeight: 8,
+        space,
+      },
+      placement: "underlay",
+      draw: vi.fn(),
+    },
+    {
+      init: {
+        kind: "cylinder",
+        radius: 2,
+        centralAngle: 1.3,
+        layout: "stereo-left-right",
+        viewPixelWidth: 8,
+        viewPixelHeight: 8,
+      },
+      draw: vi.fn(),
+    },
+    {
+      init: {
+        kind: "equirect",
+        radius: 0,
+        upperVerticalAngle: 1,
+        isStatic: true,
+        viewPixelWidth: 8,
+        viewPixelHeight: 8,
+      },
+      draw: vi.fn(),
+    },
+    {
+      init: {
+        kind: "cube",
+        orientation: {},
+        viewPixelWidth: 8,
+        viewPixelHeight: 8,
+      },
+      draw: vi.fn(),
+      fallback,
+    },
+  ];
+  const p = await startWebXRPresentation({
+    ...h,
+    projectionLayer: { binding, underlays: [under], overlays: [over] },
+    compositionLayers: requests,
+  });
+  expect(h.session.updateRenderState).toHaveBeenCalledWith({
+    layers: [
+      under,
+      native[0],
+      projection,
+      native[1],
+      native[2],
+      native[3],
+      over,
+    ],
+  });
+  expect(binding.createQuadLayer).toHaveBeenCalledWith({
+    width: 3,
+    height: 1,
+    space,
+    viewPixelWidth: 8,
+    viewPixelHeight: 8,
+  });
+  expect(binding.createCylinderLayer).toHaveBeenCalledWith(
+    expect.objectContaining({ space: h.session.space, radius: 2 }),
+  );
+  expect(p.compositionLayers.size).toBe(4);
+  h.session.frame([]);
+  native[2].needsRedraw = false;
+  h.session.frame([]);
+  expect(requests[0].draw).toHaveBeenCalledTimes(2);
+  expect(requests[1].draw).toHaveBeenCalledTimes(4);
+  expect(requests[1].draw).toHaveBeenCalledWith(
+    image,
+    "right",
+    expect.anything(),
+    native[1],
+  );
+  expect(requests[2].draw).toHaveBeenCalledOnce();
+  expect(fallback.parent).toBeNull();
+  await p.end();
+  for (const layer of native) expect(layer.destroy).toHaveBeenCalledOnce();
+  h.renderer.dispose();
+});
+
+it.each(["unsupported", "no binding", "denied", "stack rejected"] as const)(
+  "displays scene content when native layers are unavailable (%s)",
+  async (reason) => {
+    const h = await harness(),
+      fallback = new Group(),
+      preexisting = new Group();
+    h.scene.add(preexisting);
+    const layer = { textureWidth: 16, textureHeight: 16, destroy: vi.fn() },
+      shape = { needsRedraw: false, destroy: vi.fn() };
+    const unsupported = Object.assign(new Error("unsupported"), {
+      name: "NotSupportedError",
+    });
+    const binding = {
+      createProjectionLayer: () => layer,
+      getViewSubImage: vi.fn(),
+      getSubImage: vi.fn(),
+      createQuadLayer() {
+        if (reason === "unsupported") throw unsupported;
+        return shape;
+      },
+    };
+    if (reason === "stack rejected")
+      h.session.updateRenderState.mockRejectedValueOnce(unsupported);
+    if (reason === "denied") Object.assign(h.session, { enabledFeatures: [] });
+    const requests: import("../src/webxr-composition.js").WebXRShape[] = [
+      {
+        init: { kind: "quad", viewPixelWidth: 1, viewPixelHeight: 1 },
+        fallback,
+        draw: vi.fn(),
+      },
+      {
+        init: { kind: "cube", viewPixelWidth: 1, viewPixelHeight: 1 },
+        fallback: preexisting,
+        draw: vi.fn(),
+      },
+    ];
+    const p = await startWebXRPresentation({
+      ...h,
+      createLayer: () => h.layer,
+      projectionLayer: reason === "no binding" ? undefined : { binding },
+      compositionLayers: requests,
+    });
+    expect(fallback.parent).toBe(h.scene);
+    expect(p.compositionLayers.size).toBe(0);
+    expect(p.projectionLayer).toBe(reason === "unsupported" ? layer : null);
+    if (reason === "stack rejected")
+      expect(shape.destroy).toHaveBeenCalledOnce();
+    await p.end();
+    expect(fallback.parent).toBeNull();
+    expect(preexisting.parent).toBe(h.scene);
+    h.renderer.dispose();
+  },
+);
+
+it("propagates invalid layer descriptors and disposes partial setup", async () => {
+  const h = await harness(),
+    native = { needsRedraw: true, destroy: vi.fn() };
+  const config = {
+    init: { kind: "quad" as const, viewPixelWidth: 1, viewPixelHeight: 1 },
+    draw: vi.fn(),
+  };
+  const projection = { textureWidth: 1, textureHeight: 1, destroy: vi.fn() };
+  await expect(
+    startWebXRPresentation({
+      ...h,
+      compositionLayers: [
+        config,
+        { ...config, init: { ...config.init, kind: "cube" } },
+      ],
+      projectionLayer: {
+        binding: {
+          createProjectionLayer: () => projection,
+          getViewSubImage: vi.fn(),
+          getSubImage: vi.fn(),
+          createQuadLayer: () => native,
+          createCubeLayer() {
+            throw new TypeError("invalid orientation");
+          },
+        },
+      },
+    }),
+  ).rejects.toThrow("invalid orientation");
+  expect(native.destroy).toHaveBeenCalledOnce();
+  expect(projection.destroy).toHaveBeenCalledOnce();
+  expect(h.session.end).toHaveBeenCalledOnce();
+  h.renderer.dispose();
+});
