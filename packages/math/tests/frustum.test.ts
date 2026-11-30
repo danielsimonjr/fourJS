@@ -320,3 +320,17 @@ describe("Frustum containsPoint / intersectsBox", () => {
     expect(constructionCount()).toBe(0);
   });
 });
+
+it("keeps near and far planes in world-space order with reversed depth", () => {
+  for (const far of [40, Infinity]) {
+    const projection = new Matrix4().setPerspective(1, 2, 0.5, far);
+    const expected = new Frustum().setFromViewProjection(projection).planes;
+    projection.setPerspective(1, 2, 0.5, far, "reversed-zero-to-one");
+    const actual = new Frustum().setFromViewProjection(
+      projection,
+      "reversed-zero-to-one",
+    ).planes;
+    for (let i = 0; i < actual.length; i++)
+      expect(actual[i]).toBeCloseTo(expected[i], 10);
+  }
+});

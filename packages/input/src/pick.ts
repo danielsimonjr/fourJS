@@ -271,11 +271,24 @@ export function createPickRay(
     .getViewWorldMatrix(unprojection)
     .multiply(camera.inverseProjectionMatrix);
 
-  const nearZ = depthRange === "zero-to-one" ? 0 : -1;
+  const nearZ =
+    depthRange === "reversed-zero-to-one"
+      ? 1
+      : depthRange === "zero-to-one"
+        ? 0
+        : -1;
   outOrigin.set(ndcX, ndcY, nearZ).applyProjection(unprojection);
   // An infinite perspective far plane has no finite world-space endpoint.
   farPoint
-    .set(ndcX, ndcY, camera.far === Infinity ? 0.5 : 1)
+    .set(
+      ndcX,
+      ndcY,
+      camera.far === Infinity
+        ? 0.5
+        : depthRange === "reversed-zero-to-one"
+          ? 0
+          : 1,
+    )
     .applyProjection(unprojection);
 
   outDirection.copy(farPoint).sub(outOrigin).normalize();

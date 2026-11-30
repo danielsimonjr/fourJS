@@ -11,7 +11,7 @@ const clip = (c: Camera, x: number, y: number, z: number) =>
   new Vector4(x, y, z, 1)
     .applyMatrix4(c.viewMatrix)
     .applyMatrix4(c.projectionMatrix);
-it("reflects the eye and clips precisely at the plane for both native depth ranges and lens types", () => {
+it("reflects the eye and clips precisely at the plane for all depth conventions and lens types", () => {
   for (const source of [
     new PerspectiveCamera({ fieldOfView: 1, aspect: 1, near: 0.1, far: 100 }),
     new OrthographicCamera({
@@ -29,20 +29,30 @@ it("reflects the eye and clips precisely at the plane for both native depth rang
     holder.add(guide);
     source.transform.position.set(0, 0, 4);
     source.updateViewMatrix();
-    for (const range of ["negative-one-to-one", "zero-to-one"] as const) {
+    for (const range of [
+      "negative-one-to-one",
+      "zero-to-one",
+      "reversed-zero-to-one",
+    ] as const) {
       expect(
         guide.update(source, new Plane(new Vector3(0, 0, 2), 0), range),
       ).toBe(true);
       const a = clip(source, 0.4, 0.2, 0),
         b = clip(guide, 0.4, 0.2, 0),
-        near = range === "zero-to-one" ? 0 : -1;
+        near =
+          range === "zero-to-one"
+            ? 0
+            : range === "reversed-zero-to-one"
+              ? 1
+              : -1;
       expect(b.x / b.w).toBeCloseTo(-a.x / a.w, 10);
       expect(b.y / b.w).toBeCloseTo(a.y / a.w, 10);
       expect(b.z / b.w).toBeCloseTo(near, 10);
       const front = clip(guide, 0, 0, 1),
         behind = clip(guide, 0, 0, -1);
-      expect(front.z / front.w).toBeGreaterThan(near);
-      expect(behind.z / behind.w).toBeLessThan(near);
+      const direction = range === "reversed-zero-to-one" ? -1 : 1;
+      expect(direction * (front.z / front.w - near)).toBeGreaterThan(0);
+      expect(direction * (behind.z / behind.w - near)).toBeLessThan(0);
     }
   }
 });

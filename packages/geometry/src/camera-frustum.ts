@@ -36,7 +36,13 @@ function guideVertices(
     );
   const data = new Float32Array(11 * 3),
     h = new Vector4();
-  const near = depthRange === "zero-to-one" ? 0 : -1;
+  const near =
+    depthRange === "reversed-zero-to-one"
+      ? 1
+      : depthRange === "zero-to-one"
+        ? 0
+        : -1;
+  const far = depthRange === "reversed-zero-to-one" ? 0 : 1;
   function project(i: number, x: number, y: number, z: number): void {
     h.set(x, y, z, 1).applyMatrix4(inverse);
     if (!Number.isFinite(h.w) || h.w === 0)
@@ -50,9 +56,9 @@ function guideVertices(
   for (const [i, [x, y]] of corners.entries()) {
     project(i, x, y, near);
     const j = i + 4;
-    if (farDistance === undefined) project(j, x, y, 1);
+    if (farDistance === undefined) project(j, x, y, far);
     else {
-      project(j, x, y, (near + 1) / 2);
+      project(j, x, y, (near + far) / 2);
       const start = i * 3,
         end = j * 3;
       const dz = data[end + 2] - data[start + 2];

@@ -39,7 +39,8 @@ export function projectGaussians(
       "Radial Gaussian sorting requires a local camera position.",
     );
   const world = localToWorld?.elements;
-  const minZ = depthRange === "zero-to-one" ? 0 : -1;
+  const minZ =
+    (depthRange ?? "negative-one-to-one") === "negative-one-to-one" ? -1 : 0;
   let visible = 0;
   for (let i = 0; i < n; i++) {
     const x = positions[i * 3],
@@ -73,7 +74,8 @@ export function projectGaussians(
       a[2] * (c[k + 2] * b[0] + c[k + 4] * b[1] + c[k + 5] * b[2])
     );
   }
-  if (backToFront) sorted.reverse();
+  if (backToFront !== (!radial && depthRange === "reversed-zero-to-one"))
+    sorted.reverse();
   for (const i of sorted) {
     const x = positions[i * 3],
       y = positions[i * 3 + 1],
