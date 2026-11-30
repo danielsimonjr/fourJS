@@ -4,4 +4,4 @@
 "@fourjs/scene": patch
 ---
 
-Reduce shared renderer code by consolidating pooled draw snapshots, render list assembly and transform math.
+Reduce shared renderer code by sharing draw-order comparisons, render list assembly and transform math.

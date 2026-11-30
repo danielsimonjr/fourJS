@@ -119,3 +119,31 @@ describe("cube / array / 3D texture sources (§77, R-30c)", () => {
     t.dispose();
   });
 });
+
+it.each(["r8unorm", "rg8unorm"] as const)(
+  "validates %s storage and accounts for reducing volume mip dimensions",
+  (format) => {
+    const channels = format === "r8unorm" ? 1 : 2;
+    const baseline = textureMemoryBytes();
+    const fields = {
+      width: 5,
+      height: 3,
+      depth: 3,
+      dimension: "3d" as const,
+      format,
+      mipmaps: true,
+    };
+    const t = new Texture({ ...fields, data: new Uint8Array(45 * channels) });
+    expect(t.byteLength).toBe((45 + 2 + 1) * channels);
+    expect(textureMemoryBytes() - baseline).toBe(t.byteLength);
+    expect(
+      () => new Texture({ ...fields, data: new Uint8Array(45 * channels - 1) }),
+    ).toThrow(/bytes/);
+    expect(() => new Texture({ ...fields, role: "color" })).toThrow(/linear/);
+    expect(() => new Texture({ ...fields, colorSpace: "srgb" })).toThrow(
+      /linear/,
+    );
+    t.dispose();
+    expect(textureMemoryBytes()).toBe(baseline);
+  },
+);
