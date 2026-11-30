@@ -23,6 +23,8 @@ interface Accessor {
 
 /** Linear PBR factors and optional embedded texture bindings of a glTF material. */
 export interface GlbSurface {
+  /** Optional application-defined material extension payloads. */
+  readonly customExtensions?: Readonly<Record<string, unknown>>;
   /** Images contain bottom-up RGBA8 texels encoded for the target binding. Samplers use glTF numeric enums. */
   readonly textures?: Partial<
     Record<
@@ -697,6 +699,30 @@ export function exportMeshHierarchyGlb(
     };
   }
 
+  function addExtensions(
+    target: Record<string, unknown>,
+    source: unknown,
+    node = false,
+  ): void {
+    if (source === undefined) return;
+    const custom = cloneJsonValue(source, "customExtensions");
+    if (!custom || typeof custom !== "object" || Array.isArray(custom))
+      throw new TypeError("glTF extensions require an object.");
+    for (const [name, payload] of Object.entries(custom)) {
+      if (
+        !name ||
+        (node && (name === LIGHTS_EXTENSION || name === instancingExtension))
+      )
+        throw new RangeError("Empty or reserved glTF extension name.");
+      if (!payload || typeof payload !== "object" || Array.isArray(payload))
+        throw new TypeError("Each glTF extension payload must be an object.");
+      if (Object.hasOwn(target, name))
+        throw new RangeError("Duplicate glTF extension: " + name);
+      Object.defineProperty(target, name, { value: payload, enumerable: true });
+      extensionsUsed.add(name);
+    }
+  }
+
   function encodeSurface(s: GlbSurface) {
     if (s.color.some((n) => !(n >= 0 && n <= 1)))
       throw new RangeError("Material factors exceed glTF limits.");
@@ -715,8 +741,10 @@ export function exportMeshHierarchyGlb(
     };
     if (s.unlit) {
       extensionsUsed.add("KHR_materials_unlit");
+      const extensions = { KHR_materials_unlit: {} };
+      addExtensions(extensions, s.customExtensions);
       return {
-        extensions: { KHR_materials_unlit: {} },
+        extensions,
         pbrMetallicRoughness: {
           baseColorFactor: s.color,
           baseColorTexture: textureInfo(s.textures?.baseColorTexture),
@@ -930,6 +958,7 @@ export function exportMeshHierarchyGlb(
       };
     }
     for (const key of Object.keys(extensions)) extensionsUsed.add(key);
+    addExtensions(extensions, s.customExtensions);
     return {
       pbrMetallicRoughness: {
         baseColorFactor: s.color,
@@ -1099,20 +1128,7 @@ export function exportMeshHierarchyGlb(
       throw new RangeError("Invalid glTF node morph weights.");
     const extensions = Object.create(null) as Record<string, unknown>;
     for (const source of [node.customExtensions, node.generatedExtensions]) {
-      if (source === undefined) continue;
-      const custom = cloneJsonValue(source, "node.customExtensions");
-      if (!custom || typeof custom !== "object" || Array.isArray(custom))
-        throw new TypeError("glTF node extensions require an object.");
-      for (const [name, payload] of Object.entries(custom)) {
-        if (!name || name === LIGHTS_EXTENSION || name === instancingExtension)
-          throw new RangeError("Empty or reserved glTF node extension name.");
-        if (!payload || typeof payload !== "object" || Array.isArray(payload))
-          throw new TypeError("Each glTF extension payload must be an object.");
-        if (Object.hasOwn(extensions, name))
-          throw new RangeError("Duplicate glTF node extension: " + name);
-        extensions[name] = payload;
-        extensionsUsed.add(name);
-      }
+      addExtensions(extensions, source, true);
     }
     if (light !== undefined) extensions[LIGHTS_EXTENSION] = { light };
     if (node.instances && (draws.length || !node.geometry)) {
