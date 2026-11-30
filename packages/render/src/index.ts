@@ -1,3 +1,4 @@
+export { GlitchPass, type DigitalGlitchSettings } from "./glitch-pass.js";
 export {
   computeMorphedAttributes,
   type MorphedAttributes,
