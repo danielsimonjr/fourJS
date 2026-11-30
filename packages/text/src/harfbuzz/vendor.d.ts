@@ -16,6 +16,9 @@ declare module "harfbuzzjs/hbjs.js" {
     reference_table(tag: string): Uint8Array;
   }
   interface Font extends Handle {
+    glyphToJson(
+      id: number,
+    ): { type: "M" | "L" | "Q" | "C" | "Z"; values: number[] }[];
     setScale(x: number, y: number): void;
   }
   interface Buffer extends Handle {
