@@ -369,6 +369,26 @@ export class BatchedMesh<M extends Material> extends Renderable<M> {
     record.axis[2] = z;
     return record.geometry;
   }
+  /** Visit visible instances and their vertex spans in the camera draw's packed geometry. */
+  visitCameraGeometry(
+    camera: Camera,
+    visit: (
+      instanceId: number,
+      geometryId: number,
+      firstVertex: number,
+      vertexCount: number,
+    ) => void,
+  ): BufferGeometry {
+    const packed = this.geometry;
+    for (const i of this.#instances.values()) {
+      if (i.visible && i.count)
+        visit(i.id, i.geometryId, i.offset, i.baked.vertexCount);
+    }
+    return packed.drawCount
+      ? this.#forView(camera, this.transform.worldMatrix)
+      : packed;
+  }
+
   /** Releases the index buffer cached for a camera which has left the scene. */
   releaseCamera(camera: Camera): void {
     this.#views.get(camera)?.geometry.dispose();
