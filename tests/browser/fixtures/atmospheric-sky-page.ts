@@ -1,3 +1,4 @@
+import { referenceDisc } from "./sky-disc-reference.js";
 import { Vector3 } from "@fourjs/math";
 import {
   AtmosphericSky,
@@ -14,10 +15,15 @@ import {
 } from "@fourjs/scene";
 declare global {
   interface Window {
-    fourAtmosphere(backend: "webgl" | "webgpu"): Promise<number[][]>;
+    fourAtmosphere(
+      backend: "webgl" | "webgpu",
+      disc?: boolean,
+    ): Promise<number[][]>;
+    skyDiscReference: typeof referenceDisc;
   }
 }
-window.fourAtmosphere = async (backend) => {
+window.skyDiscReference = referenceDisc;
+window.fourAtmosphere = async (backend, disc) => {
   const renderer =
     backend === "webgl" ? new WebglRenderer() : new WebgpuRenderer();
   await renderer.initialize({ canvas: document.createElement("canvas") });
@@ -50,6 +56,14 @@ window.fourAtmosphere = async (backend) => {
     return Array.from(new Float32Array(await renderer.readPixels(target)));
   }
   try {
+    if (disc) {
+      const result: number[][] = [];
+      for (const strength of [0, 0.125, 0.5, 1]) {
+        sky.update({ showSunDisc: strength });
+        result.push(await sample(true));
+      }
+      return result;
+    }
     const pixels = [await sample(true), await sample(false)];
     sky.update({
       sunPosition: [1, 0.1, -0.2],
