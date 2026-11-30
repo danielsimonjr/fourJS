@@ -68,6 +68,12 @@ export async function probeNormalFrames(backend: "webgl" | "webgpu") {
     height: 1,
     data: Uint8Array.of(128, 172, 247, 255),
   });
+  const ramp = new Texture({
+    width: 2,
+    height: 1,
+    filter: "linear",
+    data: Uint8Array.of(0, 64, 200, 255, 255, 64, 200, 255),
+  });
   const picking = renderer.createPickingService();
   const pick = async () => {
     picking.update(scene, view);
@@ -89,6 +95,18 @@ export async function probeNormalFrames(backend: "webgl" | "webgpu") {
     geometry.markDirty();
   };
   try {
+    material.heightMapped = true;
+    material.normalMap = ramp;
+    material.normalScale = 0;
+    const flatHeight = (await read())[0];
+    material.normalScale = 1;
+    const ascending = (await read())[0];
+    material.normalScale = -1;
+    const descending = (await read())[0];
+    material.normalMap = plusX;
+    const constantHeight = (await read())[0];
+    material.normalScale = 1;
+    material.heightMapped = false;
     material.normalMap = plusX;
     const derivative = (await read())[0];
     frame(1, 0, 1);
@@ -154,6 +172,10 @@ export async function probeNormalFrames(backend: "webgl" | "webgpu") {
     const nativeSkinMoved = (await read())[0];
     const nativeMovedHit = await pick();
     return {
+      flatHeight,
+      ascending,
+      descending,
+      constantHeight,
       nativeSkinRest,
       nativeSkinMoved,
       nativeRestHit,
@@ -178,6 +200,7 @@ export async function probeNormalFrames(backend: "webgl" | "webgpu") {
     picking.dispose();
     for (const resource of [
       mesh,
+      ramp,
       plusX,
       plusY,
       geometry,
