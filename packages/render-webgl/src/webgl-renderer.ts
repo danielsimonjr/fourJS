@@ -1,6 +1,6 @@
 import {
   isViewMirrored,
-  materialFace,
+  renderItemFace,
   orderedTransparentFaces,
 } from "@fourjs/render";
 import { applyGlFace } from "./gl-material-face.js";
@@ -2487,17 +2487,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
           state.face = applyGlFace(
             gl,
             state.face,
-            item.kind === "particles" ||
-              item.kind === "sprite" ||
-              item.geometry.mode !== "triangles"
-              ? 0
-              : materialFace(
-                  item.material,
-                  item.worldMatrix,
-                  false,
-                  viewMirrored,
-                  item.colorSide,
-                ),
+            renderItemFace(item, viewMirrored),
           );
           if (itemScissorActive) {
             gl.scissor(viewScissorX, viewScissorY, viewScissorW, viewScissorH);
@@ -4911,9 +4901,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
         state.face = applyGlFace(
           gl,
           state.face,
-          item.kind === "particles" || item.geometry.mode !== "triangles"
-            ? 0
-            : materialFace(item.material, item.worldMatrix, true),
+          renderItemFace(item, false, true),
         );
         if (isSkinnedUnlitItem(item) || isSkinnedLitItem(item)) {
           if (item.jointCount > MAX_SKINNING_JOINTS) {

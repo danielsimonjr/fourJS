@@ -13,6 +13,7 @@ import {
   Mesh,
   buildRenderList,
   orderedTransparentFaces,
+  renderItemFace,
   RenderBatcher,
 } from "../src/index.js";
 
@@ -58,6 +59,8 @@ it("preserves ordinary draws and keeps transparent back and front passes separat
   const pairs = orderedTransparentFaces(items);
   expect(pairs.map((item) => item.colorSide)).toEqual(["back", "front"]);
   expect(items[0].colorSide).toBeUndefined();
+  expect(pairs.map((item) => renderItemFace(item))).toEqual([2, 1]);
+  expect(pairs.map((item) => renderItemFace(item, true))).toEqual([5, 4]);
   const batcher = new RenderBatcher();
   expect(batcher.next(pairs, 0)).toBeNull();
   expect(batcher.nextInstanced(pairs, 0)).toBeNull();

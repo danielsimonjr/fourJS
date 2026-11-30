@@ -25,6 +25,31 @@ export function isViewMirrored(projection: Matrix4, view: Matrix4): boolean {
   return p[0] * p[5] - p[1] * p[4] < 0 !== view.determinantAffine() < 0;
 }
 
+function hasTriangleFaces(item: RenderItem): boolean {
+  return (
+    item.kind !== "particles" &&
+    item.kind !== "sprite" &&
+    item.geometry.mode === "triangles"
+  );
+}
+
+/** Selects the raster face for triangle draws; sprites and particle billboards remain two-sided. */
+export function renderItemFace(
+  item: RenderItem,
+  viewMirrored = false,
+  shadow = false,
+): number {
+  return hasTriangleFaces(item)
+    ? materialFace(
+        item.material,
+        item.worldMatrix,
+        shadow,
+        viewMirrored,
+        item.colorSide,
+      )
+    : 0;
+}
+
 /** Expand double-sided transparent triangle draws in back-to-front face order. */
 export function orderedTransparentFaces(
   items: readonly RenderItem[],
@@ -34,10 +59,8 @@ export function orderedTransparentFaces(
     const item = items[i];
     if (
       item.transparent &&
-      item.kind !== "particles" &&
-      item.kind !== "sprite" &&
-      item.geometry.mode === "triangles" &&
-      item.material.side === "double" &&
+      hasTriangleFaces(item) &&
+      item.material?.side === "double" &&
       !item.material.forceSinglePass
     ) {
       draws ??= items.slice(0, i);

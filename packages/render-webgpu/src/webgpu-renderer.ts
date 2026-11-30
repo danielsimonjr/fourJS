@@ -1,6 +1,6 @@
 import {
   isViewMirrored,
-  materialFace,
+  renderItemFace,
   orderedTransparentFaces,
 } from "@fourjs/render";
 import {
@@ -1905,18 +1905,7 @@ export class WebgpuRenderer implements Renderer {
 
       for (let index = 0; index < viewItems.length; index += 1) {
         const item = viewItems[index];
-        this.#pipelineRequest.face =
-          item.kind === "particles" ||
-          item.kind === "sprite" ||
-          item.geometry.mode !== "triangles"
-            ? 0
-            : materialFace(
-                item.material,
-                item.worldMatrix,
-                false,
-                viewMirrored,
-                item.colorSide,
-              );
+        this.#pipelineRequest.face = renderItemFace(item, viewMirrored);
         if (itemScissorActive) {
           pass.setScissorRect(
             viewScissor.x,
@@ -4989,10 +4978,7 @@ export class WebgpuRenderer implements Renderer {
           const skinnedPipeline = this.#acquireSkinnedShadowPipeline(
             skinnedPrograms,
             {
-              face:
-                geometry.topology === "triangle-list"
-                  ? materialFace(item.material, item.worldMatrix, true)
-                  : 0,
+              face: renderItemFace(item, false, true),
               topology: geometry.topology,
               colorFormat: RENDER_TARGET_COLOR_FORMAT,
               depthFormat,
@@ -5047,10 +5033,7 @@ export class WebgpuRenderer implements Renderer {
           }
         }
         const pipeline = pipelines.acquire({
-          face:
-            geometry.topology === "triangle-list"
-              ? materialFace(item.material, item.worldMatrix, true)
-              : 0,
+          face: renderItemFace(item, false, true),
           kind: "shadow",
           vertexColors,
           map: maskGroup !== null,

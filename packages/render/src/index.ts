@@ -40,6 +40,7 @@ export {
   isViewMirrored,
   materialFace,
   orderedTransparentFaces,
+  renderItemFace,
 } from "./material-face.js";
 export { GaussianSplatMesh } from "./gaussian-mesh.js";
 export type { BoundingSphere } from "./bounds.js";
