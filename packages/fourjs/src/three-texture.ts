@@ -11,6 +11,7 @@ export interface ThreeHostImage {
   readonly height: number;
   readonly data: Uint8Array | Uint8ClampedArray;
 }
+/** Host callbacks for resolving externally stored images or borrowing native texture resources. */
 export interface ThreeTextureImportOptions {
   resolveImage?(url: string, uuid: string): ThreeHostImage | null | undefined;
   /** A caller-resolved material texture takes precedence over serialized source storage and remains caller-owned. */
@@ -19,6 +20,7 @@ export interface ThreeTextureImportOptions {
     definition?: RecordData,
   ): MaterialTexture | null | undefined;
 }
+/** Serialized texture coordinates and source identity associated with a material-map UUID. */
 export interface ThreeTextureBinding {
   readonly definition: RecordData;
   readonly image?: string;
@@ -27,6 +29,7 @@ export interface ThreeTextureBinding {
   /** Three's centered affine UV transform, before wrapping and image orientation. */
   readonly matrix: Matrix3;
 }
+/** UUID-indexed images, material maps and bindings, with ownership of generated native textures. */
 export interface ThreeTextureResources {
   readonly images: ReadonlyMap<string, RecordData>;
   readonly textures: ReadonlyMap<string, MaterialTexture>;
