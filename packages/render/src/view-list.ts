@@ -186,7 +186,8 @@ export function buildViewRenderList(
           eye[13] - range.y,
           eye[14] - range.z,
         );
-        if (distance < range.min || distance >= range.max) continue items;
+        if (range.group.selectForView(view.camera, distance) !== range.node)
+          continue items;
       }
     }
     if (
