@@ -175,7 +175,14 @@ test("skips the privileged queue only after a successful lookup of a different v
     current = "a".repeat(40),
     next = "b".repeat(40);
   const script = ci.jobs.checks.steps.at(-1).run;
-  const lookup = (tip, status, shard = "", event = "push", check = script) => {
+  const lookup = (
+    tip,
+    status,
+    shard = "",
+    event = "push",
+    check = script,
+    extraEnv = {},
+  ) => {
     writeFileSync(output, "");
     const shell =
       'gh() { [[ "$*" == "api repos/example/four/git/ref/heads/main --jq .object.sha" ]] || return 99; echo "$TEST_TIP"; return "$TEST_STATUS"; }\n';
@@ -188,6 +195,7 @@ test("skips the privileged queue only after a successful lookup of a different v
         GITHUB_SHA: current,
         GITHUB_OUTPUT: output,
         RELEASE_CHECK_SHARD: shard,
+        ...extraEnv,
         TEST_TIP: tip,
         TEST_STATUS: String(status),
       },
@@ -202,6 +210,40 @@ test("skips the privileged queue only after a successful lookup of a different v
   assert.equal(preflight(next, 1), "");
   for (const invalid of ["", "null", "incomplete", next + "\n" + current])
     assert.equal(preflight(invalid, 0), "");
+  const queued = ci.jobs.checks.steps[0];
+  for (const job of [
+    ci.jobs.checks,
+    ci.jobs.unit,
+    ci.jobs.coverage,
+    ci.jobs.browser,
+  ]) {
+    assert.deepEqual(job.steps[0], queued);
+    for (const step of job.steps.slice(1, -1)) {
+      assert.ok(
+        step.if.includes("steps.queued.outputs.superseded != 'true'"),
+        step.name,
+      );
+    }
+  }
+  assert.equal(
+    queued.if,
+    "inputs.release_verification && github.event_name == 'push'",
+  );
+  assert.equal(queued.env.RELEASE_CHECK_SHARD, "");
+  const onStart = (value, status) =>
+    lookup(value, status, "", "push", queued.run, { CHECK_ON_START: "true" });
+  assert.equal(onStart(current, 0), "");
+  assert.equal(onStart(next, 0), "superseded=true");
+  assert.equal(onStart(next, 1), "");
+  assert.equal(onStart("invalid", 0), "");
+  assert.equal(
+    lookup(current, 0, "3", "push", script, { ALREADY_SUPERSEDED: "true" }),
+    "superseded_3=true",
+  );
+  assert.equal(
+    ci.jobs.browser.strategy["max-parallel"],
+    "${{ inputs.release_verification && 2 || 4 }}",
+  );
   assert.equal(lookup(next, 0), "verified=true\nsuperseded=true");
   assert.equal(lookup(next, 0, "3"), "verified_3=true\nsuperseded_3=true");
   assert.equal(lookup(current, 0), "verified=true");

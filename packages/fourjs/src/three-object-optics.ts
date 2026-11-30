@@ -1,13 +1,9 @@
-import {
-  Matrix4,
-  SphericalHarmonics3,
-  Vector3,
-  srgbToLinear,
-  type ColorRGB,
-} from "@fourjs/math";
+import { readThreeColor } from "./three-color.js";
+import { Matrix4, SphericalHarmonics3, Vector3 } from "@fourjs/math";
 import {
   DirectionalLight,
   HemisphereLight,
+  Group,
   LightProbe,
   OrthographicCamera,
   PerspectiveCamera,
@@ -19,6 +15,31 @@ import {
 } from "@fourjs/scene";
 
 type RecordData = Readonly<Record<string, unknown>>;
+// Object3D.toJSON fields shared with ordinary scene containers. Unknown payload
+// fields may require rendering, resource resolution or application behavior.
+const containerFields = new Set([
+  "uuid",
+  "type",
+  "name",
+  "children",
+  "matrix",
+  "position",
+  "quaternion",
+  "rotation",
+  "scale",
+  "pivot",
+  "matrixAutoUpdate",
+  "visible",
+  "layers",
+  "userData",
+  "animations",
+  "up",
+  "static",
+  "castShadow",
+  "receiveShadow",
+  "frustumCulled",
+  "renderOrder",
+]);
 const origin = new Vector3(),
   eye = new Vector3(),
   targetPosition = new Vector3(),
@@ -34,16 +55,6 @@ function record(input: unknown): RecordData {
   if (!input || typeof input !== "object" || Array.isArray(input))
     throw new TypeError("Expected Three optics record.");
   return input as RecordData;
-}
-function rgb(data: RecordData, key = "color"): ColorRGB {
-  const n = value(data, key, 0xffffff);
-  if (!Number.isInteger(n) || n < 0 || n > 0xffffff)
-    throw new RangeError("Invalid Three light color.");
-  return [
-    srgbToLinear((n >> 16) / 255),
-    srgbToLinear(((n >> 8) & 255) / 255),
-    srgbToLinear((n & 255) / 255),
-  ];
 }
 function worldPosition(node: Node | undefined, out: Vector3) {
   return node
@@ -184,7 +195,7 @@ export function threeObjectOptics(
 ): Node {
   if (data.type === "PerspectiveCamera" || data.type === "OrthographicCamera")
     return camera(data);
-  const color = rgb(data),
+  const color = readThreeColor(data.color ?? 0xffffff, "light.color"),
     sourceIntensity = value(data, "intensity", 1),
     // Native punctual and ambient terms carry Lambert’s 1/π in the light packet.
     intensity = sourceIntensity / Math.PI;
@@ -211,7 +222,10 @@ export function threeObjectOptics(
   if (data.type === "HemisphereLight")
     return new PositionHemisphere({
       color,
-      groundColor: rgb(data, "groundColor"),
+      groundColor: readThreeColor(
+        data.groundColor ?? 0xffffff,
+        "light.groundColor",
+      ),
       intensity,
     });
   if (data.type === "RectAreaLight")
@@ -236,8 +250,15 @@ export function threeObjectOptics(
       outerConeAngle: outer,
       innerConeAngle: outer * (1 - value(data, "penumbra", 0)),
     });
-  } else
+  } else {
+    if (
+      typeof data.type === "string" &&
+      data.type.length > 0 &&
+      Object.keys(data).every((k) => containerFields.has(k))
+    )
+      return new Group();
     throw new RangeError("Unsupported Three Object node: " + String(data.type));
+  }
   if (light instanceof TargetDirectional || light instanceof TargetSpot)
     light.target = new Target(() =>
       typeof data.target === "string" ? nodes.get(data.target) : undefined,

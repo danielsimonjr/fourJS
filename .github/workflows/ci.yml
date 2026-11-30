@@ -44,93 +44,23 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - &checkout
-        name: Checkout
-        uses: actions/checkout@v7
-
-      - &set_up_bun
-        name: Set up Bun
-        uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.4.2
-
-      - &set_up_nodejs
-        name: Set up Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: "22.22"
-
-      - &install_dependencies
-        name: Install dependencies
-        run: bun install --frozen-lockfile
-
-      - name: Check formatting
-        run: bun run format:check
-
-      - name: Build
-        run: bun run build
-
-      - name: Typecheck examples
-        run: bun run typecheck:examples
-
-      - name: Typecheck tests
-        run: bun run typecheck:tests
-
-      - name: Typecheck benchmarks (host doubles against the renderer contracts)
-        run: bun run typecheck:benchmarks
-
-      - name: Typecheck root config files
-        run: bun run typecheck:config
-
-      - name: Typecheck under TypeScript 6 (isolated docs compiler cross-check)
-        run: bun run typecheck:ts6
-
-      - name: Lint
-        run: bun run lint
-
-      - name: Check release-name mapping and export preservation
-        run: bun run publish-names:test
-
-      - name: Test CI and release routing
-        run: node --test tools/release-workflows.test.mjs
-
-      - name: Check specification
-        run: bun run check-spec
-
-      - name: Check documentation truth
-        run: bun run check-docs
-
-      - name: Check compatibility tables
-        run: bun run check-compat
-
-      - name: Check architecture invariants (dependency graph)
-        run: |
-          bun run graph
-          bun run graph:check
-          bun run graph:duplicates
-          bun run graph:test
-
-      - name: Cross-package test suites
-        run: bun run test:suites
-
-      - name: Build API docs
-        run: bun run docs
-
-      - name: Audit dependencies (visibility, high and above)
-        run: bun audit --audit-level=high
-        continue-on-error: true
-
-      - name: Audit dependencies (gate, critical)
-        run: bun audit --audit-level=critical
-
-      - &release_verification
-        name: Record successful verification and check for a newer main push
-        id: tip
-        if: inputs.release_verification
+      # A queued release runner may start minutes after the candidate check.
+      - &queued_release
+        name: Check queued release revision
+        id: queued
+        if: inputs.release_verification && github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          echo "verified${RELEASE_CHECK_SHARD:+_$RELEASE_CHECK_SHARD}=true" >> "$GITHUB_OUTPUT"
+          CHECK_ON_START: "true"
+          RELEASE_CHECK_SHARD: ""
+        run: &check_release_tip |
+          if [[ "$ALREADY_SUPERSEDED" == true ]]; then
+            echo "superseded${RELEASE_CHECK_SHARD:+_$RELEASE_CHECK_SHARD}=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [[ "$CHECK_ON_START" != true ]]; then
+            echo "verified${RELEASE_CHECK_SHARD:+_$RELEASE_CHECK_SHARD}=true" >> "$GITHUB_OUTPUT"
+          fi
           if [[ "$GITHUB_EVENT_NAME" != push || "$GITHUB_REF" != refs/heads/main ]]; then exit 0; fi
           if tip=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha') && [[ $tip =~ ^[0-9a-f]{40}$ ]]; then
             if [[ $tip != "$GITHUB_SHA" ]]; then
@@ -141,12 +71,123 @@ jobs:
             echo "::warning::Could not determine the main tip; the release job will recheck before writing."
           fi
 
+      - &checkout
+        if: &eligible steps.queued.outputs.superseded != 'true'
+        name: Checkout
+        uses: actions/checkout@v7
+
+      - &set_up_bun
+        if: *eligible
+        name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.2
+
+      - &set_up_nodejs
+        if: *eligible
+        name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22.22"
+
+      - &install_dependencies
+        if: *eligible
+        name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Check formatting
+        if: *eligible
+        run: bun run format:check
+
+      - name: Build
+        if: *eligible
+        run: bun run build
+
+      - name: Typecheck examples
+        if: *eligible
+        run: bun run typecheck:examples
+
+      - name: Typecheck tests
+        if: *eligible
+        run: bun run typecheck:tests
+
+      - name: Typecheck benchmarks (host doubles against the renderer contracts)
+        if: *eligible
+        run: bun run typecheck:benchmarks
+
+      - name: Typecheck root config files
+        if: *eligible
+        run: bun run typecheck:config
+
+      - name: Typecheck under TypeScript 6 (isolated docs compiler cross-check)
+        if: *eligible
+        run: bun run typecheck:ts6
+
+      - name: Lint
+        if: *eligible
+        run: bun run lint
+
+      - name: Check release-name mapping and export preservation
+        if: *eligible
+        run: bun run publish-names:test
+
+      - name: Test CI and release routing
+        if: *eligible
+        run: node --test tools/release-workflows.test.mjs
+
+      - name: Check specification
+        if: *eligible
+        run: bun run check-spec
+
+      - name: Check documentation truth
+        if: *eligible
+        run: bun run check-docs
+
+      - name: Check compatibility tables
+        if: *eligible
+        run: bun run check-compat
+
+      - name: Check architecture invariants (dependency graph)
+        if: *eligible
+        run: |
+          bun run graph
+          bun run graph:check
+          bun run graph:duplicates
+          bun run graph:test
+
+      - name: Cross-package test suites
+        if: *eligible
+        run: bun run test:suites
+
+      - name: Build API docs
+        if: *eligible
+        run: bun run docs
+
+      - name: Audit dependencies (visibility, high and above)
+        if: *eligible
+        run: bun audit --audit-level=high
+        continue-on-error: true
+
+      - name: Audit dependencies (gate, critical)
+        if: *eligible
+        run: bun audit --audit-level=critical
+
+      - &release_verification
+        name: Record successful verification and check for a newer main push
+        id: tip
+        if: inputs.release_verification
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ALREADY_SUPERSEDED: ${{ steps.queued.outputs.superseded }}
+        run: *check_release_tip
+
   unit:
     outputs: *tip_outputs
     name: Unit and integration tests
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
+      - *queued_release
       - *checkout
 
       - *set_up_bun
@@ -156,9 +197,11 @@ jobs:
       - *install_dependencies
 
       - name: Build
+        if: *eligible
         run: bun run build
 
       - name: Test
+        if: *eligible
         run: bun run test
 
       - *release_verification
@@ -169,14 +212,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
+      - *queued_release
       - *checkout
       - *set_up_bun
       - *set_up_nodejs
       - *install_dependencies
       - name: Build
+        if: *eligible
         run: bun run build
 
       - name: Unit test coverage thresholds
+        if: *eligible
         run: bun run coverage
 
       - *release_verification
@@ -199,9 +245,12 @@ jobs:
     timeout-minutes: 30
     strategy:
       fail-fast: false
+      # Give PRs priority during merge bursts; all four release shards still run for the current SHA.
+      max-parallel: ${{ inputs.release_verification && 2 || 4 }}
       matrix:
         shard: [1, 2, 3, 4]
     steps:
+      - *queued_release
       - *checkout
 
       - *set_up_bun
@@ -211,6 +260,7 @@ jobs:
       - *install_dependencies
 
       - name: Build examples and install Playwright Chromium
+        if: *eligible
         run: |
           # The examples need compiled packages. Chromium and its OS dependencies can install independently.
           (bun run build && bun run examples:build) &
@@ -221,11 +271,12 @@ jobs:
           exit "$install_status"
 
       - name: Browser test
+        if: *eligible
         timeout-minutes: 20
         run: node tools/ci/browser-shard.mjs ${{ matrix.shard }}
 
       - name: Check bundle size
-        if: matrix.shard == 1
+        if: matrix.shard == 1 && steps.queued.outputs.superseded != 'true'
         run: bun run size
 
       - *release_verification
