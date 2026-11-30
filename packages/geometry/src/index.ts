@@ -1,3 +1,8 @@
+export {
+  quantizeAttribute,
+  dequantizeAttribute,
+  type QuantizedAttribute,
+} from "./quantize-attribute.js";
 export const PACKAGE_NAME = "@fourjs/geometry";
 
 export type {
