@@ -40,14 +40,22 @@ function update(device: GpuDevice, lights: SceneLights): boolean {
   )
     return false;
   const grew = data.byteLength > state.size;
-  state.previous = data;
   if (grew) {
+    const limit = Math.min(
+      device.limits?.maxStorageBufferBindingSize ?? Infinity,
+      device.limits?.maxBufferSize ?? Infinity,
+    );
+    if (data.byteLength > limit)
+      throw new RangeError(
+        "Light probe grids exceed the WebGPU storage buffer limit.",
+      );
     const next = probeBuffer(device, data.byteLength);
     state.buffer.destroy();
     state.buffer = next;
     state.size = data.byteLength;
   }
   device.queue.writeBuffer(state.buffer, 0, data);
+  state.previous = data;
   return grew;
 }
 /** Enables spatial irradiance probe volumes before WebGPU renderer initialization. */

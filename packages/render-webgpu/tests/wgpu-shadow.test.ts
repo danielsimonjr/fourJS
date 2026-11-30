@@ -267,7 +267,9 @@ describe("the shadowed shaded variants", () => {
     expect(shadowed).toContain(
       "direct = direct * shadowFactor(input.worldPosition, n);",
     );
-    expect(shadowed).toContain("hemisphereAmbient(len, n, input.worldPosition)");
+    expect(shadowed).toContain(
+      "hemisphereAmbient(len, n, input.worldPosition)",
+    );
     // The map variant samples and shadows together.
     expect(litShaderSource(true, true, true)).toContain(
       "textureSample(mapTexture, mapSampler, input.uv)",
