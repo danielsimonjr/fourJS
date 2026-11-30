@@ -64,6 +64,7 @@ export {
   createDepthOfFieldPass,
   type DepthOfFieldOptions,
 } from "./depth-of-field.js";
+export { AfterimagePass } from "./afterimage.js";
 export { createBloomPasses, type BloomOptions } from "./bloom.js";
 
 export type { ScissorRect } from "./scissor.js";
