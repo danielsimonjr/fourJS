@@ -1,3 +1,4 @@
+export { radixSort, type RadixSortOptions } from "./radix-sort.js";
 export { encodeFloat16, decodeFloat16 } from "./float16.js";
 export const PACKAGE_NAME = "@fourjs/core";
 
@@ -107,3 +108,4 @@ export {
   DEFAULT_MAXIMUM_TEXT_LENGTH,
   parseUntrustedJson,
 } from "./untrusted.js";
+export { expandDrawIndices, type ConnectedTopology } from "./draw-indices.js";

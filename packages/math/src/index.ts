@@ -1,3 +1,4 @@
+export { kelvinToLinearRGB } from "./temperature-color.js";
 export const PACKAGE_NAME = "@fourjs/math";
 
 export { constructionCount, resetConstructionCount } from "./alloc-counter.js";

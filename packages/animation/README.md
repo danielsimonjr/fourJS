@@ -92,3 +92,17 @@ explicit duration, markers, Hermite derivatives and Bézier time handles.
 Discrete keys and marker payloads accept JSON values. Opaque application
 objects, custom adapters and procedural sampling functions require an
 application-specific representation.
+
+### Binding clips to a scene hierarchy
+
+Pass `new SceneAnimationTarget(root)` to a mixer to bind track paths such as
+`Hand.position.x`, `Rig/Left/Hand.scale`, or `.bones[Wrist].quaternion`.
+An initial dot selects the root. A single name or node ID finds the first
+matching node in traversal order. A slash-separated path selects direct
+children at each step. The selected descendant's transform authority governs
+writes, and renaming it after playback starts preserves the existing binding.
+
+Use bracket indices for array slots. Double-quoted bracket keys can contain
+dots or other separators, as in `["Hand.L"].position.x`. Named morph tracks
+such as `Face.morphTargetInfluences[Blink]` accept a caller-supplied
+`(node, name) => index` resolver as the second `SceneAnimationTarget` argument.
