@@ -493,10 +493,6 @@ export type FetchLike<TSignal = never> = (
 ) => Promise<FetchResponse>;
 
 /**
- * The one field this package puts in a request `init` — deliberately a subset
- * of the DOM's `RequestInit`, so the platform `fetch` accepts it unchanged.
- */
-/**
  * What the manager hands a loader beside the response (2026-09-11): the
  * request's cancellation signal, type-erased the way the manager's own
  * transport call erases it, so a loader that fetches *sub-resources* (glTF's
@@ -508,11 +504,24 @@ export interface AssetLoadContext {
   readonly signal?: unknown;
 }
 
+/** Transport options applied to one resolved asset URL. */
+export interface AssetRequestOptions {
+  /** HTTP headers, such as Accept or service-specific authorization. */
+  readonly headers?: Record<string, string>;
+  /** Browser credentials policy for this resource. */
+  readonly credentials?: "omit" | "same-origin" | "include";
+  /** Fetch scheduling hint supplied to the transport. */
+  readonly priority?: "low" | "high" | "auto";
+  /** HTTP cache behavior, independent of decoded asset ownership. */
+  readonly cache?:
+    "default" | "no-cache" | "no-store" | "reload" | "force-cache";
+}
+
 /**
- * The second argument of {@link FetchLike}. A manager that has an abort handle
- * passes it with the handle signal. A manager without one passes no `init`.
+ * The second argument of {@link FetchLike}, combining the URL-specific request
+ * options with the manager's transport cancellation signal, when available.
  */
-export interface FetchInit<TSignal> {
+export interface FetchInit<TSignal> extends AssetRequestOptions {
   /** The transport's cancellation signal, when the manager has one to give. */
   readonly signal?: TSignal;
 }
@@ -657,6 +666,10 @@ export interface AssetManagerOptions<TSignal = never> {
    * platform default.
    */
   readonly fetch?: FetchLike<TSignal>;
+  /** Select HTTP options for the final URL of each managed fetch or raw stream. */
+  readonly requestOptions?: (
+    resolvedURL: string,
+  ) => AssetRequestOptions | undefined;
   /**
    * Mints one cancellation source per load — `() => new AbortController()` in
    * any modern runtime (§76).
@@ -880,15 +893,18 @@ export function resolveGlobalFetch<TSignal>(): FetchLike<TSignal> | undefined {
  * Wraps a caller's transport so the manager can call it without naming
  * `TSignal` — the erasure the module comment's variance measurement forces.
  *
- * The `init` object is built only when there is a signal to put in it, so a
- * manager without an {@link AssetManagerOptions.abortController} calls
- * `fetch(url)` exactly as it did before cancellation existed.
+ * A bare transport keeps its one-argument call when no options or signal are supplied.
  */
-function eraseFetch<TSignal>(fetchImpl: FetchLike<TSignal>): ErasedFetch {
-  return (url: string, signal: unknown): Promise<FetchResponse> =>
-    signal === undefined
-      ? fetchImpl(url)
-      : fetchImpl(url, { signal: signal as TSignal });
+function eraseFetch<TSignal>(
+  fetchImpl: FetchLike<TSignal>,
+  requestOptions?: AssetManagerOptions<TSignal>["requestOptions"],
+): ErasedFetch {
+  return (url, signal) => {
+    const options = requestOptions?.(url);
+    if (signal !== undefined)
+      return fetchImpl(url, { ...options, signal: signal as TSignal });
+    return options ? fetchImpl(url, options) : fetchImpl(url);
+  };
 }
 
 /**
@@ -1409,7 +1425,10 @@ export class AssetManager<TSignal = never> implements Disposable {
   constructor(options?: AssetManagerOptions<TSignal>) {
     this.#lifecycle = options?.lifecycle;
     const transport = options?.fetch ?? resolveGlobalFetch<TSignal>();
-    this.#fetch = transport === undefined ? undefined : eraseFetch(transport);
+    this.#fetch =
+      transport === undefined
+        ? undefined
+        : eraseFetch(transport, options?.requestOptions);
     // Assignable without a cast: `signal` is a covariant position, so an
     // `AbortHandle<TSignal>` is an `AbortHandle<unknown>`.
     this.#abortController = options?.abortController;

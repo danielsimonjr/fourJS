@@ -56,6 +56,7 @@ export type {
   AssetLoader,
   AssetManagerOptions,
   AssetProgressEvent,
+  AssetRequestOptions,
   AssetWatchLike,
   AssetWithDependencies,
   ByteReaderLike,
