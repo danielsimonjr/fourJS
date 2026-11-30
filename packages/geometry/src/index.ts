@@ -155,6 +155,7 @@ export {
   type RoundedBoxGeometryOptions,
 } from "./rounded-box.js";
 
+export { splitMeshEdges } from "./split-edges.js";
 export { creasedNormalsGeometry } from "./creased-normals.js";
 export { computeTangents } from "./tangent-frames.js";
 
