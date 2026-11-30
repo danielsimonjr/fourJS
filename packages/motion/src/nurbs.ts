@@ -33,9 +33,9 @@ function validateAxis(
   knots: readonly number[],
   count: number,
 ): void {
-  if (!Number.isSafeInteger(degree) || degree < 1 || degree >= count)
+  if (!Number.isSafeInteger(degree) || degree < 0 || degree >= count)
     throw new RangeError(
-      "NURBS degree must be positive and smaller than the control point count.",
+      "NURBS degree must be nonnegative and smaller than the control point count.",
     );
   if (
     knots.length !== count + degree + 1 ||

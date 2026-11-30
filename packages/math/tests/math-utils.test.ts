@@ -1,4 +1,5 @@
 import { MathUtils as reference } from "three";
+import { calcKoverI } from "three/addons/curves/NURBSUtils.js";
 import { getNormalizationScale } from "three/src/math/MathUtils.js";
 import { describe, expect, it } from "vitest";
 
@@ -21,6 +22,23 @@ const values = [
 ];
 
 describe("MathUtils r187 scalar operations", () => {
+  it("matches the r187 NURBS binomial helper and avoids intermediate factorial overflow", () => {
+    for (let n = 0; n <= 30; n++)
+      for (let k = 0; k <= n; k++)
+        expect(MathUtils.binomialCoefficient(n, k)).toBe(
+          Math.round(calcKoverI(n, k)),
+        );
+    expect(MathUtils.binomialCoefficient(200, 198)).toBe(19900);
+    expect(MathUtils.binomialCoefficient(2, 3)).toBe(0);
+    expect(MathUtils.binomialCoefficient(2000, 1000)).toBe(Infinity);
+    for (const [n, k] of [
+      [1.5, 1],
+      [3, NaN],
+      [-1, 0],
+      [3, -1],
+    ])
+      expect(() => MathUtils.binomialCoefficient(n, k)).toThrow(RangeError);
+  });
   it("matches angle conversions and power-of-two operations", () => {
     expect(MathUtils.DEG2RAD).toBe(reference.DEG2RAD);
     expect(MathUtils.RAD2DEG).toBe(reference.RAD2DEG);

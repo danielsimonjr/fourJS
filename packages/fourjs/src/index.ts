@@ -1,3 +1,4 @@
+export { createCity, type CitySurface } from "./city-scene.js";
 export { instantiateMaterialXSurface } from "./materialx.js";
 export type { LwoMaterialOptions } from "./lwo-material.js";
 export {
@@ -413,6 +414,19 @@ export {
 } from "./three-camera-writer.js";
 
 export {
+  createSkyscraper,
+  skyscraperColor,
+  Skyscraper,
+  type SkyscraperSurfaceOptions,
+} from "./skyscraper.js";
+
+export { createTree } from "./tree.js";
+export {
+  createTreeMaterial,
+  treeBarkGrain,
+  type TreeBarkOptions,
+} from "./tree-bark.js";
+export {
   writeThreeObject,
   type ThreeSceneWriteOptions,
 } from "./three-scene-writer.js";
@@ -427,20 +441,6 @@ export { streetTreeGeometry } from "./city-street-tree.js";
 export { sidewalkGeometry } from "./city-sidewalk.js";
 export { pedestrianGeometry, pedestrianInstances } from "./city-pedestrian.js";
 export { carGeometry, carInstances } from "./city-car.js";
-export {
-  createSkyscraper,
-  skyscraperColor,
-  Skyscraper,
-  type SkyscraperSurfaceOptions,
-} from "./skyscraper.js";
-export { createCity, type CitySurface } from "./city-scene.js";
-
-export { createTree } from "./tree.js";
-export {
-  createTreeMaterial,
-  treeBarkGrain,
-  type TreeBarkOptions,
-} from "./tree-bark.js";
 export {
   createCubeTextureLoader,
   type CubeTextureLoadOptions,
