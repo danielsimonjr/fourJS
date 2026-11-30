@@ -39,6 +39,8 @@ Workspace name `@fourjs/materials`; publishes as `@danielsimonjr/fourjs-material
 
 Standard materials select either native UV stream per texture binding. For example, `textureTransforms: { map: { texCoord: 1 }, occlusionMap: { texCoord: 0 } }` samples base colour at `BufferGeometry.uvs1` and occlusion at `uvs`. Supply both streams when selecting the secondary set. Each slot's offset, repeat and rotation apply to the selected coordinates.
 
+For a centered image crop, call `material.setTextureTransform("map", fitTextureUv(texture, surfaceWidth / surfaceHeight, "cover"))`. Use `"contain"` to fit the entire image, with the texture's wrap mode controlling the margins, or `"fill"` to map the full image across the surface. Each material can fit the same texture independently.
+
 `StandardMaterial.clearcoat` sets the coverage of a dielectric top layer and
 `clearcoatRoughness` controls its specular highlight. Both accept values from
 zero to one. The WebGL and WebGPU standard pipelines evaluate the layer for

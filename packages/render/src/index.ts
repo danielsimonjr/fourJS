@@ -583,6 +583,10 @@ export {
   type SceneTransitionOptions,
 } from "./scene-transition.js";
 export { DotScreenPass, FilmPass } from "./dot-film.js";
+export {
+  createImageEdgeEffect,
+  type ImageEdgeFilter,
+} from "./image-edge-filter.js";
 
 export { registerExtendedTextureFormats } from "@fourjs/core";
 export {
