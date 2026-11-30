@@ -15,6 +15,10 @@ smoothing threshold in radians. Coincident triangle corners can share shading
 across UV seams. The default threshold is 60 degrees, and zero gives flat
 shading. The output owns its expanded attribute streams.
 
+## UV layout inspection
+
+`uvLayoutSvg(geometry, options)` exports a texture-coordinate diagram with triangle outlines, face numbers and vertex IDs. Select either UV channel and an integer tile, or disable labels to view dense meshes.
+
 ## Projecting decals
 
 `decalGeometry` clips base mesh triangles to an oriented projector and returns a world-space triangle mesh. Attach the decal mesh to a world-space root with an identity transform. A negative width or height mirrors its projected UVs. The output includes interpolated normals when the source supplies them.
@@ -57,6 +61,10 @@ scene.add(decal);
 _Corrected 2026-08-09 (gap `R-26`): this section listed only `BufferGeometry` and "`boxGeometry`, `planeGeometry`, and `circleGeometry2D`", and the section below said the path model and tessellation were "staged / not yet implemented". Both shipped — tessellation on 2026-08-09 (`R-25`), the path model the same day (`R-24`), and the SVG bridge with this change._
 
 Store absolute tangent directions as three floats per vertex in `tangents1` and in each additional morph target's `tangents` array. All poses share the base tangent's handedness. CPU skinning blends these directions in bind space before applying the joint palette.
+
+## Instance attribute ordering
+
+`sortInstanceAttributes(source, compare)` returns a stable permutation and copies each instance’s transform, color and custom attribute tuples into the same order. The comparator receives original indices and the returned `order` maps sorted entries back to them.
 
 ## Mesh simplification
 
