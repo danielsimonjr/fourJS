@@ -2259,3 +2259,20 @@ it("draws a facing graph with secondary UVs and an independent custom stream, an
   expect(gpu.countOf("pass.setVertexBuffer")).toBe(3);
   store.dispose();
 });
+
+it("emits vertex interpolation separately from lower-left fragment coordinates", () => {
+  const result = emitShaderGraphWgsl({
+    domain: "surface",
+    nodes: [
+      { kind: "light", member: "cameraPosition" },
+      { kind: "interpolate", source: 0 },
+      { kind: "fragmentPixel" },
+      { kind: "swizzle", source: 2, pattern: "x" },
+      { kind: "compose", type: "vec4", parts: [1, 3] },
+    ],
+    color: 4,
+  });
+  expect(result.code).toContain("@location(0) v_value0 : vec3<f32>");
+  expect(result.code).toContain("output.v_value0 = n0;");
+  expect(result.code).toContain("node.params.z - input.position.y");
+});

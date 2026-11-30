@@ -190,7 +190,8 @@ export type ShaderNode =
       readonly normal: ShaderNodeId;
     }
   | { readonly kind: "modelViewProjection" | "modelMatrix" | "viewProjection" }
-  | { readonly kind: "faceDirection" | "time" }
+  | { readonly kind: "faceDirection" | "time" | "fragmentPixel" }
+  | { readonly kind: "interpolate"; readonly source: ShaderNodeId }
   | {
       readonly kind: "compose";
       readonly type: ShaderValueType;
@@ -365,7 +366,10 @@ export interface ShaderGraphAnalysis {
   readonly reflection: ShaderReflection;
   readonly nodeTypes: readonly ShaderValueType[];
   readonly colorReachable: readonly boolean[];
+  /** Inputs evaluated in the vertex shader for displacement or interpolated values. */
   readonly offsetReachable: readonly boolean[];
+  /** Vertex results interpolated into the fragment stage, in graph order. */
+  readonly varyingSources: readonly number[];
 }
 
 /**
@@ -530,6 +534,7 @@ export function forEachShaderNodeReference(
         visit(part);
       }
       return;
+    case "interpolate":
     case "swizzle":
       visit(node.source);
       return;
@@ -951,6 +956,17 @@ function analyzeGraph(
           refuse(index, node.kind + " requires a surface graph");
         types.push("mat4");
         break;
+      case "interpolate":
+        requireReference(node.source, index, "interpolation input");
+        if (graph.domain !== "surface" || !isScalarOrVector(types[node.source]))
+          refuse(index, "interpolation requires a surface scalar or vector");
+        types.push(types[node.source]);
+        break;
+      case "fragmentPixel":
+        if (graph.domain !== "surface")
+          refuse(index, "fragmentPixel requires a surface graph");
+        types.push("vec2");
+        break;
       case "faceDirection":
         if (graph.domain !== "surface")
           refuse(index, "faceDirection requires a surface graph");
@@ -1242,11 +1258,12 @@ function analyzeGraph(
   // Reachability, one back-to-front pass per output: every reference points at
   // an earlier node, so marking from high indices to low is complete in one
   // sweep (§33: array order, never collection enumeration).
-  const colorReachable = markReachable(nodes, color, defines);
-  const offsetReachable =
-    offset === undefined
-      ? nodes.map(() => false)
-      : markReachable(nodes, offset, defines);
+  const varyings = new Set<ShaderNodeId>();
+  const colorReachable = markReachable(nodes, [color], defines, varyings);
+  const varyingSources = [...varyings].sort((a, b) => a - b);
+  const vertexRoots =
+    offset === undefined ? varyingSources : [...varyingSources, offset];
+  const offsetReachable = markReachable(nodes, vertexRoots, defines);
 
   // Vertex sampling requires an explicit level because derivatives are fragment-only.
   for (let index = 0; index < nodes.length; index += 1) {
@@ -1274,8 +1291,10 @@ function analyzeGraph(
     }
     if (
       offsetReachable[index] &&
-      (nodes[index].kind === "storage" ||
-        nodes[index].kind === "light" ||
+      (node.kind === "storage" ||
+        (node.kind === "light" && node.member !== "cameraPosition") ||
+        node.kind === "interpolate" ||
+        node.kind === "fragmentPixel" ||
         nodes[index].kind === "faceDirection" ||
         nodes[index].kind === "matcapUv" ||
         nodes[index].kind === "directionalShadow")
@@ -1385,6 +1404,7 @@ function analyzeGraph(
     nodeTypes: types,
     colorReachable,
     offsetReachable,
+    varyingSources,
   };
 }
 
@@ -1400,19 +1420,24 @@ export function resolveShaderSelect(
     : node.otherwise;
 }
 
-/** Marks every live node reachable from `root` (references point backwards). */
+/** Marks reachable inputs in a shader stage. Fragment interpolation roots belong to the vertex stage. */
 function markReachable(
   nodes: readonly ShaderNode[],
-  root: ShaderNodeId,
+  roots: readonly ShaderNodeId[],
   defines: Readonly<Record<string, boolean>> | undefined,
+  varyings?: Set<ShaderNodeId>,
 ): boolean[] {
   const reachable = nodes.map(() => false);
-  reachable[root] = true;
-  for (let index = root; index >= 0; index -= 1) {
+  for (const id of roots) reachable[id] = true;
+  for (let index = Math.max(-1, ...roots); index >= 0; index -= 1) {
     if (!reachable[index]) {
       continue;
     }
     const node = nodes[index];
+    if (varyings && node.kind === "interpolate") {
+      varyings.add(node.source);
+      continue;
+    }
     if (node.kind === "select") {
       reachable[resolveShaderSelect(node, defines)] = true;
       continue;

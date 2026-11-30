@@ -1035,3 +1035,21 @@ it("emits raster facing only in the fragment shader of a double-sided surface", 
   expect(fragment).toContain("gl_FrontFacing ? 1.0 : -1.0");
   expect(vertex).not.toContain("gl_FrontFacing");
 });
+
+it("emits vertex interpolation separately from lower-left fragment coordinates", () => {
+  const result = emitShaderGraphGlsl({
+    domain: "surface",
+    nodes: [
+      { kind: "light", member: "cameraPosition" },
+      { kind: "interpolate", source: 0 },
+      { kind: "fragmentPixel" },
+      { kind: "swizzle", source: 2, pattern: "x" },
+      { kind: "compose", type: "vec4", parts: [1, 3] },
+    ],
+    color: 4,
+  });
+  expect(result.vertex).toContain("uniform vec3 l_camera;");
+  expect(result.vertex).toContain("v_value0 = n0;");
+  expect(result.fragment).toContain("in vec3 v_value0;");
+  expect(result.fragment).toContain("gl_FragCoord.xy");
+});
