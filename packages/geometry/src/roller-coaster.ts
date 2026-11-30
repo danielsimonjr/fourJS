@@ -199,10 +199,10 @@ export function rollerCoasterSupportsGeometry(
     yaw.setFromAxisAngle(up, Math.atan2(tangent.x, tangent.z));
     const anchor = (x: number, y: number) =>
       new Vector3(x, y, 0).applyQuaternion(yaw).add(position);
-    if (p.y > 10) {
+    if (position.y > 10) {
       beam(crossbar, anchor(-0.75, -0.35), anchor(0.75, -0.35));
-      beam(leftColumn, anchor(-0.7, -0.3), anchor(-0.7, -p.y));
-      beam(rightColumn, anchor(0.7, -0.3), anchor(0.7, -p.y));
+      beam(leftColumn, anchor(-0.7, -0.3), anchor(-0.7, -position.y));
+      beam(rightColumn, anchor(0.7, -0.3), anchor(0.7, -position.y));
     } else {
       const axis = new Vector3(tangent.x, tangent.y, tangent.z);
       roll.setFromAxisAngle(axis, coasterBank(curve, t));

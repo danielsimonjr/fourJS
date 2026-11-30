@@ -123,20 +123,23 @@ it("matches r187 low, banked and elevated support triangles and normals", async 
   const { RollerCoasterLiftersGeometry } =
     await import("three/addons/misc/RollerCoaster.js");
   const { rollerCoasterSupportsGeometry } = await import("../src/index.js");
+  const sample = new Vector3();
   const curve = {
     getPointAt(t) {
-      return new Vector3(
+      return sample.set(
         3 * Math.sin(2 * Math.PI * t),
         10 + 4 * Math.sin(2 * Math.PI * t),
         3 * Math.cos(2 * Math.PI * t),
       );
     },
     getTangentAt(t) {
-      return new Vector3(
-        3 * Math.cos(2 * Math.PI * t),
-        4 * Math.cos(2 * Math.PI * t),
-        -3 * Math.sin(2 * Math.PI * t),
-      ).normalize();
+      return sample
+        .set(
+          3 * Math.cos(2 * Math.PI * t),
+          4 * Math.cos(2 * Math.PI * t),
+          -3 * Math.sin(2 * Math.PI * t),
+        )
+        .normalize();
     },
   };
   const ref = new RollerCoasterLiftersGeometry(curve, 16),
