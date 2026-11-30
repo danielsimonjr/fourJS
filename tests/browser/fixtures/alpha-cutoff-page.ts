@@ -1,3 +1,4 @@
+import { Matrix3 } from "@fourjs/math";
 import { planeGeometry } from "@fourjs/geometry";
 import {
   LitMaterial,
@@ -81,18 +82,23 @@ export async function probeAlphaCutoff(backend: "webgl" | "webgpu") {
   scene.add(front, back);
   resolveWorldTransforms(scene);
   const target = new RenderTarget({ width: 16, height: 16 });
-  const samples = async () => {
+  const samples = async (vertical = false) => {
     renderer.render(scene, [view], undefined, target);
     const pixels = new Uint8Array(await renderer.readPixels(target));
-    const at = (x: number) =>
-      Array.from(pixels.slice((8 * 16 + x) * 4, (8 * 16 + x) * 4 + 4));
-    return [at(3), at(12)];
+    const at = (x: number, y = 8) =>
+      Array.from(pixels.slice((y * 16 + x) * 4, (y * 16 + x) * 4 + 4));
+    return vertical ? [at(7, 3), at(7, 12)] : [at(3), at(12)];
   };
   const receiverMaterial = new LitMaterial({ color: [1, 1, 1, 1] });
   const override = new UnlitMaterial({ color: [0, 1, 0, 1] });
   const picking = renderer.createPickingService();
   try {
     const masked = await samples();
+    frontMaterial.setTextureTransform("map", {
+      matrix: new Matrix3().set(1, 1, -0.5, 0, 1, 0, 0, 0, 1),
+    });
+    const sheared = await samples(true);
+    frontMaterial.setTextureTransform("map", null);
     scene.overrideMaterial = override;
     const overridden = await samples();
     picking.update(scene, view);
@@ -231,6 +237,7 @@ export async function probeAlphaCutoff(backend: "webgl" | "webgpu") {
       combinedPick,
       shadow,
       masked,
+      sheared,
       zero,
       disabled,
       picked: [left.nodeId === back.id, right.nodeId === front.id],
