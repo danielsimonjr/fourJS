@@ -120,6 +120,8 @@ Shader expressions also support componentwise `value.clamp(low, high)`, cubic in
 
 Fragment shader expressions support `dFdx()`, `dFdy()` and `fwidth()` on floats and vectors. The derivatives measure change per pixel, with positive Y pointing up on both backends. They can drive an antialiased edge in the color graph. Vertex displacement cannot use fragment derivatives.
 
+Use `builder.mat2([m00, m10, m01, m11])` for a column-major 2×2 matrix, or pass two `vec2` column expressions. `builder.mat2()` is identity. `builder.uniform("basis", "mat2")` binds four column-major components through either raster backend. Matrices support matrix and vector multiplication in either order, scalar scaling, addition, subtraction, transpose and determinant. Four-component values passed directly to `constant()` remain vectors.
+
 A shader texture sample accepts `.level(lod)` to select a mip level and `.bias(offset)` to offset the derivative-selected level. Both take a scalar expression. For example, `builder.texture(map).level(2)` samples mip two. Explicit levels work in vertex displacement and fragment color. Biased samples require a fragment stage.
 
 ### Custom blending

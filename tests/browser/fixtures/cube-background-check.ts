@@ -37,6 +37,40 @@ export async function loadProbe(
 
 /** Checks the actual pixels produced by each GPU backend's cube-map pass. */
 export function registerCubeBackgroundTest(): void {
+  test("GTAO horizon visibility and edge-aware denoise follow the r187 GPU reference", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "gtao-page.ts", "[data-gtao='ready']");
+    for (const perspective of [false, true]) {
+      const [raw, denoised] = await page.evaluate(
+        (p) => window.gtaoReference(p),
+        perspective,
+      );
+      for (const reverse of [false, true]) {
+        const r = await page.evaluate(
+          ([gpu, reverse, p]) =>
+            window.gtaoNative(gpu ? "webgpu" : "webgl", reverse, p),
+          [info.project.name === "webgpu", reverse, perspective] as const,
+        );
+        expect(Math.min(...raw)).toBeLessThan(235);
+        for (const [i, value] of r.raw.entries())
+          expect(
+            Math.abs(value - raw[i]),
+            JSON.stringify({ r, raw, denoised }),
+          ).toBeLessThanOrEqual(3);
+        for (const [i, value] of r.denoised.entries())
+          expect(
+            Math.abs(value - denoised[i]),
+            JSON.stringify({ r, raw, denoised }),
+          ).toBeLessThanOrEqual(i === r.denoised.length - 1 ? 6 : 2);
+        expect(Math.min(...r.thin)).toBeGreaterThanOrEqual(254);
+        expect(r.rgb[0]).toBe(r.denoised[5]);
+        expect(Math.abs(r.rgb[1] * 2 - r.rgb[0])).toBeLessThanOrEqual(2);
+        expect(r.rgb[3]).toBe(255);
+        expect(Math.min(...r.clipped)).toBe(255);
+      }
+    }
+  });
   test("screen-space reflection traces off-plane geometry and rejects obscured or offscreen hits", async ({
     page,
   }, info) => {
@@ -78,6 +112,24 @@ export function registerCubeBackgroundTest(): void {
         Math.abs(pixels[i] - expected),
         pixels.join(","),
       ).toBeLessThanOrEqual(1);
+  });
+  test("mat2 material uniforms and matrix products match r187 TSL", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "shader-mat2-page.ts", "[data-shader-mat2='ready']");
+    const frames = await page.evaluate(
+      (gpu) => window.shaderMat2Probe(gpu),
+      info.project.name === "webgpu",
+    );
+    for (const frame of frames) {
+      expect(frame.expected[0], JSON.stringify(frames)).toBeGreaterThan(20);
+      for (let c = 0; c < 4; c++)
+        expect(
+          Math.abs(frame.actual[c] - frame.expected[c]),
+          JSON.stringify(frame),
+        ).toBeLessThanOrEqual(1);
+    }
+    expect(frames[0].actual).not.toEqual(frames[1].actual);
   });
   test("shader textures select explicit and biased mip levels", async ({
     page,

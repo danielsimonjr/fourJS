@@ -349,3 +349,61 @@ describe("explicit texture gradients", () => {
     }
   });
 });
+
+describe("two-column shader matrices", () => {
+  it("preserves four-element vectors and explicitly constructs constant and dynamic matrices", () => {
+    const b = new ShaderGraphBuilder(),
+      floating = b.uniform("gain", "float"),
+      color = b.uniform("packed", "vec4");
+    expect(b.typeOf(b.constant([1, 0, 0, 1]))).toBe("vec4");
+    for (const m of [
+      b.mat2(),
+      b.mat2(0.5),
+      b.mat2([1, 2, 3, 4]),
+      b.mat2(1, 2, 3, 4),
+      b.mat2([1, 0], [0, 1]),
+      b.mat2(floating),
+      b.mat2(color),
+    ]) {
+      expect(b.typeOf(m)).toBe("mat2");
+      expect(b.mat2(m)).toBe(m);
+      expect(b.typeOf(m.add(m).subtract(m).multiply(m).transpose())).toBe(
+        "mat2",
+      );
+      expect(b.typeOf(m.multiply(0.5))).toBe("mat2");
+      expect(b.typeOf(floating.multiply(m))).toBe("mat2");
+      expect(b.typeOf(m.determinant())).toBe("float");
+    }
+    expect(() => b.typeOf(b.mat2([1, 2, 3]))).toThrow(RangeError);
+    const bad = new ShaderGraphBuilder();
+    expect(() => bad.typeOf(bad.mat2(bad.vec3(1, 2, 3), 1))).toThrow(
+      "four scalar",
+    );
+  });
+  it("remaps constants, columns and matrix parameters without coercing them to vec4", () => {
+    const decl = new ShaderGraphBuilder(),
+      m = decl.uniform("matrix", "mat2");
+    const v = decl
+      .mat2(decl.vec2(0.1, 0.2), decl.vec2(0.3, 0.4))
+      .multiply(decl.mat2([1, 2, 3, 4]))
+      .multiply(m)
+      .multiply([1, 2]);
+    decl.output.color = decl.vec4(v, v);
+    const fn = new ShaderFunction({
+      name: "transformUv",
+      graph: decl.graph(),
+      parameters: ["matrix"],
+    });
+    const caller = new ShaderGraphBuilder();
+    caller.output.color = fn.call(caller, [1, 0, 0, 1]);
+    expect(
+      caller
+        .graph()
+        .nodes.filter((n) => n.kind === "constant" && n.type === "mat2"),
+    ).toHaveLength(2);
+    const bad = new ShaderGraphBuilder();
+    expect(() => bad.typeOf(bad.vec2(0, 0).transpose())).toThrow(
+      "requires a matrix",
+    );
+  });
+});
