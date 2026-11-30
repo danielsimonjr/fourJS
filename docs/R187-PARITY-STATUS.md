@@ -51,7 +51,7 @@ The CLI returns 483 modules: 482 in the 35 authored families below and the `Addo
 | capabilities   |       2 | Partial. Backend selection and feature negotiation have native tests. Browser availability UI and device-specific messages remain unassessed. [Selection tests](../tests/integration/backend-selection.test.ts)                                                                                              |
 | controls       |       9 | Partial. Arcball, fly and first-person behaviors have input comparisons. The complete control/event/option matrix remains unassessed. [Arcball](../packages/fourjs/tests/arcball-controls.test.ts) · [First person](../packages/input/tests/first-person-controls.test.ts)                                   |
 | csm            |       5 | Partial. Native cascade splitting and shadows have renderer coverage. Helper and node variants need individual comparison. [Render package](../packages/render/README.md)                                                                                                                                    |
-| curves         |       5 | Partial. NURBS and composite curve traversal are supported; the full CurveExtras catalogue and volume evaluation remain to be mapped. [Geometry guide](guides/geometry-3d-primitives.md)                                                                                                                     |
+| curves         |       5 | All 14 CurveExtras paths have r187 comparisons. See [curve evidence](#curve-evidence).                                                                                                                                                                                                                       |
 | effects        |       5 | Partial. Anaglyph, parallax barrier and hull outlines have native output fixtures. [Stereo display](../tests/browser/fixtures/stereo-display-page.ts) · [Hull outlines](../tests/browser/fixtures/hull-outline-page.ts)                                                                                      |
 | environments   |       3 | Partial. Color, room and diagnostic environments have targeted tests. [Color](../packages/fourjs/tests/color-environment.test.ts) · [Rendered environments](../tests/browser/fixtures/room-environment-page.ts)                                                                                              |
 | exporters      |       8 | Partial. All eight formats have native output paths. The per-format ledger records tested scene, geometry and texture behavior and remaining extension comparisons. [Exporter coverage](R187-EXPORTERS.md)                                                                                                   |
@@ -84,6 +84,10 @@ The CLI returns 483 modules: 482 in the 35 authored families below and the `Addo
 | webxr          |      13 | Partial. Simulated hand/controller sessions and Chromium per-eye depth/media layers have coverage. Headset, browser and negotiated feature results require hardware records. [XR verification boundary](../TODO.md#verification-scope) · [Depth fixture](../tests/browser/fixtures/webxr-depth-texture.ts)   |
 
 The 73 loader-family paths include 53 top-level loader modules and 20 nested support modules. The 19 files under `src/loaders` are a separate core directory. Use 53 for the top-level add-on loader audit and 73 when comparing family totals from the recursive CLI. [Pinned loader directory](https://github.com/mrdoob/three.js/tree/r187/examples/jsm/loaders)
+
+### Curve evidence
+
+All 14 CurveExtras paths match sampled r187 positions. NURBS curve derivatives, surfaces and volumes have direct comparisons. Remaining NURBSUtils operations need individual mapping. [CurveExtras](../packages/motion/tests/classic-trajectories.test.ts) · [NURBS](../packages/motion/tests/arc-length-path.test.ts)
 
 ## TSL and WebGPU
 
