@@ -40,6 +40,23 @@ export function registerTextureUploadTest(): void {
       expect(Math.abs(value - expected[i])).toBeLessThanOrEqual(1),
     );
   });
+  test("renders detailed seeded skyscraper facades against r187", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "skyscraper-page.ts", "[data-skyscraper='ready']");
+    const rows = await page.evaluate(
+      (gpu) => window.skyscraperProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    for (const row of rows) {
+      expect(row.pixels).toBeGreaterThan(2000);
+      expect(row.silhouette).toBeLessThan(20);
+      expect(row.colors).toBeGreaterThan(12);
+      expect(row.dark).toBeGreaterThan(30);
+      expect(row.light).toBeGreaterThan(40);
+      expect(row.error, JSON.stringify(row)).toBeLessThan(9);
+    }
+  });
   test("matches r187 seeded tree silhouettes and procedural bark", async ({
     page,
   }, info) => {

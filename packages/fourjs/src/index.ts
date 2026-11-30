@@ -412,6 +412,13 @@ export {
   type ThreeCameraRecord,
 } from "./three-camera-writer.js";
 
+export {
+  createSkyscraper,
+  skyscraperColor,
+  Skyscraper,
+  type SkyscraperSurfaceOptions,
+} from "./skyscraper.js";
+
 export { createTree } from "./tree.js";
 export {
   createTreeMaterial,
