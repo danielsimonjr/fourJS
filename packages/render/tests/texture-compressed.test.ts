@@ -33,6 +33,22 @@ describe("compressed texture sources (§77, R-30c)", () => {
     single.dispose();
   });
 
+  it("requires six square, equally sized block images at every authored cube level", () => {
+    const t = new Texture(
+      base({ dimension: "cube", levels: [level(384), level(96), level(96)] }),
+    );
+    expect(t.depth).toBe(6);
+    expect(t.byteLength).toBe(576);
+    t.dispose();
+    for (const extra of [
+      { height: 4 },
+      { depth: 5 },
+      { levels: [level(384), level(95)] },
+    ])
+      expect(() => new Texture(base({ dimension: "cube", ...extra }))).toThrow(
+        RangeError,
+      );
+  });
   it("defaults to rgba8unorm with no levels", () => {
     const t = new Texture({ width: 1, height: 1 });
     expect(t.format).toBe("rgba8unorm");

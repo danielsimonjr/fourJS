@@ -191,6 +191,24 @@ export function registerTextureUploadTest(): void {
       foreignRejected: true,
     });
   });
+  test("compressed cube faces and authored levels sample like r187", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "compressed-cube-page.ts",
+      "[data-compressed-cube='ready']",
+    );
+    const values = await page.evaluate(
+      (gpu) => window.compressedCubeProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    test.skip(values === null, "BC1 compressed cube textures unavailable");
+    expect(values).toHaveLength(12);
+    expect(new Set(values!.map((v) => v.reference.join(","))).size).toBe(6);
+    for (const result of values!)
+      expect(result.native).toEqual(result.reference);
+  });
   test("negotiates compressed texture formats and samples authored block mips", async ({
     page,
   }, info) => {
@@ -206,9 +224,9 @@ export function registerTextureUploadTest(): void {
     expect([...result.formats].sort()).toEqual(result.expected.sort());
     expect(result.error).toBe(0);
     for (const { format, values } of result.arrayReads) {
-      expect(values, format).toHaveLength(4);
+      expect(values, format).toHaveLength(8);
       for (const [i, rgba] of values.entries()) {
-        const green = i === 1 || i === 2;
+        const green = i === 1 || i === 2 || i === 6 || i === 7;
         expect(rgba[green ? 1 : 0], format).toBeGreaterThan(249);
         expect(rgba[green ? 0 : 1], format).toBeLessThan(5);
         expect(rgba[3], format).toBe(255);

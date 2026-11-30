@@ -88,6 +88,44 @@ export async function captureCube(backend: "webgl" | "webgpu") {
     );
     mesh.position.set(20, 2, 1);
     await rig.update(renderer, source);
+    // Render the near red plane under a separate layer at the 1×1 cube level only.
+    const solid = new Texture({
+      width: 1,
+      height: 1,
+      dimension: "cube",
+      colorSpace: "linear",
+      data: Uint8Array.from({ length: 24 }, (_, i) => [0, 255, 0, 255][i % 4]),
+    });
+    let filtered: number[], masked: number[];
+    try {
+      setCubeBackground(source, solid);
+      mesh.position.set(5, 2, 1);
+      mesh.layers = 2;
+      rig.layers = 1;
+      rig.activeMipmapLevel = Math.log2(size);
+      await rig.update(renderer, source);
+      setCubeBackground(output, rig.texture, { blurriness: 1 });
+      const center = async () => {
+        renderer.render(
+          output,
+          [createFullscreenViewport(viewer)],
+          undefined,
+          target,
+        );
+        const pixels = new Uint8Array(await renderer.readPixels(target));
+        return Array.from(
+          pixels.slice((4 * size + 4) * 4, (4 * size + 4) * 4 + 4),
+        );
+      };
+      masked = await center();
+      rig.layers = 2;
+      await rig.update(renderer, source);
+      filtered = await center();
+    } finally {
+      solid.dispose();
+      mesh.layers = 1;
+      mesh.position.set(20, 2, 1);
+    }
     const hdr = createRadianceCube({
       width: 1,
       height: 1,
@@ -112,6 +150,8 @@ export async function captureCube(backend: "webgl" | "webgpu") {
       ambient,
       near,
       far,
+      filtered,
+      masked,
       differences,
       foreground,
       sampled,

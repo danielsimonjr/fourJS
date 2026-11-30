@@ -162,24 +162,14 @@ function glMinFilter(
   filter: string | undefined,
   hasMipmaps: boolean,
 ): number {
-  if (minFilter === undefined) {
-    // A texture — or a test double — that names no minFilter samples both
-    // directions with `filter`, which is what R-30's single field meant and
-    // what this module wrote before this function existed.
-    if (!hasMipmaps) return glFilter(filter);
-    return filter === "nearest"
-      ? GL.NEAREST_MIPMAP_NEAREST
-      : GL.LINEAR_MIPMAP_LINEAR;
-  }
-  if (!hasMipmaps) {
-    return minFilter.startsWith("nearest") ? GL.NEAREST : GL.LINEAR;
-  }
-  if (minFilter === "nearest") return GL.NEAREST;
-  if (minFilter === "nearest-mipmap-nearest") return GL.NEAREST_MIPMAP_NEAREST;
-  if (minFilter === "linear-mipmap-nearest") return GL.LINEAR_MIPMAP_NEAREST;
-  if (minFilter === "nearest-mipmap-linear") return GL.NEAREST_MIPMAP_LINEAR;
-  if (minFilter === "linear-mipmap-linear") return GL.LINEAR_MIPMAP_LINEAR;
-  return GL.LINEAR;
+  const nearestTexel = (minFilter ?? filter ?? "linear").startsWith("nearest");
+  if (!hasMipmaps || minFilter === "linear" || minFilter === "nearest")
+    return nearestTexel ? GL.NEAREST : GL.LINEAR;
+  const nearestLevel =
+    minFilter === undefined ? nearestTexel : minFilter.endsWith("nearest");
+  if (nearestLevel)
+    return nearestTexel ? GL.NEAREST_MIPMAP_NEAREST : GL.LINEAR_MIPMAP_NEAREST;
+  return nearestTexel ? GL.NEAREST_MIPMAP_LINEAR : GL.LINEAR_MIPMAP_LINEAR;
 }
 
 /** Everything one cached texture needs at draw time. */
@@ -192,6 +182,8 @@ export interface TextureRecord {
 
   /** The GL bind target: `TEXTURE_2D`, `TEXTURE_CUBE_MAP`, `TEXTURE_2D_ARRAY` or `TEXTURE_3D`. */
   readonly target: number;
+  /** GL internal format for partial updates on an authored compressed array. */
+  readonly blockFormat?: number;
 }
 
 /** Uploads a painted DOM snapshot without altering the host canvas. */
@@ -337,34 +329,75 @@ export class TextureCache {
         return existing;
       }
       if (
-        texture.drawable &&
         !texture.disposed &&
-        existing.state === textureState(texture)
+        existing.state === textureState(texture) &&
+        this.#patch(texture, existing)
       ) {
-        gl.bindTexture(existing.target, existing.texture);
-        uploadDrawable(gl, texture);
-        if (texture.mipmaps) gl.generateMipmap?.(existing.target);
-        gl.bindTexture(existing.target, null);
         const updated = { ...existing, version: texture.version };
         this.#records.set(texture.id, updated);
         return updated;
       }
+      gl.deleteTexture(existing.texture);
+      this.#records.delete(texture.id);
+    }
+
+    if (texture.disposed) {
+      warnDisposedInUse("texture", texture.id);
+      return null;
+    }
+
+    const record = this.#upload(texture);
+    if (record === null) {
+      return null;
+    }
+    this.#records.set(texture.id, record);
+    return record;
+  }
+
+  /** Updates resident texels without replacing a compatible allocation. */
+  #patch(texture: CacheableTexture, existing: TextureRecord): boolean {
+    const gl = this.#gl,
+      target = existing.target;
+    gl.bindTexture(target, existing.texture);
+    try {
+      if (texture.drawable) {
+        uploadDrawable(gl, texture);
+        if (texture.mipmaps) gl.generateMipmap?.(target);
+        return true;
+      }
+      const ctx = gl as CompressedUpload;
+      if (existing.blockFormat && ctx.compressedTexSubImage3D) {
+        return (
+          texture.visitDirtyBlocks?.(
+            existing.version,
+            (mip, layer, w, h, _rowBytes, _rows, bytes) =>
+              ctx.compressedTexSubImage3D!(
+                target,
+                mip,
+                0,
+                0,
+                layer,
+                w,
+                h,
+                1,
+                existing.blockFormat!,
+                bytes,
+              ),
+          ) ?? false
+        );
+      }
       const region = texture.getDirtyRegion?.(existing.version);
       const layers = texture.getDirtyLayers?.(existing.version);
       if (
-        !texture.disposed &&
         texture.data !== null &&
-        ((region && gl.texSubImage2D) || (layers && gl.texSubImage3D)) &&
-        existing.state === textureState(texture)
+        ((region && gl.texSubImage2D) || (layers && gl.texSubImage3D))
       ) {
         const integer = integerSampleType(texture.format);
         const bytesPerTexel = textureTexelBytes(texture.format);
-        const target = existing.target,
-          format = integer ? 0x8d99 : externalFormat(bytesPerTexel),
+        const format = integer ? 0x8d99 : externalFormat(bytesPerTexel),
           type = uploadType(texture.format);
         const pixels = (bytes: Uint8Array) => uploadPixels(bytes, type);
         const data = texture.data;
-        gl.bindTexture(target, existing.texture);
         withTightRows(gl, bytesPerTexel, () => {
           if (layers) {
             for (const [layer, bytes] of layers)
@@ -406,26 +439,12 @@ export class TextureCache {
           }
         });
         if (texture.mipmaps) gl.generateMipmap?.(target);
-        gl.bindTexture(target, null);
-        const updated = { ...existing, version: texture.version };
-        this.#records.set(texture.id, updated);
-        return updated;
+        return true;
       }
-      gl.deleteTexture(existing.texture);
-      this.#records.delete(texture.id);
+      return false;
+    } finally {
+      gl.bindTexture(target, null);
     }
-
-    if (texture.disposed) {
-      warnDisposedInUse("texture", texture.id);
-      return null;
-    }
-
-    const record = this.#upload(texture);
-    if (record === null) {
-      return null;
-    }
-    this.#records.set(texture.id, record);
-    return record;
   }
 
   /** Residency of the submitted version; async preparation exposes in-flight work. */
@@ -453,11 +472,7 @@ export class TextureCache {
     if (texture.externalRecord) return this.acquire(texture);
     if (!Number.isSafeInteger(maximumPolls) || maximumPolls < 1)
       throw new RangeError("maximumPolls must be a positive safe integer.");
-    if (
-      gl.fenceSync === undefined ||
-      gl.clientWaitSync === undefined ||
-      gl.deleteSync === undefined
-    )
+    if (!gl.fenceSync || !gl.clientWaitSync || !gl.deleteSync)
       throw new FourError(
         "NOT_IMPLEMENTED",
         "Asynchronous texture preparation requires WebGL sync objects.",
@@ -564,16 +579,8 @@ export class TextureCache {
     if (requested <= 1) {
       return 1;
     }
-    if (this.#maxAnisotropy === 0) {
-      const gl = this.#gl;
-      const extension = gl.getExtension?.("EXT_texture_filter_anisotropic");
-      const limit =
-        extension === undefined || extension === null
-          ? 1
-          : gl.getParameter(GL.MAX_TEXTURE_MAX_ANISOTROPY_EXT);
-      this.#maxAnisotropy =
-        typeof limit === "number" && limit >= 1 ? Math.floor(limit) : 1;
-    }
+    if (this.#maxAnisotropy === 0)
+      this.#maxAnisotropy = queryMaxAnisotropy(this.#gl);
     return Math.min(requested, this.#maxAnisotropy);
   }
 
@@ -622,14 +629,16 @@ export class TextureCache {
       readonly format?: string;
       readonly levels?: readonly Uint8Array[] | null;
       readonly radianceMips?: readonly Uint8Array[];
+      readonly cubeMips?: readonly Uint8Array[];
     };
+    const cubeMips = carried.cubeMips ?? carried.radianceMips;
     const compressedEntry =
       carried.levels != null
         ? textureBlockLayouts[carried.format as TextureBlockFormat]
         : undefined;
     const compressedLevels =
       compressedEntry !== undefined &&
-      (target === GL.TEXTURE_2D ||
+      (target !== GL.TEXTURE_2D_ARRAY ||
         (gl as CompressedUpload).compressedTexImage3D) &&
       queryCompressedFormats(gl).includes(carried.format!)
         ? carried.levels!
@@ -646,8 +655,7 @@ export class TextureCache {
     const mipmaps =
       compressedLevels === null
         ? texture.mipmaps === true &&
-          (carried.radianceMips !== undefined ||
-            gl.generateMipmap !== undefined)
+          (cubeMips !== undefined || gl.generateMipmap !== undefined)
         : compressedLevels.length > 1;
 
     gl.bindTexture(target, handle);
@@ -671,6 +679,7 @@ export class TextureCache {
                 : (texture.colorSpace ?? "linear") === "srgb"
                   ? GL.SRGB8_ALPHA8
                   : GL.RGBA8;
+    let blockFormat: number | undefined;
     withTightRows(gl, stride, () => {
       if (compressedLevels !== null) {
         // An authored chain can stop before 1x1. Clamp mip selection to its final level.
@@ -683,21 +692,12 @@ export class TextureCache {
           texture.colorSpace === "srgb"
             ? compressedEntry![4]
             : compressedEntry![3];
+        if (target === GL.TEXTURE_2D_ARRAY) blockFormat = code;
         compressedLevels.forEach((bytes, level) => {
           const ctx = gl as CompressedUpload;
           const width = Math.max(1, texture.width >> level),
             height = Math.max(1, texture.height >> level);
-          if (target === GL.TEXTURE_2D)
-            ctx.compressedTexImage2D!(
-              target,
-              level,
-              code,
-              width,
-              height,
-              0,
-              bytes,
-            );
-          else
+          if (target === GL.TEXTURE_2D_ARRAY) {
             ctx.compressedTexImage3D!(
               target,
               level,
@@ -707,6 +707,23 @@ export class TextureCache {
               texture.depth!,
               0,
               bytes,
+            );
+            return;
+          }
+          const cube = target === GL.TEXTURE_CUBE_MAP;
+          const faces = cube ? 6 : 1,
+            faceBytes = bytes.length / faces;
+          for (let face = 0; face < faces; face++)
+            ctx.compressedTexImage2D!(
+              cube ? GL.TEXTURE_CUBE_MAP_POSITIVE_X + face : target,
+              level,
+              code,
+              width,
+              height,
+              0,
+              cube
+                ? bytes.subarray(face * faceBytes, (face + 1) * faceBytes)
+                : bytes,
             );
         });
       } else if (target === GL.TEXTURE_2D) {
@@ -724,11 +741,16 @@ export class TextureCache {
         if (texture.drawable) uploadDrawable(gl, texture);
       } else if (target === GL.TEXTURE_CUBE_MAP) {
         // Six faces, +X -X +Y -Y +Z -Z, each a `width * height * 4` slice.
-        const mips = carried.radianceMips;
+        const mips = cubeMips;
         for (let level = 0; level <= (mips?.length ?? 0); level++) {
           const edge = Math.max(1, texture.width >> level),
             faceComponents = edge * edge * (half ? 4 : stride);
-          const values = level === 0 ? data : float16Words(mips![level - 1]);
+          const values =
+            level === 0
+              ? data
+              : half
+                ? float16Words(mips![level - 1])
+                : mips![level - 1];
           for (let face = 0; face < 6; face++) {
             gl.texImage2D(
               GL.TEXTURE_CUBE_MAP_POSITIVE_X + face,
@@ -764,11 +786,7 @@ export class TextureCache {
     // R-30: the arguments are the texture's own, defaulting to the pair this
     // module hard-coded before 2026-08-13 — the same four calls in the same
     // order with the same enums for every texture that names neither.
-    if (
-      mipmaps &&
-      compressedLevels === null &&
-      carried.radianceMips === undefined
-    ) {
+    if (mipmaps && compressedLevels === null && cubeMips === undefined) {
       // R-30b: before the sampler state, because the chain has to exist by the
       // time a mip-choosing min filter is written — and because `generateMipmap`
       // reads the level-0 image this call just uploaded.
@@ -807,6 +825,7 @@ export class TextureCache {
       texture: handle,
       version: texture.version,
       target,
+      blockFormat,
       state: textureState(texture),
     };
   }
@@ -814,6 +833,18 @@ export class TextureCache {
 
 /** `compressedTexImage2D` is optional on the context double, like `texImage3D`. */
 interface CompressedUpload {
+  compressedTexSubImage3D?(
+    target: number,
+    level: number,
+    x: number,
+    y: number,
+    z: number,
+    width: number,
+    height: number,
+    depth: number,
+    format: number,
+    bytes: Uint8Array,
+  ): void;
   compressedTexImage3D?(
     target: number,
     level: number,
@@ -861,6 +892,14 @@ export function queryCompressedFormats(gl: WebglContext): readonly string[] {
   return formats;
 }
 
+/** Reads the device anisotropy ceiling, using the isotropic floor when the extension is absent. */
+export function queryMaxAnisotropy(gl: WebglContext): number {
+  const limit =
+    gl.getExtension?.("EXT_texture_filter_anisotropic") &&
+    gl.getParameter(GL.MAX_TEXTURE_MAX_ANISOTROPY_EXT);
+  return typeof limit === "number" && limit >= 1 ? Math.floor(limit) : 1;
+}
+
 /** Storage and sampler identity; a metadata edit requires a full upload. */
 function textureState(texture: CacheableTexture): string {
   return [
@@ -885,9 +924,9 @@ function textureUploadTick(): Promise<void> {
   const host = globalThis as {
     setTimeout?: (callback: () => void, delay: number) => unknown;
   };
-  if (host.setTimeout === undefined) return Promise.resolve();
   return new Promise((resolve) => {
-    host.setTimeout?.(resolve, 0);
+    if (host.setTimeout) host.setTimeout(resolve, 0);
+    else resolve();
   });
 }
 

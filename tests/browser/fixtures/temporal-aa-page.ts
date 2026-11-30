@@ -81,9 +81,19 @@ export async function probeTemporalAA(backend: "webgl" | "webgpu") {
     write = new THREE.WebGLRenderTarget(8, 8),
     read = new THREE.WebGLRenderTarget(8, 8);
   rp.accumulate = true;
-  const reference = (level: number) => {
+  const historyTarget = new THREE.WebGLRenderTarget(8, 8, {
+    type: THREE.HalfFloatType,
+  });
+  const reference = (level: number, hdr = false) => {
     rp.sampleLevel = level;
-    rp.render(ref, write, read, 0, false);
+    rp.render(ref, hdr ? historyTarget : write, read, 0, false);
+    if (hdr) {
+      const raw = new Uint16Array(8 * 8 * 4);
+      ref.readRenderTargetPixels(historyTarget, 0, 0, 8, 8, raw);
+      return [3, 4, 5].map((x) =>
+        Math.round(255 * THREE.DataUtils.fromHalfFloat(raw[4 * (8 * 4 + x)])),
+      );
+    }
     const pixels = new Uint8Array(8 * 8 * 4);
     ref.readRenderTargetPixels(write, 0, 0, 8, 8, pixels);
     return [3, 4, 5].map((x) => pixels[4 * (8 * 4 + x)]);
@@ -101,6 +111,23 @@ export async function probeTemporalAA(backend: "webgl" | "webgpu") {
     const reset = await frame(0);
     const refFirst = reference(0),
       refEnd = reference(5);
+    const history = [];
+    for (const [accumulate, level] of [
+      [false, 2],
+      [true, 2],
+      [true, 2],
+      [false, 3],
+      [true, 3],
+      [true, 4],
+      [true, 5],
+    ] as const) {
+      rp.accumulate = pass.accumulate = accumulate;
+      history.push({
+        actual: await frame(level),
+        expected: reference(level, true),
+        count: pass.sampleCount,
+      });
+    }
     const spatial = new SSAARenderPass(),
       ssaaRef = new ThreeSSAA(refScene, refCamera, 0, 0);
     const hdr = new THREE.WebGLRenderTarget(8, 8, {
@@ -152,6 +179,7 @@ export async function probeTemporalAA(backend: "webgl" | "webgpu") {
     }
     return {
       spatialFrames,
+      history,
       first,
       end,
       held,
@@ -162,6 +190,7 @@ export async function probeTemporalAA(backend: "webgl" | "webgpu") {
   } finally {
     rg.dispose();
     rm.dispose();
+    historyTarget.dispose();
     rp.dispose();
     write.dispose();
     read.dispose();

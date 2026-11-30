@@ -461,6 +461,8 @@ export interface WgpuTextureRecord {
   readonly depth: number;
   /** Levels allocated: the full chain, or `1`. */
   readonly levels: number;
+  /** Compression block dimensions for patching authored array mips. */
+  readonly blockLayout?: readonly [number, number];
   /** Bytes this record describes (§84) — see {@link textureByteLength}. */
   readonly byteLength: number;
 }
@@ -689,58 +691,10 @@ export class WgpuTextureCache {
         return existing;
       }
       if (
-        texture.drawable &&
         !texture.disposed &&
-        this.#states.get(existing) === textureState(texture)
+        this.#states.get(existing) === textureState(texture) &&
+        this.#patch(texture, existing)
       ) {
-        this.#uploadDrawable(texture, existing.texture, existing.levels);
-        const updated = { ...existing, version: texture.version };
-        this.#states.set(updated, textureState(texture));
-        this.#records.set(texture.id, updated);
-        return updated;
-      }
-      const region = texture.getDirtyRegion?.(existing.version);
-      const layers = texture.getDirtyLayers?.(existing.version);
-      if (
-        !texture.disposed &&
-        texture.data !== null &&
-        (region || layers) &&
-        this.#states.get(existing) === textureState(texture)
-      ) {
-        const bytesPerTexel = textureTexelBytes(texture.format);
-        if (layers) {
-          for (const [layer, bytes] of layers)
-            this.#device.queue.writeTexture(
-              { texture: existing.texture, origin: [0, 0, layer] },
-              bytes,
-              {
-                bytesPerRow: texture.width * bytesPerTexel,
-                rowsPerImage: texture.height,
-              },
-              [texture.width, texture.height, 1],
-            );
-        } else if (region) {
-          this.#device.queue.writeTexture(
-            { texture: existing.texture, origin: [region.x, region.y, 0] },
-            texture.data,
-            {
-              offset: (region.y * texture.width + region.x) * bytesPerTexel,
-              bytesPerRow: texture.width * bytesPerTexel,
-              rowsPerImage: texture.height,
-            },
-            [region.width, region.height],
-          );
-        }
-        if (existing.levels > 1)
-          this.#generateMipmaps(
-            existing.texture,
-            uncompressedFormat(texture.format, texture.colorSpace === "srgb"),
-            texture.width,
-            texture.height,
-            existing.levels,
-            layers ? texture.depth : 1,
-            layers ? [...layers.keys()] : undefined,
-          );
         const updated = { ...existing, version: texture.version };
         this.#states.set(updated, textureState(texture));
         this.#records.set(texture.id, updated);
@@ -760,6 +714,75 @@ export class WgpuTextureCache {
     this.#records.set(texture.id, record);
     this.#byteLength += record.byteLength;
     return record;
+  }
+
+  /** Updates resident texels without replacing a compatible allocation. */
+  #patch(texture: WgpuCacheableTexture, existing: WgpuTextureRecord): boolean {
+    if (texture.drawable) {
+      this.#uploadDrawable(texture, existing.texture, existing.levels);
+      return true;
+    }
+    const block = existing.blockLayout;
+    if (
+      block &&
+      texture.visitDirtyBlocks?.(
+        existing.version,
+        (mip, layer, w, _h, bytesPerRow, rows, bytes) => {
+          this.#device.queue.writeTexture(
+            {
+              texture: existing.texture,
+              mipLevel: mip,
+              origin: [0, 0, layer],
+            },
+            bytes,
+            { bytesPerRow, rowsPerImage: rows },
+            [Math.ceil(w / block[0]) * block[0], rows * block[1], 1],
+          );
+        },
+      )
+    ) {
+      return true;
+    }
+    const region = texture.getDirtyRegion?.(existing.version);
+    const layers = texture.getDirtyLayers?.(existing.version);
+    if (texture.data !== null && (region || layers)) {
+      const bytesPerTexel = textureTexelBytes(texture.format);
+      if (layers) {
+        for (const [layer, bytes] of layers)
+          this.#device.queue.writeTexture(
+            { texture: existing.texture, origin: [0, 0, layer] },
+            bytes,
+            {
+              bytesPerRow: texture.width * bytesPerTexel,
+              rowsPerImage: texture.height,
+            },
+            [texture.width, texture.height, 1],
+          );
+      } else if (region) {
+        this.#device.queue.writeTexture(
+          { texture: existing.texture, origin: [region.x, region.y, 0] },
+          texture.data,
+          {
+            offset: (region.y * texture.width + region.x) * bytesPerTexel,
+            bytesPerRow: texture.width * bytesPerTexel,
+            rowsPerImage: texture.height,
+          },
+          [region.width, region.height],
+        );
+      }
+      if (existing.levels > 1)
+        this.#generateMipmaps(
+          existing.texture,
+          uncompressedFormat(texture.format, texture.colorSpace === "srgb"),
+          texture.width,
+          texture.height,
+          existing.levels,
+          layers ? texture.depth : 1,
+          layers ? [...layers.keys()] : undefined,
+        );
+      return true;
+    }
+    return false;
   }
 
   /** Submitted-version residency; async preparation exposes work still in flight. */
@@ -959,7 +982,9 @@ export class WgpuTextureCache {
       readonly format?: string;
       readonly levels?: readonly Uint8Array[] | null;
       readonly radianceMips?: readonly Uint8Array[];
+      readonly cubeMips?: readonly Uint8Array[];
     };
+    const cubeMips = carried.cubeMips ?? carried.radianceMips;
     const compressedLevels =
       carried.format !== undefined &&
       carried.format !== "rgba8unorm" &&
@@ -998,10 +1023,7 @@ export class WgpuTextureCache {
     // and readable; a volume's chain is filtered on the CPU (a volume cannot
     // be a 2D blit source), and a one-level texture is neither.
     const generate =
-      levels > 1 &&
-      data !== null &&
-      !volume &&
-      carried.radianceMips === undefined;
+      levels > 1 && data !== null && !volume && cubeMips === undefined;
     const handle = device.createTexture({
       label: `fourJS:texture:${texture.id}`,
       size: dimension === "2d" ? [width, height] : [width, height, layers],
@@ -1019,9 +1041,11 @@ export class WgpuTextureCache {
       ...(levels > 1 ? { mipLevelCount: levels } : {}),
     });
 
+    let blockLayout: readonly [number, number] | undefined;
     if (compressedLevels !== null) {
       const [, blockBytes, blockWidth, , , , , blockHeight = blockWidth] =
         textureBlockLayouts[carried.format as TextureBlockFormat]!;
+      if (dimension === "array") blockLayout = [blockWidth, blockHeight];
       compressedLevels.forEach((bytes, mip) => {
         const blocksWide = Math.ceil(Math.max(1, width >> mip) / blockWidth);
         const blocksHigh = Math.ceil(Math.max(1, height >> mip) / blockHeight);
@@ -1033,7 +1057,7 @@ export class WgpuTextureCache {
             bytesPerRow: blocksWide * blockBytes,
             rowsPerImage: blocksHigh,
           },
-          dimension === "array"
+          dimension !== "2d"
             ? [blocksWide * blockWidth, blocksHigh * blockHeight, layers]
             : [blocksWide * blockWidth, blocksHigh * blockHeight],
         );
@@ -1051,8 +1075,8 @@ export class WgpuTextureCache {
       );
     }
     if (texture.drawable) this.#uploadDrawable(texture, handle, levels);
-    else if (carried.radianceMips) {
-      carried.radianceMips.forEach((bytes, i) => {
+    else if (cubeMips) {
+      cubeMips.forEach((bytes, i) => {
         const edge = Math.max(1, width >> (i + 1));
         device.queue.writeTexture(
           { texture: handle, mipLevel: i + 1 },
@@ -1132,6 +1156,7 @@ export class WgpuTextureCache {
       dimension,
       depth: dimension === "2d" ? 1 : layers,
       levels,
+      blockLayout,
       byteLength:
         compressedLevels === null
           ? textureByteLength(
