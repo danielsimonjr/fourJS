@@ -156,6 +156,18 @@ it.each(["../outside.png", "/absolute.png"])(
   },
 );
 
+it("resolves the UVMap primvar reader to the primary native UV stream", async () => {
+  const text = (await fixture("painted.usda"))
+    .toString()
+    .replaceAll("st1", "UVMap");
+  const scene = await instantiateTexturedUsd(await asset(text), {
+    decode,
+    readExternalImage: fixture,
+  });
+  expect(scene.meshes[0].geometry.uvs![2]).toBe(1);
+  expect(scene.meshes[0].material.textureTransformRows![3]).toBe(0);
+  scene.dispose();
+});
 it.each(["linear", "nearest"] as const)(
   "packs independent image resolutions using %s sampling",
   async (filter) => {

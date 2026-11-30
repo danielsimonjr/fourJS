@@ -12,7 +12,7 @@ interface BufferVoice<B, D> {
   connect(destination: D): unknown;
   disconnect(): void;
   start(when?: number, offset?: number): void;
-  stop(): void;
+  stop(when?: number): void;
   addEventListener(type: "ended", listener: () => void): void;
   removeEventListener(type: "ended", listener: () => void): void;
 }
@@ -32,7 +32,9 @@ export class AudioBufferPlayer<B extends TimedBuffer, D> {
   private ended?: () => void;
   private offset = 0;
   private anchor = 0;
+  private stopAt = Infinity;
   private rate = 1;
+  private cents = 0;
   private loop = false;
   private start = 0;
   private end: number;
@@ -55,7 +57,12 @@ export class AudioBufferPlayer<B extends TimedBuffer, D> {
   get position(): number {
     const p =
       this.offset +
-      (this.voice ? (this.context.currentTime - this.anchor) * this.rate : 0);
+      (this.voice
+        ? Math.max(
+            0,
+            Math.min(this.stopAt, this.context.currentTime) - this.anchor,
+          ) * this.effectiveRate
+        : 0);
     return this.bufferPosition(p);
   }
 
@@ -72,10 +79,32 @@ export class AudioBufferPlayer<B extends TimedBuffer, D> {
   set playbackRate(rate: number) {
     if (!Number.isFinite(rate) || rate <= 0)
       throw new RangeError("Playback rate must be finite and positive.");
+    this.setPitch(rate, this.cents);
+  }
+
+  /** Pitch shift in cents, combined with playbackRate for both rendering and the tracked playhead. */
+  get detune(): number {
+    return this.cents;
+  }
+  set detune(cents: number) {
+    this.setPitch(this.rate, cents);
+  }
+
+  private get effectiveRate(): number {
+    return Math.fround(this.rate * 2 ** (this.cents / 1200));
+  }
+
+  private setPitch(rate: number, cents: number): void {
+    const effective = Math.fround(rate * 2 ** (cents / 1200));
+    if (!Number.isFinite(effective) || effective <= 0)
+      throw new RangeError(
+        "Detuned playback rate must be finite and positive.",
+      );
     this.offset = this.position;
-    this.anchor = this.context.currentTime;
-    if (this.voice) this.voice.playbackRate.value = rate;
+    this.anchor = Math.max(this.anchor, this.context.currentTime);
+    if (this.voice) this.voice.playbackRate.value = effective;
     this.rate = rate;
+    this.cents = cents;
   }
 
   /** Enables or disables looping over [start,end); playback before start is preserved as an introduction. */
@@ -90,26 +119,35 @@ export class AudioBufferPlayer<B extends TimedBuffer, D> {
       throw new RangeError("Invalid audio loop interval.");
     const p = this.position,
       active = this.playing;
+    const delay = Math.max(0, this.anchor - this.context.currentTime);
+    const stopAt = this.stopAt;
     if (active) this.pause();
     this.loop = enabled;
     this.start = start;
     this.end = end;
     this.offset = p;
-    if (active) this.play();
+    if (active) {
+      this.play(this.position, delay);
+      if (Number.isFinite(stopAt))
+        this.stop(Math.max(0, stopAt - this.context.currentTime));
+    }
   }
 
-  /** Plays from the paused position or an explicit offset. Calls during playback leave the current voice running. */
-  play(offset = this.position): void {
+  /** Plays from the paused position or an explicit offset, after an optional delay in context seconds. Calls during playback leave the current voice running. */
+  play(offset = this.position, delay = 0): void {
     if (this.voice) return;
     if (!Number.isFinite(offset) || offset < 0 || offset > this.buffer.duration)
       throw new RangeError("Invalid audio playback offset.");
+    if (!Number.isFinite(delay) || delay < 0)
+      throw new RangeError("Invalid audio playback delay.");
+    const when = this.context.currentTime + delay;
     const startOffset = this.bufferPosition(offset);
     const voice = this.context.createBufferSource();
     voice.buffer = this.buffer;
     voice.loop = this.loop;
     voice.loopStart = this.start;
     voice.loopEnd = this.end;
-    voice.playbackRate.value = this.rate;
+    voice.playbackRate.value = this.effectiveRate;
     const ended = () => {
       if (this.voice === voice) {
         this.release(false);
@@ -119,7 +157,7 @@ export class AudioBufferPlayer<B extends TimedBuffer, D> {
     voice.addEventListener("ended", ended);
     try {
       voice.connect(this.destination);
-      voice.start(0, startOffset);
+      voice.start(delay ? when : 0, startOffset);
     } catch (error) {
       voice.removeEventListener("ended", ended);
       voice.disconnect();
@@ -128,7 +166,7 @@ export class AudioBufferPlayer<B extends TimedBuffer, D> {
     this.offset = startOffset;
     this.voice = voice;
     this.ended = ended;
-    this.anchor = this.context.currentTime;
+    this.anchor = when;
   }
 
   /** Stops the active one-shot source and preserves its position for play(). */
@@ -136,8 +174,16 @@ export class AudioBufferPlayer<B extends TimedBuffer, D> {
     this.offset = this.position;
     this.release(true);
   }
-  /** Stops playback and returns the playhead to zero. */
-  stop(): void {
+  /** Stops now or after a delay in context seconds. A later call replaces the scheduled stop. */
+  stop(delay = 0): void {
+    if (!Number.isFinite(delay) || delay < 0)
+      throw new RangeError("Invalid audio stop delay.");
+    if (delay > 0 && this.voice) {
+      const when = this.context.currentTime + delay;
+      this.voice.stop(when);
+      this.stopAt = when;
+      return;
+    }
     this.release(true);
     this.offset = 0;
   }
@@ -145,6 +191,7 @@ export class AudioBufferPlayer<B extends TimedBuffer, D> {
     const voice = this.voice;
     if (!voice) return;
     this.voice = undefined;
+    this.stopAt = Infinity;
     voice.removeEventListener("ended", this.ended!);
     this.ended = undefined;
     if (stop) voice.stop();
