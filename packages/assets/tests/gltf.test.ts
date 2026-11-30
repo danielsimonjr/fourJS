@@ -1962,6 +1962,27 @@ describe("mesh primitives", () => {
     );
   });
 
+  it("rejects a partial morph stream before expanding its vertex deltas", async () => {
+    const document = triangleDocument();
+    const accessors = document["accessors"] as {
+      bufferView: number;
+      componentType: number;
+      count: number;
+      type: string;
+    }[];
+    accessors.push({
+      bufferView: 0,
+      componentType: 5126,
+      count: 2,
+      type: "VEC3",
+    });
+    const meshes = document["meshes"] as {
+      primitives: { targets?: { POSITION: number }[] }[];
+    }[];
+    meshes[0].primitives[0].targets = [{ POSITION: 2 }];
+    await expectRefusal(load(document), /has 2 elements; POSITION has 3/);
+  });
+
   it("refuses a fifth morph target and a target TANGENT", async () => {
     await expectRefusal(
       load(

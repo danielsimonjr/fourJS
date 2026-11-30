@@ -1,0 +1,265 @@
+import { srgbToLinear } from "@fourjs/math";
+import { encodeRgbaPng } from "@fourjs/geometry";
+import {
+  StandardMaterial,
+  type MaterialTexture,
+  type UnlitMaterial,
+} from "@fourjs/materials";
+import type { UsdzEntry } from "./usdz-package.js";
+
+const wraps = {
+  "clamp-to-edge": "clamp",
+  repeat: "repeat",
+  "mirrored-repeat": "mirror",
+} as const;
+const tuple = (values: ArrayLike<number>) =>
+  "(" + Array.from(values).join(", ") + ")";
+
+/** Creates a Preview Surface writer that reuses packaged images throughout one USDZ export. */
+export function usdMaterialWriter(images: UsdzEntry[]) {
+  const files = new Map<MaterialTexture, Map<string, string>>();
+  function image(
+    texture: MaterialTexture,
+    normal?: readonly [number, number],
+  ): string {
+    if (
+      texture.disposed ||
+      !texture.data ||
+      (texture.format ?? "rgba8unorm") !== "rgba8unorm" ||
+      (texture.dimension ?? "2d") !== "2d"
+    )
+      throw new RangeError(
+        "USDZ image export requires a live CPU-backed 2D RGBA8 texture.",
+      );
+    const conversion =
+      normal &&
+      (normal[0] !== 1 || normal[1] !== 1 || texture.colorSpace === "srgb");
+    const key = conversion ? normal.join(",") : "original";
+    let encodings = files.get(texture);
+    if (!encodings) {
+      encodings = new Map();
+      files.set(texture, encodings);
+    }
+    const cached = encodings.get(key);
+    if (cached) return cached;
+    let pixels = texture.data;
+    if (conversion) {
+      // A single common divisor preserves the normal direction after filtering
+      // while keeping all components representable in the raw 8-bit image.
+      const divisor = Math.max(1, Math.abs(normal[0]));
+      const factors = [normal[0] / divisor, normal[1] / divisor, 1 / divisor];
+      pixels = pixels.map((byte, i) => {
+        const channel = i % 4;
+        if (channel === 3) return byte;
+        const value =
+          texture.colorSpace === "srgb" ? srgbToLinear(byte / 255) : byte / 255;
+        return Math.round(((2 * value - 1) * factors[channel] + 1) * 127.5);
+      });
+    }
+    const name = "textures/image" + images.length + ".png";
+    images.push({
+      name,
+      data: encodeRgbaPng(texture.width, texture.height, pixels),
+    });
+    encodings.set(key, name);
+    return name;
+  }
+  return (
+    material: StandardMaterial | UnlitMaterial,
+    path: string,
+  ): string[] => {
+    const standard =
+      material instanceof StandardMaterial ? material : undefined;
+    const lit = standard && !standard.unlit ? standard : undefined;
+    const color =
+      material instanceof StandardMaterial
+        ? material.baseColor
+        : material.color;
+    const opacity = color[3] * material.opacity;
+    const rgb = tuple(color.slice(0, 3)),
+      black = "(0, 0, 0)";
+    const inputs = new Map<string, string>([
+      ["color3f inputs:diffuseColor", " = " + (lit ? rgb : black)],
+      [
+        "color3f inputs:emissiveColor",
+        " = " + (lit ? tuple(lit.emissive) : rgb),
+      ],
+      ["float inputs:opacity", " = " + opacity],
+      ["float inputs:roughness", " = " + (lit?.roughness ?? 1)],
+      ["float inputs:metallic", " = " + (lit?.metalness ?? 0)],
+      ["float inputs:ior", " = " + (lit?.ior ?? 1)],
+    ]);
+    if (material.transparent)
+      inputs.set("token inputs:opacityMode", ' = "presence"');
+    if (standard?.alphaCutoff != null)
+      inputs.set("float inputs:opacityThreshold", " = " + standard.alphaCutoff);
+    if (lit) {
+      inputs.set("float inputs:clearcoat", " = " + lit.clearcoat);
+      inputs.set(
+        "float inputs:clearcoatRoughness",
+        " = " + lit.clearcoatRoughness,
+      );
+    }
+    const shaders: string[] = [];
+    const coordinates = new Set<string>();
+    const rows = standard?.textureTransformRows;
+    function source(name: string, slot: number): string {
+      const i = slot * 8,
+        primvar = rows?.[i + 3] === 1 ? "st1" : "st";
+      const reader = path + "/Read_" + primvar + ".outputs:result";
+      if (!coordinates.has(primvar)) {
+        coordinates.add(primvar);
+        shaders.push(
+          'def Shader "Read_' + primvar + '"',
+          "{",
+          'uniform token info:id = "UsdPrimvarReader_float2"',
+          'string inputs:varname = "' + primvar + '"',
+          "float2 outputs:result",
+          "}",
+        );
+      }
+      if (
+        !rows ||
+        !rows.subarray(i, i + 7).some((value, j) => j !== 3 && value !== 0)
+      )
+        return reader;
+      const a = 1 + rows[i],
+        b = rows[i + 1],
+        c = rows[i + 4],
+        d = 1 + rows[i + 5];
+      const sx = Math.hypot(a, c),
+        angle = sx ? Math.atan2(c, a) : Math.atan2(-b, d);
+      const sy = -b * Math.sin(angle) + d * Math.cos(angle);
+      shaders.push(
+        'def Shader "' + name + 'Transform"',
+        "{",
+        'uniform token info:id = "UsdTransform2d"',
+        "float2 inputs:in.connect = <" + reader + ">",
+        "float2 inputs:scale = " + tuple([sx, sy]),
+        "float inputs:rotation = " + (angle * 180) / Math.PI,
+        "float2 inputs:translation = " + tuple([rows[i + 2], rows[i + 6]]),
+        "float2 outputs:result",
+        "}",
+      );
+      return path + "/" + name + "Transform.outputs:result";
+    }
+    function sample(
+      name: string,
+      slot: number,
+      texture: MaterialTexture | null | undefined,
+      channels: ReadonlyArray<readonly [string, string]>,
+      scale: number[],
+      bias: number[] = [0, 0, 0, 0],
+      normal?: readonly [number, number],
+    ) {
+      if (!texture) return;
+      const uv = source(name, slot);
+      shaders.push(
+        'def Shader "' + name + '"',
+        "{",
+        'uniform token info:id = "UsdUVTexture"',
+        "asset inputs:file = @" + image(texture, normal) + "@",
+        "float2 inputs:st.connect = <" + uv + ">",
+        'token inputs:sourceColorSpace = "' +
+          (!normal && texture.colorSpace === "srgb" ? "sRGB" : "raw") +
+          '"',
+        'token inputs:wrapS = "' +
+          wraps[texture.wrapS ?? texture.wrap ?? "clamp-to-edge"] +
+          '"',
+        'token inputs:wrapT = "' +
+          wraps[texture.wrapT ?? texture.wrap ?? "clamp-to-edge"] +
+          '"',
+        "float4 inputs:scale = " + tuple(scale),
+        "float4 inputs:bias = " + tuple(bias),
+      );
+      for (const [input, channel] of channels) {
+        inputs.set(
+          input,
+          ".connect = <" + path + "/" + name + ".outputs:" + channel + ">",
+        );
+        shaders.push(
+          (channel === "rgb" ? "float3" : "float") + " outputs:" + channel,
+        );
+      }
+      shaders.push("}");
+    }
+    sample(
+      "BaseColor",
+      0,
+      material.map,
+      [
+        [
+          lit ? "color3f inputs:diffuseColor" : "color3f inputs:emissiveColor",
+          "rgb",
+        ],
+        ["float inputs:opacity", "a"],
+      ],
+      [color[0], color[1], color[2], opacity],
+    );
+    if (lit) {
+      sample(
+        "MetalRoughness",
+        1,
+        lit.metalRoughnessMap,
+        [
+          ["float inputs:roughness", "g"],
+          ["float inputs:metallic", "b"],
+        ],
+        [1, lit.roughness, lit.metalness, 1],
+      );
+      sample(
+        "Emission",
+        2,
+        lit.emissiveMap,
+        [["color3f inputs:emissiveColor", "rgb"]],
+        [...lit.emissive, 1],
+      );
+      const x = lit.normalScale,
+        y = lit.normalMapFlipY ? -x : x;
+      sample(
+        "Normal",
+        3,
+        lit.normalMap,
+        [["normal3f inputs:normal", "rgb"]],
+        [2, 2, 2, 1],
+        [-1, -1, -1, 0],
+        [x, y],
+      );
+      sample(
+        "Occlusion",
+        4,
+        lit.occlusionMap,
+        [["float inputs:occlusion", "r"]],
+        [lit.occlusionStrength, 1, 1, 1],
+        [1 - lit.occlusionStrength, 0, 0, 0],
+      );
+      sample(
+        "Clearcoat",
+        7,
+        lit.clearcoatMap,
+        [["float inputs:clearcoat", "r"]],
+        [lit.clearcoat, 1, 1, 1],
+      );
+      sample(
+        "CoatRoughness",
+        8,
+        lit.clearcoatRoughnessMap,
+        [["float inputs:clearcoatRoughness", "g"]],
+        [1, lit.clearcoatRoughness, 1, 1],
+      );
+    }
+    return [
+      'def Material "Material"',
+      "{",
+      "token outputs:surface.connect = <" + path + "/Shader.outputs:surface>",
+      'def Shader "Shader"',
+      "{",
+      'uniform token info:id = "UsdPreviewSurface"',
+      ...Array.from(inputs, ([key, value]) => key + value),
+      "token outputs:surface",
+      "}",
+      ...shaders,
+      "}",
+    ];
+  };
+}
