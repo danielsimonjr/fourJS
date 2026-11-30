@@ -605,7 +605,7 @@ describe("registerShapeSerializers — §58 is additive in both directions", () 
         paint: { kind: "solid", color: [1, 1, 1, 1] },
         alignment: "outside",
         lineCap: "round",
-        lineJoin: "bevel",
+        lineJoin: "miter-clip",
         miterLimit: 8,
         dash: [1, 0.5],
         dashOffset: 0.25,

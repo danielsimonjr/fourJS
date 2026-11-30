@@ -1174,7 +1174,7 @@ export type StrokeAlignment = "inside" | "center" | "outside";
 export type StrokeLineCap = "butt" | "round" | "square";
 
 /** How two segments meet at a corner (§58 `StrokeStyle.lineJoin`). */
-export type StrokeLineJoin = "miter" | "round" | "bevel";
+export type StrokeLineJoin = "miter" | "miter-clip" | "round" | "bevel";
 
 /**
  * Default {@link StrokeGeometryOptions.miterLimit} — 4, SVG's and Canvas's.
@@ -1706,7 +1706,7 @@ class StrokeBuilder {
       );
       return;
     }
-    if (this.#lineJoin === "miter") {
+    if (this.#lineJoin === "miter" || this.#lineJoin === "miter-clip") {
       const mx = n0x + n1x;
       const my = n0y + n1y;
       const length = Math.sqrt(mx * mx + my * my);
@@ -1729,6 +1729,22 @@ class StrokeBuilder {
             { x: vertex.x + mx * scale, y: vertex.y + my * scale },
             b,
           );
+          return;
+        }
+        if (this.#lineJoin === "miter-clip") {
+          // Interpolate each outer corner toward the miter tip by limit / miter ratio.
+          // Keeping the bisector term factored avoids constructing an unbounded tip.
+          const fraction = this.#miterLimit * cosHalf;
+          const reach = (offset * this.#miterLimit) / length;
+          const clip = (point: Point2D) => ({
+            x: vertex.x + mx * reach + (point.x - vertex.x) * (1 - fraction),
+            y: vertex.y + my * reach + (point.y - vertex.y) * (1 - fraction),
+          });
+          const clippedA = clip(a),
+            clippedB = clip(b);
+          this.#triangle(vertex, a, clippedA);
+          this.#triangle(vertex, clippedA, clippedB);
+          this.#triangle(vertex, clippedB, b);
           return;
         }
       }

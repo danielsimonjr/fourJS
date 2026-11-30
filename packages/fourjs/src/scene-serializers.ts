@@ -2712,7 +2712,10 @@ function readStroke(
         ? lineCap
         : "butt",
     lineJoin:
-      lineJoin === "round" || lineJoin === "bevel" || lineJoin === "miter"
+      lineJoin === "round" ||
+      lineJoin === "bevel" ||
+      lineJoin === "miter" ||
+      lineJoin === "miter-clip"
         ? lineJoin
         : "miter",
     miterLimit: miterLimit !== undefined && miterLimit >= 1 ? miterLimit : 4,
