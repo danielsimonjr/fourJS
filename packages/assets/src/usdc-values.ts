@@ -119,18 +119,59 @@ export function crateValues(
       }
       if (type === 40 || type === 41 || type === 50 || type === 48)
         return vector(type === 48 ? 9 : type);
-      if (type >= 32 && type <= 39 && type !== 35) {
+      function arc(reference: boolean): UsdValue {
+        const asset = string(r.u32()),
+          pathIndex = r.u32();
+        if (pathIndex >= paths.length) crateError("arc path");
+        // The path table reserves a slot for the empty SdfPath used by defaultPrim.
+        const prim = paths[pathIndex] ?? "";
+        const shift =
+          reference || minor >= 8 ? [r.double(), r.double()] : [0, 1];
+        let custom: Map<string, UsdValue> | undefined;
+        if (reference) {
+          const n = r.count(64);
+          if (n) {
+            custom = new Map();
+            for (let i = 0; i < n; i++) {
+              const key = string(r.u32());
+              custom.set(key, nested());
+            }
+          }
+        }
+        if (!custom && shift[0] === 0 && shift[1] === 1 && (!asset || !prim))
+          return asset || prim;
+        const result = new Map<string, UsdValue>([
+          ["assetPath", asset],
+          ["primPath", prim],
+        ]);
+        if (shift[0] !== 0 || shift[1] !== 1) result.set("layerOffset", shift);
+        if (custom) result.set("customData", custom);
+        return result;
+      }
+      if (type === 49)
+        return Array.from({ length: r.count(32) }, () => [
+          r.double(),
+          r.double(),
+        ]);
+      if (type === 47) return arc(false);
+      if ((type >= 32 && type <= 39) || type === 55) {
         const flags = r.u8(),
-          items: UsdValue[] = [];
+          items: UsdValue[] = [],
+          prepended: UsdValue[] = [];
         const base = [41, 50, 40, 0, 3, 5, 4, 6][type - 32];
         // OpenUSD serializes explicit, add, prepend, append, delete, reorder.
         for (const mask of [2, 4, 32, 64, 8, 16])
           if (flags & mask) {
             if (mask === 8 || mask === 16)
               crateError("unsupported list editing operation");
-            for (const item of vector(base)) items.push(item);
+            const part =
+              type === 35 || type === 55
+                ? Array.from({ length: r.count(64) }, () => arc(type === 35))
+                : vector(base);
+            const target = mask === 32 ? prepended : items;
+            for (const item of part) target.push(item);
           }
-        return items;
+        return prepended.concat(items);
       }
       return crateError("unsupported value type " + type);
     }

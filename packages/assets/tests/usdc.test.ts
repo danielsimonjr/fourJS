@@ -1,3 +1,4 @@
+import { crateValues } from "../src/usdc-values.js";
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { createUsdLoader } from "../src/usd.js";
@@ -12,7 +13,7 @@ const load = (b: Uint8Array<ArrayBuffer>, limit = 1 << 24) =>
     new Response(b),
     "model.usd",
   );
-it.each(["quad.usdc", "quad-crate.usdz"])(
+it.each(["quad.usdc", "quad-06.usdc", "quad-crate.usdz"])(
   "matches the OpenUSD ASCII layer for %s",
   async (name) => {
     const a = await load(fixture(name)),
@@ -91,4 +92,60 @@ it("bounds LZ4 literals, overlap copies and integer stream widths", () => {
     new ModelBudget(80, "usd"),
   );
   expect(() => r.wide()).toThrow();
+});
+
+it("retains authored ordering, defaultPrim and explicit paths for references, payloads and sublayers", async () => {
+  const a = await load(fixture("arcs.usdc")),
+    m = a.roots[0].metadata;
+  expect(a.metadata.get("subLayers")).toEqual(["quad.usda"]);
+  expect(a.metadata.get("subLayerOffsets")).toEqual([[0, 1]]);
+  expect(m.get("references")).toEqual([
+    new Map([
+      ["assetPath", "quad.usda"],
+      ["primPath", "/World/Panel"],
+    ]),
+    "quad.usda",
+    "/Base",
+    new Map<string, unknown>([
+      ["assetPath", "other.usdc"],
+      ["primPath", ""],
+      ["layerOffset", [2, 0.5]],
+      ["customData", new Map([["purpose", "test"]])],
+    ]),
+  ]);
+  expect(m.get("payload")).toEqual([
+    new Map([
+      ["assetPath", "quad.usda"],
+      ["primPath", "/World"],
+    ]),
+    "other.usdc",
+  ]);
+});
+
+it("rejects invalid value references and unsupported compressed value codecs", () => {
+  const bytes = new Uint8Array(48),
+    v = new DataView(bytes.buffer);
+  v.setUint32(8, 20, true);
+  const d = crateValues(
+    new CrateReader(bytes, new ModelBudget(10000, "usd")),
+    8,
+    ["t"],
+    [],
+    [],
+  );
+  const flags = (type: number, extra: number = 0) => (type << 16) | extra;
+  expect(() => d(49, flags(9))).toThrow(/offset/);
+  expect(() => d(0, flags(99))).toThrow(/unsupported/);
+  expect(() => d(99, flags(11, 0x40000000))).toThrow(/index/);
+  expect(() => d(8, flags(11, 0xa0000000))).toThrow(/compressed/);
+  expect(() => d(8, flags(8, 0xa0000000))).toThrow(/codec/);
+  expect(() => d(8, flags(35))).toThrow();
+  v.setUint8(8, 8);
+  expect(() => d(8, flags(34))).toThrow(/list editing/);
+  v.setBigInt64(8, -99n, true);
+  expect(() => d(8, flags(46))).toThrow(/relative/);
+  v.setBigInt64(8, 8n, true);
+  v.setUint32(16, 8, true);
+  v.setUint32(20, flags(46), true);
+  expect(() => d(8, flags(46))).toThrow(/nesting/);
 });
