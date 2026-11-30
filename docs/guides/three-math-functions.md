@@ -166,6 +166,8 @@ Family test evidence includes [box2](../../packages/math/tests/box2.test.ts), [s
 | `intersectsPlane`    | `plane.intersectsBox(box)`              |
 | `intersectsTriangle` | `boxIntersectsTriangle(box, triangle)`  |
 
+Box projection includes the homogeneous divide at all eight corners for asymmetric perspective and reversed-depth matrices. If the box crosses the eye plane, the corner bounds describe the sampled corners only.
+
 Family test evidence includes [bounds3](../../packages/math/tests/bounds3.test.ts), [box-triangle](../../packages/math/tests/box-triangle.test.ts), [plane-triangle](../../packages/math/tests/plane-triangle.test.ts), [spatial-json](../../packages/math/tests/spatial-json.test.ts), [subtree-bounds](../../packages/render/tests/subtree-bounds.test.ts).
 
 ### Sphere
