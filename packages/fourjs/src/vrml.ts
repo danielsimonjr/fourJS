@@ -1,5 +1,6 @@
 import type {
   VrmlAsset,
+  VrmlPixelImage,
   VrmlAppearance,
   VrmlSceneNode,
   VrmlTransform,
@@ -10,7 +11,7 @@ import { BufferGeometry } from "@fourjs/geometry";
 import { primitiveMesh } from "./vrml-primitive.js";
 import { StandardMaterial, type MaterialTexture } from "@fourjs/materials";
 import { Matrix4, Vector3 } from "@fourjs/math";
-import { Mesh } from "@fourjs/render";
+import { Mesh, Texture } from "@fourjs/render";
 import { Group } from "@fourjs/scene";
 
 /** Native VRML scene with shared geometry and appearance resources. */
@@ -43,11 +44,13 @@ export function instantiateVrml(
 ): VrmlInstance {
   const scene = new Group(),
     meshes: Mesh<StandardMaterial>[] = [],
+    images = new Map<VrmlPixelImage, Texture>(),
     geometry = new Map<VrmlGeometry | VrmlPrimitive, BufferGeometry>(),
     materials = new Map<VrmlAppearance, Map<string, StandardMaterial>>();
   function dispose() {
     scene.parent?.remove(scene);
     for (const mesh of meshes) mesh.dispose();
+    for (const image of images.values()) image.dispose();
     for (const g of geometry.values()) g.dispose();
     for (const variants of materials.values())
       for (const m of variants.values()) m.dispose();
@@ -72,8 +75,32 @@ export function instantiateVrml(
               ? [1, 1, 1]
               : a.emissive
             : a.diffuse;
+        const image = a.pixelImage;
+        let map: MaterialTexture | undefined;
+        if (image) {
+          map = images.get(image);
+          if (!map) {
+            const owned = new Texture({
+              width: image.width,
+              height: image.height,
+              data: image.data,
+              role: "color",
+              filter: "nearest",
+              wrapS: a.repeatS ? "repeat" : "clamp-to-edge",
+              wrapT: a.repeatT ? "repeat" : "clamp-to-edge",
+            });
+            images.set(image, owned);
+            map = owned;
+          }
+        } else
+          map = a.urls
+            .map((url) => textures.get(url))
+            .find((t) => t !== undefined);
+        const alphaImage = image?.components === 2 || image?.components === 4;
+        const opacity = alphaImage ? 1 : a.opacity;
+        const tint = image && image.components >= 3 ? [1, 1, 1] : rgb;
         mat = new StandardMaterial({
-          baseColor: [rgb[0], rgb[1], rgb[2], a.opacity],
+          baseColor: [tint[0], tint[1], tint[2], opacity],
           emissive: unlitPrimitive ? [0, 0, 0] : a.emissive,
           unlit: unlitPrimitive || a.unlit,
           vertexColors: !!geom.colors,
@@ -83,10 +110,8 @@ export function instantiateVrml(
             : undefined,
           roughness: Math.sqrt(2 / (2 + 128 * a.shininess)),
           specularColor: a.specular,
-          transparent: a.opacity < 1,
-          map: a.urls
-            .map((url) => textures.get(url))
-            .find((t) => t !== undefined),
+          transparent: opacity < 1 || alphaImage,
+          map,
         });
         variants.set(variant, mat);
       }

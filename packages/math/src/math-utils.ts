@@ -105,7 +105,8 @@ export type ComponentArray =
   | Int16Array
   | Int8Array;
 
-function integerScale(array: ComponentArray): number {
+/** Returns the positive integer denominator used for normalized component storage. */
+function getNormalizationScale(array: ArrayBufferView): number | undefined {
   switch (array.constructor) {
     case Uint32Array:
       return 4294967295;
@@ -121,8 +122,14 @@ function integerScale(array: ComponentArray): number {
     case Int8Array:
       return 127;
     default:
-      throw new Error("THREE.MathUtils: Invalid component type.");
+      return undefined;
   }
+}
+
+function integerScale(array: ComponentArray): number {
+  const scale = getNormalizationScale(array);
+  if (scale === undefined) throw new Error("Invalid component type.");
+  return scale;
 }
 
 /** Encodes a floating-point component for normalized vertex attribute storage. */
@@ -157,6 +164,7 @@ export const MathUtils = {
   isPowerOfTwo,
   ceilPowerOfTwo,
   floorPowerOfTwo,
+  getNormalizationScale,
   normalize,
   denormalize,
 };

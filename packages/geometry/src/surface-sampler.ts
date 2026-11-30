@@ -1,4 +1,5 @@
 import type { ColorRGBA, Vector2, Vector3 } from "@fourjs/math";
+import type { BufferAttribute } from "./buffer-attribute.js";
 import type { BufferGeometry } from "./buffer-geometry.js";
 
 /** Optional sample destinations. Missing normals use the face normal. Missing UVs or colors leave the corresponding destination unchanged. */
@@ -11,16 +12,19 @@ export interface SurfaceSampleAttributes {
 /** Samples indexed or sequential triangle surfaces in local coordinates.
  * Pass an explicit random source returning values in [0,1) for reproducible scattering.
  * Optional nonnegative per-vertex weights bias each face by its mean weight.
+ * Pass a named vertex stream to use its decoded first component and track its edits.
  * Mark edited geometry dirty; call rebuild after changing the external weights.
  */
 export class MeshSurfaceSampler {
   #cumulative = new Float64Array(0);
   #version = -1;
+  #weightAttribute?: BufferAttribute;
+  #weightVersion = -1;
 
   constructor(
     readonly geometry: BufferGeometry,
     private readonly random: () => number,
-    private readonly weights?: ArrayLike<number>,
+    private readonly weights?: ArrayLike<number> | string,
   ) {
     this.rebuild();
   }
@@ -30,8 +34,19 @@ export class MeshSurfaceSampler {
     const g = this.geometry;
     if (g.disposed || g.mode !== "triangles")
       throw new RangeError("Surface sampling requires live triangle geometry.");
-    if (this.weights && this.weights.length !== g.vertexCount)
+    const weights = this.weights;
+    const attribute =
+      typeof weights === "string" ? g.getAttribute(weights) : undefined;
+    if (typeof weights === "string" && attribute?.rate !== "vertex")
+      throw new RangeError("Expected a named per-vertex sampling attribute.");
+    const values = typeof weights === "string" ? undefined : weights;
+    if (values && values.length !== g.vertexCount)
       throw new RangeError("Expected one sampling weight per vertex.");
+    const weightAt = attribute
+      ? (index: number) => attribute.getX(index)
+      : values
+        ? (index: number) => values[index]
+        : undefined;
     const areas = new Float64Array(g.drawCount / 3);
     let total = 0;
     for (let f = 0; f < areas.length; f++) {
@@ -52,10 +67,10 @@ export class MeshSurfaceSampler {
           abz * acx - abx * acz,
           abx * acy - aby * acx,
         ) / 2;
-      if (this.weights) {
-        const wa = this.weights[a],
-          wb = this.weights[b],
-          wc = this.weights[c];
+      if (weightAt) {
+        const wa = weightAt(a),
+          wb = weightAt(b),
+          wc = weightAt(c);
         if (Math.min(wa, wb, wc) < 0)
           throw new RangeError("Sampling weights must be nonnegative.");
         area *= wa / 3 + wb / 3 + wc / 3;
@@ -66,6 +81,8 @@ export class MeshSurfaceSampler {
     if (!Number.isFinite(total) || total <= 0)
       throw new RangeError("Expected a finite, positive weighted mesh area.");
     this.#cumulative = areas;
+    this.#weightAttribute = attribute;
+    this.#weightVersion = attribute?.version ?? -1;
     this.#version = g.version;
     return this;
   }
@@ -73,7 +90,12 @@ export class MeshSurfaceSampler {
   /** Draws a face by area, writes a barycentric surface point and returns the face index. */
   sample(position: Vector3, attributes?: SurfaceSampleAttributes): number {
     const g = this.geometry;
-    if (g.version !== this.#version || g.disposed) this.rebuild();
+    if (
+      g.version !== this.#version ||
+      g.disposed ||
+      (this.#weightAttribute?.version ?? -1) !== this.#weightVersion
+    )
+      this.rebuild();
     const areas = this.#cumulative;
     const pick = this.#unit() * areas[areas.length - 1];
     let low = 0,
