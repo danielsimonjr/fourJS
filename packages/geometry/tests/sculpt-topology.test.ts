@@ -75,7 +75,7 @@ it("matches r187 on a shared planar edge and closes the neighboring face outside
   expect(Array.from(output.positions.slice(12))).toEqual(
     oracle.positions.slice(12),
   );
-  expect(output.positions.slice(0, 12)).toEqual(source.positions);
+  expect(Array.from(output.positions)).toEqual(oracle.positions);
   expect(output.vertexCount).toBe(5);
   expect(faceKeys(output.indices!, 3, output.drawCount / 3)).toEqual(
     oracle.faceKeys,
@@ -119,6 +119,24 @@ it("collapses the same isolated short interior edge as r187 and retains the oute
     oracle.vertices,
   ]);
   expect(result.drawCount / 3).toBe(30);
+  const sortedPositions = (p: ArrayLike<number>) =>
+    Array.from({ length: p.length / 3 }, (_, i) =>
+      [p[i * 3], p[i * 3 + 1], p[i * 3 + 2]].join(","),
+    ).sort((a, b) => a.localeCompare(b));
+  expect(sortedPositions(result.positions)).toEqual(
+    sortedPositions(oracle.positions as number[]),
+  );
+  const fringe = new Vector3(2.0033, 1.1, 0);
+  for (const [length, expected] of [
+    [0.011, 30],
+    [0.0101, 32],
+  ]) {
+    const atFringe = decimateSculptGeometry(source, fringe, 0.5, length);
+    expect(atFringe.drawCount / 3).toEqual(
+      reference(source, fringe, 0.5, length, false).faces,
+    );
+    expect(atFringe.drawCount / 3).toBe(expected);
+  }
   expect(
     decimateSculptGeometry(source, new Vector3(21, 21, 0), 1, 0.1).indices,
   ).toEqual(source.indices);
@@ -168,4 +186,22 @@ it("validates indexed topology, custom vertex interpolation and triangle budgets
   expect(() => decimateSculptGeometry(deg, center, 3, 1)).toThrow(
     /nondegenerate/,
   );
+});
+
+it("matches r187 signed midpoint curvature and snapshot relaxation on a folded surface", () => {
+  for (const sign of [-1, 1]) {
+    const source = new BufferGeometry({
+      positions: Float32Array.of(0, 0, 0, 2, 0, 0, 1, 1, 0, 0, 1, sign),
+      indices: Uint16Array.of(0, 1, 2, 0, 2, 3),
+    });
+    const center = new Vector3(1, 0.05, 0);
+    const native = subdivideSculptGeometry(source, center, 0.08, 1.8),
+      oracle = reference(source, center, 0.08, 1.8, true);
+    expect(native.vertexCount).toBe(5);
+    expect(Math.abs(native.positions[14])).toBeGreaterThan(0.01);
+    expect(native.positions.length).toBe(oracle.positions.length);
+    Array.from(native.positions).forEach((x, i) =>
+      expect(x).toBeCloseTo(oracle.positions[i] as number, 6),
+    );
+  }
 });

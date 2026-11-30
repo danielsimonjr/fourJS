@@ -21,6 +21,22 @@ normalizes coat reflectance and preserves thin-walled transmission. For
 
 Use `createGroundedSkybox(panorama, height, radius)` to surround a scene with a ground-projected photograph. Set the returned mesh's Y position to the photograph's capture height to place its ground at Y=0. The camera can move inside the mesh. Dispose its geometry and material when removing it. The supplied 2D panorama stays caller-owned.
 
+## Interactive sculpting
+
+Create `new Sculptor(mesh, camera)`, select a `tool`, and call `connect(element)` for
+pointer capture, spaced stamps, dragging and scaling. Each tool remembers its CSS-pixel
+`size`, `strength` and `negative` setting. For programmatic strokes, call
+`strokeFromRay(ray, worldRadius)` and finish the series with `endStroke()`. Subscribe
+to `start`, `change` and `end` using `on()`. Read `hit` for the local cursor position
+and normal. The mesh requires uniform world scale without shear.
+
+The session installs independent position-welded geometry on the mesh and rebuilds its
+normals. The original geometry stays caller-owned. Native welding merges exactly
+coincident positions. Adaptive detail uses native subdivision and seam-preserving
+edge collapse with r187's radius-relative thresholds. Set `detail = 0` to preserve
+connectivity. Ray picking tests the mesh triangles directly. When unloading, call
+`dispose()` to detach input, then dispose the final mesh geometry.
+
 ## Tile crease normals
 
 Create a `TileCreasedNormalsPlugin` for the tile set. Before displaying each tile,
@@ -649,3 +665,5 @@ The Three scene writer emits light probes, ambient, hemisphere, point, spot, dir
 Choose a named sequence with `setAnimation`, select a weapon or skin by index, then call `update(deltaSeconds)`. Simple playback loops the named poses at 10 fps, including the return to the first pose. The complex controller reads movement, crouch, jump and attack controls, chooses named actions from its `animations` mapping, and blends them over `transitionFrames` simulation updates. Its `shareParts()` creates an independent pose using the same decoded models and textures. Dispose each instance first, then dispose the collection returned by the loader.
 
 `MorphClipPlayback` plays one native animation clip at a time on a mesh's `MorphWeights` component. `MorphBlendPlayback` plays multiple frame ranges on the same component. Set an action's `weight`, `time`, `direction`, `duration` and `mirrored` properties to control its contribution before calling `update(deltaSeconds)`. Overlapping ranges write their common keys in declaration order.
+
+`SsrGroundReflector` projects a reflected scene onto a horizontal ground mesh. Orient the plane's local +Z axis upward, call `capture(renderer, root, camera)` before drawing the main view, and control the reflected contribution with `maxDistance` (world Y), `opacity`, `distanceAttenuation` and `fresnel`. Its depth and color targets are owned by the receiver. The supplied mesh geometry stays caller-owned.

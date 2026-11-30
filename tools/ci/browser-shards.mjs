@@ -39,23 +39,40 @@ export function browserShards(files, means) {
         b.duration - a.duration ||
         (a.path < b.path ? -1 : a.path > b.path ? 1 : 0),
     );
+  // Pin timing, image and unmeasured suites to single-worker lanes before filling
+  // spare capacity there with measured functional files. All tests in one entry
+  // still share their worker-scoped fixtures.
+  const flexible = [];
+  function assign(lane, file) {
+    lane.files.push(file.path);
+    lane.tests += file.count;
+    lane.duration += file.duration;
+  }
   for (const file of ordered) {
     const stem = file.path
       .split("/")
       .at(-1)
       .replace(/\.spec\.ts$/, "");
-    const serial =
+    if (
       isolated.has(stem) ||
       file.path.startsWith("tests/visual/") ||
-      means[file.path] === undefined;
-    const lane = serial
-      ? lanes[0].duration <= lanes[1].duration
-        ? lanes[0]
-        : lanes[1]
-      : lanes[2];
-    lane.files.push(file.path);
-    lane.tests += file.count;
-    lane.duration += file.duration;
+      means[file.path] === undefined
+    ) {
+      assign(
+        lanes[0].duration <= lanes[1].duration ? lanes[0] : lanes[1],
+        file,
+      );
+    } else {
+      flexible.push(file);
+    }
+  }
+  for (const file of flexible) {
+    // Minimize projected wall time across the existing 1/1/2-worker runners.
+    const finish = (lane) => (lane.duration + file.duration) / lane.workers;
+    assign(
+      lanes.reduce((best, lane) => (finish(lane) < finish(best) ? lane : best)),
+      file,
+    );
   }
   return lanes;
 }

@@ -237,6 +237,13 @@ export { tessellateMesh } from "./tessellate-mesh.js";
 
 export { mergeVertices } from "./merge-vertices.js";
 
+export {
+  rollerCoasterShadowGeometry,
+  rollerCoasterSkyGeometry,
+  rollerCoasterTreesGeometry,
+  rollerCoasterTrackGeometry,
+  rollerCoasterSupportsGeometry,
+} from "./roller-coaster.js";
 export { selectSculptSurface } from "./sculpt-selection.js";
 export { TubeBrush } from "./tube-brush.js";
 export { sculptGeometry, type SculptDeformation } from "./sculpt.js";
