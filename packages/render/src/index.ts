@@ -608,6 +608,7 @@ export {
   createKaleidoscopeEffect,
   type MirrorSide,
 } from "./screen-symmetry.js";
+export { createTiltShiftEffect, createFocusEffect } from "./focus-effects.js";
 
 export { filmicToneShader } from "./filmic-tone-shader.js";
 

@@ -1,3 +1,6 @@
+import { FocusShader } from "three/addons/shaders/FocusShader.js";
+import { VerticalTiltShiftShader } from "three/addons/shaders/VerticalTiltShiftShader.js";
+import { HorizontalTiltShiftShader } from "three/addons/shaders/HorizontalTiltShiftShader.js";
 import { KaleidoShader } from "three/addons/shaders/KaleidoShader.js";
 import { MirrorShader } from "three/addons/shaders/MirrorShader.js";
 import { VignetteShader } from "three/addons/shaders/VignetteShader.js";
@@ -7,6 +10,8 @@ import { DigitalGlitch } from "three/addons/shaders/DigitalGlitch.js";
 import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 import {
   createImageEdgeEffect,
+  createTiltShiftEffect,
+  createFocusEffect,
   createVignetteEffect,
   createMirrorEffect,
   createKaleidoscopeEffect,
@@ -304,6 +309,35 @@ async function probe(gpu: boolean) {
         reference.setScissorTest(false);
       }
     for (const [name, effect, definition, values] of [
+      [
+        "tilt h",
+        createTiltShiftEffect("horizontal", 0.13, 0.35),
+        HorizontalTiltShiftShader,
+        { h: 0.13, r: 0.35 },
+      ] as const,
+      [
+        "tilt v",
+        createTiltShiftEffect("vertical", 0.17, 0.6),
+        VerticalTiltShiftShader,
+        { v: 0.17, r: 0.6 },
+      ] as const,
+      [
+        "focus",
+        createFocusEffect(24, 16),
+        FocusShader,
+        { screenWidth: 24, screenHeight: 16 },
+      ] as const,
+      [
+        "focus custom",
+        createFocusEffect(24, 16, 1.2, 0.03),
+        FocusShader,
+        {
+          screenWidth: 24,
+          screenHeight: 16,
+          sampleDistance: 1.2,
+          waveFactor: 0.03,
+        },
+      ] as const,
       ...(["left", "right", "top", "bottom"] as const).map(
         (side, i) =>
           [side, createMirrorEffect(side), MirrorShader, { side: i }] as const,
