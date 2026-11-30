@@ -37,20 +37,19 @@ export function usdImportShapes(
     new Set(order).size !== order.length
   )
     throw new Error("Invalid USD blend shape count or ordering.");
-  mesh.metadata.usdBlendShapes = order;
+  const namesInUse = new Set(order);
+  let targetCount = order.length;
+  const nativeNames: string[] = [];
+  const knotGroups: { weight: number; slot: number }[][] = [];
   const g = mesh.bindGeometry;
   const source = field(prim, "points");
   if (!Array.isArray(source))
     throw new Error("Missing USD blend shape points.");
   const pointCount = source.length;
-  const streams = targets.map((path) => {
+  const streams = targets.flatMap((path, targetIndex) => {
     const shape = asset.prims.get(path);
     if (shape?.typeName !== "BlendShape")
       throw new Error("Missing USD BlendShape target.");
-    if ([...shape.properties.keys()].some((k) => k.startsWith("inbetweens:")))
-      throw new Error(
-        "USD in-between blend shapes require additional target slots.",
-      );
     const indices = field(shape, "pointIndices");
     const sparse = indices === undefined ? undefined : usdNumbers(indices);
     if (
@@ -79,15 +78,48 @@ export function usdImportShapes(
       }
       return result;
     }
-    return {
-      positions: stream("offsets", g.positions) ?? g.positions.slice(),
-      normals: g.normals ? stream("normalOffsets", g.normals) : undefined,
-    };
+    const name = order[targetIndex];
+    const knots = [
+      { weight: 0, slot: -1 },
+      { weight: 1, slot: nativeNames.length },
+    ];
+    knotGroups.push(knots);
+    nativeNames.push(name);
+    const definitions = [{ positions: "offsets", normals: "normalOffsets" }];
+    for (const [key, prop] of shape.properties) {
+      if (!key.startsWith("inbetweens:") || key.endsWith(":normalOffsets"))
+        continue;
+      const weight = prop.metadata.get("weight");
+      if (
+        typeof weight !== "number" ||
+        !Number.isFinite(weight) ||
+        knots.some((k) => k.weight === weight)
+      )
+        throw new Error("Invalid USD in-between shape knot weight.");
+      if (++targetCount > MAX_MORPH_TARGETS)
+        throw new Error(
+          "USD in-between shapes exceed the native morph target limit.",
+        );
+      const base = name + "_" + key.slice("inbetweens:".length);
+      let token = base,
+        i = 0;
+      while (namesInUse.has(token)) token = base + "_" + ++i;
+      namesInUse.add(token);
+      knots.push({ weight, slot: nativeNames.length });
+      nativeNames.push(token);
+      definitions.push({ positions: key, normals: key + ":normalOffsets" });
+    }
+    knots.sort((a, b) => a.weight - b.weight);
+    return definitions.map((key) => ({
+      positions: stream(key.positions, g.positions) ?? g.positions.slice(),
+      normals: g.normals ? stream(key.normals, g.normals) : undefined,
+    }));
   });
+  mesh.metadata.usdBlendShapes = nativeNames;
   g.positions1 = streams[0].positions;
   g.normals1 = streams[0].normals;
   g.extraMorphTargets = streams.slice(1);
-  const component = new MorphWeights(order.length);
+  const component = new MorphWeights(streams.length);
   mesh.addComponent(component);
   const rig = inherited(asset, prim, "skel:skeleton");
   const skeleton = typeof rig === "string" ? asset.prims.get(rig) : undefined;
@@ -103,7 +135,19 @@ export function usdImportShapes(
   function pose(weights: UsdValue | undefined) {
     if (weights === undefined) return;
     const values = usdNumbers(weights, mapped.length);
-    slots.forEach((slot, i) => (component.weights[i] = values[slot] ?? 0));
+    component.weights.fill(0);
+    slots.forEach((slot, i) => {
+      const weight = values[slot] ?? 0,
+        knots = knotGroups[i];
+      // Use the end segment for extrapolation beyond the first or last knot.
+      let hi = 1;
+      while (hi < knots.length - 1 && weight > knots[hi].weight) hi++;
+      const a = knots[hi - 1],
+        b = knots[hi];
+      const ratio = (weight - a.weight) / (b.weight - a.weight);
+      if (a.slot >= 0) component.weights[a.slot] = 1 - ratio;
+      if (b.slot >= 0) component.weights[b.slot] = ratio;
+    });
   }
   pose(defaults);
   return (time: number) =>
