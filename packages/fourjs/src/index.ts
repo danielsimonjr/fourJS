@@ -389,6 +389,7 @@ export {
   type CssRendererOptions,
 } from "./css-renderer.js";
 
+export { SelectionBox } from "./selection-box.js";
 export { InteractionManager } from "./interaction-manager.js";
 export {
   InteractiveGroup,

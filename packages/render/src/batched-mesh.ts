@@ -96,6 +96,10 @@ export class BatchedMesh<M extends Material> extends Renderable<M> {
   get instanceCount() {
     return this.#instances.size;
   }
+  /** Live instance handles, including hidden entries; deleted handles are omitted. */
+  instanceIds(): MapIterator<number> {
+    return this.#instances.keys();
+  }
   /** Sort order for the active viewport. Equal depths retain insertion order. */
   get sortMode() {
     return this.#sortMode;
