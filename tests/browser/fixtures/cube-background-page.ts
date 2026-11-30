@@ -1,11 +1,12 @@
 import { planeGeometry } from "@fourjs/geometry";
 import { UnlitMaterial } from "@fourjs/materials";
-import { Vector3 } from "@fourjs/math";
+import { Matrix3, Vector3 } from "@fourjs/math";
 import {
   Renderable,
   RenderTarget,
   Texture,
   setCubeBackground,
+  setSceneTextureBackground,
   type Renderer,
 } from "@fourjs/render";
 import { WebglRenderer } from "@fourjs/render-webgl";
@@ -43,6 +44,13 @@ window.fourCubeBackgroundProbe = async (backend) => {
     ]),
   });
   setCubeBackground(scene, cube);
+  const image = new Texture({
+    width: 2,
+    height: 1,
+    filter: "nearest",
+    data: new Uint8Array([255, 0, 0, 255, 0, 0, 255, 255]),
+  });
+
   const left = new OrthographicCamera({
     left: -1,
     right: 1,
@@ -90,12 +98,19 @@ window.fourCubeBackgroundProbe = async (backend) => {
   }
   try {
     await frame();
+    setSceneTextureBackground(scene, image);
+    await frame();
+    const matrix = new Matrix3().set(-1, 0, 1, 0, 1, 0, 0, 0, 1);
+    setSceneTextureBackground(scene, image, { matrix, intensity: 0.5 });
+    await frame();
+    setSceneTextureBackground(scene, null);
     rig.transform.position.set(111, 70, 93);
     await frame();
     setCubeBackground(scene, null);
     await frame();
     return pixels;
   } finally {
+    image.dispose();
     cube.dispose();
     geometry.dispose();
     frontMaterial.dispose();
