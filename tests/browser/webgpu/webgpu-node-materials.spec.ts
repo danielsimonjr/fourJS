@@ -44,7 +44,8 @@
  */
 
 import { execFileSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
+import { HalftoneShader } from "three/addons/shaders/HalftoneShader.js";
 import { fileURLToPath } from "node:url";
 
 import { emitShaderGraphWgsl } from "@fourjs/render-webgpu";
@@ -540,14 +541,43 @@ test.describe("§60 node materials on a real WebGPU adapter (WP-R1.9)", () => {
     "helpers",
     "branches",
     "assignment",
+    "halftone-loop",
   ])
     test(`renders offline GLSL ${fixture} against the r187 WGSL transpiler`, async ({
       page,
-    }) => {
+    }, info) => {
       await page.goto(`http://localhost:${String(PORT)}/`);
       const file = (relative: string) =>
         fileURLToPath(new URL(relative, import.meta.url));
-      const input = file(`../fixtures/transpiler-${fixture}.glsl`);
+      let input = file(`../fixtures/transpiler-${fixture}.glsl`);
+      if (fixture === "halftone-loop") {
+        const source = HalftoneShader.fragmentShader;
+        const extract = (start: string, end: string) =>
+          source.slice(source.indexOf(start), source.indexOf(end));
+        const random = extract(
+          "float rand( vec2 seed",
+          "float distanceToDotRadius",
+        );
+        const sample = extract(
+          "vec4 getSample( vec2 point",
+          "float getDotColour",
+        )
+          .replace(/\b(?:width|height)\b/g, `${SIZE}.0`)
+          .replace(/\bradius\b/g, "72.0")
+          .replace(/\bPI2\b/g, "6.28318531");
+        const count = source.match(/const int samples\s*=\s*\d+;/)?.[0];
+        expect(count).toBeDefined();
+        input = info.outputPath("halftone-loop.glsl");
+        writeFileSync(
+          input,
+          `uniform sampler2D tDiffuse;
+${count}
+${random}
+${sample}
+vec4 shade(vec2 uv){return getSample(uv*${SIZE}.0);}
+`,
+        );
+      }
       const compile = (script: string) =>
         execFileSync(process.execPath, [file(script), input], {
           encoding: "utf8",
@@ -555,8 +585,8 @@ test.describe("§60 node materials on a real WebGPU adapter (WP-R1.9)", () => {
       const graph = JSON.parse(
         compile("../../../tools/transpile-glsl.mjs"),
       ) as ShaderGraph;
-      const withTexture = fixture === "sampler";
-      const native = emitShaderGraphWgsl(graph, ["image"]).code;
+      const withTexture = fixture === "sampler" || fixture === "halftone-loop";
+      const native = emitShaderGraphWgsl(graph, ["image", "tDiffuse"]).code;
       const reference = compile("../fixtures/reference-glsl-wgsl.mjs");
       // Keep vertex coordinates and attachment state identical for both fragment functions.
       const oracle =
@@ -578,7 +608,12 @@ test.describe("§60 node materials on a real WebGPU adapter (WP-R1.9)", () => {
       const expected = await draw(oracle);
       test.skip(!expected.adapter, SKIP);
       expect(expected.error).toBeNull();
-      if (withTexture) {
+      if (fixture === "halftone-loop") {
+        expect(expected.top[0]).toBeGreaterThan(0);
+        expect(expected.top[0]).toBeLessThan(128);
+        expect(expected.bottom[0]).toBeGreaterThan(128);
+        expect(expected.bottom[0]).toBeLessThan(255);
+      } else if (withTexture) {
         expect(expected.top).toEqual([0, 0, 255, 255]);
         expect(expected.bottom).toEqual([255, 0, 0, 255]);
       } else expect(expected.top[1] - expected.bottom[1]).toBeGreaterThan(200);
