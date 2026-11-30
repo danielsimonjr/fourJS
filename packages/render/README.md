@@ -115,6 +115,18 @@ glTF ellipse splats use radial camera distance for transparency sorting. The nat
 
 `createIesTexture(profile)` packs an angular intensity profile into a filterable linear RGBA16F texture. Polar coordinates clamp at the poles and azimuth wraps around the light.
 
+### Multiple color attachments
+
+A `WebglColorAttachmentPass` or `WebgpuColorAttachmentPass` runs a paired
+`AttachmentShader` across one to four existing render targets with matching
+dimensions. Each fragment output location writes its own target in the same
+draw. Attach RGBA8 and RGBA16F targets together for independent color and HDR
+data. Call `pass.render(renderer, [albedo, position])`, then sample each target's
+`colorTexture` or use the renderer's usual `readPixels`. GLSL ES 3.00 receives
+`in vec2 uv` and WGSL receives `@location(0) uv: vec2f` in its `fs` entry point.
+Both use bottom-left UV coordinates. Call `pass.dispose()` to release the compiled
+programs. The pass leaves depth and stencil contents available for later rendering.
+
 ### Variance shadows
 
 Call `registerGlVarianceShadows()` from `@fourjs/render-webgl` or `registerWebgpuVarianceShadows()` from `@fourjs/render-webgpu` before initializing that backend. Select the filter with `setVarianceShadows(scene, { radius: 2, minimumVariance: 0.00002, lightBleedReduction: 0.2 })`. Passing `null` restores 3×3 percentage-closer filtering. WebGL spot, point and cascaded shadow maps also use the existing `registerGlShadowAtlas()` registration.
