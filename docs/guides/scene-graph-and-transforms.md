@@ -158,3 +158,5 @@ Listeners return an unsubscribe function. Physics events (`collisionenter`,
   built from child nodes.
 - Next: [cameras and coordinate conversion](cameras-and-coordinate-conversion.md),
   [fixed-step simulation](fixed-step-simulation.md).
+
+For Three.js integrations, the [Object3D and Layers comparison](three-object3d-functions.md) maps individual operations, including signed world transforms, child event order and layer filtering.

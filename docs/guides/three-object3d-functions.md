@@ -25,3 +25,5 @@ This guide compares the public operations in Three.js r187 `src/core/Object3D.js
 Layer masks apply independently to each object. For Three's numeric channel `i` in 0–31 let `bit = (1 << i) >>> 0`. The native equivalents of set, enable, toggle and disable are assignment of `bit`, `(mask | bit) >>> 0`, `(mask ^ bit) >>> 0` and `(mask & ~bit) >>> 0`. enableAll and disableAll assign `ALL_LAYERS` and `NO_LAYERS`. test and isEnabled use `layersMatch(mask, otherMask)` and `layersMatch(mask, bit)`. Native cameras initially include all layers. Three cameras initially include channel zero.
 
 See the [nested rig comparisons](../../packages/scene/tests/object-transform-operations.test.ts) and [scene graph and transforms](scene-graph-and-transforms.md).
+
+The [child operation comparisons](../../packages/scene/tests/child-operations.test.ts) also cover reordering a sibling, event-driven reparenting, children added during clear and layer channel 31.
