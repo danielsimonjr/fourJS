@@ -76,7 +76,7 @@ describe("host bitmap and video textures", () => {
         new ImageBitmapTexture({ width: 1, height: 1 }, { surface: target }),
     ).toThrow("readable");
   });
-  it("polls fallback time, waits for metadata and validates resized video frames", () => {
+  it("polls available fallback frames, waits for metadata and validates resized video frames", () => {
     const { target, context } = surface(),
       video = { videoWidth: 0, videoHeight: 0, currentTime: 0, readyState: 0 };
     const t = new VideoTexture(video, {
@@ -90,7 +90,7 @@ describe("host bitmap and video textures", () => {
     expect(t.update()).toBe(true);
     expect(t.colorSpace).toBe("linear");
     const bytes = t.data;
-    expect(t.update()).toBe(false);
+    expect(t.update()).toBe(true);
     video.currentTime = 1;
     expect(t.update()).toBe(true);
     expect(t.data).toBe(bytes);
@@ -110,7 +110,7 @@ describe("host bitmap and video textures", () => {
     expect(() => t.update()).toThrow("maximumBytes");
     expect(t.version).toBe(version);
     expect(target.width).toBe(2);
-    expect(context.drawImage).toHaveBeenCalledTimes(4);
+    expect(context.drawImage).toHaveBeenCalledTimes(5);
     t.dispose();
     t.dispose();
     expect(() => t.update()).toThrow("disposed");

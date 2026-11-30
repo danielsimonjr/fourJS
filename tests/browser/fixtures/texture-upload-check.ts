@@ -661,6 +661,10 @@ export function registerTextureUploadTest(): void {
       backend,
     );
     expect(pixels.framePixels).toEqual(pixels.initial);
+    expect(pixels.polledPixels).toEqual([
+      [255, 0, 0, 255],
+      [0, 255, 0, 255],
+    ]);
     expect(pixels.prepared).toEqual([true, true]);
     expect(pixels.snapshot).toEqual(pixels.copied);
     expect(pixels.copied).toEqual([
