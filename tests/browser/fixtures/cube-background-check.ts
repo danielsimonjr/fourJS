@@ -393,6 +393,20 @@ export function registerCubeBackgroundTest(): void {
     expect(frames[1].actual[1]).toBe(191);
     expect(fallback).toEqual(Array(16).fill(255));
   });
+  test("bounded accumulation agrees with r187 TSL loops at per-fragment counts", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "shader-mat2-page.ts", "[data-shader-mat2='ready']");
+    const frames = await page.evaluate(
+      (gpu) => window.shaderMat2Probe(gpu, false, true),
+      info.project.name === "webgpu",
+    );
+    for (const { actual, expected } of frames) expect(actual).toEqual(expected);
+    expect(frames[0].actual).not.toEqual(frames[1].actual);
+    expect(frames[0].actual.slice(0, 4)).not.toEqual(
+      frames[0].actual.slice(12, 16),
+    );
+  });
   test("runtime scalar conditions select per-fragment values like r187 TSL", async ({
     page,
   }, info) => {
