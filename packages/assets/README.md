@@ -140,7 +140,7 @@ metadata are skipped. Surface colors and opacity come from the palette.
 ## OpenEXR images
 
 `createExrLoader()` imports a version 2, single-part scanline image with
-uncompressed, RLE (one-line run-length encoding), ZIPS (one-line zlib), ZIP (sixteen-line zlib), PIZ (32-line wavelet and Huffman), or PXR24 storage. PXR24 keeps HALF and UINT samples lossless and reduces FLOAT precision.
+uncompressed, RLE (one-line run-length encoding), ZIPS (one-line zlib), ZIP (sixteen-line zlib), PIZ (32-line wavelet and Huffman), PXR24, B44, or B44A storage. B44 and B44A use lossy 4×4 tiles for HALF channels. PXR24 keeps HALF and UINT samples lossless and reduces FLOAT precision.
 It produces bottom-row-first float32 RGBA and retains the signed data and
 display windows. Full-resolution half and float color channels may be mixed.
 Missing RGB components default to zero, and missing alpha defaults to one.

@@ -287,3 +287,11 @@ it("reads mixed HALF, FLOAT and auxiliary UINT PXR24 planes across a partial sca
   const actual = await parse(fixture("mixed-pxr24"));
   expect(actual).toEqual(reference);
 });
+
+it.each(["b44", "b44a"])(
+  "decodes %s half tiles, perceptually linear samples and raw channels",
+  async (codec) => {
+    const expected = await parse(fixture("tiles-reference"));
+    expect(await parse(fixture("tiles-" + codec))).toEqual(expected);
+  },
+);
