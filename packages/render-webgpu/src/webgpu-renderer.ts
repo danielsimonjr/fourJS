@@ -2323,26 +2323,22 @@ export class WebgpuRenderer implements Renderer {
           // or a feedback loop) skips the draw; named without a uv stream
           // degrades to the scalar factors. Lit items have no such field.
           const usesLighting = item.kind === "standard" && !item.material.unlit;
+          // The toon ramp uses this otherwise unused binding and looks up the light angle directly.
           const metalRoughnessSource =
             usesLighting && !opticalPass
-              ? metalRoughnessMapOf(item.material)
+              ? item.material.toon
+                ? item.material.toon.gradientMap
+                : record.uvBuffer && metalRoughnessMapOf(item.material)
               : null;
           const metalRoughnessBindGroup =
-            metalRoughnessSource === null || record.uvBuffer === null
-              ? null
-              : resolveFrameTexture(
-                  textures,
-                  renderTargets,
-                  activeTarget,
-                  metalRoughnessSource,
-                );
-          if (
-            metalRoughnessSource !== null &&
-            record.uvBuffer !== null &&
-            metalRoughnessBindGroup === null
-          ) {
-            continue;
-          }
+            metalRoughnessSource &&
+            resolveFrameTexture(
+              textures,
+              renderTargets,
+              activeTarget,
+              metalRoughnessSource,
+            );
+          if (metalRoughnessSource && !metalRoughnessBindGroup) continue;
           const useMetalRoughness = metalRoughnessBindGroup !== null;
           // WP-W4.2: normal / occlusion / emissive maps, same contract (named
           // + uvs + unresolved skips the draw; no uv stream degrades to the
@@ -2774,7 +2770,11 @@ export class WebgpuRenderer implements Renderer {
             request.anisotropyFrame === "uv"
           ) {
             slot += 1;
-            pass.setVertexBuffer(slot, record.uvBuffer);
+            // A toon ramp uses light angle for UVs; the unused vertex input can alias positions.
+            pass.setVertexBuffer(
+              slot,
+              record.uvBuffer ?? record.positionBuffer,
+            );
             if (request.secondaryUv)
               pass.setVertexBuffer(++slot, record.uv1Buffer!);
           }
@@ -5118,9 +5118,13 @@ export class WebgpuRenderer implements Renderer {
           : material.transparent
             ? 3
             : 2
-        : material.alphaCutoff == null
-          ? 0
-          : 1;
+        : material.toon
+          ? material.alphaCutoff == null
+            ? -1
+            : -2
+          : material.alphaCutoff == null
+            ? 0
+            : 1;
     const emissiveBase = base + STANDARD_EMISSIVE_OFFSET / 4;
     const emissive = material.emissive;
     staging[emissiveBase] = emissive[0];
