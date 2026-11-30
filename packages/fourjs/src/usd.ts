@@ -129,7 +129,8 @@ export function instantiateUsd(asset: UsdAsset): UsdInstance {
           3,
         ),
         a = scalar(input("opacity"), 1);
-      const geom = linear ? usdLinearGeometry(prim) : usdGeometry(prim);
+      const draw = linear ? usdLinearGeometry(prim) : undefined;
+      const geom = draw?.geometry ?? usdGeometry(prim);
       try {
         const threshold = scalar(input("opacityThreshold"), 0);
         const material = new StandardMaterial({
@@ -151,6 +152,7 @@ export function instantiateUsd(asset: UsdAsset): UsdInstance {
           vertexColors: !!geom.colors,
         });
         const mesh = new Mesh(geom, material);
+        if (draw?.widths) mesh.metadata.usdWidths = draw.widths;
         meshes.push(mesh);
         mesh.name = prim.name;
         node.add(mesh);

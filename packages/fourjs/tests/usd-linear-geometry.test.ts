@@ -31,3 +31,14 @@ it("rejects inconsistent linear curve counts", async () => {
     ),
   ).rejects.toThrow("topology");
 });
+
+it("retains authored diameters per native vertex, including periodic closure and primvar precedence", async () => {
+  const s = await load(
+    'def BasisCurves "C" { uniform token type="linear" uniform token wrap="periodic" int[] curveVertexCounts=[3] point3f[] points=[(0,0,0),(1,0,0),(0,1,0)] float[] widths=[1,2,3] } def Points "P" { point3f[] points=[(2,0,0)] float[] widths=[5] float[] primvars:widths=[7] }',
+  );
+  expect(s.meshes[0].metadata.usdWidths).toEqual(
+    Float32Array.of(1, 2, 2, 3, 3, 1),
+  );
+  expect(s.meshes[1].metadata.usdWidths).toEqual(Float32Array.of(7));
+  s.dispose();
+});
