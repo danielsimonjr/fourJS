@@ -4,6 +4,7 @@ import { Plane, Vector3 } from "@fourjs/math";
 import {
   Bone,
   MorphWeights,
+  PoseBuffer,
   Scene,
   Skeleton,
   resolveWorldTransforms,
@@ -11,7 +12,9 @@ import {
 import { expect, it } from "vitest";
 import {
   Mesh,
+  ClippingGroup,
   buildRenderList,
+  buildInterpolatedRenderList,
   setMaterialClippingPlanes,
 } from "../src/index.js";
 
@@ -142,3 +145,74 @@ it.each(["unlit", "standard"] as const)(
     clip.dispose();
   },
 );
+
+it("inherits world planes through nested groups, combines intersection planes, and keeps caster policies independent", () => {
+  const points = new BufferGeometry({
+    mode: "points",
+    positions: Float32Array.of(-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0),
+  });
+  const { scene, mesh, material } = prepare(points);
+  const outer = new ClippingGroup(),
+    inner = new ClippingGroup(),
+    sibling = new Mesh(points, material);
+  sibling.renderOrder = 1;
+  scene.add(outer, sibling);
+  outer.add(inner);
+  inner.add(mesh);
+  outer.clippingPlanes = [plane()];
+  inner.clippingPlanes = [new Plane(new Vector3(0, 1, 0), 0)];
+  outer.clipIntersection = inner.clipIntersection = true;
+  inner.clipShadows = true;
+  const items = () => {
+    resolveWorldTransforms(scene);
+    return buildRenderList(scene, []);
+  };
+  const draw = () => items()[0];
+  expect(draw().geometry.vertexCount).toBe(3);
+  expect(draw().shadowDraw?.geometry.vertexCount).toBe(2);
+  expect(items()[1].geometry).toBe(points);
+  outer.clipIntersection = false;
+  expect(draw().geometry.vertexCount).toBe(1);
+  inner.clippingEnabled = false;
+  expect(draw().geometry.vertexCount).toBe(2);
+  expect(draw().shadowDraw?.geometry).toBe(points);
+  outer.clipShadows = true;
+  expect(draw().shadowDraw).toBeUndefined();
+  outer.position.set(2, 0, 0);
+  expect(draw().geometry.vertexCount).toBe(4);
+  outer.planeSpace = "local";
+  expect(draw().geometry.vertexCount).toBe(2);
+  const poses = new PoseBuffer();
+  poses.track(outer);
+  poses.capture();
+  outer.position.set(8, 0, 0);
+  poses.capture();
+  expect(
+    buildInterpolatedRenderList(scene, poses, 0.5, [])[0].geometry.vertexCount,
+  ).toBe(2);
+  const output = draw().geometry;
+  inner.dispose();
+  outer.dispose();
+  expect(output.disposed).toBe(true);
+  expect(draw().geometry).toBe(points);
+});
+
+it("retains morph deformation on full casters behind a clipped color draw", () => {
+  const geometry = planeGeometry({ width: 2, height: 2 });
+  geometry.positions1 = geometry.positions.map((v, i) =>
+    i % 3 === 0 ? v + 2 : v,
+  );
+  const { scene, mesh } = prepare(geometry);
+  const group = new ClippingGroup();
+  group.clippingPlanes = [new Plane(new Vector3(1, 0, 0), -2)];
+  scene.add(group);
+  group.add(mesh);
+  mesh.addComponent(new MorphWeights(1)).weights[0] = 1;
+  resolveWorldTransforms(scene);
+  const item = buildRenderList(scene, [])[0];
+  const xs = (g: BufferGeometry) =>
+    Array.from(g.positions).filter((_, i) => i % 3 === 0);
+  expect(Math.min(...xs(item.geometry))).toBe(2);
+  expect(Math.min(...xs(item.shadowDraw!.geometry))).toBe(1);
+  group.dispose();
+});
