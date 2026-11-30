@@ -420,7 +420,9 @@ The optional `fourJS/scene/audio` entry point also exports `AudioBus`. Connect
 sources to its `input`, set ordered effects with `setFilters(nodes)`, and adjust
 `output.gain` for listener or per-source volume. Its output accepts parallel FFT
 taps. `spatial.createPanner(emitter, bus.input, configure)` connects a scene-bound
-panner facing local −Z. Standard Web Audio panner options control attenuation,
+panner facing local −Z. Pass `"positive-z"` as the fourth argument for the
+Three.js positional source convention. Set the same `forwardAxis` on
+`collectAudioConeGuide` to visualize that cone. Standard Web Audio panner options control attenuation,
 cone angles and stereo rendering. Call the returned `dispose()` to release it.
 Buffer players support `detune` in cents and `play(offset, delay)` in seconds.
 Media-element, media-stream and procedural Web Audio sources can connect directly

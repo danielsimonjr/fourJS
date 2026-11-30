@@ -1,3 +1,4 @@
+import type { EmitterForwardAxis } from "./audio-cone-guide.js";
 import type { FourPlugin, PluginContext } from "@fourjs/core";
 import {
   PRIORITY_RENDER_INTERPOLATION,
@@ -49,7 +50,10 @@ function position(node: Node, target: AudioPosition): Float64Array {
 export class SpatialAudioPlugin implements FourPlugin {
   readonly name = "fourJS:spatial-audio";
   readonly version = "1.0.0";
-  readonly #emitters = new Map<SpatialEmitter, Node>();
+  readonly #emitters = new Map<
+    SpatialEmitter,
+    { node: Node; axis: EmitterForwardAxis }
+  >();
   #unregister: (() => void) | undefined;
 
   constructor(
@@ -58,9 +62,13 @@ export class SpatialAudioPlugin implements FourPlugin {
   ) {}
 
   /** Binds a panner to a scene node and synchronizes its initial pose immediately. */
-  attach(node: Node, panner: SpatialEmitter): void {
-    this.#emitters.set(panner, node);
-    this.#updateEmitter(node, panner);
+  attach(
+    node: Node,
+    panner: SpatialEmitter,
+    axis: EmitterForwardAxis = "negative-z",
+  ): void {
+    this.#emitters.set(panner, { node, axis });
+    this.#updateEmitter(node, panner, axis);
   }
 
   /** Creates and connects a scene-bound panner with native distance, cone and panning options. */
@@ -74,11 +82,12 @@ export class SpatialAudioPlugin implements FourPlugin {
     node: Node,
     destination: D & { readonly context: { createPanner(): P } },
     configure?: (panner: P) => void,
+    axis: EmitterForwardAxis = "negative-z",
   ): { panner: P; dispose(): void } {
     const panner = destination.context.createPanner();
     configure?.(panner);
     panner.connect(destination);
-    this.attach(node, panner);
+    this.attach(node, panner, axis);
     let disposed = false;
     return {
       panner,
@@ -125,8 +134,8 @@ export class SpatialAudioPlugin implements FourPlugin {
     listener.upX.value = ux / upLength;
     listener.upY.value = uy / upLength;
     listener.upZ.value = uz / upLength;
-    for (const [panner, node] of this.#emitters)
-      this.#updateEmitter(node, panner);
+    for (const [panner, binding] of this.#emitters)
+      this.#updateEmitter(binding.node, panner, binding.axis);
   }
 
   /** Registers pose updates in the presentation phase of each fixed step. */
@@ -149,12 +158,17 @@ export class SpatialAudioPlugin implements FourPlugin {
     this.#emitters.clear();
   }
 
-  #updateEmitter(node: Node, panner: SpatialEmitter): void {
+  #updateEmitter(
+    node: Node,
+    panner: SpatialEmitter,
+    axis: EmitterForwardAxis,
+  ): void {
+    const sign = axis === "positive-z" ? 1 : -1;
     const m = position(node, panner);
     const length = Math.hypot(m[8], m[9], m[10]);
-    panner.orientationX.value = length ? -m[8] / length : 0;
-    panner.orientationY.value = length ? -m[9] / length : 0;
-    panner.orientationZ.value = length ? -m[10] / length : -1;
+    panner.orientationX.value = length ? (sign * m[8]) / length : 0;
+    panner.orientationY.value = length ? (sign * m[9]) / length : 0;
+    panner.orientationZ.value = length ? (sign * m[10]) / length : sign;
   }
 }
 
@@ -172,4 +186,5 @@ export { createAudioBufferLoader } from "./audio-loader.js";
 export {
   collectAudioConeGuide,
   type AudioConeGuideOptions,
+  type EmitterForwardAxis,
 } from "./audio-cone-guide.js";
