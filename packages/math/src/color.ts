@@ -526,8 +526,8 @@ export function rgbToHSL(
  * `#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa` (case-insensitive); `rgb(…)` and
  * `rgba(…)` with three components and an optional alpha, comma-separated or
  * space-separated with `/` before the alpha, each component a number `0…255` or
- * a percentage and the alpha a number or percentage. HSL accepts degree or
- * unitless hues, percentage saturation and lightness, and optional alpha.
+ * a percentage and the alpha a number or percentage. HSL accepts unitless degrees or angles in deg, grad, rad, and turn units,
+ * percentage saturation and lightness, and optional alpha.
  * CSS named colours and `transparent` are case-insensitive.
  * Other colour functions and context-dependent values throw a `TypeError`.
  *
