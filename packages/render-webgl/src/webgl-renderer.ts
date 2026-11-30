@@ -517,6 +517,8 @@ const STENCIL_ALL_BITS = 0xff;
  */
 interface GlState {
   face: number;
+  alphaToCoverage: boolean;
+  multisampled: boolean;
   readonly polygonOffset: GlPolygonOffset;
   reversed: boolean;
   blending: boolean;
@@ -571,6 +573,8 @@ const INITIAL_STENCIL = {
 function createGlState(): GlState {
   return {
     face: 0,
+    alphaToCoverage: false,
+    multisampled: false,
     polygonOffset: new GlPolygonOffset(),
     reversed: false,
     blending: false,
@@ -583,23 +587,15 @@ function createGlState(): GlState {
   };
 }
 
-/**
- * Resets the mirror to the state a frame starts and ends in.
- *
- * Since F13 every frame leaves through a `finally` that restores exactly this
- * state to *real* GL, so this is the cheap restatement of an invariant that
- * already holds rather than the assumption it used to be: a frame that threw
- * mid-draw no longer hands the next one a mirror that disagrees with the
- * context. It costs no GL call either way.
- */
-function resetGlState(state: GlState): void {
-  state.blending = false;
-  state.blendMode = "normal";
-  state.depthTest = true;
-  state.depthFunc = GL.LEQUAL;
-  state.depthWrite = true;
-  state.colorWrite = true;
-  Object.assign(state, INITIAL_STENCIL);
+function setAlphaCoverage(
+  gl: ParticleGlContext,
+  state: GlState,
+  enabled: boolean,
+) {
+  if (state.alphaToCoverage === enabled) return;
+  state.alphaToCoverage = enabled;
+  if (enabled) gl.enable(GL.SAMPLE_ALPHA_TO_COVERAGE);
+  else gl.disable(GL.SAMPLE_ALPHA_TO_COVERAGE);
 }
 
 /**
@@ -831,6 +827,11 @@ function applyMaterialState(
   clip: ItemClip | null = null,
   opticalField = false,
 ): void {
+  setAlphaCoverage(
+    gl,
+    state,
+    state.multisampled && !opticalField && material?.alphaToCoverage === true,
+  );
   applyBlendState(
     gl,
     state,
@@ -934,6 +935,7 @@ function mapOf(material: {
  * passing a mode argument the helper ignored (F15, 2026-08-07).
  */
 function restoreGlState(gl: ParticleGlContext, state: GlState): void {
+  setAlphaCoverage(gl, state, false);
   applyBlendState(gl, state, false, "normal", true);
   applyDepthColorState(gl, state, true, true, true);
   // §67, R-7: the test off and the write mask back to all bits — the two halves
@@ -1652,7 +1654,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
    * is per-instance rather than per-module, and {@link WebglRenderer.render}
    * for the `finally` that keeps it and the context in step.
    */
-  readonly #glState = createGlState();
+  #glState!: GlState;
 
   /**
    * §84's render counters, or `null` (the default) to count nothing — the
@@ -2110,6 +2112,27 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     // starts with nothing claimed.
     let boundMapTexture: GlTexture | null = null;
     let boundMapKind: string | null = null;
+    const bindBaseMap = (map: CacheableTexture | null, kind: string) => {
+      const texture = resolveTexture(
+        textures,
+        renderTargets,
+        activeTarget,
+        map,
+      );
+      if (texture === null) return null;
+      if (!mapUnitActive) {
+        gl.activeTexture(GL.TEXTURE0 + MAP_TEXTURE_UNIT);
+        mapUnitActive = true;
+        boundMapTexture = null;
+      }
+      if (boundMapTexture !== texture || boundMapKind !== kind) {
+        gl.bindTexture(GL.TEXTURE_2D, texture);
+        boundMapTexture = texture;
+        boundMapKind = kind;
+      }
+      textureBound = true;
+      return texture;
+    };
     let surfaceUnits = 0;
     const bindSurfaceTexture: BindStandardTexture = (unit, source) => {
       if (source.disposed) return false;
@@ -2343,9 +2366,9 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
       // The 2..4-target morph program in use while `activeKind` is a
       // `*-morph-n` kind (counts share a kind, not a program).
       let activeMorphN: UnlitProgram | LitProgram | null = null;
-      // The GL state mirror starts where `#applyFixedState` and GL's own defaults
-      // left it; every draw below moves it only where its material asks.
-      resetGlState(state);
+      state.multisampled = activeTarget
+        ? activeTarget.samples > 1
+        : this.#antialias;
 
       const fog = getSceneFog(root);
       const background = getCubeBackgroundSettings(root);
@@ -2353,6 +2376,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
       setClipControl(this.#clipControl, true);
       state.reversed = reversed;
       for (const view of views) {
+        setAlphaCoverage(gl, state, false);
         // §60's per-view stamp (RFC 0001): one increment per view, so each
         // node program uploads its view state once per view however many
         // materials share it. No GL call — see `nodeViewStamp`.
@@ -2658,28 +2682,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
                 }
               }
               const map = mapOf(item.material);
-              const texture = resolveTexture(
-                textures,
-                renderTargets,
-                activeTarget,
-                map,
-              );
-              if (texture !== null) {
-                if (!mapUnitActive) {
-                  gl.activeTexture(GL.TEXTURE0 + MAP_TEXTURE_UNIT);
-                  mapUnitActive = true;
-                  boundMapTexture = null;
-                }
-                if (
-                  boundMapTexture !== texture ||
-                  boundMapKind !== activeKind
-                ) {
-                  gl.bindTexture(GL.TEXTURE_2D, texture);
-                  boundMapTexture = texture;
-                  boundMapKind = activeKind;
-                }
-                textureBound = true;
-              }
+              const texture = bindBaseMap(map, activeKind);
               skinnedProgram.setFeatures(
                 texture !== null,
                 item.material.vertexColors === true,
@@ -2739,28 +2742,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
                 }
               }
               const map = mapOf(item.material);
-              const texture = resolveTexture(
-                textures,
-                renderTargets,
-                activeTarget,
-                map,
-              );
-              if (texture !== null) {
-                if (!mapUnitActive) {
-                  gl.activeTexture(GL.TEXTURE0 + MAP_TEXTURE_UNIT);
-                  mapUnitActive = true;
-                  boundMapTexture = null;
-                }
-                if (
-                  boundMapTexture !== texture ||
-                  boundMapKind !== activeKind
-                ) {
-                  gl.bindTexture(GL.TEXTURE_2D, texture);
-                  boundMapTexture = texture;
-                  boundMapKind = activeKind;
-                }
-                textureBound = true;
-              }
+              const texture = bindBaseMap(map, activeKind);
               skinnedProgram.setFeatures(texture !== null);
               skinnedProgram.setReceivesShadow(
                 shadowActive && item.receiveShadow,
@@ -3062,28 +3044,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
                 }
               }
               const map = mapOf(item.material);
-              const texture = resolveTexture(
-                textures,
-                renderTargets,
-                activeTarget,
-                map,
-              );
-              if (texture !== null) {
-                if (!mapUnitActive) {
-                  gl.activeTexture(GL.TEXTURE0 + MAP_TEXTURE_UNIT);
-                  mapUnitActive = true;
-                  boundMapTexture = null;
-                }
-                if (
-                  boundMapTexture !== texture ||
-                  boundMapKind !== activeKind
-                ) {
-                  gl.bindTexture(GL.TEXTURE_2D, texture);
-                  boundMapTexture = texture;
-                  boundMapKind = activeKind;
-                }
-                textureBound = true;
-              }
+              const texture = bindBaseMap(map, activeKind);
               morphUnlit.setFeatures(
                 texture !== null,
                 item.material.vertexColors === true,
@@ -3135,28 +3096,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
                 }
               }
               const litMap = mapOf(item.material);
-              const litTexture = resolveTexture(
-                textures,
-                renderTargets,
-                activeTarget,
-                litMap,
-              );
-              if (litTexture !== null) {
-                if (!mapUnitActive) {
-                  gl.activeTexture(GL.TEXTURE0 + MAP_TEXTURE_UNIT);
-                  mapUnitActive = true;
-                  boundMapTexture = null;
-                }
-                if (
-                  boundMapTexture !== litTexture ||
-                  boundMapKind !== activeKind
-                ) {
-                  gl.bindTexture(GL.TEXTURE_2D, litTexture);
-                  boundMapTexture = litTexture;
-                  boundMapKind = activeKind;
-                }
-                textureBound = true;
-              }
+              const litTexture = bindBaseMap(litMap, activeKind);
               morphLit.setFeatures(litTexture !== null);
               applyMaterialState(
                 gl,
@@ -3301,28 +3241,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
             // A material with no map — every material authored before R-19 —
             // acquires nothing, binds nothing, and uploads nothing.
             const litMap = mapOf(item.material);
-            const litTexture = resolveTexture(
-              textures,
-              renderTargets,
-              activeTarget,
-              litMap,
-            );
-            if (litTexture !== null) {
-              if (!mapUnitActive) {
-                gl.activeTexture(GL.TEXTURE0 + MAP_TEXTURE_UNIT);
-                mapUnitActive = true;
-                boundMapTexture = null;
-              }
-              if (
-                boundMapTexture !== litTexture ||
-                boundMapKind !== activeKind
-              ) {
-                gl.bindTexture(GL.TEXTURE_2D, litTexture);
-                boundMapTexture = litTexture;
-                boundMapKind = activeKind;
-              }
-              textureBound = true;
-            }
+            const litTexture = bindBaseMap(litMap, activeKind);
             lp.setFeatures(litTexture !== null);
             // §49's `receiveShadow` (§69, R-18), folded together with "does
             // anything cast at all": both are reasons this draw is not
@@ -3425,25 +3344,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               activeKind = "unlit";
             }
             const map = mapOf(item.material);
-            const texture = resolveTexture(
-              textures,
-              renderTargets,
-              activeTarget,
-              map,
-            );
-            if (texture !== null) {
-              if (!mapUnitActive) {
-                gl.activeTexture(GL.TEXTURE0 + MAP_TEXTURE_UNIT);
-                mapUnitActive = true;
-                boundMapTexture = null;
-              }
-              if (boundMapTexture !== texture || boundMapKind !== activeKind) {
-                gl.bindTexture(GL.TEXTURE_2D, texture);
-                boundMapTexture = texture;
-                boundMapKind = activeKind;
-              }
-              textureBound = true;
-            }
+            const texture = bindBaseMap(map, activeKind);
             // §53's per-vertex colours (R-19) reach the screen here, and with
             // them §113's debug-draw overlay (R-35): a `"lines"` geometry of
             // positions plus colours is one draw call, not one per segment.
@@ -4112,7 +4013,9 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
   }
 
   /** The body of {@link WebglRenderer.initialize}; see it for the contract. */
+  #antialias = false;
   #initializeSynchronously(options?: RendererOptions): void {
+    this.#antialias = options?.antialias ?? false;
     this.#assertUsable("initialize");
     if (this.#gl !== null) {
       throw new FourError(
@@ -5023,6 +4926,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
 
   /** The fixed GL state — see the class documentation for each choice. */
   #applyFixedState(gl: ParticleGlContext): void {
+    this.#glState = createGlState();
     gl.enable(GL.DEPTH_TEST);
     gl.depthFunc(GL.LEQUAL);
     gl.frontFace(GL.CCW);

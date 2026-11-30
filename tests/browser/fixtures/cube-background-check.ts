@@ -202,6 +202,12 @@ export function registerCubeBackgroundTest(): void {
     expect(r.copy).toEqual(r.antialiased);
     expect(r.graphCopy).toEqual(r.antialiased);
     expect(r.nodeEdge).toEqual(r.antialiased);
+    expect(r.coverage).toEqual(r.referenceCoverage.maxima);
+    expect(r.ramp).toEqual(r.referenceCoverage.ramp);
+    for (const [i, value] of r.coverage.entries())
+      expect(Math.abs(value - (i * 255) / 4)).toBeLessThanOrEqual(1);
+    expect(r.disabled).toBe(255);
+    expect(r.singleSample).toBe(255);
     expect(r.partial).toEqual(r.copy.map((x, i) => (i % 16 < 4 ? 0 : x)));
     expect(r.layer).toEqual(r.antialiased);
     expect(r.neighbor).toBe(false);

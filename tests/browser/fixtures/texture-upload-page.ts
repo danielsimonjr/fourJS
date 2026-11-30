@@ -3,6 +3,7 @@ import { UnlitMaterial } from "@fourjs/materials";
 import { Rectangle2 } from "@fourjs/math";
 import {
   ImageBitmapTexture,
+  VideoFrameTexture,
   RenderTarget,
   Renderable,
   type Renderer,
@@ -23,6 +24,7 @@ declare global {
       initial: number[];
       changed: number[];
       copied: number[];
+      framePixels: number[];
     }>;
   }
 }
@@ -76,11 +78,24 @@ window.fourTextureProbe = async (backend) => {
   const changed = Array.from(
     new Uint8Array(await renderer.readPixels!(target)),
   );
+  const frame = new VideoFrame(painted, { timestamp: 1 });
+  const frames = new VideoFrameTexture({
+    surface: new OffscreenCanvas(1, 1),
+    filter: "nearest",
+  });
+  frames.setFrame(frame);
+  frame.close();
+  material.map = frames;
+  renderer.render(scene, [view], undefined, target);
+  const framePixels = Array.from(
+    new Uint8Array(await renderer.readPixels!(target)),
+  );
+  frames.dispose();
   texture.dispose();
   geometry.dispose();
   material.dispose();
   target.dispose();
   renderer.dispose();
-  return { prepared, initial, changed, copied };
+  return { prepared, initial, changed, copied, framePixels };
 };
 document.body.dataset["textureReady"] = "1";

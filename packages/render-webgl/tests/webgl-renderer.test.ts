@@ -16177,3 +16177,40 @@ it("renders with reversed depth, selects floating attachments and restores the d
   }
   expect(renderer.reversedDepthBuffer).toBe(false);
 });
+
+it("enables sample coverage for an antialiased cutout and restores the GL state for the following draw", async () => {
+  const gl = createFakeGl();
+  const renderer = new WebglRenderer();
+  await renderer.initialize({ canvas: new TestCanvas(gl), antialias: true });
+  const camera = new TestCamera(),
+    view = createView(camera);
+  const material = Object.assign(new TestStandardMaterial([1, 1, 1, 0.5]), {
+    alphaToCoverage: true,
+    unlit: true,
+  });
+  const mesh = new Renderable(
+    triangleGeometry().asGeometry,
+    material.asMaterial,
+  );
+  try {
+    for (const cutoff of [null, 0.4]) {
+      material.alphaCutoff = cutoff;
+      gl.reset();
+      renderer.render(mesh, [view]);
+      expect(gl.callsOf("enable").some((call) => call.args[0] === 0x809e)).toBe(
+        true,
+      );
+      expect(
+        gl.callsOf("disable").some((call) => call.args[0] === 0x809e),
+      ).toBe(true);
+    }
+    material.alphaToCoverage = false;
+    gl.reset();
+    renderer.render(mesh, [view]);
+    expect(gl.callsOf("enable").some((call) => call.args[0] === 0x809e)).toBe(
+      false,
+    );
+  } finally {
+    renderer.dispose();
+  }
+});

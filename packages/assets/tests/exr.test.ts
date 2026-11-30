@@ -524,3 +524,25 @@ it("follows interleaved physical chunks and validates ownership, offsets and nei
   wrongCount.writeInt32LE(firstCount + 1, a.fields.chunkCount);
   await expect(parse(wrongCount)).rejects.toThrow(/chunk count/);
 });
+
+it("exports native binary16 source texels to both OpenEXR sample types", async () => {
+  const data = Uint16Array.of(0x8000, 1, 0xc100, 0x3c00);
+  for (const sampleType of ["half", "float"] as const) {
+    const file = await exportExr(
+      { width: 1, height: 1, data },
+      { sampleType, compression: "none" },
+    );
+    const image = await createExrLoader().load(
+      new Response(file),
+      "sample.exr",
+    );
+    expect(Array.from(image.data)).toEqual([-0, 2 ** -24, -2.5, 1]);
+  }
+  const bits = Uint16Array.of(0x7d01, 0xfc00, 0, 0x3c00);
+  const file = await exportExr(
+    { width: 1, height: 1, data: bits },
+    { compression: "none" },
+  );
+  const view = new DataView(file);
+  expect(view.getUint16(file.byteLength - 2, true)).toBe(0x7d01);
+});

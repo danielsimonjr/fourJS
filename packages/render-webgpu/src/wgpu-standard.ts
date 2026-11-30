@@ -939,8 +939,15 @@ var indirect = environmentLobe(n, v, diffuseColor*(1.0-0.157*max(max(sheen.r,she
   }, base.a);
   }
   if (mode == -2.0 || mode == 1.0 || mode == 4.0) {
-    if (base.a < draw.normalColumn1.w) { discard; }
-    result.a = 1.0;
+    let cutoff=draw.normalColumn1.w;
+    if(cutoff<0.0){
+      let edge=-1.0-cutoff;
+      result.a=smoothstep(edge,edge+max(fwidth(base.a),1e-6),base.a);
+      if(result.a==0.0){discard;}
+    } else {
+      if (base.a < cutoff) { discard; }
+      result.a = 1.0;
+    }
   } else if (mode == 2.0) {
     result.a = 1.0;
   }

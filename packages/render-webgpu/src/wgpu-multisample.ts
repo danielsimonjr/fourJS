@@ -12,6 +12,8 @@ const descriptors = new WeakMap<
 >();
 const fourSamplePipelines = new WeakMap<GpuRenderPipeline, GpuRenderPipeline>();
 
+const alphaPipelines = new WeakMap<GpuRenderPipeline, GpuRenderPipeline>();
+
 /** Creates a scene or postprocessing pipeline and retains its descriptor for lazily compiled multisample variants. */
 export function createTargetPipeline(
   device: GpuDevice,
@@ -27,18 +29,23 @@ export function targetPipeline(
   device: GpuDevice,
   pipeline: GpuRenderPipeline,
   samples: number,
+  alphaToCoverage = false,
 ): GpuRenderPipeline {
   if (samples === 1) return pipeline;
-  let variant = fourSamplePipelines.get(pipeline);
+  const variants = alphaToCoverage ? alphaPipelines : fourSamplePipelines;
+  let variant = variants.get(pipeline);
   if (!variant) {
     const descriptor = descriptors.get(pipeline);
     if (!descriptor)
       throw new Error("Missing multisample pipeline descriptor.");
     variant = device.createRenderPipeline({
       ...descriptor,
-      multisample: { count: samples },
+      multisample: {
+        count: samples,
+        ...(alphaToCoverage && { alphaToCoverageEnabled: true }),
+      },
     });
-    fourSamplePipelines.set(pipeline, variant);
+    variants.set(pipeline, variant);
   }
   return variant;
 }
@@ -60,10 +67,11 @@ export function targetColorAttachment(
 export function multisampleScenePass(
   device: GpuDevice,
   pass: GpuRenderPassEncoder,
+  alphaToCoverage: () => boolean,
 ): GpuRenderPassEncoder {
   return {
     setPipeline: (pipeline) =>
-      pass.setPipeline(targetPipeline(device, pipeline, 4)),
+      pass.setPipeline(targetPipeline(device, pipeline, 4, alphaToCoverage())),
     setBlendConstant: pass.setBlendConstant?.bind(pass),
     setBindGroup: pass.setBindGroup.bind(pass),
     setIndexBuffer: pass.setIndexBuffer.bind(pass),

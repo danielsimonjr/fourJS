@@ -117,3 +117,35 @@ it("matches r187 sphere separation against a floor and wall without moving the q
   expect(index.resolveSphere(corner, partial, 0, 0.31)).toBe(true);
   expect(partial.lengthSq()).toBe(0);
 });
+
+it("resolves transformed scene boxes and reports world-space source geometry", async () => {
+  const { Box3 } = await import("@fourjs/math"),
+    { StaticBoxContact } = await import("@fourjs/input");
+  const root = new Group(),
+    floor = face([-5, 0, -5, 0, 0, 5, 5, 0, -5]),
+    wall = face([0, -5, -5, 0, 5, -5, 0, 0, 5]);
+  root.position.set(1e10, -5, 2);
+  floor.scale.set(2, 1, 1);
+  root.add(floor, wall);
+  const index = new SceneCollisionIndex(root),
+    b = new Box3(
+      new Vector3(1e10 - 0.25, -5.5, 1),
+      new Vector3(1e10 + 0.25, -4.5, 3),
+    ),
+    delta = new Vector3(),
+    out = new StaticBoxContact();
+  expect(index.intersectBox(b, out)).toBe(out);
+  expect(out.depth).toBe(0.5);
+  expect(index.sourceOf(out.triangleIndex)).toEqual({
+    node: floor,
+    faceIndex: 0,
+  });
+  expect(out.point.y).toBe(-5);
+  expect(out.point.x).toBe(1e10 + 0.25);
+  expect(index.resolveBox(b, delta)).toBe(true);
+  expect(delta.toArray()).toEqual([0.25, 0.5, 0]);
+  expect(index.intersectBox(new Box3(), out)).toBeNull();
+  const filtered = new SceneCollisionIndex(root, (n) => n === wall);
+  expect(filtered.resolveBox(b, delta)).toBe(true);
+  expect(delta.toArray()).toEqual([0.25, 0, 0]);
+});
