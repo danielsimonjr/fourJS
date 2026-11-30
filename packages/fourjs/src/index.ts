@@ -412,6 +412,12 @@ export {
   type ThreeCameraRecord,
 } from "./three-camera-writer.js";
 
+export { createTree } from "./tree.js";
+export {
+  createTreeMaterial,
+  treeBarkGrain,
+  type TreeBarkOptions,
+} from "./tree-bark.js";
 export {
   writeThreeObject,
   type ThreeSceneWriteOptions,

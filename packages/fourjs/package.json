@@ -119,7 +119,8 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "LICENSE-MaterialX"
   ],
   "scripts": {
     "build": "node ../../node_modules/typescript/bin/tsc -b tsconfig.build.json",
