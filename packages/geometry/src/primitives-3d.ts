@@ -47,6 +47,7 @@
  * `FourError`s.
  */
 
+import { doubleSignedArea } from "./contour-area.js";
 import {
   extrusionLayers,
   type ExtrusionProfileOptions,
@@ -798,20 +799,6 @@ export function latheGeometry(
     indices,
     mode: "triangles",
   });
-}
-
-/**
- * Twice the signed area of a closed polygon (the shoelace sum). Positive when
- * the outline is wound counter-clockwise seen from +Z.
- */
-function doubleSignedArea(points: readonly Point2D[]): number {
-  let sum = 0;
-  for (let i = 0; i < points.length; i += 1) {
-    const a = points[i];
-    const b = points[(i + 1) % points.length];
-    sum += a.x * b.y - b.x * a.y;
-  }
-  return sum;
 }
 
 /**

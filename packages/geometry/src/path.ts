@@ -163,6 +163,7 @@
  * module is not the bottleneck it would be easy to assume it is.
  */
 
+import { doubleSignedArea } from "./contour-area.js";
 import type { Matrix3 } from "@fourjs/math";
 
 import { booleanPolygons, type BooleanOp } from "./path-boolean.js";
@@ -1421,17 +1422,6 @@ function withinChord(
   }
   const cross = (mx - ax) * dy - (my - ay) * dx;
   return cross * cross <= toleranceSquared * chordSquared;
-}
-
-/** Twice the signed area of a closed ring; positive when counter-clockwise. */
-export function doubleSignedArea(points: readonly Point2D[]): number {
-  let sum = 0;
-  for (let i = 0; i < points.length; i += 1) {
-    const a = points[i];
-    const b = points[(i + 1) % points.length];
-    sum += a.x * b.y - b.x * a.y;
-  }
-  return sum;
 }
 
 /**
