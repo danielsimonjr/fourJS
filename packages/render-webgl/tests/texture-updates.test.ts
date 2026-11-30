@@ -68,7 +68,8 @@ it.each(["r8unorm", "rg8unorm"] as const)(
     const channels = format === "r8unorm" ? 1 : 2;
     const { gl } = createRecordingGl();
     const image = vi.spyOn(gl, "texImage2D");
-    gl.pixelStorei = vi.fn();
+    const pixelStore = vi.fn();
+    gl.pixelStorei = pixelStore;
     vi.spyOn(gl, "getParameter").mockReturnValue(8);
     const cache = new TextureCache(gl),
       face = 9 * channels;
@@ -90,7 +91,7 @@ it.each(["r8unorm", "rg8unorm"] as const)(
       expect(call[6]).toBe(channels === 1 ? 0x1903 : 0x8227);
       expect(call[8]).toEqual(data.subarray(face * i, face * (i + 1)));
     }
-    expect(gl.pixelStorei).toHaveBeenLastCalledWith(0x0cf5, 8);
+    expect(pixelStore).toHaveBeenLastCalledWith(0x0cf5, 8);
     cache.dispose();
     t.dispose();
   },
