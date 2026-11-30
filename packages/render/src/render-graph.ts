@@ -1046,6 +1046,7 @@ export class RenderGraph {
         slot.key.depthTexture,
         false,
         false,
+        slot.key.samples,
       );
       byteLength += bytes;
       unaliased += bytes * slot.names.length;

@@ -20,6 +20,10 @@ export function validateColorAttachments(
     throw new RangeError("Duplicate color attachment.");
   const { width, height } = targets[0];
   for (const target of targets) {
+    if (target.samples !== targets[0].samples)
+      throw new RangeError(
+        "Color attachments must have matching sample counts.",
+      );
     if (target.disposed || target.width !== width || target.height !== height)
       throw new RangeError(
         "Color attachments must be live and have matching dimensions.",

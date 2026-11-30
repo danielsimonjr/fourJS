@@ -605,3 +605,59 @@ it("releases occlusion query resources when the device lacks readback support", 
   target.dispose();
   renderer.dispose();
 });
+
+it("resolves four samples, reuses matching pipelines and rejects unsupported WebGPU counts", async () => {
+  const { gpu, renderer } = await initialized();
+  const root = new Renderable(triangle(), material());
+  const target = new RenderTarget({
+    width: 8,
+    height: 8,
+    samples: 4,
+    format: "rgba16float",
+    stencil: true,
+  });
+  const other = new RenderTarget({ width: 1, height: 1, samples: 2 });
+  const render = () =>
+    renderer.render(
+      root,
+      [view({ clearColor: [0, 0, 0, 1] })],
+      undefined,
+      target,
+    );
+  try {
+    expect(() => renderer.render(root, [view()], undefined, other)).toThrow(
+      /one or four/,
+    );
+    render();
+    const textures = gpu
+      .callsOf("device.createTexture")
+      .map((c) => c.args[0] as { sampleCount?: number });
+    expect(textures.map((t) => t.sampleCount ?? 1)).toEqual([1, 4, 4]);
+    const descriptor = gpu.callsOf("encoder.beginRenderPass")[0].args[0] as {
+      colorAttachments: { view: object; resolveTarget: object }[];
+    };
+    expect(descriptor.colorAttachments[0].resolveTarget).toBeDefined();
+    expect(descriptor.colorAttachments[0].view).not.toBe(
+      descriptor.colorAttachments[0].resolveTarget,
+    );
+    expect(
+      gpu
+        .callsOf("device.createRenderPipeline")
+        .some(
+          (c) =>
+            (c.args[0] as { multisample?: { count: number } }).multisample
+              ?.count === 4,
+        ),
+    ).toBe(true);
+    gpu.reset();
+    render();
+    expect(gpu.countOf("device.createRenderPipeline")).toBe(0);
+    target.resize(4, 4);
+    render();
+    expect(gpu.countOf("texture.destroy")).toBe(3);
+  } finally {
+    target.dispose();
+    other.dispose();
+    renderer.dispose();
+  }
+});

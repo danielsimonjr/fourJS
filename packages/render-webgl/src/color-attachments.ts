@@ -67,13 +67,21 @@ export class WebglColorAttachmentPass {
       gl.bindFramebuffer(drawFramebuffer, framebuffer);
       const buffers = records.map((r, i) => {
         const location = GL.COLOR_ATTACHMENT0 + i;
-        gl.framebufferTexture2D(
-          drawFramebuffer,
-          location,
-          GL.TEXTURE_2D,
-          r.texture,
-          0,
-        );
+        if (r.multisample)
+          gl.framebufferRenderbuffer(
+            drawFramebuffer,
+            location,
+            GL.RENDERBUFFER,
+            r.multisample.color,
+          );
+        else
+          gl.framebufferTexture2D(
+            drawFramebuffer,
+            location,
+            GL.TEXTURE_2D,
+            r.texture,
+            0,
+          );
         return location;
       });
       gl.drawBuffers(buffers);
@@ -120,6 +128,7 @@ export class WebglColorAttachmentPass {
             gl.bindBuffer(GL.ARRAY_BUFFER, buffer);
           }
         } else gl.drawArrays(GL.TRIANGLES, 0, 3);
+        for (const record of records) record.multisample?.resolve();
       } finally {
         flags.forEach((flag, i) => {
           if (enabled[i]) gl.enable(flag);
