@@ -475,6 +475,12 @@ try {
 }
 ```
 
+### Instanced curve flow
+
+`new InstancedCurveFlow(instanceCount, curveCount, geometry, options)` bends a rigid mesh along multiple curves in one draw. Call `updateCurve(slot, path)` to fill a 1024-sample curve atlas slot, `setCurve(instance, slot)` to assign it, and add `flow.object3D` to the scene. `moveIndividualAlongCurve(instance, fraction)` and `moveAlongCurve(fraction)` wrap signed fractional offsets. Replacing a path refreshes the length for every instance that uses it and marks only its four atlas rows for upload.
+
+Set `spineOffset: 0` to put local X zero at the initial phase. The default is r187’s 161-unit offset. Set `bend: false` for rigid placement in each sampled frame. Supply `color` or a `shade(builder, deformedNormal)` function for appearance. Register the renderer’s node-material pipeline before initialization. The source geometry stays caller-owned. `dispose()` detaches the flow and releases the material, geometry snapshot and half-float atlas.
+
 ### Animated planar water
 
 `WaterSurface` uses the registered WebGL2 or WebGPU node-material pipeline. Create the mesh with
