@@ -525,6 +525,26 @@ export function registerGpuReadbackTest(): void {
     expect(r.atlas).toEqual(r.reduced);
     expect(r.reset).toEqual(r.pcf);
   });
+  test("rigid motion vectors distinguish occluded objects and independently moving views", async ({
+    page,
+  }, info) => {
+    const v = await page.evaluate(
+      (b) => window.fourMotionVectors!(b),
+      info.project.name === "webgpu" ? ("webgpu" as const) : ("webgl" as const),
+    );
+    const still = [0, 0, 0, 1],
+      empty = [0, 0, 0, 0];
+    expect(v.expansion).toEqual([0.109375, 0.046875, 0, 1]);
+    expect(v.first).toEqual([still, still, empty]);
+    expect(v.moved).toEqual([[0.125, -0.0625, 0, 1], still, empty]);
+    expect(v.firstB).toEqual(v.first);
+    expect(v.cameraMoved[0]).toEqual([-0.125, 0, 0, 1]);
+    expect(v.cameraMoved[1]).toEqual([-0.125, 0, 0, 1]);
+    expect(v.hidden[0]).toEqual(still);
+    expect(v.reappeared[0]).toEqual(still);
+    expect(v.secondB[0]).toEqual([0, 0.0625, 0, 1]);
+    expect(v.reset[0]).toEqual(still);
+  });
   test("static temporal antialiasing resolves r187 subpixel edge coverage", async ({
     page,
   }, info) => {
