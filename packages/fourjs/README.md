@@ -296,4 +296,4 @@ Call `instantiateTds(asset, resolveTexture)` to build a scene from a decoded 3D 
 
 USDZ export preserves perspective and orthographic cameras, including aperture shifts and asymmetric framing from the current projection matrix. Refresh the projection after editing lens properties, as for rendering.
 
-Pass a single native clip through `animation: { clip, target, nodes }` to write linear translation, quaternion rotation and scale into the USD stage timeline. Key times are in seconds and pivot operations retain their native order. The exporter rejects unsupported tracks.
+Pass a single native clip through `animation: { clip, target, nodes }` to write linear or stepped translation, quaternion rotation and scale into the USD stage timeline. Key times are in seconds and pivot operations retain their native order. The exporter rejects unsupported tracks.

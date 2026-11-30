@@ -34,8 +34,10 @@ export function usdAnimation(root: Node, binding: MeshSceneClip) {
       throw new RangeError(
         "USD animation requires an authored transform in the exported subtree.",
       );
-    if (track.interpolation !== "linear")
-      throw new RangeError("USD transform export requires linear tracks.");
+    if (track.interpolation !== "linear" && track.interpolation !== "step")
+      throw new RangeError(
+        "USD transform export requires linear or stepped tracks.",
+      );
     const tracks = channels.get(node) ?? new Map<string, AnimationTrackLike>();
     if (tracks.has(match[2]))
       throw new RangeError("Duplicate USD transform animation channel.");
@@ -60,16 +62,23 @@ export function usdAnimation(root: Node, binding: MeshSceneClip) {
       };
       const field = type + " xformOp:" + op;
       lines.push(field + " = " + encode(value));
-      if (track)
-        lines.push(
-          field +
-            ".timeSamples = {" +
-            Array.from(
-              track.times,
-              (time, i) => String(time) + ": " + encode(track.values[i]),
-            ).join(", ") +
-            "}",
-        );
+      if (track) {
+        const samples: string[] = [];
+        const bits = new DataView(new ArrayBuffer(8));
+        for (let i = 0; i < track.times.length; i++) {
+          const time = track.times[i];
+          if (i > 0 && track.interpolation === "step") {
+            // Hold until the last representable USD time before the jump.
+            bits.setFloat64(0, time);
+            bits.setBigUint64(0, bits.getBigUint64(0) + (time < 0 ? 1n : -1n));
+            const before = time === 0 ? -Number.MIN_VALUE : bits.getFloat64(0);
+            if (before > track.times[i - 1])
+              samples.push(String(before) + ": " + encode(track.values[i - 1]));
+          }
+          samples.push(String(time) + ": " + encode(track.values[i]));
+        }
+        lines.push(field + ".timeSamples = {" + samples.join(", ") + "}");
+      }
     }
     lines.push(
       "double3 xformOp:translate:pivot = " + vector(t.pivot),

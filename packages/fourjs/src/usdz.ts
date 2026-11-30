@@ -26,7 +26,7 @@ function tuples(values: ArrayLike<number>, width: number): string {
 
 /** Quick Look placement properties written on the default USD scene prim. */
 export interface UsdzExportOptions {
-  /** Linear position, rotation and scale tracks for the stage timeline. */
+  /** Linear or stepped position, rotation and scale tracks for the stage timeline. */
   readonly animation?: MeshSceneClip;
   /** Omit to retain ordinary USD placement. Plane anchoring defaults to horizontal alignment. */
   readonly anchoring?: { readonly type: string; readonly alignment?: string };

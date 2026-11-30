@@ -47,3 +47,22 @@ it("preserves pivoted transforms and binds linear tracks by node index", () => {
     exportMeshSceneUsdz(root, { animation: { clip, nodes: [new Group()] } }),
   ).toThrow("subtree");
 });
+
+it("holds a stepped channel up to the representable instant before its key", () => {
+  const clip = new AnimationClip({
+    name: "hold",
+    tracks: [
+      new AnimationTrack({
+        path: "transform.position",
+        interpolation: "step",
+        adapter: vector3Adapter,
+        times: [0, 2],
+        values: [new Vector3(), new Vector3(4, 0, 0)],
+      }),
+    ],
+  });
+  const bytes = exportMeshSceneUsdz(new Group(), { animation: { clip } });
+  expect(new TextDecoder().decode(bytes)).toContain(
+    "0: (0, 0, 0), 1.9999999999999998: (0, 0, 0), 2: (4, 0, 0)",
+  );
+});
