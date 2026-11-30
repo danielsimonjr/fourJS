@@ -71,3 +71,17 @@ export function dequantizeAttribute(
     return offset[axis] + value * scale[axis];
   });
 }
+
+/** Packs UV pairs in [-1, 1] with a fixed decode scale, or fits tiled UVs per axis. */
+export function quantizeUvs(source: Float32Array): QuantizedAttribute {
+  if (source.length % 2) throw new RangeError("Expected complete UV pairs.");
+  if (source.some((value) => !(value >= -1 && value <= 1)))
+    return quantizeAttribute(source, 2);
+  return {
+    values: Uint16Array.from(source, (value) =>
+      Math.round((1 + value) * 32767.5),
+    ),
+    offset: new Float64Array([-1, -1]),
+    scale: new Float64Array([2 / 65535, 2 / 65535]),
+  };
+}
