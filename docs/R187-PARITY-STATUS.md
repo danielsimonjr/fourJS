@@ -20,7 +20,7 @@ These are three overlapping sets. Source-file counts below are recursive counts 
 
 ## Core source directories
 
-The 15 directories below contain 749 JavaScript files. Eight more files sit directly under `src`: six bundle or legacy entry files, `constants.js` and `utils.js`. Their exported names are included in the bundle inventory where applicable; a constant-by-constant and legacy utility audit remains open. [Pinned core tree](https://github.com/mrdoob/three.js/tree/r187/src)
+The 16 directories below contain 749 JavaScript files. Eight more files sit directly under `src`: six bundle or legacy entry files, `constants.js` and `utils.js`. Their exported names are included in the bundle inventory where applicable; a constant-by-constant and legacy utility audit remains open. [Pinned core tree](https://github.com/mrdoob/three.js/tree/r187/src)
 
 | Directory  | JS files | Status and evidence                                                                                                                                                                                                                                                                                                                       |
 | ---------- | -------: | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
