@@ -183,3 +183,37 @@ it("rejects malformed tables, unresolved references, unsupported layouts and inv
     ),
   ).toThrow(/RGBA8/);
 });
+
+it("uses r187 DataTexture and image Texture defaults when optional fields are omitted", () => {
+  const pixels = Uint8Array.of(7, 15, 88, 255, 9, 18, 111, 255);
+  for (const host of [false, true]) {
+    const image = {
+      uuid: "i",
+      url: host
+        ? "relative.png"
+        : {
+            width: 1,
+            height: 2,
+            type: "Uint8ClampedArray",
+            data: Array.from(pixels),
+          },
+    };
+    const asset = parseThreeTextureResources(
+      { images: [image], textures: [{ uuid: "t", image: "i" }] },
+      {
+        resolveImage: () => ({ width: 1, height: 2, data: pixels }),
+      },
+    );
+    const tex = asset.resolveTexture("t") as Texture;
+    expect(tex.filter).toBe(host ? "linear" : "nearest");
+    expect(tex.minFilter).toBe(host ? "linear-mipmap-linear" : "nearest");
+    expect(tex.mipmaps).toBe(host);
+    expect(tex.colorSpace).toBe("linear");
+    expect(tex.wrapS).toBe("clamp-to-edge");
+    expect(tex.data![0]).toBe(host ? 9 : 7);
+    expect(asset.bindings.get("t")?.matrix.toArray()).toEqual([
+      1, -0, 0, 0, 1, 0, 0, 0, 1,
+    ]);
+    asset.dispose();
+  }
+});
