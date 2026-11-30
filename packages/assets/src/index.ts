@@ -325,5 +325,11 @@ export { createKsplatLoader, type KsplatAsset } from "./ksplat.js";
 
 export {
   createColladaMeshLoader,
+  createColladaSceneLoader,
   type ColladaMeshDraw,
 } from "./collada-mesh.js";
+export type {
+  ColladaScene,
+  ColladaSceneNode,
+  ColladaGeometryInstance,
+} from "./collada-visual.js";
