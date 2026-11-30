@@ -9,6 +9,7 @@ import { NURBSSurface } from "three/addons/curves/NURBSSurface.js";
 import {
   calcBSplineDerivatives,
   calcBSplinePoint,
+  calcRationalCurveDerivatives,
   calcNURBSDerivatives,
 } from "three/addons/curves/NURBSUtils.js";
 import { NURBSVolume } from "three/addons/curves/NURBSVolume.js";
@@ -19,6 +20,7 @@ import {
   CatmullRomTrajectory,
   CubicBezierTrajectory,
   LinearTrajectory,
+  rationalCurveDerivatives,
   NurbsTrajectory,
   NurbsLattice,
 } from "../src/index.js";
@@ -305,6 +307,22 @@ describe("rational B-spline trajectories", () => {
       velocity.normalize();
       expectPoint(velocity, reference.getTangent(fraction));
     }
+  });
+  it("projects arbitrary homogeneous derivatives without modifying the input", () => {
+    const derivatives = Array.from(
+      { length: 7 },
+      (_, i) => new three.Vector4(i + 1, 2 - i, i * i, 0.25 + i),
+    );
+    const original = derivatives.map((point) => point.toArray());
+    const expected = calcRationalCurveDerivatives(derivatives);
+    rationalCurveDerivatives(derivatives).forEach((point, i) =>
+      expectPoint(point, expected[i], 6),
+    );
+    expect(derivatives.map((point) => point.toArray())).toEqual(original);
+    expect(rationalCurveDerivatives([])).toEqual([]);
+    expect(() =>
+      rationalCurveDerivatives([new three.Vector4(1, 1, 1, 0)]),
+    ).toThrow(RangeError);
   });
   it("rejects invalid configuration and rational poles", () => {
     for (const override of [
