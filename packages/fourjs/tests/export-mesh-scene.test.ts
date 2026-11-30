@@ -677,17 +677,7 @@ it("matches an r187 node extension plugin and registers only emitted payloads", 
   ).toThrow(/Duplicate/);
 });
 
-it("matches r187 material extension emission and invokes a writer once for a shared surface", async () => {
-  const name = "VENDOR_finish";
-  const payload = { finish: "satin" };
-  const reference = new GLTFExporter();
-  reference.register((writer) => ({
-    writeMaterialAsync(_material, definition) {
-      definition.extensions = { [name]: payload };
-      writer.extensionsUsed[name] = true;
-      return Promise.resolve();
-    },
-  }));
+function installJsonFileReader() {
   // r187 wraps the geometry buffer in a FileReader data URI when exporting JSON.
   vi.stubGlobal(
     "FileReader",
@@ -702,6 +692,20 @@ it("matches r187 material extension emission and invokes a writer once for a sha
       }
     },
   );
+}
+
+it("matches r187 material extension emission and invokes a writer once for a shared surface", async () => {
+  const name = "VENDOR_finish";
+  const payload = { finish: "satin" };
+  const reference = new GLTFExporter();
+  reference.register((writer) => ({
+    writeMaterialAsync(_material, definition) {
+      definition.extensions = { [name]: payload };
+      writer.extensionsUsed[name] = true;
+      return Promise.resolve();
+    },
+  }));
+  installJsonFileReader();
   type Document = {
     materials: { extensions: Record<string, unknown> }[];
     extensionsUsed: string[];
@@ -769,4 +773,60 @@ it("invokes mesh and texture writers only for emitted definitions and validates 
       meshExtensionWriters: new Map([["VENDOR_nan", () => ({ x: NaN })]]),
     }),
   ).toThrow();
+});
+
+it("shares geometry accessors but separates mesh definitions for different authored morph names", () => {
+  const geometry = new BufferGeometry({
+    positions: new Float32Array(9),
+    positions1: new Float32Array(9),
+  });
+  const root = new Group(),
+    material = new StandardMaterial();
+  for (const name of ["left", "right", "left"]) {
+    const mesh = new Mesh(geometry, material);
+    mesh.addComponent(new MorphWeights(1, [name]));
+    root.add(mesh);
+  }
+  const doc = JSON.parse(exportMeshSceneGltf(root));
+  expect(doc.nodes.slice(1).map((n: { mesh: number }) => n.mesh)).toEqual([
+    0, 1, 0,
+  ]);
+  expect(
+    doc.meshes.map(
+      (m: { extras: { targetNames: string[] } }) => m.extras.targetNames,
+    ),
+  ).toEqual([["left"], ["right"]]);
+  expect(doc.meshes[0].primitives).toEqual(doc.meshes[1].primitives);
+});
+
+it("writes authored names in the same slot order as r187 GLTFExporter", async () => {
+  const geometry = new BoxGeometry();
+  const rest = geometry.getAttribute("position");
+  geometry.morphAttributes.position = ["right", "left"].map((name) => {
+    const attr = rest.clone();
+    attr.name = name;
+    return attr;
+  });
+  const upstream = new ThreeMesh(geometry, new MeshStandardMaterial());
+  installJsonFileReader();
+  try {
+    const ref = (await new GLTFExporter().parseAsync(upstream)) as {
+      meshes: { extras: { targetNames: string[] } }[];
+    };
+    const pos = new Float32Array(9);
+    const mesh = new Mesh(
+      new BufferGeometry({
+        positions: pos,
+        positions1: pos,
+        extraMorphTargets: [{ positions: pos }],
+      }),
+      new StandardMaterial(),
+    );
+    mesh.addComponent(new MorphWeights(2, ["right", "left"]));
+    expect(JSON.parse(exportMeshSceneGltf(mesh)).meshes[0].extras).toEqual(
+      ref.meshes[0].extras,
+    );
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

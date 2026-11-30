@@ -351,6 +351,8 @@ export class MorphWeights implements Component {
    * copy.
    */
   readonly weights: Float32Array;
+  /** Optional authored names in geometry target order, including repeated labels. */
+  readonly targetNames?: readonly string[];
 
   /**
    * Builds the component with `count` zero weights, or over `weights` —
@@ -360,7 +362,22 @@ export class MorphWeights implements Component {
    * @throws FourError `INVALID_SCENE_GRAPH` (§85) for a count that is not a
    * positive integer, an empty array, or a non-finite weight.
    */
-  constructor(weights: number | Float32Array | readonly number[]) {
+  constructor(
+    weights: number | Float32Array | readonly number[],
+    targetNames?: readonly string[],
+  ) {
+    if (targetNames !== undefined) {
+      if (
+        targetNames.length !==
+          (typeof weights === "number" ? weights : weights.length) ||
+        !Array.isArray(targetNames) ||
+        !targetNames.every((name) => typeof name === "string")
+      )
+        throw new RangeError(
+          "Morph target names must contain one string per weight.",
+        );
+      this.targetNames = Object.freeze(Array.from(targetNames));
+    }
     if (typeof weights === "number") {
       if (!Number.isInteger(weights) || weights < 1) {
         throw new FourError(
@@ -426,7 +443,12 @@ export const MORPH_WEIGHTS_SERIALIZER: MorphWeightsSerializerShape<MorphWeights>
   {
     /** Writes the weights of a {@link MorphWeights} component as a JSON record. */
     serialize(component: MorphWeights): JsonValue {
-      return { weights: Array.from(component.weights) };
+      return {
+        weights: Array.from(component.weights),
+        ...(component.targetNames
+          ? { targetNames: component.targetNames }
+          : {}),
+      };
     },
     /**
      * Builds a {@link MorphWeights} from a JSON record. A missing, empty or
@@ -436,7 +458,10 @@ export const MORPH_WEIGHTS_SERIALIZER: MorphWeightsSerializerShape<MorphWeights>
     deserialize(data: JsonValue): MorphWeights {
       const record =
         typeof data === "object" && data !== null && !Array.isArray(data)
-          ? (data as { readonly weights?: JsonValue })
+          ? (data as {
+              readonly weights?: JsonValue;
+              readonly targetNames?: JsonValue;
+            })
           : {};
       const weights = record.weights;
       if (
@@ -444,7 +469,15 @@ export const MORPH_WEIGHTS_SERIALIZER: MorphWeightsSerializerShape<MorphWeights>
         weights.length > 0 &&
         weights.every((value) => typeof value === "number")
       ) {
-        return new MorphWeights(weights);
+        const names = record.targetNames;
+        return new MorphWeights(
+          weights,
+          Array.isArray(names) &&
+            names.length === weights.length &&
+            names.every((n) => typeof n === "string")
+            ? names
+            : undefined,
+        );
       }
       return new MorphWeights(1);
     },

@@ -230,6 +230,8 @@ export interface GlbAnimation {
 
 /** A node in an exported static mesh scene. Children refer to indices in the node list. */
 export interface GlbMeshNode {
+  /** Authored morph target names in primitive target order. */
+  readonly targetNames?: readonly string[];
   /** Optional application metadata, validated as JSON when exporting. */
   readonly extras?: unknown;
   /** Optional application-defined glTF node extensions, each carrying a JSON object. */
@@ -594,7 +596,7 @@ export function exportMeshHierarchyGlb(
   >();
   const meshIndices = new Map<
     BufferGeometry,
-    Map<GlbSurface | GlbMeshNode["draws"], number>
+    Map<string, Map<GlbSurface | GlbMeshNode["draws"], number>>
   >();
   function instanceAttributes(
     instances: NonNullable<GlbMeshNode["instances"]>,
@@ -1005,6 +1007,7 @@ export function exportMeshHierarchyGlb(
   }
   const materials: ReturnType<typeof encodeSurface>[] = [];
   const meshes: {
+    extras?: { targetNames: readonly string[] };
     extensions?: Record<string, unknown>;
     name?: string;
     primitives: (ReturnType<typeof primitiveFor> & { material?: number })[];
@@ -1075,10 +1078,16 @@ export function exportMeshHierarchyGlb(
     if (node.geometry && draws.length) {
       const source = node.geometry;
       const key = node.draws ?? node.surface;
-      let instances = meshIndices.get(node.geometry);
+      let names = meshIndices.get(source);
+      if (!names) {
+        names = new Map();
+        meshIndices.set(source, names);
+      }
+      const namesKey = JSON.stringify(node.targetNames ?? null);
+      let instances = names.get(namesKey);
       if (!instances) {
         instances = new Map();
-        meshIndices.set(node.geometry, instances);
+        names.set(namesKey, instances);
       }
       mesh = instances.get(key);
       // Scene meshes may carry distinct material arrays with identical group draws.
@@ -1107,6 +1116,12 @@ export function exportMeshHierarchyGlb(
           geometry = primitiveFor(node.geometry);
           primitiveCache.set(node.geometry, geometry);
         }
+        if (
+          node.targetNames &&
+          (node.targetNames.length !== geometry.targets?.length ||
+            !node.targetNames.every((name) => typeof name === "string"))
+        )
+          throw new RangeError("Invalid glTF mesh morph target names.");
         const shared = geometry;
         const primitives = draws.map(({ start, count, surface }) => {
           let material = surface && surfaces.get(surface);
@@ -1147,6 +1162,9 @@ export function exportMeshHierarchyGlb(
         mesh = meshes.length;
         meshes.push({
           name: node.name,
+          extras: node.targetNames
+            ? { targetNames: node.targetNames }
+            : undefined,
           primitives,
           extensions: resourceExtensions(node.writeMeshExtensions),
         });

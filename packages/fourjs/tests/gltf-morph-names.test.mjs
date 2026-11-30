@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { createGltfLoader } from "@fourjs/assets";
+import { exportMeshSceneGlb } from "../src/export-mesh-scene.ts";
 import { instantiateGltf } from "../src/gltf.ts";
 
 it.each([
@@ -65,6 +66,28 @@ it.each([
       for (const mesh of native.nodes[i].children)
         expect(mesh.morphTargetWeights[dict.get(name)]).toBe(0.75);
     }
+    const bytesOut = exportMeshSceneGlb(native.scene);
+    const emitted = JSON.parse(
+      new TextDecoder().decode(
+        new Uint8Array(
+          bytesOut,
+          20,
+          new DataView(bytesOut).getUint32(12, true),
+        ),
+      ),
+    );
+    const expectedNames = targetNames?.length === 2 ? targetNames : undefined;
+    for (const mesh of emitted.meshes)
+      expect(mesh.extras?.targetNames).toEqual(expectedNames);
+    const roundTrip = await new GLTFLoader().parseAsync(bytesOut, "");
+    const leaves = [];
+    roundTrip.scene.traverse((n) => {
+      if (n.isMesh) leaves.push(n);
+    });
+    for (const mesh of leaves)
+      expect(mesh.morphTargetDictionary).toEqual(
+        ref.scene.children[0].children[0].morphTargetDictionary,
+      );
     asset.dispose();
   },
 );

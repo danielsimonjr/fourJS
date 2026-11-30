@@ -103,6 +103,11 @@ it("validates hierarchy references, transforms and per-node morph weights", () =
     expect(() =>
       exportMeshHierarchyGlb([{ geometry: triangle, weights }], [0]),
     ).toThrow(RangeError);
+  for (const targetNames of [[], ["a", "b"], [false] as unknown as string[]]) {
+    expect(() =>
+      exportMeshHierarchyGlb([{ geometry: triangle, targetNames }], [0]),
+    ).toThrow(/target names/);
+  }
   expect(() => exportMeshHierarchyGlb([{ children: [0] }], [0])).toThrow(
     RangeError,
   );
