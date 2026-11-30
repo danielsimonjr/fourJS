@@ -36,6 +36,7 @@ import { setGlViewFog } from "./gl-program.js";
  * calls checkable.
  */
 
+import { webglVisibilityTarget } from "./visibility-target.js";
 import { DEV, devWarnOnce, EventEmitter, FourError } from "@fourjs/core";
 import { Frustum, Matrix4, type Rectangle2 } from "@fourjs/math";
 import {
@@ -3824,6 +3825,18 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
         "Cannot prepare a texture while the rendering context is lost.",
       );
     return (await textures.acquireAsync(texture)) !== null;
+  }
+
+  /** Acquires the depth attachment for hardware visibility tests.
+   * @internal
+   */
+  [webglVisibilityTarget](target: RenderTarget) {
+    return {
+      gl: this.#gl,
+      framebuffer: this.#contextLost
+        ? null
+        : this.#renderTargets?.acquire(target)?.framebuffer,
+    };
   }
 
   /**

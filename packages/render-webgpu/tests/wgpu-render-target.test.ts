@@ -13,7 +13,8 @@
  */
 
 import { resetDevWarnings } from "@fourjs/core";
-import { Matrix4 } from "@fourjs/math";
+import { queryBoundsVisibility } from "../src/index.js";
+import { Box3, Matrix4, Vector3 } from "@fourjs/math";
 import {
   Renderable,
   RenderTarget,
@@ -557,4 +558,24 @@ describe("WebgpuRenderer.render into a target (WP-R1.6)", () => {
     expect(gpu.countOf("context.getCurrentTexture")).toBe(1);
     renderer.dispose();
   });
+});
+
+it("queries only clipped-in bounds and caches depth-format pipelines", async () => {
+  const { renderer, gpu } = await initialized();
+  const target = new RenderTarget({ width: 16, height: 16, stencil: true });
+  const box = new Box3(new Vector3(-0.5, -0.5, 0), new Vector3(0.5, 0.5, 0.5));
+  const query = (boxes: Box3[]) =>
+    queryBoundsVisibility(renderer, target, new Matrix4(), boxes);
+  expect(await query([])).toEqual([]);
+  expect(await query([new Box3(), box])).toEqual([false, true]);
+  expect(await query([box])).toEqual([true]);
+  expect(
+    gpu.calls.filter((c) => c.name === "device.createRenderPipeline"),
+  ).toHaveLength(1);
+  expect(
+    gpu.calls.filter((c) => c.name === "pass.beginOcclusionQuery"),
+  ).toHaveLength(2);
+  target.dispose();
+  await expect(query([box])).rejects.toThrow(/live/);
+  renderer.dispose();
 });

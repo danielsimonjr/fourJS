@@ -867,7 +867,9 @@ var indirect = environmentLobe(n, v, diffuseColor*(1.0-0.157*max(max(sheen.r,she
 
     let punctualCount = i32(lights.counts.x);
     for (var index = 0; index < punctualCount; index = index + 1) {
-      let punctual = punctualLight(index, input.worldPosition);
+      let samples = select(1, 16, lights.punctualParams[index].w < 0.0);
+      for (var sampleIndex = 0; sampleIndex < samples; sampleIndex++) {
+      let punctual = samplePunctualLight(index, input.worldPosition, sampleIndex);
       let pnDotL = dot(n, punctual.direction);
       if(pnDotL<0.0 && scatter.a>0.0){
         shaded+=backColor*(-pnDotL)*punctual.irradiance*coatTransmission${shadow ? "*punctualShadowFactor(index,input.worldPosition,-n)" : ""};
@@ -881,6 +883,7 @@ var indirect = environmentLobe(n, v, diffuseColor*(1.0-0.157*max(max(sheen.r,she
           * punctualShadowFactor(index, input.worldPosition, n)`
               : ""
           };
+      }
       }
     }
   }
