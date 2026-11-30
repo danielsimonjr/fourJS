@@ -1,4 +1,3 @@
-import { composeUsd, createUsdLoader } from "@fourjs/assets";
 import { RenderTarget } from "@fourjs/render";
 import {
   WebglRenderer,
@@ -15,20 +14,16 @@ import {
   createFullscreenViewport,
   resolveWorldTransforms,
 } from "@fourjs/scene";
-import { instantiateUsd } from "fourJS";
+import { createUsdSceneLoader } from "fourJS";
 
 /** Renders and picks an independently packaged, binary animated USD skeleton at two times. */
 export async function probeUsdScene(
   backend: "webgl" | "webgpu",
   bytes: number[],
 ) {
-  const instance = instantiateUsd(
-    await composeUsd(
-      await createUsdLoader().load(
-        new Response(new Uint8Array(bytes)),
-        "rig.usdz",
-      ),
-    ),
+  const instance = await createUsdSceneLoader().load(
+    new Response(new Uint8Array(bytes)),
+    "rig.usdz",
   );
   const mesh = instance.meshes[0];
   mesh.material.setBaseColor(0, 1, 0, 1);
