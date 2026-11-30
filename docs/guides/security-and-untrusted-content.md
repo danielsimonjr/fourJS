@@ -64,11 +64,9 @@ Two details are worth knowing because they change what an attacker can do:
   `content-length`, before a single byte of body is read — an oversize download
   is refused while it is still a header. Then against what the body actually
   produced, because `content-length` is a claim by the same party that sent the
-  bytes. The loader is handed a bounded view of the response whose
-  `arrayBuffer()`, `text()`, and `json()` refuse an over-budget body rather
-  than returning it, so a decoder never sees bytes the application declined.
-  `text()` is measured in UTF-16 code units, which is never more than the UTF-8
-  byte count — conservative in the safe direction.
+  bytes. The manager counts streamed bytes before passing a chunk to a loader
+  or reporting progress. If a chunk crosses the limit, the manager cancels the
+  transfer. One-shot text transports use the UTF-8 size of their decoded text.
 - **The deadline covers decode, not just transport.** §96's phrase is
   "expensive decoders", and a decoder that never returns is exactly as fatal as
   a socket that never closes.
