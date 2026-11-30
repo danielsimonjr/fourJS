@@ -1,3 +1,4 @@
+import { findClipByName } from "./clip-tools.js";
 import { mixPropertySamples } from "./property-sample-mixer.js";
 import {
   Node,
@@ -57,6 +58,9 @@ export class AnimationActionMixer {
     readonly authority: Node | undefined = target instanceof Node
       ? target
       : undefined,
+    readonly clipsForRoot?: (
+      root: object,
+    ) => readonly AnimationClip[] | undefined,
   ) {
     this.#host = {
       now: () => this.time,
@@ -80,9 +84,22 @@ export class AnimationActionMixer {
   /** Retrieves the cached action for a clip and blend mode, creating it on first use. */
   action(
     clip: AnimationClip,
-    mode: BlendMode = "normal",
+    mode?: BlendMode,
+    root?: object,
+  ): AnimationAction<AnimationActionMixer>;
+  action(
+    clip: string,
+    mode?: BlendMode,
+    root?: object,
+  ): AnimationAction<AnimationActionMixer> | undefined;
+  action(
+    selection: AnimationClip | string,
+    mode?: BlendMode,
     root: object = this.target,
-  ): AnimationAction<AnimationActionMixer> {
+  ): AnimationAction<AnimationActionMixer> | undefined {
+    const clip = this.#resolve(selection, root);
+    if (!clip) return undefined;
+    mode ??= clip.blendMode;
     let clips = this.#cache.get(root);
     if (!clips)
       this.#cache.set(root, (clips = new Map<AnimationClip, ActionModes>()));
@@ -100,11 +117,32 @@ export class AnimationActionMixer {
   }
   /** Looks up an action without allocating or creating a binding. */
   existingAction(
-    clip: AnimationClip,
-    mode: BlendMode = "normal",
+    selection: AnimationClip | string,
+    mode?: BlendMode,
     root: object = this.target,
   ): AnimationAction<AnimationActionMixer> | undefined {
-    return this.#cache.get(root)?.get(clip)?.get(mode);
+    const clip = this.#resolve(selection, root);
+    return (
+      clip &&
+      this.#cache
+        .get(root)
+        ?.get(clip)
+        ?.get(mode ?? clip.blendMode)
+    );
+  }
+  #resolve(
+    selection: AnimationClip | string,
+    root: object,
+  ): AnimationClip | undefined {
+    if (typeof selection !== "string") return selection;
+    const names =
+      this.clipsForRoot?.(root) ?? (root as { animations?: AnimationClip[] });
+    const named = findClipByName(names, selection);
+    if (named) return named;
+    for (const clips of this.#cache.values())
+      for (const clip of clips.keys())
+        if ("uuid" in clip && clip.uuid === selection) return clip;
+    return undefined;
   }
   /** Stops and evicts all action handles for a clip. */
   uncache(clip: AnimationClip): this {
@@ -130,7 +168,7 @@ export class AnimationActionMixer {
   /** Releases a single cached clip, blend mode and root combination. */
   uncacheAction(
     clip: AnimationClip,
-    mode: BlendMode = "normal",
+    mode: BlendMode = clip.blendMode,
     root: object = this.target,
   ): this {
     const clips = this.#cache.get(root);

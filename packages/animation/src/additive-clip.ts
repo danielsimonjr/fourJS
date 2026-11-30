@@ -1,6 +1,7 @@
 import { Quaternion } from "@fourjs/math";
 import { AnimationClip } from "./clip.js";
-import type { AnimationTrackLike } from "./track.js";
+import { BezierKeyframeTrack } from "./bezier-track.js";
+import { AnimationTrack, layoutFor, type AnimationTrackLike } from "./track.js";
 
 /** Converts authored motion to deltas from a reference pose for an additive layer.
  * The reference defaults to the source at time zero. Continuous channels match
@@ -39,6 +40,44 @@ export function makeAdditiveClip(
         );
       return adapter.add(value, pose, -1, out);
     }
+    const values = track.values.map((value) =>
+      delta(value, adapter.clone(value)),
+    );
+    const keys = { path: track.path, times: track.times, adapter, values };
+    if (track instanceof AnimationTrack) {
+      const derivative = (v: unknown) =>
+        inverse ? delta(v, adapter.clone(v)) : adapter.clone(v);
+      tracks.push(
+        new AnimationTrack({
+          ...keys,
+          interpolation: track.interpolation,
+          ...(track.interpolation === "hermite"
+            ? {
+                inTangents: track.inTangents.map(derivative),
+                outTangents: track.outTangents.map(derivative),
+              }
+            : {}),
+        }),
+      );
+      continue;
+    }
+    const layout = layoutFor(adapter.kind);
+    if (track instanceof BezierKeyframeTrack && layout) {
+      const components = new Float64Array(layout.size);
+      layout.read(pose, components, 0);
+      const shift = (handles: Float64Array) =>
+        handles.map((v, i) =>
+          i % 2 ? v - components[(i >>> 1) % layout.size] : v,
+        );
+      tracks.push(
+        new BezierKeyframeTrack({
+          ...keys,
+          inHandles: shift(track.inHandles),
+          outHandles: shift(track.outHandles),
+        }),
+      );
+      continue;
+    }
     tracks.push({
       path: track.path,
       adapter,
@@ -47,13 +86,15 @@ export function makeAdditiveClip(
       startTime: track.startTime,
       endTime: track.endTime,
       keyframeCount: track.keyframeCount,
-      values: track.values.map((value) => delta(value, adapter.clone(value))),
+      values,
       sample(time, out) {
         return delta(track.sample(time, out), out);
       },
     });
   }
   return new AnimationClip({
+    blendMode: "additive",
+    userData: source.userData,
     name: source.name,
     duration: source.duration,
     events: source.events,

@@ -211,6 +211,10 @@ export function serializeAnimationClip(
     format: "fourjs-animation",
     version: 1,
     name: clip.name,
+    ...(clip.userData === undefined
+      ? {}
+      : { userData: jsonData(clip.userData) }),
+    ...(clip.blendMode === "additive" ? { blendMode: clip.blendMode } : {}),
     duration: numeric(clip.duration),
     tracks: clip.tracks.map((track) => {
       if (codecs) {
@@ -242,7 +246,15 @@ export function parseAnimationClip(
       ...(Object.hasOwn(e, "payload") ? { payload: jsonData(e.payload) } : {}),
     };
   });
+  if (
+    data.blendMode !== undefined &&
+    data.blendMode !== "normal" &&
+    data.blendMode !== "additive"
+  )
+    invalid("unsupported clip blend mode.");
   return new AnimationClip({
+    blendMode: data.blendMode,
+    userData: data.userData,
     name: text(data.name),
     duration: numeric(data.duration),
     events,

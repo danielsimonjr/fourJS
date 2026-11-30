@@ -4,12 +4,28 @@ import { AnimationTrack, type AnimationTrackOptions } from "./track.js";
 /** Finds the first authored clip with an exact name in a clip array or loaded clip collection. */
 export function findClipByName(
   source:
-    readonly AnimationClip[] | { readonly clips: readonly AnimationClip[] },
+    | readonly AnimationClip[]
+    | { readonly clips: readonly AnimationClip[] }
+    | {
+        readonly animations?: readonly AnimationClip[];
+        readonly geometry?: { readonly animations?: readonly AnimationClip[] };
+      },
   name: string,
 ): AnimationClip | undefined {
-  return ("clips" in source ? source.clips : source).find(
-    (clip) => clip.name === name,
-  );
+  if (Array.isArray(source))
+    return (source as readonly AnimationClip[]).find(
+      (clip) => clip.name === name,
+    );
+  const collection = source as {
+    clips?: readonly AnimationClip[];
+    animations?: readonly AnimationClip[];
+    geometry?: { animations?: readonly AnimationClip[] };
+  };
+  return (
+    collection.clips ??
+    collection.geometry?.animations ??
+    collection.animations
+  )?.find((clip) => clip.name === name);
 }
 
 /** Copies authored tracks and marker records independently, preserving application-owned marker payloads. */
@@ -18,6 +34,8 @@ export function cloneClip(
   name = clip.name,
 ): AnimationClip {
   return new AnimationClip({
+    blendMode: clip.blendMode,
+    userData: structuredClone(clip.userData),
     name,
     duration: clip.duration,
     tracks: clip.tracks.map((t) => {
@@ -34,6 +52,8 @@ export function cloneClip(
 /** Recalculates the clip duration from its last key or marker without resampling the tracks. */
 export function fitClipDuration(clip: AnimationClip): AnimationClip {
   return new AnimationClip({
+    blendMode: clip.blendMode,
+    userData: clip.userData,
     name: clip.name,
     tracks: clip.tracks,
     events: clip.events,
@@ -48,6 +68,8 @@ export function trimClipToDuration(
   if (!Number.isFinite(duration) || duration < 0)
     throw new RangeError("Clip duration must be finite and nonnegative.");
   return new AnimationClip({
+    blendMode: clip.blendMode,
+    userData: clip.userData,
     name: clip.name,
     duration,
     tracks: clip.tracks.map((t) => {
@@ -174,6 +196,8 @@ export function clipFromFrameRange(
     origin = Math.min(origin, times[0]);
   }
   return new AnimationClip({
+    blendMode: clip.blendMode,
+    userData: clip.userData,
     name,
     tracks: selected.map((t) => t.retime!(1, -origin)),
     events: events.map((e) => ({ ...e, time: e.time - origin })),

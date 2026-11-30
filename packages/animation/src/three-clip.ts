@@ -142,6 +142,7 @@ function parseTrack(
   data: unknown,
   fps: number,
   options: ThreeAnimationOptions,
+  alpha: number,
 ): AnimationTrackLike[] {
   const t = record(data),
     name = text(t.name),
@@ -184,7 +185,7 @@ function parseTrack(
           const base = (i * width + Math.max(c, 0)) * 2;
           result.push(
             Math.fround(numeric(raw[base]) / fps),
-            c < 0 ? 1 : numeric(raw[base + 1]),
+            c < 0 ? alpha : numeric(raw[base + 1]),
           );
         }
       return result;
@@ -249,7 +250,9 @@ function parseTrack(
     return [
       build(
         colorAdapter,
-        values((x, y, z) => [x, y, z, 1] as [number, number, number, number]),
+        values(
+          (x, y, z) => [x, y, z, alpha] as [number, number, number, number],
+        ),
         [0, 1, 2, -1],
       ),
     ];
@@ -295,14 +298,16 @@ export function parseThreeAnimationClip(
   const duration = c.duration === undefined ? -1 : numeric(c.duration);
   const clip = new AnimationClip({
     name: text(c.name),
+    blendMode: blend === 2501 ? "additive" : "normal",
     duration: duration < 0 ? undefined : duration,
-    tracks: list(c.tracks).flatMap((t) => parseTrack(t, fps, options)),
+    tracks: list(c.tracks).flatMap((t) =>
+      parseTrack(t, fps, options, blend === 2501 ? 0 : 1),
+    ),
   });
   const userData: unknown =
     c.userData === undefined ? {} : JSON.parse(text(c.userData));
   return Object.assign(clip, {
     uuid: c.uuid === undefined ? undefined : text(c.uuid),
-    blendMode: blend === 2501 ? ("additive" as const) : ("normal" as const),
     userData,
   });
 }
