@@ -137,15 +137,21 @@ export class EventEmitter<EventMap> {
     }
   }
 
-  /** Number of live registrations for `type` (diagnostics, §83). */
-  listenerCount<K extends keyof EventMap>(type: K): number {
+  /** Number of live registrations for `type`, optionally restricted to one listener identity (diagnostics, §83). */
+  listenerCount<K extends keyof EventMap>(
+    type: K,
+    listener?: EventListener<EventMap[K]>,
+  ): number {
     const records = this.#listeners.get(type);
     if (records === undefined) {
       return 0;
     }
     let count = 0;
     for (const record of records) {
-      if (!record.removed) {
+      if (
+        !record.removed &&
+        (listener === undefined || record.listener === listener)
+      ) {
         count += 1;
       }
     }
