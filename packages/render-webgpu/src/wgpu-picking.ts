@@ -1,4 +1,4 @@
-import { isViewMirrored, materialFace } from "@fourjs/render";
+import { isViewMirrored, renderItemFace } from "@fourjs/render";
 import { wgpuPrimitive } from "./wgpu-material-face.js";
 import { biasKey, biasState, polygonBias } from "./wgpu-depth-bias.js";
 import { copyCameraProjection } from "@fourjs/render";
@@ -759,9 +759,7 @@ export class WebgpuPickingService implements PickingService {
         const pipeline = skinnedCompiled.pipeline(
           geometry.topology,
           item.material,
-          geometry.topology === "triangle-list"
-            ? materialFace(item.material, item.worldMatrix, false, viewMirrored)
-            : 0,
+          renderItemFace(item, viewMirrored),
         );
         if (pipeline === null) continue;
         packedDraws.push({
@@ -836,9 +834,7 @@ export class WebgpuPickingService implements PickingService {
       const pipeline = family(
         geometry.topology,
         item.material,
-        geometry.topology === "triangle-list"
-          ? materialFace(item.material, item.worldMatrix, false, viewMirrored)
-          : 0,
+        renderItemFace(item, viewMirrored),
       );
       if (pipeline === null) continue;
       packedDraws.push({

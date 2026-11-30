@@ -1,4 +1,8 @@
-import { isViewMirrored, materialFace } from "@fourjs/render";
+import {
+  isViewMirrored,
+  renderItemFace,
+  orderedTransparentFaces,
+} from "@fourjs/render";
 import { applyGlFace } from "./gl-material-face.js";
 import { GlPolygonOffset } from "./gl-polygon-offset.js";
 import { resolveTexture } from "./resolve-texture.js";
@@ -2130,7 +2134,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     let framebufferBound = surface !== null;
 
     try {
-      const items =
+      const originalItems =
         collected ??
         (interpolation === undefined
           ? buildRenderList(root, renderList)
@@ -2141,7 +2145,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               renderList,
             ));
       capture?.prepare(
-        items,
+        originalItems,
         views,
         surfaceWidth,
         surfaceHeight,
@@ -2150,6 +2154,9 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
         (_, view, capture) => this.render(root, [view], interpolation, capture),
         this.#capabilities.maxTextureSize,
       );
+      const items = capture?.opticalPass
+        ? originalItems
+        : orderedTransparentFaces(originalItems);
       // Inside the envelope on purpose (R-4): the `finally` below unbinds it,
       // so a draw that throws mid-pass cannot leave this renderer's framebuffer
       // bound for whatever touches the context next. On the on-screen path this
@@ -2258,7 +2265,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
           framebufferBound = true;
           shadowRecord = this.#renderShadowMap(
             gl,
-            items,
+            originalItems,
             renderTargets,
             geometries,
             shadowProgram,
@@ -2486,16 +2493,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
           state.face = applyGlFace(
             gl,
             state.face,
-            item.kind === "particles" ||
-              item.kind === "sprite" ||
-              item.geometry.mode !== "triangles"
-              ? 0
-              : materialFace(
-                  item.material,
-                  item.worldMatrix,
-                  false,
-                  viewMirrored,
-                ),
+            renderItemFace(item, viewMirrored),
           );
           if (itemScissorActive) {
             gl.scissor(viewScissorX, viewScissorY, viewScissorW, viewScissorH);
@@ -4909,9 +4907,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
         state.face = applyGlFace(
           gl,
           state.face,
-          item.kind === "particles" || item.geometry.mode !== "triangles"
-            ? 0
-            : materialFace(item.material, item.worldMatrix, true),
+          renderItemFace(item, false, true),
         );
         if (isSkinnedUnlitItem(item) || isSkinnedLitItem(item)) {
           if (item.jointCount > MAX_SKINNING_JOINTS) {

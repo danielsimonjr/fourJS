@@ -1,4 +1,4 @@
-import { isViewMirrored, materialFace } from "@fourjs/render";
+import { isViewMirrored, renderItemFace } from "@fourjs/render";
 import { applyGlFace } from "./gl-material-face.js";
 import { GlPolygonOffset } from "./gl-polygon-offset.js";
 import {
@@ -1303,13 +1303,7 @@ export class WebglPickingService implements PickingService {
           wantDepthTest = maskPass ? false : material?.depthTest !== false;
           wantDepthWrite = maskPass ? false : material?.depthWrite !== false;
         }
-        face = applyGlFace(
-          gl,
-          face,
-          !isParticleItem && geometry.mode === GL.TRIANGLES
-            ? materialFace(item.material, item.worldMatrix, false, viewMirrored)
-            : 0,
-        );
+        face = applyGlFace(gl, face, renderItemFace(item, viewMirrored));
         polygonOffset.apply(
           gl,
           maskPass ? undefined : item.material?.polygonOffset,
