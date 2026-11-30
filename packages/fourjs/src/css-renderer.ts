@@ -37,6 +37,13 @@ export interface CssElement {
   setAttribute(name: string, value: string): void;
 }
 
+// Preserve the browser's HTML element type when DOM declarations are available.
+type DefaultElement = typeof globalThis extends {
+  HTMLElement: { prototype: infer E extends CssElement };
+}
+  ? E
+  : CssElement;
+
 function div(): CssElement {
   const doc = (globalThis as { document?: CssElement["ownerDocument"] })
     .document;
@@ -45,8 +52,8 @@ function div(): CssElement {
   return doc.createElement("div");
 }
 
-class CssObject extends Node {
-  constructor(readonly element: CssElement = div()) {
+class CssObject<E extends CssElement = DefaultElement> extends Node {
+  constructor(readonly element: E = div() as E) {
     super();
     element.style.position = "absolute";
     element.style.userSelect = "none";
@@ -55,7 +62,9 @@ class CssObject extends Node {
 }
 
 /** An HTML label anchored to a world-space point and sized in CSS pixels. */
-export class CSS2DObject extends CssObject {
+export class CSS2DObject<
+  E extends CssElement = DefaultElement,
+> extends CssObject<E> {
   /** Fractional anchor measured from the upper-left corner. */
   readonly center = new Vector2(0.5, 0.5);
   /** Counterclockwise rotation in radians. */
@@ -65,19 +74,19 @@ export class CSS2DObject extends CssObject {
 }
 
 /** Optional existing overlay container. */
-export interface CssRendererOptions {
+export interface CssRendererOptions<E extends CssElement = CssElement> {
   /** The renderer only removes children it mounted. */
-  element?: CssElement;
+  element?: E;
 }
 
-class CssOverlay {
-  readonly domElement: CssElement;
+class CssOverlay<E extends CssElement = DefaultElement> {
+  readonly domElement: E;
   protected width = 0;
   protected height = 0;
-  private mounted = new Set<CssObject>();
+  private mounted = new Set<CssObject<CssElement>>();
   private host?: CssElement;
   private watched = new Map<Node, () => void>();
-  constructor({ element = div() }: CssRendererOptions = {}) {
+  constructor({ element = div() as E }: CssRendererOptions<E> = {}) {
     this.domElement = element;
     element.style.overflow = "hidden";
   }
@@ -92,14 +101,14 @@ class CssOverlay {
   getSize() {
     return { width: this.width, height: this.height };
   }
-  protected visit<T extends CssObject>(
+  protected visit<T extends CssObject<CssElement>>(
     root: Node,
     host: CssElement,
     match: (n: Node) => n is T,
     draw: (obj: T, visible: boolean) => boolean,
   ) {
     this.host = host;
-    const current = new Set<CssObject>();
+    const current = new Set<CssObject<CssElement>>();
     const parents = new Set<Node>();
     const visit = (node: Node, visible: boolean): boolean => {
       visible = visible && node.visible && node.enabled;
@@ -150,7 +159,9 @@ class CssOverlay {
 }
 
 /** Projects HTML labels with a native camera while retaining their CSS pixel size. */
-export class CSS2DRenderer extends CssOverlay {
+export class CSS2DRenderer<
+  E extends CssElement = DefaultElement,
+> extends CssOverlay<E> {
   /** Order visible hierarchy members by render order, then by distance to the camera. */
   sortObjects = true;
   /** Update label positions, visibility and stacking in the overlay. */
@@ -207,15 +218,19 @@ export class CSS2DRenderer extends CssOverlay {
 }
 
 /** World-space HTML element whose orientation and size follow its scene transform. */
-export class CSS3DObject extends CssObject {
-  constructor(element?: CssElement) {
+export class CSS3DObject<
+  E extends CssElement = DefaultElement,
+> extends CssObject<E> {
+  constructor(element?: E) {
     super(element);
     this.element.style.pointerEvents = "auto";
   }
 }
 
 /** Camera-facing world-space HTML element. */
-export class CSS3DSprite extends CSS3DObject {
+export class CSS3DSprite<
+  E extends CssElement = DefaultElement,
+> extends CSS3DObject<E> {
   /** Counterclockwise roll around the camera's viewing direction, in radians. */
   rotation2D = 0;
 }
@@ -229,10 +244,12 @@ function cssMatrix(matrix: Matrix4, camera: boolean): string {
 }
 
 /** Positions DOM content using the native scene hierarchy and a CSS 3D camera. */
-export class CSS3DRenderer extends CssOverlay {
+export class CSS3DRenderer<
+  E extends CssElement = DefaultElement,
+> extends CssOverlay<E> {
   private readonly view: CssElement;
   private readonly cameraLayer: CssElement;
-  constructor(options: CssRendererOptions = {}) {
+  constructor(options: CssRendererOptions<E> = {}) {
     super(options);
     const doc = this.domElement.ownerDocument;
     this.view = doc.createElement("div");

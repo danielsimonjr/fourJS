@@ -11,6 +11,10 @@ import * as Flat from "three/addons/renderers/CSS2DRenderer.js";
 import * as Spatial from "three/addons/renderers/CSS3DRenderer.js";
 
 const delta: number[] = [];
+const defaultOverlay = new CSS2DRenderer();
+document.body.appendChild(defaultOverlay.domElement);
+defaultOverlay.dispose();
+defaultOverlay.domElement.remove();
 function box(element: HTMLElement) {
   const { x, y, width, height } = element.getBoundingClientRect();
   return [x, y, width, height];
