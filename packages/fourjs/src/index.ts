@@ -252,6 +252,10 @@ export {
   exportRenderTargetKtx2,
   exportRenderTargetExr,
 } from "./render-target-export.js";
+export {
+  renderTargetToAscii,
+  type AsciiEffectOptions,
+} from "./ascii-effect.js";
 export { SkeletonGuide } from "./skeleton-guide.js";
 export { StaticTriangleIndexHelper } from "./static-triangle-index-helper.js";
 export { LightProbeGridHelper } from "./light-probe-grid-helper.js";

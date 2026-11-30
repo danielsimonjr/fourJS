@@ -37,6 +37,55 @@ export async function loadProbe(
 
 /** Checks the actual pixels produced by each GPU backend's cube-map pass. */
 export function registerCubeBackgroundTest(): void {
+  test("shader textures select explicit and biased mip levels", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "shader-lod-page.ts", "[data-shader-lod='ready']");
+    expect(
+      await page.evaluate(
+        (gpu) => window.shaderLodProbe(gpu),
+        info.project.name === "webgpu",
+      ),
+    ).toEqual([
+      [255, 0, 0, 255],
+      [0, 255, 0, 255],
+      [0, 0, 255, 255],
+      [255, 255, 255, 255],
+      [0, 0, 0, 255],
+    ]);
+  });
+
+  test("custom blend factors and independent RGB and alpha equations match r187", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "custom-blend-page.ts",
+      "[data-custom-blend='ready']",
+    );
+    const r = await page.evaluate(
+      (gpu) => window.fourCustomBlend(gpu ? "webgpu" : "webgl"),
+      info.project.name === "webgpu",
+    );
+    expect(r.pixels).toHaveLength(37);
+    for (const [i, pixel] of r.pixels.entries())
+      for (let channel = 0; channel < 4; channel++)
+        expect(
+          Math.abs(pixel[channel] - r.oracle[i][channel]),
+          "case " +
+            i +
+            " channel " +
+            channel +
+            " got " +
+            pixel.join(",") +
+            " expected " +
+            r.oracle[i].join(","),
+        ).toBeLessThanOrEqual(2);
+    expect(r.msaa).toEqual(r.pixels.at(-1));
+    expect(r.opaque).toEqual([191, 128, 64, 128]);
+    if (r.restored) expect(r.restored).toEqual([0x8006, 0x8006, 0, 0, 0, 0]);
+  });
+
   test("multisample targets resolve four-sample triangle edges, effects and isolated mip layers", async ({
     page,
   }, info) => {

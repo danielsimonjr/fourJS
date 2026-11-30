@@ -149,6 +149,13 @@ export class ShaderFunction {
             values[node.eye],
           );
           break;
+        case "customAttribute":
+          values[index] = builder.customAttribute(
+            node.name,
+            node.type,
+            node.rate,
+          );
+          break;
         case "attribute":
           values[index] = builder.attribute(node.name);
           break;
@@ -158,6 +165,10 @@ export class ShaderFunction {
             values[node.uv],
             node.dimension,
           );
+          if (node.level !== undefined)
+            values[index] = values[index].level(values[node.level]);
+          if (node.bias !== undefined)
+            values[index] = values[index].bias(values[node.bias]);
           break;
         case "time":
           values[index] = builder.time();
