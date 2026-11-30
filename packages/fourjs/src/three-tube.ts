@@ -117,17 +117,9 @@ function curve(d: RecordData): Trajectory[] {
   }
   return sections;
 }
-/** Sweeps native transported frames around a serialized r187 3D curve. */
-export function tube(d: RecordData) {
-  const rows = segments(d, "tubularSegments", 64),
-    cols = segments(d, "radialSegments", 8),
-    radius = scalar(d, "radius", 1),
-    closed = d.closed === true;
-  reserve((rows + 1) * (cols + 1));
-  if (!d.path || typeof d.path !== "object")
-    throw new TypeError("Missing tube path.");
-  const record = d.path as RecordData,
-    divisions = segments(record, "arcLengthDivisions", 200);
+/** Resolves a serialized 3D path to a native arc-length sampler. */
+export function curvePath(record: RecordData) {
+  const divisions = segments(record, "arcLengthDivisions", 200);
   if (
     divisions > 1000000 ||
     (Array.isArray(record.points) && record.points.length > 100000)
@@ -145,7 +137,19 @@ export function tube(d: RecordData) {
     path = new ArcLengthPath(
       record.type === "LineCurve3" ? sections : [whole],
       divisions,
-    ),
+    );
+  return path;
+}
+/** Sweeps native transported frames around a serialized r187 3D curve. */
+export function tube(d: RecordData) {
+  const rows = segments(d, "tubularSegments", 64),
+    cols = segments(d, "radialSegments", 8),
+    radius = scalar(d, "radius", 1),
+    closed = d.closed === true;
+  reserve((rows + 1) * (cols + 1));
+  if (!d.path || typeof d.path !== "object")
+    throw new TypeError("Missing tube path.");
+  const path = curvePath(d.path as RecordData),
     frames = computePathFrames(path, rows, closed),
     out = new Surface();
   for (let row = 0; row <= rows; row++) {
