@@ -5419,6 +5419,7 @@ describe("LitProgram — compilation and linking (§61, §68, §89)", () => {
       "punctualColor[0]",
       "punctualDirection[0]",
       "punctualParams[0]",
+      "falloff[0]",
       // §68's hemisphere (2026-09-10). Four more locations resolved once;
       // a frame with no hemisphere issues no call for them.
       "hemisphereSky",
@@ -8659,6 +8660,7 @@ describe("StandardProgram — compilation and linking (§59, §61, §89)", () =>
       "punctualColor[0]",
       "punctualDirection[0]",
       "punctualParams[0]",
+      "falloff[0]",
       // §68's hemisphere — the same four names, in the same order, as the
       // lit pipeline's, because both resolve them through the one
       // `HemisphereLightUniforms.resolve`.
@@ -9873,7 +9875,7 @@ describe("PunctualLightUniforms — the light set (§68, R-17)", () => {
     )[0] as number[];
     expect(params).toHaveLength(MAX_LIGHT_SLOTS * 4);
     expect(params[7]).toBe(2);
-    expect(PUNCTUAL_LIGHT_GLSL).toContain("punctualParams[i].w > 1.5");
+    expect(PUNCTUAL_LIGHT_GLSL).toContain("punctualParams[i].w == 2.0");
   });
 
   it("re-uploads the arrays every frame but the count only on change", () => {
@@ -9889,6 +9891,18 @@ describe("PunctualLightUniforms — the light set (§68, R-17)", () => {
     expect(gl.countOf("uniform1i")).toBe(0);
     expect(gl.countOf("uniform3fv")).toBe(3);
     expect(gl.countOf("uniform4fv")).toBe(1);
+    lights.punctualFalloff[0] = 3;
+    program.setPunctualLights(lights);
+    program.setPunctualLights(lights);
+    lights.punctualFalloff[0] = 0;
+    program.setPunctualLights(lights);
+    const coefficients = uploadsAt(
+      gl,
+      punctualUniforms(gl, "ambientLight").get("falloff[0]"),
+    );
+    expect(coefficients.map((values) => (values as number[])[0])).toEqual([
+      3, 0,
+    ]);
   });
 
   it("puts the count back to zero when the last lamp leaves, and then goes quiet", () => {
