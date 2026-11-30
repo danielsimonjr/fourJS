@@ -1,3 +1,4 @@
+import { decodeLegacySurface } from "./legacy-texture-surface.js";
 import { readKtx2Level } from "./ktx2-level.js";
 import { DEFAULT_MAXIMUM_BYTES, type AssetLoader } from "./asset-manager.js";
 import { readBoundedBytes } from "./bounded-body.js";
@@ -24,6 +25,15 @@ export interface Ktx2ImageAsset extends Ktx2Image {
 }
 
 const formats = new Map<number, readonly [1 | 2 | 4, 1 | 2 | 4]>([
+  [131, [4, 1]],
+  [132, [4, 1]],
+  [133, [4, 1]],
+  [134, [4, 1]],
+  [135, [4, 1]],
+  [136, [4, 1]],
+  [137, [4, 1]],
+  [138, [4, 1]],
+
   [9, [1, 1]],
   [15, [1, 1]],
   [16, [2, 1]],
@@ -101,9 +111,14 @@ export function createKtx2ImageLoader(
         pixels = width * height * depth;
       const packed = info.vkFormat === 122 || info.vkFormat === 123,
         normalized = info.vkFormat === 91;
+      const bc = info.vkFormat >= 131 && info.vkFormat <= 138;
+      const blockBytes = info.vkFormat <= 134 ? 8 : 16;
       const channels = packed ? 4 : components,
         fileStride = components * bytes,
-        imageBytes = pixels * fileStride;
+        sliceBytes = bc
+          ? Math.ceil(width / 4) * Math.ceil(height / 4) * blockBytes
+          : width * height * fileStride,
+        imageBytes = depth * sliceBytes;
       const entry = entries[level],
         expected = imageBytes * layers * info.faceCount,
         compressed = info.supercompression !== "none";
@@ -118,6 +133,7 @@ export function createKtx2ImageLoader(
       if (
         encoded.byteLength +
           outputBytes +
+          (bc ? width * height * 4 : 0) +
           (compressed ? expected + entry.byteLength : 0) >
         maximumWorkingBytes
       )
@@ -139,15 +155,41 @@ export function createKtx2ImageLoader(
         expected,
         options.decompressZstd,
       );
-      const base = (layer * info.faceCount + face) * imageBytes,
-        view = new DataView(raw.buffer, raw.byteOffset + base, imageBytes);
+      const base =
+        raw.byteOffset + (layer * info.faceCount + face) * imageBytes;
       const data =
         bytes === 1
           ? new Uint8Array(pixels * channels)
           : bytes === 2 && !normalized
             ? new Uint16Array(pixels * channels)
             : new Float32Array(pixels * channels);
-      for (let z = 0; z < depth; z++)
+      for (let z = 0; z < depth; z++) {
+        const offset = base + z * sliceBytes;
+        const expanded = bc
+          ? decodeLegacySurface(raw.buffer, {
+              width,
+              height,
+              offset,
+              stride: Math.ceil(width / 4) * blockBytes,
+              format:
+                info.vkFormat <= 134
+                  ? "DXT1"
+                  : info.vkFormat <= 136
+                    ? "DXT3"
+                    : "DXT5",
+              blockBytes,
+              pixelBytes: 0,
+              redFirst: true,
+              alpha: info.vkFormat >= 133,
+            }).data
+          : undefined;
+        const view = expanded
+          ? new DataView(
+              expanded.buffer,
+              expanded.byteOffset,
+              expanded.byteLength,
+            )
+          : new DataView(raw.buffer, offset, sliceBytes);
         for (let y = 0; y < height; y++)
           for (let x = 0; x < width; x++) {
             const dst =
@@ -156,7 +198,7 @@ export function createKtx2ImageLoader(
                 width +
                 (orient[0] === "l" ? width - 1 - x : x)) *
               channels;
-            const at = ((z * height + y) * width + x) * fileStride;
+            const at = (y * width + x) * fileStride;
             if (packed) {
               const v = view.getUint32(at, true);
               if (info.vkFormat === 123) {
@@ -181,8 +223,12 @@ export function createKtx2ImageLoader(
                       : view.getUint16(src, true) / (normalized ? 65535 : 1);
               }
           }
+      }
       const srgb =
-        info.vkFormat === 15 || info.vkFormat === 22 || info.vkFormat === 43;
+        (bc && info.vkFormat % 2 === 0) ||
+        info.vkFormat === 15 ||
+        info.vkFormat === 22 ||
+        info.vkFormat === 43;
       return {
         info,
         width,
