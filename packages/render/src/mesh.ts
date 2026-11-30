@@ -225,21 +225,24 @@ export class Mesh<M extends Material = SurfaceMaterial> extends Renderable<M> {
   ): BufferGeometry {
     const source = super.geometry;
     const skeleton = this.skeleton;
-    if (
-      !skeleton &&
-      (includeGpuPose || material.kind === "standard") &&
-      (source.positions1 ||
-        source.normals1 ||
-        source.tangents1 ||
-        source.extraMorphTargets?.length)
-    ) {
-      const weights = this.morphTargetWeights;
-      if (weights)
-        return (this.#cpuMorphing ??= new CpuMorphing(source)).update(weights);
+    if (!skeleton) {
+      if (
+        (includeGpuPose || material.kind === "standard") &&
+        (source.positions1 ||
+          source.normals1 ||
+          source.tangents1 ||
+          source.extraMorphTargets?.length)
+      ) {
+        const weights = this.morphTargetWeights;
+        if (weights)
+          return (this.#cpuMorphing ??= new CpuMorphing(source)).update(
+            weights,
+          );
+      }
+      return source;
     }
     if (
       (!includeGpuPose && this.skinningModeForMaterial(material) !== "cpu") ||
-      skeleton === null ||
       !source.joints ||
       !source.weights
     ) {
