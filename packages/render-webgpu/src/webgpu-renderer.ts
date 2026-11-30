@@ -1879,6 +1879,7 @@ export class WebgpuRenderer implements Renderer {
       this.#frustum.setFromViewProjection(this.#viewProjection, range);
       const viewItems = buildViewRenderList(items, view, this.#viewList, {
         frustum: this.#frustum,
+        pixels: rect,
       });
 
       for (let index = 0; index < viewItems.length; index += 1) {

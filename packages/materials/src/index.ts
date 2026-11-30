@@ -102,3 +102,4 @@ export {
   createMatcapMaterial,
   type MatcapMaterialOptions,
 } from "./matcap-material.js";
+export { PointMaterial, type PointMaterialOptions } from "./point-material.js";

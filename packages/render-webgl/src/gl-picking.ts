@@ -821,6 +821,7 @@ export class WebglPickingService implements PickingService {
     );
     const viewItems = buildViewRenderList(items, view, passViewItems, {
       frustum: passFrustum,
+      pixels: rect,
     });
 
     this.#updateCount += 1;

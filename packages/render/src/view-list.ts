@@ -96,6 +96,8 @@ export interface ViewRenderListOptions {
    * clip-space convention.
    */
   frustum?: Frustum | null;
+  /** Physical viewport dimensions used to expand pixel-sized geometry. */
+  pixels?: { width: number; height: number };
 }
 
 /**
@@ -203,10 +205,11 @@ export function buildViewRenderList(
         item.geometry as BufferGeometry & {
           itemForView?(
             item: RenderItem,
-            camera: Viewport["camera"],
+            view: Viewport,
+            pixels?: ViewRenderListOptions["pixels"],
           ): RenderItem;
         }
-      ).itemForView?.(item, view.camera) ?? item;
+      ).itemForView?.(item, view, options.pixels) ?? item;
     count += 1;
   }
   out.length = count;

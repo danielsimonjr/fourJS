@@ -6,7 +6,7 @@ import {
 } from "@fourjs/geometry";
 import type { Material } from "@fourjs/materials";
 import { Matrix4 } from "@fourjs/math";
-import type { Camera } from "@fourjs/scene";
+import type { Camera, Viewport } from "@fourjs/scene";
 import type { RenderItem } from "./render-list.js";
 import { Renderable, type RenderableOptions } from "./renderable.js";
 
@@ -268,8 +268,8 @@ export class BatchedMesh<M extends Material> extends Renderable<M> {
       }
       packed.indices = this.#indices(entries, packed.vertexCount);
       Object.assign(packed, {
-        itemForView: (item: RenderItem, camera: Camera) => {
-          const geometry = this.#forView(camera, item.worldMatrix);
+        itemForView: (item: RenderItem, view: Viewport) => {
+          const geometry = this.#forView(view.camera, item.worldMatrix);
           return geometry === item.geometry ? item : { ...item, geometry };
         },
       });
