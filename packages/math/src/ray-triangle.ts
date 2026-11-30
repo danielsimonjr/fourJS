@@ -43,7 +43,10 @@ export function rayTriangleParameter(
     return -1;
   const det = u + v + w;
   if (det === 0 || (side === "back" && det > 0)) return -1;
-  const t = (u * az + v * bz + w * cz) / along / det;
+  const t =
+    az === bz && bz === cz
+      ? az / along
+      : (u * az + v * bz + w * cz) / along / det;
   if (!(t >= 0)) return -1;
   barycentric?.set(u / det, v / det, w / det);
   return t;
