@@ -1,3 +1,4 @@
+import { writeUsdRig, usdSkinBindings } from "./usdz-skeleton.js";
 import {
   geometryPrimitiveRange,
   type BufferGeometry,
@@ -82,6 +83,23 @@ export function exportMeshSceneUsdz(
   const animated =
     options.animation &&
     usdAnimation(root, options.animation, options.animationSampleRate);
+  const rigs = new Map<
+    NonNullable<Mesh["skeleton"]>,
+    ReturnType<typeof writeUsdRig>
+  >();
+  root.traverse((node) => {
+    if (node instanceof Mesh && node.skeleton && !rigs.has(node.skeleton))
+      rigs.set(
+        node.skeleton,
+        writeUsdRig(
+          root,
+          node.skeleton,
+          "Rig" + rigs.size,
+          animated?.channels,
+          options.animationSampleRate ?? 60,
+        ),
+      );
+  });
   const lines = [
     "#usda 1.0",
     "(",
@@ -96,7 +114,7 @@ export function exportMeshSceneUsdz(
       : []),
     '    upAxis = "Y"',
     ")",
-    'def Xform "Scene"',
+    rigs.size ? 'def SkelRoot "Scene"' : 'def Xform "Scene"',
     "{",
   ];
   if (options.anchoring) {
@@ -130,7 +148,7 @@ export function exportMeshSceneUsdz(
         name +
         '"',
       "{",
-      ...(animated?.(node) ?? [
+      ...(animated?.operations(node) ?? [
         "matrix4d xformOp:transform = (" +
           tuples(node.transform.localMatrix.elements, 4) +
           ")",
@@ -184,15 +202,22 @@ export function exportMeshSceneUsdz(
         const { order, faces } = drawStreams(g, range);
         const suffix = index ? String(index) : "";
         const schema = triangles ? "Mesh" : curves ? "BasisCurves" : "Points";
+        const rig =
+          node instanceof Mesh && node.skeleton
+            ? rigs.get(node.skeleton)
+            : undefined;
         lines.push(
           "def " +
             schema +
             ' "Geometry' +
             suffix +
-            '" (prepend apiSchemas = ["MaterialBindingAPI"])',
+            (rig
+              ? '" (prepend apiSchemas = ["MaterialBindingAPI","SkelBindingAPI"])'
+              : '" (prepend apiSchemas = ["MaterialBindingAPI"])'),
           "{",
           "point3f[] points = [" + tuples(g.positions, 3, order) + "]",
         );
+        if (rig) lines.push(...usdSkinBindings(g, order, rig));
         if (triangles)
           lines.push(
             'uniform token subdivisionScheme = "none"',
@@ -298,6 +323,7 @@ export function exportMeshSceneUsdz(
     for (const child of node.children) visit(child, path);
     lines.push("}");
   }
+  for (const rig of rigs.values()) lines.push(...rig.lines);
   visit(root, "/Scene");
   lines.push("}", "");
   return packageUsdz([
