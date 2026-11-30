@@ -1,6 +1,6 @@
 # four
 
-`instantiateCollada(asset, textures)` builds native mesh nodes in metres with Y up. Geometry and material instances share resources. Supply image textures by authored URI and call `syncTransforms()` after sampling a COLLADA node animation. Dispose the instance when unloading the model.
+`instantiateCollada(asset, textures)` builds native mesh nodes in metres with Y up. Geometry and material instances share resources. Supply image textures by authored URI and call `syncTransforms()` after sampling a COLLADA node animation. Each entry in `instance.morphs` accepts per-instance weights through `setWeights(weights)`. Dispose the instance when unloading the model.
 
 Umbrella package and application composition root. Part of [fourJS](../../README.md).
 

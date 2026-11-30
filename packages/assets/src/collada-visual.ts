@@ -27,6 +27,7 @@ import { multiplyModelMatrices } from "./model-matrix.js";
 
 /** Material symbols bind independently for every geometry instance. */
 export interface ColladaGeometryInstance {
+  morph?: ColladaMorph;
   geometry: string;
   materials: ReadonlyMap<string, string>;
   /** Texture-coordinate semantic to UV set for each bound material symbol. */
@@ -201,12 +202,6 @@ export function buildVisualScene(
         const target = definitions.get(local(part.attrs.url));
         if (!target) reject("Unknown COLLADA instance node.");
         node.children.push(instantiate(target));
-      } else if (part.name === "instance_controller") {
-        const m = morphs.get(local(part.attrs.url));
-        if (m) {
-          budget.take(8);
-          node.morphs.push(m);
-        }
       } else if (part.name === "instance_light") {
         const light = optics.lights.get(local(part.attrs.url));
         if (!light) reject("Unknown COLLADA light.");
@@ -217,7 +212,15 @@ export function buildVisualScene(
         if (!camera) reject("Unknown COLLADA camera.");
         budget.take(8);
         node.cameras.push(camera);
-      } else if (part.name === "instance_geometry") {
+      } else if (
+        part.name === "instance_geometry" ||
+        part.name === "instance_controller"
+      ) {
+        const id = local(part.attrs.url);
+        const morph =
+          part.name === "instance_controller" ? morphs.get(id) : undefined;
+        if (part.name === "instance_controller" && !morph) continue;
+        if (morph) node.morphs.push(morph);
         const materials = new Map<string, string>();
         const textureCoordinates = new Map<string, Map<string, number>>();
         for (const binding of children(part, "bind_material")
@@ -239,7 +242,8 @@ export function buildVisualScene(
         }
         budget.take(64);
         node.geometries.push({
-          geometry: local(part.attrs.url),
+          geometry: morph?.geometry ?? id,
+          morph,
           materials,
           textureCoordinates,
         });
