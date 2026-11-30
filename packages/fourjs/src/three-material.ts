@@ -2,6 +2,8 @@ import { jsonLoader, type AssetLoader } from "@fourjs/assets";
 import { Matrix3 } from "@fourjs/math";
 import { readThreeColor as color } from "./three-color.js";
 import {
+  createClassicLightingMaterial,
+  type NodeMaterial,
   PointMaterial,
   StandardMaterial,
   UnlitMaterial,
@@ -34,7 +36,8 @@ export interface ThreeMaterialAsset {
   userData: Document;
   /** Authored lineDistance pattern (dash, gap, scale) for a dashed line draw. */
   lineDash?: readonly [number, number, number];
-  material: StandardMaterial | UnlitMaterial | ThreeSpriteMaterial;
+  material:
+    StandardMaterial | UnlitMaterial | ThreeSpriteMaterial | NodeMaterial;
 }
 function record(value: unknown, field: string): Document {
   if (typeof value !== "object" || value === null || Array.isArray(value))
@@ -150,8 +153,9 @@ export function parseThreeMaterial(
     point = type === "PointsMaterial",
     line = type === "LineBasicMaterial" || type === "LineDashedMaterial",
     basic = type === "MeshBasicMaterial" || point || line || sprite,
+    classic = type === "MeshLambertMaterial" || type === "MeshPhongMaterial",
     physical = type === "MeshPhysicalMaterial";
-  if (!basic && !physical && type !== "MeshStandardMaterial")
+  if (!basic && !classic && !physical && type !== "MeshStandardMaterial")
     fail("type " + String(type));
   const id = get("uuid"),
     name = get("name", ""),
@@ -257,6 +261,39 @@ export function parseThreeMaterial(
     }
   }
   bind("map", get("map"));
+  if (classic) {
+    if (num("reflectivity", 1) !== 1) fail("reflectivity");
+    if (alpha || alphaHash) fail("alphaTest/alphaHash");
+    if (state.side !== "front") fail("non-front classic material side");
+    const emissive = color(
+      get("emissive", 0),
+      "emissive",
+      num("emissiveIntensity", 1),
+    );
+    bind("emissiveMap", get("emissiveMap"));
+    const phong = type === "MeshPhongMaterial";
+    const specular = phong
+      ? color(get("specular", 0x111111), "specular")
+      : undefined;
+    const shininess = phong ? num("shininess", 30) : undefined;
+    if (phong) bind("specularIntensityMap", get("specularMap"));
+    if (Object.keys(transforms).length)
+      fail("classic texture UV transform/channel");
+    if (fields.size) fail([...fields].join(", "));
+    const material = createClassicLightingMaterial({
+      ...state,
+      model: phong ? "phong" : "lambert",
+      color: [baseColor[0], baseColor[1], baseColor[2]],
+      specular,
+      shininess,
+      emissive,
+      vertexColors,
+      map: config.map ?? undefined,
+      specularMap: config.specularIntensityMap ?? undefined,
+      emissiveMap: config.emissiveMap ?? undefined,
+    });
+    return { uuid: id, name, userData, material };
+  }
   if (basic) {
     if (num("reflectivity", 1) !== 1) fail("reflectivity");
   } else {

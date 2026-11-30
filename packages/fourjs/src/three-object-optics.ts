@@ -172,6 +172,22 @@ function shadow(
     light.shadow.extent = Math.max(...light.bounds.map(Math.abs));
   }
 }
+// Keep AmbientLight distinct from directional SH probes: surface shader graphs
+// and lit materials both consume the scene ambient sum.
+class AmbientProbe extends LightProbe {
+  override addDiffuseCoefficients(
+    coefficients: Float32Array,
+    out?: number[],
+  ): void {
+    if (!out) return super.addDiffuseCoefficients(coefficients);
+    const c = this.sh.coefficients[0];
+    const scale = this.intensity / Math.sqrt(4 * Math.PI);
+    out[0] += c.x * scale;
+    out[1] += c.y * scale;
+    out[2] += c.z * scale;
+  }
+}
+
 /** Builds cameras and emitters using Three's serialized optics and live UUID target references. */
 export function threeObjectOptics(
   data: RecordData,
@@ -184,7 +200,7 @@ export function threeObjectOptics(
     // Native punctual and ambient terms carry Lambert’s 1/π in the light packet.
     intensity = sourceIntensity / Math.PI;
   if (data.type === "AmbientLight") {
-    const probe = new LightProbe(undefined, intensity);
+    const probe = new AmbientProbe(undefined, intensity);
     probe.sh.coefficients[0]
       .set(...color)
       .multiplyScalar(Math.sqrt(4 * Math.PI));

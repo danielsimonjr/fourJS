@@ -458,6 +458,13 @@ export function parseThreeObject(
                   if ("baseColor" in m) {
                     const [r, g, b, a] = m.baseColor;
                     m.setBaseColor(r * tint[0], g * tint[1], b * tint[2], a);
+                  } else if (m.kind === "node") {
+                    const rgb = m.getUniform("color");
+                    m.setUniform("color", [
+                      rgb[0] * tint[0],
+                      rgb[1] * tint[1],
+                      rgb[2] * tint[2],
+                    ]);
                   } else {
                     const [r, g, b, a] = m.color;
                     m.setColor(r * tint[0], g * tint[1], b * tint[2], a);

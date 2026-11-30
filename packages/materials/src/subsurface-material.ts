@@ -24,9 +24,38 @@ export interface SubsurfaceMaterialOptions extends MaterialOptions {
   thicknessScale?: number;
 }
 
+/** Lambert or normalized Blinn–Phong lighting with linear-light colors and UV0 maps. */
+export interface ClassicLightingOptions extends MaterialOptions {
+  model: "lambert" | "phong";
+  color?: RGB;
+  map?: MaterialTexture;
+  specular?: RGB;
+  shininess?: number;
+  specularMap?: MaterialTexture;
+  emissive?: RGB;
+  emissiveMap?: MaterialTexture;
+  vertexColors?: boolean;
+}
+
+/** Builds a Lambert or Blinn–Phong graph for ambient, directional, point and spot lights. */
+export function createClassicLightingMaterial(
+  options: ClassicLightingOptions,
+): NodeMaterial {
+  if (options.model === "lambert" && options.specularMap)
+    throw new RangeError("A specular map requires Phong lighting.");
+  return buildLighting(options, options);
+}
+
 /** Creates a surface material for directional, point and spot illumination. */
 export function createSubsurfaceMaterial(
   options: SubsurfaceMaterialOptions = {},
+): NodeMaterial {
+  return buildLighting(options);
+}
+
+function buildLighting(
+  options: SubsurfaceMaterialOptions,
+  classic?: ClassicLightingOptions,
 ): NodeMaterial {
   const {
     color = [1, 1, 1],
@@ -86,9 +115,11 @@ export function createSubsurfaceMaterial(
   );
   const albedo = g.uniform("color", "vec3");
   const texel = map ? g.sampler("map") : undefined;
-  const diffuse = (
-    texel ? albedo.multiply(texel.swizzle("xyz")) : albedo
-  ).multiply(1 / Math.PI);
+  const vertex = classic?.vertexColors ? g.attribute("color") : undefined;
+  const base = vertex ? albedo.multiply(vertex.swizzle("xyz")) : albedo;
+  const diffuse = (texel ? base.multiply(texel.swizzle("xyz")) : base).multiply(
+    1 / Math.PI,
+  );
   const tint = g.uniform("thicknessColor", "vec3");
   const thickness = (
     thicknessMap ? tint.multiply(g.sampler("thicknessMap").swizzle("x")) : tint
@@ -104,7 +135,13 @@ export function createSubsurfaceMaterial(
     .multiply(0.5)
     .add(one)
     .multiply(0.25 / Math.PI);
+  const specularStrength = classic?.specularMap
+    ? g.sampler("specularMap").swizzle("x")
+    : undefined;
   function direct(l: ShaderExpression, radiance: ShaderExpression) {
+    const irradiance = normal.dot(l).saturate();
+    if (classic?.model === "lambert")
+      return diffuse.multiply(irradiance).multiply(radiance);
     const half = unit(l.add(view)),
       vh = view.dot(half).saturate();
     const fresnel = f0.add(
@@ -112,13 +149,12 @@ export function createSubsurfaceMaterial(
         two.pow(vh.multiply(schlickA).subtract(schlickB).multiply(vh)),
       ),
     );
-    const surface = diffuse
-      .add(
-        fresnel
-          .multiply(normalization)
-          .multiply(normal.dot(half).saturate().pow(gloss)),
-      )
-      .multiply(normal.dot(l).saturate());
+    let highlight = fresnel
+      .multiply(normalization)
+      .multiply(normal.dot(half).saturate().pow(gloss));
+    if (specularStrength) highlight = highlight.multiply(specularStrength);
+    const surface = diffuse.add(highlight).multiply(irradiance);
+    if (classic) return surface.multiply(radiance);
     const backlight = view
       .dot(unit(l.add(distorted)).negate())
       .saturate()
@@ -171,20 +207,43 @@ export function createSubsurfaceMaterial(
       .multiply(falloff.multiply(zero.step(kind)));
     result = result.add(direct(l, radiance));
   }
-  g.output.color = g.vec4(result, texel?.swizzle("w") ?? one);
+  if (classic) {
+    // Scene lights are packed in native diffuse units (Three intensity / π).
+    result = result.multiply(Math.PI);
+    const emission = g.uniform("emissive", "vec3");
+    result = result.add(
+      classic.emissiveMap
+        ? emission.multiply(g.sampler("emissiveMap").swizzle("xyz"))
+        : emission,
+    );
+  }
+  let alpha = texel?.swizzle("w") ?? one;
+  if (vertex) alpha = alpha.multiply(vertex.swizzle("w"));
+  g.output.color = g.vec4(result, alpha);
   return g.build({
     ...state,
-    uniforms: {
-      color,
-      specular,
-      shininess,
-      thicknessColor,
-      thicknessDistortion,
-      thicknessAmbient,
-      thicknessAttenuation,
-      thicknessPower,
-      thicknessScale,
+    uniforms: classic
+      ? {
+          color,
+          emissive: classic.emissive ?? [0, 0, 0],
+          ...(classic.model === "phong" && { specular, shininess }),
+        }
+      : {
+          color,
+          specular,
+          shininess,
+          thicknessColor,
+          thicknessDistortion,
+          thicknessAmbient,
+          thicknessAttenuation,
+          thicknessPower,
+          thicknessScale,
+        },
+    textures: {
+      ...(map && { map }),
+      ...(thicknessMap && { thicknessMap }),
+      ...(classic?.specularMap && { specularMap: classic.specularMap }),
+      ...(classic?.emissiveMap && { emissiveMap: classic.emissiveMap }),
     },
-    textures: { ...(map && { map }), ...(thicknessMap && { thicknessMap }) },
   });
 }

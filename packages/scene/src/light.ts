@@ -910,8 +910,9 @@ export class LightProbe extends Node {
   }
   /** Accumulates cosine-convolved RGB polynomial terms into 27 packed components.
    * The factors include the Lambertian 1/π in the renderer's light convention.
+   * Ambient-only sources may contribute to the optional separate ambient sum.
    */
-  addDiffuseCoefficients(out: Float32Array): void {
+  addDiffuseCoefficients(out: Float32Array, _ambient?: number[]): void {
     for (let i = 0; i < 9; i++) {
       const { x, y, z } = this.sh.coefficients[i];
       const w = DIFFUSE_PROBE_WEIGHTS[i] * this.intensity;

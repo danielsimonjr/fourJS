@@ -21,46 +21,20 @@ on:
   workflow_dispatch:
 
 jobs:
-  candidate:
-    name: Check release candidate
-    runs-on: ubuntu-slim
-    timeout-minutes: 5
-    permissions:
-      contents: read
-    outputs:
-      superseded: ${{ steps.tip.outputs.superseded }}
-    steps:
-      - name: Check whether this push still needs release verification
-        id: tip
-        if: github.event_name == 'push'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          if tip=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha') && [[ $tip =~ ^[0-9a-f]{40}$ ]]; then
-            if [[ "$tip" != "$GITHUB_SHA" ]]; then
-              echo "Skipping superseded release candidate $GITHUB_SHA (main is $tip)"
-              echo "superseded=true" >> "$GITHUB_OUTPUT"
-            fi
-          else
-            echo "::warning::Could not determine the main tip; running full release verification."
-          fi
-
-  # The full CI job set, reused rather than restated. A copy of ci.yml's steps
-  # here would start drifting the first time a step is added to one and not the
-  # other, and the drift would be silent until a release shipped something CI
-  # would have caught.
   ci:
-    needs: candidate
-    if: needs.candidate.outputs.superseded != 'true'
-    uses: ./.github/workflows/ci.yml
-    with:
-      release_verification: true
+    uses: ./.github/workflows/verify-release.yml
+    # Admit one push at a time, before allocating any runners or checking the tip.
+    # A manual verification uses its own group and can proceed independently.
+    concurrency:
+      group: release-verify-${{ github.event_name == 'push' && github.ref || github.run_id }}
+      cancel-in-progress: false
+      queue: max
 
   release:
     name: Version and publish
     needs: ci
     if: github.ref == 'refs/heads/main' && needs.ci.outputs.verified == 'true' && needs.ci.outputs.superseded != 'true'
-    # Serialize writes, never verification. CI runs can finish out of push order.
+    # Manual and push verification can finish out of order. Serialize all writes.
     concurrency:
       group: release
       cancel-in-progress: false

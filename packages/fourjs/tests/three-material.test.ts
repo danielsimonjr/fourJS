@@ -274,3 +274,60 @@ it("resolves external Object JSON textures with channel selection and valid sing
   storage.dispose();
   expect(() => parse([])).toThrow(/texture/);
 });
+
+it("imports r187 Phong colors, shininess and borrowed diffuse, emission and specular maps", () => {
+  const texture = new THREE.DataTexture(new Uint8Array(4), 1, 1);
+  const source = new THREE.MeshPhongMaterial({
+    color: 0x2685ad,
+    emissive: 0x381832,
+    emissiveIntensity: 2,
+    specular: 0xa91a33,
+    shininess: 64,
+    map: texture,
+    emissiveMap: texture,
+    specularMap: texture,
+    vertexColors: true,
+  });
+  const native = new Texture({ width: 1, height: 1 }),
+    resolveTexture = vi.fn(() => native);
+  const { material } = parseThreeMaterial(source.toJSON(), { resolveTexture });
+  if (material.kind !== "node") throw new Error("Expected a shader graph");
+  for (const [key, value] of [
+    ["color", source.color],
+    ["emissive", source.emissive.clone().multiplyScalar(2)],
+    ["specular", source.specular],
+  ] as const) {
+    value
+      .toArray()
+      .forEach((v, i) => expect(material.getUniform(key)[i]).toBeCloseTo(v, 6));
+  }
+  expect(material.getUniform("shininess")[0]).toBe(64);
+  expect(resolveTexture).toHaveBeenCalledTimes(1);
+  for (const name of ["map", "emissiveMap", "specularMap"])
+    expect(material.getTexture(name)).toBe(native);
+  material.dispose();
+  expect(native.disposed).toBe(false);
+});
+it("imports diffuse-only Lambert and rejects unsupported authored shading fields", () => {
+  const source = new THREE.MeshLambertMaterial().toJSON();
+  const m = parseThreeMaterial(source).material;
+  if (m.kind !== "node") throw new Error("Expected a shader graph");
+  expect(m.reflection.uniforms.map((u) => u.name).sort()).toEqual([
+    "color",
+    "emissive",
+  ]);
+  for (const edit of [
+    { alphaTest: 0.2 },
+    { alphaHash: true },
+    { reflectivity: 0.5 },
+    { side: 2 },
+    { bumpMap: "height" },
+  ])
+    expect(() => parseThreeMaterial({ ...source, ...edit })).toThrow();
+  expect(() =>
+    parseThreeMaterial(
+      { ...source, map: "m", textures: [{ uuid: "m", channel: 1 }] },
+      { resolveTexture: () => new Texture({ width: 1, height: 1 }) },
+    ),
+  ).toThrow(/UV/);
+});

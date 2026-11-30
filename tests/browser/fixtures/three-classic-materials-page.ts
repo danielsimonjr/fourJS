@@ -1,0 +1,118 @@
+import * as THREE from "three";
+import { parseThreeObject } from "fourJS";
+import { RenderTarget } from "@fourjs/render";
+import {
+  WebglRenderer,
+  registerNodeMaterialPipeline,
+} from "@fourjs/render-webgl";
+import {
+  WebgpuRenderer,
+  registerWebgpuNodeMaterialPipeline,
+} from "@fourjs/render-webgpu";
+import {
+  OrthographicCamera,
+  createFullscreenViewport,
+  resolveWorldTransforms,
+} from "@fourjs/scene";
+
+async function sample(gpu: boolean) {
+  registerNodeMaterialPipeline();
+  registerWebgpuNodeMaterialPipeline();
+  const native = gpu ? new WebgpuRenderer() : new WebglRenderer();
+  await native.initialize({ canvas: document.createElement("canvas") });
+  const oracle = new THREE.WebGLRenderer({ antialias: false });
+  const size = 9,
+    target = new RenderTarget({ width: size, height: size }),
+    refTarget = new THREE.WebGLRenderTarget(size, size);
+  const scene = new THREE.Scene(),
+    eye = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 20);
+  eye.position.z = 3;
+  const shape = new THREE.PlaneGeometry(2.5, 2.5);
+  const common = {
+    color: 0x976a4b,
+    emissive: 0x192612,
+    emissiveIntensity: 0.8,
+  };
+  const diffuse = new THREE.MeshLambertMaterial(common);
+  const glossy = new THREE.MeshPhongMaterial({
+    ...common,
+    specular: 0xdb9463,
+    shininess: 9,
+  });
+  const mesh = new THREE.Mesh<THREE.PlaneGeometry, THREE.Material>(
+    shape,
+    diffuse,
+  );
+  const ambient = new THREE.AmbientLight(0xcde4ff, 0.48);
+  const sun = new THREE.DirectionalLight(0xffe2cf, 1.7);
+  sun.position.set(1.3, 0.2, 2.4);
+  const bulb = new THREE.PointLight(0xe2ebff, 4, 8, 2);
+  bulb.position.set(-0.6, 0, 1.6);
+  const spot = new THREE.SpotLight(0xffdaad, 5, 7, 0.6, 0.25, 2);
+  spot.position.set(0.7, 0.1, 2);
+  scene.add(eye, mesh, ambient);
+  const samples: { name: string; native: number[]; reference: number[] }[] = [];
+  function sourcePixels(data: Uint8Array) {
+    return [2, 4, 6].flatMap((x) =>
+      Array.from(data.slice((4 * size + x) * 4, (4 * size + x) * 4 + 4)),
+    );
+  }
+  try {
+    for (const [materialName, material] of [
+      ["lambert", diffuse],
+      ["phong", glossy],
+    ] as const) {
+      mesh.material = material;
+      for (const [lightName, light] of [
+        ["ambient", null],
+        ["sun", sun],
+        ["point", bulb],
+        ["spot", spot],
+      ] as const) {
+        if (light) scene.add(light);
+        scene.updateMatrixWorld(true);
+        oracle.setRenderTarget(refTarget);
+        oracle.render(scene, eye);
+        const expected = new Uint8Array(size * size * 4);
+        oracle.readRenderTargetPixels(refTarget, 0, 0, size, size, expected);
+        const imported = parseThreeObject(scene.toJSON());
+        try {
+          const camera = imported.nodes.get(eye.uuid) as OrthographicCamera;
+          resolveWorldTransforms(imported.root);
+          native.render(
+            imported.root,
+            [createFullscreenViewport(camera)],
+            undefined,
+            target,
+          );
+          samples.push({
+            name: materialName + " " + lightName,
+            reference: sourcePixels(expected),
+            native: sourcePixels(
+              new Uint8Array(await native.readPixels(target)),
+            ),
+          });
+        } finally {
+          imported.dispose();
+          if (light) scene.remove(light);
+        }
+      }
+    }
+    return samples;
+  } finally {
+    shape.dispose();
+    diffuse.dispose();
+    glossy.dispose();
+    target.dispose();
+    refTarget.dispose();
+    oracle.dispose();
+    native.dispose();
+  }
+}
+declare global {
+  interface Window {
+    classicMaterialSamples: typeof sample;
+  }
+}
+window.classicMaterialSamples = sample;
+document.body.dataset.classicMaterials = "ready";

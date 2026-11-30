@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import {
   createSubsurfaceMaterial,
+  createClassicLightingMaterial,
   ShaderFunction,
   ShaderGraphBuilder,
   type MaterialTexture,
@@ -56,4 +57,26 @@ it("preserves per-draw transforms when a graph function is composed", () => {
     screen.output.color = screen[op]().multiply(screen.constant([0, 0, 0, 1]));
     expect(() => screen.graph()).toThrow(/surface graph/);
   }
+});
+
+it("builds classic lighting graphs with independent emissive and specular uniforms", () => {
+  const lambert = createClassicLightingMaterial({ model: "lambert" });
+  expect(lambert.getUniform("emissive")).toEqual(new Float32Array(3));
+  expect(lambert.reflection.uniforms.map((v) => v.name)).not.toContain(
+    "specular",
+  );
+  const map = {} as MaterialTexture;
+  expect(() =>
+    createClassicLightingMaterial({ model: "lambert", specularMap: map }),
+  ).toThrow(/Phong/);
+  const phong = createClassicLightingMaterial({
+    model: "phong",
+    specularMap: map,
+    emissiveMap: map,
+    vertexColors: true,
+  });
+  expect(phong.getTexture("specularMap")).toBe(map);
+  expect(phong.getTexture("emissiveMap")).toBe(map);
+  expect(phong.getUniform("shininess")[0]).toBe(30);
+  expect(phong.reflection.attributes).toContain("color");
 });
