@@ -1656,7 +1656,6 @@ export class AssetManager<TSignal = never> implements Disposable {
     });
     entry.pending = pending;
     this.#pending.add(pending);
-    let finish: ((failed?: boolean) => void) | undefined;
     const work = this.#withDeadline(
       pending.wait(
         this.#run(
@@ -1724,7 +1723,7 @@ export class AssetManager<TSignal = never> implements Disposable {
       ? this.#verified(guarded, entry, url, loader, expectedHash)
       : guarded;
     const result = this.#withProgress(verified, entry, options?.onProgress);
-    finish = this.#lifecycle?.start(url);
+    const finish = this.#lifecycle?.start(url);
     return result;
   }
 
@@ -2081,7 +2080,6 @@ export class AssetManager<TSignal = never> implements Disposable {
     const timer = this.#timer;
     const handle = this.#abortController?.();
     let aborted = false;
-    let finish: ((failed?: boolean) => void) | undefined;
     let body: AsyncGenerator<Uint8Array> | undefined;
     const pending = new PendingAsset(url, "stream", () => {
       aborted = true;
@@ -2089,14 +2087,14 @@ export class AssetManager<TSignal = never> implements Disposable {
       // A consumer may be paused at a yielded chunk and never ask for the next one.
       void body?.return(undefined).catch(() => undefined);
       this.#pending.delete(pending);
-      finish?.(true);
+      if (body) finish?.(true);
     });
     this.#pending.add(pending);
     const onAbort = () => pending.abort();
     if (signal !== undefined) {
       signal.addEventListener("abort", onAbort);
     }
-    finish = this.#lifecycle?.start(url);
+    const finish = this.#lifecycle?.start(url);
     const refuse = (observed: number): FourError =>
       new FourError(
         "ASSET_LOAD_FAILED",
@@ -2112,7 +2110,7 @@ export class AssetManager<TSignal = never> implements Disposable {
         },
       );
     try {
-      if (pending.failure) throw pending.failure;
+      pending.throwIfAborted();
       const response = await this.#withDeadline(
         pending.wait(
           (async (): Promise<FetchResponse> => {
