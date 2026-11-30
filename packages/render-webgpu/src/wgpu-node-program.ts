@@ -421,6 +421,13 @@ function builtinCall(
   return `${op}(${left}, ${right})`;
 }
 
+/** Uploaded float data and the immutable source identity used to retire it. */
+interface NamedStreamRecord {
+  source: NonNullable<ReturnType<NodeRenderItem["geometry"]["getAttribute"]>>;
+  gpu: GpuBuffer;
+  version: number;
+}
+
 /** Prefix user names to keep WGSL identifiers valid and cache identity rate-specific. */
 function customInputName(input: ShaderCustomAttribute): string {
   return `attr_${input.rate}_${input.name}`;
@@ -1046,20 +1053,12 @@ export class WgpuNodePipelineStore
   /** Storage-group layouts by buffer count (§82). */
   readonly #storageLayouts = new Map<number, GpuBindGroupLayout>();
 
-  /** GPU copies of storage buffers, keyed by the application's buffer. */
+  /** Named streams are scoped to geometry ownership and released on replacement. */
   readonly #customBuffers = new Map<
     NodeRenderItem["geometry"],
-    Map<
-      string,
-      {
-        source: NonNullable<
-          ReturnType<NodeRenderItem["geometry"]["getAttribute"]>
-        >;
-        gpu: GpuBuffer;
-        version: number;
-      }
-    >
+    Map<string, NamedStreamRecord>
   >();
+  /** GPU copies of storage buffers, keyed by the application's buffer. */
   readonly #storageBuffers = new Map<ShaderStorageBuffer, StorageRecord>();
 
   /** Cached storage bind groups per material. */
@@ -1243,7 +1242,10 @@ export class WgpuNodePipelineStore
       if (source.rate === "instance")
         instances = Math.min(instances ?? source.count, source.count);
       let inputs = this.#customBuffers.get(item.geometry);
-      if (!inputs) this.#customBuffers.set(item.geometry, (inputs = new Map()));
+      if (!inputs) {
+        inputs = new Map<string, NamedStreamRecord>();
+        this.#customBuffers.set(item.geometry, inputs);
+      }
       let entry = inputs.get(input.name);
       if (!entry || entry.source !== source) {
         entry?.gpu.destroy();
@@ -1252,7 +1254,8 @@ export class WgpuNodePipelineStore
           size: source.array.length * 4,
           usage: GPU_BUFFER_USAGE.VERTEX | GPU_BUFFER_USAGE.COPY_DST,
         });
-        inputs.set(input.name, (entry = { source, gpu, version: -1 }));
+        entry = { source, gpu, version: -1 };
+        inputs.set(input.name, entry);
       }
       if (entry.version !== source.version) {
         this.#host.device.queue.writeBuffer(entry.gpu, 0, source.toFloat32());
