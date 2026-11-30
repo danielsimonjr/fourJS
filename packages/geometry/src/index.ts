@@ -220,4 +220,5 @@ export {
   type VertexField,
   type VertexStream,
 } from "./interleave-attributes.js";
+export { withMikkTangents, type MikkTSpaceGenerator } from "./mikk-tangents.js";
 export { expandDrawIndices, type ConnectedTopology } from "@fourjs/core";
