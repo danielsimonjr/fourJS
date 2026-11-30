@@ -96,13 +96,22 @@ it("uses physical pavement maps with metre-scaled UVs and releases them with the
 });
 
 it("shares role-specific physical maps and preserves the intensities of the two lit street fixtures", () => {
-  const city = createCity({
-    seed: 15,
-    lotsX: 2,
-    lotsZ: 1,
-    blocksX: 1,
-    blocksZ: 1,
-  });
+  const other = new UnlitMaterial();
+  const city = createCity(
+    {
+      seed: 15,
+      lotsX: 2,
+      lotsZ: 1,
+      blocksX: 1,
+      blocksZ: 1,
+    },
+    (role) =>
+      ["lights", "signals", "hydrants", "benches", "cans", "trees"].includes(
+        role,
+      )
+        ? undefined
+        : other,
+  );
   const props = city.root.children.at(-1)!.children as Mesh<StandardMaterial>[];
   try {
     for (const key of [
@@ -126,17 +135,22 @@ it("shares role-specific physical maps and preserves the intensities of the two 
     }
   } finally {
     city.dispose();
+    other.dispose();
   }
 });
 
 it("shares the posed pedestrian mesh while keeping distinct seeded clothing and face resources", () => {
-  const city = createCity({
-    seed: 15,
-    lotsX: 2,
-    lotsZ: 1,
-    blocksX: 1,
-    blocksZ: 1,
-  });
+  const other = new UnlitMaterial();
+  const city = createCity(
+    {
+      seed: 15,
+      lotsX: 2,
+      lotsZ: 1,
+      blocksX: 1,
+      blocksZ: 1,
+    },
+    (role) => (role === "walk" || role === "stand" ? undefined : other),
+  );
   const walkers = city.root.children
     .at(-1)!
     .children.filter((n) => n.name === "walk") as Mesh<StandardMaterial>[];
@@ -156,5 +170,6 @@ it("shares the posed pedestrian mesh while keeping distinct seeded clothing and 
     expect(tb.disposed).toBe(true);
   } finally {
     city.dispose();
+    other.dispose();
   }
 });
