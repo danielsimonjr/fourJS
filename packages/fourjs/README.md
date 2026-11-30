@@ -536,4 +536,6 @@ The importer decodes sRGB hex colors into linear RGB, applies emission and sheen
 
 Use `asset.animationTarget(node)` to play a clip from `asset.nodeAnimations.get(node)` relative to that subtree. It also resolves named morph targets. Set `transformAuthority = "animation"` on nodes whose transforms are animated. `asset.dispose()` detaches the imported root and releases owned GPU-facing resources.
 
-This interchange path accepts the geometry, material and clip types documented by their respective readers. It supports explicit BufferGeometry mesh data. Parameter-only geometries, instanced or skinned meshes, scene backgrounds, lighting and camera nodes are outside this initial hierarchy reader.
+This interchange path accepts the geometry, material and clip types documented by their respective readers. It supports explicit BufferGeometry mesh data. Parameter-only geometries, instanced or skinned meshes and scene backgrounds are outside this hierarchy reader.
+
+Perspective and orthographic cameras preserve zoom, film shift, clipping distances and view tiles. Ambient, hemisphere, spherical harmonic, rectangular, point, directional and spot lights map to native emitters. Directional and spot lights track target nodes as they move and use the world origin for absent targets. Native shadow maps are square, so rectangular shadow requests use the larger dimension. Spot projector maps and non-inverse-square punctual falloff are unsupported.
