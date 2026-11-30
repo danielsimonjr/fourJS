@@ -366,7 +366,7 @@ export const STANDARD_MORPH_WEIGHTS_OFFSET = 240;
 const ENVIRONMENT_WGSL = `
 @group(1) @binding(3) var environmentMap : texture_cube<f32>;
 @group(1) @binding(4) var environmentSampler : sampler;
-fn environmentLobe(n: vec3<f32>, v: vec3<f32>, diffuse: vec3<f32>, f0: vec3<f32>, f90: f32, alpha2: f32, reflectionNormal:vec3<f32>) -> vec3<f32> {
+fn environmentLobe(n: vec3<f32>, v: vec3<f32>, diffuse: vec3<f32>, backColor:vec3<f32>, f0: vec3<f32>, f90: f32, alpha2: f32, reflectionNormal:vec3<f32>) -> vec3<f32> {
   let r = reflect(-v,reflectionNormal);
   let upN = select(vec3<f32>(1,0,0), vec3<f32>(0,0,1), abs(n.z)<0.99);
   let upR = select(vec3<f32>(1,0,0), vec3<f32>(0,0,1), abs(r.z)<0.99);
@@ -375,15 +375,17 @@ fn environmentLobe(n: vec3<f32>, v: vec3<f32>, diffuse: vec3<f32>, f0: vec3<f32>
   let bN = cross(n,tN);
   let bR = cross(r,tR);
   var irradiance = vec3<f32>(0);
+  var backIrradiance = vec3<f32>(0);
   var radiance = vec3<f32>(0);
   var weight = 0.0;
-  let sampleDirections = lights.counts.w == 0.0 || any(diffuse != vec3<f32>(0));
+  let sampleDirections = lights.counts.w == 0.0 || any(diffuse+backColor != vec3<f32>(0));
   for (var i = 0; i < 32 && sampleDirections; i++) {
     let u = (f32(i)+0.5)/32.0;
     let phi = f32(i)*2.39996323;
     let az = vec2<f32>(cos(phi),sin(phi));
     let d = sqrt(u)*(tN*az.x + bN*az.y) + n*sqrt(1.0-u);
     irradiance += textureSampleLevel(environmentMap,environmentSampler,d,0).rgb;
+    if(any(backColor!=vec3<f32>(0.0))){backIrradiance+=textureSampleLevel(environmentMap,environmentSampler,-d,0).rgb;}
     if (lights.counts.w > 0.0) { continue; }
     let hz = sqrt((1.0-u)/(1.0+(alpha2-1.0)*u));
     let h = sqrt(max(0.0,1.0-hz*hz))*(tR*az.x+bR*az.y) + r*hz;
@@ -398,7 +400,7 @@ fn environmentLobe(n: vec3<f32>, v: vec3<f32>, diffuse: vec3<f32>, f0: vec3<f32>
   }
   let nv = clamp(dot(n,v),0.0,1.0);
   let fresnel = f0 + (max(vec3<f32>(f90*(1.0-sqrt(sqrt(alpha2)))),f0)-f0)*pow(1.0-nv,5.0);
-  return lights.counts.y*(irradiance*diffuse*(1.0-fresnel)/32.0 + radiance*fresnel/max(weight,1e-5));
+  return lights.counts.y*((irradiance*diffuse+backIrradiance*backColor)*(1.0-fresnel)/32.0 + radiance*fresnel/max(weight,1e-5));
 }`;
 
 /**
@@ -450,7 +452,7 @@ export function standardShaderSource(
   if (surface.uvTransform) {
     drawBlock = drawBlock.replace(
       "\n};",
-      "\n  @align(256) uvRows : array<vec4<f32>, 34>,\n  specularFactors : vec4<f32>,\n  transmissionParams:vec4<f32>,\n  sheenFactors:vec4<f32>,\n  volumeAttenuation:vec4<f32>,\n  filmFactors:vec4<f32>,\n  anisotropyFactors:vec4<f32>,\n  dispersion:f32,\n};",
+      "\n  @align(256) uvRows : array<vec4<f32>, 38>,\n  specularFactors : vec4<f32>,\n  transmissionParams:vec4<f32>,\n  sheenFactors:vec4<f32>,\n  volumeAttenuation:vec4<f32>,\n  filmFactors:vec4<f32>,\n  anisotropyFactors:vec4<f32>,\n  dispersion:f32,\n diffuseFlags:f32,\n diffuseTransmissionFactors:vec4<f32>,\n};",
     );
     drawBlock += `
 fn materialUv(${surface.secondaryUv ? "primary: vec2<f32>, secondary: vec2<f32>" : "uv: vec2<f32>"}, row: u32) -> vec2<f32> {
@@ -637,7 +639,9 @@ ${
   let mode = draw.normalColumn2.w;
   if (mode>=5.0) {
     let coverage=draw.baseColor.a${vertexColors ? " * input.color.a" : ""}${surface.specularMaps ? ` * textureSample(specularIntensityTexture,specularIntensitySampler,${uv(0)}).a` : ""};
-    if((mode==6.0 || mode==8.0) && coverage<draw.normalColumn1.w){discard;}
+    if((u32(mode)%2u)==0u && coverage<draw.normalColumn1.w){discard;}
+    if(mode>=11.0){return ${surface.sheenMaps ? `vec4<f32>(textureSample(sheenColorTexture,sheenColorSampler,${uv(4)}).r,textureSample(sheenRoughnessTexture,sheenRoughnessSampler,${uv(13)}).g,1.0,1.0)` : "vec4<f32>(1.0)"};}
+    if(mode>=9.0){return ${surface.sheenMaps ? `vec4<f32>(textureSample(sheenColorTexture,sheenColorSampler,${uv(18)}).rgb,textureSample(sheenRoughnessTexture,sheenRoughnessSampler,${uv(17)}).a)` : "vec4<f32>(1.0)"};}
     if(mode>=7.0){ return ${surface.sheenMaps ? `vec4<f32>(textureSample(sheenColorTexture,sheenColorSampler,${uv(16)}).rgb,textureSample(sheenRoughnessTexture,sheenRoughnessSampler,${uv(12)}).a)` : "vec4<f32>(1.0)"}; }
     return vec4<f32>(${surface.transmissionMap ? `textureSample(transmissionTexture,transmissionSampler,${uv(10)}).r` : "1.0"}, ${map ? `textureSample(mapTexture,mapSampler,${uv(13)}).g` : "1.0"},${surface.sheenMaps ? `textureSample(sheenColorTexture,sheenColorSampler,${uv(14)}).r,textureSample(sheenRoughnessTexture,sheenRoughnessSampler,${uv(15)}).g` : "1.0,1.0"});
   }
@@ -666,7 +670,27 @@ ${
     ${surface.transmission ? "transmitted*=field.r; thickness*=select(1.0,field.g,isField);" : ""}`
       : ""
   }
-  let diffuseColor = albedo * (1.0 - metalness)${surface.transmission ? " * (1.0-transmitted)" : ""};
+  var scatter=${surface.uvTransform ? "draw.diffuseTransmissionFactors" : "vec4<f32>(0.0)"};
+  var auxiliary=vec2<f32>(1.0);
+  ${
+    surface.occlusion
+      ? surface.uvTransform
+        ? `
+  if(draw.diffuseFlags>0.0) {
+    let entry=draw.viewProjection*vec4<f32>(input.worldPosition,1.0);
+    var projected=vec2<f32>(0.5)+vec2<f32>(0.5,-0.5)*entry.xy/entry.w;
+    if(draw.diffuseFlags>1.0) {
+      projected.x*=0.5;
+      auxiliary=textureSampleLevel(occlusionTexture,surfaceSampler,projected+vec2<f32>(0.5,0.0),0.0).rg;
+    }
+    scatter*=textureSampleLevel(occlusionTexture,surfaceSampler,projected,0.0);
+  } else { auxiliary.r=textureSample(occlusionTexture,surfaceSampler,${uv(4)}).r; }`
+        : `auxiliary.r=textureSample(occlusionTexture,surfaceSampler,${uv(4)}).r;`
+      : ""
+  }
+  let diffuseWeight=(1.0-metalness)${surface.transmission ? "*(1.0-transmitted)" : ""};
+  let diffuseColor=albedo*diffuseWeight*(1.0-scatter.a);
+  var backColor=scatter.rgb*diffuseWeight*scatter.a;
   var directionSample=vec3<f32>(1.0,0.5,1.0);
   var sheen = ${surface.uvTransform ? "draw.sheenFactors" : "vec4<f32>(0.0)"};
   ${
@@ -716,13 +740,24 @@ ${
   }${
     surface.occlusion
       ? `
-  let occlusion = mix(1.0, textureSample(occlusionTexture, surfaceSampler, ${uv(4)}).r, 1.0 + draw.surface.w);`
+  let occlusion = mix(1.0, auxiliary.r, 1.0 + draw.surface.w);`
+      : ""
+  }
+  if(scatter.a>0.0 && dot(nHemi,lights.cameraPosition.xyz-input.worldPosition)<0.0){nHemi=-nHemi;}
+  ${
+    surface.uvTransform
+      ? `if(scatter.a>0.0 && draw.transmissionParams.y>0.0 && draw.volumeAttenuation.w>0.0){
+    let localProjection=vec3<f32>(dot(draw.model[0].xyz,nHemi),dot(draw.model[1].xyz,nHemi),dot(draw.model[2].xyz,nHemi));
+    let distance=length(localProjection)*draw.transmissionParams.y*auxiliary.g;
+    if(distance>0.0) {backColor*=pow(draw.volumeAttenuation.rgb,vec3<f32>(distance*draw.volumeAttenuation.w));}
+  }`
       : ""
   }
   var coatTransmission = 1.0;
   var shaded = (lights.ambientColor.xyz + hemisphereAmbient(normalLength, nHemi)) * diffuseColor${surface.occlusion ? " * occlusion" : ""};
+  if(scatter.a>0.0){shaded += (lights.ambientColor.xyz + hemisphereAmbient(normalLength,-nHemi))*backColor${surface.occlusion ? " * occlusion" : ""};}
   if (normalLength > 0.0) {
-    let n = ${surface.normal ? "nHemi" : "input.normal / normalLength"};
+    let n = nHemi;
     let v = normalize(lights.cameraPosition.xyz - input.worldPosition);
     var aniso=vec4<f32>(0.0);
     ${surface.uvTransform ? `aniso=anisotropyFrame(n,${surface.anisotropyFrame === "tangent" ? "input.tangent" : "vec4<f32>(0.0)"},anisoDx,anisoDy,anisoU,anisoV,directionSample,draw.anisotropyFactors);` : ""}
@@ -780,9 +815,9 @@ ${
       let bend=1.0-aniso.w*(1.0-${metalRoughness ? "roughness" : "draw.surface.y"});
       if(dot(projected,projected)>1e-10){reflectionNormal=normalize(mix(normalize(projected),n,bend*bend*bend*bend));}
     }
-var indirect = environmentLobe(n, v, diffuseColor*(1.0-0.157*max(max(sheen.r,sheen.g),sheen.b))+sheen.rgb*sheenEnergy, indirectF0, f90, pow(${metalRoughness ? "roughness" : "draw.surface.y"},4.0),reflectionNormal) * coatTransmission;
+var indirect = environmentLobe(n, v, diffuseColor*(1.0-0.157*max(max(sheen.r,sheen.g),sheen.b))+sheen.rgb*sheenEnergy, backColor, indirectF0, f90, pow(${metalRoughness ? "roughness" : "draw.surface.y"},4.0),reflectionNormal) * coatTransmission;
     if (coat.x > 0.0) {
-      indirect += coat.x * environmentLobe(coatNormal,v,vec3<f32>(0),vec3<f32>(0.04),1.0,pow(coat.y,4.0),coatNormal);
+      indirect += coat.x * environmentLobe(coatNormal,v,vec3<f32>(0),vec3<f32>(0),vec3<f32>(0.04),1.0,pow(coat.y,4.0),coatNormal);
     }
     shaded += indirect${surface.occlusion ? " * occlusion" : ""};`
         : ""
@@ -791,6 +826,9 @@ var indirect = environmentLobe(n, v, diffuseColor*(1.0-0.157*max(max(sheen.r,she
 
     let l = -lights.lightDirection.xyz;
     let nDotL = dot(n, l);
+    if(nDotL<0.0 && scatter.a>0.0){
+      shaded+=backColor*(-nDotL)*lights.lightColor.xyz*coatTransmission${shadow ? "*shadowFactor(input.worldPosition,-n)" : ""};
+    }
     if (nDotL > 0.0 || (coat.x>0.0 && dot(coatNormal,l)>0.0)) {
       ${
         shadow
@@ -807,6 +845,9 @@ var indirect = environmentLobe(n, v, diffuseColor*(1.0-0.157*max(max(sheen.r,she
     for (var index = 0; index < punctualCount; index = index + 1) {
       let punctual = punctualLight(index, input.worldPosition);
       let pnDotL = dot(n, punctual.direction);
+      if(pnDotL<0.0 && scatter.a>0.0){
+        shaded+=backColor*(-pnDotL)*punctual.irradiance*coatTransmission${shadow ? "*punctualShadowFactor(index,input.worldPosition,-n)" : ""};
+      }
       if (pnDotL > 0.0 || (coat.x>0.0 && dot(coatNormal,punctual.direction)>0.0)) {
         shaded = shaded
           + layeredLobe(n, v, punctual.direction, pnDotL, diffuseColor, f0, f90, alpha2,coat,coatNormal,sheen,film,aniso)

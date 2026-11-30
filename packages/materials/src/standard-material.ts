@@ -253,6 +253,13 @@ export interface StandardMaterialOptions extends MaterialOptions {
   sheenRoughnessMap?: MaterialTexture | null;
   /** Fraction of dielectric light transmitted through the surface. */
   transmission?: number;
+  /** Fraction of the nonmetallic diffuse lobe that scatters light through the surface. */
+  diffuseTransmission?: number;
+  /** Linear color of diffuse transmission, independent of reflected albedo. */
+  diffuseTransmissionColor?: readonly [number, number, number];
+  /** Linear alpha-channel strength and sRGB-authored transmission color. */
+  diffuseTransmissionMap?: MaterialTexture | null;
+  diffuseTransmissionColorMap?: MaterialTexture | null;
   /** Optical path length through the surface in local scene units. */
   thickness?: number;
   /** Nonnegative chromatic dispersion of transmitted light. Defaults to zero. */
@@ -507,6 +514,10 @@ export class StandardMaterial extends Material {
   #sheenColorMap: MaterialTexture | null;
   #sheenRoughnessMap: MaterialTexture | null;
   #transmission: number;
+  #diffuseTransmission: number;
+  readonly diffuseTransmissionColor: ColorRGB;
+  #diffuseTransmissionMap: MaterialTexture | null;
+  #diffuseTransmissionColorMap: MaterialTexture | null;
   #thickness: number;
   #dispersion: number;
   #thicknessMap: MaterialTexture | null;
@@ -591,6 +602,18 @@ export class StandardMaterial extends Material {
     this.#sheenColorMap = options.sheenColorMap ?? null;
     this.#sheenRoughnessMap = options.sheenRoughnessMap ?? null;
     this.#transmission = physicalFactor(options.transmission ?? 0);
+    this.#diffuseTransmission = physicalFactor(
+      options.diffuseTransmission ?? 0,
+    );
+    const diffuseTint = options.diffuseTransmissionColor ?? [1, 1, 1];
+    this.diffuseTransmissionColor = [
+      physicalFactor(diffuseTint[0]),
+      physicalFactor(diffuseTint[1]),
+      physicalFactor(diffuseTint[2]),
+    ];
+    this.#diffuseTransmissionMap = options.diffuseTransmissionMap ?? null;
+    this.#diffuseTransmissionColorMap =
+      options.diffuseTransmissionColorMap ?? null;
     this.#thickness = nonnegative(options.thickness ?? 0, "Thickness");
     this.#dispersion = nonnegative(options.dispersion ?? 0, "Dispersion");
     this.#thicknessMap = options.thicknessMap ?? null;
@@ -860,6 +883,40 @@ export class StandardMaterial extends Material {
   }
   set transmission(value: number) {
     this.#transmission = physicalFactor(value);
+    this.markDirty();
+  }
+  /** Back-facing fraction of diffuse light, from zero to one. */
+  get diffuseTransmission(): number {
+    return this.#diffuseTransmission;
+  }
+  set diffuseTransmission(value: number) {
+    this.#diffuseTransmission = physicalFactor(value);
+    this.markDirty();
+  }
+  /** Sets the transmitted diffuse color independently from the reflected base color. */
+  setDiffuseTransmissionColor(r: number, g: number, b: number): this {
+    this.diffuseTransmissionColor.splice(
+      0,
+      3,
+      physicalFactor(r),
+      physicalFactor(g),
+      physicalFactor(b),
+    );
+    this.markDirty();
+    return this;
+  }
+  get diffuseTransmissionMap(): MaterialTexture | null {
+    return this.#diffuseTransmissionMap;
+  }
+  set diffuseTransmissionMap(value: MaterialTexture | null) {
+    this.#diffuseTransmissionMap = value;
+    this.markDirty();
+  }
+  get diffuseTransmissionColorMap(): MaterialTexture | null {
+    return this.#diffuseTransmissionColorMap;
+  }
+  set diffuseTransmissionColorMap(value: MaterialTexture | null) {
+    this.#diffuseTransmissionColorMap = value;
     this.markDirty();
   }
   /** Optical path length in local units, with zero for thin sheets. */

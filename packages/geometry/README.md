@@ -136,3 +136,5 @@ Use `buildMeshlets(geometry)` to group nearby triangles into independently culla
 Use `boxLineGeometry({ width: 6, widthSegments: 3 })` to draw a box with rectangular grids on its faces. Each grid line spans a face, and shared box edges are drawn once.
 
 `raycastGaussianSplats(cloud, localRay)` picks the nearest Gaussian ellipsoid and returns its source index and ray parameter. The default surface lies two standard deviations from the center, with a 20% opacity threshold. Pass a ray transformed into cloud coordinates and retain its direction magnitude to preserve the original distance parameter.
+
+`exportDraco(geometry, encoderModule)` compresses a triangle mesh or point cloud to standalone DRC bytes. Pass an initialized Google Draco encoder. Normals, UVs and colors are included when present. RGB vertex colors are encoded as sRGB and alpha stays linear.

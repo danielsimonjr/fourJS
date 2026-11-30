@@ -39,6 +39,8 @@ const slots = [
   ["iridescenceMap", "iridescenceTexture"],
   ["iridescenceThicknessMap", "iridescenceThicknessTexture"],
   ["anisotropyMap", "anisotropyTexture"],
+  ["diffuseTransmissionMap", "diffuseTransmissionTexture"],
+  ["diffuseTransmissionColorMap", "diffuseTransmissionColorTexture"],
 ] as const;
 
 /** Converts F(T(F(uv))) into glTF offset, scale and rotation, where F flips V. */
@@ -93,6 +95,7 @@ export function materialTextureWriter() {
         native === "map" ||
         native === "emissiveMap" ||
         native === "sheenColorMap" ||
+        native === "diffuseTransmissionColorMap" ||
         native === "specularColorMap";
       const flipDirection =
         (native === "anisotropyMap" && !standard?.anisotropyMapFlipY) ||
