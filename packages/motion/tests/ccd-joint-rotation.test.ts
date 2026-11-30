@@ -51,7 +51,11 @@ it("matches r187 local quaternion stops, including the rotation seam", () => {
 
 it("updates and blends a constrained two-link hierarchy like r187", () => {
   for (const blend of [0, 0.35, 1]) {
-    for (const parentAngle of [0, 0.6]) {
+    for (const [parentAngle, scaleX] of [
+      [0, 1.5],
+      [0.6, 1.5],
+      [0.6, -1.5],
+    ]) {
       const mesh = new SkinnedMesh(),
         bones = [new Bone(), new Bone(), new Bone(), new Bone()];
       mesh.add(bones[0], bones[3]);
@@ -62,7 +66,7 @@ it("updates and blends a constrained two-link hierarchy like r187", () => {
       bones[3].position.set(target.x, target.y, target.z);
       mesh.rotation.y = parentAngle;
       mesh.position.set(1, -2, 3);
-      mesh.scale.setScalar(1.5);
+      mesh.scale.set(scaleX, 1.5, 1.5);
       mesh.bind(new Skeleton(bones));
       mesh.updateMatrixWorld(true);
       const targetWorld = bones[3].getWorldPosition(new ThreeVector3());
@@ -88,7 +92,7 @@ it("updates and blends a constrained two-link hierarchy like r187", () => {
         new Vector3(0, 1, 0),
         parentAngle,
       );
-      parent.transform.scale.set(1.5, 1.5, 1.5);
+      parent.transform.scale.set(scaleX, 1.5, 1.5);
       parent.add(root);
       root.add(middle);
       middle.add(tip);

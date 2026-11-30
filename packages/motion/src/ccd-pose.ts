@@ -1,5 +1,10 @@
 import { Matrix4, Quaternion, Vector3 } from "@fourjs/math";
-import { resolveWorldTransform, type Node } from "@fourjs/scene";
+import {
+  beginOwnedTransformWrite,
+  endOwnedTransformWrite,
+  resolveWorldTransform,
+  type Node,
+} from "@fourjs/scene";
 import {
   constrainCCDRotation,
   type CCDRotationBounds,
@@ -68,6 +73,7 @@ export function solveCCDPose(
     scale = new Vector3();
   const inverse = new Quaternion(),
     delta = new Quaternion();
+  beginOwnedTransformWrite();
   try {
     for (let i = 0; i < iterations; i++) {
       let moved = false;
@@ -76,6 +82,7 @@ export function solveCCDPose(
           position,
           inverse,
           scale,
+          true,
         );
         inverse.invert();
         direction
@@ -122,5 +129,7 @@ export function solveCCDPose(
       joint.transform.rotation.copy(original[i]),
     );
     throw error;
+  } finally {
+    endOwnedTransformWrite();
   }
 }
