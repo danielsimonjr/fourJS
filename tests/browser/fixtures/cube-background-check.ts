@@ -463,7 +463,7 @@ export function registerCubeBackgroundTest(): void {
       expect(frame.levels).toBe(3);
     }
   });
-  test("dot screen, film, glitch and image edge filters match r187 on native targets", async ({
+  test("dot screen, film, glitch, edge, vignette and symmetry filters match r187 on native targets", async ({
     page,
   }, info) => {
     await loadProbe(page, "dot-film-page.ts", "[data-dot-film='ready']");
@@ -474,7 +474,7 @@ export function registerCubeBackgroundTest(): void {
     for (const frame of frames) {
       expect(frame.max, JSON.stringify(frames)).toBeLessThanOrEqual(2);
       expect(frame.alpha).toBeLessThanOrEqual(
-        frame.name === "glitch snow" ? 2 : 0,
+        frame.name === "glitch snow" ? 2 : frame.name === "kaleido" ? 1 : 0,
       );
       expect(frame.range).toBeGreaterThan(10);
     }
