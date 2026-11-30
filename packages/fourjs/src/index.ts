@@ -271,4 +271,8 @@ export type {
   WebXRShape,
 } from "./webxr-composition.js";
 export { reduceSceneVertices } from "./reduce-scene-vertices.js";
-export { instantiateCollada, type ColladaInstance } from "./collada.js";
+export {
+  instantiateCollada,
+  type ColladaInstance,
+  type ColladaMorphInstance,
+} from "./collada.js";

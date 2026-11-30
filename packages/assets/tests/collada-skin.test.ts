@@ -1,5 +1,9 @@
 import { expect, it } from "vitest";
-import { createColladaSceneLoader, sampleColladaSkin } from "../src/index.js";
+import {
+  createColladaSceneLoader,
+  sampleColladaSkin,
+  sampleColladaSkinGeometry,
+} from "../src/index.js";
 const mat = (x: number, y: number) => `1 0 0 ${x} 0 1 0 ${y} 0 0 1 0 0 0 0 1`;
 function source(
   id: string,
@@ -104,4 +108,25 @@ it("evaluates morph targets before applying the pose and accepts animated weight
   expect([...sampleColladaSkin(scene, instance, draw, [1])]).toEqual([
     2, 0, 6, 8, 4, 0, 2, 4, 0,
   ]);
+});
+
+it("transforms authored normals using the weighted linear map and normalizes bind fallbacks", async () => {
+  const scene = await load(xml),
+    inst = scene.nodes[2].skins[0],
+    draw = scene.draws[0];
+  expect(sampleColladaSkinGeometry(scene, inst, draw).normals).toBeUndefined();
+  draw.attributes.set("NORMAL", {
+    width: 3,
+    array: Float32Array.of(1, 1, 0, 1, 1, 0, 1, 1, 0),
+  });
+  scene.nodes[0].matrix[0] = -2;
+  const { normals, positions } = sampleColladaSkinGeometry(scene, inst, draw);
+  expect(positions).toEqual(sampleColladaSkin(scene, inst, draw));
+  expect(normals![0]).toBeCloseTo(Math.SQRT1_2);
+  expect(normals![3]).toBeCloseTo(-1 / Math.sqrt(5));
+  expect(normals![4]).toBeCloseTo(2 / Math.sqrt(5));
+  scene.nodes[0].matrix[0] = 0;
+  expect(
+    sampleColladaSkinGeometry(scene, inst, draw).normals!.slice(3, 6),
+  ).toEqual(new Float32Array(3));
 });
