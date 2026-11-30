@@ -95,16 +95,18 @@ async function probe(gpu: boolean) {
         if (a && b) {
           covered++;
           shades.add(expected[i]);
-          const e = Math.abs(actual[i] - expected[i]);
-          error += e;
-          maxError = Math.max(maxError, e);
+          for (let channel = 0; channel < 3; channel++) {
+            const e = Math.abs(actual[i + channel] - expected[i + channel]);
+            error += e;
+            maxError = Math.max(maxError, e);
+          }
         }
       }
       result.push({
         close,
         covered,
         mismatch,
-        mean: error / covered,
+        mean: error / (3 * covered),
         maxError,
         shades: shades.size,
       });
