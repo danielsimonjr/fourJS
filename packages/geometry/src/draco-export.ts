@@ -1,5 +1,6 @@
 import { linearToSrgb } from "@fourjs/math";
-import type { BufferGeometry } from "./buffer-geometry.js";
+import { meshExportRanges } from "./mesh-export-ranges.js";
+import type { BufferGeometry, GeometryGroup } from "./buffer-geometry.js";
 
 interface Builder {
   AddFloatAttribute(
@@ -52,6 +53,8 @@ export function exportDraco(
     quantization?: Partial<
       Record<"POSITION" | "NORMAL" | "TEX_COORD" | "COLOR", number>
     >;
+    /** Draw these material groups in submission order, intersected with the geometry draw range. */
+    groups?: readonly GeometryGroup[];
     normals?: boolean;
     uvs?: boolean;
     colors?: boolean;
@@ -59,12 +62,8 @@ export function exportDraco(
 ): Uint8Array {
   const mesh = g.mode === "triangles",
     { encodeSpeed = 5, decodeSpeed = 5 } = options;
-  if (
-    g.disposed ||
-    g.drawCount === 0 ||
-    (!mesh && g.mode !== "points") ||
-    (mesh && g.drawCount % 3 !== 0)
-  )
+  const ranges = meshExportRanges(g, options.groups);
+  if (g.disposed || ranges.length === 0 || (!mesh && g.mode !== "points"))
     throw new RangeError(
       "Draco requires a nonempty triangle mesh or point cloud.",
     );
@@ -98,7 +97,43 @@ export function exportDraco(
         encoder.SetAttributeQuantization(module[key], bits);
       }
     }
-    const selected = !mesh ? g.indices : undefined;
+    const full =
+      ranges.length === 1 &&
+      ranges[0].start === 0 &&
+      ranges[0].count === g.drawCount;
+    let selected: ArrayLike<number> | undefined;
+    let faces: Uint32Array | undefined;
+    if (full) {
+      if (mesh) {
+        faces =
+          g.indices instanceof Uint32Array
+            ? g.indices
+            : g.indices
+              ? Uint32Array.from(g.indices)
+              : Uint32Array.from({ length: g.vertexCount }, (_, i) => i);
+      } else selected = g.indices;
+    } else {
+      const vertices: number[] = [];
+      const remap = new Map<number, number>();
+      if (mesh)
+        faces = new Uint32Array(ranges.reduce((n, r) => n + r.count, 0));
+      let cursor = 0;
+      for (const { start, count } of ranges) {
+        for (let i = start; i < start + count; i++) {
+          const vertex = g.indices?.[i] ?? i;
+          if (faces) {
+            let index = remap.get(vertex);
+            if (index === undefined) {
+              index = vertices.length;
+              remap.set(vertex, index);
+              vertices.push(vertex);
+            }
+            faces[cursor++] = index;
+          } else vertices.push(vertex);
+        }
+      }
+      selected = vertices;
+    }
     function attribute(
       kind: number,
       width: number,
@@ -132,18 +167,12 @@ export function exportDraco(
     if (options.uvs !== false && g.uvs) attribute(module.TEX_COORD, 2, g.uvs);
     if (options.colors !== false && g.colors)
       attribute(module.COLOR, 4, g.colors, true);
-    if (mesh) {
-      const indices =
-        g.indices instanceof Uint32Array
-          ? g.indices
-          : g.indices
-            ? Uint32Array.from(g.indices)
-            : Uint32Array.from({ length: g.drawCount }, (_, i) => i);
+    if (faces) {
       if (
         !(builder as MeshBuilder).AddFacesToMesh(
           target,
-          indices.length / 3,
-          indices,
+          faces.length / 3,
+          faces,
         )
       )
         throw new Error("Draco rejected the mesh faces.");

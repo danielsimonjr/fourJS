@@ -9,6 +9,7 @@ import {
   capsuleTriangleContact,
   type Capsule,
   type Matrix4,
+  type OBB,
 } from "@fourjs/math";
 import {
   triangleParameter,
@@ -16,6 +17,10 @@ import {
   type TrianglePickSurface,
   type TrianglePickSide,
 } from "./triangle-data.js";
+
+/** Volume or ray that tests a hierarchy node's axis-aligned bounds. */
+export type TriangleCandidateQuery =
+  Pick<Box3, "intersectsBox"> | Pick<OBB, "intersectsBox3">;
 
 /** Deepest triangle contact of a capsule with a static mesh. All vectors are in the capsule's space. */
 export class StaticMeshContact extends CapsuleTriangleContact {
@@ -138,6 +143,48 @@ export class StaticTriangleIndex {
     walk(this.#root, 0);
   }
 
+  /** Visits each candidate face once. Leaf boxes are conservative, so the caller performs its own
+   * exact triangle test. The optional translation places both bounds and vertices in query space.
+   * The triangle is reused for this traversal; clone it to retain its vertices.
+   */
+  forEachCandidate(
+    query: TriangleCandidateQuery,
+    visit: (triangle: Triangle, faceIndex: number) => void,
+    translation?: Vector3,
+  ): void {
+    if (!this.nodeCount) return;
+    const bounds = new Box3(),
+      face = new Triangle(),
+      { positions, indices } = this.#triangles;
+    const read = (out: Vector3, corner: number) => {
+      out.fromArray(positions, 3 * (indices?.[corner] ?? corner));
+      if (translation) out.add(translation);
+    };
+    const walk = (node: BoundsNode): void => {
+      bounds.set(node.min, node.max);
+      if (translation) bounds.translate(translation);
+      if (
+        !("intersectsBox" in query
+          ? query.intersectsBox(bounds)
+          : query.intersectsBox3(bounds))
+      )
+        return;
+      if (node.left && node.right) {
+        walk(node.left);
+        walk(node.right);
+        return;
+      }
+      for (let i = node.start; i < node.end; i++) {
+        const index = this.#order[i],
+          corner = 3 * index;
+        read(face.a, corner);
+        read(face.b, corner + 1);
+        read(face.c, corner + 2);
+        visit(face, index);
+      }
+    };
+    walk(this.#root);
+  }
   /** Number of exact triangle tests performed by the most recent query. */
   get lastTriangleTests(): number {
     return this.#lastTriangleTests;

@@ -95,3 +95,44 @@ it("exports the indexed point draw and keeps alpha linear", () => {
   g.dispose();
   expect(() => exportDraco(g, c.module)).toThrow();
 });
+it("compacts clipped mesh groups and preserves repeated faces in submission order", () => {
+  const c = codec();
+  const g = new BufferGeometry({
+    positions: Float32Array.from({ length: 18 }, (_, i) => i),
+    indices: new Uint16Array([0, 2, 3, 4, 3, 4, 5, 0, 1]),
+  });
+  g.setDrawRange(1, 6);
+  g.addGroup(4, 5, 2);
+  g.addGroup(1, 7, 0);
+  exportDraco(g, c.module, { groups: g.groups });
+  expect(c.faces).toHaveBeenCalledWith(
+    expect.anything(),
+    3,
+    new Uint32Array([0, 1, 2, 3, 0, 1, 0, 1, 2]),
+  );
+  expect(c.add).toHaveBeenCalledWith(
+    expect.anything(),
+    0,
+    4,
+    3,
+    new Float32Array([9, 10, 11, 12, 13, 14, 15, 16, 17, 6, 7, 8]),
+  );
+});
+it("exports a point interval with duplicates and rejects an empty submission", () => {
+  const c = codec();
+  const g = new BufferGeometry({
+    mode: "points",
+    positions,
+    indices: new Uint16Array([2, 1, 1, 0]),
+  });
+  g.setDrawRange(1, 2);
+  exportDraco(g, c.module);
+  expect(c.add).toHaveBeenCalledWith(
+    expect.anything(),
+    0,
+    2,
+    3,
+    new Float32Array([1, 0, 0, 1, 0, 0]),
+  );
+  expect(() => exportDraco(g, c.module, { groups: [] })).toThrow(RangeError);
+});

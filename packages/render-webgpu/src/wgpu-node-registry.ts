@@ -1,3 +1,4 @@
+import type { EffectDestinationRect } from "@fourjs/render";
 /**
  * The WebGPU node-material pipeline's registration slot (§60, §62; RFC 0001;
  * WP-R1.9) — the lazily-filled module `let` that keeps the WGSL emitter and
@@ -177,6 +178,8 @@ export interface WgpuNodeMaterialPipelines {
     colorView: () => GpuTextureView,
     renderTime: number,
     statistics: RenderStatistics | null,
+    rect?: EffectDestinationRect,
+    destinationHeight?: number,
   ): void;
 
   /** Distinct WGSL node modules compiled so far — the lazy-compile observable. */

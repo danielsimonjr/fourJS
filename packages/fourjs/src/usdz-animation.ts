@@ -48,7 +48,7 @@ export function usdAnimation(
     tracks.set(match[2], track);
     channels.set(node, tracks);
   }
-  return (node: Node) => {
+  const operations = (node: Node) => {
     const tracks = channels.get(node);
     if (!tracks) return undefined;
     const t = node.transform;
@@ -112,4 +112,5 @@ export function usdAnimation(
     );
     return lines;
   };
+  return { operations, channels };
 }
