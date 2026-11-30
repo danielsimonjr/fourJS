@@ -88,3 +88,20 @@ it("diagnoses missing roots, joints, ambiguous joint names and incompatible draw
     }),
   ).toThrow();
 });
+it("evaluates morph targets before applying the pose and accepts animated weights", async () => {
+  const morph = `<controller id="m"><morph source="#g" method="RELATIVE">${source("t", "IDREF_array", "g", ["MORPH_TARGET"], 1, 1)}${source("mw", "float_array", "0.5", ["MORPH_WEIGHT"], 1, 1)}<targets><input semantic="MORPH_TARGET" source="#t"/><input semantic="MORPH_WEIGHT" source="#mw"/></targets></morph></controller>`;
+  const scene = await load(
+    xml.replace(
+      '<controller id="s"><skin source="#g">',
+      morph + '<controller id="s"><skin source="#m">',
+    ),
+  );
+  const instance = scene.nodes[2].skins[0],
+    draw = scene.draws[0];
+  expect([...sampleColladaSkin(scene, instance, draw)]).toEqual([
+    2, 0, 4.5, 7.5, 4, 0, 2, 3, 0,
+  ]);
+  expect([...sampleColladaSkin(scene, instance, draw, [1])]).toEqual([
+    2, 0, 6, 8, 4, 0, 2, 4, 0,
+  ]);
+});
