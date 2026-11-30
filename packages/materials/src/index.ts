@@ -7,6 +7,8 @@ export type { ShaderOperatorFactory } from "./shader-operators.js";
 export { ShaderOperatorRegistry } from "./shader-operators.js";
 
 export {
+  createClassicLightingMaterial,
+  type ClassicLightingOptions,
   createSubsurfaceMaterial,
   type SubsurfaceMaterialOptions,
 } from "./subsurface-material.js";

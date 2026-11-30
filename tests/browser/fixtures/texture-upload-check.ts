@@ -5,6 +5,31 @@ import { build } from "vite";
 import { loadProbe } from "./cube-background-check.js";
 
 export function registerTextureUploadTest(): void {
+  test("matches authored Lambert and Phong scenes under ambient and direct lights", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "three-classic-materials-page.ts",
+      "[data-classic-materials='ready']",
+    );
+    const frames = await page.evaluate(
+      (gpu) => window.classicMaterialSamples(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(frames).toHaveLength(8);
+    for (const frame of frames) {
+      expect(frame.reference[0], frame.name).toBeGreaterThan(3);
+      frame.reference.forEach((channel, i) =>
+        expect(
+          Math.abs(channel - frame.native[i]),
+          frame.name + " " + i + " " + JSON.stringify(frame),
+        ).toBeLessThanOrEqual(2),
+      );
+    }
+    expect(frames[1].reference).not.toEqual(frames[5].reference);
+    expect(frames[2].reference).not.toEqual(frames[0].reference);
+  });
   test("matches Three light radiometry in imported mesh scenes", async ({
     page,
   }, info) => {
