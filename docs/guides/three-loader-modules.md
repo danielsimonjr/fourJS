@@ -155,3 +155,8 @@ bindings. Geometry and material resources are shared. Additional live nodes
 created for repeated roots are bounded by `maximumSceneCopies` (default
 100,000). The r187 comparison exercises editing shared descendants in three
 scenes, and the native skin fixture animates one scene's joints independently.
+
+Each native scene group carries its authored extras and unknown optional
+extensions in `metadata.gltfExtras` and `metadata.gltfExtensions`. These are
+editable copies. The r187 loader comparison in `gltf-scene-metadata.test.mjs`
+checks a multi-scene document and isolation between native instances.

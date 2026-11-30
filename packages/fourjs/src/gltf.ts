@@ -913,6 +913,10 @@ export function instantiateGltf(
   const scenes = asset.scenes.map((scene) => {
     const group = new Group();
     group.name = scene.name;
+    if (scene.extras !== undefined)
+      group.metadata["gltfExtras"] = editableExtras(scene.extras);
+    if (scene.customExtensions !== undefined)
+      group.metadata["gltfExtensions"] = editableExtras(scene.customExtensions);
     return group;
   });
   const sceneCopies = new Map<number, Map<number, InstanceNode>>();
