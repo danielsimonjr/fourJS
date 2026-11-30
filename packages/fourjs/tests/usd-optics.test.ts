@@ -4,6 +4,7 @@ import {
   PerspectiveCamera,
   OrthographicCamera,
   DirectionalLight,
+  RectAreaLight,
   SpotLight,
   PointLight,
 } from "@fourjs/scene";
@@ -55,4 +56,29 @@ it.each([
     "bad.usda",
   );
   expect(() => instantiateUsd(a)).toThrow();
+});
+
+it("maps a normalized UsdLux rectangle and an equal-area disk into native XY emitters", async () => {
+  const s = instantiateUsd(
+    await createUsdLoader().load(
+      new Response(`#usda 1.0
+(metersPerUnit=1)
+def RectLight "Panel" {float inputs:width=4 float inputs:height=2 float inputs:intensity=8 bool inputs:normalize=true}
+def DiskLight "Disk" {float inputs:radius=2 float inputs:intensity=3}
+`),
+      "emitters.usda",
+    ),
+  );
+  const [rect, disk] = s.lights;
+  expect(rect).toBeInstanceOf(RectAreaLight);
+  expect(disk).toBeInstanceOf(RectAreaLight);
+  expect((rect as RectAreaLight).width).toBe(4);
+  expect((rect as RectAreaLight).height).toBe(2);
+  expect(rect.intensity).toBe(1);
+  expect(disk.intensity).toBe(3);
+  expect(
+    (disk as RectAreaLight).width * (disk as RectAreaLight).height,
+  ).toBeCloseTo(4 * Math.PI);
+  expect(disk.metadata.usdDiskRadius).toBe(2);
+  s.dispose();
 });

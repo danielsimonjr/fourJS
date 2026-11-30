@@ -5,6 +5,12 @@ export function crateError(detail: string): never {
   return modelError("usd", "Invalid USDC " + detail + ".");
 }
 
+// Preserve the established number representation wherever it is exact.
+function exactInteger(value: bigint): number | bigint {
+  const number = Number(value);
+  return Number.isSafeInteger(number) ? number : value;
+}
+
 /** Section-bounded, little-endian reader. All counts and offsets must be exact JS integers. */
 export class CrateReader {
   readonly view: DataView;
@@ -38,15 +44,19 @@ export class CrateReader {
   i32() {
     return this.view.getInt32(this.take(4), true);
   }
-  wide(signed = false) {
-    const at = this.take(8),
-      value = Number(
-        signed
-          ? this.view.getBigInt64(at, true)
-          : this.view.getBigUint64(at, true),
-      );
+  big(signed: boolean): bigint {
+    const at = this.take(8);
+    return signed
+      ? this.view.getBigInt64(at, true)
+      : this.view.getBigUint64(at, true);
+  }
+  wide(signed = false): number {
+    const value = Number(this.big(signed));
     if (!Number.isSafeInteger(value)) crateError("64-bit value");
     return value;
+  }
+  attribute64(signed: boolean): number | bigint {
+    return exactInteger(this.big(signed));
   }
   float() {
     return this.view.getFloat32(this.take(4), true);
@@ -84,6 +94,33 @@ export class CrateReader {
     }
     if (r.at !== packed.length) crateError("integer stream length");
     return result;
+  }
+  /** Decodes 64-bit delta streams with modulo-64 accumulation and signed 16/32/64-bit exceptions. */
+  ints64(count: number, signed: boolean): (number | bigint)[] {
+    const codes = Math.ceil(count / 4),
+      packed = this.inflate(8 + codes + count * 8);
+    const r = new CrateReader(packed, this.budget),
+      common = r.big(true),
+      widths = r.read(codes);
+    const values: (number | bigint)[] = [];
+    let previous = 0n;
+    for (let i = 0; i < count; i++) {
+      const width = (widths[i >> 2] >> ((i % 4) * 2)) & 3;
+      const delta =
+        width === 0
+          ? common
+          : width === 1
+            ? BigInt(r.view.getInt16(r.take(2), true))
+            : width === 2
+              ? BigInt(r.i32())
+              : r.big(true);
+      previous = signed
+        ? BigInt.asIntN(64, previous + delta)
+        : BigInt.asUintN(64, previous + delta);
+      values.push(exactInteger(previous));
+    }
+    if (r.at !== packed.length) crateError("integer stream length");
+    return values;
   }
   /** TfFastCompression writes a zero prefix and a single LZ4 block for sub-2-GiB inputs. */
   inflate(limit: number) {

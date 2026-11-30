@@ -85,6 +85,7 @@ export {
   CIRCLE_NODE_TYPE,
   DIRECTIONAL_LIGHT_NODE_TYPE,
   HEMISPHERE_LIGHT_NODE_TYPE,
+  RECT_AREA_LIGHT_NODE_TYPE,
   LIGHT_PROBE_NODE_TYPE,
   ELLIPSE_NODE_TYPE,
   IMAGE_NODE_TYPE,
@@ -177,6 +178,10 @@ export type { MeshSceneClip } from "./export-transform-clips.js";
 export { unwrapMeshUVs, type SceneUvAtlas } from "./unwrap-mesh-uvs.js";
 export { MeshletDraw } from "./meshlet-draw.js";
 export { WebgpuMeshletDraw } from "./webgpu-meshlet-draw.js";
+export {
+  WebgpuVisibilityPass,
+  type VisibilityDraw,
+} from "./webgpu-visibility-pass.js";
 export { WebgpuDepthPyramid } from "./webgpu-depth-pyramid.js";
 export { CurveFlow, type CurveFlowOptions } from "./curve-flow.js";
 

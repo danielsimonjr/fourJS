@@ -196,6 +196,12 @@ export { simplifyGeometry } from "./simplify.js";
 export { MarchingCubesField } from "./marching-cubes.js";
 export { parametricGeometry } from "./parametric.js";
 export {
+  planeSurface,
+  kleinSurface,
+  mobiusSurface,
+  mobiusTubeSurface,
+} from "./parametric-surfaces.js";
+export {
   ConvexHull,
   convexGeometry,
   type ConvexHullFace,
@@ -217,5 +223,14 @@ export {
 
 export { teapotGeometry, type TeapotGeometryOptions } from "./teapot.js";
 export { loftGeometry, type LoftOptions } from "./loft.js";
+export {
+  interleaveAttributes,
+  deinterleaveAttribute,
+  remapVertexStream,
+  type InterleavedVertices,
+  type VertexArray,
+  type VertexField,
+  type VertexStream,
+} from "./interleave-attributes.js";
 export { withMikkTangents, type MikkTSpaceGenerator } from "./mikk-tangents.js";
 export { expandDrawIndices, type ConnectedTopology } from "@fourjs/core";
