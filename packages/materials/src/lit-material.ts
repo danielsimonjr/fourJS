@@ -118,6 +118,11 @@ export class LitMaterial extends Material {
    */
   readonly color: ColorRGBA;
 
+  /** Whether the fragment opacity comes exclusively from shadow coverage. */
+  get shadowOnly(): boolean {
+    return false;
+  }
+
   #map: MaterialTexture | null;
 
   constructor(options: LitMaterialOptions = {}) {
