@@ -271,14 +271,12 @@ const BURST_COUNT = 900;
  * — blue *ahead* of red by 7 — so no unlit pixel is warm however a particle
  * fades into it.
  */
-function isFountainPixel(r: number, g: number, b: number): boolean {
-  void g;
+function isFountainPixel(r: number, _g: number, b: number): boolean {
   return r >= 90 && r - b >= 45;
 }
 
 /** A **burst** pixel: bright blue, and blue leading red by the same margin. */
-function isBurstPixel(r: number, g: number, b: number): boolean {
-  void g;
+function isBurstPixel(r: number, _g: number, b: number): boolean {
   return b >= 90 && b - r >= 45;
 }
 

@@ -601,10 +601,7 @@ function layoutShaped(
     width = 0,
     lineCount = 0;
 
-  const emitLine = (
-    glyphs: readonly ShapedWrapItem[],
-    paragraph: string,
-  ): void => {
+  const emitLine = (glyphs: readonly ShapedWrapItem[]): void => {
     starts.push(quads.length);
     let pen = 0,
       count = 0;
@@ -656,7 +653,6 @@ function layoutShaped(
     width = Math.max(width, pen);
     lineCount += 1;
     baseline -= size;
-    void paragraph;
   };
 
   for (const paragraph of paragraphs) {
@@ -690,7 +686,7 @@ function layoutShaped(
           ? [[]]
           : wrapToWidth(items, wrapWidth, spacing);
     for (const line of wrapped) {
-      emitLine(line, paragraph);
+      emitLine(line);
     }
     source += paragraph.length + 1;
   }

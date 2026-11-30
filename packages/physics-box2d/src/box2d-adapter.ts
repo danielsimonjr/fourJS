@@ -1769,9 +1769,8 @@ export class Box2dAdapter
   setBodyCcdMode(
     handle: PhysicsBodyHandle,
     mode: CCDMode,
-    predictionDistance?: number,
+    _predictionDistance?: number,
   ): void {
-    void predictionDistance;
     if (mode === "speculative") {
       throw notImplemented('ccdMode "speculative"');
     }
