@@ -245,6 +245,23 @@ export function registerCubeBackgroundTest(): void {
         JSON.stringify(r),
       ).toBeLessThanOrEqual(1);
   });
+  test("projected planar surfaces match r187 reflector and refractor samples", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "planar-surface-page.ts",
+      "[data-planar-surface='ready']",
+    );
+    const values = await page.evaluate(
+      (gpu) => window.planarSurfaceProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(values.map((v) => v.mode)).toEqual(["reflection", "refraction"]);
+    for (const v of values)
+      expect(v.error, JSON.stringify(values)).toBeLessThanOrEqual(3);
+    expect(values[0].centerColors[0]).not.toEqual(values[1].centerColors[0]);
+  });
   test("toon lighting samples signed light angles and a mutable red-channel ramp without mesh UVs", async ({
     page,
   }, info) => {
