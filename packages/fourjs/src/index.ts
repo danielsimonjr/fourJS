@@ -259,3 +259,4 @@ export type {
   WebXRShapeBinding,
   WebXRShape,
 } from "./webxr-composition.js";
+export { reduceSceneVertices } from "./reduce-scene-vertices.js";
