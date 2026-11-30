@@ -60,3 +60,17 @@ it("composes nested layer offsets with internal and file reference clocks", asyn
       expect(t).toBeCloseTo(Number(expected[i]), 8);
   }
 });
+
+it("retains custom reference data alongside a default layer clock", async () => {
+  const layer = await asset(
+    '#usda 1.0\ndef "Prim" ( references=@source.usda@</Target> (customData = { string label = "scene" }) ) {}',
+  );
+  expect(layer.roots[0].metadata.get("references")).toEqual(
+    new Map<string, unknown>([
+      ["assetPath", "source.usda"],
+      ["primPath", "/Target"],
+      ["layerOffset", [0, 1]],
+      ["customData", new Map([["label", "scene"]])],
+    ]),
+  );
+});

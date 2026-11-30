@@ -121,6 +121,10 @@ uncompressed container with `maximumBytes` and temporary storage with
 `maximumWorkingBytes`. ZIP requires the host's zlib compression streams.
 Tiled, multipart, deep, subsampled and other compression modes are unsupported.
 
+## Meshopt-compressed glTF buffer views
+
+Pass `MeshoptDecoder` from `meshoptimizer/decoder` as `createGltfLoader({ meshoptDecoder: MeshoptDecoder })` to read `KHR_meshopt_compression` and `EXT_meshopt_compression`. Decoded bytes flow through the usual geometry, skin, animation and image accessors. The loader uses available fallback data for optional compression when the decoder is omitted or unsupported. `maximumDecodedBytes` caps the sum of decoded views in a document and defaults to `maximumBytes` for meshopt.
+
 ## Quantized glTF meshes
 
 `createGltfLoader()` recognizes `KHR_mesh_quantization` and expands the supported integer position, normal, tangent and UV encodings to native float streams. Node transforms, inverse bind matrices and texture transforms carry authored dequantization. Signed position, normal and tangent morph offsets are applied to the base geometry.
@@ -245,6 +249,10 @@ The loader bounds input with `maximumBytes` and cumulative decoded storage with
 `maximumDecodedBytes`. Constellations, textures, composite materials and curved
 edges are unsupported.
 
+## TIFF images
+
+`createTiffTextureLoader()` reads the first image of classic TIFF files. It supports tiled and stripped storage, separate planes, grayscale, RGB, palette and CMYK pixels, associated alpha, and 1–16-bit unsigned integer samples. Raw, PackBits, LZW and Deflate blocks are supported, including horizontal prediction and image orientation.
+
 ## DDS textures
 
 `createDdsTextureLoader({ face, level })` loads a selected surface as a native RGBA8 texture. It supports DXT1, DXT3, DXT5, 24-bit RGB/BGR and 32-bit RGBA/BGRA DDS files, including complete cubemaps. Face order is +X, −X, +Y, −Y, +Z, −Z. Both selectors default to zero. The loader checks the complete mip and face layout before decoding the selected surface.
@@ -271,13 +279,15 @@ Load PVRTC1-compressed PVR textures with `createPvrLoader()`. Each entry in `fac
 
 `createGaussianSplatPlyLoader()` reads GraphDeco 3DGS vertex properties from ASCII, little-endian and big-endian PLY. It returns the same center, covariance and RGBA streams as the binary splat loader. Its `sphericalHarmonicsDegree` ranges from 0 to 3. The `sphericalHarmonics` Float32 array stores each splat's coefficients in increasing basis order, beginning with DC, with adjacent RGB channels. Coefficients retain their signed floating-point values.
 
+Binary USD `int64` and `uint64` attributes retain values outside JavaScript's safe integer range as `bigint`, including compressed arrays and time samples. Safe integer values retain their `number` representation.
+
 `createUsdLoader()` reads USDA 1.0 text or a USDZ package with a text root
 layer. It exposes nested prims, absolute paths, attributes, relationships and
 metadata. Packaged resources can be read by name through `asset.readFile()`.
 
 `createKsplatLoader()` reads version 0.1 GaussianSplats3D KSPLAT files at compression levels 0–2, including section capacity, full and partial spatial buckets, and spherical harmonics through degree three. It returns Gaussian positions, covariances and RGBA bytes. The `harmonics` array holds interleaved RGB coefficient bytes for each splat through `harmonicDegree`. Lower-degree sections receive neutral coefficients for missing bands. The encoded and decoded byte limits apply across the entire file.
 
-The USD loader also accepts binary PXR-USDC layers with compressed structural tables, standalone or as the root of a USDZ package. It decodes prim hierarchy, typed attributes, relationships, connections, dictionaries, transforms and time samples into the same layer model. Crate versions before 0.4, multi-chunk (multi-gigabyte) compression, variant specs, array edits, splines, relocates and list deletion/reordering are outside the current binary reader. Unsupported value codecs report a parse error.
+The USD loader also accepts binary PXR-USDC layers with compressed structural tables, standalone or as the root of a USDZ package. It decodes prim hierarchy, typed attributes, relationships, connections, dictionaries, transforms and time samples into the same layer model. Binary variant sets retain separate overlays for each choice until composition selects a branch. Crate versions before 0.4, multi-chunk (multi-gigabyte) compression, array edits, splines, relocates and list deletion/reordering are outside the current binary reader. Unsupported value codecs report a parse error.
 
 `composeUsd(asset, options)` resolves sublayers, internal and external
 references, payloads and inherited prims before scene assembly. Subordinate
@@ -287,4 +297,6 @@ Standalone layers can provide a `readExternalLayer` resolver.
 USD prims expose authored variant sets separately. Composition applies the
 authored selections, and `variantSelections` can override a set by prim path. Layer time offsets, scales and different time code rates compose into the stage timeline.
 
-`createTiffTextureLoader()` reads the first image of classic TIFF files. It supports tiled and stripped storage, separate planes, grayscale, RGB, palette and CMYK pixels, associated alpha, and 1–16-bit unsigned integer samples. Raw, PackBits, LZW and Deflate blocks are supported, including horizontal prediction and image orientation.
+`createPdbLoader()` reads fixed-column PDB atom coordinates and CONECT bonds. Its `atoms` and `bonds` streams can each construct a native BufferGeometry. Atom serials and element names retain file order. Use `model` to select a numbered MODEL from a multi-model structure.
+
+Atom colors use the [Jmol element palette](https://jmol.sourceforge.net/jscolors/) in linear RGB, with opaque alpha.
