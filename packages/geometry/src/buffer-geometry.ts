@@ -156,6 +156,8 @@ export type GeometryBounds = BoundingVolume;
 
 /** Contiguous index or vertex interval, measured in elements. */
 export interface GeometryDrawRange {
+  /** Optional upper bound for draws with named instance-rate streams. */
+  instanceCount?: number;
   start: number;
   count: number;
 }
@@ -1333,7 +1335,7 @@ export class BufferGeometry extends Geometry {
   }
 
   #copyDrawState(clone: BufferGeometry): BufferGeometry {
-    clone.setDrawRange(this.drawRange.start, this.drawRange.count);
+    Object.assign(clone.drawRange, this.drawRange);
     for (const g of this.groups)
       clone.addGroup(g.start, g.count, g.materialIndex);
     return clone;
@@ -1425,4 +1427,16 @@ export function copyGeometryStreams(
   });
   source.attributes?.copyTo(copyGeometry, order);
   return copyGeometry;
+}
+
+/** Limits draws using instance-rate attributes to the given number of complete instances. */
+export function setGeometryInstanceCount(
+  geometry: BufferGeometry,
+  count: number,
+): void {
+  if (count !== Infinity && (!Number.isSafeInteger(count) || count < 0))
+    throw new RangeError(
+      "Instance count must be a nonnegative integer or Infinity.",
+    );
+  geometry.drawRange.instanceCount = count;
 }

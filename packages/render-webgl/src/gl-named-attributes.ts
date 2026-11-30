@@ -65,7 +65,11 @@ export class GlNamedAttributes {
       )
         return 0;
       if (source.rate === "instance")
-        instances = Math.min(instances, source.count);
+        instances = Math.min(
+          instances,
+          source.count,
+          item.geometry.drawRange?.instanceCount ?? Infinity,
+        );
       inputs.push(source);
     }
     if (instances === 0) return 0;
