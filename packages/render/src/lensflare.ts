@@ -1,0 +1,230 @@
+import {
+  ShaderGraphBuilder,
+  type ShaderGraph,
+  type ColorRGB,
+} from "@fourjs/materials";
+import { Matrix4, Vector4 } from "@fourjs/math";
+import {
+  Group,
+  copyCameraProjection,
+  resolveWorldTransform,
+  type Node,
+  type Viewport,
+} from "@fourjs/scene";
+import { COPY_EFFECT, type EffectRenderPass } from "./effect-pass.js";
+import type { RenderTarget, RenderTargetTexture } from "./render-target.js";
+import type { Texture } from "./texture.js";
+
+/** A textured, additive square measured in framebuffer pixels. Distance 0 anchors it to the source, 0.5 to the viewport center and 1 to the opposite side. */
+export class LensflareElement {
+  constructor(
+    public texture: Texture,
+    public size = 1,
+    public distance = 0,
+    public color: ColorRGB = [1, 1, 1],
+  ) {}
+}
+
+/** A transformable light-source position with camera-projected optical elements. */
+export class Lensflare extends Group {
+  readonly elements: LensflareElement[] = [];
+  /** Appends an element. Rebuild the pass list after changing its membership. */
+  addElement(element: LensflareElement): void {
+    this.elements.push(element);
+  }
+}
+
+/** Options for compositing a source and its elements over a resolved camera view. */
+export interface LensflareOptions {
+  readonly flare: Lensflare;
+  readonly view: Viewport;
+  /** Scene color and sampleable depth, recorded from the same view. */
+  readonly source: RenderTarget;
+  readonly target?: RenderTarget | null;
+  /** Caller-owned intermediate color surfaces. Seven to twelve elements need one; larger collections need two. */
+  readonly scratch?: readonly RenderTarget[];
+}
+
+const graphs = new Map<string, ShaderGraph>();
+function flareGraph(count: number, previous: boolean): ShaderGraph {
+  const key = count + "/" + previous;
+  const existing = graphs.get(key);
+  if (existing) return existing;
+  const b = new ShaderGraphBuilder("screen");
+  const uv = b.attribute("uv");
+  const base = b.sampler(previous ? "previous" : "source");
+  const pixel = b.uniform("pixel", "vec2");
+  const rect = b.uniform("viewport", "vec4");
+  const light = b.uniform("light", "vec4");
+  const center = light.swizzle("xy"),
+    direction = light.swizzle("w");
+  let visibility = b.constant(0);
+  for (const y of [-6, 0, 6])
+    for (const x of [-6, 0, 6]) {
+      const depth = b
+        .sampler("sourceDepth", center.add(pixel.multiply([x, y])))
+        .swizzle("x");
+      visibility = visibility.add(
+        b
+          .constant(0)
+          .step(depth.subtract(light.swizzle("z")).multiply(direction)),
+      );
+    }
+  const inside = (p: ReturnType<typeof b.attribute>) => {
+    const v = b
+      .constant(0)
+      .step(p)
+      .multiply(p.step([1, 1]));
+    return v.swizzle("x").multiply(v.swizzle("y"));
+  };
+  visibility = visibility
+    .multiply(1 / 9)
+    .multiply(direction.abs())
+    .multiply(
+      inside(uv.subtract(rect.swizzle("xy")).divide(rect.swizzle("zw"))),
+    );
+  const midpoint = rect.swizzle("xy").add(rect.swizzle("zw").multiply(0.5));
+  let rgb = base.swizzle("xyz");
+  for (let i = 0; i < count; i++) {
+    const shape = b.uniform("shape" + i, "vec2");
+    const position = center.add(
+      midpoint.subtract(center).multiply(shape.swizzle("y")).multiply(2),
+    );
+    const coord = uv
+      .subtract(position)
+      .divide(pixel.multiply(shape.swizzle("x").max(0.00001)))
+      .add([0.5, 0.5]);
+    const texel = b.sampler("element" + i, coord);
+    const tint = b.uniform("tint" + i, "vec3");
+    rgb = rgb.add(
+      texel
+        .swizzle("xyz")
+        .multiply(tint)
+        .multiply(texel.swizzle("w"))
+        .multiply(inside(coord))
+        .multiply(visibility),
+    );
+  }
+  b.output.color = b.vec4(rgb, base.swizzle("w"));
+  const graph = b.graph();
+  graphs.set(key, graph);
+  return graph;
+}
+
+/** Builds depth-tested flare passes. Each pass samples a nine-point footprint spanning the source's 16-pixel occlusion area. Moving the camera, source or elements updates the existing passes. */
+export function createLensflarePasses(
+  options: LensflareOptions,
+): EffectRenderPass[] {
+  const { source, view, flare, target = null, scratch = [] } = options;
+  const batches = Math.ceil(flare.elements.length / 6);
+  const intermediate = scratch.slice(0, Math.max(0, Math.min(2, batches - 1)));
+  if (
+    !source.depthTexture ||
+    target === source ||
+    intermediate.length < Math.min(2, batches - 1) ||
+    new Set([source, target, ...intermediate]).size !== 2 + intermediate.length
+  )
+    throw new RangeError(
+      "Lens flares require sampleable scene depth and distinct source, destination and scratch surfaces.",
+    );
+  if (!batches)
+    return [
+      {
+        kind: "effect",
+        source: source.colorTexture,
+        target,
+        effect: COPY_EFFECT,
+      },
+    ];
+  const pos = new Vector4(),
+    projection = new Matrix4();
+  function viewport() {
+    const sx = view.normalized ? source.width : 1,
+      sy = view.normalized ? source.height : 1;
+    return [
+      Math.round(view.x * sx) / source.width,
+      Math.round(view.y * sy) / source.height,
+      Math.max(1, Math.round(view.width * sx)) / source.width,
+      Math.max(1, Math.round(view.height * sy)) / source.height,
+    ];
+  }
+  function light() {
+    for (let p: Node | null = flare; p; p = p.parent)
+      if (!p.visible || !p.enabled) return [0, 0, 0, 0];
+    if (!(flare.layers & (view.layerMask ?? view.camera.layers)))
+      return [0, 0, 0, 0];
+    resolveWorldTransform(flare);
+    const m = flare.transform.worldMatrix.elements;
+    view.camera.updateViewMatrix();
+    pos.set(m[12], m[13], m[14], 1).applyMatrix4(view.camera.viewMatrix);
+    if (pos.z > 0) return [0, 0, 0, 0];
+    pos.applyMatrix4(
+      copyCameraProjection(
+        view.camera,
+        projection,
+        source.reversedDepthBuffer ? "reversed-zero-to-one" : "zero-to-one",
+      ),
+    );
+    const [left, bottom, width, height] = viewport();
+    const x = left + (pos.x / pos.w + 1) * width * 0.5,
+      y = bottom + (pos.y / pos.w + 1) * height * 0.5;
+    const z = pos.z / pos.w;
+    const dx = 8 / source.width,
+      dy = 8 / source.height;
+    if (!(
+      pos.w > 0 &&
+      z >= 0 &&
+      z <= 1 &&
+      x >= Math.max(0, left) + dx &&
+      x <= Math.min(1, left + width) - dx &&
+      y >= Math.max(0, bottom) + dy &&
+      y <= Math.min(1, bottom + height) - dy
+    ))
+      return [0, 0, 0, 0];
+    return [x, y, z, source.reversedDepthBuffer ? -1 : 1];
+  }
+  const passes: EffectRenderPass[] = [];
+  for (let batch = 0; batch < batches; batch++) {
+    const elements = flare.elements.slice(batch * 6, batch * 6 + 6);
+    const uniforms: Record<string, number | readonly number[]> = {
+      get light() {
+        return light();
+      },
+      get pixel() {
+        return [1 / source.width, 1 / source.height];
+      },
+      get viewport() {
+        return viewport();
+      },
+    };
+    const textures: Record<string, Texture | RenderTargetTexture> = {};
+    if (batch) textures.previous = intermediate[(batch - 1) % 2].colorTexture;
+    elements.forEach((element, i) => {
+      Object.defineProperty(uniforms, "shape" + i, {
+        enumerable: true,
+        get: () => [element.size, element.distance],
+      });
+      Object.defineProperty(uniforms, "tint" + i, {
+        enumerable: true,
+        get: () => element.color,
+      });
+      Object.defineProperty(textures, "element" + i, {
+        enumerable: true,
+        get: () => element.texture,
+      });
+    });
+    passes.push({
+      kind: "effect",
+      source: source.colorTexture,
+      target: batch === batches - 1 ? target : intermediate[batch % 2],
+      effect: {
+        kind: "graph",
+        sourceDepth: true,
+        graph: flareGraph(elements.length, batch > 0),
+        uniforms,
+        textures,
+      },
+    });
+  }
+  return passes;
+}
