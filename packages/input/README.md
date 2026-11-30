@@ -63,3 +63,7 @@ Pass a reusable `TrianglePickPool` as the final argument to `pick` or `pickFromN
 Use `createPrimitivePickable(renderable, { threshold: 0.1 })` for native point or line geometry, then pass the candidate to `pick` or `pickFromNode`. The picker returns every matching primitive, sorted by world distance. Each hit exposes both closest positions and the source indices in `hit.primitive`. Set `kind` to `"line-strip"` or `"line-loop"` for connected vertex streams. The optional `start` and `count` select source entries, while `near` and `far` measure world distance from the ray origin.
 
 Exact triangle picks use the node material’s `side` for both live geometry and static triangle indices. An explicit `Pickable.side` overrides it. A candidate without a material or override accepts either face. Mirroring a parent or mesh preserves the authored front.
+
+`StaticTriangleIndex.forEachBounds(visit)` visits nonempty local bounding boxes in depth-first order. The callback receives a reusable box, the depth (root is zero), and a leaf flag. Clone the box before retaining it. `nodeCount` gives the number of visited boxes.
+
+The `StaticTriangleIndexHelper` export from `fourJS` draws twelve line segments per box, including the root. Attach it under the same local-to-world transform as the indexed collision mesh. Call `helper.update(rebuiltIndex)` after replacing the mesh’s collision index and `helper.dispose()` when removing the visualization.

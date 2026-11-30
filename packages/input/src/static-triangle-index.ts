@@ -47,6 +47,9 @@ export class StaticTriangleIndex {
   readonly #root: BoundsNode;
   #lastTriangleTests = 0;
 
+  /** Number of nonempty bounding boxes in the hierarchy, including the root. */
+  readonly nodeCount: number;
+
   /** Builds a median-split hierarchy with at most eight triangles per leaf. */
   constructor(source: PickableTriangles) {
     const { positions, indices } = source;
@@ -79,7 +82,9 @@ export class StaticTriangleIndex {
         bounds[offset + axis + 3] = Math.max(a, b, c);
       }
     }
+    let nodes = 0;
     const build = (start: number, end: number): BoundsNode => {
+      nodes++;
       const min = new Vector3(Infinity, Infinity, Infinity),
         max = new Vector3(-Infinity, -Infinity, -Infinity);
       for (let k = start; k < end; k++) {
@@ -109,6 +114,26 @@ export class StaticTriangleIndex {
       return node;
     };
     this.#root = build(0, count);
+    this.nodeCount = count === 0 ? 0 : nodes;
+  }
+
+  /**
+   * Visits nonempty local bounds in depth-first order, starting at depth zero.
+   * The callback receives a reusable box. Clone it to retain a snapshot.
+   */
+  forEachBounds(
+    visit: (box: Box3, depth: number, leaf: boolean) => void,
+  ): void {
+    if (!this.nodeCount) return;
+    const box = new Box3();
+    const walk = (node: BoundsNode, depth: number): void => {
+      visit(box.set(node.min, node.max), depth, !node.left);
+      if (node.left && node.right) {
+        walk(node.left, depth + 1);
+        walk(node.right, depth + 1);
+      }
+    };
+    walk(this.#root, 0);
   }
 
   /** Number of exact triangle tests performed by the most recent query. */

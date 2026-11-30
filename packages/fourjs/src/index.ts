@@ -253,6 +253,7 @@ export {
   exportRenderTargetExr,
 } from "./render-target-export.js";
 export { SkeletonGuide } from "./skeleton-guide.js";
+export { StaticTriangleIndexHelper } from "./static-triangle-index-helper.js";
 export { LightProbeGridHelper } from "./light-probe-grid-helper.js";
 export { instantiateBvh, type BvhInstance } from "./bvh.js";
 
