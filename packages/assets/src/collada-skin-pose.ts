@@ -1,4 +1,4 @@
-import type { ColladaMeshDraw } from "./collada-mesh.js";
+import type { ColladaMeshDraw } from "./collada-draw.js";
 import { sampleColladaMorph } from "./collada-morph.js";
 import type { ColladaScene, ColladaSceneNode } from "./collada-visual.js";
 import type { ColladaSkinInstance } from "./collada-skin.js";
