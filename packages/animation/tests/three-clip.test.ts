@@ -136,7 +136,6 @@ it("checks numeric dimensions, time ordering, unsupported bindings and metadata"
   };
   for (const edit of [
     { name: ".constructor" },
-    { name: ".rotation[x]" },
     { values: [0] },
     { type: "matrix" },
     { times: [0, 0] },

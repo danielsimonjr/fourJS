@@ -209,3 +209,5 @@ export {
   type ThreeAnimationOptions,
   type ThreeAnimationClip,
 } from "./three-clip.js";
+
+export { setAnimationEulerRotation } from "./euler-binding.js";
