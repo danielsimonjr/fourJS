@@ -76,3 +76,58 @@ it("matches r187 material assignment and linear diffuse colors on real binary an
     out.dispose();
   }
 });
+
+it("renders authored FBX corner normals, UV seams and vertex color as native geometry attributes", async () => {
+  const bytes = new Uint8Array(readFileSync(new URL("vCube.fbx", fixtures)));
+  const asset = await createFbxLoader().load(new Response(bytes), "vCube.fbx");
+  const out = instantiateFbx(asset);
+  expect(out.meshes[0].geometry.colors).toEqual(
+    asset.meshes[0].renderGeometry!.colors,
+  );
+  expect(out.meshes[0].geometry.uvs).toEqual(
+    asset.meshes[0].renderGeometry!.uvs,
+  );
+  expect(out.meshes[0].geometry.normals).toEqual(
+    asset.meshes[0].renderGeometry!.normals,
+  );
+  expect(out.meshes[0].material.vertexColors).toBe(true);
+  out.dispose();
+});
+it("uses each triangle's material slot, preserves draw order and shares draws across instances", async () => {
+  const bytes = new Uint8Array(
+    readFileSync(new URL("cubes_with_mirroring_and_pivot.fbx", fixtures)),
+  );
+  const asset = await createFbxLoader().load(new Response(bytes), "cubes.fbx");
+  const [source] = asset.meshes;
+  const geometry = source.renderGeometry!;
+  const indices = Int32Array.from(
+    { length: geometry.indices.length / 3 },
+    (_, i) => (i === 0 ? 1 : i === 1 ? 0 : 1),
+  );
+  const mesh = {
+    ...source,
+    renderGeometry: { ...geometry, materialIndices: indices },
+  };
+  const slots = [...asset.materials.keys()];
+  const models = asset.models
+    .slice(0, 2)
+    .map((m) => ({
+      ...m,
+      parent: undefined,
+      meshIds: [mesh.id],
+      materialIds: slots,
+    }));
+  const out = instantiateFbx({ ...asset, meshes: [mesh], models });
+  expect(out.meshes).toHaveLength(6);
+  expect(out.meshes.slice(0, 3).map((m) => m.material)).toEqual(
+    [1, 0, 1].map((i) => out.materials.get(slots[i])),
+  );
+  expect(out.meshes[0].geometry).toBe(out.meshes[3].geometry);
+  const pos = out.meshes.slice(0, 3).flatMap((m) => [...m.geometry.positions]);
+  expect(pos).toEqual(
+    [...geometry.indices].flatMap((i) => [
+      ...geometry.positions.subarray(i * 3, i * 3 + 3),
+    ]),
+  );
+  out.dispose();
+});
