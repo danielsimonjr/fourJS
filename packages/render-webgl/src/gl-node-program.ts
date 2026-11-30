@@ -696,11 +696,10 @@ vec2 matcapUv(vec3 position, vec3 normal, vec3 eye) {
   vec3 right = vec3(viewProjection[0].x, viewProjection[1].x, viewProjection[2].x);
   vec3 up = vec3(viewProjection[0].y, viewProjection[1].y, viewProjection[2].y);
   vec3 w = vec3(viewProjection[0].w, viewProjection[1].w, viewProjection[2].w);
-  vec3 view = cross(right, up);
+  vec3 view = eye - (model * vec4(position,1.0)).xyz;
   if (dot(w, w) > 0.0) {
     up -= w * (dot(up,w) / dot(w,w));
     right -= w * (dot(right,w) / dot(w,w));
-    view = eye - (model * vec4(position,1.0)).xyz;
   }
   view = normalize(view);
   vec3 x = cross(up,view);

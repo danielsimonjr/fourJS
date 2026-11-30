@@ -454,7 +454,6 @@ it("imports r187 authored matcaps, albedo UV state and default capture without a
   for (const data of [
     { matcap: "missing" },
     { matcap: 3 },
-    { flatShading: true },
     { normalMap: "unsupported" },
   ])
     expect(() =>

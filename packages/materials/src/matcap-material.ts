@@ -23,6 +23,8 @@ export interface MatcapMaterialOptions
   alphaCutoff?: number;
   /** Stochastic object-space alpha coverage. */
   alphaHash?: boolean;
+  /** Derive capture normals from the rasterized triangle, including vertex displacement. */
+  flatShading?: boolean;
   /** Multiply surface tint by the mesh color stream. */
   vertexColors?: boolean;
   color?: readonly [number, number, number, number];
@@ -47,6 +49,7 @@ export function createMatcapMaterial(
     map,
     mapTransform,
     vertexColors,
+    flatShading,
     alphaMap,
     alphaMapTransform,
     alphaCutoff = 0,
@@ -69,13 +72,6 @@ export function createMatcapMaterial(
       smooth: state.alphaToCoverage,
       opaque,
     };
-  const normal = builder.attribute("normal");
-  const oriented =
-    state.side === "back"
-      ? normal.negate()
-      : state.side === "double"
-        ? normal.multiply(builder.faceDirection())
-        : normal;
   const textures: Record<string, MaterialTexture> = {};
   const uniforms: Record<string, readonly number[]> = { tint: color };
   const position = graphDisplacedPosition(
@@ -89,6 +85,21 @@ export function createMatcapMaterial(
     textures,
     uniforms,
   );
+  // Object-space derivative normals change orientation under a mirrored model.
+  // The capture shader normalizes after its inverse-transpose transform.
+  const normal = flatShading
+    ? position
+        .dFdx()
+        .cross(position.dFdy())
+        .multiply(builder.modelMatrix().determinant())
+    : builder.attribute("normal");
+  const oriented = flatShading
+    ? normal
+    : state.side === "back"
+      ? normal.negate()
+      : state.side === "double"
+        ? normal.multiply(builder.faceDirection())
+        : normal;
   const uv = builder.matcapUv(position, oriented);
   const capture = matcap
     ? builder.sampler("matcap", uv).swizzle("xyz")
