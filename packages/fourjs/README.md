@@ -314,6 +314,8 @@ Add a `SkeletonGuide` for a native skeleton to the scene, then call `guide.updat
 
 `new SceneCollisionIndex(root, include)` captures selected triangle renderables and their current world transforms into a shared spatial index. Query with rays, spheres or capsules. `sourceOf(triangleIndex)` identifies the original renderable and local face. `resolveCapsule(capsule, translation)` computes a correction across multiple surfaces and leaves the supplied capsule in place.
 
+`createUsdSceneLoader({ images, variantSelections, readExternalLayer })` loads, composes and instantiates a USDA, USDC or USDZ scene through AssetManager. Image decoding uses the optional native image pipeline settings.
+
 `instantiateUsd(asset)` builds a static native scene from authored mesh prims,
 ordered affine transforms and scalar UsdPreviewSurface inputs. It converts
 stage units to metres, preserves face-varying seams, and exposes prims by path. Mesh faces use their bound GeomSubset materials and retain stronger ancestral bindings.
