@@ -148,3 +148,44 @@ it("keeps per-polygon UV seam overrides and fills absent UVs on the same surface
   const legacy = new Uint8Array(chunk("FORM", ascii("LWOB")));
   await expect(parse(legacy)).rejects.toThrow(/FORM/);
 });
+
+it("resolves the output node, authored scalar values and image connections of the independent LWO3 Demo surfaces", async () => {
+  const asset = await parse(file("demo-surfaces"));
+  const materials = asset.surfaceNodes!;
+  expect(materials.get("BSDF_Metalic_75")).toMatchObject({
+    metalness: 0.75,
+    roughness: 0.1,
+    opacity: 1,
+  });
+  expect(materials.get("BSDF_Transparency_50")?.opacity).toBe(0.5);
+  expect(materials.get("BSDF_Luminous_Color_75")?.emissive[1]).toBeCloseTo(
+    0.7843138 * 0.75,
+  );
+  const mapped = materials.get("LWPrincipledBSDFTextureExample")!;
+  expect([...mapped.maps.keys()]).toEqual([
+    "Color",
+    "Roughness",
+    "Metallic",
+    "Normal",
+    "Bump",
+  ]);
+  expect(mapped.maps.get("Normal")).toMatchObject({
+    path: "Images/material-PBR-abstract/Abstract_008_normal.jpg",
+    uvMap: "Texture",
+    wrapS: 1,
+    wrapT: 1,
+  });
+  expect(
+    asset.layers[0].primitives.find(
+      (p) => p.surface === "LWPrincipledBSDFTextureExample",
+    )?.uvs,
+  ).toEqual(Float32Array.of(0, 0, 1, 0, 0, 1));
+});
+
+it("rejects nonfinite authored shader values before material construction", async () => {
+  const data = file("demo-surfaces");
+  const typeAt = Buffer.from(data).indexOf("vparam3");
+  expect(typeAt).toBeGreaterThan(0);
+  new DataView(data.buffer).setFloat64(typeAt + 8 + 24, Infinity);
+  await expect(parse(data)).rejects.toThrow(/surface value/);
+});
