@@ -111,10 +111,10 @@ export function createGaussianSplatPlyLoader(
             Math.exp(lx),
             Math.exp(ly),
             Math.exp(lz),
-            w,
             qx,
             qy,
             qz,
+            w,
           );
           rgba[4 * row + 3] = 255 / (1 + Math.exp(-opacity));
           for (let channel = 0; channel < 3; channel++) {

@@ -55,10 +55,10 @@ export function createSplatLoader(
           sx,
           sy,
           sz,
-          w,
           x,
           y,
           z,
+          w,
         );
       }
       if (
@@ -71,7 +71,7 @@ export function createSplatLoader(
   };
 }
 
-/** Writes the upper triangle of the rotated scale covariance using reusable scratch space. */
+/** Writes the covariance of a scaled, quaternion-oriented ellipsoid. */
 export function writeGaussianCovariance(
   covariances: Float32Array,
   offset: number,
@@ -79,11 +79,11 @@ export function writeGaussianCovariance(
   sx: number,
   sy: number,
   sz: number,
-  w: number,
   x: number,
   y: number,
   z: number,
-): void {
+  w: number,
+) {
   const norm = Math.hypot(w, x, y, z);
   if (norm) {
     w /= norm;
