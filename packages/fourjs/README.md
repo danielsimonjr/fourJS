@@ -21,6 +21,10 @@ normalizes coat reflectance and preserves thin-walled transmission. For
 
 Use `createGroundedSkybox(panorama, height, radius)` to surround a scene with a ground-projected photograph. Set the returned mesh's Y position to the photograph's capture height to place its ground at Y=0. The camera can move inside the mesh. Dispose its geometry and material when removing it. The supplied 2D panorama stays caller-owned.
 
+## LightWave 3 materials
+
+For textured LWO3 models, pass `readImage(url, context)` to `createNativeLwoLoader`. Return top-row-first RGBA8 texels with width and height. Image paths resolve relative to the model URL or the optional LightWave content directory `resourcePath`. Alternatively, pass a map of authored image paths to decoded texels as `instantiateLwo(asset, { images })`. Each instance owns its textures and releases them on disposal. Normal maps take precedence over bump maps. Roughness and metallic maps share a native packed texture and require matching UVs and wrapping.
+
 ## USDZ scene export
 
 For Quick Look placement, pass `{ anchoring: { type: "plane", alignment: "vertical" } }` as the second argument to `exportMeshSceneUsdz`. Plane alignment defaults to horizontal. Omit anchoring to export the scene without AR placement metadata.
@@ -331,7 +335,7 @@ Add an `ArrowGuide` to a scene or parent node to mark a direction in its local c
 
 Add a `SkeletonGuide` for a native skeleton to the scene, then call `guide.updatePose()` after sampling animation. Lines connect each joint to its nearest ancestor in the same rig, including across intermediate transform nodes. The guide can have its own transformed parent. Call `guide.dispose()` when removing it permanently.
 
-`new SceneCollisionIndex(root, include)` captures selected triangle renderables and their current world transforms into a shared spatial index. Query with rays, spheres or capsules. Use `resolveSphere(sphere, translation)` to separate a sphere from all penetrating surfaces, including corners. `sourceOf(triangleIndex)` identifies the original renderable and local face. `resolveCapsule(capsule, translation)` computes a correction across multiple surfaces and leaves the supplied capsule in place.
+`new SceneCollisionIndex(root, include)` captures selected triangle renderables and their current world transforms into a shared spatial index. Query with rays, boxes, spheres or capsules. For an axis-aligned box, `intersectBox(box, contact)` writes the deepest oriented triangle contact, its projected plane witness and source ordinal into a `StaticBoxContact`. `resolveBox(box, translation)` returns whether any contact occurred and writes the cumulative r187 Octree correction. The original box stays in place, including on touching and zero-depth contacts. Use `resolveSphere(sphere, translation)` to separate a sphere from all penetrating surfaces, including corners. `sourceOf(triangleIndex)` identifies the original renderable and local face. `resolveCapsule(capsule, translation)` computes a correction across multiple surfaces and leaves the supplied capsule in place.
 
 `createUsdSceneLoader({ images, variantSelections, readExternalLayer })` loads, composes and instantiates a USDA, USDC or USDZ scene through AssetManager. Image decoding uses the optional native image pipeline settings.
 
