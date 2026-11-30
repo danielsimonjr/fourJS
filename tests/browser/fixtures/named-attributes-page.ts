@@ -1,4 +1,8 @@
-import { BufferAttribute, planeGeometry } from "@fourjs/geometry";
+import {
+  Float16BufferAttribute,
+  BufferAttribute,
+  planeGeometry,
+} from "@fourjs/geometry";
 import { NodeMaterialBuilder } from "@fourjs/materials";
 import { Renderable, RenderTarget } from "@fourjs/render";
 import {
@@ -84,8 +88,33 @@ export async function probeNamedAttributes(backend: "webgl" | "webgpu") {
       new BufferAttribute(new Uint8Array([255, 0]), 1, true, "instance"),
     );
     const updated = await read();
+    const halfRed = new Float16BufferAttribute(
+      new Uint16Array(plane.vertexCount).fill(0x3400),
+      1,
+    );
+    const halfGreen = new Float16BufferAttribute(
+      [0x3800, 0x3a00],
+      1,
+      false,
+      "instance",
+    );
+    plane.setAttribute("red", halfRed);
+    plane.setAttribute("green", halfGreen);
+    const packed = await read();
+    for (let vertex = 0; vertex < plane.vertexCount; vertex++)
+      halfRed.setX(vertex, 0.875);
+    halfGreen.setX(1, 0.125);
+    const editedHalf = await read();
+    const normalized = new Float16BufferAttribute(
+      [0x7800, 0x7400],
+      1,
+      true,
+      "instance",
+    );
+    plane.setAttribute("green", normalized);
+    const normalizedHalf = await read();
     plane.deleteAttribute("red");
-    return [initial, updated, await read()];
+    return [initial, updated, packed, editedHalf, normalizedHalf, await read()];
   } finally {
     renderer.dispose();
     target.dispose();

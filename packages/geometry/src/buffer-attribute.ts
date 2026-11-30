@@ -25,6 +25,8 @@ interface AttributeHost {
 export class BufferAttribute {
   /** Optional source semantic retained when an external attribute needs a different native shader name. */
   declare semantic?: string;
+  /** True for packed binary16 floating-point storage. */
+  declare readonly isFloat16BufferAttribute?: boolean;
   /** Whether a name can identify a custom input in both shader languages. */
   static acceptsName(name: string): boolean {
     return (
@@ -102,11 +104,15 @@ export class BufferAttribute {
       ? Float32Array.from(a, (value) => this.decode(value))
       : Float32Array.from(a);
   }
-  private decode(value: number): number {
+  protected decode(value: number): number {
     return this.#divisor ? Math.max(-1, value / this.#divisor) : value;
   }
   /** Reads one decoded scalar from a packed element. */
   getComponent(index: number, component: number): number {
+    return this.decode(this.array[this.componentOffset(index, component)]);
+  }
+  /** Validates and locates a scalar within this packed stream. */
+  protected componentOffset(index: number, component: number): number {
     if (
       !Number.isInteger(index) ||
       index < 0 ||
@@ -116,7 +122,7 @@ export class BufferAttribute {
       component >= this.itemSize
     )
       throw new RangeError("Attribute component outside packed storage.");
-    return this.decode(this.array[index * this.itemSize + component]);
+    return index * this.itemSize + component;
   }
   /** Reads component 0 of a packed element. */
   getX(index: number): number {
@@ -151,7 +157,7 @@ export class BufferAttribute {
     return this.withArray(expanded);
   }
   /** Copies the stream declaration together with its external semantic. */
-  private withArray(array: AttributeArray): BufferAttribute {
+  protected withArray(array: AttributeArray): BufferAttribute {
     const copy = new BufferAttribute(
       array,
       this.itemSize,

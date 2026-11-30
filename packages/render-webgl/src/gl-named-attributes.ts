@@ -96,7 +96,13 @@ export class GlNamedAttributes {
         stream.source?.deref() !== source ||
         stream.version !== source.version
       ) {
-        gl.bufferData(GL.ARRAY_BUFFER, source.array, GL.STATIC_DRAW);
+        gl.bufferData(
+          GL.ARRAY_BUFFER,
+          source.isFloat16BufferAttribute && source.normalized
+            ? source.toFloat32()
+            : source.array,
+          GL.STATIC_DRAW,
+        );
         stream.source = new WeakRef(source);
         stream.version = source.version;
       }
@@ -105,8 +111,12 @@ export class GlNamedAttributes {
       gl.vertexAttribPointer(
         slot,
         source.itemSize,
-        scalarType(source.array),
-        source.normalized,
+        source.isFloat16BufferAttribute
+          ? source.normalized
+            ? GL.FLOAT
+            : GL.HALF_FLOAT
+          : scalarType(source.array),
+        source.normalized && !source.isFloat16BufferAttribute,
         0,
         0,
       );

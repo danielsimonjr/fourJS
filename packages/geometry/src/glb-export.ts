@@ -346,7 +346,12 @@ export function exportMeshHierarchyGlb(
 
   /** Emits a glTF application vertex stream with four-byte-aligned vertices, including byte/short VEC3. */
   function appendCustom(attribute: BufferAttribute): number {
-    const { array, itemSize, normalized, count } = attribute;
+    const { itemSize, count } = attribute;
+    const array = attribute.isFloat16BufferAttribute
+      ? attribute.toFloat32()
+      : attribute.array;
+    const normalized =
+      attribute.normalized && !attribute.isFloat16BufferAttribute;
     if (
       array instanceof Int32Array ||
       array instanceof Uint32Array ||
