@@ -1,5 +1,6 @@
 import { DEFAULT_MAXIMUM_BYTES, equirectangularToCube } from "@fourjs/assets";
-import { srgbToLinear, type EulerOrder } from "@fourjs/math";
+import { srgbToLinear } from "@fourjs/math";
+import { parseThreeEuler } from "./three-euler.js";
 import {
   Texture,
   createRadianceCube,
@@ -13,25 +14,6 @@ import type { Node } from "@fourjs/scene";
 import type { ThreeTextureResources } from "./three-texture.js";
 
 type SceneData = Readonly<Record<string, unknown>>;
-function rotation(value: unknown) {
-  if (value === undefined) return undefined;
-  if (
-    !Array.isArray(value) ||
-    value.length < 3 ||
-    value.length > 4 ||
-    !value.slice(0, 3).every((n) => typeof n === "number" && Number.isFinite(n))
-  )
-    throw new RangeError("Invalid Three scene environment Euler rotation.");
-  const [x, y, z, order = "XYZ"] = value;
-  if (!["XYZ", "YXZ", "ZXY", "ZYX", "YZX", "XZY"].includes(order))
-    throw new RangeError("Invalid Three scene rotation order.");
-  return {
-    x: x as number,
-    y: y as number,
-    z: z as number,
-    order: order as EulerOrder,
-  };
-}
 function coefficient(value: unknown, fallback: number) {
   if (value === undefined) return fallback;
   if (typeof value !== "number" || !Number.isFinite(value) || value < 0)
@@ -104,7 +86,9 @@ export function bindThreeEnvironment(
       });
       continue;
     }
-    const orientation = rotation(scene[field + "Rotation"]);
+    const angles = scene[field + "Rotation"];
+    const orientation =
+      angles === undefined ? undefined : parseThreeEuler(angles);
     let cube = source;
     if (source.dimension !== "cube") {
       if (binding?.mapping !== 303 && binding?.mapping !== 304)
