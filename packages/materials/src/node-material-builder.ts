@@ -482,6 +482,11 @@ export class ShaderGraphBuilder {
     });
   }
 
+  /** Model-to-clip transform for the current view and draw. */
+  modelViewProjection(): ShaderExpression {
+    return this.push({ kind: "modelViewProjection" });
+  }
+
   /**
    * Returns a new sample, preserving the original expression.
    * @internal

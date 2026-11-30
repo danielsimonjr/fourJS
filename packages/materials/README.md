@@ -6,6 +6,8 @@ Implements the MVP tier of §57–60 in [`docs/SPECIFICATION.md`](../../docs/SPE
 
 `PointMaterial` controls the size, perspective attenuation, base color, vertex colors, sprite texture and alpha cutoff of a native `PointCloud`. Set `sizeAttenuation: false` for constant pixel footprints.
 
+`HullOutlineMaterial` shades expanded back faces for closed triangle meshes with normals. Its mutable `thickness` is measured in clip space. `setColor([r,g,b])` updates the linear ink color. For other view-dependent shaders, `ShaderGraphBuilder.modelViewProjection()` supplies the current draw's model-to-clip transform in surface graphs.
+
 ## What's here
 
 - **`Material`** — the §57 base: the seven shared members (`stencil` among them, R-7) every class below extends.

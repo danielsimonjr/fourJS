@@ -506,6 +506,8 @@ function nodeExpression(
       }
       return `${fn}(t_${node.name}, s_${node.name}, ${coordinate}${extra})`;
     }
+    case "modelViewProjection":
+      return "(node.viewProjection * node.model)";
     case "time":
       return context.timeExpression;
     case "compose":

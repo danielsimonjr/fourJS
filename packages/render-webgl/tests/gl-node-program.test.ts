@@ -911,3 +911,19 @@ it("emits capture coordinates only for live material captures and requests no au
     "matcapUv",
   );
 });
+
+it("declares surface transforms in the fragment stage when reading the clip matrix", () => {
+  const graph: ShaderGraph = {
+    domain: "surface",
+    nodes: [
+      { kind: "modelViewProjection" },
+      { kind: "constant", type: "vec4", value: [0, 0, 0, 1] },
+      { kind: "binary", op: "multiply", left: 0, right: 1 },
+    ],
+    color: 2,
+  };
+  const { fragment } = emitShaderGraphGlsl(graph);
+  expect(fragment).toContain("uniform mat4 viewProjection;");
+  expect(fragment).toContain("uniform mat4 model;");
+  expect(fragment).toContain("(viewProjection * model)");
+});
