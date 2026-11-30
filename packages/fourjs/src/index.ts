@@ -384,4 +384,5 @@ export {
   parseThreeObject,
   createThreeObjectLoader,
   type ThreeObjectAsset,
+  type ThreeObjectImportOptions,
 } from "./three-object.js";

@@ -534,7 +534,7 @@ Look up a native map with `resources.resolveTexture(textureUuid)`. The binding i
 
 ### Three.js Object JSON scenes
 
-`parseThreeObject(json)` or `createThreeObjectLoader(options)` reads an `Object3D.toJSON()` document into a native root, node/resource UUID maps and node-to-animation attachments. Scene, Group, Object3D and Mesh nodes retain hierarchy, local transforms, visibility, layers and user data. Meshes reuse geometry and materials by UUID, honor material group assignments, and carry authored morph weights. Explicit matrix ownership preserves static shear. Supply a texture resolver for materials that reference texture UUIDs.
+`parseThreeObject(json)` or `createThreeObjectLoader(options)` reads an `Object3D.toJSON()` document into a native root, node/resource UUID maps and node-to-animation attachments. Scene, Group, Object3D and Mesh nodes retain hierarchy, local transforms, visibility, layers and user data. Meshes reuse geometry and materials by UUID, honor material group assignments, and carry authored morph weights. Explicit matrix ownership preserves static shear. Embedded image and texture tables populate materials automatically. The scene exposes shared maps and UV metadata through `textureResources`. Supply `resolveImage` for URL image sources or `resolveTexture` to borrow a caller-owned native map.
 
 Use `asset.animationTarget(node)` to play a clip from `asset.nodeAnimations.get(node)` relative to that subtree. It also resolves named morph targets. Set `transformAuthority = "animation"` on nodes whose transforms are animated. `asset.dispose()` detaches the imported root and releases owned GPU-facing resources.
 
