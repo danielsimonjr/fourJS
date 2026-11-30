@@ -653,7 +653,7 @@ fn anisotropyFrame(n:vec3<f32>,authored:vec4<f32>,dx:vec3<f32>,dy:vec3<f32>,ux:v
 @diagnostic(off, derivative_uniformity)
 fn toonResponse(nDotL:f32) -> f32 {
   let u = nDotL * 0.5 + 0.5;
-  ${metalRoughness ? `return textureSampleLevel(mrTexture, ${surfaceGroupUsed ? "surfaceSampler" : "mrSampler"}, vec2<f32>(u,0.0),0.0).r;` : `let width=max(0.5*fwidth(u),1e-6); return mix(0.7,1.0,smoothstep(0.7-width,0.7+width,u));`}
+  ${metalRoughness ? `return textureSample(mrTexture, ${surfaceGroupUsed ? "surfaceSampler" : "mrSampler"}, vec2<f32>(u,0.0)).r;` : `let width=max(0.5*fwidth(u),1e-6); return mix(0.7,1.0,smoothstep(0.7-width,0.7+width,u));`}
 }
 ${directLobeSource("if (draw.normalColumn2.w < 0.0) { return diffuseColor * toonResponse(nDotL); }")}
 

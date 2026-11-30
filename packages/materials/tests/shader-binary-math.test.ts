@@ -210,3 +210,12 @@ it("builds ordered switch expressions from scalar labels and compatible result v
     ).toThrow();
   }
 });
+
+it("validates the scalar predicate used to skip a fold update", () => {
+  const b = new ShaderGraphBuilder("screen");
+  expect(() =>
+    b.typeOf(
+      b.fold(1, 1, 0, (v) => v.add(1), { continueBefore: () => [1, 0] }),
+    ),
+  ).toThrow(/choose/);
+});

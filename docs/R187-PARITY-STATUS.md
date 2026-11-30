@@ -115,6 +115,21 @@ The 73 loader-family paths include 53 top-level loader modules and 20 nested sup
 | PMREMGenerator        | Native environment filtering builds GGX roughness levels. The tests cover sampling and energy behavior. [Prefilter](../packages/render/tests/prefilter-environment.test.ts) · [Energy comparison](../packages/render/tests/ggx-energy.test.mjs)                                                                                                                                                 |
 | TextureUtils          | Native texture mapping covers contain, cover and fill. Memory helpers describe native byte layouts by format and mip level. [Texture inventory](R187-TEXTURES.md)                                                                                                                                                                                                                               |
 
+### Core helper modules
+
+The r187 `src/helpers` directory has 13 modules. The table maps their visible functionality to native entry points.
+
+| r187 helper                                                     | Native entry point and verified scope                                                                                                                           |
+| --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ArrowHelper                                                     | `ArrowGuide` has a movable shaft, cone, direction and length.                                                                                                   |
+| AxesHelper, GridHelper, PolarGridHelper                         | `axesGeometry`, `gridGeometry` and `polarGridGeometry` provide colored line streams.                                                                            |
+| Box3Helper, BoxHelper                                           | `boxLineGeometry` and `setBoxFromObject` provide box edges and subtree bounds. A live bound-to-target guide remains unverified.                                 |
+| CameraHelper                                                    | `CameraHelper` draws the camera frustum and updates its colors and pose.                                                                                        |
+| DirectionalLightHelper, HemisphereLightHelper, PointLightHelper | `collectLightGuide` draws directional, hemispherical and point light shapes. Exact r187 geometry and update behavior remain unverified.                         |
+| PlaneHelper                                                     | `PlaneGuide` updates an outline and translucent face from a mutable plane. [Transformed r187 vertex comparisons](../packages/fourjs/tests/plane-guide.test.mjs) |
+| SkeletonHelper                                                  | `SkeletonGuide.updatePose` refreshes bone links.                                                                                                                |
+| SpotLightHelper                                                 | `SpotLightHelper` displays and updates the light cone.                                                                                                          |
+
 ### Core curve modules and ShapeUtils
 
 The r187 `src/extras/curves` directory contains ten curve implementations and the `Curves.js` barrel. These are separate from the addon curve inventory below.

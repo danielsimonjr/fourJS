@@ -6,6 +6,7 @@ import {
   UnlitMaterial,
   StandardMaterial,
   ShadowMaterial,
+  ToonMaterial,
 } from "@fourjs/materials";
 import { Skeleton, Bone, Group } from "@fourjs/scene";
 import { parseThreeObject, writeThreeObject } from "../src/index.ts";
@@ -20,6 +21,7 @@ it("checks material maps, reserved attributes and inconsistent skeletal inputs b
   for (const material of [
     new UnlitMaterial({ map: tex }),
     new ShadowMaterial({ map: tex }),
+    new ToonMaterial({ gradientMap: tex }),
     new StandardMaterial({ map: tex }),
     new StandardMaterial({ normalMap: tex }),
     new StandardMaterial({ emissiveMap: tex }),

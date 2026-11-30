@@ -176,7 +176,7 @@ Set `builder.alphaDiscard` on a surface graph to clip at a positive cutoff, appl
 
 Classic lighting samples a material-owned environment binding with the final surface normal and camera ray. Supply a native cube or a latitude–longitude 2D texture, select reflection or refraction, and combine the sampled color with the lit surface using multiply, mix or add. A borrowed environment texture can be shared across materials.
 
-Pass an optional fifth callback to `builder.fold(count, maximum, initial, update, breakBefore)` to stop accumulating at the first nonzero predicate. It receives the current value and zero-based index before the update. The shader still evaluates a bounded expression graph.
+Pass an optional fifth callback to `builder.fold(count, maximum, initial, update, breakBefore)` to stop accumulating at the first nonzero predicate. It receives the current value and zero-based index before the update. Pass an options object with `breakBefore` and/or `continueBefore` to skip individual updates as well. A nonzero continue predicate preserves the accumulator for that iteration. The shader still evaluates a bounded expression graph.
 
 Use `builder.switchValue(selector, cases, otherwise)` for a multiway selection. Each case supplies an array of scalar `labels` and a `value`. The first matching case wins, and each alternative must have the same result type. Labels can be live uniforms or expressions.
 
