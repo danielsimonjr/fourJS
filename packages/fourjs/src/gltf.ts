@@ -490,7 +490,16 @@ export function instantiateGltf(
   // material — glTF's own: white, metallic 1, roughness 1 — is created only
   // when a primitive needs it, and shared within the call.
   const materials: StandardMaterial[] = [];
-  const materialOptions = asset.materials.map((record) => ({
+  const flat = new Set<number | null>(),
+    smooth = new Set<number | null>();
+  for (const mesh of asset.meshes) {
+    for (const primitive of mesh.primitives) {
+      if (primitive.mode === "triangles" && !primitive.gaussianSplats)
+        (primitive.normals ? smooth : flat).add(primitive.material);
+    }
+  }
+  const materialOptions = asset.materials.map((record, index) => ({
+    flatShading: flat.has(index) && !smooth.has(index),
     textureTransforms: materialTextureTransforms(record),
     vertexColors: true,
     unlit: record.unlit,
@@ -612,18 +621,32 @@ export function instantiateGltf(
   }));
   for (const options of materialOptions)
     materials.push(new StandardMaterial(options));
-  let defaultMaterial: StandardMaterial | null = null;
-  const materialFor = (index: number | null): StandardMaterial => {
-    if (index !== null) {
-      return materials[index];
+  const defaultOptions = {
+    vertexColors: true,
+    metalness: 1,
+    roughness: 1,
+    flatShading: flat.has(null) && !smooth.has(null),
+  };
+  let defaultMaterial: StandardMaterial | undefined;
+  const facetedMaterials = new Map<number | null, StandardMaterial>();
+  const materialFor = (
+    index: number | null,
+    flatShading: boolean,
+  ): StandardMaterial => {
+    const base =
+      index === null
+        ? (defaultMaterial ??= new StandardMaterial(defaultOptions))
+        : materials[index];
+    if (!flatShading || base.flatShading) return base;
+    let variant = facetedMaterials.get(index);
+    if (!variant) {
+      variant = new StandardMaterial({
+        ...(index === null ? defaultOptions : materialOptions[index]),
+        flatShading: true,
+      });
+      facetedMaterials.set(index, variant);
     }
-    defaultMaterial ??= new StandardMaterial({
-      vertexColors: true,
-      baseColor: [1, 1, 1, 1],
-      metalness: 1,
-      roughness: 1,
-    });
-    return defaultMaterial;
+    return variant;
   };
 
   // Which nodes are joints of any skin — those instantiate as Bones.
@@ -676,11 +699,12 @@ export function instantiateGltf(
         const count = instances?.count ?? 1;
         const colors = instances?.attributes.get("_COLOR_0");
         const basic = meshRecord.primitives[p].mode !== "triangles";
+        const flatShading = !basic && !meshRecord.primitives[p].normals;
         const base = splats
           ? undefined
           : basic
             ? basicMaterial(materialIndex)
-            : materialFor(materialIndex);
+            : materialFor(materialIndex, flatShading);
         for (let instance = 0; instance < count; instance++) {
           const mesh = splats
             ? new GaussianSplatMesh(splats)
@@ -699,9 +723,15 @@ export function instantiateGltf(
             if (mesh instanceof GaussianSplatMesh) {
               mesh.material.setColor(red, green, blue, alpha);
             } else {
-              const key = [materialIndex, basic, red, green, blue, alpha].join(
-                ",",
-              );
+              const key = [
+                materialIndex,
+                basic,
+                flatShading,
+                red,
+                green,
+                blue,
+                alpha,
+              ].join(",");
               let material = tintedMaterials.get(key);
               if (!material) {
                 const [r, g, b, a] = base!.baseColor;
@@ -711,6 +741,7 @@ export function instantiateGltf(
                     : materialIndex === null
                       ? { vertexColors: true, metalness: 1, roughness: 1 }
                       : materialOptions[materialIndex]),
+                  flatShading,
                   baseColor: [r * red, g * green, b * blue, a * alpha],
                 });
                 tintedMaterials.set(key, material);

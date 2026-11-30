@@ -165,3 +165,8 @@ Point and line primitives in a glTF scene use an unlit material derived from
 base color, texture and opacity. Triangles referencing the same material keep
 their physical shading. Chromium readbacks compare colored point and line
 pixels with r187 GLTFLoader in a scene without lights on WebGL2 and WebGPU.
+
+Triangles without authored normals use geometric face normals, including
+indexed primitives. A folded-surface browser fixture compares shading across
+the crease with r187 and checks a second primitive that supplies smooth normals
+and references the same material.
