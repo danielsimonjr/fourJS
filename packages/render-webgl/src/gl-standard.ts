@@ -1,3 +1,4 @@
+import { glClusters } from "./gl-cluster-registry.js";
 import { ALPHA_HASH_GLSL } from "./alpha-hash.js";
 import { IRIDESCENCE_GLSL } from "./gl-iridescence.js";
 import { useFogProgram } from "./gl-program.js";
@@ -1020,9 +1021,11 @@ export class StandardProgram implements Disposable {
       gl,
       "standard",
       STANDARD_VERTEX_SHADER_SOURCE,
-      STANDARD_FRAGMENT_SHADER_SOURCE,
+      glClusters?.shader(gl, STANDARD_FRAGMENT_SHADER_SOURCE) ??
+        STANDARD_FRAGMENT_SHADER_SOURCE,
     );
     try {
+      glClusters?.bind(gl, program);
       const names = [
         "viewProjection",
         "model",
