@@ -1,3 +1,12 @@
+import {
+  bindColladaJoints,
+  type ColladaJointControl,
+} from "./collada-joints.js";
+import {
+  sampleColladaMorph,
+  sampleColladaSkinGeometry,
+  type ColladaMorph,
+} from "@fourjs/assets";
 import type {
   ColladaScene,
   ColladaSceneNode,
@@ -20,11 +29,19 @@ import {
 } from "@fourjs/scene";
 import { colladaCamera, colladaLight } from "./collada-optics.js";
 
+/** One instance of a position morph controller. Weights apply to all its material draws. */
+export interface ColladaMorphInstance {
+  node: Group;
+  controller: ColladaMorph;
+  setWeights(weights: ArrayLike<number>): void;
+}
 /** Native mesh scene. The instance owns its meshes, geometry and materials. The caller owns supplied textures. */
 export interface ColladaInstance {
+  joints: ReadonlyMap<string, ColladaJointControl>;
   scene: Group;
   nodes: ReadonlyMap<ColladaSceneNode, Group>;
   meshes: readonly Mesh<StandardMaterial>[];
+  morphs: readonly ColladaMorphInstance[];
   /** Projection instances in visual-scene traversal order. */
   cameras: readonly (OrthographicCamera | PerspectiveCamera)[];
   /** Light instances, including additive constant-radiance ambient probes. */
@@ -134,8 +151,11 @@ export function instantiateCollada(
 ): ColladaInstance {
   const scene = new Group(),
     nodes = new Map<ColladaSceneNode, Group>(),
-    meshes: Mesh<StandardMaterial>[] = [],
-    cameras: ReturnType<typeof colladaCamera>[] = [],
+    meshes: Mesh<StandardMaterial>[] = [];
+  const morphs: ColladaMorphInstance[] = [];
+  const skinUpdates: (() => void)[] = [];
+  const deformable: BufferGeometry[] = [];
+  const cameras: ReturnType<typeof colladaCamera>[] = [],
     lights: ReturnType<typeof colladaLight>[] = [];
   const byId = new Map<string, ColladaMeshDraw[]>();
   for (const draw of asset.draws) {
@@ -178,7 +198,10 @@ export function instantiateCollada(
       group.add(child);
       lights.push(child);
     }
-    for (const instance of source.geometries)
+    for (const instance of source.geometries) {
+      const skin = instance.skin;
+      const controller = skin?.skin.morph ?? instance.morph;
+      const parts: { draw: ColladaMeshDraw; geometry: BufferGeometry }[] = [];
       for (const draw of byId.get(instance.geometry) ?? []) {
         const symbol = draw.material ?? "",
           mat = asset.materials.get(instance.materials.get(symbol) ?? symbol);
@@ -194,32 +217,85 @@ export function instantiateCollada(
           material = materialFor(mat, textures);
           materials.set(mat, material);
         }
-        const variants =
-          geometries.get(draw) ?? new Map<number, BufferGeometry>();
-        geometries.set(draw, variants);
-        let geom = variants.get(set);
-        if (!geom) {
+        let geom: BufferGeometry | undefined;
+        if (controller || skin) {
           geom = geometryFor(draw, set);
-          variants.set(set, geom);
+          deformable.push(geom);
+          parts.push({ draw, geometry: geom });
+        } else {
+          const variants =
+            geometries.get(draw) ?? new Map<number, BufferGeometry>();
+          geometries.set(draw, variants);
+          geom = variants.get(set);
+          if (!geom) {
+            geom = geometryFor(draw, set);
+            variants.set(set, geom);
+          }
         }
         const mesh = new Mesh(geom, material);
         mesh.name = draw.geometry;
-        group.add(mesh);
+        (skin ? scene : group).add(mesh);
         meshes.push(mesh);
       }
+      if (skin) {
+        let activeWeights = controller?.weights.slice();
+        function update(weights = activeWeights) {
+          const poses = parts.map(({ draw }) =>
+            sampleColladaSkinGeometry(asset, skin!, draw, weights),
+          );
+          for (let i = 0; i < parts.length; i++) {
+            const { draw, geometry } = parts[i],
+              pose = poses[i];
+            geometry.positions = pose.positions;
+            if (pose.normals) geometry.normals = pose.normals;
+            else if (draw.mode === "triangles") geometry.computeVertexNormals();
+          }
+        }
+        update();
+        skinUpdates.push(update);
+        if (controller)
+          morphs.push({
+            node: group,
+            controller,
+            setWeights(weights) {
+              const next = Float32Array.from(weights);
+              update(next);
+              activeWeights = next;
+            },
+          });
+      } else if (controller) {
+        const setWeights = (weights: ArrayLike<number>) => {
+          const poses = parts.map(({ draw }) =>
+            sampleColladaMorph(controller, draw, weights),
+          );
+          if (poses.some((p) => !p.every(Number.isFinite)))
+            throw new RangeError("COLLADA morph position overflow.");
+          for (let i = 0; i < parts.length; i++) {
+            const { geometry, draw } = parts[i];
+            geometry.positions = poses[i];
+            if (draw.mode === "triangles") geometry.computeVertexNormals();
+          }
+        };
+        setWeights(controller.weights);
+        morphs.push({ controller, node: group, setWeights });
+      }
+    }
     for (const child of source.children) visit(child, group);
   }
   function dispose() {
     scene.parent?.remove(scene);
     for (const m of meshes) m.dispose();
+    for (const g of deformable) g.dispose();
     for (const variants of geometries.values())
       for (const g of variants.values()) g.dispose();
     for (const m of materials.values()) m.dispose();
     geometries.clear();
     materials.clear();
   }
+  let kinematics: ReturnType<typeof bindColladaJoints>;
   try {
     for (const n of asset.nodes) visit(n, scene);
+    kinematics = bindColladaJoints(asset, nodes);
   } catch (error) {
     dispose();
     throw error;
@@ -228,12 +304,16 @@ export function instantiateCollada(
     scene,
     nodes,
     meshes,
+    morphs,
     cameras,
     lights,
     dispose,
+    joints: kinematics.joints,
     syncTransforms() {
+      for (const update of skinUpdates) update();
       for (const [source, node] of nodes)
         node.transform.setLocalMatrix(new Matrix4().fromArray(source.matrix));
+      kinematics.sync();
     },
   };
 }

@@ -774,7 +774,7 @@ describe("§33 is blind to the blend (§33)", () => {
 
   it("is identical across two identical blended runs (§33, §34)", async () => {
     const run = async (): Promise<{ checksum: number; pose: number[] }> => {
-      const { adapter, world } = await readyWorld();
+      const { world } = await readyWorld();
       const node = bodyNode({ physicsWeight: 0.25, animationWeight: 0.75 });
       world.addBody(node);
       const target = node.getComponent(PoseTarget);
@@ -787,7 +787,6 @@ describe("§33 is blind to the blend (§33)", () => {
         target.rotation.copy(rotation(new Vector3(0, 0, 1), i * 0.05));
         world.step(DT);
       }
-      void adapter;
       return {
         checksum: world.checksum(),
         pose: [

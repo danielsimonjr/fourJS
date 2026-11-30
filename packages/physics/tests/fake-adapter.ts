@@ -376,8 +376,7 @@ export class FakeSolverAdapter
     );
   }
 
-  destroyJoint(handle: PhysicsJointHandle): void {
-    void handle;
+  destroyJoint(_handle: PhysicsJointHandle): void {
     throw new FourError(
       "NOT_IMPLEMENTED",
       "Joints are staged to Phase 6 (plan P5-4); FakeJointSolverAdapter is the double that has them.",

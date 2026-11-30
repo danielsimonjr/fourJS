@@ -466,6 +466,12 @@ export {
   type VisibilityRegion,
 } from "./bounds-visibility.js";
 
+export { ClippingGroup } from "./clipping-group.js";
+
 export { IesProfileBank } from "./ies-bank.js";
 
-export { ClippingGroup } from "./clipping-group.js";
+export {
+  BatchedMesh,
+  type BatchedMeshOptions,
+  type BatchSortMode,
+} from "./batched-mesh.js";

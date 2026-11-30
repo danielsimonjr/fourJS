@@ -9,13 +9,38 @@ function compose(a: Float32Array, b: Float32Array) {
     reject("COLLADA skin transform overflow."),
   );
 }
-/** Sample posed positions in document world coordinates. Joint local matrices and optional morph weights may be animated by the caller. */
+/** Sample posed positions in document world coordinates, optionally overriding the controller's morph weights. */
 export function sampleColladaSkin(
   scene: ColladaScene,
   instance: ColladaSkinInstance,
   draw: ColladaMeshDraw,
   morphWeights?: ArrayLike<number>,
 ): Float32Array {
+  return pose(scene, instance, draw, morphWeights).positions;
+}
+/** Sample world-space positions and authored normals for native rendering. Missing normals remain available for geometry generation. */
+export function sampleColladaSkinGeometry(
+  scene: ColladaScene,
+  instance: ColladaSkinInstance,
+  draw: ColladaMeshDraw,
+  morphWeights?: ArrayLike<number>,
+) {
+  const attr = draw.attributes.get("NORMAL");
+  return pose(
+    scene,
+    instance,
+    draw,
+    morphWeights,
+    attr?.width === 3 ? attr.array : undefined,
+  );
+}
+function pose(
+  scene: ColladaScene,
+  instance: ColladaSkinInstance,
+  draw: ColladaMeshDraw,
+  morphWeights?: ArrayLike<number>,
+  sourceNormals?: Float32Array,
+) {
   const { skin, skeletons } = instance,
     roots = new Set(skeletons),
     found = new Set<string>(),
@@ -64,6 +89,8 @@ export function sampleColladaSkin(
     : attr.array;
   const out = new Float32Array(base.length);
   const sums = new Float64Array(3);
+  const linear = new Float64Array(9);
+  const normals = sourceNormals && new Float32Array(base.length);
   for (let i = 0; i < ids.length; i++) {
     const v = ids[i],
       x = base[3 * i],
@@ -71,6 +98,7 @@ export function sampleColladaSkin(
       z = base[3 * i + 2];
     if (v + 1 >= skin.offsets.length) reject("Invalid COLLADA skin vertex.");
     sums.fill(0);
+    if (normals) linear.fill(0);
     let total = 0;
     for (let j = skin.offsets[v]; j < skin.offsets[v + 1]; j++) {
       const w = skin.weights[j];
@@ -80,6 +108,9 @@ export function sampleColladaSkin(
           : palette[skin.jointIndices[j]];
       for (let k = 0; k < 3; k++)
         sums[k] += w * (m[k] * x + m[k + 4] * y + m[k + 8] * z + m[k + 12]);
+      if (normals)
+        for (let c = 0; c < 3; c++)
+          for (let r = 0; r < 3; r++) linear[c * 3 + r] += w * m[c * 4 + r];
       total += w;
     }
     for (let k = 0; k < 3; k++) {
@@ -90,6 +121,40 @@ export function sampleColladaSkin(
       if (!Number.isFinite(out[3 * i + k]))
         reject("COLLADA skin position overflow.");
     }
+    if (normals && sourceNormals) {
+      if (!total)
+        for (let c = 0; c < 3; c++)
+          for (let r = 0; r < 3; r++)
+            linear[c * 3 + r] = skin.bindShape[c * 4 + r];
+      transformNormal(linear, sourceNormals, normals, i * 3);
+    }
   }
-  return out;
+  return { positions: out, normals };
+}
+
+// Normalize the inverse-transpose of the blended linear transform. Its scalar weight normalization cancels.
+function transformNormal(
+  m: Float64Array,
+  source: Float32Array,
+  out: Float32Array,
+  i: number,
+) {
+  const [a, b, c, d, e, f, g, h, j] = m;
+  const x = source[i],
+    y = source[i + 1],
+    z = source[i + 2];
+  const c0 = e * j - f * h,
+    c1 = f * g - d * j,
+    c2 = d * h - e * g;
+  const nx = c0 * x + (h * c - j * b) * y + (b * f - c * e) * z;
+  const ny = c1 * x + (j * a - g * c) * y + (c * d - a * f) * z;
+  const nz = c2 * x + (g * b - h * a) * y + (a * e - b * d) * z;
+  const det = a * c0 + b * c1 + c * c2;
+  const length = Math.hypot(nx, ny, nz);
+  if (det && length) {
+    const scale = Math.sign(det) / length;
+    out[i] = nx * scale;
+    out[i + 1] = ny * scale;
+    out[i + 2] = nz * scale;
+  }
 }
