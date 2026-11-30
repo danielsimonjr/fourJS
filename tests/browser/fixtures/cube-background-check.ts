@@ -342,6 +342,21 @@ export function registerCubeBackgroundTest(): void {
       values[0].samples[0][0] + 40,
     );
   });
+  test("toon shader variants match r187 under tilted lighting and an offset viewport", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "toon-styles-page.ts", "[data-toon-styles='ready']");
+    const frames = await page.evaluate(
+      (gpu) => window.toonStylesProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(frames).toHaveLength(12);
+    for (const frame of frames) {
+      expect(frame.compared).toBeGreaterThan(500);
+      expect(frame.max, JSON.stringify(frame)).toBeLessThanOrEqual(1);
+    }
+    expect(frames.filter((f) => f.style === "hatching")[0].colors).toBe(5);
+  });
   test("toon lighting samples signed light angles and a mutable red-channel ramp without mesh UVs", async ({
     page,
   }, info) => {

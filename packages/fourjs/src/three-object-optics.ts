@@ -113,6 +113,7 @@ function camera(data: RecordData) {
           near,
           far,
           zoom,
+          focus: value(data, "focus", 10),
           filmGauge: value(data, "filmGauge", 35),
           filmOffset: value(data, "filmOffset", 0),
           autoAspect: false,

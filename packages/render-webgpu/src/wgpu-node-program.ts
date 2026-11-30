@@ -550,6 +550,10 @@ function nodeExpression(
       return node.kind === "modelMatrix" ? "node.model" : "node.viewProjection";
     case "modelViewProjection":
       return "(node.viewProjection * node.model)";
+    case "interpolate":
+      return `input.v_value${node.source}`;
+    case "fragmentPixel":
+      return "vec2<f32>(input.position.x, node.params.z - input.position.y)";
     case "faceDirection":
       return "select(-1.0, 1.0, frontFacing)";
     case "time":
@@ -894,6 +898,9 @@ fn matcapUv(position:vec3<f32>, normal:vec3<f32>, eye:vec3<f32>)->vec2<f32> {
   for (const [index, input] of customVaryings.entries()) {
     code += `  @location(${String(fragmentAttributes.length + index)}) ${customInputName(input)} : ${WGSL_TYPES[input.type]},\n`;
   }
+  for (const [index, id] of analysis.varyingSources.entries()) {
+    code += `  @location(${fragmentAttributes.length + customVaryings.length + index}) v_value${id} : ${WGSL_TYPES[analysis.nodeTypes[id]]},\n`;
+  }
   code += "};\n\n@vertex\nfn ";
   code += `${VERTEX_ENTRY_POINT}(\n`;
   code += vertexStreams
@@ -911,8 +918,10 @@ fn matcapUv(position:vec3<f32>, normal:vec3<f32>, eye:vec3<f32>)->vec2<f32> {
     code += `  output.${name} = ${name};\n`;
   }
   const offset = graph.positionOffset;
-  if (offset !== undefined) {
+  if (offset !== undefined || analysis.varyingSources.length) {
     code += emitLocals(graph, context, analysis.offsetReachable, "vertex");
+    for (const id of analysis.varyingSources)
+      code += `  output.v_value${id} = n${id};\n`;
   }
   const displaced =
     offset === undefined ? "position" : `(position + n${String(offset)})`;
@@ -1446,7 +1455,7 @@ export class WgpuNodePipelineStore
     }
     staging[base + 32] = material.opacity ?? 1;
     staging[base + 33] = frame.renderTime;
-    staging[base + 34] = 0;
+    staging[base + 34] = frame.surfaceHeight ?? 0;
     staging[base + 35] = 0;
     let lane = base + 36;
     for (const uniform of record.emitted.uniforms) {

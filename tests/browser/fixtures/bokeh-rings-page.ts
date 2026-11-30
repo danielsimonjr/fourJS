@@ -9,7 +9,7 @@ import {
   Mesh,
   createBokehPass,
   createDepthLimitedBlurPass,
-  createOpticalBokehPass,
+  createOpticalBokehPasses,
   createBokehDepthPass,
   type OpticalBokehOptions,
 } from "@fourjs/render";
@@ -45,6 +45,10 @@ async function probe(gpu: boolean) {
     target = new RenderTarget({ width: w, height: h });
   const rs = new THREE.WebGLRenderTarget(w, h),
     rt = new THREE.WebGLRenderTarget(w, h);
+  const scratch = [
+    new RenderTarget({ width: w, height: h, format: "rgba16float" }),
+    new RenderTarget({ width: w, height: h, format: "rgba16float" }),
+  ] as const;
   const pattern = new Uint8Array(w * h * 4);
   for (let y = 0; y < h; y++)
     for (let x = 0; x < w; x++)
@@ -202,6 +206,27 @@ async function probe(gpu: boolean) {
               highlightGain: 0,
             },
           ];
+          variants.push(
+            {
+              rings: 6,
+              samples: 6,
+              maxBlur: 2,
+              focusPoint: [0.8, 0.5],
+              dithering: 0,
+            },
+            {
+              rings: 7,
+              samples: 5,
+              pentagon: true,
+              manualFocusFalloff: true,
+              focusPoint: null,
+              focusDistance: 5.5,
+              depthBlur: true,
+              vignetting: true,
+              showFocus: true,
+              dithering: 0,
+            },
+          );
           for (const options of variants) {
             const ref = new ShaderPass({
               ...OpticalShader,
@@ -238,9 +263,11 @@ async function probe(gpu: boolean) {
               ref.uniforms.focusCoords.value.set(
                 ...(options.focusPoint ?? [0, 0]),
               );
-              renderer.renderEffect(
-                createOpticalBokehPass({ source, target, camera, ...options }),
-              );
+              for (const draw of createOpticalBokehPasses(
+                { source, target, camera, ...options },
+                scratch,
+              ))
+                renderer.renderEffect(draw);
               ref.render(reference, rt, rs, 0, false);
               const rgba = new Uint8Array(await renderer.readPixels(target)),
                 oracle = new Uint8Array(rgba.length);
@@ -352,6 +379,7 @@ async function probe(gpu: boolean) {
     }
     return { results, optical, depthBlur };
   } finally {
+    scratch.forEach((t) => t.dispose());
     map.dispose();
     material.dispose();
     source.dispose();
