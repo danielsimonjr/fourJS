@@ -42,7 +42,10 @@ test("routes each main push through full CI once and preserves the standalone PR
 
 test("serializes privileged main-only work after verification and preserves the npm credential policy", () => {
   assert.equal(publish.needs, "ci");
-  assert.equal(publish.if, "github.ref == 'refs/heads/main'");
+  assert.equal(
+    publish.if,
+    "github.ref == 'refs/heads/main' && needs.ci.outputs.superseded != 'true'",
+  );
   assert.deepEqual(publish.concurrency, {
     group: "release",
     "cancel-in-progress": false,
@@ -104,4 +107,60 @@ test("accepts the verified SHA, skips an older SHA and fails closed when main ca
   const [status, result] = check(next);
   assert.notEqual(status, 0);
   assert.equal(result, "");
+});
+
+test("preflights only validated main pushes in the existing read-only aggregate and forwards its output", () => {
+  const aggregate = ci.jobs.ci;
+  const tip = aggregate.steps.at(-1);
+  assert.equal(
+    aggregate.steps.at(-2).run,
+    'test "$RESULTS" = success,success,success',
+  );
+  assert.equal(tip.id, "tip");
+  assert.equal(
+    tip.if,
+    "inputs.check_release_tip && github.event_name == 'push' && github.ref == 'refs/heads/main'",
+  );
+  assert.equal(ci.on.workflow_call.inputs.check_release_tip.default, false);
+  assert.equal(release.jobs.ci.with.check_release_tip, true);
+  assert.deepEqual(aggregate.permissions, { contents: "read" });
+  assert.equal(
+    aggregate.outputs.superseded,
+    "${{ steps.tip.outputs.superseded }}",
+  );
+  assert.equal(
+    ci.on.workflow_call.outputs.superseded.value,
+    "${{ jobs.ci.outputs.superseded }}",
+  );
+});
+
+test("skips the privileged queue only after a successful lookup of a different valid SHA", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "four-release-lookup-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const output = join(dir, "output"),
+    current = "a".repeat(40),
+    next = "b".repeat(40);
+  const script = ci.jobs.ci.steps.at(-1).run;
+  const lookup = (tip, status) => {
+    writeFileSync(output, "");
+    const shell =
+      'gh() { [[ "$*" == "api repos/example/four/git/ref/heads/main --jq .object.sha" ]] || return 99; echo "$TEST_TIP"; return "$TEST_STATUS"; }\n';
+    const result = spawnSync("bash", ["-e", "-c", shell + script], {
+      env: {
+        ...process.env,
+        GITHUB_REPOSITORY: "example/four",
+        GITHUB_SHA: current,
+        GITHUB_OUTPUT: output,
+        TEST_TIP: tip,
+        TEST_STATUS: String(status),
+      },
+    });
+    assert.equal(result.status, 0);
+    return readFileSync(output, "utf8").trim();
+  };
+  assert.equal(lookup(next, 0), "superseded=true");
+  assert.equal(lookup(current, 0), "");
+  assert.equal(lookup(next, 1), "");
+  for (const invalid of ["", "null", "incomplete", next + "\n" + current])
+    assert.equal(lookup(invalid, 0), "");
 });
