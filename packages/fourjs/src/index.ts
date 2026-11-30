@@ -1,4 +1,5 @@
 export { instantiateFbx, type FbxInstance } from "./fbx.js";
+export { instantiateMaterialXSurface } from "./materialx.js";
 export { instantiateLwo, type LwoInstance } from "./lwo.js";
 export { ArrowGuide, type ArrowGuideOptions } from "./arrow-guide.js";
 // The umbrella package (§98): one namespace per workspace package, plus the
@@ -285,6 +286,18 @@ export {
 } from "./collada.js";
 
 export type { ColladaJointControl } from "./collada-joints.js";
+export {
+  createKmzSceneLoader,
+  createNativeColladaLoader,
+  instantiateTexturedCollada,
+  type ColladaImageOptions,
+  type KmzSceneLoaderOptions,
+} from "./collada-images.js";
+export type { ColladaTextures } from "./collada.js";
+
+export { collectVertexDirections } from "./vertex-directions.js";
+
+export { collectLightGuide, type LightGuideOptions } from "./light-guides.js";
 
 export {
   createAnimationPathGuide,

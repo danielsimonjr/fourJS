@@ -1,7 +1,27 @@
 import { BufferGeometry, CpuSkinning } from "@fourjs/geometry";
 import type { Material } from "@fourjs/materials";
 import type { Plane } from "@fourjs/math";
-import { materialClippers, type WorldClipDraw } from "./world-clip-registry.js";
+import {
+  registerWorldClip,
+  type WorldClipDraw,
+} from "./world-clip-registry.js";
+
+const materialClippers = new WeakMap<
+  Material,
+  (node: object, draw: WorldClipDraw) => void
+>();
+type ApplyClip = Parameters<typeof registerWorldClip>[0];
+/** Registers the optional group pass after per-material primitive clipping. */
+export const groupClipping: { apply?: ApplyClip } = {};
+
+/** Installs mesh clipping on first use; applications without planes omit the implementation. */
+export function enableWorldClipping(): void {
+  registerWorldClip(applyWorldClipping);
+}
+const applyWorldClipping: ApplyClip = (node, item, poses) => {
+  materialClippers.get(node.material)?.(node, item);
+  return groupClipping.apply?.(node, item, poses);
+};
 
 type Vertex = number[];
 type Polygon = Vertex[];
@@ -158,9 +178,32 @@ export function setMaterialClippingPlanes(
     );
   if (mode !== "union" && mode !== "intersection")
     throw new RangeError("Unknown clipping mode.");
-  const caches = new Map<object, CachedClip>();
-  const apply = (node: object, draw: WorldClipDraw) => {
-    if (!planes.length) return;
+  enableWorldClipping();
+  const clipper = new GeometryClipper();
+  const apply = (node: object, draw: WorldClipDraw) =>
+    clipper.apply(node, draw, planes, mode === "intersection");
+  materialClippers.set(material, apply);
+  return {
+    dispose() {
+      if (materialClippers.get(material) === apply)
+        materialClippers.delete(material);
+      clipper.dispose();
+    },
+  };
+}
+
+/** Reuses the generated geometry for each draw affected by one clipping stage. */
+export class GeometryClipper {
+  private readonly caches = new Map<object, CachedClip>();
+  /** Clips the current draw, caching its interpolated vertex streams. */
+  apply(
+    node: object,
+    draw: WorldClipDraw,
+    planes: readonly Plane[],
+    intersection: boolean,
+    bakeMorph = false,
+  ) {
+    if (!planes.length && !bakeMorph) return;
     const m = draw.worldMatrix.elements;
     const equations = planes.map(({ normal: { x, y, z }, constant: c }) => {
       if (![x, y, z, c].every(Number.isFinite) || !(x || y || z))
@@ -171,13 +214,13 @@ export function setMaterialClippingPlanes(
         (i) => m[i] * x + m[i + 1] * y + m[i + 2] * z + m[i + 3] * c,
       );
     });
-    let cache = caches.get(node);
+    let cache = this.caches.get(node);
     if (!cache) {
       cache = {
         output: new BufferGeometry({ positions: new Float32Array(0) }),
         state: [],
       };
-      caches.set(node, cache);
+      this.caches.set(node, cache);
     }
     let source = draw.geometry,
       morph = draw.morphWeights;
@@ -192,7 +235,7 @@ export function setMaterialClippingPlanes(
       draw.kind = draw.kind === "skinned-lit" ? "lit" : "unlit";
       morph = null;
     }
-    const state = [equations.length, ...equations.flat()];
+    const state = [Number(intersection), equations.length, ...equations.flat()];
     if (morph) state.push(...morph);
     if (
       cache.source !== source ||
@@ -200,30 +243,20 @@ export function setMaterialClippingPlanes(
       state.length !== cache.state.length ||
       state.some((v, i) => v !== cache.state[i])
     ) {
-      clipGeometry(
-        source,
-        cache.output,
-        equations,
-        mode === "intersection",
-        morph,
-      );
+      clipGeometry(source, cache.output, equations, intersection, morph);
       cache.source = source;
       cache.version = source.version;
       cache.state = state;
     }
     draw.geometry = cache.output;
     draw.morphWeights = null;
-  };
-  materialClippers.set(material, apply);
-  return {
-    dispose() {
-      if (materialClippers.get(material) === apply)
-        materialClippers.delete(material);
-      for (const cache of caches.values()) {
-        cache.output.dispose();
-        cache.skin?.dispose();
-      }
-      caches.clear();
-    },
-  };
+  }
+  /** Releases all generated geometries and deformation caches. */
+  dispose() {
+    for (const cache of this.caches.values()) {
+      cache.output.dispose();
+      cache.skin?.dispose();
+    }
+    this.caches.clear();
+  }
 }

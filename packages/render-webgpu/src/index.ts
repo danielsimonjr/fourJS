@@ -450,4 +450,10 @@ export { registerWebgpuIesLights } from "./wgpu-ies.js";
 
 export { WebgpuColorAttachmentPass } from "./color-attachments.js";
 
+export {
+  copyWebgpuTextureSlice,
+  renderWebgpuTextureSlice,
+  readWebgpuTextureSlice,
+} from "./texture-slice.js";
+
 export { registerWebgpuVarianceShadows } from "./wgpu-variance-shadows.js";

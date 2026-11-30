@@ -4,6 +4,13 @@ Asset system. Part of [fourJS](../../README.md).
 
 Implements the MVP tier of §76–78 in [`docs/SPECIFICATION.md`](../../docs/SPECIFICATION.md); shipped in Phase 11 (§113a).
 
+`createMaterialXLoader()` reads named MaterialX surface materials linked to
+`standard_surface` definitions. Authored scalar and color values may be literal
+inputs or references to top-level constant nodes.
+Named graph outputs may use interface inputs, constant colors and component-wise
+add, subtract, multiply, divide, power, minimum and maximum operations. Scalar
+operands broadcast across color components.
+
 ## HDR JPEG XL
 
 Import `createJxlLoader` from `@fourjs/assets/jxl`. The returned first-frame

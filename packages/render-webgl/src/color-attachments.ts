@@ -1,3 +1,4 @@
+import type { BufferGeometry } from "@fourjs/geometry";
 import {
   validateColorAttachments,
   type RenderTarget,
@@ -27,9 +28,15 @@ export class WebglColorAttachmentPass {
   constructor(private readonly shader: AttachmentShader) {}
 
   /** Writes fragment output location i into targets[i], leaving other renderer state and target depth untouched. */
-  render(renderer: WebglRenderer, targets: readonly RenderTarget[]): void {
+  render(
+    renderer: WebglRenderer,
+    targets: readonly RenderTarget[],
+    geometry?: BufferGeometry,
+  ): void {
     validateColorAttachments(targets);
-    const { gl, targets: cache } = renderer[webglTargetResources]();
+    if (Boolean(geometry) !== Boolean(this.shader.meshVertex))
+      throw new Error("Mesh vertex stages require geometry.");
+    const [gl, cache, , geometries] = renderer[webglTargetResources]();
     if (!gl || !cache || renderer.contextLost)
       throw new Error("A live renderer is required.");
     if (!gl.drawBuffers) throw new Error("WebGL 2 draw buffers unavailable.");
@@ -49,7 +56,7 @@ export class WebglColorAttachmentPass {
         this.program = createLinkedProgram(
           gl,
           "color attachments",
-          vertex,
+          this.shader.meshVertex?.glsl ?? vertex,
           this.shader.glsl,
         );
         this.context = gl;
@@ -96,7 +103,23 @@ export class WebglColorAttachmentPass {
         gl.colorMask(true, true, true, true);
         gl.viewport(0, 0, targets[0].width, targets[0].height);
         gl.useProgram(this.program);
-        gl.drawArrays(GL.TRIANGLES, 0, 3);
+        if (geometry) {
+          const vao = gl.getParameter(0x85b5) as object | null;
+          const buffer = gl.getParameter(0x8894) as object | null;
+          try {
+            const record = geometries?.acquire(geometry);
+            if (record) {
+              gl.bindVertexArray(record.vertexArray);
+              if (record.indexType === null)
+                gl.drawArrays(record.mode, 0, record.count);
+              else
+                gl.drawElements(record.mode, record.count, record.indexType, 0);
+            }
+          } finally {
+            gl.bindVertexArray(vao);
+            gl.bindBuffer(GL.ARRAY_BUFFER, buffer);
+          }
+        } else gl.drawArrays(GL.TRIANGLES, 0, 3);
       } finally {
         flags.forEach((flag, i) => {
           if (enabled[i]) gl.enable(flag);
