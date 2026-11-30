@@ -389,6 +389,10 @@ connections select their diffuse, emissive and specular colors, opacity and
 shininess. Lambert surfaces suppress specular reflection. Phong exponents map
 to native roughness.
 
+`instantiateVrml(asset, textures?)` builds a native scene using shared VRML indexed geometry, independent transforms for each USE occurrence and material appearance bindings. Optional textures are keyed by authored ImageTexture URL. The material bridge maps VRML shininess to native roughness. The decoded asset preserves face sidedness and image repeat flags for callers that need those rendering policies. This loader covers static indexed geometry. Scripts and routes are outside its supported input.
+
+VRML point sets draw as unlit points. Elevation grids produce regular XZ terrain meshes. Boxes, spheres, cones and cylinders reuse native primitive builders. The side, top and bottom fields independently select rendered surfaces for cones and cylinders.
+
 Skinned COLLADA draws use each controller instance’s bound skeleton, material and UV channel. `syncTransforms()` resamples joint-deformed positions and authored normals after joint animation. A skin targeting a morph controller also exposes an independent `setWeights()` handle in `morphs`. Posed vertices are expressed in document world coordinates, so the scene’s axis and unit conversion applies once.
 
 For a DAE with an active kinematics scene, `instantiateCollada(asset).joints` maps each `model/joint/axis` SID path to a native joint control. Read `position` or call `setPosition(value)` in degrees for revolute joints and authored document units for prismatic joints. The control enforces the authored limits and updates the bound transform in its original position in the node's transform stack. Each instantiated scene owns its joint positions.
