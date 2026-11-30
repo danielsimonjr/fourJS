@@ -468,6 +468,7 @@ export function writeLightUniforms(
   environmentIntensity = 0,
   fog?: Float32Array,
   environmentMaxLod = 0,
+  orientation?: Float32Array,
 ): void {
   const ambient = floatBase + LIGHT_AMBIENT_OFFSET / 4;
   staging[ambient] = lights.ambientColor[0];
@@ -541,6 +542,8 @@ export function writeLightUniforms(
   staging[up + 3] = 0;
   for (let i = 0; i < 9; i++) {
     const offset = floatBase + PROBE_OFFSET / 4 + i * 4;
+    // The unused w lanes of the first four SH coefficients carry the environment orientation.
+    if (i < 4) staging[offset + 3] = orientation?.[i] ?? 0;
     staging[offset] = lights.probeCoefficients[i * 3];
     staging[offset + 1] = lights.probeCoefficients[i * 3 + 1];
     staging[offset + 2] = lights.probeCoefficients[i * 3 + 2];

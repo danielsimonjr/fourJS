@@ -18,10 +18,12 @@ export interface LinearCubeSource extends LinearPanorama {
 /** Face size defaults to one quarter of the panorama width, rounded down. */
 export interface EquirectangularCubeOptions {
   readonly faceSize?: number;
+  /** Interpolation within the panorama, defaulting to bilinear. */
+  readonly filter?: "nearest" | "linear";
   readonly maximumDecodedBytes?: number;
 }
 
-/** Resamples a linear HDR panorama into native cube faces using bilinear filtering across the longitude seam. */
+/** Resamples a linear HDR panorama into native cube faces with filtering across the longitude seam. */
 export function equirectangularToCube(
   image: LinearPanorama,
   options: EquirectangularCubeOptions = {},
@@ -103,6 +105,12 @@ export function equirectangularToCube(
         const y1 = Math.min(bottom + 1, height - 1),
           fx = u - left,
           fy = v - bottom;
+        if (options.filter === "nearest") {
+          const texel =
+            4 * ((fy < 0.5 ? bottom : y1) * width + (fx < 0.5 ? x0 : x1));
+          for (let c = 0; c < 4; c++) output[offset++] = data[texel + c];
+          continue;
+        }
         for (let c = 0; c < 4; c++) {
           const lower =
             data[4 * (bottom * width + x0) + c] * (1 - fx) +

@@ -214,8 +214,11 @@ export function compressedLevelBytes(
   height: number,
   format: TextureBlockFormat = "bc7-rgba-unorm",
 ): number {
-  const [, bytes, extent] = textureBlockLayouts[format]!;
-  return Math.ceil(width / extent) * Math.ceil(height / extent) * bytes;
+  const [, bytes, blockWidth, , , , , blockHeight = blockWidth] =
+    textureBlockLayouts[format]!;
+  return (
+    Math.ceil(width / blockWidth) * Math.ceil(height / blockHeight) * bytes
+  );
 }
 
 /** Level `index`'s width/height: halved per level, never below 1. */
@@ -695,7 +698,11 @@ function layerCount(source: TextureSource): number {
 }
 
 /** §85 checks for a block-compressed source (R-30c). */
-function validateCompressed(source: TextureSource, extent: number): void {
+function validateCompressed(
+  source: TextureSource,
+  blockWidth: number,
+  blockHeight = blockWidth,
+): void {
   const format = source.format as TextureBlockFormat;
   const reject = (reason: string): never => {
     throw new RangeError(format + ": " + reason);
@@ -712,8 +719,8 @@ function validateCompressed(source: TextureSource, extent: number): void {
       format +
         ": supply authored 2D or array mip levels without data or generated mips.",
     );
-  if (width % extent || height % extent)
-    reject(`dimensions must be multiples of ${extent}.`);
+  if (width % blockWidth || height % blockHeight)
+    reject(`dimensions must be multiples of ${blockWidth} by ${blockHeight}.`);
   const maxLevels = Math.floor(Math.log2(Math.max(width, height))) + 1;
   if (levels.length > maxLevels) reject(`at most ${maxLevels} mip levels.`);
   const layers = layerCount(source);
@@ -821,7 +828,7 @@ export function validateTextureSource(source: TextureSource): void {
     throw new RangeError("Invalid RGBA16F radiance cube mip chain.");
   }
   if (compressed) {
-    validateCompressed(source, compressed[2]);
+    validateCompressed(source, compressed[2], compressed[7]);
     return;
   }
   if (source.levels !== undefined)
