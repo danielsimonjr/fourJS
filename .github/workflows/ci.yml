@@ -154,7 +154,7 @@ jobs:
         run: bun run examples:build
 
       - name: Install Playwright Chromium
-        run: bunx playwright install --with-deps chromium
+        run: bunx playwright install --with-deps --only-shell chromium
 
       - name: Browser test
         timeout-minutes: 20
