@@ -19,7 +19,11 @@ For an annular sector, pass `thetaStart` and `thetaLength` to `ringGeometry()` i
 `creasedNormalsGeometry(mesh, angle)` rebuilds base normals with an angular
 smoothing threshold in radians. Coincident triangle corners can share shading
 across UV seams. The default threshold is 60 degrees, and zero gives flat
-shading. The output owns its expanded attribute streams.
+shading. To smooth imported seams with slightly different positions, pass a
+third argument in local units such as `creasedNormalsGeometry(mesh, angle, 0.01)`.
+This groups coordinates using the same truncation grid as r187 at cell size
+0.01. Zero selects exact position matching. The output owns its expanded
+attribute streams.
 
 ## UV layout inspection
 
