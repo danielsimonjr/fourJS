@@ -297,3 +297,4 @@ export {
   type TerrainOptions,
   type GeneratedTerrain,
 } from "./terrain-generator.js";
+export { generateCity, type CityOptions } from "./city-layout.js";

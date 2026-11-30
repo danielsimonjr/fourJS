@@ -192,7 +192,7 @@ class BasisAxis {
   }
 
   /** Computes the basis at a normalized parameter and returns its first control index. */
-  evaluate(parameter: number): number {
+  evaluate(parameter: number, lowerDegrees?: Float64Array[]): number {
     const { knots, degree, count, values, left, right } = this;
     const u =
       parameter === 1
@@ -201,6 +201,7 @@ class BasisAxis {
     const span = findSpan(degree, knots, count, u);
     values[0] = 1;
     for (let j = 1; j <= degree; j++) {
+      lowerDegrees?.push(values.slice(0, j));
       left[j] = u - knots[span + 1 - j];
       right[j] = knots[span + j] - u;
       let saved = 0;
@@ -214,6 +215,49 @@ class BasisAxis {
     }
     return span - degree;
   }
+}
+
+/** Returns the active knot span and its nonzero B-spline basis weights at a normalized parameter.
+ * Weight j applies to control point span - degree + j. A positive derivative order returns
+ * derivatives with respect to the normalized parameter. Results own their weight storage.
+ */
+export function sampleNurbsBasis(
+  axis: NurbsAxis,
+  parameter: number,
+  derivativeOrder = 0,
+): { span: number; weights: Float64Array } {
+  if (!Number.isFinite(parameter))
+    throw new RangeError("NURBS parameter must be finite.");
+  const basis = new BasisAxis(axis);
+  if (!Number.isSafeInteger(derivativeOrder) || derivativeOrder < 0)
+    throw new RangeError(
+      "NURBS basis derivative order must be a nonnegative integer.",
+    );
+  const { degree, knots, values } = basis;
+  const rows: Float64Array[] = [];
+  const differentiating = derivativeOrder > 0 && derivativeOrder <= degree;
+  const span =
+    basis.evaluate(parameter, differentiating ? rows : undefined) + degree;
+  if (derivativeOrder > degree) values.fill(0);
+  if (differentiating) {
+    rows.push(values);
+    const rate = knots[basis.count] - knots[degree];
+    // Each derivative is the scaled difference of two lower-degree basis functions.
+    // Descend through degree so the previous derivative row remains available.
+    for (let order = 1; order <= derivativeOrder; order++) {
+      for (let q = degree; q >= order; q--) {
+        const lower = rows[q - 1];
+        for (let j = 0; j <= q; j++) {
+          const i = span - q + j;
+          const left = j > 0 ? lower[j - 1] / (knots[i + q] - knots[i]) : 0;
+          const right =
+            j < q ? lower[j] / (knots[i + q + 1] - knots[i + 1]) : 0;
+          rows[q][j] = rate * q * (left - right);
+        }
+      }
+    }
+  }
+  return { span, weights: values };
 }
 
 /** Rational tensor-product surface or volume, with the last axis varying fastest in the control lattice. */
