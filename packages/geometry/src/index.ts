@@ -13,6 +13,7 @@ export type { BoundingVolume } from "./geometry.js";
 export { Geometry } from "./geometry.js";
 export { exportDraco, type DracoEncoderModule } from "./draco-export.js";
 export { exportAsciiStl, exportBinaryStl, type StlMesh } from "./stl-export.js";
+export { gosperGeometry, hilbertGeometry } from "./fractal-lines.js";
 export { decalGeometry, type DecalGeometryOptions } from "./decal.js";
 export { dashedLineGeometry, type DashedLineOptions } from "./dashed-line.js";
 export {
@@ -191,3 +192,5 @@ export {
   type ConvexCut,
   type ConvexSolid,
 } from "./split-convex.js";
+
+export { loftGeometry, type LoftOptions } from "./loft.js";
