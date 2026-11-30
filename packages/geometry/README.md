@@ -264,6 +264,10 @@ After editing selected scalar components in a named buffer attribute, call `mark
 
 `generateCity(options)` returns the block grid, per-lot building seeds and façade dimensions, tower boxes and column-major proxy transforms, sidewalk matrices and placements for streetlights, signals, bins, benches, hydrants, trees, pedestrians and cars. Cars include their paint colors. The box proxy matches the upstream GI proxy; applications supply detailed building, furniture and road assets.
 
+### Roller coaster scenery
+
+Pass a curve with arc-length `getPointAt` and unit `getTangentAt` samples to `rollerCoasterTrackGeometry` and `rollerCoasterSupportsGeometry`. Both take a division count. `rollerCoasterShadowGeometry` needs only point samples and projects the ribbon onto the ground plane. `rollerCoasterSkyGeometry(random)` creates seeded cloud quads. `rollerCoasterTreesGeometry(groundHeight, random)` plants trees on terrain hits returned by the caller.
+
 ### Local sculpt topology
 
 `subdivideSculptGeometry(mesh, center, radius, maxEdgeLength, maxTriangles?)` refines indexed triangles intersecting a local-space brush sphere. Longest-edge bisection shares each midpoint across incident faces, including neighbors outside the brush, to close cracks. Midpoints interpolate native UV, color, skin, tangent and morph streams. The optional triangle budget defaults to one million. Named instance attributes are copied. Subdividing named vertex inputs requires an application-specific interpolation policy and raises an error.
