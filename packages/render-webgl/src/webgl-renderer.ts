@@ -1,3 +1,4 @@
+import { GlPolygonOffset } from "./gl-polygon-offset.js";
 import { resolveTexture } from "./resolve-texture.js";
 import {
   glDepthFunc,
@@ -506,6 +507,7 @@ const STENCIL_ALL_BITS = 0xff;
  * (depth mask on, colour mask on) — the state a frame starts and ends in.
  */
 interface GlState {
+  readonly polygonOffset: GlPolygonOffset;
   reversed: boolean;
   blending: boolean;
   blendMode: ItemBlendMode;
@@ -558,6 +560,7 @@ const INITIAL_STENCIL = {
 /** A mirror of the state a frame starts and ends in; see `GlState`. */
 function createGlState(): GlState {
   return {
+    polygonOffset: new GlPolygonOffset(),
     reversed: false,
     blending: false,
     blendMode: "normal",
@@ -642,7 +645,9 @@ function applyDepthColorState(
   depthWrite: boolean,
   colorWrite: boolean,
   depthFunc: number = GL.LEQUAL,
+  offset?: ItemMaterial["polygonOffset"],
 ): void {
+  state.polygonOffset.apply(gl, offset, state.reversed);
   depthFunc = glDepthFunc(depthFunc, state.reversed);
   if (depthFunc !== state.depthFunc) {
     gl.depthFunc(depthFunc);
@@ -821,6 +826,7 @@ function applyMaterialState(
       opticalField || material?.depthWrite !== false,
       material?.colorWrite !== false,
       GL_COMPARES[material?.depthFunc ?? "lequal"],
+      material?.polygonOffset,
     );
   }
   // §67's seam, and its whole per-item cost (R-7): one property load and one

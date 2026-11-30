@@ -9,7 +9,12 @@ export { ShaderOperatorRegistry } from "./shader-operators.js";
 export type { LitMaterialOptions } from "./lit-material.js";
 export { ShadowMaterial } from "./shadow-material.js";
 export { LitMaterial } from "./lit-material.js";
-export type { BlendMode, DepthFunc, MaterialOptions } from "./material.js";
+export type {
+  BlendMode,
+  DepthFunc,
+  PolygonOffset,
+  MaterialOptions,
+} from "./material.js";
 export { Material } from "./material.js";
 export type { NodeMaterialOptions } from "./node-material.js";
 export { NodeMaterial } from "./node-material.js";

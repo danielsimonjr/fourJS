@@ -149,6 +149,12 @@ export type BlendMode =
 /** Comparison between incoming fragment depth and stored depth, in forward-depth coordinates. */
 export type DepthFunc = StencilFunc;
 
+/** Bias applied to filled polygons in forward-depth coordinates. Negative values pull toward the camera. */
+export interface PolygonOffset {
+  readonly factor: number;
+  readonly units: number;
+}
+
 /**
  * The §57 render state every material constructor accepts, on top of whatever
  * its own family member adds.
@@ -169,6 +175,8 @@ export interface MaterialOptions {
   depthTest?: boolean;
   /** Initial depth comparison. Defaults to less than or equal. */
   depthFunc?: DepthFunc;
+  /** Initial slope-scaled and constant depth bias, disabled by default. */
+  polygonOffset?: PolygonOffset;
   /** Initial {@link Material.depthWrite}; defaults to `true`. */
   depthWrite?: boolean;
   /** Initial {@link Material.colorWrite}; defaults to `true`. */
@@ -368,6 +376,24 @@ export abstract class Material implements Disposable {
   }
   #depthFunc: DepthFunc = "lequal";
 
+  /** Slope factor and constant depth units for a filled polygon, or undefined to disable bias. */
+  get polygonOffset(): PolygonOffset | undefined {
+    return this.#polygonOffset;
+  }
+  set polygonOffset(value: PolygonOffset | undefined) {
+    if (
+      value &&
+      (!Number.isFinite(Math.fround(value.factor)) ||
+        (value.units | 0) !== value.units)
+    )
+      throw new RangeError(
+        "Polygon offset needs a finite slope and signed 32-bit units.",
+      );
+    this.#polygonOffset =
+      value && Object.freeze({ factor: value.factor, units: value.units });
+  }
+  #polygonOffset?: PolygonOffset;
+
   /**
    * Whether fragments **write** depth (§57); `true` by default.
    *
@@ -452,6 +478,7 @@ export abstract class Material implements Disposable {
     this.blendMode = options.blendMode ?? "normal";
     this.depthTest = options.depthTest ?? true;
     if (options.depthFunc !== undefined) this.depthFunc = options.depthFunc;
+    if (options.polygonOffset) this.polygonOffset = options.polygonOffset;
     this.depthWrite = options.depthWrite ?? true;
     this.colorWrite = options.colorWrite ?? true;
     // `undefined` in the overwhelmingly common case, which is what leaves the

@@ -191,6 +191,7 @@ export const GL = {
   CCW: 0x0901,
   /** `GL_CULL_FACE`, deliberately left disabled — see `webgl-renderer.ts`. */
   CULL_FACE: 0x0b44,
+  POLYGON_OFFSET_FILL: 0x8037,
   /** `GL_DEPTH_TEST`. */
   DEPTH_TEST: 0x0b71,
   /** `GL_BLEND` — enabled around sprite and particle passes; see `webgl-renderer.ts`. */
@@ -703,6 +704,8 @@ export interface WebglContext {
   enable(capability: number): void;
   disable(capability: number): void;
   depthFunc(func: number): void;
+  /** Present on WebGL2. Structural test hosts can omit it when drawing without bias. */
+  polygonOffset?(factor: number, units: number): void;
   frontFace(mode: number): void;
   viewport(x: number, y: number, width: number, height: number): void;
   scissor(x: number, y: number, width: number, height: number): void;

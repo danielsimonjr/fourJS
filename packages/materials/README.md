@@ -98,3 +98,5 @@ Set `StandardMaterial.diffuseRoughness` from 0 to 1 to control EON diffuse refle
 ### Depth comparisons
 
 `Material.depthFunc` compares incoming fragment depth to stored depth when `depthTest` is enabled. Both native GPU backends default to `"lequal"`, so a later coplanar draw passes. The available predicates are `"never"`, `"less"`, `"equal"`, `"lequal"`, `"greater"`, `"notequal"`, `"gequal"`, and `"always"`. GPU mesh picking uses the same comparison. Set `depthWrite` separately to control updates to stored depth.
+
+For coplanar decals, set `polygonOffset: { factor: 0, units: -4 }` on the overlay material. A negative bias pulls a triangle toward the camera in forward and reversed depth. The slope factor scales with fragment depth slope, and the integer units apply a constant offset. Set the property to `undefined` to remove it.

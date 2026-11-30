@@ -64,8 +64,21 @@ export async function probeDepthFunctions(
       "notequal",
       "gequal",
       "always",
+      "polygonPull",
+      "polygonPush",
+      "polygonOff",
     ] as const) {
-      if (func) green.depthFunc = func;
+      if (
+        func === "polygonPull" ||
+        func === "polygonPush" ||
+        func === "polygonOff"
+      ) {
+        green.depthFunc = "less";
+        green.polygonOffset =
+          func === "polygonOff"
+            ? undefined
+            : { factor: 0, units: func === "polygonPull" ? -16 : 16 };
+      } else if (func) green.depthFunc = func;
       const values = { color: [] as number[], id: [] as number[] };
       for (const z of [0.5, 0, -0.5]) {
         overlay.position.set(0, 0, z);
