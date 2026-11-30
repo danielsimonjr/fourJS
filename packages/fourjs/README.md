@@ -521,3 +521,7 @@ VRML appearances can embed `PixelTexture` data directly. Native meshes share its
 and honor independent S/T wrapping and authored UV transforms. Intensity textures modulate the
 material tint, RGB textures supply their own color, and alpha-bearing textures supply opacity.
 The VRML instance disposes embedded textures along with its generated materials and geometry.
+
+### Three.js animation assets
+
+`assets.load(url, createThreeAnimationLoader())` loads a Three.js AnimationLoader array or a single serialized clip and returns an array of playable native clips. Pass `{ mapPath: (name) => nativeBindingPath }` when the target scene uses different property names. The asset manager applies its configured response byte limit before decoding.
