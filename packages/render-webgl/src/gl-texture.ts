@@ -583,6 +583,12 @@ export class TextureCache {
               : GL.RGBA8;
     withTightRows(gl, stride, () => {
       if (compressedLevels !== null) {
+        // An authored chain can stop before 1x1. Clamp mip selection to its final level.
+        gl.texParameteri(
+          target,
+          0x813d /* TEXTURE_MAX_LEVEL */,
+          compressedLevels.length - 1,
+        );
         const code =
           compressedEntry!.gl[
             (texture.colorSpace ?? "linear") === "srgb" ? 1 : 0
