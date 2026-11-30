@@ -3,6 +3,8 @@ import { parseThreeObject } from "fourJS";
 import { RenderTarget } from "@fourjs/render";
 import {
   OrthographicCamera,
+  PointLight,
+  setLightPower,
   createFullscreenViewport,
   resolveWorldTransforms,
 } from "@fourjs/scene";
@@ -32,6 +34,8 @@ async function sample(backend: "webgl" | "webgpu") {
   sun.position.y = 0;
   const point = new THREE.PointLight(0xffffff, 2);
   point.position.z = 1;
+  const bright = point.clone();
+  bright.power = 4 * Math.PI * 4;
   const hemisphere = new THREE.HemisphereLight(0xffffff, 0x222222, 2);
   hemisphere.position.set(0, 0, 1);
   const rows: number[][] = [];
@@ -41,6 +45,7 @@ async function sample(backend: "webgl" | "webgpu") {
       hemisphere,
       sun,
       point,
+      bright,
     ]) {
       s.add(light);
       s.updateMatrixWorld(true);
@@ -50,6 +55,11 @@ async function sample(backend: "webgl" | "webgpu") {
       upstream.readRenderTargetPixels(referenceTarget, 2, 2, 1, 1, ref);
       const asset = parseThreeObject(s.toJSON());
       try {
+        if (light instanceof THREE.PointLight) {
+          const emitter = asset.nodes.get(light.uuid) as PointLight;
+          emitter.intensity = 0;
+          setLightPower(emitter, light.power);
+        }
         const camera = asset.nodes.get(cam.uuid) as OrthographicCamera;
         resolveWorldTransforms(asset.root);
         native.render(
