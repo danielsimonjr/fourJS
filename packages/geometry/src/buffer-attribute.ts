@@ -127,7 +127,7 @@ export class GeometryAttributes {
   get(name: string): BufferAttribute | undefined {
     return this.#streams.get(name);
   }
-  /** @internal Updates storage ownership after attachment validation. */
+  /** Updates storage ownership after attachment validation. */
   set(name: string, attribute: BufferAttribute): void {
     const delta =
       attribute.array.byteLength - (this.get(name)?.array.byteLength ?? 0);
@@ -135,7 +135,7 @@ export class GeometryAttributes {
     this.byteLength += delta;
     noteGeometry(0, delta);
   }
-  /** @internal Removes one input and reconciles its storage accounting. */
+  /** Removes one input and reconciles its storage accounting. */
   delete(name: string): boolean {
     const a = this.get(name);
     if (!a) return false;
