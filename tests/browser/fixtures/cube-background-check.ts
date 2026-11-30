@@ -46,8 +46,8 @@ export function registerCubeBackgroundTest(): void {
       "[data-texture-helper='ready']",
     );
     const samples = await page.evaluate(
-      (b: "webgl" | "webgpu") => window.textureHelperProbe(b),
-      info.project.name === "webgpu" ? "webgpu" : "webgl",
+      (gpu) => window.textureHelperProbe(gpu ? "webgpu" : "webgl"),
+      info.project.name === "webgpu",
     );
     expect(samples).toEqual([
       [255, 0, 0],

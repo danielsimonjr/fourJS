@@ -2,6 +2,7 @@ import { isRenderTargetTexture, type Renderer } from "@fourjs/render";
 import type { GlTexture } from "./gl-program.js";
 import type { RenderTargetCache } from "./gl-render-target.js";
 import type { TextureCache, CacheableTexture } from "./gl-texture.js";
+/** Framebuffer destination of an ordinary renderer draw. */
 export type TextureDrawTarget = NonNullable<Parameters<Renderer["render"]>[3]>;
 /**
  * Turns a texture a material points at into the GL texture to bind, whichever

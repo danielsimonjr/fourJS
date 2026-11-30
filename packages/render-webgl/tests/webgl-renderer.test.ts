@@ -13002,7 +13002,7 @@ describe("WebglRenderer — §60 node materials (RFC 0001)", () => {
       GL.TEXTURE_CUBE_MAP,
       null,
     ]);
-    texture.disposed = true;
+    texture.dispose();
     gl.reset();
     renderer.render(root, [createView(camera)]);
     expect(gl.countOf("drawArrays")).toBe(0);
