@@ -79,6 +79,7 @@ export {
   createGroundTruthAmbientOcclusionPasses,
   type GroundTruthAmbientOcclusionOptions,
 } from "./ground-truth-ambient-occlusion.js";
+export { SmaaPass, type SmaaOptions } from "./smaa.js";
 export { ColorLutEffect, type ColorLutSource } from "./color-lut.js";
 export {
   createDepthOfFieldPass,
