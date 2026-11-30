@@ -224,3 +224,32 @@ it("preserves half-float radiance in cube writes, dirty 2D regions and volumetri
   tex.dispose();
   cache.dispose();
 });
+
+it("includes the far corner and weights split texels in odd-volume mip footprints", () => {
+  const corner = new Uint8Array(3 * 3 * 3 * 4);
+  corner.fill(255, corner.length - 4);
+  expect([...downsampleVolume(corner, 3, 3, 3).data]).toEqual([9, 9, 9, 9]);
+  const split = new Uint8Array(5 * 4);
+  split.fill(255, 8, 12);
+  expect([...downsampleVolume(split, 5, 1, 1).data]).toEqual([
+    51, 51, 51, 51, 51, 51, 51, 51,
+  ]);
+});
+it("uploads sRGB volume mips filtered in linear light with linear alpha", () => {
+  const { gpu, cache } = setup();
+  const texture = new Texture({
+    width: 1,
+    height: 1,
+    depth: 2,
+    dimension: "3d",
+    colorSpace: "srgb",
+    mipmaps: true,
+    data: Uint8Array.of(0, 0, 0, 0, 255, 255, 255, 255),
+  });
+  cache.acquireResource(texture);
+  const writes = gpu.callsOf("queue.writeTexture");
+  expect(writes).toHaveLength(2);
+  expect(Array.from(writes[1].args[1] as Uint8Array)).toEqual([
+    188, 188, 188, 128,
+  ]);
+});

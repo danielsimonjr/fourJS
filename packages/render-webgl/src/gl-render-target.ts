@@ -1,3 +1,8 @@
+import {
+  validateGlSamples,
+  createGlMultisample,
+  type GlMultisampleSurface,
+} from "./gl-multisample.js";
 /**
  * GPU-side render targets for the WebGL 2 backend: one framebuffer object per
  * `@fourjs/render` `RenderTarget`, cached and invalidated by version (§61, §48,
@@ -79,10 +84,7 @@
  *   the depth attachment.
  * - **Multiple render targets** (§63, §70) — a colour attachment per output
  *   plus `drawBuffers`, which is a new `WebglContext` entry point.
- * - **Multisampling** (§62) — `renderbufferStorageMultisample` into a
- *   colour *renderbuffer*, plus `blitFramebuffer` into a resolve texture, plus
- *   a `MAX_SAMPLES` query. Three entry points and a second framebuffer per
- *   target; deliberately not paid for by the minimal tier.
+ * - Multisampled targets retain renderbuffers for drawing and resolve their color into a texture.
  * - ~~**`readPixels`**~~ (§61, §92) — **landed 2026-08-29**: `Rectangle2`
  *   arrived in `@fourjs/math` and `WebglRenderer.readPixels(target, region?)`
  *   reads a cached target's framebuffer through the optional `readPixels`
@@ -124,6 +126,8 @@ export type CacheableRenderTarget = RenderTarget;
 
 /** Everything one cached render target needs at bind time. */
 export interface RenderTargetRecord {
+  /** Multisample draw surface; framebuffer below always holds the resolved image. */
+  readonly multisample?: GlMultisampleSurface;
   /** The framebuffer object to bind for drawing. */
   readonly framebuffer: GlFramebuffer;
 
@@ -298,8 +302,24 @@ export class RenderTargetCache {
     if (
       target.format === "rgba32float" ||
       (floating && !gl.getExtension?.("EXT_color_buffer_float"))
-    )
+    ) {
+      if (target.samples > 1)
+        throw new RangeError(
+          "Requested WebGL multisample color format is unavailable.",
+        );
       return null;
+    }
+    const depthFormat = target.stencil
+      ? this.floatingDepth
+        ? GL.DEPTH32F_STENCIL8
+        : GL.DEPTH24_STENCIL8
+      : this.floatingDepth
+        ? GL.DEPTH_COMPONENT32F
+        : GL.DEPTH_COMPONENT16;
+    const formats =
+      target.samples > 1
+        ? validateGlSamples(gl, target, depthFormat)
+        : undefined;
     const texture = gl.createTexture();
     if (texture === null) {
       return null;
@@ -363,7 +383,7 @@ export class RenderTargetCache {
       gl.texParameteri(GL.TEXTURE_2D, GL.TEXTURE_WRAP_S, GL.CLAMP_TO_EDGE);
       gl.texParameteri(GL.TEXTURE_2D, GL.TEXTURE_WRAP_T, GL.CLAMP_TO_EDGE);
       gl.bindTexture(GL.TEXTURE_2D, null);
-    } else if (target.depth) {
+    } else if (target.depth && !formats) {
       depthBuffer = gl.createRenderbuffer();
       if (depthBuffer === null) {
         gl.deleteTexture(texture);
@@ -374,18 +394,7 @@ export class RenderTargetCache {
       // §67), plain 16-bit depth otherwise — the storage a target with no
       // stencil has always been given, unchanged, so its allocation is the
       // identical call sequence it was before this branch existed.
-      gl.renderbufferStorage(
-        GL.RENDERBUFFER,
-        target.stencil
-          ? this.floatingDepth
-            ? GL.DEPTH32F_STENCIL8
-            : GL.DEPTH24_STENCIL8
-          : this.floatingDepth
-            ? GL.DEPTH_COMPONENT32F
-            : GL.DEPTH_COMPONENT16,
-        width,
-        height,
-      );
+      gl.renderbufferStorage(GL.RENDERBUFFER, depthFormat, width, height);
       gl.bindRenderbuffer(GL.RENDERBUFFER, null);
     }
 
@@ -431,7 +440,11 @@ export class RenderTargetCache {
     const status = gl.checkFramebufferStatus(GL.FRAMEBUFFER);
     gl.bindFramebuffer(GL.FRAMEBUFFER, null);
 
-    if (status !== GL.FRAMEBUFFER_COMPLETE) {
+    const multisample =
+      formats && status === GL.FRAMEBUFFER_COMPLETE
+        ? createGlMultisample(gl, target, formats, framebuffer)
+        : undefined;
+    if (status !== GL.FRAMEBUFFER_COMPLETE || multisample === null) {
       gl.deleteFramebuffer(framebuffer);
       gl.deleteTexture(texture);
       if (depthBuffer !== null) {
@@ -444,13 +457,14 @@ export class RenderTargetCache {
     }
 
     return {
+      ...(multisample && { multisample }),
       framebuffer,
       texture,
       depthBuffer,
       // Read off the record rather than off the target at frame time: a target
       // whose `stencil` could not be honoured (no renderbuffer at all) must not
       // make the frame clear a buffer that is not there.
-      stencil: target.stencil && depthBuffer !== null,
+      stencil: target.stencil && (depthBuffer !== null || Boolean(multisample)),
       depthTexture,
       version: target.version,
       width,
@@ -461,6 +475,7 @@ export class RenderTargetCache {
   /** Deletes the three GL objects one record owns. Live contexts only. */
   #destroy(record: RenderTargetRecord): void {
     const gl = this.#gl;
+    record.multisample?.dispose();
     gl.deleteFramebuffer(record.framebuffer);
     gl.deleteTexture(record.texture);
     if (record.depthBuffer !== null) {

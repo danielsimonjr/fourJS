@@ -1,5 +1,6 @@
 import type { PolygonOffset } from "@fourjs/materials";
 import { biasKey, biasState } from "./wgpu-depth-bias.js";
+import { createTargetPipeline } from "./wgpu-multisample.js";
 import { cameraDepthShader } from "./camera-depth.js";
 import { withSceneFog } from "./wgpu-fog.js";
 /**
@@ -1244,7 +1245,7 @@ export class WgpuPipelineCache {
       descriptor.environment === true,
     );
     const blend = blendStateFor(descriptor.blend);
-    return this.#device.createRenderPipeline({
+    return createTargetPipeline(this.#device, {
       label: `fourJS:${key}`,
       layout,
       vertex: {

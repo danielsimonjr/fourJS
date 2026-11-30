@@ -1,3 +1,4 @@
+import { createTargetPipeline } from "./wgpu-multisample.js";
 import type {
   GpuBindGroupLayout,
   GpuDevice,
@@ -66,7 +67,7 @@ export class WgpuCubeBackground {
     const key = color + "|" + (depth ?? "");
     let pipeline = this.#pipelines.get(key);
     if (pipeline === undefined) {
-      pipeline = this.device.createRenderPipeline({
+      pipeline = createTargetPipeline(this.device, {
         label: "fourJS:cube-background",
         layout: this.#layout,
         vertex: { module: this.#module, entryPoint: "vs", buffers: [] },

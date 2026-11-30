@@ -169,6 +169,26 @@ describe("WgpuRenderTargetCache", () => {
     };
   }
 
+  it("releases partial multisample allocations if the driver rejects depth storage, then retries", () => {
+    const { gpu, cache: targets, device } = cache();
+    const target = new RenderTarget({ width: 4, height: 4, samples: 4 });
+    const create = device.createTexture.bind(device);
+    const allocate = vi
+      .spyOn(device, "createTexture")
+      .mockImplementation((desc) => {
+        if (desc.format === RENDER_TARGET_DEPTH_FORMAT)
+          throw new Error("depth allocation");
+        return create(desc);
+      });
+    expect(() => targets.acquire(target)).toThrow("depth allocation");
+    expect(gpu.countOf("texture.destroy")).toBe(2);
+    expect(targets.size).toBe(0);
+    allocate.mockRestore();
+    expect(targets.acquire(target)?.multisampleView).toBeDefined();
+    targets.dispose();
+    target.dispose();
+  });
+
   it("allocates rgba8unorm colour with attachment, sampling and copy usage", () => {
     const { gpu, cache: targets } = cache();
     const target = new RenderTarget({ width: 32, height: 16 });
@@ -604,4 +624,60 @@ it("releases occlusion query resources when the device lacks readback support", 
   expect(gpu.countOf("buffer.destroy")).toBe(2);
   target.dispose();
   renderer.dispose();
+});
+
+it("resolves four samples, reuses matching pipelines and rejects unsupported WebGPU counts", async () => {
+  const { gpu, renderer } = await initialized();
+  const root = new Renderable(triangle(), material());
+  const target = new RenderTarget({
+    width: 8,
+    height: 8,
+    samples: 4,
+    format: "rgba16float",
+    stencil: true,
+  });
+  const other = new RenderTarget({ width: 1, height: 1, samples: 2 });
+  const render = () =>
+    renderer.render(
+      root,
+      [view({ clearColor: [0, 0, 0, 1] })],
+      undefined,
+      target,
+    );
+  try {
+    expect(() => renderer.render(root, [view()], undefined, other)).toThrow(
+      /one or four/,
+    );
+    render();
+    const textures = gpu
+      .callsOf("device.createTexture")
+      .map((c) => c.args[0] as { sampleCount?: number });
+    expect(textures.map((t) => t.sampleCount ?? 1)).toEqual([1, 4, 4]);
+    const descriptor = gpu.callsOf("encoder.beginRenderPass")[0].args[0] as {
+      colorAttachments: { view: object; resolveTarget: object }[];
+    };
+    expect(descriptor.colorAttachments[0].resolveTarget).toBeDefined();
+    expect(descriptor.colorAttachments[0].view).not.toBe(
+      descriptor.colorAttachments[0].resolveTarget,
+    );
+    expect(
+      gpu
+        .callsOf("device.createRenderPipeline")
+        .some(
+          (c) =>
+            (c.args[0] as { multisample?: { count: number } }).multisample
+              ?.count === 4,
+        ),
+    ).toBe(true);
+    gpu.reset();
+    render();
+    expect(gpu.countOf("device.createRenderPipeline")).toBe(0);
+    target.resize(4, 4);
+    render();
+    expect(gpu.countOf("texture.destroy")).toBe(3);
+  } finally {
+    target.dispose();
+    other.dispose();
+    renderer.dispose();
+  }
 });
