@@ -130,6 +130,9 @@ export function readWebglTextureSlice(
     renderer.contextLost
   )
     throw new Error("A live WebGL 2 texture readback context is required.");
+  const half = slice.texture.format === "rgba16float";
+  if (half && !gl.getExtension?.("EXT_color_buffer_float"))
+    throw new Error("Reading an HDR slice requires EXT_color_buffer_float.");
   const old = gl.getParameter(0x8caa) as GlFramebuffer | null,
     fbo = gl.createFramebuffer();
   if (!fbo) throw new Error("Unable to allocate slice readback framebuffer.");
@@ -146,10 +149,9 @@ export function readWebglTextureSlice(
     );
     if (gl.checkFramebufferStatus(0x8ca8) !== GL.FRAMEBUFFER_COMPLETE)
       throw new Error("Incomplete texture slice framebuffer.");
-    const half = slice.texture.format === "rgba16float",
-      data = half
-        ? new Float32Array(width * height * 4)
-        : new Uint8Array(width * height * 4);
+    const data = half
+      ? new Float32Array(width * height * 4)
+      : new Uint8Array(width * height * 4);
     gl.readPixels(
       0,
       0,

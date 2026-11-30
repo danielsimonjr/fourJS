@@ -633,7 +633,11 @@ export interface WebglContext {
 
   createBuffer(): GlBuffer | null;
   bindBuffer(target: number, buffer: GlBuffer | null): void;
-  bufferData(target: number, data: ArrayBufferView | number, usage: number): void;
+  bufferData(
+    target: number,
+    data: ArrayBufferView | number,
+    usage: number,
+  ): void;
   deleteBuffer(buffer: GlBuffer): void;
   /** Optional on structural test contexts; required by opt-in node std140. */
   getUniformBlockIndex?(program: GlProgramHandle, name: string): number;
