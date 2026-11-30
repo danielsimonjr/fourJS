@@ -264,7 +264,6 @@ export function parseThreeMaterial(
   if (classic) {
     if (num("reflectivity", 1) !== 1) fail("reflectivity");
     if (alpha || alphaHash) fail("alphaTest/alphaHash");
-    if (state.side !== "front") fail("non-front classic material side");
     const emissive = color(
       get("emissive", 0),
       "emissive",

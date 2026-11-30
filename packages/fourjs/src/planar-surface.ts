@@ -1,5 +1,9 @@
 import type { BufferGeometry } from "@fourjs/geometry";
-import { NodeMaterialBuilder, type NodeMaterial } from "@fourjs/materials";
+import {
+  NodeMaterialBuilder,
+  type MaterialTexture,
+  type NodeMaterial,
+} from "@fourjs/materials";
 import { Matrix4, Plane, Vector3 } from "@fourjs/math";
 import { Mesh, RenderTarget, type Renderer } from "@fourjs/render";
 import {
@@ -17,6 +21,8 @@ export interface PlanarSurfaceOptions {
   readonly mode: "reflection" | "refraction";
   /** Linear RGB overlay tint. Half intensity preserves the captured channel. */
   readonly color?: readonly [number, number, number];
+  /** Borrowed repeating linear RG displacement map for animated water refraction. */
+  readonly dudvMap?: MaterialTexture;
   /** Borrow an existing target; otherwise the surface owns its capture. */
   readonly target?: RenderTarget;
   /** Dimensions of an owned linear HDR capture, default 512 by 512. */
@@ -26,7 +32,10 @@ export interface PlanarSurfaceOptions {
 
 /** A planar optical surface with a clipped, projectively sampled scene capture. */
 export class PlanarSurface extends Mesh<NodeMaterial> {
+  /** Absolute animation time in seconds, applied when capturing the displaced surface. */
+  time = 0;
   readonly target: RenderTarget;
+  readonly #animated: boolean;
   readonly #ownsTarget: boolean;
   readonly #camera: PlanarReflectionCamera | PlanarRefractionCamera;
   readonly #projection = new Matrix4();
@@ -45,7 +54,24 @@ export class PlanarSurface extends Mesh<NodeMaterial> {
     const clip = g
       .uniform("planarProjection", "mat4")
       .multiply(g.vec4(g.attribute("position"), 1));
-    const ndc = clip.swizzle("xy").divide(clip.swizzle("w"));
+    let projected = clip.swizzle("xy");
+    if (options.dudvMap) {
+      const meshUv = g.uv();
+      const phase = g.uniform("planarTime", "float").multiply(0.03);
+      const first = g
+        .texture(options.dudvMap, meshUv.add(g.vec2(phase, 0)))
+        .swizzle("xy")
+        .multiply(0.5);
+      const wave = g
+        .texture(options.dudvMap, meshUv.add(first).add(g.vec2(0, phase)))
+        .swizzle("xy")
+        .multiply(2)
+        .subtract(1);
+      // r187 adds half of this signed displacement after clip XY is biased into
+      // texture space, before division by W. Here the half-scale follows below.
+      projected = projected.add(wave);
+    }
+    const ndc = projected.divide(clip.swizzle("w"));
     const uv = ndc
       .multiply(g.vec2(0.5, g.uniform("planarY", "float")))
       .add(0.5);
@@ -60,6 +86,7 @@ export class PlanarSurface extends Mesh<NodeMaterial> {
     );
     g.output.color = g.vec4(blend, 1);
     super(geometry, g.build());
+    this.#animated = options.dudvMap !== undefined;
     this.target = target;
     this.#ownsTarget = options.target === undefined;
     this.#camera =
@@ -81,6 +108,11 @@ export class PlanarSurface extends Mesh<NodeMaterial> {
     exclude: readonly Node[] = [],
   ): boolean {
     if (this.target.disposed || this.material.disposed) return false;
+    if (this.#animated) {
+      if (!Number.isFinite(this.time))
+        throw new RangeError("Planar surface time must be finite.");
+      this.material.setUniform("planarTime", this.time);
+    }
     resolveWorldTransforms(root);
     const world = resolveWorldTransform(this);
     this.#plane.normal.set(0, 0, 1);
