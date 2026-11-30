@@ -154,26 +154,26 @@ export class FlyControls {
     if (!this.enabled) return;
     const v = this.#values,
       rotation = this.object.transform.rotation;
-    this.#move
-      .set(
-        v.KeyD - v.KeyA,
-        v.KeyR - v.KeyF,
-        v.KeyS - Number(!!v.KeyW || (this.autoForward && !v.KeyS)),
-      )
-      .applyQuaternion(rotation);
-    this.object.position.addScaledVector(
-      this.#move,
-      this.movementSpeed * seconds,
+    this.#move.set(
+      v.KeyD - v.KeyA,
+      v.KeyR - v.KeyF,
+      v.KeyS - Number(!!v.KeyW || (this.autoForward && !v.KeyS)),
     );
+    const distance = this.movementSpeed * seconds;
+    if (distance && this.#move.lengthSq()) {
+      this.object.position.addScaledVector(
+        this.#move.applyQuaternion(rotation),
+        distance,
+      );
+    }
     const speed = seconds * this.rollSpeed;
-    this.#turn
-      .set(
-        (v.ArrowUp - v.ArrowDown) * speed,
-        (v.ArrowLeft - v.ArrowRight) * speed,
-        (v.KeyQ - v.KeyE) * speed,
-        1,
-      )
-      .normalize();
-    rotation.multiply(this.#turn);
+    this.#turn.set(
+      (v.ArrowUp - v.ArrowDown) * speed,
+      (v.ArrowLeft - v.ArrowRight) * speed,
+      (v.KeyQ - v.KeyE) * speed,
+      1,
+    );
+    if (this.#turn.x || this.#turn.y || this.#turn.z)
+      rotation.multiply(this.#turn.normalize());
   }
 }
