@@ -1,3 +1,4 @@
+import { registerGraphicsProbeTest } from "../fixtures/graphics-probe-check.js";
 /**
  * The WebGPU backend's first **real-GPU** gate (WP-R1.1, 2026-08-21).
  *
@@ -326,3 +327,5 @@ test.describe("WebGPU, on a real adapter", () => {
     expect(result.centre[3]).toBe(255);
   });
 });
+
+registerGraphicsProbeTest(true);

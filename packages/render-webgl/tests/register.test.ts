@@ -1,8 +1,9 @@
 import { isFourError } from "@fourjs/core";
 import { RendererRegistry, registeredRenderers } from "@fourjs/render";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
+  probeWebgl2Context,
   WebglRenderer,
   isWebgl2Supported,
   registerWebglRenderer,
@@ -105,4 +106,46 @@ describe("registerWebglRenderer", () => {
       /needs a canvas/,
     );
   });
+});
+
+it("probes a disposable context and checks actual color-space support", () => {
+  const loseContext = vi.fn();
+  const context = {
+    drawingBufferColorSpace: "srgb",
+    getExtension: () => ({ loseContext }),
+  };
+  try {
+    vi.stubGlobal("document", {
+      createElement: () => ({ getContext: () => context }),
+    });
+    expect(probeWebgl2Context()).toBe(true);
+    expect(probeWebgl2Context("display-p3")).toBe(true);
+    expect(loseContext).toHaveBeenCalledTimes(2);
+    vi.stubGlobal("document", {
+      createElement: () => ({
+        getContext: () => ({ getExtension: () => null }),
+      }),
+    });
+    expect(probeWebgl2Context("display-p3")).toBe(false);
+    vi.stubGlobal("document", {
+      createElement: () => {
+        throw new Error("blocked");
+      },
+    });
+    expect(probeWebgl2Context()).toBe(false);
+    vi.stubGlobal("document", undefined);
+    vi.stubGlobal(
+      "OffscreenCanvas",
+      class {
+        getContext() {
+          return context;
+        }
+      },
+    );
+    expect(probeWebgl2Context()).toBe(true);
+    vi.stubGlobal("OffscreenCanvas", undefined);
+    expect(probeWebgl2Context()).toBe(false);
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });
