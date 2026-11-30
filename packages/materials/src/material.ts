@@ -151,6 +151,29 @@ export type BlendMode =
 /** Comparison between incoming fragment depth and stored depth, in forward-depth coordinates. */
 export type DepthFunc = StencilFunc;
 
+/** Authored triangle faces that contribute to the pass. */
+export type MaterialSide = "front" | "back" | "double";
+
+/** Resolves explicit caster overrides and the opposite-side shadow default. */
+export function resolveMaterialSide(
+  material:
+    { side?: MaterialSide; shadowSide?: MaterialSide | null } | undefined,
+  shadow = false,
+): MaterialSide {
+  const side = material?.side ?? "front";
+  if (!shadow) return side;
+  return (
+    material?.shadowSide ??
+    (side === "front" ? "back" : side === "back" ? "front" : "double")
+  );
+}
+
+function validSide(value: MaterialSide): MaterialSide {
+  if (value !== "front" && value !== "back" && value !== "double")
+    throw new RangeError("Unknown material side: " + String(value));
+  return value;
+}
+
 /**
  * The §57 render state every material constructor accepts, on top of whatever
  * its own family member adds.
@@ -159,6 +182,10 @@ export type DepthFunc = StencilFunc;
  * initializes — see {@link Material}.
  */
 export interface MaterialOptions {
+  /** Faces drawn in color and picking passes. Defaults to front. */
+  side?: MaterialSide;
+  /** Faces drawn as shadow casters. Null selects the opposite of a single-sided surface. */
+  shadowSide?: MaterialSide | null;
   /** Allows a scene-wide replacement material. Defaults to true. */
   allowOverride?: boolean;
   /** Initial {@link Material.opacity}; defaults to 1 (fully opaque). */
@@ -359,6 +386,22 @@ export abstract class Material implements Disposable {
    * generalise.
    */
   depthTest: boolean;
+  #side: MaterialSide = "front";
+  #shadowSide: MaterialSide | null = null;
+  /** Faces drawn in color and picking passes. */
+  get side(): MaterialSide {
+    return this.#side;
+  }
+  set side(value: MaterialSide) {
+    this.#side = validSide(value);
+  }
+  /** Optional caster face override. */
+  get shadowSide(): MaterialSide | null {
+    return this.#shadowSide;
+  }
+  set shadowSide(value: MaterialSide | null) {
+    this.#shadowSide = value === null ? null : validSide(value);
+  }
   /** Live depth comparison applied when depth testing is enabled. */
   get depthFunc(): DepthFunc {
     return this.#depthFunc;
@@ -447,6 +490,8 @@ export abstract class Material implements Disposable {
     this.id = `${idPrefix}-${String(nextMaterialId)}`;
     nextMaterialId += 1;
     this.allowOverride = options.allowOverride ?? true;
+    if (options.side !== undefined) this.side = options.side;
+    if (options.shadowSide !== undefined) this.shadowSide = options.shadowSide;
     // Through the setters: the validation lives in one place and applies to
     // the option and to every later write alike (F14, 2026-08-07).
     this.opacity = options.opacity ?? 1;

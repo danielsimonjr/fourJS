@@ -106,7 +106,7 @@ function parseHeader(bytes: Uint8Array, layer: string, working: number) {
     return f;
   }
   const compression = bytes[field("compression", "compression", 1).at];
-  if (compression > 4) reject("Unsupported OpenEXR compression.");
+  if (compression > 5) reject("Unsupported OpenEXR compression.");
   if (bytes[field("lineOrder", "lineOrder", 1).at] > 2)
     reject("Invalid OpenEXR line order.");
   const dataWindow = windowValue(view, field("dataWindow", "box2i", 16).at),
@@ -151,7 +151,7 @@ async function inflateBlock(
   expected: number,
 ): Promise<Uint8Array> {
   if (typeof DecompressionStream === "undefined")
-    reject("ZIP OpenEXR requires DecompressionStream.");
+    reject("Compressed OpenEXR requires DecompressionStream.");
   const reader = new Response(packed.slice().buffer)
     .body!.pipeThrough(new DecompressionStream("deflate"))
     .getReader();
@@ -173,8 +173,47 @@ async function inflateBlock(
     reader.releaseLock();
   }
   if (at !== expected) reject("Truncated OpenEXR inflated block.");
-  return unfilter(decoded);
+  return decoded;
 }
+/** PXR24 predicts successive channel words and stores their differences in high-to-low byte planes. */
+async function decodePxr24(
+  packed: Uint8Array,
+  width: number,
+  rows: number,
+  channels: readonly Channel[],
+  rawSize: number,
+) {
+  const bytesPerPixel = channels.reduce(
+    (sum, c) => sum + (c.type === 2 ? 3 : c.size),
+    0,
+  );
+  const predicted = await inflateBlock(packed, width * rows * bytesPerPixel);
+  const result = new Uint8Array(rawSize);
+  const view = new DataView(result.buffer);
+  let input = 0,
+    output = 0;
+  for (let row = 0; row < rows; row++) {
+    for (const channel of channels) {
+      const planes = channel.type === 2 ? 3 : channel.size;
+      let pixel = 0;
+      for (let x = 0; x < width; x++) {
+        let difference = 0;
+        for (let plane = 0; plane < planes; plane++) {
+          difference = (difference << 8) | predicted[input + plane * width + x];
+        }
+        // FLOAT preserves the high 24 bits. UINT and HALF preserve every bit.
+        pixel =
+          (pixel + (channel.type === 2 ? difference << 8 : difference)) >>> 0;
+        if (channel.size === 2) view.setUint16(output, pixel, true);
+        else view.setUint32(output, pixel, true);
+        output += channel.size;
+      }
+      input += width * planes;
+    }
+  }
+  return result;
+}
+
 function unfilter(decoded: Uint8Array) {
   const expected = decoded.length;
   for (let i = 1; i < decoded.length; i++)
@@ -223,7 +262,12 @@ export function createExrLoader(
       const [x0, y0, x1, y1] = dataWindow,
         width = x1 - x0 + 1,
         height = y1 - y0 + 1;
-      const lines = compression === 4 ? 32 : compression === 3 ? 16 : 1,
+      const lines =
+          compression === 4
+            ? 32
+            : compression === 3 || compression === 5
+              ? 16
+              : 1,
         count = Math.ceil(height / lines),
         rowSize = width * channels.reduce((n, c) => n + c.size, 0);
       const rawMax = rowSize * Math.min(height, lines),
@@ -268,21 +312,29 @@ export function createExrLoader(
           (!compression && size !== rawSize)
         )
           reject("Invalid or overlapping OpenEXR scanline payload.");
-        const packed = bytes.subarray(start, start + size),
-          raw =
-            size === rawSize
-              ? packed
-              : compression === 1
-                ? decodeRle(packed, rawSize)
-                : compression === 4
-                  ? decodeExrPiz(
-                      packed,
-                      width,
-                      rows,
-                      channels.map((c) => c.size),
-                      rawSize,
-                    )
-                  : await inflateBlock(packed, rawSize);
+        const packed = bytes.subarray(start, start + size);
+        let raw: Uint8Array = packed;
+        if (size !== rawSize) {
+          switch (compression) {
+            case 1:
+              raw = decodeRle(packed, rawSize);
+              break;
+            case 4:
+              raw = decodeExrPiz(
+                packed,
+                width,
+                rows,
+                channels.map((c) => c.size),
+                rawSize,
+              );
+              break;
+            case 5:
+              raw = await decodePxr24(packed, width, rows, channels, rawSize);
+              break;
+            default:
+              raw = unfilter(await inflateBlock(packed, rawSize));
+          }
+        }
         const source = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
         let at = 0;
         for (let row = 0; row < rows; row++) {
