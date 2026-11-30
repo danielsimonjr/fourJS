@@ -4,13 +4,14 @@ import {
   RenderTarget,
   ShadowMapViewer,
 } from "../src/index.js";
-import type { ShadowMapCapture } from "../src/index.js";
+import type { EffectRenderPass, ShadowMapCapture } from "../src/index.js";
 
 it("selects live tiles without owning the source or output", () => {
+  const renderEffect = vi.fn<(pass: EffectRenderPass) => void>();
   const renderer: {
     shadowMapCapture?: ShadowMapCapture;
-    renderEffect: ReturnType<typeof vi.fn>;
-  } = { renderEffect: vi.fn() };
+    renderEffect: typeof renderEffect;
+  } = { renderEffect };
   const viewer = new ShadowMapViewer(renderer);
   const rect = { x: 0, y: 0, width: 8, height: 8 };
   expect(() => new ShadowMapViewer(renderer)).toThrow();
