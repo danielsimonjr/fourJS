@@ -310,3 +310,4 @@ export {
 
 export type { FbxAnimationTarget } from "./fbx-animation.js";
 export { FrameTimer } from "./frame-timer.js";
+export { createGroundedSkybox } from "./grounded-skybox.js";
