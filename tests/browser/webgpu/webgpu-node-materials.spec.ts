@@ -579,6 +579,79 @@ test.describe("§60 node materials on a real WebGPU adapter (WP-R1.9)", () => {
       expect(await draw(native)).toEqual(expected);
     });
 
+  test("renders ShaderToy coordinates against an r187-generated TSL material", async ({
+    page,
+  }) => {
+    await page.goto(`http://localhost:${String(PORT)}/`);
+    const file = (relative: string) =>
+      fileURLToPath(new URL(relative, import.meta.url));
+    const input = file("../fixtures/transpiler-shadertoy.glsl");
+    const compile = (script: string) =>
+      execFileSync(process.execPath, [file(script), input], {
+        encoding: "utf8",
+      });
+    const shader = emitShaderGraphWgsl(
+      JSON.parse(compile("../../../tools/transpile-glsl.mjs")) as ShaderGraph,
+    );
+    const native = await inPage<ScreenResult>(page, SCREEN_SCRIPT, {
+      size: SIZE,
+      shader: shader.code,
+      blockBytes: shader.blockBytes,
+      blockFloats: [0, 0, 0, 0, SIZE, SIZE, 0, 0],
+      blockGroup: 0,
+      withTexture: false,
+    });
+    test.skip(!native.adapter, SKIP);
+    expect(native.error).toBeNull();
+    const moduleName = "virtual:shadertoy-reference";
+    const reference = compile("../fixtures/reference-shadertoy-tsl.mjs");
+    const result = await build({
+      logLevel: "error",
+      plugins: [
+        {
+          name: "reference-tsl",
+          resolveId(id) {
+            if (id === moduleName) return "\0" + id;
+          },
+          load(id) {
+            if (id === "\0" + moduleName) return reference;
+          },
+        },
+      ],
+      build: {
+        write: false,
+        target: "es2022",
+        lib: {
+          entry: file("../fixtures/shadertoy-reference.mjs"),
+          formats: ["es"],
+        },
+      },
+    });
+    const output = Array.isArray(result) ? result[0] : result;
+    if (!("output" in output))
+      throw new Error("Missing reference shader fixture");
+    const script = output.output
+      .filter((chunk) => chunk.type === "chunk")
+      .map((chunk) => chunk.code)
+      .join("\n");
+    await page.addScriptTag({ type: "module", content: script });
+    await page.waitForSelector("[data-toy='ready']", { state: "attached" });
+    const expected = await page.evaluate(
+      (size) =>
+        (
+          window as unknown as {
+            referenceShaderToy: (
+              size: number,
+            ) => Promise<Pick<ScreenResult, "top" | "bottom">>;
+          }
+        ).referenceShaderToy(size),
+      SIZE,
+    );
+    expect(expected.top[1] - expected.bottom[1]).toBeGreaterThan(200);
+    expect(native.top).toEqual(expected.top);
+    expect(native.bottom).toEqual(expected.bottom);
+  });
+
   test("the block-only and full surface module shapes compile and rasterise", async ({
     page,
   }) => {

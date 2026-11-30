@@ -57,3 +57,29 @@ it("builds and owns distinct room graphs that share a packed furniture atlas", (
   expect(rooms.disposed).toBe(true);
   expect(stock.disposed).toBe(true);
 });
+it("refreshes masonry and its pane film after parent movement, reusing a stationary tower's data", async () => {
+  const { Node, resolveWorldTransforms } = await import("@fourjs/scene");
+  const tower = createSkyscraper(
+      { seed: 12, totalHeight: 24 },
+      { interiors: true },
+    ),
+    parent = new Node().add(tower);
+  resolveWorldTransforms(parent);
+  const geometry = tower.bindGeometry,
+    before = geometry.colors.slice(),
+    film = tower.material[4].getTexture("weather");
+  const textureVersion = film.version,
+    geometryVersion = geometry.version;
+  expect(tower.geometry).toBe(geometry);
+  expect(geometry.version).toBe(geometryVersion);
+  expect(film.version).toBe(textureVersion);
+  parent.position.set(13, 300, -2);
+  resolveWorldTransforms(parent);
+  expect(tower.bindGeometry).toBe(geometry);
+  expect(film.version).toBeGreaterThan(textureVersion);
+  expect(geometry.colors.some((v, i) => v !== before[i])).toBe(true);
+  const sky = tower.material[4].getTexture("sceneRadiance");
+  tower.dispose();
+  expect(film.disposed).toBe(true);
+  expect(sky.disposed).toBe(true);
+});

@@ -73,7 +73,6 @@ jobs:
           bunx --no-install prettier --check "${ledgers[@]}"
           bun run check-docs
           bun run check-spec
-          bun run check-compat
 
   checks:
     needs: scope

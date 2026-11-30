@@ -1,3 +1,4 @@
+import { SkyscraperWeather } from "./skyscraper-weather.js";
 /*!
  * Palette and average room shading adapted from the Three.js r187 SkyscraperGenerator addon.
  * The MIT License
@@ -133,14 +134,36 @@ export class Skyscraper<
     geometry: BufferGeometry,
     materials: readonly M[],
     private readonly ownedTextures: readonly Texture[],
+    private readonly weather?: SkyscraperWeather,
   ) {
     super(geometry, materials);
     this.name = "Skyscraper";
   }
+  override get bindGeometry(): BufferGeometry {
+    const geometry = super.bindGeometry;
+    this.weather?.update(
+      geometry,
+      this.transform.worldMatrix,
+      this.transform.worldVersion,
+    );
+    return geometry;
+  }
+  override get geometry(): BufferGeometry {
+    const geometry = super.geometry;
+    this.weather?.update(
+      geometry,
+      this.transform.worldMatrix,
+      this.transform.worldVersion,
+    );
+    return geometry;
+  }
+  override set geometry(geometry: BufferGeometry) {
+    super.geometry = geometry;
+  }
   override dispose(): void {
     for (const t of this.ownedTextures) t.dispose();
     for (const m of this.material) m.dispose();
-    this.geometry.dispose();
+    super.geometry.dispose();
     super.dispose();
   }
 }
@@ -289,12 +312,32 @@ export function createSkyscraper(
   );
   geometry.colors = colors;
   geometry.uvs1 = uvs;
+  const weather =
+    surface.weathering === false
+      ? undefined
+      : new SkyscraperWeather(geometry, furnished);
+  const fallback = furnished
+    ? new Texture({
+        width: 1,
+        height: 1,
+        dimension: "cube",
+        data: new Uint8Array(24),
+        role: "data",
+      })
+    : null;
   const stock = furnished ? createStockAtlas(shops) : null;
   const atlas = stock ? createRoomAtlas(furniture, side, stock.side) : null;
   const materials = [0.82, 0.82, 0.82, 0.8, 0.24, 0.52, 0.14, 0.6, 0.85].map(
     (roughness, id) => {
-      if ((id === 4 || id === 6) && atlas && stock)
-        return createRoomMaterial(atlas, side, id === 6, stock);
+      if ((id === 4 || id === 6) && atlas && stock && fallback)
+        return createRoomMaterial(
+          atlas,
+          side,
+          id === 6,
+          stock,
+          fallback,
+          weather?.film ?? null,
+        );
       return new StandardMaterial({
         roughness,
         metalness: 0,
@@ -320,7 +363,9 @@ export function createSkyscraper(
     },
   );
   const textures = [...masonry];
+  if (weather?.film) textures.push(weather.film);
+  if (fallback) textures.push(fallback);
   if (lights) textures.push(lights);
   if (atlas && stock) textures.push(atlas, stock.texture);
-  return new Skyscraper(geometry, materials, textures);
+  return new Skyscraper(geometry, materials, textures, weather);
 }

@@ -28,7 +28,7 @@ import {
   type ShaderNode,
   type ShaderExpression,
 } from "@fourjs/materials";
-import { encodeFloat16, Texture } from "@fourjs/render";
+import { bindNodeEnvironment, encodeFloat16, Texture } from "@fourjs/render";
 import { linearSwatchFromHex as linear, mix } from "./skyscraper-palette.js";
 
 const recordTexels = 32;
@@ -313,6 +313,8 @@ export function createRoomMaterial(
   side: number,
   shop: boolean,
   stockAtlas: ReturnType<typeof createStockAtlas>,
+  fallback: Texture,
+  weather: Texture | null,
 ) {
   const b = new RoomGraph(),
     v = (n: number) => b.constant(n),
@@ -623,39 +625,101 @@ export function createRoomMaterial(
   const illuminated = surface
     .multiply(b.constant([1, 1, 1]).mix(bulb, lit.multiply(shop ? 0.6 : 0.85)))
     .multiply(v(shop ? 0.45 : 1).mix(shop ? 1.5 : 1.3, lit));
-  const dust = 0.45 * (0.15 / 0.65) ** 2 * (3 - (2 * 0.15) / 0.65);
+  const uv = origin.swizzle("xy").divide(size).add([0.5, 0.5]).saturate();
+  const tileSize = weather
+    ? [weather.width / side, weather.height / side]
+    : [1, 1];
+  const filmUv = b
+    .attribute("uv1")
+    .multiply(side)
+    .floor()
+    .multiply(tileSize)
+    .add(uv.multiply(tileSize.map((n) => n - 1)))
+    .add([0.5, 0.5])
+    .divide([weather?.width ?? 1, weather?.height ?? 1]);
+  const noise = weather ? b.sampler("weather", filmUv) : null;
+  const dust = noise
+    ? noise.swizzle("x").multiply(0.45)
+    : v(0.45 * (0.15 / 0.65) ** 2 * (3 - (2 * 0.15) / 0.65));
+  const pooled = b.uv().swizzle("y").smoothstep(0.32, 0).multiply(0.4);
   const film = shop
-    ? v(0.14 + dust * 0.22)
-    : v(0.64 + dust)
-        .add(b.uv().swizzle("y").smoothstep(0.32, 0).multiply(0.4))
-        .min(0.95);
+    ? dust.multiply(0.22).add(0.14)
+    : dust.add(0.64).add(pooled).min(0.95);
   const diffuse = illuminated
     .multiply(color(shop ? 0xccd4cf : 0xb6c6bf))
     .mix(
-      shop ? color(0x161a1e) : color(0x13161a).mix(color(0x232b31), 0.5),
+      shop
+        ? color(0x161a1e)
+        : color(0x13161a).mix(
+            color(0x232b31),
+            noise ? noise.swizzle("y") : 0.5,
+          ),
       film,
     );
+  const nWorld = rz
+    .normalize()
+    .multiply(v(0).step(x.dot(rx)).multiply(2).subtract(1));
   const light = b
     .light("ambient")
     .add(
       b
         .light("directionalColor")
-        .multiply(
-          z.normalize().dot(b.light("directionalDirection").negate()).max(0),
-        ),
+        .multiply(nWorld.dot(b.light("directionalDirection").negate()).max(0)),
     );
+  const settings = b.uniform("environmentSettings", "vec2"),
+    rotation = b.uniform("environmentRotation", "vec4");
+  const rotate = (d: ShaderExpression) => {
+    const axis = rotation.swizzle("xyz"),
+      twice = axis.cross(d).multiply(2);
+    return d.add(twice.multiply(rotation.swizzle("w"))).add(axis.cross(twice));
+  };
+  const V = delta.negate().normalize(),
+    R = V.negate().reflect(nWorld);
+  const nv = V.dot(nWorld).saturate(),
+    roughness = shop
+      ? v(0.14)
+      : dust.multiply(0.2).add(0.16).add(pooled.multiply(0.45));
+  const mip = settings.swizzle("y");
+  const radiance = b
+    .sampler("sceneRadiance", rotate(R), "cube")
+    .level(mip.multiply(roughness))
+    .swizzle("xyz");
+  const irradiance = b
+    .sampler("sceneRadiance", rotate(nWorld), "cube")
+    .level(mip)
+    .swizzle("xyz");
+  const fresnel = v(0.04).add(
+    v(0.96).subtract(roughness).max(0).multiply(v(1).subtract(nv).pow(5)),
+  );
+  const environment = radiance
+    .multiply(fresnel)
+    .add(irradiance.multiply(diffuse).multiply(v(1).subtract(fresnel)))
+    .multiply(settings.swizzle("x"));
   b.output.color = b.vec4(
-    diffuse.multiply(light).add(
-      illuminated
-        .multiply(lit)
-        .multiply(emit)
-        .multiply(shop ? 2 : v(1).subtract(film.multiply(0.6)).multiply(2.2)),
-    ),
+    diffuse
+      .multiply(light)
+      .add(environment)
+      .add(
+        illuminated
+          .multiply(lit)
+          .multiply(emit)
+          .multiply(shop ? 2 : v(1).subtract(film.multiply(0.6)).multiply(2.2)),
+      ),
     1,
   );
-  return b.build({
-    textures: shop
-      ? { rooms: atlas, stock: stockAtlas.texture }
-      : { rooms: atlas },
+  const material = b.build({
+    textures: {
+      rooms: atlas,
+      sceneRadiance: fallback,
+      ...(shop ? { stock: stockAtlas.texture } : {}),
+      ...(weather ? { weather } : {}),
+    },
   });
+  bindNodeEnvironment(material, {
+    sampler: "sceneRadiance",
+    settings: "environmentSettings",
+    rotation: "environmentRotation",
+    fallback,
+  });
+  return material;
 }

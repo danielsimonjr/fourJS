@@ -1603,7 +1603,8 @@ export class WebgpuRenderer implements Renderer {
     // accessor on a structural double, so the frame bails on a reentrant
     // dispose right after — the stencil-scan rule, third application.
     const nodeFrame =
-      nodePipelines !== null && nodePipelines.beginFrame(items, views.length)
+      nodePipelines !== null &&
+      nodePipelines.beginFrame(items, views.length, root)
         ? nodePipelines
         : null;
     // The re-check is scoped to the accessors this scan actually ran: a
