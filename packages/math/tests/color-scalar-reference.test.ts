@@ -100,13 +100,13 @@ it("keeps a separately counted public callable ledger for each reference family"
       )
       .map((k) => (k === Symbol.iterator ? "Symbol.iterator" : String(k)));
     const section = ledger
-      .split(`## ${family} (${count})`)[1]!
-      .split("\n## ")[0]!;
+      .split(`## ${family} (${count})`)[1]
+      .split("\n## ")[0];
     const documented = section
       .split("\n")
       .filter((line) => line.startsWith("|"))
       .slice(2)
-      .flatMap((line) => line.split("|")[1]!.trim().split(", "));
+      .flatMap((line) => line.split("|")[1].trim().split(", "));
     expect(members).toHaveLength(count);
     expect(documented.sort()).toEqual(members.sort());
   }
