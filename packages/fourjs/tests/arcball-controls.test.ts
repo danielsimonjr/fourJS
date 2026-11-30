@@ -1,3 +1,6 @@
+import { ArcballGizmo } from "../src/arcball-gizmo.js";
+import type { Mesh } from "@fourjs/render";
+import type { UnlitMaterial } from "@fourjs/materials";
 import { expect, it } from "vitest";
 import { Vector3 } from "@fourjs/math";
 import { Group, OrthographicCamera, PerspectiveCamera } from "@fourjs/scene";
@@ -113,4 +116,122 @@ it("converts world hits into the parent frame and suppresses zoom and invalid cl
   n.connect(new Surface());
   n.dispose();
   n.dispose();
+});
+
+class Clock {
+  time = 0;
+  next = 0;
+  pending = new Map<number, (time: number) => void>();
+  now() {
+    return this.time;
+  }
+  request(f: (time: number) => void) {
+    const id = ++this.next;
+    this.pending.set(id, f);
+    return id;
+  }
+  cancel(id: number) {
+    this.pending.delete(id);
+  }
+  step(t: number) {
+    this.time = t;
+    const calls = [...this.pending.values()];
+    this.pending.clear();
+    for (const f of calls) f(t);
+  }
+}
+it.each([false, true])(
+  "animates focus over 500ms and synchronizes visible rings with the view (orthographic=%s)",
+  (ortho) => {
+    const c = ortho ? new OrthographicCamera() : new PerspectiveCamera(),
+      s = new Surface(),
+      node = new Group(),
+      clock = new Clock();
+    c.position.z = 10;
+    node.position.z = 2;
+    const n = new ArcballControls(
+      c,
+      () => [
+        {
+          node,
+          boundsMin: new Vector3(-2, -2, 0),
+          boundsMax: new Vector3(2, 2, 0),
+        },
+      ],
+      undefined,
+      s,
+      clock,
+    );
+    const rings = new ArcballGizmo(n),
+      parent = new Group();
+    parent.add(rings);
+    expect(rings.children).toHaveLength(3);
+    expect(n.focusAt(160, 120)).toBe(true);
+    clock.step(0);
+    clock.step(250);
+    rings.update();
+    expect(rings.position.z).toBeCloseTo(1.75);
+    expect(ortho ? c.zoom : 10 / n.rig.distance).toBeCloseTo(1 + 0.1 * 0.875);
+    clock.step(500);
+    rings.update();
+    expect(rings.position.z).toBeCloseTo(2);
+    expect(clock.pending.size).toBe(0);
+    expect(n.focusAt(160, 120)).toBe(true);
+    s.wheel(-10);
+    expect(clock.pending.size).toBe(0);
+    s.pointer("pointerdown", 160, 120, 600);
+    rings.update();
+    expect(
+      rings.children.map((r) => (r as Mesh<UnlitMaterial>).material.color[3]),
+    ).toEqual([1, 1, 1]);
+    s.pointer("pointercancel", 160, 120, 620);
+    rings.update();
+    expect(
+      rings.children.map((r) => (r as Mesh<UnlitMaterial>).material.color[3]),
+    ).toEqual([0.6, 0.6, 0.6]);
+    expect(rings.scale.x).toBe(n.gizmoRadius);
+    n.enableZoom = false;
+    n.focusAt(160, 120);
+    n.enabled = false;
+    clock.step(550);
+    expect(clock.pending.size).toBe(0);
+    const ring = rings.children[0] as Mesh<UnlitMaterial>;
+    rings.dispose();
+    expect(ring.geometry.disposed).toBe(true);
+    expect(ring.material.disposed).toBe(true);
+    expect(rings.parent).toBeNull();
+  },
+);
+it("continues quick rotations with deceleration, cancels on input and ignores slow releases", () => {
+  const c = new PerspectiveCamera(),
+    s = new Surface(),
+    clock = new Clock();
+  c.position.z = 4;
+  const n = new ArcballControls(c, () => [], undefined, s, clock);
+  const drag = (offset: number) => {
+    clock.step(offset);
+    s.pointer("pointerdown", 160, 120, offset);
+    clock.step(offset + 12);
+    s.pointer("pointermove", 172, 125, offset + 12);
+    clock.step(offset + 24);
+    s.pointer("pointermove", 190, 127, offset + 24);
+  };
+  drag(0);
+  s.pointer("pointerup", 190, 127, 26);
+  const q = c.rotation.clone();
+  clock.step(30);
+  clock.step(60);
+  expect(n.rotating).toBe(true);
+  expect(c.rotation.angleTo(q)).toBeGreaterThan(0.03);
+  clock.step(2500);
+  expect(n.rotating).toBe(false);
+  expect(clock.pending.size).toBe(0);
+  drag(3000);
+  clock.step(3200);
+  s.pointer("pointerup", 190, 127, 3200);
+  expect(clock.pending.size).toBe(0);
+  drag(4000);
+  s.pointer("pointerup", 190, 127, 4030);
+  n.dispose();
+  expect(clock.pending.size).toBe(0);
 });

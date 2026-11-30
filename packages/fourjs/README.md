@@ -434,7 +434,7 @@ Use `await renderTargetToAscii(renderer, target)` after drawing a frame into a r
 
 ### Arcball focus and orbit
 
-Create `new ArcballControls(camera, () => pickables, target, viewport)` to orbit around a pivot. Double-click or double-tap a surface to focus it immediately. Supply triangle candidates for exact surface intersections. Drag to orbit, use the wheel to zoom, or Shift-wheel on a perspective camera to change the lens while keeping the pivot plane's apparent size. The rig retains camera roll across drags. Call `dispose()` to remove input listeners.
+Create `new ArcballControls(camera, () => pickables, target, viewport)` to orbit around a pivot. Double-click or double-tap a surface to ease into focus. A quick rotation continues with angular deceleration on release. Set `enableAnimations = false` for immediate focus and a stationary release. Supply triangle candidates for exact surface intersections. Drag to orbit, use the wheel to zoom, or Shift-wheel on a perspective camera to change the lens while keeping the pivot plane's apparent size. The rig retains camera roll across drags. To display the three axis rings, attach `new ArcballGizmo(controls)` beside the camera and call its `update()` before rendering. Hide it through `visible` and call its `dispose()` to release the line geometry and materials. Call `dispose()` to remove input listeners.
 
 ### Map navigation
 

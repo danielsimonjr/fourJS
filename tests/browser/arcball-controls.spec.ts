@@ -87,4 +87,31 @@ test("arcball picks a new scene focus and follows r187 sphere and hyperboloid or
     const miss = await compare();
     expect(miss.slice(0, 3)).toEqual(focus.slice(0, 3));
   }
+  await compare(false);
+  await page.evaluate(() => window.arcAnimate(true));
+  await page.mouse.dblclick(185, 128);
+  for (const t of [0, 125, 250, 375, 500, 600]) {
+    await page.evaluate((t) => window.arcTick(t), t);
+    const state = await compare();
+    if (t === 250) expect(state[2]).toBeCloseTo(1.75);
+  }
+  await page.mouse.move(170, 130);
+  await page.mouse.down();
+  for (const [t, x, y] of [
+    [620, 178, 125],
+    [640, 190, 118],
+    [660, 206, 108],
+  ]) {
+    await page.evaluate((t) => window.arcTick(t), t);
+    await page.mouse.move(x, y);
+    await compare();
+  }
+  await page.mouse.up();
+  const released = await compare();
+  for (const t of [680, 700, 740, 790, 900, 1200]) {
+    await page.evaluate((t) => window.arcTick(t), t);
+    const current = await compare();
+    if (t === 740)
+      expect(current.slice(6, 10)).not.toEqual(released.slice(6, 10));
+  }
 });

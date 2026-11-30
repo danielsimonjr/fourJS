@@ -233,6 +233,24 @@ export function registerCubeBackgroundTest(): void {
     }
   });
 
+  test("arcball rings render at the picked pivot on native targets", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "arcball-rings-page.ts",
+      "[data-arcball-rings='ready']",
+    );
+    const { initial, shifted, hidden } = await page.evaluate(
+      (gpu) => window.arcballRingPixels(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(Math.min(...initial.counts)).toBeGreaterThan(30);
+    expect(Math.min(...shifted.counts)).toBeGreaterThan(30);
+    expect(shifted.blueX - initial.blueX).toBeCloseTo(12, 0);
+    expect(hidden.counts).toEqual([0, 0, 0]);
+  });
+
   test("orientation widget renders colored pickable axes and matches the r187 click orbit", async ({
     page,
   }, info) => {
