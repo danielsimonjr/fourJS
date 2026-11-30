@@ -2237,7 +2237,16 @@ it("emits capture coordinates only for live material captures and requests no au
     color: 4,
   };
   const live = emitShaderGraphWgsl(graph);
-  expect(live.code).toContain("matcapUv(n0, n1, n2)");
+  expect(live.code).toContain("matcapUv(n0, n1, n2, false)");
+  const world = {
+    ...graph,
+    nodes: graph.nodes.map((n) =>
+      n.kind === "matcapUv" ? { ...n, worldNormal: true as const } : n,
+    ),
+  };
+  expect(emitShaderGraphWgsl(world).code).toContain(
+    "matcapUv(n0, n1, n2, true)",
+  );
   expect(live.vertexStreams).toEqual(["position", "normal"]);
   expect(live.usesLights).toBe(true);
   expect(emitShaderGraphWgsl({ ...graph, color: 5 }).code).not.toContain(

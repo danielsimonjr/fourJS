@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import {
   createMatcapMaterial,
+  analyzeShaderGraph,
   ShaderFunction,
   ShaderGraphBuilder,
   type MaterialTexture,
@@ -20,7 +21,7 @@ it("retains named texture resources and serializable capture coordinates", () =>
   expect(mapped.getTexture("map")).toBe(map);
   expect(Array.from(mapped.getUniform("tint"))).toEqual([0.5, 1, 0, 0.75]);
   const b = new ShaderGraphBuilder("surface");
-  const coord = b.matcapUv();
+  const coord = b.matcapUv(undefined, undefined, undefined, true);
   b.output.color = b.vec4(coord, 0, 1);
   const fn = new ShaderFunction({
     name: "captureCoordinate",
@@ -100,4 +101,26 @@ it("derives flat capture normals without an authored normal stream", () => {
     ).toBe(true);
     material.dispose();
   }
+});
+
+it("samples authored matcap normal maps in world space and validates their graph representation", () => {
+  const normalMap = {} as MaterialTexture,
+    bumpMap = {} as MaterialTexture;
+  const m = createMatcapMaterial({
+    normalMap,
+    bumpMap,
+    normalMapTransform: { texCoord: 1 },
+    normalScale: [0.5, -0.5],
+  });
+  expect(m.getTexture("normalMap")).toBe(normalMap);
+  expect(() => m.getTexture("bumpMap")).toThrow();
+  expect(m.reflection.attributes).toContain("uv1");
+  expect([...m.getUniform("normalScale")]).toEqual([0.5, -0.5]);
+  expect(m.graph.alphaDiscard?.opaque).toBe(true);
+  const nodes = m.graph.nodes.map((n) =>
+    n.kind === "matcapUv" ? { ...n, worldNormal: 0 as unknown as true } : n,
+  );
+  expect(() => analyzeShaderGraph({ ...m.graph, nodes })).toThrow(
+    /normal space/,
+  );
 });

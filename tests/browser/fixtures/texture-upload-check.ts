@@ -288,6 +288,34 @@ export function registerTextureUploadTest(): void {
     expect(rows[7][0]).toEqual([255, 255, 255, 255]);
     expect(rows[1][0]).not.toEqual(rows[3][0]);
   });
+  test("mapped matcap capture matches r187 in tangent, object and bump modes", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "normal-material-page.mjs",
+      "[data-normal-material=ready]",
+    );
+    const rows = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            normalMaterialProbe(g: boolean, m: boolean): Promise<number[][][]>;
+          }
+        ).normalMaterialProbe(gpu, true),
+      info.project.name === "webgpu",
+    );
+    expect(rows).toHaveLength(84);
+    for (const [i, [native, reference]] of rows.entries())
+      for (let c = 0; c < 4; c++)
+        expect(
+          Math.abs(native[c] - reference[c]),
+          JSON.stringify([i, native, reference]),
+        ).toBeLessThanOrEqual(3);
+    for (const start of [36, 42, 48])
+      expect(rows[start][0]).not.toEqual(rows[0][0]);
+    expect(rows.slice(60, 66)).toEqual(rows.slice(36, 42));
+  });
   test("standalone view normal colors match r187 authored materials", async ({
     page,
   }, info) => {

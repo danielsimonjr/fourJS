@@ -425,6 +425,7 @@ export function parseThreeMaterial(
     };
   }
   if (matcap) {
+    const surfaceMaps = readSurfaceMaps();
     const captureId = get("matcap");
     let capture: MaterialTexture | undefined;
     if (captureId != null) {
@@ -445,6 +446,9 @@ export function parseThreeMaterial(
       material: createMatcapMaterial({
         ...state,
         matcap: capture,
+        ...surfaceMaps,
+        normalMapTransform: transforms.normalMap,
+        bumpMapTransform: transforms.bumpMap,
         flatShading,
         ...displacement,
         alphaMap,

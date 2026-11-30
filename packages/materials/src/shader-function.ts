@@ -175,6 +175,7 @@ export class ShaderFunction {
             values[node.position],
             values[node.normal],
             values[node.eye],
+            node.worldNormal,
           );
           break;
         case "customAttribute":

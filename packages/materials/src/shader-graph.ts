@@ -205,6 +205,8 @@ export type ShaderNode =
   /** Projects an object-space position and normal onto a view-oriented capture sphere. */
   | {
       readonly kind: "matcapUv";
+      /** Skip the model normal transform for a world-space shading normal. */
+      readonly worldNormal?: true;
       readonly position: ShaderNodeId;
       readonly normal: ShaderNodeId;
       readonly eye: ShaderNodeId;
@@ -928,6 +930,8 @@ function analyzeGraph(
         break;
       }
       case "matcapUv": {
+        if (node.worldNormal !== undefined && node.worldNormal !== true)
+          refuse(index, "invalid matcapUv normal space");
         if (graph.domain !== "surface")
           refuse(index, "matcapUv requires a surface graph");
         for (const input of [node.position, node.normal, node.eye]) {

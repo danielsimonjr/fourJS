@@ -19,7 +19,7 @@ import {
 } from "@fourjs/scene";
 
 /** Compare authored r187 view normals across projection types, faces, transforms and displacement. */
-window.normalMaterialProbe = async (gpu) => {
+window.normalMaterialProbe = async (gpu, matcap = false) => {
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
   const renderer = gpu ? new WebgpuRenderer() : new WebglRenderer();
@@ -97,6 +97,19 @@ window.normalMaterialProbe = async (gpu) => {
   rmap.rotation = 0.22;
   rmap.offset.set(0.08, 0.03);
   rmap.needsUpdate = true;
+  const captureBytes = new Uint8Array(16 * 16 * 4);
+  for (let y = 0; y < 16; y++)
+    for (let x = 0; x < 16; x++)
+      captureBytes.set([x * 17, y * 17, 128, 255], 4 * (16 * y + x));
+  const capture = new Texture({
+      width: 16,
+      height: 16,
+      data: captureBytes,
+      filter: "linear",
+    }),
+    captureSource = new T.DataTexture(captureBytes, 16, 16);
+  captureSource.magFilter = captureSource.minFilter = T.LinearFilter;
+  captureSource.needsUpdate = true;
   const scene = new Scene(),
     rs = new T.Scene(),
     rows = [];
@@ -117,7 +130,9 @@ window.normalMaterialProbe = async (gpu) => {
       "back-bump",
       "back-normal",
     ]) {
-      const rm = new T.MeshNormalMaterial({
+      const Material = matcap ? T.MeshMatcapMaterial : T.MeshNormalMaterial;
+      const rm = new Material({
+        ...(matcap && { matcap: captureSource }),
         flatShading: ["flat", "flat-bump"].includes(variant),
         normalMap: [
           "tangent",
@@ -145,7 +160,12 @@ window.normalMaterialProbe = async (gpu) => {
         displacementBias: 0.1,
       });
       const { material } = parseThreeMaterial(rm.toJSON(), {
-        resolveTexture: (uuid) => (uuid === rmap.uuid ? map : tex),
+        resolveTexture: (uuid) =>
+          uuid === captureSource.uuid
+            ? capture
+            : uuid === rmap.uuid
+              ? map
+              : tex,
       });
       const mesh = new Mesh(variant === "authored" ? authored : g, material),
         rmesh = new T.Mesh(variant === "authored" ? refAuthored : rg, rm);
@@ -223,6 +243,8 @@ window.normalMaterialProbe = async (gpu) => {
     rg.dispose();
     authored.dispose();
     refAuthored.dispose();
+    capture.dispose();
+    captureSource.dispose();
     rmap.dispose();
     map.dispose();
     rtex.dispose();
