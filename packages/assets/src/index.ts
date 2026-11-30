@@ -241,6 +241,7 @@ export type {
   ExrWindow,
   ExrCompression,
 } from "./exr.js";
+export { exportKtx2, type Ktx2Image } from "./ktx2-export.js";
 export { exportRgbe } from "./rgbe-export.js";
 export {
   createSplatLoader,
