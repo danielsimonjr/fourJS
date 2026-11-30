@@ -271,3 +271,11 @@ export type {
 } from "./webxr-composition.js";
 export { reduceSceneVertices } from "./reduce-scene-vertices.js";
 export { instantiateCollada, type ColladaInstance } from "./collada.js";
+export {
+  createKmzSceneLoader,
+  createNativeColladaLoader,
+  instantiateTexturedCollada,
+  type ColladaImageOptions,
+  type KmzSceneLoaderOptions,
+} from "./collada-images.js";
+export type { ColladaTextures } from "./collada.js";

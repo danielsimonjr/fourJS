@@ -1,7 +1,13 @@
+import { zip } from "../../assets/tests/model-zip.js";
 import { expect, it } from "vitest";
 import { createColladaSceneLoader } from "@fourjs/assets";
 import { resolveWorldTransforms, Group } from "@fourjs/scene";
-import { instantiateCollada } from "../src/index.js";
+import {
+  createKmzSceneLoader,
+  createNativeColladaLoader,
+  instantiateTexturedCollada,
+  instantiateCollada,
+} from "../src/index.js";
 const pos =
   '<source id="p"><float_array id="a" count="9">0 0 0 1 0 0 0 1 0</float_array><technique_common><accessor source="#a" count="3" stride="3"><param name="X"/><param name="Y"/><param name="Z"/></accessor></technique_common></source>';
 const geometry =
@@ -107,4 +113,118 @@ it("keeps separate geometries for different material UV bindings and honors scal
   expect(inst.meshes[0].geometry).not.toBe(inst.meshes[1].geometry);
   expect(inst.meshes[1].geometry.uvs).toBeUndefined();
   inst.dispose();
+});
+it("loads textured KMZ and standalone DAE scenes with matching image ownership", async () => {
+  const body = () =>
+    new Response(
+      Uint8Array.from(
+        zip(
+          [
+            ["models/m.dae", xml],
+            ["models/x.png", Buffer.from([1, 2, 3, 4])],
+          ],
+          true,
+          true,
+        ),
+      ),
+    );
+  let calls = 0;
+  const images = {
+    decode(buffer: ArrayBuffer) {
+      calls++;
+      return { width: 1, height: 1, data: new Uint8Array(buffer) };
+    },
+  };
+  const archive = await createKmzSceneLoader({ images }).load(
+    body(),
+    "model.kmz",
+  );
+  expect(calls).toBe(1);
+  const map = archive.meshes[0].material.map!;
+  expect(map.data).toEqual(Uint8Array.of(1, 2, 3, 4));
+  expect(map.colorSpace).toBe("srgb");
+  expect(map.wrapS).toBe("repeat");
+  expect(archive.meshes[1].material.map).toBe(map);
+  archive.dispose();
+  expect(map.data?.length ?? 0).toBeLessThanOrEqual(4);
+  const requests: string[][] = [];
+  const raw = await createNativeColladaLoader({
+    images: {
+      ...images,
+      readImage: (uri, url) => {
+        requests.push([uri, url]);
+        return Promise.resolve(Uint8Array.of(5, 6, 7, 8));
+      },
+    },
+  }).load(new Response(xml), "dir/model.dae");
+  expect(raw.meshes[0].material.map?.data).toEqual(Uint8Array.of(5, 6, 7, 8));
+  expect(requests).toEqual([["x.png", "dir/model.dae"]]);
+  raw.dispose();
+  for (const scene of [
+    await createNativeColladaLoader().load(new Response(xml), "dir/model.dae"),
+    await createKmzSceneLoader().load(body(), "model.kmz"),
+  ]) {
+    expect(scene.meshes[0].material.map).toBeNull();
+    scene.dispose();
+  }
+  await expect(
+    createKmzSceneLoader({
+      images: {
+        decode() {
+          throw new Error("decode error");
+        },
+      },
+    }).load(body(), "model.kmz"),
+  ).rejects.toThrow();
+});
+it("shares decoded pixels across sampler variants and respects their independent settings", async () => {
+  const asset = await createColladaSceneLoader().load(
+    new Response(xml),
+    "t.dae",
+  );
+  const m = asset.materials.get("m")!,
+    base = m.channels.get("diffuse")!;
+  if (typeof base !== "object" || !("uri" in base))
+    throw new Error("Expected texture");
+  const materials = new Map(asset.materials);
+  for (const [id, wrapS, wrapT, magFilter, minFilter] of [
+    ["m", "MIRROR", "CLAMP", "NEAREST", "LINEAR_MIPMAP_LINEAR"],
+    ["other", "WRAP", "MIRRORED_REPEAT", "LINEAR", "LINEAR"],
+  ]) {
+    const channels = new Map(m.channels);
+    channels.set("diffuse", { ...base, wrapS, wrapT, magFilter, minFilter });
+    materials.set(id, { ...m, id, channels });
+  }
+  const node = asset.nodes[0].children[1],
+    i = node.geometries[0];
+  node.geometries = [{ ...i, materials: new Map([["slot", "other"]]) }];
+  asset.draws[0].attributes.delete("TEXCOORD_1");
+  let calls = 0;
+  const scene = await instantiateTexturedCollada(
+    { ...asset, materials },
+    {
+      readImage: () => Promise.resolve(Uint8Array.of(42)),
+      decode() {
+        calls++;
+        return { width: 1, height: 1, data: Uint8Array.of(4, 3, 2, 1) };
+      },
+    },
+  );
+  const [a, b] = scene.meshes.map((mesh) => mesh.material.map!);
+  expect(calls).toBe(1);
+  expect(scene.meshes[0].geometry.uvs).toEqual(new Float32Array(6));
+  expect(a).not.toBe(b);
+  expect(a.data).toBe(b.data);
+  expect([a.wrapS, a.wrapT, a.filter, a.minFilter]).toEqual([
+    "mirrored-repeat",
+    "clamp-to-edge",
+    "nearest",
+    "linear-mipmap-linear",
+  ]);
+  expect([b.wrapS, b.wrapT, b.filter]).toEqual([
+    "repeat",
+    "mirrored-repeat",
+    "linear",
+  ]);
+  scene.dispose();
 });

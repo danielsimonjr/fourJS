@@ -34,9 +34,13 @@ function color(
   const v = material?.channels.get(key);
   return Array.isArray(v) ? v : fallback;
 }
+/** Supplies a native texture by image URI or by its complete sampler binding. */
+export type ColladaTextures =
+  | ReadonlyMap<string, MaterialTexture>
+  | ((binding: ColladaTextureBinding) => MaterialTexture | undefined);
 function materialFor(
   m: ColladaMaterial | undefined,
-  textures: ReadonlyMap<string, MaterialTexture>,
+  textures: ColladaTextures,
 ) {
   const diffuse = color(
       m,
@@ -74,7 +78,11 @@ function materialFor(
         ? [0, 0, 0]
         : [emission[0], emission[1], emission[2]],
     transparent: alpha < 1,
-    map: map ? textures.get(map.uri) : undefined,
+    map: map
+      ? typeof textures === "function"
+        ? textures(map)
+        : textures.get(map.uri)
+      : undefined,
   });
 }
 function geometryFor(draw: ColladaMeshDraw, uvSet: number) {
@@ -117,7 +125,7 @@ function geometryFor(draw: ColladaMeshDraw, uvSet: number) {
 /** Instantiates static geometry from the active visual scene in metres with Y up. Texture keys are authored image URIs. */
 export function instantiateCollada(
   asset: ColladaScene,
-  textures: ReadonlyMap<string, MaterialTexture> = new Map(),
+  textures: ColladaTextures = new Map(),
 ): ColladaInstance {
   const scene = new Group(),
     nodes = new Map<ColladaSceneNode, Group>(),
@@ -177,6 +185,9 @@ export function instantiateCollada(
           geom = geometryFor(draw, set);
           variants.set(set, geom);
         }
+        // A bound texture with no authored UVs samples its origin on both backends.
+        if (material.map && !geom.uvs)
+          geom.uvs = new Float32Array((geom.positions.length / 3) * 2);
         const mesh = new Mesh(geom, material);
         mesh.name = draw.geometry;
         group.add(mesh);
