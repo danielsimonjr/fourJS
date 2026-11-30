@@ -155,3 +155,59 @@ it("round trips tangent-only morphs and poses the original signed tangent before
     Float32Array.of(0.75, 0.25),
   );
 });
+
+it("round trips submitted material ranges, overlaps and partial primitive tails", async () => {
+  const xyz = Float32Array.from({ length: 27 }, (_, i) =>
+    i % 3 === 0 ? i / 3 : 0,
+  );
+  const primary = new StandardMaterial({ vertexColors: true }),
+    secondary = new StandardMaterial({ vertexColors: false });
+  for (const indices of [
+    undefined,
+    Uint16Array.of(8, 7, 6, 5, 4, 3, 2, 1, 0),
+    Uint32Array.of(8, 7, 6, 5, 4, 3, 2, 1, 0),
+  ]) {
+    const geometry = new BufferGeometry({
+      positions: xyz,
+      positions1: xyz,
+      colors: new Float32Array(36).fill(1),
+      indices,
+    });
+    geometry.setDrawRange(1, 7);
+    geometry.addGroup(0, 5, 1);
+    geometry.addGroup(3, 5, 0);
+    geometry.addGroup(3, 3, 1);
+    geometry.addGroup(1, 3, 8);
+    geometry.addGroup(8, 1, 0);
+    const mesh = new Mesh(geometry, [primary, secondary]);
+    for (const materials of [true, false]) {
+      const asset = await read(exportMeshSceneGlb(mesh, { materials }));
+      const primitives = asset.meshes[0].primitives;
+      expect(primitives.map((p) => Array.from(p.indices!))).toEqual(
+        [
+          [1, 2, 3],
+          [3, 4, 5],
+          [3, 4, 5],
+        ].map((range) => range.map((i) => indices?.[i] ?? i)),
+      );
+      expect(primitives.map((p) => !!p.colors)).toEqual(
+        materials ? [false, true, false] : [true, true, true],
+      );
+      expect(primitives.map((p) => p.material)).toEqual(
+        materials ? [0, 1, 0] : [null, null, null],
+      );
+      expect(instantiateGltf(asset).scene).toBeDefined();
+      asset.dispose();
+    }
+    const single = await read(exportMeshSceneGlb(new Mesh(geometry, primary)));
+    expect(Array.from(single.meshes[0].primitives[0].indices!)).toEqual(
+      [1, 2, 3, 4, 5, 6].map((i) => indices?.[i] ?? i),
+    );
+    single.dispose();
+    geometry.clearGroups();
+    const empty = await read(exportMeshSceneGlb(mesh));
+    expect(empty.meshes).toHaveLength(0);
+    expect(empty.nodes).toHaveLength(1);
+    empty.dispose();
+  }
+});

@@ -165,6 +165,34 @@ export interface GeometryGroup extends GeometryDrawRange {
   materialIndex: number;
 }
 
+/** Intersects the geometry draw range with an optional material group. Incomplete trailing primitives are discarded. */
+export function geometryPrimitiveRange(
+  geometry: BufferGeometry,
+  group?: Readonly<GeometryDrawRange>,
+): GeometryDrawRange {
+  const range = geometry.drawRange;
+  for (const span of group ? [range, group] : [range]) {
+    if (
+      !Number.isSafeInteger(span.start) ||
+      !(Number.isSafeInteger(span.count) || span.count === Infinity)
+    ) {
+      throw new RangeError(
+        "Geometry draw intervals require integral element offsets and counts.",
+      );
+    }
+  }
+  const start = Math.max(0, range.start, group?.start ?? 0);
+  const end = Math.min(
+    geometry.drawCount,
+    range.start + range.count,
+    group ? group.start + group.count : Infinity,
+  );
+  const stride =
+    geometry.mode === "triangles" ? 3 : geometry.mode === "lines" ? 2 : 1;
+  const available = Math.max(0, end - start);
+  return { start, count: available - (available % stride) };
+}
+
 /** Construction arguments of {@link BufferGeometry}. */
 export interface BufferGeometryOptions {
   /**
