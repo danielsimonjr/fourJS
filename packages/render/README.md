@@ -324,4 +324,6 @@ Assign the returned wrapper to a material map. Writes to the original allocation
 
 `setSceneTextureBackground(root, texture, { matrix, intensity })` draws a 2D image across each WebGL2 or WebGPU viewport behind scene geometry. The optional affine UV matrix is copied when assigned. Intensity scales sampled RGB and preserves alpha. Passing `null` reveals the cube background or viewport clear. The caller owns the texture.
 
+For photographic adjustments, pass `createExposureEffect(exposure)`, `createBrightnessContrastEffect(brightness, contrast)`, `createHueSaturationEffect(hue, saturation)`, or `createColorCorrectionEffect(power, multiply, add)` to `renderEffect`. All four operate on linear RGB and retain source alpha. Hue and saturation range from −1 to 1. Color correction accepts a separate exponent, gain and offset for each channel.
+
 Use `createSepiaEffect(amount)` for a variable-strength sepia matrix, `createColorifyEffect(tint)` to tint linear-sRGB luminance, or `createTechnicolorEffect()` for the opaque red/cyan two-strip approximation. Each factory returns a screen effect accepted by `renderEffect`. Sepia and colorify preserve source alpha.

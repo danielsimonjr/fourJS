@@ -589,6 +589,12 @@ export {
   type SceneTransitionOptions,
 } from "./scene-transition.js";
 export {
+  createBrightnessContrastEffect,
+  createExposureEffect,
+  createHueSaturationEffect,
+  createColorCorrectionEffect,
+} from "./color-adjustments.js";
+export {
   createSepiaEffect,
   createColorifyEffect,
   createTechnicolorEffect,
