@@ -5,8 +5,14 @@ import type { Point3D } from "./primitives-3d.js";
 export type SculptDeformation =
   | { readonly tool: "drag"; readonly offset: Point3D }
   | {
-      readonly tool: "brush";
+      readonly tool: "brush" | "crease";
       readonly normal: Point3D;
+      readonly strength: number;
+    }
+  | {
+      readonly tool: "flatten";
+      readonly normal: Point3D;
+      readonly planePoint: Point3D;
       readonly strength: number;
     }
   | { readonly tool: "pinch" | "scale" | "inflate"; readonly strength: number };
@@ -24,7 +30,7 @@ export function sculptGeometry(
   const direction =
     stroke.tool === "drag"
       ? stroke.offset
-      : stroke.tool === "brush"
+      : "normal" in stroke
         ? stroke.normal
         : undefined;
   let amount = 1;
@@ -32,6 +38,12 @@ export function sculptGeometry(
     case "inflate":
     case "brush":
       amount = stroke.strength * radius * 0.1;
+      break;
+    case "crease":
+      amount = Math.abs(stroke.strength) * 0.07;
+      break;
+    case "flatten":
+      amount = Math.abs(stroke.strength);
       break;
     case "pinch":
       amount = stroke.strength * -0.05;
@@ -53,6 +65,9 @@ export function sculptGeometry(
       direction?.x ?? 0,
       direction?.y ?? 0,
       direction?.z ?? 0,
+      ...(stroke.tool === "flatten"
+        ? [stroke.planePoint.x, stroke.planePoint.y, stroke.planePoint.z]
+        : []),
     ].every(Number.isFinite)
   )
     throw new RangeError(
@@ -69,11 +84,23 @@ export function sculptGeometry(
       dz = z - center.z;
     const t = Math.hypot(dx, dy, dz) / radius;
     if (t >= 1) continue;
-    let weight = (1 - t) * (1 - t) * (1 + 2 * t + 3 * t * t) * amount;
+    const falloff = (1 - t) * (1 - t) * (1 + 2 * t + 3 * t * t);
+    let weight = falloff * amount;
     let ox = direction?.x ?? dx,
       oy = direction?.y ?? dy,
       oz = direction?.z ?? dz;
-    if (stroke.tool === "inflate") {
+    if (stroke.tool === "crease") {
+      const lift = falloff ** 4 * radius * Math.sign(stroke.strength);
+      ox = ox * lift - dx;
+      oy = oy * lift - dy;
+      oz = oz * lift - dz;
+    } else if (stroke.tool === "flatten") {
+      const point = stroke.planePoint;
+      const distance =
+        (x - point.x) * ox + (y - point.y) * oy + (z - point.z) * oz;
+      if (distance * Math.sign(stroke.strength) > 0) continue;
+      weight *= -distance;
+    } else if (stroke.tool === "inflate") {
       if (weight === 0) continue;
       if (!geometry.normals) geometry.computeVertexNormals();
       const normals = geometry.normals!;

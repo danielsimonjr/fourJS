@@ -1,5 +1,7 @@
 import { expect, it } from "vitest";
 import {
+  toolCrease,
+  toolFlatten,
   toolInflate,
   toolBrush,
   toolDrag,
@@ -93,3 +95,48 @@ it("inflates and deflates along the pre-stroke vertex normals", () => {
       g.dispose();
     }
 });
+
+it.each(["crease", "flatten"])(
+  "matches signed r187 %s strokes across the working plane",
+  (tool) => {
+    const positions = new Float32Array([0, 0, -0.25, 0.25, 0, 0.25, 0, 0.5, 0]);
+    for (const strength of [-2, 0, 3]) {
+      const g = new BufferGeometry({ positions: positions.slice() });
+      const expected = positions.slice(),
+        mesh = { getVertices: () => expected };
+      const n = [0, 0, 1],
+        origin = [0, 0, 0],
+        plane = [0, 0, 0.05];
+      const stroke = {
+        tool,
+        strength,
+        normal: { x: 0, y: 0, z: 1 },
+        planePoint: { x: 0, y: 0, z: 0.05 },
+      };
+      if (tool === "crease")
+        toolCrease(
+          mesh,
+          [0, 1, 2],
+          n,
+          origin,
+          4,
+          Math.abs(strength),
+          strength < 0,
+        );
+      else
+        toolFlatten(
+          mesh,
+          [0, 1, 2],
+          n,
+          plane,
+          origin,
+          4,
+          Math.abs(strength),
+          strength < 0,
+        );
+      sculptGeometry(g, center, 2, stroke);
+      expect(g.positions).toEqual(expected);
+      g.dispose();
+    }
+  },
+);
