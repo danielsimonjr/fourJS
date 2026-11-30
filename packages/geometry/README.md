@@ -52,6 +52,7 @@ scene.add(decal);
 - **`BufferGeometry`** — positions, optional normals, index (`GeometryIndexArray`), draw mode (`GeometryDrawMode`, including `"lines"`), and bounds (`GeometryBounds`).
 - **PLY export** — `exportPly(meshes, format)` writes indexed or unindexed triangles, or point clouds, with optional affine transforms, normals, UVs, and vertex colors. The default format is `"ascii"`. Choose `"binary_little_endian"` or `"binary_big_endian"` for binary output. RGB uses sRGB bytes and alpha uses linear bytes.
 - **2D primitive factories** — `boxGeometry`, `planeGeometry`, `circleGeometry2D`, `polygonGeometry2D`, each with an options type.
+- `shapeGeometry({ outline, holes })` builds a lit planar shape with +Z normals and XY texture coordinates. Pass an array of shapes to assign each surface its own material group.
 - **3D primitive factories** — `sphereGeometry`, `cylinderGeometry`, `coneGeometry`, `capsuleGeometry`, `torusGeometry`, `latheGeometry`, `tubeGeometry`, `extrudeGeometry`, `heightFieldGeometry`. Pass `holes` to `extrudeGeometry` to cut openings through its end caps and build their interior walls.
 - **Camera frustum guides** — `new CameraFrustumGeometry(camera.inverseProjectionMatrix)` shows the local clip volume and up direction. Attach the line mesh to the camera and call `updateProjection` after changing its lens. Set `depthRange` for zero-to-one projections and `farDistance` for an infinite far plane.
 - **Wide 3D lines** — `wideLineGeometry(points, { clipFromLocal, viewportWidth, viewportHeight, width })` converts a polyline to native triangles at a constant pixel width. Supply the active projection × view × world matrix and rebuild when it changes. Supports independent segments, closed loops and bounded miter joins.
@@ -128,7 +129,7 @@ texture coordinates and indexed triangles from the supplied function.
 
 The GLB hierarchy exporter accepts named transform channels with STEP, LINEAR or CUBICSPLINE interpolation. Each animation target uses local translation, rotation and scale. Time accessors store their first and last sample and are independent of vertex buffers.
 
-`mergeGeometries(meshes)` combines compatible geometry streams in draw order.
+`mergeGeometries(meshes)` combines compatible geometry streams in draw order. Pass `true` as a second argument to assign one material group per source mesh.
 It offsets indices, preserves unindexed output for all-unindexed inputs, and
 copies all base, skin and morph attributes. For skinned meshes, supply geometry
 whose joint indices refer to the same palette.
@@ -281,3 +282,10 @@ Pass a curve with arc-length `getPointAt` and unit `getTangentAt` samples to `ro
 ### Sculpt strokes
 
 Use `sculptGeometry(mesh, center, radius, stroke)` to deform vertices inside a local-space sphere. Pass a local eye-to-surface direction as the fifth argument to affect only front-facing or grazing vertices. Use `selectSculptSurface` to inspect the selected indices, center and average normal before editing. A drag stroke takes an `offset` vector. A brush stroke takes a unit `normal` and signed `strength` to raise or lower the surface along that direction. A crease pinches toward the stroke center while its signed strength raises or lowers the ridge. Flatten takes a unit normal and a `planePoint`, with the sign of the strength selecting the side to flatten. Inflate strokes move each vertex along its own normal and generate missing normals from the surface. Inflate, pinch and scale strokes take a signed `strength`. Smooth strokes average adjacent vertices from a single pre-stroke snapshot and follow boundary neighbors at open edges. The operation refreshes normals when positions change and returns the number of edited vertices.
+
+Use `extrudeGeometry({ shape, holes, extrudePath, steps })` to sweep a profile along
+a distance-parameterized curve such as a motion `ArcLengthPath`. Each cross-section
+uses the transported normal and binormal. The path supplies the extent and suppresses
+the axial bevel. Both endpoints have caps by default; pass `capped: false` to open
+them. Path walls have flat triangle normals and world-projected UVs. The material
+indices are 0 for caps and 1 for walls.

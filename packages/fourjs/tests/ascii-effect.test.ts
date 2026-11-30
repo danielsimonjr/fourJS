@@ -73,3 +73,28 @@ it("rejects invalid options before readback and requires a readable target", asy
     );
   await expect(renderTargetToAscii({}, target)).rejects.toThrow("readback");
 });
+
+it("samples alternate top-down rows at full and reduced resolution, including the last odd row", async () => {
+  const pixels = Uint8Array.from(
+    [255, 0, 0, 255, 0].flatMap((v) => [v, v, v, 255]),
+  );
+  const renderer = { readPixels: () => Promise.resolve(pixels.buffer) };
+  const target = new RenderTarget({ width: 1, height: 5, colorSpace: "srgb" });
+  const options = { characters: " #", sampling: "scanline" as const };
+  expect(
+    await renderTargetToAscii(renderer, target, { ...options, resolution: 1 }),
+  ).toBe("#\n#\n ");
+  expect(
+    await renderTargetToAscii(renderer, target, {
+      ...options,
+      resolution: 0.8,
+    }),
+  ).toBe("#\n#");
+  expect(
+    await renderTargetToAscii(renderer, target, {
+      ...options,
+      resolution: 1,
+      invert: true,
+    }),
+  ).toBe(" \n \n#");
+});

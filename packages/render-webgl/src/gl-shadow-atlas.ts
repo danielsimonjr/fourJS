@@ -28,7 +28,7 @@ uniform int shadowCascadeCount;
 uniform mat4 shadowCascadeMatrix[4];
 uniform vec4 shadowCascadeSplits;
 uniform vec4 shadowViewDepth;
-uniform float shadowCascadeFade;
+uniform vec4 shadowCascadeFade;
 uniform vec4 shadowAtlas;
 uniform vec4 shadowPunctualSlot[3];
 uniform vec4 shadowPunctualParams[4];
@@ -90,14 +90,14 @@ float directionalShadowAtlas(vec3 worldPosition, vec3 n) {
     }
   }
   float visibility = sampleDirectionalCascade(cascade, worldPosition, n);
-  if (shadowCascadeCount > 1 && shadowCascadeFade > 0.0) {
+  if (shadowCascadeCount > 1 && shadowCascadeFade.x > 0.0) {
     float end = shadowCascadeSplits[cascade];
-    float start = cascade > 0 ? shadowCascadeSplits[cascade - 1] : 0.0;
-    float blend = 1.0 - (end-depth)/((end-start)*shadowCascadeFade);
+    float start = cascade > 0 ? shadowCascadeSplits[cascade - 1] : shadowCascadeFade.y;
+    float blend = 1.0 - (end-depth)/((end-start)*shadowCascadeFade.x);
     if (blend > 0.0) {
       float next = 1.0;
       if (cascade + 1 < shadowCascadeCount) next = sampleDirectionalCascade(cascade + 1, worldPosition, n);
-      return mix(visibility, next, blend);
+      return mix(visibility, next, shadowCascadeFade.y > 0.0 ? smoothstep(0.0, 1.0, blend) : blend);
     }
   }
   return visibility;
@@ -209,7 +209,9 @@ function bindUniforms(
     gl.uniformMatrix4fv(atlas[2], false, lights.shadowCascadeMatrices);
     gl.uniform4fv(atlas[3], lights.shadowCascadeSplits);
     gl.uniform4fv(atlas[4], lights.shadowViewDepth);
-    gl.uniform1f(fade, lights.shadowCascadeFade);
+    atlasScratch[0] = lights.shadowCascadeFade;
+    atlasScratch[1] = lights.shadowPunctualRange[6];
+    gl.uniform4fv(fade, atlasScratch);
     atlasScratch[0] = lights.shadowAtlasColumns;
     atlasScratch[1] = lights.shadowAtlasRows;
     atlasScratch[2] = 1 / lights.shadowAtlasWidth;

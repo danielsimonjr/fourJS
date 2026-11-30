@@ -710,3 +710,8 @@ export {
   TextureComputation,
   type TextureVariable,
 } from "./texture-computation.js";
+export {
+  WoodMaterial,
+  type WoodMaterialOptions,
+  type WoodProjection,
+} from "./wood-material.js";

@@ -46,3 +46,45 @@ it("samples a Hermite path in clip time and places markers at authored times", (
     createAnimationPathGuide(clip, track.path, { divisions: 0 }),
   ).toThrow();
 });
+
+it("matches r187 sampled line and fixed-pixel keyframe markers on a nonuniform track", async () => {
+  const T = await import("three");
+  const { AnimationPathHelper } =
+    await import("three/addons/helpers/AnimationPathHelper.js");
+  const times = [0, 0.25, 2],
+    values = [1, 3, -2, 4, 1, 0, -2, 5, 1];
+  const track = new AnimationTrack({
+    path: "target.position",
+    adapter: vector3Adapter,
+    times,
+    values: times.map((_, i) => new Vector3(...values.slice(i * 3, i * 3 + 3))),
+  });
+  const clip = new AnimationClip({
+    name: "walk",
+    tracks: [track],
+    duration: 3,
+  });
+  const target = new T.Object3D();
+  target.name = "target";
+  const refClip = new T.AnimationClip("walk", 3, [
+    new T.VectorKeyframeTrack(target.uuid + ".position", times, values),
+  ]);
+  for (const markerSize of [undefined, 2, 12]) {
+    const options = {
+      divisions: 12,
+      ...(markerSize === undefined ? {} : { markerSize }),
+    };
+    const guide = createAnimationPathGuide(clip, track.path, options);
+    const ref = new AnimationPathHelper(target, refClip, target, options);
+    expect(guide.line.geometry.positions).toEqual(
+      ref.line.geometry.attributes.position.array,
+    );
+    expect(guide.markers!.source.positions).toEqual(
+      ref.points!.geometry.attributes.position.array,
+    );
+    expect(guide.markers!.material.size).toBe(ref.points!.material.size);
+    expect(guide.markers!.material.sizeAttenuation).toBe(false);
+    guide.dispose();
+    ref.dispose();
+  }
+});

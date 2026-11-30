@@ -1,5 +1,6 @@
 export { Sculptor, type SculptTool, type SculptSurface } from "./sculptor.js";
 export { TileCreasedNormalsPlugin } from "./tile-creased-normals.js";
+export { createVertexDirectionGuide } from "./vertex-direction-guide.js";
 export { createCity, type CitySurface } from "./city-scene.js";
 export { instantiateMaterialXSurface } from "./materialx.js";
 export type { LwoMaterialOptions } from "./lwo-material.js";

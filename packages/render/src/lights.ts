@@ -108,6 +108,8 @@ import {
  * structural contract `@fourjs/scene`'s `DirectionalLight` satisfies (§68).
  */
 export interface DirectionalLightSource {
+  /** Smooth shared-cascade and far-plane fades for position-driven sunlight. */
+  readonly isSunLight?: boolean;
   /**
    * The brand {@link collectSceneLights} recognises. A literal `true`, not a
    * method, so the check is one property load per node per frame — exactly
@@ -1068,7 +1070,6 @@ function allocateShadowAtlas(
   out: SceneLights,
   owners?: Map<object, readonly [number, number]>,
 ): void {
-  if (walkShadowCount === 0 && out.shadowCascadeCount === 0) return;
   let tileSize = out.shadowMapSize;
   for (let k = 0; k < walkShadowCount; k += 1) {
     const mapSize = walkShadowLights[k].shadow?.mapSize as number;
@@ -1144,10 +1145,7 @@ function allocateShadowAtlas(
     tiles += need;
     accepted += 1;
   }
-  if (
-    walkShadowFound > accepted &&
-    walkShadowFound > MAX_SHADOWED_PUNCTUAL_LIGHTS
-  ) {
+  if (walkShadowFound > MAX_SHADOWED_PUNCTUAL_LIGHTS) {
     warnShadowOverflow(
       root,
       `${String(walkShadowFound)} shadow casters; using the first ${String(MAX_SHADOWED_PUNCTUAL_LIGHTS)} in scene order.`,
@@ -1281,7 +1279,8 @@ export function collectSceneLights(
     ) {
       out.hasShadow = true;
       out.shadowCascadeCount = 1;
-      const requested = shadow.cascades ?? 1;
+      const requested = Math.min(shadow.cascades ?? 1, MAX_SHADOW_CASCADES);
+      const sunNear = light.isSunLight && shadowCamera ? shadowCamera.near : 0;
       if (
         requested > 1 &&
         shadowCamera !== null &&
@@ -1290,7 +1289,7 @@ export function collectSceneLights(
           out.direction.x,
           out.direction.y,
           out.direction.z,
-          Math.min(requested, MAX_SHADOW_CASCADES),
+          requested,
           shadow.cascadeLambda ?? 0.5,
           shadow.cascadeDistance ?? 100,
           shadow.mapSize,
@@ -1300,15 +1299,18 @@ export function collectSceneLights(
           out.shadowTileMatrices,
           shadow.cascadeBreaks,
           shadow.cascadeFade,
+          sunNear,
         )
       ) {
-        out.shadowCascadeCount = Math.min(requested, MAX_SHADOW_CASCADES);
+        out.shadowCascadeCount = requested;
         out.shadowCascadeFade = shadow.cascadeFade ?? 0;
-        out.shadowMatrix.copy(out.shadowTileMatrices[0]);
+        // Punctual ranges occupy xy. The solar receiver uses the second spare z
+        // component; variance filtering already uses the first record's zw.
+        out.shadowPunctualRange[6] = sunNear;
       } else {
-        light.computeShadowMatrix(out.shadowMatrix);
-        out.shadowTileMatrices[0].copy(out.shadowMatrix);
+        light.computeShadowMatrix(out.shadowTileMatrices[0]);
       }
+      out.shadowMatrix.copy(out.shadowTileMatrices[0]);
       owners?.set(light, [0, out.shadowCascadeCount]);
       out.shadowMapSize = shadow.mapSize;
       out.shadowBias = shadow.bias;

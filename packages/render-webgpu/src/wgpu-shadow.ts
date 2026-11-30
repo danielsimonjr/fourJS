@@ -353,13 +353,14 @@ fn directionalShadowAtlas(worldPosition : vec3<f32>, n : vec3<f32>) -> f32 {
   let visibility = sampleDirectionalCascade(cascade, worldPosition, n);
   if (cascadeCount > 1 && lights.info.w > 0.0) {
     let end = lights.cascadeSplits[cascade];
-    var start = 0.0;
+    let sunNear = lights.atlasRange[1].z;
+    var start = sunNear;
     if (cascade > 0) { start = lights.cascadeSplits[cascade-1]; }
     let blend = 1.0 - (end-depth)/((end-start)*lights.info.w);
     if (blend > 0.0) {
       var next = 1.0;
       if (cascade + 1 < cascadeCount) { next = sampleDirectionalCascade(cascade+1, worldPosition, n); }
-      return mix(visibility, next, blend);
+      return mix(visibility, next, select(blend, smoothstep(0.0, 1.0, blend), sunNear > 0.0));
     }
   }
   return visibility;

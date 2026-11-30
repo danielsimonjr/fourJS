@@ -44,7 +44,9 @@
  */
 
 import { execFileSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
+import { TriangleBlurShader } from "three/addons/shaders/TriangleBlurShader.js";
+import { HalftoneShader } from "three/addons/shaders/HalftoneShader.js";
 import { fileURLToPath } from "node:url";
 
 import { emitShaderGraphWgsl } from "@fourjs/render-webgpu";
@@ -540,14 +542,64 @@ test.describe("§60 node materials on a real WebGPU adapter (WP-R1.9)", () => {
     "helpers",
     "branches",
     "assignment",
+    "halftone-loop",
+    "triangle-loop",
   ])
     test(`renders offline GLSL ${fixture} against the r187 WGSL transpiler`, async ({
       page,
-    }) => {
+    }, info) => {
       await page.goto(`http://localhost:${String(PORT)}/`);
       const file = (relative: string) =>
         fileURLToPath(new URL(relative, import.meta.url));
-      const input = file(`../fixtures/transpiler-${fixture}.glsl`);
+      let input = file(`../fixtures/transpiler-${fixture}.glsl`);
+      if (fixture === "halftone-loop") {
+        const source = HalftoneShader.fragmentShader;
+        const extract = (start: string, end: string) =>
+          source.slice(source.indexOf(start), source.indexOf(end));
+        const random = extract(
+          "float rand( vec2 seed",
+          "float distanceToDotRadius",
+        );
+        const sample = extract(
+          "vec4 getSample( vec2 point",
+          "float getDotColour",
+        )
+          .replace(/\b(?:width|height)\b/g, `${SIZE}.0`)
+          .replace(/\bradius\b/g, "72.0")
+          .replace(/\bPI2\b/g, "6.28318531");
+        const count = source.match(/const int samples\s*=\s*\d+;/)?.[0];
+        expect(count).toBeDefined();
+        input = info.outputPath("halftone-loop.glsl");
+        writeFileSync(
+          input,
+          `uniform sampler2D tDiffuse;
+${count}
+${random}
+${sample}
+vec4 shade(vec2 uv){return getSample(uv*${SIZE}.0);}
+`,
+        );
+      }
+      if (fixture === "triangle-loop") {
+        // Retain the upstream 21-tap weighted loop. Fix the random sample jitter
+        // and vertical blur offset so both compilers see the same filter taps.
+        const original = TriangleBlurShader.fragmentShader;
+        const bound = original.match(/#define ITERATIONS (\d+\.\d+)/)?.[1];
+        expect(bound).toBeDefined();
+        const body = original
+          .slice(original.indexOf("vec4 color ="))
+          .replace(/\bITERATIONS\b/g, bound!)
+          .replace(/rand\( vUv \)/g, "0.5")
+          .replace(/\bdelta\b/g, "vec2(0.0,1.0)")
+          .replace(/\btexture\b/g, "tDiffuse")
+          .replace("gl_FragColor =", "return ");
+        input = info.outputPath("triangle-loop.glsl");
+        writeFileSync(
+          input,
+          `uniform sampler2D tDiffuse; vec4 shade(vec2 vUv){
+${body}`,
+        );
+      }
       const compile = (script: string) =>
         execFileSync(process.execPath, [file(script), input], {
           encoding: "utf8",
@@ -555,8 +607,8 @@ test.describe("§60 node materials on a real WebGPU adapter (WP-R1.9)", () => {
       const graph = JSON.parse(
         compile("../../../tools/transpile-glsl.mjs"),
       ) as ShaderGraph;
-      const withTexture = fixture === "sampler";
-      const native = emitShaderGraphWgsl(graph, ["image"]).code;
+      const withTexture = fixture === "sampler" || fixture.endsWith("-loop");
+      const native = emitShaderGraphWgsl(graph, ["image", "tDiffuse"]).code;
       const reference = compile("../fixtures/reference-glsl-wgsl.mjs");
       // Keep vertex coordinates and attachment state identical for both fragment functions.
       const oracle =
@@ -578,7 +630,12 @@ test.describe("§60 node materials on a real WebGPU adapter (WP-R1.9)", () => {
       const expected = await draw(oracle);
       test.skip(!expected.adapter, SKIP);
       expect(expected.error).toBeNull();
-      if (withTexture) {
+      if (fixture.endsWith("-loop")) {
+        expect(expected.top[0]).toBeGreaterThan(0);
+        expect(expected.top[0]).toBeLessThan(128);
+        expect(expected.bottom[0]).toBeGreaterThan(128);
+        expect(expected.bottom[0]).toBeLessThan(255);
+      } else if (withTexture) {
         expect(expected.top).toEqual([0, 0, 255, 255]);
         expect(expected.bottom).toEqual([255, 0, 0, 255]);
       } else expect(expected.top[1] - expected.bottom[1]).toBeGreaterThan(200);
@@ -957,3 +1014,57 @@ async function bundleFixture(): Promise<string> {
   }
   return code;
 }
+
+test("native PBR wood samples match r187 WoodNodeMaterial on WebGPU and WebGL2", async ({
+  page,
+}) => {
+  await page.route("http://localhost/wood", (route) =>
+    route.fulfill({ contentType: "text/html", body: "<main></main>" }),
+  );
+  await page.goto("http://localhost/wood");
+  test.skip(
+    !(await page.evaluate(
+      async () => !!(await navigator.gpu?.requestAdapter()),
+    )),
+    "WebGPU reference requires an adapter",
+  );
+  const bundle = await build({
+    logLevel: "error",
+    build: {
+      write: false,
+      minify: false,
+      lib: {
+        entry: fileURLToPath(
+          new URL("../fixtures/wood-material.mjs", import.meta.url),
+        ),
+        formats: ["iife"],
+        name: "woodFixture",
+      },
+    },
+  });
+  const result = Array.isArray(bundle) ? bundle[0] : bundle;
+  if (!("output" in result)) throw Error("Missing wood test bundle");
+  for (const chunk of result.output)
+    if (chunk.type === "chunk")
+      await page.addScriptTag({ content: chunk.code });
+  for (const gpu of [true, false]) {
+    const samples = await page.evaluate(
+      (backend) =>
+        (
+          window as unknown as {
+            measureWood(
+              value: boolean,
+            ): Promise<
+              { species: string; mean: number; max: number; range: number }[]
+            >;
+          }
+        ).measureWood(backend),
+      gpu,
+    );
+    for (const sample of samples) {
+      expect(sample.mean, JSON.stringify(samples)).toBeLessThan(1.5);
+      expect(sample.max, sample.species).toBeLessThanOrEqual(8);
+      expect(sample.range, sample.species).toBeGreaterThan(3);
+    }
+  }
+});

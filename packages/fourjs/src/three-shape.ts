@@ -1,8 +1,6 @@
-import { Vector3 } from "@fourjs/math";
-import { computePathFrames } from "@fourjs/motion";
 import { curvePath } from "./three-tube.js";
 import {
-  extrusionLayers,
+  projectedExtrusionGeometry,
   triangulatePolygon,
   type Point2D,
 } from "@fourjs/geometry";
@@ -127,7 +125,7 @@ function contour(record: RecordData, divisions: number): Point2D[] {
   return ring;
 }
 /** Reconstructs flat or extruded surfaces from scene-local Shape UUID references and their hole contours. */
-export function shapeGeometry(
+export function decodeThreeShapeGeometry(
   d: RecordData,
   shapes: ReadonlyMap<string, RecordData>,
 ) {
@@ -189,73 +187,38 @@ function appendExtrusion(
     }, 0);
     return (i === 0) === area > 0 ? r : r.reverse();
   });
-  const layers = extrusionLayers(rings, depth, {
+  const geometry = projectedExtrusionGeometry(
+    rings,
+    depth,
+    {
       steps,
       bevelEnabled,
       bevelSegments,
       bevelThickness,
       bevelSize: scalar(options, "bevelSize", bevelThickness - 0.1),
       bevelOffset: scalar(options, "bevelOffset", 0),
-    }),
-    frames = path ? computePathFrames(path, steps) : undefined;
-  const rows = layers.map((layer, i) => {
-    const center = path?.getPointAt(i / steps);
-    return layer.rings.flatMap((r) =>
-      r.map((p) =>
-        center && frames
-          ? center
-              .clone()
-              .addScaled(frames.normals[i], p.x)
-              .addScaled(frames.binormals[i], p.y)
-          : new Vector3(p.x, p.y, layer.z + depth / 2),
-      ),
-    );
-  });
-  function triangle(a: Vector3, b: Vector3, c: Vector3, axis?: "x" | "y") {
-    const n = b.clone().sub(a).cross(c.clone().sub(a)).normalize();
-    for (const p of [a, b, c]) {
-      out.indices.push(out.positions.length / 3);
+    },
+    path,
+  );
+  try {
+    const start = out.positions.length / 3;
+    for (let i = 0; i < geometry.vertexCount; i++) {
+      const p = i * 3,
+        uv = i * 2;
       out.vertex(
-        p.x,
-        p.y,
-        p.z,
-        n.x,
-        n.y,
-        n.z,
-        axis ? p[axis] : p.x,
-        axis ? 1 - p.z : p.y,
+        geometry.positions[p],
+        geometry.positions[p + 1],
+        geometry.positions[p + 2],
+        geometry.normals![p],
+        geometry.normals![p + 1],
+        geometry.normals![p + 2],
+        geometry.uvs![uv],
+        geometry.uvs![uv + 1],
       );
     }
+    for (const g of geometry.groups)
+      out.groups.push([start + g.start, g.count, g.materialIndex]);
+  } finally {
+    geometry.dispose();
   }
-  const faces = triangulatePolygon(
-      layers[0].rings[0],
-      layers[0].rings.slice(1),
-    ),
-    bottom = rows[0],
-    top = rows[rows.length - 1];
-  const start = out.indices.length;
-  for (let i = 0; i < faces.length; i += 3)
-    triangle(bottom[faces[i + 2]], bottom[faces[i + 1]], bottom[faces[i]]);
-  for (let i = 0; i < faces.length; i += 3)
-    triangle(top[faces[i]], top[faces[i + 1]], top[faces[i + 2]]);
-  out.groups.push([start, out.indices.length - start, 0]);
-  const side = out.indices.length;
-  let offset = 0;
-  for (const ring of rings) {
-    for (let j = 0; j < ring.length; j++) {
-      const ia = offset + j,
-        ib = offset + ((j + 1) % ring.length);
-      for (let i = 0; i < rows.length - 1; i++) {
-        const a = rows[i][ia],
-          b = rows[i][ib],
-          c = rows[i + 1][ib],
-          d = rows[i + 1][ia],
-          axis = Math.abs(a.y - b.y) < Math.abs(a.x - b.x) ? "x" : "y";
-        triangle(a, b, d, axis);
-        triangle(b, c, d, axis);
-      }
-    }
-    offset += ring.length;
-  }
-  out.groups.push([side, out.indices.length - side, 1]);
 }
