@@ -4,6 +4,7 @@ import {
   StandardMaterial,
   UnlitMaterial,
   StencilState,
+  customBlending,
   type MaterialOptions,
   type MaterialTexture,
   type StandardMaterialOptions,
@@ -178,7 +179,10 @@ export function parseThreeMaterial(
   const definitions = new Map<string, Document>(),
     embedded = get("textures", []);
   if (!Array.isArray(embedded)) fail("textures");
-  for (const source of [...(options.textureDefinitions ?? []), ...embedded]) {
+  for (const source of [
+    ...(options.textureDefinitions ?? []),
+    ...(embedded as unknown[]),
+  ]) {
     const definition = record(source, "texture definition");
     if (typeof definition.uuid !== "string") fail("texture uuid");
     definitions.set(definition.uuid, definition);
@@ -202,10 +206,14 @@ export function parseThreeMaterial(
       : (sides[number(shadow, "shadowSide")] ?? fail("shadowSide"));
   const blend = num("blending", 1);
   if (blend === 2) {
-    state.blendMode = "additive";
-    state.transparent = true;
-  } else if (blend !== 1 && !(blend === 0 && !state.transparent))
-    fail("blending");
+    state.blendMode = customBlending({
+      src: "src-alpha",
+      dst: "one",
+      srcAlpha: "one",
+      dstAlpha: "one",
+    });
+  } else if (blend === 1) state.blendMode = "source-over";
+  else if (!(blend === 0 && !state.transparent)) fail("blending");
   const polygon = bool("polygonOffset", false),
     factor = num("polygonOffsetFactor", 0),
     units = num("polygonOffsetUnits", 0);

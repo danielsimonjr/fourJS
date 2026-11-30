@@ -1,0 +1,270 @@
+import * as THREE from "three";
+import { expect, it, vi } from "vitest";
+import { StandardMaterial, UnlitMaterial } from "@fourjs/materials";
+import { Texture } from "@fourjs/render";
+import { parseThreeMaterial, createThreeMaterialLoader } from "../src/index.js";
+it("loads real basic JSON with identifiers, linear color, depth, stencil and borrowed UUID storage", async () => {
+  const map = new THREE.DataTexture(new Uint8Array(4), 1, 1);
+  const original = new THREE.MeshBasicMaterial({
+    color: 0x804020,
+    map,
+    side: THREE.DoubleSide,
+    opacity: 0.75,
+    transparent: true,
+    depthFunc: THREE.GreaterDepth,
+    stencilWrite: true,
+    stencilFunc: THREE.EqualStencilFunc,
+    stencilRef: 3,
+    stencilZPass: THREE.ReplaceStencilOp,
+    polygonOffset: true,
+    polygonOffsetFactor: 2,
+    polygonOffsetUnits: -1,
+  });
+  original.name = "Paint";
+  original.userData = { lot: 3 };
+  const tex = new Texture({ width: 1, height: 1 }),
+    resolveTexture = vi.fn(() => tex);
+  const asset = await createThreeMaterialLoader({ resolveTexture }).load(
+    new Response(JSON.stringify(original.toJSON())),
+    "paint.json",
+  );
+  expect(asset).toMatchObject({
+    uuid: original.uuid,
+    name: "Paint",
+    userData: { lot: 3 },
+  });
+  expect(asset.material).toBeInstanceOf(UnlitMaterial);
+  expect(asset.material).toMatchObject({
+    side: "double",
+    opacity: 0.75,
+    depthFunc: "greater",
+    map: tex,
+    stencil: { func: "equal", ref: 3, passOp: "replace" },
+    polygonOffset: { factor: 2, units: -1 },
+  });
+  expect(resolveTexture).toHaveBeenCalledWith(
+    map.uuid,
+    expect.objectContaining({ uuid: map.uuid }),
+  );
+  const rgba = (asset.material as UnlitMaterial).color;
+  original.color
+    .toArray()
+    .forEach((value, i) => expect(rgba[i]).toBeCloseTo(value, 9));
+  asset.material.dispose();
+  expect(tex.disposed).toBe(false);
+  tex.dispose();
+});
+it("reconstructs r187 physical parameters, packed maps, normal handedness and transformed UVs", () => {
+  const map = new THREE.DataTexture(new Uint8Array(4), 1, 1);
+  map.repeat.set(2, 2);
+  map.center.set(0.25, 0.75);
+  map.offset.set(0.1, -0.3);
+  map.rotation = 0.31;
+  map.channel = 1;
+  const original = new THREE.MeshPhysicalMaterial({
+    roughness: 0.7,
+    metalness: 0.25,
+    roughnessMap: map,
+    metalnessMap: map,
+    clearcoat: 0.8,
+    clearcoatRoughness: 0.25,
+    transmission: 0.4,
+    thickness: 0.9,
+    attenuationColor: 0x804020,
+    sheen: 0.3,
+    sheenColor: 0xff8000,
+    sheenRoughness: 0.6,
+    ior: 1.7,
+    iridescence: 0.4,
+    anisotropy: 0.3,
+    emissive: 0x008000,
+    emissiveIntensity: 2,
+    normalMap: map,
+    normalScale: new THREE.Vector2(0.4, -0.4),
+    alphaTest: 0.2,
+  });
+  const json = JSON.parse(JSON.stringify(original.toJSON()));
+  const nativeTexture = new Texture({ width: 1, height: 1 }),
+    resolveTexture = vi.fn(() => nativeTexture);
+  const mat = parseThreeMaterial(json, { resolveTexture })
+    .material as StandardMaterial;
+  expect(mat).toBeInstanceOf(StandardMaterial);
+  expect(mat.ior).toBeCloseTo(original.ior, 12);
+  expect(mat).toMatchObject({
+    roughness: 0.7,
+    metalness: 0.25,
+    clearcoat: 0.8,
+    clearcoatRoughness: 0.25,
+    transmission: 0.4,
+    thickness: 0.9,
+    attenuationDistance: Infinity,
+    sheenRoughness: 0.6,
+    anisotropy: 0.3,
+    iridescence: 0.4,
+    alphaCutoff: 0.2,
+    metalRoughnessMap: nativeTexture,
+    normalMap: nativeTexture,
+    normalScale: 0.4,
+    normalMapFlipY: true,
+  });
+  expect(mat.sheenColor[1]).toBeCloseTo(original.sheenColor.g * 0.3, 9);
+  expect(mat.emissive[1]).toBeCloseTo(original.emissive.g * 2, 9);
+  expect(resolveTexture).toHaveBeenCalledTimes(1);
+  const rows = mat.textureTransformRows!.subarray(8, 16);
+  map.updateMatrix();
+  const expected = new THREE.Vector2(0.2, 0.7).applyMatrix3(map.matrix);
+  expect(0.2 * (1 + rows[0]) + 0.7 * rows[1] + rows[2]).toBeCloseTo(expected.x);
+  expect(0.2 * rows[4] + 0.7 * (1 + rows[5]) + rows[6]).toBeCloseTo(expected.y);
+  expect(rows[3]).toBe(1);
+  mat.dispose();
+  nativeTexture.dispose();
+});
+it("keeps masked basic surfaces unlit and rejects unsupported authored behavior", () => {
+  const m = parseThreeMaterial(
+    new THREE.MeshBasicMaterial({ alphaTest: 0.4 }).toJSON(),
+  ).material;
+  expect(m).toBeInstanceOf(StandardMaterial);
+  expect(m).toMatchObject({ unlit: true, alphaCutoff: 0.4 });
+  m.dispose();
+  const t = new THREE.Texture();
+  for (const material of [
+    new THREE.ShaderMaterial(),
+    new THREE.MeshBasicMaterial({ wireframe: true }),
+    new THREE.MeshStandardMaterial({
+      normalMap: t,
+      normalScale: new THREE.Vector2(1, 2),
+    }),
+    new THREE.MeshPhysicalMaterial({ roughnessMap: t, metalness: 1 }),
+    new THREE.MeshBasicMaterial({ alphaMap: t }),
+  ]) {
+    const texture = new Texture({ width: 1, height: 1 });
+    expect(() =>
+      parseThreeMaterial(material.toJSON(), { resolveTexture: () => texture }),
+    ).toThrow(RangeError);
+    texture.dispose();
+  }
+  expect(() =>
+    parseThreeMaterial(new THREE.MeshBasicMaterial({ map: t }).toJSON()),
+  ).toThrow(/Unresolved/);
+});
+
+it("checks externally supplied material JSON and reports the offending field", () => {
+  const basic = { type: "MeshBasicMaterial" };
+  for (const [field, value] of Object.entries({
+    color: -1,
+    depthFunc: 9,
+    side: 8,
+    shadowSide: 8,
+    uuid: 3,
+    name: false,
+    userData: [],
+    opacity: "1",
+    depthTest: 1,
+    textures: {},
+    stencilFunc: 600,
+    stencilFail: 2,
+    stencilZFail: -1,
+    stencilZPass: 17,
+    envMapRotation: [0.3, 0, 0, "XYZ"],
+    reflectivity: 0.7,
+    map: 5,
+  })) {
+    expect(() => parseThreeMaterial({ ...basic, [field]: value })).toThrow(
+      RangeError,
+    );
+  }
+  for (const input of [
+    null,
+    [],
+    7,
+    { ...basic, textures: [{}] },
+    { ...basic, envMapRotation: {} },
+    { ...basic, envMapRotation: [1] },
+    { ...basic, blending: 0, transparent: true },
+    { ...basic, blending: 5 },
+    { ...basic, color: 0.25 },
+    { ...basic, color: 0x1000000 },
+  ]) {
+    expect(() => parseThreeMaterial(input)).toThrow(RangeError);
+  }
+  const standard = { type: "MeshStandardMaterial" };
+  for (const extra of [
+    { normalScale: [1] },
+    { normalScale: 3 },
+    { normalScale: [0, Infinity] },
+    { normalMapType: 1 },
+    { metalnessMap: "m", roughness: 1, metalness: 0.5 },
+  ])
+    expect(() => parseThreeMaterial({ ...standard, ...extra })).toThrow(
+      RangeError,
+    );
+  expect(() =>
+    parseThreeMaterial({
+      type: "MeshPhysicalMaterial",
+      clearcoatNormalScale: [1, 0.5],
+    }),
+  ).toThrow(/clearcoatNormalScale/);
+  const add = parseThreeMaterial({
+    ...basic,
+    blending: 2,
+    shadowSide: 1,
+  }).material;
+  expect(add.shadowSide).toBe("back");
+  expect(add.blendMode).toMatchObject({
+    alpha: { source: "one", dest: "one" },
+  });
+  add.dispose();
+  const opaque = parseThreeMaterial({ ...basic, blending: 0 }).material;
+  expect(opaque.transparent).toBe(false);
+  opaque.dispose();
+});
+it("resolves external Object JSON textures with channel selection and valid single active packed maps", () => {
+  const base = {
+    type: "MeshStandardMaterial",
+    lightMap: "light",
+    roughnessMap: "packed",
+    lightMapIntensity: 2,
+  };
+  const storage = new Texture({ width: 1, height: 1 });
+  const resolveTexture = () => storage;
+  const parse = (textureDefinitions: unknown[]) =>
+    parseThreeMaterial(base, { resolveTexture, textureDefinitions })
+      .material as StandardMaterial;
+  const m = parse([{ uuid: "light", channel: 1 }]);
+  expect(m.lightMapChannel).toBe(1);
+  expect(m.lightMapIntensity).toBe(2);
+  expect(m.metalRoughnessMap).toBe(storage);
+  m.dispose();
+  const def = parse([]);
+  expect(def.lightMapChannel).toBe(0);
+  def.dispose();
+  for (const extra of [
+    { offset: [0.1, 0] },
+    { repeat: [2, 1] },
+    { rotation: 1 },
+    { channel: 2 },
+    { mapping: 301 },
+    { repeat: [2, 0.5], rotation: 0.3 },
+  ]) {
+    expect(() => parse([{ uuid: "light", ...extra }])).toThrow(RangeError);
+  }
+  const phys = parseThreeMaterial(
+    {
+      type: "MeshPhysicalMaterial",
+      attenuationDistance: 4,
+      metalnessMap: "packed",
+      roughness: 0,
+    },
+    { resolveTexture },
+  ).material as StandardMaterial;
+  expect(phys.attenuationDistance).toBe(4);
+  expect(phys.metalRoughnessMap).toBe(storage);
+  phys.dispose();
+  const cube = new Texture({ width: 1, height: 1, dimension: "cube" });
+  expect(() =>
+    parseThreeMaterial({ ...base }, { resolveTexture: () => cube }),
+  ).toThrow(/texture/);
+  cube.dispose();
+  storage.dispose();
+  expect(() => parse([])).toThrow(/texture/);
+});
