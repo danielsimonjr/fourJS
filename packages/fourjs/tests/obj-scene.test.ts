@@ -1,0 +1,47 @@
+import { BufferGeometry } from "@fourjs/geometry";
+import { UnlitMaterial } from "@fourjs/materials";
+import { Mesh, Renderable } from "@fourjs/render";
+import { Group } from "@fourjs/scene";
+import { expect, it } from "vitest";
+import { exportMeshSceneObj } from "../src/obj-scene.js";
+
+it("combines triangle, line and point draws with ancestor transforms and material names", () => {
+  const ancestor = new Group(),
+    root = new Group(),
+    material = new UnlitMaterial();
+  ancestor.add(root);
+  ancestor.position.x = 10;
+  root.position.y = 2;
+  const triangle = new Mesh(
+    new BufferGeometry({
+      positions: Float32Array.of(0, 0, 0, 1, 0, 0, 0, 1, 0),
+    }),
+    material,
+  );
+  triangle.name = "triangle";
+  triangle.scale.x = -1;
+  const line = new Renderable(
+    new BufferGeometry({
+      mode: "lines",
+      positions: Float32Array.of(0, 0, 0, 0, 1, 0),
+    }),
+    material,
+  );
+  const points = new Renderable(
+    new BufferGeometry({ mode: "points", positions: Float32Array.of(0, 1, 2) }),
+    material,
+  );
+  root.add(triangle, line, points);
+  const text = exportMeshSceneObj(root);
+  for (const record of [
+    "o triangle",
+    "usemtl " + material.id,
+    "v 10 2 0",
+    "v 9 2 0",
+    "f 1 3 2",
+    "l 4 5",
+    "p 6",
+  ])
+    expect(text.split("\n")).toContain(record);
+  expect(exportMeshSceneObj(root, () => "copper")).toContain("usemtl copper");
+});
