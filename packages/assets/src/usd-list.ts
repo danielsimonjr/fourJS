@@ -1,4 +1,4 @@
-import type { UsdValue } from "./usda.js";
+import type { UsdValue } from "./usd-value.js";
 
 /** Native Sdf list-op buckets in their authored order. */
 export interface UsdListEdit {
@@ -9,7 +9,7 @@ export interface UsdListEdit {
   readonly deleted?: readonly UsdValue[];
   readonly ordered?: readonly UsdValue[];
 }
-function identity(value: UsdValue | bigint): string {
+function identity(value: UsdValue): string {
   if (Array.isArray(value))
     return "array:" + JSON.stringify(value.map(identity));
   if (value !== null && typeof value === "object") {
