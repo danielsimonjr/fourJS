@@ -425,9 +425,9 @@ fn ${FRAGMENT_ENTRY_POINT}(input : VertexOutput) -> @location(0) vec4<f32> {
     let n = input.normal / len;
     let punctualCount = i32(lights.counts.x);
     for (var index = 0; index < punctualCount; index = index + 1) {
-      let samples=select(1,16,lights.punctualParams[index].w<0.0);
-      for(var sampleIndex=0; sampleIndex<samples; sampleIndex++) {
-      let punctual = punctualLight(index, input.worldPosition,sampleIndex);${
+      let samples = select(1, 16, lights.punctualParams[index].w < 0.0);
+      for (var sampleIndex = 0; sampleIndex < samples; sampleIndex++) {
+      let punctual = punctualLight(index, input.worldPosition, sampleIndex);${
         shadow
           ? `
       lighting = lighting + punctual.irradiance

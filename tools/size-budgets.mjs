@@ -236,3 +236,11 @@ export const SIZE_BUDGETS_DOC = "tools/size-budgets.mjs";
 // first 3D 58.28 → 58.45, particles 58.76 → 58.95, UI 67.07 → 67.26,
 // Canvas 19.51 → 19.69, soft body 56.68 → 56.87. Add 0.2 kB to those five
 // limits for these shared geometry operations. The other four retain theirs.
+
+// Finite rectangular lighting, 2026-11-30. The collector and both GLSL lobes
+// carry the one-sided rectangle integrator. Moving all data packing to the
+// tree-shakable light class reduced the first implementation by ~0.12 kB.
+// First 3D, particles, UI and soft-body measured 58.49/58.82/67.29/56.83 kB
+// on 71a9d1e6 and 58.77/59.10/67.57/57.12 with the rectangular emitter.
+// With native bounds queries and indirect drawing integrated, they measured
+// 58.85/59.20/67.65/57.21. Four limits retain 0.15–0.30 kB of headroom.
