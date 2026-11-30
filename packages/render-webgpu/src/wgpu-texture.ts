@@ -1,3 +1,4 @@
+import { linearToSrgb, srgbToLinear } from "@fourjs/math";
 import { float16Words, encodeFloat16, decodeFloat16 } from "@fourjs/render";
 /**
  * GPU-side textures and samplers for the WebGPU backend: one `GPUTexture` per
@@ -248,13 +249,16 @@ export function textureByteLength(
   return bytes;
 }
 
-/** Box-filters a `w`×`h`×`d` RGBA8 volume down one level (CPU: a volume cannot be blitted). */
+let linearByteValues: Float64Array | undefined;
+
+/** Box-filters a volume over each destination texel's full 3D footprint in linear light. */
 export function downsampleVolume(
   source: Uint8Array,
   w: number,
   h: number,
   d: number,
   half = false,
+  srgb = false,
 ): { data: Uint8Array; w: number; h: number; d: number } {
   const nw = Math.max(1, w >> 1);
   const nh = Math.max(1, h >> 1);
@@ -262,28 +266,52 @@ export function downsampleVolume(
   const data = new Uint8Array(nw * nh * nd * (half ? 8 : 4));
   const input = half ? float16Words(source) : source;
   const output = half ? float16Words(data) : data;
-  for (let z = 0; z < nd; z += 1) {
-    for (let y = 0; y < nh; y += 1) {
-      for (let x = 0; x < nw; x += 1) {
-        for (let c = 0; c < BYTES_PER_TEXEL; c += 1) {
-          let sum = 0;
-          let count = 0;
-          for (let dz = 0; dz < 2; dz += 1) {
-            for (let dy = 0; dy < 2; dy += 1) {
-              for (let dx = 0; dx < 2; dx += 1) {
-                const sx = Math.min(w - 1, x * 2 + dx);
-                const sy = Math.min(h - 1, y * 2 + dy);
-                const sz = Math.min(d - 1, z * 2 + dz);
-                const sample = input[((sz * h + sy) * w + sx) * 4 + c];
-                sum += half ? decodeFloat16(sample) : sample;
-                count += 1;
+  const linearValues =
+    srgb && !half
+      ? (linearByteValues ??= Float64Array.from({ length: 256 }, (_, byte) =>
+          srgbToLinear(byte / 255),
+        ))
+      : undefined;
+  const sums = [0, 0, 0, 0];
+  // Integer edge coordinates keep the overlap exact for odd and singleton axes.
+  // A destination cell spans w × h × d units in this coordinate system.
+  const volume = w * h * d;
+  let dest = 0;
+  for (let z = 0; z < nd; z++) {
+    const z0 = z * d,
+      z1 = z0 + d;
+    for (let y = 0; y < nh; y++) {
+      const y0 = y * h,
+        y1 = y0 + h;
+      for (let x = 0; x < nw; x++) {
+        const x0 = x * w,
+          x1 = x0 + w;
+        sums.fill(0);
+        for (let sz = Math.floor(z0 / nd); sz * nd < z1; sz++) {
+          const wz = Math.min(z1, (sz + 1) * nd) - Math.max(z0, sz * nd);
+          for (let sy = Math.floor(y0 / nh); sy * nh < y1; sy++) {
+            const wy = Math.min(y1, (sy + 1) * nh) - Math.max(y0, sy * nh);
+            for (let sx = Math.floor(x0 / nw); sx * nw < x1; sx++) {
+              const wx = Math.min(x1, (sx + 1) * nw) - Math.max(x0, sx * nw);
+              const weight = wx * wy * wz;
+              const offset = ((sz * h + sy) * w + sx) * 4;
+              for (let c = 0; c < 4; c++) {
+                const value = input[offset + c];
+                const linear = half
+                  ? decodeFloat16(value)
+                  : linearValues && c < 3
+                    ? linearValues[value]
+                    : value;
+                sums[c] += linear * weight;
               }
             }
           }
-          const average = sum / count;
-          output[((z * nh + y) * nw + x) * 4 + c] = half
-            ? encodeFloat16(average)
-            : Math.round(average);
+        }
+        for (let c = 0; c < 4; c++) {
+          const mean = sums[c] / volume;
+          output[dest++] = half
+            ? encodeFloat16(mean)
+            : Math.round(srgb && c < 3 ? linearToSrgb(mean) * 255 : mean);
         }
       }
     }
@@ -983,7 +1011,7 @@ export class WgpuTextureCache {
       let lh = height;
       let ld = layers;
       for (let mip = 1; mip < levels; mip += 1) {
-        const next = downsampleVolume(level, lw, lh, ld, half);
+        const next = downsampleVolume(level, lw, lh, ld, half, srgb);
         device.queue.writeTexture(
           { texture: handle, mipLevel: mip },
           next.data,
