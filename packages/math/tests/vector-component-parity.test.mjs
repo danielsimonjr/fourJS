@@ -256,3 +256,10 @@ it("keeps signed zero when projecting onto a plane with a zero normal", () => {
   );
   expect([...actual]).toEqual([...expected]);
 });
+
+it("reads representable basis lengths even when squaring would overflow or underflow", () => {
+  const matrix = new Matrix4().makeScale(1e-200, -1e200, 1);
+  expect(new Vector3().setFromMatrixScale(matrix).toArray()).toEqual([
+    1e-200, 1e200, 1,
+  ]);
+});

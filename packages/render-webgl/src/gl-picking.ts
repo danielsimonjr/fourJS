@@ -1195,7 +1195,9 @@ export class WebglPickingService implements PickingService {
         // and picked next pass. A mask draw writes no id and needs no index.
         let tableIndex = 0;
         if (!maskPass) {
-          const joined = this.#indexByMatrix.get(item.worldMatrix);
+          const joined = this.#indexByMatrix.get(
+            item.sourceWorldMatrix ?? item.worldMatrix,
+          );
           if (joined === undefined) {
             continue;
           }

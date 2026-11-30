@@ -2803,6 +2803,7 @@ gets read as history and never actioned. None is urgent; none blocks anything.
       `NPM_TOKEN` / a custom domain remain owner steps.
 - [x] §55 frame regions + §65 sprite batching — `Sprite.frame` already
       shipped; `groupSpritesByTexture` consecutive-run helper DONE 2026-09-06.
+      Camera-facing textured sprites support camera-relative rotation, anchors and size attenuation. Native color masks and CPU/GPU picking are checked against r187. [Camera-facing sprites #609](https://github.com/danielsimonjr/fourJS/pull/609)
       Atlas _packing_ of distinct textures remains.
 - [x] Before §56 full text shaping: RFC the shaping engine (HarfBuzz-wasm vs native)
       — **Accepted; first packet implemented 2026-09-11** (`docs/rfcs/0008-text-shaping-engine.md`; corrected

@@ -570,3 +570,7 @@ export {
   type SceneTransitionOptions,
 } from "./scene-transition.js";
 export { DotScreenPass, FilmPass } from "./dot-film.js";
+export {
+  CameraFacingSprite,
+  type CameraFacingSpriteOptions,
+} from "./camera-facing-sprite.js";

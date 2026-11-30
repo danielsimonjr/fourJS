@@ -219,6 +219,8 @@ Cloud banks use four drifting gradient-noise octaves. Set `cloudCoverage` to zer
 
 `PointCloud` takes point-mode `BufferGeometry` and a `PointMaterial` from `@fourjs/materials`. Indices and draw ranges select the points. Its fixed size is measured in physical viewport pixels. Perspective attenuation multiplies the size by half the viewport height divided by positive view depth. Orthographic cameras use fixed sizes. The WebGL standard pipeline must be registered. Both native renderers and their ID passes use the same oriented quads, RGBA vertex colors, sprite texture and alpha cutoff. Each view caches its expanded geometry. Dispose the cloud to release those buffers.
 
+Use `CameraFacingSprite(material, { anchor, width, height, screenRotation, sizeAttenuation })` for a textured quad that faces each active camera. Rotation is in radians around the anchor. Set `sizeAttenuation: false` for a constant apparent size as perspective depth changes. The standard `Sprite` draws in its local XY plane. Color rendering, GPU picking and CPU camera-ray picking share the facing transform. A camera-facing sprite owns its quad and borrows its material and texture.
+
 ### Offscreen multisampling
 
 Pass `samples: 4` to `RenderTarget`, a render-graph transient, a cube camera, or the surface options of `TextureSliceTarget`. The default is one sample per pixel. Both GPU backends retain per-sample color and depth across scene draws and resolve color after each pass. Materials, effects, copies and `readPixels` consume the resolved color texture. A slice write resolves into the selected mip and layer. Other layers and levels keep their contents.
