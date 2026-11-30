@@ -212,6 +212,7 @@ generator change, not a prose edit.
 | `maxAnisotropy`                 | 1                | not reported            | not reported         | not reported           | not reported            |
 | `textureFormats`                | none             | not reported            | not reported         | `rgba8`                | none                    |
 | `multisampling`                 | no               | not reported            | no                   | yes                    | no                      |
+| `maxSamples`                    | not reported     | not reported            | not reported         | 0                      | 0                       |
 | `floatRenderTargets`            | no               | not reported            | no                   | no                     | no                      |
 | `timestampQueries`              | no               | not reported            | not reported         | no                     | no                      |
 | `storageBuffers`                | no               | not reported            | not reported         | no                     | no                      |

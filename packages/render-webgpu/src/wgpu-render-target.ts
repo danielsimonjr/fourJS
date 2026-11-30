@@ -149,6 +149,9 @@ export function renderTargetDepthFormat(
 
 /** Everything one cached render target needs at frame time. */
 export interface WgpuRenderTargetRecord {
+  /** The persistent multisample color attachment, resolved into colorTexture after each pass. */
+  readonly multisampleColor?: GpuTexture;
+  readonly multisampleView?: GpuTextureView;
   /** The colour allocation — drawn into, sampled from, read back. */
   readonly colorTexture: GpuTexture;
   /** GPU colour format required by pipelines targeting this attachment. */
@@ -391,6 +394,11 @@ export class WgpuRenderTargetCache {
     const width = target.width;
     const height = target.height;
 
+    if (target.samples > 1 && target.samples !== 4)
+      throw new RangeError(
+        "WebGPU supports one or four raster samples per pixel.",
+      );
+    const multisampling = target.samples === 4;
     const colorFormat =
       target.format === "rgba16float"
         ? "rgba16float"
@@ -406,46 +414,69 @@ export class WgpuRenderTargetCache {
           GPU_TEXTURE_USAGE.COPY_SRC,
     });
 
-    const depthFormat = renderTargetDepthFormat(
-      target,
-      this.reversed,
-      this.stencilFormat,
-    );
+    let multisampleColor: GpuTexture | undefined;
     let depthTexture: GpuTexture | null = null;
-    if (depthFormat !== null) {
-      depthTexture = device.createTexture({
-        label: `fourJS:render-target-depth:${target.id}`,
-        size: [width, height],
-        format: depthFormat,
-        // The samplable form is the one whose being-sampled-later is the
-        // option's meaning (§69); the other two are attachments nothing reads.
-        usage:
-          GPU_TEXTURE_USAGE.RENDER_ATTACHMENT |
-          (target.depthTexture
-            ? GPU_TEXTURE_USAGE.TEXTURE_BINDING | GPU_TEXTURE_USAGE.COPY_SRC
-            : 0),
-      });
-    }
+    try {
+      multisampleColor = multisampling
+        ? device.createTexture({
+            label: "fourJS:multisample-color",
+            size: [width, height],
+            format: colorFormat,
+            sampleCount: 4,
+            usage: GPU_TEXTURE_USAGE.RENDER_ATTACHMENT,
+          })
+        : undefined;
+      const depthFormat = renderTargetDepthFormat(
+        target,
+        this.reversed,
+        this.stencilFormat,
+      );
+      if (depthFormat !== null) {
+        depthTexture = device.createTexture({
+          label: `fourJS:render-target-depth:${target.id}`,
+          size: [width, height],
+          format: depthFormat,
+          ...(multisampling && { sampleCount: 4 }),
+          // The samplable form is the one whose being-sampled-later is the
+          // option's meaning (§69); the other two are attachments nothing reads.
+          usage:
+            GPU_TEXTURE_USAGE.RENDER_ATTACHMENT |
+            (target.depthTexture
+              ? GPU_TEXTURE_USAGE.TEXTURE_BINDING | GPU_TEXTURE_USAGE.COPY_SRC
+              : 0),
+        });
+      }
 
-    return {
-      colorTexture,
-      colorView: colorTexture.createView(),
-      colorFormat,
-      depthTexture,
-      depthView: depthTexture === null ? null : depthTexture.createView(),
-      depthFormat,
-      // Read off the format, not the target, so the frame's "may I stencil"
-      // question and the pass descriptor's aspect ops cannot disagree.
-      stencil: depthFormat === this.stencilFormat,
-      version: target.version,
-      width,
-      height,
-      sampleBindGroup: null,
-    };
+      return {
+        ...(multisampleColor && {
+          multisampleColor,
+          multisampleView: multisampleColor.createView(),
+        }),
+        colorTexture,
+        colorView: colorTexture.createView(),
+        colorFormat,
+        depthTexture,
+        depthView: depthTexture === null ? null : depthTexture.createView(),
+        depthFormat,
+        // Read off the format, not the target, so the frame's "may I stencil"
+        // question and the pass descriptor's aspect ops cannot disagree.
+        stencil: depthFormat === this.stencilFormat,
+        version: target.version,
+        width,
+        height,
+        sampleBindGroup: null,
+      };
+    } catch (error) {
+      depthTexture?.destroy?.();
+      multisampleColor?.destroy?.();
+      colorTexture.destroy?.();
+      throw error;
+    }
   }
 
   /** Destroys the textures one record owns. Live devices only. */
   #destroy(record: WgpuRenderTargetRecord): void {
+    record.multisampleColor?.destroy?.();
     record.colorTexture.destroy?.();
     record.depthTexture?.destroy?.();
   }

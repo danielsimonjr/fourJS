@@ -25,6 +25,7 @@ export type {
   Pickable,
   PickableAlphaMask,
   PickableTriangles,
+  TrianglePickSide,
   PickProvider,
 } from "./pick.js";
 export { createPickRay, pick, pickFromNode } from "./pick.js";

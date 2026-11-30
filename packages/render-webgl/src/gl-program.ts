@@ -343,6 +343,30 @@ export interface WebglContext {
 
   createRenderbuffer(): GlRenderbuffer | null;
   bindRenderbuffer(target: number, renderbuffer: GlRenderbuffer | null): void;
+  renderbufferStorageMultisample?(
+    target: number,
+    samples: number,
+    format: number,
+    width: number,
+    height: number,
+  ): void;
+  getInternalformatParameter?(
+    target: number,
+    format: number,
+    pname: number,
+  ): ArrayLike<number>;
+  blitFramebuffer?(
+    sx0: number,
+    sy0: number,
+    sx1: number,
+    sy1: number,
+    dx0: number,
+    dy0: number,
+    dx1: number,
+    dy1: number,
+    mask: number,
+    filter: number,
+  ): void;
   renderbufferStorage(
     target: number,
     internalFormat: number,
@@ -462,6 +486,8 @@ export interface WebglContext {
   disable(capability: number): void;
   depthFunc(func: number): void;
   frontFace(mode: number): void;
+  /** Selects the front or back polygons to discard. */
+  cullFace?(mode: number): void;
   viewport(x: number, y: number, width: number, height: number): void;
   scissor(x: number, y: number, width: number, height: number): void;
   clearColor(red: number, green: number, blue: number, alpha: number): void;

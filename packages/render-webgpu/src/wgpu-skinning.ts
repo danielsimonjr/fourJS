@@ -1,3 +1,4 @@
+import { createTargetPipeline } from "./wgpu-multisample.js";
 import { forwardClipZ, cameraDepthShader } from "./camera-depth.js";
 import { withSceneFog } from "./wgpu-fog.js";
 /**
@@ -788,7 +789,7 @@ class WgpuSkinnedProgramPair implements SkinnedPrograms {
         });
         this.#modules.set("shadow", module);
       }
-      const pipeline = device.createRenderPipeline({
+      const pipeline = createTargetPipeline(device, {
         label: `fourJS:skinned-${key}`,
         layout,
         vertex: {
@@ -925,7 +926,7 @@ class WgpuSkinnedProgramPair implements SkinnedPrograms {
     }
     const module = this.#module(family, descriptor, device);
     const blend = blendStateFor(descriptor.blend);
-    const pipeline = device.createRenderPipeline({
+    const pipeline = createTargetPipeline(device, {
       label: `fourJS:skinned-${key}`,
       layout,
       vertex: {

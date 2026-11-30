@@ -1,5 +1,8 @@
 import type { Vector3 } from "@fourjs/math";
 
+/** Triangle faces accepted by a local ray in authored winding order. */
+export type TrianglePickSide = "front" | "back" | "double";
+
 /** Local-space indexed or consecutive triangle position triples for picking. */
 export interface PickableTriangles {
   /**
@@ -93,6 +96,7 @@ export function triangleParameter(
   direction: Vector3,
   surface?: TrianglePickSurface,
   nearest = Infinity,
+  side: TrianglePickSide = "double",
 ): number {
   const { positions, indices } = triangles;
   const ox = origin.x;
@@ -122,7 +126,11 @@ export function triangleParameter(
   const py = dz * edge2x - dx * edge2z;
   const pz = dx * edge2y - dy * edge2x;
   const det = edge1x * px + edge1y * py + edge1z * pz;
-  if (det === 0) {
+  if (
+    det === 0 ||
+    (side === "front" && det < 0) ||
+    (side === "back" && det > 0)
+  ) {
     return -1;
   }
   const inverseDet = 1 / det;
