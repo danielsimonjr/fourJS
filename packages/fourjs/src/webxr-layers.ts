@@ -1,4 +1,10 @@
-import type { WebXRSession, WebXRView } from "./webxr-types.js";
+import type { WebXRShapeBinding } from "./webxr-composition.js";
+export type { WebXRProjectionSubImage } from "./webxr-types.js";
+import type {
+  WebXRProjectionSubImage,
+  WebXRSession,
+  WebXRView,
+} from "./webxr-types.js";
 
 /** A compositor projection layer created and owned by the presentation. */
 export interface WebXRProjectionLayer {
@@ -7,18 +13,8 @@ export interface WebXRProjectionLayer {
   destroy(): void;
 }
 
-/** WebXR-owned textures for a single projection view on the current frame. */
-export interface WebXRProjectionSubImage {
-  readonly viewport: { x: number; y: number; width: number; height: number };
-  readonly colorTexture: object;
-  readonly depthStencilTexture: object | null;
-  readonly imageIndex: number | null;
-  readonly colorTextureWidth?: number;
-  readonly colorTextureHeight?: number;
-}
-
 /** The XRWebGLBinding operations that create a projection layer and acquire its current eye textures. */
-export interface WebXRProjectionBinding {
+export interface WebXRProjectionBinding extends WebXRShapeBinding {
   createProjectionLayer(init: {
     textureType: "texture" | "texture-array";
     colorFormat: number;
@@ -106,8 +102,11 @@ export function createProjectionTarget(
     }
   ).XRWebGLBinding;
   const binding = options.binding ?? (Binding && new Binding(session, context));
-  if (!binding)
-    throw new Error("XRWebGLBinding is unavailable for projection layers.");
+  if (!binding?.createProjectionLayer)
+    throw Object.assign(
+      new Error("XRWebGLBinding is unavailable for projection layers."),
+      { name: "NotSupportedError" },
+    );
   const layer = binding.createProjectionLayer({
     textureType,
     colorFormat: gl.RGBA8,
@@ -124,6 +123,7 @@ export function createProjectionTarget(
     depthHeight = 0;
   return {
     layer,
+    binding,
     image(view: WebXRView) {
       return binding.getViewSubImage(layer, view);
     },

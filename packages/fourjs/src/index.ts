@@ -231,3 +231,10 @@ export {
   type TdsInstance,
   type TdsTextureResolver,
 } from "./tds.js";
+
+export type {
+  WebXRCompositionLayer,
+  WebXRShapeInit,
+  WebXRShapeBinding,
+  WebXRShape,
+} from "./webxr-composition.js";
