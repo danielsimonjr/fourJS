@@ -611,13 +611,13 @@ vec3 indirect = environmentLobe(n,v,diffuseColor*(1.0-0.157*max(max(sheen.r,shee
       float nDotL = dot(n, l);
       if (nDotL < 0.0 && scatter.a > 0.0) {
         vec3 light = lightColor;
-        if(receivesShadow()) light *= shadowFactor(vWorldPosition,-n);
+        if(useShadow) light *= shadowFactor(vWorldPosition,-n);
         shaded += backColor * (-nDotL) * light * coatTransmission;
       }
       if (nDotL > 0.0 || (coat.x>0.0 && dot(coatNormal,l)>0.0)) {
         vec3 direct = layeredLobe(n, v, l, nDotL, diffuseColor, f0, f90, alpha2, coat, coatNormal,sheen,film,aniso)
           * lightColor;
-        if (receivesShadow()) {
+        if (useShadow) {
           direct *= shadowFactor(vWorldPosition, n);
         }
         shaded += direct;
@@ -626,7 +626,7 @@ vec3 indirect = environmentLobe(n,v,diffuseColor*(1.0-0.157*max(max(sheen.r,shee
       for (int i = 0; i < punctualCount; i += 1) {
         vec3 pl;
         vec3 irradiance = punctualIrradiance(i, vWorldPosition, pl);
-        if (receivesShadow()) {
+        if (useShadow) {
           irradiance *= punctualShadowFactor(i, vWorldPosition, dot(n,pl)<0.0 && scatter.a>0.0 ? -n : n);
         }
         float pnDotL = dot(n, pl);

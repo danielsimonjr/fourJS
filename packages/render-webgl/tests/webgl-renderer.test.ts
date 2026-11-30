@@ -10055,6 +10055,19 @@ describe("ShadowUniforms — the receiver half (§69, R-18)", () => {
     expect(gl.calls).toHaveLength(0);
   });
 
+  it("keeps the receiver mode independent of the public sampling switch", () => {
+    const gl = createFakeGl(),
+      program = LitProgram.create(gl);
+    gl.reset();
+    program.setReceivesShadow(false, true);
+    program.setReceivesShadow(true, true);
+    program.setReceivesShadow(true, false);
+    const writes = gl.callsOf("uniform1i").map((call) => call.args);
+    expect(writes.map((args) => args[1])).toEqual([1, 1, 0]);
+    expect(writes[0][0]).toBe(writes[2][0]);
+    expect(writes[0][0]).not.toBe(writes[1][0]);
+    expect(gl.callsOf("getUniformLocation")).toHaveLength(1);
+  });
   it("uploads the sampler once, then the matrix and three scalars per view", () => {
     const gl = createFakeGl();
     const program = LitProgram.create(gl);

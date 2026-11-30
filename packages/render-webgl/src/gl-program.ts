@@ -1433,9 +1433,7 @@ export const SHADOW_ATLAS_BRANCH_MARKER = "//@shadow-atlas-branch";
  * arrives as `shadowTexelSize = 1 / mapSize`, computed once per frame on the
  * CPU rather than once per fragment here.
  */
-export const SHADOW_GLSL = `uniform int useShadow;
-bool receivesShadow() { return (useShadow & 1) != 0; }
-bool shadowReceiverOnly() { return useShadow >= 2; }
+export const SHADOW_GLSL = `uniform bool useShadow;
 uniform sampler2D shadowMap;
 uniform mat4 shadowMatrix;
 uniform float shadowBias;
@@ -1495,8 +1493,7 @@ const SHADOW_UNIFORM_NAMES = [
  *
  * ## The skip rule, and why it is byte-identity rather than an optimisation
  *
- * `useShadow` stores sampling and receiver-mode bits. Its CPU mirror starts at zero,
- * matching the initial GL uniform. A frame in which no light casts
+ * GL initializes both boolean uniforms to false. The CPU mirrors start at the same value. A frame in which no light casts
  * therefore uploads nothing at all — not the matrix, not the biases, not the
  * sampler, not the switch — so a scene lit the way every scene was lit before
  * §69 shipped issues byte-for-byte the GL sequence it always did. The
@@ -1526,16 +1523,21 @@ export class ShadowUniforms {
   readonly #atlas: ((lights: SceneLights) => void) | undefined;
 
   /** CPU mirror of `useShadow`, seeded at GL's initial value. */
-  #receiving = 0;
+  #receiving = false;
+  #shadowOnly = false;
+  #shadowOnlyLocation: GlUniformLocation | null = null;
+  readonly #program: GlProgramHandle;
 
   /** Whether the sampler unit has been uploaded; see {@link LitProgram.setFeatures}. */
   #samplerUploaded = false;
 
   private constructor(
     gl: WebglContext,
+    program: GlProgramHandle,
     locations: readonly GlUniformLocation[],
     atlas: ((lights: SceneLights) => void) | undefined,
   ) {
+    this.#program = program;
     this.#gl = gl;
     this.#locations = locations;
     this.#atlas = atlas;
@@ -1557,6 +1559,7 @@ export class ShadowUniforms {
     );
     return new ShadowUniforms(
       gl,
+      program,
       base,
       resolveShadowAtlasGlsl()
         ? bindAtlasUniforms?.(gl, program, label)
@@ -1605,11 +1608,19 @@ export class ShadowUniforms {
    * a non-receiver inside a shadowed frame costs exactly one.
    */
   setReceiving(receiving: boolean, shadowOnly = false): void {
-    // Bit zero enables map sampling; bit one selects a shadow-only surface.
-    const mode = Number(receiving) + 2 * Number(shadowOnly);
-    if (mode !== this.#receiving) {
-      this.#gl.uniform1i(this.#locations[0], mode);
-      this.#receiving = mode;
+    if (shadowOnly !== this.#shadowOnly) {
+      this.#shadowOnlyLocation ??= requireUniform(
+        this.#gl,
+        this.#program,
+        "shadowOnly",
+        "lit",
+      );
+      this.#gl.uniform1i(this.#shadowOnlyLocation, Number(shadowOnly));
+      this.#shadowOnly = shadowOnly;
+    }
+    if (receiving !== this.#receiving) {
+      this.#gl.uniform1i(this.#locations[0], Number(receiving));
+      this.#receiving = receiving;
     }
   }
 }
@@ -1743,6 +1754,7 @@ export const LIT_FRAGMENT_SHADER_SOURCE = `#version 300 es
 precision highp float;
 
 uniform vec4 color;
+uniform bool shadowOnly;
 uniform sampler2D map;
 uniform bool useMap;
 uniform vec3 ambientLight;
@@ -1769,9 +1781,9 @@ void main() {
     base *= texture(map, vUv);
   }
   float visibility = 1.0;
-  bool sampleLighting = len > 0.0 || shadowReceiverOnly();
+  bool sampleLighting = len > 0.0 || shadowOnly;
   vec3 direct = lightColor * diffuse;
-  if (receivesShadow() && sampleLighting) {
+  if (useShadow && sampleLighting) {
     visibility = shadowFactor(vWorldPosition, n);
     direct *= visibility;
   }
@@ -1780,7 +1792,7 @@ void main() {
     for (int i = 0; i < punctualCount; i += 1) {
       vec3 l;
       vec3 irradiance = punctualIrradiance(i, vWorldPosition, l);
-      if (receivesShadow()) {
+      if (useShadow) {
         float factor = punctualShadowFactor(i, vWorldPosition, n);
         irradiance *= factor;
         visibility *= factor;
@@ -1788,7 +1800,7 @@ void main() {
       lighting += irradiance * max(dot(n, l), 0.0);
     }
   }
-  fragColor = shadowReceiverOnly() ? vec4(base.rgb, base.a * (1.0 - visibility)) : vec4(base.rgb * lighting, base.a);
+  fragColor = shadowOnly ? vec4(base.rgb, base.a * (1.0 - visibility)) : vec4(base.rgb * lighting, base.a);
 }
 `;
 
