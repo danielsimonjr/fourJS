@@ -1,3 +1,4 @@
+import { countDraw, submitMeshDraw } from "./wgpu-geometry.js";
 import { fogFragmentEntry } from "./wgpu-fog.js";
 /**
  * The node-material pipeline for WebGPU (§60, §62; RFC 0001 — WP-R1.9): a
@@ -1235,16 +1236,7 @@ export class WgpuNodePipelineStore
       pass.setVertexBuffer(slot, this.#streamBuffer(geometry, stream));
       slot += 1;
     }
-    if (geometry.indexBuffer !== null && geometry.indexFormat !== null) {
-      pass.setIndexBuffer(geometry.indexBuffer, geometry.indexFormat);
-      pass.drawIndexed(geometry.count);
-    } else {
-      pass.draw(geometry.count);
-    }
-    const statistics = frame.statistics;
-    if (statistics !== null) {
-      countNodeDraw(statistics, geometry.topology, geometry.count);
-    }
+    submitMeshDraw(pass, geometry, frame.statistics);
     this.#cursorBytes = cursor + record.strideBytes;
     return reference;
   }
@@ -1345,7 +1337,7 @@ export class WgpuNodePipelineStore
     renderPass.end();
     device.queue.submit([encoder.finish()]);
     if (statistics !== null) {
-      countNodeDraw(statistics, "triangle-list", EFFECT_PASS_VERTEX_COUNT);
+      countDraw(statistics, "triangle-list", EFFECT_PASS_VERTEX_COUNT, 1);
     }
   }
 
@@ -2079,19 +2071,6 @@ function writeUniformLanes(
     staging[base + index] = index < components ? value[index] : 0;
   }
   return base + 4;
-}
-
-/** Adds one submitted node draw to §84's counters — `countDraw`'s arithmetic. */
-function countNodeDraw(
-  statistics: RenderStatistics,
-  topology: string,
-  vertexCount: number,
-): void {
-  statistics.drawCalls += 1;
-  statistics.instances += 1;
-  if (topology === "triangle-list") {
-    statistics.triangles += Math.floor(vertexCount / 3);
-  }
 }
 
 /**

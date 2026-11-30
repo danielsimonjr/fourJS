@@ -17,6 +17,7 @@ import { probeNormalFrames } from "./normal-frames-page.js";
 import { probeUsdScene } from "./usd-scene-page.js";
 import { probeSkinnedGltf } from "./skinned-gltf-page.js";
 import { probeShadowReceiver } from "./shadow-receiver-page.js";
+import { probeIndirectDraws } from "./indirect-page.js";
 import { probeAlphaCutoff } from "./alpha-cutoff-page.js";
 import { probeXrFramebuffer } from "./webxr-page.js";
 import {
@@ -71,6 +72,7 @@ declare global {
     fourShadowReceiverProbe?: typeof probeShadowReceiver;
     fourWorldClippingProbe?: typeof probeWorldClipping;
     fourAmbientOcclusionProbe?: typeof probeAmbientOcclusion;
+    fourIndirectProbe?: typeof probeIndirectDraws;
     fourDepthOfFieldProbe?: typeof probeDepthOfField;
     fourBloomProbe?: typeof probeBloom;
     fourPointListProbe?: typeof probePointLists;
@@ -103,6 +105,7 @@ window.fourColorLutProbe = probeColorLut;
 window.fourShadowReceiverProbe = probeShadowReceiver;
 window.fourWorldClippingProbe = probeWorldClipping;
 window.fourAmbientOcclusionProbe = probeAmbientOcclusion;
+window.fourIndirectProbe = probeIndirectDraws;
 window.fourDepthOfFieldProbe = probeDepthOfField;
 window.fourBloomProbe = probeBloom;
 window.fourPointListProbe = probePointLists;
