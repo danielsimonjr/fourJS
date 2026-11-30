@@ -36,7 +36,48 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  scope:
+    name: Identify prose-only parity updates
+    if: github.event_name == 'pull_request' && !inputs.release_verification && github.event.pull_request.changed_files <= 6
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    outputs:
+      prose: ${{ steps.scope.outputs.prose }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - name: Classify the immutable merge and check ledger links
+        id: scope
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          files=$(node tools/ci/parity-ledgers.mjs)
+          if [[ -n "$files" ]]; then
+            echo "prose=true" >> "$GITHUB_OUTPUT"
+            echo "files=$files" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Set up Bun for prose checks
+        if: steps.scope.outputs.prose == 'true'
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.2
+      - name: Verify ledger formatting and documentation
+        if: steps.scope.outputs.prose == 'true'
+        env:
+          FILES: ${{ steps.scope.outputs.files }}
+        run: |
+          bun install --frozen-lockfile
+          read -ra ledgers <<< "$FILES"
+          bunx --no-install prettier --check "${ledgers[@]}"
+          bun run check-docs
+          bun run check-spec
+          bun run check-compat
+
   checks:
+    needs: scope
+    if: &full_suite always() && !cancelled() && needs.scope.outputs.prose != 'true'
     outputs: &tip_outputs
       verified: ${{ steps.tip.outputs.verified }}
       superseded: ${{ steps.tip.outputs.superseded }}
@@ -199,6 +240,8 @@ jobs:
         run: *check_release_tip
 
   unit:
+    needs: scope
+    if: *full_suite
     outputs: *tip_outputs
     name: Unit and integration tests
     runs-on: ubuntu-latest
@@ -229,6 +272,8 @@ jobs:
       - *release_verification
 
   coverage:
+    needs: scope
+    if: *full_suite
     name: Package coverage thresholds
     outputs: *tip_outputs
     runs-on: ubuntu-latest
@@ -250,6 +295,8 @@ jobs:
       - *release_verification
 
   browser:
+    needs: scope
+    if: *full_suite
     env:
       RELEASE_CHECK_SHARD: ${{ matrix.shard }}
     # Matrix outputs have distinct keys so late shards cannot overwrite another shard's result.
@@ -303,7 +350,7 @@ jobs:
 
   ci:
     name: Build, test, and checks
-    needs: [checks, unit, coverage, browser]
+    needs: [scope, checks, unit, coverage, browser]
     # Release consumes the job results directly. PRs and standalone dispatches keep their required check.
     if: always() && !inputs.release_verification
     # This shell-only join can use the hosted Arm pool independently of the x64 test lanes.
@@ -314,5 +361,12 @@ jobs:
     steps:
       - name: Require every job to pass
         env:
-          RESULTS: ${{ join(needs.*.result, ',') }}
-        run: test "$RESULTS" = success,success,success,success
+          SCOPE: ${{ needs.scope.result }}
+          PROSE: ${{ needs.scope.outputs.prose }}
+          RESULTS: ${{ needs.checks.result }},${{ needs.unit.result }},${{ needs.coverage.result }},${{ needs.browser.result }}
+        run: |
+          if [[ "$PROSE" == true ]]; then
+            [[ "$GITHUB_EVENT_NAME" == pull_request && "$SCOPE" == success && "$RESULTS" == skipped,skipped,skipped,skipped ]]
+          else
+            [[ "$SCOPE" =~ ^(success|skipped)$ && "$RESULTS" == success,success,success,success ]]
+          fi
