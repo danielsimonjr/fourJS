@@ -16,6 +16,7 @@ function matrix(v: UsdValue) {
     throw new Error("Invalid USD skeleton matrix.");
   return new Matrix4().fromArray(v.flatMap((row) => usdNumbers(row, 4)));
 }
+/** Resolves the nearest authored skeleton binding along a prim’s ancestor path. */
 export function inherited(asset: UsdAsset, prim: UsdPrim, key: string) {
   let path = prim.path;
   while (path) {
