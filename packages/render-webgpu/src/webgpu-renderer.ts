@@ -4849,7 +4849,8 @@ export class WebgpuRenderer implements Renderer {
         pass.setViewport(x, y, tileSize, tileSize, 0, 1);
         pass.setScissorRect(x, y, tileSize, tileSize);
       }
-      for (const item of items) {
+      for (const draw of items) {
+        const item = draw.shadowDraw ?? draw;
         // The caster filter — `wgpu-shadow.ts`'s header owns the list: §49's
         // opt-out, sprites (a quad would cast its rectangle). Masks and
         // particle items carry `castShadow: false` from the list builder —
@@ -4863,7 +4864,7 @@ export class WebgpuRenderer implements Renderer {
         // skip: GL's node-caster rule, verbatim (and like GL's,
         // registration-independent — the caster module is this backend's own).
         if (
-          !item.castShadow ||
+          !draw.castShadow ||
           (item.kind !== "unlit" &&
             item.kind !== "lit" &&
             item.kind !== "standard" &&

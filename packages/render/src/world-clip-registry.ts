@@ -16,3 +16,12 @@ export const materialClippers = new WeakMap<
   Material,
   (node: object, draw: WorldClipDraw) => void
 >();
+
+/** Optional scene-group clipping installed by the first ClippingGroup. */
+export const groupClipping: {
+  apply?: (
+    node: import("@fourjs/scene").Node,
+    item: import("./render-list.js").RenderItem & WorldClipDraw,
+    worldOf: (node: import("@fourjs/scene").Node) => Matrix4,
+  ) => void;
+} = {};

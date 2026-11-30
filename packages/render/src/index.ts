@@ -467,3 +467,5 @@ export {
 } from "./bounds-visibility.js";
 
 export { IesProfileBank } from "./ies-bank.js";
+
+export { ClippingGroup } from "./clipping-group.js";

@@ -4860,7 +4860,8 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
       shadowProgram.setViewProjection(tileMatrix);
       let activeKind: "shadow" | "skinned-shadow" = "shadow";
       let skinnedShadowViewUploaded = false;
-      for (const item of items) {
+      for (const draw of items) {
+        const item = draw.shadowDraw ?? draw;
         // §67's clip is deliberately not consulted here (R-23). A stencil clip
         // is a per-view, screen-space construct and this framebuffer carries no
         // stencil attachment (R-7: samplable depth is a DEPTH_COMPONENT24
@@ -4876,7 +4877,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
         // *undisplaced* silhouette, which is a different picture (the skinned
         // bind-pose rule, one pipeline over), so those casters are skipped.
         if (
-          !item.castShadow ||
+          !draw.castShadow ||
           item.kind === "sprite" ||
           (item.kind === "node" &&
             item.material.graph.positionOffset !== undefined)
