@@ -254,3 +254,5 @@ Use `createMd2Loader()` to load a Quake II MD2 model with named frames and skin 
 Load PVRTC1-compressed PVR textures with `createPvrLoader()`. Each entry in `faces` contains its mip levels from largest to smallest. The entries retain their compressed bytes for upload on devices that support PVRTC.
 
 Use `createPlyLoader({ vertexProperties: ["temperature"] })` to retain authored scalar vertex data. The returned `asset.properties.temperature` follows the same vertex order as positions, including duplicated vertices at face UV seams. Requested streams count toward the decoded byte limit.
+
+`createGaussianSplatPlyLoader()` reads GraphDeco 3DGS vertex properties from ASCII, little-endian and big-endian PLY. It returns the same center, covariance and RGBA streams as the binary splat loader. Its `sphericalHarmonicsDegree` ranges from 0 to 3. The `sphericalHarmonics` Float32 array stores each splat's coefficients in increasing basis order, beginning with DC, with adjacent RGB channels. Coefficients retain their signed floating-point values.

@@ -44,34 +44,22 @@ export function createSplatLoader(
           sy = view.getFloat32(offset + 16, true),
           sz = view.getFloat32(offset + 20, true);
         colors.set(bytes.subarray(offset + 24, offset + 28), i * 4);
-        let w = bytes[offset + 28] - 128,
+        const w = bytes[offset + 28] - 128,
           x = bytes[offset + 29] - 128,
           y = bytes[offset + 30] - 128,
           z = bytes[offset + 31] - 128;
-        const norm = Math.hypot(w, x, y, z);
-        if (norm) {
-          w /= norm;
-          x /= norm;
-          y /= norm;
-          z /= norm;
-        } else w = 1;
-        // Rows of rotation * diag(scale). Pairwise row products form the covariance.
-        basis[0] = (1 - 2 * (y * y + z * z)) * sx;
-        basis[1] = 2 * (x * y - z * w) * sy;
-        basis[2] = 2 * (x * z + y * w) * sz;
-        basis[3] = 2 * (x * y + z * w) * sx;
-        basis[4] = (1 - 2 * (x * x + z * z)) * sy;
-        basis[5] = 2 * (y * z - x * w) * sz;
-        basis[6] = 2 * (x * z - y * w) * sx;
-        basis[7] = 2 * (y * z + x * w) * sy;
-        basis[8] = (1 - 2 * (x * x + y * y)) * sz;
-        let at = 6 * i;
-        for (let a = 0; a < 9; a += 3)
-          for (let b = a; b < 9; b += 3)
-            covariances[at++] =
-              basis[a] * basis[b] +
-              basis[a + 1] * basis[b + 1] +
-              basis[a + 2] * basis[b + 2];
+        writeGaussianCovariance(
+          covariances,
+          6 * i,
+          basis,
+          sx,
+          sy,
+          sz,
+          x,
+          y,
+          z,
+          w,
+        );
       }
       if (
         !positions.every(Number.isFinite) ||
@@ -81,4 +69,43 @@ export function createSplatLoader(
       return { positions, covariances, colors };
     },
   };
+}
+
+/** Writes the covariance of a scaled, quaternion-oriented ellipsoid. */
+export function writeGaussianCovariance(
+  covariances: Float32Array,
+  offset: number,
+  basis: Float64Array,
+  sx: number,
+  sy: number,
+  sz: number,
+  x: number,
+  y: number,
+  z: number,
+  w: number,
+) {
+  const norm = Math.hypot(w, x, y, z);
+  if (norm) {
+    w /= norm;
+    x /= norm;
+    y /= norm;
+    z /= norm;
+  } else w = 1;
+  // Rows of rotation * diag(scale). Pairwise row products form the covariance.
+  basis[0] = (1 - 2 * (y * y + z * z)) * sx;
+  basis[1] = 2 * (x * y - z * w) * sy;
+  basis[2] = 2 * (x * z + y * w) * sz;
+  basis[3] = 2 * (x * y + z * w) * sx;
+  basis[4] = (1 - 2 * (x * x + z * z)) * sy;
+  basis[5] = 2 * (y * z - x * w) * sz;
+  basis[6] = 2 * (x * z - y * w) * sx;
+  basis[7] = 2 * (y * z + x * w) * sy;
+  basis[8] = (1 - 2 * (x * x + y * y)) * sz;
+  let at = offset;
+  for (let a = 0; a < 9; a += 3)
+    for (let b = a; b < 9; b += 3)
+      covariances[at++] =
+        basis[a] * basis[b] +
+        basis[a + 1] * basis[b + 1] +
+        basis[a + 2] * basis[b + 2];
 }
