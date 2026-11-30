@@ -52,7 +52,9 @@ function coordinates(asset: UsdAsset, texture: UsdPrim): TextureUvTransform {
   }
   const name = input(reader, "varname");
   if (name !== undefined && name !== "st" && name !== "st1")
-    throw new Error("Unsupported USD texture coordinate " + String(name));
+    throw new Error(
+      "Unsupported USD texture coordinate " + JSON.stringify(name),
+    );
   return { texCoord: name === "st1" ? 1 : 0, offset, repeat, rotation };
 }
 function wrap(
@@ -64,7 +66,7 @@ function wrap(
 }
 function part(layer: string, file: string) {
   const bits = layer.split("/").slice(0, -1);
-  if (/^[\/]|[\\:\0]/.test(file))
+  if (file.startsWith("/") || /[\\:\0]/.test(file))
     throw new Error("Invalid USD package image path.");
   for (const s of file.split("/")) {
     if (s === "..") {
