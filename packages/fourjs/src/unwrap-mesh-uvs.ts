@@ -1,5 +1,5 @@
+import { posedPositions } from "./posed-positions.js";
 import {
-  CpuSkinning,
   type UvAtlasMesh,
   unwrapUVs,
   type UvAtlas,
@@ -29,30 +29,7 @@ export function unwrapMeshUVs(
   root.traverse((node) => {
     if (!isMesh(node) || node.bindGeometry.mode !== "triangles") return;
     const geometry = node.bindGeometry,
-      weights = node.morphTargetWeights;
-    let positions: Float32Array | undefined;
-    if (node.skeleton && geometry.joints && geometry.weights) {
-      const pose = new CpuSkinning(geometry);
-      try {
-        node.skeleton.update(node);
-        positions = pose
-          .update(node.skeleton.jointMatrices, weights)
-          .positions.slice();
-      } finally {
-        pose.dispose();
-      }
-    } else if (weights) {
-      for (let i = 0; i < weights.length; i++) {
-        const target =
-          i === 0
-            ? geometry.positions1
-            : geometry.extraMorphTargets?.[i - 1]?.positions;
-        if (!target || !weights[i]) continue;
-        positions ??= geometry.positions.slice();
-        for (let j = 0; j < positions.length; j++)
-          positions[j] += (target[j] - geometry.positions[j]) * weights[i];
-      }
-    }
+      positions = posedPositions(node);
     inputs.push({ geometry, positions, transform: node.transform.worldMatrix });
     meshes.push(node);
   });
