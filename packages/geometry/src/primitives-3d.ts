@@ -193,7 +193,11 @@ export interface ExtrudeGeometryOptions extends ExtrusionProfileOptions {
   holes?: readonly (readonly Point2D[])[];
   /** Sweeps the profile along an arc-length curve using transported frames and disables beveling. */
   extrudePath?: ExtrusionPath;
-  /** Body extent along Z, centered on the origin. Beveled caps extend beyond each end. Defaults to 1. */
+  /** Places a straight body around Z=0 (default) or starts it at Z=0. Path sweeps follow the supplied curve. */
+  depthOrigin?: "center" | "start";
+  /** UVs for a straight extrusion. World projection uses XY on caps and the dominant horizontal edge axis with 1-Z on walls. Path sweeps use world projection. */
+  linearUVs?: "normalized" | "world";
+  /** Body extent along Z. Beveled caps extend beyond each end. Defaults to 1. */
   depth?: number;
   /** Whether to close both ends with a cap; defaults to `true`. */
   capped?: boolean;
@@ -924,6 +928,8 @@ export function extrudeGeometry(
       capped,
     );
   const depth = requirePositive("depth", options.depth ?? 1);
+  const zOffset = options.depthOrigin === "start" ? depth / 2 : 0;
+  const worldUVs = options.linearUVs === "world";
   const layers = extrusionLayers(rings, depth, options);
   const capRings = layers[0].rings;
   const shape = capRings.length === 1 ? capRings[0] : capRings.flat();
@@ -975,6 +981,8 @@ export function extrudeGeometry(
           p3 = high.rings[ringIndex][i];
         const v0 = (low.z + halfDepth) / (2 * halfDepth),
           v1 = (high.z + halfDepth) / (2 * halfDepth);
+        const horizontalAxis =
+          Math.abs(p1.x - p0.x) > Math.abs(p1.y - p0.y) ? "x" : "y";
         const base = vertex;
         const emit = (
           p: Point2D,
@@ -987,12 +995,12 @@ export function extrudeGeometry(
         ) => {
           positions[vertex * 3] = p.x;
           positions[vertex * 3 + 1] = p.y;
-          positions[vertex * 3 + 2] = z;
+          positions[vertex * 3 + 2] = z + zOffset;
           normals[vertex * 3] = nx;
           normals[vertex * 3 + 1] = ny;
           normals[vertex * 3 + 2] = nz;
-          uvs[vertex * 2] = u;
-          uvs[vertex * 2 + 1] = v;
+          uvs[vertex * 2] = worldUVs ? p[horizontalAxis] : u;
+          uvs[vertex * 2 + 1] = worldUVs ? 1 - (z + zOffset) : v;
           vertex++;
         };
         if (low.bevelToNext) {
@@ -1077,10 +1085,10 @@ export function extrudeGeometry(
       for (const point of shape) {
         positions[vertex * 3] = point.x;
         positions[vertex * 3 + 1] = point.y;
-        positions[vertex * 3 + 2] = z;
+        positions[vertex * 3 + 2] = z + zOffset;
         normals[vertex * 3 + 2] = sign;
-        uvs[vertex * 2] = (point.x - minX) / spanX;
-        uvs[vertex * 2 + 1] = (point.y - minY) / spanY;
+        uvs[vertex * 2] = worldUVs ? point.x : (point.x - minX) / spanX;
+        uvs[vertex * 2 + 1] = worldUVs ? point.y : (point.y - minY) / spanY;
         vertex += 1;
       }
       for (let i = 0; i < capIndices.length; i += 3) {
