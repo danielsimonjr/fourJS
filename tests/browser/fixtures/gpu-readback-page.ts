@@ -1,3 +1,4 @@
+import { probeShadowReceiver } from "./shadow-receiver-page.js";
 import { probeWorldClipping } from "./world-clipping-page.js";
 import { probeWideLines } from "./wide-line-page.js";
 import { probeAmbientOcclusion } from "./ambient-occlusion-page.js";
@@ -59,6 +60,7 @@ declare global {
     fourHdrOutputProbe?: typeof probeHdrOutput;
     fourReflectionCameraProbe?: typeof probeReflectionCamera;
     fourColorLutProbe?: typeof probeColorLut;
+    fourShadowReceiverProbe?: typeof probeShadowReceiver;
     fourWorldClippingProbe?: typeof probeWorldClipping;
     fourAmbientOcclusionProbe?: typeof probeAmbientOcclusion;
     fourDepthOfFieldProbe?: typeof probeDepthOfField;
@@ -86,6 +88,7 @@ window.fourWideLinesProbe = probeWideLines;
 window.fourHdrOutputProbe = probeHdrOutput;
 window.fourReflectionCameraProbe = probeReflectionCamera;
 window.fourColorLutProbe = probeColorLut;
+window.fourShadowReceiverProbe = probeShadowReceiver;
 window.fourWorldClippingProbe = probeWorldClipping;
 window.fourAmbientOcclusionProbe = probeAmbientOcclusion;
 window.fourDepthOfFieldProbe = probeDepthOfField;

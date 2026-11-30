@@ -2644,6 +2644,9 @@ export class WebgpuRenderer implements Renderer {
               color[2],
               color[3] * opacity,
             );
+            this.#uniformStaging[
+              block * UNIFORM_STRIDE_FLOATS + DRAW_NORMAL_OFFSET / 4 + 7
+            ] = Number(item.material.shadowOnly === true);
             if (morph !== undefined) {
               this.#writeMorphWeight(block, item.morphWeights, morph, false);
             }
@@ -3782,6 +3785,12 @@ export class WebgpuRenderer implements Renderer {
       color[2],
       color[3] * opacity,
     );
+    if (lit)
+      this.#uniformStaging[
+        block * UNIFORM_STRIDE_FLOATS + DRAW_NORMAL_OFFSET / 4 + 7
+      ] = Number(
+        item.material.kind === "lit" && item.material.shadowOnly === true,
+      );
     pass.setPipeline(pipeline);
     pass.setBindGroup(
       0,

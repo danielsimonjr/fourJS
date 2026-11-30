@@ -16,6 +16,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 - Focus a scene at a camera-space distance on WebGL and WebGPU, with adjustable aperture and blur radius.
 
+### 2026-11-30 — transparent shadow receivers
+
+- Composite tinted cast shadows onto the scene or a transparent render target with `ShadowMaterial` on WebGL and WebGPU.
+
 ### 2026-11-29 — world-space clipping planes
 
 - Clip mesh primitives by material across color, depth, picking and shadow draws, including skinned and morphed meshes.

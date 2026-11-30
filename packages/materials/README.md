@@ -74,3 +74,5 @@ handedness when available. Without tangents, the renderer reconstructs the
 frame using the selected texture coordinates. Each layer’s map can use a
 downward-V convention through `normalMapFlipY` or `clearcoatNormalMapFlipY`.
 The glTF importer and exporter convert between the two conventions.
+
+`ShadowMaterial` draws the tint of a cast shadow onto the existing background. Its default tint is black, its default opacity is one, and illuminated areas preserve the destination RGBA. Use it on a mesh with `receiveShadow = true` and disable `castShadow` on a receiver that should contribute no shadow of its own. A shadow-casting directional, spot or point light supplies visibility according to the renderer's registered shadow support. The default source-over blending also works on transparent render targets. Set `color` or `opacity` to tint or soften the shadow, and use an ordinary mesh material for a visible receiver surface.

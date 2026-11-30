@@ -661,6 +661,7 @@ function createFakeGl(options: FakeGlOptions = {}): FakeGl {
     clear(mask) {
       record("clear", mask);
     },
+    blendFuncSeparate() {},
     blendFunc(sourceFactor, destinationFactor) {
       record("blendFunc", sourceFactor, destinationFactor);
     },

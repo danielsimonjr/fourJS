@@ -22,12 +22,21 @@
  * punctual shadows.
  */
 
+import type { SceneLights } from "@fourjs/render";
+import type { WebglContext, GlProgramHandle } from "./gl-program.js";
+
 /** The GLSL the atlas path splices into the shared shadow receiver chunk. */
 export interface ShadowAtlasGlsl {
   /** Uniform declarations and functions, replacing the atlas marker. */
   readonly chunk: string;
   /** The early-out inside `shadowFactor`, replacing the branch marker. */
   readonly branch: string;
+  /** Resolves and updates the atlas-only view uniforms for this linked program. */
+  bindUniforms(
+    gl: WebglContext,
+    program: GlProgramHandle,
+    label: string,
+  ): ((lights: SceneLights) => void) | undefined;
 }
 
 /** The slot. `null` until `registerGlShadowAtlas()` fills it. */

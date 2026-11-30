@@ -6,8 +6,13 @@
  * (see `gl-shadow-atlas-registry.ts`).
  */
 
-import { SHADOW_CUBE_FACES } from "@fourjs/render";
+import { SHADOW_CUBE_FACES, type SceneLights } from "@fourjs/render";
 
+import {
+  requireUniform,
+  type WebglContext,
+  type GlProgramHandle,
+} from "./gl-program.js";
 import { setShadowAtlasGlsl } from "./gl-shadow-atlas-registry.js";
 
 /** A `vec3` literal list of one face axis per cube face, for the shaders. */
@@ -128,6 +133,72 @@ float punctualShadowFactor(int i, vec3 worldPosition, vec3 n) {
 `;
 
 /**
+ * The atlas-only uniform names, in the order `ShadowUniforms` indexes them —
+ * present only in programs compiled after `registerGlShadowAtlas()`.
+ */
+const SHADOW_ATLAS_UNIFORM_NAMES = [
+  "shadowExtended",
+  "shadowCascadeCount",
+  "shadowCascadeMatrix",
+  "shadowCascadeSplits",
+  "shadowViewDepth",
+  "shadowAtlas",
+  "shadowPunctualSlot",
+  "shadowPunctualParams",
+  "shadowPunctualRange",
+  "shadowSpotMatrix",
+] as const;
+
+/** Scratch for the atlas `vec4` upload (never per frame allocation, §7b). */
+const atlasScratch = new Float32Array(4);
+
+function bindUniforms(
+  gl: WebglContext,
+  program: GlProgramHandle,
+  label: string,
+) {
+  const first = gl.getUniformLocation(program, SHADOW_ATLAS_UNIFORM_NAMES[0]);
+  if (first === null) return;
+  const atlas = [
+    first,
+    ...SHADOW_ATLAS_UNIFORM_NAMES.slice(1).map((name) =>
+      requireUniform(gl, program, name, label),
+    ),
+  ];
+  let extended = false;
+  return (lights: SceneLights) => {
+    // W6.3: the atlas path. A frame with one cascade and no punctual shadow
+    // uploads none of this (and mirrors `shadowExtended` at GL's initial
+    // `false`), so it emits the pre-W6.3 sequence call for call.
+
+    if (!lights.shadowExtended) {
+      if (extended) {
+        gl.uniform1i(atlas[0], 0);
+        extended = false;
+      }
+      return;
+    }
+    if (!extended) {
+      gl.uniform1i(atlas[0], 1);
+      extended = true;
+    }
+    gl.uniform1i(atlas[1], lights.shadowCascadeCount);
+    gl.uniformMatrix4fv(atlas[2], false, lights.shadowCascadeMatrices);
+    gl.uniform4fv(atlas[3], lights.shadowCascadeSplits);
+    gl.uniform4fv(atlas[4], lights.shadowViewDepth);
+    atlasScratch[0] = lights.shadowAtlasColumns;
+    atlasScratch[1] = lights.shadowAtlasRows;
+    atlasScratch[2] = 1 / lights.shadowAtlasWidth;
+    atlasScratch[3] = 1 / lights.shadowAtlasHeight;
+    gl.uniform4fv(atlas[5], atlasScratch);
+    gl.uniform4fv(atlas[6], lights.shadowPunctualSlot);
+    gl.uniform4fv(atlas[7], lights.shadowPunctualParams);
+    gl.uniform4fv(atlas[8], lights.shadowPunctualRange);
+    gl.uniformMatrix4fv(atlas[9], false, lights.shadowSpotMatrices);
+  };
+}
+
+/**
  * Opts this process's `WebglRenderer`s into the shadow atlas receiver (§69):
  * cascaded directional shadows and point/spot shadow tiles.
  *
@@ -143,6 +214,7 @@ float punctualShadowFactor(int i, vec3 worldPosition, vec3 n) {
  */
 export function registerGlShadowAtlas(): void {
   setShadowAtlasGlsl({
+    bindUniforms,
     chunk: ATLAS_CHUNK,
     branch: `if (shadowExtended) {
     return directionalShadowAtlas(worldPosition, n);

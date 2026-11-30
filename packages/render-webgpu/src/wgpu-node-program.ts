@@ -868,7 +868,8 @@ interface NodeTextureGroup {
 
 /** The §57 state one node pipeline bakes in — the store's second key half. */
 interface NodePipelineState {
-  readonly blend: "none" | "normal" | "additive" | "multiply" | "screen";
+  readonly blend:
+    "none" | "normal" | "source-over" | "additive" | "multiply" | "screen";
   readonly depthTest: boolean;
   readonly depthWrite: boolean;
   readonly colorWrite: boolean;
