@@ -599,11 +599,9 @@ it("releases occlusion query resources when the device lacks readback support", 
   expect(gpu.countOf("buffer.destroy")).toBe(2);
   encoder.mockRestore();
 
-  const querySet = device.createQuerySet;
   delete device.createQuerySet;
   await expect(query()).rejects.toThrow(/occlusion queries unavailable/);
   expect(gpu.countOf("buffer.destroy")).toBe(2);
-  device.createQuerySet = querySet;
   target.dispose();
   renderer.dispose();
 });
