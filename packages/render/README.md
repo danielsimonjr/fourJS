@@ -104,3 +104,5 @@ Render one camera view into a `RenderTarget` constructed with `depthTexture: tru
 `rasterizeGaussianSplats(cloud, localToClip, width, height)` projects Gaussian covariance ellipsoids into a CPU-rendered transparent texture. Pass the camera projection multiplied by the model-view matrix and select the camera's depth convention. The returned straight-alpha sRGB image can be uploaded as a native texture.
 
 Add a `GaussianSplatMesh(cloud)` to a scene to blend splats into native WebGL2 and WebGPU draws with opaque scene depth testing. Call `mesh.updateSplats(camera, width, height, depthRange)` when the view or cloud moves. Projection and sorting run on the CPU. The GPU samples the Gaussian falloff and blends the overlapping quads.
+
+SPZ clouds with spherical harmonics shade by the viewing direction through degree three. The mesh computes the local eye automatically. For CPU rendering, pass `localCameraPosition` in the raster options when the cloud includes directional coefficients.

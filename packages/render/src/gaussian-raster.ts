@@ -1,7 +1,8 @@
+import { gaussianColor } from "./gaussian-color.js";
 import { projectGaussians } from "./gaussian-projection.js";
 import {
   linearToSrgb,
-  srgbToLinear,
+  type Vector3,
   type DepthRange,
   type Matrix4,
 } from "@fourjs/math";
@@ -12,6 +13,8 @@ export interface GaussianRasterSource {
   readonly positions: Float32Array;
   readonly covariances: Float32Array;
   readonly colors: Uint8Array;
+  readonly harmonics?: Uint8Array;
+  readonly harmonicDegree?: number;
 }
 
 /** Projects anisotropic Gaussian ellipsoids and composites them into a bottom-row-first straight-alpha texture. */
@@ -20,7 +23,11 @@ export function rasterizeGaussianSplats(
   localToClip: Matrix4,
   width: number,
   height: number,
-  options: { depthRange?: DepthRange; maximumBytes?: number } = {},
+  options: {
+    depthRange?: DepthRange;
+    maximumBytes?: number;
+    localCameraPosition?: Readonly<Pick<Vector3, "x" | "y" | "z">>;
+  } = {},
 ) {
   const { colors } = source,
     n = source.positions.length / 3,
@@ -31,6 +38,7 @@ export function rasterizeGaussianSplats(
     pixels * 20 + n * 12 > budget
   )
     throw new RangeError("Invalid or oversized Gaussian raster.");
+  const evaluate = gaussianColor(source, options.localCameraPosition);
   const accum = new Float32Array(pixels * 4);
   projectGaussians(
     source,
@@ -48,9 +56,7 @@ export function rasterizeGaussianSplats(
         hiX = Math.min(width - 1, Math.floor(cx + dx));
       const loY = Math.max(0, Math.ceil(cy - dy)),
         hiY = Math.min(height - 1, Math.floor(cy + dy));
-      const r = srgbToLinear(colors[4 * i] / 255),
-        g = srgbToLinear(colors[4 * i + 1] / 255),
-        blue = srgbToLinear(colors[4 * i + 2] / 255),
+      const [r, g, blue] = evaluate(i),
         alpha = colors[4 * i + 3] / 255;
       for (let row = loY; row <= hiY; row++)
         for (let col = loX; col <= hiX; col++) {
