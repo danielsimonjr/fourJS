@@ -238,6 +238,27 @@ describe("Ultra HDR", () => {
       3,
     );
   });
+  it("retains equal-headroom ISO base samples despite unequal offsets", async () => {
+    const bytes = fixture("reverse-pq.jpg");
+    const payload = Buffer.from(bytes).lastIndexOf(iso) + iso.length;
+    // The fixture's first unsigned rational is base headroom; match its zero alternate.
+    new DataView(bytes.buffer).setUint32(payload + 5, 0);
+    const tex = await load(bytes, {
+      displayBoost: 1,
+      decodeJpeg: () => ({
+        width: 32,
+        height: 16,
+        data: new Uint8Array(32 * 16 * 4).fill(192),
+      }),
+    });
+    expect(decodeFloat16(new Uint16Array(tex.data.buffer)[0])).toBeCloseTo(
+      4.98,
+      1,
+    );
+    await expect(
+      load(pair(xmp('g:HDRCapacityMax="0"')), { decodeJpeg: simple }),
+    ).rejects.toThrow(/headroom/);
+  });
   it("adapts linear display headroom and handles RDF channel arrays", async () => {
     const bytes = pair(
       xmp(
