@@ -83,6 +83,10 @@ The filter samples the source's texel grid, preserves alpha and leaves areas
 below its local luminance threshold unchanged. Register the effect pipeline
 when using the WebGL backend.
 
+### Bake a light probe grid from a scene
+
+Call `await bakeLightProbeGrid(renderer, scene, grid)` after placing a `LightProbeGrid` in the scene. Each probe captures six linear HDR faces at its transformed cell center. The bake projects the measured radiance with exact cube texel solid angles and publishes coefficients after completing the selected range. Use `start` and `count` for incremental direct-light updates or `bounces` for additional whole-grid indirect passes. Capture resolution defaults to eight texels per face, with near and far distances of 0.1 and 100. The renderer must support a half-float render target and readback.
+
 ### Bake specular environment lighting
 
 `createPrefilteredEnvironment(cube, { faceSize, samples })` returns a snapshot suitable for `setEnvironmentLight(scene, filtered)`. Supply six float32 linear radiance faces or a CPU-backed RGBA16F cube. The helper bakes GGX-filtered levels on the CPU and both native GPU backends interpolate between them by material roughness. The sharp base is also available to `setCubeBackground`. Dispose the returned texture when finished.

@@ -37,6 +37,28 @@ export async function loadProbe(
 
 /** Checks the actual pixels produced by each GPU backend's cube-map pass. */
 export function registerCubeBackgroundTest(): void {
+  test("live scene texture helper samples 2D, cube and GPU-written array and volume slices", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "texture-helper-page.ts",
+      "[data-texture-helper='ready']",
+    );
+    const samples = await page.evaluate(
+      (gpu) => window.textureHelperProbe(gpu ? "webgpu" : "webgl"),
+      info.project.name === "webgpu",
+    );
+    expect(samples).toEqual([
+      [255, 0, 0],
+      [0, 255, 0],
+      [64, 0, 128],
+      [64, 128, 0],
+      [64, 0, 128],
+      [64, 128, 0],
+    ]);
+  });
+
   test("lens flare ghosts follow the viewport and fade behind camera-space occluders", async ({
     page,
   }, info) => {
@@ -189,7 +211,19 @@ export function registerCubeBackgroundTest(): void {
       (b) => window.fourCubeCameraProbe!(b as "webgl" | "webgpu"),
       info.project.name === "webgpu" ? "webgpu" : "webgl",
     );
-    expect(capture).toEqual({
+    const { ambient, near, far, ...image } = capture;
+    for (let c = 0; c < 3; c++)
+      expect(ambient[c]).toBeCloseTo(
+        [2, 1, 0.5][c] * Math.sqrt(4 * Math.PI),
+        3,
+      );
+    // A nearby red plane blocks green HDR radiance from the first probe.
+    expect(near[1]).toBeLessThan(ambient[1] - 0.1);
+    // The plane obscures the -Z hemisphere, leaving a positive green L10 coefficient.
+    expect(near[7]).toBeGreaterThan(0.1);
+    expect(far[1]).toBeGreaterThan(near[1] + 0.1);
+    expect(far[1]).toBeLessThanOrEqual(ambient[1] + 0.001);
+    expect(image).toEqual({
       differences: 0,
       foreground: [255, 0, 0, 255],
       sampled: [255, 0, 0, 255],

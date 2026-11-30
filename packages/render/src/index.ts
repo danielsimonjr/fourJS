@@ -117,6 +117,7 @@ export type {
   SceneLights,
   SpotLightSource,
 } from "./lights.js";
+export { packLightProbeGrids } from "./probe-grid-data.js";
 export {
   EXTRA_DIRECTIONAL_FLAG,
   MAX_DIRECTIONAL_LIGHTS,
@@ -448,6 +449,10 @@ export type {
 } from "./host-texture.js";
 export { copyCameraProjection } from "@fourjs/scene";
 export { CubeCamera, type CubeCameraOptions } from "./cube-camera.js";
+export {
+  bakeLightProbeGrid,
+  type LightProbeBakeOptions,
+} from "./bake-light-probe-grid.js";
 
 export {
   getCubeBackground,

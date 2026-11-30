@@ -46,3 +46,9 @@ The hardware tests a pixel rectangle at the nearest depth of each projected box.
 ### Reversed camera depth
 
 Pass `reversedDepthBuffer: true` to `initialize` to use `EXT_clip_control`. Read `renderer.reversedDepthBuffer` to see whether the context supports the request. An unsupported context renders with forward depth. Camera and picking passes preserve the authored projection, clear depth to zero, and reverse the ordered material comparisons. Shadow maps still use forward depth. Offscreen depth targets use floating-point depth when the mode is active; the browser selects the drawing buffer's depth precision. Render targets expose the depth convention of their most recent render for depth-based effects.
+
+### Spatial light probes
+
+Call `registerGlLightProbeGrids()` before initializing the renderer to sample visible scene `LightProbeGrid` volumes in Lambert and Standard materials. Fragments interpolate the eight surrounding probes, including the grid's normal bias. The highest priority containing grid supplies irradiance, with later traversal order breaking ties. Raw coefficient edits are visible on the next render.
+
+WebGL2 uses an RGBA32F lookup texture when at least 17 fragment samplers are available. On devices exposing 16 samplers, the grid uses a uniform block. Its capacity is `MAX_UNIFORM_BLOCK_SIZE` bytes. Each probe consumes 144 bytes plus a 96-byte header per grid and a shared 16-byte header. A grid set exceeding device storage raises a range error.

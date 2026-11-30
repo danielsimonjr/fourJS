@@ -2,6 +2,8 @@ import { planeGeometry } from "@fourjs/geometry";
 import { UnlitMaterial } from "@fourjs/materials";
 import {
   CubeCamera,
+  bakeLightProbeGrid,
+  createRadianceCube,
   Mesh,
   RenderTarget,
   Texture,
@@ -11,6 +13,7 @@ import { WebglRenderer } from "@fourjs/render-webgl";
 import { WebgpuRenderer } from "@fourjs/render-webgpu";
 import {
   Scene,
+  LightProbeGrid,
   PerspectiveCamera,
   createFullscreenViewport,
 } from "@fourjs/scene";
@@ -85,7 +88,30 @@ export async function captureCube(backend: "webgl" | "webgpu") {
     );
     mesh.position.set(20, 2, 1);
     await rig.update(renderer, source);
+    const hdr = createRadianceCube({
+      width: 1,
+      height: 1,
+      data: Float32Array.from({ length: 24 }, (_, i) => [2, 1, 0.5, 1][i % 4]),
+    });
+    const grid = new LightProbeGrid(8, 2, 2, 2, 1, 1);
+    grid.position.set(7, 2, 3);
+    source.add(grid);
+    let ambient: number[], near: number[], far: number[];
+    try {
+      setCubeBackground(source, hdr);
+      await bakeLightProbeGrid(renderer, source, grid);
+      ambient = Array.from(grid.coefficients.slice(0, 3));
+      mesh.position.set(5, 2, 2);
+      await bakeLightProbeGrid(renderer, source, grid);
+      near = Array.from(grid.coefficients.slice(0, 9));
+      far = Array.from(grid.coefficients.slice(27, 30));
+    } finally {
+      hdr.dispose();
+    }
     return {
+      ambient,
+      near,
+      far,
       differences,
       foreground,
       sampled,

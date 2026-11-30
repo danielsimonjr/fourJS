@@ -258,3 +258,4 @@ export {
 } from "./texture-slice.js";
 
 export { registerGlVarianceShadows } from "./gl-variance-shadows.js";
+export { registerGlLightProbeGrids } from "./gl-probe-grid.js";

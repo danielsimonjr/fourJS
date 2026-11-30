@@ -43,7 +43,7 @@ import { withSceneFog } from "./wgpu-fog.js";
  * {@link registerSkinningPipeline}.
  */
 
-import { wgpuIes } from "./wgpu-ies-registry.js";
+import { wgpuIes, wgpuProbeGrid } from "./wgpu-ies-registry.js";
 import {
   MAX_SKINNING_JOINTS,
   SKIN_PALETTE_FLOATS_PER_ROW,
@@ -501,7 +501,7 @@ ${input}
 
 ${wgpuIes?.shader(PUNCTUAL_LIGHT_WGSL) ?? PUNCTUAL_LIGHT_WGSL}
 
-${HEMISPHERE_IRRADIANCE_WGSL}${
+${wgpuProbeGrid?.shader(HEMISPHERE_IRRADIANCE_WGSL) ?? HEMISPHERE_IRRADIANCE_WGSL}${
     shadow
       ? `
 
