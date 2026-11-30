@@ -192,6 +192,8 @@ export type ShaderNode =
     }
   | {
       readonly kind: "directionalShadow";
+      /** Visible directional ordinal in traversal order. Omitted selects the primary light. */
+      readonly lightIndex?: number;
       readonly position: ShaderNodeId;
       readonly normal: ShaderNodeId;
     }
@@ -859,6 +861,12 @@ function analyzeGraph(
         break;
       }
       case "directionalShadow": {
+        const lightIndex = node.lightIndex === undefined ? 0 : node.lightIndex;
+        if (!Number.isInteger(lightIndex) || lightIndex < 0 || lightIndex > 3)
+          refuse(
+            index,
+            "directionalShadow lightIndex must be an integer from 0 to 3",
+          );
         if (graph.domain !== "surface")
           refuse(index, "directionalShadow requires a surface graph");
         for (const input of [node.position, node.normal]) {

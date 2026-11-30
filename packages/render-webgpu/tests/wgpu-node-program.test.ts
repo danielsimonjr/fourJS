@@ -1833,7 +1833,7 @@ function storageGraph(withTexture = false): ShaderGraph {
   };
 }
 
-function withDirectionalShadow(base: ShaderGraph): ShaderGraph {
+function withDirectionalShadow(base: ShaderGraph, lightIndex = 0): ShaderGraph {
   const i = base.nodes.length;
   return {
     domain: "surface",
@@ -1841,7 +1841,7 @@ function withDirectionalShadow(base: ShaderGraph): ShaderGraph {
       ...base.nodes,
       { kind: "attribute", name: "position" },
       { kind: "constant", type: "vec3", value: [0, 0, 1] },
-      { kind: "directionalShadow", position: i, normal: i + 1 },
+      { kind: "directionalShadow", position: i, normal: i + 1, lightIndex },
       { kind: "compose", type: "vec4", parts: [i + 2, i + 2, i + 2, i + 2] },
       { kind: "binary", op: "multiply", left: base.color, right: i + 3 },
     ],
@@ -1849,6 +1849,13 @@ function withDirectionalShadow(base: ShaderGraph): ShaderGraph {
   };
 }
 
+it("selects secondary shadowed suns from live packed directional entries", () => {
+  const graph = withDirectionalShadow(colorGraph(), 2);
+  expect(emitShaderGraphWgsl(graph).code).toContain("selectedSun(2,");
+  expect(
+    emitShaderGraphWgsl(graph, undefined, false, false).code,
+  ).not.toContain("selectedSun");
+});
 it("places the native comparison atlas after all authored texture and storage groups", () => {
   for (const [base, group] of [
     [colorGraph(), 1],
