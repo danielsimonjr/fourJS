@@ -335,3 +335,7 @@ export {
   type ExtrusionPath,
 } from "./projected-extrusion.js";
 export { extractPathShapes } from "./extract-path-shapes.js";
+export {
+  appendRelativePathEllipse,
+  type RelativePathEllipseOptions,
+} from "./path-relative-ellipse.js";
