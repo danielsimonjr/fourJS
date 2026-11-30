@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { Matrix4, Vector3 } from "@fourjs/math";
 import {
-  Node,
+  Group,
   localToWorld,
   worldToLocal,
   reparentPreservingWorld,
@@ -9,10 +9,10 @@ import {
 } from "../src/index.js";
 
 it("preserves world-space descendants, editable pivots and reflected scale across attach and detach", () => {
-  const old = new Node(),
-    parent = new Node(),
-    node = new Node(),
-    leaf = new Node();
+  const old = new Group(),
+    parent = new Group(),
+    node = new Group(),
+    leaf = new Group();
   old.add(node);
   node.add(leaf);
   old.position.set(7, 2, -1);
@@ -42,9 +42,9 @@ it("preserves world-space descendants, editable pivots and reflected scale acros
 });
 
 it("fails atomically for cycles, singular destinations and authored shear, and retains shear in manual matrices", () => {
-  const node = new Node(),
-    child = new Node(),
-    parent = new Node();
+  const node = new Group(),
+    child = new Group(),
+    parent = new Group();
   node.add(child);
   expect(() => reparentPreservingWorld(node, child)).toThrow(/beneath/);
   parent.scale.set(0, 1, 1);
@@ -64,8 +64,8 @@ it("fails atomically for cycles, singular destinations and authored shear, and r
 });
 
 it("converts points using fresh ancestor transforms and respects caller-owned outputs", () => {
-  const root = new Node(),
-    node = new Node();
+  const root = new Group(),
+    node = new Group();
   root.add(node);
   root.position.set(1, 2, 3);
   node.scale.set(4, 5, 6);
@@ -88,9 +88,9 @@ it("converts points using fresh ancestor transforms and respects caller-owned ou
 });
 
 it("matches r187 Object3D.attach and localToWorld under translated and rotated parents", () => {
-  const old = new Node(),
-    parent = new Node(),
-    child = new Node();
+  const old = new Group(),
+    parent = new Group(),
+    child = new Group();
   old.position.set(1, 2, 3);
   old.rotation.setFromAxisAngle(new Vector3(0, 1, 0), 0.8);
   old.scale.set(2, 2, 2);
