@@ -126,6 +126,38 @@ export function registerTextureUploadTest(): void {
       }
     }
   });
+  test("r187 distance displacement matches silhouette and radial depth under live scale and bias", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "distance-material-page.mjs",
+      "[data-distance-material=ready]",
+    );
+    const rows = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            distanceMaterialProbe(
+              gpu: boolean,
+              displaced: boolean,
+            ): Promise<number[][][]>;
+          }
+        ).distanceMaterialProbe(gpu, true),
+      info.project.name === "webgpu",
+    );
+    for (const [native, ref] of rows)
+      for (let i = 0; i < ref.length; i++)
+        expect(
+          Math.abs(native[i] - ref[i]),
+          JSON.stringify(rows),
+        ).toBeLessThanOrEqual(1);
+    expect(rows[0][0]).not.toEqual(rows[1][0]);
+    expect(rows[1][0]).not.toEqual(rows[2][0]);
+    expect(
+      rows[1][0].filter((v, i) => i % 4 === 2 && v === 255).length,
+    ).toBeGreaterThan(0);
+  });
   test("radial distance material matches r187 across moving references, mesh transforms and alpha masks", async ({
     page,
   }, info) => {
