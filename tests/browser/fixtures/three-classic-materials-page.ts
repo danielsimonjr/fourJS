@@ -173,10 +173,115 @@ async function sample(gpu: boolean) {
     native.dispose();
   }
 }
+async function alphaSamples(gpu: boolean) {
+  registerNodeMaterialPipeline();
+  registerWebgpuNodeMaterialPipeline();
+  const native = gpu ? new WebgpuRenderer() : new WebglRenderer();
+  await native.initialize({ canvas: document.createElement("canvas") });
+  const ref = new THREE.WebGLRenderer({ antialias: false }),
+    size = 48,
+    rt = new THREE.WebGLRenderTarget(size, size),
+    target = new RenderTarget({ width: size, height: size });
+  const scene = new THREE.Scene(),
+    eye = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
+  eye.position.z = 2;
+  const mask = new THREE.DataTexture(
+    Uint8Array.of(
+      255,
+      0,
+      0,
+      255,
+      0,
+      80,
+      255,
+      255,
+      255,
+      170,
+      0,
+      255,
+      0,
+      255,
+      255,
+      255,
+    ),
+    4,
+    1,
+  );
+  mask.needsUpdate = true;
+  const shape = new THREE.PlaneGeometry(2, 2);
+  const rows = [];
+  try {
+    for (const C of [THREE.MeshLambertMaterial, THREE.MeshPhongMaterial]) {
+      const m = new C({ emissive: 0xffffff, alphaMap: mask, opacity: 0.8 });
+      const mesh = new THREE.Mesh(shape, m);
+      scene.add(eye, mesh);
+      for (const kind of ["cutoff", "hash", "both", "transparent"] as const) {
+        m.alphaTest = kind === "hash" ? 0 : 0.3;
+        m.alphaHash = kind === "hash" || kind === "both";
+        m.transparent = kind === "transparent";
+        m.needsUpdate = true;
+        scene.updateMatrixWorld(true);
+        ref.setRenderTarget(rt);
+        ref.render(scene, eye);
+        const expected = new Uint8Array(4 * size * size);
+        ref.readRenderTargetPixels(rt, 0, 0, size, size, expected);
+        const imported = parseThreeObject(scene.toJSON());
+        try {
+          resolveWorldTransforms(imported.root);
+          native.render(
+            imported.root,
+            [
+              {
+                ...createFullscreenViewport(
+                  imported.nodes.get(eye.uuid) as OrthographicCamera,
+                ),
+                clearColor: [0, 0, 0, 1],
+              },
+            ],
+            undefined,
+            target,
+          );
+          const actual = new Uint8Array(await native.readPixels(target));
+          const counts = (pixels: Uint8Array) =>
+            Array.from({ length: 4 }, (_, band) => {
+              let n = 0;
+              for (let y = 0; y < size; y++)
+                for (let x = band * 12; x < (band + 1) * 12; x++)
+                  if (pixels[4 * (y * size + x)] > 0) n++;
+              return n;
+            });
+          let maxError = 0;
+          for (let i = 0; i < actual.length; i++)
+            maxError = Math.max(maxError, Math.abs(actual[i] - expected[i]));
+          rows.push({
+            kind,
+            actual: counts(actual),
+            reference: counts(expected),
+            maxError,
+          });
+        } finally {
+          imported.dispose();
+        }
+      }
+      scene.remove(mesh);
+      m.dispose();
+    }
+    return rows;
+  } finally {
+    shape.dispose();
+    mask.dispose();
+    rt.dispose();
+    target.dispose();
+    ref.dispose();
+    native.dispose();
+  }
+}
 declare global {
   interface Window {
     classicMaterialSamples: typeof sample;
+    classicAlphaSamples: typeof alphaSamples;
   }
 }
 window.classicMaterialSamples = sample;
+window.classicAlphaSamples = alphaSamples;
 document.body.dataset.classicMaterials = "ready";

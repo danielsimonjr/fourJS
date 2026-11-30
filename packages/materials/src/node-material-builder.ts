@@ -339,6 +339,8 @@ export class ShaderGraphBuilder {
 
   readonly #nodes: ShaderNode[] = [];
   #uniformBlock = false;
+  /** Fragment coverage rules copied into each graph snapshot. */
+  alphaDiscard?: ShaderGraph["alphaDiscard"];
 
   readonly #defines: Record<string, boolean> = {};
 
@@ -384,6 +386,7 @@ export class ShaderGraphBuilder {
     const offset = this.output.positionOffset;
     const graph: ShaderGraph = {
       domain: this.domain,
+      ...(this.alphaDiscard && { alphaDiscard: { ...this.alphaDiscard } }),
       ...(this.#uniformBlock ? { uniformTransport: "std140" as const } : {}),
       nodes: [...this.#nodes],
       ...(Object.keys(this.#defines).length === 0
