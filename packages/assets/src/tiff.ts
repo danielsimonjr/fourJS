@@ -3,6 +3,7 @@ import {
   createTextureLoader,
   type TextureLoaderOptions,
 } from "./texture.js";
+import { decodeTiffFax } from "./tiff-fax.js";
 import { unpackTiffStrip } from "./tiff-strip.js";
 
 /** Sampling, orientation and decoded image limits for a classic TIFF texture. */
@@ -82,6 +83,10 @@ async function decode(encoded: ArrayBuffer, limit: number) {
     offsets = field(tiled ? 324 : 273),
     sizes = field(tiled ? 325 : 279),
     extra = field(338)?.at(0);
+  const fax = compression === 2 || compression === 3 || compression === 4;
+  const fillOrder = scalar(266, 1);
+  if (fax && (bits !== 1 || samples !== 1 || photometric > 1))
+    throw new RangeError("TIFF fax requires bilevel pixels.");
   const layout = photometric === 5 ? 4 : photometric === 2 ? 3 : 1;
   if (
     ![0, 1, 2, 3, 5].includes(photometric) ||
@@ -94,7 +99,7 @@ async function decode(encoded: ArrayBuffer, limit: number) {
     !columns ||
     ![1, 2].includes(predictor) ||
     (predictor === 2 && bits < 8) ||
-    scalar(266, 1) !== 1 ||
+    (fillOrder !== 1 && !(fax && fillOrder === 2)) ||
     scalar(339, 1) !== 1
   )
     throw new RangeError("Unsupported TIFF pixel layout.");
@@ -136,11 +141,20 @@ async function decode(encoded: ArrayBuffer, limit: number) {
     // An edge tile can have much more padding than the visible image.
     if (rawLength > limit * 2.5)
       throw new RangeError("TIFF block exceeds decoded storage limit.");
-    const raw = await unpackTiffStrip(
-      bytes.subarray(base, base + size),
-      compression,
-      rawLength,
-    );
+    const raw = fax
+      ? decodeTiffFax(
+          bytes.subarray(base, base + size),
+          columns,
+          tiled ? rows : nrows,
+          compression,
+          fillOrder,
+          compression === 3 ? scalar(292, 0) : scalar(293, 0),
+        )
+      : await unpackTiffStrip(
+          bytes.subarray(base, base + size),
+          compression,
+          rawLength,
+        );
     const view = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
     const previous = new Uint32Array(channels);
     for (let y = 0; y < nrows; y++) {
