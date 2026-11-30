@@ -3668,7 +3668,9 @@ export class WebgpuRenderer implements Renderer {
         if (!isRenderTargetTexture(texture)) return textures.acquire(texture);
         if (texture.renderTarget === target) return null;
         const view = targets.sampleView(texture.renderTarget);
-        return view ? { view, sampler: targets.sampleSampler() } : null;
+        return view
+          ? { view, sampler: targets.sampleSampler(texture.renderTarget) }
+          : null;
       },
       textureLayout: textures.bindGroupLayout,
       texture: (texture: WgpuCacheableTexture) =>

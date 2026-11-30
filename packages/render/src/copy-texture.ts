@@ -40,6 +40,7 @@ export function cloneRenderTarget(target: RenderTarget): RenderTarget {
     width: target.width,
     height: target.height,
     format: target.format,
+    filter: target.filter,
     depth: target.depth,
     depthTexture: target.depthTexture,
     stencil: target.stencil,

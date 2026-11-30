@@ -707,6 +707,10 @@ export {
 } from "./copy-texture.js";
 export { createFlakeNormalMap, type FlakeSurface } from "./flake-normal-map.js";
 export {
+  TextureComputation,
+  type TextureVariable,
+} from "./texture-computation.js";
+export {
   WoodMaterial,
   type WoodMaterialOptions,
   type WoodProjection,

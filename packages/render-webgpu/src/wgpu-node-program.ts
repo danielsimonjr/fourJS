@@ -2341,7 +2341,7 @@ export class WgpuNodePipelineStore
         return false;
       }
       pairScratch[index * 2] = view;
-      pairScratch[index * 2 + 1] = renderTargets.sampleSampler();
+      pairScratch[index * 2 + 1] = renderTargets.sampleSampler(target);
       return true;
     }
     const textureRecord = this.#host.textures.acquireResource(bound);
@@ -2438,7 +2438,7 @@ export class WgpuNodePipelineStore
             : source.depthTexture && renderTargets.acquire(source)?.depthView;
         if (!view) return null;
         pairScratch[index * 2] = view;
-        pairScratch[index * 2 + 1] = renderTargets.sampleSampler();
+        pairScratch[index * 2 + 1] = renderTargets.sampleSampler(source);
       } else {
         const input = effect.textures?.[name];
         if (
