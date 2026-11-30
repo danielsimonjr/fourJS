@@ -860,7 +860,7 @@ let walkPrimary: DirectionalLightSource | null = null;
 let walkExtraCount = 0;
 
 /** Punctual lights that asked to cast this walk, in scene order (W6.3). */
-const walkShadowLights: PunctualLightSource[] = [];
+const walkShadowLights: (PunctualLightSource | DirectionalLightSource)[] = [];
 
 /** Packed light indices are bounded by MAX_PUNCTUAL_LIGHTS. */
 const walkShadowSlots = new Uint8Array(MAX_SHADOWED_PUNCTUAL_LIGHTS);
@@ -884,6 +884,17 @@ function lightOnLayer(node: Node): boolean {
   return ((node.layers ?? ALL_LAYERS) & walkLayerMask) !== 0;
 }
 
+function recordShadow(
+  light: PunctualLightSource | DirectionalLightSource,
+  slot: number,
+): void {
+  if (light.castShadow !== true || !light.shadow) return;
+  walkShadowFound++;
+  if (walkShadowCount >= MAX_SHADOWED_PUNCTUAL_LIGHTS) return;
+  walkShadowLights[walkShadowCount] = light;
+  walkShadowSlots[walkShadowCount++] = slot;
+}
+
 /** Writes extra directional `light` into the tail slot reserved for it. */
 function writeExtraDirectional(
   light: DirectionalLightSource,
@@ -891,6 +902,7 @@ function writeExtraDirectional(
 ): void {
   const slot = MAX_PUNCTUAL_LIGHTS + walkExtraCount;
   walkExtraCount += 1;
+  if (light.computeShadowMatrix) recordShadow(light, slot);
   const vector = slot * 3;
   light.getWorldDirection(lightScratch).toArray(out.punctualDirections, vector);
   writeLightColor(out.punctualColors, vector, light.color, light.intensity);
@@ -1039,14 +1051,7 @@ function collectFrom(node: Node, out: SceneLights): void {
       walkPunctualFound += 1;
       if (out.punctualCount < MAX_PUNCTUAL_LIGHTS) {
         writePunctualLight(node, out);
-        if (node.castShadow === true && node.shadow !== undefined) {
-          walkShadowFound += 1;
-          if (walkShadowCount < MAX_SHADOWED_PUNCTUAL_LIGHTS) {
-            walkShadowLights[walkShadowCount] = node;
-            walkShadowSlots[walkShadowCount] = out.punctualCount - 1;
-            walkShadowCount += 1;
-          }
-        }
+        recordShadow(node, out.punctualCount - 1);
       } else if (node.lightType === "point" || !node.iesMap) {
         out.clustered?.push(node as PunctualLight);
       }
@@ -1068,6 +1073,7 @@ function collectFrom(node: Node, out: SceneLights): void {
 function allocateShadowAtlas(
   root: Node,
   out: SceneLights,
+  camera: ShadowFitCamera | null,
   owners?: Map<object, readonly [number, number]>,
 ): void {
   let tileSize = out.shadowMapSize;
@@ -1084,11 +1090,39 @@ function allocateShadowAtlas(
   let accepted = 0;
   for (let k = 0; k < walkShadowCount; k += 1) {
     const light = walkShadowLights[k];
+    const authoredSlot = walkShadowSlots[k];
+    if (authoredSlot >= MAX_PUNCTUAL_LIGHTS) {
+      const directional = light as DirectionalLightSource;
+      const slot =
+        authoredSlot - MAX_PUNCTUAL_LIGHTS + out.punctualCount - walkExtraCount;
+      const count = extraShadow(
+        directional,
+        slot,
+        out,
+        camera,
+        tiles,
+        accepted,
+        maxTiles,
+      );
+      if (count === 0) {
+        warnShadowOverflow(
+          root,
+          "Insufficient atlas capacity for directional cascades.",
+        );
+        continue;
+      }
+      owners?.set(light, [tiles, count]);
+      tiles += count;
+      accepted += count;
+      continue;
+    }
     const shadow = light.shadow as PunctualShadowSource;
     const kind =
-      light.lightType === "spot" ? SHADOW_KIND_SPOT : SHADOW_KIND_POINT;
+      (light as PunctualLightSource).lightType === "spot"
+        ? SHADOW_KIND_SPOT
+        : SHADOW_KIND_POINT;
     const need = kind === SHADOW_KIND_SPOT ? 1 : 6;
-    if (tiles + need > maxTiles) {
+    if (tiles + need > maxTiles || accepted >= MAX_SHADOWED_PUNCTUAL_LIGHTS) {
       warnShadowOverflow(
         root,
         `Shadow atlas full at ${String(maxTiles)} tiles of ${String(tileSize)} texels; skipping this light.`,
@@ -1167,6 +1201,68 @@ function allocateShadowAtlas(
   out.shadowAtlasRows = grid[1];
   out.shadowAtlasWidth = grid[2];
   out.shadowAtlasHeight = grid[3];
+}
+
+const extraSplits = new Float32Array(MAX_SHADOW_CASCADES);
+const extraMatrices = Array.from(
+  { length: MAX_SHADOW_CASCADES },
+  () => new Matrix4(),
+);
+
+function extraShadow(
+  light: DirectionalLightSource,
+  slot: number,
+  out: SceneLights,
+  camera: ShadowFitCamera | null,
+  tile: number,
+  entry: number,
+  maxTiles: number,
+): number {
+  const shadow = light.shadow!;
+  const near = light.isSunLight && camera ? camera.near : 0;
+  let count = camera ? Math.min(shadow.cascades ?? 1, MAX_SHADOW_CASCADES) : 1;
+  const dir = slot * 3;
+  if (
+    count > 1 &&
+    camera &&
+    !fitDirectionalCascades(
+      camera,
+      out.punctualDirections[dir],
+      out.punctualDirections[dir + 1],
+      out.punctualDirections[dir + 2],
+      count,
+      shadow.cascadeLambda ?? 0.5,
+      shadow.cascadeDistance ?? 100,
+      shadow.mapSize,
+      shadow.far ?? 100,
+      extraSplits,
+      out.shadowViewDepth,
+      extraMatrices,
+      shadow.cascadeBreaks,
+      shadow.cascadeFade,
+      near,
+    )
+  )
+    count = 1;
+  if (tile + count > maxTiles || entry + count > MAX_SHADOWED_PUNCTUAL_LIGHTS)
+    return 0;
+  if (count === 1) light.computeShadowMatrix!(extraMatrices[0]);
+  out.shadowPunctualSlot[slot] = entry + 1;
+  out.punctualParams[slot * 4] = count;
+  out.punctualParams[slot * 4 + 1] = shadow.cascadeFade ?? 0;
+  out.punctualParams[slot * 4 + 2] = near;
+  for (let i = 0; i < count; i++) {
+    const k = (entry + i) * 4;
+    out.shadowTileMatrices[tile + i].copy(extraMatrices[i]);
+    out.shadowSpotMatrices.set(extraMatrices[i].elements, k * 4);
+    out.shadowPunctualParams[k] = tile + i;
+    out.shadowPunctualParams[k + 1] = shadow.bias;
+    out.shadowPunctualParams[k + 2] = shadow.normalBias;
+    out.shadowPunctualParams[k + 3] = 3;
+    out.shadowPunctualRange[k] = i ? extraSplits[i - 1] : near;
+    out.shadowPunctualRange[k + 1] = count > 1 ? extraSplits[i] : 0;
+  }
+  return count;
 }
 
 const gridScratch: number[] = [0, 0, 0, 0];
@@ -1261,16 +1357,6 @@ export function collectSceneLights(
     out.hasDirectionalLight = true;
     light.getWorldDirection(out.direction);
     writeLightColor(out.directionalColor, 0, light.color, light.intensity);
-    // §69 (R-18). The shadow belongs to the *same* light that lights the frame
-    // — the first one in scene-graph order — so this is read here rather than
-    // in the walk: a second directional light's `castShadow` is ignored exactly
-    // as its colour is, and for the same recorded reason (§33: authored order
-    // decides, never proximity or brightness).
-    //
-    // All three members are optional on the contract, so all three are checked:
-    // a structurally-typed light double predating §69 offers none of them and
-    // resolves to "does not cast", which is what keeps a pre-R-18 scene on the
-    // pre-R-18 path.
     const shadow = light.shadow;
     if (
       light.castShadow === true &&
@@ -1317,7 +1403,7 @@ export function collectSceneLights(
       out.shadowNormalBias = shadow.normalBias;
     }
   }
-  allocateShadowAtlas(root, out, owners);
+  allocateShadowAtlas(root, out, shadowCamera, owners);
 
   if (walkPunctualFound > MAX_PUNCTUAL_LIGHTS + (out.clustered?.length ?? 0))
     warnLightOverflow(

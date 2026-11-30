@@ -7,6 +7,8 @@ import {
   RectAreaLight,
   LightProbe,
   PointLight,
+  PerspectiveCamera,
+  SunLight,
   Scene,
   SpotLight,
 } from "@fourjs/scene";
@@ -527,19 +529,65 @@ describe("collectSceneLights — §69 shadows (R-18)", () => {
     expect([...out.shadowMatrix.elements]).toEqual([...new Matrix4().elements]);
   });
 
-  it("reads the flag off the *first* directional light, never a later one", () => {
-    const out = createSceneLights();
-    const scene = new Scene();
-    // Scene-graph order decides which light shades the frame (§33); the shadow
-    // belongs to that same light, so a second sun's `castShadow` is ignored
-    // exactly as its colour is.
-    scene.add(new DirectionalLight({ intensity: 1 }));
-    scene.add(new DirectionalLight({ intensity: 5, castShadow: true }));
+  it("packs a secondary shadow even when the primary sun casts none", () => {
+    const scene = new Scene(),
+      secondary = new DirectionalLight({ castShadow: true });
+    scene.add(new DirectionalLight(), secondary, new PointLight());
+    const owners = new Map<object, readonly [number, number]>();
+    const out = collectSceneLights(
+      scene,
+      createSceneLights(),
+      undefined,
+      null,
+      owners,
+    );
+    expect(out.hasShadow).toBe(true);
+    expect(out.shadowCascadeCount).toBe(0);
+    expect(owners.get(secondary)).toEqual([0, 1]);
+    expect(out.shadowPunctualSlot[1]).toBe(1);
+    expect(out.shadowPunctualParams[3]).toBe(3);
+    expect(out.shadowSpotMatrices.slice(0, 16)).toEqual(
+      new Float32Array(secondary.computeShadowMatrix(new Matrix4()).elements),
+    );
+  });
 
-    collectSceneLights(scene, out);
-
-    expect(out.hasShadow).toBe(false);
-    expect(out.directionalColor).toEqual([1, 1, 1]);
+  it("keeps distinct cascade ownership and rejects incomplete sets at the record limit", () => {
+    const scene = new Scene(),
+      camera = new PerspectiveCamera({ near: 1, far: 15 });
+    const suns = Array.from(
+      { length: 4 },
+      () =>
+        new SunLight({
+          castShadow: true,
+          shadow: {
+            cascades: 2,
+            cascadeDistance: 10,
+            cascadeFade: 0.1,
+            cascadeBreaks: () => [0.5, 1],
+          },
+        }),
+    );
+    scene.add(...suns);
+    const owners = new Map<object, readonly [number, number]>();
+    const out = collectSceneLights(
+      scene,
+      createSceneLights(),
+      undefined,
+      camera,
+      owners,
+    );
+    expect(suns.map((sun) => owners.get(sun))).toEqual([
+      [0, 2],
+      [2, 2],
+      [4, 2],
+      undefined,
+    ]);
+    expect(out.shadowTileCount).toBe(6);
+    expect([...out.shadowPunctualSlot.slice(0, 3)]).toEqual([1, 3, 0]);
+    expect([...out.shadowPunctualRange.slice(0, 2)]).toEqual([1, 5]);
+    expect([...out.shadowPunctualRange.slice(4, 6)]).toEqual([5, 10]);
+    expect(out.punctualParams[0]).toBe(2);
+    expect(out.punctualParams[1]).toBeCloseTo(0.1);
   });
 
   it("ignores a casting light hidden by §6 visibility", () => {
