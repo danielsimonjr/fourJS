@@ -102,6 +102,54 @@ export interface PropertyBinding {
   set(value: unknown): void;
 }
 
+/** Optional root hook for composite animation targets such as a scene hierarchy or target group. */
+export const animationBinding = Symbol("fourJS.animationBinding");
+
+/** Supplies bindings for animation targets whose channels span ordinary object boundaries. */
+export interface AnimationBindingTarget {
+  [animationBinding](
+    path: string,
+    adapter?: ValueAdapter<unknown>,
+    initialValue?: unknown,
+  ): PropertyBinding;
+}
+
+/** Splits property access into dot segments and bracket indices or quoted keys at binding time. */
+export function bindingSegments(path: string): string[] {
+  if (!path.includes("[") && !path.includes("]")) return path.split(".");
+  const parts: string[] = [];
+  const token = /([^.[\]]+)|\[(?:"((?:[^"\\]|\\.)*)"|([^[\]"']+))\]/gy;
+  let offset = 0;
+  while (offset < path.length) {
+    token.lastIndex = offset;
+    const match = token.exec(path);
+    if (!match)
+      invalidBinding("Invalid bracket property path.", { path, offset });
+    const [, plain, quoted, bare] = match;
+    let key = plain ?? bare;
+    if (quoted !== undefined) {
+      try {
+        key = JSON.parse('"' + quoted + '"') as string;
+      } catch {
+        invalidBinding("Invalid quoted property key.", { path, offset });
+      }
+    }
+    if (!key?.length)
+      invalidBinding("Empty property path segment.", { path, offset });
+    parts.push(key);
+    offset = token.lastIndex;
+    if (offset === path.length) break;
+    if (path[offset] === "[") continue;
+    if (
+      path[offset] !== "." ||
+      ++offset === path.length ||
+      path[offset] === "["
+    )
+      invalidBinding("Invalid property path separator.", { path, offset });
+  }
+  return parts;
+}
+
 /** Short human-readable description of a value, for error messages. */
 function describe(value: unknown): string {
   if (value === null) {
@@ -166,7 +214,18 @@ export function createBinding(
     });
   }
 
-  const segments = path.split(".");
+  if (animationBinding in target)
+    return (target as AnimationBindingTarget)[animationBinding](path, adapter);
+  return bindPropertySegments(target, path, bindingSegments(path), adapter);
+}
+
+/** Resolves previously parsed keys while retaining the authored path for diagnostics and property claims. */
+export function bindPropertySegments(
+  target: object,
+  path: string,
+  segments: readonly string[],
+  adapter?: ValueAdapter<unknown>,
+): PropertyBinding {
   let owner: Record<string, unknown> = target as Record<string, unknown>;
 
   for (let index = 0; index < segments.length - 1; index += 1) {
@@ -276,7 +335,14 @@ export function bindClipTrack(
   track: AnimationTrackLike,
 ): PropertyBinding {
   const adapter = track.adapter;
-  const binding = createBinding(target, track.path, adapter);
+  const binding =
+    animationBinding in target
+      ? (target as AnimationBindingTarget)[animationBinding](
+          track.path,
+          adapter,
+          track.values[0],
+        )
+      : createBinding(target, track.path, adapter);
   if (adapter.kind !== "discrete") {
     const detected = detectAdapter(binding.get());
     if (detected === undefined || detected.kind !== adapter.kind) {
