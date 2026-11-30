@@ -72,8 +72,9 @@ function extractEdges(
       const nx = uy * vz - uz * vy;
       const ny = uz * vx - ux * vz;
       const nz = ux * vy - uy * vx;
-      const length = Math.hypot(nx, ny, nz);
-      if (length === 0) continue;
+      // Distinct collinear vertices still define boundary segments. Their triangle
+      // normal is zero and participates in crease pairing as in r187.
+      const length = Math.hypot(nx, ny, nz) || 1;
       const normal: [number, number, number] = [
         nx / length,
         ny / length,

@@ -87,3 +87,51 @@ it.each([
     }
   },
 );
+
+it.each([true, false])(
+  "matches r187 collinear boundaries and near-coincident seam keys (indexed=%s)",
+  (indexed) => {
+    const coords = [
+      [0, 0, 0],
+      [1, 0, 0],
+      [2, 0, 0],
+      [1.000049, 0, 0],
+      [0.000049, 0, 0],
+      [0.2, 1, 0],
+      [2, 0, 0],
+      [1.000051, 0, 0],
+      [3, 1, 0],
+    ];
+    const positions = new Float32Array(coords.flat()),
+      indices = indexed ? new Uint16Array(coords.map((_, i) => i)) : undefined;
+    const geometry = new BufferGeometry({ positions, indices }),
+      ref = new ThreeGeometry();
+    ref.setAttribute("position", new ThreeAttribute(positions, 3));
+    if (indices) ref.setIndex(new ThreeAttribute(indices, 1));
+    try {
+      for (const degrees of [0, 45, 90, 135, 180]) {
+        const native = edgesGeometry(geometry, (degrees * Math.PI) / 180),
+          oracle = new ThreeEdges(ref, degrees);
+        try {
+          expect(native.positions).toEqual(
+            oracle.getAttribute("position").array,
+          );
+        } finally {
+          native.dispose();
+          oracle.dispose();
+        }
+      }
+      const wire = wireframeGeometry(geometry),
+        upstream = new ThreeWireframe(ref);
+      try {
+        expect(wire.positions).toEqual(upstream.getAttribute("position").array);
+      } finally {
+        wire.dispose();
+        upstream.dispose();
+      }
+    } finally {
+      geometry.dispose();
+      ref.dispose();
+    }
+  },
+);
