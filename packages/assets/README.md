@@ -4,6 +4,26 @@ Asset system. Part of [fourJS](../../README.md).
 
 Implements the MVP tier of §76–78 in [`docs/SPECIFICATION.md`](../../docs/SPECIFICATION.md); shipped in Phase 11 (§113a).
 
+## HDR JPEG XL
+
+Import `createJxlLoader` from `@fourjs/assets/jxl`. The returned first-frame
+asset can be passed directly to `new Texture(asset)`. Its `rgba16float` pixels
+use linear sRGB, straight alpha, and bottom-row-first storage with linear filtering.
+
+The default decoder uses native JPEG XL with linear float16 Canvas2D and
+unlimited HDR headroom where supported. Otherwise it loads the portable JPEG XL
+decoder on demand, converts source primaries to linear Rec.709, and packs binary16
+components. PQ and HLG use 203 cd/m² as extended-sRGB reference white. Select `decoder: "native"` or `"portable"` to require one path.
+The portable decoder accepts enumerated color encodings and supported RGB/gray
+ICC profiles. Unsupported profiles produce a decode error.
+
+The loader checks the encoded byte count and the codestream dimensions before
+decoding. `maximumBytes` and `maximumDecodedBytes` each default to 64 MiB;
+`maximumExpansionRatio` defaults to 1,000 output bytes per encoded byte. The
+decoded limit counts eight output bytes per texel. Browser and JavaScript
+decoder intermediates can use more memory. Requesting a hard
+`maximumWorkingBytes` fails at loader creation.
+
 ## What's here
 
 Use `createPlyLoader({ vertexProperties: ["temperature"] })` to retain authored scalar vertex data. The returned `asset.properties.temperature` follows the same vertex order as positions, including duplicated vertices at face UV seams. Requested streams count toward the decoded byte limit.
@@ -274,6 +294,8 @@ edges are unsupported. AMF names may combine escaped XML text and literal CDATA 
 
 `createTiffTextureLoader()` reads the first image of classic TIFF files. It supports tiled and stripped storage, separate planes, grayscale, RGB, palette and CMYK pixels, associated alpha, and 1–16-bit unsigned integer samples. Raw, PackBits, LZW and Deflate blocks are supported, including horizontal prediction and image orientation.
 
+Bilevel TIFFs can also use CCITT RLE, Group 3 (1D or mixed 2D), or Group 4 compression. The decoder supports either TIFF bit fill order.
+
 For TIFF compression 7, pass a JPEG-to-RGBA8 decoder as `decodeJpeg`. The loader joins any shared JPEG tables and verifies the JPEG block dimensions before calling the decoder. Grayscale and YCbCr JPEG blocks are supported.
 
 ## DDS textures
@@ -331,3 +353,7 @@ Atom colors use the [Jmol element palette](https://jmol.sourceforge.net/jscolors
 The loader reads ISO 21496-1 binary and Adobe XMP gain metadata, single- and three-channel gains, and MPF image offsets. The gain map uses bilinear sampling at base-image pixel centers. RGB matrix ICC primaries are converted to native linear sRGB, applying gain in the indicated color space. Supply a JPEG decoder that returns unrotated RGBA8 samples without applying an ICC conversion, such as `await createBoundedJpegDecoder({ wasmBinary })`. An untagged base uses sRGB transfer. Tagged full-range RGB CICP supports linear, sRGB, PQ and HLG. PQ uses 203-nit diffuse white and HLG uses a 1000-nit reference display. For an HDR base, full headroom preserves the base. Lower headroom progressively applies the inverse gain in the authored working primaries. The loader supports RGB matrix ICC profiles.
 
 `maximumBytes` limits the encoded file. `maximumDecodedBytes` limits the combined two decoded JPEGs and output texture before invoking the decoder. Both default to 64 MiB.
+
+## Wavefront material libraries
+
+Load an MTL file with `createMtlLoader()` and look up each OBJ draw range’s `material` in the returned map. Materials retain authored RGB values, shininess, opacity, optical density and illumination model. Texture bindings preserve filenames relative to the MTL file, UV offsets and scales, clamp mode, bump strength and sample range.
