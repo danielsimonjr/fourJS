@@ -645,13 +645,13 @@ describe("§50 path and Bézier path — PathShape", () => {
         .lineTo(1, 1)
         .lineTo(-1, 1)
         .close();
-    // Same winding for both rings: nonzero fills the middle twice (16 + 4),
+    // Same winding for both rings: nonzero fills the full square once (16),
     // even-odd cuts it out (16 − 4).
     expect(
       filledArea(
         new PathShape({ path: nested("nonzero"), material: material() }),
       ),
-    ).toBeCloseTo(20, 5);
+    ).toBeCloseTo(16, 5);
     expect(
       filledArea(
         new PathShape({ path: nested("even-odd"), material: material() }),

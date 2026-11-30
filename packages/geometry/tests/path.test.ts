@@ -443,9 +443,8 @@ describe("§51 fill rules and the §52 handoff", () => {
     const nonzero = new Path();
     innerCounterClockwise(outer(nonzero));
     const solid = nonzero.fillRings();
-    expect(solid).toHaveLength(2);
+    expect(solid).toHaveLength(1);
     expect(solid[0].holes).toHaveLength(0);
-    expect(solid[1].holes).toHaveLength(0);
 
     const evenOdd = new Path({ fillRule: "even-odd" });
     innerCounterClockwise(outer(evenOdd));
