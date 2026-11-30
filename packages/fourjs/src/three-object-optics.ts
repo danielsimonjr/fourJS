@@ -169,7 +169,9 @@ export function threeObjectOptics(
   if (data.type === "PerspectiveCamera" || data.type === "OrthographicCamera")
     return camera(data);
   const color = rgb(data),
-    intensity = value(data, "intensity", 1);
+    sourceIntensity = value(data, "intensity", 1),
+    // Native punctual and ambient terms carry Lambert’s 1/π in the light packet.
+    intensity = sourceIntensity / Math.PI;
   if (data.type === "AmbientLight") {
     const probe = new LightProbe(undefined, intensity);
     probe.sh.coefficients[0]
@@ -185,7 +187,10 @@ export function threeObjectOptics(
       sh.some((v) => typeof v !== "number" || !Number.isFinite(v))
     )
       throw new RangeError("Invalid Three light probe coefficients.");
-    return new LightProbe(new SphericalHarmonics3().fromArray(sh), intensity);
+    return new LightProbe(
+      new SphericalHarmonics3().fromArray(sh),
+      sourceIntensity,
+    );
   }
   if (data.type === "HemisphereLight")
     return new PositionHemisphere({
@@ -196,7 +201,7 @@ export function threeObjectOptics(
   if (data.type === "RectAreaLight")
     return new RectAreaLight({
       color,
-      intensity,
+      intensity: sourceIntensity,
       width: value(data, "width", 10),
       height: value(data, "height", 10),
     });

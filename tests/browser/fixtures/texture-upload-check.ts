@@ -5,6 +5,24 @@ import { build } from "vite";
 import { loadProbe } from "./cube-background-check.js";
 
 export function registerTextureUploadTest(): void {
+  test("matches Three light radiometry in imported mesh scenes", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "three-object-optics-page.ts",
+      "[data-three-object-optics='ready']",
+    );
+    const rows = await page.evaluate(
+      (backend) => window.threeObjectOpticsSample(backend),
+      info.project.name === "webgpu" ? ("webgpu" as const) : ("webgl" as const),
+    );
+    for (const row of rows) {
+      expect(row[0]).toBeGreaterThan(12);
+      for (let c = 0; c < 4; c++)
+        expect(Math.abs(row[c] - row[4 + c])).toBeLessThanOrEqual(2);
+    }
+  });
   test("renders native materials from authored r187 material JSON", async ({
     page,
   }, info) => {

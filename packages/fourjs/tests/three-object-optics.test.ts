@@ -72,7 +72,7 @@ it("resolves moving directional and spot targets after parsing and keeps authore
     l = asset.nodes.get(spot.uuid) as SpotLight,
     n = asset.nodes.get(target.uuid)!;
   expect(d.color[0]).toBeCloseTo(sun.color.r);
-  expect(l.intensity).toBe(4);
+  expect(l.intensity).toBeCloseTo(4 / Math.PI);
   expect(l.range).toBe(15);
   expect(l.innerConeAngle).toBeCloseTo(0.42);
   expect(d.castShadow).toBe(true);
@@ -122,7 +122,9 @@ it("loads point, rectangle, hemisphere, ambient and spherical harmonic sources",
   expect((a.nodes.get(rect.uuid) as RectAreaLight).width).toBe(5);
   expect(h.groundColor[1]).toBeCloseTo(hemi.groundColor.g);
   expect(h.getWorldUp(new Vector3()).z).toBeCloseTo(-1 / Math.sqrt(6));
-  expect((a.nodes.get(ambient.uuid) as LightProbe).intensity).toBe(2);
+  expect((a.nodes.get(ambient.uuid) as LightProbe).intensity).toBeCloseTo(
+    2 / Math.PI,
+  );
   expect((a.nodes.get(probe.uuid) as LightProbe).sh.coefficients[3].z).toBe(
     0.7,
   );
