@@ -119,7 +119,7 @@ import {
  * How a transparent material's fragments combine with what is already in the
  * colour buffer (§57, §66).
  *
- * These modes take straight
+ * The default modes take straight
  * (non-premultiplied) alpha — the policy §66 requires the engine to state and
  * this tier commits to — and therefore reachable on every backend the
  * specification names, WebGL 2 included:
@@ -128,6 +128,7 @@ import {
  * | ------------ | -------- | ------------------- | ------------------- |
  * | `"normal"`   | `SRC_ALPHA` | `ONE_MINUS_SRC_ALPHA` | ordinary alpha blending |
  * | `"source-over"` | `SRC_ALPHA` for RGB, `ONE` for alpha | `ONE_MINUS_SRC_ALPHA` | composite onto RGBA |
+ * | `"premultiplied"` | `ONE` | `ONE_MINUS_SRC_ALPHA` | source RGB already includes coverage |
  * | `"additive"` | `SRC_ALPHA` | `ONE`               | light, glow, fire   |
  * | `"multiply"` | `DST_COLOR` | `ZERO`             | shadow, tint, stain |
  * | `"screen"`   | `ONE`    | `ONE_MINUS_SRC_COLOR` | haze, bloom-ish lift |
@@ -138,7 +139,12 @@ import {
  * {@link Material.transparent}.
  */
 export type BlendMode =
-  "normal" | "source-over" | "additive" | "multiply" | "screen";
+  | "normal"
+  | "source-over"
+  | "premultiplied"
+  | "additive"
+  | "multiply"
+  | "screen";
 
 /** Comparison between incoming fragment depth and stored depth, in forward-depth coordinates. */
 export type DepthFunc = StencilFunc;
@@ -196,11 +202,12 @@ function requireFinite(name: string, value: number): number {
 }
 
 /**
- * §57's four blend modes as a runtime list — the type erases at compile time,
+ * §57's blend modes as a runtime list — the type erases at compile time,
  * and {@link Material.blendMode} is assignable from outside TypeScript.
  */
 const BLEND_MODES: readonly BlendMode[] = [
   "source-over",
+  "premultiplied",
   "normal",
   "additive",
   "multiply",

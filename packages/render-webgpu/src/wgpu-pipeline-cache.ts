@@ -83,7 +83,7 @@ import {
 } from "./wgpu-unlit.js";
 
 /**
- * §57's four blend modes as WebGPU blend states, plus `"none"` for an opaque
+ * §57's blend modes as WebGPU blend states, plus `"none"` for an opaque
  * draw.
  *
  * The factor pairs are the exact WebGPU spellings of `BLEND_FUNCTIONS` in
@@ -93,6 +93,7 @@ import {
  */
 const BLEND_STATES: Readonly<Record<string, GpuBlendState>> = Object.freeze({
   normal: blendState("src-alpha", "one-minus-src-alpha"),
+  premultiplied: blendState("one", "one-minus-src-alpha"),
   "source-over": {
     color: {
       srcFactor: "src-alpha",
@@ -283,7 +284,13 @@ export interface WgpuPipelineDescriptor {
   readonly map: boolean;
   /** §57's blend mode, or `"none"` for an opaque draw. */
   readonly blend:
-    "none" | "normal" | "source-over" | "additive" | "multiply" | "screen";
+    | "none"
+    | "normal"
+    | "source-over"
+    | "premultiplied"
+    | "additive"
+    | "multiply"
+    | "screen";
   /** §57's `depthTest` — `"always"` when off, `"less"` when on (GL's default). */
   readonly depthTest: WgpuDepthTest;
   /** §57's `depthWrite`. */

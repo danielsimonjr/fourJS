@@ -144,6 +144,7 @@ import {
   materialDepthTest,
   type WgpuDepthTest,
   stencilStateFor,
+  type WgpuPipelineDescriptor,
   type WgpuStencilDescriptor,
 } from "./wgpu-pipeline-cache.js";
 import {
@@ -906,8 +907,7 @@ interface NodeTextureGroup {
 
 /** The §57 state one node pipeline bakes in — the store's second key half. */
 interface NodePipelineState {
-  readonly blend:
-    "none" | "normal" | "source-over" | "additive" | "multiply" | "screen";
+  readonly blend: WgpuPipelineDescriptor["blend"];
   readonly depthTest: WgpuDepthTest;
   readonly depthWrite: boolean;
   readonly colorWrite: boolean;

@@ -431,7 +431,7 @@ type ItemBlendMode = ItemMaterial["blendMode"];
  * Factor]`, over **straight (non-premultiplied) alpha**, which is the policy
  * §66 requires this engine to state and this tier commits to everywhere.
  *
- * Four modes, four `blendFunc` pairs, no blend *equation* changes: every one of
+ * All supported modes use additive blend equations: every one of
  * them is `src × sourceFactor + dst × destinationFactor`, so the equation stays
  * at GL's default `FUNC_ADD` and this backend needs no `blendEquation` entry
  * point. Modes that do need one (`darken`, `lighten`, the Porter-Duff set)
@@ -440,6 +440,7 @@ type ItemBlendMode = ItemMaterial["blendMode"];
 const BLEND_FUNCTIONS: Record<ItemBlendMode, readonly [number, number]> = {
   normal: [GL.SRC_ALPHA, GL.ONE_MINUS_SRC_ALPHA],
   "source-over": [GL.SRC_ALPHA, GL.ONE_MINUS_SRC_ALPHA],
+  premultiplied: [GL.ONE, GL.ONE_MINUS_SRC_ALPHA],
   additive: [GL.SRC_ALPHA, GL.ONE],
   multiply: [GL.DST_COLOR, GL.ZERO],
   screen: [GL.ONE, GL.ONE_MINUS_SRC_COLOR],
@@ -633,7 +634,7 @@ function applyBlendState(
   }
   if ((blend || forceMode) && mode !== state.blendMode) {
     // Total over `ItemBlendMode`: §57's `Material.blendMode` validates every
-    // assignment against the same four names (`@fourjs/materials`, F14), and
+    // assignment against the same mode names (`@fourjs/materials`, F14), and
     // `applyMaterialState` maps a material that declares none onto `"normal"`.
     const [source, destination] = BLEND_FUNCTIONS[mode];
     if (mode === "source-over")
