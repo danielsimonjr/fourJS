@@ -51,7 +51,10 @@ it("matches r187 active absolute morph and rotated joint poses while rendering o
   oracle.morphTargetInfluences![0] = 1;
   joint.rotation.z = rotation;
   oracle.updateMatrixWorld(true);
-  const expected = reference(oracle),
+  const expected = reference(oracle) as {
+      morphedPositionAttribute: three.BufferAttribute;
+      morphedNormalAttribute: three.BufferAttribute;
+    },
     snapshot = computeMorphedAttributes(mesh);
   expect(snapshot.positionAttribute).toBe(positions);
   expect(snapshot.normalAttribute).toBe(normals);
