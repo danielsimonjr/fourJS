@@ -579,3 +579,31 @@ it("queries only clipped-in bounds and caches depth-format pipelines", async () 
   await expect(query([box])).rejects.toThrow(/live/);
   renderer.dispose();
 });
+
+it("releases occlusion query resources when the device lacks readback support", async () => {
+  const { renderer, gpu } = await initialized();
+  const device = gpu.device!;
+  const target = new RenderTarget({ width: 16, height: 16 });
+  const box = new Box3(new Vector3(-0.5, -0.5, 0), new Vector3(0.5, 0.5, 0.5));
+  const query = () =>
+    queryBoundsVisibility(renderer, target, new Matrix4(), [box]);
+  const createEncoder = device.createCommandEncoder.bind(device);
+  const encoder = vi
+    .spyOn(device, "createCommandEncoder")
+    .mockImplementation(() => ({
+      ...createEncoder(),
+      resolveQuerySet: undefined,
+    }));
+  await expect(query()).rejects.toThrow(/query readback unavailable/);
+  expect(gpu.countOf("querySet.destroy")).toBe(1);
+  expect(gpu.countOf("buffer.destroy")).toBe(2);
+  encoder.mockRestore();
+
+  const querySet = device.createQuerySet;
+  delete device.createQuerySet;
+  await expect(query()).rejects.toThrow(/occlusion queries unavailable/);
+  expect(gpu.countOf("buffer.destroy")).toBe(2);
+  device.createQuerySet = querySet;
+  target.dispose();
+  renderer.dispose();
+});
