@@ -78,3 +78,45 @@ it("binds only used ShaderToy builtins and reflects channel textures", () => {
   expect(reflection.uniforms.map((u) => u.name)).toEqual(["iResolution"]);
   expect(() => compile("dst=texture(iChannel4,p);")).toThrow(/sampler/);
 });
+
+it("links typed helpers by signature and lexical scope, including forward calls", () => {
+  const graph = transpileGlsl(`uniform float gain;
+  vec4 shade(vec2 uv){float k=0.5;return vec4(scale(uv,k), scale(k), gain);}
+  float scale(float gain){return gain*gain;}
+  vec2 scale(vec2 uv,float k){return uv*scale(k);}
+  `);
+  expect(analyzeShaderGraph(graph).reflection.uniforms).toMatchObject([
+    { name: "gain" },
+  ]);
+  for (const [helpers, call, reason] of [
+    ["float f(float x){return f(x);}", "f(1.)", /recursive/],
+    [
+      "float f(float x){return g(x);} float g(float x){return f(x);}",
+      "f(1.)",
+      /recursive/,
+    ],
+    ["float f(float x){return x;}", "f(uv)", /no matching/],
+    ["float f(float x){return uv.x;}", "f(1.)", /unknown variable/],
+    ["vec2 f(float x){return x;}", "f(1.)", /return type/],
+    [
+      "float f(float x){return x;} float f(float y){return y;}",
+      "f(1.)",
+      /duplicate helper/,
+    ],
+  ])
+    expect(() =>
+      transpileGlsl(
+        helpers + "vec4 shade(vec2 uv){return vec4(" + call + ");}",
+      ),
+    ).toThrow(reason);
+});
+it("bounds helper depth and expansion even for helpers that emit no nodes", () => {
+  const chain = (depth, double) =>
+    Array.from(
+      { length: depth },
+      (_, i) =>
+        `float f${i}(float x){return ${i === 0 ? "x" : double ? `f${i - 1}(f${i - 1}(x))` : `f${i - 1}(x)`};}`,
+    ).join("\n") + `vec4 shade(vec2 uv){return vec4(f${depth - 1}(1.));}`;
+  expect(() => transpileGlsl(chain(65, false))).toThrow(/expansion limit/);
+  expect(() => transpileGlsl(chain(12, true))).toThrow(/expansion limit/);
+});

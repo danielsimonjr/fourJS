@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
-import { ShaderGraphBuilder } from "@fourjs/materials";
+import { MAX_SHADER_GRAPH_NODES, ShaderGraphBuilder } from "@fourjs/materials";
 
 const types = new Set(["float", "vec2", "vec3", "vec4"]);
 const unary = new Set([
@@ -55,7 +55,11 @@ const token =
 export function transpileGlsl(source) {
   const lexer = new RegExp(token);
   const builder = new ShaderGraphBuilder("screen");
-  const names = new Map();
+  const globals = new Map();
+  let names = globals;
+  const helpers = new Map();
+  const active = new Set();
+  let calls = 0;
   const samplers = new Set();
   let cursor = 0,
     start = 0,
@@ -67,6 +71,8 @@ export function transpileGlsl(source) {
     );
   }
   function advance() {
+    if (builder.nodeCount > MAX_SHADER_GRAPH_NODES)
+      fail("shader graph expansion limit exceeded");
     while (cursor < source.length) {
       start = cursor;
       lexer.lastIndex = cursor;
@@ -102,7 +108,31 @@ export function transpileGlsl(source) {
       fail("duplicate variable " + name);
     names.set(name, value);
   }
+  function invoke(name, args) {
+    const signature = args.map((arg) => builder.typeOf(arg)).join(",");
+    const helper = helpers.get(name).get(signature);
+    if (!helper) fail("no matching helper " + name + "(" + signature + ")");
+    if (active.has(helper)) fail("recursive helper call: " + name);
+    if (++calls > MAX_SHADER_GRAPH_NODES || active.size >= 64)
+      fail("helper expansion limit exceeded");
+    const resume = start,
+      outer = names;
+    names = new Map();
+    helper.params.forEach(({ name }, i) => names.set(name, args[i]));
+    active.add(helper);
+    cursor = helper.body;
+    advance();
+    const value = body();
+    if (builder.typeOf(value) !== helper.type)
+      fail("return type differs for " + name);
+    active.delete(helper);
+    names = outer;
+    cursor = resume;
+    advance();
+    return value;
+  }
   function call(name, args) {
+    if (helpers.has(name)) return invoke(name, args);
     if (types.has(name) && name !== "float") {
       if (args.length === 1 && builder.typeOf(args[0]) === "float")
         args = Array(Number(name[3])).fill(args[0]);
@@ -119,7 +149,8 @@ export function transpileGlsl(source) {
   }
   function sample(operation) {
     const name = identifier();
-    if (!samplers.has(name)) fail("expected declared sampler2D: " + name);
+    if (names.has(name) || !samplers.has(name))
+      fail("expected declared sampler2D: " + name);
     expect(",");
     const texture = builder.sampler(name, expression());
     let value = texture;
@@ -158,7 +189,7 @@ export function transpileGlsl(source) {
         }
         result = call(name, args);
       } else {
-        result = names.get(name);
+        result = names.get(name) ?? globals.get(name);
         if (typeof result === "function") {
           result = result();
           names.set(name, result);
@@ -200,6 +231,50 @@ export function transpileGlsl(source) {
       samplers.add(name);
     } else bind(name, builder.uniform(name, declared));
   }
+  // Index signatures before lowering calls so a helper may refer to a later definition.
+  let entry;
+  while (current) {
+    const header = start;
+    const resultType = take("void") ? "void" : type();
+    const name = identifier();
+    expect("(");
+    if (name === "shade" || name === "mainImage") {
+      if (entry !== undefined) fail("multiple shader entry points");
+      entry = header;
+      while (current && current !== ")") advance();
+      expect(")");
+    } else {
+      if (resultType === "void") fail("helpers require a return value");
+      const params = [];
+      if (current !== ")")
+        do {
+          take("in");
+          const declared = type(),
+            param = identifier();
+          if (params.some((p) => p.name === param))
+            fail("duplicate helper parameter " + param);
+          params.push({ type: declared, name: param });
+        } while (take(","));
+      const signature = params.map((p) => p.type).join(",");
+      if (!helpers.has(name)) helpers.set(name, new Map());
+      const overloads = helpers.get(name);
+      if (overloads.has(signature)) fail("duplicate helper " + name);
+      expect(")");
+      overloads.set(signature, { type: resultType, params, body: start });
+    }
+    expect("{");
+    let depth = 1;
+    while (depth) {
+      if (!current) fail("unterminated function " + name);
+      if (current === "{") depth++;
+      if (current === "}") depth--;
+      advance();
+    }
+  }
+  if (entry === undefined) fail("missing shader entry point");
+  cursor = entry;
+  advance();
+  names = new Map(globals);
   let output;
   if (take("void")) {
     expect("mainImage");
@@ -215,7 +290,11 @@ export function transpileGlsl(source) {
     const screenSize = () =>
       (resolution ??= builder.uniform("iResolution", "vec2"));
     bind("iResolution", screenSize);
-    bind("iTime", () => builder.time());
+    globals.set("iResolution", screenSize);
+    let time;
+    const clock = () => (time ??= builder.time());
+    bind("iTime", clock);
+    globals.set("iTime", clock);
     bind(coordinate, () =>
       builder.binary("multiply", builder.uv(), screenSize()),
     );
@@ -238,25 +317,29 @@ export function transpileGlsl(source) {
     bind(identifier(), builder.uv());
   }
   expect(")");
-  expect("{");
-  while (current !== (output ?? "return")) {
-    const declared = type(),
-      name = identifier();
-    expect("=");
+  builder.output.color = body(output);
+  return builder.graph();
+
+  function body(output) {
+    expect("{");
+    while (current !== (output ?? "return")) {
+      const declared = type(),
+        name = identifier();
+      expect("=");
+      const value = expression();
+      expect(";");
+      if (builder.typeOf(value) !== declared)
+        fail("initializer type differs for " + name);
+      bind(name, value);
+    }
+    expect(output ?? "return");
+    if (output) expect("=");
     const value = expression();
     expect(";");
-    if (builder.typeOf(value) !== declared)
-      fail("initializer type differs for " + name);
-    bind(name, value);
+    if (output && take("return")) expect(";");
+    expect("}");
+    return value;
   }
-  expect(output ?? "return");
-  if (output) expect("=");
-  builder.output.color = expression();
-  expect(";");
-  if (output && take("return")) expect(";");
-  expect("}");
-  if (current) fail("unexpected trailing input");
-  return builder.graph();
 }
 
 if (
