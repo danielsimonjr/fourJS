@@ -28,3 +28,76 @@ it("plays the original compressed binary rotation take against r187 world matric
   }
   instance.dispose();
 });
+
+it("animates sparse axes, full Euler turns and instance-local blend shape percentages", async () => {
+  const bytes = new Uint8Array(
+    readFileSync(new URL("morph_test.fbx", fixture)),
+  );
+  const asset = await createFbxLoader().load(new Response(bytes), "morph.fbx");
+  const mesh = asset.meshes[0],
+    channel = asset.morphChannels!.get(mesh.id)![0],
+    model = asset.models.find((m) => m.meshIds.includes(mesh.id))!;
+  const curve = (times: number[], values: number[]) => ({
+    times: Float64Array.from(times),
+    values: Float32Array.from(values),
+  });
+  const instance = instantiateFbx({
+    ...asset,
+    animations: [
+      {
+        id: "take",
+        name: "",
+        tracks: [
+          {
+            kind: "morph",
+            target: channel.id,
+            axes: [curve([0, 1], [0, 100])],
+          },
+          {
+            kind: "position",
+            target: model.id,
+            axes: [curve([0, 1], [4, 8]), curve([0.5, 1], [9, 8])],
+          },
+          {
+            kind: "rotation",
+            target: model.id,
+            axes: [curve([0, 1], [0, 360]), curve([0.5, 1], [0, 0])],
+          },
+          { kind: "scale", target: "missing", axes: [] },
+          { kind: "morph", target: "missing", axes: [] },
+        ],
+      },
+    ],
+  });
+  const m = new AnimationMixer(instance.animationTarget).play(
+    instance.clips[0],
+  );
+  m.seek(0.5);
+  expect(instance.meshes[0].morphTargetWeights![0]).toBeCloseTo(0.5);
+  expect(instance.animationTarget.morphs[0].value).toBeCloseTo(0.5);
+  const node = instance.models.get(model.id)!;
+  expect(node.transform.position.x).toBe(4);
+  expect(node.transform.position.y).toBe(9);
+  expect(Math.abs(node.transform.rotation.x)).toBeCloseTo(1);
+  m.seek(0.75);
+  expect(instance.meshes[0].morphTargetWeights![0]).toBeCloseTo(0.75);
+  instance.dispose();
+  expect(() =>
+    instantiateFbx({
+      ...asset,
+      animations: [
+        {
+          id: "over",
+          name: "over",
+          tracks: [
+            {
+              kind: "rotation",
+              target: model.id,
+              axes: [curve([0, 1], [0, 1e8])],
+            },
+          ],
+        },
+      ],
+    }),
+  ).toThrow(/subdivision/);
+});
