@@ -63,3 +63,5 @@ Use `new ScalarColorMap("cooltowarm", 64).setRange(min, max)` to assign colors t
 `convertRgbaPixels(context, source, from, to, output)` converts a packed straight-alpha RGBA image using the color spaces registered on a `ColorManagement` context. Byte buffers store normalized channels. Float buffers preserve extended RGB. Alpha passes through the color transform. Supply an output of equal component count, including the source itself for in-place conversion.
 
 The [r187 math function ledger](../../docs/guides/three-math-functions.md) maps public vector, rotation, matrix and spatial-query operations to their native equivalents and links each family's tests.
+
+[Three.js r187 color and scalar function equivalents](../../docs/guides/three-color-scalar-functions.md) covers RGB interchange, scoped color management and reproducible random streams.

@@ -78,3 +78,11 @@ export {
   sampleVectorComponents,
   type UniformRandomSource,
 } from "./random-spatial.js";
+export { createMulberry32, sampleUuid } from "./random-scalar.js";
+export {
+  unpackRgbHex,
+  packRgbHex,
+  formatRgbStyle,
+  offsetRgbHSL,
+  lerpRgbHSL,
+} from "./color-interchange.js";
