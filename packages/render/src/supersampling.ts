@@ -39,8 +39,10 @@ export const jitter32 = [
   [5, 6],
   [3, 7],
 ] as const;
+/** Scene and screen-effect operations shared by spatial and temporal sampling. */
 export type SampleRenderer = Pick<Renderer, "render"> & ScreenEffectRenderer;
 let graph: ShaderGraph | undefined;
+/** Blends the captured sample into the current half-float color estimate. */
 export function blendSamples(
   renderer: SampleRenderer,
   a: RenderTarget,
