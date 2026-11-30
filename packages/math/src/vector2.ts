@@ -110,12 +110,12 @@ export class Vector2 {
 
   /** Squared length. Preferred over {@link Vector2.length} for comparisons. */
   lengthSq(): number {
-    return this.x * this.x + this.y * this.y;
+    return this.dot(this);
   }
 
   /** Euclidean length. */
   length(): number {
-    return Math.sqrt(this.x * this.x + this.y * this.y);
+    return Math.sqrt(this.lengthSq());
   }
 
   /**

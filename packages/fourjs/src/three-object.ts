@@ -14,7 +14,7 @@ import {
 } from "@fourjs/geometry";
 import { parseObjectGeometry } from "./three-primitive.js";
 import { Matrix4 } from "@fourjs/math";
-import { PointMaterial } from "@fourjs/materials";
+import { PointMaterial, NodeMaterial } from "@fourjs/materials";
 import {
   CameraFacingSprite,
   Mesh,
@@ -288,9 +288,14 @@ export function parseThreeObject(
         ),
       );
     }
+    const shaderUniforms = new Map<string, Float32Array>();
     const materialOptions = {
       ...options,
       resolveTexture: textureResources.resolveTexture,
+      nodeDefinitions:
+        source.nodes === undefined
+          ? options.nodeDefinitions
+          : records(source.nodes),
       textureDefinitions:
         source.textures === undefined
           ? options.textureDefinitions
@@ -301,6 +306,13 @@ export function parseThreeObject(
       unique(materials, key);
       const asset = parseThreeMaterial(value, materialOptions);
       materials.set(key, asset);
+      if (asset.nodeUniforms && asset.material instanceof NodeMaterial) {
+        for (const [uuid, name] of asset.nodeUniforms) {
+          const shared = shaderUniforms.get(uuid);
+          if (shared) asset.material.bindUniformStorage(name, shared);
+          else shaderUniforms.set(uuid, asset.material.getUniform(name));
+        }
+      }
       materialDocs.set(asset.material, doc(value));
     }
     for (const value of records(source.animations)) {
