@@ -466,6 +466,8 @@ export {
   type VisibilityRegion,
 } from "./bounds-visibility.js";
 
+export { ClippingGroup } from "./clipping-group.js";
+
 export { IesProfileBank } from "./ies-bank.js";
 
 export {

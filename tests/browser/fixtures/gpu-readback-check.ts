@@ -333,23 +333,33 @@ export function registerGpuReadbackTest(): void {
     expect(r.disabled).toEqual([background, background]);
     expect(r.noLight).toEqual([background, background]);
   });
-  test("world clipping matches depth, picking and shadow silhouettes with union and intersection planes", async ({
-    page,
-  }, info) => {
-    const r = await page.evaluate(
-      (b) => window.fourWorldClippingProbe!(b as "webgl" | "webgpu"),
-      info.project.name === "webgpu" ? "webgpu" : "webgl",
-    );
-    const red = [255, 0, 0],
-      blue = [0, 0, 255];
-    expect(r.union).toEqual([blue, blue, blue, red]);
-    expect(r.ids).toEqual([false, false, false, true]);
-    expect(r.intersection).toEqual([blue, red, red, red]);
-    expect(r.moved).toEqual([blue, blue, red, red]);
-    expect(r.shadows[0][0]).toBeGreaterThan(r.shadows[1][0] + 30);
-    expect(r.shadows[0][0]).toBeGreaterThan(r.shadows[2][0] + 30);
-    expect(r.reset).toEqual([red, red, red, red]);
-  });
+  for (const grouped of [false, true])
+    test(`${grouped ? "group" : "world"} clipping matches depth, picking and shadow silhouettes with union and intersection planes`, async ({
+      page,
+    }, info) => {
+      const r = await page.evaluate(
+        ({ backend, grouped }) =>
+          window.fourWorldClippingProbe!(backend, grouped),
+        {
+          backend:
+            info.project.name === "webgpu"
+              ? ("webgpu" as const)
+              : ("webgl" as const),
+          grouped,
+        },
+      );
+      const red = [255, 0, 0],
+        blue = [0, 0, 255];
+      expect(r.union).toEqual([blue, blue, blue, red]);
+      expect(r.ids).toEqual([false, false, false, true]);
+      expect(r.intersection).toEqual([blue, red, red, red]);
+      expect(r.moved).toEqual([blue, blue, red, red]);
+      expect(r.shadows[0][0]).toBeGreaterThan(r.shadows[1][0] + 30);
+      expect(r.shadows[0][0]).toBeGreaterThan(r.shadows[2][0] + 30);
+      if (grouped)
+        expect(r.fullCaster[0][0]).toBeLessThan(r.shadows[0][0] - 30);
+      expect(r.reset).toEqual([red, red, red, red]);
+    });
   test("loaded 3D color LUT preserves HDR, interpolates within its domain, clamps edges and resets", async ({
     page,
   }, info) => {

@@ -4857,7 +4857,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
       shadowProgram.setViewProjection(tileMatrix);
       let activeKind: "shadow" | "skinned-shadow" = "shadow";
       let skinnedShadowViewUploaded = false;
-      for (const item of items) {
+      for (let item of items) {
         // §67's clip is deliberately not consulted here (R-23). A stencil clip
         // is a per-view, screen-space construct and this framebuffer carries no
         // stencil attachment (R-7: samplable depth is a DEPTH_COMPONENT24
@@ -4880,6 +4880,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
         ) {
           continue;
         }
+        item = item.shadowDraw ?? item;
         if (isSkinnedUnlitItem(item) || isSkinnedLitItem(item)) {
           if (item.jointCount > MAX_SKINNING_JOINTS) {
             // Casters take the uniform palette; a bone-texture rig past 48

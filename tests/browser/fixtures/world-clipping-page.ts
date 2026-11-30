@@ -1,7 +1,12 @@
 import { Plane, Vector3 } from "@fourjs/math";
 import { planeGeometry } from "@fourjs/geometry";
 import { LitMaterial, UnlitMaterial } from "@fourjs/materials";
-import { Mesh, RenderTarget, setMaterialClippingPlanes } from "@fourjs/render";
+import {
+  ClippingGroup,
+  Mesh,
+  RenderTarget,
+  setMaterialClippingPlanes,
+} from "@fourjs/render";
 import {
   WebglRenderer,
   registerPickingPipeline as registerGlPicking,
@@ -20,7 +25,10 @@ import {
 } from "@fourjs/scene";
 
 /** Reads matching color, depth, picking and shadow silhouettes for world-space clipping. */
-export async function probeWorldClipping(backend: "webgl" | "webgpu") {
+export async function probeWorldClipping(
+  backend: "webgl" | "webgpu",
+  grouped = false,
+) {
   registerShadowPipeline();
   registerGlPicking();
   registerGpuPicking();
@@ -54,7 +62,9 @@ export async function probeWorldClipping(backend: "webgl" | "webgpu") {
   back.position.z = -0.5;
   back.renderOrder = 1;
   const scene = new Scene();
-  scene.add(front, back);
+  const group = new ClippingGroup();
+  scene.add(group, back);
+  group.add(front);
   resolveWorldTransforms(scene);
   const target = new RenderTarget({ width: 16, height: 16 });
   const sample = async () => {
@@ -73,7 +83,19 @@ export async function probeWorldClipping(backend: "webgl" | "webgpu") {
     new Plane(new Vector3(1, 0, 0), 0),
     new Plane(new Vector3(0, 1, 0), 0),
   ];
-  let clip = setMaterialClippingPlanes(frontMaterial, planes);
+  const configure = (intersection = false) => {
+    if (!grouped)
+      return setMaterialClippingPlanes(
+        frontMaterial,
+        planes,
+        intersection ? "intersection" : "union",
+      );
+    group.clippingPlanes = planes;
+    group.clipIntersection = intersection;
+    group.clipShadows = true;
+    return group;
+  };
+  let clip = configure();
   const picking = renderer.createPickingService();
   const receiverMaterial = new LitMaterial({ color: [1, 1, 1, 1] });
   try {
@@ -91,7 +113,7 @@ export async function probeWorldClipping(backend: "webgl" | "webgpu") {
           front.id,
       );
     clip.dispose();
-    clip = setMaterialClippingPlanes(frontMaterial, planes, "intersection");
+    clip = configure(true);
     const intersection = await sample();
     planes[0].constant = -0.8;
     const moved = await sample();
@@ -110,11 +132,21 @@ export async function probeWorldClipping(backend: "webgl" | "webgpu") {
     frontMaterial.depthWrite = false;
     resolveWorldTransforms(scene);
     const shadows = await sample();
+    group.clipShadows = false;
+    const fullCaster = grouped ? await sample() : shadows;
     clip.dispose();
     frontMaterial.colorWrite = frontMaterial.depthWrite = true;
     scene.remove(receiver, sun);
     scene.add(back);
-    return { union, ids, intersection, moved, shadows, reset: await sample() };
+    return {
+      union,
+      ids,
+      intersection,
+      moved,
+      shadows,
+      fullCaster,
+      reset: await sample(),
+    };
   } finally {
     clip.dispose();
     picking.dispose();
