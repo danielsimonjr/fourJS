@@ -553,8 +553,6 @@ export interface SceneLights {
   shadowCascadeCount: number;
   /** Fraction of each slice blended into its successor. */
   shadowCascadeFade: number;
-  /** First slice start for smooth sunlight transitions; zero selects ordinary directional fades. */
-  shadowCascadeNear: number;
 
   /**
    * Far view distance of each cascade, `[c0, c1, c2, c3]`, zero past the live
@@ -764,7 +762,6 @@ export function createSceneLights(): SceneLights {
     shadowNormalBias: 0,
     shadowCascadeCount: 0,
     shadowCascadeFade: 0,
-    shadowCascadeNear: 0,
     shadowCascadeSplits: take(4),
     shadowViewDepth: take(4),
     shadowCascadeMatrices: take(MAX_SHADOW_CASCADES * 16),
@@ -821,7 +818,6 @@ function clearSceneLights(out: SceneLights): void {
   // matrices are only ever read below `shadowTileCount`, so they are left.
   out.shadowCascadeCount = 0;
   out.shadowCascadeFade = 0;
-  out.shadowCascadeNear = 0;
   out.shadowPunctualCount = 0;
   out.shadowTileCount = 0;
   out.shadowAtlasColumns = 0;
@@ -1287,7 +1283,8 @@ export function collectSceneLights(
     ) {
       out.hasShadow = true;
       out.shadowCascadeCount = 1;
-      const requested = shadow.cascades ?? 1;
+      const requested = Math.min(shadow.cascades ?? 1, MAX_SHADOW_CASCADES);
+      const sunNear = light.isSunLight && shadowCamera ? shadowCamera.near : 0;
       if (
         requested > 1 &&
         shadowCamera !== null &&
@@ -1296,7 +1293,7 @@ export function collectSceneLights(
           out.direction.x,
           out.direction.y,
           out.direction.z,
-          Math.min(requested, MAX_SHADOW_CASCADES),
+          requested,
           shadow.cascadeLambda ?? 0.5,
           shadow.cascadeDistance ?? 100,
           shadow.mapSize,
@@ -1306,12 +1303,14 @@ export function collectSceneLights(
           out.shadowTileMatrices,
           shadow.cascadeBreaks,
           shadow.cascadeFade,
-          light.isSunLight ? shadowCamera.near : 0,
+          sunNear,
         )
       ) {
-        out.shadowCascadeCount = Math.min(requested, MAX_SHADOW_CASCADES);
+        out.shadowCascadeCount = requested;
         out.shadowCascadeFade = shadow.cascadeFade ?? 0;
-        out.shadowCascadeNear = light.isSunLight ? shadowCamera.near : 0;
+        // Punctual ranges occupy xy. The solar receiver uses the second spare z
+        // component; variance filtering already uses the first record's zw.
+        out.shadowPunctualRange[6] = sunNear;
         out.shadowMatrix.copy(out.shadowTileMatrices[0]);
       } else {
         light.computeShadowMatrix(out.shadowMatrix);

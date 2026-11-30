@@ -210,7 +210,7 @@ function bindUniforms(
     gl.uniform4fv(atlas[3], lights.shadowCascadeSplits);
     gl.uniform4fv(atlas[4], lights.shadowViewDepth);
     atlasScratch[0] = lights.shadowCascadeFade;
-    atlasScratch[1] = lights.shadowCascadeNear;
+    atlasScratch[1] = lights.shadowPunctualRange[6];
     gl.uniform4fv(fade, atlasScratch);
     atlasScratch[0] = lights.shadowAtlasColumns;
     atlasScratch[1] = lights.shadowAtlasRows;

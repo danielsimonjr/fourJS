@@ -353,7 +353,7 @@ fn directionalShadowAtlas(worldPosition : vec3<f32>, n : vec3<f32>) -> f32 {
   let visibility = sampleDirectionalCascade(cascade, worldPosition, n);
   if (cascadeCount > 1 && lights.info.w > 0.0) {
     let end = lights.cascadeSplits[cascade];
-    let sunNear = lights.atlasRange[0].z;
+    let sunNear = lights.atlasRange[1].z;
     var start = sunNear;
     if (cascade > 0) { start = lights.cascadeSplits[cascade-1]; }
     let blend = 1.0 - (end-depth)/((end-start)*lights.info.w);
@@ -580,9 +580,6 @@ function writeShadowAtlasTail(
     lights.shadowPunctualRange,
     floatBase + SHADOW_PUNCTUAL_RANGE_OFFSET / 4,
   );
-  // The punctual range uses xy; the first spare component stores the solar near plane.
-  staging[floatBase + SHADOW_PUNCTUAL_RANGE_OFFSET / 4 + 2] =
-    lights.shadowCascadeNear;
 }
 
 /**
