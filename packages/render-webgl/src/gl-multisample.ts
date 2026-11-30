@@ -37,7 +37,7 @@ export function validateGlSamples(
     )
   )
     throw new RangeError(
-      "Requested WebGL multisample count is unavailable for the target attachments.",
+      "Multisample count unavailable for target attachments.",
     );
   return formats;
 }
