@@ -8,6 +8,8 @@
  * back exactly.
  */
 
+import { NodeMaterialBuilder } from "@fourjs/materials";
+import { nodeStorage } from "../src/wgpu-compute-storage.js";
 import { isFourError, type FourError } from "@fourjs/core";
 import { describe, expect, it } from "vitest";
 
@@ -872,4 +874,42 @@ describe("WebgpuRenderer's §82 methods (WP-R1.8)", () => {
     );
     renderer.dispose();
   });
+});
+
+it("borrows same-device compute storage for a declared node-material read without transferring ownership", () => {
+  const device = createRecordingGpu().device as GpuDevice,
+    other = createRecordingGpu().device as GpuDevice;
+  const builder = new NodeMaterialBuilder();
+  builder.output.color = builder.storage(
+    "pixels",
+    "vec4",
+    2,
+    builder.constant(0),
+  );
+  const m = builder.build(),
+    a = createComputeBuffer(device, { size: 32 }),
+    b = createComputeBuffer(device, { size: 32 }),
+    small = createComputeBuffer(device, { size: 16 });
+  expect(() => a.bindNodeStorage(m, "unknown")).toThrow(/reachable/);
+  expect(() => small.bindNodeStorage(m, "pixels")).toThrow(/small/);
+  expect(() =>
+    new WgpuComputeBuffer(a.buffer, 32).bindNodeStorage(m, "pixels"),
+  ).toThrow(/live/);
+  const releaseA = a.bindNodeStorage(m, "pixels"),
+    releaseA2 = a.bindNodeStorage(m, "pixels");
+  releaseA();
+  expect(nodeStorage(device, m, "pixels")).toBe(a);
+  const releaseB = b.bindNodeStorage(m, "pixels");
+  releaseA2();
+  expect(nodeStorage(other, m, "pixels")).toBeUndefined();
+  expect(nodeStorage(device, m, "pixels")).toBe(b);
+  b.dispose();
+  expect(nodeStorage(device, m, "pixels")?.disposed).toBe(true);
+  expect(() => b.bindNodeStorage(m, "pixels")).toThrow(/live/);
+  releaseB();
+  releaseB();
+  expect(nodeStorage(device, m, "pixels")).toBeUndefined();
+  small.dispose();
+  a.dispose();
+  m.dispose();
 });

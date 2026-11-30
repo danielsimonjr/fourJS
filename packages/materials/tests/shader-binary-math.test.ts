@@ -103,3 +103,31 @@ it("types runtime choices independently of compile-time feature defines", () => 
     ).toThrow(/choose/);
   }
 });
+
+it("bounds pure per-fragment folds and serializes their operations without callbacks", () => {
+  const b = new ShaderGraphBuilder("screen"),
+    n = b.uniform("count", "float"),
+    v = b.vec4(1, 1, 1, 1);
+  expect(
+    b.fold(n, 0, v, () => {
+      throw Error("empty");
+    }),
+  ).toBe(v);
+  const seen: number[] = [];
+  b.output.color = b.fold(n, 3, v, (acc, i) => {
+    seen.push(i);
+    return acc.add(0.1);
+  });
+  expect(seen).toEqual([0, 1, 2]);
+  expect(JSON.parse(JSON.stringify(b.graph()))).toEqual(b.graph());
+  for (const max of [-1, 0.5, 1025])
+    expect(() => b.fold(n, max, v, () => v)).toThrow(/budget/);
+  expect(() => b.fold(v, 1, v, () => v)).toThrow(/scalar/);
+  const huge = new ShaderGraphBuilder("screen");
+  expect(() =>
+    huge.fold(2, 2, 0, (acc) => {
+      for (let i = 0; i < 1024; i++) acc = acc.add(i);
+      return acc;
+    }),
+  ).toThrow(/budget/);
+});
