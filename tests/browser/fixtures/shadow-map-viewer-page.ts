@@ -88,7 +88,7 @@ async function reference(gpu: boolean) {
   material.dispose();
   sun.shadow.dispose();
   target.dispose();
-  r.dispose();
+  await r.dispose();
   return Array.from(bytes.filter((_, i) => i % 4 === 0));
 }
 async function probe(backend: "webgl" | "webgpu") {
