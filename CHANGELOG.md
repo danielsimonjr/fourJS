@@ -12,6 +12,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 - Darken visible depth creases on WebGL and WebGPU with camera-space radius and adjustable intensity.
 
+### 2026-11-30 — hardware occlusion queries
+
+- Query world-space bounds against an existing depth target on WebGL2 or WebGPU. Read results asynchronously while preserving the rendered frame.
+
 ### 2026-11-29 — depth of field
 
 - Focus a scene at a camera-space distance on WebGL and WebGPU, with adjustable aperture and blur radius.
