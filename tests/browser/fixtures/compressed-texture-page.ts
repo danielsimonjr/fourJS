@@ -3,6 +3,7 @@ import { planeGeometry } from "@fourjs/geometry";
 import { NodeMaterialBuilder, UnlitMaterial } from "@fourjs/materials";
 import {
   Mesh,
+  ArrayTexture,
   RenderTarget,
   Texture,
   type TextureFormat,
@@ -230,43 +231,60 @@ async function probe(backend: "webgl" | "webgpu") {
           data.set(i < blocks ? a : b, i * a.length);
         return data;
       });
-      const texture = new Texture({
+      const texture = new ArrayTexture({
         width: 8,
         height: 8,
         depth: 2,
-        dimension: "array",
         format: format as TextureFormat,
         levels,
         filter: "nearest",
       });
       const values: number[][] = [];
-      for (const mip of [0, 1])
-        for (const layer of [0, 1]) {
-          const graph = new NodeMaterialBuilder();
-          graph.output.color = graph
-            .texture(texture, graph.vec3(graph.uv(), layer))
-            .level(mip);
-          const material = graph.build(),
-            probe = new Mesh(geom, material),
-            arrayScene = new Scene();
-          arrayScene.add(probe);
-          const target = new RenderTarget({ width: 2, height: 2 });
-          try {
-            renderer.render(arrayScene, [view], undefined, target);
-            values.push(
-              Array.from(
-                new Uint8Array(await renderer.readPixels(target)).subarray(
-                  0,
-                  4,
-                ),
-              ),
-            );
-          } finally {
-            target.dispose();
-            probe.dispose();
-            material.dispose();
+      for (const edited of [false, true]) {
+        if (edited) {
+          // Change both CPU layers but publish only layer 1. Layer 0 must keep its previously resident blocks.
+          for (const [mip, level] of levels.entries()) {
+            const stride = level.length / 2;
+            for (let layer = 0; layer < 2; layer++) {
+              const color = block(format, layer === 0 ? !mip : !!mip);
+              for (
+                let pos = layer * stride;
+                pos < (layer + 1) * stride;
+                pos += color.length
+              )
+                level.set(color, pos);
+            }
           }
+          texture.addLayerUpdate(1);
         }
+        for (const mip of [0, 1])
+          for (const layer of [0, 1]) {
+            const graph = new NodeMaterialBuilder();
+            graph.output.color = graph
+              .texture(texture, graph.vec3(graph.uv(), layer))
+              .level(mip);
+            const material = graph.build(),
+              probe = new Mesh(geom, material),
+              arrayScene = new Scene();
+            arrayScene.add(probe);
+            const target = new RenderTarget({ width: 2, height: 2 });
+            try {
+              renderer.render(arrayScene, [view], undefined, target);
+              values.push(
+                Array.from(
+                  new Uint8Array(await renderer.readPixels(target)).subarray(
+                    0,
+                    4,
+                  ),
+                ),
+              );
+            } finally {
+              target.dispose();
+              probe.dispose();
+              material.dispose();
+            }
+          }
+      }
       texture.dispose();
       arrayReads.push({ format, values });
     }

@@ -192,6 +192,8 @@ export interface TextureRecord {
 
   /** The GL bind target: `TEXTURE_2D`, `TEXTURE_CUBE_MAP`, `TEXTURE_2D_ARRAY` or `TEXTURE_3D`. */
   readonly target: number;
+  /** GL internal format for partial updates on an authored compressed array. */
+  readonly blockFormat?: number;
 }
 
 /** Uploads a painted DOM snapshot without altering the host canvas. */
@@ -337,76 +339,10 @@ export class TextureCache {
         return existing;
       }
       if (
-        texture.drawable &&
         !texture.disposed &&
-        existing.state === textureState(texture)
+        existing.state === textureState(texture) &&
+        this.#patch(texture, existing)
       ) {
-        gl.bindTexture(existing.target, existing.texture);
-        uploadDrawable(gl, texture);
-        if (texture.mipmaps) gl.generateMipmap?.(existing.target);
-        gl.bindTexture(existing.target, null);
-        const updated = { ...existing, version: texture.version };
-        this.#records.set(texture.id, updated);
-        return updated;
-      }
-      const region = texture.getDirtyRegion?.(existing.version);
-      const layers = texture.getDirtyLayers?.(existing.version);
-      if (
-        !texture.disposed &&
-        texture.data !== null &&
-        ((region && gl.texSubImage2D) || (layers && gl.texSubImage3D)) &&
-        existing.state === textureState(texture)
-      ) {
-        const integer = integerSampleType(texture.format);
-        const bytesPerTexel = textureTexelBytes(texture.format);
-        const target = existing.target,
-          format = integer ? 0x8d99 : externalFormat(bytesPerTexel),
-          type = uploadType(texture.format);
-        const pixels = (bytes: Uint8Array) => uploadPixels(bytes, type);
-        const data = texture.data;
-        gl.bindTexture(target, existing.texture);
-        withTightRows(gl, bytesPerTexel, () => {
-          if (layers) {
-            for (const [layer, bytes] of layers)
-              gl.texSubImage3D!(
-                target,
-                0,
-                0,
-                0,
-                layer,
-                texture.width,
-                texture.height,
-                1,
-                format,
-                type,
-                pixels(bytes),
-              );
-          } else {
-            const { x, y, width, height } = region!;
-            const rowBytes = width * bytesPerTexel;
-            const packed = new Uint8Array(rowBytes * height);
-            for (let row = 0; row < height; row++) {
-              const start = ((y + row) * texture.width + x) * bytesPerTexel;
-              packed.set(
-                data.subarray(start, start + rowBytes),
-                row * rowBytes,
-              );
-            }
-            gl.texSubImage2D!(
-              target,
-              0,
-              x,
-              y,
-              width,
-              height,
-              format,
-              type,
-              pixels(packed),
-            );
-          }
-        });
-        if (texture.mipmaps) gl.generateMipmap?.(target);
-        gl.bindTexture(target, null);
         const updated = { ...existing, version: texture.version };
         this.#records.set(texture.id, updated);
         return updated;
@@ -426,6 +362,102 @@ export class TextureCache {
     }
     this.#records.set(texture.id, record);
     return record;
+  }
+
+  /** Updates resident texels without replacing a compatible allocation. */
+  #patch(texture: CacheableTexture, existing: TextureRecord): boolean {
+    const gl = this.#gl;
+    if (texture.drawable) {
+      gl.bindTexture(existing.target, existing.texture);
+      uploadDrawable(gl, texture);
+      if (texture.mipmaps) gl.generateMipmap?.(existing.target);
+      gl.bindTexture(existing.target, null);
+      return true;
+    }
+    const ctx = gl as CompressedUpload;
+    if (existing.blockFormat && ctx.compressedTexSubImage3D) {
+      gl.bindTexture(existing.target, existing.texture);
+      try {
+        if (
+          texture.visitDirtyBlocks?.(
+            existing.version,
+            (mip, layer, w, h, _rowBytes, _rows, bytes) =>
+              ctx.compressedTexSubImage3D!(
+                existing.target,
+                mip,
+                0,
+                0,
+                layer,
+                w,
+                h,
+                1,
+                existing.blockFormat!,
+                bytes,
+              ),
+          )
+        ) {
+          return true;
+        }
+      } finally {
+        gl.bindTexture(existing.target, null);
+      }
+    }
+    const region = texture.getDirtyRegion?.(existing.version);
+    const layers = texture.getDirtyLayers?.(existing.version);
+    if (
+      texture.data !== null &&
+      ((region && gl.texSubImage2D) || (layers && gl.texSubImage3D))
+    ) {
+      const integer = integerSampleType(texture.format);
+      const bytesPerTexel = textureTexelBytes(texture.format);
+      const target = existing.target,
+        format = integer ? 0x8d99 : externalFormat(bytesPerTexel),
+        type = uploadType(texture.format);
+      const pixels = (bytes: Uint8Array) => uploadPixels(bytes, type);
+      const data = texture.data;
+      gl.bindTexture(target, existing.texture);
+      withTightRows(gl, bytesPerTexel, () => {
+        if (layers) {
+          for (const [layer, bytes] of layers)
+            gl.texSubImage3D!(
+              target,
+              0,
+              0,
+              0,
+              layer,
+              texture.width,
+              texture.height,
+              1,
+              format,
+              type,
+              pixels(bytes),
+            );
+        } else {
+          const { x, y, width, height } = region!;
+          const rowBytes = width * bytesPerTexel;
+          const packed = new Uint8Array(rowBytes * height);
+          for (let row = 0; row < height; row++) {
+            const start = ((y + row) * texture.width + x) * bytesPerTexel;
+            packed.set(data.subarray(start, start + rowBytes), row * rowBytes);
+          }
+          gl.texSubImage2D!(
+            target,
+            0,
+            x,
+            y,
+            width,
+            height,
+            format,
+            type,
+            pixels(packed),
+          );
+        }
+      });
+      if (texture.mipmaps) gl.generateMipmap?.(target);
+      gl.bindTexture(target, null);
+      return true;
+    }
+    return false;
   }
 
   /** Residency of the submitted version; async preparation exposes in-flight work. */
@@ -819,6 +851,10 @@ export class TextureCache {
       texture: handle,
       version: texture.version,
       target,
+      ...(compressedLevels &&
+        target === GL.TEXTURE_2D_ARRAY && {
+          blockFormat: compressedEntry![texture.colorSpace === "srgb" ? 4 : 3],
+        }),
       state: textureState(texture),
     };
   }
@@ -826,6 +862,18 @@ export class TextureCache {
 
 /** `compressedTexImage2D` is optional on the context double, like `texImage3D`. */
 interface CompressedUpload {
+  compressedTexSubImage3D?(
+    target: number,
+    level: number,
+    x: number,
+    y: number,
+    z: number,
+    width: number,
+    height: number,
+    depth: number,
+    format: number,
+    bytes: Uint8Array,
+  ): void;
   compressedTexImage3D?(
     target: number,
     level: number,

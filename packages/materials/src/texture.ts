@@ -117,6 +117,19 @@ export interface MaterialTexture {
   readonly format?: string;
   /** Union of changed texels since a backend version; null requires a full upload. */
   getDirtyRegion?(sinceVersion: number): Rectangle2 | null;
+  /** Visits authored block mip images for each invalidated array layer. Returns false if a full upload is needed. */
+  visitDirtyBlocks?(
+    sinceVersion: number,
+    upload: (
+      mip: number,
+      layer: number,
+      width: number,
+      height: number,
+      rowBytes: number,
+      rows: number,
+      bytes: Uint8Array,
+    ) => void,
+  ): boolean;
   /** Packed CPU byte views of changed layers since a backend revision, keyed by layer. */
   getDirtyLayers?(sinceVersion: number): ReadonlyMap<number, Uint8Array> | null;
   /**
