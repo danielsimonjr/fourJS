@@ -32,6 +32,7 @@ export class WebglColorAttachmentPass {
     renderer: WebglRenderer,
     targets: readonly RenderTarget[],
     geometry?: BufferGeometry,
+    drawFullscreen?: (gl: WebglContext, program: GlProgramHandle) => void,
   ): void {
     validateColorAttachments(targets);
     if (Boolean(geometry) !== Boolean(this.shader.meshVertex))
@@ -127,7 +128,8 @@ export class WebglColorAttachmentPass {
             gl.bindVertexArray(vao);
             gl.bindBuffer(GL.ARRAY_BUFFER, buffer);
           }
-        } else gl.drawArrays(GL.TRIANGLES, 0, 3);
+        } else if (drawFullscreen) drawFullscreen(gl, this.program);
+        else gl.drawArrays(GL.TRIANGLES, 0, 3);
         for (const record of records) record.multisample?.resolve();
       } finally {
         flags.forEach((flag, i) => {

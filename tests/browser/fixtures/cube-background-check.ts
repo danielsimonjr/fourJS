@@ -665,6 +665,24 @@ export function registerCubeBackgroundTest(): void {
     if (r.restored) expect(r.restored).toEqual([0x8006, 0x8006, 0, 0, 0, 0]);
   });
 
+  test("scalar volume projections match r187 for maximum intensity and lit isosurfaces", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "scalar-volume-page.ts",
+      "[data-scalar-volume='ready']",
+    );
+    const results = await page.evaluate(
+      (gpu) => window.scalarVolumeProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    for (const row of results) {
+      expect(row.visible, JSON.stringify(row)).toBeGreaterThan(8);
+      expect(row.bad, JSON.stringify(row)).toBeLessThanOrEqual(3);
+      expect(row.mean, JSON.stringify(row)).toBeLessThan(1.2);
+    }
+  });
   test("hashed transparency matches r187 layer populations and preserves repeatable depth coverage", async ({
     page,
   }, info) => {
