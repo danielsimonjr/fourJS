@@ -128,3 +128,5 @@ export {
   type BlendFactor,
 } from "./custom-blending.js";
 export { PointMaterial, type PointMaterialOptions } from "./point-material.js";
+
+export { MaterialUniformGroup } from "./uniform-group.js";

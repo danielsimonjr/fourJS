@@ -572,6 +572,27 @@ export function registerCubeBackgroundTest(): void {
       expect(frame.alpha).toBe(255);
     }
   });
+  test("shared uniform groups update two materials and detach their values independently", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "shared-uniform-page.ts",
+      "[data-shared-uniform='ready']",
+    );
+    const frames = await page.evaluate(
+      (gpu) => window.sharedUniformProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    const red = [255, 0, 0, 255],
+      green = [0, 255, 0, 255],
+      blue = [0, 0, 255, 255];
+    expect(frames).toEqual([
+      [red, red],
+      [green, green],
+      [blue, green],
+    ]);
+  });
   test("arcball rings render at the picked pivot on native targets", async ({
     page,
   }, info) => {
