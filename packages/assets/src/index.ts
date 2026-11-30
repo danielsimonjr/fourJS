@@ -351,7 +351,10 @@ export type { ColladaLight, ColladaCamera } from "./collada-optics.js";
 export { sampleColladaMorph, type ColladaMorph } from "./collada-morph.js";
 
 export { type ColladaSkin, type ColladaSkinInstance } from "./collada-skin.js";
-export { sampleColladaSkin } from "./collada-skin-pose.js";
+export {
+  sampleColladaSkin,
+  sampleColladaSkinGeometry,
+} from "./collada-skin-pose.js";
 export {
   sampleColladaTrack,
   type ColladaAnimationTrack,
@@ -369,4 +372,11 @@ export {
   type UltraHdrImage,
   type UltraHdrLoaderOptions,
 } from "./ultra-hdr.js";
+
+export { composeColladaJointMatrix } from "./collada-visual.js";
+export type {
+  ColladaJoint,
+  ColladaJointBinding,
+} from "./collada-kinematics.js";
+
 export { createKmzLoader, type KmzAsset } from "./kmz.js";
