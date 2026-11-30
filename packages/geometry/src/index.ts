@@ -269,3 +269,7 @@ export {
   worldWideLineGeometry,
   type WorldWideLineOptions,
 } from "./world-wide-lines.js";
+export {
+  parseThreeBufferGeometry,
+  type ThreeGeometryAsset,
+} from "./three-geometry-json.js";

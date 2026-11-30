@@ -236,3 +236,11 @@ Use `packUnsignedNormals(normals, "cartesian" | "angles")` for Three.js DEFAULT 
 ### Weighted surface sampling
 
 Pass a vertex attribute name as the third argument to `new MeshSurfaceSampler(geometry, random, "density")` to bias sampling by its decoded first component. Each triangle contributes its area times the mean density at its vertices. Mark the attribute dirty after editing its storage. The next sample refreshes the distribution. External per-vertex weight arrays are also supported via the same argument and require an explicit `rebuild()` after edits.
+
+## Three.js BufferGeometry JSON
+
+`parseThreeBufferGeometry(await assets.load(url, jsonLoader))` returns a native `geometry`, its authored name, UUID, user data, optional bounding sphere and instance count. For a standalone line or point geometry, pass `{ mode: "lines" }` or `{ mode: "points" }`. Three stores primitive topology on the scene object. Native culling continues to compute bounds from the imported geometry.
+
+The reader accepts explicit attribute data, including packed and interleaved buffers, normalized integer attributes, material groups, up to four position/normal/tangent morphs, and custom vertex and instance attributes. Instance divisors expand into individual rows. Custom keys that cannot serve as native shader identifiers retain the original key in the attribute's `semantic`. `maximumDecodedBytes` bounds cumulative typed-array allocations, including expansion.
+
+Parameter-only shapes such as an unmodified Three `BoxGeometry` require the corresponding shape constructor. This reader accepts Float32 and signed/unsigned 8-, 16- and 32-bit integer attributes with one to four components. Usage hints and GPU-specific attribute type hints are outside the exchange surface. Geometry JSON does not serialize the draw range. Native instance placement and the number of submitted instances are selected by the application.
