@@ -30,6 +30,8 @@ Reviewed **2026-11-30** through native guided denoising and VRML extrusion. [Rev
 - **Format scope.** The r187 EXR loader explicitly rejects ripmapped tiles. The native loader documentation records its accepted encodings and limits. [r187 tile handling](https://github.com/mrdoob/three.js/blob/r187/examples/jsm/loaders/EXRLoader.js#L2402-L2403) · [Asset formats](packages/assets/README.md)
 - **XR hardware.** Record the headset, browser, negotiated features and per-eye result for controller tracking, depth and video layers. Existing simulated session fixtures remain reproducible in Chromium.
 
+Run `node tools/docs/three-parity-inventory.mjs --json` to enumerate the reference API locally. The r187 bundles export 443 names from `three`, 637 from `three/webgpu` and 819 from `three/tsl`. These sets overlap and include constants. The inventory also lists 483 JavaScript modules under `examples/jsm`, including the add-on barrel and excluding the vendored `libs` directory. Each export lists the directly declared public methods and accessors the scanner can identify. Inherited methods, instance fields assigned at runtime, and behavioral equivalence require separate review.
+
 Use the pinned `three@0.187.0` in `packages/math` to inspect the reference implementation and inventory. [Core modules](https://github.com/mrdoob/three.js/tree/r187/src) · [Loaders](https://github.com/mrdoob/three.js/tree/r187/examples/jsm/loaders) · [Exporters](https://github.com/mrdoob/three.js/tree/r187/examples/jsm/exporters) · [Other add-ons](https://github.com/mrdoob/three.js/tree/r187/examples/jsm)
 
 ## 2026-11-29 — 3D path traversal
