@@ -1,3 +1,4 @@
+import type { Viewport } from "@fourjs/scene";
 import type { SceneLights } from "@fourjs/render";
 import type {
   GpuBindGroupEntry,
@@ -25,3 +26,17 @@ export function setWgpuProbeGrid(value: WgpuIesLighting): void {
 }
 /** Installed spatial lighting operations. */
 export let wgpuProbeGrid: WgpuIesLighting | undefined;
+
+type ClusterPipeline = Omit<WgpuIesLighting, "update"> & {
+  update(
+    device: GpuDevice,
+    lights: SceneLights,
+    views: readonly Viewport[],
+  ): boolean;
+};
+/** Optional Standard material cluster storage and shader functions. */
+export let wgpuClusters: ClusterPipeline | undefined;
+/** Installs clustered Standard rendering before renderer initialization. */
+export function setWgpuClusters(value: ClusterPipeline): void {
+  wgpuClusters = value;
+}

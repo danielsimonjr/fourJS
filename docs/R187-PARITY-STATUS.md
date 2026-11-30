@@ -59,10 +59,10 @@ The CLI returns 483 modules: 482 in the 35 authored families below and the `Addo
 | geometries     |      22 | Partial. Parametric solids, polyhedra, torus knots and tube geometry have construction coverage. [Primitive tests](../packages/geometry/tests/primitives-3d.test.ts)                                                                                                                                         |
 | gpgpu          |       2 | Both sort modules have native WebGPU readbacks against r187, covering duplicate keys, stepped sorting and non-power-of-two input lengths. [Unit tests](../packages/render-webgpu/tests/gpu-sort.test.ts) · [GPU comparisons](../tests/browser/fixtures/gpu-sort-page.ts)                                     |
 | helpers        |      14 | Partial. Probe grids, textures and view navigation have helper tests. [Probe grid helper](../packages/fourjs/tests/light-probe-grid-helper.test.ts) · [View helper](../packages/fourjs/tests/view-helper.test.ts)                                                                                            |
-| inspector      |      41 | Partial. Live parameter controls have a Chromium comparison with r187. Renderer timelines, texture viewing, persistent settings and extension editors remain open. [Inspector operations](guides/three-inspector.md)                                                                                         |
+| inspector      |      41 | Partial. Live parameter editing and 2D texture browsing have r187 Chromium comparisons. Renderer timelines, split views, persistent settings and extension editors remain open. [Inspector operations](guides/three-inspector.md)                                                                            |
 | interaction    |       1 | Native InteractionManager projects live HTMLTexture elements to mesh front bounds. Chromium compares the CSS projection matrix and delivers a real click. [DOM projection fixture](../tests/browser/dom-overlay.spec.ts)                                                                                     |
 | interactive    |       4 | Chromium compares drag selection, HTMLMesh GUI pixels and inputs, and texture-coordinate pointer/XR hits. [Marquee](../tests/browser/selection-helper.spec.ts) · [HTML mesh](../tests/browser/fixtures/html-mesh-page.mjs) · [UV hits](../tests/browser/dom-overlay.spec.ts)                                 |
-| lighting       |      11 | Partial. Probe grids, clustered point/spot Lambert pixels and dynamic light batches have reference tests. Clustered PBR, LightMapper and voxel GI remain open. [Lighting comparisons](guides/three-light-functions.md)                                                                                       |
+| lighting       |      11 | Partial. Probe grids, clustered Lambert and Standard/PBR pixels, and dynamic point/spot batches have reference tests. LightMapper and voxel GI remain open. [Lighting comparisons](guides/three-light-functions.md)                                                                                          |
 | lights         |       7 | Partial. Cube-to-probe generation and area emitters have native evidence. SunLight and its shadow/node variants remain to be assessed independently. [Lighting ledger](../TODO.md#threejs-functional-parity) · [Area emitter pixels](../tests/browser/fixtures/rect-area-light-page.ts)                      |
 | lines          |      10 | Partial. Native wide lines support world and screen widths; grouped submissions and CPU picking have separate tests. The WebGPU node variants require separate coverage. [Geometry and picking ledger](../TODO.md#threejs-functional-parity)                                                                 |
 | loaders        |      73 | Partial. glTF/GLB, FBX, COLLADA, USD, EXR and many geometry/image formats have bounded parser or native scene fixtures. Format features, external decoders and reject paths differ. [Format ledger](../TODO.md#verification-scope) · [FBX animation](../packages/assets/tests/fbx-animation.test.ts)         |
@@ -87,7 +87,19 @@ The 73 loader-family paths include 53 top-level loader modules and 20 nested sup
 
 ### Curve evidence
 
-All 14 CurveExtras paths match sampled r187 positions. NURBS curve derivatives, surfaces and volumes have direct comparisons. Remaining NURBSUtils operations need individual mapping. [CurveExtras](../packages/motion/tests/classic-trajectories.test.ts) · [NURBS](../packages/motion/tests/arc-length-path.test.ts)
+All 14 CurveExtras paths match sampled r187 positions. NURBS curve derivatives, surfaces and volumes have direct comparisons. [CurveExtras](../packages/motion/tests/classic-trajectories.test.ts) · [NURBS](../packages/motion/tests/arc-length-path.test.ts)
+
+The pinned `NURBSUtils.js` module exports ten functions. Native curve time is measured in seconds, and native basis and lattice sampling use normalized parameters. [r187 source](https://github.com/mrdoob/three.js/blob/r187/examples/jsm/curves/NURBSUtils.js)
+
+| r187 function                                | Native operation                                                                                | Comparison                                                                         |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `findSpan`, `calcBasisFunctions`             | `sampleNurbsBasis` returns the active span and nonzero weights                                  | [Basis tests](../packages/motion/tests/nurbs-basis.test.ts)                        |
+| `calcBasisFunctionDerivatives`               | Supply a derivative order to `sampleNurbsBasis`                                                 | [Repeated knots and nonunit domains](../packages/motion/tests/nurbs-basis.test.ts) |
+| `calcBSplinePoint`, `calcBSplineDerivatives` | `NurbsTrajectory.sampleHomogeneous` returns weighted coordinates or their time derivative       | [Weighted cubic comparisons](../packages/motion/tests/arc-length-path.test.ts)     |
+| `calcKoverI`                                 | `MathUtils.binomialCoefficient`                                                                 | [496 reference values](../packages/math/tests/math-utils.test.ts)                  |
+| `calcRationalCurveDerivatives`               | `rationalCurveDerivatives` converts successive homogeneous derivatives to Cartesian derivatives | [Sixth-order comparison](../packages/motion/tests/arc-length-path.test.ts)         |
+| `calcNURBSDerivatives`                       | `NurbsTrajectory.sampleDerivative` evaluates the requested Cartesian derivative                 | [Trajectory tests](../packages/motion/tests/arc-length-path.test.ts)               |
+| `calcSurfacePoint`, `calcVolumePoint`        | `NurbsLattice.getPoint` evaluates a two- or three-axis rational lattice                         | [Surface and volume comparisons](../packages/motion/tests/arc-length-path.test.ts) |
 
 ## TSL and WebGPU
 
@@ -102,7 +114,7 @@ The native contracts govern new parity work. Sections 54, 57–63 and 77–82 sp
 Candidate follow-ups ordered by dependency and testability:
 
 1. **TSL and compute.** Map control flow, functions, data access and storage operations to native graph and trusted compute facilities. Use the verified sorting workloads as end-to-end cases when extending workgroup operations.
-2. **Lighting.** Extend clustered assignment to standard/PBR materials, then compare light mapping and voxel GI against the pinned renderer.
+2. **Lighting.** Compare light mapping and voxel GI against the pinned renderer.
 3. **Loaders and exporters.** Build a per-format ledger with external-resource handling, bounds, materials, animation and round-trip scope. The 73 loader and eight exporter modules span very different contracts.
 4. **Interactive tooling and content generation.** Audit event routing and offscreen worker presentation independently of the inspector UI. For generators, pin random input and compare hierarchy, transforms and geometry before image-level comparisons.
 

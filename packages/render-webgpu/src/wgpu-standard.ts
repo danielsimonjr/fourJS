@@ -112,7 +112,7 @@ import { IRIDESCENCE_WGSL } from "./wgpu-iridescence.js";
  * written 0, so a zero default is "no change" exactly as in GL).
  */
 
-import { wgpuIes, wgpuProbeGrid } from "./wgpu-ies-registry.js";
+import { wgpuClusters, wgpuIes, wgpuProbeGrid } from "./wgpu-ies-registry.js";
 import {
   SURFACE_EMISSIVE_BINDING,
   SURFACE_COAT_BINDING,
@@ -575,7 +575,7 @@ fn materialUv(${surface.secondaryUv ? "primary: vec2<f32>, secondary: vec2<f32>"
   const lightUv = surface.secondaryUv
     ? "select(input.uv,input.uv1,(u32(draw.diffuseFlags)&8u)!=0u)"
     : "input.uv";
-  return `${drawBlock}
+  const source = `${drawBlock}
 
 ${shadow ? SHADOW_LIGHT_UNIFORM_WGSL : LIGHT_UNIFORM_WGSL}${
     map
@@ -963,4 +963,5 @@ var indirect = environmentLobe(n, v, diffuseColor*(1.0-0.157*max(max(sheen.r,she
   return result;
 }
 `;
+  return wgpuClusters?.shader(source) ?? source;
 }

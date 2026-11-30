@@ -1,3 +1,4 @@
+import { registerTextureInspectorTest } from "./fixtures/inspector-texture-check.js";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
 import { build } from "vite";
@@ -69,3 +70,5 @@ test("parameter controls change live camera projection and scene properties like
   );
   await expect(native.locator("details")).toHaveCount(0);
 });
+
+registerTextureInspectorTest();
