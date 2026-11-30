@@ -146,10 +146,19 @@ test("accepts the verified SHA, skips an older SHA and fails closed when main ca
 test("release consumes all verification results without queuing a status runner", () => {
   const aggregate = ci.jobs.ci;
   assert.equal(aggregate.if, "always() && !inputs.release_verification");
-  assert.equal(
-    aggregate.steps.at(-1).run,
-    'test "$RESULTS" = success,success,success,success',
-  );
+  assert.equal(ci.jobs.scope.if.includes("!inputs.release_verification"), true);
+  for (const job of [
+    ci.jobs.checks,
+    ci.jobs.unit,
+    ci.jobs.coverage,
+    ci.jobs.browser,
+  ]) {
+    assert.equal(job.needs, "scope");
+    assert.equal(
+      job.if,
+      "always() && !cancelled() && needs.scope.outputs.prose != 'true'",
+    );
+  }
   assert.deepEqual(ci.permissions, { contents: "read" });
   const tip = ci.jobs.checks.steps.at(-1);
   assert.equal(tip.id, "tip");
