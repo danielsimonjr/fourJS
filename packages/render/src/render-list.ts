@@ -120,6 +120,7 @@ import {
   isLayerMask,
   layersMatch,
   type LayerMask,
+  type LOD,
   type Node,
   type PoseBuffer,
   type Skeleton,
@@ -1349,9 +1350,10 @@ function collectSpriteItem(
 
 /** A pooled, world-space gate for one level, chained through nested LOD groups. */
 interface LodRange {
+  group: LOD;
+  node: Node;
   parent: LodRange | null;
   min: number;
-  max: number;
   x: number;
   y: number;
   z: number;
@@ -1372,7 +1374,7 @@ function levelRange(
   if (index < 0) return inherited;
   let range = pool.lod.get(node);
   if (range === undefined) {
-    range = { parent: null, min: 0, max: Infinity, x: 0, y: 0, z: 0 };
+    range = { group, node, parent: null, min: 0, x: 0, y: 0, z: 0 };
     pool.lod.set(node, range);
   }
   let world = group.transform.worldMatrix;
@@ -1385,7 +1387,7 @@ function levelRange(
   range.y = e[13];
   range.z = e[14];
   range.min = index === 0 ? 0 : levels[index].distance;
-  range.max = levels[index + 1]?.distance ?? Infinity;
+  range.group = group;
   range.parent = inherited;
   return range;
 }
