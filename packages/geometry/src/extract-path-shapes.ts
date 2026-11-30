@@ -1,9 +1,5 @@
-import {
-  doubleSignedArea,
-  groupPathRings,
-  type Path,
-  type PathFillRings,
-} from "./path.js";
+import { doubleSignedArea } from "./contour-area.js";
+import { groupPathRings, type Path, type PathFillRings } from "./path.js";
 import { samplePathContours } from "./path-points.js";
 import type { Point2D } from "./tessellation.js";
 
