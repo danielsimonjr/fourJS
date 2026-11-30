@@ -217,28 +217,32 @@ export class Mesh<M extends Material = SurfaceMaterial> extends Renderable<M> {
     return this.updateCpuGeometry();
   }
 
-  /** Updates the CPU pose; render interpolation may supply render-only worlds. */
+  /** Updates the CPU pose. Spatial queries can request the current posed vertices even when rendering uses a GPU palette. */
   updateCpuGeometry(
     worldOf?: (node: Node) => Matrix4,
     material: Material = this.material,
+    includeGpuPose = false,
   ): BufferGeometry {
     const source = super.geometry;
     const skeleton = this.skeleton;
-    if (
-      !skeleton &&
-      material.kind === "standard" &&
-      (source.positions1 ||
-        source.normals1 ||
-        source.tangents1 ||
-        source.extraMorphTargets?.length)
-    ) {
-      const weights = this.morphTargetWeights;
-      if (weights)
-        return (this.#cpuMorphing ??= new CpuMorphing(source)).update(weights);
+    if (!skeleton) {
+      if (
+        (includeGpuPose || material.kind === "standard") &&
+        (source.positions1 ||
+          source.normals1 ||
+          source.tangents1 ||
+          source.extraMorphTargets?.length)
+      ) {
+        const weights = this.morphTargetWeights;
+        if (weights)
+          return (this.#cpuMorphing ??= new CpuMorphing(source)).update(
+            weights,
+          );
+      }
+      return source;
     }
     if (
-      this.skinningModeForMaterial(material) !== "cpu" ||
-      skeleton === null ||
+      (!includeGpuPose && this.skinningModeForMaterial(material) !== "cpu") ||
       !source.joints ||
       !source.weights
     ) {

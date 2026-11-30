@@ -173,6 +173,8 @@ Create one `AfterimagePass(damp)` per independent view. After drawing the curren
 
 `new FrustumArray().setFromCameras(views, depthRange)` caches the union of native cameras or viewports for visibility queries. Each viewport may override `depthRange`. Query points, spheres, axis-aligned boxes, native renderables or sprites in world space. Refresh the collection after changing a camera. An empty collection has no visible points or objects.
 
+`setBoxFromObject(box, root)` replaces a world-space Box3 with the bounds of the root and its descendants. `expandBoxByObject(box, root)` adds the subtree to the existing box. Both include geometry on hidden nodes and hidden batch instances. The default transforms cached local boxes. Pass `true` as the third argument for tighter bounds computed from individual posed vertices. Skinning and morphing follow the current pose in either mode.
+
 ### Lens flares
 
 Add a `Lensflare` to a scene or light and attach `LensflareElement` textures. Render the camera view into a target with `depthTexture: true`, then execute the passes returned by `createLensflarePasses({ flare, view, source, target })` in order. Both native GPU backends use their registered node-material pipeline. The camera view and source dimensions determine each element’s framebuffer-pixel size. The distance runs from the source at 0 through the viewport center at 0.5 to the opposite side at 1.
