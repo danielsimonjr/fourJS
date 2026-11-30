@@ -81,7 +81,7 @@ Store absolute tangent directions as three floats per vertex in `tangents1` and 
 
 ## Instance attribute ordering
 
-`sortInstanceAttributes(source, compare)` returns a stable permutation and copies each instance’s transform, color and custom attribute tuples into the same order. The comparator receives original indices and the returned `order` maps sorted entries back to them.
+`sortInstanceAttributes(source, compare)` returns a stable permutation and copies each instance’s transform, color and custom attribute tuples into the same order. The comparator receives original indices and the returned `order` maps sorted entries back to them. For preallocated draws, pass the active `count` and total `capacity`. Sorting preserves inactive records for later reuse.
 
 ## Mesh simplification
 

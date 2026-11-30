@@ -1,3 +1,12 @@
+import {
+  BufferGeometry,
+  Color,
+  InstancedBufferAttribute,
+  InstancedMesh,
+  Matrix4,
+  MeshBasicMaterial,
+} from "three";
+import { sortInstancedMesh } from "three/addons/utils/SceneUtils.js";
 import { expect, it } from "vitest";
 import { sortInstanceAttributes, type VertexArray } from "../src/index.js";
 it("sorts full transform, tint and custom ID tuples stably and preserves source bits", () => {
@@ -43,4 +52,44 @@ it("supports empty instance sets and rejects mismatched records before sorting",
     [2, 0],
   ])
     expect(() => run(count, length)).toThrow(RangeError);
+});
+
+it.each([0, 1, 3, 5])(
+  "matches r187 instance sorting with %i active slots in preallocated streams",
+  (count) => {
+    const geometry = new BufferGeometry();
+    const mesh = new InstancedMesh(geometry, new MeshBasicMaterial(), 5);
+    mesh.count = count;
+    const ranks = [2, 0, 0, -4, 1];
+    const ids = Uint16Array.from([10, 11, 20, 21, 30, 31, 40, 41, 50, 51]);
+    geometry.setAttribute("id", new InstancedBufferAttribute(ids, 2));
+    for (let i = 0; i < 5; i++) {
+      mesh.setMatrixAt(i, new Matrix4().makeTranslation(i, -i, i * 2));
+      mesh.setColorAt(i, new Color(i / 5, 0.2, 1));
+    }
+    const attrs = new Map<string, VertexArray>([
+      ["matrix", mesh.instanceMatrix.array.slice()],
+      ["color", mesh.instanceColor!.array.slice()],
+      ["id", ids.slice()],
+    ]);
+    const compare = (a: number, b: number) => ranks[a] - ranks[b];
+    sortInstancedMesh(mesh, compare);
+    const result = sortInstanceAttributes(
+      { count, capacity: 5, attributes: attrs },
+      compare,
+    );
+    expect(result.attributes.get("matrix")).toEqual(mesh.instanceMatrix.array);
+    expect(result.attributes.get("color")).toEqual(mesh.instanceColor!.array);
+    expect(result.attributes.get("id")).toEqual(ids);
+    expect(result.order.length).toBe(count);
+    mesh.material.dispose();
+    geometry.dispose();
+  },
+);
+it("rejects capacities smaller than the draw or incompatible with the streams", () => {
+  const attributes = new Map([["id", new Uint16Array(5)]]);
+  for (const capacity of [1, 3, NaN, 2.5])
+    expect(() =>
+      sortInstanceAttributes({ count: 2, capacity, attributes }, () => 0),
+    ).toThrow(RangeError);
 });

@@ -87,7 +87,7 @@ LDraw models can be flattened into material batches with world-space normals and
 
 WorkerPool supports deferred factory setup and replacement. [r187 queue and worker lifecycle comparison](../packages/core/tests/worker-creator-reference.test.mjs)
 
-SceneUtils expands active instance matrices into editable mesh children. [r187 instance expansion](../packages/fourjs/tests/instance-mesh-group.test.mjs)
+SceneUtils expands active instance matrices into editable mesh children. [r187 instance expansion](../packages/fourjs/tests/instance-mesh-group.test.mjs) Sorting active instances in preallocated streams preserves inactive matrices, colors and custom records, as verified against r187 SceneUtils.
 
 SceneUtils material helpers support extracting independent meshes by material slot and layering materials over a shared geometry. [r187 material group comparisons](../packages/fourjs/tests/material-mesh-groups.test.mjs)
 
