@@ -66,7 +66,15 @@ it("finds named clips and clones keys, derivative handles, and marker records in
     tracks: [{ ...custom.tracks[0], clone: undefined }],
   });
   expect(() => cloneClip(subclip(uncloneable, 0, 1))).toThrow(/clone/);
-  expect(() => trimClipToDuration(custom)).toThrow(/trim/);
+  expect(trimClipToDuration(custom).tracks[0].times).toEqual([0, 1]);
+  expect(() =>
+    trimClipToDuration(
+      new AnimationClip({
+        name: "external",
+        tracks: [{ ...custom.tracks[0], trim: undefined }],
+      }),
+    ),
+  ).toThrow(/trim/);
   expect(() => trimClipToDuration(original, -1)).toThrow(/duration/);
 });
 it("stably permutes packed arrays and typed storage while preserving the original buffers", () => {
@@ -146,5 +154,5 @@ it("uses half-open frame ranges, preserves channel offsets and shifts markers an
   expect((cut.tracks[0] as BezierKeyframeTrack<number>).outHandles[0]).toBe(0);
   expect(clipFromFrameRange(c, 100, 101).tracks).toEqual([]);
   expect(() => clipFromFrameRange(c, 2, 1)).toThrow(/bounds/);
-  expect(() => clipFromFrameRange(subclip(c, 0, 2), 0, 60)).toThrow(/authored/);
+  expect(clipFromFrameRange(subclip(c, 0, 2), 0, 60).duration).toBe(1.5);
 });
