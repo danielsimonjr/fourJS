@@ -1082,6 +1082,29 @@ describe("buffers (§96)", () => {
     expect(seen).toEqual(["/abs/data.bin", "https://cdn.example/data.bin"]);
   });
 
+  it("fetches a root-relative buffer from the external model's own host when opted in", async () => {
+    const { bytes } = pack(TRI_POSITIONS, TRI_INDICES);
+    const document = corrupt(triangleDocument(), (c) => {
+      (c["buffers"] as { uri: string }[])[0].uri =
+        "/shared/mesh.bin?q=1#geometry";
+    });
+    const seen: string[] = [];
+    const asset = await createGltfLoader({
+      allowAbsoluteUris: true,
+      fetch: (url) => {
+        seen.push(url);
+        return Promise.resolve(bytesResponse(bytes));
+      },
+    }).load(
+      jsonResponse(document),
+      "https://cdn.example:8043/models/robot.gltf?revision=2",
+    );
+    expect(seen).toEqual([
+      "https://cdn.example:8043/shared/mesh.bin?q=1#geometry",
+    ]);
+    expect(asset.meshes[0].primitives[0].positions).toEqual(TRI_POSITIONS);
+  });
+
   it("clamps .. above the base's root and keeps the resolution lexical", async () => {
     const { bytes } = pack(TRI_POSITIONS, TRI_INDICES);
     const seen: string[] = [];
