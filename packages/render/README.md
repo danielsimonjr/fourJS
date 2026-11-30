@@ -267,6 +267,12 @@ Both source targets remain caller-owned.
 
 For native BC1–BC6H, ETC2 RGB and punch-through alpha, EAC R/RG or ASTC 6×6, call `registerExtendedTextureFormats()` before creating textures or reading renderer capabilities. Basic BC7, ETC2 RGBA and ASTC 4×4 are built in. The format descriptor supplies the block byte count and dimensions for all authored mip levels.
 
+### Directional shadow cascades
+
+Set `sun.shadow.cascades` to 2–4 to fit stabilized shadow maps to the first viewport camera. Set `cascadeBreaks(count, near, far)` to return the far edge of each slice as a fraction of the effective shadow distance. For example, `() => [0.2, 0.5, 1]` places the edges of three slices at 10, 25 and 50 metres when `far` is 50. Breaks must increase from beyond the near plane and end at one. Without a callback, `cascadeLambda` controls practical splitting.
+
+Set `cascadeFade` to a fraction in 0–1 to blend the end of each slice into the next. The final slice fades to full visibility at the shadow distance. Zero selects a hard boundary. WebGL requires `registerGlShadowAtlas()` before initialization.
+
 ### Inspecting a live shadow atlas
 
 Attach one `ShadowMapViewer` to the renderer before rendering the shadow-casting scene. Register the backend's node-material pipeline to enable its screen-graph pass. After each scene render, call `viewer.render(light, { x, y, width, height }, target, face)`. Destination coordinates are pixels measured from the bottom left. Omit the target to draw on the canvas. Directional cascades and point-light faces use zero-based indices. An absolute tile number can replace the light. The grayscale output is one minus stored depth, so a cleared texel is black. A missing tile returns `false`. Call `viewer.dispose()` to detach it. The renderer owns the shadow map and the caller owns any destination.

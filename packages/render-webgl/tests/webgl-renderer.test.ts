@@ -5351,7 +5351,7 @@ function litRenderable(
 }
 
 describe("LitProgram — compilation and linking (§61, §68, §89)", () => {
-  it("compiles both stages, links, and resolves the thirty-four uniforms", () => {
+  it("compiles both stages, links, and resolves the material, lighting and shadow uniforms", () => {
     const gl = createFakeGl();
 
     const program = LitProgram.create(gl);
@@ -5408,6 +5408,7 @@ describe("LitProgram — compilation and linking (§61, §68, §89)", () => {
       "shadowPunctualParams",
       "shadowPunctualRange",
       "shadowSpotMatrix",
+      "shadowCascadeFade",
     ]);
     expect(program.disposed).toBe(false);
   });
@@ -8633,6 +8634,7 @@ describe("StandardProgram — compilation and linking (§59, §61, §89)", () =>
       "shadowPunctualParams",
       "shadowPunctualRange",
       "shadowSpotMatrix",
+      "shadowCascadeFade",
       "alphaCutoff",
       "unlitMode",
       "alphaMaskEnabled",
