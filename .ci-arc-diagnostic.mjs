@@ -16,7 +16,11 @@ else {
     differentText+=Number(a.written!==b.written);
     for(let t=0;t<a.rings.length;t++) {
       const l=a.rings[t],r=b.rings[t];
-      if(JSON.stringify(l.map(p=>p.length))!==JSON.stringify(r.map(p=>p.length))){ringDifferences++;continue;}
+      if(JSON.stringify(l.map(p=>p.length))!==JSON.stringify(r.map(p=>p.length))){ringDifferences++;
+        function distance(p,a,b) { const u=b.x-a.x,v=b.y-a.y; const t=Math.max(0,Math.min(1,((p.x-a.x)*u+(p.y-a.y)*v)/(u*u+v*v)||0));return Math.hypot(p.x-a.x-t*u,p.y-a.y-t*v); }
+        function deviation(from,to) {return Math.max(...from.map(p=>Math.min(...to.slice(1).map((q,i)=>distance(p,to[i],q)))));}
+        console.log("Differing tessellation",a.name,TOLERANCES[t],l.map(p=>p.length),r.map(p=>p.length),l.map((line,j)=>Math.max(deviation(line,r[j]),deviation(r[j],line))));
+        continue;}
       for(let j=0;j<l.length;j++)for(let k=0;k<l[j].length;k++)for(const axis of ["x","y"]){
         const x=l[j][k][axis],y=r[j][k][axis],d=Math.abs(x-y);
         if(d>0)coordinateDifferences++;
