@@ -26,7 +26,7 @@
  * - the first visible, enabled **hemisphere** light — a two-colour
  *   directional ambient (sky / ground) beside the scene term. Exactly
  *   one, the same first-match rule;
- * - up to {@link MAX_PUNCTUAL_LIGHTS} **point and spot** lights, flattened
+ * - up to {@link MAX_PUNCTUAL_LIGHTS} **point, spot and rectangular** lights, flattened
  *   into the four packed arrays a backend uploads as uniform arrays.
  *
  * and, since R-18 (2026-08-09), the **shadow** the directional light casts
@@ -46,7 +46,7 @@
  * The walk is the depth-first, insertion-ordered traversal of §6 — the same
  * order `render-list.ts` builds draws in and the same "first match" rule
  * `Scene.find*` uses — with `visible` and `enabled` pruning **whole subtrees**.
- * A scene with more than {@link MAX_PUNCTUAL_LIGHTS} punctual lights therefore
+ * A scene with more than {@link MAX_PUNCTUAL_LIGHTS} positional lights therefore
  * keeps the **first `MAX_PUNCTUAL_LIGHTS` in that order** and skips the rest:
  * a deterministic, authored, reproducible choice (§33), never "the nearest"
  * (which would flicker as the camera moves) and never "the brightest" (which
@@ -216,7 +216,7 @@ export interface PunctualShadowSource {
 }
 
 /**
- * How many of §68's **positional** lights — point and spot together — one
+ * How many of §68's **positional** lights — point, spot and rectangular emitters together — one
  * frame may shade with (R-17, 2026-08-09).
  *
  * §68 states no number, and Appendix A pins no light defaults, so this is a
