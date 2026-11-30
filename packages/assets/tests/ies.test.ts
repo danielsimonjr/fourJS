@@ -58,3 +58,14 @@ it("rejects malformed or oversized angular tables", async () => {
     createIesLoader({ maximumBytes: 1 }).load(new Response(s), "lamp.ies"),
   ).rejects.toThrow(/maximumBytes/);
 });
+
+it("validates photometric types, tilt orientations and angle counts", async () => {
+  const profile = fixture("0", "5 6 7");
+  for (const [from, to, message] of [
+    ["2 3 1 1", "2 3 1 9", /photometric/],
+    ["2 3 1 1", "2 3 0 1", /count/],
+    ["TILT=NONE", "TILT=INCLUDE\n4 1\n0\n1", /geometry/],
+  ] as const)
+    await expect(read(profile.replace(from, to))).rejects.toThrow(message);
+  await expect(read(fixture("0 361", "1 2 3 4 5 6", 2))).rejects.toThrow(/360/);
+});
