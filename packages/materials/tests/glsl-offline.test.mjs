@@ -34,3 +34,47 @@ it("rejects unsupported GLSL or inconsistent declarations", () => {
   ])
     expect(() => transpileGlsl(source)).toThrow();
 });
+
+it("reflects named sampler inputs and retains explicit mip, bias and gradient selection", () => {
+  for (const [call, mode] of [
+    ["texture2D(tex,uv)", "implicit"],
+    ["texture(tex,uv,1.0)", "bias"],
+    ["textureLod(tex,uv,2.0)", "level"],
+    ["textureGrad(tex,uv,vec2(.1),vec2(.2))", "grad"],
+  ]) {
+    const graph = transpileGlsl(
+      `uniform sampler2D tex; vec4 shade(vec2 uv){return ${call};}`,
+    );
+    const sample = graph.nodes[graph.color];
+    expect(sample).toMatchObject({ kind: "texture", name: "tex" });
+    if (mode !== "implicit") expect(sample).toHaveProperty(mode);
+    expect(
+      analyzeShaderGraph(graph).reflection.textures.map(
+        (texture) => texture.name,
+      ),
+    ).toEqual(["tex"]);
+  }
+  for (const source of [
+    "uniform sampler2D tex; uniform float tex;",
+    "uniform float tex; uniform sampler2D tex;",
+    "uniform sampler2D tex; uniform sampler2D tex;",
+  ])
+    expect(() =>
+      transpileGlsl(source + "vec4 shade(vec2 uv){return vec4(0.);}"),
+    ).toThrow(/duplicate/);
+  expect(() =>
+    transpileGlsl("vec4 shade(vec2 uv){return texture(missing,uv);}"),
+  ).toThrow(/sampler2D/);
+});
+
+it("binds only used ShaderToy builtins and reflects channel textures", () => {
+  const compile = (body) =>
+    transpileGlsl(`void mainImage(out vec4 dst, vec2 p){${body}}`);
+  const plain = compile("dst=vec4(iTime); return;");
+  expect(plain.nodes.map((n) => n.kind)).toEqual(["time", "compose"]);
+  const sampled = compile("dst=texture(iChannel3,p/iResolution.xy);");
+  const { reflection } = analyzeShaderGraph(sampled);
+  expect(reflection.textures.map((t) => t.name)).toEqual(["iChannel3"]);
+  expect(reflection.uniforms.map((u) => u.name)).toEqual(["iResolution"]);
+  expect(() => compile("dst=texture(iChannel4,p);")).toThrow(/sampler/);
+});

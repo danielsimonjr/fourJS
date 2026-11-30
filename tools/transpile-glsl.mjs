@@ -25,6 +25,12 @@ const unary = new Set([
   "sqrt",
   "tan",
 ]);
+const samplings = new Set([
+  "texture",
+  "texture2D",
+  "textureLod",
+  "textureGrad",
+]);
 const binary = new Set([
   "cross",
   "distance",
@@ -50,6 +56,7 @@ export function transpileGlsl(source) {
   const lexer = new RegExp(token);
   const builder = new ShaderGraphBuilder("screen");
   const names = new Map();
+  const samplers = new Set();
   let cursor = 0,
     start = 0,
     current;
@@ -91,7 +98,8 @@ export function transpileGlsl(source) {
     return identifier();
   }
   function bind(name, value) {
-    if (names.has(name)) fail("duplicate variable " + name);
+    if (names.has(name) || samplers.has(name))
+      fail("duplicate variable " + name);
     names.set(name, value);
   }
   function call(name, args) {
@@ -109,6 +117,24 @@ export function transpileGlsl(source) {
       return builder.ternary(name, ...args);
     fail("unsupported function or argument count: " + name);
   }
+  function sample(operation) {
+    const name = identifier();
+    if (!samplers.has(name)) fail("expected declared sampler2D: " + name);
+    expect(",");
+    const texture = builder.sampler(name, expression());
+    let value = texture;
+    if (operation === "textureLod") {
+      expect(",");
+      value = texture.level(expression());
+    } else if (operation === "textureGrad") {
+      expect(",");
+      const dx = expression();
+      expect(",");
+      value = texture.grad(dx, expression());
+    } else if (take(",")) value = texture.bias(expression());
+    expect(")");
+    return value;
+  }
   function atom() {
     let result;
     if (take("-")) return builder.unary("negate", atom());
@@ -121,7 +147,8 @@ export function transpileGlsl(source) {
       advance();
     } else {
       const name = identifier();
-      if (take("(")) {
+      if (samplings.has(name) && take("(")) result = sample(name);
+      else if (take("(")) {
         const args = [];
         if (!take(")")) {
           do {
@@ -132,6 +159,10 @@ export function transpileGlsl(source) {
         result = call(name, args);
       } else {
         result = names.get(name);
+        if (typeof result === "function") {
+          result = result();
+          names.set(name, result);
+        }
         if (!result) fail("unknown variable " + name);
       }
     }
@@ -160,19 +191,55 @@ export function transpileGlsl(source) {
   }
   advance();
   while (take("uniform")) {
-    const declared = type(),
-      name = identifier();
+    const declared = take("sampler2D") ? "sampler2D" : type();
+    const name = identifier();
     expect(";");
-    bind(name, builder.uniform(name, declared));
+    if (declared === "sampler2D") {
+      if (names.has(name) || samplers.has(name))
+        fail("duplicate variable " + name);
+      samplers.add(name);
+    } else bind(name, builder.uniform(name, declared));
   }
-  expect("vec4");
-  expect("shade");
-  expect("(");
-  expect("vec2");
-  bind(identifier(), builder.uv());
+  let output;
+  if (take("void")) {
+    expect("mainImage");
+    expect("(");
+    expect("out");
+    expect("vec4");
+    output = identifier();
+    expect(",");
+    take("in");
+    expect("vec2");
+    const coordinate = identifier();
+    let resolution;
+    const screenSize = () =>
+      (resolution ??= builder.uniform("iResolution", "vec2"));
+    bind("iResolution", screenSize);
+    bind("iTime", () => builder.time());
+    bind(coordinate, () =>
+      builder.binary("multiply", builder.uv(), screenSize()),
+    );
+    for (const channel of [
+      "iChannel0",
+      "iChannel1",
+      "iChannel2",
+      "iChannel3",
+    ]) {
+      if (names.has(channel)) fail("expected sampler2D for " + channel);
+      samplers.add(channel);
+    }
+    if (names.has(output) || samplers.has(output))
+      fail("duplicate variable " + output);
+  } else {
+    expect("vec4");
+    expect("shade");
+    expect("(");
+    expect("vec2");
+    bind(identifier(), builder.uv());
+  }
   expect(")");
   expect("{");
-  while (current !== "return") {
+  while (current !== (output ?? "return")) {
     const declared = type(),
       name = identifier();
     expect("=");
@@ -182,9 +249,11 @@ export function transpileGlsl(source) {
       fail("initializer type differs for " + name);
     bind(name, value);
   }
-  expect("return");
+  expect(output ?? "return");
+  if (output) expect("=");
   builder.output.color = expression();
   expect(";");
+  if (output && take("return")) expect(";");
   expect("}");
   if (current) fail("unexpected trailing input");
   return builder.graph();

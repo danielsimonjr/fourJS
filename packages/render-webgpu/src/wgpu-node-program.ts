@@ -1,3 +1,5 @@
+import { resolveNodeEnvironment } from "@fourjs/render";
+import type { Node as SceneRoot } from "@fourjs/scene";
 import { nodeStorage } from "./wgpu-compute-storage.js";
 import { countDraw } from "@fourjs/render";
 import { ALPHA_HASH_WGSL } from "./alpha-hash.js";
@@ -1294,7 +1296,11 @@ export class WgpuNodePipelineStore
     return this.#disposed;
   }
 
-  beginFrame(items: readonly RenderItem[], viewCount: number): boolean {
+  beginFrame(
+    items: readonly RenderItem[],
+    viewCount: number,
+    root?: SceneRoot,
+  ): boolean {
     this.#cursorBytes = 0;
     if (this.#disposed) {
       return false;
@@ -1313,6 +1319,7 @@ export class WgpuNodePipelineStore
       if (item.kind !== "node") {
         continue;
       }
+      if (root) resolveNodeEnvironment(item.material, root);
       // `material.graph` is an application accessor on a structural double;
       // the renderer re-checks its own disposal after this call, and the
       // disposal check below keeps this store from allocating onto a dead

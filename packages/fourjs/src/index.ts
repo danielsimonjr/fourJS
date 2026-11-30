@@ -1,3 +1,4 @@
+export { TileCreasedNormalsPlugin } from "./tile-creased-normals.js";
 export { createCity, type CitySurface } from "./city-scene.js";
 export { instantiateMaterialXSurface } from "./materialx.js";
 export type { LwoMaterialOptions } from "./lwo-material.js";
@@ -457,3 +458,5 @@ export {
   type Md2Controls,
 } from "./md2-character-complex.js";
 export { loadMd2CharacterParts } from "./md2-character-loader.js";
+export { MorphBlendPlayback } from "./morph-playback.js";
+export { MorphClipPlayback } from "./morph-clip-playback.js";
