@@ -285,6 +285,33 @@ export function registerCubeBackgroundTest(): void {
       ).toBeLessThanOrEqual(1);
     }
   });
+  test("spotlight wire footprint and live colors match the r187 helper", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "spot-helper-page.mjs", "[data-spot-helper='ready']");
+    const frames = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            spotHelperProbe: (gpu: boolean) => Promise<
+              {
+                actual: number;
+                expected: number;
+                overlap: number;
+                wrongColor: number;
+              }[]
+            >;
+          }
+        ).spotHelperProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    for (const frame of frames) {
+      expect(frame.actual).toBeGreaterThan(50);
+      expect(frame.expected).toBeGreaterThan(50);
+      expect(frame.overlap, JSON.stringify(frames)).toBeGreaterThan(0.9);
+      expect(frame.wrongColor).toBe(0);
+    }
+  });
   test("cascade inspection draws split planes, frustum lines and separate shadow bounds", async ({
     page,
   }, info) => {
@@ -363,6 +390,22 @@ export function registerCubeBackgroundTest(): void {
         JSON.stringify(reference),
       ).toBeLessThanOrEqual(1);
     }
+    await loadProbe(
+      page,
+      "csm-node-reference.mjs",
+      "[data-csm-node-reference='ready']",
+    );
+    const csm = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            measureCsmNode(gpu: boolean): Promise<number[]>;
+          }
+        ).measureCsmNode(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(csm).toEqual([0, 0, 0, 255]);
+    expect(r.hardNode).toEqual(csm);
     expect(r.nodeValues).toEqual(r.values);
     expect(r.hard).toBe(0);
     expect(r.movedSun).toBe(255);
