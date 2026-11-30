@@ -106,11 +106,11 @@ interface Harness {
 }
 
 /** An initialized renderer over a fresh recording device, tape cleared. */
-async function initialized(): Promise<Harness> {
+async function initialized(reversedDepthBuffer = false): Promise<Harness> {
   const gpu = createRecordingGpu();
   const renderer = new WebgpuRenderer();
   await withHostGpu(gpu.gpu, async () => {
-    await renderer.initialize({ canvas: gpu.canvas });
+    await renderer.initialize({ canvas: gpu.canvas, reversedDepthBuffer });
   });
   renderer.resize(256, 256, 1);
   gpu.reset();
@@ -599,6 +599,32 @@ it("queries only clipped-in bounds and caches depth-format pipelines", async () 
   await expect(query([box])).rejects.toThrow(/live/);
   renderer.dispose();
 });
+
+it.each([
+  [false, "less-equal", 0.25],
+  [true, "greater-equal", 0.75],
+] as const)(
+  "maps the nearest queried bound to the active depth convention (%s)",
+  async (reversed, compare, depth) => {
+    const { renderer, gpu } = await initialized(reversed);
+    const target = new RenderTarget({ width: 16, height: 16 });
+    const box = new Box3(
+      new Vector3(-0.5, -0.5, -0.5),
+      new Vector3(0.5, 0.5, 0.5),
+    );
+    expect(
+      await queryBoundsVisibility(renderer, target, new Matrix4(), [box]),
+    ).toEqual([true]);
+    expect(
+      gpu.calls.find((c) => c.name === "device.createRenderPipeline")?.args[0],
+    ).toMatchObject({ depthStencil: { depthCompare: compare } });
+    expect(
+      gpu.calls.find((c) => c.name === "pass.setViewport")?.args.slice(-2),
+    ).toEqual([depth, depth]);
+    target.dispose();
+    renderer.dispose();
+  },
+);
 
 it("releases occlusion query resources when the device lacks readback support", async () => {
   const { renderer, gpu } = await initialized();
