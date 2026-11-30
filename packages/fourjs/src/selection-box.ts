@@ -1,6 +1,6 @@
 import { selectRectangle } from "@fourjs/input";
 import { Matrix4, Vector2, Vector3 } from "@fourjs/math";
-import { BatchedMesh, Mesh } from "@fourjs/render";
+import { BatchedMesh, Mesh, PointCloud } from "@fourjs/render";
 import {
   PerspectiveCamera,
   resolveWorldTransform,
@@ -41,8 +41,9 @@ export class SelectionBox {
     start: Pick<Vector2, "x" | "y"> = this.startPoint,
     end: Pick<Vector2, "x" | "y"> = this.endPoint,
   ): Node[] {
-    this.startPoint.set(start.x, start.y);
-    this.endPoint.set(end.x, end.y);
+    const rect = { x1: start.x, y1: start.y, x2: end.x, y2: end.y };
+    this.startPoint.set(rect.x1, rect.y1);
+    this.endPoint.set(rect.x2, rect.y2);
     this.collection = [];
     this.instances.clear();
     this.batches.clear();
@@ -82,7 +83,7 @@ export class SelectionBox {
             ids,
             id,
           );
-      } else if (node instanceof Mesh) {
+      } else if (node instanceof Mesh || node instanceof PointCloud) {
         const source = threeInstanceSources.get(node);
         const ids =
           source &&
@@ -93,12 +94,9 @@ export class SelectionBox {
           offer(node, node.geometry.bounds.center);
       }
     });
-    for (const selected of selectRectangle(
-      this.camera,
-      { x1: start.x, y1: start.y, x2: end.x, y2: end.y },
-      candidates,
-      { depthRange: this.camera.projectionDepthRange },
-    )) {
+    for (const selected of selectRectangle(this.camera, rect, candidates, {
+      depthRange: this.camera.projectionDepthRange,
+    })) {
       if (selected.ids && selected.index !== undefined)
         selected.ids.push(selected.index);
       else this.collection.push(selected.node);
