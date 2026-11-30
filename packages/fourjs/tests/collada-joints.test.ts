@@ -44,3 +44,22 @@ it("rejects missing joint targets and cyclic indirect parameters", async () => {
     /position/,
   );
 });
+
+it("disambiguates repeated link SIDs using their visual parent and rejects an unscoped ambiguous target", async () => {
+  const branches = `<node id="left"><node id="armA" sid="arm"><rotate sid="r">0 0 1 0</rotate><translate sid="t">0 0 0</translate></node></node>
+  <node id="right"><node id="armB" sid="arm"><rotate sid="r">0 0 1 0</rotate><translate sid="t">0 0 0</translate></node></node>`;
+  const duplicate = xml.replace(/<node id="arm">[\s\S]*?<\/node>/, branches);
+  const asset = await load(
+    duplicate.replaceAll('target="arm/', 'target="right/arm/'),
+  );
+  const instance = instantiateCollada(asset);
+  instance.joints.get("model/slide/a")!.setPosition(2);
+  const matrices = asset.nodes.map(
+    (n) => instance.nodes.get(n.children[0])!.transform.localMatrix.elements,
+  );
+  expect(matrices[0][13]).toBe(0);
+  expect(matrices[1][13]).toBeCloseTo(2);
+  instance.dispose();
+  const ambiguous = await load(duplicate);
+  expect(() => instantiateCollada(ambiguous)).toThrow(/Ambiguous/);
+});
