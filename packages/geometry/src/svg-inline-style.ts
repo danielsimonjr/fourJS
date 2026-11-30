@@ -10,8 +10,10 @@ const presentation = new Set([
 ]);
 
 /** Applies inline presentation declarations to an element's attributes before group inheritance. */
-export function applySvgInlineStyle(attributes: Map<string, string>): void {
-  const css = attributes.get("style");
+export function applySvgInlineStyle(
+  attributes: Map<string, string>,
+  css = attributes.get("style"),
+): void {
   if (!css) return;
   const important = new Set<string>();
   function apply(declaration: string) {
@@ -54,4 +56,59 @@ export function applySvgInlineStyle(attributes: Map<string, string>): void {
     }
   }
   if (!quote && !depth) apply(prefix + css.slice(start));
+}
+
+type Sheet = Map<string, Map<string, string>>;
+
+/** Records top-level class and ID rules as SVGLoader encounters their style element. */
+export function readSvgStylesheet(css: string, sheet: Sheet): void {
+  let start = 0,
+    depth = 0,
+    quote = "",
+    selector = "";
+  for (let i = 0; i < css.length; i++) {
+    const c = css[i];
+    if (c === "\\") i++;
+    else if (quote) {
+      if (quote === c) quote = "";
+    } else if (c === "'" || c === '"') quote = c;
+    else if (c === "/" && css[i + 1] === "*") {
+      const end = css.indexOf("*/", i + 2);
+      if (end < 0) break;
+      i = end + 1;
+    } else if (c === "{") {
+      if (!depth) {
+        selector = css.slice(start, i).replace(/\/\*[\s\S]*?\*\//g, "");
+        start = i + 1;
+      }
+      depth++;
+    } else if (c === "}" && depth && --depth === 0) {
+      const declarations = new Map<string, string>();
+      applySvgInlineStyle(declarations, css.slice(start, i));
+      for (const item of selector.split(",")) {
+        const key = item.trim();
+        if (!/^[.#][\w-]+$/u.test(key)) continue;
+        const values = sheet.get(key) ?? new Map<string, string>();
+        for (const [name, value] of declarations) values.set(name, value);
+        sheet.set(key, values);
+      }
+      start = i + 1;
+    } else if (!depth && c === ";") start = i + 1;
+  }
+}
+
+/** Applies class rules in authored class order, then ID rules, then inline declarations. */
+export function applySvgStylesheet(
+  attributes: Map<string, string>,
+  sheet: Sheet,
+): void {
+  function apply(key: string) {
+    const values = sheet.get(key);
+    if (values) for (const [name, value] of values) attributes.set(name, value);
+  }
+  const classes = attributes.get("class");
+  if (classes) for (const name of classes.split(/\s+/u)) apply("." + name);
+  const id = attributes.get("id");
+  if (id) apply("#" + id);
+  applySvgInlineStyle(attributes);
 }

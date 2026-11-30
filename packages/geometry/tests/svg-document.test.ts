@@ -441,3 +441,35 @@ it("keeps escaped delimiters and ignores incomplete function or string values", 
   expect(paths[0].stroke).toBe("red");
   expect(paths[1].fill).toBe("blue");
 });
+
+it("resolves class lists then IDs and inline styles using preceding style elements", () => {
+  const svg = `<svg fill="black"><line class="a"/><defs><defs><style>
+    /* doc */ .a,.other{fill:red;stroke:green}.b{fill:blue}
+    @media screen{.a{fill:orange}} .a.b{stroke:black}
+    #obj{fill:purple}.a{stroke-linecap:round}
+  </style></defs><g><style>.a{fill:gray}</style></g></defs>
+  <line class="b a"/><line class="a b"/><g class="other"><line/></g>
+  <line id="obj" class="b"/><line id="obj" style="fill:pink"/>
+  <style>.a{fill:yellow}</style><line class="a"/></svg>`;
+  const paths = parseSvgDocument(svg).paths;
+  expect(paths.map((p) => p.fill)).toEqual([
+    "black",
+    "red",
+    "blue",
+    "red",
+    "purple",
+    "pink",
+    "yellow",
+  ]);
+  expect(paths[1].stroke).toBe("green");
+  expect(paths[1].strokeStyle.lineCap).toBe("round");
+});
+
+it("isolates strings, comments, and unsupported at-rules in stylesheet text", () => {
+  const svg = `<svg><defs/><style/><style>
+    @charset "utf-8"; .a{fill:url("x}y");stroke:url('q\\;z')}
+    /* unfinished </style><line class="a"/></svg>`;
+  const [path] = parseSvgDocument(svg).paths;
+  expect(path.fill).toBe('url("x}y")');
+  expect(path.stroke).toBe("url('q\\;z')");
+});
