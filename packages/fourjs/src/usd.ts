@@ -10,6 +10,7 @@ import {
   Group,
 } from "@fourjs/scene";
 import { usdTransform, usdSamples, type UsdTimeline } from "./usd-time.js";
+import { usdSkeletons } from "./usd-skeleton.js";
 import { usdOptics } from "./usd-optics.js";
 import { usdNumbers, usdGeometries } from "./usd-geometry.js";
 
@@ -41,6 +42,12 @@ export function instantiateUsd(asset: UsdAsset): UsdInstance {
   const scene = new Group(),
     nodes = new Map<string, Group>(),
     meshes: Mesh<StandardMaterial>[] = [];
+  const parts: {
+    prim: UsdPrim;
+    mesh: Mesh<StandardMaterial>;
+    points: number[];
+  }[] = [];
+  let poseSkeletons: (time: number) => void;
   const updates: ((time: number, world: Map<Group, Matrix4>) => void)[] = [];
   const rate = scalar(
     asset.metadata.get("timeCodesPerSecond") ??
@@ -60,7 +67,7 @@ export function instantiateUsd(asset: UsdAsset): UsdInstance {
   function dispose() {
     scene.parent?.remove(scene);
     for (const m of meshes) {
-      m.geometry.dispose();
+      m.bindGeometry.dispose();
       m.material.dispose();
       m.dispose();
     }
@@ -125,7 +132,7 @@ export function instantiateUsd(asset: UsdAsset): UsdInstance {
       locked ||
       opinion?.metadata.get("bindMaterialAs") === "strongerThanDescendants";
     if (prim.typeName === "Mesh")
-      for (const { geometry: geom, binding } of usdGeometries(
+      for (const { geometry: geom, binding, points } of usdGeometries(
         prim,
         materialPath,
         childLocked,
@@ -172,6 +179,7 @@ export function instantiateUsd(asset: UsdAsset): UsdInstance {
           if (shader) shaders.set(material, shader);
           const mesh = new Mesh(geom, material);
           meshes.push(mesh);
+          parts.push({ prim, mesh, points });
           mesh.name = prim.name;
           node.add(mesh);
         } catch (error) {
@@ -185,6 +193,7 @@ export function instantiateUsd(asset: UsdAsset): UsdInstance {
   try {
     for (const prim of asset.roots)
       visit(prim, scene, new Matrix4(), undefined, false);
+    poseSkeletons = usdSkeletons(asset, nodes, parts);
   } catch (error) {
     dispose();
     throw error;
@@ -206,6 +215,7 @@ export function instantiateUsd(asset: UsdAsset): UsdInstance {
         throw new Error("Invalid USD playback time.");
       const worlds = new Map<Group, Matrix4>();
       for (const update of updates) update(seconds * rate, worlds);
+      poseSkeletons(seconds * rate);
     },
   };
   return { scene, timeline, nodes, meshes, cameras, lights, shaders, dispose };
