@@ -160,6 +160,12 @@ export async function probeNamedAttributes(backend: "webgl" | "webgpu") {
       { start: 2, count: 1 },
     ]);
     const disjoint = await read();
+    plane.instanceCount = 1;
+    const firstOnly = await read();
+    plane.instanceCount = 0;
+    const noInstances = await read();
+    plane.instanceCount = 100;
+    const allInstances = await read();
     plane.deleteAttribute("red");
     return [
       initial,
@@ -171,6 +177,9 @@ export async function probeNamedAttributes(backend: "webgl" | "webgpu") {
       sharedEdit,
       partial,
       disjoint,
+      firstOnly,
+      noInstances,
+      allInstances,
       await read(),
     ];
   } finally {

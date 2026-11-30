@@ -1438,7 +1438,11 @@ export class WgpuNodePipelineStore
       )
         return frame.stencilReference;
       if (source.rate === "instance")
-        instances = Math.min(instances ?? source.count, source.count);
+        instances = Math.min(
+          instances ?? source.count,
+          source.count,
+          item.geometry.instanceCount ?? Infinity,
+        );
       let inputs = this.#customBuffers.get(item.geometry);
       if (!inputs) {
         inputs = new Map<string, NamedStreamRecord>();

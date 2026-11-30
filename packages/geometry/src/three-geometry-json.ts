@@ -282,6 +282,7 @@ export function parseThreeBufferGeometry(
       : natural(count)
     : undefined;
   const geometry = new BufferGeometry(native);
+  if (instanceCount !== undefined) geometry.instanceCount = instanceCount;
   try {
     let nextAlias = 0;
     for (const [semantic, a] of custom) {

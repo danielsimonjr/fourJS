@@ -88,10 +88,20 @@ it("expands serialized instance divisors and preserves finite and unlimited inst
   const source = JSON.parse(JSON.stringify(original.toJSON()));
   const result = parseThreeBufferGeometry(source);
   expect(result.instanceCount).toBe(3);
+  expect(result.geometry.instanceCount).toBe(original.instanceCount);
+  expect(result.geometry.clone().instanceCount).toBe(
+    original.clone().instanceCount,
+  );
   expect(result.geometry.getAttribute("offset")?.rate).toBe("instance");
   expect(result.geometry.getAttribute("offset")?.array).toEqual(
     new Uint16Array([2, 2, 4, 4]),
   );
+  for (const invalid of [-1, 1.5, NaN]) {
+    expect(() => {
+      result.geometry.instanceCount = invalid;
+    }).toThrow(RangeError);
+  }
+  expect(result.geometry.instanceCount).toBe(3);
   source.instanceCount = null;
   expect(parseThreeBufferGeometry(source).instanceCount).toBe(Infinity);
 });

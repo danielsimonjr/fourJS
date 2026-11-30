@@ -536,6 +536,18 @@ export class BufferGeometry extends Geometry {
 
   /** Packed vertex colors include per-instance tint, independently of authored material vertex colors. */
   declare instanceTinted?: boolean;
+  #instanceCount = Infinity;
+  /** Maximum number of instances drawn from named instance-rate attributes. */
+  get instanceCount(): number {
+    return this.#instanceCount;
+  }
+  set instanceCount(count: number) {
+    if (count !== Infinity && (!Number.isSafeInteger(count) || count < 0))
+      throw new RangeError(
+        "Instance count must be a nonnegative integer or Infinity.",
+      );
+    this.#instanceCount = count;
+  }
   /** Authored groups in submission order for multi-material draws. */
   readonly groups: GeometryGroup[] = [];
   /** Index or vertex interval shared by all draws. */
@@ -1333,6 +1345,7 @@ export class BufferGeometry extends Geometry {
   }
 
   #copyDrawState(clone: BufferGeometry): BufferGeometry {
+    clone.instanceCount = this.instanceCount;
     clone.setDrawRange(this.drawRange.start, this.drawRange.count);
     for (const g of this.groups)
       clone.addGroup(g.start, g.count, g.materialIndex);
