@@ -123,3 +123,25 @@ it("converts native scene ambient irradiance into r187 radiance including high i
   expect(ambient.color.g).toBeCloseTo(0.5, 2);
   expect(ambient.color.b).toBe(0);
 });
+
+it("round-trips distance decay, shadow focus, packed map aspect and spot range with r187", () => {
+  const root = new T.Group(),
+    spot = new T.SpotLight(0xffffff, 2, 20, 0.45, 0.2, 1.25),
+    point = new T.PointLight(0xff8080, 3, 7, 0);
+  spot.shadow.focus = 0.7;
+  spot.shadow.aspect = 1.2;
+  spot.shadow.mapSize.set(512, 256);
+  root.add(spot, spot.target, point);
+  const native = parseThreeObject(root.toJSON()),
+    out = new T.ObjectLoader().parse(writeThreeObject(native.root));
+  const [light, , p] = out.children;
+  expect(light.decay).toBe(1.25);
+  expect(p.decay).toBe(0);
+  expect(light.shadow.focus).toBe(0.7);
+  light.shadow.updateMatrices(light);
+  spot.shadow.updateMatrices(spot);
+  expect(light.shadow.camera.aspect).toBeCloseTo(spot.shadow.camera.aspect, 8);
+  expect(light.shadow.camera.fov).toBeCloseTo(spot.shadow.camera.fov, 8);
+  expect(light.shadow.camera.far).toBe(20);
+  native.dispose();
+});

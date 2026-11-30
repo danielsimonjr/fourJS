@@ -151,7 +151,7 @@ it("uses world origin for absent target nodes and reports unsupported optics", (
     -1,
   );
   for (const d of [
-    { type: "PointLight", decay: 1 },
+    { type: "PointLight", decay: -1 },
     { type: "SpotLight", map: "cookie" },
     { type: "PointLight", color: -1 },
     { type: "LightProbe", sh: [] },
@@ -208,5 +208,46 @@ it("projects and unprojects world points with perspective and orthographic camer
         .toArray()
         .forEach((v, i) => expect(v).toBeCloseTo(input.toArray()[i], 10));
     }
+  }
+});
+
+it("matches the authored r187 spot shadow camera across rectangular maps, focus and range edits", async () => {
+  const { collectSceneLights, createSceneLights } =
+    await import("@fourjs/render");
+  const source = new THREE.SpotLight(0xffffff, 2, 12, 0.57);
+  const scene = new THREE.Scene();
+  source.position.set(1, 3, 6);
+  source.target.position.set(-1, 0, 0);
+  source.castShadow = true;
+  source.shadow.mapSize.set(128, 64);
+  source.shadow.focus = 0.7;
+  source.shadow.aspect = 0.8;
+  source.shadow.camera.near = 0.3;
+  source.shadow.camera.far = 22;
+  scene.add(source, source.target);
+  scene.updateMatrixWorld(true);
+  const asset = parseThreeObject(scene.toJSON());
+  const native = asset.nodes.get(source.uuid) as SpotLight;
+  try {
+    for (const range of [12, 8, 0]) {
+      source.distance = native.range = range;
+      source.shadow.camera.far = 22;
+      source.shadow.camera.updateProjectionMatrix();
+      source.shadow.updateMatrices(source);
+      const out = collectSceneLights(asset.root, createSceneLights());
+      const camera = source.shadow.camera;
+      const reference = new THREE.Matrix4().multiplyMatrices(
+        camera.projectionMatrix,
+        camera.matrixWorldInverse,
+      );
+      expect(out.shadowPunctualRange[1]).toBe(range || 22);
+      for (let i = 0; i < 16; i++)
+        expect(out.shadowTileMatrices[0].elements[i]).toBeCloseTo(
+          reference.elements[i],
+          5,
+        );
+    }
+  } finally {
+    asset.dispose();
   }
 });

@@ -770,15 +770,15 @@ function requireMorphSources(): MorphVertexSources {
   return sources;
 }
 
-/** Uploads `morphWeights` (vec4) through a four-float mirror; returns whether it wrote. */
-function uploadMorphWeights4(
+/** Updates vec4 uniforms only when their values differ from the program mirror. */
+function uploadVec4Array(
   gl: WebglContext,
   location: GlUniformLocation,
   mirror: Float32Array,
   weights: Float32Array | null,
 ): void {
   let changed = false;
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < mirror.length; i++) {
     const value = weights?.[i] ?? 0;
     if (mirror[i] !== value) {
       mirror[i] = value;
@@ -981,12 +981,13 @@ uniform vec3 punctualPosition[MAX_LIGHT_SLOTS];
 uniform vec3 punctualColor[MAX_LIGHT_SLOTS];
 uniform vec3 punctualDirection[MAX_LIGHT_SLOTS];
 uniform vec4 punctualParams[MAX_LIGHT_SLOTS];
+uniform vec4 falloff[2];
 
 const float rectNodes[4] = float[4](-0.8611363, -0.3399810, 0.3399810, 0.8611363);
 const float rectWeights[4] = float[4](0.3478548, 0.6521452, 0.6521452, 0.3478548);
 
 vec3 punctualIrradiance(int i, vec3 p, out vec3 l) {
-  if (punctualParams[i].w > 1.5 && punctualParams[i].w < 2.5) {
+  if (punctualParams[i].w == 2.0) {
     l = -punctualDirection[i];
     return punctualColor[i];
   }
@@ -995,15 +996,18 @@ vec3 punctualIrradiance(int i, vec3 p, out vec3 l) {
   float d = sqrt(distanceSquared);
   l = offset / d;
   vec4 params = punctualParams[i];
-  float attenuation = 1.0 / distanceSquared;
+  float profile = falloff[i/4][i%4];
+  float attenuation = profile > 0.0 ? 1.0/max(pow(d,profile-1.0),0.01) : 1.0 / distanceSquared;
   if (params.x > 0.0) {
     float ratio = d / params.x;
     float squared = ratio * ratio;
-    attenuation *= clamp(1.0 - squared * squared, 0.0, 1.0);
+    float window = clamp(1.0 - squared * squared, 0.0, 1.0);
+    attenuation *= profile > 0.0 ? window*window : window;
   }
   if (params.w > 0.0) {
     float cosTheta = dot(punctualDirection[i], -l);
-    attenuation *= clamp((cosTheta - params.y) * params.z, 0.0, 1.0);
+    float t = clamp((cosTheta - params.y) * params.z, 0.0, 1.0);
+    attenuation *= profile > 0.0 ? t*t*(3.0-2.0*t) : t;
   }
   return punctualColor[i] * attenuation;
 }
@@ -1060,9 +1064,7 @@ vec3 hemisphereAmbient(float normalLength, vec3 n) {
     indirect = max(indirect, vec3(0.0));
   }
   if ((useHemisphere & 1) == 0) return indirect;
-  float w = normalLength > 0.0
-    ? clamp(0.5 * dot(n, hemisphereUp) + 0.5, 0.0, 1.0)
-    : 0.5;
+  float w = clamp(0.5 * dot(n, hemisphereUp) + 0.5, 0.0, 1.0);
   return indirect + mix(hemisphereGround, hemisphereSky, w);
 }
 `;
@@ -1182,6 +1184,7 @@ const PUNCTUAL_UNIFORM_NAMES = [
   "punctualColor[0]",
   "punctualDirection[0]",
   "punctualParams[0]",
+  "falloff[0]",
 ] as const;
 
 /**
@@ -1219,6 +1222,7 @@ export class PunctualLightUniforms {
 
   /** CPU mirror of `punctualCount`, seeded at GL's initial value. */
   #count = 0;
+  readonly #falloff = new Float32Array(8);
 
   private constructor(
     gl: WebglContext,
@@ -1261,6 +1265,12 @@ export class PunctualLightUniforms {
       this.#gl.uniform3fv(this.#locations[2], lights.punctualColors);
       this.#gl.uniform3fv(this.#locations[3], lights.punctualDirections);
       this.#gl.uniform4fv(this.#locations[4], lights.punctualParams);
+      uploadVec4Array(
+        this.#gl,
+        this.#locations[5],
+        this.#falloff,
+        lights.punctualFalloff,
+      );
     }
     if (count !== this.#count) {
       this.#gl.uniform1i(this.#locations[0], count);
@@ -1668,9 +1678,7 @@ void main() {
   float len = length(vNormal);
   vec3 n = len > 0.0 ? vNormal / len : vec3(0.0);
   if (!gl_FrontFacing) n = -n;
-  float diffuse = len > 0.0
-    ? max(dot(n, -lightDirection), 0.0)
-    : 0.0;
+  float diffuse = max(dot(n, -lightDirection), 0.0);
   vec4 base = color;
   if (useMap) {
     base *= texture(map, vUv);
@@ -2091,7 +2099,7 @@ abstract class MeshSurfaceProgram extends SurfaceProgram {
   /** Uploads up to four morph weights to the vector variant. */
   setMorphWeights(weights: Float32Array | null): void {
     if (this.#morphWeightLocation !== null && this.#morphMirror !== null)
-      uploadMorphWeights4(
+      uploadVec4Array(
         this.gl,
         this.#morphWeightLocation,
         this.#morphMirror,

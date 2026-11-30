@@ -16,6 +16,7 @@ import {
   RectAreaLight,
   Scene,
   SpotLight,
+  setSpotShadowProjection,
   resolveWorldTransform,
   setNodeWorldMatrix,
 } from "@fourjs/scene";
@@ -139,4 +140,16 @@ it("rejects incompatible copies and unregistered classes before appending childr
   expect(() => copySceneNode(new Group(), new Scene())).toThrow(/same class/);
   const a = new Group();
   expect(() => copySceneNode(a, a)).toThrow(/distinct/);
+});
+
+it("clones authored light decay and independently copies spot shadow projection", () => {
+  const spot = new SpotLight({ decay: 0 });
+  setSpotShadowProjection(spot, 0.7, 1.3);
+  const copy = cloneSceneNode(spot);
+  expect(copy.decay).toBe(0);
+  expect(copy.shadowProjection).toEqual(spot.shadowProjection);
+  expect(copy.shadowProjection).not.toBe(spot.shadowProjection);
+  copySceneNode(copy, new SpotLight());
+  expect(copy.shadowProjection).toBeUndefined();
+  expect(copy.decay).toBeUndefined();
 });

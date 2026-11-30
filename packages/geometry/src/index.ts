@@ -285,3 +285,10 @@ export {
   transformAttribute,
 } from "./edit-attribute.js";
 export { InterleavedStream } from "./interleaved-stream.js";
+export {
+  placeForest,
+  type ForestTerrain,
+  type ForestPlacement,
+  type ForestPlacementOptions,
+} from "./forest-placement.js";
+export { forestCanopyGeometry } from "./forest-canopy.js";
