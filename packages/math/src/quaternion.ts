@@ -1,7 +1,6 @@
-import { lookBack, lookRight, lookUp } from "./look-basis.js";
 import { noteConstruction } from "./alloc-counter.js";
 import type { Matrix4 } from "./matrix4.js";
-import type { Vector3 } from "./vector3.js";
+import { lookBack, lookRight, lookUp, type Vector3 } from "./vector3.js";
 
 /** Intrinsic order of the three rotation axes. */
 export type EulerOrder = "XYZ" | "YXZ" | "ZXY" | "ZYX" | "YZX" | "XZY";

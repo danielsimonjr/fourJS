@@ -1,8 +1,13 @@
-import { lookBack, lookRight, lookUp } from "./look-basis.js";
 import type { Matrix3 } from "./matrix3.js";
 import { noteConstruction } from "./alloc-counter.js";
 import { setQuaternionFromBasis, Quaternion } from "./quaternion.js";
-import { axisLengthSquared, Vector3 } from "./vector3.js";
+import {
+  axisLengthSquared,
+  lookBack,
+  lookRight,
+  lookUp,
+  Vector3,
+} from "./vector3.js";
 
 /**
  * Default tolerance for {@link Matrix4.equalsApprox}. See `vector2.ts` for the
