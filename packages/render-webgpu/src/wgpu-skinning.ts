@@ -844,7 +844,10 @@ class WgpuSkinnedProgramPair implements SkinnedPrograms {
       );
       device.queue.writeTexture(
         { texture },
-        this.#textureStaging,
+        this.#textureStaging.subarray(
+          0,
+          usedRows * SKIN_PALETTE_FLOATS_PER_ROW,
+        ),
         {
           offset: 0,
           bytesPerRow: SKIN_PALETTE_TEXTURE_WIDTH * 16,
