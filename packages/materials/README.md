@@ -116,6 +116,8 @@ Shader expressions also support componentwise `value.clamp(low, high)`, cubic in
 
 Fragment shader expressions support `dFdx()`, `dFdy()` and `fwidth()` on floats and vectors. The derivatives measure change per pixel, with positive Y pointing up on both backends. They can drive an antialiased edge in the color graph. Vertex displacement cannot use fragment derivatives.
 
+A shader texture sample accepts `.level(lod)` to select a mip level and `.bias(offset)` to offset the derivative-selected level. Both take a scalar expression. For example, `builder.texture(map).level(2)` samples mip two. Explicit levels work in vertex displacement and fragment color. Biased samples require a fragment stage.
+
 ### Custom blending
 
 Assign a mode from `customBlending({ equation, src, dst, equationAlpha, srcAlpha, dstAlpha, constant })` to a material’s `blendMode`. Omitted alpha settings inherit the RGB settings. The constant is an RGBA tuple in the range 0 to 1. WebGL2 requires RGB source and destination factors to use the same kind of constant when both use one. The mode is immutable and can be shared. Assign another mode to change the blend state between draws. Set `transparent` when the material needs transparent draw ordering.

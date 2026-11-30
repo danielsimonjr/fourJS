@@ -169,6 +169,8 @@ export type ShaderNode =
       readonly dimension?: ShaderTextureReflection["dimension"];
       readonly name: string;
       readonly uv: ShaderNodeId;
+      readonly level?: ShaderNodeId;
+      readonly bias?: ShaderNodeId;
     }
   /** Projects an object-space position and normal onto a view-oriented capture sphere. */
   | {
@@ -499,6 +501,8 @@ export function forEachShaderNodeReference(
       return;
     case "texture":
       visit(node.uv);
+      if (node.level !== undefined) visit(node.level);
+      if (node.bias !== undefined) visit(node.bias);
       return;
     case "compose":
       for (const part of node.parts) {
@@ -840,6 +844,14 @@ function analyzeGraph(
           );
         }
         requireReference(node.uv, index, "texture uv");
+        if (node.level !== undefined && node.bias !== undefined)
+          refuse(index, "texture level and bias are mutually exclusive");
+        const lod = node.level ?? node.bias;
+        if (lod !== undefined) {
+          requireReference(lod, index, "texture level or bias");
+          if (types[lod] !== "float")
+            refuse(index, "texture level or bias must be float");
+        }
         const dimension = node.dimension ?? "2d";
         if (
           !["2d", "array", "cube", "3d"].includes(dimension) ||
@@ -1139,9 +1151,7 @@ function analyzeGraph(
       ? nodes.map(() => false)
       : markReachable(nodes, offset, defines);
 
-  // The MVP emits `positionOffset` in the vertex stage, where a texture
-  // sample has no implicit derivatives — rejected here, at setup, rather than
-  // left to a driver's discretion inside a frame.
+  // Vertex sampling requires an explicit level because derivatives are fragment-only.
   for (let index = 0; index < nodes.length; index += 1) {
     const node = nodes[index];
     if (
@@ -1154,11 +1164,14 @@ function analyzeGraph(
         `${node.op} is fragment-stage only and cannot feed positionOffset`,
       );
     }
-    if (offsetReachable[index] && nodes[index].kind === "texture") {
+    if (
+      offsetReachable[index] &&
+      node.kind === "texture" &&
+      node.level === undefined
+    ) {
       refuse(
         index,
-        "texture nodes cannot feed positionOffset at this tier (the " +
-          "displacement runs in the vertex stage)",
+        "implicit and biased texture nodes cannot feed positionOffset (the vertex stage requires an explicit mip level)",
       );
     }
     if (

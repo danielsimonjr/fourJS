@@ -234,6 +234,7 @@ export interface EmittedWgslNodeShader {
   /** Reachable sampler names, reflection order (§33). */
   readonly textures: readonly string[];
   readonly viewDimensions?: readonly string[];
+  readonly vertexTextures?: readonly number[];
   /**
    * The vertex streams a surface pipeline binds, **in slot order** —
    * `"position"` always first, then whichever of `"normal"`/`"uv"`/`"color"`
@@ -482,8 +483,16 @@ function nodeExpression(
         : `input.${VARYING_NAMES[node.name]}`;
     case "texture": {
       const uv = `n${String(node.uv)}`;
+      const fn =
+        node.level !== undefined
+          ? "textureSampleLevel"
+          : node.bias !== undefined
+            ? "textureSampleBias"
+            : "textureSample";
+      const lod = node.level ?? node.bias;
+      const extra = lod === undefined ? "" : ", n" + String(lod);
       if (node.dimension === "array")
-        return `textureSample(t_${node.name}, s_${node.name}, ${uv}.xy, i32(round(${uv}.z)))`;
+        return `${fn}(t_${node.name}, s_${node.name}, ${uv}.xy, i32(round(${uv}.z))${extra})`;
       // Screen-domain samples flip `v` (module header: a sampled target
       // stores its picture top-down here); surface-domain samples do not.
       const coordinate =
@@ -495,7 +504,7 @@ function nodeExpression(
         const dims = "vec2<i32>(textureDimensions(t_sourceDepth))";
         return `vec4<f32>(textureLoad(t_sourceDepth,clamp(vec2<i32>(${coordinate}*vec2<f32>(${dims})),vec2<i32>(0),${dims}-vec2<i32>(1)),0))`;
       }
-      return `textureSample(t_${node.name}, s_${node.name}, ${coordinate})`;
+      return `${fn}(t_${node.name}, s_${node.name}, ${coordinate}${extra})`;
     }
     case "time":
       return context.timeExpression;
@@ -861,6 +870,16 @@ fn matcapUv(position:vec3<f32>, normal:vec3<f32>, eye:vec3<f32>)->vec2<f32> {
     blockBytes,
     blockGroup: NODE_SURFACE_BLOCK_GROUP,
     viewDimensions,
+    vertexTextures: textures.flatMap((name, index) =>
+      graph.nodes.some(
+        (node, i) =>
+          node.kind === "texture" &&
+          node.name === name &&
+          analysis.offsetReachable[i],
+      )
+        ? [index]
+        : [],
+    ),
     textureGroup: textures.length > 0 ? NODE_SURFACE_TEXTURE_GROUP : null,
   };
 }
@@ -987,6 +1006,7 @@ interface NodeStorageGroup {
 
 /** One material's (or effect's) cached texture bind group. */
 interface NodeTextureGroup {
+  layout: GpuBindGroupLayout;
   /** The interleaved (view, sampler) identities the group was built over. */
   keys: object[];
   group: GpuBindGroup;
@@ -1641,6 +1661,7 @@ export class WgpuNodePipelineStore
             emitted.textures.length,
             -1,
             emitted.viewDimensions,
+            emitted.vertexTextures,
           ),
         );
       }
@@ -1814,19 +1835,29 @@ export class WgpuNodePipelineStore
     count: number,
     depthIndex = -1,
     viewDimensions?: readonly string[],
+    vertexTextures?: readonly number[],
   ): GpuBindGroupLayout {
     const key =
-      count + ":" + depthIndex + ":" + (viewDimensions?.join(",") ?? "");
+      count +
+      ":" +
+      depthIndex +
+      ":" +
+      (viewDimensions?.join(",") ?? "") +
+      ":" +
+      (vertexTextures?.join(",") ?? "");
     const existing = this.#textureLayouts.get(key);
     if (existing !== undefined) {
       return existing;
     }
     const entries = [];
     for (let index = 0; index < count; index += 1) {
+      const visibility =
+        GPU_SHADER_STAGE.FRAGMENT |
+        (vertexTextures?.includes(index) ? GPU_SHADER_STAGE.VERTEX : 0);
       entries.push(
         {
           binding: index * 2,
-          visibility: GPU_SHADER_STAGE.FRAGMENT,
+          visibility,
           texture: {
             sampleType: index === depthIndex ? "depth" : "float",
             viewDimension: viewDimensions?.[index] ?? "2d",
@@ -1834,7 +1865,7 @@ export class WgpuNodePipelineStore
         },
         {
           binding: index * 2 + 1,
-          visibility: GPU_SHADER_STAGE.FRAGMENT,
+          visibility,
           sampler: { type: "filtering" },
         },
       );
@@ -2051,6 +2082,7 @@ export class WgpuNodePipelineStore
       names.length,
       -1,
       record.emitted.viewDimensions,
+      record.emitted.vertexTextures,
     );
   }
 
@@ -2114,17 +2146,29 @@ export class WgpuNodePipelineStore
     count: number,
     depthIndex = -1,
     viewDimensions?: readonly string[],
+    vertexTextures?: readonly number[],
   ): GpuBindGroup {
+    const layout = this.#textureLayout(
+      count,
+      depthIndex,
+      viewDimensions,
+      vertexTextures,
+    );
     const cached = this.#textureGroups.get(owner);
-    if (cached !== undefined && this.#texturesUnchanged(cached, count)) {
+    if (
+      cached !== undefined &&
+      cached.layout === layout &&
+      this.#texturesUnchanged(cached, count)
+    ) {
       return cached.group;
     }
     const group = this.#host.device.createBindGroup({
       label: "fourJS:node-textures",
-      layout: this.#textureLayout(count, depthIndex, viewDimensions),
+      layout,
       entries: this.#textureBindGroupEntries(count),
     });
     this.#textureGroups.set(owner, {
+      layout,
       keys: pairScratch.slice(0, count * 2),
       group,
     });
