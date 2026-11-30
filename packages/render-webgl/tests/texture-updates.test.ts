@@ -133,6 +133,56 @@ it("transfers only distinct requested layers and falls back when subimage suppor
   cache.dispose();
 });
 
+it("reuses painted element storage, restores GL unpack state and reports mismatched canvas ownership", () => {
+  const { gl } = createRecordingGl();
+  const canvas = {},
+    failed = vi.fn(),
+    source = new Texture({ width: 2, height: 2, mipmaps: true });
+  const texture = Object.assign(source, {
+    drawable: { image: {}, canvas, failed },
+  });
+  Object.defineProperty(gl, "canvas", { value: canvas });
+  const upload = vi.fn(),
+    pixelStore = vi.fn();
+  gl.texElementSubImage2D = upload;
+  gl.pixelStorei = pixelStore;
+  vi.spyOn(gl, "getParameter").mockReturnValue(0);
+  const cache = new TextureCache(gl),
+    first = cache.acquire(texture)!;
+  texture.markDirty();
+  expect(cache.acquire(texture)!.texture).toBe(first.texture);
+  expect(upload).toHaveBeenCalledTimes(2);
+  expect(pixelStore).toHaveBeenLastCalledWith(0x9240, 0);
+  texture.drawable.canvas = {};
+  texture.markDirty();
+  cache.acquire(texture);
+  expect(failed).toHaveBeenCalledOnce();
+  texture.dispose();
+  cache.dispose();
+});
+
+it("samples an external drawable canvas through explicitly supplied bottom-first texels", () => {
+  const { gl } = createRecordingGl(),
+    upload = vi.fn();
+  gl.texSubImage2D = upload;
+  const bytes = new Uint8Array(16),
+    t = Object.assign(new Texture({ width: 2, height: 2 }), {
+      drawable: {
+        canvas: {},
+        image: {},
+        readPixels: () => bytes,
+        failed: (e: unknown) => {
+          throw e;
+        },
+      },
+    });
+  const cache = new TextureCache(gl);
+  cache.acquire(t);
+  expect(upload.mock.calls[0].at(-1)).toBe(bytes);
+  t.dispose();
+  cache.dispose();
+});
+
 it.each(["rgba8sint", "rgba8uint"] as const)(
   "uploads full and partial native %s texels from an offset byte view",
   (format) => {
