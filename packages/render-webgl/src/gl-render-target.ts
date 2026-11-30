@@ -28,8 +28,8 @@ import {
  * `RenderTarget` guarantees the `viewport` call and the allocation agree even
  * if the application resized the target after this frame began.
  *
- * The colour texture gets the same fixed sampler state every MVP-tier texture
- * gets — `LINEAR` filtering, `CLAMP_TO_EDGE` wrapping (`gl-texture.ts`) — so a
+ * The colour texture uses the target filter (linear by default) and
+ * `CLAMP_TO_EDGE` wrapping, so a
  * material sampling a target needs no special case anywhere in the draw path.
  * `texImage2D` with `null` pixels allocates zero-filled storage, which is what
  * makes sampling a target that has never been rendered into read as transparent
@@ -334,8 +334,9 @@ export class RenderTargetCache {
       floating ? GL.HALF_FLOAT : GL.UNSIGNED_BYTE,
       null,
     );
-    gl.texParameteri(GL.TEXTURE_2D, GL.TEXTURE_MIN_FILTER, GL.LINEAR);
-    gl.texParameteri(GL.TEXTURE_2D, GL.TEXTURE_MAG_FILTER, GL.LINEAR);
+    const filter = target.filter === "nearest" ? GL.NEAREST : GL.LINEAR;
+    gl.texParameteri(GL.TEXTURE_2D, GL.TEXTURE_MIN_FILTER, filter);
+    gl.texParameteri(GL.TEXTURE_2D, GL.TEXTURE_MAG_FILTER, filter);
     gl.texParameteri(GL.TEXTURE_2D, GL.TEXTURE_WRAP_S, GL.CLAMP_TO_EDGE);
     gl.texParameteri(GL.TEXTURE_2D, GL.TEXTURE_WRAP_T, GL.CLAMP_TO_EDGE);
     gl.bindTexture(GL.TEXTURE_2D, null);
@@ -366,7 +367,7 @@ export class RenderTargetCache {
         this.floatingDepth ? GL.FLOAT : GL.UNSIGNED_INT,
         null,
       );
-      // `NEAREST`, not the `LINEAR` every colour texture gets: a
+      // `NEAREST`, not the `LINEAR` the default colour texture gets: a
       // `DEPTH_COMPONENT` texture is not filterable in GLES 3.0, and a
       // filterable-mode sampler over one makes the texture *incomplete* — it
       // would sample as opaque black and every receiver would be in shadow.

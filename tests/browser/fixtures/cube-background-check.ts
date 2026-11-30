@@ -337,6 +337,33 @@ export function registerCubeBackgroundTest(): void {
         JSON.stringify(rows),
       ).toBeLessThanOrEqual(3);
   });
+  test("synchronized texture kernels match r187 GPUComputationRenderer", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "texture-computation-page.mjs",
+      "[data-compute-textures='ready']",
+    );
+    const result = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            computeTextures(gpu: boolean): Promise<{
+              comparisons: number;
+              minimum: number;
+              maximum: number;
+              maxError: number;
+            }>;
+          }
+        ).computeTextures(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(result.comparisons).toBe(448);
+    expect(result.minimum).toBeLessThan(-0.1);
+    expect(result.maximum).toBeGreaterThan(1.5);
+    expect(result.maxError).toBeLessThan(0.012);
+  });
   test("projected planar surfaces match r187 reflector and refractor samples", async ({
     page,
   }, info) => {

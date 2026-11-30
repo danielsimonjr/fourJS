@@ -151,7 +151,7 @@ export class WgpuSurfaceGroupCache {
           return null;
         }
         views.push(view);
-        samplers[i] = renderTargets.sampleSampler();
+        samplers[i] = renderTargets.sampleSampler(source.renderTarget);
         sampler ??= samplers[i];
         continue;
       }
