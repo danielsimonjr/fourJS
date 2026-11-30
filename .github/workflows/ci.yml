@@ -16,13 +16,13 @@ on:
         value: >-
           ${{ jobs.checks.outputs.verified == 'true' && jobs.unit.outputs.verified == 'true' && jobs.coverage.outputs.verified == 'true' &&
           jobs.browser.outputs.verified_1 == 'true' && jobs.browser.outputs.verified_2 == 'true' &&
-          jobs.browser.outputs.verified_3 == 'true' && jobs.browser.outputs.verified_4 == 'true' }}
+          jobs.browser.outputs.verified_3 == 'true' }}
       superseded:
         description: True only when a successful lookup identifies a newer main tip.
         value: >-
           ${{ jobs.checks.outputs.superseded == 'true' || jobs.unit.outputs.superseded == 'true' || jobs.coverage.outputs.superseded == 'true' ||
           jobs.browser.outputs.superseded_1 == 'true' || jobs.browser.outputs.superseded_2 == 'true' ||
-          jobs.browser.outputs.superseded_3 == 'true' || jobs.browser.outputs.superseded_4 == 'true' }}
+          jobs.browser.outputs.superseded_3 == 'true' }}
   # dependabot-bun-lock.yml dispatches this onto a regenerated lockfile commit.
   # A GITHUB_TOKEN push does not create a new pull_request run, so this is how
   # that SHA gets a CI check. The install step below stays --frozen-lockfile.
@@ -235,20 +235,18 @@ jobs:
       verified_1: ${{ steps.tip.outputs.verified_1 }}
       verified_2: ${{ steps.tip.outputs.verified_2 }}
       verified_3: ${{ steps.tip.outputs.verified_3 }}
-      verified_4: ${{ steps.tip.outputs.verified_4 }}
       superseded_1: ${{ steps.tip.outputs.superseded_1 }}
       superseded_2: ${{ steps.tip.outputs.superseded_2 }}
       superseded_3: ${{ steps.tip.outputs.superseded_3 }}
-      superseded_4: ${{ steps.tip.outputs.superseded_4 }}
-    name: Browser tests (${{ matrix.shard }}/4)
+    name: Browser tests (${{ matrix.shard }}/3)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
-      # Give PRs priority during merge bursts; all four release shards still run for the current SHA.
-      max-parallel: ${{ inputs.release_verification && 2 || 4 }}
+      # Give PRs priority during merge bursts; all three release shards still run for the current SHA.
+      max-parallel: ${{ inputs.release_verification && 2 || 3 }}
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3]
     steps:
       - *queued_release
       - *checkout
