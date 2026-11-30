@@ -37,6 +37,33 @@ export async function loadProbe(
 
 /** Checks the actual pixels produced by each GPU backend's cube-map pass. */
 export function registerCubeBackgroundTest(): void {
+  test("imports independently rotated Three scene backgrounds and reflection lighting", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "three-scene-environment-page.ts",
+      "[data-three-scene-environment='ready']",
+    );
+    const results = await page.evaluate(
+      (gpu) => window.threeSceneEnvironment(gpu),
+      info.project.name === "webgpu",
+    );
+    for (const result of [...results.cubes, results.flat, results.pano]) {
+      for (let i = 0; i < 3; i++) {
+        expect(
+          Math.abs(result.sky[i] - result.refSky[i]),
+          JSON.stringify(results),
+        ).toBeLessThanOrEqual(2);
+        expect(
+          Math.abs(result.metal[i] - result.refMetal[i]),
+          JSON.stringify(results),
+        ).toBeLessThanOrEqual(15);
+      }
+    }
+    expect(new Set(results.cubes.map((r) => r.sky.join(","))).size).toBe(3);
+    expect(new Set(results.cubes.map((r) => r.metal.join(","))).size).toBe(3);
+  });
   test("a moving directional caster shades native sunlit water on both backends", async ({
     page,
   }, info) => {
