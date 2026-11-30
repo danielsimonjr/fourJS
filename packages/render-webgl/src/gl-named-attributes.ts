@@ -107,15 +107,40 @@ export class GlNamedAttributes {
         stream.source?.deref() !== source ||
         stream.version !== source.version
       ) {
-        gl.bufferData(
-          GL.ARRAY_BUFFER,
-          source.isFloat16BufferAttribute && source.normalized
-            ? source.toFloat32()
-            : source.array,
-          GL.STATIC_DRAW,
-        );
+        const ranges =
+          stream.source?.deref() === source && stream.version !== undefined
+            ? source.uploadRangesSince?.(stream.version)
+            : undefined;
+        const decoded = source.isFloat16BufferAttribute && source.normalized;
+        const version = source.version;
+        if (ranges) {
+          for (const { start, count } of ranges) {
+            if (decoded)
+              gl.bufferSubData(
+                GL.ARRAY_BUFFER,
+                start * 4,
+                source.toFloat32(start, count),
+                0,
+                count,
+              );
+            else
+              gl.bufferSubData(
+                GL.ARRAY_BUFFER,
+                start * source.array.BYTES_PER_ELEMENT,
+                source.array,
+                start,
+                count,
+              );
+          }
+        } else
+          gl.bufferData(
+            GL.ARRAY_BUFFER,
+            decoded ? source.toFloat32() : source.array,
+            GL.STATIC_DRAW,
+          );
         stream.source = new WeakRef(source);
-        stream.version = source.version;
+        stream.version = version;
+        source.onUpload?.();
       }
       const slot = index + 4;
       gl.enableVertexAttribArray(slot);

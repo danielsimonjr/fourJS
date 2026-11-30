@@ -278,6 +278,7 @@ export {
 } from "./three-geometry-json.js";
 
 export {
+  markAttributeRangesDirty,
   setAttributeElement,
   copyAttributeElement,
   transformAttribute,
