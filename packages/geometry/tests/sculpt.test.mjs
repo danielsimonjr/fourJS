@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import {
+  toolBrush,
   toolDrag,
   toolScale,
   toolPinch,
@@ -40,3 +41,25 @@ it.each(["drag", "scale", "pinch"])(
     }
   },
 );
+
+it("raises and lowers an oriented surface brush with radius-scaled pressure", () => {
+  const positions = new Float32Array([0, 0, 0, 0.25, 0, 0, 0, 1, 0]);
+  for (const radius of [0.5, 2])
+    for (const strength of [-2, 3]) {
+      const g = new BufferGeometry({ positions: positions.slice() });
+      const expected = positions.slice();
+      const normal = { x: 0, y: 0.6, z: 0.8 };
+      toolBrush(
+        { getVertices: () => expected },
+        [0, 1, 2],
+        [0, 0.6, 0.8],
+        [0, 0, 0],
+        radius * radius,
+        Math.abs(strength),
+        strength < 0,
+      );
+      sculptGeometry(g, center, radius, { tool: "brush", normal, strength });
+      expect(g.positions).toEqual(expected);
+      g.dispose();
+    }
+});

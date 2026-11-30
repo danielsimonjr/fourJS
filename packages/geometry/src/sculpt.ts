@@ -4,6 +4,11 @@ import type { Point3D } from "./primitives-3d.js";
 /** Local deformation for one sculpt stroke. Pinch and scale accept signed strengths. */
 export type SculptDeformation =
   | { readonly tool: "drag"; readonly offset: Point3D }
+  | {
+      readonly tool: "brush";
+      readonly normal: Point3D;
+      readonly strength: number;
+    }
   | { readonly tool: "pinch" | "scale"; readonly strength: number };
 
 /** Deforms vertices inside a local-space sphere with the r187 sculpt falloff.
@@ -16,11 +21,24 @@ export function sculptGeometry(
   radius: number,
   stroke: SculptDeformation,
 ): number {
-  const drag = stroke.tool === "drag" ? stroke.offset : undefined;
-  const amount =
+  const direction =
     stroke.tool === "drag"
-      ? 1
-      : stroke.strength * (stroke.tool === "pinch" ? -0.05 : 0.01);
+      ? stroke.offset
+      : stroke.tool === "brush"
+        ? stroke.normal
+        : undefined;
+  let amount = 1;
+  switch (stroke.tool) {
+    case "brush":
+      amount = stroke.strength * radius * 0.1;
+      break;
+    case "pinch":
+      amount = stroke.strength * -0.05;
+      break;
+    case "scale":
+      amount = stroke.strength * 0.01;
+      break;
+  }
   if (
     geometry.disposed ||
     geometry.mode !== "triangles" ||
@@ -31,9 +49,9 @@ export function sculptGeometry(
       center.y,
       center.z,
       amount,
-      drag?.x ?? 0,
-      drag?.y ?? 0,
-      drag?.z ?? 0,
+      direction?.x ?? 0,
+      direction?.y ?? 0,
+      direction?.z ?? 0,
     ].every(Number.isFinite)
   )
     throw new RangeError(
@@ -51,9 +69,9 @@ export function sculptGeometry(
     const t = Math.hypot(dx, dy, dz) / radius;
     if (t >= 1) continue;
     const weight = (1 - t) * (1 - t) * (1 + 2 * t + 3 * t * t) * amount;
-    positions[i] = x + (drag?.x ?? dx) * weight;
-    positions[i + 1] = y + (drag?.y ?? dy) * weight;
-    positions[i + 2] = z + (drag?.z ?? dz) * weight;
+    positions[i] = x + (direction?.x ?? dx) * weight;
+    positions[i + 1] = y + (direction?.y ?? dy) * weight;
+    positions[i + 2] = z + (direction?.z ?? dz) * weight;
     if (positions[i] !== x || positions[i + 1] !== y || positions[i + 2] !== z)
       changed++;
   }
