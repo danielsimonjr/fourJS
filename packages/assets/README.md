@@ -374,6 +374,12 @@ The loader reads ISO 21496-1 binary and Adobe XMP gain metadata, single- and thr
 
 `maximumBytes` limits the encoded file. `maximumDecodedBytes` limits the combined two decoded JPEGs and output texture before invoking the decoder. Both default to 64 MiB.
 
+### Rhino 3DM
+
+Pass an initialized `rhino3dm` 8.32.1 module to `createRhinoLoader(codec)`. The application can reuse one WebAssembly instance and configure its WASM location when deploying in a browser. Native triangle meshes retain their indices, normals and UVs. Point clouds retain positions, normals and linearized vertex colors. The loader uses stored display meshes for Brep faces and extrusions. Single points use the object's Rhino display color. Model units, axes, names, layer visibility and hierarchy are preserved. Objects without supported display geometry appear in `asset.skipped` by UUID. Curves, block instances, material textures and CAD tessellation are outside this loader's scope.
+
+`maximumBytes` limits the input archive. `maximumDecodedBytes` bounds numeric attribute storage extracted from the codec, including color conversion. OpenNURBS parses the archive in its own WASM memory before extracting those attributes.
+
 ## Wavefront material libraries
 
 Load an MTL file with `createMtlLoader()` and look up each OBJ draw range’s `material` in the returned map. Materials retain authored RGB values, shininess, opacity, optical density and illumination model. Texture bindings preserve filenames relative to the MTL file, UV offsets and scales, clamp mode, bump strength and sample range.

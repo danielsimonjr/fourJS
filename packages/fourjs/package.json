@@ -150,5 +150,8 @@
     "@fourjs/physics-box2d": "workspace:*",
     "@fourjs/physics-soft": "workspace:*",
     "@fourjs/physics-physjs": "workspace:*"
+  },
+  "devDependencies": {
+    "rhino3dm": "8.32.1"
   }
 }
