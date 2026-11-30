@@ -3362,7 +3362,7 @@ describe("WebglRenderer — disposal (§83)", () => {
 });
 
 describe("SpriteProgram — compilation and linking (§55, §61, §89)", () => {
-  it("compiles both stages, links, and resolves the four uniforms", () => {
+  it("compiles both stages, links, and resolves the sprite uniforms", () => {
     const gl = createFakeGl();
 
     const program = SpriteProgram.create(gl);
@@ -3371,7 +3371,7 @@ describe("SpriteProgram — compilation and linking (§55, §61, §89)", () => {
     expect(gl.countOf("linkProgram")).toBe(1);
     expect(
       gl.callsOf("getUniformLocation").map((call) => call.args[1]),
-    ).toEqual(["viewProjection", "model", "tint", "map"]);
+    ).toEqual(["viewProjection", "model", "tint", "map", "alphaMask"]);
     expect(program.disposed).toBe(false);
   });
 
@@ -3850,6 +3850,45 @@ describe("TextureCache — textures keyed by id and version (§77, §61)", () =>
 });
 
 describe("WebglRenderer.render — sprites (§55, §66)", () => {
+  it("updates masked sprite uniforms across draws and restores normal sprite blending", async () => {
+    const { renderer, gl, camera } = await initialized(),
+      root = createRoot(),
+      material = Object.assign(new TestSpriteMaterial(), {
+        alphaMask: -1.25,
+        transparent: false,
+      });
+    root.add(sprite(material));
+    const view = createView(camera),
+      uniform = spriteUniforms(gl).get("alphaMask");
+    gl.reset();
+    renderer.render(root, [view]);
+    expect(
+      gl
+        .callsOf("uniform1f")
+        .filter((call) => call.args[0] === uniform)
+        .map((call) => call.args[1]),
+    ).toEqual([-1.25]);
+    expect(gl.callsOf("enable").map((call) => call.args[0])).not.toContain(
+      GL.BLEND,
+    );
+    gl.reset();
+    renderer.render(root, [view]);
+    expect(
+      gl.callsOf("uniform1f").filter((call) => call.args[0] === uniform),
+    ).toHaveLength(0);
+    material.alphaMask = 0;
+    renderer.render(root, [view]);
+    expect(
+      gl
+        .callsOf("uniform1f")
+        .filter((call) => call.args[0] === uniform)
+        .map((call) => call.args[1]),
+    ).toEqual([0]);
+    expect(gl.callsOf("enable").map((call) => call.args[0])).toContain(
+      GL.BLEND,
+    );
+  });
+
   it("switches to the sprite pipeline, binds the sampler, and enables blending", async () => {
     const { renderer, gl, camera } = await initialized();
     const root = createRoot();
@@ -5363,14 +5402,13 @@ describe("LitProgram — compilation and linking (§61, §68, §89)", () => {
     ).toEqual([
       "viewProjection",
       "model",
-      "normalMatrix",
       "color",
+      "map",
+      "useMap",
+      "normalMatrix",
       "ambientLight",
       "lightDirection",
       "lightColor",
-      // §57's albedo `map` and its switch (R-19, 2026-08-07).
-      "map",
-      "useMap",
       // §68's light set (R-17, 2026-08-09). Resolving five more locations is
       // the *only* thing R-17 costs a scene that has no point or spot light:
       // it happens once, at program creation, and no frame that draws such a

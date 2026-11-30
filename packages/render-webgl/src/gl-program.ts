@@ -1,3 +1,4 @@
+import { ALPHA_HASH_GLSL } from "./alpha-hash.js";
 import { varianceReceiver } from "./gl-variance-registry.js";
 /**
  * The WebGL 2 surface this backend uses, and the pipelines it draws with
@@ -776,23 +777,15 @@ function uploadMorphWeights4(
   mirror: Float32Array,
   weights: Float32Array | null,
 ): void {
-  const a = weights?.[0] ?? 0;
-  const b = weights?.[1] ?? 0;
-  const c = weights?.[2] ?? 0;
-  const d = weights?.[3] ?? 0;
-  if (
-    mirror[0] === a &&
-    mirror[1] === b &&
-    mirror[2] === c &&
-    mirror[3] === d
-  ) {
-    return;
+  let changed = false;
+  for (let i = 0; i < 4; i++) {
+    const value = weights?.[i] ?? 0;
+    if (mirror[i] !== value) {
+      mirror[i] = value;
+      changed = true;
+    }
   }
-  mirror[0] = a;
-  mirror[1] = b;
-  mirror[2] = c;
-  mirror[3] = d;
-  gl.uniform4fv(location, mirror);
+  if (changed) gl.uniform4fv(location, mirror);
 }
 
 const MORPH_VERTEX_SHADER_SOURCE = `#version 300 es
@@ -892,8 +885,10 @@ uniform mat4 viewProjection;
 uniform mat4 model;
 
 out vec2 vUv;
+out vec3 spritePosition;
 
 void main() {
+  spritePosition=position;
   vUv = uv;
   gl_PointSize = 1.0;
   gl_Position = viewProjection * model * vec4(position, 1.0);
@@ -909,15 +904,16 @@ void main() {
  * multiply is therefore componentwise, and the blend equation that consumes it
  * is `SRC_ALPHA`/`ONE_MINUS_SRC_ALPHA` (see `webgl-renderer.ts`).
  *
- * No alpha test and no discard: §66 lists alpha test and alpha-to-coverage as
- * requirements, and both are material state that §57's `Material` base has to
- * carry before a shader can branch on it.
+ * Optional hashed coverage and cutoff test the final straight alpha.
  */
 const SPRITE_FRAGMENT_SHADER_SOURCE = `#version 300 es
 precision highp float;
 
 uniform sampler2D map;
 uniform vec4 tint;
+uniform float alphaMask;
+in vec3 spritePosition;
+${ALPHA_HASH_GLSL}
 
 in vec2 vUv;
 
@@ -925,6 +921,9 @@ out vec4 fragColor;
 
 void main() {
   fragColor = texture(map, vUv) * tint;
+  float cutoff=alphaMask;
+  if(cutoff<0.0) cutoff=max(-1.0-cutoff,hashThreshold(spritePosition));
+  if(fragColor.a<cutoff) discard;
 }
 `;
 
@@ -1948,6 +1947,24 @@ export function requireUniform(
   return location;
 }
 
+type UniformLookup = (name: string) => GlUniformLocation;
+/** Resolves a linked program’s uniforms and releases its GL handle if initialization fails. */
+function createSurfaceProgram<T>(
+  gl: WebglContext,
+  label: string,
+  vertex: string,
+  fragment: string,
+  create: (program: GlProgramHandle, uniform: UniformLookup) => T,
+): T {
+  const program = createLinkedProgram(gl, label, vertex, fragment);
+  try {
+    return create(program, (name) => requireUniform(gl, program, name, label));
+  } catch (error) {
+    gl.deleteProgram(program);
+    throw error;
+  }
+}
+
 /** Common transform uniforms, color mirror and lifetime for built-in surface programs. */
 abstract class SurfaceProgram implements Disposable {
   protected readonly gl: WebglContext;
@@ -1961,15 +1978,14 @@ abstract class SurfaceProgram implements Disposable {
   protected constructor(
     gl: WebglContext,
     program: GlProgramHandle,
-    viewProjection: GlUniformLocation,
-    model: GlUniformLocation,
-    color: GlUniformLocation,
+    uniform: UniformLookup,
+    color: string,
   ) {
     this.gl = gl;
     this.#program = program;
-    this.#viewProjectionLocation = viewProjection;
-    this.#modelLocation = model;
-    this.#colorLocation = color;
+    this.#viewProjectionLocation = uniform("viewProjection");
+    this.#modelLocation = uniform("model");
+    this.#colorLocation = uniform(color);
   }
 
   /** Whether this program has released its GL handle. */
@@ -2018,6 +2034,23 @@ abstract class SurfaceProgram implements Disposable {
 
 /** Surface uniforms shared by the plain and morphed lit and unlit programs. */
 abstract class MeshSurfaceProgram extends SurfaceProgram {
+  readonly #mapLocation: GlUniformLocation;
+  readonly #useMapLocation: GlUniformLocation;
+  #samplerUploaded = false;
+  #useMap = false;
+  /** Updates the diffuse map sampler and its feature switch when needed. */
+  protected setMap(useMap: boolean): void {
+    if (useMap === this.#useMap) {
+      return;
+    }
+    if (useMap && !this.#samplerUploaded) {
+      this.gl.uniform1i(this.#mapLocation, MAP_TEXTURE_UNIT);
+      this.#samplerUploaded = true;
+    }
+    this.gl.uniform1i(this.#useMapLocation, useMap ? 1 : 0);
+    this.#useMap = useMap;
+  }
+
   readonly #morphWeightLocation: GlUniformLocation | null;
   readonly #morphMirror: Float32Array | null;
   #morphWeight = 0;
@@ -2025,15 +2058,26 @@ abstract class MeshSurfaceProgram extends SurfaceProgram {
   protected constructor(
     gl: WebglContext,
     program: GlProgramHandle,
-    viewProjection: GlUniformLocation,
-    model: GlUniformLocation,
-    color: GlUniformLocation,
-    morphWeight: GlUniformLocation | null,
-    multi: boolean,
+    uniform: UniformLookup,
+    count?: number,
   ) {
-    super(gl, program, viewProjection, model, color);
-    this.#morphWeightLocation = morphWeight;
-    this.#morphMirror = multi ? new Float32Array(4).fill(NaN) : null;
+    super(gl, program, uniform, "color");
+    this.#mapLocation = uniform("map");
+    this.#useMapLocation = uniform("useMap");
+    this.#morphWeightLocation =
+      count === undefined
+        ? null
+        : uniform(count === 1 ? "morphWeight0" : "morphWeights");
+    this.#morphMirror =
+      count !== undefined && count > 1 ? new Float32Array(4).fill(NaN) : null;
+  }
+
+  /** Uploads straight linear RGBA with material opacity applied to alpha. */
+  setColor(
+    color: readonly [number, number, number, number],
+    opacity = 1,
+  ): void {
+    this.uploadColor(color, opacity);
   }
 
   /** Uploads the first target's weight when the scalar morph uniform is active. */
@@ -2076,54 +2120,17 @@ abstract class MeshSurfaceProgram extends SurfaceProgram {
  * is the live one.
  */
 export class UnlitProgram extends MeshSurfaceProgram {
-  readonly #mapLocation: GlUniformLocation;
-
-  readonly #useMapLocation: GlUniformLocation;
-
   readonly #useVertexColorsLocation: GlUniformLocation;
-
-  /**
-   * CPU mirror of the two feature uniforms, seeded with GL's own initial value
-   * for an `int`/`bool` uniform — `0`, i.e. both off. Because the mirror starts
-   * where GL starts, a frame that never enables a feature never issues a
-   * `uniform1i`, which is the whole point (see `FRAGMENT_SHADER_SOURCE`).
-   *
-   * Uniform values live in the program object, so the mirror stays accurate
-   * across pipeline switches, views, and frames; a context loss builds a new
-   * program and therefore a new mirror.
-   */
-  #useMap = false;
-
   #useVertexColors = false;
-
-  /** Whether the sampler unit has been uploaded — see {@link setFeatures}. */
-  #samplerUploaded = false;
 
   private constructor(
     gl: WebglContext,
     program: GlProgramHandle,
-    viewProjectionLocation: GlUniformLocation,
-    modelLocation: GlUniformLocation,
-    colorLocation: GlUniformLocation,
-    mapLocation: GlUniformLocation,
-    useMapLocation: GlUniformLocation,
-    useVertexColorsLocation: GlUniformLocation,
-    morphWeightLocation: GlUniformLocation | null = null,
-    morphMulti = false,
+    uniform: UniformLookup,
+    count?: number,
   ) {
-    super(
-      gl,
-      program,
-      viewProjectionLocation,
-      modelLocation,
-      colorLocation,
-      morphWeightLocation,
-      morphMulti,
-    );
-
-    this.#mapLocation = mapLocation;
-    this.#useMapLocation = useMapLocation;
-    this.#useVertexColorsLocation = useVertexColorsLocation;
+    super(gl, program, uniform, count);
+    this.#useVertexColorsLocation = uniform("useVertexColors");
   }
 
   /**
@@ -2168,48 +2175,13 @@ export class UnlitProgram extends MeshSurfaceProgram {
     vertex: string,
     count?: number,
   ): UnlitProgram {
-    const program = createLinkedProgram(
+    return createSurfaceProgram(
       gl,
       label,
       vertex,
       FRAGMENT_SHADER_SOURCE,
+      (program, uniform) => new UnlitProgram(gl, program, uniform, count),
     );
-    const uniform = (name: string) => requireUniform(gl, program, name, label);
-    try {
-      return new UnlitProgram(
-        gl,
-        program,
-        uniform("viewProjection"),
-        uniform("model"),
-        uniform("color"),
-        uniform("map"),
-        uniform("useMap"),
-        uniform("useVertexColors"),
-        count === undefined
-          ? null
-          : uniform(count === 1 ? "morphWeight0" : "morphWeights"),
-        count !== undefined && count > 1,
-      );
-    } catch (error: unknown) {
-      gl.deleteProgram(program);
-      throw error;
-    }
-  }
-  /**
-   * Uploads a straight-alpha, linear-light RGBA colour (§57, §60a), scaled by
-   * the material's `opacity`. Accepts the material's own live array; the values
-   * are copied into scratch, so the material keeps ownership of its array.
-   *
-   * `opacity` multiplies **alpha only** — §57 makes it a uniform transparency
-   * over whatever alpha the colour already carries — and defaults to `1`, at
-   * which `alpha × 1` is `alpha` bit for bit, so a material that never touches
-   * opacity uploads exactly what it did before the field existed.
-   */
-  setColor(
-    color: readonly [number, number, number, number],
-    opacity = 1,
-  ): void {
-    this.uploadColor(color, opacity);
   }
 
   /**
@@ -2237,14 +2209,7 @@ export class UnlitProgram extends MeshSurfaceProgram {
    * all in one that does not.
    */
   setFeatures(useMap: boolean, useVertexColors: boolean): void {
-    if (useMap !== this.#useMap) {
-      if (useMap && !this.#samplerUploaded) {
-        this.gl.uniform1i(this.#mapLocation, MAP_TEXTURE_UNIT);
-        this.#samplerUploaded = true;
-      }
-      this.gl.uniform1i(this.#useMapLocation, useMap ? 1 : 0);
-      this.#useMap = useMap;
-    }
+    this.setMap(useMap);
     if (useVertexColors !== this.#useVertexColors) {
       this.gl.uniform1i(this.#useVertexColorsLocation, useVertexColors ? 1 : 0);
       this.#useVertexColors = useVertexColors;
@@ -2275,19 +2240,18 @@ export class UnlitProgram extends MeshSurfaceProgram {
  * restore exactly as it re-creates the unlit one (§61).
  */
 export class SpriteProgram extends SurfaceProgram {
+  #lastMask = 0;
+  readonly #mask: GlUniformLocation;
   readonly #samplerLocation: GlUniformLocation;
 
   private constructor(
     gl: WebglContext,
     program: GlProgramHandle,
-    viewProjectionLocation: GlUniformLocation,
-    modelLocation: GlUniformLocation,
-    tintLocation: GlUniformLocation,
-    samplerLocation: GlUniformLocation,
+    uniform: UniformLookup,
   ) {
-    super(gl, program, viewProjectionLocation, modelLocation, tintLocation);
-
-    this.#samplerLocation = samplerLocation;
+    super(gl, program, uniform, "tint");
+    this.#samplerLocation = uniform("map");
+    this.#mask = uniform("alphaMask");
   }
 
   /**
@@ -2298,25 +2262,13 @@ export class SpriteProgram extends SurfaceProgram {
    * of `"unlit"` and the §89 code is the same.
    */
   static create(gl: WebglContext): SpriteProgram {
-    const program = createLinkedProgram(
+    return createSurfaceProgram(
       gl,
       "sprite",
       SPRITE_VERTEX_SHADER_SOURCE,
       SPRITE_FRAGMENT_SHADER_SOURCE,
+      (program, uniform) => new SpriteProgram(gl, program, uniform),
     );
-    try {
-      return new SpriteProgram(
-        gl,
-        program,
-        requireUniform(gl, program, "viewProjection", "sprite"),
-        requireUniform(gl, program, "model", "sprite"),
-        requireUniform(gl, program, "tint", "sprite"),
-        requireUniform(gl, program, "map", "sprite"),
-      );
-    } catch (error: unknown) {
-      gl.deleteProgram(program);
-      throw error;
-    }
   }
 
   /**
@@ -2339,8 +2291,16 @@ export class SpriteProgram extends SurfaceProgram {
    * live array; the values are copied into scratch, so the material keeps
    * ownership of its array.
    */
-  setTint(tint: readonly [number, number, number, number], opacity = 1): void {
+  setTint(
+    tint: readonly [number, number, number, number],
+    opacity = 1,
+    mask = 0,
+  ): void {
     this.uploadColor(tint, opacity);
+    if (mask !== this.#lastMask) {
+      this.gl.uniform1f(this.#mask, mask);
+      this.#lastMask = mask;
+    }
   }
 }
 
@@ -2385,58 +2345,27 @@ export class LitProgram extends MeshSurfaceProgram {
 
   readonly #lightColorLocation: GlUniformLocation;
 
-  readonly #mapLocation: GlUniformLocation;
-
-  readonly #useMapLocation: GlUniformLocation;
-
   readonly #punctual: PunctualLightUniforms;
 
   readonly #hemisphere: HemisphereLightUniforms;
 
   readonly #shadow: ShadowUniforms;
 
-  /** CPU mirror of `useMap`; see `UnlitProgram`'s for the contract. */
-  #useMap = false;
-
-  #samplerUploaded = false;
-
   private constructor(
     gl: WebglContext,
     program: GlProgramHandle,
-    viewProjectionLocation: GlUniformLocation,
-    modelLocation: GlUniformLocation,
-    normalMatrixLocation: GlUniformLocation,
-    colorLocation: GlUniformLocation,
-    ambientLightLocation: GlUniformLocation,
-    lightDirectionLocation: GlUniformLocation,
-    lightColorLocation: GlUniformLocation,
-    mapLocation: GlUniformLocation,
-    useMapLocation: GlUniformLocation,
-    punctual: PunctualLightUniforms,
-    hemisphere: HemisphereLightUniforms,
-    shadow: ShadowUniforms,
-    morphWeightLocation: GlUniformLocation | null = null,
-    morphMulti = false,
+    uniform: UniformLookup,
+    label: string,
+    count?: number,
   ) {
-    super(
-      gl,
-      program,
-      viewProjectionLocation,
-      modelLocation,
-      colorLocation,
-      morphWeightLocation,
-      morphMulti,
-    );
-    this.#normalMatrixLocation = normalMatrixLocation;
-
-    this.#ambientLightLocation = ambientLightLocation;
-    this.#lightDirectionLocation = lightDirectionLocation;
-    this.#lightColorLocation = lightColorLocation;
-    this.#mapLocation = mapLocation;
-    this.#useMapLocation = useMapLocation;
-    this.#punctual = punctual;
-    this.#hemisphere = hemisphere;
-    this.#shadow = shadow;
+    super(gl, program, uniform, count);
+    this.#normalMatrixLocation = uniform("normalMatrix");
+    this.#ambientLightLocation = uniform("ambientLight");
+    this.#lightDirectionLocation = uniform("lightDirection");
+    this.#lightColorLocation = uniform("lightColor");
+    this.#punctual = PunctualLightUniforms.resolve(gl, program, label);
+    this.#hemisphere = HemisphereLightUniforms.resolve(gl, program, label);
+    this.#shadow = ShadowUniforms.resolve(gl, program, label);
   }
 
   /**
@@ -2467,57 +2396,19 @@ export class LitProgram extends MeshSurfaceProgram {
     vertex: string,
     count?: number,
   ): LitProgram {
-    const program = createLinkedProgram(
+    return createSurfaceProgram(
       gl,
       label,
       vertex,
       LIT_FRAGMENT_SHADER_SOURCE,
+      (program, uniform) => new LitProgram(gl, program, uniform, label, count),
     );
-    const uniform = (name: string) => requireUniform(gl, program, name, label);
-    try {
-      return new LitProgram(
-        gl,
-        program,
-        uniform("viewProjection"),
-        uniform("model"),
-        uniform("normalMatrix"),
-        uniform("color"),
-        uniform("ambientLight"),
-        uniform("lightDirection"),
-        uniform("lightColor"),
-        uniform("map"),
-        uniform("useMap"),
-        PunctualLightUniforms.resolve(gl, program, label),
-        HemisphereLightUniforms.resolve(gl, program, label),
-        ShadowUniforms.resolve(gl, program, label),
-        count === undefined
-          ? null
-          : uniform(count === 1 ? "morphWeight0" : "morphWeights"),
-        count !== undefined && count > 1,
-      );
-    } catch (error: unknown) {
-      gl.deleteProgram(program);
-      throw error;
-    }
   }
 
   /** Uploads a world transform and its inverse-transpose normal matrix. */
   override setModel(matrix: Matrix4): void {
     super.setModel(matrix);
     uploadNormalMatrix(this.gl, this.#normalMatrixLocation, matrix);
-  }
-  /**
-   * Uploads a straight-alpha, linear-light RGBA colour (§57, §60a) — the
-   * material's base color, scaled by its `opacity` exactly as
-   * `UnlitProgram.setColor` does. Accepts the material's own live array; the
-   * values are copied into scratch, so the material keeps ownership of its
-   * array.
-   */
-  setColor(
-    color: readonly [number, number, number, number],
-    opacity = 1,
-  ): void {
-    this.uploadColor(color, opacity);
   }
 
   /**
@@ -2526,9 +2417,7 @@ export class LitProgram extends MeshSurfaceProgram {
    * upload here is.
    */
   setAmbientLight(color: readonly [number, number, number]): void {
-    vec3Scratch[0] = color[0];
-    vec3Scratch[1] = color[1];
-    vec3Scratch[2] = color[2];
+    vec3Scratch.set(color);
     this.gl.uniform3fv(this.#ambientLightLocation, vec3Scratch);
   }
 
@@ -2547,9 +2436,7 @@ export class LitProgram extends MeshSurfaceProgram {
     vec3Scratch[1] = direction.y;
     vec3Scratch[2] = direction.z;
     this.gl.uniform3fv(this.#lightDirectionLocation, vec3Scratch);
-    vec3Scratch[0] = color[0];
-    vec3Scratch[1] = color[1];
-    vec3Scratch[2] = color[2];
+    vec3Scratch.set(color);
     this.gl.uniform3fv(this.#lightColorLocation, vec3Scratch);
   }
 
@@ -2597,15 +2484,7 @@ export class LitProgram extends MeshSurfaceProgram {
    * vertex-colour switch, which §57 puts on `UnlitMaterial` alone.
    */
   setFeatures(useMap: boolean): void {
-    if (useMap === this.#useMap) {
-      return;
-    }
-    if (useMap && !this.#samplerUploaded) {
-      this.gl.uniform1i(this.#mapLocation, MAP_TEXTURE_UNIT);
-      this.#samplerUploaded = true;
-    }
-    this.gl.uniform1i(this.#useMapLocation, useMap ? 1 : 0);
-    this.#useMap = useMap;
+    this.setMap(useMap);
   }
 }
 

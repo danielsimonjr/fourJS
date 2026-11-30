@@ -1,3 +1,4 @@
+import { ALPHA_HASH_WGSL } from "./alpha-hash.js";
 import { forwardClipZ } from "./camera-depth.js";
 import { FOG_BINDING_BYTES } from "./wgpu-fog.js";
 /**
@@ -5,7 +6,7 @@ import { FOG_BINDING_BYTES } from "./wgpu-fog.js";
  * block a sprite draw reads.
  *
  * This is the WGSL port of `gl-program.ts`'s `SpriteProgram`: the same
- * `texture × tint` fragment product, the same §55 always-blend policy
+ * `texture × tint` fragment product, the §55 blend policy for unmasked sprites
  * (applied by the renderer's pipeline descriptor). Atlas UVs are an authored
  * vertex attribute at `@location(2)` — the unlit `map` stream — not a `quad`
  * uniform. §65's *batched* sprites do not come through this module at all —
@@ -16,7 +17,7 @@ import { FOG_BINDING_BYTES } from "./wgpu-fog.js";
  *
  * A sprite draw used to need one more `vec4` than `DrawUniforms` carried —
  * §55's `quad`. That member is gone (the atlas packet), so the sprite block
- * is the 144-byte prefix (`viewProjection`, `model`, `tint` in `color`'s
+ * is the 160-byte prefix (`viewProjection`, `model`, `tint` in `color`'s
  * slot). `DrawUniforms` continues with `normalMatrix` (192 bytes); sprites
  * do not bind that tail. The **second group-0 layout** stays: `minBindingSize`
  * appears in the `createBindGroupLayout` call every application records at
@@ -54,7 +55,7 @@ export const SPRITE_MODEL_OFFSET = 64;
 export const SPRITE_TINT_OFFSET = 128;
 
 /** Byte size of the standalone shader block. The renderer extends its color binding with per-view fog. */
-export const SPRITE_UNIFORM_BYTES = 144;
+export const SPRITE_UNIFORM_BYTES = 160;
 
 /**
  * The sprite draw's group-0 layout: binding 0, a dynamically-offset uniform
@@ -93,6 +94,7 @@ export const SPRITE_UNIFORM_WGSL = `struct SpriteUniforms {
   viewProjection : mat4x4<f32>,
   model : mat4x4<f32>,
   tint : vec4<f32>,
+  alphaMask :vec4f,
 };
 
 @group(0) @binding(0) var<uniform> draw : SpriteUniforms;`;
@@ -116,6 +118,7 @@ ${MAP_BINDING_WGSL}
 struct VertexOutput {
   @builtin(position) position : vec4<f32>,
   @location(0) uv : vec2<f32>,
+  @location(1) localPosition:vec3f,
 };
 
 @vertex
@@ -128,11 +131,16 @@ fn ${VERTEX_ENTRY_POINT}(
   // WebGL clip depth [-w, w] onto WebGPU's [0, w]; see wgpu-unlit.ts.
   output.position = vec4<f32>(clip.x, clip.y, ${forwardClipZ}, clip.w);
   output.uv = uv;
+  output.localPosition=position;
   return output;
 }
 
+${ALPHA_HASH_WGSL}
 @fragment
 fn ${FRAGMENT_ENTRY_POINT}(input : VertexOutput) -> @location(0) vec4<f32> {
-  return textureSample(mapTexture, mapSampler, input.uv) * draw.tint;
+  let color=textureSample(mapTexture,mapSampler,input.uv)*draw.tint;
+  if(draw.alphaMask.y>0.0 && color.a<hashThreshold(input.localPosition)){discard;}
+  if(color.a<draw.alphaMask.x){discard;}
+  return color;
 }
 `;

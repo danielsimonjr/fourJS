@@ -63,6 +63,10 @@ export type SpriteTexture = MaterialTexture;
  * §57's shared render state from {@link MaterialOptions}.
  */
 export interface SpriteMaterialOptions extends MaterialOptions {
+  /** Minimum surviving sampled alpha, after tint and opacity. */
+  alphaCutoff?: number | null;
+  /** Uses object-space hashed alpha coverage. */
+  alphaHash?: boolean;
   /**
    * The texture to sample. Required: a sprite material without one draws
    * nothing, and defaulting it would hide the mistake behind an invisible
@@ -170,9 +174,30 @@ export class SpriteMaterial extends Material {
   readonly tint: ColorRGBA;
 
   #texture: SpriteTexture;
+  #alphaCutoff: number | null = null;
+  /** Object-space stochastic coverage for partially transparent texels. */
+  alphaHash: boolean;
+  /** GPU mask encoding. Negative values enable hashed coverage while retaining the cutoff. */
+  get alphaMask(): number {
+    const cutoff = this.#alphaCutoff ?? 0;
+    return this.alphaHash ? -1 - cutoff : cutoff;
+  }
+  /** Minimum surviving sampled alpha, or null to disable the cutoff. */
+  get alphaCutoff(): number | null {
+    return this.#alphaCutoff;
+  }
+  set alphaCutoff(value: number | null) {
+    if (value !== null && (!Number.isFinite(value) || value < 0))
+      throw new RangeError(
+        "Sprite alpha cutoff must be finite and nonnegative.",
+      );
+    this.#alphaCutoff = value;
+  }
 
   constructor(options: SpriteMaterialOptions) {
     super(ID_PREFIX, options);
+    this.alphaCutoff = options.alphaCutoff ?? null;
+    this.alphaHash = options.alphaHash ?? false;
     this.#texture = options.texture;
     const tint = options.tint ?? [1, 1, 1, 1];
     this.tint = [

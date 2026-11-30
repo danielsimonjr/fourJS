@@ -684,6 +684,12 @@ export function registerCubeBackgroundTest(): void {
     expect(r.shaded).toEqual(r.evidence[1].native);
     expect(r.anchored).toBe(true);
     expect(r.disabled).toEqual([1, 0, 0]);
+    expect(r.sprites.cut).toBe(0);
+    expect(r.sprites.full).toBe(1);
+    expect(r.sprites.multiplied).toBe(0);
+    expect(r.sprites.stable).toBe(true);
+    expect(Math.abs(r.sprites.half - 0.5)).toBeLessThan(0.04);
+    expect(Math.abs(r.sprites.quarter - 0.25)).toBeLessThan(0.04);
   });
   test("multisample targets resolve four-sample triangle edges, effects and isolated mip layers", async ({
     page,
