@@ -400,7 +400,6 @@ const viewFrustum = new Frustum();
  * passes no fresh object per view. The `frustum` field is the module's own, so
  * re-extracting the planes updates this record too.
  */
-const viewListOptions = { frustum: viewFrustum };
 
 /**
  * The frame's collected lighting (§68), module-owned and reused exactly as
@@ -412,6 +411,7 @@ const sceneLights = createSceneLights();
 
 /** Resolved viewport rectangle in drawing-buffer pixels, reused per view. */
 const rect = { x: 0, y: 0, width: 0, height: 0 };
+const viewListOptions = { frustum: viewFrustum, pixels: rect };
 
 /**
  * §60's per-view upload stamp (RFC 0001), incremented once per view of every

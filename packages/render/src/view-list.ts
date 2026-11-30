@@ -96,6 +96,8 @@ export interface ViewRenderListOptions {
    * clip-space convention.
    */
   frustum?: Frustum | null;
+  /** Physical viewport dimensions used to expand pixel-sized geometry. */
+  pixels?: { width: number; height: number };
 }
 
 /**
@@ -165,7 +167,14 @@ export function buildViewRenderList(
   out: RenderItem[],
   options: ViewRenderListOptions = {},
 ): RenderItem[] {
-  return selectViewItems(source, view, out, options.frustum, isOutsideFrustum);
+  return selectViewItems(
+    source,
+    view,
+    out,
+    options.pixels,
+    options.frustum,
+    isOutsideFrustum,
+  );
 }
 
 /** Selects layers, LOD and view-dependent geometry without computing world bounds. */
@@ -173,14 +182,16 @@ export function buildUnculledViewRenderList(
   source: readonly RenderItem[],
   view: Viewport,
   out: RenderItem[],
+  pixels?: ViewRenderListOptions["pixels"],
 ): RenderItem[] {
-  return selectViewItems(source, view, out);
+  return selectViewItems(source, view, out, pixels);
 }
 
 function selectViewItems(
   source: readonly RenderItem[],
   view: Viewport,
   out: RenderItem[],
+  pixels?: ViewRenderListOptions["pixels"],
   frustum?: Frustum | null,
   outside?: typeof isOutsideFrustum,
 ): RenderItem[] {
@@ -217,10 +228,11 @@ function selectViewItems(
         item.geometry as BufferGeometry & {
           itemForView?(
             item: RenderItem,
-            camera: Viewport["camera"],
+            view: Viewport,
+            pixels?: ViewRenderListOptions["pixels"],
           ): RenderItem;
         }
-      ).itemForView?.(item, view.camera) ?? item;
+      ).itemForView?.(item, view, pixels) ?? item;
     count += 1;
   }
   out.length = count;

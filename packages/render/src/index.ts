@@ -532,3 +532,4 @@ export {
 export { FrustumArray, type FrustumView } from "./frustum-array.js";
 export { createConvexHullFromObject } from "./subtree-hull.js";
 export { setBoxFromObject, expandBoxByObject } from "./subtree-bounds.js";
+export { PointCloud } from "./point-cloud.js";

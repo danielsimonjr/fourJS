@@ -1,3 +1,4 @@
+import { pointCloudProbe } from "./point-cloud-page.js";
 import { probeFacePicking } from "./face-picking-page.js";
 import { probeReversedDepth } from "./reversed-depth-page.js";
 import { instantiateMaterialXSurface } from "fourJS";
@@ -111,6 +112,7 @@ declare global {
     fourAfterimageProbe?: typeof probeAfterimage;
     fourShadowReceiverProbe?: typeof probeShadowReceiver;
     fourReversedDepth?: typeof probeReversedDepth;
+    fourPointCloud?: typeof pointCloudProbe;
     fourFacePicking?: typeof probeFacePicking;
     fourGlDepthPrecision?: typeof probeGlDepthPrecision;
     fourDepthFunctions?: typeof probeDepthFunctions;
@@ -164,6 +166,7 @@ window.fourVarianceShadowProbe = probeVarianceShadow;
 window.fourAfterimageProbe = probeAfterimage;
 window.fourShadowReceiverProbe = probeShadowReceiver;
 window.fourReversedDepth = probeReversedDepth;
+window.fourPointCloud = pointCloudProbe;
 window.fourFacePicking = probeFacePicking;
 window.fourGlDepthPrecision = probeGlDepthPrecision;
 window.fourDepthFunctions = probeDepthFunctions;

@@ -4,6 +4,8 @@ Materials and shading. Part of [fourJS](../../README.md).
 
 Implements the MVP tier of §57–60 in [`docs/SPECIFICATION.md`](../../docs/SPECIFICATION.md); shipped in Phases 3 and 3a.
 
+`PointMaterial` controls the size, perspective attenuation, base color, vertex colors, sprite texture and alpha cutoff of a native `PointCloud`. Set `sizeAttenuation: false` for constant pixel footprints.
+
 ## What's here
 
 - **`Material`** — the §57 base: the seven shared members (`stencil` among them, R-7) every class below extends.
