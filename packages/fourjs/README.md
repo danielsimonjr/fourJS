@@ -323,6 +323,8 @@ point or shaped spot emitters. The instance exposes its cameras and lights.
 
 Call `instantiateTds(asset, resolveTexture)` to build a scene from a decoded 3D Studio file. The root applies the file's unit scale. The optional resolver supplies externally owned diffuse and specular textures. The instance owns its meshes, geometries and materials.
 
+`exportMeshScenePly(root, format?, options?)` writes a world-space PLY for a scene subtree. Triangle-only subtrees retain faces. Subtrees with points export as point clouds, preserving indexed point draw order. Lines are skipped.
+
 USDZ export preserves perspective and orthographic cameras, including aperture shifts and asymmetric framing from the current projection matrix. Refresh the projection after editing lens properties, as for rendering.
 
 Pass a single native clip through `animation: { clip, target, nodes }` to write translation, quaternion rotation and scale into the USD stage timeline. Linear and stepped tracks retain their interpolation. Curved tracks retain each authored key and use intermediate samples at the requested animationSampleRate (default 60 samples per second). Key times are in seconds and pivot operations retain their native order. The exporter rejects unsupported tracks.

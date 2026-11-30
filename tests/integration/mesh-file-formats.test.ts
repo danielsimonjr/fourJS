@@ -289,14 +289,34 @@ it.each(["ascii", "binary_little_endian", "binary_big_endian"] as const)(
         colors: new Float32Array([0.5, 0, 0, 1, 0, 1, 0, 0.5, 0, 0, 1, 0]),
         indices: new Uint16Array([1, 2, 0]),
       });
-      const bytes = exportPly([{ geometry: source }], format);
+      const bytes = exportPly(
+        [
+          {
+            geometry: source,
+            properties: {
+              temperature: Float32Array.of(-2.5, 4, 12),
+              id: Uint32Array.of(4294967295, 3, 7),
+            },
+          },
+        ],
+        format,
+      );
       const manager = new AssetManager({
         fetch: () => Promise.resolve(new Response(bytes)),
       });
-      const loader = createPlyLoader();
-      const result = new BufferGeometry(
-        await manager.load("roundtrip.ply", loader),
+      const loader = createPlyLoader({
+        vertexProperties: ["temperature", "id"],
+      });
+      const asset = await manager.load("roundtrip.ply", loader);
+      expect(asset.properties?.temperature).toEqual(
+        new Float32Array(mode === "points" ? [4, 12, -2.5] : [-2.5, 4, 12]),
       );
+      expect(asset.properties?.id).toEqual(
+        Uint32Array.from(
+          mode === "points" ? [3, 7, 4294967295] : [4294967295, 3, 7],
+        ),
+      );
+      const result = new BufferGeometry(asset);
       expect(result.mode).toBe(mode);
       expect(result.drawCount).toBe(3);
       if (mode === "points") {
@@ -312,6 +332,24 @@ it.each(["ascii", "binary_little_endian", "binary_big_endian"] as const)(
       source.dispose();
       result.dispose();
     }
+  },
+);
+
+it.each(["ascii", "binary_little_endian", "binary_big_endian"] as const)(
+  "preserves sub-byte color and alpha precision in %s PLY",
+  async (format) => {
+    const colors = new Float32Array([0.00025, 0.01555, 0.81234, 0.50003]);
+    const geometry = new BufferGeometry({
+      mode: "points",
+      positions: new Float32Array(3),
+      colors,
+    });
+    const file = exportPly([{ geometry }], format, { colorType: "float" });
+    const asset = await createPlyLoader().load(new Response(file), "color.ply");
+    colors.forEach((value, i) =>
+      expect(asset.colors![i]).toBeCloseTo(value, 6),
+    );
+    geometry.dispose();
   },
 );
 
