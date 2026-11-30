@@ -41,3 +41,7 @@ Attach the command to the geometry actually drawn, including any CPU deformation
 For packed indirect draws, the optional fourth argument to `setIndirectDraw` gives the command count. The renderer submits consecutive 20-byte indexed arguments or 16-byte non-indexed arguments starting at the byte offset. Draw statistics count each submitted command, including commands whose GPU-written count is zero.
 
 `copyDepthToComputeBuffer(target, storage)` transfers a full `depthTexture: true` target to GPU storage and returns the row stride in floats. Allocate at least `Math.ceil(target.width / 64) * 64 * target.height * 4` bytes. Rows are top-first and contain the hardware depth values. No CPU mapping is involved.
+
+### Spatial light probes
+
+Call `registerWebgpuLightProbeGrids()` before initializing the renderer to sample visible scene `LightProbeGrid` volumes in Lambert and Standard materials. A fragment storage buffer holds transformed grid headers and RGB spherical harmonics. Each fragment selects the highest priority containing volume and interpolates its eight surrounding probes. Direct edits to probe coefficients take effect on the next render.

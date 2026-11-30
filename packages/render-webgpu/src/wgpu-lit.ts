@@ -46,7 +46,7 @@ import { forwardClipZ } from "./camera-depth.js";
  *    kept exported for grep/docs — it is not spliced into the live modules.
  */
 
-import { wgpuIes } from "./wgpu-ies-registry.js";
+import { wgpuIes, wgpuProbeGrid } from "./wgpu-ies-registry.js";
 import type { GpuVertexBufferLayout } from "./webgpu-device.js";
 import {
   HEMISPHERE_IRRADIANCE_WGSL,
@@ -369,7 +369,7 @@ ${shadedVertexStageWgsl(normals, map, morph, instanced, true)}
 
 ${wgpuIes?.shader(PUNCTUAL_LIGHT_WGSL) ?? PUNCTUAL_LIGHT_WGSL}
 
-${HEMISPHERE_IRRADIANCE_WGSL}${
+${wgpuProbeGrid?.shader(HEMISPHERE_IRRADIANCE_WGSL) ?? HEMISPHERE_IRRADIANCE_WGSL}${
     shadow
       ? `
 
@@ -422,7 +422,7 @@ fn ${FRAGMENT_ENTRY_POINT}(input : VertexOutput) -> @location(0) vec4<f32> {
   }`
       : `let direct = lights.lightColor.xyz * diffuse;`
   }
-  var lighting = lights.ambientColor.xyz + hemisphereAmbient(len, n) + direct;
+  var lighting = lights.ambientColor.xyz + hemisphereAmbient(len, n, input.worldPosition) + direct;
   if (len > 0.0) {
     let n = input.normal / len;
     let punctualCount = i32(lights.counts.x);

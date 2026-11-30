@@ -104,7 +104,7 @@
  * {@link LIGHT_UNIFORM_MEMBERS_WGSL} so the two structs cannot drift.
  */
 
-import { wgpuIes } from "./wgpu-ies-registry.js";
+import { wgpuIes, wgpuProbeGrid } from "./wgpu-ies-registry.js";
 import { MAX_LIGHT_SLOTS, type SceneLights } from "@fourjs/render";
 
 import {
@@ -250,6 +250,7 @@ export function createLightsBindGroupLayout(
     entries: [
       ...(environment ? ENVIRONMENT_ENTRIES : []),
       ...(wgpuIes?.layout ?? []),
+      ...(wgpuProbeGrid?.layout ?? []),
       {
         binding: 0,
         visibility: GPU_SHADER_STAGE.FRAGMENT,
@@ -318,7 +319,7 @@ export const HEMISPHERE_IRRADIANCE_WGSL = `fn hemisphereIrradiance(n : vec3<f32>
   return mix(lights.hemisphereGround.xyz, lights.hemisphereSky.xyz, w);
 }
 
-fn hemisphereAmbient(normalLength : f32, n : vec3<f32>) -> vec3<f32> {
+fn hemisphereAmbient(normalLength : f32, n : vec3<f32>, worldPosition:vec3f) -> vec3<f32> {
   var indirect = mix(lights.hemisphereGround.xyz, lights.hemisphereSky.xyz, 0.5);
   if (normalLength > 0.0) {
     indirect = hemisphereIrradiance(n);

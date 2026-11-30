@@ -117,6 +117,7 @@ export type {
   SceneLights,
   SpotLightSource,
 } from "./lights.js";
+export { packLightProbeGrids } from "./probe-grid-data.js";
 export {
   EXTRA_DIRECTIONAL_FLAG,
   MAX_DIRECTIONAL_LIGHTS,

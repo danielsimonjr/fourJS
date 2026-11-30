@@ -103,7 +103,7 @@ import { FOG_OFFSET, FOG_BINDING_BYTES } from "./wgpu-fog.js";
  * pass culls in its selected range and keeps the authored camera intact.
  */
 
-import { wgpuIes } from "./wgpu-ies-registry.js";
+import { wgpuIes, wgpuProbeGrid } from "./wgpu-ies-registry.js";
 import { webgpuTargetResources } from "./target-resources.js";
 import { webgpuVisibilityTarget } from "./visibility-target.js";
 import { DEV, EventEmitter, FourError, devWarnOnce } from "@fourjs/core";
@@ -1525,6 +1525,8 @@ export class WebgpuRenderer implements Renderer {
       );
     }
     if (hasLitItems) {
+      if (wgpuProbeGrid?.update(device, sceneLights) && this.#lightsBuffer)
+        this.#bindLightsBuffer(device, this.#lightsBuffer);
       if (sceneLights.iesMaps?.some(Boolean)) {
         if (!wgpuIes)
           throw new FourError(
@@ -4089,7 +4091,10 @@ export class WebgpuRenderer implements Renderer {
       this.#effectBuffer?.destroy();
       this.#depthTexture?.destroy?.();
       this.#context?.unconfigure?.();
-      if (this.#device) wgpuIes?.release(this.#device);
+      if (this.#device) {
+        wgpuIes?.release(this.#device);
+        wgpuProbeGrid?.release(this.#device);
+      }
       this.#device?.destroy();
     }
     this.#pipelines?.dispose();
@@ -4724,6 +4729,7 @@ export class WebgpuRenderer implements Renderer {
         layout: this.#environmentLayout(device, shadow !== null),
         entries: [
           ...(wgpuIes?.entries(device) ?? []),
+          ...(wgpuProbeGrid?.entries(device) ?? []),
           {
             binding: 0,
             resource: {
@@ -4780,6 +4786,7 @@ export class WebgpuRenderer implements Renderer {
       layout: this.#acquireShadowLightsLayout(device),
       entries: [
         ...(wgpuIes?.entries(device) ?? []),
+        ...(wgpuProbeGrid?.entries(device) ?? []),
         {
           binding: 0,
           resource: { buffer, offset: 0, size: SHADOW_LIGHT_UNIFORM_BYTES },
@@ -5139,6 +5146,7 @@ export class WebgpuRenderer implements Renderer {
       layout: this.#acquireLightsLayout(device),
       entries: [
         ...(wgpuIes?.entries(device) ?? []),
+        ...(wgpuProbeGrid?.entries(device) ?? []),
         {
           binding: 0,
           resource: { buffer, offset: 0, size: LIGHT_BINDING_BYTES },

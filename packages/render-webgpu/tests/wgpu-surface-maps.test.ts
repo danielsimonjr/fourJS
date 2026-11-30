@@ -131,7 +131,9 @@ describe("standardShaderSource surface variants", () => {
     expect(src).toContain("1e-20");
     expect(src).toContain("dpdx(input.worldPosition)");
     expect(src).toContain("let n = nHemi;");
-    expect(src).toContain("hemisphereAmbient(normalLength, nHemi)");
+    expect(src).toContain(
+      "hemisphereAmbient(normalLength, nHemi,input.worldPosition)",
+    );
     expect(src).not.toContain("occlusionTexture");
   });
 

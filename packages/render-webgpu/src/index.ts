@@ -458,3 +458,4 @@ export {
 } from "./texture-slice.js";
 
 export { registerWebgpuVarianceShadows } from "./wgpu-variance-shadows.js";
+export { registerWebgpuLightProbeGrids } from "./wgpu-probe-grid.js";

@@ -43,6 +43,7 @@ import { setGlViewFog } from "./gl-program.js";
  * calls checkable.
  */
 
+import { glProbeGrid } from "./gl-probe-grid-registry.js";
 import { glIes, type GlIesAtlas } from "./gl-ies-registry.js";
 import { webglTargetResources } from "./target-resources.js";
 import { DEV, devWarnOnce, EventEmitter, FourError } from "@fourjs/core";
@@ -1775,6 +1776,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
       return;
     }
     this.#contextLost = true;
+    if (this.#gl) glProbeGrid?.release(this.#gl, true);
     this.#clipControl = null;
     this.#iesAtlas = null;
     // Every handle died with the context: drop them, never delete them.
@@ -2297,6 +2299,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
       // light asked *and* the backend actually produced one. A shadow target
       // GL would not allocate skips the shadow, never the frame (§61).
       const shadowActive = shadowRecord !== null;
+      if (hasLitItems) glProbeGrid?.update(gl, sceneLights);
       if (hasLitItems && sceneLights.iesMaps?.some(Boolean)) {
         if (!glIes)
           throw new FourError(
@@ -4034,6 +4037,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
    */
   dispose(): void {
     this.#clipControl = null;
+    if (this.#gl) glProbeGrid?.release(this.#gl, false);
     this.#iesAtlas?.dispose();
     this.#iesAtlas = null;
     this.#transmission?.dispose();

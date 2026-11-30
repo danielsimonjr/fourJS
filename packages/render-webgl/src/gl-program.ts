@@ -49,6 +49,7 @@ import { varianceReceiver } from "./gl-variance-registry.js";
  * double small enough to be read in one sitting.
  */
 
+import { glProbeGrid } from "./gl-probe-grid-registry.js";
 import { glIesShader } from "./gl-ies-shader.js";
 import { FourError, type Disposable } from "@fourjs/core";
 import { Matrix3, type Matrix4, type Vector3 } from "@fourjs/math";
@@ -1307,6 +1308,7 @@ export class HemisphereLightUniforms {
   private constructor(
     gl: WebglContext,
     locations: readonly GlUniformLocation[],
+    private readonly bindGrid?: () => void,
   ) {
     this.#gl = gl;
     this.#locations = locations;
@@ -1327,6 +1329,7 @@ export class HemisphereLightUniforms {
       HEMISPHERE_UNIFORM_NAMES.map((name) =>
         requireUniform(gl, program, name, label),
       ),
+      glProbeGrid?.resolve(gl, program),
     );
   }
 
@@ -1335,6 +1338,7 @@ export class HemisphereLightUniforms {
    * header. Call once per viewport, beside the ambient upload.
    */
   upload(lights: SceneLights): void {
+    this.bindGrid?.();
     const gl = this.#gl;
     const at = this.#locations;
     const enabled =
@@ -2064,6 +2068,7 @@ export function createLinkedProgram(
     )
       fragmentSource = fogFragment(fragmentSource);
   }
+  if (glProbeGrid) fragmentSource = glProbeGrid.shader(gl, fragmentSource);
   if (glIesShader) fragmentSource = glIesShader(fragmentSource);
   if (fragmentSource.includes(SHADOW_ATLAS_MARKER)) {
     fragmentSource = withShadowAtlas(fragmentSource);
