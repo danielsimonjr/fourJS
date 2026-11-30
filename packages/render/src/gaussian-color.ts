@@ -6,14 +6,18 @@ export function gaussianColor(
   source: GaussianRasterSource,
   eye?: Readonly<Pick<Vector3, "x" | "y" | "z">>,
 ) {
-  const degree = source.harmonicDegree ?? 0,
+  const floats = source.sphericalHarmonics;
+  const degree = source.sphericalHarmonicsDegree ?? source.harmonicDegree ?? 0,
     stride = 3 * degree * (degree + 2),
     coefficients = source.harmonics;
   if (
     !Number.isInteger(degree) ||
     degree < 0 ||
     degree > 4 ||
-    (coefficients?.length ?? 0) !== (stride * source.positions.length) / 3
+    (floats
+      ? floats.length !== ((stride + 3) * source.positions.length) / 3 ||
+        degree > 3
+      : (coefficients?.length ?? 0) !== (stride * source.positions.length) / 3)
   )
     throw new RangeError("Invalid Gaussian harmonic stream.");
   if (degree && !eye)
@@ -62,11 +66,21 @@ export function gaussianColor(
       }
     }
     for (let c = 0; c < 3; c++) {
-      let color = source.colors[i * 4 + c] / 255;
+      const dc = i * (stride + 3) + c;
+      let color = floats
+        ? 0.5 + 0.2820947917738781 * floats[dc]
+        : source.colors[i * 4 + c] / 255;
       for (let h = 0; h < count; h++)
         color +=
-          (weights[h] * (coefficients![i * stride + 3 * h + c] - 128)) / 128;
-      rgb[c] = srgbToLinear(Math.min(1, Math.max(0, color)));
+          weights[h] *
+          (floats
+            ? floats[dc + 3 * (h + 1)]
+            : (coefficients![i * stride + 3 * h + c] - 128) / 128);
+      const channel = Math.max(0, color);
+      rgb[c] =
+        source.colorSpace === "lin_rec709_display"
+          ? channel
+          : srgbToLinear(Math.min(1, channel));
     }
     return rgb;
   };

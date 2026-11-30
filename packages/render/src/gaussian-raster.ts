@@ -13,6 +13,10 @@ export interface GaussianRasterSource {
   readonly positions: Float32Array;
   readonly covariances: Float32Array;
   readonly colors: Uint8Array;
+  /** Float SH triplets in increasing coefficient order including DC, per splat. */
+  readonly sphericalHarmonics?: Float32Array;
+  readonly sphericalHarmonicsDegree?: number;
+  readonly colorSpace?: "lin_rec709_display" | "srgb_rec709_display";
   readonly harmonics?: Uint8Array;
   readonly harmonicDegree?: number;
 }

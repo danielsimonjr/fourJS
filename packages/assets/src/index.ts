@@ -114,6 +114,10 @@ export type {
   GltfSkinRecord,
 } from "./gltf.js";
 export { GltfAsset, createGltfLoader } from "./gltf.js";
+export {
+  decodeGltfGaussianSplats,
+  type GltfGaussianSplats,
+} from "./gltf-gaussian-splats.js";
 export type {
   ImageBitmapLike,
   ImageDecodeLike,

@@ -108,7 +108,7 @@ import {
   type TextureUvTransform,
 } from "@fourjs/materials";
 import { Matrix4, Quaternion, Vector3 } from "@fourjs/math";
-import { Mesh, Texture } from "@fourjs/render";
+import { GaussianSplatMesh, Mesh, Texture } from "@fourjs/render";
 import {
   Bone,
   Group,
@@ -597,17 +597,22 @@ export function instantiateGltf(asset: GltfAsset): GltfInstance {
   const cameras: Camera[] = [];
   const morphWeights: (Float32Array | null)[] = [];
   /** The meshes each node carries, for skeleton assignment below. */
-  const nodeMeshes: Mesh<StandardMaterial>[][] = [];
+  const nodeMeshes: (Mesh<StandardMaterial> | GaussianSplatMesh)[][] = [];
   for (let i = 0; i < asset.nodes.length; i += 1) {
     const record = asset.nodes[i];
     const skinned = record.skin !== null;
-    const buildMeshes = (): Mesh<StandardMaterial>[] => {
+    const buildMeshes = (): (Mesh<StandardMaterial> | GaussianSplatMesh)[] => {
       if (record.mesh === null) {
         return [];
       }
       const meshRecord = asset.meshes[record.mesh];
-      const built: Mesh<StandardMaterial>[] = [];
+      const built: (Mesh<StandardMaterial> | GaussianSplatMesh)[] = [];
       for (let p = 0; p < meshRecord.primitives.length; p += 1) {
+        const splats = meshRecord.primitives[p].gaussianSplats;
+        if (splats) {
+          built.push(new GaussianSplatMesh(splats));
+          continue;
+        }
         built.push(
           new Mesh(
             resources.geometries[record.mesh][p],

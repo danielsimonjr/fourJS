@@ -252,3 +252,5 @@ Use `createMd2Loader()` to load a Quake II MD2 model with named frames and skin 
 Load PVRTC1-compressed PVR textures with `createPvrLoader()`. Each entry in `faces` contains its mip levels from largest to smallest. The entries retain their compressed bytes for upload on devices that support PVRTC.
 
 `createSpzLoader()` loads gzip-compressed SPZ versions 1–3. For version 4, supply `decompressZstd(encoded, expectedBytes)` to decode each bounded stream. The result retains the source harmonic degree and packed RGB coefficients alongside Gaussian centers, colors, and covariances.
+
+Pass `{ gaussianSplats: decodeGltfGaussianSplats }` to `createGltfLoader` for `KHR_gaussian_splatting` ellipse primitives. Each decoded primitive exposes local covariance, RGBA, the authored Rec.709 display encoding and unquantized RGB spherical harmonics through degree three. `instantiateGltf` builds a native `GaussianSplatMesh`; call its `updateSplats(camera, width, height, depthRange)` before drawing each camera view. An optional extension falls back to ordinary points when the decoder is omitted.
