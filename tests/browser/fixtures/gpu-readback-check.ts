@@ -263,6 +263,58 @@ export function registerGpuReadbackTest(): void {
       expect(reset).toEqual(raw);
     }
   });
+  test("variance shadow visibility matches filtered depth moments for planar blockers", async ({
+    page,
+  }, info) => {
+    const r = await page.evaluate(
+      (b) => window.fourVarianceShadowProbe!(b as "webgl" | "webgpu"),
+      info.project.name === "webgpu" ? "webgpu" : "webgl",
+    );
+    // The camera and directional light align one output pixel with each shadow texel.
+    const blocker = (2 - 1.5 - 0.1) / 2.5,
+      receiver = (2 - 0.1) / 2.5;
+    function expected(
+      x: number,
+      radius: number,
+      bleed: number,
+      nearDepth = blocker,
+      receiverDepth = receiver,
+    ) {
+      let total = 0,
+        far = 0;
+      for (let dx = -radius; dx <= radius; dx++) {
+        const weight = radius + 1 - Math.abs(dx);
+        total += weight;
+        if (x + dx >= 8) far += weight;
+      }
+      const fraction = far / total;
+      const mean = nearDepth * (1 - fraction) + fraction;
+      if (receiverDepth <= mean) return 255;
+      const variance = fraction * (1 - fraction) * (1 - nearDepth) ** 2;
+      const visibility = variance / (variance + (receiverDepth - mean) ** 2);
+      return Math.round(255 * Math.max(0, (visibility - bleed) / (1 - bleed)));
+    }
+    for (let x = 0; x < 16; x++) {
+      expect(Math.abs(r.variance[x] - expected(x, 1, 0))).toBeLessThanOrEqual(
+        1,
+      );
+      expect(Math.abs(r.reduced[x] - expected(x, 2, 0.3))).toBeLessThanOrEqual(
+        1,
+      );
+    }
+    // A perspective shadow map stores f * (z - n) / ((f - n) * z).
+    const projected = (z: number) => (2.6 * (z - 0.1)) / (2.5 * z);
+    for (let x = 0; x < 16; x++)
+      expect(
+        Math.abs(
+          r.perspective[x] - expected(x, 1, 0, projected(0.5), projected(2)),
+        ),
+      ).toBeLessThanOrEqual(1);
+    expect([127, 128]).toContain(r.floored[3]);
+    expect(r.pcf.slice(7, 9)).toEqual([85, 170]);
+    expect(r.atlas).toEqual(r.reduced);
+    expect(r.reset).toEqual(r.pcf);
+  });
   test("shadow-only receiver composites tint and opacity exclusively inside cast shadows", async ({
     page,
   }, info) => {
