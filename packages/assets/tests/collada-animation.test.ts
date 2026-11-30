@@ -1,5 +1,9 @@
 import { expect, it } from "vitest";
-import { createColladaSceneLoader, sampleColladaTrack } from "../src/index.js";
+import {
+  applyColladaTransformAnimation,
+  createColladaSceneLoader,
+  sampleColladaTrack,
+} from "../src/index.js";
 function src(
   id: string,
   type: string,
@@ -97,4 +101,35 @@ it("rejects bad track data, samplers, clip references and ranges", async () => {
     ['id="walk"', 'id="parent"'],
   ])
     await expect(load(xml.replace(a, b))).rejects.toThrow();
+});
+it("applies whole, component and matrix element channels atomically", async () => {
+  const scene = await load(
+    xml.replace(
+      "</translate>",
+      '</translate><matrix sid="m">1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1</matrix>',
+    ),
+  );
+  const c = scene.animations[0],
+    t = c.tracks[0],
+    scalar = { ...t, width: 1, values: Float32Array.of(1, 3, 5) };
+  const clip = {
+    ...c,
+    tracks: [
+      t,
+      { ...scalar, target: "node/location.X" },
+      { ...scalar, target: "node/m(2)(3)" },
+    ],
+  };
+  expect(applyColladaTransformAnimation(scene, clip, 1)).toBe(1);
+  expect([...scene.nodes[0].matrix.slice(12, 15)]).toEqual([3, 6, 10]);
+  for (const target of ["node/m(4)(3)", "node/location(4)", "node/m"]) {
+    expect(() =>
+      applyColladaTransformAnimation(
+        scene,
+        { ...c, tracks: [t, { ...scalar, target }] },
+        0,
+      ),
+    ).toThrow();
+    expect([...scene.nodes[0].matrix.slice(12, 15)]).toEqual([3, 6, 10]);
+  }
 });

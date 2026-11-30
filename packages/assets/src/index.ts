@@ -343,3 +343,5 @@ export {
   type ColladaAnimationTrack,
   type ColladaAnimationClip,
 } from "./collada-animation.js";
+
+export { applyColladaTransformAnimation } from "./collada-visual.js";
