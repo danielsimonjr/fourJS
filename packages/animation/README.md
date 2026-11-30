@@ -33,3 +33,28 @@ Use `makeAdditiveClip(source, referenceTime, referenceClip)` to apply authored m
 `subclip(clip, start, end, name)` extracts an interval in seconds for independent playback, including event markers at both boundaries. A cut between keys preserves the source interpolation, including cubic motion and authored Hermite tangents.
 
 `createMorphSequenceClip("walk", [2, 4, 7], { fps: 12 })` crossfades between target indices. Play it on a native `MorphWeights` component or set `weightPath` to an indexed property of another mixer target. Set `loop: false` to hold the final target. `createNamedMorphClips(names, options)` groups numbered pose names such as `walk001` and `walk002` into separate playable clips.
+
+### Independent clip actions
+
+`AnimationActionMixer` blends independently controlled clips on one target.
+Use `mixer.action(clip)` to retrieve a cached action, then call `play()`.
+Actions on different paths contribute independently. Normal weights under one
+leave the unused fraction at the target's original pose. Weights over one are
+normalized. Choose `mixer.action(deltaClip, "additive")` to apply weighted
+deltas after the normal pose. Stopping the last action on a property restores
+its original value if the mixer still owns it.
+
+```ts
+const mixer = new AnimationActionMixer(character);
+const walk = mixer.action(walkClip).play();
+const run = mixer.action(runClip);
+walk.crossFadeTo(run, 0.4, true);
+mixer.advance(deltaSeconds);
+```
+
+`startAt` schedules an action in absolute mixer seconds. Each action supports
+signed speed, pause, weight, finite repeats, ping-pong, endpoint clamping,
+fades and time-scale warps. The optional mixer event callback reports signed
+loop crossings and completion after the blended pose has been written.
+`AnimationMixer` continues to provide single-clip marker replay and extracted
+root motion. Use `AnimationClipGroup` to sample one clip across many targets.
