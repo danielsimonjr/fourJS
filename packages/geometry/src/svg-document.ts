@@ -16,7 +16,7 @@
  *
  * Handled elements: `svg`, `g`, `path`, `rect`, `circle`, `ellipse`, `line`,
  * `polyline`, `polygon`. Presentation: `viewBox`, `transform` (`translate` /
- * `rotate` / `scale` / `matrix`), `fill`, `stroke`, `fill-rule`. Nested
+ * `rotate` / `scale` / `skewX` / `skewY` / `matrix`), `fill`, `stroke`, `fill-rule`. Nested
  * groups accumulate transforms. Unknown elements are walked so a wrapper
  * does not hide geometry; `defs` / `symbol` / `clipPath` / `mask` / `title`
  * / `desc` / `metadata` / `script` are skipped whole. Styles are read from the document and its definitions.
@@ -1045,7 +1045,7 @@ function isIdentity(matrix: Matrix3): boolean {
 }
 
 /**
- * `translate` / `rotate` / `scale` / `matrix` — SVG 1.1 transform list.
+ * `translate` / `rotate` / `scale` / `skewX` / `skewY` / `matrix` — SVG 1.1 transform list.
  * Rotation is in **degrees** (SVG); the matrix stores radians' cos/sin.
  */
 export function parseTransform(list: string): Matrix3 {
@@ -1227,6 +1227,26 @@ function applyTransformFunction(
         );
       }
       next.fromArray([sx, 0, 0, 0, sy, 0, 0, 0, 1]);
+      break;
+    }
+    case "skewX":
+    case "skewY": {
+      if (args.length !== 1)
+        throw new SyntaxError(
+          `parseSvgDocument: ${name} takes one angle (§85).`,
+        );
+      const shear = Math.tan((args[0] * Math.PI) / 180);
+      next.fromArray([
+        1,
+        name === "skewY" ? shear : 0,
+        0,
+        name === "skewX" ? shear : 0,
+        1,
+        0,
+        0,
+        0,
+        1,
+      ]);
       break;
     }
     case "rotate": {
