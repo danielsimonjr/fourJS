@@ -1,11 +1,11 @@
 import { expect, it } from "vitest";
 import { CircleGeometry } from "three";
-import { circleGeometry2D } from "../src/index.js";
+import { circleSectorGeometry2D } from "../src/index.js";
 
 it.each([2, -1, 0, 2 * Math.PI, -2 * Math.PI])(
   "matches the r187 circle fan for sweep %s",
   (sweep) => {
-    const mesh = circleGeometry2D({
+    const mesh = circleSectorGeometry2D({
       radius: 2,
       segments: 7,
       thetaStart: 0.3,
@@ -33,6 +33,6 @@ it.each([2, -1, 0, 2 * Math.PI, -2 * Math.PI])(
 );
 
 it("rejects nonfinite angles before constructing the circle", () => {
-  expect(() => circleGeometry2D({ thetaStart: NaN })).toThrow(RangeError);
-  expect(() => circleGeometry2D({ thetaLength: Infinity })).toThrow(RangeError);
+  expect(() => circleSectorGeometry2D({ thetaStart: NaN })).toThrow(RangeError);
+  expect(() => circleSectorGeometry2D({ thetaLength: Infinity })).toThrow(RangeError);
 });

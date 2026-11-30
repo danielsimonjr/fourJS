@@ -146,6 +146,7 @@ export {
 export type {
   BoxGeometryOptions,
   CircleGeometry2DOptions,
+  CircleSectorGeometry2DOptions,
   PlaneGeometryOptions,
   RingGeometryOptions,
   PolygonGeometry2DOptions,
@@ -153,6 +154,7 @@ export type {
 export {
   boxGeometry,
   circleGeometry2D,
+  circleSectorGeometry2D,
   planeGeometry,
   polygonGeometry2D,
   ringGeometry,

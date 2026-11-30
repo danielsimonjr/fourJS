@@ -89,10 +89,6 @@ export interface PlaneGeometryOptions {
 
 /** Options of {@link circleGeometry2D}. */
 export interface CircleGeometry2DOptions {
-  /** Starting angle counter-clockwise from +X in radians. Defaults to zero. */
-  thetaStart?: number;
-  /** Signed angular extent in radians. Defaults to a full turn. */
-  thetaLength?: number;
   /** Distance from the centre to the rim; defaults to 1. */
   radius?: number;
   /**
@@ -102,6 +98,14 @@ export interface CircleGeometry2DOptions {
    * on-screen size. Must be a finite integer ≥ 3.
    */
   segments?: number;
+}
+
+/** Options of {@link circleSectorGeometry2D}. */
+export interface CircleSectorGeometry2DOptions extends CircleGeometry2DOptions {
+  /** Starting angle counter-clockwise from +X in radians. Defaults to zero. */
+  thetaStart?: number;
+  /** Signed angular extent in radians. Defaults to a full turn. */
+  thetaLength?: number;
 }
 
 /** Options of {@link ringGeometry}. Angles are in radians. */
@@ -417,19 +421,27 @@ export function planeGeometry(
 export function circleGeometry2D(
   options: CircleGeometry2DOptions = {},
 ): BufferGeometry {
-  const radius = requirePositive("radius", options.radius ?? 1);
-  const segments = options.segments ?? 32;
-  if (!Number.isInteger(segments) || segments < 3) {
-    throw new RangeError(
-      `segments must be a finite integer of at least 3 (fewer cannot enclose ` +
-        `an area); got ${String(segments)} (§85).`,
-    );
-  }
+  return buildCircleFan(options, 0, 2 * Math.PI);
+}
 
+/** Builds an indexed XY disk sector with planar UVs and a signed angular sweep. */
+export function circleSectorGeometry2D(
+  options: CircleSectorGeometry2DOptions = {},
+): BufferGeometry {
   const start = options.thetaStart ?? 0;
   const sweep = options.thetaLength ?? 2 * Math.PI;
   if (!Number.isFinite(start) || !Number.isFinite(sweep))
     throw new RangeError("Circle angles must be finite.");
+  return buildCircleFan(options, start, sweep);
+}
+
+function buildCircleFan(
+  options: CircleGeometry2DOptions,
+  start: number,
+  sweep: number,
+): BufferGeometry {
+  const radius = requirePositive("radius", options.radius ?? 1);
+  const segments = requireSegments("segments", options.segments ?? 32, 3);
   const rimCount = Math.abs(sweep) === 2 * Math.PI ? segments : segments + 1;
   const vertexCount = rimCount + 1;
   const positions = new Float32Array(vertexCount * 3);
