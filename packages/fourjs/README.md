@@ -424,6 +424,12 @@ panner facing local −Z. Pass `"positive-z"` as the fourth argument for the
 Three.js positional source convention. Set the same `forwardAxis` on
 `collectAudioConeGuide` to visualize that cone. Standard Web Audio panner options control attenuation,
 cone angles and stereo rendering. Call the returned `dispose()` to release it.
+Pass an audio context as the third argument to `SpatialAudioPlugin` to ramp listener
+and emitter poses over each fixed step. In a custom loop use
+`spatial.update(audio.currentTime + deltaSeconds)` to schedule the same ramps.
+All bound panners should share the listener's audio clock. Omitting the deadline
+writes the parameter values directly.
+
 Buffer players support `detune` in cents and `play(offset, delay)` in seconds.
 Media-element, media-stream and procedural Web Audio sources can connect directly
 to a bus or positional panner and retain their native transport.

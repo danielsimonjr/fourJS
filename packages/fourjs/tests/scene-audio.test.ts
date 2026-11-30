@@ -1,7 +1,11 @@
 import { Group } from "@fourjs/scene";
 import { Vector3 } from "@fourjs/math";
 import { bindCapability, PluginHost } from "@fourjs/core";
-import { SIMULATION_SYSTEMS, SystemRegistry } from "@fourjs/motion";
+import {
+  SIMULATION_SYSTEMS,
+  SystemRegistry,
+  createTimeState,
+} from "@fourjs/motion";
 import { expect, it } from "vitest";
 import { SpatialAudioPlugin } from "../src/scene-audio.js";
 
@@ -118,4 +122,35 @@ it("selects each attached emitter's forward axis independently", () => {
   spatial.attach(node, positive, "negative-z");
   spatial.update();
   expect(positive.orientationX.value).toBeCloseTo(-1);
+});
+
+it("schedules all listener and source coordinates on the audio clock", async () => {
+  const deadlines: number[] = [];
+  const make = () => {
+    const target = pose();
+    for (const param of Object.values(target)) {
+      Object.assign(param, {
+        linearRampToValueAtTime(_value: number, end: number) {
+          deadlines.push(end);
+        },
+      });
+    }
+    return target;
+  };
+  const node = new Group(),
+    clock = { currentTime: 2 };
+  const spatial = new SpatialAudioPlugin(node, make(), clock);
+  spatial.attach(node, make());
+  const registry = new SystemRegistry();
+  const host = new PluginHost([bindCapability(SIMULATION_SYSTEMS, registry)]);
+  host.add(spatial);
+  await host.install();
+  expect(deadlines.splice(0)).toEqual(Array(15).fill(2));
+  clock.currentTime = 3;
+  registry.runFixedStep(createTimeState({ fixedDeltaTime: 0.125 }));
+  expect(deadlines.splice(0)).toEqual(Array(15).fill(3.125));
+  for (const time of [-1, Infinity, NaN])
+    expect(() => spatial.update(time)).toThrow(RangeError);
+  expect(deadlines).toHaveLength(0);
+  host.uninstall(spatial.name);
 });
