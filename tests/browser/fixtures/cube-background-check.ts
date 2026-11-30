@@ -96,6 +96,34 @@ export function registerCubeBackgroundTest(): void {
     expect(Math.abs(pixels[4][0] - 231)).toBeLessThanOrEqual(1);
     expect(Math.abs(pixels[4][1] - 213)).toBeLessThanOrEqual(1);
   });
+  test("cube background intensity, rotation and blur agree with r187 face samples", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "cube-controls-page.ts",
+      "[data-cube-controls='ready']",
+    );
+    const samples = await page.evaluate(
+      (b) => window.fourCubeControls!(b),
+      info.project.name === "webgpu" ? ("webgpu" as const) : ("webgl" as const),
+    );
+    await info.attach("cube samples", {
+      contentType: "application/json",
+      body: JSON.stringify(samples),
+    });
+    for (const i of [0, 1, 2, 3, 6, 7])
+      expect(samples.native[i]).toEqual(samples.reference[i]);
+    for (const i of [4, 5]) {
+      expect(samples.native[i][3]).toBe(255);
+      for (let c = 0; c < 3; c++)
+        expect(
+          Math.abs(samples.native[i][c] - samples.reference[i][c]),
+        ).toBeLessThanOrEqual(10);
+    }
+    expect(samples.native[5][0]).toBeGreaterThan(samples.native[4][0]);
+    expect(samples.native[5][2]).toBeLessThan(samples.native[4][2]);
+  });
   test("cube backgrounds follow each camera's direction behind foreground geometry", async ({
     page,
   }, info) => {
@@ -226,6 +254,8 @@ export function registerCubeBackgroundTest(): void {
     expect(result[11][1]).toBeCloseTo(3 * 0.04, 3);
     expect(result[11][2]).toBeCloseTo(0, 3);
     for (const i of [2, 4, 6]) expect(result[i]).toEqual(result[0]);
+    expect(result[12]).toEqual([0, 1.5, 0, 1]);
+    expect(result[14]).toEqual([2, 0, 0.5, 1]);
   });
   test("linear and exponential fog use camera depth across surface families", async ({
     page,

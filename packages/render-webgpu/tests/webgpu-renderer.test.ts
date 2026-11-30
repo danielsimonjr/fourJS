@@ -32,6 +32,7 @@ import { Matrix4, type Vector3 } from "@fourjs/math";
 import {
   Texture,
   setEnvironmentLight,
+  setCubeBackground,
   PARTICLE_INSTANCE_FLOATS,
   Renderable,
   RenderTarget,
@@ -477,6 +478,33 @@ describe("hostGpu", () => {
     });
     expect(hostGpu()).toBeUndefined();
   });
+});
+
+it("uploads background intensity, blur and authored mip count for each camera", async () => {
+  const { gpu, renderer } = await initialized(),
+    root = createRoot(),
+    view = createView();
+  const texture = new Texture({ width: 1, height: 1, dimension: "cube" });
+  setCubeBackground(root, texture);
+  renderer.render(root, [view]);
+  const at = (UNIFORM_STRIDE_BYTES + DRAW_COLOR_OFFSET) / 4;
+  expect(uniformUpload(gpu).slice(at, at + 3)).toEqual([1, 0, 0]);
+  texture.source = {
+    width: 2,
+    height: 2,
+    dimension: "cube",
+    format: "rgba16float",
+    data: new Uint8Array(192),
+    radianceMips: [new Uint8Array(48)],
+    mipmaps: true,
+  };
+  setCubeBackground(root, texture, { intensity: 3, blurriness: 0.5 });
+  renderer.statistics = createRenderStatistics();
+  renderer.render(root, [view, view]);
+  expect(uniformUpload(gpu).slice(at, at + 3)).toEqual([3, 0.5, 1]);
+  expect(renderer.statistics.drawCalls).toBe(2);
+  renderer.dispose();
+  texture.dispose();
 });
 
 describe("WebgpuRenderer.initialize", () => {

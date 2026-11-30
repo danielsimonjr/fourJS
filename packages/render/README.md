@@ -63,7 +63,7 @@ Call `setEnvironmentLight(scene, cubeTexture, intensity)` to light standard mate
 
 To use a Radiance panorama, pass the decoded image to `equirectangularToCube` from `@fourjs/assets`, then pass its result to `createRadianceCube` from `@fourjs/render`. The texture stores six filterable, linear RGBA16F faces. Finite components retain values above one up to 65,504. Supply `{ mipmaps: true }` as the second argument to generate mipmaps.
 
-Use `setCubeBackground(scene, cubeTexture)` separately to show a sky. Either assignment can use its own texture and can be cleared with `null`. The caller owns both textures.
+Use `setCubeBackground(scene, cubeTexture, { intensity, rotation, blurriness })` to show a sky. Intensity scales linear RGB and defaults to one. Rotation takes world-space Euler angles in radians, with optional axis order (default XYZ). Blurriness ranges from zero to one. Both GPU backends sample authored GGX radiance levels when available and filter raw cube directions across face boundaries otherwise. The controls apply to this render root and leave material environment lighting independent. Either assignment can use its own texture and can be cleared with `null`. The caller owns both textures.
 
 Texture sources accept independent `wrapS`, `wrapT` and `wrapR` address modes. Each axis defaults to the existing `wrap` setting. UVs can repeat across one axis while clamping or mirroring across another.
 
