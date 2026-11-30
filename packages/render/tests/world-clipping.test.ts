@@ -223,3 +223,30 @@ it("retains morph deformation on full casters behind a clipped color draw", () =
   expect(Math.min(...xs(item.shadowDraw!.geometry))).toBe(1);
   group.dispose();
 });
+
+it("clips each group independently and retains unclipped shadow intervals", () => {
+  const g = new BufferGeometry({
+    mode: "lines",
+    positions: Float32Array.of(-2, 0, 0, 2, 0, 0, -1, 1, 0, 1, 1, 0),
+  });
+  const m = new UnlitMaterial(),
+    mesh = new Mesh(g, [m]),
+    group = new ClippingGroup();
+  g.addGroup(0, 2, 4);
+  g.addGroup(0, 2);
+  g.addGroup(2, 2);
+  group.clippingPlanes = [plane()];
+  group.add(mesh);
+  const items = buildRenderList(group, []);
+  expect(items.map((i) => [...i.geometry.positions])).toEqual([
+    [0, 0, 0, 2, 0, 0],
+    [0, 1, 0, 1, 1, 0],
+  ]);
+  expect(items.map((i) => i.drawCount)).toEqual([undefined, undefined]);
+  expect(items.map((i) => i.shadowDraw?.drawStart)).toEqual([0, 2]);
+  g.groups[1].start = 2;
+  expect(buildRenderList(group, [])[0].geometry.positions[1]).toBe(1);
+  group.dispose();
+  g.dispose();
+  m.dispose();
+});

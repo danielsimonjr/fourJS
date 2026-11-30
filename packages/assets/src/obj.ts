@@ -1,3 +1,4 @@
+import { readBoundedBytes } from "./bounded-body.js";
 import { splitMeshPolygon } from "./mesh-polygon.js";
 import { FourError } from "@fourjs/core";
 import type { AssetLoader } from "./asset-manager.js";
@@ -476,9 +477,10 @@ export function createObjLoader(
     name: "obj",
     /** Loads and validates OBJ data into native vertex attributes. */
     async load(response) {
-      const bytes = await response.arrayBuffer();
-      if (bytes.byteLength > maximumBytes)
+      const bytes = await readBoundedBytes(response, maximumBytes, () => {
         throw objError("OBJ exceeds maximumBytes.");
+      });
+
       if (!decode)
         throw new FourError("ASSET_LOAD_FAILED", "OBJ needs a UTF-8 decoder.");
       return decodeObj(decode(bytes), maximumDecodedBytes);

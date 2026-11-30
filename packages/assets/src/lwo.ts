@@ -1,3 +1,4 @@
+import { readBoundedBytes } from "./bounded-body.js";
 import type { AssetLoader } from "./asset-manager.js";
 import {
   meshLoaderSettings,
@@ -164,9 +165,10 @@ export function createLwoLoader(
   return {
     name: "lwo",
     async load(response) {
-      const bytes = await response.arrayBuffer();
-      if (bytes.byteLength > limits.maximumBytes)
-        fail("LWO exceeds maximumBytes.");
+      const bytes = await readBoundedBytes(response, limits.maximumBytes, () =>
+        fail("LWO exceeds maximumBytes."),
+      );
+
       const budget = new ModelBudget(limits.maximumDecodedBytes, "lwo"),
         head = new Reader(new DataView(bytes), 0, bytes.byteLength);
       if (head.tag() !== "FORM") fail("Missing LightWave FORM.");

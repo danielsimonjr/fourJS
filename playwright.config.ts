@@ -317,6 +317,10 @@ const CANVAS_BACKEND_PORT = 4184;
  */
 const SOFT_BODY_PORT = 4185;
 
+function previewCommand(example: string, port: number): string {
+  return `node node_modules/vite/bin/vite.js preview examples/${example} --port ${String(port)} --strictPort`;
+}
+
 export default defineConfig({
   testDir: "tests/browser",
   // Failure artifacts (traces, error context) live inside the already-ignored
@@ -407,12 +411,12 @@ export default defineConfig({
       },
     },
   ],
-  // All ten sites are started before the first test and torn down after the
+  // All example sites are started before the first test and torn down after the
   // last, so one `bun run test:browser` run covers every spec in `testDir`. The
   // entries use different ports, so they coexist rather than race for one.
   webServer: [
     {
-      command: `npx vite preview examples/first-2d-scene --port ${String(PORT)} --strictPort`,
+      command: previewCommand("first-2d-scene", PORT),
       url: `http://localhost:${String(PORT)}`,
       // A stale server could be serving an older build than the one just built.
       reuseExistingServer: false,
@@ -421,7 +425,7 @@ export default defineConfig({
       stderr: "pipe",
     },
     {
-      command: `npx vite preview examples/physics-playground --port ${String(PLAYGROUND_PORT)} --strictPort`,
+      command: previewCommand("physics-playground", PLAYGROUND_PORT),
       url: `http://localhost:${String(PLAYGROUND_PORT)}`,
       reuseExistingServer: false,
       // The playground's bundle carries two Rapier wasm images and is ~4 MB, so
@@ -432,7 +436,7 @@ export default defineConfig({
       stderr: "pipe",
     },
     {
-      command: `npx vite preview examples/mechanism --port ${String(MECHANISM_PORT)} --strictPort`,
+      command: previewCommand("mechanism", MECHANISM_PORT),
       url: `http://localhost:${String(MECHANISM_PORT)}`,
       reuseExistingServer: false,
       // One Rapier wasm image rather than two (the mechanism is a `"2d"` world),
@@ -442,7 +446,7 @@ export default defineConfig({
       stderr: "pipe",
     },
     {
-      command: `npx vite preview examples/blending --port ${String(BLENDING_PORT)} --strictPort`,
+      command: previewCommand("blending", BLENDING_PORT),
       url: `http://localhost:${String(BLENDING_PORT)}`,
       reuseExistingServer: false,
       // One Rapier wasm image, like the mechanism's: `examples/blending` is a
@@ -453,7 +457,7 @@ export default defineConfig({
       stderr: "pipe",
     },
     {
-      command: `npx vite preview examples/particles-demo --port ${String(PARTICLES_PORT)} --strictPort`,
+      command: previewCommand("particles-demo", PARTICLES_PORT),
       url: `http://localhost:${String(PARTICLES_PORT)}`,
       reuseExistingServer: false,
       // No wasm at all: this bundle is ~20 kB gzip, so the first request is the
@@ -463,7 +467,7 @@ export default defineConfig({
       stderr: "pipe",
     },
     {
-      command: `npx vite preview examples/ui-demo --port ${String(UI_PORT)} --strictPort`,
+      command: previewCommand("ui-demo", UI_PORT),
       url: `http://localhost:${String(UI_PORT)}`,
       reuseExistingServer: false,
       // The particles demo's tier: no wasm, ~25 kB gzip of JavaScript.
@@ -472,7 +476,7 @@ export default defineConfig({
       stderr: "pipe",
     },
     {
-      command: `npx vite preview examples/first-3d-scene --port ${String(SCENE_3D_PORT)} --strictPort`,
+      command: previewCommand("first-3d-scene", SCENE_3D_PORT),
       url: `http://localhost:${String(SCENE_3D_PORT)}`,
       reuseExistingServer: false,
       // The same cheap tier: no wasm, ~23 kB gzip of JavaScript.
@@ -481,7 +485,10 @@ export default defineConfig({
       stderr: "pipe",
     },
     {
-      command: `npx vite preview examples/flagship/one-scene-everything-moves --port ${String(FLAGSHIP_PORT)} --strictPort`,
+      command: previewCommand(
+        "flagship/one-scene-everything-moves",
+        FLAGSHIP_PORT,
+      ),
       url: `http://localhost:${String(FLAGSHIP_PORT)}`,
       reuseExistingServer: false,
       // The playground's tier and then some: two Rapier wasm images reach this
@@ -493,7 +500,7 @@ export default defineConfig({
       stderr: "pipe",
     },
     {
-      command: `npx vite preview examples/flagship/motor-digital-twin --port ${String(TWIN_PORT)} --strictPort`,
+      command: previewCommand("flagship/motor-digital-twin", TWIN_PORT),
       url: `http://localhost:${String(TWIN_PORT)}`,
       reuseExistingServer: false,
       // One Rapier wasm image (a directly-constructed `Rapier3dAdapter`) plus a
@@ -504,7 +511,7 @@ export default defineConfig({
       stderr: "pipe",
     },
     {
-      command: `npx vite preview examples/character-controller --port ${String(CHARACTER_PORT)} --strictPort`,
+      command: previewCommand("character-controller", CHARACTER_PORT),
       url: `http://localhost:${String(CHARACTER_PORT)}`,
       reuseExistingServer: false,
       // One Rapier wasm image, the mechanism's tier: ~2.5 MB raw, so the first
@@ -514,21 +521,21 @@ export default defineConfig({
       stderr: "pipe",
     },
     {
-      command: `npx vite preview examples/gltf-model --port ${String(GLTF_MODEL_PORT)} --strictPort`,
+      command: previewCommand("gltf-model", GLTF_MODEL_PORT),
       url: `http://localhost:${String(GLTF_MODEL_PORT)}`,
       reuseExistingServer: false,
       stdout: "ignore",
       stderr: "pipe",
     },
     {
-      command: `npx vite preview examples/canvas-backend --port ${String(CANVAS_BACKEND_PORT)} --strictPort`,
+      command: previewCommand("canvas-backend", CANVAS_BACKEND_PORT),
       url: `http://localhost:${String(CANVAS_BACKEND_PORT)}`,
       reuseExistingServer: false,
       stdout: "ignore",
       stderr: "pipe",
     },
     {
-      command: `npx vite preview examples/soft-body --port ${String(SOFT_BODY_PORT)} --strictPort`,
+      command: previewCommand("soft-body", SOFT_BODY_PORT),
       url: `http://localhost:${String(SOFT_BODY_PORT)}`,
       reuseExistingServer: false,
       stdout: "ignore",

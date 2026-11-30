@@ -82,6 +82,7 @@ import {
 import {
   createLinkedProgram,
   matrixScratch,
+  uploadMatrix4,
   requireUniform,
   type GlProgramHandle,
   type GlUniformLocation,
@@ -272,6 +273,18 @@ function nodeExpression(
       }
       const name = node.op === "atan2" ? "atan" : node.op;
       return `${name}(${left}, ${right})`;
+    }
+    case "ternary": {
+      const type = types[node.inputs[node.op === "smoothstep" ? 2 : 0]];
+      const args = node.inputs.map((input) => {
+        const name = "n" + String(input);
+        return (node.op === "clamp" || node.op === "smoothstep") &&
+          types[input] !== type
+          ? `${type}(${name})`
+          : name;
+      });
+      const op = node.op === "faceForward" ? "faceforward" : node.op;
+      return `${op}(${args.join(", ")})`;
     }
     case "mix":
       return `mix(n${String(node.a)}, n${String(node.b)}, n${String(node.t)})`;
@@ -793,20 +806,14 @@ export class GlNodeProgram implements NodeMaterialProgram, Disposable {
     if (this.#viewProjectionLocation === null) {
       return;
     }
-    matrixScratch.set(matrix.elements);
-    this.#gl.uniformMatrix4fv(
-      this.#viewProjectionLocation,
-      false,
-      matrixScratch,
-    );
+    uploadMatrix4(this.#gl, this.#viewProjectionLocation, matrix);
   }
 
   setModel(matrix: Matrix4): void {
     if (this.#modelLocation === null) {
       return;
     }
-    matrixScratch.set(matrix.elements);
-    this.#gl.uniformMatrix4fv(this.#modelLocation, false, matrixScratch);
+    uploadMatrix4(this.#gl, this.#modelLocation, matrix);
   }
 
   setLights(

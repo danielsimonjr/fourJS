@@ -1,3 +1,4 @@
+import { readBoundedBytes } from "./bounded-body.js";
 import { resolveAssetUri } from "./asset-uri.js";
 import type { AssetLoader } from "./asset-manager.js";
 import {
@@ -43,9 +44,10 @@ export function createMaterialXLoader(
   return {
     name: "materialx",
     async load(response, url) {
-      const data = await response.arrayBuffer();
-      if (data.byteLength > settings.maximumBytes)
-        reject("MaterialX exceeds maximumBytes.");
+      const data = await readBoundedBytes(response, settings.maximumBytes, () =>
+        reject("MaterialX exceeds maximumBytes."),
+      );
+
       if (!settings.decode) reject("MaterialX requires a text decoder.");
       const budget = new ModelBudget(settings.maximumDecodedBytes, "MaterialX");
       type Port = Record<string, string>;

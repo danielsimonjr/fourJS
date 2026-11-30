@@ -4,6 +4,7 @@ import {
   orderedTransparentFaces,
 } from "@fourjs/render";
 import { applyGlFace } from "./gl-material-face.js";
+import { GlPolygonOffset } from "./gl-polygon-offset.js";
 import { resolveTexture } from "./resolve-texture.js";
 import {
   glDepthFunc,
@@ -112,7 +113,7 @@ import {
   resolveEffectPipelineFactory,
   type EffectPipeline,
 } from "./gl-effect-registry.js";
-import { GeometryCache, glMode } from "./gl-geometry.js";
+import { drawGeometryRange, GeometryCache, glMode } from "./gl-geometry.js";
 import { GlGpuTimer, hasDisjointTimerQuery } from "./gl-gpu-timer.js";
 // §36's particle pipeline (2026-09-11), §70's effect pipeline and §69's
 // shadow pipeline are reached through their registry slots only — the
@@ -513,6 +514,7 @@ const STENCIL_ALL_BITS = 0xff;
  */
 interface GlState {
   face: number;
+  readonly polygonOffset: GlPolygonOffset;
   reversed: boolean;
   blending: boolean;
   blendMode: ItemBlendMode;
@@ -566,6 +568,7 @@ const INITIAL_STENCIL = {
 function createGlState(): GlState {
   return {
     face: 0,
+    polygonOffset: new GlPolygonOffset(),
     reversed: false,
     blending: false,
     blendMode: "normal",
@@ -650,7 +653,9 @@ function applyDepthColorState(
   depthWrite: boolean,
   colorWrite: boolean,
   depthFunc: number = GL.LEQUAL,
+  offset?: ItemMaterial["polygonOffset"],
 ): void {
+  state.polygonOffset.apply(gl, offset, state.reversed);
   depthFunc = glDepthFunc(depthFunc, state.reversed);
   if (depthFunc !== state.depthFunc) {
     gl.depthFunc(depthFunc);
@@ -829,6 +834,7 @@ function applyMaterialState(
       opticalField || material?.depthWrite !== false,
       material?.colorWrite !== false,
       GL_COMPARES[material?.depthFunc ?? "lequal"],
+      material?.polygonOffset,
     );
   }
   // §67's seam, and its whole per-item cost (R-7): one property load and one
@@ -2751,18 +2757,14 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               skinnedProgram.setJointMatrices(item.jointMatrices);
             }
             gl.bindVertexArray(skinnedRecord.vertexArray);
-            if (skinnedRecord.indexType === null) {
-              gl.drawArrays(skinnedRecord.mode, 0, skinnedRecord.count);
-            } else {
-              gl.drawElements(
-                skinnedRecord.mode,
-                skinnedRecord.count,
-                skinnedRecord.indexType,
-                0,
-              );
-            }
+            drawGeometryRange(gl, skinnedRecord, item);
             if (statistics !== null) {
-              countDraw(statistics, skinnedRecord.mode, skinnedRecord.count, 1);
+              countDraw(
+                statistics,
+                skinnedRecord.mode,
+                item.drawCount ?? skinnedRecord.count,
+                1,
+              );
             }
             continue;
           }
@@ -2848,18 +2850,14 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
             nodeProgram.setMaterial(nodeMaterial);
             nodeProgram.setModel(item.worldMatrix);
             gl.bindVertexArray(nodeRecord.vertexArray);
-            if (nodeRecord.indexType === null) {
-              gl.drawArrays(nodeRecord.mode, 0, nodeRecord.count);
-            } else {
-              gl.drawElements(
-                nodeRecord.mode,
-                nodeRecord.count,
-                nodeRecord.indexType,
-                0,
-              );
-            }
+            drawGeometryRange(gl, nodeRecord, item);
             if (statistics !== null) {
-              countDraw(statistics, nodeRecord.mode, nodeRecord.count, 1);
+              countDraw(
+                statistics,
+                nodeRecord.mode,
+                item.drawCount ?? nodeRecord.count,
+                1,
+              );
             }
             nodeProgram.releaseLayeredTextures();
             continue;
@@ -3164,13 +3162,14 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               morphLit.setColor(item.material.color, opacityOf(item.material));
             }
             gl.bindVertexArray(record.vertexArray);
-            if (record.indexType === null) {
-              gl.drawArrays(record.mode, 0, record.count);
-            } else {
-              gl.drawElements(record.mode, record.count, record.indexType, 0);
-            }
+            drawGeometryRange(gl, record, item);
             if (statistics !== null) {
-              countDraw(statistics, record.mode, record.count, 1);
+              countDraw(
+                statistics,
+                record.mode,
+                item.drawCount ?? record.count,
+                1,
+              );
             }
             continue;
           }
@@ -3469,15 +3468,16 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
             continue;
           }
           gl.bindVertexArray(vertexArray);
-          if (record.indexType === null) {
-            gl.drawArrays(record.mode, 0, record.count);
-          } else {
-            gl.drawElements(record.mode, record.count, record.indexType, 0);
-          }
+          drawGeometryRange(gl, record, item);
           if (statistics !== null) {
             // Sprite, lit, and unlit all land here: one draw call, one
             // instance, `record.count` elements either way (§84).
-            countDraw(statistics, record.mode, record.count, 1);
+            countDraw(
+              statistics,
+              record.mode,
+              item.drawCount ?? record.count,
+              1,
+            );
           }
         }
         state.face = applyGlFace(gl, state.face, 0);
@@ -4935,18 +4935,14 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
           skinnedShadow.setModel(item.worldMatrix);
           skinnedShadow.setJointMatrices(item.jointMatrices);
           gl.bindVertexArray(geometry.vertexArray);
-          if (geometry.indexType === null) {
-            gl.drawArrays(geometry.mode, 0, geometry.count);
-          } else {
-            gl.drawElements(
-              geometry.mode,
-              geometry.count,
-              geometry.indexType,
-              0,
-            );
-          }
+          drawGeometryRange(gl, geometry, item);
           if (statistics !== null) {
-            countDraw(statistics, geometry.mode, geometry.count, 1);
+            countDraw(
+              statistics,
+              geometry.mode,
+              item.drawCount ?? geometry.count,
+              1,
+            );
           }
           continue;
         }
@@ -4989,17 +4985,18 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
         );
         shadowProgram.setModel(item.worldMatrix);
         gl.bindVertexArray(geometry.vertexArray);
-        if (geometry.indexType === null) {
-          gl.drawArrays(geometry.mode, 0, geometry.count);
-        } else {
-          gl.drawElements(geometry.mode, geometry.count, geometry.indexType, 0);
-        }
+        drawGeometryRange(gl, geometry, item);
         if (statistics !== null) {
           // A caster pass draw is a draw (§84): it costs a submission and its
           // triangles, and a frame that suddenly doubled its draw calls should
           // say so rather than hide the second pass from the counter that exists
           // to find it.
-          countDraw(statistics, geometry.mode, geometry.count, 1);
+          countDraw(
+            statistics,
+            geometry.mode,
+            item.drawCount ?? geometry.count,
+            1,
+          );
         }
       }
     }

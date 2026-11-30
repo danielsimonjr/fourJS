@@ -1,3 +1,4 @@
+import { readBoundedBytes } from "./bounded-body.js";
 import { vrmlPrimitive, type VrmlPrimitive } from "./vrml-primitive.js";
 import type { AssetLoader } from "./asset-manager.js";
 import { ModelBudget } from "./model-package.js";
@@ -119,8 +120,12 @@ export function createVrmlLoader(
   return {
     name: "vrml",
     async load(response) {
-      const buffer = await response.arrayBuffer();
-      if (buffer.byteLength > settings.maximumBytes || !settings.decode)
+      const buffer = await readBoundedBytes(
+        response,
+        settings.maximumBytes,
+        () => invalidVrml("VRML exceeds maximumBytes or lacks a decoder."),
+      );
+      if (!settings.decode)
         invalidVrml("VRML exceeds maximumBytes or lacks a decoder.");
       const budget = new ModelBudget(settings.maximumDecodedBytes, "vrml");
       budget.take(buffer.byteLength * 2);

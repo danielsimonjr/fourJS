@@ -1,7 +1,7 @@
 import { decodeExrDwa } from "./exr-dwa.js";
 import { inflateBlock, unfilter, decodeRle, reject } from "./exr-block.js";
 import { exrPlanes, planeRow, type ExrPlane } from "./exr-layout.js";
-import { boundBody, collectBody } from "./bounded-body.js";
+import { readBoundedBytes } from "./bounded-body.js";
 import { decodeExrPiz, encodeExrPiz } from "./exr-piz.js";
 import { decodeFloat16, encodeFloat16 } from "@fourjs/core";
 import { DEFAULT_MAXIMUM_BYTES, type AssetLoader } from "./asset-manager.js";
@@ -347,11 +347,10 @@ export function createExrLoader(
     name: "exr",
     async load(response) {
       const bytes = new Uint8Array(
-        response.body
-          ? await collectBody(boundBody(response.body, (n) => bounded(n, max)))
-          : await response.arrayBuffer(),
+        await readBoundedBytes(response, max, () =>
+          reject("OpenEXR storage exceeds its byte limit."),
+        ),
       );
-      bounded(bytes.length, max);
       const {
         channels,
         dataWindow,
