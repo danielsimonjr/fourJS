@@ -1,3 +1,8 @@
+import {
+  geometryPrimitiveRange,
+  type BufferGeometry,
+  type GeometryDrawRange,
+} from "@fourjs/geometry";
 import { usdAnimation } from "./usdz-animation.js";
 import type { MeshSceneClip } from "./export-transform-clips.js";
 import { packageUsdz, type UsdzEntry } from "./usdz-package.js";
@@ -35,6 +40,28 @@ function tuples(
     out.push("(" + parts.join(", ") + ")");
   }
   return out.join(", ");
+}
+
+/** Packs the vertices used by one draw, preserving indexed faces and linear draw order. */
+function drawStreams(g: BufferGeometry, range: GeometryDrawRange) {
+  const order: number[] = [],
+    faces: number[] = [];
+  const vertices = new Map<number, number>();
+  for (let i = range.start; i < range.start + range.count; i++) {
+    const vertex = g.indices?.[i] ?? i;
+    if (vertex >= g.vertexCount)
+      throw new RangeError("USD draw index is outside the vertex stream.");
+    if (g.mode === "triangles") {
+      let local = vertices.get(vertex);
+      if (local === undefined) {
+        local = order.length;
+        vertices.set(vertex, local);
+        order.push(vertex);
+      }
+      faces.push(local);
+    } else order.push(vertex);
+  }
+  return { order, faces };
 }
 
 /** Options for scene animation and Quick Look placement. */
@@ -144,131 +171,129 @@ export function exportMeshSceneUsdz(
       const g = node instanceof Mesh ? node.bindGeometry : node.geometry;
       const triangles = g.mode === "triangles",
         curves = g.mode === "lines";
-      if (
-        g.disposed ||
-        (triangles && g.drawCount % 3) ||
-        (curves && g.drawCount % 2)
-      )
-        throw new RangeError(
-          "USD export requires live geometry with complete primitives.",
-        );
-      if (g.indices?.some((index: number) => index >= g.vertexCount))
-        throw new RangeError("USD draw index is outside the vertex stream.");
-      const order = triangles ? undefined : g.indices;
-      const mat: unknown = node.material;
-      const schema = triangles ? "Mesh" : curves ? "BasisCurves" : "Points";
-      lines.push(
-        "def " +
-          schema +
-          ' "Geometry" (prepend apiSchemas = ["MaterialBindingAPI"])',
-        "{",
-        "point3f[] points = [" + tuples(g.positions, 3, order) + "]",
-      );
-      if (triangles)
+      if (g.disposed)
+        throw new RangeError("USD export requires live geometry.");
+      const slots = Array.isArray(node.material) ? node.material : undefined;
+      const groups = slots ? g.groups : [undefined];
+      for (const [index, group] of groups.entries()) {
+        const mat: unknown =
+          group && slots ? slots[group.materialIndex] : node.material;
+        if (!mat) continue;
+        const range = geometryPrimitiveRange(g, group);
+        if (!range.count) continue;
+        const { order, faces } = drawStreams(g, range);
+        const suffix = index ? String(index) : "";
+        const schema = triangles ? "Mesh" : curves ? "BasisCurves" : "Points";
         lines.push(
-          'uniform token subdivisionScheme = "none"',
-          "int[] faceVertexCounts = [" +
-            Array(g.drawCount / 3)
-              .fill(3)
-              .join(",") +
-            "]",
-          "int[] faceVertexIndices = [" +
-            (g.indices?.join(",") ??
-              Array.from({ length: g.vertexCount }, (_, i) => i).join(",")) +
-            "]",
+          "def " +
+            schema +
+            ' "Geometry' +
+            suffix +
+            '" (prepend apiSchemas = ["MaterialBindingAPI"])',
+          "{",
+          "point3f[] points = [" + tuples(g.positions, 3, order) + "]",
         );
-      if (curves)
-        lines.push(
-          'uniform token type = "linear"',
-          'uniform token wrap = "nonperiodic"',
-          "int[] curveVertexCounts = [" +
-            Array(g.drawCount / 2)
-              .fill(2)
-              .join(",") +
-            "]",
-        );
-      const ids = node.metadata.usdPointIds;
-      if (g.mode === "points" && ids !== undefined) {
-        if (!(ids instanceof BigInt64Array) || ids.length !== g.vertexCount)
-          throw new RangeError(
-            "USD points require one signed 64-bit ID per vertex.",
+        if (triangles)
+          lines.push(
+            'uniform token subdivisionScheme = "none"',
+            "int[] faceVertexCounts = [" +
+              Array(range.count / 3)
+                .fill(3)
+                .join(",") +
+              "]",
+            "int[] faceVertexIndices = [" + faces.join(",") + "]",
           );
-        const drawnIds = order ? Array.from(order, (i) => ids[i]) : ids;
-        lines.push("int64[] ids = [" + drawnIds.join(", ") + "]");
-      }
-      const widths = node.metadata.usdWidths;
-      if (!triangles && widths !== undefined) {
-        if (
-          !(widths instanceof Float32Array || Array.isArray(widths)) ||
-          widths.length !== g.vertexCount ||
-          !widths.every(
-            (v: unknown) =>
-              typeof v === "number" && Number.isFinite(v) && v >= 0,
+        if (curves)
+          lines.push(
+            'uniform token type = "linear"',
+            'uniform token wrap = "nonperiodic"',
+            "int[] curveVertexCounts = [" +
+              Array(range.count / 2)
+                .fill(2)
+                .join(",") +
+              "]",
+          );
+        const ids = node.metadata.usdPointIds;
+        if (g.mode === "points" && ids !== undefined) {
+          if (!(ids instanceof BigInt64Array) || ids.length !== g.vertexCount)
+            throw new RangeError(
+              "USD points require one signed 64-bit ID per vertex.",
+            );
+          const drawnIds = order.map((i) => ids[i]);
+          lines.push("int64[] ids = [" + drawnIds.join(", ") + "]");
+        }
+        const widths = node.metadata.usdWidths;
+        if (!triangles && widths !== undefined) {
+          if (
+            !(widths instanceof Float32Array || Array.isArray(widths)) ||
+            widths.length !== g.vertexCount ||
+            !widths.every(
+              (v: unknown) =>
+                typeof v === "number" && Number.isFinite(v) && v >= 0,
+            )
           )
-        )
-          throw new RangeError(
-            "USD widths require a finite non-negative diameter per vertex.",
+            throw new RangeError(
+              "USD widths require a finite non-negative diameter per vertex.",
+            );
+          const diameters = order.map((index) => Number(widths[index]));
+          lines.push(
+            "float[] widths = [" +
+              diameters.join(", ") +
+              '] (interpolation = "vertex")',
           );
-        const diameters = order
-          ? Array.from(order, (index) => Number(widths[index]))
-          : widths;
-        lines.push(
-          "float[] widths = [" +
-            diameters.join(", ") +
-            '] (interpolation = "vertex")',
-        );
-      }
-      if (g.colors) {
-        const rgb: string[] = [],
-          opacity: number[] = [];
-        for (let k = 0; k < (order?.length ?? g.vertexCount); k++) {
-          const i = (order?.[k] ?? k) * 4;
-          const r = finiteComponent(g.colors[i]),
-            green = finiteComponent(g.colors[i + 1]),
-            b = finiteComponent(g.colors[i + 2]);
-          rgb.push("(" + [r, green, b].join(", ") + ")");
-          opacity.push(finiteComponent(g.colors[i + 3]));
         }
-        lines.push(
-          "color3f[] primvars:displayColor = [" +
-            rgb.join(", ") +
-            '] (interpolation = "vertex")',
-          "float[] primvars:displayOpacity = [" +
-            opacity.join(", ") +
-            '] (interpolation = "vertex")',
-        );
-      }
-      if (g.normals)
-        lines.push(
-          "normal3f[] normals = [" +
-            tuples(g.normals, 3, order) +
-            '] (interpolation = "vertex")',
-        );
-      if (g.uvs)
-        lines.push(
-          "texCoord2f[] primvars:st = [" +
-            tuples(g.uvs, 2, order) +
-            '] (interpolation = "vertex")',
-        );
-      if (g.uvs1)
-        lines.push(
-          "texCoord2f[] primvars:st1 = [" +
-            tuples(g.uvs1, 2, order) +
-            '] (interpolation = "vertex")',
-        );
-      if (
-        mat instanceof LitMaterial ||
-        mat instanceof StandardMaterial ||
-        mat instanceof UnlitMaterial
-      ) {
-        const existing = materials.get(mat);
-        const materialPath = existing ?? path + "/Material";
-        lines.push("rel material:binding = <" + materialPath + ">", "}");
-        if (!existing) {
-          materials.set(mat, materialPath);
-          lines.push(...writeMaterial(mat, materialPath));
+        if (g.colors) {
+          const rgb: string[] = [],
+            opacity: number[] = [];
+          for (const vertex of order) {
+            const i = vertex * 4;
+            const r = finiteComponent(g.colors[i]),
+              green = finiteComponent(g.colors[i + 1]),
+              b = finiteComponent(g.colors[i + 2]);
+            rgb.push("(" + [r, green, b].join(", ") + ")");
+            opacity.push(finiteComponent(g.colors[i + 3]));
+          }
+          lines.push(
+            "color3f[] primvars:displayColor = [" +
+              rgb.join(", ") +
+              '] (interpolation = "vertex")',
+            "float[] primvars:displayOpacity = [" +
+              opacity.join(", ") +
+              '] (interpolation = "vertex")',
+          );
         }
-      } else lines.push("}");
+        if (g.normals)
+          lines.push(
+            "normal3f[] normals = [" +
+              tuples(g.normals, 3, order) +
+              '] (interpolation = "vertex")',
+          );
+        if (g.uvs)
+          lines.push(
+            "texCoord2f[] primvars:st = [" +
+              tuples(g.uvs, 2, order) +
+              '] (interpolation = "vertex")',
+          );
+        if (g.uvs1)
+          lines.push(
+            "texCoord2f[] primvars:st1 = [" +
+              tuples(g.uvs1, 2, order) +
+              '] (interpolation = "vertex")',
+          );
+        if (
+          mat instanceof LitMaterial ||
+          mat instanceof StandardMaterial ||
+          mat instanceof UnlitMaterial
+        ) {
+          const existing = materials.get(mat);
+          const materialPath = existing ?? path + "/Material" + suffix;
+          lines.push("rel material:binding = <" + materialPath + ">", "}");
+          if (!existing) {
+            materials.set(mat, materialPath);
+            lines.push(...writeMaterial(mat, materialPath));
+          }
+        } else lines.push("}");
+      }
     }
     for (const child of node.children) visit(child, path);
     lines.push("}");
