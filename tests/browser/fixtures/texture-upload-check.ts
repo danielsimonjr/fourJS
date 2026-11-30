@@ -8,6 +8,21 @@ import { build } from "vite";
 import { loadProbe } from "./cube-background-check.js";
 
 export function registerTextureUploadTest(): void {
+  test("HTML mesh texture and interactive controls match r187", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "html-mesh-page.mjs", "[data-html-mesh='ready']");
+    const result = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            compareHTMLMesh(gpu: boolean): Promise<unknown>;
+          }
+        ).compareHTMLMesh(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(result).toEqual({ range: "75", texel: true });
+  });
   test("renders the embedded PNG from a deflated MaterialX package", async ({
     page,
   }, info) => {

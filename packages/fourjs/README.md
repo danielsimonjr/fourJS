@@ -518,6 +518,8 @@ horizontal water surface for its wave coordinates and lighting.
 
 `InteractionManager` aligns an `HTMLTexture` element with the front bounds of its native mesh. Register meshes with `add(mesh)`, connect the canvas and camera with `connect(canvas, camera)`, and call `update()` after camera or layout changes. The DOM element receives browser events at its projected location.
 
+`HTMLMesh` paints a laid-out DOM subtree onto an unlit plane at one millimeter per CSS pixel. It observes text, attribute and form-state changes. Clicks on the mesh drive the source controls through `InteractiveGroup`. Text, simple borders and backgrounds, overflow clips, canvases, images and common form controls are supported. The painter handles these elements directly and does not evaluate arbitrary CSS compositing. Call `update()` after programmatic value changes that emit no event, and `dispose()` to release the plane, texture and observers.
+
 `InteractiveGroup` supports texture-coordinate input on its direct triangle-mesh children. Connect the canvas with `listenToPointerEvents(canvas, camera)` and listen on a child with `mesh.on("surfaceinteraction", ({ type, data }) => …)`. Coordinates run from the upper-left texture corner. Feed XR select actions and per-frame moves into `onXRControllerEvent(type, controller.targetRay)`. Call `disconnect()` when the surface changes or input ends.
 
 Use `CSS2DObject` for an HTML label with a fractional anchor and a fixed CSS pixel size.
