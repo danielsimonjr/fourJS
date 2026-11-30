@@ -427,12 +427,30 @@ export function transpileGlsl(source) {
     const returns = [];
     let slots = new Map();
     let writes = new Map();
+    const loops = [];
+    const enabled = 1;
+    let disabled;
+    function executionMask() {
+      let mask;
+      for (const loop of loops) {
+        const value = names.get(loop.iteration.name);
+        if (value === enabled) continue;
+        if (value === disabled) return disabled;
+        mask = mask ? mask.multiply(value) : value;
+      }
+      return mask;
+    }
+    function store(slot, value) {
+      names.set(slot.name, value);
+      writes.set(slot, value);
+    }
     function assign(slot, value) {
       if (!slot.mutable) fail("assignment to read-only variable " + slot.name);
       if (builder.typeOf(value) !== slot.type)
         fail("assignment type differs for " + slot.name);
-      names.set(slot.name, value);
-      writes.set(slot, value);
+      const mask = executionMask();
+      if (mask !== undefined && mask === disabled) return;
+      store(slot, mask ? mask.choose(value, names.get(slot.name)) : value);
     }
     function scoped(test) {
       const outerNames = names,
@@ -478,7 +496,7 @@ export function transpileGlsl(source) {
           : !no.continues || a === b
             ? a
             : test.choose(a, b);
-        assign(slot, merged);
+        store(slot, merged);
       }
       return yes.continues || no.continues;
     }
@@ -546,7 +564,23 @@ export function transpileGlsl(source) {
           advance();
         } while (braces);
       }
-      for (let index = 0; index < count && continues; index++) {
+      // These inaccessible bindings follow the same lexical snapshots and branch
+      // merges as authored locals. Break persists across iterations; continue lasts one.
+      const loop = {
+        active: { name: Symbol("loop active") },
+        iteration: { name: Symbol("iteration active") },
+      };
+      loops.push(loop);
+      for (const slot of [loop.active, loop.iteration]) {
+        slots.set(slot.name, slot);
+        names.set(slot.name, enabled);
+      }
+      for (
+        let index = 0;
+        index < count && continues && names.get(loop.active.name) !== disabled;
+        index++
+      ) {
+        names.set(loop.iteration.name, names.get(loop.active.name));
         cursor = bodyStart;
         advance();
         const outerNames = names,
@@ -560,15 +594,39 @@ export function transpileGlsl(source) {
         names = outerNames;
         slots = outerSlots;
         for (const [slot, result] of iteration.writes)
-          if (slots.get(slot.name) === slot) assign(slot, result);
+          if (slots.get(slot.name) === slot) store(slot, result);
         continues = iteration.continues;
       }
+      for (const slot of [loop.active, loop.iteration]) {
+        slots.delete(slot.name);
+        names.delete(slot.name);
+        writes.delete(slot);
+      }
+      loops.pop();
       loopDepth--;
       return continues;
     }
     function statement(guard, declaredHere) {
       if (take("if")) return conditional(guard);
       if (take("for")) return unroll(guard);
+      if (current === "break" || current === "continue") {
+        const loop = loops.at(-1);
+        if (!loop) fail(current + " requires a loop");
+        disabled ??= builder.constant(0);
+        const stop = take("break");
+        if (!stop) expect("continue");
+        expect(";");
+        const mask = executionMask();
+        if (stop && mask !== disabled)
+          store(
+            loop.active,
+            mask
+              ? mask.choose(disabled, names.get(loop.active.name))
+              : disabled,
+          );
+        store(loop.iteration, disabled);
+        return true;
+      }
       const immutable = take("const");
       if (immutable || types.has(current)) {
         const declared = type(),
@@ -591,8 +649,13 @@ export function transpileGlsl(source) {
         const value = expression();
         expect(";");
         if (output && take("return")) expect(";");
-        returns.push({ mask: guard?.(), value });
-        return false;
+        const loopMask = executionMask(),
+          path = guard?.();
+        const mask =
+          loopMask && path ? loopMask.multiply(path) : (loopMask ?? path);
+        returns.push({ mask, value });
+        // Inactive lanes may still reach a later return outside this loop.
+        return loopMask !== undefined;
       }
       const name = identifier(),
         slot = slots.get(name);

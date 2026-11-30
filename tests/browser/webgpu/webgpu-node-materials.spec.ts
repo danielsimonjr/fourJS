@@ -45,6 +45,7 @@
 
 import { execFileSync } from "node:child_process";
 import { existsSync, writeFileSync } from "node:fs";
+import { SSRShader } from "three/addons/shaders/SSRShader.js";
 import { TriangleBlurShader } from "three/addons/shaders/TriangleBlurShader.js";
 import { HalftoneShader } from "three/addons/shaders/HalftoneShader.js";
 import { fileURLToPath } from "node:url";
@@ -544,6 +545,8 @@ test.describe("§60 node materials on a real WebGPU adapter (WP-R1.9)", () => {
     "assignment",
     "halftone-loop",
     "triangle-loop",
+    "ssr-exits",
+    "nested-exits",
   ])
     test(`renders offline GLSL ${fixture} against the r187 WGSL transpiler`, async ({
       page,
@@ -600,6 +603,35 @@ vec4 shade(vec2 uv){return getSample(uv*${SIZE}.0);}
 ${body}`,
         );
       }
+      if (fixture === "ssr-exits") {
+        const source = SSRShader.fragmentShader;
+        const traversal = source
+          .slice(
+            source.indexOf("for(float i=1."),
+            source.indexOf(
+              "float cW = cameraProjectionMatrix",
+              source.indexOf("for(float i=1."),
+            ),
+          )
+          .replace("float(MAX_STEP)", "8.0");
+        input = info.outputPath("ssr-exits.glsl");
+        // Feed alternating near/far depth samples into r187's march and count
+        // the samples that survive its bounds, length and far-plane tests.
+        writeFileSync(
+          input,
+          `float getDepth(vec2 uv){return fract(uv.x*4.0);}
+          float getViewZ(float d){return -d;}
+          vec4 shade(vec2 pixel){
+            vec2 d0=vec2(0.0); vec2 resolution=vec2(8.0);
+            float totalStep=2.0+pixel.y*4.0; float xSpan=1.0; float ySpan=0.0; float cameraFar=0.5;
+            float accepted=0.0;
+            ${traversal}
+              accepted+=1.0;
+            }
+            return vec4(accepted*0.25,0.0,0.0,1.0);
+          }`,
+        );
+      }
       const compile = (script: string) =>
         execFileSync(process.execPath, [file(script), input], {
           encoding: "utf8",
@@ -630,7 +662,13 @@ ${body}`,
       const expected = await draw(oracle);
       test.skip(!expected.adapter, SKIP);
       expect(expected.error).toBeNull();
-      if (fixture.endsWith("-loop")) {
+      if (fixture === "ssr-exits") {
+        expect(expected.top).toEqual([128, 0, 0, 255]);
+        expect(expected.bottom).toEqual([64, 0, 0, 255]);
+      } else if (fixture === "nested-exits") {
+        expect(expected.top.slice(0, 2)).toEqual([143, 191]);
+        expect(expected.bottom.slice(0, 2)).toEqual([48, 64]);
+      } else if (fixture.endsWith("-loop")) {
         expect(expected.top[0]).toBeGreaterThan(0);
         expect(expected.top[0]).toBeLessThan(128);
         expect(expected.bottom[0]).toBeGreaterThan(128);
