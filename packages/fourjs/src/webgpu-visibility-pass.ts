@@ -102,7 +102,7 @@ export class WebgpuVisibilityPass {
   readonly #viewProjection = new Matrix4();
   readonly #matrix = new Matrix4();
   readonly #normal = new Matrix3();
-  readonly #params = new Float32Array(180);
+  readonly #params = new Float32Array(236);
   #device?: GpuDevice;
   readonly #physicalLayouts = new Map<number, GpuBindGroupLayout>();
   #geometryLayout?: GpuBindGroupLayout;
@@ -175,7 +175,7 @@ export class WebgpuVisibilityPass {
     let layout = this.#physicalLayouts.get(mask);
     if (!layout) {
       const entries: GpuBindGroupLayoutEntry[] = [];
-      for (let i = 0; i < 11; i++)
+      for (let i = 0; i < 12; i++)
         if (mask & (1 << i)) {
           entries.push(
             {
@@ -470,6 +470,7 @@ export class WebgpuVisibilityPass {
           m.clearcoatNormalMap,
           m.sheenColorMap,
           m.sheenRoughnessMap,
+          m.diffuseRoughnessMap,
         ];
         for (const [i, source] of sources.entries()) {
           if (!source) continue;

@@ -49,6 +49,7 @@ it("packs native surface factors, full map variants and UV transforms for the sa
     "clearcoatNormalMap",
     "sheenColorMap",
     "sheenRoughnessMap",
+    "diffuseRoughnessMap",
   ] as const)
     mat[field] = tex;
   mat.setTextureTransform("map", { texCoord: 1, offset: [0.5, 0.25] });
@@ -60,7 +61,7 @@ it("packs native surface factors, full map variants and UV transforms for the sa
   const pipelines = gpu.countOf("device.createRenderPipeline");
   pass.render(target, camera, [{ source }]);
   expect(gpu.countOf("device.createRenderPipeline")).toBe(pipelines);
-  const p = new Float32Array(180);
+  const p = new Float32Array(236);
   writeVisibilityStandard(p, mat);
   expect(p[52]).toBeCloseTo(0.85);
   expect(p[53]).toBe(0.5);

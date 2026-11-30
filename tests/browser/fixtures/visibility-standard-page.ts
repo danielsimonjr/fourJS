@@ -86,7 +86,7 @@ export async function probeVisibilityStandard() {
   scene.add(front, back, sun, bulb);
   const frames = [];
   try {
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < 9; i++) {
       if (i === 1) mat.metalRoughnessMap = mr;
       if (i === 2) {
         mat.map = mask;
@@ -119,6 +119,10 @@ export async function probeVisibilityStandard() {
         mat.clearcoatRoughnessMap = mr;
         mat.sheenColorMap = detail;
         mat.sheenRoughnessMap = mask;
+      }
+      if (i === 8) {
+        mat.diffuseRoughness = 0.8;
+        mat.diffuseRoughnessMap = detail;
       }
       resolveWorldTransforms(scene);
       r.render(scene, [view], undefined, target);

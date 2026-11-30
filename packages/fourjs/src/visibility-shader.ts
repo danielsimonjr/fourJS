@@ -4,7 +4,7 @@ import {
 } from "@fourjs/render-webgpu";
 /** Shared storage layout and vertex pulling for the hardware visibility pass and its material resolve. */
 export const visibilityGeometryShader = `
-struct Params {clip:mat4x4f,world:mat4x4f,normal:mat3x3f,color:vec4f,size:vec2f,object:u32,vertexColor:u32,surface:vec4f,emissive:vec4f,specular:vec4f,coat:vec4f,sheen:vec4f,uvRows:array<vec4f,26>,detail:vec4f};
+struct Params {clip:mat4x4f,world:mat4x4f,normal:mat3x3f,color:vec4f,size:vec2f,object:u32,vertexColor:u32,surface:vec4f,emissive:vec4f,specular:vec4f,coat:vec4f,sheen:vec4f,uvRows:array<vec4f,40>,detail:vec4f};
 struct Vertex {position:vec4f,normal:vec4f,color:vec4f,uv:vec4f,tangent:vec4f};
 @group(0) @binding(0) var<uniform> p:Params;
 fn sampleUv(v:vec4f,slot:u32,offset:f32)->vec2f{
@@ -52,8 +52,9 @@ export function visibilityResolveShader(
     "coatNormal",
     "sheen",
     "sheenRough",
+    "diffuseRough",
   ];
-  const slots = [1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12];
+  const slots = [1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 19];
   const declarations = names
     .map((name, i) =>
       maps & (1 << i)
@@ -70,7 +71,7 @@ export function visibilityResolveShader(
 ${mapped ? "@group(2) @binding(0) var image:texture_2d<f32>; @group(2) @binding(1) var imageSampler:sampler;" : ""}
 ${declarations}
 ${maps & (4 | 256) ? STANDARD_SURFACE_TANGENT_WGSL + MAPPED_NORMAL_WGSL : ""}
-struct Surface{position:vec3f,normal:vec3f,geometricNormal:vec3f,uv:vec2f,color:vec4f,barycentric:vec3f,objectId:u32,triangleId:u32,metalRough:vec2f,emission:vec3f,occlusion:f32,specular:vec4f,coat:vec2f,coatNormal:vec3f,sheen:vec4f};
+struct Surface{position:vec3f,normal:vec3f,geometricNormal:vec3f,uv:vec2f,color:vec4f,barycentric:vec3f,objectId:u32,triangleId:u32,metalRough:vec2f,emission:vec3f,occlusion:f32,diffuseRough:f32,specular:vec4f,coat:vec2f,coatNormal:vec3f,sheen:vec4f};
 ${shade}
 @vertex fn vs(@builtin(vertex_index) i:u32)->@builtin(position) vec4f{
   let xy=vec2f(f32((i<<1u)&2u),f32(i&2u));
@@ -103,6 +104,7 @@ fn weights(pixel:vec2f,a:vec4f,b:vec4f,c:vec4f)->vec3f{
   ${maps & 1 ? `mr*=${sample(0)}.bg;` : ""}
   let emission=p.emissive.rgb${maps & 2 ? `*${sample(1)}.rgb` : ""};
   let ao=${maps & 8 ? `mix(1.0,${sample(3)}.r,p.detail.z)` : "1.0"};
+  let diffuseRough=p.detail.w${maps & 2048 ? `*${sample(11)}.r` : ""};
   let spec=p.specular*vec4f(${maps & 32 ? `${sample(5)}.rgb` : "vec3f(1)"},${maps & 16 ? `${sample(4)}.a` : "1.0"});
   let coat=p.coat.xy*vec2f(${maps & 64 ? `${sample(6)}.r` : "1.0"},${maps & 128 ? `${sample(7)}.g` : "1.0"});
   let sheen=p.sheen*vec4f(${maps & 512 ? `${sample(9)}.rgb` : "vec3f(1)"},${maps & 1024 ? `${sample(10)}.a` : "1.0"});
@@ -121,7 +123,7 @@ fn weights(pixel:vec2f,a:vec4f,b:vec4f,c:vec4f)->vec3f{
     ${maps & 256 ? `if(length(n)>0.0){coatNormal=mappedNormal(coatNormal,tangent,wx,wy,sampleUv(ux,9u,0.0),sampleUv(uy,9u,0.0),${sample(8)}.xyz,p.coat.z,p.coat.w!=0.0);}` : ""}`
       : ""
   }
-  return shade(Surface((p.world*local).xyz,normal,geometricNormal,uv.xy,color,w,id.x,id.y,mr,emission,ao,spec,coat,coatNormal,sheen));
+  return shade(Surface((p.world*local).xyz,normal,geometricNormal,uv.xy,color,w,id.x,id.y,mr,emission,ao,diffuseRough,spec,coat,coatNormal,sheen));
 }`
   );
 }

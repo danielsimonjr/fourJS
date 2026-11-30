@@ -76,7 +76,7 @@ test("visibility resolves metallic-roughness, layered direct lights and alpha-te
   const frames = await page.evaluate(() =>
     window.fourVisibilityStandardProbe!(),
   );
-  expect(frames.map((f) => f.max)).toEqual([0, 0, 0, 0, 0, 0, 0, 0]);
+  expect(frames.map((f) => f.max)).toEqual([0, 0, 0, 0, 0, 0, 0, 0, 0]);
   expect(frames[0].pixels).not.toEqual(frames[1].pixels);
   expect(frames[2].pixels[0]).toEqual([0, 0, 255]);
   expect(frames[3].pixels[1]).toEqual([0, 0, 255]);
