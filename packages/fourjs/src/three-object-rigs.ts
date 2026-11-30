@@ -125,6 +125,81 @@ export class ThreeObjectRigs {
   }
 }
 
+interface InstanceExport {
+  settings: RenderableOptions;
+  geometry: BufferGeometry;
+  materials: Slot;
+  entries: Map<Node, { mesh: ImportedMesh; slots: Slot; tint?: number[] }>;
+}
+const instanceExports = new WeakMap<Node, InstanceExport>();
+
+/** Reassembles untouched instance assets and live local poses; edited draws can still export individually. */
+export function threeInstanceExport(node: Node) {
+  const source = instanceExports.get(node);
+  if (!source) return;
+  const matrices: number[] = [],
+    colors: number[] = [],
+    children: Node[] = [];
+  let tinted = false;
+  for (const child of node.children) {
+    const entry = source.entries.get(child);
+    if (!entry) {
+      children.push(child);
+      continue;
+    }
+    const mesh = entry.mesh;
+    if (
+      mesh.bindGeometry !== source.geometry ||
+      mesh.material !== entry.slots ||
+      mesh.castShadow !== source.settings.castShadow ||
+      mesh.receiveShadow !== source.settings.receiveShadow ||
+      mesh.frustumCulled !== source.settings.frustumCulled ||
+      mesh.renderOrder !== source.settings.renderOrder ||
+      mesh.name ||
+      Object.keys(mesh.metadata).length ||
+      !mesh.visible ||
+      mesh.layers !== node.layers ||
+      mesh.children.length ||
+      mesh.skeleton ||
+      mesh.morphTargetWeights?.some((weight) => weight !== 0)
+    )
+      return;
+    mesh.transform.updateLocalMatrix();
+    matrices.push(...mesh.transform.localMatrix.elements);
+    colors.push(...(entry.tint ?? [1, 1, 1]));
+    if (entry.tint) tinted = true;
+  }
+  return {
+    geometry: source.geometry,
+    materials: source.materials,
+    children,
+    fields: {
+      type: "InstancedMesh",
+      castShadow: source.settings.castShadow,
+      receiveShadow: source.settings.receiveShadow,
+      frustumCulled: source.settings.frustumCulled,
+      renderOrder: source.settings.renderOrder,
+      count: matrices.length / 16,
+      instanceMatrix: {
+        itemSize: 16,
+        type: "Float32Array",
+        array: matrices,
+        normalized: false,
+      },
+      ...(tinted
+        ? {
+            instanceColor: {
+              itemSize: 3,
+              type: "Float32Array",
+              array: colors,
+              normalized: false,
+            },
+          }
+        : {}),
+    },
+  };
+}
+
 /** Restores a native child mesh for each live Three instance, sharing geometry and untinted material slots. */
 export function instantiateThreeInstances(
   d: Doc,
@@ -168,6 +243,7 @@ export function instantiateThreeInstances(
   const host = new Group(),
     local = new Matrix4(),
     layers = finite(d.layers ?? 1) >>> 0;
+  const entries: InstanceExport["entries"] = new Map();
   for (let i = 0; i < count; i++) {
     const tint = colors?.slice(i * 3, i * 3 + 3).map(finite);
     let slots = materials;
@@ -186,8 +262,10 @@ export function instantiateThreeInstances(
       );
     owned.push(mesh);
     host.add(mesh);
+    entries.set(mesh, { mesh, slots, tint });
     threeInstanceSources.set(mesh, { host, index: i });
   }
+  instanceExports.set(host, { geometry, materials, entries, settings });
   threeInstanceHosts.add(host);
   return host;
 }

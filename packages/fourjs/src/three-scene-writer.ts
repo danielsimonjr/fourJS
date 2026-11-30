@@ -12,7 +12,7 @@ import {
   type Skeleton,
 } from "@fourjs/scene";
 
-import { threeSkinBinding } from "./three-object-rigs.js";
+import { threeInstanceExport, threeSkinBinding } from "./three-object-rigs.js";
 import { threeCameraLens } from "./three-camera-writer.js";
 
 type Fields = Record<string, unknown>;
@@ -185,6 +185,26 @@ export function writeThreeObject(
     { uuid: string; bones: string[]; boneInverses: number[][] }
   >();
   const emitted = new Set<Node>();
+  function assets(
+    result: Fields,
+    g: BufferGeometry,
+    slots: Material | readonly Material[],
+  ) {
+    if (!geometries.has(g)) geometries.set(g, geometryRecord(g));
+    const material = (m: Material) => {
+      if (!materials.has(m))
+        materials.set(m, {
+          ...(options.material
+            ? options.material(m)
+            : materialRecord(m, g.mode)),
+          uuid: m.id,
+        });
+      return m.id;
+    };
+    result.geometry = g.id;
+    result.material =
+      slots instanceof Material ? material(slots) : slots.map(material);
+  }
   function encode(node: Node): Fields {
     emitted.add(node);
     node.transform.updateLocalMatrix();
@@ -198,7 +218,13 @@ export function writeThreeObject(
     };
     if (Object.keys(node.metadata).length)
       result.userData = structuredClone(node.metadata);
-    if (node.constructor === Group) result.type = "Group";
+    let children = node.children;
+    const instances = threeInstanceExport(node);
+    if (instances) {
+      Object.assign(result, instances.fields);
+      assets(result, instances.geometry, instances.materials);
+      children = instances.children;
+    } else if (node.constructor === Group) result.type = "Group";
     else if (
       node instanceof PerspectiveCamera ||
       node instanceof OrthographicCamera
@@ -251,22 +277,9 @@ export function writeThreeObject(
           bindMatrix: Array.from((binding?.matrix ?? new Matrix4()).elements),
         });
       }
-      if (!geometries.has(g)) geometries.set(g, geometryRecord(g));
-      const material = (m: Material) => {
-        if (!materials.has(m))
-          materials.set(m, {
-            ...(options.material
-              ? options.material(m)
-              : materialRecord(m, g.mode)),
-            uuid: m.id,
-          });
-        return m.id;
-      };
       if (mesh instanceof Mesh && mesh.morphTargetWeights)
         result.morphTargetInfluences = Array.from(mesh.morphTargetWeights);
-      result.geometry = g.id;
-      result.material =
-        slots instanceof Material ? material(slots) : slots.map(material);
+      assets(result, g, slots);
       result.frustumCulled = mesh.frustumCulled;
       result.castShadow = mesh.castShadow;
       result.receiveShadow = mesh.receiveShadow;
@@ -275,7 +288,7 @@ export function writeThreeObject(
       throw new TypeError(
         "Unsupported Three scene export node: " + node.constructor.name,
       );
-    if (node.children.length) result.children = node.children.map(encode);
+    if (children.length) result.children = children.map(encode);
     return result;
   }
   const object = encode(root);
