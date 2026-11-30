@@ -25,7 +25,7 @@ export async function probeGpuSorts(): Promise<boolean[]> {
       bins.computeCPU((i) => keys[i]);
       const sorted = Array.from(bins.orderAttribute.array, (i) => keys[i]);
       const buffer = renderer.createComputeBuffer({
-        data: count ? keys : Uint32Array.of(777),
+        data: Uint32Array.of(...keys, 777),
       });
       const order = new WebgpuCountingSort(renderer, count, 29);
       const network = new WebgpuBitonicSort(renderer, buffer, count);
@@ -40,9 +40,10 @@ export async function probeGpuSorts(): Promise<boolean[]> {
         network.compute();
         const native = Array.from(
           new Uint32Array(await renderer.readComputeBuffer(buffer)),
-        ).slice(0, count);
+        );
         rows.push(
-          new Set(indices).size === count &&
+          native[count] === 777 &&
+            new Set(indices).size === count &&
             sorted.every((v, i) => v === orderedKeys[i] && native[i] === v),
         );
         if (count === 128) {
@@ -58,12 +59,31 @@ export async function probeGpuSorts(): Promise<boolean[]> {
             await reference.getArrayBufferAsync(data.value),
           );
           rows.push(
-            native.every((v, i) => actual[i] === v && keys[perm[i]] === v),
+            sorted.every((v, i) => actual[i] === v && keys[perm[i]] === v),
           );
         }
       } finally {
         network.dispose();
         order.dispose();
+        buffer.dispose();
+      }
+    }
+    for (const type of ["i32", "f32"] as const) {
+      const ArrayType = type === "i32" ? Int32Array : Float32Array;
+      const values = ArrayType.from([8, -5.5, 0, 0, -7, 99.25]);
+      const buffer = renderer.createComputeBuffer({ data: values });
+      const sorter = new WebgpuBitonicSort(
+        renderer,
+        buffer,
+        values.length,
+        type,
+      );
+      try {
+        sorter.compute();
+        const actual = new ArrayType(await renderer.readComputeBuffer(buffer));
+        rows.push(values.sort().every((v, i) => actual[i] === v));
+      } finally {
+        sorter.dispose();
         buffer.dispose();
       }
     }

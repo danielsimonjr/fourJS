@@ -139,7 +139,16 @@ export class WebgpuCountingSort {
     const storage =
       "@group(0) @binding(0) var<storage,read_write> offsets:array<atomic<u32>>;";
     const key = "@group(0) @binding(1) var<storage,read> keys:array<u32>;";
-    const read = { buffer: keys, access: "read-only" as const };
+    const keyBindings = [
+      offsets,
+      { buffer: keys, access: "read-only" as const },
+      this.order,
+    ];
+    const keyStorage =
+      storage +
+      key +
+      "@group(0) @binding(2) var<storage,read_write> order:array<u32>;";
+
     const bin = "min(keys[i], arrayLength(&offsets)-1u)";
     const nKeys = Math.ceil(n / groupSize);
     this.#renderer.compute({
@@ -152,28 +161,36 @@ export class WebgpuCountingSort {
     });
     this.#renderer.compute({
       shader: kernel(
-        storage + key,
-        `if(i<${n}u){atomicAdd(&offsets[${bin}],1u);}`,
+        keyStorage,
+        `if (i < arrayLength(&order)) { atomicAdd(&offsets[${bin}], 1u); }`,
       ),
-      bindings: [offsets, read],
+      bindings: keyBindings,
       workgroups: [nKeys, 1, 1],
     });
     this.#renderer.compute({
       shader: kernel(
         storage,
-        "if(i==0u){var sum=0u;for(var b=0u;b<arrayLength(&offsets);b++){let amount=atomicLoad(&offsets[b]);atomicStore(&offsets[b],sum);sum+=amount;}}",
+        `if (i == 0u) {
+          var sum = 0u;
+          for (var bin = 0u; bin < arrayLength(&offsets); bin++) {
+            let amount = atomicLoad(&offsets[bin]);
+            atomicStore(&offsets[bin], sum);
+            sum += amount;
+          }
+        }`,
       ),
       bindings: [offsets],
       workgroups: [1, 1, 1],
     });
     this.#renderer.compute({
       shader: kernel(
-        storage +
-          key +
-          "@group(0) @binding(2) var<storage,read_write> order:array<u32>;",
-        `if(i<${n}u){let targetIndex=atomicAdd(&offsets[${bin}],1u);order[targetIndex]=i;}`,
+        keyStorage,
+        `if (i < arrayLength(&order)) {
+          let destination = atomicAdd(&offsets[${bin}], 1u);
+          order[destination] = i;
+        }`,
       ),
-      bindings: [offsets, read, this.order],
+      bindings: keyBindings,
       workgroups: [nKeys, 1, 1],
     });
   }

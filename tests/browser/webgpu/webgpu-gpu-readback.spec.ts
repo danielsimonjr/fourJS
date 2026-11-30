@@ -88,6 +88,6 @@ test("GPU sorting networks and histogram permutations match r187", async ({
   page,
 }) => {
   expect(await page.evaluate(() => window.fourGpuSortProbe!())).toEqual(
-    Array(8).fill(true),
+    Array(10).fill(true),
   );
 });
