@@ -547,3 +547,17 @@ it("terminates cyclic fragment references and bounds repeated expansion", () => 
     parseSvgDocument(xml, { maximumTextLength: xml.length }),
   ).toThrow(/expansion/);
 });
+
+it("preserves SVG rectangle corner radii and physical shape lengths", () => {
+  const doc = parseSvgDocument(
+    '<svg><rect width="2cm" height="1in" ry="2mm"/><circle cx="1in" r="1pc"/></svg>',
+  );
+  const corners = doc.paths[0].path.commands.filter((c) => c.kind === "cubic");
+  expect(corners).toHaveLength(4);
+  expect(corners[0].x).toBeCloseTo((2 * 90) / 2.54);
+  expect(corners[0].y).toBeCloseTo((2 * 90) / 25.4);
+  expect(doc.paths[1].path.commands[0]).toMatchObject({ x: 105, y: 0 });
+  expect(() =>
+    parseSvgDocument('<rect width="4" height="5" rx="-1"/>'),
+  ).toThrow(/radii/);
+});

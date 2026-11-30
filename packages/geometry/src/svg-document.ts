@@ -827,7 +827,7 @@ function attrNumber(
   if (raw === undefined || raw.trim() === "") {
     return fallback;
   }
-  const value = Number(raw);
+  const value = svgLength(raw, NaN);
   if (!Number.isFinite(value)) {
     throw new SyntaxError(
       `parseSvgDocument: ${name} must be a finite number; got ${raw} (§85).`,
@@ -848,6 +848,41 @@ function rectPath(attributes: Map<string, string>): Path | undefined {
     throw new SyntaxError(
       "parseSvgDocument: rect width and height must be non-negative (§85).",
     );
+  }
+  const rx = attrNumber(attributes, "rx", attrNumber(attributes, "ry"));
+  const ry = attrNumber(attributes, "ry", rx);
+  if (rx < 0 || ry < 0)
+    throw new SyntaxError("SVG rectangle corner radii must be non-negative.");
+  if (rx || ry) {
+    // The SVGLoader quarter ellipse uses the minimax cubic circle approximation.
+    const inset = 1 - 0.551915024494;
+    const right = x + width,
+      bottom = y + height;
+    return new Path()
+      .moveTo(x + rx, y)
+      .lineTo(right - rx, y)
+      .cubicCurveTo(right - rx * inset, y, right, y + ry * inset, right, y + ry)
+      .lineTo(right, bottom - ry)
+      .cubicCurveTo(
+        right,
+        bottom - ry * inset,
+        right - rx * inset,
+        bottom,
+        right - rx,
+        bottom,
+      )
+      .lineTo(x + rx, bottom)
+      .cubicCurveTo(
+        x + rx * inset,
+        bottom,
+        x,
+        bottom - ry * inset,
+        x,
+        bottom - ry,
+      )
+      .lineTo(x, y + ry)
+      .cubicCurveTo(x, y + ry * inset, x + rx * inset, y, x + rx, y)
+      .close();
   }
   return new Path()
     .moveTo(x, y)

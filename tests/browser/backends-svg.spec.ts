@@ -95,6 +95,9 @@ test.describe("SVG backend (§62) in a real browser", () => {
       true,
     );
     expect(await page.evaluate(() => window.compareSvgUses())).toBe(true);
+    expect(await page.evaluate(() => window.compareSvgRoundedRects())).toBe(
+      true,
+    );
     const control = await probe(0);
     // Top level = clipPath + g for the one view; rects = clip rect + background.
     expect(control.rects).toBe(2);
