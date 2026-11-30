@@ -4,6 +4,8 @@ Geometry primitives and buffers. Part of [fourJS](../../README.md).
 
 Implements the MVP tier of §50–53 in [`docs/SPECIFICATION.md`](../../docs/SPECIFICATION.md); shipped in Phase 3 (§106). Coordinates follow the §7a right-handed Y-up convention.
 
+Use `circleSectorGeometry2D({ thetaStart, thetaLength })` to build an indexed disk sector. Both angles are in radians. A negative sweep reverses its winding.
+
 Use `planeGeometry({ widthSegments, heightSegments })` to subdivide a lit XY plane along either axis. Each grid vertex has a +Z normal and planar UV coordinates.
 
 For an annular sector, pass `thetaStart` and `thetaLength` to `ringGeometry()` in radians. Negative sweeps reverse winding, and sweeps beyond a full turn overlap.
