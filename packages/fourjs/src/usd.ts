@@ -1,5 +1,5 @@
 import type { UsdAsset, UsdPrim, UsdValue } from "@fourjs/assets";
-import { Matrix4, Quaternion, Vector3 } from "@fourjs/math";
+import { Matrix4, Vector3 } from "@fourjs/math";
 import { StandardMaterial } from "@fourjs/materials";
 import { Mesh } from "@fourjs/render";
 import {
@@ -9,12 +9,14 @@ import {
   SpotLight,
   Group,
 } from "@fourjs/scene";
+import { usdTransform, usdSamples, type UsdTimeline } from "./usd-time.js";
 import { usdOptics } from "./usd-optics.js";
 import { usdNumbers, usdGeometries } from "./usd-geometry.js";
 
 /** A native USD hierarchy with path lookup and owned mesh resources. */
 export interface UsdInstance {
   readonly scene: Group;
+  readonly timeline: UsdTimeline;
   /** Preview Surface shader for each bound native material. */
   readonly shaders: ReadonlyMap<StandardMaterial, UsdPrim>;
   readonly nodes: ReadonlyMap<string, Group>;
@@ -31,50 +33,6 @@ function scalar(v: UsdValue | undefined, fallback: number) {
   return v;
 }
 
-function transform(prim: UsdPrim) {
-  const order = prim.properties.get("xformOpOrder")?.value ?? [];
-  if (!Array.isArray(order)) throw new Error("Invalid USD xformOpOrder.");
-  const local = new Matrix4();
-  for (const raw of order) {
-    if (raw === "!resetXformStack!") continue;
-    if (typeof raw !== "string") throw new Error("Invalid USD transform name.");
-    const name = raw.replace(/^!invert!/, ""),
-      op = name.split(":")[1],
-      value = prim.properties.get(name)?.value;
-    const m = new Matrix4();
-    if (op === "translate" || op === "scale") {
-      const [x, y, z] = usdNumbers(value, 3);
-      if (op === "translate") m.makeTranslation(x, y, z);
-      else m.makeScale(x, y, z);
-    } else if (op === "transform" && Array.isArray(value))
-      m.fromArray(
-        usdNumbers(
-          value.flatMap((row) => usdNumbers(row, 4)),
-          16,
-        ),
-      );
-    else if (op === "orient") {
-      const [w, x, y, z] = usdNumbers(value, 4);
-      m.makeRotationFromQuaternion(new Quaternion(x, y, z, w).normalize());
-    } else if (/^rotate(?:[XYZ]|XYZ|XZY|YXZ|YZX|ZXY|ZYX)$/.test(op)) {
-      const axes = op.slice(6),
-        angles = axes.length === 1 ? [scalar(value, 0)] : usdNumbers(value, 3);
-      for (const axis of axes) {
-        const angle =
-            (angles[axes.length === 1 ? 0 : "XYZ".indexOf(axis)] * Math.PI) /
-            180,
-          rot = new Matrix4();
-        if (axis === "X") rot.makeRotationX(angle);
-        else if (axis === "Y") rot.makeRotationY(angle);
-        else rot.makeRotationZ(angle);
-        m.premultiply(rot);
-      }
-    } else throw new Error("Unsupported USD transform " + name);
-    local.multiply(raw !== name ? m.invert() : m);
-  }
-  return { local, reset: order.includes("!resetXformStack!") };
-}
-
 /** Builds the static polygonal scene at the layer's authored default values. */
 export function instantiateUsd(asset: UsdAsset): UsdInstance {
   const cameras: Camera[] = [],
@@ -83,6 +41,15 @@ export function instantiateUsd(asset: UsdAsset): UsdInstance {
   const scene = new Group(),
     nodes = new Map<string, Group>(),
     meshes: Mesh<StandardMaterial>[] = [];
+  const updates: ((time: number, world: Map<Group, Matrix4>) => void)[] = [];
+  const rate = scalar(
+    asset.metadata.get("timeCodesPerSecond") ??
+      asset.metadata.get("framesPerSecond"),
+    24,
+  );
+  if (rate <= 0) throw new Error("USD timeCodesPerSecond must be positive.");
+  let earliest = Infinity,
+    latest = -Infinity;
   const units = scalar(asset.metadata.get("metersPerUnit"), 0.01);
   scene.transform.scale.set(units, units, units);
   if (asset.metadata.get("upAxis") === "Z")
@@ -110,7 +77,31 @@ export function instantiateUsd(asset: UsdAsset): UsdInstance {
     const node = new Group();
     node.name = prim.name;
     node.visible = prim.properties.get("visibility")?.value !== "invisible";
-    const { local, reset } = transform(prim);
+    const samples = usdSamples(prim);
+    for (const t of samples.tracks.values()) {
+      earliest = Math.min(earliest, t.times[0]);
+      latest = Math.max(latest, t.times[t.times.length - 1]);
+    }
+    const { local, reset } = usdTransform(prim);
+    updates.push((time, worlds) => {
+      const values = samples.at(time);
+      const pose = samples.tracks.size
+        ? usdTransform(prim, values)
+        : { local, reset };
+      const parentMatrix = worlds.get(parent) ?? new Matrix4();
+      const matrix = pose.reset
+        ? pose.local
+        : new Matrix4().multiplyMatrices(parentMatrix, pose.local);
+      worlds.set(node, matrix);
+      if (samples.tracks.size || pose.reset)
+        node.transform.setLocalMatrix(
+          pose.reset
+            ? parentMatrix.clone().invert().multiply(pose.local)
+            : pose.local,
+        );
+      const visibility = values.get("visibility");
+      if (visibility !== undefined) node.visible = visibility !== "invisible";
+    });
     const world = reset
       ? local
       : new Matrix4().multiplyMatrices(parentWorld, local);
@@ -198,5 +189,24 @@ export function instantiateUsd(asset: UsdAsset): UsdInstance {
     dispose();
     throw error;
   }
-  return { scene, nodes, meshes, cameras, lights, shaders, dispose };
+  const timeline: UsdTimeline = {
+    timeCodesPerSecond: rate,
+    startTime:
+      scalar(
+        asset.metadata.get("startTimeCode"),
+        Number.isFinite(earliest) ? earliest : 0,
+      ) / rate,
+    endTime:
+      scalar(
+        asset.metadata.get("endTimeCode"),
+        Number.isFinite(latest) ? latest : 0,
+      ) / rate,
+    setTime(seconds) {
+      if (!Number.isFinite(seconds))
+        throw new Error("Invalid USD playback time.");
+      const worlds = new Map<Group, Matrix4>();
+      for (const update of updates) update(seconds * rate, worlds);
+    },
+  };
+  return { scene, timeline, nodes, meshes, cameras, lights, shaders, dispose };
 }

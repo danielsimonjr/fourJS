@@ -299,6 +299,8 @@ UsdUVTexture, UsdPrimvarReader_float2 and UsdTransform2d connections. Pass
 the image decoder used by the asset pipeline. Packaged images resolve inside
 the USDZ archive. Standalone layers can resolve images via the optional callback.
 
+Use `instance.timeline.setTime(seconds)` to sample animated affine transforms and visibility at the stage frame rate. Quaternion operations use spherical interpolation. Reset stacks continue to hold world placement when an ancestor animates.
+
 USD camera prims retain perspective or orthographic projection, both aperture
 offsets, and clipping planes. Distant and sphere lights become directional,
 point or shaped spot emitters. The instance exposes its cameras and lights.
