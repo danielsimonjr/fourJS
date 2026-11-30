@@ -1,3 +1,4 @@
+import { readVrmlPixelImage, type VrmlPixelImage } from "./vrml-pixels.js";
 import { readBoundedBytes } from "./bounded-body.js";
 import { vrmlPrimitive, type VrmlPrimitive } from "./vrml-primitive.js";
 import type { AssetLoader } from "./asset-manager.js";
@@ -37,6 +38,8 @@ export interface VrmlAppearance {
   opacity: number;
   unlit: boolean;
   urls: string[];
+  /** Local PixelTexture texels, shared across USE references. */
+  pixelImage?: VrmlPixelImage;
   repeatS: boolean;
   repeatT: boolean;
   textureTransform?: {
@@ -58,9 +61,19 @@ export interface VrmlSceneNode {
 export interface VrmlAsset {
   nodes: VrmlSceneNode[];
 }
-function appearance(n: VrmlNode | undefined): VrmlAppearance {
+function appearance(
+  n: VrmlNode | undefined,
+  budget: ModelBudget,
+  images: Map<VrmlNode, VrmlPixelImage>,
+): VrmlAppearance {
   const mat = n && vrmlChild(n, "material", "Material"),
-    tex = n && vrmlChild(n, "texture", "ImageTexture");
+    tex = n && vrmlChild(n, "texture");
+  let pixelImage: VrmlPixelImage | undefined;
+  if (tex?.kind === "PixelTexture") {
+    pixelImage = images.get(tex) ?? readVrmlPixelImage(tex, budget);
+    if (pixelImage) images.set(tex, pixelImage);
+  } else if (tex && tex.kind !== "ImageTexture")
+    invalidVrml("Invalid VRML node field texture.");
   const transform = n && vrmlChild(n, "textureTransform", "TextureTransform");
   let textureTransform: VrmlAppearance["textureTransform"];
   if (transform) {
@@ -99,7 +112,10 @@ function appearance(n: VrmlNode | undefined): VrmlAppearance {
   if (!Array.isArray(urls) || !urls.every((v) => typeof v === "string"))
     invalidVrml("Invalid VRML ImageTexture URL list.");
   return {
-    diffuse: color("diffuseColor", mat ? 0.8 : tex ? 1 : 0),
+    diffuse: color(
+      "diffuseColor",
+      mat ? 0.8 : tex?.kind === "ImageTexture" || pixelImage ? 1 : 0,
+    ),
     textureTransform,
     emissive: color("emissiveColor", 0),
     specular: color("specularColor", 0),
@@ -108,6 +124,7 @@ function appearance(n: VrmlNode | undefined): VrmlAppearance {
     ambientIntensity: scalar("ambientIntensity", 0.2),
     unlit: !mat,
     urls,
+    ...(pixelImage && { pixelImage }),
     repeatS: tex ? vrmlFlag(tex, "repeatS", true) : true,
     repeatT: tex ? vrmlFlag(tex, "repeatT", true) : true,
   };
@@ -130,6 +147,7 @@ export function createVrmlLoader(
       const budget = new ModelBudget(settings.maximumDecodedBytes, "vrml");
       budget.take(buffer.byteLength * 2);
       const roots = parseVrmlNodes(settings.decode(buffer), budget);
+      const images = new Map<VrmlNode, VrmlPixelImage>();
       const geometry = new Map<VrmlNode, VrmlGeometry | VrmlPrimitive>(),
         materials = new Map<VrmlNode | undefined, VrmlAppearance>();
       function build(n: VrmlNode, depth: number): VrmlSceneNode[] {
@@ -160,7 +178,7 @@ export function createVrmlLoader(
           const a = vrmlChild(n, "appearance", "Appearance");
           let m = materials.get(a);
           if (!m) {
-            m = appearance(a);
+            m = appearance(a, budget, images);
             materials.set(a, m);
           }
           node.appearance = m;

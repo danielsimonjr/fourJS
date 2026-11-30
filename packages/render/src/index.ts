@@ -99,6 +99,7 @@ export {
 export { AfterimagePass } from "./afterimage.js";
 export { SelectiveOutlinePass } from "./selective-outline.js";
 export { SceneOptimizer } from "./scene-optimizer.js";
+export { MotionVectorPass } from "./motion-vector-pass.js";
 export { RenderPixelatedPass } from "./pixelated-pass.js";
 export { TemporalAntialiasingPass } from "./temporal-antialiasing.js";
 export { SSAARenderPass } from "./spatial-supersampling.js";
@@ -587,5 +588,7 @@ export {
   CameraFacingSprite,
   type CameraFacingSpriteOptions,
 } from "./camera-facing-sprite.js";
+
+export { ArrayTexture } from "./array-texture.js";
 
 export { filmicToneShader } from "./filmic-tone-shader.js";

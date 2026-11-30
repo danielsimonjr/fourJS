@@ -54,6 +54,14 @@ export function registerMrtTest(backend: "webgl" | "webgpu"): void {
           inside ? [x === 1 ? 1 : 3, 4, -0.5, 0.5] : [0, 0, 0, 0],
         );
       }
+    expect(
+      await page.evaluate((b) => window.probeArrayUpdate(b), backend),
+    ).toEqual([
+      Array<number>(16).fill(117),
+      Array<number>(16).fill(0),
+      Array<number>(4).fill(117),
+      Array<number>(4).fill(0),
+    ]);
     for (const dimension of ["array", "srgb", "3d"] as const) {
       const result = await page.evaluate(([r, d]) => window.probeSlice(r, d), [
         backend,

@@ -79,3 +79,38 @@ it("binds the first available authored texture without owning it and preserves c
   expect(drawn.meshes[2].material.baseColor.slice(0, 3)).toEqual([1, 1, 1]);
   drawn.dispose();
 });
+
+it("shares embedded SFImage textures across appearances and applies component-dependent material inputs", async () => {
+  const shapes = (c: number, value: string) =>
+    [
+      "Shape {appearance Appearance { material Material { diffuseColor 0.3 0.4 0.5 transparency 0.25 } texture DEF T PixelTexture {image 1 1 " +
+        c +
+        " " +
+        value +
+        " repeatS FALSE repeatT TRUE}} geometry Box {}}",
+      "Shape {appearance Appearance {texture USE T} geometry Sphere {}}",
+    ].join("\n");
+  for (const [c, value] of [
+    [1, "0x80"],
+    [2, "0x8040"],
+    [3, "0x4080ff"],
+    [4, "0x4080ff80"],
+  ] as const) {
+    const asset = await load("#VRML V2.0 utf8\n" + shapes(c, value));
+    const [a, b] = asset.nodes.map((n) => n.appearance!);
+    expect(a.pixelImage).toBe(b.pixelImage);
+    const instance = instantiateVrml(asset);
+    const [first, second] = instance.meshes.map((n) => n.material),
+      image = first.map as Texture;
+    expect(second.map).toBe(image);
+    expect(image.wrapS).toBe("clamp-to-edge");
+    expect(image.wrapT).toBe("repeat");
+    expect(first.baseColor.slice(0, 3)).toEqual(c >= 3 ? [1, 1, 1] : a.diffuse);
+    expect(first.baseColor[3]).toBe(c % 2 ? 0.75 : 1);
+    expect(first.transparent).toBe(true);
+    expect(second.baseColor).toEqual([1, 1, 1, 1]);
+    expect(second.transparent).toBe(c % 2 === 0);
+    instance.dispose();
+    expect(image.disposed).toBe(true);
+  }
+});

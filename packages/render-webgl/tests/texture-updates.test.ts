@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { Texture } from "@fourjs/render";
+import { ArrayTexture, Texture } from "@fourjs/render";
 import { Rectangle2 } from "@fourjs/math";
 import type { WebglContext } from "../src/gl-program.js";
 import { TextureCache } from "../src/gl-texture.js";
@@ -96,3 +96,39 @@ it.each(["r8unorm", "rg8unorm"] as const)(
     t.dispose();
   },
 );
+
+it("transfers only distinct requested layers and falls back when subimage support is absent", () => {
+  const { gl } = createRecordingGl();
+  const full = vi.fn();
+  gl.texImage3D = full;
+  gl.generateMipmap = vi.fn();
+  const sub = vi.fn<NonNullable<WebglContext["texSubImage3D"]>>();
+  gl.texSubImage3D = sub;
+  const data = Uint8Array.from({ length: 48 }, (_, i) => i);
+  const t = new ArrayTexture({
+    width: 2,
+    height: 2,
+    depth: 3,
+    data,
+    mipmaps: true,
+  });
+  const cache = new TextureCache(gl),
+    first = cache.acquireResource(t)!;
+  for (const layer of [2, 0, 2]) t.addLayerUpdate(layer);
+  expect(cache.acquireResource(t)!.texture).toBe(first.texture);
+  expect(sub.mock.calls.map((c) => [c[4], c[7], c[10]])).toEqual([
+    [2, 1, data.slice(32)],
+    [0, 1, data.slice(0, 16)],
+  ]);
+  expect(full).toHaveBeenCalledTimes(1);
+  cache.forget();
+  t.addLayerUpdate(0);
+  expect(cache.acquireResource(t)!.texture).not.toBe(first.texture);
+  expect(full).toHaveBeenCalledTimes(2);
+  expect(sub).toHaveBeenCalledTimes(2);
+  gl.texSubImage3D = undefined;
+  t.addLayerUpdate(0);
+  expect(cache.acquireResource(t)!.texture).not.toBe(first.texture);
+  t.dispose();
+  cache.dispose();
+});

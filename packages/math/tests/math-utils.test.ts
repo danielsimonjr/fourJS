@@ -1,4 +1,5 @@
 import { MathUtils as reference } from "three";
+import { getNormalizationScale } from "three/src/math/MathUtils.js";
 import { describe, expect, it } from "vitest";
 
 import { MathUtils } from "../src/index.js";
@@ -95,6 +96,9 @@ describe("MathUtils r187 scalar operations", () => {
       Int8Array,
     ]) {
       const array = new ArrayType(0);
+      expect(MathUtils.getNormalizationScale(array)).toBe(
+        getNormalizationScale(array),
+      );
       for (const value of [...values, -128, -32768, -2147483648]) {
         expect(MathUtils.normalize(value, array)).toBe(
           reference.normalize(value, array),
@@ -106,6 +110,7 @@ describe("MathUtils r187 scalar operations", () => {
     }
     // These inputs are possible at the JavaScript API boundary.
     const unsupported = new Float64Array(0) as unknown as Float32Array;
+    expect(MathUtils.getNormalizationScale(unsupported)).toBeUndefined();
     expect(() => MathUtils.normalize(1, unsupported)).toThrow(
       "Invalid component type",
     );

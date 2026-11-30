@@ -1,6 +1,11 @@
 import { Vector2, Vector3, type ColorRGBA } from "@fourjs/math";
 import { describe, expect, it } from "vitest";
-import { BufferGeometry, MeshSurfaceSampler } from "../src/index.js";
+import {
+  BufferAttribute,
+  Float16BufferAttribute,
+  BufferGeometry,
+  MeshSurfaceSampler,
+} from "../src/index.js";
 
 const positions = new Float32Array([
   0, 0, 0, 1, 0, 0, 0, 1, 0, 3, 0, 0, 5, 0, 0, 3, 2, 0,
@@ -78,4 +83,33 @@ describe("mesh surface sampling", () => {
       new MeshSurfaceSampler(g, () => 1).sample(new Vector3()),
     ).toThrow();
   });
+});
+
+it("weights faces by the decoded first component and tracks attribute revisions", () => {
+  const g = new BufferGeometry({ positions });
+  const p = new Vector3();
+  const density = new Float16BufferAttribute(
+    new Uint16Array([
+      0, 0x3c00, 0, 0x3c00, 0, 0x3c00, 0x3c00, 0, 0x3c00, 0, 0x3c00, 0,
+    ]),
+    2,
+  );
+  g.setAttribute("density", density);
+  const sampler = new MeshSurfaceSampler(g, () => 0.5, "density");
+  expect(sampler.sample(p)).toBe(1);
+  for (let i = 0; i < 6; i++) density.array[2 * i] = i < 3 ? 0x4c00 : 0x3c00;
+  density.markDirty();
+  expect(sampler.sample(p)).toBe(0);
+  g.setAttribute(
+    "density",
+    new BufferAttribute(new Uint8Array([0, 0, 0, 255, 255, 255]), 1, true),
+  );
+  expect(sampler.sample(p)).toBe(1);
+  g.deleteAttribute("density");
+  expect(() => sampler.sample(p)).toThrow(/per-vertex/);
+  g.setAttribute(
+    "density",
+    new BufferAttribute(new Float32Array(6), 1, false, "instance"),
+  );
+  expect(() => sampler.sample(p)).toThrow(/per-vertex/);
 });

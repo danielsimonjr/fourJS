@@ -143,7 +143,7 @@ export type GlQuery = object;
  * ({@link WebglContext.getParameter}), so the caller has to narrow.
  */
 export interface WebglContext {
-  /** Uploads a 3D subresource from the bound pixel unpack buffer at a byte offset. */
+  /** Uploads a 3D subresource from CPU storage or a byte offset into the bound unpack buffer. */
   texSubImage3D?(
     target: number,
     level: number,
@@ -155,7 +155,7 @@ export interface WebglContext {
     depth: number,
     format: number,
     type: number,
-    offset: number,
+    pixels: number | ArrayBufferView,
   ): void;
   /** Copies framebuffer texels into an array layer or 3D mip slice. */
   copyTexSubImage3D?(

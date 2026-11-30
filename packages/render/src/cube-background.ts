@@ -26,7 +26,8 @@ export interface CubeBackground {
   cameraMatrix(world: Matrix4): Matrix4;
 }
 
-const backgrounds = new WeakMap<Node, CubeBackground>();
+// Allocate on first use so production builds without cube backgrounds can omit the draw path.
+let backgrounds: WeakMap<Node, CubeBackground> | undefined;
 
 /**
  * Paints a cube texture behind the contents of a scene or subtree when that
@@ -41,7 +42,7 @@ export function setCubeBackground(
   options: CubeBackgroundOptions = {},
 ): void {
   if (texture === null) {
-    backgrounds.delete(root);
+    backgrounds?.delete(root);
     return;
   }
   if (texture.dimension !== "cube")
@@ -73,14 +74,19 @@ export function setCubeBackground(
     const result = new Matrix4();
     cameraMatrix = (world) => result.multiplyMatrices(inverse, world);
   }
-  backgrounds.set(root, { texture, intensity, blurriness, cameraMatrix });
+  (backgrounds ??= new WeakMap()).set(root, {
+    texture,
+    intensity,
+    blurriness,
+    cameraMatrix,
+  });
 }
 
 /** Returns the background settings while the assigned cube is live. */
 export function getCubeBackgroundSettings(
   root: Node,
 ): CubeBackground | undefined {
-  const state = backgrounds.get(root);
+  const state = backgrounds?.get(root);
   return state?.texture.dimension === "cube" && !state.texture.disposed
     ? state
     : undefined;
