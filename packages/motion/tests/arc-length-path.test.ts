@@ -418,3 +418,39 @@ it("differentiates rational trajectories beyond the polynomial degree in seconds
   for (const order of [-1, 1.5, Infinity])
     expect(() => curve.sampleDerivative(0, order)).toThrow(RangeError);
 });
+
+it("updates cumulative section lengths and closes a composed curve like r187", () => {
+  const first = new LinearTrajectory({
+    from: points[0],
+    to: points[1],
+    duration: 3,
+  });
+  const path = new ArcLengthPath([first]).add(
+    new LinearTrajectory({ from: points[1], to: points[2], duration: 7 }),
+  );
+  const ref = new three.CurvePath<three.Vector3>();
+  ref.add(new three.LineCurve3(refPoints[0], refPoints[1]));
+  ref.add(new three.LineCurve3(refPoints[1], refPoints[2]));
+  ref.closePath();
+  path.closePath().closePath();
+  const lengths = path.getCurveLengths();
+  expect(lengths).toHaveLength(3);
+  lengths.forEach((v, i) =>
+    expect(v).toBeCloseTo(ref.getCurveLengths()[i], 10),
+  );
+  for (const t of [0, 0.3, 0.6, 0.85, 1])
+    expectPoint(path.getPointAt(t), ref.getPoint(t));
+  expect(path.locateDistance(lengths[0])).toEqual({ sectionIndex: 0, time: 3 });
+  expect(
+    path.locateDistance(lengths[0] + (lengths[1] - lengths[0]) * 0.5).time,
+  ).toBeCloseTo(3.5, 10);
+  expect(path.locateDistance(Infinity)).toEqual({ sectionIndex: 2, time: 1 });
+  const broken = {
+    duration: 0,
+    samplePosition: () => points[0],
+    sampleVelocity: () => points[0],
+    sampleAcceleration: () => points[0],
+  };
+  expect(() => path.add(broken)).toThrow(RangeError);
+  expect(path.getCurveLengths()).toEqual(lengths);
+});

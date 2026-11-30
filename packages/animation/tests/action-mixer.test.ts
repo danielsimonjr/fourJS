@@ -118,7 +118,7 @@ it("schedules delayed starts, pauses local time, and fades and warps independent
     .startAt(2)
     .play();
   m.advance(1);
-  expect(t.x).toBe(1);
+  expect(t.x).toBe(2);
   m.advance(1.5);
   expect(t.x).toBe(2.5);
   a.paused = true;

@@ -224,3 +224,10 @@ export {
   sanitizeAnimationNodeName,
   type ThreeTrackPath,
 } from "./three-track-path.js";
+
+export {
+  writeThreeAnimationClip,
+  writeThreeAnimationTrack,
+  type ThreeClipWriteOptions,
+  type ThreeTrackRecord,
+} from "./three-clip-writer.js";
