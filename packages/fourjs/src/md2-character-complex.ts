@@ -10,6 +10,7 @@ export interface Md2Controls {
   jump?: boolean;
   attack?: boolean;
 }
+/** Maps movement and action states to named MD2 frame sequences. */
 export type Md2Behaviors = Partial<
   Record<
     | "move"
