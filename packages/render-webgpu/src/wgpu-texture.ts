@@ -1,5 +1,5 @@
 import { linearToSrgb, srgbToLinear } from "@fourjs/math";
-import { float16Words, encodeFloat16, decodeFloat16 } from "@fourjs/render";
+import { textureTexelBytes, float16Words, encodeFloat16, decodeFloat16 } from "@fourjs/render";
 /**
  * GPU-side textures and samplers for the WebGPU backend: one `GPUTexture` per
  * `@fourjs/render` `Texture`, cached and invalidated by version, plus a
@@ -227,9 +227,10 @@ export function textureByteLength(
   mipmaps: boolean,
   layers = 1,
   volume = false,
+  bytesPerTexel = BYTES_PER_TEXEL,
 ): number {
   // `layers` is faces / array layers / volume depth; only a volume halves it.
-  let bytes = width * height * layers * BYTES_PER_TEXEL;
+  let bytes = width * height * layers * bytesPerTexel;
   if (!mipmaps) {
     return bytes;
   }
@@ -244,7 +245,7 @@ export function textureByteLength(
     currentWidth = Math.max(1, currentWidth >> 1);
     currentHeight = Math.max(1, currentHeight >> 1);
     if (volume) currentLayers = Math.max(1, currentLayers >> 1);
-    bytes += currentWidth * currentHeight * currentLayers * BYTES_PER_TEXEL;
+    bytes += currentWidth * currentHeight * currentLayers * bytesPerTexel;
   }
   return bytes;
 }
@@ -259,11 +260,12 @@ export function downsampleVolume(
   d: number,
   half = false,
   srgb = false,
+  channels = 4,
 ): { data: Uint8Array; w: number; h: number; d: number } {
   const nw = Math.max(1, w >> 1);
   const nh = Math.max(1, h >> 1);
   const nd = Math.max(1, d >> 1);
-  const data = new Uint8Array(nw * nh * nd * (half ? 8 : 4));
+  const data = new Uint8Array(nw * nh * nd * channels * (half ? 2 : 1));
   const input = half ? float16Words(source) : source;
   const output = half ? float16Words(data) : data;
   const linearValues =
@@ -294,8 +296,8 @@ export function downsampleVolume(
             for (let sx = Math.floor(x0 / nw); sx * nw < x1; sx++) {
               const wx = Math.min(x1, (sx + 1) * nw) - Math.max(x0, sx * nw);
               const weight = wx * wy * wz;
-              const offset = ((sz * h + sy) * w + sx) * 4;
-              for (let c = 0; c < 4; c++) {
+              const offset = ((sz * h + sy) * w + sx) * channels;
+              for (let c = 0; c < channels; c++) {
                 const value = input[offset + c];
                 const linear = half
                   ? decodeFloat16(value)
@@ -307,7 +309,7 @@ export function downsampleVolume(
             }
           }
         }
-        for (let c = 0; c < 4; c++) {
+        for (let c = 0; c < channels; c++) {
           const mean = sums[c] / volume;
           output[dest++] = half
             ? encodeFloat16(mean)
@@ -664,7 +666,7 @@ export class WgpuTextureCache {
         region != null &&
         this.#states.get(existing) === textureState(texture)
       ) {
-        const bytesPerTexel = texture.format === "rgba16float" ? 8 : 4;
+        const bytesPerTexel = textureTexelBytes(texture.format);
         this.#device.queue.writeTexture(
           { texture: existing.texture, origin: [region.x, region.y, 0] },
           texture.data,
@@ -678,11 +680,7 @@ export class WgpuTextureCache {
         if (existing.levels > 1)
           this.#generateMipmaps(
             existing.texture,
-            texture.format === "rgba16float"
-              ? "rgba16float"
-              : (texture.colorSpace ?? "linear") === "srgb"
-                ? "rgba8unorm-srgb"
-                : "rgba8unorm",
+            uncompressedFormat(texture.format,texture.colorSpace==="srgb"),
             texture.width,
             texture.height,
             existing.levels,
@@ -925,14 +923,8 @@ export class WgpuTextureCache {
       );
     }
     const half = texture.format === "rgba16float";
-    const bytesPerTexel = half ? 8 : 4;
-    const format = half
-      ? "rgba16float"
-      : compressedLevels === null
-        ? srgb
-          ? "rgba8unorm-srgb"
-          : "rgba8unorm"
-        : `${carried.format!}${srgb ? "-srgb" : ""}`;
+    const bytesPerTexel = textureTexelBytes(texture.format);
+    const format=compressedLevels===null ? uncompressedFormat(texture.format,srgb) : `${carried.format!}${srgb ? "-srgb" : ""}`;
     const data = texture.data;
     const levels =
       compressedLevels !== null
@@ -1011,7 +1003,7 @@ export class WgpuTextureCache {
       let lh = height;
       let ld = layers;
       for (let mip = 1; mip < levels; mip += 1) {
-        const next = downsampleVolume(level, lw, lh, ld, half, srgb);
+        const next = downsampleVolume(level, lw, lh, ld, half, srgb,half ? 4 : bytesPerTexel);
         device.queue.writeTexture(
           { texture: handle, mipLevel: mip },
           next.data,
@@ -1061,8 +1053,7 @@ export class WgpuTextureCache {
       levels,
       byteLength:
         compressedLevels === null
-          ? (half ? 2 : 1) *
-            textureByteLength(width, height, mipmaps, layers, volume)
+          ? textureByteLength(width, height, mipmaps, layers, volume,bytesPerTexel)
           : compressedLevels.reduce((sum, bytes) => sum + bytes.length, 0),
     };
   }
@@ -1217,4 +1208,9 @@ function textureState(texture: WgpuCacheableTexture): string {
     texture.mipmaps,
     texture.anisotropy,
   ].join("|");
+}
+
+function uncompressedFormat(format:string|undefined,srgb:boolean):string{
+  if(format==="r8unorm" || format==="rg8unorm" || format==="rgba16float")return format;
+  return srgb ? "rgba8unorm-srgb" : "rgba8unorm";
 }

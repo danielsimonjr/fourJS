@@ -57,6 +57,7 @@
  * {@link TextureAtlas.clear}.
  */
 
+import { textureTexelBytes } from "./texture.js";
 import { Rectangle2, type ColorSpace } from "@fourjs/math";
 import type { MaterialTexture } from "@fourjs/materials";
 
@@ -247,8 +248,8 @@ export class TextureAtlas {
       !texture.disposed &&
       (texture.dimension ?? "2d") === "2d" &&
       data !== null &&
-      data.length === width * height * 4 &&
-      (loose.format ?? "rgba8unorm") === "rgba8unorm" &&
+      data.length === width * height * textureTexelBytes(loose.format) &&
+      (loose.format===undefined || ["rgba8unorm","r8unorm","rg8unorm"].includes(loose.format)) &&
       (texture.wrapS ?? texture.wrap ?? "clamp-to-edge") === "clamp-to-edge" &&
       (texture.wrapT ?? texture.wrap ?? "clamp-to-edge") === "clamp-to-edge" &&
       texture.mipmaps !== true &&
@@ -459,6 +460,7 @@ export class TextureAtlas {
   /** Copies `texture`'s texels into the slot, edge-duplicating the padding. */
   #blit(entry: MutableEntry, texture: MaterialTexture): void {
     const src = texture.data!;
+    const channels=textureTexelBytes(texture.format);
     const dst = entry.page.source.data!;
     const size = this.pageSize;
     const w = entry.width;
@@ -468,11 +470,11 @@ export class TextureAtlas {
       let at = ((entry.y + row) * size + entry.x - ATLAS_PADDING) * 4;
       for (let col = -ATLAS_PADDING; col < w + ATLAS_PADDING; col += 1) {
         const sc = col < 0 ? 0 : col >= w ? w - 1 : col;
-        const from = (sr * w + sc) * 4;
+        const from = (sr * w + sc) * channels;
         dst[at] = src[from];
-        dst[at + 1] = src[from + 1];
-        dst[at + 2] = src[from + 2];
-        dst[at + 3] = src[from + 3];
+        dst[at + 1] = channels>1 ? src[from+1] : 0;
+        dst[at + 2] = channels===4 ? src[from+2] : 0;
+        dst[at + 3] = channels===4 ? src[from+3] : 255;
         at += 4;
       }
     }

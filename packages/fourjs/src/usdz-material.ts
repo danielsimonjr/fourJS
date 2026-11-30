@@ -1,3 +1,4 @@
+import {expandNormalizedTexels} from "@fourjs/render";
 import { srgbToLinear } from "@fourjs/math";
 import { encodeRgbaPng } from "@fourjs/geometry";
 import {
@@ -26,7 +27,7 @@ export function usdMaterialWriter(images: UsdzEntry[]) {
     if (
       texture.disposed ||
       !texture.data ||
-      (texture.format ?? "rgba8unorm") !== "rgba8unorm" ||
+      !(["rgba8unorm","r8unorm","rg8unorm"].includes(texture.format ?? "rgba8unorm")) ||
       (texture.dimension ?? "2d") !== "2d"
     )
       throw new RangeError(
@@ -43,7 +44,7 @@ export function usdMaterialWriter(images: UsdzEntry[]) {
     }
     const cached = encodings.get(key);
     if (cached) return cached;
-    let pixels = texture.data;
+    let pixels = expandNormalizedTexels(texture.data,texture.format);
     if (conversion) {
       // A single common divisor preserves the normal direction after filtering
       // while keeping all components representable in the raw 8-bit image.

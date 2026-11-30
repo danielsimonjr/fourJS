@@ -1,4 +1,4 @@
-import { float16Words } from "@fourjs/render";
+import { float16Words,textureTexelBytes } from "@fourjs/render";
 /**
  * GPU-side textures for the WebGL 2 backend: one `WebGLTexture` per
  * `@fourjs/render` `Texture`, cached and invalidated by version (§77, §61, §55).
@@ -298,7 +298,7 @@ export class TextureCache {
       ) {
         const gl = this.#gl;
         const half = texture.format === "rgba16float";
-        const bytesPerTexel = half ? 8 : 4;
+        const bytesPerTexel = textureTexelBytes(texture.format);
         const pixels = new Uint8Array(
           region.width * region.height * bytesPerTexel,
         );
@@ -311,17 +311,17 @@ export class TextureCache {
           );
         }
         gl.bindTexture(GL.TEXTURE_2D, existing.texture);
-        gl.texSubImage2D?.(
+        withTightRows(gl,bytesPerTexel,()=>gl.texSubImage2D?.(
           GL.TEXTURE_2D,
           0,
           region.x,
           region.y,
           region.width,
           region.height,
-          GL.RGBA,
+          externalFormat(bytesPerTexel),
           half ? GL.HALF_FLOAT : GL.UNSIGNED_BYTE,
           half ? float16Words(pixels) : pixels,
-        );
+        ));
         if (texture.mipmaps === true) gl.generateMipmap?.(GL.TEXTURE_2D);
         gl.bindTexture(GL.TEXTURE_2D, null);
         const updated = { ...existing, version: texture.version };
@@ -567,11 +567,14 @@ export class TextureCache {
     const data =
       half && texture.data !== null ? float16Words(texture.data) : texture.data;
     const type = half ? GL.HALF_FLOAT : GL.UNSIGNED_BYTE;
-    const internal = half
+    const stride=textureTexelBytes(texture.format);
+    const external=externalFormat(stride);
+    const internal = stride===1 ? 0x8229 : stride===2 ? 0x822b : half
       ? GL.RGBA16F
       : (texture.colorSpace ?? "linear") === "srgb"
         ? GL.SRGB8_ALPHA8
         : GL.RGBA8;
+    withTightRows(gl,stride,()=>{
     if (compressedLevels !== null) {
       const code =
         compressedEntry!.gl[
@@ -596,7 +599,7 @@ export class TextureCache {
         texture.width,
         texture.height,
         0,
-        GL.RGBA,
+        external,
         type,
         data,
       );
@@ -605,7 +608,7 @@ export class TextureCache {
       const mips = carried.radianceMips;
       for (let level = 0; level <= (mips?.length ?? 0); level++) {
         const edge = Math.max(1, texture.width >> level),
-          faceComponents = edge * edge * 4;
+          faceComponents = edge * edge * (half ? 4 : stride);
         const values = level === 0 ? data : float16Words(mips![level - 1]);
         for (let face = 0; face < 6; face++) {
           gl.texImage2D(
@@ -615,7 +618,7 @@ export class TextureCache {
             edge,
             edge,
             0,
-            GL.RGBA,
+            external,
             type,
             values?.subarray(
               face * faceComponents,
@@ -633,11 +636,12 @@ export class TextureCache {
         texture.height,
         texture.depth ?? 1,
         0,
-        GL.RGBA,
+        external,
         type,
         data,
       );
     }
+    });
     // R-30: the arguments are the texture's own, defaulting to the pair this
     // module hard-coded before 2026-08-13 — the same four calls in the same
     // order with the same enums for every texture that names neither.
@@ -778,4 +782,17 @@ function textureUploadTick(): Promise<void> {
   return new Promise((resolve) => {
     host.setTimeout?.(resolve, 0);
   });
+}
+
+function externalFormat(stride:number): number {
+  return stride===1 ? 0x1903 : stride===2 ? 0x8227 : GL.RGBA;
+}
+
+/** Tightly packed narrow rows do not carry WebGL's default four-byte padding. */
+function withTightRows(gl:WebglContext,stride:number,upload:()=>void):void {
+  if(stride>=4){ upload();return; }
+  const alignment=0x0cf5;
+  const previous=Number(gl.getParameter(alignment));
+  gl.pixelStorei!(alignment,1);
+  try {upload();} finally {gl.pixelStorei!(alignment,previous);}
 }

@@ -431,6 +431,8 @@ export {
   COMPRESSED_TEXTURE_FORMATS,
   Texture,
   compressedLevelBytes,
+  textureTexelBytes,
+  expandNormalizedTexels,
 } from "./texture.js";
 export type { TextureFormat } from "./texture.js";
 export type { ViewRenderListOptions } from "./view-list.js";

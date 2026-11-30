@@ -1,3 +1,4 @@
+import {expandNormalizedTexels} from "@fourjs/render";
 import type { GlbSurface } from "@fourjs/geometry";
 import type {
   MaterialTexture,
@@ -85,7 +86,7 @@ export function materialTextureWriter() {
       if (
         !data ||
         texture.disposed ||
-        (texture.format ?? "rgba8unorm") !== "rgba8unorm" ||
+        !(["rgba8unorm","r8unorm","rg8unorm"].includes(texture.format ?? "rgba8unorm")) ||
         (texture.dimension ?? "2d") !== "2d" ||
         (texture.anisotropy ?? 1) > 1
       )
@@ -111,10 +112,10 @@ export function materialTextureWriter() {
           : dataImages;
       let image = cache.get(texture);
       if (!image) {
-        let pixels = data;
+        let pixels=expandNormalizedTexels(data,texture.format);
         if ((texture.colorSpace === "srgb") !== color) {
           const convert = color ? linearToSrgb : srgbToLinear;
-          pixels = data.map((byte, j) =>
+          pixels = pixels.map((byte, j) =>
             j % 4 === 3 ? byte : Math.round(255 * convert(byte / 255)),
           );
         }

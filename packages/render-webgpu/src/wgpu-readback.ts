@@ -1,4 +1,4 @@
-import { decodeFloat16 } from "@fourjs/render";
+import {decodeFloat16,expandNormalizedTexels,textureTexelBytes} from "@fourjs/render";
 /**
  * `readPixels`' mechanism: `copyTextureToBuffer` + `mapAsync` (WP-R1.6; §61,
  * §92, RFC 0005).
@@ -106,7 +106,7 @@ export async function readTexturePixels(
   height: number,
   region?: Rectangle2,
   floating = false,
-  slice?: { layer: number; mipLevel: number },
+  slice?: { layer: number; mipLevel: number; format?: string },
 ): Promise<ArrayBuffer | null> {
   const encoder = device.createCommandEncoder({ label: "fourJS:readback" });
   if (encoder.copyTextureToBuffer === undefined) {
@@ -114,7 +114,7 @@ export async function readTexturePixels(
   }
   const readWidth = region === undefined ? width : region.width;
   const readHeight = region === undefined ? height : region.height;
-  const bytesPerTexel = floating ? 8 : BYTES_PER_TEXEL;
+  const bytesPerTexel = floating ? 8 : textureTexelBytes(slice?.format);
   const bytesPerRow = readbackBytesPerRow(readWidth, bytesPerTexel);
   const buffer = device.createBuffer({
     label: "fourJS:readback",
@@ -179,7 +179,7 @@ export async function readTexturePixels(
       return Float32Array.from(new Uint16Array(packed.buffer), decodeFloat16)
         .buffer;
     }
-    return packed.buffer;
+    return bytesPerTexel<4 ? expandNormalizedTexels(packed,slice?.format).buffer as ArrayBuffer : packed.buffer;
   } finally {
     buffer.destroy();
   }

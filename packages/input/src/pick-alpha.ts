@@ -29,6 +29,8 @@ export interface PickableAlphaMask {
    * layout, and usually that very array.
    */
   data: Uint8Array | Uint8ClampedArray;
+  /** Native normalized byte texture format. R8 and RG8 sample an implicit alpha of one. */
+  format?: "r8unorm"|"rg8unorm"|"rgba8unorm";
   /** Width of `data` in texels. A positive integer (§85). */
   width: number;
   /** Height of `data` in texels. A positive integer (§85). */
@@ -66,7 +68,7 @@ export function assertAlphaMask(mask: PickableAlphaMask, node: Node): void {
   if (
     !integerAtLeast(width, 1) ||
     !integerAtLeast(height, 1) ||
-    data.length < width * height * 4
+    data.length < width * height * (mask.format==="r8unorm" ? 1 : mask.format==="rg8unorm" ? 2 : 4)
   ) {
     throw new FourError(
       "INVALID_APPLICATION_STATE",
@@ -113,6 +115,7 @@ export function samplePickAlpha(
   hitX: number,
   hitY: number,
 ): boolean {
+  if(mask.format==="r8unorm" || mask.format==="rg8unorm") return 1 > (mask.threshold ?? 0);
   const size = mask.region ?? mask;
   const column = (mask.region?.x ?? 0) + texel(hitX, min.x, max.x, size.width);
   const row = (mask.region?.y ?? 0) + texel(hitY, min.y, max.y, size.height);

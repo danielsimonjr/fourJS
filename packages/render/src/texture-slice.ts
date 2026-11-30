@@ -23,10 +23,10 @@ export function textureSliceSize(slice: TextureSlice): {
   if (
     texture.disposed ||
     (!volume && texture.dimension !== "array") ||
-    (texture.format !== "rgba8unorm" && texture.format !== "rgba16float")
+    !(["r8unorm","rg8unorm","rgba8unorm","rgba16float"].includes(texture.format))
   )
     throw new RangeError(
-      "A texture slice requires a live uncompressed RGBA array or volume texture.",
+      "A texture slice requires a live uncompressed array or volume texture.",
     );
   const levels = texture.mipmaps
     ? 1 +

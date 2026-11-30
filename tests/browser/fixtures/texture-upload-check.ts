@@ -1,8 +1,21 @@
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
 import { build } from "vite";
+import {loadProbe} from "./cube-background-check.js";
 
 export function registerTextureUploadTest(): void {
+  test("normalized R8 and RG8 preserve tight rows, partial uploads and slice channels",async({page},info)=>{
+    await loadProbe(page,"narrow-texture-page.ts","[data-narrow='ready']");
+    const results=await page.evaluate(b=>window.fourNarrowTextures(b as "webgpu"|"webgl"),info.project.name==="webgpu"?"webgpu":"webgl");
+    const expected:number[][]=[];
+    for(const channels of [1,2]){
+      const full=Array.from({length:6},(_,i)=>[20+10*i*channels,channels===2?30+10*i*channels:0,0,255]).flat();
+      const changed=full.slice();changed[4*4]=203;
+      expected.push(full,changed);
+      for(let d=0;d<2;d++)expected.push([64,channels===2?128:0,0,255],[64,channels===2?128:0,0,255],[255,channels===2?64:0,0,255]);
+    }
+    expect(results).toEqual(expected);
+  });
   test("bitmap copy, completed texture preparation, and regional uploads preserve pixels", async ({
     page,
   }, info) => {

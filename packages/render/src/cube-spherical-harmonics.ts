@@ -1,7 +1,7 @@
 import { SphericalHarmonics3, Vector3, srgbToLinear } from "@fourjs/math";
 import { decodeFloat16, float16Words } from "./float16.js";
 import { SHADOW_CUBE_FACES } from "./shadow-atlas.js";
-import type { Texture } from "./texture.js";
+import {textureTexelBytes, type Texture } from "./texture.js";
 
 // Integral of the cube-face solid-angle density from (0,0) to (x,y).
 function area(x: number, y: number): number {
@@ -32,13 +32,15 @@ export function projectCubeToSH(
   }
   let read: (index: number) => number;
   let components = data.length;
+  let channels=4;
   if (data instanceof Float32Array) {
     read = (i) => data[i];
   } else if ("format" in cube && cube.format === "rgba16float") {
     const words = float16Words(data);
     components = words.length;
     read = (i) => decodeFloat16(words[i]);
-  } else if ("format" in cube && cube.format === "rgba8unorm") {
+  } else if ("format" in cube && ["rgba8unorm","r8unorm","rg8unorm"].includes(cube.format)) {
+    channels=textureTexelBytes(cube.format);
     read =
       cube.colorSpace === "srgb"
         ? (i) => srgbToLinear(data[i] / 255)
@@ -46,7 +48,7 @@ export function projectCubeToSH(
   } else {
     throw new RangeError("Unsupported cube radiance format.");
   }
-  if (components !== size * size * 24)
+  if (components !== size * size * 6 * channels)
     throw new RangeError("Invalid cube radiance length.");
 
   const coefficients = new Float64Array(27);
@@ -57,7 +59,7 @@ export function projectCubeToSH(
   for (const { forward, right, up } of SHADOW_CUBE_FACES) {
     for (let row = 0; row < size; row++) {
       const t = 1 - (2 * (row + 0.5)) / size;
-      for (let col = 0; col < size; col++, texel += 4) {
+      for (let col = 0; col < size; col++, texel += channels) {
         const s = 1 - (2 * (col + 0.5)) / size;
         direction.set(
           forward[0] + right[0] * s + up[0] * t,
@@ -79,8 +81,8 @@ export function projectCubeToSH(
         direction.scale(1 / length);
         SphericalHarmonics3.getBasisAt(direction, basis);
         const r = read(texel),
-          g = read(texel + 1),
-          b = read(texel + 2);
+          g = channels>1 ? read(texel + 1) : 0,
+          b = channels>2 ? read(texel + 2) : 0;
         if (!Number.isFinite(r) || !Number.isFinite(g) || !Number.isFinite(b)) {
           throw new RangeError("Cube radiance components must be finite.");
         }

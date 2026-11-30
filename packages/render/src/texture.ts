@@ -177,6 +177,8 @@ export type TextureMapRole = "color" | "data";
  * `RendererCapabilities.compressedTextureFormats`.
  */
 export type TextureFormat =
+  | "r8unorm"
+  | "rg8unorm"
   | "rgba8unorm"
   | "rgba16float"
   | "bc7-rgba-unorm"
@@ -188,6 +190,8 @@ export const COMPRESSED_TEXTURE_FORMATS: readonly TextureFormat[] =
   Object.freeze(["bc7-rgba-unorm", "etc2-rgba8unorm", "astc-4x4-unorm"]);
 
 const TEXTURE_FORMATS: readonly TextureFormat[] = [
+  "r8unorm",
+  "rg8unorm",
   "rgba8unorm",
   "rgba16float",
   ...COMPRESSED_TEXTURE_FORMATS,
@@ -546,19 +550,46 @@ export function textureChainBytes(
   depth: number,
   dimension: TextureDimension,
   mipmaps: boolean,
+  bytesPerTexel = 4,
 ): number {
   let w = width;
   let h = height;
   let d = depth;
-  let bytes = w * h * d * 4;
+  let bytes = w * h * d * bytesPerTexel;
   if (!mipmaps) return bytes;
   while (w > 1 || h > 1 || (dimension === "3d" && d > 1)) {
     w = Math.max(1, w >> 1);
     h = Math.max(1, h >> 1);
     if (dimension === "3d") d = Math.max(1, d >> 1);
-    bytes += w * h * d * 4;
+    bytes += w * h * d * bytesPerTexel;
   }
   return bytes;
+}
+
+/** Expands normalized byte texels to sampled RGBA values. Missing color channels are zero and alpha is opaque. */
+export function expandNormalizedTexels(data: Uint8Array, format?: string): Uint8Array {
+  if (format===undefined || format==="rgba8unorm") return data;
+  if (format!=="r8unorm" && format!=="rg8unorm")
+    throw new RangeError("Expected normalized R8, RG8 or RGBA8 texels.");
+  const stride=textureTexelBytes(format);
+  if(data.length%stride!==0) throw new RangeError("Incomplete normalized texel.");
+  const rgba=new Uint8Array(data.length/stride*4);
+  for(let i=0,j=0;i<data.length;i+=stride,j+=4){
+    rgba[j]=data[i];
+    if(stride===2)rgba[j+1]=data[i+1];
+    rgba[j+3]=255;
+  }
+  return rgba;
+}
+
+/** Byte stride of an uncompressed texel or the RGBA8 fallback for unavailable compression. */
+export function textureTexelBytes(format?: string): number {
+  switch (format) {
+    case "r8unorm": return 1;
+    case "rg8unorm": return 2;
+    case "rgba16float": return 8;
+    default: return 4;
+  }
 }
 
 /**
@@ -729,11 +760,11 @@ export function validateTextureSource(source: TextureSource): void {
 
   const half = source.format === "rgba16float";
   if (
-    half &&
+    (half || source.format==="r8unorm" || source.format==="rg8unorm") &&
     (source.colorSpace ?? (source.role === "color" ? "srgb" : "linear")) !==
       "linear"
   ) {
-    throw new RangeError("RGBA16F texture channels must be linear.");
+    throw new RangeError(`${half ? "RGBA16F" : source.format} texture channels must be linear.`);
   }
   const mips = source.radianceMips;
   if (
@@ -768,11 +799,11 @@ export function validateTextureSource(source: TextureSource): void {
   if (data === undefined) {
     return;
   }
-  const expected = source.width * source.height * layers * (half ? 8 : 4);
+  const expected = source.width * source.height * layers * textureTexelBytes(source.format);
   if (data.length !== expected) {
     const kind = source.dimension ?? "2d";
     throw new RangeError(
-      `A ${String(source.width)}×${String(source.height)} ${half ? "RGBA16F" : "RGBA8"} ${kind} texture ` +
+      `A ${String(source.width)}×${String(source.height)} ${half ? "RGBA16F" : (source.format ?? "RGBA8")} ${kind} texture ` +
         (kind === "2d" ? "" : `with ${String(layers)} layers/faces/slices `) +
         `needs ${String(expected)} bytes; got ${String(data.length)} ` +
         "(§77: tightly packed, layer 0 first).",
@@ -1109,13 +1140,13 @@ export class Texture implements Disposable, SpriteTexture {
       return total;
     }
     return (
-      (this.format === "rgba16float" ? 2 : 1) *
       textureChainBytes(
         this.#source.width,
         this.#source.height,
         this.depth,
         this.dimension,
         this.mipmaps,
+        textureTexelBytes(this.format),
       )
     );
   }
