@@ -266,6 +266,10 @@ export interface StandardMaterialOptions extends MaterialOptions {
   thickness?: number;
   /** Nonnegative chromatic dispersion of transmitted light. Defaults to zero. */
   dispersion?: number;
+  /** EON diffuse reflection roughness, from Lambertian zero to fully rough one. */
+  diffuseRoughness?: number;
+  /** Linear red-channel diffuse roughness multiplier. */
+  diffuseRoughnessMap?: MaterialTexture | null;
   /** Green-channel multiplier for thickness, in linear space. */
   thicknessMap?: MaterialTexture | null;
   /** Linear RGB remaining after one attenuation distance. */
@@ -523,6 +527,8 @@ export class StandardMaterial extends Material {
   #diffuseTransmissionColorMap: MaterialTexture | null;
   #thickness: number;
   #dispersion: number;
+  #diffuseRoughness: number;
+  #diffuseRoughnessMap: MaterialTexture | null;
   #thicknessMap: MaterialTexture | null;
   readonly attenuationColor: ColorRGB;
   #attenuationDistance: number;
@@ -619,6 +625,8 @@ export class StandardMaterial extends Material {
     this.#diffuseTransmissionColorMap =
       options.diffuseTransmissionColorMap ?? null;
     this.#thickness = nonnegative(options.thickness ?? 0, "Thickness");
+    this.#diffuseRoughness = physicalFactor(options.diffuseRoughness ?? 0);
+    this.#diffuseRoughnessMap = options.diffuseRoughnessMap ?? null;
     this.#dispersion = nonnegative(options.dispersion ?? 0, "Dispersion");
     this.#thicknessMap = options.thicknessMap ?? null;
     const volumeTint = options.attenuationColor ?? [1, 1, 1];
@@ -929,6 +937,22 @@ export class StandardMaterial extends Material {
   }
   set thickness(value: number) {
     this.#thickness = nonnegative(value, "Thickness");
+    this.markDirty();
+  }
+  /** EON diffuse reflection roughness. */
+  get diffuseRoughness(): number {
+    return this.#diffuseRoughness;
+  }
+  set diffuseRoughness(value: number) {
+    this.#diffuseRoughness = physicalFactor(value);
+    this.markDirty();
+  }
+  /** Linear red-channel diffuse roughness multiplier. */
+  get diffuseRoughnessMap(): MaterialTexture | null {
+    return this.#diffuseRoughnessMap;
+  }
+  set diffuseRoughnessMap(value: MaterialTexture | null) {
+    this.#diffuseRoughnessMap = value;
     this.markDirty();
   }
   /** Strength of the wavelength-dependent refractive index. */

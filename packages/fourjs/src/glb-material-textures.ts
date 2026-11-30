@@ -41,6 +41,7 @@ const slots = [
   ["anisotropyMap", "anisotropyTexture"],
   ["diffuseTransmissionMap", "diffuseTransmissionTexture"],
   ["diffuseTransmissionColorMap", "diffuseTransmissionColorTexture"],
+  ["diffuseRoughnessMap", "diffuseRoughnessTexture"],
 ] as const;
 
 /** Converts F(T(F(uv))) into glTF offset, scale and rotation, where F flips V. */
