@@ -119,3 +119,15 @@ it("can retarget a standalone world-space hip and leaves rotation-only target tr
   expect(() => angles.update()).toThrow(/writable/);
   expect(() => new SkeletonRetarget(a, b)).toThrow(/TRS/);
 });
+
+it("reports selected target joints in caller-supplied mapping order", () => {
+  const source = rig(2, 0),
+    target = rig(3, 1);
+  const retarget = new SkeletonRetarget(source.rig, target.rig, {
+    joints: [
+      [0, 1],
+      [1, 0],
+    ],
+  });
+  expect(retarget.targetJoints).toEqual([target.hips, target.tip]);
+});
