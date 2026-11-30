@@ -2805,6 +2805,7 @@ describe("WebgpuRenderer shading (§68, §59, WP-R1.5)", () => {
     root.add(new Renderable(litTriangle().asGeometry, material.asMaterial));
     const view = createView();
     const camera = view.camera as unknown as TestCamera;
+    camera.projectionMatrix.elements[11] = -1;
     camera.transform.worldMatrix.elements[12] = 1;
     camera.transform.worldMatrix.elements[13] = 2;
     camera.transform.worldMatrix.elements[14] = 3;
@@ -3033,6 +3034,7 @@ describe("WebgpuRenderer shading (§68, §59, WP-R1.5)", () => {
     const first = createView();
     const second = createView();
     const camera = second.camera as unknown as TestCamera;
+    camera.projectionMatrix.elements[11] = -1;
     camera.transform.worldMatrix.elements[12] = 5;
     camera.transform.worldMatrix.elements[13] = 6;
     camera.transform.worldMatrix.elements[14] = 7;
@@ -3045,7 +3047,7 @@ describe("WebgpuRenderer shading (§68, §59, WP-R1.5)", () => {
     ]);
     const { floats, size } = lightsUpload(harness.gpu);
     expect(size).toBe(2 * LIGHT_UNIFORM_STRIDE_FLOATS);
-    expect(lightSlot(floats, 0, LIGHT_CAMERA_OFFSET)).toEqual([0, 0, 0, 0]);
+    expect(lightSlot(floats, 0, LIGHT_CAMERA_OFFSET)).toEqual([0, 0, 1, 0]);
     expect(lightSlot(floats, 1, LIGHT_CAMERA_OFFSET)).toEqual([5, 6, 7, 0]);
   });
 

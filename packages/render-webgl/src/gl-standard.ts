@@ -78,7 +78,7 @@ import { useFogProgram } from "./gl-program.js";
  * them. Tone mapping — §60a's other half — waits on HDR float targets.
  */
 
-import type { Node } from "@fourjs/scene";
+import type { Camera, Node } from "@fourjs/scene";
 import type { TextureCache } from "./gl-texture.js";
 import type { Disposable } from "@fourjs/core";
 import type { Matrix4, Vector3 } from "@fourjs/math";
@@ -277,7 +277,7 @@ uniform vec3 emissive;
 uniform vec3 ambientLight;
 uniform vec3 lightDirection;
 uniform vec3 lightColor;
-uniform vec3 cameraPosition;
+uniform vec4 cameraPosition;
 uniform samplerCube environmentMap;
 uniform vec4 environmentOrientation;
 uniform float environmentIntensity;
@@ -607,20 +607,20 @@ void main() {
         if (abs(det) > 0.0) n = normalize(abs(det)*n - sign(det)*(1.0+normalScaleOffset)*(hx*r1 + hy*r2));
       } else n = mappedNormal(n, dpdx, dpdy, duvdx, duvdy, normalUv, normalMap, 1.0 + normalScaleOffset,(specularMaps&2048)!=0);
     }
-    if(scatter.a>0.0 && dot(n,cameraPosition-vWorldPosition)<0.0) n=-n;
+    if(scatter.a>0.0 && dot(n,cameraPosition.xyz-vWorldPosition*cameraPosition.w)<0.0) n=-n;
     float occlusion=mix(1.0,auxiliary.r,1.0+occlusionStrengthOffset);
     if (scatter.a>0.0 && transmissionParams.y>0.0 && volumeAttenuation.w>0.0) {
       float distance=length(transpose(mat3(model))*n)*transmissionParams.y*auxiliary.g;
       if(distance>0.0) backColor*=pow(volumeAttenuation.rgb,vec3(distance*volumeAttenuation.w));
     }
     float diffuseRough=diffuseRoughness*auxiliary.b;
-    float diffuseNV=clamp(dot(n,normalize(cameraPosition-vWorldPosition)),0.0,1.0);
+    float diffuseNV=clamp(dot(n,normalize(cameraPosition.xyz-vWorldPosition*cameraPosition.w)),0.0,1.0);
     vec3 diffuseColor=eonDiffuse(albedo,diffuseRough,diffuseNV,-1.0,0.0)*frontWeight;
     vec3 shaded = (ambientLight + hemisphereAmbient(normalLength, n) + baked * (lightMapIntensity / 3.14159265359)) * diffuseColor * occlusion;
     if (scatter.a > 0.0) shaded += (ambientLight + hemisphereAmbient(normalLength,-n)) * backColor * occlusion;
 
     if (normalLength > 0.0) {
-      vec3 v = normalize(cameraPosition - vWorldPosition);
+      vec3 v = normalize(cameraPosition.xyz - vWorldPosition*cameraPosition.w);
       vec4 aniso=anisotropyFrame(n,abs(anisotropyFactors.w)>1.5?vTangent:vec4(0.0),dpdx,dpdy,dFdx(vUv.xy),dFdy(vUv.xy),directionSample,anisotropyFactors);
       vec4 film=vec4(0.0);
       vec3 indirectF0=f0;
@@ -1307,18 +1307,15 @@ export class StandardProgram implements Disposable {
   }
 
   /**
-   * Uploads the world-space eye position the specular lobe is evaluated
-   * against — the one per-view input a diffuse-only pipeline never needed.
-   *
-   * Three scalars rather than a matrix or a `Vector3`, because the renderer
-   * reads them straight out of the camera's world matrix translation column and
-   * has nothing to allocate on the way.
+   * Uploads a homogeneous eye. Perspective views supply a position (w=1);
+   * orthographic views supply the camera's world-space backward axis (w=0).
    */
-  setCameraPosition(x: number, y: number, z: number): void {
-    vec3Scratch[0] = x;
-    vec3Scratch[1] = y;
-    vec3Scratch[2] = z;
-    this.#gl.uniform3fv(this.#cameraPositionLocation, vec3Scratch);
+  setCameraPosition(x: number, y: number, z: number, w = 1): void {
+    colorScratch[0] = x;
+    colorScratch[1] = y;
+    colorScratch[2] = z;
+    colorScratch[3] = w;
+    this.#gl.uniform4fv(this.#cameraPositionLocation, colorScratch);
   }
 
   /** Configures refraction by the dielectric layer in world space. */
@@ -1425,7 +1422,7 @@ export class StandardProgram implements Disposable {
   applyViewLighting(
     program: StandardPipeline,
     lights: SceneLights,
-    cameraWorld: Matrix4,
+    camera: Camera,
     root: Node,
     textures: TextureCache,
   ): boolean {
@@ -1449,8 +1446,14 @@ export class StandardProgram implements Disposable {
     program.setDirectionalLight(lights.direction, lights.directionalColor);
     program.setPunctualLights(lights);
     program.setShadow(lights);
-    const eye = cameraWorld.elements;
-    program.setCameraPosition(eye[12], eye[13], eye[14]);
+    const eye = camera.transform.worldMatrix.elements;
+    const start = camera.projectionMatrix.elements[11] === 0 ? 8 : 12;
+    program.setCameraPosition(
+      eye[start],
+      eye[start + 1],
+      eye[start + 2],
+      eye[start + 3],
+    );
     return environment !== undefined;
   }
   /** The optical pass uses the albedo binding for its independently transformed thickness map. */
