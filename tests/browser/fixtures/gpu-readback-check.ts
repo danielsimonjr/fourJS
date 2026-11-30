@@ -428,6 +428,27 @@ export function registerGpuReadbackTest(): void {
       true,
     ]);
   });
+  test("quantized glTF positions render at their transformed world bounds", async ({
+    page,
+  }, info) => {
+    const bytes = Array.from(
+      await readFile(
+        new URL(
+          "../../fixtures/gltf/quantized/interleaved.glb",
+          import.meta.url,
+        ),
+      ),
+    );
+    const result = await page.evaluate(
+      ({ bytes, backend }) =>
+        window.fourQuantizedGltfProbe!(backend as "webgl" | "webgpu", bytes),
+      { bytes, backend: info.project.name === "webgpu" ? "webgpu" : "webgl" },
+    );
+    expect(result.count).toBeGreaterThan(480);
+    expect(result.count).toBeLessThan(545);
+    expect(result.left).toBeGreaterThanOrEqual(15);
+    expect(result.right).toBeLessThanOrEqual(48);
+  });
   test("glTF PBR skin renders and picks the animated GLB elbow", async ({
     page,
   }, info) => {
