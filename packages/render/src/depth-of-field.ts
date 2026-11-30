@@ -85,9 +85,8 @@ export function createDepthOfFieldPass(
     throw new RangeError(
       "Depth of field needs a positive finite focus distance and finite nonnegative blur radii.",
     );
-  const matrix = [0, 0, 0, 0],
-    texel = [0, 0];
-  const projection = new Matrix4();
+  const texel = [0, 0];
+  const projection = projectionUniform(camera, source);
   return {
     kind: "effect",
     source: source.colorTexture,
@@ -99,21 +98,141 @@ export function createDepthOfFieldPass(
       uniforms: {
         lens: [focusDistance, aperture, maxRadius],
         get projection() {
-          const e = copyCameraProjection(
-            camera,
-            projection,
-            source.reversedDepthBuffer ? "reversed-zero-to-one" : "zero-to-one",
-          ).elements;
-          matrix[0] = e[10];
-          matrix[1] = e[14];
-          matrix[2] = e[11];
-          matrix[3] = e[15];
-          return matrix;
+          return projection();
         },
         get texel() {
           texel[0] = 1 / source.width;
           texel[1] = 1 / source.height;
           return texel;
+        },
+      },
+    },
+  };
+}
+
+function projectionUniform(camera: Camera, source: RenderTarget) {
+  const matrix = [0, 0, 0, 0];
+  const projection = new Matrix4();
+  return () => {
+    const e = copyCameraProjection(
+      camera,
+      projection,
+      source.reversedDepthBuffer ? "reversed-zero-to-one" : "zero-to-one",
+    ).elements;
+    matrix[0] = e[10];
+    matrix[1] = e[14];
+    matrix[2] = e[11];
+    matrix[3] = e[15];
+    return matrix;
+  };
+}
+
+/** Source image, camera and lens controls for an opaque 41-sample Bokeh pass. The blur limit is in horizontal UV units. */
+export interface BokehOptions extends Omit<
+  DepthOfFieldOptions,
+  "maxRadius" | "aperture"
+> {
+  readonly aperture?: number;
+  readonly maxBlur?: number;
+  readonly aspect?: number;
+}
+
+let bokeh: ShaderGraph | undefined;
+function bokehGraph(): ShaderGraph {
+  const b = new ShaderGraphBuilder("screen"),
+    uv = b.uv(),
+    z = b.sampler("sourceDepth").swizzle("x");
+  const p = b.uniform("projection", "vec4"),
+    lens = b.uniform("lens", "vec3");
+  const viewZ = p
+    .swizzle("y")
+    .subtract(z.multiply(p.swizzle("w")))
+    .divide(z.multiply(p.swizzle("z")).subtract(p.swizzle("x")));
+  const bound = lens.swizzle("z");
+  const radius = viewZ
+    .add(lens.swizzle("x"))
+    .multiply(lens.swizzle("y"))
+    .clamp(bound.multiply(-1), bound);
+  const step = b.vec2(1, b.uniform("aspect", "float")).multiply(radius);
+  const diagonal = [
+    [0, 0.4],
+    [0.29, 0.29],
+    [0.4, 0],
+    [0.29, -0.29],
+    [0, -0.4],
+    [-0.29, -0.29],
+    [-0.4, 0],
+    [-0.29, 0.29],
+  ];
+  const between = [
+    [0.15, 0.37],
+    [0.37, 0.15],
+    [0.37, -0.15],
+    [0.15, -0.37],
+    [-0.15, -0.37],
+    [-0.37, -0.15],
+    [-0.37, 0.15],
+    [-0.15, 0.37],
+  ];
+  let color = b.sampler("source").swizzle("xyz");
+  for (const [scale, ring] of [
+    [1, [...diagonal, ...between]],
+    [0.9, between],
+    [0.7, diagonal],
+    [0.4, diagonal],
+  ] as const) {
+    for (const [x, y] of ring)
+      color = color.add(
+        b
+          .sampler(
+            "source",
+            uv.add(b.vec2(x * scale, y * scale).multiply(step)),
+          )
+          .swizzle("xyz"),
+      );
+  }
+  b.output.color = b.vec4(color.divide(41), 1);
+  return b.graph();
+}
+/** Builds the r187 four-ring disk sampler. View-space focus is in world units. */
+export function createBokehPass({
+  source,
+  camera,
+  target = null,
+  focusDistance,
+  aperture = 0.025,
+  maxBlur = 0.01,
+  aspect,
+}: BokehOptions): EffectRenderPass {
+  if (!source.depthTexture || source === target)
+    throw new RangeError(
+      "Bokeh requires sampleable depth and a distinct destination.",
+    );
+  if (
+    ![focusDistance, aperture, maxBlur].every(
+      (v) => Number.isFinite(v) && v >= 0,
+    ) ||
+    (aspect !== undefined && (!Number.isFinite(aspect) || aspect <= 0))
+  )
+    throw new RangeError(
+      "Bokeh requires finite nonnegative lens parameters and a positive aspect.",
+    );
+  const projection = projectionUniform(camera, source);
+  return {
+    kind: "effect",
+    source: source.colorTexture,
+    target,
+    effect: {
+      kind: "graph",
+      sourceDepth: true,
+      graph: (bokeh ??= bokehGraph()),
+      uniforms: {
+        lens: [focusDistance, aperture, maxBlur],
+        get projection() {
+          return projection();
+        },
+        get aspect() {
+          return aspect ?? source.width / source.height;
         },
       },
     },

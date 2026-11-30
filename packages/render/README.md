@@ -248,6 +248,10 @@ Use `new StereoCamera({ aspect: 1 })` for full-frame eye targets. Update the rig
 
 `createImageEdgeEffect(filter, source.width, source.height)` produces an opaque grayscale edge map for `renderer.renderEffect`. Choose `"sobel"` for the gradient of the red channel, or `"frei-chen"` for edges relative to the total energy of the local RGB neighborhood. Both sample adjacent source texels on WebGL and WebGPU.
 
+`createMipDepthOfFieldEffect(color, focus, maxBlur, useDepthAttachment)` biases the mip level of a borrowed 2D color texture by twice the blur factor times the distance between sampled depth and focus. Use a mipmap minification filter. The pass reads the source color’s red channel by default, or the source depth attachment when selected, and writes opaque RGB.
+
+`createBokehPass({source, camera, target, focusDistance, aperture, maxBlur})` filters a scene color/depth target with a 41-tap aperture. Focus distance is in world units. Signed defocus and horizontal UV blur limits scale the four rings, while aspect defaults to the source target’s current width divided by height.
+
 `createLuminosityHighPassEffect(threshold, width, fallback)` smoothly blends the fallback RGBA into the full source texel as linear luminance rises from `threshold` to `threshold + width`. Defaults are a threshold and width of one and transparent black. A width of zero gives a hard cutoff.
 
 `createHeightNormalEffect(source.width, source.height, normalZ)` converts a red-channel height map to an opaque RGB normal map. The default Z component is 0.05. Smaller positive values make height differences appear steeper.
