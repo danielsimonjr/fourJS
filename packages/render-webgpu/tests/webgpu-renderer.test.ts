@@ -714,6 +714,7 @@ describe("WebgpuRenderer.initialize", () => {
     expect(renderer.capabilities).toEqual({
       backend: "webgpu",
       maxTextureSize: 0,
+      maxSamples: 0,
       textureFormats: [],
       multisampling: false,
       floatRenderTargets: false,

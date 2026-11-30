@@ -100,6 +100,7 @@ export function renderTargetByteLength(
   depthTexture: boolean,
   stencil: boolean,
   disposed: boolean,
+  samples = 1,
 ): number {
   if (disposed) {
     return 0;
@@ -110,5 +111,9 @@ export function renderTargetByteLength(
     depthTexture,
     stencil,
   });
-  return width * height * (colorBytes + depthBytes);
+  return (
+    width *
+    height *
+    ((colorBytes + depthBytes) * samples + (samples > 1 ? colorBytes : 0))
+  );
 }

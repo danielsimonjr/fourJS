@@ -37,6 +37,29 @@ export async function loadProbe(
 
 /** Checks the actual pixels produced by each GPU backend's cube-map pass. */
 export function registerCubeBackgroundTest(): void {
+  test("multisample targets resolve four-sample triangle edges, effects and isolated mip layers", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "multisample-page.ts", "[data-msaa='ready']");
+    const r = await page.evaluate(
+      (gpu) => window.probeMultisample(gpu ? "webgpu" : "webgl"),
+      info.project.name === "webgpu",
+    );
+    expect(r.limit).toBeGreaterThanOrEqual(4);
+    expect(new Set(r.binary)).toEqual(new Set([0, 255]));
+    expect(
+      r.antialiased.filter((x) => x > 0 && x < 255).length,
+    ).toBeGreaterThanOrEqual(8);
+    expect(r.copy).toEqual(r.antialiased);
+    expect(r.graphCopy).toEqual(r.antialiased);
+    expect(r.nodeEdge).toEqual(r.antialiased);
+    expect(r.partial).toEqual(r.copy.map((x, i) => (i % 16 < 4 ? 0 : x)));
+    expect(r.layer).toEqual(r.antialiased);
+    expect(r.neighbor).toBe(false);
+    expect(r.resized).toHaveLength(64);
+    expect(r.resized.some((x) => x > 0 && x < 255)).toBe(true);
+  });
+
   test("live scene texture helper samples 2D, cube and GPU-written array and volume slices", async ({
     page,
   }, info) => {

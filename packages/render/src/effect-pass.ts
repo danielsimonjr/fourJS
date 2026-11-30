@@ -58,7 +58,7 @@
  * | Tone mapping | Output transform with exposure, Reinhard or ACES fitted, and sRGB encoding. |
  * | Color grading | Exposure, contrast and saturation. |
  * | Bloom | Threshold extraction, separable Gaussian blur and additive composition are available through `createBloomPasses` with caller-owned scratch targets. |
- * | Anti-aliasing | Single-pass FXAA on WebGL 2 and WebGPU. SMAA and multisampled target resolve remain open. |
+ * | Anti-aliasing | Single-pass FXAA on WebGL 2 and WebGPU. Offscreen multisampled targets resolve before the effect samples them. |
  * | Depth of field | Camera-space focus blur uses scene color and a sampled depth attachment. |
  * | Motion blur | No velocity-buffer blur pass. |
  * | Screen-space ambient occlusion | createAmbientOcclusionPass samples paired depth horizons. |

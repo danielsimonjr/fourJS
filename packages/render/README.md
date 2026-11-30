@@ -196,3 +196,9 @@ Cloud banks use four drifting gradient-noise octaves. Set `cloudCoverage` to zer
 ### Point clouds
 
 `PointCloud` takes point-mode `BufferGeometry` and a `PointMaterial` from `@fourjs/materials`. Indices and draw ranges select the points. Its fixed size is measured in physical viewport pixels. Perspective attenuation multiplies the size by half the viewport height divided by positive view depth. Orthographic cameras use fixed sizes. The WebGL standard pipeline must be registered. Both native renderers and their ID passes use the same oriented quads, RGBA vertex colors, sprite texture and alpha cutoff. Each view caches its expanded geometry. Dispose the cloud to release those buffers.
+
+### Offscreen multisampling
+
+Pass `samples: 4` to `RenderTarget`, a render-graph transient, a cube camera, or the surface options of `TextureSliceTarget`. The default is one sample per pixel. Both GPU backends retain per-sample color and depth across scene draws and resolve color after each pass. Materials, effects, copies and `readPixels` consume the resolved color texture. A slice write resolves into the selected mip and layer. Other layers and levels keep their contents.
+
+WebGPU supports one or four samples. WebGL 2 checks the requested power of two against the exact counts supported by both attachment formats. `renderer.capabilities.maxSamples` gives the device ceiling. Matching sample counts are required across simultaneous color attachments. Multisample targets support RGBA8 and renderable RGBA16Float, including attachment-only depth and stencil. Sampling depth requires a single-sample target.
