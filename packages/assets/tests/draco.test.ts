@@ -37,7 +37,7 @@ it.each(["triangle", "points"])(
     const points = Array.from({ length: 3 }, (_, i) =>
       Array.from(data.positions.slice(3 * i, 3 * i + 3)).join(","),
     );
-    expect(points.toSorted((a, b) => a.localeCompare(b))).toEqual([
+    expect(points.slice().sort((a, b) => a.localeCompare(b))).toEqual([
       "0,0,0",
       "0,2,0",
       "1,0,0",
