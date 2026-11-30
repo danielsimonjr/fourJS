@@ -116,6 +116,11 @@
  * precedent, one level up: data below the seam, assembly above it).
  */
 
+import {
+  isMeshoptExtension,
+  meshoptViews,
+  type GltfMeshoptDecoder,
+} from "./gltf-meshopt.js";
 import type { GaussianSplatAsset } from "./gaussian-splat.js";
 import type {
   DracoAttributeIds,
@@ -589,6 +594,8 @@ export interface GltfAnimationRecord {
 
 /** Construction options for {@link createGltfLoader}. */
 export interface GltfLoaderOptions {
+  /** Upstream meshoptimizer decoder for KHR and EXT compressed buffer views. */
+  readonly meshoptDecoder?: GltfMeshoptDecoder;
   /** Enable KHR_gaussian_splatting by passing decodeGltfGaussianSplats. */
   readonly gaussianSplats?: GltfGaussianDecoder;
   /**
@@ -1929,6 +1936,7 @@ export function createGltfLoader(
         maximumWorkingBytes: options.maximumWorkingBytes,
         decodeText,
         gaussianSplats: options.gaussianSplats,
+        meshoptDecoder: options.meshoptDecoder,
         dracoDecoder: options.dracoDecoder,
         basisTranscoder: options.basisTranscoder,
         supportedFormats: options.supportedFormats,
@@ -1943,6 +1951,7 @@ export function createGltfLoader(
 
 /** The resolved options {@link parseGltf} runs with. */
 interface ResolvedOptions {
+  readonly meshoptDecoder?: GltfMeshoptDecoder;
   readonly fetch: FetchLike<unknown> | undefined;
   readonly decodeTexture: TexelDecodeLike | undefined;
   readonly decodeWebp?: TexelDecodeLike;
@@ -2044,6 +2053,26 @@ function refuseFetch(
   );
 }
 
+/** Checks declared input bounds even for fallback buffers that need no allocation. */
+function bufferLength(
+  record: Record<string, unknown>,
+  index: number,
+  url: string,
+): number {
+  const where = `buffers[${index}]`;
+  const declared = record["byteLength"];
+  if (
+    typeof declared !== "number" ||
+    !Number.isSafeInteger(declared) ||
+    declared < 1
+  ) {
+    refuse(url, `${where}.byteLength`, "expected a positive integer.", {
+      found: declared,
+    });
+  }
+  return declared;
+}
+
 /** Resolves one buffer's bytes from BIN chunk, data URI, or transport. */
 async function resolveBuffer(
   record: Record<string, unknown>,
@@ -2051,18 +2080,9 @@ async function resolveBuffer(
   binary: Uint8Array | null,
   url: string,
   options: ResolvedOptions,
+  declared: number,
 ): Promise<Uint8Array> {
   const where = `buffers[${String(index)}]`;
-  const declared = record["byteLength"];
-  if (
-    typeof declared !== "number" ||
-    !Number.isInteger(declared) ||
-    declared < 1
-  ) {
-    refuse(url, `${where}.byteLength`, "expected a positive integer.", {
-      found: declared,
-    });
-  }
   if (declared > options.maximumBytes) {
     refuse(
       url,
@@ -2077,7 +2097,7 @@ async function resolveBuffer(
   }
   const uri = record["uri"];
   if (uri === undefined) {
-    if (binary === null) {
+    if (binary === null || index !== 0) {
       refuse(url, where, "has no uri, but the container has no BIN chunk.");
     }
     if (declared > binary.byteLength) {
@@ -2183,6 +2203,7 @@ async function parseGltf(
     );
   }
   const supportsExtension = (entry: unknown): boolean =>
+    (isMeshoptExtension(entry) && Boolean(options.meshoptDecoder?.supported)) ||
     entry === QUANTIZATION_EXTENSION ||
     entry === UV_TRANSFORM_EXTENSION ||
     entry === LIGHTS_EXTENSION ||
@@ -2256,21 +2277,54 @@ async function parseGltf(
   );
 
   // --- buffers → views → accessors (structure first, reads later) ------
-  const bufferRecords = collection(document, "buffers", url);
-  const buffers: Uint8Array[] = [];
-  for (let i = 0; i < bufferRecords.length; i += 1) {
-    const record = asObject(bufferRecords[i], url, `buffers[${String(i)}]`);
-    buffers.push(await resolveBuffer(record, i, binary, url, options));
+  const bufferRecords = collection(document, "buffers", url).map((value, i) =>
+    asObject(value, url, `buffers[${i}]`),
+  );
+  const lengths = bufferRecords.map((record, i) =>
+    bufferLength(record, i, url),
+  );
+  const buffers = new Map<number, Uint8Array>();
+  async function loadBuffer(i: number) {
+    let bytes = buffers.get(i);
+    if (!bytes) {
+      bytes = await resolveBuffer(
+        bufferRecords[i],
+        i,
+        binary,
+        url,
+        options,
+        lengths[i],
+      );
+      buffers.set(i, bytes);
+    }
+    return bytes;
   }
-
+  const usesMeshopt =
+    (Array.isArray(used) && used.some(isMeshoptExtension)) ||
+    (Array.isArray(required) && required.some(isMeshoptExtension));
+  if (!usesMeshopt)
+    for (let i = 0; i < bufferRecords.length; i++) await loadBuffer(i);
   const viewRecords = collection(document, "bufferViews", url);
+  const decoded =
+    usesMeshopt && options.meshoptDecoder?.supported
+      ? await meshoptViews(
+          url,
+          viewRecords,
+          bufferRecords,
+          loadBuffer,
+          options.meshoptDecoder,
+          options.maximumDecodedBytes ?? options.maximumBytes,
+          required,
+          binary !== null,
+        )
+      : undefined;
   const views = context.views as ViewRecord[];
   for (let i = 0; i < viewRecords.length; i += 1) {
     const where = `bufferViews[${String(i)}]`;
     const record = asObject(viewRecords[i], url, where);
     const buffer = requiredIndex(
       record["buffer"],
-      buffers.length,
+      lengths.length,
       url,
       `${where}.buffer`,
     );
@@ -2288,16 +2342,16 @@ async function parseGltf(
     if (
       !Number.isInteger(byteOffset) ||
       byteOffset < 0 ||
-      byteOffset + byteLength > buffers[buffer].byteLength
+      byteOffset + byteLength > lengths[buffer]
     ) {
       refuse(
         url,
         where,
-        `spans bytes ${String(byteOffset)}…${String(byteOffset + byteLength)} of a ${String(buffers[buffer].byteLength)}-byte buffer (§96 bounds checking).`,
+        `spans bytes ${String(byteOffset)}…${String(byteOffset + byteLength)} of a ${String(lengths[buffer])}-byte buffer (§96 bounds checking).`,
         {
           byteOffset,
           byteLength,
-          bufferByteLength: buffers[buffer].byteLength,
+          bufferByteLength: lengths[buffer],
         },
       );
     }
@@ -2322,7 +2376,12 @@ async function parseGltf(
     }
     views.push({
       hasTarget: record["target"] !== undefined,
-      bytes: buffers[buffer].subarray(byteOffset, byteOffset + byteLength),
+      bytes:
+        decoded?.get(i) ??
+        (await loadBuffer(buffer)).subarray(
+          byteOffset,
+          byteOffset + byteLength,
+        ),
       byteStride,
     });
   }

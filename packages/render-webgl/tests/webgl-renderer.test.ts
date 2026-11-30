@@ -38,7 +38,8 @@
  */
 
 import { FourError, isFourError, resetDevWarnings } from "@fourjs/core";
-import { Matrix4, Quaternion, Rectangle2, Vector3 } from "@fourjs/math";
+import { queryBoundsVisibility } from "../src/index.js";
+import { Box3, Matrix4, Quaternion, Rectangle2, Vector3 } from "@fourjs/math";
 import {
   MAX_LIGHT_SLOTS,
   PARTICLE_INSTANCE_FLOATS,
@@ -15978,5 +15979,40 @@ it("binds cube radiance on its own sampler and restores a dark environment", asy
   expect(uploadsAt(gl, uniforms.get("environmentMap"))).toEqual([7]);
   expect(uploadsAt(gl, uniforms.get("environmentIntensity"))).toEqual([2, 0]);
   cube.dispose();
+  renderer.dispose();
+});
+
+it("restores the GL depth pass before polling occlusion queries and cleans failed batches", async () => {
+  const { gl, renderer } = await initialized();
+  const target = new RenderTarget({ width: 16, height: 16 });
+  const projection = new Matrix4(),
+    box = new Box3(new Vector3(-0.5, -0.5, 0), new Vector3(0.5, 0.5, 0.5));
+  const query = (boxes: Box3[]) =>
+    queryBoundsVisibility(renderer, target, projection, boxes);
+  await expect(query([])).resolves.toEqual([]);
+  await expect(query([box])).rejects.toThrow(/unavailable/);
+  const original = gl.getParameter.bind(gl);
+  gl.getParameter = (p) =>
+    p === 0x0ba2
+      ? [0, 0, 16, 16]
+      : p === 0x0c23
+        ? [true, true, true, true]
+        : p === GL.SCISSOR_TEST
+          ? true
+          : original(p);
+  let polls = 0;
+  gl.createQuery = () => ({});
+  gl.beginQuery = vi.fn();
+  gl.endQuery = vi.fn();
+  const deleteQuery = vi.fn();
+  gl.deleteQuery = deleteQuery;
+  gl.getQueryParameter = (_q, p) =>
+    p === GL.QUERY_RESULT_AVAILABLE ? ++polls > 1 : true;
+  expect(await query([new Box3(), box])).toEqual([false, true]);
+  expect(deleteQuery).toHaveBeenCalledTimes(1);
+  gl.createQuery = () => null;
+  await expect(query([box])).rejects.toThrow(/allocate/);
+  target.dispose();
+  await expect(query([box])).rejects.toThrow(/live/);
   renderer.dispose();
 });
