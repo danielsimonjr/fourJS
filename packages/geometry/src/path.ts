@@ -1786,7 +1786,7 @@ interface CommandSubpath {
  * segment appended afterwards begins a new subpath there — the Canvas rule the
  * builder allows and every reader here has to honour.
  */
-export function splitSubpaths(
+function splitSubpaths(
   commands: readonly PathCommand[],
 ): CommandSubpath[] {
   const subpaths: CommandSubpath[] = [];

@@ -4,6 +4,7 @@ import {
   Path,
   appendPathSpline,
   samplePathContours,
+  sampleSpacedPathPoints,
   type Point2D,
 } from "../src/index.js";
 
@@ -126,4 +127,45 @@ it("attaches a hole across two nested contours with no fill-state change", () =>
   expect(regions).toHaveLength(1);
   expect(shape.holes).toHaveLength(1);
   matches(regions[0].holes[0], shape.holes[0].getPoints().slice(0, -1));
+});
+
+it("samples r187 cumulative arc length across unequal curves and the closing edge", () => {
+  const p = new Path()
+    .moveTo(0, 0)
+    .lineTo(2, 0)
+    .quadraticCurveTo(5, 10, 10, 0)
+    .cubicCurveTo(12, 1, 14, 3, 14, 5);
+  const ref = new ReferencePath()
+    .moveTo(0, 0)
+    .lineTo(2, 0)
+    .quadraticCurveTo(5, 10, 10, 0)
+    .bezierCurveTo(12, 1, 14, 3, 14, 5);
+  for (const closed of [false, true]) {
+    if (closed) {
+      p.close();
+      ref.closePath();
+    }
+    ref.autoClose = closed;
+    const actual = sampleSpacedPathPoints(p, 25, {
+      tolerance: 1e-6,
+      autoClose: closed,
+    });
+    const expected = ref.getSpacedPoints(25);
+    expect(actual.length).toBe(expected.length);
+    for (const [i, v] of actual.entries()) {
+      expect(Math.hypot(v.x - expected[i].x, v.y - expected[i].y)).toBeLessThan(
+        0.0002,
+      );
+    }
+    if (closed) expect(actual.at(-1)).toBe(actual[0]);
+  }
+});
+it("handles discontinuous paths, default divisions and invalid distance-sampling input", () => {
+  const path = new Path().moveTo(0, 0).lineTo(1, 0).moveTo(10, 0).lineTo(13, 0);
+  expect(sampleSpacedPathPoints(path, 4).map((p) => p.x)).toEqual([
+    0, 10, 11, 12, 13,
+  ]);
+  expect(sampleSpacedPathPoints(path)).toHaveLength(41);
+  expect(() => sampleSpacedPathPoints(path, -1)).toThrow(RangeError);
+  expect(() => sampleSpacedPathPoints(new Path())).toThrow(RangeError);
 });
