@@ -511,4 +511,5 @@ export {
   type BatchSortMode,
 } from "./batched-mesh.js";
 export { FrustumArray, type FrustumView } from "./frustum-array.js";
+export { createConvexHullFromObject } from "./subtree-hull.js";
 export { setBoxFromObject, expandBoxByObject } from "./subtree-bounds.js";
