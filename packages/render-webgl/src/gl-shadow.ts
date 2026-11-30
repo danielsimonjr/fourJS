@@ -55,6 +55,7 @@ import {
   type GlUniformLocation,
   type WebglContext,
 } from "./gl-program.js";
+import { collectSceneLights } from "@fourjs/render";
 import { setShadowPipelineFactory } from "./gl-shadow-registry.js";
 
 /**
@@ -232,6 +233,7 @@ export class ShadowProgram implements Disposable {
  */
 export function registerShadowPipeline(): void {
   setShadowPipelineFactory({
+    collectLights: collectSceneLights,
     create(gl: WebglContext): ShadowProgram {
       return ShadowProgram.create(gl);
     },
