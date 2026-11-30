@@ -101,23 +101,15 @@ it("uses physical pavement maps with metre-scaled UVs and releases them with the
 });
 
 it("shares role-specific physical maps and preserves the intensities of the two lit street fixtures", () => {
-  const city = createCity({
-    seed: 15,
-    lotsX: 2,
-    lotsZ: 1,
-    blocksX: 1,
-    blocksZ: 1,
-  });
+  const roles = ["lights", "signals", "hydrants", "benches", "cans", "trees"];
+  const other = new UnlitMaterial();
+  const city = createCity(
+    { seed: 15, lotsX: 2, lotsZ: 1, blocksX: 1, blocksZ: 1 },
+    (role) => (roles.includes(role) ? undefined : other),
+  );
   const props = city.root.children.at(-1)!.children as Mesh<StandardMaterial>[];
   try {
-    for (const key of [
-      "lights",
-      "signals",
-      "hydrants",
-      "benches",
-      "cans",
-      "trees",
-    ]) {
+    for (const key of roles) {
       const mesh = props.find((n) => n.name === key)!;
       const tex = mesh.material.map as Texture;
       expect(tex.source.width).toBeLessThanOrEqual(512);
@@ -131,5 +123,6 @@ it("shares role-specific physical maps and preserves the intensities of the two 
     }
   } finally {
     city.dispose();
+    other.dispose();
   }
 });
