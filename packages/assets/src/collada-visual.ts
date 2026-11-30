@@ -4,7 +4,7 @@ import {
   type ColladaCamera,
   type ColladaLight,
 } from "./collada-optics.js";
-import type { ColladaMeshDraw } from "./collada-mesh.js";
+import type { ColladaMeshDraw } from "./collada-draw.js";
 import {
   type Element,
   children,
