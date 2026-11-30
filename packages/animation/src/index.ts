@@ -169,6 +169,11 @@ export {
   type MorphSequenceOptions,
 } from "./morph-sequence.js";
 
+export {
+  BezierKeyframeTrack,
+  type BezierKeyframeOptions,
+} from "./bezier-track.js";
+
 export { AnimationActionMixer } from "./action-mixer.js";
 export {
   AnimationAction,
