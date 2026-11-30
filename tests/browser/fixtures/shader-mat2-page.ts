@@ -16,9 +16,22 @@ import {
   resolveWorldTransforms,
 } from "@fourjs/scene";
 import * as THREE from "three/webgpu";
-import { mat2, vec2, vec4, uniform, transpose, determinant } from "three/tsl";
+import {
+  mat2,
+  vec2,
+  vec4,
+  uniform,
+  transpose,
+  determinant,
+  Fn,
+  Loop,
+  int,
+  select,
+  uv,
+  float,
+} from "three/tsl";
 
-async function probe(gpu: boolean) {
+async function probe(gpu: boolean, runtimeSelect = false, runtimeFold = false) {
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
   const native = gpu ? new WebgpuRenderer() : new WebglRenderer();
@@ -40,6 +53,23 @@ async function probe(gpu: boolean) {
     row = vec2(0.3, 0.2).mul(transpose(source));
   const mat = new THREE.MeshBasicNodeMaterial();
   mat.fragmentNode = vec4(v, row.x, determinant(source));
+  const gate = uniform(0);
+  if (runtimeSelect) {
+    const left = uv().x.lessThan(0.5);
+    const a = select(left, vec2(0.2, 0.4), vec2(0.6, 0.8));
+    const pick = select(gate.notEqual(0), a, vec2(1, 0));
+    mat.fragmentNode = vec4(pick, select(left, float(1), float(0)), 1);
+  }
+  if (runtimeFold) {
+    mat.fragmentNode = Fn(() => {
+      const sum = vec2(0.0625, 0.125).toVar();
+      const limit = int(gate.add(uv().x.mul(4)).clamp(0, 4));
+      Loop(limit, ({ i }) => {
+        sum.assign(sum.mul(0.5).add(vec2(float(i).mul(0.125), 0.25)));
+      });
+      return vec4(sum, 0, 1);
+    })();
+  }
   const rs = new THREE.Scene(),
     rc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
   rc.position.z = 2;
@@ -72,8 +102,26 @@ async function probe(gpu: boolean) {
         .add(offset);
       const r = b.vec2(0.3, 0.2).multiply(m.transpose());
       b.output.color = b.vec4(p, r.swizzle("x"), m.determinant());
+      if (runtimeSelect) {
+        const left = b
+          .constant(1)
+          .subtract(b.constant(0.5).step(b.uv().swizzle("x")));
+        const a = left.choose([0.2, 0.4], [0.6, 0.8]);
+        const pick = b.uniform("gate", "float").choose(a, [1, 0]);
+        b.output.color = b.vec4(pick, left.choose(1, 0), 1);
+      }
+      if (runtimeFold) {
+        const count = b
+          .uniform("gate", "float")
+          .add(b.uv().swizzle("x").multiply(4));
+        const sum = b.fold(count, 4, [0.0625, 0.125], (value, i) =>
+          value.multiply(0.5).add([i * 0.125, 0.25]),
+        );
+        b.output.color = b.vec4(sum, 0, 1);
+      }
       const material = b.build();
-      material.setUniform("tail", [0.02, 0.03]);
+      if (!runtimeSelect && !runtimeFold)
+        material.setUniform("tail", [0.02, 0.03]);
       const scene = new Scene();
       scene.add(new Mesh(geometry, material));
       resolveWorldTransforms(scene);
@@ -81,17 +129,26 @@ async function probe(gpu: boolean) {
         [0.6, 0.2, 0.1, 0.8],
         [0.2, 0.1, 0.7, 0.9],
       ]) {
-        material.setUniform("basis", values);
+        if (runtimeSelect || runtimeFold) {
+          gate.value = block ? -1 : values[0] === 0.6 ? 0 : 1;
+          material.setUniform("gate", gate.value);
+        } else material.setUniform("basis", values);
         column0.value.set(values[0], values[1]);
         column1.value.set(values[2], values[3]);
         ref.setRenderTarget(rt);
         ref.render(rs, rc);
-        const oracle = await ref.readRenderTargetPixelsAsync(rt, 1, 1, 1, 1);
+        const oracle = await ref.readRenderTargetPixelsAsync(rt, 0, 1, 4, 1);
         native.render(scene, [view], undefined, target);
         const pixel = new Uint8Array(await native.readPixels(target));
         results.push({
-          expected: Array.from(oracle).slice(0, 4),
-          actual: Array.from(pixel.slice(20, 24)),
+          expected:
+            runtimeSelect || runtimeFold
+              ? Array.from(oracle).slice(0, 16)
+              : Array.from(oracle).slice(4, 8),
+          actual:
+            runtimeSelect || runtimeFold
+              ? Array.from(pixel.slice(16, 32))
+              : Array.from(pixel.slice(20, 24)),
         });
       }
       material.dispose();
