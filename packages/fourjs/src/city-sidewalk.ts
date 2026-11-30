@@ -12,6 +12,13 @@ function roundedRect(width: number, depth: number, radius: number): Point2D[] {
   const x = width / 2,
     z = depth / 2,
     r = Math.min(radius, x, z);
+  if (r === 0)
+    return [
+      { x, y: -z },
+      { x, y: z },
+      { x: -x, y: z },
+      { x: -x, y: -z },
+    ];
   const ring: Point2D[] = [];
   for (const [cx, cz, sx, sz, ex, ez] of [
     [x, -z, x - r, -z, x, -z + r],
@@ -49,7 +56,7 @@ export function sidewalkGeometry(options: Partial<typeof defaults> = {}) {
     ) ||
     height <= 0 ||
     curbLip < 0 ||
-    radius <= 0 ||
+    radius < 0 ||
     curbWidth <= 0 ||
     Math.min(width, depth) <= 2 * curbWidth
   )
