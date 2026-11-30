@@ -145,3 +145,52 @@ it("accounts for each whole mip once and limits inflation to its exact declared 
     await expect(load(bad)).rejects.toThrow(/inflated level/);
   }
 });
+
+it("expands BC3 block edge texels and alpha from a selected layer without a GPU", async () => {
+  const source = fixture("bc3-boundary-array");
+  for (const [layer, alpha] of [
+    [0, 64],
+    [1, 128],
+  ]) {
+    const a = await load(source, { layer });
+    const row = [
+      ...Array.from({ length: 4 }, () => [255, 0, 0, alpha]).flat(),
+      0,
+      255,
+      0,
+      alpha + 32,
+    ];
+    expect(a.data).toEqual(Uint8Array.from([...row, ...row, ...row]));
+  }
+  const budget = source.length + 60 + 60;
+  await expect(
+    load(source, { maximumWorkingBytes: budget - 1 }),
+  ).rejects.toThrow(/working byte/);
+});
+it("preserves opaque black in BC1 RGB, cutout alpha in BC1 RGBA and explicit BC2 alpha", async () => {
+  const image = fixture("bc3-boundary-array"),
+    sourceInfo = (await load(image)).info;
+  for (const code of [131, 132, 133, 134, 135, 136]) {
+    const b = image.slice(),
+      v = new DataView(b.buffer),
+      size = code < 135 ? 8 : 16;
+    v.setUint32(12, code, true);
+    v.setUint32(20, 4, true);
+    v.setUint32(24, 4, true);
+    v.setUint32(32, 0, true);
+    v.setBigUint64(88, BigInt(size), true);
+    v.setBigUint64(96, BigInt(size), true);
+    const at = sourceInfo.levels[0].byteOffset;
+    b.fill(0, at, at + size);
+    if (size === 8) b.fill(255, at + 4, at + 8);
+    else b.fill(0x88, at, at + 8);
+    const a = await load(b);
+    expect([...a.data.subarray(0, 4)]).toEqual([
+      0,
+      0,
+      0,
+      code <= 132 ? 255 : code <= 134 ? 0 : 136,
+    ]);
+    expect(a.colorSpace).toBe(code % 2 === 0 ? "srgb" : "linear");
+  }
+});

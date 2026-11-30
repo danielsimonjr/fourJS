@@ -39,7 +39,7 @@ after directly editing lens fields.
 
 ## Planar reflection captures
 
-Call `reflection.update(sourceCamera, worldPlane)` on a `PlanarReflectionCamera` before rendering it into a target. On a true result, draw the scene with the mirror surface excluded. The camera mirrors the eye and clips geometry across the plane for both GPU depth conventions. The projection preserves tiled or asymmetric source lenses. A false result leaves the last usable capture camera in place.
+Call `reflection.update(sourceCamera, worldPlane)` on a `PlanarReflectionCamera` before rendering it into a target. On a true result, draw the scene with the mirror surface excluded. The camera mirrors the eye and clips geometry across the plane for both GPU depth conventions. The projection preserves tiled or asymmetric source lenses. A false result leaves the last usable capture camera in place. For refraction, call `PlanarRefractionCamera.update(sourceCamera, worldPlane)` with the same inputs. It keeps the original viewpoint and winding and excludes geometry between the eye and the interface.
 
 ## Transferring motion between rigs
 

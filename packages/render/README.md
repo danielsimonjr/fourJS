@@ -268,3 +268,9 @@ For native BC1–BC6H, ETC2 RGB and punch-through alpha, EAC R/RG or ASTC 6×6, 
 ### Pixelated scene rendering
 
 `new RenderPixelatedPass(pixelSize)` renders the scene directly onto a reduced-resolution grid and expands it with nearest sampling. Call `pass.render(renderer, scene, camera, destination, clearColor)` instead of rendering the scene into that destination first. Change `pixelSize` at runtime to resize the grid. The pass darkens depth discontinuities with `depthEdgeStrength` (default 0.4) and brightens view-space normal creases with `normalEdgeStrength` (default 0.3). Setting either strength to zero disables that calculation. Register the backend node-material pipeline before initialization and call `dispose()` to release the capture surfaces.
+
+### Optimizing a static scene
+
+`new SceneOptimizer(root).toBatchedMesh()` groups consecutive compatible opaque mesh draws into `BatchedMesh` instances. It preserves traversal order, selected material slots, overlapping draw groups, draw ranges, reflected winding, layer membership and shadow settings. Meshes under different transformed parents can share a batch. Shared lit, standard and unlit materials remain live references. Compatible unlit tint variants become vertex colors in an owned batch material.
+
+Keep the optimizer while using the optimized scene. The original mesh nodes stay in the hierarchy with their draw layers temporarily disabled. The batch snapshots their relative transforms and geometry. Call `optimizer.dispose()` before editing or individually picking those meshes to restore their layers and release the snapshots. Caller-owned geometry, materials and textures remain usable. Transparent or deformed meshes, programmable materials, named attributes, clipping and LOD retain their individual draws.

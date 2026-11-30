@@ -327,6 +327,7 @@ export {
   type PointerLockSurface,
 } from "./pointer-lock-controls.js";
 export { createGroundedSkybox } from "./grounded-skybox.js";
+export { createColorEnvironment } from "./color-environment.js";
 export { DebugEnvironment } from "./debug-environment.js";
 export { RoomEnvironment } from "./room-environment.js";
 export {
