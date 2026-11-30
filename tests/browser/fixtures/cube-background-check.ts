@@ -297,7 +297,7 @@ export function registerCubeBackgroundTest(): void {
       (gpu) => window.cascadeFadeProbe(gpu ? "webgpu" : "webgl"),
       info.project.name === "webgpu",
     );
-    const expected = [0, 0, 0, 0, 64, 128, 191, 255, 255];
+    const expected = [0, 0, 0, 0, 40, 128, 215, 255, 255];
     expect(
       r.nearEdge.some((v, i) => Math.abs(v - r.farEdge[i]) > 40),
       JSON.stringify(r),
@@ -306,6 +306,40 @@ export function registerCubeBackgroundTest(): void {
       expect(
         Math.abs(r.midpoint[i] - (r.nearEdge[i] + r.farEdge[i]) / 2),
       ).toBeLessThanOrEqual(1);
+    await loadProbe(
+      page,
+      "sun-shadow-reference.mjs",
+      "[data-sun-shadow-reference='ready']",
+    );
+    const reference = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            measureSunShadow: (
+              gpu: boolean,
+            ) => Promise<{ start: number; end: number; values: number[] }[]>;
+          }
+        ).measureSunShadow(gpu),
+      info.project.name === "webgpu",
+    );
+    const [overlap, far] = r.solarRows;
+    expect(overlap[0].some((v, x) => Math.abs(v - overlap[4][x]) > 40)).toBe(
+      true,
+    );
+    for (let i = 0; i < 5; i++) {
+      const t = reference[0].values[i] / 255;
+      for (let x = 0; x < 16; x++)
+        expect(
+          Math.abs(
+            overlap[i][x] - ((1 - t) * overlap[0][x] + t * overlap[4][x]),
+          ),
+          JSON.stringify(reference),
+        ).toBeLessThanOrEqual(2);
+      expect(
+        Math.abs(far[i][8] - reference[1].values[i]),
+        JSON.stringify(reference),
+      ).toBeLessThanOrEqual(1);
+    }
     expect(r.nodeValues).toEqual(r.values);
     expect(r.hard).toBe(0);
     expect(r.movedSun).toBe(255);
