@@ -336,3 +336,13 @@ Pass a single native clip through `animation: { clip, target, nodes }` to write 
 `await exportRenderTargetKtx2(renderer, target)` captures a readable color attachment as KTX2. RGBA8 targets retain their authored transfer function. Linear RGBA16F and RGBA32F targets retain their component precision and HDR range.
 
 `await exportRenderTargetExr(renderer, target, options)` captures a color attachment as a linear RGBA OpenEXR image. RGB from sRGB targets is linearized. Alpha stays linear. The default storage uses full floats for RGBA32F targets and half floats otherwise.
+
+The optional `fourJS/scene/audio` entry point also exports `AudioBus`. Connect
+sources to its `input`, set ordered effects with `setFilters(nodes)`, and adjust
+`output.gain` for listener or per-source volume. Its output accepts parallel FFT
+taps. `spatial.createPanner(emitter, bus.input, configure)` connects a scene-bound
+panner facing local −Z. Standard Web Audio panner options control attenuation,
+cone angles and stereo rendering. Call the returned `dispose()` to release it.
+Buffer players support `detune` in cents and `play(offset, delay)` in seconds.
+Media-element, media-stream and procedural Web Audio sources can connect directly
+to a bus or positional panner and retain their native transport.
