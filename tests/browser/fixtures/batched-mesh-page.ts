@@ -96,7 +96,11 @@ export async function probeBatchedMesh(backend: "webgl" | "webgpu") {
     batch.setDrawRangeAt(a, 0, 6);
     batch.setMatrixAt(b, new Matrix4().makeTranslation(4, 0, 0.3));
     const moved = await draw();
-    return { sorted, hidden, ranged, moved };
+    material.vertexColors = false;
+    batch.setColorAt(a, [0, 1, 0, 1]);
+    batch.perObjectFrustumCulled = true;
+    const tinted = await draw();
+    return { sorted, hidden, ranged, moved, tinted };
   } finally {
     batch.dispose();
     material.dispose();

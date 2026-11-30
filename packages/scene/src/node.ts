@@ -38,7 +38,7 @@ import {
   type ComponentHost,
   type ComponentType,
 } from "@fourjs/core";
-import { Quaternion, Vector3 } from "@fourjs/math";
+import { Quaternion, Vector3, type Matrix4 } from "@fourjs/math";
 
 import {
   DEFAULT_TRANSFORM_AUTHORITY,
@@ -292,6 +292,21 @@ export abstract class Node
 
   /** Local transform (§7). Never replaced — write into it. */
   readonly transform: Transform = new Transform();
+
+  /** Composes this node's parent and local matrices for simulation, queries and interpolated rendering. */
+  composeWorldMatrix(parent: Matrix4, local: Matrix4, out: Matrix4): Matrix4 {
+    return out.copy(parent).multiply(local);
+  }
+
+  /** Converts a world matrix to local coordinates under the proposed invertible parent. */
+  localMatrixFromWorld(parent: Matrix4, world: Matrix4, out: Matrix4): Matrix4 {
+    return out.copy(parent).invert().multiply(world);
+  }
+
+  /** Whether lookAt must remove the parent's rotation from the desired world orientation. */
+  protected get inheritsRotation(): boolean {
+    return true;
+  }
 
   /** Whether this node renders (§6). Default `true`. */
   visible = true;
@@ -662,7 +677,7 @@ export abstract class Node
     worldRotationScratch.setFromLookDirection(aimScratch, up);
 
     const parent = this.#parent;
-    if (parent === null) {
+    if (parent === null || !this.inheritsRotation) {
       this.transform.rotation.copy(worldRotationScratch);
       return this;
     }

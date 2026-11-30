@@ -47,8 +47,17 @@ export function reparentPreservingWorld(node: Node, parent: Node | null): void {
         "INVALID_SCENE_GRAPH",
         "Cannot reparent a node beneath itself.",
       );
-  const local = resolveWorldTransform(node, new Matrix4());
-  if (parent) local.premultiply(inverseWorld(parent));
+  const world = resolveWorldTransform(node);
+  const local = new Matrix4();
+  if (parent) {
+    const parentWorld = resolveWorldTransform(parent);
+    if (parentWorld.determinant() === 0)
+      throw new FourError(
+        "INVALID_SCENE_GRAPH",
+        "Cannot invert a singular world transform.",
+      );
+    node.localMatrixFromWorld(parentWorld, world, local);
+  } else local.copy(world);
   const t = node.transform;
   if (t.matrixAutoUpdate) {
     // Matrix4.decompose extracts unsigned lengths. Give a reflected basis a
