@@ -1,3 +1,4 @@
+import { threePrimitiveSources } from "./three-instance-sources.js";
 import { threeObjectOptics } from "./three-object-optics.js";
 import {
   parseThreeAnimationClip,
@@ -181,6 +182,18 @@ export function parseThreeObject(
         uvs1: source.uvs1,
         indices,
       });
+    threePrimitiveSources.set(view, {
+      geometry: source,
+      kind: points
+        ? "points"
+        : type === "Line"
+          ? "line-strip"
+          : type === "LineLoop"
+            ? "line-loop"
+            : "line-segments",
+      start,
+      count,
+    });
     cache.set(key, view);
     return view;
   }

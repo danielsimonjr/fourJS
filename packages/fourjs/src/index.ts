@@ -385,6 +385,12 @@ export {
   type ThreeObjectAsset,
   type ThreeObjectImportOptions,
 } from "./three-object.js";
+
+export {
+  SceneRaycaster,
+  type SceneRayHit,
+  type SceneRaycastObject,
+} from "./scene-raycaster.js";
 export {
   writeThreeCamera,
   type ThreeCameraRecord,
