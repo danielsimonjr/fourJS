@@ -107,7 +107,10 @@ export function bindWebglBufferAttribute(
     if (fields.get(name) === record) fields.delete(name);
   };
 }
-/** @internal Resolves a named field only for its owning GL context. */
+/**
+ * Resolves a named field only for its owning GL context.
+ * @internal
+ */
 export function borrowedWebglField(
   geometry: Geometry,
   context: object,
