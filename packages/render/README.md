@@ -225,6 +225,12 @@ Use `new StereoCamera({ aspect: 1 })` for full-frame eye targets. Update the rig
 
 `createParallaxBarrierPass({ left, right, target })` selects one complete eye pixel per physical destination row, starting with the right eye at the bottom. To render directly to the drawing buffer, pass `drawingBuffer: canvas` in place of `target`. Row parity follows destination resizing independently of the eye-target resolution.
 
+### Dot screen and film effects
+
+`DotScreenPass` rotates and scales a halftone pattern in source-pixel coordinates. Edit its `center`, `angle` or `scale` and call `pass.render(renderer, source, target)` after rendering the scene. It reads the current source dimensions each frame.
+
+`FilmPass(intensity, grayscale)` adds animated grain. Call `pass.render(renderer, source, target, deltaSeconds)` to advance its clock. For a declarative screen-effect pass, `film.effect(timeSeconds)` evaluates at an absolute time and `dots.effect(source.width, source.height)` produces the halftone graph. Both preserve source alpha and use the native screen shader pipeline.
+
 ### Temporal antialiasing for static scenes
 
 Create a `TemporalAntialiasingPass` per independent view. Call `pass.render(renderer, scene, camera, target, sampleLevel)` on successive frames. Each call captures up to `2 ** sampleLevel` jittered views (levels 0–5, default 0). Until all 32 samples arrive, a centered capture contributes the remaining weight. Later calls copy the converged image. The pass shifts the authored projection in pixel units and restores it after sampling, including tiled, off-axis and custom matrices. Register the backend node-material pipeline before initialization and register the WebGL effect pipeline for copies.
