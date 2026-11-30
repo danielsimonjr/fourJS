@@ -29,7 +29,7 @@ import {
   type ShaderExpression,
 } from "@fourjs/materials";
 import { encodeFloat16, Texture } from "@fourjs/render";
-import { linear, mix } from "./skyscraper-palette.js";
+import { linearSwatchFromHex as linear, mix } from "./skyscraper-palette.js";
 
 const recordTexels = 32;
 const fabric = [

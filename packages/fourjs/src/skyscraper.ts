@@ -29,7 +29,13 @@ import {
 } from "@fourjs/geometry";
 import { StandardMaterial, type NodeMaterial } from "@fourjs/materials";
 import type { ColorRGB } from "@fourjs/math";
-import { hash, linear, mix, roomRandom, times } from "./skyscraper-palette.js";
+import {
+  hash,
+  linearSwatchFromHex as linear,
+  mix,
+  roomRandom,
+  times,
+} from "./skyscraper-palette.js";
 import {
   furnishRoom,
   createStockAtlas,

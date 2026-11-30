@@ -24,7 +24,7 @@
  */
 import { srgbToLinear, type ColorRGB } from "@fourjs/math";
 /** Converts a packed sRGB swatch to the linear material working space. */
-export const linear = (hex: number): ColorRGB => [
+export const linearSwatchFromHex = (hex: number): ColorRGB => [
   srgbToLinear(((hex >>> 16) & 255) / 255),
   srgbToLinear(((hex >>> 8) & 255) / 255),
   srgbToLinear((hex & 255) / 255),
