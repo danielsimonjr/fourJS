@@ -149,3 +149,4 @@ export {
   worldToLocal,
   reparentPreservingWorld,
 } from "./reparent.js";
+export { copyCamera } from "./camera-copy.js";

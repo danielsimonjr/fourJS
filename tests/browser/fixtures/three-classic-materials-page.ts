@@ -173,10 +173,262 @@ async function sample(gpu: boolean) {
     native.dispose();
   }
 }
+async function alphaSamples(gpu: boolean) {
+  registerNodeMaterialPipeline();
+  registerWebgpuNodeMaterialPipeline();
+  const native = gpu ? new WebgpuRenderer() : new WebglRenderer();
+  await native.initialize({ canvas: document.createElement("canvas") });
+  const ref = new THREE.WebGLRenderer({ antialias: false }),
+    size = 48,
+    rt = new THREE.WebGLRenderTarget(size, size),
+    target = new RenderTarget({ width: size, height: size });
+  const scene = new THREE.Scene(),
+    eye = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
+  eye.position.z = 2;
+  const mask = new THREE.DataTexture(
+    Uint8Array.of(
+      255,
+      0,
+      0,
+      255,
+      0,
+      80,
+      255,
+      255,
+      255,
+      170,
+      0,
+      255,
+      0,
+      255,
+      255,
+      255,
+    ),
+    4,
+    1,
+  );
+  mask.needsUpdate = true;
+  const shape = new THREE.PlaneGeometry(2, 2);
+  const rows = [];
+  try {
+    for (const C of [THREE.MeshLambertMaterial, THREE.MeshPhongMaterial]) {
+      const m = new C({ emissive: 0xffffff, alphaMap: mask, opacity: 0.8 });
+      const mesh = new THREE.Mesh(shape, m);
+      scene.add(eye, mesh);
+      for (const kind of ["cutoff", "hash", "both", "transparent"] as const) {
+        m.alphaTest = kind === "hash" ? 0 : 0.3;
+        m.alphaHash = kind === "hash" || kind === "both";
+        m.transparent = kind === "transparent";
+        m.needsUpdate = true;
+        scene.updateMatrixWorld(true);
+        ref.setRenderTarget(rt);
+        ref.render(scene, eye);
+        const expected = new Uint8Array(4 * size * size);
+        ref.readRenderTargetPixels(rt, 0, 0, size, size, expected);
+        const imported = parseThreeObject(scene.toJSON());
+        try {
+          resolveWorldTransforms(imported.root);
+          native.render(
+            imported.root,
+            [
+              {
+                ...createFullscreenViewport(
+                  imported.nodes.get(eye.uuid) as OrthographicCamera,
+                ),
+                clearColor: [0, 0, 0, 1],
+              },
+            ],
+            undefined,
+            target,
+          );
+          const actual = new Uint8Array(await native.readPixels(target));
+          const counts = (pixels: Uint8Array) =>
+            Array.from({ length: 4 }, (_, band) => {
+              let n = 0;
+              for (let y = 0; y < size; y++)
+                for (let x = band * 12; x < (band + 1) * 12; x++)
+                  if (pixels[4 * (y * size + x)] > 0) n++;
+              return n;
+            });
+          let maxError = 0;
+          for (let i = 0; i < actual.length; i++)
+            maxError = Math.max(maxError, Math.abs(actual[i] - expected[i]));
+          rows.push({
+            kind,
+            actual: counts(actual),
+            reference: counts(expected),
+            maxError,
+          });
+        } finally {
+          imported.dispose();
+        }
+      }
+      scene.remove(mesh);
+      m.dispose();
+    }
+    return rows;
+  } finally {
+    shape.dispose();
+    mask.dispose();
+    rt.dispose();
+    target.dispose();
+    ref.dispose();
+    native.dispose();
+  }
+}
+async function environmentSamples(gpu: boolean) {
+  registerNodeMaterialPipeline();
+  registerWebgpuNodeMaterialPipeline();
+  const native = gpu ? new WebgpuRenderer() : new WebglRenderer();
+  await native.initialize({ canvas: document.createElement("canvas") });
+  const ref = new THREE.WebGLRenderer({ antialias: false }),
+    size = 15,
+    rt = new THREE.WebGLRenderTarget(size, size),
+    target = new RenderTarget({ width: size, height: size });
+  const faces = Array.from(
+    { length: 6 },
+    (_, f) =>
+      new THREE.DataTexture(
+        Uint8Array.from({ length: 64 }, (_, i) =>
+          i % 4 === 3 ? 255 : (40 + 31 * f + 17 * (i % 4)) % 255,
+        ),
+        4,
+        4,
+      ),
+  );
+  const cube = new THREE.CubeTexture(faces);
+  cube.minFilter = cube.magFilter = THREE.NearestFilter;
+  cube.generateMipmaps = false;
+  cube.needsUpdate = true;
+  const panorama = new THREE.DataTexture(
+    Uint8Array.from({ length: 64 * 32 * 4 }, (_, i) =>
+      i % 4 === 3
+        ? 255
+        : i % 4 === 0
+          ? (Math.floor(i / 4) % 64) * 3
+          : i % 4 === 1
+            ? Math.floor(i / 256) * 7
+            : 100,
+    ),
+    64,
+    32,
+  );
+  panorama.magFilter = panorama.minFilter = THREE.LinearFilter;
+  panorama.needsUpdate = true;
+  const mask = new THREE.DataTexture(
+    Uint8Array.of(55, 255, 0, 255, 190, 0, 255, 255),
+    2,
+    1,
+  );
+  mask.needsUpdate = true;
+  const scene = new THREE.Scene(),
+    eye = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 10),
+    perspective = new THREE.PerspectiveCamera(48, 1, 0.1, 10);
+  eye.position.z = 2;
+  perspective.position.z = 2;
+  scene.add(eye, perspective);
+  const plane = new THREE.PlaneGeometry(4, 4),
+    rows = [];
+  try {
+    for (const C of [THREE.MeshLambertMaterial, THREE.MeshPhongMaterial]) {
+      const m = new C({
+        emissive: 0x827953,
+        color: 0x402010,
+        side: THREE.DoubleSide,
+        specularMap: mask,
+        reflectivity: 0.72,
+      });
+      const mesh = new THREE.Mesh(plane, m);
+      mesh.rotation.y = 0.4;
+      scene.add(mesh);
+      for (const [kind, tex, combine, refract, angle, camera] of [
+        ["multiply", cube, THREE.MultiplyOperation, false, 0, eye],
+        ["mix", cube, THREE.MixOperation, false, 1.15, perspective],
+        ["add", cube, THREE.AddOperation, false, -1.25, eye],
+        ["refract", cube, THREE.MixOperation, true, 0, perspective],
+        ["panorama", panorama, THREE.MixOperation, false, 0.3, eye],
+        [
+          "refract-panorama",
+          panorama,
+          THREE.MixOperation,
+          true,
+          0.2,
+          perspective,
+        ],
+      ] as const) {
+        tex.mapping =
+          tex === cube
+            ? refract
+              ? THREE.CubeRefractionMapping
+              : THREE.CubeReflectionMapping
+            : refract
+              ? THREE.EquirectangularRefractionMapping
+              : THREE.EquirectangularReflectionMapping;
+        m.envMap = tex;
+        m.combine = combine;
+        m.envMapRotation.set(0.16, angle, 0.1, "ZYX");
+        m.refractionRatio = 0.76;
+        m.envMapIntensity = 0.37;
+        m.needsUpdate = true;
+        scene.updateMatrixWorld(true);
+        ref.setRenderTarget(rt);
+        ref.render(scene, camera);
+        const expected = new Uint8Array(4 * size * size);
+        ref.readRenderTargetPixels(rt, 0, 0, size, size, expected);
+        const imported = parseThreeObject(scene.toJSON());
+        try {
+          resolveWorldTransforms(imported.root);
+          native.render(
+            imported.root,
+            [
+              {
+                ...createFullscreenViewport(
+                  imported.nodes.get(camera.uuid) as OrthographicCamera,
+                ),
+                clearColor: [0, 0, 0, 1],
+              },
+            ],
+            undefined,
+            target,
+          );
+          const actual = new Uint8Array(await native.readPixels(target));
+          const picks = (b: Uint8Array) =>
+            [4, 7, 10].flatMap((x) =>
+              Array.from(b.slice((7 * size + x) * 4, (7 * size + x) * 4 + 3)),
+            );
+          rows.push({
+            kind,
+            reference: picks(expected),
+            native: picks(actual),
+          });
+        } finally {
+          imported.dispose();
+        }
+      }
+      scene.remove(mesh);
+      m.dispose();
+    }
+    return rows;
+  } finally {
+    plane.dispose();
+    cube.dispose();
+    panorama.dispose();
+    for (const f of faces) f.dispose();
+    mask.dispose();
+    target.dispose();
+    rt.dispose();
+    native.dispose();
+    ref.dispose();
+  }
+}
 declare global {
   interface Window {
     classicMaterialSamples: typeof sample;
+    classicAlphaSamples: typeof alphaSamples;
+    classicEnvironmentSamples: typeof environmentSamples;
   }
 }
 window.classicMaterialSamples = sample;
+window.classicAlphaSamples = alphaSamples;
+window.classicEnvironmentSamples = environmentSamples;
 document.body.dataset.classicMaterials = "ready";

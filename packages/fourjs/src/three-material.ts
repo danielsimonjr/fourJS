@@ -1,5 +1,6 @@
 import { jsonLoader, type AssetLoader } from "@fourjs/assets";
-import { Matrix3 } from "@fourjs/math";
+import { Matrix3, Matrix4 } from "@fourjs/math";
+import { parseThreeEuler } from "./three-euler.js";
 import { readThreeColor as color } from "./three-color.js";
 import {
   createClassicLightingMaterial,
@@ -98,9 +99,7 @@ const defaults: Document = {
   visible: true,
   toneMapped: true,
   flatShading: false,
-  envMapIntensity: 1,
   retroreflectivity: 0,
-  refractionRatio: 0.98,
   blendSrc: 204,
   blendDst: 205,
   blendEquation: 100,
@@ -221,11 +220,16 @@ export function parseThreeMaterial(
     if (get(field, neutral) !== neutral) fail(field);
   const env = get("envMapRotation", [0, 0, 0, "XYZ"]);
   if (
-    !Array.isArray(env) ||
-    env.length !== 4 ||
-    env.slice(0, 3).some((n) => n !== 0)
+    !classic &&
+    (!Array.isArray(env) ||
+      env.length !== 4 ||
+      env.slice(0, 3).some((n) => n !== 0))
   )
     fail("envMapRotation");
+  const refractionRatio = num("refractionRatio", 0.98),
+    envIntensity = num("envMapIntensity", 1);
+  if (!classic && refractionRatio !== 0.98) fail("refractionRatio");
+  if (!classic && envIntensity !== 1) fail("envMapIntensity");
   const baseColor = [...color(get("color", 0xffffff), "color"), 1] as const;
   const alpha = num("alphaTest", 0),
     vertexColors = bool("vertexColors", false),
@@ -239,11 +243,14 @@ export function parseThreeMaterial(
     unlit: basic,
   };
   const transforms: Partial<
-    Record<StandardTextureSlot | "lightMap" | "bumpMap", TextureUvTransform>
+    Record<
+      StandardTextureSlot | "lightMap" | "bumpMap" | "alphaMap",
+      TextureUvTransform
+    >
   > = {};
   const cache = new Map<string, MaterialTexture>();
   function bind(
-    slot: StandardTextureSlot | "lightMap" | "bumpMap",
+    slot: StandardTextureSlot | "lightMap" | "bumpMap" | "alphaMap",
     value: unknown,
   ) {
     if (value == null) return;
@@ -255,7 +262,7 @@ export function parseThreeMaterial(
     if (texture.disposed || (texture.dimension ?? "2d") !== "2d")
       fail(slot + " texture");
     cache.set(value, texture);
-    if (slot !== "bumpMap") config[slot] = texture;
+    if (slot !== "bumpMap" && slot !== "alphaMap") config[slot] = texture;
     const transform = uv(def);
     if (slot !== "lightMap" || classic) {
       if (transform) transforms[slot] = transform;
@@ -267,8 +274,37 @@ export function parseThreeMaterial(
   }
   bind("map", get("map"));
   if (classic) {
-    if (num("reflectivity", 1) !== 1) fail("reflectivity");
-    if (alpha || alphaHash) fail("alphaTest/alphaHash");
+    const reflectivity = num("reflectivity", 1),
+      envId = get("envMap");
+    const combine =
+      (["multiply", "mix", "add"] as const)[num("combine", 0)] ??
+      fail("combine");
+    const orientation = parseThreeEuler(env);
+    const environmentRotation = new Matrix3()
+      .setFromMatrix4(new Matrix4().makeRotationFromEuler(orientation))
+      .transpose();
+    let environmentMap: MaterialTexture | undefined;
+    let environmentMode: "reflection" | "refraction" = "reflection";
+    if (envId != null) {
+      if (typeof envId !== "string") fail("envMap");
+      const def = definitions.get(envId),
+        resolved = cache.get(envId) ?? options.resolveTexture?.(envId, def);
+      if (!resolved || resolved.disposed) fail("unresolved envMap");
+      const cube = resolved.dimension === "cube";
+      const mapping = def?.mapping ?? (cube ? 301 : 303);
+      if (
+        cube
+          ? mapping !== 301 && mapping !== 302
+          : (resolved.dimension ?? "2d") !== "2d" ||
+            (mapping !== 303 && mapping !== 304)
+      )
+        fail("envMap mapping");
+      environmentMap = resolved;
+      environmentMode =
+        mapping === 302 || mapping === 304 ? "refraction" : "reflection";
+      cache.set(envId, resolved);
+    }
+    const alphaMap = bind("alphaMap", get("alphaMap"));
     const emissive = color(
       get("emissive", 0),
       "emissive",
@@ -280,7 +316,8 @@ export function parseThreeMaterial(
       ? color(get("specular", 0x111111), "specular")
       : undefined;
     const shininess = phong ? num("shininess", 30) : undefined;
-    if (phong) bind("specularIntensityMap", get("specularMap"));
+    const mask = get("specularMap");
+    if (phong || environmentMap) bind("specularIntensityMap", mask);
     const normalMap = bind("normalMap", get("normalMap")),
       bumpMap = bind("bumpMap", get("bumpMap"));
     const normalMapType = num("normalMapType", 0),
@@ -307,9 +344,19 @@ export function parseThreeMaterial(
         specularMap: transforms.specularIntensityMap,
         normalMap: transforms.normalMap,
         bumpMap: transforms.bumpMap,
+        alphaMap: transforms.alphaMap,
         aoMap: transforms.occlusionMap,
         lightMap: transforms.lightMap,
       },
+      environmentMap,
+      environmentMode,
+      environmentCombine: combine,
+      environmentRotation,
+      reflectivity,
+      refractionRatio,
+      alphaMap,
+      alphaCutoff: alpha,
+      alphaHash,
       normalMap,
       normalSpace: normalMapType === 1 ? "object" : "tangent",
       normalScale,

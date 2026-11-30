@@ -1,13 +1,27 @@
 import * as T from "three";
+import { parseThreeObject } from "fourJS";
 import { VolumeRenderShader1 } from "three/addons/shaders/VolumeShader.js";
-import { Matrix4, Vector3 } from "@fourjs/math";
+import { Box3, Matrix4, Vector3 } from "@fourjs/math";
 import { Texture, RenderTarget, type ScalarVolume } from "@fourjs/render";
-import { WebglRenderer, WebglScalarVolumePass } from "@fourjs/render-webgl";
-import { WebgpuRenderer, WebgpuScalarVolumePass } from "@fourjs/render-webgpu";
-import { OrthographicCamera, PerspectiveCamera } from "@fourjs/scene";
+import {
+  queryBoundsVisibility as glQuery,
+  WebglRenderer,
+  WebglScalarVolumePass,
+} from "@fourjs/render-webgl";
+import {
+  queryBoundsVisibility as gpuQuery,
+  WebgpuRenderer,
+  WebgpuScalarVolumePass,
+} from "@fourjs/render-webgpu";
+import {
+  OrthographicCamera,
+  PerspectiveCamera,
+  resolveWorldTransforms,
+  createFullscreenViewport,
+} from "@fourjs/scene";
 
 /** Compares every projected pixel of an asymmetric scalar field with the stock r187 volume shader. */
-async function probe(gpu: boolean) {
+async function probe(gpu: boolean, reversedDepthBuffer = false) {
   const size = 16,
     w = 34,
     h = 32,
@@ -64,7 +78,10 @@ async function probe(gpu: boolean) {
   const target = new RenderTarget({ width: w, height: h });
   const renderer = gpu ? new WebgpuRenderer() : new WebglRenderer();
   const pass = gpu ? new WebgpuScalarVolumePass() : new WebglScalarVolumePass();
-  await renderer.initialize({ canvas: document.createElement("canvas") });
+  await renderer.initialize({
+    canvas: document.createElement("canvas"),
+    reversedDepthBuffer,
+  });
   const ref = new T.WebGLRenderer({ alpha: true, antialias: false }),
     rt = new T.WebGLRenderTarget(w, h);
   ref.setClearColor(0, 0);
@@ -92,6 +109,13 @@ async function probe(gpu: boolean) {
   const geo = new T.BoxGeometry(size, size, size).translate(7.5, 7.5, 7.5),
     mesh = new T.Mesh(geo, material);
   mesh.position.set(-7.5, -7.5, -7.5);
+  const panelGeometry = new T.BufferGeometry().copy(
+    new T.PlaneGeometry(7.63, 8.37),
+  );
+  const panelMaterial = new T.MeshBasicMaterial({ color: 0x00ff00 });
+  const panel = new T.Mesh(panelGeometry, panelMaterial);
+  const panelScene = new T.Scene().add(panel);
+  panel.renderOrder = -1;
   const scene = new T.Scene().add(mesh),
     out = [];
   try {
@@ -122,39 +146,118 @@ async function probe(gpu: boolean) {
         volume.mode = mode;
         uniforms.u_renderstyle.value = mode === "mip" ? 0 : 1;
         uniforms.u_renderthreshold.value = volume.threshold ?? 0.5;
-        if (renderer instanceof WebgpuRenderer)
-          (pass as WebgpuScalarVolumePass).render(
-            renderer,
-            target,
-            volume,
-            cam,
-          );
-        else
-          (pass as WebglScalarVolumePass).render(renderer, target, volume, cam);
-        const actual = new Uint8Array(await renderer.readPixels(target)),
-          reference = new Uint8Array(w * h * 4);
-        ref.render(scene, refCam);
-        ref.readRenderTargetPixels(rt, 0, 0, w, h, reference);
-        let sum = 0,
-          bad = 0,
-          visible = 0,
-          diff = 0;
-        for (let i = 0; i < actual.length; i += 4) {
-          if (reference[i + 3] > 12) visible++;
-          if (actual[i + 3] > 12 !== reference[i + 3] > 12) bad++;
-          for (let c = 0; c < 4; c++) {
-            sum += Math.abs(actual[i + c] - reference[i + c]);
-            diff = Math.max(diff, Math.abs(actual[i + c] - reference[i + c]));
+        for (const placement of [
+          "standalone",
+          "front",
+          "inside",
+          "behind",
+        ] as const) {
+          volume.depthComposite = placement !== "standalone";
+          if (volume.depthComposite) {
+            panel.quaternion.copy(refCam.quaternion);
+            panel.position
+              .copy(refCam.position)
+              .normalize()
+              .multiplyScalar(
+                placement === "front" ? 15 : placement === "inside" ? 0 : -15,
+              );
+            panelScene.add(panel);
+            panelScene.updateMatrixWorld(true);
+            const imported = parseThreeObject(panelScene.toJSON());
+            try {
+              resolveWorldTransforms(imported.root);
+              renderer.render(
+                imported.root,
+                [
+                  {
+                    ...createFullscreenViewport(cam),
+                    clearColor: [0, 0, 0, 0],
+                  },
+                ],
+                undefined,
+                target,
+              );
+            } finally {
+              imported.dispose();
+            }
+            scene.add(panel);
+          } else {
+            panel.removeFromParent();
           }
+          if (renderer instanceof WebgpuRenderer)
+            (pass as WebgpuScalarVolumePass).render(
+              renderer,
+              target,
+              volume,
+              cam,
+            );
+          else
+            (pass as WebglScalarVolumePass).render(
+              renderer,
+              target,
+              volume,
+              cam,
+            );
+          let depthVisibility: boolean[] | undefined;
+          if (placement === "behind") {
+            // The panel is 15 world units behind the origin. A query behind the volume exit, but in front of the panel, must fail after the volume writes its depth.
+            const boxes = [-5, -12].map((distance) => {
+              const center = cam.position
+                .clone()
+                .normalize()
+                .multiplyScalar(distance);
+              return new Box3(
+                center.clone().addScalar(-0.04),
+                center.clone().addScalar(0.04),
+              );
+            });
+            const projection = new Matrix4()
+              .copy(cam.projectionMatrix)
+              .multiply(cam.viewMatrix);
+            depthVisibility = Array.from(
+              await (renderer instanceof WebglRenderer
+                ? glQuery(renderer, target, projection, boxes)
+                : gpuQuery(renderer, target, projection, boxes)),
+            );
+          }
+          const actual = new Uint8Array(await renderer.readPixels(target)),
+            reference = new Uint8Array(w * h * 4);
+          ref.render(scene, refCam);
+          ref.readRenderTargetPixels(rt, 0, 0, w, h, reference);
+          let sum = 0,
+            bad = 0,
+            visible = 0,
+            actualGreen = 0,
+            green = 0,
+            volumePixels = 0,
+            diff = 0;
+          for (let i = 0; i < actual.length; i += 4) {
+            if (actual[i + 1] === 255 && actual[i] === 0) actualGreen++;
+            if (reference[i + 3] > 12) {
+              visible++;
+              if (reference[i + 1] === 255 && reference[i] === 0) green++;
+              else volumePixels++;
+            }
+            if (actual[i + 3] > 12 !== reference[i + 3] > 12) bad++;
+            for (let c = 0; c < 4; c++) {
+              sum += Math.abs(actual[i + c] - reference[i + c]);
+              diff = Math.max(diff, Math.abs(actual[i + c] - reference[i + c]));
+            }
+          }
+          out.push({
+            mode,
+            perspective,
+            placement,
+            green,
+            volumePixels,
+            actualGreen,
+            depthVisibility,
+            visible,
+            bad,
+            mean: sum / actual.length,
+            diff,
+          });
         }
-        out.push({
-          mode,
-          perspective,
-          visible,
-          bad,
-          mean: sum / actual.length,
-          diff,
-        });
       }
     }
     return out;
@@ -164,6 +267,8 @@ async function probe(gpu: boolean) {
     data.dispose();
     colorMap.dispose();
     renderer.dispose();
+    panelGeometry.dispose();
+    panelMaterial.dispose();
     geo.dispose();
     material.dispose();
     colors.dispose();

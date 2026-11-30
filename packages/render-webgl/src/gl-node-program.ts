@@ -1,4 +1,5 @@
 import { integerSampleType } from "@fourjs/render";
+import { ALPHA_HASH_GLSL } from "./alpha-hash.js";
 import { GlNamedAttributes } from "./gl-named-attributes.js";
 import { drawGeometryRange, type GeometryRecord } from "./gl-geometry.js";
 import type { NodeRenderItem, ShaderCustomAttribute } from "@fourjs/render";
@@ -267,6 +268,10 @@ function nodeExpression(
       return node.kind === "modelMatrix" ? "model" : "viewProjection";
     case "modelViewProjection":
       return "(viewProjection * model)";
+    case "interpolate":
+      return `v_value${node.source}`;
+    case "fragmentPixel":
+      return "gl_FragCoord.xy";
     case "faceDirection":
       return "(gl_FrontFacing ? 1.0 : -1.0)";
     case "time":
@@ -519,6 +524,9 @@ export function emitShaderGraphGlsl(
   // subgraph and forwards a varying for every attribute the colour subgraph
   // reads; the fragment stage evaluates the colour subgraph.
   const fragmentAttributes = attributesUsed(graph, analysis.colorReachable);
+  const rule = graph.alphaDiscard;
+  if (rule?.hash && !fragmentAttributes.includes("position"))
+    fragmentAttributes.push("position");
   const vertexAttributes = attributesUsed(graph, analysis.offsetReachable);
   const declared = new Set<ShaderAttributeName>(["position"]);
   for (const name of [...vertexAttributes, ...fragmentAttributes]) {
@@ -546,6 +554,14 @@ export function emitShaderGraphGlsl(
   for (const field of fragmentCustom)
     vertex += `out ${field.type} v_named_${field.name};\n`;
   vertex += "\nuniform mat4 viewProjection;\nuniform mat4 model;\n";
+  for (const id of analysis.varyingSources)
+    vertex += `out ${analysis.nodeTypes[id]} v_value${id};\n`;
+  if (
+    graph.nodes.some(
+      (n, i) => n.kind === "light" && analysis.offsetReachable[i],
+    )
+  )
+    vertex += emitLightDeclarations(["cameraPosition"]);
   vertex += emitTimeDeclaration(graph, analysis.offsetReachable);
   vertex += emitUniformDeclarations(graph, analysis.offsetReachable);
   for (const name of fragmentAttributes) {
@@ -582,17 +598,23 @@ export function emitShaderGraphGlsl(
     vertex += `  ${VARYING_NAMES[name]} = ${VERTEX_ATTRIBUTE_REFERENCES[name]};\n`;
   }
   const offset = graph.positionOffset;
+  if (offset !== undefined || analysis.varyingSources.length) {
+    vertex += emitLocals(graph, analysis, analysis.offsetReachable, "vertex");
+    for (const id of analysis.varyingSources)
+      vertex += `  v_value${id} = n${id};\n`;
+  }
   if (offset === undefined) {
     vertex +=
       "  gl_Position = viewProjection * model * vec4(position, 1.0);\n}\n";
   } else {
-    vertex += emitLocals(graph, analysis, analysis.offsetReachable, "vertex");
     vertex += `  gl_Position = viewProjection * model * vec4(position + n${String(
       offset,
     )}, 1.0);\n}\n`;
   }
 
   let fragment = "#version 300 es\nprecision highp float;\n\n";
+  for (const id of analysis.varyingSources)
+    fragment += `in ${analysis.nodeTypes[id]} v_value${id};\n`;
   for (const name of fragmentAttributes) {
     fragment += `in ${VARYING_TYPES[name]} ${VARYING_NAMES[name]};\n`;
   }
@@ -646,12 +668,24 @@ vec2 matcapUv(vec3 position, vec3 normal, vec3 eye) {
   }
   if (analysis.reflection.directionalShadow)
     fragment += "#define FOUR_DIRECTIONAL_NODE\n" + SHADOW_GLSL;
+  if (rule?.hash) fragment += ALPHA_HASH_GLSL + "\n";
   fragment += emitLightDeclarations(analysis.reflection.lights);
   fragment += analysis.reflection.textures.map(samplerDeclaration).join("");
   fragment += "\nout vec4 fragColor;\n\nvoid main() {\n";
   fragment += emitLocals(graph, analysis, analysis.colorReachable, "fragment");
   fragment += `  vec4 c = n${String(graph.color)};\n`;
-  fragment += "  fragColor = vec4(c.rgb, c.a * opacity);\n}\n";
+  if (rule) {
+    fragment += "  float alpha = c.a * opacity;\n";
+    if (rule.cutoff) {
+      const cutoff = glslNumber(rule.cutoff);
+      fragment += rule.smooth
+        ? `  alpha = smoothstep(${cutoff}, ${cutoff} + max(fwidth(alpha), 1e-8), alpha); if (alpha == 0.0) discard;\n`
+        : `  if (alpha < ${cutoff}) discard;\n`;
+    }
+    if (rule.hash)
+      fragment += "  if (alpha < hashThreshold(v_position)) discard;\n";
+    fragment += `  fragColor = vec4(c.rgb, ${rule.opaque ? "1.0" : "alpha"});\n}\n`;
+  } else fragment += "  fragColor = vec4(c.rgb, c.a * opacity);\n}\n";
 
   return {
     domain: "surface",

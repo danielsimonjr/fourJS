@@ -5,6 +5,59 @@ import { build } from "vite";
 import { loadProbe } from "./cube-background-check.js";
 
 export function registerTextureUploadTest(): void {
+  test("matches r187 classic environment reflection, refraction and blending", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "three-classic-materials-page.ts",
+      "[data-classic-materials='ready']",
+    );
+    const rows = await page.evaluate(
+      (gpu) => window.classicEnvironmentSamples(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(rows).toHaveLength(12);
+    for (const row of rows)
+      row.reference.forEach((value, i) =>
+        expect(
+          Math.abs(value - row.native[i]),
+          JSON.stringify(row),
+        ).toBeLessThanOrEqual(row.kind.includes("panorama") ? 4 : 2),
+      );
+    expect(rows[0].reference).not.toEqual(rows[1].reference);
+    expect(rows[1].reference).not.toEqual(rows[3].reference);
+  });
+  test("matches Three classic material alpha masks and hash coverage", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "three-classic-materials-page.ts",
+      "[data-classic-materials='ready']",
+    );
+    const rows = await page.evaluate(
+      (gpu) => window.classicAlphaSamples(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(rows).toHaveLength(8);
+    for (const row of rows) {
+      if (row.kind === "cutoff" || row.kind === "transparent") {
+        expect(row.reference).toEqual([0, 0, 576, 576]);
+        expect(row.maxError).toBeLessThanOrEqual(2);
+      } else {
+        expect(row.actual[0]).toBe(0);
+        if (row.kind === "both") expect(row.actual[1]).toBe(0);
+        expect(row.actual[3]).toBeGreaterThan(row.actual[2]);
+        row.reference.forEach((n, i) =>
+          expect(
+            Math.abs(n - row.actual[i]),
+            JSON.stringify(row),
+          ).toBeLessThanOrEqual(45),
+        );
+      }
+    }
+  });
   test("matches authored Lambert and Phong scenes under ambient and direct lights", async ({
     page,
   }, info) => {

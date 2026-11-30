@@ -1,4 +1,5 @@
 import { countDraw } from "@fourjs/render";
+import { ALPHA_HASH_WGSL } from "./alpha-hash.js";
 import type { EffectDestinationRect } from "@fourjs/render";
 import { renderItemFace } from "@fourjs/render";
 import { wgpuPrimitive } from "./wgpu-material-face.js";
@@ -549,6 +550,10 @@ function nodeExpression(
       return node.kind === "modelMatrix" ? "node.model" : "node.viewProjection";
     case "modelViewProjection":
       return "(node.viewProjection * node.model)";
+    case "interpolate":
+      return `input.v_value${node.source}`;
+    case "fragmentPixel":
+      return "vec2<f32>(input.position.x, node.params.z - input.position.y)";
     case "faceDirection":
       return "select(-1.0, 1.0, frontFacing)";
     case "time":
@@ -860,6 +865,12 @@ fn matcapUv(position:vec3<f32>, normal:vec3<f32>, eye:vec3<f32>)->vec2<f32> {
   // The vertex stage declares the union of what either subgraph reads (plus
   // position); the fragment stage's attributes travel as varyings.
   const fragmentAttributes = attributesUsed(graph, analysis.colorReachable);
+  const rule = graph.alphaDiscard;
+  if (rule?.hash) {
+    code += ALPHA_HASH_WGSL + "\n";
+    if (!fragmentAttributes.includes("position"))
+      fragmentAttributes.push("position");
+  }
   const vertexAttributes = attributesUsed(graph, analysis.offsetReachable);
   const declared = new Set<ShaderAttributeName>(["position"]);
   for (const name of [...vertexAttributes, ...fragmentAttributes]) {
@@ -887,6 +898,9 @@ fn matcapUv(position:vec3<f32>, normal:vec3<f32>, eye:vec3<f32>)->vec2<f32> {
   for (const [index, input] of customVaryings.entries()) {
     code += `  @location(${String(fragmentAttributes.length + index)}) ${customInputName(input)} : ${WGSL_TYPES[input.type]},\n`;
   }
+  for (const [index, id] of analysis.varyingSources.entries()) {
+    code += `  @location(${fragmentAttributes.length + customVaryings.length + index}) v_value${id} : ${WGSL_TYPES[analysis.nodeTypes[id]]},\n`;
+  }
   code += "};\n\n@vertex\nfn ";
   code += `${VERTEX_ENTRY_POINT}(\n`;
   code += vertexStreams
@@ -904,8 +918,10 @@ fn matcapUv(position:vec3<f32>, normal:vec3<f32>, eye:vec3<f32>)->vec2<f32> {
     code += `  output.${name} = ${name};\n`;
   }
   const offset = graph.positionOffset;
-  if (offset !== undefined) {
+  if (offset !== undefined || analysis.varyingSources.length) {
     code += emitLocals(graph, context, analysis.offsetReachable, "vertex");
+    for (const id of analysis.varyingSources)
+      code += `  output.v_value${id} = n${id};\n`;
   }
   const displaced =
     offset === undefined ? "position" : `(position + n${String(offset)})`;
@@ -924,7 +940,18 @@ fn matcapUv(position:vec3<f32>, normal:vec3<f32>, eye:vec3<f32>)->vec2<f32> {
   code += `  let c = n${String(graph.color)};\n`;
   // §57's opacity multiplies the graph's alpha — the family rule, packed per
   // draw into `params.x`.
-  code += "  return vec4<f32>(c.rgb, c.a * node.params.x);\n}\n";
+  if (rule) {
+    code += "  var alpha = c.a * node.params.x;\n";
+    if (rule.cutoff) {
+      const cutoff = wgslNumber(rule.cutoff);
+      code += rule.smooth
+        ? `  alpha = smoothstep(${cutoff}, ${cutoff} + max(fwidth(alpha), 1e-8), alpha); if (alpha == 0.0) { discard; }\n`
+        : `  if (alpha < ${cutoff}) { discard; }\n`;
+    }
+    if (rule.hash)
+      code += "  if (alpha < hashThreshold(input.v_position)) { discard; }\n";
+    code += `  return vec4<f32>(c.rgb, ${rule.opaque ? "1.0" : "alpha"});\n}\n`;
+  } else code += "  return vec4<f32>(c.rgb, c.a * node.params.x);\n}\n";
 
   return {
     domain: "surface",
@@ -1428,7 +1455,7 @@ export class WgpuNodePipelineStore
     }
     staging[base + 32] = material.opacity ?? 1;
     staging[base + 33] = frame.renderTime;
-    staging[base + 34] = 0;
+    staging[base + 34] = frame.surfaceHeight ?? 0;
     staging[base + 35] = 0;
     let lane = base + 36;
     for (const uniform of record.emitted.uniforms) {

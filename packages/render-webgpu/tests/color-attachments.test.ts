@@ -98,6 +98,26 @@ it("updates borrowed volume resources with reusable pipelines and releases its u
     expect(() => pass.render(renderer, target, volume, camera)).toThrow(
       /unavailable/,
     );
+    const colorOnly = new RenderTarget({ width: 4, height: 4, depth: false });
+    try {
+      expect(() =>
+        pass.render(
+          renderer,
+          colorOnly,
+          { ...volume, depthComposite: true },
+          camera,
+        ),
+      ).toThrow(/depth/i);
+      pass.render(
+        renderer,
+        target,
+        { ...volume, depthComposite: true },
+        camera,
+      );
+      expect(rec.callsOf("device.createRenderPipeline")).toHaveLength(2);
+    } finally {
+      colorOnly.dispose();
+    }
     pass.dispose();
     expect(data.disposed || colorMap.disposed).toBe(false);
   } finally {

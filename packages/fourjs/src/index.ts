@@ -391,3 +391,7 @@ export {
   type SceneRayHit,
   type SceneRaycastObject,
 } from "./scene-raycaster.js";
+export {
+  writeThreeCamera,
+  type ThreeCameraRecord,
+} from "./three-camera-writer.js";

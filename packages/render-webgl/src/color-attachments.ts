@@ -33,10 +33,13 @@ export class WebglColorAttachmentPass {
     targets: readonly RenderTarget[],
     geometry?: BufferGeometry,
     drawFullscreen?: (gl: WebglContext, program: GlProgramHandle) => void,
+    useTargetDepth = false,
   ): void {
     validateColorAttachments(targets);
     if (Boolean(geometry) !== Boolean(this.shader.meshVertex))
       throw new Error("Mesh vertex stages require geometry.");
+    if (useTargetDepth && (targets.length !== 1 || !targets[0].depth))
+      throw new RangeError("Depth compositing requires one target with depth.");
     const [gl, cache, , geometries] = renderer[webglTargetResources]();
     if (!gl || !cache || renderer.contextLost)
       throw new Error("A live renderer is required.");
@@ -63,33 +66,44 @@ export class WebglColorAttachmentPass {
         this.context = gl;
         this.cache = cache;
       }
-      framebuffer = gl.createFramebuffer();
-      if (!framebuffer) throw new Error("Unable to allocate draw framebuffer.");
-      gl.bindFramebuffer(drawFramebuffer, framebuffer);
-      const buffers = records.map((r, i) => {
-        const location = GL.COLOR_ATTACHMENT0 + i;
-        if (r.multisample)
-          gl.framebufferRenderbuffer(
-            drawFramebuffer,
-            location,
-            GL.RENDERBUFFER,
-            r.multisample.color,
-          );
-        else
-          gl.framebufferTexture2D(
-            drawFramebuffer,
-            location,
-            GL.TEXTURE_2D,
-            r.texture,
-            0,
-          );
-        return location;
-      });
-      gl.drawBuffers(buffers);
-      if (
-        gl.checkFramebufferStatus(drawFramebuffer) !== GL.FRAMEBUFFER_COMPLETE
-      )
-        throw new Error("Incomplete color attachment framebuffer.");
+      if (useTargetDepth) {
+        const record = records[0];
+        gl.bindFramebuffer(
+          drawFramebuffer,
+          record.multisample?.framebuffer ?? record.framebuffer,
+        );
+      } else {
+        framebuffer = gl.createFramebuffer();
+        if (!framebuffer)
+          throw new Error("Unable to allocate draw framebuffer.");
+        gl.bindFramebuffer(drawFramebuffer, framebuffer);
+        const buffers = records.map((r, i) => {
+          const location = GL.COLOR_ATTACHMENT0 + i;
+          if (r.multisample)
+            gl.framebufferRenderbuffer(
+              drawFramebuffer,
+              location,
+              GL.RENDERBUFFER,
+              r.multisample.color,
+            );
+          else
+            gl.framebufferTexture2D(
+              drawFramebuffer,
+              location,
+              GL.TEXTURE_2D,
+              r.texture,
+              0,
+            );
+          return location;
+        });
+        gl.drawBuffers(buffers);
+        if (
+          gl.checkFramebufferStatus(drawFramebuffer) !== GL.FRAMEBUFFER_COMPLETE
+        )
+          throw new Error("Incomplete color attachment framebuffer.");
+      }
+      const oldDepthFunc = useTargetDepth ? Number(gl.getParameter(0x0b74)) : 0;
+      const oldDepthMask = useTargetDepth && Boolean(gl.getParameter(0x0b72));
       const program = gl.getParameter(0x8b8d) as GlProgramHandle | null;
       const viewport = gl.getParameter(0x0ba2) as [
           number,
@@ -109,6 +123,11 @@ export class WebglColorAttachmentPass {
       const enabled = flags.map((flag) => Boolean(gl.getParameter(flag)));
       try {
         flags.forEach((flag) => gl.disable(flag));
+        if (useTargetDepth) {
+          gl.enable(GL.DEPTH_TEST);
+          gl.depthFunc(renderer.reversedDepthBuffer ? GL.GEQUAL : GL.LEQUAL);
+          gl.depthMask(true);
+        }
         gl.colorMask(true, true, true, true);
         gl.viewport(0, 0, targets[0].width, targets[0].height);
         gl.useProgram(this.program);
@@ -132,6 +151,11 @@ export class WebglColorAttachmentPass {
         else gl.drawArrays(GL.TRIANGLES, 0, 3);
         for (const record of records) record.multisample?.resolve();
       } finally {
+        if (useTargetDepth) {
+          gl.disable(GL.DEPTH_TEST);
+          gl.depthFunc(oldDepthFunc);
+          gl.depthMask(oldDepthMask);
+        }
         flags.forEach((flag, i) => {
           if (enabled[i]) gl.enable(flag);
         });

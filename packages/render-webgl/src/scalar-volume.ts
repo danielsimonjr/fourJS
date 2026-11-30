@@ -21,14 +21,18 @@ export class WebglScalarVolumePass {
     glsl: scalarVolumeGlsl,
     wgsl: "",
   });
-  /** Replaces the target image with the volume projection. Empty rays become transparent. */
+  /** Projects into the target, optionally preserving scene color and testing the volume exit against target depth. */
   render(
     renderer: WebglRenderer,
     target: RenderTarget,
     volume: ScalarVolume,
     camera: Camera,
   ): void {
-    const params = scalarVolumeParameters(volume, camera);
+    const params = scalarVolumeParameters(
+      volume,
+      camera,
+      renderer.reversedDepthBuffer,
+    );
     const [, , textures] = renderer[webglTargetResources]();
     this.#pass.render(
       renderer,
@@ -63,6 +67,7 @@ export class WebglScalarVolumePass {
           gl.activeTexture(active);
         }
       },
+      volume.depthComposite,
     );
   }
   /** Releases the compiled program; the input textures and output target stay caller-owned. */
