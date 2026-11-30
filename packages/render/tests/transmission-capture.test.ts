@@ -117,3 +117,41 @@ it("retains stencil mask draws in the camera and clipped optical passes", () => 
     expect(items).toEqual(captures.opticalPass ? [mask, glass] : [mask]);
   });
 });
+
+it("packs a diffuse field and its optional attenuation/occlusion panel without capturing scene color", () => {
+  const captures = new TransmissionCapture(),
+    view = createFullscreenViewport(new OrthographicCamera(), "leaf");
+  const material = {
+    diffuseTransmission: 1,
+    diffuseTransmissionMap: {},
+    occlusionMap: {},
+  };
+  const item = { kind: "standard", material } as unknown as Extract<
+    RenderItem,
+    { kind: "standard" }
+  >;
+  const panels: unknown[] = [];
+  captures.prepare(
+    [item],
+    [view],
+    40,
+    10,
+    "rgba8",
+    false,
+    (items, tile, target) => {
+      expect(items).toEqual([item]);
+      panels.push([captures.diffusePass, tile.x, tile.width, target.width]);
+    },
+    64,
+  );
+  expect(panels).toEqual([
+    ["color", 0, 32, 64],
+    ["auxiliary", 32, 32, 64],
+  ]);
+  expect(captures.texture(view)).toBeNull();
+  expect(captures.diffusePass).toBeNull();
+  const texture = captures.diffuseTexture(view, item.material);
+  expect(texture).not.toBeNull();
+  captures.prepare([], [view], 40, 10, "rgba8", false, () => {});
+  expect(captures.diffuseTexture(view, item.material)).toBeNull();
+});

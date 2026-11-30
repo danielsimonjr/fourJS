@@ -4927,6 +4927,45 @@ describe("WebgpuRenderer standard surface maps (WP-W4.2)", () => {
       ),
     ).toBe(true);
   });
+  it("preserves diffuse transmission factors across paired, single and disabled optical passes", () => {
+    const material = Object.assign(new TestStandardMaterial(), {
+      diffuseTransmission: 0.625,
+      diffuseTransmissionColor: [0.375, 0.5, 1],
+      diffuseTransmissionMap: new TestTexture(),
+      diffuseTransmissionColorMap: new TestTexture(),
+      occlusionMap: new TestTexture(),
+      thicknessMap: new TestTexture(),
+      thickness: 0.75,
+      map: new TestTexture(),
+      alphaCutoff: 0.25,
+    });
+    const geometry = uvTriangle();
+    const render = () => draw(material, geometry);
+    render();
+    expect(drawUniformUpload(harness.gpu)).toContain(0.625);
+    expect(drawUniformUpload(harness.gpu)).toContain(0.375);
+    Object.assign(material, {
+      diffuseTransmissionColorMap: null,
+      thicknessMap: null,
+      occlusionMap: null,
+      alphaCutoff: null,
+    });
+    render();
+    Object.assign(material, {
+      diffuseTransmissionMap: null,
+      diffuseTransmissionColorMap: new TestTexture(),
+    });
+    render();
+    Object.assign(material, { diffuseTransmissionColorMap: null });
+    render();
+    material.diffuseTransmission = 0;
+    render();
+    expect(
+      surfaceGroups().every((group) =>
+        group.entries.every((entry) => entry.binding <= 22),
+      ),
+    ).toBe(true);
+  });
   it("encodes an optical field for independently transformed volume thickness and masked transmission", () => {
     const material = Object.assign(new TestStandardMaterial(), {
       transmission: 1,
@@ -5064,7 +5103,7 @@ describe("WebgpuRenderer standard surface maps (WP-W4.2)", () => {
     ).toBe(true);
     const words = drawUniformUpload(harness.gpu);
     const end = words.indexOf(0.375);
-    expect(end % (UNIFORM_STRIDE_BYTES / 4)).toBe(11);
+    expect(end % (UNIFORM_STRIDE_BYTES / 4)).toBe(27);
     expect(words.slice(end - 3, end + 1)).toEqual([2, 0.25, 0.5, 0.375]);
   });
   it("binds the surface group at group 2 for a normal map", () => {

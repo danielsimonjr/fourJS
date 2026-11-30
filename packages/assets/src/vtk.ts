@@ -13,9 +13,10 @@ import {
   type VtkAsset,
   type VtkPiece,
 } from "./vtk-data.js";
-import { readVtp } from "./vtk-xml.js";
+import { vtkGrid } from "./vtk-grid.js";
+import { readVtp, readVtkXmlInput } from "./vtk-xml.js";
 
-export type { VtkAsset } from "./vtk-data.js";
+export type { VtkAsset, VtkPrimitive } from "./vtk-data.js";
 /** Limits for encoded VTK files and cumulative decoded arrays. */
 export type VtkLoaderOptions = MeshLoaderOptions;
 
@@ -38,14 +39,16 @@ function readLegacy(bytes: Uint8Array, budget: VtkBudget): VtkAsset {
     if (cursor < bytes.length) cursor++;
     return result;
   }
-  if (!/^# vtk DataFile Version \d+\.\d+$/i.test(line()))
-    invalidVtk("Invalid legacy VTK header.");
+  const version = /^# vtk DataFile Version (\d+)\.(\d+)$/i.exec(line());
+  if (!version) invalidVtk("Invalid legacy VTK header.");
   line();
   const encoding = line();
   if (encoding !== "ASCII" && encoding !== "BINARY")
     invalidVtk("Invalid VTK encoding.");
-  if (line().replace(/\s+/g, " ") !== "DATASET POLYDATA")
-    invalidVtk("VTK requires a POLYDATA dataset.");
+  const dataset = line().replace(/\s+/g, " "),
+    grid = dataset === "DATASET UNSTRUCTURED_GRID";
+  if (!grid && dataset !== "DATASET POLYDATA")
+    invalidVtk("Unsupported VTK dataset.");
   const binary = encoding === "BINARY";
   function scalar(type: string): number {
     if (!binary) {
@@ -111,21 +114,68 @@ function readLegacy(bytes: Uint8Array, budget: VtkBudget): VtkAsset {
     return n;
   }
   const piece: VtkPiece = { positions: new Float32Array(0), cells: [] };
+  let gridCells:
+      { connectivity: Uint32Array; offsets: Uint32Array } | undefined,
+    gridTypes: Uint32Array | undefined;
   let hasPoints = false,
     cellCount = 0,
     attributeCount = 0,
     association = "";
   for (skip(); cursor < bytes.length; skip()) {
     const [key, a, b, c] = line().split(/\s+/);
-    if (key === "POINTS") {
+    if (key === "METADATA") {
+      // Legacy array information is text in both file encodings and ends at an empty line.
+      while (cursor < bytes.length && line() !== "") {}
+    } else if (key === "POINTS") {
       if (hasPoints) invalidVtk("Duplicate VTK POINTS section.");
       hasPoints = true;
       piece.positions = numbers(vtkCount(a) * 3, b);
     } else if (
-      ["POLYGONS", "TRIANGLE_STRIPS", "VERTICES", "LINES"].includes(key)
+      grid
+        ? key === "CELLS"
+        : ["POLYGONS", "TRIANGLE_STRIPS", "VERTICES", "LINES"].includes(key)
     ) {
       const count = vtkCount(a),
         size = vtkCount(b);
+      if (gridCells) invalidVtk("Duplicate VTK grid cells.");
+      if (
+        grid &&
+        (Number(version[1]) > 5 ||
+          (Number(version[1]) === 5 && Number(version[2]) >= 1))
+      ) {
+        if (!count) invalidVtk("Missing VTK initial cell offset.");
+        function integerArray(name: string, n: number) {
+          skip();
+          const [label, kind] = line().split(/\s+/);
+          if (
+            label !== name ||
+            !["vtktypeint32", "vtktypeint64"].includes(kind)
+          )
+            invalidVtk("Invalid VTK cell array declaration.");
+          budget.reserve(n * 4);
+          const out = new Uint32Array(n);
+          for (let i = 0; i < n; i++) {
+            let value: number;
+            if (binary && kind === "vtktypeint64") {
+              if (cursor + 8 > bytes.length)
+                invalidVtk("Truncated VTK 64-bit index.");
+              value = Number(view.getBigInt64(cursor, false));
+              cursor += 8;
+            } else value = index();
+            if (!Number.isSafeInteger(value) || value < 0 || value > 0xffffffff)
+              invalidVtk("Invalid VTK grid index.");
+            out[i] = value;
+          }
+          return out;
+        }
+        const offsets = integerArray("OFFSETS", count),
+          connectivity = integerArray("CONNECTIVITY", size);
+        if (offsets[0] !== 0)
+          invalidVtk("VTK cell offsets must start at zero.");
+        gridCells = { connectivity, offsets: offsets.subarray(1) };
+        cellCount = count - 1;
+        continue;
+      }
       if (size < count) invalidVtk("Invalid VTK connectivity size.");
       budget.reserve(4 * size);
       const connectivity = new Uint32Array(size - count),
@@ -140,7 +190,8 @@ function readLegacy(bytes: Uint8Array, budget: VtkBudget): VtkAsset {
       }
       if (at !== connectivity.length)
         invalidVtk("VTK connectivity count mismatch.");
-      if (key === "POLYGONS" || key === "TRIANGLE_STRIPS")
+      if (grid) gridCells = { connectivity, offsets };
+      else if (key === "POLYGONS" || key === "TRIANGLE_STRIPS")
         piece.cells.push({
           strips: key === "TRIANGLE_STRIPS",
           connectivity,
@@ -148,6 +199,12 @@ function readLegacy(bytes: Uint8Array, budget: VtkBudget): VtkAsset {
           firstCell: cellCount,
         });
       cellCount += count;
+    } else if (grid && key === "CELL_TYPES") {
+      const n = vtkCount(a);
+      if (gridTypes) invalidVtk("Duplicate VTK CELL_TYPES.");
+      budget.reserve(4 * n);
+      gridTypes = new Uint32Array(n);
+      for (let i = 0; i < n; i++) gridTypes[i] = index();
     } else if (key === "POINT_DATA" || key === "CELL_DATA") {
       association = key;
       attributeCount = vtkCount(a);
@@ -207,10 +264,21 @@ function readLegacy(bytes: Uint8Array, budget: VtkBudget): VtkAsset {
     } else invalidVtk("Unsupported legacy VTK section: " + key);
   }
   if (!hasPoints) invalidVtk("Missing VTK POINTS section.");
+  if (grid) {
+    if (!gridCells || !gridTypes)
+      invalidVtk("Incomplete VTK unstructured grid.");
+    return vtkGrid(
+      piece,
+      gridCells.connectivity,
+      gridCells.offsets,
+      gridTypes,
+      budget,
+    );
+  }
   return vtkSurface(piece, budget);
 }
 
-/** Loads legacy POLYDATA or XML PolyData (VTP) into native triangle geometry. */
+/** Loads legacy and XML PolyData or UnstructuredGrid into native geometry primitives. */
 export function createVtkLoader(
   options: VtkLoaderOptions = {},
 ): AssetLoader<VtkAsset> {
@@ -228,7 +296,8 @@ export function createVtkLoader(
       const budget = new VtkBudget(maximumDecodedBytes);
       if (bytes[0] === 35) return readLegacy(bytes, budget);
       if (!decode) invalidVtk("VTP requires a text decoder.");
-      return readVtp(decode(buffer), budget);
+      const { text, raw } = readVtkXmlInput(bytes, decode);
+      return readVtp(text, budget, raw);
     },
   };
 }

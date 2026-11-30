@@ -26,6 +26,8 @@ export interface GlbSurface {
       | "occlusionTexture"
       | "specularTexture"
       | "specularColorTexture"
+      | "diffuseTransmissionTexture"
+      | "diffuseTransmissionColorTexture"
       | "anisotropyTexture"
       | "iridescenceTexture"
       | "iridescenceThicknessTexture"
@@ -70,6 +72,8 @@ export interface GlbSurface {
   readonly iridescenceThicknessRange?: readonly [number, number];
   readonly sheenColor?: readonly [number, number, number];
   readonly sheenRoughness?: number;
+  readonly diffuseTransmission?: number;
+  readonly diffuseTransmissionColor?: readonly [number, number, number];
   readonly dispersion?: number;
   readonly thickness?: number;
   readonly attenuationColor?: readonly [number, number, number];
@@ -561,6 +565,30 @@ export function exportMeshHierarchyGlb(
       throw new RangeError("Material factors exceed glTF limits.");
     const strength = Math.max(1, ...s.emissive);
     const extensions: Record<string, Record<string, unknown>> = {};
+    const diffuseTransmissionFactor = s.diffuseTransmission ?? 0,
+      diffuseTransmissionColorFactor = s.diffuseTransmissionColor ?? [1, 1, 1];
+    if (
+      ![diffuseTransmissionFactor, ...diffuseTransmissionColorFactor].every(
+        (v) => v >= 0 && v <= 1,
+      )
+    )
+      throw new RangeError("Diffuse transmission factors must be in [0,1].");
+    if (
+      diffuseTransmissionFactor ||
+      diffuseTransmissionColorFactor.some((v) => v !== 1) ||
+      s.textures?.diffuseTransmissionTexture ||
+      s.textures?.diffuseTransmissionColorTexture
+    )
+      extensions["KHR_materials_diffuse_transmission"] = {
+        diffuseTransmissionFactor,
+        diffuseTransmissionColorFactor,
+        diffuseTransmissionTexture: textureInfo(
+          s.textures?.diffuseTransmissionTexture,
+        ),
+        diffuseTransmissionColorTexture: textureInfo(
+          s.textures?.diffuseTransmissionColorTexture,
+        ),
+      };
     const dispersion = s.dispersion ?? 0;
     if (!Number.isFinite(dispersion) || dispersion < 0)
       throw new RangeError("Dispersion must be finite and nonnegative.");

@@ -198,6 +198,7 @@ export {
 export {
   createVtkLoader,
   type VtkAsset,
+  type VtkPrimitive,
   type VtkLoaderOptions,
 } from "./vtk.js";
 export { createStlLoader } from "./stl.js";
@@ -242,6 +243,11 @@ export type {
 } from "./exr.js";
 export { exportKtx2, type Ktx2Image } from "./ktx2-export.js";
 export { exportRgbe } from "./rgbe-export.js";
+export {
+  createSplatLoader,
+  type GaussianSplatAsset,
+} from "./gaussian-splat.js";
+
 export { createPvrLoader, type PvrMip, type PvrTexture } from "./pvr.js";
 export { createKtx1TextureLoader, type Ktx1TextureOptions } from "./ktx1.js";
 export { createDdsTextureLoader, type DdsTextureOptions } from "./dds.js";

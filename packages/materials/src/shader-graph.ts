@@ -124,6 +124,13 @@ export type ShaderNode =
       readonly name: string;
       readonly uv: ShaderNodeId;
     }
+  /** Projects an object-space position and normal onto a view-oriented capture sphere. */
+  | {
+      readonly kind: "matcapUv";
+      readonly position: ShaderNodeId;
+      readonly normal: ShaderNodeId;
+      readonly eye: ShaderNodeId;
+    }
   | { readonly kind: "time" }
   | {
       readonly kind: "compose";
@@ -431,6 +438,11 @@ export function forEachShaderNodeReference(
   visit: (id: ShaderNodeId) => void,
 ): void {
   switch (node.kind) {
+    case "matcapUv":
+      visit(node.position);
+      visit(node.normal);
+      visit(node.eye);
+      return;
     case "texture":
       visit(node.uv);
       return;
@@ -709,6 +721,17 @@ function analyzeGraph(
         }
         uniformTypes.set(node.name, node.type);
         types.push(node.type);
+        break;
+      }
+      case "matcapUv": {
+        if (graph.domain !== "surface")
+          refuse(index, "matcapUv requires a surface graph");
+        for (const input of [node.position, node.normal, node.eye]) {
+          requireReference(input, index, "matcapUv input");
+          if (types[input] !== "vec3")
+            refuse(index, "matcapUv inputs must be vec3");
+        }
+        types.push("vec2");
         break;
       }
       case "attribute": {
@@ -1006,7 +1029,9 @@ function analyzeGraph(
     }
     if (
       offsetReachable[index] &&
-      (nodes[index].kind === "storage" || nodes[index].kind === "light")
+      (nodes[index].kind === "storage" ||
+        nodes[index].kind === "light" ||
+        nodes[index].kind === "matcapUv")
     ) {
       refuse(
         index,

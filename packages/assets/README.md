@@ -202,6 +202,23 @@ at `(normalized * (size - 1) + 0.5) / size` to align with texel centers.
 same representation. Both formats work with the float sampler and 3D texture
 conversion.
 
+### Unstructured grids
+
+`createVtkLoader()` accepts legacy `UNSTRUCTURED_GRID` (.vtk) and single-piece
+XML `UnstructuredGrid` (.vtu). The primary native primitive is also available
+as `asset.primitives[0]`. Iterate `asset.primitives` to draw all triangle,
+line and point streams in a mixed grid. Indexed streams share point data.
+Cell colors and normals follow the owning cell onto its exposed faces.
+
+Supported cells are empty, vertex, polyvertex, line, polyline, triangle,
+triangle strip, polygon, pixel, quad, tetrahedron, voxel, hexahedron, wedge,
+pyramid and pentagonal/hexagonal prism. Shared volume faces are removed by
+point ID. Simple concave polygon cells are triangulated up to 512 vertices.
+Parallel/multiple pieces, polyhedra with explicit face streams and higher-order
+cells are unsupported. Legacy 4.2 and 5.1 connectivity can be ASCII or binary.
+VTU arrays can be ASCII, inline binary, or appended base64/raw, with optional
+zlib block compression. Encoded and decoded byte limits apply.
+
 ### Additive Manufacturing File Format
 
 Register `createAmfLoader()` to read AMF XML or ZIP/ZIP64 archives containing one
@@ -230,5 +247,7 @@ Use `createGcodeLoader()` to display linear G0/G1 toolpaths. Both `travel` and `
 Use `createMd2Loader()` to load a Quake II MD2 model with named frames and skin references. Pass the asset directly to `BufferGeometry` for its first pose. To animate any pair of frames, call `asset.sample(first, second, weight, geometry.positions, geometry.normals)` and then `geometry.markDirty()`. Sampling decodes packed keyframes on demand and preserves UV seams.
 
 `exportKtx2({ width, height, data })` stores a native bottom-row-first RGBA image as uncompressed KTX2. It also accepts one or two channels, 3D textures with `depth`, top-row-first images, binary16 bit patterns, and linear float32 samples.
+
+`createSplatLoader()` reads standard fixed-width Gaussian splat files. Each record yields a center, six independent entries of its rotated 3D covariance, and four color/opacity bytes.
 
 Load PVRTC1-compressed PVR textures with `createPvrLoader()`. Each entry in `faces` contains its mip levels from largest to smallest. The entries retain their compressed bytes for upload on devices that support PVRTC.
