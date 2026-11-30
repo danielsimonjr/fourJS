@@ -2438,3 +2438,20 @@ it("emits texel loads with explicit lod for 2D, array and 3D samplers", () => {
     expect(code).toContain(`textureLoad(t_image, ${coord}, i32(n1))`);
   }
 });
+
+it("declares texture bindings used only by vertex-stage size queries", () => {
+  const graph: ShaderGraph = {
+    domain: "surface",
+    nodes: [
+      { kind: "constant", type: "float", value: [0] },
+      { kind: "textureSize", name: "map", dimension: "array", level: 0 },
+      { kind: "compose", type: "vec3", parts: [1, 0] },
+      { kind: "constant", type: "vec4", value: [1, 1, 1, 1] },
+    ],
+    color: 3,
+    positionOffset: 2,
+  };
+  const shader = emitShaderGraphWgsl(graph);
+  expect(shader.vertexTextures).toEqual([0]);
+  expect(shader.code).toContain("textureDimensions(t_map, i32(n0)).xy");
+});

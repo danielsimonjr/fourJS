@@ -836,6 +836,21 @@ export function registerCubeBackgroundTest(): void {
       frames[0].actual.slice(12, 16),
     );
   });
+  test("shader texture dimensions match r187 across nonsquare mip levels", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "texel-load-page.ts", "[data-texel-load='ready']");
+    const frames = await page.evaluate(
+      (gpu) => window.texelLoadProbe(gpu, "2d", true),
+      info.project.name === "webgpu",
+    );
+    for (const { actual, expected } of frames) expect(actual).toEqual(expected);
+    expect(frames.map((f) => f.actual.slice(0, 2))).toEqual([
+      [255, 128],
+      [128, 64],
+      [64, 64],
+    ]);
+  });
   test("array and volume texel loads address distinct layers and mip slices like r187", async ({
     page,
   }, info) => {

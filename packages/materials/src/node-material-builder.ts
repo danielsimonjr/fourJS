@@ -608,6 +608,20 @@ export class ShaderGraphBuilder {
     });
   }
 
+  /** Queries a texture mip's width and height from the GPU binding without sampling a texel. */
+  textureSize(
+    name: string,
+    level: ShaderOperand = 0,
+    dimension: MaterialTexture["dimension"] = "2d",
+  ): ShaderExpression {
+    return this.push({
+      kind: "textureSize",
+      name,
+      level: this.expression(level).nodeId,
+      ...(dimension !== "2d" && { dimension }),
+    });
+  }
+
   /** Reads one unfiltered color texel. For array and volume textures, z selects the layer or depth slice. */
   loadTexel(
     name: string,

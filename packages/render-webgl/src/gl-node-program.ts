@@ -275,6 +275,8 @@ function nodeExpression(
       return stage === "vertex"
         ? VERTEX_ATTRIBUTE_REFERENCES[node.name]
         : VARYING_NAMES[node.name];
+    case "textureSize":
+      return `vec2(textureSize(s_${node.name}, int(n${String(node.level)})).xy)`;
     case "texture":
       if (node.load)
         return `texelFetch(s_${node.name}, ${node.dimension === "array" || node.dimension === "3d" ? "ivec3" : "ivec2"}(n${String(node.uv)}), int(n${String(node.level)}))`;
@@ -626,7 +628,8 @@ export function emitShaderGraphGlsl(
     `uniform ${integer ? (integer === "sint" ? "highp isampler2D" : "highp usampler2D") : samplerTypes[dimension ?? "2d"]} s_${name};\n`;
   const vertexTextures = new Set(
     graph.nodes.flatMap((node, index) =>
-      node.kind === "texture" && analysis.offsetReachable[index]
+      (node.kind === "texture" || node.kind === "textureSize") &&
+      analysis.offsetReachable[index]
         ? [node.name]
         : [],
     ),

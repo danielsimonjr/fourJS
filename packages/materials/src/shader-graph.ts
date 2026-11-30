@@ -180,6 +180,12 @@ export type ShaderNode =
       readonly type: ShaderValueType;
       readonly name: string;
     }
+  | {
+      readonly kind: "textureSize";
+      readonly name: string;
+      readonly dimension?: ShaderTextureReflection["dimension"];
+      readonly level: ShaderNodeId;
+    }
   | { readonly kind: "attribute"; readonly name: ShaderAttributeName }
   | ({ readonly kind: "customAttribute" } & ShaderCustomAttribute)
   | {
@@ -561,6 +567,9 @@ export function forEachShaderNodeReference(
       visit(node.position);
       visit(node.normal);
       visit(node.eye);
+      return;
+    case "textureSize":
+      visit(node.level);
       return;
     case "texture":
       visit(node.uv);
@@ -950,6 +959,7 @@ function analyzeGraph(
         types.push(attributeType);
         break;
       }
+      case "textureSize":
       case "texture": {
         if (
           !IDENTIFIER_PATTERN.test(node.name) ||
@@ -961,6 +971,19 @@ function analyzeGraph(
             `texture name ${JSON.stringify(node.name)} must be an identifier ` +
               "(letter first, no double underscore, at most 64 characters)",
           );
+        }
+        const dimension = node.dimension ?? "2d";
+        if (
+          !["2d", "array", "cube", "3d"].includes(dimension) ||
+          (graph.domain === "screen" && dimension !== "2d")
+        )
+          refuse(index, "unsupported texture dimension for this shader domain");
+        if (node.kind === "textureSize") {
+          requireReference(node.level, index, "texture size mip");
+          if (types[node.level] !== "float")
+            refuse(index, "texture size mip must be float");
+          types.push("vec2");
+          break;
         }
         if (
           node.load !== undefined &&
@@ -995,12 +1018,6 @@ function analyzeGraph(
           if (types[lod] !== "float")
             refuse(index, "texture level or bias must be float");
         }
-        const dimension = node.dimension ?? "2d";
-        if (
-          !["2d", "array", "cube", "3d"].includes(dimension) ||
-          (graph.domain === "screen" && dimension !== "2d")
-        )
-          refuse(index, "unsupported texture dimension for this shader domain");
         if (node.grad !== undefined) {
           if (
             lod !== undefined ||
@@ -1431,9 +1448,10 @@ function analyzeGraph(
     if (node.kind === "uniform" && !seenUniforms.has(node.name)) {
       seenUniforms.add(node.name);
       uniforms.push({ name: node.name, type: node.type });
-    } else if (node.kind === "texture") {
+    } else if (node.kind === "texture" || node.kind === "textureSize") {
       const dimension = node.dimension ?? "2d";
-      const binding = node.integer ?? dimension;
+      const integer = node.kind === "texture" ? node.integer : undefined;
+      const binding = integer ?? dimension;
       if (seenTextures.has(node.name)) {
         if (seenTextures.get(node.name) !== binding)
           refuse(index, "conflicting dimensions for texture " + node.name);
@@ -1443,7 +1461,7 @@ function analyzeGraph(
           dimension === "2d"
             ? {
                 name: node.name,
-                ...(node.integer && { integer: node.integer }),
+                ...(integer && { integer }),
               }
             : { name: node.name, dimension },
         );

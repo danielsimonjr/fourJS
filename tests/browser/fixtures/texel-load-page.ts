@@ -18,15 +18,24 @@ import {
 import * as T from "three/webgpu";
 import {
   textureLoad,
+  textureSize,
+  texture,
+  vec2,
+  vec4,
   texture3DLoad,
   uniform,
   uv,
   ivec2,
+  type uvec2,
   ivec3,
   int,
 } from "three/tsl";
 
-async function probe(gpu: boolean, dimension: "2d" | "array" | "3d" = "2d") {
+async function probe(
+  gpu: boolean,
+  dimension: "2d" | "array" | "3d" = "2d",
+  query = false,
+) {
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
   const native = gpu ? new WebgpuRenderer() : new WebglRenderer();
@@ -52,12 +61,13 @@ async function probe(gpu: boolean, dimension: "2d" | "array" | "3d" = "2d") {
       ][i % 4];
     },
   );
+  const height = query ? 2 : 4;
   const map = new Texture({
     dimension,
     ...(dimension !== "2d" && { depth: 4 }),
     width: 4,
-    height: 4,
-    data,
+    height,
+    data: query ? data.subarray(0, 4 * height * 4) : data,
     filter: "linear",
     mipmaps: true,
   });
@@ -80,6 +90,12 @@ async function probe(gpu: boolean, dimension: "2d" | "array" | "3d" = "2d") {
     level,
     dimension,
   );
+  if (query)
+    graph.output.color = graph.vec4(
+      graph.textureSize("map", level).divide(4),
+      0,
+      1,
+    );
   const a = graph.build({ textures: { map } });
   const scene = new Scene();
   scene.add(new Mesh(geometry, a));
@@ -103,7 +119,7 @@ async function probe(gpu: boolean, dimension: "2d" | "array" | "3d" = "2d") {
       ? new T.Data3DTexture(data, 4, 4, 4)
       : dimension === "array"
         ? new T.DataArrayTexture(data, 4, 4, 4)
-        : new T.DataTexture(data, 4, 4);
+        : new T.DataTexture(data, 4, height);
   rm.format = T.RGBAFormat;
   rm.generateMipmaps = true;
   rm.magFilter = T.LinearFilter;
@@ -123,6 +139,16 @@ async function probe(gpu: boolean, dimension: "2d" | "array" | "3d" = "2d") {
       : dimension === "array"
         ? textureLoad(rm, coord, int(mip)).depth(int(3))
         : textureLoad(rm, coord, int(mip));
+  if (query)
+    ra.fragmentNode = vec4(
+      vec2(
+        textureSize(texture(rm), int(mip)) as unknown as ReturnType<
+          typeof uvec2
+        >,
+      ).div(4),
+      0,
+      1,
+    );
   const rs = new T.Scene(),
     rc = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
   rc.position.z = 2;
