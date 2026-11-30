@@ -580,16 +580,29 @@ export function createExrLoader(
                   ? decodeFloat16(source.getUint16(at, true))
                   : source.getFloat32(at, true);
               at += c.size;
-              for (let dy = 0; dy < c.ySampling; dy++)
-                for (let dx = 0; dx < c.xSampling; dx++) {
-                  const dst = base + 4 * (x + dx - dy * width);
-                  if (c.component === 4) {
-                    data[dst] = value;
-                    data[dst + 1] = value;
-                    data[dst + 2] = value;
-                  } else data[dst + c.component] = value;
-                }
+              const dst = base + 4 * x;
+              if (c.component === 4) {
+                data[dst] = data[dst + 1] = data[dst + 2] = value;
+              } else data[dst + c.component] = value;
             }
+          }
+        }
+      }
+      // Expand only sampled channels. Ordinary full-resolution RGB images keep
+      // their original one-write-per-sample decode path, including tiled images.
+      for (const c of channels) {
+        if (c.component < 0 || (c.xSampling === 1 && c.ySampling === 1))
+          continue;
+        const component = c.component === 4 ? 0 : c.component;
+        for (let y = 0; y < height; y++) {
+          const dstRow = (height - 1 - y) * width;
+          const srcRow = dstRow + (y % c.ySampling) * width;
+          for (let x = 0; x < width; x++) {
+            const dst = 4 * (dstRow + x) + component;
+            const value =
+              data[4 * (srcRow + x - (x % c.xSampling)) + component];
+            data[dst] = value;
+            if (c.component === 4) data[dst + 1] = data[dst + 2] = value;
           }
         }
       }

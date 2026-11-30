@@ -21,3 +21,5 @@ The 31×19 tiled fixtures use 8×7 tiles and a data window starting at (−5, 7)
 OpenEXR 3.5.5 wrote the yca scanline images. Y and A are full-resolution HALF channels, while RY and BY are sampled at 2×2 with varying positive and negative values. The lossless RGBA reference contains the B44A samples decoded by OpenEXR, expanded at the encoded sample grid and converted with Rec. 709 luminance weights.
 
 OpenEXR 3.5.5 generated the 48×69 PIZ and PXR24 phase fixtures with 2×3 chroma sampling at a data-window origin of (−6, −9). Their samples cross 32- and 16-row chunk boundaries. The PXR24 fixture declares Display P3 chromaticities.
+
+OpenEXR 3.5.5 wrote the 6×6 raw grayscale fixture with one FLOAT channel sampled at 3×3, including zero-byte scanlines.

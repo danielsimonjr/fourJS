@@ -433,3 +433,24 @@ it("rejects singular primaries when reconstructing luminance and chroma", async 
   source.fill(0, at, at + 32);
   await expect(parse(source)).rejects.toThrow(/chromaticities/);
 });
+
+it("expands all grayscale components across empty scanlines within the decoded byte budget", async () => {
+  const source = fixture("gray-phase");
+  const result = await parse(source, {
+    maximumDecodedBytes: 6 * 6 * 16 + 6 * 9 + 4,
+  });
+  for (let y = 0; y < 6; y++)
+    for (let x = 0; x < 6; x++) {
+      const expected = 1 + 2 * Math.floor(y / 3) + Math.floor(x / 3);
+      const i = 4 * ((5 - y) * 6 + x);
+      expect([...result.data.subarray(i, i + 4)]).toEqual([
+        expected,
+        expected,
+        expected,
+        1,
+      ]);
+    }
+  await expect(
+    parse(source, { maximumDecodedBytes: 6 * 6 * 16 + 6 * 9 + 3 }),
+  ).rejects.toThrow(/limit/);
+});
