@@ -50,3 +50,42 @@ it.each([
 ])("rejects invalid rig or skin %s", async (a, b) => {
   await expect(load(fixture.replace(a, b))).rejects.toThrow();
 });
+
+it("accepts static rigs with skeleton-order indices and partial named animation channels", async () => {
+  const staticRig = fixture
+    .replace("rel skel:animationSource = </Actor/Move>", "")
+    .replace('uniform token[] skel:joints = ["hip/hand", "hip"]', "");
+  const x = await load(staticRig);
+  expect(x.meshes[0].bindGeometry.joints![0]).toBe(1);
+  x.dispose();
+  const partial = await load(
+    fixture.replace(
+      'uniform token[] joints = ["hip/hand"]',
+      'uniform token[] joints = ["unknown"]',
+    ),
+  );
+  partial.timeline.setTime(0.5);
+  expect(partial.meshes[0].geometry.positions[4]).toBe(0);
+  partial.dispose();
+});
+it.each([
+  [
+    'uniform token[] joints = ["hip", "hip/hand"]',
+    "uniform token[] joints = 1",
+  ],
+  [
+    "uniform matrix4d[] restTransforms = [",
+    "uniform matrix4d[] restTransforms = [",
+  ],
+  ["uniform matrix4d[] bindTransforms", "uniform matrix4d[] unusedTransforms"],
+  ["int[] primvars:skel:jointIndices", "int[] other"],
+  ["float[] primvars:skel:jointWeights", "float[] other"],
+  ["jointWeights = [1, 1, 1]", "jointWeights = [1,1]"],
+  ['interpolation = "vertex"', 'interpolation = "constant"'],
+])("rejects malformed binding data for %s", async (before, after) => {
+  const value =
+    before === after
+      ? fixture.replace(/(restTransforms = \[).*?\],?\n/, "$1(1,2),(3,4)]\n")
+      : fixture.replace(before, after);
+  await expect(load(value)).rejects.toThrow();
+});
