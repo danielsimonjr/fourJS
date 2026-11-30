@@ -57,8 +57,8 @@ export function registerCubeBackgroundTest(): void {
     expect(odd[0].maxError).toBe(0);
     // The reference branches on nonzero residues of bilinear filtering at empty edge centers.
     // Native treats the binary edge center as a flag, eliminating those isolated ghost weights.
-    expect(odd[1].changed).toBeLessThanOrEqual(16);
-    expect(odd[2].changed).toBeLessThanOrEqual(16);
+    expect(odd[1].changed, JSON.stringify(odd)).toBeLessThanOrEqual(16);
+    expect(odd[2].changed, JSON.stringify(odd)).toBeLessThanOrEqual(16);
     expect(odd[2].smoothed).toBeGreaterThan(40);
   });
   test("GTAO horizon visibility and edge-aware denoise follow the r187 GPU reference", async ({

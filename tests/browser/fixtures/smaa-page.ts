@@ -57,6 +57,9 @@ async function reference(data: Uint8Array, width: number, height: number) {
       pass._areaTexture.image.decode(),
       pass._searchTexture.image.decode(),
     ]);
+    // decode() can resolve before the upstream load-event callback marks the textures dirty.
+    pass._areaTexture.needsUpdate = true;
+    pass._searchTexture.needsUpdate = true;
     pass.setSize(width, height);
     renderer.setRenderTarget(source);
     renderer.render(scene, camera);
