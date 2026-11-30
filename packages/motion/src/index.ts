@@ -224,6 +224,7 @@ export { computePathFrames, type PathFrames } from "./path-frames.js";
 export {
   NurbsTrajectory,
   NurbsLattice,
+  sampleNurbsBasis,
   type NurbsAxis,
   type NurbsTrajectoryOptions,
 } from "./nurbs.js";

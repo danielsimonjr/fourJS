@@ -252,6 +252,29 @@ describe("instantiateGltf: nodes and scenes", () => {
     expect(tri.parent).toBe(instance.scene);
   });
 
+  it("isolates optional node extensions between live instances and the parsed asset", async () => {
+    const asset = await parse(
+      triangleDocument((doc) => {
+        doc["nodes"] = [
+          { mesh: 0, extensions: { VENDOR_sensor: { ports: [1, 2] } } },
+        ];
+        doc["extensionsUsed"] = ["VENDOR_sensor"];
+      }),
+    );
+    const first = instantiateGltf(asset).nodes[0],
+      second = instantiateGltf(asset).nodes[0];
+    const metadata = first.metadata.gltfExtensions as {
+      VENDOR_sensor: { ports: number[] };
+    };
+    metadata.VENDOR_sensor.ports.push(3);
+    expect(second.metadata.gltfExtensions).toEqual({
+      VENDOR_sensor: { ports: [1, 2] },
+    });
+    expect(asset.nodes[0].customExtensions).toEqual(
+      second.metadata.gltfExtensions,
+    );
+  });
+
   it("reports null when the file has no default scene", async () => {
     const asset = await parse(triangleDocument((c) => delete c["scene"]));
     expect(instantiateGltf(asset).scene).toBeNull();
