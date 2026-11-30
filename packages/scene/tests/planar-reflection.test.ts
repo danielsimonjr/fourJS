@@ -6,6 +6,7 @@ import {
   OrthographicCamera,
   PerspectiveCamera,
   PlanarReflectionCamera,
+  PlanarRefractionCamera,
 } from "../src/index.js";
 const clip = (c: Camera, x: number, y: number, z: number) =>
   new Vector4(x, y, z, 1)
@@ -74,4 +75,59 @@ it("works on an inclined mirror and preserves the last capture when the eye lies
   expect(r.projectionMatrix.elements).toEqual(before.elements);
   expect(() => r.update(s, new Plane(new Vector3(), 1))).toThrow(RangeError);
   expect(() => r.update(r, new Plane())).toThrow(RangeError);
+});
+
+it("retains the original pose, asymmetric lens and opposite half-space with an inclined boundary", () => {
+  const c = new PlanarRefractionCamera(),
+    parent = new Group();
+  parent.position.set(1, 2, 3);
+  parent.add(c);
+  for (const camera of [
+    new PerspectiveCamera({ aspect: 1, far: Infinity }),
+    new OrthographicCamera({
+      left: -2,
+      right: 3,
+      top: 4,
+      bottom: -1,
+      far: 100,
+    }),
+  ]) {
+    camera.position.set(0, 0, 4);
+    camera.setViewOffset(120, 80, 10, 5, 90, 60);
+    camera.updateViewMatrix();
+    for (const range of [
+      "negative-one-to-one",
+      "zero-to-one",
+      "reversed-zero-to-one",
+    ] as const) {
+      expect(c.update(camera, new Plane(new Vector3(0, 1, 1), -1), range)).toBe(
+        true,
+      );
+      expect(c.viewMatrix.elements).toEqual(camera.viewMatrix.elements);
+      const a = clip(camera, 0.2, 0.3, 0.7),
+        b = clip(c, 0.2, 0.3, 0.7);
+      expect(b.x / b.w).toBeCloseTo(a.x / a.w, 10);
+      expect(b.y / b.w).toBeCloseTo(a.y / a.w, 10);
+      const near =
+          range === "negative-one-to-one"
+            ? -1
+            : range === "zero-to-one"
+              ? 0
+              : 1,
+        orientation = range === "reversed-zero-to-one" ? -1 : 1;
+      expect(b.z / b.w).toBeCloseTo(near, 10);
+      for (const z of [-1, 2]) {
+        const p = clip(c, 0, 0.3, z);
+        expect(Math.sign(orientation * (p.z / p.w - near))).toBe(
+          z < 0 ? 1 : -1,
+        );
+      }
+    }
+  }
+  const camera = new PerspectiveCamera({ far: 10 });
+  camera.position.z = 4;
+  const saved = c.projectionMatrix.clone();
+  expect(c.update(camera, new Plane(new Vector3(0, 0, 1), -4))).toBe(false);
+  expect(c.update(camera, new Plane(new Vector3(0, 0, 1), 100))).toBe(false);
+  expect(c.projectionMatrix.elements).toEqual(saved.elements);
 });

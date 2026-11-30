@@ -268,6 +268,20 @@ export function registerGpuReadbackTest(): void {
       );
     }
   });
+  test("planar refraction preserves handedness and clips foreground objects", async ({
+    page,
+  }, info) => {
+    const pixels = await page.evaluate(
+      (gpu) =>
+        window.fourReflectionCameraProbe!(gpu ? "webgpu" : "webgl", true),
+      info.project.name === "webgpu",
+    );
+    expect(pixels).toEqual([
+      [0, 255, 0, 255],
+      [0, 0, 0, 255],
+      [255, 0, 0, 255],
+    ]);
+  });
   test("planar reflection reverses the objects and clips across the mirror surface", async ({
     page,
   }, info) => {
