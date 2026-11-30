@@ -259,6 +259,14 @@ export {
   type ThreeMaterialAsset,
   type ThreeMaterialImportOptions,
 } from "./three-material.js";
+export {
+  createThreeTextureLoader,
+  parseThreeTextureResources,
+  type ThreeHostImage,
+  type ThreeTextureBinding,
+  type ThreeTextureImportOptions,
+  type ThreeTextureResources,
+} from "./three-texture.js";
 export { instantiateObj, type ObjTextureResolver } from "./obj-import.js";
 export {
   createNativeObjLoader,
@@ -370,15 +378,6 @@ export {
   type CssElement,
   type CssRendererOptions,
 } from "./css-renderer.js";
-
-export {
-  createThreeTextureLoader,
-  parseThreeTextureResources,
-  type ThreeHostImage,
-  type ThreeTextureBinding,
-  type ThreeTextureImportOptions,
-  type ThreeTextureResources,
-} from "./three-texture.js";
 
 export {
   parseThreeObject,

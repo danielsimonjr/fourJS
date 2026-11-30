@@ -522,15 +522,19 @@ and honor independent S/T wrapping and authored UV transforms. Intensity texture
 material tint, RGB textures supply their own color, and alpha-bearing textures supply opacity.
 The VRML instance disposes embedded textures along with its generated materials and geometry.
 
-### Three.js animation assets
+`parseThreeMaterial(document, { resolveTexture })` imports Three r187 Basic, Standard and Physical mesh material JSON. The result contains the native `material` and the source `uuid`, `name` and `userData`. Use `createThreeMaterialLoader(options)` with AssetManager for JSON files. The resolver receives each referenced texture UUID and its serialized definition, when available, and supplies caller-owned native storage with matching orientation, sampler and color space. For an Object JSON hierarchy, pass its texture records as `textureDefinitions`.
 
-`assets.load(url, createThreeAnimationLoader())` loads a Three.js AnimationLoader array or a single serialized clip and returns an array of playable native clips. Pass `{ mapPath: (name) => nativeBindingPath }` when the target scene uses different property names. The asset manager applies its configured response byte limit before decoding.
+The importer decodes sRGB hex colors into linear RGB, applies emission and sheen intensities, maps depth, side and stencil state, and preserves representable per-slot UV transforms. Native metallic and roughness sampling shares one texture’s B and G channels. Unsupported authored settings, including independent active metallic/roughness maps, UV shear, wireframe and shader materials, produce a field-specific error.
 
 ### Three.js texture resources
 
 `parseThreeTextureResources(document, { resolveImage, resolveTexture })` reads the `textures` and `images` arrays in an Object3D or material export. To import a standalone texture, pass `{ textures: [texture.toJSON()], images: [texture.source.toJSON()] }`. For external or data URLs, supply a synchronous `resolveImage(url, sourceUuid)` returning already-decoded, top-row-first RGBA8 pixels. `createThreeTextureLoader(options)` reads the same document through an AssetManager.
 
 Look up a native map with `resources.resolveTexture(textureUuid)`. The binding in `resources.bindings` retains the UV channel, centered matrix and serialized definition. Textures sharing an image UUID decode it once. Linear R8/RG8, RGB8, RGBA8 and linear RGBA half-float data are supported. RGBA Float32 data is rounded to the native binary16 storage precision and values outside its finite range are rejected. Color maps can request sRGB decoding. Call `resources.dispose()` to release imported textures. Native maps supplied by `resolveTexture` remain caller-owned.
+
+### Three.js animation assets
+
+`assets.load(url, createThreeAnimationLoader())` loads a Three.js AnimationLoader array or a single serialized clip and returns an array of playable native clips. Pass `{ mapPath: (name) => nativeBindingPath }` when the target scene uses different property names. The asset manager applies its configured response byte limit before decoding.
 
 ### Three.js Object JSON scenes
 
@@ -539,7 +543,3 @@ Look up a native map with `resources.resolveTexture(textureUuid)`. The binding i
 Use `asset.animationTarget(node)` to play a clip from `asset.nodeAnimations.get(node)` relative to that subtree. It also resolves named morph targets. Set `transformAuthority = "animation"` on nodes whose transforms are animated. `asset.dispose()` detaches the imported root and releases owned GPU-facing resources.
 
 This interchange path accepts the geometry, material and clip types documented by their respective readers. It supports explicit BufferGeometry mesh data. Parameter-only geometries, instanced or skinned meshes, scene backgrounds, lighting and camera nodes are outside this initial hierarchy reader.
-
-`parseThreeMaterial(document, { resolveTexture })` imports Three r187 Basic, Standard and Physical mesh material JSON. The result contains the native `material` and the source `uuid`, `name` and `userData`. Use `createThreeMaterialLoader(options)` with AssetManager for JSON files. The resolver receives each referenced texture UUID and its serialized definition, when available, and supplies caller-owned native storage with matching orientation, sampler and color space. For an Object JSON hierarchy, pass its texture records as `textureDefinitions`.
-
-The importer decodes sRGB hex colors into linear RGB, applies emission and sheen intensities, maps depth, side and stencil state, and preserves representable per-slot UV transforms. Native metallic and roughness sampling shares one texture’s B and G channels. Unsupported authored settings, including independent active metallic/roughness maps, UV shear, wireframe and shader materials, produce a field-specific error.
