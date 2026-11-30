@@ -76,8 +76,11 @@ export class PlanarReflectionCamera extends Camera {
       p[i] *= -1;
       p[4 * i] *= -1;
     }
-    if (range === "zero-to-one")
-      for (let i = 0; i < 16; i += 4) p[i + 2] = 2 * p[i + 2] - p[i + 3];
+    if (range !== "negative-one-to-one") {
+      const sign = range === "reversed-zero-to-one" ? -1 : 1;
+      for (let i = 0; i < 16; i += 4)
+        p[i + 2] = sign * (2 * p[i + 2] - p[i + 3]);
+    }
     if (this.#lens.determinant() === 0)
       throw new RangeError("Source camera projection is singular.");
     this.#inverseLens.copy(this.#lens).invert();
@@ -124,8 +127,11 @@ export class PlanarReflectionCamera extends Camera {
     range: DepthRange = "negative-one-to-one",
   ): void {
     const p = this.projectionMatrix.copy(this.#glProjection).elements;
-    if (range === "zero-to-one")
-      for (let i = 0; i < 16; i += 4) p[i + 2] = (p[i + 2] + p[i + 3]) / 2;
+    if (range !== "negative-one-to-one") {
+      const sign = range === "reversed-zero-to-one" ? -1 : 1;
+      for (let i = 0; i < 16; i += 4)
+        p[i + 2] = (sign * p[i + 2] + p[i + 3]) / 2;
+    }
     this.inverseProjectionMatrix.copy(this.projectionMatrix).invert();
   }
 }

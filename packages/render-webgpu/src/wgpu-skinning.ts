@@ -76,7 +76,12 @@ import {
   litFragmentStageWgsl,
   shadedVertexBufferLayouts,
 } from "./wgpu-lit.js";
-import { blendStateFor, stencilStateFor } from "./wgpu-pipeline-cache.js";
+import {
+  blendStateFor,
+  stencilStateFor,
+  depthKey,
+  depthCompareFor,
+} from "./wgpu-pipeline-cache.js";
 import {
   SHADOW_FACTOR_WGSL,
   SHADOW_LIGHT_UNIFORM_WGSL,
@@ -517,7 +522,7 @@ function descriptorKey(
     descriptor.normals ? "n" : "-",
     descriptor.shadow ? "sh" : "-",
     descriptor.blend,
-    descriptor.depthTest ? "dt" : "-",
+    depthKey(descriptor.depthTest),
     descriptor.depthWrite ? "dw" : "-",
     descriptor.colorWrite ? "cw" : "-",
     descriptor.topology,
@@ -948,7 +953,7 @@ class WgpuSkinnedProgramPair implements SkinnedPrograms {
             depthStencil: {
               format: descriptor.depthFormat,
               depthWriteEnabled: descriptor.depthWrite,
-              depthCompare: descriptor.depthTest ? "less" : "always",
+              depthCompare: depthCompareFor(descriptor.depthTest),
               ...stencilStateFor(descriptor.stencil),
             },
           }),
