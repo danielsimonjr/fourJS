@@ -1,0 +1,13 @@
+#VRML V2.0 utf8
+Transform { translation 0 -0.6 0 rotation 1 0 0 0.36 children [
+  Shape {
+    appearance Appearance {material Material {emissiveColor 1 0 0 diffuseColor 0 0 0}}
+    geometry Extrusion {
+      crossSection [0.5 0.45, 0.5 -0.45, -0.5 -0.45, -0.5 0.45, 0.5 0.45]
+      spine [0 0 0, 0 0.6 0, 0 1.2 0]
+      scale [1 1, 0.7 1, 0.35 0.65]
+      orientation [0 1 0 0, 0 1 0 0.55, 0 1 0 0.88]
+      creaseAngle 0.6
+    }
+  }
+]}

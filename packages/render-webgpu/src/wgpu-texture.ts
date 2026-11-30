@@ -997,7 +997,7 @@ export class WgpuTextureCache {
       usage:
         GPU_TEXTURE_USAGE.TEXTURE_BINDING |
         GPU_TEXTURE_USAGE.COPY_DST |
-        (volume || dimension === "array"
+        (volume || (dimension === "array" && !compressedLevels)
           ? GPU_TEXTURE_USAGE.COPY_SRC | GPU_TEXTURE_USAGE.RENDER_ATTACHMENT
           : 0) |
         (generate || texture.drawable
@@ -1020,7 +1020,9 @@ export class WgpuTextureCache {
             bytesPerRow: blocksWide * blockBytes,
             rowsPerImage: blocksHigh,
           },
-          [blocksWide * extent, blocksHigh * extent],
+          dimension === "array"
+            ? [blocksWide * extent, blocksHigh * extent, layers]
+            : [blocksWide * extent, blocksHigh * extent],
         );
       });
     } else if (data !== null) {

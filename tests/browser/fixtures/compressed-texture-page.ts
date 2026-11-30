@@ -1,14 +1,20 @@
 import { registerExtendedTextureFormats } from "@fourjs/core";
 import { planeGeometry } from "@fourjs/geometry";
-import { UnlitMaterial } from "@fourjs/materials";
+import { NodeMaterialBuilder, UnlitMaterial } from "@fourjs/materials";
 import {
   Mesh,
   RenderTarget,
   Texture,
   type TextureFormat,
 } from "@fourjs/render";
-import { WebglRenderer } from "@fourjs/render-webgl";
-import { WebgpuRenderer } from "@fourjs/render-webgpu";
+import {
+  registerNodeMaterialPipeline,
+  WebglRenderer,
+} from "@fourjs/render-webgl";
+import {
+  registerWebgpuNodeMaterialPipeline,
+  WebgpuRenderer,
+} from "@fourjs/render-webgpu";
 import {
   Scene,
   OrthographicCamera,
@@ -188,7 +194,66 @@ async function probe(backend: "webgl" | "webgpu") {
       }
       tex.dispose();
     }
-    return { formats, expected, reads, error: gl?.getError() ?? 0 };
+    registerNodeMaterialPipeline();
+    registerWebgpuNodeMaterialPipeline();
+    const arrayReads: { format: string; values: number[][] }[] = [];
+    for (const format of formats.filter((f) =>
+      [
+        "bc1-rgba-unorm",
+        "bc7-rgba-unorm",
+        "etc2-rgba8unorm",
+        "astc-4x4-unorm",
+      ].includes(f),
+    )) {
+      const levels = [4, 1].map((blocks, mip) => {
+        const a = block(format, !!mip),
+          b = block(format, !mip);
+        const data = new Uint8Array(2 * blocks * a.length);
+        for (let i = 0; i < 2 * blocks; i++)
+          data.set(i < blocks ? a : b, i * a.length);
+        return data;
+      });
+      const texture = new Texture({
+        width: 8,
+        height: 8,
+        depth: 2,
+        dimension: "array",
+        format: format as TextureFormat,
+        levels,
+        filter: "nearest",
+      });
+      const values: number[][] = [];
+      for (const mip of [0, 1])
+        for (const layer of [0, 1]) {
+          const graph = new NodeMaterialBuilder();
+          graph.output.color = graph
+            .texture(texture, graph.vec3(graph.uv(), layer))
+            .level(mip);
+          const material = graph.build(),
+            probe = new Mesh(geom, material),
+            arrayScene = new Scene();
+          arrayScene.add(probe);
+          const target = new RenderTarget({ width: 2, height: 2 });
+          try {
+            renderer.render(arrayScene, [view], undefined, target);
+            values.push(
+              Array.from(
+                new Uint8Array(await renderer.readPixels(target)).subarray(
+                  0,
+                  4,
+                ),
+              ),
+            );
+          } finally {
+            target.dispose();
+            probe.dispose();
+            material.dispose();
+          }
+        }
+      texture.dispose();
+      arrayReads.push({ format, values });
+    }
+    return { formats, expected, reads, arrayReads, error: gl?.getError() ?? 0 };
   } finally {
     renderer.dispose();
     geom.dispose();

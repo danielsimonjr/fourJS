@@ -60,6 +60,7 @@ test("VRML97 reused indexed faces and colored polylines match the r187 WebGL ren
   for (const [name, minRed, green] of [
     ["solids", 1500, 0],
     ["grid-points", 2000, 4],
+    ["extruded-profile", 1000, 0],
     ["embedded-pixels", 2500, 2592],
   ] as const) {
     const world = await readFile(

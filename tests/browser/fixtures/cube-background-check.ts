@@ -70,6 +70,25 @@ export function registerCubeBackgroundTest(): void {
       expect(r.phases[0]).not.toEqual(r.phases[1]);
     }
   });
+  test("Poisson denoising preserves independent depth and normal edges against r187", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "poisson-denoise-page.ts", "[data-poisson='ready']");
+    for (const reversed of [false, true]) {
+      const frames = await page.evaluate(
+        ({ gpu, reversed }) => window.poissonProbe(gpu, reversed),
+        { gpu: info.project.name === "webgpu", reversed },
+      );
+      for (const frame of frames) {
+        expect(frame.max, JSON.stringify(frames)).toBeLessThanOrEqual(2);
+        expect(Math.abs(frame.interior[0] - frame.interior[1])).toBeLessThan(
+          20,
+        );
+      }
+      expect(frames[0].edge).toBeGreaterThan(frames[1].edge + 10);
+      expect(frames[0].edge).toBeGreaterThan(frames[2].edge + 10);
+    }
+  });
   test("RGB halftone screen shapes and blend modes follow the r187 pixel output", async ({
     page,
   }, info) => {
@@ -403,7 +422,7 @@ export function registerCubeBackgroundTest(): void {
       expect(frame.levels).toBe(3);
     }
   });
-  test("dot screen, film and digital glitch passes match r187 on native targets", async ({
+  test("dot screen, film, glitch and image edge filters match r187 on native targets", async ({
     page,
   }, info) => {
     await loadProbe(page, "dot-film-page.ts", "[data-dot-film='ready']");

@@ -1,3 +1,4 @@
+import { sampling, noiseAngle, poissonSpiral } from "./poisson-sampling.js";
 import {
   ShaderGraphBuilder,
   type ShaderExpression,
@@ -51,26 +52,6 @@ export interface GroundTruthAmbientOcclusionOptions {
   readonly lumaPhi?: number;
 }
 
-function sampling(b: ShaderGraphBuilder) {
-  const uv = b.attribute("uv"),
-    inverse = b.uniform("inverse", "mat4"),
-    one = b.constant(1),
-    small = b.constant(1e-7),
-    two = b.constant(2),
-    tiny = b.constant(1e-9),
-    clear = b.uniform("clear", "float");
-  const depth = (p: ShaderExpression) =>
-    b.sampler("sourceDepth", p).swizzle("x");
-  const position = (p: ShaderExpression, d: ShaderExpression) => {
-    const h = inverse.multiply(b.vec4(p.multiply(two).subtract(one), d, one));
-    return h.swizzle("xyz").divide(h.swizzle("w").max(small));
-  };
-  const center = depth(uv),
-    origin = position(uv, center);
-  const occupied = (d: ShaderExpression) => tiny.step(d.subtract(clear).abs());
-  return { uv, one, small, depth, position, origin, center, occupied };
-}
-
 const cache = new Map<string, ShaderGraph>();
 function cached(key: string, create: () => ShaderGraph): ShaderGraph {
   let graph = cache.get(key);
@@ -81,17 +62,6 @@ function cached(key: string, create: () => ShaderGraph): ShaderGraph {
   return graph;
 }
 
-// The 5 × 5 r187 magic-square rotation expressed as the two base-five digits of its index.
-function noiseAngle(pixel: ShaderExpression) {
-  const x = pixel.swizzle("x"),
-    y = pixel.swizzle("y");
-  const modulo = (v: ShaderExpression) => v.divide(5).fract().multiply(5);
-  return modulo(x.add(y).negate().add(1))
-    .multiply(5)
-    .add(modulo(x.add(y.multiply(2)).negate().add(3)))
-    .add(1)
-    .multiply((2 * Math.PI) / 25);
-}
 function sliceGraph(mapped: boolean, steps: number, clipped: boolean) {
   const b = new ShaderGraphBuilder("screen"),
     { uv, one, small, depth, position, origin, center, occupied } = sampling(b);
@@ -285,30 +255,22 @@ function outputGraph(
             .swizzle("x")
             .multiply(2 * Math.PI)
         : noiseAngle(uv.divide(texel).floor()),
-      cs = angle.cos(),
-      sn = angle.sin();
+      spiral = poissonSpiral(
+        b,
+        uv,
+        texel,
+        angle,
+        settings.swizzle("z"),
+        count,
+        rings,
+        radiusExponent,
+      );
     const scale = settings.swizzle("x"),
-      radiusScale = settings.swizzle("z").subtract(one),
       lumaPhi = phi.swizzle("x"),
       depthPhi = phi.swizzle("y"),
-      normalPhi = phi.swizzle("z"),
-      texelX = texel.swizzle("x"),
-      texelY = texel.swizzle("y");
+      normalPhi = phi.swizzle("z");
     for (let i = 0; i < count; i++) {
-      const rotation = (2 * Math.PI * rings * i) / count,
-        x = texelX.multiply(Math.cos(rotation)),
-        y = texelY.multiply(Math.sin(rotation));
-      const q = uv.add(
-        b
-          .vec2(sn.multiply(x.add(y)), cs.multiply(y.subtract(x)))
-          .multiply(
-            one.add(
-              radiusScale.multiply(
-                (i / Math.max(1, count - 1)) ** radiusExponent,
-              ),
-            ),
-          ),
-      );
+      const q = spiral(i);
       const v = b.sampler("ao", q),
         ao = v.swizzle("x").saturate().pow(scale),
         d = depth(q),

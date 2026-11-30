@@ -417,6 +417,11 @@ Pass `{part: index}` to `createExrLoader` to select a zero-based scanline or til
 
 For a `deepscanline` or `deeptile` part, the loader reads uncompressed, RLE or ZIPS count and sample streams and returns flat RGBA. It composites premultiplied samples front-to-back in stored order. Empty pixels remain transparent. A selected layer uses its own alpha, then the unqualified A channel if present. A sample with no alpha is opaque. Luminance/chroma reconstruction uses the part’s primary chromaticities for each sample before compositing.
 
+VRML97 `Extrusion` sweeps a 2D cross section along a 3D spine, with optional per-ring scale and
+axis-angle orientation. The loader preserves open profiles, independent end caps, crease normals,
+winding and texture seams. Concave cap polygons use the bounded mesh triangulator. Native scene
+materials honor the geometry’s `solid` flag.
+
 VRML97 `PixelTexture` accepts packed decimal or hexadecimal `SFImage` texels. One through
 four components expand to bottom-row-first RGBA8, preserving intensity and alpha channels.
 The loader checks dimensions, component ranges, texel count and the decoded-byte budget before

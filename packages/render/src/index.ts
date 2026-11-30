@@ -583,6 +583,10 @@ export {
   type SceneTransitionOptions,
 } from "./scene-transition.js";
 export { DotScreenPass, FilmPass } from "./dot-film.js";
+export {
+  createImageEdgeEffect,
+  type ImageEdgeFilter,
+} from "./image-edge-filter.js";
 
 export { registerExtendedTextureFormats } from "@fourjs/core";
 export {
@@ -593,3 +597,8 @@ export {
 export { ArrayTexture } from "./array-texture.js";
 
 export { filmicToneShader } from "./filmic-tone-shader.js";
+
+export {
+  createPoissonDenoisePass,
+  type PoissonDenoiseOptions,
+} from "./poisson-denoise.js";
