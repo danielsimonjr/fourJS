@@ -1,6 +1,7 @@
 import { Float16BufferAttribute } from "@fourjs/geometry";
 import { expect, it, vi } from "vitest";
 import type { NodeRenderItem, ShaderCustomAttribute } from "@fourjs/render";
+import { bindWebglBufferAttribute } from "../src/external-buffer-attribute.js";
 import { GlNamedAttributes } from "../src/gl-named-attributes.js";
 import { GL, type WebglContext } from "../src/gl-program.js";
 import type { GeometryRecord } from "../src/gl-geometry.js";
@@ -197,4 +198,54 @@ it("keeps the authored tangent stream alongside named inputs on the isolated VAO
     else expect(gl.enableVertexAttribArray).not.toHaveBeenCalledWith(15);
   }
   b.dispose();
+});
+
+it("binds caller-owned vertex and instance buffers and skips an expired handle", () => {
+  const { create, gl, item, record } = setup();
+  const live = new Set<object>();
+  const vertex = {},
+    instance = {};
+  live.add(vertex);
+  live.add(instance);
+  let current: object | null = null;
+  const context = Object.assign(gl, {
+    ARRAY_BUFFER: GL.ARRAY_BUFFER,
+    ARRAY_BUFFER_BINDING: 34964,
+    BUFFER_SIZE: 34660,
+    isBuffer: (value: object) => live.has(value),
+    getParameter: () => current,
+    getBufferParameter: () => 64,
+  });
+  gl.bindBuffer.mockImplementation((_target: number, buffer: object | null) => {
+    current = buffer;
+  });
+  const release = bindWebglBufferAttribute(
+    context,
+    item.geometry,
+    "colorData",
+    {
+      buffer: vertex,
+      type: GL.UNSIGNED_BYTE,
+      itemSize: 4,
+      count: 3,
+      normalized: true,
+    },
+  );
+  bindWebglBufferAttribute(context, item.geometry, "offset", {
+    buffer: instance,
+    type: GL.FLOAT,
+    itemSize: 3,
+    count: 2,
+    rate: "instance",
+  });
+  const binding = create();
+  expect(binding.draw(record, item)).toBe(2);
+  expect(gl.vertexAttribDivisor).toHaveBeenCalledWith(4, 0);
+  expect(gl.vertexAttribDivisor).toHaveBeenCalledWith(5, 1);
+  expect(gl.createBuffer).not.toHaveBeenCalled();
+  live.delete(instance);
+  expect(binding.draw(record, item)).toBe(0);
+  binding.dispose();
+  expect(gl.deleteBuffer).not.toHaveBeenCalled();
+  release();
 });

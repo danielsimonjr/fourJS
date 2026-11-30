@@ -676,6 +676,10 @@ export {
   createDepthVisualizationEffect,
   type DepthVisualizationOptions,
 } from "./composite-effects.js";
+export {
+  MaskedEffectSequence,
+  type MaskedEffectStep,
+} from "./masked-effects.js";
 export { MultiscaleBloomPass } from "./multiscale-bloom.js";
 export {
   copyTextureSource,

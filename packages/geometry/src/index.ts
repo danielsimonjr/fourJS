@@ -25,6 +25,7 @@ export type {
 export {
   BufferGeometry,
   geometryPrimitiveRange,
+  setGeometryInstanceCount,
   MAX_MORPH_TARGETS,
 } from "./buffer-geometry.js";
 // --- R-21: §53 geometry base + bounding volume (begin) ---

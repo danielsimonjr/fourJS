@@ -520,6 +520,25 @@ export function registerCubeBackgroundTest(): void {
     expect(packed[4]).toBeCloseTo(1 / 65536, 7);
     expect(frames.find((f) => f.name === "red reversed")!.pixels[0]).toBe(0);
   });
+  test("scoped and inverse masks match r187 composer across swaps and frames", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "composer-mask-page.ts",
+      "[data-composer-mask='ready']",
+    );
+    const frames = await page.evaluate(
+      (gpu) => window.composerMaskProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    for (const frame of frames)
+      expect(frame.difference, JSON.stringify(frames)).toBeLessThanOrEqual(1);
+    expect(frames[0].left).toBeLessThan(frames[0].middle);
+    expect(frames[1].left).toBeLessThan(frames[1].middle);
+    expect(frames[2].left).toBe(frames[2].middle);
+    expect(frames[3].left).toBeGreaterThan(frames[2].left);
+  });
   test("dot screen, film, glitch, edge, vignette and symmetry filters match r187 on native targets", async ({
     page,
   }, info) => {
@@ -602,6 +621,24 @@ export function registerCubeBackgroundTest(): void {
       expect(frame.mean).toBeLessThan(0.5);
       expect(frame.alpha).toBe(255);
     }
+  });
+  test("WebGL samples application-owned vertex buffers and preserves their lifetime", async ({
+    page,
+  }, info) => {
+    test.skip(info.project.name !== "chromium", "WebGL handle contract");
+    await loadProbe(
+      page,
+      "borrowed-attribute-page.ts",
+      "[data-borrowed-buffer='ready']",
+    );
+    expect(await page.evaluate(() => window.borrowedBufferProbe())).toEqual({
+      first: [0, 255, 0, 255],
+      changed: [0, 0, 255, 255],
+      restored: [255, 0, 0, 255],
+      foreign: true,
+      retained: true,
+      error: 0,
+    });
   });
   test("shared uniform groups update two materials and detach their values independently", async ({
     page,
@@ -1183,7 +1220,12 @@ export function registerCubeBackgroundTest(): void {
       (b) => window.fourCubeCameraProbe!(b as "webgl" | "webgpu"),
       info.project.name === "webgpu" ? "webgpu" : "webgl",
     );
-    const { ambient, near, far, ...image } = capture;
+    const { ambient, near, far, filtered, ...image } = capture;
+    // At the final 1×1 mip, seamless linear cube sampling mixes the red -Z face with green neighboring faces.
+    expect(filtered[0]).toBeGreaterThan(200);
+    expect(filtered[1]).toBeLessThan(55);
+    expect(filtered[0] + filtered[1]).toBe(255);
+    expect(filtered.slice(2)).toEqual([0, 255]);
     for (let c = 0; c < 3; c++)
       expect(ambient[c]).toBeCloseTo(
         [2, 1, 0.5][c] * Math.sqrt(4 * Math.PI),
@@ -1197,6 +1239,7 @@ export function registerCubeBackgroundTest(): void {
     expect(far[1]).toBeLessThanOrEqual(ambient[1] + 0.001);
     expect(image).toEqual({
       differences: 0,
+      masked: [0, 255, 0, 255],
       foreground: [255, 0, 0, 255],
       sampled: [255, 0, 0, 255],
       restored: true,

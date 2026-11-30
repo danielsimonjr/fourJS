@@ -12,6 +12,7 @@ export function copyTextureSource(
     ...source,
     ...(source.data && { data: bytes(source.data) }),
     ...(source.levels && { levels: source.levels.map(bytes) }),
+    ...(source.cubeMips && { cubeMips: source.cubeMips.map(bytes) }),
     ...(source.radianceMips && {
       radianceMips: source.radianceMips.map(bytes),
     }),
