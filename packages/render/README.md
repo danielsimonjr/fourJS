@@ -343,3 +343,5 @@ Use `createSepiaEffect(amount)` for a variable-strength sepia matrix, `createCol
 `createTriangleBlurEffect([du, dv])` samples RGBA along a line in normalized texture coordinates. For a separable two-dimensional blur, render a horizontal pass to an intermediate target and a vertical pass to the destination.
 
 `createRgbShiftEffect(amount, angle)` separates red and blue in opposite directions, with distance in UV units and angle in radians. `createBleachBypassEffect(opacity)` blends a luminance-based bleach bypass treatment with the original RGB. Both effects retain source alpha.
+
+`createCopyEffect(opacity)` scales RGBA, including alpha. `createBlendEffect(destination, progress, opacity)` interpolates the source and destination before scaling RGBA. For depth encoded in a color texture, `createDepthVisualizationEffect({ encoding, reversedDepth, opacity })` displays forward depth as one minus depth and reversed depth directly. The default encoding reads red; `"rgba"` decodes a Three-style packed depth texel. The effect writes the specified alpha.

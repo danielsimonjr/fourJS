@@ -652,3 +652,10 @@ export {
   getSceneTextureBackground,
   setSceneTextureBackground,
 } from "./texture-background.js";
+
+export {
+  createCopyEffect,
+  createBlendEffect,
+  createDepthVisualizationEffect,
+  type DepthVisualizationOptions,
+} from "./composite-effects.js";

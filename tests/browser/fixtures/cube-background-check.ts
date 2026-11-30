@@ -469,6 +469,26 @@ export function registerCubeBackgroundTest(): void {
       expect(frame.levels).toBe(3);
     }
   });
+  test("copy, blend and depth display match r187 RGBA on floating-point targets", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "composite-depth-page.ts",
+      "[data-composite-depth='ready']",
+    );
+    const frames = await page.evaluate(
+      (gpu) => window.compositeDepthProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(frames).toHaveLength(11);
+    for (const frame of frames)
+      expect(frame.error, JSON.stringify(frame)).toBeLessThanOrEqual(0.001);
+    const packed = frames.find((f) => f.name === "rgba reversed")!.pixels;
+    expect(packed[0]).toBeCloseTo(1 / 256, 5);
+    expect(packed[4]).toBeCloseTo(1 / 65536, 7);
+    expect(frames.find((f) => f.name === "red reversed")!.pixels[0]).toBe(0);
+  });
   test("dot screen, film, glitch, edge, vignette and symmetry filters match r187 on native targets", async ({
     page,
   }, info) => {
