@@ -8,6 +8,7 @@ import { Mesh, Renderable, getSceneBackgroundColor } from "@fourjs/render";
 import {
   Bone,
   Group,
+  isLODGroup,
   Scene,
   PerspectiveCamera,
   OrthographicCamera,
@@ -23,6 +24,8 @@ type Fields = Record<string, unknown>;
 /** Optional Three material records for authored shaders and external assets. */
 export interface ThreeSceneWriteOptions {
   material?: (source: Material) => Fields;
+  /** Chooses whose last level selection to serialize for multi-camera LODs. Defaults to the most recently updated view. */
+  lodView?: Node;
   textures?: readonly Fields[];
   images?: readonly Fields[];
 }
@@ -221,6 +224,14 @@ export function writeThreeObject(
       Object.assign(result, instances.fields);
       assets(result, instances.geometry, instances.materials);
       children = instances.children;
+    } else if (isLODGroup(node)) {
+      result.type = "LOD";
+      result.autoUpdate = node.autoUpdate;
+      result.levels = node.levels.map((level) => ({
+        object: level.node.id,
+        distance: level.distance,
+        hysteresis: level.hysteresis,
+      }));
     } else if (node.constructor === Group) result.type = "Group";
     else if (
       node instanceof PerspectiveCamera ||
@@ -297,8 +308,25 @@ export function writeThreeObject(
         "Unsupported Three scene export node: " + node.constructor.name,
       );
     const extra = result.children as Fields[] | undefined;
-    if (children.length)
-      result.children = [...children.map(encode), ...(extra ?? [])];
+    if (children.length) {
+      const active = isLODGroup(node)
+        ? node.levels[node.getCurrentLevel(options.lodView)]?.node
+        : undefined;
+      result.children = [
+        ...children.map((child) => {
+          const entry = encode(child);
+          if (
+            active &&
+            isLODGroup(node) &&
+            node.levelIndex(child) >= 0 &&
+            child !== active
+          )
+            entry.visible = false;
+          return entry;
+        }),
+        ...(extra ?? []),
+      ];
+    }
     return result;
   }
   const object = encode(root);
