@@ -150,34 +150,6 @@ export function registerCubeBackgroundTest(): void {
       expect(r.miss).toEqual(r.raw);
     }
   });
-  test("directional cascade fades use the custom split distances", async ({
-    page,
-  }, info) => {
-    await loadProbe(
-      page,
-      "cascade-transition-page.ts",
-      "[data-cascade-fade='ready']",
-    );
-    const r = await page.evaluate(
-      (gpu) => window.cascadeFadeProbe(gpu ? "webgpu" : "webgl"),
-      info.project.name === "webgpu",
-    );
-    const expected = [0, 0, 0, 0, 64, 128, 191, 255, 255];
-    expect(
-      r.nearEdge.some((v, i) => Math.abs(v - r.farEdge[i]) > 40),
-      JSON.stringify(r),
-    ).toBe(true);
-    for (let i = 0; i < 16; i++)
-      expect(
-        Math.abs(r.midpoint[i] - (r.nearEdge[i] + r.farEdge[i]) / 2),
-      ).toBeLessThanOrEqual(1);
-    expect(r.hard).toBe(0);
-    for (let i = 0; i < expected.length; i++)
-      expect(
-        Math.abs(r.values[i] - expected[i]),
-        JSON.stringify(r),
-      ).toBeLessThanOrEqual(1);
-  });
   test("shadow map viewer displays live atlas tiles at the requested viewport rectangle", async ({
     page,
   }, info) => {
@@ -206,6 +178,34 @@ export function registerCubeBackgroundTest(): void {
         Math.abs(r.next.tile[i] - (occupied ? 163 : 0)),
       ).toBeLessThanOrEqual(1);
     }
+  });
+  test("directional cascade fades use the custom split distances", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "cascade-transition-page.ts",
+      "[data-cascade-fade='ready']",
+    );
+    const r = await page.evaluate(
+      (gpu) => window.cascadeFadeProbe(gpu ? "webgpu" : "webgl"),
+      info.project.name === "webgpu",
+    );
+    const expected = [0, 0, 0, 0, 64, 128, 191, 255, 255];
+    expect(
+      r.nearEdge.some((v, i) => Math.abs(v - r.farEdge[i]) > 40),
+      JSON.stringify(r),
+    ).toBe(true);
+    for (let i = 0; i < 16; i++)
+      expect(
+        Math.abs(r.midpoint[i] - (r.nearEdge[i] + r.farEdge[i]) / 2),
+      ).toBeLessThanOrEqual(1);
+    expect(r.hard).toBe(0);
+    for (let i = 0; i < expected.length; i++)
+      expect(
+        Math.abs(r.values[i] - expected[i]),
+        JSON.stringify(r),
+      ).toBeLessThanOrEqual(1);
   });
   test("toon lighting samples signed light angles and a mutable red-channel ramp without mesh UVs", async ({
     page,
