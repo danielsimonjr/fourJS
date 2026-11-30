@@ -392,9 +392,6 @@ connections select their diffuse, emissive and specular colors, opacity and
 shininess. Lambert surfaces suppress specular reflection. Phong exponents map
 to native roughness.
 
-FBX polygons with different material slots become ordered native draws. Shared
-models reuse the range geometries while resolving their own material connections.
-
 `instantiateVrml(asset, textures?)` builds a native scene using shared VRML indexed geometry, independent transforms for each USE occurrence and material appearance bindings. Optional textures are keyed by authored ImageTexture URL. The material bridge maps VRML shininess to native roughness. The decoded asset preserves face sidedness and image repeat flags for callers that need those rendering policies. This loader covers static indexed geometry. Scripts and routes are outside its supported input.
 
 VRML point sets draw as unlit points. Elevation grids produce regular XZ terrain meshes. Boxes, spheres, cones and cylinders reuse native primitive builders. The side, top and bottom fields independently select rendered surfaces for cones and cylinders.
@@ -408,5 +405,8 @@ For a DAE with an active kinematics scene, `instantiateCollada(asset).joints` ma
 For asset-manager loading, `createNativeObjLoader({ readLibrary, resolveTexture })` reads the OBJ and resolves its declared MTL files against the OBJ URL. The texture resolver receives each map URI resolved against its declaring library. Repeated library paths share one read, and later definitions take precedence.
 
 `createAnimationPathGuide(clip, trackPath, options)` samples the selected vector position track over the clip’s duration. Add the returned `scene` to the animated node’s parent. The `line` and optional `markers` expose their materials for editing. Call `dispose()` to release the guide.
+
+FBX polygons with different material slots become ordered native draws. Shared
+models reuse the range geometries while resolving their own material connections.
 
 Use `instantiateRhino(asset)` to build a native layer hierarchy containing shaded triangle meshes and unlit point draws in original Rhino coordinates. The returned instance owns its geometries and materials. Call `dispose()` when removing it.
