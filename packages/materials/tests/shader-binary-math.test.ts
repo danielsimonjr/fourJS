@@ -87,3 +87,47 @@ it("preserves ternary inputs through immutable reusable shader functions", () =>
       ),
     ).toBe(true);
 });
+
+it("types runtime choices independently of compile-time feature defines", () => {
+  for (const value of [0, [1, 2], [1, 2, 3], [1, 2, 3, 4]]) {
+    const b = new ShaderGraphBuilder("screen"),
+      v = b.constant(value);
+    expect(b.typeOf(b.uniform("flag", "float").choose(v, v))).toBe(b.typeOf(v));
+  }
+  for (const bad of ["condition", "branches", "matrix"]) {
+    const b = new ShaderGraphBuilder("screen");
+    const flag = bad === "condition" ? b.vec2(0, 1) : b.constant(1);
+    const v = bad === "matrix" ? b.mat2() : b.constant(1);
+    expect(() =>
+      b.typeOf(flag.choose(v, bad === "branches" ? b.vec2(1, 2) : v)),
+    ).toThrow(/choose/);
+  }
+});
+
+it("bounds pure per-fragment folds and serializes their operations without callbacks", () => {
+  const b = new ShaderGraphBuilder("screen"),
+    n = b.uniform("count", "float"),
+    v = b.vec4(1, 1, 1, 1);
+  expect(
+    b.fold(n, 0, v, () => {
+      throw Error("empty");
+    }),
+  ).toBe(v);
+  const seen: number[] = [];
+  b.output.color = b.fold(n, 3, v, (acc, i) => {
+    seen.push(i);
+    return acc.add(0.1);
+  });
+  expect(seen).toEqual([0, 1, 2]);
+  expect(JSON.parse(JSON.stringify(b.graph()))).toEqual(b.graph());
+  for (const max of [-1, 0.5, 1025])
+    expect(() => b.fold(n, max, v, () => v)).toThrow(/budget/);
+  expect(() => b.fold(v, 1, v, () => v)).toThrow(/scalar/);
+  const huge = new ShaderGraphBuilder("screen");
+  expect(() =>
+    huge.fold(2, 2, 0, (acc) => {
+      for (let i = 0; i < 1024; i++) acc = acc.add(i);
+      return acc;
+    }),
+  ).toThrow(/budget/);
+});
