@@ -128,7 +128,12 @@ export class MapControls {
   }
   #navigate = (event: Event): void => {
     if (!this.enabled || !this.#surface) return;
-    const key = event as KeyboardEvent;
+    const key = event as Event & {
+      code: string;
+      ctrlKey: boolean;
+      metaKey: boolean;
+      shiftKey: boolean;
+    };
     const dx =
       Number(key.code === "ArrowLeft") - Number(key.code === "ArrowRight");
     const dy =
