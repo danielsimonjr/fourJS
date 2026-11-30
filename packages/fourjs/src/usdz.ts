@@ -2,7 +2,7 @@ import { usdAnimation } from "./usdz-animation.js";
 import type { MeshSceneClip } from "./export-transform-clips.js";
 import { packageUsdz, type UsdzEntry } from "./usdz-package.js";
 import { usdMaterialWriter } from "./usdz-material.js";
-import { Mesh } from "@fourjs/render";
+import { Mesh, Renderable } from "@fourjs/render";
 import {
   LitMaterial,
   StandardMaterial,
@@ -14,9 +14,14 @@ import {
   type Node,
 } from "@fourjs/scene";
 
-function tuples(values: ArrayLike<number>, width: number): string {
+function tuples(
+  values: ArrayLike<number>,
+  width: number,
+  order?: ArrayLike<number>,
+): string {
   const out: string[] = [];
-  for (let i = 0; i < values.length; i += width) {
+  for (let k = 0; k < (order?.length ?? values.length / width); k++) {
+    const i = (order?.[k] ?? k) * width;
     const parts: number[] = [];
     for (let j = 0; j < width; j++) parts.push(values[i + j]);
     out.push("(" + parts.join(", ") + ")");
@@ -127,32 +132,56 @@ export function exportMeshSceneUsdz(
       );
       if (perspective) lines.push("float focalLength = " + focal);
     }
-    if (node instanceof Mesh) {
-      const g = node.bindGeometry;
-      if (g.disposed || g.mode !== "triangles" || g.drawCount % 3)
+    if (node instanceof Renderable) {
+      const g = node instanceof Mesh ? node.bindGeometry : node.geometry;
+      const triangles = g.mode === "triangles",
+        curves = g.mode === "lines";
+      if (
+        g.disposed ||
+        (triangles && g.drawCount % 3) ||
+        (curves && g.drawCount % 2)
+      )
         throw new RangeError(
-          "USD mesh export requires live triangle geometry.",
+          "USD export requires live geometry with complete primitives.",
         );
+      const order = triangles ? undefined : g.indices;
       const mat: unknown = node.material;
+      const schema = triangles ? "Mesh" : curves ? "BasisCurves" : "Points";
       lines.push(
-        'def Mesh "Geometry" (prepend apiSchemas = ["MaterialBindingAPI"])',
+        "def " +
+          schema +
+          ' "Geometry" (prepend apiSchemas = ["MaterialBindingAPI"])',
         "{",
-        'uniform token subdivisionScheme = "none"',
-        "point3f[] points = [" + tuples(g.positions, 3) + "]",
-        "int[] faceVertexCounts = [" +
-          Array(g.drawCount / 3)
-            .fill(3)
-            .join(",") +
-          "]",
-        "int[] faceVertexIndices = [" +
-          (g.indices?.join(",") ??
-            Array.from({ length: g.vertexCount }, (_, i) => i).join(",")) +
-          "]",
+        "point3f[] points = [" + tuples(g.positions, 3, order) + "]",
       );
+      if (triangles)
+        lines.push(
+          'uniform token subdivisionScheme = "none"',
+          "int[] faceVertexCounts = [" +
+            Array(g.drawCount / 3)
+              .fill(3)
+              .join(",") +
+            "]",
+          "int[] faceVertexIndices = [" +
+            (g.indices?.join(",") ??
+              Array.from({ length: g.vertexCount }, (_, i) => i).join(",")) +
+            "]",
+        );
+      if (curves)
+        lines.push(
+          'uniform token type = "linear"',
+          'uniform token wrap = "nonperiodic"',
+          "int[] curveVertexCounts = [" +
+            Array(g.drawCount / 2)
+              .fill(2)
+              .join(",") +
+            "]",
+        );
       if (g.colors) {
         const rgb: string[] = [],
           opacity: number[] = [];
-        for (let i = 0; i < g.colors.length; i += 4) {
+        for (let k = 0; k < (order?.length ?? g.vertexCount); k++) {
+          const i = (order?.[k] ?? k) * 4;
           rgb.push(
             "(" +
               g.colors[i] +
@@ -176,19 +205,19 @@ export function exportMeshSceneUsdz(
       if (g.normals)
         lines.push(
           "normal3f[] normals = [" +
-            tuples(g.normals, 3) +
+            tuples(g.normals, 3, order) +
             '] (interpolation = "vertex")',
         );
       if (g.uvs)
         lines.push(
           "texCoord2f[] primvars:st = [" +
-            tuples(g.uvs, 2) +
+            tuples(g.uvs, 2, order) +
             '] (interpolation = "vertex")',
         );
       if (g.uvs1)
         lines.push(
           "texCoord2f[] primvars:st1 = [" +
-            tuples(g.uvs1, 2) +
+            tuples(g.uvs1, 2, order) +
             '] (interpolation = "vertex")',
         );
       if (
