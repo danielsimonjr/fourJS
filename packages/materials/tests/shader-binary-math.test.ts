@@ -87,3 +87,19 @@ it("preserves ternary inputs through immutable reusable shader functions", () =>
       ),
     ).toBe(true);
 });
+
+it("types runtime choices independently of compile-time feature defines", () => {
+  for (const value of [0, [1, 2], [1, 2, 3], [1, 2, 3, 4]]) {
+    const b = new ShaderGraphBuilder("screen"),
+      v = b.constant(value);
+    expect(b.typeOf(b.uniform("flag", "float").choose(v, v))).toBe(b.typeOf(v));
+  }
+  for (const bad of ["condition", "branches", "matrix"]) {
+    const b = new ShaderGraphBuilder("screen");
+    const flag = bad === "condition" ? b.vec2(0, 1) : b.constant(1);
+    const v = bad === "matrix" ? b.mat2() : b.constant(1);
+    expect(() =>
+      b.typeOf(flag.choose(v, bad === "branches" ? b.vec2(1, 2) : v)),
+    ).toThrow(/choose/);
+  }
+});
