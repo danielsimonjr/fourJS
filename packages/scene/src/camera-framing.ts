@@ -1,5 +1,9 @@
-import { Vector2 } from "@fourjs/math";
-import type { PerspectiveCamera, OrthographicCamera } from "./camera.js";
+import { Matrix4, Vector2, type Vector3 } from "@fourjs/math";
+import type {
+  Camera,
+  PerspectiveCamera,
+  OrthographicCamera,
+} from "./camera.js";
 
 /** Returns the camera-plane corners at a positive viewing distance using the current projection. */
 export function getCameraViewBounds(
@@ -25,4 +29,31 @@ export function getCameraViewSize(
   const p = camera.projectionMatrix.elements;
   const span = 2 * (p[15] - distance * p[11]);
   return out.set(span / p[0], span / p[5]);
+}
+
+const viewWorld = /* @__PURE__ */ new Matrix4();
+
+/** Projects a world point to normalized device coordinates in the camera's current depth range. */
+export function projectWorldToNdc(
+  camera: Camera,
+  point: Vector3,
+  out: Vector3,
+): Vector3 {
+  camera.updateViewMatrix();
+  return out
+    .copy(point)
+    .applyMatrix4(camera.viewMatrix)
+    .applyProjection(camera.projectionMatrix);
+}
+
+/** Unprojects normalized device coordinates in the camera's current depth range to world space. */
+export function unprojectNdcToWorld(
+  camera: Camera,
+  point: Vector3,
+  out: Vector3,
+): Vector3 {
+  return out
+    .copy(point)
+    .applyProjection(camera.inverseProjectionMatrix)
+    .applyMatrix4(camera.getViewWorldMatrix(viewWorld));
 }

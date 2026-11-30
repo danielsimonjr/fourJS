@@ -1,6 +1,6 @@
 import * as T from "three";
 import { expect, it, vi } from "vitest";
-import { StandardMaterial, UnlitMaterial } from "@fourjs/materials";
+import { StandardMaterial } from "@fourjs/materials";
 import { Texture } from "@fourjs/render";
 import { parseThreeObject } from "../src/three-object.js";
 
@@ -27,12 +27,10 @@ it("restores the same native map on basic and standard scene materials, with sce
   const { doc, tex, a, b } = fixture();
   const model = parseThreeObject(doc);
   const map = model.textureResources.resolveTexture(tex.uuid)!;
-  expect((model.materials.get(a.uuid)!.material as UnlitMaterial).map).toBe(
-    map,
-  );
-  expect((model.materials.get(b.uuid)!.material as StandardMaterial).map).toBe(
-    map,
-  );
+  for (const source of [a, b]) {
+    const material = model.materials.get(source.uuid)!.material;
+    expect("map" in material && material.map).toBe(map);
+  }
   const rows = (model.materials.get(b.uuid)!.material as StandardMaterial)
     .textureTransformRows!;
   const [u, v] = [0.13, 0.83];

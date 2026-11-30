@@ -90,14 +90,24 @@ export class Euler {
   fromArray(input: readonly [number, number, number, EulerOrder?]): this {
     return this.set(input[0], input[1], input[2], input[3]);
   }
-  /** Writes angles and order to a tuple. */
+  /** Writes angles and order at the requested offset. */
+  toArray(): [number, number, number, EulerOrder];
+  toArray<T extends (number | EulerOrder)[]>(out: T, offset?: number): T;
   toArray(
-    out: [number, number, number, EulerOrder] = [0, 0, 0, this.order],
-  ): [number, number, number, EulerOrder] {
-    out[0] = this.x;
-    out[1] = this.y;
-    out[2] = this.z;
-    out[3] = this.order;
+    out: (number | EulerOrder)[] = [],
+    offset = 0,
+  ): (number | EulerOrder)[] {
+    out[offset] = this.x;
+    out[offset + 1] = this.y;
+    out[offset + 2] = this.z;
+    out[offset + 3] = this.order;
     return out;
+  }
+  /** Iterates the three angles followed by their intrinsic axis order. */
+  *[Symbol.iterator](): IterableIterator<number | EulerOrder> {
+    yield this.x;
+    yield this.y;
+    yield this.z;
+    yield this.order;
   }
 }

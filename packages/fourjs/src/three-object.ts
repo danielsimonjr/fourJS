@@ -14,7 +14,13 @@ import {
 import { parseObjectGeometry } from "./three-primitive.js";
 import { Matrix4 } from "@fourjs/math";
 import { PointMaterial } from "@fourjs/materials";
-import { Mesh, PointCloud, setSceneFog, type Texture } from "@fourjs/render";
+import {
+  CameraFacingSprite,
+  Mesh,
+  PointCloud,
+  setSceneFog,
+  type Texture,
+} from "@fourjs/render";
 import { parseThreeEuler } from "./three-euler.js";
 import { bindThreeEnvironment } from "./three-environment.js";
 import { readThreeColor } from "./three-color.js";
@@ -34,6 +40,7 @@ import {
   type ThreeMaterialImportOptions,
 } from "./three-material.js";
 
+import { ThreeSpriteMaterial } from "./three-sprite-material.js";
 import { importThreeBatch } from "./three-batch.js";
 import { threeLineDashes } from "./three-line-dashes.js";
 import {
@@ -85,12 +92,7 @@ function setTransform(node: Node, data: Doc) {
       t.setLocalMatrix(matrix);
       return;
     }
-    // The native matrix decomposition uses unsigned axis lengths. Three assigns a reflection to X.
-    const basis = matrix.clone(),
-      mirrored = matrix.determinantAffine() < 0;
-    if (mirrored) for (let i = 0; i < 3; i++) basis.elements[i] *= -1;
-    basis.decompose(t.position, t.rotation, t.scale);
-    if (mirrored) t.scale.set(-t.scale.x, t.scale.y, t.scale.z);
+    matrix.decompose(t.position, t.rotation, t.scale, true);
     if (data.pivot !== undefined)
       t.position.copy(t.pivot).applyMatrix4(matrix).sub(t.pivot);
   } else {
@@ -115,7 +117,7 @@ export function parseThreeObject(
     nodes = new Map<string, Node>(),
     rigs = new ThreeObjectRigs(),
     materialDocs = new Map<ThreeMaterialAsset["material"], Doc>(),
-    tintMaterials = new Map<string, ThreeMaterialAsset["material"]>(),
+    tintMaterials = new Map<string, ReturnType<typeof meshMaterial>>(),
     geometries = new Map<string, ThreeGeometryAsset>(),
     materials = new Map<string, ThreeMaterialAsset>(),
     animations = new Map<string, ThreeAnimationClip>(),
@@ -123,6 +125,14 @@ export function parseThreeObject(
     lodLevels = new Map<LOD, unknown[]>(),
     morphNames = new Map<Node, Doc>();
   const meshes: { dispose(): void }[] = [];
+  function meshMaterial(key: unknown) {
+    return surfaceMaterial(byId(materials, key));
+  }
+  function surfaceMaterial({ material }: ThreeMaterialAsset) {
+    if (material instanceof ThreeSpriteMaterial)
+      throw new RangeError("Expected a Three mesh or line material.");
+    return material;
+  }
   const views = new Map<BufferGeometry, Map<string, BufferGeometry>>();
   function primitiveView(
     source: BufferGeometry,
@@ -319,11 +329,31 @@ export function parseThreeObject(
         case "Group":
           node = new Group();
           break;
+        case "Sprite": {
+          const material = byId(materials, d.material).material;
+          if (!(material instanceof ThreeSpriteMaterial))
+            throw new RangeError("Expected Three SpriteMaterial.");
+          const [x, y] = vector(d.center ?? [0.5, 0.5], 2);
+          const sprite = new CameraFacingSprite(material, {
+            width: 1,
+            height: 1,
+            anchor: { x, y },
+            screenRotation: material.rotation,
+            uvMatrix: material.uvMatrix,
+            sizeAttenuation: material.sizeAttenuation,
+            renderOrder: finite(d.renderOrder ?? 0),
+            castShadow: d.castShadow === true,
+            receiveShadow: d.receiveShadow === true,
+          });
+          meshes.push(sprite);
+          node = sprite;
+          break;
+        }
         case "BatchedMesh": {
           const batch = importThreeBatch(
             d,
             byId(geometries, d.geometry).geometry,
-            byId(materials, d.material).material,
+            meshMaterial(d.material),
             textureResources.images,
             {
               renderOrder: finite(d.renderOrder ?? 0),
@@ -351,9 +381,10 @@ export function parseThreeObject(
             receiveShadow: d.receiveShadow === true,
           };
           const create = (key: unknown, start: number, count: number) => {
-            const { material, lineDash } = byId(materials, key),
+            const material = meshMaterial(key),
+              { lineDash } = byId(materials, key),
               view = primitiveView(geometry, type, start, count, lineDash);
-            let draw: PointCloud | Mesh<ThreeMaterialAsset["material"]>;
+            let draw: PointCloud | Mesh<ReturnType<typeof meshMaterial>>;
             if (type === "Points") {
               if (!(material instanceof PointMaterial))
                 throw new RangeError("Expected Three PointsMaterial.");
@@ -393,7 +424,7 @@ export function parseThreeObject(
         case "SkinnedMesh":
         case "Mesh": {
           const { geometry } = byId(geometries, d.geometry),
-            resolve = (k: unknown) => byId(materials, k).material;
+            resolve = meshMaterial;
           const material = Array.isArray(d.material)
             ? d.material.map(resolve)
             : resolve(d.material);
@@ -413,10 +444,12 @@ export function parseThreeObject(
                 const k = source.id + "/" + tint.join("/");
                 let m = tintMaterials.get(k);
                 if (!m) {
-                  m = parseThreeMaterial(
-                    materialDocs.get(source)!,
-                    materialOptions,
-                  ).material;
+                  m = surfaceMaterial(
+                    parseThreeMaterial(
+                      materialDocs.get(source)!,
+                      materialOptions,
+                    ),
+                  );
                   if ("baseColor" in m) {
                     const [r, g, b, a] = m.baseColor;
                     m.setBaseColor(r * tint[0], g * tint[1], b * tint[2], a);

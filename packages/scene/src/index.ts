@@ -18,7 +18,12 @@ export type {
   PerspectiveCameraOptions,
 } from "./camera.js";
 export { frameCameraWindow } from "./window-camera.js";
-export { getCameraViewBounds, getCameraViewSize } from "./camera-framing.js";
+export {
+  getCameraViewBounds,
+  projectWorldToNdc,
+  unprojectNdcToWorld,
+  getCameraViewSize,
+} from "./camera-framing.js";
 export {
   Camera,
   copyCameraProjection,

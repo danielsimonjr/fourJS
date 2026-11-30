@@ -933,15 +933,19 @@ export class Matrix4 {
    * same "no-op beats poisoning the frame" reasoning as `Quaternion.normalize`).
    * Shear (a non-orthogonal upper-left block) is not detected; the returned
    * rotation is then the closest thing the column-normalization produces.
+   * Set signedScale to recover a reflection on the X scale and a proper rotation.
    */
   decompose(
     outPosition: Vector3,
     outRotation: Quaternion,
     outScale: Vector3,
+    signedScale = false,
   ): this {
     const e = this.elements;
 
-    const sx = Math.sqrt(axisLengthSquared(e, 0));
+    const magnitudeX = Math.sqrt(axisLengthSquared(e, 0));
+    const sx =
+      signedScale && this.determinantAffine() < 0 ? -magnitudeX : magnitudeX;
     const sy = Math.sqrt(axisLengthSquared(e, 4));
     const sz = Math.sqrt(axisLengthSquared(e, 8));
 

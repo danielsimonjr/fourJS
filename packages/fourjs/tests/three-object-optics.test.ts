@@ -1,5 +1,7 @@
 import { Matrix4, Vector3 } from "@fourjs/math";
 import {
+  projectWorldToNdc,
+  unprojectNdcToWorld,
   DirectionalLight,
   HemisphereLight,
   LightProbe,
@@ -156,4 +158,54 @@ it("uses world origin for absent target nodes and reports unsupported optics", (
     { type: "PointLight", intensity: "bad" },
   ])
     expect(() => parseThreeObject({ object: { uuid: "bad", ...d } })).toThrow();
+});
+it("projects and unprojects world points with perspective and orthographic camera optics", () => {
+  const pairs: readonly [
+    PerspectiveCamera | OrthographicCamera,
+    THREE.PerspectiveCamera | THREE.OrthographicCamera,
+  ][] = [
+    [
+      new PerspectiveCamera({
+        fieldOfView: Math.PI / 3,
+        aspect: 1.5,
+        near: 0.5,
+        far: 16,
+      }),
+      new THREE.PerspectiveCamera(60, 1.5, 0.5, 16),
+    ],
+    [
+      new OrthographicCamera({
+        left: -3,
+        right: 2,
+        top: 2,
+        bottom: -2,
+        near: 0.5,
+        far: 16,
+      }),
+      new THREE.OrthographicCamera(-3, 2, 2, -2, 0.5, 16),
+    ],
+  ];
+  for (const [c, r] of pairs) {
+    c.position.set(2, 1, 4);
+    r.position.set(2, 1, 4);
+    r.updateMatrixWorld(true);
+    const input = new Vector3(0.25, -0.5, -2),
+      reference = new THREE.Vector3(0.25, -0.5, -2).project(r);
+    const native = projectWorldToNdc(c, input, new Vector3());
+    native
+      .toArray()
+      .forEach((v, i) => expect(v).toBeCloseTo(reference.toArray()[i], 11));
+    for (const depth of [
+      "negative-one-to-one",
+      "zero-to-one",
+      "reversed-zero-to-one",
+    ] as const) {
+      c.updateProjectionMatrix(depth);
+      projectWorldToNdc(c, input, native);
+      unprojectNdcToWorld(c, native, native);
+      native
+        .toArray()
+        .forEach((v, i) => expect(v).toBeCloseTo(input.toArray()[i], 10));
+    }
+  }
 });
