@@ -804,6 +804,7 @@ export class WebgpuRenderer implements Renderer {
   #capabilities: RendererCapabilities = Object.freeze({
     backend: "webgpu",
     maxTextureSize: 0,
+    maxSamples: 0,
     textureFormats: Object.freeze([]),
     multisampling: false,
     floatRenderTargets: false,

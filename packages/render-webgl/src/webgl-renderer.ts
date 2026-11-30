@@ -1417,6 +1417,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
   #capabilities: RendererCapabilities = Object.freeze({
     backend: "webgl2",
     maxTextureSize: 0,
+    maxSamples: 0,
     timestampQueries: false,
     ...WEBGL_STATIC_CAPABILITIES,
   } satisfies RendererCapabilities);
