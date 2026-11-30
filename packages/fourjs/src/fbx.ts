@@ -4,8 +4,6 @@ import {
   type FbxAsset,
   type FbxModel,
   type FbxSkin,
-  type FbxTexture,
-  type FbxTextureSlot,
   type FbxTransform,
   type FbxMorphChannel,
   type FbxTexture,
