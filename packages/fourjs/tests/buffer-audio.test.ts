@@ -167,3 +167,28 @@ it("reschedules stops and keeps the deadline across loop changes", () => {
   ctx.currentTime = 7;
   expect(player.position).toBe(1);
 });
+
+it("notifies once after the active voice ends and allows immediate replay", () => {
+  const { player, voices } = fixture();
+  const played = vi.fn(() => {
+    expect(player.playing).toBe(false);
+    expect(player.position).toBe(0);
+    player.play();
+  });
+  player.onEnded = played;
+  player.play();
+  const interrupted = voices[0].ended!;
+  player.pause();
+  interrupted();
+  expect(played).not.toHaveBeenCalled();
+  player.play();
+  player.stop(2);
+  const finished = voices[1].ended!;
+  finished();
+  finished();
+  expect(played).toHaveBeenCalledOnce();
+  expect(voices[1].disconnect).toHaveBeenCalledOnce();
+  expect(player.playing).toBe(true);
+  player.stop();
+  expect(played).toHaveBeenCalledOnce();
+});
