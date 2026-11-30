@@ -38,8 +38,7 @@ import {
   buildInterpolatedRenderList,
   buildRenderList,
   createRenderStatistics,
-  buildViewRenderList,
-  viewLayerMask,
+  buildUnculledViewRenderList,
   type RenderInterpolation,
   type RenderItem,
   type RenderStatistics,
@@ -227,6 +226,7 @@ export class Canvas2dRenderer implements Renderer {
   readonly #imageOf: (texture: object) => Canvas2dImageLike | null;
   readonly #contextAttributes: object | undefined;
   readonly #items: RenderItem[] = [];
+  readonly #viewItems: RenderItem[][] = [];
   readonly #rect: PixelRect = { x: 0, y: 0, width: 0, height: 0 };
   readonly #viewProjection = new Matrix4();
   readonly #matrix = new Matrix4();
@@ -250,43 +250,39 @@ export class Canvas2dRenderer implements Renderer {
 
   initialize(options?: RendererOptions): Promise<void> {
     return new Promise<void>((resolve) => {
-      this.#initialize(options);
+      if (this.#disposed) {
+        throw new FourError(
+          "INVALID_APPLICATION_STATE",
+          "Canvas2dRenderer.initialize() called after dispose().",
+        );
+      }
+      const candidate = options?.canvas ?? this.#surface;
+      if (!isSurface(candidate)) {
+        throw new FourError(
+          "RENDERER_INITIALIZATION_FAILED",
+          "Pass a canvas to Canvas2dRenderer.initialize({ canvas }).",
+          { context: { received: typeof candidate } },
+        );
+      }
+      const context = candidate.getContext("2d", this.#contextAttributes);
+      if (!isContext(context)) {
+        throw new FourError(
+          "RENDERER_INITIALIZATION_FAILED",
+          "Canvas 2D context unavailable or incomplete.",
+        );
+      }
+      this.#surface = candidate;
+      this.#context = context;
+      if (this.#pendingSize) {
+        // A resize() issued before initialize wins over the canvas's own size.
+        candidate.width = this.#bufferWidth;
+        candidate.height = this.#bufferHeight;
+        this.#pendingSize = false;
+      }
+      this.#bufferWidth = candidate.width;
+      this.#bufferHeight = candidate.height;
       resolve();
     });
-  }
-
-  #initialize(options?: RendererOptions): void {
-    if (this.#disposed) {
-      throw new FourError(
-        "INVALID_APPLICATION_STATE",
-        "Canvas2dRenderer.initialize() called after dispose().",
-      );
-    }
-    const candidate = options?.canvas ?? this.#surface;
-    if (!isSurface(candidate)) {
-      throw new FourError(
-        "RENDERER_INITIALIZATION_FAILED",
-        "Pass a canvas to Canvas2dRenderer.initialize({ canvas }).",
-        { context: { received: typeof candidate } },
-      );
-    }
-    const context = candidate.getContext("2d", this.#contextAttributes);
-    if (!isContext(context)) {
-      throw new FourError(
-        "RENDERER_INITIALIZATION_FAILED",
-        "Canvas 2D context unavailable or incomplete.",
-      );
-    }
-    this.#surface = candidate;
-    this.#context = context;
-    if (this.#pendingSize) {
-      // A resize() issued before initialize wins over the canvas's own size.
-      candidate.width = this.#bufferWidth;
-      candidate.height = this.#bufferHeight;
-      this.#pendingSize = false;
-    }
-    this.#bufferWidth = candidate.width;
-    this.#bufferHeight = candidate.height;
   }
 
   resize(width: number, height: number, resolution = 1): void {
@@ -320,33 +316,28 @@ export class Canvas2dRenderer implements Renderer {
       this.#skip("render-target", "off-screen render targets");
       return;
     }
-    // Refuse before the first mark is made: a refused frame draws nothing,
-    // so every view's list is checked before any view is drawn.
-    for (const view of views) {
-      this.#assertNoFeedback(this.#list(root, view, interpolation));
-    }
-    for (const view of views) {
-      this.#drawView(context, view, this.#list(root, view, interpolation));
-    }
-  }
-
-  #list(
-    root: Node,
-    view: Viewport,
-    interpolation: RenderInterpolation | undefined,
-  ): RenderItem[] {
-    const mask = viewLayerMask(view);
-    const base =
+    // One frame snapshot supplies every view. Keep the derived lists alive until
+    // all feedback checks succeed, then draw exactly the lists we inspected.
+    const items =
       interpolation === undefined
-        ? buildRenderList(root, this.#items, mask)
+        ? buildRenderList(root, this.#items)
         : buildInterpolatedRenderList(
             root,
             interpolation.poseBuffer,
             interpolation.alpha,
             this.#items,
-            mask,
           );
-    return buildViewRenderList(base, view, this.#items);
+    this.#viewItems.length = views.length;
+    for (let index = 0; index < views.length; index++) {
+      const view = views[index];
+      const list = (this.#viewItems[index] ??= []);
+      buildUnculledViewRenderList(items, view, list);
+      this.#assertNoFeedback(list);
+    }
+    for (let index = 0; index < views.length; index++) {
+      const view = views[index];
+      this.#drawView(context, view, this.#viewItems[index]);
+    }
   }
 
   dispose(): void {
@@ -355,6 +346,7 @@ export class Canvas2dRenderer implements Renderer {
     this.#context = null;
     this.#surface = null;
     this.#items.length = 0;
+    this.#viewItems.length = 0;
     this.events.removeAllListeners();
   }
 

@@ -676,6 +676,7 @@ export class WebgpuPickingService implements PickingService {
     passFrustum.setFromViewProjection(passViewProjection, range);
     const viewItems = buildViewRenderList(items, view, passViewItems, {
       frustum: passFrustum,
+      pixels: rect,
     });
 
     this.#updateCount += 1;
