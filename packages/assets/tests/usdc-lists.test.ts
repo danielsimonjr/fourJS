@@ -1,3 +1,6 @@
+import { crateValues } from "../src/usdc-values.js";
+import { CrateReader } from "../src/usdc-reader.js";
+import { ModelBudget } from "../src/model-package.js";
 import { composeUsd } from "../src/usd-compose.js";
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
@@ -71,4 +74,27 @@ it("composes binary sublayer targets in the same order as OpenUSD", async () => 
     "/Omega",
     "/One",
   ]);
+});
+
+it("decodes numeric and string list buckets and rejects contradictory explicit edits", () => {
+  const bytes = new Uint8Array(48),
+    v = new DataView(bytes.buffer),
+    at = 8;
+  // Appended vector, containing one scalar element.
+  bytes[at] = 64;
+  v.setBigUint64(at + 1, 1n, true);
+  v.setBigInt64(at + 9, -5n, true);
+  const decode = crateValues(
+    new CrateReader(bytes, new ModelBudget(4096, "usd")),
+    8,
+    ["label"],
+    [0],
+    [],
+  );
+  expect(decode(at, 37 << 16)).toEqual([-5]);
+  bytes[at] = 5;
+  expect(() => decode(at, 37 << 16)).toThrow(/list edit flags/);
+  bytes[at] = 2;
+  v.setUint32(at + 9, 0, true);
+  expect(decode(at, 33 << 16)).toEqual(["label"]);
 });
