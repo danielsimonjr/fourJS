@@ -46,6 +46,10 @@ export class HTMLTexture extends Texture {
         readPixels?: () => Uint8Array;
       }
     | undefined;
+  /** Live DOM source for interaction and projection, released on disposal. */
+  get element(): ElementSource | null {
+    return this.#element;
+  }
   /** The current native snapshot used by GPU texture caches. */
   get drawable() {
     return this.#drawable;
