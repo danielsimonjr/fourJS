@@ -95,3 +95,25 @@ describe("pooled multi-camera frusta", () => {
     expect(union.intersectsObject(empty)).toBe(true);
   });
 });
+
+it("uses an authored asymmetric projection, preserving its convention under per-view overrides", () => {
+  const camera = eye(0);
+  camera.updateProjectionMatrix("reversed-zero-to-one");
+  // Shift the clip window two units in X while retaining its authored depth mapping.
+  camera.projectionMatrix.elements[12] -= 2;
+  const before = camera.projectionMatrix.clone(),
+    p = new Vector3(2, 0, -2),
+    f = new FrustumArray();
+  for (const views of [
+    [camera],
+    [{ camera, depthRange: "zero-to-one" as const }],
+    [{ camera, depthRange: "negative-one-to-one" as const }],
+  ]) {
+    f.setFromCameras(views);
+    expect(f.containsPoint(p)).toBe(true);
+    expect(f.containsPoint(new Vector3(0, 0, -2))).toBe(false);
+    expect(f.containsPoint(new Vector3(2, 0, -0.75))).toBe(false);
+    expect(camera.projectionDepthRange).toBe("reversed-zero-to-one");
+    expect(camera.projectionMatrix.elements).toEqual(before.elements);
+  }
+});
