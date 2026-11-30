@@ -330,6 +330,11 @@ export interface PointLightSource extends PunctualLightSourceBase {
 
 /** A {@link PunctualLightSourceBase} with a cone — §68's spot light. */
 export interface SpotLightSource extends PunctualLightSourceBase {
+  /** Authored lens for the spotlight's perspective shadow tile. */
+  readonly shadowProjection?: {
+    readonly focus: number;
+    readonly aspect: number;
+  };
   /** Optional photometric distribution. */
   readonly iesMap?: IesAngularTexture | null;
   /** Packs the emitter frame into this light slot. */
@@ -1112,6 +1117,10 @@ function allocateShadowAtlas(
     out.shadowPunctualRange[params] = shadow.near;
     out.shadowPunctualRange[params + 1] = shadow.far;
     if (kind === SHADOW_KIND_SPOT) {
+      const spot = light as SpotLightSource;
+      const lens = spot.shadowProjection;
+      const far = lens && spot.range > shadow.near ? spot.range : shadow.far;
+      out.shadowPunctualRange[params + 1] = far;
       const matrix = out.shadowTileMatrices[tiles];
       writeSpotShadowMatrix(
         matrix,
@@ -1121,9 +1130,10 @@ function allocateShadowAtlas(
         out.punctualDirections[vector],
         out.punctualDirections[vector + 1],
         out.punctualDirections[vector + 2],
-        (light as SpotLightSource).outerConeAngle,
+        spot.outerConeAngle * (lens?.focus ?? 1),
         shadow.near,
-        shadow.far,
+        far,
+        lens?.aspect,
       );
       out.shadowSpotMatrices.set(matrix.elements, accepted * 16);
     } else {

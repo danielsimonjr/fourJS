@@ -1285,6 +1285,11 @@ export interface SpotLightOptions extends PunctualLightOptions {
  * floodlight, not an error.
  */
 export class SpotLight extends PunctualLight {
+  /** Explicit shadow camera lens. Its far plane tracks a positive emitter range. */
+  declare shadowProjection?: {
+    readonly focus: number;
+    readonly aspect: number;
+  };
   readonly lightType = "spot" as const;
   /** Peak-normalized photometry. Polar angle runs across X, azimuth across Y. */
   iesMap: IesAngularTexture | null;
