@@ -187,3 +187,5 @@ export { serializeAnimationClip, parseAnimationClip } from "./clip-json.js";
 
 export { animationBinding, type AnimationBindingTarget } from "./binding.js";
 export { SceneAnimationTarget } from "./scene-target.js";
+
+export { AnimationTargetGroup } from "./target-group.js";
