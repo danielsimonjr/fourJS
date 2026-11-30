@@ -16,7 +16,8 @@ export interface MaterialXImage {
 export interface MaterialXSurface {
   readonly name: string;
   readonly shader: string;
-  readonly category: "standard_surface" | "open_pbr_surface" | "gltf_pbr";
+  readonly category:
+    "standard_surface" | "open_pbr_surface" | "gltf_pbr" | "surface_unlit";
   readonly inputs: ReadonlyMap<string, readonly number[]>;
   readonly images?: ReadonlyMap<string, MaterialXImage>;
 }
@@ -214,7 +215,8 @@ export function createMaterialXLoader(
           !shader ||
           (shader.kind !== "standard_surface" &&
             shader.kind !== "open_pbr_surface" &&
-            shader.kind !== "gltf_pbr")
+            shader.kind !== "gltf_pbr" &&
+            shader.kind !== "surface_unlit")
         )
           reject("Expected a supported connected MaterialX surface shader.");
         let inputs = cache.get(shader.name);

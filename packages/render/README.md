@@ -18,6 +18,8 @@ Implements the MVP tier of §61–66 in [`docs/SPECIFICATION.md`](../../docs/SPE
 
 _Added 2026-08-09 (gaps `R-23`, `R-16`, `R-8`): the sections above listed neither the shape family, the paint model, nor the per-view lists. Paint-object tier added 2026-08-29 (R-16's follow-up)._
 
+Set `scene.overrideMaterial` before rendering a scene to draw eligible surfaces with a replacement material. Set `material.allowOverride = false` to keep an authored surface in that pass. Reset the scene property to `null` to restore the usual materials. The same selection drives GPU picking, clipping, sorting and mesh deformation.
+
 For a morphing StandardMaterial mesh, `mesh.geometry` exposes its current CPU pose for rendering, bounds, and picking. Read `mesh.bindGeometry` for authored positions, normals, tangents, and morph targets. CPU skinning applies the same morph weights before joint deformation.
 
 Weighted native StandardMaterial meshes automatically use CPU skinning. Switching to a GPU-skinned surface selects the requested GPU or bone-texture mode when its palette fits.
@@ -168,3 +170,5 @@ Call `releaseCamera(camera)` when a viewer permanently removes a camera. Call `d
 ### Afterimage trails
 
 Create one `AfterimagePass(damp)` per independent view. After drawing the current frame into a render target, call `pass.render(renderer, frame, destination)`. Omit the destination to present to the drawing buffer. Each RGBA channel keeps the greater of the current value and its damped history. Previous values at or below 0.1 expire. The default damping is 0.96 per rendered frame. History follows the source dimensions and color space. Floating-point history preserves decaying trails and HDR intensity, including when the displayed result is 8-bit. Register the backend’s node-material pipeline before renderer initialization. WebGL also requires `registerEffectPipeline()` for the final copy. Call `reset()` for a camera cut and `dispose()` when the view closes.
+
+`new FrustumArray().setFromCameras(views, depthRange)` caches the union of native cameras or viewports for visibility queries. Each viewport may override `depthRange`. Query points, spheres, axis-aligned boxes, native renderables or sprites in world space. Refresh the collection after changing a camera. An empty collection has no visible points or objects.

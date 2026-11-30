@@ -60,11 +60,21 @@ function findFirst(
   return null;
 }
 
+/** A surface reference, extended with the full material API by the rendering package. */
+export interface SceneMaterial {
+  readonly kind: string;
+  readonly id: string;
+  allowOverride: boolean;
+}
+
 /**
  * The root node of one scene (§45). It holds the scene ambient light, and it
  * finds nodes of the scene by id, name, tag, type or component.
  */
 export class Scene extends Node {
+  /** Replacement for drawable materials that allow overrides on this render pass. */
+  overrideMaterial: SceneMaterial | null = null;
+
   /**
    * The scene ambient term (§68's "ambient" light, 2026-08-04): straight RGB
    * added to every lit surface's illumination before the directional

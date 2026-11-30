@@ -189,6 +189,8 @@ it("validates typed object IDs, geometry names, null records and property extent
     [23, 4, 8000, "version"],
     [props, 1, 73, "identifier"],
     [original.indexOf("KeyTime") + 7, 1, 105, "numeric property"],
+    [original.indexOf("Vertices") + 8, 1, 105, "numeric property"],
+    [original.indexOf("PolygonVertexIndex") + 18, 1, 100, "numeric property"],
     [string, 1, 70, "geometry string"],
     [string + 1, 4, 10000, "geometry string"],
     [name, 1, 0, "model scalar"],
