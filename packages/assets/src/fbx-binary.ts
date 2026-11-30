@@ -1,3 +1,4 @@
+import { fbxLayerFields, type FbxLayer } from "./fbx-layers.js";
 import { FbxModelTable } from "./fbx-model.js";
 import type { TextDecodeLike } from "./content-hash.js";
 import { ModelBudget, modelError } from "./model-package.js";
@@ -54,6 +55,7 @@ export async function binaryFbxMeshes<Mesh>(
     coords: Float64Array,
     polygons: Int32Array,
     budget: ModelBudget,
+    layers: FbxLayer[],
   ) => Mesh,
   table: FbxModelTable,
 ) {
@@ -198,7 +200,35 @@ export async function binaryFbxMeshes<Mesh>(
         kind = text();
       if (kind !== "Mesh") continue;
       let positions: Float64Array | undefined, polygons: Int32Array | undefined;
+      const layers: FbxLayer[] = [];
       for (const child of nodes(geom.children, geom.end)) {
+        const fields = fbxLayerFields(child.key);
+        if (fields) {
+          const layer: FbxLayer = {
+            kind: child.key,
+            number: Number(scalars(child)[0]),
+            name: "",
+            mapping: "",
+            reference: "",
+            data: [],
+          };
+          for (const n of nodes(child.children, child.end)) {
+            if (n.key === "MappingInformationType")
+              layer.mapping = scalars(n)[0];
+            else if (n.key === "ReferenceInformationType")
+              layer.reference = scalars(n)[0];
+            else if (n.key === "Name") layer.name = scalars(n)[0];
+            else if (n.key === fields[0])
+              layer.data = await numbers(
+                n.props,
+                n.children,
+                child.key !== "LayerElementMaterial",
+              );
+            else if (fields.slice(1).some((field) => field === n.key))
+              layer.indices = await numbers(n.props, n.children, false);
+          }
+          layers.push(layer);
+        }
         if (child.key === "Vertices")
           positions = (await numbers(
             child.props,
@@ -213,7 +243,7 @@ export async function binaryFbxMeshes<Mesh>(
           )) as Int32Array;
       }
       if (!positions || !polygons) invalid("Missing FBX mesh arrays.");
-      meshes.push(build(id, name, positions, polygons, budget));
+      meshes.push(build(id, name, positions, polygons, budget, layers));
     }
   }
   if (!found) invalid("Missing FBX Objects.");

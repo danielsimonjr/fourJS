@@ -395,6 +395,7 @@ export type {
 } from "./collada-kinematics.js";
 export { createFbxLoader, type FbxMesh, type FbxAsset } from "./fbx.js";
 
+export type { FbxRenderGeometry } from "./fbx-layers.js";
 export type { FbxModel, FbxTransform } from "./fbx-model.js";
 
 export {

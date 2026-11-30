@@ -45,3 +45,20 @@ it("instances shared geometry and isolates geometric placement from descendant m
   expect(legacy.meshes[0].name).toBe("Tri");
   legacy.dispose();
 });
+
+it("renders authored FBX corner normals, UV seams and vertex color as native geometry attributes", async () => {
+  const bytes = new Uint8Array(readFileSync(new URL("vCube.fbx", fixtures)));
+  const asset = await createFbxLoader().load(new Response(bytes), "vCube.fbx");
+  const out = instantiateFbx(asset);
+  expect(out.meshes[0].geometry.colors).toEqual(
+    asset.meshes[0].renderGeometry!.colors,
+  );
+  expect(out.meshes[0].geometry.uvs).toEqual(
+    asset.meshes[0].renderGeometry!.uvs,
+  );
+  expect(out.meshes[0].geometry.normals).toEqual(
+    asset.meshes[0].renderGeometry!.normals,
+  );
+  expect(out.meshes[0].material.vertexColors).toBe(true);
+  out.dispose();
+});
