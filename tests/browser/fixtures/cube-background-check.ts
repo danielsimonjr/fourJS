@@ -203,6 +203,25 @@ export function registerCubeBackgroundTest(): void {
       black,
     ]);
   });
+  test("multi-material draws match r187 for indexed and nonindexed intersections", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "material-groups-page.ts",
+      "[data-material-groups='ready']",
+    );
+    const results = await page.evaluate(
+      (b) => window.fourMaterialGroups!(b as "webgl" | "webgpu"),
+      info.project.name === "webgpu" ? "webgpu" : "webgl",
+    );
+    for (const r of results) {
+      expect(r.colored).toBeGreaterThan(30);
+      expect(r.mismatches).toBe(0);
+      expect(r.pickMismatches).toBe(0);
+    }
+  });
+
   test("cube capture preserves all six face orientations and publishes live scene changes", async ({
     page,
   }, info) => {

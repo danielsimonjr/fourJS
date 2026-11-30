@@ -97,7 +97,7 @@ import {
   type RenderItemClip,
 } from "@fourjs/render";
 
-import type { GeometryCache } from "./gl-geometry.js";
+import { drawGeometryRange, type GeometryCache } from "./gl-geometry.js";
 import {
   PARTICLE_VERTEX_SHADER_SOURCE,
   type ParticleBatchCache,
@@ -1383,16 +1383,7 @@ export class WebglPickingService implements PickingService {
           skinnedProgram.setModel(item.worldMatrix);
           skinnedProgram.setJointMatrices(item.jointMatrices);
           gl.bindVertexArray(geometry.vertexArray);
-          if (geometry.indexType === null) {
-            gl.drawArrays(geometry.mode, 0, geometry.count);
-          } else {
-            gl.drawElements(
-              geometry.mode,
-              geometry.count,
-              geometry.indexType,
-              0,
-            );
-          }
+          drawGeometryRange(gl, geometry, item);
           continue;
         }
 
@@ -1438,11 +1429,7 @@ export class WebglPickingService implements PickingService {
         }
         program.setModel(item.worldMatrix);
         gl.bindVertexArray(geometry.vertexArray);
-        if (geometry.indexType === null) {
-          gl.drawArrays(geometry.mode, 0, geometry.count);
-        } else {
-          gl.drawElements(geometry.mode, geometry.count, geometry.indexType, 0);
-        }
+        drawGeometryRange(gl, geometry, item);
       }
       gl.bindVertexArray(null);
     } finally {

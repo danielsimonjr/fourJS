@@ -2197,15 +2197,7 @@ export class WebgpuRenderer implements Renderer {
             clip.stencil.ref,
           );
           pass.setVertexBuffer(0, record.positionBuffer);
-          if (record.indexBuffer !== null && record.indexFormat !== null) {
-            pass.setIndexBuffer(record.indexBuffer, record.indexFormat);
-            pass.drawIndexed(record.count);
-          } else {
-            pass.draw(record.count);
-          }
-          if (statistics !== null) {
-            countDraw(statistics, record.topology, record.count, 1);
-          }
+          submitMeshDraw(pass, record, statistics, undefined, item);
           block += 1;
           continue;
         }
@@ -2791,6 +2783,7 @@ export class WebgpuRenderer implements Renderer {
             record,
             statistics,
             instRun ? instances : undefined,
+            item,
           );
           block += extended ? 4 : 1;
           continue;
@@ -2919,7 +2912,7 @@ export class WebgpuRenderer implements Renderer {
         if (morph !== undefined) {
           slot = setMorphVertexBuffers(pass, slot + 1, record, morph);
         }
-        submitMeshDraw(pass, record, statistics);
+        submitMeshDraw(pass, record, statistics, undefined, item);
         block += 1;
       }
       if (itemScissorActive) {
@@ -3977,7 +3970,7 @@ export class WebgpuRenderer implements Renderer {
     pass.setVertexBuffer(slot, joints);
     slot += 1;
     pass.setVertexBuffer(slot, weights);
-    submitMeshDraw(pass, record, statistics);
+    submitMeshDraw(pass, record, statistics, undefined, item);
     return { stencilReference: nextStencil, drew: true };
   }
 
@@ -4312,15 +4305,7 @@ export class WebgpuRenderer implements Renderer {
     if (record.uvBuffer !== null) {
       pass.setVertexBuffer(1, record.uvBuffer);
     }
-    if (record.indexBuffer !== null && record.indexFormat !== null) {
-      pass.setIndexBuffer(record.indexBuffer, record.indexFormat);
-      pass.drawIndexed(record.count);
-    } else {
-      pass.draw(record.count);
-    }
-    if (statistics !== null) {
-      countDraw(statistics, record.topology, record.count, 1);
-    }
+    submitMeshDraw(pass, record, statistics, undefined, item);
     return reference;
   }
 
@@ -4970,7 +4955,7 @@ export class WebgpuRenderer implements Renderer {
           pass.setVertexBuffer(0, geometry.positionBuffer);
           pass.setVertexBuffer(1, geometry.jointBuffer);
           pass.setVertexBuffer(2, geometry.weightBuffer);
-          submitMeshDraw(pass, geometry, statistics);
+          submitMeshDraw(pass, geometry, statistics, undefined, item);
           block += 1;
           continue;
         }
@@ -5046,7 +5031,7 @@ export class WebgpuRenderer implements Renderer {
         }
         if (vertexColors)
           pass.setVertexBuffer(maskGroup ? 2 : 1, geometry.colorBuffer);
-        submitMeshDraw(pass, geometry, statistics);
+        submitMeshDraw(pass, geometry, statistics, undefined, item);
         block += 1;
       }
     }
