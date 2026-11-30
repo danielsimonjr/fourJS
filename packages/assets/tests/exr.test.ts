@@ -100,7 +100,7 @@ it("rejects invalid headers, channel declarations, chunk sizes, overlaps and bou
     (b) => b.writeUInt32LE(0x1002, 4),
     (b) => b.fill(65, 8, 52),
     (b) => b.writeUInt32LE(0xffffffff, f.channels - 4),
-    (b) => b.writeUInt8(6, f.compression),
+    (b) => b.writeUInt8(255, f.compression),
     (b) => b.writeUInt8(9, f.lineOrder),
     (b) => b.writeInt32LE(-500, f.dataWindow + 8),
     (b) => b.writeInt32LE(3, f.channels + 2),
@@ -295,3 +295,32 @@ it.each(["b44", "b44a"])(
     expect(await parse(fixture("tiles-" + codec))).toEqual(expected);
   },
 );
+
+it("rejects incomplete B44 channels, invalid tile shifts and trailing tile data", async () => {
+  const file = fixture("tiles-b44");
+  const start = Number(file.readBigUInt64LE(fields(file).table));
+  const size = file.readUInt32LE(start + 4);
+  const floatBytes = 21 * 32 * 4;
+  for (const length of [
+    floatBytes - 1,
+    floatBytes + 2,
+    floatBytes + 13,
+    size - 1,
+  ]) {
+    const changed = Buffer.from(file);
+    changed.writeUInt32LE(length, start + 4);
+    await expect(parse(changed)).rejects.toThrow(/B44/);
+  }
+  const next = start + 8 + size;
+  const extra = Buffer.concat([
+    file.subarray(0, next),
+    Buffer.alloc(1),
+    file.subarray(next),
+  ]);
+  extra.writeUInt32LE(size + 1, start + 4);
+  extra.writeBigUInt64LE(BigInt(next + 1), fields(file).table + 8);
+  await expect(parse(extra)).rejects.toThrow(/Trailing bytes in OpenEXR B44/);
+  const shift = Buffer.from(file);
+  shift[start + 8 + floatBytes + 2] = 0xff;
+  await expect(parse(shift)).rejects.toThrow(/B44 tile/);
+});
