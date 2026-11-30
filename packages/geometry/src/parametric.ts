@@ -7,7 +7,9 @@ import { createIndices, requireSegments } from "./primitive-support.js";
  * determines front-face winding. Normals use one-sided parameter derivatives.
  */
 export function parametricGeometry(
-  sample: (u: number, v: number, out: Vector3) => void,
+  sample: (u: number, v: number, out: Vector3) => void = (u, v, out) => {
+    out.set(u, v, Math.cos(u) * Math.sin(v));
+  },
   slices = 8,
   stacks = 8,
 ): BufferGeometry {
