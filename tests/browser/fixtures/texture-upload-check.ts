@@ -55,6 +55,20 @@ export function registerTextureUploadTest(): void {
       expect(Math.abs(value - expected[i])).toBeLessThanOrEqual(1),
     );
   });
+  test("renders scored concrete and granite street paving against r187", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "city-paving-page.ts", "[data-city-paving='ready']");
+    const rows = await page.evaluate(
+      (gpu) => window.cityPavingProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    for (const row of rows) {
+      expect(row.covered).toBeGreaterThan(100);
+      expect(row.shades).toBeGreaterThan(8);
+      expect(row.error).toBeLessThan(8);
+    }
+  });
   test("renders detailed seeded skyscraper facades against r187", async ({
     page,
   }, info) => {
