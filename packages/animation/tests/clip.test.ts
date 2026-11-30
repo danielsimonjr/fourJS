@@ -16,6 +16,7 @@ import {
   type TrackSampleSink,
 } from "../src/clip.js";
 import { AnimationTrack, type AnimationTrackLike } from "../src/track.js";
+import { cloneClip } from "../src/clip-tools.js";
 import { optimizeClip } from "../src/optimize-clip.js";
 import {
   numberAdapter,
@@ -479,6 +480,19 @@ describe("AnimationClip.subclip", () => {
     expect(subclip(clip, 0.25, 1).tracks[0].sample(0.2, 0)).toBeCloseTo(
       sourceTrack.sample(0.7, 0),
     );
+  });
+  it("clones nested sampled cuts with their own keys and original cubic interpolation", () => {
+    const cut = subclip(subclip(source, 0.25, 2.5), 0.25, 1.5);
+    const cloned = cloneClip(cut);
+    expect(cloned.tracks[0].times).not.toBe(cut.tracks[0].times);
+    expect(cloned.tracks[0].values).not.toBe(cut.tracks[0].values);
+    const renamed = cloned.tracks[0].clone!("other");
+    expect(renamed.path).toBe("other");
+    for (const time of [0, 0.3, 0.7, 1.25]) {
+      expect(renamed.sample(time, 0)).toBeCloseTo(
+        sourceTrack.sample(time + 0.5, 0),
+      );
+    }
   });
   it("captures a single pose and rejects invalid ranges", () => {
     const still = subclip(source, 1, 1);

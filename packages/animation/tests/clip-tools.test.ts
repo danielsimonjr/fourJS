@@ -58,7 +58,14 @@ it("finds named clips and clones keys, derivative handles, and marker records in
   expect(trimmed.duration).toBe(1.5);
   expect(trimClipToDuration(trimmed).duration).toBe(1.5);
   const custom = subclip(original, 0, 1);
-  expect(() => cloneClip(custom)).toThrow(/clone/);
+  const duplicated = cloneClip(custom);
+  expect(duplicated.tracks[0].values[0]).not.toBe(custom.tracks[0].values[0]);
+  expect(duplicated.tracks[1].sample(0.3, 0)).toBe(curve.sample(0.3, 0));
+  const uncloneable = new AnimationClip({
+    name: "custom",
+    tracks: [{ ...custom.tracks[0], clone: undefined }],
+  });
+  expect(() => cloneClip(subclip(uncloneable, 0, 1))).toThrow(/clone/);
   expect(() => trimClipToDuration(custom)).toThrow(/trim/);
   expect(() => trimClipToDuration(original, -1)).toThrow(/duration/);
 });

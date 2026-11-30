@@ -374,7 +374,7 @@ export function subclip(
       { start, end, duration: clip.duration },
     );
   const duration = end - start;
-  const tracks = clip.tracks.map((track): AnimationTrackLike => {
+  function sliceTrack(track: AnimationTrackLike): AnimationTrackLike {
     const sourceTimes = [
       start,
       ...track.times.filter((time) => time > start && time < end),
@@ -385,6 +385,7 @@ export function subclip(
       track.sample(time, track.adapter.clone(track.values[0])),
     );
     return {
+      clone: track.clone && ((path) => sliceTrack(track.clone!(path))),
       path: track.path,
       adapter: track.adapter,
       interpolation: track.interpolation,
@@ -400,7 +401,8 @@ export function subclip(
         );
       },
     };
-  });
+  }
+  const tracks = clip.tracks.map(sliceTrack);
   const events = clip.events
     .filter((event) => event.time >= start && event.time <= end)
     .map((event) => ({ ...event, time: event.time - start }));
