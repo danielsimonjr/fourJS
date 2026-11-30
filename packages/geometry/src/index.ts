@@ -196,6 +196,12 @@ export { simplifyGeometry } from "./simplify.js";
 export { MarchingCubesField } from "./marching-cubes.js";
 export { parametricGeometry } from "./parametric.js";
 export {
+  planeSurface,
+  kleinSurface,
+  mobiusSurface,
+  mobiusTubeSurface,
+} from "./parametric-surfaces.js";
+export {
   ConvexHull,
   convexGeometry,
   type ConvexHullFace,
