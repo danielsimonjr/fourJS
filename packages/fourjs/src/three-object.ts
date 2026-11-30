@@ -7,7 +7,8 @@ import { jsonLoader, type AssetLoader } from "@fourjs/assets";
 import type { ThreeGeometryAsset } from "@fourjs/geometry";
 import { parseObjectGeometry } from "./three-primitive.js";
 import { Matrix4 } from "@fourjs/math";
-import { Mesh } from "@fourjs/render";
+import { readThreeColor } from "./three-color.js";
+import { Mesh, setSceneFog } from "@fourjs/render";
 import { Group, MorphWeights, Node, Scene, restoreNodeId } from "@fourjs/scene";
 import {
   parseThreeMaterial,
@@ -155,6 +156,27 @@ export function parseThreeObject(
       switch (d.type) {
         case "Scene":
           node = new Scene();
+          if (d.fog != null) {
+            const fog = doc(d.fog);
+            const color = readThreeColor(fog.color, "fog.color");
+            if (fog.type === "Fog")
+              setSceneFog(node, {
+                kind: "linear",
+                color,
+                near: finite(fog.near),
+                far: finite(fog.far),
+              });
+            else if (fog.type === "FogExp2")
+              setSceneFog(node, {
+                kind: "exp2",
+                color,
+                density: finite(fog.density),
+              });
+            else
+              throw new RangeError(
+                "Unsupported Three fog type: " + String(fog.type),
+              );
+          }
           break;
         case "Object3D":
         case "Group":
