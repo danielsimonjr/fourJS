@@ -451,6 +451,10 @@ export {
 export { projectCubeToSH } from "./cube-spherical-harmonics.js";
 export { createPrefilteredEnvironment } from "./prefilter-environment.js";
 export { createIesTexture } from "./ies-texture.js";
+export {
+  AtmosphericSky,
+  type AtmosphericSkyParameters,
+} from "./atmospheric-sky.js";
 export { createRadianceCube } from "./radiance-cube.js";
 export { encodeFloat16, decodeFloat16, float16Words } from "./float16.js";
 export {
