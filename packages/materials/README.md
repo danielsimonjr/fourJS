@@ -178,6 +178,8 @@ Classic lighting samples a material-owned environment binding with the final sur
 
 Pass an optional fifth callback to `builder.fold(count, maximum, initial, update, breakBefore)` to stop accumulating at the first nonzero predicate. It receives the current value and zero-based index before the update. The shader still evaluates a bounded expression graph.
 
+Use `builder.switchValue(selector, cases, otherwise)` for a multiway selection. Each case supplies an array of scalar `labels` and a `value`. The first matching case wins, and each alternative must have the same result type. Labels can be live uniforms or expressions.
+
 Use `value.compare("<=", limit).choose(whenTrue, whenFalse)` for runtime scalar conditions in surface or screen graphs. Comparisons support `<`, `<=`, `>`, `>=`, `==`, and `!=` and return numeric 1 or 0.
 
 Use `builder.viewport()` in a screen graph to read the active pass rectangle as physical x, y, width and height. With no destination rectangle the result is the full target extent at the origin.

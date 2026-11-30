@@ -175,3 +175,38 @@ it("serializes bounded early exits and checks scalar break conditions", () => {
     ),
   ).toThrow(/choose/);
 });
+
+it("builds ordered switch expressions from scalar labels and compatible result values", () => {
+  const b = new ShaderGraphBuilder("screen");
+  const key = b.uniform("key", "float"),
+    fallback = b.constant([0, 0, 0, 1]);
+  expect(b.switchValue(key, [], fallback)).toBe(fallback);
+  b.output.color = b.switchValue(
+    key,
+    [{ labels: [-0.25, key], value: [1, 0, 0, 1] }],
+    fallback,
+  );
+  const fn = new ShaderFunction({
+    name: "palette",
+    graph: b.graph(),
+    parameters: ["key"],
+  });
+  const c = new ShaderGraphBuilder("screen");
+  c.output.color = fn.call(c, 0.75);
+  expect(
+    c.graph().nodes.filter((n) => n.kind === "binary" && n.op === "=="),
+  ).toHaveLength(2);
+  expect(() => b.switchValue([0, 1], [], 1)).toThrow(/scalar/);
+  expect(() => b.switchValue(1, [{ labels: [], value: 0 }], 1)).toThrow(
+    /one label/,
+  );
+  for (const [label, value] of [
+    [[1, 2], 1],
+    [0, [1, 2]],
+  ] as const) {
+    const invalid = new ShaderGraphBuilder("screen");
+    expect(() =>
+      invalid.typeOf(invalid.switchValue(1, [{ labels: [label], value }], 0)),
+    ).toThrow();
+  }
+});

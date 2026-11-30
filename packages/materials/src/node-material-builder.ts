@@ -756,6 +756,35 @@ export class ShaderGraphBuilder {
   }
 
   /**
+   * Selects the first case whose scalar label equals the selector, or the default.
+   * Each case groups one or more labels. Labels may be live shader expressions.
+   */
+  switchValue(
+    selector: ShaderOperand,
+    cases: readonly {
+      readonly labels: readonly ShaderOperand[];
+      readonly value: ShaderOperand;
+    }[],
+    otherwise: ShaderOperand,
+  ): ShaderExpression {
+    const key = this.expression(selector);
+    if (this.typeOf(key) !== "float")
+      throw new RangeError("Shader switch selector must be scalar.");
+    let result = this.expression(otherwise);
+    for (let i = cases.length - 1; i >= 0; i--) {
+      const { labels, value } = cases[i];
+      if (labels.length === 0)
+        throw new RangeError("Shader switch case needs at least one label.");
+      let match = key.compare("==", labels[0]);
+      for (let j = 1; j < labels.length; j++) {
+        match = match.max(key.compare("==", labels[j]));
+      }
+      result = match.choose(value, result);
+    }
+    return result;
+  }
+
+  /**
    * Fold a scalar/vector value over indices [0, floor(count)), up to maximum.
    * The trusted callback builds one pure expression per possible iteration;
    * the graph carries only typed nodes. The count may vary per fragment.
