@@ -599,6 +599,8 @@ The `fourJS/geometry` entry point includes `streetlightGeometry`, `trafficlightG
 
 `pedestrianGeometry("walk" | "stand", height)` returns a posed pedestrian with face, clothing, accessory and shoe regions. `pedestrianInstances(city.furniture.people)` separates walking and standing placements, applies individual body proportions and preserves each person's appearance seed.
 
+`carGeometry("sedan" | "suv" | "taxi")` supplies the corresponding shell, windows, wheels and trim, including SUV rails and taxi signage. `carInstances(city.furniture.cars)` groups placements by body and converts their paint to linear RGB.
+
 writeThreeCamera exports a native perspective or orthographic camera hierarchy to Three.js ObjectLoader JSON. It preserves local transforms, view tiles, physical lens settings, metadata and layer masks. Plain Group and camera descendants are supported, and the optional identifier resolver can reuse imported asset UUIDs.
 
 For a standalone 2D TextureNode, pass the result of `parseThreeTextureResources(input)` as the third argument to `parseThreeShaderNode`. Pass its returned `textures` and `uniforms` to the builder, and dispose the resources when the material is released. MeshBasicNodeMaterial imports resolve samplers by UUID using the same texture resolver as ordinary materials.

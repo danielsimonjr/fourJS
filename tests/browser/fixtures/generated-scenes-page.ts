@@ -1,4 +1,6 @@
 import * as THREE from "three";
+import { CarGenerator } from "three/addons/generators/city/CarGenerator.js";
+import { carGeometry } from "fourJS/geometry";
 import { CityGenerator } from "three/addons/generators/CityGenerator.js";
 import { ForestGenerator } from "three/addons/generators/ForestGenerator.js";
 import { TerrainGenerator } from "three/addons/generators/TerrainGenerator.js";
@@ -143,7 +145,27 @@ export async function probeGeneratedForest(
   }
 }
 /** Compares native seeded tower boxes to the r187 CityGenerator GI proxy. */
-export async function probeCityProxy(backend: Backend) {
+export async function probeCityProxy(backend: Backend, vehicle = false) {
+  if (vehicle) {
+    const source = new CarGenerator();
+    const transform = new THREE.Matrix4().makeRotationY(0.64);
+    const fleet = source.build([{ matrix: transform, color: 0xf5c518 }]);
+    const geometry = carGeometry("taxi");
+    try {
+      return await compareGeneratedMesh(
+        backend,
+        fleet,
+        geometry,
+        Float32Array.from(transform.elements),
+        3,
+        0.7,
+      );
+    } finally {
+      geometry.dispose();
+      source.dispose();
+    }
+  }
+
   const options = { seed: 8, lotsX: 2, lotsZ: 1, blocksX: 2, blocksZ: 1 };
   const source = new CityGenerator(options);
   source.build();
