@@ -81,7 +81,11 @@ export interface FbxInstance {
 export function instantiateFbx(asset: FbxAsset): FbxInstance {
   const scene = new Group(),
     models = new Map<string, Group>(),
-    geometries = new Map<string, BufferGeometry>(),
+    geometries = new Map<
+      string,
+      { slot: number; geometry: BufferGeometry }[]
+    >(),
+    owned = new Set<BufferGeometry>(),
     meshes: Mesh<StandardMaterial>[] = [];
   const fallback = srgbToLinear(0.8);
   const material = new StandardMaterial({
@@ -93,7 +97,7 @@ export function instantiateFbx(asset: FbxAsset): FbxInstance {
   function dispose() {
     scene.parent?.remove(scene);
     for (const mesh of meshes) mesh.dispose();
-    for (const g of geometries.values()) g.dispose();
+    for (const g of owned) g.dispose();
     material.dispose();
     for (const m of materials.values()) m.dispose();
   }
@@ -101,18 +105,19 @@ export function instantiateFbx(asset: FbxAsset): FbxInstance {
     parent: Group,
     id: string,
     matrix: Matrix4,
-    binding?: string,
+    bindings: readonly string[] = [],
   ) {
-    const geometry = geometries.get(id)!;
-    const mesh = new Mesh(
-      geometry,
-      binding ? (materials.get(binding) ?? material) : material,
-    );
-    mesh.transform.matrixAutoUpdate = false;
-    mesh.transform.setLocalMatrix(matrix);
-    mesh.name = parent.name;
-    parent.add(mesh);
-    meshes.push(mesh);
+    for (const { slot, geometry } of geometries.get(id)!) {
+      const mesh = new Mesh(
+        geometry,
+        materials.get(bindings[Math.max(0, slot)]) ?? material,
+      );
+      mesh.transform.matrixAutoUpdate = false;
+      mesh.transform.setLocalMatrix(matrix);
+      mesh.name = parent.name;
+      parent.add(mesh);
+      meshes.push(mesh);
+    }
   }
   try {
     for (const surface of asset.materials.values()) {
@@ -137,8 +142,33 @@ export function instantiateFbx(asset: FbxAsset): FbxInstance {
     }
     for (const g of asset.meshes) {
       const geometry = new BufferGeometry(g.renderGeometry ?? g);
-      geometries.set(g.id, geometry);
+      owned.add(geometry);
       if (!geometry.normals) geometry.computeVertexNormals();
+      const slots = g.renderGeometry?.materialIndices;
+      if (!slots?.length || slots.every((slot) => slot === slots[0])) {
+        geometries.set(g.id, [{ slot: slots?.[0] ?? 0, geometry }]);
+        continue;
+      }
+      const expanded = geometry.toNonIndexed();
+      owned.add(expanded);
+      const ranges = [];
+      for (let start = 0; start < slots.length;) {
+        let end = start + 1;
+        while (end < slots.length && slots[end] === slots[start]) end++;
+        const slice = (data: Float32Array | undefined, stride: number) =>
+          data?.subarray(start * 3 * stride, end * 3 * stride);
+        const part = new BufferGeometry({
+          positions: expanded.positions.subarray(start * 9, end * 9),
+          normals: slice(expanded.normals, 3),
+          uvs: slice(expanded.uvs, 2),
+          uvs1: slice(expanded.uvs1, 2),
+          colors: slice(expanded.colors, 4),
+        });
+        owned.add(part);
+        ranges.push({ slot: slots[start], geometry: part });
+        start = end;
+      }
+      geometries.set(g.id, ranges);
     }
     const children = new Map<string | undefined, FbxModel[]>();
     for (const m of asset.models) {
@@ -179,8 +209,7 @@ export function instantiateFbx(asset: FbxAsset): FbxInstance {
       const actual = group.transform.localMatrix,
         global = world.clone().multiply(actual);
       const geo = geometric(model.transform);
-      for (const id of model.meshIds)
-        attach(group, id, geo, model.materialIds[0]);
+      for (const id of model.meshIds) attach(group, id, geo, model.materialIds);
       const nested = children.get(model.id);
       if (nested)
         for (let i = nested.length - 1; i >= 0; i--)
