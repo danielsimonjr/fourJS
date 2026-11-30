@@ -63,3 +63,40 @@ it("disambiguates repeated link SIDs using their visual parent and rejects an un
   const ambiguous = await load(duplicate);
   expect(() => instantiateCollada(ambiguous)).toThrow(/Ambiguous/);
 });
+
+it("applies one joint to two transform slots without losing either update", async () => {
+  const extra =
+    '<bind_joint_axis target="arm/r2"><axis><param>axis</param></axis></bind_joint_axis>';
+  const asset = await load(
+    xml
+      .replace(
+        '<rotate sid="r">',
+        '<rotate sid="r2">0 0 1 0</rotate><rotate sid="r">',
+      )
+      .replace("<value><float>90</float></value>", "")
+      .replace(
+        "</instance_kinematics_scene>",
+        extra + "</instance_kinematics_scene>",
+      ),
+  );
+  const instance = instantiateCollada(asset);
+  const control = instance.joints.get("model/elbow/a")!;
+  expect(control.position).toBe(0);
+  control.setPosition(45);
+  const matrix = instance.nodes.get(asset.nodes[0])!.transform.localMatrix
+    .elements;
+  expect(matrix[0]).toBeCloseTo(0);
+  expect(matrix[1]).toBeCloseTo(2);
+  instance.dispose();
+});
+
+it("binds SID-only visual links and accepts scenes created before joint data was available", async () => {
+  const asset = await load(xml.replace('id="arm"', 'sid="arm"'));
+  const model = instantiateCollada(asset);
+  expect(model.joints.size).toBe(2);
+  model.dispose();
+  delete asset.kinematics;
+  const legacy = instantiateCollada(asset);
+  expect(legacy.joints.size).toBe(0);
+  legacy.dispose();
+});
