@@ -57,3 +57,18 @@ it("matches r187 surface area, planar UVs, normals and per-shape draw ranges", (
   }
   expect(shapeGeometry([]).drawCount).toBe(0);
 });
+
+it("builds the r187 default triangle when called without an outline", () => {
+  const native = shapeGeometry();
+  const reference = new ShapeGeometry();
+  const corners = (positions, indices) =>
+    Array.from(indices, (i) =>
+      Array.from(positions.slice(3 * i, 3 * i + 3)).join(","),
+    ).sort();
+  expect(corners(native.positions, native.indices)).toEqual(
+    corners(reference.attributes.position.array, reference.index.array),
+  );
+  expect(native.groups).toEqual(reference.groups);
+  native.dispose();
+  reference.dispose();
+});

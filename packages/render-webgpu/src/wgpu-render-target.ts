@@ -73,10 +73,10 @@
  *    no-throw rule by construction. `acquire` therefore returns `null` only
  *    for a disposed target or a disposed cache.
  * 2. **Sampling state is an object, and the sampling bind group is lazy.**
- *    GL writes `LINEAR`/`CLAMP_TO_EDGE` onto the colour texture at allocation;
+ *    GL sets the requested filter and clamp-to-edge wrapping at allocation;
  *    here the equivalent is a bind group over the texture cache's group layout
  *    (the *same* layout object every `map` pipeline was compiled against —
- *    the WP-R1.2 provider rule) with one shared linear-clamped sampler.
+ *    the WP-R1.2 provider rule) with a shared sampler for the selected filter.
  *    Both are created by the first frame that actually **samples** a target
  *    ({@link WgpuRenderTargetCache.sample}), never at allocation — a target
  *    that is only ever drawn into and read back records no sampler, no
@@ -235,11 +235,9 @@ export class WgpuRenderTargetCache {
   readonly #records = new Map<string, WgpuRenderTargetRecord>();
 
   /**
-   * The one sampler every sampled target shares: linear, clamped — the fixed
-   * state `gl-render-target.ts` writes on every colour attachment, as an
-   * object. Created by the first {@link WgpuRenderTargetCache.sample}.
+   * Shares one clamped sampler for each color filter, created on first sample.
    */
-  #sampler: GpuSampler | null = null;
+  readonly #samplers = new Map<"linear" | "nearest", GpuSampler>();
 
   #disposed = false;
 
@@ -344,7 +342,10 @@ export class WgpuRenderTargetCache {
         layout: this.#sampleLayout(),
         entries: [
           { binding: MAP_TEXTURE_BINDING, resource: record.colorView },
-          { binding: MAP_SAMPLER_BINDING, resource: this.sampleSampler() },
+          {
+            binding: MAP_SAMPLER_BINDING,
+            resource: this.sampleSampler(target),
+          },
         ],
       });
     }
@@ -371,17 +372,21 @@ export class WgpuRenderTargetCache {
    * node program's group composition asks first (WP-R1.9: one object, so a
    * frame mixing both paths allocates one sampler, not two).
    */
-  sampleSampler(): GpuSampler {
-    this.#sampler ??= this.#device.createSampler({
+  sampleSampler(target?: WgpuCacheableRenderTarget): GpuSampler {
+    const filter = target?.filter ?? "linear";
+    const cached = this.#samplers.get(filter);
+    if (cached) return cached;
+    const sampler = this.#device.createSampler({
       label: "fourJS:render-target-sampler",
       addressModeU: "clamp-to-edge",
       addressModeV: "clamp-to-edge",
-      magFilter: "linear",
-      minFilter: "linear",
+      magFilter: filter,
+      minFilter: filter,
       // One level — a target has no mip chain to filter between.
       mipmapFilter: "nearest",
     });
-    return this.#sampler;
+    this.#samplers.set(filter, sampler);
+    return sampler;
   }
 
   /**
@@ -390,7 +395,7 @@ export class WgpuRenderTargetCache {
    */
   forget(): void {
     this.#records.clear();
-    this.#sampler = null;
+    this.#samplers.clear();
   }
 
   /**

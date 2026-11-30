@@ -138,6 +138,8 @@ export interface RenderTargetOptions {
    * Colour format of the attachment. Defaults to `"rgba8"`. See {@link RenderTargetFormat}.
    */
   readonly format?: RenderTargetFormat;
+  /** Color attachment sampling filter. Defaults to linear. */
+  readonly filter?: "linear" | "nearest";
 
   /**
    * Whether the target carries a depth buffer. **Defaults to `true`.**
@@ -486,6 +488,8 @@ export class RenderTarget implements Disposable {
   get samples(): number {
     return this.#samples;
   }
+  /** Color attachment sampling filter. */
+  readonly filter: "linear" | "nearest";
   readonly #samples: number;
   readonly #format: RenderTargetFormat;
 
@@ -506,6 +510,7 @@ export class RenderTarget implements Disposable {
   #disposed = false;
 
   constructor(options: RenderTargetOptions) {
+    this.filter = options.filter ?? "linear";
     const format = options.format ?? "rgba8";
     validateSize(options.width, options.height);
     validateFormat(format);

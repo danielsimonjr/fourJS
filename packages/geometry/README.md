@@ -54,7 +54,7 @@ Calling `extrudeGeometry()` creates a beveled unit-square extrusion centered on 
 - **`BufferGeometry`** — positions, optional normals, index (`GeometryIndexArray`), draw mode (`GeometryDrawMode`, including `"lines"`), and bounds (`GeometryBounds`).
 - **PLY export** — `exportPly(meshes, format)` writes indexed or unindexed triangles, or point clouds, with optional affine transforms, normals, UVs, and vertex colors. The default format is `"ascii"`. Choose `"binary_little_endian"` or `"binary_big_endian"` for binary output. RGB uses sRGB bytes and alpha uses linear bytes.
 - **2D primitive factories** — `boxGeometry`, `planeGeometry`, `circleGeometry2D`, `polygonGeometry2D`, each with an options type.
-- `shapeGeometry({ outline, holes })` builds a lit planar shape with +Z normals and XY texture coordinates. Pass an array of shapes to assign each surface its own material group.
+- `shapeGeometry({ outline, holes })` builds a lit planar shape with +Z normals and XY texture coordinates. Pass an array of shapes to assign each surface its own material group. Call `shapeGeometry()` to create a unit-width triangle.
 - **3D primitive factories** — `sphereGeometry`, `cylinderGeometry`, `coneGeometry`, `capsuleGeometry`, `torusGeometry`, `latheGeometry`, `tubeGeometry`, `extrudeGeometry`, `heightFieldGeometry`. Pass `holes` to `extrudeGeometry` to cut openings through its end caps and build their interior walls.
 - **Camera frustum guides** — `new CameraFrustumGeometry(camera.inverseProjectionMatrix)` shows the local clip volume and up direction. Attach the line mesh to the camera and call `updateProjection` after changing its lens. Set `depthRange` for zero-to-one projections and `farDistance` for an infinite far plane.
 - **Wide 3D lines** — `wideLineGeometry(points, { clipFromLocal, viewportWidth, viewportHeight, width })` converts a polyline to native triangles at a constant pixel width. Supply the active projection × view × world matrix and rebuild when it changes. Supports independent segments, closed loops and bounded miter joins.
@@ -113,7 +113,7 @@ Pass `{ lights: true }` to export directional, point and spot lights through `KH
 
 GLB hierarchy export supports skinned mesh nodes. Each skin retains joint order, inverse bind matrices and the mesh's bind-pose joint and weight streams. Multiple mesh nodes may share one palette.
 
-`roundedBoxGeometry({ width, height, depth, radius, segments })` builds an indexed box with smooth cylindrical edges and spherical corners. Dimensions include the rounded surface. Each face has its own UV chart.
+`roundedBoxGeometry({ width, height, depth, radius, segments })` builds an indexed box with smooth cylindrical edges and spherical corners. Dimensions include the rounded surface. The six material slots follow +X, −X, +Y, −Y, +Z and −Z. Each face has its own UV chart. Pass `uvMode: "rounded"` to distribute the chart over the flat span and curved edge lengths as in r187, or keep the default planar chart.
 
 `computeTangents(geometry)` produces a packed four-component tangent stream
 from triangle positions, normals, and UVs. The fourth component gives the

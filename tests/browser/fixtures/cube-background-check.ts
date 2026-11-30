@@ -285,6 +285,29 @@ export function registerCubeBackgroundTest(): void {
       ).toBeLessThanOrEqual(1);
     }
   });
+  test("cascade inspection draws split planes, frustum lines and separate shadow bounds", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "cascade-helper-page.mjs",
+      "[data-cascade-helper='ready']",
+    );
+    const [filled, lines, bounds, hidden] = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            cascadeHelperProbe: (gpu: boolean) => Promise<number[][]>;
+          }
+        ).cascadeHelperProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(filled[0]).toBeGreaterThan(lines[0] + 30);
+    expect(lines[0]).toBeGreaterThan(30);
+    expect(lines[1]).toBe(0);
+    expect(bounds[1]).toBeGreaterThan(30);
+    expect(hidden).toEqual([0, 0]);
+  });
   test("directional cascade fades use the custom split distances", async ({
     page,
   }, info) => {
@@ -371,6 +394,33 @@ export function registerCubeBackgroundTest(): void {
         Math.abs(rows[i][1] - v),
         JSON.stringify(rows),
       ).toBeLessThanOrEqual(3);
+  });
+  test("synchronized texture kernels match r187 GPUComputationRenderer", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "texture-computation-page.mjs",
+      "[data-compute-textures='ready']",
+    );
+    const result = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            computeTextures(gpu: boolean): Promise<{
+              comparisons: number;
+              minimum: number;
+              maximum: number;
+              maxError: number;
+            }>;
+          }
+        ).computeTextures(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(result.comparisons).toBe(448);
+    expect(result.minimum).toBeLessThan(-0.1);
+    expect(result.maximum).toBeGreaterThan(1.5);
+    expect(result.maxError).toBeLessThan(0.012);
   });
   test("projected planar surfaces match r187 reflector and refractor samples", async ({
     page,

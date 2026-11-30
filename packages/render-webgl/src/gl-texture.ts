@@ -131,7 +131,7 @@ export type CacheableTexture = SpriteRenderItem["material"]["texture"];
  * fallback arm is the *default*, which is the value this tier hard-coded before
  * the field existed.
  */
-function glFilter(filter: string | undefined): number {
+export function glFilter(filter: string | undefined): number {
   return filter === "nearest" ? GL.NEAREST : GL.LINEAR;
 }
 
@@ -167,9 +167,13 @@ function glMinFilter(
     return nearestTexel ? GL.NEAREST : GL.LINEAR;
   const nearestLevel =
     minFilter === undefined ? nearestTexel : minFilter.endsWith("nearest");
-  if (nearestLevel)
-    return nearestTexel ? GL.NEAREST_MIPMAP_NEAREST : GL.LINEAR_MIPMAP_NEAREST;
-  return nearestTexel ? GL.NEAREST_MIPMAP_LINEAR : GL.LINEAR_MIPMAP_LINEAR;
+  // The four GL mip filters are consecutive. Bit 0 selects linear texel
+  // filtering and bit 1 selects linear interpolation between levels.
+  return (
+    GL.NEAREST_MIPMAP_NEAREST +
+    Number(!nearestTexel) +
+    2 * Number(!nearestLevel)
+  );
 }
 
 /** Everything one cached texture needs at draw time. */
