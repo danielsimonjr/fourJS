@@ -65,7 +65,9 @@ export class HTMLMesh extends Mesh<UnlitMaterial> {
       if (disposed) return;
       clearTimeout(timer);
       timer = undefined;
-      dimensions = size();
+      const next = size();
+      if (next.width < 1 || next.height < 1) return;
+      dimensions = next;
       texture.resize();
       texture.invalidate();
       texture.update();
