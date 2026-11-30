@@ -6,7 +6,11 @@ import {
 import * as three from "three";
 import { NURBSCurve } from "three/addons/curves/NURBSCurve.js";
 import { NURBSSurface } from "three/addons/curves/NURBSSurface.js";
-import { calcNURBSDerivatives } from "three/addons/curves/NURBSUtils.js";
+import {
+  calcBSplineDerivatives,
+  calcBSplinePoint,
+  calcNURBSDerivatives,
+} from "three/addons/curves/NURBSUtils.js";
 import { NURBSVolume } from "three/addons/curves/NURBSVolume.js";
 import { describe, expect, it } from "vitest";
 import {
@@ -270,6 +274,25 @@ describe("rational B-spline trajectories", () => {
         native.samplePosition(3 * fraction),
         reference.getPoint(fraction),
       );
+      const weightedDerivatives = calcBSplineDerivatives(
+        3,
+        knots,
+        weighted,
+        fraction,
+        3,
+      );
+      const target = native.sampleHomogeneous(3 * fraction);
+      for (let order = 0; order <= 3; order++) {
+        const expected =
+          order === 0
+            ? calcBSplinePoint(3, knots, weighted, fraction)
+            : weightedDerivatives[order].divideScalar(3 ** order);
+        expect(native.sampleHomogeneous(3 * fraction, order, target)).toBe(
+          target,
+        );
+        for (const axis of ["x", "y", "z", "w"] as const)
+          expect(target[axis]).toBeCloseTo(expected[axis], 8);
+      }
       const derivatives = calcNURBSDerivatives(3, knots, weighted, fraction, 3);
       for (let order = 1; order <= 3; order++) {
         expectPoint(
@@ -297,6 +320,8 @@ describe("rational B-spline trajectories", () => {
       ...options,
       points: options.points.map((p) => ({ ...p, w: 0 })),
     });
+    expect(pole.sampleHomogeneous(0).w).toBe(0);
+    expect(() => pole.sampleHomogeneous(0, -1)).toThrow(RangeError);
     expect(() => pole.samplePosition(0)).toThrow(RangeError);
   });
 });

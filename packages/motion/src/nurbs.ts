@@ -1,4 +1,4 @@
-import { Vector3 } from "@fourjs/math";
+import { Vector3, Vector4 } from "@fourjs/math";
 import type { Trajectory } from "./trajectories.js";
 
 /** Nonuniform rational B-spline control points use Euclidean coordinates and an optional weight. */
@@ -98,14 +98,21 @@ export class NurbsTrajectory implements Trajectory {
 
   /** Samples the specified time derivative. Order zero returns position, and higher orders use seconds as the time unit. */
   sampleDerivative(time: number, order: number, out = new Vector3()): Vector3 {
+    return this.#evaluate(time, order, out);
+  }
+
+  /** Samples weighted coordinates (xw, yw, zw, w) or their time derivative before perspective division. */
+  sampleHomogeneous(time: number, order = 0, out = new Vector4()): Vector4 {
+    const base = this.#evaluateWeighted(time, order) + 4 * order;
+    const work = this.#work;
+    return out.set(work[base], work[base + 1], work[base + 2], work[base + 3]);
+  }
+
+  #evaluateWeighted(time: number, order: number): number {
     if (!Number.isSafeInteger(order) || order < 0)
       throw new RangeError(
         "NURBS derivative order must be a nonnegative integer.",
       );
-    return this.#evaluate(time, order, out);
-  }
-
-  #evaluate(time: number, order: number, out: Vector3): Vector3 {
     const p = this.#degree,
       knots = this.#knots;
     const stride = 4 * (order + 1);
@@ -149,7 +156,13 @@ export class NurbsTrajectory implements Trajectory {
         }
       }
     }
-    const base = stride * p,
+    return stride * p;
+  }
+
+  #evaluate(time: number, order: number, out: Vector3): Vector3 {
+    const base = this.#evaluateWeighted(time, order);
+    const work = this.#work,
+      p = this.#degree,
       weight = work[base + 3];
     if (!Number.isFinite(weight) || weight === 0)
       throw new RangeError(
