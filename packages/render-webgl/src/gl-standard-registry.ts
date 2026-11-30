@@ -67,7 +67,11 @@ export interface StandardPipeline {
     clearcoatNormalScale?: number,
   ): void;
   /** Selects dielectric strength, tint and authored texture flags. */
-  setDiffuseTransmission?(weight: number, color: readonly number[]): void;
+  setDiffuseTransmission?(
+    weight: number,
+    color: readonly number[],
+    roughness?: number,
+  ): void;
   setVolume?(
     color: readonly number[] | undefined,
     distance: number | undefined,

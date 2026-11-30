@@ -8,9 +8,17 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-11-30 — finite rectangular lights
+
+- Light Lambert and Standard materials with one-sided rectangular emitters on WebGL2 and WebGPU. Scene serialization preserves dimensions, intensity and color.
+
 ### 2026-11-29 — screen-space ambient occlusion
 
 - Darken visible depth creases on WebGL and WebGPU with camera-space radius and adjustable intensity.
+
+### 2026-11-30 — hardware occlusion queries
+
+- Query world-space bounds against an existing depth target on WebGL2 or WebGPU. Read results asynchronously while preserving the rendered frame.
 
 ### 2026-11-29 — depth of field
 

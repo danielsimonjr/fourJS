@@ -147,6 +147,7 @@ function readSurface(
     sheenRoughness: standard?.sheenRoughness,
     diffuseTransmission: standard?.diffuseTransmission,
     diffuseTransmissionColor: standard?.diffuseTransmissionColor,
+    diffuseRoughness: standard?.diffuseRoughness,
     dispersion: standard?.dispersion,
     thickness: standard?.thickness,
     attenuationColor: standard?.attenuationColor,

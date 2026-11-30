@@ -1083,6 +1083,18 @@ it("tracks and validates nonnegative chromatic dispersion", () => {
   expect(material.dispersion).toBe(1.75);
 });
 
+it("tracks diffuse roughness independently of microfacet roughness", () => {
+  const m = new StandardMaterial({ roughness: 0.75 });
+  expect(m.diffuseRoughness).toBe(0);
+  m.diffuseRoughness = 0.5;
+  expect(m.diffuseRoughness).toBe(0.5);
+  expect(m.roughness).toBe(0.75);
+  expect(() => {
+    m.diffuseRoughness = 1.1;
+  }).toThrow();
+  m.diffuseRoughnessMap = null;
+  expect(m.diffuseRoughnessMap).toBeNull();
+});
 it("validates diffuse transmission strength, linear tint and independent maps", () => {
   const m = new StandardMaterial();
   expect(m.diffuseTransmissionColor).toEqual([1, 1, 1]);

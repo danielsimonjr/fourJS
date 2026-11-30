@@ -4,6 +4,27 @@ Asset system. Part of [fourJS](../../README.md).
 
 Implements the MVP tier of §76–78 in [`docs/SPECIFICATION.md`](../../docs/SPECIFICATION.md); shipped in Phase 11 (§113a).
 
+
+## HDR JPEG XL
+
+Import `createJxlLoader` from `@fourjs/assets/jxl`. The returned first-frame
+asset can be passed directly to `new Texture(asset)`. Its `rgba16float` pixels
+use linear sRGB, straight alpha, and bottom-row-first storage with linear filtering.
+
+The default decoder uses native JPEG XL with linear float16 Canvas2D and
+unlimited HDR headroom where supported. Otherwise it loads the portable JPEG XL
+decoder on demand, converts source primaries to linear Rec.709, and packs binary16
+components. PQ and HLG use 203 cd/m² as extended-sRGB reference white. Select `decoder: "native"` or `"portable"` to require one path.
+The portable decoder accepts enumerated color encodings and supported RGB/gray
+ICC profiles. Unsupported profiles produce a decode error.
+
+The loader checks the encoded byte count and the codestream dimensions before
+decoding. `maximumBytes` and `maximumDecodedBytes` each default to 64 MiB;
+`maximumExpansionRatio` defaults to 1,000 output bytes per encoded byte. The
+decoded limit counts eight output bytes per texel. Browser and JavaScript
+decoder intermediates can use more memory. Requesting a hard
+`maximumWorkingBytes` fails at loader creation.
+
 ## What's here
 
 Use `createPlyLoader({ vertexProperties: ["temperature"] })` to retain authored scalar vertex data. The returned `asset.properties.temperature` follows the same vertex order as positions, including duplicated vertices at face UV seams. Requested streams count toward the decoded byte limit.
@@ -120,6 +141,10 @@ values outside ±65504. The input file and decoded storage have independent
 uncompressed container with `maximumBytes` and temporary storage with
 `maximumWorkingBytes`. ZIP requires the host's zlib compression streams.
 Tiled, multipart, deep, subsampled and other compression modes are unsupported.
+
+## Meshopt-compressed glTF buffer views
+
+Pass `MeshoptDecoder` from `meshoptimizer/decoder` as `createGltfLoader({ meshoptDecoder: MeshoptDecoder })` to read `KHR_meshopt_compression` and `EXT_meshopt_compression`. Decoded bytes flow through the usual geometry, skin, animation and image accessors. The loader uses available fallback data for optional compression when the decoder is omitted or unsupported. `maximumDecodedBytes` caps the sum of decoded views in a document and defaults to `maximumBytes` for meshopt.
 
 ## Quantized glTF meshes
 
@@ -271,13 +296,15 @@ Load PVRTC1-compressed PVR textures with `createPvrLoader()`. Each entry in `fac
 
 `createGaussianSplatPlyLoader()` reads GraphDeco 3DGS vertex properties from ASCII, little-endian and big-endian PLY. It returns the same center, covariance and RGBA streams as the binary splat loader. Its `sphericalHarmonicsDegree` ranges from 0 to 3. The `sphericalHarmonics` Float32 array stores each splat's coefficients in increasing basis order, beginning with DC, with adjacent RGB channels. Coefficients retain their signed floating-point values.
 
+Binary USD `int64` and `uint64` attributes retain values outside JavaScript's safe integer range as `bigint`, including compressed arrays and time samples. Safe integer values retain their `number` representation.
+
 `createUsdLoader()` reads USDA 1.0 text or a USDZ package with a text root
 layer. It exposes nested prims, absolute paths, attributes, relationships and
 metadata. Packaged resources can be read by name through `asset.readFile()`.
 
 `createKsplatLoader()` reads version 0.1 GaussianSplats3D KSPLAT files at compression levels 0–2, including section capacity, full and partial spatial buckets, and spherical harmonics through degree three. It returns Gaussian positions, covariances and RGBA bytes. The `harmonics` array holds interleaved RGB coefficient bytes for each splat through `harmonicDegree`. Lower-degree sections receive neutral coefficients for missing bands. The encoded and decoded byte limits apply across the entire file.
 
-The USD loader also accepts binary PXR-USDC layers with compressed structural tables, standalone or as the root of a USDZ package. It decodes prim hierarchy, typed attributes, relationships, connections, dictionaries, transforms and time samples into the same layer model. Crate versions before 0.4, multi-chunk (multi-gigabyte) compression, variant specs, array edits, splines, relocates and list deletion/reordering are outside the current binary reader. Unsupported value codecs report a parse error.
+The USD loader also accepts binary PXR-USDC layers with compressed structural tables, standalone or as the root of a USDZ package. It decodes prim hierarchy, typed attributes, relationships, connections, dictionaries, transforms and time samples into the same layer model. Binary variant sets retain separate overlays for each choice until composition selects a branch. Crate versions before 0.4, multi-chunk (multi-gigabyte) compression, array edits, splines, relocates and list deletion/reordering are outside the current binary reader. Unsupported value codecs report a parse error.
 
 `composeUsd(asset, options)` resolves sublayers, internal and external
 references, payloads and inherited prims before scene assembly. Subordinate
@@ -287,22 +314,6 @@ Standalone layers can provide a `readExternalLayer` resolver.
 USD prims expose authored variant sets separately. Composition applies the
 authored selections, and `variantSelections` can override a set by prim path. Layer time offsets, scales and different time code rates compose into the stage timeline.
 
-### HDR JPEG XL
+`createPdbLoader()` reads fixed-column PDB atom coordinates and CONECT bonds. Its `atoms` and `bonds` streams can each construct a native BufferGeometry. Atom serials and element names retain file order. Use `model` to select a numbered MODEL from a multi-model structure.
 
-Import `createJxlLoader` from `@fourjs/assets/jxl`. The returned first-frame
-asset can be passed directly to `new Texture(asset)`. Its `rgba16float` pixels
-use linear sRGB, straight alpha, and bottom-row-first storage with linear filtering.
-
-The default decoder uses native JPEG XL with linear float16 Canvas2D and
-unlimited HDR headroom where supported. Otherwise it loads the portable JPEG XL
-decoder on demand, converts source primaries to linear Rec.709, and packs binary16
-components. PQ and HLG use 203 cd/m² as extended-sRGB reference white. Select `decoder: "native"` or `"portable"` to require one path.
-The portable decoder accepts enumerated color encodings and supported RGB/gray
-ICC profiles. Unsupported profiles produce a decode error.
-
-The loader checks the encoded byte count and the codestream dimensions before
-decoding. `maximumBytes` and `maximumDecodedBytes` each default to 64 MiB;
-`maximumExpansionRatio` defaults to 1,000 output bytes per encoded byte. The
-decoded limit counts eight output bytes per texel. Browser and JavaScript
-decoder intermediates can use more memory. Requesting a hard
-`maximumWorkingBytes` fails at loader creation.
+Atom colors use the [Jmol element palette](https://jmol.sourceforge.net/jscolors/) in linear RGB, with opaque alpha.
