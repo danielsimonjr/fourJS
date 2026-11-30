@@ -1,4 +1,4 @@
-import type { Quaternion } from "./quaternion.js";
+import { Quaternion } from "./quaternion.js";
 import type { Matrix4 } from "./matrix4.js";
 import { noteConstruction } from "./alloc-counter.js";
 
@@ -496,9 +496,19 @@ export class Vector4 {
 
   /** Extracts a rotation axis and angle in radians from a unit quaternion. */
   setAxisAngleFromQuaternion(q: Quaternion): this {
-    const angle = 2 * Math.acos(q.w);
-    const sine = Math.sqrt(1 - q.w * q.w);
-    if (sine < 0.0001) return this.set(1, 0, 0, angle);
-    return this.set(q.x / sine, q.y / sine, q.z / sine, angle);
+    const length = Math.hypot(q.x, q.y, q.z);
+    const angle = 2 * Math.atan2(length, q.w);
+    if (length === 0) return this.set(1, 0, 0, angle);
+    return this.set(q.x / length, q.y / length, q.z / length, angle);
+  }
+
+  /** Extracts the shortest axis-angle rotation from the upper 3×3 of a pure rotation matrix. */
+  setAxisAngleFromRotationMatrix(matrix: Matrix4): this {
+    const q = rotation.setFromRotationMatrix(matrix);
+    // q and -q encode the same rotation. Positive w selects an angle at most π.
+    if (q.w < 0) q.set(-q.x, -q.y, -q.z, -q.w);
+    return this.setAxisAngleFromQuaternion(q);
   }
 }
+
+const rotation = /* @__PURE__ */ new Quaternion();
