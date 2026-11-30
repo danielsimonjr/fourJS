@@ -96,6 +96,75 @@ export class MarchingCubesField {
     apply(true);
   }
 
+  /** Adds an axis-aligned reciprocal field measured from the low side of the grid. */
+  addPlane(axis: "x" | "y" | "z", strength: number, subtract: number): void {
+    const n = this.resolution;
+    const stride =
+      axis === "x" ? 1 : axis === "y" ? n : axis === "z" ? n * n : 0;
+    if (
+      !stride ||
+      !Number.isFinite(strength) ||
+      !Number.isFinite(subtract) ||
+      subtract <= 0
+    )
+      throw new RangeError(
+        "Invalid field plane axis, strength or subtraction.",
+      );
+    if (strength <= 0) return;
+    const result = this.values.slice();
+    const depth = Math.min(n, n * Math.sqrt(strength / subtract));
+    for (let layer = 0; layer < depth; layer++) {
+      const distance = layer / n;
+      const contribution = strength / (0.0001 + distance * distance) - subtract;
+      if (contribution <= 0) continue;
+      for (
+        let block = layer * stride;
+        block < result.length;
+        block += n * stride
+      )
+        for (let offset = 0; offset < stride; offset++) {
+          const index = block + offset;
+          result[index] += contribution;
+          if (!Number.isFinite(result[index]))
+            throw new RangeError(
+              "Plane contribution exceeds finite Float32 storage.",
+            );
+        }
+    }
+    this.values.set(result);
+  }
+
+  /** Blends each sample with its in-bounds diagonal neighbors using one field snapshot. */
+  blur(intensity = 1): void {
+    if (!Number.isFinite(intensity))
+      throw new RangeError("Blur intensity must be finite.");
+    const n = this.resolution,
+      source = this.values,
+      result = new Float32Array(source.length);
+    for (let z = 0; z < n; z++)
+      for (let y = 0; y < n; y++)
+        for (let x = 0; x < n; x++) {
+          const index = x + n * (y + n * z);
+          let value = source[index],
+            count = 1;
+          for (let nx = x - 1; nx <= x + 1; nx += 2) {
+            if (nx < 0 || nx >= n) continue;
+            for (let ny = y - 1; ny <= y + 1; ny += 2) {
+              if (ny < 0 || ny >= n) continue;
+              for (let nz = z - 1; nz <= z + 1; nz += 2) {
+                if (nz < 0 || nz >= n) continue;
+                const neighbor = source[nx + n * (ny + n * nz)];
+                value += (intensity * (neighbor - value)) / ++count;
+              }
+            }
+          }
+          result[index] = value;
+          if (!Number.isFinite(result[index]))
+            throw new RangeError("Blur exceeds finite Float32 storage.");
+        }
+    this.values.set(result);
+  }
+
   /** Extracts independent triangle geometry with outward unit gradient normals. The outer sample layer supplies central differences. */
   extract(isolation = 80, maxTriangles = 100_000): BufferGeometry {
     if (

@@ -129,3 +129,41 @@ it("bounds grid and output memory and preserves the previous samples on invalid 
   grid.values[0] = Infinity;
   expect(() => grid.extract()).toThrow(/nonfinite/);
 });
+
+it("matches all three field planes and successive diagonal blur passes against r187", () => {
+  const grid = new MarchingCubesField(9),
+    three = reference(9, 3000);
+  grid.sample((x, y, z) => x - y * z);
+  three.field.set(grid.values);
+  for (const [axis, method] of [
+    ["x", "addPlaneX"],
+    ["y", "addPlaneY"],
+    ["z", "addPlaneZ"],
+  ] as const) {
+    for (const strength of [0.25, 4, -1]) {
+      grid.addPlane(axis, strength, 2);
+      three[method](strength, 2);
+      expect(grid.values).toEqual(three.field);
+    }
+  }
+  for (const intensity of [0, 0.35, 1, 1.5]) {
+    grid.blur(intensity);
+    three.blur(intensity);
+    expect(grid.values).toEqual(three.field);
+  }
+  three.geometry.dispose();
+});
+it("preserves field samples when plane or blur calculations overflow", () => {
+  const grid = new MarchingCubesField(4);
+  grid.values[63] = 1e38;
+  const before = grid.values.slice();
+  for (const run of [
+    () => grid.addPlane("x", 1e308, 1),
+    () => grid.blur(1e308),
+    () => grid.blur(NaN),
+    () => grid.addPlane("x", 1, 0),
+  ]) {
+    expect(run).toThrow(RangeError);
+    expect(grid.values).toEqual(before);
+  }
+});
