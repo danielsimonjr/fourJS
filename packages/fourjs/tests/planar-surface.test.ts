@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { planeGeometry } from "@fourjs/geometry";
-import { NullRenderer, RenderTarget } from "@fourjs/render";
+import { NullRenderer, RenderTarget, Texture } from "@fourjs/render";
 import { Group, Scene, PerspectiveCamera } from "@fourjs/scene";
 import { PlanarSurface } from "../src/planar-surface.js";
 
@@ -89,5 +89,25 @@ it("releases owned targets for reflected surfaces", () => {
   expect(defaults.target.disposed).toBe(true);
   expect(geometry.disposed).toBe(false);
   geometry.dispose();
+  renderer.dispose();
+});
+
+it("borrows the displacement map and rejects a nonfinite animation time", () => {
+  const g = planeGeometry(),
+    dudvMap = new Texture({ width: 1, height: 1 }),
+    surface = new PlanarSurface(g, { mode: "refraction", dudvMap });
+  const renderer = new NullRenderer(),
+    scene = new Scene(),
+    camera = new PerspectiveCamera();
+  scene.add(surface);
+  camera.position.z = 3;
+  surface.time = Infinity;
+  expect(() => surface.capture(renderer, scene, camera)).toThrow(/finite/);
+  surface.time = 1.5;
+  expect(surface.capture(renderer, scene, camera)).toBe(true);
+  surface.dispose();
+  expect(dudvMap.disposed).toBe(false);
+  dudvMap.dispose();
+  g.dispose();
   renderer.dispose();
 });

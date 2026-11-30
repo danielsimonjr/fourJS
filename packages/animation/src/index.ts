@@ -190,7 +190,7 @@ export {
 } from "./clip-json.js";
 
 export { animationBinding, type AnimationBindingTarget } from "./binding.js";
-export { SceneAnimationTarget } from "./scene-target.js";
+export { SceneAnimationTarget, findAnimationNode } from "./scene-target.js";
 
 export { AnimationTargetGroup } from "./target-group.js";
 
@@ -206,6 +206,7 @@ export {
 } from "./clip-tools.js";
 export {
   parseThreeAnimationClip,
+  flattenThreeKeyframes,
   type ThreeAnimationOptions,
   type ThreeAnimationClip,
 } from "./three-clip.js";
@@ -218,3 +219,16 @@ export {
   type PackedInterpolationOptions,
 } from "./packed-interpolant.js";
 export { PropertySampleMixer } from "./property-sample-mixer.js";
+
+export {
+  parseThreeTrackPath,
+  sanitizeAnimationNodeName,
+  type ThreeTrackPath,
+} from "./three-track-path.js";
+
+export {
+  writeThreeAnimationClip,
+  writeThreeAnimationTrack,
+  type ThreeClipWriteOptions,
+  type ThreeTrackRecord,
+} from "./three-clip-writer.js";

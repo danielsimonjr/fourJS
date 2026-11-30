@@ -17,7 +17,23 @@ import type { ValueAdapter } from "./values.js";
 function matches(node: Node, selector: string): boolean {
   return node.id === selector || node.name === selector;
 }
-function find(root: Node, selector: string): Node | undefined {
+/** Finds the root, a named bone, a descendant by name or native ID, or an explicit hierarchy path. */
+export function findAnimationNode(
+  root: Node,
+  selector?: string | -1,
+): Node | undefined {
+  if (
+    selector === undefined ||
+    selector === -1 ||
+    selector === "" ||
+    selector === "." ||
+    matches(root, selector)
+  )
+    return root;
+  const skeleton = (root as Node & { skeleton?: { bones: readonly Node[] } })
+    .skeleton;
+  const bone = skeleton?.bones.find((b) => matches(b, selector));
+  if (bone) return bone;
   if (!selector.includes("/")) {
     let found: Node | undefined;
     root.traverse((node) => {
@@ -63,7 +79,7 @@ export class SceneAnimationTarget {
       ].includes(segments[0])
     ) {
       const selector = segments.shift()!;
-      const selected = find(node, selector);
+      const selected = findAnimationNode(node, selector);
       if (!selected) throw new Error("Animation node not found: " + selector);
       node = selected;
     }

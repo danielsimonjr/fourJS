@@ -1,0 +1,228 @@
+import { expect, it } from "vitest";
+import * as T from "three";
+import { Vector3, Quaternion } from "@fourjs/math";
+import {
+  AnimationClip,
+  AnimationTrack,
+  BezierKeyframeTrack,
+  writeThreeAnimationClip,
+  writeThreeAnimationTrack,
+  parseThreeAnimationClip,
+  numberAdapter,
+  vector3Adapter,
+  colorAdapter,
+  booleanAdapter,
+  quaternionAdapter,
+  discreteAdapter,
+} from "../src/index.ts";
+const times = [0, 0.7, 2];
+const track = (adapter, values, path, interpolation = "linear", extra = {}) =>
+  new AnimationTrack({ path, adapter, times, values, interpolation, ...extra });
+function compare(native, reference) {
+  const result = reference.createInterpolant(),
+    scratch = native.adapter.clone(native.values[0]);
+  for (const time of [-1, 0, 0.13, 0.69, 0.7, 1.62, 2, 3]) {
+    const v = native.sample(time, scratch),
+      expected =
+        typeof v === "object"
+          ? Array.isArray(v)
+            ? v.slice(0, 3)
+            : v.toArray([])
+          : [v];
+    const actual = result.evaluate(time);
+    expect(actual.length).toBe(expected.length);
+    expected.forEach((n, c) =>
+      typeof n === "number"
+        ? expect(actual[c]).toBeCloseTo(n, 4)
+        : expect(actual[c]).toBe(n),
+    );
+  }
+}
+it("plays native numeric, vector, color, quaternion and discrete tracks through the r187 reader", () => {
+  const tracks = [
+    track(numberAdapter, [1, 4, 2], "opacity"),
+    track(
+      vector3Adapter,
+      [new Vector3(), new Vector3(2, 1, 4), new Vector3(8, 5, -4)],
+      "transform.position",
+      "cubic",
+    ),
+    track(
+      colorAdapter,
+      [
+        [0, 1, 0, 1],
+        [1, 0, 0, 1],
+        [0, 0, 1, 1],
+      ],
+      ".material.color",
+      "step",
+    ),
+    track(
+      quaternionAdapter,
+      [
+        new Quaternion(),
+        new Quaternion(1, 0, 0, 0),
+        new Quaternion(0, 1, 0, 0),
+      ],
+      "transform.rotation",
+    ),
+    track(booleanAdapter, [true, false, true], ".visible", "step"),
+    track(discreteAdapter, ["a", "b", "c"], ".name", "step"),
+    track(numberAdapter, [0, 7, -1], ".scale[x]", "hermite", {
+      inTangents: [1, 3, 4],
+      outTangents: [6, -1, 0],
+    }),
+  ];
+  const clip = new AnimationClip({ name: "all", tracks });
+  const data = writeThreeAnimationClip(clip),
+    ref = T.AnimationClip.parse(JSON.parse(JSON.stringify(data)));
+  expect(data.uuid).toMatch(/^[\da-f]{8}-[\da-f]{4}-4/);
+  expect(writeThreeAnimationClip(clip).uuid).toBe(data.uuid);
+  expect(ref.tracks.map((t) => t.name)).toEqual([
+    ".opacity",
+    ".position",
+    ".material.color",
+    ".quaternion",
+    ".visible",
+    ".name",
+    ".scale[x]",
+  ]);
+  tracks.forEach((t, i) => compare(t, ref.tracks[i]));
+  const root = new T.Object3D();
+  root.material = { color: new T.Color() };
+  root.opacity = 0;
+  new T.AnimationMixer(root).clipAction(ref).play().getMixer().update(0.4);
+  expect(root.position.x).toBeCloseTo(
+    tracks[1].sample(0.4, new Vector3()).x,
+    4,
+  );
+  expect(root.name).toBe("a");
+});
+it("retains emitted author metadata, exact handles, remapped paths and RGB-only shape", () => {
+  const ref = new T.AnimationClip("scene", 2, [
+    new T.NumberKeyframeTrack(".rotation[z]", [0, 1], [1, 2]),
+  ]);
+  ref.blendMode = T.AdditiveAnimationBlendMode;
+  ref.userData = { source: [4] };
+  const imported = parseThreeAnimationClip(ref.toJSON());
+  expect(writeThreeAnimationClip(imported)).toEqual(ref.toJSON());
+  const bez = new BezierKeyframeTrack({
+    path: "t",
+    times: [0, 1],
+    values: [
+      [1, 0, 0, 1],
+      [0, 1, 0, 1],
+    ],
+    adapter: colorAdapter,
+    inHandles: [0, 1, 0, 0, 0, 0, 0, 1, 0.8, 0, 0.7, 0.9, 0.6, 0.1, 0.5, 1],
+    outHandles: [0.3, 1.2, 0.4, 0.4, 0.4, 0.1, 0.3, 1, 1, 0, 1, 1, 1, 0, 1, 1],
+  });
+  const clip = new AnimationClip({ name: "b", tracks: [bez] });
+  const data = writeThreeAnimationClip(clip, {
+    mapPath: () => ".material.color",
+    uuid: "custom",
+  });
+  expect(data.uuid).toBe("custom");
+  expect(data.tracks[0].settings.inTangents.length).toBe(12);
+  compare(bez, T.AnimationClip.parse(data).tracks[0]);
+  const plain = new BezierKeyframeTrack({
+    path: "x",
+    times,
+    values: [1, 2, 3],
+    adapter: numberAdapter,
+  });
+  expect(writeThreeAnimationTrack(plain).settings).toBeUndefined();
+});
+it("rejects lossy geometry, event and discrete conversions", () => {
+  const clip = (tracks) => new AnimationClip({ name: "c", tracks });
+  expect(() =>
+    writeThreeAnimationClip(
+      new AnimationClip({
+        name: "events",
+        tracks: [],
+        events: [{ time: 0, name: "boom" }],
+      }),
+    ),
+  ).toThrow(/events/);
+  expect(() =>
+    writeThreeAnimationClip(
+      clip([
+        track(
+          colorAdapter,
+          [
+            [1, 1, 1, 0.5],
+            [1, 1, 1, 1],
+            [1, 1, 1, 1],
+          ],
+          "c",
+        ),
+      ]),
+    ),
+  ).toThrow(/alpha/);
+  expect(() =>
+    writeThreeAnimationClip(
+      clip([track(discreteAdapter, [1, 2, 3], "t", "step")]),
+    ),
+  ).toThrow(/string/);
+  const qs = [new Quaternion(), new Quaternion(), new Quaternion()];
+  expect(() =>
+    writeThreeAnimationClip(
+      clip([
+        track(quaternionAdapter, qs, "q", "hermite", {
+          inTangents: qs,
+          outTangents: qs,
+        }),
+      ]),
+    ),
+  ).toThrow(/quaternion/);
+});
+
+it("counts exact owned clip and track methods, separating static and instance JSON methods", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const doc = await readFile(
+    new URL("../../../docs/guides/three-animation-clips.md", import.meta.url),
+    "utf8",
+  );
+  const members = (c) =>
+    Object.getOwnPropertyNames(c).filter(
+      (k) =>
+        ![
+          "constructor",
+          "TimeBufferType",
+          "ValueBufferType",
+          "length",
+          "prototype",
+          "name",
+        ].includes(k) &&
+        !k.startsWith("_") &&
+        typeof c[k] === "function",
+    );
+  for (const [cls, count] of [
+    [T.AnimationClip, 11],
+    [T.KeyframeTrack, 14],
+  ]) {
+    const names = [
+      ...members(cls).map((k) => "static " + k),
+      ...members(cls.prototype),
+    ];
+    const section = doc.split(`## ${cls.name} (${count})`)[1].split("\n## ")[0];
+    const listed = section
+      .split("\n")
+      .filter((s) => s.startsWith("|"))
+      .slice(2)
+      .flatMap((s) => s.split("|")[1].trim().split(", "));
+    expect(names).toHaveLength(count);
+    expect(listed.sort()).toEqual(names.sort());
+  }
+  for (const cls of [
+    T.BooleanKeyframeTrack,
+    T.ColorKeyframeTrack,
+    T.NumberKeyframeTrack,
+    T.StringKeyframeTrack,
+    T.VectorKeyframeTrack,
+  ])
+    expect(members(cls.prototype)).toEqual([]);
+  expect(members(T.QuaternionKeyframeTrack.prototype)).toEqual([
+    "InterpolantFactoryMethodLinear",
+  ]);
+});

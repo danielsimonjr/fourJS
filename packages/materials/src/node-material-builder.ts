@@ -578,6 +578,10 @@ export class ShaderGraphBuilder {
   modelMatrix(): ShaderExpression {
     return this.push({ kind: "modelMatrix" });
   }
+  /** Fragment face orientation: +1 for a front face and −1 for a back face. */
+  faceDirection(): ShaderExpression {
+    return this.push({ kind: "faceDirection" });
+  }
   /** World to clip space for the current viewport. */
   viewProjection(): ShaderExpression {
     return this.push({ kind: "viewProjection" });
