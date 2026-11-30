@@ -64,3 +64,40 @@ it("reads scoped vertex references and scalar accessor counts in exported robot 
   expect(await load(robot)).toHaveLength(2);
   await expect(load(robot.replace("0 7 2", "3 7 2"))).rejects.toThrow(/range/);
 });
+
+it.each([
+  ["tristrips", "<p>0 1 2 0</p><p>2 1 0</p>", 2, [0, 1, 2, 2, 1, 0, 2, 1, 0]],
+  ["trifans", "<p>0 1 2 0</p>", 1, [0, 1, 2, 0, 2, 0]],
+  ["linestrips", "<p>0 1 2</p><p>2 0</p>", 2, [0, 1, 1, 2, 2, 0]],
+  [
+    "polylist",
+    "<vcount>4 3</vcount><p>0 1 2 0 2 1 0</p>",
+    2,
+    [0, 1, 0, 1, 2, 0, 2, 1, 0],
+  ],
+] as const)(
+  "expands %s in authored corner order",
+  async (tag, content, count, order) => {
+    const primitive =
+      "<" +
+      tag +
+      ' count="' +
+      count +
+      '"><input offset="0" semantic="VERTEX" source="#v"/>' +
+      content +
+      "</" +
+      tag +
+      ">";
+    const [draw] = await load(
+      doc.replace(/<triangles.*?<\/triangles>/, primitive),
+    );
+    const points = [
+      [0, 0, 0],
+      [1, 0, 0],
+      [0, 1, 0],
+    ];
+    expect([...draw.attributes.get("POSITION")!.array]).toEqual(
+      order.flatMap((i) => points[i]),
+    );
+  },
+);

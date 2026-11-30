@@ -84,6 +84,74 @@ function source(el: Element, budget: ModelBudget) {
     components,
   };
 }
+const primitiveNames = new Set([
+  "lines",
+  "triangles",
+  "linestrips",
+  "tristrips",
+  "trifans",
+  "polylist",
+]);
+
+function primitiveIndices(
+  p: Element,
+  width: number,
+  budget: ModelBudget,
+): number[] {
+  if (!width) reject("Missing COLLADA primitive inputs.");
+  const count = integer(p.attrs.count);
+  if (p.name === "lines" || p.name === "triangles") {
+    const indices = numbers(one(p, "p"), budget, true);
+    if (indices.length !== count * width * (p.name === "lines" ? 2 : 3))
+      reject("Invalid COLLADA index count.");
+    return indices;
+  }
+  const expanded: number[] = [];
+  function corner(indices: number[], idx: number) {
+    budget.take(width * 8);
+    for (let j = 0; j < width; j++) expanded.push(indices[idx * width + j]);
+  }
+  if (p.name === "polylist") {
+    const sizes = numbers(one(p, "vcount"), budget, true),
+      indices = numbers(one(p, "p"), budget, true);
+    if (
+      sizes.length !== count ||
+      sizes.reduce((a, b) => a + b, 0) * width !== indices.length
+    )
+      reject("Invalid COLLADA polygon counts.");
+    let base = 0;
+    for (const size of sizes) {
+      if (size !== 3 && size !== 4)
+        reject("Expected a triangular or quadrilateral COLLADA polylist face.");
+      for (const i of size === 3 ? [0, 1, 2] : [0, 1, 3, 1, 2, 3])
+        corner(indices, base + i);
+      base += size;
+    }
+    return expanded;
+  }
+  const groups = children(p, "p");
+  if (groups.length !== count) reject("Invalid COLLADA strip or fan count.");
+  for (const group of groups) {
+    const indices = numbers(group, budget, true),
+      length = indices.length / width;
+    const lines = p.name === "linestrips",
+      minimum = lines ? 2 : 3;
+    if (!Number.isInteger(length) || length < minimum)
+      reject("Invalid COLLADA strip or fan length.");
+    for (let i = minimum - 1; i < length; i++) {
+      if (lines) corner(indices, i - 1);
+      else if (p.name === "trifans") {
+        corner(indices, 0);
+        corner(indices, i - 1);
+      } else {
+        corner(indices, i % 2 ? i - 1 : i - 2);
+        corner(indices, i % 2 ? i - 2 : i - 1);
+      }
+      corner(indices, i);
+    }
+  }
+  return expanded;
+}
 function build(geometry: Element, budget: ModelBudget): ColladaMeshDraw[] {
   const mesh = one(geometry, "mesh");
   const vertices = children(mesh, "vertices");
@@ -101,7 +169,7 @@ function build(geometry: Element, budget: ModelBudget): ColladaMeshDraw[] {
     return entry;
   }
   return mesh.children
-    .filter((p) => p.name === "triangles" || p.name === "lines")
+    .filter((p) => primitiveNames.has(p.name))
     .map((p) => {
       const bindings = children(p, "input");
       const attributes: ColladaMeshDraw["attributes"] = new Map();
@@ -109,10 +177,8 @@ function build(geometry: Element, budget: ModelBudget): ColladaMeshDraw[] {
         (n, b) => Math.max(n, integer(b.attrs.offset) + 1),
         0,
       );
-      const count = integer(p.attrs.count) * (p.name === "lines" ? 2 : 3);
-      const indices = numbers(one(p, "p"), budget, true);
-      if (!width || count * width !== indices.length)
-        reject("Invalid COLLADA index count.");
+      const indices = primitiveIndices(p, width, budget);
+      const count = indices.length / width;
       for (const binding of bindings) {
         const id = local(binding.attrs.source),
           offset = integer(binding.attrs.offset);
@@ -149,7 +215,7 @@ function build(geometry: Element, budget: ModelBudget): ColladaMeshDraw[] {
       return {
         geometry: geometry.attrs.id,
         material: p.attrs.material,
-        mode: p.name === "lines" ? "lines" : "triangles",
+        mode: p.name.startsWith("line") ? "lines" : "triangles",
         attributes,
       };
     });
@@ -218,7 +284,12 @@ export function createColladaMeshLoader(
         },
         (_, value) => {
           const node = stack.at(-1);
-          if (node && (node.name === "float_array" || node.name === "p"))
+          if (
+            node &&
+            (node.name === "float_array" ||
+              node.name === "p" ||
+              node.name === "vcount")
+          )
             node.text += value;
         },
       );
