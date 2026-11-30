@@ -101,7 +101,7 @@ import type {
   SpriteMaterial,
   UnlitMaterial,
 } from "@fourjs/materials";
-import { Matrix3, type ColorRGBA } from "@fourjs/math";
+import { writeNormalMatrixOrIdentity, type ColorRGBA } from "@fourjs/math";
 import { ALL_LAYERS, type LayerMask } from "@fourjs/scene";
 
 import type { RenderItemClip } from "./clip.js";
@@ -392,8 +392,6 @@ interface MutableRun {
   contentVersion: number;
 }
 
-const instanceNormal = new Matrix3();
-
 /**
  * Whether `item` is a shaded item the instanced tier can draw: lit or
  * standard, with something to draw, and no skin or morph target (those draw
@@ -534,6 +532,14 @@ function colorsEqual(a: ColorRGBA, b: ColorRGBA): boolean {
   return a[0] === b[0] && a[1] === b[1] && a[2] === b[2] && a[3] === b[3];
 }
 
+function differentFaceWinding(first: RenderItem, item: RenderItem): boolean {
+  return (
+    first.colorSide !== item.colorSide ||
+    first.worldMatrix.determinantAffine() < 0 !==
+      item.worldMatrix.determinantAffine() < 0
+  );
+}
+
 /**
  * Whether `item` could join `first`'s run over an atlas page: the same
  * pipeline kind and every piece of render state equal — only the texture may
@@ -550,6 +556,7 @@ function atlasJoinable(
   const b = item.material;
   if (
     first.kind !== item.kind ||
+    (first.kind === "unlit" && a.side !== b.side) ||
     (a.opacity ?? 1) !== (b.opacity ?? 1) ||
     a.blendMode !== b.blendMode ||
     a.transparent !== b.transparent ||
@@ -771,6 +778,7 @@ export class RenderBatcher {
         item.kind !== first.kind ||
         item.geometry !== first.geometry ||
         item.material !== first.material ||
+        differentFaceWinding(first, item) ||
         item.layers !== first.layers ||
         (item.layers & layerMask) === 0 ||
         item.receiveShadow !== first.receiveShadow ||
@@ -798,13 +806,7 @@ export class RenderBatcher {
       for (let k = 0; k < 16; k += 1) {
         out[at + k] = model.elements[k];
       }
-      // Identity seed first: a singular model must not leak the previous
-      // instance's inverse-transpose (the same rule the per-draw upload has).
-      instanceNormal.identity();
-      instanceNormal.setNormalFromMatrix4(model);
-      for (let k = 0; k < 9; k += 1) {
-        out[at + 16 + k] = instanceNormal.elements[k];
-      }
+      writeNormalMatrixOrIdentity(model, out, at + 16);
     }
     const run = this.#run;
     run.kind = first.kind;
@@ -878,6 +880,7 @@ export class RenderBatcher {
       if (
         (item.layers & layerMask) === 0 ||
         item.material !== material ||
+        differentFaceWinding(first, item) ||
         // §67 (R-23): the same material under a different clip is a different
         // draw. Identity, not equality — every item under one clip carries the
         // same pooled record — and `null !== null` is `false`, so an unclipped
@@ -1040,6 +1043,7 @@ export class RenderBatcher {
         !scissorsEqual(item.scissor, scissor) ||
         item.geometry.mode !== mode ||
         !isBatchable(item) ||
+        differentFaceWinding(first, item) ||
         (item.material !== first.material &&
           !atlasJoinable(first, item, atlas)) ||
         vertexCount + item.geometry.vertexCount > this.maxVertices

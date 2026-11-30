@@ -1,10 +1,11 @@
+import { boundBody, collectBody } from "./bounded-body.js";
 import { decodeExrPiz, encodeExrPiz } from "./exr-piz.js";
 import { decodeFloat16, encodeFloat16, FourError } from "@fourjs/core";
 import { DEFAULT_MAXIMUM_BYTES, type AssetLoader } from "./asset-manager.js";
 
 /** Inclusive OpenEXR pixel bounds, retaining the source coordinate origin. */
 export type ExrWindow = readonly [number, number, number, number];
-/** Supported scanline compression modes. PIZ uses up to 32 scanlines, ZIP 16, and RLE and ZIPS one. */
+/** Supported export compression modes. PIZ uses up to 32 scanlines, ZIP 16, and RLE and ZIPS one. */
 export type ExrCompression = "none" | "rle" | "zips" | "zip" | "piz";
 /** Linear channel values in bottom-row-first RGBA order. Alpha is preserved as stored. */
 export interface ExrImage {
@@ -59,15 +60,16 @@ interface Channel {
   type: number;
   size: number;
   component: number;
+  perceptuallyLinear: boolean;
 }
 function parseHeader(bytes: Uint8Array, layer: string, working: number) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   if (bytes.length < 9 || view.getUint32(0, true) !== magic)
     reject("Invalid OpenEXR signature.");
   const version = view.getUint32(4, true);
-  if (version !== 2 && version !== 1026)
-    reject("Expected a single-part scanline OpenEXR version 2 image.");
-  const nameLimit = version === 2 ? 31 : 255;
+  if ((version & ~0x600) !== 2)
+    reject("Expected a single-part OpenEXR version 2 image.");
+  const nameLimit = version & 0x400 ? 255 : 31;
   let at = 8;
   function string(end: number) {
     const begin = at;
@@ -106,7 +108,7 @@ function parseHeader(bytes: Uint8Array, layer: string, working: number) {
     return f;
   }
   const compression = bytes[field("compression", "compression", 1).at];
-  if (compression > 5) reject("Unsupported OpenEXR compression.");
+  if (compression > 7) reject("Unsupported OpenEXR compression.");
   if (bytes[field("lineOrder", "lineOrder", 1).at] > 2)
     reject("Invalid OpenEXR line order.");
   const dataWindow = windowValue(view, field("dataWindow", "box2i", 16).at),
@@ -131,20 +133,44 @@ function parseHeader(bytes: Uint8Array, layer: string, working: number) {
       view.getInt32(at + 12, true) !== 1
     )
       reject("Unsupported OpenEXR channel type or sampling.");
+    const perceptuallyLinear = bytes[at + 4] !== 0;
     at += 16;
     let component = -1;
     for (const [i, key] of ["R", "G", "B", "A", "Y"].entries())
       if (name === prefix + key) component = i;
     if (component >= 0 && type === 0)
       reject("Expected half or float OpenEXR color channels.");
-    channels.push({ type, size: type === 1 ? 2 : 4, component });
+    channels.push({
+      type,
+      size: type === 1 ? 2 : 4,
+      component,
+      perceptuallyLinear,
+    });
   }
   if (at !== end) reject("Trailing bytes in OpenEXR channel list.");
   const has = (key: string) => names.has(prefix + key);
   const rgb = has("R") || has("G") || has("B");
   if (!rgb && !has("Y")) reject("OpenEXR layer needs RGB or luminance.");
   if (rgb) for (const c of channels) if (c.component === 4) c.component = -1;
-  return { channels, dataWindow, displayWindow, compression, table, view };
+  let tiles;
+  if (version & 0x200) {
+    const desc = field("tiles", "tiledesc", 9).at;
+    const width = view.getUint32(desc, true),
+      height = view.getUint32(desc + 4, true),
+      mode = bytes[desc + 8];
+    if (!width || !height || (mode & ~0x11) !== 0)
+      reject("Unsupported OpenEXR tile description.");
+    tiles = { width, height, mipmapped: !!(mode & 1), roundUp: !!(mode & 16) };
+  }
+  return {
+    channels,
+    dataWindow,
+    displayWindow,
+    compression,
+    table,
+    view,
+    tiles,
+  };
 }
 async function inflateBlock(
   packed: Uint8Array,
@@ -214,6 +240,86 @@ async function decodePxr24(
   return result;
 }
 
+/** B44 stores channels separately and codes HALF samples in 4 by 4 tiles. */
+function decodeB44(
+  packed: Uint8Array,
+  width: number,
+  rows: number,
+  channels: readonly Channel[],
+  rowSize: number,
+  flatBlocks: boolean,
+) {
+  const result = new Uint8Array(rowSize * rows);
+  const view = new DataView(result.buffer);
+  const block = new Uint16Array(16);
+  let input = 0,
+    channelOffset = 0;
+  for (const channel of channels) {
+    const lineBytes = width * channel.size;
+    if (channel.type !== 1) {
+      if (lineBytes * rows > packed.length - input)
+        reject("Truncated OpenEXR B44 channel.");
+      for (let y = 0; y < rows; y++) {
+        result.set(
+          packed.subarray(input, input + lineBytes),
+          y * rowSize + channelOffset,
+        );
+        input += lineBytes;
+      }
+    } else {
+      for (let y = 0; y < rows; y += 4) {
+        for (let x = 0; x < width; x += 4) {
+          if (input + 3 > packed.length) reject("Truncated OpenEXR B44 tile.");
+          block[0] = (packed[input] << 8) | packed[input + 1];
+          const shift = packed[input + 2] >>> 2;
+          if (shift >= 13 && flatBlocks) {
+            block.fill(block[0]);
+            input += 3;
+          } else {
+            if (shift >= 13 || input + 14 > packed.length)
+              reject("Invalid OpenEXR B44 tile.");
+            // After the six shift bits come fifteen six-bit biased differences.
+            // Walk down the first column, then predict each column from its left neighbor.
+            for (let i = 1; i < 16; i++) {
+              const bit = 6 * i,
+                byte = input + 2 + (bit >>> 3);
+              const delta =
+                (((packed[byte] << 8) | packed[byte + 1]) >>>
+                  (10 - (bit & 7))) &
+                63;
+              const index = (i % 4) * 4 + (i >>> 2);
+              block[index] =
+                block[index - (i < 4 ? 4 : 1)] + ((delta - 32) << shift);
+            }
+            input += 14;
+          }
+          for (let dy = 0; dy < Math.min(4, rows - y); dy++) {
+            for (let dx = 0; dx < Math.min(4, width - x); dx++) {
+              const word = block[dy * 4 + dx];
+              let half = word & 0x8000 ? word & 0x7fff : ~word & 0xffff;
+              if (channel.perceptuallyLinear) {
+                const value = decodeFloat16(half);
+                half =
+                  value > 0 && Number.isFinite(value)
+                    ? encodeFloat16(8 * Math.log(value))
+                    : 0;
+              }
+              view.setUint16(
+                (y + dy) * rowSize + channelOffset + 2 * (x + dx),
+                half,
+                true,
+              );
+            }
+          }
+        }
+      }
+    }
+    channelOffset += lineBytes;
+  }
+  if (input !== packed.length) reject("Trailing bytes in OpenEXR B44 block.");
+  return result;
+}
+
 function unfilter(decoded: Uint8Array) {
   const expected = decoded.length;
   for (let i = 1; i < decoded.length; i++)
@@ -245,7 +351,7 @@ function decodeRle(packed: Uint8Array, expected: number) {
   return unfilter(filtered);
 }
 
-/** Opens one ordinary scanline part as a bottom-row-first, linear floating-point RGBA image. */
+/** Reads the full-resolution image of one scanline or tiled part as bottom-row-first linear RGBA. */
 export function createExrLoader(
   options: ExrLoaderOptions = {},
 ): AssetLoader<ExrImage> {
@@ -255,22 +361,54 @@ export function createExrLoader(
   return {
     name: "exr",
     async load(response) {
-      const bytes = new Uint8Array(await response.arrayBuffer());
+      const bytes = new Uint8Array(
+        response.body
+          ? await collectBody(boundBody(response.body, (n) => bounded(n, max)))
+          : await response.arrayBuffer(),
+      );
       bounded(bytes.length, max);
-      const { channels, dataWindow, displayWindow, compression, table, view } =
-        parseHeader(bytes, layer, working);
+      const {
+        channels,
+        dataWindow,
+        displayWindow,
+        compression,
+        table,
+        view,
+        tiles,
+      } = parseHeader(bytes, layer, working);
       const [x0, y0, x1, y1] = dataWindow,
         width = x1 - x0 + 1,
         height = y1 - y0 + 1;
       const lines =
-          compression === 4
-            ? 32
-            : compression === 3 || compression === 5
-              ? 16
-              : 1,
-        count = Math.ceil(height / lines),
-        rowSize = width * channels.reduce((n, c) => n + c.size, 0);
-      const rawMax = rowSize * Math.min(height, lines),
+        tiles?.height ??
+        (compression === 4 || compression >= 6
+          ? 32
+          : compression === 3 || compression === 5
+            ? 16
+            : 1);
+      const blockWidth = tiles?.width ?? width,
+        pixelBytes = channels.reduce((n, c) => n + c.size, 0);
+      const levels = [];
+      let count = 0,
+        levelWidth = width,
+        levelHeight = height;
+      for (;;) {
+        const columns = Math.ceil(levelWidth / blockWidth);
+        levels.push({
+          width: levelWidth,
+          height: levelHeight,
+          columns,
+          first: count,
+        });
+        count += columns * Math.ceil(levelHeight / lines);
+        if (!tiles?.mipmapped || (levelWidth === 1 && levelHeight === 1)) break;
+        const round = tiles.roundUp ? Math.ceil : Math.floor;
+        levelWidth = Math.max(1, round(levelWidth / 2));
+        levelHeight = Math.max(1, round(levelHeight / 2));
+      }
+      const headerSize = tiles ? 20 : 8;
+      const rawMax =
+          Math.min(width, blockWidth) * pixelBytes * Math.min(height, lines),
         payload = table + 8 * count;
       if (payload > bytes.length) reject("Truncated OpenEXR offset table.");
       bounded(
@@ -287,7 +425,7 @@ export function createExrLoader(
         if (
           !Number.isSafeInteger(offset) ||
           offset < payload ||
-          offset > bytes.length - 8
+          offset > bytes.length - headerSize
         )
           reject("Invalid OpenEXR chunk offset.");
         offsets[i] = offset;
@@ -296,22 +434,44 @@ export function createExrLoader(
       const data = new Float32Array(width * height * 4);
       for (let i = 3; i < data.length; i += 4) data[i] = 1;
       for (let i = 0; i < count; i++) {
-        const offset = offsets[i],
-          y = view.getInt32(offset, true) - y0,
-          size = view.getUint32(offset + 4, true);
-        if (y < 0 || y >= height || y % lines !== 0 || seen[y / lines])
-          reject("Duplicate or misaligned OpenEXR scanline block.");
-        seen[y / lines] = 1;
-        const rows = Math.min(lines, height - y),
+        const offset = offsets[i];
+        const levelIndex = tiles ? view.getInt32(offset + 8, true) : 0;
+        const level = levels[levelIndex];
+        if (
+          !level ||
+          (tiles && levelIndex !== view.getInt32(offset + 12, true))
+        )
+          reject("Invalid OpenEXR tile level.");
+        const x0Block = tiles ? view.getInt32(offset, true) * blockWidth : 0;
+        const y = tiles
+          ? view.getInt32(offset + 4, true) * lines
+          : view.getInt32(offset, true) - y0;
+        const index =
+          level.first + (y / lines) * level.columns + x0Block / blockWidth;
+        if (
+          x0Block < 0 ||
+          x0Block >= level.width ||
+          y < 0 ||
+          y >= level.height ||
+          y % lines !== 0 ||
+          seen[index]
+        )
+          reject("Duplicate or misaligned OpenEXR block.");
+        seen[index] = 1;
+        const columns = Math.min(blockWidth, level.width - x0Block),
+          rows = Math.min(lines, level.height - y),
+          rowSize = columns * pixelBytes,
           rawSize = rowSize * rows,
-          start = offset + 8;
+          size = view.getUint32(offset + headerSize - 4, true),
+          start = offset + headerSize;
         if (
           start + size > (offsets[i + 1] ?? bytes.length) ||
           !size ||
           size > rawSize ||
           (!compression && size !== rawSize)
         )
-          reject("Invalid or overlapping OpenEXR scanline payload.");
+          reject("Invalid or overlapping OpenEXR block payload.");
+        if (levelIndex !== 0) continue;
         const packed = bytes.subarray(start, start + size);
         let raw: Uint8Array = packed;
         if (size !== rawSize) {
@@ -322,14 +482,25 @@ export function createExrLoader(
             case 4:
               raw = decodeExrPiz(
                 packed,
-                width,
+                columns,
                 rows,
                 channels.map((c) => c.size),
                 rawSize,
               );
               break;
             case 5:
-              raw = await decodePxr24(packed, width, rows, channels, rawSize);
+              raw = await decodePxr24(packed, columns, rows, channels, rawSize);
+              break;
+            case 6:
+            case 7:
+              raw = decodeB44(
+                packed,
+                columns,
+                rows,
+                channels,
+                rowSize,
+                compression === 7,
+              );
               break;
             default:
               raw = unfilter(await inflateBlock(packed, rawSize));
@@ -338,13 +509,13 @@ export function createExrLoader(
         const source = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
         let at = 0;
         for (let row = 0; row < rows; row++) {
-          const base = (height - 1 - y - row) * width * 4;
+          const base = ((height - 1 - y - row) * width + x0Block) * 4;
           for (const c of channels) {
             if (c.component < 0) {
-              at += width * c.size;
+              at += columns * c.size;
               continue;
             }
-            for (let x = 0; x < width; x++) {
+            for (let x = 0; x < columns; x++) {
               const value =
                 c.type === 1
                   ? decodeFloat16(source.getUint16(at, true))

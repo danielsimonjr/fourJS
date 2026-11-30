@@ -131,12 +131,12 @@ function offscreenScene(test: Harness): RenderTarget {
   const target = new RenderTarget({ width: 64, height: 64 });
   const left = new Renderable(
     planeGeometry(),
-    new UnlitMaterial({ color: [1, 0, 0, 1] }),
+    new UnlitMaterial({ side: "double", color: [1, 0, 0, 1] }),
   );
   left.transform.position.set(-1, 0, 0);
   const right = new Renderable(
     planeGeometry(),
-    new UnlitMaterial({ color: [0, 0, 1, 1] }),
+    new UnlitMaterial({ side: "double", color: [0, 0, 1, 1] }),
   );
   right.transform.position.set(1, 0, 0);
   test.scene.add(left);

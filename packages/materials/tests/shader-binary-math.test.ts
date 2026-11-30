@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { ShaderGraphBuilder } from "../src/index.js";
+import { ShaderGraphBuilder, ShaderFunction } from "../src/index.js";
 
 it("broadcasts either scalar operand and rejects inconsistent vector widths and matrices", () => {
   for (const op of ["pow", "mod", "atan2"] as const) {
@@ -28,4 +28,62 @@ it("broadcasts either scalar operand and rejects inconsistent vector widths and 
       expect(() => invalid.typeOf(bad)).toThrow(/cannot combine/);
     }
   }
+});
+
+it("checks the result shape and operand dimensions of geometric operations", () => {
+  const b = new ShaderGraphBuilder("screen");
+  for (const tuple of [
+    [1, 2],
+    [1, 2, 3],
+    [1, 2, 3, 4],
+  ]) {
+    const v = b.constant(tuple);
+    expect(b.typeOf(v.reflect(v))).toBe("vec" + tuple.length);
+    expect(b.typeOf(v.distance(v))).toBe("float");
+  }
+  expect(b.typeOf(b.constant(1).distance(2))).toBe("float");
+  expect(b.typeOf(b.constant([1, 2, 3]).cross([4, 5, 6]))).toBe("vec3");
+  for (const op of ["distance", "reflect", "cross"] as const) {
+    for (const bad of ["width", "matrix"]) {
+      const invalid = new ShaderGraphBuilder("screen");
+      const left =
+        bad === "width"
+          ? invalid.constant([1, 2])
+          : invalid.uniform("m", "mat3");
+      expect(() => invalid.typeOf(left[op]([1, 2, 3]))).toThrow(op);
+    }
+  }
+});
+
+it("types ternary builtins and rejects incompatible vectors, bounds and ratios", () => {
+  for (const op of ["clamp", "smoothstep", "refract", "faceForward"] as const) {
+    const b = new ShaderGraphBuilder("screen");
+    const v = b.constant([1, 0, 0]);
+    const bounded = op === "clamp" || op === "smoothstep";
+    expect(b.typeOf(v[op](v, op === "faceForward" ? v : 1))).toBe("vec3");
+    if (bounded) expect(b.typeOf(b.constant(0.5)[op](0, 1))).toBe("float");
+    const bad = v[op]([1, 0], 1);
+    expect(() => b.typeOf(bad)).toThrow(op);
+  }
+});
+
+it("preserves ternary inputs through immutable reusable shader functions", () => {
+  const source = new ShaderGraphBuilder("screen");
+  const v = source.uniform("inputValue", "vec4");
+  source.output.color = v.clamp();
+  const fn = new ShaderFunction({
+    name: "bound",
+    parameters: ["inputValue"],
+    graph: source.graph(),
+  });
+  const b = new ShaderGraphBuilder("screen");
+  b.output.color = fn.call(b, b.constant([1, 0, 0, 1]));
+  const node = b.graph().nodes.at(-1);
+  expect(node?.kind).toBe("ternary");
+  if (node?.kind === "ternary")
+    expect(
+      Object.isFrozen(
+        fn.definition.graph.nodes.find((n) => n.kind === "ternary")!.inputs,
+      ),
+    ).toBe(true);
 });

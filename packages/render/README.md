@@ -136,6 +136,10 @@ programs. The pass leaves depth and stencil contents available for later renderi
 
 For indexed or nonindexed geometry, set `shader.meshVertex` to paired GLSL and WGSL vertex modules and pass a `BufferGeometry` as the third argument to `render`. Vertex locations 0, 1 and 2 carry local position, normal and UV. The shader should declare the streams present on the geometry and emit clip-space coordinates. Mesh draws retain existing colors outside their silhouette and leave depth untouched.
 
+### Normalized byte data textures
+
+Use `format: "r8unorm"` or `"rg8unorm"` with tightly packed linear byte data. Rows have no padding. Both backends sample the stored channels in [0, 1], fill absent color channels with zero and return alpha one. The formats support 2D images, cube faces, arrays, volumes, mipmaps and regional 2D updates. Resident byte counts include only the stored channels. Atlas pages and slice readbacks present RGBA8 with the same channel defaults.
+
 ### Rendering texture array layers and volume slices
 
 Create a `TextureSliceTarget({ texture, layer, mipLevel })` for an RGBA8 or

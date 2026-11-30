@@ -4,6 +4,8 @@ Materials and shading. Part of [fourJS](../../README.md).
 
 Implements the MVP tier of §57–60 in [`docs/SPECIFICATION.md`](../../docs/SPECIFICATION.md); shipped in Phases 3 and 3a.
 
+`PointMaterial` controls the size, perspective attenuation, base color, vertex colors, sprite texture and alpha cutoff of a native `PointCloud`. Set `sizeAttenuation: false` for constant pixel footprints.
+
 ## What's here
 
 - **`Material`** — the §57 base: the seven shared members (`stencil` among them, R-7) every class below extends.
@@ -101,8 +103,12 @@ Set `StandardMaterial.diffuseRoughness` from 0 to 1 to control EON diffuse refle
 
 `Material.depthFunc` compares incoming fragment depth to stored depth when `depthTest` is enabled. Both native GPU backends default to `"lequal"`, so a later coplanar draw passes. The available predicates are `"never"`, `"less"`, `"equal"`, `"lequal"`, `"greater"`, `"notequal"`, `"gequal"`, and `"always"`. GPU mesh picking uses the same comparison. Set `depthWrite` separately to control updates to stored depth.
 
+Triangle materials select the authored `"front"`, `"back"` or `"double"` side. The default is `"front"`. A reflected mesh transform preserves the authored front winding. Lit and standard materials shade the visible back using its outward-facing normal. Shadow casters default to the opposite side of a single-sided material. To make a thin plane cast from either light direction, set `material.shadowSide = "double"`. Double-sided transparent triangles blend their back faces before their front faces. Set `forceSinglePass: true` to draw both faces together, for example on flat foliage.
+
 Use `builder.unary("sqrt", source)` for componentwise square roots of floats or vectors. The same graph operation accepts `tan`, `asin`, `acos`, `atan`, `sign`, `ceil`, `trunc`, `exp`, `exp2`, `log`, `log2`, `radians`, and `degrees` on both GPU backends.
 
 Use `base.pow(exponent)`, `value.mod(divisor)`, and `y.atan2(x)` for componentwise binary shader math. Either scalar operand broadcasts to the width of the other operand. Modulo uses `value - divisor * floor(value / divisor)`, so a nonzero result has the divisor’s sign. Use a nonzero divisor. For portable powers use positive bases, or a zero base with a positive exponent. The two-argument angle returns radians in the appropriate quadrant. The origin has no defined angle.
 
-`PointMaterial` controls the size, perspective attenuation, base color, vertex colors, sprite texture and alpha cutoff of a native `PointCloud`. Set `sizeAttenuation: false` for constant pixel footprints.
+Use `a.distance(b)` for scalar or vector distance, `a.cross(b)` for a right-handed 3D cross product, and `incident.reflect(unitNormal)` to reflect a vector. Operands must have matching dimensions.
+
+Shader expressions also support componentwise `value.clamp(low, high)`, cubic interpolation with `value.smoothstep(low, high)`, direction refraction with `incident.refract(unitNormal, eta)`, and normal orientation with `normal.faceForward(incident, referenceNormal)`. Refraction returns a zero vector during total internal reflection.

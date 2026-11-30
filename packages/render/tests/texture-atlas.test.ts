@@ -1,4 +1,4 @@
-import { BufferGeometry } from "@fourjs/geometry";
+import { BufferGeometry, planeGeometry } from "@fourjs/geometry";
 import { SpriteMaterial, UnlitMaterial } from "@fourjs/materials";
 import { Scene, resolveWorldTransforms } from "@fourjs/scene";
 import { describe, expect, it } from "vitest";
@@ -611,6 +611,26 @@ describe("RenderBatcher — atlas grouping (W11.4)", () => {
     ).toBe(0);
   });
 
+  it("splits textured triangles at reflected winding and authored face boundaries", () => {
+    const a = new UnlitMaterial({ map: tex(4, 4) }),
+      b = new UnlitMaterial({ map: tex(4, 4) });
+    const g = planeGeometry(),
+      scene = new Scene(),
+      second = new RenderableNode(g, b);
+    scene.add(new RenderableNode(g, a), second);
+    const batcher = new RenderBatcher({ atlas: { pageSize: 32 } });
+    expect(batcher.next(listOf(scene), 0)?.items).toBe(2);
+    second.scale.set(-1, 1, 1);
+    expect(batcher.next(listOf(scene), 0)).toBeNull();
+    second.scale.set(1, 1, 1);
+    b.side = "back";
+    expect(batcher.next(listOf(scene), 0)).toBeNull();
+    batcher.dispose();
+    a.dispose();
+    b.dispose();
+    g.dispose();
+  });
+
   it("does not atlas a run whose items all share one material", () => {
     const scene = new Scene();
     const material = new SpriteMaterial({ texture: tex(4, 4) });
@@ -722,4 +742,68 @@ describe("RenderBatcher — atlas grouping (W11.4)", () => {
     items[1].clip = {} as never;
     expect(batcher.next(items, 0)).toBeNull();
   });
+});
+
+it.each(["r8unorm", "rg8unorm"] as const)(
+  "expands packed %s slots and their gutters using native channel defaults",
+  (format) => {
+    const channels = format === "r8unorm" ? 1 : 2;
+    const atlas = new TextureAtlas({ pageSize: 8 });
+    const t = new Texture({
+      width: 2,
+      height: 1,
+      format,
+      data:
+        channels === 1 ? Uint8Array.of(9, 32) : Uint8Array.of(9, 16, 32, 48),
+    });
+    const entry = atlas.pack(t)!;
+    expect(texelAt(entry.page, entry.x - 1, entry.y)).toEqual([
+      9,
+      channels === 2 ? 16 : 0,
+      0,
+      255,
+    ]);
+    expect(texelAt(entry.page, entry.x + 2, entry.y)).toEqual([
+      32,
+      channels === 2 ? 48 : 0,
+      0,
+      255,
+    ]);
+    t.data![0] = 64;
+    t.markDirty();
+    expect(atlas.entry(t)).toBe(entry);
+    expect(texelAt(entry.page, entry.x, entry.y)).toEqual([
+      64,
+      channels === 2 ? 16 : 0,
+      0,
+      255,
+    ]);
+    atlas.dispose();
+    t.dispose();
+  },
+);
+
+it("moves a repacked sRGB color texture to a linear page after replacing it with R8 data", () => {
+  const atlas = new TextureAtlas({ pageSize: 8 });
+  const t = new Texture({
+    width: 1,
+    height: 1,
+    colorSpace: "srgb",
+    data: Uint8Array.of(128, 64, 32, 255),
+  });
+  const original = atlas.pack(t)!;
+  t.source = {
+    width: 1,
+    height: 1,
+    format: "r8unorm",
+    data: Uint8Array.of(128),
+  };
+  const next = atlas.entry(t)!;
+  expect(next.page).not.toBe(original.page);
+  expect(next.page.colorSpace).toBe("linear");
+  expect(texelAt(next.page, next.x, next.y)).toEqual([128, 0, 0, 255]);
+  t.source = { ...t.source, filter: "nearest" };
+  expect(atlas.entry(t)!.page.filter).toBe("nearest");
+  atlas.dispose();
+  t.dispose();
 });

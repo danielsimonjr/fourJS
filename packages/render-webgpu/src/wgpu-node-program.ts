@@ -1,3 +1,5 @@
+import { renderItemFace } from "@fourjs/render";
+import { wgpuPrimitive } from "./wgpu-material-face.js";
 import {
   createTargetPipeline,
   targetColorAttachment,
@@ -491,6 +493,18 @@ function nodeExpression(
           )
         : `(${left} ${operator} ${right})`;
     }
+    case "ternary": {
+      const type = context.types[node.inputs[node.op === "smoothstep" ? 2 : 0]];
+      const args = node.inputs.map((input) => {
+        const name = "n" + String(input);
+        return (node.op === "clamp" || node.op === "smoothstep") &&
+          context.types[input] !== type
+          ? `${WGSL_TYPES[type]}(${name})`
+          : name;
+      });
+      const op = node.op;
+      return `${op}(${args.join(", ")})`;
+    }
     case "mix":
       return `mix(n${String(node.a)}, n${String(node.b)}, n${String(node.t)})`;
     case "select":
@@ -914,6 +928,7 @@ interface NodeTextureGroup {
 
 /** The §57 state one node pipeline bakes in — the store's second key half. */
 interface NodePipelineState {
+  readonly face?: number;
   readonly blend: WgpuPipelineDescriptor["blend"];
   readonly depthTest: WgpuDepthTest;
   readonly depthWrite: boolean;
@@ -949,7 +964,7 @@ function nodePipelineKey(state: NodePipelineState): string {
     depthKey(state.depthTest),
     state.depthWrite ? "dw" : "-",
     state.colorWrite ? "cw" : "-",
-    state.topology,
+    state.topology + (state.face ? "|face" + state.face : ""),
     state.colorFormat,
     state.depthFormat ?? "-",
   ].join("|");
@@ -1167,6 +1182,7 @@ export class WgpuNodePipelineStore
       depthTest: frame.depthFormat !== null && materialDepthTest(material),
       depthWrite: frame.depthFormat !== null && material.depthWrite !== false,
       colorWrite: material.colorWrite !== false,
+      face: renderItemFace(item, frame.viewMirrored),
       topology: geometry.topology,
       colorFormat: frame.colorFormat,
       depthFormat: frame.depthFormat,
@@ -1787,7 +1803,7 @@ export class WgpuNodePipelineStore
           },
         ],
       },
-      primitive: { topology: state.topology },
+      primitive: wgpuPrimitive(state.topology, state.face),
       ...(state.depthFormat === null
         ? {}
         : {

@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { deflateSync } from "node:zlib";
+import { decodeFloat16, encodeFloat16 } from "@fourjs/core";
 import { expect, it } from "vitest";
 import {
   createExrLoader,
@@ -100,7 +101,7 @@ it("rejects invalid headers, channel declarations, chunk sizes, overlaps and bou
     (b) => b.writeUInt32LE(0x1002, 4),
     (b) => b.fill(65, 8, 52),
     (b) => b.writeUInt32LE(0xffffffff, f.channels - 4),
-    (b) => b.writeUInt8(6, f.compression),
+    (b) => b.writeUInt8(255, f.compression),
     (b) => b.writeUInt8(9, f.lineOrder),
     (b) => b.writeInt32LE(-500, f.dataWindow + 8),
     (b) => b.writeInt32LE(3, f.channels + 2),
@@ -287,3 +288,91 @@ it("reads mixed HALF, FLOAT and auxiliary UINT PXR24 planes across a partial sca
   const actual = await parse(fixture("mixed-pxr24"));
   expect(actual).toEqual(reference);
 });
+
+it.each(["b44", "b44a"])(
+  "decodes %s half tiles, perceptually linear samples and raw channels",
+  async (codec) => {
+    const expected = await parse(fixture("tiles-reference"));
+    expect(await parse(fixture("tiles-" + codec))).toEqual(expected);
+  },
+);
+
+it("rejects incomplete B44 channels, invalid tile shifts and trailing tile data", async () => {
+  const file = fixture("tiles-b44");
+  const start = Number(file.readBigUInt64LE(fields(file).table));
+  const size = file.readUInt32LE(start + 4);
+  const floatBytes = 21 * 32 * 4;
+  for (const length of [
+    floatBytes - 1,
+    floatBytes + 2,
+    floatBytes + 13,
+    size - 1,
+  ]) {
+    const changed = Buffer.from(file);
+    changed.writeUInt32LE(length, start + 4);
+    await expect(parse(changed)).rejects.toThrow(/B44/);
+  }
+  const next = start + 8 + size;
+  const extra = Buffer.concat([
+    file.subarray(0, next),
+    Buffer.alloc(1),
+    file.subarray(next),
+  ]);
+  extra.writeUInt32LE(size + 1, start + 4);
+  extra.writeBigUInt64LE(BigInt(next + 1), fields(file).table + 8);
+  await expect(parse(extra)).rejects.toThrow(/Trailing bytes in OpenEXR B44/);
+  const shift = Buffer.from(file);
+  shift[start + 8 + floatBytes + 2] = 0xff;
+  await expect(parse(shift)).rejects.toThrow(/B44 tile/);
+});
+
+it.each(["zip", "piz", "b44a"])(
+  "reads %s tiles at nonzero origins and partial right and bottom edges",
+  async (codec) => {
+    const a = await parse(fixture("tiled-" + codec));
+    expect(a.dataWindow).toEqual([-5, 7, 25, 25]);
+    if (codec === "b44a") {
+      expect(a.data).toEqual(
+        (await parse(fixture("tiled-b44-reference"))).data,
+      );
+      return;
+    }
+    for (let y = 0; y < 19; y++)
+      for (let x = 0; x < 31; x++) {
+        const at = 4 * ((18 - y) * 31 + x);
+        expect(a.data[at]).toBe(decodeFloat16(encodeFloat16(x / 3 - y * 2)));
+        expect([...a.data.subarray(at + 1, at + 4)]).toEqual([
+          decodeFloat16(encodeFloat16(x * 10 + y / 16)),
+          x - y / 4,
+          1,
+        ]);
+      }
+  },
+);
+
+it("rejects duplicate tile coordinates, invalid levels and overlapping tile payloads", async () => {
+  const source = fixture("tiled-zip"),
+    table = fields(source).table;
+  const first = Number(source.readBigUInt64LE(table)),
+    second = Number(source.readBigUInt64LE(table + 8));
+  for (const edit of [
+    (b: Buffer) => b.writeInt32LE(-1, first),
+    (b: Buffer) => b.writeInt32LE(1, first + 8),
+    (b: Buffer) => b.writeInt32LE(1, first + 12),
+    (b: Buffer) => b.copy(b, second, first, first + 8),
+    (b: Buffer) => b.writeUInt32LE(0xffffffff, first + 16),
+  ]) {
+    const b = Buffer.from(source);
+    edit(b);
+    await expect(parse(b)).rejects.toThrow();
+  }
+});
+
+it.each(["u", "d"])(
+  "reads the full resolution level of an odd-sized mip pyramid (%s)",
+  async (rounding) => {
+    expect(await parse(fixture("tiled-mip-" + rounding))).toEqual(
+      await parse(fixture("tiled-b44-reference")),
+    );
+  },
+);

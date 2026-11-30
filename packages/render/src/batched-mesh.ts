@@ -186,6 +186,11 @@ export class BatchedMesh<M extends Material> extends Renderable<M> {
     );
     instance.baked.dispose();
     instance.baked = next;
+    if (
+      instance.matrix.determinantAffine() < 0 !==
+      matrix.determinantAffine() < 0
+    )
+      this.#rangeRevision++;
     instance.matrix.copy(matrix);
     this.#poseRevision++;
     if (!this.#layoutDirty) {
@@ -249,8 +254,17 @@ export class BatchedMesh<M extends Material> extends Renderable<M> {
     for (const i of instances)
       if (i.visible) {
         const indicesIn = i.baked.indices;
+        const start = at;
         for (let k = i.start; k < i.start + i.count; k++)
           indices[at++] = i.offset + (indicesIn?.[k] ?? k);
+        if (i.baked.mode === "triangles" && i.matrix.determinantAffine() < 0) {
+          // Instance coordinates are baked; preserve authored front winding in the shared draw.
+          for (let k = start; k < at; k += 3) {
+            const b = indices[k + 1];
+            indices[k + 1] = indices[k + 2];
+            indices[k + 2] = b;
+          }
+        }
       }
     return indices;
   }

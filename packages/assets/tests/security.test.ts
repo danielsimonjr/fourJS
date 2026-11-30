@@ -190,7 +190,7 @@ describe("AssetManager input-size limits (§96)", () => {
     });
   });
 
-  it("bounds text() in UTF-16 code units and json() through it", async () => {
+  it("bounds text() in UTF-8 bytes and json() through it", async () => {
     const body = JSON.stringify({ padding: "y".repeat(64) });
     const textManager = new AssetManager({
       fetch: always(response(body)),

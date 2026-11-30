@@ -295,6 +295,8 @@ interface RenderItemBase {
   drawStart?: number;
   /** Element count for a partial draw. Undefined submits the complete geometry. */
   drawCount?: number;
+  /** Face drawn by an ordered transparent color pass. */
+  colorSide?: "front" | "back";
   /** Alternative caster when inherited color planes exclude shadows. */
   shadowDraw?: RenderItem;
   /** Distance gates inherited from registered LOD level roots. */
