@@ -1417,3 +1417,189 @@ it("propagates invalid layer descriptors and disposes partial setup", async () =
   expect(h.session.end).toHaveBeenCalledOnce();
   h.renderer.dispose();
 });
+
+it("keeps video and texture layers in one stack, forwards shape and stereo options, and leaves video playback to the caller", async () => {
+  const h = await harness(),
+    video = {
+      videoWidth: 1920,
+      videoHeight: 1080,
+      pause: vi.fn(),
+      play: vi.fn(),
+    },
+    space = {};
+  const projection = { textureWidth: 2, textureHeight: 2, destroy: vi.fn() };
+  const quad = { needsRedraw: false, destroy: vi.fn() },
+    cylinder = { needsRedraw: false, destroy: vi.fn() },
+    panorama = { needsRedraw: false, destroy: vi.fn() },
+    texture = { needsRedraw: true, destroy: vi.fn() };
+  const images = vi.fn(),
+    media = {
+      createQuadLayer: vi.fn(() => quad),
+      createCylinderLayer: vi.fn(() => cylinder),
+      createEquirectLayer: vi.fn(() => panorama),
+    };
+  const host = vi.fn(
+    class {
+      constructor(session: WebXRSession) {
+        expect(session).toBe(h.session);
+        return media;
+      }
+    },
+  );
+  vi.stubGlobal("XRMediaBinding", host);
+  const requests: import("../src/webxr-composition.js").WebXRLayerRequest[] = [
+    {
+      video,
+      init: {
+        kind: "equirect",
+        layout: "stereo-top-bottom",
+        invertStereo: true,
+        radius: 0,
+        upperVerticalAngle: 1.2,
+      },
+      placement: "underlay",
+    },
+    {
+      init: { kind: "quad", viewPixelWidth: 64, viewPixelHeight: 32 },
+      draw: vi.fn(),
+    },
+    { video, init: { kind: "quad", space, width: 1.2, layout: "mono" } },
+    {
+      video,
+      init: {
+        kind: "cylinder",
+        radius: 2,
+        layout: "stereo-left-right",
+        aspectRatio: null,
+      },
+    },
+  ];
+  const p = await startWebXRPresentation({
+    ...h,
+    projectionLayer: {
+      binding: {
+        createProjectionLayer: () => projection,
+        getViewSubImage: vi.fn(),
+        createQuadLayer: () => texture,
+        getSubImage: images,
+      },
+    },
+    compositionLayers: requests,
+  });
+  expect(host).toHaveBeenCalledTimes(1);
+  expect(media.createEquirectLayer).toHaveBeenCalledWith(video, {
+    space: h.session.space,
+    layout: "stereo-top-bottom",
+    invertStereo: true,
+    radius: 0,
+    upperVerticalAngle: 1.2,
+  });
+  expect(media.createQuadLayer).toHaveBeenCalledWith(video, {
+    space,
+    width: 1.2,
+    layout: "mono",
+  });
+  expect(media.createCylinderLayer).toHaveBeenCalledWith(video, {
+    space: h.session.space,
+    radius: 2,
+    layout: "stereo-left-right",
+    aspectRatio: null,
+  });
+  expect(h.session.updateRenderState).toHaveBeenCalledWith({
+    layers: [panorama, projection, texture, quad, cylinder],
+  });
+  h.session.frame([]);
+  h.session.frame([]);
+  expect(images.mock.calls.map(([layer]) => layer)).toEqual([texture, texture]);
+  expect(p.compositionLayers.get(requests[3])).toBe(cylinder);
+  await p.end();
+  for (const layer of [quad, cylinder, panorama, texture])
+    expect(layer.destroy).toHaveBeenCalledOnce();
+  expect(video.pause).not.toHaveBeenCalled();
+  expect(video.play).not.toHaveBeenCalled();
+  h.renderer.dispose();
+});
+
+it.each([
+  "missing media binding",
+  "unsupported shape",
+  "unsupported session",
+  "base layer",
+] as const)("uses an authored video fallback with %s", async (reason) => {
+  const h = await harness(),
+    fallback = new Group(),
+    video = { videoWidth: 64, videoHeight: 32 };
+  const projection = { textureWidth: 2, textureHeight: 2, destroy: vi.fn() };
+  const unsupported = Object.assign(new Error("media unavailable"), {
+    name: "NotSupportedError",
+  });
+  if (reason === "unsupported session")
+    vi.stubGlobal(
+      "XRMediaBinding",
+      class {
+        constructor() {
+          throw unsupported;
+        }
+      },
+    );
+  const p = await startWebXRPresentation({
+    ...h,
+    createLayer: () => h.layer,
+    compositionLayers: [
+      { video, init: { kind: "cylinder", layout: "stereo" }, fallback },
+    ],
+    projectionLayer:
+      reason === "base layer"
+        ? undefined
+        : {
+            binding: {
+              createProjectionLayer: () => projection,
+              getViewSubImage: vi.fn(),
+            },
+          },
+    mediaBinding:
+      reason === "unsupported shape"
+        ? {
+            createCylinderLayer() {
+              throw unsupported;
+            },
+          }
+        : undefined,
+  });
+  expect(fallback.parent).toBe(h.scene);
+  expect(p.compositionLayers.size).toBe(0);
+  h.session.frame([]);
+  await p.end();
+  expect(fallback.parent).toBeNull();
+  h.renderer.dispose();
+});
+
+it("supports a supplied media binding without any WebGL shape factory", async () => {
+  const h = await harness(),
+    native = { destroy: vi.fn(), needsRedraw: false },
+    create = vi.fn(() => native),
+    video = { videoWidth: 64, videoHeight: 32 };
+  const p = await startWebXRPresentation({
+    ...h,
+    projectionLayer: {
+      binding: {
+        createProjectionLayer: () => ({
+          textureWidth: 2,
+          textureHeight: 2,
+          destroy: vi.fn(),
+        }),
+        getViewSubImage: vi.fn(),
+      },
+    },
+    mediaBinding: { createQuadLayer: create },
+    compositionLayers: [{ video, init: { kind: "quad", height: 2 } }],
+  });
+  expect(create).toHaveBeenCalledWith(video, {
+    space: h.session.space,
+    height: 2,
+  });
+  h.session.frame([]);
+  await p.end();
+  expect(native.destroy).toHaveBeenCalledOnce();
+  h.renderer.dispose();
+});

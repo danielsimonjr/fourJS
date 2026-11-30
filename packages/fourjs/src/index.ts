@@ -168,6 +168,7 @@ export type { PreloadManifestIntoCatalogOptions } from "./manifest-catalog.js";
 export { preloadManifestIntoCatalog } from "./manifest-catalog.js";
 
 export type { MeshSceneClip } from "./export-transform-clips.js";
+export { unwrapMeshUVs, type SceneUvAtlas } from "./unwrap-mesh-uvs.js";
 export { CurveFlow, type CurveFlowOptions } from "./curve-flow.js";
 
 export type {
@@ -235,6 +236,10 @@ export {
 
 export type {
   WebXRCompositionLayer,
+  WebXRLayerRequest,
+  WebXRMediaInit,
+  WebXRMediaShape,
+  WebXRMediaBinding,
   WebXRShapeInit,
   WebXRShapeBinding,
   WebXRShape,

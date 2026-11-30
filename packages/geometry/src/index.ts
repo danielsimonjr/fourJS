@@ -13,6 +13,7 @@ export type { BoundingVolume } from "./geometry.js";
 export { Geometry } from "./geometry.js";
 export { exportDraco, type DracoEncoderModule } from "./draco-export.js";
 export { exportAsciiStl, exportBinaryStl, type StlMesh } from "./stl-export.js";
+export { gosperGeometry, hilbertGeometry } from "./fractal-lines.js";
 export { decalGeometry, type DecalGeometryOptions } from "./decal.js";
 export { dashedLineGeometry, type DashedLineOptions } from "./dashed-line.js";
 export {
@@ -143,7 +144,7 @@ export {
   MeshSurfaceSampler,
   type SurfaceSampleAttributes,
 } from "./surface-sampler.js";
-export { CpuSkinning } from "./cpu-skinning.js";
+export { CpuSkinning, CpuMorphing } from "./cpu-skinning.js";
 export {
   axesGeometry,
   gridGeometry,
@@ -163,6 +164,13 @@ export {
   type RoundedBoxGeometryOptions,
 } from "./rounded-box.js";
 
+export {
+  unwrapUVs,
+  type UvAtlasInput,
+  type UvAtlasOptions,
+  type UvAtlas,
+  type UvAtlasMesh,
+} from "./unwrap-uvs.js";
 export { splitMeshEdges } from "./split-edges.js";
 export { creasedNormalsGeometry } from "./creased-normals.js";
 export { computeTangents } from "./tangent-frames.js";
@@ -191,3 +199,5 @@ export {
   type ConvexCut,
   type ConvexSolid,
 } from "./split-convex.js";
+
+export { loftGeometry, type LoftOptions } from "./loft.js";

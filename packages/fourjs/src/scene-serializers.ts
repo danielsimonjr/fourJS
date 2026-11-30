@@ -1764,8 +1764,8 @@ export function registerRenderSerializers(
               materials,
               policy,
             ),
-            ...(mesh.skinningMode === "cpu" || mesh.skinningMode === "texture"
-              ? { skinningMode: mesh.skinningMode }
+            ...(mesh.preferredSkinningMode !== "gpu"
+              ? { skinningMode: mesh.preferredSkinningMode }
               : {}),
             renderLayer: mesh.renderLayer,
             renderOrder: mesh.renderOrder,
