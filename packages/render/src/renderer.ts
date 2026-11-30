@@ -342,6 +342,8 @@ export interface RendererCapabilities {
  * extending this one.
  */
 export interface RendererOptions {
+  /** Use reversed camera clip depth on native backends that support it. */
+  reversedDepthBuffer?: boolean;
   /**
    * The surface to draw into.
    *

@@ -47,6 +47,8 @@ import type { RenderTargetCache } from "./gl-render-target.js";
  * per geometry, doubling GPU memory to draw the same bytes.
  */
 export interface PickingRendererHost {
+  /** Resolves the active camera clip-control extension for this context era. */
+  clipControl?(): import("./gl-reversed-depth.js").GlClipControl | null;
   /** Resolves the standard material base map for a masked silhouette. */
   cutoutTexture?(map: CacheableTexture): GlTexture | null;
   /** The renderer's context, or `null` before `initialize` / after `dispose`. */
