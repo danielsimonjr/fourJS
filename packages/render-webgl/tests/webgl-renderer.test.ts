@@ -661,6 +661,9 @@ function createFakeGl(options: FakeGlOptions = {}): FakeGl {
     clear(mask) {
       record("clear", mask);
     },
+    blendFuncSeparate(...factors) {
+      record("blendFuncSeparate", ...factors);
+    },
     blendFunc(sourceFactor, destinationFactor) {
       record("blendFunc", sourceFactor, destinationFactor);
     },
@@ -5920,6 +5923,28 @@ describe("WebglRenderer.render — §57 render state (R-11)", () => {
     }
   });
 
+  it("composites source alpha independently and restores the default blend factors", async () => {
+    const { renderer, gl, camera } = await initialized();
+    const root = createRoot();
+    root.add(
+      stateful({
+        transparent: true,
+        blendMode: "source-over" as TestMaterial["blendMode"],
+      }),
+    );
+    gl.reset();
+    renderer.render(root, [createView(camera)]);
+    expect(gl.callsOf("blendFuncSeparate")[0].args).toEqual([
+      GL.SRC_ALPHA,
+      GL.ONE_MINUS_SRC_ALPHA,
+      GL.ONE,
+      GL.ONE_MINUS_SRC_ALPHA,
+    ]);
+    expect(gl.callsOf("blendFunc").at(-1)?.args).toEqual([
+      GL.SRC_ALPHA,
+      GL.ONE_MINUS_SRC_ALPHA,
+    ]);
+  });
   it("issues one blendFunc for a run of items sharing a mode", async () => {
     const { renderer, gl, camera } = await initialized();
     const root = createRoot();
@@ -10030,6 +10055,19 @@ describe("ShadowUniforms — the receiver half (§69, R-18)", () => {
     expect(gl.calls).toHaveLength(0);
   });
 
+  it("keeps the receiver mode independent of the public sampling switch", () => {
+    const gl = createFakeGl(),
+      program = LitProgram.create(gl);
+    gl.reset();
+    program.setReceivesShadow(false, true);
+    program.setReceivesShadow(true, true);
+    program.setReceivesShadow(true, false);
+    const writes = gl.callsOf("uniform1i").map((call) => call.args);
+    expect(writes.map((args) => args[1])).toEqual([1, 1, 0]);
+    expect(writes[0][0]).toBe(writes[2][0]);
+    expect(writes[0][0]).not.toBe(writes[1][0]);
+    expect(gl.callsOf("getUniformLocation")).toHaveLength(1);
+  });
   it("uploads the sampler once, then the matrix and three scalars per view", () => {
     const gl = createFakeGl();
     const program = LitProgram.create(gl);
@@ -10072,6 +10110,25 @@ describe("ShadowUniforms — the receiver half (§69, R-18)", () => {
     ]);
   });
 
+  it("reuses enabled atlas state and handles an optimized-away atlas uniform", () => {
+    const gl = createFakeGl(),
+      program = LitProgram.create(gl),
+      lights = createSceneLights();
+    lights.hasShadow = true;
+    lights.shadowExtended = true;
+    const location = litUniforms(gl).get("shadowExtended");
+    program.setShadow(lights);
+    gl.reset();
+    program.setShadow(lights);
+    expect(
+      gl.callsOf("uniform1i").some((call) => call.args[0] === location),
+    ).toBe(false);
+    const other = createFakeGl(),
+      lookup = other.getUniformLocation.bind(other);
+    other.getUniformLocation = (p, name) =>
+      name === "shadowExtended" ? null : lookup(p, name);
+    expect(() => LitProgram.create(other).setShadow(lights)).not.toThrow();
+  });
   it("switches receiving per draw, and only on change", () => {
     const gl = createFakeGl();
     const program = LitProgram.create(gl);

@@ -11,7 +11,7 @@ export function decodeUsdc(bytes: Uint8Array, budget: ModelBudget): UsdLayer {
   const major = file.u8(),
     minor = file.u8();
   file.read(6);
-  if (major !== 0 || minor < 4 || minor > 14)
+  if (major !== 0 || minor < 4 || minor > 16)
     crateError("unsupported crate version");
   const toc = file.wide();
   if (toc > bytes.length - 8) crateError("table of contents");
