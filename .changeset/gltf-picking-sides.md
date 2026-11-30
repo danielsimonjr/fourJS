@@ -1,6 +1,8 @@
 ---
 "@fourjs/geometry": minor
 "@fourjs/input": minor
+"@fourjs/materials": minor
+"@fourjs/render": minor
 "@fourjs/render-webgl": minor
 "@fourjs/render-webgpu": minor
 "fourJS": minor
