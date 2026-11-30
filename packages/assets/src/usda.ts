@@ -38,7 +38,7 @@ export function parseUsda(text: string, budget: ModelBudget): UsdLayer {
   if (!/^\uFEFF?#usda 1\.0(?:\s|$)/.test(text))
     fail("Expected a USDA 1.0 header.");
   const lexer =
-    /\s+|#[^\n]*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|@[^@]*@|<[^>]*>|[{}()[\]=,;]|[^\s{}()[\]=,;#"'@<>]+/gy;
+    /\s+|#[^\n]*|\/\/[^\n]*|\/\*[\s\S]*?\*\/|"""(?:\\[\s\S]|(?!""")[^\\])*"""|'''(?:\\[\s\S]|(?!''')[^\\])*'''|"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|@@@(?:\\@@@|(?!@@@)[\s\S])*@@@|@[^@]*@|<[^>]*>|[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?:|[{}()[\]=,;]|[^\s{}()[\]=,;#"'@<>]+/giy;
   let cursor = 0,
     token = "";
   function next(): string {
@@ -49,7 +49,13 @@ export function parseUsda(text: string, budget: ModelBudget): UsdLayer {
       const match = lexer.exec(text);
       if (!match) fail("Invalid USDA token at " + cursor);
       cursor = lexer.lastIndex;
-      if (/^[\s#]/.test(match[0]) || match[0] === ";") continue;
+      if (
+        /^[\s#]/.test(match[0]) ||
+        match[0].startsWith("//") ||
+        match[0].startsWith("/*") ||
+        match[0] === ";"
+      )
+        continue;
       token = match[0];
       break;
     }
@@ -60,7 +66,34 @@ export function parseUsda(text: string, budget: ModelBudget): UsdLayer {
     next();
   }
   function literal(t: string): string {
-    return /^["'@<]/.test(t) ? t.slice(1, -1).replace(/\\(["'\\])/g, "$1") : t;
+    const quote = t[0];
+    if (quote !== '"' && quote !== "'" && quote !== "@" && quote !== "<")
+      return t;
+    const width = t.startsWith(quote.repeat(3)) ? 3 : 1;
+    const content = t.slice(width, -width);
+    if (quote === "@" || quote === "<") return content.replace(/\\@@@/g, "@@@");
+    const escapes: Readonly<Record<string, string>> = {
+      n: "\n",
+      r: "\r",
+      t: "\t",
+      b: "\b",
+      f: "\f",
+      v: "\v",
+      a: "\x07",
+    };
+    return content.replace(
+      /\\(?:x([\da-fA-F]{2})|([0-7]{1,3})|([\s\S]))/g,
+      (
+        _m,
+        hex: string | undefined,
+        octal: string | undefined,
+        ch: string | undefined,
+      ) => {
+        if (hex !== undefined) return String.fromCharCode(parseInt(hex, 16));
+        if (octal !== undefined) return String.fromCharCode(parseInt(octal, 8));
+        return ch === "\n" ? "" : (escapes[ch!] ?? ch!);
+      },
+    );
   }
   function value(depth: number, arc = false): UsdValue {
     if (depth > 128 || !token) fail("Invalid USDA value nesting.");
@@ -108,6 +141,9 @@ export function parseUsda(text: string, budget: ModelBudget): UsdLayer {
     }
     if (t === "true" || t === "false") return t === "true";
     if (t === "None") return null;
+    if (t === "inf" || t === "+inf") return Infinity;
+    if (t === "-inf") return -Infinity;
+    if (t === "nan") return NaN;
     return /^[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?$/i.test(t)
       ? Number(t)
       : literal(t);
@@ -222,7 +258,7 @@ export function parseUsda(text: string, budget: ModelBudget): UsdLayer {
         type += "[]";
       }
       const key = next();
-      if (!/^[\w:.-]+$/.test(key)) fail("Invalid USD property name.");
+      if (!/^[\p{L}\p{N}_:.-]+$/u.test(key)) fail("Invalid USD property name.");
       budget.take(48);
       let authored: UsdValue | undefined;
       if (String(token) === "=") {
