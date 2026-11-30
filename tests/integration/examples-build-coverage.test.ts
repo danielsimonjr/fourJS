@@ -1,7 +1,7 @@
 /**
  * Every example Playwright previews must be one `examples:build` builds.
  *
- * `playwright.config.ts` starts a `vite preview` per `webServer` entry, and
+ * `playwright.config.ts` starts a Vite preview per configured example, and
  * preview serves a **prebuilt** `dist` — it does not build. So an example added
  * to the config without a matching build step fails at run time with
  *
@@ -26,13 +26,20 @@ const root = join(import.meta.dirname, "..", "..");
 
 /** Example directories Playwright will `vite preview`, read from the real config. */
 function previewedExamples(): string[] {
-  const servers = config.webServer;
-  if (!servers) throw new Error("Playwright has no example preview servers.");
-  return (Array.isArray(servers) ? servers : [servers])
-    .map(({ command }) => {
-      const match = /\bpreview examples\/([^\s]+)/.exec(command);
-      if (!match)
-        throw new Error(`Unknown example preview command: ${command}`);
+  const server = config.webServer;
+  if (!server || Array.isArray(server))
+    throw new Error("Expected one preview host.");
+  const [node, script, ...specs] = server.command.split(" ");
+  expect([node, script]).toEqual(["node", "tools/ci/preview-examples.mjs"]);
+  const ports = new Set<string>();
+  return specs
+    .map((spec) => {
+      const match = /^examples\/([a-z0-9-]+(?:\/[a-z0-9-]+)*):(\d+)$/.exec(
+        spec,
+      );
+      if (!match || ports.has(match[2]))
+        throw new Error(`Invalid example preview: ${spec}`);
+      ports.add(match[2]);
       return match[1];
     })
     .sort();
