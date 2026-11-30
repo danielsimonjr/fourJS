@@ -222,6 +222,7 @@ export { PATH_PLANNERS } from "./capabilities.js";
 export { computePathFrames, type PathFrames } from "./path-frames.js";
 
 export {
+  rationalCurveDerivatives,
   NurbsTrajectory,
   NurbsLattice,
   sampleNurbsBasis,

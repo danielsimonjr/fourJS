@@ -1,3 +1,4 @@
+export { createCity, type CitySurface } from "./city-scene.js";
 export { instantiateMaterialXSurface } from "./materialx.js";
 export type { LwoMaterialOptions } from "./lwo-material.js";
 export {
@@ -389,6 +390,9 @@ export {
   type CssRendererOptions,
 } from "./css-renderer.js";
 
+export { SelectionBox } from "./selection-box.js";
+export { HTMLMesh } from "./html-mesh.js";
+export type { HtmlMeshElement } from "./html-mesh-dom.js";
 export { InteractionManager } from "./interaction-manager.js";
 export {
   InteractiveGroup,

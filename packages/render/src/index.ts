@@ -667,6 +667,10 @@ export {
   getSceneTextureBackground,
   setSceneTextureBackground,
 } from "./texture-background.js";
+export {
+  packStandardLightClusters,
+  type StandardLightClusterOptions,
+} from "./standard-light-clusters.js";
 export { assignClusteredLights } from "./clustered-lights.js";
 export {
   ClusteredLambertMaterial,

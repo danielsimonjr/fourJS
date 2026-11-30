@@ -1,0 +1,251 @@
+import { planeGeometry } from "@fourjs/geometry";
+import {
+  integerSampleType,
+  NodeMaterialBuilder,
+  type MaterialTexture,
+} from "@fourjs/materials";
+import {
+  Mesh,
+  OUTPUT_TRANSFORM_EFFECT,
+  RenderTarget,
+  type Renderer,
+  type ScreenEffectRenderer,
+} from "@fourjs/render";
+import {
+  Scene,
+  OrthographicCamera,
+  createFullscreenViewport,
+  resolveWorldTransforms,
+} from "@fourjs/scene";
+import type { ParameterElement } from "./inspector-parameters.js";
+
+/** Renderer used by the scene owning the previewed textures. */
+export interface TexturePreviewRenderer
+  extends Pick<Renderer, "render">, ScreenEffectRenderer {
+  readPixels(target: RenderTarget): Promise<ArrayBuffer>;
+}
+interface PreviewContext {
+  createImageData(width: number, height: number): { data: Uint8ClampedArray };
+  putImageData(image: unknown, x: number, y: number): void;
+  clearRect(x: number, y: number, width: number, height: number): void;
+}
+interface BrowserHost extends ParameterElement {
+  ownerDocument: ParameterElement["ownerDocument"] & {
+    createElement(
+      tag: "canvas",
+    ): ParameterElement & { getContext(kind: "2d"): PreviewContext | null };
+  };
+}
+
+/** Browses live two-dimensional native textures and renderer-owned color attachments. */
+export class TextureInspector {
+  readonly #select: ParameterElement;
+  readonly #status: ParameterElement;
+  readonly #root: ParameterElement;
+  readonly #context: PreviewContext;
+  readonly #entries = new Map<
+    string,
+    { texture: MaterialTexture; option: ParameterElement }
+  >();
+  readonly #scene = new Scene();
+  readonly #camera = new OrthographicCamera({
+    left: -1,
+    right: 1,
+    top: 1,
+    bottom: -1,
+    near: 0.1,
+    far: 10,
+  });
+  readonly #mesh;
+  readonly #linear: RenderTarget;
+  readonly #output: RenderTarget;
+  #selected: string | null = null;
+  #revision = 0;
+  #pending?: { revision: number; done: Promise<void> };
+  #disposed = false;
+  constructor(
+    host: BrowserHost,
+    private readonly renderer: TexturePreviewRenderer,
+    readonly width = 160,
+    readonly height = 160,
+  ) {
+    if (![width, height].every((n) => Number.isSafeInteger(n) && n > 0))
+      throw new RangeError(
+        "Texture inspector dimensions must be positive integers.",
+      );
+    const doc = host.ownerDocument;
+    const canvas = doc.createElement("canvas");
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("Texture inspector requires a 2D canvas.");
+    this.#context = context;
+    canvas.setAttribute("width", String(width));
+    canvas.setAttribute("height", String(height));
+    canvas.setAttribute("aria-label", "Texture preview");
+    this.#root = doc.createElement("div");
+    this.#select = doc.createElement("select");
+    this.#select.setAttribute("aria-label", "Texture");
+    this.#status = doc.createElement("output");
+    this.#status.setAttribute("aria-live", "polite");
+    this.#root.append(this.#select, canvas, this.#status);
+    host.append(this.#root);
+    this.#select.addEventListener("change", this.#choose);
+    this.#linear = new RenderTarget({
+      width,
+      height,
+      depth: false,
+      format: "rgba16float",
+    });
+    this.#output = new RenderTarget({
+      width,
+      height,
+      depth: false,
+      colorSpace: "srgb",
+    });
+    const graph = new NodeMaterialBuilder();
+    graph.output.color = graph.vec4(
+      graph.sampler("preview", graph.uv()).swizzle("xyz"),
+      1,
+    );
+    this.#mesh = new Mesh(
+      planeGeometry({ width: 2, height: 2 }),
+      graph.build(),
+    );
+    this.#camera.position.z = 2;
+    this.#scene.add(this.#mesh, this.#camera);
+  }
+  #choose = () => {
+    void this.select(this.#select.value ?? "").catch(() => {});
+  };
+  /** Selected entry name, or null when empty. */
+  get selected(): string | null {
+    return this.#selected;
+  }
+  /** Registers a named source. Registering the same name replaces its live texture. */
+  add(name: string, texture: MaterialTexture): void {
+    if (
+      this.#disposed ||
+      !name ||
+      texture.disposed ||
+      (texture.dimension ?? "2d") !== "2d" ||
+      integerSampleType(texture.format)
+    )
+      throw new RangeError(
+        "Texture inspector requires a named live 2D color texture.",
+      );
+    let entry = this.#entries.get(name);
+    if (entry) entry.texture = texture;
+    else {
+      const option = this.#root.ownerDocument.createElement("option");
+      option.textContent = name;
+      option.value = name;
+      entry = { texture, option };
+      this.#entries.set(name, entry);
+      this.#select.append(option);
+    }
+    if (this.#selected === null || this.#selected === name)
+      void this.select(name).catch(() => {});
+  }
+  /** Removes the registration while preserving the source texture. */
+  remove(name: string): void {
+    const entry = this.#entries.get(name);
+    if (!entry) return;
+    this.#entries.delete(name);
+    entry.option.remove();
+    if (this.#selected === name)
+      void this.select(this.#entries.keys().next().value ?? null).catch(
+        () => {},
+      );
+  }
+  /** Selects a named source and presents its current GPU contents. */
+  select(name: string | null): Promise<void> {
+    if (this.#disposed || (name !== null && !this.#entries.has(name)))
+      return Promise.reject(new RangeError("Unknown texture inspector entry."));
+    this.#selected = name;
+    if (name === null) this.#mesh.material.setTexture("preview", null);
+    this.#select.value = name ?? "";
+    this.#revision++;
+    this.#context.clearRect(0, 0, this.width, this.height);
+    this.#status.textContent = "";
+    return this.refresh();
+  }
+  /** Samples the selected source again. Concurrent requests for one selection share a readback. */
+  refresh(): Promise<void> {
+    const revision = this.#revision;
+    if (this.#disposed || this.#selected === null) return Promise.resolve();
+    if (this.#pending?.revision === revision) return this.#pending.done;
+    const { texture } = this.#entries.get(this.#selected)!;
+    const previous = this.#pending?.done;
+    const done = Promise.resolve(previous)
+      .catch(() => {})
+      .then(async () => {
+        if (revision !== this.#revision) return;
+        if (texture.disposed) throw new Error("Selected texture is disposed.");
+        const ratio =
+          texture.width / texture.height / (this.width / this.height);
+        this.#mesh.scale.set(Math.min(1, ratio), Math.min(1, 1 / ratio), 1);
+        this.#mesh.material.setTexture("preview", texture);
+        resolveWorldTransforms(this.#scene);
+        this.renderer.render(
+          this.#scene,
+          [
+            {
+              ...createFullscreenViewport(this.#camera),
+              clearColor: [0, 0, 0, 0],
+            },
+          ],
+          undefined,
+          this.#linear,
+        );
+        this.renderer.renderEffect({
+          kind: "effect",
+          source: this.#linear.colorTexture,
+          target: this.#output,
+          effect: OUTPUT_TRANSFORM_EFFECT,
+        });
+        const bytes = new Uint8Array(
+          await this.renderer.readPixels(this.#output),
+        );
+        if (revision !== this.#revision) return;
+        const img = this.#context.createImageData(this.width, this.height),
+          stride = this.width * 4;
+        for (let y = 0; y < this.height; y++)
+          img.data.set(
+            bytes.subarray(y * stride, (y + 1) * stride),
+            (this.height - 1 - y) * stride,
+          );
+        this.#context.putImageData(img, 0, 0);
+        this.#status.textContent = texture.width + " × " + texture.height;
+      })
+      .catch((error: unknown) => {
+        if (revision === this.#revision) {
+          this.#context.clearRect(0, 0, this.width, this.height);
+          this.#status.textContent = String(error);
+        }
+        throw error;
+      })
+      .finally(() => {
+        if (this.#pending?.revision === revision) this.#pending = undefined;
+      });
+    this.#pending = { revision, done };
+    return done;
+  }
+  /** Removes the panel and releases its preview targets after outstanding readbacks finish. */
+  dispose(): void {
+    if (this.#disposed) return;
+    this.#disposed = true;
+    this.#revision++;
+    this.#selected = null;
+    this.#entries.clear();
+    this.#select.removeEventListener("change", this.#choose);
+    this.#root.remove();
+    const release = () => {
+      this.#mesh.material.dispose();
+      this.#mesh.geometry.dispose();
+      this.#mesh.dispose();
+      this.#linear.dispose();
+      this.#output.dispose();
+    };
+    if (this.#pending) void this.#pending.done.then(release, release);
+    else release();
+  }
+}

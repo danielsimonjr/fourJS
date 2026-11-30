@@ -100,7 +100,7 @@
  * independent — the caster module is this backend's own).
  */
 
-import { wgpuIes, wgpuProbeGrid } from "./wgpu-ies-registry.js";
+import { wgpuClusters, wgpuIes, wgpuProbeGrid } from "./wgpu-ies-registry.js";
 import { SHADOW_CUBE_FACES, type SceneLights } from "@fourjs/render";
 
 import {
@@ -210,6 +210,7 @@ export function createShadowLightsBindGroupLayout(
       ...(environment ? ENVIRONMENT_ENTRIES : []),
       ...(wgpuIes?.layout ?? []),
       ...(wgpuProbeGrid?.layout ?? []),
+      ...(wgpuClusters?.layout ?? []),
       {
         binding: 0,
         visibility: GPU_SHADER_STAGE.FRAGMENT,

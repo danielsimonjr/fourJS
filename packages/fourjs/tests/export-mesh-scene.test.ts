@@ -1,5 +1,6 @@
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { Mesh as ThreeMesh } from "three";
+import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
+import { Group as ThreeGroup, Mesh as ThreeMesh } from "three";
 import {
   AnimationClip,
   AnimationTrack,
@@ -509,4 +510,81 @@ it("round-trips optional node extensions through the r187 glTF reader", async ()
     root.metadata.gltfExtensions = invalid;
     expect(() => exportMeshSceneGltf(root, options)).toThrow();
   }
+});
+
+it("matches r187 visible subtree selection for both root visibility states", async () => {
+  const native = new Group();
+  const upstream = new ThreeGroup();
+  function populate<
+    T extends {
+      name: string;
+      visible: boolean;
+      add(...children: T[]): unknown;
+    },
+  >(root: T, make: () => T) {
+    root.name = "root";
+    const hidden = make(),
+      nested = make(),
+      visible = make();
+    hidden.name = "hidden";
+    hidden.visible = false;
+    nested.name = "hidden descendant";
+    visible.name = "visible";
+    hidden.add(nested);
+    root.add(hidden, visible);
+  }
+  populate(native, () => new Group());
+  populate(upstream, () => new ThreeGroup());
+  type Document = {
+    nodes?: { name: string; children?: number[] }[];
+    scenes: { nodes?: number[] }[];
+  };
+  function names(doc: Document): string[] {
+    const result: string[] = [];
+    function visit(i: number) {
+      const node = doc.nodes![i];
+      result.push(node.name);
+      node.children?.forEach(visit);
+    }
+    doc.scenes[0].nodes?.forEach(visit);
+    return result;
+  }
+  for (const visible of [true, false]) {
+    native.visible = upstream.visible = visible;
+    for (const onlyVisible of [true, false]) {
+      const ref = (await new GLTFExporter().parseAsync(upstream, {
+        onlyVisible,
+      })) as Document;
+      const data = JSON.parse(
+        exportMeshSceneGltf(native, { onlyVisible }),
+      ) as Document;
+      expect(names(data)).toEqual(names(ref));
+    }
+  }
+});
+
+it("writes r187 static TRS and copyright metadata in a standalone scene", async () => {
+  const node = new Group(),
+    reference = new ThreeGroup();
+  node.name = reference.name = "authored";
+  node.transform.position.set(2, -1, 3);
+  reference.position.set(2, -1, 3);
+  node.transform.scale.set(3, 4, 0.5);
+  reference.scale.set(3, 4, 0.5);
+  const options = { trs: true, copyright: "© Scene author" };
+  type Document = {
+    asset: { copyright?: string };
+    nodes: Record<string, unknown>[];
+  };
+  const upstream = (await new GLTFExporter().parseAsync(
+    reference,
+    options,
+  )) as Document;
+  const actual = JSON.parse(exportMeshSceneGltf(node, options)) as Document;
+  expect(actual.asset.copyright).toBe(upstream.asset.copyright);
+  expect(actual.nodes[0].translation).toEqual(upstream.nodes[0].translation);
+  expect(actual.nodes[0].scale).toEqual(upstream.nodes[0].scale);
+  expect(actual.nodes[0].matrix).toBeUndefined();
+  node.transform.pivot.x = 1;
+  expect(() => exportMeshSceneGlb(node, options)).toThrow(/pivot/);
 });

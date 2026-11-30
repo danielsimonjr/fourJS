@@ -258,6 +258,7 @@ export {
 } from "./texture-slice.js";
 
 export { registerGlVarianceShadows } from "./gl-variance-shadows.js";
+export { registerGlStandardLightClusters } from "./gl-standard-clusters.js";
 export { registerGlLightProbeGrids } from "./gl-probe-grid.js";
 
 export { importWebglTexture } from "./external-texture.js";

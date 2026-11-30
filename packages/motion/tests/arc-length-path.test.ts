@@ -6,7 +6,12 @@ import {
 import * as three from "three";
 import { NURBSCurve } from "three/addons/curves/NURBSCurve.js";
 import { NURBSSurface } from "three/addons/curves/NURBSSurface.js";
-import { calcNURBSDerivatives } from "three/addons/curves/NURBSUtils.js";
+import {
+  calcBSplineDerivatives,
+  calcBSplinePoint,
+  calcRationalCurveDerivatives,
+  calcNURBSDerivatives,
+} from "three/addons/curves/NURBSUtils.js";
 import { NURBSVolume } from "three/addons/curves/NURBSVolume.js";
 import { describe, expect, it } from "vitest";
 import {
@@ -15,6 +20,7 @@ import {
   CatmullRomTrajectory,
   CubicBezierTrajectory,
   LinearTrajectory,
+  rationalCurveDerivatives,
   NurbsTrajectory,
   NurbsLattice,
 } from "../src/index.js";
@@ -252,6 +258,76 @@ describe("rational B-spline trajectories", () => {
     });
     expectPoint(broken.samplePosition(1), options.points[0]);
   });
+  it("round-trips planar and zero-weight controls independently of callers", () => {
+    const points = [
+      { x: 1, y: 2 },
+      { x: 3, y: 8, w: 0 },
+      { x: 6, y: 2, w: 0.5 },
+      { x: 10, y: -4 },
+    ];
+    const knots = [0, 0, 0, 1, 2, 2, 2];
+    const curve = new NurbsTrajectory({
+      points,
+      knots,
+      degree: 2,
+      knotRange: [3, 4],
+      duration: 4,
+    });
+    const copy = curve.clone();
+    const data = curve.toJSON();
+    const restored = new NurbsTrajectory(
+      JSON.parse(JSON.stringify(curve)) as typeof data,
+    );
+    points[1].x = -200;
+    knots[3] = -4;
+    expect(data.points[1]).toEqual({ x: 3, y: 8, z: 0, w: 0 });
+    expect(data.knotRange).toEqual([3, 4]);
+    expect(copy.toJSON()).toEqual(data);
+    expect(copy.toJSON().points[1]).not.toBe(data.points[1]);
+    for (let i = 0; i <= 4; i++) {
+      expectPoint(restored.samplePosition(i), curve.samplePosition(i));
+      expectPoint(copy.sampleVelocity(i), curve.sampleVelocity(i));
+    }
+  });
+  it("traverses a selected knot range over the trajectory duration", () => {
+    const knots = [0, 0, 0, 2, 3, 7, 7, 7];
+    const weighted = refPoints.map(
+      (p, i) => new three.Vector4(p.x, p.y, p.z, 1 + i / 2),
+    );
+    const reference = new NURBSCurve(2, knots, weighted, 3, 5);
+    const options = { degree: 2, points: weighted, knots, duration: 10 };
+    const curve = new NurbsTrajectory({ ...options, knotRange: [3, 5] });
+    for (let i = 0; i <= 50; i++) {
+      const t = i / 50;
+      expectPoint(curve.samplePosition(10 * t), reference.getPoint(t));
+      const derivatives = calcNURBSDerivatives(
+        2,
+        knots,
+        weighted,
+        2 + 5 * t,
+        2,
+      );
+      expectPoint(
+        curve.sampleVelocity(10 * t),
+        derivatives[1].multiplyScalar(0.5),
+      );
+      expectPoint(
+        curve.sampleAcceleration(10 * t),
+        derivatives[2].multiplyScalar(0.25),
+      );
+    }
+    for (const knotRange of [
+      [-1, 3],
+      [3, 8],
+      [0, 1],
+      [5, 3],
+      [1.5, 4],
+      [1, 3.5],
+    ] as const)
+      expect(() => new NurbsTrajectory({ ...options, knotRange })).toThrow(
+        RangeError,
+      );
+  });
   it("matches upstream rational cubic positions and tangent directions across nonuniform spans", () => {
     const knots = [0, 0, 0, 0, 0.15, 0.7, 1, 1, 1, 1];
     const weighted = [...refPoints, new three.Vector3(4, -1, 3)].map(
@@ -270,6 +346,25 @@ describe("rational B-spline trajectories", () => {
         native.samplePosition(3 * fraction),
         reference.getPoint(fraction),
       );
+      const weightedDerivatives = calcBSplineDerivatives(
+        3,
+        knots,
+        weighted,
+        fraction,
+        3,
+      );
+      const target = native.sampleHomogeneous(3 * fraction);
+      for (let order = 0; order <= 3; order++) {
+        const expected =
+          order === 0
+            ? calcBSplinePoint(3, knots, weighted, fraction)
+            : weightedDerivatives[order].divideScalar(3 ** order);
+        expect(native.sampleHomogeneous(3 * fraction, order, target)).toBe(
+          target,
+        );
+        for (const axis of ["x", "y", "z", "w"] as const)
+          expect(target[axis]).toBeCloseTo(expected[axis], 8);
+      }
       const derivatives = calcNURBSDerivatives(3, knots, weighted, fraction, 3);
       for (let order = 1; order <= 3; order++) {
         expectPoint(
@@ -282,6 +377,22 @@ describe("rational B-spline trajectories", () => {
       velocity.normalize();
       expectPoint(velocity, reference.getTangent(fraction));
     }
+  });
+  it("projects arbitrary homogeneous derivatives without modifying the input", () => {
+    const derivatives = Array.from(
+      { length: 7 },
+      (_, i) => new three.Vector4(i + 1, 2 - i, i * i, 0.25 + i),
+    );
+    const original = derivatives.map((point) => point.toArray());
+    const expected = calcRationalCurveDerivatives(derivatives);
+    rationalCurveDerivatives(derivatives).forEach((point, i) =>
+      expectPoint(point, expected[i], 6),
+    );
+    expect(derivatives.map((point) => point.toArray())).toEqual(original);
+    expect(rationalCurveDerivatives([])).toEqual([]);
+    expect(() =>
+      rationalCurveDerivatives([new three.Vector4(1, 1, 1, 0)]),
+    ).toThrow(RangeError);
   });
   it("rejects invalid configuration and rational poles", () => {
     for (const override of [
@@ -297,6 +408,8 @@ describe("rational B-spline trajectories", () => {
       ...options,
       points: options.points.map((p) => ({ ...p, w: 0 })),
     });
+    expect(pole.sampleHomogeneous(0).w).toBe(0);
+    expect(() => pole.sampleHomogeneous(0, -1)).toThrow(RangeError);
     expect(() => pole.samplePosition(0)).toThrow(RangeError);
   });
 });

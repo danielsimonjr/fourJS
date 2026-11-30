@@ -1,12 +1,14 @@
-import { Vector3 } from "@fourjs/math";
+import { Vector3, Vector4 } from "@fourjs/math";
 import type { Trajectory } from "./trajectories.js";
 
 /** Nonuniform rational B-spline control points use Euclidean coordinates and an optional weight. */
 export interface NurbsTrajectoryOptions {
   readonly degree: number;
   readonly knots: readonly number[];
-  readonly points: readonly { x: number; y: number; z: number; w?: number }[];
+  readonly points: readonly { x: number; y: number; z?: number; w?: number }[];
   readonly duration: number;
+  /** Optional knot indices delimiting the portion traversed over the duration. */
+  readonly knotRange?: readonly [number, number];
 }
 
 /** Degree and nondecreasing knot vector for one parameter of a rational spline. */
@@ -17,7 +19,7 @@ export interface NurbsAxis {
 
 function packPoints(points: NurbsTrajectoryOptions["points"]): Float64Array {
   const packed = new Float64Array(points.length * 4);
-  points.forEach(({ x, y, z, w = 1 }, i) => {
+  points.forEach(({ x, y, z = 0, w = 1 }, i) => {
     const coords = [x * w, y * w, z * w, w];
     if (!coords.every(Number.isFinite))
       throw new RangeError(
@@ -65,6 +67,45 @@ function findSpan(
   return low;
 }
 
+function projectWeightedDerivatives(
+  work: Float64Array,
+  base: number,
+  order: number,
+  degree: number,
+): void {
+  const weight = work[base + 3];
+  if (!Number.isFinite(weight) || weight === 0)
+    throw new RangeError(
+      "NURBS homogeneous weight is undefined at the sample time.",
+    );
+  // Recover Cartesian derivatives in ascending order from (weight * position)^(n).
+  for (let n = 0; n <= order; n++) {
+    const dst = base + 4 * n;
+    let binomial = 1;
+    for (let j = 1; j <= Math.min(n, degree); j++) {
+      binomial *= (n - j + 1) / j;
+      const coefficient = binomial * work[base + 4 * j + 3];
+      for (let k = 0; k < 3; k++)
+        work[dst + k] -= coefficient * work[dst - 4 * j + k];
+    }
+    for (let k = 0; k < 3; k++) work[dst + k] /= weight;
+  }
+}
+
+/** Converts successive derivatives of (xw, yw, zw, w) to Cartesian position and derivatives. */
+export function rationalCurveDerivatives(
+  weighted: readonly Readonly<Pick<Vector4, "x" | "y" | "z" | "w">>[],
+): Vector3[] {
+  if (weighted.length === 0) return [];
+  const work = new Float64Array(4 * weighted.length);
+  weighted.forEach(({ x, y, z, w }, i) => work.set([x, y, z, w], 4 * i));
+  const order = weighted.length - 1;
+  projectWeightedDerivatives(work, 0, order, order);
+  return weighted.map(
+    (_, i) => new Vector3(work[4 * i], work[4 * i + 1], work[4 * i + 2]),
+  );
+}
+
 /** Evaluates a spatial NURBS curve and its analytic time derivatives. */
 export class NurbsTrajectory implements Trajectory {
   readonly duration: number;
@@ -73,17 +114,63 @@ export class NurbsTrajectory implements Trajectory {
   readonly #points: Float64Array;
   #work: Float64Array;
   readonly #rate: number;
+  readonly #controlPoints: NurbsTrajectoryOptions["points"];
+  readonly #knotRange: readonly [number, number];
+  readonly #start: number;
+  readonly #end: number;
 
-  constructor({ degree, knots, points, duration }: NurbsTrajectoryOptions) {
+  constructor({
+    degree,
+    knots,
+    points,
+    duration,
+    knotRange,
+  }: NurbsTrajectoryOptions) {
     validateAxis(degree, knots, points.length);
     if (!(Number.isFinite(duration) && duration > 0))
       throw new RangeError("NURBS duration must be positive and finite.");
     this.duration = duration;
     this.#degree = degree;
     this.#knots = knots.slice();
-    this.#rate = (knots[points.length] - knots[degree]) / duration;
+    const [start, end] = knotRange ?? [degree, points.length];
+    if (
+      !Number.isInteger(start) ||
+      !Number.isInteger(end) ||
+      start < 0 ||
+      end >= knots.length ||
+      !(knots[start] < knots[end])
+    )
+      throw new RangeError(
+        "NURBS knot range must select two increasing knot values.",
+      );
+    this.#knotRange = [start, end];
+    this.#controlPoints = points.map(({ x, y, z = 0, w = 1 }) => ({
+      x,
+      y,
+      z,
+      w,
+    }));
+    this.#start = knots[start];
+    this.#end = knots[end];
+    this.#rate = (this.#end - this.#start) / duration;
     this.#points = packPoints(points);
     this.#work = new Float64Array(12 * (degree + 1));
+  }
+
+  /** Produces independent constructor data suitable for JSON serialization. */
+  toJSON(): NurbsTrajectoryOptions {
+    return {
+      degree: this.#degree,
+      duration: this.duration,
+      knots: this.#knots.slice(),
+      knotRange: [...this.#knotRange],
+      points: this.#controlPoints.map((point) => ({ ...point })),
+    };
+  }
+
+  /** Copies the curve, including control coordinates whose weight is zero. */
+  clone(): NurbsTrajectory {
+    return new NurbsTrajectory(this.toJSON());
   }
 
   samplePosition(time: number, out = new Vector3()): Vector3 {
@@ -98,14 +185,21 @@ export class NurbsTrajectory implements Trajectory {
 
   /** Samples the specified time derivative. Order zero returns position, and higher orders use seconds as the time unit. */
   sampleDerivative(time: number, order: number, out = new Vector3()): Vector3 {
+    return this.#evaluate(time, order, out);
+  }
+
+  /** Samples weighted coordinates (xw, yw, zw, w) or their time derivative before perspective division. */
+  sampleHomogeneous(time: number, order = 0, out = new Vector4()): Vector4 {
+    const base = this.#evaluateWeighted(time, order) + 4 * order;
+    const work = this.#work;
+    return out.set(work[base], work[base + 1], work[base + 2], work[base + 3]);
+  }
+
+  #evaluateWeighted(time: number, order: number): number {
     if (!Number.isSafeInteger(order) || order < 0)
       throw new RangeError(
         "NURBS derivative order must be a nonnegative integer.",
       );
-    return this.#evaluate(time, order, out);
-  }
-
-  #evaluate(time: number, order: number, out: Vector3): Vector3 {
     const p = this.#degree,
       knots = this.#knots;
     const stride = 4 * (order + 1);
@@ -114,7 +208,7 @@ export class NurbsTrajectory implements Trajectory {
     const work = this.#work;
     const count = this.#points.length / 4;
     const u =
-      time === this.duration ? knots[count] : knots[p] + time * this.#rate;
+      time === this.duration ? this.#end : this.#start + time * this.#rate;
     // Choose the right-hand span at interior knots and extrapolate the end spans.
     const low = findSpan(p, knots, count, u);
     for (let j = 0; j <= p; j++) {
@@ -149,24 +243,13 @@ export class NurbsTrajectory implements Trajectory {
         }
       }
     }
-    const base = stride * p,
-      weight = work[base + 3];
-    if (!Number.isFinite(weight) || weight === 0)
-      throw new RangeError(
-        "NURBS homogeneous weight is undefined at the sample time.",
-      );
-    // Recover Cartesian derivatives in ascending order from (weight * position)^(n).
-    for (let n = 0; n <= order; n++) {
-      const dst = base + 4 * n;
-      let binomial = 1;
-      for (let j = 1; j <= Math.min(n, p); j++) {
-        binomial *= (n - j + 1) / j;
-        const coefficient = binomial * work[base + 4 * j + 3];
-        for (let k = 0; k < 3; k++)
-          work[dst + k] -= coefficient * work[dst - 4 * j + k];
-      }
-      for (let k = 0; k < 3; k++) work[dst + k] /= weight;
-    }
+    return stride * p;
+  }
+
+  #evaluate(time: number, order: number, out: Vector3): Vector3 {
+    const base = this.#evaluateWeighted(time, order);
+    const work = this.#work;
+    projectWeightedDerivatives(work, base, order, this.#degree);
     const offset = base + 4 * order;
     return out.set(work[offset], work[offset + 1], work[offset + 2]);
   }

@@ -117,7 +117,7 @@ import { FOG_OFFSET, FOG_BINDING_BYTES } from "./wgpu-fog.js";
  * pass culls in its selected range and keeps the authored camera intact.
  */
 
-import { wgpuIes, wgpuProbeGrid } from "./wgpu-ies-registry.js";
+import { wgpuClusters, wgpuIes, wgpuProbeGrid } from "./wgpu-ies-registry.js";
 import { webgpuTargetResources } from "./target-resources.js";
 import { webgpuVisibilityTarget } from "./visibility-target.js";
 import { DEV, EventEmitter, FourError, devWarnOnce } from "@fourjs/core";
@@ -1556,6 +1556,7 @@ export class WebgpuRenderer implements Renderer {
     if (hasLitItems || hasNodeLights) {
       // W6.3: cascades are fitted to the first view's camera (§33: authored
       // view order decides).
+      if (wgpuClusters) sceneLights.clustered ??= [];
       collectSceneLights(
         root,
         sceneLights,
@@ -1565,6 +1566,11 @@ export class WebgpuRenderer implements Renderer {
       );
     }
     if (hasLitItems) {
+      if (
+        wgpuClusters?.update(device, sceneLights, views) &&
+        this.#lightsBuffer
+      )
+        this.#bindLightsBuffer(device, this.#lightsBuffer);
       if (wgpuProbeGrid?.update(device, sceneLights) && this.#lightsBuffer)
         this.#bindLightsBuffer(device, this.#lightsBuffer);
       if (sceneLights.iesMaps?.some(Boolean)) {
@@ -1851,6 +1857,7 @@ export class WebgpuRenderer implements Renderer {
           this.#fog,
           environment?.texture.radianceMips?.length,
           environment?.orientation,
+          wgpuClusters ? views.indexOf(view) : 0,
         );
         // §69's tail of the same block (WP-R1.7): the shadow matrix and
         // biases when a light casts, zeros when none does — written on every
@@ -4196,6 +4203,7 @@ export class WebgpuRenderer implements Renderer {
       if (this.#device) {
         wgpuIes?.release(this.#device);
         wgpuProbeGrid?.release(this.#device);
+        wgpuClusters?.release(this.#device);
       }
       this.#device?.destroy();
     }
@@ -4838,6 +4846,7 @@ export class WebgpuRenderer implements Renderer {
         entries: [
           ...(wgpuIes?.entries(device) ?? []),
           ...(wgpuProbeGrid?.entries(device) ?? []),
+          ...(wgpuClusters?.entries(device) ?? []),
           {
             binding: 0,
             resource: {
@@ -4895,6 +4904,7 @@ export class WebgpuRenderer implements Renderer {
       entries: [
         ...(wgpuIes?.entries(device) ?? []),
         ...(wgpuProbeGrid?.entries(device) ?? []),
+        ...(wgpuClusters?.entries(device) ?? []),
         {
           binding: 0,
           resource: { buffer, offset: 0, size: SHADOW_LIGHT_UNIFORM_BYTES },
@@ -5272,6 +5282,7 @@ export class WebgpuRenderer implements Renderer {
       entries: [
         ...(wgpuIes?.entries(device) ?? []),
         ...(wgpuProbeGrid?.entries(device) ?? []),
+        ...(wgpuClusters?.entries(device) ?? []),
         {
           binding: 0,
           resource: { buffer, offset: 0, size: LIGHT_BINDING_BYTES },
