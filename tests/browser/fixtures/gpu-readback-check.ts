@@ -665,6 +665,15 @@ export function registerGpuReadbackTest(): void {
       (b) => window.fourTemporalAAProbe!(b as "webgl" | "webgpu"),
       info.project.name === "webgpu" ? "webgpu" : "webgl",
     );
+    expect(r.history.map((frame) => frame.count)).toEqual([
+      0, 4, 8, 0, 8, 24, 32,
+    ]);
+    for (const { actual, expected } of r.history)
+      for (const [i, v] of actual.entries())
+        expect(
+          Math.abs(v - expected[i]),
+          JSON.stringify(r.history),
+        ).toBeLessThanOrEqual(2);
     for (const frame of r.spatialFrames)
       expect(frame.max, JSON.stringify(r.spatialFrames)).toBeLessThanOrEqual(2);
     expect(r.spatialFrames[4].edge).not.toBe(r.spatialFrames[5].edge);
