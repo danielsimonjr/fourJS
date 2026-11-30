@@ -1,10 +1,11 @@
+import { decodeExrPiz, encodeExrPiz } from "./exr-piz.js";
 import { decodeFloat16, encodeFloat16, FourError } from "@fourjs/core";
 import { DEFAULT_MAXIMUM_BYTES, type AssetLoader } from "./asset-manager.js";
 
 /** Inclusive OpenEXR pixel bounds, retaining the source coordinate origin. */
 export type ExrWindow = readonly [number, number, number, number];
-/** Supported scanline compression modes. ZIP uses blocks of sixteen lines. RLE and ZIPS use one scanline per block. */
-export type ExrCompression = "none" | "rle" | "zips" | "zip";
+/** Supported scanline compression modes. PIZ uses up to 32 scanlines, ZIP 16, and RLE and ZIPS one. */
+export type ExrCompression = "none" | "rle" | "zips" | "zip" | "piz";
 /** Linear channel values in bottom-row-first RGBA order. Alpha is preserved as stored. */
 export interface ExrImage {
   readonly width: number;
@@ -28,7 +29,7 @@ export interface ExrExportOptions {
   readonly maximumWorkingBytes?: number;
 }
 const magic = 20000630;
-const codecs = { none: 0, rle: 1, zips: 2, zip: 3 } as const;
+const codecs = { none: 0, rle: 1, zips: 2, zip: 3, piz: 4 } as const;
 function reject(message: string): never {
   throw new FourError("UNTRUSTED_INPUT_REJECTED", message, {
     context: { loader: "exr" },
@@ -105,7 +106,7 @@ function parseHeader(bytes: Uint8Array, layer: string, working: number) {
     return f;
   }
   const compression = bytes[field("compression", "compression", 1).at];
-  if (compression > 3) reject("Unsupported OpenEXR compression.");
+  if (compression > 4) reject("Unsupported OpenEXR compression.");
   if (bytes[field("lineOrder", "lineOrder", 1).at] > 2)
     reject("Invalid OpenEXR line order.");
   const dataWindow = windowValue(view, field("dataWindow", "box2i", 16).at),
@@ -222,14 +223,17 @@ export function createExrLoader(
       const [x0, y0, x1, y1] = dataWindow,
         width = x1 - x0 + 1,
         height = y1 - y0 + 1;
-      const lines = compression === 3 ? 16 : 1,
+      const lines = compression === 4 ? 32 : compression === 3 ? 16 : 1,
         count = Math.ceil(height / lines),
         rowSize = width * channels.reduce((n, c) => n + c.size, 0);
       const rawMax = rowSize * Math.min(height, lines),
         payload = table + 8 * count;
       if (payload > bytes.length) reject("Truncated OpenEXR offset table.");
       bounded(
-        width * height * 16 + count * 9 + (compression ? rawMax * 4 : 0),
+        width * height * 16 +
+          count * 9 +
+          (compression ? rawMax * 4 : 0) +
+          (compression === 4 ? 1024 * 1024 : 0),
         working,
       );
       const offsets = new Float64Array(count),
@@ -270,7 +274,15 @@ export function createExrLoader(
               ? packed
               : compression === 1
                 ? decodeRle(packed, rawSize)
-                : await inflateBlock(packed, rawSize);
+                : compression === 4
+                  ? decodeExrPiz(
+                      packed,
+                      width,
+                      rows,
+                      channels.map((c) => c.size),
+                      rawSize,
+                    )
+                  : await inflateBlock(packed, rawSize);
         const source = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
         let at = 0;
         for (let row = 0; row < rows; row++) {
@@ -471,7 +483,7 @@ export async function exportExr(
     );
   const code = codecs[compression],
     sample = type === "half" ? 2 : 4,
-    lines = code === 3 ? 16 : 1,
+    lines = code === 4 ? 32 : code === 3 ? 16 : 1,
     count = Math.ceil(height / lines);
   const header = makeHeader(
     dataWindow,
@@ -483,6 +495,7 @@ export async function exportExr(
   bounded(capacity, limit(options.maximumBytes));
   bounded(
     (code ? capacity : 0) +
+      (code === 4 ? 6 * 1024 * 1024 : 0) +
       (code ? 4 : 1) * width * Math.min(lines, height) * 4 * sample,
     limit(options.maximumWorkingBytes),
   );
@@ -512,7 +525,13 @@ export async function exportExr(
         }
     }
     const packed =
-      code === 1 ? encodeRle(raw) : code ? await deflateBlock(raw) : raw;
+      code === 4
+        ? encodeExrPiz(raw, width, rows, [sample, sample, sample, sample])
+        : code === 1
+          ? encodeRle(raw)
+          : code
+            ? await deflateBlock(raw)
+            : raw;
     view.setBigUint64(header.length + 8 * block, BigInt(cursor), true);
     view.setInt32(cursor, dataWindow[1] + y, true);
     view.setUint32(cursor + 4, packed.length, true);

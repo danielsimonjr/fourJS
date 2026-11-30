@@ -21,7 +21,7 @@ const parse = (input: Uint8Array | ArrayBuffer, options?: ExrLoaderOptions) =>
     "f.exr",
   );
 
-it.each(["none", "rle", "zip", "zips"] as const)(
+it.each(["none", "rle", "zip", "zips", "piz"] as const)(
   "reads decreasing-order mixed channel types from the OpenEXR reference writer (%s)",
   async (c) => {
     const a = await parse(fixture("mixed-" + c));
@@ -150,7 +150,7 @@ it("checks independent file, working and export bounds before allocating", async
   ])
     await expect(exportExr(data)).rejects.toThrow();
   await expect(
-    exportExr(pixel, { compression: "piz" as ExrCompression }),
+    exportExr(pixel, { compression: "pxr24" as ExrCompression }),
   ).rejects.toThrow();
 });
 
@@ -210,4 +210,74 @@ it("checks literal and repeated RLE packets against both the input and exact sca
   expect((await parse(packet([128, ...literal, 127, 128]))).data).toEqual(
     new Float32Array(64),
   );
+});
+
+it.each(["odd", "wide"])(
+  "reads reference PIZ wavelets and writes compressed, bounded partial blocks (%s)",
+  async (name) => {
+    const a = await parse(fixture("piz-" + name));
+    for (let y = 0; y < a.height; y++)
+      for (let x = 0; x < a.width; x++) {
+        const row = a.height - 1 - y,
+          i = 4 * (y * a.width + x);
+        if (name === "odd") {
+          if (
+            a.data[i] !== (x % 7) - Math.floor(row / 7) ||
+            a.data[i + 1] !== row + (x % 4) * 0.5 ||
+            a.data[i + 2] !== x % 3 ||
+            a.data[i + 3] !== (x + row) % 2
+          )
+            throw Error("mixed PIZ pixel mismatch");
+        } else {
+          const word = (row * a.width + x) % 20000;
+          const exponent = word >> 10,
+            mantissa = word & 1023;
+          const v = exponent
+            ? (1 + mantissa / 1024) * 2 ** (exponent - 15)
+            : mantissa * 2 ** -24;
+          if (
+            a.data[i] !== v ||
+            a.data[i + 1] !== v ||
+            a.data[i + 2] !== v ||
+            a.data[i + 3] !== 1
+          )
+            throw Error("wide PIZ luminance mismatch");
+        }
+      }
+    const encoded = Buffer.from(
+      await exportExr(a, { sampleType: "float", compression: "piz" }),
+    );
+    expect(encoded.length).toBeLessThan(a.data.byteLength);
+    expect((await parse(encoded)).data).toEqual(a.data);
+    await expect(parse(encoded, { maximumDecodedBytes: 4096 })).rejects.toThrow(
+      /limit/,
+    );
+  },
+);
+it("rejects malformed PIZ bitmap, Huffman sizes, code tables and data, including runs exceeding the expected block", async () => {
+  const input = fixture("piz-odd");
+  const block = Number(input.readBigUInt64LE(fields(input).table)) + 8;
+  const first = input.readUInt16LE(block),
+    last = input.readUInt16LE(block + 2),
+    prefix = 8 + Math.max(0, last - first + 1),
+    h = block + prefix;
+  for (const mutate of [
+    (b: Buffer) => b.writeUInt16LE(8192, block + 2),
+    (b: Buffer) => b.writeUInt32LE(1, h - 4),
+    (b: Buffer) => b.writeUInt32LE(65537, h + 4),
+    (b: Buffer) => b.writeUInt32LE(0xffffffff, h + 8),
+    (b: Buffer) => b.writeUInt32LE(0, h + 12),
+    (b: Buffer) => b.fill(255, h + 20, h + 20 + b.readUInt32LE(h + 8)),
+    (b: Buffer) => b.fill(0, h + 20, h + 20 + b.readUInt32LE(h + 8)),
+    (b: Buffer) =>
+      b.fill(
+        0,
+        h + 20 + b.readUInt32LE(h + 8),
+        block + input.readUInt32LE(block - 4),
+      ),
+  ]) {
+    const b = Buffer.from(input);
+    mutate(b);
+    await expect(parse(b)).rejects.toThrow(/PIZ/);
+  }
 });
