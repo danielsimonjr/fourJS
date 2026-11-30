@@ -36,3 +36,22 @@ string c = "nan"
   expect(p.get("b")?.value).toBeNaN();
   expect(p.get("c")?.value).toBe("nan");
 });
+it("retains escaped asset delimiters, continued strings and reference custom data", async () => {
+  const layer = await load(String.raw`#usda 1.0
+def "Prim" ( references=@source.usda@</Target> (customData = { string label = "scene" }) ) {
+asset a=@@@path\@@@name@@@
+string continued="""one\
+two"""
+}`);
+  const prim = layer.roots[0];
+  expect(prim.properties.get("a")!.value).toBe("path@@@name");
+  expect(prim.properties.get("continued")!.value).toBe("onetwo");
+  expect(prim.metadata.get("references")).toEqual(
+    new Map<string, unknown>([
+      ["assetPath", "source.usda"],
+      ["primPath", "/Target"],
+      ["layerOffset", [0, 1]],
+      ["customData", new Map([["label", "scene"]])],
+    ]),
+  );
+});
