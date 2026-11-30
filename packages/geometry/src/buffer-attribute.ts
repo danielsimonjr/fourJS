@@ -111,6 +111,13 @@ export class BufferAttribute {
   getComponent(index: number, component: number): number {
     return this.decode(this.array[this.componentOffset(index, component)]);
   }
+  /** Writes a shader-space component using the stream encoding and publishes the edit. */
+  setComponent(index: number, component: number, value: number): this {
+    const at = this.componentOffset(index, component);
+    this.array[at] = this.#divisor ? Math.round(value * this.#divisor) : value;
+    this.markDirty();
+    return this;
+  }
   /** Validates and locates a scalar within this packed stream. */
   protected componentOffset(index: number, component: number): number {
     if (
