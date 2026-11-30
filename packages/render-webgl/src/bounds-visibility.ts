@@ -10,7 +10,7 @@ import {
   type GlFramebuffer,
 } from "./gl-program.js";
 import type { WebglRenderer } from "./webgl-renderer.js";
-import { webglVisibilityTarget } from "./visibility-target.js";
+import { webglTargetResources } from "./target-resources.js";
 
 const ANY_SAMPLES_PASSED = 0x8c2f;
 const DRAW_FRAMEBUFFER = 0x8ca9;
@@ -34,7 +34,10 @@ export async function queryWebglBoundsVisibility(
   viewProjection: Matrix4,
   boxes: readonly Box3[],
 ): Promise<boolean[]> {
-  const { gl, framebuffer } = renderer[webglVisibilityTarget](target);
+  const { gl, targets } = renderer[webglTargetResources]();
+  const framebuffer = renderer.contextLost
+    ? null
+    : targets?.acquire(target)?.framebuffer;
   if (!gl || !framebuffer || !target.depth)
     throw new FourError(
       "INVALID_APPLICATION_STATE",
