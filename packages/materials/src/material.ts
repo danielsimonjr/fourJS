@@ -98,6 +98,7 @@
  * This is the substrate it will be expressed in.
  */
 
+import { isCustomBlending, type CustomBlendState } from "./custom-blending.js";
 import type { Disposable } from "@fourjs/core";
 
 import {
@@ -139,6 +140,7 @@ import {
  * {@link Material.transparent}.
  */
 export type BlendMode =
+  | CustomBlendState
   | "normal"
   | "source-over"
   | "premultiplied"
@@ -236,7 +238,7 @@ function requireFinite(name: string, value: number): number {
  * §57's blend modes as a runtime list — the type erases at compile time,
  * and {@link Material.blendMode} is assignable from outside TypeScript.
  */
-const BLEND_MODES: readonly BlendMode[] = [
+const BLEND_MODES: readonly string[] = [
   "source-over",
   "premultiplied",
   "normal",
@@ -253,7 +255,10 @@ const BLEND_MODES: readonly BlendMode[] = [
  * that caused it is on the stack, rather than at draw time inside a frame.
  */
 function requireBlendMode(value: BlendMode): BlendMode {
-  if (!BLEND_MODES.includes(value)) {
+  if (
+    !(typeof value === "string" && BLEND_MODES.includes(value)) &&
+    !isCustomBlending(value)
+  ) {
     throw new RangeError(
       `Material blendMode must be one of ${BLEND_MODES.join(", ")}; ` +
         `got ${String(value)} (§57).`,

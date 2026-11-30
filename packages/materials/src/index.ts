@@ -103,3 +103,11 @@ export {
   createMatcapMaterial,
   type MatcapMaterialOptions,
 } from "./matcap-material.js";
+
+export {
+  customBlending,
+  type CustomBlendState,
+  type CustomBlendOptions,
+  type BlendEquation,
+  type BlendFactor,
+} from "./custom-blending.js";
