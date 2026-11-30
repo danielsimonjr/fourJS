@@ -14,8 +14,9 @@ export type {
   DepthFunc,
   PolygonOffset,
   MaterialOptions,
+  MaterialSide,
 } from "./material.js";
-export { Material } from "./material.js";
+export { Material, resolveMaterialSide } from "./material.js";
 export type { NodeMaterialOptions } from "./node-material.js";
 export { NodeMaterial } from "./node-material.js";
 export type { ShaderOperand } from "./node-material-builder.js";

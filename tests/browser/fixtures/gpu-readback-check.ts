@@ -486,6 +486,16 @@ export function registerGpuReadbackTest(): void {
     expect(shadowReversed.shadows).toEqual(shadowForward.shadows);
     expect(shadowReversed.fullCaster).toEqual(shadowForward.fullCaster);
   });
+  test("ID picking honors front, back and double faces across mirrored transforms", async ({
+    page,
+  }, info) => {
+    const ids = await page.evaluate(
+      (backend) => window.fourFacePicking!(backend as "webgl" | "webgpu"),
+      info.project.name === "webgpu" ? "webgpu" : "webgl",
+    );
+    const sides = [true, false, true, false, true, true];
+    expect(ids).toEqual([...sides, ...sides]);
+  });
   test("all depth comparisons select matching color and picking IDs at near, equal and far depths", async ({
     page,
   }, info) => {

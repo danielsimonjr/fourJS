@@ -1,4 +1,6 @@
 import { GlPolygonOffset } from "./gl-polygon-offset.js";
+import { materialFace } from "@fourjs/render";
+import { applyGlFace } from "./gl-material-face.js";
 import {
   glDepthFunc,
   glProjection,
@@ -1150,6 +1152,7 @@ export class WebglPickingService implements PickingService {
     let depthTest = true;
     const polygonOffset = new GlPolygonOffset();
     let depthFunc: number = GL.LEQUAL;
+    let face = 0;
     let depthWrite = true;
     let stencilOn = false;
     let stencilTouched = false;
@@ -1301,6 +1304,13 @@ export class WebglPickingService implements PickingService {
           maskPass ? undefined : item.material?.polygonOffset,
           !!extension,
         );
+        face = applyGlFace(
+          gl,
+          face,
+          !isParticleItem && geometry.mode === GL.TRIANGLES
+            ? materialFace(item.material, item.worldMatrix)
+            : 0,
+        );
         const compare = glDepthFunc(
           GL_COMPARES[item.material?.depthFunc ?? "lequal"],
           !!extension,
@@ -1447,6 +1457,7 @@ export class WebglPickingService implements PickingService {
         setClipControl(extension, false);
         gl.clearDepth(1);
       }
+      applyGlFace(gl, face, 0);
       if (sampledMask) gl.bindTexture(GL.TEXTURE_2D, null);
       // Back to the baseline, issuing a call only for what moved.
       if (!colorWrite) {

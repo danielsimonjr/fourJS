@@ -488,6 +488,8 @@ export interface WebglContext {
   /** Present on WebGL2. Structural test hosts can omit it when drawing without bias. */
   polygonOffset?(factor: number, units: number): void;
   frontFace(mode: number): void;
+  /** Selects the front or back polygons to discard. */
+  cullFace?(mode: number): void;
   viewport(x: number, y: number, width: number, height: number): void;
   scissor(x: number, y: number, width: number, height: number): void;
   clearColor(red: number, green: number, blue: number, alpha: number): void;
