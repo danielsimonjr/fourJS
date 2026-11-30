@@ -211,4 +211,5 @@ export {
 } from "./split-convex.js";
 
 export { loftGeometry, type LoftOptions } from "./loft.js";
+export { withMikkTangents, type MikkTSpaceGenerator } from "./mikk-tangents.js";
 export { expandDrawIndices, type ConnectedTopology } from "@fourjs/core";
