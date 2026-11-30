@@ -358,19 +358,7 @@ export const PUNCTUAL_LIGHT_WGSL = `struct PunctualLight {
 const rectNodes = array<f32, 4>(-0.8611363, -0.3399810, 0.3399810, 0.8611363);
 const rectWeights = array<f32, 4>(0.3478548, 0.6521452, 0.6521452, 0.3478548);
 
-fn punctualLight(index : i32, p : vec3<f32>, sampleIndex : i32) -> PunctualLight {
-  if (lights.punctualParams[index].w < 0.0) {
-    let x = sampleIndex & 3;
-    let y = sampleIndex >> 2u;
-    let u = lights.punctualDirection[index].xyz;
-    let v = lights.punctualParams[index].xyz;
-    let delta = lights.punctualPosition[index].xyz + u * rectNodes[x] + v * rectNodes[y] - p;
-    let distanceSquared = max(dot(delta, delta), 1e-8);
-    let l = delta * inverseSqrt(distanceSquared);
-    let projected = max(dot(cross(u, v), l), 0.0);
-    let irradiance = lights.punctualColor[index].xyz * (projected / distanceSquared * rectWeights[x] * rectWeights[y] / 3.14159265);
-    return PunctualLight(irradiance, l);
-  }
+fn punctualLight(index : i32, p : vec3<f32>) -> PunctualLight {
   if (lights.punctualParams[index].w > 1.5) {
     var extra : PunctualLight;
     extra.irradiance = lights.punctualColor[index].xyz;
@@ -396,6 +384,22 @@ fn punctualLight(index : i32, p : vec3<f32>, sampleIndex : i32) -> PunctualLight
   result.irradiance = lights.punctualColor[index].xyz * attenuation;
   result.direction = l;
   return result;
+}
+
+fn samplePunctualLight(index : i32, p : vec3<f32>, sampleIndex : i32) -> PunctualLight {
+  if (lights.punctualParams[index].w < 0.0) {
+    let x = sampleIndex & 3;
+    let y = sampleIndex >> 2u;
+    let u = lights.punctualDirection[index].xyz;
+    let v = lights.punctualParams[index].xyz;
+    let delta = lights.punctualPosition[index].xyz + u * rectNodes[x] + v * rectNodes[y] - p;
+    let distanceSquared = max(dot(delta, delta), 1e-8);
+    let l = delta * inverseSqrt(distanceSquared);
+    let projected = max(dot(cross(u, v), l), 0.0);
+    let irradiance = lights.punctualColor[index].xyz * (projected / distanceSquared * rectWeights[x] * rectWeights[y] / 3.14159265);
+    return PunctualLight(irradiance, l);
+  }
+  return punctualLight(index, p);
 }`;
 
 /**
