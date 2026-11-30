@@ -235,6 +235,7 @@ export {
 export { createVoxLoader } from "./vox.js";
 export type { VoxAsset, VoxModel, VoxNode, VoxLoaderOptions } from "./vox.js";
 export { createMtlLoader, type MtlMaterial, type MtlTexture } from "./mtl.js";
+export { resolveAssetUri } from "./asset-uri.js";
 export { createObjLoader } from "./obj.js";
 export type {
   ObjAsset,
@@ -384,6 +385,7 @@ export type {
   ColladaJoint,
   ColladaJointBinding,
 } from "./collada-kinematics.js";
+export { createFbxLoader, type FbxMesh } from "./fbx.js";
 
 export {
   createVrmlLoader,
