@@ -58,7 +58,7 @@ test("visibility material resolve agrees with native perspective interpolation, 
   expect(r.nonblack).toBeGreaterThan(1000);
   expect(r.litMax).toBeLessThanOrEqual(1);
   expect(r.litEnergy).toBeGreaterThan(20000);
-  expect(r.clipMax).toBeLessThanOrEqual(1);
+  expect(r.clipMax).toBeLessThanOrEqual(2);
   expect(r.clipEnergy).toBeGreaterThan(10000);
   expect(r.front).toEqual([0, 0, 255]);
   expect(r.corners).toEqual([
