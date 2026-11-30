@@ -42,6 +42,13 @@ export function registerThreeMfRendering(backend: "webgl" | "webgpu"): void {
         ([archive, api]) => window.fourThreeMfProbe!(archive, api),
         [file, backend] as const,
       );
+      expect(result.nativeCorners).toHaveLength(12);
+      expect(result.referenceCorners).toHaveLength(12);
+      result.nativeCorners.forEach((corner, i) =>
+        corner.forEach((value, j) =>
+          expect(value).toBeCloseTo(result.referenceCorners[i][j], 6),
+        ),
+      );
       expect(result.drawn).toBeGreaterThan(550);
       expect(Math.min(...result.dominant)).toBeGreaterThan(12);
     },

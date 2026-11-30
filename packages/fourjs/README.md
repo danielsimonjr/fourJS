@@ -328,6 +328,11 @@ groups, local transforms and shared, palette-colored native meshes. The
 returned instance owns its geometry and materials. Call `dispose()` to detach
 the scene and release its resources.
 
+Use `instantiateThreeMf(asset, resolveTexture?)` to draw a printable 3MF build.
+The result contains `scene`, individual `meshes`, and `dispose()`. Component instances
+share geometry and material groups. For textured builds supply a resolver that
+returns a native texture for each referenced embedded image.
+
 `instantiateAmf(asset)` creates a named group for each print object and a
 shaded mesh for each volume. It computes missing vertex normals and preserves
 per-corner color and opacity. Call the returned instance's `dispose()` to detach
