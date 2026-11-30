@@ -16,6 +16,14 @@ export type WebXRAction =
   | "squeeze"
   | "squeezeend";
 
+declare module "@fourjs/scene" {
+  interface NodeEventMap {
+    /** Tracked XR target-ray motion, primary actions and controller disconnection. */
+    xrinteraction:
+      "move" | "select" | "selectstart" | "selectend" | "disconnected";
+  }
+}
+
 /** A native hand joint. Radius is in meters and is null while its pose is unavailable. */
 export class WebXRHandJoint extends Group {
   radius: number | null = null;
@@ -188,6 +196,7 @@ export function trackWebXRInputs(
     const controller = controllers.get(source);
     if (!controller) return;
     controllers.delete(source);
+    controller.targetRay.emit("xrinteraction", "disconnected");
     for (const node of [controller.targetRay, controller.grip]) {
       node.visible = false;
       node.parent?.remove(node);
@@ -221,6 +230,13 @@ export function trackWebXRInputs(
     const controller = controllers.get(event.inputSource);
     if (!controller) return;
     update(controller, event.frame);
+    if (
+      controller.targetRay.visible &&
+      (event.type === "select" ||
+        event.type === "selectstart" ||
+        event.type === "selectend")
+    )
+      controller.targetRay.emit("xrinteraction", event.type);
     notify?.({ type: event.type, controller, frame: event.frame });
   }
   return {
@@ -233,7 +249,11 @@ export function trackWebXRInputs(
       for (const source of Array.from(runtime.inputSources)) add(source);
     },
     update(frame: WebXRFrame): void {
-      for (const controller of controllers.values()) update(controller, frame);
+      for (const controller of controllers.values()) {
+        update(controller, frame);
+        if (controller.targetRay.visible)
+          controller.targetRay.emit("xrinteraction", "move");
+      }
     },
     end(): void {
       if (!active) return;

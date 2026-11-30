@@ -19,7 +19,17 @@ const tuple = (values: ArrayLike<number>) =>
   "(" + Array.from(values).join(", ") + ")";
 
 /** Creates a Preview Surface writer that reuses packaged images throughout one USDZ export. */
-export function usdMaterialWriter(images: UsdzEntry[]) {
+export function usdMaterialWriter(
+  images: UsdzEntry[],
+  maxTextureSize?: number,
+) {
+  if (
+    maxTextureSize !== undefined &&
+    (!Number.isSafeInteger(maxTextureSize) || maxTextureSize < 1)
+  )
+    throw new RangeError(
+      "USDZ maxTextureSize must be a positive safe integer.",
+    );
   const files = new Map<MaterialTexture, Map<string, string>>();
   function image(
     texture: MaterialTexture,
@@ -59,10 +69,32 @@ export function usdMaterialWriter(images: UsdzEntry[]) {
         return Math.round(((2 * value - 1) * factors[channel] + 1) * 127.5);
       });
     }
+    let { width, height } = texture;
+    const longest = Math.max(width, height);
+    if (maxTextureSize !== undefined && longest > maxTextureSize) {
+      width = Math.max(
+        1,
+        Math.floor((texture.width * maxTextureSize) / longest),
+      );
+      height = Math.max(
+        1,
+        Math.floor((texture.height * maxTextureSize) / longest),
+      );
+      const resized = new Uint8Array(4 * width * height);
+      for (let y = 0; y < height; y++) {
+        const sy = Math.floor(((y + 0.5) * texture.height) / height);
+        for (let x = 0; x < width; x++) {
+          const sx = Math.floor(((x + 0.5) * texture.width) / width);
+          const offset = 4 * (sy * texture.width + sx);
+          resized.set(pixels.subarray(offset, offset + 4), 4 * (y * width + x));
+        }
+      }
+      pixels = resized;
+    }
     const name = "textures/image" + images.length + ".png";
     images.push({
       name,
-      data: encodeRgbaPng(texture.width, texture.height, pixels),
+      data: encodeRgbaPng(width, height, pixels),
     });
     encodings.set(key, name);
     return name;

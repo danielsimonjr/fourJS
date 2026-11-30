@@ -9,6 +9,7 @@ import {
 } from "@fourjs/input";
 import { Vector2 } from "@fourjs/math";
 import { Mesh } from "@fourjs/render";
+import type { WebXRController } from "./webxr-input.js";
 import { Group, type Camera, type Node } from "@fourjs/scene";
 
 const pointerTypes = [
@@ -55,6 +56,7 @@ export class InteractiveGroup extends Group {
   readonly #hits: PickHit[] = [];
   readonly #surfaces = new TrianglePickPool();
   #disconnect?: () => void;
+  readonly #controllers = new Map<WebXRController, () => void>();
   #candidates() {
     return this.children.flatMap((node) =>
       node instanceof Mesh && node.geometry.mode === "triangles"
@@ -76,7 +78,7 @@ export class InteractiveGroup extends Group {
   }
   /** Connects a canvas and routes pointer and compatibility mouse events until disconnection. */
   listenToPointerEvents(surface: InteractionSurface, camera: Camera) {
-    this.disconnect();
+    this.disconnectPointerEvents();
     const remove = pointerTypes.map((type) => {
       const handle = (event: ScreenEvent) => {
         event.stopPropagation();
@@ -105,9 +107,30 @@ export class InteractiveGroup extends Group {
     pickFromNode(targetRay, this.#candidates(), this.#hits, this.#surfaces);
     this.#emit(controllerTypes[type]);
   }
-  /** Disconnects pointer and mouse listeners. XR events are supplied by the caller. */
-  disconnect() {
+  /** Listens to runtime motion and primary actions from one tracked XR source. */
+  listenToXRControllerEvents(controller: WebXRController) {
+    if (this.#controllers.has(controller)) return;
+    const off = controller.targetRay.on("xrinteraction", (type) => {
+      if (type === "disconnected") {
+        off();
+        this.#controllers.delete(controller);
+      } else this.onXRControllerEvent(type, controller.targetRay);
+    });
+    this.#controllers.set(controller, off);
+  }
+  /** Removes controller listeners while keeping the pointer surface connected. */
+  disconnectXRControllerEvents() {
+    for (const off of this.#controllers.values()) off();
+    this.#controllers.clear();
+  }
+  /** Removes pointer and mouse listeners while keeping tracked controllers connected. */
+  disconnectPointerEvents() {
     this.#disconnect?.();
     this.#disconnect = undefined;
+  }
+  /** Releases all canvas and controller event registrations. */
+  disconnect() {
+    this.disconnectPointerEvents();
+    this.disconnectXRControllerEvents();
   }
 }

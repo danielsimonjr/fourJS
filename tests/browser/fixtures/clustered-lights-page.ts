@@ -1,9 +1,12 @@
+import { StandardMaterial } from "@fourjs/materials";
 import { planeGeometry } from "@fourjs/geometry";
 import { Mesh, RenderTarget, ClusteredLambertMaterial } from "@fourjs/render";
 import {
   Scene,
   OrthographicCamera,
+  PerspectiveCamera,
   PointLight,
+  DirectionalLight,
   SpotLight,
   createFullscreenViewport,
   resolveWorldTransforms,
@@ -11,14 +14,22 @@ import {
 import {
   WebglRenderer,
   registerNodeMaterialPipeline,
+  registerStandardPipeline,
+  registerGlStandardLightClusters,
 } from "@fourjs/render-webgl";
 import {
   WebgpuRenderer,
   registerWebgpuNodeMaterialPipeline,
+  registerWebgpuStandardLightClusters,
 } from "@fourjs/render-webgpu";
 import * as T from "three";
 
-async function probe(gpu: boolean) {
+async function probe(gpu: boolean, pbr = false) {
+  registerStandardPipeline();
+  if (pbr) {
+    registerGlStandardLightClusters();
+    registerWebgpuStandardLightClusters();
+  }
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
   const r = gpu ? new WebgpuRenderer() : new WebglRenderer();
@@ -26,19 +37,34 @@ async function probe(gpu: boolean) {
   const width = 64,
     height = 16;
   r.resize(width, height);
-  const c = new OrthographicCamera({
-    left: -2,
-    right: 2,
-    bottom: -0.5,
-    top: 0.5,
-    near: 0.1,
-    far: 10,
-  });
+  const c = pbr
+    ? new PerspectiveCamera({
+        fieldOfView: 2 * Math.atan(1 / 6),
+        aspect: 4,
+        near: 0.1,
+        far: 10,
+      })
+    : new OrthographicCamera({
+        left: -2,
+        right: 2,
+        bottom: -0.5,
+        top: 0.5,
+        near: 0.1,
+        far: 10,
+      });
   c.position.set(0, 0, 3);
-  const rc = new T.OrthographicCamera(-2, 2, 0.5, -0.5, 0.1, 10);
+  const rc = pbr
+    ? new T.PerspectiveCamera(
+        (2 * Math.atan(1 / 6) * 180) / Math.PI,
+        4,
+        0.1,
+        10,
+      )
+    : new T.OrthographicCamera(-2, 2, 0.5, -0.5, 0.1, 10);
   rc.position.set(0, 0, 3);
   const ref = new T.WebGLRenderer(),
     rt = new T.WebGLRenderTarget(width, height);
+  ref.setClearColor(0, 0);
   ref.setSize(width, height);
   ref.setRenderTarget(rt);
   const target = new RenderTarget({ width, height }),
@@ -52,9 +78,21 @@ async function probe(gpu: boolean) {
   });
   const geom = planeGeometry({ width: 4, height: 1 }),
     rg = new T.PlaneGeometry(4, 1),
-    rm = new T.MeshLambertMaterial();
-  const nativeMesh = new Mesh(geom, mat),
+    standard = new StandardMaterial({ metalness: 0.55, roughness: 0.4 }),
+    rm = pbr
+      ? new T.MeshStandardMaterial({ metalness: 0.55, roughness: 0.4 })
+      : new T.MeshLambertMaterial();
+  const nativeMesh = new Mesh(geom, pbr ? standard : mat),
     referenceMesh = new T.Mesh(rg, rm);
+  const sun = new DirectionalLight({
+    intensity: 0,
+    castShadow: false,
+    shadow: { mapSize: 32 },
+  });
+  if (pbr) {
+    scene.add(sun);
+    nativeMesh.receiveShadow = true;
+  }
   scene.add(nativeMesh);
   rs.add(referenceMesh);
   const lights = [],
@@ -90,6 +128,11 @@ async function probe(gpu: boolean) {
   try {
     const frames = [];
     for (let frame = 0; frame < 3; frame++) {
+      sun.castShadow = frame === 1;
+      if (pbr && rm instanceof T.MeshStandardMaterial) {
+        standard.metalness = rm.metalness = frame === 1 ? 0.15 : 0.55;
+        standard.roughness = rm.roughness = frame === 1 ? 0.75 : 0.4;
+      }
       if (frame) {
         lights[10].position.set(lights[10].position.x, 0.45, 0.2);
         refs[10].position.y = 0.45;
@@ -99,8 +142,13 @@ async function probe(gpu: boolean) {
         referenceMesh.position.z = -4;
       }
       resolveWorldTransforms(scene);
-      mat.updateFromScene(scene, c);
-      r.render(scene, [createFullscreenViewport(c)], undefined, target);
+      if (!pbr) mat.updateFromScene(scene, c);
+      r.render(
+        scene,
+        [{ ...createFullscreenViewport(c), clearColor: [0, 0, 0, 0] }],
+        undefined,
+        target,
+      );
       ref.render(rs, rc);
       const pixels = new Uint8Array(await r.readPixels(target)),
         expected = new Uint8Array(width * height * 4);
@@ -111,12 +159,74 @@ async function probe(gpu: boolean) {
       frames.push({
         error,
         lateGreen: pixels[(8 * width + 54) * 4 + 1],
-        lateBlue: pixels[(8 * width + 54) * 4 + 2],
+        lateBlue: pixels[(8 * width + (pbr && frame === 2 ? 41 : 54)) * 4 + 2],
+      });
+    }
+    if (pbr) {
+      nativeMesh.position.set(0, 0, 0);
+      referenceMesh.position.z = 0;
+      nativeMesh.layers = referenceMesh.layers.mask = 3;
+      for (const [index, light] of lights.entries()) {
+        const mask = index < 8 ? 3 : index % 2 === 0 ? 1 : 2;
+        light.layers = refs[index].layers.mask = mask;
+      }
+      const viewCameras = [-1, 1].map((x) => {
+        const camera = new PerspectiveCamera({
+          fieldOfView: 2 * Math.atan(1 / 6),
+          aspect: 2,
+          near: 0.1,
+          far: 10,
+        });
+        camera.position.set(x, 0, 3);
+        return camera;
+      });
+      const views = viewCameras.map((camera, i) => ({
+        ...createFullscreenViewport(camera, String(i)),
+        normalized: false,
+        x: i * 32,
+        y: 0,
+        width: 32,
+        height: 16,
+        layerMask: i + 1,
+        clearColor: [0, 0, 0, 0] as [number, number, number, number],
+      }));
+      resolveWorldTransforms(scene);
+      r.render(scene, views, undefined, target);
+      ref.setScissorTest(true);
+      for (const [i, x] of [-1, 1].entries()) {
+        const camera = new T.PerspectiveCamera(
+          (2 * Math.atan(1 / 6) * 180) / Math.PI,
+          2,
+          0.1,
+          10,
+        );
+        camera.position.set(x, 0, 3);
+        camera.layers.mask = i + 1;
+        ref.setViewport(i * 32, 0, 32, 16);
+        ref.setScissor(i * 32, 0, 32, 16);
+        ref.render(rs, camera);
+      }
+      const pixels = new Uint8Array(await r.readPixels(target)),
+        expected = new Uint8Array(width * height * 4);
+      ref.readRenderTargetPixels(rt, 0, 0, width, height, expected);
+      frames.push({
+        error: Math.max(...pixels.map((v, i) => Math.abs(v - expected[i]))),
+        lateGreen: 0,
+        lateBlue: 0,
+      });
+      for (const light of lights) light.visible = false;
+      r.render(scene, views, undefined, target);
+      const dark = new Uint8Array(await r.readPixels(target));
+      frames.push({
+        error: Math.max(...dark.filter((_, i) => i % 4 !== 3)),
+        lateGreen: 0,
+        lateBlue: 0,
       });
     }
     return frames;
   } finally {
     mat.dispose();
+    standard.dispose();
     geom.dispose();
     target.dispose();
     r.dispose();

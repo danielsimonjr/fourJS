@@ -97,6 +97,7 @@ import {
   type LightProbeGrid,
   type IesAngularTexture,
   type RectAreaLight,
+  type PunctualLight,
   type LayerMask,
   type Node,
   type Viewport,
@@ -409,6 +410,8 @@ export interface HemisphereLightSource {
  * follows (plan D7). Copy anything you need to keep.
  */
 export interface SceneLights {
+  /** Optional overflow list for registered clustered Standard shading. */
+  clustered?: PunctualLight[];
   /** Contiguous per-view light and shadow uniform arrays, cleared together before collection. */
   readonly uniformData: Float32Array;
   /** Optional filtered moment parameters for this view. */
@@ -792,6 +795,7 @@ function clearSceneLights(out: SceneLights): void {
   out.direction.set(0, 0, -1);
   out.directionalColor.fill(0);
   out.punctualCount = 0;
+  if (out.clustered) out.clustered.length = 0;
   out.iesMaps?.fill(null);
   out.uniformData.fill(0);
   // Whole-array fills rather than "clear what the last frame wrote": the dead
@@ -1012,9 +1016,9 @@ function collectFrom(node: Node, out: SceneLights): void {
       } else if (walkExtraCount < MAX_DIRECTIONAL_LIGHTS - 1) {
         writeExtraDirectional(node, out);
       }
-    } else if ("isLightProbeGrid" in node && node.isLightProbeGrid === true) {
+    } else if ((node as LightProbeGrid).isLightProbeGrid === true) {
       out.probeGrids.push(node as LightProbeGrid);
-    } else if ("isLightProbe" in node && node.isLightProbe === true) {
+    } else if ((node as LightProbe).isLightProbe === true) {
       const probe = node as LightProbe;
       out.hasLightProbe = true;
       probe.addDiffuseCoefficients(out.probeCoefficients, out.ambientColor);
@@ -1024,7 +1028,7 @@ function collectFrom(node: Node, out: SceneLights): void {
         out.hasLightProbe = true;
         node.addHemisphereCoefficients(out.probeCoefficients, lightScratch);
       }
-    } else if ("isRectAreaLight" in node && node.isRectAreaLight === true) {
+    } else if ((node as RectAreaLight).isRectAreaLight === true) {
       walkPunctualFound += 1;
       if (out.punctualCount < MAX_PUNCTUAL_LIGHTS) {
         (node as RectAreaLight).writeLightSlot(out, out.punctualCount++);
@@ -1041,6 +1045,8 @@ function collectFrom(node: Node, out: SceneLights): void {
             walkShadowCount += 1;
           }
         }
+      } else if (node.lightType === "point" || !node.iesMap) {
+        out.clustered?.push(node as PunctualLight);
       }
     }
   }
@@ -1311,7 +1317,7 @@ export function collectSceneLights(
   }
   allocateShadowAtlas(root, out, owners);
 
-  if (walkPunctualFound > MAX_PUNCTUAL_LIGHTS)
+  if (walkPunctualFound > MAX_PUNCTUAL_LIGHTS + (out.clustered?.length ?? 0))
     warnLightOverflow(
       root,
       "positional",

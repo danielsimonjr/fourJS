@@ -1,3 +1,4 @@
+export { createCity, type CitySurface } from "./city-scene.js";
 export { instantiateMaterialXSurface } from "./materialx.js";
 export type { LwoMaterialOptions } from "./lwo-material.js";
 export {

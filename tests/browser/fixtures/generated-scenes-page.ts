@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { CarGenerator } from "three/addons/generators/city/CarGenerator.js";
 import { carGeometry } from "fourJS/geometry";
+import { createCity } from "fourJS";
 import { CityGenerator } from "three/addons/generators/CityGenerator.js";
 import { ForestGenerator } from "three/addons/generators/ForestGenerator.js";
 import { TerrainGenerator } from "three/addons/generators/TerrainGenerator.js";
@@ -13,11 +14,12 @@ import {
 } from "@fourjs/geometry";
 import { Matrix4 } from "@fourjs/math";
 import { UnlitMaterial } from "@fourjs/materials";
-import { Mesh, RenderTarget } from "@fourjs/render";
+import { Mesh, RenderTarget, Renderable } from "@fourjs/render";
 import { WebglRenderer } from "@fourjs/render-webgl";
 import { WebgpuRenderer } from "@fourjs/render-webgpu";
 import {
   Scene,
+  type Group,
   OrthographicCamera,
   createFullscreenViewport,
   resolveWorldTransforms,
@@ -27,7 +29,7 @@ type Backend = "webgl" | "webgpu";
 async function compareGeneratedMesh(
   backend: Backend,
   object: THREE.Object3D,
-  g: ReturnType<typeof boxGeometry>,
+  g: ReturnType<typeof boxGeometry> | Group,
   transforms: Float32Array,
   extent: number,
   targetY: number,
@@ -73,12 +75,15 @@ async function compareGeneratedMesh(
     m = new UnlitMaterial({ color: [1, 1, 1, 1] }),
     mat = new Matrix4();
   try {
-    for (let i = 0; i < transforms.length; i += 16) {
-      const mesh = new Mesh(g, m);
-      mesh.transform.matrixAutoUpdate = false;
-      mesh.transform.setLocalMatrix(mat.fromArray(transforms, i));
-      scene.add(mesh);
-    }
+    if ("children" in g) {
+      scene.add(g);
+    } else
+      for (let i = 0; i < transforms.length; i += 16) {
+        const mesh = new Mesh(g, m);
+        mesh.transform.matrixAutoUpdate = false;
+        mesh.transform.setLocalMatrix(mat.fromArray(transforms, i));
+        scene.add(mesh);
+      }
     resolveWorldTransforms(scene);
     renderer.render(
       scene,
@@ -145,7 +150,41 @@ export async function probeGeneratedForest(
   }
 }
 /** Compares native seeded tower boxes to the r187 CityGenerator GI proxy. */
-export async function probeCityProxy(backend: Backend, vehicle = false) {
+export async function probeCityProxy(
+  backend: Backend,
+  vehicle: boolean | "scene" = false,
+) {
+  if (vehicle === "scene") {
+    const opts = { seed: 15, lotsX: 1, lotsZ: 1, blocksX: 1, blocksZ: 1 };
+    const source = new CityGenerator(opts),
+      city = createCity(opts);
+    const flat = new UnlitMaterial(),
+      restore: (() => void)[] = [];
+    try {
+      city.root.traverse((n) => {
+        if (n instanceof Renderable) {
+          const original = n.material;
+          restore.push(() => {
+            n.material = original;
+          });
+          n.material = flat;
+        }
+      });
+      return await compareGeneratedMesh(
+        backend,
+        source.build(),
+        city.root,
+        new Float32Array(),
+        56,
+        43,
+      );
+    } finally {
+      restore.forEach((f) => f());
+      city.dispose();
+      source.dispose();
+      flat.dispose();
+    }
+  }
   if (vehicle) {
     const source = new CarGenerator();
     const transform = new THREE.Matrix4().makeRotationY(0.64);
