@@ -33,6 +33,40 @@ export function registerGpuReadbackTest(): void {
     });
   });
 
+  test("HDR-base PQ JPEG preserves its highlights and reverses gain at SDR display headroom", async ({
+    page,
+  }, info) => {
+    const bytes = Array.from(
+      await readFile(
+        new URL(
+          "../../../packages/assets/tests/fixtures/ultrahdr/reverse-pq.jpg",
+          import.meta.url,
+        ),
+      ),
+    );
+    const [hdr, sdr] = await page.evaluate(
+      async ({ backend, bytes }) => [
+        await window.fourUltraHdrProbe!(backend, bytes),
+        await window.fourUltraHdrProbe!(backend, bytes, 1),
+      ],
+      {
+        backend:
+          info.project.name === "webgpu"
+            ? ("webgpu" as const)
+            : ("webgl" as const),
+        bytes,
+      },
+    );
+    for (const [actual, expected] of [
+      [hdr, [0.46339, 0.02574, 4.97619, 1.55742]],
+      [sdr, [0.27745, 0.04125, 0.6077, 0.54135]],
+    ] as const)
+      expected.forEach((v, i) =>
+        expect(Math.abs(actual[i][0] - v), JSON.stringify(actual)).toBeLessThan(
+          0.035,
+        ),
+      );
+  });
   test("Ultra HDR JPEG reconstruction survives native half-float texture sampling", async ({
     page,
   }, info) => {
@@ -659,6 +693,38 @@ export function registerGpuReadbackTest(): void {
       false,
       true,
     ]);
+  });
+  test("COLLADA native cameras and lights project and illuminate the instanced mesh", async ({
+    page,
+  }, info) => {
+    const xml = await readFile(
+      new URL(
+        "../../../packages/fourjs/tests/fixtures/collada/cameras-lights.dae",
+        import.meta.url,
+      ),
+      "utf8",
+    );
+    const value = await page.evaluate(
+      ({ backend, xml }) => window.fourColladaOpticsProbe!(backend, xml),
+      {
+        backend:
+          info.project.name === "webgpu"
+            ? ("webgpu" as const)
+            : ("webgl" as const),
+        xml,
+      },
+    );
+    expect(value.dark.center).toEqual([0, 0, 0]);
+    expect(value.sun.center[0]).toBeGreaterThan(30);
+    expect(value.sun.center[1]).toBe(0);
+    expect(value.ambient.center[1]).toBeGreaterThan(20);
+    expect(value.both.center[1]).toBeGreaterThan(value.ambient.center[1]);
+    expect(value.point.center[2]).toBeGreaterThan(20);
+    expect(value.spot.center[2]).toBeGreaterThan(20);
+    expect(value.sun.lit).toBe(24 * 24);
+    expect(value.perspective.lit).toBeLessThan(value.sun.lit);
+    expect(value.perspective.lit).toBeGreaterThan(300);
+    expect(value.offscreen.lit).toBe(0);
   });
   test("glTF PBR skin renders and picks the animated GLB elbow", async ({
     page,

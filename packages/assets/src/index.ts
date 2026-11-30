@@ -234,6 +234,7 @@ export {
 } from "./amf.js";
 export { createVoxLoader } from "./vox.js";
 export type { VoxAsset, VoxModel, VoxNode, VoxLoaderOptions } from "./vox.js";
+export { createMtlLoader, type MtlMaterial, type MtlTexture } from "./mtl.js";
 export { createObjLoader } from "./obj.js";
 export type {
   ObjAsset,
@@ -342,8 +343,31 @@ export { createKsplatLoader, type KsplatAsset } from "./ksplat.js";
 
 export {
   createColladaMeshLoader,
+  createColladaSceneLoader,
   type ColladaMeshDraw,
 } from "./collada-mesh.js";
+export type {
+  ColladaScene,
+  ColladaSceneNode,
+  ColladaGeometryInstance,
+} from "./collada-visual.js";
+
+export type { ColladaLight, ColladaCamera } from "./collada-optics.js";
+
+export { sampleColladaMorph, type ColladaMorph } from "./collada-morph.js";
+
+export {
+  sampleColladaTrack,
+  type ColladaAnimationTrack,
+  type ColladaAnimationClip,
+} from "./collada-animation.js";
+
+export { applyColladaTransformAnimation } from "./collada-visual.js";
+
+export type {
+  ColladaMaterial,
+  ColladaTextureBinding,
+} from "./collada-material.js";
 export {
   createUltraHdrLoader,
   type UltraHdrImage,

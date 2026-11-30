@@ -160,6 +160,105 @@ describe("Ultra HDR", () => {
     // Index markers only carry offsets in the primary JPEG.
     await expect(load(missing)).rejects.toThrow(/metadata/);
   });
+  it.each(["ISO", "XMP", "HLG"])(
+    "matches libavif reverse gain-map radiance with %s",
+    async (mode) => {
+      const bytes = fixture("reverse-pq.jpg");
+      if (mode === "XMP")
+        for (let i = 0; i < bytes.length - 5; i++)
+          if (bytes[i] === 255 && bytes[i + 1] === 226 && bytes[i + 4] === 117)
+            bytes[i + 1] = 239;
+      if (mode === "HLG")
+        bytes[Buffer.from(bytes).lastIndexOf("cicp") + 9] = 18;
+      const expected =
+        mode === "HLG"
+          ? [
+              [0.11546, 0.16664, 0.15214, 0.0633],
+              [0.24669, 0.24229, 0.18432, 0.0633],
+              [0.50831, 0.34976, 0.22193, 0.0633],
+              [1.01766, 0.48655, 0.2518, 0.04767],
+            ]
+          : [
+              [0.6077, 0.54135, 0.27745, 0.04125],
+              [1.23129, 0.77488, 0.33354, 0.04125],
+              [2.4782, 1.10155, 0.3999, 0.04125],
+              [4.97619, 1.55742, 0.46339, 0.02574],
+            ];
+      for (const [h, displayBoost] of [1, 2, 4, Infinity].entries()) {
+        let isBase = true;
+        const result = await load(bytes, {
+          displayBoost,
+          decodeJpeg() {
+            const patches = isBase ? [192, 160, 128, 64] : [255, 128, 64, 0];
+            isBase = false;
+            const data = new Uint8Array(32 * 16 * 4);
+            for (let y = 0; y < 16; y++)
+              for (let x = 0; x < 32; x++) {
+                const at = 4 * (y * 32 + x),
+                  v = patches[(y >> 3) * 2 + (x >> 4)];
+                data.set([v, v, v, 255], at);
+              }
+            return { width: 32, height: 16, data };
+          },
+        });
+        const words = new Uint16Array(result.data.buffer);
+        [
+          [8, 4],
+          [24, 4],
+          [8, 12],
+          [24, 12],
+        ].forEach(([x, y], i) => {
+          expect(
+            Math.abs(
+              decodeFloat16(words[4 * ((15 - y) * 32 + x)]) - expected[h][i],
+            ),
+          ).toBeLessThan(0.025);
+        });
+      }
+    },
+  );
+  it("refuses invalid ICC CICP transfer or range and accepts a linear base", async () => {
+    const bytes = fixture("reverse-pq.jpg");
+    const tag = Buffer.from(bytes).lastIndexOf("cicp");
+    bytes[tag + 11] = 0;
+    await expect(load(bytes)).rejects.toThrow(/CICP/);
+    bytes[tag + 11] = 1;
+    bytes[tag + 9] = 255;
+    await expect(load(bytes)).rejects.toThrow(/transfer/);
+    bytes[tag + 9] = 8;
+    const result = await load(bytes, {
+      decodeJpeg: () => ({
+        width: 32,
+        height: 16,
+        data: new Uint8Array(32 * 16 * 4).fill(128),
+      }),
+    });
+    expect(decodeFloat16(new Uint16Array(result.data.buffer)[0])).toBeCloseTo(
+      128 / 255,
+      3,
+    );
+  });
+  it("retains equal-headroom ISO base samples despite unequal offsets", async () => {
+    const bytes = fixture("reverse-pq.jpg");
+    const payload = Buffer.from(bytes).lastIndexOf(iso) + iso.length;
+    // The fixture's first unsigned rational is base headroom; match its zero alternate.
+    new DataView(bytes.buffer).setUint32(payload + 5, 0);
+    const tex = await load(bytes, {
+      displayBoost: 1,
+      decodeJpeg: () => ({
+        width: 32,
+        height: 16,
+        data: new Uint8Array(32 * 16 * 4).fill(192),
+      }),
+    });
+    expect(decodeFloat16(new Uint16Array(tex.data.buffer)[0])).toBeCloseTo(
+      4.98,
+      1,
+    );
+    await expect(
+      load(pair(xmp('g:HDRCapacityMax="0"')), { decodeJpeg: simple }),
+    ).rejects.toThrow(/headroom/);
+  });
   it("adapts linear display headroom and handles RDF channel arrays", async () => {
     const bytes = pair(
       xmp(
@@ -208,7 +307,6 @@ describe("Ultra HDR", () => {
       pair(segment(226, encode(iso))),
       pair(segment(226, Uint8Array.from([...encode(iso), 0, 0, 0, 0, 8]))),
       pair(xmp('g:Gamma="0"')),
-      pair(xmp('g:BaseRenditionIsHDR="True"')),
       pair(xmp('g:GainMapMax="NaN"')),
       pair(xmp(""), 0, 1),
       image.subarray(0, image.length - 1),
