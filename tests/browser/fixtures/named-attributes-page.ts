@@ -1,6 +1,7 @@
 import {
   Float16BufferAttribute,
   InterleavedStream,
+  markAttributeRangesDirty,
   BufferAttribute,
   planeGeometry,
 } from "@fourjs/geometry";
@@ -127,6 +128,38 @@ export async function probeNamedAttributes(backend: "webgl" | "webgpu") {
     records.array[2] = 64;
     records.markDirty(1, 1);
     const sharedEdit = await read();
+    const raw = new Float16BufferAttribute(
+      [0x7800, 0x7400, 0x7000],
+      1,
+      true,
+      "instance",
+    );
+    let uploads = 0;
+    raw.onUpload = () => {
+      uploads++;
+    };
+    plane.setAttribute("green", raw);
+    await read();
+    raw.array.set([0x7000, 0x7800, 0x7400]);
+    markAttributeRangesDirty(raw, [{ start: 1, count: 1 }]);
+    const partial = await read();
+    await read();
+    if (uploads !== 2)
+      throw new Error("Expected initial and regional attribute uploads.");
+    const integer = new BufferAttribute(
+      new Uint8Array([10, 20, 30]),
+      1,
+      true,
+      "instance",
+    );
+    plane.setAttribute("green", integer);
+    await read();
+    integer.array.set([100, 200, 250]);
+    markAttributeRangesDirty(integer, [
+      { start: 0, count: 1 },
+      { start: 2, count: 1 },
+    ]);
+    const disjoint = await read();
     plane.deleteAttribute("red");
     return [
       initial,
@@ -136,6 +169,8 @@ export async function probeNamedAttributes(backend: "webgl" | "webgpu") {
       normalizedHalf,
       repeated,
       sharedEdit,
+      partial,
+      disjoint,
       await read(),
     ];
   } finally {

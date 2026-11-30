@@ -104,7 +104,7 @@ export class NodeMaterial extends Material {
   /** Uniform storage, keyed by name; every reflected uniform has an entry. */
   readonly #uniforms = new Map<
     string,
-    { readonly type: ShaderValueType; readonly value: Float32Array }
+    { readonly type: ShaderValueType; value: Float32Array }
   >();
 
   /** Texture bindings, keyed by name; every reflected sampler has an entry. */
@@ -219,6 +219,19 @@ export class NodeMaterial extends Material {
     }
     target.set(value);
     return this;
+  }
+
+  /** Borrows live Float32 uniform storage. Releasing the active binding keeps its current value private to this material. */
+  bindUniformStorage(name: string, storage: Float32Array): () => void {
+    const record = this.#uniforms.get(name);
+    if (!record || storage.length !== record.value.length)
+      throw new RangeError(
+        "Uniform storage does not match the material declaration.",
+      );
+    record.value = storage;
+    return () => {
+      if (record.value === storage) record.value = storage.slice();
+    };
   }
 
   /**

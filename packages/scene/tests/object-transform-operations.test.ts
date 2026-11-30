@@ -6,6 +6,7 @@ import {
   applyNodeMatrix4,
   rotateNodeOnAxis,
   translateNodeOnAxis,
+  setNodeWorldMatrix,
   getNodeWorldPosition,
   getNodeWorldQuaternion,
   getNodeWorldScale,
@@ -179,7 +180,8 @@ it("preserves an authored world matrix and resolves its moving descendants", () 
   joint.matrixWorldAutoUpdate = false;
   for (const distance of [7, -3]) {
     joint.matrixWorld.makeTranslation(2, distance, 1);
-    arm.transform.setWorldMatrix(
+    setNodeWorldMatrix(
+      arm,
       new Matrix4().fromArray(joint.matrixWorld.elements),
     );
     root.position.set(distance, 0, 0);
@@ -188,6 +190,9 @@ it("preserves an authored world matrix and resolves its moving descendants", () 
     end.position.set(0, 1, distance);
     compare();
   }
+  setNodeWorldMatrix(arm, new Matrix4());
+  joint.matrixWorld.identity();
+  compare();
   arm.transform.matrixWorldAutoUpdate = true;
   joint.matrixWorldAutoUpdate = true;
   compare();
