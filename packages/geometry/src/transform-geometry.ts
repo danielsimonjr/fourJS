@@ -46,6 +46,29 @@ export function transformGeometry(
         );
     }
   }
+  // Scale every absolute tangent pose by its transformed rest length so
+  // blending commutes with a nonuniform affine transform at partial weights.
+  function bakeTangent(stream: Float32Array | undefined): void {
+    if (!stream) return;
+    const base = source.tangents!;
+    for (let i = 0, j = 0; i < stream.length; i += 3, j += 4) {
+      const x = base[j],
+        y = base[j + 1],
+        z = base[j + 2];
+      const length = Math.hypot(
+        m[0] * x + m[4] * y + m[8] * z,
+        m[1] * x + m[5] * y + m[9] * z,
+        m[2] * x + m[6] * y + m[10] * z,
+      );
+      const scale = length === 0 ? 1 : 1 / length;
+      const tx = stream[i],
+        ty = stream[i + 1],
+        tz = stream[i + 2];
+      stream[i] = (m[0] * tx + m[4] * ty + m[8] * tz) * scale;
+      stream[i + 1] = (m[1] * tx + m[5] * ty + m[9] * tz) * scale;
+      stream[i + 2] = (m[2] * tx + m[6] * ty + m[10] * tz) * scale;
+    }
+  }
   const output = source.clone();
   try {
     bake(output.positions, false);
@@ -59,9 +82,11 @@ export function transformGeometry(
           m,
           output.normals,
         );
+    bakeTangent(output.tangents1);
     bake(output.positions1, false);
     bake(output.normals1, true);
     for (const target of output.extraMorphTargets ?? []) {
+      bakeTangent(target.tangents);
       bake(target.positions, false);
       bake(target.normals, true);
     }

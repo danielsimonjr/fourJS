@@ -111,6 +111,46 @@ unparented fallback to the scene and removes it at session end.
 Chromium readbacks verify all four texture writers, including six cube faces.
 Physical headset composition and image quality remain unverified.
 
+### Video composition layers
+
+Pass an HTML video element in a `compositionLayers` entry to present video
+directly through the session's native `XRMediaBinding`. A quad can infer its
+height from the video's aspect ratio. Cylinder and equirectangular media
+layers accept the same angular and spatial parameters as their texture
+counterparts. The layer shares the ordering and scene fallback behavior
+described above.
+
+```ts
+await video.play();
+const presentation = await startWebXRPresentation({
+  session,
+  scene,
+  renderer,
+  compositionLayers: [
+    {
+      video,
+      init: {
+        kind: "quad",
+        width: 2,
+        layout: "stereo-left-right",
+        invertStereo: true,
+      },
+      fallback: videoPanelMesh,
+    },
+  ],
+});
+```
+
+Use `"mono"` for one shared view. For packed video, choose
+`"stereo-left-right"` or `"stereo-top-bottom"`. `invertStereo` swaps the
+eye assignment. Playback, audio, seeking, controls and disposal of the video
+element remain the application's responsibility. The compositor supplies
+the decoded frames throughout the layer lifetime.
+
+Chromium tests use a live HTML video element and a simulated XR media
+compositor to verify the source and stereo assignment. Hardware video decode,
+headset composition, cadence and optical quality remain unverified.
+
 ### Per-eye depth sensing
 
 When requesting the session, include the `"depth-sensing"` feature and the

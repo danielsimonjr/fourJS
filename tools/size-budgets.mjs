@@ -228,3 +228,11 @@ export const SIZE_BUDGETS_DOC = "tools/size-budgets.mjs";
 // stream versioning and GL buffer/VAO support travel with the geometry cache.
 // The four example ceilings allow 0.11–0.18 kB above their measured sizes.
 // The minimal 2D app measured 75.28 kB against its normative 150 kB gate.
+
+// Tangent morph A/B, using the same lock and build on 8478047 and its child.
+// The mesh-only CPU pose implementation tree-shakes from the small example
+// bundles. BufferGeometry retains public morph-stream validation, accessors,
+// copy/dispose and byte accounting in every backend. Measured gzip in kB:
+// first 3D 58.28 → 58.45, particles 58.76 → 58.95, UI 67.07 → 67.26,
+// Canvas 19.51 → 19.69, soft body 56.68 → 56.87. Add 0.2 kB to those five
+// limits for these shared geometry operations. The other four retain theirs.

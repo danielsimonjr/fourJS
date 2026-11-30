@@ -52,6 +52,8 @@ scene.add(decal);
 
 _Corrected 2026-08-09 (gap `R-26`): this section listed only `BufferGeometry` and "`boxGeometry`, `planeGeometry`, and `circleGeometry2D`", and the section below said the path model and tessellation were "staged / not yet implemented". Both shipped — tessellation on 2026-08-09 (`R-25`), the path model the same day (`R-24`), and the SVG bridge with this change._
 
+Store absolute tangent directions as three floats per vertex in `tangents1` and in each additional morph target's `tangents` array. All poses share the base tangent's handedness. CPU skinning blends these directions in bind space before applying the joint palette.
+
 ## Mesh simplification
 
 `splitMeshEdges(source, cutoffAngle, keepNormals = true)` retains indexed triangles and duplicates only vertices whose incident faces form separate shading groups. The cutoff angle is in radians. Nonindexed input first welds exact attribute matches, preserving authored seams. When rebuilding all base normals, welding disregards the old base normals. Base normals on split vertices are area-weighted. Unaffected vertices keep their authored normals unless `keepNormals` is false. Meshes without a normal stream retain that layout. Triangle order and all UV, skin, tangent and absolute morph streams are preserved.
@@ -129,8 +131,14 @@ The default quantization step is 0.0001. Use zero for exact matching.
 
 Use `TubeBrush` to record 3D paint strokes. Set its `radius` and linear RGBA `color` before each `lineTo(point)`, and lift the pen with `moveTo(point)`. `buildGeometry()` creates an independent indexed mesh with hemispherical tips. Render it with vertex colors enabled.
 
+`loftGeometry(sections, options)` builds a surface through equal-sized 3D cross sections. Sections may change shape, position and orientation. Choose closed rings or an open ribbon with `closed`, and use `capStart` and `capEnd` for independently triangulated ends. Side UVs follow distance along and around the loft.
+
 Use `splitConvexHull(hull, plane)` to cut a convex solid into closed positive and negative pieces in local coordinates. A tangent or disjoint plane returns the original solid on its occupied side. `measureConvexHull(piece)` returns its volume and centroid for assigning uniform-density masses, and `convexGeometry(piece)` builds its shaded surface.
+
+`hilbertGeometry(2)` draws a Hilbert curve in the XZ plane. Pass `3` for the spatial curve. `gosperGeometry(step, order)` draws a Gosper island in the XY plane. Both expose their ordered control points through `positions` and render directly as line segments.
 
 Use `buildMeshlets(geometry)` to group nearby triangles into independently cullable draws. Each cluster gives a local bounding box and a range in the returned index buffer. The indices address the original geometry's vertex attributes. For material groups, pass `firstTriangle` and `triangleCount`. Rebuild bounds after changing positions.
 
 Use `boxLineGeometry({ width: 6, widthSegments: 3 })` to draw a box with rectangular grids on its faces. Each grid line spans a face, and shared box edges are drawn once.
+
+`exportDraco(geometry, encoderModule)` compresses a triangle mesh or point cloud to standalone DRC bytes. Pass an initialized Google Draco encoder. Normals, UVs and colors are included when present. RGB vertex colors are encoded as sRGB and alpha stays linear.

@@ -69,16 +69,22 @@ function clipGeometry(
         offset = index * width;
       for (let k = 0; k < width; k++) {
         let value = base[offset + k];
-        if (morph && (key === "positions" || key === "normals")) {
+        if (
+          morph &&
+          k < 3 &&
+          (key === "positions" || key === "normals" || key === "tangents")
+        ) {
           for (let i = 0; i < morph.length; i++) {
             const target =
               i === 0
                 ? key === "positions"
                   ? source.positions1
-                  : source.normals1
+                  : key === "normals"
+                    ? source.normals1
+                    : source.tangents1
                 : source.extraMorphTargets?.[i - 1]?.[key];
             if (target)
-              value += morph[i] * (target[offset + k] - base[offset + k]);
+              value += morph[i] * (target[index * 3 + k] - base[offset + k]);
           }
         }
         v.push(value);

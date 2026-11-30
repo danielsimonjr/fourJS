@@ -143,11 +143,12 @@ an application that pre-flipped its rows. Transcodes are capped per call by
 animation channels parse (SCALAR output, N values per key)
 and bind at `morphWeights.<node>.<k>`. `CUBICSPLINE` transform and morph channels
 use explicit per-key incoming and outgoing derivatives; rotations normalize after
-interpolation. Still refused: `TANGENT`
-morph streams and more than four targets. Sparse accessors overlay ordered index
+interpolation. A mesh supports up to four morph targets. Sparse accessors overlay ordered index
 and value records on zero-filled or strided dense bases. The per-document
 `maximumSparseBytes` limit defaults to 64 MiB and bounds expanded typed arrays
 across all sparse reads, including repeated references and RGB-to-RGBA conversion.
+
+glTF morph targets support `POSITION`, `NORMAL`, and `TANGENT` deltas. Tangent targets use VEC3 accessors and require a VEC4 base tangent. The importer keeps the base handedness for every pose.
 
 ## Bounded WebP and AVIF decoding (§96)
 
@@ -245,5 +246,7 @@ Use `createTdsLoader()` to decode static 3D Studio meshes. Each mesh supplies in
 Use `createGcodeLoader()` to display linear G0/G1 toolpaths. Both `travel` and `extrusion` feed directly into `BufferGeometry` as independent Z-up line segments in millimetres. Draw a single deposition layer with the vertex ranges in `layers.travelStart` and `layers.extrusionStart`. The parser handles coordinate resets, relative extrusion, inch units, and modal linear moves. Linearize G2/G3 arcs before import.
 
 Use `createMd2Loader()` to load a Quake II MD2 model with named frames and skin references. Pass the asset directly to `BufferGeometry` for its first pose. To animate any pair of frames, call `asset.sample(first, second, weight, geometry.positions, geometry.normals)` and then `geometry.markDirty()`. Sampling decodes packed keyframes on demand and preserves UV seams.
+
+`createSplatLoader()` reads standard fixed-width Gaussian splat files. Each record yields a center, six independent entries of its rotated 3D covariance, and four color/opacity bytes.
 
 Load PVRTC1-compressed PVR textures with `createPvrLoader()`. Each entry in `faces` contains its mip levels from largest to smallest. The entries retain their compressed bytes for upload on devices that support PVRTC.

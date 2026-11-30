@@ -11,7 +11,9 @@ export { BufferGeometry, MAX_MORPH_TARGETS } from "./buffer-geometry.js";
 // --- R-21: §53 geometry base + bounding volume (begin) ---
 export type { BoundingVolume } from "./geometry.js";
 export { Geometry } from "./geometry.js";
+export { exportDraco, type DracoEncoderModule } from "./draco-export.js";
 export { exportAsciiStl, exportBinaryStl, type StlMesh } from "./stl-export.js";
+export { gosperGeometry, hilbertGeometry } from "./fractal-lines.js";
 export { decalGeometry, type DecalGeometryOptions } from "./decal.js";
 export { dashedLineGeometry, type DashedLineOptions } from "./dashed-line.js";
 export {
@@ -22,6 +24,7 @@ export {
 
 export { boxLineGeometry, type BoxLineOptions } from "./box-lines.js";
 export { edgesGeometry, wireframeGeometry } from "./mesh-edges.js";
+export { encodeRgbaPng } from "./glb-png.js";
 export {
   exportGeometryGlb,
   exportMeshHierarchyGlb,
@@ -142,7 +145,7 @@ export {
   MeshSurfaceSampler,
   type SurfaceSampleAttributes,
 } from "./surface-sampler.js";
-export { CpuSkinning } from "./cpu-skinning.js";
+export { CpuSkinning, CpuMorphing } from "./cpu-skinning.js";
 export {
   axesGeometry,
   gridGeometry,
@@ -191,4 +194,4 @@ export {
   type ConvexSolid,
 } from "./split-convex.js";
 
-export { encodeRgbaPng } from "./glb-png.js";
+export { loftGeometry, type LoftOptions } from "./loft.js";
