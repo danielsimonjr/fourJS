@@ -124,9 +124,12 @@ export class SceneCollisionIndex {
     sphere: Sphere,
     out: StaticMeshContact,
   ): StaticMeshContact | null {
+    this.#setLocalSphere(sphere);
+    return this.#worldContact(out);
+  }
+  #setLocalSphere(sphere: Sphere): void {
     this.#point.subVectors(sphere.center, this.#origin);
     this.#capsule.set(this.#point, this.#point, sphere.radius);
-    return this.#worldContact(out);
   }
   #worldContact(out: StaticMeshContact) {
     if (!this.#index.intersectCapsule(this.#capsule, out)) return null;
@@ -144,16 +147,35 @@ export class SceneCollisionIndex {
     maxIterations = 8,
     tolerance = 1e-7,
   ): boolean {
+    this.#capsule.copy(capsule);
+    this.#capsule.axis.start.sub(this.#origin);
+    this.#capsule.axis.end.sub(this.#origin);
+    return this.#resolve(translation, maxIterations, tolerance);
+  }
+  /** Writes the cumulative world correction for a sphere, leaving its center and radius intact.
+   * Returns true once all contacts are within tolerance. A false result retains the partial correction.
+   */
+  resolveSphere(
+    sphere: Sphere,
+    translation: Vector3,
+    maxIterations = 8,
+    tolerance = 1e-7,
+  ): boolean {
+    this.#setLocalSphere(sphere);
+    return this.#resolve(translation, maxIterations, tolerance);
+  }
+  #resolve(
+    translation: Vector3,
+    maxIterations: number,
+    tolerance: number,
+  ): boolean {
     if (
       !Number.isSafeInteger(maxIterations) ||
       maxIterations < 0 ||
       !Number.isFinite(tolerance) ||
       tolerance < 0
     )
-      throw new RangeError("Invalid capsule resolution limits.");
-    this.#capsule.copy(capsule);
-    this.#capsule.axis.start.sub(this.#origin);
-    this.#capsule.axis.end.sub(this.#origin);
+      throw new RangeError("Invalid collision resolution limits.");
     translation.set(0, 0, 0);
     for (let i = 0; ; i++) {
       const hit = this.#index.intersectCapsule(this.#capsule, this.#contact);
