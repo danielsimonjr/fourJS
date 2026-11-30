@@ -102,6 +102,25 @@ export function registerTextureUploadTest(): void {
       expect(row.error, JSON.stringify(row)).toBeLessThan(9);
     }
   });
+  test("views furnished flats and shops from opposite sides of each pane against r187", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "skyscraper-page.ts", "[data-skyscraper='ready']");
+    const rows = await page.evaluate(
+      (gpu) => window.skyscraperProbe(gpu, true),
+      info.project.name === "webgpu",
+    );
+    for (const row of rows) {
+      expect(row.pixels).toBe(96 * 96);
+      expect(row.silhouette).toBe(0);
+      expect(row.colors).toBeGreaterThan(10);
+      expect(row.error, JSON.stringify(row)).toBeLessThan(4);
+      if (row.angle > 0) {
+        expect(row.change).toBeGreaterThan(20);
+        expect(Math.abs(row.change - row.referenceChange)).toBeLessThan(4);
+      }
+    }
+  });
   test("matches r187 seeded tree silhouettes and procedural bark", async ({
     page,
   }, info) => {
