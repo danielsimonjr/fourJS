@@ -406,3 +406,15 @@ describe("parseSvgDocument — more transform and entity coverage", () => {
     expect(doc.viewBox).toEqual({ minX: 0, minY: 0, width: 1, height: 1 });
   });
 });
+
+it("inherits and overrides geometric stroke presentation before scaling each element once", () => {
+  const svg =
+    '<svg stroke="red" stroke-width="2px" stroke-linecap="round" stroke-linejoin="miter-clip" stroke-miterlimit="2"><g transform="scale(4,1)"><line x2="8"/><g transform="scale(-2,2)" stroke-width=".2in"><line x2="4" stroke-linecap="square" stroke-linejoin="bevel" stroke-miterlimit="6"/></g></g><line x2="8" stroke-width="0"/><line x2="9" stroke-width="invalid" stroke-linejoin="inherit"/></svg>';
+  const styles = parseSvgDocument(svg).paths.map((p) => p.strokeStyle);
+  expect(styles).toEqual([
+    { width: 4, lineCap: "round", lineJoin: "miter-clip", miterLimit: 2 },
+    { width: 72, lineCap: "square", lineJoin: "bevel", miterLimit: 6 },
+    { width: 0, lineCap: "round", lineJoin: "miter-clip", miterLimit: 2 },
+    { width: 2, lineCap: "round", lineJoin: "miter-clip", miterLimit: 2 },
+  ]);
+});

@@ -8,7 +8,12 @@
  * runs.
  */
 
-import { planeGeometry } from "@fourjs/geometry";
+import { SVGLoader } from "three/addons/loaders/SVGLoader.js";
+import {
+  parseSvgDocument,
+  expandStroke,
+  planeGeometry,
+} from "@fourjs/geometry";
 import { UnlitMaterial } from "@fourjs/materials";
 import { Mesh } from "@fourjs/render";
 import { SvgRenderer } from "@fourjs/render-svg";
@@ -32,6 +37,7 @@ interface Probe {
 
 declare global {
   interface Window {
+    compareSvgStrokeImport(): boolean[];
     fourSvgProbe?: (planes: number) => Promise<Probe>;
   }
 }
@@ -83,3 +89,31 @@ window.fourSvgProbe = async (planes: number): Promise<Probe> => {
   return { runs: [a, b], polygons: a.polygons, rects: a.rects };
 };
 document.body.dataset["svgReady"] = "1";
+
+window.compareSvgStrokeImport = () => {
+  const svg =
+    '<svg xmlns="http://www.w3.org/2000/svg" stroke="red" stroke-width="2px" stroke-linecap="square" stroke-linejoin="bevel" stroke-miterlimit="3"><g transform="scale(4,1)"><line x1="1" y1="2" x2="4" y2="2"/><g transform="scale(-2,2)" stroke-width=".2in"><line x2="4" stroke-linecap="butt" stroke-linejoin="miter"/></g></g></svg>';
+  const native = parseSvgDocument(svg).paths;
+  return new SVGLoader().parse(svg).paths.map((ref, i) => {
+    const { path, strokeStyle: style } = native[i];
+    const source = ref.userData.style;
+    const a = expandStroke(path.polylines(0.01), {
+      ...style,
+      tolerance: 0.01,
+    }).positions;
+    const b = SVGLoader.pointsToStroke(ref.subPaths[0].getPoints(), source);
+    b.computeBoundingBox();
+    const box = b.boundingBox!;
+    const matches =
+      style.width === source.strokeWidth &&
+      style.lineCap === source.strokeLineCap &&
+      style.lineJoin === source.strokeLineJoin &&
+      style.miterLimit === source.strokeMiterLimit &&
+      Math.abs(Math.min(...a.map((p) => p.x)) - box.min.x) < 1e-5 &&
+      Math.abs(Math.max(...a.map((p) => p.x)) - box.max.x) < 1e-5 &&
+      Math.abs(Math.min(...a.map((p) => p.y)) - box.min.y) < 1e-5 &&
+      Math.abs(Math.max(...a.map((p) => p.y)) - box.max.y) < 1e-5;
+    b.dispose();
+    return matches;
+  });
+};

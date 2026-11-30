@@ -136,6 +136,7 @@ export type {
   SvgDocument,
   SvgDocumentParseOptions,
   SvgDocumentPath,
+  SvgStrokeStyle,
   SvgViewBox,
 } from "./svg-document.js";
 export {
