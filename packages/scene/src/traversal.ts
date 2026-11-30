@@ -29,3 +29,26 @@ export function* walkSubtree(root: Node, visibleOnly = false): Generator<Node> {
 export function* walkAncestors(node: Node): Generator<Node> {
   for (let parent = node.parent; parent; parent = parent.parent) yield parent;
 }
+
+/** Finds the first node whose property strictly equals the value, testing the root before its descendants. */
+export function findNodeByProperty(
+  root: Node,
+  property: PropertyKey,
+  value: unknown,
+): Node | undefined {
+  for (const node of walkSubtree(root))
+    if (Reflect.get(node, property) === value) return node;
+  return undefined;
+}
+
+/** Appends every matching node in depth-first insertion order, including the subtree root if it matches. */
+export function findNodesByProperty(
+  root: Node,
+  property: PropertyKey,
+  value: unknown,
+  out: Node[] = [],
+): Node[] {
+  for (const node of walkSubtree(root))
+    if (Reflect.get(node, property) === value) out.push(node);
+  return out;
+}

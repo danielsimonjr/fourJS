@@ -496,7 +496,7 @@ export function registerCubeBackgroundTest(): void {
       (gpu) => window.compositeDepthProbe(gpu),
       info.project.name === "webgpu",
     );
-    expect(frames).toHaveLength(11);
+    expect(frames).toHaveLength(15);
     for (const frame of frames)
       expect(frame.error, JSON.stringify(frame)).toBeLessThanOrEqual(0.001);
     const packed = frames.find((f) => f.name === "rgba reversed")!.pixels;

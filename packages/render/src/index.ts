@@ -668,6 +668,7 @@ export { scalarVolumeParameters, type ScalarVolume } from "./scalar-volume.js";
 export {
   createCopyEffect,
   createBlendEffect,
+  createTextureOverlayEffect,
   createDepthVisualizationEffect,
   type DepthVisualizationOptions,
 } from "./composite-effects.js";
