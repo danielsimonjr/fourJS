@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 import {
   ConvexHull,
   convexGeometry,
+  fractureConvexHull,
   splitConvexHull,
   measureConvexHull,
 } from "../src/index.js";
@@ -123,4 +124,26 @@ it("converts fragments to native shaded geometry and detects volumes beyond scal
     { x: 0, y: 0, z: 1e200 },
   ]);
   expect(() => measureConvexHull(huge)).toThrow(/Unrepresentable/);
+});
+
+it("fractures convex solids around an impact while conserving volume", () => {
+  const h = box(),
+    point = { x: 0, y: 1, z: 0 },
+    axis = { x: 0, y: 1, z: 0 };
+  const split = (maxFragments: number) =>
+    fractureConvexHull(h, point, axis, { random: () => 0.5, maxFragments });
+  for (const limit of [1, 2, 4, 7]) {
+    const pieces = split(limit);
+    expect(pieces.length).toBe(limit);
+    expect(
+      pieces.reduce((sum, p) => sum + measureConvexHull(p).volume, 0),
+    ).toBeCloseTo(8, 10);
+  }
+  expect(() => split(0)).toThrow();
+  expect(() =>
+    fractureConvexHull(h, point, point, { random: () => 1 }),
+  ).toThrow();
+  expect(() =>
+    fractureConvexHull(h, point, { x: 0, y: 0, z: 0 }, { random: () => 0 }),
+  ).toThrow();
 });
