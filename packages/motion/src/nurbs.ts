@@ -1,4 +1,4 @@
-import { Vector3 } from "@fourjs/math";
+import { Vector3, Vector4 } from "@fourjs/math";
 import type { Trajectory } from "./trajectories.js";
 
 /** Nonuniform rational B-spline control points use Euclidean coordinates and an optional weight. */
@@ -65,6 +65,45 @@ function findSpan(
   }
   while (low > p && knots[low] === knots[low + 1]) low--;
   return low;
+}
+
+function projectWeightedDerivatives(
+  work: Float64Array,
+  base: number,
+  order: number,
+  degree: number,
+): void {
+  const weight = work[base + 3];
+  if (!Number.isFinite(weight) || weight === 0)
+    throw new RangeError(
+      "NURBS homogeneous weight is undefined at the sample time.",
+    );
+  // Recover Cartesian derivatives in ascending order from (weight * position)^(n).
+  for (let n = 0; n <= order; n++) {
+    const dst = base + 4 * n;
+    let binomial = 1;
+    for (let j = 1; j <= Math.min(n, degree); j++) {
+      binomial *= (n - j + 1) / j;
+      const coefficient = binomial * work[base + 4 * j + 3];
+      for (let k = 0; k < 3; k++)
+        work[dst + k] -= coefficient * work[dst - 4 * j + k];
+    }
+    for (let k = 0; k < 3; k++) work[dst + k] /= weight;
+  }
+}
+
+/** Converts successive derivatives of (xw, yw, zw, w) to Cartesian position and derivatives. */
+export function rationalCurveDerivatives(
+  weighted: readonly Readonly<Pick<Vector4, "x" | "y" | "z" | "w">>[],
+): Vector3[] {
+  if (weighted.length === 0) return [];
+  const work = new Float64Array(4 * weighted.length);
+  weighted.forEach(({ x, y, z, w }, i) => work.set([x, y, z, w], 4 * i));
+  const order = weighted.length - 1;
+  projectWeightedDerivatives(work, 0, order, order);
+  return weighted.map(
+    (_, i) => new Vector3(work[4 * i], work[4 * i + 1], work[4 * i + 2]),
+  );
 }
 
 /** Evaluates a spatial NURBS curve and its analytic time derivatives. */
@@ -146,14 +185,21 @@ export class NurbsTrajectory implements Trajectory {
 
   /** Samples the specified time derivative. Order zero returns position, and higher orders use seconds as the time unit. */
   sampleDerivative(time: number, order: number, out = new Vector3()): Vector3 {
+    return this.#evaluate(time, order, out);
+  }
+
+  /** Samples weighted coordinates (xw, yw, zw, w) or their time derivative before perspective division. */
+  sampleHomogeneous(time: number, order = 0, out = new Vector4()): Vector4 {
+    const base = this.#evaluateWeighted(time, order) + 4 * order;
+    const work = this.#work;
+    return out.set(work[base], work[base + 1], work[base + 2], work[base + 3]);
+  }
+
+  #evaluateWeighted(time: number, order: number): number {
     if (!Number.isSafeInteger(order) || order < 0)
       throw new RangeError(
         "NURBS derivative order must be a nonnegative integer.",
       );
-    return this.#evaluate(time, order, out);
-  }
-
-  #evaluate(time: number, order: number, out: Vector3): Vector3 {
     const p = this.#degree,
       knots = this.#knots;
     const stride = 4 * (order + 1);
@@ -197,24 +243,13 @@ export class NurbsTrajectory implements Trajectory {
         }
       }
     }
-    const base = stride * p,
-      weight = work[base + 3];
-    if (!Number.isFinite(weight) || weight === 0)
-      throw new RangeError(
-        "NURBS homogeneous weight is undefined at the sample time.",
-      );
-    // Recover Cartesian derivatives in ascending order from (weight * position)^(n).
-    for (let n = 0; n <= order; n++) {
-      const dst = base + 4 * n;
-      let binomial = 1;
-      for (let j = 1; j <= Math.min(n, p); j++) {
-        binomial *= (n - j + 1) / j;
-        const coefficient = binomial * work[base + 4 * j + 3];
-        for (let k = 0; k < 3; k++)
-          work[dst + k] -= coefficient * work[dst - 4 * j + k];
-      }
-      for (let k = 0; k < 3; k++) work[dst + k] /= weight;
-    }
+    return stride * p;
+  }
+
+  #evaluate(time: number, order: number, out: Vector3): Vector3 {
+    const base = this.#evaluateWeighted(time, order);
+    const work = this.#work;
+    projectWeightedDerivatives(work, base, order, this.#degree);
     const offset = base + 4 * order;
     return out.set(work[offset], work[offset + 1], work[offset + 2]);
   }
