@@ -232,6 +232,8 @@ export function createRecordingGpu(
     setViewport: (x, y, width, height, minDepth, maxDepth): void => {
       record("pass.setViewport", x, y, width, height, minDepth, maxDepth);
     },
+    beginOcclusionQuery: (index) => record("pass.beginOcclusionQuery", index),
+    endOcclusionQuery: () => record("pass.endOcclusionQuery"),
     setScissorRect: (x, y, width, height): void => {
       record("pass.setScissorRect", x, y, width, height);
     },

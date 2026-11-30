@@ -36,3 +36,9 @@ counting benchmark and its explicit CPU/GPU measurement boundary.
 ## Compressed textures (R-30c)
 
 WebGL: block-compressed 2D textures (`format` + `levels`) upload via `compressedTexImage2D` when the matching `EXT_texture_compression_bptc` / `WEBGL_compressed_texture_etc` / `_astc` extension exists; `capabilities.textureFormats` lists them. Without it the texture allocates zero-filled RGBA8; transcode to the `rgba8unorm` fallback instead.
+
+## Hardware visibility queries
+
+After rendering a camera into a depth-bearing target, pass its projection × view matrix and world-space boxes to the backend's `queryBoundsVisibility(renderer, target, viewProjection, boxes)`. The promise resolves to booleans in input order. Both perspective and orthographic cameras use the engine's [-1, 1] projection-depth convention and the full target viewport.
+
+The hardware tests a pixel rectangle at the nearest depth of each projected box. Partial coverage and near-plane crossings remain potentially visible. Fully clipped and empty boxes return false. The query preserves color, depth, and stencil. Use a result for the scene and camera configuration that produced it.
