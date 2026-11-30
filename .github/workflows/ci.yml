@@ -1,13 +1,9 @@
 name: CI
 
 on:
-  push:
-    branches: [main]
   pull_request:
     branches: [main]
-  # release.yml calls this workflow rather than restating its job set, so a
-  # release clears exactly the gates a pull request clears. Additive: it changes
-  # nothing about how CI runs on push or pull_request.
+  # Release calls this once per main push and for manual release verification.
   workflow_call:
   # dependabot-bun-lock.yml dispatches this onto a regenerated lockfile commit.
   # A GITHUB_TOKEN push does not create a new pull_request run, so this is how
@@ -70,6 +66,9 @@ jobs:
 
       - name: Check release-name mapping and export preservation
         run: bun run publish-names:test
+
+      - name: Test CI and release routing
+        run: node --test tools/release-workflows.test.mjs
 
       - name: Check specification
         run: bun run check-spec
