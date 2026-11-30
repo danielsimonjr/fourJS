@@ -53,7 +53,9 @@ export class AnimationAction {
   #effectiveSpeed = 1;
   #sampleTime = 0;
 
-  /** @internal Actions are created and cached by AnimationActionMixer.action. */
+  /** Actions are created and cached by AnimationActionMixer.action.
+   * @internal
+   */
   constructor(
     readonly clip: AnimationClip,
     readonly blendMode: "normal" | "additive",
@@ -101,7 +103,9 @@ export class AnimationAction {
     this.#restoreSpeed = undefined;
     return this;
   }
-  /** @internal Rewinds the clip clock without changing playback controls. */
+  /** Rewinds the clip clock without changing playback controls.
+   * @internal
+   */
   rewindClock(): void {
     this.time = 0;
     this.#sampleTime = 0;
@@ -206,7 +210,9 @@ export class AnimationAction {
     return this;
   }
 
-  /** @internal Advances this action once before the mixer accumulates all active poses. */
+  /** Advances this action once before the mixer accumulates all active poses.
+   * @internal
+   */
   update(
     now: number,
     delta: number,
