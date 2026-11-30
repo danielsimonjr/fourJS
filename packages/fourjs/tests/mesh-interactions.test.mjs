@@ -109,3 +109,68 @@ it("tracks viewport and texture lifecycle without altering skipped or deregister
   manager.disconnect();
   manager.update();
 });
+it("connects multiple tracked XR sources, maps actions with current poses and detaches on source removal", async () => {
+  const { trackWebXRInputs } = await import("../src/webxr-input.js");
+  const sources = [{ targetRaySpace: {} }, { targetRaySpace: {} }],
+    session = Object.assign(new EventTarget(), { inputSources: sources }),
+    group = new InteractiveGroup(),
+    mesh = triangle(-2, [0, 0, 1, 0, 0.5, 1]);
+  group.add(mesh);
+  const hits = [];
+  mesh.on("surfaceinteraction", (e) => hits.push([e.type, e.data.x]));
+  const inputs = trackWebXRInputs(session, {}, (e) => {
+    if (e.type === "connected") {
+      group.listenToXRControllerEvents(e.controller);
+      group.listenToXRControllerEvents(e.controller);
+    }
+  });
+  inputs.start();
+  let tracked = true;
+  const frame = {
+    getPose: (space) =>
+      tracked
+        ? {
+            transform: {
+              position: {
+                x: space === sources[0].targetRaySpace ? 0.1 : -0.2,
+                y: 0,
+                z: 1,
+              },
+              orientation: { x: 0, y: 0, z: 0, w: 1 },
+            },
+          }
+        : null,
+  };
+  const send = (type, fields) =>
+    session.dispatchEvent(Object.assign(new Event(type), fields));
+  inputs.update(frame);
+  for (const type of ["selectstart", "select", "selectend", "squeeze"])
+    send(type, { frame, inputSource: sources[0] });
+  expect(hits.map((h) => h[0])).toEqual([
+    "mousemove",
+    "mousemove",
+    "mousedown",
+    "click",
+    "mouseup",
+  ]);
+  expect(hits[0][1]).toBeCloseTo(0.55);
+  expect(hits[1][1]).toBeCloseTo(0.4);
+  tracked = false;
+  inputs.update(frame);
+  send("select", { frame, inputSource: sources[1] });
+  expect(hits.length).toBe(5);
+  tracked = true;
+  const a = inputs.controllers.get(sources[0]);
+  send("inputsourceschange", { removed: [sources[0]], added: [] });
+  expect(a.targetRay.listenerCount("xrinteraction")).toBe(0);
+  inputs.update(frame);
+  expect(hits.length).toBe(6);
+  group.disconnectPointerEvents();
+  send("select", { frame, inputSource: sources[1] });
+  expect(hits.length).toBe(7);
+  group.disconnectXRControllerEvents();
+  inputs.update(frame);
+  expect(hits.length).toBe(7);
+  group.disconnect();
+  inputs.end();
+});
