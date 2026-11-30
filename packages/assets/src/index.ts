@@ -334,6 +334,7 @@ export {
 export {
   createNrrdLoader,
   sliceNrrd,
+  renderNrrdSlice,
   nrrdWorldPoint,
   type NrrdVolume,
 } from "./nrrd.js";

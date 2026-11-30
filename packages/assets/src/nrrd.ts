@@ -90,6 +90,47 @@ export function sliceNrrd(volume: NrrdVolume, axis: 0 | 1 | 2, index: number) {
   return { width, height, data: pixels };
 }
 
+/** Converts a file-axis slice to grayscale RGBA8 using a scalar display window.
+ * Threshold endpoints are inclusive. NaN voxels produce transparent black.
+ */
+export function renderNrrdSlice(
+  volume: NrrdVolume,
+  axis: 0 | 1 | 2,
+  index: number,
+  window: readonly [number, number],
+  threshold: readonly [number, number] = [-Infinity, Infinity],
+) {
+  const [low, high] = window,
+    [min, max] = threshold;
+  if (
+    !Number.isFinite(low) ||
+    !Number.isFinite(high) ||
+    low >= high ||
+    !(min <= max)
+  )
+    throw new RangeError(
+      "Expected an increasing finite display window and ordered thresholds.",
+    );
+  const { width, height, data } = sliceNrrd(volume, axis, index);
+  const rgba = new Uint8ClampedArray(data.length * 4);
+  const span = high - low;
+  for (let i = 0; i < data.length; i++) {
+    const value = data[i];
+    const t =
+      value <= low
+        ? 0
+        : value >= high
+          ? 1
+          : Number.isFinite(span)
+            ? (value - low) / span
+            : (value * 0.5 - low * 0.5) / (high * 0.5 - low * 0.5);
+    const gray = Math.floor(255 * t);
+    rgba[4 * i] = rgba[4 * i + 1] = rgba[4 * i + 2] = gray;
+    rgba[4 * i + 3] = value >= min && value <= max ? 255 : 0;
+  }
+  return { width, height, data: rgba };
+}
+
 /** Loads attached 3D NRRD scalar grids, including text, raw binary and gzip payloads. */
 export function createNrrdLoader(
   options: MeshLoaderOptions = {},
