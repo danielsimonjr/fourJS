@@ -28,4 +28,6 @@ Layer masks apply independently to each object. For Three's numeric channel `i` 
 
 See the [nested rig comparisons](../../packages/scene/tests/object-transform-operations.test.ts) and [scene graph and transforms](scene-graph-and-transforms.md).
 
+Use `cloneSceneNode(source)` to create a hierarchy with fresh node IDs. Geometry, materials, textures and skeletons retain their resource identity. Node transforms, metadata, tags, camera view settings and registered component state are copied independently. The native scene override material retains its resource identity as well. `copySceneNode(target, source)` appends copied descendants to an existing node of the same supported class. Pass `{ recursive: false }` to either function to skip descendants. Custom components require a component registry that can serialize and instantiate them.
+
 The [child operation comparisons](../../packages/scene/tests/child-operations.test.ts) also cover reordering a sibling, event-driven reparenting, children added during clear and layer channel 31.
