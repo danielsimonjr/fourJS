@@ -1,3 +1,4 @@
+export { LightProbeGrid } from "./light-probe-grid.js";
 export const PACKAGE_NAME = "@fourjs/scene";
 
 export type { AuthorityNode, TransformAuthority } from "./authority.js";
