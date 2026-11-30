@@ -668,6 +668,30 @@ export function registerGpuReadbackTest(): void {
     expect(result.left).toBeGreaterThanOrEqual(15);
     expect(result.right).toBeLessThanOrEqual(48);
   });
+  test("COLLADA skin and morph changes reach native GPU geometry", async ({
+    page,
+  }, info) => {
+    const xml = await readFile(
+      new URL(
+        "../../../packages/fourjs/tests/fixtures/collada/posed-triangle.dae",
+        import.meta.url,
+      ),
+      "utf8",
+    );
+    const [rest, moved, morphed] = await page.evaluate(
+      ({ backend, xml }) =>
+        window.fourColladaSkinProbe!(backend as "webgl" | "webgpu", xml),
+      { backend: info.project.name === "webgpu" ? "webgpu" : "webgl", xml },
+    );
+    expect(rest.count).toBeGreaterThan(55);
+    expect(rest.count).toBeLessThan(75);
+    expect(rest.left).toBe(0);
+    expect(moved.count).toBe(rest.count);
+    expect(moved.left).toBe(16);
+    expect(morphed.count).toBeGreaterThan(235);
+    expect(morphed.count).toBeLessThan(275);
+    expect(morphed.left).toBe(16);
+  });
   test("an OpenUSD binary package renders and picks the animated skin", async ({
     page,
   }, info) => {
