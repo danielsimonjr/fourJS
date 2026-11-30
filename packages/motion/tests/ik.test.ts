@@ -1,3 +1,5 @@
+import { Bone, Skeleton, SkinnedMesh, Vector3 as ThreeVector3 } from "three";
+import { CCDIKSolver } from "three/addons/animation/CCDIKSolver.js";
 import {
   Vector3,
   constructionCount,
@@ -635,4 +637,80 @@ describe("solveCCD / solveFABRIK", () => {
       }),
     ).toThrow(RangeError);
   });
+});
+
+it("matches r187 CCD joint positions with bounded angular steps", () => {
+  for (const [minAngle, maxAngle] of [
+    [0, Math.PI],
+    [0, 0.17],
+    [0.35, 0.55],
+    [0, 0],
+  ]) {
+    for (const iteration of [1, 3]) {
+      for (const firstActiveJoint of [0, 1, 2]) {
+        const mesh = new SkinnedMesh(),
+          bones = [new Bone(), new Bone(), new Bone(), new Bone()];
+        mesh.add(bones[0], bones[3]);
+        bones[0].add(bones[1]);
+        bones[1].add(bones[2]);
+        bones[1].position.x = bones[2].position.x = 1;
+        bones[3].position.set(0.8, 1.3, -0.4);
+        mesh.bind(new Skeleton(bones));
+        mesh.updateMatrixWorld(true);
+        const solver = new CCDIKSolver(mesh, [
+          {
+            target: 3,
+            effector: 2,
+            links: [1, 0].map((index) => ({
+              index,
+              enabled: index >= firstActiveJoint,
+            })),
+            iteration,
+            minAngle,
+            maxAngle,
+          },
+        ]);
+        solver.update();
+        const chain = [
+          new Vector3(),
+          new Vector3(1, 0, 0),
+          new Vector3(2, 0, 0),
+        ];
+        const out = chain.map((p) => p.clone());
+        solveCCD(
+          chain,
+          new Vector3(0.8, 1.3, -0.4),
+          {
+            minAngle,
+            maxAngle,
+            firstActiveJoint,
+            maxIterations: iteration,
+            tolerance: 1e-10,
+          },
+          out,
+        );
+        for (let i = 0; i < 3; i++) {
+          const ref = bones[i].getWorldPosition(new ThreeVector3());
+          expect(out[i].x).toBeCloseTo(ref.x, 8);
+          expect(out[i].y).toBeCloseTo(ref.y, 8);
+          expect(out[i].z).toBeCloseTo(ref.z, 8);
+        }
+      }
+    }
+  }
+  const chain = [new Vector3(), new Vector3(1, 0, 0)];
+  expect(() => solveCCD(chain, chain[0], { firstActiveJoint: 2 })).toThrow(
+    /chain index/,
+  );
+  const out = chain.map((p) => p.clone());
+  solveCCD(
+    chain,
+    new Vector3(-1, 0, 0),
+    { maxAngle: 0.25, maxIterations: 1 },
+    out,
+  );
+  expect(out[1].x).toBeCloseTo(Math.cos(0.25), 12);
+  expect(() =>
+    solveCCD(chain, chain[1], { minAngle: 0.5, maxAngle: 0.3 }),
+  ).toThrow(/angular/);
 });

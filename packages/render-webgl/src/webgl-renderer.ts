@@ -3249,7 +3249,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
                 baseStandard.applyViewLighting(
                   standardProgram,
                   sceneLights,
-                  camera.transform.worldMatrix,
+                  camera,
                   root,
                   textures,
                 )

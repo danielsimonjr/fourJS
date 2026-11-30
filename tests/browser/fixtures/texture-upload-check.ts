@@ -55,6 +55,22 @@ export function registerTextureUploadTest(): void {
       expect(Math.abs(value - expected[i])).toBeLessThanOrEqual(1),
     );
   });
+  test("matches six r187 street furniture surfaces", async ({ page }, info) => {
+    await loadProbe(page, "city-prop-page.ts", "[data-city-prop='ready']");
+    const rows = await page.evaluate(
+      (gpu) => window.cityPropProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    for (const row of rows) {
+      expect(row.pixels, row.role).toBeGreaterThan(50);
+      expect(row.mean, JSON.stringify(row)).toBeLessThan(9);
+      expect(row.shades, JSON.stringify(row)).toBeGreaterThan(1);
+      if (row.role === "signals") {
+        expect(row.refEmissive).toBeGreaterThan(10);
+        expect(Math.abs(row.emissive - row.refEmissive)).toBeLessThanOrEqual(4);
+      }
+    }
+  });
   test("renders scored concrete and granite street paving against r187", async ({
     page,
   }, info) => {
