@@ -1,3 +1,4 @@
+import { targetColorAttachment } from "./wgpu-multisample.js";
 import type { BufferGeometry } from "@fourjs/geometry";
 import { submitMeshDraw } from "./wgpu-geometry.js";
 import {
@@ -47,11 +48,13 @@ export class WebgpuColorAttachmentPass {
       ? [mesh.positionBuffer, mesh.normalBuffer, mesh.uvBuffer]
       : [];
     const topology = mesh?.topology ?? "triangle-list";
-    const key = [formats, topology, ...streams.map(Boolean)].join(",");
+    const samples = targets[0].samples;
+    const key = [samples, formats, topology, ...streams.map(Boolean)].join(",");
 
     let pipeline = this.pipelines.get(key);
     if (!pipeline) {
       pipeline = device.createRenderPipeline({
+        ...(samples > 1 && { multisample: { count: samples } }),
         layout: device.createPipelineLayout({ bindGroupLayouts: [] }),
         vertex: {
           module: device.createShaderModule({
@@ -86,11 +89,9 @@ export class WebgpuColorAttachmentPass {
     }
     const encoder = device.createCommandEncoder();
     const pass = encoder.beginRenderPass({
-      colorAttachments: records.map((r) => ({
-        view: r.colorView,
-        loadOp: "load",
-        storeOp: "store",
-      })),
+      colorAttachments: records.map((r) =>
+        targetColorAttachment(r.colorView, r.multisampleView),
+      ),
     });
     pass.setPipeline(pipeline);
     if (mesh) {
