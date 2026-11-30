@@ -686,3 +686,5 @@ export {
   cloneDataTexture,
   cloneRenderTarget,
 } from "./copy-texture.js";
+
+export { assignClusteredLights } from "./clustered-lights.js";
