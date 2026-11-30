@@ -57,10 +57,8 @@ test("VRML97 reused indexed faces and colored polylines match the r187 WebGL ren
   expect(colors.green).toBeGreaterThan(80);
   expect(colors.blue).toBeGreaterThan(55);
   expect(colors.disagree).toBeLessThanOrEqual(2);
-  await test
-    .info()
-    .attach("r187-pixel-comparison", {
-      body: JSON.stringify({ sharedShapes: counts, coloredLines: colors }),
-      contentType: "application/json",
-    });
+  await test.info().attach("r187-pixel-comparison", {
+    body: JSON.stringify({ sharedShapes: counts, coloredLines: colors }),
+    contentType: "application/json",
+  });
 });
