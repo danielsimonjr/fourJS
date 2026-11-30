@@ -322,6 +322,10 @@ export {
 
 export type { FbxAnimationTarget } from "./fbx-animation.js";
 export { FrameTimer } from "./frame-timer.js";
+export {
+  PointerLockControls,
+  type PointerLockSurface,
+} from "./pointer-lock-controls.js";
 export { createGroundedSkybox } from "./grounded-skybox.js";
 export {
   collectAudioConeGuide,
