@@ -771,6 +771,22 @@ export function registerCubeBackgroundTest(): void {
       frames[0].actual.slice(12, 16),
     );
   });
+  test("bounded early exit freezes the accumulator like r187 TSL Break", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "shader-mat2-page.ts", "[data-shader-mat2='ready']");
+    const frames = await page.evaluate(
+      (gpu) => window.shaderMat2Probe(gpu, false, true, true),
+      info.project.name === "webgpu",
+    );
+    for (const { actual, expected } of frames) expect(actual).toEqual(expected);
+    expect(frames[0].actual.filter((_, i) => i % 4 === 0)).toEqual([
+      16, 8, 36, 82,
+    ]);
+    expect(frames[1].actual.filter((_, i) => i % 4 === 0)).toEqual([
+      8, 36, 82, 82,
+    ]);
+  });
   test("runtime scalar conditions select per-fragment values like r187 TSL", async ({
     page,
   }, info) => {

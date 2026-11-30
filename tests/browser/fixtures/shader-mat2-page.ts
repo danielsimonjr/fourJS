@@ -25,13 +25,20 @@ import {
   determinant,
   Fn,
   Loop,
+  If,
+  Break,
   int,
   select,
   uv,
   float,
 } from "three/tsl";
 
-async function probe(gpu: boolean, runtimeSelect = false, runtimeFold = false) {
+async function probe(
+  gpu: boolean,
+  runtimeSelect = false,
+  runtimeFold = false,
+  earlyExit = false,
+) {
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
   const native = gpu ? new WebgpuRenderer() : new WebglRenderer();
@@ -74,8 +81,16 @@ async function probe(gpu: boolean, runtimeSelect = false, runtimeFold = false) {
   if (runtimeFold) {
     mat.fragmentNode = Fn(() => {
       const sum = vec2(0.0625, 0.125).toVar();
-      const limit = int(gate.add(uv().x.mul(4)).clamp(0, 4));
+      const limit = earlyExit
+        ? int(4)
+        : int(gate.add(uv().x.mul(4)).clamp(0, 4));
       Loop(limit, ({ i }) => {
+        if (earlyExit) {
+          const stopAt = gate.add(uv().x.mul(4).floor());
+          If(float(i).equal(stopAt).or(sum.x.greaterThanEqual(0.3)), () => {
+            Break();
+          });
+        }
         sum.assign(sum.mul(0.5).add(vec2(float(i).mul(0.125), 0.25)));
       });
       return vec4(sum, 0, 1);
@@ -133,8 +148,21 @@ async function probe(gpu: boolean, runtimeSelect = false, runtimeFold = false) {
         const count = b
           .uniform("gate", "float")
           .add(b.uv().swizzle("x").multiply(4));
-        const sum = b.fold(count, 4, [0.0625, 0.125], (value, i) =>
-          value.multiply(0.5).add([i * 0.125, 0.25]),
+        const sum = b.fold(
+          earlyExit ? 4 : count,
+          4,
+          [0.0625, 0.125],
+          (value, i) => value.multiply(0.5).add([i * 0.125, 0.25]),
+          earlyExit
+            ? (value, i) => {
+                const stopAt = b
+                  .uniform("gate", "float")
+                  .add(b.uv().swizzle("x").multiply(4).floor());
+                return stopAt
+                  .compare("==", i)
+                  .choose(1, value.swizzle("x").compare(">=", 0.3));
+              }
+            : undefined,
         );
         b.output.color = b.vec4(sum, 0, 1);
       }
