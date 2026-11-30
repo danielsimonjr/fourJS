@@ -671,7 +671,11 @@ export {
   packStandardLightClusters,
   type StandardLightClusterOptions,
 } from "./standard-light-clusters.js";
-export { LightMapper, type IrradianceSampler, type LightMapperOptions } from "./light-mapper.js";
+export {
+  LightMapper,
+  type IrradianceSampler,
+  type LightMapperOptions,
+} from "./light-mapper.js";
 export { assignClusteredLights } from "./clustered-lights.js";
 export {
   ClusteredLambertMaterial,

@@ -349,9 +349,7 @@ export function registerCubeBackgroundTest(): void {
       (gpu) =>
         (
           window as unknown as {
-            lightMapperProbe: (
-              gpu: boolean,
-            ) => Promise<
+            lightMapperProbe: (gpu: boolean) => Promise<
               {
                 error: number;
                 shaded: number;

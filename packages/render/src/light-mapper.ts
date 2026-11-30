@@ -20,6 +20,7 @@ export type IrradianceSampler = (
   sample: number,
   out: Vector3,
 ) => void;
+/** Direct emitters and shadow visibility used when baking irradiance. */
 export interface LightMapperOptions {
   /** Optional direct emitters, in native intensity units. */
   lights?: readonly DirectLight[];
