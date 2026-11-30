@@ -286,6 +286,13 @@ export function createColladaSceneLoader(
 ): AssetLoader<ColladaScene> {
   return documentLoader(options, true, buildVisualScene);
 }
+/** Reads a packaged scene against the container’s cumulative decoded-byte budget. */
+export function packagedColladaLoader(
+  options: MeshLoaderOptions,
+  budget: ModelBudget,
+): AssetLoader<ColladaScene> {
+  return documentLoader(options, true, buildVisualScene, budget);
+}
 function documentLoader<T>(
   options: MeshLoaderOptions,
   scene: boolean,
@@ -295,6 +302,7 @@ function documentLoader<T>(
     budget: ModelBudget,
     positions: Map<string, Float32Array>,
   ) => T,
+  sharedBudget?: ModelBudget,
 ): AssetLoader<T> {
   const { decode, maximumBytes, maximumDecodedBytes } = meshLoaderSettings(
     options,
@@ -306,7 +314,8 @@ function documentLoader<T>(
       const buffer = await response.arrayBuffer();
       if (buffer.byteLength > maximumBytes || !decode)
         reject("COLLADA input exceeds size limit or lacks a text decoder.");
-      const budget = new ModelBudget(maximumDecodedBytes, "collada");
+      const budget =
+        sharedBudget ?? new ModelBudget(maximumDecodedBytes, "collada");
       budget.take(buffer.byteLength * 2);
       const stack: (Element | undefined)[] = [],
         draws: ColladaMeshDraw[] = [];
