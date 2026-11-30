@@ -125,3 +125,26 @@ it("rejects malformed geometry, hierarchy, lengths, indices and resource overrun
     parse(file("hierarchy"), { maximumDecodedBytes: 10 }),
   ).rejects.toThrow();
 });
+
+it("keeps per-polygon UV seam overrides and fills absent UVs on the same surface", async () => {
+  const uv = (name: string, data: number[]) =>
+    chunk(name, [...ascii("TXUV"), 0, 2, 85, 0, ...data]);
+  const { layers } = await parse(
+    pack(
+      layer(0, 65535),
+      points,
+      chunk("POLS", [...ascii("BONE"), 0, 1, 0, 0]),
+      polys(3, 3),
+      uv("VMAP", [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
+      uv("VMAD", [0, 0, 0, 1, 63, 128, 0, 0, 63, 128, 0, 0]),
+    ),
+  );
+  expect(layers[0].parent).toBeUndefined();
+  const mesh = layers[0].primitives[0];
+  expect(Array.from(mesh.indices)).toEqual([0, 1, 2, 3, 1, 2]);
+  expect(Array.from(mesh.uvs!)).toEqual([0, 0, 0, 0, 0, 0, 1, 1]);
+  const tooLong = new Uint8Array([...pack(), 0, 0]);
+  await expect(parse(tooLong)).rejects.toThrow(/FORM/);
+  const legacy = new Uint8Array(chunk("FORM", ascii("LWOB")));
+  await expect(parse(legacy)).rejects.toThrow(/FORM/);
+});
