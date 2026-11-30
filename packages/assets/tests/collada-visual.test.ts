@@ -1,5 +1,8 @@
 import { expect, it } from "vitest";
-import { createColladaSceneLoader } from "../src/index.js";
+import {
+  applyColladaTransformAnimation,
+  createColladaSceneLoader,
+} from "../src/index.js";
 const fixture =
   '<COLLADA><asset><unit meter="0.01"/><up_axis>Z_UP</up_axis></asset><library_nodes><node id="part" sid="bone" type="JOINT"><matrix>1 0 0 4 0 1 0 5 0 0 1 6 0 0 0 1</matrix><instance_geometry url="#mesh"><bind_material><technique_common><instance_material symbol="body" target="#steel"/></technique_common></bind_material></instance_geometry></node></library_nodes><library_visual_scenes><visual_scene id="empty"/><visual_scene id="active"><node name="assembly"><translate>1 2 3</translate><rotate>0 0 2 90</rotate><scale>2 3 4</scale><instance_node url="#part"/><node><instance_node url="#part"/></node></node></visual_scene></library_visual_scenes><scene><instance_visual_scene url="#active"/></scene></COLLADA>';
 const load = (xml: string) =>
@@ -47,4 +50,48 @@ it("builds a local camera basis from an eye, target and non-orthogonal up vector
     await expect(
       load(xml.replace("2 0 0 0 0 0 1 2 0", values)),
     ).rejects.toThrow();
+});
+it("composes a skew in authored order and normalizes the two axes", async () => {
+  const transform = (values: string) =>
+    fixture.replace(
+      /<rotate>.*?<\/scale>/,
+      `<skew>${values}</skew><scale>2 3 4</scale>`,
+    );
+  const matrix = (await load(transform("-45 0 3 0 4 0 0"))).nodes[0].matrix;
+  expect(Array.from(matrix)).toEqual([
+    2, 0, 0, 0, -3, 3, 0, 0, 0, 0, 4, 0, 1, 2, 3, 1,
+  ]);
+  for (const invalid of ["0", "90 1 0 0 0 1 0", "30 0 0 0 1 0 0"])
+    await expect(load(transform(invalid))).rejects.toThrow();
+});
+
+it("animates the skew angle independently of its two axes", async () => {
+  const scene = await load(
+    fixture
+      .replace(
+        '<node name="assembly">',
+        '<node id="assembly"><skew sid="shear">0 1 0 0 0 1 0</skew>',
+      )
+      .replace(/<translate>.*?<\/scale>/, ""),
+  );
+  applyColladaTransformAnimation(
+    scene,
+    {
+      id: "tilt",
+      name: "tilt",
+      start: 0,
+      end: 1,
+      tracks: [
+        {
+          target: "assembly/shear.ANGLE",
+          times: Float64Array.of(0, 1),
+          values: Float32Array.of(0, 45),
+          width: 1,
+          interpolation: ["LINEAR", "LINEAR"],
+        },
+      ],
+    },
+    1,
+  );
+  expect(scene.nodes[0].matrix[1]).toBeCloseTo(1);
 });
