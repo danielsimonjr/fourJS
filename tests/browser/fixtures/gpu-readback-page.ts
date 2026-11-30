@@ -1,3 +1,4 @@
+import { probeFacePicking } from "./face-picking-page.js";
 import { probeReversedDepth } from "./reversed-depth-page.js";
 import { instantiateMaterialXSurface } from "fourJS";
 import { createMaterialXLoader } from "@fourjs/assets";
@@ -108,6 +109,7 @@ declare global {
     fourAfterimageProbe?: typeof probeAfterimage;
     fourShadowReceiverProbe?: typeof probeShadowReceiver;
     fourReversedDepth?: typeof probeReversedDepth;
+    fourFacePicking?: typeof probeFacePicking;
     fourGlDepthPrecision?: typeof probeGlDepthPrecision;
     fourDepthFunctions?: typeof probeDepthFunctions;
     fourWorldClippingProbe?: typeof probeWorldClipping;
@@ -159,6 +161,7 @@ window.fourVarianceShadowProbe = probeVarianceShadow;
 window.fourAfterimageProbe = probeAfterimage;
 window.fourShadowReceiverProbe = probeShadowReceiver;
 window.fourReversedDepth = probeReversedDepth;
+window.fourFacePicking = probeFacePicking;
 window.fourGlDepthPrecision = probeGlDepthPrecision;
 window.fourDepthFunctions = probeDepthFunctions;
 window.fourWorldClippingProbe = probeWorldClipping;
