@@ -217,4 +217,5 @@ export {
 
 export { loftGeometry, type LoftOptions } from "./loft.js";
 export { packOctNormals, unpackOctNormals } from "./oct-normal.js";
+export { withMikkTangents, type MikkTSpaceGenerator } from "./mikk-tangents.js";
 export { expandDrawIndices, type ConnectedTopology } from "@fourjs/core";
