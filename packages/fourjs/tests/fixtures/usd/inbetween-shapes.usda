@@ -1,0 +1,49 @@
+#usda 1.0
+(
+    defaultPrim = "Actor"
+    timeCodesPerSecond = 1
+)
+
+def SkelRoot "Actor"
+{
+    def Skeleton "Rig" (
+        prepend apiSchemas = ["SkelBindingAPI"]
+    )
+    {
+        uniform token[] joints = []
+        rel skel:animationSource = </Actor/Animation>
+    }
+
+    def SkelAnimation "Animation"
+    {
+        uniform token[] blendShapes = ["Extra", "Smile"]
+        float[] blendShapeWeights.timeSamples = {
+            0: [1, 0],
+            1: [0, 1],
+        }
+    }
+
+    def Mesh "Face" (
+        prepend apiSchemas = ["SkelBindingAPI"]
+    )
+    {
+        int[] faceVertexCounts = [3]
+        int[] faceVertexIndices = [2, 0, 1]
+        point3f[] points = [(0, 0, 0), (1, 0, 0), (0, 1, 0)]
+        uniform token[] skel:blendShapes = ["Smile"]
+        rel skel:blendShapeTargets = </Actor/Smile>
+        rel skel:skeleton = </Actor/Rig>
+        uniform token subdivisionScheme = "none"
+    }
+
+    def BlendShape "Smile"
+    {
+        uniform point3f[] inbetweens:half = [(2, 0, 0)] (
+            weight = 0.5
+        )
+        vector3f[] inbetweens:half:normalOffsets = [(0, 1, 0)]
+        uniform vector3f[] offsets = [(0, 2, 0)]
+        uniform int[] pointIndices = [1]
+    }
+}
+
