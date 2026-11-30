@@ -87,7 +87,19 @@ The 73 loader-family paths include 53 top-level loader modules and 20 nested sup
 
 ### Curve evidence
 
-All 14 CurveExtras paths match sampled r187 positions. NURBS curve derivatives, surfaces and volumes have direct comparisons. Remaining NURBSUtils operations need individual mapping. [CurveExtras](../packages/motion/tests/classic-trajectories.test.ts) · [NURBS](../packages/motion/tests/arc-length-path.test.ts)
+All 14 CurveExtras paths match sampled r187 positions. NURBS curve derivatives, surfaces and volumes have direct comparisons. [CurveExtras](../packages/motion/tests/classic-trajectories.test.ts) · [NURBS](../packages/motion/tests/arc-length-path.test.ts)
+
+The pinned `NURBSUtils.js` module exports ten functions. Native curve time is measured in seconds, and native basis and lattice sampling use normalized parameters. [r187 source](https://github.com/mrdoob/three.js/blob/r187/examples/jsm/curves/NURBSUtils.js)
+
+| r187 function                                | Native operation                                                                                | Comparison                                                                         |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `findSpan`, `calcBasisFunctions`             | `sampleNurbsBasis` returns the active span and nonzero weights                                  | [Basis tests](../packages/motion/tests/nurbs-basis.test.ts)                        |
+| `calcBasisFunctionDerivatives`               | Supply a derivative order to `sampleNurbsBasis`                                                 | [Repeated knots and nonunit domains](../packages/motion/tests/nurbs-basis.test.ts) |
+| `calcBSplinePoint`, `calcBSplineDerivatives` | `NurbsTrajectory.sampleHomogeneous` returns weighted coordinates or their time derivative       | [Weighted cubic comparisons](../packages/motion/tests/arc-length-path.test.ts)     |
+| `calcKoverI`                                 | `MathUtils.binomialCoefficient`                                                                 | [496 reference values](../packages/math/tests/math-utils.test.ts)                  |
+| `calcRationalCurveDerivatives`               | `rationalCurveDerivatives` converts successive homogeneous derivatives to Cartesian derivatives | [Sixth-order comparison](../packages/motion/tests/arc-length-path.test.ts)         |
+| `calcNURBSDerivatives`                       | `NurbsTrajectory.sampleDerivative` evaluates the requested Cartesian derivative                 | [Trajectory tests](../packages/motion/tests/arc-length-path.test.ts)               |
+| `calcSurfacePoint`, `calcVolumePoint`        | `NurbsLattice.getPoint` evaluates a two- or three-axis rational lattice                         | [Surface and volume comparisons](../packages/motion/tests/arc-length-path.test.ts) |
 
 ## TSL and WebGPU
 
