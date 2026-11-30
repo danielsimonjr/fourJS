@@ -60,10 +60,10 @@ it("uses native storage, restores transient read attachments and releases failed
     expect(read).toThrow(/readback framebuffer/);
     vi.spyOn(gl, "checkFramebufferStatus").mockReturnValueOnce(0);
     expect(read).toThrow(/Incomplete/);
-    const resources = renderer[webglTargetResources]();
-    vi.spyOn(resources.textures!, "acquireResource").mockReturnValueOnce(null);
+    const [, targets, textures] = renderer[webglTargetResources]();
+    vi.spyOn(textures!, "acquireResource").mockReturnValueOnce(null);
     expect(read).toThrow(/slice texture/);
-    vi.spyOn(resources.targets!, "acquire").mockReturnValueOnce(null);
+    vi.spyOn(targets!, "acquire").mockReturnValueOnce(null);
     expect(copy).toThrow(/resources/);
     const root = {} as Parameters<Renderer["render"]>[0],
       draw = vi.spyOn(renderer, "render").mockImplementation(() => {});

@@ -3224,11 +3224,12 @@ export class WebgpuRenderer implements Renderer {
 
   /** Acquires native color resources for optional attachment passes. @internal */
   [webgpuTargetResources]() {
-    return {
-      device: this.#device,
-      targets: this.#renderTargets,
-      textures: this.#textures,
-    };
+    return [
+      this.#device,
+      this.#renderTargets,
+      this.#textures,
+      this.#geometries,
+    ] as const;
   }
 
   /** Acquires the depth attachment for hardware visibility tests.

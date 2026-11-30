@@ -107,7 +107,7 @@ export function copyWebgpuTextureSlice(
   slice: TextureSlice,
 ): void {
   validateTextureSliceCopy(source, slice);
-  const { device, targets, textures } = renderer[webgpuTargetResources]();
+  const [device, targets, textures] = renderer[webgpuTargetResources]();
   if (!device || !targets || !textures || renderer.deviceLost)
     throw new Error("A live WebGPU texture copy device is required.");
   const src = targets.acquire(source),
@@ -154,7 +154,7 @@ export async function readWebgpuTextureSlice(
   slice: TextureSlice,
 ): Promise<ArrayBuffer> {
   const { width, height } = textureSliceSize(slice),
-    { device, textures } = renderer[webgpuTargetResources]();
+    [device, , textures] = renderer[webgpuTargetResources]();
   if (!device || !textures || renderer.deviceLost)
     throw new Error("A live WebGPU texture readback device is required.");
   const record = textures.acquireResource(slice.texture);

@@ -38,11 +38,40 @@ async function probeMrt(backend: "webgl" | "webgpu") {
     albedo.resize(1, 1);
     position.resize(1, 1);
     draw();
-    return [
-      first,
-      second,
-      Array.from(new Float32Array(await renderer.readPixels(position))),
-    ];
+    const resized = Array.from(
+      new Float32Array(await renderer.readPixels(position)),
+    );
+    const geometry = planeGeometry({ width: 1, height: 1 });
+    const meshShader = {
+      ...shader,
+      meshVertex: {
+        glsl: `#version 300 es
+layout(location=0) in vec3 p;layout(location=1) in vec3 n;layout(location=2) in vec2 t;out vec2 uv;
+void main(){gl_Position=vec4(p,1.0);uv=vec2(t.x,n.z);}`,
+        wgsl: `struct O{@builtin(position) p:vec4f,@location(0) uv:vec2f}
+@vertex fn vs(@location(0) p:vec3f,@location(1) n:vec3f,@location(2) t:vec2f)->O{return O(vec4f(p,1.0),vec2f(t.x,n.z));}`,
+      },
+    };
+    const meshGl = new WebglColorAttachmentPass(meshShader),
+      meshGpu = new WebgpuColorAttachmentPass(meshShader);
+    try {
+      albedo.resize(4, 4);
+      position.resize(4, 4);
+      if (renderer instanceof WebglRenderer)
+        meshGl.render(renderer, [albedo, position], geometry);
+      else meshGpu.render(renderer, [albedo, position], geometry);
+      return [
+        first,
+        second,
+        resized,
+        Array.from(new Uint8Array(await renderer.readPixels(albedo))),
+        Array.from(new Float32Array(await renderer.readPixels(position))),
+      ];
+    } finally {
+      geometry.dispose();
+      meshGl.dispose();
+      meshGpu.dispose();
+    }
   } finally {
     glPass.dispose();
     gpuPass.dispose();
