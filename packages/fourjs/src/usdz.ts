@@ -1,35 +1,88 @@
+import { usdAnimation } from "./usdz-animation.js";
+import type { MeshSceneClip } from "./export-transform-clips.js";
 import { packageUsdz, type UsdzEntry } from "./usdz-package.js";
 import { usdMaterialWriter } from "./usdz-material.js";
-import { Mesh } from "@fourjs/render";
+import { Mesh, Renderable } from "@fourjs/render";
 import {
   LitMaterial,
   StandardMaterial,
   UnlitMaterial,
 } from "@fourjs/materials";
-import type { Node } from "@fourjs/scene";
+import {
+  OrthographicCamera,
+  PerspectiveCamera,
+  type Node,
+} from "@fourjs/scene";
 
-function tuples(values: ArrayLike<number>, width: number): string {
+function finiteComponent(value: number): number {
+  if (!Number.isFinite(value))
+    throw new RangeError(
+      "USD geometry and transforms require finite components.",
+    );
+  return value;
+}
+
+function tuples(
+  values: ArrayLike<number>,
+  width: number,
+  order?: ArrayLike<number>,
+): string {
   const out: string[] = [];
-  for (let i = 0; i < values.length; i += width) {
+  for (let k = 0; k < (order?.length ?? values.length / width); k++) {
+    const i = (order?.[k] ?? k) * width;
     const parts: number[] = [];
-    for (let j = 0; j < width; j++) parts.push(values[i + j]);
+    for (let j = 0; j < width; j++) parts.push(finiteComponent(values[i + j]));
     out.push("(" + parts.join(", ") + ")");
   }
   return out.join(", ");
 }
 
-/** Exports an authored triangle mesh subtree as a Y-up USDZ scene with local transforms and uniform preview materials. */
-export function exportMeshSceneUsdz(root: Node): Uint8Array<ArrayBuffer> {
+/** Options for scene animation and Quick Look placement. */
+export interface UsdzExportOptions {
+  /** Position, rotation and scale tracks for the stage timeline. */
+  readonly animation?: MeshSceneClip;
+  /** Samples per second for curved transform tracks. Defaults to 60. */
+  readonly animationSampleRate?: number;
+  /** Omit to retain ordinary USD placement. Plane anchoring defaults to horizontal alignment. */
+  readonly anchoring?: { readonly type: string; readonly alignment?: string };
+}
+
+/** Exports a Y-up USDZ mesh subtree with local transforms, preview materials and optional AR anchoring. */
+export function exportMeshSceneUsdz(
+  root: Node,
+  options: UsdzExportOptions = {},
+): Uint8Array<ArrayBuffer> {
+  const animated =
+    options.animation &&
+    usdAnimation(root, options.animation, options.animationSampleRate);
   const lines = [
     "#usda 1.0",
     "(",
     '    defaultPrim = "Scene"',
     "    metersPerUnit = 1",
+    ...(options.animation
+      ? [
+          "    startTimeCode = 0",
+          "    endTimeCode = " + options.animation.clip.duration,
+          "    timeCodesPerSecond = 1",
+        ]
+      : []),
     '    upAxis = "Y"',
     ")",
     'def Xform "Scene"',
     "{",
   ];
+  if (options.anchoring) {
+    const { type, alignment = "horizontal" } = options.anchoring;
+    for (const token of [type, alignment]) {
+      if (!/^[a-zA-Z_][a-zA-Z0-9_-]*$/.test(token))
+        throw new RangeError("Invalid USDZ anchoring token.");
+    }
+    lines.push(
+      'token preliminary:anchoring:type = "' + type + '"',
+      'token preliminary:planeAnchoring:alignment = "' + alignment + '"',
+    );
+  }
   const images: UsdzEntry[] = [];
   const writeMaterial = usdMaterialWriter(images);
   const materials = new Map<
@@ -42,52 +95,165 @@ export function exportMeshSceneUsdz(root: Node): Uint8Array<ArrayBuffer> {
       path = parent + "/" + name;
     node.transform.updateLocalMatrix();
     lines.push(
-      'def Xform "' + name + '"',
+      "def " +
+        (node instanceof PerspectiveCamera || node instanceof OrthographicCamera
+          ? "Camera"
+          : "Xform") +
+        ' "' +
+        name +
+        '"',
       "{",
-      "matrix4d xformOp:transform = (" +
-        tuples(node.transform.localMatrix.elements, 4) +
-        ")",
-      'uniform token[] xformOpOrder = ["xformOp:transform"]',
+      ...(animated?.(node) ?? [
+        "matrix4d xformOp:transform = (" +
+          tuples(node.transform.localMatrix.elements, 4) +
+          ")",
+        'uniform token[] xformOpOrder = ["xformOp:transform"]',
+      ]),
     );
     if (!node.visible) lines.push('token visibility = "invisible"');
-    if (node instanceof Mesh) {
-      const g = node.bindGeometry;
-      if (g.disposed || g.mode !== "triangles" || g.drawCount % 3)
-        throw new RangeError(
-          "USD mesh export requires live triangle geometry.",
-        );
-      const mat: unknown = node.material;
+    if (
+      node instanceof PerspectiveCamera ||
+      node instanceof OrthographicCamera
+    ) {
+      const projection = node.projectionMatrix.elements;
+      const perspective = node instanceof PerspectiveCamera;
+      // USD aperture and focal length are tenths of a scene unit. This stage uses meters.
+      const focal = perspective ? node.getFocalLength() / 100 : 0;
+      const scale = perspective ? focal : 10;
+      const horizontal = (2 * scale) / projection[0],
+        vertical = (2 * scale) / projection[5];
       lines.push(
-        'def Mesh "Geometry" (prepend apiSchemas = ["MaterialBindingAPI"])',
-        "{",
-        'uniform token subdivisionScheme = "none"',
-        "point3f[] points = [" + tuples(g.positions, 3) + "]",
-        "int[] faceVertexCounts = [" +
-          Array(g.drawCount / 3)
-            .fill(3)
-            .join(",") +
-          "]",
-        "int[] faceVertexIndices = [" +
-          (g.indices?.join(",") ??
-            Array.from({ length: g.vertexCount }, (_, i) => i).join(",")) +
-          "]",
+        'token projection = "' +
+          (perspective ? "perspective" : "orthographic") +
+          '"',
+        "float2 clippingRange = (" +
+          node.near +
+          ", " +
+          (node.far === Infinity ? "inf" : node.far) +
+          ")",
+        "float horizontalAperture = " + horizontal,
+        "float verticalAperture = " + vertical,
+        "float horizontalApertureOffset = " +
+          (horizontal / 2) * (perspective ? projection[8] : -projection[12]),
+        "float verticalApertureOffset = " +
+          (vertical / 2) * (perspective ? projection[9] : -projection[13]),
       );
+      if (perspective) lines.push("float focalLength = " + focal);
+    }
+    if (node instanceof Renderable) {
+      const g = node instanceof Mesh ? node.bindGeometry : node.geometry;
+      const triangles = g.mode === "triangles",
+        curves = g.mode === "lines";
+      if (
+        g.disposed ||
+        (triangles && g.drawCount % 3) ||
+        (curves && g.drawCount % 2)
+      )
+        throw new RangeError(
+          "USD export requires live geometry with complete primitives.",
+        );
+      if (g.indices?.some((index: number) => index >= g.vertexCount))
+        throw new RangeError("USD draw index is outside the vertex stream.");
+      const order = triangles ? undefined : g.indices;
+      const mat: unknown = node.material;
+      const schema = triangles ? "Mesh" : curves ? "BasisCurves" : "Points";
+      lines.push(
+        "def " +
+          schema +
+          ' "Geometry" (prepend apiSchemas = ["MaterialBindingAPI"])',
+        "{",
+        "point3f[] points = [" + tuples(g.positions, 3, order) + "]",
+      );
+      if (triangles)
+        lines.push(
+          'uniform token subdivisionScheme = "none"',
+          "int[] faceVertexCounts = [" +
+            Array(g.drawCount / 3)
+              .fill(3)
+              .join(",") +
+            "]",
+          "int[] faceVertexIndices = [" +
+            (g.indices?.join(",") ??
+              Array.from({ length: g.vertexCount }, (_, i) => i).join(",")) +
+            "]",
+        );
+      if (curves)
+        lines.push(
+          'uniform token type = "linear"',
+          'uniform token wrap = "nonperiodic"',
+          "int[] curveVertexCounts = [" +
+            Array(g.drawCount / 2)
+              .fill(2)
+              .join(",") +
+            "]",
+        );
+      const ids = node.metadata.usdPointIds;
+      if (g.mode === "points" && ids !== undefined) {
+        if (!(ids instanceof BigInt64Array) || ids.length !== g.vertexCount)
+          throw new RangeError(
+            "USD points require one signed 64-bit ID per vertex.",
+          );
+        const drawnIds = order ? Array.from(order, (i) => ids[i]) : ids;
+        lines.push("int64[] ids = [" + drawnIds.join(", ") + "]");
+      }
+      const widths = node.metadata.usdWidths;
+      if (!triangles && widths !== undefined) {
+        if (
+          !(widths instanceof Float32Array || Array.isArray(widths)) ||
+          widths.length !== g.vertexCount ||
+          !widths.every(
+            (v: unknown) =>
+              typeof v === "number" && Number.isFinite(v) && v >= 0,
+          )
+        )
+          throw new RangeError(
+            "USD widths require a finite non-negative diameter per vertex.",
+          );
+        const diameters = order
+          ? Array.from(order, (index) => Number(widths[index]))
+          : widths;
+        lines.push(
+          "float[] widths = [" +
+            diameters.join(", ") +
+            '] (interpolation = "vertex")',
+        );
+      }
+      if (g.colors) {
+        const rgb: string[] = [],
+          opacity: number[] = [];
+        for (let k = 0; k < (order?.length ?? g.vertexCount); k++) {
+          const i = (order?.[k] ?? k) * 4;
+          const r = finiteComponent(g.colors[i]),
+            green = finiteComponent(g.colors[i + 1]),
+            b = finiteComponent(g.colors[i + 2]);
+          rgb.push("(" + [r, green, b].join(", ") + ")");
+          opacity.push(finiteComponent(g.colors[i + 3]));
+        }
+        lines.push(
+          "color3f[] primvars:displayColor = [" +
+            rgb.join(", ") +
+            '] (interpolation = "vertex")',
+          "float[] primvars:displayOpacity = [" +
+            opacity.join(", ") +
+            '] (interpolation = "vertex")',
+        );
+      }
       if (g.normals)
         lines.push(
           "normal3f[] normals = [" +
-            tuples(g.normals, 3) +
+            tuples(g.normals, 3, order) +
             '] (interpolation = "vertex")',
         );
       if (g.uvs)
         lines.push(
           "texCoord2f[] primvars:st = [" +
-            tuples(g.uvs, 2) +
+            tuples(g.uvs, 2, order) +
             '] (interpolation = "vertex")',
         );
       if (g.uvs1)
         lines.push(
           "texCoord2f[] primvars:st1 = [" +
-            tuples(g.uvs1, 2) +
+            tuples(g.uvs1, 2, order) +
             '] (interpolation = "vertex")',
         );
       if (

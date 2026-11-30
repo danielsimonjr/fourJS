@@ -35,6 +35,11 @@ export async function queryWebglBoundsVisibility(
   boxes: readonly Box3[],
 ): Promise<boolean[]> {
   const { gl, framebuffer } = renderer[webglVisibilityTarget](target);
+  if (!gl || !framebuffer || !target.depth)
+    throw new FourError(
+      "INVALID_APPLICATION_STATE",
+      "Visibility queries require a live WebGL depth target.",
+    );
   const regions = boxes.map((box) =>
     projectVisibilityBounds(box, viewProjection, target.width, target.height),
   );

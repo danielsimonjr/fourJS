@@ -3831,15 +3831,12 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
    * @internal
    */
   [webglVisibilityTarget](target: RenderTarget) {
-    this.#assertUsable("queryBoundsVisibility");
-    const gl = this.#gl;
-    const record = this.#renderTargets?.acquire(target);
-    if (!gl || !record || !target.depth || this.#contextLost)
-      throw new FourError(
-        LIFECYCLE_ERROR_CODE,
-        "Visibility queries require a live WebGL depth target.",
-      );
-    return { gl, framebuffer: record.framebuffer };
+    return {
+      gl: this.#gl,
+      framebuffer: this.#contextLost
+        ? null
+        : this.#renderTargets?.acquire(target)?.framebuffer,
+    };
   }
 
   /**

@@ -44,4 +44,10 @@ test("renders spatial panning, buffer transport and frequency analysis offline",
   );
   expect(playback.peak).toBe(16);
   expect(playback.average).toBeGreaterThan(0);
+  const front = await page.evaluate(() => window.renderAudioCone(1));
+  const back = await page.evaluate(() => window.renderAudioCone(-1));
+  expect(front[0]).toBe(0);
+  expect(front[1]).toBeGreaterThan(0.005);
+  expect(front[2] / front[1]).toBeCloseTo(16, 3);
+  expect(back).toEqual([0, 0, 0]);
 });

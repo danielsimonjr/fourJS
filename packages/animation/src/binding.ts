@@ -100,6 +100,8 @@ export interface PropertyBinding {
    * Allocates nothing.
    */
   set(value: unknown): void;
+  /** Restores independently captured member values for a composite property. */
+  restore?(): void;
 }
 
 /** Optional root hook for composite animation targets such as a scene hierarchy or target group. */

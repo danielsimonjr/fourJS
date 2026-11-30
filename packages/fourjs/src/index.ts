@@ -177,6 +177,8 @@ export { preloadManifestIntoCatalog } from "./manifest-catalog.js";
 export type { MeshSceneClip } from "./export-transform-clips.js";
 export { unwrapMeshUVs, type SceneUvAtlas } from "./unwrap-mesh-uvs.js";
 export { MeshletDraw } from "./meshlet-draw.js";
+export { WebgpuMeshletDraw } from "./webgpu-meshlet-draw.js";
+export { WebgpuDepthPyramid } from "./webgpu-depth-pyramid.js";
 export { CurveFlow, type CurveFlowOptions } from "./curve-flow.js";
 
 export type {
@@ -225,13 +227,14 @@ export type {
 } from "./webxr-layers.js";
 export { startWebXRPresentation } from "./webxr.js";
 
+export { exportMeshScenePly } from "./ply-scene.js";
+export { exportMeshSceneUsdz, type UsdzExportOptions } from "./usdz.js";
 export { exportMeshSceneStl } from "./stl-scene.js";
 export { exportMeshSceneObj } from "./obj-scene.js";
 export {
   exportRenderTargetKtx2,
   exportRenderTargetExr,
 } from "./render-target-export.js";
-export { exportMeshSceneUsdz } from "./usdz.js";
 export { SkeletonGuide } from "./skeleton-guide.js";
 export { instantiateBvh, type BvhInstance } from "./bvh.js";
 
@@ -258,3 +261,4 @@ export type {
   WebXRShapeBinding,
   WebXRShape,
 } from "./webxr-composition.js";
+export { reduceSceneVertices } from "./reduce-scene-vertices.js";
