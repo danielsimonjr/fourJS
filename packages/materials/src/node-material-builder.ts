@@ -229,6 +229,21 @@ export class ShaderExpression {
     return this.#unary("angle");
   }
 
+  /** Horizontal fragment derivative, component by component. */
+  dFdx(): ShaderExpression {
+    return this.#unary("dFdx");
+  }
+
+  /** Vertical fragment derivative in bottom-up screen coordinates. */
+  dFdy(): ShaderExpression {
+    return this.#unary("dFdy");
+  }
+
+  /** Sum of the absolute horizontal and vertical fragment derivatives. */
+  fwidth(): ShaderExpression {
+    return this.#unary("fwidth");
+  }
+
   #unary(op: ShaderUnaryOp): ShaderExpression {
     return this.#builder.unary(op, this);
   }

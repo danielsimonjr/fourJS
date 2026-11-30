@@ -113,3 +113,5 @@ Use `base.pow(exponent)`, `value.mod(divisor)`, and `y.atan2(x)` for componentwi
 Use `a.distance(b)` for scalar or vector distance, `a.cross(b)` for a right-handed 3D cross product, and `incident.reflect(unitNormal)` to reflect a vector. Operands must have matching dimensions.
 
 Shader expressions also support componentwise `value.clamp(low, high)`, cubic interpolation with `value.smoothstep(low, high)`, direction refraction with `incident.refract(unitNormal, eta)`, and normal orientation with `normal.faceForward(incident, referenceNormal)`. Refraction returns a zero vector during total internal reflection.
+
+Fragment shader expressions support `dFdx()`, `dFdy()` and `fwidth()` on floats and vectors. The derivatives measure change per pixel, with positive Y pointing up on both backends. They can drive an antialiased edge in the color graph. Vertex displacement cannot use fragment derivatives.

@@ -475,6 +475,9 @@ function nodeExpression(
       // (`sin`, `cos`, `abs`, `floor`, `fract`, `normalize`, `length`) keep
       // their names. `"angle"` is RFC 0001's closed-union amendment: WGSL's
       // `atan2(y, x)`, matching the GLSL emitter's `atan(y, x)`.
+      if (node.op === "dFdx") return `dpdx(${source})`;
+      // WebGPU framebuffer rows increase downwards; surface graphs use Y-up.
+      if (node.op === "dFdy") return `(-dpdy(${source}))`;
       if (node.op === "angle") {
         return `atan2(${source}.y, ${source}.x)`;
       }

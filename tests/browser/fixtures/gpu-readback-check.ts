@@ -85,6 +85,20 @@ export function registerGpuReadbackTest(): void {
       );
     });
   });
+  test("fragment derivatives measure the signed screen-space UV gradient", async ({
+    page,
+  }, info) => {
+    const pixels = await page.evaluate(
+      (backend) => window.fourBinaryMathProbe!(backend, "derivatives"),
+      info.project.name === "webgpu" ? ("webgpu" as const) : ("webgl" as const),
+    );
+    [-1.25, 2.75].forEach((x, i) => {
+      const expected = [0.25, 0.25, Math.abs(x) / 4, Math.min(1, 0.5 + x / 4)];
+      expected.forEach((v, k) =>
+        expect(Math.abs(pixels[i][k] - 255 * v)).toBeLessThan(1.6),
+      );
+    });
+  });
   test("shader distance, cross and reflect match signed geometric results", async ({
     page,
   }, info) => {
