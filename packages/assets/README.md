@@ -115,6 +115,10 @@ uncompressed container with `maximumBytes` and temporary storage with
 `maximumWorkingBytes`. ZIP requires the host's zlib compression streams.
 Tiled, multipart, deep, subsampled and other compression modes are unsupported.
 
+## glTF Gaussian splats
+
+Pass `{ gaussianSplats: decodeGltfGaussianSplats }` to `createGltfLoader` for `KHR_gaussian_splatting` ellipse primitives. Each decoded primitive exposes local covariance, RGBA, the authored Rec.709 display encoding and unquantized RGB spherical harmonics through degree three. `instantiateGltf` builds a native `GaussianSplatMesh`; call its `updateSplats(camera, width, height, depthRange)` before drawing each camera view. An optional extension falls back to ordinary points when the decoder is omitted.
+
 ## glTF WebP and AVIF images
 
 Pass `decodeWebp` or `decodeAvif` to `createGltfLoader` to enable
