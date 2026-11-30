@@ -787,7 +787,9 @@ export class WebgpuPickingService implements PickingService {
         const cutoff = item.material.alphaCutoff;
         const factor = material.baseColor[3] * (material.opacity ?? 1);
         const vertexColors =
-          material.vertexColors === true && geometry.colorBuffer !== null;
+          (material.vertexColors === true ||
+            item.geometry.instanceTinted === true) &&
+          geometry.colorBuffer !== null;
         const map = geometry.uvBuffer !== null ? material.map : null;
         if (!vertexColors && factor < cutoff) continue;
         if (map || vertexColors) {

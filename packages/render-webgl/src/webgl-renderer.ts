@@ -3249,7 +3249,9 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               standardProgram,
               item.material,
               standardTexture !== null,
-              record.colorBuffer !== null,
+              (item.material.vertexColors ||
+                item.geometry.instanceTinted === true) &&
+                record.colorBuffer !== null,
               bindSurfaceTexture,
               item.worldMatrix,
               shadowActive && item.receiveShadow,
@@ -3268,7 +3270,8 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
             // positions plus colours is one draw call, not one per segment.
             program.setFeatures(
               texture !== null,
-              item.material.vertexColors === true,
+              item.material.vertexColors === true ||
+                item.geometry.instanceTinted === true,
             );
             // Blend follows bind + feature mirrors so a throw on `color` still
             // restores the borrowed texture unit and program-lifetime flags (F13).
@@ -4791,7 +4794,9 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               )
             : null;
         const vertexColors =
-          material?.vertexColors === true && geometry.colorBuffer !== null;
+          (material?.vertexColors === true ||
+            item.geometry.instanceTinted === true) &&
+          geometry.colorBuffer !== null;
         if (!vertexColors && map === null && cutoff !== null && factor < cutoff)
           continue;
         if (map !== null) {

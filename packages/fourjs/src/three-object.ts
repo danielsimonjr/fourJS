@@ -27,6 +27,7 @@ import {
   type ThreeMaterialImportOptions,
 } from "./three-material.js";
 
+import { importThreeBatch } from "./three-batch.js";
 import { threeLineDashes } from "./three-line-dashes.js";
 import {
   parseThreeTextureResources,
@@ -184,7 +185,40 @@ export function parseThreeObject(
     cache.set(key, view);
     return view;
   }
-  const textureResources = parseThreeTextureResources(source, options);
+  const batchTextures = new Set<unknown>(),
+    emptyBatches = new Set<unknown>();
+  const triangleSources = new Set<unknown>(),
+    primitiveSources = new Set<unknown>(),
+    pending = [source.object];
+  while (pending.length) {
+    const node = doc(pending.pop());
+    if (node.type === "BatchedMesh") {
+      primitiveSources.add(node.geometry);
+      if (node.geometryInitialized === false) emptyBatches.add(node.geometry);
+      for (const name of [
+        "matricesTexture",
+        "indirectTexture",
+        "colorsTexture",
+      ])
+        if (node[name] !== undefined) batchTextures.add(doc(node[name]).uuid);
+    } else if (node.type === "Mesh") triangleSources.add(node.geometry);
+    else if (
+      ["Points", "Line", "LineSegments", "LineLoop"].includes(String(node.type))
+    )
+      primitiveSources.add(node.geometry);
+    for (const child of records(node.children)) pending.push(child);
+  }
+  const textureResources = parseThreeTextureResources(
+    batchTextures.size
+      ? {
+          ...source,
+          textures: records(source.textures).filter(
+            (v) => !batchTextures.has(doc(v).uuid),
+          ),
+        }
+      : source,
+    options,
+  );
   let root: Node | undefined,
     disposed = false;
   function dispose() {
@@ -199,20 +233,6 @@ export function parseThreeObject(
     textureResources.dispose();
   }
   try {
-    const triangleSources = new Set<unknown>(),
-      primitiveSources = new Set<unknown>(),
-      pending = [source.object];
-    while (pending.length) {
-      const node = doc(pending.pop());
-      if (node.type === "Mesh") triangleSources.add(node.geometry);
-      else if (
-        ["Points", "Line", "LineSegments", "LineLoop"].includes(
-          String(node.type),
-        )
-      )
-        primitiveSources.add(node.geometry);
-      for (const child of records(node.children)) pending.push(child);
-    }
     const shapeDefinitions = new Map<string, Doc>();
     for (const data of records(source.shapes)) {
       const shape = doc(data),
@@ -221,8 +241,19 @@ export function parseThreeObject(
       shapeDefinitions.set(key, shape);
     }
     for (const value of records(source.geometries)) {
-      const key = id(doc(value).uuid);
+      const geometryRecord = doc(value),
+        key = id(geometryRecord.uuid);
       unique(geometries, key);
+      if (emptyBatches.has(key)) {
+        geometries.set(key, {
+          geometry: new BufferGeometry({ positions: new Float32Array(0) }),
+          name:
+            typeof geometryRecord.name === "string" ? geometryRecord.name : "",
+          uuid: key,
+          userData: doc(geometryRecord.userData ?? {}),
+        });
+        continue;
+      }
       geometries.set(
         key,
         parseObjectGeometry(
@@ -316,6 +347,23 @@ export function parseThreeObject(
           lod.autoUpdate = d.autoUpdate !== false;
           lodLevels.set(lod, records(d.levels));
           node = lod;
+          break;
+        }
+        case "BatchedMesh": {
+          const batch = importThreeBatch(
+            d,
+            byId(geometries, d.geometry).geometry,
+            byId(materials, d.material).material,
+            textureResources.images,
+            {
+              renderOrder: finite(d.renderOrder ?? 0),
+              castShadow: d.castShadow === true,
+              receiveShadow: d.receiveShadow === true,
+              frustumCulled: d.frustumCulled !== false,
+            },
+          );
+          node = batch;
+          meshes.push(batch);
           break;
         }
         case "Mesh": {
