@@ -75,6 +75,12 @@ frame using the selected texture coordinates. Each layer’s map can use a
 downward-V convention through `normalMapFlipY` or `clearcoatNormalMapFlipY`.
 The glTF importer and exporter convert between the two conventions.
 
+### Diffuse transmission
+
+`diffuseTransmission` moves a fraction of the dielectric diffuse response from the lit side of a surface to its opposite side. `diffuseTransmissionColor` controls the transmitted linear RGB independently of reflected base color. The factor map uses linear alpha and the color map uses sRGB RGB. Both maps retain independent UV sets and transforms. Metalness and specular transmission reduce the remaining diffuse energy. Thin surfaces scatter locally. Volumes use the authored optical thickness and Beer–Lambert attenuation as a local approximation of transport through the medium.
+
+Both GPU backends support directional, punctual, ambient, probe and cube environment lighting. For mapped diffuse transmission, each camera samples the authored textures into a per-material color/strength image. A second region stores occlusion and thickness when needed. The image uses the existing occlusion texture binding, preserving the baseline sampler count.
+
 ### Matcap shading
 
 `createMatcapMaterial({ matcap, color, map })` shades each normal with the corresponding point on a capture sphere. Register the node-material pipeline for the selected GPU backend. The capture path works on geometry without UVs. The optional albedo map uses the mesh UVs. Supply painted captures as sRGB and linear radiance as linear. The tint and albedo alpha control opacity. A graph can reuse the same coordinates with `builder.matcapUv()`. Scene snapshots resolve the material and its textures through the native resource catalog.

@@ -191,6 +191,32 @@ export function registerGpuReadbackTest(): void {
     near(r.thin, [128, 128, 128]);
     near(r.clear, [255, 255, 255]);
   });
+  test("diffuse transmission moves diffuse energy to the opposite hemisphere and samples independent tint, weight and thickness maps", async ({
+    page,
+  }, info) => {
+    const r = await page.evaluate(
+      (b) => window.fourDiffuseTransmissionProbe!(b as "webgl" | "webgpu"),
+      info.project.name === "webgpu" ? "webgpu" : "webgl",
+    );
+    const near = (actual: number[], expected: number[]) =>
+      expected.forEach((c, i) =>
+        expect(Math.abs(actual[i] - c), JSON.stringify(r)).toBeLessThanOrEqual(
+          2,
+        ),
+      );
+    near(r.front, [0, 0, 255]);
+    near(r.mixedFront, [0, 0, 128]);
+    near(r.mixedBack, [128, 0, 0]);
+    near(r.back, [255, 0, 0]);
+    near(r.mapped, [0, 28, 128]);
+    near(r.independentAo, r.mapped);
+    near(r.ambientAo, [0, 7, 64]);
+    near(r.blocked, [0, 0, 0]);
+    near(r.attenuated, [64, 128, 255]);
+    near(r.scaled, [16, 64, 255]);
+    near(r.metallic, [0, 0, 0]);
+    near(r.environment, [255, 0, 0]);
+  });
   test("matcap follows the view basis, inverse-transpose surface normals and authored texture color spaces", async ({
     page,
   }, info) => {
