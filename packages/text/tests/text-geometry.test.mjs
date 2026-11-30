@@ -35,6 +35,16 @@ function signature(p, n, uv, start, count) {
 it.each([
   ["default", "Bi", {}],
   [
+    "reverse extrusion of holed glyph",
+    "B",
+    { size: 3, depth: -2, steps: 3, curveSegments: 5 },
+  ],
+  [
+    "swept path ignores negative axial depth",
+    "B",
+    { size: 3, depth: -2, steps: 3, curveSegments: 5, extrudePath: path },
+  ],
+  [
     "beveled holes",
     "B 8",
     {
@@ -209,6 +219,61 @@ it("classifies nested glyph contours before sampling the requested display resol
     } finally {
       actual.dispose();
       expected.dispose();
+    }
+  }
+});
+
+it("matches the fontless default extrusion and empty glyph attribute streams", () => {
+  for (const [actual, ref] of [
+    [textGeometry(), new TextGeometry()],
+    [
+      textGeometry("abc", { size: 3, depth: 20 }),
+      new TextGeometry("abc", { size: 3, depth: 20 }),
+    ],
+    [
+      textGeometry("", { font: native }),
+      new TextGeometry("", { font: reference }),
+    ],
+  ]) {
+    try {
+      expect(actual.groups).toEqual(ref.groups);
+      expect(actual.vertexCount).toBe(ref.attributes.position.count);
+      expect(actual.uvs.length).toBe(ref.attributes.uv.array.length);
+      expect(actual.normals.length).toBe(ref.attributes.normal.array.length);
+      const bounds = (v) => [Math.min(...v), Math.max(...v)];
+      for (let axis = 0; axis < 3; axis++)
+        expect(
+          bounds(actual.positions.filter((_, i) => i % 3 === axis)),
+        ).toEqual(
+          bounds(
+            ref.attributes.position.array.filter((_, i) => i % 3 === axis),
+          ),
+        );
+      for (const { start, count, materialIndex } of actual.groups) {
+        if (materialIndex === 1) {
+          const ours = signature(
+              actual.positions,
+              actual.normals,
+              actual.uvs,
+              start,
+              count,
+            ),
+            theirs = signature(
+              ref.attributes.position.array,
+              ref.attributes.normal.array,
+              ref.attributes.uv.array,
+              start,
+              count,
+            );
+          expect(new Set(ours.keys())).toEqual(new Set(theirs.keys()));
+          for (const [key, normal] of ours)
+            for (let i = 0; i < 3; i++)
+              expect(normal[i]).toBeCloseTo(theirs.get(key)[i], 5);
+        }
+      }
+    } finally {
+      actual.dispose();
+      ref.dispose();
     }
   }
 });
