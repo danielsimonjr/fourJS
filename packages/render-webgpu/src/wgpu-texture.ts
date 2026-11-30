@@ -1032,7 +1032,7 @@ export class WgpuTextureCache {
             bytesPerRow: blocksWide * blockBytes,
             rowsPerImage: blocksHigh,
           },
-          dimension === "array"
+          dimension !== "2d"
             ? [blocksWide * blockWidth, blocksHigh * blockHeight, layers]
             : [blocksWide * blockWidth, blocksHigh * blockHeight],
         );

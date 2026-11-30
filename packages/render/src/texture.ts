@@ -1,4 +1,8 @@
-import { textureBlockLayouts, type TextureBlockFormat } from "@fourjs/core";
+import {
+  textureBlockLayouts,
+  type TextureBlockFormat,
+  type TextureBlockLayout,
+} from "@fourjs/core";
 /**
  * `Texture` (§77, §55, §61) — CPU-side texel data with a stable identity and a
  * version, in the one shape the MVP renderer uploads.
@@ -214,8 +218,14 @@ export function compressedLevelBytes(
   height: number,
   format: TextureBlockFormat = "bc7-rgba-unorm",
 ): number {
-  const [, bytes, blockWidth, , , , , blockHeight = blockWidth] =
-    textureBlockLayouts[format]!;
+  return blockImageSize(width, height, textureBlockLayouts[format]!);
+}
+function blockImageSize(
+  width: number,
+  height: number,
+  layout: TextureBlockLayout,
+): number {
+  const [, bytes, blockWidth, , , , , blockHeight = blockWidth] = layout;
   return (
     Math.ceil(width / blockWidth) * Math.ceil(height / blockHeight) * bytes
   );
@@ -679,14 +689,12 @@ function layerCount(source: TextureSource): number {
     const fixed = kind === "2d" ? 1 : 6;
     if (depth !== undefined && depth !== fixed) {
       throw new RangeError(
-        `Texture depth for a ${kind} texture is ${String(fixed)}; got ` +
-          `${String(depth)} (§77, §85).`,
+        `Expected depth ${fixed} for ${kind} texture, got ${depth}.`,
       );
     }
     if (kind === "cube" && source.width !== source.height) {
       throw new RangeError(
-        `A cube texture needs square faces; got ${String(source.width)}×` +
-          `${String(source.height)} (§77, §85).`,
+        `A cube texture needs square faces, got ${source.width}×${source.height}.`,
       );
     }
     return fixed;
@@ -703,25 +711,23 @@ function layerCount(source: TextureSource): number {
 /** §85 checks for a block-compressed source (R-30c). */
 function validateCompressed(
   source: TextureSource,
-  blockWidth: number,
-  blockHeight = blockWidth,
+  layout: TextureBlockLayout,
 ): void {
   const format = source.format as TextureBlockFormat;
-  const reject = (reason: string): never => {
+  const blockWidth = layout[2],
+    blockHeight = layout[7] ?? blockWidth;
+  function reject(reason: string): never {
     throw new RangeError(format + ": " + reason);
-  };
+  }
   const { width, height, levels } = source;
   if (
     !levels?.length ||
-    (source.dimension !== "array" &&
-      ((source.dimension ?? "2d") !== "2d" || source.depth !== undefined)) ||
+    source.dimension === "3d" ||
+    ((source.dimension ?? "2d") === "2d" && source.depth !== undefined) ||
     source.data !== undefined ||
     source.mipmaps
   )
-    throw new RangeError(
-      format +
-        ": supply authored 2D or array mip levels without data or generated mips.",
-    );
+    reject("expected authored 2D, cube or array block levels.");
   if (width % blockWidth || height % blockHeight)
     reject(`dimensions must be multiples of ${blockWidth} by ${blockHeight}.`);
   const maxLevels = Math.floor(Math.log2(Math.max(width, height))) + 1;
@@ -730,10 +736,10 @@ function validateCompressed(
   levels.forEach((level, index) => {
     const bytes =
       layers *
-      compressedLevelBytes(
+      blockImageSize(
         levelExtent(width, index),
         levelExtent(height, index),
-        format,
+        layout,
       );
     if (level.length !== bytes)
       reject(`mip ${index} needs ${bytes} bytes, received ${level.length}.`);
@@ -837,7 +843,7 @@ export function validateTextureSource(source: TextureSource): void {
     throw new RangeError("Invalid RGBA16F radiance cube mip chain.");
   }
   if (compressed) {
-    validateCompressed(source, compressed[2], compressed[7]);
+    validateCompressed(source, compressed);
     return;
   }
   if (source.levels !== undefined)
@@ -990,9 +996,7 @@ export class Texture implements Disposable, SpriteTexture {
    * an array or volume.
    */
   get depth(): number {
-    const kind = this.#source.dimension ?? "2d";
-    if (kind === "2d") return 1;
-    return kind === "cube" ? 6 : this.#source.depth!;
+    return this.#source.depth ?? (this.dimension === "cube" ? 6 : 1);
   }
 
   /**
@@ -1217,8 +1221,7 @@ export class Texture implements Disposable, SpriteTexture {
   markDirty(region?: Rectangle2): void {
     if (region !== undefined && this.dimension !== "2d") {
       throw new RangeError(
-        `Regional markDirty is 2D only; a ${this.dimension} texture re-uploads ` +
-          "whole (§77, R-30c).",
+        `Regional markDirty is 2D only, received ${this.dimension}.`,
       );
     }
     this.#updates.add(
