@@ -327,3 +327,32 @@ test("browser routing keeps timing, golden and new suites isolated and assigns e
     15,
   );
 });
+
+test("format verification scans the full tree by content and only main release verification saves the shared seed", () => {
+  const steps = ci.jobs.checks.steps;
+  const restore = steps.find((step) => step.id === "format_cache");
+  const check = steps.find((step) => step.name === "Check formatting");
+  const save = steps.find(
+    (step) => step.name === "Save verified formatting entries",
+  );
+  assert.match(restore.uses, /^actions\/cache\/restore@[0-9a-f]{40}$/);
+  assert.match(save.uses, /^actions\/cache\/save@[0-9a-f]{40}$/);
+  assert.match(
+    check.run,
+    /bun run format:check --cache --cache-strategy content/,
+  );
+  assert.equal(restore.with.path, save.with.path);
+  assert.equal(
+    save.with.key,
+    "${{ steps.format_cache.outputs.cache-primary-key }}",
+  );
+  assert.ok(
+    save.if.includes(
+      "inputs.release_verification && github.ref == 'refs/heads/main'",
+    ),
+  );
+  assert.ok(
+    steps.indexOf(restore) < steps.indexOf(check) &&
+      steps.indexOf(check) < steps.indexOf(save),
+  );
+});
