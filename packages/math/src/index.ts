@@ -1,3 +1,4 @@
+export { ColorManagement, type RgbSpaceDefinition } from "./color-management.js";
 export { kelvinToLinearRGB } from "./temperature-color.js";
 export const PACKAGE_NAME = "@fourjs/math";
 
