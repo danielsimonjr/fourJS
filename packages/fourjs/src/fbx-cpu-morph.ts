@@ -14,6 +14,8 @@ export function fbxCpuMorph(
     uvs1: base.uvs1,
     colors: base.colors,
     indices: base.indices,
+    joints: base.joints,
+    weights: base.weights,
   });
   function update() {
     const positions = geometry.positions,

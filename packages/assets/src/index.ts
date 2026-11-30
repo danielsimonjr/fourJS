@@ -421,3 +421,5 @@ export type { VrmlGeometry } from "./vrml-geometry.js";
 export type { VrmlPrimitive } from "./vrml-primitive.js";
 
 export { createKmzLoader, type KmzAsset } from "./kmz.js";
+
+export type { FbxSkin } from "./fbx-skin.js";
