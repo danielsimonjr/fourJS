@@ -1,5 +1,5 @@
 import { FourError } from "@fourjs/core";
-import { Vector3 } from "@fourjs/math";
+import { type Ray, Vector3 } from "@fourjs/math";
 import {
   exactHullPoints,
   hullCross,
@@ -265,6 +265,79 @@ export class ConvexHull {
         a = this.#anchors[i];
       if (!((x - a.x) * n.x + (y - a.y) * n.y + (z - a.z) * n.z <= tolerance))
         return false;
+    }
+    return true;
+  }
+  /** First forward surface hit, including the origin when it lies on the boundary. */
+  intersectRay(ray: Ray, target: Vector3): Vector3 | null {
+    return this.#clipRay(ray, target) ? target : null;
+  }
+
+  /** Tests the ray against the hull's face planes without allocating a hit point. */
+  intersectsRay(ray: Ray): boolean {
+    return this.#clipRay(ray);
+  }
+
+  #clipRay({ origin, direction }: Ray, target?: Vector3): boolean {
+    // Scale positions and directions independently. The hit may be finite even
+    // when its parameter or the displacement between two coordinates overflows.
+    const extent = Math.max(
+      this.#scale,
+      Math.abs(origin.x),
+      Math.abs(origin.y),
+      Math.abs(origin.z),
+    );
+    const magnitude = Math.max(
+      Math.abs(direction.x),
+      Math.abs(direction.y),
+      Math.abs(direction.z),
+    );
+    if (
+      !Number.isFinite(extent) ||
+      !Number.isFinite(magnitude) ||
+      magnitude === 0
+    )
+      return false;
+    const scale =
+      extent === this.#scale
+        ? extent
+        : 2 ** Math.min(1023, Math.floor(Math.log2(extent)));
+    const x = origin.x / scale,
+      y = origin.y / scale,
+      z = origin.z / scale;
+    const dx = direction.x / magnitude,
+      dy = direction.y / magnitude,
+      dz = direction.z / magnitude;
+    let enter = -Infinity;
+    let exit = Infinity;
+    let onBoundary = false;
+    for (const { a, normal } of this.faces) {
+      const offset =
+        (x - a.x / scale) * normal.x +
+        (y - a.y / scale) * normal.y +
+        (z - a.z / scale) * normal.z;
+      const slope = dx * normal.x + dy * normal.y + dz * normal.z;
+      if (slope === 0) {
+        if (offset > 0) return false;
+        if (offset === 0) onBoundary = true;
+        continue;
+      }
+      const t = -offset / slope;
+      if (slope < 0) enter = Math.max(enter, t);
+      else exit = Math.min(exit, t);
+      if (enter > exit || exit < 0) return false;
+    }
+    const hit =
+      enter >= 0 ? enter : onBoundary && Number.isFinite(exit) ? 0 : exit;
+    if (!Number.isFinite(hit)) return false;
+    if (target) {
+      if (hit === 0) target.copy(origin);
+      else
+        target.set(
+          (x + hit * dx) * scale,
+          (y + hit * dy) * scale,
+          (z + hit * dz) * scale,
+        );
     }
     return true;
   }

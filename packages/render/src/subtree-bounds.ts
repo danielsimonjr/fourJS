@@ -1,30 +1,23 @@
 import { Box3, Vector3 } from "@fourjs/math";
-import { resolveWorldTransforms, type Node } from "@fourjs/scene";
-import { Mesh } from "./mesh.js";
-import { Renderable } from "./renderable.js";
+import type { Node } from "@fourjs/scene";
+import {
+  visitSubtreeGeometry,
+  visitWorldVertices,
+} from "./subtree-geometry.js";
 
 const localBox = /* @__PURE__ */ new Box3();
 const vertex = /* @__PURE__ */ new Vector3();
-const stats = { visited: 0, recomputed: 0 };
-
 /** Adds the geometry of a node and its descendants to a world-space box. By default each active pose's cached local box is transformed. Precise mode transforms every vertex. */
 export function expandBoxByObject(
   box: Box3,
   root: Node,
   precise = false,
 ): Box3 {
-  resolveWorldTransforms(root, stats);
-  root.traverse((node) => {
-    if (!(node instanceof Renderable)) return;
-    const geometry =
-      node instanceof Mesh
-        ? node.updateCpuGeometry(undefined, undefined, true)
-        : node.geometry;
-    const world = node.transform.worldMatrix;
+  visitSubtreeGeometry(root, (geometry, world) => {
     if (precise) {
-      const positions = geometry.positions;
-      for (let i = 0; i < positions.length; i += 3)
-        box.expandByPoint(vertex.fromArray(positions, i).applyMatrix4(world));
+      visitWorldVertices(geometry, world, vertex, (point) =>
+        box.expandByPoint(point),
+      );
     } else {
       const bounds = geometry.computeBounds();
       box.union(localBox.set(bounds.min, bounds.max).applyMatrix4(world));
