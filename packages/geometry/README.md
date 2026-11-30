@@ -156,3 +156,5 @@ Set `colorType: "float"` to export PLY colors with sub-byte precision. RGB uses 
 Custom PLY properties use the scalar type of the supplied typed array. Ordinary number arrays and fields with mixed types across meshes use double precision.
 
 `buildMeshletLODs(geometry, { ratios, maxTriangles, firstTriangle, triangleCount })` builds indexed levels that share welded vertex attributes. The first ratio must be 1 and later ratios must decrease. Topology and attribute seams can limit simplification. Each level records source triangle IDs, a local-space displacement bound, and spatial clusters with bounding spheres and optional backface cones. Dispose the returned geometry after its last user.
+
+`teapotGeometry(options)` tessellates the 32 bicubic patches of the Utah teapot. Select body, lid, and bottom independently, adjust edge subdivisions, or use the original taller proportions with `blinn: false`. The mesh includes analytic normals and independent UVs for each patch.

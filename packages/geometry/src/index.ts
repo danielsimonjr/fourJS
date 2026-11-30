@@ -215,6 +215,7 @@ export {
   type ConvexSolid,
 } from "./split-convex.js";
 
+export { teapotGeometry, type TeapotGeometryOptions } from "./teapot.js";
 export { loftGeometry, type LoftOptions } from "./loft.js";
 export { withMikkTangents, type MikkTSpaceGenerator } from "./mikk-tangents.js";
 export { expandDrawIndices, type ConnectedTopology } from "@fourjs/core";
