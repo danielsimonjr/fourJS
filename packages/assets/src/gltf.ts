@@ -156,11 +156,7 @@ import {
   resolveGlobalTextDecoder,
   type TextDecodeLike,
 } from "./content-hash.js";
-import type {
-  BasisTextureFormat,
-  BasisTextureSource,
-  BasisTranscoder,
-} from "./bounded-basis.js";
+import type { BasisTextureSource, BasisTranscoder } from "./bounded-basis.js";
 import {
   createTextureDecoder,
   type TexelDecodeLike,
@@ -705,7 +701,7 @@ export interface GltfLoaderOptions {
    * {@link GltfLoaderOptions.basisTranscoder}. Empty or absent selects the
    * uncompressed `"rgba8unorm"` fallback.
    */
-  readonly supportedFormats?: readonly BasisTextureFormat[];
+  readonly supportedFormats?: readonly string[];
   /**
    * UTF-8 decoder for `.gltf` bodies and GLB JSON chunks. Defaults to
    * `globalThis.TextDecoder`; refused loudly when neither exists.
@@ -2100,7 +2096,7 @@ interface ResolvedOptions {
   readonly gaussianSplats?: GltfGaussianDecoder;
   readonly dracoDecoder: DracoDecoder | undefined;
   readonly basisTranscoder: BasisTranscoder | undefined;
-  readonly supportedFormats: readonly BasisTextureFormat[] | undefined;
+  readonly supportedFormats: readonly string[] | undefined;
   readonly basisOrientation: "trust" | undefined;
   readonly name: string;
   readonly allowAbsoluteUris: boolean;
