@@ -171,6 +171,29 @@ export function registerCubeBackgroundTest(): void {
     ]);
   });
 
+  test("room capture preserves r187 emitter positions and HDR radiance on all six faces", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "room-environment-page.ts",
+      "[data-studio-room='ready']",
+    );
+    for (const size of [48, 64]) {
+      const frame = await page.evaluate(
+        ({ gpu, size }) => window.captureRoom(gpu, size),
+        { gpu: info.project.name === "webgpu", size },
+      );
+      expect(frame.referenceBright).toBeGreaterThan(100);
+      expect(
+        Math.abs(frame.nativeBright - frame.referenceBright),
+      ).toBeLessThanOrEqual(4);
+      expect(frame.interiorMismatches).toBe(0);
+      expect(frame.mismatches).toBeLessThanOrEqual(size === 48 ? 24 : 2);
+      expect(frame.highest).toBeGreaterThanOrEqual(99);
+      expect(frame.levels).toBe(3);
+    }
+  });
   test("dot screen and film passes match r187 on native targets", async ({
     page,
   }, info) => {

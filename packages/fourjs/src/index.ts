@@ -327,6 +327,7 @@ export {
   type PointerLockSurface,
 } from "./pointer-lock-controls.js";
 export { createGroundedSkybox } from "./grounded-skybox.js";
+export { RoomEnvironment } from "./room-environment.js";
 export {
   collectAudioConeGuide,
   type AudioConeGuideOptions,
