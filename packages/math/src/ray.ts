@@ -217,7 +217,7 @@ export class Ray {
     return this.distanceToPlane(plane) !== null;
   }
 
-  /** Writes the Möller–Trumbore triangle hit, optionally culling clockwise back faces. */
+  /** Writes a watertight triangle hit, optionally culling back faces. */
   intersectTriangle(
     a: Vector3,
     b: Vector3,
@@ -226,28 +226,40 @@ export class Ray {
     target: Vector3,
   ): Vector3 | null {
     const { origin, direction } = this;
-    const e1x = b.x - a.x,
-      e1y = b.y - a.y,
-      e1z = b.z - a.z;
-    const e2x = c.x - a.x,
-      e2y = c.y - a.y,
-      e2z = c.z - a.z;
-    const px = direction.y * e2z - direction.z * e2y,
-      py = direction.z * e2x - direction.x * e2z,
-      pz = direction.x * e2y - direction.y * e2x;
-    const det = e1x * px + e1y * py + e1z * pz;
-    if (det === 0 || (backfaceCulling && det < 0)) return null;
-    const sx = origin.x - a.x,
-      sy = origin.y - a.y,
-      sz = origin.z - a.z;
-    const u = (sx * px + sy * py + sz * pz) / det;
-    if (!(u >= 0 && u <= 1)) return null;
-    const qx = sy * e1z - sz * e1y,
-      qy = sz * e1x - sx * e1z,
-      qz = sx * e1y - sy * e1x;
-    const v = (direction.x * qx + direction.y * qy + direction.z * qz) / det;
-    if (!(v >= 0 && u + v <= 1)) return null;
-    const t = (e2x * qx + e2y * qy + e2z * qz) / det;
+    // Project parallel to the dominant ray axis (Woop, Benthin & Wald, 2013).
+    // Adjacent triangles evaluate their shared edge from the same two vertices.
+    const dx = Math.abs(direction.x),
+      dy = Math.abs(direction.y),
+      dz = Math.abs(direction.z);
+    const depth = dx >= dy && dx >= dz ? "x" : dy >= dz ? "y" : "z";
+    const along = direction[depth];
+    if (along === 0) return null;
+    const next = depth === "x" ? "y" : depth === "y" ? "z" : "x";
+    const last = depth === "x" ? "z" : depth === "y" ? "x" : "y";
+    const x = along > 0 ? next : last,
+      y = along > 0 ? last : next;
+    const sx = direction[x] / along,
+      sy = direction[y] / along;
+    const az = a[depth] - origin[depth],
+      bz = b[depth] - origin[depth],
+      cz = c[depth] - origin[depth];
+    const ax = a[x] - origin[x] - sx * az,
+      ay = a[y] - origin[y] - sy * az;
+    const bx = b[x] - origin[x] - sx * bz,
+      by = b[y] - origin[y] - sy * bz;
+    const cx = c[x] - origin[x] - sx * cz,
+      cy = c[y] - origin[y] - sy * cz;
+    const u = cx * by - cy * bx,
+      v = ax * cy - ay * cx,
+      w = bx * ay - by * ax;
+    if (
+      (u < 0 || v < 0 || w < 0) &&
+      (backfaceCulling || u > 0 || v > 0 || w > 0)
+    )
+      return null;
+    const det = u + v + w;
+    if (det === 0) return null;
+    const t = (u * az + v * bz + w * cz) / along / det;
     return t >= 0 ? this.at(t, target) : null;
   }
 }
