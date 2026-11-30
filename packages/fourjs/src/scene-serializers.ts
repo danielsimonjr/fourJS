@@ -208,6 +208,7 @@ import type {
 import {
   Bone,
   DirectionalLight,
+  SunLight,
   HemisphereLight,
   RectAreaLight,
   LightProbe,
@@ -809,7 +810,10 @@ function readScissor(data: { readonly [key: string]: JsonValue }): {
  * default when it is absent (see `readNearFar`): the writer omits any field
  * equal to its default, so a document may legitimately carry only one.
  */
-function readShadowOptions(value: JsonValue | undefined): {
+function readShadowOptions(
+  value: JsonValue | undefined,
+  reference: DirectionalLight,
+): {
   readonly [key: string]: number;
 } {
   const data = record(value);
@@ -828,11 +832,7 @@ function readShadowOptions(value: JsonValue | undefined): {
   const extent = readFinite(data.extent);
   if (extent !== undefined && extent > 0) options.extent = extent;
 
-  readNearFar(
-    data,
-    options,
-    (referenceDirectional ??= new DirectionalLight()).shadow,
-  );
+  readNearFar(data, options, reference.shadow);
   // §69 cascades (W6.3): the same filter-not-trust rule, field by field.
   const cascades = readFinite(data.cascades);
   if (
@@ -847,6 +847,8 @@ function readShadowOptions(value: JsonValue | undefined): {
   if (cascadeLambda !== undefined && cascadeLambda >= 0 && cascadeLambda <= 1) {
     options.cascadeLambda = cascadeLambda;
   }
+  const fade = readFinite(data.cascadeFade);
+  if (fade !== undefined && fade >= 0 && fade <= 1) options.cascadeFade = fade;
   const cascadeDistance = readFinite(data.cascadeDistance);
   if (cascadeDistance !== undefined && cascadeDistance > 0) {
     options.cascadeDistance = cascadeDistance;
@@ -884,12 +886,17 @@ function differing(
 }
 
 let referenceDirectional: DirectionalLight | undefined;
+let referenceSun: SunLight | undefined;
 let referencePunctual: PointLight | undefined;
 
 function directionalShadowJson(light: DirectionalLight): {
   [key: string]: number;
 } {
-  const reference = (referenceDirectional ??= new DirectionalLight()).shadow;
+  const reference = (
+    light instanceof SunLight
+      ? (referenceSun ??= new SunLight())
+      : (referenceDirectional ??= new DirectionalLight())
+  ).shadow;
   const pick = (shadow: DirectionalLight["shadow"]) => ({
     mapSize: shadow.mapSize,
     bias: shadow.bias,
@@ -901,6 +908,7 @@ function directionalShadowJson(light: DirectionalLight): {
     cascades: shadow.cascades,
     cascadeLambda: shadow.cascadeLambda,
     cascadeDistance: shadow.cascadeDistance,
+    cascadeFade: shadow.cascadeFade,
   });
   return differing(pick(light.shadow), pick(reference));
 }
@@ -1736,7 +1744,7 @@ export function registerRenderSerializers(
         if (constructor === ScreenCamera) {
           return SCREEN_CAMERA_NODE_TYPE;
         }
-        if (constructor === DirectionalLight) {
+        if (constructor === DirectionalLight || constructor === SunLight) {
           return DIRECTIONAL_LIGHT_NODE_TYPE;
         }
         if (constructor === PointLight) return POINT_LIGHT_NODE_TYPE;
@@ -1873,11 +1881,12 @@ export function registerRenderSerializers(
             far: camera.far,
           };
         }
-        if (constructor === DirectionalLight) {
+        if (constructor === DirectionalLight || constructor === SunLight) {
           const light = node as DirectionalLight;
           return {
             color: [light.color[0], light.color[1], light.color[2]],
             intensity: light.intensity,
+            ...(light instanceof SunLight ? { aimAtOrigin: true } : {}),
             // §69 (R-18, 2026-08-09) — additive, exactly as R-17's `range` and
             // cone angles were. A document written before this build carries
             // neither key; `readBoolean` answers `undefined` and the light
@@ -2108,11 +2117,16 @@ export function registerRenderSerializers(
         if (document.type === DIRECTIONAL_LIGHT_NODE_TYPE) {
           const color = readColor(data.color);
           const castShadow = readBoolean(data.castShadow);
-          return new DirectionalLight({
+          const Light = data.aimAtOrigin === true ? SunLight : DirectionalLight;
+          const reference =
+            Light === SunLight
+              ? (referenceSun ??= new SunLight())
+              : (referenceDirectional ??= new DirectionalLight());
+          return new Light({
             ...finiteOptions(data, ["intensity"]),
             ...(color !== undefined ? { color } : {}),
             ...(castShadow !== undefined ? { castShadow } : {}),
-            shadow: readShadowOptions(data.shadow),
+            shadow: readShadowOptions(data.shadow, reference),
           });
         }
         if (document.type === POINT_LIGHT_NODE_TYPE) {

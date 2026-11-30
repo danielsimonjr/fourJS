@@ -35,6 +35,7 @@ import { Mesh, Renderable, Sprite, Texture } from "@fourjs/render";
 import {
   Bone,
   DirectionalLight,
+  SunLight,
   HemisphereLight,
   LightProbe,
   RectAreaLight,
@@ -1858,7 +1859,7 @@ describe("registerRenderSerializers — defensive reads", () => {
   });
 
   it("round-trips cascades and the point/spot shadow records (W6.3)", () => {
-    const sun = new DirectionalLight({
+    const sun = new SunLight({
       castShadow: true,
       shadow: { cascades: 3, cascadeLambda: 0.8, cascadeDistance: 60 },
     });
@@ -1876,6 +1877,8 @@ describe("registerRenderSerializers — defensive reads", () => {
         data: JSON.parse(JSON.stringify(io.write.nodeDataOf(node))) as never,
       }) as T;
     const rSun = copy<DirectionalLight>(sun);
+    expect(rSun).toBeInstanceOf(SunLight);
+    expect(rSun.shadow.cascadeFade).toBe(0.1);
     const rLamp = copy<PointLight>(lamp);
     const rSpot = copy<SpotLight>(spot);
     expect([
