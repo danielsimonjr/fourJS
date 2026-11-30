@@ -1,5 +1,5 @@
-import { Quaternion, Vector3 } from "@fourjs/math";
-import type { ArcLengthPath } from "./arc-length-path.js";
+import { Quaternion } from "./quaternion.js";
+import { Vector3 } from "./vector3.js";
 
 /** Orthonormal bases at equal distances along a path, including both endpoints. */
 export interface PathFrames {
@@ -10,7 +10,11 @@ export interface PathFrames {
 
 /** Transports a perpendicular frame along a path. Closed paths distribute residual twist across the loop. */
 export function computePathFrames(
-  path: Pick<ArcLengthPath, "getTangentAt">,
+  path: {
+    getTangentAt(
+      fraction: number,
+    ): Readonly<{ x: number; y: number; z: number }>;
+  },
   segments: number,
   closed = false,
 ): PathFrames {
@@ -22,7 +26,8 @@ export function computePathFrames(
   const axis = new Vector3(),
     rotation = new Quaternion();
   for (let i = 0; i <= segments; i++) {
-    const tangent = new Vector3().copy(path.getTangentAt(i / segments, axis));
+    const { x, y, z } = path.getTangentAt(i / segments);
+    const tangent = new Vector3(x, y, z);
     const length = Math.hypot(tangent.x, tangent.y, tangent.z);
     if (!Number.isFinite(length) || length === 0)
       throw new RangeError(

@@ -51,6 +51,10 @@ import {
   extrusionLayers,
   type ExtrusionProfileOptions,
 } from "./extrusion-layers.js";
+import {
+  projectedExtrusionGeometry,
+  type ExtrusionPath,
+} from "./projected-extrusion.js";
 import { Vector3 } from "@fourjs/math";
 import { BufferGeometry } from "./buffer-geometry.js";
 import {
@@ -162,6 +166,8 @@ export interface ExtrudeGeometryOptions extends ExtrusionProfileOptions {
   shape: readonly Point2D[];
   /** Interior rings, in either winding. Each gets an inward-facing wall and a matching cap opening. */
   holes?: readonly (readonly Point2D[])[];
+  /** Sweeps the profile along an arc-length curve using transported frames and disables beveling. */
+  extrudePath?: ExtrusionPath;
   /** Body extent along Z, centered on the origin. Beveled caps extend beyond each end. Defaults to 1. */
   depth?: number;
   /** Whether to close both ends with a cap; defaults to `true`. */
@@ -768,7 +774,7 @@ function doubleSignedArea(points: readonly Point2D[]): number {
 }
 
 /**
- * A 2D outline extruded **linearly along Z**, centred on the origin (§53
+ * A 2D outline extruded along a supplied curve or linearly along Z, centered on the origin (§53
  * "extrusion").
  *
  * ```ts
@@ -827,7 +833,6 @@ function doubleSignedArea(points: readonly Point2D[]): number {
 export function extrudeGeometry(
   options: ExtrudeGeometryOptions,
 ): BufferGeometry {
-  const depth = requirePositive("depth", options.depth ?? 1);
   const capped = options.capped ?? true;
   const rings = [options.shape, ...(options.holes ?? [])].map((ring, index) => {
     if (ring.length < 3)
@@ -844,6 +849,15 @@ export function extrudeGeometry(
       index === 0 ? doubleSignedArea(ring) < 0 : doubleSignedArea(ring) > 0;
     return reverse ? [...ring].reverse() : ring;
   });
+  if (options.extrudePath)
+    return projectedExtrusionGeometry(
+      rings,
+      1,
+      { steps: options.steps },
+      options.extrudePath,
+      capped,
+    );
+  const depth = requirePositive("depth", options.depth ?? 1);
   const layers = extrusionLayers(rings, depth, options);
   const capRings = layers[0].rings;
   const shape = capRings.length === 1 ? capRings[0] : capRings.flat();

@@ -1,3 +1,7 @@
+export {
+  projectedExtrusionGeometry,
+  type ExtrusionPath,
+} from "./projected-extrusion.js";
 export { extrusionLayers } from "./extrusion-layers.js";
 export { mergeGroups } from "./merge-groups.js";
 export {

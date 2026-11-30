@@ -220,7 +220,7 @@ export type { WaypointGraphOptions } from "./waypoint-graph-planner.js";
 export { followWaypoints } from "./steering.js";
 export type { WaypointCursor, FollowWaypointsOptions } from "./steering.js";
 export { PATH_PLANNERS } from "./capabilities.js";
-export { computePathFrames, type PathFrames } from "./path-frames.js";
+export { computePathFrames, type PathFrames } from "@fourjs/math";
 
 export {
   rationalCurveDerivatives,

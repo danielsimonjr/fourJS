@@ -1,3 +1,4 @@
+export { computePathFrames, type PathFrames } from "./path-frames.js";
 export {
   convertRgbaPixels,
   type RgbaPixelBuffer,
