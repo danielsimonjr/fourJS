@@ -1,0 +1,142 @@
+import { describe, expect, it } from "vitest";
+import { BufferGeometry } from "@fourjs/geometry";
+import { UnlitMaterial } from "@fourjs/materials";
+import { Matrix4, Vector3 } from "@fourjs/math";
+import {
+  OrthographicCamera,
+  Scene,
+  createFullscreenViewport,
+  resolveWorldTransforms,
+} from "@fourjs/scene";
+import {
+  BatchedMesh,
+  buildRenderList,
+  buildViewRenderList,
+} from "../src/index.js";
+const shape = (indexed = false) =>
+  new BufferGeometry({
+    positions: Float32Array.of(-1, -1, 0, 1, -1, 0, 0, 1, 0),
+    indices: indexed ? Uint16Array.of(2, 1, 0, 0, 1, 2) : undefined,
+  });
+function setup() {
+  const material = new UnlitMaterial(),
+    batch = new BatchedMesh(material);
+  const a = shape(),
+    b = shape(true),
+    g = batch.addGeometry(a),
+    h = batch.addGeometry(b);
+  a.dispose();
+  b.dispose();
+  const first = batch.addInstance(g),
+    second = batch.addInstance(h);
+  return { material, batch, g, h, first, second };
+}
+describe("persistent heterogeneous batches", () => {
+  it("retains registration snapshots and stable instance handles across replacements, ranges and disposal", () => {
+    const { batch, g, h, first, second, material } = setup();
+    expect(batch.geometryCount).toBe(2);
+    expect(batch.instanceCount).toBe(2);
+    expect(batch.geometry.indices).toEqual(
+      Uint16Array.of(0, 1, 2, 5, 4, 3, 3, 4, 5),
+    );
+    batch.setDrawRangeAt(second, 3, 3);
+    expect(batch.getDrawRangeAt(second)).toEqual({ start: 3, count: 3 });
+    const ref = batch.geometry;
+    expect(ref.indices).toEqual(Uint16Array.of(0, 1, 2, 3, 4, 5));
+    batch.setMatrixAt(second, new Matrix4().makeTranslation(4, 0, 0));
+    expect(ref.positions[9]).toBe(3);
+    expect(batch.geometry).toBe(ref);
+    batch.setVisibleAt(first, false);
+    expect(batch.getVisibleAt(first)).toBe(false);
+    expect(batch.geometry.indices).toEqual(Uint16Array.of(3, 4, 5));
+    expect(() => batch.deleteGeometry(g)).toThrow(/in use/);
+    expect(() => batch.setDrawRangeAt(second, 1, 3)).toThrow(/primitives/);
+    batch.setGeometryIdAt(first, h);
+    expect(batch.getGeometryIdAt(first)).toBe(h);
+    expect(batch.getDrawRangeAt(first)).toEqual({ start: 0, count: 6 });
+    batch.deleteGeometry(g);
+    batch.deleteInstance(first);
+    expect(() => batch.getMatrixAt(first, new Matrix4())).toThrow(/handle/);
+    expect(batch.addInstance(h)).toBeGreaterThan(second);
+    expect(batch.getMatrixAt(second, new Matrix4()).elements[12]).toBe(4);
+    batch.dispose();
+    batch.dispose();
+    expect(batch.geometry.disposed).toBe(true);
+    expect(material.disposed).toBe(false);
+    expect(() => batch.addGeometry(shape())).toThrow(/disposed/);
+    material.dispose();
+  });
+  it("keeps independently sorted camera buffers live while moving, hiding and releasing instances", () => {
+    const { batch, first, second, material } = setup();
+    batch.setMatrixAt(first, new Matrix4().makeTranslation(0, 0, -1));
+    batch.setMatrixAt(second, new Matrix4().makeTranslation(0, 0, 1));
+    material.transparent = true;
+    const scene = new Scene(),
+      front = new OrthographicCamera(),
+      back = new OrthographicCamera();
+    front.position.z = 5;
+    back.position.z = -5;
+    back.lookAt(new Vector3());
+    scene.add(front, back, batch);
+    resolveWorldTransforms(scene);
+    const frame = buildRenderList(scene, []);
+    const list = (camera: OrthographicCamera) =>
+      buildViewRenderList(frame, createFullscreenViewport(camera), [])[0]
+        .geometry;
+    const a = list(front),
+      b = list(back);
+    expect(a.positions).toBe(b.positions);
+    expect(a.indices![0]).toBe(0);
+    expect(b.indices![0]).toBe(5);
+    const unchanged = a.version;
+    expect(list(front)).toBe(a);
+    expect(a.version).toBe(unchanged);
+    batch.setMatrixAt(first, new Matrix4().makeTranslation(0, 0, 2));
+    expect(list(front).indices![0]).toBe(5);
+    expect(list(back).indices![0]).toBe(0);
+    batch.setVisibleAt(second, false);
+    expect(list(front).drawCount).toBe(3);
+    batch.sortMode = "none";
+    expect(list(front)).toBe(batch.geometry);
+    batch.releaseCamera(back);
+    expect(b.disposed).toBe(true);
+    batch.dispose();
+    material.dispose();
+  });
+  it("preserves normals, tangents, UVs and colors and rejects incompatible or non-affine inputs", () => {
+    const material = new UnlitMaterial(),
+      batch = new BatchedMesh(material, { sortMode: "front-to-back" });
+    const geo = new BufferGeometry({
+      positions: Float32Array.of(1, 0, 0),
+      mode: "points",
+      normals: Float32Array.of(0, 1, 0),
+      tangents: Float32Array.of(1, 0, 0, 1),
+      uvs: Float32Array.of(0, 1),
+      uvs1: Float32Array.of(1, 0),
+      colors: Float32Array.of(1, 0, 0, 1),
+    });
+    const id = batch.addInstance(batch.addGeometry(geo)),
+      packed = batch.geometry;
+    batch.setMatrixAt(id, new Matrix4().makeScale(2, 3, 4));
+    expect(packed.positions[0]).toBe(2);
+    expect(packed.normals).toEqual(geo.normals);
+    expect(packed.tangents).toEqual(geo.tangents);
+    expect(packed.uvs1).toEqual(geo.uvs1);
+    expect(packed.colors).toEqual(geo.colors);
+    const bad = new Matrix4();
+    bad.elements[3] = 1;
+    expect(() => batch.setMatrixAt(id, bad)).toThrow(/affine/);
+    expect(batch.getMatrixAt(id, new Matrix4()).elements[0]).toBe(2);
+    const tri = shape();
+    expect(() => batch.addGeometry(tri)).toThrow(/topology/);
+    tri.dispose();
+    expect(() => batch.addGeometry(tri)).toThrow(/live/);
+    batch.setDrawRangeAt(id, 0, 0);
+    expect(batch.geometry.drawCount).toBe(0);
+    batch.deleteInstance(id);
+    expect(batch.geometry.vertexCount).toBe(0);
+    batch.dispose();
+    material.dispose();
+    geo.dispose();
+  });
+});

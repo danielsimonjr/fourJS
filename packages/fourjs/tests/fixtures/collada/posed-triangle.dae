@@ -1,0 +1,29 @@
+<COLLADA xmlns="http://www.collada.org/2005/11/COLLADASchema" version="1.4.1">
+  <asset><unit meter="0.5"/><up_axis>Y_UP</up_axis></asset>
+  <library_effects><effect id="greenfx"><profile_COMMON><technique sid="common"><constant><emission><color>0 1 0 1</color></emission></constant></technique></profile_COMMON></effect></library_effects>
+  <library_materials><material id="green"><instance_effect url="#greenfx"/></material></library_materials>
+  <library_geometries><geometry id="triangle"><mesh>
+    <source id="pos"><float_array id="posA" count="9">0 0 0 1 0 0 0 1 0</float_array><technique_common><accessor source="#posA" count="3" stride="3"><param name="X"/><param name="Y"/><param name="Z"/></accessor></technique_common></source>
+    <source id="normal"><float_array id="normalA" count="3">1 1 1</float_array><technique_common><accessor source="#normalA" count="1" stride="3"><param name="X"/><param name="Y"/><param name="Z"/></accessor></technique_common></source>
+    <vertices id="v"><input semantic="POSITION" source="#pos"/></vertices>
+    <triangles count="1" material="coat"><input semantic="VERTEX" source="#v" offset="0"/><input semantic="NORMAL" source="#normal" offset="1"/><p>0 0 1 0 2 0</p></triangles>
+  </mesh></geometry></library_geometries>
+  <library_controllers>
+    <controller id="widen"><morph source="#triangle" method="RELATIVE">
+      <source id="targets"><IDREF_array id="targetA" count="1">triangle</IDREF_array><technique_common><accessor source="#targetA" count="1"><param name="MORPH_TARGET"/></accessor></technique_common></source>
+      <source id="mix"><float_array id="mixA" count="1">0</float_array><technique_common><accessor source="#mixA" count="1"><param name="MORPH_WEIGHT"/></accessor></technique_common></source>
+      <targets><input semantic="MORPH_TARGET" source="#targets"/><input semantic="MORPH_WEIGHT" source="#mix"/></targets>
+    </morph></controller>
+    <controller id="rigged"><skin source="#widen">
+      <source id="j"><Name_array id="jA" count="1">arm</Name_array><technique_common><accessor source="#jA" count="1"><param name="JOINT"/></accessor></technique_common></source>
+      <source id="ib"><float_array id="ibA" count="16">1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1</float_array><technique_common><accessor source="#ibA" count="1" stride="16"><param name="TRANSFORM"/></accessor></technique_common></source>
+      <source id="w"><float_array id="wA" count="1">1</float_array><technique_common><accessor source="#wA" count="1"><param name="WEIGHT"/></accessor></technique_common></source>
+      <joints><input semantic="JOINT" source="#j"/><input semantic="INV_BIND_MATRIX" source="#ib"/></joints>
+      <vertex_weights count="3"><input semantic="JOINT" source="#j" offset="0"/><input semantic="WEIGHT" source="#w" offset="1"/><vcount>1 1 1</vcount><v>0 0 0 0 0 0</v></vertex_weights>
+    </skin></controller>
+  </library_controllers>
+  <library_visual_scenes><visual_scene id="active">
+    <node id="rig" sid="arm" type="JOINT"><scale>2 1 1</scale></node>
+    <node id="owner"><translate>100 0 0</translate><instance_controller url="#rigged"><skeleton>#rig</skeleton><bind_material><technique_common><instance_material symbol="coat" target="#green"/></technique_common></bind_material></instance_controller></node>
+  </visual_scene></library_visual_scenes><scene><instance_visual_scene url="#active"/></scene>
+</COLLADA>

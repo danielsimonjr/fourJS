@@ -24,8 +24,7 @@ import { Canvas2dRenderer } from "./canvas2d-renderer.js";
  * a canvas hands out one context type, and `getContext("2d")` here would
  * commit it before the real choice.
  */
-export function isCanvas2dSupported(options?: RendererOptions): boolean {
-  void options;
+export function isCanvas2dSupported(_options?: RendererOptions): boolean {
   return (
     typeof (globalThis as Record<string, unknown>)[
       "CanvasRenderingContext2D"

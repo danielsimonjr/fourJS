@@ -126,3 +126,11 @@ data. Call `pass.render(renderer, [albedo, position])`, then sample each target'
 `in vec2 uv` and WGSL receives `@location(0) uv: vec2f` in its `fs` entry point.
 Both use bottom-left UV coordinates. Call `pass.dispose()` to release the compiled
 programs. The pass leaves depth and stencil contents available for later rendering.
+
+### Persistent heterogeneous meshes
+
+`BatchedMesh` draws instances of different rigid shapes with one shared material. Register shapes with `addGeometry`, then create independent instances with `addInstance`. Both calls return stable numeric handles. Use `setMatrixAt` for an instance-local affine transform, `setVisibleAt` to toggle visibility, and `setDrawRangeAt` to select a whole-primitive range of source indices or vertices. `setGeometryIdAt` swaps the shape while preserving the instance transform. Delete instances before deleting their registered geometry.
+
+Shapes share a primitive topology and attribute layout. Indexed and non-indexed input can coexist. Registration copies the source. The batch bakes local transforms into packed vertex streams and issues a single indexed draw per viewport. Each camera retains its own index ordering. The default draws opaque instances front-to-back and transparent instances back-to-front by camera-space depth. Equal depths preserve insertion order. Set `sortMode` to `"none"` for insertion order or explicitly choose either depth order.
+
+Call `releaseCamera(camera)` when a viewer permanently removes a camera. Call `dispose()` on the batch to release all its geometry and cached view buffers. Source geometries and the shared material remain caller-owned.

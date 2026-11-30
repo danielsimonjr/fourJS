@@ -472,3 +472,9 @@ export {
   validateColorAttachments,
   type AttachmentShader,
 } from "./color-attachments.js";
+
+export {
+  BatchedMesh,
+  type BatchedMeshOptions,
+  type BatchSortMode,
+} from "./batched-mesh.js";

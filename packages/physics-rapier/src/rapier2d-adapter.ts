@@ -2505,12 +2505,10 @@ export class Rapier2dAdapter
    */
   getJointReaction(
     handle: PhysicsJointHandle,
-    outLinear: Vector3,
-    outAngular: Vector3,
+    _outLinear: Vector3,
+    _outAngular: Vector3,
   ): void {
     this.#requireJoint(handle);
-    void outLinear;
-    void outAngular;
     throw new FourError(
       "NOT_IMPLEMENTED",
       `Rapier 0.19.3 exposes no joint reaction through its JavaScript bindings (verified 2026-08-01: neither ImpulseJoint nor RawImpulseJointSet has an impulse, force, or reaction member), so ${ADAPTER_NAME} cannot report one and declares reportsJointReactions: false (§28, plan P6-2). §28 break thresholds need an adapter that reports reactions; nothing here estimates one.`,
