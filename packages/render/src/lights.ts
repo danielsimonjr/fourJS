@@ -93,6 +93,7 @@ import {
 import {
   ALL_LAYERS,
   type LightProbe,
+  type RectAreaLight,
   type LayerMask,
   type Node,
   type Viewport,
@@ -989,6 +990,30 @@ function collectFrom(node: Node, out: SceneLights): void {
   } else if (isHemisphereLightSource(node)) {
     if (!out.hasHemisphereLight && lightOnLayer(node)) {
       writeHemisphereLight(node, out);
+    }
+  } else if (
+    "isRectAreaLight" in node &&
+    node.isRectAreaLight === true &&
+    lightOnLayer(node)
+  ) {
+    walkPunctualFound += 1;
+    if (out.punctualCount < MAX_PUNCTUAL_LIGHTS) {
+      const light = node as RectAreaLight,
+        index = out.punctualCount++;
+      light.writeWorldRectangle(
+        out.punctualPositions,
+        out.punctualDirections,
+        out.punctualParams,
+        index * 3,
+        index * 4,
+      );
+      writeLightColor(
+        out.punctualColors,
+        index * 3,
+        light.color,
+        light.intensity,
+      );
+      out.punctualParams[index * 4 + 3] = -1;
     }
   } else if (isPunctualLightSource(node) && lightOnLayer(node)) {
     walkPunctualFound += 1;
