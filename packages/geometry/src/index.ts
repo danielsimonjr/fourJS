@@ -212,6 +212,7 @@ export { computeTangents } from "./tangent-frames.js";
 
 export { transformGeometry, centerGeometry } from "./transform-geometry.js";
 
+export { simplifyGeometryByVertexCount } from "./simplify-meshopt.js";
 export { simplifyGeometry } from "./simplify.js";
 export { MarchingCubesField } from "./marching-cubes.js";
 export { parametricGeometry } from "./parametric.js";
