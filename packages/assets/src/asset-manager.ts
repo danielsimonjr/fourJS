@@ -757,26 +757,26 @@ class PendingAsset {
     this.cancel();
   }
 
+  throwIfAborted(): void {
+    if (this.failure) throw this.failure;
+  }
+
   wait<T>(work: Promise<T>, discard?: (value: T) => void): Promise<T> {
-    return new Promise((resolve, reject) => {
+    const cancelled = new Promise<never>((_resolve, reject) => {
       this.#reject = reject;
       if (this.failure) reject(this.failure);
-      work.then(
-        (value) => {
-          this.#reject = undefined;
-          if (this.failure) {
-            try {
-              discard?.(value);
-            } catch (error) {
-              reject(error);
-            }
-          } else resolve(value);
-        },
-        (error) => {
-          this.#reject = undefined;
-          reject(error);
-        },
-      );
+    });
+    return Promise.race([
+      cancelled,
+      work.then((value) => {
+        if (this.failure) {
+          discard?.(value);
+          throw this.failure;
+        }
+        return value;
+      }),
+    ]).finally(() => {
+      this.#reject = undefined;
     });
   }
 }
@@ -2147,7 +2147,7 @@ export class AssetManager<TSignal = never> implements Disposable {
           throw refuse(loaded);
         }
         yield chunk;
-        if (pending.failure) throw pending.failure;
+        pending.throwIfAborted();
       }
     } finally {
       this.#pending.delete(pending);
