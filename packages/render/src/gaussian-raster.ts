@@ -7,12 +7,7 @@ import {
 } from "@fourjs/math";
 import { DEFAULT_RASTER_MAXIMUM_BYTES } from "./raster-limits.js";
 
-/** Packed local centers, symmetric covariance entries xx,xy,xz,yy,yz,zz and sRGB/opacity bytes. */
-export interface GaussianRasterSource {
-  readonly positions: Float32Array;
-  readonly covariances: Float32Array;
-  readonly colors: Uint8Array;
-}
+import type { GaussianRasterSource } from "./gaussian-source.js";
 
 /** Projects anisotropic Gaussian ellipsoids and composites them into a bottom-row-first straight-alpha texture. */
 export function rasterizeGaussianSplats(

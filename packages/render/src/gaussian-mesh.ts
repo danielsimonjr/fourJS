@@ -4,7 +4,7 @@ import { Matrix4, Vector3, srgbToLinear, type DepthRange } from "@fourjs/math";
 import { resolveWorldTransform, type Camera } from "@fourjs/scene";
 import { Mesh } from "./mesh.js";
 import { Texture } from "./texture.js";
-import type { GaussianRasterSource } from "./gaussian-raster.js";
+import type { GaussianRasterSource } from "./gaussian-source.js";
 import { projectGaussians } from "./gaussian-projection.js";
 
 function kernel() {
