@@ -83,15 +83,17 @@ export function instantiateFbx(asset: FbxAsset): FbxInstance {
     geometries = new Map<string, BufferGeometry>(),
     meshes: Mesh<StandardMaterial>[] = [];
   const material = new StandardMaterial();
+  const colored = new StandardMaterial({ vertexColors: true });
   function dispose() {
     scene.parent?.remove(scene);
     for (const mesh of meshes) mesh.dispose();
     for (const g of geometries.values()) g.dispose();
     material.dispose();
+    colored.dispose();
   }
   function attach(parent: Group, id: string, matrix: Matrix4) {
     const geometry = geometries.get(id)!;
-    const mesh = new Mesh(geometry, material);
+    const mesh = new Mesh(geometry, geometry.colors ? colored : material);
     mesh.transform.matrixAutoUpdate = false;
     mesh.transform.setLocalMatrix(matrix);
     mesh.name = parent.name;
@@ -100,9 +102,9 @@ export function instantiateFbx(asset: FbxAsset): FbxInstance {
   }
   try {
     for (const g of asset.meshes) {
-      const geometry = new BufferGeometry(g);
+      const geometry = new BufferGeometry(g.renderGeometry ?? g);
       geometries.set(g.id, geometry);
-      geometry.computeVertexNormals();
+      if (!geometry.normals) geometry.computeVertexNormals();
     }
     const children = new Map<string | undefined, FbxModel[]>();
     for (const m of asset.models) {
