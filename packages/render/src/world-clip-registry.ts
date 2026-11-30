@@ -11,12 +11,16 @@ export interface WorldClipDraw {
   jointMatrices: Float32Array;
 }
 
-/** Optional mesh clipping installed when a material or group first supplies planes. */
-export const worldClipping: {
-  apply?: (
-    node: import("@fourjs/scene").Node,
-    item: WorldClipDraw & { castShadow: boolean },
-    material: Material,
-    poses?: WeakMap<import("@fourjs/scene").Node, { matrix: Matrix4 }>,
-  ) => WorldClipDraw | undefined;
-} = {};
+type ApplyWorldClip = (
+  node: import("@fourjs/scene").Node & { material: Material },
+  item: WorldClipDraw & { castShadow: boolean },
+  poses: WeakMap<import("@fourjs/scene").Node, { matrix: Matrix4 }> | null,
+) => WorldClipDraw | undefined;
+
+/** The active clipping pass. Absent until an application enables mesh clipping. */
+export let clipWorldDraw: ApplyWorldClip | undefined;
+
+/** Registers a clipping pass for the native mesh traversal. */
+export function registerWorldClip(apply: ApplyWorldClip): void {
+  clipWorldDraw = apply;
+}

@@ -138,7 +138,7 @@ import {
   particleQuadGeometry,
 } from "./particles.js";
 import { Renderable } from "./renderable.js";
-import { worldClipping } from "./world-clip-registry.js";
+import { clipWorldDraw } from "./world-clip-registry.js";
 import type { ScissorRect } from "./scissor.js";
 import type { SpriteFrame } from "./sprite.js";
 
@@ -1655,12 +1655,8 @@ function collect(
           item.paletteTexture =
             (node as SkinnedDrawable).skinningMode === "texture";
         }
-        item.shadowDraw = worldClipping.apply?.(
-          node,
-          item,
-          material,
-          poses === null ? undefined : poseMemo,
-        ) as RenderItem | undefined;
+        item.shadowDraw = clipWorldDraw?.(node, item, poses && poseMemo) as
+          RenderItem | undefined;
         // The one cast in the module, and the only place the `kind`/`material`
         // correlation is established: both were just written from the same node, so
         // a "sprite" item carries a `SpriteMaterial`, a "lit" item a `LitMaterial`,

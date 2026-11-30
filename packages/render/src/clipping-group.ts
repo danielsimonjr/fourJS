@@ -27,15 +27,14 @@ export class ClippingGroup extends Group {
   constructor(options: NodeOptions = {}) {
     super(options);
     enableWorldClipping();
-    groupClipping.apply = (node, item, _material, poses) =>
-      ClippingGroup.#clip(node, item, poses);
+    groupClipping.apply = ClippingGroup.#clip;
   }
 
   static #clip(
     this: void,
     node: Node,
     item: ClipItem,
-    poses?: WeakMap<Node, { matrix: Matrix4 }>,
+    poses: WeakMap<Node, { matrix: Matrix4 }> | null,
   ) {
     let first = node.parent;
     while (first && !(first instanceof ClippingGroup)) first = first.parent;
