@@ -71,6 +71,7 @@
 import { FourError, type Component, type ComponentType } from "@fourjs/core";
 import type { Quaternion, Vector3 } from "@fourjs/math";
 import {
+  Camera,
   Group,
   LOD,
   Node,
@@ -564,7 +565,8 @@ function serializeNode(
     transform: serializeTransform(node.transform),
     transformAuthority: node.transformAuthority,
     visible: node.visible,
-    layers: node.layers,
+    layers:
+      node.layers !== 1 || node instanceof Camera ? node.layers : undefined,
     clip: node.clip,
     hitTestMode: node.hitTestMode,
     enabled: node.enabled,

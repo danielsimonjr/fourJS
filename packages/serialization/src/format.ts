@@ -574,7 +574,7 @@ function validateNode(
       canonical.transformAuthority = authority;
     }
   }
-  if (record.layers !== undefined && record.layers !== 1) {
+  if (record.layers !== undefined) {
     const mask = asFiniteNumber(record.layers, `${path}.layers`);
     if (!Number.isInteger(mask) || mask < -0x80000000 || mask > 0xffffffff)
       throw new TypeError(`${path}.layers must be a 32-bit layer mask.`);

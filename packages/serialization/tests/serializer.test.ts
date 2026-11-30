@@ -17,6 +17,7 @@ import {
   resolveWorldTransform,
   Group,
   PoseTarget,
+  PerspectiveCamera,
   Scene,
   type Node,
 } from "@fourjs/scene";
@@ -973,4 +974,24 @@ it("retains previously serialized display overrides restored by a custom type fa
   );
   expect(node.hitTestMode).toBe("pixel");
   expect(node.clip).toBe(true);
+});
+
+it("distinguishes a camera explicitly restricted to layer one from legacy documents using its own default", () => {
+  const camera = new PerspectiveCamera();
+  camera.layers = 1;
+  const registry = createDefaultComponentSerializers(),
+    options = {
+      nodeTypeOf: () => "camera",
+      nodeFactory: () => new PerspectiveCamera(),
+    };
+  const stored = serializeScene(camera, registry, options);
+  expect(stored.nodes[0].layers).toBe(1);
+  expect(instantiateSceneNodes(stored, registry, options)[0].layers).toBe(1);
+  expect(
+    instantiateSceneNodes(
+      validateSceneDocument({ formatVersion: 1, nodes: [{ type: "camera" }] }),
+      registry,
+      options,
+    )[0].layers,
+  ).toBe(new PerspectiveCamera().layers);
 });
