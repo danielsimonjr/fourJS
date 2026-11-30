@@ -8856,7 +8856,9 @@ describe("StandardProgram — compilation and linking (§59, §61, §89)", () =>
     ]);
     expect(uploadsAt(gl, uniforms.get("lightDirection"))).toEqual([[0, -1, 0]]);
     expect(uploadsAt(gl, uniforms.get("lightColor"))).toEqual([[2, 1, 0.5]]);
-    expect(uploadsAt(gl, uniforms.get("cameraPosition"))).toEqual([[1, 2, 3]]);
+    expect(uploadsAt(gl, uniforms.get("cameraPosition"))).toEqual([
+      [1, 2, 3, 1],
+    ]);
   });
 
   it("uploads the sampler unit once, lazily, and mirrors the map switch", () => {
@@ -8976,6 +8978,7 @@ describe("WebglRenderer.render — standard surfaces (§59, §68)", () => {
   it("draws a standard item through its own pipeline with the frame's lights and the eye", async () => {
     const { renderer, gl, camera } = await initialized();
     camera.placeAt(0, 0, 8);
+    camera.projectionMatrix.elements[11] = -1;
     const root = new AmbientRoot([0.25, 0.5, 0.75]);
     const light = new TestLight([1, 0.5, 0.25], 2, [0, -1, 0]);
     // Components exact in 32-bit float, so the recorded upload compares
@@ -8997,7 +9000,9 @@ describe("WebglRenderer.render — standard surfaces (§59, §68)", () => {
     ]);
     expect(uploadsAt(gl, uniforms.get("lightDirection"))).toEqual([[0, -1, 0]]);
     expect(uploadsAt(gl, uniforms.get("lightColor"))).toEqual([[2, 1, 0.5]]);
-    expect(uploadsAt(gl, uniforms.get("cameraPosition"))).toEqual([[0, 0, 8]]);
+    expect(uploadsAt(gl, uniforms.get("cameraPosition"))).toEqual([
+      [0, 0, 8, 1],
+    ]);
     expect(uploadsAt(gl, uniforms.get("baseColor"))).toEqual([
       [0.75, 0.5, 0.25, 1],
     ]);
@@ -9036,13 +9041,14 @@ describe("WebglRenderer.render — standard surfaces (§59, §68)", () => {
     const root = createRoot();
     root.add(new TestLight(), standardRenderable());
     const second = new TestCamera().placeAt(3, 0, 0);
+    second.projectionMatrix.elements[11] = -1;
     gl.reset();
 
     renderer.render(root, [createView(camera), createView(second)]);
 
     expect(uploadsAt(gl, standardUniforms(gl).get("cameraPosition"))).toEqual([
-      [0, 0, 0],
-      [3, 0, 0],
+      [0, 0, 1, 0],
+      [3, 0, 0, 1],
     ]);
   });
 

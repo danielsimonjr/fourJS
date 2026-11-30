@@ -24,7 +24,7 @@ import {
 } from "@fourjs/render-webgpu";
 import * as T from "three";
 
-async function probe(gpu: boolean, pbr = false) {
+async function probe(gpu: boolean, pbr = false, parallel = false) {
   registerStandardPipeline();
   if (pbr) {
     registerGlStandardLightClusters();
@@ -37,30 +37,32 @@ async function probe(gpu: boolean, pbr = false) {
   const width = 64,
     height = 16;
   r.resize(width, height);
-  const c = pbr
-    ? new PerspectiveCamera({
-        fieldOfView: 2 * Math.atan(1 / 6),
-        aspect: 4,
-        near: 0.1,
-        far: 10,
-      })
-    : new OrthographicCamera({
-        left: -2,
-        right: 2,
-        bottom: -0.5,
-        top: 0.5,
-        near: 0.1,
-        far: 10,
-      });
+  const c =
+    pbr && !parallel
+      ? new PerspectiveCamera({
+          fieldOfView: 2 * Math.atan(1 / 6),
+          aspect: 4,
+          near: 0.1,
+          far: 10,
+        })
+      : new OrthographicCamera({
+          left: -2,
+          right: 2,
+          bottom: -0.5,
+          top: 0.5,
+          near: 0.1,
+          far: 10,
+        });
   c.position.set(0, 0, 3);
-  const rc = pbr
-    ? new T.PerspectiveCamera(
-        (2 * Math.atan(1 / 6) * 180) / Math.PI,
-        4,
-        0.1,
-        10,
-      )
-    : new T.OrthographicCamera(-2, 2, 0.5, -0.5, 0.1, 10);
+  const rc =
+    pbr && !parallel
+      ? new T.PerspectiveCamera(
+          (2 * Math.atan(1 / 6) * 180) / Math.PI,
+          4,
+          0.1,
+          10,
+        )
+      : new T.OrthographicCamera(-2, 2, 0.5, -0.5, 0.1, 10);
   rc.position.set(0, 0, 3);
   const ref = new T.WebGLRenderer(),
     rt = new T.WebGLRenderTarget(width, height);
@@ -159,7 +161,10 @@ async function probe(gpu: boolean, pbr = false) {
       frames.push({
         error,
         lateGreen: pixels[(8 * width + 54) * 4 + 1],
-        lateBlue: pixels[(8 * width + (pbr && frame === 2 ? 41 : 54)) * 4 + 2],
+        lateBlue:
+          pixels[
+            (8 * width + (pbr && !parallel && frame === 2 ? 41 : 54)) * 4 + 2
+          ],
       });
     }
     if (pbr) {

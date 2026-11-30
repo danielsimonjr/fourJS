@@ -12,13 +12,15 @@ Implements §14–§18 (§100, Part III) of [`docs/SPECIFICATION.md`](../../docs
 - **Property binding** — `createBinding` / `PropertyBinding`: paths resolved once, in-place writes that preserve identity and change hooks. Conflicting writers resolve last-started-wins via a claim registry shared by tweens and the mixer.
 - **Timelines** — `Timeline` with elapsed-space markers, seek suppression / `replayOnSeek`, and nestable `TimelineChild` entries.
 - **Clips and tracks** — `AnimationTrack` / `AnimationClip` (§17 shape; step, linear, and cubic interpolation) with clip events.
-- **Playback** — `AnimationMixer` (`prepare()` + `play()`, translation-only root-motion option) and `AnimationSystem` (priority 300, fixed-step advance, auto-untracks finished animations).
+- **Playback** — `AnimationMixer` (`prepare()` + `play()`, translation and rotation root-motion options) and `AnimationSystem` (priority 300, fixed-step advance, auto-untracks finished animations).
 
-## Staged / not yet implemented
+The animation controller supports state transitions and blend trees. Bone transforms and morph weights can be animation targets. Physics-animation blending uses the scene’s `PoseTarget` in `@fourjs/physics`.
 
-- State machines, blend trees, skeletal and morph-target animation (staged per plan P4-3).
-- Rotational root motion (translation-only ships; staged 2026-08-02).
-- Physics-animation blending itself lives in `@fourjs/physics` (§19), driven by `@fourjs/scene`'s `PoseTarget`.
+## Procedural clips
+
+Use `createRotationClip(duration, axis)` for one local turn and `createScaleAxisClip(duration, axis)` to scale that axis from zero to one. The axis defaults to X. `createShakeClip(duration, scale, random)` animates local position, and `createPulsationClip(duration, amplitude, random)` animates uniform scale. Both sample the supplied random source at clip creation and play back the stored keys.
+
+Set a scene node’s `transformAuthority` to `"animation"` before playing transform clips. For example, `new AnimationMixer(mesh).play(createRotationClip(2, "y"))` turns a mesh once in two seconds when the mixer advances. `createVisibilityClip(duration)` hides the target at the halfway point and restores it at the final key. `createMaterialColorClip(duration, colors, path?)` interpolates RGBA values on `material.baseColor` by default. Supply `"material.color"` for an unlit material.
 
 Unit tests are colocated in `tests/` per §92.
 

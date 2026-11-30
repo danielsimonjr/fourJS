@@ -22,7 +22,7 @@
  * measured what an eager pipeline costs every bundle.
  */
 
-import type { Node } from "@fourjs/scene";
+import type { Camera, Node } from "@fourjs/scene";
 import type { TextureCache } from "./gl-texture.js";
 import type { Matrix4 } from "@fourjs/math";
 import type {
@@ -121,7 +121,7 @@ export interface StandardPipeline {
   /** Switches the shadow comparison per draw (§49's `receiveShadow`). */
   setReceivesShadow(receiving: boolean): void;
   /** Uploads the eye position the specular lobe needs. */
-  setCameraPosition(x: number, y: number, z: number): void;
+  setCameraPosition(x: number, y: number, z: number, w?: number): void;
   /**
    * Selects the albedo, metal-roughness, emissive, normal and occlusion map
    * switches.
@@ -180,7 +180,7 @@ export interface StandardMaterialBindings extends StandardPipeline {
   applyViewLighting(
     program: StandardPipeline,
     lights: SceneLights,
-    cameraWorld: Matrix4,
+    camera: Camera,
     root: Node,
     textures: TextureCache,
   ): boolean;

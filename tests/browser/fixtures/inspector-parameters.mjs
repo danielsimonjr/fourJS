@@ -79,3 +79,51 @@ window.refreshInspector = () => {
   panel.refresh();
 };
 window.removeInspector = () => panel.dispose();
+
+import { FrameTimelineInspector } from "fourJS/diagnostics";
+import { countDraw, createRenderStatistics } from "@fourjs/render";
+import { Timeline } from "three/addons/inspector/tabs/Timeline.js";
+
+window.compareFrameTimelines = () => {
+  class Backend {
+    draw() {}
+  }
+  const backend = new Backend();
+  const upstream = new Timeline();
+  upstream.renderer = { backend, info: { frame: 0 }, inspector: { fps: 48 } };
+  upstream.startRecording();
+  const native = new FrameTimelineInspector(document.body);
+  const renderer = { statistics: createRenderStatistics() };
+  native.start();
+  for (let id = 1; id <= 3; id++) {
+    upstream.renderer.info.frame = id;
+    native.beginFrame(id, 1 / 48);
+    for (let count = 1; count <= id; count++) {
+      backend.draw({
+        object: { isMesh: true, count },
+        material: {},
+        geometry: {},
+        getDrawParameters: () => ({ vertexCount: 6 }),
+      });
+      native.pass("draw", renderer, () =>
+        countDraw(renderer.statistics, true, 6, count),
+      );
+    }
+  }
+  upstream.stopRecording();
+  native.stop();
+  const result = [
+    native.frames.map((frame) => [
+      frame.id,
+      frame.fps,
+      frame.calls.map((call) => call.triangles),
+    ]),
+    upstream.frames.map((frame) => [
+      frame.id,
+      frame.fps,
+      frame.calls.map((call) => call.details.triangles),
+    ]),
+  ];
+  native.dispose();
+  return result;
+};

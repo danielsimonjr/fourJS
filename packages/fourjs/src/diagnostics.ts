@@ -8,3 +8,8 @@ export {
   TextureInspector,
   type TexturePreviewRenderer,
 } from "./inspector-textures.js";
+export {
+  FrameTimelineInspector,
+  type TimelineFrame,
+  type TimelineCall,
+} from "./inspector-timeline.js";

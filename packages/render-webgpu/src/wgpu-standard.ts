@@ -815,7 +815,7 @@ ${
   let occlusion = mix(1.0, auxiliary.r, 1.0 + draw.surface.w);`
       : ""
   }
-  if(scatter.a>0.0 && dot(nHemi,lights.cameraPosition.xyz-input.worldPosition)<0.0){nHemi=-nHemi;}
+  if(scatter.a>0.0 && dot(nHemi,lights.cameraPosition.xyz-input.worldPosition*(1.0-lights.hemisphereGround.w))<0.0){nHemi=-nHemi;}
   ${
     surface.uvTransform
       ? `if(scatter.a>0.0 && draw.transmissionParams.y>0.0 && draw.volumeAttenuation.w>0.0){
@@ -827,13 +827,13 @@ ${
   }
   var coatTransmission = 1.0;
   let diffuseRough= ${surface.uvTransform ? "draw.diffuseRoughness" : "0.0"}*auxiliary.b;
-  let diffuseNV=clamp(dot(nHemi,normalize(lights.cameraPosition.xyz-input.worldPosition)),0.0,1.0);
+  let diffuseNV=clamp(dot(nHemi,normalize(lights.cameraPosition.xyz-input.worldPosition*(1.0-lights.hemisphereGround.w))),0.0,1.0);
   let diffuseColor=eonDiffuse(albedo,diffuseRough,diffuseNV,-1.0,0.0)*frontWeight;
   var shaded = (lights.ambientColor.xyz + hemisphereAmbient(normalLength, nHemi,input.worldPosition)${surface.uvTransform && surface.occlusion ? " + baked * (draw.lightMapIntensity / 3.14159265359)" : ""}) * diffuseColor${surface.occlusion ? " * occlusion" : ""};
   if(scatter.a>0.0){shaded += (lights.ambientColor.xyz + hemisphereAmbient(normalLength,-nHemi,input.worldPosition))*backColor${surface.occlusion ? " * occlusion" : ""};}
   if (normalLength > 0.0) {
     let n = nHemi;
-    let v = normalize(lights.cameraPosition.xyz - input.worldPosition);
+    let v = normalize(lights.cameraPosition.xyz - input.worldPosition*(1.0-lights.hemisphereGround.w));
     var aniso=vec4<f32>(0.0);
     ${surface.uvTransform ? `aniso=anisotropyFrame(n,${surface.anisotropyFrame === "tangent" ? "input.tangent" : "vec4<f32>(0.0)"},anisoDx,anisoDy,anisoU,anisoV,directionSample,draw.anisotropyFactors);` : ""}
     var film=vec4<f32>(0.0);
