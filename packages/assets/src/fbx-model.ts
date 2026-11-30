@@ -1,3 +1,4 @@
+import { FbxShapes } from "./fbx-shape.js";
 import {
   fbxMaterial,
   isFbxMaterialProperty,
@@ -76,8 +77,11 @@ export class FbxModelTable {
     this.budget.take(256);
     this.materials.set(header[0], fbxMaterial(header, shading, properties));
   }
-  private readonly edges: [string, string][] = [];
-  constructor(private readonly budget: ModelBudget) {}
+  readonly edges: [string, string][] = [];
+  readonly shapes: FbxShapes;
+  constructor(private readonly budget: ModelBudget) {
+    this.shapes = new FbxShapes(budget);
+  }
   model(header: string[], properties: string[][]) {
     const [id, name, kind] = header;
     if (!id || name === undefined || !kind || this.models.has(identifier(id)))

@@ -1,3 +1,4 @@
+import type { FbxMorphChannel } from "./fbx-shape.js";
 import {
   fbxLayerFields,
   FbxLayerBuilder,
@@ -26,6 +27,7 @@ export interface FbxMesh {
 
 /** Static mesh definitions and scene placements from an FBX 7 document. */
 export interface FbxAsset {
+  readonly morphChannels?: ReadonlyMap<string, readonly FbxMorphChannel[]>;
   readonly meshes: readonly FbxMesh[];
   readonly models: readonly FbxModel[];
   readonly materials: ReadonlyMap<
@@ -214,6 +216,7 @@ export function createFbxLoader(
           meshes,
           models: table.finish(meshes),
           materials: table.materials,
+          morphChannels: table.shapes.resolve(meshes, table.edges),
         };
       }
       const roots = records(settings.decode(bytes), budget);
@@ -243,6 +246,29 @@ export function createFbxLoader(
               props,
             );
         }
+        if (node.key === "Geometry" && node.values[2] === "Shape")
+          table.shapes.shape(
+            node.values[0],
+            node.values[1].replace(/^Geometry::/, ""),
+            array(node, "Indexes"),
+            array(node, "Vertices"),
+            node.children.some((c) => c.key === "Normals")
+              ? array(node, "Normals")
+              : undefined,
+          );
+        if (
+          node.key === "Deformer" &&
+          (node.values[2] === "BlendShape" ||
+            node.values[2] === "BlendShapeChannel")
+        )
+          table.shapes.deformer(
+            node.values,
+            node.children.find((c) => c.key === "DeformPercent")?.values[0] ??
+              0,
+            node.children.some((c) => c.key === "FullWeights")
+              ? array(node, "FullWeights")
+              : [],
+          );
         if (node.key !== "Geometry" || node.values[2] !== "Mesh") continue;
         const layers: FbxLayer[] = [];
         for (const l of node.children) {
@@ -282,6 +308,7 @@ export function createFbxLoader(
         meshes,
         models: table.finish(meshes),
         materials: table.materials,
+        morphChannels: table.shapes.resolve(meshes, table.edges),
       };
     },
   };

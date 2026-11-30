@@ -388,6 +388,11 @@ export type {
 export { createFbxLoader, type FbxMesh, type FbxAsset } from "./fbx.js";
 
 export type { FbxMaterial } from "./fbx-material.js";
+export {
+  setFbxMorphWeights,
+  type FbxMorphChannel,
+  type FbxShapeTarget,
+} from "./fbx-shape.js";
 export type { FbxRenderGeometry } from "./fbx-layers.js";
 export type { FbxModel, FbxTransform } from "./fbx-model.js";
 
