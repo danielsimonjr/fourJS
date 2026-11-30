@@ -276,3 +276,5 @@ export {
   type ColladaInstance,
   type ColladaMorphInstance,
 } from "./collada.js";
+
+export type { ColladaJointControl } from "./collada-joints.js";
