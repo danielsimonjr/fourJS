@@ -816,11 +816,12 @@ export function validateTextureSource(source: TextureSource): void {
     );
   }
   const mips = source.cubeMips ?? source.radianceMips;
-  if (source.radianceMips && (!half || source.cubeMips))
-    throw new RangeError("Invalid RGBA16F radiance cube mip chain.");
   if (
     mips &&
-    ((source.format !== undefined && source.format !== "rgba8unorm" && !half) ||
+    ((source.radianceMips && (!half || source.cubeMips)) ||
+      (source.format !== undefined &&
+        source.format !== "rgba8unorm" &&
+        !half) ||
       source.dimension !== "cube" ||
       !source.mipmaps ||
       !source.data ||

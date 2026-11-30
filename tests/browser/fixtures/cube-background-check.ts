@@ -1111,7 +1111,12 @@ export function registerCubeBackgroundTest(): void {
       (b) => window.fourCubeCameraProbe!(b as "webgl" | "webgpu"),
       info.project.name === "webgpu" ? "webgpu" : "webgl",
     );
-    const { ambient, near, far, ...image } = capture;
+    const { ambient, near, far, filtered, ...image } = capture;
+    // At the final 1×1 mip, seamless linear cube sampling mixes the red -Z face with green neighboring faces.
+    expect(filtered[0]).toBeGreaterThan(200);
+    expect(filtered[1]).toBeLessThan(55);
+    expect(filtered[0] + filtered[1]).toBe(255);
+    expect(filtered.slice(2)).toEqual([0, 255]);
     for (let c = 0; c < 3; c++)
       expect(ambient[c]).toBeCloseTo(
         [2, 1, 0.5][c] * Math.sqrt(4 * Math.PI),
@@ -1125,6 +1130,7 @@ export function registerCubeBackgroundTest(): void {
     expect(far[1]).toBeLessThanOrEqual(ambient[1] + 0.001);
     expect(image).toEqual({
       differences: 0,
+      masked: [0, 255, 0, 255],
       foreground: [255, 0, 0, 255],
       sampled: [255, 0, 0, 255],
       restored: true,

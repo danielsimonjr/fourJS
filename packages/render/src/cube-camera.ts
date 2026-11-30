@@ -179,12 +179,11 @@ export class CubeCamera extends Group {
         const stride = hdr ? 8 : 4;
         const faceBytes = (size: number) =>
           new Uint8Array(6 * size * size * stride);
-        const levels = Array.from(
-          this.texture.cubeMips ??
-            Array.from({ length: Math.floor(Math.log2(this.size)) }, (_, i) =>
-              faceBytes(Math.max(1, Math.floor(this.size / 2 ** (i + 1)))),
-            ),
-        );
+        const levels = this.texture.cubeMips
+          ? [...this.texture.cubeMips]
+          : Array.from({ length: Math.floor(Math.log2(this.size)) }, (_, i) =>
+              faceBytes(Math.floor(this.size / 2 ** (i + 1))),
+            );
         levels[level - 1] = captured;
         this.texture.source = {
           ...this.texture.source,
