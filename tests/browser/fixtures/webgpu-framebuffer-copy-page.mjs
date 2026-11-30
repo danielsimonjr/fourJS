@@ -129,3 +129,98 @@ window.probeGpuFramebufferCopy = async () => {
   return values;
 };
 document.body.dataset.gpuFramebufferCopy = "ready";
+
+import {
+  Scene,
+  OrthographicCamera,
+  createFullscreenViewport,
+} from "@fourjs/scene";
+import { step, float } from "three/tsl";
+window.probeGpuCanvasCopy = async () => {
+  const n = new WebgpuRenderer(),
+    r = new T.WebGPURenderer({ outputBufferType: T.UnsignedByteType });
+  const canvas = document.createElement("canvas");
+  document.body.append(canvas);
+  await n.initialize({ canvas, canvasCapture: true });
+  await r.init();
+  if (!r.backend.isWebGPUBackend)
+    throw Error("Reference requires native WebGPU.");
+  const ns = new Scene(),
+    nc = new OrthographicCamera(),
+    rs = new T.Scene(),
+    rc = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
+  rc.position.z = 1;
+  const mat = new T.MeshBasicNodeMaterial(),
+    g = new T.PlaneGeometry(2, 2);
+  const right = step(0.5, uv().x),
+    top = step(0.5, uv().y);
+  mat.fragmentNode = vec4(right, top, float(1).sub(right), 1);
+  rs.add(new T.Mesh(g, mat));
+  const dest = new Texture({
+      width: 8,
+      height: 8,
+      mipmaps: true,
+      role: "data",
+    }),
+    ret = [];
+  const staging = new Texture({
+    width: 4,
+    height: 4,
+    depth: 1,
+    dimension: "array",
+    role: "data",
+  });
+  try {
+    for (const size of [8, 12]) {
+      n.resize(size, size);
+      r.setSize(size, size, false);
+      const half = size / 2;
+      const views = [];
+      for (let iy = 0; iy < 2; iy++)
+        for (let ix = 0; ix < 2; ix++)
+          views.push({
+            ...createFullscreenViewport(nc),
+            normalized: false,
+            x: ix * half,
+            y: iy * half,
+            width: half,
+            height: half,
+            clearColor: [ix, iy, 1 - ix, 1],
+          });
+      n.render(ns, views);
+      copyWebgpuFramebufferToTexture(n, null, dest, {
+        mipLevel: 1,
+        region: new Rectangle2(half - 1, half - 1, 3, 2),
+      });
+      copyWebgpuTextureRegion(n, dest, staging, { sourceMip: 1 });
+      const actual = new Uint8Array(
+        await readWebgpuTextureSlice(n, { texture: staging, layer: 0 }),
+      );
+      r.render(rs, rc);
+      const ref = new T.FramebufferTexture(3, 2);
+      r.copyFramebufferToTexture(
+        ref,
+        new T.Vector4(half - 1, size - (half - 1) - 2, 3, 2),
+      );
+      const expected = await r.backend.copyTextureToBuffer(ref, 0, 0, 3, 2, 0);
+      ref.dispose();
+      for (let y = 0; y < 2; y++)
+        for (let x = 0; x < 3; x++)
+          for (let k = 0; k < 4; k++) {
+            const a = actual[(y * 4 + x) * 4 + k],
+              b = expected[((1 - y) * 3 + x) * 4 + k];
+            if (a !== b)
+              throw Error("Canvas copy mismatch " + [size, x, y, k, a, b]);
+          }
+      ret.push([...actual.slice(0, 12), ...actual.slice(16, 28)]);
+    }
+  } finally {
+    g.dispose();
+    mat.dispose();
+    dest.dispose();
+    staging.dispose();
+    n.dispose();
+    r.dispose();
+  }
+  return ret;
+};

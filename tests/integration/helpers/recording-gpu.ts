@@ -438,6 +438,9 @@ export function createRecordingGpu(
       record("context.configure", {
         format: configuration.format,
         alphaMode: configuration.alphaMode,
+        ...(configuration.usage === undefined
+          ? {}
+          : { usage: configuration.usage }),
       });
     },
     unconfigure: (): void => {

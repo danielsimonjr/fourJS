@@ -837,6 +837,7 @@ export class WebgpuRenderer implements Renderer {
   } satisfies RendererCapabilities);
 
   #canvas: WebgpuCanvas | null = null;
+  #canvasCapture = false;
 
   #context: GpuCanvasContext | null = null;
 
@@ -1181,7 +1182,12 @@ export class WebgpuRenderer implements Renderer {
    * is a deliberate departure from the WebGL backend's compile-at-init —
    * `wgpu-pipeline-cache.ts` carries the measured argument.
    */
-  async initialize(options?: RendererOptions): Promise<void> {
+  async initialize(
+    options?: RendererOptions & {
+      /** Configure an RGBA8 canvas that can be copied before presentation. */
+      canvasCapture?: boolean;
+    },
+  ): Promise<void> {
     this.#assertUsable("initialize");
     if (this.#device !== null) {
       throw new FourError(
@@ -1249,12 +1255,22 @@ export class WebgpuRenderer implements Renderer {
     this.#canvas = canvas;
     this.#device = device;
     this.#context = context;
-    this.#format = gpu.getPreferredCanvasFormat?.() ?? FALLBACK_CANVAS_FORMAT;
+    this.#canvasCapture = options?.canvasCapture === true;
+    // RGBA8 is a standard canvas format; raw copies then preserve channel order even on BGRA-native hosts.
+    this.#format = this.#canvasCapture
+      ? "rgba8unorm"
+      : (gpu.getPreferredCanvasFormat?.() ?? FALLBACK_CANVAS_FORMAT);
     this.#capabilities = readCapabilities(device);
 
     context.configure({
       device,
       format: this.#format,
+      ...(this.#canvasCapture
+        ? {
+            usage:
+              GPU_TEXTURE_USAGE.RENDER_ATTACHMENT | GPU_TEXTURE_USAGE.COPY_SRC,
+          }
+        : {}),
       // Straight alpha, so a canvas composites with the page exactly as the
       // WebGL backend's `alpha: true` drawing buffer does (§60a).
       alphaMode: "premultiplied",
@@ -3358,6 +3374,8 @@ export class WebgpuRenderer implements Renderer {
       this.#renderTargets,
       this.#textures,
       this.#geometries,
+      this.#canvasCapture ? this.#context : null,
+      this.#canvas,
     ] as const;
   }
 
