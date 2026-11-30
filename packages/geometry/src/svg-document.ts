@@ -25,6 +25,7 @@
 import { FourError } from "@fourjs/core";
 import { Matrix3 } from "@fourjs/math";
 
+import type { StrokeLineCap, StrokeLineJoin } from "./tessellation.js";
 import { Path, type FillRule } from "./path.js";
 import {
   DEFAULT_MAXIMUM_PATH_DATA_LENGTH,
@@ -80,6 +81,14 @@ export interface SvgViewBox {
   readonly height: number;
 }
 
+/** Geometric stroke presentation, measured in the transformed path's coordinate space. */
+export interface SvgStrokeStyle {
+  readonly width: number;
+  readonly lineCap: StrokeLineCap;
+  readonly lineJoin: StrokeLineJoin;
+  readonly miterLimit: number;
+}
+
 /**
  * One geometry element recovered from an SVG document, with the
  * presentation attributes that have a home on {@link Path} or that a
@@ -89,6 +98,7 @@ export interface SvgDocumentPath {
   readonly path: Path;
   readonly fill: string | undefined;
   readonly stroke: string | undefined;
+  readonly strokeStyle: SvgStrokeStyle;
 }
 
 /** Parsed SVG document: paths in document order, plus the root `viewBox`. */
@@ -100,6 +110,7 @@ export interface SvgDocument {
 interface Presentation {
   fill: string | undefined;
   stroke: string | undefined;
+  strokeStyle: SvgStrokeStyle;
   fillRule: FillRule;
   transform: Matrix3;
 }
@@ -153,6 +164,12 @@ export function parseSvgDocument(
     {
       fill: undefined,
       stroke: undefined,
+      strokeStyle: {
+        width: 1,
+        lineCap: "butt",
+        lineJoin: "miter",
+        miterLimit: 4,
+      },
       fillRule: "nonzero",
       transform: new Matrix3(),
     },
@@ -206,8 +223,14 @@ export function parseSvgDocument(
       built.fillRule = current.fillRule;
       const path = applyPathTransform(built, current.transform);
       path.fillRule = current.fillRule;
+      const e = current.transform.elements;
+      const scale = Math.sqrt(Math.abs(e[0] * e[4] - e[1] * e[3]));
       paths.push({
         path,
+        strokeStyle: {
+          ...current.strokeStyle,
+          width: current.strokeStyle.width * scale,
+        },
         fill: current.fill,
         stroke: current.stroke,
       });
@@ -548,7 +571,49 @@ function inherit(
   if (local !== undefined && local.trim() !== "") {
     transform.multiply(parseTransform(local));
   }
-  return { fill, stroke, fillRule, transform };
+  const inherited = parent.strokeStyle;
+  const cap = attributes.get("stroke-linecap");
+  const join = attributes.get("stroke-linejoin");
+  const rawLimit = Number(attributes.get("stroke-miterlimit"));
+  const strokeStyle = {
+    width: strokeWidth(attributes.get("stroke-width"), inherited.width),
+    lineCap:
+      cap === "round" || cap === "square" || cap === "butt"
+        ? cap
+        : inherited.lineCap,
+    lineJoin:
+      join === "round" ||
+      join === "bevel" ||
+      join === "miter" ||
+      join === "miter-clip"
+        ? join
+        : inherited.lineJoin,
+    miterLimit:
+      Number.isFinite(rawLimit) && rawLimit >= 1
+        ? rawLimit
+        : inherited.miterLimit,
+  } satisfies SvgStrokeStyle;
+  return { fill, stroke, fillRule, transform, strokeStyle };
+}
+
+/** SVGLoader's default conversion from physical lengths to user pixels is 90 DPI. */
+function strokeWidth(raw: string | undefined, fallback: number): number {
+  if (!raw) return fallback;
+  const match =
+    /^([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)(px|in|cm|mm|pt|pc)?$/i.exec(
+      raw.trim(),
+    );
+  if (!match) return fallback;
+  const scale: Record<string, number> = {
+    px: 1,
+    in: 90,
+    cm: 90 / 2.54,
+    mm: 90 / 25.4,
+    pt: 90 / 72,
+    pc: 15,
+  };
+  const width = Number(match[1]) * scale[(match[2] ?? "px").toLowerCase()];
+  return Number.isFinite(width) ? Math.max(0, width) : fallback;
 }
 
 function parseFillRule(value: string | undefined): FillRule | undefined {
