@@ -39,7 +39,10 @@ async function sample(gpu: boolean) {
     specular: 0xdb9463,
     shininess: 9,
   });
-  const mesh = new THREE.Mesh(shape, diffuse as THREE.Material);
+  const mesh = new THREE.Mesh<THREE.PlaneGeometry, THREE.Material>(
+    shape,
+    diffuse,
+  );
   const ambient = new THREE.AmbientLight(0xcde4ff, 0.48);
   const sun = new THREE.DirectionalLight(0xffe2cf, 1.7);
   sun.position.set(1.3, 0.2, 2.4);
