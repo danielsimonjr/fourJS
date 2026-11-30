@@ -35,9 +35,8 @@ export async function queryWebglBoundsVisibility(
   boxes: readonly Box3[],
 ): Promise<boolean[]> {
   const [gl, targets] = renderer[webglTargetResources]();
-  const framebuffer = renderer.contextLost
-    ? null
-    : targets?.acquire(target)?.framebuffer;
+  const record = renderer.contextLost ? null : targets?.acquire(target);
+  const framebuffer = record?.multisample?.framebuffer ?? record?.framebuffer;
   if (!gl || !framebuffer || !target.depth)
     throw new FourError(
       "INVALID_APPLICATION_STATE",

@@ -34,6 +34,7 @@ export type TransientTargetSpec =
       readonly width: number;
       readonly height: number;
       readonly format?: RenderTargetFormat;
+      readonly samples?: number;
       readonly depth?: boolean;
       readonly depthTexture?: boolean;
       /**
@@ -48,6 +49,7 @@ export type TransientTargetSpec =
       /** Fraction of the view size handed to `RenderGraph.execute` (1 = full). */
       readonly scale: number;
       readonly format?: RenderTargetFormat;
+      readonly samples?: number;
       readonly depth?: boolean;
       readonly depthTexture?: boolean;
       /**
@@ -64,6 +66,7 @@ export interface TransientTargetKey {
   readonly width: number;
   readonly height: number;
   readonly format: RenderTargetFormat;
+  readonly samples?: number;
   readonly depth: boolean;
   readonly depthTexture: boolean;
 }
@@ -117,7 +120,8 @@ export interface TransientTargetPool {
 export function transientKeyString(key: TransientTargetKey): string {
   return (
     `${String(key.width)}x${String(key.height)}:${key.format}` +
-    `:d${key.depth ? "1" : "0"}t${key.depthTexture ? "1" : "0"}`
+    `:d${key.depth ? "1" : "0"}t${key.depthTexture ? "1" : "0"}` +
+    (key.samples && key.samples > 1 ? ":s" + key.samples : "")
   );
 }
 
@@ -221,6 +225,7 @@ export function resolveTransientSpec(
     width,
     height,
     format: spec.format ?? "rgba8",
+    ...(spec.samples !== undefined && { samples: spec.samples }),
     depth: (spec.depth ?? true) || depthTexture,
     depthTexture,
   };
@@ -252,6 +257,7 @@ export class RenderTargetPool implements TransientTargetPool {
       width: key.width,
       height: key.height,
       format: key.format,
+      samples: key.samples,
       depth: key.depth,
       depthTexture: key.depthTexture,
     });

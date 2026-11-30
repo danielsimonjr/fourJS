@@ -16,11 +16,21 @@ void main(){albedo=vec4(uv,0.0,1.0);position=vec4(uv*4.0,-0.5,0.5);}`,
 @fragment fn fs(@location(0) uv:vec2f)->Outputs {return Outputs(vec4f(uv,0.0,1.0),vec4f(uv*4.0,-0.5,0.5));}`,
 };
 /** Writes two formats in one native draw, resizes both outputs and reads their distinct texels. */
-async function probeMrt(backend: "webgl" | "webgpu") {
+async function probeMrt(backend: "webgl" | "webgpu", samples = 1) {
   const renderer =
     backend === "webgl" ? new WebglRenderer() : new WebgpuRenderer();
-  const albedo = new RenderTarget({ width: 2, height: 2, depth: false }),
-    position = new RenderTarget({ width: 2, height: 2, format: "rgba16float" });
+  const albedo = new RenderTarget({
+      width: 2,
+      height: 2,
+      depth: false,
+      samples,
+    }),
+    position = new RenderTarget({
+      width: 2,
+      height: 2,
+      format: "rgba16float",
+      samples,
+    });
   const glPass = new WebglColorAttachmentPass(shader),
     gpuPass = new WebgpuColorAttachmentPass(shader);
   const draw = () => {
@@ -112,6 +122,7 @@ import {
 async function probeSlice(
   backend: "webgl" | "webgpu",
   kind: "array" | "srgb" | "3d",
+  samples = 1,
 ) {
   const renderer =
     backend === "webgl" ? new WebglRenderer() : new WebgpuRenderer();
@@ -128,7 +139,7 @@ async function probeSlice(
     mipmaps: true,
     filter: "nearest",
   });
-  const target = new TextureSliceTarget({ texture, layer: 0 });
+  const target = new TextureSliceTarget({ texture, layer: 0 }, { samples });
   const geo = planeGeometry({ width: 2, height: 1 }),
     mat = new UnlitMaterial({ color: [half ? 2 : 0.5, 0, 0, 1] });
   const read = async (layer: number, mipLevel = 0) => {

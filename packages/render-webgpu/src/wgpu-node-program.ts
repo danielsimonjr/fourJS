@@ -1,6 +1,11 @@
 import { materialFace } from "@fourjs/render";
 import { wgpuPrimitive } from "./wgpu-material-face.js";
 import { biasKey, biasState, polygonBias } from "./wgpu-depth-bias.js";
+import {
+  createTargetPipeline,
+  targetColorAttachment,
+  targetPipeline,
+} from "./wgpu-multisample.js";
 import { forwardClipZ, cameraDepthShader } from "./camera-depth.js";
 import { countDraw, submitMeshDraw } from "./wgpu-geometry.js";
 import { fogFragmentEntry } from "./wgpu-fog.js";
@@ -1349,10 +1354,17 @@ export class WgpuNodePipelineStore
       label: "fourJS:effect:graph",
       // "load", not "clear" — §70's replace contract, `wgpu-effect.ts`.
       colorAttachments: [
-        { view: colorView(), loadOp: "load", storeOp: "store" },
+        targetColorAttachment(
+          colorView(),
+          destination
+            ? this.#host.renderTargets.acquire(destination)?.multisampleView
+            : undefined,
+        ),
       ],
     });
-    renderPass.setPipeline(pipeline);
+    renderPass.setPipeline(
+      targetPipeline(device, pipeline, destination?.samples ?? 1),
+    );
     if (textureGroup !== null) {
       renderPass.setBindGroup(NODE_SCREEN_TEXTURE_GROUP, textureGroup);
     }
@@ -1776,7 +1788,7 @@ export class WgpuNodePipelineStore
       return existing;
     }
     const blend = blendStateFor(state.blend);
-    const pipeline = this.#host.device.createRenderPipeline({
+    const pipeline = createTargetPipeline(this.#host.device, {
       label: `fourJS:node|${key}`,
       layout: record.pipelineLayout,
       vertex: {

@@ -1,3 +1,4 @@
+import { createTargetPipeline, targetPipeline } from "./wgpu-multisample.js";
 import { FourError } from "@fourjs/core";
 import type { Box3, Matrix4 } from "@fourjs/math";
 import { projectVisibilityBounds, type RenderTarget } from "@fourjs/render";
@@ -31,7 +32,7 @@ function visibilityPipeline(
       }
       @fragment fn fs() {}`,
     });
-    pipeline = device.createRenderPipeline({
+    pipeline = createTargetPipeline(device, {
       layout: device.createPipelineLayout({ bindGroupLayouts: [] }),
       vertex: { module, entryPoint: "vs", buffers: [] },
       fragment: { module, entryPoint: "fs", targets: [] },
@@ -57,7 +58,7 @@ export async function queryWebgpuBoundsVisibility(
   viewProjection: Matrix4,
   boxes: readonly Box3[],
 ): Promise<boolean[]> {
-  const { device, depthView, depthFormat } =
+  const { device, depthView, depthFormat, samples } =
     renderer[webgpuVisibilityTarget](target);
   const regions = boxes.map((box) =>
     projectVisibilityBounds(box, viewProjection, target.width, target.height),
@@ -124,7 +125,7 @@ export async function queryWebgpuBoundsVisibility(
             "UNSUPPORTED_GPU_FEATURE",
             "WebGPU query readback unavailable.",
           );
-        pass.setPipeline(pipeline);
+        pass.setPipeline(targetPipeline(device, pipeline, samples));
         for (let i = 0; i < batch.length; i++) {
           const { region } = batch[i];
           pass.setViewport(

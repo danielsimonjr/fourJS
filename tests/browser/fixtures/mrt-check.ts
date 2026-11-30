@@ -25,6 +25,17 @@ export function registerMrtTest(backend: "webgl" | "webgpu"): void {
     await page.addScriptTag({ content: bundle.output[0].code });
     const [albedo, position, resized, meshAlbedo, meshPosition] =
       await page.evaluate((b) => window.probeMrt(b), backend);
+    const multisampled = await page.evaluate(
+      (b) => window.probeMrt(b, 4),
+      backend,
+    );
+    expect(multisampled).toEqual([
+      albedo,
+      position,
+      resized,
+      meshAlbedo,
+      meshPosition,
+    ]);
     expect(albedo).toEqual([
       64, 64, 0, 255, 191, 64, 0, 255, 64, 191, 0, 255, 191, 191, 0, 255,
     ]);
@@ -48,6 +59,11 @@ export function registerMrtTest(backend: "webgl" | "webgpu"): void {
         backend,
         dimension,
       ] as const);
+      const resolved = await page.evaluate(
+        ([r, d]) => window.probeSlice(r, d, 4),
+        [backend, dimension] as const,
+      );
+      expect(resolved).toEqual(result);
       const max = dimension === "3d" ? 1 : 255;
       const red = dimension === "array" ? 128 : dimension === "srgb" ? 188 : 2,
         blue = dimension === "3d" ? 3 : 255;
