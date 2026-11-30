@@ -74,7 +74,12 @@ export function setCubeBackground(
     const result = new Matrix4();
     cameraMatrix = (world) => result.multiplyMatrices(inverse, world);
   }
-  (backgrounds ??= new WeakMap()).set(root, { texture, intensity, blurriness, cameraMatrix });
+  (backgrounds ??= new WeakMap()).set(root, {
+    texture,
+    intensity,
+    blurriness,
+    cameraMatrix,
+  });
 }
 
 /** Returns the background settings while the assigned cube is live. */
