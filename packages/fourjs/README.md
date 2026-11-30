@@ -25,7 +25,7 @@ Use `createGroundedSkybox(panorama, height, radius)` to surround a scene with a 
 
 For Quick Look placement, pass `{ anchoring: { type: "plane", alignment: "vertical" } }` as the second argument to `exportMeshSceneUsdz`. Plane alignment defaults to horizontal. Omit anchoring to export the scene without AR placement metadata.
 
-`exportMeshSceneUsdz(root)` writes a static triangle-mesh hierarchy to a USDZ package. It exports authored positions, indices, normals, UVs, vertex display colors and opacity, visibility, local transforms, and standard, Lambert or unlit material values. Geometry is exported in bind pose.
+`exportMeshSceneUsdz(root)` writes a mesh, line-segment and point hierarchy to a USDZ package. Each nonempty material group becomes a separately bound USD geometry prim under the original transform. Draw ranges select complete primitives and retain overlapping group draws, vertex attributes, point IDs and curve widths. A single material applies across the selected range. It exports authored positions, indices, normals, UVs, vertex display colors and opacity, visibility, local transforms, and standard, Lambert or unlit material values. Geometry is exported in bind pose.
 
 USDZ scene export embeds CPU-backed RGBA8 images in the package. Shared images and materials are stored once when their interpretation agrees. USD Preview Surface represents base color and opacity, emissive, metallic/roughness, normal, occlusion, clearcoat and clearcoat roughness maps. Each binding preserves its UV set, transform and independent wrap axes. Lambert surfaces use diffuse color with zero dielectric reflection. Unlit surfaces use emission. Normal images encode signed green orientation and normal scale in raw texels. Preview renderers derive the normal frame from mesh UVs and choose texture filtering. The export covers the listed Preview Surface inputs. Additional physical lobes and clearcoat-normal maps require another material model.
 
@@ -331,7 +331,7 @@ Add an `ArrowGuide` to a scene or parent node to mark a direction in its local c
 
 Add a `SkeletonGuide` for a native skeleton to the scene, then call `guide.updatePose()` after sampling animation. Lines connect each joint to its nearest ancestor in the same rig, including across intermediate transform nodes. The guide can have its own transformed parent. Call `guide.dispose()` when removing it permanently.
 
-`new SceneCollisionIndex(root, include)` captures selected triangle renderables and their current world transforms into a shared spatial index. Query with rays, spheres or capsules. `sourceOf(triangleIndex)` identifies the original renderable and local face. `resolveCapsule(capsule, translation)` computes a correction across multiple surfaces and leaves the supplied capsule in place.
+`new SceneCollisionIndex(root, include)` captures selected triangle renderables and their current world transforms into a shared spatial index. Query with rays, spheres or capsules. Use `resolveSphere(sphere, translation)` to separate a sphere from all penetrating surfaces, including corners. `sourceOf(triangleIndex)` identifies the original renderable and local face. `resolveCapsule(capsule, translation)` computes a correction across multiple surfaces and leaves the supplied capsule in place.
 
 `createUsdSceneLoader({ images, variantSelections, readExternalLayer })` loads, composes and instantiates a USDA, USDC or USDZ scene through AssetManager. Image decoding uses the optional native image pipeline settings.
 

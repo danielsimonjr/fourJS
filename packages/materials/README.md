@@ -6,6 +6,8 @@ Implements the MVP tier of §57–60 in [`docs/SPECIFICATION.md`](../../docs/SPE
 
 `PointMaterial` controls the size, perspective attenuation, base color, vertex colors, sprite texture and alpha cutoff of a native `PointCloud`. Set `sizeAttenuation: false` for constant pixel footprints.
 
+`HullOutlineMaterial` shades expanded back faces for closed triangle meshes with normals. Its mutable `thickness` is measured in clip space. `setColor([r,g,b])` updates the linear ink color. For other view-dependent shaders, `ShaderGraphBuilder.modelViewProjection()` supplies the current draw's model-to-clip transform in surface graphs.
+
 ## What's here
 
 - **`Material`** — the §57 base: the seven shared members (`stencil` among them, R-7) every class below extends.
@@ -114,8 +116,12 @@ Use `a.distance(b)` for scalar or vector distance, `a.cross(b)` for a right-hand
 
 Shader expressions also support componentwise `value.clamp(low, high)`, cubic interpolation with `value.smoothstep(low, high)`, direction refraction with `incident.refract(unitNormal, eta)`, and normal orientation with `normal.faceForward(incident, referenceNormal)`. Refraction returns a zero vector during total internal reflection.
 
+Fragment shader expressions support `dFdx()`, `dFdy()` and `fwidth()` on floats and vectors. The derivatives measure change per pixel, with positive Y pointing up on both backends. They can drive an antialiased edge in the color graph. Vertex displacement cannot use fragment derivatives.
+
 A shader texture sample accepts `.level(lod)` to select a mip level and `.bias(offset)` to offset the derivative-selected level. Both take a scalar expression. For example, `builder.texture(map).level(2)` samples mip two. Explicit levels work in vertex displacement and fragment color. Biased samples require a fragment stage.
 
 ### Custom blending
 
 Assign a mode from `customBlending({ equation, src, dst, equationAlpha, srcAlpha, dstAlpha, constant })` to a material’s `blendMode`. Omitted alpha settings inherit the RGB settings. The constant is an RGBA tuple in the range 0 to 1. WebGL2 requires RGB source and destination factors to use the same kind of constant when both use one. The mode is immutable and can be shared. Assign another mode to change the blend state between draws. Set `transparent` when the material needs transparent draw ordering.
+
+Use `sample.grad(dx, dy)` to select a mip from explicit spatial gradients in the fragment stage. Supply two `vec2` gradients for a 2D or array texture and two `vec3` gradients for a volume or cube. An array sample still takes its layer from the coordinate’s third component.

@@ -243,8 +243,12 @@ function nodeExpression(
         ? VERTEX_ATTRIBUTE_REFERENCES[node.name]
         : VARYING_NAMES[node.name];
     case "texture":
+      if (node.grad)
+        return `textureGrad(s_${node.name}, n${node.uv}, n${node.grad[0]}, n${node.grad[1]})`;
       const lod = node.level ?? node.bias;
       return `${node.level !== undefined ? "textureLod" : "texture"}(s_${node.name}, n${String(node.uv)}${lod !== undefined ? ", n" + String(lod) : ""})`;
+    case "modelViewProjection":
+      return "(viewProjection * model)";
     case "time":
       return "time";
     case "compose":
@@ -575,14 +579,20 @@ export function emitShaderGraphGlsl(
   fragment += "uniform float opacity;\n";
   fragment += emitTimeDeclaration(graph, analysis.colorReachable);
   fragment += emitUniformDeclarations(graph, analysis.colorReachable);
+  const usesMatcap = graph.nodes.some(
+    (node, i) => node.kind === "matcapUv" && analysis.colorReachable[i],
+  );
   if (
+    usesMatcap ||
     graph.nodes.some(
-      (node, i) => node.kind === "matcapUv" && analysis.colorReachable[i],
+      (node, i) =>
+        node.kind === "modelViewProjection" && analysis.colorReachable[i],
     )
   ) {
-    fragment += `uniform mat4 viewProjection;
-uniform mat4 model;
-// The perspective clip-W row is parallel to camera forward. Removing its
+    fragment += "uniform mat4 viewProjection;\nuniform mat4 model;\n";
+  }
+  if (usesMatcap) {
+    fragment += `// The perspective clip-W row is parallel to camera forward. Removing its
 // component from the projection's Y row also handles off-axis frusta.
 vec2 matcapUv(vec3 position, vec3 normal, vec3 eye) {
   vec3 right = vec3(viewProjection[0].x, viewProjection[1].x, viewProjection[2].x);
