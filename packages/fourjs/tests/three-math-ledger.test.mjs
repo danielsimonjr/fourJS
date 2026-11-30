@@ -45,10 +45,15 @@ it("accounts for every public r187 callable in each inventoried family", () => {
       ...publicMethods(counterpart, "static "),
     ]);
     const direct = expected.filter((name) => nativeNames.has(name));
-    const directList = section
-      .split("Same-name native operations include ")[1]
-      .split(".\n")[0];
-    for (const name of direct) expect(directList).toContain("`" + name + "`");
+    const directTable = section
+      .split("Same-name native callables")[1]
+      .split("\n\n")[0];
+    for (const name of direct) {
+      const row = directTable
+        .split("\n")
+        .find((line) => line.includes("`" + name + "`"));
+      expect(row, type + "." + name).toMatch(/\.test\.(ts|mjs)\)/);
+    }
     const counts = summary.split("|").slice(2, 5).map(Number);
     expect(counts[0]).toBe(expected.length);
     expect(counts[1]).toBe(direct.length);

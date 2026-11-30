@@ -1,6 +1,8 @@
 import { expect, it } from "vitest";
 import * as THREE from "three";
 import {
+  Box3,
+  Sphere,
   Euler,
   Matrix4,
   Quaternion,
@@ -92,4 +94,30 @@ it("interpolates two-, three- and four-component values and clears degenerate ou
     expect(new Triangle().getInterpolation(p, a, b, c, a)).toBeNull();
     expect(a.toArray().every((v) => v === 0)).toBe(true);
   }
+});
+
+it("matches r187 attribute bounds and bounding spheres, including empty inputs", () => {
+  for (const points of [[], [-3, 8, 2, 4, -1, 2, 5, 7, 9]]) {
+    const attr = new THREE.Float32BufferAttribute(points, 3);
+    const native = new Box3()
+      .setFromBufferAttribute(attr)
+      .getBoundingSphere(new Sphere());
+    const upstream = new THREE.Box3()
+      .setFromBufferAttribute(attr)
+      .getBoundingSphere(new THREE.Sphere());
+    expect(native.center.toArray()).toEqual(upstream.center.toArray());
+    expect(native.radius).toBeCloseTo(upstream.radius, 12);
+  }
+});
+it("rotates native vectors through Euler and axis-angle quaternion composition", () => {
+  const e = new Euler(0.3, 0.6, -0.7, "ZXY"),
+    v = new Vector3(2, -3, 4),
+    ref = new THREE.Vector3(2, -3, 4);
+  const a = v.clone().applyQuaternion(new Quaternion().setFromEuler(e)),
+    b = ref.clone().applyEuler(new THREE.Euler(...e));
+  a.toArray().forEach((n, i) => expect(n).toBeCloseTo(b.toArray()[i], 12));
+  const axis = new Vector3(3, 1, -2).normalize();
+  v.applyQuaternion(new Quaternion().setFromAxisAngle(axis, -0.75));
+  ref.applyAxisAngle(new THREE.Vector3(...axis), -0.75);
+  v.toArray().forEach((n, i) => expect(n).toBeCloseTo(ref.toArray()[i], 12));
 });
