@@ -6,6 +6,11 @@ Implements §45 and §98 of [`docs/SPECIFICATION.md`](../../docs/SPECIFICATION.m
 
 Imported glTF skins use per-mesh CPU deformation with native standard shading. Animation weights blend morph targets in bind space before the joint palette deforms positions and normals. Colour, depth, picking and shadow passes read the resulting geometry. Instances share their authored bind geometry.
 
+## USDZ scene export
+
+
+USDZ scene export embeds CPU-backed RGBA8 images in the package. Shared images and materials are stored once when their interpretation agrees. USD Preview Surface represents base color and opacity, emissive, metallic/roughness, normal, occlusion, clearcoat and clearcoat roughness maps. Each binding preserves its UV set, transform and independent wrap axes. Lambert surfaces use diffuse color with zero dielectric reflection. Unlit surfaces use emission. Normal images encode signed green orientation and normal scale in raw texels. Preview renderers derive the normal frame from mesh UVs and choose texture filtering. The export covers the listed Preview Surface inputs. Additional physical lobes and clearcoat-normal maps require another material model.
+
 ## What's here
 
 - **`Application`** — the §45 composition root and the only API this package owns rather than re-exports: it wires the §10 fixed-step scheduler, the §39 system registry, world-transform resolution, and the `fixedUpdate` / `update` / `render` events (`ApplicationEventMap`), with an optional injected renderer.
@@ -286,7 +291,6 @@ Add a `SkeletonGuide` for a native skeleton to the scene, then call `guide.updat
 
 Call `instantiateTds(asset, resolveTexture)` to build a scene from a decoded 3D Studio file. The root applies the file's unit scale. The optional resolver supplies externally owned diffuse and specular textures. The instance owns its meshes, geometries and materials.
 
-`exportMeshSceneUsdz(root)` writes a static triangle-mesh hierarchy to a USDZ package. It exports authored positions, indices, normals, UVs, visibility, local transforms, and uniform standard or unlit material values. Geometry is exported in bind pose.
 
 `exportMeshSceneObj(root, materialName?)` writes authored triangle meshes, line segments and points in world coordinates, including transforms inherited from outside the subtree. Material references use native IDs unless a resolver supplies names from your MTL library.
 
