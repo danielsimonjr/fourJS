@@ -176,3 +176,9 @@ preserves valid authored lists, including repeated labels, and scene export
 writes them into mesh `extras.targetNames`. Meshes with different label lists
 can share geometry accessors. The exporter comparison checks r187 output and
 the importer comparison reopens the native GLB in r187.
+
+Scene export writes editable pivots using a container and an oppositely offset
+content node, following r187 GLTFExporter. When position is animated, a parent
+carries the translation track so playback agrees in readers that restore the
+pivot and readers that consume only ordinary glTF transforms. Rotation and
+scale animate the pivot container, and weight tracks target the mesh.

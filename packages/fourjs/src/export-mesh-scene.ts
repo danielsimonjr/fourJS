@@ -271,6 +271,13 @@ export function exportMeshSceneGlb(
       ordered.push(child);
     }
   }
+  // Keep authored indices stable. Payload nodes for pivoted objects follow the authored nodes.
+  const pivotContents = new Map<number, number>();
+  for (const [index, node] of ordered.entries()) {
+    const { pivot, matrixAutoUpdate } = node.transform;
+    if (matrixAutoUpdate && (pivot.x || pivot.y || pivot.z))
+      pivotContents.set(index, ordered.length + pivotContents.size);
+  }
   if (options.instances)
     for (const node of options.instances.keys()) {
       if (!(node instanceof Mesh) || !indices.has(node))
@@ -286,7 +293,23 @@ export function exportMeshSceneGlb(
   const animatedNodes = new Set(
     animations.flatMap((clip) => clip.channels.map((channel) => channel.node)),
   );
-  for (const node of ordered) {
+  // Isolate animated translations so generic glTF players and loaders that restore
+  // editable pivots agree on the position track without modifying Hermite tangents.
+  const rotatingPivots = new Map<number, number>();
+  for (const clip of animations)
+    for (const channel of clip.channels) {
+      if (
+        channel.path === "translation" &&
+        pivotContents.has(channel.node) &&
+        !rotatingPivots.has(channel.node)
+      )
+        rotatingPivots.set(
+          channel.node,
+          ordered.length + pivotContents.size + rotatingPivots.size,
+        );
+    }
+  for (const [index, node] of ordered.entries()) {
+    const contentIndex = pivotContents.get(index);
     const children = node.children
       .filter((child) => indices.has(child))
       .map((child) => indices.get(child)!);
@@ -302,7 +325,7 @@ export function exportMeshSceneGlb(
             throw new RangeError(
               "A skeleton bone lies outside the exported subtree.",
             );
-          return index;
+          return pivotContents.get(index) ?? index;
         });
         skin = { joints, inverseBindMatrices: rig.inverseBindMatrices };
         skins.set(rig, skin);
@@ -331,20 +354,22 @@ export function exportMeshSceneGlb(
       } else surface = surfaceFor(node.material);
     }
     let trs: GlbMeshNode["trs"];
-    if (options.trs || animatedNodes.has(indices.get(node)!)) {
+    if (options.trs || contentIndex !== undefined || animatedNodes.has(index)) {
       const { matrixAutoUpdate, pivot, position, rotation, scale } =
         node.transform;
-      if (!matrixAutoUpdate || pivot.x || pivot.y || pivot.z)
-        throw new RangeError(
-          "glTF TRS export requires authored TRS and a zero pivot.",
-        );
+      if (!matrixAutoUpdate)
+        throw new RangeError("glTF TRS export requires authored TRS.");
       trs = {
-        translation: [position.x, position.y, position.z],
+        translation: [
+          position.x + pivot.x,
+          position.y + pivot.y,
+          position.z + pivot.z,
+        ],
         rotation: [rotation.x, rotation.y, rotation.z, rotation.w],
         scale: [scale.x, scale.y, scale.z],
       };
     }
-    nodes.push({
+    const content: GlbMeshNode = {
       light: options.lights ? readLight(node) : undefined,
       camera:
         options.cameras && node instanceof Camera
@@ -354,16 +379,10 @@ export function exportMeshSceneGlb(
       draws,
       instances: options.instances?.get(node),
       skin,
-      name: node.name || undefined,
-      extras: node.metadata["gltfExtras"],
       writeMeshExtensions:
         node instanceof Mesh && options.meshExtensionWriters
           ? () => writeExtensions(node, options.meshExtensionWriters)
           : undefined,
-      generatedExtensions: writeExtensions(node, options.nodeExtensionWriters),
-      customExtensions: options.includeCustomExtensions
-        ? node.metadata["gltfExtensions"]
-        : undefined,
       geometry: node instanceof Mesh ? node.bindGeometry : undefined,
       targetNames:
         node instanceof Mesh
@@ -373,15 +392,70 @@ export function exportMeshSceneGlb(
         node instanceof Mesh && node.morphTargetWeights
           ? Array.from(node.morphTargetWeights)
           : undefined,
+      children,
+    };
+    const authored = {
+      name: node.name || undefined,
+      extras: node.metadata["gltfExtras"],
+      generatedExtensions: writeExtensions(node, options.nodeExtensionWriters),
+      customExtensions: options.includeCustomExtensions
+        ? node.metadata["gltfExtensions"]
+        : undefined,
       trs,
       matrix: trs ? undefined : Array.from(node.transform.localMatrix.elements),
-      children,
-    });
+    };
+    if (contentIndex === undefined) nodes[index] = { ...authored, ...content };
+    else {
+      const { x, y, z } = node.transform.pivot;
+      const extras = authored.extras;
+      const objectExtras =
+        extras && typeof extras === "object" && !Array.isArray(extras)
+          ? extras
+          : undefined;
+      const rotating = rotatingPivots.get(index);
+      if (rotating !== undefined) {
+        const { position } = node.transform;
+        nodes[index] = {
+          trs: {
+            translation: [position.x, position.y, position.z],
+            rotation: [0, 0, 0, 1],
+            scale: [1, 1, 1],
+          },
+          children: [rotating],
+        };
+      }
+      nodes[rotating ?? index] = {
+        ...authored,
+        trs: rotating === undefined ? trs : { ...trs!, translation: [x, y, z] },
+        extras: { ...objectExtras, pivot: [x, y, z] },
+        children: [contentIndex],
+      };
+      nodes[contentIndex] = {
+        ...content,
+        extras: objectExtras === undefined ? extras : undefined,
+        trs: {
+          translation: [-x, -y, -z],
+          rotation: [0, 0, 0, 1],
+          scale: [1, 1, 1],
+        },
+      };
+    }
   }
   const bytes = exportMeshHierarchyGlb(
     nodes,
     nodes.length ? [0] : [],
-    animations,
+    animations.map((clip) => ({
+      ...clip,
+      channels: clip.channels.map((channel) => {
+        const index =
+          channel.path === "weights"
+            ? pivotContents.get(channel.node)
+            : channel.path === "translation"
+              ? undefined
+              : rotatingPivots.get(channel.node);
+        return index === undefined ? channel : { ...channel, node: index };
+      }),
+    })),
     options.copyright,
   );
   options.afterExport?.(root);
