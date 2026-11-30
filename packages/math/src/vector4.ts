@@ -59,9 +59,9 @@ export class Vector4 {
     return this;
   }
 
-  /** Copies the components of `v` into this vector. The change hook is not copied. */
-  copy(v: Vector4): this {
-    return this.set(v.x, v.y, v.z, v.w);
+  /** Copies a vector. A three-component source becomes a homogeneous point with W = 1. */
+  copy(v: { x: number; y: number; z: number; w?: number }): this {
+    return this.set(v.x, v.y, v.z, v.w ?? 1);
   }
 
   /**
