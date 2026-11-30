@@ -1,16 +1,18 @@
-name: CI hosted runner queue measurements
+name: Diagnose SVG arc portability
 on: workflow_dispatch
-permissions: {}
+permissions:
+  contents: read
 jobs:
-  latency:
-    name: Measure queue on ${{ matrix.runner }}
-    strategy:
-      fail-fast: false
-      matrix:
-        runner: [ubuntu-slim, ubuntu-latest, ubuntu-24.04-arm, windows-latest]
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 2
+  arc:
+    name: Measure native SVG topology and coordinates
+    runs-on: ubuntu-24.04-arm
     steps:
-      - name: Record successful shell startup
-        shell: bash
-        run: test 1 = 1
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.2
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22.22"
+      - run: bun install --frozen-lockfile && bun run build
+      - run: node --experimental-strip-types .ci-arc-diagnostic.mjs .ci-arc-x64.gz
