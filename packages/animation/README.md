@@ -121,3 +121,18 @@ resolved bindings. `group.add(target)` reactivates those bindings.
 `group.uncache(target)` discards them so a later add resolves replacement
 property owners. Names and skeletons can differ between members when each
 member is a `SceneAnimationTarget` resolving the same authored track paths.
+
+### Clip and source-frame utilities
+
+`findClipByName` looks up a clip in a list or a loaded collection's `clips`.
+`cloneClip` copies authored tracks and marker records. `fitClipDuration` uses
+the final key or marker time, and `trimClipToDuration` retains authored keys up
+to the supplied duration. `clipFromFrameRange(clip, start, end, fps)` selects
+keys and markers in a half-open frame range, drops empty channels, and shifts
+the first retained time to zero. `subclip` remains the sampler for exact
+time boundaries.
+
+`trackFromFrames` builds a typed track with a value selector for sparse,
+unordered frame records. For packed buffers, `keyframeOrder` and
+`reorderKeyframeValues` apply the same stable order to each channel and
+preserve array or typed-array storage.

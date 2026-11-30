@@ -189,3 +189,14 @@ export { animationBinding, type AnimationBindingTarget } from "./binding.js";
 export { SceneAnimationTarget } from "./scene-target.js";
 
 export { AnimationTargetGroup } from "./target-group.js";
+
+export {
+  findClipByName,
+  cloneClip,
+  fitClipDuration,
+  trimClipToDuration,
+  clipFromFrameRange,
+  keyframeOrder,
+  reorderKeyframeValues,
+  trackFromFrames,
+} from "./clip-tools.js";
