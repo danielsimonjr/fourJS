@@ -61,15 +61,28 @@ function source(el: Element, budget: ModelBudget) {
     offset = integer(accessor.attrs.offset ?? "0");
   const params = children(accessor, "param");
   const components = params.flatMap((p, i) => (p.attrs.name ? [i] : []));
+  const declared = integer(data.attrs.count);
   if (
-    values.length !== integer(data.attrs.count) ||
+    (values.length !== declared &&
+      !(declared === count && values.length === declared * stride)) ||
     !stride ||
     params.length > stride ||
     !components.length ||
-    offset + (count ? (count - 1) * stride + params.length : 0) > values.length
+    offset > values.length
   )
     reject("Invalid COLLADA accessor.");
-  return { values, count, stride, offset, components };
+  // Some exporters write a scalar count here. Only complete, physically present tuples are addressable.
+  const available = Math.max(
+    0,
+    1 + Math.floor((values.length - offset - params.length) / stride),
+  );
+  return {
+    values,
+    count: Math.min(count, available),
+    stride,
+    offset,
+    components,
+  };
 }
 function build(geometry: Element, budget: ModelBudget): ColladaMeshDraw[] {
   const mesh = one(geometry, "mesh");
@@ -104,7 +117,10 @@ function build(geometry: Element, budget: ModelBudget): ColladaMeshDraw[] {
         const id = local(binding.attrs.source),
           offset = integer(binding.attrs.offset);
         const vertex = binding.attrs.semantic === "VERTEX";
-        const group = vertices.find((v) => v.attrs.id === id);
+        const group = vertices.find(
+          (v) =>
+            v.attrs.id === id || geometry.attrs.id + "/" + v.attrs.id === id,
+        );
         if (vertex && !group) reject("Missing COLLADA vertices.");
         for (const input of vertex && group
           ? children(group, "input")

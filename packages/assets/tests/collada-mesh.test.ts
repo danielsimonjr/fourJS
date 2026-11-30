@@ -56,3 +56,11 @@ it("rejects unresolved references, invalid accessors and malformed draws", async
   await expect(load(doc, 512)).rejects.toThrow(/maximumDecodedBytes/);
   await expect(load("<other/>")).rejects.toThrow(/COLLADA/);
 });
+
+it("reads scoped vertex references and scalar accessor counts in exported robot meshes", async () => {
+  const robot = doc
+    .replaceAll('source="#v"', 'source="#mesh/v"')
+    .replace('stride="4" count="3"', 'stride="4" count="13"');
+  expect(await load(robot)).toHaveLength(2);
+  await expect(load(robot.replace("0 7 2", "3 7 2"))).rejects.toThrow(/range/);
+});
