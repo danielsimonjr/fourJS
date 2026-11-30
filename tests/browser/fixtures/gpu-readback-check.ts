@@ -269,7 +269,13 @@ export function registerGpuReadbackTest(): void {
     // The camera and directional light align one output pixel with each shadow texel.
     const blocker = (2 - 1.5 - 0.1) / 2.5,
       receiver = (2 - 0.1) / 2.5;
-    function expected(x: number, radius: number, bleed: number) {
+    function expected(
+      x: number,
+      radius: number,
+      bleed: number,
+      nearDepth = blocker,
+      receiverDepth = receiver,
+    ) {
       let total = 0,
         far = 0;
       for (let dx = -radius; dx <= radius; dx++) {
@@ -278,10 +284,10 @@ export function registerGpuReadbackTest(): void {
         if (x + dx >= 8) far += weight;
       }
       const fraction = far / total;
-      const mean = blocker * (1 - fraction) + fraction;
-      if (receiver <= mean) return 255;
-      const variance = fraction * (1 - fraction) * (1 - blocker) ** 2;
-      const visibility = variance / (variance + (receiver - mean) ** 2);
+      const mean = nearDepth * (1 - fraction) + fraction;
+      if (receiverDepth <= mean) return 255;
+      const variance = fraction * (1 - fraction) * (1 - nearDepth) ** 2;
+      const visibility = variance / (variance + (receiverDepth - mean) ** 2);
       return Math.round(255 * Math.max(0, (visibility - bleed) / (1 - bleed)));
     }
     for (let x = 0; x < 16; x++) {
@@ -292,6 +298,14 @@ export function registerGpuReadbackTest(): void {
         1,
       );
     }
+    // A perspective shadow map stores f * (z - n) / ((f - n) * z).
+    const projected = (z: number) => (2.6 * (z - 0.1)) / (2.5 * z);
+    for (let x = 0; x < 16; x++)
+      expect(
+        Math.abs(
+          r.perspective[x] - expected(x, 1, 0, projected(0.5), projected(2)),
+        ),
+      ).toBeLessThanOrEqual(1);
     expect([127, 128]).toContain(r.floored[3]);
     expect(r.pcf.slice(7, 9)).toEqual([85, 170]);
     expect(r.atlas).toEqual(r.reduced);

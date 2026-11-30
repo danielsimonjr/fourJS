@@ -92,14 +92,23 @@ export async function probeVarianceShadow(backend: "webgl" | "webgpu") {
     const spot = new SpotLight({
       intensity: 0,
       castShadow: true,
-      shadow: { mapSize: 16 },
+      outerConeAngle: Math.atan(0.5),
+      shadow: { mapSize: 16, near: 0.1, far: 2.6, bias: 0, normalBias: 0 },
     });
     spot.position.set(100, 0, 2);
     scene.add(spot);
     const atlas = await sample();
     setVarianceShadows(scene, null);
     const reset = await sample();
-    return { pcf, variance, floored, reduced, atlas, reset };
+    scene.remove(sun);
+    spot.position.set(0, 0, 2);
+    setVarianceShadows(scene, {
+      radius: 1,
+      minimumVariance: 0,
+      lightBleedReduction: 0,
+    });
+    const perspective = await sample();
+    return { pcf, variance, floored, reduced, atlas, reset, perspective };
   } finally {
     renderer.dispose();
     target.dispose();
