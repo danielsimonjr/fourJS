@@ -102,7 +102,7 @@ it("draws the r187 camera frustum and split boundaries and the native fitted sha
   collectSceneLights(scene, record, undefined, camera);
   helper.update();
   expect(helper.shadowLines.visible).toBe(false);
-  helper.scale.x = 0;
+  helper.scale.set(0, 1, 1);
   expect(() => helper.update()).toThrow(/invertible/);
   helper.dispose();
   expect(helper.shadowLines.geometry.disposed).toBe(true);

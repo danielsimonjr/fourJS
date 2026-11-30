@@ -285,6 +285,29 @@ export function registerCubeBackgroundTest(): void {
       ).toBeLessThanOrEqual(1);
     }
   });
+  test("cascade inspection draws split planes, frustum lines and separate shadow bounds", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "cascade-helper-page.mjs",
+      "[data-cascade-helper='ready']",
+    );
+    const [filled, lines, bounds, hidden] = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            cascadeHelperProbe: (gpu: boolean) => Promise<number[][]>;
+          }
+        ).cascadeHelperProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(filled[0]).toBeGreaterThan(lines[0] + 30);
+    expect(lines[0]).toBeGreaterThan(30);
+    expect(lines[1]).toBe(0);
+    expect(bounds[1]).toBeGreaterThan(30);
+    expect(hidden).toEqual([0, 0]);
+  });
   test("directional cascade fades use the custom split distances", async ({
     page,
   }, info) => {
