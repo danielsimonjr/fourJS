@@ -1,3 +1,4 @@
+import { smoothSculptVertices } from "./sculpt-smooth.js";
 import type { BufferGeometry } from "./buffer-geometry.js";
 import type { Point3D } from "./primitives-3d.js";
 
@@ -15,7 +16,10 @@ export type SculptDeformation =
       readonly planePoint: Point3D;
       readonly strength: number;
     }
-  | { readonly tool: "pinch" | "scale" | "inflate"; readonly strength: number };
+  | {
+      readonly tool: "pinch" | "scale" | "inflate" | "smooth";
+      readonly strength: number;
+    };
 
 /** Deforms vertices inside a local-space sphere with the r187 sculpt falloff.
  * Refreshes surface normals and cached bounds through the geometry's normal update.
@@ -38,6 +42,9 @@ export function sculptGeometry(
     case "inflate":
     case "brush":
       amount = stroke.strength * radius * 0.1;
+      break;
+    case "smooth":
+      amount = stroke.strength;
       break;
     case "crease":
       amount = Math.abs(stroke.strength) * 0.07;
@@ -73,6 +80,8 @@ export function sculptGeometry(
     throw new RangeError(
       "Expected live triangle geometry and finite brush parameters with a positive radius.",
     );
+  if (stroke.tool === "smooth")
+    return smoothSculptVertices(geometry, center, radius, stroke.strength);
   const positions = geometry.positions;
   let changed = 0;
   for (let i = 0; i < positions.length; i += 3) {

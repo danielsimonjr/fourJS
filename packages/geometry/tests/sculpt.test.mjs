@@ -140,3 +140,45 @@ it.each(["crease", "flatten"])(
     }
   },
 );
+
+it("matches r187 simultaneous boundary and interior smoothing on indexed and expanded fans", async () => {
+  const { SculptorMesh } = await import("three/addons/misc/SculptorMesh.js");
+  const { toolSmooth } = await import("three/addons/misc/SculptorTools.js");
+  const { BufferGeometry: ReferenceGeometry, Float32BufferAttribute } =
+    await import("three");
+  const vertices = [0, 0, 0.4, -1, -1, 0, 2, -1, 0, 1, 1, 0, -1, 1, 0];
+  const indices = [0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 1];
+  for (const indexed of [true, false])
+    for (const strength of [0, 0.35, 2]) {
+      const positions = Float32Array.from(
+        indexed
+          ? vertices
+          : indices.flatMap((i) => vertices.slice(3 * i, 3 * i + 3)),
+      );
+      const geometry = new BufferGeometry({
+        positions: positions.slice(),
+        indices: indexed ? Uint16Array.from(indices) : undefined,
+      });
+      const refgeo = new ReferenceGeometry().setAttribute(
+        "position",
+        new Float32BufferAttribute(positions, 3),
+      );
+      if (indexed) refgeo.setIndex(indices);
+      const ref = new SculptorMesh();
+      ref.initFromGeometry(refgeo);
+      const coords = ref.getVertices();
+      const originals = new Map();
+      for (let i = 0; i < 5; i++)
+        originals.set(coords.slice(3 * i, 3 * i + 3).join(","), i);
+      toolSmooth(ref, [0, 1, 2, 3, 4], strength);
+      sculptGeometry(geometry, center, 4, { tool: "smooth", strength });
+      for (let i = 0; i < positions.length; i += 3) {
+        const offset = 3 * originals.get(positions.slice(i, i + 3).join(","));
+        expect(geometry.positions.slice(i, i + 3)).toEqual(
+          coords.slice(offset, offset + 3),
+        );
+      }
+      refgeo.dispose();
+      geometry.dispose();
+    }
+});
