@@ -387,5 +387,4 @@ For `open_pbr_surface`, the importer converts thin-film micrometers to nanometer
 normalizes coat reflectance and preserves thin-walled transmission. For
 `gltf_pbr`, it applies glTF metallic defaults and opaque, masked or blended alpha.
 
-
 `createAnimationPathGuide(clip, trackPath, options)` samples the selected vector position track over the clip’s duration. Add the returned `scene` to the animated node’s parent. The `line` and optional `markers` expose their materials for editing. Call `dispose()` to release the guide.
