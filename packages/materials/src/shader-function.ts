@@ -149,6 +149,12 @@ export class ShaderFunction {
         case "uniform":
           values[index] = bindings.get(node.name)!;
           break;
+        case "directionalShadow":
+          values[index] = builder.directionalShadow(
+            values[node.position],
+            values[node.normal],
+          );
+          break;
         case "matcapUv":
           values[index] = builder.matcapUv(
             values[node.position],
