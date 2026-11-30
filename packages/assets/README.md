@@ -100,6 +100,10 @@ storage, including voxel grids, face records and mesh streams. Palette index
 remapping (IMAP) is unsupported. Material definitions, cameras and editor
 metadata are skipped. Surface colors and opacity come from the palette.
 
+## Photometric profiles
+
+`createIesLoader()` reads LM-63 photometric profiles into a linear, peak-normalized float image. X spans the polar angle from 0° to 180°. Azimuth wraps along Y, with one row for rotationally symmetric lamps. The result includes the measured peak in candela and any embedded tilt table.
+
 ## OpenEXR images
 
 `createExrLoader()` imports a version 2, single-part scanline image with
@@ -293,7 +297,6 @@ Standalone layers can provide a `readExternalLayer` resolver.
 USD prims expose authored variant sets separately. Composition applies the
 authored selections, and `variantSelections` can override a set by prim path. Layer time offsets, scales and different time code rates compose into the stage timeline.
 
-`createIesLoader()` reads LM-63 photometric profiles into a linear, peak-normalized float image. X spans the polar angle from 0° to 180°. Azimuth wraps along Y, with one row for rotationally symmetric lamps. The result includes the measured peak in candela and any embedded tilt table.
 `createPdbLoader()` reads fixed-column PDB atom coordinates and CONECT bonds. Its `atoms` and `bonds` streams can each construct a native BufferGeometry. Atom serials and element names retain file order. Use `model` to select a numbered MODEL from a multi-model structure.
 
 Atom colors use the [Jmol element palette](https://jmol.sourceforge.net/jscolors/) in linear RGB, with opaque alpha.
