@@ -108,6 +108,8 @@ import {
  * structural contract `@fourjs/scene`'s `DirectionalLight` satisfies (§68).
  */
 export interface DirectionalLightSource {
+  /** Smooth shared-cascade and far-plane fades for position-driven sunlight. */
+  readonly isSunLight?: boolean;
   /**
    * The brand {@link collectSceneLights} recognises. A literal `true`, not a
    * method, so the check is one property load per node per frame — exactly
@@ -551,6 +553,8 @@ export interface SceneLights {
   shadowCascadeCount: number;
   /** Fraction of each slice blended into its successor. */
   shadowCascadeFade: number;
+  /** First slice start for smooth sunlight transitions; zero selects ordinary directional fades. */
+  shadowCascadeNear: number;
 
   /**
    * Far view distance of each cascade, `[c0, c1, c2, c3]`, zero past the live
@@ -760,6 +764,7 @@ export function createSceneLights(): SceneLights {
     shadowNormalBias: 0,
     shadowCascadeCount: 0,
     shadowCascadeFade: 0,
+    shadowCascadeNear: 0,
     shadowCascadeSplits: take(4),
     shadowViewDepth: take(4),
     shadowCascadeMatrices: take(MAX_SHADOW_CASCADES * 16),
@@ -816,6 +821,7 @@ function clearSceneLights(out: SceneLights): void {
   // matrices are only ever read below `shadowTileCount`, so they are left.
   out.shadowCascadeCount = 0;
   out.shadowCascadeFade = 0;
+  out.shadowCascadeNear = 0;
   out.shadowPunctualCount = 0;
   out.shadowTileCount = 0;
   out.shadowAtlasColumns = 0;
@@ -1300,10 +1306,12 @@ export function collectSceneLights(
           out.shadowTileMatrices,
           shadow.cascadeBreaks,
           shadow.cascadeFade,
+          light.isSunLight ? shadowCamera.near : 0,
         )
       ) {
         out.shadowCascadeCount = Math.min(requested, MAX_SHADOW_CASCADES);
         out.shadowCascadeFade = shadow.cascadeFade ?? 0;
+        out.shadowCascadeNear = light.isSunLight ? shadowCamera.near : 0;
         out.shadowMatrix.copy(out.shadowTileMatrices[0]);
       } else {
         light.computeShadowMatrix(out.shadowMatrix);

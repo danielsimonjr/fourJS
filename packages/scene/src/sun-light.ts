@@ -9,6 +9,9 @@ const view = new Matrix4();
 
 /** Directional sunlight that tracks the world origin and defaults to two blended shadow cascades. */
 export class SunLight extends DirectionalLight {
+  /** Selects the solar cascade overlap curve in shadow receivers. */
+  readonly isSunLight = true;
+
   constructor(options: DirectionalLightOptions = {}) {
     super({
       ...options,

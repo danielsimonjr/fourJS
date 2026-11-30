@@ -120,13 +120,40 @@ export async function probeCascadeFade(backend: "webgl" | "webgpu") {
     sun.shadow.mapSize = 8;
     blocker.position.set(-1.8, 0, 3.8);
     const nearEdge = await sampleRow(1);
-    const midpoint = await sampleRow(1.5);
+    const midpoint = await sampleRow(1.525);
     const farEdge = await sampleRow(2);
     blocker.position.set(0, 0, 3);
     sun.shadow.mapSize = 64;
     sun.position.set(4, 0, 1);
     const movedSun = (await sampleRow(3))[8];
-    return { values, nodeValues, hard, nearEdge, midpoint, farEdge, movedSun };
+    camera.near = 1;
+    camera.updateProjectionMatrix();
+    sun.position.set(0, 0, 2);
+    sun.shadow.cascadeFade = 0.1;
+    sun.shadow.cascadeBreaks = undefined;
+    const solarRows: number[][][] = [];
+    for (const [start, end] of [
+      [2.125, 2.25],
+      [3.825, 4],
+    ]) {
+      const overlap = end === 2.25;
+      blocker.position.set(overlap ? -1.8 : 0, 0, 3.8);
+      sun.shadow.mapSize = overlap ? 8 : 64;
+      const rows: number[][] = [];
+      for (const t of [0, 0.25, 0.5, 0.75, 1])
+        rows.push(await sampleRow(start + (end - start) * t));
+      solarRows.push(rows);
+    }
+    return {
+      values,
+      nodeValues,
+      hard,
+      nearEdge,
+      midpoint,
+      farEdge,
+      movedSun,
+      solarRows,
+    };
   } finally {
     renderer.dispose();
     target.dispose();
