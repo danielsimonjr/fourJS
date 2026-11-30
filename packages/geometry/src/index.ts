@@ -226,6 +226,7 @@ export {
   type ConvexSolid,
 } from "./split-convex.js";
 
+export { teapotGeometry, type TeapotGeometryOptions } from "./teapot.js";
 export { loftGeometry, type LoftOptions } from "./loft.js";
 export { packOctNormals, unpackOctNormals } from "./oct-normal.js";
 export {
