@@ -115,7 +115,7 @@ import type { StencilState } from "./stencil-state.js";
  * How a transparent material's fragments combine with what is already in the
  * colour buffer (§57, §66).
  *
- * Four modes, chosen because each is one blend *function* over straight
+ * These modes take straight
  * (non-premultiplied) alpha — the policy §66 requires the engine to state and
  * this tier commits to — and therefore reachable on every backend the
  * specification names, WebGL 2 included:
@@ -123,6 +123,7 @@ import type { StencilState } from "./stencil-state.js";
  * | mode         | source × | destination ×       | reads as            |
  * | ------------ | -------- | ------------------- | ------------------- |
  * | `"normal"`   | `SRC_ALPHA` | `ONE_MINUS_SRC_ALPHA` | ordinary alpha blending |
+ * | `"source-over"` | `SRC_ALPHA` for RGB, `ONE` for alpha | `ONE_MINUS_SRC_ALPHA` | composite onto RGBA |
  * | `"additive"` | `SRC_ALPHA` | `ONE`               | light, glow, fire   |
  * | `"multiply"` | `DST_COLOR` | `ZERO`             | shadow, tint, stain |
  * | `"screen"`   | `ONE`    | `ONE_MINUS_SRC_COLOR` | haze, bloom-ish lift |
@@ -132,7 +133,8 @@ import type { StencilState } from "./stencil-state.js";
  * itself. The mode is honoured only while a material actually blends — see
  * {@link Material.transparent}.
  */
-export type BlendMode = "normal" | "additive" | "multiply" | "screen";
+export type BlendMode =
+  "normal" | "source-over" | "additive" | "multiply" | "screen";
 
 /**
  * The §57 render state every material constructor accepts, on top of whatever
@@ -189,6 +191,7 @@ function requireFinite(name: string, value: number): number {
  * and {@link Material.blendMode} is assignable from outside TypeScript.
  */
 const BLEND_MODES: readonly BlendMode[] = [
+  "source-over",
   "normal",
   "additive",
   "multiply",

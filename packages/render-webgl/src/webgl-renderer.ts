@@ -437,6 +437,7 @@ type ItemBlendMode = ItemMaterial["blendMode"];
  */
 const BLEND_FUNCTIONS: Record<ItemBlendMode, readonly [number, number]> = {
   normal: [GL.SRC_ALPHA, GL.ONE_MINUS_SRC_ALPHA],
+  "source-over": [GL.SRC_ALPHA, GL.ONE_MINUS_SRC_ALPHA],
   additive: [GL.SRC_ALPHA, GL.ONE],
   multiply: [GL.DST_COLOR, GL.ZERO],
   screen: [GL.ONE, GL.ONE_MINUS_SRC_COLOR],
@@ -630,7 +631,9 @@ function applyBlendState(
     // assignment against the same four names (`@fourjs/materials`, F14), and
     // `applyMaterialState` maps a material that declares none onto `"normal"`.
     const [source, destination] = BLEND_FUNCTIONS[mode];
-    gl.blendFunc(source, destination);
+    if (mode === "source-over")
+      gl.blendFuncSeparate(source, destination, GL.ONE, destination);
+    else gl.blendFunc(source, destination);
     state.blendMode = mode;
   }
 }
@@ -2719,6 +2722,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               skinnedProgram.setFeatures(texture !== null);
               skinnedProgram.setReceivesShadow(
                 shadowActive && item.receiveShadow,
+                item.material.shadowOnly,
               );
               skinnedProgram.setModel(item.worldMatrix);
               skinnedProgram.setColor(
@@ -3138,7 +3142,10 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
                 item.material.transparent === true,
                 item.clip ?? null,
               );
-              morphLit.setReceivesShadow(shadowActive && item.receiveShadow);
+              morphLit.setReceivesShadow(
+                shadowActive && item.receiveShadow,
+                item.material.shadowOnly,
+              );
               if (multi) {
                 morphLit.setMorphWeights(item.morphWeights ?? null);
               } else {
@@ -3298,7 +3305,10 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
             // shadowed, and one mirrored uniform says so. `false` on every
             // draw of a shadowless frame, which is the mirror's initial value,
             // so no call is issued.
-            lp.setReceivesShadow(shadowActive && item.receiveShadow);
+            lp.setReceivesShadow(
+              shadowActive && item.receiveShadow,
+              item.material.shadowOnly,
+            );
             lp.setModel(item.worldMatrix);
             lp.setColor(item.material.color, opacityOf(item.material));
           } else if (isStandardItem(item)) {
