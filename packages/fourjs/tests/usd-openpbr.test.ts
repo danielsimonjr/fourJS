@@ -58,3 +58,17 @@ it("rejects cyclic surface or texture graphs and invalid scalar types", async ()
     expect(() => instantiateUsd(s)).toThrow();
   }
 });
+
+it("keeps authored OpenPBR luminance when emission is image-driven", async () => {
+  const source = text.replace(
+    "color3f inputs:emission_color = (0.1,0.2,0.3)",
+    "color3f inputs:emission_color.connect = </Scene/Paint/Graph.outputs:albedo>",
+  );
+  const x = await instantiateTexturedUsd(await stage(source), {
+    decode,
+    readExternalImage: get,
+  });
+  expect(x.meshes[0].material.emissive).toEqual([3, 3, 3]);
+  expect(x.meshes[0].material.emissiveMap!.width).toBe(1);
+  x.dispose();
+});

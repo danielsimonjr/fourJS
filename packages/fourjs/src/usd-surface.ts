@@ -82,7 +82,10 @@ export function usdSurface(asset: UsdAsset, binding: string | undefined) {
     number,
   ];
   options.sheenRoughness = n("fuzz_roughness", 0.5);
-  const emissive = rgb("emissiveColor", [1, 1, 1]),
+  const emissive =
+      input("emissiveColor.connect") === undefined
+        ? rgb("emissiveColor", [1, 1, 1])
+        : [1, 1, 1],
     luminance = n("emission_luminance", 0);
   options.emissive = emissive.map((v) => v * luminance) as [
     number,
