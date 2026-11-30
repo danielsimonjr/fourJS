@@ -43,6 +43,19 @@ const cases = [
     bevelSegments: 3,
   }),
   new THREE.ExtrudeGeometry(outline, { steps: 7, extrudePath: path }),
+  new THREE.ExtrudeGeometry(outline, {
+    steps: 11,
+    extrudePath: new THREE.CatmullRomCurve3(
+      [
+        new THREE.Vector3(0, 0, 0),
+        new THREE.Vector3(6, 2, 1),
+        new THREE.Vector3(3, 8, -1),
+        new THREE.Vector3(-3, 6, 5),
+        new THREE.Vector3(-4, -1, 2),
+      ],
+      true,
+    ),
+  }),
 ];
 function keys(
   position: ArrayLike<number>,

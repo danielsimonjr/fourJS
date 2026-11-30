@@ -323,3 +323,5 @@ Use `extractPathShapes(path, divisions = 12)` for fixed-parameter curve sampling
 `serializeThreePath(path)` writes editable r187 Path JSON, including lines, quadratic and cubic Béziers, elliptical arcs, closing edges and the current point. `serializeThreeShape(uuid, outline, holes)` writes a Shape record for one solid with explicit hole paths. Three.js can reconstruct these with `Path.fromJSON` and `Shape.fromJSON`. A serialized Path retains each curve's start point after a move. Use separate Shape records for disconnected solids.
 
 For straight extrusions, `depthOrigin: "start"` places the body from Z=0 to `depth`, with bevels extending beyond both ends. `linearUVs: "world"` projects XY on caps and the dominant horizontal edge coordinate against 1−Z on walls. The options are independent. The defaults are a centered body and normalized UVs. Curved sweeps follow their path and already use world-projected UVs.
+
+Set `extrudePath.closed` on a closed 3D curve to distribute residual orientation twist around the loop. This aligns asymmetric outlines and holes at the seam. The `capped` option still controls cap generation.

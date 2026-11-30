@@ -86,7 +86,9 @@ export function curvePath(record: RecordData) {
           position: (time, out) =>
             section.samplePosition(Math.min(1, Math.max(0, time)), out),
         });
-  return new ArcLengthPath([sampled], divisions);
+  return Object.assign(new ArcLengthPath([sampled], divisions), {
+    closed: record.type === "CatmullRomCurve3" && record.closed === true,
+  });
 }
 /** Sweeps native transported frames around a serialized r187 3D curve. */
 export function tube(d: RecordData) {

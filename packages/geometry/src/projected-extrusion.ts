@@ -8,6 +8,8 @@ import { triangulatePolygon, type Point2D } from "./tessellation.js";
 type Point = Readonly<{ x: number; y: number; z: number }>;
 /** A curve parameterized by fraction of arc length, including both endpoints. */
 export interface ExtrusionPath {
+  /** Distributes residual frame twist across a closed sweep. */
+  readonly closed?: boolean;
   getPointAt(fraction: number): Point;
   getTangentAt(fraction: number): Point;
 }
@@ -26,7 +28,7 @@ export function projectedExtrusionGeometry(
       path ? { steps: options.steps } : options,
     ),
     steps = options.steps ?? 1;
-  const frames = path ? computePathFrames(path, steps) : undefined;
+  const frames = path ? computePathFrames(path, steps, path.closed) : undefined;
   const faces = capped
     ? triangulatePolygon(layers[0].rings[0], layers[0].rings.slice(1))
     : [];
