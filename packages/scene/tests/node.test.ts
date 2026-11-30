@@ -198,3 +198,45 @@ describe("Node detached-listener warning (§83)", () => {
     expect(String(warn.mock.calls[0][0])).toContain(child.id);
   });
 });
+
+it("notifies immediate parents of direct child changes exactly once", () => {
+  const root = new Group(),
+    a = new Group(),
+    b = new Group(),
+    child = new Group();
+  root.add(a, b);
+  const changes: string[] = [];
+  root.on("childadded", () => changes.push("ancestor"));
+  child.on("added", () => changes.push("attached"));
+  a.on("childadded", ({ node, parent }) => {
+    expect(node).toBe(child);
+    expect(parent).toBe(a);
+    changes.push("a+");
+  });
+  a.on("childremoved", ({ node, parent }) => {
+    expect(node).toBe(child);
+    expect(parent).toBe(a);
+    changes.push("a-");
+  });
+  b.on("childadded", () => changes.push("b+"));
+  a.add(child, child);
+  child.parent = b;
+  a.remove(child);
+  expect(changes).toEqual(["attached", "a+", "a-", "attached", "b+"]);
+});
+
+it("keeps the hierarchy consistent when removal listeners reparent nodes", () => {
+  const a = new Group(),
+    b = new Group(),
+    c = new Group(),
+    child = new Group();
+  a.add(child);
+  a.once("childremoved", () => c.add(child));
+  b.add(child);
+  expect(child.parent).toBe(c);
+  expect(b.children).toHaveLength(0);
+  c.once("childremoved", () => child.add(b));
+  expect(() => b.add(child)).toThrow();
+  expect(child.parent).toBeNull();
+  expect(b.parent).toBe(child);
+});

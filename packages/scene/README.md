@@ -13,6 +13,8 @@ Implements §6–8, §42–43, and §46–48 of [`docs/SPECIFICATION.md`](../../
 - **Render interpolation (§43)** — `PoseBuffer` (lerp/slerp between physics poses), `PoseSnapshotSystem` / `createSnapshotSystem`, and `PoseTarget` (position + rotation history; the §19 blending input captured by `@fourjs/physics`'s capture system).
 - **Bones and skeletons (§54)** — `Bone` is a node; `Skeleton.update(skinRoot, worldOf?)` writes the joint palette. Omit `worldOf` for resolved worlds; the interpolated render list supplies a provider that composes §43 local poses, then runs the palette product. Palettes are never matrix-lerped.
 
+Listen for `childadded` or `childremoved` on a parent to observe changes to its direct children. Each notification includes the child as `node` and the parent as `parent`. Reparenting sends a removal to the previous parent and an addition to the new parent.
+
 ## Staged / not yet implemented
 
 - A render/UI consumer that _places_ a node from `NodeSpace`'s presentation modes (`screen` / `viewport` / `camera` / `billboard`). The declaration and §79 pair ship; placement is still §47/§48/§74.
