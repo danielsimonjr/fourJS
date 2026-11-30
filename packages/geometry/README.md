@@ -54,6 +54,10 @@ _Corrected 2026-08-09 (gap `R-26`): this section listed only `BufferGeometry` an
 
 Store absolute tangent directions as three floats per vertex in `tangents1` and in each additional morph target's `tangents` array. All poses share the base tangent's handedness. CPU skinning blends these directions in bind space before applying the joint palette.
 
+## Instance attribute ordering
+
+`sortInstanceAttributes(source, compare)` returns a stable permutation and copies each instance’s transform, color and custom attribute tuples into the same order. The comparator receives original indices and the returned `order` maps sorted entries back to them.
+
 ## Mesh simplification
 
 `unwrapUVs(geometry, options)` returns independent indexed geometry in `atlas.meshes[0].geometry`. The default lightmap goes into `uvs1`, preserving the primary UVs. Supply an array of `{ geometry, positions?, transform? }` to measure several meshes in one world-space atlas. `unwrapMeshUVs(root, options)` from the umbrella package applies this operation to triangle meshes in a scene hierarchy using their current skin and morph poses. Inputs keep their original geometry when padding prevents a fit.
