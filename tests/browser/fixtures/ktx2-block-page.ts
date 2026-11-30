@@ -2,7 +2,7 @@ import { createKtx2BlockLoader } from "@fourjs/assets";
 import { planeGeometry } from "@fourjs/geometry";
 import { StandardMaterial } from "@fourjs/materials";
 import { Mesh, RenderTarget, Texture } from "@fourjs/render";
-import { WebglRenderer } from "@fourjs/render-webgl";
+import { WebglRenderer, registerStandardPipeline } from "@fourjs/render-webgl";
 import { WebgpuRenderer } from "@fourjs/render-webgpu";
 import {
   OrthographicCamera,
@@ -12,6 +12,7 @@ import {
 } from "@fourjs/scene";
 
 async function probe(backend: "webgl" | "webgpu") {
+  if (backend === "webgl") registerStandardPipeline();
   const renderer =
     backend === "webgl" ? new WebglRenderer() : new WebgpuRenderer();
   await renderer.initialize({ canvas: document.createElement("canvas") });
