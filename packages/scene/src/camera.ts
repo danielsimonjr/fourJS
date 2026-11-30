@@ -69,11 +69,15 @@
  * not rewrite `viewMatrix`. A renderer calls it once per view per frame.
  */
 
-import { Matrix4, type DepthRange } from "@fourjs/math";
+import { Matrix4, Quaternion, Vector3, type DepthRange } from "@fourjs/math";
 
 import { ALL_LAYERS, type LayerMask } from "./layers.js";
 import { Node } from "./node.js";
 import { resolveWorldTransform } from "./world-transforms.js";
+
+const viewPosition = /* @__PURE__ */ new Vector3();
+const viewRotation = /* @__PURE__ */ new Quaternion();
+const viewScale = /* @__PURE__ */ new Vector3();
 
 /**
  * Clip-space depth convention assumed when a caller does not pass one: OpenGL's
@@ -220,9 +224,11 @@ export abstract class Camera extends Node {
   /** Writes the camera-to-world transform used for rendering and unprojection. */
   getViewWorldMatrix(out: Matrix4): Matrix4 {
     const world = resolveWorldTransform(this);
-    return this.ignoreViewScale
-      ? out.extractRotation(world).copyPosition(world)
-      : out.copy(world);
+    if (!this.ignoreViewScale) return out.copy(world);
+    world.decompose(viewPosition, viewRotation, viewScale, true);
+    if (viewScale.x === 1 && viewScale.y === 1 && viewScale.z === 1)
+      return out.copy(world);
+    return out.compose(viewPosition, viewRotation, viewScale.set(1, 1, 1));
   }
 
   /**

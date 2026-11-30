@@ -133,6 +133,14 @@ export interface Canvas2dRendererOptions {
   readonly contextAttributes?: object;
 }
 
+const skippedKinds = {
+  "render-target": "off-screen render targets",
+  lines: "line geometry",
+  "sprite-no-image": "sprites without an image source",
+  particles: "particle systems",
+  node: "node materials",
+} as const;
+
 const REQUIRED_METHODS = [
   "save",
   "restore",
@@ -314,7 +322,7 @@ export class Canvas2dRenderer implements Renderer {
     }
     if (views.length === 0) return;
     if (target != null) {
-      this.#skip("render-target", "off-screen render targets");
+      this.#skip("render-target");
       return;
     }
     // One frame snapshot supplies every view. Keep the derived lists alive until
@@ -351,12 +359,12 @@ export class Canvas2dRenderer implements Renderer {
     this.events.removeAllListeners();
   }
 
-  #skip(key: string, what: string): void {
+  #skip(key: keyof typeof skippedKinds): void {
     this.skippedItems += 1;
     if (DEV) {
       devWarnOnce(
         `render-canvas:${key}`,
-        `The Canvas 2D backend does not draw ${what}; skipped (§62).`,
+        `The Canvas 2D backend does not draw ${skippedKinds[key]}; skipped (§62).`,
       );
     }
   }
@@ -433,7 +441,7 @@ export class Canvas2dRenderer implements Renderer {
         // A container node carries an empty geometry: nothing to draw.
         if (item.geometry.positions.length === 0) return;
         if (item.geometry.mode !== "triangles") {
-          this.#skip("lines", "line geometry");
+          this.#skip("lines");
           return;
         }
         const m = item.material;
@@ -452,17 +460,17 @@ export class Canvas2dRenderer implements Renderer {
         const texture = item.material.texture;
         const image = this.#imageOf(texture);
         if (image === null) {
-          this.#skip("sprite-no-image", "sprites without an image source");
+          this.#skip("sprite-no-image");
           return;
         }
         this.#drawSprite(context, item, image, rect, top);
         return;
       }
       case "particles":
-        this.#skip("particles", "particle systems");
+        this.#skip("particles");
         return;
       case "node":
-        this.#skip("node", "node materials");
+        this.#skip("node");
         return;
     }
   }
