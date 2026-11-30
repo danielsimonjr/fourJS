@@ -28,6 +28,7 @@ type Channel = {
 };
 type Entry = { channel: Channel; track: AnimationTrackLike; sample: unknown };
 type BlendMode = "normal" | "additive";
+type ActionModes = Map<BlendMode, AnimationAction<AnimationActionMixer>>;
 
 function mix(channel: Channel, value: unknown, fraction: number): unknown {
   if (channel.adapter.kind === "boolean" || channel.adapter.kind === "discrete")
@@ -39,10 +40,7 @@ function mix(channel: Channel, value: unknown, fraction: number): unknown {
 export class AnimationActionMixer {
   #time = 0;
   timeScale = 1;
-  readonly #cache = new Map<
-    object,
-    Map<AnimationClip, Map<BlendMode, AnimationAction>>
-  >();
+  readonly #cache = new Map<object, Map<AnimationClip, ActionModes>>();
   readonly #active = new Map<AnimationAction, Entry[]>();
   readonly #channels = new Set<Channel>();
   readonly #paths = new WeakMap<object, Map<string, Channel>>();
@@ -88,9 +86,10 @@ export class AnimationActionMixer {
     clip: AnimationClip,
     mode: BlendMode = "normal",
     root: object = this.target,
-  ): AnimationAction {
+  ): AnimationAction<AnimationActionMixer> {
     let clips = this.#cache.get(root);
-    if (!clips) this.#cache.set(root, (clips = new Map()));
+    if (!clips)
+      this.#cache.set(root, (clips = new Map<AnimationClip, ActionModes>()));
     let modes = clips.get(clip);
     if (!modes) {
       modes = new Map();
@@ -108,7 +107,7 @@ export class AnimationActionMixer {
     clip: AnimationClip,
     mode: BlendMode = "normal",
     root: object = this.target,
-  ): AnimationAction | undefined {
+  ): AnimationAction<AnimationActionMixer> | undefined {
     return this.#cache.get(root)?.get(clip)?.get(mode);
   }
   /** Stops and evicts all action handles for a clip. */

@@ -1,4 +1,3 @@
-import type { AnimationActionMixer } from "./action-mixer.js";
 import type { AnimationClip } from "./clip.js";
 
 /** Repeats a clip, alternates its direction, or finishes after a single traversal. */
@@ -35,7 +34,7 @@ function ramp(now: number, duration: number, from: number, to: number): Ramp {
 }
 
 /** Controls a cached clip's clock, weight and playback envelopes on an AnimationActionMixer. */
-export class AnimationAction {
+export class AnimationAction<Owner extends object = object> {
   enabled = true;
   paused = false;
   clampWhenFinished = false;
@@ -60,7 +59,7 @@ export class AnimationAction {
   constructor(
     readonly clip: AnimationClip,
     readonly blendMode: "normal" | "additive",
-    readonly mixer: AnimationActionMixer,
+    readonly mixer: Owner,
     readonly root: object,
     private readonly host: {
       now(): number;
