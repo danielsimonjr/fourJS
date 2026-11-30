@@ -531,9 +531,7 @@ export function registerCubeBackgroundTest(): void {
       (gpu) =>
         (
           window as unknown as {
-            textureRegionCopy(
-              gpu: boolean,
-            ): Promise<{
+            textureRegionCopy(gpu: boolean): Promise<{
               compared: number;
               changed: number;
               maxError: number;
