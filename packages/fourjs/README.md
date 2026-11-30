@@ -21,6 +21,22 @@ normalizes coat reflectance and preserves thin-walled transmission. For
 
 Use `createGroundedSkybox(panorama, height, radius)` to surround a scene with a ground-projected photograph. Set the returned mesh's Y position to the photograph's capture height to place its ground at Y=0. The camera can move inside the mesh. Dispose its geometry and material when removing it. The supplied 2D panorama stays caller-owned.
 
+## Interactive sculpting
+
+Create `new Sculptor(mesh, camera)`, select a `tool`, and call `connect(element)` for
+pointer capture, spaced stamps, dragging and scaling. Each tool remembers its CSS-pixel
+`size`, `strength` and `negative` setting. For programmatic strokes, call
+`strokeFromRay(ray, worldRadius)` and finish the series with `endStroke()`. Subscribe
+to `start`, `change` and `end` using `on()`. Read `hit` for the local cursor position
+and normal. The mesh requires uniform world scale without shear.
+
+The session installs independent position-welded geometry on the mesh and rebuilds its
+normals. The original geometry stays caller-owned. Native welding merges exactly
+coincident positions. Adaptive detail uses native subdivision and seam-preserving
+edge collapse with r187's radius-relative thresholds. Set `detail = 0` to preserve
+connectivity. Ray picking tests the mesh triangles directly. When unloading, call
+`dispose()` to detach input, then dispose the final mesh geometry.
+
 ## Tile crease normals
 
 Create a `TileCreasedNormalsPlugin` for the tile set. Before displaying each tile,
