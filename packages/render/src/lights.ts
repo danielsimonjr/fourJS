@@ -1070,7 +1070,6 @@ function allocateShadowAtlas(
   out: SceneLights,
   owners?: Map<object, readonly [number, number]>,
 ): void {
-  if (walkShadowCount === 0 && out.shadowCascadeCount === 0) return;
   let tileSize = out.shadowMapSize;
   for (let k = 0; k < walkShadowCount; k += 1) {
     const mapSize = walkShadowLights[k].shadow?.mapSize as number;
@@ -1311,11 +1310,10 @@ export function collectSceneLights(
         // Punctual ranges occupy xy. The solar receiver uses the second spare z
         // component; variance filtering already uses the first record's zw.
         out.shadowPunctualRange[6] = sunNear;
-        out.shadowMatrix.copy(out.shadowTileMatrices[0]);
       } else {
-        light.computeShadowMatrix(out.shadowMatrix);
-        out.shadowTileMatrices[0].copy(out.shadowMatrix);
+        light.computeShadowMatrix(out.shadowTileMatrices[0]);
       }
+      out.shadowMatrix.copy(out.shadowTileMatrices[0]);
       owners?.set(light, [0, out.shadowCascadeCount]);
       out.shadowMapSize = shadow.mapSize;
       out.shadowBias = shadow.bias;
