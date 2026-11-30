@@ -381,26 +381,7 @@ export function subclip(
     ];
     if (duration > 0) sourceTimes.push(end);
     const times = sourceTimes.map((time) => time - start);
-    const values = sourceTimes.map((time) =>
-      track.sample(time, track.adapter.clone(track.values[0])),
-    );
-    return {
-      clone: track.clone && ((path) => sliceTrack(track.clone!(path))),
-      path: track.path,
-      adapter: track.adapter,
-      interpolation: track.interpolation,
-      times,
-      values,
-      startTime: 0,
-      endTime: duration,
-      keyframeCount: times.length,
-      sample(time, out) {
-        return track.sample(
-          time <= 0 ? start : time >= duration ? end : start + time,
-          out,
-        );
-      },
-    };
+    return sampledWindow(track, sourceTimes, times);
   }
   const tracks = clip.tracks.map(sliceTrack);
   const events = clip.events
@@ -414,4 +395,85 @@ export function subclip(
     blendMode: clip.blendMode,
     userData: clip.userData,
   });
+}
+
+/** Retains the original curve between window keys, including after affine time edits. */
+function sampledWindow(
+  source: AnimationTrackLike,
+  sourceTimes: readonly number[],
+  times: readonly number[],
+): AnimationTrackLike {
+  const last = times.length - 1;
+  return {
+    path: source.path,
+    adapter: source.adapter,
+    interpolation: source.interpolation,
+    times,
+    values: sourceTimes.map((time) =>
+      source.sample(time, source.adapter.clone(source.values[0])),
+    ),
+    startTime: times[0],
+    endTime: times[last],
+    keyframeCount: times.length,
+    clone:
+      source.clone &&
+      ((path) =>
+        sampledWindow(source.clone!(path), sourceTimes.slice(), times.slice())),
+    trim(start, end) {
+      if (!Number.isFinite(start) || !Number.isFinite(end) || start > end)
+        invalidClip("Track trim requires finite ordered bounds.", {
+          start,
+          end,
+        });
+      let from = 0,
+        to = times.length;
+      while (from < to && times[from] < start) from++;
+      while (to > 0 && times[to - 1] > end) to--;
+      if (from >= to) {
+        to = Math.max(1, to);
+        from = to - 1;
+      }
+      return sampledWindow(
+        source,
+        sourceTimes.slice(from, to),
+        times.slice(from, to),
+      );
+    },
+    retime(scale, offset = 0) {
+      if (!(scale > 0) || !Number.isFinite(scale) || !Number.isFinite(offset))
+        invalidClip(
+          "Track retiming requires a finite positive scale and finite offset.",
+          { scale, offset },
+        );
+      const mapped = times.map((time) => time * scale + offset);
+      if (
+        mapped.some(
+          (time, i) =>
+            !Number.isFinite(time) || (i > 0 && time <= mapped[i - 1]),
+        )
+      )
+        invalidClip(
+          "Retimed keys must remain finite and strictly increasing.",
+          { scale, offset },
+        );
+      return sampledWindow(source, sourceTimes, mapped);
+    },
+    sample(time, out) {
+      if (time <= times[0]) return source.sample(sourceTimes[0], out);
+      if (time >= times[last] || last === 0)
+        return source.sample(sourceTimes[last], out);
+      let lo = 0,
+        hi = last;
+      while (hi - lo > 1) {
+        const mid = Math.floor((lo + hi) / 2);
+        if (time < times[mid]) hi = mid;
+        else lo = mid;
+      }
+      const fraction = (time - times[lo]) / (times[hi] - times[lo]);
+      return source.sample(
+        sourceTimes[lo] + fraction * (sourceTimes[hi] - sourceTimes[lo]),
+        out,
+      );
+    },
+  };
 }
