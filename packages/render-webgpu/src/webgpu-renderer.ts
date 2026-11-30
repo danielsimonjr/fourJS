@@ -109,6 +109,7 @@ import { FOG_OFFSET, FOG_BINDING_BYTES } from "./wgpu-fog.js";
  * it.
  */
 
+import { webgpuVisibilityTarget } from "./visibility-target.js";
 import { DEV, EventEmitter, FourError, devWarnOnce } from "@fourjs/core";
 import { Frustum, Matrix3, Matrix4, type Rectangle2 } from "@fourjs/math";
 import {
@@ -3227,6 +3228,22 @@ export class WebgpuRenderer implements Renderer {
         "Cannot prepare a texture while the rendering context is lost.",
       );
     return (await textures.acquireAsync(texture)) !== null;
+  }
+
+  /** @internal Acquires the depth attachment for hardware visibility tests. */
+  [webgpuVisibilityTarget](target: RenderTarget) {
+    const device = this.#computeDevice("queryBoundsVisibility");
+    const record = this.#renderTargets?.acquire(target);
+    if (!record?.depthView || !record.depthFormat)
+      throw new FourError(
+        LIFECYCLE_ERROR_CODE,
+        "Visibility queries require a live WebGPU depth target.",
+      );
+    return {
+      device,
+      depthView: record.depthView,
+      depthFormat: record.depthFormat,
+    };
   }
 
   /**

@@ -23,3 +23,9 @@ Workspace name `@fourjs/render-webgpu`; publishes as `@danielsimonjr/fourjs-rend
 ## Compressed textures (R-30c)
 
 WebGPU: block-compressed 2D textures (`format` + `levels`) upload with `writeTexture` when the device has `texture-compression-bc` / `-etc2` / `-astc`; `capabilities.textureFormats` lists the engine names. Without the feature the texture allocates zero-filled RGBA8; transcode to the `rgba8unorm` fallback instead.
+
+## Hardware visibility queries
+
+After rendering a camera into a depth-bearing target, pass its projection × view matrix and world-space boxes to the backend's `queryBoundsVisibility(renderer, target, viewProjection, boxes)`. The promise resolves to booleans in input order. Both perspective and orthographic cameras use the engine's [-1, 1] projection-depth convention and the full target viewport.
+
+The hardware tests a pixel rectangle at the nearest depth of each projected box. Partial coverage and near-plane crossings remain potentially visible. Fully clipped and empty boxes return false. The query preserves color, depth, and stencil. Use a result for the scene and camera configuration that produced it.
