@@ -46,6 +46,35 @@ export function createBlendEffect(
   };
 }
 
+let overlay: ShaderGraph | undefined;
+
+/** Overlays a texture on the pass source, preserving premultiplied RGBA blending below unit opacity. */
+export function createTextureOverlayEffect(
+  texture: Texture | RenderTargetTexture,
+  opacity = 1,
+): GraphEffect {
+  if (!Number.isFinite(opacity))
+    throw new RangeError("Texture overlay opacity must be finite.");
+  const textures = { overlay: texture };
+  if (!overlay) {
+    const b = new ShaderGraphBuilder("screen");
+    const strength = b.uniform("opacity", "float");
+    const foreground = b.sampler("overlay").multiply(strength);
+    const retained = b
+      .constant(1)
+      .subtract(foreground.swizzle("w"))
+      .multiply(b.uniform("blend", "float"));
+    b.output.color = foreground.add(b.sampler("source").multiply(retained));
+    overlay = b.graph();
+  }
+  return {
+    kind: "graph",
+    graph: overlay,
+    textures,
+    uniforms: { opacity, blend: Number(opacity < 1) },
+  };
+}
+
 /** Interpretation of the color input to a depth visualization. */
 export interface DepthVisualizationOptions {
   /** Red scalar or an RGBA texel encoded using Three's packDepthToRGBA. Defaults to red. */
