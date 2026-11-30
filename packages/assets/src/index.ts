@@ -372,3 +372,12 @@ export {
   type UltraHdrImage,
   type UltraHdrLoaderOptions,
 } from "./ultra-hdr.js";
+
+export {
+  createVrmlLoader,
+  type VrmlAsset,
+  type VrmlSceneNode,
+  type VrmlTransform,
+  type VrmlAppearance,
+} from "./vrml.js";
+export type { VrmlGeometry } from "./vrml-geometry.js";

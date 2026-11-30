@@ -276,3 +276,5 @@ export {
   type ColladaInstance,
   type ColladaMorphInstance,
 } from "./collada.js";
+
+export { instantiateVrml, type VrmlInstance } from "./vrml.js";

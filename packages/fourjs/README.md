@@ -377,3 +377,5 @@ formats and resamples to its sample rate. Call `player.stop(delay)` to schedule 
 stop on the context clock, or `player.stop()` for an immediate reset.
 
 Skinned COLLADA draws use each controller instance’s bound skeleton, material and UV channel. `syncTransforms()` resamples joint-deformed positions and authored normals after joint animation. A skin targeting a morph controller also exposes an independent `setWeights()` handle in `morphs`. Posed vertices are expressed in document world coordinates, so the scene’s axis and unit conversion applies once.
+
+`instantiateVrml(asset, textures?)` builds a native scene using shared VRML indexed geometry, independent transforms for each USE occurrence and material appearance bindings. Optional textures are keyed by authored ImageTexture URL. The material bridge maps VRML shininess to native roughness. The decoded asset preserves face sidedness and image repeat flags for callers that need those rendering policies. This loader covers static indexed geometry. Scripts, routes and procedural geometry are outside its supported input.

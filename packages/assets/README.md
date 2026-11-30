@@ -357,3 +357,7 @@ The loader reads ISO 21496-1 binary and Adobe XMP gain metadata, single- and thr
 ## Wavefront material libraries
 
 Load an MTL file with `createMtlLoader()` and look up each OBJ draw range’s `material` in the returned map. Materials retain authored RGB values, shininess, opacity, optical density and illumination model. Texture bindings preserve filenames relative to the MTL file, UV offsets and scales, clamp mode, bump strength and sample range.
+
+### VRML97 indexed scenes
+
+`createVrmlLoader()` reads UTF-8 VRML 2.0 `.wrl` scenes containing Group, Transform, Shape, IndexedFaceSet and IndexedLineSet. Scene instances retain DEF names and share geometry and appearance resources across USE references. Independent color, normal and texture indices, face winding, concave polygons and generated crease-angle normals are supported. Appearance colors are linear RGB and ImageTexture URLs are retained in authored order. The encoded and decoded byte limits both default to 64 MiB.
