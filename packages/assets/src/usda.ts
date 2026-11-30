@@ -1,15 +1,9 @@
 import { applyUsdListEdit, type UsdListEdit } from "./usd-list.js";
 import { ModelBudget, modelError } from "./model-package.js";
 
-/** An authored scalar, tuple, array or dictionary in a USD layer. */
-export type UsdValue =
-  | string
-  | number
-  | bigint
-  | boolean
-  | null
-  | UsdValue[]
-  | ReadonlyMap<string, UsdValue>;
+import type { UsdValue } from "./usd-value.js";
+export type { UsdValue } from "./usd-value.js";
+
 /** An attribute or relationship and its authored metadata. */
 export interface UsdProperty {
   readonly typeName: string;
@@ -26,9 +20,9 @@ export interface UsdPrim {
   readonly path: string;
   readonly typeName: string;
   readonly specifier: string;
-  /** Authored variant sets, isolated until a branch is selected during composition. */
   /** Authored operations for list-valued USD metadata. */
   readonly metadataListOps?: ReadonlyMap<string, UsdListEdit>;
+  /** Authored variant sets, isolated until a branch is selected during composition. */
   readonly variantSets?: ReadonlyMap<string, ReadonlyMap<string, UsdPrim>>;
   readonly metadata: ReadonlyMap<string, UsdValue>;
   readonly properties: ReadonlyMap<string, UsdProperty>;
