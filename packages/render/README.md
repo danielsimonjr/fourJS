@@ -100,6 +100,7 @@ Render one camera view into a `RenderTarget` constructed with `depthTexture: tru
 `focusDistance` is a positive distance along the camera’s forward axis (negative camera-space Z), in the same world units as the projection’s near and far planes. It is measured to a plane parallel to the image plane. The shader reconstructs reciprocal distance from the projection matrix and the nearest-sampled normalized depth, with zero at the near clip plane and one at the far clip plane. Perspective, infinite-far perspective and orthographic cameras use the same expression. The pass reads the camera projection and source size each draw.
 
 `aperture` is a pixel-radius control at infinity. An eight-tap gather uses the radius `min(maxRadius, aperture * abs(1 - focusDistance / distance))`, measured in source texels. It uses the depth written by the scene, so transparent surfaces with depth writes disabled follow the depth behind them. A single scene-color buffer provides the samples at silhouette edges.
+A `ClippingGroup` applies its `clippingPlanes` to descendant meshes, including when their materials are shared outside the group. Planes use world coordinates by default. Set `planeSpace = "local"` to move the section with the group. Nested groups share their union planes and their intersection planes. Set `clipIntersection` to add planes to the intersection set. The depth and GPU picking passes follow the visible section. Shadows use the original caster unless the group sets `clipShadows = true`. Set `clippingEnabled = false` to suspend a section while keeping its children visible. Call `dispose()` to release its generated geometries.
 
 `setMaterialClippingPlanes(material, planes, mode)` clips mesh triangles, lines and points in world coordinates before color, depth, shadow and GPU picking. Meshes that share the material share the live `Plane[]`. A negative signed distance falls behind a plane. The default `"union"` removes points behind any plane. `"intersection"` removes only points behind every plane. An empty list keeps all primitives. Call the returned controller's `dispose()` to remove clipping and release its generated meshes. The native render list caches clipped geometry per mesh until its world transform, planes, source or deformation changes. Vertex attributes are interpolated at cut edges and section interiors remain open.
 
@@ -127,6 +128,29 @@ data. Call `pass.render(renderer, [albedo, position])`, then sample each target'
 Both use bottom-left UV coordinates. Call `pass.dispose()` to release the compiled
 programs. The pass leaves depth and stencil contents available for later rendering.
 
+For indexed or nonindexed geometry, set `shader.meshVertex` to paired GLSL and WGSL vertex modules and pass a `BufferGeometry` as the third argument to `render`. Vertex locations 0, 1 and 2 carry local position, normal and UV. The shader should declare the streams present on the geometry and emit clip-space coordinates. Mesh draws retain existing colors outside their silhouette and leave depth untouched.
+
+### Rendering texture array layers and volume slices
+
+Create a `TextureSliceTarget({ texture, layer, mipLevel })` for an RGBA8 or
+RGBA16F array or 3D texture. Call `renderWebglTextureSlice` or
+`renderWebgpuTextureSlice` with the renderer, scene, views, and target. The
+usual scene pipelines render geometry, depth, and transparency. A GPU transfer
+writes the selected color slice. Scene output is converted to sRGB for an
+sRGB texture. Native readback returns bottom-row-first RGBA8 bytes or float32
+HDR components through `readWebglTextureSlice` and `readWebgpuTextureSlice`.
+
+Use `target.select(layer, mipLevel)` to choose another subresource while retaining
+earlier results. Array layer counts stay fixed across mips and volume depth
+halves at each mip. Render each desired mip explicitly. To publish an existing
+render target, including an MRT output, use `copyWebglTextureSlice` or
+`copyWebgpuTextureSlice` with matching dimensions, format and color space.
+The copy preserves encoded sRGB components.
+
+GPU writes leave the CPU texture source intact. Redraw after replacing that
+source, marking it dirty, or restoring a lost GPU context. Disposing the slice
+target releases its staging surfaces. Its texture remains owned by the caller.
+
 ### Variance shadows
 
 Call `registerGlVarianceShadows()` from `@fourjs/render-webgl` or `registerWebgpuVarianceShadows()` from `@fourjs/render-webgpu` before initializing that backend. Select the filter with `setVarianceShadows(scene, { radius: 2, minimumVariance: 0.00002, lightBleedReduction: 0.2 })`. Passing `null` restores 3×3 percentage-closer filtering. WebGL spot, point and cascaded shadow maps also use the existing `registerGlShadowAtlas()` registration.
@@ -140,3 +164,7 @@ The receiver tent-filters depth and squared depth across a radius of 1–8 shado
 Shapes share a primitive topology and attribute layout. Indexed and non-indexed input can coexist. Registration copies the source. The batch bakes local transforms into packed vertex streams and issues a single indexed draw per viewport. Each camera retains its own index ordering. The default draws opaque instances front-to-back and transparent instances back-to-front by camera-space depth. Equal depths preserve insertion order. Set `sortMode` to `"none"` for insertion order or explicitly choose either depth order.
 
 Call `releaseCamera(camera)` when a viewer permanently removes a camera. Call `dispose()` on the batch to release all its geometry and cached view buffers. Source geometries and the shared material remain caller-owned.
+
+### Afterimage trails
+
+Create one `AfterimagePass(damp)` per independent view. After drawing the current frame into a render target, call `pass.render(renderer, frame, destination)`. Omit the destination to present to the drawing buffer. Each RGBA channel keeps the greater of the current value and its damped history. Previous values at or below 0.1 expire. The default damping is 0.96 per rendered frame. History follows the source dimensions and color space. Floating-point history preserves decaying trails and HDR intensity, including when the displayed result is 8-bit. Register the backend’s node-material pipeline before renderer initialization. WebGL also requires `registerEffectPipeline()` for the final copy. Call `reset()` for a camera cut and `dispose()` when the view closes.

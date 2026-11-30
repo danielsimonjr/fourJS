@@ -138,7 +138,7 @@ import {
   particleQuadGeometry,
 } from "./particles.js";
 import { Renderable } from "./renderable.js";
-import { materialClippers } from "./world-clip-registry.js";
+import { clipWorldDraw } from "./world-clip-registry.js";
 import type { ScissorRect } from "./scissor.js";
 import type { SpriteFrame } from "./sprite.js";
 
@@ -280,6 +280,8 @@ export type RenderItemKind =
  * `out` array — see {@link buildRenderList}.
  */
 interface RenderItemBase {
+  /** Alternative caster when inherited color planes exclude shadows. */
+  shadowDraw?: RenderItem;
   /** Distance gates inherited from registered LOD level roots. */
   lod?: LodRange | null;
 
@@ -1653,7 +1655,8 @@ function collect(
           item.paletteTexture =
             (node as SkinnedDrawable).skinningMode === "texture";
         }
-        materialClippers.get(material)?.(node, item);
+        item.shadowDraw = clipWorldDraw?.(node, item, poses && poseMemo) as
+          RenderItem | undefined;
         // The one cast in the module, and the only place the `kind`/`material`
         // correlation is established: both were just written from the same node, so
         // a "sprite" item carries a `SpriteMaterial`, a "lit" item a `LitMaterial`,

@@ -1,0 +1,1 @@
+The deflated archive contains an authored COLLADA triangle, a half-size morph target, and a solid red 2 × 2 PNG. The material references the PNG relative to the DAE. The mesh omits UVs to exercise the default texture coordinate. At 64 × 64 resolution the triangle covers 1,152, 648 and 288 pixels at weights 0, 0.5 and 1.

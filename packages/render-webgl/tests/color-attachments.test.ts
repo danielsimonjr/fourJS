@@ -1,3 +1,4 @@
+import { BufferGeometry, planeGeometry } from "@fourjs/geometry";
 import { expect, it, vi } from "vitest";
 import { RenderTarget } from "@fourjs/render";
 import { WebglColorAttachmentPass, WebglRenderer } from "../src/index.js";
@@ -60,8 +61,34 @@ it("restores framebuffer and draw state across success, validation failures and 
     expect(() => stage.render(renderer, [a, b])).toThrow("Incomplete");
     vi.spyOn(gl, "createFramebuffer").mockReturnValueOnce(null);
     expect(() => stage.render(renderer, [a, b])).toThrow(/allocate draw/);
+    const meshStage = new WebglColorAttachmentPass({
+      glsl: "",
+      wgsl: "",
+      meshVertex: { glsl: "", wgsl: "" },
+    });
+    const indexed = planeGeometry(),
+      triangle = new BufferGeometry({
+        positions: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]),
+      });
+    try {
+      expect(() => meshStage.render(renderer, [a])).toThrow(/require geometry/);
+      expect(() => stage.render(renderer, [a], indexed)).toThrow(
+        /require geometry/,
+      );
+      rec.reset();
+      meshStage.render(renderer, [a, b], indexed);
+      meshStage.render(renderer, [a, b], triangle);
+      expect(rec.callsOf("drawElements")).toHaveLength(1);
+      expect(rec.callsOf("drawArrays")).toHaveLength(1);
+      triangle.dispose();
+      meshStage.render(renderer, [a, b], triangle);
+    } finally {
+      indexed.dispose();
+      triangle.dispose();
+      meshStage.dispose();
+    }
     vi.spyOn(
-      renderer[webglTargetResources]().targets!,
+      renderer[webglTargetResources]()[1]!,
       "acquire",
     ).mockReturnValueOnce(null);
     expect(() => stage.render(renderer, [a, b])).toThrow(/allocate a color/);

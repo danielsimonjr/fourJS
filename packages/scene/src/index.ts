@@ -129,3 +129,8 @@ export {
 export { PlanarReflectionCamera } from "./planar-reflection.js";
 export { StereoCamera, type StereoCameraOptions } from "./stereo-camera.js";
 export { walkAncestors, walkSubtree } from "./traversal.js";
+export {
+  localToWorld,
+  worldToLocal,
+  reparentPreservingWorld,
+} from "./reparent.js";
