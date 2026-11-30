@@ -105,6 +105,8 @@ export interface ComputeBufferOptions {
   readonly size?: number;
   /** Initial contents; the allocation takes the view's `byteLength`. */
   readonly data?: ArrayBufferView;
+  /** Allow a compute kernel to write native indirect draw arguments into this buffer. */
+  readonly indirect?: boolean;
 }
 
 /**
@@ -139,9 +141,18 @@ export class WgpuComputeBuffer implements ComputeBuffer {
   #disposed = false;
 
   /** Internal — obtain instances through `WebgpuRenderer.createComputeBuffer`. */
-  constructor(buffer: GpuBuffer, byteLength: number) {
+  constructor(
+    buffer: GpuBuffer,
+    byteLength: number,
+    private readonly indirectDevice?: GpuDevice,
+  ) {
     this.buffer = buffer;
     this.byteLength = byteLength;
+  }
+
+  /** Whether this live buffer can supply indirect draw commands on this device. */
+  supportsIndirectDraw(device: GpuDevice): boolean {
+    return !this.#disposed && this.indirectDevice === device;
   }
 
   /** Whether {@link WgpuComputeBuffer.dispose} has run. */
@@ -205,12 +216,17 @@ export function createComputeBuffer(
     usage:
       GPU_BUFFER_USAGE.STORAGE |
       GPU_BUFFER_USAGE.COPY_DST |
-      GPU_BUFFER_USAGE.COPY_SRC,
+      GPU_BUFFER_USAGE.COPY_SRC |
+      (options.indirect ? GPU_BUFFER_USAGE.INDIRECT : 0),
   });
   if (data !== undefined) {
     device.queue.writeBuffer(buffer, 0, data);
   }
-  return new WgpuComputeBuffer(buffer, size);
+  return new WgpuComputeBuffer(
+    buffer,
+    size,
+    options.indirect ? device : undefined,
+  );
 }
 
 /**
