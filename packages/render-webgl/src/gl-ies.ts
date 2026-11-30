@@ -9,6 +9,7 @@ import {
 } from "./gl-program.js";
 import type { RenderTargetRecord } from "./gl-render-target.js";
 import { setGlIes, type GlIesAtlas } from "./gl-ies-registry.js";
+import { setGlIesShader } from "./gl-ies-shader.js";
 
 const sampling = `uniform sampler2D shadowMap;
 float iesValue(int i) {
@@ -190,5 +191,6 @@ class GlPhotometricAtlas implements GlIesAtlas {
 }
 /** Enables photometric spotlights before WebGL renderer initialization. */
 export function registerGlIesLights(): void {
-  setGlIes({ shader, atlas: (gl) => new GlPhotometricAtlas(gl) });
+  setGlIesShader(shader);
+  setGlIes({ atlas: (gl) => new GlPhotometricAtlas(gl) });
 }

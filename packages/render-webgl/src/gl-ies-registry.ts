@@ -14,7 +14,6 @@ export interface GlIesAtlas {
 /** Optional photometric shader and texture factory. */
 export let glIes:
   | {
-      shader: (source: string) => string;
       atlas: (gl: WebglContext) => GlIesAtlas;
     }
   | undefined;

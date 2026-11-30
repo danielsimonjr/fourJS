@@ -1,8 +1,10 @@
+import { glIesShader } from "../src/gl-ies-shader.js";
 import { createSceneLights, createIesTexture } from "@fourjs/render";
 import { expect, it, vi } from "vitest";
 import { registerGlIesLights } from "../src/gl-ies.js";
 import { glIes } from "../src/gl-ies-registry.js";
 import {
+  ShadowUniforms,
   GL,
   PUNCTUAL_LIGHT_GLSL,
   type WebglContext,
@@ -10,8 +12,8 @@ import {
 import type { RenderTargetRecord } from "../src/gl-render-target.js";
 it("keeps photometry in the shadow texture's separate mip and releases its native handles", () => {
   registerGlIesLights();
-  expect(glIes!.shader("void main(){}")).toBe("void main(){}");
-  expect(glIes!.shader(PUNCTUAL_LIGHT_GLSL)).toContain("iesWeight");
+  expect(glIesShader!("void main(){}")).toBe("void main(){}");
+  expect(glIesShader!(PUNCTUAL_LIGHT_GLSL)).toContain("iesWeight");
   const gl = {
     createTexture: vi.fn(() => ({})),
     createFramebuffer: vi.fn(() => ({})),
@@ -29,6 +31,15 @@ it("keeps photometry in the shadow texture's separate mip and releases its nativ
     enable: vi.fn(),
     blitFramebuffer: vi.fn(),
   };
+  const uniform1i = vi.fn();
+  const uniforms = ShadowUniforms.resolve(
+    {
+      getUniformLocation: () => ({}),
+      uniform1i,
+    } as unknown as WebglContext,
+    {},
+    "ies",
+  );
   const atlas = glIes!.atlas(gl as unknown as WebglContext);
   const lights = createSceneLights(),
     map = createIesTexture({
@@ -37,6 +48,9 @@ it("keeps photometry in the shadow texture's separate mip and releases its nativ
       data: Float32Array.of(0, 1),
     });
   lights.iesMaps = [map];
+  uniforms.uploadView(lights);
+  uniforms.uploadView(lights);
+  expect(uniform1i).toHaveBeenCalledTimes(1);
   atlas.bind(lights, null, null);
   atlas.bind(lights, null, null);
   expect(gl.texSubImage2D).toHaveBeenCalledTimes(1);
@@ -66,5 +80,18 @@ it("keeps photometry in the shadow texture's separate mip and releases its nativ
   expect(gl.deleteTexture).toHaveBeenCalledTimes(2);
   gl.createTexture.mockImplementationOnce(() => null as unknown as object);
   expect(() => atlas.bind(lights, null, null)).toThrow(/allocate/);
+  gl.createFramebuffer.mockImplementationOnce(() => null as unknown as object);
+  expect(() => atlas.bind(lights, null, null)).toThrow(/allocate/);
+  gl.getParameter.mockReturnValue(false);
+  delete lights.iesMaps;
+  atlas.bind(lights, shadow, null);
+  expect(gl.enable).toHaveBeenCalledTimes(2);
+  const missingUpload = glIes!.atlas({
+    ...gl,
+    texSubImage2D: undefined,
+  } as unknown as WebglContext);
+  expect(() => missingUpload.bind(lights, null, null)).toThrow(/texSubImage2D/);
+  missingUpload.dispose();
+  atlas.dispose();
   map.dispose();
 });

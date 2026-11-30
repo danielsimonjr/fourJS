@@ -48,7 +48,7 @@
  * double small enough to be read in one sitting.
  */
 
-import { glIes } from "./gl-ies-registry.js";
+import { glIesShader } from "./gl-ies-shader.js";
 import { FourError, type Disposable } from "@fourjs/core";
 import { Matrix3, type Matrix4, type Vector3 } from "@fourjs/math";
 import { MAX_LIGHT_SLOTS, type SceneLights } from "@fourjs/render";
@@ -1993,7 +1993,7 @@ export function createLinkedProgram(
     )
       fragmentSource = fogFragment(fragmentSource);
   }
-  if (glIes) fragmentSource = glIes.shader(fragmentSource);
+  if (glIesShader) fragmentSource = glIesShader(fragmentSource);
   if (fragmentSource.includes(SHADOW_ATLAS_MARKER)) {
     fragmentSource = withShadowAtlas(fragmentSource);
   }
