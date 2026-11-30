@@ -1,0 +1,398 @@
+import { jsonLoader, type AssetLoader } from "@fourjs/assets";
+import { srgbToLinear, type ColorRGB } from "@fourjs/math";
+import {
+  StandardMaterial,
+  UnlitMaterial,
+  StencilState,
+  type MaterialOptions,
+  type MaterialTexture,
+  type StandardMaterialOptions,
+  type StandardTextureSlot,
+  type TextureUvTransform,
+  type StencilOp,
+} from "@fourjs/materials";
+
+type Document = Readonly<Record<string, unknown>>;
+/** Texture storage, orientation, sampler state and color space belong to the caller's resolved native resource. */
+export interface ThreeMaterialImportOptions {
+  resolveTexture?(
+    uuid: string,
+    definition?: Document,
+  ): MaterialTexture | null | undefined;
+  /** Root Object JSON texture records when they are separate from the material. */
+  textureDefinitions?: readonly unknown[];
+}
+/** Native material plus the identifiers used by a Three Object JSON hierarchy. */
+export interface ThreeMaterialAsset {
+  uuid?: string;
+  name: string;
+  userData: Document;
+  material: StandardMaterial | UnlitMaterial;
+}
+function record(value: unknown, field: string): Document {
+  if (typeof value !== "object" || value === null || Array.isArray(value))
+    throw new RangeError("Expected an object for " + field);
+  return value as Document;
+}
+function fail(field: string): never {
+  throw new RangeError("Unsupported or invalid Three material field: " + field);
+}
+function number(value: unknown, field: string): number {
+  if (typeof value !== "number" || !Number.isFinite(value)) fail(field);
+  return value;
+}
+function pair(value: unknown, field: string): [number, number] {
+  if (!Array.isArray(value) || value.length !== 2) fail(field);
+  return [number(value[0], field), number(value[1], field)];
+}
+function color(hex: unknown, field: string, intensity = 1): ColorRGB {
+  const packed = number(hex, field);
+  if (!Number.isInteger(packed) || packed < 0 || packed > 0xffffff) fail(field);
+  return [
+    srgbToLinear((packed >> 16) / 255) * intensity,
+    srgbToLinear(((packed >> 8) & 255) / 255) * intensity,
+    srgbToLinear((packed & 255) / 255) * intensity,
+  ];
+}
+const sides = ["front", "back", "double"] as const;
+const depths = [
+  "never",
+  "always",
+  "less",
+  "lequal",
+  "equal",
+  "gequal",
+  "greater",
+  "notequal",
+] as const;
+const stencilFuncs = [
+  "never",
+  "less",
+  "equal",
+  "lequal",
+  "greater",
+  "notequal",
+  "gequal",
+  "always",
+] as const;
+const stencilOps: Readonly<Record<number, StencilOp>> = {
+  0: "zero",
+  7680: "keep",
+  7681: "replace",
+  7682: "increment",
+  7683: "decrement",
+  5386: "invert",
+  34055: "increment-wrap",
+  34056: "decrement-wrap",
+};
+const defaults: Document = {
+  dithering: false,
+  clipIntersection: false,
+  clipShadows: false,
+  wireframe: false,
+  wireframeLinewidth: 1,
+  wireframeLinecap: "round",
+  wireframeLinejoin: "round",
+  fog: true,
+  visible: true,
+  toneMapped: true,
+  flatShading: false,
+  envMapIntensity: 1,
+  retroreflectivity: 0,
+  refractionRatio: 0.98,
+  blendSrc: 204,
+  blendDst: 205,
+  blendEquation: 100,
+  blendSrcAlpha: null,
+  blendDstAlpha: null,
+  blendEquationAlpha: null,
+  blendColor: 0,
+  blendAlpha: 0,
+  premultipliedAlpha: false,
+};
+
+/** Converts Three's centered scale-after-rotation matrix to native rotation-after-scale rows. */
+function uv(definition: Document | undefined): TextureUvTransform | undefined {
+  if (!definition) return undefined;
+  const { channel = 0, mapping = 300, rotation = 0 } = definition;
+  if (mapping !== 300 || (channel !== 0 && channel !== 1))
+    fail("texture mapping/channel");
+  const [sx, sy] = pair(definition.repeat ?? [1, 1], "repeat");
+  const [tx, ty] = pair(definition.offset ?? [0, 0], "offset");
+  const [cx, cy] = pair(definition.center ?? [0, 0], "center");
+  const angle = number(rotation, "rotation");
+  if (!channel && sx === 1 && sy === 1 && !tx && !ty && !angle)
+    return undefined;
+  const co = Math.cos(angle),
+    si = Math.sin(angle);
+  const a = sx * co,
+    b = sx * si,
+    c = -sy * si,
+    d = sy * co;
+  const rotationNative = a || c ? Math.atan2(c, a) : Math.atan2(-b, d);
+  const cos = Math.cos(rotationNative),
+    sin = Math.sin(rotationNative);
+  if (
+    Math.abs(cos * b + sin * d) >
+    1e-8 * Math.max(1, Math.abs(sx), Math.abs(sy))
+  )
+    fail("texture transform shear");
+  return {
+    texCoord: channel,
+    rotation: rotationNative,
+    repeat: [cos * a + sin * c, -sin * b + cos * d],
+    offset: [tx + cx - a * cx - b * cy, ty + cy - c * cx - d * cy],
+  };
+}
+
+/** Parses a MeshBasicMaterial, MeshStandardMaterial or MeshPhysicalMaterial from Three material.toJSON(). */
+export function parseThreeMaterial(
+  input: unknown,
+  options: ThreeMaterialImportOptions = {},
+): ThreeMaterialAsset {
+  const doc = record(input, "material");
+  const fields = new Set(Object.keys(doc));
+  function get(field: string, fallback?: unknown): unknown {
+    fields.delete(field);
+    return Object.hasOwn(doc, field) ? doc[field] : fallback;
+  }
+  function num(field: string, fallback: number): number {
+    return number(get(field, fallback), field);
+  }
+  function bool(field: string, fallback: boolean): boolean {
+    const v = get(field, fallback);
+    return typeof v === "boolean" ? v : fail(field);
+  }
+  const type = get("type"),
+    basic = type === "MeshBasicMaterial",
+    physical = type === "MeshPhysicalMaterial";
+  if (!basic && !physical && type !== "MeshStandardMaterial")
+    fail("type " + String(type));
+  const id = get("uuid"),
+    name = get("name", ""),
+    userData = record(get("userData", {}), "userData");
+  if ((id !== undefined && typeof id !== "string") || typeof name !== "string")
+    fail("uuid/name");
+  get("metadata");
+  get("images");
+  const definitions = new Map<string, Document>(),
+    embedded = get("textures", []);
+  if (!Array.isArray(embedded)) fail("textures");
+  for (const source of [...(options.textureDefinitions ?? []), ...embedded]) {
+    const definition = record(source, "texture definition");
+    if (typeof definition.uuid !== "string") fail("texture uuid");
+    definitions.set(definition.uuid, definition);
+  }
+  const state: MaterialOptions = {
+    opacity: num("opacity", 1),
+    transparent: bool("transparent", false),
+    depthTest: bool("depthTest", true),
+    depthWrite: bool("depthWrite", true),
+    colorWrite: bool("colorWrite", true),
+    forceSinglePass: bool("forceSinglePass", false),
+    allowOverride: bool("allowOverride", true),
+    alphaToCoverage: bool("alphaToCoverage", false),
+    side: sides[num("side", 0)] ?? fail("side"),
+    depthFunc: depths[num("depthFunc", 3)] ?? fail("depthFunc"),
+  };
+  const shadow = get("shadowSide", null);
+  state.shadowSide =
+    shadow === null
+      ? null
+      : (sides[number(shadow, "shadowSide")] ?? fail("shadowSide"));
+  const blend = num("blending", 1);
+  if (blend === 2) {
+    state.blendMode = "additive";
+    state.transparent = true;
+  } else if (blend !== 1 && !(blend === 0 && !state.transparent))
+    fail("blending");
+  const polygon = bool("polygonOffset", false),
+    factor = num("polygonOffsetFactor", 0),
+    units = num("polygonOffsetUnits", 0);
+  if (polygon) state.polygonOffset = { factor, units };
+  const stencil = bool("stencilWrite", false);
+  const stencilOptions = {
+    ref: num("stencilRef", 0),
+    readMask: num("stencilFuncMask", 255),
+    writeMask: num("stencilWriteMask", 255),
+    func: stencilFuncs[num("stencilFunc", 519) - 512] ?? fail("stencilFunc"),
+    failOp: stencilOps[num("stencilFail", 7680)] ?? fail("stencilFail"),
+    depthFailOp: stencilOps[num("stencilZFail", 7680)] ?? fail("stencilZFail"),
+    passOp: stencilOps[num("stencilZPass", 7680)] ?? fail("stencilZPass"),
+  };
+  if (stencil) state.stencil = new StencilState(stencilOptions);
+  for (const [field, neutral] of Object.entries(defaults))
+    if (get(field, neutral) !== neutral) fail(field);
+  const env = get("envMapRotation", [0, 0, 0, "XYZ"]);
+  if (
+    !Array.isArray(env) ||
+    env.length !== 4 ||
+    env.slice(0, 3).some((n) => n !== 0)
+  )
+    fail("envMapRotation");
+  const baseColor = [...color(get("color", 0xffffff), "color"), 1] as const;
+  const alpha = num("alphaTest", 0),
+    vertexColors = bool("vertexColors", false),
+    alphaHash = bool("alphaHash", false);
+  const config: StandardMaterialOptions = {
+    ...state,
+    baseColor,
+    vertexColors,
+    alphaCutoff: alpha || null,
+    alphaHash,
+    unlit: basic,
+  };
+  const transforms: Partial<Record<StandardTextureSlot, TextureUvTransform>> =
+    {};
+  const cache = new Map<string, MaterialTexture>();
+  function bind(slot: StandardTextureSlot | "lightMap", value: unknown) {
+    if (value == null) return;
+    if (typeof value !== "string") fail(slot);
+    const def = definitions.get(value);
+    const texture = cache.get(value) ?? options.resolveTexture?.(value, def);
+    if (!texture)
+      throw new RangeError("Unresolved Three material texture UUID: " + value);
+    if (texture.disposed || (texture.dimension ?? "2d") !== "2d")
+      fail(slot + " texture");
+    cache.set(value, texture);
+    config[slot] = texture;
+    const transform = uv(def);
+    if (slot !== "lightMap") {
+      if (transform) transforms[slot] = transform;
+    } else {
+      config.lightMapChannel = transform?.texCoord ?? 0;
+      if (
+        transform &&
+        (transform.rotation ||
+          transform.offset?.some((n) => n !== 0) ||
+          transform.repeat?.some((n) => n !== 1))
+      )
+        fail("lightMap transform");
+    }
+  }
+  bind("map", get("map"));
+  if (basic) {
+    if (num("reflectivity", 1) !== 1) fail("reflectivity");
+  } else {
+    config.roughness = num("roughness", 1);
+    config.metalness = num("metalness", 0);
+    config.emissive = color(
+      get("emissive", 0),
+      "emissive",
+      num("emissiveIntensity", 1),
+    );
+    const rough = get("roughnessMap"),
+      metal = get("metalnessMap");
+    if (
+      rough !== metal &&
+      ((rough != null && config.metalness !== 0) ||
+        (metal != null && config.roughness !== 0))
+    )
+      fail("independent roughnessMap/metalnessMap");
+    bind("metalRoughnessMap", rough ?? metal);
+    bind("normalMap", get("normalMap"));
+    bind("emissiveMap", get("emissiveMap"));
+    bind("occlusionMap", get("aoMap"));
+    bind("lightMap", get("lightMap"));
+    config.lightMapIntensity = num("lightMapIntensity", 1);
+    config.occlusionStrength = num("aoMapIntensity", 1);
+    if (num("normalMapType", 0) !== 0) fail("normalMapType");
+    const normal = pair(get("normalScale", [1, 1]), "normalScale");
+    if (Math.abs(normal[0]) !== Math.abs(normal[1]))
+      fail("normalScale independent axes");
+    config.normalScale = normal[0];
+    config.normalMapFlipY = normal[0] !== normal[1];
+  }
+  if (physical) {
+    for (const key of [
+      "clearcoat",
+      "clearcoatRoughness",
+      "dispersion",
+      "transmission",
+      "thickness",
+      "iridescence",
+      "anisotropy",
+      "anisotropyRotation",
+      "diffuseRoughness",
+    ] as const)
+      config[key] = num(key, 0);
+    config.iridescenceIOR = num("iridescenceIOR", 1.3);
+    config.iridescenceThicknessRange = [
+      num("iridescenceThicknessMinimum", 100),
+      num("iridescenceThicknessMaximum", 400),
+    ];
+    const reflectivity = num("reflectivity", 0.5);
+    config.ior = (1 + 0.4 * reflectivity) / (1 - 0.4 * reflectivity);
+    config.specularIntensity = num("specularIntensity", 1);
+    config.specularColor = color(
+      get("specularColor", 0xffffff),
+      "specularColor",
+    );
+    config.sheenColor = color(
+      get("sheenColor", 0),
+      "sheenColor",
+      num("sheen", 0),
+    );
+    config.sheenRoughness = num("sheenRoughness", 1);
+    config.attenuationColor = color(
+      get("attenuationColor", 0xffffff),
+      "attenuationColor",
+    );
+    const distance = get("attenuationDistance", Infinity);
+    config.attenuationDistance =
+      distance === null || distance === Infinity
+        ? Infinity
+        : number(distance, "attenuationDistance");
+    for (const key of [
+      "clearcoatMap",
+      "clearcoatRoughnessMap",
+      "clearcoatNormalMap",
+      "specularColorMap",
+      "specularIntensityMap",
+      "transmissionMap",
+      "thicknessMap",
+      "iridescenceMap",
+      "iridescenceThicknessMap",
+      "anisotropyMap",
+      "sheenColorMap",
+      "sheenRoughnessMap",
+      "diffuseRoughnessMap",
+    ] as const)
+      bind(key, get(key));
+    const normal = pair(
+      get("clearcoatNormalScale", [1, 1]),
+      "clearcoatNormalScale",
+    );
+    if (Math.abs(normal[0]) !== Math.abs(normal[1]))
+      fail("clearcoatNormalScale independent axes");
+    config.clearcoatNormalScale = normal[0];
+    config.clearcoatNormalMapFlipY = normal[0] !== normal[1];
+  }
+  if (fields.size) fail([...fields].join(", "));
+  config.textureTransforms = transforms;
+  const material =
+    basic && !alpha && !alphaHash && !Object.keys(transforms).length
+      ? new UnlitMaterial({
+          ...state,
+          color: baseColor,
+          vertexColors,
+          map: config.map,
+        })
+      : new StandardMaterial(config);
+  return { uuid: id, name, userData, material };
+}
+
+/** AssetManager loader for standalone Three material JSON responses. */
+export function createThreeMaterialLoader(
+  options: ThreeMaterialImportOptions = {},
+): AssetLoader<ThreeMaterialAsset> {
+  return {
+    name: "three-material",
+    async load(response, url, context) {
+      return parseThreeMaterial(
+        await jsonLoader.load(response, url, context),
+        options,
+      );
+    },
+  };
+}
