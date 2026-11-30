@@ -236,7 +236,11 @@ export {
 export { StandardProgram, registerStandardPipeline } from "./gl-standard.js";
 export type { CacheableTexture, TextureRecord } from "./gl-texture.js";
 export { TextureCache } from "./gl-texture.js";
-export { isWebgl2Supported, registerWebglRenderer } from "./register.js";
+export {
+  isWebgl2Supported,
+  probeWebgl2Context,
+  registerWebglRenderer,
+} from "./register.js";
 export type {
   WebglCanvas,
   WebglContextAttributes,
