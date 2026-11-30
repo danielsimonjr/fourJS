@@ -28,8 +28,13 @@ export class Float16BufferAttribute extends BufferAttribute {
     return this.normalized ? value / 65535 : value;
   }
   /** Expands half-float words to shader scalars. */
-  override toFloat32(): Float32Array {
-    return Float32Array.from(this.array, (v) => this.decode(v));
+  override toFloat32(
+    start = 0,
+    count = this.array.length - start,
+  ): Float32Array {
+    return Float32Array.from(this.array.subarray(start, start + count), (v) =>
+      this.decode(v),
+    );
   }
   /** Encodes and publishes a scalar edit using r187's saturated, truncated binary16 conversion. */
   override setComponent(index: number, component: number, value: number): this {
