@@ -96,6 +96,7 @@ function finite(s: string) {
   if (!Number.isFinite(Math.fround(n))) reject("Invalid COLLADA skin float.");
   return n;
 }
+/** Resolve skin controller sources, bind matrices and variable-length vertex influences. */
 export function readColladaSkins(
   root: Element,
   positions: Map<string, Float32Array>,

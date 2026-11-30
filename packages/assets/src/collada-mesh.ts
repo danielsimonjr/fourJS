@@ -1,3 +1,5 @@
+import type { ColladaMeshDraw } from "./collada-draw.js";
+export type { ColladaMeshDraw } from "./collada-draw.js";
 import {
   type Element,
   reject,
@@ -15,9 +17,6 @@ import {
   type MeshLoaderOptions,
 } from "./mesh-loader-support.js";
 import { ModelBudget, visitModelXml } from "./model-package.js";
-
-import type { ColladaMeshDraw } from "./collada-draw.js";
-export type { ColladaMeshDraw } from "./collada-draw.js";
 
 function source(el: Element, budget: ModelBudget) {
   const accessor = one(one(el, "technique_common"), "accessor");

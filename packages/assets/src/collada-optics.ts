@@ -108,6 +108,7 @@ function light(el: Element, budget: ModelBudget): ColladaLight {
     falloffExponent,
   };
 }
+/** Read shared camera projections and light parameters from document libraries. */
 export function readColladaOptics(root: Element, budget: ModelBudget) {
   function library<T>(name: string, read: (e: Element, b: ModelBudget) => T) {
     const result = new Map<string, T>();
