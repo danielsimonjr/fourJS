@@ -219,6 +219,8 @@ export type {
 export { startWebXRPresentation } from "./webxr.js";
 
 export { exportMeshScenePly } from "./ply-scene.js";
+export { exportMeshSceneStl } from "./stl-scene.js";
+export { exportMeshSceneObj } from "./obj-scene.js";
 export {
   exportRenderTargetKtx2,
   exportRenderTargetExr,
