@@ -112,6 +112,29 @@ export interface SvgLineStyle {
   readonly dash?: readonly [number, number];
 }
 
+/** SVG stroke width, caps and joins for a mesh's face boundaries. */
+export interface SvgWireframeStyle extends Pick<SvgLineStyle, "width" | "cap"> {
+  readonly join?: "round" | "miter" | "bevel";
+}
+
+function strokeGeometry(style: Pick<SvgLineStyle, "width" | "cap">): string {
+  const width = style.width ?? 1,
+    cap = style.cap ?? "round";
+  if (
+    !Number.isFinite(width) ||
+    width < 0 ||
+    !["butt", "round", "square"].includes(cap)
+  )
+    throw new RangeError(
+      "Expected a finite nonnegative line width and a supported cap.",
+    );
+  return `stroke-width:${width};stroke-linecap:${cap}`;
+}
+
+function strokePaint(color: string, opacity: number, geometry: string): string {
+  return `fill:none;stroke:${color};stroke-opacity:${num(Math.min(1, Math.max(0, opacity)))};${geometry}`;
+}
+
 type UnlitItem = Extract<RenderItem, { kind: "unlit" }>;
 class ProjectedDraw {
   constructor(public item: RenderItem) {}
@@ -223,6 +246,7 @@ export class SvgRenderer implements Renderer {
   #height = 0;
   #viewBox = "";
   #lineStyles = new WeakMap<object, string>();
+  #wireframes = new WeakMap<object, string>();
   #vertices = clipVertices(4);
   #lighting?: FaceLighting;
   #draws: ProjectedDraw[] = [];
@@ -240,17 +264,7 @@ export class SvgRenderer implements Renderer {
     material: UnlitItem["material"],
     style: SvgLineStyle = {},
   ): void {
-    const width = style.width ?? 1,
-      cap = style.cap ?? "round";
-    if (
-      !Number.isFinite(width) ||
-      width < 0 ||
-      !["butt", "round", "square"].includes(cap)
-    )
-      throw new RangeError(
-        "Expected a finite nonnegative line width and a supported cap.",
-      );
-    let stroke = `stroke-width:${width};stroke-linecap:${cap}`;
+    let stroke = strokeGeometry(style);
     if (style.dash) {
       const [dash, gap] = style.dash;
       if (
@@ -263,6 +277,27 @@ export class SvgRenderer implements Renderer {
       stroke += `;stroke-dasharray:${dash},${gap}`;
     }
     this.#lineStyles.set(material, stroke);
+  }
+
+  /** Draws face boundaries for this material. Pass null to restore solid fills. */
+  setWireframeStyle(
+    material: Extract<
+      RenderItem,
+      { kind: "unlit" | "lit" | "standard" }
+    >["material"],
+    style: SvgWireframeStyle | null = {},
+  ): void {
+    if (style === null) {
+      this.#wireframes.delete(material);
+      return;
+    }
+    const join = style.join ?? "round";
+    if (!["round", "miter", "bevel"].includes(join))
+      throw new RangeError("Unsupported wireframe stroke join.");
+    this.#wireframes.set(
+      material,
+      `${strokeGeometry(style)};stroke-linejoin:${join}`,
+    );
   }
 
   /** Number of elements this renderer currently owns on the surface. */
@@ -521,7 +556,12 @@ export class SvgRenderer implements Renderer {
         const size = isLine ? 2 : spriteQuad ? 4 : 3;
         const stride = spriteQuad ? 6 : size;
         const lineStyle = isLine
-          ? `fill:none;stroke:${fill};stroke-opacity:${num(Math.min(1, Math.max(0, opacity)))};${this.#lineStyles.get(item.material) ?? "stroke-width:1;stroke-linecap:round"}`
+          ? strokePaint(
+              fill,
+              opacity,
+              this.#lineStyles.get(item.material) ??
+                "stroke-width:1;stroke-linecap:round",
+            )
           : "";
         for (let t = start; t + stride <= end; t += stride) {
           let needsClip = false;
@@ -622,10 +662,24 @@ export class SvgRenderer implements Renderer {
       if (this.sortElements || this.sortObjects) this.#draws.sort(painterOrder);
       for (const draw of this.#draws) {
         const line = draw.item.geometry.mode === "lines";
-        const slot = this.#slot(vs, used++, line ? "path" : "polygon");
-        if (line) {
-          this.#write(slot, 0, "d", draw.coordinates);
-          this.#write(slot, 1, "style", draw.paint);
+        const wireframe =
+          draw.item.geometry.mode === "triangles" &&
+          draw.item.material &&
+          this.#wireframes.get(draw.item.material);
+        const slot = this.#slot(
+          vs,
+          used++,
+          line || wireframe ? "path" : "polygon",
+        );
+        if (line || wireframe) {
+          const d = wireframe
+            ? `M${draw.coordinates.replaceAll(" ", "L")}z`
+            : draw.coordinates;
+          const style = wireframe
+            ? strokePaint(draw.paint, draw.opacity, wireframe)
+            : draw.paint;
+          this.#write(slot, 0, "d", d);
+          this.#write(slot, 1, "style", style);
         } else {
           this.#write(slot, 0, "points", draw.coordinates);
           this.#fill(slot, draw.paint, draw.opacity);

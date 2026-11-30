@@ -50,3 +50,5 @@ Point clouds draw as retained square polygons. With size attenuation enabled, ea
 Sprites render their tint and opacity as a single clipped polygon. Native sprite anchors and dimensions control the footprint. `CameraFacingSprite` follows the active camera and supports its screen rotation and attenuation settings. Both sprite types participate in painter sorting.
 
 Lit and standard triangle materials shade each face using its geometric world normal and centroid. The flat fill combines scene ambient light, directional lights, and linearly ranged point lights. Standard materials also apply their emissive color. Enabled vertex colors tint a face from its first indexed vertex, matching the r187 vector output.
+
+Use `renderer.setWireframeStyle(material, { width: 2, cap: "square", join: "bevel" })` to draw mesh faces as closed strokes. Strokes use the face color after vertex tinting and lighting, along with material opacity. Passing `null` restores solid fills.
