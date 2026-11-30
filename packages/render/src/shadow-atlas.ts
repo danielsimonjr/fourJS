@@ -170,7 +170,8 @@ function buildBasis(
   up: Vector3,
   forward: Vector3,
 ): void {
-  forward.set(fx, fy, fz).normalize();
+  const length = Math.hypot(fx, fy, fz) || 1;
+  forward.set(fx / length, fy / length, fz / length);
   if (Math.abs(forward.y) > 0.999) up.set(0, 0, 1);
   else up.set(0, 1, 0);
   right.crossVectors(forward, up).normalize();
@@ -269,8 +270,8 @@ export function fitDirectionalCascades(
     let previous = near;
     splits.fill(0);
     for (let i = 0; i < count; i++) {
-      const boundary = breaks[i] * far;
-      if (!(boundary > previous && boundary <= far))
+      const boundary = Math.fround(breaks[i] * far);
+      if (!(boundary > previous && breaks[i] <= 1))
         throw new RangeError(
           "Cascade breaks must increase between the near and far planes.",
         );
