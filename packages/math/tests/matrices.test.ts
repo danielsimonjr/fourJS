@@ -6,6 +6,7 @@ import {
   Matrix4,
   Quaternion,
   resetConstructionCount,
+  writeNormalMatrixOrIdentity,
   Vector3,
 } from "../src/index.js";
 
@@ -1350,4 +1351,40 @@ describe("camera matrix interoperability", () => {
       );
     }
   });
+});
+
+it("packs a normal matrix directly into an instance or padded uniform without touching adjacent values", () => {
+  const model = new Matrix4().set(
+    2,
+    1,
+    0,
+    3,
+    0,
+    3,
+    1,
+    4,
+    1,
+    0,
+    -2,
+    5,
+    0,
+    0,
+    0,
+    1,
+  );
+  for (const source of [model, new Matrix4().makeScale(0, 1, 1), null]) {
+    const expected =
+      source === model
+        ? new Matrix3().setFromMatrix4(model).invert().transpose().elements
+        : IDENTITY_3;
+    for (const stride of [3, 4]) {
+      const target = new Float32Array(18).fill(-999);
+      writeNormalMatrixOrIdentity(source, target, 2, stride);
+      const reference = new Float32Array(18).fill(-999);
+      for (let col = 0; col < 3; col++)
+        for (let row = 0; row < 3; row++)
+          reference[2 + col * stride + row] = expected[3 * col + row];
+      expect(target).toEqual(reference);
+    }
+  }
 });
