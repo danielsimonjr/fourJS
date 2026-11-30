@@ -31,7 +31,7 @@ function uniquePoints(points) {
         [x, y].map((n) => Math.round(n * 1000) / 1000).join(","),
       ),
     ),
-  ].sort();
+  ].sort((a, b) => a.localeCompare(b));
 }
 
 it.each(["perspective", "orthographic"])(
@@ -138,7 +138,7 @@ it("keeps all five intersections and original vertices when a triangle spans bot
   const points = surface.children[1].children[0].attrs
     .get("points")
     .split(" ")
-    .sort();
+    .sort((a, b) => a.localeCompare(b));
   expect(points).toEqual([
     "36.818,66.364",
     "45,70",
