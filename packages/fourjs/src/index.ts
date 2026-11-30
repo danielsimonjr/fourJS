@@ -467,3 +467,5 @@ export { loadMd2CharacterParts } from "./md2-character-loader.js";
 export { MorphBlendPlayback } from "./morph-playback.js";
 export { MorphClipPlayback } from "./morph-clip-playback.js";
 export { SsrGroundReflector } from "./ssr-ground-reflector.js";
+
+export { bakeSvgFillTexture } from "./svg-fill-texture.js";

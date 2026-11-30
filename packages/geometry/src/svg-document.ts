@@ -101,6 +101,8 @@ export interface SvgStrokeStyle {
  * caller will need when §58's paints land.
  */
 export interface SvgDocumentPath {
+  /** Authored local-to-document transform, already applied to the path coordinates. */
+  readonly transform?: Matrix3;
   readonly path: Path;
   readonly fill: string | undefined;
   readonly stroke: string | undefined;
@@ -275,6 +277,7 @@ export function parseSvgDocument(
       const scale = Math.sqrt(Math.abs(e[0] * e[4] - e[1] * e[3]));
       paths.push({
         path,
+        transform: current.transform,
         strokeStyle: {
           ...current.strokeStyle,
           width: current.strokeStyle.width * scale,
