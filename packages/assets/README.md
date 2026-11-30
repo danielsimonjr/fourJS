@@ -137,6 +137,10 @@ The glTF loader decodes `EXT_mesh_gpu_instancing` node transforms, instance colo
 
 Pass `{ gaussianSplats: decodeGltfGaussianSplats }` to `createGltfLoader` for `KHR_gaussian_splatting` ellipse primitives. Each decoded primitive exposes local covariance, RGBA, the authored Rec.709 display encoding and unquantized RGB spherical harmonics through degree three. `instantiateGltf` builds a native `GaussianSplatMesh`; call its `updateSplats(camera, width, height, depthRange)` before drawing each camera view. An optional extension falls back to ordinary points when the decoder is omitted.
 
+## glTF height maps
+
+The glTF loader supports `EXT_materials_bump`, including signed bump factors and transformed texture coordinates. An authored tangent-space normal texture takes precedence when the material specifies both.
+
 ## glTF WebP and AVIF images
 
 Pass `decodeWebp` or `decodeAvif` to `createGltfLoader` to enable

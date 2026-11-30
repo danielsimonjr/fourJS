@@ -26,6 +26,7 @@ import { probeIndirectDraws } from "./indirect-page.js";
 import { probeMeshletDraws } from "./meshlet-page.js";
 import { probeMeshletDepth } from "./meshlet-depth-page.js";
 import { probeVisibilityMaterials } from "./visibility-page.js";
+import { probeVisibilityStandard } from "./visibility-standard-page.js";
 import { probeAlphaCutoff } from "./alpha-cutoff-page.js";
 import { probeXrFramebuffer } from "./webxr-page.js";
 import {
@@ -89,6 +90,7 @@ declare global {
     fourMeshletProbe?: typeof probeMeshletDraws;
     fourMeshletDepthProbe?: typeof probeMeshletDepth;
     fourVisibilityProbe?: typeof probeVisibilityMaterials;
+    fourVisibilityStandardProbe?: typeof probeVisibilityStandard;
     fourDepthOfFieldProbe?: typeof probeDepthOfField;
     fourBloomProbe?: typeof probeBloom;
     fourPointListProbe?: typeof probePointLists;
@@ -129,6 +131,7 @@ window.fourIndirectProbe = probeIndirectDraws;
 window.fourMeshletProbe = probeMeshletDraws;
 window.fourMeshletDepthProbe = probeMeshletDepth;
 window.fourVisibilityProbe = probeVisibilityMaterials;
+window.fourVisibilityStandardProbe = probeVisibilityStandard;
 window.fourDepthOfFieldProbe = probeDepthOfField;
 window.fourBloomProbe = probeBloom;
 window.fourPointListProbe = probePointLists;

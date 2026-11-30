@@ -173,6 +173,7 @@ const INSTANCING_EXTENSION = "EXT_mesh_gpu_instancing";
 const QUANTIZATION_EXTENSION = "KHR_mesh_quantization";
 const UV_TRANSFORM_EXTENSION = "KHR_texture_transform";
 const LIGHTS_EXTENSION = "KHR_lights_punctual";
+const BUMP_EXTENSION = "EXT_materials_bump";
 const DIFFUSE_TRANSMISSION_EXTENSION = "KHR_materials_diffuse_transmission";
 const ANISOTROPY_EXTENSION = "KHR_materials_anisotropy";
 const IRIDESCENCE_EXTENSION = "KHR_materials_iridescence";
@@ -450,6 +451,8 @@ export interface GltfMaterialRecord {
   /** Linear normal map index. */
   readonly normalTexture: number | null;
   readonly normalScale: number;
+  /** The active surface texture is a scalar height field. */
+  readonly heightMapped?: boolean;
   /** Linear ambient occlusion map index. */
   readonly occlusionTexture: number | null;
   readonly occlusionStrength: number;
@@ -2294,38 +2297,36 @@ async function parseGltf(
       },
     );
   }
+  const supportsExtension = (entry: unknown): boolean =>
+    entry === INSTANCING_EXTENSION ||
+    (isMeshoptExtension(entry) && Boolean(options.meshoptDecoder?.supported)) ||
+    entry === QUANTIZATION_EXTENSION ||
+    entry === UV_TRANSFORM_EXTENSION ||
+    entry === LIGHTS_EXTENSION ||
+    entry === DIFFUSE_ROUGHNESS_EXTENSION ||
+    entry === BUMP_EXTENSION ||
+    entry === DIFFUSE_TRANSMISSION_EXTENSION ||
+    entry === ANISOTROPY_EXTENSION ||
+    entry === IRIDESCENCE_EXTENSION ||
+    entry === SHEEN_EXTENSION ||
+    entry === SPECULAR_EXTENSION ||
+    entry === UNLIT_EXTENSION ||
+    entry === DISPERSION_EXTENSION ||
+    entry === VOLUME_EXTENSION ||
+    entry === TRANSMISSION_EXTENSION ||
+    entry === CLEARCOAT_EXTENSION ||
+    entry === IOR_EXTENSION ||
+    entry === EMISSION_EXTENSION ||
+    (entry === "KHR_gaussian_splatting" &&
+      options.gaussianSplats !== undefined) ||
+    (entry === DRACO_EXTENSION && options.dracoDecoder !== undefined) ||
+    (entry === WEBP_EXTENSION && options.decodeWebp !== undefined) ||
+    (entry === AVIF_EXTENSION && options.decodeAvif !== undefined) ||
+    (entry === BASISU_EXTENSION && options.basisTranscoder !== undefined);
   const required = document["extensionsRequired"];
   if (required !== undefined) {
     const list = asArray(required, url, "extensionsRequired");
-    const unsupported = list.filter(
-      (entry) =>
-        !(
-          entry === INSTANCING_EXTENSION ||
-          entry === QUANTIZATION_EXTENSION ||
-          entry === UV_TRANSFORM_EXTENSION ||
-          entry === LIGHTS_EXTENSION ||
-          entry === DIFFUSE_TRANSMISSION_EXTENSION ||
-          entry === ANISOTROPY_EXTENSION ||
-          entry === IRIDESCENCE_EXTENSION ||
-          entry === SHEEN_EXTENSION ||
-          entry === SPECULAR_EXTENSION ||
-          entry === UNLIT_EXTENSION ||
-          entry === DIFFUSE_ROUGHNESS_EXTENSION ||
-          entry === DISPERSION_EXTENSION ||
-          entry === VOLUME_EXTENSION ||
-          entry === TRANSMISSION_EXTENSION ||
-          entry === CLEARCOAT_EXTENSION ||
-          entry === IOR_EXTENSION ||
-          entry === EMISSION_EXTENSION ||
-          (entry === "KHR_gaussian_splatting" &&
-            options.gaussianSplats !== undefined) ||
-          (isMeshoptExtension(entry) && options.meshoptDecoder?.supported) ||
-          (entry === DRACO_EXTENSION && options.dracoDecoder !== undefined) ||
-          (entry === WEBP_EXTENSION && options.decodeWebp !== undefined) ||
-          (entry === AVIF_EXTENSION && options.decodeAvif !== undefined) ||
-          (entry === BASISU_EXTENSION && options.basisTranscoder !== undefined)
-        ),
-    );
+    const unsupported = list.filter((entry) => !supportsExtension(entry));
     if (unsupported.length > 0) {
       refuse(
         url,
@@ -2359,25 +2360,7 @@ async function parseGltf(
 
   if (used !== undefined) {
     const ignoredExtensions = asArray(used, url, "extensionsUsed").filter(
-      (name) =>
-        (!isMeshoptExtension(name) || !options.meshoptDecoder?.supported) &&
-        (name !== "KHR_gaussian_splatting" || !options.gaussianSplats) &&
-        name !== INSTANCING_EXTENSION &&
-        name !== QUANTIZATION_EXTENSION &&
-        name !== LIGHTS_EXTENSION &&
-        name !== DIFFUSE_TRANSMISSION_EXTENSION &&
-        name !== ANISOTROPY_EXTENSION &&
-        name !== IRIDESCENCE_EXTENSION &&
-        name !== SHEEN_EXTENSION &&
-        name !== SPECULAR_EXTENSION &&
-        name !== UNLIT_EXTENSION &&
-        name !== DIFFUSE_ROUGHNESS_EXTENSION &&
-        name !== DISPERSION_EXTENSION &&
-        name !== VOLUME_EXTENSION &&
-        name !== TRANSMISSION_EXTENSION &&
-        name !== CLEARCOAT_EXTENSION &&
-        name !== IOR_EXTENSION &&
-        name !== EMISSION_EXTENSION,
+      (entry) => !supportsExtension(entry),
     );
     if (ignoredExtensions.length)
       ignore(
@@ -2765,6 +2748,7 @@ async function parseGltf(
     let normalTexture: number | null = null;
     let occlusionTexture: number | null = null;
     let normalScale = 1;
+    let heightMapped = false;
     let occlusionStrength = 1;
     const pbrValue = record["pbrMetallicRoughness"];
     if (pbrValue !== undefined) {
@@ -2888,6 +2872,23 @@ async function parseGltf(
         url,
         where + ".extensions",
       );
+      if (extensions[BUMP_EXTENSION] !== undefined) {
+        const at = where + ".extensions." + BUMP_EXTENSION;
+        const ext = asObject(extensions[BUMP_EXTENSION], url, at);
+        const factor = optionalNumber(ext, "bumpFactor", 1, url, at);
+        if (normalTexture === null && ext["bumpTexture"] !== undefined) {
+          normalTexture = textureInfo(
+            ext["bumpTexture"],
+            at + ".bumpTexture",
+            "normalTexture",
+            coordinates,
+            transforms,
+          );
+          referenceTexture(normalTexture, "linear");
+          heightMapped = true;
+          normalScale = factor;
+        }
+      }
       if (extensions[DIFFUSE_TRANSMISSION_EXTENSION] !== undefined) {
         const at = where + ".extensions." + DIFFUSE_TRANSMISSION_EXTENSION;
         const ext = asObject(
@@ -3431,6 +3432,7 @@ async function parseGltf(
       normalTexture,
       occlusionTexture,
       normalScale,
+      ...(heightMapped ? { heightMapped } : {}),
       occlusionStrength,
       ...(unlit ? { unlit } : {}),
       transparent: alphaMode === "BLEND",

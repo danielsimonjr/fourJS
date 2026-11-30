@@ -559,6 +559,7 @@ export function instantiateGltf(asset: GltfAsset): GltfInstance {
     normalMapFlipY: true,
     clearcoatNormalMapFlipY: true,
     occlusionStrength: record.occlusionStrength,
+    heightMapped: record.heightMapped,
     normalMap:
       record.normalTexture === null
         ? null
