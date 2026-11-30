@@ -801,8 +801,11 @@ function analyzeGraph(
       (opaque !== undefined && typeof opaque !== "boolean")
     )
       refuse(null, "invalid surface alpha discard rule");
-    if (!(cutoff || hash))
-      refuse(null, "alpha discard requires a positive cutoff or hashing");
+    if (!(cutoff || hash || opaque))
+      refuse(
+        null,
+        "an alpha rule requires a positive cutoff, hashing or opaque output",
+      );
   }
   const rawNodes: unknown = nodes;
   if (!Array.isArray(rawNodes) || rawNodes.length === 0) {

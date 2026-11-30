@@ -105,7 +105,7 @@ Register the backend’s node-material pipeline before initialization. Direction
 
 ### Matcap shading
 
-`createMatcapMaterial({ matcap, color, map })` shades each normal with the corresponding point on a capture sphere. Register the node-material pipeline for the selected GPU backend. The capture path works on geometry without UVs. With no capture texture, a grey gradient follows the projected normal as in r187. The optional albedo map uses the chosen UV channel and affine transform; vertex colors can tint it. Supply painted captures as sRGB and linear radiance as linear. The tint and albedo alpha control opacity. A graph can reuse the same coordinates with `builder.matcapUv()`. Scene snapshots resolve the material and its textures through the native resource catalog.
+`createMatcapMaterial({ matcap, color, map })` shades each normal with the corresponding point on a capture sphere. Register the node-material pipeline for the selected GPU backend. The capture path works on geometry without UVs. With no capture texture, a grey gradient follows the projected normal as in r187. The optional albedo map uses the chosen UV channel and affine transform; vertex colors can tint it. Supply painted captures as sRGB and linear radiance as linear. Albedo and tint alpha multiply the alpha map’s green channel. The alpha map can use an independent UV transform. The material supports alpha cutoff, stochastic alpha hash and transparent blending. A graph can reuse the same coordinates with `builder.matcapUv()`. Scene snapshots resolve the material and its textures through the native resource catalog.
 
 ### Height maps
 

@@ -1097,6 +1097,11 @@ it("emits hard, smooth and hashed surface coverage using object coordinates", ()
   };
   const emit = (alphaDiscard: ShaderGraph["alphaDiscard"]) =>
     emitShaderGraphGlsl({ ...graph, alphaDiscard }).fragment;
+  const opaque = { ...graph, alphaDiscard: { opaque: true } };
+  expect(emitShaderGraphGlsl(opaque).ignoresOpacity).toBe(true);
+  const cache = new GlNodeProgramCache(createFakeGl());
+  expect(cache.acquire(opaque)).not.toBeNull();
+  cache.dispose();
   expect(emit({ cutoff: 0.4 })).toContain("alpha < 0.4");
   expect(emit({ cutoff: 0.4, smooth: true })).toContain("smoothstep(0.4");
   expect(emit({ hash: true, opaque: true })).toContain("hashThreshold(");

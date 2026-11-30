@@ -237,17 +237,42 @@ async function alphaSamples(gpu: boolean) {
     1,
   );
   mask.needsUpdate = true;
-  const shape = new THREE.PlaneGeometry(2, 2);
+  const shape = new THREE.BufferGeometry().copy(new THREE.PlaneGeometry(2, 2));
+  const uv = shape.getAttribute("uv"),
+    uv1 = uv.clone();
+  for (let i = 0; i < uv.count; i++) uv1.setX(i, 1 - uv.getX(i));
+  shape.setAttribute("uv1", uv1);
+  const white = new THREE.DataTexture(Uint8Array.of(255, 255, 255, 0), 1, 1);
+  white.needsUpdate = true;
   const rows = [];
   try {
-    for (const C of [THREE.MeshLambertMaterial, THREE.MeshPhongMaterial]) {
-      const m = new C({ emissive: 0xffffff, alphaMap: mask, opacity: 0.8 });
+    for (const m of [
+      new THREE.MeshLambertMaterial({ emissive: 0xffffff }),
+      new THREE.MeshPhongMaterial({ emissive: 0xffffff }),
+      new THREE.MeshMatcapMaterial({ matcap: white }),
+    ]) {
+      m.alphaMap = mask;
+      m.opacity = 0.8;
+      if (m instanceof THREE.MeshMatcapMaterial) {
+        mask.channel = 1;
+        mask.repeat.x = -1;
+        mask.offset.x = 1;
+      }
       const mesh = new THREE.Mesh(shape, m);
       scene.add(eye, mesh);
-      for (const kind of ["cutoff", "hash", "both", "transparent"] as const) {
-        m.alphaTest = kind === "hash" ? 0 : 0.3;
+      const kinds = [
+        "cutoff",
+        "hash",
+        "both",
+        "transparent",
+        ...(m instanceof THREE.MeshMatcapMaterial
+          ? ["opaque-map", "blend-map"]
+          : []),
+      ];
+      for (const kind of kinds) {
+        m.alphaTest = kind === "hash" || kind.endsWith("-map") ? 0 : 0.3;
         m.alphaHash = kind === "hash" || kind === "both";
-        m.transparent = kind === "transparent";
+        m.transparent = kind === "transparent" || kind === "blend-map";
         m.needsUpdate = true;
         scene.updateMatrixWorld(true);
         ref.setRenderTarget(rt);
@@ -299,6 +324,7 @@ async function alphaSamples(gpu: boolean) {
   } finally {
     shape.dispose();
     mask.dispose();
+    white.dispose();
     rt.dispose();
     target.dispose();
     ref.dispose();

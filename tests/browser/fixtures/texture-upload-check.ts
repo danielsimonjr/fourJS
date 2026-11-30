@@ -473,7 +473,7 @@ export function registerTextureUploadTest(): void {
     expect(rows[0].reference).not.toEqual(rows[1].reference);
     expect(rows[1].reference).not.toEqual(rows[3].reference);
   });
-  test("matches Three classic material alpha masks and hash coverage", async ({
+  test("matches Three classic and matcap alpha masks and hash coverage", async ({
     page,
   }, info) => {
     await loadProbe(
@@ -485,11 +485,16 @@ export function registerTextureUploadTest(): void {
       (gpu) => window.classicAlphaSamples(gpu),
       info.project.name === "webgpu",
     );
-    expect(rows).toHaveLength(8);
+    expect(rows).toHaveLength(14);
     for (const row of rows) {
-      if (row.kind === "cutoff" || row.kind === "transparent") {
+      if (row.kind.endsWith("-map")) {
+        expect(row.maxError, JSON.stringify(row)).toBeLessThanOrEqual(2);
+        expect(row.reference).toEqual(
+          row.kind === "opaque-map" ? [576, 576, 576, 576] : [0, 576, 576, 576],
+        );
+      } else if (row.kind === "cutoff" || row.kind === "transparent") {
         expect(row.reference).toEqual([0, 0, 576, 576]);
-        expect(row.maxError).toBeLessThanOrEqual(2);
+        expect(row.maxError, JSON.stringify(row)).toBeLessThanOrEqual(2);
       } else {
         expect(row.actual[0]).toBe(0);
         if (row.kind === "both") expect(row.actual[1]).toBe(0);
