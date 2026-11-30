@@ -11,55 +11,15 @@ import {
   type ThreeGeometryAsset,
 } from "@fourjs/geometry";
 
-type RecordData = Readonly<Record<string, unknown>>;
-const turn = 2 * Math.PI;
-function scalar(d: RecordData, key: string, fallback: number) {
-  const value = d[key] ?? fallback;
-  if (typeof value !== "number" || !Number.isFinite(value))
-    throw new TypeError("Invalid primitive parameter " + key);
-  return value;
-}
-function segments(d: RecordData, key: string, fallback: number, min = 1) {
-  return Math.max(min, Math.floor(scalar(d, key, fallback)));
-}
-function reserve(count: number) {
-  if (count > 1_000_000)
-    throw new RangeError("Primitive exceeds vertex limit.");
-}
-class Surface {
-  positions: number[] = [];
-  normals: number[] = [];
-  uvs: number[] = [];
-  indices: number[] = [];
-  groups: [number, number, number][] = [];
-  vertex(
-    x: number,
-    y: number,
-    z: number,
-    nx: number,
-    ny: number,
-    nz: number,
-    u: number,
-    v: number,
-  ) {
-    this.positions.push(x, y, z);
-    this.normals.push(nx, ny, nz);
-    this.uvs.push(u, v);
-  }
-  finish() {
-    const Index =
-      this.positions.length / 3 >= 65536 ? Uint32Array : Uint16Array;
-    const result = new BufferGeometry({
-      positions: new Float32Array(this.positions),
-      normals: new Float32Array(this.normals),
-      uvs: new Float32Array(this.uvs),
-      indices: new Index(this.indices),
-    });
-    for (const [start, count, material] of this.groups)
-      result.addGroup(start, count, material);
-    return result;
-  }
-}
+import {
+  type RecordData,
+  scalar,
+  segments,
+  reserve,
+  Surface,
+  turn,
+} from "./three-primitive-surface.js";
+import { tube } from "./three-tube.js";
 function planar(d: RecordData) {
   const box = d.type === "BoxGeometry",
     out = new Surface();
@@ -444,6 +404,7 @@ function customSolid(d: RecordData) {
 }
 
 const primitives = new Map<string, (source: RecordData) => BufferGeometry>([
+  ["TubeGeometry", tube],
   ["CylinderGeometry", tapered],
   ["ConeGeometry", tapered],
   ["TorusGeometry", torus],
