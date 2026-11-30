@@ -1,5 +1,4 @@
 import type { TextDecodeLike } from "./content-hash.js";
-import type { FbxMesh } from "./fbx.js";
 import { ModelBudget, modelError } from "./model-package.js";
 
 const magic = "Kaydara FBX Binary  \0\x1a\0";
@@ -44,7 +43,7 @@ async function inflate(bytes: Uint8Array<ArrayBuffer>, size: number) {
 }
 
 /** Reads mesh nodes using absolute record offsets and skips unrelated subtrees. */
-export async function binaryFbxMeshes(
+export async function binaryFbxMeshes<Mesh>(
   bytes: ArrayBuffer,
   decode: TextDecodeLike,
   budget: ModelBudget,
@@ -54,7 +53,7 @@ export async function binaryFbxMeshes(
     coords: Float64Array,
     polygons: Int32Array,
     budget: ModelBudget,
-  ) => FbxMesh,
+  ) => Mesh,
 ) {
   const view = new DataView(bytes);
   if (bytes.byteLength < 27) invalid("Truncated FBX header.");
@@ -118,7 +117,7 @@ export async function binaryFbxMeshes(
         : data.getFloat32(i * 4, true),
     );
   }
-  const meshes: FbxMesh[] = [];
+  const meshes: Mesh[] = [];
   let found = false;
   for (const root of nodes(27, bytes.byteLength)) {
     if (root.key !== "Objects") continue;
