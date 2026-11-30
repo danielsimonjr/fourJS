@@ -1290,3 +1290,14 @@ it("tracks independently authored light-map coordinates and irradiance intensity
     material.lightMapChannel = 2 as 1;
   }).toThrow(/lightMapChannel/);
 });
+
+it("selects faceted PBR normals independently of the geometry and marks live changes", () => {
+  const smooth = new StandardMaterial(),
+    faceted = new StandardMaterial({ flatShading: true });
+  expect(smooth.flatShading).toBe(false);
+  expect(faceted.flatShading).toBe(true);
+  const revision = faceted.version;
+  faceted.flatShading = false;
+  expect(faceted.flatShading).toBe(false);
+  expect(faceted.version).toBeGreaterThan(revision);
+});

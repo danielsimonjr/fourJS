@@ -1,3 +1,4 @@
+import { STANDARD_COAT_OFFSET } from "../src/wgpu-standard.js";
 import { registerExtendedTextureFormats } from "@fourjs/core";
 import { FOG_BINDING_BYTES } from "../src/wgpu-fog.js";
 /**
@@ -2892,6 +2893,24 @@ describe("WebgpuRenderer shading (§68, §59, WP-R1.5)", () => {
     harness.renderer.render(root, [view]);
     expect(harness.gpu.countOf("pass.draw")).toBe(2);
     wood.dispose();
+  });
+
+  it("toggles geometric normals on a normal-less shape without changing its pipeline", async () => {
+    const { StandardMaterial } = await import("@fourjs/materials");
+    const material = new StandardMaterial({ flatShading: true });
+    const root = createRoot(),
+      geometry = litTriangle();
+    geometry.normals = undefined;
+    root.add(new Renderable(geometry.asGeometry, material));
+    const view = createView(),
+      word = (UNIFORM_STRIDE_BYTES + STANDARD_COAT_OFFSET) / 4 + 3;
+    harness.renderer.render(root, [view]);
+    expect(drawUniformUpload(harness.gpu)[word]).toBe(16);
+    harness.gpu.reset();
+    material.flatShading = false;
+    harness.renderer.render(root, [view]);
+    expect(drawUniformUpload(harness.gpu)[word]).toBe(0);
+    expect(moduleLabels(harness.gpu)).toEqual([]);
   });
 
   it("samples an mr-only standard map at group 2", () => {

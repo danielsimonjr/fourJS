@@ -666,6 +666,8 @@ ${ALPHA_HASH_WGSL}
 ${map && surface.wood ? (woodShaders?.wgsl ?? "") : ""}
 @fragment
 fn ${FRAGMENT_ENTRY_POINT}(input : VertexOutput, @builtin(front_facing) front:bool) -> @location(0) vec4<f32> {
+  // Y increases downwards in WebGPU fragment coordinates.
+  let surfaceNormal=select(input.normal*select(-1.0,1.0,front),cross(dpdy(input.worldPosition),dpdx(input.worldPosition)),(u32(draw.coat.w)&16u)!=0u);
 ${
   surface.normal || surface.clearcoatMaps
     ? `  let wpdx = dpdx(input.worldPosition);
@@ -787,8 +789,8 @@ ${
   }
   let f0 = mix(min(vec3<f32>(1.0), (DIELECTRIC_F0 + draw.emissive.w) * specularFactors.rgb) * specularFactors.a, albedo, metalness);
   let f90 = mix(specularFactors.a, 1.0, metalness);
-  let normalLength = length(input.normal);
-  var nHemi = select(vec3<f32>(0.0), input.normal / normalLength, normalLength > 0.0) * select(-1.0,1.0,front);
+  let normalLength = length(surfaceNormal);
+  var nHemi=select(vec3f(0),surfaceNormal/normalLength, normalLength>0.0);
   var coatNormal = nHemi;
   var coat = draw.coat.xy;${
     surface.clearcoatMaps

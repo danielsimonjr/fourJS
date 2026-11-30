@@ -5245,6 +5245,7 @@ export class WebgpuRenderer implements Renderer {
       material.clearcoatNormalScale ?? 1;
     // Coat map presence and the two independent tangent-space Y conventions.
     staging[base + STANDARD_COAT_OFFSET / 4 + 3] =
+      (material.flatShading ? 16 : 0) |
       (material.heightMapped && material.normalMap ? 8 : 0) |
       (material.clearcoatNormalMap ? 1 : 0) |
       (material.normalMapFlipY && material.normalMap ? 2 : 0) |
