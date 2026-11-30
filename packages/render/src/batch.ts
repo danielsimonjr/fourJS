@@ -765,6 +765,8 @@ export class RenderBatcher {
         item.kind !== first.kind ||
         item.geometry !== first.geometry ||
         item.material !== first.material ||
+        item.worldMatrix.determinantAffine() < 0 !==
+          first.worldMatrix.determinantAffine() < 0 ||
         item.layers !== first.layers ||
         (item.layers & layerMask) === 0 ||
         item.receiveShadow !== first.receiveShadow ||
@@ -872,6 +874,8 @@ export class RenderBatcher {
       if (
         (item.layers & layerMask) === 0 ||
         item.material !== material ||
+        item.worldMatrix.determinantAffine() < 0 !==
+          first.worldMatrix.determinantAffine() < 0 ||
         // §67 (R-23): the same material under a different clip is a different
         // draw. Identity, not equality — every item under one clip carries the
         // same pooled record — and `null !== null` is `false`, so an unclipped

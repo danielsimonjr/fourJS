@@ -24,6 +24,7 @@ export async function probeBatchedMesh(backend: "webgl" | "webgpu") {
   renderer.resize(32, 16);
   const target = new RenderTarget({ width: 32, height: 16 }),
     material = new UnlitMaterial({
+      side: "double",
       transparent: true,
       vertexColors: true,
       depthWrite: false,

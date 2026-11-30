@@ -66,6 +66,7 @@ export async function probeAlphaCutoff(backend: "webgl" | "webgpu") {
     filter: "nearest",
   });
   const frontMaterial = new StandardMaterial({
+    shadowSide: "double",
     baseColor: [1, 0, 0, 0.5],
     emissive: [1, 0, 0],
     alphaCutoff: 0.5,

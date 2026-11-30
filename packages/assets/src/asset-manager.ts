@@ -1,3 +1,6 @@
+import type { ReadableBodyLike } from "./bounded-body.js";
+export type { ReadableBodyLike, ByteReaderLike } from "./bounded-body.js";
+import { boundBody, collectBody, concatChunks } from "./bounded-body.js";
 /**
  * The asset manager (§76) — one cache, one refcount, one fetch per asset.
  *
@@ -332,28 +335,6 @@ export interface FetchResponse {
   text(): Promise<string>;
   /** The body parsed as JSON. */
   json(): Promise<unknown>;
-}
-
-/**
- * The subset of a WHATWG `ReadableStream<Uint8Array>` this package reads.
- *
- * Named rather than inlined so a test can satisfy it with `{ getReader }`
- * and a real `Response.body` still needs no adapter.
- */
-export interface ReadableBodyLike {
-  /** Locks the stream and returns a reader. */
-  getReader(): ByteReaderLike;
-}
-
-/**
- * One pull from a {@link ReadableBodyLike}. `releaseLock` is optional
- * because a hand-rolled test reader has nothing to unlock.
- */
-export interface ByteReaderLike {
-  /** The next chunk, or `{ done: true }` when the body is exhausted. */
-  read(): Promise<{ done: boolean; value?: Uint8Array }>;
-  /** Unlocks the stream; a no-op on a fake that was never locked. */
-  releaseLock?(): void;
 }
 
 /**
@@ -693,9 +674,8 @@ export interface AssetManagerOptions<TSignal = never> {
    * §96 input-size limit, in bytes. Defaults to {@link DEFAULT_MAXIMUM_BYTES}.
    *
    * Checked against the declared `content-length` before the body is read, and
-   * against the body itself as the loader reads it. `text()` is measured in
-   * UTF-16 code units, which is never more than the UTF-8 byte count, so that
-   * check is conservative in the safe direction.
+   * against encoded bytes as the loader reads them. A text-only transport
+   * is measured by the size of its UTF-8 representation.
    *
    * `Number.POSITIVE_INFINITY` disables it; anything else must be greater than
    * zero.
@@ -964,21 +944,6 @@ function viewResponse(
   };
 }
 
-/** Concatenate streamed chunks into one buffer (hashing / worker / fallback). */
-function concatChunks(chunks: readonly Uint8Array[]): ArrayBuffer {
-  let total = 0;
-  for (const chunk of chunks) {
-    total += chunk.byteLength;
-  }
-  const out = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) {
-    out.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return out.buffer;
-}
-
 /**
  * Pulls the body as chunks: `body.getReader` when present, otherwise one
  * `arrayBuffer()` yield. Shared by {@link AssetManager.stream} and a
@@ -989,10 +954,12 @@ async function* iterateBody(
 ): AsyncGenerator<Uint8Array> {
   const reader = response.body?.getReader();
   if (reader !== undefined) {
+    let complete = false;
     try {
       for (;;) {
         const result = await reader.read();
         if (result.done) {
+          complete = true;
           return;
         }
         const value = result.value;
@@ -1001,7 +968,13 @@ async function* iterateBody(
         }
       }
     } finally {
-      reader.releaseLock?.();
+      try {
+        if (!complete) await reader.cancel?.();
+      } catch {
+        // A transport cancellation failure must preserve the original read error.
+      } finally {
+        reader.releaseLock?.();
+      }
     }
     return;
   }
@@ -1205,9 +1178,8 @@ function progressingResponse(
  * Wraps a response so its body accessors refuse an over-budget payload (§96).
  *
  * The wrapper is what the *loader* sees, so a decoder is never handed bytes the
- * application declined to accept. `text()` is bounded in UTF-16 code units — a
- * UTF-8 body is never smaller than its code-unit count, so the check never
- * refuses something under budget, and may accept something modestly over it.
+ * application declined to accept. Stream chunks are checked before delivery.
+ * Text-only transports measure the UTF-8 representation of their payload.
  * `json()` is routed through the bounded `text()` rather than the underlying
  * `json()`, because a parsed value has no size to measure once it exists.
  *
@@ -1222,25 +1194,31 @@ function boundedResponse(
   maximumBytes: number,
   refuse: (observed: number) => FourError,
 ): FetchResponse {
-  const bounded: FetchResponse = viewResponse(response, {
-    async arrayBuffer(): Promise<ArrayBuffer> {
-      const data = await response.arrayBuffer();
-      if (data.byteLength > maximumBytes) {
-        throw refuse(data.byteLength);
-      }
-      return data;
+  const validate = (size: number): void => {
+    if (size > maximumBytes) throw refuse(size);
+  };
+  const body = response.body && boundBody(response.body, validate);
+  const bounded: FetchResponse = viewResponse(
+    response,
+    {
+      async arrayBuffer(): Promise<ArrayBuffer> {
+        if (body) return collectBody(body);
+        const data = await response.arrayBuffer();
+        validate(data.byteLength);
+        return data;
+      },
+      async text(): Promise<string> {
+        if (body) return new TextDecoder().decode(await collectBody(body));
+        const text = await response.text();
+        validate(new TextEncoder().encode(text).byteLength);
+        return text;
+      },
+      async json(): Promise<unknown> {
+        return JSON.parse(await bounded.text()) as unknown;
+      },
     },
-    async text(): Promise<string> {
-      const text = await response.text();
-      if (text.length > maximumBytes) {
-        throw refuse(text.length);
-      }
-      return text;
-    },
-    async json(): Promise<unknown> {
-      return JSON.parse(await bounded.text()) as unknown;
-    },
-  });
+    body,
+  );
   return bounded;
 }
 
