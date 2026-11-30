@@ -78,8 +78,11 @@ function readImage(
       "INVALID_APPLICATION_STATE",
       "Host texture needs a readable 2D surface.",
     );
-  context.clearRect(0, 0, width, height);
-  context.drawImage(image, 0, 0);
+  // A caller can snapshot its painted 2D canvas using that same canvas for readback.
+  if (image !== surface) {
+    context.clearRect(0, 0, width, height);
+    context.drawImage(image, 0, 0);
+  }
   const bytes = context.getImageData(0, 0, width, height).data;
   if (bytes.length !== width * height * 4)
     throw new RangeError(
