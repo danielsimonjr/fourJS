@@ -193,6 +193,12 @@ export interface DirectionalShadowSource {
 
   /** Practical-split blend `0…1` (W6.3); absent reads as `0.5`. */
   readonly cascadeLambda?: number;
+  readonly cascadeFade?: number;
+  readonly cascadeBreaks?: (
+    count: number,
+    near: number,
+    far: number,
+  ) => readonly number[];
 
   /** Farthest cascaded view distance, metres (W6.3); absent reads as `100`. */
   readonly cascadeDistance?: number;
@@ -527,6 +533,8 @@ export interface SceneLights {
    * (tile `i` is cascade `i`), and `shadowMatrix` equals tile 0.
    */
   shadowCascadeCount: number;
+  /** Fraction of each slice blended into its successor. */
+  shadowCascadeFade: number;
 
   /**
    * Far view distance of each cascade, `[c0, c1, c2, c3]`, zero past the live
@@ -733,6 +741,7 @@ export function createSceneLights(): SceneLights {
     shadowBias: 0,
     shadowNormalBias: 0,
     shadowCascadeCount: 0,
+    shadowCascadeFade: 0,
     shadowCascadeSplits: new Float32Array(4),
     shadowViewDepth: new Float32Array(4),
     shadowCascadeMatrices: new Float32Array(MAX_SHADOW_CASCADES * 16),
@@ -790,6 +799,7 @@ function clearSceneLights(out: SceneLights): void {
   // the same transcript-determinism reason as the light arrays above; the tile
   // matrices are only ever read below `shadowTileCount`, so they are left.
   out.shadowCascadeCount = 0;
+  out.shadowCascadeFade = 0;
   out.shadowCascadeSplits.fill(0);
   out.shadowViewDepth.fill(0);
   out.shadowCascadeMatrices.fill(0);
@@ -1275,9 +1285,12 @@ export function collectSceneLights(
           out.shadowCascadeSplits,
           out.shadowViewDepth,
           out.shadowTileMatrices,
+          shadow.cascadeBreaks,
+          shadow.cascadeFade,
         )
       ) {
         out.shadowCascadeCount = Math.min(requested, MAX_SHADOW_CASCADES);
+        out.shadowCascadeFade = shadow.cascadeFade ?? 0;
         out.shadowMatrix.copy(out.shadowTileMatrices[0]);
       } else {
         light.computeShadowMatrix(out.shadowMatrix);

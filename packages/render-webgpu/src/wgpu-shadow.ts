@@ -321,14 +321,24 @@ fn shadowReceiverDepth(z : f32, near : f32, far : f32, bias : f32) -> f32 {
   return far * (zb - near) / ((far - near) * zb);
 }
 
+fn sampleDirectionalCascade(cascade : i32, worldPosition : vec3<f32>, n : vec3<f32>) -> f32 {
+  let lightSpace = lights.cascadeMatrix[cascade] * vec4<f32>(worldPosition + n * lights.shadowParams.y, 1.0);
+  let ndc = lightSpace.xyz / lightSpace.w;
+  let c = vec3<f32>(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5, ndc.z * 0.5 + 0.5);
+  if (any(c < vec3<f32>(0.0)) || any(c > vec3<f32>(1.0))) {
+    return 1.0;
+  }
+  return shadowTileTaps(f32(cascade), c.xy, c.z - lights.shadowParams.x);
+}
+
 fn directionalShadowAtlas(worldPosition : vec3<f32>, n : vec3<f32>) -> f32 {
   let cascadeCount = i32(lights.info.x);
   if (cascadeCount < 1) {
     return 1.0;
   }
+  let depth = dot(lights.viewDepth.xyz, worldPosition) + lights.viewDepth.w;
   var cascade = 0;
   if (cascadeCount > 1) {
-    let depth = dot(lights.viewDepth.xyz, worldPosition) + lights.viewDepth.w;
     cascade = -1;
     for (var i = 0; i < 4; i = i + 1) {
       if (cascade < 0 && i < cascadeCount && depth <= lights.cascadeSplits[i]) {
@@ -339,13 +349,19 @@ fn directionalShadowAtlas(worldPosition : vec3<f32>, n : vec3<f32>) -> f32 {
       return 1.0;
     }
   }
-  let lightSpace = lights.cascadeMatrix[cascade] * vec4<f32>(worldPosition + n * lights.shadowParams.y, 1.0);
-  let ndc = lightSpace.xyz / lightSpace.w;
-  let c = vec3<f32>(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5, ndc.z * 0.5 + 0.5);
-  if (any(c < vec3<f32>(0.0)) || any(c > vec3<f32>(1.0))) {
-    return 1.0;
+  let visibility = sampleDirectionalCascade(cascade, worldPosition, n);
+  if (cascadeCount > 1 && lights.info.w > 0.0) {
+    let end = lights.cascadeSplits[cascade];
+    var start = 0.0;
+    if (cascade > 0) { start = lights.cascadeSplits[cascade-1]; }
+    let blend = 1.0 - (end-depth)/((end-start)*lights.info.w);
+    if (blend > 0.0) {
+      var next = 1.0;
+      if (cascade + 1 < cascadeCount) { next = sampleDirectionalCascade(cascade+1, worldPosition, n); }
+      return mix(visibility, next, blend);
+    }
   }
-  return shadowTileTaps(f32(cascade), c.xy, c.z - lights.shadowParams.x);
+  return visibility;
 }
 
 fn punctualShadowFactor(index : i32, worldPosition : vec3<f32>, n : vec3<f32>) -> f32 {
@@ -549,7 +565,7 @@ function writeShadowAtlasTail(
   staging[info] = lights.shadowCascadeCount;
   staging[info + 1] = 1;
   staging[info + 2] = lights.shadowPunctualCount;
-  staging[info + 3] = 0;
+  staging[info + 3] = lights.shadowCascadeFade;
   staging.set(
     lights.shadowPunctualSlot,
     floatBase + SHADOW_PUNCTUAL_SLOT_OFFSET / 4,

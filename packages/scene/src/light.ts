@@ -198,6 +198,22 @@ export class DirectionalLightShadow {
 
   #cascades: number;
 
+  /** Fraction of each slice blended into its successor (or daylight at the far limit). */
+  get cascadeFade(): number {
+    return this.#cascadeFade;
+  }
+  set cascadeFade(value: number) {
+    this.#cascadeFade = requireUnit("shadow cascadeFade", value);
+  }
+  #cascadeFade = 0;
+
+  /** Optional split generator. Return increasing normalized far boundaries, ending at 1. */
+  cascadeBreaks?: (
+    count: number,
+    near: number,
+    far: number,
+  ) => readonly number[];
+
   #cascadeLambda: number;
 
   #cascadeDistance: number;
@@ -217,6 +233,8 @@ export class DirectionalLightShadow {
     this.#far = requirePositive("shadow far", options.far ?? DEFAULT_FAR);
     requireOrderedPlanes(this.#near, this.#far);
     this.#cascades = requireCascades(options.cascades ?? 1);
+    this.cascadeFade = options.cascadeFade ?? 0;
+    this.cascadeBreaks = options.cascadeBreaks;
     this.#cascadeLambda = requireUnit(
       "shadow cascadeLambda",
       options.cascadeLambda ?? DEFAULT_CASCADE_LAMBDA,
@@ -404,6 +422,10 @@ export interface DirectionalLightShadowOptions {
   cascades?: number;
   /** Initial {@link DirectionalLightShadow.cascadeLambda}. Defaults to `0.5`. */
   cascadeLambda?: number;
+  /** Initial cascade blend fraction, 0…1. Defaults to zero. */
+  cascadeFade?: number;
+  /** Overrides practical splits with normalized far boundaries ending at one. */
+  cascadeBreaks?: DirectionalLightShadow["cascadeBreaks"];
   /** Initial {@link DirectionalLightShadow.cascadeDistance}. Defaults to `100`. */
   cascadeDistance?: number;
 }
