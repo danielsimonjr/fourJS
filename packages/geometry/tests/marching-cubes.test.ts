@@ -134,6 +134,44 @@ it("bounds grid and output memory and preserves the previous samples on invalid 
   expect(() => grid.extract()).toThrow(/nonfinite/);
 });
 
+it("matches all three field planes and successive diagonal blur passes against r187", () => {
+  const grid = new MarchingCubesField(9),
+    three = reference(9, 3000);
+  grid.sample((x, y, z) => x - y * z);
+  three.field.set(grid.values);
+  for (const [axis, method] of [
+    ["x", "addPlaneX"],
+    ["y", "addPlaneY"],
+    ["z", "addPlaneZ"],
+  ] as const) {
+    for (const strength of [0.25, 4, -1]) {
+      grid.addPlane(axis, strength, 2);
+      three[method](strength, 2);
+      expect(grid.values).toEqual(three.field);
+    }
+  }
+  for (const intensity of [0, 0.35, 1, 1.5]) {
+    grid.blur(intensity);
+    three.blur(intensity);
+    expect(grid.values).toEqual(three.field);
+  }
+  three.geometry.dispose();
+});
+it("preserves field samples when plane or blur calculations overflow", () => {
+  const grid = new MarchingCubesField(4);
+  grid.values[63] = 1e38;
+  const before = grid.values.slice();
+  for (const run of [
+    () => grid.addPlane("x", 1e308, 1),
+    () => grid.blur(1e308),
+    () => grid.blur(NaN),
+    () => grid.addPlane("x", 1, 0),
+  ]) {
+    expect(run).toThrow(RangeError);
+    expect(grid.values).toEqual(before);
+  }
+});
+
 it("projects the extracted surface UVs in r187 triangle order across field updates", () => {
   const grid = new MarchingCubesField(13);
   const material = new MeshBasicMaterial();
@@ -173,4 +211,69 @@ it("matches normalized r187 flat-shaded gradients for each triangle", () => {
   mesh.dispose();
   material.dispose();
   three.geometry.dispose();
+});
+
+it("matches r187 weighted palettes, carving colors and extracted RGB on every triangle", () => {
+  const n = 15,
+    field = new MarchingCubesField(n, { colors: true });
+  const material = new MeshBasicMaterial(),
+    three = new MarchingCubes(n, material, true, true, 12000);
+  three.isolation = 6;
+  for (const [x, y, z, strength, color] of [
+    [0.36, 0.52, 0.48, 0.55, undefined],
+    [0.64, 0.45, 0.5, 0.6, [-1.4, 0.33, -0.2]],
+    [0.5, 0.55, 0.49, -0.035, 0xffa035],
+    [0.51, 0.4, 0.46, 0.16, "rebeccapurple"],
+  ] as const) {
+    field.addBall(x, y, z, strength, 5, color);
+    three.addBall(x, y, z, strength, 5, color as never);
+  }
+  // Edit neighboring endpoints independently, including linear HDR values outside 0..1.
+  const i = (8 + n * (7 + n * 7)) * 3;
+  field.palette!.set([1.6, -0.1, 0.3], i);
+  three.palette.set([1.6, -0.1, 0.3], i);
+  expect(field.palette).toEqual(three.palette);
+  three.update();
+  const g = field.extract(6, 12000, { uvs: true });
+  expect(g.vertexCount).toBeGreaterThan(0);
+  expect(g.vertexCount).toBe(three.count);
+  const rgba = g.colors!;
+  for (let v = 0; v < g.vertexCount; v++) {
+    for (let c = 0; c < 3; c++)
+      expect(rgba[4 * v + c]).toBeCloseTo(three.colorArray[3 * v + c], 6);
+    expect(rgba[4 * v + 3]).toBe(1);
+  }
+  expect(g.uvs).toEqual(three.uvArray.subarray(0, three.count * 2));
+  const retained = rgba.slice();
+  field.reset();
+  three.reset();
+  expect(field.palette).toEqual(three.palette);
+  expect(g.colors).toEqual(retained);
+  expect(field.extract().colors).toHaveLength(0);
+  three.geometry.dispose();
+  material.dispose();
+});
+it("keeps scalar-only storage small and rejects invalid color changes atomically", () => {
+  const scalar = new MarchingCubesField(8);
+  scalar.addBall(0.5, 0.5, 0.5, 0.4, 1, 0xff0000);
+  expect(scalar.palette).toBeUndefined();
+  expect(scalar.extract(5).colors).toBeUndefined();
+  const field = new MarchingCubesField(8, { colors: true });
+  field.addBall(0.5, 0.5, 0.5, 0.4, 1, { r: 1, g: 2, b: 4 });
+  const before = field.values.slice(),
+    palette = field.palette!.slice();
+  for (const color of [
+    -1,
+    0x1000000,
+    [NaN, 0, 0] as const,
+    { r: 1e100, g: 1, b: 1 },
+  ]) {
+    expect(() => field.addBall(0.5, 0.5, 0.5, 0.4, 1, color)).toThrow(
+      RangeError,
+    );
+    expect(field.values).toEqual(before);
+    expect(field.palette).toEqual(palette);
+  }
+  field.palette![0] = NaN;
+  expect(() => field.extract()).toThrow(/palette/);
 });
