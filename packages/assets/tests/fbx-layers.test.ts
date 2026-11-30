@@ -148,3 +148,26 @@ it("rejects invalid attribute mappings, reference modes, direct arrays and mater
   ])
     await expect(read(l)).rejects.toThrow();
 });
+
+it("retains per-corner UVs and material slots after ear clipping a concave polygon", async () => {
+  const xyz = [0, 0, 0, 2, 0, 0, 2, 2, 0, 1, 0.5, 0, 0, 2, 0];
+  const uv = [0, 0, 1, 0, 1, 1, 0.5, 0.25, 0, 1];
+  const fbx =
+    'FBXHeaderExtension:{FBXVersion:7400}\nObjects:{\nGeometry:1,"Geometry::Arrow","Mesh" {\n' +
+    array("Vertices", xyz) +
+    array("PolygonVertexIndex", [0, 1, 2, 3, -5]) +
+    layer("UV", 0, "ByPolygonVertex", "Direct", array("UV", uv)) +
+    layer("Material", 0, "AllSame", "IndexToDirect", array("Materials", [5])) +
+    "}\n}";
+  const mesh = (await createFbxLoader().load(new Response(fbx), "arrow.fbx"))
+      .meshes[0],
+    g = mesh.renderGeometry!;
+  expect(Array.from(g.materialIndices!)).toEqual([5, 5, 5]);
+  expect(Array.from(g.indices, (i) => g.controlPoints[i])).toEqual(
+    Array.from(mesh.indices),
+  );
+  for (const i of g.indices)
+    expect(Array.from(g.uvs!.slice(i * 2, i * 2 + 2))).toEqual(
+      uv.slice(g.controlPoints[i] * 2, g.controlPoints[i] * 2 + 2),
+    );
+});
