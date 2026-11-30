@@ -426,3 +426,4 @@ export {
   Skyscraper,
   type SkyscraperSurfaceOptions,
 } from "./skyscraper.js";
+export { createCity, type CitySurface } from "./city-scene.js";

@@ -601,6 +601,9 @@ The standard facade uses a seed-selected stone palette, tiled masonry and native
 
 `writeThreeObject(root)` exports static scene, group, bone, camera and mesh hierarchies for Three.js ObjectLoader. Meshes retain their local matrices, layers, grouped material slots and shared geometry and material identities. The default material conversion covers basic color and standard metallic/roughness surfaces. For authored shader or texture state, pass a `material` writer with Three texture and image tables. Native components and render-only root settings are outside the Three document format. Skinned meshes retain skeleton resources, bone references and bind frames. Imported instance sets retain their live matrices, linear colors and shared material slots.
 
+
+`createCity(options, materialFor?)` returns a native `root` group, the seeded layout and a `dispose()` method. Each tower uses a detailed facade. Repeated street meshes share geometry, and surfaces with the same role and color share a material. Pass `materialFor(role, packedSrgb)` for custom street shaders. The default uses solid street colors. Disposal releases generated geometry, tower textures and generated materials. The caller owns materials supplied through the callback. Detailed scenes accept up to 64 towers.
+
 The `fourJS/geometry` entry point includes `streetlightGeometry`, `trafficlightGeometry`, `trashcanGeometry`, `benchGeometry` and `hydrantGeometry` for the matching `generateCity` placement streams. Each indexed mesh carries a per-vertex `partId` region for caller-defined shading and owns its geometry buffers.
 
 `streetTreeGeometry` includes the tree grate, root flare, branches and six lobed canopy clusters with crown-blended normals. `sidewalkGeometry` returns separate rounded concrete slab and raised stone curb meshes sized to the city block.
