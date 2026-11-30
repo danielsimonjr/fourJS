@@ -305,7 +305,8 @@ jobs:
     needs: [checks, unit, coverage, browser]
     # Release consumes the job results directly. PRs and standalone dispatches keep their required check.
     if: always() && !inputs.release_verification
-    runs-on: ubuntu-slim
+    # This shell-only join can use the hosted Arm pool independently of the x64 test lanes.
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 5
     permissions:
       contents: read
