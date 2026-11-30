@@ -1,3 +1,8 @@
+import {
+  BufferGeometry as ThreeGeometry,
+  BufferAttribute as ThreeAttribute,
+  WireframeGeometry as ThreeWireframe,
+} from "three";
 import { expect, it } from "vitest";
 import {
   BufferGeometry,
@@ -27,3 +32,32 @@ it("preserves the boundary of an unindexed patch and skips degenerate faces", ()
   expect(wireframeGeometry(patch).vertexCount).toBe(10);
   expect(edgesGeometry(patch).vertexCount).toBe(8);
 });
+
+it.each([true, false])(
+  "matches r187 wireframe order for sparse, overlapping and reordered groups (indexed=%s)",
+  (indexed) => {
+    const positions = new Float32Array([
+      0, 0, 0, 1, 0, 0, 0, 1, 0, 2, 0, 0, 3, 0, 0, 2, 1, 0, 4, 0, 0, 5, 0, 0, 4,
+      1, 0,
+    ]);
+    const indices = Uint16Array.from({ length: 9 }, (_, i) => i);
+    const native = new BufferGeometry({
+      positions,
+      indices: indexed ? indices : undefined,
+    });
+    const upstream = new ThreeGeometry();
+    upstream.setAttribute("position", new ThreeAttribute(positions, 3));
+    if (indexed) upstream.setIndex(new ThreeAttribute(indices, 1));
+    for (const geometry of [native, upstream]) {
+      geometry.addGroup(6, 3, 1);
+      geometry.addGroup(0, 3, 0);
+      geometry.addGroup(6, 3, 2);
+      geometry.setDrawRange(3, 3);
+    }
+    const result = wireframeGeometry(native);
+    expect(result.positions).toEqual(
+      new ThreeWireframe(upstream).getAttribute("position").array,
+    );
+    expect(result.vertexCount).toBe(indexed ? 12 : 18);
+  },
+);
