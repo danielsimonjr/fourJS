@@ -58,6 +58,7 @@ it("matches r187 track-count speed, reversal, named clip switches and rest resto
       compare(target.weights, r);
     }
   }
+  target.weights[5] = r.morphTargetInfluences[5] = 0.375;
   expect(() => n.playAnimation("absent", 1)).toThrow();
   expect(() => r.playAnimation("absent", 1)).toThrow();
   compare(target.weights, r);

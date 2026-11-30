@@ -5,7 +5,7 @@ export class MorphClipPlayback {
   direction: 1 | -1 = 1;
   private mixer?: AnimationMixer;
   private clip?: AnimationClip;
-  private initial?: Float32Array;
+  private readonly initial = new Map<number, number>();
   private time = 0;
   private speed = 1;
   constructor(
@@ -18,7 +18,13 @@ export class MorphClipPlayback {
     if (!clip) throw new Error("Unknown morph animation: " + name);
     if (!Number.isFinite(fps))
       throw new RangeError("Expected a finite frame rate.");
-    this.initial = this.target.weights.slice();
+    for (const track of clip.tracks) {
+      const match = /^weights\.(\d+)$/.exec(track.path);
+      if (!match)
+        throw new TypeError("Expected an indexed morph weight track.");
+      const index = Number(match[1]);
+      this.initial.set(index, this.target.weights[index]);
+    }
     this.clip = clip;
     this.time = 0;
     this.speed = clip.duration ? (clip.tracks.length * fps) / clip.duration : 0;
@@ -36,9 +42,10 @@ export class MorphClipPlayback {
   }
   stop() {
     this.mixer?.stop();
-    if (this.initial) this.target.weights.set(this.initial);
+    for (const [index, weight] of this.initial)
+      this.target.weights[index] = weight;
     this.clip = undefined;
     this.mixer = undefined;
-    this.initial = undefined;
+    this.initial.clear();
   }
 }
