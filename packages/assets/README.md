@@ -384,6 +384,8 @@ Pass an initialized `rhino3dm` 8.32.1 module to `createRhinoLoader(codec)`. The 
 
 Load an MTL file with `createMtlLoader()` and look up each OBJ draw range’s `material` in the returned map. Materials retain authored RGB values, shininess, opacity, optical density and illumination model. Texture bindings preserve filenames relative to the MTL file, UV offsets and scales, clamp mode, bump strength and sample range.
 
+## Autodesk FBX meshes and transforms
+
 Use `createFbxLoader()` to read object-space mesh definitions from ASCII or binary FBX 7.x.
 Each mesh carries its FBX identifier, name, control-point positions and triangulated
-indices. Binary meshes support 32-bit and 64-bit record offsets and raw or zlib-compressed arrays. Scene placement, surface layers and deformers require further decoding.
+indices. Binary meshes support 32-bit and 64-bit record offsets and raw or zlib-compressed arrays. Use `instantiateFbx(asset)` from `fourJS` to create model groups and mesh instances. Model IDs preserve exact integer identity, even when names repeat. The native hierarchy applies Euler rotation order, pre/post rotations, rotation and scaling pivots and offsets, and FBX scale inheritance. Geometry-only transforms affect each draw independently of its model’s children. Surface layers, animation and deformers require further decoding.

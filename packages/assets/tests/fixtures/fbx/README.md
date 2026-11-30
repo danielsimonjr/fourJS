@@ -1,0 +1,3 @@
+`cubes_with_mirroring_and_pivot.fbx` is an original ASCII [Assimp test model](https://github.com/assimp/assimp/blob/822c853f5e8b6534fb6a4ed7c9c489acd3cf58d0/test/models/FBX/cubes_with_mirroring_and_pivot.fbx). The binary [RotationTest model](https://github.com/mrdoob/three.js/blob/r187/examples/models/fbx/RotationTest.fbx) comes from Three.js r187. Both repository licenses accompany the models.
+
+`pivots.fbx` exercises nonuniform scale inheritance, pre/post Euler rotation and translated scaling and rotation pivots. The matrix fixture records each model’s sixteen `matrixWorld` elements from npm Three.js r187 after `FBXLoader.parse` and `updateMatrixWorld(true)`, keyed by its source object identifier.

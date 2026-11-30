@@ -1,3 +1,4 @@
+import { FbxModelTable } from "./fbx-model.js";
 import type { TextDecodeLike } from "./content-hash.js";
 import { ModelBudget, modelError } from "./model-package.js";
 
@@ -54,6 +55,7 @@ export async function binaryFbxMeshes<Mesh>(
     polygons: Int32Array,
     budget: ModelBudget,
   ) => Mesh,
+  table: FbxModelTable,
 ) {
   const view = new DataView(bytes);
   if (bytes.byteLength < 27) invalid("Truncated FBX header.");
@@ -117,12 +119,60 @@ export async function binaryFbxMeshes<Mesh>(
         : data.getFloat32(i * 4, true),
     );
   }
+  function scalars(
+    n: {
+      props: number;
+      children: number;
+      count: number;
+    },
+    transformProperty = false,
+  ): string[] {
+    let at = n.props;
+    const out: string[] = [];
+    const take = (len: number) => {
+      const p = at;
+      if (len > n.children - at) invalid("Truncated FBX scalar.");
+      at += len;
+      return p;
+    };
+    for (let i = 0; i < n.count; i++) {
+      budget.take(24);
+      const tag = String.fromCharCode(view.getUint8(take(1)));
+      if (tag === "S") {
+        const size = view.getUint32(take(4), true);
+        budget.take(size * 2);
+        const value = string(take(size), size);
+        if (transformProperty && i === 0 && !FbxModelTable.usesProperty(value))
+          return [];
+        out.push(value);
+      } else if (tag === "L") out.push(String(view.getBigInt64(take(8), true)));
+      else if (tag === "I") out.push(String(view.getInt32(take(4), true)));
+      else if (tag === "D") out.push(String(view.getFloat64(take(8), true)));
+      else if (tag === "F") out.push(String(view.getFloat32(take(4), true)));
+      else if (tag === "Y") out.push(String(view.getInt16(take(2), true)));
+      else if (tag === "C") out.push(String(view.getUint8(take(1))));
+      else return invalid("Unexpected FBX model scalar.");
+    }
+    if (at !== n.children) invalid("Trailing FBX model properties.");
+    return out;
+  }
   const meshes: Mesh[] = [];
   let found = false;
   for (const root of nodes(27, bytes.byteLength)) {
+    if (root.key === "Connections")
+      for (const c of nodes(root.children, root.end))
+        if (c.key === "C") table.connection(scalars(c));
     if (root.key !== "Objects") continue;
     found = true;
     for (const geom of nodes(root.children, root.end)) {
+      if (geom.key === "Model" && geom.count) {
+        const props: string[][] = [];
+        for (const p of nodes(geom.children, geom.end))
+          if (p.key === "Properties70")
+            for (const child of nodes(p.children, p.end))
+              if (child.key === "P") props.push(scalars(child, true));
+        table.model(scalars(geom), props);
+      }
       if (geom.key !== "Geometry") continue;
       let cursor = geom.props;
       if (
