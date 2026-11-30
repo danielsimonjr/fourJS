@@ -58,6 +58,12 @@ export interface ThreeMfObject {
   readonly geometry?: ThreeMfGeometry;
   readonly components: readonly ThreeMfReference[];
 }
+/** One physically based metallic display entry in a 3MF material resource. */
+export interface ThreeMfMetallicDisplay {
+  readonly name: string;
+  readonly metalness: number;
+  readonly roughness: number;
+}
 /** Material property lookup table. Base material names and linear RGBA remain available alongside vertex colors. */
 export interface ThreeMfProperties {
   readonly id: number;
@@ -66,6 +72,8 @@ export interface ThreeMfProperties {
   readonly names: readonly string[];
   readonly coords: readonly (readonly number[])[];
   readonly textureId?: number;
+  /** Metallic display values keyed by zero-based base-material index. */
+  readonly metallicDisplay?: ReadonlyMap<number, ThreeMfMetallicDisplay>;
 }
 /** Embedded texture file and its 3MF sampler declarations. */
 export interface ThreeMfTexture {
@@ -106,6 +114,7 @@ interface Properties {
   names: string[];
   coords: number[][];
   textureId?: number;
+  metallicDisplay?: Map<number, ThreeMfMetallicDisplay>;
 }
 interface RawTexture {
   id: number;
@@ -133,6 +142,12 @@ function number(value: string | undefined): number {
   )
     invalid3mf("Invalid 3MF numeric value.");
   return Number(value);
+}
+function factor(value: string | undefined): number {
+  const result = number(value);
+  if (result < 0 || result > 1)
+    invalid3mf("3MF metallic display factors must be in [0, 1].");
+  return result;
 }
 function color(s: string): number[] {
   if (!/^#[\da-f]{6}(?:[\da-f]{2})?$/i.test(s))
@@ -314,10 +329,15 @@ export function createThreeMfLoader(
         seenModel = false,
         ignoredDepth = 0,
         current: RawObject | undefined,
-        properties: Properties | undefined;
+        properties: Properties | undefined,
+        display: ThreeMfMetallicDisplay[] | undefined,
+        baseDisplayId: string | undefined;
       const rawObjects = new Map<number, RawObject>(),
         tables = new Map<number, Properties>(),
         textureDefs = new Map<number, RawTexture>();
+      const displays = new Map<number, ThreeMfMetallicDisplay[]>();
+      const displayRefs: { table: Properties; index: number; id: number }[] =
+        [];
       const ids = new Set<number>(),
         ignored = new Set<string>(),
         build: ThreeMfReference[] = [];
@@ -435,12 +455,23 @@ export function createThreeMfLoader(
                 name === "texture2dgroup" ? integer(a.texid) : undefined,
             };
             tables.set(properties.id, properties);
+            baseDisplayId =
+              name === "basematerials" ? a.displaypropertiesid : undefined;
           } else if (
             (name === "base" && parent === "basematerials") ||
             (name === "color" && parent === "colorgroup")
           ) {
             if (!properties) invalid3mf("Missing 3MF property table.");
             budget.take(80);
+            const displayId = a.displaypropertiesid ?? baseDisplayId;
+            if (name === "base" && displayId !== undefined) {
+              budget.take(40);
+              displayRefs.push({
+                table: properties,
+                index: properties.colors.length,
+                id: integer(displayId),
+              });
+            }
             properties.colors.push(color(a.displaycolor ?? a.color));
             properties.names.push(a.name ?? "");
           } else if (
@@ -463,6 +494,26 @@ export function createThreeMfLoader(
             });
           } else if (
             ns === MATERIAL &&
+            name === "pbmetallicdisplayproperties" &&
+            parent === "resources"
+          ) {
+            budget.take(64);
+            display = [];
+            displays.set(id(a.id), display);
+          } else if (
+            ns === MATERIAL &&
+            name === "pbmetallic" &&
+            parent === "pbmetallicdisplayproperties" &&
+            display
+          ) {
+            budget.take(64);
+            display.push({
+              name: a.name ?? "",
+              metalness: factor(a.metallicness),
+              roughness: factor(a.roughness),
+            });
+          } else if (
+            ns === MATERIAL &&
             ![
               "colorgroup",
               "texture2d",
@@ -479,6 +530,8 @@ export function createThreeMfLoader(
             ignoredDepth--;
             return;
           }
+          if (ns === MATERIAL && name === "pbmetallicdisplayproperties")
+            display = undefined;
           if (ns === CORE && name === "object") current = undefined;
           if (
             (ns === CORE || ns === MATERIAL) &&
@@ -487,6 +540,15 @@ export function createThreeMfLoader(
             properties = undefined;
         },
       );
+      for (const ref of displayRefs) {
+        const entries = displays.get(ref.id);
+        // A base may reference a different optional display model.
+        if (!entries) continue;
+        const entry = entries[ref.index];
+        if (!entry)
+          invalid3mf("Missing indexed 3MF metallic display property.");
+        (ref.table.metallicDisplay ??= new Map()).set(ref.index, entry);
+      }
       if (!seenModel || !build.length)
         invalid3mf("Missing 3MF model or build items.");
       const objects: ThreeMfObject[] = [],

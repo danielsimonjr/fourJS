@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
+import { zip } from "../../../packages/assets/tests/model-zip.js";
 import { build } from "vite";
 
 export function registerThreeMfRendering(backend: "webgl" | "webgpu"): void {
@@ -51,6 +52,43 @@ export function registerThreeMfRendering(backend: "webgl" | "webgpu"): void {
       );
       expect(result.drawn).toBeGreaterThan(550);
       expect(Math.min(...result.dominant)).toBeGreaterThan(12);
+    },
+  );
+  test(
+    "renders authored 3MF metallic display properties through " + backend,
+    async ({ page }) => {
+      const model = readFileSync(
+        new URL(
+          "../../../packages/assets/tests/fixtures/3mf/metallic-display.model",
+          import.meta.url,
+        ),
+      );
+      const file = zip([
+        [
+          "_rels/.rels",
+          '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Target="/3D/3dmodel.model" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>',
+        ],
+        ["3D/3dmodel.model", model],
+      ]).toString("base64");
+      await page.goto("/");
+      await page.addScriptTag({ type: "module", content: code });
+      await page.waitForFunction(
+        () => typeof window.fourThreeMfMetallic === "function",
+      );
+      const result = await page.evaluate(
+        ([archive, api]) => window.fourThreeMfMetallic(archive, api),
+        [file, backend] as const,
+      );
+      expect(result.native).toEqual(result.oracle);
+      expect(result.native).toEqual([
+        [0, 0.8],
+        [1, 0.25],
+      ]);
+      const metal = result.ambient[0] < result.ambient[1] ? 0 : 1;
+      expect(result.ambient[metal]).toBeLessThan(5);
+      expect(result.ambient[1 - metal]).toBeGreaterThan(180);
+      expect(result.polished[metal]).toBeGreaterThan(result.rough[metal] + 20);
+      expect(result.polished[1 - metal]).toBe(result.rough[1 - metal]);
     },
   );
 }

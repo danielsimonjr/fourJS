@@ -7,6 +7,7 @@ import { WebglRenderer, registerStandardPipeline } from "@fourjs/render-webgl";
 import { WebgpuRenderer } from "@fourjs/render-webgpu";
 import {
   Scene,
+  DirectionalLight,
   OrthographicCamera,
   createFullscreenViewport,
 } from "@fourjs/scene";
@@ -102,3 +103,70 @@ declare global {
   }
 }
 window.fourThreeMfProbe = renderPyramid;
+
+/** Compares r187's material lookup and measures the corresponding native direct and ambient lighting. */
+async function metallicDisplay(file: string, backend: "webgl" | "webgpu") {
+  registerStandardPipeline();
+  const bytes = Uint8Array.from(atob(file), (c) => c.charCodeAt(0));
+  const original = new ThreeMFLoader().parse(bytes.buffer);
+  const oracle: number[][] = [];
+  original.traverse((node) => {
+    const mesh = node as ReferenceMesh;
+    if (mesh.isMesh) {
+      const material = mesh.material as import("three").MeshStandardMaterial;
+      oracle.push([material.metalness, material.roughness]);
+    }
+  });
+  const model = instantiateThreeMf(
+    await createThreeMfLoader().load(new Response(bytes), "material.3mf"),
+  );
+  const renderer =
+    backend === "webgl" ? new WebglRenderer() : new WebgpuRenderer();
+  const target = new RenderTarget({ width: 32, height: 32 }),
+    scene = new Scene();
+  const camera = new OrthographicCamera({
+    left: -1,
+    right: 1,
+    bottom: -1,
+    top: 1,
+    near: 0.1,
+    far: 5,
+  });
+  camera.position.set(0, 0, 2);
+  scene.add(model.scene);
+  scene.ambientLight.fill(1);
+  await renderer.initialize({ canvas: document.createElement("canvas") });
+  renderer.resize(32, 32);
+  const materials = model.meshes[0].material;
+  async function read() {
+    renderer.render(
+      scene,
+      [{ ...createFullscreenViewport(camera), clearColor: [0, 0, 0, 1] }],
+      undefined,
+      target,
+    );
+    const values = new Uint8Array(await renderer.readPixels(target));
+    return [values[(24 * 32 + 8) * 4], values[(8 * 32 + 24) * 4]];
+  }
+  try {
+    const native = materials.map((m) => [m.metalness, m.roughness]);
+    const ambient = await read();
+    const sun = new DirectionalLight({ intensity: 0.15 });
+    scene.ambientLight.fill(0);
+    scene.add(sun);
+    const polished = await read();
+    materials[1].roughness = 1;
+    const rough = await read();
+    return { native, oracle, ambient, polished, rough };
+  } finally {
+    model.dispose();
+    renderer.dispose();
+    target.dispose();
+  }
+}
+declare global {
+  interface Window {
+    fourThreeMfMetallic: typeof metallicDisplay;
+  }
+}
+window.fourThreeMfMetallic = metallicDisplay;
