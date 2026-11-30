@@ -26,6 +26,7 @@ import { FourError } from "@fourjs/core";
 import { Matrix3 } from "@fourjs/math";
 
 import type { StrokeLineCap, StrokeLineJoin } from "./tessellation.js";
+import { applySvgInlineStyle } from "./svg-inline-style.js";
 import { Path, type FillRule } from "./path.js";
 import {
   DEFAULT_MAXIMUM_PATH_DATA_LENGTH,
@@ -207,6 +208,7 @@ export function parseSvgDocument(
       }
       continue;
     }
+    applySvgInlineStyle(tag.attributes);
     const parent = stack[stack.length - 1];
     const current = inherit(parent, tag.attributes);
     if (tag.name === "svg" && viewBox === undefined) {
