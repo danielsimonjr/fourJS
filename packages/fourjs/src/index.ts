@@ -409,3 +409,7 @@ export {
   writeThreeObject,
   type ThreeSceneWriteOptions,
 } from "./three-scene-writer.js";
+export {
+  createCubeTextureLoader,
+  type CubeTextureLoadOptions,
+} from "./cube-texture-loader.js";
