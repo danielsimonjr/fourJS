@@ -356,6 +356,10 @@ export {
 } from "./nrrd.js";
 
 export {
+  sliceNrrdAnatomical,
+  type NrrdAnatomicalPlane,
+} from "./nrrd-anatomical.js";
+export {
   createTdsLoader,
   type TdsAsset,
   type TdsMesh,
