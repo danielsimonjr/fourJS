@@ -361,3 +361,7 @@ The loader reads ISO 21496-1 binary and Adobe XMP gain metadata, single- and thr
 ## Wavefront material libraries
 
 Load an MTL file with `createMtlLoader()` and look up each OBJ draw range’s `material` in the returned map. Materials retain authored RGB values, shininess, opacity, optical density and illumination model. Texture bindings preserve filenames relative to the MTL file, UV offsets and scales, clamp mode, bump strength and sample range.
+
+`createMaterialXLoader()` reads named MaterialX surface materials linked to
+`standard_surface` definitions. Authored scalar and color values may be literal
+inputs or references to top-level constant nodes.
