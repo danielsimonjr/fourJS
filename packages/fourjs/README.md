@@ -367,6 +367,8 @@ A draw can supply a WGSL `shade(s: Surface) -> vec4f` function to evaluate its m
 
 ## Direction arrows
 
+Use `new DirectionalLightHelper(light, size, target?, color?)` to display the emitter and a line reaching a target node. Without a target the helper follows the light’s native forward axis. Call `update()` when the emitter or target moves.
+
 Add an `ArrowGuide` to a scene or parent node to mark a direction in its local coordinates. The line and cone share an unlit material. Use `setDirection` and `setLength` to animate the guide, and `guide.material.setColor(r, g, b)` to recolor it. The length is measured from the origin to the cone tip. When removing a guide permanently, call `dispose()` to release its geometry and material.
 
 Use `new PlaneGuide(plane, size, color)` to visualize a mutable plane with an outlined square and translucent face. The plane equation uses the parent’s coordinates. Call `update()` after editing the plane or side length, and `dispose()` to release the guide.
