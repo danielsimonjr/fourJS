@@ -80,3 +80,23 @@ it("preserves object names in readers that share one name for groups and objects
     .filter((s) => s.startsWith("o ") || s.startsWith("g "));
   expect(declarations).toEqual(["g parts", "o plate", "g ", "o hinge"]);
 });
+
+it("writes one OBJ position pool across overlapping material slots and skips incomplete triples", () => {
+  const geometry = new BufferGeometry({ positions: new Float32Array(18) });
+  geometry.setDrawRange(1, 5);
+  geometry.addGroup(0, 5, 1);
+  geometry.addGroup(2, 4, 0);
+  geometry.addGroup(0, 6, 8);
+  geometry.addGroup(5, 1, 0);
+  const records = exportObj([{ geometry, material: ["red", "blue"] }]).split(
+    "\n",
+  );
+  expect(records.filter((s) => s.startsWith("v "))).toHaveLength(6);
+  expect(
+    records.filter((s) => s.startsWith("usemtl") || s.startsWith("f ")),
+  ).toEqual(["usemtl blue", "f 2 3 4", "usemtl red", "f 3 4 5"]);
+  expect(exportObj([{ geometry, material: [] }])).toBe("");
+  geometry.setDrawRange(5, 1);
+  expect(exportObj([{ geometry, material: "single" }])).toBe("");
+  geometry.dispose();
+});

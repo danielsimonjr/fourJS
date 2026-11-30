@@ -1,3 +1,4 @@
+import { exportDrawGroups } from "./export-draw-groups.js";
 import {
   exportAsciiStl,
   exportBinaryStl,
@@ -30,6 +31,7 @@ export function exportMeshSceneStl(
     if (geometry.mode !== "triangles") return;
     meshes.push({
       geometry,
+      groups: exportDrawGroups(geometry, node.material),
       transform: node.transform.worldMatrix,
       positions: isMesh(node) ? posedPositions(node) : undefined,
     });

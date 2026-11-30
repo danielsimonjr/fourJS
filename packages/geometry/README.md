@@ -171,3 +171,9 @@ Custom PLY properties use the scalar type of the supplied typed array. Ordinary 
 `buildMeshletLODs(geometry, { ratios, maxTriangles, firstTriangle, triangleCount })` builds indexed levels that share welded vertex attributes. The first ratio must be 1 and later ratios must decrease. Topology and attribute seams can limit simplification. Each level records source triangle IDs, a local-space displacement bound, and spatial clusters with bounding spheres and optional backface cones. Dispose the returned geometry after its last user.
 
 Pass `planeSurface`, `kleinSurface`, `mobiusSurface`, or `mobiusTubeSurface` directly to `parametricGeometry` to generate a subdivided surface with normals and UVs.
+
+### OBJ, PLY and STL draw intervals
+
+All three exporters intersect each submitted draw with the geometry’s `drawRange` and discard an incomplete trailing primitive. A scalar scene material submits one interval. With an array of materials, the scene exporters visit geometry groups in authored order, skip missing material slots and emit overlapping primitives once per submitted group.
+
+For a direct OBJ export, pass an array of names as `ObjMesh.material` to emit the corresponding `usemtl` records. For direct PLY and STL exports, pass the selected `GeometryGroup` records as `groups`. PLY writes the local slot number as a per-face unsigned `material_index`; the native loader returns one `materialIndices` entry per decoded triangle. Binary and ASCII STL carry the submitted facets without material assignments.

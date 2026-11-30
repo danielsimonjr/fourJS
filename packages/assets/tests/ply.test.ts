@@ -207,3 +207,50 @@ it("maps vendor position, color and face-index names before geometry assembly", 
     load(text, { propertyNames: { ...names, Xpos: "y" } }),
   ).rejects.toThrow("duplicate PLY property");
 });
+
+it("retains per-polygon material slots after triangulation and attribute expansion", async () => {
+  const ply = (property: string, slot: string) =>
+    [
+      "ply",
+      "format ascii 1.0",
+      "element vertex 4",
+      "property float x",
+      "property float y",
+      "property float z",
+      "element face 1",
+      property,
+      "property list uchar int vertex_indices",
+      "property list uchar float texcoord",
+      "end_header",
+      "0 0 0",
+      "1 0 0",
+      "1 1 0",
+      "0 1 0",
+      slot + " 4 0 1 2 3 8 0 0 1 0 1 1 0 1",
+      "",
+    ].join("\n");
+  const get = (text: string, maximumDecodedBytes?: number) =>
+    createPlyLoader({ maximumDecodedBytes }).load(
+      new Response(text),
+      "quad.ply",
+    );
+  const asset = await get(ply("property uint material_index", "23"));
+  expect(asset.materialIndices).toEqual(Uint32Array.of(23, 23));
+  expect(asset.positions).toHaveLength(18);
+  await expect(get(ply("property int material_index", "-2"))).rejects.toThrow(
+    /nonnegative/,
+  );
+  for (const property of [
+    "property float material_index",
+    "property list uchar uint material_index",
+  ])
+    await expect(get(ply(property, "2"))).rejects.toThrow(/integer scalar/);
+  // 48 B of vertex XYZ, 24 B temporary scalars, 12 B indices and 120 B expanded XYZ/UV, plus 8 B material slots.
+  await expect(
+    get(ply("property uint material_index", "1"), 211),
+  ).rejects.toThrow(/maximumDecodedBytes/);
+  expect(
+    (await get(ply("property uint material_index", "1"), 212)).materialIndices
+      ?.length,
+  ).toBe(2);
+});
