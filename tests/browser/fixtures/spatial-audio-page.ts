@@ -309,3 +309,52 @@ declare global {
   }
 }
 window.directionalConeReference = directionalConeReference;
+
+/** Sweeps a playing source across the listener using the same two audio-clock endpoints. */
+async function movingPoseReference() {
+  async function render(reference: boolean) {
+    const ctx = new OfflineAudioContext(2, 2048, 8192);
+    const buffer = ctx.createBuffer(1, 2048, 8192);
+    buffer.getChannelData(0).fill(0.5);
+    const duration = 0.125;
+    if (reference) {
+      const listener = {
+        context: ctx,
+        getInput: () => ctx.destination,
+        timeDelta: 0,
+      };
+      const source = new PositionalAudio(listener as unknown as AudioListener);
+      source.panner.panningModel = "equalpower";
+      source.panner.rolloffFactor = 0;
+      source.setBuffer(buffer).play();
+      source.position.set(-2, 0, -1);
+      source.updateMatrixWorld(true);
+      listener.timeDelta = duration;
+      source.position.x = 2;
+      source.updateMatrixWorld(true);
+    } else {
+      const plugin = new SpatialAudioPlugin(new Group(), ctx.listener);
+      const node = new Group();
+      node.position.set(-2, 0, -1);
+      const handle = plugin.createPanner(node, ctx.destination, (p) => {
+        p.panningModel = "equalpower";
+        p.rolloffFactor = 0;
+      });
+      new AudioBufferPlayer(ctx, buffer, handle.panner).play();
+      plugin.update(ctx.currentTime);
+      node.position.set(2, 0, -1);
+      plugin.update(ctx.currentTime + duration);
+    }
+    const result = await ctx.startRendering();
+    return [64, 256, 512, 768, 1024, 1536].map(
+      (i) => result.getChannelData(1)[i],
+    );
+  }
+  return Promise.all([render(false), render(true)]);
+}
+declare global {
+  interface Window {
+    movingPoseReference: typeof movingPoseReference;
+  }
+}
+window.movingPoseReference = movingPoseReference;
