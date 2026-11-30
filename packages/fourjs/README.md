@@ -524,7 +524,13 @@ The VRML instance disposes embedded textures along with its generated materials 
 
 `parseThreeMaterial(document, { resolveTexture })` imports Three r187 Basic, Standard and Physical mesh material JSON. The result contains the native `material` and the source `uuid`, `name` and `userData`. Use `createThreeMaterialLoader(options)` with AssetManager for JSON files. The resolver receives each referenced texture UUID and its serialized definition, when available, and supplies caller-owned native storage with matching orientation, sampler and color space. For an Object JSON hierarchy, pass its texture records as `textureDefinitions`.
 
-The importer decodes sRGB hex colors into linear RGB, applies emission and sheen intensities, maps depth, side and stencil state, and preserves representable per-slot UV transforms. Native metallic and roughness sampling shares one texture’s B and G channels. Unsupported authored settings, including independent active metallic/roughness maps, UV shear, wireframe and shader materials, produce a field-specific error.
+The importer decodes sRGB hex colors into linear RGB, applies emission and sheen intensities, maps depth, side and stencil state, and preserves centered per-slot UV rotations with nonuniform or mirrored repeat. Native metallic and roughness sampling shares one texture’s B and G channels. Unsupported authored settings, including independent active metallic/roughness maps, light-map UV transforms, wireframe and shader materials, produce a field-specific error.
+
+### Three.js texture resources
+
+`parseThreeTextureResources(document, { resolveImage, resolveTexture })` reads the `textures` and `images` arrays in an Object3D or material export. To import a standalone texture, pass `{ textures: [texture.toJSON()], images: [texture.source.toJSON()] }`. For external or data URLs, supply a synchronous `resolveImage(url, sourceUuid)` returning already-decoded, top-row-first RGBA8 pixels. `createThreeTextureLoader(options)` reads the same document through an AssetManager.
+
+Look up a native map with `resources.resolveTexture(textureUuid)`. The binding in `resources.bindings` retains the UV channel, centered matrix and serialized definition. Textures sharing an image UUID decode it once. Linear R8/RG8, RGB8, RGBA8 and linear RGBA half-float data are supported. RGBA Float32 data is rounded to the native binary16 storage precision and values outside its finite range are rejected. Color maps can request sRGB decoding. Call `resources.dispose()` to release imported textures. Native maps supplied by `resolveTexture` remain caller-owned.
 
 ### Three.js animation assets
 
@@ -538,6 +544,8 @@ InstancedMesh imports as a group containing one native mesh per active source in
 
 Explicit matrix ownership preserves static shear. Supply a texture resolver for materials that reference texture UUIDs.
 
+Imported LOD groups resolve level UUIDs to their existing children. Distances and hysteresis control per-camera selection. A frozen group starts at the visible level saved by the producer and can switch through an explicit update.
+
 Use `asset.animationTarget(node)` to play a clip from `asset.nodeAnimations.get(node)` relative to that subtree. It also resolves named morph targets. Set `transformAuthority = "animation"` on nodes whose transforms are animated. `asset.dispose()` detaches the imported root and releases owned GPU-facing resources.
 
-This interchange path accepts the geometry, material and clip types documented by their respective readers. It supports explicit BufferGeometry mesh data. Parameter-only geometries, instanced or skinned meshes, scene backgrounds, lighting and camera nodes are outside this initial hierarchy reader.
+This interchange path accepts the geometry, material and clip types documented by their respective readers. It supports explicit BufferGeometry mesh data and parameter records for segmented boxes and planes, circles, rings, spheres, cones, cylinders, capsules, lathes, tori, torus knots and polyhedra. Generated geometry retains the reference UV layout and material groups. Tube geometry reads serialized 3D lines, quadratic and cubic Béziers, and open or closed Catmull–Rom curves with their authored tension and knot spacing. Each generated primitive is limited to one million vertices. Instanced or skinned meshes, scene backgrounds, lighting and camera nodes are outside this initial hierarchy reader.
