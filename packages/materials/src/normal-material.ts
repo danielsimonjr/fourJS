@@ -3,24 +3,17 @@ import {
   type GraphDisplacementOptions,
 } from "./graph-displacement.js";
 import {
-  graphSurfaceNormal,
+  graphWorldSurfaceNormal,
   type SurfaceNormalMaps,
 } from "./graph-surface-normal.js";
-import { graphTextureUv } from "./graph-texture-uv.js";
-import type { TextureUvTransform } from "./texture-uv-transform.js";
 import type { MaterialOptions } from "./material.js";
-import {
-  NodeMaterialBuilder,
-  type ShaderExpression,
-} from "./node-material-builder.js";
+import { NodeMaterialBuilder } from "./node-material-builder.js";
 import type { NodeMaterial } from "./node-material.js";
 import type { MaterialTexture } from "./texture.js";
 
 /** Surface normal visualization with smooth or faceted shading and vertex displacement. */
 export interface NormalMaterialOptions
   extends MaterialOptions, GraphDisplacementOptions, SurfaceNormalMaps {
-  normalMapTransform?: TextureUvTransform;
-  bumpMapTransform?: TextureUvTransform;
   flatShading?: boolean;
 }
 
@@ -32,10 +25,10 @@ export function createNormalMaterial(
     flatShading,
     normalMap,
     normalSpace,
-    normalScale = [1, 1],
+    normalScale,
     normalMapTransform,
     bumpMap,
-    bumpScale = 1,
+    bumpScale,
     bumpMapTransform,
     displacementMap,
     displacementScale,
@@ -57,54 +50,23 @@ export function createNormalMaterial(
     textures,
     uniforms,
   );
-  const model = b.modelMatrix();
-  const world = model.multiply(b.vec4(position, 1)).swizzle("xyz");
-  const face =
-    state.side === "back"
-      ? b.constant(-1)
-      : state.side === "double"
-        ? b.faceDirection()
-        : b.constant(1);
-  function worldNormal(n: ShaderExpression) {
-    const x = model.multiply([1, 0, 0, 0]).swizzle("xyz"),
-      y = model.multiply([0, 1, 0, 0]).swizzle("xyz"),
-      z = model.multiply([0, 0, 1, 0]).swizzle("xyz"),
-      yz = y.cross(z);
-    return yz
-      .multiply(n.swizzle("x"))
-      .add(z.cross(x).multiply(n.swizzle("y")))
-      .add(x.cross(y).multiply(n.swizzle("z")))
-      .normalize()
-      .multiply(b.unary("sign", x.dot(yz)));
-  }
-  let normal = flatShading
-    ? world.dFdx().cross(world.dFdy()).normalize()
-    : b
-        .interpolate(worldNormal(b.attribute("normal")))
-        .normalize()
-        .multiply(face);
-  if (normalMap || bumpMap) {
-    if (normalMap) {
-      textures.normalMap = normalMap;
-      if (normalSpace !== "object") uniforms.normalScale = normalScale;
-    } else if (bumpMap) {
-      textures.bumpMap = bumpMap;
-      uniforms.bumpScale = [bumpScale];
-    }
-    normal = graphSurfaceNormal(
-      b,
-      { normalMap, normalSpace, bumpMap, side: state.side },
-      world,
-      normal,
-      face,
-      (slot) =>
-        graphTextureUv(
-          b,
-          slot === "normalMap" ? normalMapTransform : bumpMapTransform,
-        ),
-      worldNormal,
-    );
-  }
+  const normal = graphWorldSurfaceNormal(
+    b,
+    position,
+    {
+      flatShading,
+      normalMap,
+      normalSpace,
+      normalScale,
+      normalMapTransform,
+      bumpMap,
+      bumpScale,
+      bumpMapTransform,
+      side: state.side,
+    },
+    textures,
+    uniforms,
+  );
   // Remove off-center perspective offsets from the projection's right and up rows.
   const rows = b.viewProjection().transpose();
   const w = rows.multiply([0, 0, 0, 1]).swizzle("xyz");

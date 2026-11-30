@@ -992,7 +992,16 @@ it("emits capture coordinates only for live material captures and requests no au
     color: 4,
   };
   const live = emitShaderGraphGlsl(graph);
-  expect(live.fragment).toContain("matcapUv(n0, n1, n2)");
+  expect(live.fragment).toContain("matcapUv(n0, n1, n2, false)");
+  const world = {
+    ...graph,
+    nodes: graph.nodes.map((n) =>
+      n.kind === "matcapUv" ? { ...n, worldNormal: true as const } : n,
+    ),
+  };
+  expect(emitShaderGraphGlsl(world).fragment).toContain(
+    "matcapUv(n0, n1, n2, true)",
+  );
   expect(live.fragment).toContain("uniform mat4 model;");
   expect(live.vertex).not.toContain("in vec2 uv;");
   expect(live.lights).toContain("cameraPosition");

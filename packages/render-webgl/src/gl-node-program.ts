@@ -277,7 +277,7 @@ function nodeExpression(
     case "directionalShadow":
       return `(useShadow ? ${selectedSun ? `selectedSun(${node.lightIndex ?? 0}, ` : "shadowFactor("}n${node.position}, n${node.normal}) : 1.0)`;
     case "matcapUv":
-      return `matcapUv(n${String(node.position)}, n${String(node.normal)}, n${String(node.eye)})`;
+      return `matcapUv(n${String(node.position)}, n${String(node.normal)}, n${String(node.eye)}, ${node.worldNormal ? "true" : "false"})`;
     case "customAttribute":
       return `${stage === "vertex" ? "a" : "v"}_named_${node.name}`;
     case "attribute":
@@ -726,7 +726,7 @@ export function emitShaderGraphGlsl(
   if (usesMatcap) {
     fragment += `// The perspective clip-W row is parallel to camera forward. Removing its
 // component from the projection's Y row also handles off-axis frusta.
-vec2 matcapUv(vec3 position, vec3 normal, vec3 eye) {
+vec2 matcapUv(vec3 position, vec3 normal, vec3 eye, bool inWorldSpace) {
   vec3 right = vec3(viewProjection[0].x, viewProjection[1].x, viewProjection[2].x);
   vec3 up = vec3(viewProjection[0].y, viewProjection[1].y, viewProjection[2].y);
   vec3 w = vec3(viewProjection[0].w, viewProjection[1].w, viewProjection[2].w);
@@ -743,6 +743,7 @@ vec2 matcapUv(vec3 position, vec3 normal, vec3 eye) {
   vec3 a = model[0].xyz, b = model[1].xyz, c = model[2].xyz;
   vec3 worldNormal = cross(b,c)*normal.x + cross(c,a)*normal.y + cross(a,b)*normal.z;
   if (dot(a,cross(b,c)) < 0.0) worldNormal = -worldNormal;
+  if (inWorldSpace) { worldNormal = normal; }
   if (dot(worldNormal, worldNormal) > 0.0) worldNormal = normalize(worldNormal);
   return vec2(0.5) + 0.495 * vec2(dot(x,worldNormal), dot(y,worldNormal));
 }

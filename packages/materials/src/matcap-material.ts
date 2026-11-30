@@ -2,6 +2,10 @@ import {
   graphDisplacedPosition,
   type GraphDisplacementOptions,
 } from "./graph-displacement.js";
+import {
+  graphWorldSurfaceNormal,
+  type SurfaceNormalMaps,
+} from "./graph-surface-normal.js";
 import { graphTextureUv } from "./graph-texture-uv.js";
 import type { TextureUvTransform } from "./texture-uv-transform.js";
 import type { MaterialOptions } from "./material.js";
@@ -11,7 +15,7 @@ import type { MaterialTexture } from "./texture.js";
 
 /** Capture texture, optional UV-mapped albedo, and shared render state. */
 export interface MatcapMaterialOptions
-  extends MaterialOptions, GraphDisplacementOptions {
+  extends MaterialOptions, GraphDisplacementOptions, SurfaceNormalMaps {
   /** Optional capture image. An absent capture uses the r187 grey gradient. */
   matcap?: MaterialTexture;
   /** Authored albedo UV channel and affine transform. */
@@ -50,6 +54,13 @@ export function createMatcapMaterial(
     mapTransform,
     vertexColors,
     flatShading,
+    normalMap,
+    normalSpace,
+    normalScale,
+    normalMapTransform,
+    bumpMap,
+    bumpScale,
+    bumpMapTransform,
     alphaMap,
     alphaMapTransform,
     alphaCutoff = 0,
@@ -65,7 +76,7 @@ export function createMatcapMaterial(
       state.blendMode === "source-over");
   const sampleAlphaMap =
     alphaMap && (!opaque || alphaCutoff || alphaHash) ? alphaMap : undefined;
-  if (alphaCutoff || alphaHash || (alphaMap && opaque))
+  if (alphaCutoff || alphaHash || opaque)
     builder.alphaDiscard = {
       cutoff: alphaCutoff,
       hash: alphaHash,
@@ -85,22 +96,24 @@ export function createMatcapMaterial(
     textures,
     uniforms,
   );
-  // Object-space derivative normals change orientation under a mirrored model.
-  // The capture shader normalizes after its inverse-transpose transform.
-  const normal = flatShading
-    ? position
-        .dFdx()
-        .cross(position.dFdy())
-        .multiply(builder.modelMatrix().determinant())
-    : builder.attribute("normal");
-  const oriented = flatShading
-    ? normal
-    : state.side === "back"
-      ? normal.negate()
-      : state.side === "double"
-        ? normal.multiply(builder.faceDirection())
-        : normal;
-  const uv = builder.matcapUv(position, oriented);
+  const normal = graphWorldSurfaceNormal(
+    builder,
+    position,
+    {
+      flatShading,
+      normalMap,
+      normalSpace,
+      normalScale,
+      normalMapTransform,
+      bumpMap,
+      bumpScale,
+      bumpMapTransform,
+      side: state.side,
+    },
+    textures,
+    uniforms,
+  );
+  const uv = builder.matcapUv(position, normal, undefined, true);
   const capture = matcap
     ? builder.sampler("matcap", uv).swizzle("xyz")
     : uv.swizzle("y").multiply(0.6).add(0.2);

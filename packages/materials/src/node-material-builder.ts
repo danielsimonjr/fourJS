@@ -548,14 +548,16 @@ export class ShaderGraphBuilder {
     });
   }
 
-  /** Capture-sphere coordinates from object-space position/normal and the world-space camera eye. */
+  /** Capture-sphere coordinates from object position and a camera eye. The normal is object-space unless worldNormal is true. */
   matcapUv(
     position = this.attribute("position"),
     normal = this.attribute("normal"),
     eye = this.light("cameraPosition"),
+    worldNormal = false,
   ): ShaderExpression {
     return this.push({
       kind: "matcapUv",
+      ...(worldNormal && { worldNormal: true as const }),
       position: this.own(position).nodeId,
       normal: this.own(normal).nodeId,
       eye: this.own(eye).nodeId,
