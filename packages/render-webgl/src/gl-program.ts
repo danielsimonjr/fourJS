@@ -168,6 +168,19 @@ export interface WebglContext {
     type: number,
     pixels: number | ArrayBufferView,
   ): void;
+  /** Copies pixels from the bound read framebuffer into a 2D texture level. */
+  copyTexSubImage2D?(
+    target: number,
+    level: number,
+    xoffset: number,
+    yoffset: number,
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+  ): void;
+  readonly drawingBufferWidth?: number;
+  readonly drawingBufferHeight?: number;
   /** Copies framebuffer texels into an array layer or 3D mip slice. */
   copyTexSubImage3D?(
     target: number,

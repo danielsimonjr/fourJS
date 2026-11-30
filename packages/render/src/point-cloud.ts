@@ -2,6 +2,7 @@ import { BufferGeometry } from "@fourjs/geometry";
 import type { PointMaterial } from "@fourjs/materials";
 import { Matrix4 } from "@fourjs/math";
 import type { Viewport } from "@fourjs/scene";
+import type { ViewRenderListOptions } from "./view-list.js";
 import type { RenderItem } from "./render-list.js";
 import { Renderable, type RenderableOptions } from "./renderable.js";
 
@@ -68,8 +69,14 @@ export class PointCloud extends Renderable<PointMaterial> {
     );
     this.#source = source;
     Object.assign(super.geometry, {
-      itemForView: (item: RenderItem, view: Viewport, pixels = view) =>
-        this.#forView(item, view, pixels),
+      itemForView: (
+        item: RenderItem,
+        view: Viewport,
+        pixels?: ViewRenderListOptions["pixels"],
+      ) =>
+        pixels?.nativePoints
+          ? { ...item, geometry: this.#source }
+          : this.#forView(item, view, pixels ?? view),
     });
   }
   /** Source streams are borrowed. Call markDirty after editing their contents. */

@@ -96,8 +96,8 @@ export interface ViewRenderListOptions {
    * clip-space convention.
    */
   frustum?: Frustum | null;
-  /** Physical viewport dimensions used to expand pixel-sized geometry. */
-  pixels?: { width: number; height: number };
+  /** Physical viewport dimensions and optional native point support, used when deriving view-specific geometry. */
+  pixels?: { width: number; height: number; nativePoints?: boolean };
 }
 
 /**
