@@ -56,7 +56,9 @@ it("preserves r187 blended normal directions when baking a sheared, nonuniform t
   ]) {
     mesh.morphTargetInfluences = weights;
     const actual = pose.update(new Float32Array(weights)).normals!;
-    const { morphedNormalAttribute } = computeMorphedAttributes(mesh);
+    const { morphedNormalAttribute } = computeMorphedAttributes(mesh) as {
+      morphedNormalAttribute: Three.BufferAttribute;
+    };
     for (let i = 0; i < 3; i++) {
       const normal = new Vector3().fromArray(actual, 3 * i).normalize();
       const expected = new Three.Vector3()
