@@ -119,17 +119,7 @@ export class LOD extends Group {
       );
     const zoom = (camera as Node & { zoom?: number }).zoom ?? 1;
     const effective = distance / (zoom > 0 && Number.isFinite(zoom) ? zoom : 1);
-    let index = 0;
-    for (let i = 1; i < this.#levels.length; i++) {
-      const level = this.#levels[i];
-      const threshold =
-        level.node.id === previous
-          ? level.distance * (1 - level.hysteresis)
-          : level.distance;
-      if (effective < threshold) break;
-      index = i;
-    }
-    const selected = this.#levels[index]?.node;
+    const selected = this.#atDistance(effective, previous);
     if (selected) {
       this.#active.set(camera, selected.id);
       this.#last = selected.id;
@@ -145,10 +135,28 @@ export class LOD extends Group {
     return -1;
   }
 
-  /** Returns the active subtree for a distance, or undefined for an empty group. */
-  levelAtDistance(distance: number): Node | undefined {
-    let index = this.#levels.length - 1;
-    while (index > 0 && distance < this.#levels[index].distance) index--;
+  /** Queries an effective distance without changing the selection. Hysteresis uses the given camera's history or the most recent update. */
+  levelAtDistance(distance: number, camera?: Node): Node | undefined {
+    const previous =
+      (camera ? this.#active.get(camera) : this.#last) ??
+      (!this.autoUpdate ? this.initialLevel?.id : undefined);
+    return this.#atDistance(distance, previous);
+  }
+
+  #atDistance(
+    distance: number,
+    previous: string | undefined,
+  ): Node | undefined {
+    let index = 0;
+    for (let i = 1; i < this.#levels.length; i++) {
+      const level = this.#levels[i];
+      const threshold =
+        level.node.id === previous
+          ? level.distance - level.distance * level.hysteresis
+          : level.distance;
+      if (distance < threshold) break;
+      index = i;
+    }
     return this.#levels[index]?.node;
   }
 }
