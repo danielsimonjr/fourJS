@@ -19,10 +19,10 @@ export interface FlakeSurface extends ImageReadSurface {
     | null;
 }
 
-/** Draws 4,000 oriented flakes into a fresh host canvas and returns a linear normal map. Supply a random source returning values in [0, 1). */
+/** Draws 4,000 oriented flakes into a fresh host canvas and returns a linear normal map. Defaults to Math.random. Supply a source returning values in [0, 1) for repeatable output. */
 export function createFlakeNormalMap(
   surface: FlakeSurface,
-  random: () => number,
+  random: () => number = Math.random,
 ): ImageBitmapTexture {
   const ctx = surface.getContext("2d");
   if (!ctx)

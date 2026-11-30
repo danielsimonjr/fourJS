@@ -2,9 +2,9 @@ import { createFlakeNormalMap } from "@fourjs/render";
 import { FlakesTexture } from "three/addons/textures/FlakesTexture.js";
 
 /** Compares every generated RGB and alpha byte after matching image origins. */
-function compareFlakes() {
-  const width = 128,
-    height = 55;
+function compareFlakes(defaults: boolean) {
+  const width = defaults ? 512 : 128,
+    height = defaults ? 512 : 55;
   const rng = () => {
     let state = 1234;
     return () =>
@@ -13,11 +13,17 @@ function compareFlakes() {
   const surface = document.createElement("canvas");
   surface.width = width;
   surface.height = height;
-  const texture = createFlakeNormalMap(surface, rng());
+  let texture: ReturnType<typeof createFlakeNormalMap> | undefined;
   const saved = Math.random;
   try {
     Math.random = rng();
-    const reference = new FlakesTexture(width, height);
+    texture = defaults
+      ? createFlakeNormalMap(surface)
+      : createFlakeNormalMap(surface, rng());
+    Math.random = rng();
+    const reference = defaults
+      ? new FlakesTexture()
+      : new FlakesTexture(width, height);
     const data = reference
       .getContext("2d")!
       .getImageData(0, 0, width, height).data;
@@ -32,7 +38,7 @@ function compareFlakes() {
     return [differences, new Set(pixels).size];
   } finally {
     Math.random = saved;
-    texture.dispose();
+    texture?.dispose();
   }
 }
 declare global {

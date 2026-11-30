@@ -199,11 +199,16 @@ test.describe("§77a raster painting on a real driver (RFC 0004)", () => {
   });
 });
 
-test("flake normal map matches every r187 pixel for a seeded rectangular canvas", async ({
+test("flake normal map matches every r187 pixel for default and rectangular canvases", async ({
   page,
 }) => {
   await loadProbe(page, "flake-normal-map-page.ts", "[data-flakes=ready]");
-  const [different, colors] = await page.evaluate(() => window.compareFlakes());
-  expect(different).toBe(0);
-  expect(colors).toBeGreaterThan(100);
+  for (const defaults of [false, true]) {
+    const [different, colors] = await page.evaluate(
+      (useDefaults) => window.compareFlakes(useDefaults),
+      defaults,
+    );
+    expect(different).toBe(0);
+    expect(colors).toBeGreaterThan(100);
+  }
 });
