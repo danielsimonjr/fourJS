@@ -48,6 +48,7 @@ it("unwraps current skin and morph poses in world space while retaining bind pos
     }
     return (sum * atlas.resolution ** 2) / atlas.texelsPerUnit ** 2;
   }
+  expect(atlas.meshes.map((entry) => entry.mesh)).toEqual([skinned, morphed]);
   expect(area(skinned)).toBeCloseTo(24, 5);
   expect(area(morphed)).toBeCloseTo(8, 5);
   expect(skinned.bindGeometry.positions).toEqual(positions);
