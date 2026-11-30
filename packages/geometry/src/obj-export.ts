@@ -11,14 +11,14 @@ export interface ObjMesh {
 }
 
 /** Validates text placed on one OBJ record without quoting or continuation. */
-function objLabel(value: string, group = false): string {
+function objLabel(value: string, singleToken = false): string {
   if (
     value.trim() !== value ||
     value.includes("\0") ||
     /[#\\\r\n]/.test(value) ||
-    (group && (!value || /\s/.test(value)))
+    (singleToken && (!value || /\s/.test(value)))
   ) {
-    throw new RangeError("Invalid OBJ object, group or material name.");
+    throw new RangeError("Invalid OBJ object, group, material or library name.");
   }
   return value;
 }
@@ -46,8 +46,13 @@ function objColor(value: number): string {
  * index spaces. Transformed normals use the inverse transpose, and mirrored
  * meshes reverse their face winding so transformed front faces remain outward.
  */
-export function exportObj(meshes: readonly ObjMesh[]): string {
-  const records: string[] = [];
+export function exportObj(
+  meshes: readonly ObjMesh[],
+  materialLibraries: readonly string[] = [],
+): string {
+  const records = materialLibraries.map(
+    (file) => "mtllib " + objLabel(file, true),
+  );
   const vertex = new Vector3();
   let positionBase = 1,
     normalBase = 1,
