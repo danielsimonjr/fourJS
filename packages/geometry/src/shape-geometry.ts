@@ -5,9 +5,15 @@ import {
   type PolygonGeometry2DOptions,
 } from "./primitives.js";
 
-/** Builds a lit XY surface with planar texture coordinates. Each shape in an array gets its own material group. */
+/** Builds a lit XY surface with planar texture coordinates. Omitting the input creates a unit triangle. Each shape in an array gets its own material group. */
 export function shapeGeometry(
-  input: PolygonGeometry2DOptions | readonly PolygonGeometry2DOptions[],
+  input: PolygonGeometry2DOptions | readonly PolygonGeometry2DOptions[] = {
+    outline: [
+      { x: 0.5, y: -0.5 },
+      { x: -0.5, y: -0.5 },
+      { x: 0, y: 0.5 },
+    ],
+  },
 ): BufferGeometry {
   const grouped = Array.isArray(input);
   const shapes: readonly PolygonGeometry2DOptions[] = grouped
@@ -26,13 +32,7 @@ export function shapeGeometry(
         uvs: new Float32Array(),
         indices: new Uint16Array(),
       });
-    const merged = mergeGeometries(parts);
-    let offset = 0;
-    for (const [materialIndex, part] of parts.entries()) {
-      merged.addGroup(offset, part.drawCount, materialIndex);
-      offset += part.drawCount;
-    }
-    return merged;
+    return mergeGeometries(parts, true);
   } finally {
     for (const part of parts) part.dispose();
   }

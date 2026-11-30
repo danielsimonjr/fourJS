@@ -706,3 +706,12 @@ export {
   cloneRenderTarget,
 } from "./copy-texture.js";
 export { createFlakeNormalMap, type FlakeSurface } from "./flake-normal-map.js";
+export {
+  TextureComputation,
+  type TextureVariable,
+} from "./texture-computation.js";
+export {
+  WoodMaterial,
+  type WoodMaterialOptions,
+  type WoodProjection,
+} from "./wood-material.js";

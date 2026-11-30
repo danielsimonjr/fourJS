@@ -1,0 +1,164 @@
+import { readFileSync } from "node:fs";
+import { expect, it } from "vitest";
+import * as T from "three";
+import { TextGeometry } from "three/addons/geometries/TextGeometry.js";
+import { Font } from "three/addons/loaders/FontLoader.js";
+import { TypefaceFont, textGeometry } from "../src/index.js";
+const data = JSON.parse(
+  readFileSync(
+    new URL("./fixtures/helvetiker_regular.typeface.json", import.meta.url),
+    "utf8",
+  ),
+);
+const native = new TypefaceFont(data),
+  reference = new Font(data);
+const path = new T.CubicBezierCurve3(
+  new T.Vector3(2, 3, 4),
+  new T.Vector3(4, 1, 20),
+  new T.Vector3(8, 4, 34),
+  new T.Vector3(12, 2, 52),
+);
+function signature(p, n, uv, start, count) {
+  const rows = new Map();
+  for (let i = start; i < start + count; i += 3) {
+    const keys = [];
+    for (let j = i; j < i + 3; j++)
+      keys.push(
+        [p[3 * j], p[3 * j + 1], p[3 * j + 2], uv[j * 2], uv[j * 2 + 1]]
+          .map((x) => Math.round(x * 1000))
+          .join(","),
+      );
+    rows.set(keys.sort().join("|"), Array.from(n.slice(3 * i, 3 * i + 3)));
+  }
+  return rows;
+}
+it.each([
+  ["default", "Bi", {}],
+  [
+    "beveled holes",
+    "B 8",
+    {
+      size: 30,
+      depth: 4,
+      steps: 2,
+      curveSegments: 5,
+      bevelEnabled: true,
+      bevelSegments: 3,
+      bevelSize: 0.12,
+      bevelOffset: 0.04,
+      bevelThickness: 0.25,
+    },
+  ],
+  [
+    "swept rtl",
+    "Bi",
+    {
+      direction: "rtl",
+      size: 2,
+      steps: 5,
+      curveSegments: 4,
+      extrudePath: path,
+    },
+  ],
+  [
+    "vertical",
+    "i\nB",
+    { direction: "tb", size: 3, depth: 1, curveSegments: 3 },
+  ],
+])("matches real r187 TextGeometry on Helvetiker %s", (_, text, config) => {
+  const a = textGeometry(text, { ...config, font: native }),
+    b = new TextGeometry(text, { ...config, font: reference });
+  try {
+    expect(a.groups).toEqual(b.groups);
+    for (const { start, count, materialIndex } of a.groups) {
+      if (materialIndex === 1) {
+        const ours = signature(a.positions, a.normals, a.uvs, start, count),
+          upstream = signature(
+            b.attributes.position.array,
+            b.attributes.normal.array,
+            b.attributes.uv.array,
+            start,
+            count,
+          );
+        expect(new Set(ours.keys())).toEqual(new Set(upstream.keys()));
+        let error = 0;
+        for (const [key, n] of ours)
+          for (let k = 0; k < 3; k++)
+            error = Math.max(error, Math.abs(n[k] - upstream.get(key)[k]));
+        expect(error).toBeLessThan(0.0001);
+      } else {
+        function capMetrics(pos, normal) {
+          const p = new T.Vector3(),
+            q = new T.Vector3(),
+            r = new T.Vector3(),
+            cross = new T.Vector3(),
+            n = new T.Vector3();
+          let area = 0;
+          const points = new Set();
+          for (let i = start; i < start + count; i += 3) {
+            const corners = [p, q, r];
+            for (let j = 0; j < 3; j++) {
+              corners[j].fromArray(pos, 3 * (i + j));
+              points.add(
+                corners[j]
+                  .toArray()
+                  .map((v) => Math.round(v * 1000))
+                  .join(","),
+              );
+            }
+            cross.crossVectors(q.sub(p), r.sub(p));
+            area += cross.length() / 2;
+            if (cross.lengthSq() > 1e-16)
+              expect(
+                cross.normalize().dot(n.fromArray(normal, 3 * i)),
+              ).toBeCloseTo(1, 4);
+          }
+          return { points, area };
+        }
+        const ours = capMetrics(a.positions, a.normals),
+          upstream = capMetrics(
+            b.attributes.position.array,
+            b.attributes.normal.array,
+          );
+        expect(ours.points).toEqual(upstream.points);
+        expect(ours.area).toBeCloseTo(upstream.area, 3);
+      }
+    }
+  } finally {
+    a.dispose();
+    b.dispose();
+  }
+});
+it("preserves centered solids for the native font entry and emits distinct slots across glyphs", () => {
+  const g = native.geometry("BB", {
+    size: 3,
+    depth: 2,
+    bevelEnabled: true,
+    bevelThickness: 0.15,
+    bevelSize: 0.02,
+    steps: 2,
+  });
+  const swept = native.geometry("i", {
+    size: 2,
+    extrudePath: path,
+    steps: 3,
+    uvMapper: (part) => Array(3).fill({ x: part === "cap" ? 0 : 1, y: 1 }),
+  });
+  try {
+    expect(g.computeBounds().min.z).toBeCloseTo(-1.15);
+    expect(g.computeBounds().max.z).toBeCloseTo(1.15);
+    expect(g.groups.map((x) => x.materialIndex)).toEqual([0, 1, 0, 1]);
+    for (const { start, count, materialIndex } of swept.groups)
+      for (let i = start; i < start + count; i++)
+        expect(swept.uvs[i * 2]).toBe(materialIndex);
+    expect(() => textGeometry("B", { font: native, curveSegments: 0 })).toThrow(
+      "curveSegments",
+    );
+    const blank = textGeometry(" ", { font: native });
+    expect(blank.vertexCount).toBe(0);
+    blank.dispose();
+  } finally {
+    g.dispose();
+    swept.dispose();
+  }
+});

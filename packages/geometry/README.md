@@ -52,7 +52,7 @@ scene.add(decal);
 - **`BufferGeometry`** — positions, optional normals, index (`GeometryIndexArray`), draw mode (`GeometryDrawMode`, including `"lines"`), and bounds (`GeometryBounds`).
 - **PLY export** — `exportPly(meshes, format)` writes indexed or unindexed triangles, or point clouds, with optional affine transforms, normals, UVs, and vertex colors. The default format is `"ascii"`. Choose `"binary_little_endian"` or `"binary_big_endian"` for binary output. RGB uses sRGB bytes and alpha uses linear bytes.
 - **2D primitive factories** — `boxGeometry`, `planeGeometry`, `circleGeometry2D`, `polygonGeometry2D`, each with an options type.
-- `shapeGeometry({ outline, holes })` builds a lit planar shape with +Z normals and XY texture coordinates. Pass an array of shapes to assign each surface its own material group.
+- `shapeGeometry({ outline, holes })` builds a lit planar shape with +Z normals and XY texture coordinates. Pass an array of shapes to assign each surface its own material group. Call `shapeGeometry()` to create a unit-width triangle.
 - **3D primitive factories** — `sphereGeometry`, `cylinderGeometry`, `coneGeometry`, `capsuleGeometry`, `torusGeometry`, `latheGeometry`, `tubeGeometry`, `extrudeGeometry`, `heightFieldGeometry`. Pass `holes` to `extrudeGeometry` to cut openings through its end caps and build their interior walls.
 - **Camera frustum guides** — `new CameraFrustumGeometry(camera.inverseProjectionMatrix)` shows the local clip volume and up direction. Attach the line mesh to the camera and call `updateProjection` after changing its lens. Set `depthRange` for zero-to-one projections and `farDistance` for an infinite far plane.
 - **Wide 3D lines** — `wideLineGeometry(points, { clipFromLocal, viewportWidth, viewportHeight, width })` converts a polyline to native triangles at a constant pixel width. Supply the active projection × view × world matrix and rebuild when it changes. Supports independent segments, closed loops and bounded miter joins.
@@ -92,6 +92,8 @@ Unit tests are colocated in `tests/` per §92.
 
 Workspace name `@fourjs/geometry`; publishes as `@danielsimonjr/fourjs-geometry`.
 
+Use `setAxesColors(geometry, xColor, yColor, zColor)` to recolor an existing axes guide in place. Each color is a linear RGB triple.
+
 Use `axesGeometry()`, `gridGeometry()` or `polarGridGeometry()` with
 `new UnlitMaterial({ vertexColors: true })` on a native mesh to display
 coordinate guides. The grids lie in the XZ plane and accept linear RGB colors.
@@ -129,7 +131,7 @@ texture coordinates and indexed triangles from the supplied function.
 
 The GLB hierarchy exporter accepts named transform channels with STEP, LINEAR or CUBICSPLINE interpolation. Each animation target uses local translation, rotation and scale. Time accessors store their first and last sample and are independent of vertex buffers.
 
-`mergeGeometries(meshes)` combines compatible geometry streams in draw order.
+`mergeGeometries(meshes)` combines compatible geometry streams in draw order. Named vertex inputs retain their storage type, component width, normalization and external semantic. Each source must supply matching named inputs. Instance inputs must also have the same values across all sources, since a merged draw reads one shared stream per instance. Pass `true` as a second argument to assign one material group per source mesh.
 It offsets indices, preserves unindexed output for all-unindexed inputs, and
 copies all base, skin and morph attributes. For skinned meshes, supply geometry
 whose joint indices refer to the same palette.

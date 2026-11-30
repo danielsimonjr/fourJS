@@ -297,7 +297,7 @@ export function registerCubeBackgroundTest(): void {
       (gpu) => window.cascadeFadeProbe(gpu ? "webgpu" : "webgl"),
       info.project.name === "webgpu",
     );
-    const expected = [0, 0, 0, 0, 64, 128, 191, 255, 255];
+    const expected = [0, 0, 0, 0, 40, 128, 215, 255, 255];
     expect(
       r.nearEdge.some((v, i) => Math.abs(v - r.farEdge[i]) > 40),
       JSON.stringify(r),
@@ -306,6 +306,40 @@ export function registerCubeBackgroundTest(): void {
       expect(
         Math.abs(r.midpoint[i] - (r.nearEdge[i] + r.farEdge[i]) / 2),
       ).toBeLessThanOrEqual(1);
+    await loadProbe(
+      page,
+      "sun-shadow-reference.mjs",
+      "[data-sun-shadow-reference='ready']",
+    );
+    const reference = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            measureSunShadow: (
+              gpu: boolean,
+            ) => Promise<{ start: number; end: number; values: number[] }[]>;
+          }
+        ).measureSunShadow(gpu),
+      info.project.name === "webgpu",
+    );
+    const [overlap, far] = r.solarRows;
+    expect(overlap[0].some((v, x) => Math.abs(v - overlap[4][x]) > 40)).toBe(
+      true,
+    );
+    for (let i = 0; i < 5; i++) {
+      const t = reference[0].values[i] / 255;
+      for (let x = 0; x < 16; x++)
+        expect(
+          Math.abs(
+            overlap[i][x] - ((1 - t) * overlap[0][x] + t * overlap[4][x]),
+          ),
+          JSON.stringify(reference),
+        ).toBeLessThanOrEqual(2);
+      expect(
+        Math.abs(far[i][8] - reference[1].values[i]),
+        JSON.stringify(reference),
+      ).toBeLessThanOrEqual(1);
+    }
     expect(r.nodeValues).toEqual(r.values);
     expect(r.hard).toBe(0);
     expect(r.movedSun).toBe(255);
@@ -337,6 +371,33 @@ export function registerCubeBackgroundTest(): void {
         Math.abs(rows[i][1] - v),
         JSON.stringify(rows),
       ).toBeLessThanOrEqual(3);
+  });
+  test("synchronized texture kernels match r187 GPUComputationRenderer", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "texture-computation-page.mjs",
+      "[data-compute-textures='ready']",
+    );
+    const result = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            computeTextures(gpu: boolean): Promise<{
+              comparisons: number;
+              minimum: number;
+              maximum: number;
+              maxError: number;
+            }>;
+          }
+        ).computeTextures(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(result.comparisons).toBe(448);
+    expect(result.minimum).toBeLessThan(-0.1);
+    expect(result.maximum).toBeGreaterThan(1.5);
+    expect(result.maxError).toBeLessThan(0.012);
   });
   test("projected planar surfaces match r187 reflector and refractor samples", async ({
     page,
@@ -1120,6 +1181,7 @@ export function registerCubeBackgroundTest(): void {
       info.project.name === "webgpu",
     );
     expect(samples).toEqual([
+      [255, 0, 0],
       [255, 0, 0],
       [0, 255, 0],
       [64, 0, 128],
