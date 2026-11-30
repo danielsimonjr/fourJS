@@ -1,5 +1,8 @@
 import { expect, it, vi } from "vitest";
-import { ParameterInspector } from "../src/diagnostics.js";
+import {
+  FrameTimelineInspector,
+  ParameterInspector,
+} from "../src/diagnostics.js";
 
 class Element extends EventTarget {
   children: Element[] = [];
@@ -107,4 +110,43 @@ it("refreshes bound controls, normalizes numeric input and disconnects retained 
   expect(n).toBe(1);
   expect(host.children[0].removed).toBe(true);
   expect(() => panel.addAction("Gone", () => {})).toThrow(/disposed/);
+});
+
+it("records bounded frame statistics, scrubs, exports and releases controls", () => {
+  const host = new Element();
+  expect(() => new FrameTimelineInspector(host, 0)).toThrow(RangeError);
+  const timeline = new FrameTimelineInspector(host, 2);
+  const [record, clear, scrub, detail] = host.children[0].children;
+  const submit = vi.fn(() => 12);
+  timeline.beginFrame(0, 1);
+  expect(timeline.pass("unrecorded", {}, submit)).toBe(12);
+  record.dispatchEvent(new Event("click"));
+  timeline.pass("before frame", {}, submit);
+  const renderer = { statistics: { drawCalls: 3, triangles: 9, instances: 1 } };
+  for (const id of [1, 2, 3]) {
+    timeline.beginFrame(id, id === 3 ? 0 : 0.02);
+    timeline.pass("scene", renderer, () => {
+      renderer.statistics.drawCalls++;
+      renderer.statistics.triangles += 12;
+      renderer.statistics.instances += 2;
+    });
+    timeline.pass("compute", {}, submit);
+  }
+  record.dispatchEvent(new Event("click"));
+  expect(timeline.frames.map((f) => f.id)).toEqual([2, 3]);
+  expect(JSON.parse(timeline.exportJSON())[1].fps).toBe(0);
+  scrub.value = "0";
+  scrub.dispatchEvent(new Event("input"));
+  expect(JSON.parse(detail.textContent!)).toEqual({
+    id: 2,
+    fps: 50,
+    calls: [
+      { method: "scene", drawCalls: 1, triangles: 12, instances: 2 },
+      { method: "compute", drawCalls: null, triangles: null, instances: null },
+    ],
+  });
+  clear.dispatchEvent(new Event("click"));
+  expect(timeline.frames).toEqual([]);
+  timeline.dispose();
+  expect(host.children[0].removed).toBe(true);
 });

@@ -28,6 +28,17 @@ test("parameter controls change live camera projection and scene properties like
   for (const chunk of result.output)
     if (chunk.type === "chunk")
       await page.addScriptTag({ content: chunk.code });
+  const [captured, referenceFrames] = await page.evaluate(() =>
+    (
+      window as unknown as { compareFrameTimelines(): unknown[][] }
+    ).compareFrameTimelines(),
+  );
+  expect(captured).toEqual(referenceFrames);
+  expect(captured).toEqual([
+    [1, 48, [2]],
+    [2, 48, [2, 4]],
+    [3, 48, [2, 4, 6]],
+  ]);
   const native = page.locator("#native"),
     reference = page.locator("#reference");
   for (const scope of [native, reference]) {
