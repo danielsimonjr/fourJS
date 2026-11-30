@@ -9,3 +9,5 @@ NotoSans version 2.008; NotoSansArabic version 2.009. SHA-256 pins exact font re
 - SHA-256: `ceea25b464a656dc3b26849bab9356740401af62aedf1bfa8b7f0d9b75925b1b`
 
 Separate Arabic font is required: NotoSans has no Arabic coverage. No font rasterizer or font loader is introduced.
+
+`cubic-test.otf` is an original two-glyph OpenType/CFF test font. The C glyph contains a cubic arch with endpoints at (0, 0) and (600, 0) and control points at (0, 700) and (600, 700), in a 1000-unit em.
