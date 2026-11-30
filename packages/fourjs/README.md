@@ -244,7 +244,7 @@ Workspace name `four`; publishes as `@danielsimonjr/fourjs`.
 The optional spatial audio plugin tracks a listener and any number of panners
 using scene world transforms. Pass the plugin to the application and route
 Web Audio sources through their panners. The application owns the audio context
-and can resume it on a user gesture.
+and can resume it on a user gesture. Call `collectAudioConeGuide(buffer, speakerNode, panner)` from `fourJS/scene/audio` to draw the current inner cone and outer transition in a debug line buffer.
 
 ```ts
 import { Application } from "fourJS";
@@ -413,6 +413,8 @@ models reuse the range geometries while resolving their own material connections
 The optional texture resolver on `instantiateFbx` receives each map’s role,
 source filename, embedded content where present, and sampler settings. It can
 supply caller-owned diffuse, emissive, specular, normal and occlusion textures.
+
+Play an FBX take with `new AnimationMixer(instance.animationTarget).play(instance.clips[0])`. Native tracks animate each model's local translation, rotation and scale, and update progressive blend shapes across material ranges. Each instance owns its animation bindings.
 
 Use `instantiateRhino(asset)` to build a native layer hierarchy containing shaded triangle meshes and unlit point draws in original Rhino coordinates. The returned instance owns its geometries and materials. Call `dispose()` when removing it.
 

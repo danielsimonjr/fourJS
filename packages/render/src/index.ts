@@ -512,3 +512,4 @@ export {
 } from "./batched-mesh.js";
 export { FrustumArray, type FrustumView } from "./frustum-array.js";
 export { packLightProbeGrids } from "./probe-grid-data.js";
+export { setBoxFromObject, expandBoxByObject } from "./subtree-bounds.js";

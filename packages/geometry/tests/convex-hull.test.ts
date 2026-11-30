@@ -1,4 +1,5 @@
-import { Vector3 as ThreeVector } from "three";
+import { Ray, Vector3 } from "@fourjs/math";
+import { Ray as ThreeRay, Vector3 as ThreeVector } from "three";
 import { ConvexHull as ThreeHull } from "three/addons/math/ConvexHull.js";
 import { ConvexGeometry as ThreeGeometry } from "three/addons/geometries/ConvexGeometry.js";
 import { expect, describe, it } from "vitest";
@@ -220,4 +221,51 @@ it("preserves exact face membership for subnormal coordinates and mixed exponent
     expect(hull.containsPoint(interior)).toBe(true);
     expect(hull.containsPoint(point(0, 0, scale * 2))).toBe(false);
   }
+});
+
+it("clips rays against the hull and matches r187 for inside and outside origins", () => {
+  const hull = new ConvexHull(cube);
+  const reference = new ThreeHull().setFromPoints(cube.map(ref));
+  const target = new Vector3();
+  for (let i = 0; i < 160; i++) {
+    const origin = new Vector3(
+      Math.cos(i) * 2,
+      Math.sin(i * 2),
+      Math.cos(i * 3),
+    );
+    const direction = new Vector3(
+      Math.sin(i + 1),
+      Math.cos(i),
+      Math.cos(i * 5),
+    );
+    const ray = new Ray(origin, direction);
+    const expected = reference.intersectRay(
+      new ThreeRay(ref(origin), ref(direction)),
+      new ThreeVector(),
+    );
+    expect(hull.intersectsRay(ray)).toBe(expected !== null);
+    const actual = hull.intersectRay(ray, target);
+    if (expected) expect(ref(actual!).distanceTo(expected)).toBeLessThan(1e-10);
+    else expect(actual).toBeNull();
+  }
+  for (const d of [
+    new Vector3(1, 0, 0),
+    new Vector3(-1, 0, 0),
+    new Vector3(0, 1, 0),
+  ]) {
+    expect(
+      hull.intersectRay(new Ray(new Vector3(1, 0, 0), d), target)?.toArray(),
+    ).toEqual([1, 0, 0]);
+  }
+  expect(hull.intersectsRay(new Ray(new Vector3(1, 0, 0), new Vector3()))).toBe(
+    false,
+  );
+  target.set(4, 5, 6);
+  expect(
+    hull.intersectRay(
+      new Ray(new Vector3(2, 0, 0), new Vector3(0, 1, 0)),
+      target,
+    ),
+  ).toBeNull();
+  expect(target.toArray()).toEqual([4, 5, 6]);
 });

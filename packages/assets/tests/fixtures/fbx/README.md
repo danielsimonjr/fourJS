@@ -6,4 +6,6 @@ The binary [vertex-colored cube](https://github.com/mrdoob/three.js/blob/r187/ex
 
 The binary [morph_test model](https://github.com/mrdoob/three.js/blob/r187/examples/models/fbx/morph_test.fbx) is from Three.js r187. Its expected shape signature hashes the sorted unique base-position and relative-position tuples from its Three.js morph buffer, rounded to five decimal places.
 
+The animated world matrices in `animated-world.json` were sampled from the RotationTest take using Three.js r187's AnimationMixer at the listed times in seconds.
+
 The binary [animation_with_skeleton.fbx](https://github.com/assimp/assimp/blob/822c853f5e8b6534fb6a4ed7c9c489acd3cf58d0/test/models/FBX/animation_with_skeleton.fbx) comes from Assimp under the included license. The scene tests compare a weighted vertex on its fourteen-joint mesh against Three.js r187 before and after moving Bone.003.

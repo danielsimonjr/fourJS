@@ -309,5 +309,10 @@ export {
   type AnimationPathGuideOptions,
 } from "./animation-path-guide.js";
 
+export type { FbxAnimationTarget } from "./fbx-animation.js";
 export { FrameTimer } from "./frame-timer.js";
 export { createGroundedSkybox } from "./grounded-skybox.js";
+export {
+  collectAudioConeGuide,
+  type AudioConeGuideOptions,
+} from "./audio-cone-guide.js";

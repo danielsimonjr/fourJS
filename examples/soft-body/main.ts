@@ -80,7 +80,7 @@ function lowestY(body: SoftBody): number {
   const p = body.solver?.positions;
   if (p === undefined) return 0;
   let low = Infinity;
-  for (let i = 1; i < p.length; i += 3) low = Math.min(low, p[i] ?? 0);
+  for (let i = 1; i < p.length; i += 3) low = Math.min(low, p[i]);
   return low;
 }
 
@@ -120,7 +120,6 @@ const camera = new PerspectiveCamera({
 });
 camera.transform.position.set(1.4, 1.2, 8);
 camera.lookAt(new Vector3(1.4, 0.2, 0));
-camera.updateProjectionMatrix();
 
 const view = createFullscreenViewport(camera);
 view.clearColor = [0.045, 0.05, 0.075, 1];
@@ -135,7 +134,7 @@ app.scene.ambientLight[2] = 0.38;
 
 const sun = new DirectionalLight({ color: [1, 0.96, 0.9], intensity: 1.2 });
 sun.transform.position.set(-3, 6, 6);
-sun.lookAt(new Vector3(0, 0, 0));
+sun.lookAt(new Vector3());
 app.scene.add(sun);
 
 const clothBody = createCloth();
@@ -174,10 +173,12 @@ app.on("update", (time) => {
   status.dataset["state"] = "running";
   status.dataset["frames"] = String(frameCount);
   status.dataset["steps"] = String(time.simulationStep);
-  status.dataset["clothLowestY"] = lowestY(clothBody).toFixed(5);
-  status.dataset["ropeLowestY"] = lowestY(ropeBody).toFixed(5);
+  const clothY = lowestY(clothBody),
+    ropeY = lowestY(ropeBody);
+  status.dataset["clothLowestY"] = clothY.toFixed(5);
+  status.dataset["ropeLowestY"] = ropeY.toFixed(5);
   status.dataset["clothDigest"] = digest(clothBody.geometry.positions);
-  status.textContent = `cloth lowest y ${lowestY(clothBody).toFixed(3)} m, rope lowest y ${lowestY(ropeBody).toFixed(3)} m — step ${String(time.simulationStep)}`;
+  status.textContent = `cloth lowest y ${clothY.toFixed(3)} m, rope lowest y ${ropeY.toFixed(3)} m — step ${String(time.simulationStep)}`;
 });
 
 let last: number | null = null;
