@@ -36,6 +36,10 @@ export class FbxTextureTable {
     slot: FbxTextureSlot;
   }[] = [];
   constructor(private readonly budget: ModelBudget) {}
+  /** Whether a video or texture already owns this FBX object identifier. */
+  has(id: string): boolean {
+    return this.images.has(id) || this.textures.has(id);
+  }
   resource(
     kind: string,
     id: string,
@@ -43,8 +47,7 @@ export class FbxTextureTable {
     props: string[][],
     content?: Uint8Array | string,
   ) {
-    const files = kind === "Video" ? this.images : this.textures;
-    if (!/^-?\d+$/.test(id) || files.has(id))
+    if (!/^-?\d+$/.test(id) || this.has(id))
       modelError("fbx", "Invalid FBX texture or video identifier.");
     this.budget.take(192 + filename.length * 2);
     const name = filename.replace(/\\/g, "/");

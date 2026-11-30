@@ -45,3 +45,25 @@ it("resolves forward video and texture connections, embedded images, UV transfor
     /transform/,
   );
 });
+
+it("rejects ambiguous FBX resource identifiers across object types", async () => {
+  for (const invalid of [
+    xml.replace("Texture:2,", "Texture:1,"),
+    xml.replace("Material:3,", "Material:2,"),
+    xml.replace("Material:3,", 'Model:1,"Model::m","Null"{}\nMaterial:3,'),
+    xml.replace("Video:1,", "Video:invalid,"),
+  ])
+    await expect(read(invalid)).rejects.toThrow(/identifier/);
+});
+
+it("falls back to the texture filename for an unnamed video and ignores missing textures", async () => {
+  const data = await read(
+    xml
+      .replace("images/paint.png", "")
+      .replace('C:"OP",2,3,"NormalMap"', 'C:"OP",99,3,"NormalMap"'),
+  );
+  const maps = data.textureBindings.get("3")!;
+  expect(maps.get("map")?.filename).toBe("fallback.png");
+  expect(maps.get("map")?.content).toBe("AQIDBA==");
+  expect(maps.has("normalMap")).toBe(false);
+});

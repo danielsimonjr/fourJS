@@ -141,10 +141,14 @@ export class FbxModelTable {
     const geometry = new Set(meshes.map((m) => m.id));
     if (
       geometry.size !== meshes.length ||
+      meshes.some(({ id }) => this.textures.has(id)) ||
       [...this.materials.keys()].some(
-        (id) => geometry.has(id) || this.models.has(id),
+        (id) =>
+          geometry.has(id) || this.models.has(id) || this.textures.has(id),
       ) ||
-      [...this.models.keys()].some((id) => geometry.has(id))
+      [...this.models.keys()].some(
+        (id) => geometry.has(id) || this.textures.has(id),
+      )
     )
       invalid("Duplicate FBX object identifier.");
     for (const [child, parent] of this.edges) {
