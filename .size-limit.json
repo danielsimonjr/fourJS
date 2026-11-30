@@ -6,7 +6,7 @@
   },
   {
     "path": "examples/first-3d-scene/dist/assets/*.js",
-    "limit": "59.2 kB",
+    "limit": "59.4 kB",
     "gzip": true
   },
   {
@@ -16,7 +16,7 @@
   },
   {
     "path": "examples/ui-demo/dist/assets/*.js",
-    "limit": "67.8 kB",
+    "limit": "68.0 kB",
     "gzip": true
   },
   {
@@ -36,12 +36,12 @@
   },
   {
     "path": "examples/canvas-backend/dist/assets/*.js",
-    "limit": "19.8 kB",
+    "limit": "19.9 kB",
     "gzip": true
   },
   {
     "path": "examples/soft-body/dist/assets/*.js",
-    "limit": "57.4 kB",
+    "limit": "57.6 kB",
     "gzip": true
   }
 ]

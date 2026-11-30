@@ -84,3 +84,43 @@ it("keeps glTF mask, blend and opaque behavior distinct and uses metallic defaul
     expect([...m.emissive]).toEqual([0, 1, 1.5]);
   }
 });
+it("resolves a named image graph to a native texture, constant tint and secondary UV stream", async () => {
+  const { createMaterialXLoader } = await import("@fourjs/assets");
+  const { Texture } = await import("@fourjs/render");
+  const xml = `<materialx fileprefix="maps/"><nodegraph name="NG" fileprefix="coat/">
+ <texcoord name="uv"><input name="index" value="1"/></texcoord><image name="paint" type="color3" colorspace="srgb_texture">
+ <input name="file" type="filename" value="red.png"/><input name="texcoord" nodename="uv"/></image>
+ <multiply name="tinted"><input name="in1" nodename="paint"/><input name="in2" value=".2,.4,.6"/></multiply>
+ <output name="out" nodename="tinted"/></nodegraph>
+ <standard_surface name="shader"><input name="base_color" nodegraph="NG" output="out"/></standard_surface>
+ <surfacematerial name="mat"><input name="surfaceshader" nodename="shader"/></surfacematerial></materialx>`;
+  const loader = createMaterialXLoader();
+  const load = (text: string) =>
+    loader.load(new Response(text), "https://example.test/models/surface.mtlx");
+  const {
+    materials: [surface],
+  } = await load(xml);
+  const image = surface.images!.get("base_color");
+  expect(image).toEqual({
+    url: "https://example.test/models/maps/coat/red.png",
+    colorSpace: "srgb_texture",
+    texCoord: 1,
+  });
+  const tex = new Texture({ width: 1, height: 1 });
+  const material = instantiateMaterialXSurface(surface, (descriptor, slot) => {
+    expect(descriptor).toEqual(image);
+    expect(slot).toBe("map");
+    return tex;
+  });
+  expect(material.map).toBe(tex);
+  expect([...material.baseColor].slice(0, 3)).toEqual([0.2, 0.4, 0.6]);
+  expect(material.textureTransformRows?.[3]).toBe(1);
+  for (const bad of [
+    xml.replace('value="1"', 'value="2"'),
+    xml.replace('value="red.png"', 'value=""'),
+    xml.replace("<multiply", "<add").replace("</multiply", "</add"),
+  ])
+    await expect(load(bad)).rejects.toThrow();
+  material.dispose();
+  tex.dispose();
+});

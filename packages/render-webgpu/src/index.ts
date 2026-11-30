@@ -105,6 +105,7 @@ export type {
 export {
   blendStateFor,
   pipelineKey,
+  depthCompareFor,
   stencilStateFor,
   WgpuPipelineCache,
 } from "./wgpu-pipeline-cache.js";

@@ -136,15 +136,20 @@ export class Frustum {
     this.#writePlane(4, r3x - r0x, r3y - r0y, r3z - r0z, r3w - r0w);
     this.#writePlane(8, r3x + r1x, r3y + r1y, r3z + r1z, r3w + r1w);
     this.#writePlane(12, r3x - r1x, r3y - r1y, r3z - r1z, r3w - r1w);
-    // The near plane is the one the depth convention moves: `z ≥ -w` under
-    // OpenGL clip space, `z ≥ 0` under WebGPU's. The far plane is `z ≤ w` in
-    // both.
-    if (depthRange === "zero-to-one") {
-      this.#writePlane(16, r2x, r2y, r2z, r2w);
-    } else {
+    // The lower clip boundary becomes the far plane under reversed depth.
+    const reversed = depthRange === "reversed-zero-to-one";
+    if (depthRange === "negative-one-to-one") {
       this.#writePlane(16, r3x + r2x, r3y + r2y, r3z + r2z, r3w + r2w);
+    } else {
+      this.#writePlane(reversed ? 20 : 16, r2x, r2y, r2z, r2w);
     }
-    this.#writePlane(20, r3x - r2x, r3y - r2y, r3z - r2z, r3w - r2w);
+    this.#writePlane(
+      reversed ? 16 : 20,
+      r3x - r2x,
+      r3y - r2y,
+      r3z - r2z,
+      r3w - r2w,
+    );
     return this;
   }
 

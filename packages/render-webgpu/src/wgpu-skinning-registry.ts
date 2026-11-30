@@ -34,6 +34,7 @@ import type {
   GpuRenderPipeline,
 } from "./webgpu-device.js";
 import type {
+  WgpuDepthTest,
   WgpuPipelineDescriptor,
   WgpuStencilDescriptor,
 } from "./wgpu-pipeline-cache.js";
@@ -90,7 +91,7 @@ export interface WgpuSkinnedDrawDescriptor {
   readonly shadow: boolean;
   /** §57's blend mode, or `"none"` for an opaque draw. */
   readonly blend: WgpuPipelineDescriptor["blend"];
-  readonly depthTest: boolean;
+  readonly depthTest: WgpuDepthTest;
   readonly depthWrite: boolean;
   readonly colorWrite: boolean;
   readonly topology: "triangle-list" | "line-list" | "point-list";

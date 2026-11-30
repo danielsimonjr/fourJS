@@ -1,3 +1,4 @@
+import { depthCompareFor, materialDepthTest } from "./wgpu-pipeline-cache.js";
 /**
  * The WebGPU picking service (§71, §62; RFC 0005) — the id-buffer pass and
  * its asynchronous `mapAsync` read-back, reached only through
@@ -16,7 +17,7 @@
  *
  * Per-item state is deliberately thinner than the WebGL twin, because WebGPU
  * bakes depth, blend, and stencil into pipeline identity. This packet keeps
- * an id pipeline per geometry topology (depth test/write on, blending ignored)
+ * id pipelines for each geometry topology and material depth predicate/write state (blending ignored)
  * and reuses it:
  *
  * - **blending is ignored** — a transparent surface writes its id over its
@@ -344,6 +345,7 @@ interface PassRect {
 
 type MeshIdPipeline = (
   topology: WgpuGeometryRecord["topology"],
+  material?: RenderItem["material"],
 ) => GpuRenderPipeline | null;
 
 /** Shares the shader and bind group layouts across one era's mesh id topologies. */
@@ -353,19 +355,28 @@ function createMeshIdPipelines(
 ): MeshIdPipeline {
   const triangles = device.createRenderPipeline(descriptor);
   const variants = new Map<string, GpuRenderPipeline | null>();
-  return (topology) => {
-    if (topology === "triangle-list") return triangles;
-    const cached = variants.get(topology);
+  return (topology, material) => {
+    const compare = depthCompareFor(materialDepthTest(material));
+    const write = material?.depthWrite !== false;
+    if (topology === "triangle-list" && compare === "less-equal" && write)
+      return triangles;
+    const key = [topology, compare, write].join("|");
+    const cached = variants.get(key);
     if (cached !== undefined) return cached;
     try {
       const pipeline = device.createRenderPipeline({
         ...descriptor,
         primitive: { ...descriptor.primitive, topology },
+        depthStencil: {
+          ...descriptor.depthStencil!,
+          depthCompare: compare,
+          depthWriteEnabled: write,
+        },
       });
-      variants.set(topology, pipeline);
+      variants.set(key, pipeline);
       return pipeline;
     } catch (error: unknown) {
-      variants.set(topology, null);
+      variants.set(key, null);
       if (DEV)
         devWarnOnce(
           `webgpu-picking-${descriptor.label}-${topology}`,
@@ -721,7 +732,10 @@ export class WebgpuPickingService implements PickingService {
         ) {
           continue;
         }
-        const pipeline = skinnedCompiled.pipeline(geometry.topology);
+        const pipeline = skinnedCompiled.pipeline(
+          geometry.topology,
+          item.material,
+        );
         if (pipeline === null) continue;
         packedDraws.push({
           pipeline,
@@ -785,7 +799,7 @@ export class WebgpuPickingService implements PickingService {
           };
         }
       }
-      const pipeline = family(geometry.topology);
+      const pipeline = family(geometry.topology, item.material);
       if (pipeline === null) continue;
       packedDraws.push({
         pipeline,
@@ -1063,7 +1077,7 @@ export class WebgpuPickingService implements PickingService {
         depthStencil: {
           format: RENDER_TARGET_DEPTH_FORMAT,
           depthWriteEnabled: true,
-          depthCompare: "less",
+          depthCompare: "less-equal",
         },
       };
       const pipeline = createMeshIdPipelines(device, descriptor);
@@ -1161,7 +1175,7 @@ export class WebgpuPickingService implements PickingService {
         depthStencil: {
           format: RENDER_TARGET_DEPTH_FORMAT,
           depthWriteEnabled: true,
-          depthCompare: "less",
+          depthCompare: "less-equal",
         },
       });
       this.#particleBindGroupLayout = bindGroupLayout;
@@ -1264,7 +1278,7 @@ export class WebgpuPickingService implements PickingService {
         depthStencil: {
           format: RENDER_TARGET_DEPTH_FORMAT,
           depthWriteEnabled: true,
-          depthCompare: "less",
+          depthCompare: "less-equal",
         },
       });
       this.#skinnedPaletteLayout = paletteLayout;
