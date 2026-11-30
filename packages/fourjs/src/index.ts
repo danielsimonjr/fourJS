@@ -272,3 +272,8 @@ export type {
 } from "./webxr-composition.js";
 export { reduceSceneVertices } from "./reduce-scene-vertices.js";
 export { instantiateCollada, type ColladaInstance } from "./collada.js";
+
+export {
+  createAnimationPathGuide,
+  type AnimationPathGuideOptions,
+} from "./animation-path-guide.js";

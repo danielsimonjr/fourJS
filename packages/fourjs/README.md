@@ -375,3 +375,5 @@ Use a shared `createAudioBufferLoader(audioContext)` with `assets.load(url, load
 to fetch, decode and cache an AudioBuffer. The context's decoder selects supported
 formats and resamples to its sample rate. Call `player.stop(delay)` to schedule a
 stop on the context clock, or `player.stop()` for an immediate reset.
+
+`createAnimationPathGuide(clip, trackPath, options)` samples the selected vector position track over the clip’s duration. Add the returned `scene` to the animated node’s parent. The `line` and optional `markers` expose their materials for editing. Call `dispose()` to release the guide.
