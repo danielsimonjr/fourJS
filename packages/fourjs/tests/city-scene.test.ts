@@ -49,11 +49,17 @@ it("assembles seeded towers and street draws in r187 world-space, sharing and re
 });
 it("supports square corners, street-only curb removal and caller material failures", () => {
   const options = { lotsX: 1, lotsZ: 1, blocksX: 1, blocksZ: 1 };
-  const a = createCity({ ...options, curbRadius: 0 });
-  a.dispose();
-  const b = createCity({ ...options, curbHeight: 0 });
-  expect(b.root.children[1].children).toHaveLength(0);
-  b.dispose();
+  const surface = new UnlitMaterial();
+  try {
+    const square = createCity({ ...options, curbRadius: 0 }, () => surface);
+    expect(square.root.children[1].children).toHaveLength(2);
+    square.dispose();
+    const level = createCity({ ...options, curbHeight: 0 }, () => surface);
+    expect(level.root.children[1].children).toHaveLength(0);
+    level.dispose();
+  } finally {
+    surface.dispose();
+  }
   expect(() =>
     createCity(options, () => {
       throw Error("surface");
@@ -63,7 +69,11 @@ it("supports square corners, street-only curb removal and caller material failur
 });
 
 it("uses physical pavement maps with metre-scaled UVs and releases them with the city", () => {
-  const city = createCity({ lotsX: 1, lotsZ: 1, blocksX: 1, blocksZ: 1 });
+  const other = new UnlitMaterial();
+  const city = createCity(
+    { lotsX: 1, lotsZ: 1, blocksX: 1, blocksZ: 1 },
+    (role) => (role === "slab" || role === "curb" ? undefined : other),
+  );
   const [slab, curb] = city.root.children[1]
     .children as Mesh<StandardMaterial>[];
   const texture = slab.material.map as Texture;
@@ -82,6 +92,7 @@ it("uses physical pavement maps with metre-scaled UVs and releases them with the
   city.dispose();
   expect(texture.disposed).toBe(true);
   expect(granite.disposed).toBe(true);
+  other.dispose();
 });
 
 it("shares role-specific physical maps and preserves the intensities of the two lit street fixtures", () => {
