@@ -217,7 +217,10 @@ export type ShaderNode =
       readonly normal: ShaderNodeId;
     }
   | { readonly kind: "modelViewProjection" | "modelMatrix" | "viewProjection" }
-  | { readonly kind: "faceDirection" | "time" | "fragmentPixel" }
+  | {
+      readonly kind:
+        "faceDirection" | "time" | "fragmentPixel" | "fragmentDepth";
+    }
   | { readonly kind: "interpolate"; readonly source: ShaderNodeId }
   | {
       readonly kind: "compose";
@@ -1078,6 +1081,11 @@ function analyzeGraph(
           refuse(index, "interpolation requires a surface scalar or vector");
         types.push(types[node.source]);
         break;
+      case "fragmentDepth":
+        if (graph.domain !== "surface")
+          refuse(index, "fragmentDepth requires a surface graph");
+        types.push("float");
+        break;
       case "fragmentPixel":
         if (graph.domain !== "surface")
           refuse(index, "fragmentPixel requires a surface graph");
@@ -1433,6 +1441,7 @@ function analyzeGraph(
       (node.kind === "storage" ||
         (node.kind === "light" && node.member !== "cameraPosition") ||
         node.kind === "interpolate" ||
+        node.kind === "fragmentDepth" ||
         node.kind === "fragmentPixel" ||
         nodes[index].kind === "faceDirection" ||
         nodes[index].kind === "matcapUv" ||

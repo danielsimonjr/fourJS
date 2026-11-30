@@ -586,6 +586,8 @@ function nodeExpression(
       return "(node.viewProjection * node.model)";
     case "interpolate":
       return `input.v_value${node.source}`;
+    case "fragmentDepth":
+      return "input.position.z";
     case "fragmentPixel":
       return "vec2<f32>(input.position.x, node.params.z - input.position.y)";
     case "faceDirection":

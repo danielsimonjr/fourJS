@@ -155,3 +155,9 @@ export {
   createNormalMaterial,
   type NormalMaterialOptions,
 } from "./normal-material.js";
+
+export {
+  createDepthMaterial,
+  type DepthMaterialOptions,
+  type DepthPacking,
+} from "./depth-material.js";
