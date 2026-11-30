@@ -109,3 +109,16 @@ it("keeps int64 time samples exact and checks signed and unsigned ranges", async
       load('#usda 1.0\ndef Xform "P" {' + record + "}"),
     ).rejects.toThrow();
 });
+
+it("preserves uint64 and int64 precision inside nested custom layer metadata", async () => {
+  const a = await load(
+    '#usda 1.0\n(customLayerData={int64 signedId=-9223372036854775808 uint64[] labels=[9007199254740993,18446744073709551615] dictionary extra={uint64 sequence=9007199254740995}}) def Xform "Scene" {}',
+  );
+  expect(a.metadata.get("customLayerData")).toEqual(
+    new Map<string, unknown>([
+      ["signedId", -9223372036854775808n],
+      ["labels", [9007199254740993n, 18446744073709551615n]],
+      ["extra", new Map([["sequence", 9007199254740995n]])],
+    ]),
+  );
+});

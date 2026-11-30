@@ -65,6 +65,11 @@ export function parseUsda(text: string, budget: ModelBudget): UsdLayer {
     return /^["'@<]/.test(t) ? t.slice(1, -1).replace(/\\(["'\\])/g, "$1") : t;
   }
   type WideInteger = "signed" | "unsigned" | undefined;
+  function wideType(type: string): WideInteger {
+    if (type === "int64" || type === "int64[]") return "signed";
+    if (type === "uint64" || type === "uint64[]") return "unsigned";
+    return undefined;
+  }
   function value(depth: number, integer64?: WideInteger): UsdValue {
     if (depth > 128 || !token) fail("Invalid USDA value nesting.");
     budget.take(16);
@@ -111,13 +116,14 @@ export function parseUsda(text: string, budget: ModelBudget): UsdLayer {
     const result = new Map<string, UsdValue>();
     expect(start);
     while (String(token) !== end) {
+      const declared = wideType(token);
       let key = "";
       while (token && token !== "=" && token !== end && !key.endsWith(":"))
         key = literal(next());
       if (!key || !token) fail("Incomplete USDA metadata.");
       if (key.endsWith(":")) key = key.slice(0, -1);
       else expect("=");
-      result.set(key, value(depth, integer64));
+      result.set(key, value(depth, declared ?? integer64));
       if (String(token) === ",") next();
     }
     next();
@@ -181,15 +187,7 @@ export function parseUsda(text: string, budget: ModelBudget): UsdLayer {
       let authored: UsdValue | undefined;
       if (String(token) === "=") {
         next();
-        const scalarType = type.replace(/\[\]$/, "");
-        authored = value(
-          depth,
-          scalarType === "int64"
-            ? "signed"
-            : scalarType === "uint64"
-              ? "unsigned"
-              : undefined,
-        );
+        authored = value(depth, wideType(type));
       }
       const meta =
         String(token) === "("
