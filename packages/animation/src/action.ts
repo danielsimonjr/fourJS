@@ -249,9 +249,14 @@ export class AnimationAction<Owner extends object = object> {
       : warp
         ? valueAt(warp, now)
         : this.timeScale;
-    if (warp && now >= warp.end) {
-      this.timeScale = this.#restoreSpeed ?? warp.to;
-      if (warp.to === 0) this.paused = true;
+    if (warp && !this.paused && now >= warp.end) {
+      if (warp.to === 0) {
+        // The endpoint holds the pose; unpausing resumes the nominal signed rate.
+        this.paused = true;
+      } else {
+        this.timeScale = this.#restoreSpeed ?? warp.to;
+        if (now > warp.end) this.#effectiveSpeed = this.timeScale;
+      }
       this.stopWarping();
     }
     const step = delta * this.#effectiveSpeed;
