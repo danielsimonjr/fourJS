@@ -831,6 +831,8 @@ export interface GpuCanvasContext {
     readonly device: GpuDevice;
     readonly format: string;
     readonly alphaMode?: string;
+    /** Presentation plus optional explicit framebuffer copies. */
+    readonly usage?: number;
   }): void;
   /** Releases the swap chain (§83). */
   unconfigure?(): void;
