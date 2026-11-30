@@ -21,7 +21,8 @@ export interface ThreeTextureImportOptions {
 }
 export interface ThreeTextureBinding {
   readonly definition: RecordData;
-  readonly image: string;
+  readonly image?: string;
+  readonly mapping: number;
   readonly channel: number;
   /** Three's centered affine UV transform, before wrapping and image orientation. */
   readonly matrix: Matrix3;
@@ -282,12 +283,16 @@ export function parseThreeTextureResources(
   }
   try {
     for (const [id, doc] of defs) {
-      if (
-        typeof doc.image !== "string" ||
-        !doc.image ||
-        (doc.mapping ?? 300) !== 300
-      )
-        bad("image or UV mapping");
+      let texture = options.resolveTexture?.(id, doc);
+      const imageId = doc.image;
+      if (imageId !== undefined && (typeof imageId !== "string" || !imageId))
+        bad("image UUID");
+      const mapping = integer(
+        doc.mapping ?? 300,
+        0,
+        Number.MAX_SAFE_INTEGER,
+        "mapping",
+      );
       const channel = integer(doc.channel ?? 0, 0, 3, "channel");
       const matrix = new Matrix3().setUvTransform(
         ...pair(doc.offset, 0),
@@ -295,15 +300,21 @@ export function parseThreeTextureResources(
         finite(doc.rotation ?? 0),
         ...pair(doc.center, 0),
       );
-      bindings.set(id, { definition: doc, image: doc.image, channel, matrix });
-      let texture = options.resolveTexture?.(id, doc);
+      bindings.set(id, {
+        definition: doc,
+        image: imageId,
+        mapping,
+        channel,
+        matrix,
+      });
       if (!texture) {
-        let image = decoded.get(doc.image);
+        if (!imageId || mapping !== 300) bad("image or UV mapping");
+        let image = decoded.get(imageId);
         if (!image) {
-          const src = images.get(doc.image);
-          if (!src) bad("missing image " + doc.image);
-          image = readImage(src, doc.image, options);
-          decoded.set(doc.image, image);
+          const src = images.get(imageId);
+          if (!src) bad("missing image " + imageId);
+          image = readImage(src, imageId, options);
+          decoded.set(imageId, image);
         }
         const created = createTexture(image, doc);
         owned.push(created);
