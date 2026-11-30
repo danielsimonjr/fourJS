@@ -242,6 +242,11 @@ export { exportMeshScenePly } from "./ply-scene.js";
 export { exportMeshSceneUsdz, type UsdzExportOptions } from "./usdz.js";
 export { exportMeshSceneStl } from "./stl-scene.js";
 export { exportMeshSceneObj } from "./obj-scene.js";
+export { instantiateObj, type ObjTextureResolver } from "./obj-import.js";
+export {
+  createNativeObjLoader,
+  type NativeObjLoaderOptions,
+} from "./obj-loader.js";
 export {
   exportRenderTargetKtx2,
   exportRenderTargetExr,
