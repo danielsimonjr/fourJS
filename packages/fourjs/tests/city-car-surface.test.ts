@@ -1,5 +1,7 @@
 import { expect, it } from "vitest";
-import { Texture } from "@fourjs/render";
+import { Mesh, Texture } from "@fourjs/render";
+import { StandardMaterial, UnlitMaterial } from "@fourjs/materials";
+import { createCity } from "../src/city-scene.js";
 import { createCityCarSurface } from "../src/city-car-surface.js";
 
 it.each(["sedan", "suv", "taxi"] as const)(
@@ -59,3 +61,44 @@ it.each(["sedan", "suv", "taxi"] as const)(
     expect(() => surface.material(0xffffff)).toThrow(/disposed/);
   },
 );
+
+it("uses detailed surfaces in the city while preserving caller-owned paint overrides", () => {
+  const override = new UnlitMaterial(),
+    calls: string[] = [];
+  const city = createCity(
+    { seed: 1, blocksX: 1, blocksZ: 1, lotsX: 1, lotsZ: 1 },
+    (surface, paint) => {
+      if (surface === "taxi" || surface === "sedan" || surface === "suv") {
+        calls.push(surface + "/" + String(paint));
+        if (surface !== "taxi") return;
+      }
+      return override;
+    },
+  );
+  try {
+    const vehicles = city.root.children
+      .at(-1)!
+      .children.filter((n) =>
+        ["taxi", "sedan", "suv"].includes(n.name),
+      ) as Mesh[];
+    expect(vehicles).toHaveLength(8);
+    const taxis = vehicles.filter((v) => v.name === "taxi");
+    expect(taxis).toHaveLength(3);
+    expect(
+      taxis.every(
+        (t) => t.material === override && t.geometry === taxis[0].geometry,
+      ),
+    ).toBe(true);
+    expect(new Set(calls).size).toBe(calls.length);
+    const sedan = vehicles.find((v) => v.name === "sedan")!;
+    expect(sedan.material).toBeInstanceOf(StandardMaterial);
+    const map = (sedan.material as StandardMaterial).map as Texture;
+    expect(map.data).toBeTruthy();
+    city.dispose();
+    expect(map.disposed).toBe(true);
+    expect(override.disposed).toBe(false);
+  } finally {
+    city.dispose();
+    override.dispose();
+  }
+});

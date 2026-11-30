@@ -24,13 +24,27 @@
  */
 import { unwrapUVs, type BufferGeometry } from "@fourjs/geometry";
 import { StandardMaterial } from "@fourjs/materials";
-import { linearToSrgb, srgbToLinear } from "@fourjs/math";
+import { srgbToLinear } from "@fourjs/math";
 import { Texture } from "@fourjs/render";
 import { carBodySpec, carGeometry, carParts } from "./city-car.js";
 
 type Body = Parameters<typeof carGeometry>[0];
 type Spec = ReturnType<typeof carBodySpec>;
 const size = 512;
+// Quantize 16-bit linear samples to the nearest sRGB byte. One table serves all paint variants.
+let encoding: Uint8Array | undefined;
+function colorEncoding() {
+  if (!encoding) {
+    encoding = new Uint8Array(65536);
+    let from = 0;
+    for (let code = 0; code < 256; code++) {
+      const to = Math.ceil(65535 * srgbToLinear((code + 0.5) / 255));
+      encoding.fill(code, from, to);
+      from = to;
+    }
+  }
+  return encoding;
+}
 function rgb(hex: number) {
   return [16, 8, 0].map((s) => srgbToLinear(((hex >>> s) & 255) / 255));
 }
@@ -307,15 +321,13 @@ export function createCityCarSurface(type: Body) {
       if (!result) {
         const { coefficients } = baked;
         const tint = rgb(paint),
+          encode = colorEncoding(),
           bytes = new Uint8Array(coefficients.length);
         for (let i = 0; i < bytes.length; i += 4) {
-          for (let k = 0; k < 3; k++)
-            bytes[i + k] = Math.round(
-              255 *
-                linearToSrgb(
-                  coefficients[i + k] + coefficients[i + 3] * tint[k],
-                ),
-            );
+          for (let k = 0; k < 3; k++) {
+            const linear = coefficients[i + k] + coefficients[i + 3] * tint[k];
+            bytes[i + k] = encode[Math.round(linear * 65535)];
+          }
           bytes[i + 3] = 255;
         }
         const map = texture(bytes, true);
