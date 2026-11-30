@@ -428,6 +428,10 @@ GLB scene export intersects each mesh's draw range with its material groups. It 
 
 Use `await renderTargetToAscii(renderer, target)` after drawing a frame into a readable render target. It returns top-down monospace text. Set `color: true` for preformatted HTML, `alpha: true` to retain opacity, or `block: true` to color cell backgrounds. The character ramp, sampling resolution, inversion and HTML font scale are configurable.
 
+### Pointer-lock controls
+
+Connect `new PointerLockControls(camera, element)` to enable relative mouse look. Call `lock()` from a click or other user gesture. The controls report browser lock changes, accept pitch limits and pointer speed, and expose `moveForward` and `moveRight` for ground navigation. Call `dispose()` to release the lock and remove listeners.
+
 ### Transform gizmo
 
 Create a `TransformControls` from `@fourjs/input` and attach the object to edit. Construct `new TransformGizmo(controls, pointerInput)`, add it to the scene, and include its `pickables` in the pointer input’s candidate callback. Call `gizmo.update()` before picking or rendering when the camera, selection or edit mode changes. The helper follows the edited pivot and keeps a constant apparent size in perspective and orthographic views. Dispose it to release its meshes and pointer bindings.
