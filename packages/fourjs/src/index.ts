@@ -176,6 +176,7 @@ export {
 export { instantiateUsd, type UsdInstance } from "./usd.js";
 export { instantiateLdraw, type LdrawInstance } from "./ldraw.js";
 export { instantiateAmf, type AmfInstance } from "./amf.js";
+export { instantiateThreeMf, type ThreeMfInstance } from "./three-mf.js";
 export { instantiateGltf } from "./gltf.js";
 export {
   exportMeshSceneGlb,

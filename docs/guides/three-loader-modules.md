@@ -46,6 +46,12 @@ Pass an `AssetLoadingLifecycle` to `new AssetManager({ lifecycle })` to observe 
 
 The node readers import numeric expressions, UV attributes, vector assembly and swizzles, arithmetic, math functions and uniforms into MeshBasicNodeMaterial color and opacity. Object JSON supplies its root node table. 2D TextureNodes resolve native sampler state, centered UV transforms, UV0/UV1, explicit LOD, bias and gradient samples. Standalone node imports receive texture resources from parseThreeTextureResources, while Object JSON resolves its own image table. Integer texel loads, cube samplers, custom classes, vertex deformations and lit node material graphs still need native mappings. [Producer tests](../../packages/fourjs/tests/three-shader-node.test.mjs)
 
+## 3MF printable builds
+
+Pass a decoded `ThreeMfAsset` to `instantiateThreeMf` from `fourJS`. The returned scene contains a mesh for each printable leaf, in build order, with component transforms composed in metres. Repeated objects share geometry and materials. Named printable leaves retain triangle ranges for base colors, vertex colors and textured groups. Supply a texture resolver for textured builds. It receives the embedded bytes, media type and wrapping declarations once per used texture ID and retains texture ownership. `dispose()` releases the native build resources. The bridge flattens component groups and uses flat-shaded Standard materials. Metallic display-property extensions and external model parts remain outside this path.
+
+The Chromium fixture compares all twelve triangle corners of the 3MF Consortium’s vertex-colored pyramid against r187 ThreeMFLoader and verifies native color coverage on WebGL2 and WebGPU. [Reference comparison](../../tests/browser/fixtures/three-mf-page.ts) · [Instancing and texture ownership](../../packages/fourjs/tests/three-mf.test.ts)
+
 ## Addon loader modules
 
 | Three module                        | Native source                                                                                                        | Own callable operations                                                                                                                                                                                                                                                                                                            |
