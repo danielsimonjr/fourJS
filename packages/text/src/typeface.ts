@@ -171,9 +171,18 @@ export class TypefaceFont {
  * Caps begin on the XY plane and use material slot 0; walls and bevels use slot 1.
  */
 export function textGeometry(
-  text: string,
-  options: TypefaceGeometryOptions & { readonly font: TypefaceFont },
+  text = "",
+  options: TypefaceGeometryOptions & { readonly font?: TypefaceFont } = {},
 ): BufferGeometry {
+  if (!options.font) {
+    const profile = [
+      { x: 0.5, y: 0.5 },
+      { x: -0.5, y: 0.5 },
+      { x: -0.5, y: -0.5 },
+      { x: 0.5, y: -0.5 },
+    ];
+    return projectedExtrusionGeometry([profile], 1, { bevelEnabled: true });
+  }
   const config = {
     ...options,
     size: options.size ?? 100,
@@ -182,7 +191,7 @@ export function textGeometry(
     bevelSize: options.bevelSize ?? 8,
     bevelThickness: options.bevelThickness ?? 10,
   };
-  return buildGlyphGeometry(config.font.paths(text, config), config, true);
+  return buildGlyphGeometry(options.font.paths(text, config), config, true);
 }
 
 /** Triangulates or extrudes positioned font outlines, keeping inner contours as holes. */
@@ -201,7 +210,7 @@ function buildGlyphGeometry(
   const { depth = 0, tolerance = (options.size ?? 1) / 200 } = options;
   if (
     !Number.isFinite(depth) ||
-    depth < 0 ||
+    (!projected && depth < 0) ||
     !Number.isFinite(tolerance) ||
     tolerance <= 0
   )
@@ -252,7 +261,11 @@ function buildGlyphGeometry(
     }
     if (parts.length === 1) return parts.pop()!;
     if (!parts.length)
-      return new BufferGeometry({ positions: new Float32Array() });
+      return new BufferGeometry({
+        positions: new Float32Array(),
+        normals: new Float32Array(),
+        uvs: new Float32Array(),
+      });
     return mergeGeometries(parts, "preserve");
   } finally {
     for (const part of parts) part.dispose();
