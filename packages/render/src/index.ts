@@ -585,3 +585,5 @@ export {
   CameraFacingSprite,
   type CameraFacingSpriteOptions,
 } from "./camera-facing-sprite.js";
+
+export { filmicToneShader } from "./filmic-tone-shader.js";
