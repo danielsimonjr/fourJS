@@ -67,6 +67,8 @@
  * 100 000-particle budget.
  */
 
+import { SHADER_VALUE_COMPONENTS, type NodeMaterial } from "@fourjs/materials";
+import { bindNodeStorage } from "./wgpu-compute-storage.js";
 import { FourError } from "@fourjs/core";
 import {
   COMPUTE_ENTRY_POINT,
@@ -151,6 +153,24 @@ export class WgpuComputeBuffer implements ComputeBuffer {
     this.byteLength = byteLength;
   }
 
+  /** Bind this device allocation directly as read-only fragment storage. The returned function restores the material's CPU binding. */
+  bindNodeStorage(material: NodeMaterial, name: string): () => void {
+    if (!this.device || this.disposed)
+      throw new Error("Node storage requires a live device allocation.");
+    const declaration = material.reflection.storage.find(
+      (s) => s.name === name,
+    );
+    if (!declaration)
+      throw new RangeError("No reachable shader storage binding named " + name);
+    if (
+      this.byteLength <
+      declaration.count * SHADER_VALUE_COMPONENTS[declaration.type] * 4
+    )
+      throw new RangeError(
+        "Compute buffer is too small for shader storage " + name,
+      );
+    return bindNodeStorage(this.device, material, name, this);
+  }
   /** Whether this live storage allocation was created on the supplied renderer device. */
   belongsTo(device: GpuDevice): boolean {
     return !this.#disposed && this.device === device;

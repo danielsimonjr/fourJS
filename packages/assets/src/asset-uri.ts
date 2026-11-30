@@ -5,15 +5,15 @@ export function isAbsoluteUri(uri: string): boolean {
 
 /** Resolves a resource reference against its containing document URL. */
 export function resolveAssetUri(baseUrl: string, uri: string): string {
-  if (isAbsoluteUri(uri)) {
-    return uri;
-  }
   const documentPath = baseUrl.split(/[?#]/, 1)[0];
-  if (uri.startsWith("#")) return baseUrl.split("#", 1)[0] + uri;
-  if (uri.startsWith("?")) return documentPath + uri;
-  // Keep the authority outside path normalization, including a host with no path.
+  // Keep the document's authority for both root-relative and path-relative resources.
   const authority =
     /^(?:[a-z][a-z0-9+.-]*:)?\/\/[^/]*/i.exec(documentPath)?.[0] ?? "";
+  if (isAbsoluteUri(uri)) {
+    return uri.startsWith("/") && !uri.startsWith("//") ? authority + uri : uri;
+  }
+  if (uri.startsWith("#")) return baseUrl.split("#", 1)[0] + uri;
+  if (uri.startsWith("?")) return documentPath + uri;
   const path = documentPath.slice(authority.length);
   const directory = path.slice(0, path.lastIndexOf("/") + 1);
   const suffixStart = uri.search(/[?#]/);
