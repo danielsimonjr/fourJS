@@ -8,15 +8,15 @@ export interface ThreeTrackPath {
 }
 
 const trackPattern =
-  /^(?:[^\[\].:/]+[/:])*([^\[\]:/]+)?(?:\.([^\[\].:/]+)(?:\[(.+)\])?)?\.([^\[\].:/]+)(?:\[(.+)\])?$/;
+  /^(?:[^[\].:/]+[/:])*([^[\]:/]+)?(?:\.([^[\].:/]+)(?:\[(.+)\])?)?\.([^[\].:/]+)(?:\[(.+)\])?$/;
 
 /** Splits a Three.js channel selector. Dotted node names and Unicode names are preserved. */
 export function parseThreeTrackPath(name: string): ThreeTrackPath {
   const match = trackPattern.exec(name);
   if (!match)
     throw new TypeError("Invalid Three animation track path: " + name);
-  let [, nodeName, objectName, objectIndex, propertyName, propertyIndex] =
-    match;
+  let [, nodeName, objectName] = match;
+  const [, , , objectIndex, propertyName, propertyIndex] = match;
   const dot = nodeName?.lastIndexOf(".");
   if (dot !== undefined && dot !== -1) {
     const suffix = nodeName.slice(dot + 1);
@@ -30,5 +30,5 @@ export function parseThreeTrackPath(name: string): ThreeTrackPath {
 
 /** Converts a display name to a node selector that is safe in the Three.js track grammar. */
 export function sanitizeAnimationNodeName(name: string): string {
-  return name.replace(/\s/g, "_").replace(/[\[\].:/]/g, "");
+  return name.replace(/\s/g, "_").replace(/[[\].:/]/g, "");
 }
