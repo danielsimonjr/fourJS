@@ -6,6 +6,12 @@ Implements the MVP tier of §76–78 in [`docs/SPECIFICATION.md`](../../docs/SPE
 
 ## What's here
 
+Use `createPlyLoader({ vertexProperties: ["temperature"] })` to retain authored scalar vertex data. The returned `asset.properties.temperature` follows the same vertex order as positions, including duplicated vertices at face UV seams. Requested streams count toward the decoded byte limit.
+
+Each requested PLY property retains its declared integer or floating-point type. Unsigned 32-bit labels and double-precision measurements retain their original values.
+
+Use `propertyNames` to map vendor field names to their PLY equivalents before decoding. For example, `{ Xpos: "x", diffuseRed: "red", corners: "vertex_indices" }` maps coordinate, color and face-list fields. Custom property requests use the mapped names.
+
 - **`AssetManager`** — deduplicating, reference-counted cache over an injectable `fetch` (`FetchLike`); concurrent requests for the same URL coalesce into one load, and releasing the last reference disposes the asset.
 - **§96 untrusted-content limits** — `maximumBytes` (default `DEFAULT_MAXIMUM_BYTES`, 64 MiB) checked against the declared `content-length` _and_ against the body a loader reads, plus `timeoutSeconds` (default `DEFAULT_TIMEOUT_SECONDS`, 30 s) over transport and decode together, through an injectable `TimerLike`. Both finite by default; see [`docs/guides/security-and-untrusted-content.md`](../../docs/guides/security-and-untrusted-content.md).
 - **PCD point clouds** — `createPcdLoader()` reads ASCII, interleaved binary, and LZF-compressed field-major records. It retains organized grid dimensions, positions, normals, linearized RGB/RGBA, intensity, and signed or unsigned integer labels in file order. Encoded input and total decoded attribute and LZF storage have independent 64 MiB limits by default.
@@ -264,6 +270,8 @@ Load PVRTC1-compressed PVR textures with `createPvrLoader()`. Each entry in `fac
 `createSpzLoader()` loads gzip-compressed SPZ versions 1–3. Version 4 uses the host’s Zstandard DecompressionStream when available. Supply `decompressZstd(encoded, expectedBytes)` on hosts that need an external decoder. The result retains the source harmonic degree and packed RGB coefficients alongside Gaussian centers, colors, and covariances.
 
 `createGaussianSplatPlyLoader()` reads GraphDeco 3DGS vertex properties from ASCII, little-endian and big-endian PLY. It returns the same center, covariance and RGBA streams as the binary splat loader. Its `sphericalHarmonicsDegree` ranges from 0 to 3. The `sphericalHarmonics` Float32 array stores each splat's coefficients in increasing basis order, beginning with DC, with adjacent RGB channels. Coefficients retain their signed floating-point values.
+
+Binary USD `int64` and `uint64` attributes retain values outside JavaScript's safe integer range as `bigint`, including compressed arrays and time samples. Safe integer values retain their `number` representation.
 
 `createUsdLoader()` reads USDA 1.0 text or a USDZ package with a text root
 layer. It exposes nested prims, absolute paths, attributes, relationships and

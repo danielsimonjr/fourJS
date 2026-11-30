@@ -14,7 +14,8 @@ import type {
 } from "@fourjs/materials";
 import { Texture } from "@fourjs/render";
 import { instantiateUsd, type UsdInstance } from "./usd.js";
-import { usdNumbers } from "./usd-geometry.js";
+import type { Node } from "@fourjs/scene";
+import { usdNumbers, usdUvPrimvars } from "./usd-geometry.js";
 
 /** Image decoding and optional standalone asset resolution for a USD scene. */
 export interface UsdImageOptions extends TextureLoaderOptions {
@@ -52,7 +53,11 @@ function imageSource(asset: UsdAsset, link: UsdValue | undefined) {
     else return next;
   }
 }
-function coordinates(asset: UsdAsset, texture: UsdPrim): TextureUvTransform {
+function coordinates(
+  asset: UsdAsset,
+  texture: UsdPrim,
+  primvars: readonly string[],
+): TextureUvTransform {
   let reader = source(asset, input(texture, "st.connect"))?.prim;
   let offset, repeat, rotation;
   if (reader?.properties.get("info:id")?.value === "UsdTransform2d") {
@@ -71,11 +76,17 @@ function coordinates(asset: UsdAsset, texture: UsdPrim): TextureUvTransform {
     reader = source(asset, input(reader, "in.connect"))?.prim;
   }
   const name = input(reader, "varname");
-  if (name !== undefined && name !== "st" && name !== "st1")
+  const texCoord =
+    name === undefined
+      ? 0
+      : typeof name === "string"
+        ? primvars.indexOf(name)
+        : -1;
+  if (texCoord !== 0 && texCoord !== 1)
     throw new Error(
       "Unsupported USD texture coordinate " + JSON.stringify(name),
     );
-  return { texCoord: name === "st1" ? 1 : 0, offset, repeat, rotation };
+  return { texCoord, offset, repeat, rotation };
 }
 function wrap(
   value: UsdValue | undefined,
@@ -198,6 +209,7 @@ export async function instantiateTexturedUsd(
     shader: UsdPrim,
     slot: StandardTextureSlot,
     plan: readonly Mapping[],
+    primvars: readonly string[],
   ) {
     const channels = [];
     for (const [name, destination, count] of plan) {
@@ -240,7 +252,7 @@ export async function instantiateTexturedUsd(
         file,
         prim: link.prim,
         decoded: await image(file, layer),
-        transform: coordinates(asset, link.prim),
+        transform: coordinates(asset, link.prim, primvars),
         s: wrap(input(link.prim, "wrapS")),
         t: wrap(input(link.prim, "wrapT")),
         scale: usdNumbers(input(link.prim, "scale") ?? [1, 1, 1, 1], 4),
@@ -329,9 +341,16 @@ export async function instantiateTexturedUsd(
     for (const t of textures.values()) t.dispose();
   }
   try {
-    for (const [material, shader] of instance.shaders)
+    const prims = new Map<Node, UsdPrim>();
+    for (const [path, node] of instance.nodes)
+      prims.set(node, asset.prims.get(path)!);
+    for (const mesh of instance.meshes) {
+      const shader = instance.shaders.get(mesh.material);
+      if (!shader) continue;
+      const primvars = usdUvPrimvars(prims.get(mesh.parent!)!);
       for (const [slot, plan] of plans)
-        await apply(material, shader, slot, plan);
+        await apply(mesh.material, shader, slot, plan, primvars);
+    }
   } catch (error) {
     dispose();
     throw error;
