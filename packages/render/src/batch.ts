@@ -398,7 +398,10 @@ interface MutableRun {
  * through their own programs).
  */
 function isInstanceable(item: RenderItem): item is InstanceableItem {
-  if (item.kind !== "lit" && item.kind !== "standard") {
+  if (
+    item.drawCount !== undefined ||
+    (item.kind !== "lit" && item.kind !== "standard")
+  ) {
     return false;
   }
   const geometry = item.geometry;
@@ -504,7 +507,10 @@ function contentVersionOf(
  * backend would have declined.
  */
 function isBatchable(item: RenderItem): item is BatchableItem {
-  if (item.kind !== "unlit" && item.kind !== "sprite") {
+  if (
+    item.drawCount !== undefined ||
+    (item.kind !== "unlit" && item.kind !== "sprite")
+  ) {
     return false;
   }
   const geometry = item.geometry;

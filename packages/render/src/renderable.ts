@@ -66,9 +66,7 @@
  * Deferred with its feature, not silently dropped: `depthMode` (§49's
  * four-state field — §57's `depthTest`/`depthWrite` now carry the two states
  * the backend can honour, and the rest needs the §61 depth-state contract).
- * `material` is a single material rather than §49's `Material | Material[]`:
- * multi-material submeshes need §54's submesh ranges, which no geometry
- * carries.
+ * Material arrays select geometry groups by materialIndex.
  *
  * ## Ownership
  *
@@ -141,7 +139,9 @@ export type SurfaceMaterial = UnlitMaterial | LitMaterial;
  * subtree** from the render list, and `enabled = false` removes the subtree
  * from simulation and rendering alike — see `buildRenderList`.
  */
-export class Renderable<M extends Material = SurfaceMaterial> extends Node {
+export class Renderable<
+  M extends Material | readonly Material[] = SurfaceMaterial,
+> extends Node {
   #geometry: BufferGeometry;
 
   /**

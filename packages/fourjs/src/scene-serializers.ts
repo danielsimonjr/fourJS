@@ -1264,6 +1264,7 @@ function resolveResource<T>(
   document: SceneNodeDocument,
   field: "geometry" | "material" | "iesMap",
   catalog: SceneResourceCatalog<T> | undefined,
+  value: JsonValue | undefined = record(document.data)[field],
 ): T {
   // One `??` for the whole function: a document node need not carry an id
   // (§79 ids are optional in the format), and `null` is what the context field
@@ -1275,7 +1276,7 @@ function resolveResource<T>(
       : field === "iesMap"
         ? "textures"
         : "materials";
-  const key = readString(record(document.data)[field]);
+  const key = readString(value);
   if (key === undefined) {
     throw new FourError(
       "INVALID_APPLICATION_STATE",
@@ -1700,6 +1701,23 @@ export function registerRenderSerializers(
   const geometries = options.geometries;
   const materials = options.materials;
   const policy = options.unknownResources ?? "throw";
+  function writeSurfaceMaterial(
+    node: Renderable<Material | readonly Material[]>,
+  ): JsonValue {
+    const key = (m: Material) =>
+      resourceKeyJson(node, "material", m, materials, policy);
+    return Array.isArray(node.material)
+      ? node.material.map(key)
+      : key(node.material as Material);
+  }
+  function readSurfaceMaterial(
+    document: SceneNodeDocument,
+  ): Material | Material[] {
+    const value = record(document.data).material;
+    const read = (v: JsonValue | undefined) =>
+      resolveResource(document, "material", materials, v);
+    return Array.isArray(value) ? value.map(read) : read(value);
+  }
   return withHitTestMode({
     write: {
       nodeTypeOf: (node: Node): string | undefined => {
@@ -1739,13 +1757,7 @@ export function registerRenderSerializers(
               geometries,
               policy,
             ),
-            material: resourceKeyJson<Material>(
-              node,
-              "material",
-              renderable.material,
-              materials,
-              policy,
-            ),
+            material: writeSurfaceMaterial(renderable),
             renderLayer: renderable.renderLayer,
             renderOrder: renderable.renderOrder,
             ...renderableFlagsJson(renderable),
@@ -1766,13 +1778,7 @@ export function registerRenderSerializers(
               geometries,
               policy,
             ),
-            material: resourceKeyJson<Material>(
-              node,
-              "material",
-              mesh.material,
-              materials,
-              policy,
-            ),
+            material: writeSurfaceMaterial(mesh),
             ...(mesh.preferredSkinningMode !== "gpu"
               ? { skinningMode: mesh.preferredSkinningMode }
               : {}),
@@ -1945,17 +1951,13 @@ export function registerRenderSerializers(
             "geometry",
             geometries,
           );
-          const material = resolveResource<Material>(
-            document,
-            "material",
-            materials,
-          );
+          const material = readSurfaceMaterial(document);
           // `Renderable<Material>`, not the default `Renderable<SurfaceMaterial>`
           // and no cast: the class is generic in its material and the render
           // list dispatches on the material's own kind (§57, §64), so a
           // document naming a material this build has never heard of restores
           // a node that draws exactly as it was authored to.
-          return new Renderable<Material>(geometry, material, {
+          return new Renderable(geometry, material, {
             ...finiteOptions(data, ["renderLayer", "renderOrder"]),
             ...readRenderableFlags(data),
             ...readScissor(data),
@@ -1967,12 +1969,8 @@ export function registerRenderSerializers(
             "geometry",
             geometries,
           );
-          const material = resolveResource<Material>(
-            document,
-            "material",
-            materials,
-          );
-          const mesh = new Mesh<Material>(geometry, material, {
+          const material = readSurfaceMaterial(document);
+          const mesh = new Mesh(geometry, material, {
             ...finiteOptions(data, ["renderLayer", "renderOrder"]),
             ...readRenderableFlags(data),
             ...readScissor(data),
