@@ -62,7 +62,7 @@ it("applies ordered affine and inverse pivot ops and resets inherited transforms
   const x =
     await usd(`def Xform "A" {double3 xformOp:translate=(1,2,3) token[] xformOpOrder=["xformOp:translate"]
 def Xform "B" { double3 xformOp:translate:pivot=(1,2,3) double3 xformOp:scale=(2,2,2) double3 xformOp:rotateZYX=(0,0,0) double xformOp:rotateX=0 quatf xformOp:orient=(1,0,0,0) matrix4d xformOp:transform=((1,0,0,0),(0,1,0,0),(0,0,1,0),(4,5,6,1))
-token[] xformOpOrder=["!resetXformStack!","xformOp:transform","xformOp:rotateX","xformOp:orient","xformOp:rotateZYX","xformOp:translate:pivot","xformOp:scale","!invert!xformOp:translate:pivot"] }
+token[] xformOpOrder=["xformOp:scale","!resetXformStack!","xformOp:transform","xformOp:rotateX","xformOp:orient","xformOp:rotateZYX","xformOp:translate:pivot","xformOp:scale","!invert!xformOp:translate:pivot"] }
 class "Template" {} def Xform "Hidden" (active=false) {}
 }`);
   expect(
@@ -83,4 +83,24 @@ it.each([
   'def Mesh "M" { ' + topology + " color3f[] primvars:displayColor=[(1,2)] }",
 ])("reports invalid scene data %s", async (body) => {
   await expect(usd(body)).rejects.toThrow();
+});
+
+it("preserves area-weighted smooth normals across indexed UV and material boundaries", async () => {
+  const scene = await usd(`def Mesh "Fold" {
+int[] faceVertexCounts=[3,3]
+int[] faceVertexIndices=[0,1,2,0,3,1]
+point3f[] points=[(0,0,0),(1,0,0),(0,1,0),(0,0,2)]
+texCoord2f[] primvars:UVMap=[(0,0),(1,0),(0,1)] (interpolation="faceVarying")
+int[] primvars:UVMap:indices=[0,1,2,1,2,0]
+def GeomSubset "Side" { int[] indices=[1] rel material:binding=</Side> }
+}
+def Material "Side" {}`);
+  expect(scene.meshes).toHaveLength(2);
+  for (const { geometry } of scene.meshes) {
+    expect(geometry.normals![1]).toBeCloseTo(2 / Math.sqrt(5));
+    expect(geometry.normals![2]).toBeCloseTo(1 / Math.sqrt(5));
+  }
+  expect(scene.meshes[0].geometry.uvs![0]).toBe(0);
+  expect(scene.meshes[1].geometry.uvs![0]).toBe(1);
+  scene.dispose();
 });
