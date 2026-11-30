@@ -77,6 +77,11 @@ export type NodeItemMaterial = NodeRenderItem["material"];
  * per context; any number of materials share it.
  */
 export interface NodeMaterialProgram {
+  /** Present only when the live surface graph samples directional shadow visibility. */
+  readonly shadow?: Pick<
+    import("./gl-program.js").ShadowUniforms,
+    "uploadView" | "setReceiving"
+  >;
   /** Draws a native geometry range, returning the submitted instance count. */
   drawSurface(
     record: import("./gl-geometry.js").GeometryRecord,

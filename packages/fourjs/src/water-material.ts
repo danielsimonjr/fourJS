@@ -182,7 +182,14 @@ export function buildWaterMaterial(
     projected.swizzle("xy").add(offset.multiply([-1, 1])),
   ).add(spec);
   g.output.color = g.vec4(
-    diffuse.mix(reflected, fresnel(theta, 0.02)),
+    diffuse
+      .multiply(
+        g.directionalShadow(
+          world.swizzle("xyz"),
+          g.uniform("waterPlaneNormal", "vec3"),
+        ),
+      )
+      .mix(reflected, fresnel(theta, 0.02)),
     options.alpha ?? 1,
   );
   return g.build({

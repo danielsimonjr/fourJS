@@ -2247,7 +2247,10 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
         if (
           item.kind === "lit" ||
           item.kind === "standard" ||
-          item.kind === "skinned-lit"
+          item.kind === "skinned-lit" ||
+          (item.kind === "node" &&
+            item.receiveShadow &&
+            item.material.reflection.directionalShadow)
         ) {
           hasLitItems = true;
           break;
@@ -2789,6 +2792,11 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               continue;
             }
             const samplers = nodeProgram.textures;
+            // A first texture upload binds on the current unit. Preserve the frame shadow map on unit 1.
+            if (shadowBound && samplers.length && !mapUnitActive) {
+              gl.activeTexture(GL.TEXTURE0);
+              mapUnitActive = true;
+            }
             if (
               !nodeProgram.prepareTextures(
                 nodeMaterial,
@@ -2829,12 +2837,18 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
             if (nodeProgram.viewStamp !== nodeViewStamp) {
               nodeProgram.setViewProjection(viewProjection);
               nodeProgram.setTime(this.renderTime);
+              if (shadowActive) nodeProgram.shadow?.uploadView(sceneLights);
               if (nodeProgram.usesLights) {
                 const eye = view.camera.transform.worldMatrix.elements;
                 nodeProgram.setLights(sceneLights, eye[12], eye[13], eye[14]);
               }
               nodeProgram.viewStamp = nodeViewStamp;
             }
+            nodeProgram.shadow?.setReceiving(
+              shadowActive &&
+                sceneLights.shadowCascadeCount > 0 &&
+                item.receiveShadow,
+            );
             nodeProgram.bindTextures();
             if (samplers.length > 0) {
               if (samplers.length > nodeUnitsBound) {

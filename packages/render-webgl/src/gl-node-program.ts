@@ -84,6 +84,8 @@ import {
 
 import {
   createLinkedProgram,
+  SHADOW_GLSL,
+  ShadowUniforms,
   matrixScratch,
   uploadMatrix4,
   requireUniform,
@@ -107,6 +109,8 @@ const effectUniformScratch = new Float32Array(1);
 export interface EmittedNodeShader {
   readonly customAttributes?: readonly ShaderCustomAttribute[];
   readonly domain: ShaderDomain;
+  /** Whether the surface fragment reads directional shadow visibility. */
+  readonly directionalShadow?: true;
   readonly uniformBlock?: boolean;
   readonly vertex: string;
   readonly fragment: string;
@@ -235,6 +239,8 @@ function nodeExpression(
       if (uniformBlock && node.type === "float") return `u_${node.name}.x`;
       if (uniformBlock && node.type === "vec3") return `u_${node.name}.xyz`;
       return uniformReadExpression(node.name, node.type);
+    case "directionalShadow":
+      return `(useShadow ? shadowFactor(n${node.position}, n${node.normal}) : 1.0)`;
     case "matcapUv":
       return `matcapUv(n${String(node.position)}, n${String(node.normal)}, n${String(node.eye)})`;
     case "customAttribute":
@@ -618,6 +624,8 @@ vec2 matcapUv(vec3 position, vec3 normal, vec3 eye) {
 }
 `;
   }
+  if (analysis.reflection.directionalShadow)
+    fragment += "#define FOUR_DIRECTIONAL_NODE\n" + SHADOW_GLSL;
   fragment += emitLightDeclarations(analysis.reflection.lights);
   fragment += analysis.reflection.textures.map(samplerDeclaration).join("");
   fragment += "\nout vec4 fragColor;\n\nvoid main() {\n";
@@ -627,6 +635,9 @@ vec2 matcapUv(vec3 position, vec3 normal, vec3 eye) {
 
   return {
     domain: "surface",
+    ...(analysis.reflection.directionalShadow && {
+      directionalShadow: true as const,
+    }),
     ...(custom.length ? { customAttributes: custom } : {}),
     ...(graph.uniformTransport === "std140" &&
     analysis.reflection.uniforms.length > 0
@@ -675,6 +686,7 @@ export class GlNodeProgram implements NodeMaterialProgram, Disposable {
 
   /** Whether the graph reads the §68 light block (the renderer then calls {@link setLights}). */
   readonly usesLights: boolean;
+  readonly shadow?: ShadowUniforms;
 
   readonly #lightBindings: readonly LightBinding[];
 
@@ -728,6 +740,8 @@ export class GlNodeProgram implements NodeMaterialProgram, Disposable {
     }
     try {
       this.#gl = gl;
+      if (emitted.directionalShadow)
+        this.shadow = ShadowUniforms.resolve(gl, program, "node-material");
       if (emitted.customAttributes)
         this.#named = new GlNamedAttributes(gl, emitted.customAttributes);
       this.#uniformRecords = emitted.uniforms;
