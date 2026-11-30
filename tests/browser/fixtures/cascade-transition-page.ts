@@ -1,12 +1,20 @@
 import { planeGeometry } from "@fourjs/geometry";
-import { ShadowMaterial, UnlitMaterial } from "@fourjs/materials";
+import {
+  NodeMaterialBuilder,
+  ShadowMaterial,
+  UnlitMaterial,
+} from "@fourjs/materials";
 import { Mesh, RenderTarget } from "@fourjs/render";
 import {
   WebglRenderer,
   registerShadowPipeline,
   registerGlShadowAtlas,
+  registerNodeMaterialPipeline,
 } from "@fourjs/render-webgl";
-import { WebgpuRenderer } from "@fourjs/render-webgpu";
+import {
+  WebgpuRenderer,
+  registerWebgpuNodeMaterialPipeline,
+} from "@fourjs/render-webgpu";
 import {
   Scene,
   OrthographicCamera,
@@ -19,6 +27,8 @@ import {
 export async function probeCascadeFade(backend: "webgl" | "webgpu") {
   registerGlShadowAtlas();
   registerShadowPipeline();
+  registerNodeMaterialPipeline();
+  registerWebgpuNodeMaterialPipeline();
   const renderer =
     backend === "webgl" ? new WebglRenderer() : new WebgpuRenderer();
   const canvas = document.createElement("canvas");
@@ -46,6 +56,20 @@ export async function probeCascadeFade(backend: "webgl" | "webgpu") {
     });
   const receiver = new Mesh(geometry, material),
     blocker = new Mesh(half, hidden);
+  const builder = new NodeMaterialBuilder();
+  const visibility = builder.directionalShadow(
+    builder.binary(
+      "add",
+      builder.attribute("position"),
+      builder.uniform("offset", "vec3"),
+    ),
+    builder.attribute("normal"),
+  );
+  builder.output.color = builder.vec4(visibility, visibility, visibility, 1);
+  const nodeMaterial = builder.build();
+  const nodeReceiver = new Mesh(geometry, nodeMaterial);
+  nodeReceiver.castShadow = false;
+  nodeReceiver.visible = false;
   receiver.castShadow = false;
   blocker.position.set(0, 0, 3);
   const sun = new DirectionalLight({
@@ -61,10 +85,12 @@ export async function probeCascadeFade(backend: "webgl" | "webgpu") {
     },
   });
   sun.position.z = 2;
-  scene.add(camera, receiver, blocker, sun);
+  scene.add(camera, receiver, nodeReceiver, blocker, sun);
   const target = new RenderTarget({ width: 16, height: 16 });
   const sampleRow = async (depth: number) => {
     receiver.position.set(0, 0, 4 - depth);
+    nodeReceiver.position.copy(receiver.position);
+    nodeMaterial.setUniform("offset", [0, 0, 4 - depth]);
     resolveWorldTransforms(scene);
     renderer.render(
       scene,
@@ -79,6 +105,13 @@ export async function probeCascadeFade(backend: "webgl" | "webgpu") {
     const values = [];
     for (const depth of [1.75, 2, 2.5, 3, 3.25, 3.5, 3.75, 4, 4.25])
       values.push((await sampleRow(depth))[8]);
+    receiver.visible = false;
+    nodeReceiver.visible = true;
+    const nodeValues = [];
+    for (const depth of [1.75, 2, 2.5, 3, 3.25, 3.5, 3.75, 4, 4.25])
+      nodeValues.push((await sampleRow(depth))[8]);
+    receiver.visible = true;
+    nodeReceiver.visible = false;
     sun.shadow.cascadeFade = 0;
     const hard = (await sampleRow(3.75))[8];
     // With the light parallel to the camera, translating the receiver in depth
@@ -89,13 +122,14 @@ export async function probeCascadeFade(backend: "webgl" | "webgpu") {
     const nearEdge = await sampleRow(1);
     const midpoint = await sampleRow(1.5);
     const farEdge = await sampleRow(2);
-    return { values, hard, nearEdge, midpoint, farEdge };
+    return { values, nodeValues, hard, nearEdge, midpoint, farEdge };
   } finally {
     renderer.dispose();
     target.dispose();
     geometry.dispose();
     half.dispose();
     material.dispose();
+    nodeMaterial.dispose();
     hidden.dispose();
   }
 }

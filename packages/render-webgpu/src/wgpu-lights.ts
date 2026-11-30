@@ -362,7 +362,7 @@ const rectNodes = array<f32, 4>(-0.8611363, -0.3399810, 0.3399810, 0.8611363);
 const rectWeights = array<f32, 4>(0.3478548, 0.6521452, 0.6521452, 0.3478548);
 
 fn punctualLight(index : i32, p : vec3<f32>) -> PunctualLight {
-  if (lights.punctualParams[index].w > 1.5 && lights.punctualParams[index].w < 2.5) {
+  if (lights.punctualParams[index].w == 2.0) {
     var extra : PunctualLight;
     extra.irradiance = lights.punctualColor[index].xyz;
     extra.direction = -lights.punctualDirection[index].xyz;
@@ -373,15 +373,19 @@ fn punctualLight(index : i32, p : vec3<f32>) -> PunctualLight {
   let d = sqrt(distanceSquared);
   let l = offset / d;
   let params = lights.punctualParams[index];
+  let profile = lights.punctualPosition[index].w;
   var attenuation = 1.0 / distanceSquared;
+  if (profile > 0.0) { attenuation = 1.0/max(pow(d,profile-1.0),0.01); }
   if (params.x > 0.0) {
     let ratio = d / params.x;
     let squared = ratio * ratio;
-    attenuation = attenuation * clamp(1.0 - squared * squared, 0.0, 1.0);
+    let window = clamp(1.0 - squared * squared, 0.0, 1.0);
+    attenuation *= select(window,window*window,profile>0.0);
   }
   if (params.w > 0.0) {
     let cosTheta = dot(lights.punctualDirection[index].xyz, -l);
-    attenuation = attenuation * clamp((cosTheta - params.y) * params.z, 0.0, 1.0);
+    let t = clamp((cosTheta - params.y) * params.z, 0.0, 1.0);
+    attenuation *= select(t,t*t*(3.0-2.0*t),profile>0.0);
   }
   var result : PunctualLight;
   result.irradiance = lights.punctualColor[index].xyz * attenuation;
@@ -509,7 +513,7 @@ export function writeLightUniforms(
     staging[positions + slot] = lights.punctualPositions[packed];
     staging[positions + slot + 1] = lights.punctualPositions[packed + 1];
     staging[positions + slot + 2] = lights.punctualPositions[packed + 2];
-    staging[positions + slot + 3] = 0;
+    staging[positions + slot + 3] = lights.punctualFalloff[index] ?? 0;
     staging[colors + slot] = lights.punctualColors[packed];
     staging[colors + slot + 1] = lights.punctualColors[packed + 1];
     staging[colors + slot + 2] = lights.punctualColors[packed + 2];
