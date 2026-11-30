@@ -468,3 +468,12 @@ try {
   room.dispose();
 }
 ```
+
+### DOM scene overlays
+
+Use `CSS2DObject` for an HTML label with a fractional anchor and a fixed CSS pixel size.
+`CSS3DObject` places a DOM panel in world units, and `CSS3DSprite` turns a panel toward the camera.
+Mount the corresponding renderer’s `domElement` over the scene canvas, call `setSize` with the
+viewport’s CSS dimensions, and call `render(scene, camera)` after updating the scene. CSS labels
+respect camera layers, ancestor visibility, and near and far clipping. GPU scene geometry does
+not occlude DOM content. Call `dispose()` when removing an overlay.
