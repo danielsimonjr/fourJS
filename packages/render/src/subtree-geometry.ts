@@ -4,6 +4,15 @@ import { resolveWorldTransforms, type Node } from "@fourjs/scene";
 import { Mesh } from "./mesh.js";
 import { Renderable } from "./renderable.js";
 
+/** Resolves current morph and joint positions for spatial queries, including GPU-rendered meshes. */
+export function posedGeometryForQuery(node: {
+  readonly geometry: BufferGeometry;
+}): BufferGeometry {
+  return node instanceof Mesh
+    ? node.updateCpuGeometry(undefined, undefined, true)
+    : node.geometry;
+}
+
 const stats = { visited: 0, recomputed: 0 };
 
 /** Visits each posed geometry with its resolved world transform. */
@@ -14,10 +23,7 @@ export function visitSubtreeGeometry(
   resolveWorldTransforms(root, stats);
   root.traverse((node) => {
     if (!(node instanceof Renderable)) return;
-    const geometry =
-      node instanceof Mesh
-        ? node.updateCpuGeometry(undefined, undefined, true)
-        : node.geometry;
+    const geometry = posedGeometryForQuery(node);
     const world = node.transform.worldMatrix;
     visit(geometry, world);
   });

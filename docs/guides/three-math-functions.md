@@ -249,6 +249,8 @@ Family test evidence includes [frustum](../../packages/math/tests/frustum.test.t
 | -------------------- | ------------------------- |
 | `setFromArrayCamera` | `setFromCameras(cameras)` |
 
+Multi-camera object queries follow current skinned geometry as bones move between disjoint views. [Posed frustum comparison](../../packages/render/tests/frustum-skinned-reference.test.mjs)
+
 Family test evidence includes [frustum-array](../../packages/render/tests/frustum-array.test.ts), [view-list](../../packages/render/tests/view-list.test.ts).
 
 ### Spherical

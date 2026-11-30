@@ -5,6 +5,7 @@ import {
   resolveWorldTransform,
   type Camera,
 } from "@fourjs/scene";
+import { posedGeometryForQuery } from "./subtree-geometry.js";
 import { computeWorldBoundingSphere } from "./bounds.js";
 import type { Renderable } from "./renderable.js";
 import type { Sprite } from "./sprite.js";
@@ -83,7 +84,7 @@ export class FrustumArray {
     if (!this.#count) return false;
     if (
       !computeWorldBoundingSphere(
-        object.geometry,
+        posedGeometryForQuery(object),
         resolveWorldTransform(object),
         this.#bound,
       )
