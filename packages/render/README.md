@@ -319,3 +319,5 @@ For WebGL, bind and populate a complete 2D color texture on the renderer's canva
 Assign the returned wrapper to a material map. Writes to the original allocation become visible on subsequent draws. The application must keep the handle valid while it is sampled, dispose the wrapper when finished, and release its own native texture. After context or device loss, create a new allocation and wrapper for the restored renderer.
 
 `setSceneTextureBackground(root, texture, { matrix, intensity })` draws a 2D image across each WebGL2 or WebGPU viewport behind scene geometry. The optional affine UV matrix is copied when assigned. Intensity scales sampled RGB and preserves alpha. Passing `null` reveals the cube background or viewport clear. The caller owns the texture.
+
+Use `createSepiaEffect(amount)` for a variable-strength sepia matrix, `createColorifyEffect(tint)` to tint linear-sRGB luminance, or `createTechnicolorEffect()` for the opaque red/cyan two-strip approximation. Each factory returns a screen effect accepted by `renderEffect`. Sepia and colorify preserve source alpha.
