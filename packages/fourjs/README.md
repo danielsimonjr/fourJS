@@ -387,6 +387,11 @@ to fetch, decode and cache an AudioBuffer. The context's decoder selects support
 formats and resamples to its sample rate. Call `player.stop(delay)` to schedule a
 stop on the context clock, or `player.stop()` for an immediate reset.
 
+FBX instances expose shared native materials keyed by source material ID. Model
+connections select their diffuse, emissive and specular colors, opacity and
+shininess. Lambert surfaces suppress specular reflection. Phong exponents map
+to native roughness.
+
 `instantiateVrml(asset, textures?)` builds a native scene using shared VRML indexed geometry, independent transforms for each USE occurrence and material appearance bindings. Optional textures are keyed by authored ImageTexture URL. The material bridge maps VRML shininess to native roughness. The decoded asset preserves face sidedness and image repeat flags for callers that need those rendering policies. This loader covers static indexed geometry. Scripts and routes are outside its supported input.
 
 VRML point sets draw as unlit points. Elevation grids produce regular XZ terrain meshes. Boxes, spheres, cones and cylinders reuse native primitive builders. The side, top and bottom fields independently select rendered surfaces for cones and cylinders.

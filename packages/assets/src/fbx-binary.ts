@@ -167,13 +167,18 @@ export async function binaryFbxMeshes<Mesh>(
     if (root.key !== "Objects") continue;
     found = true;
     for (const geom of nodes(root.children, root.end)) {
-      if (geom.key === "Model" && geom.count) {
+      if ((geom.key === "Model" || geom.key === "Material") && geom.count) {
         const props: string[][] = [];
-        for (const p of nodes(geom.children, geom.end))
+        let shading = "phong";
+        for (const p of nodes(geom.children, geom.end)) {
+          if (p.key === "ShadingModel") shading = scalars(p)[0] ?? shading;
           if (p.key === "Properties70")
             for (const child of nodes(p.children, p.end))
               if (child.key === "P") props.push(scalars(child, true));
-        table.model(scalars(geom), props);
+        }
+        if (geom.key === "Material")
+          table.material(scalars(geom), shading, props);
+        else table.model(scalars(geom), props);
       }
       if (geom.key !== "Geometry") continue;
       let cursor = geom.props;
