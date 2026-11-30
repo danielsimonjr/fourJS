@@ -3,8 +3,15 @@ import {
   StaticTriangleIndex,
   StaticMeshContact,
   type TrianglePickSurface,
+  type TriangleCandidateQuery,
 } from "@fourjs/input";
-import { Box3, Capsule, Vector3, type Sphere } from "@fourjs/math";
+import {
+  Box3,
+  Capsule,
+  Vector3,
+  type Triangle,
+  type Sphere,
+} from "@fourjs/math";
 import type { Material } from "@fourjs/materials";
 import { Renderable } from "@fourjs/render";
 import { resolveWorldTransform, type Node } from "@fourjs/scene";
@@ -98,6 +105,19 @@ export class SceneCollisionIndex {
     }
     const range = this.#ranges[lo];
     return range ? { node: range.node, faceIndex: index - range.start } : null;
+  }
+  /** Enumerates broad-phase candidates in world coordinates with their source mesh and face.
+   * The supplied triangle is reused; clone it to retain a copy.
+   */
+  forEachCandidate(
+    query: TriangleCandidateQuery,
+    visit: (triangle: Triangle, source: SceneTriangleSource) => void,
+  ): void {
+    this.#index.forEachCandidate(
+      query,
+      (triangle, index) => visit(triangle, this.sourceOf(index)!),
+      this.#origin,
+    );
   }
   /** Returns the nearest forward world ray parameter, or -1 when the ray misses. */
   intersectRay(

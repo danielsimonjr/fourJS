@@ -66,6 +66,8 @@ Exact triangle picks use the node material’s `side` for both live geometry and
 
 `StaticTriangleIndex.forEachBounds(visit)` visits nonempty local bounding boxes in depth-first order. The callback receives a reusable box, the depth (root is zero), and a leaf flag. Clone the box before retaining it. `nodeCount` gives the number of visited boxes.
 
+`index.forEachCandidate(query, (triangle, faceIndex) => …)` visits faces from overlapping hierarchy leaves. Pass a ray, sphere, capsule, axis-aligned box or OBB. Apply your exact triangle test in the callback and clone the triangle before retaining it. Face indices refer to the original source draw order.
+
 The `StaticTriangleIndexHelper` export from `fourJS` draws twelve line segments per box, including the root. Attach it under the same local-to-world transform as the indexed collision mesh. Call `helper.update(rebuiltIndex)` after replacing the mesh’s collision index and `helper.dispose()` when removing the visualization.
 
 ### Unlocked first-person navigation
