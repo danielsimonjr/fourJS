@@ -155,3 +155,38 @@ it("packs a diffuse field and its optional attenuation/occlusion panel without c
   captures.prepare([], [view], 40, 10, "rgba8", false, () => {});
   expect(captures.diffuseTexture(view, item.material)).toBeNull();
 });
+
+it("samples standalone baked light directly and packs HDR irradiance with occlusion on demand", () => {
+  const capture = new TransmissionCapture(),
+    view = createFullscreenViewport(new OrthographicCamera());
+  const material = { lightMap: {}, occlusionMap: null as object | null };
+  const item = { kind: "standard", material } as unknown as RenderItem;
+  expect(capture.prepare([item], [view], 60, 4, "rgba8", false, () => {})).toBe(
+    false,
+  );
+  material.occlusionMap = {};
+  const panels: unknown[] = [];
+  capture.prepare(
+    [item],
+    [view],
+    60,
+    4,
+    "rgba8",
+    false,
+    (_, v, target) =>
+      panels.push([
+        capture.diffusePass,
+        v.x,
+        v.width,
+        target.width,
+        v.clearColor,
+      ]),
+    96,
+  );
+  expect(panels).toEqual([
+    ["color", 0, 32, 96, [1, 1, 1, 1]],
+    ["auxiliary", 32, 32, 96, [1, 1, 1, 1]],
+    ["irradiance", 64, 32, 96, [0, 0, 0, 0]],
+  ]);
+  capture.dispose();
+});

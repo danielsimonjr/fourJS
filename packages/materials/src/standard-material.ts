@@ -196,6 +196,12 @@ export interface StandardMaterialOptions extends MaterialOptions {
 
   /** Linear red-channel ambient occlusion texture (WebGL); defaults to null. */
   occlusionMap?: MaterialTexture | null;
+  /** Baked RGB incident diffuse irradiance, in linear working-space units. */
+  lightMap?: MaterialTexture | null;
+  /** Multiplier on baked irradiance, defaulting to one. */
+  lightMapIntensity?: number;
+  /** Authored UV stream for the light map, defaulting to primary UVs. */
+  lightMapChannel?: 0 | 1;
 
   /** Tangent-space normal XY scale; defaults to 1. */
   normalScale?: number;
@@ -494,6 +500,9 @@ export class StandardMaterial extends Material {
   #normalMap: MaterialTexture | null;
 
   #occlusionMap: MaterialTexture | null;
+  #lightMap: MaterialTexture | null;
+  #lightMapIntensity: number;
+  #lightMapChannel: 0 | 1;
   #vertexColors: boolean;
   #unlit: boolean;
   #alphaCutoff: number | null;
@@ -574,6 +583,12 @@ export class StandardMaterial extends Material {
     this.#alphaCutoff = checkedAlphaCutoff(options.alphaCutoff ?? null);
     this.#normalMap = options.normalMap ?? null;
     this.#occlusionMap = options.occlusionMap ?? null;
+    this.#lightMap = options.lightMap ?? null;
+    this.#lightMapIntensity = requireFiniteScalar(
+      "lightMapIntensity",
+      options.lightMapIntensity ?? 1,
+    );
+    this.#lightMapChannel = lightMapChannel(options.lightMapChannel ?? 0);
     this.#heightMapped = options.heightMapped ?? false;
     this.#normalMapFlipY = options.normalMapFlipY ?? false;
     this.#clearcoatNormalMapFlipY = options.clearcoatNormalMapFlipY ?? false;
@@ -751,6 +766,31 @@ export class StandardMaterial extends Material {
 
   set normalMap(value: MaterialTexture | null) {
     this.#normalMap = value;
+    this.markDirty();
+  }
+
+  /** Baked linear irradiance texture for the diffuse BRDF. */
+  get lightMap(): MaterialTexture | null {
+    return this.#lightMap;
+  }
+  set lightMap(value: MaterialTexture | null) {
+    this.#lightMap = value;
+    this.markDirty();
+  }
+  /** Linear multiplier on sampled baked irradiance. */
+  get lightMapIntensity(): number {
+    return this.#lightMapIntensity;
+  }
+  set lightMapIntensity(value: number) {
+    this.#lightMapIntensity = requireFiniteScalar("lightMapIntensity", value);
+    this.markDirty();
+  }
+  /** Primary (0) or secondary (1) texture coordinates for the baked light map. */
+  get lightMapChannel(): 0 | 1 {
+    return this.#lightMapChannel;
+  }
+  set lightMapChannel(value: 0 | 1) {
+    this.#lightMapChannel = lightMapChannel(value);
     this.markDirty();
   }
 
@@ -1240,4 +1280,10 @@ export class StandardMaterial extends Material {
     this.markDirty();
     return this;
   }
+}
+
+function lightMapChannel(value: 0 | 1): 0 | 1 {
+  if (value !== 0 && value !== 1)
+    throw new RangeError("lightMapChannel must be 0 or 1.");
+  return value;
 }
