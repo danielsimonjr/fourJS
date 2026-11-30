@@ -1,0 +1,38 @@
+#usda 1.0
+(
+    defaultPrim = "World"
+    metersPerUnit = 1
+    upAxis = "Y"
+)
+def Xform "World" {
+    def Camera "Lens" {
+        float focalLength = 40
+        float horizontalAperture = 30
+        float verticalAperture = 20
+        float horizontalApertureOffset = 3
+        float verticalApertureOffset = -2
+        float2 clippingRange = (0.5,100)
+        float focusDistance = 10
+        float fStop = 8
+    }
+    def Camera "Ortho" {
+        token projection = "orthographic"
+        float horizontalAperture = 40
+        float verticalAperture = 20
+        float horizontalApertureOffset = 5
+        float verticalApertureOffset = 2
+    }
+    def DistantLight "Sun" {
+        float inputs:intensity = 2
+        float inputs:exposure = 1
+        color3f inputs:color = (0.5,1,0.2)
+    }
+    def SphereLight "Spot" (prepend apiSchemas = ["ShapingAPI"]) {
+        float inputs:shaping:cone:angle = 30
+        float inputs:shaping:cone:softness = 0.2
+    }
+    def SphereLight "Bulb" {
+        bool inputs:enableColorTemperature = true
+        float inputs:colorTemperature = 3000
+    }
+}
