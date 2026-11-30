@@ -252,6 +252,15 @@ export class RenderTargetCache {
     return record;
   }
 
+  /** Immediately releases a privately owned surface without disposing the shared cache. */
+  release(target: CacheableRenderTarget): void {
+    const record = this.#records.get(target.id);
+    if (record) {
+      this.#destroy(record);
+      this.#records.delete(target.id);
+    }
+  }
+
   /**
    * Drops every record **without touching the context** — the context-loss path
    * (§61). The handles are already invalid; deleting them would be a GL call

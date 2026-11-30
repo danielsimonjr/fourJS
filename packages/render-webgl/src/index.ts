@@ -262,3 +262,4 @@ export { registerGlLightProbeGrids } from "./gl-probe-grid.js";
 
 export { importWebglTexture } from "./external-texture.js";
 export { WebglScalarVolumePass } from "./scalar-volume.js";
+export { WebglDepthCube } from "./depth-cube.js";

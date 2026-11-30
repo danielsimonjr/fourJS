@@ -5,6 +5,22 @@ import { build } from "vite";
 import { loadProbe } from "./cube-background-check.js";
 
 export function registerTextureUploadTest(): void {
+  test("samples all scene depth cube faces like r187", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "depth-cube-page.ts", "[data-depth-cube='ready']");
+    const rows = await page.evaluate(
+      (g) => window.depthCubeProbe(g),
+      info.project.name === "webgpu",
+    );
+    expect(rows.expected).toEqual([32, 64, 96, 128, 159, 191]);
+    rows.actual.forEach((v, i) =>
+      expect(
+        Math.abs(v - rows.expected[i]),
+        JSON.stringify(rows),
+      ).toBeLessThanOrEqual(1),
+    );
+  });
   test("matches r187 classic environment reflection, refraction and blending", async ({
     page,
   }, info) => {
