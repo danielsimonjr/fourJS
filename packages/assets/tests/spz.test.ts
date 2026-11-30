@@ -65,6 +65,14 @@ it("validates each v4 stream before passing its range to the decoder", async () 
   expect((await loader.load(new Response(b), "sample")).positions.length).toBe(
     3,
   );
+  for (const difference of [-1, 1]) {
+    const wrongLength = createSpzLoader({
+      decompressZstd: (_, expected) => new Uint8Array(expected + difference),
+    });
+    await expect(wrongLength.load(new Response(b), "sample")).rejects.toThrow(
+      "Unexpected SPZ stream output length",
+    );
+  }
   await expect(load(b)).rejects.toThrow();
   v.setBigUint64(20, 999n, true);
   await expect(loader.load(new Response(b), "sample")).rejects.toThrow();
