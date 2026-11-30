@@ -3,6 +3,7 @@ import {
   Material,
   ShadowMaterial,
   StandardMaterial,
+  ToonMaterial,
   UnlitMaterial,
 } from "@fourjs/materials";
 import { Matrix4 } from "@fourjs/math";
@@ -148,6 +149,7 @@ function materialRecord(m: Material, mode: string): Fields {
       m.map ||
       m.normalMap ||
       m.metalRoughnessMap ||
+      (m instanceof ToonMaterial && m.gradientMap) ||
       m.emissiveMap ||
       m.occlusionMap ||
       m.lightMap
@@ -156,12 +158,15 @@ function materialRecord(m: Material, mode: string): Fields {
         "Supply a material record and texture definitions for mapped materials.",
       );
     record = {
-      type: "MeshStandardMaterial",
+      type:
+        m instanceof ToonMaterial ? "MeshToonMaterial" : "MeshStandardMaterial",
       color: color(m.baseColor),
       opacity: m.opacity * m.baseColor[3],
       emissive: color(m.emissive),
-      metalness: m.metalness,
-      roughness: m.roughness,
+      ...(!(m instanceof ToonMaterial) && {
+        metalness: m.metalness,
+        roughness: m.roughness,
+      }),
       vertexColors: m.vertexColors,
       alphaTest: m.alphaCutoff ?? 0,
     };
