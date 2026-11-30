@@ -345,3 +345,8 @@ export {
 } from "./collada-animation.js";
 
 export { applyColladaTransformAnimation } from "./collada-visual.js";
+
+export type {
+  ColladaMaterial,
+  ColladaTextureBinding,
+} from "./collada-material.js";

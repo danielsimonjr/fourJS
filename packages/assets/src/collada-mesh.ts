@@ -329,6 +329,9 @@ function documentLoader<T>(
                         "library_visual_scenes",
                         "library_cameras",
                         "library_controllers",
+                        "library_materials",
+                        "library_effects",
+                        "library_images",
                         "library_animations",
                         "library_animation_clips",
                         "library_lights",
@@ -376,6 +379,9 @@ function documentLoader<T>(
               node.name === "p" ||
               node.name === "vcount" ||
               (scene &&
+                node.name === "source" &&
+                node.attrs.id === undefined) ||
+              (scene &&
                 [
                   "matrix",
                   "rotate",
@@ -383,6 +389,15 @@ function documentLoader<T>(
                   "translate",
                   "lookat",
                   "up_axis",
+                  "init_from",
+                  "ref",
+                  "float",
+                  "float4",
+                  "float3",
+                  "wrap_s",
+                  "wrap_t",
+                  "minfilter",
+                  "magfilter",
                   "IDREF_array",
                   "Name_array",
                   "color",

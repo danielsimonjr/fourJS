@@ -1,4 +1,8 @@
 import {
+  readColladaMaterials,
+  type ColladaMaterial,
+} from "./collada-material.js";
+import {
   readColladaAnimations,
   sampleColladaTrack,
   type ColladaAnimationClip,
@@ -14,6 +18,7 @@ import {
   type Element,
   children,
   local,
+  integer,
   numbers,
   reject,
 } from "./collada-xml.js";
@@ -24,6 +29,8 @@ import { multiplyModelMatrices } from "./model-matrix.js";
 export interface ColladaGeometryInstance {
   geometry: string;
   materials: ReadonlyMap<string, string>;
+  /** Texture-coordinate semantic to UV set for each bound material symbol. */
+  textureCoordinates: ReadonlyMap<string, ReadonlyMap<string, number>>;
 }
 /** Local column-major transform in the document's authored coordinates. */
 export interface ColladaSceneNode {
@@ -41,6 +48,7 @@ export interface ColladaSceneNode {
 }
 /** Selected hierarchy, document units and shared geometry library. */
 export interface ColladaScene {
+  materials: ReadonlyMap<string, ColladaMaterial>;
   animations: readonly ColladaAnimationClip[];
   cameras: ReadonlyMap<string, ColladaCamera>;
   lights: ReadonlyMap<string, ColladaLight>;
@@ -210,14 +218,30 @@ export function buildVisualScene(
         node.cameras.push(camera);
       } else if (part.name === "instance_geometry") {
         const materials = new Map<string, string>();
+        const textureCoordinates = new Map<string, Map<string, number>>();
         for (const binding of children(part, "bind_material")
           .flatMap((b) => children(b, "technique_common"))
           .flatMap((b) => children(b, "instance_material"))) {
           budget.take(64);
           materials.set(binding.attrs.symbol, local(binding.attrs.target));
+          const sets = new Map<string, number>();
+          for (const input of children(binding, "bind_vertex_input")) {
+            if (input.attrs.input_semantic !== "TEXCOORD") continue;
+            if (!input.attrs.semantic)
+              reject("Missing COLLADA texture coordinate binding.");
+            sets.set(
+              input.attrs.semantic,
+              integer(input.attrs.input_set ?? "0"),
+            );
+          }
+          if (sets.size) textureCoordinates.set(binding.attrs.symbol, sets);
         }
         budget.take(64);
-        node.geometries.push({ geometry: local(part.attrs.url), materials });
+        node.geometries.push({
+          geometry: local(part.attrs.url),
+          materials,
+          textureCoordinates,
+        });
       }
     }
     ancestors.delete(el);
@@ -225,6 +249,7 @@ export function buildVisualScene(
   }
   return {
     animations: readColladaAnimations(root, budget),
+    materials: readColladaMaterials(root, budget),
     ...optics,
     morphs,
     scene,
