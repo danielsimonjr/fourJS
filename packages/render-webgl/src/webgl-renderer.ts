@@ -1,5 +1,4 @@
-import {
-  getSceneBackgroundColor, countDraw } from "@fourjs/render";
+import { getSceneBackgroundColor, countDraw } from "@fourjs/render";
 import type { ShadowMapCapture } from "@fourjs/render";
 import {
   isViewMirrored,
