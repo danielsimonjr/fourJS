@@ -6,6 +6,7 @@
  * built-in one and emits no `"opaque"` issue.
  */
 
+import { Matrix4 } from "@fourjs/math";
 import { planeGeometry } from "@fourjs/geometry";
 import {
   NodeMaterial,
@@ -13,6 +14,7 @@ import {
   type ShaderGraph,
 } from "@fourjs/materials";
 import {
+  copyCameraProjection,
   PerspectiveCamera,
   Scene,
   resolveWorldTransforms,
@@ -352,7 +354,7 @@ it("updates lens projection and texel size for resized sampleable targets", () =
   expect(graph.uniforms!.texel).toEqual([1 / 32, 1 / 16]);
   camera.near = 0.25;
   camera.updateProjectionMatrix();
-  const e = camera.projectionMatrix.elements;
+  const e = copyCameraProjection(camera, new Matrix4(), "zero-to-one").elements;
   expect(graph.uniforms!.projection).toEqual([e[10], e[14], e[11], e[15]]);
   for (const bad of [
     { source: target() },
@@ -389,7 +391,21 @@ it("validates occlusion inputs and follows camera projection and target resize",
   camera.updateProjectionMatrix();
   expect(uniforms.halfPixel).toEqual([0.5 / 64, 0.5 / 32]);
   expect(uniforms.inverseProjection).toEqual(
-    Array.from(camera.inverseProjectionMatrix.elements),
+    Array.from(
+      copyCameraProjection(camera, new Matrix4(), "zero-to-one").invert()
+        .elements,
+    ),
+  );
+  source.reversedDepthBuffer = true;
+  expect(uniforms.clearDepth).toBe(0);
+  expect(uniforms.inverseProjection).toEqual(
+    Array.from(
+      copyCameraProjection(
+        camera,
+        new Matrix4(),
+        "reversed-zero-to-one",
+      ).invert().elements,
+    ),
   );
   expect(uniforms.scale).toEqual([
     camera.projectionMatrix.elements[0] / 2,
