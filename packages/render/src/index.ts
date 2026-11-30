@@ -444,7 +444,11 @@ export {
 } from "./texture.js";
 export type { TextureFormat } from "./texture.js";
 export type { ViewRenderListOptions } from "./view-list.js";
-export { buildViewRenderList, sortRenderListByDepth } from "./view-list.js";
+export {
+  buildViewRenderList,
+  buildUnculledViewRenderList,
+  sortRenderListByDepth,
+} from "./view-list.js";
 
 export { GpuReadbackSource, isGpuReadbackSource } from "./gpu-readback.js";
 export type { GpuReadbackSourceOptions } from "./gpu-readback.js";

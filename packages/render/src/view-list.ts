@@ -165,8 +165,35 @@ export function buildViewRenderList(
   out: RenderItem[],
   options: ViewRenderListOptions = {},
 ): RenderItem[] {
+  return selectViewItems(
+    source,
+    view,
+    out,
+    options.pixels,
+    options.frustum,
+    isOutsideFrustum,
+  );
+}
+
+/** Selects layers, LOD and view-dependent geometry without computing world bounds. */
+export function buildUnculledViewRenderList(
+  source: readonly RenderItem[],
+  view: Viewport,
+  out: RenderItem[],
+  pixels?: ViewRenderListOptions["pixels"],
+): RenderItem[] {
+  return selectViewItems(source, view, out, pixels);
+}
+
+function selectViewItems(
+  source: readonly RenderItem[],
+  view: Viewport,
+  out: RenderItem[],
+  pixels?: ViewRenderListOptions["pixels"],
+  frustum?: Frustum | null,
+  outside?: typeof isOutsideFrustum,
+): RenderItem[] {
   const mask = viewLayerMask(view);
-  const frustum = options.frustum ?? null;
   let cameraWorld: Matrix4 | undefined;
   let count = 0;
   items: for (let index = 0; index < source.length; index += 1) {
@@ -191,11 +218,7 @@ export function buildViewRenderList(
           continue items;
       }
     }
-    if (
-      frustum !== null &&
-      item.frustumCulled &&
-      isOutsideFrustum(item, frustum)
-    ) {
+    if (frustum != null && item.frustumCulled && outside!(item, frustum)) {
       continue;
     }
     out[count] =
