@@ -1,6 +1,9 @@
 import type { BufferGeometry } from "@fourjs/geometry";
 import { Material, StandardMaterial, UnlitMaterial } from "@fourjs/materials";
-import { Matrix4, linearToSrgb } from "@fourjs/math";
+import { Matrix4 } from "@fourjs/math";
+import { writeThreeColor as color } from "./three-color.js";
+import { writeThreeLight } from "./three-light-writer.js";
+
 import { Mesh, Renderable, getSceneBackgroundColor } from "@fourjs/render";
 import {
   Bone,
@@ -22,12 +25,6 @@ export interface ThreeSceneWriteOptions {
   material?: (source: Material) => Fields;
   textures?: readonly Fields[];
   images?: readonly Fields[];
-}
-
-function color(rgb: ArrayLike<number>): number {
-  const channel = (i: number) =>
-    Math.round(255 * Math.min(1, Math.max(0, linearToSrgb(rgb[i]))));
-  return (channel(0) << 16) | (channel(1) << 8) | channel(2);
 }
 
 function geometryRecord(g: BufferGeometry): Fields {
@@ -240,6 +237,17 @@ export function writeThreeObject(
       result.type = "Scene";
       const bg = getSceneBackgroundColor(node);
       if (bg) result.background = color(bg);
+      const ambient = node.ambientLight;
+      const peak = Math.max(...ambient);
+      if (peak > 0)
+        result.children = [
+          {
+            uuid: node.id + "-ambient",
+            type: "AmbientLight",
+            color: color(ambient.map((value) => value / peak)),
+            intensity: Math.PI * peak,
+          },
+        ];
     } else if (node.constructor === Mesh || node.constructor === Renderable) {
       const mesh = node as Renderable<Material | readonly Material[]>;
       const g = mesh instanceof Mesh ? mesh.bindGeometry : mesh.geometry;
@@ -284,11 +292,13 @@ export function writeThreeObject(
       result.castShadow = mesh.castShadow;
       result.receiveShadow = mesh.receiveShadow;
       result.renderOrder = mesh.renderOrder;
-    } else
+    } else if (!writeThreeLight(node, result))
       throw new TypeError(
         "Unsupported Three scene export node: " + node.constructor.name,
       );
-    if (children.length) result.children = children.map(encode);
+    const extra = result.children as Fields[] | undefined;
+    if (children.length)
+      result.children = [...children.map(encode), ...(extra ?? [])];
     return result;
   }
   const object = encode(root);
