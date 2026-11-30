@@ -23,6 +23,7 @@
  */
 
 import {
+  MAX_SHADER_GRAPH_NODES,
   analyzeShaderGraph,
   analyzeShaderNodeType,
   type ShaderAttributeName,
@@ -681,6 +682,40 @@ export class ShaderGraphBuilder {
       then: a.nodeId,
       otherwise: b.nodeId,
     });
+  }
+
+  /**
+   * Fold a scalar/vector value over indices [0, floor(count)), up to maximum.
+   * The trusted callback builds one pure expression per possible iteration;
+   * the graph carries only typed nodes. The count may vary per fragment.
+   */
+  fold(
+    count: ShaderOperand,
+    maximum: number,
+    initial: ShaderOperand,
+    update: (value: ShaderExpression, index: number) => ShaderOperand,
+  ): ShaderExpression {
+    if (
+      !Number.isSafeInteger(maximum) ||
+      maximum < 0 ||
+      maximum > Math.floor((MAX_SHADER_GRAPH_NODES - this.nodeCount) / 3)
+    )
+      throw new RangeError(
+        "Shader fold maximum must fit the remaining graph node budget.",
+      );
+    const limit = this.expression(count);
+    if (this.typeOf(limit) !== "float")
+      throw new RangeError("Shader fold count must be scalar.");
+    let value = this.expression(initial);
+    for (let i = 0; i < maximum; i++) {
+      const candidate = update(value, i);
+      value = this.constant(i + 1)
+        .step(limit)
+        .choose(candidate, value);
+      if (this.nodeCount > MAX_SHADER_GRAPH_NODES)
+        throw new RangeError("Shader fold exceeds the graph node budget.");
+    }
+    return value;
   }
 
   /** Reads element `index` (a float) of a read-only storage buffer (§82). */
