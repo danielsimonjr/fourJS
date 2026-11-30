@@ -733,6 +733,23 @@ export class ShaderGraphBuilder {
     return value;
   }
 
+  /** Sums the first floor(length) scalar or vector elements with a bounded runtime GPU loop. */
+  sumStorage(
+    name: string,
+    type: ShaderStorageElementType,
+    count: number,
+    length: ShaderOperand,
+  ): ShaderExpression {
+    return this.push({
+      kind: "storage",
+      name,
+      type,
+      count,
+      index: this.expression(length).nodeId,
+      reduction: "sum",
+    });
+  }
+
   /** Reads element `index` (a float) of a read-only storage buffer (§82). */
   storage(
     name: string,

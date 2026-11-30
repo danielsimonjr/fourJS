@@ -14,6 +14,8 @@ import {
 import * as T from "three/webgpu";
 import {
   Fn,
+  Loop,
+  int,
   storage,
   instanceIndex,
   float,
@@ -23,7 +25,7 @@ import {
   uniform,
 } from "three/tsl";
 
-async function probe(triples = false) {
+async function probe(triples = false, prefix = false) {
   registerWebgpuNodeMaterialPipeline();
   const native = new WebgpuRenderer();
   await native.initialize({ canvas: document.createElement("canvas") });
@@ -51,6 +53,17 @@ async function probe(triples = false) {
     .toReadOnly()
     .element(uv().x.mul(4).floor().toUint());
   rm.fragmentNode = triples ? vec4(sampled.xyz, 1) : sampled;
+  if (prefix) {
+    const input = storage(a, "vec4", 4).toReadOnly();
+    rm.fragmentNode = Fn(() => {
+      const sum = vec4(0).toVar();
+      const end = int(uv().x.mul(8).sub(1.5).clamp(0, 4));
+      Loop(end, ({ i }) => {
+        sum.addAssign(input.element(i));
+      });
+      return vec4(sum.xyz.mul(0.25), 1);
+    })();
+  }
   const rg = new T.PlaneGeometry(2, 2),
     rs = new T.Scene(),
     rc = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
@@ -71,6 +84,11 @@ async function probe(triples = false) {
     b = new NodeMaterialBuilder();
   const sample = b.storage("colors", type, 4, b.uv().swizzle("x").multiply(4));
   b.output.color = triples ? b.vec4(sample, 1) : sample;
+  if (prefix) {
+    const end = b.uv().swizzle("x").multiply(8).subtract(1.5);
+    const sum = b.sumStorage("colors", "vec4", 4, end);
+    b.output.color = b.vec4(sum.swizzle("xyz").multiply(0.25), 1);
+  }
   const material = b.build(),
     cpu = new ShaderStorageBuffer(type, 4);
   cpu.data.fill(1);

@@ -252,6 +252,8 @@ export type ShaderNode =
       readonly name: string;
       readonly type: ShaderStorageElementType;
       readonly count: number;
+      /** Sum the first floor(index) elements, bounded by count. Omit for a single element read. */
+      readonly reduction?: "sum";
       readonly index: ShaderNodeId;
     }
   | {
@@ -1176,6 +1178,8 @@ function analyzeGraph(
         break;
       }
       case "storage": {
+        if (node.reduction !== undefined && node.reduction !== "sum")
+          refuse(index, "unknown storage reduction");
         if (
           !IDENTIFIER_PATTERN.test(node.name) ||
           node.name.includes("__") ||

@@ -757,6 +757,27 @@ export function registerCubeBackgroundTest(): void {
         ]);
     }
   });
+  test("runtime storage loop sums a per-fragment prefix like r187 TSL Loop", async ({
+    page,
+  }, info) => {
+    test.skip(info.project.name !== "webgpu", "Requires shader storage.");
+    await loadProbe(
+      page,
+      "computed-storage-page.ts",
+      "[data-computed-storage='ready']",
+    );
+    const { frames, fallback } = await page.evaluate(() =>
+      window.computedStorageProbe(false, true),
+    );
+    for (const { actual, expected } of frames) expect(actual).toEqual(expected);
+    expect(frames[0].actual.filter((_, i) => i % 4 === 1)).toEqual([
+      0, 16, 48, 64,
+    ]);
+    expect(frames[1].actual.filter((_, i) => i % 4 === 1)).toEqual([
+      0, 48, 143, 191,
+    ]);
+    expect(fallback.filter((_, i) => i % 4 === 1)).toEqual([0, 64, 191, 255]);
+  });
   test("bounded accumulation agrees with r187 TSL loops at per-fragment counts", async ({
     page,
   }, info) => {
