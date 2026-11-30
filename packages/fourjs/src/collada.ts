@@ -1,3 +1,4 @@
+import { sampleColladaMorph, type ColladaMorph } from "@fourjs/assets";
 import type {
   ColladaScene,
   ColladaSceneNode,
@@ -11,11 +12,18 @@ import { Matrix4, Vector3 } from "@fourjs/math";
 import { Mesh } from "@fourjs/render";
 import { Group } from "@fourjs/scene";
 
+/** One instance of a position morph controller. Weights apply to all its material draws. */
+export interface ColladaMorphInstance {
+  node: Group;
+  controller: ColladaMorph;
+  setWeights(weights: ArrayLike<number>): void;
+}
 /** Native mesh scene. The instance owns its meshes, geometry and materials. The caller owns supplied textures. */
 export interface ColladaInstance {
   scene: Group;
   nodes: ReadonlyMap<ColladaSceneNode, Group>;
   meshes: readonly Mesh<StandardMaterial>[];
+  morphs: readonly ColladaMorphInstance[];
   syncTransforms(): void;
   dispose(): void;
 }
@@ -130,6 +138,8 @@ export function instantiateCollada(
   const scene = new Group(),
     nodes = new Map<ColladaSceneNode, Group>(),
     meshes: Mesh<StandardMaterial>[] = [];
+  const morphs: ColladaMorphInstance[] = [];
+  const deformable: BufferGeometry[] = [];
   const byId = new Map<string, ColladaMeshDraw[]>();
   for (const draw of asset.draws) {
     const group = byId.get(draw.geometry) ?? [];
@@ -161,7 +171,9 @@ export function instantiateCollada(
     group.transform.setLocalMatrix(new Matrix4().fromArray(source.matrix));
     nodes.set(source, group);
     parent.add(group);
-    for (const instance of source.geometries)
+    for (const instance of source.geometries) {
+      const controller = instance.morph;
+      const parts: { draw: ColladaMeshDraw; geometry: BufferGeometry }[] = [];
       for (const draw of byId.get(instance.geometry) ?? []) {
         const symbol = draw.material ?? "",
           mat = asset.materials.get(instance.materials.get(symbol) ?? symbol);
@@ -177,13 +189,20 @@ export function instantiateCollada(
           material = materialFor(mat, textures);
           materials.set(mat, material);
         }
-        const variants =
-          geometries.get(draw) ?? new Map<number, BufferGeometry>();
-        geometries.set(draw, variants);
-        let geom = variants.get(set);
-        if (!geom) {
+        let geom: BufferGeometry | undefined;
+        if (controller) {
           geom = geometryFor(draw, set);
-          variants.set(set, geom);
+          deformable.push(geom);
+          parts.push({ draw, geometry: geom });
+        } else {
+          const variants =
+            geometries.get(draw) ?? new Map<number, BufferGeometry>();
+          geometries.set(draw, variants);
+          geom = variants.get(set);
+          if (!geom) {
+            geom = geometryFor(draw, set);
+            variants.set(set, geom);
+          }
         }
         // A bound texture with no authored UVs samples its origin on both backends.
         if (material.map && !geom.uvs)
@@ -193,11 +212,29 @@ export function instantiateCollada(
         group.add(mesh);
         meshes.push(mesh);
       }
+      if (controller) {
+        const setWeights = (weights: ArrayLike<number>) => {
+          const poses = parts.map(({ draw }) =>
+            sampleColladaMorph(controller, draw, weights),
+          );
+          if (poses.some((p) => !p.every(Number.isFinite)))
+            throw new RangeError("COLLADA morph position overflow.");
+          for (let i = 0; i < parts.length; i++) {
+            const { geometry, draw } = parts[i];
+            geometry.positions = poses[i];
+            if (draw.mode === "triangles") geometry.computeVertexNormals();
+          }
+        };
+        setWeights(controller.weights);
+        morphs.push({ controller, node: group, setWeights });
+      }
+    }
     for (const child of source.children) visit(child, group);
   }
   function dispose() {
     scene.parent?.remove(scene);
     for (const m of meshes) m.dispose();
+    for (const g of deformable) g.dispose();
     for (const variants of geometries.values())
       for (const g of variants.values()) g.dispose();
     for (const m of materials.values()) m.dispose();
@@ -214,6 +251,7 @@ export function instantiateCollada(
     scene,
     nodes,
     meshes,
+    morphs,
     dispose,
     syncTransforms() {
       for (const [source, node] of nodes)

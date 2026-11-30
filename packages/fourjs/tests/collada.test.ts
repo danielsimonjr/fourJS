@@ -228,3 +228,46 @@ it("shares decoded pixels across sampler variants and respects their independent
   ]);
   scene.dispose();
 });
+
+it("deforms independent morph instances and retains their authored material symbols", async () => {
+  const target =
+    '<geometry id="target"><mesh>' +
+    pos.replace("0 0 0 1 0 0 0 1 0", "0 0 1 1 0 1 0 1 1") +
+    '<vertices id="v"><input semantic="POSITION" source="#p"/></vertices></mesh></geometry>';
+  const controller =
+    '<library_controllers><controller id="bend"><morph source="#g"><source id="ids"><IDREF_array id="names" count="1">target</IDREF_array><technique_common><accessor source="#names" count="1"><param name="MORPH_TARGET"/></accessor></technique_common></source><source id="w"><float_array id="ws" count="1">0.25</float_array><technique_common><accessor source="#ws" count="1"><param name="MORPH_WEIGHT"/></accessor></technique_common></source><targets><input semantic="MORPH_TARGET" source="#ids"/><input semantic="MORPH_WEIGHT" source="#w"/></targets></morph></controller></library_controllers>';
+  const asset = await createColladaSceneLoader().load(
+    new Response(
+      xml
+        .replace(
+          "</library_geometries>",
+          target + "</library_geometries>" + controller,
+        )
+        .replace(
+          '<instance_geometry url="#g">',
+          '<instance_controller url="#bend">',
+        )
+        .replace("</instance_geometry>", "</instance_controller>"),
+    ),
+    "bend.dae",
+  );
+  const inst = instantiateCollada(asset),
+    [a, b] = inst.meshes;
+  expect(inst.morphs).toHaveLength(2);
+  expect(a.geometry).not.toBe(b.geometry);
+  expect(a.material).toBe(b.material);
+  expect(a.geometry.positions[2]).toBe(0.25);
+  expect(a.geometry.uvs).toEqual(Float32Array.of(0, 0, 1, 0, 0, 1));
+  inst.morphs[0].setWeights([0.75]);
+  expect(a.geometry.positions[2]).toBe(0.75);
+  expect(b.geometry.positions[2]).toBe(0.25);
+  expect(asset.draws[0].attributes.get("POSITION")!.array[2]).toBe(0);
+  expect(() => inst.morphs[0].setWeights([])).toThrow();
+  expect(() => inst.morphs[0].setWeights([Number.MAX_VALUE])).toThrow(
+    /overflow/,
+  );
+  expect(a.geometry.positions[2]).toBe(0.75);
+  inst.dispose();
+  expect(a.geometry.disposed).toBe(true);
+  expect(b.geometry.disposed).toBe(true);
+});
