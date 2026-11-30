@@ -602,6 +602,7 @@ export {
 export { DotScreenPass, FilmPass } from "./dot-film.js";
 export {
   createImageEdgeEffect,
+  createHeightNormalEffect,
   type ImageEdgeFilter,
 } from "./image-edge-filter.js";
 

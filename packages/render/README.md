@@ -242,6 +242,8 @@ Use `new StereoCamera({ aspect: 1 })` for full-frame eye targets. Update the rig
 
 `createImageEdgeEffect(filter, source.width, source.height)` produces an opaque grayscale edge map for `renderer.renderEffect`. Choose `"sobel"` for the gradient of the red channel, or `"frei-chen"` for edges relative to the total energy of the local RGB neighborhood. Both sample adjacent source texels on WebGL and WebGPU.
 
+`createHeightNormalEffect(source.width, source.height, normalZ)` converts a red-channel height map to an opaque RGB normal map. The default Z component is 0.05. Smaller positive values make height differences appear steeper.
+
 `createVignetteEffect(offset, darkness)` shades RGB toward the corners while preserving alpha. `createMirrorEffect(side)` reflects the chosen source half (left, right, top or bottom). `createKaleidoscopeEffect(sides, angle)` repeats a reflected wedge around the screen center, with rotation in radians. Each returns a graph effect for `renderer.renderEffect`.
 
 `createTiltShiftEffect(axis, step, focusRow)` applies a nine-tap horizontal or vertical blur with zero spacing at the focus row. Chain both axes for a two-pass effect. `createFocusEffect(width, height, sampleDistance, waveFactor)` samples seven neighbors around each pixel, uses the lowest blue channel to select a color, and returns an opaque image. Pass source dimensions in pixels.
