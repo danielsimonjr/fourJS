@@ -236,14 +236,19 @@ describe("skinned WGSL and vertex layouts", () => {
     const unlit = skinnedUnlitShaderSource(false);
     expect(unlit).toContain(unlitFragmentStageWgsl(false));
     expect(unlit).toContain(skinningWgsl(1));
-    expect(unlit).toContain("skinMatrix()");
+    expect(unlit).toContain(
+      "fn skinMatrix(joints : vec4<u32>, weights : vec4<f32>)",
+    );
+    expect(unlit).toContain("skinMatrix(joints, weights) * vec4");
     expect(unlit).not.toContain("normalize(weights");
     const unlitMapped = skinnedUnlitShaderSource(true, true);
     expect(unlitMapped).toContain(unlitFragmentStageWgsl(true));
     expect(unlitMapped).toContain(skinningWgsl(2));
     const lit = skinnedLitShaderSource(true, false);
     expect(lit).toContain(litFragmentStageWgsl(false, false));
-    expect(lit).toContain("let skinned = draw.model * skinMatrix()");
+    expect(lit).toContain(
+      "let skinned = draw.model * skinMatrix(joints, weights)",
+    );
     expect(lit).toContain("normalMatrix(skinned)");
     const litShadow = skinnedLitShaderSource(true, true, true);
     expect(litShadow).toContain(litFragmentStageWgsl(true, true));
