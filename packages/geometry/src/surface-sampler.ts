@@ -23,18 +23,28 @@ export class MeshSurfaceSampler {
 
   constructor(
     readonly geometry: BufferGeometry,
-    private readonly random: () => number,
-    private readonly weights?: ArrayLike<number> | string,
+    private random: () => number,
+    private weights?: ArrayLike<number> | string,
   ) {
     this.rebuild();
   }
 
   /** Recalculates the cumulative face areas after shape or weighting changes. */
   rebuild(): this {
+    return this.setWeights(this.weights);
+  }
+
+  /** Replaces the random source without rebuilding the face distribution. */
+  setRandomGenerator(random: () => number): this {
+    this.random = random;
+    return this;
+  }
+
+  /** Rebuilds with a new vertex weight source. Omit it to sample by area alone. */
+  setWeights(weights?: ArrayLike<number> | string): this {
     const g = this.geometry;
     if (g.disposed || g.mode !== "triangles")
       throw new RangeError("Surface sampling requires live triangle geometry.");
-    const weights = this.weights;
     const attribute =
       typeof weights === "string" ? g.getAttribute(weights) : undefined;
     if (typeof weights === "string" && attribute?.rate !== "vertex")
@@ -80,6 +90,7 @@ export class MeshSurfaceSampler {
     }
     if (!Number.isFinite(total) || total <= 0)
       throw new RangeError("Expected a finite, positive weighted mesh area.");
+    this.weights = weights;
     this.#cumulative = areas;
     this.#weightAttribute = attribute;
     this.#weightVersion = attribute?.version ?? -1;

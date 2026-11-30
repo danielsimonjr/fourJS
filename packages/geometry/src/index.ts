@@ -239,6 +239,7 @@ export { mergeVertices } from "./merge-vertices.js";
 
 export { TubeBrush } from "./tube-brush.js";
 export { sculptGeometry, type SculptDeformation } from "./sculpt.js";
+export { fractureConvexHull } from "./convex-impact.js";
 
 export {
   splitConvexHull,

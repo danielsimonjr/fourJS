@@ -1,4 +1,5 @@
 import { expect, it, vi } from "vitest";
+import { InspectorSettings } from "../src/diagnostics.js";
 import {
   FrameTimelineInspector,
   ParameterInspector,
@@ -149,4 +150,100 @@ it("records bounded frame statistics, scrubs, exports and releases controls", ()
   expect(timeline.frames).toEqual([]);
   timeline.dispose();
   expect(host.children[0].removed).toBe(true);
+});
+
+it("restores registered editors, respects storage scope and owns only mounted controls", () => {
+  const host = new Element(),
+    data = new Map<string, string>(),
+    storage = {
+      getItem: (k: string) => data.get(k) ?? null,
+      setItem: (k: string, v: string) => {
+        data.set(k, v);
+      },
+      removeItem: (k: string) => {
+        data.delete(k);
+      },
+    };
+  const panel = (url: string) => new InspectorSettings(host, { storage, url });
+  const a = panel("one"),
+    mount = vi.fn();
+  expect(() => a.setActive("missing", true)).toThrow();
+  a.register("edit", mount);
+  expect(() => a.register("edit", mount)).toThrow();
+  a.setActive("edit", true);
+  a.setActive("edit", true);
+  expect(mount).toHaveBeenCalledTimes(1);
+  a.dispose();
+  const b = panel("one");
+  b.register("edit", mount);
+  expect(mount).toHaveBeenCalledTimes(2);
+  b.setScope("origin");
+  b.dispose();
+  const c = panel("two");
+  c.register("edit", mount);
+  expect(mount).toHaveBeenCalledTimes(3);
+  c.setActive("edit", false);
+  c.setActive("edit", true);
+  c.setScope("url");
+  c.dispose();
+  const d = panel("three");
+  d.register("edit", mount);
+  expect(mount).toHaveBeenCalledTimes(4);
+  const [settings] = host.children.slice(-1);
+  const [, , clear, edit] = settings.children;
+  const input = edit.children[0].children[0];
+  input.checked = true;
+  input.dispatchEvent(new Event("change"));
+  expect(mount).toHaveBeenCalledTimes(5);
+  clear.dispatchEvent(new Event("click"));
+  expect(data.size).toBe(0);
+  d.register("broken", () => {
+    throw Error("editor failed");
+  });
+  expect(() => d.setActive("broken", true)).toThrow("editor failed");
+  d.dispose();
+});
+it("keeps editor controls usable when persisted data is malformed or storage is denied", () => {
+  const host = new Element(),
+    storage = {
+      getItem: () => "{",
+      setItem: () => {
+        throw Error("quota");
+      },
+      removeItem: () => {
+        throw Error("denied");
+      },
+    };
+  const panel = new InspectorSettings(host, { storage });
+  panel.setScope("origin");
+  panel.clear();
+  panel.dispose();
+});
+it("restores boolean preferences before editing and reapplies defaults on clear", () => {
+  let raw: string | null = null;
+  const host = new Element(),
+    storage = {
+      getItem: () => raw,
+      setItem: (_key: string, value: string) => {
+        raw = value;
+      },
+      removeItem: () => {
+        raw = null;
+      },
+    };
+  const apply = vi.fn();
+  const a = new InspectorSettings(host, { storage, url: "site" });
+  a.addBoolean("Overdraw", false, apply);
+  expect(() => a.addBoolean("Overdraw", false, apply)).toThrow();
+  const input = host.children[0].children[3].children[0].children[0];
+  input.checked = true;
+  input.dispatchEvent(new Event("change"));
+  expect(apply).toHaveBeenLastCalledWith(true);
+  a.dispose();
+  const b = new InspectorSettings(host, { storage, url: "site" });
+  b.addBoolean("Overdraw", false, apply);
+  expect(apply).toHaveBeenLastCalledWith(true);
+  b.clear();
+  expect(apply).toHaveBeenLastCalledWith(false);
+  b.dispose();
 });
