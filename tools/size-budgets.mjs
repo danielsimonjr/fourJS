@@ -16,6 +16,12 @@
  * dispatch removed 84 B from the initial change. The 58.8 kB ceiling preserves
  * the previous 0.11 kB headroom; the normative first-2d ceiling remains 150 kB.
  *
+ * Scene material overrides (#490), against b9749115. The shared list selects
+ * a surface and its deformation pipeline per draw. First 3D, UI, Canvas and
+ * soft-body moved from 59.20/67.76/19.75/57.34 kB to 59.27/67.84/19.81/
+ * 57.42 kB. Integrating material depth functions at 661ea485 measures
+ * 59.42/67.96/19.90/57.55 kB, requiring one additional 0.1 kB on first 3D.
+ *
  * Measure after `bun run examples:build` with `bun run size`. The numbers
  * below are the CI measurement from `cursor/browser-gate-after-76-8caa`
  * (run 34068239028) after #76 — that PR never reached the size step.

@@ -15,6 +15,7 @@ type ApplyWorldClip = (
   node: import("@fourjs/scene").Node & { material: Material },
   item: WorldClipDraw & { castShadow: boolean },
   poses: WeakMap<import("@fourjs/scene").Node, { matrix: Matrix4 }> | null,
+  material: Material,
 ) => WorldClipDraw | undefined;
 
 /** The active clipping pass. Absent until an application enables mesh clipping. */

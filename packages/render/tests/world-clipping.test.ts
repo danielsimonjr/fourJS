@@ -68,9 +68,16 @@ it("keeps on-plane points and does not emit overlapping triangles for intersecti
     mode: "points",
     positions: Float32Array.of(-1, 0, 0, 0, 0, 0, 1, 0, 0),
   });
-  const { material, build } = prepare(g);
+  const { material, scene, build } = prepare(g);
   const c = setMaterialClippingPlanes(material, [plane()]);
   expect(Array.from(build().geometry.positions)).toEqual([0, 0, 0, 1, 0, 0]);
+  scene.overrideMaterial = new UnlitMaterial();
+  expect(build().geometry).toBe(g);
+  const opposite = setMaterialClippingPlanes(scene.overrideMaterial, [
+    new Plane(new Vector3(-1, 0, 0), 0),
+  ]);
+  expect(Array.from(build().geometry.positions)).toEqual([-1, 0, 0, 0, 0, 0]);
+  opposite.dispose();
   c.dispose();
   const quad = prepare(planeGeometry({ width: 2, height: 2 }));
   const region = setMaterialClippingPlanes(
