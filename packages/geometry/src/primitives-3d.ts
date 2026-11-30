@@ -68,7 +68,11 @@ import {
   writeCap,
   type IndexArray,
 } from "./primitive-support.js";
-import { triangulatePolygon, type Point2D } from "./tessellation.js";
+import {
+  openPolygonRing,
+  triangulatePolygon,
+  type Point2D,
+} from "./tessellation.js";
 
 /** A point in 3D space, as {@link tubeGeometry} takes its path. */
 export interface Point3D {
@@ -177,9 +181,8 @@ export interface LatheGeometryOptions {
 export interface ExtrudeGeometryOptions extends ExtrusionProfileOptions {
   /**
    * The closed outline to extrude, in the XY plane. At least three points, in
-   * either winding — the builder normalizes to counter-clockwise. The last
-   * point is **not** repeated: the outline closes from the last back to the
-   * first.
+   * either winding — the builder normalizes to counter-clockwise. A single repeated
+   * closing point is optional.
    *
    * Concave outlines are fine, capped or not, as of the §52 tessellation
    * packet (2026-08-09). The outline must be **simple** — no edge crossing
@@ -894,21 +897,24 @@ export function extrudeGeometry(
     }
   }
   const capped = options.capped ?? true;
-  const rings = [options.shape, ...(options.holes ?? [])].map((ring, index) => {
-    if (ring.length < 3)
-      throw new RangeError(
-        `An extruded outline needs at least 3 points; got ${String(ring.length)} (§85).`,
-      );
-    for (let i = 0; i < ring.length; i++) {
-      if (!Number.isFinite(ring[i].x) || !Number.isFinite(ring[i].y))
+  const rings = [options.shape, ...(options.holes ?? [])].map(
+    (source, index) => {
+      const ring = openPolygonRing(source);
+      if (ring.length < 3)
         throw new RangeError(
-          `Outline point ${String(i)} is not finite (§85: NaN and infinite values).`,
+          `An extruded outline needs at least 3 points; got ${String(ring.length)} (§85).`,
         );
-    }
-    const reverse =
-      index === 0 ? doubleSignedArea(ring) < 0 : doubleSignedArea(ring) > 0;
-    return reverse ? [...ring].reverse() : ring;
-  });
+      for (let i = 0; i < ring.length; i++) {
+        if (!Number.isFinite(ring[i].x) || !Number.isFinite(ring[i].y))
+          throw new RangeError(
+            `Outline point ${String(i)} is not finite (§85: NaN and infinite values).`,
+          );
+      }
+      const reverse =
+        index === 0 ? doubleSignedArea(ring) < 0 : doubleSignedArea(ring) > 0;
+      return reverse ? [...ring].reverse() : ring;
+    },
+  );
   if (options.extrudePath)
     return projectedExtrusionGeometry(
       rings,

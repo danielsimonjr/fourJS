@@ -279,8 +279,8 @@ export interface PolygonTessellator {
  *   no corner to cut — measured at roughly two per thousand adversarial cases,
  *   never wrong when it succeeds; see this module's header.
  *
- * @param outline The closed outer ring. The last point is **not** repeated; the
- *   ring closes from the last point back to the first.
+ * @param outline The closed outer ring. An optional repeated closing point is skipped.
+ *   Indices still refer to the original concatenated ring arrays.
  * @param holes Closed inner rings, each in either winding, each strictly inside
  *   `outline` and disjoint from the others.
  */
@@ -438,6 +438,20 @@ interface PreparedRings {
   readonly areas: readonly number[];
 }
 
+/** Omits a single explicit closing endpoint while retaining the caller's vertex order. */
+export function openPolygonRing(
+  source: readonly Point2D[],
+): readonly Point2D[] {
+  if (source.length < 4) return source;
+  const first = source[0],
+    last = source[source.length - 1];
+  if (first.x !== last.x || first.y !== last.y) return source;
+  const previous = source[source.length - 2];
+  if (previous.x === last.x && previous.y === last.y)
+    throw new RangeError("A polygon ring has multiple closing endpoints.");
+  return source.slice(0, -1);
+}
+
 /** Names a ring in an error message the caller can act on. */
 function ringLabel(ring: number): string {
   return ring === 0 ? "The outline" : `Hole ${String(ring - 1)}`;
@@ -463,7 +477,7 @@ function prepareRings(
 
   let offset = 0;
   for (let ring = 0; ring < sources.length; ring += 1) {
-    const source = sources[ring];
+    const source = openPolygonRing(sources[ring]);
     if (source.length < 3) {
       throw new RangeError(
         `${ringLabel(ring)} needs at least 3 points to enclose an area; got ` +
@@ -494,7 +508,7 @@ function prepareRings(
     }
     loops.push(filtered);
     areas.push(area);
-    offset += source.length;
+    offset += sources[ring].length;
   }
 
   return { xs, ys, loops, areas };
