@@ -111,3 +111,27 @@ it("keeps a separately counted public callable ledger for each reference family"
     expect(documented.sort()).toEqual(members.sort());
   }
 });
+
+it("reproduces all named CSS inputs and signed reference transfer behavior", async () => {
+  const { parseColorRGB } = await import("../src/index.js");
+  const manager = new ColorManagement();
+  for (const name of Object.keys(Color.NAMES)) {
+    const target = new Color().setColorName(name);
+    expect(manager.colorSpaceToWorking(parseColorRGB(name), "srgb")).toEqual(
+      target.toArray(),
+    );
+    expect(new Color().setStyle(name).toArray()).toEqual(target.toArray());
+  }
+  for (const rgb of [
+    [-0.3, 0.3, 1.4],
+    [0.0031308, 0.04045, 1.2],
+  ] satisfies ColorRGB[]) {
+    const color = new Color(...rgb);
+    const decoded = manager.convert([...rgb], "srgb", "srgb-linear");
+    const encoded = manager.convert([...rgb], "srgb-linear", "srgb");
+    expect(decoded).toEqual(new Color().copySRGBToLinear(color).toArray());
+    expect(decoded).toEqual(color.clone().convertSRGBToLinear().toArray());
+    expect(encoded).toEqual(new Color().copyLinearToSRGB(color).toArray());
+    expect(encoded).toEqual(color.clone().convertLinearToSRGB().toArray());
+  }
+});

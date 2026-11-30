@@ -13,8 +13,8 @@ The counts cover public callable members defined by each upstream family, includ
 | setHSL                                | hslToRGB followed by colorSpaceToWorking for an explicit source                                                |
 | setStyle, setColorName                | parseColorRGB then colorSpaceToWorking for CSS sRGB or the selected source                                     |
 | clone, copy                           | Spread the tuple into a new array, or copy its three components into the destination                           |
-| copySRGBToLinear, convertSRGBToLinear | srgbToLinearRGB with distinct or aliased output                                                                |
-| copyLinearToSRGB, convertLinearToSRGB | linearToSrgbRGB with distinct or aliased output                                                                |
+| copySRGBToLinear, convertSRGBToLinear | ColorManagement.convert from srgb to srgb-linear on a copy or in place                                         |
+| copyLinearToSRGB, convertLinearToSRGB | ColorManagement.convert from srgb-linear to srgb on a copy or in place                                         |
 | getHex, toJSON                        | packRgbHex                                                                                                     |
 | getHexString                          | Format packRgbHex in base 16 padded to six digits                                                              |
 | getHSL                                | Convert a copy to the requested space then call rgbToHSL                                                       |
@@ -33,7 +33,7 @@ The counts cover public callable members defined by each upstream family, includ
 | fromBufferAttribute                   | Read three decoded attribute components at the vertex index                                                    |
 | Symbol.iterator                       | Iterate the native RGB tuple                                                                                   |
 
-Color exchange, HSL interpolation, aliasing, and CSS formatting have direct reference tests. CSS parsing accepts the fourJS syntax documented by the color package. [Color interchange tests](../../packages/math/tests/color-scalar-reference.test.ts) · [CSS and transfer tests](../../packages/math/tests/color.test.ts) · [HSL tests](../../packages/math/tests/hsl.test.ts)
+Color exchange, HSL interpolation, aliasing, and CSS formatting have direct reference tests. CSS parsing accepts the fourJS syntax documented by the color package. [Color interchange tests](../../packages/math/tests/color-scalar-reference.test.ts) · [Tuple recipe tests](../../packages/math/tests/color-tuple-recipes.test.mjs) · [CSS and transfer tests](../../packages/math/tests/color.test.ts) · [HSL tests](../../packages/math/tests/hsl.test.ts)
 
 ## ColorManagement (8)
 
