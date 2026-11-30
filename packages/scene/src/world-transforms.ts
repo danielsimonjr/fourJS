@@ -137,9 +137,11 @@ function resolveNode(node: Node): boolean {
   if (parent === null) {
     transform.worldMatrix.copy(transform.localMatrix);
   } else {
-    transform.worldMatrix
-      .copy(parent.transform.worldMatrix)
-      .multiply(transform.localMatrix);
+    node.composeWorldMatrix(
+      parent.transform.worldMatrix,
+      transform.localMatrix,
+      transform.worldMatrix,
+    );
   }
   transform.worldVersion += 1;
 

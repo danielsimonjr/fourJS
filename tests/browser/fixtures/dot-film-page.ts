@@ -1,6 +1,9 @@
 import { KaleidoShader } from "three/addons/shaders/KaleidoShader.js";
 import { MirrorShader } from "three/addons/shaders/MirrorShader.js";
 import { VignetteShader } from "three/addons/shaders/VignetteShader.js";
+import { SepiaShader } from "three/addons/shaders/SepiaShader.js";
+import { ColorifyShader } from "three/addons/shaders/ColorifyShader.js";
+import { TechnicolorShader } from "three/addons/shaders/TechnicolorShader.js";
 import { SobelOperatorShader } from "three/addons/shaders/SobelOperatorShader.js";
 import { FreiChenShader } from "three/addons/shaders/FreiChenShader.js";
 import { DigitalGlitch } from "three/addons/shaders/DigitalGlitch.js";
@@ -10,6 +13,9 @@ import {
   createVignetteEffect,
   createMirrorEffect,
   createKaleidoscopeEffect,
+  createSepiaEffect,
+  createTechnicolorEffect,
+  createColorifyEffect,
   DotScreenPass,
   FilmPass,
   GlitchPass,
@@ -122,6 +128,28 @@ async function probe(gpu: boolean) {
   }
   try {
     input(8, 4);
+    for (const [name, definition, effect] of [
+      ["sepia", SepiaShader, createSepiaEffect(0.65)],
+      ["colorify", ColorifyShader, createColorifyEffect([0.9, 0.25, 0.4])],
+      ["technicolor", TechnicolorShader, createTechnicolorEffect()],
+    ] as const) {
+      const pass = new ShaderPass(definition);
+      try {
+        if (name === "sepia") pass.uniforms.amount.value = 0.65;
+        if (name === "colorify")
+          pass.uniforms.color.value.setRGB(0.9, 0.25, 0.4);
+        native.renderEffect({
+          kind: "effect",
+          source: source.colorTexture,
+          target,
+          effect,
+        });
+        pass.render(reference, rt, rs, 0, false);
+        await compare(name);
+      } finally {
+        pass.dispose();
+      }
+    }
     dots.render(native, source, target);
     rd.render(reference, rt, rs, 0, false);
     await compare("dots");
