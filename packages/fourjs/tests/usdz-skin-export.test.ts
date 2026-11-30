@@ -82,3 +82,36 @@ it("rejects unrepresentable skeleton indices, external bones and singular binds"
   mesh.skeleton = new Skeleton([hand, hip], new Float32Array(32));
   expect(() => exportMeshSceneUsdz(root)).toThrow("Singular");
 });
+
+it("holds a stepped joint pose and bounds dense pose sampling", async () => {
+  const { root, clip, hand } = fixture();
+  expect(() =>
+    exportMeshSceneUsdz(root, {
+      animation: { clip, nodes: [hand] },
+      animationSampleRate: 1_000_000,
+    }),
+  ).toThrow("joint sample limit");
+  const stepped = new AnimationClip({
+    name: "snap",
+    tracks: [
+      new AnimationTrack({
+        path: "transform.position",
+        adapter: vector3Adapter,
+        interpolation: "step",
+        times: [0, 1],
+        values: [new Vector3(), new Vector3(2, 0, 0)],
+      }),
+    ],
+  });
+  const archive = exportMeshSceneUsdz(root, {
+    animation: { clip: stepped, target: hand },
+  });
+  const asset = instantiateUsd(
+    await createUsdLoader().load(new Response(archive), "snap.usdz"),
+  );
+  asset.timeline.setTime(0.75);
+  expect(asset.meshes[0].geometry.positions[3]).toBe(1);
+  asset.timeline.setTime(1);
+  expect(asset.meshes[0].geometry.positions[3]).toBe(3);
+  asset.dispose();
+});

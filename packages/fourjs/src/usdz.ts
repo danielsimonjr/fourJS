@@ -69,7 +69,7 @@ function drawStreams(g: BufferGeometry, range: GeometryDrawRange) {
 export interface UsdzExportOptions {
   /** Position, rotation and scale tracks for the stage timeline. */
   readonly animation?: MeshSceneClip;
-  /** Samples per second for curved transform tracks. Defaults to 60. */
+  /** Samples per second for curved transform tracks and composed skeletal motion. Defaults to 60. */
   readonly animationSampleRate?: number;
   /** Omit to retain ordinary USD placement. Plane anchoring defaults to horizontal alignment. */
   readonly anchoring?: { readonly type: string; readonly alignment?: string };

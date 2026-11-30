@@ -22,7 +22,9 @@ export function writeUsdRig(
     ReadonlyMap<Node, ReadonlyMap<string, AnimationTrackLike>> | undefined,
   sampleRate: number,
 ) {
-  const members = new Set<Node>(skeleton.bones);
+  const members = new Map<Node, number>(
+    skeleton.bones.map((bone, i) => [bone, i]),
+  );
   if (members.size !== skeleton.bones.length)
     throw new RangeError("USD skeleton requires distinct native joints.");
   const nodes = new Set<Node>();
@@ -52,9 +54,7 @@ export function writeUsdRig(
       }
       parent = parent.parent;
     }
-    const prefix = parent
-      ? joint(skeleton.bones.indexOf(parent as typeof bone)) + "/"
-      : "";
+    const prefix = parent ? joint(members.get(parent)!) + "/" : "";
     const token =
       bone.name.replace(/[^A-Za-z0-9_]/g, "_").replace(/^(?=\d)/, "_") ||
       "Joint";
