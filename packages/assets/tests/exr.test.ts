@@ -281,3 +281,9 @@ it("rejects malformed PIZ bitmap, Huffman sizes, code tables and data, including
     await expect(parse(b)).rejects.toThrow(/PIZ/);
   }
 });
+
+it("reads mixed HALF, FLOAT and auxiliary UINT PXR24 planes across a partial scanline block", async () => {
+  const reference = await parse(fixture("mixed-none"));
+  const actual = await parse(fixture("mixed-pxr24"));
+  expect(actual).toEqual(reference);
+});
