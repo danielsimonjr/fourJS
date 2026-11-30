@@ -468,7 +468,8 @@ export function applyTransformDocument(
     transform.worldMatrix.identity();
     if (document?.worldMatrix)
       transform.worldMatrix.fromArray(document.worldMatrix);
-    transform.setWorldMatrix(transform.worldMatrix);
+    transform.worldVersion += 1;
+    transform.markDirty();
   }
   transform.matrixAutoUpdate = document?.matrixAutoUpdate ?? true;
   if (document?.localMatrix !== undefined) {

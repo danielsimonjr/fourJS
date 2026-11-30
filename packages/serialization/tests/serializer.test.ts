@@ -20,6 +20,7 @@ import {
   PerspectiveCamera,
   Scene,
   type Node,
+  setNodeWorldMatrix,
 } from "@fourjs/scene";
 import { describe, expect, it } from "vitest";
 
@@ -919,7 +920,7 @@ it("round trips high-bit layers, clipping, explicit hit testing and an independe
   scene.add(child);
   scene.position.set(30, 2, 1);
   child.position.set(7, 8, 9);
-  child.transform.setWorldMatrix(new Matrix4().makeTranslation(-4, 3, 12));
+  setNodeWorldMatrix(child, new Matrix4().makeTranslation(-4, 3, 12));
   child.clip = true;
   child.hitTestMode = "pixel";
   for (const mask of [0, 1, 0xffffffff, 1 << 31, 0x80000000]) {
