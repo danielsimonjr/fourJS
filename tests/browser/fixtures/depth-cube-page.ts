@@ -62,7 +62,7 @@ async function probe(gpu: boolean) {
     refScene = new T.Scene().add(refMesh);
   const refCube = new T.WebGLCubeRenderTarget(8);
   const refDepth = new T.CubeDepthTexture(8);
-  Object.assign(refCube, {depthTexture:refDepth});
+  Object.assign(refCube, { depthTexture: refDepth });
   const refCamera = new T.OrthographicCamera(-1, 1, 1, -1, 1, 9);
   const refOut = new T.WebGLRenderTarget(6, 1);
   const sampler = new T.ShaderMaterial({
@@ -74,7 +74,7 @@ async function probe(gpu: boolean) {
   try {
     for (let face = 0; face < 6; face++) {
       refMesh.position.z = -2 - face;
-      mesh.position.set(0,0,refMesh.position.z);
+      mesh.position.set(0, 0, refMesh.position.z);
       resolveWorldTransforms(scene);
       cube.renderFace(face, scene, [createFullscreenViewport(camera)]);
       three.setRenderTarget(refCube, face);
@@ -96,7 +96,16 @@ async function probe(gpu: boolean) {
         layout,
         entries: [
           { binding: 0, resource: cube.view },
-          { binding: 1, resource: d.createSampler({addressModeU:"clamp-to-edge",addressModeV:"clamp-to-edge",magFilter:"nearest",minFilter:"nearest",mipmapFilter:"nearest"}) },
+          {
+            binding: 1,
+            resource: d.createSampler({
+              addressModeU: "clamp-to-edge",
+              addressModeV: "clamp-to-edge",
+              magFilter: "nearest",
+              minFilter: "nearest",
+              mipmapFilter: "nearest",
+            }),
+          },
         ],
       });
       gpuPass.render(renderer, [target], undefined, { layout, group });

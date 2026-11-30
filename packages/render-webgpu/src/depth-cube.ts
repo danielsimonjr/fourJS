@@ -32,11 +32,7 @@ export class WebgpuDepthCube {
     )
       throw new RangeError("Invalid depth cube size.");
     this.resources = resources;
-    this.surface = new RenderTarget({
-      width: size,
-      height: size,
-      depthTexture: true,
-    });
+
     this.texture = device.createTexture({
       label: "fourJS:depth-cube",
       size: [size, size, 6],
@@ -54,6 +50,11 @@ export class WebgpuDepthCube {
         arrayLayerCount: 1,
       }),
     );
+    this.surface = new RenderTarget({
+      width: size,
+      height: size,
+      depth: false,
+    });
   }
   /** Renders to one cube face in +X, -X, +Y, -Y, +Z, -Z order using the supplied camera views. */
   renderFace(
@@ -72,7 +73,7 @@ export class WebgpuDepthCube {
       throw new Error("Depth cube is unavailable.");
     if (!Number.isInteger(face) || face < 0 || face > 5)
       throw new RangeError("Invalid depth cube face.");
-    cache.withDepthLayer(this.surface, this.texture, this.faces[face], () =>
+    cache.withDepthLayer(this.surface, this.faces[face], () =>
       this.renderer.render(root, views, interpolation, this.surface),
     );
   }

@@ -1,3 +1,4 @@
+import { RenderTargetCache } from "./gl-render-target.js";
 import { RenderTarget } from "@fourjs/render";
 import { GL, type GlTexture, type GlFramebuffer } from "./gl-program.js";
 import { webglTargetResources } from "./target-resources.js";
@@ -7,6 +8,7 @@ import type { WebglRenderer } from "./webgl-renderer.js";
 export class WebglDepthCube {
   /** Native cube texture owned by this resource. */
   readonly texture: GlTexture;
+  private readonly framebufferCache: RenderTargetCache;
   private readonly surface: RenderTarget;
   private readonly resources;
   private disposed = false;
@@ -26,11 +28,8 @@ export class WebglDepthCube {
     )
       throw new RangeError("Invalid depth cube size.");
     this.resources = resources;
-    this.surface = new RenderTarget({
-      width: size,
-      height: size,
-      depthTexture: true,
-    });
+    this.framebufferCache = new RenderTargetCache(gl);
+
     const texture = gl.createTexture();
     if (!texture) throw new Error("Depth cube allocation failed.");
     this.texture = texture;
@@ -65,6 +64,11 @@ export class WebglDepthCube {
     } finally {
       gl.bindTexture(GL.TEXTURE_CUBE_MAP, previous);
     }
+    this.surface = new RenderTarget({
+      width: size,
+      height: size,
+      depth: false,
+    });
   }
 
   /** Renders to one cube face in +X, -X, +Y, -Y, +Z, -Z order using the supplied camera views. */
@@ -88,7 +92,7 @@ export class WebglDepthCube {
     const oldDraw = gl.getParameter(0x8ca6) as GlFramebuffer | null;
     const oldRead = gl.getParameter(0x8caa) as GlFramebuffer | null;
     try {
-      const record = cache.acquire(this.surface);
+      const record = this.framebufferCache.acquire(this.surface);
       if (!record) throw new Error("Depth framebuffer allocation failed.");
       gl.bindFramebuffer(GL.FRAMEBUFFER, record.framebuffer);
       gl.framebufferTexture2D(
@@ -100,7 +104,12 @@ export class WebglDepthCube {
       );
       if (gl.checkFramebufferStatus(GL.FRAMEBUFFER) !== GL.FRAMEBUFFER_COMPLETE)
         throw new Error("Incomplete depth framebuffer.");
-      this.renderer.render(root, views, interpolation, this.surface);
+      this.renderer.render(root, views, interpolation, {
+        framebuffer: record.framebuffer,
+        width: this.size,
+        height: this.size,
+        stencil: false,
+      });
     } finally {
       gl.bindFramebuffer(0x8ca9, oldDraw);
       gl.bindFramebuffer(0x8ca8, oldRead);
@@ -117,7 +126,7 @@ export class WebglDepthCube {
       this.renderer[webglTargetResources]()[1] === cache &&
       !this.renderer.contextLost
     ) {
-      cache.release(this.surface);
+      this.framebufferCache.dispose();
       gl?.deleteTexture(this.texture);
     }
   }

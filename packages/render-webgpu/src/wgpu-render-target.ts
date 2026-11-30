@@ -308,17 +308,18 @@ export class WgpuRenderTargetCache {
   /** Borrows a depth layer for a synchronous scene render into a private color surface. */
   withDepthLayer(
     target: WgpuCacheableRenderTarget,
-    depthTexture: GpuTexture,
     depthView: GpuTextureView,
     render: () => void,
   ): void {
     const original = this.acquire(target);
     if (!original) throw new Error("Depth framebuffer allocation failed.");
-    this.#records.set(target.id, { ...original, depthTexture, depthView });
+    const layer = { ...original, depthFormat: "depth32float", depthView };
+    this.#records.set(target.id, layer);
     try {
       render();
     } finally {
-      this.#records.set(target.id, original);
+      if (this.#records.get(target.id) === layer)
+        this.#records.set(target.id, original);
     }
   }
 
