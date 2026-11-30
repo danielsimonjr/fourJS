@@ -436,7 +436,7 @@ export function registerCubeBackgroundTest(): void {
       expect(frame.levels).toBe(3);
     }
   });
-  test("dot screen, film and digital glitch passes match r187 on native targets", async ({
+  test("dot screen, film, glitch and image edge filters match r187 on native targets", async ({
     page,
   }, info) => {
     await loadProbe(page, "dot-film-page.ts", "[data-dot-film='ready']");
