@@ -151,9 +151,11 @@ export function tessellateMesh(
     weights,
     positions1: interpolate(source.positions1),
     normals1: interpolate(source.normals1),
+    tangents1: interpolate(source.tangents1),
     extraMorphTargets: source.extraMorphTargets?.map((t) => ({
       positions: interpolate(t.positions)!,
       normals: interpolate(t.normals),
+      tangents: interpolate(t.tangents),
     })),
   });
 }

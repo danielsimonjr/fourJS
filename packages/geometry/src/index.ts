@@ -17,6 +17,7 @@ export {
   raycastGaussianSplats,
   type GaussianRayHit,
 } from "./gaussian-raycast.js";
+export { gosperGeometry, hilbertGeometry } from "./fractal-lines.js";
 export { decalGeometry, type DecalGeometryOptions } from "./decal.js";
 export { dashedLineGeometry, type DashedLineOptions } from "./dashed-line.js";
 export {
@@ -147,7 +148,7 @@ export {
   MeshSurfaceSampler,
   type SurfaceSampleAttributes,
 } from "./surface-sampler.js";
-export { CpuSkinning } from "./cpu-skinning.js";
+export { CpuSkinning, CpuMorphing } from "./cpu-skinning.js";
 export {
   axesGeometry,
   gridGeometry,
