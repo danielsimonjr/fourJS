@@ -69,3 +69,11 @@ export {
   type SelectionRectangle,
   type RectangleCandidate,
 } from "./rectangle-selection.js";
+export {
+  createPrimitivePickable,
+  PrimitivePickGeometry,
+  type PickPrimitiveData,
+  type PickPrimitiveKind,
+  type PrimitivePickOptions,
+  type PrimitivePickSurface,
+} from "./primitive-pick.js";
