@@ -11,8 +11,16 @@ export interface WorldClipDraw {
   jointMatrices: Float32Array;
 }
 
-/** Only materials with an attached clipping controller enter the geometry path. */
-export const materialClippers = new WeakMap<
-  Material,
-  (node: object, draw: WorldClipDraw) => void
->();
+type ApplyWorldClip = (
+  node: import("@fourjs/scene").Node & { material: Material },
+  item: WorldClipDraw & { castShadow: boolean },
+  poses: WeakMap<import("@fourjs/scene").Node, { matrix: Matrix4 }> | null,
+) => WorldClipDraw | undefined;
+
+/** The active clipping pass. Absent until an application enables mesh clipping. */
+export let clipWorldDraw: ApplyWorldClip | undefined;
+
+/** Registers a clipping pass for the native mesh traversal. */
+export function registerWorldClip(apply: ApplyWorldClip): void {
+  clipWorldDraw = apply;
+}

@@ -5898,6 +5898,7 @@ describe("WebglRenderer.render — §57 render state (R-11)", () => {
 
   it("maps each blend mode onto its GL function, and restores it", async () => {
     const cases: [string, [number, number]][] = [
+      ["premultiplied", [GL.ONE, GL.ONE_MINUS_SRC_ALPHA]],
       ["additive", [GL.SRC_ALPHA, GL.ONE]],
       ["multiply", [GL.DST_COLOR, GL.ZERO]],
       ["screen", [GL.ONE, GL.ONE_MINUS_SRC_COLOR]],
