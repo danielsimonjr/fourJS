@@ -55,23 +55,18 @@ export function registerTextureUploadTest(): void {
       expect(Math.abs(value - expected[i])).toBeLessThanOrEqual(1),
     );
   });
-  test("views furnished flats and shops from opposite sides of each pane against r187", async ({
+  test("renders scored concrete and granite street paving against r187", async ({
     page,
   }, info) => {
-    await loadProbe(page, "skyscraper-page.ts", "[data-skyscraper='ready']");
+    await loadProbe(page, "city-paving-page.ts", "[data-city-paving='ready']");
     const rows = await page.evaluate(
-      (gpu) => window.skyscraperProbe(gpu, true),
+      (gpu) => window.cityPavingProbe(gpu),
       info.project.name === "webgpu",
     );
     for (const row of rows) {
-      expect(row.pixels).toBe(96 * 96);
-      expect(row.silhouette).toBe(0);
-      expect(row.colors).toBeGreaterThan(10);
-      expect(row.error, JSON.stringify(row)).toBeLessThan(4);
-      if (row.angle > 0) {
-        expect(row.change).toBeGreaterThan(20);
-        expect(Math.abs(row.change - row.referenceChange)).toBeLessThan(4);
-      }
+      expect(row.covered).toBeGreaterThan(100);
+      expect(row.shades).toBeGreaterThan(8);
+      expect(row.error).toBeLessThan(8);
     }
   });
   test("renders detailed seeded skyscraper facades against r187", async ({
@@ -89,6 +84,25 @@ export function registerTextureUploadTest(): void {
       expect(row.dark).toBeGreaterThan(30);
       expect(row.light).toBeGreaterThan(40);
       expect(row.error, JSON.stringify(row)).toBeLessThan(9);
+    }
+  });
+  test("views furnished flats and shops from opposite sides of each pane against r187", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "skyscraper-page.ts", "[data-skyscraper='ready']");
+    const rows = await page.evaluate(
+      (gpu) => window.skyscraperProbe(gpu, true),
+      info.project.name === "webgpu",
+    );
+    for (const row of rows) {
+      expect(row.pixels).toBe(96 * 96);
+      expect(row.silhouette).toBe(0);
+      expect(row.colors).toBeGreaterThan(10);
+      expect(row.error, JSON.stringify(row)).toBeLessThan(4);
+      if (row.angle > 0) {
+        expect(row.change).toBeGreaterThan(20);
+        expect(Math.abs(row.change - row.referenceChange)).toBeLessThan(4);
+      }
     }
   });
   test("matches r187 seeded tree silhouettes and procedural bark", async ({

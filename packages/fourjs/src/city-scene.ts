@@ -18,6 +18,7 @@ import {
 import { pedestrianGeometry, pedestrianInstances } from "./city-pedestrian.js";
 import { sidewalkGeometry } from "./city-sidewalk.js";
 import { streetTreeGeometry } from "./city-street-tree.js";
+import { createCityPaving, mapCityPaving } from "./city-paving.js";
 import { createSkyscraper } from "./skyscraper.js";
 
 const colors = {
@@ -62,21 +63,34 @@ export function createCity(
     owned.clear();
     palette.clear();
   }
-  function material(surface: CitySurface, color: number) {
+  function material(
+    surface: CitySurface,
+    color: number,
+    geometry: BufferGeometry,
+  ) {
     const key = surface + "/" + color;
     let value = palette.get(key);
     if (!value) {
+      const custom = materialFor?.(surface, color);
+      if (!custom && (surface === "slab" || surface === "curb"))
+        mapCityPaving(geometry, surface === "curb");
       value =
-        materialFor?.(surface, color) ??
+        custom ??
         own(
-          new StandardMaterial({
-            baseColor: [
-              srgbToLinear(((color >>> 16) & 255) / 255),
-              srgbToLinear(((color >>> 8) & 255) / 255),
-              srgbToLinear((color & 255) / 255),
-              1,
-            ],
-          }),
+          surface === "slab" || surface === "curb"
+            ? createCityPaving(
+                surface === "curb",
+                (options.curbHeight ?? 0.15) + (surface === "curb" ? 0.01 : 0),
+                own,
+              )
+            : new StandardMaterial({
+                baseColor: [
+                  srgbToLinear(((color >>> 16) & 255) / 255),
+                  srgbToLinear(((color >>> 8) & 255) / 255),
+                  srgbToLinear((color & 255) / 255),
+                  1,
+                ],
+              }),
         );
       palette.set(key, value);
     }
@@ -94,7 +108,10 @@ export function createCity(
     const geometry = own(build());
     for (let i = 0; i < positions.length; i++) {
       const mesh = own(
-        new Mesh(geometry, material(surface, paints?.[i] ?? colors[surface])),
+        new Mesh(
+          geometry,
+          material(surface, paints?.[i] ?? colors[surface], geometry),
+        ),
       );
       mesh.name = surface;
       if (seeds) mesh.metadata = { seed: seeds[i] };
