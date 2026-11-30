@@ -116,6 +116,7 @@ export type {
   GltfPrimitiveMode,
   GltfGaussianSplats,
   GltfPrimitiveRecord,
+  GltfCustomAttribute,
   GltfSceneRecord,
   GltfSkinRecord,
 } from "./gltf.js";

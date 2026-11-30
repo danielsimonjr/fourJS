@@ -428,4 +428,10 @@ GLB scene export intersects each mesh's draw range with its material groups. It 
 
 Use `await renderTargetToAscii(renderer, target)` after drawing a frame into a readable render target. It returns top-down monospace text. Set `color: true` for preformatted HTML, `alpha: true` to retain opacity, or `block: true` to color cell backgrounds. The character ramp, sampling resolution, inversion and HTML font scale are configurable.
 
+### LightWave 3 materials
+
 For textured LWO3 models, pass `readImage(url, context)` to `createNativeLwoLoader`. Return top-row-first RGBA8 texels with width and height. Image paths resolve relative to the model URL or the optional LightWave content directory `resourcePath`. Alternatively, pass a map of authored image paths to decoded texels as `instantiateLwo(asset, { images })`. Each instance owns its textures and releases them on disposal. Normal maps take precedence over bump maps. Roughness and metallic maps share a native packed texture and require matching UVs and wrapping.
+
+### Transform gizmo
+
+Create a `TransformControls` from `@fourjs/input` and attach the object to edit. Construct `new TransformGizmo(controls, pointerInput)`, add it to the scene, and include its `pickables` in the pointer input’s candidate callback. Call `gizmo.update()` before picking or rendering when the camera, selection or edit mode changes. The helper follows the edited pivot and keeps a constant apparent size in perspective and orthographic views. Dispose it to release its meshes and pointer bindings.

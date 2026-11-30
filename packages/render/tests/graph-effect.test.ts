@@ -26,6 +26,7 @@ import {
   createBloomPasses,
   createDepthOfFieldPass,
   createAmbientOcclusionPass,
+  createScreenSpaceReflectionPass,
   ColorLutEffect,
   RenderTarget,
   Renderable,
@@ -418,4 +419,57 @@ it("validates occlusion inputs and follows camera projection and target resize",
     { intensity: -1 },
   ])
     expect(() => createAmbientOcclusionPass({ ...options, ...bad })).toThrow();
+});
+
+it("validates reflection attachments and updates projection and image-size uniforms after setup", () => {
+  const source = new RenderTarget({
+      width: 32,
+      height: 16,
+      depthTexture: true,
+    }),
+    camera = new PerspectiveCamera(),
+    destination = target(),
+    options = { source, camera };
+  const pass = createScreenSpaceReflectionPass(options);
+  validateEffectRenderPass(pass);
+  const uniforms = (pass.effect as GraphEffect).uniforms!;
+  expect(uniforms.settings).toEqual([4, 0.12, 0.5, 1]);
+  expect(uniforms.clearDepth).toBe(1);
+  expect(uniforms.orthographic).toBe(0);
+  source.resize(20, 12);
+  source.reversedDepthBuffer = true;
+  expect(uniforms.sourceSize).toEqual([20, 12]);
+  expect(uniforms.clearDepth).toBe(0);
+  const projection = copyCameraProjection(
+    camera,
+    new Matrix4(),
+    "reversed-zero-to-one",
+  );
+  expect(uniforms.projection).toEqual(Array.from(projection.elements));
+  expect(uniforms.inverse).toEqual(Array.from(projection.invert().elements));
+  const normalTarget = target();
+  validateEffectRenderPass(
+    createScreenSpaceReflectionPass({
+      ...options,
+      target: destination,
+      normals: normalTarget.colorTexture,
+    }),
+  );
+  expect(
+    (createScreenSpaceReflectionPass(options).effect as GraphEffect).graph,
+  ).toBe((pass.effect as GraphEffect).graph);
+  for (const invalid of [
+    { source: destination },
+    { target: source },
+    { target: destination, normals: destination.colorTexture },
+    { opacity: -1 },
+    { opacity: 2 },
+    { maxDistance: NaN },
+    { maxDistance: 0 },
+    { thickness: 0 },
+  ]) {
+    expect(() =>
+      createScreenSpaceReflectionPass({ ...options, ...invalid }),
+    ).toThrow(RangeError);
+  }
 });
