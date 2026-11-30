@@ -7,14 +7,23 @@ import {
   createFullscreenViewport,
   resolveWorldTransforms,
 } from "@fourjs/scene";
-import { WebglRenderer, registerStandardPipeline } from "@fourjs/render-webgl";
-import { WebgpuRenderer } from "@fourjs/render-webgpu";
+import {
+  WebglRenderer,
+  registerStandardPipeline,
+  registerNodeMaterialPipeline,
+} from "@fourjs/render-webgl";
+import {
+  WebgpuRenderer,
+  registerWebgpuNodeMaterialPipeline,
+} from "@fourjs/render-webgpu";
 async function probe(
   backend: "webgl" | "webgpu",
   documents: unknown[],
   uuid: string,
 ) {
   registerStandardPipeline();
+  registerNodeMaterialPipeline();
+  registerWebgpuNodeMaterialPipeline();
   const r = backend === "webgl" ? new WebglRenderer() : new WebgpuRenderer();
   await r.initialize({ canvas: document.createElement("canvas") });
   const t = new Texture({
