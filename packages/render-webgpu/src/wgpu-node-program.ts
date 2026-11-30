@@ -541,6 +541,8 @@ function nodeExpression(
       return node.kind === "modelMatrix" ? "node.model" : "node.viewProjection";
     case "modelViewProjection":
       return "(node.viewProjection * node.model)";
+    case "faceDirection":
+      return "select(-1.0, 1.0, frontFacing)";
     case "time":
       return context.timeExpression;
     case "compose":
@@ -904,7 +906,12 @@ fn matcapUv(position:vec3<f32>, normal:vec3<f32>, eye:vec3<f32>)->vec2<f32> {
     "  // WebGL clip depth [-w, w] onto WebGPU's [0, w]; see wgpu-unlit.ts.\n";
   code += `  output.position = vec4<f32>(clip.x, clip.y, ${forwardClipZ}, clip.w);\n`;
   code += "  return output;\n}\n\n@fragment\nfn ";
-  code += `${FRAGMENT_ENTRY_POINT}(input : VertexOutput) -> @location(0) vec4<f32> {\n`;
+  const facing = graph.nodes.some(
+    (node, i) => node.kind === "faceDirection" && analysis.colorReachable[i],
+  )
+    ? ", @builtin(front_facing) frontFacing : bool"
+    : "";
+  code += `${FRAGMENT_ENTRY_POINT}(input : VertexOutput${facing}) -> @location(0) vec4<f32> {\n`;
   code += emitLocals(graph, context, analysis.colorReachable, "fragment");
   code += `  let c = n${String(graph.color)};\n`;
   // §57's opacity multiplies the graph's alpha — the family rule, packed per

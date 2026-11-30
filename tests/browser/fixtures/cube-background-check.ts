@@ -317,7 +317,13 @@ export function registerCubeBackgroundTest(): void {
       (gpu) => window.planarSurfaceProbe(gpu),
       info.project.name === "webgpu",
     );
-    expect(values.map((v) => v.mode)).toEqual(["reflection", "refraction"]);
+    expect(values.map((v) => v.mode)).toEqual([
+      "reflection",
+      "refraction",
+      "dudv",
+    ]);
+    expect(values[2].fullFrameError).toBeLessThan(0.35);
+    expect(values[2].changedPixels).toBeGreaterThan(20);
     for (const v of values)
       expect(v.error, JSON.stringify(values)).toBeLessThanOrEqual(3);
     expect(values[0].centerColors[0]).not.toEqual(values[1].centerColors[0]);
@@ -511,6 +517,27 @@ export function registerCubeBackgroundTest(): void {
     expect(samples[2][1]).toBeCloseTo(128, 0);
     expect(samples[3][2]).toBeCloseTo(128, 0);
     expect(frames[2].samples[0][0]).toBeCloseTo(128, 0);
+  });
+  test("41-sample bokeh matches r187 under perspective and orthographic projection", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "bokeh-rings-page.ts", "[data-bokeh-rings='ready']");
+    const frames = await page.evaluate(
+      (gpu) => window.bokehRingProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    for (const [i, f] of frames.entries()) {
+      expect(f.error, JSON.stringify(frames)).toBeLessThanOrEqual(2);
+      expect(f.minAlpha).toBe(255);
+      if (i % 3 === 0) {
+        expect(f.change[0]).toBeLessThan(50);
+        expect(f.change[1]).toBeGreaterThan(2000);
+      }
+      if (i % 3 === 2) {
+        expect(f.change[1]).toBeLessThan(50);
+        expect(f.change[0]).toBeGreaterThan(2000);
+      }
+    }
   });
   test("arcball rings render at the picked pivot on native targets", async ({
     page,
