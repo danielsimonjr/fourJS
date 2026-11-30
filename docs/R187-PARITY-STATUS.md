@@ -110,4 +110,4 @@ Candidate follow-ups ordered by dependency and testability:
 
 Partial. Seeded TreeGenerator branch positions, normals and indices match r187. Native physical bark uses a baked local-space grain atlas. [Geometry comparison](../packages/geometry/tests/tree-geometry.test.mjs) · [GPU appearance comparison](../tests/browser/fixtures/tree-generator-page.ts) Native forest placement and canopy generation have seeded comparisons. [Forest tests](../packages/geometry/tests/forest-placement.test.ts)
 
-Detailed skyscrapers preserve façade zones and averaged room materials. [Seeded geometry](../packages/geometry/tests/skyscraper.test.mjs) · [Rendered façades](../tests/browser/fixtures/skyscraper-page.ts)
+Detailed skyscrapers preserve façade zones and averaged room materials. Close views also compare furnished flats and stocked shops from opposite sides of each pane on WebGL2 and WebGPU. [Seeded geometry](../packages/geometry/tests/skyscraper.test.mjs) · [Rendered façades](../tests/browser/fixtures/skyscraper-page.ts)

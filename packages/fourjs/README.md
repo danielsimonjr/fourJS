@@ -613,7 +613,7 @@ Three shader node JSON can be imported with `parseThreeShaderNode(input, builder
 
 Pass one of the city generator's shape records as the building options and position the result at the corresponding lot center. `skyscraperGeometry(options)` from `@fourjs/geometry` exposes the triangles, draw groups and native `partId`, `roomCenter`, and `roomSize` attributes for custom shaders.
 
-The standard facade uses a seed-selected stone palette, tiled masonry and native normal maps. Glazing uses r187's averaged-room color and lamp selection. The `interiors: false` option keeps rooms dark, and `relief: false` removes the masonry normal map. The distant material uses baked masonry detail. The reference shader's view-dependent furnished rooms and world-space soot are outside this implementation.
+The standard façade uses a seed-selected stone palette, tiled masonry and native normal maps. Glazing defaults to averaged room colors. Pass `{ interiors: true }` as the second argument to see furnished flats and shops. Each pixel follows the camera ray through its pane to cupboards, curtains, sofas, stocked shelves, counters and shop displays. Register the node material pipeline for the active renderer (`registerNodeMaterialPipeline()` on WebGL2 or `registerWebgpuNodeMaterialPipeline()` on WebGPU). The close-up glass shader combines its film and room lights with ambient and directional lighting. World-space weathering noise and environment reflections remain outside that glass shader. The `interiors: false` option keeps rooms dark, and `relief: false` removes the masonry normal map.
 
 ### Procedural trees
 
