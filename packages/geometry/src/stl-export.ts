@@ -4,6 +4,8 @@ import type { BufferGeometry } from "./buffer-geometry.js";
 /** A triangle mesh and its optional affine transform into the output coordinate system. */
 export interface StlMesh {
   geometry: BufferGeometry;
+  /** Optional posed vertex positions in the same local frame and index order. */
+  positions?: Float32Array;
   transform?: Matrix4;
 }
 
@@ -42,12 +44,20 @@ function visitFacets(
   const normal = new Vector3();
   const side = new Vector3();
 
-  for (const { geometry, transform } of meshes) {
+  for (const {
+    geometry,
+    transform,
+    positions = geometry.positions,
+  } of meshes) {
     assertTriangles(geometry);
-    const { indices, positions, drawCount } = geometry;
+    const { indices, drawCount } = geometry;
+    const mirrored = transform !== undefined && transform.determinant() < 0;
+    if (positions.length !== geometry.positions.length)
+      throw new RangeError("STL posed positions must match the geometry.");
     for (let face = 0; face < drawCount; face += 3) {
       for (let corner = 0; corner < 3; corner++) {
-        const index = 3 * (indices?.[face + corner] ?? face + corner);
+        const local = face + (mirrored && corner > 0 ? 3 - corner : corner);
+        const index = 3 * (indices?.[local] ?? local);
         const vertex = vertices[corner];
         vertex.set(
           positions[index],
