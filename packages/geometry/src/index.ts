@@ -228,7 +228,11 @@ export { splitMeshEdges } from "./split-edges.js";
 export { creasedNormalsGeometry } from "./creased-normals.js";
 export { computeTangents } from "./tangent-frames.js";
 
-export { transformGeometry, centerGeometry } from "./transform-geometry.js";
+export {
+  transformGeometry,
+  centerGeometry,
+  orientGeometry,
+} from "./transform-geometry.js";
 export {
   computeMorphBoundingBox,
   computeMorphBoundingSphere,
