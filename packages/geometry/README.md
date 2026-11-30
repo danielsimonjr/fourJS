@@ -15,6 +15,10 @@ smoothing threshold in radians. Coincident triangle corners can share shading
 across UV seams. The default threshold is 60 degrees, and zero gives flat
 shading. The output owns its expanded attribute streams.
 
+## UV layout inspection
+
+`uvLayoutSvg(geometry, options)` exports a texture-coordinate diagram with triangle outlines, face numbers and vertex IDs. Select either UV channel and an integer tile, or disable labels to view dense meshes.
+
 ## Projecting decals
 
 `decalGeometry` clips base mesh triangles to an oriented projector and returns a world-space triangle mesh. Attach the decal mesh to a world-space root with an identity transform. A negative width or height mirrors its projected UVs. The output includes interpolated normals when the source supplies them.
@@ -157,4 +161,4 @@ Custom PLY properties use the scalar type of the supplied typed array. Ordinary 
 
 `buildMeshletLODs(geometry, { ratios, maxTriangles, firstTriangle, triangleCount })` builds indexed levels that share welded vertex attributes. The first ratio must be 1 and later ratios must decrease. Topology and attribute seams can limit simplification. Each level records source triangle IDs, a local-space displacement bound, and spatial clusters with bounding spheres and optional backface cones. Dispose the returned geometry after its last user.
 
-`uvLayoutSvg(geometry, options)` exports a texture-coordinate diagram with triangle outlines, face numbers and vertex IDs. Select either UV channel and an integer tile, or disable labels to view dense meshes.
+Pass `planeSurface`, `kleinSurface`, `mobiusSurface`, or `mobiusTubeSurface` directly to `parametricGeometry` to generate a subdivided surface with normals and UVs.

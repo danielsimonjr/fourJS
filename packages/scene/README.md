@@ -52,3 +52,9 @@ To save a reusable animation, call `bakeRetargetClip(source, target, clip, optio
 Use `frameCameraWindow(camera, eye, bottomLeft, bottomRight, topLeft)` for a tracked display or portal. Supply the eye and rectangle in the camera parent's coordinates and refit when either moves. The helper sets the camera pose and lens, keeps its clip distances, and preserves the off-axis window when switching backend depth conventions.
 
 Register distance levels with `lod.addLevel(node, distance, hysteresis)`. Hysteresis is the fraction of the entry distance retained when approaching a level, from 0 through 1. Rendering and picking use distance divided by camera zoom and keep separate histories for each camera. Set `autoUpdate = false` and call `lod.update(camera)` to control switching explicitly. `getCurrentLevel(camera)` reports that camera's index, and `removeLevel(distance)` detaches the registered subtree.
+
+## Rectangular area lights
+
+`new RectAreaLight({ width: 2, height: 0.5, intensity: 3, color: [1, 0.8, 0.6] })` creates a one-sided, uniformly emitting panel. The panel occupies its local XY plane and shines along local −Z. Its width and height are full side lengths. Rotation and parent scaling transform the emitting rectangle. Intensity is linear radiance per unit projected area, so doubling the area doubles the total emitted flux.
+
+WebGL2 and WebGPU integrate the finite emitter against Lambert and Standard material lobes using sixteen Gaussian quadrature samples per fragment. Each rectangle occupies one of the eight positional-light slots. Very close receivers and nearly mirror-smooth highlights can reveal the finite sampling density. The direct-light pass integrates unshadowed emission.
