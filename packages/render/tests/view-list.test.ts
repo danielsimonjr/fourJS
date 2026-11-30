@@ -635,3 +635,33 @@ describe("per-view LOD", () => {
     );
   });
 });
+
+it("shares zoom-adjusted hysteresis with picking, independently per camera, including manual updates", () => {
+  const scene = new Scene(),
+    lod = new LOD(),
+    near = quad(),
+    far = quad();
+  scene.add(lod.addLevel(near, 0).addLevel(far, 10, 0.2));
+  const a = orthoView(),
+    b = orthoView();
+  a.camera.zoom = 2;
+  const draw = (v: ReturnType<typeof orthoView>) =>
+    buildViewRenderList(frameList(scene), v.view, [])[0].geometry;
+  a.camera.transform.position.set(0, 0, 18);
+  b.camera.transform.position.set(0, 0, 9);
+  expect(draw(a)).toBe(near.geometry);
+  a.camera.transform.position.set(0, 0, 20);
+  expect(draw(a)).toBe(far.geometry);
+  a.camera.transform.position.set(0, 0, 17);
+  expect(draw(a)).toBe(far.geometry);
+  expect(draw(b)).toBe(near.geometry);
+  expect(lod.getCurrentLevel(a.camera)).toBe(1);
+  expect(lod.getCurrentLevel()).toBe(0);
+  lod.autoUpdate = false;
+  a.camera.transform.position.set(0, 0, 1);
+  expect(draw(a)).toBe(far.geometry);
+  expect(lod.update(a.camera)).toBe(near);
+  expect(draw(a)).toBe(near.geometry);
+  expect(lod.removeLevel(10)).toBe(true);
+  expect(lod.removeLevel(10)).toBe(false);
+});

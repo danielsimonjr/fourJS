@@ -8,6 +8,9 @@ export { Sphere } from "./sphere.js";
 export { hsvToRGB, rgbToHSV, type ColorHSV } from "./hsv.js";
 export type { ColorRGB, ColorRGBA, ColorSpace } from "./color.js";
 export {
+  type ColorHSL,
+  hslToRGB,
+  rgbToHSL,
   linearToSrgb,
   linearToSrgbRGB,
   linearToSrgbRGBA,
