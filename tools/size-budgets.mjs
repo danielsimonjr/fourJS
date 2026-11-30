@@ -6,8 +6,8 @@
  *
  * WebGL reversed depth: the selectable framebuffer format, clip convention,
  * projection and comparison state stay reachable through renderer initialization.
- * Against the depth-comparison branch, first-3d measured 59.35 → 59.94 kB,
- * particles 59.37 → 59.92, UI 67.88 → 68.48 and soft-body 57.48 → 58.07.
+ * Against the shared depth foundation, first-3d measured 59.36 → 59.94 kB,
+ * particles 59.38 → 59.92, UI 67.91 → 68.48 and soft-body 57.48 → 58.07.
  *
  * Selectable material depth predicates: same-toolchain A/B on b9749115 measured
  * first-3d 59.20 → 59.35 kB, UI 67.76 → 67.88, Canvas 19.75 → 19.83

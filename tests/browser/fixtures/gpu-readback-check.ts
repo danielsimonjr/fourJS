@@ -411,6 +411,11 @@ export function registerGpuReadbackTest(): void {
       await window.fourWorldClippingProbe!("webgl", true),
       await window.fourWorldClippingProbe!("webgl", true, true),
     ]);
+    const [boundsForward, boundsReversed] = await page.evaluate(async () => [
+      await window.fourBoundsVisibilityProbe!("webgl"),
+      await window.fourBoundsVisibilityProbe!("webgl", true),
+    ]);
+    expect(boundsReversed).toEqual(boundsForward);
     expect(shadowReversed.shadows).toEqual(shadowForward.shadows);
     expect(shadowReversed.fullCaster).toEqual(shadowForward.fullCaster);
   });
