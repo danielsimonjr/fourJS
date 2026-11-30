@@ -608,15 +608,17 @@ export class ShaderGraphBuilder {
     });
   }
 
-  /** Reads one 2D color texel without filtering at integer pixel coordinates and a mip level. */
+  /** Reads one unfiltered color texel. For array and volume textures, z selects the layer or depth slice. */
   loadTexel(
     name: string,
     coordinate: ShaderOperand,
     level: ShaderOperand = 0,
+    dimension: MaterialTexture["dimension"] = "2d",
   ): ShaderExpression {
     return this.push({
       kind: "texture",
       name,
+      ...(dimension !== "2d" && { dimension }),
       load: true,
       uv: this.expression(coordinate).nodeId,
       level: this.expression(level).nodeId,

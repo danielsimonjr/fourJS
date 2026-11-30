@@ -189,6 +189,7 @@ export class ShaderFunction {
               node.name,
               values[node.uv],
               values[node.level!],
+              node.dimension,
             );
             break;
           }

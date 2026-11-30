@@ -277,7 +277,7 @@ function nodeExpression(
         : VARYING_NAMES[node.name];
     case "texture":
       if (node.load)
-        return `texelFetch(s_${node.name}, ivec2(n${String(node.uv)}), int(n${String(node.level)}))`;
+        return `texelFetch(s_${node.name}, ${node.dimension === "array" || node.dimension === "3d" ? "ivec3" : "ivec2"}(n${String(node.uv)}), int(n${String(node.level)}))`;
       if (node.integer)
         return `vec4(texelFetch(s_${node.name}, clamp(ivec2(n${node.uv}), ivec2(0), textureSize(s_${node.name},0)-ivec2(1)), 0))`;
       if (node.grad)

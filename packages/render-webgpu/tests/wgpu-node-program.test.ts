@@ -2406,3 +2406,35 @@ it("compiles scalar and vector searches with a real loop break", () => {
     expect(code).toContain("n2 = f32(i); break;");
   }
 });
+
+it("emits texel loads with explicit lod for 2D, array and 3D samplers", () => {
+  for (const dimension of ["2d", "array", "3d"] as const) {
+    const code = emitShaderGraphWgsl({
+      domain: "surface",
+      nodes: [
+        {
+          kind: "constant",
+          type: dimension === "2d" ? "vec2" : "vec3",
+          value: dimension === "2d" ? [0, 0] : [0, 0, 0],
+        },
+        { kind: "constant", type: "float", value: [1] },
+        {
+          kind: "texture",
+          name: "image",
+          load: true,
+          dimension,
+          uv: 0,
+          level: 1,
+        },
+      ],
+      color: 2,
+    }).code;
+    const coord =
+      dimension === "2d"
+        ? "vec2<i32>(n0)"
+        : dimension === "3d"
+          ? "vec3<i32>(n0)"
+          : "vec2<i32>(n0.xy), i32(n0.z)";
+    expect(code).toContain(`textureLoad(t_image, ${coord}, i32(n1))`);
+  }
+});

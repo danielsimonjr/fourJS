@@ -532,8 +532,15 @@ function nodeExpression(
         : `input.${VARYING_NAMES[node.name]}`;
     case "texture": {
       const uv = `n${String(node.uv)}`;
-      if (node.load)
-        return `textureLoad(t_${node.name}, vec2<i32>(${uv}), i32(n${String(node.level)}))`;
+      if (node.load) {
+        const coords =
+          node.dimension === "array"
+            ? `vec2<i32>(${uv}.xy), i32(${uv}.z)`
+            : node.dimension === "3d"
+              ? `vec3<i32>(${uv})`
+              : `vec2<i32>(${uv})`;
+        return `textureLoad(t_${node.name}, ${coords}, i32(n${String(node.level)}))`;
+      }
       if (node.integer)
         return `vec4<f32>(textureLoad(t_${node.name},clamp(vec2<i32>(${uv}),vec2<i32>(0),vec2<i32>(textureDimensions(t_${node.name}))-vec2<i32>(1)),0))`;
       const fn =
