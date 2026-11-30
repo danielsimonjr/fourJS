@@ -216,10 +216,9 @@ async function boundedAudioReference() {
       player.setBuffer(buffer);
       player.offset = offset;
       player.duration = duration;
-      player
-        .setLoop(loop)
-        .setLoopStart(128 / hz)
-        .setLoopEnd(384 / hz);
+      player.setLoop(loop);
+      player.setLoopStart(128 / hz);
+      player.setLoopEnd(384 / hz);
       player.play(delay);
     } else {
       const player = new AudioBufferPlayer(ctx, buffer, ctx.destination);
