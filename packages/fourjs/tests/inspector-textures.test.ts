@@ -1,0 +1,152 @@
+import { expect, it, vi } from "vitest";
+import { Texture } from "@fourjs/render";
+import { TextureInspector } from "../src/diagnostics.js";
+
+class Element extends EventTarget {
+  attrs = new Map<string, string>();
+  textContent: string | null = null;
+  children: Element[] = [];
+  value = "";
+  removed = false;
+  putImageData = vi.fn();
+  clearRect = vi.fn();
+  ownerDocument = { createElement: () => new Element() };
+  getContext() {
+    return {
+      createImageData: (width: number, height: number) => ({
+        data: new Uint8ClampedArray(4 * width * height),
+      }),
+      putImageData: this.putImageData,
+      clearRect: this.clearRect,
+    };
+  }
+  setAttribute(k: string, v: string) {
+    this.attrs.set(k, v);
+  }
+  append(...els: Element[]) {
+    this.children.push(...els);
+  }
+  remove() {
+    this.removed = true;
+  }
+}
+const gpu = () => ({
+  render: vi.fn(),
+  renderEffect: vi.fn(),
+  readPixels: vi.fn(() =>
+    Promise.resolve(new Uint8Array([1, 2, 3, 255, 4, 5, 6, 255]).buffer),
+  ),
+});
+const tex = () => new Texture({ width: 1, height: 2, data: new Uint8Array(8) });
+it("shares reads, flips rows and releases only the inspector's targets", async () => {
+  const host = new Element(),
+    renderer = gpu(),
+    source = tex(),
+    next = tex(),
+    inspect = new TextureInspector(host, renderer, 1, 2);
+  await inspect.refresh();
+  inspect.remove("missing");
+  expect(inspect.selected).toBeNull();
+  inspect.add("A", source);
+  const frame = inspect.refresh();
+  expect(inspect.refresh()).toBe(frame);
+  await frame;
+  const [select, canvas, status] = host.children[0].children;
+  expect(canvas.putImageData.mock.calls[0][0].data).toEqual(
+    Uint8ClampedArray.of(4, 5, 6, 255, 1, 2, 3, 255),
+  );
+  expect(status.textContent).toBe("1 × 2");
+  inspect.add("B", next);
+  inspect.add("B", source);
+  select.value = "B";
+  select.dispatchEvent(new Event("change"));
+  await inspect.refresh();
+  expect(inspect.selected).toBe("B");
+  inspect.add("B", next);
+  await inspect.refresh();
+  next.dispose();
+  await expect(inspect.refresh()).rejects.toThrow(/disposed/);
+  expect(status.textContent).toMatch(/disposed/);
+  inspect.remove("B");
+  await inspect.refresh();
+  expect(inspect.selected).toBe("A");
+  inspect.remove("A");
+  await inspect.refresh();
+  expect(inspect.selected).toBeNull();
+  expect(status.textContent).toBe("");
+  await expect(inspect.select("gone")).rejects.toThrow(/Unknown/);
+  inspect.dispose();
+  inspect.dispose();
+  expect(source.disposed).toBe(false);
+  expect(host.children[0].removed).toBe(true);
+  source.dispose();
+});
+it("skips stale selections before drawing or painting and waits for pending GPU work on disposal", async () => {
+  const renderer = gpu(),
+    host = new Element(),
+    inspect = new TextureInspector(host, renderer, 1, 2),
+    source = tex();
+  let settle!: () => void;
+  const started = new Promise<void>((resolve) =>
+    renderer.readPixels.mockImplementationOnce(() => {
+      resolve();
+      return new Promise<ArrayBuffer>((done) => {
+        settle = () => done(new ArrayBuffer(8));
+      });
+    }),
+  );
+  inspect.add("one", source);
+  inspect.add("two", source);
+  const stale = inspect.select("two");
+  await started;
+  const pending = inspect.select("one");
+  inspect.dispose();
+  settle();
+  await Promise.all([stale, pending]);
+  expect(host.children[0].children[1].putImageData).not.toHaveBeenCalled();
+  expect(renderer.readPixels).toHaveBeenCalledTimes(1);
+  expect(source.disposed).toBe(false);
+  source.dispose();
+});
+it("rejects unsupported sources and invalid preview sizes", async () => {
+  const renderer = gpu(),
+    host = new Element();
+  expect(() => new TextureInspector(host, renderer, 0, 2)).toThrow(
+    /dimensions/,
+  );
+  const broken = new Element();
+  Object.assign(broken.ownerDocument, {
+    createElement: () => ({ getContext: () => null }),
+  });
+  expect(() => new TextureInspector(broken, renderer)).toThrow(/2D canvas/);
+  const inspect = new TextureInspector(host, renderer),
+    t = tex();
+  const disposed = tex();
+  disposed.dispose();
+  const unsupported = [
+    new Texture({
+      width: 1,
+      height: 1,
+      dimension: "array",
+      depth: 2,
+      data: new Uint8Array(8),
+    }),
+    new Texture({
+      width: 1,
+      height: 1,
+      format: "rgba8uint",
+      filter: "nearest",
+      data: new Uint8Array(4),
+    }),
+    disposed,
+  ];
+  for (const input of unsupported) {
+    expect(() => inspect.add("bad", input)).toThrow();
+    input.dispose();
+  }
+  expect(() => inspect.add("", t)).toThrow();
+  inspect.dispose();
+  expect(() => inspect.add("late", t)).toThrow();
+  await expect(inspect.select(null)).rejects.toThrow();
+  t.dispose();
+});
