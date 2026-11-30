@@ -269,3 +269,19 @@ it("clips rays against the hull and matches r187 for inside and outside origins"
   ).toBeNull();
   expect(target.toArray()).toEqual([4, 5, 6]);
 });
+
+it("finds representable exit points even when the ray parameter exceeds double precision range", () => {
+  const size = 1e308;
+  const hull = new ConvexHull(
+    cube.map(({ x, y, z }) => point(x * size, y * size, z * size)),
+  );
+  const target = new Vector3();
+  const ray = new Ray(
+    new Vector3(9e307, 0, 0),
+    new Vector3(-Number.MIN_VALUE, 0, 0),
+  );
+  expect(hull.intersectsRay(ray)).toBe(true);
+  expect(hull.intersectRay(ray, target)).toBe(target);
+  expect(target.x / size).toBeCloseTo(-1, 14);
+  expect([target.y, target.z]).toEqual([0, 0]);
+});
