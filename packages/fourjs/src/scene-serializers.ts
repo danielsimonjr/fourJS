@@ -1824,6 +1824,11 @@ export function registerRenderSerializers(
             ...(camera.view ? { view: { ...camera.view } } : {}),
             ...(camera.zoom === 1 ? {} : { zoom: camera.zoom }),
             ...(camera.filmGauge === 35 ? {} : { filmGauge: camera.filmGauge }),
+            ...(camera.focus === 10
+              ? {}
+              : {
+                  focus: camera.focus === Infinity ? "infinity" : camera.focus,
+                }),
             ...(camera.filmOffset === 0
               ? {}
               : { filmOffset: camera.filmOffset }),
@@ -2042,7 +2047,9 @@ export function registerRenderSerializers(
               "zoom",
               "filmGauge",
               "filmOffset",
+              "focus",
             ]),
+            ...(data.focus === "infinity" ? { focus: Infinity } : {}),
             ...(data.far === "infinity" ? { far: Infinity } : {}),
             autoAspect: data.autoAspect !== false,
           });

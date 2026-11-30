@@ -10,10 +10,14 @@ import { Camera, type PerspectiveCamera } from "./camera.js";
 export interface StereoCameraOptions {
   /** Eye-to-eye distance in source-camera units. Defaults to 0.064. */
   eyeSeparation?: number;
-  /** Distance at which both eyes project a point to the same position. Defaults to 10. Infinity gives parallel frusta. */
+  /** Override for the source perspective camera’s focus distance. Infinity gives parallel frusta. */
   convergence?: number;
   /** Multiplier on the source image aspect for one eye. Defaults to 0.5 for two equal side-by-side views. */
   aspect?: number;
+  /** Visibility mask for the left eye. Defaults to the source camera’s mask. */
+  leftLayers?: number;
+  /** Visibility mask for the right eye. Defaults to the source camera’s mask. */
+  rightLayers?: number;
 }
 
 class StereoEye extends Camera {
@@ -47,9 +51,13 @@ export class StereoCamera {
   /** Eye-to-eye distance in source-camera units. */
   eyeSeparation: number;
   /** Zero-disparity distance along the source camera's forward axis. */
-  convergence: number;
+  convergence: number | undefined;
   /** Ratio of one eye viewport's aspect to the source viewport's aspect. */
   aspect: number;
+  /** Optional masks override source layers independently for each eye. */
+  leftLayers?: number;
+  /** Optional right-eye visibility mask. */
+  rightLayers?: number;
   readonly #left = new StereoEye();
   readonly #right = new StereoEye();
   readonly #world = new Matrix4();
@@ -57,8 +65,10 @@ export class StereoCamera {
 
   constructor(options: StereoCameraOptions = {}) {
     this.eyeSeparation = options.eyeSeparation ?? 0.064;
-    this.convergence = options.convergence ?? 10;
+    this.convergence = options.convergence;
     this.aspect = options.aspect ?? 0.5;
+    this.leftLayers = options.leftLayers;
+    this.rightLayers = options.rightLayers;
     this.#left.transform.matrixAutoUpdate =
       this.#right.transform.matrixAutoUpdate = false;
   }
@@ -78,7 +88,7 @@ export class StereoCamera {
     depthRange: DepthRange = "negative-one-to-one",
   ): void {
     if (
-      !(this.convergence > 0) ||
+      !((this.convergence ?? source.focus) > 0) ||
       !(this.aspect > 0 && Number.isFinite(this.aspect)) ||
       !(this.eyeSeparation >= 0 && Number.isFinite(this.eyeSeparation))
     ) {
@@ -101,14 +111,16 @@ export class StereoCamera {
     const p = source.projectionMatrix.elements;
     const halfWidth = (source.near * this.aspect) / p[0];
     const halfHeight = source.near / p[5];
-    const shift = (offset * source.near) / this.convergence;
+    const shift = (offset * source.near) / (this.convergence ?? source.focus);
     eye.left = (p[8] - 1) * halfWidth - shift;
     eye.right = (p[8] + 1) * halfWidth - shift;
     eye.top = (p[9] + 1) * halfHeight;
     eye.bottom = (p[9] - 1) * halfHeight;
     eye.near = source.near;
     eye.far = source.far;
-    eye.layers = source.layers;
+    eye.layers =
+      (eye === this.#left ? this.leftLayers : this.rightLayers) ??
+      source.layers;
     this.#eyeWorld.makeTranslation(offset, 0, 0).premultiply(this.#world);
     eye.transform.setLocalMatrix(this.#eyeWorld);
     eye.updateViewMatrix();
