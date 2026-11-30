@@ -48,16 +48,16 @@ it("assembles seeded towers and street draws in r187 world-space, sharing and re
   }
 });
 it.each([
-  [{ curbRadius: 0 }, 2],
-  [{ curbHeight: 0 }, 0],
-] as const)("matches curb layout for %o", (curb, expected) => {
+  ["square corners", { curbRadius: 0 }, 2],
+  ["street-only curb removal", { curbHeight: 0 }, 0],
+] as const)("supports %s", (_, curb, count) => {
   const surface = new UnlitMaterial();
   const city = createCity(
     { lotsX: 1, lotsZ: 1, blocksX: 1, blocksZ: 1, ...curb },
     () => surface,
   );
   try {
-    expect(city.root.children[1].children).toHaveLength(expected);
+    expect(city.root.children[1].children).toHaveLength(count);
   } finally {
     city.dispose();
     surface.dispose();
