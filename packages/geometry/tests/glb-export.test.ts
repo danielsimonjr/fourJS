@@ -609,3 +609,48 @@ it("validates animated targets, keyframe timing, component counts and unit quate
     ),
   ).toThrow(/TRS/);
 });
+
+it("validates typed instance streams when exporting a mesh hierarchy directly", () => {
+  const geometry = new BufferGeometry({
+    positions: Float32Array.of(0, 0, 0, 1, 0, 0, 0, 1, 0),
+  });
+  type Stream = Float32Array | Uint32Array;
+  const encode = (
+    attributes: Map<string, Stream>,
+    count = 1,
+    withMesh = true,
+  ) =>
+    exportMeshHierarchyGlb(
+      [
+        {
+          geometry: withMesh ? geometry : undefined,
+          instances: { count, attributes },
+        },
+      ],
+      [0],
+    );
+  const valid = new Map<string, Stream>([
+    ["TRANSLATION", Float32Array.of(0, 1, 2)],
+    ["SCALE", Float32Array.of(1, 1, 1)],
+    ["ROTATION", Float32Array.of(0, 0, 0, 1)],
+    ["_ID", Uint32Array.of(4294967295)],
+    ["_PAIR", Float32Array.of(0, 1)],
+    ["_COLOR_0", Float32Array.of(0, 1, 0, 1)],
+  ]);
+  expect(json(encode(valid)).accessors.at(-3)?.componentType).toBe(5125);
+  expect(() => encode(valid, 1, false)).toThrow(/mesh/);
+  expect(() => encode(valid, 1.5)).toThrow(/count/);
+  expect(() => encode(valid, 0)).toThrow(/count/);
+  expect(() => encode(new Map())).toThrow(/attributes/);
+  for (const [key, stream] of [
+    ["SCALE", new Uint32Array(3)],
+    ["SCALE", new Float32Array(2)],
+    ["ROTATION", new Float32Array(4)],
+    ["_TOO_WIDE", new Float32Array(5)],
+    ["_COLOR_0", new Uint32Array(3)],
+    ["_COLOR_0", new Float32Array(2)],
+    ["POSITION", new Float32Array(3)],
+    ["_CUSTOM", Float32Array.of(NaN)],
+  ] as const)
+    expect(() => encode(new Map([[key, stream]]))).toThrow(RangeError);
+});
