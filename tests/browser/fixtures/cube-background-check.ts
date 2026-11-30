@@ -836,6 +836,21 @@ export function registerCubeBackgroundTest(): void {
       frames[0].actual.slice(12, 16),
     );
   });
+  test("integer texel coordinates fetch exact color mip levels like r187 textureLoad", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "texel-load-page.ts", "[data-texel-load='ready']");
+    const frames = await page.evaluate(
+      (gpu) => window.texelLoadProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    for (const { actual, expected } of frames) expect(actual).toEqual(expected);
+    expect(frames.map((f) => f.actual.filter((_, i) => i % 4 === 0))).toEqual([
+      [64, 72, 80, 88],
+      [20, 20, 36, 36],
+      [60, 60, 60, 60],
+    ]);
+  });
   test("surface discard preserves depth holes like r187 TSL Discard", async ({
     page,
   }, info) => {

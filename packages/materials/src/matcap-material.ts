@@ -1,3 +1,7 @@
+import {
+  graphDisplacedPosition,
+  type GraphDisplacementOptions,
+} from "./graph-displacement.js";
 import { graphTextureUv } from "./graph-texture-uv.js";
 import type { TextureUvTransform } from "./texture-uv-transform.js";
 import type { MaterialOptions } from "./material.js";
@@ -6,7 +10,8 @@ import type { NodeMaterial } from "./node-material.js";
 import type { MaterialTexture } from "./texture.js";
 
 /** Capture texture, optional UV-mapped albedo, and shared render state. */
-export interface MatcapMaterialOptions extends MaterialOptions {
+export interface MatcapMaterialOptions
+  extends MaterialOptions, GraphDisplacementOptions {
   /** Optional capture image. An absent capture uses the r187 grey gradient. */
   matcap?: MaterialTexture;
   /** Authored albedo UV channel and affine transform. */
@@ -34,6 +39,10 @@ export function createMatcapMaterial(
 ): NodeMaterial {
   const {
     matcap,
+    displacementMap,
+    displacementScale,
+    displacementBias,
+    displacementMapTransform,
     color = [1, 1, 1, 1],
     map,
     mapTransform,
@@ -67,7 +76,20 @@ export function createMatcapMaterial(
       : state.side === "double"
         ? normal.multiply(builder.faceDirection())
         : normal;
-  const uv = builder.matcapUv(builder.attribute("position"), oriented);
+  const textures: Record<string, MaterialTexture> = {};
+  const uniforms: Record<string, readonly number[]> = { tint: color };
+  const position = graphDisplacedPosition(
+    builder,
+    {
+      displacementMap,
+      displacementScale,
+      displacementBias,
+      displacementMapTransform,
+    },
+    textures,
+    uniforms,
+  );
+  const uv = builder.matcapUv(position, oriented);
   const capture = matcap
     ? builder.sampler("matcap", uv).swizzle("xyz")
     : uv.swizzle("y").multiply(0.6).add(0.2);
@@ -90,8 +112,9 @@ export function createMatcapMaterial(
   );
   return builder.build({
     ...state,
-    uniforms: { tint: color },
+    uniforms,
     textures: {
+      ...textures,
       ...(matcap && { matcap }),
       ...(map && { map }),
       ...(sampleAlphaMap && { alphaMap: sampleAlphaMap }),

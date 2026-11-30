@@ -444,3 +444,32 @@ it("keeps a storage search scalar and reflects the needle through function inlin
     /matching element/,
   );
 });
+
+it("keeps unfiltered color texel coordinates and mip level through function inlining", () => {
+  const b = new ShaderGraphBuilder("surface");
+  b.output.color = b.loadTexel(
+    "albedo",
+    b.uniform("xy", "vec2"),
+    b.uniform("lod", "float"),
+  );
+  const fn = new ShaderFunction({
+    name: "load",
+    graph: b.graph(),
+    parameters: ["xy", "lod"],
+  });
+  const c = new ShaderGraphBuilder("surface");
+  c.output.color = fn.call(c, [1, 2], 2);
+  expect(c.graph().nodes[c.graph().color]).toMatchObject({
+    kind: "texture",
+    load: true,
+    name: "albedo",
+  });
+  const effect = new ShaderGraphBuilder("screen");
+  expect(() => effect.typeOf(effect.loadTexel("source", [1, 2]))).toThrow(
+    /2D surface/,
+  );
+  expect(() => b.typeOf(b.loadTexel("albedo", 1))).toThrow(/uv must be vec2/);
+  expect(() => c.typeOf(c.loadTexel("albedo", [0, 1]).bias(1))).toThrow(
+    /explicit mip/,
+  );
+});

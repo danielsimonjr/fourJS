@@ -309,11 +309,17 @@ export function parseThreeMaterial(
     return texture;
   }
   bind("map", get("map"));
+  const displacement =
+    distance || matcap
+      ? {
+          displacementMap: bind("displacementMap", get("displacementMap")),
+          displacementScale: num("displacementScale", 1),
+          displacementBias: num("displacementBias", 0),
+          displacementMapTransform: transforms.displacementMap,
+        }
+      : {};
   if (distance) {
     const alphaMap = bind("alphaMap", get("alphaMap"));
-    const displacementMap = bind("displacementMap", get("displacementMap")),
-      displacementScale = num("displacementScale", 1),
-      displacementBias = num("displacementBias", 0);
     if (flatShading || vertexColors || fields.size)
       fail("distance material " + [...fields].join(", "));
     return {
@@ -325,10 +331,7 @@ export function parseThreeMaterial(
         ...options.distanceReference,
         map: config.map ?? undefined,
         alphaMap,
-        displacementMap,
-        displacementScale,
-        displacementBias,
-        displacementMapTransform: transforms.displacementMap,
+        ...displacement,
         mapTransform: transforms.map,
         alphaMapTransform: transforms.alphaMap,
         alphaCutoff: alpha,
@@ -358,6 +361,7 @@ export function parseThreeMaterial(
       material: createMatcapMaterial({
         ...state,
         matcap: capture,
+        ...displacement,
         alphaMap,
         alphaCutoff: alpha,
         alphaHash,

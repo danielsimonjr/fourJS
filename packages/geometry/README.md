@@ -146,6 +146,8 @@ texture coordinates and indexed triangles from the supplied function.
 
 The GLB hierarchy exporter accepts named transform channels with STEP, LINEAR or CUBICSPLINE interpolation. Each animation target uses local translation, rotation and scale. Time accessors store their first and last sample and are independent of vertex buffers.
 
+`deinterleaveGeometry(geometry)` replaces live `InterleavedStream` fields with independently editable packed attributes on that geometry. Names that referenced the same field still share one packed attribute. Other geometries can continue using the original stream. Native built-in position, normal, UV and morph arrays already use contiguous storage.
+
 `mergeAttributes(streams)` concatenates compatible native vertex or instance attributes into independent storage. Contiguous and interleaved fields can be mixed when their scalar type, component width, normalization, input rate and semantic agree. Binary16 attributes retain their packed words.
 
 `mergeGeometries(meshes)` combines compatible geometry streams in draw order. Named vertex inputs retain their storage type, component width, normalization and external semantic. Each source must supply matching named inputs. Instance inputs must also have the same values across all sources, since a merged draw reads one shared stream per instance. Pass `true` as a second argument to assign one material group per source mesh, or `"preserve"` to retain each source’s material intervals within its draw span.

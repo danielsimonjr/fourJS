@@ -608,6 +608,21 @@ export class ShaderGraphBuilder {
     });
   }
 
+  /** Reads one 2D color texel without filtering at integer pixel coordinates and a mip level. */
+  loadTexel(
+    name: string,
+    coordinate: ShaderOperand,
+    level: ShaderOperand = 0,
+  ): ShaderExpression {
+    return this.push({
+      kind: "texture",
+      name,
+      load: true,
+      uv: this.expression(coordinate).nodeId,
+      level: this.expression(level).nodeId,
+    });
+  }
+
   /** Model-to-clip transform for the current view and draw. */
   modelViewProjection(): ShaderExpression {
     return this.push({ kind: "modelViewProjection" });
@@ -644,6 +659,7 @@ export class ShaderGraphBuilder {
       uv: node.uv,
       ...(node.dimension && { dimension: node.dimension }),
       ...(node.integer && { integer: node.integer }),
+      ...(node.load && { load: true }),
       ...(mode === "grad"
         ? {
             grad: [

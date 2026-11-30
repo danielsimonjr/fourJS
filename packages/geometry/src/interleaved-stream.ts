@@ -1,3 +1,4 @@
+import type { BufferGeometry } from "./buffer-geometry.js";
 import {
   BufferAttribute,
   type AttributeArray,
@@ -149,4 +150,22 @@ class InterleavedField extends BufferAttribute {
       }
     source.markDirty(start, end - start);
   }
+}
+
+/** Replace each live interleaved field on a geometry with independent packed storage, preserving shared attribute identity. */
+export function deinterleaveGeometry(geometry: BufferGeometry): BufferGeometry {
+  if (geometry.disposed)
+    throw new Error("Cannot deinterleave disposed geometry.");
+  if (!geometry.attributes) return geometry;
+  const copies = new Map<InterleavedField, BufferAttribute>();
+  for (const [name, field] of geometry.attributes.entries()) {
+    if (!(field instanceof InterleavedField)) continue;
+    let copy = copies.get(field);
+    if (!copy) {
+      copy = field.clone();
+      copies.set(field, copy);
+    }
+    geometry.setAttribute(name, copy);
+  }
+  return geometry;
 }

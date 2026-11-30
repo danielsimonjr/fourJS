@@ -66,10 +66,21 @@ window.matcapDefaultProbe = async (gpu) => {
   });
   const rows = [];
   try {
-    for (const variant of ["gradient", "paint", "tinted-map"]) {
+    for (const variant of [
+      "gradient",
+      "paint",
+      "tinted-map",
+      "displaced",
+      "biased",
+    ]) {
       const rm = new T.MeshMatcapMaterial({
         matcap: variant === "paint" ? threeTextures[0] : null,
         map: variant === "tinted-map" ? threeTextures[1] : null,
+        displacementMap: ["displaced", "biased"].includes(variant)
+          ? threeTextures[1]
+          : null,
+        displacementScale: 1.8,
+        displacementBias: variant === "biased" ? -1.8 : 0,
         color: variant === "tinted-map" ? 0x88ccff : 0xffffff,
       });
       const { material } = parseThreeMaterial(rm.toJSON(), {
@@ -86,19 +97,21 @@ window.matcapDefaultProbe = async (gpu) => {
         resolveWorldTransforms(scene);
         renderer.render(
           scene,
-          [createFullscreenViewport(c)],
+          [{ ...createFullscreenViewport(c), clearColor: [0, 0, 0, 1] }],
           undefined,
           target,
         );
         ref.setRenderTarget(rt);
         ref.render(rs, rc);
         const bytes = new Uint8Array(await renderer.readPixels(target)),
-          expected = new Uint8Array(4);
-        ref.readRenderTargetPixels(rt, 16, 16, 1, 1, expected);
+          expected = new Uint8Array(32 * 32 * 4);
+        ref.readRenderTargetPixels(rt, 0, 0, 32, 32, expected);
         const offset = 4 * (16 * 32 + 16);
         rows.push([
-          Array.from(bytes.slice(offset, offset + 3)),
-          Array.from(expected.slice(0, 3)),
+          ...[bytes, expected].map((image) => [
+            ...image.slice(offset, offset + 3),
+            image.filter((value, i) => i % 4 === 0 && value > 0).length,
+          ]),
         ]);
       }
       scene.remove(mesh);
