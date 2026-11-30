@@ -58,3 +58,7 @@ The reference class stores a list of subcameras and per-camera culling configura
 writeThreeCamera writes finite camera lenses, local transforms, independent metadata, layer masks, disabled tiles and nested cameras or plain groups. A caller can provide original asset UUIDs. Native scene serialization also preserves infinite clipping and focus. [ObjectLoader round-trip tests](../../packages/fourjs/tests/three-camera-writing.test.mjs)
 
 CubeCamera.activeMipmapLevel captures directly into an independently retained mip level. Rig layer masks apply to every face. Both backend readback fixtures verify that the base stays fixed while the selected mip changes with the visibility mask.
+
+### CameraHelper
+
+`CameraHelper(camera)` draws 25 line segments and follows the camera’s world transform. After changing the lens, refresh the camera projection and call `helper.update()`. Use `helper.setColors(frustum, cone, up, target, cross)` with linear RGB triples to distinguish the guide components. Supply a finite second argument to bound an infinite far plane. The existing `CameraFrustumGeometry` remains available for a compact 15-line guide. [Transformed camera and color comparisons](../../packages/fourjs/tests/camera-helper.test.mjs)
