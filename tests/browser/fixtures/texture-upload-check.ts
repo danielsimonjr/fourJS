@@ -102,6 +102,30 @@ export function registerTextureUploadTest(): void {
       expect(row.error).toBeLessThan(8);
     }
   });
+  test("compares native city car paint, glass and lamps with r187", async ({
+    page,
+  }, info) => {
+    test.setTimeout(90000);
+    await loadProbe(page, "city-car-page.ts", "[data-city-car='ready']");
+    const rows = await page.evaluate(
+      (gpu) => window.cityCarProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    for (const row of rows) {
+      expect(row.shape / row.pixels, JSON.stringify(row)).toBeLessThan(0.005);
+      expect(row.pixels).toBeGreaterThan(600);
+      expect(row.error, JSON.stringify(row)).toBeLessThan(10);
+      if (!row.lit) {
+        expect(row.expectedBright).toBeGreaterThan(100);
+        expect(row.overlap, JSON.stringify(row)).toBeGreaterThan(
+          0.7 * row.expectedBright,
+        );
+        expect(row.overlap, JSON.stringify(row)).toBeGreaterThan(
+          0.7 * row.bright,
+        );
+      }
+    }
+  });
   test("renders detailed seeded skyscraper facades against r187", async ({
     page,
   }, info) => {

@@ -603,7 +603,7 @@ The `fourJS/geometry` entry point includes `streetlightGeometry`, `trafficlightG
 
 `pedestrianGeometry("walk" | "stand", height)` returns a posed pedestrian with face, clothing, accessory and shoe regions. `pedestrianInstances(city.furniture.people)` separates walking and standing placements, applies individual body proportions and preserves each person's appearance seed.
 
-`carGeometry("sedan" | "suv" | "taxi")` supplies the corresponding shell, windows, wheels and trim, including SUV rails and taxi signage. `carInstances(city.furniture.cars)` groups placements by body and converts their paint to linear RGB.
+`carGeometry("sedan" | "suv" | "taxi")` supplies the corresponding shell, windows, wheels and trim, including SUV rails and taxi signage. `carInstances(city.furniture.cars)` groups placements by body and converts their paint to linear RGB. `createCityCarSurface(type)` supplies a shaded geometry and caches each `material(packedSrgbPaint)` for that body. Its 512-texel-square UV atlas encodes rounded glass and rubber seals, door seams, mirrors, spokes, painted fascia, and HDR headlights, taillights and taxi signs. The roughness and metallic maps respond to native scene lights. Call `dispose()` on the surface to release its geometry, materials and textures. `createCity()` uses these surfaces for vehicles without a caller-supplied material.
 
 writeThreeCamera exports a native perspective or orthographic camera hierarchy to Three.js ObjectLoader JSON. It preserves local transforms, view tiles, physical lens settings, metadata and layer masks. Plain Group and camera descendants are supported, and the optional identifier resolver can reuse imported asset UUIDs.
 

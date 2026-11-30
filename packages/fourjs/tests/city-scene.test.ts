@@ -47,19 +47,24 @@ it("assembles seeded towers and street draws in r187 world-space, sharing and re
     ref.dispose();
   }
 });
-it("supports square corners, street-only curb removal and caller material failures", () => {
-  const options = { lotsX: 1, lotsZ: 1, blocksX: 1, blocksZ: 1 };
+it.each([
+  [{ curbRadius: 0 }, 2],
+  [{ curbHeight: 0 }, 0],
+] as const)("matches curb layout for %o", (curb, expected) => {
   const surface = new UnlitMaterial();
+  const city = createCity(
+    { lotsX: 1, lotsZ: 1, blocksX: 1, blocksZ: 1, ...curb },
+    () => surface,
+  );
   try {
-    const square = createCity({ ...options, curbRadius: 0 }, () => surface);
-    expect(square.root.children[1].children).toHaveLength(2);
-    square.dispose();
-    const level = createCity({ ...options, curbHeight: 0 }, () => surface);
-    expect(level.root.children[1].children).toHaveLength(0);
-    level.dispose();
+    expect(city.root.children[1].children).toHaveLength(expected);
   } finally {
+    city.dispose();
     surface.dispose();
   }
+});
+it("reports caller material failures and the detailed tower limit", () => {
+  const options = { lotsX: 1, lotsZ: 1, blocksX: 1, blocksZ: 1 };
   expect(() =>
     createCity(options, () => {
       throw Error("surface");
