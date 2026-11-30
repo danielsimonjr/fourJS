@@ -1,5 +1,5 @@
 export { extrusionLayers } from "./extrusion-layers.js";
-export { mergeGroups } from "./merge-groups.js";
+export { mergeGroups, splitGeometryByMaterial } from "./merge-groups.js";
 export {
   packUnsignedNormals,
   unpackUnsignedNormals,

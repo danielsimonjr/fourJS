@@ -1,16 +1,11 @@
 import {
   geometryPrimitiveRange,
+  copyGeometryStreams,
   type BufferGeometry,
   type GeometryGroup,
 } from "./buffer-geometry.js";
 
-/**
- * Reorders visible primitives into one indexed draw group per material.
- * Overlapping groups retain each draw. Gaps and incomplete primitives are omitted.
- * Vertex streams stay in place and the resulting draw range covers the rebuilt index.
- */
-export function mergeGroups(geometry: BufferGeometry): BufferGeometry {
-  if (!geometry.groups.length) return geometry;
+function groupedIndices(geometry: BufferGeometry) {
   const spans = geometry.groups
     .map((group) => ({
       ...geometryPrimitiveRange(geometry, group),
@@ -35,10 +30,42 @@ export function mergeGroups(geometry: BufferGeometry): BufferGeometry {
     for (let i = span.start; i < span.start + span.count; i++)
       indices[offset++] = source ? source[i] : i;
   }
+  return { indices, groups };
+}
+
+/**
+ * Reorders visible primitives into one indexed draw group per material.
+ * Overlapping groups retain each draw. Gaps and incomplete primitives are omitted.
+ * Vertex streams stay in place and the resulting draw range covers the rebuilt index.
+ */
+export function mergeGroups(geometry: BufferGeometry): BufferGeometry {
+  if (!geometry.groups.length) return geometry;
+  const { indices, groups } = groupedIndices(geometry);
   geometry.indices = indices;
   geometry.clearGroups();
   for (const group of groups)
     geometry.addGroup(group.start, group.count, group.materialIndex);
   geometry.setDrawRange(0, Infinity);
   return geometry;
+}
+
+/** Extract independent nonindexed geometry for each material represented by complete primitives in the active draw range. */
+export function splitGeometryByMaterial(
+  geometry: BufferGeometry,
+): { materialIndex: number; geometry: BufferGeometry }[] {
+  if (geometry.disposed)
+    throw new RangeError("Cannot split disposed geometry.");
+  const { indices, groups } = groupedIndices(geometry);
+  return groups
+    .filter((group) => group.count > 0)
+    .map((group) => {
+      const part = copyGeometryStreams(
+        geometry,
+        indices.subarray(group.start, group.start + group.count),
+      );
+      if (geometry.drawRange.instanceCount !== undefined)
+        part.drawRange.instanceCount = geometry.drawRange.instanceCount;
+      part.instanceTinted = geometry.instanceTinted;
+      return { materialIndex: group.materialIndex, geometry: part };
+    });
 }

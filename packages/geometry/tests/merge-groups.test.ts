@@ -1,7 +1,11 @@
 import * as ref from "three";
 import { mergeGroups as reference } from "three/addons/utils/BufferGeometryUtils.js";
 import { expect, it } from "vitest";
-import { BufferGeometry, mergeGroups } from "../src/index.js";
+import {
+  BufferGeometry,
+  mergeGroups,
+  splitGeometryByMaterial,
+} from "../src/index.js";
 
 it.each([true, false])(
   "matches r187 material ordering, overlap and Infinity with indexing %s",
@@ -55,4 +59,26 @@ it("retains large vertex IDs on unindexed meshes", () => {
   mesh.addGroup(65535, 3);
   mergeGroups(mesh);
   expect(mesh.indices).toEqual(new Uint32Array([65535, 65536, 65537]));
+});
+
+it("extracts overlapping material intervals without changing the source, omitting incomplete primitives", () => {
+  const src = new BufferGeometry({
+    mode: "lines",
+    positions: Float32Array.from({ length: 18 }, (_, i) => i),
+  });
+  src.addGroup(0, 4, 2);
+  src.addGroup(2, 4, 1);
+  src.addGroup(0, 1, 0);
+  src.setDrawRange(0, 5);
+  const out = splitGeometryByMaterial(src);
+  expect(out.map((x) => x.materialIndex)).toEqual([1, 2]);
+  expect(out[0].geometry.positions).toEqual(src.positions.slice(6, 12));
+  expect(out[1].geometry.positions).toEqual(src.positions.slice(0, 12));
+  expect(src.indices).toBeUndefined();
+  src.drawRange.instanceCount = 3;
+  expect(splitGeometryByMaterial(src)[0].geometry.drawRange.instanceCount).toBe(
+    3,
+  );
+  src.dispose();
+  expect(() => splitGeometryByMaterial(src)).toThrow(/disposed/);
 });
