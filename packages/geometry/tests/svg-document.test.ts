@@ -523,3 +523,27 @@ it("resolves forward gradient references and preserves independently authored st
   expect(svgGradientPaint(doc.gradients, "red")).toBeUndefined();
   expect(svgGradientPaint(doc.gradients, undefined)).toBeUndefined();
 });
+
+it("expands forward use references with independent paint, nested uses and symbols", () => {
+  const xml = `<?xml version="1.0"?><svg><!-- defs later --><use href="#s" x="5" transform="scale(2)" fill="red"/>
+<defs><symbol id="s"><use href="#p" y="3"/></symbol><g id="p"><line x2="2"/></g></defs>
+<use href="#p" fill="blue"><line x2="1"/></use><use href="#missing"/><use href="external.svg#p"/></svg>`;
+  const paths = parseSvgDocument(xml).paths;
+  expect(paths.map((p) => p.fill)).toEqual(["red", "blue", "blue"]);
+  expect(paths[0].path.polylines()[0].points).toMatchObject([
+    { x: 10, y: 6 },
+    { x: 14, y: 6 },
+  ]);
+});
+it("terminates cyclic fragment references and bounds repeated expansion", () => {
+  const cycle =
+    '<svg><defs><g id="a"><use href="#a"/><line x2="1"/></g></defs><use href="#a"/></svg>';
+  expect(parseSvgDocument(cycle).paths).toHaveLength(1);
+  const xml =
+    '<svg><defs><g id="g"><line x2="1"/><line x2="2"/></g></defs>' +
+    '<use href="#g"/>'.repeat(12) +
+    "</svg>";
+  expect(() =>
+    parseSvgDocument(xml, { maximumTextLength: xml.length }),
+  ).toThrow(/expansion/);
+});

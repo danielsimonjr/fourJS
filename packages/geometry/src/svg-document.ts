@@ -188,7 +188,26 @@ export function parseSvgDocument(
     },
   ];
 
-  while (scanner.index < svg.length) {
+  // Index local fragment targets lazily, including forward references in definitions.
+  let targets: Map<string, readonly [number, number]> | undefined;
+  const instances: {
+    end: number;
+    resume: number;
+    depth: number;
+    start: number;
+  }[] = [];
+  const activeTargets = new Set<number>();
+  let expandedLength = 0;
+  while (scanner.index < svg.length || instances.length) {
+    const instance = instances.at(-1);
+    if (instance && scanner.index >= instance.end) {
+      scanner.index = instance.resume;
+      stack.length = instance.depth;
+      activeTargets.delete(instance.start);
+      instances.pop();
+      continue;
+    }
+    const tagStart = scanner.index;
     const ch = svg.charCodeAt(scanner.index);
     if (ch !== CHAR_LT) {
       scanner.index += 1;
@@ -250,7 +269,9 @@ export function parseSvgDocument(
       }
       continue;
     }
-    if (defsDepth || SKIP_TREE.has(tag.name)) {
+    const referencedSymbol =
+      tag.name === "symbol" && instance?.start === tagStart;
+    if (defsDepth || (SKIP_TREE.has(tag.name) && !referencedSymbol)) {
       if (!tag.selfClosing) {
         skipElementTree(scanner, tag.name);
       }
@@ -267,6 +288,38 @@ export function parseSvgDocument(
         skipElementTree(scanner, tag.name);
       }
       continue;
+    }
+    if (tag.name === "use") {
+      const href = tag.attributes.get("href");
+      if (href?.startsWith("#")) {
+        targets ??= indexSvgTargets(svg);
+        const target = targets.get(href.slice(1));
+        if (target && !activeTargets.has(target[0])) {
+          const x = svgLength(tag.attributes.get("x"), 0);
+          const y = svgLength(tag.attributes.get("y"), 0);
+          current.transform.multiply(
+            new Matrix3().fromArray([1, 0, 0, 0, 1, 0, x, y, 1]),
+          );
+          expandedLength += target[1] - target[0];
+          if (expandedLength > limit)
+            throw new FourError(
+              "UNTRUSTED_INPUT_REJECTED",
+              "SVG use expansion exceeds maximumTextLength.",
+            );
+          // Parse the referenced node under this use's presentation, then return to its children.
+          if (!tag.selfClosing) stack.push(current);
+          instances.push({
+            start: target[0],
+            end: target[1],
+            resume: scanner.index,
+            depth: stack.length,
+          });
+          activeTargets.add(target[0]);
+          stack.push(current);
+          scanner.index = target[0];
+          continue;
+        }
+      }
     }
     const built = elementPath(tag.name, tag.attributes, options);
     if (built !== undefined) {
@@ -296,6 +349,32 @@ export function parseSvgDocument(
     paths,
     gradients: resolveSvgGradients(definitions, parseTransform, svgLength),
   };
+}
+
+function indexSvgTargets(text: string): Map<string, readonly [number, number]> {
+  const scanner = { text, index: 0 };
+  const starts: { id: string | undefined; start: number }[] = [];
+  const targets = new Map<string, readonly [number, number]>();
+  while (scanner.index < text.length) {
+    const start = text.indexOf("<", scanner.index);
+    if (start < 0) break;
+    scanner.index = start;
+    const next = text.charCodeAt(start + 1);
+    if (next === CHAR_BANG) skipComment(scanner);
+    else if (next === CHAR_QMARK) skipProcessingInstruction(scanner);
+    else if (next === CHAR_SLASH) {
+      readCloseTag(scanner);
+      const entry = starts.pop();
+      if (entry?.id && targets.get(entry.id)?.[0] === entry.start)
+        targets.set(entry.id, [entry.start, scanner.index]);
+    } else {
+      const tag = readOpenTag(scanner);
+      const id = tag.attributes.get("id");
+      if (id && !targets.has(id)) targets.set(id, [start, scanner.index]);
+      if (!tag.selfClosing) starts.push({ id, start });
+    }
+  }
+  return targets;
 }
 
 function effectiveLimit(value: number | undefined): number {

@@ -342,6 +342,8 @@ Each entry in `parseSvgDocument(svg).paths` exposes `strokeStyle` with inherited
 
 Inline `style` declarations on SVG elements and groups override matching presentation attributes for fill, stroke, fill rule, stroke width, caps, joins, miter limit and display. Children inherit the resolved presentation. Inline declarations support local `!important` priority. Embedded stylesheets match simple class and ID selectors, including comma-separated lists in document order. Class names apply in the element’s authored order, then its ID, then inline declarations. Rules can appear in nested definitions. Complex selectors and conditional rules remain outside this parser.
 
+Local `<use>` references instantiate shapes, groups and symbols in document order, including nested and forward references. Instances inherit paint from the use element and apply its x/y translation and transform. Cyclic edges are skipped. Aggregate expanded source size follows `maximumTextLength`. External references and symbol viewport resizing remain unsupported.
+
 For local linear and radial gradient paints, call `svgGradientPaint(document.gradients, entry.fill)` or pass the stroke paint string. It returns the resolved gradient coordinates, sorted color/opacity stops, spread method, units and transform. Definitions can inherit stops and attributes through forward fragment references. This import supplies paint data for a renderer; it does not bake gradient textures.
 
 ## Authored morph bounds
