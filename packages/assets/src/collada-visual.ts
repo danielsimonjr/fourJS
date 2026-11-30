@@ -325,7 +325,11 @@ export function applyColladaTransformAnimation(
         for (const t of tracks) {
           if (t.sid !== op.sid) continue;
           let component: number | undefined;
-          if (t.member) component = ["X", "Y", "Z", "ANGLE"].indexOf(t.member);
+          if (t.member)
+            component =
+              op.kind === "skew" && t.member === "ANGLE"
+                ? 0
+                : ["X", "Y", "Z", "ANGLE"].indexOf(t.member);
           else if (t.row !== undefined) {
             const row = Number(t.row);
             if (t.column !== undefined) {
