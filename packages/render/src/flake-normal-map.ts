@@ -1,3 +1,4 @@
+import { createMulberry32 } from "@fourjs/math";
 import { ImageBitmapTexture, type ImageReadSurface } from "./host-texture.js";
 
 /** Fresh host 2D surface for drawing the procedural normal field. */
@@ -19,10 +20,15 @@ export interface FlakeSurface extends ImageReadSurface {
     | null;
 }
 
-/** Draws 4,000 oriented flakes into a fresh host canvas and returns a linear normal map. Defaults to Math.random. Supply a source returning values in [0, 1) for repeatable output. */
+function defaultFlakeRandom(): () => number {
+  const stream = createMulberry32();
+  return () => stream.nextFloat01();
+}
+
+/** Draws 4,000 oriented flakes into a fresh host canvas and returns a linear normal map. Defaults to a fresh deterministic Mulberry32 stream. Supply a source returning values in [0, 1) for repeatable output. */
 export function createFlakeNormalMap(
   surface: FlakeSurface,
-  random: () => number = Math.random,
+  random = defaultFlakeRandom(),
 ): ImageBitmapTexture {
   const ctx = surface.getContext("2d");
   if (!ctx)

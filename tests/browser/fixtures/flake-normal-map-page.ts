@@ -1,3 +1,4 @@
+import { createMulberry32 } from "@fourjs/math";
 import { createFlakeNormalMap } from "@fourjs/render";
 import { FlakesTexture } from "three/addons/textures/FlakesTexture.js";
 
@@ -16,11 +17,11 @@ function compareFlakes(defaults: boolean) {
   let texture: ReturnType<typeof createFlakeNormalMap> | undefined;
   const saved = Math.random;
   try {
-    Math.random = rng();
     texture = defaults
       ? createFlakeNormalMap(surface)
       : createFlakeNormalMap(surface, rng());
-    Math.random = rng();
+    const referenceRandom = createMulberry32();
+    Math.random = defaults ? () => referenceRandom.nextFloat01() : rng();
     const reference = defaults
       ? new FlakesTexture()
       : new FlakesTexture(width, height);
