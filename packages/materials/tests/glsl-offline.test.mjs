@@ -210,3 +210,18 @@ it("unrolls counted loops with signed stride, scoped indices and zero iterations
   ).toThrow(/expansion/);
   expect(() => compile("for(int i=0;i<3;i++){i=1.;}")).toThrow(/assignment/);
 });
+
+it("requires loop-local exits and preserves lexical boundaries across helper calls", () => {
+  for (const exit of ["break", "continue"]) {
+    expect(() =>
+      transpileGlsl("vec4 shade(vec2 uv){" + exit + ";return vec4(1.);}"),
+    ).toThrow(/requires a loop/);
+    expect(() =>
+      transpileGlsl(
+        "float bad(){" +
+          exit +
+          ";return 0.;}vec4 shade(vec2 uv){for(int i=0;i<1;i++){float x=bad();}return vec4(0.);}",
+      ),
+    ).toThrow(/requires a loop/);
+  }
+});
