@@ -20,6 +20,8 @@ _Added 2026-08-09 (gaps `R-23`, `R-16`, `R-8`): the sections above listed neithe
 
 For a morphing StandardMaterial mesh, `mesh.geometry` exposes its current CPU pose for rendering, bounds, and picking. Read `mesh.bindGeometry` for authored positions, normals, tangents, and morph targets. CPU skinning applies the same morph weights before joint deformation.
 
+Weighted native StandardMaterial meshes automatically use CPU skinning. Switching to a GPU-skinned surface selects the requested GPU or bone-texture mode when its palette fits.
+
 ## HDR output
 
 Create a linear scene target with `format: "rgba16float"` when the initialized renderer reports `capabilities.floatRenderTargets`. WebGPU supports the format directly. WebGL 2 requires `EXT_color_buffer_float`. Render the scene to that target and present its colour texture through a final effect pass.
