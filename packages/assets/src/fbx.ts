@@ -28,6 +28,7 @@ export interface FbxMesh {
 
 /** Static mesh definitions and scene placements from an FBX 7 document. */
 export interface FbxAsset {
+  readonly animations?: readonly import("./fbx-animation.js").FbxAnimationStack[];
   readonly morphChannels?: ReadonlyMap<string, readonly FbxMorphChannel[]>;
   readonly meshes: readonly FbxMesh[];
   readonly textureBindings: ReadonlyMap<
@@ -197,7 +198,7 @@ function buildMesh(
   };
 }
 
-/** Loads static mesh definitions from ASCII and binary FBX 7.x files. */
+/** Loads mesh definitions, scene bindings and animation stacks from ASCII and binary FBX 7.x files. */
 export function createFbxLoader(
   options: MeshLoaderOptions = {},
 ): AssetLoader<FbxAsset> {
@@ -222,6 +223,7 @@ export function createFbxLoader(
         return {
           meshes,
           models: table.finish(meshes),
+          animations: table.animations.finish(table.edges),
           skins: table.skins(meshes),
           bindPoses: table.deformations.poses,
           materials: table.materials,
@@ -241,6 +243,26 @@ export function createFbxLoader(
         reject("Missing FBX Objects.");
       const meshes: FbxMesh[] = [];
       for (const node of objects.children) {
+        if (
+          [
+            "AnimationStack",
+            "AnimationLayer",
+            "AnimationCurveNode",
+            "AnimationCurve",
+          ].includes(node.key)
+        ) {
+          table.animations.resource(
+            node.key,
+            node.values,
+            node.children.some((field) => field.key === "KeyTime")
+              ? array(node, "KeyTime")
+              : [],
+            node.children.some((field) => field.key === "KeyValueFloat")
+              ? array(node, "KeyValueFloat")
+              : [],
+          );
+          continue;
+        }
         if (node.key === "Pose" && node.values[2] === "BindPose") {
           for (const pose of node.children.filter(
             (n) => n.key === "PoseNode",
@@ -355,6 +377,7 @@ export function createFbxLoader(
       return {
         meshes,
         models: table.finish(meshes),
+        animations: table.animations.finish(table.edges),
         skins: table.skins(meshes),
         bindPoses: table.deformations.poses,
         materials: table.materials,
