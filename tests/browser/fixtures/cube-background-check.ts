@@ -1015,6 +1015,18 @@ export function registerCubeBackgroundTest(): void {
       [blue, blue, blue, blue].flat(),
     ]);
   });
+  test("vector predicate reductions match r187 TSL any and all", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "shader-mat2-page.ts", "[data-shader-mat2='ready']");
+    const frames = await page.evaluate(
+      (gpu) => window.shaderMat2Probe(gpu, "reduction"),
+      info.project.name === "webgpu",
+    );
+    for (const { actual, expected } of frames) expect(actual).toEqual(expected);
+    expect(frames[0].actual.slice(12)).toEqual([0, 0, 0, 255]);
+    expect(frames[1].actual.slice(0, 4)).toEqual([255, 255, 0, 255]);
+  });
   test("scalar logic matches the r187 TSL truth tables", async ({
     page,
   }, info) => {

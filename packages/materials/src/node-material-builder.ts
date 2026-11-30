@@ -232,6 +232,27 @@ export class ShaderExpression {
     return this.compare("==", 0);
   }
 
+  /** Returns one if any component of a numeric vector is nonzero. */
+  any(): ShaderExpression {
+    return this.#reducePredicate("or");
+  }
+
+  /** Returns one if every component of a numeric vector is nonzero. */
+  all(): ShaderExpression {
+    return this.#reducePredicate("and");
+  }
+
+  #reducePredicate(operation: "or" | "and"): ShaderExpression {
+    const type = this.#builder.typeOf(this);
+    if (type !== "vec2" && type !== "vec3" && type !== "vec4")
+      throw new RangeError("Shader predicate reduction requires a vector.");
+    const components = type === "vec2" ? "y" : type === "vec3" ? "yz" : "yzw";
+    let result = this.swizzle("x");
+    for (const component of components)
+      result = result[operation](this.swizzle(component));
+    return result;
+  }
+
   /** Selects a value at runtime. A nonzero scalar chooses the first alternative. */
   choose(whenTrue: ShaderOperand, whenFalse: ShaderOperand): ShaderExpression {
     return this.#builder.ternary("choose", this, whenTrue, whenFalse);
