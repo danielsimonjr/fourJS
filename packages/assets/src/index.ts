@@ -245,6 +245,8 @@ export {
   createSplatLoader,
   type GaussianSplatAsset,
 } from "./gaussian-splat.js";
+
+export { createPvrLoader, type PvrMip, type PvrTexture } from "./pvr.js";
 export { createKtx1TextureLoader, type Ktx1TextureOptions } from "./ktx1.js";
 export { createDdsTextureLoader, type DdsTextureOptions } from "./dds.js";
 export { createTgaTextureLoader, type TgaTextureOptions } from "./tga.js";
