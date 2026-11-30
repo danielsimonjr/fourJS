@@ -28,8 +28,8 @@
  * rectangle (§48), ids `fourjs-svg-clip-<viewIndex>` (so two renderers sharing
  * one document would collide). The `points` string is allocated per triangle
  * per frame (§7b; acceptable for the SVG tier). Every other item kind is counted in {@link SvgRenderer.skippedItems}
- * and skipped, with one development warning per kind. Triangles with any
- * vertex at or behind the camera plane (`w <= 0`) are dropped.
+ * and skipped, with one development warning per kind. Triangles are clipped
+ * against the viewing depth interval in homogeneous coordinates.
  *
  * ## Coordinates (§7a, §48)
  *
@@ -39,6 +39,7 @@
  * bottom-left-origin. `viewBox` is `0 0 W H` in drawing-buffer pixels.
  */
 
+import { clipDepthPlane, clipVertices } from "./clip-polygon.js";
 import { DEV, EventEmitter, FourError, devWarnOnce } from "@fourjs/core";
 import { Matrix4, linearToSrgb } from "@fourjs/math";
 import {
@@ -157,7 +158,7 @@ export class SvgRenderer implements Renderer {
 
   readonly events = new EventEmitter<RendererEventMap>();
 
-  /** §84 counters: `drawCalls` and `triangles` count polygons written. */
+  /** §84 counters track each visible polygon and its triangulated face count. */
   statistics: RenderStatistics | null = null;
 
   /** Render items skipped for want of support, cumulative. */
@@ -171,6 +172,10 @@ export class SvgRenderer implements Renderer {
   #width = 0;
   #height = 0;
   #viewBox = "";
+  #triangle = clipVertices(3);
+  #lower = clipVertices(4);
+  #upper = clipVertices(5);
+  #modelViewProjection = new Matrix4();
   #disposed = false;
 
   constructor(surface?: SvgSurface) {
@@ -301,7 +306,11 @@ export class SvgRenderer implements Renderer {
       const camera = view.camera;
       camera.updateViewMatrix();
       viewProjection.copy(camera.projectionMatrix).multiply(camera.viewMatrix);
-      const m = viewProjection.elements;
+      const lowerW =
+        (camera.projectionDepthRange ?? "negative-one-to-one") ===
+        "negative-one-to-one"
+          ? 1
+          : 0;
       const viewItems = buildUnculledViewRenderList(
         items,
         view,
@@ -318,7 +327,9 @@ export class SvgRenderer implements Renderer {
           }
           continue;
         }
-        const w = item.worldMatrix.elements;
+        this.#modelViewProjection
+          .copy(viewProjection)
+          .multiply(item.worldMatrix);
         const pos = item.geometry.positions;
         const idx = item.geometry.indices;
         const start = item.drawStart ?? 0,
@@ -326,33 +337,46 @@ export class SvgRenderer implements Renderer {
         const color = item.material.color;
         const opacity = (item.material.opacity ?? 1) * color[3];
         for (let t = start; t + 3 <= end; t += 3) {
+          let needsClip = false;
+          for (let k = 0; k < 3; k++) {
+            const base = (idx?.[t + k] ?? t + k) * 3;
+            const vertex = this.#triangle[k]
+              .set(pos[base], pos[base + 1], pos[base + 2], 1)
+              .applyMatrix4(this.#modelViewProjection);
+            if (vertex.z < -lowerW * vertex.w || vertex.z > vertex.w)
+              needsClip = true;
+          }
+          let polygon = this.#triangle;
+          let count = 3;
+          if (needsClip) {
+            const lowerCount = clipDepthPlane(
+              polygon,
+              count,
+              this.#lower,
+              1,
+              lowerW,
+            );
+            count = clipDepthPlane(this.#lower, lowerCount, this.#upper, -1, 1);
+            if (count < 3) continue;
+            polygon = this.#upper;
+          }
           let points = "";
-          let ok = true;
-          for (let k = 0; k < 3; k += 1) {
-            const v = idx?.[t + k] ?? t + k;
-            const px = pos[v * 3];
-            const py = pos[v * 3 + 1];
-            const pz = pos[v * 3 + 2];
-            const wx = w[0] * px + w[4] * py + w[8] * pz + w[12];
-            const wy = w[1] * px + w[5] * py + w[9] * pz + w[13];
-            const wz = w[2] * px + w[6] * py + w[10] * pz + w[14];
-            const cw = m[3] * wx + m[7] * wy + m[11] * wz + m[15];
-            if (!(cw > 0)) {
-              ok = false;
+          for (let k = 0; k < count; k++) {
+            const { x, y, w } = polygon[k];
+            if (!(w > 0)) {
+              points = "";
               break;
             }
-            const cx = (m[0] * wx + m[4] * wy + m[8] * wz + m[12]) / cw;
-            const cy = (m[1] * wx + m[5] * wy + m[9] * wz + m[13]) / cw;
-            points += `${k === 0 ? "" : " "}${num(vx + ((cx + 1) / 2) * vw)},${num(top + ((1 - cy) / 2) * vh)}`;
+            points += `${k === 0 ? "" : " "}${num(vx + ((x / w + 1) / 2) * vw)},${num(top + ((1 - y / w) / 2) * vh)}`;
           }
-          if (!ok) continue;
+          if (!points) continue;
           const slot = this.#slot(vs, used, "polygon");
           used += 1;
           this.#write(slot, 0, "points", points);
           this.#fill(slot, color, opacity);
           if (stats !== null) {
             stats.drawCalls += 1;
-            stats.triangles += 1;
+            stats.triangles += count - 2;
           }
         }
       }
