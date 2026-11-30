@@ -378,7 +378,6 @@ export {
   type UltraHdrImage,
   type UltraHdrLoaderOptions,
 } from "./ultra-hdr.js";
-export { createKmzLoader, type KmzAsset } from "./kmz.js";
 
 export { composeColladaJointMatrix } from "./collada-visual.js";
 export type {
