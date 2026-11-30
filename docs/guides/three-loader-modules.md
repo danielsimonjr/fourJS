@@ -132,3 +132,8 @@ Tests compare every voxel of 27 r187 `Volume.extractPerpendicularPlane` results 
 HDRLoader and RGBELoader share the Radiance decoder. USDZLoader delegates to USDLoader in r187. HDRCubeTextureLoader maps to createCubeTextureLoader with format rgbe. Its fixture loads six real Radiance files in both implementations and compares every face texel. [Six-URL cube tests](../../packages/fourjs/tests/cube-texture-loader.test.mjs) TTF maps to native HarfBuzz glyph outlines and text layout. FontLoader maps to TypefaceFont JSON. [Font outline tests](../../packages/text/tests/harfbuzz.test.ts)
 
 The MaterialX operator set, dependency-injected decoders such as Rhino and Draco, and USD composition each have their own supported subsets. [Assets guide](../../packages/assets/README.md)
+
+glTF instances expose authored blendshape names through `morphTargetIndices[node]`.
+Each index addresses the corresponding live `morphWeights[node]` array, shared
+by the node's primitives. Missing names and malformed name lists fall back to
+decimal indices. The r187 comparison lives in `gltf-morph-names.test.mjs`.

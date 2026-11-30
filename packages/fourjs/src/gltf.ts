@@ -223,6 +223,9 @@ export interface GltfInstance {
    * `morphWeights.<node>.<k>` (RFC 0003's indexed-element form).
    */
   readonly morphWeights: readonly (Float32Array | null)[];
+  /** Per-node names from mesh extras.targetNames, indexing that node's live morph weights.
+   * Missing or malformed names fall back to decimal indices. */
+  readonly morphTargetIndices: readonly (ReadonlyMap<string, number> | null)[];
 }
 
 /** What one asset shares across every instantiation. */
@@ -622,6 +625,8 @@ export function instantiateGltf(asset: GltfAsset): GltfInstance {
   const nodes: Node[] = [];
   const cameras: Camera[] = [];
   const morphWeights: (Float32Array | null)[] = [];
+  const morphTargetIndices: (ReadonlyMap<string, number> | null)[] = [];
+  const namesByMesh = new Map<number, ReadonlyMap<string, number>>();
   /** The meshes each node carries, for skeleton assignment below. */
   const nodeMeshes: (Mesh<StandardMaterial> | GaussianSplatMesh)[][] = [];
   const tintedMaterials = new Map<string, StandardMaterial>();
@@ -772,6 +777,27 @@ export function instantiateGltf(asset: GltfAsset): GltfInstance {
       }
     }
     morphWeights.push(sharedWeights ?? null);
+    let indices: ReadonlyMap<string, number> | undefined;
+    if (sharedWeights && record.mesh !== null) {
+      indices = namesByMesh.get(record.mesh);
+      if (!indices) {
+        const extras = asset.meshes[record.mesh].extras;
+        const names =
+          extras && typeof extras === "object" && "targetNames" in extras
+            ? extras.targetNames
+            : undefined;
+        const authored =
+          Array.isArray(names) &&
+          names.length === sharedWeights.length &&
+          names.every((name: unknown) => typeof name === "string");
+        const lookup = new Map<string, number>();
+        for (let j = 0; j < sharedWeights.length; j++)
+          lookup.set(authored ? String(names[j]) : String(j), j);
+        namesByMesh.set(record.mesh, lookup);
+        indices = lookup;
+      }
+    }
+    morphTargetIndices.push(indices ?? null);
     if (record.matrix !== null) {
       matrixScratch
         .fromArray(record.matrix)
@@ -851,5 +877,6 @@ export function instantiateGltf(asset: GltfAsset): GltfInstance {
     materials,
     animations: resources.clips,
     morphWeights,
+    morphTargetIndices,
   };
 }
