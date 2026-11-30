@@ -1021,3 +1021,17 @@ it("binds primary and secondary UVs alongside a named vertex input", () => {
   expect(vertex).not.toContain("location = 2) in vec2 uv;");
   expect(vertex).toContain("location = 4) in vec2 a_named_weightsUV");
 });
+
+it("emits raster facing only in the fragment shader of a double-sided surface", () => {
+  const graph: ShaderGraph = {
+    domain: "surface",
+    nodes: [
+      { kind: "faceDirection" },
+      { kind: "compose", type: "vec4", parts: [0, 0, 0, 0] },
+    ],
+    color: 1,
+  };
+  const { vertex, fragment } = emitShaderGraphGlsl(graph);
+  expect(fragment).toContain("gl_FrontFacing ? 1.0 : -1.0");
+  expect(vertex).not.toContain("gl_FrontFacing");
+});
