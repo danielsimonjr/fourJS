@@ -4,6 +4,29 @@ import { build } from "vite";
 import { loadProbe } from "./cube-background-check.js";
 
 export function registerTextureUploadTest(): void {
+  test("samples and releases caller-owned 2D textures on their originating device", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "external-texture-page.ts",
+      "[data-external-texture='ready']",
+    );
+    const result = await page.evaluate(
+      (b) => window.fourExternalTexture(b as "webgl" | "webgpu"),
+      info.project.name === "webgpu" ? "webgpu" : "webgl",
+    );
+    expect(result).toEqual({
+      pixels: [
+        [202, 14, 27, 255],
+        [37, 119, 233, 255],
+        [37, 119, 233, 255],
+      ],
+      prepared: true,
+      disposed: false,
+      foreignRejected: true,
+    });
+  });
   test("negotiates compressed texture formats and samples authored block mips", async ({
     page,
   }, info) => {

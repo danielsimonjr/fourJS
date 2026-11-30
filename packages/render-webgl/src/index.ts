@@ -259,3 +259,5 @@ export {
 
 export { registerGlVarianceShadows } from "./gl-variance-shadows.js";
 export { registerGlLightProbeGrids } from "./gl-probe-grid.js";
+
+export { importWebglTexture } from "./external-texture.js";

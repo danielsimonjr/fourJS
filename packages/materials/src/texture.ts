@@ -111,6 +111,8 @@ export interface MaterialTexture {
     readonly canvas: object;
     failed(error: unknown): void;
   };
+  /** Resolves a borrowed, backend-specific sampling record against its owning context. */
+  externalRecord?(owner: object): object | null;
   /** Native storage format for explicitly typed uncompressed or compressed sources. */
   readonly format?: string;
   /** Union of changed texels since a backend version; null requires a full upload. */
