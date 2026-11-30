@@ -235,6 +235,8 @@ Use `new StereoCamera({ aspect: 1 })` for full-frame eye targets. Update the rig
 
 ### Dot screen and film effects
 
+`createRgbHalftonePasses({ source, scratch: [a, b], target })` simulates separate red, green and blue print screens. Give it two linear RGBA targets matching the source size and execute the returned passes in order with the native node-material pipeline registered. Linear `rgba16float` scratch targets preserve the separation values before blending. The default dots use four-pixel spacing and 15°, 30° and 45° rotations. Each pixel evaluates four neighboring cells and samples nine source colors per cell. Use `shape` to select dot, ellipse, line, square or diamond. `scatter` jitters the cell positions. `blendMode` selects linear, multiply, add, lighter or darker, and `blending` controls the mix. Greyscale averages the screened RGB result. Enabled screening writes opaque alpha. Set `disabled` for a direct RGBA copy.
+
 `DotScreenPass` rotates and scales a halftone pattern in source-pixel coordinates. Edit its `center`, `angle` or `scale` and call `pass.render(renderer, source, target)` after rendering the scene. It reads the current source dimensions each frame.
 
 `FilmPass(intensity, grayscale)` adds animated grain. Call `pass.render(renderer, source, target, deltaSeconds)` to advance its clock. For a declarative screen-effect pass, `film.effect(timeSeconds)` evaluates at an absolute time and `dots.effect(source.width, source.height)` produces the halftone graph. Both preserve source alpha and use the native screen shader pipeline.
