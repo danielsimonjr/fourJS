@@ -37,6 +37,36 @@ export async function loadProbe(
 
 /** Checks the actual pixels produced by each GPU backend's cube-map pass. */
 export function registerCubeBackgroundTest(): void {
+  test("atmospheric sky follows the r187 Sky and SkyMesh HDR radiance", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "atmospheric-sky-page.ts",
+      "[data-atmosphere='ready']",
+    );
+    const pixels = await page.evaluate(
+      (b) => window.fourAtmosphere(b as "webgl" | "webgpu"),
+      info.project.name === "webgpu" ? "webgpu" : "webgl",
+    );
+    // RGB32F center pixels from r187 Sky (WebGL2) and SkyMesh (WebGPU), with clouds disabled.
+    const reference = [
+      [60805.996, 60812.746, 60824.582],
+      [7.965964, 11.063515, 12.039429],
+      [0.211912, 0.198844, 0.219759],
+      [0.033619, 0.100188, 0.24339],
+      [0.000653482, 0.000361613, 0.000750393],
+      [5.997626, 12.744699, 24.583857],
+    ];
+    for (const [i, rgb] of reference.entries()) {
+      expect(pixels[i][3]).toBe(1);
+      rgb.forEach((expected, c) =>
+        expect(Math.abs(pixels[i][c] - expected)).toBeLessThan(
+          Math.max(0.000001, expected * 0.003),
+        ),
+      );
+    }
+  });
   test("RGBE panorama radiance survives sky and standard material sampling above one", async ({
     page,
   }, info) => {
