@@ -297,3 +297,5 @@ authored selections, and `variantSelections` can override a set by prim path. La
 `createPdbLoader()` reads fixed-column PDB atom coordinates and CONECT bonds. Its `atoms` and `bonds` streams can each construct a native BufferGeometry. Atom serials and element names retain file order. Use `model` to select a numbered MODEL from a multi-model structure.
 
 Atom colors use the [Jmol element palette](https://jmol.sourceforge.net/jscolors/) in linear RGB, with opaque alpha.
+
+COLLADA scene nodes expose skin controller instances in `node.skins`, including material bindings and skeleton root IDs. Call `sampleColladaSkin(scene, instance, draw)` to obtain posed XYZ positions in draw corner order and document world coordinates. The sampler reads current node matrices, normalizes all authored influences and applies the bind shape to unweighted vertices. Skins targeting a morph controller use its posed positions first. Pass a fourth argument to override its morph weights.
