@@ -254,3 +254,28 @@ it("retains per-polygon material slots after triangulation and attribute expansi
       ?.length,
   ).toBe(2);
 });
+
+it("packs ordered custom components at UV seams and preserves mixed numerical types", async () => {
+  const text = ascii(
+    vertices +
+      "\nproperty short vx\nproperty short vy\nproperty uint id\n" +
+      face +
+      "\nproperty list uchar float texcoord",
+    "0 0 0 -2 4 4294967295\n1 0 0 3 5 0\n0 1 0 -6 7 42\n3 2 0 1 6 0 0 1 0 0 1",
+  );
+  const options = {
+    vertexProperties: { reversed: ["vy", "vx"], mixed: ["id", "vx"] },
+  };
+  const asset = await load(text, options);
+  expect(asset.propertySizes).toEqual({ reversed: 2, mixed: 2 });
+  expect(asset.properties?.reversed).toEqual(Int16Array.of(7, -6, 4, -2, 5, 3));
+  expect(asset.properties?.mixed).toEqual(
+    Float64Array.of(42, -6, 4294967295, -2, 0, 3),
+  );
+  await expect(
+    load(text, { ...options, maximumDecodedBytes: 200 }),
+  ).rejects.toThrow("maximumDecodedBytes");
+  await expect(load(text, { vertexProperties: { empty: [] } })).rejects.toThrow(
+    "component",
+  );
+});
