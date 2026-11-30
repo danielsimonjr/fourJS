@@ -1,0 +1,23 @@
+#usda 1.0
+(
+    defaultPrim = "Model"
+)
+def Xform "Model" (
+    variants = {
+        string shape = "box"
+    }
+    prepend variantSets = "shape"
+) {
+    variantSet "shape" = {
+        "box" {
+            def Cube "Solid" {
+                double size = 4
+            }
+        }
+        "round" {
+            def Sphere "Solid" {
+                double radius = 3
+            }
+        }
+    }
+}
