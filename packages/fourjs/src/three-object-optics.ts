@@ -287,3 +287,25 @@ export function threeObjectOptics(
   shadow(light, data);
   return light;
 }
+
+/** Gets the live target imported for an emitter, or null for the Three scene origin. */
+export function threeLightTarget(light: DirectionalLight | SpotLight) {
+  return light instanceof TargetDirectional || light instanceof TargetSpot
+    ? (light.target.resolve() ?? null)
+    : undefined;
+}
+
+/** Reads original directional shadow extents retained by the importer. */
+export function threeDirectionalBounds(light: DirectionalLight) {
+  const e = light.shadow.extent;
+  return light instanceof TargetDirectional ? light.bounds : [-e, e, -e, e];
+}
+
+/** Identifies the ambient-only and position-oriented native adapters used during ObjectLoader import. */
+export function threeLightAdapter(node: Node) {
+  return node instanceof AmbientProbe
+    ? "ambient"
+    : node instanceof PositionHemisphere
+      ? "hemisphere"
+      : undefined;
+}
