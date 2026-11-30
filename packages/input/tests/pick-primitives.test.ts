@@ -147,13 +147,13 @@ describe("point and line picking", () => {
         }),
       };
     const n = Object.assign(new Group(), { geometry });
-    expect(createPrimitivePickable(n).primitives!.kind).toBe("points");
+    expect(createPrimitivePickable(n).primitives.kind).toBe("points");
     geometry.mode = "lines";
-    expect(createPrimitivePickable(n).primitives!.kind).toBe("line-segments");
+    expect(createPrimitivePickable(n).primitives.kind).toBe("line-segments");
     geometry.mode = "triangles";
     expect(() => createPrimitivePickable(n)).toThrow();
     expect(
-      createPrimitivePickable(n, { kind: "line-loop" }).primitives!.kind,
+      createPrimitivePickable(n, { kind: "line-loop" }).primitives.kind,
     ).toBe("line-loop");
     for (const options of [
       { threshold: -1 },
