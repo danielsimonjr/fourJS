@@ -193,6 +193,31 @@ export interface TextureRecord {
   readonly target: number;
 }
 
+/** Uploads a painted DOM snapshot without altering the host canvas. */
+function uploadDrawable(gl: WebglContext, texture: CacheableTexture): void {
+  const drawable = texture.drawable!;
+  try {
+    if (gl.canvas !== drawable.canvas || !gl.texElementSubImage2D)
+      throw new Error(
+        "HTMLTexture requires native drawable uploads on its own WebGL canvas.",
+      );
+    const flip = 0x9240;
+    const previous = Number(gl.getParameter(flip)),
+      premultiply = 0x9241,
+      priorAlpha = Number(gl.getParameter(premultiply));
+    gl.pixelStorei!(premultiply, 0);
+    gl.pixelStorei!(flip, 1);
+    try {
+      gl.texElementSubImage2D(GL.TEXTURE_2D, 0, 0, 0, drawable.image);
+    } finally {
+      gl.pixelStorei!(premultiply, priorAlpha);
+      gl.pixelStorei!(flip, previous);
+    }
+  } catch (error) {
+    drawable.failed(error);
+  }
+}
+
 /** The GL bind target for a texture's §77 dimension. */
 function glTarget(dimension: string | undefined): number {
   if (dimension === "cube") return GL.TEXTURE_CUBE_MAP;
@@ -287,6 +312,19 @@ export class TextureCache {
     if (existing !== undefined) {
       if (existing.version === texture.version) {
         return existing;
+      }
+      if (
+        texture.drawable &&
+        !texture.disposed &&
+        existing.state === textureState(texture)
+      ) {
+        gl.bindTexture(existing.target, existing.texture);
+        uploadDrawable(gl, texture);
+        if (texture.mipmaps) gl.generateMipmap?.(existing.target);
+        gl.bindTexture(existing.target, null);
+        const updated = { ...existing, version: texture.version };
+        this.#records.set(texture.id, updated);
+        return updated;
       }
       const region = texture.getDirtyRegion?.(existing.version);
       const layers = texture.getDirtyLayers?.(existing.version);
@@ -635,6 +673,7 @@ export class TextureCache {
           type,
           data,
         );
+        if (texture.drawable) uploadDrawable(gl, texture);
       } else if (target === GL.TEXTURE_CUBE_MAP) {
         // Six faces, +X -X +Y -Y +Z -Z, each a `width * height * 4` slice.
         const mips = carried.radianceMips;

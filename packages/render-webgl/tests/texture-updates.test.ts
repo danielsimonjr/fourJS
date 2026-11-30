@@ -132,3 +132,29 @@ it("transfers only distinct requested layers and falls back when subimage suppor
   t.dispose();
   cache.dispose();
 });
+
+it("reuses painted element storage, restores GL unpack state and reports mismatched canvas ownership", () => {
+  const { gl } = createRecordingGl();
+  const canvas = {},
+    failed = vi.fn(),
+    source = new Texture({ width: 2, height: 2, mipmaps: true });
+  const texture = Object.assign(source, {
+    drawable: { image: {}, canvas, failed },
+  });
+  Object.defineProperty(gl, "canvas", { value: canvas });
+  gl.texElementSubImage2D = vi.fn();
+  gl.pixelStorei = vi.fn();
+  vi.spyOn(gl, "getParameter").mockReturnValue(0);
+  const cache = new TextureCache(gl),
+    first = cache.acquire(texture)!;
+  texture.markDirty();
+  expect(cache.acquire(texture)!.texture).toBe(first.texture);
+  expect(gl.texElementSubImage2D).toHaveBeenCalledTimes(2);
+  expect(gl.pixelStorei).toHaveBeenLastCalledWith(0x9240, 0);
+  texture.drawable.canvas = {};
+  texture.markDirty();
+  cache.acquire(texture);
+  expect(failed).toHaveBeenCalledOnce();
+  texture.dispose();
+  cache.dispose();
+});

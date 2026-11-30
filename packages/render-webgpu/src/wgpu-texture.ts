@@ -501,6 +501,7 @@ fn ${VERTEX_ENTRY_POINT}(@builtin(vertex_index) index : u32) -> BlitOutput {
 fn ${FRAGMENT_ENTRY_POINT}(input : BlitOutput) -> @location(0) vec4<f32> {
   return textureSample(sourceTexture, sourceSampler, input.uv);
 }
+@fragment fn flippedFragment(input:BlitOutput)->@location(0) vec4<f32>{return textureSample(sourceTexture,sourceSampler,vec2<f32>(input.uv.x,1.0-input.uv.y));}
 `;
 
 /** Vertices the mip blit draws: one oversized triangle, as the clear draw does. */
@@ -678,6 +679,17 @@ export class WgpuTextureCache {
     if (existing !== undefined) {
       if (existing.version === texture.version) {
         return existing;
+      }
+      if (
+        texture.drawable &&
+        !texture.disposed &&
+        this.#states.get(existing) === textureState(texture)
+      ) {
+        this.#uploadDrawable(texture, existing.texture, existing.levels);
+        const updated = { ...existing, version: texture.version };
+        this.#states.set(updated, textureState(texture));
+        this.#records.set(texture.id, updated);
+        return updated;
       }
       const region = texture.getDirtyRegion?.(existing.version);
       const layers = texture.getDirtyLayers?.(existing.version);
@@ -988,7 +1000,9 @@ export class WgpuTextureCache {
         (volume || dimension === "array"
           ? GPU_TEXTURE_USAGE.COPY_SRC | GPU_TEXTURE_USAGE.RENDER_ATTACHMENT
           : 0) |
-        (generate ? GPU_TEXTURE_USAGE.RENDER_ATTACHMENT : 0),
+        (generate || texture.drawable
+          ? GPU_TEXTURE_USAGE.RENDER_ATTACHMENT
+          : 0),
       ...(levels > 1 ? { mipLevelCount: levels } : {}),
     });
 
@@ -1021,7 +1035,8 @@ export class WgpuTextureCache {
         dimension === "2d" ? [width, height] : [width, height, layers],
       );
     }
-    if (carried.radianceMips) {
+    if (texture.drawable) this.#uploadDrawable(texture, handle, levels);
+    else if (carried.radianceMips) {
       carried.radianceMips.forEach((bytes, i) => {
         const edge = Math.max(1, width >> (i + 1));
         device.queue.writeTexture(
@@ -1125,6 +1140,56 @@ export class WgpuTextureCache {
    * Each level is its own render pass, because a pass writes one attachment and
    * these are `levels - 1` different attachments.
    */
+  #uploadDrawable(
+    source: WgpuCacheableTexture,
+    target: GpuTexture,
+    levels: number,
+  ): void {
+    const drawable = source.drawable!,
+      device = this.#device;
+    const format = uncompressedFormat(
+      source.format,
+      source.colorSpace === "srgb",
+    );
+    let staging: GpuTexture | undefined;
+    try {
+      if (!device.queue.drawElementImageToTexture)
+        throw new Error(
+          "WebGPU native drawable texture uploads are unavailable.",
+        );
+      staging = device.createTexture({
+        size: [source.width, source.height],
+        format,
+        usage:
+          GPU_TEXTURE_USAGE.COPY_DST |
+          GPU_TEXTURE_USAGE.RENDER_ATTACHMENT |
+          GPU_TEXTURE_USAGE.TEXTURE_BINDING,
+      });
+      device.queue.drawElementImageToTexture(
+        { source: drawable.image },
+        {
+          texture: staging,
+          size: [source.width, source.height],
+          premultipliedAlpha: false,
+        },
+      );
+      this.#generateMipmaps(
+        target,
+        format,
+        source.width,
+        source.height,
+        levels,
+        1,
+        undefined,
+        staging,
+      );
+    } catch (error) {
+      drawable.failed(error);
+    } finally {
+      staging?.destroy?.();
+    }
+  }
+
   #generateMipmaps(
     texture: GpuTexture,
     format: string,
@@ -1133,21 +1198,23 @@ export class WgpuTextureCache {
     levels: number,
     layers = 1,
     selectedLayers?: readonly number[],
+    paintedTopFirst?: GpuTexture,
   ): void {
     const device = this.#device;
-    const pipeline = this.#mipPipeline(format);
     const sampler = this.#mipBlitSampler();
     const encoder = device.createCommandEncoder({ label: "fourJS:mipmaps" });
     let levelWidth = width;
     let levelHeight = height;
-    for (let level = 1; level < levels; level += 1) {
+    for (let level = paintedTopFirst ? 0 : 1; level < levels; level += 1) {
+      const flip = level === 0;
+      const pipeline = this.#mipPipeline(format, flip);
       levelWidth = Math.max(1, levelWidth >> 1);
       levelHeight = Math.max(1, levelHeight >> 1);
       for (let i = 0; i < (selectedLayers?.length ?? layers); i++) {
         const layer = selectedLayers?.[i] ?? i;
-        const source = texture.createView({
+        const source = (flip ? paintedTopFirst! : texture).createView({
           label: `fourJS:mip-source:${String(level - 1)}`,
-          baseMipLevel: level - 1,
+          baseMipLevel: flip ? 0 : level - 1,
           mipLevelCount: 1,
           ...(layers > 1
             ? { dimension: "2d", baseArrayLayer: layer, arrayLayerCount: 1 }
@@ -1211,8 +1278,9 @@ export class WgpuTextureCache {
   }
 
   /** The blit pipeline for `format`, compiled on first use — see the header. */
-  #mipPipeline(format: string): GpuRenderPipeline {
-    const existing = this.#mipPipelines.get(format);
+  #mipPipeline(format: string, flip = false): GpuRenderPipeline {
+    const key = flip ? format + ":flip" : format;
+    const existing = this.#mipPipelines.get(key);
     if (existing !== undefined) {
       return existing;
     }
@@ -1236,12 +1304,12 @@ export class WgpuTextureCache {
       vertex: { module, entryPoint: VERTEX_ENTRY_POINT, buffers: [] },
       fragment: {
         module,
-        entryPoint: FRAGMENT_ENTRY_POINT,
+        entryPoint: flip ? "flippedFragment" : FRAGMENT_ENTRY_POINT,
         targets: [{ format, writeMask: COLOR_WRITE_ALL }],
       },
       primitive: { topology: "triangle-list" },
     });
-    this.#mipPipelines.set(format, pipeline);
+    this.#mipPipelines.set(key, pipeline);
     return pipeline;
   }
 
@@ -1254,6 +1322,7 @@ export class WgpuTextureCache {
 /** Storage and sampler identity; a metadata edit requires a full upload. */
 function textureState(texture: WgpuCacheableTexture): string {
   return [
+    texture.drawable !== undefined,
     texture.width,
     texture.height,
     texture.dimension,

@@ -563,6 +563,15 @@ export interface GpuCommandEncoder {
 
 /** The device's submission queue. */
 export interface GpuQueue {
+  /** Draws a native DOM paint record into the destination texture, when supported. */
+  drawElementImageToTexture?(
+    source: { source: object },
+    destination: {
+      texture: GpuTexture;
+      size: readonly [number, number];
+      premultipliedAlpha: boolean;
+    },
+  ): void;
   /** Resolves after work submitted before this call completes on the GPU. */
   onSubmittedWorkDone?(): Promise<void>;
   /** Uploads CPU bytes into a buffer allocation. */

@@ -134,3 +134,34 @@ it("writes sparse layers once and regenerates only their native mip views", () =
   slower.dispose();
   t.dispose();
 });
+
+it("uploads drawable snapshots through a flipped base level, reuses the destination and reports unavailable queues", () => {
+  const gpu = createRecordingGpu(),
+    device = gpu.device!;
+  let error: unknown;
+  const texture = Object.assign(
+    new Texture({ width: 4, height: 2, mipmaps: true }),
+    {
+      drawable: {
+        image: {},
+        canvas: {},
+        failed: (e: unknown) => {
+          error = e;
+        },
+      },
+    },
+  );
+  const cache = new WgpuTextureCache(device);
+  const first = cache.acquire(texture)!;
+  expect(error).toBeInstanceOf(Error);
+  const draws: object[] = [];
+  device.queue.drawElementImageToTexture = (s) => {
+    draws.push(s.source);
+  };
+  texture.markDirty();
+  expect(cache.acquire(texture)!.texture).toBe(first.texture);
+  expect(draws).toEqual([texture.drawable.image]);
+  expect(gpu.countOf("pass.draw")).toBeGreaterThan(0);
+  texture.dispose();
+  cache.dispose();
+});
