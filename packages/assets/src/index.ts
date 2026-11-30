@@ -422,4 +422,9 @@ export type { VrmlPrimitive } from "./vrml-primitive.js";
 
 export { createKmzLoader, type KmzAsset } from "./kmz.js";
 
+export type {
+  FbxCurve,
+  FbxAnimationTrack,
+  FbxAnimationStack,
+} from "./fbx-animation.js";
 export type { FbxSkin } from "./fbx-skin.js";
