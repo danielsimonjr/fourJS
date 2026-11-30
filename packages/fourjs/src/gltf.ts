@@ -538,6 +538,8 @@ export function instantiateGltf(asset: GltfAsset): GltfInstance {
             ? null
             : resources.textures[record.metallicRoughnessTexture],
         normalScale: record.normalScale,
+        normalMapFlipY: true,
+        clearcoatNormalMapFlipY: true,
         occlusionStrength: record.occlusionStrength,
         normalMap:
           record.normalTexture === null
