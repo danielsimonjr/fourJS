@@ -170,6 +170,27 @@ export class BatchedMesh<M extends Material> extends Renderable<M> {
     this.#instances.delete(id);
     this.#layoutDirty = true;
   }
+  /** Visits active, visible instance source ranges and their local transforms in insertion order.
+   * Geometry and matrices are borrowed for the duration of the callback. */
+  visitInstances(
+    visit: (
+      id: number,
+      geometry: BufferGeometry,
+      matrix: Matrix4,
+      start: number,
+      count: number,
+    ) => void,
+  ): void {
+    for (const i of this.#instances.values())
+      if (i.visible && i.count)
+        visit(
+          i.id,
+          this.#shapes.get(i.geometryId)!,
+          i.matrix,
+          i.start,
+          i.count,
+        );
+  }
   /** Returns the registered geometry selected by this instance. */
   getGeometryIdAt(id: number): number {
     return requireHandle(this.#instances, id, "instance").geometryId;

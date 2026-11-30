@@ -185,3 +185,46 @@ it("uploads native half-float cube faces and patches 2D rows with the matching c
   tex.dispose();
   cache.dispose();
 });
+
+it.each(["rgba8unorm", "rgba16float"] as const)(
+  "allocates authored %s cube levels without automatic mip generation",
+  (format) => {
+    const { gl, image2d, mip } = withTexImage3D();
+    const cache = new TextureCache(gl);
+    const stride = format === "rgba16float" ? 8 : 4;
+    const levels = [2, 1].map((edge, level) =>
+      Uint8Array.from(
+        { length: 6 * edge * edge * stride },
+        (_, i) => i + level,
+      ),
+    );
+    const texture = new Texture({
+      width: 2,
+      height: 2,
+      dimension: "cube",
+      format,
+      mipmaps: true,
+      data: levels[0],
+      cubeMips: levels.slice(1),
+    });
+    cache.acquireResource(texture);
+    expect(image2d).toHaveBeenCalledTimes(12);
+    expect(mip).not.toHaveBeenCalled();
+    for (let face = 0; face < 6; face++) {
+      const [target, level, , width, height, , , , values] =
+        image2d.mock.calls[6 + face];
+      expect([target, level, width, height]).toEqual([
+        GL.TEXTURE_CUBE_MAP_POSITIVE_X + face,
+        1,
+        1,
+        1,
+      ]);
+      const view = values as Uint8Array | Uint16Array;
+      expect(
+        new Uint8Array(view.buffer, view.byteOffset, view.byteLength),
+      ).toEqual(levels[1].slice(face * stride, (face + 1) * stride));
+    }
+    texture.dispose();
+    cache.dispose();
+  },
+);

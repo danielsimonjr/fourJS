@@ -380,16 +380,39 @@ export class Matrix4 {
     coordinateSystem: number = WebGLCoordinateSystem,
     reversedDepth = false,
   ): this {
+    return this.setPerspectiveFrustum(
+      left,
+      right,
+      bottom,
+      top,
+      near,
+      far,
+      reversedDepth
+        ? "reversed-zero-to-one"
+        : projectionDepthRange(coordinateSystem),
+    );
+  }
+
+  /** Builds an off-center perspective frustum in the renderer's clip-depth convention. */
+  setPerspectiveFrustum(
+    left: number,
+    right: number,
+    bottom: number,
+    top: number,
+    near: number,
+    far: number,
+    depthRange: DepthRange = "negative-one-to-one",
+  ): this {
     const width = right - left,
       height = top - bottom,
       depth = far - near;
     const nearRatio = near / depth;
     const farRatio = far === Infinity ? 1 : far / depth;
     let zScale: number, zOffset: number;
-    if (reversedDepth) {
+    if (depthRange === "reversed-zero-to-one") {
       zScale = nearRatio;
       zOffset = near * farRatio;
-    } else if (projectionDepthRange(coordinateSystem) === "zero-to-one") {
+    } else if (depthRange === "zero-to-one") {
       zScale = -farRatio;
       zOffset = -near * farRatio;
     } else {
@@ -1020,17 +1043,14 @@ export class Matrix4 {
   ): this {
     const top = near * Math.tan(fovYRadians * 0.5);
     const right = top * aspect;
-    return this.makePerspective(
+    return this.setPerspectiveFrustum(
       -right,
       right,
-      top,
       -top,
+      top,
       near,
       far,
-      depthRange !== "negative-one-to-one"
-        ? WebGPUCoordinateSystem
-        : WebGLCoordinateSystem,
-      depthRange === "reversed-zero-to-one",
+      depthRange,
     );
   }
 

@@ -61,6 +61,7 @@ export {
 } from "./static-triangle-index.js";
 
 export {
+  triangleParameter,
   TrianglePickPool,
   TrianglePickSurface,
   samplePickAttribute,

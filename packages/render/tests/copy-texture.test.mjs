@@ -91,6 +91,17 @@ it("keeps authored mip inventories independent, retains array updates, and suppo
       data: new Uint8Array(192),
       radianceMips,
     };
+    const captured = {
+      ...radiant,
+      radianceMips: undefined,
+      cubeMips: radianceMips,
+    };
+    const shared = copyTextureSource(captured);
+    expect(shared.cubeMips).not.toBe(radianceMips);
+    expect(shared.cubeMips[0]).toBe(radianceMips[0]);
+    expect(copyTextureSource(captured, true).cubeMips[0]).not.toBe(
+      radianceMips[0],
+    );
     const independent = cloneDataTexture(radiant, true);
     try {
       expect(independent.radianceMips[0]).not.toBe(radianceMips[0]);
