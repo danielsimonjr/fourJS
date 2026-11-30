@@ -198,6 +198,7 @@ export {
 export {
   createVtkLoader,
   type VtkAsset,
+  type VtkPrimitive,
   type VtkLoaderOptions,
 } from "./vtk.js";
 export { createStlLoader } from "./stl.js";

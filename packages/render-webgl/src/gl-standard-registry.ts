@@ -67,6 +67,7 @@ export interface StandardPipeline {
     clearcoatNormalScale?: number,
   ): void;
   /** Selects dielectric strength, tint and authored texture flags. */
+  setDiffuseTransmission?(weight: number, color: readonly number[]): void;
   setVolume?(
     color: readonly number[] | undefined,
     distance: number | undefined,
@@ -76,6 +77,7 @@ export interface StandardPipeline {
     thickness: number,
     ior: number,
     dispersion: number,
+    diffuseWeight?: number,
   ): void;
   /** Uploads thin-film strength, IOR and its nanometre thickness interval. */
   /** Sets specular stretch and tangent-space rotation. */

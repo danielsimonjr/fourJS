@@ -56,6 +56,11 @@ export class TransmissionCapture {
   get renderingItems() {
     return this.#renderingItems;
   }
+  #diffusePass: "color" | "auxiliary" | null = null;
+  /** Current projected diffuse color/strength or occlusion/thickness pass. */
+  get diffusePass() {
+    return this.#diffusePass;
+  }
   #directionPass = false;
   /** True while packing the RG direction, blue anisotropy and alpha sheen roughness. */
   get directionPass() {
@@ -68,11 +73,12 @@ export class TransmissionCapture {
   }
   readonly #targets = new Map<string, RenderTarget>();
   readonly #fields = new Map<OpticalMaterial, Map<string, RenderTarget>>();
+  readonly #diffuse = new Map<OpticalMaterial, Map<string, RenderTarget>>();
   readonly #directions = new Map<OpticalMaterial, Map<string, RenderTarget>>();
   /** Releases color and optical-field attachments. */
   dispose(): void {
     releaseTargets(this.#targets);
-    for (const cache of [this.#fields, this.#directions]) {
+    for (const cache of [this.#fields, this.#directions, this.#diffuse]) {
       for (const targets of cache.values()) releaseTargets(targets);
       cache.clear();
     }
@@ -84,6 +90,10 @@ export class TransmissionCapture {
   /** Returns the projected optical RGBA image for this camera and material. */
   opticalTexture(view: Viewport, material: OpticalMaterial) {
     return this.#fields.get(material)?.get(view.id)?.colorTexture ?? null;
+  }
+  /** Projected color/strength atlas. An optional second panel holds ambient occlusion and thickness. */
+  diffuseTexture(view: Viewport, material: OpticalMaterial) {
+    return this.#diffuse.get(material)?.get(view.id)?.colorTexture ?? null;
   }
   /** Projected tangent-space anisotropy and sheen roughness for a mapped material. */
   directionTexture(view: Viewport, material: OpticalMaterial) {
@@ -98,12 +108,14 @@ export class TransmissionCapture {
     format: RenderTargetFormat | undefined,
     stencil: boolean,
     draw: (items: RenderItem[], view: Viewport, target: RenderTarget) => void,
+    maxTextureSize = Infinity,
   ): boolean {
     if (this.#renderingItems !== null) return false;
     const needsColor = items.some(isTransmissive);
     const captureFormat =
       format === undefined || format === "rgba8" ? "rgba8" : "rgba16float";
     const volumes = new Map<OpticalMaterial, RenderItem[]>();
+    const diffuse = new Map<OpticalMaterial, RenderItem[]>();
     const directions = new Map<OpticalMaterial, RenderItem[]>();
     for (const item of items) {
       if (
@@ -121,6 +133,13 @@ export class TransmissionCapture {
           (material.iridescenceMap || material.iridescenceThicknessMap))
       )
         addFieldItem(volumes, item);
+      if (
+        material.diffuseTransmission > 0 &&
+        (material.diffuseTransmissionMap ||
+          material.diffuseTransmissionColorMap ||
+          (material.thickness > 0 && material.thicknessMap))
+      )
+        addFieldItem(diffuse, item);
       if (material.anisotropy > 0 && material.anisotropyMap)
         addFieldItem(directions, item);
     }
@@ -128,6 +147,7 @@ export class TransmissionCapture {
     const passes = [
       [volumes, this.#fields],
       [directions, this.#directions],
+      [diffuse, this.#diffuse],
     ] as const;
     for (const [groups, cache] of passes) {
       for (const [material, group] of groups)
@@ -146,7 +166,8 @@ export class TransmissionCapture {
           cache.delete(material);
         }
     }
-    if (!needsColor && !volumes.size && !directions.size) return false;
+    if (!needsColor && !volumes.size && !directions.size && !diffuse.size)
+      return false;
     const opaque = needsColor
       ? items.filter(
           (item) =>
@@ -179,13 +200,36 @@ export class TransmissionCapture {
               cache.set(material, targets);
             }
             this.#renderingItems = group;
-            draw(
-              group,
-              { ...captureView, clearColor: [1, 1, 1, 1] },
-              captureTarget(targets, captureView, captureFormat, stencil),
+            const diffuse = cache === this.#diffuse;
+            const paired =
+              diffuse &&
+              !!(
+                material.occlusionMap ||
+                (material.thickness > 0 && material.thicknessMap)
+              );
+            const width = paired
+              ? Math.min(w, Math.floor((maxTextureSize || Infinity) / 2))
+              : w;
+            const tile: Viewport = {
+              ...captureView,
+              width,
+              clearColor: [1, 1, 1, 1],
+            };
+            const target = captureTarget(
+              targets,
+              paired ? { ...tile, width: width * 2 } : tile,
+              captureFormat,
+              stencil,
             );
+            this.#diffusePass = diffuse ? "color" : null;
+            draw(group, tile, target);
+            if (paired) {
+              this.#diffusePass = "auxiliary";
+              draw(group, { ...tile, x: width }, target);
+            }
           }
         this.#directionPass = false;
+        this.#diffusePass = null;
         if (needsColor) {
           this.#renderingItems = opaque;
           this.#opticalPass = false;
@@ -197,6 +241,7 @@ export class TransmissionCapture {
         }
       }
     } finally {
+      this.#diffusePass = null;
       this.#directionPass = false;
       this.#renderingItems = null;
       this.#opticalPass = false;

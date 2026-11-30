@@ -354,6 +354,20 @@ export class ShaderGraphBuilder {
     return this.push({ kind: "attribute", name });
   }
 
+  /** Capture-sphere coordinates from object-space position/normal and the world-space camera eye. */
+  matcapUv(
+    position = this.attribute("position"),
+    normal = this.attribute("normal"),
+    eye = this.light("cameraPosition"),
+  ): ShaderExpression {
+    return this.push({
+      kind: "matcapUv",
+      position: this.own(position).nodeId,
+      normal: this.own(normal).nodeId,
+      eye: this.own(eye).nodeId,
+    });
+  }
+
   /** Shorthand for `attribute("uv")`, cached — the texture default. */
   uv(): ShaderExpression {
     this.#uvNode ??= this.attribute("uv");

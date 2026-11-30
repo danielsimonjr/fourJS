@@ -164,6 +164,7 @@ import {
 
 const UV_TRANSFORM_EXTENSION = "KHR_texture_transform";
 const LIGHTS_EXTENSION = "KHR_lights_punctual";
+const DIFFUSE_TRANSMISSION_EXTENSION = "KHR_materials_diffuse_transmission";
 const ANISOTROPY_EXTENSION = "KHR_materials_anisotropy";
 const IRIDESCENCE_EXTENSION = "KHR_materials_iridescence";
 const SHEEN_EXTENSION = "KHR_materials_sheen";
@@ -316,6 +317,8 @@ export type GltfTextureSlot =
   | "normalTexture"
   | "occlusionTexture"
   | "specularTexture"
+  | "diffuseTransmissionTexture"
+  | "diffuseTransmissionColorTexture"
   | "anisotropyTexture"
   | "iridescenceTexture"
   | "iridescenceThicknessTexture"
@@ -358,6 +361,11 @@ export interface GltfMaterialRecord {
   /** Authored counterclockwise rotation in the glTF tangent frame, in radians. */
   readonly anisotropyRotation?: number;
   /** Linear RG tangent direction and blue strength texture index. */
+  /** Diffuse BTDF weight, transmitted linear tint and their independent glTF texture slots. */
+  readonly diffuseTransmission?: number;
+  readonly diffuseTransmissionColor?: readonly [number, number, number];
+  readonly diffuseTransmissionTexture?: number | null;
+  readonly diffuseTransmissionColorTexture?: number | null;
   readonly anisotropyTexture?: number | null;
   /** Thin-film interference strength in [0, 1]. Zero disables the film. */
   readonly iridescence?: number;
@@ -2124,6 +2132,7 @@ async function parseGltf(
         !(
           entry === UV_TRANSFORM_EXTENSION ||
           entry === LIGHTS_EXTENSION ||
+          entry === DIFFUSE_TRANSMISSION_EXTENSION ||
           entry === ANISOTROPY_EXTENSION ||
           entry === IRIDESCENCE_EXTENSION ||
           entry === SHEEN_EXTENSION ||
@@ -2172,6 +2181,7 @@ async function parseGltf(
     const ignoredExtensions = asArray(used, url, "extensionsUsed").filter(
       (name) =>
         name !== LIGHTS_EXTENSION &&
+        name !== DIFFUSE_TRANSMISSION_EXTENSION &&
         name !== ANISOTROPY_EXTENSION &&
         name !== IRIDESCENCE_EXTENSION &&
         name !== SHEEN_EXTENSION &&
@@ -2637,6 +2647,10 @@ async function parseGltf(
     let attenuationColor: readonly [number, number, number] | undefined;
     let thicknessTexture: number | null = null;
     let dispersion: number | undefined;
+    let diffuseTransmission: number | undefined,
+      diffuseTransmissionColor: [number, number, number] | undefined;
+    let diffuseTransmissionTexture: number | null = null,
+      diffuseTransmissionColorTexture: number | null = null;
     let transmission: number | undefined;
     let transmissionTexture: number | null = null;
     let clearcoat: number | undefined, clearcoatRoughness: number | undefined;
@@ -2649,6 +2663,52 @@ async function parseGltf(
         url,
         where + ".extensions",
       );
+      if (extensions[DIFFUSE_TRANSMISSION_EXTENSION] !== undefined) {
+        const at = where + ".extensions." + DIFFUSE_TRANSMISSION_EXTENSION;
+        const ext = asObject(
+          extensions[DIFFUSE_TRANSMISSION_EXTENSION],
+          url,
+          at,
+        );
+        diffuseTransmission = optionalNumber(
+          ext,
+          "diffuseTransmissionFactor",
+          0,
+          url,
+          at,
+        );
+        const c = optionalTuple(
+          ext,
+          "diffuseTransmissionColorFactor",
+          3,
+          [1, 1, 1],
+          url,
+          at,
+        );
+        if ([diffuseTransmission, ...c].some((v) => v < 0 || v > 1))
+          refuse(url, at, "Diffuse transmission factors must be in [0,1].");
+        diffuseTransmissionColor = [c[0], c[1], c[2]];
+        for (const slot of [
+          "diffuseTransmissionTexture",
+          "diffuseTransmissionColorTexture",
+        ] as const) {
+          if (ext[slot] === undefined) continue;
+          const index = textureInfo(
+            ext[slot],
+            at + "." + slot,
+            slot,
+            coordinates,
+            transforms,
+          );
+          if (slot === "diffuseTransmissionTexture") {
+            diffuseTransmissionTexture = index;
+            referenceTexture(index, "linear");
+          } else {
+            diffuseTransmissionColorTexture = index;
+            referenceTexture(index, "srgb");
+          }
+        }
+      }
       if (extensions[ANISOTROPY_EXTENSION] !== undefined) {
         const at = where + ".extensions." + ANISOTROPY_EXTENSION;
         const ext = asObject(extensions[ANISOTROPY_EXTENSION], url, at);
@@ -3018,6 +3078,20 @@ async function parseGltf(
               specularColorTexture,
             ),
           }),
+      ...(diffuseTransmission === undefined
+        ? {}
+        : {
+            diffuseTransmission,
+            diffuseTransmissionColor,
+            diffuseTransmissionTexture: usable(
+              "diffuseTransmissionTexture",
+              diffuseTransmissionTexture,
+            ),
+            diffuseTransmissionColorTexture: usable(
+              "diffuseTransmissionColorTexture",
+              diffuseTransmissionColorTexture,
+            ),
+          }),
       ...(anisotropy === undefined
         ? {}
         : {
@@ -3306,6 +3380,18 @@ async function parseGltf(
         emissiveTexture: drop("emissiveTexture", material.emissiveTexture),
         normalTexture: drop("normalTexture", material.normalTexture),
         occlusionTexture: drop("occlusionTexture", material.occlusionTexture),
+        ...(material.diffuseTransmission === undefined
+          ? {}
+          : {
+              diffuseTransmissionTexture: drop(
+                "diffuseTransmissionTexture",
+                material.diffuseTransmissionTexture ?? null,
+              ),
+              diffuseTransmissionColorTexture: drop(
+                "diffuseTransmissionColorTexture",
+                material.diffuseTransmissionColorTexture ?? null,
+              ),
+            }),
         ...(material.anisotropy === undefined
           ? {}
           : {
