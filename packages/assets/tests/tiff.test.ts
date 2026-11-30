@@ -135,3 +135,15 @@ it("rejects malformed TIFF fields, missing strips and out-of-file pixel ranges",
   ] as const)
     await expect(corrupt(edit)).rejects.toThrow(message);
 });
+
+it("propagates invalid Deflate streams and refuses expansion beyond a block's declared dimensions", async () => {
+  await expect(unpackTiffStrip(Uint8Array.of(0, 0, 0), 8, 5)).rejects.toThrow();
+  const body = new Response(Uint8Array.of(1, 2, 3, 4)).body!.pipeThrough(
+    new CompressionStream("deflate"),
+  );
+  const compressed = new Uint8Array(await new Response(body).arrayBuffer());
+  await expect(unpackTiffStrip(compressed, 32946, 2)).rejects.toThrow(
+    /Oversized/,
+  );
+  await expect(unpackTiffStrip(compressed, 8, 5)).rejects.toThrow(/Incomplete/);
+});
