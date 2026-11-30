@@ -72,8 +72,8 @@ it("rejects unsupported deep metadata and malformed, overlapping or oversized sa
   const { fields, table } = header(source);
   const second = Number(source.readBigUInt64LE(table + 8));
   const edits: ((b: Buffer) => void)[] = [
-    (b) => b.writeInt32LE(2, fields.get("version")!),
-    (b) => b.writeInt32LE(3, fields.get("chunkCount")!),
+    (b) => b.writeInt32LE(2, fields.get("version")),
+    (b) => b.writeInt32LE(3, fields.get("chunkCount")),
     (b) => {
       b[fields.get("compression")!] = 3;
     },
