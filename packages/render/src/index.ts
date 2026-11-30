@@ -101,6 +101,7 @@ export { SelectiveOutlinePass } from "./selective-outline.js";
 export { SceneOptimizer } from "./scene-optimizer.js";
 export { RenderPixelatedPass } from "./pixelated-pass.js";
 export { TemporalAntialiasingPass } from "./temporal-antialiasing.js";
+export { SSAARenderPass } from "./spatial-supersampling.js";
 export { createBloomPasses, type BloomOptions } from "./bloom.js";
 export {
   createAnaglyphPass,

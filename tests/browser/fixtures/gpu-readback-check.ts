@@ -525,13 +525,16 @@ export function registerGpuReadbackTest(): void {
     expect(r.atlas).toEqual(r.reduced);
     expect(r.reset).toEqual(r.pcf);
   });
-  test("static temporal antialiasing resolves r187 subpixel edge coverage", async ({
+  test("spatial and temporal antialiasing resolve r187 subpixel edge coverage", async ({
     page,
   }, info) => {
     const r = await page.evaluate(
       (b) => window.fourTemporalAAProbe!(b as "webgl" | "webgpu"),
       info.project.name === "webgpu" ? "webgpu" : "webgl",
     );
+    for (const frame of r.spatialFrames)
+      expect(frame.max, JSON.stringify(r.spatialFrames)).toBeLessThanOrEqual(2);
+    expect(r.spatialFrames[4].edge).not.toBe(r.spatialFrames[5].edge);
     expect(r.first).toEqual([255, 8, 0]);
     expect(r.end[0]).toBe(255);
     expect(r.end[2]).toBe(0);
