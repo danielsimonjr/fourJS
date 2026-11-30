@@ -627,6 +627,7 @@ export {
   type MirrorSide,
 } from "./screen-symmetry.js";
 export { createTiltShiftEffect, createFocusEffect } from "./focus-effects.js";
+export { createLuminosityHighPassEffect } from "./luminosity-high-pass.js";
 export {
   createConvolutionEffect,
   createDirectionalBlurEffect,

@@ -6,6 +6,7 @@ import { VerticalTiltShiftShader } from "three/addons/shaders/VerticalTiltShiftS
 import { HorizontalTiltShiftShader } from "three/addons/shaders/HorizontalTiltShiftShader.js";
 import { KaleidoShader } from "three/addons/shaders/KaleidoShader.js";
 import { MirrorShader } from "three/addons/shaders/MirrorShader.js";
+import { LuminosityHighPassShader } from "three/addons/shaders/LuminosityHighPassShader.js";
 import { VignetteShader } from "three/addons/shaders/VignetteShader.js";
 import { SepiaShader } from "three/addons/shaders/SepiaShader.js";
 import { ColorifyShader } from "three/addons/shaders/ColorifyShader.js";
@@ -27,6 +28,7 @@ import {
   createHeightNormalEffect,
   createTiltShiftEffect,
   createFocusEffect,
+  createLuminosityHighPassEffect,
   createConvolutionEffect,
   createGaussianKernel,
   createDirectionalBlurEffect,
@@ -499,6 +501,33 @@ async function probe(gpu: boolean) {
         reference.clear();
         reference.setScissorTest(false);
       }
+    for (const [name, threshold, width, fallback] of [
+      ["high pass default", 1, 1, [0, 0, 0, 0]],
+      ["high pass blend", 0.16, 0.38, [0.6, 0.1, 0.4, 0.7]],
+      ["high pass narrow", 0.32, 0.015, [0, 0.6, 0.2, 0.4]],
+    ] as const) {
+      const pass = new ShaderPass(LuminosityHighPassShader);
+      try {
+        pass.uniforms.luminosityThreshold.value = threshold;
+        pass.uniforms.smoothWidth.value = width;
+        pass.uniforms.defaultColor.value.setRGB(
+          fallback[0],
+          fallback[1],
+          fallback[2],
+        );
+        pass.uniforms.defaultOpacity.value = fallback[3];
+        native.renderEffect({
+          kind: "effect",
+          source: source.colorTexture,
+          target,
+          effect: createLuminosityHighPassEffect(threshold, width, fallback),
+        });
+        pass.render(reference, rt, rs, 0, false);
+        await compare(name);
+      } finally {
+        pass.dispose();
+      }
+    }
     for (const [name, effect, definition, values] of [
       [
         "blur horizontal",
