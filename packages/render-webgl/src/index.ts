@@ -284,3 +284,4 @@ export {
   copyWebglFramebufferToTexture,
   type WebglFramebufferCopyOptions,
 } from "./framebuffer-copy.js";
+export { clearWebglTarget } from "./clear-attachments.js";
