@@ -68,6 +68,52 @@ export function nrrdWorldPoint(
   ];
 }
 
+/** Returns the storage index for an integer voxel coordinate in file-axis order. */
+export function nrrdVoxelIndex(
+  volume: NrrdVolume,
+  x: number,
+  y: number,
+  z: number,
+): number {
+  const [width, height, depth] = volume.sizes;
+  if (
+    !Number.isInteger(x) ||
+    x < 0 ||
+    x >= width ||
+    !Number.isInteger(y) ||
+    y < 0 ||
+    y >= height ||
+    !Number.isInteger(z) ||
+    z < 0 ||
+    z >= depth
+  )
+    throw new RangeError("Voxel coordinate outside volume.");
+  return x + width * (y + height * z);
+}
+
+/** Converts a flat voxel index back to its three file coordinates. */
+export function nrrdVoxelCoordinates(
+  volume: NrrdVolume,
+  index: number,
+): Triple {
+  if (!Number.isInteger(index) || index < 0 || index >= volume.data.length)
+    throw new RangeError("Voxel index outside volume.");
+  const [width, height] = volume.sizes;
+  const row = Math.floor(index / width);
+  return [index % width, row % height, Math.floor(row / height)];
+}
+
+/** Finds scalar extrema, ignoring NaN voxels. An all-NaN volume yields [Infinity, -Infinity]. */
+export function nrrdValueRange(volume: NrrdVolume): readonly [number, number] {
+  let min = Infinity,
+    max = -Infinity;
+  for (const value of volume.data) {
+    if (value < min) min = value;
+    if (value > max) max = value;
+  }
+  return [min, max];
+}
+
 /** Extracts a 2D voxel plane. The first remaining file axis increases fastest. */
 export function sliceNrrd(volume: NrrdVolume, axis: 0 | 1 | 2, index: number) {
   const { sizes, data } = volume;
