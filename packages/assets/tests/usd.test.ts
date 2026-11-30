@@ -86,3 +86,63 @@ it("enforces the file and decoded limits and requires a USD root", async () => {
     load(zip([["preview.png", "image"]], false, false)),
   ).rejects.toThrow();
 });
+
+it("keeps int64 time samples exact and checks signed and unsigned ranges", async () => {
+  const a = await load(
+    '#usda 1.0\ndef Points "P" { int64[] ids.timeSamples={0:[9007199254740993],1:[-9223372036854775808]} uint64 tag=18446744073709551615 }',
+  );
+  const props = a.prims.get("/P")!.properties;
+  expect(props.get("ids.timeSamples")?.value).toEqual(
+    new Map([
+      ["0", [9007199254740993n]],
+      ["1", [-9223372036854775808n]],
+    ]),
+  );
+  expect(props.get("tag")?.value).toBe(18446744073709551615n);
+  for (const record of [
+    "uint64 tag=-1",
+    "int64 tag=9223372036854775808",
+    "uint64 tag=18446744073709551616",
+    "int64 tag=1.5",
+  ])
+    await expect(
+      load('#usda 1.0\ndef Xform "P" {' + record + "}"),
+    ).rejects.toThrow();
+});
+
+it("preserves uint64 and int64 precision inside nested custom layer metadata", async () => {
+  const a = await load(
+    '#usda 1.0\n(customLayerData={int64 signedId=-9223372036854775808 uint64[] labels=[9007199254740993,18446744073709551615] dictionary extra={uint64 sequence=9007199254740995}}) def Xform "Scene" {}',
+  );
+  expect(a.metadata.get("customLayerData")).toEqual(
+    new Map<string, unknown>([
+      ["signedId", -9223372036854775808n],
+      ["labels", [9007199254740993n, 18446744073709551615n]],
+      ["extra", new Map([["sequence", 9007199254740995n]])],
+    ]),
+  );
+});
+
+it("reads OpenUSD's quoted, escaped and multiline string metadata", async () => {
+  const bytes = await readFile(
+    new URL("./fixtures/usd/string-metadata.usda", import.meta.url),
+  );
+  const a = await load(bytes);
+  expect(a.metadata.get("customLayerData")).toEqual(
+    new Map([
+      ["label", "9007199254740993"],
+      ["multiline", 'one\ntwo "q"\nthree'],
+      ["control", "tab\tx\rx\bx\fx\vx\x07x"],
+      ["quoted", '"quoted" and \\literal'],
+    ]),
+  );
+});
+
+it("decodes adjacent hexadecimal and octal UTF-8 bytes as OpenUSD strings", async () => {
+  const layer = await load(
+    '#usda 1.0\n(customLayerData={ string text="caf\\xc3\\251 / \\101 / \\q / \\u03bb" })',
+  );
+  expect(layer.metadata.get("customLayerData")).toEqual(
+    new Map([["text", "café / A / q / u03bb"]]),
+  );
+});

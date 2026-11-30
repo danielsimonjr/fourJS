@@ -15,6 +15,7 @@ export type {
 export { BufferGeometry, MAX_MORPH_TARGETS } from "./buffer-geometry.js";
 // --- R-21: §53 geometry base + bounding volume (begin) ---
 export type { BoundingVolume } from "./geometry.js";
+export { sortInstanceAttributes } from "./sort-instance-attributes.js";
 export { Geometry } from "./geometry.js";
 export { uvLayoutSvg, type UvLayoutOptions } from "./uv-layout.js";
 export { exportDraco, type DracoEncoderModule } from "./draco-export.js";
