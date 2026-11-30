@@ -1078,6 +1078,9 @@ function readCapabilities(gl: ParticleGlContext): RendererCapabilities {
     backend: "webgl2",
     maxTextureSize: typeof maxTextureSize === "number" ? maxTextureSize : 0,
     ...WEBGL_STATIC_CAPABILITIES,
+    get maxSamples() {
+      return Number(gl.getParameter(0x8d57)) || 1;
+    },
     ...(gl.texSubImage2D === undefined
       ? { floatTextures: false, maximumTextureSkinningJoints: 0 }
       : {}),
@@ -1414,6 +1417,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
   #capabilities: RendererCapabilities = Object.freeze({
     backend: "webgl2",
     maxTextureSize: 0,
+    maxSamples: 0,
     timestampQueries: false,
     ...WEBGL_STATIC_CAPABILITIES,
   } satisfies RendererCapabilities);
@@ -2008,12 +2012,15 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     // *binding* is inside the envelope, where its `finally` can see it.
     let activeTarget: RenderTargetArgument | null = null;
     let surface: WebglFramebufferSurface | null = null;
+    let resolveSurface: (() => void) | undefined;
     if (target != null) {
       if ("framebuffer" in target) {
         surface = target;
       } else {
         activeTarget = target;
-        surface = renderTargets.acquire(target);
+        const record = renderTargets.acquire(target);
+        surface = record?.multisample ?? record;
+        resolveSurface = record?.multisample?.resolve;
         if (!surface) return;
         activeTarget.reversedDepthBuffer = this.reversedDepthBuffer;
       }
@@ -3460,6 +3467,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
           gl.scissor(viewScissorX, viewScissorY, viewScissorW, viewScissorH);
         }
       }
+      resolveSurface?.();
     } finally {
       if (state.reversed) {
         setClipControl(this.#clipControl, false);
@@ -3672,7 +3680,11 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
 
     try {
       if (destinationRecord !== null) {
-        gl.bindFramebuffer(GL.FRAMEBUFFER, destinationRecord.framebuffer);
+        gl.bindFramebuffer(
+          GL.FRAMEBUFFER,
+          destinationRecord.multisample?.framebuffer ??
+            destinationRecord.framebuffer,
+        );
       }
       // Full destination, or `pass.rect` when the pass names a rectangle
       // (R-6 follow-up). `SCISSOR_TEST` is on for this renderer's lifetime,
@@ -3718,6 +3730,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
       // whether the program reads them or not.
       gl.bindVertexArray(null);
       gl.drawArrays(GL.TRIANGLES, 0, EFFECT_VERTEX_COUNT);
+      destinationRecord?.multisample?.resolve();
       if (statistics !== null) {
         // One draw call, one instance, one triangle (§84) — counted here for
         // the same reason a scene draw is: what reached the GPU, not what was
@@ -4674,7 +4687,11 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
 
     try {
       if (destinationRecord !== null) {
-        gl.bindFramebuffer(GL.FRAMEBUFFER, destinationRecord.framebuffer);
+        gl.bindFramebuffer(
+          GL.FRAMEBUFFER,
+          destinationRecord.multisample?.framebuffer ??
+            destinationRecord.framebuffer,
+        );
       }
       // Full destination, or `pass.rect` — same helper as the fixed path.
       applyEffectDestination(gl, pass, width, height);
@@ -4695,6 +4712,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
       // `gl_VertexID`, exactly as the fixed effect pipeline's do.
       gl.bindVertexArray(null);
       gl.drawArrays(GL.TRIANGLES, 0, EFFECT_VERTEX_COUNT);
+      destinationRecord?.multisample?.resolve();
       if (statistics !== null) {
         countDraw(statistics, GL.TRIANGLES, EFFECT_VERTEX_COUNT, 1);
       }
