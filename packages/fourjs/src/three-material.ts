@@ -270,13 +270,22 @@ export function parseThreeMaterial(
   };
   const transforms: Partial<
     Record<
-      StandardTextureSlot | "lightMap" | "bumpMap" | "alphaMap",
+      | StandardTextureSlot
+      | "lightMap"
+      | "bumpMap"
+      | "alphaMap"
+      | "displacementMap",
       TextureUvTransform
     >
   > = {};
   const cache = new Map<string, MaterialTexture>();
   function bind(
-    slot: StandardTextureSlot | "lightMap" | "bumpMap" | "alphaMap",
+    slot:
+      | StandardTextureSlot
+      | "lightMap"
+      | "bumpMap"
+      | "alphaMap"
+      | "displacementMap",
     value: unknown,
   ) {
     if (value == null) return;
@@ -288,7 +297,8 @@ export function parseThreeMaterial(
     if (texture.disposed || (texture.dimension ?? "2d") !== "2d")
       fail(slot + " texture");
     cache.set(value, texture);
-    if (slot !== "bumpMap" && slot !== "alphaMap") config[slot] = texture;
+    if (slot !== "bumpMap" && slot !== "alphaMap" && slot !== "displacementMap")
+      config[slot] = texture;
     const transform = uv(def);
     if (slot !== "lightMap" || classic) {
       if (transform) transforms[slot] = transform;
@@ -301,6 +311,9 @@ export function parseThreeMaterial(
   bind("map", get("map"));
   if (distance) {
     const alphaMap = bind("alphaMap", get("alphaMap"));
+    const displacementMap = bind("displacementMap", get("displacementMap")),
+      displacementScale = num("displacementScale", 1),
+      displacementBias = num("displacementBias", 0);
     if (flatShading || vertexColors || fields.size)
       fail("distance material " + [...fields].join(", "));
     return {
@@ -312,6 +325,10 @@ export function parseThreeMaterial(
         ...options.distanceReference,
         map: config.map ?? undefined,
         alphaMap,
+        displacementMap,
+        displacementScale,
+        displacementBias,
+        displacementMapTransform: transforms.displacementMap,
         mapTransform: transforms.map,
         alphaMapTransform: transforms.alphaMap,
         alphaCutoff: alpha,

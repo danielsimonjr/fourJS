@@ -474,6 +474,6 @@ it("imports a point-light reference supplied separately from Three distance JSON
   ]);
   expect(Array.from(imported.getUniform("distanceRange"))).toEqual([1, 7]);
   expect(() =>
-    parseThreeMaterial({ ...source.toJSON(), displacementMap: "unsupported" }),
-  ).toThrow(/displacementMap/);
+    parseThreeMaterial({ ...source.toJSON(), displacementMap: "missing" }),
+  ).toThrow(/Unresolved/);
 });

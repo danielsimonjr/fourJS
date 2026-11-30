@@ -36,3 +36,19 @@ it("samples separately transformed alpha channels only for active masking", () =
     createDistanceMaterial({ map: texture }).getTexture("map"),
   ).toThrow();
 });
+
+it("shares per-vertex displacement with the interpolated radial measurement", () => {
+  const displacementMap = {} as MaterialTexture;
+  const m = createDistanceMaterial({ displacementMap });
+  expect(m.getTexture("displacementMap")).toBe(displacementMap);
+  expect(Array.from(m.getUniform("displacement"))).toEqual([1, 0]);
+  expect(m.graph.positionOffset).toBeDefined();
+  expect(m.graph.nodes.some((node) => node.kind === "interpolate")).toBe(true);
+  for (const options of [
+    { displacementScale: Infinity },
+    { displacementBias: NaN },
+  ])
+    expect(() =>
+      createDistanceMaterial({ displacementMap, ...options }),
+    ).toThrow(/finite displacement/);
+});
