@@ -86,7 +86,7 @@ it("sorts by render order and distance, prunes depth and inherited visibility, a
     outside = new Element();
   host.append(other);
   renderer.render(scene, camera);
-  outside.append(a.element as Element);
+  outside.append(a.element);
   renderer.dispose();
   expect(host.children).toEqual(new Set([other]));
   expect(a.element.parentNode).toBe(outside);
@@ -108,7 +108,7 @@ it("sizes and releases 3D wrappers and keeps foreign container contents", () => 
   sprite.rotation2D = 1;
   camera.setViewOffset(400, 200, 60, 30, 210, 100);
   renderer.render(world, camera);
-  const parent = (panel.element as Element).parentNode!;
+  const parent = panel.element.parentNode!;
   expect(parent.parentNode!.style.transform).toContain("scale(");
   panel.layers = 0;
   renderer.render(world, camera);
