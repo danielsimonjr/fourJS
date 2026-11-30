@@ -135,6 +135,61 @@ it("writes sparse layers once and regenerates only their native mip views", () =
   t.dispose();
 });
 
+it("uploads drawable snapshots through a flipped base level, reuses the destination and reports unavailable queues", () => {
+  const gpu = createRecordingGpu(),
+    device = gpu.device!;
+  let error: unknown;
+  const texture = Object.assign(
+    new Texture({ width: 4, height: 2, mipmaps: true }),
+    {
+      drawable: {
+        image: {},
+        canvas: {},
+        failed: (e: unknown) => {
+          error = e;
+        },
+      },
+    },
+  );
+  const cache = new WgpuTextureCache(device);
+  const first = cache.acquire(texture)!;
+  expect(error).toBeInstanceOf(Error);
+  const draws: object[] = [];
+  device.queue.drawElementImageToTexture = (s) => {
+    draws.push(s.source);
+  };
+  texture.markDirty();
+  expect(cache.acquire(texture)!.texture).toBe(first.texture);
+  expect(draws).toEqual([texture.drawable.image]);
+  expect(gpu.countOf("pass.draw")).toBeGreaterThan(0);
+  texture.dispose();
+  cache.dispose();
+});
+
+it("uses bottom-first host pixels on a software device without importing a compositor image", () => {
+  const gpu = createRecordingGpu(),
+    device = gpu.device!;
+  Object.defineProperty(device, "adapterInfo", {
+    value: { isFallbackAdapter: true },
+  });
+  const bytes = new Uint8Array(16),
+    failed = (e: unknown) => {
+      throw e;
+    };
+  const t = Object.assign(new Texture({ width: 2, height: 2, mipmaps: true }), {
+    drawable: { image: {}, canvas: {}, failed, readPixels: () => bytes },
+  });
+  device.queue.drawElementImageToTexture = () => {
+    throw new Error("unsafe compositor import");
+  };
+  const cache = new WgpuTextureCache(device);
+  cache.acquire(t);
+  expect(gpu.callsOf("queue.writeTexture").at(-1)!.args[1]).toEqual([...bytes]);
+  expect(gpu.countOf("pass.draw")).toBe(1);
+  t.dispose();
+  cache.dispose();
+});
+
 it.each(["rgba8sint", "rgba8uint"] as const)(
   "binds %s storage with matching integer sample type",
   (format) => {

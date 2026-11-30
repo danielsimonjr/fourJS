@@ -189,7 +189,7 @@ it("clips both endpoint orders at the near plane and rejects segments behind or 
   expect(
     pick(c, 0, 0, [p])
       .map((h) => h.primitive!.index)
-      .sort(),
+      .sort((a, b) => a - b),
   ).toEqual([0, 2]);
   geo.dispose();
 });

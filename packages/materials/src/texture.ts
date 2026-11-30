@@ -104,6 +104,13 @@ export type MaterialTextureWrap =
  * advances {@link MaterialTexture.version}.
  */
 export interface MaterialTexture {
+  /** Latest host-owned drawable snapshot; GPU caches upload in the owning canvas context. */
+  readonly drawable?: {
+    readonly image: object;
+    readPixels?(): Uint8Array;
+    readonly canvas: object;
+    failed(error: unknown): void;
+  };
   /** Resolves a borrowed, backend-specific sampling record against its owning context. */
   externalRecord?(owner: object): object | null;
   /** Native storage format for explicitly typed uncompressed or compressed sources. */

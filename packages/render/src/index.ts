@@ -492,6 +492,8 @@ export {
   sortRenderListByDepth,
 } from "./view-list.js";
 
+export type { HtmlReadbackContext } from "./html-texture-readback.js";
+export { HTMLTexture, type HTMLTextureOptions } from "./html-texture.js";
 export { GpuReadbackSource, isGpuReadbackSource } from "./gpu-readback.js";
 export type { GpuReadbackSourceOptions } from "./gpu-readback.js";
 export { DEFAULT_RASTER_MAXIMUM_BYTES } from "./raster-limits.js";
