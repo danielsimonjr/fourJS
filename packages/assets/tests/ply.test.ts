@@ -144,3 +144,33 @@ it.each([
 ])("rejects %s", async (_, body) => {
   await expect(load(body)).rejects.toThrow();
 });
+
+it("retains requested scalar properties through face-corner expansion and bounds their storage", async () => {
+  const text = [
+    "ply",
+    "format ascii 1.0",
+    "element vertex 3",
+    "property float x",
+    "property float y",
+    "property float z",
+    "property float temperature",
+    "element face 1",
+    "property list uchar int vertex_indices",
+    "property list uchar float texcoord",
+    "end_header",
+    "0 0 0 -1.5",
+    "1 0 0 2",
+    "0 1 0 4",
+    "3 2 0 1 6 0 0 1 0 0 1",
+  ].join("\n");
+  const load = (vertexProperties: string[], maximumDecodedBytes?: number) =>
+    createPlyLoader({ vertexProperties, maximumDecodedBytes }).load(
+      new Response(text),
+      "sample.ply",
+    );
+  const mesh = await load(["temperature", "temperature"]);
+  expect(mesh.properties?.temperature).toEqual(new Float32Array([4, -1.5, 2]));
+  await expect(load(["unknown"])).rejects.toThrow("Missing scalar");
+  await expect(load(["temperature"], 156)).rejects.toThrow();
+  expect((await load([], 156)).properties).toBeUndefined();
+});

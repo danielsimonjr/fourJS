@@ -8,6 +8,8 @@ import {
 
 /** Native geometry attributes decoded from a polygon mesh or a vertex-only PLY file. */
 export interface PlyAsset {
+  /** Requested scalar streams aligned with the decoded positions. */
+  readonly properties?: Readonly<Record<string, Float32Array>>;
   readonly mode: "triangles" | "points";
   readonly positions: Float32Array;
   readonly normals?: Float32Array;
@@ -20,7 +22,10 @@ export interface PlyAsset {
 export type PlyLoaderOptions = Pick<
   MeshLoaderOptions,
   "maximumBytes" | "maximumDecodedBytes"
->;
+> & {
+  /** Names of scalar vertex fields to retain in addition to standard geometry attributes. */
+  readonly vertexProperties?: readonly string[];
+};
 
 type Scalar =
   | "int8"
@@ -282,10 +287,25 @@ function writeTuple(
 }
 
 /** Builds native arrays after preflighting the complete schema, face expansion and output sizes. */
-function decodePly(bytes: Uint8Array, budget: number): PlyAsset {
+function decodePly(
+  bytes: Uint8Array,
+  budget: number,
+  requested: readonly string[],
+): PlyAsset {
   const { elements, format, cursor } = plyHeader(bytes);
   const vertices = elements.find((e) => e.name === "vertex");
   if (!vertices) invalidPly("PLY requires a vertex element.");
+  const fields = [...new Set(requested)].map((name) => {
+    const index = vertices.properties.findIndex(
+      (field) => field.name === name && !field.countType,
+    );
+    if (index < 0) invalidPly("Missing scalar PLY vertex property: " + name);
+    return { name, index };
+  });
+  const allocateProperties = (count: number): Record<string, Float32Array> =>
+    Object.fromEntries(
+      fields.map(({ name }) => [name, new Float32Array(count)]),
+    );
   const faces = elements.find((e) => e.name === "face");
   const position = tuple(vertices, [
     ["x", "px", "posx"],
@@ -320,8 +340,10 @@ function decodePly(bytes: Uint8Array, budget: number): PlyAsset {
     invalidPly("Face texture coordinates must be a PLY list.");
   const expand = Boolean(faces?.count && (faceColor || faceUvProp));
   const Index = vertices.count <= 65536 ? Uint16Array : Uint32Array;
-  const vertexWidth = 3 + (normal ? 3 : 0) + (uv ? 2 : 0) + (color ? 4 : 0);
+  const vertexWidth =
+    fields.length + 3 + (normal ? 3 : 0) + (uv ? 2 : 0) + (color ? 4 : 0);
   const outputWidth =
+    fields.length +
     3 +
     (normal ? 3 : 0) +
     (uv || faceUvProp ? 2 : 0) +
@@ -415,6 +437,8 @@ function decodePly(bytes: Uint8Array, budget: number): PlyAsset {
           invalidPly("PLY face needs a UV pair per corner.");
         if (!write) continue;
         if (element === vertices) {
+          for (const { name, index } of fields)
+            sourceProperties[name][row] = plyFloat(values[index]);
           writeTuple(source.positions, row, values, position!, element);
           if (normal && source.normals)
             writeTuple(source.normals, row, values, normal, element);
@@ -443,7 +467,12 @@ function decodePly(bytes: Uint8Array, budget: number): PlyAsset {
 
   scan(false);
   const mode = corners ? "triangles" : "points";
+  const sourceProperties = allocateProperties(vertices.count);
+  const resultProperties = expand
+    ? allocateProperties(corners)
+    : sourceProperties;
   const source: PlyAsset = {
+    ...(fields.length ? { properties: sourceProperties } : {}),
     mode,
     positions: new Float32Array(vertices.count * 3),
     normals: normal ? new Float32Array(vertices.count * 3) : undefined,
@@ -454,6 +483,7 @@ function decodePly(bytes: Uint8Array, budget: number): PlyAsset {
   const result: PlyAsset = expand
     ? {
         mode,
+        ...(fields.length ? { properties: resultProperties } : {}),
         positions: new Float32Array(corners * 3),
         normals: normal ? new Float32Array(corners * 3) : undefined,
         uvs: uv || faceUvProp ? new Float32Array(corners * 2) : undefined,
@@ -464,6 +494,8 @@ function decodePly(bytes: Uint8Array, budget: number): PlyAsset {
   if (expand && indices) {
     for (let i = 0; i < corners; i++) {
       const j = indices[i];
+      for (const { name } of fields)
+        resultProperties[name][i] = sourceProperties[name][j];
       for (let c = 0; c < 3; c++) {
         result.positions[i * 3 + c] = source.positions[j * 3 + c];
         if (result.normals && source.normals)
@@ -488,13 +520,14 @@ export function createPlyLoader(
     options,
     "PLY",
   );
+  const requested = [...(options.vertexProperties ?? [])];
   return {
     name: "ply",
     async load(response) {
       const bytes = new Uint8Array(await response.arrayBuffer());
       if (bytes.byteLength > maximumBytes)
         invalidPly("PLY exceeds maximumBytes.");
-      return decodePly(bytes, maximumDecodedBytes);
+      return decodePly(bytes, maximumDecodedBytes, requested);
     },
   };
 }

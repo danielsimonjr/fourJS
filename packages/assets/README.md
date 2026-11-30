@@ -252,3 +252,5 @@ Use `createMd2Loader()` to load a Quake II MD2 model with named frames and skin 
 `createSplatLoader()` reads standard fixed-width Gaussian splat files. Each record yields a center, six independent entries of its rotated 3D covariance, and four color/opacity bytes.
 
 Load PVRTC1-compressed PVR textures with `createPvrLoader()`. Each entry in `faces` contains its mip levels from largest to smallest. The entries retain their compressed bytes for upload on devices that support PVRTC.
+
+Use `createPlyLoader({ vertexProperties: ["temperature"] })` to retain authored scalar vertex data. The returned `asset.properties.temperature` follows the same vertex order as positions, including duplicated vertices at face UV seams. Requested streams count toward the decoded byte limit.
