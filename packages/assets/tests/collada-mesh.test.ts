@@ -139,3 +139,37 @@ it.each(["polygons", "polylist"])(
     expect(area).toBe(6);
   },
 );
+it.each(["polygons", "polylist"])(
+  "uses the interior diagonal of a concave %s quad in either winding",
+  async (tag) => {
+    const coords = "0 0 0 3 0 0 1 1 0 0 3 0";
+    const points = source
+      .replace(
+        /<float_array.*?<\/float_array>/,
+        `<float_array id="data" count="12">${coords}</float_array>`,
+      )
+      .replace('offset="1" stride="4" count="3"', 'stride="3" count="4"')
+      .replace("<param/>", "");
+    for (const [indices, sign] of [
+      ["0 1 2 3", 1],
+      ["0 3 2 1", -1],
+    ] as const) {
+      const record = `<${tag} count="1"><input semantic="VERTEX" source="#v" offset="0"/>${tag === "polylist" ? "<vcount>4</vcount>" : ""}<p>${indices}</p></${tag}>`;
+      const [draw] = await load(
+        doc
+          .replace(source, points)
+          .replace(/<triangles.*?<\/triangles>/, record),
+      );
+      const p = draw.attributes.get("POSITION")!.array;
+      const areas = [];
+      for (let i = 0; i < p.length; i += 9)
+        areas.push(
+          (sign *
+            ((p[i + 3] - p[i]) * (p[i + 7] - p[i + 1]) -
+              (p[i + 4] - p[i + 1]) * (p[i + 6] - p[i]))) /
+            2,
+        );
+      expect(areas).toEqual([1.5, 1.5]);
+    }
+  },
+);
