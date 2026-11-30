@@ -74,6 +74,7 @@ export type {
 export {
   ComponentSerializerRegistry,
   GROUP_NODE_TYPE,
+  LOD_NODE_TYPE,
   POSE_TARGET_SERIALIZER,
   SCENE_NODE_TYPE,
   applyTransformDocument,
