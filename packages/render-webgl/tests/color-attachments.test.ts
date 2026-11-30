@@ -1,0 +1,74 @@
+import { expect, it, vi } from "vitest";
+import { RenderTarget } from "@fourjs/render";
+import { WebglColorAttachmentPass, WebglRenderer } from "../src/index.js";
+import { GL, type WebglContext } from "../src/gl-program.js";
+import { targetResources } from "../src/target-resources.js";
+import { createRecordingGl } from "../../../tests/integration/helpers/recording-gl.js";
+it("restores framebuffer and draw state across success, validation failures and shader errors", async () => {
+  const rec = createRecordingGl(),
+    gl = rec.gl as WebglContext,
+    renderer = new WebglRenderer(),
+    stage = new WebglColorAttachmentPass({ glsl: "", wgsl: "" });
+  const a = new RenderTarget({ width: 2, height: 2 }),
+    b = new RenderTarget({ width: 2, height: 2 });
+  expect(() => stage.render(renderer, [a, b])).toThrow(/live/);
+  await renderer.initialize({
+    canvas: {
+      width: 2,
+      height: 2,
+      getContext: () => gl,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    },
+  });
+  try {
+    expect(() => stage.render(renderer, [a, b])).toThrow(/draw buffers/);
+    const drawBuffers = vi.fn();
+    gl.drawBuffers = drawBuffers;
+    const query = gl.getParameter.bind(gl);
+    gl.getParameter = (p) =>
+      p === 0x0ba2
+        ? [2, 4, 11, 14]
+        : p === 0x0c23
+          ? [false, true, false, true]
+          : p === GL.BLEND
+            ? true
+            : p === GL.STENCIL_TEST
+              ? false
+              : query(p);
+    rec.reset();
+    stage.render(renderer, [a, b]);
+    stage.render(renderer, [b, a]);
+    expect(drawBuffers).toHaveBeenCalledWith([
+      GL.COLOR_ATTACHMENT0,
+      GL.COLOR_ATTACHMENT0 + 1,
+    ]);
+    expect(rec.callsOf("drawArrays")).toHaveLength(2);
+    expect(rec.callsOf("createProgram")).toHaveLength(1);
+    expect(rec.callsOf("viewport").at(-1)?.args).toEqual([2, 4, 11, 14]);
+    expect(rec.callsOf("colorMask").at(-1)?.args).toEqual([
+      false,
+      true,
+      false,
+      true,
+    ]);
+    vi.spyOn(gl, "drawArrays").mockImplementationOnce(() => {
+      throw new Error("draw failed");
+    });
+    expect(() => stage.render(renderer, [a, b])).toThrow("draw failed");
+    vi.spyOn(gl, "checkFramebufferStatus").mockReturnValueOnce(0);
+    expect(() => stage.render(renderer, [a, b])).toThrow("Incomplete");
+    vi.spyOn(gl, "createFramebuffer").mockReturnValueOnce(null);
+    expect(() => stage.render(renderer, [a, b])).toThrow(/allocate draw/);
+    vi.spyOn(
+      renderer[targetResources]().targets!,
+      "acquire",
+    ).mockReturnValueOnce(null);
+    expect(() => stage.render(renderer, [a, b])).toThrow(/allocate a color/);
+  } finally {
+    stage.dispose();
+    renderer.dispose();
+    a.dispose();
+    b.dispose();
+  }
+});

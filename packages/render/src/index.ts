@@ -467,3 +467,8 @@ export {
 } from "./bounds-visibility.js";
 
 export { IesProfileBank } from "./ies-bank.js";
+
+export {
+  validateColorAttachments,
+  type AttachmentShader,
+} from "./color-attachments.js";

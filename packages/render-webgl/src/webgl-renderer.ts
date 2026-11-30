@@ -37,6 +37,7 @@ import { setGlViewFog } from "./gl-program.js";
  */
 
 import { glIes, type GlIesAtlas } from "./gl-ies-registry.js";
+import { targetResources } from "./target-resources.js";
 import { webglVisibilityTarget } from "./visibility-target.js";
 import { DEV, devWarnOnce, EventEmitter, FourError } from "@fourjs/core";
 import { Frustum, Matrix4, type Rectangle2 } from "@fourjs/math";
@@ -3840,6 +3841,15 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
         "Cannot prepare a texture while the rendering context is lost.",
       );
     return (await textures.acquireAsync(texture)) !== null;
+  }
+
+  /** Acquires native color resources for optional attachment passes. @internal */
+  [targetResources]() {
+    return {
+      gl: this.#gl,
+      targets: this.#renderTargets,
+      textures: this.#textures,
+    };
   }
 
   /** Acquires the depth attachment for hardware visibility tests.

@@ -114,3 +114,15 @@ SPZ clouds with spherical harmonics shade by the viewing direction through degre
 glTF ellipse splats use radial camera distance for transparency sorting. The native mesh accounts for its world transform while retaining projected depth for opaque occlusion. For CPU rasterization, pass the camera position in local coordinates as `localCameraPosition` and the model matrix as `localToWorld` when the model has scale or shear. The scene compositor blends transparent draws in the renderer’s working space. Overlapping splats authored in sRGB can therefore differ from an encoded-space composition.
 
 `createIesTexture(profile)` packs an angular intensity profile into a filterable linear RGBA16F texture. Polar coordinates clamp at the poles and azimuth wraps around the light.
+
+### Multiple color attachments
+
+A `WebglColorAttachmentPass` or `WebgpuColorAttachmentPass` runs a paired
+`AttachmentShader` across one to four existing render targets with matching
+dimensions. Each fragment output location writes its own target in the same
+draw. Attach RGBA8 and RGBA16F targets together for independent color and HDR
+data. Call `pass.render(renderer, [albedo, position])`, then sample each target's
+`colorTexture` or use the renderer's usual `readPixels`. GLSL ES 3.00 receives
+`in vec2 uv` and WGSL receives `@location(0) uv: vec2f` in its `fs` entry point.
+Both use bottom-left UV coordinates. Call `pass.dispose()` to release the compiled
+programs. The pass leaves depth and stencil contents available for later rendering.
