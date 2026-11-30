@@ -32,9 +32,10 @@ class StereoEye extends Camera {
       this.bottom,
       this.near,
       this.far,
-      depthRange === "zero-to-one"
+      depthRange !== "negative-one-to-one"
         ? WebGPUCoordinateSystem
         : WebGLCoordinateSystem,
+      depthRange === "reversed-zero-to-one",
     );
     this.inverseProjectionMatrix.copy(this.projectionMatrix).invert();
   }

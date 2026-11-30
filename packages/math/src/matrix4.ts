@@ -36,14 +36,11 @@ const lookBack = new Vector3();
  *   maps to `z = -1` and the far plane to `z = +1`.
  * - `"zero-to-one"` — WebGPU (and Direct3D/Vulkan) clip space, where the near
  *   plane maps to `z = 0` and the far plane to `z = +1`.
- *
- * §7a requires that backend NDC differences be absorbed by the projection
- * matrix and never leak into user code, so this is the only place in the math
- * package where a rendering backend is visible at all. The default is
- * `"negative-one-to-one"` because the MVP renders with WebGL 2 (§120); the
- * WebGPU backend passes `"zero-to-one"` explicitly.
+ * - `"reversed-zero-to-one"` maps the near plane to 1 and the far plane to 0.
+ *   Pass the same convention to queries that consume the projection.
  */
-export type DepthRange = "negative-one-to-one" | "zero-to-one";
+export type DepthRange =
+  "negative-one-to-one" | "zero-to-one" | "reversed-zero-to-one";
 
 /**
  * Mutable 4×4 matrix stored **column-major** in a `Float64Array(16)` (§7b) —
@@ -1074,9 +1071,10 @@ export class Matrix4 {
       -top,
       near,
       far,
-      depthRange === "zero-to-one"
+      depthRange !== "negative-one-to-one"
         ? WebGPUCoordinateSystem
         : WebGLCoordinateSystem,
+      depthRange === "reversed-zero-to-one",
     );
   }
 
@@ -1126,7 +1124,10 @@ export class Matrix4 {
     e[13] = -(top + bottom) / height;
     e[15] = 1;
 
-    if (depthRange === "zero-to-one") {
+    if (depthRange === "reversed-zero-to-one") {
+      e[10] = 1 / depth;
+      e[14] = far / depth;
+    } else if (depthRange === "zero-to-one") {
       e[10] = -1 / depth;
       e[14] = -near / depth;
     } else {
