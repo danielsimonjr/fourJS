@@ -115,3 +115,31 @@ it("holds a stepped joint pose and bounds dense pose sampling", async () => {
   expect(asset.meshes[0].geometry.positions[3]).toBe(3);
   asset.dispose();
 });
+
+it("preserves displaced bind frames and static rigs with colliding joint names", async () => {
+  const { root, mesh, hip, hand } = fixture();
+  const sibling = new Bone();
+  hip.add(sibling);
+  const binds = new Float32Array(48);
+  for (let i = 0; i < 3; i++)
+    for (let axis = 0; axis < 4; axis++) binds[i * 16 + axis * 5] = 1;
+  binds[13] = -1;
+  hand.name = "1-hand";
+  sibling.name = "1 hand";
+  mesh.skeleton = new Skeleton([hand, hip, sibling], binds);
+  const asset = instantiateUsd(
+    await createUsdLoader().load(
+      new Response(exportMeshSceneUsdz(root)),
+      "bind.usdz",
+    ),
+  );
+  expect(asset.meshes[0].skeleton!.bones.map((joint) => joint.name)).toEqual([
+    "Hip",
+    "_1_hand",
+    "_1_hand_1",
+  ]);
+  expect([...asset.meshes[0].geometry.positions]).toEqual([
+    0, 0, 0, 1, 0, 0, 0, 1, 0,
+  ]);
+  asset.dispose();
+});
