@@ -17,6 +17,7 @@ import {
 import { Mesh } from "@fourjs/render";
 import {
   Camera,
+  MorphWeights,
   DirectionalLight,
   PointLight,
   SpotLight,
@@ -364,6 +365,10 @@ export function exportMeshSceneGlb(
         ? node.metadata["gltfExtensions"]
         : undefined,
       geometry: node instanceof Mesh ? node.bindGeometry : undefined,
+      targetNames:
+        node instanceof Mesh
+          ? node.getComponent(MorphWeights)?.targetNames
+          : undefined,
       weights:
         node instanceof Mesh && node.morphTargetWeights
           ? Array.from(node.morphTargetWeights)

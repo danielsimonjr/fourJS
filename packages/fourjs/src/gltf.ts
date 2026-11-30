@@ -839,11 +839,23 @@ export function instantiateGltf(
       (record.mesh === null
         ? undefined
         : asset.meshes[record.mesh].morphWeights);
+    const extras =
+      record.mesh === null ? undefined : asset.meshes[record.mesh].extras;
+    const candidates =
+      extras && typeof extras === "object" && "targetNames" in extras
+        ? extras.targetNames
+        : undefined;
+    const names: readonly string[] | undefined =
+      Array.isArray(candidates) &&
+      candidates.length === meshTargetCount &&
+      candidates.every((n: unknown) => typeof n === "string")
+        ? candidates
+        : undefined;
     for (const mesh of meshes) {
       if (meshTargetCount !== null) {
         sharedWeights ??=
           authoredWeights?.slice() ?? new Float32Array(meshTargetCount);
-        mesh.addComponent(new MorphWeights(sharedWeights));
+        mesh.addComponent(new MorphWeights(sharedWeights, names));
       }
     }
 
@@ -851,18 +863,9 @@ export function instantiateGltf(
     if (sharedWeights && record.mesh !== null) {
       indices = namesByMesh.get(record.mesh);
       if (!indices) {
-        const extras = asset.meshes[record.mesh].extras;
-        const names =
-          extras && typeof extras === "object" && "targetNames" in extras
-            ? extras.targetNames
-            : undefined;
-        const authored =
-          Array.isArray(names) &&
-          names.length === sharedWeights.length &&
-          names.every((name: unknown) => typeof name === "string");
         const lookup = new Map<string, number>();
         for (let j = 0; j < sharedWeights.length; j++)
-          lookup.set(authored ? String(names[j]) : String(j), j);
+          lookup.set(names?.[j] ?? String(j), j);
         namesByMesh.set(record.mesh, lookup);
         indices = lookup;
       }

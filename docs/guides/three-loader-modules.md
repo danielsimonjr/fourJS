@@ -170,3 +170,9 @@ Triangles without authored normals use geometric face normals, including
 indexed primitives. A folded-surface browser fixture compares shading across
 the crease with r187 and checks a second primitive that supplies smooth normals
 and references the same material.
+
+`MorphWeights` accepts ordered target names as its second argument. glTF import
+preserves valid authored lists, including repeated labels, and scene export
+writes them into mesh `extras.targetNames`. Meshes with different label lists
+can share geometry accessors. The exporter comparison checks r187 output and
+the importer comparison reopens the native GLB in r187.

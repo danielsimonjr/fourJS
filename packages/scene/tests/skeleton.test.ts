@@ -395,6 +395,28 @@ describe("MorphWeights (§54, §14; RFC 0003 §1c)", () => {
 });
 
 describe("MORPH_WEIGHTS_SERIALIZER (§79; the one-packet rule)", () => {
+  it("preserves immutable ordered target names through scene serialization", () => {
+    const names = ["left", "right"],
+      component = new MorphWeights(2, names);
+    names.reverse();
+    expect(
+      MORPH_WEIGHTS_SERIALIZER.deserialize(
+        MORPH_WEIGHTS_SERIALIZER.serialize(component),
+        null,
+      ).targetNames,
+    ).toEqual(["left", "right"]);
+    expect(() => new MorphWeights([0], ["one", "two"])).toThrow(/names/);
+    expect(() => new MorphWeights([0], [1] as unknown as string[])).toThrow(
+      /names/,
+    );
+    expect(
+      MORPH_WEIGHTS_SERIALIZER.deserialize(
+        { weights: [0], targetNames: [2] },
+        null,
+      ).targetNames,
+    ).toBeUndefined();
+  });
+
   it("round-trips the weights as plain numbers", () => {
     const source = new MorphWeights([0.25, 0.5, 0.75]);
     const payload = MORPH_WEIGHTS_SERIALIZER.serialize(source);
