@@ -1,4 +1,8 @@
-import {decodeFloat16,expandNormalizedTexels,textureTexelBytes} from "@fourjs/render";
+import {
+  decodeFloat16,
+  expandNormalizedTexels,
+  textureTexelBytes,
+} from "@fourjs/render";
 /**
  * `readPixels`' mechanism: `copyTextureToBuffer` + `mapAsync` (WP-R1.6; §61,
  * §92, RFC 0005).
@@ -179,7 +183,9 @@ export async function readTexturePixels(
       return Float32Array.from(new Uint16Array(packed.buffer), decodeFloat16)
         .buffer;
     }
-    return bytesPerTexel<4 ? expandNormalizedTexels(packed,slice?.format).buffer as ArrayBuffer : packed.buffer;
+    return bytesPerTexel < 4
+      ? (expandNormalizedTexels(packed, slice?.format).buffer as ArrayBuffer)
+      : packed.buffer;
   } finally {
     buffer.destroy();
   }

@@ -723,3 +723,42 @@ describe("RenderBatcher — atlas grouping (W11.4)", () => {
     expect(batcher.next(items, 0)).toBeNull();
   });
 });
+
+it.each(["r8unorm", "rg8unorm"] as const)(
+  "expands packed %s slots and their gutters using native channel defaults",
+  (format) => {
+    const channels = format === "r8unorm" ? 1 : 2;
+    const atlas = new TextureAtlas({ pageSize: 8 });
+    const t = new Texture({
+      width: 2,
+      height: 1,
+      format,
+      data:
+        channels === 1 ? Uint8Array.of(9, 32) : Uint8Array.of(9, 16, 32, 48),
+    });
+    const entry = atlas.pack(t)!;
+    expect(texelAt(entry.page, entry.x - 1, entry.y)).toEqual([
+      9,
+      channels === 2 ? 16 : 0,
+      0,
+      255,
+    ]);
+    expect(texelAt(entry.page, entry.x + 2, entry.y)).toEqual([
+      32,
+      channels === 2 ? 48 : 0,
+      0,
+      255,
+    ]);
+    t.data![0] = 64;
+    t.markDirty();
+    expect(atlas.entry(t)).toBe(entry);
+    expect(texelAt(entry.page, entry.x, entry.y)).toEqual([
+      64,
+      channels === 2 ? 16 : 0,
+      0,
+      255,
+    ]);
+    atlas.dispose();
+    t.dispose();
+  },
+);

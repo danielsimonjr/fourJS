@@ -24,7 +24,7 @@
  * Packing must never change what a draw samples, so a texture is refused
  * ({@link TextureAtlas.canPack}) unless an atlas slot samples **identically**:
  *
- * - **2D, tightly packed RGBA8** (`data.length === width × height × 4`). Cube,
+ * - **2D, tightly packed normalized bytes** (R8, RG8 or RGBA8). Cube,
  *   array, volume and compressed textures are other sampler types.
  * - **`clamp-to-edge` wrap.** A repeating or mirrored texture addresses
  *   outside `[0, 1]`, which in a page would read the neighbouring slot.
@@ -57,11 +57,14 @@
  * {@link TextureAtlas.clear}.
  */
 
-import { textureTexelBytes } from "./texture.js";
 import { Rectangle2, type ColorSpace } from "@fourjs/math";
 import type { MaterialTexture } from "@fourjs/materials";
 
-import { Texture } from "./texture.js";
+import {
+  isNormalizedByteFormat,
+  Texture,
+  textureTexelBytes,
+} from "./texture.js";
 
 /** Texels of duplicated edge on every side of a slot. */
 export const ATLAS_PADDING = 1;
@@ -249,7 +252,7 @@ export class TextureAtlas {
       (texture.dimension ?? "2d") === "2d" &&
       data !== null &&
       data.length === width * height * textureTexelBytes(loose.format) &&
-      (loose.format===undefined || ["rgba8unorm","r8unorm","rg8unorm"].includes(loose.format)) &&
+      isNormalizedByteFormat(loose.format) &&
       (texture.wrapS ?? texture.wrap ?? "clamp-to-edge") === "clamp-to-edge" &&
       (texture.wrapT ?? texture.wrap ?? "clamp-to-edge") === "clamp-to-edge" &&
       texture.mipmaps !== true &&
@@ -460,7 +463,7 @@ export class TextureAtlas {
   /** Copies `texture`'s texels into the slot, edge-duplicating the padding. */
   #blit(entry: MutableEntry, texture: MaterialTexture): void {
     const src = texture.data!;
-    const channels=textureTexelBytes(texture.format);
+    const channels = textureTexelBytes(texture.format);
     const dst = entry.page.source.data!;
     const size = this.pageSize;
     const w = entry.width;
@@ -472,9 +475,9 @@ export class TextureAtlas {
         const sc = col < 0 ? 0 : col >= w ? w - 1 : col;
         const from = (sr * w + sc) * channels;
         dst[at] = src[from];
-        dst[at + 1] = channels>1 ? src[from+1] : 0;
-        dst[at + 2] = channels===4 ? src[from+2] : 0;
-        dst[at + 3] = channels===4 ? src[from+3] : 255;
+        dst[at + 1] = channels > 1 ? src[from + 1] : 0;
+        dst[at + 2] = channels === 4 ? src[from + 2] : 0;
+        dst[at + 3] = channels === 4 ? src[from + 3] : 255;
         at += 4;
       }
     }

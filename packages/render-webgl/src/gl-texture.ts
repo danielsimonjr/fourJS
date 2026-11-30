@@ -1,4 +1,4 @@
-import { float16Words,textureTexelBytes } from "@fourjs/render";
+import { float16Words, textureTexelBytes } from "@fourjs/render";
 /**
  * GPU-side textures for the WebGL 2 backend: one `WebGLTexture` per
  * `@fourjs/render` `Texture`, cached and invalidated by version (§77, §61, §55).
@@ -311,17 +311,19 @@ export class TextureCache {
           );
         }
         gl.bindTexture(GL.TEXTURE_2D, existing.texture);
-        withTightRows(gl,bytesPerTexel,()=>gl.texSubImage2D?.(
-          GL.TEXTURE_2D,
-          0,
-          region.x,
-          region.y,
-          region.width,
-          region.height,
-          externalFormat(bytesPerTexel),
-          half ? GL.HALF_FLOAT : GL.UNSIGNED_BYTE,
-          half ? float16Words(pixels) : pixels,
-        ));
+        withTightRows(gl, bytesPerTexel, () =>
+          gl.texSubImage2D?.(
+            GL.TEXTURE_2D,
+            0,
+            region.x,
+            region.y,
+            region.width,
+            region.height,
+            externalFormat(bytesPerTexel),
+            half ? GL.HALF_FLOAT : GL.UNSIGNED_BYTE,
+            half ? float16Words(pixels) : pixels,
+          ),
+        );
         if (texture.mipmaps === true) gl.generateMipmap?.(GL.TEXTURE_2D);
         gl.bindTexture(GL.TEXTURE_2D, null);
         const updated = { ...existing, version: texture.version };
@@ -567,80 +569,85 @@ export class TextureCache {
     const data =
       half && texture.data !== null ? float16Words(texture.data) : texture.data;
     const type = half ? GL.HALF_FLOAT : GL.UNSIGNED_BYTE;
-    const stride=textureTexelBytes(texture.format);
-    const external=externalFormat(stride);
-    const internal = stride===1 ? 0x8229 : stride===2 ? 0x822b : half
-      ? GL.RGBA16F
-      : (texture.colorSpace ?? "linear") === "srgb"
-        ? GL.SRGB8_ALPHA8
-        : GL.RGBA8;
-    withTightRows(gl,stride,()=>{
-    if (compressedLevels !== null) {
-      const code =
-        compressedEntry!.gl[
-          (texture.colorSpace ?? "linear") === "srgb" ? 1 : 0
-        ];
-      compressedLevels.forEach((bytes, level) => {
-        (gl as CompressedUpload).compressedTexImage2D?.(
-          GL.TEXTURE_2D,
-          level,
-          code,
-          Math.max(1, texture.width >> level),
-          Math.max(1, texture.height >> level),
-          0,
-          bytes,
-        );
-      });
-    } else if (target === GL.TEXTURE_2D) {
-      gl.texImage2D(
-        GL.TEXTURE_2D,
-        0,
-        internal,
-        texture.width,
-        texture.height,
-        0,
-        external,
-        type,
-        data,
-      );
-    } else if (target === GL.TEXTURE_CUBE_MAP) {
-      // Six faces, +X -X +Y -Y +Z -Z, each a `width * height * 4` slice.
-      const mips = carried.radianceMips;
-      for (let level = 0; level <= (mips?.length ?? 0); level++) {
-        const edge = Math.max(1, texture.width >> level),
-          faceComponents = edge * edge * (half ? 4 : stride);
-        const values = level === 0 ? data : float16Words(mips![level - 1]);
-        for (let face = 0; face < 6; face++) {
-          gl.texImage2D(
-            GL.TEXTURE_CUBE_MAP_POSITIVE_X + face,
+    const stride = textureTexelBytes(texture.format);
+    const external = externalFormat(stride);
+    const internal =
+      stride === 1
+        ? 0x8229
+        : stride === 2
+          ? 0x822b
+          : half
+            ? GL.RGBA16F
+            : (texture.colorSpace ?? "linear") === "srgb"
+              ? GL.SRGB8_ALPHA8
+              : GL.RGBA8;
+    withTightRows(gl, stride, () => {
+      if (compressedLevels !== null) {
+        const code =
+          compressedEntry!.gl[
+            (texture.colorSpace ?? "linear") === "srgb" ? 1 : 0
+          ];
+        compressedLevels.forEach((bytes, level) => {
+          (gl as CompressedUpload).compressedTexImage2D?.(
+            GL.TEXTURE_2D,
             level,
-            internal,
-            edge,
-            edge,
+            code,
+            Math.max(1, texture.width >> level),
+            Math.max(1, texture.height >> level),
             0,
-            external,
-            type,
-            values?.subarray(
-              face * faceComponents,
-              (face + 1) * faceComponents,
-            ) ?? null,
+            bytes,
           );
+        });
+      } else if (target === GL.TEXTURE_2D) {
+        gl.texImage2D(
+          GL.TEXTURE_2D,
+          0,
+          internal,
+          texture.width,
+          texture.height,
+          0,
+          external,
+          type,
+          data,
+        );
+      } else if (target === GL.TEXTURE_CUBE_MAP) {
+        // Six faces, +X -X +Y -Y +Z -Z, each a `width * height * 4` slice.
+        const mips = carried.radianceMips;
+        for (let level = 0; level <= (mips?.length ?? 0); level++) {
+          const edge = Math.max(1, texture.width >> level),
+            faceComponents = edge * edge * (half ? 4 : stride);
+          const values = level === 0 ? data : float16Words(mips![level - 1]);
+          for (let face = 0; face < 6; face++) {
+            gl.texImage2D(
+              GL.TEXTURE_CUBE_MAP_POSITIVE_X + face,
+              level,
+              internal,
+              edge,
+              edge,
+              0,
+              external,
+              type,
+              values?.subarray(
+                face * faceComponents,
+                (face + 1) * faceComponents,
+              ) ?? null,
+            );
+          }
         }
+      } else {
+        gl.texImage3D?.(
+          target,
+          0,
+          internal,
+          texture.width,
+          texture.height,
+          texture.depth ?? 1,
+          0,
+          external,
+          type,
+          data,
+        );
       }
-    } else {
-      gl.texImage3D?.(
-        target,
-        0,
-        internal,
-        texture.width,
-        texture.height,
-        texture.depth ?? 1,
-        0,
-        external,
-        type,
-        data,
-      );
-    }
     });
     // R-30: the arguments are the texture's own, defaulting to the pair this
     // module hard-coded before 2026-08-13 — the same four calls in the same
@@ -784,15 +791,26 @@ function textureUploadTick(): Promise<void> {
   });
 }
 
-function externalFormat(stride:number): number {
-  return stride===1 ? 0x1903 : stride===2 ? 0x8227 : GL.RGBA;
+function externalFormat(stride: number): number {
+  return stride === 1 ? 0x1903 : stride === 2 ? 0x8227 : GL.RGBA;
 }
 
 /** Tightly packed narrow rows do not carry WebGL's default four-byte padding. */
-function withTightRows(gl:WebglContext,stride:number,upload:()=>void):void {
-  if(stride>=4){ upload();return; }
-  const alignment=0x0cf5;
-  const previous=Number(gl.getParameter(alignment));
-  gl.pixelStorei!(alignment,1);
-  try {upload();} finally {gl.pixelStorei!(alignment,previous);}
+function withTightRows(
+  gl: WebglContext,
+  stride: number,
+  upload: () => void,
+): void {
+  if (stride >= 4) {
+    upload();
+    return;
+  }
+  const alignment = 0x0cf5;
+  const previous = Number(gl.getParameter(alignment));
+  gl.pixelStorei!(alignment, 1);
+  try {
+    upload();
+  } finally {
+    gl.pixelStorei!(alignment, previous);
+  }
 }

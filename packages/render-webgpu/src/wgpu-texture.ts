@@ -1,5 +1,10 @@
 import { linearToSrgb, srgbToLinear } from "@fourjs/math";
-import { textureTexelBytes, float16Words, encodeFloat16, decodeFloat16 } from "@fourjs/render";
+import {
+  textureTexelBytes,
+  float16Words,
+  encodeFloat16,
+  decodeFloat16,
+} from "@fourjs/render";
 /**
  * GPU-side textures and samplers for the WebGPU backend: one `GPUTexture` per
  * `@fourjs/render` `Texture`, cached and invalidated by version, plus a
@@ -310,20 +315,24 @@ export function downsampleVolume(
               const weight = wx * wy * wz;
               const offset = ((sz * h + sy) * w + sx) * channels;
               red += decode(input[offset]) * weight;
-              if(channels>1) green += decode(input[offset + 1]) * weight;
-              if(channels===4){blue += decode(input[offset + 2]) * weight;
-              alpha +=
-                (half ? decodeFloat16(input[offset + 3]) : input[offset + 3]) *
-                weight;}
+              if (channels > 1) green += decode(input[offset + 1]) * weight;
+              if (channels === 4) {
+                blue += decode(input[offset + 2]) * weight;
+                alpha +=
+                  (half
+                    ? decodeFloat16(input[offset + 3])
+                    : input[offset + 3]) * weight;
+              }
             }
           }
         }
         output[dest++] = encode(red / volume);
-        if(channels>1) output[dest++] = encode(green / volume);
-        if(channels===4){output[dest++] = encode(blue / volume);
-        output[dest++] = half
-          ? encodeFloat16(alpha / volume)
-          : Math.round(alpha / volume);
+        if (channels > 1) output[dest++] = encode(green / volume);
+        if (channels === 4) {
+          output[dest++] = encode(blue / volume);
+          output[dest++] = half
+            ? encodeFloat16(alpha / volume)
+            : Math.round(alpha / volume);
         }
       }
     }
@@ -690,7 +699,7 @@ export class WgpuTextureCache {
         if (existing.levels > 1)
           this.#generateMipmaps(
             existing.texture,
-            uncompressedFormat(texture.format,texture.colorSpace==="srgb"),
+            uncompressedFormat(texture.format, texture.colorSpace === "srgb"),
             texture.width,
             texture.height,
             existing.levels,
@@ -934,7 +943,10 @@ export class WgpuTextureCache {
     }
     const half = texture.format === "rgba16float";
     const bytesPerTexel = textureTexelBytes(texture.format);
-    const format=compressedLevels===null ? uncompressedFormat(texture.format,srgb) : `${carried.format!}${srgb ? "-srgb" : ""}`;
+    const format =
+      compressedLevels === null
+        ? uncompressedFormat(texture.format, srgb)
+        : `${carried.format!}${srgb ? "-srgb" : ""}`;
     const data = texture.data;
     const levels =
       compressedLevels !== null
@@ -1013,7 +1025,15 @@ export class WgpuTextureCache {
       let lh = height;
       let ld = layers;
       for (let mip = 1; mip < levels; mip += 1) {
-        const next = downsampleVolume(level, lw, lh, ld, half, srgb,half ? 4 : bytesPerTexel);
+        const next = downsampleVolume(
+          level,
+          lw,
+          lh,
+          ld,
+          half,
+          srgb,
+          half ? 4 : bytesPerTexel,
+        );
         device.queue.writeTexture(
           { texture: handle, mipLevel: mip },
           next.data,
@@ -1063,7 +1083,14 @@ export class WgpuTextureCache {
       levels,
       byteLength:
         compressedLevels === null
-          ? textureByteLength(width, height, mipmaps, layers, volume,bytesPerTexel)
+          ? textureByteLength(
+              width,
+              height,
+              mipmaps,
+              layers,
+              volume,
+              bytesPerTexel,
+            )
           : compressedLevels.reduce((sum, bytes) => sum + bytes.length, 0),
     };
   }
@@ -1220,7 +1247,8 @@ function textureState(texture: WgpuCacheableTexture): string {
   ].join("|");
 }
 
-function uncompressedFormat(format:string|undefined,srgb:boolean):string{
-  if(format==="r8unorm" || format==="rg8unorm" || format==="rgba16float")return format;
+function uncompressedFormat(format: string | undefined, srgb: boolean): string {
+  if (format === "r8unorm" || format === "rg8unorm" || format === "rgba16float")
+    return format;
   return srgb ? "rgba8unorm-srgb" : "rgba8unorm";
 }

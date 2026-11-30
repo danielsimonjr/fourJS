@@ -237,7 +237,7 @@ export interface WebglContext {
   // --- Textures (`gl-texture.ts`) ---
 
   /** Changes a pixel transfer parameter such as row alignment. */
-  pixelStorei?(parameter:number,value:number):void;
+  pixelStorei?(parameter: number, value: number): void;
   createTexture(): GlTexture | null;
   bindTexture(target: number, texture: GlTexture | null): void;
   /**

@@ -61,3 +61,37 @@ describe("regional GL texture upload", () => {
     t.dispose();
   });
 });
+
+it.each(["r8unorm", "rg8unorm"] as const)(
+  "uploads six independent %s faces and restores unpack alignment after tight rows",
+  (format) => {
+    const channels = format === "r8unorm" ? 1 : 2;
+    const { gl } = createRecordingGl();
+    const image = vi.spyOn(gl, "texImage2D");
+    gl.pixelStorei = vi.fn();
+    vi.spyOn(gl, "getParameter").mockReturnValue(8);
+    const cache = new TextureCache(gl),
+      face = 9 * channels;
+    const data = Uint8Array.from(
+      { length: 6 * face },
+      (_, i) => Math.floor(i / face) + 20,
+    );
+    const t = new Texture({
+      width: 3,
+      height: 3,
+      dimension: "cube",
+      format,
+      data,
+    });
+    expect(cache.acquireResource(t)).not.toBeNull();
+    for (let i = 0; i < 6; i++) {
+      const call = image.mock.calls[i];
+      expect(call[2]).toBe(channels === 1 ? 0x8229 : 0x822b);
+      expect(call[6]).toBe(channels === 1 ? 0x1903 : 0x8227);
+      expect(call[8]).toEqual(data.subarray(face * i, face * (i + 1)));
+    }
+    expect(gl.pixelStorei).toHaveBeenLastCalledWith(0x0cf5, 8);
+    cache.dispose();
+    t.dispose();
+  },
+);

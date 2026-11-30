@@ -234,3 +234,23 @@ it("binds Lambert colors and maps to lit diffuse surfaces", () => {
   ).toHaveLength(2);
   expect(text.match(/float inputs:ior = 1\n/g)).toHaveLength(2);
 });
+
+it("ships a single-channel image with opaque alpha and zero green/blue", () => {
+  const texture = new Texture({
+    width: 1,
+    height: 1,
+    format: "r8unorm",
+    data: Uint8Array.of(91),
+  });
+  const material = new StandardMaterial({ occlusionMap: texture });
+  const root = new Group(),
+    geometry = boxGeometry();
+  root.add(new Mesh(geometry, material));
+  const files = unzip(exportMeshSceneUsdz(root));
+  expect(scanlines(files.get("textures/image0.png")!)).toEqual([
+    0, 91, 0, 0, 255,
+  ]);
+  material.dispose();
+  texture.dispose();
+  geometry.dispose();
+});
