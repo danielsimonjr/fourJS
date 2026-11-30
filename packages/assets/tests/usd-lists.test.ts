@@ -45,3 +45,12 @@ it("reorders only named item groups and honors an explicit empty list", () => {
   ).toEqual(["A", "D", "E", "B", "C"]);
   expect(applyUsdListEdit(["A"], { explicit: [] })).toEqual([]);
 });
+
+it("compares reference dictionaries structurally and keeps scalar text distinct", () => {
+  const a = new Map([
+      ["assetPath", "model.usda"],
+      ["primPath", "/P"],
+    ]),
+    b = new Map([...a].reverse());
+  expect(applyUsdListEdit([a, "42", 42], { deleted: [b, 42] })).toEqual(["42"]);
+});
