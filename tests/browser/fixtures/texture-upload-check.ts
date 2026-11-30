@@ -4,6 +4,29 @@ import { build } from "vite";
 import { loadProbe } from "./cube-background-check.js";
 
 export function registerTextureUploadTest(): void {
+  test("negotiates compressed texture formats and samples authored block mips", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "compressed-texture-page.ts",
+      "[data-compressed='ready']",
+    );
+    const result = await page.evaluate(
+      (b) => window.fourCompressedSampling(b as "webgl" | "webgpu"),
+      info.project.name === "webgpu" ? "webgpu" : "webgl",
+    );
+    expect(result.formats).toEqual(result.expected);
+    expect(result.error).toBe(0);
+    for (let i = 0; i < result.reads.length; i++) {
+      const [r, g, b, a] = result.reads[i];
+      const green = i % 2 === 1 && i < result.formats.length * 2;
+      expect(green ? g : r).toBeGreaterThan(249);
+      expect(green ? r : g).toBeLessThan(5);
+      expect(b).toBeLessThan(5);
+      expect(a).toBe(255);
+    }
+  });
   test("normalized R8 and RG8 preserve tight rows, partial uploads and slice channels", async ({
     page,
   }, info) => {

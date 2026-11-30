@@ -153,6 +153,24 @@ export function registerCubeBackgroundTest(): void {
     ]);
   });
 
+  test("scene transitions match r187 crossfade and masked output", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "scene-transition-page.ts",
+      "[data-transition='ready']",
+    );
+    const result = await page.evaluate(
+      (gpu) => window.compareSceneTransition(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(Math.max(...result.differences)).toBeLessThanOrEqual(1);
+    expect(result.hard).toEqual([
+      255, 0, 0, 255, 255, 0, 0, 255, 0, 0, 255, 64, 0, 0, 255, 64,
+    ]);
+  });
+
   test("dot screen and film passes match r187 on native targets", async ({
     page,
   }, info) => {

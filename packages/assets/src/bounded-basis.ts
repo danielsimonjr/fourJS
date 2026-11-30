@@ -74,10 +74,10 @@ export interface BoundedBasisTranscoderOptions {
 export interface BasisTranscodeRequest {
   /**
    * Compressed formats the device supports (e.g. the renderer's
-   * `capabilities.compressedTextureFormats` mapped to engine names). Empty or
+   * `capabilities.compressedTextureFormats` directly). Empty or
    * absent selects the uncompressed `"rgba8unorm"` fallback.
    */
-  readonly supportedFormats?: readonly BasisTextureFormat[];
+  readonly supportedFormats?: readonly string[];
   /**
    * Per-call transcoded-output ceiling (all levels), honoured as
    * `min(construction, call)` — a caller can tighten, never loosen, the
