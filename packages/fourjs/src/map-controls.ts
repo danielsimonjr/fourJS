@@ -34,6 +34,11 @@ export class MapControls {
   enabled = true;
   rotateSpeed = 1;
   panSpeed = 1;
+  /** Pan distance in CSS pixels per arrow-key press. */
+  keyPanSpeed = 7;
+  /** Angular step per modified arrow press, in turns per viewport height. */
+  keyRotateSpeed = 1;
+  #keyboard?: EventTarget;
   zoomSpeed = 1;
   screenSpacePanning = false;
   #surface?: MapControlSurface;
@@ -89,6 +94,7 @@ export class MapControls {
   }
   /** Removes listeners, resets active pointers and restores the viewport's touch behavior. */
   disconnect() {
+    this.stopListenToKeyEvents();
     const s = this.#surface;
     if (!s) return;
     s.ownerDocument?.removeEventListener("keydown", this.#key, true);
@@ -108,6 +114,59 @@ export class MapControls {
   /** Releases the connected viewport. */
   dispose() {
     this.disconnect();
+  }
+  /** Enables arrow-key panning and modified-arrow rotation on the chosen event target. */
+  listenToKeyEvents(target: EventTarget): void {
+    this.stopListenToKeyEvents();
+    this.#keyboard = target;
+    target.addEventListener("keydown", this.#navigate);
+  }
+  /** Stops keyboard navigation without disconnecting pointer input. */
+  stopListenToKeyEvents(): void {
+    this.#keyboard?.removeEventListener("keydown", this.#navigate);
+    this.#keyboard = undefined;
+  }
+  #navigate = (event: Event): void => {
+    if (!this.enabled || !this.#surface) return;
+    const key = event as Event & {
+      code: string;
+      ctrlKey: boolean;
+      metaKey: boolean;
+      shiftKey: boolean;
+    };
+    const dx =
+      Number(key.code === "ArrowLeft") - Number(key.code === "ArrowRight");
+    const dy =
+      Number(key.code === "ArrowUp") - Number(key.code === "ArrowDown");
+    if (!dx && !dy) return;
+    const { width, height } = this.#surface.getBoundingClientRect();
+    if (!width || !height) return;
+    if (key.ctrlKey || key.metaKey || key.shiftKey) {
+      const angle = (2 * Math.PI * this.keyRotateSpeed) / height;
+      this.rig.yaw -= dx * angle;
+      this.rig.pitch += dy * angle;
+    } else
+      this.#pan(dx * this.keyPanSpeed, dy * this.keyPanSpeed, width, height);
+    event.preventDefault();
+    this.update();
+  };
+  #pan(dx: number, dy: number, width: number, height: number): void {
+    const c = this.camera;
+    let sx, sy;
+    if (c instanceof OrthographicCamera) {
+      sx = (c.right - c.left) / c.zoom / width;
+      sy = (c.top - c.bottom) / c.zoom / height;
+    } else
+      sx = sy = (2 * this.rig.distance * Math.tan(c.fieldOfView / 2)) / height;
+    c.getViewWorldMatrix(this.#matrix);
+    const right = this.#direction
+      .setFromMatrixColumn(this.#matrix, 0)
+      .normalize();
+    this.target.addScaled(right, -dx * sx);
+    if (this.screenSpacePanning)
+      this.#origin.setFromMatrixColumn(this.#matrix, 1).normalize();
+    else this.#origin.set(right.z, 0, -right.x);
+    this.target.addScaled(this.#origin, dy * sy);
   }
   #key = (event: Event) => {
     if ((event as Event & { key: string }).key === "Control")
@@ -208,23 +267,12 @@ export class MapControls {
       if (hit && this.#anchor)
         this.target.add(this.#direction.copy(this.#anchor).sub(hit));
     } else {
-      const c = this.camera;
-      let sx, sy;
-      if (c instanceof OrthographicCamera) {
-        sx = (c.right - c.left) / c.zoom / rect.width;
-        sy = (c.top - c.bottom) / c.zoom / rect.height;
-      } else
-        sx = sy =
-          (2 * this.rig.distance * Math.tan(c.fieldOfView / 2)) / rect.height;
-      c.getViewWorldMatrix(this.#matrix);
-      const right = this.#direction
-        .setFromMatrixColumn(this.#matrix, 0)
-        .normalize();
-      this.target.addScaled(right, -dx * sx * this.panSpeed);
-      if (this.screenSpacePanning)
-        this.#origin.setFromMatrixColumn(this.#matrix, 1).normalize();
-      else this.#origin.set(right.z, 0, -right.x);
-      this.target.addScaled(this.#origin, dy * sy * this.panSpeed);
+      this.#pan(
+        dx * this.panSpeed,
+        dy * this.panSpeed,
+        rect.width,
+        rect.height,
+      );
     }
     this.update();
   };
