@@ -35,6 +35,7 @@ export function cloneClip(
 ): AnimationClip {
   return new AnimationClip({
     blendMode: clip.blendMode,
+    userData: structuredClone(clip.userData),
     name,
     duration: clip.duration,
     tracks: clip.tracks.map((t) => {
@@ -52,6 +53,7 @@ export function cloneClip(
 export function fitClipDuration(clip: AnimationClip): AnimationClip {
   return new AnimationClip({
     blendMode: clip.blendMode,
+    userData: clip.userData,
     name: clip.name,
     tracks: clip.tracks,
     events: clip.events,
@@ -67,6 +69,7 @@ export function trimClipToDuration(
     throw new RangeError("Clip duration must be finite and nonnegative.");
   return new AnimationClip({
     blendMode: clip.blendMode,
+    userData: clip.userData,
     name: clip.name,
     duration,
     tracks: clip.tracks.map((t) => {
@@ -194,6 +197,7 @@ export function clipFromFrameRange(
   }
   return new AnimationClip({
     blendMode: clip.blendMode,
+    userData: clip.userData,
     name,
     tracks: selected.map((t) => t.retime!(1, -origin)),
     events: events.map((e) => ({ ...e, time: e.time - origin })),

@@ -48,6 +48,7 @@ function targetName(path: string): string {
 export function writeThreeAnimationTrack(
   track: AnimationTrackLike,
   options: ThreeClipWriteOptions = {},
+  blendMode: AnimationClip["blendMode"] = "normal",
 ): ThreeTrackRecord {
   const kind = track.adapter.kind,
     mode = track.interpolation,
@@ -82,11 +83,12 @@ export function writeThreeAnimationTrack(
   }
   const layout =
     kind === "quaternion" ? quaternionHermiteLayout : layoutFor(kind)!;
+  const alpha = blendMode === "additive" ? 0 : 1;
   const width = kind === "color" ? 3 : layout.size;
   const scratch = new Float64Array(layout.size);
   function components(value: unknown): number[] {
     layout.read(value, scratch, 0);
-    if (kind === "color" && Math.abs(scratch[3] - 1) > 1e-9)
+    if (kind === "color" && Math.abs(scratch[3] - alpha) > 1e-9)
       throw new RangeError(
         "Three RGB tracks cannot encode alpha. Export opacity separately.",
       );
@@ -105,7 +107,7 @@ export function writeThreeAnimationTrack(
     const filter = (handles: Float64Array) =>
       Array.from(handles).filter((value, i) => {
         if (Math.floor(i / 2) % layout.size < width) return true;
-        if (i % 2 && Math.abs(value - 1) > 1e-9)
+        if (i % 2 && Math.abs(value - alpha) > 1e-9)
           throw new RangeError("Three RGB tracks cannot encode alpha handles.");
         return false;
       });
@@ -164,7 +166,7 @@ export function writeThreeAnimationClip(
     name: clip.name,
     duration: clip.duration,
     tracks: clip.tracks.map((track) =>
-      writeThreeAnimationTrack(track, options),
+      writeThreeAnimationTrack(track, options, clip.blendMode),
     ),
     uuid,
     blendMode: metadata.blendMode === "additive" ? 2501 : 2500,

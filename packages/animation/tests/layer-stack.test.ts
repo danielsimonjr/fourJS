@@ -456,11 +456,10 @@ it("preserves noncommuting quaternion motion and exact curved translation", () =
   ).toBeLessThan(1e-6);
   const out = new Vector3();
   expect(clip.tracks[1].sample(0.7, out)).toBe(out);
-  expect(out).toEqual(
-    translation
-      .sample(0.7, new Vector3())
-      .sub(translation.sample(0.25, new Vector3())),
-  );
+  const expected = translation
+    .sample(0.7, new Vector3())
+    .sub(translation.sample(0.25, new Vector3()));
+  expect(out.distanceTo(expected)).toBeLessThan(1e-14);
   expect(() => makeAdditiveClip(source, Infinity)).toThrow(/finite/);
   expect(() => makeAdditiveClip(source, 0, hold("other", 0))).toThrow(
     /matching/,

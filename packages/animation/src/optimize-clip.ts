@@ -67,6 +67,7 @@ function optimizeTrack(track: AnimationTrackLike): AnimationTrackLike {
 export function optimizeClip(clip: AnimationClip): AnimationClip {
   return new AnimationClip({
     blendMode: clip.blendMode,
+    userData: clip.userData,
     name: clip.name,
     duration: clip.duration,
     events: clip.events,

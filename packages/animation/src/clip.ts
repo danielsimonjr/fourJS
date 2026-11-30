@@ -111,6 +111,8 @@ export type AnimationEventVisitor = (
 
 /** Construction inputs for {@link AnimationClip}. */
 export interface AnimationClipOptions {
+  /** Optional application metadata, preserved in native and Three JSON. */
+  userData?: unknown;
   /** Default action blending for this motion. */
   blendMode?: "normal" | "additive";
   /** Clip name, used for lookup and diagnostics. */
@@ -163,6 +165,8 @@ function isSortedByTime(events: readonly AnimationEvent[]): boolean {
  * ```
  */
 export class AnimationClip {
+  /** Optional application metadata associated with this clip. */
+  userData?: unknown;
   /** Default blending used by cached mixer actions. */
   readonly blendMode: "normal" | "additive";
   /** Clip name (§17). */
@@ -242,6 +246,7 @@ export class AnimationClip {
     }
 
     this.name = options.name;
+    this.userData = options.userData;
     this.blendMode = options.blendMode ?? "normal";
     this.duration = duration;
     this.tracks = tracks;
@@ -405,5 +410,6 @@ export function subclip(
     tracks,
     events,
     blendMode: clip.blendMode,
+    userData: clip.userData,
   });
 }

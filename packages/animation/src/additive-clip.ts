@@ -94,6 +94,7 @@ export function makeAdditiveClip(
   }
   return new AnimationClip({
     blendMode: "additive",
+    userData: source.userData,
     name: source.name,
     duration: source.duration,
     events: source.events,
