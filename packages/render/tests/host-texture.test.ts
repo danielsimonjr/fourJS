@@ -24,6 +24,14 @@ function surface() {
   return { target, context };
 }
 describe("host bitmap and video textures", () => {
+  it("reads a canvas directly when it is also the source", () => {
+    const { target, context } = surface();
+    const texture = new ImageBitmapTexture(target, { surface: target });
+    expect(context.clearRect).not.toHaveBeenCalled();
+    expect(context.drawImage).not.toHaveBeenCalled();
+    expect(Array.from(texture.data!)).toEqual([1, 2, 3, 4]);
+    texture.dispose();
+  });
   it("copies bottom-first bitmap pixels and defaults to sRGB", () => {
     const { target, context } = surface(),
       bitmap = { width: 1, height: 2, close: vi.fn() };
