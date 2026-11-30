@@ -342,6 +342,21 @@ export function registerCubeBackgroundTest(): void {
       values[0].samples[0][0] + 40,
     );
   });
+  test("toon shader variants match r187 under tilted lighting and an offset viewport", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "toon-styles-page.ts", "[data-toon-styles='ready']");
+    const frames = await page.evaluate(
+      (gpu) => window.toonStylesProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(frames).toHaveLength(12);
+    for (const frame of frames) {
+      expect(frame.compared).toBeGreaterThan(500);
+      expect(frame.max, JSON.stringify(frame)).toBeLessThanOrEqual(1);
+    }
+    expect(frames.filter((f) => f.style === "hatching")[0].colors).toBe(5);
+  });
   test("toon lighting samples signed light angles and a mutable red-channel ramp without mesh UVs", async ({
     page,
   }, info) => {
@@ -542,7 +557,11 @@ export function registerCubeBackgroundTest(): void {
     page,
   }, info) => {
     await loadProbe(page, "bokeh-rings-page.ts", "[data-bokeh-rings='ready']");
-    const { results: frames, optical } = await page.evaluate(
+    const {
+      results: frames,
+      optical,
+      depthBlur,
+    } = await page.evaluate(
       (gpu) => window.bokehRingProbe(gpu),
       info.project.name === "webgpu",
     );
@@ -558,6 +577,10 @@ export function registerCubeBackgroundTest(): void {
         expect(f.change[0]).toBeGreaterThan(2000);
       }
     }
+    expect(
+      Math.max(...depthBlur),
+      JSON.stringify(depthBlur),
+    ).toBeLessThanOrEqual(2);
     for (const frame of optical) {
       expect(frame.max, JSON.stringify(optical)).toBeLessThanOrEqual(3);
       expect(frame.mean).toBeLessThan(0.5);
@@ -749,14 +772,26 @@ export function registerCubeBackgroundTest(): void {
       "scalar-volume-page.ts",
       "[data-scalar-volume='ready']",
     );
-    const results = await page.evaluate(
-      (gpu) => window.scalarVolumeProbe(gpu),
-      info.project.name === "webgpu",
-    );
-    for (const row of results) {
-      expect(row.visible, JSON.stringify(row)).toBeGreaterThan(8);
-      expect(row.bad, JSON.stringify(row)).toBeLessThanOrEqual(3);
-      expect(row.mean, JSON.stringify(row)).toBeLessThan(1.2);
+    for (const reversed of [false, true]) {
+      const results = await page.evaluate(
+        ({ gpu, reversed }) => window.scalarVolumeProbe(gpu, reversed),
+        { gpu: info.project.name === "webgpu", reversed },
+      );
+      for (const row of results) {
+        expect(row.visible, JSON.stringify(row)).toBeGreaterThan(8);
+        if (row.placement === "front" || row.placement === "inside")
+          expect(row.green).toBeGreaterThan(30);
+        if (row.placement === "behind") {
+          expect(row.volumePixels).toBeGreaterThan(30);
+          expect(row.depthVisibility, JSON.stringify(row)).toEqual([
+            true,
+            false,
+          ]);
+        }
+        expect(Math.abs(row.actualGreen - row.green)).toBeLessThanOrEqual(1);
+        expect(row.bad, JSON.stringify(row)).toBeLessThanOrEqual(3);
+        expect(row.mean, JSON.stringify(row)).toBeLessThan(1.2);
+      }
     }
   });
   test("hashed transparency matches r187 layer populations and preserves repeatable depth coverage", async ({

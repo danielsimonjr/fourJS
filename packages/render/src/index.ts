@@ -102,9 +102,14 @@ export {
   type BokehOptions,
   type DepthOfFieldOptions,
 } from "./depth-of-field.js";
+export {
+  createDepthLimitedBlurPass,
+  type DepthLimitedBlurOptions,
+} from "./depth-limited-blur.js";
 export { createMipDepthOfFieldEffect } from "./mip-depth-of-field.js";
 export {
   createOpticalBokehPass,
+  createOpticalBokehPasses,
   createBokehDepthPass,
   type OpticalBokehOptions,
 } from "./optical-bokeh.js";
@@ -280,6 +285,7 @@ export {
   SHADER_LIGHT_SLOTS,
   SHADER_VALUE_COMPONENTS,
   analyzeShaderGraph,
+  graphForTangentStream,
   forEachShaderNodeReference,
   integerSampleType,
   resolveShaderSelect,
@@ -665,3 +671,8 @@ export {
   createDepthVisualizationEffect,
   type DepthVisualizationOptions,
 } from "./composite-effects.js";
+export {
+  copyTextureSource,
+  cloneDataTexture,
+  cloneRenderTarget,
+} from "./copy-texture.js";

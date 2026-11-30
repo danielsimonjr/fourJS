@@ -15,7 +15,8 @@ type ClassicMap =
   | "lightMap"
   | "aoMap"
   | "normalMap"
-  | "bumpMap";
+  | "bumpMap"
+  | "alphaMap";
 
 type RGB = readonly [number, number, number];
 /** Blinn–Phong surface with the r187 direct-light thickness approximation. Colors are linear. */
@@ -44,6 +45,16 @@ export interface ClassicLightingOptions extends MaterialOptions {
   specularMap?: MaterialTexture;
   emissive?: RGB;
   emissiveMap?: MaterialTexture;
+  /** Native cubemap or equirectangular image. Scene lighting does not supply a classic material map. */
+  environmentMap?: MaterialTexture;
+  environmentMode?: "reflection" | "refraction";
+  environmentCombine?: "multiply" | "mix" | "add";
+  environmentRotation?: Matrix3;
+  reflectivity?: number;
+  refractionRatio?: number;
+  alphaMap?: MaterialTexture;
+  alphaCutoff?: number;
+  alphaHash?: boolean;
   normalMap?: MaterialTexture;
   normalSpace?: "object" | "tangent";
   normalScale?: readonly [number, number];
@@ -64,8 +75,14 @@ export interface ClassicLightingOptions extends MaterialOptions {
 export function createClassicLightingMaterial(
   options: ClassicLightingOptions,
 ): NodeMaterial {
-  if (options.model === "lambert" && options.specularMap)
-    throw new RangeError("A specular map requires Phong lighting.");
+  if (
+    options.model === "lambert" &&
+    options.specularMap &&
+    !options.environmentMap
+  )
+    throw new RangeError(
+      "A specular map requires Phong lighting or an environment map.",
+    );
   return buildLighting(options, options);
 }
 
@@ -95,6 +112,16 @@ function buildLighting(
     ...state
   } = options;
   const g = new NodeMaterialBuilder();
+  if (classic && (classic.alphaCutoff || classic.alphaHash))
+    g.alphaDiscard = {
+      cutoff: classic.alphaCutoff,
+      hash: classic.alphaHash,
+      smooth: classic.alphaToCoverage,
+      opaque:
+        !classic.transparent &&
+        !classic.alphaToCoverage &&
+        (!classic.blendMode || classic.blendMode === "source-over"),
+    };
   const zero = g.constant(0),
     one = g.constant(1),
     two = g.constant(2),
@@ -185,12 +212,26 @@ function buildLighting(
         .multiply(g.uniform("normalScale", "vec2"))
         .multiply(face)
         .divide(magnitude);
-      normal = unit(
+      const derived = unit(
         tangent
           .multiply(scaled.swizzle("x"))
           .add(bitangent.multiply(scaled.swizzle("y")))
           .add(normal.multiply(sampled.swizzle("z"))),
       );
+      const x = unit(g.attribute("worldTangent")),
+        y = unit(g.attribute("worldBitangent"));
+      const strength = sampled
+        .swizzle("xy")
+        .multiply(g.uniform("normalScale", "vec2"));
+      const authored = unit(
+        x
+          .multiply(strength.swizzle("x"))
+          .add(y.multiply(strength.swizzle("y")))
+          .multiply(face)
+          .add(normal.multiply(sampled.swizzle("z"))),
+      );
+      g.define("geometryTangents", false);
+      normal = g.select("geometryTangents", authored, derived);
     }
   } else if (classic?.bumpMap) {
     const uv = coordinates("bumpMap"),
@@ -339,9 +380,51 @@ function buildLighting(
         ? emission.multiply(sample("emissiveMap").swizzle("xyz"))
         : emission,
     );
+    if (classic.environmentMap) {
+      const incident = view.negate(),
+        ray =
+          classic.environmentMode === "refraction"
+            ? incident.refract(normal, g.uniform("refractionRatio", "float"))
+            : incident.reflect(normal);
+      const direction = classic.environmentRotation
+        ? g
+            .constant(Array.from(classic.environmentRotation.elements))
+            .multiply(ray)
+        : ray;
+      const env =
+        classic.environmentMap.dimension === "cube"
+          ? g.sampler("environmentMap", direction, "cube")
+          : g.sampler(
+              "environmentMap",
+              g.vec2(
+                direction
+                  .swizzle("z")
+                  .atan2(direction.swizzle("x"))
+                  .multiply(0.5 / Math.PI)
+                  .add(0.5),
+                g
+                  .unary("asin", direction.swizzle("y").clamp(-1, 1))
+                  .multiply(1 / Math.PI)
+                  .add(0.5),
+              ),
+            );
+      const rgb = env.swizzle("xyz"),
+        strength = g
+          .uniform("reflectivity", "float")
+          .multiply(specularStrength ?? one);
+      if (classic.environmentCombine === "add")
+        result = result.add(rgb.multiply(strength));
+      else
+        result = result.mix(
+          classic.environmentCombine === "mix" ? rgb : result.multiply(rgb),
+          strength,
+        );
+    }
   }
   let alpha = texel?.swizzle("w") ?? one;
   if (vertex) alpha = alpha.multiply(vertex.swizzle("w"));
+  if (classic?.alphaMap)
+    alpha = alpha.multiply(sample("alphaMap").swizzle("y"));
   g.output.color = g.vec4(result, alpha);
   return g.build({
     ...state,
@@ -359,6 +442,12 @@ function buildLighting(
             }),
           ...(classic.bumpMap &&
             !classic.normalMap && { bumpScale: classic.bumpScale ?? 1 }),
+          ...(classic.environmentMap && {
+            reflectivity: classic.reflectivity ?? 1,
+            ...(classic.environmentMode === "refraction" && {
+              refractionRatio: classic.refractionRatio ?? 0.98,
+            }),
+          }),
           ...(classic.model === "phong" && { specular, shininess }),
         }
       : {
@@ -374,6 +463,10 @@ function buildLighting(
         },
     textures: {
       ...(map && { map }),
+      ...(classic?.environmentMap && {
+        environmentMap: classic.environmentMap,
+      }),
+      ...(classic?.alphaMap && { alphaMap: classic.alphaMap }),
       ...(classic?.normalMap && { normalMap: classic.normalMap }),
       ...(classic?.bumpMap &&
         !classic.normalMap && { bumpMap: classic.bumpMap }),

@@ -12,7 +12,7 @@ Attach a silhouette with `new MeshOutline(mesh, new HullOutlineMaterial({ thickn
 
 Use `WebglScalarVolumePass` or `WebgpuScalarVolumePass` from the corresponding backend. Call `pass.render(renderer, target, { data, colorMap, mode: "mip" }, camera)` to project the maximum red-channel scalar from a linear 3D texture. Set `mode: "isosurface"` and `threshold` to light the first threshold crossing. Both modes map `colorLimits` (default `[0, 1]`) through the center row of the 2D color map.
 
-`matrixWorld` maps voxel coordinates to world space. The first voxel center is at the origin. The pass replaces the target image, writes transparent pixels for empty rays, and takes up to 887 voxel-length steps per ray. Dispose the pass separately from the caller-owned textures and target.
+`matrixWorld` maps voxel coordinates to world space. The first voxel center is at the origin. The default pass replaces the target image and writes transparent pixels for empty rays. To compose with opaque geometry, first render the scene into a target with depth, then set `depthComposite: true` when projecting into the same target. As in the r187 back-face shader, visible fragments test and write the **exit face of the volume box**. Opaque geometry inside the box therefore occludes the volume along that ray. Empty rays preserve the existing color and depth. Both modes take up to 887 voxel-length steps per ray. Dispose the pass separately from the caller-owned textures and target.
 
 ### Planar mesh shadows
 
@@ -248,11 +248,13 @@ Use `new StereoCamera({ aspect: 1 })` for full-frame eye targets. Update the rig
 
 `createImageEdgeEffect(filter, source.width, source.height)` produces an opaque grayscale edge map for `renderer.renderEffect`. Choose `"sobel"` for the gradient of the red channel, or `"frei-chen"` for edges relative to the total energy of the local RGB neighborhood. Both sample adjacent source texels on WebGL and WebGPU.
 
+`createDepthLimitedBlurPass({source, camera, target, depthCutoff, weights, offsets})` filters all four color channels using arbitrary pixel offsets and weights. Each side stops independently upon crossing the view-space depth cutoff. Pixels at the far plane preserve the target contents.
+
 `createMipDepthOfFieldEffect(color, focus, maxBlur, useDepthAttachment)` biases the mip level of a borrowed 2D color texture by twice the blur factor times the distance between sampled depth and focus. Use a mipmap minification filter. The pass reads the source color’s red channel by default, or the source depth attachment when selected, and writes opaque RGB.
 
 `createBokehPass({source, camera, target, focusDistance, aperture, maxBlur})` filters a scene color/depth target with a 41-tap aperture. Focus distance is in world units. Signed defocus and horizontal UV blur limits scale the four rings, while aspect defaults to the source target’s current width divided by height.
 
-`createOpticalBokehPass({source, camera, ...lens})` supports thin-lens or manual near/far falloff, normalized autofocus coordinates, chromatic fringing, highlight gain, aperture bias, pentagonal masking, depth smoothing, focus visualization, dithering and vignetting. Pass `focusPoint: null` to use `focusDistance` in meters. The default aperture uses three rings with four samples on the first ring; the graph supports up to 40 off-center gathers. `createBokehDepthPass(source, camera, near, far, target)` provides the companion inverted smooth view-depth visualization.
+`createOpticalBokehPass({source, camera, ...lens})` supports thin-lens or manual near/far falloff, normalized autofocus coordinates, chromatic fringing, highlight gain, aperture bias, pentagonal masking, depth smoothing, focus visualization, dithering and vignetting. Pass `focusPoint: null` to use `focusDistance` in meters. The default aperture uses three rings with four samples on the first ring; a single pass supports up to 40 off-center gathers. For larger apertures, call `createOpticalBokehPasses(options, [scratchA, scratchB])` and submit the returned passes in order. Use two source-sized RGBA16F or RGBA32F targets for intermediate weighted color and weight sums. `createBokehDepthPass(source, camera, near, far, target)` provides the companion inverted smooth view-depth visualization.
 
 `createLuminosityHighPassEffect(threshold, width, fallback)` smoothly blends the fallback RGBA into the full source texel as linear luminance rises from `threshold` to `threshold + width`. Defaults are a threshold and width of one and transparent black. A width of zero gives a hard cutoff.
 
@@ -355,3 +357,5 @@ Use `createSepiaEffect(amount)` for a variable-strength sepia matrix, `createCol
 `createCopyEffect(opacity)` scales RGBA, including alpha. `createBlendEffect(destination, progress, opacity)` interpolates the source and destination before scaling RGBA. For depth encoded in a color texture, `createDepthVisualizationEffect({ encoding, reversedDepth, opacity })` displays forward depth as one minus depth and reversed depth directly. The default encoding reads red; `"rgba"` decodes a Three-style packed depth texel. The effect writes the specified alpha.
 
 CubeCamera.activeMipmapLevel selects a face resolution for the next capture. Capturing a higher level stores it in Texture.cubeMips and preserves the base and previously captured levels. Unwritten levels start transparent black. All six faces use the rig’s current visibility mask. RGBA8 and half-float captures support the same layout.
+
+Use `cloneDataTexture(texture.source)` for a fresh resource sharing CPU texels, or pass `true` to copy all texel bytes. Assign `destination.source = copyTextureSource(source.source)` to update an existing texture while retaining its identity. `cloneRenderTarget(target)` duplicates the attachment configuration with separate GPU storage. Video textures have a live `clone()` method. [Texture capability inventory](../../docs/R187-TEXTURES.md)

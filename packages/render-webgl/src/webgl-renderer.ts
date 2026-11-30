@@ -2761,7 +2761,10 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               continue;
             }
             const nodeMaterial = item.material;
-            const nodeProgram = nodePrograms.acquire(nodeMaterial.graph);
+            const nodeProgram = nodePrograms.acquire(
+              nodeMaterial.graph,
+              !!item.geometry.tangents,
+            );
             if (nodeProgram === null) {
               continue;
             }

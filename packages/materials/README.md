@@ -35,6 +35,8 @@ Workspace name `@fourjs/materials`; publishes as `@danielsimonjr/fourjs-material
 
 `ToonMaterial` shades each direct light with two diffuse bands. Its optional `gradientMap` samples the red channel from left to right as the surface normal turns toward the light. A nearest-filtered linear texture produces discrete bands. Gradient lookup works on geometry without texture coordinates. Ambient light, baked light and emission retain their continuous response. Use the forward renderer for toon surfaces.
 
+Use `createToonShaderMaterial({ style, lightDirection, lightColor, ambientColor, baseColor, lineColors })` for the four r187 addon styles. Choose `"rim"`, `"bands"`, `"hatching"` or `"dotted"`. Colors are linear RGB and the directional vector is in view space. The node-material pipeline interpolates the vertex results before shading and anchors the ink patterns in physical framebuffer pixels. Change lighting or ink with `setUniform("lightColor", rgb)` or `setUniform("lineColor1", rgb)`.
+
 `StandardMaterial.lightMap` supplies baked diffuse irradiance. `lightMapChannel` selects primary UVs (`0`, the default) or secondary UVs (`1`, using `BufferGeometry.uvs1`). `lightMapIntensity` defaults to one. Both native GPU backends decode the texture's declared color space, multiply linear irradiance by intensity and diffuse albedo, and divide by π. Ambient occlusion attenuates this indirect light. Dynamic lighting and emission retain their normal contributions. Use a linear HDR texture for irradiance above one.
 
 Standard materials select either native UV stream per texture binding. For example, `textureTransforms: { map: { texCoord: 1 }, occlusionMap: { texCoord: 0 } }` samples base colour at `BufferGeometry.uvs1` and occlusion at `uvs`. Supply both streams when selecting the secondary set. Each slot's offset, repeat and rotation apply to the selected coordinates.
@@ -159,3 +161,9 @@ A surface graph can read `builder.faceDirection()` in its fragment output. It re
 Surface graphs read the second geometry UV set with `builder.attribute("uv1")`. Classic lighting accepts independent `textureCoordinates` entries for diffuse, emissive, specular, baked-light and ambient-occlusion maps, each selecting a UV channel and optional homogeneous UV matrix.
 
 SpriteMaterial accepts an `alphaCutoff` and `alphaHash` for color draws. Both use texture alpha multiplied by tint alpha and opacity. Hashing is anchored in the sprite’s local coordinates and uses the same derivative-scaled threshold as standard surfaces. Cutout and hashed sprites use individual draws and honor their transparent blend setting.
+
+Classic Lambert and Phong tangent-space normal maps use the geometry’s authored tangent direction and fourth-component handedness when present. Both raster backends transform the tangent and bitangent into world space per vertex and interpolate them across the face. Geometry without tangents uses the position and UV derivatives. A shared material selects the frame separately for each draw.
+
+Set `builder.alphaDiscard` on a surface graph to clip at a positive cutoff, apply object-space hashed alpha, or combine both. The cutoff is applied to the output alpha times material opacity. The optional smooth cutoff uses fragment derivatives for alpha-to-coverage, and the opaque option writes unit alpha for surviving samples.
+
+Classic lighting samples a material-owned environment binding with the final surface normal and camera ray. Supply a native cube or a latitude–longitude 2D texture, select reflection or refraction, and combine the sampled color with the lit surface using multiply, mix or add. A borrowed environment texture can be shared across materials.

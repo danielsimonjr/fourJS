@@ -2259,3 +2259,87 @@ it("draws a facing graph with secondary UVs and an independent custom stream, an
   expect(gpu.countOf("pass.setVertexBuffer")).toBe(3);
   store.dispose();
 });
+
+it("emits vertex interpolation separately from lower-left fragment coordinates", () => {
+  const result = emitShaderGraphWgsl({
+    domain: "surface",
+    nodes: [
+      { kind: "light", member: "cameraPosition" },
+      { kind: "interpolate", source: 0 },
+      { kind: "fragmentPixel" },
+      { kind: "swizzle", source: 2, pattern: "x" },
+      { kind: "compose", type: "vec4", parts: [1, 3] },
+    ],
+    color: 4,
+  });
+  expect(result.code).toContain("@location(0) v_value0 : vec3<f32>");
+  expect(result.code).toContain("output.v_value0 = n0;");
+  expect(result.code).toContain("node.params.z - input.position.y");
+});
+
+it("emits hard, smooth and hashed surface coverage using object coordinates", () => {
+  const graph: ShaderGraph = {
+    domain: "surface",
+    nodes: [{ kind: "constant", type: "vec4", value: [1, 1, 1, 0.5] }],
+    color: 0,
+  };
+  const emit = (alphaDiscard: ShaderGraph["alphaDiscard"]) =>
+    emitShaderGraphWgsl({ ...graph, alphaDiscard }).code;
+  expect(emit({ cutoff: 0.4 })).toContain("alpha < 0.4");
+  expect(emit({ cutoff: 0.4, smooth: true })).toContain("smoothstep(0.4");
+  expect(emit({ hash: true, opaque: true })).toContain("hashThreshold(");
+  expect(emit({ hash: true, opaque: true })).toContain("v_position");
+});
+
+it("rejects a named vertex input colliding with a tangent frame at slot 15", () => {
+  const nodes: ShaderGraph["nodes"][number][] = [
+    { kind: "attribute", name: "worldTangent" },
+  ];
+  let sum = 0;
+  for (let i = 0; i < 12; i++) {
+    const source =
+      nodes.push({
+        kind: "customAttribute",
+        name: "custom" + i,
+        type: "vec3",
+        rate: "vertex",
+      }) - 1;
+    sum =
+      nodes.push({ kind: "binary", op: "add", left: sum, right: source }) - 1;
+  }
+  const alpha = nodes.push({ kind: "constant", type: "float", value: [1] }) - 1;
+  const color =
+    nodes.push({ kind: "compose", type: "vec4", parts: [sum, alpha] }) - 1;
+  expect(() =>
+    emitShaderGraphWgsl({ domain: "surface", nodes, color }),
+  ).toThrow(/locations/);
+});
+
+it("binds one signed tangent buffer for a world bitangent and skips an absent required stream", () => {
+  const { gpu, pass, store } = createStore();
+  const g: ShaderGraph = {
+    domain: "surface",
+    nodes: [
+      { kind: "attribute", name: "worldBitangent" },
+      { kind: "constant", type: "float", value: [1] },
+      { kind: "compose", type: "vec4", parts: [0, 1] },
+    ],
+    color: 2,
+  };
+  const emitted = emitShaderGraphWgsl(g);
+  expect(emitted.vertexStreams).toEqual(["position", "normal", "worldTangent"]);
+  expect(emitted.code).toContain("input.v_worldBitangent");
+  const material = new TestNodeMaterial(g);
+  for (const authored of [false, true]) {
+    const geometry = Object.assign(triangle(), {
+      normals: new Float32Array(9),
+      tangents: authored ? new Float32Array(12) : undefined,
+    });
+    const item = nodeItem(geometry, material);
+    store.beginFrame([item], 1);
+    store.draw(pass, item as never, frameState());
+    store.endFrame();
+    expect(gpu.countOf("pass.draw")).toBe(authored ? 1 : 0);
+  }
+  store.dispose();
+});

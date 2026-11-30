@@ -1,8 +1,11 @@
 import { expect, it } from "vitest";
 import {
   createSubsurfaceMaterial,
+  analyzeShaderGraph,
+  graphForTangentStream,
   createClassicLightingMaterial,
   type ClassicLightingOptions,
+  NodeMaterialBuilder,
   ShaderFunction,
   ShaderGraphBuilder,
   type MaterialTexture,
@@ -125,4 +128,83 @@ it("uses independently scaled tangent normals, object normals or a red-channel h
     ),
   ).toBe(false);
   expect(classic({ bumpMap: map }).getUniform("bumpScale")[0]).toBe(1);
+});
+
+it("shares the compiled tangent variant across meshes while preserving derivative-only draws", () => {
+  const material = createClassicLightingMaterial({
+    model: "phong",
+    normalMap: {} as MaterialTexture,
+  });
+  const original = material.graph;
+  const variant = graphForTangentStream(original, true);
+  expect(graphForTangentStream(original, false)).toBe(original);
+  expect(graphForTangentStream(original, true)).toBe(variant);
+  expect(variant).not.toBe(original);
+  for (const [graph, expected] of [
+    [original, false],
+    [variant, true],
+  ] as const) {
+    const reachable = analyzeShaderGraph(graph).colorReachable;
+    expect(
+      graph.nodes.some(
+        (n, i) =>
+          reachable[i] && n.kind === "attribute" && n.name === "worldBitangent",
+      ),
+    ).toBe(expected);
+  }
+});
+
+it("validates graph alpha discard rules and snapshots authored classic cutoffs", () => {
+  const g = new NodeMaterialBuilder();
+  g.output.color = g.constant([1, 1, 1, 1]);
+  for (const invalid of [
+    { cutoff: -1 },
+    { cutoff: Infinity },
+    { hash: 2 },
+    { opaque: 2 },
+    { smooth: 2 },
+    {},
+  ]) {
+    g.alphaDiscard = invalid as NonNullable<typeof g.alphaDiscard>;
+    expect(() => g.graph()).toThrow(/alpha discard/);
+  }
+  const screen = new ShaderGraphBuilder("screen");
+  screen.output.color = screen.constant([1, 1, 1, 1]);
+  screen.alphaDiscard = { hash: true };
+  expect(() => screen.graph()).toThrow(/alpha discard/);
+  const source = { cutoff: 0.4, hash: true };
+  g.alphaDiscard = source;
+  const m = g.build();
+  source.cutoff = 0.9;
+  expect(m.graph.alphaDiscard).toEqual({ cutoff: 0.4, hash: true });
+  expect(Object.isFrozen(m.graph.alphaDiscard)).toBe(true);
+  const classic = createClassicLightingMaterial({
+    model: "lambert",
+    alphaHash: true,
+    alphaCutoff: 0.2,
+    alphaMap: {} as MaterialTexture,
+    alphaToCoverage: true,
+  });
+  expect(classic.graph.alphaDiscard).toMatchObject({
+    hash: true,
+    cutoff: 0.2,
+    smooth: true,
+    opaque: false,
+  });
+  expect(classic.reflection.textures[0].name).toBe("alphaMap");
+});
+
+it("creates unrotated environment graphs with default reflection strength or a refraction ratio", () => {
+  const environmentMap = { dimension: "cube" } as MaterialTexture;
+  const reflect = createClassicLightingMaterial({
+    model: "lambert",
+    environmentMap,
+  });
+  expect(reflect.getUniform("reflectivity")[0]).toBe(1);
+  const refract = createClassicLightingMaterial({
+    model: "phong",
+    environmentMap,
+    environmentMode: "refraction",
+  });
+  expect(refract.getUniform("refractionRatio")[0]).toBeCloseTo(0.98);
 });

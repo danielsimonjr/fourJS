@@ -179,3 +179,22 @@ it("uploads binary16 words directly and expands normalized half-floats once per 
   }
   binding.dispose();
 });
+
+it("keeps the authored tangent stream alongside named inputs on the isolated VAO", () => {
+  const { gl, item, record } = setup();
+  const b = new GlNamedAttributes(gl as unknown as WebglContext, fields, true);
+  for (const tangentBuffer of [null, {}]) {
+    expect(b.draw({ ...record, tangentBuffer }, item)).toBe(2);
+    if (tangentBuffer)
+      expect(gl.vertexAttribPointer).toHaveBeenCalledWith(
+        15,
+        4,
+        GL.FLOAT,
+        false,
+        0,
+        0,
+      );
+    else expect(gl.enableVertexAttribArray).not.toHaveBeenCalledWith(15);
+  }
+  b.dispose();
+});

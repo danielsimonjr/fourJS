@@ -1,4 +1,5 @@
 import { integerSampleType } from "@fourjs/render";
+import { ALPHA_HASH_GLSL } from "./alpha-hash.js";
 import { GlNamedAttributes } from "./gl-named-attributes.js";
 import { drawGeometryRange, type GeometryRecord } from "./gl-geometry.js";
 import type { NodeRenderItem, ShaderCustomAttribute } from "@fourjs/render";
@@ -66,6 +67,7 @@ import { DEV, FourError, devWarnOnce, type Disposable } from "@fourjs/core";
 import type { Matrix4 } from "@fourjs/math";
 import {
   analyzeShaderGraph,
+  graphForTangentStream,
   resolveShaderSelect,
   SHADER_LIGHT_ARRAY_TYPES,
   SHADER_LIGHT_SLOTS,
@@ -108,6 +110,7 @@ const effectUniformScratch = new Float32Array(1);
 
 /** What the emitter hands the program class — source plus binding metadata. */
 export interface EmittedNodeShader {
+  readonly tangentFrame?: boolean;
   readonly customAttributes?: readonly ShaderCustomAttribute[];
   readonly domain: ShaderDomain;
   /** Whether the surface fragment reads directional shadow visibility. */
@@ -134,6 +137,8 @@ const ATTRIBUTE_DECLARATIONS: Readonly<Record<ShaderAttributeName, string>> = {
   position: "layout(location = 0) in vec3 position;",
   normal: "layout(location = 1) in vec3 normal;",
   uv: "layout(location = 2) in vec2 uv;",
+  worldTangent: "layout(location=15) in vec4 tangent;",
+  worldBitangent: "",
   uv1: "layout(location = 2) in vec4 packedUv;\n#define uv packedUv.xy\n#define uv1 packedUv.zw",
   color: "layout(location = 3) in vec4 vertexColor;",
 };
@@ -145,6 +150,8 @@ const VERTEX_ATTRIBUTE_REFERENCES: Readonly<
   position: "position",
   normal: "normal",
   uv: "uv",
+  worldTangent: "worldTangent",
+  worldBitangent: "worldBitangent",
   uv1: "uv1",
   color: "vertexColor",
 };
@@ -154,6 +161,8 @@ const VARYING_NAMES: Readonly<Record<ShaderAttributeName, string>> = {
   position: "v_position",
   normal: "v_normal",
   uv: "v_uv",
+  worldTangent: "v_worldTangent",
+  worldBitangent: "v_worldBitangent",
   uv1: "v_uv1",
   color: "v_color",
 };
@@ -163,6 +172,8 @@ const VARYING_TYPES: Readonly<Record<ShaderAttributeName, string>> = {
   position: "vec3",
   normal: "vec3",
   uv: "vec2",
+  worldTangent: "vec3",
+  worldBitangent: "vec3",
   uv1: "vec2",
   color: "vec4",
 };
@@ -174,6 +185,8 @@ const ATTRIBUTE_ORDER: readonly ShaderAttributeName[] = [
   "uv",
   "color",
   "uv1",
+  "worldTangent",
+  "worldBitangent",
 ];
 
 /**
@@ -267,6 +280,10 @@ function nodeExpression(
       return node.kind === "modelMatrix" ? "model" : "viewProjection";
     case "modelViewProjection":
       return "(viewProjection * model)";
+    case "interpolate":
+      return `v_value${node.source}`;
+    case "fragmentPixel":
+      return "gl_FragCoord.xy";
     case "faceDirection":
       return "(gl_FrontFacing ? 1.0 : -1.0)";
     case "time":
@@ -492,6 +509,9 @@ export function emitShaderGraphGlsl(
       textures.map((name) => `uniform sampler2D s_${name};\n`).join("") +
       "\nout vec4 fragColor;\n\nvoid main() {\n" +
       emitLocals(graph, analysis, analysis.colorReachable, "fragment") +
+      (graph.coverage === undefined
+        ? ""
+        : `  if (n${graph.coverage} <= 0.0) discard;\n`) +
       `  fragColor = n${String(graph.color)};\n}\n`;
     return {
       domain: "screen",
@@ -516,12 +536,21 @@ export function emitShaderGraphGlsl(
   // subgraph and forwards a varying for every attribute the colour subgraph
   // reads; the fragment stage evaluates the colour subgraph.
   const fragmentAttributes = attributesUsed(graph, analysis.colorReachable);
+  const rule = graph.alphaDiscard;
+  if (rule?.hash && !fragmentAttributes.includes("position"))
+    fragmentAttributes.push("position");
   const vertexAttributes = attributesUsed(graph, analysis.offsetReachable);
   const declared = new Set<ShaderAttributeName>(["position"]);
   for (const name of [...vertexAttributes, ...fragmentAttributes]) {
     declared.add(name);
   }
 
+  const tangentFrame =
+    declared.has("worldTangent") || declared.has("worldBitangent");
+  if (tangentFrame) {
+    declared.add("worldTangent");
+    declared.add("normal");
+  }
   let vertex = "#version 300 es\n";
   for (const name of ATTRIBUTE_ORDER) {
     if (declared.has(name) && !(name === "uv" && declared.has("uv1"))) {
@@ -529,6 +558,10 @@ export function emitShaderGraphGlsl(
     }
   }
   const custom = analysis.reflection.customAttributes ?? [];
+  if (tangentFrame && custom.length > 11)
+    throw new RangeError(
+      "Named attributes exceed the available locations with a tangent frame.",
+    );
   const fragmentCustom = custom.filter(({ name }) =>
     graph.nodes.some(
       (node, index) =>
@@ -543,6 +576,14 @@ export function emitShaderGraphGlsl(
   for (const field of fragmentCustom)
     vertex += `out ${field.type} v_named_${field.name};\n`;
   vertex += "\nuniform mat4 viewProjection;\nuniform mat4 model;\n";
+  for (const id of analysis.varyingSources)
+    vertex += `out ${analysis.nodeTypes[id]} v_value${id};\n`;
+  if (
+    graph.nodes.some(
+      (n, i) => n.kind === "light" && analysis.offsetReachable[i],
+    )
+  )
+    vertex += emitLightDeclarations(["cameraPosition"]);
   vertex += emitTimeDeclaration(graph, analysis.offsetReachable);
   vertex += emitUniformDeclarations(graph, analysis.offsetReachable);
   for (const name of fragmentAttributes) {
@@ -572,6 +613,10 @@ export function emitShaderGraphGlsl(
     .map(samplerDeclaration)
     .join("");
   vertex += "\nvoid main() {\n";
+  if (tangentFrame)
+    vertex +=
+      "vec3 worldTangent=normalize(mat3(model)*tangent.xyz); vec3 worldBitangent=normalize(cross(transpose(inverse(mat3(model)))*normal,worldTangent)*tangent.w);\n";
+
   for (const field of fragmentCustom)
     vertex += `  v_named_${field.name} = a_named_${field.name};\n`;
   if (writePointSize) vertex += "  gl_PointSize = 1.0;\n";
@@ -579,17 +624,23 @@ export function emitShaderGraphGlsl(
     vertex += `  ${VARYING_NAMES[name]} = ${VERTEX_ATTRIBUTE_REFERENCES[name]};\n`;
   }
   const offset = graph.positionOffset;
+  if (offset !== undefined || analysis.varyingSources.length) {
+    vertex += emitLocals(graph, analysis, analysis.offsetReachable, "vertex");
+    for (const id of analysis.varyingSources)
+      vertex += `  v_value${id} = n${id};\n`;
+  }
   if (offset === undefined) {
     vertex +=
       "  gl_Position = viewProjection * model * vec4(position, 1.0);\n}\n";
   } else {
-    vertex += emitLocals(graph, analysis, analysis.offsetReachable, "vertex");
     vertex += `  gl_Position = viewProjection * model * vec4(position + n${String(
       offset,
     )}, 1.0);\n}\n`;
   }
 
   let fragment = "#version 300 es\nprecision highp float;\n\n";
+  for (const id of analysis.varyingSources)
+    fragment += `in ${analysis.nodeTypes[id]} v_value${id};\n`;
   for (const name of fragmentAttributes) {
     fragment += `in ${VARYING_TYPES[name]} ${VARYING_NAMES[name]};\n`;
   }
@@ -643,18 +694,31 @@ vec2 matcapUv(vec3 position, vec3 normal, vec3 eye) {
   }
   if (analysis.reflection.directionalShadow)
     fragment += "#define FOUR_DIRECTIONAL_NODE\n" + SHADOW_GLSL;
+  if (rule?.hash) fragment += ALPHA_HASH_GLSL + "\n";
   fragment += emitLightDeclarations(analysis.reflection.lights);
   fragment += analysis.reflection.textures.map(samplerDeclaration).join("");
   fragment += "\nout vec4 fragColor;\n\nvoid main() {\n";
   fragment += emitLocals(graph, analysis, analysis.colorReachable, "fragment");
   fragment += `  vec4 c = n${String(graph.color)};\n`;
-  fragment += "  fragColor = vec4(c.rgb, c.a * opacity);\n}\n";
+  if (rule) {
+    fragment += "  float alpha = c.a * opacity;\n";
+    if (rule.cutoff) {
+      const cutoff = glslNumber(rule.cutoff);
+      fragment += rule.smooth
+        ? `  alpha = smoothstep(${cutoff}, ${cutoff} + max(fwidth(alpha), 1e-8), alpha); if (alpha == 0.0) discard;\n`
+        : `  if (alpha < ${cutoff}) discard;\n`;
+    }
+    if (rule.hash)
+      fragment += "  if (alpha < hashThreshold(v_position)) discard;\n";
+    fragment += `  fragColor = vec4(c.rgb, ${rule.opaque ? "1.0" : "alpha"});\n}\n`;
+  } else fragment += "  fragColor = vec4(c.rgb, c.a * opacity);\n}\n";
 
   return {
     domain: "surface",
     ...(analysis.reflection.directionalShadow && {
       directionalShadow: true as const,
     }),
+    ...(tangentFrame && { tangentFrame: true }),
     ...(custom.length ? { customAttributes: custom } : {}),
     ...(graph.uniformTransport === "std140" &&
     analysis.reflection.uniforms.length > 0
@@ -708,6 +772,7 @@ export class GlNodeProgram implements NodeMaterialProgram, Disposable {
 
   readonly #lightBindings: readonly LightBinding[];
 
+  readonly #tangentFrame: boolean;
   readonly #named?: GlNamedAttributes;
   readonly #gl: WebglContext;
 
@@ -758,10 +823,15 @@ export class GlNodeProgram implements NodeMaterialProgram, Disposable {
     }
     try {
       this.#gl = gl;
+      this.#tangentFrame = !!emitted.tangentFrame;
       if (emitted.directionalShadow)
         this.#shadow = ShadowUniforms.resolve(gl, program, "node-material");
       if (emitted.customAttributes)
-        this.#named = new GlNamedAttributes(gl, emitted.customAttributes);
+        this.#named = new GlNamedAttributes(
+          gl,
+          emitted.customAttributes,
+          this.#tangentFrame,
+        );
       this.#uniformRecords = emitted.uniforms;
       this.#program = program;
       const surface = emitted.domain === "surface";
@@ -1073,7 +1143,11 @@ export class GlNodeProgram implements NodeMaterialProgram, Disposable {
   /** Submits the active geometry interval and returns its rendered instance count. */
   drawSurface(record: GeometryRecord, item: NodeRenderItem): number {
     if (this.#named) return this.#named.draw(record, item);
-    this.#gl.bindVertexArray(record.vertexArray);
+    this.#gl.bindVertexArray(
+      this.#tangentFrame
+        ? (record.tangentVertexArray ?? record.vertexArray)
+        : record.vertexArray,
+    );
     drawGeometryRange(this.#gl, record, item);
     return 1;
   }
@@ -1122,7 +1196,8 @@ export class GlNodeProgramCache implements NodeMaterialPrograms {
     return this.#bySource.size;
   }
 
-  acquire(graph: ShaderGraph): GlNodeProgram | null {
+  acquire(graph: ShaderGraph, hasTangents = false): GlNodeProgram | null {
+    graph = graphForTangentStream(graph, hasTangents);
     const cached = this.#byGraph.get(graph);
     if (cached !== undefined) {
       return cached;

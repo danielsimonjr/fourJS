@@ -3,13 +3,14 @@ export const scalarVolumeGlsl = `#version 300 es
 precision highp float;
 uniform highp sampler3D scalarData;
 uniform sampler2D colorMap;
-uniform vec4 p[6];
+uniform vec4 p[9];
 in vec2 uv;
 out vec4 result;
 float sampleScalar(vec3 pos){return textureLod(scalarData,pos,0.0).r;}
 vec4 lookup(float value){float n=p[5].w;return textureLod(colorMap,vec2(((value-p[5].x)/(p[5].y-p[5].x)*(n-1.0)+.5)/n,.5),0.0);}
 
-vec4 march(vec2 uv) {
+vec4 march(vec2 uv, out float depth) {
+ depth=1.0;
  mat4 inv=mat4(p[0],p[1],p[2],p[3]);
  vec4 a=inv*vec4(2.0*uv-1.0,-1.0,1.0), b=inv*vec4(2.0*uv-1.0,0.0,1.0);
  vec4 farPoint=inv*vec4(2.0*uv-1.0,1.0,1.0);
@@ -26,6 +27,8 @@ vec4 march(vec2 uv) {
    }
  }
  if(exitAt<0.0 || exitAt<=entry || (farPoint.w>0.0 && exitAt*farPoint.w>dot(farPoint.xyz-origin*farPoint.w,dir))){return vec4(0.0);}
+ vec4 exitPoint=vec4(origin+exitAt*dir,1.0);
+ depth=.5*(dot(p[6],exitPoint)/dot(p[7],exitPoint)+1.0);
  int count=int(floor(exitAt-entry+0.5));
  if(count<1){return vec4(0.0);}
  vec3 step=dir*((exitAt-entry)/float(count))/size;
@@ -63,5 +66,7 @@ vec4 march(vec2 uv) {
  for(int j=0;j<4;j++){best=max(best,sampleScalar(loc));loc+=step*.25;}
  return lookup(best);
 }
-void main(){result=march(uv);if(result.a<.05)result=vec4(0.0);}
+void main(){float depth;result=march(uv,depth);
+ if(result.a<.05){if(p[8].x!=0.0)discard;result=vec4(0.0);}
+ gl_FragDepth=p[8].x<0.0 ? 1.0-depth : depth;}
 `;

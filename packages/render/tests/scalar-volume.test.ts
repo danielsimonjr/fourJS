@@ -19,7 +19,7 @@ it("packs the normalized clip convention, validates input textures and physical 
     camera = new PerspectiveCamera();
   try {
     const first = scalarVolumeParameters(v, camera);
-    expect([...first.slice(16)]).toEqual([2, 3, 4, 0, 0, 1, 0.5, 8]);
+    expect([...first.slice(16, 24)]).toEqual([2, 3, 4, 0, 0, 1, 0.5, 8]);
     camera.updateProjectionMatrix("reversed-zero-to-one");
     expect(scalarVolumeParameters(v, camera)).toEqual(first);
     expect([
@@ -32,7 +32,7 @@ it("packs the normalized clip convention, validates input textures and physical 
           matrixWorld: new Matrix4().makeTranslation(1, 2, 3),
         },
         camera,
-      ).slice(16),
+      ).slice(16, 24),
     ]).toEqual([2, 3, 4, 1, -4, 12, -3, 8]);
     expect(() =>
       scalarVolumeParameters(

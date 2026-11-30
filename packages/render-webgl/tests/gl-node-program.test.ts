@@ -1035,3 +1035,91 @@ it("emits raster facing only in the fragment shader of a double-sided surface", 
   expect(fragment).toContain("gl_FrontFacing ? 1.0 : -1.0");
   expect(vertex).not.toContain("gl_FrontFacing");
 });
+
+it("emits vertex interpolation separately from lower-left fragment coordinates", () => {
+  const result = emitShaderGraphGlsl({
+    domain: "surface",
+    nodes: [
+      { kind: "light", member: "cameraPosition" },
+      { kind: "interpolate", source: 0 },
+      { kind: "fragmentPixel" },
+      { kind: "swizzle", source: 2, pattern: "x" },
+      { kind: "compose", type: "vec4", parts: [1, 3] },
+    ],
+    color: 4,
+  });
+  expect(result.vertex).toContain("uniform vec3 l_camera;");
+  expect(result.vertex).toContain("v_value0 = n0;");
+  expect(result.fragment).toContain("in vec3 v_value0;");
+  expect(result.fragment).toContain("gl_FragCoord.xy");
+});
+
+it("emits hard, smooth and hashed surface coverage using object coordinates", () => {
+  const graph: ShaderGraph = {
+    domain: "surface",
+    nodes: [{ kind: "constant", type: "vec4", value: [1, 1, 1, 0.5] }],
+    color: 0,
+  };
+  const emit = (alphaDiscard: ShaderGraph["alphaDiscard"]) =>
+    emitShaderGraphGlsl({ ...graph, alphaDiscard }).fragment;
+  expect(emit({ cutoff: 0.4 })).toContain("alpha < 0.4");
+  expect(emit({ cutoff: 0.4, smooth: true })).toContain("smoothstep(0.4");
+  expect(emit({ hash: true, opaque: true })).toContain("hashThreshold(");
+  expect(emit({ hash: true, opaque: true })).toContain("v_position");
+});
+
+it("binds the tangent VAO where the fourth normal morph target occupies the usual slot", () => {
+  const graph: ShaderGraph = {
+    domain: "surface",
+    nodes: [
+      { kind: "attribute", name: "worldBitangent" },
+      { kind: "constant", type: "float", value: [1] },
+      { kind: "compose", type: "vec4", parts: [0, 1] },
+    ],
+    color: 2,
+  };
+  const gl = createFakeGl();
+  const bindVertexArray = vi.fn();
+  gl.bindVertexArray = bindVertexArray;
+  gl.drawArrays = vi.fn();
+  const cache = new GlNodeProgramCache(gl),
+    program = cache.acquire(graph)!;
+  const item = { drawCount: 3 };
+  for (const v of [
+    { vertexArray: {}, tangentVertexArray: {} },
+    { vertexArray: {} },
+  ]) {
+    program.drawSurface(
+      { ...v, indexType: null, mode: 4, count: 3 } as never,
+      item as never,
+    );
+    expect(bindVertexArray).toHaveBeenLastCalledWith(
+      v.tangentVertexArray ?? v.vertexArray,
+    );
+  }
+  cache.dispose();
+});
+
+it("rejects a named vertex input colliding with a tangent frame at slot 15", () => {
+  const nodes: ShaderGraph["nodes"][number][] = [
+    { kind: "attribute", name: "worldTangent" },
+  ];
+  let sum = 0;
+  for (let i = 0; i < 12; i++) {
+    const source =
+      nodes.push({
+        kind: "customAttribute",
+        name: "custom" + i,
+        type: "vec3",
+        rate: "vertex",
+      }) - 1;
+    sum =
+      nodes.push({ kind: "binary", op: "add", left: sum, right: source }) - 1;
+  }
+  const alpha = nodes.push({ kind: "constant", type: "float", value: [1] }) - 1;
+  const color =
+    nodes.push({ kind: "compose", type: "vec4", parts: [sum, alpha] }) - 1;
+  expect(() =>
+    emitShaderGraphGlsl({ domain: "surface", nodes, color }),
+  ).toThrow(/locations/);
+});

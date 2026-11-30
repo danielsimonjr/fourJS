@@ -73,7 +73,13 @@ export type ShaderDomain = "surface" | "screen";
  * `"color"` stay rejected there — there is no mesh.
  */
 export type ShaderAttributeName =
-  "position" | "normal" | "uv" | "uv1" | "color";
+  | "position"
+  | "normal"
+  | "uv"
+  | "uv1"
+  | "color"
+  | "worldTangent"
+  | "worldBitangent";
 
 /** Type and input stepping for an application-defined numeric surface input. */
 export interface ShaderCustomAttribute {
@@ -190,7 +196,8 @@ export type ShaderNode =
       readonly normal: ShaderNodeId;
     }
   | { readonly kind: "modelViewProjection" | "modelMatrix" | "viewProjection" }
-  | { readonly kind: "faceDirection" | "time" }
+  | { readonly kind: "faceDirection" | "time" | "fragmentPixel" }
+  | { readonly kind: "interpolate"; readonly source: ShaderNodeId }
   | {
       readonly kind: "compose";
       readonly type: ShaderValueType;
@@ -288,6 +295,13 @@ export type ShaderLightMember =
  * application (see `WebglRenderer.renderTime`).
  */
 export interface ShaderGraph {
+  /** Fragment alpha discard rules. Coverage uses the graph alpha multiplied by material opacity. */
+  readonly alphaDiscard?: {
+    readonly cutoff?: number;
+    readonly hash?: boolean;
+    readonly smooth?: boolean;
+    readonly opaque?: boolean;
+  };
   /** Opt-in padded std140 on WebGL; WebGPU already transports uniforms in a block. */
   readonly uniformTransport?: "individual" | "std140";
   readonly domain: ShaderDomain;
@@ -301,6 +315,8 @@ export interface ShaderGraph {
   readonly defines?: Readonly<Record<string, boolean>>;
   /** `vec4`, required. The fragment result, in the domain's colour space (§60a). */
   readonly color: ShaderNodeId;
+  /** Optional screen pass coverage. Fragments with a nonpositive value leave the destination unchanged. */
+  readonly coverage?: ShaderNodeId;
   /**
    * `vec3` object-space displacement added to `position`, or `undefined`.
    * `"screen"` graphs must omit it — a full-screen pass has no vertices to
@@ -365,7 +381,10 @@ export interface ShaderGraphAnalysis {
   readonly reflection: ShaderReflection;
   readonly nodeTypes: readonly ShaderValueType[];
   readonly colorReachable: readonly boolean[];
+  /** Inputs evaluated in the vertex shader for displacement or interpolated values. */
   readonly offsetReachable: readonly boolean[];
+  /** Vertex results interpolated into the fragment stage, in graph order. */
+  readonly varyingSources: readonly number[];
 }
 
 /**
@@ -440,6 +459,8 @@ export const SHADER_ATTRIBUTE_TYPES: Readonly<
   normal: "vec3",
   uv: "vec2",
   uv1: "vec2",
+  worldTangent: "vec3",
+  worldBitangent: "vec3",
   color: "vec4",
 });
 
@@ -530,6 +551,7 @@ export function forEachShaderNodeReference(
         visit(part);
       }
       return;
+    case "interpolate":
     case "swizzle":
       visit(node.source);
       return;
@@ -749,6 +771,19 @@ function analyzeGraph(
   }
   // The alias is `unknown` so `Array.isArray` cannot narrow `nodes` itself to
   // `any[]` (its guard type erases a `readonly` element type).
+  if (graph.alphaDiscard) {
+    const { cutoff, hash, smooth, opaque } = graph.alphaDiscard;
+    if (
+      graph.domain !== "surface" ||
+      (cutoff !== undefined && (!Number.isFinite(cutoff) || cutoff < 0)) ||
+      (hash !== undefined && typeof hash !== "boolean") ||
+      (smooth !== undefined && typeof smooth !== "boolean") ||
+      (opaque !== undefined && typeof opaque !== "boolean")
+    )
+      refuse(null, "invalid surface alpha discard rule");
+    if (!(cutoff || hash))
+      refuse(null, "alpha discard requires a positive cutoff or hashing");
+  }
   const rawNodes: unknown = nodes;
   if (!Array.isArray(rawNodes) || rawNodes.length === 0) {
     refuse(null, "a graph needs at least one node");
@@ -950,6 +985,17 @@ function analyzeGraph(
         if (graph.domain !== "surface")
           refuse(index, node.kind + " requires a surface graph");
         types.push("mat4");
+        break;
+      case "interpolate":
+        requireReference(node.source, index, "interpolation input");
+        if (graph.domain !== "surface" || !isScalarOrVector(types[node.source]))
+          refuse(index, "interpolation requires a surface scalar or vector");
+        types.push(types[node.source]);
+        break;
+      case "fragmentPixel":
+        if (graph.domain !== "surface")
+          refuse(index, "fragmentPixel requires a surface graph");
+        types.push("vec2");
         break;
       case "faceDirection":
         if (graph.domain !== "surface")
@@ -1242,11 +1288,23 @@ function analyzeGraph(
   // Reachability, one back-to-front pass per output: every reference points at
   // an earlier node, so marking from high indices to low is complete in one
   // sweep (§33: array order, never collection enumeration).
-  const colorReachable = markReachable(nodes, color, defines);
-  const offsetReachable =
-    offset === undefined
-      ? nodes.map(() => false)
-      : markReachable(nodes, offset, defines);
+  const colorRoots = [color];
+  if (graph.coverage !== undefined) {
+    const mask = graph.coverage;
+    if (
+      graph.domain !== "screen" ||
+      !Number.isInteger(mask) ||
+      types[mask] !== "float"
+    )
+      refuse(null, "coverage must name a float node in a screen graph");
+    colorRoots.push(mask);
+  }
+  const varyings = new Set<ShaderNodeId>();
+  const colorReachable = markReachable(nodes, colorRoots, defines, varyings);
+  const varyingSources = [...varyings].sort((a, b) => a - b);
+  const vertexRoots =
+    offset === undefined ? varyingSources : [...varyingSources, offset];
+  const offsetReachable = markReachable(nodes, vertexRoots, defines);
 
   // Vertex sampling requires an explicit level because derivatives are fragment-only.
   for (let index = 0; index < nodes.length; index += 1) {
@@ -1274,8 +1332,10 @@ function analyzeGraph(
     }
     if (
       offsetReachable[index] &&
-      (nodes[index].kind === "storage" ||
-        nodes[index].kind === "light" ||
+      (node.kind === "storage" ||
+        (node.kind === "light" && node.member !== "cameraPosition") ||
+        node.kind === "interpolate" ||
+        node.kind === "fragmentPixel" ||
         nodes[index].kind === "faceDirection" ||
         nodes[index].kind === "matcapUv" ||
         nodes[index].kind === "directionalShadow")
@@ -1385,6 +1445,7 @@ function analyzeGraph(
     nodeTypes: types,
     colorReachable,
     offsetReachable,
+    varyingSources,
   };
 }
 
@@ -1400,19 +1461,24 @@ export function resolveShaderSelect(
     : node.otherwise;
 }
 
-/** Marks every live node reachable from `root` (references point backwards). */
+/** Marks reachable inputs in a shader stage. Fragment interpolation roots belong to the vertex stage. */
 function markReachable(
   nodes: readonly ShaderNode[],
-  root: ShaderNodeId,
+  roots: readonly ShaderNodeId[],
   defines: Readonly<Record<string, boolean>> | undefined,
+  varyings?: Set<ShaderNodeId>,
 ): boolean[] {
   const reachable = nodes.map(() => false);
-  reachable[root] = true;
-  for (let index = root; index >= 0; index -= 1) {
+  for (const id of roots) reachable[id] = true;
+  for (let index = Math.max(-1, ...roots); index >= 0; index -= 1) {
     if (!reachable[index]) {
       continue;
     }
     const node = nodes[index];
+    if (varyings && node.kind === "interpolate") {
+      varyings.add(node.source);
+      continue;
+    }
     if (node.kind === "select") {
       reachable[resolveShaderSelect(node, defines)] = true;
       continue;
@@ -1540,8 +1606,24 @@ export function freezeShaderGraph(graph: ShaderGraph): ShaderGraph {
     Object.freeze(node);
   }
   Object.freeze(graph.nodes);
+  if (graph.alphaDiscard) Object.freeze(graph.alphaDiscard);
   if (graph.defines !== undefined) {
     Object.freeze(graph.defines);
   }
   return Object.freeze(graph);
+}
+
+const tangentGraphs = new WeakMap<ShaderGraph, ShaderGraph>();
+/** Selects an authored tangent frame for surface graphs that request geometry-dependent normal mapping. */
+export function graphForTangentStream(
+  graph: ShaderGraph,
+  hasTangents: boolean,
+): ShaderGraph {
+  if (!hasTangents || graph.defines?.geometryTangents !== false) return graph;
+  let variant = tangentGraphs.get(graph);
+  if (!variant) {
+    variant = specializeShaderGraph(graph, { geometryTangents: true });
+    tangentGraphs.set(graph, variant);
+  }
+  return variant;
 }
