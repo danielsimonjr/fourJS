@@ -497,3 +497,30 @@ it("keeps layered texel dimensions through function calls and checks coordinate 
     cube.typeOf(cube.loadTexel("sky", [0, 0, 1], 0, "cube")),
   ).toThrow(/surface texture/);
 });
+
+it("reflects query-only textures and preserves their dimensions and mip in function calls", () => {
+  for (const dimension of ["2d", "array", "3d", "cube"] as const) {
+    const b = new ShaderGraphBuilder("surface");
+    b.output.color = b.vec4(
+      b.textureSize("map", b.uniform("lod", "float"), dimension),
+      0,
+      1,
+    );
+    const fn = new ShaderFunction({
+      name: "size",
+      graph: b.graph(),
+      parameters: ["lod"],
+    });
+    const c = new ShaderGraphBuilder("surface");
+    c.output.color = fn.call(c, 1);
+    expect(analyzeShaderGraph(c.graph()).reflection.textures).toEqual([
+      dimension === "2d" ? { name: "map" } : { name: "map", dimension },
+    ]);
+    expect(c.graph().nodes.some((n) => n.kind === "texture")).toBe(false);
+  }
+  const effect = new ShaderGraphBuilder("screen");
+  expect(effect.typeOf(effect.textureSize("source"))).toBe("vec2");
+  expect(() => effect.typeOf(effect.textureSize("source", [1, 2]))).toThrow(
+    /mip must be float/,
+  );
+});

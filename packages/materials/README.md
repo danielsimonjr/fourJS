@@ -180,6 +180,8 @@ Pass an optional fifth callback to `builder.fold(count, maximum, initial, update
 
 Use `value.compare("<=", limit).choose(whenTrue, whenFalse)` for runtime scalar conditions in surface or screen graphs. Comparisons support `<`, `<=`, `>`, `>=`, `==`, and `!=` and return numeric 1 or 0.
 
+Use `builder.textureSize(name, level, dimension)` to read a bound texture’s mip width and height as a `vec2` in a vertex or fragment expression. The defaults query level zero of a 2D texture.
+
 Use `builder.loadTexel(name, xy, level)` to fetch one unfiltered color texel in a surface shader. Coordinates are zero-based for the selected mip and truncate to integers. Supply a valid coordinate and an allocated mip level. The level defaults to zero. Pass `"array"` or `"3d"` as the fourth argument and supply three coordinates to address an array layer or a volume slice. Array layers persist across mip levels, while a volume’s depth shrinks along with its width and height.
 
 On WebGPU, `builder.findStorage(name, type, count, value, length)` searches for an exact scalar or vector match, returning the first index or -1. The optional prefix length defaults to the declared count.

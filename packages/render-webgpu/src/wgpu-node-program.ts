@@ -530,6 +530,8 @@ function nodeExpression(
       return stage === "vertex"
         ? node.name
         : `input.${VARYING_NAMES[node.name]}`;
+    case "textureSize":
+      return `vec2<f32>(textureDimensions(t_${node.name}, i32(n${String(node.level)})).xy)`;
     case "texture": {
       const uv = `n${String(node.uv)}`;
       if (node.load) {
@@ -1071,7 +1073,7 @@ fn matcapUv(position:vec3<f32>, normal:vec3<f32>, eye:vec3<f32>)->vec2<f32> {
     vertexTextures: textures.flatMap((name, index) =>
       graph.nodes.some(
         (node, i) =>
-          node.kind === "texture" &&
+          (node.kind === "texture" || node.kind === "textureSize") &&
           node.name === name &&
           analysis.offsetReachable[i],
       )

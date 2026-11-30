@@ -183,6 +183,13 @@ export class ShaderFunction {
         case "attribute":
           values[index] = builder.attribute(node.name);
           break;
+        case "textureSize":
+          values[index] = builder.textureSize(
+            node.name,
+            values[node.level],
+            node.dimension,
+          );
+          break;
         case "texture":
           if (node.load) {
             values[index] = builder.loadTexel(
