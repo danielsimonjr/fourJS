@@ -182,6 +182,11 @@ export type ShaderNode =
       readonly normal: ShaderNodeId;
       readonly eye: ShaderNodeId;
     }
+  | {
+      readonly kind: "directionalShadow";
+      readonly position: ShaderNodeId;
+      readonly normal: ShaderNodeId;
+    }
   | { readonly kind: "modelViewProjection" }
   | { readonly kind: "time" }
   | {
@@ -333,6 +338,8 @@ export interface ShaderReflection {
   readonly storage: readonly ShaderStorageReflection[];
   /** Light-block members the live graph reads, first-appearance order (§68). */
   readonly lights: readonly ShaderLightMember[];
+  /** Whether the fragment output samples the active directional shadow. */
+  readonly directionalShadow?: true;
 }
 
 /** One storage buffer a compiled shader reads (§82). */
@@ -499,6 +506,10 @@ export function forEachShaderNodeReference(
   visit: (id: ShaderNodeId) => void,
 ): void {
   switch (node.kind) {
+    case "directionalShadow":
+      visit(node.position);
+      visit(node.normal);
+      return;
     case "matcapUv":
       visit(node.position);
       visit(node.normal);
@@ -806,6 +817,17 @@ function analyzeGraph(
         }
         uniformTypes.set(node.name, node.type);
         types.push(node.type);
+        break;
+      }
+      case "directionalShadow": {
+        if (graph.domain !== "surface")
+          refuse(index, "directionalShadow requires a surface graph");
+        for (const input of [node.position, node.normal]) {
+          requireReference(input, index, "directionalShadow input");
+          if (types[input] !== "vec3")
+            refuse(index, "directionalShadow inputs must be world-space vec3");
+        }
+        types.push("float");
         break;
       }
       case "matcapUv": {
@@ -1232,7 +1254,8 @@ function analyzeGraph(
       offsetReachable[index] &&
       (nodes[index].kind === "storage" ||
         nodes[index].kind === "light" ||
-        nodes[index].kind === "matcapUv")
+        nodes[index].kind === "matcapUv" ||
+        nodes[index].kind === "directionalShadow")
     ) {
       refuse(
         index,
@@ -1252,6 +1275,7 @@ function analyzeGraph(
   const customAttributes = new Map<string, ShaderCustomAttribute>();
   const storage: ShaderStorageReflection[] = [];
   const lights: ShaderLightMember[] = [];
+  let directionalShadow = false;
   const seenStorage = new Set<string>();
   const seenLights = new Set<ShaderLightMember>();
   for (let index = 0; index < nodes.length; index += 1) {
@@ -1297,6 +1321,8 @@ function analyzeGraph(
     } else if (node.kind === "storage" && !seenStorage.has(node.name)) {
       seenStorage.add(node.name);
       storage.push({ name: node.name, type: node.type, count: node.count });
+    } else if (node.kind === "directionalShadow") {
+      directionalShadow = true;
     } else if (node.kind === "light" && !seenLights.has(node.member)) {
       seenLights.add(node.member);
       lights.push(node.member);
@@ -1324,6 +1350,7 @@ function analyzeGraph(
       attributes,
       storage,
       lights,
+      ...(directionalShadow && { directionalShadow: true as const }),
       ...(customAttributes.size
         ? { customAttributes: [...customAttributes.values()] }
         : {}),

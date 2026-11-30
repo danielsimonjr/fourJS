@@ -1,3 +1,4 @@
+import { countDraw } from "@fourjs/render";
 import type { ShadowMapCapture } from "@fourjs/render";
 import { materialBlend } from "./wgpu-pipeline-cache.js";
 import {
@@ -213,7 +214,6 @@ import {
 import {
   geometryTopology,
   submitMeshDraw,
-  countDraw,
   type CacheableGeometry,
   WgpuGeometryCache,
   type WgpuGeometryRecord,
@@ -1526,6 +1526,10 @@ export class WebgpuRenderer implements Renderer {
       if (
         item.kind === "lit" ||
         item.kind === "standard" ||
+        (nodePipelines &&
+          item.kind === "node" &&
+          item.receiveShadow &&
+          item.material.reflection.directionalShadow) ||
         (item.kind === "skinned-lit" && skinningRegistered)
       ) {
         hasLitItems = true;
@@ -1903,7 +1907,7 @@ export class WebgpuRenderer implements Renderer {
         pass.setBindGroup(1, cube.bindGroup);
         pass.draw(3);
         block++;
-        if (statistics !== null) countDraw(statistics, "triangle-list", 3, 1);
+        if (statistics !== null) countDraw(statistics, true, 3);
       }
 
       // §87's cull, against the un-remapped matrix in the WebGL clip convention
@@ -2092,6 +2096,9 @@ export class WebgpuRenderer implements Renderer {
           state.activeTarget = activeTarget;
           state.statistics = statistics;
           state.lights = hasNodeLights ? sceneLights : null;
+          state.shadowGroup =
+            sceneLights.shadowCascadeCount > 0 ? shadowGroup : null;
+          state.lightOffset = lightBase;
           state.eyeX = viewEye[12];
           state.eyeY = viewEye[13];
           state.eyeZ = viewEye[14];
@@ -3214,7 +3221,7 @@ export class WebgpuRenderer implements Renderer {
     if (statistics !== null) {
       // One draw call, one instance, one triangle (§84) — counted because it
       // was submitted, exactly as a scene draw is.
-      countDraw(statistics, "triangle-list", EFFECT_PASS_VERTEX_COUNT, 1);
+      countDraw(statistics, true, EFFECT_PASS_VERTEX_COUNT);
     }
   }
 
@@ -4499,7 +4506,12 @@ export class WebgpuRenderer implements Renderer {
       // One draw call, `item.count` instances of the shared quad — the §36
       // system's whole per-frame GPU cost, and the one place in this backend
       // where `instances` exceeds `drawCalls` (§84).
-      countDraw(statistics, record.topology, record.count, item.count);
+      countDraw(
+        statistics,
+        record.topology === "triangle-list",
+        record.count,
+        item.count,
+      );
     }
     return reference;
   }
@@ -4651,7 +4663,7 @@ export class WebgpuRenderer implements Renderer {
       // One draw call for `batch.items` items — which is exactly what §65
       // asks a diagnostic to make visible (§84): the triangle count is
       // unchanged and `drawCalls` falls.
-      countDraw(statistics, topology, batch.indexCount, 1);
+      countDraw(statistics, topology === "triangle-list", batch.indexCount);
     }
     return reference;
   }

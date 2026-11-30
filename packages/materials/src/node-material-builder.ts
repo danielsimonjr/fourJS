@@ -482,6 +482,18 @@ export class ShaderGraphBuilder {
     return this.push({ kind: "customAttribute", name, type, rate });
   }
 
+  /** Fraction of directional light visible at a world-space position and unit normal. */
+  directionalShadow(
+    position: ShaderOperand,
+    normal: ShaderOperand,
+  ): ShaderExpression {
+    return this.push({
+      kind: "directionalShadow",
+      position: this.expression(position).nodeId,
+      normal: this.expression(normal).nodeId,
+    });
+  }
+
   /** Capture-sphere coordinates from object-space position/normal and the world-space camera eye. */
   matcapUv(
     position = this.attribute("position"),

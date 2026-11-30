@@ -133,3 +133,9 @@ Use `sample.grad(dx, dy)` to select a mip from explicit spatial gradients in the
 Set `material.alphaToCoverage = true` to convert fragment alpha into sample coverage on a multisampled target. Covered samples participate in depth testing and writing. Standard materials with an alpha cutoff smooth the threshold over the fragment alpha derivative.
 
 Set `StandardMaterial.alphaHash` to render partially transparent layers with normal depth writes and opaque surviving samples. Keep blending disabled. The object-space threshold uses the projected pixel footprint to choose between adjacent noise scales. Base opacity, albedo texture alpha and vertex alpha multiply before the threshold test.
+
+Surface node graphs can call `builder.directionalShadow(worldPosition, worldNormal)` with
+two world-space vec3 expressions. Its scalar result ranges from zero (occluded) to one (lit).
+The graph samples the renderer’s active directional shadow, including cascades. It returns one
+when no directional light casts a shadow or the mesh disables `receiveShadow`. Multiply the
+lighting contribution that the caster should block by this value.

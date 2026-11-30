@@ -46,7 +46,7 @@ renderer.renderEffect({
 });
 ```
 
-Register the WebGL effect pipeline with `registerEffectPipeline()` before rendering the pass. Exposure scales linear RGB. Select `"reinhard"`, the Narkowicz fitted `"aces"`, the filmic `"cineon"`, or Khronos PBR `"neutral"` to compress highlights. Neutral also desaturates bright colors. The default uses unit exposure and applies sRGB encoding. All operators preserve alpha. Read an HDR target with `new Float32Array(await renderer.readPixels(hdr))` to inspect its stored linear values.
+Register the WebGL effect pipeline with `registerEffectPipeline()` before rendering the pass. Exposure scales linear RGB. Select clamped `"linear"`, `"reinhard"`, Narkowicz `"aces"`, Three.js ACES `"aces-filmic"`, `"agx"`, `"cineon"`, or Khronos PBR `"neutral"`. ACES filmic and AgX transform linear RGB primaries while compressing highlights. Neutral also desaturates bright colors. The default uses unit exposure and applies sRGB encoding. All operators preserve alpha. Read an HDR target with `new Float32Array(await renderer.readPixels(hdr))` to inspect its stored linear values.
 
 ## Staged / not yet implemented
 
@@ -267,6 +267,12 @@ Both source targets remain caller-owned.
 
 For native BC1–BC6H, ETC2 RGB and punch-through alpha, EAC R/RG or ASTC 6×6, call `registerExtendedTextureFormats()` before creating textures or reading renderer capabilities. Basic BC7, ETC2 RGBA and ASTC 4×4 are built in. The format descriptor supplies the block byte count and dimensions for all authored mip levels.
 
+### Directional shadow cascades
+
+Set `sun.shadow.cascades` to 2–4 to fit stabilized shadow maps to the first viewport camera. Set `cascadeBreaks(count, near, far)` to return the far edge of each slice as a fraction of the effective shadow distance. For example, `() => [0.2, 0.5, 1]` places the edges of three slices at 10, 25 and 50 metres when `far` is 50. Breaks must increase from beyond the near plane and end at one. Without a callback, `cascadeLambda` controls practical splitting.
+
+Set `cascadeFade` to a fraction in 0–1 to blend the end of each slice into the next. The final slice fades to full visibility at the shadow distance. Zero selects a hard boundary. WebGL requires `registerGlShadowAtlas()` before initialization.
+
 ### Inspecting a live shadow atlas
 
 Attach one `ShadowMapViewer` to the renderer before rendering the shadow-casting scene. Register the backend's node-material pipeline to enable its screen-graph pass. After each scene render, call `viewer.render(light, { x, y, width, height }, target, face)`. Destination coordinates are pixels measured from the bottom left. Omit the target to draw on the canvas. Directional cascades and point-light faces use zero-based indices. An absolute tile number can replace the light. The grayscale output is one minus stored depth, so a cleared texel is black. A missing tile returns `false`. Call `viewer.dispose()` to detach it. The renderer owns the shadow map and the caller owns any destination.
@@ -284,3 +290,5 @@ Attach one `ShadowMapViewer` to the renderer before rendering the shadow-casting
 Keep the optimizer while using the optimized scene. The original mesh nodes stay in the hierarchy with their draw layers temporarily disabled. The batch snapshots their relative transforms and geometry. Call `optimizer.dispose()` before editing or individually picking those meshes to restore their layers and release the snapshots. Caller-owned geometry, materials and textures remain usable. Transparent or deformed meshes, programmable materials, named attributes, clipping and LOD retain their individual draws.
 
 `new GlitchPass(size = 64, random = 0)` generates a nearest-sampled displacement texture. Pass a numeric seed or a function returning values in [0, 1) for reproducible frames. Call `render(renderer, source, target)` each frame for a strong burst every 120–240 frames, weaker distortion during the following fifth of the interval, and clean copies between bursts. Set `goWild` for a strong burst every frame. Use `effect(width, height, settings)` to control individual frames in a render graph. Width and height describe the destination in pixels. Register the backend node-material and effect pipelines and call `dispose()` to release the displacement texture.
+
+`SSAARenderPass.render(renderer, scene, camera, target, clearColor)` resolves a fresh set of jittered views each frame, including for moving scenes. Levels 0 through 5 select 1, 2, 4, 8, 16 or 32 samples. The default level is 4. The default unbiased weights spread rounding error across samples. Set `unbiased = false` for equal weights. The pass preserves the camera's projection and active view tile. Register the native screen-effect pipelines and call `dispose()` when finished.

@@ -28,6 +28,7 @@ uniform int shadowCascadeCount;
 uniform mat4 shadowCascadeMatrix[4];
 uniform vec4 shadowCascadeSplits;
 uniform vec4 shadowViewDepth;
+uniform float shadowCascadeFade;
 uniform vec4 shadowAtlas;
 uniform vec4 shadowPunctualSlot[3];
 uniform vec4 shadowPunctualParams[4];
@@ -62,13 +63,22 @@ float shadowReceiverDepth(float z, float near, float far, float bias) {
   return far * (zb - near) / ((far - near) * zb);
 }
 
+float sampleDirectionalCascade(int cascade, vec3 worldPosition, vec3 n) {
+  vec4 lightSpace = shadowCascadeMatrix[cascade] * vec4(worldPosition + n * shadowNormalBias, 1.0);
+  vec3 c = (lightSpace.xyz / lightSpace.w) * 0.5 + 0.5;
+  if (any(lessThan(c, vec3(0.0))) || any(greaterThan(c, vec3(1.0)))) {
+    return 1.0;
+  }
+  return shadowTileTaps(float(cascade), c.xy, c.z - shadowBias);
+}
+
 float directionalShadowAtlas(vec3 worldPosition, vec3 n) {
   if (shadowCascadeCount < 1) {
     return 1.0;
   }
+  float depth = dot(shadowViewDepth.xyz, worldPosition) + shadowViewDepth.w;
   int cascade = 0;
   if (shadowCascadeCount > 1) {
-    float depth = dot(shadowViewDepth.xyz, worldPosition) + shadowViewDepth.w;
     cascade = -1;
     for (int i = 0; i < 4; i += 1) {
       if (cascade < 0 && i < shadowCascadeCount && depth <= shadowCascadeSplits[i]) {
@@ -79,14 +89,21 @@ float directionalShadowAtlas(vec3 worldPosition, vec3 n) {
       return 1.0;
     }
   }
-  vec4 lightSpace = shadowCascadeMatrix[cascade] * vec4(worldPosition + n * shadowNormalBias, 1.0);
-  vec3 c = (lightSpace.xyz / lightSpace.w) * 0.5 + 0.5;
-  if (any(lessThan(c, vec3(0.0))) || any(greaterThan(c, vec3(1.0)))) {
-    return 1.0;
+  float visibility = sampleDirectionalCascade(cascade, worldPosition, n);
+  if (shadowCascadeCount > 1 && shadowCascadeFade > 0.0) {
+    float end = shadowCascadeSplits[cascade];
+    float start = cascade > 0 ? shadowCascadeSplits[cascade - 1] : 0.0;
+    float blend = 1.0 - (end-depth)/((end-start)*shadowCascadeFade);
+    if (blend > 0.0) {
+      float next = 1.0;
+      if (cascade + 1 < shadowCascadeCount) next = sampleDirectionalCascade(cascade + 1, worldPosition, n);
+      return mix(visibility, next, blend);
+    }
   }
-  return shadowTileTaps(float(cascade), c.xy, c.z - shadowBias);
+  return visibility;
 }
 
+#ifndef FOUR_DIRECTIONAL_NODE
 float punctualShadowFactor(int i, vec3 worldPosition, vec3 n) {
   if (!shadowExtended) {
     return 1.0;
@@ -131,6 +148,7 @@ float punctualShadowFactor(int i, vec3 worldPosition, vec3 n) {
     params.x + float(f), uv,
     shadowReceiverDepth(vz, range.x, range.y, params.y));
 }
+#endif
 `;
 
 /**
@@ -148,6 +166,7 @@ const SHADOW_ATLAS_UNIFORM_NAMES = [
   "shadowPunctualParams",
   "shadowPunctualRange",
   "shadowSpotMatrix",
+  "shadowCascadeFade",
 ] as const;
 
 /** Scratch for the atlas `vec4` upload (never per frame allocation, §7b). */
@@ -162,9 +181,10 @@ function bindUniforms(
   if (first === null) return;
   const atlas = [
     first,
-    ...SHADOW_ATLAS_UNIFORM_NAMES.slice(1).map((name) =>
-      requireUniform(gl, program, name, label),
-    ),
+    ...SHADOW_ATLAS_UNIFORM_NAMES.slice(
+      1,
+      label === "node-material" ? 6 : undefined,
+    ).map((name) => requireUniform(gl, program, name, label)),
   ];
   let extended = false;
   return (lights: SceneLights) => {
@@ -187,11 +207,14 @@ function bindUniforms(
     gl.uniformMatrix4fv(atlas[2], false, lights.shadowCascadeMatrices);
     gl.uniform4fv(atlas[3], lights.shadowCascadeSplits);
     gl.uniform4fv(atlas[4], lights.shadowViewDepth);
+    gl.uniform1f(atlas[10], lights.shadowCascadeFade);
     atlasScratch[0] = lights.shadowAtlasColumns;
     atlasScratch[1] = lights.shadowAtlasRows;
     atlasScratch[2] = 1 / lights.shadowAtlasWidth;
     atlasScratch[3] = 1 / lights.shadowAtlasHeight;
     gl.uniform4fv(atlas[5], atlasScratch);
+    // Directional-only node graphs have no live punctual tile uniforms.
+    if (atlas.length === 6) return;
     gl.uniform4fv(atlas[6], lights.shadowPunctualSlot);
     gl.uniform4fv(atlas[7], lights.shadowPunctualParams);
     gl.uniform4fv(atlas[8], lights.shadowPunctualRange);

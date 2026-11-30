@@ -1,7 +1,12 @@
+import * as THREE from "three";
+import { BufferGeometry } from "@fourjs/geometry";
+import { Mesh } from "@fourjs/render";
+import { UnlitMaterial } from "@fourjs/materials";
 import { expect, it } from "vitest";
 import { Vector3 } from "@fourjs/math";
 import { Group, PerspectiveCamera } from "@fourjs/scene";
 import {
+  createMeshPickable,
   StaticTriangleIndex,
   TrianglePickPool,
   TrianglePickSurface,
@@ -132,3 +137,164 @@ it.each([false, true])(
     }
   },
 );
+
+it.each([false, true])(
+  "matches r187 submitted triangle corners and slots across live edits (indexed %s)",
+  (indexed) => {
+    const positions = Float32Array.of(
+      8,
+      8,
+      -3,
+      -1,
+      -1,
+      -3,
+      1,
+      -1,
+      -3,
+      0,
+      1,
+      -3,
+      -1,
+      -1,
+      -3,
+      1,
+      -1,
+      -3,
+    );
+    const indices = indexed ? Uint16Array.of(0, 4, 5, 3, 1, 2) : undefined;
+    const geometry = new BufferGeometry({ positions, indices });
+    const node = new Mesh(geometry, [
+      new UnlitMaterial({ side: "back" }),
+      new UnlitMaterial({ side: "front" }),
+    ]);
+    const reference = new THREE.BufferGeometry();
+    reference.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+    if (indices) reference.setIndex(new THREE.BufferAttribute(indices, 1));
+    const model = new THREE.Mesh(reference, [
+      new THREE.MeshBasicMaterial({ side: THREE.BackSide }),
+      new THREE.MeshBasicMaterial({ side: THREE.FrontSide }),
+    ]);
+    const ray = new THREE.Raycaster(
+      new THREE.Vector3(),
+      new THREE.Vector3(0, 0, -1),
+    );
+    const camera = new PerspectiveCamera({
+      fieldOfView: 1,
+      aspect: 1,
+      near: 1,
+      far: 15,
+    });
+    const candidates = [
+      createMeshPickable(node),
+      createMeshPickable(node, new StaticTriangleIndex(geometry)),
+    ];
+    for (const [start, count, slot] of [
+      [1, 3, 1],
+      [1, 3, 0],
+      [3, 3, 1],
+      [1, 0, 1],
+      [1, 3, 1],
+    ]) {
+      geometry.clearGroups();
+      reference.clearGroups();
+      geometry.addGroup(0, 6, slot);
+      reference.addGroup(0, 6, slot);
+      geometry.setDrawRange(start, count);
+      reference.setDrawRange(start, count);
+      const expected = ray.intersectObject(model)[0];
+      for (const candidate of candidates) {
+        const hit = pick(
+          camera,
+          0,
+          0,
+          [candidate],
+          [],
+          undefined,
+          new TrianglePickPool(),
+        )[0];
+        expect(!!hit).toBe(!!expected);
+        if (expected) {
+          expect(hit.surface).toMatchObject({
+            faceIndex: expected.faceIndex,
+            materialIndex: slot,
+            a: expected.face!.a,
+            b: expected.face!.b,
+            c: expected.face!.c,
+          });
+          expect(hit.point.z).toBeCloseTo(expected.point.z);
+        }
+      }
+    }
+  },
+);
+
+it("preserves submission ties, skips missing slots and ignores unrelated mesh metadata on proxies", () => {
+  const camera = new PerspectiveCamera({
+    fieldOfView: 1,
+    aspect: 1,
+    near: 1,
+    far: 10,
+  });
+  const positions = Float32Array.of(-1, -1, -3, 1, -1, -3, 0, 1, -3);
+  const geometry = new BufferGeometry({ positions });
+  const material = new UnlitMaterial({ side: "double" });
+  const node = new Mesh(geometry, [material, material]);
+  const bounds = geometry.computeBounds();
+  const candidate = createMeshPickable(node);
+  const hit = () =>
+    pick(camera, 0, 0, [candidate], [], undefined, new TrianglePickPool())[0];
+  expect(hit()).toBeUndefined();
+  geometry.addGroup(0, 3, 2);
+  geometry.addGroup(0, 3, 1);
+  geometry.addGroup(0, 3, 0);
+  expect(hit().surface?.materialIndex).toBe(1);
+  geometry.setDrawRange(0, 2);
+  expect(hit()).toBeUndefined();
+  expect(
+    pick(camera, 0, 0, [
+      {
+        node,
+        boundsMin: bounds.min,
+        boundsMax: bounds.max,
+        triangles: { positions: positions.slice() },
+      },
+    ]),
+  ).toHaveLength(1);
+  const index = new StaticTriangleIndex(geometry);
+  expect(() =>
+    index.intersectRay(
+      xyz(0, 0, 0),
+      xyz(0, 0, -1),
+      undefined,
+      "double",
+      -Infinity,
+    ),
+  ).toThrow(RangeError);
+});
+
+it("uses the single material without groups, honors caller side overrides, and rejects line geometry", () => {
+  const camera = new PerspectiveCamera({
+    fieldOfView: 1,
+    aspect: 1,
+    near: 1,
+    far: 10,
+  });
+  const positions = Float32Array.of(-1, -1, -3, 1, -1, -3, 0, 1, -3);
+  const geometry = new BufferGeometry({ positions });
+  const material = new UnlitMaterial({ side: "back" });
+  const node = new Mesh(geometry, material);
+  const candidate = createMeshPickable(node);
+  expect(pick(camera, 0, 0, [candidate])).toHaveLength(0);
+  candidate.side = "double";
+  expect(pick(camera, 0, 0, [candidate])).toHaveLength(1);
+  material.dispose();
+  expect(pick(camera, 0, 0, [candidate])).toHaveLength(0);
+  expect(() =>
+    createMeshPickable(
+      new Mesh(
+        new BufferGeometry({ positions: positions.slice(0, 6), mode: "lines" }),
+        new UnlitMaterial(),
+      ),
+    ),
+  ).toThrow(RangeError);
+});

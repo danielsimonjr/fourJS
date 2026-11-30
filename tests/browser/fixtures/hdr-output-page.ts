@@ -1,3 +1,5 @@
+import * as THREE from "three";
+import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { exportRenderTargetExr, exportRenderTargetKtx2 } from "fourJS";
 import {
   createExrLoader,
@@ -133,7 +135,99 @@ export async function probeHdrOutput(backend: "webgl" | "webgpu") {
       kind: "output-transform",
       toneMapping: "aces",
     });
-    return { ...samples, transparent };
+    const reference = new THREE.WebGLRenderer({ premultipliedAlpha: false });
+    const pass = new OutputPass(),
+      read = new THREE.WebGLRenderTarget(1, 1),
+      write = new THREE.WebGLRenderTarget(1, 1);
+    const texels = new Float32Array(4),
+      texture = new THREE.DataTexture(
+        texels,
+        1,
+        1,
+        THREE.RGBAFormat,
+        THREE.FloatType,
+      );
+    read.texture.dispose();
+    read.texture = texture;
+    const comparisons = [];
+    try {
+      for (const color of [
+        [0.18, 0.18, 0.18],
+        [4, 4, 4],
+        [8, 0.015625, 0.0625],
+        [0.03125, 5, 12],
+        [0.01, 0.02, 0.06],
+        [0, 0, 0],
+      ]) {
+        material.setColor(color[0], color[1], color[2], 0.5);
+        renderer.render(
+          scene,
+          [createFullscreenViewport(camera)],
+          undefined,
+          target,
+        );
+        texels.set(
+          new Float32Array(await renderer.readPixels(target)).subarray(0, 4),
+        );
+        texture.needsUpdate = true;
+        for (const [tone, mode] of [
+          ["linear", THREE.LinearToneMapping],
+          ["aces-filmic", THREE.ACESFilmicToneMapping],
+          ["agx", THREE.AgXToneMapping],
+        ] as const) {
+          reference.toneMapping = mode;
+          reference.toneMappingExposure = 0.75;
+          pass.render(reference, write, read, 0, false);
+          const expected = new Uint8Array(4);
+          reference.readRenderTargetPixels(write, 0, 0, 1, 1, expected);
+          const actual = await present({
+            kind: "output-transform",
+            toneMapping: tone,
+            exposure: 0.75,
+          });
+          comparisons.push({
+            tone,
+            color,
+            actual,
+            expected: Array.from(expected),
+          });
+        }
+      }
+    } finally {
+      pass.dispose();
+      read.dispose();
+      write.dispose();
+      texture.dispose();
+      reference.dispose();
+    }
+    const extended = new RenderTarget({
+      width: 4,
+      height: 4,
+      format: "rgba16float",
+      colorSpace: "srgb",
+    });
+    const peaks = [];
+    try {
+      material.setColor(4, 0.25, 0, 1);
+      renderer.render(
+        scene,
+        [createFullscreenViewport(camera)],
+        undefined,
+        target,
+      );
+      for (const toneMapping of ["none", "linear"] as const) {
+        renderer.renderEffect({
+          kind: "effect",
+          source: target.colorTexture,
+          target: extended,
+          effect: { kind: "output-transform", toneMapping },
+        });
+        peaks.push(new Float32Array(await renderer.readPixels(extended))[0]);
+      }
+    } finally {
+      extended.dispose();
+    }
+    return { ...samples, transparent, comparisons, peaks };
   } finally {
     geometry.dispose();
     material.dispose();

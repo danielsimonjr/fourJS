@@ -37,6 +37,26 @@ export async function loadProbe(
 
 /** Checks the actual pixels produced by each GPU backend's cube-map pass. */
 export function registerCubeBackgroundTest(): void {
+  test("a moving directional caster shades native sunlit water on both backends", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "water-shadow-page.ts",
+      "[data-water-shadow='ready']",
+    );
+    const result = await page.evaluate(
+      (gpu) => window.waterShadow(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(result.left[0], JSON.stringify(result)).toBeLessThan(5);
+    expect(result.right[1]).toBeLessThan(5);
+    expect(result.left[1], JSON.stringify(result)).toBeGreaterThan(150);
+    expect(result.right[0]).toBeGreaterThan(150);
+    expect(result.disabled).toEqual(result.noLight);
+    expect(Math.min(...result.disabled)).toBeGreaterThan(150);
+  });
+
   test("animated water reflection and refraction follow r187 GPU colors", async ({
     page,
   }, info) => {
@@ -150,6 +170,24 @@ export function registerCubeBackgroundTest(): void {
       expect(r.miss).toEqual(r.raw);
     }
   });
+  test("directional node shadow follows a moving native occluder", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "node-directional-shadow-page.ts",
+      "[data-node-directional-shadow='ready']",
+    );
+    const r = await page.evaluate(
+      (gpu) => window.nodeDirectionalShadowProbe(gpu ? "webgpu" : "webgl"),
+      info.project.name === "webgpu",
+    );
+    expect([r.first[2], r.first[13], r.moved[2], r.moved[13]]).toEqual([
+      0, 255, 255, 0,
+    ]);
+    expect(r.disabled).toEqual(Array(16).fill(255));
+    expect(r.spotOnly).toEqual(Array(16).fill(255));
+  });
   test("shadow map viewer displays live atlas tiles at the requested viewport rectangle", async ({
     page,
   }, info) => {
@@ -178,6 +216,34 @@ export function registerCubeBackgroundTest(): void {
         Math.abs(r.next.tile[i] - (occupied ? 163 : 0)),
       ).toBeLessThanOrEqual(1);
     }
+  });
+  test("directional cascade fades use the custom split distances", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "cascade-transition-page.ts",
+      "[data-cascade-fade='ready']",
+    );
+    const r = await page.evaluate(
+      (gpu) => window.cascadeFadeProbe(gpu ? "webgpu" : "webgl"),
+      info.project.name === "webgpu",
+    );
+    const expected = [0, 0, 0, 0, 64, 128, 191, 255, 255];
+    expect(
+      r.nearEdge.some((v, i) => Math.abs(v - r.farEdge[i]) > 40),
+      JSON.stringify(r),
+    ).toBe(true);
+    for (let i = 0; i < 16; i++)
+      expect(
+        Math.abs(r.midpoint[i] - (r.nearEdge[i] + r.farEdge[i]) / 2),
+      ).toBeLessThanOrEqual(1);
+    expect(r.hard).toBe(0);
+    for (let i = 0; i < expected.length; i++)
+      expect(
+        Math.abs(r.values[i] - expected[i]),
+        JSON.stringify(r),
+      ).toBeLessThanOrEqual(1);
   });
   test("toon lighting samples signed light angles and a mutable red-channel ramp without mesh UVs", async ({
     page,
