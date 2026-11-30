@@ -1,6 +1,7 @@
+import { WebXRController } from "three/src/renderers/webxr/WebXRController.js";
 import * as three from "three";
 import { expect, it } from "vitest";
-import { Mesh, CameraFacingSprite } from "@fourjs/render";
+import { Mesh, CameraFacingSprite, Sprite } from "@fourjs/render";
 import {
   Group,
   Bone,
@@ -8,7 +9,7 @@ import {
   MorphWeights,
   type Camera,
 } from "@fourjs/scene";
-import { Vector3 } from "@fourjs/math";
+import { Matrix3, Vector3 } from "@fourjs/math";
 import { BufferGeometry } from "@fourjs/geometry";
 import { UnlitMaterial } from "@fourjs/materials";
 import { parseThreeObject, SceneRaycaster } from "../src/index.js";
@@ -157,6 +158,14 @@ it("matches camera ray origins, billboard rotation and world distance for both p
     expect(hits[0].face).toBeUndefined();
     const active = asset.nodes.get(sprite.uuid) as CameraFacingSprite;
     expect(() => ray().intersectObject(active)).toThrow(/camera/);
+    const atlasSprite = new Sprite(active.material, {
+      uvMatrix: new Matrix3().makeTranslation(4, 3),
+    });
+    expect(atlasSprite.geometry.uvs![0]).toBe(4);
+    expect(ray().intersectObject(atlasSprite)[0].uv!.toArray()).toEqual([
+      0.65, 0.75,
+    ]);
+    atlasSprite.dispose();
     asset.dispose();
   }
 });
@@ -232,7 +241,8 @@ it("matches XR target-ray world poses and near/far LOD selection", () => {
   const group = new Group();
   group.position.set(1, 0, 2);
   group.rotation.setFromAxisAngle(new Vector3(0, 1, 0), 0.5);
-  const r = new three.Group();
+  const r = new WebXRController().getTargetRaySpace();
+  r.matrixAutoUpdate = true;
   r.position.set(1, 0, 2);
   r.rotation.y = 0.5;
   r.updateMatrixWorld(true);

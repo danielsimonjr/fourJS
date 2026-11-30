@@ -271,12 +271,17 @@ export class SceneRaycaster {
           distance: d,
           point: ray.at(d, new Vector3()),
         };
-        if (geometry.uvs)
-          hit.uv = new Vector2().fromArray(coords(geometry.uvs, 2));
         if (node instanceof Sprite) {
+          const p = local.at(d, new Vector3());
+          hit.uv = new Vector2(
+            p.x / node.width + node.anchor.x,
+            p.y / node.height + node.anchor.y,
+          );
           out.push(hit);
           return;
         }
+        if (geometry.uvs)
+          hit.uv = new Vector2().fromArray(coords(geometry.uvs, 2));
         if (geometry.uvs1)
           hit.uv1 = new Vector2().fromArray(coords(geometry.uvs1, 2));
         if (geometry.normals) {
