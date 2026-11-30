@@ -333,3 +333,5 @@ export type {
   ColladaSceneNode,
   ColladaGeometryInstance,
 } from "./collada-visual.js";
+
+export type { ColladaLight, ColladaCamera } from "./collada-optics.js";

@@ -1,3 +1,8 @@
+import {
+  readColladaOptics,
+  type ColladaCamera,
+  type ColladaLight,
+} from "./collada-optics.js";
 import type { ColladaMeshDraw } from "./collada-mesh.js";
 import {
   type Element,
@@ -21,11 +26,15 @@ export interface ColladaSceneNode {
   sid?: string;
   joint: boolean;
   matrix: Float32Array;
+  cameras: ColladaCamera[];
+  lights: ColladaLight[];
   geometries: ColladaGeometryInstance[];
   children: ColladaSceneNode[];
 }
 /** Selected hierarchy, document units and shared geometry library. */
 export interface ColladaScene {
+  cameras: ReadonlyMap<string, ColladaCamera>;
+  lights: ReadonlyMap<string, ColladaLight>;
   scene: string;
   metersPerUnit: number;
   upAxis: "X_UP" | "Y_UP" | "Z_UP";
@@ -134,6 +143,7 @@ export function buildVisualScene(
   }
   for (const container of [...scenes, ...children(root, "library_nodes")])
     register(container);
+  const optics = readColladaOptics(root, budget);
   const ancestors = new Set<Element>();
   function instantiate(el: Element): ColladaSceneNode {
     if (ancestors.has(el) || ancestors.size >= 128)
@@ -147,6 +157,8 @@ export function buildVisualScene(
       joint: el.attrs.type === "JOINT",
       matrix: identity(),
       geometries: [],
+      cameras: [],
+      lights: [],
       children: [],
     };
     for (const part of el.children) {
@@ -165,6 +177,16 @@ export function buildVisualScene(
         const target = definitions.get(local(part.attrs.url));
         if (!target) reject("Unknown COLLADA instance node.");
         node.children.push(instantiate(target));
+      } else if (part.name === "instance_light") {
+        const light = optics.lights.get(local(part.attrs.url));
+        if (!light) reject("Unknown COLLADA light.");
+        budget.take(8);
+        node.lights.push(light);
+      } else if (part.name === "instance_camera") {
+        const camera = optics.cameras.get(local(part.attrs.url));
+        if (!camera) reject("Unknown COLLADA camera.");
+        budget.take(8);
+        node.cameras.push(camera);
       } else if (part.name === "instance_geometry") {
         const materials = new Map<string, string>();
         for (const binding of children(part, "bind_material")
@@ -181,6 +203,7 @@ export function buildVisualScene(
     return node;
   }
   return {
+    ...optics,
     scene,
     metersPerUnit,
     upAxis,

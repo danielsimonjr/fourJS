@@ -297,6 +297,8 @@ function documentLoader<T>(
                       [
                         "asset",
                         "library_visual_scenes",
+                        "library_cameras",
+                        "library_lights",
                         "library_nodes",
                         "scene",
                       ].includes(tag.name))
@@ -343,6 +345,19 @@ function documentLoader<T>(
                   "translate",
                   "lookat",
                   "up_axis",
+                  "color",
+                  "xfov",
+                  "yfov",
+                  "xmag",
+                  "ymag",
+                  "aspect_ratio",
+                  "znear",
+                  "zfar",
+                  "constant_attenuation",
+                  "linear_attenuation",
+                  "quadratic_attenuation",
+                  "falloff_angle",
+                  "falloff_exponent",
                 ].includes(node.name)))
           )
             node.text += value;
