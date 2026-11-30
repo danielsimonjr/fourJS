@@ -298,3 +298,5 @@ uses the transported normal and binormal. The path supplies the extent and suppr
 the axial bevel. Both endpoints have caps by default; pass `capped: false` to open
 them. Path walls have flat triangle normals and world-projected UVs. The material
 indices are 0 for caps and 1 for walls.
+
+Use `capsuleGeometry({ heightSegments })` to subdivide the straight body independently of the two hemispherical caps.
