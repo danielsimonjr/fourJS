@@ -37,6 +37,22 @@ export async function loadProbe(
 
 /** Checks the actual pixels produced by each GPU backend's cube-map pass. */
 export function registerCubeBackgroundTest(): void {
+  test("RGB halftone screen shapes and blend modes follow the r187 pixel output", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "rgb-halftone-page.ts", "[data-halftone='ready']");
+    const results = await page.evaluate(
+      (gpu) => window.rgbHalftoneProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    for (const r of results) {
+      expect(r.alpha).toBe(0);
+      expect(r.max, JSON.stringify(results)).toBeLessThanOrEqual(1);
+      if (r.name === "copy") expect(r.max).toBe(0);
+      else expect(r.levels).toBeGreaterThan(8);
+      if (r.name === "grey") expect(r.grey).toBe(0);
+    }
+  });
   test("SMAA edges, search weights and neighborhood pixels match r187 on diagonal and intersecting edges", async ({
     page,
   }, info) => {

@@ -80,6 +80,12 @@ export {
   type GroundTruthAmbientOcclusionOptions,
 } from "./ground-truth-ambient-occlusion.js";
 export { SmaaPass, type SmaaOptions } from "./smaa.js";
+export {
+  createRgbHalftonePasses,
+  type RgbHalftoneOptions,
+  type HalftoneBlendMode,
+  type HalftoneShape,
+} from "./rgb-halftone.js";
 export { ColorLutEffect, type ColorLutSource } from "./color-lut.js";
 export {
   createDepthOfFieldPass,
