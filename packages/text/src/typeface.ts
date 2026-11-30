@@ -1,5 +1,10 @@
 import {
   BufferGeometry,
+  projectedExtrusionGeometry,
+  applyExtrusionUVs,
+  type ExtrudeGeometryOptions,
+  type ExtrusionUVMapper,
+  type Point2D,
   Path,
   extrudeGeometry,
   mergeGeometries,
@@ -12,7 +17,14 @@ export interface TypefaceLayoutOptions {
   readonly direction?: "ltr" | "rtl" | "tb";
 }
 /** Geometry depth in scene units and maximum curve-flattening error. */
-export interface TypefaceGeometryOptions extends TypefaceLayoutOptions {
+export interface TypefaceGeometryOptions
+  extends
+    TypefaceLayoutOptions,
+    Omit<ExtrudeGeometryOptions, "shape" | "holes" | "depth"> {
+  /** Number of segments per glyph Bézier. Omit for adaptive flattening. */
+  readonly curveSegments?: number;
+  /** Optional per-triangle UV mapping for solid text. */
+  readonly uvMapper?: ExtrusionUVMapper;
   readonly depth?: number;
   readonly tolerance?: number;
 }
@@ -145,7 +157,7 @@ export class TypefaceFont {
     return paths;
   }
 
-  /** Builds a single indexed mesh. Zero depth creates flat text; positive depth is centered on Z. */
+  /** Builds one mesh with optional bevels or a swept path. Axial depth is centered on Z and defaults to flat text. */
   geometry(
     text: string,
     options: TypefaceGeometryOptions = {},
@@ -154,10 +166,92 @@ export class TypefaceFont {
   }
 }
 
+/** Builds extruded typeface text using r187 defaults (size 100, depth 50, twelve segments per curve).
+ * Caps begin on the XY plane and use material slot 0; walls and bevels use slot 1.
+ */
+export function textGeometry(
+  text: string,
+  options: TypefaceGeometryOptions & { readonly font: TypefaceFont },
+): BufferGeometry {
+  const config = {
+    ...options,
+    size: options.size ?? 100,
+    depth: options.depth ?? 50,
+    curveSegments: options.curveSegments ?? 12,
+    bevelSize: options.bevelSize ?? 8,
+    bevelThickness: options.bevelThickness ?? 10,
+  };
+  return buildGlyphGeometry(config.font.paths(text, config), config, true);
+}
+
+/** Samples the quadratic and cubic segments of positioned typeface glyphs at equal parameter intervals. */
+function sampleGlyph(path: Path, segments: number): Path {
+  const out = new Path({ fillRule: path.fillRule });
+  let x = 0,
+    y = 0;
+  for (const c of path.commands) {
+    switch (c.kind) {
+      case "close":
+        out.close();
+        continue;
+      case "move":
+        out.moveTo(c.x, c.y);
+        break;
+      case "line":
+        out.lineTo(c.x, c.y);
+        break;
+      case "quadratic":
+      case "cubic": {
+        for (let k = 1; k <= segments; k++) {
+          const t = k / segments,
+            s = 1 - t;
+          if (c.kind === "quadratic")
+            out.lineTo(
+              s * s * x + 2 * s * t * c.controlX + t * t * c.x,
+              s * s * y + 2 * s * t * c.controlY + t * t * c.y,
+            );
+          else
+            out.lineTo(
+              s * s * s * x +
+                3 * s * s * t * c.control1X +
+                3 * s * t * t * c.control2X +
+                t * t * t * c.x,
+              s * s * s * y +
+                3 * s * s * t * c.control1Y +
+                3 * s * t * t * c.control2Y +
+                t * t * t * c.y,
+            );
+        }
+        break;
+      }
+      default:
+        throw new TypeError(
+          "Fixed glyph segments require line or Bézier outlines.",
+        );
+    }
+    x = c.x;
+    y = c.y;
+  }
+  return out;
+}
 /** Triangulates or extrudes positioned font outlines, keeping inner contours as holes. */
 export function geometryFromGlyphPaths(
   paths: readonly Path[],
   options: TypefaceGeometryOptions,
+): BufferGeometry {
+  return buildGlyphGeometry(paths, options, false);
+}
+
+function signedArea(ring: readonly Point2D[]): number {
+  return ring.reduce((sum, p, i) => {
+    const next = ring[(i + 1) % ring.length];
+    return sum + p.x * next.y - next.x * p.y;
+  }, 0);
+}
+function buildGlyphGeometry(
+  paths: readonly Path[],
+  options: TypefaceGeometryOptions,
+  projected: boolean,
 ): BufferGeometry {
   const { depth = 0, tolerance = (options.size ?? 1) / 200 } = options;
   if (
@@ -171,18 +265,65 @@ export function geometryFromGlyphPaths(
     );
   const parts: BufferGeometry[] = [];
   try {
-    for (const path of paths)
-      for (const { outline, holes } of path.fillRings(tolerance)) {
-        parts.push(
-          depth === 0
-            ? polygonGeometry2D({ outline, holes })
-            : extrudeGeometry({ shape: outline, holes, depth }),
+    const { curveSegments, extrudePath } = options;
+    if (
+      curveSegments !== undefined &&
+      (!Number.isSafeInteger(curveSegments) || curveSegments < 1)
+    )
+      throw new RangeError("Expected a positive integer curveSegments.");
+    for (const path of paths) {
+      const glyph =
+        curveSegments === undefined ? path : sampleGlyph(path, curveSegments);
+      const regions = glyph.fillRings(tolerance);
+      if (projected)
+        regions.sort(
+          (a, b) =>
+            Math.abs(signedArea(b.outline)) - Math.abs(signedArea(a.outline)),
         );
+      for (const { outline, holes } of regions) {
+        if (projected) {
+          const orderedHoles = [...holes].sort(
+            (a, b) => Math.abs(signedArea(b)) - Math.abs(signedArea(a)),
+          );
+          const rings = [outline, ...orderedHoles].map((ring, k) => {
+            const area = signedArea(ring);
+            return (k === 0) === area > 0 ? ring : [...ring].reverse();
+          });
+          parts.push(
+            projectedExtrusionGeometry(
+              rings,
+              depth,
+              options,
+              extrudePath,
+              options.capped,
+            ),
+          );
+        } else {
+          parts.push(
+            depth || extrudePath
+              ? extrudeGeometry({ ...options, shape: outline, holes })
+              : polygonGeometry2D({ outline, holes }),
+          );
+        }
+        if (options.uvMapper && (projected || depth || extrudePath)) {
+          const last = parts.length - 1,
+            original = parts[last];
+          parts[last] = applyExtrusionUVs(original, options.uvMapper);
+          original.dispose();
+        }
       }
+    }
     if (parts.length === 1) return parts.pop()!;
     if (!parts.length)
       return new BufferGeometry({ positions: new Float32Array() });
-    return mergeGeometries(parts);
+    const merged = mergeGeometries(parts);
+    let start = 0;
+    for (const part of parts) {
+      for (const group of part.groups)
+        merged.addGroup(start + group.start, group.count, group.materialIndex);
+      start += part.drawCount;
+    }
+    return merged;
   } finally {
     for (const part of parts) part.dispose();
   }
