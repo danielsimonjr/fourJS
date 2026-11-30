@@ -427,3 +427,5 @@ Add `new TextureHelper(texture, width, height, depth)` to a scene to inspect a l
 GLB scene export intersects each mesh's draw range with its material groups. It writes one primitive per submitted group, including overlaps, and shares vertex and morph attributes between primitives. Missing material slots and incomplete trailing primitives contribute no geometry. Single-material meshes use the draw range directly.
 
 Use `await renderTargetToAscii(renderer, target)` after drawing a frame into a readable render target. It returns top-down monospace text. Set `color: true` for preformatted HTML, `alpha: true` to retain opacity, or `block: true` to color cell backgrounds. The character ramp, sampling resolution, inversion and HTML font scale are configurable.
+
+Connect `new PointerLockControls(camera, element)` to enable relative mouse look. Call `lock()` from a click or other user gesture. The controls report browser lock changes, accept pitch limits and pointer speed, and expose `moveForward` and `moveRight` for ground navigation. Call `dispose()` to release the lock and remove listeners.
