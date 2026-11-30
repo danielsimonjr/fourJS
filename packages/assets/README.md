@@ -202,6 +202,23 @@ at `(normalized * (size - 1) + 0.5) / size` to align with texel centers.
 same representation. Both formats work with the float sampler and 3D texture
 conversion.
 
+### Unstructured grids
+
+`createVtkLoader()` accepts legacy `UNSTRUCTURED_GRID` (.vtk) and single-piece
+XML `UnstructuredGrid` (.vtu). The primary native primitive is also available
+as `asset.primitives[0]`. Iterate `asset.primitives` to draw all triangle,
+line and point streams in a mixed grid. Indexed streams share point data.
+Cell colors and normals follow the owning cell onto its exposed faces.
+
+Supported cells are empty, vertex, polyvertex, line, polyline, triangle,
+triangle strip, polygon, pixel, quad, tetrahedron, voxel, hexahedron, wedge,
+pyramid and pentagonal/hexagonal prism. Shared volume faces are removed by
+point ID. Simple concave polygon cells are triangulated up to 512 vertices.
+Parallel/multiple pieces, polyhedra with explicit face streams and higher-order
+cells are unsupported. Legacy 4.2 and 5.1 connectivity can be ASCII or binary.
+VTU arrays can be ASCII, inline binary, or appended base64/raw, with optional
+zlib block compression. Encoded and decoded byte limits apply.
+
 ### Additive Manufacturing File Format
 
 Register `createAmfLoader()` to read AMF XML or ZIP/ZIP64 archives containing one
