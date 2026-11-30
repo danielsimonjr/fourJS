@@ -1,5 +1,5 @@
 /** Bounded scalar raymarch with four subvoxel refinements per candidate. */
-export const scalarVolumeShader = `@group(0) @binding(0) var<uniform> p:array<vec4f,6>;
+export const scalarVolumeWgsl = `@group(0) @binding(0) var<uniform> p:array<vec4f,6>;
 @group(0) @binding(1) var scalarData:texture_3d<f32>;
 @group(0) @binding(2) var scalarSampler:sampler;
 @group(0) @binding(3) var colorMap:texture_2d<f32>;

@@ -11,14 +11,14 @@ import {
   type GlProgramHandle,
   requireUniform,
 } from "./gl-program.js";
-import { scalarVolumeShader } from "./scalar-volume-shader.js";
+import { scalarVolumeGlsl } from "./scalar-volume-shader.js";
 import { webglTargetResources } from "./target-resources.js";
 import type { WebglRenderer } from "./webgl-renderer.js";
 
 /** Projects a borrowed native scalar 3D texture into a color target on WebGL2. */
 export class WebglScalarVolumePass {
   readonly #pass = new WebglColorAttachmentPass({
-    glsl: scalarVolumeShader,
+    glsl: scalarVolumeGlsl,
     wgsl: "",
   });
   /** Replaces the target image with the volume projection. Empty rays become transparent. */

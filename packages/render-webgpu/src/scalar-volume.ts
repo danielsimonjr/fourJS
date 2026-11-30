@@ -5,7 +5,7 @@ import {
 } from "@fourjs/render";
 import type { Camera } from "@fourjs/scene";
 import { WebgpuColorAttachmentPass } from "./color-attachments.js";
-import { scalarVolumeShader } from "./scalar-volume-shader.js";
+import { scalarVolumeWgsl } from "./scalar-volume-shader.js";
 import {
   GPU_BUFFER_USAGE,
   GPU_SHADER_STAGE,
@@ -20,7 +20,7 @@ import type { WebgpuRenderer } from "./webgpu-renderer.js";
 export class WebgpuScalarVolumePass {
   readonly #pass = new WebgpuColorAttachmentPass({
     glsl: "",
-    wgsl: scalarVolumeShader,
+    wgsl: scalarVolumeWgsl,
   });
   #device?: GpuDevice;
   #layout?: GpuBindGroupLayout;

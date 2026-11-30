@@ -1,5 +1,5 @@
 /** Bounded scalar raymarch with four subvoxel refinements per candidate. */
-export const scalarVolumeShader = `#version 300 es
+export const scalarVolumeGlsl = `#version 300 es
 precision highp float;
 uniform highp sampler3D scalarData;
 uniform sampler2D colorMap;
