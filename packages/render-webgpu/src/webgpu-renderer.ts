@@ -2705,6 +2705,9 @@ export class WebgpuRenderer implements Renderer {
               // Partial row arrays remain valid for pre-extension callers.
               this.#uniformStaging.fill(0, start, start + 160);
               if (uvRows) this.#uniformStaging.set(uvRows, start);
+              // A UV transform's second row uses xyz only.
+              this.#uniformStaging[start + 7] =
+                item.material.retroreflectivity ?? 0;
               const color = item.material.specularColor;
               const factors = start + 160;
               this.#uniformStaging[factors + 25] = diffuseField
@@ -5553,6 +5556,7 @@ export class WebgpuRenderer implements Renderer {
 function hasSpecularFactors(material: StandardMaterialLike): boolean {
   const c = material.specularColor;
   return (
+    (material.retroreflectivity ?? 0) > 0 ||
     (material.diffuseRoughness ?? 0) > 0 ||
     (material.diffuseTransmission ?? 0) > 0 ||
     (material.anisotropy ?? 0) > 0 ||

@@ -1301,3 +1301,15 @@ it("selects faceted PBR normals independently of the geometry and marks live cha
   expect(faceted.flatShading).toBe(false);
   expect(faceted.version).toBeGreaterThan(revision);
 });
+
+it("updates the return-reflection weight and validates authored factors", () => {
+  const material = new StandardMaterial({ retroreflectivity: 0.25 });
+  expect(material.retroreflectivity).toBe(0.25);
+  const version = material.version;
+  material.retroreflectivity = 1;
+  expect(material.version).toBeGreaterThan(version);
+  expect(() => {
+    material.retroreflectivity = 2;
+  }).toThrow();
+  expect(material.retroreflectivity).toBe(1);
+});

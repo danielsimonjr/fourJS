@@ -103,7 +103,6 @@ const defaults: Document = {
   fog: true,
   visible: true,
   toneMapped: true,
-  retroreflectivity: 0,
   blendSrc: 204,
   blendDst: 205,
   blendEquation: 100,
@@ -224,6 +223,7 @@ export function parseThreeMaterial(
   if (stencil) state.stencil = new StencilState(stencilOptions);
   for (const [field, neutral] of Object.entries(defaults))
     if (get(field, neutral) !== neutral) fail(field);
+  if (!physical && num("retroreflectivity", 0) !== 0) fail("retroreflectivity");
   const env = get("envMapRotation", [0, 0, 0, "XYZ"]);
   if (
     !classic &&
@@ -422,6 +422,7 @@ export function parseThreeMaterial(
       "iridescence",
       "anisotropy",
       "anisotropyRotation",
+      "retroreflectivity",
       "diffuseRoughness",
     ] as const)
       config[key] = num(key, 0);

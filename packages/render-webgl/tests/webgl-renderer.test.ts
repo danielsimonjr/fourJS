@@ -13795,6 +13795,22 @@ describe("Standard material normal and occlusion maps", () => {
     expect(uploadsAt(gl, uniforms.get("lightMapIntensity"))).toContain(0.875);
     renderer.dispose();
   });
+  it("uploads and clears the base return-reflection factor", async () => {
+    const { renderer, gl, camera } = await initialized();
+    const root = createRoot(),
+      material = Object.assign(new TestStandardMaterial(), {
+        retroreflectivity: 0.6875,
+      });
+    root.add(standardRenderable(litUvTriangleGeometry(), material));
+    const render = () => renderer.render(root, [createView(camera)]);
+    render();
+    const location = standardUniforms(gl).get("retroreflectivity");
+    expect(uploadsAt(gl, location)).toEqual([0.6875]);
+    material.retroreflectivity = 0;
+    render();
+    expect(uploadsAt(gl, location)).toEqual([0.6875, 0]);
+    renderer.dispose();
+  });
   it("preserves diffuse transmission factors across paired, single and disabled optical passes", async () => {
     const { renderer, gl, camera } = await initialized();
     const root = createRoot();

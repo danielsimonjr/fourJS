@@ -126,6 +126,37 @@ export function registerTextureUploadTest(): void {
       }
     }
   });
+  test("PBR retroreflection matches r187 as the light crosses the mirror direction", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "retroreflection-page.mjs",
+      "[data-retroreflection=ready]",
+    );
+    const rows = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            retroreflectionProbe(gpu: boolean): Promise<number[][]>;
+          }
+        ).retroreflectionProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    // Normalize by the ordinary mirror highlight because the two GGX implementations have different energy compensation.
+    for (const [actual, expected] of rows.slice(0, 8))
+      expect(
+        Math.abs(actual / rows[4][0] - expected / rows[4][1]),
+        JSON.stringify(rows),
+      ).toBeLessThanOrEqual(0.02);
+    for (const [actual, expected] of rows.slice(8))
+      expect(Math.abs(actual - expected), JSON.stringify(rows)).toBeLessThan(
+        15,
+      );
+    expect(rows[10][0] - rows[8][0]).toBeGreaterThan(120);
+    expect(rows[2][0] - rows[0][0]).toBeGreaterThan(30);
+    expect(rows[4][0] - rows[6][0]).toBeGreaterThan(30);
+  });
   test("PBR face normals match r187 before and after winding and normal-stream changes", async ({
     page,
   }, info) => {
