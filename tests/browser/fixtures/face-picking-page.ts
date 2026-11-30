@@ -45,19 +45,22 @@ export async function probeFacePicking(backend: "webgl" | "webgpu") {
   const view = createFullscreenViewport(camera),
     hits: boolean[] = [];
   try {
-    for (const mirror of [1, -1])
-      for (const flipped of [false, true])
-        for (const side of ["front", "back", "double"] as const) {
-          m.side = side;
-          mesh.scale.set(mirror, 1, 1);
-          mesh.rotation.set(0, flipped ? 1 : 0, 0, flipped ? 0 : 1);
-          resolveWorldTransforms(scene);
-          service.update(scene, view);
-          hits.push(
-            (await service.pick({ viewport: view, ndcX: 0, ndcY: 0 }))
-              .nodeId === mesh.id,
-          );
-        }
+    for (const projectionY of [1, -1]) {
+      camera.projectionMatrix.elements[5] *= projectionY;
+      for (const mirror of [1, -1])
+        for (const flipped of [false, true])
+          for (const side of ["front", "back", "double"] as const) {
+            m.side = side;
+            mesh.scale.set(mirror, 1, 1);
+            mesh.rotation.set(0, flipped ? 1 : 0, 0, flipped ? 0 : 1);
+            resolveWorldTransforms(scene);
+            service.update(scene, view);
+            hits.push(
+              (await service.pick({ viewport: view, ndcX: 0, ndcY: 0 }))
+                .nodeId === mesh.id,
+            );
+          }
+    }
     return hits;
   } finally {
     service.dispose();
