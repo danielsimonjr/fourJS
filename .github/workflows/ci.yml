@@ -111,10 +111,10 @@ jobs:
         if: *eligible
         run: bun run format:check --cache --cache-strategy content --cache-location "$RUNNER_TEMP/prettier-cache"
 
-      # Only default-branch release verification warms the shared cache.
+      # A maintainer may seed a cold cache by dispatching CI on main during a release backlog.
       # PRs can consume that seed but never publish formatting verdicts to it.
       - name: Save verified formatting entries
-        if: inputs.release_verification && github.ref == 'refs/heads/main' && steps.queued.outputs.superseded != 'true' && steps.format_cache.outputs.cache-hit != 'true'
+        if: github.ref == 'refs/heads/main' && (inputs.release_verification || github.event_name == 'workflow_dispatch') && steps.queued.outputs.superseded != 'true' && steps.format_cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
           path: ${{ runner.temp }}/prettier-cache

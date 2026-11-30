@@ -146,8 +146,25 @@ function denormalize(value: number, array: ComponentArray): number {
     : Math.max(value / integerScale(array), -1);
 }
 
+/** Counts selections of k elements from n, rounded to the nearest representable number. */
+function binomialCoefficient(n: number, k: number): number {
+  if (!Number.isSafeInteger(n) || !Number.isSafeInteger(k) || n < 0 || k < 0)
+    throw new RangeError(
+      "Binomial arguments must be nonnegative safe integers.",
+    );
+  if (k > n) return 0;
+  const count = Math.min(k, n - k);
+  let coefficient = 1n;
+  for (let i = 1; i <= count; i++) {
+    coefficient = (coefficient * BigInt(n - i + 1)) / BigInt(i);
+    if (!Number.isFinite(Number(coefficient))) return Infinity;
+  }
+  return Number(coefficient);
+}
+
 /** Scalar arithmetic, interpolation, angle conversion and normalized component encoding. */
 export const MathUtils = {
+  binomialCoefficient,
   DEG2RAD,
   RAD2DEG,
   clamp,

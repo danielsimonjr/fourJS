@@ -287,6 +287,7 @@ export function exportMeshHierarchyGlb(
   nodes: readonly GlbMeshNode[],
   roots: readonly number[],
   animations: readonly GlbAnimation[] = [],
+  copyright?: string,
 ): ArrayBuffer {
   const streams: (Stream | Uint8Array)[] = [];
   const accessors: Accessor[] = [];
@@ -1218,7 +1219,7 @@ export function exportMeshHierarchyGlb(
     };
   });
   const document = {
-    asset: { version: "2.0" },
+    asset: { version: "2.0", copyright: copyright || undefined },
     scene: 0,
     scenes: [{ nodes: roots.length ? roots : undefined }],
     nodes: encodedNodes.length ? encodedNodes : undefined,
