@@ -45,6 +45,7 @@
 
 import { execFileSync } from "node:child_process";
 import { existsSync, writeFileSync } from "node:fs";
+import { TriangleBlurShader } from "three/addons/shaders/TriangleBlurShader.js";
 import { HalftoneShader } from "three/addons/shaders/HalftoneShader.js";
 import { fileURLToPath } from "node:url";
 
@@ -542,6 +543,7 @@ test.describe("§60 node materials on a real WebGPU adapter (WP-R1.9)", () => {
     "branches",
     "assignment",
     "halftone-loop",
+    "triangle-loop",
   ])
     test(`renders offline GLSL ${fixture} against the r187 WGSL transpiler`, async ({
       page,
@@ -578,6 +580,26 @@ vec4 shade(vec2 uv){return getSample(uv*${SIZE}.0);}
 `,
         );
       }
+      if (fixture === "triangle-loop") {
+        // Retain the upstream 21-tap weighted loop. Fix the random sample jitter
+        // and vertical blur offset so both compilers see the same filter taps.
+        const original = TriangleBlurShader.fragmentShader;
+        const bound = original.match(/#define ITERATIONS (\d+\.\d+)/)?.[1];
+        expect(bound).toBeDefined();
+        const body = original
+          .slice(original.indexOf("vec4 color ="))
+          .replace(/\bITERATIONS\b/g, bound!)
+          .replace(/rand\( vUv \)/g, "0.5")
+          .replace(/\bdelta\b/g, "vec2(0.0,1.0)")
+          .replace(/\btexture\b/g, "tDiffuse")
+          .replace("gl_FragColor =", "return ");
+        input = info.outputPath("triangle-loop.glsl");
+        writeFileSync(
+          input,
+          `uniform sampler2D tDiffuse; vec4 shade(vec2 vUv){
+${body}`,
+        );
+      }
       const compile = (script: string) =>
         execFileSync(process.execPath, [file(script), input], {
           encoding: "utf8",
@@ -585,7 +607,7 @@ vec4 shade(vec2 uv){return getSample(uv*${SIZE}.0);}
       const graph = JSON.parse(
         compile("../../../tools/transpile-glsl.mjs"),
       ) as ShaderGraph;
-      const withTexture = fixture === "sampler" || fixture === "halftone-loop";
+      const withTexture = fixture === "sampler" || fixture.endsWith("-loop");
       const native = emitShaderGraphWgsl(graph, ["image", "tDiffuse"]).code;
       const reference = compile("../fixtures/reference-glsl-wgsl.mjs");
       // Keep vertex coordinates and attachment state identical for both fragment functions.
@@ -608,7 +630,7 @@ vec4 shade(vec2 uv){return getSample(uv*${SIZE}.0);}
       const expected = await draw(oracle);
       test.skip(!expected.adapter, SKIP);
       expect(expected.error).toBeNull();
-      if (fixture === "halftone-loop") {
+      if (fixture.endsWith("-loop")) {
         expect(expected.top[0]).toBeGreaterThan(0);
         expect(expected.top[0]).toBeLessThan(128);
         expect(expected.bottom[0]).toBeGreaterThan(128);
