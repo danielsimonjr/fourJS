@@ -326,7 +326,7 @@ it("imports diffuse-only Lambert and rejects unsupported authored shading fields
     { alphaTest: 0.2 },
     { alphaHash: true },
     { reflectivity: 0.5 },
-    { bumpMap: "height" },
+    { normalMapType: 2 },
   ])
     expect(() => parseThreeMaterial({ ...source, ...edit })).toThrow();
   expect(() =>
