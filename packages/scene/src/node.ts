@@ -25,9 +25,8 @@
  *
  * Nodes emit through the shared `EventEmitter`, so all four §6b rules
  * (unsubscriber return, registration-order dispatch, mutation-takes-effect-next
- * -dispatch, no self re-entrancy) hold here without restatement. This packet
- * defines only the two structural events, `added` and `removed`; see
- * {@link NodeEventMap} for how later packets widen the map.
+ * -dispatch, no self re-entrancy) hold here without restatement. Structural changes notify both the child
+ * and its immediate parent through {@link NodeEventMap}.
  */
 
 import {
@@ -50,10 +49,9 @@ import { Transform } from "./transform.js";
 import { resolveWorldTransform } from "./world-transforms.js";
 
 /**
- * Payload of the `added` and `removed` events.
+ * Payload shared by child and parent hierarchy notifications.
  *
- * `node` is the node whose parentage changed — always the emitter, since both
- * events fire on the child (see {@link Node.add}). `parent` is the node it was
+ * `node` is the node whose parentage changed (see {@link Node.add}). `parent` is the node it was
  * added to, or the node it was removed from.
  */
 export interface NodeHierarchyEvent {
@@ -64,7 +62,7 @@ export interface NodeHierarchyEvent {
 /**
  * Events every node emits.
  *
- * Deliberately minimal — this packet owns only the structural pair. The map is
+ * The map is
  * an `interface` precisely so it is a **widening point**: later packets add
  * their keys here (or, for out-of-package events, by declaration merging), and
  * every `Node` subclass inherits the widened map because plan D1 fixes the base
@@ -77,6 +75,10 @@ export interface NodeEventMap {
   added: NodeHierarchyEvent;
   /** Fired on a node after it has been detached from its parent. */
   removed: NodeHierarchyEvent;
+  /** Fired on the immediate parent after a child is attached. */
+  childadded: NodeHierarchyEvent;
+  /** Fired on the immediate parent after a child is detached. */
+  childremoved: NodeHierarchyEvent;
 }
 
 /**
@@ -734,18 +736,10 @@ export abstract class Node
    */
   add(...nodes: Node[]): this {
     for (const node of nodes) {
-      if (node === this) {
-        throw new FourError(
-          "INVALID_SCENE_GRAPH",
-          "A node cannot be added to itself (§85: scene graph cycles).",
-          { context: { node: node.id } },
-        );
-      }
       if (node.#isAncestorOf(this)) {
         throw new FourError(
           "INVALID_SCENE_GRAPH",
-          "A node cannot be added to one of its own descendants " +
-            "(§85: scene graph cycles).",
+          "A node cannot be parented to itself or its descendants (§85).",
           { context: { node: node.id, parent: this.id } },
         );
       }
@@ -755,10 +749,15 @@ export abstract class Node
       const previousParent = node.#parent;
       if (previousParent !== null) {
         previousParent.#detach(node);
+        // A removal listener can rehome the child or change the proposed parent's ancestry.
+        if (node.#parent === null) this.add(node);
+        continue;
       }
       this.#children.push(node);
       node.#parent = this;
-      node.emit("added", { node, parent: this });
+      const event = { node, parent: this };
+      node.emit("added", event);
+      this.emit("childadded", event);
     }
     return this;
   }
@@ -892,6 +891,8 @@ export abstract class Node
           "removeAllListeners() so the subtree is not retained (§6b).",
       );
     }
-    child.emit("removed", { node: child, parent: this });
+    const event = { node: child, parent: this };
+    child.emit("removed", event);
+    this.emit("childremoved", event);
   }
 }
