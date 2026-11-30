@@ -18,7 +18,9 @@ function objLabel(value: string, singleToken = false): string {
     /[#\\\r\n]/.test(value) ||
     (singleToken && (!value || /\s/.test(value)))
   ) {
-    throw new RangeError("Invalid OBJ object, group, material or library name.");
+    throw new RangeError(
+      "Invalid OBJ object, group, material or library name.",
+    );
   }
   return value;
 }
@@ -54,6 +56,7 @@ export function exportObj(
     (file) => "mtllib " + objLabel(file, true),
   );
   const vertex = new Vector3();
+  let previousGroup = "";
   let positionBase = 1,
     normalBase = 1,
     uvBase = 1;
@@ -74,11 +77,13 @@ export function exportObj(
       drawCount,
       mode,
     } = geometry;
-    records.push(
-      "o " + objLabel(objectName),
-      "g " + groups.map((name) => objLabel(name, true)).join(" "),
-      "usemtl " + objLabel(material),
-    );
+    const group = groups.map((name) => objLabel(name, true)).join(" ");
+    if (group !== previousGroup) {
+      // Some readers treat both g and o as object declarations. Keep o last.
+      records.push("g " + group);
+      previousGroup = group;
+    }
+    records.push("o " + objLabel(objectName), "usemtl " + objLabel(material));
     let normalMatrix: Matrix3 | undefined;
     let mirrored = false;
     if (transform) {
