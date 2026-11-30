@@ -2,7 +2,11 @@ import { it, expect } from "vitest";
 import * as T from "three";
 import { BufferGeometry, BufferAttribute } from "@fourjs/geometry";
 import { Mesh, Texture } from "@fourjs/render";
-import { UnlitMaterial, StandardMaterial } from "@fourjs/materials";
+import {
+  UnlitMaterial,
+  StandardMaterial,
+  ShadowMaterial,
+} from "@fourjs/materials";
 import { Skeleton, Bone, Group } from "@fourjs/scene";
 import { parseThreeObject, writeThreeObject } from "../src/index.ts";
 
@@ -15,6 +19,7 @@ it("checks material maps, reserved attributes and inconsistent skeletal inputs b
   });
   for (const material of [
     new UnlitMaterial({ map: tex }),
+    new ShadowMaterial({ map: tex }),
     new StandardMaterial({ map: tex }),
     new StandardMaterial({ normalMap: tex }),
     new StandardMaterial({ emissiveMap: tex }),
