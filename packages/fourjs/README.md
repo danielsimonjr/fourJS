@@ -21,10 +21,10 @@ normalizes coat reflectance and preserves thin-walled transmission. For
 
 Use `createGroundedSkybox(panorama, height, radius)` to surround a scene with a ground-projected photograph. Set the returned mesh's Y position to the photograph's capture height to place its ground at Y=0. The camera can move inside the mesh. Dispose its geometry and material when removing it. The supplied 2D panorama stays caller-owned.
 
-### Tile crease normals
+## Tile crease normals
 
-Before displaying a loaded tile, await `new TileCreasedNormalsPlugin().processTileModel(root)`
-or reuse a plugin across tile loads. It computes triangle normals in a browser worker,
+Create a `TileCreasedNormalsPlugin` for the tile set. Before displaying each tile,
+await `plugin.processTileModel(root)`. The plugin computes triangle normals in a browser worker,
 using r187's position quantization and strict crease threshold. Indexed meshes expand
 to draw order. Meshes sharing a source within a tile share one replacement. The tile
 owner disposes the replacement geometries on unload and retains ownership of the
