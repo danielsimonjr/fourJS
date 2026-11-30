@@ -14,9 +14,10 @@ import {
 import { parseObjectGeometry } from "./three-primitive.js";
 import { Matrix4 } from "@fourjs/math";
 import { PointMaterial } from "@fourjs/materials";
-import { Mesh, PointCloud, type Texture } from "@fourjs/render";
+import { Mesh, PointCloud, setSceneFog, type Texture } from "@fourjs/render";
 import { parseThreeEuler } from "./three-euler.js";
 import { bindThreeEnvironment } from "./three-environment.js";
+import { readThreeColor } from "./three-color.js";
 import {
   Bone,
   Group,
@@ -290,6 +291,27 @@ export function parseThreeObject(
         case "Scene":
           node = new Scene();
           bindThreeEnvironment(node, d, textureResources, panoramaCubes);
+          if (d.fog != null) {
+            const fog = doc(d.fog);
+            const color = readThreeColor(fog.color, "fog.color");
+            if (fog.type === "Fog")
+              setSceneFog(node, {
+                kind: "linear",
+                color,
+                near: finite(fog.near),
+                far: finite(fog.far),
+              });
+            else if (fog.type === "FogExp2")
+              setSceneFog(node, {
+                kind: "exp2",
+                color,
+                density: finite(fog.density),
+              });
+            else
+              throw new RangeError(
+                "Unsupported Three fog type: " + String(fog.type),
+              );
+          }
           break;
         case "Object3D":
         case "Group":

@@ -588,6 +588,11 @@ export {
   createSceneTransitionPass,
   type SceneTransitionOptions,
 } from "./scene-transition.js";
+export {
+  createSepiaEffect,
+  createColorifyEffect,
+  createTechnicolorEffect,
+} from "./photo-color-effects.js";
 export { DotScreenPass, FilmPass } from "./dot-film.js";
 export {
   createImageEdgeEffect,
