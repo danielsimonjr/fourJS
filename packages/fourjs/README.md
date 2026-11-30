@@ -383,3 +383,5 @@ For a DAE with an active kinematics scene, `instantiateCollada(asset).joints` ma
 `instantiateObj(obj, materials, resolveTexture)` builds native triangle, line and point draws from a parsed OBJ. Each draw exposes its original object, group and material range. The optional MTL library supplies color, opacity, illumination and shininess. The optional resolver binds diffuse, specular, emissive and normal textures using each map’s UV transform. The instance owns its geometry and materials. The caller owns the resolved textures.
 
 For asset-manager loading, `createNativeObjLoader({ readLibrary, resolveTexture })` reads the OBJ and resolves its declared MTL files against the OBJ URL. The texture resolver receives each map URI resolved against its declaring library. Repeated library paths share one read, and later definitions take precedence.
+
+`createAnimationPathGuide(clip, trackPath, options)` samples the selected vector position track over the clip’s duration. Add the returned `scene` to the animated node’s parent. The `line` and optional `markers` expose their materials for editing. Call `dispose()` to release the guide.

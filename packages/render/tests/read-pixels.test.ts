@@ -23,9 +23,7 @@ describe("supportsReadPixels", () => {
     expect(supportsReadPixels(new NullRenderer())).toBe(false);
 
     const reader: PixelReader = {
-      readPixels: (target: RenderTarget, region?: Rectangle2) => {
-        void target;
-        void region;
+      readPixels: (_target: RenderTarget, _region?: Rectangle2) => {
         return Promise.resolve(new ArrayBuffer(0));
       },
     };

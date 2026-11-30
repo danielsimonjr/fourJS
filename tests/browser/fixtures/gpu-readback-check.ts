@@ -4,7 +4,8 @@ import { expect, test } from "@playwright/test";
 import { build } from "vite";
 
 export function registerGpuReadbackTest(): void {
-  test.beforeEach(async ({ page }) => {
+  let code: string;
+  test.beforeAll(async () => {
     const result = await build({
       logLevel: "error",
       build: {
@@ -21,10 +22,13 @@ export function registerGpuReadbackTest(): void {
     });
     const output = Array.isArray(result) ? result[0] : result;
     if (!("output" in output)) throw new Error("Missing fixture bundle");
-    const code = output.output
+    code = output.output
       .filter((chunk) => chunk.type === "chunk")
       .map((chunk) => chunk.code)
       .join("\n");
+  });
+
+  test.beforeEach(async ({ page }) => {
     await page.goto("http://localhost:4173/");
     await page.setContent("<!doctype html><body></body>");
     await page.addScriptTag({ type: "module", content: code });
@@ -603,6 +607,32 @@ export function registerGpuReadbackTest(): void {
     expect(result.rough).toBeGreaterThan(0);
     expect(result.rough).toBeLessThan(result.shiny);
     expect(result.reset).toBe(0);
+  });
+  test("persistent heterogeneous batches draw once per camera and sort independently", async ({
+    page,
+  }, info) => {
+    const r = await page.evaluate(
+      (b) => window.fourBatchedMeshProbe!(b as "webgl" | "webgpu"),
+      info.project.name === "webgpu" ? "webgpu" : "webgl",
+    );
+    expect(r.sorted.draws).toBe(2);
+    expect(r.sorted.triangles).toBe(6);
+    expect(r.sorted.samples[0][2], JSON.stringify(r)).toBeGreaterThan(
+      r.sorted.samples[0][0] + 20,
+    );
+    expect(r.sorted.samples[1][0], JSON.stringify(r)).toBeGreaterThan(
+      r.sorted.samples[1][2] + 20,
+    );
+    for (const row of [r.hidden, r.moved])
+      for (const p of row.samples) {
+        expect(p[0]).toBeGreaterThan(90);
+        expect(p[2]).toBe(0);
+      }
+    expect(r.ranged.triangles).toBe(2);
+    for (const p of r.ranged.samples) {
+      expect(p[0]).toBe(0);
+      expect(p[2]).toBeGreaterThan(90);
+    }
   });
   test("Khronos glTF instance draws agree with the individual cubes", async ({
     page,
