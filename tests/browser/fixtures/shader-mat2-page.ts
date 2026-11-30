@@ -36,7 +36,7 @@ import {
 
 async function probe(
   gpu: boolean,
-  runtimeSelect = false,
+  runtimeSelect: boolean | "logical" = false,
   runtimeFold = false,
   earlyExit = false,
   skipIteration = false,
@@ -47,7 +47,7 @@ async function probe(
   await native.initialize({ canvas: document.createElement("canvas") });
   const ref = new THREE.WebGPURenderer({
     canvas: document.createElement("canvas"),
-    forceWebGL: skipIteration ? !gpu : true,
+    forceWebGL: skipIteration || runtimeSelect === "logical" ? !gpu : true,
   });
   await ref.init();
   // r187's uniform uploader omits Matrix2Uniform. Assemble the TSL matrix
@@ -79,6 +79,16 @@ async function probe(
       select(x.greaterThan(0.625), float(0.75), float(0.25)),
     );
     mat.fragmentNode = vec4(pick, blue, alpha);
+  }
+  if (runtimeSelect === "logical") {
+    const a = uv().x.lessThan(0.5),
+      b = gate.notEqual(0);
+    mat.fragmentNode = vec4(
+      float(a.and(b)),
+      float(a.or(b)),
+      float(a.xor(b)),
+      float(b.not()),
+    );
   }
   if (runtimeFold) {
     mat.fragmentNode = Fn(() => {
@@ -160,6 +170,16 @@ async function probe(
           .compare("<=", 0.375)
           .choose(1, x.compare(">", 0.625).choose(0.75, 0.25));
         b.output.color = b.vec4(pick, blue, alpha);
+      }
+      if (runtimeSelect === "logical") {
+        const a = b.uv().swizzle("x").compare("<", 0.5);
+        const flag = b.uniform("gate", "float");
+        b.output.color = b.vec4(
+          a.and(flag),
+          a.or(flag),
+          a.xor(flag),
+          flag.not(),
+        );
       }
       if (runtimeFold) {
         const count = b
