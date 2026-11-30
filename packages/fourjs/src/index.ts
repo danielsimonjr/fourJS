@@ -260,6 +260,10 @@ export {
   type ThreeMaterialImportOptions,
 } from "./three-material.js";
 export {
+  parseThreeShaderNode,
+  type ThreeShaderExpression,
+} from "./three-shader-node.js";
+export {
   createThreeTextureLoader,
   parseThreeTextureResources,
   type ThreeHostImage,
