@@ -15,6 +15,7 @@ import {
 import { describe, expect, it, vi } from "vitest";
 
 import { DragManager } from "../src/drag.js";
+import { TransformControls } from "../src/transform-controls.js";
 import type { Pickable, PickProvider } from "../src/pick.js";
 import {
   ScenePointerEvent,
@@ -1784,4 +1785,43 @@ describe("NodeEventMap augmentation (§6b)", () => {
     node.on("added", (hierarchy) => seen.push(hierarchy.node === node ? 1 : 0));
     expect(seen).toEqual([-0.5, 0.5]);
   });
+});
+
+it("commits, cancels, and releases captured transform handles independently of the edited object", () => {
+  const candidate = boxAt(0, 0),
+    object = new Group();
+  object.position.z = -5;
+  const { surface, input } = harness([candidate]);
+  const controls = new TransformControls(input.camera).attach(object);
+  const oldOff = controls.bindHandle(input, candidate.node, "XY");
+  const off = controls.bindHandle(input, candidate.node, "X");
+  oldOff();
+  const fire = (event: string, x: number, id = 1) =>
+    surface.fire(event, clientXOf(x), clientYOf(0), id);
+  fire("pointermove", 0.2);
+  fire("pointerdown", 0);
+  expect(controls.dragging).toBe(true);
+  fire("pointerdown", 0, 2);
+  fire("pointermove", 0.5, 2);
+  fire("pointerup", 0, 2);
+  expect(object.position.x).toBe(0);
+  fire("pointermove", 0.7);
+  expect(object.position.x).toBeCloseTo(1.4);
+  fire("pointercancel", 0.7);
+  expect(object.position.x).toBe(0);
+  expect(input.getPointerCapture(1)).toBeNull();
+  fire("pointerdown", 0);
+  fire("pointermove", 0.5);
+  fire("pointerup", 0.5);
+  expect(object.position.x).toBe(1);
+  fire("pointerdown", 0);
+  fire("pointermove", 0.5);
+  off();
+  off();
+  expect(object.position.x).toBe(1);
+  controls.bindHandle(input, candidate.node, "Y");
+  controls.dispose();
+  fire("pointerdown", 0);
+  expect(controls.dragging).toBe(false);
+  input.dispose();
 });
