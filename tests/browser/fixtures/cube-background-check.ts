@@ -978,6 +978,12 @@ export function registerCubeBackgroundTest(): void {
       black,
       black,
       black,
+      [0, 255, 0, 255],
+      [0, 255, 0, 255],
+      [0, 255, 0, 255],
+      black,
+      black,
+      black,
     ]);
   });
   test("multi-material draws match r187 for indexed and nonindexed intersections", async ({

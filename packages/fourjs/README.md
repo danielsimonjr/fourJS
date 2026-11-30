@@ -556,6 +556,8 @@ Sprite nodes use camera-facing unit quads with the authored center, material rot
 
 Scene fog retains its linear distance interval or exponential-squared density. Packed fog colors are converted to linear RGB.
 
+Scene fog retains its linear distance interval or exponential-squared density. Packed fog colors are converted to linear RGB.
+
 Object JSON also imports PointsMaterial sprites and one-pixel LineBasicMaterial or LineDashedMaterial draws. Connected and closed lines expand into independent native line pairs per material group. Draws with matching topology share a geometry view. Dashed lines bake the imported lineDistance pattern and interpolate vertex colors and UVs at each dash boundary.
 
 Imported LOD groups resolve level UUIDs to their existing children. Distances and hysteresis control per-camera selection. A frozen group starts at the visible level saved by the producer and can switch through an explicit update.
