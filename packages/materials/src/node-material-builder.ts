@@ -117,6 +117,21 @@ export class ShaderExpression {
     return this.#builder.binary("max", this, other);
   }
 
+  /** Euclidean distance to a point of the same dimension. */
+  distance(other: ShaderOperand): ShaderExpression {
+    return this.#builder.binary("distance", this, other);
+  }
+
+  /** Right-handed cross product of two three-component vectors. */
+  cross(other: ShaderOperand): ShaderExpression {
+    return this.#builder.binary("cross", this, other);
+  }
+
+  /** Reflects this incident vector about a unit normal of matching dimension. */
+  reflect(normal: ShaderOperand): ShaderExpression {
+    return this.#builder.binary("reflect", this, normal);
+  }
+
   /** Dot product of two same-size vectors — a `float`. */
   dot(other: ShaderOperand): ShaderExpression {
     return this.#builder.binary("dot", this, other);

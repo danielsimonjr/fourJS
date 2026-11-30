@@ -122,6 +122,9 @@ export type ShaderBinaryOp =
   | "min"
   | "max"
   | "dot"
+  | "distance"
+  | "cross"
+  | "reflect"
   | "step"
   | "pow"
   | "mod"
@@ -533,16 +536,28 @@ function binaryResultType(
       "mod",
       "atan2",
       "dot",
+      "distance",
+      "cross",
+      "reflect",
       "step",
     ].includes(op)
   ) {
     refuse(index, `unknown binary operator ${JSON.stringify(op)}`);
   }
-  if (op === "dot") {
-    if (isVector(left) && left === right) {
-      return "float";
-    }
-    refuse(index, `dot needs two vectors of one size; got ${left} · ${right}`);
+  if (op === "cross") {
+    if (left === "vec3" && right === "vec3") return "vec3";
+    refuse(index, "cross needs two vec3 operands");
+  }
+  if (op === "distance") {
+    if (left === right && isScalarOrVector(left)) return "float";
+    refuse(index, "distance needs two scalars or vectors of matching size");
+  }
+  if (op === "dot" || op === "reflect") {
+    if (isVector(left) && left === right) return op === "dot" ? "float" : left;
+    refuse(
+      index,
+      `${op} needs two vectors of one size; got ${left} and ${right}`,
+    );
   }
   if (op === "step") {
     if (isScalarOrVector(right) && (left === right || left === "float")) {

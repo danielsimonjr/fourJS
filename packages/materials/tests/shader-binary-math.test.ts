@@ -29,3 +29,28 @@ it("broadcasts either scalar operand and rejects inconsistent vector widths and 
     }
   }
 });
+
+it("checks the result shape and operand dimensions of geometric operations", () => {
+  const b = new ShaderGraphBuilder("screen");
+  for (const tuple of [
+    [1, 2],
+    [1, 2, 3],
+    [1, 2, 3, 4],
+  ]) {
+    const v = b.constant(tuple);
+    expect(b.typeOf(v.reflect(v))).toBe("vec" + tuple.length);
+    expect(b.typeOf(v.distance(v))).toBe("float");
+  }
+  expect(b.typeOf(b.constant(1).distance(2))).toBe("float");
+  expect(b.typeOf(b.constant([1, 2, 3]).cross([4, 5, 6]))).toBe("vec3");
+  for (const op of ["distance", "reflect", "cross"] as const) {
+    for (const bad of ["width", "matrix"]) {
+      const invalid = new ShaderGraphBuilder("screen");
+      const left =
+        bad === "width"
+          ? invalid.constant([1, 2])
+          : invalid.uniform("m", "mat3");
+      expect(() => invalid.typeOf(left[op]([1, 2, 3]))).toThrow(op);
+    }
+  }
+});

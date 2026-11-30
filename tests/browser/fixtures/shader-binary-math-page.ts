@@ -17,7 +17,10 @@ import {
 } from "@fourjs/scene";
 
 /** Measures signed modulo and quadrant-aware angles with a live uniform on each backend. */
-export async function probeBinaryMath(backend: "webgl" | "webgpu") {
+export async function probeBinaryMath(
+  backend: "webgl" | "webgpu",
+  geometric = false,
+) {
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
   const renderer =
@@ -41,6 +44,17 @@ export async function probeBinaryMath(backend: "webgl" | "webgpu") {
     remainder.swizzle("y").add(1),
     angle,
   );
+  if (geometric) {
+    const v = b.vec3(x, 0, 0);
+    const cross = v.cross([0, 1, 0]).swizzle("z");
+    const reflected = v.reflect([1, 0, 0]).swizzle("x");
+    b.output.color = b.vec4(
+      cross.add(3).divide(6),
+      reflected.add(3).divide(6),
+      v.distance([0, 1, 0]).divide(4),
+      x.distance(0).divide(4),
+    );
+  }
   const material = b.build({ uniforms: { value: -1.25 } });
   const plane = planeGeometry({ width: 2, height: 2 });
   const scene = new Scene();

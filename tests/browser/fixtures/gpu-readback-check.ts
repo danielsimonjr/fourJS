@@ -56,6 +56,25 @@ export function registerGpuReadbackTest(): void {
       );
     });
   });
+  test("shader distance, cross and reflect match signed geometric results", async ({
+    page,
+  }, info) => {
+    const pixels = await page.evaluate(
+      (backend) => window.fourBinaryMathProbe!(backend, true),
+      info.project.name === "webgpu" ? ("webgpu" as const) : ("webgl" as const),
+    );
+    [-1.25, 2.75].forEach((x, i) => {
+      const expected = [
+        (3 + x) / 6,
+        (3 - x) / 6,
+        Math.hypot(x, 1) / 4,
+        Math.abs(x) / 4,
+      ];
+      expected.forEach((v, k) =>
+        expect(Math.abs(pixels[i][k] - 255 * v)).toBeLessThan(1.6),
+      );
+    });
+  });
   test("HDR-base PQ JPEG preserves its highlights and reverses gain at SDR display headroom", async ({
     page,
   }, info) => {
