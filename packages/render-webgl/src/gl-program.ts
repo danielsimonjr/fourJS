@@ -770,15 +770,15 @@ function requireMorphSources(): MorphVertexSources {
   return sources;
 }
 
-/** Uploads `morphWeights` (vec4) through a four-float mirror; returns whether it wrote. */
-function uploadMorphWeights4(
+/** Updates vec4 uniforms only when their values differ from the program mirror. */
+function uploadVec4Array(
   gl: WebglContext,
   location: GlUniformLocation,
   mirror: Float32Array,
   weights: Float32Array | null,
 ): void {
   let changed = false;
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < mirror.length; i++) {
     const value = weights?.[i] ?? 0;
     if (mirror[i] !== value) {
       mirror[i] = value;
@@ -1224,6 +1224,7 @@ export class PunctualLightUniforms {
 
   /** CPU mirror of `punctualCount`, seeded at GL's initial value. */
   #count = 0;
+  readonly #falloff = new Float32Array(8);
 
   private constructor(
     gl: WebglContext,
@@ -1266,7 +1267,12 @@ export class PunctualLightUniforms {
       this.#gl.uniform3fv(this.#locations[2], lights.punctualColors);
       this.#gl.uniform3fv(this.#locations[3], lights.punctualDirections);
       this.#gl.uniform4fv(this.#locations[4], lights.punctualParams);
-      this.#gl.uniform4fv(this.#locations[5], lights.punctualFalloff);
+      uploadVec4Array(
+        this.#gl,
+        this.#locations[5],
+        this.#falloff,
+        lights.punctualFalloff,
+      );
     }
     if (count !== this.#count) {
       this.#gl.uniform1i(this.#locations[0], count);
@@ -2097,7 +2103,7 @@ abstract class MeshSurfaceProgram extends SurfaceProgram {
   /** Uploads up to four morph weights to the vector variant. */
   setMorphWeights(weights: Float32Array | null): void {
     if (this.#morphWeightLocation !== null && this.#morphMirror !== null)
-      uploadMorphWeights4(
+      uploadVec4Array(
         this.gl,
         this.#morphWeightLocation,
         this.#morphMirror,
