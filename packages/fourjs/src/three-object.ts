@@ -12,10 +12,12 @@ import {
   type ThreeGeometryAsset,
 } from "@fourjs/geometry";
 import { parseObjectGeometry } from "./three-primitive.js";
-import { Matrix4, Euler, type EulerOrder } from "@fourjs/math";
-import { readThreeColor } from "./three-color.js";
+import { Matrix4 } from "@fourjs/math";
 import { PointMaterial } from "@fourjs/materials";
-import { Mesh, PointCloud, setSceneBackgroundColor, setSceneFog } from "@fourjs/render";
+import { Mesh, PointCloud, setSceneFog, type Texture } from "@fourjs/render";
+import { parseThreeEuler } from "./three-euler.js";
+import { bindThreeEnvironment } from "./three-environment.js";
+import { readThreeColor } from "./three-color.js";
 import {
   Group,
   LOD,
@@ -114,26 +116,8 @@ function setTransform(node: Node, data: Doc) {
   } else {
     if (data.position !== undefined)
       t.position.fromArray(vector(data.position, 3));
-    if (data.rotation !== undefined) {
-      const angles = records(data.rotation);
-      if (angles.length !== 3 && angles.length !== 4)
-        throw new RangeError("Invalid Three Euler rotation width.");
-      const order = angles[3] ?? "XYZ";
-      if (
-        typeof order !== "string" ||
-        !/^(XYZ|XZY|YXZ|YZX|ZXY|ZYX)$/.test(order)
-      )
-        throw new RangeError("Invalid Three Euler rotation order.");
-      setAnimationEulerRotation(
-        node,
-        new Euler(
-          finite(angles[0]),
-          finite(angles[1]),
-          finite(angles[2]),
-          order as EulerOrder,
-        ),
-      );
-    }
+    if (data.rotation !== undefined)
+      setAnimationEulerRotation(node, parseThreeEuler(data.rotation));
     if (data.quaternion !== undefined) {
       const q = vector(data.quaternion, 4);
       t.rotation.set(q[0], q[1], q[2], q[3]);
@@ -208,6 +192,7 @@ export function parseThreeObject(
     return view;
   }
   const textureResources = parseThreeTextureResources(source, options);
+  const panoramaCubes = new Map<Texture, Texture>();
   let root: Node | undefined,
     disposed = false;
   function dispose() {
@@ -219,6 +204,8 @@ export function parseThreeObject(
       for (const view of cache.values()) view.dispose();
     for (const asset of geometries.values()) asset.geometry.dispose();
     for (const asset of materials.values()) asset.material.dispose();
+    for (const cube of panoramaCubes.values()) cube.dispose();
+    panoramaCubes.clear();
     textureResources.dispose();
   }
   try {
@@ -287,11 +274,7 @@ export function parseThreeObject(
       switch (d.type) {
         case "Scene":
           node = new Scene();
-          if (typeof d.background === "number")
-            setSceneBackgroundColor(
-              node,
-              readThreeColor(d.background, "background"),
-            );
+          bindThreeEnvironment(node, d, textureResources, panoramaCubes);
           if (d.fog != null) {
             const fog = doc(d.fog);
             const color = readThreeColor(fog.color, "fog.color");

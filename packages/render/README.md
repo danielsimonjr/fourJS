@@ -268,7 +268,7 @@ to blend two rendered scenes. Progress runs from zero to one. Omit the mask
 for a crossfade, or use its red channel to reveal low-valued regions first.
 Both source targets remain caller-owned.
 
-For native BC1–BC6H, ETC2 RGB and punch-through alpha, EAC R/RG or ASTC 6×6, call `registerExtendedTextureFormats()` before creating textures or reading renderer capabilities. Basic BC7, ETC2 RGBA and ASTC 4×4 are built in. The format descriptor supplies the block byte count and dimensions for all authored mip levels.
+For native BC1–BC6H, ETC2 RGB and punch-through alpha, EAC R/RG or the additional square and rectangular ASTC block footprints through 12×12, call `registerExtendedTextureFormats()` before creating textures or reading renderer capabilities. Basic BC7, ETC2 RGBA and ASTC 4×4 are built in. The format descriptor supplies the block byte count and dimensions for all authored mip levels.
 
 ### Directional shadow cascades
 
