@@ -1,3 +1,4 @@
+import { StaticBoxQuery, type StaticBoxContact } from "./static-box-query.js";
 import { FourError } from "@fourjs/core";
 import {
   Vector3,
@@ -42,6 +43,7 @@ interface BoundsNode {
  * instances, and construct a new one when the mesh's local vertices change.
  */
 export class StaticTriangleIndex {
+  #boxes?: StaticBoxQuery;
   readonly #triangles: PickableTriangles;
   readonly #order: Uint32Array;
   readonly #root: BoundsNode;
@@ -210,6 +212,21 @@ export class StaticTriangleIndex {
     };
     visit(this.#root);
     return best < 0 ? null : out;
+  }
+
+  /** Writes the deepest single contact between a local box and this static mesh. */
+  intersectBox(box: Box3, out: StaticBoxContact): StaticBoxContact | null {
+    return this.#queryBox(box, out) ? out : null;
+  }
+  /** Writes the ordered r187 Octree correction, returning true for penetrating or touching boxes. */
+  resolveBox(box: Box3, translation: Vector3): boolean {
+    return this.#queryBox(box.clone(), translation);
+  }
+  #queryBox(box: Box3, out: StaticBoxContact | Vector3): boolean {
+    const boxes = (this.#boxes ??= new StaticBoxQuery(this.#triangles));
+    const hit = boxes.query(box, out);
+    this.#lastTriangleTests = boxes.lastTriangleTests;
+    return hit;
   }
 
   #visit(

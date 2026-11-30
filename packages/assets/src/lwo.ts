@@ -1,3 +1,5 @@
+import { LwoReader as Reader } from "./lwo-reader.js";
+import { readLwoSurface, type LwoSurface } from "./lwo-surface.js";
 import { readBoundedBytes } from "./bounded-body.js";
 import type { AssetLoader } from "./asset-manager.js";
 import {
@@ -15,6 +17,7 @@ export interface LwoPrimitive {
   readonly positions: Float32Array;
   readonly indices: Uint32Array;
   readonly uvs?: Float32Array;
+  readonly uvs1?: Float32Array;
 }
 /** LightWave layer hierarchy and rotation pivot in right-handed coordinates. */
 export interface LwoLayer {
@@ -28,59 +31,10 @@ export interface LwoLayer {
 export interface LwoAsset {
   readonly layers: readonly LwoLayer[];
   readonly surfaces: ReadonlyMap<string, Vec3>;
+  /** Principled surface attributes and image connections in LWO3 files. */
+  readonly surfaceNodes?: ReadonlyMap<string, LwoSurface>;
 }
 const fail = (s: string): never => modelError("lwo", s);
-class Reader {
-  at: number;
-  constructor(
-    readonly v: DataView,
-    start: number,
-    readonly end: number,
-  ) {
-    this.at = start;
-  }
-  take(n: number) {
-    const p = this.at;
-    if (n > this.end - p) fail("Truncated LightWave record.");
-    this.at += n;
-    return p;
-  }
-  u16() {
-    return this.v.getUint16(this.take(2));
-  }
-  u32() {
-    return this.v.getUint32(this.take(4));
-  }
-  float() {
-    const n = this.v.getFloat32(this.take(4));
-    if (!Number.isFinite(n)) fail("Invalid LightWave coordinate.");
-    return n;
-  }
-  vx() {
-    const first = this.u16();
-    return first >= 0xff00 ? (first & 255) * 65536 + this.u16() : first;
-  }
-  tag() {
-    const p = this.take(4);
-    return String.fromCharCode(
-      ...new Uint8Array(this.v.buffer, this.v.byteOffset + p, 4),
-    );
-  }
-  str() {
-    const p = this.at;
-    while (this.v.getUint8(this.take(1)) !== 0) {}
-    const n = this.at - p - 1;
-    if (!(n % 2)) this.take(1);
-    return new TextDecoder("utf-8").decode(
-      new Uint8Array(this.v.buffer, this.v.byteOffset + p, n),
-    );
-  }
-  block(n: number) {
-    const p = this.take(n);
-    if (n % 2) this.take(1);
-    return new Reader(this.v, p, p + n);
-  }
-}
 type Raw = {
   id: number;
   name: string;
@@ -91,7 +45,12 @@ type Raw = {
   tags: Map<number, number>;
   maps: Map<string, Map<string, number[]>>;
 };
-function finish(layer: Raw, names: string[], budget: ModelBudget): LwoLayer {
+function finish(
+  layer: Raw,
+  names: string[],
+  budget: ModelBudget,
+  surfaces: ReadonlyMap<string, LwoSurface>,
+): LwoLayer {
   const groups = new Map<
     string,
     {
@@ -99,11 +58,12 @@ function finish(layer: Raw, names: string[], budget: ModelBudget): LwoLayer {
       mode: Mode;
       pos: number[];
       uv: number[];
+      uv1: number[];
       idx: number[];
       vertices: Map<string, number>;
     }
   >();
-  const uvMap = layer.maps.values().next().value;
+  const firstMap = layer.maps.values().next().value;
   for (const [poly, tag] of layer.tags)
     if (poly >= layer.polys.length || tag >= names.length)
       fail("Invalid polygon surface mapping.");
@@ -116,23 +76,40 @@ function finish(layer: Raw, names: string[], budget: ModelBudget): LwoLayer {
             : "triangles",
       surface = names[layer.tags.get(i) ?? -1] ?? "",
       key = mode + surface;
+    const namesForSurface = surfaces.get(surface)?.uvMaps;
+    const primary = namesForSurface?.[0],
+      secondary = namesForSurface?.[1];
+    const uvMap = primary ? layer.maps.get(primary) : firstMap,
+      uvMap1 = secondary ? layer.maps.get(secondary) : undefined;
     let group = groups.get(key);
     if (!group) {
-      group = { surface, mode, pos: [], uv: [], idx: [], vertices: new Map() };
+      group = {
+        surface,
+        mode,
+        pos: [],
+        uv: [],
+        uv1: [],
+        idx: [],
+        vertices: new Map(),
+      };
       groups.set(key, group);
     }
     const idx: number[] = [];
     for (const vert of poly) {
       if (vert * 3 >= layer.points.length) fail("Polygon point outside layer.");
       const seam = i + ":" + vert;
-      const vk = uvMap?.has(seam) ? seam : String(vert);
+      const point = String(vert);
+      const vk = uvMap?.has(seam) || uvMap1?.has(seam) ? seam : point;
       let j = group.vertices.get(vk);
       if (j === undefined) {
         budget.take(128);
         j = group.pos.length / 3;
         group.vertices.set(vk, j);
         group.pos.push(...layer.points.slice(vert * 3, vert * 3 + 3));
-        if (uvMap) group.uv.push(...(uvMap.get(vk) ?? [0, 0]));
+        if (uvMap)
+          group.uv.push(...(uvMap.get(seam) ?? uvMap.get(point) ?? [0, 0]));
+        if (uvMap1)
+          group.uv1.push(...(uvMap1.get(seam) ?? uvMap1.get(point) ?? [0, 0]));
       }
       idx.push(j);
     }
@@ -148,6 +125,7 @@ function finish(layer: Raw, names: string[], budget: ModelBudget): LwoLayer {
     positions: Float32Array.from(g.pos),
     indices: Uint32Array.from(g.idx),
     uvs: g.uv.length ? Float32Array.from(g.uv) : undefined,
+    uvs1: g.uv1.length ? Float32Array.from(g.uv1) : undefined,
   }));
   return {
     name: layer.name,
@@ -157,9 +135,11 @@ function finish(layer: Raw, names: string[], budget: ModelBudget): LwoLayer {
     primitives,
   };
 }
+/** Encoded and decoded storage bounds for LightWave object files. */
+export type LwoLoaderOptions = MeshLoaderOptions;
 /** Decodes LWO2 and LWO3 IFF polygon geometry, named surfaces and layer hierarchy. */
 export function createLwoLoader(
-  options: MeshLoaderOptions = {},
+  options: LwoLoaderOptions = {},
 ): AssetLoader<LwoAsset> {
   const limits = meshLoaderSettings(options, "LWO");
   return {
@@ -178,7 +158,10 @@ export function createLwoLoader(
         fail("Invalid LightWave FORM.");
       const layers = new Map<number, Raw>(),
         names: string[] = [],
-        surfaces = new Map<string, Vec3>();
+        surfaces = new Map<string, Vec3>(),
+        surfaceNodes = new Map<string, LwoSurface>(),
+        pending = new Map<string, Reader>(),
+        clips = new Map<number, string>();
       let layer: Raw | undefined;
       while (file.at < file.end) {
         const tag = file.tag(),
@@ -209,11 +192,23 @@ export function createLwoLoader(
             budget.take(16 + name.length * 2);
             names.push(name);
           }
-        } else if (tag === "FORM" && version === "LWO3" && r.tag() === "SURF") {
-          r.take(8);
-          const name = r.str();
-          r.str();
-          surfaces.set(name, [1, 1, 1]);
+        } else if (tag === "FORM" && version === "LWO3") {
+          const form = r.tag();
+          if (form === "SURF") {
+            r.take(8);
+            const name = r.str();
+            r.str();
+            pending.set(name, r);
+          } else if (form === "CLIP") {
+            let id, path;
+            for (const [tag, v] of r.records()) {
+              if (tag === "    ") id = v.u32();
+              if (tag === "FORM STIL")
+                for (const [field, text] of v.records())
+                  if (field === "    ") path = text.str();
+            }
+            if (id !== undefined && path) clips.set(id, path);
+          }
         } else if (tag === "SURF" && version === "LWO2") {
           const name = r.str();
           r.str();
@@ -279,9 +274,17 @@ export function createLwoLoader(
         }
         for (const n of path) done.add(n);
       }
+      for (const [name, r] of pending) {
+        const surface = readLwoSurface(r, budget, clips);
+        surfaces.set(name, surface.color);
+        surfaceNodes.set(name, surface);
+      }
       return {
-        layers: [...layers.values()].map((l) => finish(l, names, budget)),
+        layers: [...layers.values()].map((l) =>
+          finish(l, names, budget, surfaceNodes),
+        ),
         surfaces,
+        surfaceNodes,
       };
     },
   };
