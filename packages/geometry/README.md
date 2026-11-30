@@ -261,4 +261,4 @@ After editing selected scalar components in a named buffer attribute, call `mark
 
 ### Sculpt strokes
 
-Use `sculptGeometry(mesh, center, radius, stroke)` to deform vertices inside a local-space sphere. A drag stroke takes an `offset` vector. A brush stroke takes a unit `normal` and signed `strength` to raise or lower the surface along that direction. Pinch and scale strokes take a signed `strength`. The operation refreshes normals when positions change and returns the number of edited vertices.
+Use `sculptGeometry(mesh, center, radius, stroke)` to deform vertices inside a local-space sphere. A drag stroke takes an `offset` vector. A brush stroke takes a unit `normal` and signed `strength` to raise or lower the surface along that direction. Inflate strokes move each vertex along its own normal and generate missing normals from the surface. Inflate, pinch and scale strokes take a signed `strength`. The operation refreshes normals when positions change and returns the number of edited vertices.

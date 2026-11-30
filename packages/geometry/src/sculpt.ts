@@ -9,7 +9,7 @@ export type SculptDeformation =
       readonly normal: Point3D;
       readonly strength: number;
     }
-  | { readonly tool: "pinch" | "scale"; readonly strength: number };
+  | { readonly tool: "pinch" | "scale" | "inflate"; readonly strength: number };
 
 /** Deforms vertices inside a local-space sphere with the r187 sculpt falloff.
  * Refreshes surface normals and cached bounds through the geometry's normal update.
@@ -29,6 +29,7 @@ export function sculptGeometry(
         : undefined;
   let amount = 1;
   switch (stroke.tool) {
+    case "inflate":
     case "brush":
       amount = stroke.strength * radius * 0.1;
       break;
@@ -68,10 +69,22 @@ export function sculptGeometry(
       dz = z - center.z;
     const t = Math.hypot(dx, dy, dz) / radius;
     if (t >= 1) continue;
-    const weight = (1 - t) * (1 - t) * (1 + 2 * t + 3 * t * t) * amount;
-    positions[i] = x + (direction?.x ?? dx) * weight;
-    positions[i + 1] = y + (direction?.y ?? dy) * weight;
-    positions[i + 2] = z + (direction?.z ?? dz) * weight;
+    let weight = (1 - t) * (1 - t) * (1 + 2 * t + 3 * t * t) * amount;
+    let ox = direction?.x ?? dx,
+      oy = direction?.y ?? dy,
+      oz = direction?.z ?? dz;
+    if (stroke.tool === "inflate") {
+      if (weight === 0) continue;
+      if (!geometry.normals) geometry.computeVertexNormals();
+      const normals = geometry.normals!;
+      ox = normals[i];
+      oy = normals[i + 1];
+      oz = normals[i + 2];
+      weight /= Math.hypot(ox, oy, oz) || 1;
+    }
+    positions[i] = x + ox * weight;
+    positions[i + 1] = y + oy * weight;
+    positions[i + 2] = z + oz * weight;
     if (positions[i] !== x || positions[i + 1] !== y || positions[i + 2] !== z)
       changed++;
   }

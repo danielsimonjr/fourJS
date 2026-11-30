@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import {
+  toolInflate,
   toolBrush,
   toolDrag,
   toolScale,
@@ -60,6 +61,35 @@ it("raises and lowers an oriented surface brush with radius-scaled pressure", ()
       );
       sculptGeometry(g, center, radius, { tool: "brush", normal, strength });
       expect(g.positions).toEqual(expected);
+      g.dispose();
+    }
+});
+
+it("inflates and deflates along the pre-stroke vertex normals", () => {
+  const positions = new Float32Array([0, 0, 0, 0.25, 0, 0, 0, 1, 0]);
+  for (const strength of [-2, 0, 3])
+    for (const authored of [true, false]) {
+      const normals = authored
+        ? new Float32Array([0, 0, 0, 0, 2, 1, 0, -3, 1])
+        : undefined;
+      const g = new BufferGeometry({
+        positions: positions.slice(),
+        normals: normals?.slice(),
+      });
+      const expected = positions.slice();
+      const refNormals =
+        normals ?? new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1]);
+      toolInflate(
+        { getVertices: () => expected, getNormals: () => refNormals },
+        [0, 1, 2],
+        [0, 0, 0],
+        4,
+        Math.abs(strength),
+        strength < 0,
+      );
+      sculptGeometry(g, center, 2, { tool: "inflate", strength });
+      expect(g.positions).toEqual(expected);
+      if (!authored && !strength) expect(g.normals).toBeUndefined();
       g.dispose();
     }
 });
