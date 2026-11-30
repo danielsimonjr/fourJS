@@ -786,3 +786,53 @@ describe("AnimationTrackLike", () => {
     expect(out).toEqual(new Vector3(1, 2, 3));
   });
 });
+
+describe("keyframe authoring", () => {
+  it("trims inclusively and retains the preceding sampled key when no key falls inside", () => {
+    const track = new AnimationTrack({
+      path: "x",
+      adapter: numberAdapter,
+      times: [1, 3, 5],
+      values: [2, 6, 10],
+    });
+    for (const [start, end, keys] of [
+      [-2, 0, [1]],
+      [2, 2, [1]],
+      [6, 7, [5]],
+      [1, 3, [1, 3]],
+      [0, 9, [1, 3, 5]],
+    ] as const)
+      expect(track.trim(start, end).times).toEqual(keys);
+    expectInvalid(() => track.trim(4, 2));
+    expectInvalid(() => track.trim(NaN, 4));
+    expectInvalid(() => track.retime(0));
+    expectInvalid(() => track.retime(1, Infinity));
+  });
+  it("copies mutable keys and tangents independently and retimes GLTF quaternion derivatives without normalization", () => {
+    const q = (x: number, w: number) => new Quaternion(x, 0, 0, w);
+    const track = new AnimationTrack({
+      path: "rotation",
+      adapter: quaternionAdapter,
+      times: [0, 2],
+      values: [q(0, 1), q(1, 0)],
+      inTangents: [q(0, 0), q(0, -3)],
+      outTangents: [q(2, 0), q(0, 0)],
+      interpolation: "hermite",
+    });
+    const retimed = track.retime(4, -3),
+      copy = track.clone("other");
+    expect(retimed.times).toEqual([-3, 5]);
+    expect(retimed.outTangents[0].x).toBe(0.5);
+    for (const t of [0, 0.25, 1, 1.75, 2])
+      expect(
+        retimed
+          .sample(t * 4 - 3, new Quaternion())
+          .angleTo(track.sample(t, new Quaternion())),
+      ).toBeLessThan(1e-6);
+    expect(copy.path).toBe("other");
+    copy.values[0].x = 8;
+    copy.inTangents[1].w = 9;
+    expect(track.values[0].x).toBe(0);
+    expect(track.inTangents[1].w).toBe(-3);
+  });
+});

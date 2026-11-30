@@ -1,4 +1,4 @@
-import { probeShadowReceiver } from "./shadow-receiver-page.js";
+import { probeGaussianSplats } from "./gaussian-page.js";
 import { probeWorldClipping } from "./world-clipping-page.js";
 import { probeWideLines } from "./wide-line-page.js";
 import { probeAmbientOcclusion } from "./ambient-occlusion-page.js";
@@ -15,6 +15,7 @@ import { probeIridescence } from "./iridescence-page.js";
 import { probeAnisotropy } from "./anisotropy-page.js";
 import { probeNormalFrames } from "./normal-frames-page.js";
 import { probeSkinnedGltf } from "./skinned-gltf-page.js";
+import { probeShadowReceiver } from "./shadow-receiver-page.js";
 import { probeAlphaCutoff } from "./alpha-cutoff-page.js";
 import { probeXrFramebuffer } from "./webxr-page.js";
 import {
@@ -46,6 +47,7 @@ import {
 
 declare global {
   interface Window {
+    fourGaussianProbe?: typeof probeGaussianSplats;
     fourFxaaProbe?: typeof probeFxaa;
     fourSpecularProbe?: typeof probeSpecular;
     fourSheenProbe?: typeof probeSheen;
@@ -76,6 +78,7 @@ declare global {
     ) => Promise<{ snapshot: number[]; sampled: number[]; wrapped: number[] }>;
   }
 }
+window.fourGaussianProbe = probeGaussianSplats;
 window.fourFxaaProbe = probeFxaa;
 window.fourSpecularProbe = probeSpecular;
 window.fourSheenProbe = probeSheen;
@@ -239,6 +242,7 @@ document.body.dataset["readbackReady"] = "1";
 
 declare global {
   interface Window {
+    fourGaussianProbe?: typeof probeGaussianSplats;
     fourStereoCameraProbe?: typeof probeStereoCamera;
   }
 }
