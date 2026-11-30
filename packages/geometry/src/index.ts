@@ -285,6 +285,7 @@ export {
   transformAttribute,
 } from "./edit-attribute.js";
 export { InterleavedStream } from "./interleaved-stream.js";
+export { skyscraperGeometry, type SkyscraperOptions } from "./skyscraper.js";
 
 export { treeGeometry, type TreeGeometryOptions } from "./tree-geometry.js";
 export {
@@ -300,4 +301,3 @@ export {
   type GeneratedTerrain,
 } from "./terrain-generator.js";
 export { generateCity, type CityOptions } from "./city-layout.js";
-export { skyscraperGeometry, type SkyscraperOptions } from "./skyscraper.js";

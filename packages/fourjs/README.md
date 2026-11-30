@@ -593,22 +593,6 @@ The mixed-scene browser fixture loads the same r187 JSON through `THREE.ObjectLo
 | Image loading                 | Embedded typed pixels decode directly. URL and data-URL images require a synchronous host image resolver or caller-owned texture. The scene loader takes a decoded JSON document or a fetch response and delegates network policy to the application’s asset manager.                                                                       |
 | Extensions and scene metadata | The native reader has no custom geometry-constructor registration API. Three’s `Object3D.up` and `static` flags are not restored. Supply a native look-at up vector when subsequent edits depend on the authored orientation.                                                                                                               |
 
-### Procedural trees
-
-`createTree({seed: 87, levels: 4})` grows a native mesh with a flared trunk and tapered branches. It follows the r187 TreeGenerator's seeded growth, transport of the branch frame and indexed ring topology. Set per-level `children`, `branchAngle` and `gnarl` arrays to control density, branching angle and curvature. Branch tips are open. Foliage can be authored separately.
-
-`treeGeometry(options)` from `@fourjs/geometry` returns positions, normals, indices and non-overlapping bark UV charts. `createTree(options, material)` uses a supplied material directly. Its default native StandardMaterial has roughness 0.95 and metalness zero. The generator bakes the three-octave MaterialX bark grain into a linear texture using interpolated local positions. Scale or tint the bark at creation with `createTree(options, undefined, {barkColor: 0xa07055, barkScale: [3, 0.7, 1.5], textureSize: 2048})`. A larger atlas retains more grain in close views. The atlas is fixed at build time and the physical surface responds to scene lighting.
-
-Each build returns independent geometry. Dispose the mesh and geometry when finished. Disposing a generated bark material releases its texture. A supplied material can remain shared across trees.
-
-### Detailed skyscrapers
-
-`createSkyscraper({seed: 12, totalHeight: 60})` builds a native mesh with nine physical material zones. Its chamfered footprint, whole-floor tiers, setbacks and projecting piers determine the window runs. The base can have individual storefronts and awnings or a two-storey arcade with open arches. Air conditioners, cornices and crown finials are geometry. Call `building.dispose()` to release the generated mesh, geometry, textures and materials.
-
-Pass one of the city generator's shape records as the building options and position the result at the corresponding lot center. `skyscraperGeometry(options)` from `@fourjs/geometry` exposes the triangles, draw groups and native `partId`, `roomCenter`, and `roomSize` attributes for custom shaders.
-
-The standard facade uses a seed-selected stone palette, tiled masonry and native normal maps. Glazing uses r187's averaged-room color and lamp selection. The `interiors: false` option keeps rooms dark, and `relief: false` removes the masonry normal map. The distant material uses baked masonry detail. The reference shader's view-dependent furnished rooms and world-space soot are outside this implementation.
-
 `createCity(options, materialFor?)` returns a native `root` group, the seeded layout and a `dispose()` method. Each tower uses a detailed facade. Repeated street meshes share geometry, and surfaces with the same role and color share a material. Pass `materialFor(role, packedSrgb)` for custom street shaders. The default uses solid street colors. Disposal releases generated geometry, tower textures and generated materials. The caller owns materials supplied through the callback. Detailed scenes accept up to 64 towers.
 
 The `fourJS/geometry` entry point includes `streetlightGeometry`, `trafficlightGeometry`, `trashcanGeometry`, `benchGeometry` and `hydrantGeometry` for the matching `generateCity` placement streams. Each indexed mesh carries a per-vertex `partId` region for caller-defined shading and owns its geometry buffers.
@@ -624,6 +608,22 @@ writeThreeCamera exports a native perspective or orthographic camera hierarchy t
 For a standalone 2D TextureNode, pass the result of `parseThreeTextureResources(input)` as the third argument to `parseThreeShaderNode`. Pass its returned `textures` and `uniforms` to the builder, and dispose the resources when the material is released. MeshBasicNodeMaterial imports resolve samplers by UUID using the same texture resolver as ordinary materials.
 
 Three shader node JSON can be imported with `parseThreeShaderNode(input, builder)`. The result exposes the native expression, its initial uniform values and the mapping from authored uniform UUIDs to update names. `parseThreeMaterial` and `parseThreeObject` accept supported MeshBasicNodeMaterial color and opacity graphs. A shared uniform remains linked across materials within the same imported scene. [Loader module inventory and supported nodes](../../docs/guides/three-loader-modules.md)
+
+### Detailed skyscrapers
+
+`createSkyscraper({seed: 12, totalHeight: 60})` builds a native mesh with nine physical material zones. Its chamfered footprint, whole-floor tiers, setbacks and projecting piers determine the window runs. The base can have individual storefronts and awnings or a two-storey arcade with open arches. Air conditioners, cornices and crown finials are geometry. Call `building.dispose()` to release the generated mesh, geometry, textures and materials.
+
+Pass one of the city generator's shape records as the building options and position the result at the corresponding lot center. `skyscraperGeometry(options)` from `@fourjs/geometry` exposes the triangles, draw groups and native `partId`, `roomCenter`, and `roomSize` attributes for custom shaders.
+
+The standard facade uses a seed-selected stone palette, tiled masonry and native normal maps. Glazing uses r187's averaged-room color and lamp selection. The `interiors: false` option keeps rooms dark, and `relief: false` removes the masonry normal map. The distant material uses baked masonry detail. The reference shader's view-dependent furnished rooms and world-space soot are outside this implementation.
+
+### Procedural trees
+
+`createTree({seed: 87, levels: 4})` grows a native mesh with a flared trunk and tapered branches. It follows the r187 TreeGenerator's seeded growth, transport of the branch frame and indexed ring topology. Set per-level `children`, `branchAngle` and `gnarl` arrays to control density, branching angle and curvature. Branch tips are open. Foliage can be authored separately.
+
+`treeGeometry(options)` from `@fourjs/geometry` returns positions, normals, indices and non-overlapping bark UV charts. `createTree(options, material)` uses a supplied material directly. Its default native StandardMaterial has roughness 0.95 and metalness zero. The generator bakes the three-octave MaterialX bark grain into a linear texture using interpolated local positions. Scale or tint the bark at creation with `createTree(options, undefined, {barkColor: 0xa07055, barkScale: [3, 0.7, 1.5], textureSize: 2048})`. A larger atlas retains more grain in close views. The atlas is fixed at build time and the physical surface responds to scene lighting.
+
+Each build returns independent geometry. Dispose the mesh and geometry when finished. Disposing a generated bark material releases its texture. A supplied material can remain shared across trees.
 
 `writeThreeObject(root)` exports static scene, group, bone, camera and mesh hierarchies for Three.js ObjectLoader. Meshes retain their local matrices, layers, grouped material slots and shared geometry and material identities. The default material conversion covers basic color and standard metallic/roughness surfaces. For authored shader or texture state, pass a `material` writer with Three texture and image tables. Native components and render-only root settings are outside the Three document format. Skinned meshes retain skeleton resources, bone references and bind frames. Imported instance sets retain their live matrices, linear colors and shared material slots.
 
