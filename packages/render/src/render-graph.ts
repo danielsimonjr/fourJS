@@ -490,6 +490,7 @@ function collectSampledTargets(root: Node, out: Set<RenderTarget>): void {
       "clearcoatNormalMap",
       "normalMap",
       "occlusionMap",
+      "lightMap",
     ] as const) {
       if (item.kind === "standard" && item.material.unlit && key !== "map")
         continue;

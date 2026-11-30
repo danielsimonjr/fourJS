@@ -1216,3 +1216,34 @@ it("validates the depth function at construction and on live material changes", 
   );
   expect(new StandardMaterial().depthFunc).toBe("lequal");
 });
+
+it("tracks independently authored light-map coordinates and irradiance intensity", () => {
+  const plain = new StandardMaterial();
+  expect([
+    plain.lightMap,
+    plain.lightMapIntensity,
+    plain.lightMapChannel,
+  ]).toEqual([null, 1, 0]);
+  const map = {} as NonNullable<StandardMaterial["lightMap"]>;
+  const material = new StandardMaterial({
+    lightMap: map,
+    lightMapIntensity: 2,
+    lightMapChannel: 1,
+  });
+  expect([
+    material.lightMap,
+    material.lightMapIntensity,
+    material.lightMapChannel,
+  ]).toEqual([map, 2, 1]);
+  const version = material.version;
+  material.lightMap = null;
+  material.lightMapChannel = 0;
+  material.lightMapIntensity = 0;
+  expect(material.version).toBe(version + 3);
+  expect(() => {
+    material.lightMapIntensity = NaN;
+  }).toThrow();
+  expect(() => {
+    material.lightMapChannel = 2 as 1;
+  }).toThrow(/lightMapChannel/);
+});

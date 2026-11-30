@@ -717,6 +717,7 @@ function surfaceMapOf(
   field:
     | "normalMap"
     | "occlusionMap"
+    | "lightMap"
     | "emissiveMap"
     | "sheenColorMap"
     | "sheenRoughnessMap"
@@ -2349,7 +2350,9 @@ export class WebgpuRenderer implements Renderer {
               record.uvBuffer === null || opticalPass ? null : item.material;
             const normalSource = surfaceMapOf(sampledMaterial, "normalMap");
             const occlusionSource =
-              diffuseField ?? surfaceMapOf(sampledMaterial, "occlusionMap");
+              diffuseField ??
+              surfaceMapOf(sampledMaterial, "lightMap") ??
+              surfaceMapOf(sampledMaterial, "occlusionMap");
             const emissiveSource = surfaceMapOf(sampledMaterial, "emissiveMap");
             const specularIntensity =
               opticalPass &&
@@ -2365,7 +2368,9 @@ export class WebgpuRenderer implements Renderer {
               diffusePass && item.kind === "standard"
                 ? ((diffusePass === "color"
                     ? item.material.diffuseTransmissionColorMap
-                    : item.material.occlusionMap) ?? null)
+                    : diffusePass === "irradiance"
+                      ? item.material.lightMap
+                      : item.material.occlusionMap) ?? null)
                 : directionPass && item.kind === "standard"
                   ? (item.material.anisotropyMap ?? null)
                   : opticalPass
@@ -2543,7 +2548,11 @@ export class WebgpuRenderer implements Renderer {
               : null;
           const extended =
             uvRows !== null ||
-            (item.kind === "standard" && hasSpecularFactors(item.material));
+            (item.kind === "standard" &&
+              (hasSpecularFactors(item.material) ||
+                (!!item.material.lightMap &&
+                  !item.material.unlit &&
+                  (useOcclusionMap || diffusePass === "irradiance"))));
           request.uvTransform = extended;
           const tangentBuffer = record.tangentBuffer;
           const directional =
@@ -2563,26 +2572,31 @@ export class WebgpuRenderer implements Renderer {
                 : undefined;
           request.secondaryUv =
             !!record.uv1Buffer &&
-            !!uvRows &&
-            (uvRows[3] === 1 ||
-              uvRows[11] === 1 ||
-              uvRows[19] === 1 ||
-              uvRows[27] === 1 ||
-              uvRows[35] === 1 ||
-              uvRows[43] === 1 ||
-              uvRows[51] === 1 ||
-              uvRows[59] === 1 ||
-              uvRows[67] === 1 ||
-              uvRows[75] === 1 ||
-              uvRows[83] === 1 ||
-              uvRows[91] === 1 ||
-              uvRows[99] === 1 ||
-              uvRows[107] === 1 ||
-              uvRows[115] === 1 ||
-              uvRows[123] === 1 ||
-              uvRows[131] === 1 ||
-              uvRows[139] === 1 ||
-              uvRows[147] === 1);
+            ((item.kind === "standard" &&
+              !!item.material.lightMap &&
+              item.material.lightMapChannel === 1 &&
+              (useOcclusionMap || diffusePass === "irradiance")) ||
+              (!!uvRows &&
+                (uvRows[3] === 1 ||
+                  uvRows[11] === 1 ||
+                  uvRows[19] === 1 ||
+                  uvRows[27] === 1 ||
+                  uvRows[35] === 1 ||
+                  uvRows[43] === 1 ||
+                  uvRows[51] === 1 ||
+                  uvRows[59] === 1 ||
+                  uvRows[67] === 1 ||
+                  uvRows[75] === 1 ||
+                  uvRows[83] === 1 ||
+                  uvRows[91] === 1 ||
+                  uvRows[99] === 1 ||
+                  uvRows[107] === 1 ||
+                  uvRows[115] === 1 ||
+                  uvRows[123] === 1 ||
+                  uvRows[131] === 1 ||
+                  uvRows[139] === 1 ||
+                  uvRows[147] === 1 ||
+                  uvRows[155] === 1)));
           request.environment = useEnvironment;
           const morph =
             item.kind === "lit" || item.kind === "standard"
@@ -2627,6 +2641,12 @@ export class WebgpuRenderer implements Renderer {
                   ? 2
                   : 1
                 : 0;
+              if (item.material.lightMap && !item.material.unlit) {
+                this.#uniformStaging[factors + 25] +=
+                  4 + (item.material.lightMapChannel === 1 ? 8 : 0);
+                this.#uniformStaging[factors + 27] =
+                  item.material.lightMapIntensity ?? 1;
+              } else this.#uniformStaging[factors + 27] = 0;
               const scatterTint = item.material.diffuseTransmissionColor;
               for (let i = 0; i < 3; i++)
                 this.#uniformStaging[factors + 28 + i] = scatterTint?.[i] ?? 1;
@@ -5076,9 +5096,11 @@ export class WebgpuRenderer implements Renderer {
           ? 9
           : this.#transmission.diffusePass === "auxiliary"
             ? 11
-            : this.#transmission.directionPass
-              ? 7
-              : 5) + (material.alphaCutoff == null ? 0 : 1)
+            : this.#transmission.diffusePass === "irradiance"
+              ? 13
+              : this.#transmission.directionPass
+                ? 7
+                : 5) + (material.alphaCutoff == null ? 0 : 1)
       : material.unlit
         ? material.alphaCutoff != null
           ? 4
