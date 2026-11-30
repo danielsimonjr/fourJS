@@ -7,9 +7,9 @@ import { jsonLoader, type AssetLoader } from "@fourjs/assets";
 import {
   BufferGeometry,
   expandDrawIndices,
-  parseThreeBufferGeometry,
   type ThreeGeometryAsset,
 } from "@fourjs/geometry";
+import { parseObjectGeometry } from "./three-primitive.js";
 import { Matrix4 } from "@fourjs/math";
 import { PointMaterial } from "@fourjs/materials";
 import { Mesh, PointCloud } from "@fourjs/render";
@@ -198,12 +198,12 @@ export function parseThreeObject(
       unique(geometries, key);
       geometries.set(
         key,
-        parseThreeBufferGeometry(value, {
-          mode:
-            primitiveSources.has(key) && !triangleSources.has(key)
-              ? "points"
-              : "triangles",
-        }),
+        parseObjectGeometry(
+          doc(value),
+          primitiveSources.has(key) && !triangleSources.has(key)
+            ? "points"
+            : "triangles",
+        ),
       );
     }
     const materialOptions = {
