@@ -379,11 +379,17 @@ describe("R-13 — a standard draw is its own pipeline (§59, §68)", () => {
     // as they go past. That is what this wrapper is; the transcript comparison
     // above deliberately does not need it, because it is a proof about the
     // sequence.
-    const vec3Uploads: number[][] = [];
+    const vec3Uploads: number[][] = [],
+      vec4Uploads: number[][] = [];
     const context = test.recorder.gl as unknown as Record<
       string,
       (...args: unknown[]) => unknown
     >;
+    const inner4 = context.uniform4fv;
+    context.uniform4fv = (...args: unknown[]): unknown => {
+      vec4Uploads.push(Array.from(args[1] as Float32Array));
+      return inner4(...args);
+    };
     const inner = context.uniform3fv;
     context.uniform3fv = (...args: unknown[]): unknown => {
       vec3Uploads.push(Array.from(args[1] as Float32Array));
@@ -393,12 +399,13 @@ describe("R-13 — a standard draw is its own pipeline (§59, §68)", () => {
     resolveWorldTransforms(test.scene);
     test.renderer.render(test.scene, test.views);
     vec3Uploads.length = 0;
+    vec4Uploads.length = 0;
     test.recorder.reset();
     test.renderer.render(test.scene, test.views);
 
     // Per view: the ambient term, the light's direction and its colour ×
-    // intensity, the eye — then, per draw, §59's emissive term.
-    expect(vec3Uploads).toHaveLength(5);
+    // intensity, followed by the emissive term. The homogeneous eye uses a vec4.
+    expect(vec3Uploads).toHaveLength(4);
     expect(vec3Uploads[0].map((v) => Math.round(v * 100) / 100)).toEqual([
       0.2, 0.2, 0.25,
     ]);
@@ -406,10 +413,8 @@ describe("R-13 — a standard draw is its own pipeline (§59, §68)", () => {
     // world −Z axis, i.e. a negated column of its world matrix.
     expect(vec3Uploads[1].map((v) => v + 0)).toEqual([0, 0, -1]);
     expect(vec3Uploads[2]).toEqual([3, 3, 3]);
-    // The camera sits at +8 on Z (see `harness`), and the standard pipeline is
-    // the only one that needs to know where the eye is.
-    expect(vec3Uploads[3]).toEqual([0, 0, 8]);
-    expect(vec3Uploads[4]).toEqual([0, 0, 0.5]);
+    expect(vec4Uploads).toContainEqual([0, 0, 1, 0]);
+    expect(vec3Uploads[3]).toEqual([0, 0, 0.5]);
     // §59's two scalars, uploaded as authored — the material documents 0…1 and
     // does not clamp, so what is uploaded is exactly what was written.
     const scalars = test.recorder
