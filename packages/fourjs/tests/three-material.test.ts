@@ -399,3 +399,16 @@ it("preserves r187 Standard and Physical material flat shading from producer JSO
     parseThreeMaterial({ type: "MeshPhongMaterial", flatShading: true }),
   ).toThrow(/flatShading/);
 });
+
+it("reads retroreflectivity from a physical material emitted by r187", () => {
+  const source = new THREE.MeshPhysicalMaterial({ retroreflectivity: 0.65 });
+  expect(parseThreeMaterial(source.toJSON()).material).toMatchObject({
+    retroreflectivity: 0.65,
+  });
+  expect(() =>
+    parseThreeMaterial({
+      type: "MeshStandardMaterial",
+      retroreflectivity: 0.2,
+    }),
+  ).toThrow(/retroreflectivity/);
+});

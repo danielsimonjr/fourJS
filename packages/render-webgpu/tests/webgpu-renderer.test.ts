@@ -5144,6 +5144,13 @@ describe("WebgpuRenderer standard surface maps (WP-W4.2)", () => {
     draw(material, geometry);
     expect(surfaceGroups()).toHaveLength(groupsBeforeUnlit);
   });
+  it("selects and uploads the extended physical draw block for retroreflection alone", () => {
+    const material = Object.assign(new TestStandardMaterial(), {
+      retroreflectivity: 0.6875,
+    });
+    draw(material, uvTriangle());
+    expect(drawUniformUpload(harness.gpu)).toContain(0.6875);
+  });
   it("preserves diffuse transmission factors across paired, single and disabled optical passes", () => {
     const material = Object.assign(new TestStandardMaterial(), {
       diffuseRoughness: 0.8125,

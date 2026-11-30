@@ -74,6 +74,7 @@ export interface StandardPipeline {
     color: readonly number[],
     roughness?: number,
     lightMapIntensity?: number,
+    retroreflectivity?: number,
   ): void;
   setVolume?(
     color: readonly number[] | undefined,

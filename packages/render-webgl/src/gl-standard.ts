@@ -243,6 +243,7 @@ uniform mat4 model;
 uniform vec4 transmissionParams;
 uniform vec4 volumeAttenuation;
 uniform vec4 diffuseTransmissionFactors;
+uniform float retroreflectivity;
 uniform float diffuseRoughness;
 uniform float lightMapIntensity;
 uniform sampler2D transmissionScene;
@@ -434,6 +435,7 @@ vec3 layeredLobe(vec3 n, vec3 v, vec3 l, float nDotL, vec3 diffuseColor, vec3 f0
   }
   nDotL=max(nDotL,0.0);
   vec3 base = nDotL * directLobe(n,v,l,nDotL,diffuseColor,f0,f90,alpha2,film,aniso);
+  if (retroreflectivity > 0.0) base = mix(base, nDotL * directLobe(n,reflect(-v,n),l,nDotL,diffuseColor,f0,f90,alpha2,film,aniso), retroreflectivity);
   if (any(greaterThan(sheen.rgb,vec3(0.0))) && nDotL > 0.0) {
     float invAlpha=1.0/max(sheen.a*sheen.a,0.0049);
     vec3 h=normalize(v+l);
@@ -674,6 +676,7 @@ void main() {
       if(dot(projected,projected)>1e-10){reflectionNormal=normalize(mix(normalize(projected),n,bend*bend*bend*bend));}
     }
 vec3 indirect = environmentLobe(n,v,diffuseColor*(1.0-0.157*max(max(sheen.r,sheen.g),sheen.b))+sheen.rgb*sheenEnergy,backColor,indirectF0,f90,pow(rough,4.0),reflectionNormal) * coatTransmission;
+        if (retroreflectivity > 0.0) indirect = mix(indirect, environmentLobe(n,v,diffuseColor*(1.0-0.157*max(max(sheen.r,sheen.g),sheen.b))+sheen.rgb*sheenEnergy,backColor,indirectF0,f90,pow(rough,4.0),v) * coatTransmission, retroreflectivity);
         if (coat.x > 0.0) {
           indirect += coat.x * environmentLobe(coatNormal,v,vec3(0),vec3(0),vec3(0.04),1.0,pow(coat.y,4.0),coatNormal);
         }
@@ -900,6 +903,8 @@ export class StandardProgram implements Disposable {
   #diffusing = false;
   #lightMapIntensity = 0;
   #lightMapLocation: GlUniformLocation | null = null;
+  #retroreflectivity = 0;
+  #retroLocation: GlUniformLocation | null = null;
   #diffuseRoughness = 0;
   #diffuseRoughnessLocation: GlUniformLocation | null = null;
   #diffuseLocation: GlUniformLocation | null = null;
@@ -1382,7 +1387,18 @@ export class StandardProgram implements Disposable {
     color: readonly number[] = WHITE_SPECULAR,
     roughness = 0,
     lightMapIntensity = 0,
+    retroreflectivity = 0,
   ): void {
+    if (this.#retroreflectivity !== retroreflectivity) {
+      this.#retroLocation ??= requireUniform(
+        this.#gl,
+        this.#program,
+        "retroreflectivity",
+        "standard",
+      );
+      this.#gl.uniform1f(this.#retroLocation, retroreflectivity);
+      this.#retroreflectivity = retroreflectivity;
+    }
     if (lightMapIntensity !== this.#lightMapIntensity) {
       this.#lightMapLocation ??= requireUniform(
         this.#gl,
@@ -1603,6 +1619,7 @@ export class StandardProgram implements Disposable {
       material.diffuseTransmissionColor,
       material.diffuseRoughness,
       material.lightMap ? material.lightMapIntensity : 0,
+      material.retroreflectivity,
     );
     program.setVolume?.(
       material.attenuationColor,

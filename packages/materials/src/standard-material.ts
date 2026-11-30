@@ -277,6 +277,8 @@ export interface StandardMaterialOptions extends MaterialOptions {
   dispersion?: number;
   /** EON diffuse reflection roughness, from Lambertian zero to fully rough one. */
   diffuseRoughness?: number;
+  /** Weight of the specular lobe returning light toward its source. */
+  retroreflectivity?: number;
   /** Linear red-channel diffuse roughness multiplier. */
   diffuseRoughnessMap?: MaterialTexture | null;
   /** Green-channel multiplier for thickness, in linear space. */
@@ -547,6 +549,7 @@ export class StandardMaterial extends Material {
   #diffuseTransmissionColorMap: MaterialTexture | null;
   #thickness: number;
   #dispersion: number;
+  #retroreflectivity: number;
   #diffuseRoughness: number;
   #diffuseRoughnessMap: MaterialTexture | null;
   #thicknessMap: MaterialTexture | null;
@@ -653,6 +656,7 @@ export class StandardMaterial extends Material {
     this.#diffuseTransmissionColorMap =
       options.diffuseTransmissionColorMap ?? null;
     this.#thickness = nonnegative(options.thickness ?? 0, "Thickness");
+    this.#retroreflectivity = physicalFactor(options.retroreflectivity ?? 0);
     this.#diffuseRoughness = physicalFactor(options.diffuseRoughness ?? 0);
     this.#diffuseRoughnessMap = options.diffuseRoughnessMap ?? null;
     this.#dispersion = nonnegative(options.dispersion ?? 0, "Dispersion");
@@ -990,6 +994,14 @@ export class StandardMaterial extends Material {
   }
   set thickness(value: number) {
     this.#thickness = nonnegative(value, "Thickness");
+    this.markDirty();
+  }
+  /** Fraction of base specular reflection directed back toward the source. */
+  get retroreflectivity(): number {
+    return this.#retroreflectivity;
+  }
+  set retroreflectivity(value: number) {
+    this.#retroreflectivity = physicalFactor(value);
     this.markDirty();
   }
   /** EON diffuse reflection roughness. */

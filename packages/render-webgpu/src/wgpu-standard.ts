@@ -489,11 +489,12 @@ fn eonDiffuse(albedo:vec3<f32>, rough:f32, nv:f32, nl:f32, lv:f32) -> vec3<f32> 
   return rho*a*(1.0+rough*st)+multi*max(1e-7,1.0-ev)*max(1e-7,1.0-el)/max(1e-7,1.0-average);
 }
 
-fn layeredLobe(n:vec3<f32>, v:vec3<f32>, l:vec3<f32>, nDotL:f32, diffuseColor:vec3<f32>, f0:vec3<f32>, f90:f32, alpha2:f32, coat:vec2<f32>,coatNormal:vec3<f32>,sheen:vec4<f32>,film:vec4<f32>,aniso:vec4<f32>) -> vec3<f32> {
+fn layeredLobe(n:vec3<f32>, v:vec3<f32>, l:vec3<f32>, nDotL:f32, diffuseColor:vec3<f32>, f0:vec3<f32>, f90:f32, alpha2:f32, coat:vec2<f32>,coatNormal:vec3<f32>,sheen:vec4<f32>,film:vec4<f32>,aniso:vec4<f32>,retro:f32) -> vec3<f32> {
   ${surfaceResponse}
   let baseDot=max(nDotL,0.0);
   let coatDot=max(dot(coatNormal,l),0.0);
   var base = baseDot * directLobe(n,v,l,baseDot,diffuseColor,f0,f90,alpha2,film,aniso);
+  if (retro > 0.0) { base=mix(base,baseDot*directLobe(n,reflect(-v,n),l,baseDot,diffuseColor,f0,f90,alpha2,film,aniso),retro); }
   if (any(sheen.rgb>vec3<f32>(0.0)) && baseDot>0.0) {
     let invAlpha=1.0/max(sheen.a*sheen.a,0.0049);
     let nh=clamp(dot(n,normalize(v+l)),0.0,1.0);
@@ -903,6 +904,7 @@ ${
       if(dot(projected,projected)>1e-10){reflectionNormal=normalize(mix(normalize(projected),n,bend*bend*bend*bend));}
     }
 var indirect = environmentLobe(n, v, diffuseColor*(1.0-0.157*max(max(sheen.r,sheen.g),sheen.b))+sheen.rgb*sheenEnergy, backColor, indirectF0, f90, pow(${metalRoughness ? "roughness" : "draw.surface.y"},4.0),reflectionNormal) * coatTransmission;
+    ${surface.uvTransform ? `if (draw.uvRows[1].w > 0.0) { indirect=mix(indirect, environmentLobe(n, v, diffuseColor*(1.0-0.157*max(max(sheen.r,sheen.g),sheen.b))+sheen.rgb*sheenEnergy, backColor, indirectF0, f90, pow(${metalRoughness ? "roughness" : "draw.surface.y"},4.0),v) * coatTransmission, draw.uvRows[1].w); }` : ""}
     if (coat.x > 0.0) {
       indirect += coat.x * environmentLobe(coatNormal,v,vec3<f32>(0),vec3<f32>(0),vec3<f32>(0.04),1.0,pow(coat.y,4.0),coatNormal);
     }
@@ -919,11 +921,11 @@ var indirect = environmentLobe(n, v, diffuseColor*(1.0-0.157*max(max(sheen.r,she
     if (mode < 0.0 || nDotL > 0.0 || (coat.x>0.0 && dot(coatNormal,l)>0.0)) {
       ${
         shadow
-          ? `var direct = layeredLobe(n, v, l, nDotL, eonDiffuse(albedo,diffuseRough,diffuseNV,max(0.0,nDotL),dot(l,v))*frontWeight, f0, f90, alpha2,coat,coatNormal,sheen,film,aniso)
+          ? `var direct = layeredLobe(n, v, l, nDotL, eonDiffuse(albedo,diffuseRough,diffuseNV,max(0.0,nDotL),dot(l,v))*frontWeight, f0, f90, alpha2,coat,coatNormal,sheen,film,aniso,${surface.uvTransform ? "draw.uvRows[1].w" : "0.0"})
         * lights.lightColor.xyz;
       direct = direct * shadowFactor(input.worldPosition, n);
       shaded = shaded + direct;`
-          : `shaded = shaded + layeredLobe(n, v, l, nDotL, eonDiffuse(albedo,diffuseRough,diffuseNV,max(0.0,nDotL),dot(l,v))*frontWeight, f0, f90, alpha2,coat,coatNormal,sheen,film,aniso)
+          : `shaded = shaded + layeredLobe(n, v, l, nDotL, eonDiffuse(albedo,diffuseRough,diffuseNV,max(0.0,nDotL),dot(l,v))*frontWeight, f0, f90, alpha2,coat,coatNormal,sheen,film,aniso,${surface.uvTransform ? "draw.uvRows[1].w" : "0.0"})
         * lights.lightColor.xyz;`
       }
     }
@@ -939,7 +941,7 @@ var indirect = environmentLobe(n, v, diffuseColor*(1.0-0.157*max(max(sheen.r,she
       }
       if (mode < 0.0 || pnDotL > 0.0 || (coat.x>0.0 && dot(coatNormal,punctual.direction)>0.0)) {
         shaded = shaded
-          + layeredLobe(n, v, punctual.direction, pnDotL, eonDiffuse(albedo,diffuseRough,diffuseNV,max(0.0,pnDotL),dot(punctual.direction,v))*frontWeight, f0, f90, alpha2,coat,coatNormal,sheen,film,aniso)
+          + layeredLobe(n, v, punctual.direction, pnDotL, eonDiffuse(albedo,diffuseRough,diffuseNV,max(0.0,pnDotL),dot(punctual.direction,v))*frontWeight, f0, f90, alpha2,coat,coatNormal,sheen,film,aniso,${surface.uvTransform ? "draw.uvRows[1].w" : "0.0"})
           * punctual.irradiance${
             shadow
               ? `

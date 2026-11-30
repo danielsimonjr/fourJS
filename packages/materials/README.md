@@ -113,6 +113,8 @@ Set `heightMapped` on a standard material to interpret the red channel of its no
 
 ### Rough diffuse reflection
 
+`StandardMaterial.retroreflectivity` blends the ordinary GGX specular response with light returned toward its source. Values range from 0 to 1. Direct lights and environment maps use this weight for the base layer, leaving clearcoat and sheen independent. Three physical material JSON preserves it.
+
 Set `StandardMaterial.diffuseRoughness` from 0 to 1 to control EON diffuse reflection. Zero gives Lambertian reflection. Direct lights use the directional BRDF, while ambient, probe and environment lighting use its hemispherically integrated response. Specular microfacet roughness stays independent. The optional `diffuseRoughnessMap` uses linear red and supports its own UV set and transform. Both glTF import and GLB export support `KHR_materials_diffuse_roughness`.
 
 ### Depth comparisons
