@@ -7,6 +7,9 @@ export { boxIntersectsTriangle } from "./box-triangle.js";
 export { Sphere } from "./sphere.js";
 export type { ColorRGB, ColorRGBA, ColorSpace } from "./color.js";
 export {
+  type ColorHSL,
+  hslToRGB,
+  rgbToHSL,
   linearToSrgb,
   linearToSrgbRGB,
   linearToSrgbRGBA,

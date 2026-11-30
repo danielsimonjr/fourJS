@@ -447,6 +447,60 @@ function hslChannel(hue: number, lightness: number, amplitude: number): number {
   return lightness - amplitude * Math.max(-1, Math.min(hue - 3, 9 - hue, 1));
 }
 
+/** Hue in turns, saturation and lightness in [0, 1]. */
+export type ColorHSL = [hue: number, saturation: number, lightness: number];
+
+function writeHsl(
+  hue: number,
+  saturation: number,
+  lightness: number,
+  out: ColorRGB | ColorRGBA,
+) {
+  const amplitude = saturation * Math.min(lightness, 1 - lightness);
+  out[0] = hslChannel(hue, lightness, amplitude);
+  out[1] = hslChannel((hue + 8) % 12, lightness, amplitude);
+  out[2] = hslChannel((hue + 4) % 12, lightness, amplitude);
+}
+
+/** Converts HSL to RGB in the same color space. Hue wraps in turns. */
+export function hslToRGB(
+  [h, s, l]: Readonly<ColorHSL>,
+  out: ColorRGB,
+): ColorRGB {
+  writeHsl(
+    (h - Math.floor(h)) * 12,
+    Math.max(0, Math.min(1, s)),
+    Math.max(0, Math.min(1, l)),
+    out,
+  );
+  return out;
+}
+
+/** Writes HSL from normalized RGB. Achromatic colors use a hue of zero. */
+export function rgbToHSL(
+  [r, g, b]: Readonly<ColorRGB>,
+  out: ColorHSL,
+): ColorHSL {
+  const maximum = Math.max(r, g, b),
+    minimum = Math.min(r, g, b);
+  const chroma = maximum - minimum,
+    lightness = (maximum + minimum) / 2;
+  let hue = 0;
+  if (chroma > 0) {
+    if (maximum === r) hue = (g - b) / chroma;
+    else if (maximum === g) hue = (b - r) / chroma + 2;
+    else hue = (r - g) / chroma + 4;
+  }
+  out[0] = (hue < 0 ? hue + 6 : hue) / 6;
+  out[1] =
+    chroma === 0
+      ? 0
+      : chroma /
+        (lightness <= 0.5 ? maximum + minimum : 1 - maximum + (1 - minimum));
+  out[2] = lightness;
+  return out;
+}
+
 /**
  * Parses a CSS colour string into **sRGB-encoded** components in 0…1 (§60a).
  *
@@ -523,15 +577,21 @@ export function parseColor(css: string, out?: ColorRGBA): ColorRGBA {
       ) {
         refuse(css);
       }
-      const hueToken = tokens[0].toLowerCase().replace(/deg$/, "");
-      if (
-        hueToken.endsWith("%") ||
-        !tokens[1].endsWith("%") ||
-        !tokens[2].endsWith("%")
-      ) {
+      const match = /^([+-]?(?:\d+\.?\d*|\.\d+))(deg|grad|rad|turn)?$/i.exec(
+        tokens[0],
+      );
+      if (!match || !tokens[1].endsWith("%") || !tokens[2].endsWith("%"))
         refuse(css);
-      }
-      const degrees = parseComponent(hueToken, 1);
+      const unit = match[2]?.toLowerCase();
+      const degrees =
+        Number(match[1]) *
+        (unit === "rad"
+          ? 180 / Math.PI
+          : unit === "grad"
+            ? 0.9
+            : unit === "turn"
+              ? 360
+              : 1);
       const saturation = parseComponent(tokens[1], 1);
       const lightness = parseComponent(tokens[2], 1);
       if (
@@ -543,11 +603,7 @@ export function parseColor(css: string, out?: ColorRGBA): ColorRGBA {
         refuse(css);
       }
       const hue = (((degrees % 360) + 360) % 360) / 30;
-      // CSS Color 4 HSL to sRGB, using a 12-step periodic hue.
-      const amplitude = saturation * Math.min(lightness, 1 - lightness);
-      result[0] = hslChannel(hue, lightness, amplitude);
-      result[1] = hslChannel((hue + 8) % 12, lightness, amplitude);
-      result[2] = hslChannel((hue + 4) % 12, lightness, amplitude);
+      writeHsl(hue, saturation, lightness, result);
       result[3] = alpha;
       return result;
     }
