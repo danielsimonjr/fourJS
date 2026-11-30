@@ -127,8 +127,8 @@ export function parseThreeObject(
     for (const value of records(source.materials)) {
       const key = id(doc(value).uuid);
       unique(materials, key);
-      const asset = parseThreeMaterial(value,materialOptions);
-      materials.set(key,asset);
+      const asset = parseThreeMaterial(value, materialOptions);
+      materials.set(key, asset);
       materialDocs.set(asset.material, doc(value));
     }
     for (const value of records(source.animations)) {

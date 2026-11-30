@@ -218,10 +218,8 @@ it("validates instance stream capacities and skips inactive matrix slots", () =>
       parseThreeObject({ ...wire, object: { ...wire.object, ...edit } }),
     ).toThrow(/instance/);
   expect(
-    (
-      parseThreeObject({ ...wire, object: { ...wire.object, count: 0 } })
-        .root
-    ).children,
+    parseThreeObject({ ...wire, object: { ...wire.object, count: 0 } }).root
+      .children,
   ).toHaveLength(0);
   instance.setColorAt(0, new THREE.Color(0.5, 1, 1));
   const asset = parseThreeObject(instance.toJSON());
