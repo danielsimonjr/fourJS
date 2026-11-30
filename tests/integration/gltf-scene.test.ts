@@ -656,10 +656,9 @@ it("round-trips embedded PNG rows, RGBA channels, sampler reuse and transformed 
   const root = new Group();
   for (const x of [1, 2]) {
     const geometry = new BufferGeometry({
-      positions: Float32Array.of(x, 0, 0),
-      uvs: Float32Array.of(0.4, 0.9),
-      uvs1: Float32Array.of(0.8, 0.2),
-      mode: "points",
+      positions: Float32Array.of(x, 0, 0, x + 1, 0, 0, x, 1, 0),
+      uvs: Float32Array.of(0.4, 0.9, 0, 0, 1, 0),
+      uvs1: Float32Array.of(0.8, 0.2, 0, 0, 1, 0),
     });
     root.add(new Mesh(geometry, material));
   }
@@ -691,7 +690,7 @@ it("round-trips embedded PNG rows, RGBA channels, sampler reuse and transformed 
     1,
   ) as Mesh<StandardMaterial>[];
   expect(b.geometry.positions[0]).toBe(2);
-  expect(b.geometry.uvs).toEqual(Float32Array.of(0.4, 0.9));
+  expect(b.geometry.uvs).toEqual(Float32Array.of(0.4, 0.9, 0, 0, 1, 0));
   expect(b.geometry.uvs1![0]).toBeCloseTo(0.8);
   expect(b.geometry.uvs1![1]).toBeCloseTo(0.2);
   expect(
