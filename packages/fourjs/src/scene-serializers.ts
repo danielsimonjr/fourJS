@@ -222,6 +222,7 @@ import {
   SCREEN_UNITS,
   ScreenCamera,
   SpotLight,
+  setSpotShadowProjection,
   restoreNodeId,
   type HitTestMode,
   type Node,
@@ -1891,6 +1892,7 @@ export function registerRenderSerializers(
             color: [light.color[0], light.color[1], light.color[2]],
             intensity: light.intensity,
             range: light.range,
+            ...(light.decay === undefined ? {} : { decay: light.decay }),
             ...shadowFields(light, punctualShadowJson),
           };
         }
@@ -1900,6 +1902,7 @@ export function registerRenderSerializers(
             color: [light.color[0], light.color[1], light.color[2]],
             intensity: light.intensity,
             range: light.range,
+            ...(light.decay === undefined ? {} : { decay: light.decay }),
             ...(light.iesMap
               ? {
                   iesMap: resourceKeyJson(
@@ -1909,6 +1912,14 @@ export function registerRenderSerializers(
                     options.textures,
                     policy,
                   ),
+                }
+              : {}),
+            ...(light.shadowProjection
+              ? {
+                  shadowProjection: [
+                    light.shadowProjection.focus,
+                    light.shadowProjection.aspect,
+                  ],
                 }
               : {}),
             innerConeAngle: light.innerConeAngle,
@@ -2107,8 +2118,10 @@ export function registerRenderSerializers(
         if (document.type === POINT_LIGHT_NODE_TYPE) {
           const color = readColor(data.color);
           const castShadow = readBoolean(data.castShadow);
+          const decay = readFinite(data.decay);
           return new PointLight({
             ...finiteOptions(data, ["intensity", "range"]),
+            ...(decay !== undefined && decay >= 0 ? { decay } : {}),
             ...(color !== undefined ? { color } : {}),
             ...(castShadow !== undefined ? { castShadow } : {}),
             shadow: readPunctualShadowOptions(data.shadow),
@@ -2117,7 +2130,8 @@ export function registerRenderSerializers(
         if (document.type === SPOT_LIGHT_NODE_TYPE) {
           const color = readColor(data.color);
           const castShadow = readBoolean(data.castShadow);
-          return new SpotLight({
+          const decay = readFinite(data.decay);
+          const light = new SpotLight({
             ...(typeof data.iesMap === "string"
               ? {
                   iesMap: resolveResource(document, "iesMap", options.textures),
@@ -2129,10 +2143,15 @@ export function registerRenderSerializers(
               "innerConeAngle",
               "outerConeAngle",
             ]),
+            ...(decay !== undefined && decay >= 0 ? { decay } : {}),
             ...(color !== undefined ? { color } : {}),
             ...(castShadow !== undefined ? { castShadow } : {}),
             shadow: readPunctualShadowOptions(data.shadow),
           });
+          const lens = readFinitePair(data.shadowProjection);
+          if (lens && lens[0] > 0 && lens[1] > 0)
+            setSpotShadowProjection(light, ...lens);
+          return light;
         }
         if (document.type === LIGHT_PROBE_NODE_TYPE) {
           const probe = new LightProbe(undefined, readFinite(data.intensity));

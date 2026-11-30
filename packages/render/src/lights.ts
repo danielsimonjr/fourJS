@@ -24,7 +24,7 @@ import { varianceShadowParams } from "./variance-shadows.js";
  *   frame's views, so a renderer passes the union of its views' layer masks.
  *   Per-item light lists would need a per-draw uniform in every shader
  *   family and are not supported;
- * - the first visible, enabled **hemisphere** light — a two-colour
+ * - visible, enabled **hemisphere** lights — a two-colour
  *   directional ambient (sky / ground) beside the scene term. Exactly
  *   one, the same first-match rule;
  * - up to {@link MAX_PUNCTUAL_LIGHTS} **point, spot and rectangular** lights, flattened
@@ -306,6 +306,8 @@ export interface PunctualLightSourceBase {
    * the `KHR_lights_punctual` window `@fourjs/scene`'s `PunctualLight` documents.
    */
   readonly range: number;
+  /** Explicit smooth-window falloff exponent. */
+  readonly decay?: number;
 
   /** Writes this light's world-space position into `out` and returns it. */
   getWorldPosition(out: Vector3): Vector3;
@@ -328,6 +330,11 @@ export interface PointLightSource extends PunctualLightSourceBase {
 
 /** A {@link PunctualLightSourceBase} with a cone — §68's spot light. */
 export interface SpotLightSource extends PunctualLightSourceBase {
+  /** Authored lens for the spotlight's perspective shadow tile. */
+  readonly shadowProjection?: {
+    readonly focus: number;
+    readonly aspect: number;
+  };
   /** Optional photometric distribution. */
   readonly iesMap?: IesAngularTexture | null;
   /** Packs the emitter frame into this light slot. */
@@ -371,6 +378,8 @@ export interface AmbientLightSource {
  * node's +Y in world space.
  */
 export interface HemisphereLightSource {
+  /** Accumulates additional hemisphere emitters into constant and linear RGB terms. */
+  addHemisphereCoefficients?(coefficients: Float32Array, axis: Vector3): void;
   /** The brand {@link collectSceneLights} recognises. A literal `true`. */
   readonly isHemisphereLight: true;
 
@@ -457,6 +466,8 @@ export interface SceneLights {
    * rather than showing the previous frame's leftovers.
    */
   readonly punctualPositions: Float32Array;
+  /** Zero selects native attenuation; positive entries encode the authored exponent plus one. */
+  readonly punctualFalloff: Float32Array;
 
   /**
    * Each light's colour premultiplied by its intensity, `r, g, b` per light —
@@ -650,18 +661,17 @@ export interface SceneLights {
   readonly probeGrids: LightProbeGrid[];
 }
 
+function hasLightBrand(value: unknown, brand: string, method: string): boolean {
+  if (typeof value !== "object" || value === null) return false;
+  const fields = value as Record<string, unknown>;
+  return fields[brand] === true && typeof fields[method] === "function";
+}
+
 /** Narrows any value to a {@link DirectionalLightSource} — see `isParticleDrawable`. */
 export function isDirectionalLightSource(
   value: unknown,
 ): value is DirectionalLightSource {
-  if (typeof value !== "object" || value === null) {
-    return false;
-  }
-  const candidate = value as Partial<DirectionalLightSource>;
-  return (
-    candidate.isDirectionalLight === true &&
-    typeof candidate.getWorldDirection === "function"
-  );
+  return hasLightBrand(value, "isDirectionalLight", "getWorldDirection");
 }
 
 /**
@@ -690,14 +700,7 @@ function isAmbientLightSource(value: unknown): value is AmbientLightSource {
 export function isHemisphereLightSource(
   value: unknown,
 ): value is HemisphereLightSource {
-  if (typeof value !== "object" || value === null) {
-    return false;
-  }
-  const candidate = value as Partial<HemisphereLightSource>;
-  return (
-    candidate.isHemisphereLight === true &&
-    typeof candidate.getWorldUp === "function"
-  );
+  return hasLightBrand(value, "isHemisphereLight", "getWorldUp");
 }
 
 /**
@@ -709,14 +712,7 @@ export function isHemisphereLightSource(
 export function isPunctualLightSource(
   value: unknown,
 ): value is PunctualLightSource {
-  if (typeof value !== "object" || value === null) {
-    return false;
-  }
-  const candidate = value as Partial<PunctualLightSourceBase>;
-  return (
-    candidate.isPunctualLight === true &&
-    typeof candidate.getWorldPosition === "function"
-  );
+  return hasLightBrand(value, "isPunctualLight", "getWorldPosition");
 }
 
 /** Entries of `shadowPunctualSlot`: the light slots rounded up to a whole vec4. */
@@ -729,7 +725,8 @@ const SHADOW_SLOT_ENTRIES = Math.ceil(MAX_LIGHT_SLOTS / 4) * 4;
 export function createSceneLights(): SceneLights {
   // Position, color, direction and cone data; then the fixed shadow blocks.
   const uniformData = new Float32Array(
-    MAX_LIGHT_SLOTS * 13 +
+    MAX_PUNCTUAL_LIGHTS +
+      MAX_LIGHT_SLOTS * 13 +
       8 +
       MAX_SHADOW_CASCADES * 16 +
       SHADOW_SLOT_ENTRIES +
@@ -748,6 +745,7 @@ export function createSceneLights(): SceneLights {
     direction: new Vector3(0, 0, -1),
     directionalColor: [0, 0, 0],
     punctualCount: 0,
+    punctualFalloff: take(MAX_PUNCTUAL_LIGHTS),
     punctualPositions: take(MAX_LIGHT_SLOTS * 3),
     punctualColors: take(MAX_LIGHT_SLOTS * 3),
     punctualDirections: take(MAX_LIGHT_SLOTS * 3),
@@ -856,15 +854,10 @@ let walkPrimary: DirectionalLightSource | null = null;
 let walkExtraCount = 0;
 
 /** Punctual lights that asked to cast this walk, in scene order (W6.3). */
-const walkShadowLights: (PunctualLightSource | null)[] =
-  new Array<PunctualLightSource | null>(MAX_SHADOWED_PUNCTUAL_LIGHTS).fill(
-    null,
-  );
+const walkShadowLights: PunctualLightSource[] = [];
 
-/** The packed light slot of each entry of {@link walkShadowLights}. */
-const walkShadowSlots: number[] = new Array<number>(
-  MAX_SHADOWED_PUNCTUAL_LIGHTS,
-).fill(0);
+/** Packed light indices are bounded by MAX_PUNCTUAL_LIGHTS. */
+const walkShadowSlots = new Uint8Array(MAX_SHADOWED_PUNCTUAL_LIGHTS);
 
 /** Entries of {@link walkShadowLights} in use. */
 let walkShadowCount = 0;
@@ -946,6 +939,7 @@ function writePunctualLight(
   writeLightColor(out.punctualColors, vector, light.color, light.intensity);
 
   out.punctualParams[params] = light.range;
+  if (light.decay !== undefined) out.punctualFalloff[index] = 1 + light.decay;
   if (light.lightType === "spot") {
     light
       .getWorldDirection(lightScratch)
@@ -1010,52 +1004,42 @@ function collectFrom(node: Node, out: SceneLights): void {
   if (!node.visible || !node.enabled) {
     return;
   }
-  if (isDirectionalLightSource(node)) {
-    if (lightOnLayer(node)) {
+  if (lightOnLayer(node)) {
+    if (isDirectionalLightSource(node)) {
       walkDirectionalFound += 1;
       if (walkPrimary === null) {
         walkPrimary = node;
       } else if (walkExtraCount < MAX_DIRECTIONAL_LIGHTS - 1) {
         writeExtraDirectional(node, out);
       }
-    }
-  } else if (
-    "isLightProbeGrid" in node &&
-    node.isLightProbeGrid === true &&
-    lightOnLayer(node)
-  ) {
-    out.probeGrids.push(node as LightProbeGrid);
-  } else if (
-    "isLightProbe" in node &&
-    node.isLightProbe === true &&
-    lightOnLayer(node)
-  ) {
-    const probe = node as LightProbe;
-    out.hasLightProbe = true;
-    probe.addDiffuseCoefficients(out.probeCoefficients, out.ambientColor);
-  } else if (isHemisphereLightSource(node)) {
-    if (!out.hasHemisphereLight && lightOnLayer(node)) {
-      writeHemisphereLight(node, out);
-    }
-  } else if (
-    "isRectAreaLight" in node &&
-    node.isRectAreaLight === true &&
-    lightOnLayer(node)
-  ) {
-    walkPunctualFound += 1;
-    if (out.punctualCount < MAX_PUNCTUAL_LIGHTS) {
-      (node as RectAreaLight).writeLightSlot(out, out.punctualCount++);
-    }
-  } else if (isPunctualLightSource(node) && lightOnLayer(node)) {
-    walkPunctualFound += 1;
-    if (out.punctualCount < MAX_PUNCTUAL_LIGHTS) {
-      writePunctualLight(node, out);
-      if (node.castShadow === true && node.shadow !== undefined) {
-        walkShadowFound += 1;
-        if (walkShadowCount < MAX_SHADOWED_PUNCTUAL_LIGHTS) {
-          walkShadowLights[walkShadowCount] = node;
-          walkShadowSlots[walkShadowCount] = out.punctualCount - 1;
-          walkShadowCount += 1;
+    } else if ("isLightProbeGrid" in node && node.isLightProbeGrid === true) {
+      out.probeGrids.push(node as LightProbeGrid);
+    } else if ("isLightProbe" in node && node.isLightProbe === true) {
+      const probe = node as LightProbe;
+      out.hasLightProbe = true;
+      probe.addDiffuseCoefficients(out.probeCoefficients, out.ambientColor);
+    } else if (isHemisphereLightSource(node)) {
+      if (!out.hasHemisphereLight) writeHemisphereLight(node, out);
+      else if (node.addHemisphereCoefficients) {
+        out.hasLightProbe = true;
+        node.addHemisphereCoefficients(out.probeCoefficients, lightScratch);
+      }
+    } else if ("isRectAreaLight" in node && node.isRectAreaLight === true) {
+      walkPunctualFound += 1;
+      if (out.punctualCount < MAX_PUNCTUAL_LIGHTS) {
+        (node as RectAreaLight).writeLightSlot(out, out.punctualCount++);
+      }
+    } else if (isPunctualLightSource(node)) {
+      walkPunctualFound += 1;
+      if (out.punctualCount < MAX_PUNCTUAL_LIGHTS) {
+        writePunctualLight(node, out);
+        if (node.castShadow === true && node.shadow !== undefined) {
+          walkShadowFound += 1;
+          if (walkShadowCount < MAX_SHADOWED_PUNCTUAL_LIGHTS) {
+            walkShadowLights[walkShadowCount] = node;
+            walkShadowSlots[walkShadowCount] = out.punctualCount - 1;
+            walkShadowCount += 1;
+          }
         }
       }
     }
@@ -1078,10 +1062,10 @@ function allocateShadowAtlas(
   out: SceneLights,
   owners?: Map<object, readonly [number, number]>,
 ): void {
+  if (walkShadowCount === 0 && out.shadowCascadeCount === 0) return;
   let tileSize = out.shadowMapSize;
   for (let k = 0; k < walkShadowCount; k += 1) {
-    const mapSize = (walkShadowLights[k] as PunctualLightSource).shadow
-      ?.mapSize as number;
+    const mapSize = walkShadowLights[k].shadow?.mapSize as number;
     tileSize = Math.max(tileSize, mapSize);
   }
   if (tileSize <= 0) {
@@ -1092,7 +1076,7 @@ function allocateShadowAtlas(
   let tiles = out.shadowCascadeCount;
   let accepted = 0;
   for (let k = 0; k < walkShadowCount; k += 1) {
-    const light = walkShadowLights[k] as PunctualLightSource;
+    const light = walkShadowLights[k];
     const shadow = light.shadow as PunctualShadowSource;
     const kind =
       light.lightType === "spot" ? SHADOW_KIND_SPOT : SHADOW_KIND_POINT;
@@ -1100,9 +1084,7 @@ function allocateShadowAtlas(
     if (tiles + need > maxTiles) {
       warnShadowOverflow(
         root,
-        `the shadow atlas holds at most ${String(maxTiles)} tiles of ` +
-          `${String(tileSize)} texels (${String(SHADOW_ATLAS_MAX_EDGE)} texel edge); ` +
-          "a point or spot light that does not fit is not shadowed.",
+        `Shadow atlas full at ${String(maxTiles)} tiles of ${String(tileSize)} texels; skipping this light.`,
       );
       continue;
     }
@@ -1121,6 +1103,10 @@ function allocateShadowAtlas(
     out.shadowPunctualRange[params] = shadow.near;
     out.shadowPunctualRange[params + 1] = shadow.far;
     if (kind === SHADOW_KIND_SPOT) {
+      const spot = light as SpotLightSource;
+      const lens = spot.shadowProjection;
+      const far = lens && spot.range > shadow.near ? spot.range : shadow.far;
+      out.shadowPunctualRange[params + 1] = far;
       const matrix = out.shadowTileMatrices[tiles];
       writeSpotShadowMatrix(
         matrix,
@@ -1130,9 +1116,10 @@ function allocateShadowAtlas(
         out.punctualDirections[vector],
         out.punctualDirections[vector + 1],
         out.punctualDirections[vector + 2],
-        (light as SpotLightSource).outerConeAngle,
+        spot.outerConeAngle * (lens?.focus ?? 1),
         shadow.near,
-        shadow.far,
+        far,
+        lens?.aspect,
       );
       out.shadowSpotMatrices.set(matrix.elements, accepted * 16);
     } else {
@@ -1157,14 +1144,10 @@ function allocateShadowAtlas(
   ) {
     warnShadowOverflow(
       root,
-      `${String(walkShadowFound)} point and spot lights cast shadows, but a ` +
-        `frame renders at most ${String(MAX_SHADOWED_PUNCTUAL_LIGHTS)} (§69): ` +
-        "the first in scene-graph order are shadowed and the rest are not.",
+      `${String(walkShadowFound)} shadow casters; using the first ${String(MAX_SHADOWED_PUNCTUAL_LIGHTS)} in scene order.`,
     );
   }
-  for (let k = 0; k < walkShadowCount; k += 1) {
-    walkShadowLights[k] = null;
-  }
+  walkShadowLights.length = 0;
   out.shadowPunctualCount = accepted;
   for (let c = 0; c < out.shadowCascadeCount; c += 1) {
     out.shadowCascadeMatrices.set(out.shadowTileMatrices[c].elements, c * 16);
@@ -1172,13 +1155,14 @@ function allocateShadowAtlas(
   out.shadowTileCount = tiles;
   out.hasShadow = tiles > 0;
   out.shadowExtended = out.shadowCascadeCount > 1 || accepted > 0;
-  out.shadowMapSize = tiles > 0 ? tileSize : 0;
+  if (!tiles) return;
+  out.shadowMapSize = tileSize;
   const grid = gridScratch;
   computeAtlasGrid(tiles, tileSize, grid);
-  out.shadowAtlasColumns = tiles > 0 ? grid[0] : 0;
-  out.shadowAtlasRows = tiles > 0 ? grid[1] : 0;
-  out.shadowAtlasWidth = tiles > 0 ? grid[2] : 0;
-  out.shadowAtlasHeight = tiles > 0 ? grid[3] : 0;
+  out.shadowAtlasColumns = grid[0];
+  out.shadowAtlasRows = grid[1];
+  out.shadowAtlasWidth = grid[2];
+  out.shadowAtlasHeight = grid[3];
 }
 
 const gridScratch: number[] = [0, 0, 0, 0];
@@ -1201,7 +1185,7 @@ function warnLightOverflow(
 
 /** One development warning per root for a shadow-budget overflow. */
 function warnShadowOverflow(root: Node, detail: string): void {
-  const message = `Shadow budget exceeded: ${detail} Further overflows in this scene are suppressed.`;
+  const message = `Shadow budget exceeded: ${detail}`;
   if (DEV) {
     devWarnOnce(`shadow-overflow:${root.id}`, message);
   } else if (!warnedShadowRoots.has(root)) {

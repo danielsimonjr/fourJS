@@ -769,9 +769,7 @@ export interface HemisphereLightOptions {
  * (documented on the module header); `color × intensity` is the sky
  * irradiance and `groundColor × intensity` is the ground irradiance, both
  * already divided by π (R-13), and a fragment mixes them by
- * `0.5 · n·up + 0.5`. A frame shades with **at most one** hemisphere —
- * the first visible, enabled node in scene-graph order, matching the
- * directional light's first-match rule. Visibility follows §6: a
+ * `0.5 · n·up + 0.5`. Visible hemispheres add together. A
  * hemisphere under a hidden or disabled ancestor does not illuminate.
  *
  * On a `StandardMaterial` the term reaches the **diffuse lobe only**, the
@@ -832,6 +830,20 @@ export class HemisphereLight extends Node {
     // node's local +Y axis in world space.
     out.set(elements[4], elements[5], elements[6]);
     return out.normalize();
+  }
+  /** Adds the constant and linear components of this world-space diffuse hemisphere. */
+  addHemisphereCoefficients(sh: Float32Array, axis: Vector3): void {
+    this.getWorldUp(axis);
+    const scale = this.intensity * 0.5;
+    for (let i = 0; i < 3; i++) {
+      const sky = this.color[i],
+        ground = this.groundColor[i];
+      const slope = (sky - ground) * scale;
+      sh[i] += (sky + ground) * scale;
+      sh[i + 3] += slope * axis.y;
+      sh[i + 6] += slope * axis.z;
+      sh[i + 9] += slope * axis.x;
+    }
   }
 }
 
@@ -935,6 +947,8 @@ function requireNonNegative(name: string, value: number): number {
 
 /** Construction arguments shared by {@link PointLight} and {@link SpotLight}. */
 export interface PunctualLightOptions {
+  /** Optional authored distance exponent with a squared cutoff window and smooth spot penumbra. */
+  decay?: number;
   /**
    * Initial color, copied into the light's own array as linear-light RGB.
    * A CSS string is parsed as sRGB and decoded first (§60a). Defaults to
@@ -1152,6 +1166,8 @@ export abstract class PunctualLight extends Node {
    * window this switches on. Must be finite and non-negative.
    */
   range: number;
+  /** Explicit decay exponent selects the smooth authored falloff; undefined retains the native inverse-square window. */
+  declare decay?: number;
 
   /**
    * Whether this light casts a shadow (§69; W6.3). **Defaults to `false`** for
@@ -1170,6 +1186,8 @@ export abstract class PunctualLight extends Node {
     this.color = resolveLightColor(options.color);
     this.intensity = requireFinite("intensity", options.intensity ?? 1);
     this.range = requireNonNegative("range", options.range ?? 0);
+    if (options.decay !== undefined)
+      this.decay = requireNonNegative("decay", options.decay);
     this.castShadow = options.castShadow ?? false;
     this.shadow = new PunctualLightShadow(options.shadow);
   }
@@ -1279,6 +1297,11 @@ export interface SpotLightOptions extends PunctualLightOptions {
  * floodlight, not an error.
  */
 export class SpotLight extends PunctualLight {
+  /** Explicit shadow camera lens. Its far plane tracks a positive emitter range. */
+  declare shadowProjection?: {
+    readonly focus: number;
+    readonly aspect: number;
+  };
   readonly lightType = "spot" as const;
   /** Peak-normalized photometry. Polar angle runs across X, azimuth across Y. */
   iesMap: IesAngularTexture | null;
