@@ -375,3 +375,5 @@ Use a shared `createAudioBufferLoader(audioContext)` with `assets.load(url, load
 to fetch, decode and cache an AudioBuffer. The context's decoder selects supported
 formats and resamples to its sample rate. Call `player.stop(delay)` to schedule a
 stop on the context clock, or `player.stop()` for an immediate reset.
+
+`collectVertexDirections(buffer, draw, "normal" | "tangent", length, color)` appends vertex direction lines to a `DebugDrawBuffer`. Use a world-space debug overlay and collect again after changing the mesh or its ancestors. The segment length is measured in scene units.
