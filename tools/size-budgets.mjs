@@ -36,7 +36,8 @@
  * for prefiltered cubes. Restricting the GGX samples to the visible hemisphere
  * trimmed 20–30 B and improved the r187 pixel agreement. First 3D, particles,
  * UI and soft-body move from 60.05/60.02/68.60/58.19 kB to
- * 60.48/60.42/69.06/58.61 kB. Round those four limits up to 0.1 kB.
+ * 60.48/60.42/69.06/58.61 kB. Main’s child events take first 3D to
+ * 60,503 B in the combined build; its final ceiling is 60,510 B.
  *
  * Measure after `bun run examples:build` with `bun run size`. The numbers
  * below are the CI measurement from `cursor/browser-gate-after-76-8caa`

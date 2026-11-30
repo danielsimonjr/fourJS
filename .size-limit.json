@@ -6,7 +6,7 @@
   },
   {
     "path": "examples/first-3d-scene/dist/assets/*.js",
-    "limit": "60.5 kB",
+    "limit": "60.51 kB",
     "gzip": true
   },
   {
