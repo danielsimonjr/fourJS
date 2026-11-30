@@ -1,5 +1,5 @@
 import { jsonLoader, type AssetLoader } from "@fourjs/assets";
-import { srgbToLinear, type ColorRGB } from "@fourjs/math";
+import { Matrix3, srgbToLinear, type ColorRGB } from "@fourjs/math";
 import {
   StandardMaterial,
   UnlitMaterial,
@@ -112,7 +112,7 @@ const defaults: Document = {
   premultipliedAlpha: false,
 };
 
-/** Converts Three's centered scale-after-rotation matrix to native rotation-after-scale rows. */
+/** Preserves Three's centered scale-after-rotation UV transform. */
 function uv(definition: Document | undefined): TextureUvTransform | undefined {
   if (!definition) return undefined;
   const { channel = 0, mapping = 300, rotation = 0 } = definition;
@@ -122,27 +122,11 @@ function uv(definition: Document | undefined): TextureUvTransform | undefined {
   const [tx, ty] = pair(definition.offset ?? [0, 0], "offset");
   const [cx, cy] = pair(definition.center ?? [0, 0], "center");
   const angle = number(rotation, "rotation");
-  if (!channel && sx === 1 && sy === 1 && !tx && !ty && !angle)
-    return undefined;
-  const co = Math.cos(angle),
-    si = Math.sin(angle);
-  const a = sx * co,
-    b = sx * si,
-    c = -sy * si,
-    d = sy * co;
-  const rotationNative = a || c ? Math.atan2(c, a) : Math.atan2(-b, d);
-  const cos = Math.cos(rotationNative),
-    sin = Math.sin(rotationNative);
-  if (
-    Math.abs(cos * b + sin * d) >
-    1e-8 * Math.max(1, Math.abs(sx), Math.abs(sy))
-  )
-    fail("texture transform shear");
+  if (sx === 1 && sy === 1 && !tx && !ty && !angle)
+    return channel ? { texCoord: channel } : undefined;
   return {
     texCoord: channel,
-    rotation: rotationNative,
-    repeat: [cos * a + sin * c, -sin * b + cos * d],
-    offset: [tx + cx - a * cx - b * cy, ty + cy - c * cx - d * cy],
+    matrix: new Matrix3().setUvTransform(tx, ty, sx, sy, angle, cx, cy),
   };
 }
 
@@ -269,13 +253,7 @@ export function parseThreeMaterial(
       if (transform) transforms[slot] = transform;
     } else {
       config.lightMapChannel = transform?.texCoord ?? 0;
-      if (
-        transform &&
-        (transform.rotation ||
-          transform.offset?.some((n) => n !== 0) ||
-          transform.repeat?.some((n) => n !== 1))
-      )
-        fail("lightMap transform");
+      if (transform?.matrix) fail("lightMap transform");
     }
   }
   bind("map", get("map"));
