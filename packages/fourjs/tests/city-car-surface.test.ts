@@ -91,8 +91,10 @@ it("uses detailed surfaces in the city while preserving caller-owned paint overr
     ).toBe(true);
     expect(new Set(calls).size).toBe(calls.length);
     const sedan = vehicles.find((v) => v.name === "sedan")!;
-    expect(sedan.material).toBeInstanceOf(StandardMaterial);
-    const map = (sedan.material as StandardMaterial).map as Texture;
+    const material: unknown = sedan.material;
+    if (!(material instanceof StandardMaterial))
+      throw new Error("Expected standard sedan paint");
+    const map = material.map as Texture;
     expect(map.data).toBeTruthy();
     city.dispose();
     expect(map.disposed).toBe(true);
