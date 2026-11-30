@@ -33,6 +33,40 @@ export function registerGpuReadbackTest(): void {
     });
   });
 
+  test("planar reflection reverses the objects and clips across the mirror surface", async ({
+    page,
+  }, info) => {
+    const backend = info.project.name === "webgpu" ? "webgpu" : "webgl";
+    const result = await page.evaluate(
+      (b) => window.fourReflectionCameraProbe!(b as "webgl" | "webgpu"),
+      backend,
+    );
+    expect(result).toEqual([
+      [255, 0, 0, 255],
+      [0, 0, 0, 255],
+      [0, 255, 0, 255],
+    ]);
+  });
+
+  test("ambient occlusion darkens a depth crease and preserves planar surfaces in both projections", async ({
+    page,
+  }, info) => {
+    const results = await page.evaluate(
+      (b) => window.fourAmbientOcclusionProbe!(b as "webgl" | "webgpu"),
+      info.project.name === "webgpu" ? "webgpu" : "webgl",
+    );
+    for (const { raw, full, half, small, zero, crease } of results) {
+      expect(raw.slice(0, 3)).toEqual([255, 255, 255]);
+      expect(full[0]).toBeLessThan(248);
+      expect(half[0]).toBeGreaterThan(full[0]);
+      expect(full.slice(1)).toEqual(raw.slice(1));
+      expect(small).toEqual(raw);
+      expect(zero).toEqual(raw);
+      expect(crease[0]).toBeLessThan(249);
+      expect(crease[1]).toBe(255);
+      expect(crease[2]).toBe(255);
+    }
+  });
   test("depth of field moves focus between identical near and far bars in perspective and orthographic views", async ({
     page,
   }, info) => {
@@ -50,6 +84,23 @@ export function registerGpuReadbackTest(): void {
       expect(far.slice(2)).toEqual(raw.slice(2));
       expect(reset).toEqual(raw);
     }
+  });
+  test("world clipping matches depth, picking and shadow silhouettes with union and intersection planes", async ({
+    page,
+  }, info) => {
+    const r = await page.evaluate(
+      (b) => window.fourWorldClippingProbe!(b as "webgl" | "webgpu"),
+      info.project.name === "webgpu" ? "webgpu" : "webgl",
+    );
+    const red = [255, 0, 0],
+      blue = [0, 0, 255];
+    expect(r.union).toEqual([blue, blue, blue, red]);
+    expect(r.ids).toEqual([false, false, false, true]);
+    expect(r.intersection).toEqual([blue, red, red, red]);
+    expect(r.moved).toEqual([blue, blue, red, red]);
+    expect(r.shadows[0][0]).toBeGreaterThan(r.shadows[1][0] + 30);
+    expect(r.shadows[0][0]).toBeGreaterThan(r.shadows[2][0] + 30);
+    expect(r.reset).toEqual([red, red, red, red]);
   });
   test("loaded 3D color LUT preserves HDR, interpolates within its domain, clamps edges and resets", async ({
     page,
@@ -186,6 +237,19 @@ export function registerGpuReadbackTest(): void {
     expect(result.thick[0]).toBeGreaterThan(200);
     expect(result.thick[2]).toBe(0);
     expect(result.blocked).toEqual([0, 0, 0]);
+  });
+  test("authored signed tangent frames orient base and clearcoat normals", async ({
+    page,
+  }, info) => {
+    const r = await page.evaluate(
+      (b) => window.fourNormalFramesProbe!(b as "webgl" | "webgpu"),
+      info.project.name === "webgpu" ? "webgpu" : "webgl",
+    );
+    expect(Math.abs(r.authored - r.derivative)).toBeLessThanOrEqual(2);
+    expect(r.authored).toBeGreaterThan(r.turned + 10);
+    expect(r.mirrored).toBeGreaterThan(r.flipped + 15);
+    expect(r.coatMirrored).toBeGreaterThan(r.coatFlipped + 10);
+    expect(Math.abs(r.coatDerivative - r.coatAuthored)).toBeLessThanOrEqual(2);
   });
   test("anisotropy rotates directional GGX highlights with mapped tangent vectors", async ({
     page,
@@ -442,15 +506,16 @@ export function registerGpuReadbackTest(): void {
     page,
   }, info) => {
     test.skip(info.project.name === "webgpu", "WebXR base layers use WebGL");
-    expect(await page.evaluate(() => window.fourXrFramebufferProbe!())).toEqual(
-      [
+    for (const mode of ["base", "texture", "texture-array"] as const)
+      expect(
+        await page.evaluate((m) => window.fourXrFramebufferProbe!(m), mode),
+      ).toEqual([
         [255, 0, 0, 255],
         [0, 255, 0, 255],
         [0, 0, 0, 0],
         [64, 0, 0, 255],
         [128, 0, 0, 255],
-      ],
-    );
+      ]);
   });
 
   test("alpha cutouts preserve colour, depth, picking and shadow silhouettes", async ({

@@ -48,6 +48,14 @@ export { ComputeWorkloadRegistry } from "./compute-workloads.js";
 export type { ClipScope, RenderItemClip, RenderItemStencil } from "./clip.js";
 export { ClipPlaneAllocator, MAX_CLIP_PLANES } from "./clip.js";
 
+export {
+  setMaterialClippingPlanes,
+  type MaterialClipping,
+} from "./world-clipping.js";
+export {
+  createAmbientOcclusionPass,
+  type AmbientOcclusionOptions,
+} from "./ambient-occlusion.js";
 export { ColorLutEffect, type ColorLutSource } from "./color-lut.js";
 export {
   createDepthOfFieldPass,

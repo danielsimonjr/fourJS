@@ -69,6 +69,12 @@ these directions to the native upward V axis. `anisotropyMapFlipY` accepts
 a map authored in a downward V basis. Direct lights evaluate anisotropic GGX
 and environment reflections follow the bent reflection direction.
 
+Base and clearcoat normal maps use a mesh’s authored tangent direction and
+handedness when available. Without tangents, the renderer reconstructs the
+frame using the selected texture coordinates. Each layer’s map can use a
+downward-V convention through `normalMapFlipY` or `clearcoatNormalMapFlipY`.
+The glTF importer and exporter convert between the two conventions.
+
 ### Matcap shading
 
 `createMatcapMaterial({ matcap, color, map })` shades each normal with the corresponding point on a capture sphere. Register the node-material pipeline for the selected GPU backend. The capture path works on geometry without UVs. The optional albedo map uses the mesh UVs. Supply painted captures as sRGB and linear radiance as linear. The tint and albedo alpha control opacity. A graph can reuse the same coordinates with `builder.matcapUv()`. Scene snapshots resolve the material and its textures through the native resource catalog.

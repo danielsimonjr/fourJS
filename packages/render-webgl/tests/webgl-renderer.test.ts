@@ -833,6 +833,7 @@ let nextTestGeometryId = 0;
 
 /** A `BufferGeometry` reduced to what the backend reads (§53). */
 class TestGeometry {
+  tangents?: Float32Array;
   readonly id: string;
 
   version = 0;
@@ -1028,6 +1029,7 @@ class TestStandardMaterial {
 
   emissiveMap?: ItemTexture | null;
   normalMap?: ItemTexture | null;
+  clearcoatNormalMap?: ItemTexture | null;
   occlusionMap?: ItemTexture | null;
   normalScale = 1;
   occlusionStrength = 1;
@@ -13507,6 +13509,33 @@ describe("WebglRenderer.readPixels (§61, §92; 2026-08-29)", () => {
 });
 
 describe("Standard material normal and occlusion maps", () => {
+  it("selects signed authored frames independently for base and coat normals", async () => {
+    const { renderer, gl, camera } = await initialized();
+    const root = createRoot();
+    const geometry = litUvTriangleGeometry();
+    geometry.tangents = new Float32Array([1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, -1]);
+    const material = Object.assign(new TestStandardMaterial(), {
+      normalMapFlipY: true,
+      clearcoatNormalMapFlipY: true,
+    });
+    material.normalMap = new TestTexture().asTexture;
+    material.clearcoatNormalMap = new TestTexture().asTexture;
+    root.add(standardRenderable(geometry, material));
+    const draw = () => {
+      gl.reset();
+      renderer.render(root, [createView(camera)]);
+      return (
+        Number(uploadsAt(gl, standardUniforms(gl).get("specularMaps")).at(-1)) &
+        14336
+      );
+    };
+    expect(draw()).toBe(14336);
+    material.normalMap = null;
+    expect(draw()).toBe(12288);
+    material.clearcoatNormalMap = null;
+    expect(draw()).toBe(0);
+    renderer.dispose();
+  });
   it("packs anisotropy with sheen and film with independent view-local resources", async () => {
     const { renderer, gl, camera } = await initialized();
     const root = createRoot();
@@ -13741,7 +13770,10 @@ describe("Standard material normal and occlusion maps", () => {
     const program = StandardProgram.create(gl);
     const source = gl.callsOf("shaderSource")[1].args[1] as string;
     expect(source).toContain("dFdx(vWorldPosition)");
-    expect(source).toContain("frameLength <= 1e-20");
+    expect(source).toContain("if(frame.w==0.0)return n;");
+    expect(source.indexOf("dFdx(vWorldPosition)")).toBeLessThan(
+      source.indexOf("if (useNormalMap &&"),
+    );
     expect(source).toContain("diffuseColor * occlusion");
     expect(source).toContain(
       "vec4(shaded + emit, alphaMaskEnabled ? 1.0 : base.a)",

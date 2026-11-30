@@ -54,6 +54,8 @@ _Corrected 2026-08-09 (gap `R-26`): this section listed only `BufferGeometry` an
 
 ## Mesh simplification
 
+`splitMeshEdges(source, cutoffAngle, keepNormals = true)` retains indexed triangles and duplicates only vertices whose incident faces form separate shading groups. The cutoff angle is in radians. Nonindexed input first welds exact attribute matches, preserving authored seams. When rebuilding all base normals, welding disregards the old base normals. Base normals on split vertices are area-weighted. Unaffected vertices keep their authored normals unless `keepNormals` is false. Meshes without a normal stream retain that layout. Triangle order and all UV, skin, tangent and absolute morph streams are preserved.
+
 `simplifyGeometry(source, targetTriangles)` returns an independent indexed mesh for a lower level of detail. It ranks edge collapses by the error against original face planes, edge length, and changes in normals, both UV sets, color and skinning. Each retained vertex keeps its original base, skin and morph attributes. Nonindexed triangles first weld vertices with identical attributes.
 
 The builder preserves open boundary vertices, coincident indexed seams, and creases over 60 degrees. It rejects collapses that close a hole, duplicate a face or rotate a surviving face by over 60 degrees. These constraints can leave more triangles than requested. Zero-area triangles are removed. The topology and geometric checks use the base pose. Animated deformation and intersections between distant surfaces require application-specific verification.
@@ -92,6 +94,10 @@ from triangle positions, normals, and UVs. The fourth component gives the
 bitangent sign for mirrored charts. Indexed meshes share tangent contributions
 across incident faces. Assign the result to `geometry.tangents` to carry the frame through cloning, vertex remapping, affine baking, CPU skinning and GPU upload. glTF import and export reverse the handedness component to account for the native UV origin.
 
+`MarchingCubesField(resolution)` stores a cubic Float32 field of 4–256 samples per axis. Use `sample((x, y, z) => radius ** 2 - x*x - y*y - z*z)` for a sphere centered at the origin, or `addBall(x, y, z, strength, subtract)` for reciprocal metaballs with centers in normalized [0, 1] coordinates. Negative strengths carve cavities. `extract(isolation, maxTriangles)` returns independent nonindexed triangles with outward gradient normals. The default isolation is 80 for metaballs. Pass 0 for a signed field. The default triangle budget is 100,000 and the upper limit is one million.
+
+Sample coordinates follow `2 * index / resolution - 1`. Leave one sample of padding on each side for central differences. A surface crossing that inner domain boundary remains open. Ambiguous cube cases use the classic marching-cubes connectivity.
+
 Use `parametricGeometry((u, v, out) => out.set(u, v, u * v), slices, stacks)`
 to build a renderable UV patch. The builder generates positions, surface normals,
 texture coordinates and indexed triangles from the supplied function.
@@ -121,4 +127,8 @@ attribute tuples. Shared corners keep the first vertex in draw order.
 Differences in UVs, normals, colors, skinning or morph poses preserve seams.
 The default quantization step is 0.0001. Use zero for exact matching.
 
+Use `TubeBrush` to record 3D paint strokes. Set its `radius` and linear RGBA `color` before each `lineTo(point)`, and lift the pen with `moveTo(point)`. `buildGeometry()` creates an independent indexed mesh with hemispherical tips. Render it with vertex colors enabled.
+
 Use `splitConvexHull(hull, plane)` to cut a convex solid into closed positive and negative pieces in local coordinates. A tangent or disjoint plane returns the original solid on its occupied side. `measureConvexHull(piece)` returns its volume and centroid for assigning uniform-density masses, and `convexGeometry(piece)` builds its shaded surface.
+
+Use `boxLineGeometry({ width: 6, widthSegments: 3 })` to draw a box with rectangular grids on its faces. Each grid line spans a face, and shared box edges are drawn once.

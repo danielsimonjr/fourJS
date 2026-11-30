@@ -14,6 +14,7 @@ export { Geometry } from "./geometry.js";
 export { exportAsciiStl, exportBinaryStl, type StlMesh } from "./stl-export.js";
 export { decalGeometry, type DecalGeometryOptions } from "./decal.js";
 export { dashedLineGeometry, type DashedLineOptions } from "./dashed-line.js";
+export { boxLineGeometry, type BoxLineOptions } from "./box-lines.js";
 export { edgesGeometry, wireframeGeometry } from "./mesh-edges.js";
 export {
   exportGeometryGlb,
@@ -155,12 +156,14 @@ export {
   type RoundedBoxGeometryOptions,
 } from "./rounded-box.js";
 
+export { splitMeshEdges } from "./split-edges.js";
 export { creasedNormalsGeometry } from "./creased-normals.js";
 export { computeTangents } from "./tangent-frames.js";
 
 export { transformGeometry, centerGeometry } from "./transform-geometry.js";
 
 export { simplifyGeometry } from "./simplify.js";
+export { MarchingCubesField } from "./marching-cubes.js";
 export { parametricGeometry } from "./parametric.js";
 export {
   ConvexHull,
@@ -172,6 +175,8 @@ export { mergeGeometries } from "./merge-geometries.js";
 export { tessellateMesh } from "./tessellate-mesh.js";
 
 export { mergeVertices } from "./merge-vertices.js";
+
+export { TubeBrush } from "./tube-brush.js";
 
 export {
   splitConvexHull,

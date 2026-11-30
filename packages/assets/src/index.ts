@@ -278,4 +278,21 @@ export {
   type BvhJoint,
 } from "./bvh.js";
 
+export {
+  createNrrdLoader,
+  sliceNrrd,
+  nrrdWorldPoint,
+  type NrrdVolume,
+} from "./nrrd.js";
+
+export {
+  createTdsLoader,
+  type TdsAsset,
+  type TdsMesh,
+  type TdsMap,
+  type TdsMaterial,
+} from "./tds.js";
+
 export { createGcodeLoader, type GcodeAsset } from "./gcode.js";
+
+export { createMd2Loader, type Md2Asset } from "./md2.js";

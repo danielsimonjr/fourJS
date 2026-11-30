@@ -42,6 +42,23 @@ frame. Call `cancel()` to release a source early. Ending the session cancels
 all active sources and clears their results. Browser API behavior is covered
 by deterministic session fixtures. Physical AR surface detection is unverified.
 
+### Compositor projection layers
+
+Request the WebXR `"layers"` feature when creating the session. Pass
+`projectionLayer: { textureType: "texture-array" }` to
+`startWebXRPresentation` to render into each native view sub-image.
+`"texture"` selects 2D textures and is the projection-layer default.
+`scaleFactor` controls the requested resolution. The usual base-layer path
+remains available when the option is omitted.
+
+Use `projectionLayer.underlays` and `projectionLayer.overlays` to supply
+existing layers in back-to-front order around the scene. The presentation
+owns and destroys its projection layer. The caller owns the other layers and
+their content. `presentation.projectionLayer` exposes the native layer while
+presenting. Both packed 2D views and separate texture-array slices are covered
+by Chromium WebGL 2 readbacks with a simulated XR runtime. Physical headset
+composition, reprojection and display quality remain unverified.
+
 ### Per-eye depth sensing
 
 When requesting the session, include the `"depth-sensing"` feature and the
@@ -178,3 +195,7 @@ Add an `ArrowGuide` to a scene or parent node to mark a direction in its local c
 ## Inspecting joint poses
 
 Add a `SkeletonGuide` for a native skeleton to the scene, then call `guide.updatePose()` after sampling animation. Lines connect each joint to its nearest ancestor in the same rig, including across intermediate transform nodes. The guide can have its own transformed parent. Call `guide.dispose()` when removing it permanently.
+
+`new SceneCollisionIndex(root, include)` captures selected triangle renderables and their current world transforms into a shared spatial index. Query with rays, spheres or capsules. `sourceOf(triangleIndex)` identifies the original renderable and local face. `resolveCapsule(capsule, translation)` computes a correction across multiple surfaces and leaves the supplied capsule in place.
+
+Call `instantiateTds(asset, resolveTexture)` to build a scene from a decoded 3D Studio file. The root applies the file's unit scale. The optional resolver supplies externally owned diffuse and specular textures. The instance owns its meshes, geometries and materials.
