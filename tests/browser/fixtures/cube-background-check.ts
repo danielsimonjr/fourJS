@@ -321,7 +321,10 @@ export function registerCubeBackgroundTest(): void {
     const rows = await page.evaluate(async (gpu) => {
       const probe = (
         window as unknown as {
-          ssrGroundProbe(gpu: boolean, reverse: boolean): Promise<number[][]>;
+          ssrGroundProbe: (
+            gpu: boolean,
+            reverse: boolean,
+          ) => Promise<number[][]>;
         }
       ).ssrGroundProbe;
       return [...(await probe(gpu, false)), ...(await probe(gpu, true))];
