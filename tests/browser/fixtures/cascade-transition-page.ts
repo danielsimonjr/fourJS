@@ -105,6 +105,14 @@ export async function probeCascadeFade(backend: "webgl" | "webgpu") {
     const values = [];
     for (const depth of [1.75, 2, 2.5, 3, 3.25, 3.5, 3.75, 4, 4.25])
       values.push((await sampleRow(depth))[8]);
+    // Move the same sun into the extra-light slots with an unshadowed primary.
+    const primary = new SunLight({ castShadow: false });
+    scene.remove(sun);
+    scene.add(primary, sun);
+    const extraValues = [];
+    for (const depth of [1.75, 2, 2.5, 3, 3.25, 3.5, 3.75, 4, 4.25])
+      extraValues.push((await sampleRow(depth))[8]);
+    scene.remove(primary);
     receiver.visible = false;
     nodeReceiver.visible = true;
     const nodeValues = [];
@@ -114,6 +122,13 @@ export async function probeCascadeFade(backend: "webgl" | "webgpu") {
     nodeReceiver.visible = false;
     sun.shadow.cascadeFade = 0;
     const hard = (await sampleRow(3.75))[8];
+    receiver.visible = false;
+    nodeReceiver.visible = true;
+    const hardNode = [];
+    for (const depth of [1.75, 2.5, 3.75, 4.25])
+      hardNode.push((await sampleRow(depth))[8]);
+    receiver.visible = true;
+    nodeReceiver.visible = false;
     // With the light parallel to the camera, translating the receiver in depth
     // keeps each tile's filter pattern stationary while its blend weight changes.
     sun.shadow.cascadeFade = 0.5;
@@ -146,7 +161,9 @@ export async function probeCascadeFade(backend: "webgl" | "webgpu") {
     }
     return {
       values,
+      extraValues,
       nodeValues,
+      hardNode,
       hard,
       nearEdge,
       midpoint,
