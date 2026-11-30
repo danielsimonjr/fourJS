@@ -1,6 +1,8 @@
 import {
   AnimationClip,
   AnimationTrack,
+  BezierKeyframeTrack,
+  type AnimationTrackLike,
   vector3Adapter,
   numberAdapter,
 } from "@fourjs/animation";
@@ -114,6 +116,7 @@ it("exports Hermite derivatives and rejects tracks whose glTF representation wou
   root.transform.pivot.x = 0;
   for (const track of [
     new AnimationTrack({ ...options, interpolation: "cubic" }),
+    new BezierKeyframeTrack(options),
     new AnimationTrack({ ...options, path: "opacity" }),
     new AnimationTrack({ ...options, path: "nodes.2.transform.scale" }),
     new AnimationTrack({
@@ -160,7 +163,7 @@ it("validates morph bindings and combines separately timed native weight tracks"
       inTangents: times,
       outTangents: times,
     });
-  const encode = (tracks: AnimationTrack<number>[], target = mesh) =>
+  const encode = (tracks: AnimationTrackLike[], target = mesh) =>
     exportMeshSceneGlb(mesh, {
       animations: [
         { clip: new AnimationClip({ name: "morph", tracks }), target },
@@ -192,6 +195,7 @@ it("validates morph bindings and combines separately timed native weight tracks"
   expect(() => encode([scalar(2, [0, 1])])).toThrow(/Invalid/);
   expect(() => encode([a, scalar(1, [0, 1], "step")])).toThrow(/interpolation/);
   expect(() => encode([scalar(0, [0, 1], "cubic")])).toThrow(/interpolation/);
+  expect(() => encode([new BezierKeyframeTrack(a)])).toThrow(/interpolation/);
   expect(() =>
     encode([scalar(0, [0, 1], "hermite"), scalar(1, [0, 0.3, 1], "hermite")]),
   ).toThrow(/aligned/);

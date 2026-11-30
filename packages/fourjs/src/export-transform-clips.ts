@@ -61,6 +61,7 @@ export function exportTransformClips(
           : undefined;
       if (
         track.interpolation === "cubic" ||
+        track.interpolation === "bezier" ||
         (track.interpolation === "hermite" && !hermite)
       )
         throw new RangeError(

@@ -1,4 +1,4 @@
-import type { Matrix4, DepthRange } from "@fourjs/math";
+import type { Matrix4, DepthRange, Vector3 } from "@fourjs/math";
 import type { GaussianRasterSource } from "./gaussian-source.js";
 
 /** Visits visible centers with their projected covariance in pixel units. */
@@ -19,6 +19,8 @@ export function projectGaussians(
     c: number,
     det: number,
   ) => void,
+  localEye?: Readonly<Pick<Vector3, "x" | "y" | "z">>,
+  localToWorld?: Matrix4,
 ) {
   const { positions, covariances, colors } = source,
     n = positions.length / 3;
@@ -31,6 +33,12 @@ export function projectGaussians(
   const e = localToClip.elements,
     depth = new Float64Array(n),
     order = new Uint32Array(n);
+  const radial = source.sortingMethod === "cameraDistance";
+  if (radial && !localEye)
+    throw new RangeError(
+      "Radial Gaussian sorting requires a local camera position.",
+    );
+  const world = localToWorld?.elements;
   const minZ = depthRange === "zero-to-one" ? 0 : -1;
   let visible = 0;
   for (let i = 0; i < n; i++) {
@@ -40,7 +48,16 @@ export function projectGaussians(
       w = e[3] * x + e[7] * y + e[11] * z + e[15];
     const ndc = (e[2] * x + e[6] * y + e[10] * z + e[14]) / w;
     if (w > 0 && ndc >= minZ && ndc <= 1 && colors[4 * i + 3]) {
-      depth[i] = ndc;
+      if (radial) {
+        const dx = x - localEye!.x,
+          dy = y - localEye!.y,
+          dz = z - localEye!.z;
+        // Translation cancels for the displacement. Keep the world's metric under parent scale or shear.
+        const wx = world ? world[0] * dx + world[4] * dy + world[8] * dz : dx;
+        const wy = world ? world[1] * dx + world[5] * dy + world[9] * dz : dy;
+        const wz = world ? world[2] * dx + world[6] * dy + world[10] * dz : dz;
+        depth[i] = wx * wx + wy * wy + wz * wz;
+      } else depth[i] = ndc;
       order[visible++] = i;
     }
   }
@@ -74,6 +91,9 @@ export function projectGaussians(
       c = covariance(i, jy, jy) + 0.3,
       det = a * c - b * b;
     if (!(det > 0 && a > 0 && c > 0)) continue;
-    visit(i, px, py, depth[i], a, b, c, det);
+    const zNdc = radial
+      ? (e[2] * x + e[6] * y + e[10] * z + e[14]) / w
+      : depth[i];
+    visit(i, px, py, zNdc, a, b, c, det);
   }
 }
