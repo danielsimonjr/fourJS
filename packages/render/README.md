@@ -46,7 +46,7 @@ renderer.renderEffect({
 });
 ```
 
-Register the WebGL effect pipeline with `registerEffectPipeline()` before rendering the pass. Exposure scales linear RGB. Select `"reinhard"`, the Narkowicz fitted `"aces"`, the filmic `"cineon"`, or Khronos PBR `"neutral"` to compress highlights. Neutral also desaturates bright colors. The default uses unit exposure and applies sRGB encoding. All operators preserve alpha. Read an HDR target with `new Float32Array(await renderer.readPixels(hdr))` to inspect its stored linear values.
+Register the WebGL effect pipeline with `registerEffectPipeline()` before rendering the pass. Exposure scales linear RGB. Select clamped `"linear"`, `"reinhard"`, Narkowicz `"aces"`, Three.js ACES `"aces-filmic"`, `"agx"`, `"cineon"`, or Khronos PBR `"neutral"`. ACES filmic and AgX transform linear RGB primaries while compressing highlights. Neutral also desaturates bright colors. The default uses unit exposure and applies sRGB encoding. All operators preserve alpha. Read an HDR target with `new Float32Array(await renderer.readPixels(hdr))` to inspect its stored linear values.
 
 ## Staged / not yet implemented
 

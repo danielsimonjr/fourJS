@@ -1351,6 +1351,15 @@ export function registerGpuReadbackTest(): void {
       (b) => window.fourHdrOutputProbe!(b),
       info.project.name === "webgpu" ? ("webgpu" as const) : ("webgl" as const),
     );
+    expect(result.peaks[0]).toBeGreaterThan(1.8);
+    expect(result.peaks[1]).toBe(1);
+    for (const sample of result.comparisons) {
+      for (let k = 0; k < 4; k++)
+        expect(
+          Math.abs(sample.actual[k] - sample.expected[k]),
+          JSON.stringify(sample),
+        ).toBeLessThanOrEqual(1);
+    }
     expect(result.floating).toBe(true);
     expect(result.stored).toEqual([4, 1, 0.25, 1]);
     expect(result.exrPixel).toEqual(result.stored);
