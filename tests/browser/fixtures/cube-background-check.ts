@@ -374,6 +374,20 @@ export function registerCubeBackgroundTest(): void {
         pixels.join(","),
       ).toBeLessThanOrEqual(1);
   });
+  test("runtime scalar conditions select per-fragment values like r187 TSL", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "shader-mat2-page.ts", "[data-shader-mat2='ready']");
+    const frames = await page.evaluate(
+      (gpu) => window.shaderMat2Probe(gpu, true),
+      info.project.name === "webgpu",
+    );
+    for (const { actual, expected } of frames) expect(actual).toEqual(expected);
+    expect(frames[0].actual).not.toEqual(frames[1].actual);
+    expect(frames[1].actual.slice(0, 4)).not.toEqual(
+      frames[1].actual.slice(12, 16),
+    );
+  });
   test("mat2 material uniforms and matrix products match r187 TSL", async ({
     page,
   }, info) => {
