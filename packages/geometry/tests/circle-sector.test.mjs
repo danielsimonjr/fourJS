@@ -31,3 +31,8 @@ it.each([2, -1, 0, 2 * Math.PI, -2 * Math.PI])(
     ref.dispose();
   },
 );
+
+it("rejects nonfinite angles before constructing the circle", () => {
+  expect(() => circleGeometry2D({ thetaStart: NaN })).toThrow(RangeError);
+  expect(() => circleGeometry2D({ thetaLength: Infinity })).toThrow(RangeError);
+});
