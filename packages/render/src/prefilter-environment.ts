@@ -1,3 +1,4 @@
+import { cubeFaceRay } from "./cube-face-ray.js";
 import { Vector3 } from "@fourjs/math";
 import { decodeFloat16, encodeFloat16, float16Words } from "./float16.js";
 import { SHADOW_CUBE_FACES } from "./shadow-atlas.js";
@@ -84,16 +85,6 @@ function faceOf(x: number, y: number, z: number): number {
   return z >= 0 ? 4 : 5;
 }
 
-/** World-space direction at a cube coordinate, including neighbours across a face edge. */
-function faceRay(face: number, s: number, t: number, out: Vector3): Vector3 {
-  const { forward, right, up } = SHADOW_CUBE_FACES[face];
-  return out.set(
-    forward[0] + s * right[0] + t * up[0],
-    forward[1] + s * right[1] + t * up[1],
-    forward[2] + s * right[2] + t * up[2],
-  );
-}
-
 /** Seam-aware bilinear sampler over the six native face arrays. */
 class CubeSampler {
   readonly #data: Float32Array;
@@ -122,7 +113,7 @@ class CubeSampler {
   #offset(face: number, col: number, row: number): number {
     const size = this.edge;
     if (col < 0 || row < 0 || col >= size || row >= size) {
-      const { x, y, z } = faceRay(
+      const { x, y, z } = cubeFaceRay(
         face,
         1 - (2 * (col + 0.5)) / size,
         1 - (2 * (row + 0.5)) / size,
@@ -277,7 +268,7 @@ function filterLevel(
   for (let f = 0; f < 6; f++)
     for (let row = 0; row < edge; row++)
       for (let col = 0; col < edge; col++) {
-        faceRay(
+        cubeFaceRay(
           f,
           1 - (2 * (col + 0.5)) / edge,
           1 - (2 * (row + 0.5)) / edge,

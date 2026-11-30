@@ -174,3 +174,7 @@ Create one `AfterimagePass(damp)` per independent view. After drawing the curren
 `new FrustumArray().setFromCameras(views, depthRange)` caches the union of native cameras or viewports for visibility queries. Each viewport may override `depthRange`. Query points, spheres, axis-aligned boxes, native renderables or sprites in world space. Refresh the collection after changing a camera. An empty collection has no visible points or objects.
 
 `setBoxFromObject(box, root)` replaces a world-space Box3 with the bounds of the root and its descendants. `expandBoxByObject(box, root)` adds the subtree to the existing box. Both include geometry on hidden nodes and hidden batch instances. The default transforms cached local boxes. Pass `true` as the third argument for tighter bounds computed from individual posed vertices. Skinning and morphing follow the current pose in either mode.
+
+### Atmospheric sky
+
+`new AtmosphericSky({ sunPosition: [1, 0.25, -1] })` bakes Y-up daylight scattering into a linear RGBA16F cube. Pass `sky.texture` to `setCubeBackground` or `setEnvironmentLight`. Use `sky.update({ turbidity, rayleigh, mieCoefficient, mieDirectionalG })` when the weather or sun changes. Existing scene bindings see the refreshed texture. An overhead sun is the default. A sun position below the horizon also controls twilight fade through its height, as in r187. Set `showSunDisc: false` for diffuse lighting, or increase `faceSize` to resolve the small solar disc between texel centers. Call `sky.dispose()` to release the cube.
