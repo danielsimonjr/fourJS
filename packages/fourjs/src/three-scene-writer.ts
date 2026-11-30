@@ -24,7 +24,7 @@ export interface ThreeSceneWriteOptions {
 
 function color(rgb: ArrayLike<number>): number {
   const channel = (i: number) =>
-    Math.round(255 * Math.min(1, Math.max(0, linearToSrgb(rgb[i]!))));
+    Math.round(255 * Math.min(1, Math.max(0, linearToSrgb(rgb[i]))));
   return (channel(0) << 16) | (channel(1) << 8) | channel(2);
 }
 
@@ -164,6 +164,7 @@ export function writeThreeObject(
     } else if (node.constructor === Mesh || node.constructor === Renderable) {
       const mesh = node as Renderable<Material | readonly Material[]>;
       const g = mesh.geometry;
+      const slots = mesh.material;
       if (mesh instanceof Mesh && mesh.skeleton)
         throw new TypeError("Three scene export requires an unskinned mesh.");
       result.type =
@@ -185,9 +186,7 @@ export function writeThreeObject(
       };
       result.geometry = g.id;
       result.material =
-        mesh.material instanceof Material
-          ? material(mesh.material)
-          : mesh.material.map(material);
+        slots instanceof Material ? material(slots) : slots.map(material);
       result.frustumCulled = mesh.frustumCulled;
       result.castShadow = mesh.castShadow;
       result.receiveShadow = mesh.receiveShadow;
