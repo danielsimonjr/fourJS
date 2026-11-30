@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Texture } from "@fourjs/render";
+import { ArrayTexture, Texture } from "@fourjs/render";
 import { Rectangle2 } from "@fourjs/math";
 import { WgpuTextureCache } from "../src/wgpu-texture.js";
 import { createRecordingGpu } from "../../../tests/integration/helpers/recording-gpu.js";
@@ -94,3 +94,43 @@ it.each(["r8unorm", "rg8unorm"] as const)(
     cache.dispose();
   },
 );
+
+it("writes sparse layers once and regenerates only their native mip views", () => {
+  const gpu = createRecordingGpu(),
+    cache = new WgpuTextureCache(gpu.device!);
+  const data = Uint8Array.from({ length: 48 }, (_, i) => i);
+  const t = new ArrayTexture({
+    width: 2,
+    height: 2,
+    depth: 3,
+    data,
+    mipmaps: true,
+  });
+  const initial = cache.acquireResource(t)!;
+  const oldViews = gpu.countOf("texture.createView");
+  for (const layer of [2, 0, 2]) t.addLayerUpdate(layer);
+  expect(cache.acquireResource(t)!.texture).toBe(initial.texture);
+  const writes = gpu.callsOf("queue.writeTexture");
+  expect(writes).toHaveLength(3);
+  expect(writes.slice(1).map((c) => [c.args[0], c.args[1], c.args[3]])).toEqual(
+    [2, 0].map((layer) => [
+      { texture: initial.texture, origin: [0, 0, layer] },
+      Array.from(data.slice(layer * 16, layer * 16 + 16)),
+      [2, 2, 1],
+    ]),
+  );
+  expect(
+    gpu
+      .callsOf("texture.createView")
+      .slice(oldViews)
+      .map(
+        (call) => (call.args[1] as { baseArrayLayer: number }).baseArrayLayer,
+      ),
+  ).toEqual([2, 2, 0, 0]);
+  const slower = new WgpuTextureCache(gpu.device!);
+  slower.acquireResource(t);
+  expect(gpu.callsOf("queue.writeTexture").at(-1)!.args[3]).toEqual([2, 2, 3]);
+  cache.dispose();
+  slower.dispose();
+  t.dispose();
+});

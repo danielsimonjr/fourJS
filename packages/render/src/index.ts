@@ -589,4 +589,6 @@ export {
   type CameraFacingSpriteOptions,
 } from "./camera-facing-sprite.js";
 
+export { ArrayTexture } from "./array-texture.js";
+
 export { filmicToneShader } from "./filmic-tone-shader.js";

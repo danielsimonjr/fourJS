@@ -97,7 +97,7 @@ declare global {
 }
 window.probeMrt = probeMrt;
 
-import { Texture, TextureSliceTarget } from "@fourjs/render";
+import { ArrayTexture, Texture, TextureSliceTarget } from "@fourjs/render";
 import {
   copyWebglTextureSlice,
   readWebglTextureSlice,
@@ -214,3 +214,47 @@ declare global {
   }
 }
 window.probeSlice = probeSlice;
+
+async function probeArrayUpdate(backend: "webgl" | "webgpu") {
+  const renderer =
+    backend === "webgl" ? new WebglRenderer() : new WebgpuRenderer();
+  const data = new Uint8Array(3 * 16);
+  const texture = new ArrayTexture({
+    width: 2,
+    height: 2,
+    depth: 3,
+    data,
+    mipmaps: true,
+    colorSpace: "linear",
+  });
+  const read = async (layer: number, mipLevel: number) => {
+    const slice = { texture, layer, mipLevel };
+    const bytes =
+      renderer instanceof WebglRenderer
+        ? readWebglTextureSlice(renderer, slice)
+        : await readWebgpuTextureSlice(renderer, slice);
+    return Array.from(new Uint8Array(bytes));
+  };
+  try {
+    await renderer.initialize({ canvas: document.createElement("canvas") });
+    await read(0, 0);
+    data.fill(73, 16, 32);
+    data.fill(117, 32);
+    texture.addLayerUpdate(2);
+    return [
+      await read(2, 0),
+      await read(1, 0),
+      await read(2, 1),
+      await read(1, 1),
+    ];
+  } finally {
+    renderer.dispose();
+    texture.dispose();
+  }
+}
+declare global {
+  interface Window {
+    probeArrayUpdate: typeof probeArrayUpdate;
+  }
+}
+window.probeArrayUpdate = probeArrayUpdate;
