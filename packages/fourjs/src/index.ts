@@ -285,6 +285,8 @@ export {
 
 export type { ColladaJointControl } from "./collada-joints.js";
 
+export { collectVertexDirections } from "./vertex-directions.js";
+
 export {
   createAnimationPathGuide,
   type AnimationPathGuideOptions,
