@@ -21,7 +21,7 @@ import type { Vector3 } from "./vector3.js";
  * is equally the leaf of a future BVH walk and the whole of the linear scan
  * `@fourjs/render`'s per-view list does today.
  *
- * ## Why a sphere is the only volume it accepts
+ * ## Bounding volumes
  *
  * A sphere is invariant under rotation, so a world-space bounding sphere is one
  * point transform and one scalar — where a world-space AABB has to be
@@ -34,7 +34,8 @@ import type { Vector3 } from "./vector3.js";
  * costs a missing object**, and only one of those is a bug.
  *
  * `@fourjs/render`'s `computeWorldBoundingSphere` is the producer; it derives the
- * sphere from §53's cached local AABB.
+ * sphere from §53's cached local AABB. For world-space axis-aligned bounds use
+ * {@link Frustum.intersectsBox}. For a single point use {@link Frustum.containsPoint}.
  *
  * ## Storage
  *

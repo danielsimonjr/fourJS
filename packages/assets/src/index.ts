@@ -428,6 +428,7 @@ export {
   type VrmlTransform,
   type VrmlAppearance,
 } from "./vrml.js";
+export type { VrmlPixelImage } from "./vrml-pixels.js";
 export type { VrmlGeometry } from "./vrml-geometry.js";
 
 export type { VrmlPrimitive } from "./vrml-primitive.js";
