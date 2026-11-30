@@ -1711,4 +1711,14 @@ export function registerGpuReadbackTest(): void {
     expect(result.visible).toBeGreaterThan(40);
     expect(result.different).toBeLessThanOrEqual(2);
   });
+  test("eroded terrain renders the r187 ridge silhouette", async ({
+    page,
+  }, info) => {
+    const result = await page.evaluate(
+      (gpu) => window.fourGeneratedForest!(gpu ? "webgpu" : "webgl", true),
+      info.project.name === "webgpu",
+    );
+    expect(result.visible).toBeGreaterThan(40);
+    expect(result.different).toBeLessThanOrEqual(2);
+  });
 }
