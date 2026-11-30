@@ -1,6 +1,5 @@
 import { FbxModelTable } from "./fbx-model.js";
 import type { TextDecodeLike } from "./content-hash.js";
-import type { FbxMesh } from "./fbx.js";
 import { ModelBudget, modelError } from "./model-package.js";
 
 const magic = "Kaydara FBX Binary  \0\x1a\0";
@@ -45,7 +44,7 @@ async function inflate(bytes: Uint8Array<ArrayBuffer>, size: number) {
 }
 
 /** Reads mesh nodes using absolute record offsets and skips unrelated subtrees. */
-export async function binaryFbxMeshes(
+export async function binaryFbxMeshes<Mesh>(
   bytes: ArrayBuffer,
   decode: TextDecodeLike,
   budget: ModelBudget,
@@ -55,7 +54,7 @@ export async function binaryFbxMeshes(
     coords: Float64Array,
     polygons: Int32Array,
     budget: ModelBudget,
-  ) => FbxMesh,
+  ) => Mesh,
   table: FbxModelTable,
 ) {
   const view = new DataView(bytes);
@@ -157,7 +156,7 @@ export async function binaryFbxMeshes(
     if (at !== n.children) invalid("Trailing FBX model properties.");
     return out;
   }
-  const meshes: FbxMesh[] = [];
+  const meshes: Mesh[] = [];
   let found = false;
   for (const root of nodes(27, bytes.byteLength)) {
     if (root.key === "Connections")
