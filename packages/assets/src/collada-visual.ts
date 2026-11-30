@@ -1,3 +1,4 @@
+import { readColladaKinematics } from "./collada-kinematics.js";
 import {
   readColladaSkins,
   type ColladaSkin,
@@ -56,6 +57,7 @@ export interface ColladaSceneNode {
 }
 /** Selected hierarchy, document units and shared geometry library. */
 export interface ColladaScene {
+  kinematics?: ReturnType<typeof readColladaKinematics>;
   materials: ReadonlyMap<string, ColladaMaterial>;
   animations: readonly ColladaAnimationClip[];
   cameras: ReadonlyMap<string, ColladaCamera>;
@@ -287,6 +289,7 @@ export function buildVisualScene(
     return node;
   }
   return {
+    kinematics: readColladaKinematics(root, budget),
     animations: readColladaAnimations(root, budget),
     materials: readColladaMaterials(root, budget),
     ...optics,
@@ -382,4 +385,19 @@ export function applyColladaTransformAnimation(
   scene.nodes.forEach(visit);
   for (const [node, matrix] of matrices) node.matrix.set(matrix);
   return matrices.size;
+}
+
+/** Compose an ordered visual transform stack with per-operation joint overrides. */
+export function composeColladaJointMatrix(
+  node: ColladaSceneNode,
+  overrides: ReadonlyMap<string, readonly number[]>,
+): Float32Array {
+  let result: Float32Array = identity();
+  for (const op of node.transforms) {
+    const values = op.sid ? (overrides.get(op.sid) ?? op.values) : op.values;
+    result = multiplyModelMatrices(result, transform(op.kind, values), () =>
+      reject("COLLADA joint transform overflow."),
+    );
+  }
+  return result;
 }

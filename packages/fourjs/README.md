@@ -375,3 +375,9 @@ Use a shared `createAudioBufferLoader(audioContext)` with `assets.load(url, load
 to fetch, decode and cache an AudioBuffer. The context's decoder selects supported
 formats and resamples to its sample rate. Call `player.stop(delay)` to schedule a
 stop on the context clock, or `player.stop()` for an immediate reset.
+
+Skinned COLLADA draws use each controller instance’s bound skeleton, material and UV channel. `syncTransforms()` resamples joint-deformed positions and authored normals after joint animation. A skin targeting a morph controller also exposes an independent `setWeights()` handle in `morphs`. Posed vertices are expressed in document world coordinates, so the scene’s axis and unit conversion applies once.
+
+For a DAE with an active kinematics scene, `instantiateCollada(asset).joints` maps each `model/joint/axis` SID path to a native joint control. Read `position` or call `setPosition(value)` in degrees for revolute joints and authored document units for prismatic joints. The control enforces the authored limits and updates the bound transform in its original position in the node's transform stack. Each instantiated scene owns its joint positions.
+
+`createAnimationPathGuide(clip, trackPath, options)` samples the selected vector position track over the clip’s duration. Add the returned `scene` to the animated node’s parent. The `line` and optional `markers` expose their materials for editing. Call `dispose()` to release the guide.

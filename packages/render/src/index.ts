@@ -467,3 +467,9 @@ export {
 } from "./bounds-visibility.js";
 
 export { IesProfileBank } from "./ies-bank.js";
+
+export {
+  BatchedMesh,
+  type BatchedMeshOptions,
+  type BatchSortMode,
+} from "./batched-mesh.js";

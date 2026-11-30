@@ -1,3 +1,4 @@
+import { probeBatchedMesh } from "./batched-mesh-page.js";
 import { probeColladaOptics } from "./collada-optics-page.js";
 import { probeUltraHdr } from "./ultra-hdr-page.js";
 import { probeDiffuseRoughness } from "./diffuse-roughness-page.js";
@@ -25,6 +26,7 @@ import { probeInstancedGltf } from "./instanced-gltf-page.js";
 import { probeMeshoptGltf } from "./meshopt-gltf-page.js";
 import { probeQuantizedGltf } from "./quantized-gltf-page.js";
 import { probeSkinnedGltf } from "./skinned-gltf-page.js";
+import { probeColladaSkin } from "./collada-skin-page.js";
 import { probeUsdScene } from "./usd-scene-page.js";
 import { probeShadowReceiver } from "./shadow-receiver-page.js";
 import { probeIndirectDraws } from "./indirect-page.js";
@@ -77,8 +79,10 @@ declare global {
     fourIridescenceProbe?: typeof probeIridescence;
     fourAnisotropyProbe?: typeof probeAnisotropy;
     fourNormalFramesProbe?: typeof probeNormalFrames;
+    fourColladaSkinProbe?: typeof probeColladaSkin;
     fourUsdSceneProbe?: typeof probeUsdScene;
     fourSkinnedGltfProbe?: typeof probeSkinnedGltf;
+    fourBatchedMeshProbe?: typeof probeBatchedMesh;
     fourInstancedGltfProbe?: typeof probeInstancedGltf;
     fourQuantizedGltfProbe?: typeof probeQuantizedGltf;
     fourMeshoptGltfProbe?: typeof probeMeshoptGltf;
@@ -122,6 +126,7 @@ window.fourClearcoatProbe = probeClearcoat;
 window.fourIridescenceProbe = probeIridescence;
 window.fourAnisotropyProbe = probeAnisotropy;
 window.fourNormalFramesProbe = probeNormalFrames;
+window.fourColladaSkinProbe = probeColladaSkin;
 window.fourUsdSceneProbe = probeUsdScene;
 window.fourSkinnedGltfProbe = probeSkinnedGltf;
 window.fourInstancedGltfProbe = probeInstancedGltf;
@@ -302,3 +307,5 @@ declare global {
   }
 }
 window.fourColladaOpticsProbe = probeColladaOptics;
+
+window.fourBatchedMeshProbe = probeBatchedMesh;

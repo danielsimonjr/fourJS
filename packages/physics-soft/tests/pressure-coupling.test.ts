@@ -1,9 +1,5 @@
 import { FourError } from "@fourjs/core";
-import {
-  Vector3,
-  constructionCount,
-  resetConstructionCount,
-} from "@fourjs/math";
+import { constructionCount, resetConstructionCount } from "@fourjs/math";
 import type { PhysicsWorld } from "@fourjs/physics";
 import { Group, type Node } from "@fourjs/scene";
 import { describe, expect, it } from "vitest";
@@ -328,7 +324,6 @@ describe("one-way rigid coupling", () => {
     resetConstructionCount();
     run(a.system, 100);
     expect(constructionCount()).toBe(0);
-    void Vector3;
   });
 });
 
