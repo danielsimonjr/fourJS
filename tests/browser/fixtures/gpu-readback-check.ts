@@ -1,10 +1,12 @@
+import { createServer, type Server } from "node:http";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
 import { build } from "vite";
 
 export function registerGpuReadbackTest(): void {
-  let code: string;
+  let server: Server;
+  let url: string;
   test.beforeAll(async () => {
     const result = await build({
       logLevel: "error",
@@ -22,16 +24,43 @@ export function registerGpuReadbackTest(): void {
     });
     const output = Array.isArray(result) ? result[0] : result;
     if (!("output" in output)) throw new Error("Missing fixture bundle");
-    code = output.output
+    const code = output.output
       .filter((chunk) => chunk.type === "chunk")
       .map((chunk) => chunk.code)
       .join("\n");
+    const bundle = Buffer.from(code);
+    server = createServer((request, response) => {
+      if (request.url === "/fixture.js") {
+        response
+          .writeHead(200, { "content-type": "text/javascript" })
+          .end(bundle);
+      } else if (request.url === "/") {
+        response
+          .writeHead(200, { "content-type": "text/html" })
+          .end(
+            '<!doctype html><body><script type="module" src="/fixture.js"></script></body>',
+          );
+      } else {
+        response.writeHead(404).end();
+      }
+    });
+    await new Promise<void>((resolve, reject) => {
+      server.once("error", reject);
+      server.listen(0, "127.0.0.1", resolve);
+    });
+    const address = server.address();
+    if (!address || typeof address === "string")
+      throw new Error("Missing fixture server port.");
+    url = "http://127.0.0.1:" + address.port + "/";
   });
-
+  test.afterAll(async () => {
+    if (server?.listening)
+      await new Promise<void>((resolve, reject) =>
+        server.close((error) => (error ? reject(error) : resolve())),
+      );
+  });
   test.beforeEach(async ({ page }) => {
-    await page.goto("http://localhost:4173/");
-    await page.setContent("<!doctype html><body></body>");
-    await page.addScriptTag({ type: "module", content: code });
+    await page.goto(url);
     await page.waitForSelector("body[data-readback-ready='1']", {
       state: "attached",
     });
