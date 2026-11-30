@@ -293,7 +293,6 @@ import {
 } from "./wgpu-stencil.js";
 import {
   WgpuTextureCache,
-  COMPRESSED_FORMAT_FEATURES,
   supportedCompressedFormats,
   type WgpuCacheableTexture,
   type WgpuTextureRecord,
@@ -573,10 +572,9 @@ function readCapabilities(device: GpuDevice): RendererCapabilities {
     maxTextureSize: limit("maxTextureDimension2D"),
     // R-30c: the compressed engine formats this device can upload follow
     // "rgba8", from its texture-compression-* features.
-    textureFormats: Object.freeze([
-      "rgba8",
-      ...supportedCompressedFormats(features),
-    ]),
+    get textureFormats() {
+      return Object.freeze(["rgba8", ...supportedCompressedFormats(features)]);
+    },
     multisampling: true,
     maxSamples: 4,
     floatRenderTargets: true,
@@ -585,9 +583,9 @@ function readCapabilities(device: GpuDevice): RendererCapabilities {
     computeShaders: limit("maxComputeWorkgroupSizeX") > 0,
     indirectDraw: true,
     particleDepthCollision: limit("maxComputeWorkgroupSizeX") > 0,
-    compressedTextureFormats: Object.freeze(
-      supportedCompressedFormats(features),
-    ),
+    get compressedTextureFormats() {
+      return Object.freeze(supportedCompressedFormats(features));
+    },
     shaderPrecision: "highp",
     maxUniformBufferBytes: limit("maxUniformBufferBindingSize"),
     maxBindings: limit("maxBindingsPerBindGroup"),
@@ -1205,7 +1203,11 @@ export class WebgpuRenderer implements Renderer {
 
     const timestampQueries = adapter.features?.has("timestamp-query") === true;
     const requiredFeatures = timestampQueries ? ["timestamp-query"] : [];
-    for (const feature of new Set(Object.values(COMPRESSED_FORMAT_FEATURES))) {
+    for (const feature of [
+      "texture-compression-bc",
+      "texture-compression-etc2",
+      "texture-compression-astc",
+    ]) {
       if (adapter.features?.has(feature)) requiredFeatures.push(feature);
     }
     if (this.#reversedDepth && adapter.features?.has("depth32float-stencil8")) {

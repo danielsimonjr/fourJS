@@ -152,27 +152,20 @@ export type WgpuCacheableTexture = NonNullable<
 >;
 
 /** Maps the WebGPU format families BC, ETC2/EAC and ASTC to their device features. */
-export const COMPRESSED_FORMAT_FEATURES: Readonly<Record<string, string>> =
-  Object.freeze(
-    Object.fromEntries(
-      Object.keys(textureBlockLayouts).map((name) => [
-        name,
-        name.startsWith("bc")
-          ? "texture-compression-bc"
-          : name.startsWith("astc")
-            ? "texture-compression-astc"
-            : "texture-compression-etc2",
-      ]),
-    ),
-  );
-
+export function compressedFeature(name: string): string {
+  return name.startsWith("bc")
+    ? "texture-compression-bc"
+    : name.startsWith("astc")
+      ? "texture-compression-astc"
+      : "texture-compression-etc2";
+}
 /** The engine names this device can upload, from its feature set (§62). */
 export function supportedCompressedFormats(
   features: { has(name: string): boolean } | undefined,
 ): readonly string[] {
-  return Object.entries(COMPRESSED_FORMAT_FEATURES)
-    .filter(([, feature]) => features?.has(feature) === true)
-    .map(([format]) => format);
+  return Object.keys(textureBlockLayouts).filter((name) =>
+    features?.has(compressedFeature(name)),
+  );
 }
 
 /** Bytes per texel of the two formats this tier allocates (§60a). */
@@ -930,9 +923,7 @@ export class WgpuTextureCache {
       carried.format !== undefined &&
       carried.format !== "rgba8unorm" &&
       carried.levels != null &&
-      this.#device.features?.has(
-        COMPRESSED_FORMAT_FEATURES[carried.format] ?? "",
-      ) === true
+      this.#device.features?.has(compressedFeature(carried.format)) === true
         ? carried.levels
         : null;
     if (
@@ -945,7 +936,7 @@ export class WgpuTextureCache {
       devWarnOnce(
         `wgpu-compressed-missing:${carried.format}`,
         `§77: compressed texture format "${carried.format}" needs the ` +
-          `"${COMPRESSED_FORMAT_FEATURES[carried.format] ?? "unknown"}" device ` +
+          `"${compressedFeature(carried.format)}" device ` +
           "feature, which this device lacks; the texture is allocated empty.",
       );
     }
@@ -986,21 +977,20 @@ export class WgpuTextureCache {
     });
 
     if (compressedLevels !== null) {
-      const layout = textureBlockLayouts[carried.format as TextureBlockFormat];
+      const [, blockBytes, extent] =
+        textureBlockLayouts[carried.format as TextureBlockFormat]!;
       compressedLevels.forEach((bytes, mip) => {
-        const blocksWide = Math.ceil(Math.max(1, width >> mip) / layout.extent);
-        const blocksHigh = Math.ceil(
-          Math.max(1, height >> mip) / layout.extent,
-        );
+        const blocksWide = Math.ceil(Math.max(1, width >> mip) / extent);
+        const blocksHigh = Math.ceil(Math.max(1, height >> mip) / extent);
         device.queue.writeTexture(
           { texture: handle, mipLevel: mip },
           bytes,
           {
             offset: 0,
-            bytesPerRow: blocksWide * layout.bytes,
+            bytesPerRow: blocksWide * blockBytes,
             rowsPerImage: blocksHigh,
           },
-          [blocksWide * layout.extent, blocksHigh * layout.extent],
+          [blocksWide * extent, blocksHigh * extent],
         );
       });
     } else if (data !== null) {

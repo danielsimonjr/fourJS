@@ -1,3 +1,4 @@
+import { registerExtendedTextureFormats } from "@fourjs/core";
 import { planeGeometry } from "@fourjs/geometry";
 import { UnlitMaterial } from "@fourjs/materials";
 import {
@@ -85,6 +86,7 @@ async function probe(backend: "webgl" | "webgpu") {
   const renderer =
     backend === "webgpu" ? new WebgpuRenderer() : new WebglRenderer();
   await renderer.initialize({ canvas });
+  registerExtendedTextureFormats();
   const formats = renderer.capabilities.compressedTextureFormats ?? [];
   const gl = backend === "webgl" ? canvas.getContext("webgl2") : null;
   const adapter =

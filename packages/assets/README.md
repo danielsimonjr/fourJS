@@ -98,6 +98,8 @@ for complete accounting, trusted-code setup, native callback behavior, and CSP.
 
 ## KTX2 and Basis Universal (R-30c, §96)
 
+Call `registerExtendedTextureFormats()` from `@fourjs/render` before querying capabilities for advanced block formats. Constructing the KTX2 block loader also registers the extended set. BC7, ETC2 RGBA and ASTC 4×4 are available by default.
+
 Use `createKtx2BlockLoader({layer, face, supportedFormats})` for precompressed BC1 RGBA, BC2/3 RGBA, signed and unsigned BC4/5 and BC6H, BC7, ETC2 RGB/RGB-A1/RGBA, EAC R/RG or ASTC 4×4/6×6 files. Pass the returned asset to `new Texture(asset)` and its `uvTransform` to the material’s corresponding texture slot. The loader keeps each native mip intact and accounts for leftward or top-down file orientation in UV coordinates. The optional format list can come directly from a renderer’s capabilities.
 
 Pass `renderer.capabilities.compressedTextureFormats` to the loader’s `supportedFormats` after initialization. WebGL2 reports the enabled BPTC, RGTC, S3TC, ETC and ASTC extensions. S3TC formats require both the linear and sRGB extensions. WebGPU requests the corresponding adapter features and reports the formats enabled on its device. Basis selects a supported 4×4 block format for aligned images and falls back to RGBA8 otherwise.

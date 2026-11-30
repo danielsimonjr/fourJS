@@ -546,14 +546,14 @@ export class TextureCache {
         : undefined;
     const compressedLevels =
       compressedEntry !== undefined &&
-      cachedCompressedFormats(gl).includes(carried.format!)
+      queryCompressedFormats(gl).includes(carried.format!)
         ? carried.levels!
         : null;
     if (compressedEntry !== undefined && compressedLevels === null && DEV) {
       devWarnOnce(
         `gl-compressed-missing:${carried.format!}`,
         `§77: compressed texture format "${carried.format!}" needs the ` +
-          `${compressedExtension(compressedEntry.gl)} extension, which this context lacks; ` +
+          `${compressedEntry[5]} extension, which this context lacks; ` +
           "the texture uploads as empty RGBA8 (black).",
       );
     }
@@ -592,8 +592,8 @@ export class TextureCache {
         );
         const code =
           texture.colorSpace === "srgb"
-            ? compressedEntry!.glSrgb
-            : compressedEntry!.gl;
+            ? compressedEntry![4]
+            : compressedEntry![3];
         compressedLevels.forEach((bytes, level) => {
           (gl as CompressedUpload).compressedTexImage2D?.(
             GL.TEXTURE_2D,
@@ -702,16 +702,6 @@ export class TextureCache {
   }
 }
 
-const s3tc = "WEBGL_compressed_texture_s3tc";
-/** Returns the extension owning a block format's linear GL internal format. */
-function compressedExtension(gl: number) {
-  if (gl >= 0x93b0) return "WEBGL_compressed_texture_astc";
-  if (gl >= 0x9270) return "WEBGL_compressed_texture_etc";
-  if (gl >= 0x8e8c) return "EXT_texture_compression_bptc";
-  if (gl >= 0x8dbb) return "EXT_texture_compression_rgtc";
-  return s3tc;
-}
-
 /** `compressedTexImage2D` is optional on the context double, like `texImage3D`. */
 interface CompressedUpload {
   compressedTexImage2D?(
@@ -725,6 +715,10 @@ interface CompressedUpload {
   ): void;
 }
 
+const compressedCache = new WeakMap<
+  WebglContext,
+  { count: number; formats: readonly string[] }
+>();
 /**
  * Engine names of the compressed formats this context can upload, probed by
  * enabling the WEBGL_compressed_texture_* / EXT_texture_compression_bptc
@@ -737,29 +731,17 @@ export function queryCompressedFormats(gl: WebglContext): readonly string[] {
   ) {
     return [];
   }
-  return Object.entries(textureBlockLayouts)
-    .filter(([, entry]) => {
-      const name = compressedExtension(entry.gl);
-      const extension = gl.getExtension?.(name);
-      return (
-        !!extension &&
-        (name !== s3tc ||
-          !!gl.getExtension?.("WEBGL_compressed_texture_s3tc_srgb"))
-      );
-    })
+  const entries = Object.entries(textureBlockLayouts),
+    cached = compressedCache.get(gl);
+  if (cached?.count === entries.length) return cached.formats;
+  const formats = entries
+    .filter(
+      ([, [, , , , , ext, extra]]) =>
+        gl.getExtension?.(ext) && (!extra || gl.getExtension?.(extra)),
+    )
     .map(([name]) => name);
-}
-
-const compressedProbe = new WeakMap<object, readonly string[]>();
-
-/** {@link queryCompressedFormats}, probed once per context. */
-function cachedCompressedFormats(gl: WebglContext): readonly string[] {
-  let found = compressedProbe.get(gl);
-  if (found === undefined) {
-    found = queryCompressedFormats(gl);
-    compressedProbe.set(gl, found);
-  }
-  return found;
+  compressedCache.set(gl, { count: entries.length, formats });
+  return formats;
 }
 
 /** Storage and sampler identity; a metadata edit requires a full upload. */

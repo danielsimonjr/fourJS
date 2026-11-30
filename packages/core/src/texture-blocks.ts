@@ -1,30 +1,66 @@
-/** Native compressed texture storage shared by container import and GPU upload.
- * Vulkan's sRGB enum immediately follows its linear counterpart when present.
- */
-function layout(vk: number, bytes: number, gl: number, glSrgb = 0, extent = 4) {
-  return Object.freeze({ vk, bytes, gl, glSrgb, extent });
+/** Native GPU block footprint and format identifiers. A zero sRGB enum identifies a linear-only format. */
+export type TextureBlockLayout = readonly [
+  vk: number,
+  bytes: number,
+  extent: number,
+  gl: number,
+  glSrgb: number,
+  extension: string,
+  srgbExtension?: string,
+];
+const registry = {
+  __proto__: null,
+  "bc7-rgba-unorm": [
+    145,
+    16,
+    4,
+    0x8e8c,
+    0x8e8d,
+    "EXT_texture_compression_bptc",
+  ],
+  "etc2-rgba8unorm": [
+    151,
+    16,
+    4,
+    0x9278,
+    0x9279,
+    "WEBGL_compressed_texture_etc",
+  ],
+  "astc-4x4-unorm": [
+    157,
+    16,
+    4,
+    0x93b0,
+    0x93d0,
+    "WEBGL_compressed_texture_astc",
+  ],
+} as Partial<Record<TextureBlockFormat, TextureBlockLayout>>;
+/** Installs optional layout descriptors without loading their tables into other consumers. */
+export function installTextureBlockLayouts(
+  extra: Readonly<Partial<Record<TextureBlockFormat, TextureBlockLayout>>>,
+): void {
+  Object.assign(registry, extra);
 }
-/** Native Vulkan formats, WebGL internal formats and storage footprints. */
-export const textureBlockLayouts = Object.freeze({
-  "bc7-rgba-unorm": layout(145, 16, 0x8e8c, 0x8e8d),
-  "etc2-rgba8unorm": layout(151, 16, 0x9278, 0x9279),
-  "astc-4x4-unorm": layout(157, 16, 0x93b0, 0x93d0),
-  "bc1-rgba-unorm": layout(133, 8, 0x83f1, 0x8c4d),
-  "bc2-rgba-unorm": layout(135, 16, 0x83f2, 0x8c4e),
-  "bc3-rgba-unorm": layout(137, 16, 0x83f3, 0x8c4f),
-  "bc4-r-unorm": layout(139, 8, 0x8dbb),
-  "bc4-r-snorm": layout(140, 8, 0x8dbc),
-  "bc5-rg-unorm": layout(141, 16, 0x8dbd),
-  "bc5-rg-snorm": layout(142, 16, 0x8dbe),
-  "bc6h-rgb-ufloat": layout(143, 16, 0x8e8f),
-  "bc6h-rgb-float": layout(144, 16, 0x8e8e),
-  "etc2-rgb8unorm": layout(147, 8, 0x9274, 0x9275),
-  "etc2-rgb8a1unorm": layout(149, 8, 0x9276, 0x9277),
-  "eac-r11unorm": layout(153, 8, 0x9270),
-  "eac-r11snorm": layout(154, 8, 0x9271),
-  "eac-rg11unorm": layout(155, 16, 0x9272),
-  "eac-rg11snorm": layout(156, 16, 0x9273),
-  "astc-6x6-unorm": layout(165, 16, 0x93b4, 0x93d4, 6),
-});
+/** Active texture formats, indexed by their native engine name. */
+export const textureBlockLayouts: Readonly<typeof registry> = registry;
 /** A native block-compressed 2D texture format. */
-export type TextureBlockFormat = keyof typeof textureBlockLayouts;
+export type TextureBlockFormat =
+  | "bc7-rgba-unorm"
+  | "etc2-rgba8unorm"
+  | "astc-4x4-unorm"
+  | "bc1-rgba-unorm"
+  | "bc2-rgba-unorm"
+  | "bc3-rgba-unorm"
+  | "bc4-r-unorm"
+  | "bc4-r-snorm"
+  | "bc5-rg-unorm"
+  | "bc5-rg-snorm"
+  | "bc6h-rgb-ufloat"
+  | "bc6h-rgb-float"
+  | "etc2-rgb8unorm"
+  | "etc2-rgb8a1unorm"
+  | "eac-r11unorm"
+  | "eac-r11snorm"
+  | "eac-rg11unorm"
+  | "eac-rg11snorm"
+  | "astc-6x6-unorm";

@@ -1,3 +1,4 @@
+import { registerExtendedTextureFormats } from "@fourjs/core";
 import { FOG_BINDING_BYTES } from "../src/wgpu-fog.js";
 /**
  * Unit tests for the WebGPU backend, driven by the recording device double.
@@ -692,6 +693,7 @@ describe("WebgpuRenderer.initialize", () => {
   });
 
   it("reports the compressed formats the device has", async () => {
+    registerExtendedTextureFormats();
     const gpu = createRecordingGpu({
       features: ["texture-compression-bc", "texture-compression-astc"],
     });

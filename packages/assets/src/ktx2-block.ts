@@ -1,4 +1,8 @@
-import { textureBlockLayouts, type TextureBlockFormat } from "@fourjs/core";
+import {
+  registerExtendedTextureFormats,
+  textureBlockLayouts,
+  type TextureBlockFormat,
+} from "@fourjs/core";
 import { DEFAULT_MAXIMUM_BYTES, type AssetLoader } from "./asset-manager.js";
 import { readBoundedBytes } from "./bounded-body.js";
 import { parseKtx2 } from "./ktx2.js";
@@ -10,12 +14,6 @@ export interface Ktx2BlockOptions extends Omit<Ktx2ImageOptions, "level"> {
   readonly supportedFormats?: readonly string[];
 }
 
-const blockFormats = new Map<number, TextureBlockFormat>();
-for (const name of Object.keys(textureBlockLayouts) as TextureBlockFormat[]) {
-  const layout = textureBlockLayouts[name];
-  blockFormats.set(layout.vk, name);
-  if (layout.glSrgb) blockFormats.set(layout.vk + 1, name);
-}
 /** A native Texture source plus the material UV transform needed for the file’s original block orientation. */
 export interface Ktx2BlockAsset {
   readonly width: number;
@@ -33,6 +31,13 @@ export interface Ktx2BlockAsset {
 export function createKtx2BlockLoader(
   options: Ktx2BlockOptions = {},
 ): AssetLoader<Ktx2BlockAsset> {
+  registerExtendedTextureFormats();
+  const blockFormats = new Map<number, TextureBlockFormat>();
+  for (const name of Object.keys(textureBlockLayouts) as TextureBlockFormat[]) {
+    const [vk, , , , glSrgb] = textureBlockLayouts[name]!;
+    blockFormats.set(vk, name);
+    if (glSrgb) blockFormats.set(vk + 1, name);
+  }
   const {
     face = 0,
     layer = 0,
@@ -60,15 +65,15 @@ export function createKtx2BlockLoader(
         (options.supportedFormats && !options.supportedFormats.includes(format))
       )
         throw new RangeError("Unsupported KTX2 GPU block format.");
-      const layout = textureBlockLayouts[format];
+      const [vk, blockBytes, extent] = textureBlockLayouts[format]!;
       const { width, height } = info,
         layers = Math.max(1, info.layerCount);
       if (
         info.typeSize !== 1 ||
         info.depth ||
         !height ||
-        width % layout.extent ||
-        height % layout.extent ||
+        width % extent ||
+        height % extent ||
         face >= info.faceCount ||
         layer >= layers ||
         info.levels.length > 1 + Math.floor(Math.log2(Math.max(width, height)))
@@ -87,9 +92,9 @@ export function createKtx2BlockLoader(
         const mipWidth = Math.max(1, Math.floor(width / 2 ** mip)),
           mipHeight = Math.max(1, Math.floor(height / 2 ** mip));
         const imageBytes =
-            Math.ceil(mipWidth / layout.extent) *
-            Math.ceil(mipHeight / layout.extent) *
-            layout.bytes,
+            Math.ceil(mipWidth / extent) *
+            Math.ceil(mipHeight / extent) *
+            blockBytes,
           expected = imageBytes * layers * info.faceCount;
         const compressed = info.supercompression !== "none";
         if (
@@ -118,7 +123,7 @@ export function createKtx2BlockLoader(
         width,
         height,
         format,
-        colorSpace: info.vkFormat !== layout.vk ? "srgb" : "linear",
+        colorSpace: info.vkFormat !== vk ? "srgb" : "linear",
         levels,
         uvTransform: {
           repeat: [flipX ? -1 : 1, flipY ? -1 : 1],

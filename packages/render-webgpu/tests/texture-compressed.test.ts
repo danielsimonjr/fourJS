@@ -1,3 +1,4 @@
+import { registerExtendedTextureFormats } from "@fourjs/core";
 import { Texture } from "@fourjs/render";
 import { resetDevWarnings } from "@fourjs/core";
 import { describe, expect, it, vi } from "vitest";
@@ -21,6 +22,7 @@ const source = (
 
 describe("compressed WebGPU uploads (§77, R-30c)", () => {
   it("reports supported engine formats from device features", () => {
+    registerExtendedTextureFormats();
     expect(supportedCompressedFormats(undefined)).toEqual([]);
     expect(
       supportedCompressedFormats({

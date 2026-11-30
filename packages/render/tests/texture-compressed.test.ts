@@ -1,3 +1,4 @@
+import { registerExtendedTextureFormats } from "@fourjs/core";
 import { describe, expect, it } from "vitest";
 
 import { Texture, compressedLevelBytes } from "../src/index.js";
@@ -66,6 +67,7 @@ describe("compressed texture sources (§77, R-30c)", () => {
 });
 
 it("validates per-format block extent, byte length and linear-only channels", () => {
+  registerExtendedTextureFormats();
   expect(compressedLevelBytes(9, 7, "bc1-rgba-unorm")).toBe(48);
   expect(compressedLevelBytes(12, 12, "astc-6x6-unorm")).toBe(64);
   expect(compressedLevelBytes(3, 3, "astc-6x6-unorm")).toBe(16);
