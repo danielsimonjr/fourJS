@@ -149,3 +149,5 @@ when no directional light casts a shadow or the mesh disables `receiveShadow`. M
 lighting contribution that the caster should block by this value.
 
 `builder.integerTexel(texture, pixel)` loads an exact RGBA8 signed or unsigned texel into a surface graph. Pixel coordinates truncate toward zero and clamp to the 2D base level. The graph receives unnormalized components in the range −128…127 for `rgba8sint` and 0…255 for `rgba8uint`. Both formats use four packed bytes per texel. Encode signed components as two’s-complement bytes. Full uploads and regional updates use the same representation.
+
+For a centered rotation, shear, or an imported affine transform, call `material.setTextureTransform("map", { matrix, texCoord: 0 })` with a `Matrix3`. The material copies its coefficients. Supply a new binding after editing the matrix. The GLB and USDZ material exporters preserve representable scale, rotation and translation. Bake sheared coordinates into a UV stream before exporting them.
