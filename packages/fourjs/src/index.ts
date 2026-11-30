@@ -306,3 +306,5 @@ export {
   createAnimationPathGuide,
   type AnimationPathGuideOptions,
 } from "./animation-path-guide.js";
+
+export { FrameTimer } from "./frame-timer.js";
