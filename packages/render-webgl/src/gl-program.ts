@@ -929,8 +929,9 @@ out vec4 fragColor;
 
 void main() {
   fragColor = texture(map, vUv) * tint;
-  if(alphaMask<0.0 && fragColor.a<hashThreshold(spritePosition)) discard;
-  if(fragColor.a<(alphaMask<0.0?-alphaMask-1.0:alphaMask)) discard;
+  float cutoff=alphaMask;
+  if(cutoff<0.0) cutoff=max(-1.0-cutoff,hashThreshold(spritePosition));
+  if(fragColor.a<cutoff) discard;
 }
 `;
 
@@ -2285,19 +2286,18 @@ export class SpriteProgram extends SurfaceProgram {
   readonly #mask: GlUniformLocation;
   readonly #samplerLocation: GlUniformLocation;
 
-  private constructor(
-    gl: WebglContext,
-    program: GlProgramHandle,
-    viewProjectionLocation: GlUniformLocation,
-    modelLocation: GlUniformLocation,
-    tintLocation: GlUniformLocation,
-    samplerLocation: GlUniformLocation,
-    mask: GlUniformLocation,
-  ) {
-    super(gl, program, viewProjectionLocation, modelLocation, tintLocation);
-
-    this.#mask = mask;
-    this.#samplerLocation = samplerLocation;
+  private constructor(gl: WebglContext, program: GlProgramHandle) {
+    const uniform = (name: string) =>
+      requireUniform(gl, program, name, "sprite");
+    super(
+      gl,
+      program,
+      uniform("viewProjection"),
+      uniform("model"),
+      uniform("tint"),
+    );
+    this.#samplerLocation = uniform("map");
+    this.#mask = uniform("alphaMask");
   }
 
   /**
@@ -2315,27 +2315,10 @@ export class SpriteProgram extends SurfaceProgram {
       SPRITE_FRAGMENT_SHADER_SOURCE,
     );
     try {
-      return new SpriteProgram(
-        gl,
-        program,
-        requireUniform(gl, program, "viewProjection", "sprite"),
-        requireUniform(gl, program, "model", "sprite"),
-        requireUniform(gl, program, "tint", "sprite"),
-        requireUniform(gl, program, "map", "sprite"),
-        requireUniform(gl, program, "alphaMask", "sprite"),
-      );
+      return new SpriteProgram(gl, program);
     } catch (error: unknown) {
       gl.deleteProgram(program);
       throw error;
-    }
-  }
-
-  /** Updates cutoff and hashed coverage for the active sprite draw. */
-  setAlphaMask(cutoff: number, hash: boolean): void {
-    const value = hash ? -1 - cutoff : cutoff;
-    if (value !== this.#lastMask) {
-      this.gl.uniform1f(this.#mask, value);
-      this.#lastMask = value;
     }
   }
 
@@ -2359,8 +2342,16 @@ export class SpriteProgram extends SurfaceProgram {
    * live array; the values are copied into scratch, so the material keeps
    * ownership of its array.
    */
-  setTint(tint: readonly [number, number, number, number], opacity = 1): void {
+  setTint(
+    tint: readonly [number, number, number, number],
+    opacity = 1,
+    mask = 0,
+  ): void {
     this.uploadColor(tint, opacity);
+    if (mask !== this.#lastMask) {
+      this.gl.uniform1f(this.#mask, mask);
+      this.#lastMask = mask;
+    }
   }
 }
 

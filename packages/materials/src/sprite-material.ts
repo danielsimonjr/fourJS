@@ -177,6 +177,11 @@ export class SpriteMaterial extends Material {
   #alphaCutoff: number | null = null;
   /** Object-space stochastic coverage for partially transparent texels. */
   alphaHash: boolean;
+  /** GPU mask encoding. Negative values enable hashed coverage while retaining the cutoff. */
+  get alphaMask(): number {
+    const cutoff = this.#alphaCutoff ?? 0;
+    return this.alphaHash ? -1 - cutoff : cutoff;
+  }
   /** Minimum surviving sampled alpha, or null to disable the cutoff. */
   get alphaCutoff(): number | null {
     return this.#alphaCutoff;

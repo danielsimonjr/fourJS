@@ -516,10 +516,7 @@ function isBatchable(item: RenderItem): item is BatchableItem {
   const geometry = item.geometry;
   return (
     item.material !== undefined &&
-    !(
-      item.kind === "sprite" &&
-      (item.material.alphaHash || item.material.alphaCutoff != null)
-    ) &&
+    !(item.kind === "sprite" && item.material.alphaMask) &&
     geometry.vertexCount > 0 &&
     geometry.drawCount > 0
   );

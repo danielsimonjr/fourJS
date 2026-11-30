@@ -4354,10 +4354,7 @@ export class WebgpuRenderer implements Renderer {
     // Not a variant: a sprite always samples (§55), so the flag is fixed
     // and the family has exactly one WGSL module.
     request.map = true;
-    request.blend = materialBlend(
-      material,
-      material.alphaCutoff == null && !material.alphaHash,
-    );
+    request.blend = materialBlend(material, !material.alphaMask);
     // Normalized off on a depthless pass (WP-R1.6) — the shaded arm's note.
     request.depthTest = depthFormat !== null && materialDepthTest(material);
     request.depthWrite = depthFormat !== null && material.depthWrite !== false;

@@ -75,14 +75,7 @@ import {
   collectSceneLights,
   unionViewLayerMask,
   createSceneLights,
-  isLitItem,
-  isNodeItem,
-  isParticlesItem,
   isRenderTargetTexture,
-  isSkinnedLitItem,
-  isSkinnedUnlitItem,
-  isSpriteItem,
-  isStandardItem,
   intersectScissor,
   validateReadbackRegion,
   COLOR_GRADE_DEFAULTS,
@@ -2652,7 +2645,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
           // see `#acquireSkinnedPrograms` for the whole policy; the failure
           // direction is absence with a one-time warning, never a bind pose
           // (a character standing in T-pose is a different picture).
-          if (isSkinnedUnlitItem(item) || isSkinnedLitItem(item)) {
+          if (item.kind === "skinned-unlit" || item.kind === "skinned-lit") {
             const skinnedPrograms = this.#acquireSkinnedPalettePrograms(
               gl,
               item,
@@ -2668,7 +2661,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
             if (skinnedRecord === null) {
               continue;
             }
-            if (isSkinnedUnlitItem(item)) {
+            if (item.kind === "skinned-unlit") {
               const skinnedProgram = skinnedPrograms.unlit;
               const unlitKind = skinnedTextured
                 ? "skinned-unlit-texture"
@@ -2762,7 +2755,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
           // program per distinct graph on first sight (`gl-node-program.ts`);
           // the failure direction is absence with a one-time warning, never a
           // flat-coloured stand-in (a graph is a specific picture).
-          if (isNodeItem(item)) {
+          if (item.kind === "node") {
             const nodePrograms = this.#acquireNodePrograms(gl);
             if (nodePrograms === null) {
               continue;
@@ -2854,7 +2847,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
             continue;
           }
 
-          if (isParticlesItem(item)) {
+          if (item.kind === "particles") {
             // §36's whole system, one instanced draw (plan P9-3), through the
             // registered particle pipeline (2026-09-11) — resolved *before*
             // the geometry upload, the skinned arm's rule: an item skipped
@@ -3003,7 +2996,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
 
           if (
             item.geometry.positions1 !== undefined &&
-            (item.kind === "unlit" || isLitItem(item))
+            (item.kind === "unlit" || item.kind === "lit")
           ) {
             const morphCount = effectiveMorphCount(
               1 + (item.geometry.extraMorphTargets?.length ?? 0),
@@ -3130,7 +3123,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
             }
           }
 
-          if (isSpriteItem(item)) {
+          if (item.kind === "sprite") {
             const material = item.material;
             const texture = frameTexture(material.texture);
             if (texture === null) {
@@ -3152,7 +3145,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               gl,
               state,
               material,
-              material.alphaCutoff == null && !material.alphaHash,
+              !material.alphaMask,
               item.clip ?? null,
             );
             if (!spriteViewUploaded) {
@@ -3163,18 +3156,18 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
             // `BufferGeometry.uvs`). The vertex stage interpolates that stream;
             // there is no per-draw `quad` uniform.
             spriteProgram.setModel(item.worldMatrix);
-            spriteProgram.setAlphaMask(
-              material.alphaCutoff ?? 0,
-              material.alphaHash === true,
+            spriteProgram.setTint(
+              material.tint,
+              opacityOf(material),
+              material.alphaMask,
             );
-            spriteProgram.setTint(material.tint, opacityOf(material));
             if (boundMapTexture !== texture) {
               gl.bindTexture(GL.TEXTURE_2D, texture);
               boundMapTexture = texture;
               boundMapKind = activeKind;
             }
             textureBound = true;
-          } else if (isLitItem(item)) {
+          } else if (item.kind === "lit") {
             // The Lambert-lit pipeline (§68): depth-tested exactly like unlit,
             // and opaque unless its material says otherwise (§57) — which, at
             // the default `transparent: false`, is every material that predates
@@ -3221,7 +3214,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               item.material.shadowOnly,
             );
             applyModelColor(lp, item);
-          } else if (isStandardItem(item)) {
+          } else if (item.kind === "standard") {
             // §59's metallic-roughness pipeline (R-13). Structurally the lit
             // branch above — same lights, same albedo map, same §57 render
             // state — plus the two things a specular lobe needs and a diffuse
@@ -4769,7 +4762,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
           state.face,
           renderItemFace(item, false, true),
         );
-        if (isSkinnedUnlitItem(item) || isSkinnedLitItem(item)) {
+        if (item.kind === "skinned-unlit" || item.kind === "skinned-lit") {
           if (item.jointCount > MAX_SKINNING_JOINTS) {
             // Casters take the uniform palette; a bone-texture rig past 48
             // joints would overflow it. Skipped, never a truncated silhouette.

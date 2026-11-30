@@ -7,12 +7,9 @@ float hashThreshold(vec3 p){
   float footprint=max(length(dFdx(p)),length(dFdy(p)));
   float level=log2(20.0/max(footprint,1e-20));
   float t=fract(level), a=min(t,1.0-t);
-  float x=mix(hash3D(floor(p*exp2(floor(level)))),hash3D(floor(p*exp2(ceil(level)))),t);
+  vec3 grid=p*exp2(floor(level));
+  float x=mix(hash3D(floor(grid)),hash3D(floor(2.0*grid)),t);
   float tail=min(x,1.0-x);
-  float threshold=(x-0.5*a)/(1.0-a);
-  if(tail<a){
-    float probability=tail*tail/(2.0*a*(1.0-a));
-    threshold=x<0.5?probability:1.0-probability;
-  }
-  return clamp(threshold,1e-6,1.0);
+  float cdf=tail<a ? tail*tail/(2.0*a*(1.0-a)) : (tail-0.5*a)/(1.0-a);
+  return clamp(x<0.5?cdf:1.0-cdf,1e-6,1.0);
 }`;
