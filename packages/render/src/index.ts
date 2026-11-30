@@ -84,6 +84,10 @@ export {
   createGroundTruthAmbientOcclusionPasses,
   type GroundTruthAmbientOcclusionOptions,
 } from "./ground-truth-ambient-occlusion.js";
+export {
+  createScalableObscurancePasses,
+  type ScalableObscuranceOptions,
+} from "./scalable-obscurance.js";
 export { SmaaPass, type SmaaOptions } from "./smaa.js";
 export {
   createRgbHalftonePasses,
