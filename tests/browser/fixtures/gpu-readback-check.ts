@@ -402,6 +402,32 @@ export function registerGpuReadbackTest(): void {
     expect(result.rough).toBeLessThan(result.shiny);
     expect(result.reset).toBe(0);
   });
+  test("Khronos glTF instance draws agree with the individual cubes", async ({
+    page,
+  }, info) => {
+    const bytes = Array.from(
+      await readFile(
+        new URL(
+          "../../fixtures/gltf/instancing/SimpleInstancing.glb",
+          import.meta.url,
+        ),
+      ),
+    );
+    const result = await page.evaluate(
+      ({ bytes, backend }) => window.fourInstancedGltfProbe!(backend, bytes),
+      {
+        bytes,
+        backend:
+          info.project.name === "webgpu"
+            ? ("webgpu" as const)
+            : ("webgl" as const),
+      },
+    );
+    expect(result.individual).toBe(125);
+    expect(result.batched).toBe(1);
+    expect(result.visible).toBeGreaterThan(100);
+    expect(result.mismatches).toBe(0);
+  });
   test("quantized glTF positions render at their transformed world bounds", async ({
     page,
   }, info) => {

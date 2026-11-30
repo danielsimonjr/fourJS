@@ -595,6 +595,7 @@ export function instantiateGltf(asset: GltfAsset): GltfInstance {
   const morphWeights: (Float32Array | null)[] = [];
   /** The meshes each node carries, for skeleton assignment below. */
   const nodeMeshes: (Mesh<StandardMaterial> | GaussianSplatMesh)[][] = [];
+  const tintedMaterials = new Map<string, StandardMaterial>();
   for (let i = 0; i < asset.nodes.length; i += 1) {
     const record = asset.nodes[i];
     const skinned = record.skin !== null;
@@ -609,32 +610,41 @@ export function instantiateGltf(asset: GltfAsset): GltfInstance {
         const materialIndex = meshRecord.primitives[p].material;
         const instances = record.instances;
         const count = instances?.count ?? 1;
+        const colors = instances?.attributes.get("_COLOR_0");
+        const base = splats ? undefined : materialFor(materialIndex);
         for (let instance = 0; instance < count; instance++) {
-          let material = materialFor(materialIndex);
-          const color = instances?.attributes.get("_COLOR_0");
-          if (color) {
-            const size = color.length / count;
-            const offset = instance * size;
-            const [r, g, b, a] = material.baseColor;
-            material = new StandardMaterial({
-              ...(materialIndex === null
-                ? { vertexColors: true, metalness: 1, roughness: 1 }
-                : materialOptions[materialIndex]),
-              baseColor: [
-                r * color[offset],
-                g * color[offset + 1],
-                b * color[offset + 2],
-                a * (size === 4 ? color[offset + 3] : 1),
-              ],
-            });
-          }
           const mesh = splats
             ? new GaussianSplatMesh(splats)
             : new Mesh(
                 resources.geometries[record.mesh][p],
-                material,
+                base!,
                 skinned ? { frustumCulled: false } : {},
               );
+          if (colors) {
+            const stride = colors.length / count;
+            const offset = instance * stride;
+            const red = colors[offset],
+              green = colors[offset + 1],
+              blue = colors[offset + 2],
+              alpha = stride === 4 ? colors[offset + 3] : 1;
+            if (mesh instanceof GaussianSplatMesh) {
+              mesh.material.setColor(red, green, blue, alpha);
+            } else {
+              const key = [materialIndex, red, green, blue, alpha].join(",");
+              let material = tintedMaterials.get(key);
+              if (!material) {
+                const [r, g, b, a] = base!.baseColor;
+                material = new StandardMaterial({
+                  ...(materialIndex === null
+                    ? { vertexColors: true, metalness: 1, roughness: 1 }
+                    : materialOptions[materialIndex]),
+                  baseColor: [r * red, g * green, b * blue, a * alpha],
+                });
+                tintedMaterials.set(key, material);
+              }
+              mesh.material = material;
+            }
+          }
           if (instances) {
             mesh.metadata.gltfInstanceIndex = instance;
             for (const [name, values] of instances.attributes) {
