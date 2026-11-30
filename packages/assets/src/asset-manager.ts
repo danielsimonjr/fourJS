@@ -1116,6 +1116,32 @@ function responseFromBytes(
   };
 }
 
+/** Observes direct reader consumption without bypassing a response view's instrumentation. */
+function observeBody(
+  source: ReadableBodyLike | null | undefined,
+  onStart: () => (chunk?: Uint8Array) => void | Promise<void>,
+): ReadableBodyLike | null | undefined {
+  if (!source) return source;
+  return {
+    getReader() {
+      const reader = source.getReader();
+      const observe = onStart();
+      let finished = false;
+      return {
+        async read() {
+          const result = await reader.read();
+          if (!finished && (result.done || result.value?.byteLength)) {
+            finished = result.done;
+            await observe(result.done ? undefined : result.value);
+          }
+          return result;
+        },
+        cancel: (reason) => reader.cancel?.(reason),
+        releaseLock: () => reader.releaseLock?.(),
+      };
+    },
+  };
+}
 /**
  * Wraps a response so body reads report {@link AssetProgressEvent}s.
  *
@@ -1135,42 +1161,33 @@ function progressingResponse(
     loaded = next;
     report({ loaded, total, url });
   };
-  const read = async (): Promise<ArrayBuffer> => {
+  const body = observeBody(response.body, () => {
     emit(0);
-    const reader = response.body?.getReader();
-    if (reader !== undefined) {
-      const chunks: Uint8Array[] = [];
-      try {
-        for (;;) {
-          const result = await reader.read();
-          if (result.done) {
-            break;
-          }
-          const value = result.value;
-          if (value !== undefined && value.byteLength > 0) {
-            chunks.push(value);
-            emit(loaded + value.byteLength);
-          }
-        }
-      } finally {
-        reader.releaseLock?.();
-      }
-      return concatChunks(chunks);
-    }
+    return (chunk) => {
+      if (chunk) emit(loaded + chunk.byteLength);
+    };
+  });
+  const read = async (): Promise<ArrayBuffer> => {
+    if (body) return collectBody(body);
+    emit(0);
     const data = await response.arrayBuffer();
     emit(data.byteLength);
     return data;
   };
   const once = (): Promise<ArrayBuffer> => (bytes ??= read());
-  const progressing: FetchResponse = viewResponse(response, {
-    arrayBuffer: once,
-    async text(): Promise<string> {
-      return new TextDecoder().decode(await once());
+  const progressing: FetchResponse = viewResponse(
+    response,
+    {
+      arrayBuffer: once,
+      async text(): Promise<string> {
+        return new TextDecoder().decode(await once());
+      },
+      async json(): Promise<unknown> {
+        return JSON.parse(await progressing.text()) as unknown;
+      },
     },
-    async json(): Promise<unknown> {
-      return JSON.parse(await progressing.text()) as unknown;
-    },
-  });
+    body,
+  );
   return progressing;
 }
 
@@ -1259,18 +1276,28 @@ function hashingResponse(
     return data;
   };
   const once = (): Promise<ArrayBuffer> => (bytes ??= read());
-  const hashed: FetchResponse = viewResponse(response, {
-    arrayBuffer: once,
-    async text(): Promise<string> {
-      if (decodeText === undefined) {
-        throw refuseText();
-      }
-      return decodeText(await once());
+  const hashed: FetchResponse = viewResponse(
+    response,
+    {
+      arrayBuffer: once,
+      async text(): Promise<string> {
+        if (decodeText === undefined) {
+          throw refuseText();
+        }
+        return decodeText(await once());
+      },
+      async json(): Promise<unknown> {
+        return JSON.parse(await hashed.text()) as unknown;
+      },
     },
-    async json(): Promise<unknown> {
-      return JSON.parse(await hashed.text()) as unknown;
-    },
-  });
+    observeBody(response.body, () => {
+      const chunks: Uint8Array[] = [];
+      return async (chunk) => {
+        if (chunk) chunks.push(chunk.slice());
+        else sink.hash = await digest(concatChunks(chunks));
+      };
+    }),
+  );
   return hashed;
 }
 
@@ -2348,7 +2375,12 @@ export class AssetManager<TSignal = never> implements Disposable {
     // Progress wraps *before* hashing so a hashed load still reports as
     // the (single) body read happens. The waiter is subscribed before this
     // await returns — `load` attaches `onProgress` in the same turn.
-    if (entry.progress.size > 0) {
+    if (
+      entry.progress.size > 0 &&
+      (digest !== undefined ||
+        (decodeInWorker && this.#workerFactory !== undefined) ||
+        !loader.loadStream)
+    ) {
       response = progressingResponse(response, url, total, report);
     }
 

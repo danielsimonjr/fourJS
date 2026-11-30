@@ -1,3 +1,4 @@
+import { readBoundedBytes } from "./bounded-body.js";
 import { encodeFloat16, FourError } from "@fourjs/core";
 import { DEFAULT_MAXIMUM_BYTES, type AssetLoader } from "./asset-manager.js";
 import { probeJpeg } from "./image-probe.js";
@@ -370,9 +371,12 @@ export function createUltraHdrLoader(
   return {
     name: "ultra-hdr",
     async load(response) {
-      const bytes = new Uint8Array(await response.arrayBuffer());
-      if (bytes.length > maximum)
-        reject("Ultra HDR file exceeds maximumBytes.");
+      const bytes = new Uint8Array(
+        await readBoundedBytes(response, maximum, () =>
+          reject("Ultra HDR file exceeds maximumBytes."),
+        ),
+      );
+
       const base = jpeg(bytes, 0);
       let offset = base.end;
       while (bytes[offset] === 0) offset++;

@@ -607,6 +607,11 @@ export function registerGpuReadbackTest(): void {
       notequal: [1, 0, 1],
       gequal: [0, 1, 1],
       always: [1, 1, 1],
+      polygonPull: [1, 1, 0],
+      polygonPush: [1, 0, 0],
+      slopePull: [1, 1, 0],
+      slopePush: [1, 0, 0],
+      polygonOff: [1, 0, 0],
     })) {
       expect(result[func], func).toEqual({ color: expected, id: expected });
     }

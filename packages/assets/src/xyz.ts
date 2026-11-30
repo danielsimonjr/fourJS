@@ -1,3 +1,4 @@
+import { readBoundedBytes } from "./bounded-body.js";
 import { FourError } from "@fourjs/core";
 import { DEFAULT_MAXIMUM_BYTES, type AssetLoader } from "./asset-manager.js";
 import {
@@ -59,9 +60,10 @@ export function createXyzLoader(
   return {
     name: "xyz",
     async load(response) {
-      const bytes = await response.arrayBuffer();
-      if (bytes.byteLength > encodedLimit)
+      const bytes = await readBoundedBytes(response, encodedLimit, () => {
         throw invalid("XYZ exceeds maximumBytes.");
+      });
+
       if (!decode)
         throw new FourError("ASSET_LOAD_FAILED", "XYZ needs a text decoder.");
       const text = decode(bytes);

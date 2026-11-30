@@ -1,3 +1,4 @@
+import { readBoundedBytes } from "./bounded-body.js";
 import { FourError } from "@fourjs/core";
 import { DEFAULT_MAXIMUM_BYTES, type AssetLoader } from "./asset-manager.js";
 
@@ -30,9 +31,10 @@ export function createMddLoader(
   return {
     name: "mdd",
     async load(response) {
-      const buffer = await response.arrayBuffer();
-      if (buffer.byteLength < 8 || buffer.byteLength > limit)
+      const buffer = await readBoundedBytes(response, limit, () => {
         throw invalid("Invalid MDD file size.");
+      });
+      if (buffer.byteLength < 8) throw invalid("Invalid MDD file size.");
       const view = new DataView(buffer);
       const frames = view.getUint32(0);
       const pointCount = view.getUint32(4);

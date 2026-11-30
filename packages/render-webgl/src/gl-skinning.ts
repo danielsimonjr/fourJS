@@ -77,7 +77,7 @@ import {
   PunctualLightUniforms,
   ShadowUniforms,
   createLinkedProgram,
-  matrixScratch,
+  uploadMatrix4,
   uploadMaterialColor,
   requireUniform,
   GL,
@@ -404,17 +404,11 @@ export class SkinnedUnlitProgram implements SkinnedUnlitPipeline, Disposable {
   }
 
   setViewProjection(matrix: Matrix4): void {
-    matrixScratch.set(matrix.elements);
-    this.#gl.uniformMatrix4fv(
-      this.#viewProjectionLocation,
-      false,
-      matrixScratch,
-    );
+    uploadMatrix4(this.#gl, this.#viewProjectionLocation, matrix);
   }
 
   setModel(matrix: Matrix4): void {
-    matrixScratch.set(matrix.elements);
-    this.#gl.uniformMatrix4fv(this.#modelLocation, false, matrixScratch);
+    uploadMatrix4(this.#gl, this.#modelLocation, matrix);
   }
 
   setColor(
@@ -624,17 +618,11 @@ export class SkinnedLitProgram implements SkinnedLitPipeline, Disposable {
   }
 
   setViewProjection(matrix: Matrix4): void {
-    matrixScratch.set(matrix.elements);
-    this.#gl.uniformMatrix4fv(
-      this.#viewProjectionLocation,
-      false,
-      matrixScratch,
-    );
+    uploadMatrix4(this.#gl, this.#viewProjectionLocation, matrix);
   }
 
   setModel(matrix: Matrix4): void {
-    matrixScratch.set(matrix.elements);
-    this.#gl.uniformMatrix4fv(this.#modelLocation, false, matrixScratch);
+    uploadMatrix4(this.#gl, this.#modelLocation, matrix);
   }
 
   setColor(
@@ -826,17 +814,11 @@ export class SkinnedShadowProgram implements SkinnedShadowPipeline, Disposable {
   }
 
   setViewProjection(matrix: Matrix4): void {
-    matrixScratch.set(matrix.elements);
-    this.#gl.uniformMatrix4fv(
-      this.#viewProjectionLocation,
-      false,
-      matrixScratch,
-    );
+    uploadMatrix4(this.#gl, this.#viewProjectionLocation, matrix);
   }
 
   setModel(matrix: Matrix4): void {
-    matrixScratch.set(matrix.elements);
-    this.#gl.uniformMatrix4fv(this.#modelLocation, false, matrixScratch);
+    uploadMatrix4(this.#gl, this.#modelLocation, matrix);
   }
 
   setJointMatrices(palette: Float32Array): void {

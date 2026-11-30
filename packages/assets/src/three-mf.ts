@@ -1,3 +1,4 @@
+import { readBoundedBytes } from "./bounded-body.js";
 import { multiplyModelMatrices } from "./model-matrix.js";
 import type { AssetLoader } from "./asset-manager.js";
 import {
@@ -273,9 +274,10 @@ export function createThreeMfLoader(
   return {
     name: "3mf",
     async load(response) {
-      const buffer = await response.arrayBuffer();
-      if (buffer.byteLength > maximumBytes)
-        invalid3mf("3MF exceeds maximumBytes.");
+      const buffer = await readBoundedBytes(response, maximumBytes, () =>
+        invalid3mf("3MF exceeds maximumBytes."),
+      );
+
       if (!decode) invalid3mf("3MF requires a UTF-8 decoder.");
       const budget = new ModelBudget(maximumDecodedBytes, "3mf"),
         { read } = packageReader(new Uint8Array(buffer), decode, budget);

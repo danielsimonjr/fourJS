@@ -1,3 +1,4 @@
+import { readBoundedBytes } from "./bounded-body.js";
 import type { AssetLoader } from "./asset-manager.js";
 import { DEFAULT_MAXIMUM_BYTES } from "./asset-manager.js";
 
@@ -28,8 +29,10 @@ export function createPvrLoader(
   return {
     name: "pvr",
     async load(response) {
-      const buffer = await response.arrayBuffer();
-      if (buffer.byteLength < 52 || buffer.byteLength > maximum)
+      const buffer = await readBoundedBytes(response, maximum, () => {
+        throw new RangeError("Invalid PVR file size.");
+      });
+      if (buffer.byteLength < 52)
         throw new RangeError("Invalid PVR file size.");
       const view = new DataView(buffer);
       const word = (i: number) => view.getUint32(i * 4, true);

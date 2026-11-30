@@ -562,6 +562,8 @@ function atlasJoinable(
     a.transparent !== b.transparent ||
     a.depthTest !== b.depthTest ||
     a.depthFunc !== b.depthFunc ||
+    a.polygonOffset?.factor !== b.polygonOffset?.factor ||
+    a.polygonOffset?.units !== b.polygonOffset?.units ||
     a.depthWrite !== b.depthWrite ||
     a.colorWrite !== b.colorWrite ||
     a.stencil !== b.stencil

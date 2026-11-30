@@ -20,16 +20,21 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
+import config from "../../playwright.config.js";
+
 const root = join(import.meta.dirname, "..", "..");
 
 /** Example directories Playwright will `vite preview`, read from the real config. */
 function previewedExamples(): string[] {
-  const cfg = readFileSync(join(root, "playwright.config.ts"), "utf8");
-  // `vite preview examples/<name> --port ...`
-  return [
-    ...cfg.matchAll(/vite preview examples\/([a-z0-9-]+(?:\/[a-z0-9-]+)*)/g),
-  ]
-    .map((m) => m[1])
+  const servers = config.webServer;
+  if (!servers) throw new Error("Playwright has no example preview servers.");
+  return (Array.isArray(servers) ? servers : [servers])
+    .map(({ command }) => {
+      const match = /\bpreview examples\/([^\s]+)/.exec(command);
+      if (!match)
+        throw new Error(`Unknown example preview command: ${command}`);
+      return match[1];
+    })
     .sort();
 }
 

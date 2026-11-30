@@ -1,5 +1,6 @@
 import { isViewMirrored, renderItemFace } from "@fourjs/render";
 import { applyGlFace } from "./gl-material-face.js";
+import { GlPolygonOffset } from "./gl-polygon-offset.js";
 import {
   glDepthFunc,
   glProjection,
@@ -112,7 +113,7 @@ import {
   GL_COMPARES,
   GL_STENCIL_OPS,
   createLinkedProgram,
-  matrixScratch,
+  uploadMatrix4,
   requireUniform,
   type GlProgramHandle,
   type GlUniformLocation,
@@ -277,18 +278,12 @@ export class IdPassProgram {
 
   /** Uploads `projection * view` for the pass. Column-major (§7b). */
   setViewProjection(matrix: Matrix4): void {
-    matrixScratch.set(matrix.elements);
-    this.#gl.uniformMatrix4fv(
-      this.#viewProjectionLocation,
-      false,
-      matrixScratch,
-    );
+    uploadMatrix4(this.#gl, this.#viewProjectionLocation, matrix);
   }
 
   /** Uploads one item's world matrix. */
   setModel(matrix: Matrix4): void {
-    matrixScratch.set(matrix.elements);
-    this.#gl.uniformMatrix4fv(this.#modelLocation, false, matrixScratch);
+    uploadMatrix4(this.#gl, this.#modelLocation, matrix);
   }
 
   /** Uploads one encoded id colour (`encodePickId`'s four floats). */
@@ -383,20 +378,17 @@ export class ParticleIdProgram {
 
   /** Uploads the camera's projection. Column-major (§7b). */
   setProjection(matrix: Matrix4): void {
-    matrixScratch.set(matrix.elements);
-    this.#gl.uniformMatrix4fv(this.#projectionLocation, false, matrixScratch);
+    uploadMatrix4(this.#gl, this.#projectionLocation, matrix);
   }
 
   /** Uploads the camera's view matrix. See {@link ParticleIdProgram.setProjection}. */
   setView(matrix: Matrix4): void {
-    matrixScratch.set(matrix.elements);
-    this.#gl.uniformMatrix4fv(this.#viewLocation, false, matrixScratch);
+    uploadMatrix4(this.#gl, this.#viewLocation, matrix);
   }
 
   /** Uploads one particle system's world matrix. */
   setModel(matrix: Matrix4): void {
-    matrixScratch.set(matrix.elements);
-    this.#gl.uniformMatrix4fv(this.#modelLocation, false, matrixScratch);
+    uploadMatrix4(this.#gl, this.#modelLocation, matrix);
   }
 
   /** Uploads one encoded id colour (`encodePickId`'s four floats). */
@@ -514,18 +506,12 @@ export class SkinnedIdProgram {
 
   /** Uploads `projection * view` for the pass. Column-major (§7b). */
   setViewProjection(matrix: Matrix4): void {
-    matrixScratch.set(matrix.elements);
-    this.#gl.uniformMatrix4fv(
-      this.#viewProjectionLocation,
-      false,
-      matrixScratch,
-    );
+    uploadMatrix4(this.#gl, this.#viewProjectionLocation, matrix);
   }
 
   /** Uploads one item's world matrix. */
   setModel(matrix: Matrix4): void {
-    matrixScratch.set(matrix.elements);
-    this.#gl.uniformMatrix4fv(this.#modelLocation, false, matrixScratch);
+    uploadMatrix4(this.#gl, this.#modelLocation, matrix);
   }
 
   /**
@@ -1150,6 +1136,7 @@ export class WebglPickingService implements PickingService {
     // way the frame renderer tracks `activeKind` across unlit/particle.
     let colorWrite = true;
     let depthTest = true;
+    const polygonOffset = new GlPolygonOffset();
     let depthFunc: number = GL.LEQUAL;
     const viewMirrored = isViewMirrored(
       view.camera.projectionMatrix,
@@ -1303,6 +1290,11 @@ export class WebglPickingService implements PickingService {
           wantDepthWrite = maskPass ? false : material?.depthWrite !== false;
         }
         face = applyGlFace(gl, face, renderItemFace(item, viewMirrored));
+        polygonOffset.apply(
+          gl,
+          maskPass ? undefined : item.material?.polygonOffset,
+          !!extension,
+        );
         const compare = glDepthFunc(
           GL_COMPARES[item.material?.depthFunc ?? "lequal"],
           !!extension,
@@ -1445,6 +1437,7 @@ export class WebglPickingService implements PickingService {
       if (!depthWrite) {
         gl.depthMask(true);
       }
+      polygonOffset.apply(gl);
       if (depthFunc !== GL.LEQUAL) gl.depthFunc(GL.LEQUAL);
       if (!depthTest) {
         gl.enable(GL.DEPTH_TEST);

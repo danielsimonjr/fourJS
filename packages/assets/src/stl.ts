@@ -1,3 +1,4 @@
+import { readBoundedBytes } from "./bounded-body.js";
 import { FourError } from "@fourjs/core";
 import type { AssetLoader } from "./asset-manager.js";
 import {
@@ -194,9 +195,10 @@ export function createStlLoader(
     name: "stl",
     /** Detects binary STL by its exact record length, including headers beginning with "solid". */
     async load(response) {
-      const data = await response.arrayBuffer();
-      if (data.byteLength > maximumBytes)
+      const data = await readBoundedBytes(response, maximumBytes, () => {
         throw invalidStl("STL exceeds maximumBytes.");
+      });
+
       const view = new DataView(data);
       if (data.byteLength >= 84) {
         const count = view.getUint32(80, true);
