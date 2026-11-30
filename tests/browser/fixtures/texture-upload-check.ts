@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import * as THREE from "three";
 import { MeshBasicNodeMaterial } from "three/webgpu";
 import { mix, uniform, vec3 } from "three/tsl";
@@ -7,6 +8,38 @@ import { build } from "vite";
 import { loadProbe } from "./cube-background-check.js";
 
 export function registerTextureUploadTest(): void {
+  test("renders the embedded PNG from a deflated MaterialX package", async ({
+    page,
+  }, info) => {
+    const bytes = Array.from(
+      readFileSync(
+        new URL(
+          "../../../packages/assets/tests/fixtures/materialx-archive/swatch.mtlx.zip",
+          import.meta.url,
+        ),
+      ),
+    );
+    await loadProbe(
+      page,
+      "materialx-archive-page.ts",
+      "[data-materialx-archive='ready']",
+    );
+    const result = await page.evaluate(
+      ([gpu, data]) => window.materialXArchiveProbe(gpu, data),
+      [info.project.name === "webgpu", bytes] as const,
+    );
+    expect(result.materials).toEqual(["swatch"]);
+    const expected = [224, 32, 16, 255, 8, 72, 240, 255].map((v, i) => {
+      if (i % 4 === 3) return 255;
+      const c = v / 255;
+      return Math.round(
+        255 * (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4),
+      );
+    });
+    result.pixels.forEach((value, i) =>
+      expect(Math.abs(value - expected[i])).toBeLessThanOrEqual(1),
+    );
+  });
   test("matches r187 classic environment reflection, refraction and blending", async ({
     page,
   }, info) => {

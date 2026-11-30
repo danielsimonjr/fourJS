@@ -430,3 +430,5 @@ VRML97 `PixelTexture` accepts packed decimal or hexadecimal `SFImage` texels. On
 four components expand to bottom-row-first RGBA8, preserving intensity and alpha channels.
 The loader checks dimensions, component ranges, texel count and the decoded-byte budget before
 allocating the image. `USE` retains shared image identity.
+
+MaterialX loaders also accept stored or DEFLATE-compressed `.mtlx.zip` packages with one material document. `asset.documentPath` identifies that document. A packaged `MaterialXImage` exposes its member path in `url` and caches a lazy `readBytes()` promise for the image. External images retain their ordinary URL. Package entries, XML and images share the loader's cumulative decoded-byte allowance.
