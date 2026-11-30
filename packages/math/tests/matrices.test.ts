@@ -159,6 +159,51 @@ describe("Matrix3 multiply", () => {
     expectElementsExactly(m, A);
   });
 
+  it("writes dense projective products exactly when the destination aliases either input", () => {
+    const left = new Matrix4(
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+    );
+    const right = new Matrix4(2, -1, 4, 3, 5, 8, 6, 7, 0, 6, 9, 2, 9, 1, 3, 2);
+    const expected = [];
+    for (let column = 0; column < 4; column++)
+      for (let row = 0; row < 4; row++) {
+        let value = 0;
+        for (let k = 0; k < 4; k++)
+          value += left.elements[k * 4 + row] * right.elements[column * 4 + k];
+        expected.push(value);
+      }
+    const destination = left.clone();
+    let notifications = 0;
+    destination.onChanged = () => {
+      notifications++;
+    };
+    expectElementsExactly(
+      destination.multiplyMatrices(destination, right),
+      expected,
+    );
+    expect(notifications).toBe(1);
+    const rightDestination = right.clone();
+    expectElementsExactly(
+      rightDestination.multiplyMatrices(left, rightDestination),
+      expected,
+    );
+  });
+
   it("is aliasing-safe when the argument is this", () => {
     const m = new Matrix3().fromArray(A);
     m.multiply(m);

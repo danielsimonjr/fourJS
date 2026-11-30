@@ -8,6 +8,10 @@ Implements the MVP tier of §61–66 in [`docs/SPECIFICATION.md`](../../docs/SPE
 
 Attach a silhouette with `new MeshOutline(mesh, new HullOutlineMaterial({ thickness: 0.025, color: [0, 0, 0] }))`. The source mesh supplies position, normal, deformation and group ranges. Register the native node-material pipeline before drawing. Back faces expand along projected normals in each viewport, and the depth buffer preserves the fill and nearer occluders. An array of outline materials selects an ink by geometry group. The source owns the outline child. Remove it to detach the effect and dispose caller-owned inks when finished.
 
+### Planar mesh shadows
+
+Create a `PlanarShadow(caster)`, add it to the scene and call `shadow.update(plane, light)` after moving the caster, light, receiver or shadow parent. Use a world-space plane expressed as `normal.dot(point) + constant = 0`. A light with `w = 1` supplies a position, and `w = 0` supplies the direction toward a directional light. A parallel direction or point light on the plane returns `false` and leaves the last valid transform intact. Hide the shadow for that frame. A zero-cleared stencil attachment limits overlapping projected triangles to a single blend. The default shadow is black with 60% opacity. The caller owns the caster, and `shadow.dispose()` releases the shadow's material.
+
 ## What's here
 
 - **`Renderer` (§61)** — the interface every backend implements, with `RendererCapabilities`, `RendererBackend`, resize events (`RendererEventMap`, `ResizeRecord`), and **`NullRenderer`** for headless composition.
@@ -210,3 +214,11 @@ Cloud banks use four drifting gradient-noise octaves. Set `cloudCoverage` to zer
 Pass `samples: 4` to `RenderTarget`, a render-graph transient, a cube camera, or the surface options of `TextureSliceTarget`. The default is one sample per pixel. Both GPU backends retain per-sample color and depth across scene draws and resolve color after each pass. Materials, effects, copies and `readPixels` consume the resolved color texture. A slice write resolves into the selected mip and layer. Other layers and levels keep their contents.
 
 WebGPU supports one or four samples. WebGL 2 checks the requested power of two against the exact counts supported by both attachment formats. `renderer.capabilities.maxSamples` gives the device ceiling. Matching sample counts are required across simultaneous color attachments. Multisample targets support RGBA8 and renderable RGBA16Float, including attachment-only depth and stencil. Sampling depth requires a single-sample target.
+
+### Stereo displays
+
+Use `new StereoCamera({ aspect: 1 })` for full-frame eye targets. Update the rig from the source perspective camera each frame and render `stereo.left` and `stereo.right` into separate targets. Register the backend's node material pipeline and add the display pass after both scene passes, with both producers declared in its graph inputs.
+
+`createAnaglyphPass({ left, right, target })` combines linear RGB using the Dubois red/cyan calibration. Supply `colorMatrixLeft` and `colorMatrixRight` as column-major nine-element arrays to calibrate different filters. The pass preserves the greater eye alpha. Apply the usual output transform after compositing when presenting encoded color.
+
+`createParallaxBarrierPass({ left, right, target })` selects one complete eye pixel per physical destination row, starting with the right eye at the bottom. To render directly to the drawing buffer, pass `drawingBuffer: canvas` in place of `target`. Row parity follows destination resizing independently of the eye-target resolution.

@@ -502,6 +502,8 @@ export interface WebglContext {
   clearDepth(depth: number): void;
   clear(mask: number): void;
   blendFunc(sourceFactor: number, destinationFactor: number): void;
+  blendEquationSeparate?(rgb: number, alpha: number): void;
+  blendColor?(red: number, green: number, blue: number, alpha: number): void;
   blendFuncSeparate(
     srcRgb: number,
     dstRgb: number,

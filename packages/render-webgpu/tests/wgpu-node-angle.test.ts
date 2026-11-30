@@ -78,3 +78,35 @@ it("emits geometric and interpolation operators with scalar bounds and ratio", (
   ])
     expect(source).toContain(expression);
 });
+
+it.each(["2d", "cube", "3d", "array"] as const)(
+  "emits distinct explicit and biased %s texture samples",
+  (dimension) => {
+    const two = dimension === "2d";
+    const graph: ShaderGraph = {
+      domain: "surface",
+      nodes: [
+        {
+          kind: "constant",
+          type: two ? "vec2" : "vec3",
+          value: two ? [0, 0] : [0, 0, 0],
+        },
+        { kind: "constant", type: "float", value: [1] },
+        { kind: "texture", name: "coarse", dimension, uv: 0, level: 1 },
+        { kind: "texture", name: "detail", dimension, uv: 0, bias: 1 },
+        { kind: "swizzle", source: 2, pattern: "xyz" },
+      ],
+      color: 3,
+      positionOffset: 4,
+    };
+    const emitted = emitShaderGraphWgsl(graph);
+    const coords = dimension === "array" ? "n0.xy, i32(round(n0.z))" : "n0";
+    expect(emitted.code).toContain(
+      `textureSampleLevel(t_coarse, s_coarse, ${coords}, n1)`,
+    );
+    expect(emitted.code).toContain(
+      `textureSampleBias(t_detail, s_detail, ${coords}, n1)`,
+    );
+    expect(emitted.vertexTextures).toEqual([0]);
+  },
+);

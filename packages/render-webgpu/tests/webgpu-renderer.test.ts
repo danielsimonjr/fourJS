@@ -1221,6 +1221,32 @@ describe("WebgpuRenderer.render", () => {
     expect(blends).toEqual([undefined, "one-minus-src-alpha", "one"]);
   });
 
+  it("updates a custom blend constant without recompiling its pipeline", () => {
+    const root = createRoot();
+    const material = new TestMaterial();
+    const component = {
+      operation: "add",
+      srcFactor: "constant",
+      dstFactor: "one",
+    };
+    const mode = {
+      pipelineKey: "custom:constant",
+      gpuBlend: { color: component, alpha: component },
+      gpuConstant: [0.2, 0.3, 0.4, 0.5],
+    };
+    Object.assign(material, { blendMode: mode });
+    root.add(renderable(triangle(), material));
+    harness.renderer.render(root, [createView()]);
+    const count = harness.gpu.countOf("device.createRenderPipeline");
+    Object.assign(material, {
+      blendMode: { ...mode, gpuConstant: [0.5, 0.4, 0.3, 0.2] },
+    });
+    harness.renderer.render(root, [createView()]);
+    expect(harness.gpu.countOf("device.createRenderPipeline")).toBe(count);
+    expect(
+      harness.gpu.callsOf("pass.setBlendConstant").map((call) => call.args[0]),
+    ).toEqual([mode.gpuConstant, [0.5, 0.4, 0.3, 0.2]]);
+  });
   it("carries §57's depth and colour writes into the pipeline", () => {
     const root = createRoot();
     const material = new TestMaterial();

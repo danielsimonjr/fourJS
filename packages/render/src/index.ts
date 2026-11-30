@@ -78,6 +78,13 @@ export {
 } from "./depth-of-field.js";
 export { AfterimagePass } from "./afterimage.js";
 export { createBloomPasses, type BloomOptions } from "./bloom.js";
+export {
+  createAnaglyphPass,
+  createParallaxBarrierPass,
+  type AnaglyphOptions,
+  type ParallaxBarrierOptions,
+  type StereoDisplayInputs,
+} from "./stereo-display.js";
 
 export type { ScissorRect } from "./scissor.js";
 export { intersectScissor, scissorsEqual } from "./scissor.js";
@@ -138,6 +145,7 @@ export {
 } from "./lights.js";
 export { MeshOutline } from "./mesh-outline.js";
 export type { ShadowCubeFace, ShadowFitCamera } from "./shadow-atlas.js";
+export { PlanarShadow } from "./planar-shadow.js";
 export {
   MAX_SHADOWED_PUNCTUAL_LIGHTS,
   MAX_SHADOW_CASCADES,
@@ -205,6 +213,7 @@ export {
 // backends meet it through the `NodeRenderItem` union member.
 export type {
   ShaderAttributeName,
+  ShaderCustomAttribute,
   ShaderBinaryOp,
   ShaderDomain,
   ShaderGraph,
@@ -532,4 +541,6 @@ export {
 export { FrustumArray, type FrustumView } from "./frustum-array.js";
 export { createConvexHullFromObject } from "./subtree-hull.js";
 export { setBoxFromObject, expandBoxByObject } from "./subtree-bounds.js";
+
+export type { BlendMode } from "@fourjs/materials";
 export { PointCloud } from "./point-cloud.js";

@@ -77,6 +77,11 @@ export type NodeItemMaterial = NodeRenderItem["material"];
  * per context; any number of materials share it.
  */
 export interface NodeMaterialProgram {
+  /** Draws a native geometry range, returning the submitted instance count. */
+  drawSurface(
+    record: import("./gl-geometry.js").GeometryRecord,
+    item: NodeRenderItem,
+  ): number;
   /** Resolve the current material's texture handles and bind targets before a surface draw. */
   prepareTextures(
     material: NodeItemMaterial,
