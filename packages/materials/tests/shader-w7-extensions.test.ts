@@ -61,7 +61,7 @@ describe("storage nodes (§82)", () => {
       );
     refuses(wrap(st({ name: "1x" })), /storage name/);
     refuses(wrap(st({ name: "a__b" })), /storage name/);
-    refuses(wrap(st({ type: "vec3" })), /element type/);
+    refuses(wrap(st({ type: "mat3" })), /element type/);
     refuses(wrap(st({ count: 0 })), /count/);
     refuses(wrap(st({ count: 1.5 })), /count/);
     refuses(wrap(st({ count: 70000 })), /count/);
@@ -136,7 +136,7 @@ describe("storage nodes (§82)", () => {
 
 describe("ShaderStorageBuffer and NodeMaterial.setStorage", () => {
   it("validates, versions and disposes", () => {
-    expect(() => new ShaderStorageBuffer("vec3" as "float", 2)).toThrow(
+    expect(() => new ShaderStorageBuffer("mat3" as "float", 2)).toThrow(
       RangeError,
     );
     expect(() => new ShaderStorageBuffer("float", 0)).toThrow(RangeError);
@@ -148,6 +148,17 @@ describe("ShaderStorageBuffer and NodeMaterial.setStorage", () => {
     expect(buffer.disposed).toBe(false);
     buffer.dispose();
     expect(buffer.disposed).toBe(true);
+  });
+
+  it("keeps CPU vec3 storage tightly packed and preserves its serialized type", () => {
+    const b = new ShaderGraphBuilder();
+    b.output.color = b.vec4(b.storage("xyz", "vec3", 2, 1), 1);
+    const graph = JSON.parse(JSON.stringify(b.graph())) as ShaderGraph;
+    const material = new NodeMaterial(graph);
+    const xyz = new ShaderStorageBuffer("vec3", 2);
+    expect(xyz.data).toHaveLength(6);
+    material.setStorage("xyz", xyz);
+    expect(material.getStorage("xyz")).toBe(xyz);
   });
 
   it("binds by name with shape checks", () => {

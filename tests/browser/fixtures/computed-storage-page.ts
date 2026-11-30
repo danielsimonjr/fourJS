@@ -18,11 +18,12 @@ import {
   instanceIndex,
   float,
   vec4,
+  vec3,
   uv,
   uniform,
 } from "three/tsl";
 
-async function probe() {
+async function probe(triples = false) {
   registerWebgpuNodeMaterialPipeline();
   const native = new WebgpuRenderer();
   await native.initialize({ canvas: document.createElement("canvas") });
@@ -33,17 +34,23 @@ async function probe() {
   const width = 4,
     rt = new T.RenderTarget(width, 1);
   rt.texture.colorSpace = T.NoColorSpace;
-  const a = new T.StorageBufferAttribute(4, 4),
-    s = storage(a, "vec4", 4),
+  const type = triples ? "vec3" : "vec4";
+  const a = new T.StorageBufferAttribute(4, triples ? 3 : 4),
+    s = storage(a, type, 4),
     phase = uniform(0);
   const kernel = Fn(() => {
     const x = float(instanceIndex).div(4);
-    s.element(instanceIndex).assign(vec4(x, phase, float(1).sub(x), 1));
+    s.element(instanceIndex).assign(
+      triples
+        ? vec3(x, phase, float(1).sub(x))
+        : vec4(x, phase, float(1).sub(x), 1),
+    );
   })().compute(4);
   const rm = new T.MeshBasicNodeMaterial();
-  rm.fragmentNode = storage(a, "vec4", 4)
+  const sampled = storage(a, type, 4)
     .toReadOnly()
     .element(uv().x.mul(4).floor().toUint());
+  rm.fragmentNode = triples ? vec4(sampled.xyz, 1) : sampled;
   const rg = new T.PlaneGeometry(2, 2),
     rs = new T.Scene(),
     rc = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
@@ -62,14 +69,10 @@ async function probe() {
   nc.position.z = 2;
   const nt = new RenderTarget({ width, height: 1 }),
     b = new NodeMaterialBuilder();
-  b.output.color = b.storage(
-    "colors",
-    "vec4",
-    4,
-    b.uv().swizzle("x").multiply(4),
-  );
+  const sample = b.storage("colors", type, 4, b.uv().swizzle("x").multiply(4));
+  b.output.color = triples ? b.vec4(sample, 1) : sample;
   const material = b.build(),
-    cpu = new ShaderStorageBuffer("vec4", 4);
+    cpu = new ShaderStorageBuffer(type, 4);
   cpu.data.fill(1);
   material.setStorage("colors", cpu);
   ns.add(new Mesh(ng, material));
@@ -86,9 +89,9 @@ async function probe() {
     for (const v of [0.25, 0.75]) {
       native.writeComputeBuffer(params, new Float32Array([v]));
       native.compute({
-        shader: `@group(0) @binding(0) var<storage, read_write> colors:array<vec4<f32>>;
+        shader: `@group(0) @binding(0) var<storage, read_write> colors:array<${type}<f32>>;
        @group(0) @binding(1) var<storage, read> phase:array<f32>;
-       @compute @workgroup_size(4) fn computeMain(@builtin(global_invocation_id) id:vec3<u32>){let x=f32(id.x)/4.0;colors[id.x]=vec4<f32>(x,phase[0],1.0-x,1.0);}`,
+       @compute @workgroup_size(4) fn computeMain(@builtin(global_invocation_id) id:vec3<u32>){let x=f32(id.x)/4.0;colors[id.x]=${type}<f32>(x,phase[0],1.0-x${triples ? "" : ",1.0"});}`,
         bindings: [buffer, { buffer: params, access: "read-only" }],
         workgroups: [1, 1, 1],
       });
@@ -109,7 +112,12 @@ async function probe() {
       });
     }
     detach();
-    return { frames, fallback: await draw() };
+    const fallback = await draw();
+    if (triples) {
+      cpu.data.set([1, 0, 0, 0, 1, 0, 0, 0, 1, 0.25, 0.5, 0.75]);
+      cpu.markUpdated();
+    }
+    return { frames, fallback, edited: triples ? await draw() : fallback };
   } finally {
     detach();
     for (const resource of [

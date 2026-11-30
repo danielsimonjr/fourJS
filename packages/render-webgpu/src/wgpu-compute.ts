@@ -67,7 +67,7 @@
  * 100 000-particle budget.
  */
 
-import { SHADER_VALUE_COMPONENTS, type NodeMaterial } from "@fourjs/materials";
+import { shaderStorageStride, type NodeMaterial } from "@fourjs/materials";
 import { bindNodeStorage } from "./wgpu-compute-storage.js";
 import { FourError } from "@fourjs/core";
 import {
@@ -164,7 +164,7 @@ export class WgpuComputeBuffer implements ComputeBuffer {
       throw new RangeError("No reachable shader storage binding named " + name);
     if (
       this.byteLength <
-      declaration.count * SHADER_VALUE_COMPONENTS[declaration.type] * 4
+      declaration.count * shaderStorageStride(declaration.type) * 4
     )
       throw new RangeError(
         "Compute buffer is too small for shader storage " + name,

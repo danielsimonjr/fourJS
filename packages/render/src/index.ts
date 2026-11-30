@@ -289,6 +289,7 @@ export {
   SHADER_LIGHT_ARRAY_TYPES,
   SHADER_LIGHT_SLOTS,
   SHADER_VALUE_COMPONENTS,
+  shaderStorageStride,
   analyzeShaderGraph,
   graphForTangentStream,
   forEachShaderNodeReference,

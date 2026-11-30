@@ -21,9 +21,14 @@ export class ShaderStorageBuffer {
   #disposed = false;
 
   constructor(type: ShaderStorageElementType, count: number) {
-    if (type !== "float" && type !== "vec2" && type !== "vec4") {
+    if (
+      type !== "float" &&
+      type !== "vec2" &&
+      type !== "vec3" &&
+      type !== "vec4"
+    ) {
       throw new RangeError(
-        `ShaderStorageBuffer: element type must be float, vec2 or vec4; got ${JSON.stringify(type)} (§82).`,
+        `ShaderStorageBuffer: element type must be float, vec2, vec3 or vec4; got ${JSON.stringify(type)} (§82).`,
       );
     }
     if (
