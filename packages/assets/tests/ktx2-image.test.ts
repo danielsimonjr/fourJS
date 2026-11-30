@@ -59,10 +59,8 @@ it("retains each raw export storage class, channel width and transfer function",
     for (const ArrayType of [Uint8Array, Uint16Array, Float32Array])
       for (const colorSpace of ["srgb", "linear", "none"] as const) {
         if (colorSpace === "srgb" && ArrayType !== Uint8Array) continue;
-        const data = ArrayType.from(
-          { length: channels * 6 },
-          (_, i) => i * 3.25,
-        );
+        const data = new ArrayType(channels * 6);
+        for (let i = 0; i < data.length; i++) data[i] = i * 3.25;
         const img = await load(
           exportKtx2({ width: 3, height: 2, data, channels, colorSpace }),
         );
