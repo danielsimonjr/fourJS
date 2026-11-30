@@ -109,6 +109,7 @@ export {
 export { createMipDepthOfFieldEffect } from "./mip-depth-of-field.js";
 export {
   createOpticalBokehPass,
+  createOpticalBokehPasses,
   createBokehDepthPass,
   type OpticalBokehOptions,
 } from "./optical-bokeh.js";
