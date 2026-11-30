@@ -1,4 +1,3 @@
-export { computePathFrames, type PathFrames } from "./path-frames.js";
 export {
   convertRgbaPixels,
   type RgbaPixelBuffer,
@@ -87,3 +86,4 @@ export {
   offsetRgbHSL,
   lerpRgbHSL,
 } from "./color-interchange.js";
+export { computePathFrames, type PathFrames } from "./path-frames.js";
