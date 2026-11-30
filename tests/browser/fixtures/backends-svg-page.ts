@@ -96,7 +96,9 @@ window.compareSvgStrokeImport = () => {
   const native = parseSvgDocument(svg).paths;
   return new SVGLoader().parse(svg).paths.map((ref, i) => {
     const { path, strokeStyle: style } = native[i];
-    const source = ref.userData.style;
+    const source = ref.userData.style as ReturnType<
+      typeof SVGLoader.getStrokeStyle
+    >;
     const a = expandStroke(path.polylines(0.01), {
       ...style,
       tolerance: 0.01,
