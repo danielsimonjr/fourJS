@@ -230,3 +230,8 @@ Use `new StereoCamera({ aspect: 1 })` for full-frame eye targets. Update the rig
 Create a `TemporalAntialiasingPass` per independent view. Call `pass.render(renderer, scene, camera, target, sampleLevel)` on successive frames. Each call captures up to `2 ** sampleLevel` jittered views (levels 0–5, default 0). Until all 32 samples arrive, a centered capture contributes the remaining weight. Later calls copy the converged image. The pass shifts the authored projection in pixel units and restores it after sampling, including tiled, off-axis and custom matrices. Register the backend node-material pipeline before initialization and register the WebGL effect pipeline for copies.
 
 Call `reset()` after changing the scene or camera. Changing resolution or renderer restarts accumulation automatically. The caller owns the output target. Call `dispose()` to release the private half-float targets.
+
+For a WebCodecs decoder, construct a `VideoFrameTexture` with a readable
+surface such as `new OffscreenCanvas(1, 1)`. Each `setFrame(frame)` copies the
+displayed image into restorable texture storage. The caller owns the frame and
+may close it as soon as the call returns.

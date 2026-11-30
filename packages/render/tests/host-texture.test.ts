@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   ImageBitmapTexture,
+  VideoFrameTexture,
   VideoTexture,
   type ImageReadSurface,
   type VideoTextureSource,
@@ -148,4 +149,24 @@ describe("host bitmap and video textures", () => {
     });
     t.dispose();
   });
+});
+
+it("copies supplied decoded frames, retaining the last valid storage on failure", () => {
+  const { target, context } = surface();
+  const texture = new VideoFrameTexture({ surface: target, maximumBytes: 8 });
+  const frame = { displayWidth: 2, displayHeight: 1 };
+  texture.setFrame(frame);
+  const storage = texture.data,
+    version = texture.version;
+  texture.setFrame(frame);
+  expect(texture.version).toBe(version + 1);
+  expect(texture.data).toBe(storage);
+  expect(() => texture.setFrame({ displayWidth: 2, displayHeight: 2 })).toThrow(
+    "maximumBytes",
+  );
+  expect(context.drawImage).toHaveBeenCalledTimes(2);
+  texture.setFrame({ displayWidth: 1, displayHeight: 2 });
+  expect(texture.data).not.toBe(storage);
+  texture.dispose();
+  expect(() => texture.setFrame(frame)).toThrow("disposed");
 });

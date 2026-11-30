@@ -112,6 +112,51 @@ export class ImageBitmapTexture extends Texture {
   }
 }
 
+function copyFrame(
+  texture: Texture,
+  image: object,
+  width: number,
+  height: number,
+  options: HostTextureOptions,
+): void {
+  const source = checkedSource(width, height, options);
+  const existing =
+    width === texture.width && height === texture.height ? texture.data : null;
+  const data = readImage(image, source, options.surface, existing ?? undefined);
+  if (existing) texture.markDirty(new Rectangle2(0, 0, width, height));
+  else texture.source = { ...source, data };
+}
+
+/** A restorable texture supplied one WebCodecs VideoFrame at a time. */
+export class VideoFrameTexture extends Texture {
+  readonly #options: HostTextureOptions;
+
+  /** Creates empty storage until a decoded frame is supplied. */
+  constructor(options: HostTextureOptions) {
+    super(checkedSource(1, 1, options));
+    this.#options = { ...options };
+  }
+
+  /** Copies the displayed frame, including its crop and display size. The caller may close it immediately. */
+  setFrame(frame: {
+    readonly displayWidth: number;
+    readonly displayHeight: number;
+  }): void {
+    if (this.disposed)
+      throw new FourError(
+        "INVALID_APPLICATION_STATE",
+        "Cannot update a disposed VideoFrameTexture.",
+      );
+    copyFrame(
+      this,
+      frame,
+      frame.displayWidth,
+      frame.displayHeight,
+      this.#options,
+    );
+  }
+}
+
 /** HTMLVideoElement's frame-notification seam, also implementable in headless hosts. */
 export interface VideoTextureSource {
   readonly videoWidth: number;
@@ -171,19 +216,7 @@ export class VideoTexture extends Texture {
         video.currentTime === this.#time)
     )
       return false;
-    const source = checkedSource(
-      video.videoWidth,
-      video.videoHeight,
-      this.#options,
-    );
-    const data = readImage(
-      video,
-      source,
-      this.#options.surface,
-      resized ? undefined : (this.data ?? undefined),
-    );
-    if (resized || this.data === null) this.source = { ...source, data };
-    else this.markDirty(new Rectangle2(0, 0, this.width, this.height));
+    copyFrame(this, video, video.videoWidth, video.videoHeight, this.#options);
     this.#time = video.currentTime;
     this.#dirty = false;
     return true;

@@ -66,6 +66,7 @@ export function registerTextureUploadTest(): void {
       async (b) => window.fourTextureProbe!(b as "webgl" | "webgpu"),
       backend,
     );
+    expect(pixels.framePixels).toEqual(pixels.initial);
     expect(pixels.prepared).toEqual([true, true]);
     expect(pixels.copied).toEqual([
       0, 0, 255, 255, 0, 0, 255, 255, 255, 0, 0, 255, 255, 0, 0, 255,
