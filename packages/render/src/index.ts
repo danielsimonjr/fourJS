@@ -597,3 +597,8 @@ export {
   createPoissonDenoisePass,
   type PoissonDenoiseOptions,
 } from "./poisson-denoise.js";
+
+export {
+  createScalableObscurancePasses,
+  type ScalableObscuranceOptions,
+} from "./scalable-obscurance.js";

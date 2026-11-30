@@ -129,12 +129,12 @@ export function registerCubeBackgroundTest(): void {
     expect(odd[2].changed, JSON.stringify(odd)).toBeLessThanOrEqual(16);
     expect(odd[2].smoothed).toBeGreaterThan(40);
   });
-  test("GTAO horizon visibility and edge-aware denoise follow the r187 GPU reference", async ({
+  test("GTAO horizons and scalable obscurance with depth-limited blur follow r187 GPU references", async ({
     page,
   }, info) => {
     await loadProbe(page, "gtao-page.ts", "[data-gtao='ready']");
     for (const perspective of [false, true]) {
-      const [raw, denoised] = await page.evaluate(
+      const [raw, denoised, ...sao] = await page.evaluate(
         (p) => window.gtaoReference(p),
         perspective,
       );
@@ -144,6 +144,20 @@ export function registerCubeBackgroundTest(): void {
             window.gtaoNative(gpu ? "webgpu" : "webgl", reverse, p),
           [info.project.name === "webgpu", reverse, perspective] as const,
         );
+        for (const [mode, stage] of r.sao.entries()) {
+          // The sin hash amplifies small rasterizer UV differences into different raw spiral angles.
+          const errors = stage.map((v, i) => Math.abs(v - sao[mode][i]));
+          expect(
+            Math.max(...errors),
+            JSON.stringify({ sao, native: r.sao }),
+          ).toBeLessThanOrEqual(mode === 0 ? 18 : 10);
+          expect(
+            errors.reduce((a, b) => a + b, 0) / errors.length,
+          ).toBeLessThan(6);
+        }
+        expect(Math.min(...r.derived)).toBeLessThan(230);
+        expect(Math.min(...r.sao[0])).toBeLessThan(230);
+        expect(r.sao[1]).not.toEqual(r.sao[2]);
         expect(Math.min(...raw)).toBeLessThan(235);
         for (const [i, value] of r.raw.entries())
           expect(
