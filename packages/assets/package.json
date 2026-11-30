@@ -8,6 +8,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./jxl": {
+      "types": "./dist/jxl.d.ts",
+      "import": "./dist/jxl.js"
     }
   },
   "files": [
@@ -18,6 +22,7 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
-    "@fourjs/core": "workspace:*"
+    "@fourjs/core": "workspace:*",
+    "hdrify": "2.2.0"
   }
 }
