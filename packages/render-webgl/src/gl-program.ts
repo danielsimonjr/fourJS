@@ -1,3 +1,4 @@
+import { varianceReceiver } from "./gl-variance-registry.js";
 /**
  * The WebGL 2 surface this backend uses, and the pipelines it draws with
  * (§61, §62, §120, §106a).
@@ -1535,12 +1536,8 @@ export class ShadowUniforms {
 
   readonly #locations: readonly GlUniformLocation[];
 
-  /**
-   * The atlas uniform locations, or `null` for a program compiled without
-   * `registerGlShadowAtlas()` — such a program is a single-map receiver and
-   * ignores `lights.shadowExtended`.
-   */
-  readonly #atlas: ((lights: SceneLights) => void) | undefined;
+  /** Uploads uniforms for the atlas and variance extensions registered on this program. */
+  readonly #extended: ((lights: SceneLights) => void) | undefined;
 
   /** CPU mirror of `useShadow`, seeded at GL's initial value. */
   #receiving = false;
@@ -1560,7 +1557,7 @@ export class ShadowUniforms {
     this.#program = program;
     this.#gl = gl;
     this.#locations = locations;
-    this.#atlas = atlas;
+    this.#extended = varianceReceiver?.bind(gl, program, atlas) ?? atlas;
   }
 
   /**
@@ -1613,7 +1610,7 @@ export class ShadowUniforms {
     // anything else — and `hasShadow` is only true for a light carrying a valid
     // record, so this cannot divide by zero on the path that reaches it.
     gl.uniform1f(this.#locations[5], 1 / lights.shadowMapSize);
-    this.#atlas?.(lights);
+    this.#extended?.(lights);
   }
 
   /**
@@ -1998,6 +1995,8 @@ export function createLinkedProgram(
   if (glIesShader) fragmentSource = glIesShader(fragmentSource);
   if (fragmentSource.includes(SHADOW_ATLAS_MARKER)) {
     fragmentSource = withShadowAtlas(fragmentSource);
+    if (varianceReceiver)
+      fragmentSource = varianceReceiver.shader(fragmentSource);
   }
   const vertexShader = compileStage(
     gl,

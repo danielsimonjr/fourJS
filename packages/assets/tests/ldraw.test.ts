@@ -113,3 +113,31 @@ it("resolves edge material references through the palette, including opacity", a
     read(src, { colors: colors.replace("EDGE 70", "EDGE 71") }),
   ).rejects.toThrow(/reference/);
 });
+
+it("smooths gently joined faces, preserves hard edges, and honors BFC culling and inversion", async () => {
+  const triangle = "3 16 0 0 0 1 0 0 0 1 0",
+    tilted = "3 16 0 0 0 1 0 0 0 1 0.5";
+  const shapes = [triangle, tilted].join("\n");
+  const smooth = (await read("0 BFC CERTIFY CLIP CCW\n" + shapes)).root
+    .batches[0];
+  expect(smooth.normals![1]).toBeLessThan(-0.1);
+  expect(smooth.normals![2]).toBeGreaterThan(0.9);
+  const flat = (
+    await read("0 BFC NOCERTIFY NOCLIP\n2 24 0 0 0 1 0 0\n" + shapes)
+  ).root.batches[1];
+  expect(flat.positions.length).toBe(36);
+  expect(flat.normals![1]).toBe(0);
+  const inverted = await read(
+    [
+      "0 ROTSTEP",
+      "0 BFC INVERTNEXT",
+      ref("fold.dat"),
+      "0 FILE fold.dat",
+      "0 !LDRAW_ORG",
+      "0 BFC CERTIFY",
+      triangle,
+    ].join("\n"),
+  );
+  expect(inverted.root.children[0].step).toBe(1);
+  expect(inverted.root.children[0].batches[0].normals![2]).toBe(-1);
+});

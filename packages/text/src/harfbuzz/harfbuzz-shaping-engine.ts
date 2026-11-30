@@ -5,6 +5,11 @@
  * createFace/createFont/setScale, createBuffer/addText (UTF16), setDirection,
  * setScript/setLanguage/guessSegmentProperties, shape(CSV), json g/cl/ax/ay/dx/dy,
  * destroy. v1 auto-initializes wasm and lacks this explicit lifecycle seam. */
+import { Path } from "@fourjs/geometry";
+import {
+  geometryFromGlyphPaths,
+  type TypefaceGeometryOptions,
+} from "../typeface.js";
 import { FourError } from "@fourjs/core";
 import createModule from "harfbuzzjs/hb.js";
 import wrap from "harfbuzzjs/hbjs.js";
@@ -178,6 +183,58 @@ export class HarfBuzzShapingEngine implements ShapingEngine {
     } finally {
       buffer?.destroy();
     }
+  }
+  /** Extracts positioned native outlines from one horizontal line of shaped OpenType text.
+   * Size is the em height in scene units. Empty glyphs still advance the pen.
+   */
+  paths(query: ShapeQuery, size = 1): Path[] {
+    if (!Number.isFinite(size) || size <= 0)
+      throw new RangeError("Font size must be positive and finite.");
+    const runs = this.shape(query);
+    const font = this.#fonts.get(query.fontId)!.font;
+    const scale = size / 1000;
+    const paths: Path[] = [];
+    let pen = 0;
+    for (const run of runs) {
+      const width = run.glyphs.reduce((sum, g) => sum + g.advanceX, 0);
+      let cursor = pen + (run.direction === "rtl" ? width : 0);
+      for (const g of run.glyphs) {
+        if (run.direction === "rtl") cursor -= g.advanceX;
+        const commands = font.glyphToJson(g.glyphId);
+        if (commands.length) {
+          const path = new Path();
+          const x = (value: number) => (cursor + g.offsetX + value) * scale;
+          const y = (value: number) => (g.offsetY + value) * scale;
+          for (const { type, values: v } of commands) {
+            if (type === "M") path.moveTo(x(v[0]), y(v[1]));
+            else if (type === "L") path.lineTo(x(v[0]), y(v[1]));
+            else if (type === "Q")
+              path.quadraticCurveTo(x(v[0]), y(v[1]), x(v[2]), y(v[3]));
+            else if (type === "C")
+              path.cubicCurveTo(
+                x(v[0]),
+                y(v[1]),
+                x(v[2]),
+                y(v[3]),
+                x(v[4]),
+                y(v[5]),
+              );
+            else path.close();
+          }
+          paths.push(path);
+        }
+        if (run.direction !== "rtl") cursor += g.advanceX;
+      }
+      pen += width;
+    }
+    return paths;
+  }
+  /** Builds flat or extruded geometry from the active font's shaped glyph outlines. */
+  geometry(
+    query: ShapeQuery,
+    options: Pick<TypefaceGeometryOptions, "size" | "depth" | "tolerance"> = {},
+  ) {
+    return geometryFromGlyphPaths(this.paths(query, options.size), options);
   }
   dispose(): void {
     if (this.#disposed) return;
