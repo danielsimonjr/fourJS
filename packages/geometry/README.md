@@ -32,6 +32,10 @@ const decal = new Mesh(
 scene.add(decal);
 ```
 
+## Utah teapot
+
+`teapotGeometry(options)` tessellates the 32 bicubic patches of the Utah teapot. Select body, lid, and bottom independently, adjust edge subdivisions, or use the original taller proportions with `blinn: false`. The mesh includes analytic normals and independent UVs for each patch.
+
 ## Beveled extrusions
 
 `extrudeGeometry({ shape, holes, depth, bevelEnabled: true, bevelThickness: 0.2, bevelSize: 0.1, bevelSegments: 3, steps: 2 })` adds rounded bands to both ends of a centered extrusion. The cap contour uses `bevelOffset`; the body uses `bevelOffset + bevelSize`. A positive offset expands the outer outline and narrows its holes. Dimensions must leave space between contours, and offset edges must retain their direction. The default straight extrusion has one body step and square ends.
