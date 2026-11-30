@@ -114,6 +114,7 @@ export type {
   GltfSceneRecord,
   GltfSkinRecord,
 } from "./gltf.js";
+export type { GltfMeshoptDecoder } from "./gltf-meshopt.js";
 export { GltfAsset, createGltfLoader } from "./gltf.js";
 export { decodeGltfGaussianSplats } from "./gltf-gaussian-splats.js";
 export type {
