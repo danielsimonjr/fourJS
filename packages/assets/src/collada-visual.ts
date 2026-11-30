@@ -35,9 +35,32 @@ export interface ColladaScene {
 function identity() {
   return Float32Array.of(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1);
 }
+function normalized(x: number, y: number, z: number): number[] {
+  const length = Math.hypot(x, y, z);
+  if (!length) reject("Degenerate COLLADA look-at axes.");
+  return [x / length, y / length, z / length];
+}
+function cross(a: number[], b: number[]) {
+  return [
+    a[1] * b[2] - a[2] * b[1],
+    a[2] * b[0] - a[0] * b[2],
+    a[0] * b[1] - a[1] * b[0],
+  ];
+}
 function transform(el: Element, budget: ModelBudget) {
   const v = numbers(el, budget),
     m = identity();
+  if (el.name === "lookat") {
+    if (v.length !== 9) reject("Invalid COLLADA look-at length.");
+    const back = normalized(v[0] - v[3], v[1] - v[4], v[2] - v[5]);
+    const right = cross(v.slice(6), back);
+    const x = normalized(right[0], right[1], right[2]);
+    m.set(x);
+    m.set(cross(back, x), 4);
+    m.set(back, 8);
+    m.set(v.slice(0, 3), 12);
+    return m;
+  }
   if (v.length !== (el.name === "matrix" ? 16 : el.name === "rotate" ? 4 : 3))
     reject("Invalid COLLADA transform length.");
   if (el.name === "matrix") {
@@ -127,13 +150,15 @@ export function buildVisualScene(
       children: [],
     };
     for (const part of el.children) {
-      if (["matrix", "translate", "scale", "rotate"].includes(part.name))
+      if (
+        ["matrix", "translate", "scale", "rotate", "lookat"].includes(part.name)
+      )
         node.matrix = multiplyModelMatrices(
           node.matrix,
           transform(part, budget),
           () => reject("COLLADA transform overflow."),
         );
-      else if (part.name === "lookat" || part.name === "skew")
+      else if (part.name === "skew")
         reject("Unsupported COLLADA node transform.");
       else if (part.name === "node") node.children.push(instantiate(part));
       else if (part.name === "instance_node") {

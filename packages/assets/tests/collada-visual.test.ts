@@ -35,3 +35,16 @@ it("validates scene and node references, cycles and authored transforms", async 
     "Y_UP",
   );
 });
+it("builds a local camera basis from an eye, target and non-orthogonal up vector", async () => {
+  const xml = fixture.replace(
+    /<translate>.*?<\/scale>/,
+    "<lookat>2 0 0 0 0 0 1 2 0</lookat>",
+  );
+  expect(Array.from((await load(xml)).nodes[0].matrix, (n) => n || 0)).toEqual([
+    0, 0, -1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 2, 0, 0, 1,
+  ]);
+  for (const values of ["1 0 0", "2 0 0 2 0 0 0 1 0", "2 0 0 0 0 0 1 0 0"])
+    await expect(
+      load(xml.replace("2 0 0 0 0 0 1 2 0", values)),
+    ).rejects.toThrow();
+});

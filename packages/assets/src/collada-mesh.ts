@@ -336,9 +336,14 @@ function documentLoader<T>(
               node.name === "p" ||
               node.name === "vcount" ||
               (scene &&
-                ["matrix", "rotate", "scale", "translate", "up_axis"].includes(
-                  node.name,
-                )))
+                [
+                  "matrix",
+                  "rotate",
+                  "scale",
+                  "translate",
+                  "lookat",
+                  "up_axis",
+                ].includes(node.name)))
           )
             node.text += value;
         },
