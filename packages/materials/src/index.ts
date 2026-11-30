@@ -136,3 +136,9 @@ export {
   createToonShaderMaterial,
   type ToonShaderMaterialOptions,
 } from "./toon-shader-material.js";
+export { createWoodSampler } from "./wood-field.js";
+export {
+  woodPresets,
+  type WoodSpecies,
+  type WoodParameters,
+} from "./wood-presets.js";

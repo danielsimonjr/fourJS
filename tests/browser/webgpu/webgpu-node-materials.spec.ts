@@ -951,3 +951,57 @@ async function bundleFixture(): Promise<string> {
   }
   return code;
 }
+
+test("native PBR wood samples match r187 WoodNodeMaterial on WebGPU and WebGL2", async ({
+  page,
+}) => {
+  await page.route("http://localhost/wood", (route) =>
+    route.fulfill({ contentType: "text/html", body: "<main></main>" }),
+  );
+  await page.goto("http://localhost/wood");
+  test.skip(
+    !(await page.evaluate(
+      async () => !!(await navigator.gpu?.requestAdapter()),
+    )),
+    "WebGPU reference requires an adapter",
+  );
+  const bundle = await build({
+    logLevel: "error",
+    build: {
+      write: false,
+      minify: false,
+      lib: {
+        entry: fileURLToPath(
+          new URL("../fixtures/wood-material.mjs", import.meta.url),
+        ),
+        formats: ["iife"],
+        name: "woodFixture",
+      },
+    },
+  });
+  const result = Array.isArray(bundle) ? bundle[0] : bundle;
+  if (!("output" in result)) throw Error("Missing wood test bundle");
+  for (const chunk of result.output)
+    if (chunk.type === "chunk")
+      await page.addScriptTag({ content: chunk.code });
+  for (const gpu of [true, false]) {
+    const samples = await page.evaluate(
+      (backend) =>
+        (
+          window as unknown as {
+            measureWood(
+              value: boolean,
+            ): Promise<
+              { species: string; mean: number; max: number; range: number }[]
+            >;
+          }
+        ).measureWood(backend),
+      gpu,
+    );
+    for (const sample of samples) {
+      expect(sample.mean, JSON.stringify(samples)).toBeLessThan(1.5);
+      expect(sample.max, sample.species).toBeLessThanOrEqual(8);
+      expect(sample.range, sample.species).toBeGreaterThan(3);
+    }
+  }
+});
