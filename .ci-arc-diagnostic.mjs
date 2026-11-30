@@ -4,7 +4,7 @@ import { gzipSync, gunzipSync } from "node:zlib";
 import { readFileSync, writeFileSync } from "node:fs";
 const observed = arcCatalogue().map(({name,data}) => {
   const path = parseSvgPathData(data);
-  return {name, commands:path.commands.map(c=>c.type), written:formatSvgPathData(path), rings:TOLERANCES.map(t=>path.flatten(t))};
+  return {name, commands:path.commands.map(c=>c.kind), written:formatSvgPathData(path), rings:TOLERANCES.map(t=>path.flatten(t))};
 });
 if(process.argv[2]==="save")writeFileSync(process.argv[3],gzipSync(JSON.stringify(observed)));
 else {
