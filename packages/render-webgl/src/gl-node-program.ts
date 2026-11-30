@@ -268,6 +268,10 @@ function nodeExpression(
       return node.kind === "modelMatrix" ? "model" : "viewProjection";
     case "modelViewProjection":
       return "(viewProjection * model)";
+    case "interpolate":
+      return `v_value${node.source}`;
+    case "fragmentPixel":
+      return "gl_FragCoord.xy";
     case "faceDirection":
       return "(gl_FrontFacing ? 1.0 : -1.0)";
     case "time":
@@ -550,6 +554,14 @@ export function emitShaderGraphGlsl(
   for (const field of fragmentCustom)
     vertex += `out ${field.type} v_named_${field.name};\n`;
   vertex += "\nuniform mat4 viewProjection;\nuniform mat4 model;\n";
+  for (const id of analysis.varyingSources)
+    vertex += `out ${analysis.nodeTypes[id]} v_value${id};\n`;
+  if (
+    graph.nodes.some(
+      (n, i) => n.kind === "light" && analysis.offsetReachable[i],
+    )
+  )
+    vertex += emitLightDeclarations(["cameraPosition"]);
   vertex += emitTimeDeclaration(graph, analysis.offsetReachable);
   vertex += emitUniformDeclarations(graph, analysis.offsetReachable);
   for (const name of fragmentAttributes) {
@@ -586,17 +598,23 @@ export function emitShaderGraphGlsl(
     vertex += `  ${VARYING_NAMES[name]} = ${VERTEX_ATTRIBUTE_REFERENCES[name]};\n`;
   }
   const offset = graph.positionOffset;
+  if (offset !== undefined || analysis.varyingSources.length) {
+    vertex += emitLocals(graph, analysis, analysis.offsetReachable, "vertex");
+    for (const id of analysis.varyingSources)
+      vertex += `  v_value${id} = n${id};\n`;
+  }
   if (offset === undefined) {
     vertex +=
       "  gl_Position = viewProjection * model * vec4(position, 1.0);\n}\n";
   } else {
-    vertex += emitLocals(graph, analysis, analysis.offsetReachable, "vertex");
     vertex += `  gl_Position = viewProjection * model * vec4(position + n${String(
       offset,
     )}, 1.0);\n}\n`;
   }
 
   let fragment = "#version 300 es\nprecision highp float;\n\n";
+  for (const id of analysis.varyingSources)
+    fragment += `in ${analysis.nodeTypes[id]} v_value${id};\n`;
   for (const name of fragmentAttributes) {
     fragment += `in ${VARYING_TYPES[name]} ${VARYING_NAMES[name]};\n`;
   }
