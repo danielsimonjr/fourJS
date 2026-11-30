@@ -68,9 +68,55 @@ export function nrrdWorldPoint(
   ];
 }
 
-/** Extracts a 2D voxel plane. The first remaining file axis increases fastest. */
-export function sliceNrrd(volume: NrrdVolume, axis: 0 | 1 | 2, index: number) {
-  const { sizes, data } = volume;
+/** Returns the storage index for an integer voxel coordinate in file-axis order. */
+export function nrrdVoxelIndex(
+  volume: NrrdVolume,
+  x: number,
+  y: number,
+  z: number,
+): number {
+  const [width, height, depth] = volume.sizes;
+  if (
+    !Number.isInteger(x) ||
+    x < 0 ||
+    x >= width ||
+    !Number.isInteger(y) ||
+    y < 0 ||
+    y >= height ||
+    !Number.isInteger(z) ||
+    z < 0 ||
+    z >= depth
+  )
+    throw new RangeError("Voxel coordinate outside volume.");
+  return x + width * (y + height * z);
+}
+
+/** Converts a flat voxel index back to its three file coordinates. */
+export function nrrdVoxelCoordinates(
+  volume: NrrdVolume,
+  index: number,
+): Triple {
+  if (!Number.isInteger(index) || index < 0 || index >= volume.data.length)
+    throw new RangeError("Voxel index outside volume.");
+  const [width, height] = volume.sizes;
+  const row = Math.floor(index / width);
+  return [index % width, row % height, Math.floor(row / height)];
+}
+
+/** Finds scalar extrema, ignoring NaN voxels. An all-NaN volume yields [Infinity, -Infinity]. */
+export function nrrdValueRange(volume: NrrdVolume): readonly [number, number] {
+  let min = Infinity,
+    max = -Infinity;
+  for (const value of volume.data) {
+    if (value < min) min = value;
+    if (value > max) max = value;
+  }
+  return [min, max];
+}
+
+/** Resolves a file-axis slice to its backing voxel strides. */
+function nrrdSliceLayout(volume: NrrdVolume, axis: 0 | 1 | 2, index: number) {
+  const { sizes } = volume;
   if (
     ![0, 1, 2].includes(axis) ||
     !Number.isInteger(index) ||
@@ -79,15 +125,91 @@ export function sliceNrrd(volume: NrrdVolume, axis: 0 | 1 | 2, index: number) {
   )
     throw new RangeError("NRRD slice outside volume.");
   const [u, v] = [0, 1, 2].filter((i) => i !== axis);
-  const width = sizes[u],
-    height = sizes[v],
-    strides = [1, sizes[0], sizes[0] * sizes[1]];
+  return {
+    u,
+    v,
+    width: sizes[u],
+    height: sizes[v],
+    strides: [1, sizes[0], sizes[0] * sizes[1]],
+  };
+}
+
+/** Describes a slice in the volume's named physical space. The origin is the
+ * center of the first pixel. Column and row steps retain oblique and reflected
+ * axes. The physical extent includes half a voxel beyond each end pixel.
+ */
+export function nrrdSlicePlane(
+  volume: NrrdVolume,
+  axis: 0 | 1 | 2,
+  index: number,
+) {
+  const { u, v, width, height } = nrrdSliceLayout(volume, axis, index);
+  const voxel = [0, 0, 0];
+  voxel[axis] = index;
+  const columnStep = volume.directions[u],
+    rowStep = volume.directions[v];
+  return {
+    width,
+    height,
+    origin: nrrdWorldPoint(volume, voxel[0], voxel[1], voxel[2]),
+    columnStep,
+    rowStep,
+    planeWidth: width * Math.hypot(...columnStep),
+    planeHeight: height * Math.hypot(...rowStep),
+  };
+}
+
+/** Extracts a 2D voxel plane. The first remaining file axis increases fastest. */
+export function sliceNrrd(volume: NrrdVolume, axis: 0 | 1 | 2, index: number) {
+  const { data } = volume;
+  const { u, v, width, height, strides } = nrrdSliceLayout(volume, axis, index);
   const pixels = data.slice(0, width * height);
   for (let row = 0; row < height; row++)
     for (let col = 0; col < width; col++)
       pixels[row * width + col] =
         data[index * strides[axis] + row * strides[v] + col * strides[u]];
   return { width, height, data: pixels };
+}
+
+/** Converts a file-axis slice to grayscale RGBA8 using a scalar display window.
+ * Threshold endpoints are inclusive. NaN voxels produce transparent black.
+ */
+export function renderNrrdSlice(
+  volume: NrrdVolume,
+  axis: 0 | 1 | 2,
+  index: number,
+  window: readonly [number, number],
+  threshold: readonly [number, number] = [-Infinity, Infinity],
+) {
+  const [low, high] = window,
+    [min, max] = threshold;
+  if (
+    !Number.isFinite(low) ||
+    !Number.isFinite(high) ||
+    low >= high ||
+    !(min <= max)
+  )
+    throw new RangeError(
+      "Expected an increasing finite display window and ordered thresholds.",
+    );
+  const { width, height, data } = sliceNrrd(volume, axis, index);
+  const rgba = new Uint8ClampedArray(data.length * 4);
+  const span = high - low;
+  for (let i = 0; i < data.length; i++) {
+    const value = data[i];
+    const t =
+      value <= low
+        ? 0
+        : value >= high
+          ? 1
+          : Number.isFinite(span)
+            ? (value - low) / span
+            : (value * 0.5 - low * 0.5) / (high * 0.5 - low * 0.5);
+    const gray = Math.floor(255 * t);
+    rgba[4 * i] = rgba[4 * i + 1] = rgba[4 * i + 2] = gray;
+    rgba[4 * i + 3] = value >= min && value <= max ? 255 : 0;
+  }
+  return { width, height, data: rgba };
 }
 
 /** Loads attached 3D NRRD scalar grids, including text, raw binary and gzip payloads. */
