@@ -14,6 +14,14 @@ export const WebGLCoordinateSystem = 2000;
 /** Three.js coordinate system for WebGPU projection matrices. */
 export const WebGPUCoordinateSystem = 2001;
 
+/** Squared length of one of the matrix's three linear basis columns. */
+function axisLengthSquared(elements: Float64Array, start: number): number {
+  const x = elements[start],
+    y = elements[start + 1],
+    z = elements[start + 2];
+  return x * x + y * y + z * z;
+}
+
 function projectionDepthRange(coordinateSystem: number): DepthRange {
   if (coordinateSystem === WebGLCoordinateSystem) return "negative-one-to-one";
   if (coordinateSystem === WebGPUCoordinateSystem) return "zero-to-one";
@@ -196,9 +204,9 @@ export class Matrix4 {
   /** Returns the largest length among the first three axis columns. */
   getMaxScaleOnAxis(): number {
     const e = this.elements;
-    const x = e[0] * e[0] + e[1] * e[1] + e[2] * e[2];
-    const y = e[4] * e[4] + e[5] * e[5] + e[6] * e[6];
-    const z = e[8] * e[8] + e[9] * e[9] + e[10] * e[10];
+    const x = axisLengthSquared(e, 0);
+    const y = axisLengthSquared(e, 4);
+    const z = axisLengthSquared(e, 8);
     return Math.sqrt(Math.max(x, y, z));
   }
 
@@ -264,9 +272,9 @@ export class Matrix4 {
   extractRotation(m: Matrix4): this {
     if (m.determinantAffine() === 0) return this.identity();
     const e = m.elements;
-    const x = 1 / Math.sqrt(e[0] * e[0] + e[1] * e[1] + e[2] * e[2]);
-    const y = 1 / Math.sqrt(e[4] * e[4] + e[5] * e[5] + e[6] * e[6]);
-    const z = 1 / Math.sqrt(e[8] * e[8] + e[9] * e[9] + e[10] * e[10]);
+    const x = 1 / Math.sqrt(axisLengthSquared(e, 0));
+    const y = 1 / Math.sqrt(axisLengthSquared(e, 4));
+    const z = 1 / Math.sqrt(axisLengthSquared(e, 8));
     return this.set(
       e[0] * x,
       e[4] * y,
@@ -962,9 +970,9 @@ export class Matrix4 {
   ): this {
     const e = this.elements;
 
-    const sx = Math.sqrt(e[0] * e[0] + e[1] * e[1] + e[2] * e[2]);
-    const sy = Math.sqrt(e[4] * e[4] + e[5] * e[5] + e[6] * e[6]);
-    const sz = Math.sqrt(e[8] * e[8] + e[9] * e[9] + e[10] * e[10]);
+    const sx = Math.sqrt(axisLengthSquared(e, 0));
+    const sy = Math.sqrt(axisLengthSquared(e, 4));
+    const sz = Math.sqrt(axisLengthSquared(e, 8));
 
     outPosition.set(e[12], e[13], e[14]);
     outScale.set(sx, sy, sz);
@@ -1111,24 +1119,15 @@ export class Matrix4 {
    */
   transpose(): this {
     const e = this.elements;
-    const m01 = e[4];
-    const m02 = e[8];
-    const m03 = e[12];
-    const m12 = e[9];
-    const m13 = e[13];
-    const m23 = e[14];
-    e[4] = e[1];
-    e[8] = e[2];
-    e[12] = e[3];
-    e[9] = e[6];
-    e[13] = e[7];
-    e[14] = e[11];
-    e[1] = m01;
-    e[2] = m02;
-    e[3] = m03;
-    e[6] = m12;
-    e[7] = m13;
-    e[11] = m23;
+    for (let column = 1; column < 4; column++) {
+      for (let row = 0; row < column; row++) {
+        const upper = column * 4 + row;
+        const lower = row * 4 + column;
+        const value = e[upper];
+        e[upper] = e[lower];
+        e[lower] = value;
+      }
+    }
     this.onChanged?.();
     return this;
   }

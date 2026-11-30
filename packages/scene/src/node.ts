@@ -638,11 +638,9 @@ export abstract class Node
    * live in module scratch.
    */
   lookAt(target: Vector3, up: Vector3 = WORLD_UP): this {
-    const world = resolveWorldTransform(this).elements;
-    const aimX = target.x - world[12];
-    const aimY = target.y - world[13];
-    const aimZ = target.z - world[14];
-    if (!(aimX * aimX + aimY * aimY + aimZ * aimZ > 0)) {
+    aimScratch.setFromMatrixPosition(resolveWorldTransform(this));
+    aimScratch.subVectors(target, aimScratch);
+    if (!(aimScratch.lengthSq() > 0)) {
       throw refuseLookAt(
         this,
         "the target coincides with the node's own world position, or is " +
@@ -653,10 +651,7 @@ export abstract class Node
     // up × aim vanishes exactly when `up` is zero or parallel to the aim —
     // the same test `Quaternion.setFromLookDirection` makes on the negated
     // aim, so a node never reaches that method's silent branch.
-    const crossX = up.y * aimZ - up.z * aimY;
-    const crossY = up.z * aimX - up.x * aimZ;
-    const crossZ = up.x * aimY - up.y * aimX;
-    if (!(crossX * crossX + crossY * crossY + crossZ * crossZ > 0)) {
+    if (!(decomposeScratch.crossVectors(up, aimScratch).lengthSq() > 0)) {
       throw refuseLookAt(
         this,
         "`up` is zero, not finite, or parallel to the aim, so the roll is " +
@@ -664,7 +659,6 @@ export abstract class Node
       );
     }
 
-    aimScratch.set(aimX, aimY, aimZ);
     worldRotationScratch.setFromLookDirection(aimScratch, up);
 
     const parent = this.#parent;
