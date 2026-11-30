@@ -571,6 +571,8 @@ export {
   type SceneTransitionOptions,
 } from "./scene-transition.js";
 export { DotScreenPass, FilmPass } from "./dot-film.js";
+
+export { registerExtendedTextureFormats } from "@fourjs/core";
 export {
   CameraFacingSprite,
   type CameraFacingSpriteOptions,

@@ -1,3 +1,4 @@
+import { registerExtendedTextureFormats } from "@fourjs/core";
 import { Texture } from "@fourjs/render";
 import { describe, expect, it, vi } from "vitest";
 
@@ -27,6 +28,7 @@ const source = (
 
 describe("compressed GL uploads (§77, R-30c)", () => {
   it("probes the extensions lazily and reports engine names", () => {
+    registerExtendedTextureFormats();
     expect(queryCompressedFormats(setup("none").gl)).toEqual([]);
     const { gl } = setup([
       "WEBGL_compressed_texture_etc",
@@ -35,6 +37,13 @@ describe("compressed GL uploads (§77, R-30c)", () => {
     expect(queryCompressedFormats(gl)).toEqual([
       "etc2-rgba8unorm",
       "astc-4x4-unorm",
+      "etc2-rgb8unorm",
+      "etc2-rgb8a1unorm",
+      "eac-r11unorm",
+      "eac-r11snorm",
+      "eac-rg11unorm",
+      "eac-rg11snorm",
+      "astc-6x6-unorm",
     ]);
   });
 

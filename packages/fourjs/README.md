@@ -457,7 +457,7 @@ Create `new ViewHelper(camera, canvas)`, set its world-space `center` to the cam
 For uniform image-based lighting, create a texture with `createColorEnvironment([0.25, 1, 2])` and apply it with `setEnvironmentLight(scene, texture)`. The RGB components are linear and can exceed 1. The returned HDR cube is ready to sample at every roughness and belongs to the caller.
 
 To light a model with an indoor studio, capture a `RoomEnvironment` from the
-world origin and filter its HDR cube for the scene's material roughnesses.
+world origin and filter its HDR cube for the scene's material roughnesses. For a calibration scene, capture a `DebugEnvironment` in the same way. Its red, green and blue panels emit white radiance of 10 on the negative-X, positive-Y and positive-Z walls.
 
 ```ts
 const room = new RoomEnvironment();

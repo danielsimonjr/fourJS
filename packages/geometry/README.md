@@ -226,3 +226,5 @@ For a direct OBJ export, pass an array of names as `ObjMesh.material` to emit th
 `BufferAttribute.getComponent(index, component)` and `getX/Y/Z/W(index)` decode individual scalars with the stream's integer normalization. Spatial queries can use these readers directly on packed positions.
 
 Use `packUnsignedNormals(normals, "cartesian" | "angles")` for Three.js DEFAULT byte triples or ANGLES word pairs. Both take unit directions. `unpackUnsignedNormals` restores unit vectors. For zero normals, use `packOctNormals`. `quantizeUvs` uses a fixed signed-unit range for UVs within [-1, 1] and fits each axis separately for tiled coordinates. Decode either result with `dequantizeAttribute`.
+
+`mergeGroups(geometry)` consolidates material groups into one indexed range per material. It retains overlapping draws and all vertex streams. It applies the current draw range before reordering the indices and resets that range to cover the result.
