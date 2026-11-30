@@ -211,7 +211,7 @@ export function parseThreeObject(
       const node = doc(pending.pop());
       if (node.type === "Mesh") triangleSources.add(node.geometry);
       else if (
-        ["Points", "Line", "LineSegments", "LineLoop"].includes(
+        ["Points", "PointCloud", "Line", "LineSegments", "LineLoop"].includes(
           String(node.type),
         )
       )
@@ -276,11 +276,12 @@ export function parseThreeObject(
         case "Group":
           node = new Group();
           break;
+        case "PointCloud":
         case "Points":
         case "Line":
         case "LineLoop":
         case "LineSegments": {
-          const type = d.type,
+          const type = d.type === "PointCloud" ? "Points" : d.type,
             { geometry } = byId(geometries, d.geometry),
             total = geometry.indices?.length ?? geometry.vertexCount;
           const options = {
