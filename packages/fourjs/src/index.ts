@@ -89,6 +89,11 @@ export type {
   UnknownResourcePolicy,
 } from "./scene-serializers.js";
 export {
+  cloneSceneNode,
+  copySceneNode,
+  type SceneNodeCopyOptions,
+} from "./scene-node-copy.js";
+export {
   BUTTON_NODE_TYPE,
   CHECKBOX_NODE_TYPE,
   CIRCLE_NODE_TYPE,
