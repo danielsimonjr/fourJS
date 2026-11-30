@@ -65,6 +65,14 @@ it("validates each v4 stream before passing its range to the decoder", async () 
   expect((await loader.load(new Response(b), "sample")).positions.length).toBe(
     3,
   );
+  for (const difference of [-1, 1]) {
+    const wrongLength = createSpzLoader({
+      decompressZstd: (_, expected) => new Uint8Array(expected + difference),
+    });
+    await expect(wrongLength.load(new Response(b), "sample")).rejects.toThrow(
+      "Unexpected SPZ stream output length",
+    );
+  }
   await expect(load(b)).rejects.toThrow();
   v.setBigUint64(20, 999n, true);
   await expect(loader.load(new Response(b), "sample")).rejects.toThrow();
@@ -77,4 +85,48 @@ it("validates each v4 stream before passing its range to the decoder", async () 
       "",
     ),
   ).rejects.toThrow();
+});
+
+it("bounds the compressed input and validates header fields independently", async () => {
+  await expect(
+    createSpzLoader({ maximumBytes: 15 }).load(new Response(header(1)), ""),
+  ).rejects.toThrow("Oversized");
+  const invalid = header(2);
+  invalid[0] = 0;
+  await expect(load(invalid)).rejects.toThrow("header");
+  for (const [field, value] of [
+    [12, 5],
+    [13, 31],
+  ]) {
+    const bytes = header(2);
+    bytes[field] = value;
+    await expect(load(bytes)).rejects.toThrow("layout");
+  }
+});
+
+it("checks auxiliary v4 streams and rejects trailing data on empty clouds", async () => {
+  const decode = (b: Uint8Array<ArrayBuffer>) =>
+    createSpzLoader({
+      decompressZstd: () => {
+        throw new Error("Unexpected decoder call");
+      },
+    }).load(new Response(b), "");
+  const bytes = new Uint8Array(37);
+  bytes.set(header(4, 0));
+  bytes[15] = 1;
+  const view = new DataView(bytes.buffer);
+  view.setUint32(16, 20, true);
+  view.setBigUint64(20, 1n, true);
+  expect((await decode(bytes)).positions.length).toBe(0);
+  view.setBigUint64(20, 2n, true);
+  await expect(decode(bytes)).rejects.toThrow("auxiliary");
+  view.setBigUint64(20, 0n, true);
+  await expect(decode(bytes)).rejects.toThrow("trailing");
+  view.setUint32(16, 19, true);
+  await expect(decode(bytes)).rejects.toThrow("table");
+  view.setUint32(16, 25, true);
+  await expect(decode(bytes)).rejects.toThrow("table");
+  bytes.set(header(4));
+  view.setUint32(16, 20, true);
+  await expect(decode(bytes)).rejects.toThrow("Missing");
 });

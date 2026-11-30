@@ -15,7 +15,7 @@ export interface SpzAsset extends GaussianSplatAsset {
   readonly harmonicDegree: number;
   readonly harmonics: Uint8Array;
 }
-/** Supply a Zstandard decoder for the independent streams in SPZ version four. */
+/** Override the host Zstandard decoder for the independent streams in SPZ version four. */
 export interface SpzOptions extends Pick<
   MeshLoaderOptions,
   "maximumBytes" | "maximumDecodedBytes"
@@ -26,6 +26,37 @@ export interface SpzOptions extends Pick<
   ) => Uint8Array | Promise<Uint8Array>;
 }
 
+async function decodeNativeZstd(encoded: Uint8Array, expectedBytes: number) {
+  let decoder: DecompressionStream;
+  try {
+    decoder = new DecompressionStream(
+      "zstd" as ConstructorParameters<typeof DecompressionStream>[0],
+    );
+  } catch (cause) {
+    throw new Error(
+      "SPZ v4 requires host Zstandard support or a decompressZstd option.",
+      { cause },
+    );
+  }
+  const reader = new Blob([Uint8Array.from(encoded)])
+    .stream()
+    .pipeThrough(decoder)
+    .getReader();
+  const result = new Uint8Array(expectedBytes);
+  let offset = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (value.length > expectedBytes - offset) {
+      await reader.cancel();
+      throw new RangeError("Unexpected SPZ stream output length.");
+    }
+    result.set(value, offset);
+    offset += value.length;
+  }
+  return result.subarray(0, offset);
+}
+
 /** Loads gzip-compressed SPZ v1–v3 and independently Zstandard-compressed v4 Gaussian clouds. */
 export function createSpzLoader(
   options: SpzOptions = {},
@@ -34,7 +65,7 @@ export function createSpzLoader(
       options,
       "spz",
     ),
-    zstd = options.decompressZstd;
+    zstd = options.decompressZstd ?? decodeNativeZstd;
   const gzip = createGzipLoader(
     (b) =>
       new Blob([b])
@@ -74,10 +105,8 @@ export function createSpzLoader(
         throw new RangeError("SPZ streams exceed the decoded size limit.");
       const streams: Uint8Array[] = [];
       if (version === 4) {
-        if (!zstd || bytes.length < 20)
-          throw new RangeError(
-            "SPZ v4 requires a Zstandard decoder and stream table.",
-          );
+        if (bytes.length < 20)
+          throw new RangeError("SPZ v4 requires a stream table.");
         const entries = bytes[15],
           toc = view.getUint32(16, true);
         let cursor = toc + 16 * entries,
