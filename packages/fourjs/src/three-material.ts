@@ -321,7 +321,24 @@ export function parseThreeMaterial(
           displacementMapTransform: transforms.displacementMap,
         }
       : {};
+  function readSurfaceMaps() {
+    const normalMap = bind("normalMap", get("normalMap")),
+      bumpMap = bind("bumpMap", get("bumpMap"));
+    const normalMapType = num("normalMapType", 0),
+      normalScale = pair(get("normalScale", [1, 1]), "normalScale"),
+      bumpScale = num("bumpScale", 1);
+    if (normalMapType !== 0 && normalMapType !== 1) fail("normalMapType");
+    return {
+      normalMap,
+      bumpMap,
+      normalScale,
+      normalSpace:
+        normalMapType === 1 ? ("object" as const) : ("tangent" as const),
+      bumpScale,
+    };
+  }
   if (normal) {
+    const surfaceMaps = readSurfaceMaps();
     if (fields.size || config.map || alpha || alphaHash || vertexColors)
       fail("normal material " + [...fields].join(", "));
     return {
@@ -330,6 +347,9 @@ export function parseThreeMaterial(
       userData,
       material: createNormalMaterial({
         ...state,
+        ...surfaceMaps,
+        normalMapTransform: transforms.normalMap,
+        bumpMapTransform: transforms.bumpMap,
         flatShading,
         ...displacement,
       }),
@@ -435,12 +455,7 @@ export function parseThreeMaterial(
     const shininess = phong ? num("shininess", 30) : undefined;
     const mask = get("specularMap");
     if (phong || environmentMap) bind("specularIntensityMap", mask);
-    const normalMap = bind("normalMap", get("normalMap")),
-      bumpMap = bind("bumpMap", get("bumpMap"));
-    const normalMapType = num("normalMapType", 0),
-      normalScale = pair(get("normalScale", [1, 1]), "normalScale"),
-      bumpScale = num("bumpScale", 1);
-    if (normalMapType !== 0 && normalMapType !== 1) fail("normalMapType");
+    const surfaceMaps = readSurfaceMaps();
     bind("lightMap", get("lightMap"));
     bind("occlusionMap", get("aoMap"));
     const lightMapIntensity = num("lightMapIntensity", 1),
@@ -475,11 +490,7 @@ export function parseThreeMaterial(
       alphaMap,
       alphaCutoff: alpha,
       alphaHash,
-      normalMap,
-      normalSpace: normalMapType === 1 ? "object" : "tangent",
-      normalScale,
-      bumpMap,
-      bumpScale,
+      ...surfaceMaps,
       lightMap: config.lightMap ?? undefined,
       aoMap: config.occlusionMap ?? undefined,
       lightMapIntensity,

@@ -202,15 +202,22 @@ export function registerTextureUploadTest(): void {
         ).normalMaterialProbe(gpu),
       info.project.name === "webgpu",
     );
-    expect(rows).toHaveLength(36);
+    expect(rows).toHaveLength(84);
     for (const [native, reference] of rows)
       for (let i = 0; i < 4; i++)
         expect(
           Math.abs(native[i] - reference[i]),
-          JSON.stringify([native, reference]),
+          JSON.stringify([
+            rows.findIndex((row) => row[0] === native),
+            native,
+            reference,
+          ]),
         ).toBeLessThanOrEqual(2);
     expect(rows[0][0]).not.toEqual(rows[6][0]);
     expect(rows[0][0]).not.toEqual(rows[18][0]);
+    for (const start of [36, 42, 48])
+      expect(rows[start][0]).not.toEqual(rows[0][0]);
+    expect(rows.slice(60, 66)).toEqual(rows.slice(36, 42));
   });
   test("r187 authored matcap fallback, capture and mapped tint match native pixels", async ({
     page,
