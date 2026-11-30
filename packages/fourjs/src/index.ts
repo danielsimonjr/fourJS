@@ -217,6 +217,7 @@ export type {
 } from "./webxr-layers.js";
 export { startWebXRPresentation } from "./webxr.js";
 
+export { exportMeshSceneStl } from "./stl-scene.js";
 export { exportMeshSceneObj } from "./obj-scene.js";
 export { exportMeshSceneUsdz } from "./usdz.js";
 export { SkeletonGuide } from "./skeleton-guide.js";

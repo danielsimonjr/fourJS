@@ -289,3 +289,5 @@ Call `instantiateTds(asset, resolveTexture)` to build a scene from a decoded 3D 
 `exportMeshSceneUsdz(root)` writes a static triangle-mesh hierarchy to a USDZ package. It exports authored positions, indices, normals, UVs, visibility, local transforms, and uniform standard or unlit material values. Geometry is exported in bind pose.
 
 `exportMeshSceneObj(root, materialName?)` writes authored triangle meshes, line segments and points in world coordinates, including transforms inherited from outside the subtree. Material references use native IDs unless a resolver supplies names from your MTL library.
+
+`exportMeshSceneStl(root, "binary")` captures world-space triangles from the current bone and morph pose. Omit the format for ASCII STL. Line and point draws are skipped.

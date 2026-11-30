@@ -1,7 +1,8 @@
+import { exportMeshSceneStl } from "../src/stl-scene.js";
 import { BufferGeometry } from "@fourjs/geometry";
 import { UnlitMaterial } from "@fourjs/materials";
 import { Mesh, Renderable } from "@fourjs/render";
-import { Group } from "@fourjs/scene";
+import { Group, MorphWeights } from "@fourjs/scene";
 import { expect, it } from "vitest";
 import { exportMeshSceneObj } from "../src/obj-scene.js";
 
@@ -44,4 +45,22 @@ it("combines triangle, line and point draws with ancestor transforms and materia
   ])
     expect(text.split("\n")).toContain(record);
   expect(exportMeshSceneObj(root, () => "copper")).toContain("usemtl copper");
+});
+
+it("captures world-space morph poses in ASCII and binary STL", () => {
+  const root = new Group();
+  root.position.z = 5;
+  const g = new BufferGeometry({
+    positions: Float32Array.of(0, 0, 0, 1, 0, 0, 0, 1, 0),
+    positions1: Float32Array.of(0, 0, 2, 1, 0, 2, 0, 1, 2),
+  });
+  const mesh = new Mesh(g, new UnlitMaterial());
+  mesh.addComponent(new MorphWeights(1));
+  mesh.morphTargetWeights![0] = 0.5;
+  root.add(mesh);
+  expect(exportMeshSceneStl(root)).toContain("vertex 0 0 6");
+  const bytes = new DataView(exportMeshSceneStl(root, "binary"));
+  expect(bytes.getUint32(80, true)).toBe(1);
+  expect(bytes.getFloat32(104, true)).toBe(6);
+  expect(g.positions[2]).toBe(0);
 });
