@@ -144,6 +144,8 @@ export function exportMeshSceneUsdz(
         throw new RangeError(
           "USD export requires live geometry with complete primitives.",
         );
+      if (g.indices?.some((index: number) => index >= g.vertexCount))
+        throw new RangeError("USD draw index is outside the vertex stream.");
       const order = triangles ? undefined : g.indices;
       const mat: unknown = node.material;
       const schema = triangles ? "Mesh" : curves ? "BasisCurves" : "Points";

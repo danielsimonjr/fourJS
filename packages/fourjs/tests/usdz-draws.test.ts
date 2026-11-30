@@ -41,3 +41,19 @@ it("writes authored USD widths in indexed draw order", () => {
   mesh.metadata.usdWidths = [1, -1];
   expect(() => exportMeshSceneUsdz(mesh)).toThrow("diameter");
 });
+
+it.each(["points", "lines", "triangles"] as const)(
+  "rejects stale %s draw indices before writing the stage",
+  (mode) => {
+    const indices = Uint16Array.of(0, 1, 2, 0, 1, 2);
+    const g = new BufferGeometry({
+      mode,
+      positions: Float32Array.of(0, 0, 0, 1, 0, 0, 2, 0, 0),
+      indices,
+    });
+    indices[0] = 3;
+    expect(() =>
+      exportMeshSceneUsdz(new Renderable(g, new UnlitMaterial())),
+    ).toThrow("outside the vertex stream");
+  },
+);
