@@ -41,6 +41,10 @@ export interface MeshSceneGlbOptions {
   /** Instance attribute streams for each source mesh, expressed in its local frame. */
   readonly instances?: ReadonlyMap<Node, NonNullable<GlbMeshNode["instances"]>>;
   readonly animations?: readonly MeshSceneClip[];
+  /** Runs before subtree traversal, so changes to the source are included in this export. */
+  readonly beforeExport?: (root: Node) => void;
+  /** Runs after successful serialization. Source changes here affect subsequent exports. */
+  readonly afterExport?: (root: Node) => void;
   /** Include perspective and centered orthographic lenses. Core glTF has no off-axis or tiled camera lens. */
   readonly cameras?: boolean;
   /** Include native directional, point and spot lights using KHR_lights_punctual. */
@@ -189,6 +193,7 @@ export function exportMeshSceneGlb(
   root: Node,
   options: MeshSceneGlbOptions = {},
 ): ArrayBuffer {
+  options.beforeExport?.(root);
   const writeTextures = materialTextureWriter();
   const surfaces = new Map<StandardMaterial | UnlitMaterial, GlbSurface>();
   function surfaceFor(material: unknown): GlbSurface | undefined {
@@ -317,12 +322,14 @@ export function exportMeshSceneGlb(
       children,
     });
   }
-  return exportMeshHierarchyGlb(
+  const bytes = exportMeshHierarchyGlb(
     nodes,
     nodes.length ? [0] : [],
     animations,
     options.copyright,
   );
+  options.afterExport?.(root);
+  return bytes;
 }
 
 /** Writes a self-contained glTF 2.0 JSON file with binary data embedded in a base64 buffer URI. */
