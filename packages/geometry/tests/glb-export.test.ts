@@ -756,6 +756,7 @@ it("keys grouped extension definitions by material, order and draw range", () =>
   const first = {
     color: [1, 1, 1, 1],
     metalness: 0,
+    transparent: false,
     roughness: 1,
     emissive: [0, 0, 0],
     ior: 1.5,
@@ -809,6 +810,7 @@ it("validates optional resource payloads and rejects collisions on material and 
   const surface = {
     color: [1, 1, 1, 1],
     metalness: 0,
+    transparent: false,
     roughness: 1,
     emissive: [0, 0, 0],
     ior: 1.5,
