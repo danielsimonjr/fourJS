@@ -165,6 +165,11 @@ export class Quaternion {
     );
   }
 
+  /** Serializes this rotation as an [x, y, z, w] JSON array. */
+  toJSON(): number[] {
+    return this.toArray();
+  }
+
   /** Iterates over components in xyzw order. */
   *[Symbol.iterator](): IterableIterator<number> {
     yield this.x;

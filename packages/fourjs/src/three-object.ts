@@ -85,12 +85,7 @@ function setTransform(node: Node, data: Doc) {
       t.setLocalMatrix(matrix);
       return;
     }
-    // The native matrix decomposition uses unsigned axis lengths. Three assigns a reflection to X.
-    const basis = matrix.clone(),
-      mirrored = matrix.determinantAffine() < 0;
-    if (mirrored) for (let i = 0; i < 3; i++) basis.elements[i] *= -1;
-    basis.decompose(t.position, t.rotation, t.scale);
-    if (mirrored) t.scale.set(-t.scale.x, t.scale.y, t.scale.z);
+    matrix.decompose(t.position, t.rotation, t.scale, true);
     if (data.pivot !== undefined)
       t.position.copy(t.pivot).applyMatrix4(matrix).sub(t.pivot);
   } else {
