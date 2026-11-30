@@ -321,3 +321,5 @@ Assign the returned wrapper to a material map. Writes to the original allocation
 A render root can supply an opaque linear RGB background with `setSceneBackgroundColor(root, rgb)`. Each viewport clears its own rectangle to that color. Passing `null` restores each viewport's clear settings. WebGL2, WebGPU, Canvas 2D and SVG honor the same root setting.
 
 `setSceneTextureBackground(root, texture, { matrix, intensity })` draws a 2D image across each WebGL2 or WebGPU viewport behind scene geometry. The optional affine UV matrix is copied when assigned. Intensity scales sampled RGB and preserves alpha. Passing `null` reveals the cube background or viewport clear. The caller owns the texture.
+
+Use `createSepiaEffect(amount)` for a variable-strength sepia matrix, `createColorifyEffect(tint)` to tint linear-sRGB luminance, or `createTechnicolorEffect()` for the opaque red/cyan two-strip approximation. Each factory returns a screen effect accepted by `renderEffect`. Sepia and colorify preserve source alpha.

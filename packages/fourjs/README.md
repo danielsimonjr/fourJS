@@ -544,7 +544,15 @@ Look up a native map with `resources.resolveTexture(textureUuid)`. The binding i
 
 ### Three.js Object JSON scenes
 
-`parseThreeObject(json)` or `createThreeObjectLoader(options)` reads an `Object3D.toJSON()` document into a native root, node/resource UUID maps and node-to-animation attachments. Scene, Group, Object3D and Mesh nodes retain hierarchy, local transforms, visibility, layers and user data. Meshes reuse geometry and materials by UUID, honor material group assignments, and carry authored morph weights. Explicit matrix ownership preserves static shear. Embedded image and texture tables populate materials automatically. The scene exposes shared maps and UV metadata through `textureResources`. Supply `resolveImage` for URL image sources or `resolveTexture` to borrow a caller-owned native map.
+`parseThreeObject(json)` or `createThreeObjectLoader(options)` reads an `Object3D.toJSON()` document into a native root, node/resource UUID maps and node-to-animation attachments. Scene, Group, Object3D and Mesh nodes retain hierarchy, local transforms, visibility, layers and user data. Meshes reuse geometry and materials by UUID, honor material group assignments, and carry authored morph weights. Bone and SkinnedMesh nodes resolve shared skeleton UUIDs after the full hierarchy is available. Attached and detached skinning preserve the authored bind matrix. Shared rigs and oversized palettes use independently posed CPU geometry. The returned `skeletons` map exposes each rig by UUID.
+
+InstancedMesh imports as a group containing one native mesh per active source instance, in array order, ahead of any authored child nodes. Instances share the imported geometry and material slots. Linear RGB instance colors multiply the material color, with equal tints sharing one owned material variant. Each instance retains its exact local matrix, including shear. The importer accepts up to 100,000 active instances per object and one million expanded tinted material slots. Three.js Object3D JSON omits per-instance morph textures.
+
+Explicit matrix ownership preserves static shear. Embedded image and texture tables populate materials automatically. The scene exposes shared maps and UV metadata through `textureResources`. Supply `resolveImage` for URL image sources or `resolveTexture` to borrow a caller-owned native map.
+
+Three Object JSON batches restore registered geometry and active instance IDs, per-instance affine matrices, linear RGBA multipliers, visibility, material, sorting and camera-frustum selection. Reserved vertices and indices are omitted from native submissions. The importer reads instance transforms from the original Float32 image table, preserving values finer than a half-float texture can represent. Subsequent native allocations use monotonically increasing IDs.
+
+Scene fog retains its linear distance interval or exponential-squared density. Packed fog colors are converted to linear RGB.
 
 Scene fog retains its linear distance interval or exponential-squared density. Packed fog colors are converted to linear RGB.
 

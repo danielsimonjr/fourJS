@@ -68,7 +68,13 @@ export function restoreSkeletonBindPose(rig: Skeleton, skinRoot: Node): void {
     for (let i = chain.length - 1; i >= 0; i--) {
       const element = chain[i];
       element.transform.updateLocalMatrix();
-      world = world.clone().multiply(element.transform.localMatrix);
+      world = element.parent
+        ? element.composeWorldMatrix(
+            world,
+            element.transform.localMatrix,
+            new Matrix4(),
+          )
+        : element.transform.localMatrix.clone();
       desired.set(element, world);
     }
     return world;
