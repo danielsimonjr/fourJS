@@ -211,3 +211,4 @@ export {
 } from "./split-convex.js";
 
 export { loftGeometry, type LoftOptions } from "./loft.js";
+export { packOctNormals, unpackOctNormals } from "./oct-normal.js";
