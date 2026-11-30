@@ -26,3 +26,18 @@ it("authors indexed points and disconnected line segments in draw order", () => 
     if (mode === "lines") expect(stage).toContain("curveVertexCounts = [2,2]");
   }
 });
+
+it("writes authored USD widths in indexed draw order", () => {
+  const g = new BufferGeometry({
+    mode: "points",
+    positions: Float32Array.of(0, 0, 0, 2, 0, 0),
+    indices: Uint16Array.of(1, 0, 1),
+  });
+  const mesh = new Renderable(g, new UnlitMaterial());
+  mesh.metadata.usdWidths = Float32Array.of(0.5, 2);
+  expect(new TextDecoder().decode(exportMeshSceneUsdz(mesh))).toContain(
+    'float[] widths = [2, 0.5, 2] (interpolation = "vertex")',
+  );
+  mesh.metadata.usdWidths = [1, -1];
+  expect(() => exportMeshSceneUsdz(mesh)).toThrow("diameter");
+});

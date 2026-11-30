@@ -177,6 +177,28 @@ export function exportMeshSceneUsdz(
               .join(",") +
             "]",
         );
+      const widths = node.metadata.usdWidths;
+      if (!triangles && widths !== undefined) {
+        if (
+          !(widths instanceof Float32Array || Array.isArray(widths)) ||
+          widths.length !== g.vertexCount ||
+          !widths.every(
+            (v: unknown) =>
+              typeof v === "number" && Number.isFinite(v) && v >= 0,
+          )
+        )
+          throw new RangeError(
+            "USD widths require a finite non-negative diameter per vertex.",
+          );
+        const diameters = order
+          ? Array.from(order, (index) => Number(widths[index]))
+          : widths;
+        lines.push(
+          "float[] widths = [" +
+            diameters.join(", ") +
+            '] (interpolation = "vertex")',
+        );
+      }
       if (g.colors) {
         const rgb: string[] = [],
           opacity: number[] = [];
