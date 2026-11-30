@@ -284,7 +284,21 @@ export {
   type ColladaMorphInstance,
 } from "./collada.js";
 
+export { instantiateVrml, type VrmlInstance } from "./vrml.js";
+
 export type { ColladaJointControl } from "./collada-joints.js";
+export {
+  createKmzSceneLoader,
+  createNativeColladaLoader,
+  instantiateTexturedCollada,
+  type ColladaImageOptions,
+  type KmzSceneLoaderOptions,
+} from "./collada-images.js";
+export type { ColladaTextures } from "./collada.js";
+
+export { collectVertexDirections } from "./vertex-directions.js";
+
+export { collectLightGuide, type LightGuideOptions } from "./light-guides.js";
 
 export {
   createAnimationPathGuide,

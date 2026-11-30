@@ -251,4 +251,10 @@ export { registerGlIesLights } from "./gl-ies.js";
 
 export { WebglColorAttachmentPass } from "./color-attachments.js";
 
+export {
+  copyWebglTextureSlice,
+  renderWebglTextureSlice,
+  readWebglTextureSlice,
+} from "./texture-slice.js";
+
 export { registerGlVarianceShadows } from "./gl-variance-shadows.js";
