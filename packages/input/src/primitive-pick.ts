@@ -9,7 +9,8 @@ import type {
 } from "./pick-data.js";
 export type { PickPrimitiveKind, PrimitivePickSurface } from "./pick-data.js";
 
-interface CandidateBounds {
+/** World-transform owner, local bounds and optional alpha mask of a primitive candidate. */
+export interface CandidateBounds {
   node: Node;
   boundsMin: Vector3;
   boundsMax: Vector3;
@@ -76,6 +77,20 @@ export class PrimitivePickGeometry {
     )
       throw new RangeError("Invalid primitive picking draw range.");
   }
+  /** Conservative world-unit padding for the picker's initial bounds test. */
+  get broadPhasePadding(): number {
+    return this.threshold;
+  }
+
+  /** Checks whether a world-space closest pair lies within this segment's stroke. */
+  protected acceptsSegment(
+    gapSquared: number,
+    radiusSquared: number,
+    _a: Vector3,
+    _b: Vector3,
+  ): boolean {
+    return gapSquared <= radiusSquared;
+  }
   /** Appends visible intersections into the picker's pooled output. */
   intersect(
     candidate: CandidateBounds,
@@ -84,6 +99,7 @@ export class PrimitivePickGeometry {
     direction: Vector3,
     out: PickHit[],
     next: number,
+    _viewer?: Node,
   ): number {
     const { positions, indices, drawRange } = this.geometry;
     const geometryStart = drawRange?.start ?? 0;
@@ -134,7 +150,7 @@ export class PrimitivePickGeometry {
           this.#onRay,
           this.#onShape,
         );
-        if (!(gap <= thresholdSq)) continue;
+        if (!this.acceptsSegment(gap, thresholdSq, this.#a, this.#b)) continue;
       }
       const distance = origin.distanceTo(this.#onRay);
       if (distance < this.near || distance > this.far) continue;
