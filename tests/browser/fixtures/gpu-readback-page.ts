@@ -1,3 +1,4 @@
+import { probeColladaOptics } from "./collada-optics-page.js";
 import { probeUltraHdr } from "./ultra-hdr-page.js";
 import { probeDiffuseRoughness } from "./diffuse-roughness-page.js";
 import { probeGaussianSplats } from "./gaussian-page.js";
@@ -294,3 +295,10 @@ window.fourStereoCameraProbe = probeStereoCamera;
 window.fourDiffuseRoughnessProbe = probeDiffuseRoughness;
 
 window.fourUltraHdrProbe = probeUltraHdr;
+
+declare global {
+  interface Window {
+    fourColladaOpticsProbe?: typeof probeColladaOptics;
+  }
+}
+window.fourColladaOpticsProbe = probeColladaOptics;

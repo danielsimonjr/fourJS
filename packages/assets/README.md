@@ -251,6 +251,14 @@ cells are unsupported. Legacy 4.2 and 5.1 connectivity can be ASCII or binary.
 VTU arrays can be ASCII, inline binary, or appended base64/raw, with optional
 zlib block compression. Encoded and decoded byte limits apply.
 
+### LDraw models and parts
+
+`createLdrawLoader({ colors, readPart })` reads LDR, DAT and multipart MPD files. Supply LDConfig text through `colors` for the full library palette. Embedded parts resolve first. For external libraries, return text or bytes from `readPart(path)`, or return `undefined` to try the next candidate. Encoded and decoded budgets apply to the full expansion.
+
+`instantiateLdraw(asset)` from `fourJS` builds a native scene in LDraw units. Call `instance.updateConditionalLines(camera)` after a model or camera change, and `instance.dispose()` when finished. Surface smoothing operates within individual part records. Glitter, speckle and texture-map decorations have no native surface effect.
+
+The r187 packed TIE Interceptor example expands into 925 instances. A comparison against Three.js matched world-space vertices for all 10,410 triangles, 5,032 ordinary segments and 3,128 conditional segments. [Reference model](https://github.com/mrdoob/three.js/blob/r187/examples/models/ldraw/officialLibrary/models/6965-1-TIEIntercep_4h4MXk5.mpd_Packed.mpd)
+
 ### Additive Manufacturing File Format
 
 Register `createAmfLoader()` to read AMF XML or ZIP/ZIP64 archives containing one

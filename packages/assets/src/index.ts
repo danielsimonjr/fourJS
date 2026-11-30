@@ -321,6 +321,14 @@ export { createGcodeLoader, type GcodeAsset } from "./gcode.js";
 export { createMd2Loader, type Md2Asset } from "./md2.js";
 
 export { composeUsd, type UsdComposeOptions } from "./usd-compose.js";
+export {
+  createLdrawLoader,
+  type LdrawAsset,
+  type LdrawBatch,
+  type LdrawColor,
+  type LdrawOptions,
+  type LdrawPart,
+} from "./ldraw.js";
 export { createUsdLoader, type UsdAsset } from "./usd.js";
 export type { UsdListEdit } from "./usd-list.js";
 export type { UsdValue, UsdProperty, UsdPrim, UsdLayer } from "./usda.js";
