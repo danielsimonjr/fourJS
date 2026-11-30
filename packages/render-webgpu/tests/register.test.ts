@@ -168,7 +168,10 @@ it("distinguishes adapter access from the synchronous registry prefilter", async
     true,
   );
   expect(
-    await withHostGpu({ requestAdapter: async () => null }, probeWebgpuAdapter),
+    await withHostGpu(
+      { requestAdapter: () => Promise.resolve(null) },
+      probeWebgpuAdapter,
+    ),
   ).toBe(false);
   expect(
     await withHostGpu(
