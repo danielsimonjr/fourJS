@@ -191,6 +191,11 @@ export class ShaderExpression {
     return this.#builder.binary("step", this, x);
   }
 
+  /** Selects a value at runtime. A nonzero scalar chooses the first alternative. */
+  choose(whenTrue: ShaderOperand, whenFalse: ShaderOperand): ShaderExpression {
+    return this.#builder.ternary("choose", this, whenTrue, whenFalse);
+  }
+
   /** Linear blend to `b` by `t` — GLSL `mix(this, b, t)`. */
   mix(b: ShaderOperand, t: ShaderOperand): ShaderExpression {
     return this.#builder.mix(this, b, t);
