@@ -47,7 +47,7 @@ The CLI returns 483 modules: 482 in the 35 authored families below and the `Addo
 
 | Family         | Modules | Status and evidence                                                                                                                                                                                                                                                                                          |
 | -------------- | ------: | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| animation      |       2 | Partial. Native clip generation/editing has tests. The upstream procedural clip creator and CCD IK examples need individual comparisons. [Clip tools](../packages/animation/tests/clip-tools.test.ts)                                                                                                        |
+| animation      |       2 | Six procedural clip generators and CCD world-space joint positions have direct r187 comparisons. See [animation add-on evidence](#animation-add-on-evidence).                                                                                                                                                |
 | capabilities   |       2 | Partial. Backend selection and feature negotiation have native tests. Browser availability UI and device-specific messages remain unassessed. [Selection tests](../tests/integration/backend-selection.test.ts)                                                                                              |
 | controls       |       9 | Partial. Arcball, fly and first-person behaviors have input comparisons. The complete control/event/option matrix remains unassessed. [Arcball](../packages/fourjs/tests/arcball-controls.test.ts) · [First person](../packages/input/tests/first-person-controls.test.ts)                                   |
 | csm            |       5 | Partial. Native cascade splitting and shadows have renderer coverage. Helper and node variants need individual comparison. [Render package](../packages/render/README.md)                                                                                                                                    |
@@ -84,6 +84,12 @@ The CLI returns 483 modules: 482 in the 35 authored families below and the `Addo
 | webxr          |      13 | Partial. Simulated hand/controller sessions and Chromium per-eye depth/media layers have coverage. Headset, browser and negotiated feature results require hardware records. [XR verification boundary](../TODO.md#verification-scope) · [Depth fixture](../tests/browser/fixtures/webxr-depth-texture.ts)   |
 
 The 73 loader-family paths include 53 top-level loader modules and 20 nested support modules. The 19 files under `src/loaders` are a separate core directory. Use 53 for the top-level add-on loader audit and 73 when comparing family totals from the recursive CLI. [Pinned loader directory](https://github.com/mrdoob/three.js/tree/r187/examples/jsm/loaders)
+
+### Animation add-on evidence
+
+All six generators in `AnimationClipCreator` have native equivalents. Rotation uses a full quaternion turn, axis scale changes one component, and visibility switches at the midpoint. Material colors interpolate in RGBA. Shake and pulsation take a caller-supplied random source so applications can reproduce the keys. [Generator comparisons](../packages/animation/tests/procedural-clips.test.ts) · [Playback guide](../packages/animation/README.md#procedural-clips)
+
+`solveCCD` matches the world positions of an r187 skinned chain across 24 combinations of iteration count, angular step bounds and enabled links. Its output is a set of world positions. The r187 solver also updates local bone quaternions and supports pose blending and per-axis rotation bounds. Those operations need separate native verification. [CCD comparisons](../packages/motion/tests/ik.test.ts)
 
 ### Curve evidence
 
