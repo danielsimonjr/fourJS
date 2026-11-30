@@ -137,3 +137,12 @@ it("reads OpenUSD's quoted, escaped and multiline string metadata", async () => 
     ]),
   );
 });
+
+it("decodes adjacent hexadecimal and octal UTF-8 bytes as OpenUSD strings", async () => {
+  const layer = await load(
+    '#usda 1.0\n(customLayerData={ string text="caf\\xc3\\251 / \\101 / \\q / \\u03bb" })',
+  );
+  expect(layer.metadata.get("customLayerData")).toEqual(
+    new Map([["text", "café / A / q / u03bb"]]),
+  );
+});

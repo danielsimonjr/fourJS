@@ -4,6 +4,12 @@
  * Limits live in `.size-limit.json`. JSON has no comment field, so A/B
  * justification is recorded here and referenced from that file by path.
  *
+ * Native bracket and composite animation bindings (#379): clean worktree A/B
+ * against 6a12b80d measured first-3d at 58.49 → 58.69 kB gzip. Its clip
+ * player retains the path parser and target hook. Consolidating parsing and
+ * dispatch removed 84 B from the initial change. The 58.8 kB ceiling preserves
+ * the previous 0.11 kB headroom; the normative first-2d ceiling remains 150 kB.
+ *
  * Measure after `bun run examples:build` with `bun run size`. The numbers
  * below are the CI measurement from `cursor/browser-gate-after-76-8caa`
  * (run 34068239028) after #76 — that PR never reached the size step.
