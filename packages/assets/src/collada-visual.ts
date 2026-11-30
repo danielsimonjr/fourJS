@@ -1,3 +1,4 @@
+import { readColladaMorphs, type ColladaMorph } from "./collada-morph.js";
 import {
   readColladaOptics,
   type ColladaCamera,
@@ -28,6 +29,7 @@ export interface ColladaSceneNode {
   matrix: Float32Array;
   cameras: ColladaCamera[];
   lights: ColladaLight[];
+  morphs: ColladaMorph[];
   geometries: ColladaGeometryInstance[];
   children: ColladaSceneNode[];
 }
@@ -35,6 +37,7 @@ export interface ColladaSceneNode {
 export interface ColladaScene {
   cameras: ReadonlyMap<string, ColladaCamera>;
   lights: ReadonlyMap<string, ColladaLight>;
+  morphs: ReadonlyMap<string, ColladaMorph>;
   scene: string;
   metersPerUnit: number;
   upAxis: "X_UP" | "Y_UP" | "Z_UP";
@@ -111,6 +114,7 @@ export function buildVisualScene(
   root: Element,
   draws: ColladaMeshDraw[],
   budget: ModelBudget,
+  positions: Map<string, Float32Array>,
 ): ColladaScene {
   const asset = children(root, "asset")[0];
   const metersPerUnit = Number(
@@ -143,6 +147,7 @@ export function buildVisualScene(
   }
   for (const container of [...scenes, ...children(root, "library_nodes")])
     register(container);
+  const morphs = readColladaMorphs(root, positions, budget);
   const optics = readColladaOptics(root, budget);
   const ancestors = new Set<Element>();
   function instantiate(el: Element): ColladaSceneNode {
@@ -157,6 +162,7 @@ export function buildVisualScene(
       joint: el.attrs.type === "JOINT",
       matrix: identity(),
       geometries: [],
+      morphs: [],
       cameras: [],
       lights: [],
       children: [],
@@ -177,6 +183,12 @@ export function buildVisualScene(
         const target = definitions.get(local(part.attrs.url));
         if (!target) reject("Unknown COLLADA instance node.");
         node.children.push(instantiate(target));
+      } else if (part.name === "instance_controller") {
+        const m = morphs.get(local(part.attrs.url));
+        if (m) {
+          budget.take(8);
+          node.morphs.push(m);
+        }
       } else if (part.name === "instance_light") {
         const light = optics.lights.get(local(part.attrs.url));
         if (!light) reject("Unknown COLLADA light.");
@@ -204,6 +216,7 @@ export function buildVisualScene(
   }
   return {
     ...optics,
+    morphs,
     scene,
     metersPerUnit,
     upAxis,

@@ -20,6 +20,8 @@ import { ModelBudget, visitModelXml } from "./model-package.js";
 export interface ColladaMeshDraw {
   geometry: string;
   material?: string;
+  /** Original position indices for scene deformation. */
+  positionIndices?: Uint32Array;
   mode: "triangles" | "lines";
   attributes: Map<string, { width: number; array: Float32Array }>;
 }
@@ -168,7 +170,11 @@ function primitiveIndices(
   }
   return expanded;
 }
-function build(geometry: Element, budget: ModelBudget): ColladaMeshDraw[] {
+function build(
+  geometry: Element,
+  budget: ModelBudget,
+  positions?: Map<string, Float32Array>,
+): ColladaMeshDraw[] {
   const mesh = one(geometry, "mesh");
   const vertices = children(mesh, "vertices");
   const sources = new Map<string, ReturnType<typeof source>>();
@@ -183,6 +189,23 @@ function build(geometry: Element, budget: ModelBudget): ColladaMeshDraw[] {
       sources.set(id, entry);
     }
     return entry;
+  }
+  if (positions) {
+    const binding = vertices
+      .flatMap((v) => children(v, "input"))
+      .find((input) => input.attrs.semantic === "POSITION");
+    if (binding) {
+      const pos = resolve(local(binding.attrs.source));
+      if (pos.components.length === 3) {
+        budget.take(pos.count * 12);
+        const xyz = new Float32Array(pos.count * 3);
+        for (let i = 0; i < pos.count; i++)
+          for (let j = 0; j < 3; j++)
+            xyz[3 * i + j] =
+              pos.values[pos.offset + i * pos.stride + pos.components[j]];
+        positions.set(geometry.attrs.id, xyz);
+      }
+    }
   }
   return mesh.children
     .filter((p) => primitiveNames.has(p.name))
@@ -235,7 +258,16 @@ function build(geometry: Element, budget: ModelBudget): ColladaMeshDraw[] {
         }
         attributes.set(key, { width: size, array });
       }
+      let positionIndices: Uint32Array | undefined;
+      if (positions) {
+        budget.take(count * 4);
+        positionIndices = Uint32Array.from(
+          { length: count },
+          (_, i) => indices[i * width + pos.offset],
+        );
+      }
       return {
+        positionIndices,
         geometry: geometry.attrs.id,
         material: p.attrs.material,
         mode: p.name.startsWith("line") ? "lines" : "triangles",
@@ -260,7 +292,12 @@ export function createColladaSceneLoader(
 function documentLoader<T>(
   options: MeshLoaderOptions,
   scene: boolean,
-  finish: (root: Element, draws: ColladaMeshDraw[], budget: ModelBudget) => T,
+  finish: (
+    root: Element,
+    draws: ColladaMeshDraw[],
+    budget: ModelBudget,
+    positions: Map<string, Float32Array>,
+  ) => T,
 ): AssetLoader<T> {
   const { decode, maximumBytes, maximumDecodedBytes } = meshLoaderSettings(
     options,
@@ -276,6 +313,7 @@ function documentLoader<T>(
       budget.take(buffer.byteLength * 2);
       const stack: (Element | undefined)[] = [],
         draws: ColladaMeshDraw[] = [];
+      const positions = new Map<string, Float32Array>();
       let namespace = "";
       let root: Element | undefined;
       visitModelXml(
@@ -298,6 +336,7 @@ function documentLoader<T>(
                         "asset",
                         "library_visual_scenes",
                         "library_cameras",
+                        "library_controllers",
                         "library_lights",
                         "library_nodes",
                         "scene",
@@ -328,7 +367,12 @@ function documentLoader<T>(
             stack.at(-1)?.name === "library_geometries" &&
             children(node, "mesh").length
           )
-            for (const draw of build(node, budget)) draws.push(draw);
+            for (const draw of build(
+              node,
+              budget,
+              scene ? positions : undefined,
+            ))
+              draws.push(draw);
         },
         (_, value) => {
           const node = stack.at(-1);
@@ -345,6 +389,8 @@ function documentLoader<T>(
                   "translate",
                   "lookat",
                   "up_axis",
+                  "IDREF_array",
+                  "Name_array",
                   "color",
                   "xfov",
                   "yfov",
@@ -363,7 +409,7 @@ function documentLoader<T>(
             node.text += value;
         },
       );
-      return finish(root!, draws, budget);
+      return finish(root!, draws, budget, positions);
     },
   };
 }

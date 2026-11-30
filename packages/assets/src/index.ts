@@ -335,3 +335,5 @@ export type {
 } from "./collada-visual.js";
 
 export type { ColladaLight, ColladaCamera } from "./collada-optics.js";
+
+export { sampleColladaMorph, type ColladaMorph } from "./collada-morph.js";
