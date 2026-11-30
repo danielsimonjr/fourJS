@@ -66,7 +66,11 @@ function transform(rows: Float32Array | null, base: number) {
 }
 
 /** Caches the image encodings needed by this export. glTF colour slots use sRGB. */
-export function materialTextureWriter() {
+export function materialTextureWriter(
+  write?: (
+    texture: MaterialTexture,
+  ) => Readonly<Record<string, unknown>> | undefined,
+) {
   const colorImages = new Map<MaterialTexture, Image>();
   const directionImages = new Map<MaterialTexture, Image>();
   const dataImages = new Map<MaterialTexture, Image>();
@@ -138,6 +142,7 @@ export function materialTextureWriter() {
         native === "normalMap" && standard?.heightMapped ? "bumpTexture" : key
       ] = {
         image,
+        writeExtensions: write && (() => write(texture)),
         texCoord: rows?.[i * 8 + 3] === 1 ? 1 : undefined,
         sampler: {
           magFilter: filters[mag],

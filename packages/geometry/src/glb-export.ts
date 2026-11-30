@@ -50,6 +50,9 @@ export interface GlbSurface {
       | "clearcoatRoughnessTexture"
       | "clearcoatNormalTexture",
       {
+        /** Called once when this image and sampler produce a texture definition. */
+        readonly writeExtensions?: () =>
+          Readonly<Record<string, unknown>> | undefined;
         readonly image: { width: number; height: number; data: Uint8Array };
         readonly sampler: {
           magFilter: number;
@@ -234,6 +237,9 @@ export interface GlbMeshNode {
   /** Additional node payloads produced by scene exporter callbacks. */
   readonly generatedExtensions?: Readonly<Record<string, unknown>>;
   readonly name?: string;
+  /** Called when a mesh definition is emitted for this node. */
+  readonly writeMeshExtensions?: () =>
+    Readonly<Record<string, unknown>> | undefined;
   readonly geometry?: BufferGeometry;
   /** EXT_mesh_gpu_instancing attributes in instance order. TRS streams use floats. */
   readonly instances?: {
@@ -650,7 +656,11 @@ export function exportMeshHierarchyGlb(
   type Slots = NonNullable<GlbSurface["textures"]>;
   const images: { bufferView: number; mimeType: string }[] = [];
   const samplers: NonNullable<Slots["normalTexture"]>["sampler"][] = [];
-  const textures: { source: number; sampler: number }[] = [];
+  const textures: {
+    source: number;
+    sampler: number;
+    extensions?: Record<string, unknown>;
+  }[] = [];
   const imageCache = new Map<
     NonNullable<Slots["normalTexture"]>["image"],
     number
@@ -686,7 +696,13 @@ export function exportMeshHierarchyGlb(
     let index = textures.findIndex(
       (t) => t.source === source && t.sampler === sampler,
     );
-    if (index === -1) index = textures.push({ source, sampler }) - 1;
+    if (index === -1)
+      index =
+        textures.push({
+          source,
+          sampler,
+          extensions: resourceExtensions(slot.writeExtensions),
+        }) - 1;
     if (slot.transform) extensionsUsed.add("KHR_texture_transform");
     return {
       index,
@@ -721,6 +737,16 @@ export function exportMeshHierarchyGlb(
       Object.defineProperty(target, name, { value: payload, enumerable: true });
       extensionsUsed.add(name);
     }
+  }
+
+  function resourceExtensions(
+    write?: () => Readonly<Record<string, unknown>> | undefined,
+  ) {
+    const source = write?.();
+    if (!source) return undefined;
+    const result = {};
+    addExtensions(result, source);
+    return Object.keys(result).length ? result : undefined;
   }
 
   function encodeSurface(s: GlbSurface) {
@@ -979,6 +1005,7 @@ export function exportMeshHierarchyGlb(
   }
   const materials: ReturnType<typeof encodeSurface>[] = [];
   const meshes: {
+    extensions?: Record<string, unknown>;
     name?: string;
     primitives: (ReturnType<typeof primitiveFor> & { material?: number })[];
   }[] = [];
@@ -1098,7 +1125,11 @@ export function exportMeshHierarchyGlb(
           return { ...shared, attributes, indices, material };
         });
         mesh = meshes.length;
-        meshes.push({ name: node.name, primitives });
+        meshes.push({
+          name: node.name,
+          primitives,
+          extensions: resourceExtensions(node.writeMeshExtensions),
+        });
         instances.set(key, mesh);
       }
     }

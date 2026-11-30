@@ -687,3 +687,41 @@ it("matches r187 material extension emission and invokes a writer once for a sha
     expect(write).toHaveBeenCalledExactlyOnceWith(material);
   }
 });
+
+it("invokes mesh and texture writers only for emitted definitions and validates payloads", () => {
+  const map = new Texture({ width: 1, height: 1, data: new Uint8Array(4) });
+  const material = new StandardMaterial({ map });
+  const geometry = new BufferGeometry({
+    positions: new Float32Array(9),
+    uvs: new Float32Array(6),
+  });
+  const mesh = new Mesh(geometry, material);
+  const root = new Group();
+  root.add(mesh, new Mesh(geometry, material));
+  const texture = vi.fn(() => ({ pixels: 1 }));
+  const writeMesh = vi.fn(() => undefined);
+  const options = {
+    meshExtensionWriters: new Map([["VENDOR_omit", writeMesh]]),
+    textureExtensionWriters: new Map([["VENDOR_tex", texture]]),
+  };
+  exportMeshSceneGlb(root, options);
+  expect(texture).not.toHaveBeenCalled();
+  expect(writeMesh).toHaveBeenCalledExactlyOnceWith(mesh);
+  const doc = JSON.parse(
+    exportMeshSceneGltf(root, { ...options, materials: true }),
+  );
+  expect(texture).toHaveBeenCalledExactlyOnceWith(map);
+  expect(doc.meshes[0]).not.toHaveProperty("extensions");
+  expect(doc.textures[0].extensions).toEqual({ VENDOR_tex: { pixels: 1 } });
+  expect(() =>
+    exportMeshSceneGlb(root, {
+      materials: true,
+      textureExtensionWriters: new Map([["", () => ({})]]),
+    }),
+  ).toThrow(/extension name/);
+  expect(() =>
+    exportMeshSceneGlb(root, {
+      meshExtensionWriters: new Map([["VENDOR_nan", () => ({ x: NaN })]]),
+    }),
+  ).toThrow();
+});
