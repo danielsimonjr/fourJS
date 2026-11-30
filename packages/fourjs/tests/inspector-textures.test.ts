@@ -150,3 +150,23 @@ it("rejects unsupported sources and invalid preview sizes", async () => {
   await expect(inspect.select(null)).rejects.toThrow();
   t.dispose();
 });
+it("surfaces GPU read failures from automatic selections and retries after removal", async () => {
+  const host = new Element(),
+    renderer = gpu(),
+    inspector = new TextureInspector(host, renderer, 1, 2),
+    source = tex();
+  renderer.readPixels.mockRejectedValueOnce(new Error("Readback failed"));
+  inspector.add("first", source);
+  inspector.add("second", source);
+  await expect(inspector.refresh()).rejects.toThrow("Readback failed");
+  const [select, , status] = host.children[0].children;
+  expect(status.textContent).toMatch(/Readback failed/);
+  renderer.readPixels.mockRejectedValueOnce(new Error("Fallback failed"));
+  inspector.remove("first");
+  await expect(inspector.refresh()).rejects.toThrow("Fallback failed");
+  select.dispatchEvent(new Event("change"));
+  await inspector.refresh();
+  expect(status.textContent).toBe("1 × 2");
+  inspector.dispose();
+  source.dispose();
+});
