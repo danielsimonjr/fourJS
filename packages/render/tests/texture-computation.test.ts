@@ -78,3 +78,33 @@ it("refuses invalid data-flow declarations before rendering", () => {
   ).toThrow(/screen/);
   initial.dispose();
 });
+
+it("copies external textures before initialization and rejects disposed targets and feedback", () => {
+  const data = new Texture({ width: 2, height: 1 });
+  const c = new TextureComputation(2, 1, [
+    { name: "state", initial: data, kernel: kernel("source") },
+  ]);
+  const output = new RenderTarget({ width: 1, height: 1 });
+  const passes: EffectRenderPass[] = [];
+  const renderer = {
+    renderEffect: (pass: EffectRenderPass) => {
+      passes.push(pass);
+    },
+  };
+  c.renderTexture(renderer, data, output);
+  expect(passes[0].target).toBe(output);
+  expect(passes[0].effect).toMatchObject({ uniforms: { extent: [0.5, 1] } });
+  expect(() => c.target("state")).toThrow();
+  expect(() => c.renderTexture(renderer, output.colorTexture, output)).toThrow(
+    /destination/,
+  );
+  c.initialize(renderer);
+  output.dispose();
+  expect(() => c.renderTexture(renderer, data, output)).toThrow(/disposed/);
+  expect(() =>
+    c.renderTexture(renderer, output.colorTexture, c.target("state")),
+  ).toThrow(/disposed/);
+  c.dispose();
+  expect(() => c.renderTexture(renderer, data, output)).toThrow(/disposed/);
+  data.dispose();
+});

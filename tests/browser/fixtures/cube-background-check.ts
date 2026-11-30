@@ -409,6 +409,8 @@ export function registerCubeBackgroundTest(): void {
           window as unknown as {
             computeTextures(gpu: boolean): Promise<{
               comparisons: number;
+              copyCount: number;
+              copyError: number;
               minimum: number;
               maximum: number;
               maxError: number;
@@ -417,6 +419,8 @@ export function registerCubeBackgroundTest(): void {
         ).computeTextures(gpu),
       info.project.name === "webgpu",
     );
+    expect(result.copyCount).toBe(88);
+    expect(result.copyError).toBeLessThan(0.012);
     expect(result.comparisons).toBe(448);
     expect(result.minimum).toBeLessThan(-0.1);
     expect(result.maximum).toBeGreaterThan(1.5);
