@@ -70,3 +70,22 @@ it("rejects unresolved instances, malformed colors, ambiguous optics and invalid
   ])
     await expect(load(xml.replace(a, b))).rejects.toThrow();
 });
+it("derives an absent projection axis at unit aspect and rejects incomplete projection ranges", async () => {
+  const square = xml.replace(/<aspect_ratio>[^<]+<\/aspect_ratio>/, "");
+  expect((await load(square)).cameras.get("cam")?.vertical).toBeCloseTo(90);
+  expect(
+    (await load(square.replaceAll("xfov", "yfov"))).cameras.get("cam")
+      ?.horizontal,
+  ).toBeCloseTo(90);
+  for (const [before, after] of [
+    ["<xfov>90</xfov>", ""],
+    ["<xfov>90</xfov>", "<yfov>0</yfov>"],
+    ["<xfov>90</xfov>", "<yfov>180</yfov>"],
+    ["<xfov>90</xfov>", "<xfov>0</xfov>"],
+    ["<aspect_ratio>2</aspect_ratio>", "<aspect_ratio>0</aspect_ratio>"],
+    ["<znear>0.1</znear>", ""],
+    ["<znear>0.1</znear>", "<znear>0</znear>"],
+    ["<zfar>100</zfar>", ""],
+  ])
+    await expect(load(xml.replace(before, after))).rejects.toThrow();
+});
