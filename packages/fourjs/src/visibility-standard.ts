@@ -24,12 +24,12 @@ fn shade(s:Surface)->vec4f{
   var shaded=(lights.ambientColor.xyz+hemisphereAmbient(length(n),n))*diffuse*s.occlusion;
   var transmit=1.0;
   if(length(n)>0.0){
-    let v=viewDirection;
+    let v=viewDirection;let energyLoss=ggxEnergyLoss(alpha,nv);
     transmit=1.0-s.coat.x*(0.04+0.96*pow(1.0-clamp(dot(s.coatNormal,v),0.0,1.0),5.0));shaded*=transmit;
     let l=-lights.lightDirection.xyz;let nl=dot(n,l);
-    if(nl>0.0 || (s.coat.x>0 && dot(s.coatNormal,l)>0)){shaded+=layeredLobe(n,v,l,nl,eonDiffuse(albedo,s.diffuseRough,nv,max(0.0,nl),dot(l,v))*(1.0-metal),f0,f90,alpha2,s.coat.xy,s.coatNormal,s.sheen,vec4f(0),vec4f(0),p.uvRows[1].w)*lights.lightColor.xyz;}
+    if(nl>0.0 || (s.coat.x>0 && dot(s.coatNormal,l)>0)){shaded+=layeredLobe(n,v,l,nl,eonDiffuse(albedo,s.diffuseRough,nv,max(0.0,nl),dot(l,v))*(1.0-metal),f0,f90,alpha2,energyLoss,s.coat.xy,s.coatNormal,s.sheen,vec4f(0),vec4f(0),p.uvRows[1].w)*lights.lightColor.xyz;}
     for(var i=0;i<i32(lights.counts.x);i++){let point=punctualLight(i,s.position);let nd=dot(n,point.direction);
-      if(nd>0.0 || (s.coat.x>0 && dot(s.coatNormal,point.direction)>0)){shaded+=layeredLobe(n,v,point.direction,nd,eonDiffuse(albedo,s.diffuseRough,nv,max(0.0,nd),dot(point.direction,v))*(1.0-metal),f0,f90,alpha2,s.coat.xy,s.coatNormal,s.sheen,vec4f(0),vec4f(0),p.uvRows[1].w)*point.irradiance;}
+      if(nd>0.0 || (s.coat.x>0 && dot(s.coatNormal,point.direction)>0)){shaded+=layeredLobe(n,v,point.direction,nd,eonDiffuse(albedo,s.diffuseRough,nv,max(0.0,nd),dot(point.direction,v))*(1.0-metal),f0,f90,alpha2,energyLoss,s.coat.xy,s.coatNormal,s.sheen,vec4f(0),vec4f(0),p.uvRows[1].w)*point.irradiance;}
     }
   }
   return vec4f(shaded+transmit*s.emission,s.color.a);

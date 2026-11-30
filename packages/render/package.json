@@ -12,7 +12,8 @@
   },
   "files": [
     "dist",
-    "SMAA-LICENSE"
+    "SMAA-LICENSE",
+    "THREE-LICENSE"
   ],
   "scripts": {
     "build": "node ../../node_modules/typescript/bin/tsc -b tsconfig.build.json",

@@ -143,12 +143,11 @@ export function registerTextureUploadTest(): void {
         ).retroreflectionProbe(gpu),
       info.project.name === "webgpu",
     );
-    // Normalize by the ordinary mirror highlight because the two GGX implementations have different energy compensation.
     for (const [actual, expected] of rows.slice(0, 8))
       expect(
-        Math.abs(actual / rows[4][0] - expected / rows[4][1]),
+        Math.abs(actual - expected),
         JSON.stringify(rows),
-      ).toBeLessThanOrEqual(0.02);
+      ).toBeLessThanOrEqual(3);
     for (const [actual, expected] of rows.slice(8))
       expect(Math.abs(actual - expected), JSON.stringify(rows)).toBeLessThan(
         15,
