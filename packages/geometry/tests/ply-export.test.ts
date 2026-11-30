@@ -96,8 +96,8 @@ it("rejects incompatible topology, invalid placement, color components and mutat
     positions: new Float32Array(6),
   });
   expect(() => exportPly([{ geometry: line }])).toThrow(/topology/);
-  expect(() => exportPly([{ geometry: point }, { geometry: tri }])).toThrow(
-    /topology/,
+  expect(exportPly([{ geometry: point }, { geometry: tri }])).not.toContain(
+    "element face",
   );
   const m = new Matrix4();
   m.elements[15] = 2;

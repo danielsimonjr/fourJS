@@ -105,7 +105,7 @@ function finiteFloat(value: number): number {
 }
 
 /**
- * Writes native geometries of one topology to a PLY 1.0 file. Triangle meshes
+ * Writes native triangle and point geometries to a PLY 1.0 file. Triangle meshes
  * share one vertex index space. Indexed points are written in draw order,
  * including repeated samples. Missing normals and UVs use zero, missing
  * colors use opaque white. RGB channels are sRGB bytes and alpha is linear.
@@ -132,12 +132,14 @@ export function exportPly(
 ): string | ArrayBuffer {
   if (!["ascii", "binary_little_endian", "binary_big_endian"].includes(format))
     throw new RangeError("Unknown PLY encoding.");
-  const topology = meshes[0]?.geometry.mode ?? "points";
   const colorType = options.colorType ?? "uchar";
   if (colorType !== "float" && colorType !== "uchar")
     throw new RangeError("Unknown PLY color storage type.");
   const exclude = new Set(options.excludeAttributes);
-  const writeFaces = topology === "triangles" && !exclude.has("index");
+  const writeFaces =
+    meshes.length > 0 &&
+    meshes.every(({ geometry }) => geometry.mode === "triangles") &&
+    !exclude.has("index");
   const properties = new Map<string, PropertyType>();
   let vertices = 0,
     faces = 0,
@@ -146,12 +148,10 @@ export function exportPly(
     colors = false;
   const prepared = meshes.map(
     ({ geometry, transform, properties: streams }) => {
-      if (geometry.mode === "lines" || geometry.mode !== topology)
-        throw new RangeError(
-          "PLY requires triangle meshes or point clouds of one topology.",
-        );
+      if (geometry.mode === "lines")
+        throw new RangeError("PLY export does not support line topology.");
       vertices +=
-        topology === "points" ? geometry.drawCount : geometry.vertexCount;
+        geometry.mode === "points" ? geometry.drawCount : geometry.vertexCount;
       if (writeFaces) faces += geometry.drawCount / 3;
       normals ||= !exclude.has("normal") && !!geometry.normals;
       uvs ||= !exclude.has("uv") && !!geometry.uvs;
@@ -240,9 +240,9 @@ export function exportPly(
   };
   for (const { geometry, transform, normalMatrix, streams } of prepared) {
     const count =
-      topology === "points" ? geometry.drawCount : geometry.vertexCount;
+      geometry.mode === "points" ? geometry.drawCount : geometry.vertexCount;
     for (let i = 0; i < count; i++) {
-      const j = topology === "points" ? (geometry.indices?.[i] ?? i) : i;
+      const j = geometry.mode === "points" ? (geometry.indices?.[i] ?? i) : i;
       if (j >= geometry.vertexCount)
         throw new RangeError("PLY index exceeds the vertex count.");
       const k = 3 * j;
