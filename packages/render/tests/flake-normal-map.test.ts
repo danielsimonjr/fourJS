@@ -32,6 +32,16 @@ it("draws a linear normal field from the supplied random source", () => {
     "linear",
   ]);
   map.dispose();
+  // Default generation starts a fresh native stream for every normal map.
+  const surface = { width: 1, height: 1, getContext: () => ctx };
+  const defaultMap = createFlakeNormalMap(surface);
+  const finalColor = ctx.fillStyle;
+  expect(finalColor).not.toBe("rgb(127,127,255)");
+  const repeated = createFlakeNormalMap(surface);
+  expect(ctx.fillStyle).toBe(finalColor);
+  expect(disks).toBe(12000);
+  defaultMap.dispose();
+  repeated.dispose();
   expect(() =>
     createFlakeNormalMap(
       { width: 1, height: 1, getContext: () => null },
