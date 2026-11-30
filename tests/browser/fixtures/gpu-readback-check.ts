@@ -315,6 +315,27 @@ export function registerGpuReadbackTest(): void {
     expect(r.atlas).toEqual(r.reduced);
     expect(r.reset).toEqual(r.pcf);
   });
+  test("afterimage history preserves motion, per-channel decay, HDR and resets", async ({
+    page,
+  }, info) => {
+    const r = await page.evaluate(
+      (b) => window.fourAfterimageProbe!(b as "webgl" | "webgpu"),
+      info.project.name === "webgpu" ? "webgpu" : "webgl",
+    );
+    const dark = [0, 0, 0, 0];
+    expect(r.first).toEqual([[255, 25, 26, 204], dark]);
+    expect(r.moved).toEqual([
+      [128, 0, 13, 102],
+      [0, 255, 0, 64],
+    ]);
+    expect(r.faded).toEqual([
+      [64, 0, 0, 51],
+      [0, 128, 0, 32],
+    ]);
+    expect(r.reset).toEqual([dark, dark]);
+    expect(r.resized).toEqual([dark, dark]);
+    expect(r.high).toEqual([2, 0.25, 0, 0.5]);
+  });
   test("shadow-only receiver composites tint and opacity exclusively inside cast shadows", async ({
     page,
   }, info) => {
