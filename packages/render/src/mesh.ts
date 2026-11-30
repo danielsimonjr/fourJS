@@ -238,7 +238,7 @@ export class Mesh<
   ): BufferGeometry {
     const source = super.geometry;
     const skeleton = this.skeleton;
-    if (!skeleton) {
+    if (!skeleton || !source.joints || !source.weights) {
       if (
         (includeGpuPose || material?.kind === "standard") &&
         (source.positions1 ||
@@ -254,11 +254,7 @@ export class Mesh<
       }
       return source;
     }
-    if (
-      (!includeGpuPose && this.skinningModeForMaterial(material) !== "cpu") ||
-      !source.joints ||
-      !source.weights
-    ) {
+    if (!includeGpuPose && this.skinningModeForMaterial(material) !== "cpu") {
       return source;
     }
     const deformation = (this.#cpuSkinning ??= new CpuSkinning(source));
