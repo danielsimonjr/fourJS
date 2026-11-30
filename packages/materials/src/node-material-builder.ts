@@ -282,6 +282,14 @@ export class ShaderGraphOutput {
   readonly #builder: ShaderGraphBuilder;
 
   #color: ShaderExpression | null = null;
+  #coverage: ShaderExpression | null = null;
+  /** Optional scalar screen coverage. Nonpositive values discard the fragment. */
+  get coverage(): ShaderExpression | null {
+    return this.#coverage;
+  }
+  set coverage(value: ShaderExpression | null) {
+    this.#coverage = value === null ? null : this.#builder.own(value);
+  }
 
   #positionOffset: ShaderExpression | null = null;
 
@@ -390,6 +398,7 @@ export class ShaderGraphBuilder {
         ? {}
         : { defines: this.#sortedDefines() }),
       color: color.nodeId,
+      ...(this.output.coverage && { coverage: this.output.coverage.nodeId }),
       ...(offset === null ? {} : { positionOffset: offset.nodeId }),
     };
     analyzeShaderGraph(graph);

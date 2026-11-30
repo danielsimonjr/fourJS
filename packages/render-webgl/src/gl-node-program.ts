@@ -492,6 +492,9 @@ export function emitShaderGraphGlsl(
       textures.map((name) => `uniform sampler2D s_${name};\n`).join("") +
       "\nout vec4 fragColor;\n\nvoid main() {\n" +
       emitLocals(graph, analysis, analysis.colorReachable, "fragment") +
+      (graph.coverage === undefined
+        ? ""
+        : `  if (n${graph.coverage} <= 0.0) discard;\n`) +
       `  fragColor = n${String(graph.color)};\n}\n`;
     return {
       domain: "screen",

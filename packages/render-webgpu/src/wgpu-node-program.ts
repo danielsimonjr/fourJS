@@ -1024,6 +1024,8 @@ function emitScreen(
   code += "  return output;\n}\n\n@fragment\nfn ";
   code += `${FRAGMENT_ENTRY_POINT}(input : VertexOutput) -> @location(0) vec4<f32> {\n`;
   code += emitLocals(graph, context, analysis.colorReachable, "fragment");
+  if (graph.coverage !== undefined)
+    code += `  if (n${graph.coverage} <= 0.0) { discard; }\n`;
   code += `  return n${String(graph.color)};\n}\n`;
 
   return {
