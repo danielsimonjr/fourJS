@@ -17,3 +17,4 @@ export {
   InspectorSettings,
   type InspectorStorage,
 } from "./inspector-settings.js";
+export { createGraphicsAvailabilityMessage } from "./graphics-availability-message.js";

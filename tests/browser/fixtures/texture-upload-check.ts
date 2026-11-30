@@ -55,6 +55,23 @@ export function registerTextureUploadTest(): void {
       expect(Math.abs(value - expected[i])).toBeLessThanOrEqual(1),
     );
   });
+  test("matches seeded r187 pedestrian outfits and close faces", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "city-prop-page.ts", "[data-city-prop='ready']");
+    const rows = await page.evaluate(
+      (gpu) => window.cityPropProbe(gpu, true),
+      info.project.name === "webgpu",
+    );
+    expect(rows).toHaveLength(8);
+    for (const row of rows) {
+      expect(row.pixels, row.role).toBeGreaterThan(120);
+      expect(row.shades, row.role).toBeGreaterThan(5);
+      expect(row.mean, JSON.stringify(row)).toBeLessThan(
+        row.role.endsWith("head") ? 7 : 5,
+      );
+    }
+  });
   test("matches six r187 street furniture surfaces", async ({ page }, info) => {
     await loadProbe(page, "city-prop-page.ts", "[data-city-prop='ready']");
     const rows = await page.evaluate(

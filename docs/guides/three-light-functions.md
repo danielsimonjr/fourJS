@@ -25,3 +25,19 @@ The clustered surface handles point and spot direct diffuse illumination. The br
 For native Standard materials, register `registerGlStandardLightClusters()` or `registerWebgpuStandardLightClusters()` before initializing the renderer. Standard materials then evaluate additional visible point and spot lights with their usual metallic-roughness, coat and transmission lobes. The original eight positional slots retain area, photometric and shadowed light support. Additional point and spot lights contribute direct unshadowed lighting, with their own range, decay and cone. Extra IES projectors and area emitters remain subject to the forward limit.
 
 Each view gets a separate cluster list in its camera coordinates and layer mask. The default grid has eight columns, four rows, eight logarithmic depth slices and capacity for 64 additional lights per cell. Registration accepts `columns`, `rows`, `slices` and `capacity`. The WebGL uniform block and WebGPU storage buffer report a range error if the packed records exceed the device binding limit. [PBR pixel comparisons](../../tests/browser/fixtures/clustered-lights-page.ts)
+
+### Progressive UV1 light maps
+
+`LightMapper` from `@fourjs/render` bakes static triangle meshes into a shared linear RGBA16F atlas. Supply nonoverlapping charts in `geometry.uvs1` and a callback that writes irradiance using the world position, normalized world normal and zero-based sample index. For example, a probe grid can supply indirect irradiance.
+
+```ts
+const baker = new LightMapper(256, (position, normal, sample, out) => {
+  grid.sampleIrradiance(position, normal, out);
+});
+baker.addObjects([mesh]);
+baker.update(16);
+material.lightMap = baker.texture;
+material.lightMapChannel = 1;
+```
+
+The CPU baker supports up to 256 Halton samples, coverage-weighted averaging and two texels of chart padding. Both GPU backends sample the result as a regular light map. Pass directional, point or spot lights in the optional `lights` array to bake direct irradiance. The optional `visibility(light, position, normal, sample)` callback supplies shadow visibility. Exclude those lights from runtime diffuse lighting to avoid double counting. Call `reset()` before baking changed lighting or geometry and `dispose()` to release the atlas.
