@@ -179,3 +179,30 @@ it("encodes the selected slot as a uint32 face property in each endianness", () 
   }
   geometry.dispose();
 });
+
+it.each(["ascii", "binary_big_endian", "binary_little_endian"] as const)(
+  "retains transformed double precision positions in %s",
+  (format) => {
+    const mesh = {
+      geometry: triangle(),
+      transform: new Matrix4().makeTranslation(2 ** 25, 0, 0),
+    };
+    const output = exportPly([mesh], format, { positionType: "double" });
+    const text =
+      typeof output === "string"
+        ? output
+        : new TextDecoder("latin1").decode(output);
+    expect(text).toContain(
+      "property double x\nproperty double y\nproperty double z\nproperty float nx",
+    );
+    const start = text.indexOf("end_header\n") + 11;
+    const firstX =
+      typeof output === "string"
+        ? Number(text.slice(start).split(" ")[0])
+        : new DataView(output).getFloat64(
+            start,
+            format === "binary_little_endian",
+          );
+    expect(firstX).toBe(2 ** 25 - 2.5);
+  },
+);
