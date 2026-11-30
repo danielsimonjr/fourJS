@@ -140,3 +140,9 @@ time boundaries.
 unordered frame records. For packed buffers, `keyframeOrder` and
 `reorderKeyframeValues` apply the same stable order to each channel and
 preserve array or typed-array storage.
+
+### Three.js animation interchange
+
+`parseThreeAnimationClip(clipJson, options?)` imports the parsed object produced by Three.js r187 `AnimationClip.toJSON()`. It preserves the clip UUID, duration, user data and blend mode. Frame-rate metadata scales authored frame times to seconds. Tracks support scalar, vector, color, quaternion, boolean and string keys with their authored step, linear, smooth or Bézier interpolation. RGB colors gain an opaque alpha channel. Packed morph channels become independently bound weight tracks.
+
+Play an imported clip using `new AnimationActionMixer(new SceneAnimationTarget(root)).action(clip, clip.blendMode).play()`. Set transform authority to `"animation"` on animated nodes. Named nodes, dotted node names, bones and root-relative transforms keep their authored targets; pass a morph-name resolver to `SceneAnimationTarget` for named influence slots. Supply `mapPath(name)` to bind application properties or Euler channels to compatible native targets. Keys require strictly increasing times. The loader reads serialized tracks with explicit times and values.

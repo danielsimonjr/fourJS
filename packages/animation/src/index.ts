@@ -204,3 +204,8 @@ export {
   reorderKeyframeValues,
   trackFromFrames,
 } from "./clip-tools.js";
+export {
+  parseThreeAnimationClip,
+  type ThreeAnimationOptions,
+  type ThreeAnimationClip,
+} from "./three-clip.js";

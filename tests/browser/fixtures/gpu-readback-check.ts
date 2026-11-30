@@ -549,6 +549,20 @@ export function registerGpuReadbackTest(): void {
     );
     const still = [0, 0, 0, 1],
       empty = [0, 0, 0, 0];
+    const both = (left: number, right: number) => [
+      [left, 0, 0, 1],
+      [right, 0, 0, 1],
+    ];
+    expect(v.batches.instanceDraws).toEqual(Array(9).fill(1));
+    expect(v.batches.rotated).toEqual(v.batches.reference);
+    expect(v.batches.start).toEqual(both(0, 0));
+    expect(v.batches.moving).toEqual(both(0.0625, -0.0625));
+    expect(v.batches.fresh).toEqual(both(0, 0));
+    expect(v.batches.pan).toEqual(both(-0.0625, -0.0625));
+    expect(v.batches.repacked).toEqual(both(0, 0));
+    expect(v.batches.alt).toEqual(both(0, 0.0625));
+    expect(v.batches.changedShape).toEqual([empty, still]);
+    expect(v.batches.shown).toEqual(both(0, 0.0625));
     expect(v.rest).toEqual([still, still]);
     expect(v.animated).toEqual([
       [0.125, 0.0546875, 0, 1],
