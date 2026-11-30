@@ -36,10 +36,11 @@ export function registerGpuReadbackTest(): void {
   test("Gaussian splats blend in depth order with anisotropic falloff", async ({
     page,
   }, info) => {
-    const [center, major, minor, shaded] = await page.evaluate(
-      (b) => window.fourGaussianProbe!(b as "webgl" | "webgpu"),
-      info.project.name === "webgpu" ? "webgpu" : "webgl",
-    );
+    const [center, major, minor, shaded, imported, radialNear, radialFar] =
+      await page.evaluate(
+        (b) => window.fourGaussianProbe!(b as "webgl" | "webgpu"),
+        info.project.name === "webgpu" ? "webgpu" : "webgl",
+      );
     expect(center[0]).toBeGreaterThan(115);
     expect(center[2]).toBeGreaterThan(115);
     expect(Math.abs(center[0] - center[2])).toBeLessThan(8);
@@ -47,6 +48,11 @@ export function registerGpuReadbackTest(): void {
     expect(shaded[1]).toBeGreaterThan(40);
     expect(shaded[0]).toBe(center[0]);
     expect(shaded[2]).toBe(center[2]);
+    expect(imported[0]).toBeCloseTo(128, -1);
+    expect(imported[1]).toBeCloseTo(34, -1);
+    expect(imported[2]).toBe(imported[0]);
+    expect(radialNear[0]).toBeGreaterThan(235);
+    expect(radialFar.slice(0, 3)).toEqual([0, 0, 255]);
     expect(major[0]).toBeGreaterThan(35);
     expect(major[0]).toBeLessThan(center[0]);
     expect(minor.slice(0, 3)).toEqual([0, 0, 0]);
