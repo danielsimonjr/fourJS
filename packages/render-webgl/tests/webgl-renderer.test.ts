@@ -13695,6 +13695,28 @@ describe("Standard material normal and occlusion maps", () => {
     renderer.render(root, [createView(camera)]);
     renderer.dispose();
   });
+  it("reuses the occlusion unit for direct or packed baked light without changing dynamic material state", async () => {
+    const { renderer, gl, camera } = await initialized();
+    const root = createRoot();
+    const material = Object.assign(new TestStandardMaterial(), {
+      lightMap: new TestTexture().asTexture,
+      lightMapChannel: 1,
+      lightMapIntensity: 2.375,
+    });
+    root.add(standardRenderable(litUvTriangleGeometry(), material));
+    const render = () => renderer.render(root, [createView(camera)]);
+    render();
+    const uniforms = standardUniforms(gl);
+    expect(uploadsAt(gl, uniforms.get("lightMapIntensity"))).toContain(2.375);
+    material.occlusionMap = new TestTexture().asTexture;
+    render();
+    expect(uploadsAt(gl, uniforms.get("unlitMode"))).toContain(7);
+    material.lightMapIntensity = 0.875;
+    material.lightMapChannel = 0;
+    render();
+    expect(uploadsAt(gl, uniforms.get("lightMapIntensity"))).toContain(0.875);
+    renderer.dispose();
+  });
   it("preserves diffuse transmission factors across paired, single and disabled optical passes", async () => {
     const { renderer, gl, camera } = await initialized();
     const root = createRoot();

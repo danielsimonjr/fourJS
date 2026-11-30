@@ -4995,6 +4995,33 @@ describe("WebgpuRenderer standard surface maps (WP-W4.2)", () => {
       ),
     ).toBe(true);
   });
+  it("writes baked irradiance and UV state for direct, projected, masked and unlit draws", () => {
+    const geometry = uvTriangle();
+    geometry.uvs1 = new Float32Array(6);
+    const material = Object.assign(new TestStandardMaterial(), {
+      lightMap: new TestTexture(),
+      lightMapChannel: 1,
+      lightMapIntensity: 2.375,
+    });
+    draw(material, geometry);
+    expect(drawUniformUpload(harness.gpu)).toContain(2.375);
+    expect(
+      moduleLabels(harness.gpu).some((label) => label.includes("|uv1")),
+    ).toBe(true);
+    material.occlusionMap = new TestTexture();
+    material.alphaCutoff = 0.4375;
+    draw(material, geometry);
+    expect(drawUniformUpload(harness.gpu)).toContain(14);
+    material.alphaCutoff = null;
+    material.lightMapChannel = 0;
+    material.lightMapIntensity = 0.875;
+    draw(material, geometry);
+    expect(drawUniformUpload(harness.gpu)).toContain(0.875);
+    material.unlit = true;
+    const groupsBeforeUnlit = surfaceGroups().length;
+    draw(material, geometry);
+    expect(surfaceGroups()).toHaveLength(groupsBeforeUnlit);
+  });
   it("preserves diffuse transmission factors across paired, single and disabled optical passes", () => {
     const material = Object.assign(new TestStandardMaterial(), {
       diffuseRoughness: 0.8125,

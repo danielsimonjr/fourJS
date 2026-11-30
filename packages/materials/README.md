@@ -29,6 +29,8 @@ Unit tests are colocated in `tests/` per §92.
 
 Workspace name `@fourjs/materials`; publishes as `@danielsimonjr/fourjs-materials`.
 
+`StandardMaterial.lightMap` supplies baked diffuse irradiance. `lightMapChannel` selects primary UVs (`0`, the default) or secondary UVs (`1`, using `BufferGeometry.uvs1`). `lightMapIntensity` defaults to one. Both native GPU backends decode the texture's declared color space, multiply linear irradiance by intensity and diffuse albedo, and divide by π. Ambient occlusion attenuates this indirect light. Dynamic lighting and emission retain their normal contributions. Use a linear HDR texture for irradiance above one.
+
 Standard materials select either native UV stream per texture binding. For example, `textureTransforms: { map: { texCoord: 1 }, occlusionMap: { texCoord: 0 } }` samples base colour at `BufferGeometry.uvs1` and occlusion at `uvs`. Supply both streams when selecting the secondary set. Each slot's offset, repeat and rotation apply to the selected coordinates.
 
 `StandardMaterial.clearcoat` sets the coverage of a dielectric top layer and
