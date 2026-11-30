@@ -385,7 +385,7 @@ export class ShaderGraphBuilder {
     const name = `texture${String(this.#textureCount)}`;
     this.#textureCount += 1;
     this.collectedTextures[name] = texture;
-    return this.sampler(name, uv);
+    return this.sampler(name, uv, texture.dimension);
   }
 
   /**
@@ -394,9 +394,18 @@ export class ShaderGraphBuilder {
    * `setTexture(name, …)`; a `"screen"` graph's names resolve against the §70
    * pass's declared inputs (`"source"` plus `GraphEffect.textures`).
    */
-  sampler(name: string, uv?: ShaderOperand): ShaderExpression {
+  sampler(
+    name: string,
+    uv?: ShaderOperand,
+    dimension: MaterialTexture["dimension"] = "2d",
+  ): ShaderExpression {
     const coordinate = uv === undefined ? this.uv() : this.expression(uv);
-    return this.push({ kind: "texture", name, uv: coordinate.nodeId });
+    return this.push({
+      kind: "texture",
+      name,
+      uv: coordinate.nodeId,
+      ...(dimension !== "2d" && { dimension }),
+    });
   }
 
   /**

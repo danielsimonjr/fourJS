@@ -389,6 +389,8 @@ to fetch, decode and cache an AudioBuffer. The context's decoder selects support
 formats and resamples to its sample rate. Call `player.stop(delay)` to schedule a
 stop on the context clock, or `player.stop()` for an immediate reset.
 
+Native glTF scene import and GLB material export preserve `doubleSided` for lit and unlit surfaces. Exporting a back-only material requires reversing its source winding or authoring a glTF front- or double-sided material.
+
 FBX instances expose shared native materials keyed by source material ID. Model
 connections select their diffuse, emissive and specular colors, opacity and
 shininess. Lambert surfaces suppress specular reflection. Phong exponents map
@@ -420,4 +422,4 @@ Use `instantiateRhino(asset)` to build a native layer hierarchy containing shade
 
 Use a `FrameTimer` to drive `Application.step(timer.delta)` from a browser animation frame. Call `timer.update(timestampMs)` once per frame. Its `delta` and `elapsed` values are in seconds. Calling `timer.connect(document)` excludes hidden-tab time and `timer.dispose()` releases the listener.
 
-Native glTF scene import and GLB material export preserve `doubleSided` for lit and unlit surfaces. Exporting a back-only material requires reversing its source winding or authoring a glTF front- or double-sided material.
+Add `new TextureHelper(texture, width, height, depth)` to a scene to inspect a live GPU texture. It draws a 2D image on a plane, a cube map on a box, and array or volume layers on translucent planes. Register the node material pipeline once using `registerNodeMaterialPipeline()` for WebGL 2 or `registerWebgpuNodeMaterialPipeline()` for WebGPU. Writes through `TextureSliceTarget` appear on the next draw. Recreate the helper if the source changes dimension or layer count. Dispose it after removing it from the scene. The caller retains the source texture.

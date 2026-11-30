@@ -77,21 +77,38 @@ export type ShaderAttributeName = "position" | "normal" | "uv" | "color";
 /**
  * The unary operators (§60), closed — see the module header.
  *
- * `"angle"` is RFC 0001's one-row closed-union amendment: `atan2(y, x)` of a
- * `vec2`, in radians (right-handed, §7a), so a §58 conic gradient can be
- * expressed without opening the operator set any further.
+ * The angle operation returns atan2(y, x) of a vec2 in radians. Componentwise
+ * scalar operations preserve the width of vector operands on both GPU backends.
  */
-export type ShaderUnaryOp =
-  | "sin"
-  | "cos"
-  | "abs"
-  | "floor"
-  | "fract"
-  | "normalize"
-  | "negate"
-  | "saturate"
-  | "length"
-  | "angle";
+const unaryOperators = [
+  "sin",
+  "cos",
+  "tan",
+  "asin",
+  "acos",
+  "atan",
+  "abs",
+  "sign",
+  "floor",
+  "ceil",
+  "trunc",
+  "fract",
+  "sqrt",
+  "exp",
+  "exp2",
+  "log",
+  "log2",
+  "radians",
+  "degrees",
+  "normalize",
+  "negate",
+  "saturate",
+  "length",
+  "angle",
+] as const;
+
+/** Scalar and vector operations supported by native shader graphs. */
+export type ShaderUnaryOp = (typeof unaryOperators)[number];
 
 /**
  * The binary operators (§60), closed. `"step"`'s left operand is the edge and
@@ -121,6 +138,7 @@ export type ShaderNode =
   | { readonly kind: "attribute"; readonly name: ShaderAttributeName }
   | {
       readonly kind: "texture";
+      readonly dimension?: ShaderTextureReflection["dimension"];
       readonly name: string;
       readonly uv: ShaderNodeId;
     }
@@ -255,6 +273,7 @@ export interface ShaderUniformReflection {
 
 /** One sampler a compiled shader exposes (§60 "textures and samplers"). */
 export interface ShaderTextureReflection {
+  readonly dimension?: "2d" | "cube" | "array" | "3d";
   readonly name: string;
 }
 
@@ -556,20 +575,7 @@ function unaryResultType(
   op: ShaderUnaryOp,
   source: ShaderValueType,
 ): ShaderValueType {
-  if (
-    ![
-      "sin",
-      "cos",
-      "abs",
-      "floor",
-      "fract",
-      "normalize",
-      "negate",
-      "saturate",
-      "length",
-      "angle",
-    ].includes(op)
-  ) {
+  if (!unaryOperators.includes(op)) {
     refuse(index, `unknown unary operator ${JSON.stringify(op)}`);
   }
   if (op === "normalize") {
@@ -763,8 +769,18 @@ function analyzeGraph(
           );
         }
         requireReference(node.uv, index, "texture uv");
-        if (types[node.uv] !== "vec2") {
-          refuse(index, `texture uv must be vec2; got ${types[node.uv]}`);
+        const dimension = node.dimension ?? "2d";
+        if (
+          !["2d", "array", "cube", "3d"].includes(dimension) ||
+          (graph.domain === "screen" && dimension !== "2d")
+        )
+          refuse(index, "unsupported texture dimension for this shader domain");
+        const expected = dimension === "2d" ? "vec2" : "vec3";
+        if (types[node.uv] !== expected) {
+          refuse(
+            index,
+            `texture uv must be ${expected}; got ${types[node.uv]}`,
+          );
         }
         types.push("vec4");
         break;
@@ -1046,7 +1062,7 @@ function analyzeGraph(
   const textures: ShaderTextureReflection[] = [];
   const attributes: ShaderAttributeName[] = [];
   const seenUniforms = new Set<string>();
-  const seenTextures = new Set<string>();
+  const seenTextures = new Map<string, ShaderTextureReflection["dimension"]>();
   const seenAttributes = new Set<ShaderAttributeName>();
   const storage: ShaderStorageReflection[] = [];
   const lights: ShaderLightMember[] = [];
@@ -1060,9 +1076,19 @@ function analyzeGraph(
     if (node.kind === "uniform" && !seenUniforms.has(node.name)) {
       seenUniforms.add(node.name);
       uniforms.push({ name: node.name, type: node.type });
-    } else if (node.kind === "texture" && !seenTextures.has(node.name)) {
-      seenTextures.add(node.name);
-      textures.push({ name: node.name });
+    } else if (node.kind === "texture") {
+      const dimension = node.dimension ?? "2d";
+      if (seenTextures.has(node.name)) {
+        if (seenTextures.get(node.name) !== dimension)
+          refuse(index, "conflicting dimensions for texture " + node.name);
+      } else {
+        seenTextures.set(node.name, dimension);
+        textures.push(
+          dimension === "2d"
+            ? { name: node.name }
+            : { name: node.name, dimension },
+        );
+      }
     } else if (node.kind === "attribute" && !seenAttributes.has(node.name)) {
       seenAttributes.add(node.name);
       attributes.push(node.name);
