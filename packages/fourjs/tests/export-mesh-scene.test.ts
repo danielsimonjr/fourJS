@@ -1,3 +1,5 @@
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { Mesh as ThreeMesh } from "three";
 import {
   AnimationClip,
   AnimationTrack,
@@ -23,7 +25,7 @@ import {
   PerspectiveCamera,
 } from "@fourjs/scene";
 import { materialTextureWriter } from "../src/glb-material-textures.js";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import {
   exportMeshSceneGlb,
   exportMeshSceneGltf,
@@ -460,7 +462,18 @@ it("writes a standalone JSON scene with every binary byte accessible through its
   expect(JSON.parse(exportMeshSceneGltf(root)).buffers).toBeUndefined();
   const positions = new Float32Array([1, 2, 3, 4, 5, 6, 7, 8, 9]);
   root.add(new Mesh(new BufferGeometry({ positions }), new StandardMaterial()));
-  const document = JSON.parse(exportMeshSceneGltf(root, { materials: true }));
+  const json = exportMeshSceneGltf(root, { materials: true });
+  const document = JSON.parse(json);
+  // Node's fetch streams bytes, while Three's FileLoader emits browser progress events.
+  vi.stubGlobal("ProgressEvent", Event);
+  const imported = await new GLTFLoader()
+    .parseAsync(json, "")
+    .finally(() => vi.unstubAllGlobals());
+  const importedMesh = imported.scene.getObjectByProperty("isMesh", true);
+  expect(importedMesh).toBeInstanceOf(ThreeMesh);
+  expect(
+    (importedMesh as ThreeMesh).geometry.getAttribute("position").array,
+  ).toEqual(positions);
   expect(document.nodes[0].name).toBe("船");
   expect(document.materials).toHaveLength(1);
   const buffer = await (await fetch(document.buffers[0].uri)).arrayBuffer();
