@@ -8,7 +8,12 @@ import {
   type GlbSurface,
   type GlbSkin,
 } from "@fourjs/geometry";
-import { StandardMaterial, UnlitMaterial } from "@fourjs/materials";
+import {
+  StandardMaterial,
+  UnlitMaterial,
+  type MaterialTexture,
+  type Material,
+} from "@fourjs/materials";
 import { Mesh } from "@fourjs/render";
 import {
   Camera,
@@ -53,6 +58,12 @@ export interface MeshSceneGlbOptions {
   readonly includeCustomExtensions?: boolean;
   /** Named optional extension writers. Return undefined to omit an extension on a node. */
   readonly nodeExtensionWriters?: ExtensionWriters<Node>;
+  /** Run once per emitted mesh definition, receiving its first scene mesh. */
+  readonly meshExtensionWriters?: ExtensionWriters<
+    Mesh<Material | readonly Material[]>
+  >;
+  /** Run once per emitted glTF texture definition after image and sampler reuse. */
+  readonly textureExtensionWriters?: ExtensionWriters<MaterialTexture>;
   /** Run once per distinct exported material. Requires material export to be enabled. */
   readonly materialExtensionWriters?: ExtensionWriters<
     StandardMaterial | UnlitMaterial
@@ -220,7 +231,10 @@ export function exportMeshSceneGlb(
   options: MeshSceneGlbOptions = {},
 ): ArrayBuffer {
   options.beforeExport?.(root);
-  const writeTextures = materialTextureWriter();
+  const writeTextures = materialTextureWriter(
+    options.textureExtensionWriters &&
+      ((texture) => writeExtensions(texture, options.textureExtensionWriters)),
+  );
   const surfaces = new Map<StandardMaterial | UnlitMaterial, GlbSurface>();
   function surfaceFor(material: unknown): GlbSurface | undefined {
     if (!options.materials) return undefined;
@@ -341,6 +355,10 @@ export function exportMeshSceneGlb(
       skin,
       name: node.name || undefined,
       extras: node.metadata["gltfExtras"],
+      writeMeshExtensions:
+        node instanceof Mesh && options.meshExtensionWriters
+          ? () => writeExtensions(node, options.meshExtensionWriters)
+          : undefined,
       generatedExtensions: writeExtensions(node, options.nodeExtensionWriters),
       customExtensions: options.includeCustomExtensions
         ? node.metadata["gltfExtensions"]
