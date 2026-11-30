@@ -253,6 +253,12 @@ export { exportMeshScenePly } from "./ply-scene.js";
 export { exportMeshSceneUsdz, type UsdzExportOptions } from "./usdz.js";
 export { exportMeshSceneStl } from "./stl-scene.js";
 export { exportMeshSceneObj } from "./obj-scene.js";
+export {
+  parseThreeMaterial,
+  createThreeMaterialLoader,
+  type ThreeMaterialAsset,
+  type ThreeMaterialImportOptions,
+} from "./three-material.js";
 export { instantiateObj, type ObjTextureResolver } from "./obj-import.js";
 export {
   createNativeObjLoader,
@@ -373,3 +379,9 @@ export {
   type ThreeTextureImportOptions,
   type ThreeTextureResources,
 } from "./three-texture.js";
+
+export {
+  parseThreeObject,
+  createThreeObjectLoader,
+  type ThreeObjectAsset,
+} from "./three-object.js";

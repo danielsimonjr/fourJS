@@ -1,3 +1,4 @@
+import * as THREE from "three";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
 import { build } from "vite";
@@ -43,6 +44,43 @@ export function registerTextureUploadTest(): void {
       disposed: false,
       foreignRejected: true,
     });
+  });
+  test("renders native materials from authored r187 material JSON", async ({
+    page,
+  }, info) => {
+    const texture = new THREE.DataTexture(Uint8Array.of(255, 0, 0, 255), 1, 1);
+    const docs = [
+      new THREE.MeshBasicMaterial({ color: 0x808080, map: texture }),
+      new THREE.MeshPhysicalMaterial({
+        color: 0,
+        emissive: 0x008000,
+        emissiveIntensity: 2,
+        clearcoat: 0.7,
+      }),
+    ].map((m) => m.toJSON());
+    await loadProbe(
+      page,
+      "three-material-page.ts",
+      "[data-three-material='ready']",
+    );
+    const reads = await page.evaluate(
+      ([backend, docs, uuid]) => window.threeMaterialProbe(backend, docs, uuid),
+      [
+        info.project.name === "webgpu" ? "webgpu" : "webgl",
+        docs,
+        texture.uuid,
+      ] as const,
+    );
+    expect(reads).toEqual([
+      [55, 0, 0, 255],
+      // The clearcoat transmits 1 - 0.7 * 0.04 at normal incidence.
+      [
+        0,
+        Math.round(255 * new THREE.Color(0x008000).g * 2 * (1 - 0.7 * 0.04)),
+        0,
+        255,
+      ],
+    ]);
   });
   test("negotiates compressed texture formats and samples authored block mips", async ({
     page,
