@@ -137,3 +137,42 @@ it("uses independent bounds and closed capsule contacts including collapsed segm
   expect(other.containsPoint(other.axis.start)).toBe(false);
   expect(other.intersectsBox(new Box3())).toBe(false);
 });
+
+it("bounds eight perspective-divided corners for asymmetric GL, GPU and reversed frusta", () => {
+  for (const [system, reversed] of [
+    [three.WebGLCoordinateSystem, false],
+    [three.WebGPUCoordinateSystem, false],
+    [three.WebGPUCoordinateSystem, true],
+  ] as const) {
+    const reference = new three.Matrix4().makePerspective(
+      -1,
+      2,
+      1.5,
+      -0.5,
+      1,
+      20,
+      system,
+      reversed,
+    );
+    reference.multiply(new three.Matrix4().makeRotationY(0.23));
+    const matrix = new Matrix4().fromArray(reference.elements);
+    for (const [z0, z1] of [
+      [-6, -2],
+      [2, 6],
+      [-2, 2],
+    ]) {
+      const native = new Box3(
+        new Vector3(-1, -0.5, z0),
+        new Vector3(1.5, 2, z1),
+      );
+      const expected = new three.Box3(
+        new three.Vector3(...native.min.toArray()),
+        new three.Vector3(...native.max.toArray()),
+      ).applyMatrix4(reference);
+      native.applyMatrix4(matrix);
+      for (const corner of ["min", "max"] as const)
+        for (const axis of ["x", "y", "z"] as const)
+          expect(native[corner][axis]).toBeCloseTo(expected[corner][axis], 6);
+    }
+  }
+});

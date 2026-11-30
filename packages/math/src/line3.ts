@@ -1,21 +1,10 @@
+import { transformHomogeneousPoint } from "./project-point.js";
 import type { Matrix4 } from "./matrix4.js";
 import { Vector3 } from "./vector3.js";
 
 /** Clamps a line parameter to the closed segment. */
 function clampParameter(t: number): number {
   return Math.max(0, Math.min(1, t));
-}
-
-/** Applies a homogeneous point transformation, including its perspective divide. */
-function project(point: Vector3, matrix: Matrix4): void {
-  const { x, y, z } = point;
-  const m = matrix.elements;
-  const inverseW = 1 / (m[3] * x + m[7] * y + m[11] * z + m[15]);
-  point.set(
-    (m[0] * x + m[4] * y + m[8] * z + m[12]) * inverseW,
-    (m[1] * x + m[5] * y + m[9] * z + m[13]) * inverseW,
-    (m[2] * x + m[6] * y + m[10] * z + m[14]) * inverseW,
-  );
 }
 
 /** A finite three-dimensional line segment. The constructor retains its endpoint vectors. */
@@ -177,8 +166,8 @@ export class Line3 {
 
   /** Transforms both endpoints as homogeneous points. */
   applyMatrix4(matrix: Matrix4): this {
-    project(this.start, matrix);
-    if (this.end !== this.start) project(this.end, matrix);
+    transformHomogeneousPoint(this.start, matrix);
+    if (this.end !== this.start) transformHomogeneousPoint(this.end, matrix);
     return this;
   }
 }

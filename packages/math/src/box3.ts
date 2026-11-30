@@ -1,3 +1,4 @@
+import { transformHomogeneousPoint } from "./project-point.js";
 import type { Matrix4 } from "./matrix4.js";
 import { noteConstruction } from "./alloc-counter.js";
 import { Vector3 } from "./vector3.js";
@@ -241,7 +242,7 @@ export class Box3 {
     return this;
   }
 
-  /** Encloses all eight transformed corners, including rotations and reflections. */
+  /** Encloses all eight transformed corners, including the homogeneous divide for projective matrices. Bounds describe projected corners; boxes crossing w=0 may have unbounded interiors. */
   applyMatrix4(matrix: Matrix4): this {
     if (this.isEmpty()) return this;
     const { x: x0, y: y0, z: z0 } = this.min;
@@ -249,9 +250,10 @@ export class Box3 {
     this.makeEmpty();
     for (let i = 0; i < 8; i++)
       this.expandByPoint(
-        closest
-          .set(i & 1 ? x1 : x0, i & 2 ? y1 : y0, i & 4 ? z1 : z0)
-          .applyMatrix4(matrix),
+        transformHomogeneousPoint(
+          closest.set(i & 1 ? x1 : x0, i & 2 ? y1 : y0, i & 4 ? z1 : z0),
+          matrix,
+        ),
       );
     return this;
   }
