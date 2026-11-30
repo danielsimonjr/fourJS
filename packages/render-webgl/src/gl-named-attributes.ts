@@ -1,3 +1,4 @@
+import { borrowedWebglField } from "./external-buffer-attribute.js";
 import type { NodeRenderItem, ShaderCustomAttribute } from "@fourjs/render";
 import type { GeometryRecord } from "./gl-geometry.js";
 import {
@@ -41,9 +42,13 @@ export class GlNamedAttributes {
   /** Draws all complete instances in the geometry interval. */
   draw(record: GeometryRecord, item: NodeRenderItem): number {
     let instances = Infinity;
-    const inputs: Attribute[] = [];
+    const inputs: (
+      Attribute | NonNullable<ReturnType<typeof borrowedWebglField>>
+    )[] = [];
     for (const field of this.#fields) {
-      const source = item.geometry.getAttribute(field.name);
+      const borrowed = borrowedWebglField(item.geometry, this.#gl, field.name);
+      if (borrowed && !borrowed.context.isBuffer(borrowed.buffer)) return 0;
+      const source = borrowed ?? item.geometry.getAttribute(field.name);
       if (
         !source ||
         source.rate !== field.rate ||
@@ -84,6 +89,21 @@ export class GlNamedAttributes {
       } else gl.disableVertexAttribArray(slot);
     }
     for (const [index, source] of inputs.entries()) {
+      if ("buffer" in source) {
+        const slot = index + 4;
+        gl.bindBuffer(GL.ARRAY_BUFFER, source.buffer);
+        gl.enableVertexAttribArray(slot);
+        gl.vertexAttribPointer(
+          slot,
+          source.itemSize,
+          source.type,
+          source.normalized === true,
+          0,
+          0,
+        );
+        gl.vertexAttribDivisor(slot, source.rate === "instance" ? 1 : 0);
+        continue;
+      }
       let stream = this.#streams[index];
       if (!stream) {
         const buffer = gl.createBuffer();
@@ -165,7 +185,8 @@ export class GlNamedAttributes {
 
   /** Releases the program's private geometry bindings. */
   dispose(): void {
-    for (const { buffer } of this.#streams) this.#gl.deleteBuffer(buffer);
+    for (const stream of this.#streams)
+      if (stream) this.#gl.deleteBuffer(stream.buffer);
     if (this.#vao) this.#gl.deleteVertexArray(this.#vao);
   }
 }

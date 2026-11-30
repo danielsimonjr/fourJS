@@ -587,6 +587,24 @@ export function registerCubeBackgroundTest(): void {
       expect(frame.alpha).toBe(255);
     }
   });
+  test("WebGL samples application-owned vertex buffers and preserves their lifetime", async ({
+    page,
+  }, info) => {
+    test.skip(info.project.name !== "chromium", "WebGL handle contract");
+    await loadProbe(
+      page,
+      "borrowed-attribute-page.ts",
+      "[data-borrowed-buffer='ready']",
+    );
+    expect(await page.evaluate(() => window.borrowedBufferProbe())).toEqual({
+      first: [0, 255, 0, 255],
+      changed: [0, 0, 255, 255],
+      restored: [255, 0, 0, 255],
+      foreign: true,
+      retained: true,
+      error: 0,
+    });
+  });
   test("shared uniform groups update two materials and detach their values independently", async ({
     page,
   }, info) => {
