@@ -16,6 +16,7 @@ import { describe, expect, it } from "vitest";
 import {
   constructionCount,
   Frustum,
+  Plane,
   Matrix4,
   resetConstructionCount,
   Vector3,
@@ -333,4 +334,25 @@ it("keeps near and far planes in world-space order with reversed depth", () => {
     for (let i = 0; i < actual.length; i++)
       expect(actual[i]).toBeCloseTo(expected[i], 10);
   }
+});
+
+it("assigns six inward planes, normalizes scaled equations, and copies independently", () => {
+  const f = new Frustum().set(
+    new Plane(new Vector3(2, 0, 0), 2),
+    new Plane(new Vector3(-1, 0, 0), 1),
+    new Plane(new Vector3(0, 1, 0), 1),
+    new Plane(new Vector3(0, -1, 0), 1),
+    new Plane(new Vector3(0, 0, 1), 1),
+    new Plane(new Vector3(0, 0, -1), 1),
+  );
+  expect(f.intersectsSphere(new Vector3(-1.5, 0, 0), 0.5)).toBe(true);
+  expect(f.intersectsSphere(new Vector3(-1.6, 0, 0), 0.5)).toBe(false);
+  const clone = f.clone();
+  expect(clone.planes).not.toBe(f.planes);
+  f.planes.fill(0);
+  expect(clone.containsPoint(new Vector3(2, 0, 0))).toBe(false);
+  const storage = f.planes;
+  expect(f.copy(clone)).toBe(f);
+  expect(f.planes).toBe(storage);
+  expect(f.planes).toEqual(clone.planes);
 });

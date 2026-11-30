@@ -229,7 +229,7 @@ const font = new Texture({ ...atlas, filter: "nearest" });
 const ink = new UnlitMaterial({
   map: font,
   transparent: true,
-  color: [LABEL_TINT[0], LABEL_TINT[1], LABEL_TINT[2], LABEL_TINT[3]],
+  color: LABEL_TINT,
 });
 
 // --- the skins (the WidgetSkin seam) -----------------------------------------
@@ -248,7 +248,7 @@ function panelSkin(color: Rgba, z: number): WidgetSkin {
     onAttach(widget) {
       quad = new Renderable(
         planeGeometry({ width: 1, height: 1 }),
-        new UnlitMaterial({ color: [color[0], color[1], color[2], color[3]] }),
+        new UnlitMaterial({ color }),
       );
       quad.name = `${widget.name}-background`;
       widget.add(quad);
@@ -285,12 +285,7 @@ function buttonSkin(): WidgetSkin {
       ring = new Renderable(
         planeGeometry({ width: 1, height: 1 }),
         new UnlitMaterial({
-          color: [
-            FOCUS_RING_COLOR[0],
-            FOCUS_RING_COLOR[1],
-            FOCUS_RING_COLOR[2],
-            FOCUS_RING_COLOR[3],
-          ],
+          color: FOCUS_RING_COLOR,
         }),
       );
       ring.name = `${widget.name}-focus-ring`;
@@ -300,12 +295,7 @@ function buttonSkin(): WidgetSkin {
       face = new Renderable(
         planeGeometry({ width: 1, height: 1 }),
         new UnlitMaterial({
-          color: [
-            BUTTON_IDLE_COLOR[0],
-            BUTTON_IDLE_COLOR[1],
-            BUTTON_IDLE_COLOR[2],
-            BUTTON_IDLE_COLOR[3],
-          ],
+          color: BUTTON_IDLE_COLOR,
         }),
       );
       face.name = `${widget.name}-face`;
@@ -464,12 +454,7 @@ const SWATCH_CENTER_X = 2.6;
 const SWATCH_CENTER_Y = 0.4;
 
 const swatchMaterial = new UnlitMaterial({
-  color: [
-    SWATCH_OPTIONS[0].color[0],
-    SWATCH_OPTIONS[0].color[1],
-    SWATCH_OPTIONS[0].color[2],
-    SWATCH_OPTIONS[0].color[3],
-  ],
+  color: SWATCH_OPTIONS[0].color,
 });
 const swatch = new Renderable(
   planeGeometry({ width: SWATCH_SIZE, height: SWATCH_SIZE }),
