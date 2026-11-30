@@ -288,5 +288,3 @@ Standalone layers can provide a `readExternalLayer` resolver.
 
 USD prims expose authored variant sets separately. Composition applies the
 authored selections, and `variantSelections` can override a set by prim path. Layer time offsets, scales and different time code rates compose into the stage timeline.
-
-USDC variant sets retain separate prim overlays for each authored choice. Variant-only prims and properties enter the composed scene when their branch is selected.
