@@ -327,3 +327,5 @@ export {
 } from "./audio-cone-guide.js";
 export { TextureHelper } from "./texture-helper.js";
 export { TransformGizmo } from "./transform-gizmo.js";
+
+export { MapControls, type MapControlSurface } from "./map-controls.js";
