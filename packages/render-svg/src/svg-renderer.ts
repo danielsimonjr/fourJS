@@ -46,6 +46,7 @@ import {
   type SvgSceneElementFactory,
   type SvgSceneElementOptions,
 } from "./scene-elements.js";
+import type { SvgElement, SvgSurface } from "./svg-surface.js";
 import { FaceLighting } from "./face-lighting.js";
 import { clipDepthPlane, clipLineDepth, clipVertices } from "./clip-polygon.js";
 import { DEV, EventEmitter, FourError, devWarnOnce } from "@fourjs/core";
@@ -74,26 +75,6 @@ type Viewport = Parameters<Renderer["render"]>[1][number];
 
 /** The SVG namespace, passed to `createElementNS`. */
 export const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
-
-/** The slice of an SVG element the backend writes (a DOM `Element` satisfies it). */
-export interface SvgElement {
-  setAttribute(name: string, value: string): void;
-  appendChild(child: never): unknown;
-  removeChild(child: never): unknown;
-}
-
-/** A `createElementNS`-like element factory (a DOM `Document` satisfies it). */
-export interface SvgElementFactory {
-  createElementNS(namespace: string, name: string): SvgElement;
-}
-
-/**
- * The structural `<svg>` root: an element that also reaches a factory through
- * `ownerDocument`, exactly as a DOM `SVGSVGElement` does.
- */
-export interface SvgSurface extends SvgElement {
-  readonly ownerDocument: SvgElementFactory;
-}
 
 const LIFECYCLE_ERROR_CODE = "INVALID_APPLICATION_STATE";
 

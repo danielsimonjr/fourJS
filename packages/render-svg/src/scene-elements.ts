@@ -1,6 +1,6 @@
 import { Matrix4 } from "@fourjs/math";
 import { viewLayerMask, type Renderer } from "@fourjs/render";
-import type { SvgElement, SvgElementFactory } from "./svg-renderer.js";
+import type { SvgElement, SvgElementFactory } from "./svg-surface.js";
 
 type SceneNode = Parameters<Renderer["render"]>[0];
 type View = Parameters<Renderer["render"]>[1][number];
@@ -10,15 +10,18 @@ export type SvgSceneElementFactory = (
   document: SvgElementFactory,
 ) => SvgElement;
 
+/** Painter ordering controls for a scene element, relative to geometry and other elements. */
 export interface SvgSceneElementOptions {
   readonly renderLayer?: number;
   readonly renderOrder?: number;
 }
 
+/** A scene node binding shared by all views of the renderer. */
 export interface SceneElement extends SvgSceneElementOptions {
   create: SvgSceneElementFactory;
 }
 
+/** Screen translation and ordering data for one visible binding in one viewport. */
 export interface ProjectedElement {
   binding: SceneElement;
   transform: string;
@@ -27,6 +30,7 @@ export interface ProjectedElement {
   renderOrder: number;
 }
 
+/** Project the visible registered scene origins into one viewport, in scene traversal order. */
 export function projectElements(
   root: SceneNode,
   bindings: WeakMap<SceneNode, SceneElement>,
