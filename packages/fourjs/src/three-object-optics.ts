@@ -241,13 +241,19 @@ export function threeObjectOptics(
   if (data.type === "DirectionalLight")
     light = new TargetDirectional({ color, intensity });
   else if (data.type === "PointLight")
-    light = new PointLight({ color, intensity, range });
+    light = new PointLight({
+      color,
+      intensity,
+      range,
+      decay: value(data, "decay", 2),
+    });
   else if (data.type === "SpotLight") {
     const outer = value(data, "angle", Math.PI / 3);
     light = new TargetSpot({
       color,
       intensity,
       range,
+      decay: value(data, "decay", 2),
       outerConeAngle: outer,
       innerConeAngle: outer * (1 - value(data, "penumbra", 0)),
     });
@@ -264,8 +270,6 @@ export function threeObjectOptics(
     light.target = new Target(() =>
       typeof data.target === "string" ? nodes.get(data.target) : undefined,
     );
-  if (data.decay !== undefined && data.decay !== 2)
-    throw new RangeError("Three light falloff requires inverse-square decay.");
   if (data.map !== undefined)
     throw new RangeError("Three spot projector maps are unsupported.");
   shadow(light, data);

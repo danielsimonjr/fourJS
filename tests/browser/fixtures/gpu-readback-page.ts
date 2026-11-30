@@ -1,3 +1,4 @@
+import { probeGeneratedForest } from "./generated-scenes-page.js";
 import { probeHtmlTexture } from "./html-texture-page.js";
 import { probeStereoDisplay } from "./stereo-display-page.js";
 import { pointCloudProbe } from "./point-cloud-page.js";
@@ -142,6 +143,7 @@ declare global {
     fourRectAreaLightProbe?: typeof probeRectAreaLight;
     fourBoundsVisibilityProbe?: typeof probeBoundsVisibility;
     fourGpuSortProbe?: typeof probeGpuSorts;
+    fourGeneratedForest?: typeof probeGeneratedForest;
     fourIndirectProbe?: typeof probeIndirectDraws;
     fourMeshletProbe?: typeof probeMeshletDraws;
     fourMeshletDepthProbe?: typeof probeMeshletDepth;
@@ -397,3 +399,5 @@ declare global {
 window.fourColladaOpticsProbe = probeColladaOptics;
 
 window.fourBatchedMeshProbe = probeBatchedMesh;
+
+window.fourGeneratedForest = probeGeneratedForest;
