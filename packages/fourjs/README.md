@@ -331,7 +331,7 @@ Add an `ArrowGuide` to a scene or parent node to mark a direction in its local c
 
 Add a `SkeletonGuide` for a native skeleton to the scene, then call `guide.updatePose()` after sampling animation. Lines connect each joint to its nearest ancestor in the same rig, including across intermediate transform nodes. The guide can have its own transformed parent. Call `guide.dispose()` when removing it permanently.
 
-`new SceneCollisionIndex(root, include)` captures selected triangle renderables and their current world transforms into a shared spatial index. Query with rays, spheres or capsules. Use `resolveSphere(sphere, translation)` to separate a sphere from all penetrating surfaces, including corners. `sourceOf(triangleIndex)` identifies the original renderable and local face. `resolveCapsule(capsule, translation)` computes a correction across multiple surfaces and leaves the supplied capsule in place.
+`new SceneCollisionIndex(root, include)` captures selected triangle renderables and their current world transforms into a shared spatial index. Query with rays, boxes, spheres or capsules. For an axis-aligned box, `intersectBox(box, contact)` writes the deepest oriented triangle contact, its projected plane witness and source ordinal into a `StaticBoxContact`. `resolveBox(box, translation)` returns whether any contact occurred and writes the cumulative r187 Octree correction. The original box stays in place, including on touching and zero-depth contacts. Use `resolveSphere(sphere, translation)` to separate a sphere from all penetrating surfaces, including corners. `sourceOf(triangleIndex)` identifies the original renderable and local face. `resolveCapsule(capsule, translation)` computes a correction across multiple surfaces and leaves the supplied capsule in place.
 
 `createUsdSceneLoader({ images, variantSelections, readExternalLayer })` loads, composes and instantiates a USDA, USDC or USDZ scene through AssetManager. Image decoding uses the optional native image pipeline settings.
 
@@ -427,6 +427,10 @@ Add `new TextureHelper(texture, width, height, depth)` to a scene to inspect a l
 GLB scene export intersects each mesh's draw range with its material groups. It writes one primitive per submitted group, including overlaps, and shares vertex and morph attributes between primitives. Missing material slots and incomplete trailing primitives contribute no geometry. Single-material meshes use the draw range directly.
 
 Use `await renderTargetToAscii(renderer, target)` after drawing a frame into a readable render target. It returns top-down monospace text. Set `color: true` for preformatted HTML, `alpha: true` to retain opacity, or `block: true` to color cell backgrounds. The character ramp, sampling resolution, inversion and HTML font scale are configurable.
+
+### Pointer-lock controls
+
+Connect `new PointerLockControls(camera, element)` to enable relative mouse look. Call `lock()` from a click or other user gesture. The controls report browser lock changes, accept pitch limits and pointer speed, and expose `moveForward` and `moveRight` for ground navigation. Call `dispose()` to release the lock and remove listeners.
 
 ### Transform gizmo
 

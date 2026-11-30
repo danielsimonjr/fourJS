@@ -1030,8 +1030,8 @@ function asContext(value: unknown): ParticleGlContext | null {
  *   `RendererOptions.antialias` already reaches the context attributes.
  * - `shaderPrecision` — GLSL ES 3.00 *requires* fragment-stage `highp`, which
  *   is why `gl-program.ts`'s fragment stages declare it unconditionally.
- * - `compressedTextureFormats` — this tier uploads none (§77's boundary, see
- *   `gl-texture.ts`), so the honest report is "none available through me".
+ * - `compressedTextureFormats` — the context extensions and upload entry point determine
+ *   the supported engine formats.
  *
  * ## What is deliberately **not** reported, and why
  *
@@ -1118,6 +1118,9 @@ function readCapabilities(gl: ParticleGlContext): RendererCapabilities {
     // R-30c: lazy extension probe, so `initialize` issues the same transcript.
     get floatRenderTargets(): boolean {
       return (floatTargets ??= !!gl.getExtension?.("EXT_color_buffer_float"));
+    },
+    get compressedTextureFormats(): readonly string[] {
+      return (compressed ??= Object.freeze(queryCompressedFormats(gl)));
     },
     get textureFormats(): readonly string[] {
       compressed ??= Object.freeze(queryCompressedFormats(gl));

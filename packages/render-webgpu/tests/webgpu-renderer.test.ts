@@ -699,9 +699,12 @@ describe("WebgpuRenderer.initialize", () => {
     await withHostGpu(gpu.gpu, async () => {
       await renderer.initialize({ canvas: gpu.canvas });
     });
+    expect(gpu.callsOf("adapter.requestDevice")[0]?.args[0]).toEqual({
+      requiredFeatures: ["texture-compression-bc", "texture-compression-astc"],
+    });
     expect(renderer.capabilities.compressedTextureFormats).toEqual([
-      "texture-compression-bc",
-      "texture-compression-astc",
+      "bc7-rgba-unorm",
+      "astc-4x4-unorm",
     ]);
     // R-30c: the engine-format names follow "rgba8" in textureFormats.
     expect(renderer.capabilities.textureFormats).toEqual([

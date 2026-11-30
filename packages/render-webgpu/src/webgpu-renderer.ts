@@ -293,6 +293,7 @@ import {
 } from "./wgpu-stencil.js";
 import {
   WgpuTextureCache,
+  COMPRESSED_FORMAT_FEATURES,
   supportedCompressedFormats,
   type WgpuCacheableTexture,
   type WgpuTextureRecord,
@@ -585,11 +586,7 @@ function readCapabilities(device: GpuDevice): RendererCapabilities {
     indirectDraw: true,
     particleDepthCollision: limit("maxComputeWorkgroupSizeX") > 0,
     compressedTextureFormats: Object.freeze(
-      [
-        "texture-compression-bc",
-        "texture-compression-etc2",
-        "texture-compression-astc",
-      ].filter((name) => has(name)),
+      supportedCompressedFormats(features),
     ),
     shaderPrecision: "highp",
     maxUniformBufferBytes: limit("maxUniformBufferBindingSize"),
@@ -1208,6 +1205,9 @@ export class WebgpuRenderer implements Renderer {
 
     const timestampQueries = adapter.features?.has("timestamp-query") === true;
     const requiredFeatures = timestampQueries ? ["timestamp-query"] : [];
+    for (const feature of Object.values(COMPRESSED_FORMAT_FEATURES)) {
+      if (adapter.features?.has(feature)) requiredFeatures.push(feature);
+    }
     if (this.#reversedDepth && adapter.features?.has("depth32float-stencil8")) {
       requiredFeatures.push("depth32float-stencil8");
       this.#cameraStencilFormat = "depth32float-stencil8";

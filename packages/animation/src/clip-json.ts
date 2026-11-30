@@ -15,6 +15,16 @@ import {
   type ValueKind,
 } from "./values.js";
 
+/** An application-defined wire representation for tracks with custom interpolation or value adapters. */
+export interface AnimationTrackCodec {
+  /** Selects the track instances handled by this codec when writing a clip. */
+  matches(track: AnimationTrackLike): boolean;
+  /** Returns acyclic JSON data that fully describes this track. */
+  encode(track: AnimationTrackLike): unknown;
+  /** Reconstructs a runnable track from the codec's own wire data. */
+  decode(data: unknown): AnimationTrackLike;
+}
+
 const adapters: Record<ValueKind, ValueAdapter<unknown>> = {
   boolean: booleanAdapter,
   color: colorAdapter,
@@ -188,7 +198,10 @@ function decodeTrack(data: unknown): AnimationTrackLike {
 }
 
 /** Encodes authored native tracks, explicit clip duration and JSON-compatible markers as versioned JSON text. */
-export function serializeAnimationClip(clip: AnimationClip): string {
+export function serializeAnimationClip(
+  clip: AnimationClip,
+  codecs?: ReadonlyMap<string, AnimationTrackCodec>,
+): string {
   const events = clip.events.map(({ name, time, payload }) => ({
     name,
     time: numeric(time),
@@ -199,13 +212,24 @@ export function serializeAnimationClip(clip: AnimationClip): string {
     version: 1,
     name: clip.name,
     duration: numeric(clip.duration),
-    tracks: clip.tracks.map(encodeTrack),
+    tracks: clip.tracks.map((track) => {
+      if (codecs) {
+        for (const [codec, handler] of codecs) {
+          if (handler.matches(track))
+            return { codec, data: jsonData(handler.encode(track)) };
+        }
+      }
+      return encodeTrack(track);
+    }),
     events,
   });
 }
 
 /** Reads a versioned native clip, checking track data and rebuilding independent typed keys and derivatives. */
-export function parseAnimationClip(source: string): AnimationClip {
+export function parseAnimationClip(
+  source: string,
+  codecs?: ReadonlyMap<string, AnimationTrackCodec>,
+): AnimationClip {
   const input: unknown = JSON.parse(source);
   const data = record(input);
   if (data.format !== "fourjs-animation" || data.version !== 1)
@@ -222,6 +246,13 @@ export function parseAnimationClip(source: string): AnimationClip {
     name: text(data.name),
     duration: numeric(data.duration),
     events,
-    tracks: list(data.tracks).map(decodeTrack),
+    tracks: list(data.tracks).map((entry) => {
+      const track = record(entry);
+      if (!Object.hasOwn(track, "codec")) return decodeTrack(track);
+      const id = text(track.codec);
+      const handler = codecs?.get(id);
+      if (!handler) invalid("unregistered animation track codec " + id);
+      return handler.decode(track.data);
+    }),
   });
 }

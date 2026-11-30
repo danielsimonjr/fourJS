@@ -90,8 +90,11 @@ The resulting native Hermite track retains its derivatives for glTF export.
 `parseAnimationClip(text)` reconstructs the clip, including typed keys,
 explicit duration, markers, Hermite derivatives and Bézier time handles.
 Discrete keys and marker payloads accept JSON values. Opaque application
-objects, custom adapters and procedural sampling functions require an
-application-specific representation.
+objects in event payloads require an application-specific representation.
+For tracks with custom adapters or procedural samplers, pass a
+`ReadonlyMap<string, AnimationTrackCodec>` as the second argument to both
+functions. On write, the first matching codec supplies the track's JSON data.
+On read, the stored identifier selects the decoder from the supplied map.
 
 ### Binding clips to a scene hierarchy
 

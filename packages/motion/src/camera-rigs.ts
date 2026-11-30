@@ -38,7 +38,7 @@
  *
  * | rig | why it is not here |
  * |---|---|
- * | fly | two lines of application code over `orbit`/`dolly` once input is fed; a class would add API surface and no behaviour |
+ * | fly | `FlyControls` in `@fourjs/input` applies six-axis manual flight from keyboard and pointer input. |
  * | first-person | writes a rotation, so it collides with `LookAtConstraint` for §42's single authority — it waits on §12's character controllers to settle aim-vs-free-look arbitration |
  * | shake | **shipped** (`CameraShake` in `camera-shake.ts`): interpolated hash value-noise sampled at `simulationTime`, so the character is independent of the fixed rate (§33) |
  * | stereo / XR | an extension point on the camera, not a rig that writes a transform |

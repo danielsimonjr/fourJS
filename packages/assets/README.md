@@ -102,6 +102,8 @@ Use `createKtx2BlockLoader({layer, face, supportedFormats})` for precompressed B
 
 `createKtx2ImageLoader({level, layer, face})` selects a raw Vulkan-format image and returns bottom-row-first R, RG or RGBA texels, retaining complete volume slices. Byte, binary16 and float32 sources retain their storage type. RGBA16_UNORM and packed RGB9E5 or R11G11B10 HDR expand to Float32Array. The loader supports uncompressed, zlib and Zstandard levels. Supply `decompressZstd` when the host lacks native Zstandard streams. The returned `info` includes the original data format descriptor.
 
+Pass `renderer.capabilities.compressedTextureFormats` to the loader’s `supportedFormats` after initialization. WebGL2 reports the enabled BPTC, ETC and ASTC extensions. WebGPU requests the corresponding adapter features and reports the formats enabled on its device. Basis selects a supported 4×4 block format for aligned images and falls back to RGBA8 otherwise.
+
 `parseKtx2(buffer, { maximumWorkingBytes })` is a bounds-checked KTX2 parser
 (header, levels, DFD, supercompression, key/value). `createBoundedBasisTranscoder`
 runs an application-pinned raw-ABI Basis transcoder and returns a texture source
@@ -156,7 +158,7 @@ including negatives, HDR, NaN and infinity, pass through without compositing
 or color-primary conversion.
 
 `await exportExr(image, { sampleType: "float", compression: "zip" })` returns
-an ArrayBuffer. The defaults are half and ZIP. Half export rejects finite
+an ArrayBuffer. Source texels may be Float32Array values or Uint16Array binary16 bit patterns. Half output preserves the original binary16 bits, including NaN payloads. The defaults are half and ZIP. Half export rejects finite
 values outside ±65504. The input file and decoded storage have independent
 `maximumBytes` and `maximumDecodedBytes` limits. Export bounds its worst-case
 uncompressed container with `maximumBytes` and temporary storage with
