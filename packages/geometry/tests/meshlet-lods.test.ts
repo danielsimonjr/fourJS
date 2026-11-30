@@ -48,7 +48,9 @@ it("retains source faces, coherent bounds and decreasing triangle counts across 
     triangleCount: 2,
     ratios: [1],
   });
-  expect([...subset.levels[0].sourceTriangles].sort()).toEqual([8, 9]);
+  expect([...subset.levels[0].sourceTriangles].sort((a, b) => a - b)).toEqual([
+    8, 9,
+  ]);
   expect(
     buildMeshletLODs(geometry, { triangleCount: 0 }).levels[0].indices,
   ).toHaveLength(0);
