@@ -1,8 +1,8 @@
 import type { AnimationClip } from "@fourjs/animation";
 import { BufferGeometry } from "@fourjs/geometry";
-import { UnlitMaterial } from "@fourjs/materials";
+import { PointMaterial, UnlitMaterial } from "@fourjs/materials";
 import { Vector3 } from "@fourjs/math";
-import { Mesh } from "@fourjs/render";
+import { Mesh, PointCloud } from "@fourjs/render";
 import { Group } from "@fourjs/scene";
 
 /** Visual settings for a sampled position path and its authored keyframe markers. */
@@ -11,6 +11,8 @@ export interface AnimationPathGuideOptions {
   color?: readonly [number, number, number, number];
   markerColor?: readonly [number, number, number, number];
   showMarkers?: boolean;
+  /** Keyframe marker width in physical pixels. Defaults to five. */
+  markerSize?: number;
 }
 
 /** Samples an animation position channel without seeking a live player.
@@ -26,6 +28,9 @@ export function createAnimationPathGuide(
     throw new RangeError(
       "Animation path subdivisions must be between 1 and 1048576.",
     );
+  const markerSize = options.markerSize ?? 5;
+  if (!Number.isFinite(markerSize) || markerSize < 0)
+    throw new RangeError("Marker size must be finite and nonnegative.");
   const tracks = clip.tracks.filter((t) => t.path === path);
   if (tracks.length !== 1 || tracks[0].adapter.kind !== "vector3")
     throw new RangeError(
@@ -58,22 +63,28 @@ export function createAnimationPathGuide(
     new BufferGeometry({ mode: "lines", positions, indices }),
     new UnlitMaterial({ color: options.color ?? [0, 1, 0, 1] }),
   );
-  let markers: Mesh<UnlitMaterial> | undefined;
+  let markers: PointCloud | undefined;
   function dispose() {
     scene.parent?.remove(scene);
-    for (const mesh of [line, markers])
-      if (mesh) {
-        mesh.geometry.dispose();
-        mesh.material.dispose();
-        mesh.dispose();
-      }
+    line.geometry.dispose();
+    line.material.dispose();
+    line.dispose();
+    if (markers) {
+      markers.source.dispose();
+      markers.material.dispose();
+      markers.dispose();
+    }
   }
   try {
     scene.add(line);
     if (keys) {
-      markers = new Mesh(
+      markers = new PointCloud(
         new BufferGeometry({ mode: "points", positions: keys }),
-        new UnlitMaterial({ color: options.markerColor ?? [1, 0, 0, 1] }),
+        new PointMaterial({
+          baseColor: options.markerColor ?? [1, 0, 0, 1],
+          size: markerSize,
+          sizeAttenuation: false,
+        }),
       );
       scene.add(markers);
     }
