@@ -504,6 +504,9 @@ export function registerGpuReadbackTest(): void {
     );
     expect(result.floating).toBe(true);
     expect(result.stored).toEqual([4, 1, 0.25, 1]);
+    expect(result.exrPixel).toEqual(result.stored);
+    expect(result.capturedFormat).toBe(97);
+    expect(result.capturedPixel).toEqual([0x4400, 0x3c00, 0x3400, 0x3c00]);
     expect(result.transparent).toEqual([0, 0, 0, 128]);
     const srgb = (x: number) =>
       Math.round(

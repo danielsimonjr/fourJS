@@ -2,6 +2,7 @@ import { decodeFloat16 } from "@fourjs/core";
 import { CrateReader, crateError } from "./usdc-reader.js";
 import type { UsdValue } from "./usda.js";
 
+/** Resolves a crate table index and rejects absent entries. */
 export function tableItem<T>(table: ArrayLike<T>, i: number): T {
   return table[i] ?? crateError("table index");
 }
