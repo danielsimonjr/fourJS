@@ -26,6 +26,9 @@ export class CityPart {
   rotateX(angle: number): this {
     return this.transform(new Matrix4().makeRotationX(angle));
   }
+  rotateY(angle: number): this {
+    return this.transform(new Matrix4().makeRotationY(angle));
+  }
   rotateZ(angle: number): this {
     return this.transform(new Matrix4().makeRotationZ(angle));
   }
@@ -67,10 +70,10 @@ export const cityPrimitive = {
     radius: number,
     widthSegments: number,
     heightSegments: number,
-    phiStart: number,
-    phiLength: number,
-    thetaStart: number,
-    thetaLength: number,
+    phiStart = 0,
+    phiLength = Math.PI * 2,
+    thetaStart = 0,
+    thetaLength = Math.PI,
   ) =>
     new CityPart(
       parseObjectGeometry({

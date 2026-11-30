@@ -594,3 +594,5 @@ Three shader node JSON can be imported with `parseThreeShaderNode(input, builder
 The `fourJS/geometry` entry point includes `streetlightGeometry`, `trafficlightGeometry`, `trashcanGeometry`, `benchGeometry` and `hydrantGeometry` for the matching `generateCity` placement streams. Each indexed mesh carries a per-vertex `partId` region for caller-defined shading and owns its geometry buffers.
 
 `streetTreeGeometry` includes the tree grate, root flare, branches and six lobed canopy clusters with crown-blended normals. `sidewalkGeometry` returns separate rounded concrete slab and raised stone curb meshes sized to the city block.
+
+`pedestrianGeometry("walk" | "stand", height)` returns a posed pedestrian with face, clothing, accessory and shoe regions. `pedestrianInstances(city.furniture.people)` separates walking and standing placements, applies individual body proportions and preserves each person's appearance seed.
