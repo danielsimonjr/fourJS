@@ -312,7 +312,7 @@ abstract class TiledCamera extends Camera {
       );
     }
     this.updateFullImageAspect?.(fullWidth, fullHeight);
-    const view = (this.view ??= {
+    this.view = Object.assign(this.view ?? {}, {
       enabled: true,
       fullWidth,
       fullHeight,
@@ -321,13 +321,6 @@ abstract class TiledCamera extends Camera {
       width,
       height,
     });
-    view.enabled = true;
-    view.fullWidth = fullWidth;
-    view.fullHeight = fullHeight;
-    view.offsetX = x;
-    view.offsetY = y;
-    view.width = width;
-    view.height = height;
     this.updateProjectionMatrix(this.projectionDepthRange);
   }
 
