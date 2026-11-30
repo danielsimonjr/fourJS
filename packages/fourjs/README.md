@@ -546,6 +546,8 @@ Explicit matrix ownership preserves static shear. Embedded image and texture tab
 
 Three Object JSON batches restore registered geometry and active instance IDs, per-instance affine matrices, linear RGBA multipliers, visibility, material, sorting and camera-frustum selection. Reserved vertices and indices are omitted from native submissions. The importer reads instance transforms from the original Float32 image table, preserving values finer than a half-float texture can represent. Subsequent native allocations use monotonically increasing IDs.
 
+Sprite nodes use camera-facing unit quads with the authored center, material rotation, tint and perspective size attenuation. Sprite maps retain their UV transforms and texture ownership. A sprite without a map owns a white texel for tinting.
+
 Scene fog retains its linear distance interval or exponential-squared density. Packed fog colors are converted to linear RGB.
 
 Scene fog retains its linear distance interval or exponential-squared density. Packed fog colors are converted to linear RGB.

@@ -15,6 +15,8 @@ import {
   type StencilOp,
 } from "@fourjs/materials";
 
+import { ThreeSpriteMaterial } from "./three-sprite-material.js";
+
 type Document = Readonly<Record<string, unknown>>;
 /** Texture storage, orientation, sampler state and color space belong to the caller's resolved native resource. */
 export interface ThreeMaterialImportOptions {
@@ -32,7 +34,7 @@ export interface ThreeMaterialAsset {
   userData: Document;
   /** Authored lineDistance pattern (dash, gap, scale) for a dashed line draw. */
   lineDash?: readonly [number, number, number];
-  material: StandardMaterial | UnlitMaterial;
+  material: StandardMaterial | UnlitMaterial | ThreeSpriteMaterial;
 }
 function record(value: unknown, field: string): Document {
   if (typeof value !== "object" || value === null || Array.isArray(value))
@@ -144,9 +146,10 @@ export function parseThreeMaterial(
     return typeof v === "boolean" ? v : fail(field);
   }
   const type = get("type"),
+    sprite = type === "SpriteMaterial",
     point = type === "PointsMaterial",
     line = type === "LineBasicMaterial" || type === "LineDashedMaterial",
-    basic = type === "MeshBasicMaterial" || point || line,
+    basic = type === "MeshBasicMaterial" || point || line || sprite,
     physical = type === "MeshPhysicalMaterial";
   if (!basic && !physical && type !== "MeshStandardMaterial")
     fail("type " + String(type));
@@ -170,7 +173,7 @@ export function parseThreeMaterial(
   }
   const state: MaterialOptions = {
     opacity: num("opacity", 1),
-    transparent: bool("transparent", false),
+    transparent: bool("transparent", sprite),
     depthTest: bool("depthTest", true),
     depthWrite: bool("depthWrite", true),
     colorWrite: bool("colorWrite", true),
@@ -369,18 +372,36 @@ export function parseThreeMaterial(
     (lineDash[0] < 0 || lineDash[1] < 0 || !(lineDash[0] + lineDash[1] > 0))
   )
     fail("dashSize/gapSize");
+  const spriteOptions = sprite
+    ? {
+        rotation: num("rotation", 0),
+        sizeAttenuation: bool("sizeAttenuation", true),
+      }
+    : undefined;
+  if (
+    sprite &&
+    (alpha || alphaHash || vertexColors || transforms.map?.texCoord)
+  )
+    fail("Sprite alphaTest, alphaHash, vertexColors or secondary UV channel");
   if (fields.size) fail([...fields].join(", "));
   config.textureTransforms = transforms;
-  const material = pointOptions
-    ? new PointMaterial({ ...config, ...pointOptions })
-    : basic && !alpha && !alphaHash && !Object.keys(transforms).length
-      ? new UnlitMaterial({
-          ...state,
-          color: baseColor,
-          vertexColors,
-          map: config.map,
-        })
-      : new StandardMaterial(config);
+  const material = spriteOptions
+    ? new ThreeSpriteMaterial(
+        { ...state, texture: config.map ?? undefined, tint: baseColor },
+        spriteOptions.rotation,
+        spriteOptions.sizeAttenuation,
+        transforms.map?.matrix,
+      )
+    : pointOptions
+      ? new PointMaterial({ ...config, ...pointOptions })
+      : basic && !alpha && !alphaHash && !Object.keys(transforms).length
+        ? new UnlitMaterial({
+            ...state,
+            color: baseColor,
+            vertexColors,
+            map: config.map,
+          })
+        : new StandardMaterial(config);
   return { uuid: id, name, userData, material, ...(lineDash && { lineDash }) };
 }
 
