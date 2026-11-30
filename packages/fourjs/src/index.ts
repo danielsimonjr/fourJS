@@ -415,3 +415,10 @@ export {
   Skyscraper,
   type SkyscraperSurfaceOptions,
 } from "./skyscraper.js";
+
+export { createTree } from "./tree.js";
+export {
+  createTreeMaterial,
+  treeBarkGrain,
+  type TreeBarkOptions,
+} from "./tree-bark.js";
