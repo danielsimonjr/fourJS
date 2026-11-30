@@ -41,6 +41,8 @@ export interface ClassicLightingOptions extends MaterialOptions {
 export function createClassicLightingMaterial(
   options: ClassicLightingOptions,
 ): NodeMaterial {
+  if (options.model === "lambert" && options.specularMap)
+    throw new RangeError("A specular map requires Phong lighting.");
   return buildLighting(options, options);
 }
 
