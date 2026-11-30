@@ -8,7 +8,9 @@ Imported glTF skins use per-mesh CPU deformation with native standard shading. A
 
 ## USDZ scene export
 
-`exportMeshSceneUsdz(root)` writes a static triangle-mesh hierarchy to a USDZ package. It exports authored positions, indices, normals, UVs, visibility, local transforms, and standard, Lambert or unlit material values. Geometry is exported in bind pose.
+For Quick Look placement, pass `{ anchoring: { type: "plane", alignment: "vertical" } }` as the second argument to `exportMeshSceneUsdz`. Plane alignment defaults to horizontal. Omit anchoring to export the scene without AR placement metadata.
+
+`exportMeshSceneUsdz(root)` writes a static triangle-mesh hierarchy to a USDZ package. It exports authored positions, indices, normals, UVs, vertex display colors and opacity, visibility, local transforms, and standard, Lambert or unlit material values. Geometry is exported in bind pose.
 
 USDZ scene export embeds CPU-backed RGBA8 images in the package. Shared images and materials are stored once when their interpretation agrees. USD Preview Surface represents base color and opacity, emissive, metallic/roughness, normal, occlusion, clearcoat and clearcoat roughness maps. Each binding preserves its UV set, transform and independent wrap axes. Lambert surfaces use diffuse color with zero dielectric reflection. Unlit surfaces use emission. Normal images encode signed green orientation and normal scale in raw texels. Preview renderers derive the normal frame from mesh UVs and choose texture filtering. The export covers the listed Preview Surface inputs. Additional physical lobes and clearcoat-normal maps require another material model.
 
@@ -318,6 +320,10 @@ offsets, and clipping planes. Distant and sphere lights become directional,
 point or shaped spot emitters. The instance exposes its cameras and lights.
 
 Call `instantiateTds(asset, resolveTexture)` to build a scene from a decoded 3D Studio file. The root applies the file's unit scale. The optional resolver supplies externally owned diffuse and specular textures. The instance owns its meshes, geometries and materials.
+
+USDZ export preserves perspective and orthographic cameras, including aperture shifts and asymmetric framing from the current projection matrix. Refresh the projection after editing lens properties, as for rendering.
+
+Pass a single native clip through `animation: { clip, target, nodes }` to write translation, quaternion rotation and scale into the USD stage timeline. Linear and stepped tracks retain their interpolation. Curved tracks retain each authored key and use intermediate samples at the requested animationSampleRate (default 60 samples per second). Key times are in seconds and pivot operations retain their native order. The exporter rejects unsupported tracks.
 
 `exportMeshSceneObj(root, materialName?)` writes authored triangle meshes, line segments and points in world coordinates, including transforms inherited from outside the subtree. Material references use native IDs unless a resolver supplies names from your MTL library.
 

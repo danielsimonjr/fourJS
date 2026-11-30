@@ -1,3 +1,5 @@
+import { usdAnimation } from "./usdz-animation.js";
+import type { MeshSceneClip } from "./export-transform-clips.js";
 import { packageUsdz, type UsdzEntry } from "./usdz-package.js";
 import { usdMaterialWriter } from "./usdz-material.js";
 import { Mesh } from "@fourjs/render";
@@ -6,7 +8,11 @@ import {
   StandardMaterial,
   UnlitMaterial,
 } from "@fourjs/materials";
-import type { Node } from "@fourjs/scene";
+import {
+  OrthographicCamera,
+  PerspectiveCamera,
+  type Node,
+} from "@fourjs/scene";
 
 function tuples(values: ArrayLike<number>, width: number): string {
   const out: string[] = [];
@@ -18,18 +24,52 @@ function tuples(values: ArrayLike<number>, width: number): string {
   return out.join(", ");
 }
 
-/** Exports an authored triangle mesh subtree as a Y-up USDZ scene with local transforms and uniform preview materials. */
-export function exportMeshSceneUsdz(root: Node): Uint8Array<ArrayBuffer> {
+/** Options for scene animation and Quick Look placement. */
+export interface UsdzExportOptions {
+  /** Position, rotation and scale tracks for the stage timeline. */
+  readonly animation?: MeshSceneClip;
+  /** Samples per second for curved transform tracks. Defaults to 60. */
+  readonly animationSampleRate?: number;
+  /** Omit to retain ordinary USD placement. Plane anchoring defaults to horizontal alignment. */
+  readonly anchoring?: { readonly type: string; readonly alignment?: string };
+}
+
+/** Exports a Y-up USDZ mesh subtree with local transforms, preview materials and optional AR anchoring. */
+export function exportMeshSceneUsdz(
+  root: Node,
+  options: UsdzExportOptions = {},
+): Uint8Array<ArrayBuffer> {
+  const animated =
+    options.animation &&
+    usdAnimation(root, options.animation, options.animationSampleRate);
   const lines = [
     "#usda 1.0",
     "(",
     '    defaultPrim = "Scene"',
     "    metersPerUnit = 1",
+    ...(options.animation
+      ? [
+          "    startTimeCode = 0",
+          "    endTimeCode = " + options.animation.clip.duration,
+          "    timeCodesPerSecond = 1",
+        ]
+      : []),
     '    upAxis = "Y"',
     ")",
     'def Xform "Scene"',
     "{",
   ];
+  if (options.anchoring) {
+    const { type, alignment = "horizontal" } = options.anchoring;
+    for (const token of [type, alignment]) {
+      if (!/^[a-zA-Z_][a-zA-Z0-9_-]*$/.test(token))
+        throw new RangeError("Invalid USDZ anchoring token.");
+    }
+    lines.push(
+      'token preliminary:anchoring:type = "' + type + '"',
+      'token preliminary:planeAnchoring:alignment = "' + alignment + '"',
+    );
+  }
   const images: UsdzEntry[] = [];
   const writeMaterial = usdMaterialWriter(images);
   const materials = new Map<
@@ -42,14 +82,51 @@ export function exportMeshSceneUsdz(root: Node): Uint8Array<ArrayBuffer> {
       path = parent + "/" + name;
     node.transform.updateLocalMatrix();
     lines.push(
-      'def Xform "' + name + '"',
+      "def " +
+        (node instanceof PerspectiveCamera || node instanceof OrthographicCamera
+          ? "Camera"
+          : "Xform") +
+        ' "' +
+        name +
+        '"',
       "{",
-      "matrix4d xformOp:transform = (" +
-        tuples(node.transform.localMatrix.elements, 4) +
-        ")",
-      'uniform token[] xformOpOrder = ["xformOp:transform"]',
+      ...(animated?.(node) ?? [
+        "matrix4d xformOp:transform = (" +
+          tuples(node.transform.localMatrix.elements, 4) +
+          ")",
+        'uniform token[] xformOpOrder = ["xformOp:transform"]',
+      ]),
     );
     if (!node.visible) lines.push('token visibility = "invisible"');
+    if (
+      node instanceof PerspectiveCamera ||
+      node instanceof OrthographicCamera
+    ) {
+      const projection = node.projectionMatrix.elements;
+      const perspective = node instanceof PerspectiveCamera;
+      // USD aperture and focal length are tenths of a scene unit. This stage uses meters.
+      const focal = perspective ? node.getFocalLength() / 100 : 0;
+      const scale = perspective ? focal : 10;
+      const horizontal = (2 * scale) / projection[0],
+        vertical = (2 * scale) / projection[5];
+      lines.push(
+        'token projection = "' +
+          (perspective ? "perspective" : "orthographic") +
+          '"',
+        "float2 clippingRange = (" +
+          node.near +
+          ", " +
+          (node.far === Infinity ? "inf" : node.far) +
+          ")",
+        "float horizontalAperture = " + horizontal,
+        "float verticalAperture = " + vertical,
+        "float horizontalApertureOffset = " +
+          (horizontal / 2) * (perspective ? projection[8] : -projection[12]),
+        "float verticalApertureOffset = " +
+          (vertical / 2) * (perspective ? projection[9] : -projection[13]),
+      );
+      if (perspective) lines.push("float focalLength = " + focal);
+    }
     if (node instanceof Mesh) {
       const g = node.bindGeometry;
       if (g.disposed || g.mode !== "triangles" || g.drawCount % 3)
@@ -72,6 +149,30 @@ export function exportMeshSceneUsdz(root: Node): Uint8Array<ArrayBuffer> {
             Array.from({ length: g.vertexCount }, (_, i) => i).join(",")) +
           "]",
       );
+      if (g.colors) {
+        const rgb: string[] = [],
+          opacity: number[] = [];
+        for (let i = 0; i < g.colors.length; i += 4) {
+          rgb.push(
+            "(" +
+              g.colors[i] +
+              ", " +
+              g.colors[i + 1] +
+              ", " +
+              g.colors[i + 2] +
+              ")",
+          );
+          opacity.push(g.colors[i + 3]);
+        }
+        lines.push(
+          "color3f[] primvars:displayColor = [" +
+            rgb.join(", ") +
+            '] (interpolation = "vertex")',
+          "float[] primvars:displayOpacity = [" +
+            opacity.join(", ") +
+            '] (interpolation = "vertex")',
+        );
+      }
       if (g.normals)
         lines.push(
           "normal3f[] normals = [" +
