@@ -335,7 +335,7 @@ Add an `ArrowGuide` to a scene or parent node to mark a direction in its local c
 
 Add a `SkeletonGuide` for a native skeleton to the scene, then call `guide.updatePose()` after sampling animation. Lines connect each joint to its nearest ancestor in the same rig, including across intermediate transform nodes. The guide can have its own transformed parent. Call `guide.dispose()` when removing it permanently.
 
-`new SceneCollisionIndex(root, include)` captures selected triangle renderables and their current world transforms into a shared spatial index. Query with rays, boxes, spheres or capsules. For an axis-aligned box, `intersectBox(box, contact)` writes the deepest oriented triangle contact, its projected plane witness and source ordinal into a `StaticBoxContact`. `resolveBox(box, translation)` returns whether any contact occurred and writes the cumulative r187 Octree correction. The original box stays in place, including on touching and zero-depth contacts. Use `resolveSphere(sphere, translation)` to separate a sphere from all penetrating surfaces, including corners. `sourceOf(triangleIndex)` identifies the original renderable and local face. `resolveCapsule(capsule, translation)` computes a correction across multiple surfaces and leaves the supplied capsule in place.
+`new SceneCollisionIndex(root, include)` captures selected triangle renderables and their current world transforms into a shared spatial index. Query with rays, boxes, spheres or capsules. For custom intersection tests, `forEachCandidate(query, (triangle, source) => …)` supplies world-space triangle vertices, the source mesh and its local face index. For an axis-aligned box, `intersectBox(box, contact)` writes the deepest oriented triangle contact, its projected plane witness and source ordinal into a `StaticBoxContact`. `resolveBox(box, translation)` returns whether any contact occurred and writes the cumulative r187 Octree correction. The original box stays in place, including on touching and zero-depth contacts. Use `resolveSphere(sphere, translation)` to separate a sphere from all penetrating surfaces, including corners. `sourceOf(triangleIndex)` identifies the original renderable and local face. `resolveCapsule(capsule, translation)` computes a correction across multiple surfaces and leaves the supplied capsule in place.
 
 `createUsdSceneLoader({ images, variantSelections, readExternalLayer })` loads, composes and instantiates a USDA, USDC or USDZ scene through AssetManager. Image decoding uses the optional native image pipeline settings.
 
@@ -363,6 +363,8 @@ point or shaped spot emitters. RectLight uses the native XY rectangular emitter.
 Call `instantiateTds(asset, resolveTexture)` to build a scene from a decoded 3D Studio file. The root applies the file's unit scale. The optional resolver supplies externally owned diffuse and specular textures. The instance owns its meshes, geometries and materials.
 
 `exportMeshScenePly(root, format?, options?)` writes a world-space PLY for a scene subtree. Triangle-only subtrees retain faces. Subtrees with points export as point clouds, preserving indexed point draw order. Lines are skipped.
+
+USDZ export writes native skeletons as UsdSkel rigs. Each material draw retains its vertex influences and joint order. The selected transform clip drives skeletal motion, including pivots and intermediate scene nodes. The exporter samples composed joint poses at `animationSampleRate` (60 Hz by default). Animated joint poses must decompose into translation, rotation and scale.
 
 USDZ export preserves perspective and orthographic cameras, including aperture shifts and asymmetric framing from the current projection matrix. Refresh the projection after editing lens properties, as for rendering.
 
@@ -478,6 +480,21 @@ try {
 `new InstancedCurveFlow(instanceCount, curveCount, geometry, options)` bends a rigid mesh along multiple curves in one draw. Call `updateCurve(slot, path)` to fill a 1024-sample curve atlas slot, `setCurve(instance, slot)` to assign it, and add `flow.object3D` to the scene. `moveIndividualAlongCurve(instance, fraction)` and `moveAlongCurve(fraction)` wrap signed fractional offsets. Replacing a path refreshes the length for every instance that uses it and marks only its four atlas rows for upload.
 
 Set `spineOffset: 0` to put local X zero at the initial phase. The default is r187’s 161-unit offset. Set `bend: false` for rigid placement in each sampled frame. Supply `color` or a `shade(builder, deformedNormal)` function for appearance. Register the renderer’s node-material pipeline before initialization. The source geometry stays caller-owned. `dispose()` detaches the flow and releases the material, geometry snapshot and half-float atlas.
+
+### Animated planar water
+
+`WaterSurface` uses the registered WebGL2 or WebGPU node-material pipeline. Create the mesh with
+an XY plane, then rotate its local +Z normal toward the air (rotate −π/2 around X for a horizontal
+lake). The sunlit mode samples one repeating normal map at four scrolling frequencies and computes
+sun highlights, scattering and Fresnel reflection. The flow mode samples two repeating normal maps
+in overlapping phases, optionally driven by an RG direction map, and refracts the scene below the
+surface. Supply linear data textures for these maps.
+
+Call `water.capture(renderer, scene, camera, elapsedSeconds)` before rendering each view.
+The capture clips scene geometry to the appropriate side and excludes the water mesh itself.
+`water.dispose()` releases the generated material and capture targets. The caller owns the
+geometry and input textures. The sunlit shader uses a single directional sun and assumes a
+horizontal water surface for its wave coordinates and lighting.
 
 ### DOM scene overlays
 
