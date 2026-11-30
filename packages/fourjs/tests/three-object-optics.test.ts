@@ -125,6 +125,14 @@ it("loads point, rectangle, hemisphere, ambient and spherical harmonic sources",
   expect((a.nodes.get(ambient.uuid) as LightProbe).intensity).toBeCloseTo(
     2 / Math.PI,
   );
+  const packed = new Float32Array(27),
+    background = [0, 0, 0];
+  const imported = a.nodes.get(ambient.uuid) as LightProbe;
+  imported.addDiffuseCoefficients(packed, background);
+  expect(background[0]).toBeCloseTo(2 / Math.PI);
+  expect(packed.every((c) => c === 0)).toBe(true);
+  imported.addDiffuseCoefficients(packed);
+  expect(packed[0]).toBeCloseTo(background[0]);
   expect((a.nodes.get(probe.uuid) as LightProbe).sh.coefficients[3].z).toBe(
     0.7,
   );

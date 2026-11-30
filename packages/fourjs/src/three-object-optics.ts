@@ -164,7 +164,11 @@ function shadow(
 // Keep AmbientLight distinct from directional SH probes: surface shader graphs
 // and lit materials both consume the scene ambient sum.
 class AmbientProbe extends LightProbe {
-  addAmbientColor(out: number[]): void {
+  override addDiffuseCoefficients(
+    coefficients: Float32Array,
+    out?: number[],
+  ): void {
+    if (!out) return super.addDiffuseCoefficients(coefficients);
     const c = this.sh.coefficients[0];
     const scale = this.intensity / Math.sqrt(4 * Math.PI);
     out[0] += c.x * scale;
