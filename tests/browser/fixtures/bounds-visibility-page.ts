@@ -87,7 +87,7 @@ export async function probeBoundsVisibility(backend: "webgpu" | "webgl") {
         first,
         second,
         preserved: before.every((b, i) => b === after[i]),
-        uncovered: await query([boxes[1]!]),
+        uncovered: await query([boxes[1]]),
       });
       scene.remove(camera);
     }

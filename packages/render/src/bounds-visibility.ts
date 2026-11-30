@@ -37,10 +37,10 @@ export function projectVisibilityBounds(
     const x = (i & 1 ? box.max : box.min).x;
     const y = (i & 2 ? box.max : box.min).y;
     const z = (i & 4 ? box.max : box.min).z;
-    const cx = e[0]! * x + e[4]! * y + e[8]! * z + e[12]!;
-    const cy = e[1]! * x + e[5]! * y + e[9]! * z + e[13]!;
-    const cz = e[2]! * x + e[6]! * y + e[10]! * z + e[14]!;
-    const w = e[3]! * x + e[7]! * y + e[11]! * z + e[15]!;
+    const cx = e[0] * x + e[4] * y + e[8] * z + e[12];
+    const cy = e[1] * x + e[5] * y + e[9] * z + e[13];
+    const cz = e[2] * x + e[6] * y + e[10] * z + e[14];
+    const w = e[3] * x + e[7] * y + e[11] * z + e[15];
     outside &=
       (cx < -w ? 1 : 0) |
       (cx > w ? 2 : 0) |

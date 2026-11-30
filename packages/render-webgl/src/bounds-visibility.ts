@@ -99,7 +99,7 @@ export async function queryBoundsVisibility(
       gl.depthMask(false);
       gl.colorMask(false, false, false, false);
       for (let i = 0; i < regions.length; i++) {
-        const region = regions[i]!;
+        const region = regions[i];
         if (typeof region === "boolean") continue;
         const query = gl.createQuery();
         if (!query)
@@ -129,7 +129,7 @@ export async function queryBoundsVisibility(
         else gl.disable(flag);
       });
     }
-    const last = queries[queries.length - 1]!.query;
+    const last = queries[queries.length - 1].query;
     while (!gl.getQueryParameter(last, GL.QUERY_RESULT_AVAILABLE)) {
       if (gl.isContextLost())
         throw new FourError(

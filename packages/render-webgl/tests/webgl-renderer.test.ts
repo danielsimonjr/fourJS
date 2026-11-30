@@ -16000,11 +16000,12 @@ it("restores the GL depth pass before polling occlusion queries and cleans faile
   gl.createQuery = () => ({});
   gl.beginQuery = vi.fn();
   gl.endQuery = vi.fn();
-  gl.deleteQuery = vi.fn();
+  const deleteQuery = vi.fn();
+  gl.deleteQuery = deleteQuery;
   gl.getQueryParameter = (_q, p) =>
     p === GL.QUERY_RESULT_AVAILABLE ? ++polls > 1 : true;
   expect(await query([new Box3(), box])).toEqual([false, true]);
-  expect(gl.deleteQuery).toHaveBeenCalledTimes(1);
+  expect(deleteQuery).toHaveBeenCalledTimes(1);
   gl.createQuery = () => null;
   await expect(query([box])).rejects.toThrow(/allocate/);
   target.dispose();

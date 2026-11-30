@@ -120,7 +120,7 @@ export async function queryBoundsVisibility(
           );
         pass.setPipeline(pipeline);
         for (let i = 0; i < batch.length; i++) {
-          const { region } = batch[i]!;
+          const { region } = batch[i];
           pass.setViewport(
             region.x,
             target.height - region.y - region.height,
