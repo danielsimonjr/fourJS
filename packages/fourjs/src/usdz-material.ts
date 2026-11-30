@@ -15,6 +15,7 @@ const wraps = {
 const tuple = (values: ArrayLike<number>) =>
   "(" + Array.from(values).join(", ") + ")";
 
+/** Creates a Preview Surface writer that reuses packaged images throughout one USDZ export. */
 export function usdMaterialWriter(images: UsdzEntry[]) {
   const files = new Map<MaterialTexture, Map<string, string>>();
   function image(
