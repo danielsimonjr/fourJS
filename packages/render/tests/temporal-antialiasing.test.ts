@@ -53,6 +53,10 @@ it("restores tiled perspective projection on failure, resumes successful samples
   frame();
   expect(captures.length).toBe(draws);
   expect(effects.at(-1)?.effect.kind).toBe("copy");
+  pass.accumulate = false;
+  frame(1);
+  expect(pass.sampleCount).toBe(0);
+  pass.accumulate = true;
   pass.reset();
   frame();
   expect(pass.sampleCount).toBe(1);

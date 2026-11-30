@@ -122,10 +122,10 @@ export { TemporalAntialiasingPass } from "./temporal-antialiasing.js";
 export { SSAARenderPass } from "./spatial-supersampling.js";
 export { createMotionBlurPass, type MotionBlurOptions } from "./motion-blur.js";
 export {
-  MaskedEffectSequence,
-  type MaskedEffectStep,
-} from "./masked-effects.js";
-export { createBloomPasses, type BloomOptions } from "./bloom.js";
+  createGaussianBloomPasses,
+  createBloomPasses,
+  type BloomOptions,
+} from "./bloom.js";
 export {
   createAnaglyphPass,
   createParallaxBarrierPass,
@@ -676,6 +676,11 @@ export {
   createDepthVisualizationEffect,
   type DepthVisualizationOptions,
 } from "./composite-effects.js";
+export {
+  MaskedEffectSequence,
+  type MaskedEffectStep,
+} from "./masked-effects.js";
+export { MultiscaleBloomPass } from "./multiscale-bloom.js";
 export {
   copyTextureSource,
   cloneDataTexture,
