@@ -1,5 +1,5 @@
 import { Vector3 } from "@fourjs/math";
-import type { Trajectory } from "./trajectories.js";
+import { LinearTrajectory, type Trajectory } from "./trajectories.js";
 
 /**
  * Traverses a sequence of native 3D trajectories by distance. Each section
@@ -12,7 +12,7 @@ import type { Trajectory } from "./trajectories.js";
  * search and evaluate the original trajectory at the estimated time.
  */
 export class ArcLengthPath {
-  readonly #sections: readonly Trajectory[];
+  readonly #sections: Trajectory[];
   readonly #divisions: number;
   readonly #velocity = new Vector3();
   #lengths: Float64Array = new Float64Array(0);
@@ -30,6 +30,48 @@ export class ArcLengthPath {
   /** Approximate total distance in world units. */
   get length(): number {
     return this.#lengths[this.#lengths.length - 1];
+  }
+
+  /** Appends a trajectory and refreshes the cumulative distances. */
+  add(section: Trajectory): this {
+    this.#sections.push(section);
+    try {
+      this.updateArcLengths();
+    } catch (error) {
+      this.#sections.pop();
+      throw error;
+    }
+    return this;
+  }
+
+  /** Appends a straight return to the start if the authored endpoints differ. */
+  closePath(): this {
+    const first = this.#sections[0].samplePosition(0).clone();
+    const last = this.#sections[this.#sections.length - 1];
+    const end =
+      last instanceof LinearTrajectory
+        ? last.to
+        : last.samplePosition(last.duration);
+    if (!first.equals(end))
+      this.add(new LinearTrajectory({ from: end, to: first, duration: 1 }));
+    return this;
+  }
+
+  /** Cumulative distance through each complete section, in authored order. */
+  getCurveLengths(): number[] {
+    return this.#sections.map(
+      (_, i) => this.#lengths[(i + 1) * this.#divisions],
+    );
+  }
+
+  /** Maps world distance to the authored section and local time in seconds. */
+  locateDistance(distance: number): { sectionIndex: number; time: number } {
+    const position = this.#locate(distance);
+    const sectionIndex = Math.max(0, Math.ceil(position) - 1);
+    return {
+      sectionIndex,
+      time: (position - sectionIndex) * this.#sections[sectionIndex].duration,
+    };
   }
 
   /** Rebuilds the distance table after editing a trajectory's control data. */
