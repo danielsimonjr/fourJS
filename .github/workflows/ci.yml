@@ -149,7 +149,7 @@ jobs:
 
       - name: Browser test
         timeout-minutes: 20
-        run: bun run test:browser --shard=${{ matrix.shard }}/3
+        run: node tools/ci/browser-shard.mjs ${{ matrix.shard }}
 
       - name: Check bundle size
         if: matrix.shard == 1
