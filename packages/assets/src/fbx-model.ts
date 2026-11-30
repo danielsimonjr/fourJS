@@ -1,3 +1,8 @@
+import {
+  fbxMaterial,
+  isFbxMaterialProperty,
+  type FbxMaterial,
+} from "./fbx-material.js";
 import { modelError, type ModelBudget } from "./model-package.js";
 type Triple = readonly [number, number, number];
 const vectors = [
@@ -27,6 +32,7 @@ export interface FbxModel {
   readonly kind: string;
   readonly transform: FbxTransform;
   readonly parent?: string;
+  readonly materialIds: readonly string[];
   readonly meshIds: readonly string[];
 }
 function invalid(s: string): never {
@@ -41,6 +47,7 @@ export class FbxModelTable {
   /** Identifies scalar channels used to build static transforms. */
   static usesProperty(key: string) {
     return (
+      isFbxMaterialProperty(key) ||
       key === "RotationOrder" ||
       key === "InheritType" ||
       vectors.some((v) => v === key)
@@ -54,9 +61,21 @@ export class FbxModelTable {
       kind: string;
       transform: FbxTransform;
       parent?: string;
+      materialIds: string[];
       meshIds: string[];
     }
   >();
+  readonly materials = new Map<string, FbxMaterial>();
+  material(header: string[], shading: string, properties: string[][]) {
+    if (
+      !header[0] ||
+      header[1] === undefined ||
+      this.materials.has(identifier(header[0]))
+    )
+      invalid("Invalid or duplicate FBX material.");
+    this.budget.take(256);
+    this.materials.set(header[0], fbxMaterial(header, shading, properties));
+  }
   private readonly edges: [string, string][] = [];
   constructor(private readonly budget: ModelBudget) {}
   model(header: string[], properties: string[][]) {
@@ -88,6 +107,7 @@ export class FbxModelTable {
       name: name.replace(/^Model::/, "").split("\0", 1)[0],
       kind,
       transform: { vectors: values, rotationOrder, inheritType },
+      materialIds: [],
       meshIds: [],
     });
   }
@@ -101,6 +121,9 @@ export class FbxModelTable {
     const geometry = new Set(meshes.map((m) => m.id));
     if (
       geometry.size !== meshes.length ||
+      [...this.materials.keys()].some(
+        (id) => geometry.has(id) || this.models.has(id),
+      ) ||
       [...this.models.keys()].some((id) => geometry.has(id))
     )
       invalid("Duplicate FBX object identifier.");
@@ -112,7 +135,8 @@ export class FbxModelTable {
         if (model.parent !== undefined && model.parent !== parent)
           invalid("FBX model has multiple parents.");
         model.parent = parent;
-      } else if (geometry.has(child)) owner.meshIds.push(child);
+      } else if (this.materials.has(child)) owner.materialIds.push(child);
+      else if (geometry.has(child)) owner.meshIds.push(child);
     }
     const done = new Set<string>();
     for (const model of this.models.values()) {

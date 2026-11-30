@@ -1,7 +1,7 @@
 import type { FbxAsset, FbxModel, FbxTransform } from "@fourjs/assets";
 import { BufferGeometry } from "@fourjs/geometry";
 import { StandardMaterial } from "@fourjs/materials";
-import { Matrix4, Vector3 } from "@fourjs/math";
+import { srgbToLinear, Matrix4, Vector3 } from "@fourjs/math";
 import { Mesh } from "@fourjs/render";
 import { Group } from "@fourjs/scene";
 
@@ -74,6 +74,7 @@ export interface FbxInstance {
   readonly scene: Group;
   readonly models: ReadonlyMap<string, Group>;
   readonly meshes: readonly Mesh<StandardMaterial>[];
+  readonly materials: ReadonlyMap<string, StandardMaterial>;
   dispose(): void;
 }
 /** Builds FBX scene hierarchy with pivoted local transforms and geometry-only transforms. */
@@ -82,16 +83,30 @@ export function instantiateFbx(asset: FbxAsset): FbxInstance {
     models = new Map<string, Group>(),
     geometries = new Map<string, BufferGeometry>(),
     meshes: Mesh<StandardMaterial>[] = [];
-  const material = new StandardMaterial();
+  const fallback = srgbToLinear(0.8);
+  const material = new StandardMaterial({
+    baseColor: [fallback, fallback, fallback, 1],
+    roughness: 0.25,
+  });
+  const materials = new Map<string, StandardMaterial>();
   function dispose() {
     scene.parent?.remove(scene);
     for (const mesh of meshes) mesh.dispose();
     for (const g of geometries.values()) g.dispose();
     material.dispose();
+    for (const m of materials.values()) m.dispose();
   }
-  function attach(parent: Group, id: string, matrix: Matrix4) {
+  function attach(
+    parent: Group,
+    id: string,
+    matrix: Matrix4,
+    binding?: string,
+  ) {
     const geometry = geometries.get(id)!;
-    const mesh = new Mesh(geometry, material);
+    const mesh = new Mesh(
+      geometry,
+      binding ? (materials.get(binding) ?? material) : material,
+    );
     mesh.transform.matrixAutoUpdate = false;
     mesh.transform.setLocalMatrix(matrix);
     mesh.name = parent.name;
@@ -99,6 +114,25 @@ export function instantiateFbx(asset: FbxAsset): FbxInstance {
     meshes.push(mesh);
   }
   try {
+    for (const surface of asset.materials.values()) {
+      const [r, g, b] = surface.emissive,
+        w = surface.emissiveIntensity,
+        lambert = surface.shading === "lambert";
+      materials.set(
+        surface.id,
+        new StandardMaterial({
+          baseColor: [...surface.diffuse, 1],
+          opacity: surface.opacity,
+          transparent: surface.opacity < 1,
+          emissive: [r * w, g * w, b * w],
+          specularIntensity: lambert ? 0 : 1,
+          specularColor: surface.specular,
+          roughness: lambert
+            ? 1
+            : Math.sqrt(2 / (Math.max(0, surface.shininess) + 2)),
+        }),
+      );
+    }
     for (const g of asset.meshes) {
       const geometry = new BufferGeometry(g);
       geometries.set(g.id, geometry);
@@ -143,7 +177,8 @@ export function instantiateFbx(asset: FbxAsset): FbxInstance {
       const actual = group.transform.localMatrix,
         global = world.clone().multiply(actual);
       const geo = geometric(model.transform);
-      for (const id of model.meshIds) attach(group, id, geo);
+      for (const id of model.meshIds)
+        attach(group, id, geo, model.materialIds[0]);
       const nested = children.get(model.id);
       if (nested)
         for (let i = nested.length - 1; i >= 0; i--)
@@ -165,5 +200,5 @@ export function instantiateFbx(asset: FbxAsset): FbxInstance {
     dispose();
     throw e;
   }
-  return { scene, models, meshes, dispose };
+  return { scene, models, meshes, materials, dispose };
 }

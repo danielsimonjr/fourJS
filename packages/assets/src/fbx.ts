@@ -21,6 +21,10 @@ export interface FbxMesh {
 export interface FbxAsset {
   readonly meshes: readonly FbxMesh[];
   readonly models: readonly FbxModel[];
+  readonly materials: ReadonlyMap<
+    string,
+    import("./fbx-material.js").FbxMaterial
+  >;
 }
 
 /** One named FBX property list and its nested records. */
@@ -176,7 +180,11 @@ export function createFbxLoader(
           buildMesh,
           table,
         );
-        return { meshes, models: table.finish(meshes) };
+        return {
+          meshes,
+          models: table.finish(meshes),
+          materials: table.materials,
+        };
       }
       const roots = records(settings.decode(bytes), budget);
       const header = roots.find((node) => node.key === "FBXHeaderExtension");
@@ -190,14 +198,21 @@ export function createFbxLoader(
         reject("Missing FBX Objects.");
       const meshes: FbxMesh[] = [];
       for (const node of objects.children) {
-        if (node.key === "Model")
-          table.model(
-            node.values,
+        if (node.key === "Model" || node.key === "Material") {
+          const props =
             node.children
               .find((n) => n.key === "Properties70")
               ?.children.filter((n) => n.key === "P")
-              .map((n) => n.values) ?? [],
-          );
+              .map((n) => n.values) ?? [];
+          if (node.key === "Model") table.model(node.values, props);
+          else
+            table.material(
+              node.values,
+              node.children.find((n) => n.key === "ShadingModel")?.values[0] ??
+                "phong",
+              props,
+            );
+        }
         if (node.key !== "Geometry" || node.values[2] !== "Mesh") continue;
         meshes.push(
           buildMesh(
@@ -212,7 +227,11 @@ export function createFbxLoader(
       for (const c of roots.find((n) => n.key === "Connections")?.children ??
         [])
         if (c.key === "C") table.connection(c.values);
-      return { meshes, models: table.finish(meshes) };
+      return {
+        meshes,
+        models: table.finish(meshes),
+        materials: table.materials,
+      };
     },
   };
 }
