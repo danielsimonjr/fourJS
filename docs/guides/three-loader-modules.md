@@ -160,3 +160,8 @@ Each native scene group carries its authored extras and unknown optional
 extensions in `metadata.gltfExtras` and `metadata.gltfExtensions`. These are
 editable copies. The r187 loader comparison in `gltf-scene-metadata.test.mjs`
 checks a multi-scene document and isolation between native instances.
+
+Point and line primitives in a glTF scene use an unlit material derived from
+base color, texture and opacity. Triangles referencing the same material keep
+their physical shading. Chromium readbacks compare colored point and line
+pixels with r187 GLTFLoader in a scene without lights on WebGL2 and WebGPU.

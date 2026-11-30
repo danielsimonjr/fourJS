@@ -67,6 +67,7 @@ import {
   probeBloom,
   probeColorLut,
 } from "./hdr-output-page.js";
+import { probeGltfBasicPrimitives } from "./gltf-basic-primitives.mjs";
 import { probePointLists } from "./point-list-page.js";
 import { hullOutlineProbe } from "./hull-outline-page.js";
 import { probeReflectionCamera } from "./reflection-camera-page.js";
@@ -155,6 +156,7 @@ declare global {
     fourVisibilityStandardProbe?: typeof probeVisibilityStandard;
     fourDepthOfFieldProbe?: typeof probeDepthOfField;
     fourBloomProbe?: typeof probeBloom;
+    fourGltfBasicPrimitiveProbe?: typeof probeGltfBasicPrimitives;
     fourPointListProbe?: typeof probePointLists;
     fourUnlitBlendProbe?: typeof probeUnlitBlend;
     fourReadbackProbe?: (
@@ -220,6 +222,7 @@ window.fourVisibilityProbe = probeVisibilityMaterials;
 window.fourVisibilityStandardProbe = probeVisibilityStandard;
 window.fourDepthOfFieldProbe = probeDepthOfField;
 window.fourBloomProbe = probeBloom;
+window.fourGltfBasicPrimitiveProbe = probeGltfBasicPrimitives;
 window.fourPointListProbe = probePointLists;
 window.fourReadbackProbe = async (backend) => {
   const canvas = document.createElement("canvas");

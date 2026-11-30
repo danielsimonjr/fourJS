@@ -1503,3 +1503,41 @@ it("keeps instanced draws local to a single node and shares the primitive geomet
   attributes.ROTATION = 0;
   await expect(parse(doc)).rejects.toThrow(/VEC4/);
 });
+
+it("keeps instanced color variants distinct for points and lit surfaces sharing a material", async () => {
+  const ext = "EXT_mesh_gpu_instancing";
+  const doc = triangleDocument();
+  doc.extensionsUsed = [ext, "KHR_materials_transmission"];
+  doc.materials = [
+    {
+      pbrMetallicRoughness: { baseColorFactor: [0.5, 1, 0.8, 0.5] },
+      alphaMode: "MASK",
+      alphaCutoff: 0.3,
+      extensions: { KHR_materials_transmission: { transmissionFactor: 0.8 } },
+    },
+  ];
+  doc.nodes = [
+    { mesh: 0, extensions: { [ext]: { attributes: { _COLOR_0: 0 } } } },
+  ];
+  const primitive = { attributes: { POSITION: 0 }, indices: 1 };
+  doc.meshes = [
+    {
+      primitives: [
+        { ...primitive, material: 0 },
+        { ...primitive, material: 0, mode: 0 },
+        { ...primitive, mode: 0 },
+      ],
+    },
+  ];
+  const asset = await parse(doc);
+  const meshes = instantiateGltf(asset).nodes[0]
+    .children as Mesh<StandardMaterial>[];
+  expect(meshes[1].material.unlit).toBe(false);
+  expect(meshes[1].material.transmission).toBe(0.8);
+  expect(meshes[4].material.unlit).toBe(true);
+  expect(meshes[4].material.transmission).toBe(0);
+  expect(meshes[4].material.alphaCutoff).toBe(0.3);
+  expect(meshes[4].material.baseColor).toEqual([0.5, 0, 0, 0.5]);
+  expect(meshes[7].material.baseColor).toEqual([1, 0, 0, 1]);
+  asset.dispose();
+});
