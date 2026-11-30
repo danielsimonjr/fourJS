@@ -1,18 +1,23 @@
-name: Diagnose SVG arc portability
+name: Measure formatter cache on hosted production hardware
 on: workflow_dispatch
 permissions:
   contents: read
 jobs:
-  arc:
-    name: Measure native SVG topology and coordinates
+  format:
+    name: Compare cold and warm whole-tree formatting
     runs-on: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: db10b665e72f75891c456b4005f8fa777b60a0ee
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.2
       - uses: actions/setup-node@v7
         with:
           node-version: "22.22"
-      - run: bun install --frozen-lockfile && bun run build
-      - run: node --experimental-strip-types .ci-arc-diagnostic.mjs .ci-arc-x64.gz
+      - run: bun install --frozen-lockfile
+      - name: Cold whole-tree check
+        run: bun run format:check --cache --cache-strategy content --cache-location "$RUNNER_TEMP/prettier-cache"
+      - name: Warm whole-tree check
+        run: bun run format:check --cache --cache-strategy content --cache-location "$RUNNER_TEMP/prettier-cache"
