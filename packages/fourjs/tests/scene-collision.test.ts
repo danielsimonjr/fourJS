@@ -69,3 +69,51 @@ it("resolves two simultaneous wall contacts and reports insufficient correction 
     empty.intersectSphere(new Sphere(p, 1), new StaticMeshContact()),
   ).toBeNull();
 });
+
+it("matches r187 sphere separation against a floor and wall without moving the query", async () => {
+  const { Octree } = await import("three/addons/math/Octree.js");
+  const three = await import("three");
+  const tris = [
+    [-5, 0, -5, 0, 0, 5, 5, 0, -5],
+    [0, -5, -5, 0, 5, -5, 0, 0, 5],
+  ];
+  const tree = new Octree(),
+    root = new Group();
+  for (const xyz of tris) {
+    root.add(face(xyz));
+    tree.addTriangle(
+      new three.Triangle(
+        new three.Vector3().fromArray(xyz, 0),
+        new three.Vector3().fromArray(xyz, 3),
+        new three.Vector3().fromArray(xyz, 6),
+      ),
+    );
+  }
+  tree.build();
+  const index = new SceneCollisionIndex(root);
+  for (const [x, y] of [
+    [0.25, 0.2],
+    [0.35, 1.2],
+    [1, 1],
+  ]) {
+    const sphere = new Sphere(new Vector3(x, y, 0), 0.5),
+      correction = new Vector3(9, 9, 9);
+    const ref = tree.sphereIntersect(
+      new three.Sphere(new three.Vector3(x, y, 0), 0.5),
+    );
+    expect(index.resolveSphere(sphere, correction)).toBe(true);
+    if (ref) {
+      expect(correction.length()).toBeCloseTo(ref.depth, 8);
+      expect(correction.clone().normalize().toArray()).toEqual(
+        ref.normal.toArray().map((v) => expect.closeTo(v, 8)),
+      );
+    } else expect(correction.lengthSq()).toBe(0);
+    expect(sphere.center.toArray()).toEqual([x, y, 0]);
+  }
+  const corner = new Sphere(new Vector3(0.25, 0.2, 0), 0.5),
+    partial = new Vector3();
+  expect(index.resolveSphere(corner, partial, 1)).toBe(false);
+  expect(partial.length()).toBeCloseTo(0.3);
+  expect(index.resolveSphere(corner, partial, 0, 0.31)).toBe(true);
+  expect(partial.lengthSq()).toBe(0);
+});
