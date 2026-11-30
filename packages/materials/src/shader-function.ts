@@ -149,6 +149,13 @@ export class ShaderFunction {
             values[node.eye],
           );
           break;
+        case "customAttribute":
+          values[index] = builder.customAttribute(
+            node.name,
+            node.type,
+            node.rate,
+          );
+          break;
         case "attribute":
           values[index] = builder.attribute(node.name);
           break;

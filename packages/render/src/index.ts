@@ -199,6 +199,7 @@ export {
 // backends meet it through the `NodeRenderItem` union member.
 export type {
   ShaderAttributeName,
+  ShaderCustomAttribute,
   ShaderBinaryOp,
   ShaderDomain,
   ShaderGraph,

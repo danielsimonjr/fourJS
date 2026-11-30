@@ -27,6 +27,7 @@ export {
 } from "./node-material-builder.js";
 export type {
   ShaderAttributeName,
+  ShaderCustomAttribute,
   ShaderBinaryOp,
   ShaderDomain,
   ShaderGraph,

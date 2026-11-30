@@ -244,3 +244,11 @@ export {
 } from "./interleave-attributes.js";
 export { withMikkTangents, type MikkTSpaceGenerator } from "./mikk-tangents.js";
 export { expandDrawIndices, type ConnectedTopology } from "@fourjs/core";
+
+export {
+  BufferAttribute,
+  type GeometryAttributes,
+  type AttributeArray,
+  type AttributeRate,
+  type AttributeSize,
+} from "./buffer-attribute.js";

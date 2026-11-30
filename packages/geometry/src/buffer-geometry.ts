@@ -110,6 +110,10 @@
  * never runs on a draw path. `resource-memory.ts` documents the design.
  */
 
+import type {
+  BufferAttribute,
+  GeometryAttributes,
+} from "./buffer-attribute.js";
 import { Vector3 } from "@fourjs/math";
 
 import {
@@ -488,6 +492,23 @@ function copyVertexStream<T extends Float32Array | Uint16Array>(
  * may point at one, and disposing it is the job of whoever created it (§83).
  */
 export class BufferGeometry extends Geometry {
+  /** Optional named vertex and instance inputs allocated on first attachment. */
+  namedAttributes?: GeometryAttributes;
+  /** Attaches or replaces one typed input by shader name. */
+  setAttribute(name: string, attribute: BufferAttribute): this {
+    attribute.attach(this, name);
+    return this;
+  }
+  /** Returns the named vertex or instance stream, if bound. */
+  getAttribute(name: string): BufferAttribute | undefined {
+    return this.namedAttributes?.get(name);
+  }
+  /** Detaches an optional shader input. */
+  deleteAttribute(name: string): this {
+    if (this.namedAttributes?.delete(name)) this.markDirty();
+    return this;
+  }
+
   /** Authored groups in submission order for multi-material draws. */
   readonly groups: GeometryGroup[] = [];
   /** Index or vertex interval shared by all draws. */
@@ -638,6 +659,7 @@ export class BufferGeometry extends Geometry {
   }
 
   set positions(value: Float32Array) {
+    this.namedAttributes?.validateCount(value.length / 3);
     validateTangentTargets(
       this.#tangents,
       this.#tangents1,
@@ -1082,6 +1104,7 @@ export class BufferGeometry extends Geometry {
       return 0;
     }
     return (
+      (this.namedAttributes?.byteLength ?? 0) +
       this.#positions.byteLength +
       (this.#normals?.byteLength ?? 0) +
       (this.#uvs?.byteLength ?? 0) +
@@ -1333,6 +1356,7 @@ export class BufferGeometry extends Geometry {
     }
     const before = this.byteLength;
     this.#disposed = true;
+    this.namedAttributes = undefined;
     this.#positions = EMPTY_POSITIONS;
     this.#normals = undefined;
     this.#uvs = undefined;
@@ -1365,7 +1389,7 @@ export function copyGeometryStreams(
     width = 3,
   ): Float32Array | undefined =>
     source === undefined ? undefined : copy(source, width);
-  return new BufferGeometry({
+  const copyGeometry = new BufferGeometry({
     positions: copy(source.positions),
     normals: optional(source.normals),
     uvs: optional(source.uvs, 2),
@@ -1390,4 +1414,6 @@ export function copyGeometryStreams(
     indices,
     mode: source.mode,
   });
+  source.namedAttributes?.copyTo(copyGeometry, order);
+  return copyGeometry;
 }
