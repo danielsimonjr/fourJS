@@ -309,3 +309,4 @@ export {
 } from "./animation-path-guide.js";
 
 export { FrameTimer } from "./frame-timer.js";
+export { createGroundedSkybox } from "./grounded-skybox.js";

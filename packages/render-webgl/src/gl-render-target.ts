@@ -197,7 +197,10 @@ export class RenderTargetCache {
 
   #disposed = false;
 
-  constructor(gl: WebglContext) {
+  constructor(
+    gl: WebglContext,
+    private readonly floatingDepth = false,
+  ) {
     this.#gl = gl;
   }
 
@@ -337,12 +340,12 @@ export class RenderTargetCache {
       gl.texImage2D(
         GL.TEXTURE_2D,
         0,
-        GL.DEPTH_COMPONENT24,
+        this.floatingDepth ? GL.DEPTH_COMPONENT32F : GL.DEPTH_COMPONENT24,
         width,
         height,
         0,
         GL.DEPTH_COMPONENT,
-        GL.UNSIGNED_INT,
+        this.floatingDepth ? GL.FLOAT : GL.UNSIGNED_INT,
         null,
       );
       // `NEAREST`, not the `LINEAR` every colour texture gets: a
@@ -373,7 +376,13 @@ export class RenderTargetCache {
       // identical call sequence it was before this branch existed.
       gl.renderbufferStorage(
         GL.RENDERBUFFER,
-        target.stencil ? GL.DEPTH24_STENCIL8 : GL.DEPTH_COMPONENT16,
+        target.stencil
+          ? this.floatingDepth
+            ? GL.DEPTH32F_STENCIL8
+            : GL.DEPTH24_STENCIL8
+          : this.floatingDepth
+            ? GL.DEPTH_COMPONENT32F
+            : GL.DEPTH_COMPONENT16,
         width,
         height,
       );

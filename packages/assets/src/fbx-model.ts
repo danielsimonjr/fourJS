@@ -1,4 +1,5 @@
 import { FbxShapes } from "./fbx-shape.js";
+import { FbxTextureTable } from "./fbx-texture.js";
 import {
   fbxMaterial,
   isFbxMaterialProperty,
@@ -48,6 +49,7 @@ export class FbxModelTable {
   /** Identifies scalar channels used to build static transforms. */
   static usesProperty(key: string) {
     return (
+      ["Translation", "Scaling", "WrapModeU", "WrapModeV"].includes(key) ||
       isFbxMaterialProperty(key) ||
       key === "RotationOrder" ||
       key === "InheritType" ||
@@ -79,8 +81,10 @@ export class FbxModelTable {
   }
   readonly edges: [string, string][] = [];
   readonly shapes: FbxShapes;
+  readonly textures: FbxTextureTable;
   constructor(private readonly budget: ModelBudget) {
     this.shapes = new FbxShapes(budget);
+    this.textures = new FbxTextureTable(budget);
   }
   model(header: string[], properties: string[][]) {
     const [id, name, kind] = header;
@@ -116,6 +120,8 @@ export class FbxModelTable {
     });
   }
   connection(p: string[]) {
+    if (p[0] === "OP" && p.length === 4)
+      this.textures.connect(p[1], p[2], p[3]);
     if (p[0] !== "OO") return;
     if (p.length !== 3) invalid("Invalid FBX object connection.");
     this.budget.take(64);
@@ -125,13 +131,18 @@ export class FbxModelTable {
     const geometry = new Set(meshes.map((m) => m.id));
     if (
       geometry.size !== meshes.length ||
+      meshes.some(({ id }) => this.textures.has(id)) ||
       [...this.materials.keys()].some(
-        (id) => geometry.has(id) || this.models.has(id),
+        (id) =>
+          geometry.has(id) || this.models.has(id) || this.textures.has(id),
       ) ||
-      [...this.models.keys()].some((id) => geometry.has(id))
+      [...this.models.keys()].some(
+        (id) => geometry.has(id) || this.textures.has(id),
+      )
     )
       invalid("Duplicate FBX object identifier.");
     for (const [child, parent] of this.edges) {
+      this.textures.connect(child, parent);
       const owner = this.models.get(parent);
       if (!owner) continue;
       const model = this.models.get(child);
