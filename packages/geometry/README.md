@@ -114,6 +114,7 @@ bitangent sign for mirrored charts. Indexed meshes share tangent contributions
 across incident faces. Assign the result to `geometry.tangents` to carry the frame through cloning, vertex remapping, affine baking, CPU skinning and GPU upload. glTF import and export reverse the handedness component to account for the native UV origin.
 
 `MarchingCubesField(resolution)` stores a cubic Float32 field of 4–256 samples per axis. Use `sample((x, y, z) => radius ** 2 - x*x - y*y - z*z)` for a sphere centered at the origin, or `addBall(x, y, z, strength, subtract)` for reciprocal metaballs with centers in normalized [0, 1] coordinates. Negative strengths carve cavities. Use `addPlane(axis, strength, subtract)` to add a field along the low side of the X, Y or Z axis. Call `blur(intensity)` to blend each sample with its diagonal neighbors, including at the grid boundary. `extract(isolation, maxTriangles)` returns independent nonindexed triangles with outward gradient normals. The default isolation is 80 for metaballs. Pass 0 for a signed field. The default triangle budget is 100,000 and the upper limit is one million.
+Pass `{ uvs: true }` as the third argument to `extract` for texture coordinates projected from the surface X and Z positions.
 
 Sample coordinates follow `2 * index / resolution - 1`. Leave one sample of padding on each side for central differences. A surface crossing that inner domain boundary remains open. Ambiguous cube cases use the classic marching-cubes connectivity.
 
