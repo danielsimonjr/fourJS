@@ -106,6 +106,10 @@ export {
   createDepthLimitedBlurPass,
   type DepthLimitedBlurOptions,
 } from "./depth-limited-blur.js";
+export {
+  sampleDepthCompare,
+  type DepthCompareOptions,
+} from "./sample-depth-compare.js";
 export { createMipDepthOfFieldEffect } from "./mip-depth-of-field.js";
 export {
   createOpticalBokehPass,

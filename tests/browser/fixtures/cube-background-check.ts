@@ -836,6 +836,31 @@ export function registerCubeBackgroundTest(): void {
       frames[0].actual.slice(12, 16),
     );
   });
+  test("nearest and filtered depth comparison match r187 shadow samplers", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "depth-compare-page.ts",
+      "[data-depth-compare='ready']",
+    );
+    for (const [linear, greater] of [
+      [false, false],
+      [true, false],
+      [true, true],
+    ] as const) {
+      const frames = await page.evaluate(
+        ({ gpu, linear, greater }) =>
+          window.depthCompareProbe(gpu, linear, greater),
+        { gpu: info.project.name === "webgpu", linear, greater },
+      );
+      for (const { actual, expected } of frames)
+        expect(actual).toEqual(expected);
+      expect(
+        frames[1].actual.filter((_, i) => i % 4 === 0).slice(0, 4),
+      ).toEqual(greater ? [255, 128, 0, 0] : [0, linear ? 128 : 255, 255, 255]);
+    }
+  });
   test("four-texel channel gather matches r187 across clamped and repeated edges", async ({
     page,
   }, info) => {
