@@ -85,6 +85,8 @@ export interface GlbSurface {
   readonly clearcoat?: number;
   readonly clearcoatRoughness?: number;
   readonly transparent: boolean;
+  /** Render both triangle faces in glTF. The default draws the authored front. */
+  readonly doubleSided?: boolean;
   readonly alphaCutoff?: number | null;
   /** Omit COLOR_0 on primitives where the native surface disables vertex colours. Defaults to preserving the stream. */
   readonly vertexColors?: boolean;
@@ -602,6 +604,7 @@ export function exportMeshHierarchyGlb(
         "glTF alpha masking needs a nonnegative cutoff and opaque blending.",
       );
     const coverage = {
+      doubleSided: s.doubleSided || undefined,
       alphaMode: cutoff !== null ? "MASK" : s.transparent ? "BLEND" : "OPAQUE",
       alphaCutoff: cutoff ?? undefined,
     };

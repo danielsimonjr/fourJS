@@ -395,3 +395,39 @@ it("exports native unlit color or standard baseColor and drops ignored physical 
   ignored.dispose();
   g.dispose();
 });
+
+it("round-trips front and double-sided lit and unlit glTF materials on mirrored geometry", async () => {
+  const { createGltfLoader } = await import("@fourjs/assets");
+  const { instantiateGltf } = await import("../src/gltf.js");
+  const g = new BufferGeometry({
+    positions: Float32Array.of(0, 0, 0, 1, 0, 0, 0, 1, 0),
+  });
+  const root = new Group();
+  root.scale.set(-1, 1, 1);
+  for (const side of ["front", "double"] as const)
+    for (const mat of [
+      new UnlitMaterial({ side }),
+      new StandardMaterial({ side }),
+    ])
+      root.add(new Mesh(g, mat));
+  const bin = exportMeshSceneGlb(root, { materials: true });
+  const asset = await createGltfLoader().load(new Response(bin), "rig.glb");
+  expect(asset.materials.map((m) => m.doubleSided)).toEqual([
+    false,
+    false,
+    true,
+    true,
+  ]);
+  expect(instantiateGltf(asset).materials.map((m) => m.side)).toEqual([
+    "front",
+    "front",
+    "double",
+    "double",
+  ]);
+  const back = new UnlitMaterial({ side: "back" });
+  root.add(new Mesh(g, back));
+  expect(() => exportMeshSceneGlb(root, { materials: true })).toThrow(
+    /back-face-only/,
+  );
+  asset.dispose();
+});

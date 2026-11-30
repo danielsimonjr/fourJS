@@ -118,6 +118,7 @@ import {
   triangleParameter,
   type TrianglePickSurface,
   type TrianglePickPool,
+  type TrianglePickSide,
   type PickableTriangles,
 } from "./triangle-data.js";
 import { assertAlphaMask, samplePickAlpha } from "./pick-alpha.js";
@@ -361,8 +362,8 @@ export interface PickProvider {
  * deliberately unnormalized local ray — so, exactly as the box test's, the
  * reported parameter *is* the world-space distance under any affine
  * transform. Triangles are tested in index order and the smallest `t >= 0`
- * wins; **winding does not matter** (no backface culling — §71 states no
- * winding rule, and a 2D shape must pick from either side of its plane). A
+ * wins. Authored material sides select front or back faces; standalone triangles
+ * are double-sided by default. A
  * triangle the ray runs exactly parallel to is skipped, as is any triangle
  * whose arithmetic degenerates to `NaN` — the same fail-toward-miss
  * discipline used by {@link rayBoxParameter}.
@@ -377,7 +378,7 @@ export interface PickProvider {
  * re-validated — `markDirty`'s own rule — and an index left dangling by one
  * reads as `NaN` arithmetic, which misses rather than crashes.
  */
-export type { PickableTriangles } from "./triangle-data.js";
+export type { PickableTriangles, TrianglePickSide } from "./triangle-data.js";
 
 /**
  * A picking candidate: a node plus the box, **in that node's local space**,
@@ -414,6 +415,8 @@ export interface Pickable {
    * `hitTestMode` `null` and `"geometry"`; see {@link PickableTriangles}.
    */
   triangles?: PickableTriangles;
+  /** Overrides the node material for exact triangle tests. Standalone triangle data accepts both faces. */
+  side?: TrianglePickSide;
   /** Optional exact point or line shape. Reports each threshold hit when the node uses default or geometry picking. */
   primitives?: PrimitivePickGeometry;
   /** Custom narrow phase. Return a nonnegative world-distance parameter or null for a miss.
@@ -498,7 +501,7 @@ function assertTriangles(triangles: PickableTriangles, node: Node): void {
  * `triangles`, or {@link MISS} — §71's ray/triangle strategy, Möller–Trumbore
  * per triangle (see {@link PickableTriangles} for the contract: unnormalized
  * local direction so `t` is world distance, index-order iteration so the
- * result is §33-deterministic, no backface culling).
+ * result is §33-deterministic, with optional material-side culling).
  *
  * The `u`/`v`/`t` guards are written in the **accepting** direction
  * (`!(u >= 0 && …)`) so a `NaN` produced by degenerate data fails toward a
@@ -513,7 +516,8 @@ function assertTriangles(triangles: PickableTriangles, node: Node): void {
  */
 function intersectTriangles(
   triangles: PickableTriangles,
-  surface?: TrianglePickSurface,
+  surface: TrianglePickSurface | undefined,
+  side: TrianglePickSide,
 ): number {
   const count =
     (triangles.indices?.length ?? triangles.positions.length / 3) / 3;
@@ -526,6 +530,7 @@ function intersectTriangles(
       localDirection,
       surface,
       best,
+      side,
     );
     if (t >= 0 && t < best) best = t;
   }
@@ -707,6 +712,11 @@ function intersectCandidates(
       // record is actually consulted.
       let surface: TrianglePickSurface | undefined;
       if (exact) {
+        const side =
+          pickable.side ??
+          (node as Node & { material?: { side?: TrianglePickSide } }).material
+            ?.side ??
+          "double";
         if (pickable.triangleIndex || pickable.triangles)
           surface = surfaces?.at(count);
         if (pickable.triangleIndex !== undefined) {
@@ -714,10 +724,11 @@ function intersectCandidates(
             localOrigin,
             localDirection,
             surface,
+            side,
           );
         } else if (pickable.triangles !== undefined) {
           assertTriangles(pickable.triangles, node);
-          t = intersectTriangles(pickable.triangles, surface);
+          t = intersectTriangles(pickable.triangles, surface, side);
         } else if (mode === "geometry") {
           refuseMissingModeData(node, mode, "triangles");
         }
