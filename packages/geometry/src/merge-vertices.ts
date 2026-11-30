@@ -51,9 +51,10 @@ export function weldGeometryStreams(
     .filter((attribute) => attribute.rate === "vertex");
   const multiplier = 1 / tolerance;
   function encode(value: number, quantize: boolean): string {
-    if (truncateBuckets)
-      return ":" + String(Math.trunc(value * multiplier + 0.5));
-    const bucket = tolerance && quantize ? Math.round(value / tolerance) : NaN;
+    if (!tolerance || !quantize) return "=" + String(value);
+    const bucket = truncateBuckets
+      ? Math.trunc(value * multiplier + 0.5)
+      : Math.round(value / tolerance);
     return Number.isSafeInteger(bucket)
       ? ":" + String(bucket)
       : "=" + String(value);
@@ -81,7 +82,8 @@ export function weldGeometryStreams(
               : attribute.array[vertex * attribute.itemSize + c];
           key += encode(
             value,
-            !!attribute.isFloat16BufferAttribute ||
+            (truncateBuckets && attribute.normalized) ||
+              !!attribute.isFloat16BufferAttribute ||
               attribute.array instanceof Float32Array,
           );
         }

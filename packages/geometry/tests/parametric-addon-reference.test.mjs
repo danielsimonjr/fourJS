@@ -58,7 +58,7 @@ it("draws the same box line grid as r187 while submitting each shared edge once"
     for (let i = 0; i < p.length; i += 6)
       lines.add(
         [p.slice(i, i + 3).join(","), p.slice(i + 3, i + 6).join(",")]
-          .sort()
+          .sort((a, b) => a.localeCompare(b))
           .join("|"),
       );
     return lines;
