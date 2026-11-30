@@ -191,6 +191,7 @@ import {
 import type {
   RenderStatistics,
   Renderer,
+  RendererOptions,
   RendererCapabilityDeclaration,
   RendererCapabilityShortfall,
   RendererFallbackReport,
@@ -1092,12 +1093,8 @@ export class Application extends EventEmitter<ApplicationEventMap> {
    */
   #solverStatistics: SolverStatistics | null = null;
 
-  /** {@link ApplicationOptions.canvas}, held until `initialize` hands it over. */
-  readonly #canvas: unknown;
-
-  /** {@link ApplicationOptions.antialias}, forwarded with the canvas (§61). */
-  readonly #reversedDepthBuffer: boolean | undefined;
-  readonly #antialias: boolean | undefined;
+  /** Initialization options shared by explicit and registry-selected backends. */
+  readonly #rendererOptions: RendererOptions;
 
   /**
    * The backend, or `null` while headless or while a string selection is still
@@ -1258,9 +1255,11 @@ export class Application extends EventEmitter<ApplicationEventMap> {
     this.#rendererCapabilities = options.rendererCapabilities;
     this.#onRendererCapabilityShortfall = options.onRendererCapabilityShortfall;
     this.#rendererRegistry = options.rendererRegistry;
-    this.#canvas = options.canvas;
-    this.#antialias = options.antialias;
-    this.#reversedDepthBuffer = options.reversedDepthBuffer;
+    this.#rendererOptions = {
+      canvas: options.canvas,
+      antialias: options.antialias,
+      reversedDepthBuffer: options.reversedDepthBuffer,
+    };
     if (options.views !== undefined) {
       // Copied, not aliased: `views` is the application's array from here on,
       // so an author who keeps their own list does not accidentally share
@@ -1540,11 +1539,7 @@ export class Application extends EventEmitter<ApplicationEventMap> {
     this.#initialization ??= Promise.resolve().then(async () => {
       const selection = this.#rendererSelection;
       if (selection === null) {
-        await this.#renderer?.initialize({
-          canvas: this.#canvas,
-          antialias: this.#antialias,
-          reversedDepthBuffer: this.#reversedDepthBuffer,
-        });
+        await this.#renderer?.initialize(this.#rendererOptions);
       } else {
         // The registry constructs *and* initializes: §62's fallback is defined
         // in terms of initialization failing, so it has to own that call. What
@@ -1552,9 +1547,7 @@ export class Application extends EventEmitter<ApplicationEventMap> {
         const renderer = await resolveRenderer(
           selection,
           {
-            canvas: this.#canvas,
-            antialias: this.#antialias,
-            reversedDepthBuffer: this.#reversedDepthBuffer,
+            ...this.#rendererOptions,
             onFallback: this.#onRendererFallback,
             // §62's capability declaration (WP-R1.9), forwarded verbatim —
             // `undefined` fields cost the resolver nothing and this call no
