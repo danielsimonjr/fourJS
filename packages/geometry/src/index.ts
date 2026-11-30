@@ -181,6 +181,7 @@ export {
 export { CpuSkinning, CpuMorphing } from "./cpu-skinning.js";
 export {
   axesGeometry,
+  setAxesColors,
   gridGeometry,
   polarGridGeometry,
   type GridGuideOptions,

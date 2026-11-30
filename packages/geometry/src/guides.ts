@@ -39,6 +39,38 @@ class GuideLines {
   }
 }
 
+/** Recolors a three-axis line guide in place using linear RGB values. */
+export function setAxesColors(
+  geometry: BufferGeometry,
+  x: Rgb,
+  y: Rgb,
+  z: Rgb,
+): BufferGeometry {
+  const colors = geometry.colors;
+  if (
+    geometry.disposed ||
+    geometry.mode !== "lines" ||
+    geometry.vertexCount !== 6 ||
+    !colors
+  )
+    throw new RangeError("Expected a live six-vertex colored axes guide.");
+  const axes = [x, y, z];
+  if (
+    !axes.every(
+      (rgb) =>
+        rgb.length === 3 &&
+        rgb.every((value) => Number.isFinite(Math.fround(value))),
+    )
+  )
+    throw new RangeError("Axis colors must fit finite Float32 storage.");
+  for (const [i, rgb] of axes.entries()) {
+    colors.set(rgb, 8 * i);
+    colors.set(rgb, 8 * i + 4);
+  }
+  geometry.markDirty();
+  return geometry;
+}
+
 /** Positive X, Y and Z axes in red, green and blue. */
 export function axesGeometry(size = 1): BufferGeometry {
   requirePositive("size", size);

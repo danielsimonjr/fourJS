@@ -92,6 +92,8 @@ Unit tests are colocated in `tests/` per §92.
 
 Workspace name `@fourjs/geometry`; publishes as `@danielsimonjr/fourjs-geometry`.
 
+Use `setAxesColors(geometry, xColor, yColor, zColor)` to recolor an existing axes guide in place. Each color is a linear RGB triple.
+
 Use `axesGeometry()`, `gridGeometry()` or `polarGridGeometry()` with
 `new UnlitMaterial({ vertexColors: true })` on a native mesh to display
 coordinate guides. The grids lie in the XZ plane and accept linear RGB colors.
