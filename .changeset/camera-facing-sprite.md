@@ -1,6 +1,7 @@
 ---
 "@fourjs/render": minor
 "@fourjs/input": patch
+"@fourjs/math": patch
 "@fourjs/render-webgl": patch
 "@fourjs/render-webgpu": patch
 ---

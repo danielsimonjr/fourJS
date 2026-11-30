@@ -78,11 +78,8 @@ export class CameraFacingSprite extends Sprite {
         .applyMatrix4(out.copy(cameraWorld).invert());
       factor = -this.#eye.z;
     }
-    this.#scale.set(
-      Math.hypot(m[0], m[1], m[2]) * factor,
-      Math.hypot(m[4], m[5], m[6]) * factor,
-      1,
-    );
+    this.#scale.setFromMatrixScale(world).multiplyScalar(factor);
+    this.#scale.z = 1;
     return out
       .copy(cameraWorld)
       .multiply(this.#rotation.makeRotationZ(this.screenRotation))

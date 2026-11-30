@@ -214,13 +214,14 @@ function passesBroadPhase(
     .applyMatrix4(world)
     .sub(rayOrigin);
   localDirection.crossVectors(localOrigin, rayDirection);
-  const distSq = localDirection.lengthSq() / rayDirection.lengthSq();
+  // Both camera and node rays are normalized before visiting candidates.
+  const distSq = localDirection.lengthSq();
   const radius =
     padding +
     0.5 *
-      ((max.x - min.x) * Math.hypot(e[0], e[1], e[2]) +
-        (max.y - min.y) * Math.hypot(e[4], e[5], e[6]) +
-        (max.z - min.z) * Math.hypot(e[8], e[9], e[10]));
+      localOrigin
+        .subVectors(max, min)
+        .dot(localDirection.setFromMatrixScale(world));
   return !(distSq > radius * radius * (1 + 1e-9) + 1e-300);
 }
 
