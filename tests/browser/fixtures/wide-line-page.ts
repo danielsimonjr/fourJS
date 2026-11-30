@@ -71,3 +71,99 @@ export async function probeWideLines(backend: "webgl" | "webgpu") {
     renderer.dispose();
   }
 }
+
+import { worldWideLineGeometry } from "@fourjs/geometry";
+import { Matrix4 } from "@fourjs/math";
+import * as THREE from "three";
+import { LineMaterial } from "three/addons/lines/LineMaterial.js";
+import { LineGeometry } from "three/addons/lines/LineGeometry.js";
+import { Line2 } from "three/addons/lines/Line2.js";
+
+/** Compare complete binary coverage masks with the r187 world-unit impostor. */
+export async function probeWorldLines(backend: "webgl" | "webgpu") {
+  const renderer =
+    backend === "webgl" ? new WebglRenderer() : new WebgpuRenderer();
+  await renderer.initialize({ canvas: document.createElement("canvas") });
+  const ref = new THREE.WebGLRenderer({ antialias: false });
+  const material = new UnlitMaterial({ color: [1, 1, 1, 1] });
+  const results = [];
+  try {
+    for (const [w, h, depth, slope] of [
+      [96, 64, 3, 0],
+      [80, 80, 6, 0],
+      [96, 64, 4, 1],
+    ]) {
+      renderer.resize(w, h);
+      const target = new RenderTarget({ width: w, height: h }),
+        rt = new THREE.WebGLRenderTarget(w, h);
+      const camera = new PerspectiveCamera({
+        fieldOfView: Math.PI / 3,
+        aspect: w / h,
+        near: 0.1,
+        far: 30,
+      });
+      const rc = new THREE.PerspectiveCamera(60, w / h, 0.1, 30);
+      camera.updateProjectionMatrix();
+      for (const dashed of [false, true]) {
+        const points = [
+          { x: -1.5, y: 0, z: -depth + slope },
+          { x: 1.5, y: 0, z: -depth - slope },
+        ];
+        const dash = { dashSize: 0.6, gapSize: 0.35, offset: 0.1 };
+        const g = worldWideLineGeometry(points, {
+          width: 0.45,
+          near: 0.1,
+          viewFromLocal: new Matrix4(),
+          dash: dashed ? dash : undefined,
+        });
+        const scene = new Scene();
+        scene.add(camera, new Mesh(g, material));
+        resolveWorldTransforms(scene);
+        renderer.render(
+          scene,
+          [{ ...createFullscreenViewport(camera), clearColor: [0, 0, 0, 1] }],
+          undefined,
+          target,
+        );
+        const native = new Uint8Array(await renderer.readPixels(target));
+        const rg = new LineGeometry().setPositions(
+          points.flatMap((p) => [p.x, p.y, p.z]),
+        );
+        const rm = new LineMaterial({
+          color: 0xffffff,
+          linewidth: 0.45,
+          worldUnits: true,
+          dashed,
+          dashSize: 0.6,
+          gapSize: 0.35,
+          dashOffset: 0.1,
+        });
+        const line = new Line2(rg, rm);
+        line.computeLineDistances();
+        const rs = new THREE.Scene();
+        rs.add(line);
+        ref.setRenderTarget(rt);
+        ref.render(rs, rc);
+        const reference = new Uint8Array(w * h * 4);
+        ref.readRenderTargetPixels(rt, 0, 0, w, h, reference);
+        let mismatch = 0,
+          ink = 0;
+        for (let i = 0; i < native.length; i += 4) {
+          if (reference[i] > 128) ink++;
+          if (native[i] > 128 !== reference[i] > 128) mismatch++;
+        }
+        results.push({ mismatch, ink });
+        rg.dispose();
+        rm.dispose();
+        g.dispose();
+      }
+      target.dispose();
+      rt.dispose();
+    }
+    return results;
+  } finally {
+    renderer.dispose();
+    ref.dispose();
+    material.dispose();
+  }
+}

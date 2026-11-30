@@ -78,6 +78,11 @@ export {
   type PrimitivePickOptions,
   type PrimitivePickSurface,
 } from "./primitive-pick.js";
+export {
+  FlyControls,
+  type FlightKeyboard,
+  type FlightSurface,
+} from "./fly-controls.js";
 
 export {
   TransformControls,
@@ -86,3 +91,5 @@ export {
   type TransformSpace,
   type TransformControlOptions,
 } from "./transform-controls.js";
+
+export { StaticBoxContact } from "./static-box-query.js";

@@ -553,3 +553,4 @@ export { setBoxFromObject, expandBoxByObject } from "./subtree-bounds.js";
 
 export type { BlendMode } from "@fourjs/materials";
 export { PointCloud } from "./point-cloud.js";
+export { DotScreenPass, FilmPass } from "./dot-film.js";

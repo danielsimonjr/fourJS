@@ -31,25 +31,28 @@ async function unpackDeep(
   return new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 }
 
-/** Flattens one deep scanline in stored sample order by front-to-back premultiplied-alpha compositing. */
-export async function readDeepRow(
+/** Flattens the scanlines of one deep chunk in stored sample order by front-to-back premultiplied-alpha compositing. */
+export async function readDeepChunk(
   bytes: Uint8Array,
   offset: number,
   end: number,
   width: number,
+  rows: number,
+  tilePixels: number,
   channels: readonly DeepChannel[],
   compression: number,
   chroma: readonly [number, number, number] | undefined,
-  output: Float32Array,
+  output: Float32Array | undefined,
   rowStart: number,
+  rowStride: number,
   budget: number,
 ) {
-  const header = new DataView(bytes.buffer, bytes.byteOffset + offset, 28);
-  const countSize = Number(header.getBigUint64(4, true)),
-    packedSize = Number(header.getBigUint64(12, true)),
-    rawSize = Number(header.getBigUint64(20, true));
-  const start = offset + 28,
-    countBytes = width * 4;
+  const header = new DataView(bytes.buffer, bytes.byteOffset + offset, 24);
+  const countSize = Number(header.getBigUint64(0, true)),
+    packedSize = Number(header.getBigUint64(8, true)),
+    rawSize = Number(header.getBigUint64(16, true));
+  const start = offset + 24,
+    countBytes = width * rows * 4;
   if (
     !Number.isSafeInteger(rawSize) ||
     countSize > end - start ||
@@ -58,7 +61,12 @@ export async function readDeepRow(
     rejectExr("Invalid OpenEXR deep chunk span.");
   // Inflation retains the compressed input copy plus predicted and reconstructed
   // storage. The cumulative count row stays live while samples are decoded.
-  const countWork = countSize === countBytes ? 0 : countSize + 2 * countBytes;
+  // Uncompressed boundary tiles can contain a nominal full-tile count buffer.
+  // Significant counts are packed consecutively at its start.
+  const countPayload =
+    tilePixels > 0 && countSize === tilePixels * 4 ? countBytes : countSize;
+  const countWork =
+    countPayload === countBytes ? 0 : countSize + 2 * countBytes;
   const sampleWork = packedSize === rawSize ? 0 : packedSize + 2 * rawSize;
   if (
     Math.max(countWork, countBytes + sampleWork) + channels.length * 8 >
@@ -66,16 +74,20 @@ export async function readDeepRow(
   )
     rejectExr("OpenEXR deep decoded byte limit exceeded.");
   const counts = await unpackDeep(
-    bytes.subarray(start, start + countSize),
+    bytes.subarray(start, start + countPayload),
     countBytes,
     compression,
   );
   let samples = 0;
-  for (let x = 0; x < width; x++) {
-    const cumulative = counts.getUint32(x * 4, true);
-    if (cumulative < samples)
-      rejectExr("Decreasing OpenEXR deep sample counts.");
-    samples = cumulative;
+  for (let row = 0; row < rows; row++) {
+    let previous = 0;
+    for (let x = 0; x < width; x++) {
+      const cumulative = counts.getUint32((row * width + x) * 4, true);
+      if (cumulative < previous)
+        rejectExr("Decreasing OpenEXR deep sample counts.");
+      previous = cumulative;
+    }
+    samples += previous;
   }
   const pixelBytes = channels.reduce((sum, c) => sum + c.size, 0);
   if (samples * pixelBytes !== rawSize)
@@ -85,59 +97,63 @@ export async function readDeepRow(
     rawSize,
     compression,
   );
-  if (samples === 0) return;
-  // Slots 0..3 are RGB[A], or Y/RY/BY/A when the layer stores chroma.
-  // Slot 4 is a grayscale Y without chroma. Auxiliary planes still contribute to offsets.
-  const slots: { offset: number; size: number }[] = [];
+  if (samples === 0 || !output) return;
   let planeOffset = 0;
-  for (const c of channels) {
-    if (c.component >= 0)
-      slots[c.component] = { offset: planeOffset, size: c.size };
-    else if (c.name === "A" && !slots[3] && c.type !== 0)
-      slots[3] = { offset: planeOffset, size: c.size };
-    planeOffset += samples * c.size;
-  }
-  function value(slot: number, i: number, fallback = 0): number {
-    const plane = slots[slot];
-    if (!plane) return fallback;
-    const at = plane.offset + i * plane.size;
-    return plane.size === 2
-      ? decodeFloat16(data.getUint16(at, true))
-      : data.getFloat32(at, true);
-  }
-  let first = 0;
-  for (let x = 0; x < width; x++) {
-    const last = counts.getUint32(4 * x, true),
-      dst = rowStart + 4 * x;
-    let r = 0,
-      g = 0,
-      b = 0,
-      alpha = 0;
-    for (let i = first; i < last && alpha < 1; i++) {
-      const remaining = 1 - alpha;
-      if (chroma) {
-        const y = value(0, i),
-          red = y * (1 + value(1, i)),
-          blue = y * (1 + value(2, i));
-        r += remaining * red;
-        g += (remaining * (y - chroma[0] * red - chroma[2] * blue)) / chroma[1];
-        b += remaining * blue;
-      } else if (slots[4]) {
-        const y = remaining * value(4, i);
-        r += y;
-        g += y;
-        b += y;
-      } else {
-        r += remaining * value(0, i);
-        g += remaining * value(1, i);
-        b += remaining * value(2, i);
-      }
-      alpha += remaining * value(3, i, 1);
+  for (let row = 0; row < rows; row++) {
+    const rowSamples = counts.getUint32(((row + 1) * width - 1) * 4, true);
+    // Slots 0..3 are RGB[A], or Y/RY/BY/A when the layer stores chroma.
+    // Slot 4 is a grayscale Y without chroma. Auxiliary planes still contribute to offsets.
+    const slots: { offset: number; size: number }[] = [];
+    for (const c of channels) {
+      if (c.component >= 0)
+        slots[c.component] = { offset: planeOffset, size: c.size };
+      else if (c.name === "A" && !slots[3] && c.type !== 0)
+        slots[3] = { offset: planeOffset, size: c.size };
+      planeOffset += rowSamples * c.size;
     }
-    output[dst] = r;
-    output[dst + 1] = g;
-    output[dst + 2] = b;
-    output[dst + 3] = alpha;
-    first = last;
+    function value(slot: number, i: number, fallback = 0): number {
+      const plane = slots[slot];
+      if (!plane) return fallback;
+      const at = plane.offset + i * plane.size;
+      return plane.size === 2
+        ? decodeFloat16(data.getUint16(at, true))
+        : data.getFloat32(at, true);
+    }
+    let first = 0;
+    for (let x = 0; x < width; x++) {
+      const last = counts.getUint32(4 * (row * width + x), true),
+        dst = rowStart - row * rowStride + 4 * x;
+      let r = 0,
+        g = 0,
+        b = 0,
+        alpha = 0;
+      for (let i = first; i < last && alpha < 1; i++) {
+        const remaining = 1 - alpha;
+        if (chroma) {
+          const y = value(0, i),
+            red = y * (1 + value(1, i)),
+            blue = y * (1 + value(2, i));
+          r += remaining * red;
+          g +=
+            (remaining * (y - chroma[0] * red - chroma[2] * blue)) / chroma[1];
+          b += remaining * blue;
+        } else if (slots[4]) {
+          const y = remaining * value(4, i);
+          r += y;
+          g += y;
+          b += y;
+        } else {
+          r += remaining * value(0, i);
+          g += remaining * value(1, i);
+          b += remaining * value(2, i);
+        }
+        alpha += remaining * value(3, i, 1);
+      }
+      output[dst] = r;
+      output[dst + 1] = g;
+      output[dst + 2] = b;
+      output[dst + 3] = alpha;
+      first = last;
+    }
   }
 }

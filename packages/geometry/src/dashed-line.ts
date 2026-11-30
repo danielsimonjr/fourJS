@@ -10,6 +10,8 @@ export interface DashedLineOptions {
   readonly closed?: boolean;
   /** Treat each consecutive pair as a fresh path with the specified phase. */
   readonly segments?: boolean;
+  /** Carry the accumulated distance between independent pairs. */
+  readonly continuousSegments?: boolean;
 }
 
 /** Builds native line segments, carrying the dash pattern through polyline corners. */
@@ -62,7 +64,7 @@ export function dashedLineGeometry(
       throw new RangeError("Scaled edge length exceeds numeric range.");
     if (gapSize > 0 && length / period > 1_000_001)
       throw new RangeError("Dash density exceeds the supported resolution.");
-    if (segments) phase = startPhase;
+    if (segments && !options.continuousSegments) phase = startPhase;
     let cursor = 0;
     while (cursor < length) {
       const visible = gapSize === 0 || phase < dashSize;

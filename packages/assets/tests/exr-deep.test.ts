@@ -14,7 +14,7 @@ const parse = (bytes: Uint8Array, options: ExrLoaderOptions = {}) =>
 const read = (name: string, options?: ExrLoaderOptions) =>
   parse(fixture(name), options);
 
-it.each(["raw", "rle", "zips"])(
+it.each(["raw", "rle", "zips", "tile-raw", "tile-rle", "tile-zips"])(
   "flattens every %s deep sample front to back in stored order, including empty pixels and lines",
   async (codec) => {
     const a = await read(codec),
@@ -41,11 +41,14 @@ it.each(["raw", "rle", "zips"])(
       }
   },
 );
-it("selects either the flat or deep part of an independent multipart image", async () => {
-  const expected = await read("reference");
-  expect(await read("multipart")).toEqual(expected);
-  expect(await read("multipart", { part: 1 })).toEqual(expected);
-});
+it.each(["multipart", "tile-multipart"])(
+  "selects either the flat or deep part of independent %s",
+  async (name) => {
+    const expected = await read("reference");
+    expect(await read(name)).toEqual(expected);
+    expect(await read(name, { part: 1 })).toEqual(expected);
+  },
+);
 it("uses per-layer alpha for luminance/chroma and treats a sample without alpha as opaque", async () => {
   const a = (await read("chroma", { layer: "beauty" })).data;
   expect(a[0]).toBe(2.5);
@@ -95,4 +98,12 @@ it("rejects unsupported deep metadata and malformed, overlapping or oversized sa
   await expect(read("zips", { maximumDecodedBytes: 2100 })).rejects.toThrow(
     /deep decoded byte limit/,
   );
+});
+
+it("rejects decreasing sample counts within the last row of a deep tile", async () => {
+  const source = fixture("tile-raw");
+  const { table } = header(source);
+  const corner = Number(source.readBigUInt64LE(table + 5 * 8));
+  source.writeUInt32LE(0, corner + 40 + 4);
+  await expect(parse(source)).rejects.toThrow(/decreasing/i);
 });
