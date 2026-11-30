@@ -1,3 +1,4 @@
+import { forwardClipZ } from "./camera-depth.js";
 /**
  * The unlit pipeline in hand-written WGSL (§64, §120's MVP tier), plus the
  * clear pipeline every view's clear is drawn with.
@@ -388,7 +389,7 @@ ${
 `
 }  let clip = draw.viewProjection * draw.model * vec4<f32>(${morph === undefined ? "position" : "morphed"}, 1.0);
   // WebGL clip depth [-w, w] onto WebGPU's [0, w]; see the module header.
-  output.position = vec4<f32>(clip.x, clip.y, (clip.z + clip.w) * 0.5, clip.w);
+  output.position = vec4<f32>(clip.x, clip.y, ${forwardClipZ}, clip.w);
   output.color = ${color};${
     map
       ? `
@@ -445,7 +446,8 @@ export const CLEAR_VERTEX_COUNT = 3;
  * clear-depth-only case is the same draw with a different pipeline key rather
  * than a second code path.
  */
-export const CLEAR_SHADER_SOURCE = `${DRAW_UNIFORM_WGSL}
+export function clearShaderSource(reversed = false): string {
+  return `${DRAW_UNIFORM_WGSL}
 
 @vertex
 fn ${VERTEX_ENTRY_POINT}(@builtin(vertex_index) index : u32) -> @builtin(position) vec4<f32> {
@@ -453,7 +455,7 @@ fn ${VERTEX_ENTRY_POINT}(@builtin(vertex_index) index : u32) -> @builtin(positio
   let corner = i32(index);
   let x = f32(corner / 2) * 4.0 - 1.0;
   let y = f32(corner & 1) * 4.0 - 1.0;
-  return vec4<f32>(x, y, 1.0, 1.0);
+  return vec4<f32>(x, y, ${reversed ? "0.0" : "1.0"}, 1.0);
 }
 
 @fragment
@@ -461,3 +463,5 @@ fn ${FRAGMENT_ENTRY_POINT}() -> @location(0) vec4<f32> {
   return draw.color;
 }
 `;
+}
+export const CLEAR_SHADER_SOURCE = clearShaderSource();

@@ -51,6 +51,8 @@ import type {
  * against a layout the renderer has already abandoned.
  */
 export interface SkinningPipelineHost {
+  /** Camera pass depth convention for this renderer. */
+  readonly reversedDepthBuffer?: boolean;
   /** Whether the host supplies the extended per-view fog uniforms. */
   readonly sceneFog?: boolean;
   /** The renderer's device, or `null` before `initialize` / after `dispose`. */

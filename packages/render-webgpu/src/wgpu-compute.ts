@@ -668,6 +668,8 @@ export interface ParticleSimulationFieldParams {
   readonly collisionMode?: number;
   /** NDC depth bias of the scene-depth test. */
   readonly depthBias?: number;
+  /** The supplied projection and depth attachment use near=1 and far=0. */
+  readonly reversedDepth?: boolean;
   /** Column-major view-projection (16 floats) for mode 2. */
   readonly viewProjection?: ArrayLike<number>;
 }
@@ -716,7 +718,7 @@ export function writeParticleSimulationParams(
   out[12] = fieldCount;
   out[13] = fields?.time ?? 0;
   out[14] = fields?.depthBias ?? 0;
-  out[15] = 0;
+  out[15] = Number(fields?.reversedDepth === true);
   const matrix = fields?.viewProjection;
   for (let i = 0; i < 16; i += 1) {
     out[16 + i] = matrix === undefined ? 0 : matrix[i];
@@ -1060,7 +1062,7 @@ fn ${COMPUTE_ENTRY_POINT}(@builtin(global_invocation_id) id : vec3<u32>) {
   let tx = min(u32((ndc.x * 0.5 + 0.5) * f32(dims.x)), dims.x - 1u);
   let ty = min(u32((0.5 - ndc.y * 0.5) * f32(dims.y)), dims.y - 1u);
   let surface = textureLoad(sceneDepth, vec2<u32>(tx, ty), 0);
-  if (ndc.z > surface + params.info.z) {
+  if (select(ndc.z > surface + params.info.z, ndc.z < surface - params.info.z, params.info.w != 0.0)) {
     positions[base] = 1.0e37;
     positions[base + 1u] = 1.0e37;
     positions[base + 2u] = 1.0e37;

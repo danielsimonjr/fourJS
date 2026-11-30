@@ -1,3 +1,4 @@
+import { forwardClipZ } from "./camera-depth.js";
 /**
  * The Lambert-lit pipeline in hand-written WGSL (§57 `LitMaterial`, §68,
  * WP-R1.5) — the WGSL port of `gl-program.ts`'s `LitProgram`, plus the vertex
@@ -323,7 +324,7 @@ ${morphed}${instanced ? INSTANCE_MATRICES_WGSL : ""}  let world = ${instanced ? 
   }
   let clip = draw.viewProjection * world;
   // WebGL clip depth [-w, w] onto WebGPU's [0, w]; see wgpu-unlit.ts.
-  output.position = vec4<f32>(clip.x, clip.y, (clip.z + clip.w) * 0.5, clip.w);
+  output.position = vec4<f32>(clip.x, clip.y, ${forwardClipZ}, clip.w);
   return output;
 }`;
 }

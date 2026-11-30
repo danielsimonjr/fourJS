@@ -16,7 +16,10 @@ fn sampleUv(v:vec4f,slot:u32,offset:f32)->vec2f{
 `;
 
 /** Stores the winning object's ID and original draw-stream triangle ID per sample. */
-export function visibilityIdShader(maskedMap: boolean): string {
+export function visibilityIdShader(
+  maskedMap: boolean,
+  reversed = false,
+): string {
   return (
     visibilityGeometryShader +
     `
@@ -24,7 +27,7 @@ ${maskedMap ? "@group(1) @binding(0) var image:texture_2d<f32>; @group(1) @bindi
 struct IdVertex{@builtin(position) position:vec4f,@location(0) @interpolate(flat) triangle:u32,@location(1) uv:vec2f,@location(2) alpha:f32};
 @vertex fn vs(@builtin(vertex_index) i:u32)->IdVertex{
   let v=vertices[indices[i]];let clip=p.clip*v.position;
-  return IdVertex(vec4f(clip.xy,(clip.z+clip.w)*0.5,clip.w),i/3u,sampleUv(v.uv,0u,1.0),p.color.a*select(1.0,v.color.a,p.vertexColor!=0u));
+  return IdVertex(vec4f(clip.xy,${reversed ? "clip.z" : "(clip.z+clip.w)*0.5"},clip.w),i/3u,sampleUv(v.uv,0u,1.0),p.color.a*select(1.0,v.color.a,p.vertexColor!=0u));
 }
 @fragment fn fs(v:IdVertex)->@location(0) vec2u{
   let alpha=v.alpha${maskedMap ? "*textureSample(image,imageSampler,v.uv).a" : ""};

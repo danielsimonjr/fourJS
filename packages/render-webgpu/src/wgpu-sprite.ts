@@ -1,3 +1,4 @@
+import { forwardClipZ } from "./camera-depth.js";
 import { FOG_BINDING_BYTES } from "./wgpu-fog.js";
 /**
  * The sprite pipeline in hand-written WGSL (§55, WP-R1.3), plus the uniform
@@ -125,7 +126,7 @@ fn ${VERTEX_ENTRY_POINT}(
   var output : VertexOutput;
   let clip = draw.viewProjection * draw.model * vec4<f32>(position, 1.0);
   // WebGL clip depth [-w, w] onto WebGPU's [0, w]; see wgpu-unlit.ts.
-  output.position = vec4<f32>(clip.x, clip.y, (clip.z + clip.w) * 0.5, clip.w);
+  output.position = vec4<f32>(clip.x, clip.y, ${forwardClipZ}, clip.w);
   output.uv = uv;
   return output;
 }

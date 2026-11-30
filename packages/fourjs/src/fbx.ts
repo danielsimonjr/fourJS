@@ -1,9 +1,22 @@
-import type { FbxAsset, FbxModel, FbxTransform } from "@fourjs/assets";
-import { BufferGeometry } from "@fourjs/geometry";
-import { StandardMaterial } from "@fourjs/materials";
+import { fbxCpuMorph } from "./fbx-cpu-morph.js";
+import {
+  setFbxMorphWeights,
+  type FbxAsset,
+  type FbxModel,
+  type FbxTransform,
+  type FbxMorphChannel,
+  type FbxTexture,
+  type FbxTextureSlot,
+} from "@fourjs/assets";
+import { BufferGeometry, MAX_MORPH_TARGETS } from "@fourjs/geometry";
+import {
+  StandardMaterial,
+  type MaterialTexture,
+  type StandardMaterialOptions,
+} from "@fourjs/materials";
 import { srgbToLinear, Matrix4, Vector3 } from "@fourjs/math";
 import { Mesh } from "@fourjs/render";
-import { Group } from "@fourjs/scene";
+import { Group, MorphWeights } from "@fourjs/scene";
 
 const zero = [0, 0, 0] as const,
   one = [1, 1, 1] as const;
@@ -75,18 +88,49 @@ export interface FbxInstance {
   readonly models: ReadonlyMap<string, Group>;
   readonly meshes: readonly Mesh<StandardMaterial>[];
   readonly materials: ReadonlyMap<string, StandardMaterial>;
+  /** Sets a model’s blend channel strength in FBX percentage units. */
+  setMorphPercent(modelId: string, channelId: string, percent: number): void;
   dispose(): void;
 }
 /** Builds FBX scene hierarchy with pivoted local transforms and geometry-only transforms. */
-export function instantiateFbx(asset: FbxAsset): FbxInstance {
+export function instantiateFbx(
+  asset: FbxAsset,
+  resolveTexture?: (
+    texture: FbxTexture,
+    slot: FbxTextureSlot,
+  ) => MaterialTexture | null,
+): FbxInstance {
   const scene = new Group(),
     models = new Map<string, Group>(),
     geometries = new Map<
       string,
-      { slot: number; geometry: BufferGeometry }[]
+      {
+        slot: number;
+        geometry: BufferGeometry;
+        source?: Uint16Array | Uint32Array;
+      }[]
     >(),
     owned = new Set<BufferGeometry>(),
     meshes: Mesh<StandardMaterial>[] = [];
+  const cpuUpdates = new Map<string, (() => void)[]>();
+  const bindingsByModel = new Map<
+    string,
+    Map<
+      string,
+      { weights: Float32Array; offset: number; channel: FbxMorphChannel }[]
+    >
+  >();
+  function setMorphPercent(
+    modelId: string,
+    channelId: string,
+    percent: number,
+  ) {
+    const bindings = bindingsByModel.get(modelId)?.get(channelId);
+    if (!bindings) throw new RangeError("Unknown FBX model morph channel.");
+    for (const b of bindings)
+      setFbxMorphWeights(b.weights, b.offset, b.channel, percent);
+    for (const update of cpuUpdates.get(modelId) ?? []) update();
+  }
   const fallback = srgbToLinear(0.8);
   const material = new StandardMaterial({
     baseColor: [fallback, fallback, fallback, 1],
@@ -106,12 +150,53 @@ export function instantiateFbx(asset: FbxAsset): FbxInstance {
     id: string,
     matrix: Matrix4,
     bindings: readonly string[] = [],
+    modelId = id,
   ) {
-    for (const { slot, geometry } of geometries.get(id)!) {
+    const channels = asset.morphChannels?.get(id) ?? [];
+    const count = channels.reduce((n, c) => n + c.targets.length, 0);
+    const weights = new Float32Array(count);
+    if (count) {
+      let byChannel = bindingsByModel.get(modelId);
+      if (!byChannel) {
+        byChannel = new Map();
+        bindingsByModel.set(modelId, byChannel);
+      }
+      let offset = 0;
+      for (const channel of channels) {
+        let list = byChannel.get(channel.id);
+        if (!list) {
+          list = [];
+          byChannel.set(channel.id, list);
+        }
+        list.push({ weights, offset, channel });
+        setFbxMorphWeights(weights, offset, channel, channel.percent);
+        offset += channel.targets.length;
+      }
+    }
+    for (const { slot, geometry, source } of geometries.get(id)!) {
+      let draw = geometry;
+      if (count > MAX_MORPH_TARGETS) {
+        const result = fbxCpuMorph(
+          geometry,
+          source,
+          channels.flatMap((c) => c.targets),
+          weights,
+        );
+        draw = result.geometry;
+        owned.add(draw);
+        let updates = cpuUpdates.get(modelId);
+        if (!updates) {
+          updates = [];
+          cpuUpdates.set(modelId, updates);
+        }
+        updates.push(result.update);
+      }
       const mesh = new Mesh(
-        geometry,
+        draw,
         materials.get(bindings[Math.max(0, slot)]) ?? material,
       );
+      if (count && count <= MAX_MORPH_TARGETS)
+        mesh.addComponent(new MorphWeights(weights));
       mesh.transform.matrixAutoUpdate = false;
       mesh.transform.setLocalMatrix(matrix);
       mesh.name = parent.name;
@@ -124,9 +209,29 @@ export function instantiateFbx(asset: FbxAsset): FbxInstance {
       const [r, g, b] = surface.emissive,
         w = surface.emissiveIntensity,
         lambert = surface.shading === "lambert";
+      const textures: StandardMaterialOptions = {};
+      const transforms: Partial<
+        Record<
+          FbxTextureSlot,
+          {
+            offset: readonly [number, number];
+            repeat: readonly [number, number];
+          }
+        >
+      > = {};
+      for (const [slot, descriptor] of asset.textureBindings.get(surface.id) ??
+        []) {
+        textures[slot] = resolveTexture?.(descriptor, slot) ?? null;
+        transforms[slot] = {
+          offset: descriptor.offset,
+          repeat: descriptor.repeat,
+        };
+      }
       materials.set(
         surface.id,
         new StandardMaterial({
+          ...textures,
+          textureTransforms: transforms,
           baseColor: [...surface.diffuse, 1],
           vertexColors: true,
           opacity: surface.opacity,
@@ -141,7 +246,16 @@ export function instantiateFbx(asset: FbxAsset): FbxInstance {
       );
     }
     for (const g of asset.meshes) {
-      const geometry = new BufferGeometry(g.renderGeometry ?? g);
+      const targets =
+        asset.morphChannels?.get(g.id)?.flatMap((channel) => channel.targets) ??
+        [];
+      const gpu = targets.length <= MAX_MORPH_TARGETS ? targets : [];
+      const geometry = new BufferGeometry({
+        ...(g.renderGeometry ?? g),
+        positions1: gpu[0]?.positions,
+        normals1: gpu[0]?.normals,
+        extraMorphTargets: gpu.slice(1),
+      });
       owned.add(geometry);
       if (!geometry.normals) geometry.computeVertexNormals();
       const slots = g.renderGeometry?.materialIndices;
@@ -157,15 +271,26 @@ export function instantiateFbx(asset: FbxAsset): FbxInstance {
         while (end < slots.length && slots[end] === slots[start]) end++;
         const slice = (data: Float32Array | undefined, stride: number) =>
           data?.subarray(start * 3 * stride, end * 3 * stride);
+        const rangeIndices = geometry.indices!.subarray(start * 3, end * 3);
         const part = new BufferGeometry({
           positions: expanded.positions.subarray(start * 9, end * 9),
           normals: slice(expanded.normals, 3),
           uvs: slice(expanded.uvs, 2),
           uvs1: slice(expanded.uvs1, 2),
           colors: slice(expanded.colors, 4),
+          positions1: slice(expanded.positions1, 3),
+          normals1: slice(expanded.normals1, 3),
+          extraMorphTargets: expanded.extraMorphTargets?.map((t) => ({
+            positions: t.positions.subarray(start * 9, end * 9),
+            normals: slice(t.normals, 3),
+          })),
         });
         owned.add(part);
-        ranges.push({ slot: slots[start], geometry: part });
+        ranges.push({
+          slot: slots[start],
+          geometry: part,
+          source: rangeIndices,
+        });
         start = end;
       }
       geometries.set(g.id, ranges);
@@ -209,7 +334,8 @@ export function instantiateFbx(asset: FbxAsset): FbxInstance {
       const actual = group.transform.localMatrix,
         global = world.clone().multiply(actual);
       const geo = geometric(model.transform);
-      for (const id of model.meshIds) attach(group, id, geo, model.materialIds);
+      for (const id of model.meshIds)
+        attach(group, id, geo, model.materialIds, model.id);
       const nested = children.get(model.id);
       if (nested)
         for (let i = nested.length - 1; i >= 0; i--)
@@ -231,5 +357,5 @@ export function instantiateFbx(asset: FbxAsset): FbxInstance {
     dispose();
     throw e;
   }
-  return { scene, models, meshes, materials, dispose };
+  return { scene, models, meshes, materials, setMorphPercent, dispose };
 }

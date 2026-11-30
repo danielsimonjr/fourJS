@@ -1,3 +1,4 @@
+import { probeReversedDepth } from "./reversed-depth-page.js";
 import { instantiateMaterialXSurface } from "fourJS";
 import { createMaterialXLoader } from "@fourjs/assets";
 import { probeBatchedMesh } from "./batched-mesh-page.js";
@@ -104,6 +105,7 @@ declare global {
     fourVarianceShadowProbe?: typeof probeVarianceShadow;
     fourAfterimageProbe?: typeof probeAfterimage;
     fourShadowReceiverProbe?: typeof probeShadowReceiver;
+    fourReversedDepth?: typeof probeReversedDepth;
     fourGlDepthPrecision?: typeof probeGlDepthPrecision;
     fourDepthFunctions?: typeof probeDepthFunctions;
     fourWorldClippingProbe?: typeof probeWorldClipping;
@@ -153,6 +155,7 @@ window.fourColorLutProbe = probeColorLut;
 window.fourVarianceShadowProbe = probeVarianceShadow;
 window.fourAfterimageProbe = probeAfterimage;
 window.fourShadowReceiverProbe = probeShadowReceiver;
+window.fourReversedDepth = probeReversedDepth;
 window.fourGlDepthPrecision = probeGlDepthPrecision;
 window.fourDepthFunctions = probeDepthFunctions;
 window.fourWorldClippingProbe = probeWorldClipping;

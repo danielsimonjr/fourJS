@@ -167,6 +167,35 @@ export async function binaryFbxMeshes<Mesh>(
     if (root.key !== "Objects") continue;
     found = true;
     for (const geom of nodes(root.children, root.end)) {
+      if (geom.key === "Texture" || geom.key === "Video") {
+        const [id] = scalars(geom);
+        let relative = "",
+          file = "",
+          content: Uint8Array | undefined;
+        const props: string[][] = [];
+        for (const field of nodes(geom.children, geom.end)) {
+          if (field.key === "RelativeFilename") relative = scalars(field)[0];
+          else if (field.key === "Filename" || field.key === "FileName")
+            file = scalars(field)[0];
+          else if (field.key === "Properties70")
+            for (const item of nodes(field.children, field.end)) {
+              if (item.key === "P") props.push(scalars(item, true));
+            }
+          else if (field.key === "Content" && field.count) {
+            const at = field.props;
+            if (
+              field.children - at < 5 ||
+              view.getUint8(at) !== 82 ||
+              view.getUint32(at + 1, true) !== field.children - at - 5
+            )
+              invalid("Invalid embedded FBX video bytes.");
+            const n = field.children - at - 5;
+            budget.take(n);
+            content = new Uint8Array(bytes.slice(at + 5, field.children));
+          }
+        }
+        table.textures.resource(geom.key, id, relative || file, props, content);
+      }
       if ((geom.key === "Model" || geom.key === "Material") && geom.count) {
         const props: string[][] = [];
         let shading = "phong";
@@ -179,6 +208,19 @@ export async function binaryFbxMeshes<Mesh>(
         if (geom.key === "Material")
           table.material(scalars(geom), shading, props);
         else table.model(scalars(geom), props);
+      }
+      if (geom.key === "Deformer") {
+        const h = scalars(geom);
+        if (h[2] === "BlendShape" || h[2] === "BlendShapeChannel") {
+          let percent = "0",
+            full: Float64Array | Int32Array = new Float64Array();
+          for (const n of nodes(geom.children, geom.end)) {
+            if (n.key === "DeformPercent") percent = scalars(n)[0];
+            else if (n.key === "FullWeights")
+              full = await numbers(n.props, n.children, true);
+          }
+          table.shapes.deformer(h, percent, full);
+        }
       }
       if (geom.key !== "Geometry") continue;
       let cursor = geom.props;
@@ -203,6 +245,19 @@ export async function binaryFbxMeshes<Mesh>(
       }
       const name = text().split("\0", 1)[0],
         kind = text();
+      if (kind === "Shape") {
+        let points, indices, normals;
+        for (const n of nodes(geom.children, geom.end)) {
+          if (n.key === "Vertices")
+            points = await numbers(n.props, n.children, true);
+          else if (n.key === "Indexes")
+            indices = await numbers(n.props, n.children, false);
+          else if (n.key === "Normals")
+            normals = await numbers(n.props, n.children, true);
+        }
+        if (!indices || !points) invalid("Missing FBX shape arrays.");
+        table.shapes.shape(id, name, indices, points, normals);
+      }
       if (kind !== "Mesh") continue;
       let positions: Float64Array | undefined, polygons: Int32Array | undefined;
       const layers: FbxLayer[] = [];

@@ -46,6 +46,8 @@ import type { WgpuRenderTargetCache } from "./wgpu-render-target.js";
  * deliberate: the id pass draws the same geometries the frame drew.
  */
 export interface PickingRendererHost {
+  /** Camera pass depth convention for this renderer. */
+  readonly reversedDepthBuffer?: boolean;
   /** Shared texture layout and lookup for masked mesh silhouettes. */
   cutoutLayout?(): GpuBindGroupLayout | null;
   cutoutTexture?(map: WgpuCacheableTexture): GpuBindGroup | null;

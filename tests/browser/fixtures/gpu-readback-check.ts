@@ -374,6 +374,54 @@ export function registerGpuReadbackTest(): void {
     expect(r.disabled).toEqual([background, background]);
     expect(r.noLight).toEqual([background, background]);
   });
+  test("WebGPU reversed depth resolves distant surfaces, picking and sampled camera passes", async ({
+    page,
+  }, info) => {
+    test.skip(info.project.name !== "webgpu");
+    const [forward, reversed] = await page.evaluate(async () => [
+      await window.fourReversedDepth!(false),
+      await window.fourReversedDepth!(true),
+    ]);
+    expect(forward).toMatchObject({
+      color: [0, 255, 0, 255],
+      nearId: false,
+      depth: 1,
+      clear: 1,
+    });
+    expect(reversed).toMatchObject({
+      color: [255, 0, 0, 255],
+      nearId: true,
+      clear: 0,
+    });
+    const clustered = await page.evaluate(async () => [
+      await window.fourMeshletDepthProbe!(false),
+      await window.fourMeshletDepthProbe!(true),
+    ]);
+    expect(clustered[1]).toEqual(clustered[0]);
+    const visibility = await page.evaluate(
+      async () => await window.fourVisibilityProbe!(true),
+    );
+    expect(visibility.max).toBeLessThanOrEqual(1);
+    expect(visibility.litMax).toBeLessThanOrEqual(2);
+    expect(visibility.nonblack).toBeGreaterThan(0);
+    expect(Math.abs(reversed.depth - 9.99e-9)).toBeLessThan(1e-13);
+    for (const name of [
+      "fourDepthFunctions",
+      "fourBoundsVisibilityProbe",
+      "fourShadowReceiverProbe",
+      "fourDepthOfFieldProbe",
+      "fourAmbientOcclusionProbe",
+    ] as const) {
+      const [a, b] = await page.evaluate(
+        async (probe) => [
+          await window[probe]!("webgpu", false),
+          await window[probe]!("webgpu", true),
+        ],
+        name,
+      );
+      expect(b, name).toEqual(a);
+    }
+  });
   test("WebGL reversed depth preserves distant separation, authored comparisons and forward shadows", async ({
     page,
   }, info) => {

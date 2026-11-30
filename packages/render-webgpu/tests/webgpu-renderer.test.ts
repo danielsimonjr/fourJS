@@ -480,6 +480,43 @@ describe("hostGpu", () => {
 });
 
 describe("WebgpuRenderer.initialize", () => {
+  it.each([false, true])(
+    "uses reversed depth and supported stencil precision (float stencil %s)",
+    async (floatStencil) => {
+      const gpu = createRecordingGpu({
+        features: floatStencil ? ["depth32float-stencil8"] : [],
+      });
+      const renderer = new WebgpuRenderer();
+      await withHostGpu(gpu.gpu, async () =>
+        renderer.initialize({ canvas: gpu.canvas, reversedDepthBuffer: true }),
+      );
+      renderer.resize(8, 8);
+      const root = createRoot();
+      root.add(renderable(triangle()));
+      const target = new RenderTarget({ width: 8, height: 8, stencil: true });
+      renderer.render(root, [createView()], undefined, target);
+      expect(target.reversedDepthBuffer).toBe(true);
+      expect(renderer.reversedDepthBuffer).toBe(true);
+      const draw = gpu.callsOf("device.createRenderPipeline")[1].args[0] as {
+        depthStencil: { format: string; depthCompare: string };
+      };
+      expect(draw.depthStencil).toMatchObject({
+        format: floatStencil ? "depth32float-stencil8" : "depth24plus-stencil8",
+        depthCompare: "greater-equal",
+      });
+      const sources = gpu
+        .callsOf("device.createShaderModule")
+        .map((c) => (c.args[0] as { code: string }).code);
+      expect(
+        sources.some((source) => source.includes("vec4<f32>(x, y, 0.0, 1.0)")),
+      ).toBe(true);
+      expect(
+        sources.every((source) => !source.includes("(clip.z + clip.w) * 0.5")),
+      ).toBe(true);
+      renderer.dispose();
+      target.dispose();
+    },
+  );
   it("acquires an adapter, a device and the canvas context, in that order", async () => {
     const gpu = createRecordingGpu();
     const renderer = new WebgpuRenderer();
@@ -5798,9 +5835,9 @@ describe("bone-texture skinning in WebgpuRenderer (decision D7)", () => {
     harness.renderer.render(root, [createView()]);
     // Clear and the two small rigs. The rejected rig consumes no palette slot.
     expect(harness.gpu.countOf("pass.draw")).toBe(3);
-    expect(textureUploads(harness.gpu).map((upload) => upload.size)).toEqual([
-      [2048, 1],
-    ]);
+    const uploads = textureUploads(harness.gpu);
+    expect(uploads.map((upload) => upload.size)).toEqual([[2048, 1]]);
+    expect(uploads[0].data).toHaveLength(2048 * 4);
   });
 
   it("casts no shadow for a texture rig over 48 joints but casts a small one", async () => {
