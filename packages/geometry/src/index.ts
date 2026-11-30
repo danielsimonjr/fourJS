@@ -288,3 +288,10 @@ export { InterleavedStream } from "./interleaved-stream.js";
 export { skyscraperGeometry, type SkyscraperOptions } from "./skyscraper.js";
 
 export { treeGeometry, type TreeGeometryOptions } from "./tree-geometry.js";
+export {
+  placeForest,
+  type ForestTerrain,
+  type ForestPlacement,
+  type ForestPlacementOptions,
+} from "./forest-placement.js";
+export { forestCanopyGeometry } from "./forest-canopy.js";
