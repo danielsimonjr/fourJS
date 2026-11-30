@@ -42,6 +42,7 @@ function entries(root: Element, library: string, tag: string) {
   }
   return result;
 }
+/** Resolve common-profile material channels and their texture references. */
 export function readColladaMaterials(root: Element, budget: ModelBudget) {
   const images = entries(root, "library_images", "image"),
     effects = entries(root, "library_effects", "effect");

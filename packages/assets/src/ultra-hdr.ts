@@ -1,0 +1,464 @@
+import { encodeFloat16, FourError } from "@fourjs/core";
+import { DEFAULT_MAXIMUM_BYTES, type AssetLoader } from "./asset-manager.js";
+import { probeJpeg } from "./image-probe.js";
+import type { TexelDecodeLike } from "./texture.js";
+
+/** A linear sRGB, bottom-row-first, binary16 source for a native 2D texture. */
+export interface UltraHdrImage {
+  readonly width: number;
+  readonly height: number;
+  readonly data: Uint8Array<ArrayBuffer>;
+  readonly format: "rgba16float";
+  readonly colorSpace: "linear";
+}
+
+/** JPEG decoder and budgets for reconstructing an SDR base plus its HDR gain map. */
+export interface UltraHdrLoaderOptions {
+  /** Decode raw, unrotated JPEG components to top-row-first RGBA8 without ICC conversion. */
+  readonly decodeJpeg: TexelDecodeLike;
+  /** Linear peak luminance relative to diffuse white. Defaults to full authored headroom. */
+  readonly displayBoost?: number;
+  readonly maximumBytes?: number;
+  /** Combined byte ceiling for the two decoded JPEGs plus the output texture. */
+  readonly maximumDecodedBytes?: number;
+}
+
+function reject(message: string): never {
+  throw new FourError("UNTRUSTED_INPUT_REJECTED", message, {
+    context: { loader: "ultra-hdr" },
+  });
+}
+
+const text = new TextDecoder();
+const xmpHeader = "http://ns.adobe.com/xap/1.0/\0",
+  isoHeader = "urn:iso:std:iso:ts:21496:-1\0";
+function hasPrefix(bytes: Uint8Array, prefix: string): boolean {
+  if (bytes.length < prefix.length) return false;
+  for (let i = 0; i < prefix.length; i++)
+    if (bytes[i] !== prefix.charCodeAt(i)) return false;
+  return true;
+}
+
+interface Channel {
+  min: number;
+  max: number;
+  gamma: number;
+  baseOffset: number;
+  alternateOffset: number;
+}
+interface GainMetadata {
+  channels: Channel[];
+  baseHeadroom: number;
+  alternateHeadroom: number;
+  useBase: boolean;
+  backward: boolean;
+}
+
+function isoMetadata(bytes: Uint8Array): GainMetadata {
+  const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (bytes.length < 5 || v.getUint16(0) !== 0)
+    reject("Unsupported ISO gain map metadata version.");
+  const flags = bytes[4];
+  let at = 5;
+  function word(signed = false) {
+    if (at + 4 > bytes.length) reject("Truncated ISO gain map metadata.");
+    const value = signed ? v.getInt32(at) : v.getUint32(at);
+    at += 4;
+    return value;
+  }
+  const denominator = flags & 8 ? word() : undefined;
+  const fraction = (signed = false) => word(signed) / (denominator ?? word());
+  const baseHeadroom = fraction(),
+    alternateHeadroom = fraction();
+  const channels = Array.from({ length: flags & 128 ? 3 : 1 }, () => ({
+    min: fraction(true),
+    max: fraction(true),
+    gamma: fraction(),
+    baseOffset: fraction(true),
+    alternateOffset: fraction(true),
+  }));
+  return {
+    channels,
+    baseHeadroom,
+    alternateHeadroom,
+    useBase: !!(flags & 64),
+    backward: !!(flags & 4),
+  };
+}
+
+function xmpMetadata(xml: string): GainMetadata | undefined {
+  const prefix =
+    /xmlns:([\w.-]+)\s*=\s*["']http:\/\/ns\.adobe\.com\/hdr-gain-map\/1\.0\/["']/.exec(
+      xml,
+    )?.[1];
+  if (!prefix) return undefined;
+  const get = (name: string) => {
+    const key = prefix.replaceAll(".", "\\.") + ":" + name;
+    const attribute = new RegExp(
+      "\\b" + key + "\\s*=\\s*(?:\"([^\"<>]*)\"|'([^'<>]*)')",
+    ).exec(xml);
+    if (attribute) return [(attribute[1] ?? attribute[2]).trim()];
+    const tag = new RegExp(
+      "<" + key + "\\s*>([\\s\\S]*?)</" + key + "\\s*>",
+    ).exec(xml);
+    if (!tag) return undefined;
+    const list = Array.from(
+      tag[1].matchAll(/<(?:[\w.-]+:)?li\s*>([^<>]*)<\/(?:[\w.-]+:)?li\s*>/g),
+      (m) => m[1].trim(),
+    );
+    return list.length ? list : [tag[1].trim()];
+  };
+  if (get("Version")?.[0] !== "1.0")
+    reject("Unsupported XMP gain map version.");
+  const values = (name: string, fallback: number) => {
+    const strings = get(name);
+    if (!strings) return [fallback];
+    if (strings.length !== 1 && strings.length !== 3)
+      reject("Expected one or three gain map channel values.");
+    return strings.map((v) => (v !== "" ? Number(v) : NaN));
+  };
+  const min = values("GainMapMin", 0),
+    max = values("GainMapMax", 1),
+    gamma = values("Gamma", 1),
+    sdr = values("OffsetSDR", 1 / 64),
+    hdr = values("OffsetHDR", 1 / 64);
+  const channels = Array.from({ length: 3 }, (_, i) => ({
+    min: min[i] ?? min[0],
+    max: max[i] ?? max[0],
+    gamma: gamma[i] ?? gamma[0],
+    baseOffset: sdr[i] ?? sdr[0],
+    alternateOffset: hdr[i] ?? hdr[0],
+  }));
+  return {
+    channels,
+    baseHeadroom: values("HDRCapacityMin", 0)[0],
+    alternateHeadroom: values("HDRCapacityMax", 1)[0],
+    useBase: true,
+    backward: get("BaseRenditionIsHDR")?.[0].toLowerCase() === "true",
+  };
+}
+
+// MPF offsets use the TIFF byte-order marker as their origin, not the JPEG SOI.
+function secondaryEntry(tiff: Uint8Array) {
+  const v = new DataView(tiff.buffer, tiff.byteOffset, tiff.byteLength);
+  if (tiff.length < 8) reject("Truncated MPF header.");
+  const order = v.getUint16(0),
+    little = order === 0x4949;
+  if ((!little && order !== 0x4d4d) || v.getUint16(2, little) !== 42)
+    reject("Invalid MPF byte order or signature.");
+  const dir = v.getUint32(4, little);
+  if (dir + 2 > tiff.length) reject("Invalid MPF directory offset.");
+  const count = v.getUint16(dir, little);
+  if (dir + 2 + 12 * count > tiff.length) reject("Truncated MPF directory.");
+  for (let i = 0; i < count; i++) {
+    const tag = dir + 2 + 12 * i;
+    if (v.getUint16(tag, little) !== 0xb002) continue;
+    const size = v.getUint32(tag + 4, little),
+      entries = v.getUint32(tag + 8, little);
+    if (
+      v.getUint16(tag + 2, little) !== 7 ||
+      size < 32 ||
+      size % 16 ||
+      entries + size > tiff.length
+    )
+      reject("Invalid MPF image entries.");
+    return {
+      offset: tiff.byteOffset + v.getUint32(entries + 24, little),
+      length: v.getUint32(entries + 20, little),
+    };
+  }
+  return reject("Missing MPF image entries.");
+}
+
+// Scan JPEG segments, including progressive scans, without interpreting metadata-looking bytes
+// inside length-prefixed payloads or byte-stuffed entropy data as image boundaries.
+function jpeg(bytes: Uint8Array, start: number) {
+  if (bytes[start] !== 255 || bytes[start + 1] !== 216)
+    reject("Expected an embedded JPEG image.");
+  let at = start + 2,
+    scan = false,
+    xmp: Uint8Array | undefined,
+    iso: Uint8Array | undefined,
+    secondary: ReturnType<typeof secondaryEntry> | undefined;
+  const icc: Uint8Array[] = [];
+  let iccCount = 0;
+  while (at < bytes.length) {
+    if (scan) at = bytes.indexOf(255, at);
+    if (at < 0 || bytes[at++] !== 255) reject("Invalid JPEG marker.");
+    while (bytes[at] === 255) at++;
+    const marker = bytes[at++];
+    if (scan && (marker === 0 || (marker >= 208 && marker <= 215))) continue;
+    if (marker === 217) {
+      if (icc.length !== iccCount || Array.from(icc).some((chunk) => !chunk))
+        reject("Incomplete JPEG color profile.");
+      return {
+        end: at,
+        encoded: bytes.slice(start, at).buffer,
+        xmp,
+        iso,
+        secondary,
+        icc,
+      };
+    }
+    if (marker === 216 || at + 2 > bytes.length)
+      reject("Invalid embedded JPEG.");
+    const length = bytes[at] * 256 + bytes[at + 1];
+    if (length < 2 || at + length > bytes.length)
+      reject("Truncated JPEG segment.");
+    const payload = bytes.subarray(at + 2, at + length);
+    if (!start && marker === 226 && hasPrefix(payload, "MPF\0"))
+      secondary = secondaryEntry(payload.subarray(4));
+    if (marker === 225 && hasPrefix(payload, xmpHeader))
+      xmp = payload.subarray(xmpHeader.length);
+    if (marker === 226 && hasPrefix(payload, isoHeader))
+      iso = payload.subarray(isoHeader.length);
+    if (marker === 226 && hasPrefix(payload, "ICC_PROFILE\0")) {
+      const number = payload[12],
+        count = payload[13];
+      if (
+        !number ||
+        !count ||
+        number > count ||
+        (iccCount && iccCount !== count) ||
+        icc[number - 1]
+      )
+        reject("Invalid ICC chunk sequence.");
+      iccCount = count;
+      icc[number - 1] = payload.subarray(14);
+    }
+    at += length;
+    scan = marker === 218;
+  }
+  return reject("Missing JPEG end marker.");
+}
+
+const srgbToD50 = [
+  0.4360747, 0.3850649, 0.1430804, 0.2225045, 0.7168786, 0.0606169, 0.0139322,
+  0.0971045, 0.7141733,
+];
+function primaries(chunks: Uint8Array[]): number[] {
+  if (!chunks.length) return srgbToD50;
+  const size = chunks.reduce((n, b) => n + b.length, 0);
+  const bytes = new Uint8Array(size);
+  let at = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, at);
+    at += chunk.length;
+  }
+  const v = new DataView(bytes.buffer);
+  if (
+    size < 132 ||
+    v.getUint32(0) > size ||
+    text.decode(bytes.subarray(16, 24)) !== "RGB XYZ "
+  )
+    reject("Expected an RGB matrix ICC profile.");
+  const n = v.getUint32(128);
+  if (n > (size - 132) / 12) reject("Invalid ICC tag directory.");
+  const matrix: number[] = [];
+  for (let i = 0; i < n; i++) {
+    const offset = 132 + i * 12,
+      tag = text.decode(bytes.subarray(offset, offset + 4));
+    const c = ["rXYZ", "gXYZ", "bXYZ"].indexOf(tag);
+    if (c < 0) continue;
+    const pos = v.getUint32(offset + 4),
+      length = v.getUint32(offset + 8);
+    if (length < 20 || pos + length > size || v.getUint32(pos) !== 0x58595a20)
+      reject("Invalid ICC primary tag.");
+    for (let row = 0; row < 3; row++)
+      matrix[row * 3 + c] = v.getInt32(pos + 8 + row * 4) / 65536;
+  }
+  if (
+    matrix.length !== 9 ||
+    Array.from(matrix).some((v) => !Number.isFinite(v))
+  )
+    reject("Missing ICC color primaries.");
+  return matrix;
+}
+
+function inverse(m: number[]): number[] {
+  const [a, b, c, d, e, f, g, h, i] = m;
+  const adj = [
+    e * i - f * h,
+    c * h - b * i,
+    b * f - c * e,
+    f * g - d * i,
+    a * i - c * g,
+    c * d - a * f,
+    d * h - e * g,
+    b * g - a * h,
+    a * e - b * d,
+  ];
+  const det = a * adj[0] + b * adj[3] + c * adj[6];
+  if (Math.abs(det) < 1e-8) reject("Invalid ICC primary matrix.");
+  return adj.map((x) => x / det);
+}
+function convert(from: number[], to: number[]) {
+  const inv = inverse(to);
+  return Array.from({ length: 9 }, (_, i) => {
+    const row = i - (i % 3),
+      c = i % 3;
+    return (
+      inv[row] * from[c] +
+      inv[row + 1] * from[3 + c] +
+      inv[row + 2] * from[6 + c]
+    );
+  });
+}
+function apply(matrix: number[], rgb: number[], out: number[]) {
+  for (let c = 0; c < 3; c++)
+    out[c] =
+      matrix[c * 3] * rgb[0] +
+      matrix[c * 3 + 1] * rgb[1] +
+      matrix[c * 3 + 2] * rgb[2];
+}
+
+const linear = Array.from({ length: 256 }, (_, i) => {
+  const x = i / 255;
+  return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+});
+
+/** Reconstructs Ultra HDR JPEGs using ISO 21496-1 or Adobe gain map metadata. */
+export function createUltraHdrLoader(
+  options: UltraHdrLoaderOptions,
+): AssetLoader<UltraHdrImage> {
+  const maximum = options.maximumBytes ?? DEFAULT_MAXIMUM_BYTES,
+    budget = options.maximumDecodedBytes ?? DEFAULT_MAXIMUM_BYTES;
+  const boost = options.displayBoost ?? Infinity;
+  if (
+    ![maximum, budget].every((n) => Number.isSafeInteger(n) && n > 0) ||
+    !(boost >= 1)
+  )
+    throw new RangeError("Invalid Ultra HDR limits or display boost.");
+  return {
+    name: "ultra-hdr",
+    async load(response) {
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      if (bytes.length > maximum)
+        reject("Ultra HDR file exceeds maximumBytes.");
+      const base = jpeg(bytes, 0);
+      let offset = base.end;
+      while (bytes[offset] === 0) offset++;
+      if (base.secondary) {
+        offset = base.secondary.offset;
+        if (
+          offset < base.end ||
+          base.secondary.length < 4 ||
+          offset + base.secondary.length > bytes.length
+        )
+          reject("Invalid MPF secondary image range.");
+      }
+      const gain = jpeg(bytes, offset);
+      if (base.secondary && gain.end !== offset + base.secondary.length)
+        reject("Incorrect MPF secondary image length.");
+      const metadata = gain.iso
+        ? isoMetadata(gain.iso)
+        : gain.xmp
+          ? xmpMetadata(text.decode(gain.xmp))
+          : undefined;
+      if (!metadata || metadata.backward)
+        reject("Expected SDR-base HDR gain map metadata.");
+      const { channels, baseHeadroom, alternateHeadroom } = metadata;
+      if (
+        !Number.isFinite(baseHeadroom) ||
+        !Number.isFinite(alternateHeadroom) ||
+        baseHeadroom < 0 ||
+        alternateHeadroom <= baseHeadroom ||
+        channels.some(
+          (c) =>
+            !Object.values(c).every(Number.isFinite) ||
+            c.min > c.max ||
+            c.gamma <= 0 ||
+            Math.max(Math.abs(c.min), Math.abs(c.max)) > 127,
+        )
+      )
+        reject("Invalid HDR gain map factors.");
+      const a = probeJpeg(base.encoded),
+        b = probeJpeg(gain.encoded);
+      if (
+        !a ||
+        !b ||
+        !a.width ||
+        !a.height ||
+        !b.width ||
+        !b.height ||
+        a.width * a.height * 12 + b.width * b.height * 4 > budget
+      )
+        reject("Invalid JPEG dimensions or decoded-byte budget exceeded.");
+      const { width, height } = a;
+      if (Math.abs(width / height / (b.width / b.height) - 1) > 0.01)
+        reject("Gain map aspect ratio mismatch.");
+      const baseGamut = primaries(base.icc);
+      const working =
+        metadata.useBase || !gain.icc.length ? baseGamut : primaries(gain.icc);
+      const inputMatrix = convert(baseGamut, working),
+        outputMatrix = convert(working, srgbToD50);
+      const full = await options.decodeJpeg(base.encoded),
+        map = await options.decodeJpeg(gain.encoded);
+      for (const [expected, actual] of [
+        [a, full],
+        [b, map],
+      ] as const)
+        if (
+          actual.width !== expected.width ||
+          actual.height !== expected.height ||
+          !(actual.data instanceof Uint8Array) ||
+          actual.data.length !== expected.width * expected.height * 4
+        )
+          reject("JPEG decoder returned inconsistent texels.");
+      const weight = Math.min(
+        1,
+        Math.max(
+          0,
+          (Math.log2(boost) - baseHeadroom) /
+            (alternateHeadroom - baseHeadroom),
+        ),
+      );
+      const words = new Uint16Array(width * height * 4),
+        rgb = [0, 0, 0],
+        tmp = [0, 0, 0];
+      for (let y = 0; y < height; y++) {
+        const gy = Math.max(0, ((y + 0.5) * b.height) / height - 0.5),
+          y0 = Math.floor(gy),
+          y1 = Math.min(y0 + 1, b.height - 1),
+          fy = gy - y0;
+        for (let x = 0; x < width; x++) {
+          const gx = Math.max(0, ((x + 0.5) * b.width) / width - 0.5),
+            x0 = Math.floor(gx),
+            x1 = Math.min(x0 + 1, b.width - 1),
+            fx = gx - x0;
+          const source = (y * width + x) * 4,
+            dest = ((height - 1 - y) * width + x) * 4;
+          for (let c = 0; c < 3; c++) rgb[c] = linear[full.data[source + c]];
+          apply(inputMatrix, rgb, tmp);
+          for (let c = 0; c < 3; c++) {
+            const top =
+              (1 - fx) * map.data[4 * (y0 * b.width + x0) + c] +
+              fx * map.data[4 * (y0 * b.width + x1) + c];
+            const bottom =
+              (1 - fx) * map.data[4 * (y1 * b.width + x0) + c] +
+              fx * map.data[4 * (y1 * b.width + x1) + c];
+            const value = ((1 - fy) * top + fy * bottom) / 255,
+              ch = channels[c] ?? channels[0];
+            const stops = ch.min + (ch.max - ch.min) * value ** (1 / ch.gamma);
+            tmp[c] =
+              (tmp[c] + ch.baseOffset) * 2 ** (weight * stops) -
+              ch.alternateOffset;
+          }
+          apply(outputMatrix, tmp, rgb);
+          for (let c = 0; c < 3; c++)
+            words[dest + c] = encodeFloat16(
+              Math.min(65504, Math.max(0, rgb[c])),
+            );
+          words[dest + 3] = 0x3c00;
+        }
+      }
+      return {
+        width,
+        height,
+        format: "rgba16float",
+        colorSpace: "linear",
+        data: new Uint8Array(words.buffer),
+      };
+    },
+  };
+}

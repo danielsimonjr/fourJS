@@ -294,7 +294,7 @@ For occlusion, render opaque occluders into a full `depthTexture: true` target, 
 
 ### Primitive visibility and material resolve
 
-`WebgpuVisibilityPass` rasterizes object and triangle IDs into an integer attachment and writes the nearest surface depth to the supplied render target. A second pass reconstructs perspective-correct attributes for each winning primitive. It supports native opaque `UnlitMaterial` and Lambert `LitMaterial`, including their 2D color maps. Lit surfaces use the scene's ambient, hemisphere, light-probe, directional, point, and spot lighting. Supply `{ lights }` to override the light collection when composing independent scenes.
+`WebgpuVisibilityPass` rasterizes object and triangle IDs into an integer attachment and writes the nearest surface depth to the supplied render target. A second pass reconstructs perspective-correct attributes for each winning primitive. It supports native opaque `UnlitMaterial`, Lambert `LitMaterial`, and direct-lit metallic-roughness `StandardMaterial`. Lit surfaces use the scene's ambient, hemisphere, light-probe, directional, point, and spot lighting. Supply `{ lights }` to override the light collection when composing independent scenes.
 
 ```ts
 const visibility = new WebgpuVisibilityPass(renderer);
@@ -304,7 +304,7 @@ visibility.render(target, camera, [
 ]);
 ```
 
-A draw can supply a WGSL `shade(s: Surface) -> vec4f` function to evaluate its material from world position, world normal, UV, textured color, barycentric weights, and integer object and triangle IDs. Object IDs start at one in draw-list order. Triangle IDs refer to the submitted index stream, including each meshlet level's offset. The target must have depth and no stencil. This path handles static opaque triangles in a full-target viewport. Use the forward renderer for blending, shadow reception, animation deformation and StandardMaterial PBR. Dispose the pass to release its cached streams, uniforms and ID attachment.
+A draw can supply a WGSL `shade(s: Surface) -> vec4f` function to evaluate its material from world position, world normal, UV, textured color, barycentric weights, and integer object and triangle IDs. Object IDs start at one in draw-list order. Triangle IDs refer to the submitted index stream, including each meshlet level's offset. The target must have depth and no stencil. This path handles static opaque triangles in a full-target viewport. Use the forward renderer for blending, shadow reception, image-based lighting, transmission, iridescence, anisotropy, and animation deformation. Standard surfaces use the native GGX lighting functions, IOR, emissive color, specular tint, clearcoat, and sheen. Base-color, metal/roughness, emissive, normal, ambient-occlusion, specular, clearcoat and sheen maps retain their UV set, transform and sampler. Alpha cutoffs are evaluated while writing IDs so underlying primitives remain visible through cutouts. Dispose the pass to release its cached streams, uniforms and ID attachment.
 
 ## Direction arrows
 
@@ -315,6 +315,8 @@ Add an `ArrowGuide` to a scene or parent node to mark a direction in its local c
 Add a `SkeletonGuide` for a native skeleton to the scene, then call `guide.updatePose()` after sampling animation. Lines connect each joint to its nearest ancestor in the same rig, including across intermediate transform nodes. The guide can have its own transformed parent. Call `guide.dispose()` when removing it permanently.
 
 `new SceneCollisionIndex(root, include)` captures selected triangle renderables and their current world transforms into a shared spatial index. Query with rays, spheres or capsules. `sourceOf(triangleIndex)` identifies the original renderable and local face. `resolveCapsule(capsule, translation)` computes a correction across multiple surfaces and leaves the supplied capsule in place.
+
+`createUsdSceneLoader({ images, variantSelections, readExternalLayer })` loads, composes and instantiates a USDA, USDC or USDZ scene through AssetManager. Image decoding uses the optional native image pipeline settings.
 
 `instantiateUsd(asset)` builds a static native scene from authored mesh prims,
 ordered affine transforms and scalar UsdPreviewSurface inputs. It converts
@@ -352,6 +354,8 @@ Pass a single native clip through `animation: { clip, target, nodes }` to write 
 `await exportRenderTargetKtx2(renderer, target)` captures a readable color attachment as KTX2. RGBA8 targets retain their authored transfer function. Linear RGBA16F and RGBA32F targets retain their component precision and HDR range.
 
 `await exportRenderTargetExr(renderer, target, options)` captures a color attachment as a linear RGBA OpenEXR image. RGB from sRGB targets is linearized. Alpha stays linear. The default storage uses full floats for RGBA32F targets and half floats otherwise.
+
+For compact instanced GLB exports, pass an `instances` map to `exportMeshSceneGlb`. Each mesh entry specifies the instance count and a map of local attribute streams. The writer preserves unsigned 32-bit application IDs and declares `EXT_mesh_gpu_instancing` as required.
 
 The optional `fourJS/scene/audio` entry point also exports `AudioBus`. Connect
 sources to its `input`, set ordered effects with `setFilters(nodes)`, and adjust
