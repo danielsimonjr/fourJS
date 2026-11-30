@@ -846,3 +846,58 @@ it("writes authored names in the same slot order as r187 GLTFExporter", async ()
     vi.unstubAllGlobals();
   }
 });
+
+it("matches r187 multi-scene roots and names, with visibility filtering and shared resource indices", async () => {
+  const { Scene: ThreeScene } = await import("three");
+  const geo = new BoxGeometry(),
+    mat = new MeshStandardMaterial();
+  const ng = new BufferGeometry({ positions: new Float32Array(9) }),
+    nm = new StandardMaterial();
+  const roots = [new Group(), new Group(), new Group()],
+    refs = [new ThreeScene(), new ThreeScene(), new ThreeScene()];
+  for (const [i, source] of roots.entries()) {
+    source.name = refs[i].name = "view" + i;
+    if (i === 2) continue;
+    const native = new Mesh(ng, nm),
+      r = new ThreeMesh(geo, mat);
+    native.name = r.name = "mesh" + i;
+    source.add(native);
+    refs[i].add(r);
+    const hidden = new Group(),
+      hiddenRef = new ThreeGroup();
+    hidden.visible = hiddenRef.visible = false;
+    source.add(hidden);
+    refs[i].add(hiddenRef);
+  }
+  installJsonFileReader();
+  try {
+    const ref = (await new GLTFExporter().parseAsync(refs)) as {
+      scenes: { nodes?: number[]; name: string }[];
+      nodes: { name: string }[];
+    };
+    const { createGltfLoader } = await import("@fourjs/assets");
+    const native = JSON.parse(
+      exportMeshSceneGltf(roots, { onlyVisible: true, materials: true }),
+    );
+    expect(native.scenes).toEqual(ref.scenes);
+    expect(native.nodes.map((n: { name: string }) => n.name)).toEqual(
+      ref.nodes.map((n) => n.name),
+    );
+    expect(native.meshes).toHaveLength(1);
+    expect(native.materials).toHaveLength(1);
+    const bytes = exportMeshSceneGlb(roots, { onlyVisible: true });
+    const opened = await new GLTFLoader().parseAsync(bytes, "");
+    expect(opened.scenes.map((s) => s.children.length)).toEqual([1, 1, 0]);
+    const nativeAsset = await createGltfLoader().load(
+      new Response(bytes),
+      "models.glb",
+    );
+    expect(nativeAsset.scenes.map((s) => s.name)).toEqual(
+      roots.map((n) => n.name),
+    );
+    nativeAsset.dispose();
+    expect(() => exportMeshSceneGlb([])).toThrow(/at least one/);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
