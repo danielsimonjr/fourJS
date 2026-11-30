@@ -1,3 +1,4 @@
+import { Lut } from "three/addons/math/Lut.js";
 import { expect, it } from "vitest";
 import { ScalarColorMap } from "../src/index.js";
 it("maps, quantizes and clamps a scalar range and exports a matching legend", () => {
@@ -39,3 +40,21 @@ it("handles finite domains whose span overflows and rejects malformed maps", () 
   ] as const)
     expect(() => new ScalarColorMap(stops)).toThrow();
 });
+
+it.each(["rainbow", "cooltowarm", "blackbody", "grayscale"] as const)(
+  "matches r187 scalar lookups across the %s palette",
+  (palette) => {
+    for (const intervals of [1, 7, 32]) {
+      const native = new ScalarColorMap(palette, intervals).setRange(-3, 5);
+      const ref = new Lut(palette, intervals).setMin(-3).setMax(5);
+      for (let step = -2; step <= intervals * 2 + 2; step++) {
+        const value = -3 + (4 * step) / intervals;
+        const color = native.sample(value, [0, 0, 0]);
+        ref
+          .getColor(value)
+          .toArray()
+          .forEach((channel, i) => expect(color[i]).toBeCloseTo(channel, 12));
+      }
+    }
+  },
+);

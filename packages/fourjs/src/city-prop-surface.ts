@@ -24,7 +24,8 @@
  */
 import type { BufferGeometry } from "@fourjs/geometry";
 import { StandardMaterial } from "@fourjs/materials";
-import { srgbToLinear, type ColorRGB } from "@fourjs/math";
+import type { ColorRGB } from "@fourjs/math";
+import { rgb, mix, scale as mul, smooth } from "./city-surface-color.js";
 import { Texture } from "@fourjs/render";
 import { streetNoise } from "./city-paving.js";
 
@@ -35,34 +36,7 @@ interface Surface {
   metal: number;
   emission?: ColorRGB;
 }
-const palette = new Map<number, ColorRGB>();
-function rgb(hex: number): ColorRGB {
-  let c = palette.get(hex);
-  if (!c) {
-    c = [
-      srgbToLinear(((hex >>> 16) & 255) / 255),
-      srgbToLinear(((hex >>> 8) & 255) / 255),
-      srgbToLinear((hex & 255) / 255),
-    ];
-    palette.set(hex, c);
-  }
-  return c;
-}
-const mix = (a: ColorRGB, b: ColorRGB, t: number): ColorRGB => [
-  a[0] + (b[0] - a[0]) * t,
-  a[1] + (b[1] - a[1]) * t,
-  a[2] + (b[2] - a[2]) * t,
-];
-const mul = (a: ColorRGB, t: number): ColorRGB => [
-  a[0] * t,
-  a[1] * t,
-  a[2] * t,
-];
 const fract = (x: number) => x - Math.floor(x);
-function smooth(a: number, b: number, x: number) {
-  const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-}
 function turbulence(x: number, y: number, z: number, octaves = 2) {
   let sum = 0,
     weight = 1;
