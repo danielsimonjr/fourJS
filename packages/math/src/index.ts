@@ -59,3 +59,9 @@ export {
   rgbLuminance,
   type RgbColorSpace,
 } from "./rgb-spaces.js";
+export {
+  sampleRotation,
+  sampleUnitDirection,
+  sampleVectorComponents,
+  type UniformRandomSource,
+} from "./random-spatial.js";
