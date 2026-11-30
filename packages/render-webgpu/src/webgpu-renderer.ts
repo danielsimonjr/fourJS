@@ -3309,9 +3309,10 @@ export class WebgpuRenderer implements Renderer {
     geometry: CacheableGeometry,
     buffer: WgpuComputeBuffer | null,
     offset = 0,
+    commandCount = 1,
   ): void {
     this.#computeDevice("setIndirectDraw");
-    this.#geometries!.setIndirectDraw(geometry, buffer, offset);
+    this.#geometries!.setIndirectDraw(geometry, buffer, offset, commandCount);
   }
 
   /**
