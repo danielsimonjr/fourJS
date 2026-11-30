@@ -551,6 +551,11 @@ export {
   type EnvironmentLight,
 } from "./environment-light.js";
 export { projectCubeToSH } from "./cube-spherical-harmonics.js";
+export {
+  bindNodeEnvironment,
+  resolveNodeEnvironment,
+  type NodeEnvironmentBinding,
+} from "./node-environment.js";
 export { createPrefilteredEnvironment } from "./prefilter-environment.js";
 export { createIesTexture } from "./ies-texture.js";
 export {
