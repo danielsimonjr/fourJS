@@ -62,7 +62,7 @@ it("applies ordered affine and inverse pivot ops and resets inherited transforms
   const x =
     await usd(`def Xform "A" {double3 xformOp:translate=(1,2,3) token[] xformOpOrder=["xformOp:translate"]
 def Xform "B" { double3 xformOp:translate:pivot=(1,2,3) double3 xformOp:scale=(2,2,2) double3 xformOp:rotateZYX=(0,0,0) double xformOp:rotateX=0 quatf xformOp:orient=(1,0,0,0) matrix4d xformOp:transform=((1,0,0,0),(0,1,0,0),(0,0,1,0),(4,5,6,1))
-token[] xformOpOrder=["!resetXformStack!","xformOp:transform","xformOp:rotateX","xformOp:orient","xformOp:rotateZYX","xformOp:translate:pivot","xformOp:scale","!invert!xformOp:translate:pivot"] }
+token[] xformOpOrder=["xformOp:scale","!resetXformStack!","xformOp:transform","xformOp:rotateX","xformOp:orient","xformOp:rotateZYX","xformOp:translate:pivot","xformOp:scale","!invert!xformOp:translate:pivot"] }
 class "Template" {} def Xform "Hidden" (active=false) {}
 }`);
   expect(
