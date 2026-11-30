@@ -308,3 +308,6 @@ export {
 export { createGcodeLoader, type GcodeAsset } from "./gcode.js";
 
 export { createMd2Loader, type Md2Asset } from "./md2.js";
+
+export { createUsdLoader, type UsdAsset } from "./usd.js";
+export type { UsdValue, UsdProperty, UsdPrim, UsdLayer } from "./usda.js";
