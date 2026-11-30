@@ -78,3 +78,11 @@ export {
   type PrimitivePickOptions,
   type PrimitivePickSurface,
 } from "./primitive-pick.js";
+
+export {
+  TransformControls,
+  type TransformAxis,
+  type TransformMode,
+  type TransformSpace,
+  type TransformControlOptions,
+} from "./transform-controls.js";

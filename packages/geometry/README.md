@@ -211,6 +211,8 @@ const material = shader.build();
 
 The normalization flag maps unsigned integers to [0, 1] and signed integers to [-1, 1]. Float32 storage passes through unchanged. After editing a stream in place, assign `weight.needsUpdate = true` or call `weight.markDirty()` to upload its new contents on the next draw. Missing streams and mismatched declarations suppress that draw.
 
+GLB export writes each named vertex-rate `BufferAttribute` as an application semantic with an underscore prefix. Imported attributes retain their original `semantic` through geometry cloning. `instantiateGltf` strips the first underscore for shader access and assigns collision-free names such as `gltfAttribute0` when a source name cannot be a native input. Use `geometry.attributes?.entries()` to inspect the native names and source semantics. glTF vertex attributes support FLOAT and signed or unsigned BYTE/SHORT components. Per-instance data uses the separate instancing extension.
+
 ### World-diameter lines
 
 `worldWideLineGeometry(points, { width, near, viewFromLocal, perspective, dash, cap })` builds camera-specific triangles with a physical world diameter. Pass the camera view matrix multiplied by the model world matrix and its near plane. Build a mesh for each distinct view and rebuild after either transform changes. Solid paths default to round ends; dashes default to butt ends. Dash size, gap and phase use untransformed path distance. Physical width is independent of model scale and viewport resolution.

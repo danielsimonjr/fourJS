@@ -538,6 +538,22 @@ export function registerGpuReadbackTest(): void {
     expect(r.atlas).toEqual(r.reduced);
     expect(r.reset).toEqual(r.pcf);
   });
+  test("static temporal antialiasing resolves r187 subpixel edge coverage", async ({
+    page,
+  }, info) => {
+    const r = await page.evaluate(
+      (b) => window.fourTemporalAAProbe!(b as "webgl" | "webgpu"),
+      info.project.name === "webgpu" ? "webgpu" : "webgl",
+    );
+    expect(r.first).toEqual([255, 8, 0]);
+    expect(r.end[0]).toBe(255);
+    expect(r.end[2]).toBe(0);
+    expect(r.refFirst).toEqual(r.first);
+    expect(r.refEnd[1]).toBeGreaterThan(r.first[1]);
+    expect(Math.abs(r.end[1] - r.refEnd[1])).toBeLessThanOrEqual(1);
+    expect(r.held).toEqual(r.end);
+    expect(r.reset).toEqual(r.first);
+  });
   test("afterimage history preserves motion, per-channel decay, HDR and resets", async ({
     page,
   }, info) => {
