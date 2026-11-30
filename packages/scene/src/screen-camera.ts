@@ -367,6 +367,7 @@ export class ScreenCamera extends Camera {
    * dispatching to an override — `PerspectiveCamera`'s pattern.
    */
   #writeProjection(depthRange: DepthRange): void {
+    this.projectionDepthRange = depthRange;
     assertPixels(this.width, "width");
     assertPixels(this.height, "height");
     assertPixels(this.resolution, "resolution");

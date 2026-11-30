@@ -18,7 +18,7 @@ export type {
 } from "./camera.js";
 export { frameCameraWindow } from "./window-camera.js";
 export { getCameraViewBounds, getCameraViewSize } from "./camera-framing.js";
-export { Camera, OrthographicCamera, PerspectiveCamera } from "./camera.js";
+export { Camera, copyCameraProjection, OrthographicCamera, PerspectiveCamera } from "./camera.js";
 export type {
   ScreenCameraOptions,
   ScreenOrigin,
