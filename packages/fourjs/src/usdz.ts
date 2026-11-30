@@ -70,6 +70,8 @@ function drawStreams(g: BufferGeometry, range: GeometryDrawRange) {
 export interface UsdzExportOptions {
   /** Omit invisible nodes and their descendants, including their geometry, materials and rigs. */
   readonly onlyVisible?: boolean;
+  /** Maximum packaged image edge. Oversized images preserve aspect ratio and use nearest texels. */
+  readonly maxTextureSize?: number;
   /** Transform and morph-weight tracks for the stage timeline. */
   readonly animation?: MeshSceneClip;
   /** Samples per second for curved transform and morph-weight tracks and composed skeletal motion. Defaults to 60. */
@@ -176,7 +178,7 @@ export function exportMeshSceneUsdz(
     );
   }
   const images: UsdzEntry[] = [];
-  const writeMaterial = usdMaterialWriter(images);
+  const writeMaterial = usdMaterialWriter(images, options.maxTextureSize);
   const materials = new Map<
     LitMaterial | StandardMaterial | UnlitMaterial,
     string
