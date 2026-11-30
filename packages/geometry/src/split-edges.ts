@@ -8,6 +8,7 @@ export function splitMeshEdges(
   source: BufferGeometry,
   cutoffAngle = Math.PI / 3,
   keepNormals = true,
+  weldTolerance = 1e-4,
 ): BufferGeometry {
   if (
     source.disposed ||
@@ -19,9 +20,16 @@ export function splitMeshEdges(
     throw new RangeError(
       "Edge splitting requires live triangle geometry and a cutoff angle in [0, π].",
     );
+  if (!Number.isFinite(weldTolerance) || weldTolerance < 0)
+    throw new RangeError("Edge weld tolerance must be finite and nonnegative.");
   const mesh = source.indices
     ? source
-    : weldGeometryStreams(source, 0, keepNormals);
+    : weldGeometryStreams(
+        source,
+        weldTolerance,
+        keepNormals,
+        weldTolerance > 0,
+      );
   try {
     return splitIndexed(mesh, Math.cos(cutoffAngle) - 0.001, keepNormals);
   } finally {
