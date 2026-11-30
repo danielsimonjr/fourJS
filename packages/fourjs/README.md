@@ -295,3 +295,8 @@ Call `instantiateTds(asset, resolveTexture)` to build a scene from a decoded 3D 
 `instantiateUsd(asset)` builds a static native scene from authored mesh prims,
 ordered affine transforms and scalar UsdPreviewSurface inputs. It converts
 stage units to metres, preserves face-varying seams, and exposes prims by path.
+
+`instantiateTexturedUsd(asset, { decode, readExternalImage })` also follows
+UsdUVTexture, UsdPrimvarReader_float2 and UsdTransform2d connections. Pass
+the image decoder used by the asset pipeline. Packaged images resolve inside
+the USDZ archive. Standalone layers can resolve images via the optional callback.

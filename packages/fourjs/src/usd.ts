@@ -8,6 +8,8 @@ import { usdNumbers, usdGeometry } from "./usd-geometry.js";
 /** A native USD hierarchy with path lookup and owned mesh resources. */
 export interface UsdInstance {
   readonly scene: Group;
+  /** Preview Surface shader for each bound native material. */
+  readonly shaders: ReadonlyMap<StandardMaterial, UsdPrim>;
   readonly nodes: ReadonlyMap<string, Group>;
   readonly meshes: readonly Mesh<StandardMaterial>[];
   dispose(): void;
@@ -66,6 +68,7 @@ function transform(prim: UsdPrim) {
 
 /** Builds the static polygonal scene at the layer's authored default values. */
 export function instantiateUsd(asset: UsdAsset): UsdInstance {
+  const shaders = new Map<StandardMaterial, UsdPrim>();
   const scene = new Group(),
     nodes = new Map<string, Group>(),
     meshes: Mesh<StandardMaterial>[] = [];
@@ -145,6 +148,7 @@ export function instantiateUsd(asset: UsdAsset): UsdInstance {
             (a < 1 || !!geom.colors?.some((v, i) => i % 4 === 3 && v < 1)),
           vertexColors: !!geom.colors,
         });
+        if (shader) shaders.set(material, shader);
         const mesh = new Mesh(geom, material);
         meshes.push(mesh);
         mesh.name = prim.name;
@@ -163,5 +167,5 @@ export function instantiateUsd(asset: UsdAsset): UsdInstance {
     dispose();
     throw error;
   }
-  return { scene, nodes, meshes, dispose };
+  return { scene, nodes, meshes, shaders, dispose };
 }

@@ -1,0 +1,83 @@
+import { readFile } from "node:fs/promises";
+import { createUsdLoader, createBoundedPngDecoder } from "@fourjs/assets";
+import { expect, it } from "vitest";
+import { instantiateTexturedUsd } from "../src/index.js";
+const fixture = (name: string) =>
+  readFile(new URL("./fixtures/usd/" + name, import.meta.url));
+const decode = await createBoundedPngDecoder({
+  wasmBinary: Uint8Array.from(
+    await readFile(
+      new URL(
+        "../../assets/tests/fixtures/squoosh-png-3.1.1.wasm",
+        import.meta.url,
+      ),
+    ),
+  ),
+});
+const asset = (b: string | Buffer) =>
+  createUsdLoader().load(
+    new Response(typeof b === "string" ? b : Uint8Array.from(b).buffer),
+    "painted.usda",
+  );
+it.each(["usda", "usdz"])(
+  "loads an OpenUSD Preview Surface graph from %s",
+  async (ext) => {
+    let requests = 0;
+    const x = await instantiateTexturedUsd(
+      await asset(await fixture("painted." + ext)),
+      {
+        decode,
+        readExternalImage: async (file) => {
+          requests++;
+          return fixture(file);
+        },
+      },
+    );
+    const material = x.meshes[0].material;
+    expect(requests).toBe(ext === "usda" ? 1 : 0);
+    expect(material.map!.wrapS).toBe("mirrored-repeat");
+    expect(material.map!.wrapT).toBe("repeat");
+    expect(material.map!.data![3]).toBe(32);
+    expect([...material.metalRoughnessMap!.data!]).toEqual([
+      255, 0, 128, 255, 255, 255, 0, 255,
+    ]);
+    expect(material.metalness).toBe(1);
+    expect(material.roughness).toBe(1);
+    expect(material.textureTransformRows![3]).toBe(1);
+    expect(material.textureTransformRows![2]).toBeCloseTo(0.1);
+    expect(material.textureTransformRows![4]).toBeCloseTo(1);
+    expect(material.alphaCutoff).toBe(0.25);
+    expect(material.transparent).toBe(false);
+    const texture = material.map!;
+    x.dispose();
+    expect(texture.disposed).toBe(true);
+  },
+);
+it.each([
+  ["source", "Sample.outputs:rgb", "Missing.outputs:rgb"],
+  ["rotation", "inputs:rotation = 90", 'inputs:rotation = "bad"'],
+  ["coordinate", '"st1"', '"uvUnknown"'],
+  ["file", "@chips.png@", "3"],
+  ["channel", "Sample.outputs:rgb", "Sample.outputs:q"],
+])("rejects invalid %s", async (_label, a, b) => {
+  const layer = await fixture("painted.usda");
+  await expect(
+    instantiateTexturedUsd(await asset(layer.toString().replace(a, b)), {
+      decode,
+      readExternalImage: fixture,
+    }),
+  ).rejects.toThrow();
+});
+it("rejects absent external resolution and an aggregate image limit", async () => {
+  const stage = await asset(await fixture("painted.usda"));
+  await expect(instantiateTexturedUsd(stage, { decode })).rejects.toThrow(
+    "resolver",
+  );
+  await expect(
+    instantiateTexturedUsd(stage, {
+      decode,
+      readExternalImage: fixture,
+      maximumDecodedBytes: 15,
+    }),
+  ).rejects.toThrow();
+});
