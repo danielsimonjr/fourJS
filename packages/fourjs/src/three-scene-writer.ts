@@ -1,6 +1,6 @@
 import type { BufferGeometry } from "@fourjs/geometry";
 import { Material, StandardMaterial, UnlitMaterial } from "@fourjs/materials";
-import { linearToSrgb } from "@fourjs/math";
+import { Matrix4, linearToSrgb } from "@fourjs/math";
 import { Mesh, Renderable, getSceneBackgroundColor } from "@fourjs/render";
 import {
   Bone,
@@ -9,8 +9,10 @@ import {
   PerspectiveCamera,
   OrthographicCamera,
   type Node,
+  type Skeleton,
 } from "@fourjs/scene";
 
+import { threeSkinBinding } from "./three-object-rigs.js";
 import { threeCameraLens } from "./three-camera-writer.js";
 
 type Fields = Record<string, unknown>;
@@ -178,7 +180,13 @@ export function writeThreeObject(
 ) {
   const geometries = new Map<BufferGeometry, Fields>();
   const materials = new Map<Material, Fields>();
+  const rigs = new Map<
+    Skeleton,
+    { uuid: string; bones: string[]; boneInverses: number[][] }
+  >();
+  const emitted = new Set<Node>();
   function encode(node: Node): Fields {
+    emitted.add(node);
     node.transform.updateLocalMatrix();
     const result: Fields = {
       uuid: node.id,
@@ -208,16 +216,41 @@ export function writeThreeObject(
       if (bg) result.background = color(bg);
     } else if (node.constructor === Mesh || node.constructor === Renderable) {
       const mesh = node as Renderable<Material | readonly Material[]>;
-      const g = mesh.geometry;
+      const g = mesh instanceof Mesh ? mesh.bindGeometry : mesh.geometry;
       const slots = mesh.material;
-      if (mesh instanceof Mesh && mesh.skeleton)
-        throw new TypeError("Three scene export requires an unskinned mesh.");
+
       result.type =
         g.mode === "lines"
           ? "LineSegments"
           : g.mode === "points"
             ? "Points"
             : "Mesh";
+      if (mesh instanceof Mesh && mesh.skeleton) {
+        const rig = mesh.skeleton;
+        if (!g.joints || !g.weights || g.mode !== "triangles")
+          throw new TypeError(
+            "Three skinned meshes require weighted triangle geometry.",
+          );
+        let record = rigs.get(rig);
+        if (!record) {
+          const bones = rig.bones.map((bone) => bone.id);
+          record = {
+            uuid: "skeleton-" + mesh.id,
+            bones,
+            boneInverses: bones.map((_, i) =>
+              Array.from(rig.inverseBindMatrices.subarray(16 * i, 16 * i + 16)),
+            ),
+          };
+          rigs.set(rig, record);
+        }
+        const binding = threeSkinBinding(rig, mesh);
+        Object.assign(result, {
+          type: "SkinnedMesh",
+          skeleton: record.uuid,
+          bindMode: binding?.detached ? "detached" : "attached",
+          bindMatrix: Array.from((binding?.matrix ?? new Matrix4()).elements),
+        });
+      }
       if (!geometries.has(g)) geometries.set(g, geometryRecord(g));
       const material = (m: Material) => {
         if (!materials.has(m))
@@ -246,9 +279,15 @@ export function writeThreeObject(
     return result;
   }
   const object = encode(root);
+  for (const rig of rigs.keys())
+    if (rig.bones.some((bone) => !emitted.has(bone)))
+      throw new RangeError(
+        "Three skeleton references a bone outside the exported hierarchy.",
+      );
   return {
     metadata: { version: 4.7, type: "Object", generator: "fourJS" },
     object,
+    skeletons: Array.from(rigs.values()),
     geometries: Array.from(geometries.values()),
     materials: Array.from(materials.values()),
     textures: options.textures,

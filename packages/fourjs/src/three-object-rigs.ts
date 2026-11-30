@@ -59,6 +59,13 @@ class BoundSkeleton extends Skeleton {
   }
 }
 
+/** Returns a Three-authored per-mesh bind frame, when the mesh came from ObjectLoader JSON. */
+export function threeSkinBinding(skeleton: Skeleton, mesh: Node) {
+  return skeleton instanceof BoundSkeleton
+    ? skeleton.bindings.get(mesh)
+    : undefined;
+}
+
 /** Collects deferred mesh links until all joint UUIDs exist in the imported hierarchy. */
 export class ThreeObjectRigs {
   readonly pending = new Map<ImportedMesh, Doc>();

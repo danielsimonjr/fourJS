@@ -9,7 +9,7 @@ import {
 } from "@fourjs/scene";
 import { UnlitMaterial, StandardMaterial } from "@fourjs/materials";
 import { Vector3 } from "@fourjs/math";
-import { parseThreeObject } from "../src/index.js";
+import { parseThreeObject, writeThreeObject } from "../src/index.js";
 
 function triangle() {
   const g = new THREE.BufferGeometry();
@@ -227,5 +227,39 @@ it("validates instance stream capacities and skips inactive matrix slots", () =>
   instance.setColorAt(0, new THREE.Color(0.5, 1, 1));
   const asset = parseThreeObject(instance.toJSON());
   expect(asset.root.children).toHaveLength(2);
+  asset.dispose();
+});
+
+it("writes shared attached and detached skin bindings that upstream r187 reposes identically", () => {
+  const fixture = skinned(),
+    asset = parseThreeObject(fixture.wire);
+  const encoded = writeThreeObject(asset.root);
+  const reference = new THREE.ObjectLoader().parse(
+    JSON.parse(JSON.stringify(encoded)),
+  );
+  const [a, b, root] = reference.children as [
+    THREE.SkinnedMesh,
+    THREE.SkinnedMesh,
+    THREE.Bone,
+  ];
+  expect(a.skeleton).toBe(b.skeleton);
+  expect(b.skeleton.bones[1]).toBe(root.children[0]);
+  expect(a.geometry).toBe(b.geometry);
+  expect(a.material).toBe(b.material);
+  expect(b.bindMode).toBe("detached");
+  for (const angle of [0, 0.7]) {
+    fixture.tip.rotation.z = angle;
+    root.children[0].rotation.z = angle;
+    fixture.scene.updateMatrixWorld(true);
+    reference.updateMatrixWorld(true);
+    for (const [index, source] of [fixture.a, fixture.b].entries()) {
+      const actual = [a, b][index].getVertexPosition(0, new THREE.Vector3());
+      const expected = source.getVertexPosition(0, new THREE.Vector3());
+      expect(actual.distanceTo(expected)).toBeLessThan(1e-6);
+    }
+  }
+  expect(() => writeThreeObject(asset.nodes.get(fixture.a.uuid)!)).toThrow(
+    /outside/,
+  );
   asset.dispose();
 });
