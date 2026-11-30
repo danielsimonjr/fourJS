@@ -5,6 +5,7 @@ export function splitMeshPolygon(
   emit: (face: number[]) => void,
   reserve: (bytes: number) => void,
   reject: (reason: string) => never,
+  outputIds = ids,
 ) {
   const component = (i: number, k: number) =>
     positions[ids[i] * 3 + k] - positions[ids[0] * 3 + k];
@@ -34,7 +35,7 @@ export function splitMeshPolygon(
       (_, i) => turn(i, (i + 1) % ids.length, (i + 2) % ids.length) >= 0,
     )
   ) {
-    emit(ids);
+    emit(outputIds);
     return;
   }
   if (ids.length > 512)
@@ -60,12 +61,12 @@ export function splitMeshPolygon(
         )
       )
         continue;
-      emit([ids[a], ids[b], ids[c]]);
+      emit([outputIds[a], outputIds[b], outputIds[c]]);
       ring.splice(j, 1);
       clipped = true;
       break;
     }
     if (!clipped) reject("Invalid concave mesh polygon.");
   }
-  emit(ring.map((i) => ids[i]));
+  emit(ring.map((i) => outputIds[i]));
 }

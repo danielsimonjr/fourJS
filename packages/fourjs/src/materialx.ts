@@ -27,6 +27,92 @@ export function instantiateMaterialXSurface(
     color[1] * weight,
     color[2] * weight,
   ];
+  if (surface.category === "gltf_pbr") {
+    const base = rgb("base_color", 1),
+      mode = Math.round(scalar("alpha_mode", 0));
+    const alpha = mode === 0 ? 1 : scalar("alpha", 1),
+      transmission = scalar("transmission", 0);
+    const film = scalar("iridescence_thickness", 100);
+    return new StandardMaterial({
+      baseColor: [...base, alpha],
+      transparent: mode === 2 || transmission > 0,
+      alphaCutoff: mode === 1 ? scalar("alpha_cutoff", 0.5) : null,
+      metalness: scalar("metallic", 1),
+      roughness: scalar("roughness", 1),
+      specularIntensity: scalar("specular", 1),
+      specularColor: rgb("specular_color", 1),
+      ior: scalar("ior", 1.5),
+      emissive: scale(rgb("emissive", 0), scalar("emissive_strength", 1)),
+      transmission,
+      thickness: scalar("thickness", 0) || (transmission ? 1 : 0),
+      attenuationColor: rgb("attenuation_color", 1),
+      attenuationDistance: surface.inputs.has("attenuation_distance")
+        ? scalar("attenuation_distance", 1)
+        : surface.inputs.has("attenuation_color")
+          ? 1
+          : Infinity,
+      dispersion: scalar("dispersion", 0),
+      anisotropy: scalar("anisotropy_strength", 0),
+      anisotropyRotation: scalar("anisotropy_rotation", 0),
+      iridescence: scalar("iridescence", 0),
+      iridescenceIOR: scalar("iridescence_ior", 1.3),
+      iridescenceThicknessRange: [film, film],
+      clearcoat: scalar("clearcoat", 0),
+      clearcoatRoughness: scalar("clearcoat_roughness", 0),
+      sheenColor: rgb("sheen_color", 0),
+      sheenRoughness: scalar("sheen_roughness", 0),
+    });
+  }
+  if (surface.category === "open_pbr_surface") {
+    const base = scale(rgb("base_color", 0.8), scalar("base_weight", 1));
+    const opacity = scalar("geometry_opacity", 1),
+      transmission = scalar("transmission_weight", 0),
+      depth = scalar("transmission_depth", 0);
+    const coatIOR = scalar("coat_ior", 1.6),
+      fresnel = ((coatIOR - 1) / (coatIOR + 1)) ** 2;
+    const film = scalar("thin_film_thickness", 0.5) * 1000;
+    const dispersion = scalar("transmission_dispersion_scale", 0);
+    return new StandardMaterial({
+      baseColor: [...base, 1],
+      opacity,
+      transparent: opacity < 1 || transmission > 0,
+      roughness: scalar("specular_roughness", 0.3),
+      metalness: scalar("base_metalness", 0),
+      specularIntensity: scalar("specular_weight", 1),
+      specularColor: rgb("specular_color", 1),
+      ior: scalar("specular_ior", 1.5),
+      anisotropy: scalar("specular_roughness_anisotropy", 0),
+      clearcoat: Math.min(
+        1,
+        Math.max(0, (scalar("coat_weight", 0) * fresnel) / 0.04),
+      ),
+      clearcoatRoughness: scalar("coat_roughness", 0),
+      sheenColor: scale(rgb("fuzz_color", 1), scalar("fuzz_weight", 0)),
+      sheenRoughness: scalar("fuzz_roughness", 0.5) ** 1.5,
+      transmission,
+      attenuationColor: rgb("transmission_color", 1),
+      attenuationDistance: depth || Infinity,
+      thickness: transmission
+        ? depth
+          ? scalar("geometry_thin_walled", 0)
+            ? 0
+            : depth
+          : 1
+        : 0,
+      dispersion:
+        transmission && dispersion
+          ? (dispersion * 20) /
+            scalar("transmission_dispersion_abbe_number", 20)
+          : 0,
+      iridescence: scalar("thin_film_weight", 0),
+      iridescenceIOR: scalar("thin_film_ior", 1.4),
+      iridescenceThicknessRange: [film, film],
+      emissive: scale(
+        rgb("emission_color", 1),
+        scalar("emission_luminance", 0),
+      ),
+    });
+  }
   const base = scale(rgb("base_color", 0.8), scalar("base", 1)),
     coat = scalar("coat", 0),
     coatColor = rgb("coat_color", 1);
