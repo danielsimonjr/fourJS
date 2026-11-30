@@ -21,3 +21,5 @@ Implements §79–80 of [`docs/SPECIFICATION.md`](../../docs/SPECIFICATION.md); 
 Unit tests are colocated in `tests/` per §92.
 
 Workspace name `@fourjs/serialization`; publishes as `@danielsimonjr/fourjs-serialization`.
+
+Scene documents preserve native LOD groups alongside ordinary groups. Each level records its direct child ID, distance, and hysteresis. Loading reconnects those references after restoring the children, retaining their authored order and the group's automatic switching setting. Camera-specific selection starts fresh when the document loads.

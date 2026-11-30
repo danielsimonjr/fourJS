@@ -168,3 +168,15 @@ export {
   createNamedMorphClips,
   type MorphSequenceOptions,
 } from "./morph-sequence.js";
+
+export {
+  BezierKeyframeTrack,
+  type BezierKeyframeOptions,
+} from "./bezier-track.js";
+
+export { AnimationActionMixer } from "./action-mixer.js";
+export {
+  AnimationAction,
+  type ActionLoop,
+  type AnimationActionEvent,
+} from "./action.js";
