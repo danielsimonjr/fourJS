@@ -335,6 +335,9 @@ export {
   createNrrdLoader,
   sliceNrrd,
   renderNrrdSlice,
+  nrrdVoxelIndex,
+  nrrdVoxelCoordinates,
+  nrrdValueRange,
   nrrdWorldPoint,
   type NrrdVolume,
 } from "./nrrd.js";
