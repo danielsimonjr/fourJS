@@ -28,6 +28,8 @@ export interface BufferPlaybackContext<B, D> {
  * positional panner. Playback positions and loop bounds are in buffer seconds.
  */
 export class AudioBufferPlayer<B extends TimedBuffer, D> {
+  /** Called after the active voice finishes naturally or reaches its scheduled stop. */
+  onEnded?: () => void;
   private voice?: BufferVoice<B, D>;
   private ended?: () => void;
   private offset = 0;
@@ -152,6 +154,7 @@ export class AudioBufferPlayer<B extends TimedBuffer, D> {
       if (this.voice === voice) {
         this.release(false);
         this.offset = 0;
+        this.onEnded?.();
       }
     };
     voice.addEventListener("ended", ended);

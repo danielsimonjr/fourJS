@@ -302,6 +302,7 @@ buffer seconds and follows `playbackRate` changes. `setLoop(true, start, end)`
 plays the intro and repeats the specified interval. An explicit offset passed
 to `play(offset)` starts a stopped or paused player at that position. `stop()`
 disconnects the player's source and returns the playhead to zero.
+Assign `player.onEnded` to run a callback after natural completion or a scheduled stop. The callback can start the next playback immediately.
 
 Route the player through an `AnalyserNode` and pass that node to
 `new AudioFrequencyAnalyser(node, fftSize)` to inspect its FFT magnitudes.
