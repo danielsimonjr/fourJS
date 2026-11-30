@@ -566,6 +566,23 @@ describe("review fixes", () => {
     expect(ctx.named("save")).toHaveLength(ctx.named("restore").length);
   });
 
+  it("prepares a drawable once per frame for both feedback checks and all viewports", async () => {
+    const { renderer, camera, ctx } = await make();
+    const mesh = triangle();
+    const reads = vi.spyOn(mesh, "geometry", "get");
+    const scene = root(mesh);
+    renderer.render(scene, [view(camera)]);
+    const single = reads.mock.calls.length;
+    expect(single).toBeGreaterThan(0);
+    reads.mockClear();
+    renderer.render(scene, [
+      view(camera, { id: "a" }),
+      view(camera, { id: "b" }),
+    ]);
+    expect(reads).toHaveBeenCalledTimes(single);
+    expect(ctx.calls.filter((call) => call === "fill()")).toHaveLength(3);
+  });
+
   it("refuses feedback before any view paints", async () => {
     const surface = new FakeSurface();
     const renderer = new Canvas2dRenderer({

@@ -44,7 +44,7 @@ import { Matrix4, linearToSrgb } from "@fourjs/math";
 import {
   buildInterpolatedRenderList,
   buildRenderList,
-  buildViewRenderList,
+  buildUnculledViewRenderList,
   type RenderInterpolation,
   type RenderItem,
   type RenderStatistics,
@@ -301,7 +301,11 @@ export class SvgRenderer implements Renderer {
       camera.updateViewMatrix();
       viewProjection.copy(camera.projectionMatrix).multiply(camera.viewMatrix);
       const m = viewProjection.elements;
-      const viewItems = buildViewRenderList(items, view, this.#viewList);
+      const viewItems = buildUnculledViewRenderList(
+        items,
+        view,
+        this.#viewList,
+      );
       for (const item of viewItems) {
         if (item.kind !== "unlit" || item.geometry.mode !== "triangles") {
           this.skippedItems += 1;
