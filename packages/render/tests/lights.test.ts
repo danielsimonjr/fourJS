@@ -4,6 +4,7 @@ import {
   DirectionalLight,
   Group,
   HemisphereLight,
+  RectAreaLight,
   LightProbe,
   PointLight,
   Scene,
@@ -788,4 +789,30 @@ describe("extra directional lights and light layers (W5.1)", () => {
       ]),
     ).toBe(5);
   });
+});
+
+it("packs a transformed rectangle into one positional slot with light layers and independent radiance", () => {
+  const scene = new Scene(),
+    group = new Group();
+  const rect = new RectAreaLight({
+    width: 2,
+    height: 4,
+    color: [0.5, 1, 0],
+    intensity: 3,
+  });
+  group.position.set(3, 0, -2);
+  group.scale.set(2, 3, 1);
+  rect.layers = 2;
+  scene.add(group);
+  group.add(rect);
+  const lights = createSceneLights();
+  expect(collectSceneLights(scene, lights, 1).punctualCount).toBe(0);
+  collectSceneLights(scene, lights, 2);
+  expect(lights.punctualCount).toBe(1);
+  expect(Array.from(lights.punctualPositions.slice(0, 3))).toEqual([3, 0, -2]);
+  expect(Array.from(lights.punctualDirections.slice(0, 3))).toEqual([2, 0, 0]);
+  expect(Array.from(lights.punctualColors.slice(0, 3))).toEqual([1.5, 3, 0]);
+  expect(Array.from(lights.punctualParams.slice(0, 4))).toEqual([0, 6, 0, -1]);
+  group.visible = false;
+  expect(collectSceneLights(scene, lights).punctualCount).toBe(0);
 });
