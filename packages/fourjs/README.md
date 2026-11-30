@@ -589,7 +589,6 @@ writeThreeCamera exports a native perspective or orthographic camera hierarchy t
 
 Three shader node JSON can be imported with `parseThreeShaderNode(input, builder)`. The result exposes the native expression, its initial uniform values and the mapping from authored uniform UUIDs to update names. `parseThreeMaterial` and `parseThreeObject` accept supported MeshBasicNodeMaterial color and opacity graphs. A shared uniform remains linked across materials within the same imported scene. [Loader module inventory and supported nodes](../../docs/guides/three-loader-modules.md)
 
-
 ### Detailed skyscrapers
 
 `createSkyscraper({seed: 12, totalHeight: 60})` builds a native mesh with nine physical material zones. Its chamfered footprint, whole-floor tiers, setbacks and projecting piers determine the window runs. The base can have individual storefronts and awnings or a two-storey arcade with open arches. Air conditioners, cornices and crown finials are geometry. Call `building.dispose()` to release the generated mesh, geometry, textures and materials.
