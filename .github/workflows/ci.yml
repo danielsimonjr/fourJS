@@ -216,6 +216,11 @@ jobs:
           bun run graph:duplicates
           bun run graph:test
 
+      # This Arm runner has spare time while x64 unit tests and Chromium shards run.
+      - name: Cross-package integration suites
+        if: *eligible
+        run: bun run test:suites tests/integration/
+
       - name: Build API docs
         if: *eligible
         run: bun run docs
@@ -264,9 +269,9 @@ jobs:
         run: bun run test
 
       # Keep the cross-package deterministic SVG golden on its original x64 architecture.
-      - name: Cross-package test suites
+      - name: Cross-package deterministic and remaining suites
         if: *eligible
-        run: bun run test:suites
+        run: bun run test:suites --exclude 'tests/integration/**'
 
       - *release_verification
 
