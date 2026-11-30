@@ -343,6 +343,18 @@ export { sampleColladaMorph, type ColladaMorph } from "./collada-morph.js";
 export { type ColladaSkin, type ColladaSkinInstance } from "./collada-skin.js";
 export { sampleColladaSkin } from "./collada-skin-pose.js";
 export {
+  sampleColladaTrack,
+  type ColladaAnimationTrack,
+  type ColladaAnimationClip,
+} from "./collada-animation.js";
+
+export { applyColladaTransformAnimation } from "./collada-visual.js";
+
+export type {
+  ColladaMaterial,
+  ColladaTextureBinding,
+} from "./collada-material.js";
+export {
   createUltraHdrLoader,
   type UltraHdrImage,
   type UltraHdrLoaderOptions,

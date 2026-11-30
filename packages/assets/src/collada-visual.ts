@@ -3,6 +3,15 @@ import {
   type ColladaSkin,
   type ColladaSkinInstance,
 } from "./collada-skin.js";
+import {
+  readColladaMaterials,
+  type ColladaMaterial,
+} from "./collada-material.js";
+import {
+  readColladaAnimations,
+  sampleColladaTrack,
+  type ColladaAnimationClip,
+} from "./collada-animation.js";
 import { readColladaMorphs, type ColladaMorph } from "./collada-morph.js";
 import {
   readColladaOptics,
@@ -14,6 +23,7 @@ import {
   type Element,
   children,
   local,
+  integer,
   numbers,
   reject,
 } from "./collada-xml.js";
@@ -24,9 +34,12 @@ import { multiplyModelMatrices } from "./model-matrix.js";
 export interface ColladaGeometryInstance {
   geometry: string;
   materials: ReadonlyMap<string, string>;
+  /** Texture-coordinate semantic to UV set for each bound material symbol. */
+  textureCoordinates: ReadonlyMap<string, ReadonlyMap<string, number>>;
 }
 /** Local column-major transform in the document's authored coordinates. */
 export interface ColladaSceneNode {
+  transforms: { kind: string; sid?: string; values: readonly number[] }[];
   id?: string;
   name?: string;
   sid?: string;
@@ -41,6 +54,8 @@ export interface ColladaSceneNode {
 }
 /** Selected hierarchy, document units and shared geometry library. */
 export interface ColladaScene {
+  materials: ReadonlyMap<string, ColladaMaterial>;
+  animations: readonly ColladaAnimationClip[];
   cameras: ReadonlyMap<string, ColladaCamera>;
   lights: ReadonlyMap<string, ColladaLight>;
   skins: ReadonlyMap<string, ColladaSkin>;
@@ -66,10 +81,9 @@ function cross(a: number[], b: number[]) {
     a[0] * b[1] - a[1] * b[0],
   ];
 }
-function transform(el: Element, budget: ModelBudget) {
-  const v = numbers(el, budget),
-    m = identity();
-  if (el.name === "lookat") {
+function transform(kind: string, v: readonly number[]) {
+  const m = identity();
+  if (kind === "lookat") {
     if (v.length !== 9) reject("Invalid COLLADA look-at length.");
     const back = normalized(v[0] - v[3], v[1] - v[4], v[2] - v[5]);
     const right = cross(v.slice(6), back);
@@ -80,12 +94,12 @@ function transform(el: Element, budget: ModelBudget) {
     m.set(v.slice(0, 3), 12);
     return m;
   }
-  if (v.length !== (el.name === "matrix" ? 16 : el.name === "rotate" ? 4 : 3))
+  if (v.length !== (kind === "matrix" ? 16 : kind === "rotate" ? 4 : 3))
     reject("Invalid COLLADA transform length.");
-  if (el.name === "matrix") {
+  if (kind === "matrix") {
     for (let i = 0; i < 16; i++) m[(i % 4) * 4 + (i >> 2)] = v[i];
-  } else if (el.name === "translate") m.set(v, 12);
-  else if (el.name === "scale") {
+  } else if (kind === "translate") m.set(v, 12);
+  else if (kind === "scale") {
     m[0] = v[0];
     m[5] = v[1];
     m[10] = v[2];
@@ -180,6 +194,7 @@ export function buildVisualScene(
       name: el.attrs.name,
       joint: el.attrs.type === "JOINT",
       matrix: identity(),
+      transforms: [],
       geometries: [],
       morphs: [],
       skins: [],
@@ -190,13 +205,15 @@ export function buildVisualScene(
     for (const part of el.children) {
       if (
         ["matrix", "translate", "scale", "rotate", "lookat"].includes(part.name)
-      )
+      ) {
+        const values = numbers(part, budget);
+        node.transforms.push({ kind: part.name, sid: part.attrs.sid, values });
         node.matrix = multiplyModelMatrices(
           node.matrix,
-          transform(part, budget),
+          transform(part.name, values),
           () => reject("COLLADA transform overflow."),
         );
-      else if (part.name === "skew")
+      } else if (part.name === "skew")
         reject("Unsupported COLLADA node transform.");
       else if (part.name === "node") node.children.push(instantiate(part));
       else if (part.name === "instance_node") {
@@ -230,15 +247,39 @@ export function buildVisualScene(
         budget.take(8);
         node.cameras.push(camera);
       } else if (part.name === "instance_geometry") {
-        const materials = bindings(part, budget);
+        const materials = new Map<string, string>();
+        const textureCoordinates = new Map<string, Map<string, number>>();
+        for (const binding of children(part, "bind_material")
+          .flatMap((b) => children(b, "technique_common"))
+          .flatMap((b) => children(b, "instance_material"))) {
+          budget.take(64);
+          materials.set(binding.attrs.symbol, local(binding.attrs.target));
+          const sets = new Map<string, number>();
+          for (const input of children(binding, "bind_vertex_input")) {
+            if (input.attrs.input_semantic !== "TEXCOORD") continue;
+            if (!input.attrs.semantic)
+              reject("Missing COLLADA texture coordinate binding.");
+            sets.set(
+              input.attrs.semantic,
+              integer(input.attrs.input_set ?? "0"),
+            );
+          }
+          if (sets.size) textureCoordinates.set(binding.attrs.symbol, sets);
+        }
         budget.take(64);
-        node.geometries.push({ geometry: local(part.attrs.url), materials });
+        node.geometries.push({
+          geometry: local(part.attrs.url),
+          materials,
+          textureCoordinates,
+        });
       }
     }
     ancestors.delete(el);
     return node;
   }
   return {
+    animations: readColladaAnimations(root, budget),
+    materials: readColladaMaterials(root, budget),
     ...optics,
     morphs,
     skins,
@@ -248,4 +289,84 @@ export function buildVisualScene(
     nodes: children(active, "node").map(instantiate),
     draws,
   };
+}
+
+/** Applies targeted transforms at document time. Returns the number of updated node instances. */
+export function applyColladaTransformAnimation(
+  scene: ColladaScene,
+  clip: ColladaAnimationClip,
+  time: number,
+): number {
+  if (!Number.isFinite(time))
+    throw new RangeError("Animation time must be finite.");
+  const channels = new Map<
+    string,
+    {
+      sid: string;
+      member?: string;
+      row?: string;
+      column?: string;
+      value: Float32Array;
+    }[]
+  >();
+  for (const track of clip.tracks) {
+    const match =
+      /^([^/]+)\/([^/(.]+)(?:\.(X|Y|Z|ANGLE)|\((\d+)\)(?:\((\d+)\))?)?$/.exec(
+        track.target,
+      );
+    if (!match) continue;
+    const entries = channels.get(match[1]) ?? [];
+    entries.push({
+      sid: match[2],
+      member: match[3],
+      row: match[4],
+      column: match[5],
+      value: sampleColladaTrack(track, time),
+    });
+    channels.set(match[1], entries);
+  }
+  const matrices = new Map<ColladaSceneNode, Float32Array>();
+  function visit(node: ColladaSceneNode) {
+    const tracks = node.id && channels.get(node.id);
+    if (
+      tracks &&
+      tracks.some((t) => node.transforms.some((op) => op.sid === t.sid))
+    ) {
+      let local: Float32Array = identity();
+      for (const op of node.transforms) {
+        const v = op.values.slice();
+        for (const t of tracks) {
+          if (t.sid !== op.sid) continue;
+          let component: number | undefined;
+          if (t.member) component = ["X", "Y", "Z", "ANGLE"].indexOf(t.member);
+          else if (t.row !== undefined) {
+            const row = Number(t.row);
+            if (t.column !== undefined) {
+              const column = Number(t.column);
+              if (op.kind !== "matrix" || row >= 4 || column >= 4)
+                reject("Invalid COLLADA matrix animation target.");
+              component = row * 4 + column;
+            } else component = row;
+          }
+          if (component === undefined) {
+            if (t.value.length !== v.length)
+              reject("Incompatible COLLADA animation target width.");
+            for (let i = 0; i < v.length; i++) v[i] = t.value[i];
+          } else {
+            if (t.value.length !== 1 || component >= v.length)
+              reject("Invalid COLLADA animation component.");
+            v[component] = t.value[0];
+          }
+        }
+        local = multiplyModelMatrices(local, transform(op.kind, v), () =>
+          reject("COLLADA transform overflow."),
+        );
+      }
+      matrices.set(node, local);
+    }
+    node.children.forEach(visit);
+  }
+  scene.nodes.forEach(visit);
+  for (const [node, matrix] of matrices) node.matrix.set(matrix);
+  return matrices.size;
 }

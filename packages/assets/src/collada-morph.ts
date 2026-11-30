@@ -58,7 +58,7 @@ function channel(morph: Element, semantic: string, budget: ModelBudget) {
   );
 }
 
-/** Resolve position target streams and authored weights for document morph controllers. */
+/** Resolve morph controller targets and their authored weights. */
 export function readColladaMorphs(
   root: Element,
   positions: Map<string, Float32Array>,
