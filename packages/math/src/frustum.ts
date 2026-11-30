@@ -243,19 +243,7 @@ export class Frustum {
    * as {@link Frustum.intersectsSphere}.
    */
   containsPoint(p: Vector3): boolean {
-    const planes = this.planes;
-    for (let i = 0; i < 24; i += 4) {
-      if (
-        planes[i] * p.x +
-          planes[i + 1] * p.y +
-          planes[i + 2] * p.z +
-          planes[i + 3] <
-        0
-      ) {
-        return false;
-      }
-    }
-    return true;
+    return this.intersectsSphere(p, 0);
   }
 
   /**
