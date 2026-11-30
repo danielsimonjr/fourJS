@@ -915,6 +915,44 @@ describe("WgpuNodePipelineStore — programs and the frame buffer", () => {
     expect(nodeTextureGroups(gpu)).toBe(2);
   });
 
+  it("rebinds an unchanged texture when a new graph samples it in the vertex stage", () => {
+    const { gpu, store, pass } = createStore();
+    const material = new TestNodeMaterial(texturedGraph());
+    material.textures.set("map", new TestTexture());
+    const geometry = texturedTriangle();
+    const draw = () => {
+      const item = nodeItem(geometry, material);
+      store.beginFrame([item], 1);
+      store.draw(pass, item as never, frameState());
+    };
+    draw();
+    material.graph = {
+      domain: "surface",
+      nodes: [
+        { kind: "attribute", name: "uv" },
+        { kind: "constant", type: "float", value: [1] },
+        { kind: "texture", name: "map", uv: 0, level: 1 },
+        { kind: "swizzle", source: 2, pattern: "xyz" },
+      ],
+      color: 2,
+      positionOffset: 3,
+    };
+    draw();
+    draw();
+    expect(nodeTextureGroups(gpu)).toBe(2);
+    const layouts = gpu
+      .callsOf("device.createBindGroupLayout")
+      .map(
+        (c) =>
+          c.args[0] as { label?: string; entries: { visibility: number }[] },
+      )
+      .filter((d) => d.label === "fourJS:node-textures:1");
+    expect(layouts.map((d) => d.entries.map((e) => e.visibility))).toEqual([
+      [2, 2],
+      [3, 3],
+    ]);
+  });
+
   it("draws indexed geometry through the index buffer", () => {
     const { gpu, store, pass } = createStore();
     const geometry = triangle();
