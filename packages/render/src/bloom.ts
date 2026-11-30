@@ -1,4 +1,8 @@
 import {
+  createConvolutionEffect,
+  createGaussianKernel,
+} from "./convolution.js";
+import {
   ShaderGraphBuilder,
   type ShaderGraph,
   type ShaderExpression,
@@ -133,3 +137,71 @@ export function createBloomPasses(
     },
   ];
 }
+
+/** Full-resolution Gaussian bloom. The two convolutions filter RGBA and the final addition weights blurred RGB by its alpha. */
+export function createGaussianBloomPasses({
+  source,
+  horizontal,
+  vertical,
+  target = null,
+  sigma = 4,
+  strength = 1,
+}: Pick<
+  BloomOptions,
+  "source" | "horizontal" | "vertical" | "target" | "strength"
+> & { readonly sigma?: number }): readonly EffectRenderPass[] {
+  if (!Number.isFinite(strength))
+    throw new RangeError("Gaussian bloom strength must be finite.");
+  if (
+    source === horizontal ||
+    horizontal === vertical ||
+    source === vertical ||
+    target === source ||
+    target === vertical
+  )
+    throw new RangeError("Gaussian bloom requires feedback-free targets.");
+  if (
+    [horizontal, vertical].some(
+      (t) => t.width !== source.width || t.height !== source.height,
+    )
+  )
+    throw new RangeError(
+      "Gaussian bloom scratch targets must have the source dimensions.",
+    );
+  const weights = createGaussianKernel(sigma);
+  if (!gaussianAdd) {
+    const b = new ShaderGraphBuilder("screen"),
+      light = b.sampler("bloom").multiply(b.uniform("strength", "float")),
+      alpha = light.swizzle("w");
+    b.output.color = b
+      .sampler("source")
+      .add(b.vec4(light.swizzle("xyz").multiply(alpha), alpha));
+    gaussianAdd = b.graph();
+  }
+  return [
+    {
+      kind: "effect",
+      source: source.colorTexture,
+      target: horizontal,
+      effect: createConvolutionEffect(weights, [1 / 512, 0]),
+    },
+    {
+      kind: "effect",
+      source: horizontal.colorTexture,
+      target: vertical,
+      effect: createConvolutionEffect(weights, [0, 1 / 512]),
+    },
+    {
+      kind: "effect",
+      source: source.colorTexture,
+      target,
+      effect: {
+        kind: "graph",
+        graph: gaussianAdd,
+        textures: { bloom: vertical.colorTexture },
+        uniforms: { strength },
+      },
+    },
+  ];
+}
+let gaussianAdd: ShaderGraph | undefined;

@@ -121,7 +121,11 @@ export { RenderPixelatedPass } from "./pixelated-pass.js";
 export { TemporalAntialiasingPass } from "./temporal-antialiasing.js";
 export { SSAARenderPass } from "./spatial-supersampling.js";
 export { createMotionBlurPass, type MotionBlurOptions } from "./motion-blur.js";
-export { createBloomPasses, type BloomOptions } from "./bloom.js";
+export {
+  createGaussianBloomPasses,
+  createBloomPasses,
+  type BloomOptions,
+} from "./bloom.js";
 export {
   createAnaglyphPass,
   createParallaxBarrierPass,
@@ -672,6 +676,7 @@ export {
   createDepthVisualizationEffect,
   type DepthVisualizationOptions,
 } from "./composite-effects.js";
+export { MultiscaleBloomPass } from "./multiscale-bloom.js";
 export {
   copyTextureSource,
   cloneDataTexture,
