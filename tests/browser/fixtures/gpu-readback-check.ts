@@ -1701,4 +1701,15 @@ export function registerGpuReadbackTest(): void {
     expect(cutoff.disabled[0][3]).toBeCloseTo(32, 0);
     expect(cutoff.disabled[1][3]).toBeCloseTo(128, 0);
   });
+  test("seeded forest placement renders the r187 foreground", async ({
+    page,
+  }, info) => {
+    const backend = info.project.name === "webgpu" ? "webgpu" : "webgl";
+    const result = await page.evaluate(
+      (b: "webgl" | "webgpu") => window.fourGeneratedForest!(b),
+      backend,
+    );
+    expect(result.visible).toBeGreaterThan(40);
+    expect(result.different).toBeLessThanOrEqual(2);
+  });
 }
