@@ -64,6 +64,7 @@ export {
   createDepthOfFieldPass,
   type DepthOfFieldOptions,
 } from "./depth-of-field.js";
+export { AfterimagePass } from "./afterimage.js";
 export { createBloomPasses, type BloomOptions } from "./bloom.js";
 
 export type { ScissorRect } from "./scissor.js";
@@ -466,7 +467,26 @@ export {
   type VisibilityRegion,
 } from "./bounds-visibility.js";
 
+export { ClippingGroup } from "./clipping-group.js";
+
 export { IesProfileBank } from "./ies-bank.js";
+
+export {
+  validateColorAttachments,
+  type AttachmentShader,
+} from "./color-attachments.js";
+
+export {
+  TextureSliceTarget,
+  textureSliceSize,
+  validateTextureSliceCopy,
+  type TextureSlice,
+} from "./texture-slice.js";
+
+export {
+  setVarianceShadows,
+  type VarianceShadowOptions,
+} from "./variance-shadows.js";
 
 export {
   BatchedMesh,

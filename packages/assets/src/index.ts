@@ -1,3 +1,4 @@
+export { createMaterialXLoader, type MaterialXSurface } from "./materialx.js";
 /**
  * `@fourjs/assets` — the asset system (§76–78).
  *
@@ -235,6 +236,7 @@ export {
 export { createVoxLoader } from "./vox.js";
 export type { VoxAsset, VoxModel, VoxNode, VoxLoaderOptions } from "./vox.js";
 export { createMtlLoader, type MtlMaterial, type MtlTexture } from "./mtl.js";
+export { resolveAssetUri } from "./asset-uri.js";
 export { createObjLoader } from "./obj.js";
 export type {
   ObjAsset,
@@ -384,5 +386,17 @@ export type {
   ColladaJoint,
   ColladaJointBinding,
 } from "./collada-kinematics.js";
+export { createFbxLoader, type FbxMesh } from "./fbx.js";
+
+export {
+  createVrmlLoader,
+  type VrmlAsset,
+  type VrmlSceneNode,
+  type VrmlTransform,
+  type VrmlAppearance,
+} from "./vrml.js";
+export type { VrmlGeometry } from "./vrml-geometry.js";
+
+export type { VrmlPrimitive } from "./vrml-primitive.js";
 
 export { createKmzLoader, type KmzAsset } from "./kmz.js";

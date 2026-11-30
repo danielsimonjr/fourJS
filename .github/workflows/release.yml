@@ -20,12 +20,6 @@ on:
     branches: [main]
   workflow_dispatch:
 
-# One release at a time: two concurrent runs would race each other's push to the
-# changeset-release branch. Never cancel a run mid-publish.
-concurrency:
-  group: release
-  cancel-in-progress: false
-
 jobs:
   # The full CI job set, reused rather than restated. A copy of ci.yml's steps
   # here would start drifting the first time a step is added to one and not the
@@ -37,13 +31,13 @@ jobs:
   release:
     name: Version and publish
     needs: ci
+    if: github.ref == 'refs/heads/main'
+    # Serialize writes, never verification. CI runs can finish out of push order.
+    concurrency:
+      group: release
+      cancel-in-progress: false
+      queue: max
     runs-on: ubuntu-latest
-    # Measured 2026-09-16: five consecutive runs took 11m39s-12m49s, so ~2.3x p100.
-    # This is the bound that matters most, and the reason is not duration. The workflow
-    # declares `concurrency: group: release, cancel-in-progress: false` (above), so a hung
-    # release job HOLDS the group: every later release queues behind it rather than failing
-    # fast. Unbounded, one wedge stalls releases for up to the 6-hour job ceiling. The cost
-    # of a stuck release job is therefore not one lost run - it is every run after it.
     timeout-minutes: 30
     permissions:
       contents: write # push the changeset-release branch and its tags
@@ -54,6 +48,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
         with:
+          ref: ${{ github.sha }}
           fetch-depth: 0
 
       - name: Set up Bun
@@ -102,6 +97,19 @@ jobs:
             echo "No NPM_TOKEN secret: version PR only, nothing will be published."
           fi
 
+      # A slower CI run or a manual rerun can arrive after a newer verified
+      # release. Never roll the version PR back to a superseded main snapshot.
+      - name: Confirm the verified commit is still the main tip
+        id: current
+        run: |
+          main_ref=$(git ls-remote --exit-code origin refs/heads/main)
+          if [[ ${main_ref%%[[:space:]]*} == "$GITHUB_SHA" ]]; then
+            echo "verified=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Skipping superseded main commit $GITHUB_SHA"
+            echo "verified=false" >> "$GITHUB_OUTPUT"
+          fi
+
       # Note for whoever enables publishing: `release:publish` runs `npm publish`
       # over the staged tree rather than `changeset publish`, because the staged
       # packages carry the published names and the workspace does not. One
@@ -109,6 +117,7 @@ jobs:
       # creates no GitHub releases. If those are wanted, add a `changeset tag`
       # step after this one — deliberately left out rather than shipped untested.
       - name: Create version pull request, and publish when enabled
+        if: steps.current.outputs.verified == 'true'
         uses: changesets/action@v2
         with:
           # v2 renamed these inputs (v1 names: version / title / commit).

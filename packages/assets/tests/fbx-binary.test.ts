@@ -1,0 +1,110 @@
+import { deflateSync } from "node:zlib";
+import { expect, it } from "vitest";
+import { createFbxLoader } from "../src/index.js";
+
+type Node = [string, Buffer[], Node[]];
+function fixture(version: number, compressed: boolean, coordType = "d") {
+  const wide = version >= 7500,
+    width = wide ? 8 : 4,
+    header = width * 3 + 1;
+  const string = (value: string) => {
+    const data = Buffer.from(value);
+    const h = Buffer.alloc(5);
+    h.write("S");
+    h.writeUInt32LE(data.length, 1);
+    return Buffer.concat([h, data]);
+  };
+  const array = (key: string, values: number[]) => {
+    const stride = key === "d" ? 8 : 4,
+      raw = Buffer.alloc(values.length * stride);
+    values.forEach((v, i) =>
+      key === "d"
+        ? raw.writeDoubleLE(v, i * stride)
+        : key === "f"
+          ? raw.writeFloatLE(v, i * stride)
+          : raw.writeInt32LE(v, i * stride),
+    );
+    const data = compressed ? deflateSync(raw) : raw;
+    const h = Buffer.alloc(13);
+    h.write(key);
+    h.writeUInt32LE(values.length, 1);
+    h.writeUInt32LE(Number(compressed), 5);
+    h.writeUInt32LE(data.length, 9);
+    return Buffer.concat([h, data]);
+  };
+  const id = Buffer.alloc(9);
+  id.write("L");
+  id.writeBigInt64LE(9007199254740993n, 1);
+  function node([name, props, children]: Node, at: number): Buffer {
+    const body = [Buffer.alloc(header), Buffer.from(name), ...props];
+    const propsLength = props.reduce((n, p) => n + p.length, 0);
+    let end = at + header + name.length + propsLength;
+    for (const child of children) {
+      const encoded = node(child, end);
+      body.push(encoded);
+      end += encoded.length;
+    }
+    if (children.length) {
+      body.push(Buffer.alloc(header));
+      end += header;
+    }
+    [end, props.length, propsLength].forEach((v, i) =>
+      wide
+        ? body[0].writeBigUInt64LE(BigInt(v), width * i)
+        : body[0].writeUInt32LE(v, width * i),
+    );
+    body[0][3 * width] = name.length;
+    return Buffer.concat(body);
+  }
+  const h = Buffer.alloc(27);
+  h.write("Kaydara FBX Binary  \0\x1a\0");
+  h.writeUInt32LE(version, 23);
+  const mesh: Node = [
+    "Geometry",
+    [id, string("test\0\x01Geometry"), string("Mesh")],
+    [
+      ["Vertices", [array(coordType, [0, 0, 0, 2, 0, 0, 0, 3, 0])], []],
+      ["PolygonVertexIndex", [array("i", [0, 1, -3])], []],
+    ],
+  ];
+  return Buffer.concat([
+    h,
+    node(["Objects", [], [["Model", [], []], mesh]], 27),
+    Buffer.alloc(header),
+  ]);
+}
+const read = (buf: Buffer, opts = {}) =>
+  createFbxLoader(opts).load(new Response(new Uint8Array(buf)), "mesh.fbx");
+it.each([
+  [7400, false, "f"],
+  [7500, true, "d"],
+] as const)(
+  "reads FBX %s control points and geometry identifiers",
+  async (version, compressed, type) => {
+    const {
+      meshes: [mesh],
+    } = await read(fixture(version, compressed, type));
+    expect([mesh.id, mesh.name]).toEqual(["9007199254740993", "test"]);
+    expect([...mesh.indices]).toEqual([0, 1, 2]);
+    expect([...mesh.positions]).toEqual([0, 0, 0, 2, 0, 0, 0, 3, 0]);
+  },
+);
+it("checks record and decoded-array extents", async () => {
+  const good = fixture(7400, true);
+  await expect(read(good.subarray(0, 25))).rejects.toThrow(/header/);
+  await expect(read(good.subarray(0, 64))).rejects.toThrow(/extent/);
+  await expect(read(good, { maximumDecodedBytes: 4 })).rejects.toThrow(
+    /maximumDecodedBytes/,
+  );
+  for (const [offset, value] of [
+    [1, 8],
+    [1, 10],
+    [5, 2],
+    [9, 1],
+  ]) {
+    const bad = Buffer.from(good);
+    const index = bad.indexOf("Vertices") + 8;
+    bad.writeUInt32LE(value, index + offset);
+    await expect(read(bad)).rejects.toThrow();
+  }
+});

@@ -37,7 +37,7 @@ import { setGlViewFog } from "./gl-program.js";
  */
 
 import { glIes, type GlIesAtlas } from "./gl-ies-registry.js";
-import { webglVisibilityTarget } from "./visibility-target.js";
+import { webglTargetResources } from "./target-resources.js";
 import { DEV, devWarnOnce, EventEmitter, FourError } from "@fourjs/core";
 import { Frustum, Matrix4, type Rectangle2 } from "@fourjs/math";
 import {
@@ -431,7 +431,7 @@ type ItemBlendMode = ItemMaterial["blendMode"];
  * Factor]`, over **straight (non-premultiplied) alpha**, which is the policy
  * §66 requires this engine to state and this tier commits to everywhere.
  *
- * Four modes, four `blendFunc` pairs, no blend *equation* changes: every one of
+ * All supported modes use additive blend equations: every one of
  * them is `src × sourceFactor + dst × destinationFactor`, so the equation stays
  * at GL's default `FUNC_ADD` and this backend needs no `blendEquation` entry
  * point. Modes that do need one (`darken`, `lighten`, the Porter-Duff set)
@@ -440,6 +440,7 @@ type ItemBlendMode = ItemMaterial["blendMode"];
 const BLEND_FUNCTIONS: Record<ItemBlendMode, readonly [number, number]> = {
   normal: [GL.SRC_ALPHA, GL.ONE_MINUS_SRC_ALPHA],
   "source-over": [GL.SRC_ALPHA, GL.ONE_MINUS_SRC_ALPHA],
+  premultiplied: [GL.ONE, GL.ONE_MINUS_SRC_ALPHA],
   additive: [GL.SRC_ALPHA, GL.ONE],
   multiply: [GL.DST_COLOR, GL.ZERO],
   screen: [GL.ONE, GL.ONE_MINUS_SRC_COLOR],
@@ -630,7 +631,7 @@ function applyBlendState(
   }
   if ((blend || forceMode) && mode !== state.blendMode) {
     // Total over `ItemBlendMode`: §57's `Material.blendMode` validates every
-    // assignment against the same four names (`@fourjs/materials`, F14), and
+    // assignment against the same mode names (`@fourjs/materials`, F14), and
     // `applyMaterialState` maps a material that declares none onto `"normal"`.
     const [source, destination] = BLEND_FUNCTIONS[mode];
     if (mode === "source-over")
@@ -3842,16 +3843,14 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     return (await textures.acquireAsync(texture)) !== null;
   }
 
-  /** Acquires the depth attachment for hardware visibility tests.
-   * @internal
-   */
-  [webglVisibilityTarget](target: RenderTarget) {
-    return {
-      gl: this.#gl,
-      framebuffer: this.#contextLost
-        ? null
-        : this.#renderTargets?.acquire(target)?.framebuffer,
-    };
+  /** Acquires native color resources for optional attachment passes. @internal */
+  [webglTargetResources]() {
+    return [
+      this.#gl,
+      this.#renderTargets,
+      this.#textures,
+      this.#geometries,
+    ] as const;
   }
 
   /**
@@ -4860,7 +4859,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
       shadowProgram.setViewProjection(tileMatrix);
       let activeKind: "shadow" | "skinned-shadow" = "shadow";
       let skinnedShadowViewUploaded = false;
-      for (const item of items) {
+      for (let item of items) {
         // §67's clip is deliberately not consulted here (R-23). A stencil clip
         // is a per-view, screen-space construct and this framebuffer carries no
         // stencil attachment (R-7: samplable depth is a DEPTH_COMPONENT24
@@ -4883,6 +4882,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
         ) {
           continue;
         }
+        item = item.shadowDraw ?? item;
         if (isSkinnedUnlitItem(item) || isSkinnedLitItem(item)) {
           if (item.jointCount > MAX_SKINNING_JOINTS) {
             // Casters take the uniform palette; a bone-texture rig past 48

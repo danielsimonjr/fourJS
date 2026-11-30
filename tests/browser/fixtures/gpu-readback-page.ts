@@ -28,6 +28,8 @@ import { probeQuantizedGltf } from "./quantized-gltf-page.js";
 import { probeSkinnedGltf } from "./skinned-gltf-page.js";
 import { probeColladaSkin } from "./collada-skin-page.js";
 import { probeUsdScene } from "./usd-scene-page.js";
+import { probeVarianceShadow } from "./variance-shadow-page.js";
+import { probeAfterimage } from "./afterimage-page.js";
 import { probeShadowReceiver } from "./shadow-receiver-page.js";
 import { probeIndirectDraws } from "./indirect-page.js";
 import { probeMeshletDraws } from "./meshlet-page.js";
@@ -93,6 +95,8 @@ declare global {
     fourHdrOutputProbe?: typeof probeHdrOutput;
     fourReflectionCameraProbe?: typeof probeReflectionCamera;
     fourColorLutProbe?: typeof probeColorLut;
+    fourVarianceShadowProbe?: typeof probeVarianceShadow;
+    fourAfterimageProbe?: typeof probeAfterimage;
     fourShadowReceiverProbe?: typeof probeShadowReceiver;
     fourWorldClippingProbe?: typeof probeWorldClipping;
     fourAmbientOcclusionProbe?: typeof probeAmbientOcclusion;
@@ -138,6 +142,8 @@ window.fourWideLinesProbe = probeWideLines;
 window.fourHdrOutputProbe = probeHdrOutput;
 window.fourReflectionCameraProbe = probeReflectionCamera;
 window.fourColorLutProbe = probeColorLut;
+window.fourVarianceShadowProbe = probeVarianceShadow;
+window.fourAfterimageProbe = probeAfterimage;
 window.fourShadowReceiverProbe = probeShadowReceiver;
 window.fourWorldClippingProbe = probeWorldClipping;
 window.fourAmbientOcclusionProbe = probeAmbientOcclusion;
@@ -277,8 +283,10 @@ async function probeUnlitBlend(backend: "webgl" | "webgpu") {
     const opaque = await draw();
     material.transparent = true;
     const blended = await draw();
+    material.blendMode = "premultiplied";
+    const premultiplied = await draw();
     material.transparent = false;
-    return { opaque, blended, restored: await draw() };
+    return { opaque, blended, premultiplied, restored: await draw() };
   } finally {
     material.dispose();
     geometry.dispose();

@@ -12,6 +12,10 @@ Instanced glTF nodes retain their authored transform. Their child draws share pr
 
 Imported glTF skins use per-mesh CPU deformation with native standard shading. Animation weights blend morph targets in bind space before the joint palette deforms positions and normals. Colour, depth, picking and shadow passes read the resulting geometry. Instances share their authored bind geometry.
 
+Use `instantiateMaterialXSurface(surface)` to convert a surface from
+`createMaterialXLoader()` into a native physical material. It maps base color,
+metalness, roughness, emission, coat, sheen, transmission, opacity and thin film.
+
 ## USDZ scene export
 
 For Quick Look placement, pass `{ anchoring: { type: "plane", alignment: "vertical" } }` as the second argument to `exportMeshSceneUsdz`. Plane alignment defaults to horizontal. Omit anchoring to export the scene without AR placement metadata.
@@ -310,9 +314,13 @@ visibility.render(target, camera, [
 
 A draw can supply a WGSL `shade(s: Surface) -> vec4f` function to evaluate its material from world position, world normal, UV, textured color, barycentric weights, and integer object and triangle IDs. Object IDs start at one in draw-list order. Triangle IDs refer to the submitted index stream, including each meshlet level's offset. The target must have depth and no stencil. This path handles static opaque triangles in a full-target viewport. Use the forward renderer for blending, shadow reception, image-based lighting, transmission, iridescence, anisotropy, and animation deformation. Standard surfaces use the native GGX lighting functions, IOR, emissive color, specular tint, clearcoat, and sheen. Base-color, metal/roughness, emissive, normal, ambient-occlusion, specular, clearcoat and sheen maps retain their UV set, transform and sampler. Alpha cutoffs are evaluated while writing IDs so underlying primitives remain visible through cutouts. Dispose the pass to release its cached streams, uniforms and ID attachment.
 
+`collectLightGuide(buffer, light, options)` appends the emitter shape to a world-space debug line buffer. Point and spot guides use the light’s range or an explicit display distance. Area-light guides use the transformed emitter corners. Call again after moving the light or changing its shape.
+
 ## Direction arrows
 
 Add an `ArrowGuide` to a scene or parent node to mark a direction in its local coordinates. The line and cone share an unlit material. Use `setDirection` and `setLength` to animate the guide, and `guide.material.setColor(r, g, b)` to recolor it. The length is measured from the origin to the cone tip. When removing a guide permanently, call `dispose()` to release its geometry and material.
+
+`collectVertexDirections(buffer, draw, "normal" | "tangent", length, color)` appends vertex direction lines to a `DebugDrawBuffer`. Use a world-space debug overlay and collect again after changing the mesh or its ancestors. The segment length is measured in scene units.
 
 ## Inspecting joint poses
 
@@ -376,8 +384,16 @@ to fetch, decode and cache an AudioBuffer. The context's decoder selects support
 formats and resamples to its sample rate. Call `player.stop(delay)` to schedule a
 stop on the context clock, or `player.stop()` for an immediate reset.
 
+`instantiateVrml(asset, textures?)` builds a native scene using shared VRML indexed geometry, independent transforms for each USE occurrence and material appearance bindings. Optional textures are keyed by authored ImageTexture URL. The material bridge maps VRML shininess to native roughness. The decoded asset preserves face sidedness and image repeat flags for callers that need those rendering policies. This loader covers static indexed geometry. Scripts and routes are outside its supported input.
+
+VRML point sets draw as unlit points. Elevation grids produce regular XZ terrain meshes. Boxes, spheres, cones and cylinders reuse native primitive builders. The side, top and bottom fields independently select rendered surfaces for cones and cylinders.
+
 Skinned COLLADA draws use each controller instance’s bound skeleton, material and UV channel. `syncTransforms()` resamples joint-deformed positions and authored normals after joint animation. A skin targeting a morph controller also exposes an independent `setWeights()` handle in `morphs`. Posed vertices are expressed in document world coordinates, so the scene’s axis and unit conversion applies once.
 
 For a DAE with an active kinematics scene, `instantiateCollada(asset).joints` maps each `model/joint/axis` SID path to a native joint control. Read `position` or call `setPosition(value)` in degrees for revolute joints and authored document units for prismatic joints. The control enforces the authored limits and updates the bound transform in its original position in the node's transform stack. Each instantiated scene owns its joint positions.
+
+`instantiateObj(obj, materials, resolveTexture)` builds native triangle, line and point draws from a parsed OBJ. Each draw exposes its original object, group and material range. The optional MTL library supplies color, opacity, illumination and shininess. The optional resolver binds diffuse, specular, emissive and normal textures using each map’s UV transform. The instance owns its geometry and materials. The caller owns the resolved textures.
+
+For asset-manager loading, `createNativeObjLoader({ readLibrary, resolveTexture })` reads the OBJ and resolves its declared MTL files against the OBJ URL. The texture resolver receives each map URI resolved against its declaring library. Repeated library paths share one read, and later definitions take precedence.
 
 `createAnimationPathGuide(clip, trackPath, options)` samples the selected vector position track over the clip’s duration. Add the returned `scene` to the animated node’s parent. The `line` and optional `markers` expose their materials for editing. Call `dispose()` to release the guide.

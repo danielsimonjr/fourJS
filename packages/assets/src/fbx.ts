@@ -1,0 +1,198 @@
+import { binaryFbxMeshes, isBinaryFbx } from "./fbx-binary.js";
+import type { AssetLoader } from "./asset-manager.js";
+import {
+  meshLoaderSettings,
+  type MeshLoaderOptions,
+} from "./mesh-loader-support.js";
+import { ModelBudget, modelError } from "./model-package.js";
+import { splitMeshPolygon } from "./mesh-polygon.js";
+
+/** Indexed control-point geometry from an FBX mesh definition in object space. */
+export interface FbxMesh {
+  readonly id: string;
+  readonly name: string;
+  readonly mode: "triangles";
+  readonly positions: Float32Array;
+  readonly indices: Uint32Array;
+}
+
+/** One named FBX property list and its nested records. */
+interface RecordNode {
+  key: string;
+  values: string[];
+  children: RecordNode[];
+}
+
+/** Reports invalid FBX syntax and geometry before handing arrays to a renderer. */
+function reject(message: string): never {
+  return modelError("fbx", message);
+}
+
+/** Reads ASCII FBX records, including comma-continued arrays and quoted delimiters. */
+function records(text: string, budget: ModelBudget): RecordNode[] {
+  const roots: RecordNode[] = [];
+  const stack = [roots];
+  const pattern =
+    /;[^\r\n]*|[ \t\uFEFF]+|\r\n|[\r\n]|"(?:[^"\\]|\\.)*"|[{}:,]|[^\s;{}:,"\uFEFF]+/gy;
+  const delimiter = /[ \t]*:/y;
+  let node: RecordNode | undefined;
+  let continued = false;
+  let offset = 0;
+  while (offset < text.length) {
+    const token = pattern.exec(text)?.[0] ?? reject("Invalid FBX token.");
+    offset = pattern.lastIndex;
+    if (token.startsWith(";") || /^[ \t\uFEFF]/.test(token)) continue;
+    if (token === "\n" || token === "\r" || token === "\r\n") {
+      if (!continued) node = undefined;
+    } else if (token === "}") {
+      if (stack.length === 1) reject("Unmatched FBX closing brace.");
+      stack.pop();
+      node = undefined;
+      continued = false;
+    } else if (token === "{") {
+      if (!node || stack.length > 128) reject("Invalid FBX nesting.");
+      stack.push(node.children);
+      node = undefined;
+      continued = false;
+    } else if (token === ",") {
+      continued = true;
+    } else if (!node) {
+      delimiter.lastIndex = offset;
+      if (!/^\w+$/.test(token) || !delimiter.test(text))
+        reject("Expected FBX record name.");
+      offset = delimiter.lastIndex;
+      pattern.lastIndex = offset;
+      budget.take(96);
+      node = { key: token, values: [], children: [] };
+      stack[stack.length - 1].push(node);
+      continued = false;
+    } else {
+      if (token === ":") reject("Unexpected FBX colon.");
+      budget.take(16 + token.length * 2);
+      node.values.push(
+        token.startsWith('"')
+          ? token.slice(1, -1).replace(/\\(["\\])/g, "$1")
+          : token,
+      );
+      continued = false;
+    }
+  }
+  if (stack.length !== 1) reject("Unclosed FBX record.");
+  return roots;
+}
+
+/** Checks an FBX counted array before converting its values to geometry. */
+function array(node: RecordNode, key: string): string[] {
+  const record = node.children.find((child) => child.key === key);
+  const data = record?.children.find((child) => child.key === "a")?.values;
+  if (!record || !data || record.values[0] !== "*" + String(data.length))
+    reject("Invalid FBX " + key + " array count.");
+  return data;
+}
+
+/** Triangulates the shared FBX control-point and polygon-index representation. */
+function buildMesh(
+  id: string,
+  name: string,
+  coords: readonly string[] | Float64Array,
+  polygons: readonly string[] | Int32Array,
+  budget: ModelBudget,
+): FbxMesh {
+  if (coords.length % 3) reject("Invalid FBX vertex components.");
+  budget.take(coords.length * 4);
+  const positions = Float32Array.from(
+    coords as ArrayLike<string | number>,
+    (value) => {
+      const number = Number(value);
+      if (!Number.isFinite(Math.fround(number)) || value === "")
+        reject("Invalid FBX coordinate.");
+      return number;
+    },
+  );
+  const indices: number[] = [];
+  const face: number[] = [];
+  for (const value of polygons) {
+    const index = Number(value);
+    const point = index < 0 ? -1 - index : index;
+    if (
+      value === "" ||
+      !Number.isSafeInteger(point) ||
+      point >= coords.length / 3
+    )
+      reject("Invalid FBX control point.");
+    budget.take(8);
+    face.push(point);
+    if (index >= 0) continue;
+    if (face.length < 3) reject("Incomplete FBX polygon.");
+    splitMeshPolygon(
+      face,
+      positions,
+      (polygon) => {
+        budget.take((polygon.length - 2) * 36);
+        for (let i = 1; i + 1 < polygon.length; i++)
+          indices.push(polygon[0], polygon[i], polygon[i + 1]);
+      },
+      (n) => budget.take(n),
+      reject,
+    );
+    face.length = 0;
+  }
+  if (face.length) reject("Unterminated FBX polygon.");
+  return {
+    id,
+    name,
+    mode: "triangles",
+    positions,
+    indices: new Uint32Array(indices),
+  };
+}
+
+/** Loads static mesh definitions from ASCII and binary FBX 7.x files. */
+export function createFbxLoader(
+  options: MeshLoaderOptions = {},
+): AssetLoader<{ readonly meshes: readonly FbxMesh[] }> {
+  const settings = meshLoaderSettings(options, "FBX");
+  return {
+    name: "fbx",
+    async load(response) {
+      const bytes = await response.arrayBuffer();
+      if (bytes.byteLength > settings.maximumBytes)
+        reject("FBX exceeds maximumBytes.");
+      if (!settings.decode) reject("FBX requires a text decoder.");
+      const budget = new ModelBudget(settings.maximumDecodedBytes, "FBX");
+      if (isBinaryFbx(bytes))
+        return {
+          meshes: await binaryFbxMeshes(
+            bytes,
+            settings.decode,
+            budget,
+            buildMesh,
+          ),
+        };
+      const roots = records(settings.decode(bytes), budget);
+      const header = roots.find((node) => node.key === "FBXHeaderExtension");
+      const version = Number(
+        header?.children.find((node) => node.key === "FBXVersion")?.values[0],
+      );
+      if (!Number.isInteger(version) || version < 7000 || version >= 8000)
+        reject("Expected ASCII FBX 7.x.");
+      const objects =
+        roots.find((node) => node.key === "Objects") ??
+        reject("Missing FBX Objects.");
+      const meshes: FbxMesh[] = [];
+      for (const node of objects.children) {
+        if (node.key !== "Geometry" || node.values[2] !== "Mesh") continue;
+        meshes.push(
+          buildMesh(
+            node.values[0],
+            node.values[1].replace(/^Geometry::/, ""),
+            array(node, "Vertices"),
+            array(node, "PolygonVertexIndex"),
+            budget,
+          ),
+        );
+      }
+      return { meshes };
+    },
+  };
+}

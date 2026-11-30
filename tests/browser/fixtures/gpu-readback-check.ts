@@ -283,6 +283,79 @@ export function registerGpuReadbackTest(): void {
       expect(reset).toEqual(raw);
     }
   });
+  test("variance shadow visibility matches filtered depth moments for planar blockers", async ({
+    page,
+  }, info) => {
+    const r = await page.evaluate(
+      (b) => window.fourVarianceShadowProbe!(b as "webgl" | "webgpu"),
+      info.project.name === "webgpu" ? "webgpu" : "webgl",
+    );
+    // The camera and directional light align one output pixel with each shadow texel.
+    const blocker = (2 - 1.5 - 0.1) / 2.5,
+      receiver = (2 - 0.1) / 2.5;
+    function expected(
+      x: number,
+      radius: number,
+      bleed: number,
+      nearDepth = blocker,
+      receiverDepth = receiver,
+    ) {
+      let total = 0,
+        far = 0;
+      for (let dx = -radius; dx <= radius; dx++) {
+        const weight = radius + 1 - Math.abs(dx);
+        total += weight;
+        if (x + dx >= 8) far += weight;
+      }
+      const fraction = far / total;
+      const mean = nearDepth * (1 - fraction) + fraction;
+      if (receiverDepth <= mean) return 255;
+      const variance = fraction * (1 - fraction) * (1 - nearDepth) ** 2;
+      const visibility = variance / (variance + (receiverDepth - mean) ** 2);
+      return Math.round(255 * Math.max(0, (visibility - bleed) / (1 - bleed)));
+    }
+    for (let x = 0; x < 16; x++) {
+      expect(Math.abs(r.variance[x] - expected(x, 1, 0))).toBeLessThanOrEqual(
+        1,
+      );
+      expect(Math.abs(r.reduced[x] - expected(x, 2, 0.3))).toBeLessThanOrEqual(
+        1,
+      );
+    }
+    // A perspective shadow map stores f * (z - n) / ((f - n) * z).
+    const projected = (z: number) => (2.6 * (z - 0.1)) / (2.5 * z);
+    for (let x = 0; x < 16; x++)
+      expect(
+        Math.abs(
+          r.perspective[x] - expected(x, 1, 0, projected(0.5), projected(2)),
+        ),
+      ).toBeLessThanOrEqual(1);
+    expect([127, 128]).toContain(r.floored[3]);
+    expect(r.pcf.slice(7, 9)).toEqual([85, 170]);
+    expect(r.atlas).toEqual(r.reduced);
+    expect(r.reset).toEqual(r.pcf);
+  });
+  test("afterimage history preserves motion, per-channel decay, HDR and resets", async ({
+    page,
+  }, info) => {
+    const r = await page.evaluate(
+      (b) => window.fourAfterimageProbe!(b as "webgl" | "webgpu"),
+      info.project.name === "webgpu" ? "webgpu" : "webgl",
+    );
+    const dark = [0, 0, 0, 0];
+    expect(r.first).toEqual([[255, 25, 26, 204], dark]);
+    expect(r.moved).toEqual([
+      [128, 0, 13, 102],
+      [0, 255, 0, 64],
+    ]);
+    expect(r.faded).toEqual([
+      [64, 0, 0, 51],
+      [0, 128, 0, 32],
+    ]);
+    expect(r.reset).toEqual([dark, dark]);
+    expect(r.resized).toEqual([dark, dark]);
+    expect(r.high).toEqual([2, 0.25, 0, 0.5]);
+  });
   test("shadow-only receiver composites tint and opacity exclusively inside cast shadows", async ({
     page,
   }, info) => {
@@ -301,23 +374,33 @@ export function registerGpuReadbackTest(): void {
     expect(r.disabled).toEqual([background, background]);
     expect(r.noLight).toEqual([background, background]);
   });
-  test("world clipping matches depth, picking and shadow silhouettes with union and intersection planes", async ({
-    page,
-  }, info) => {
-    const r = await page.evaluate(
-      (b) => window.fourWorldClippingProbe!(b as "webgl" | "webgpu"),
-      info.project.name === "webgpu" ? "webgpu" : "webgl",
-    );
-    const red = [255, 0, 0],
-      blue = [0, 0, 255];
-    expect(r.union).toEqual([blue, blue, blue, red]);
-    expect(r.ids).toEqual([false, false, false, true]);
-    expect(r.intersection).toEqual([blue, red, red, red]);
-    expect(r.moved).toEqual([blue, blue, red, red]);
-    expect(r.shadows[0][0]).toBeGreaterThan(r.shadows[1][0] + 30);
-    expect(r.shadows[0][0]).toBeGreaterThan(r.shadows[2][0] + 30);
-    expect(r.reset).toEqual([red, red, red, red]);
-  });
+  for (const grouped of [false, true])
+    test(`${grouped ? "group" : "world"} clipping matches depth, picking and shadow silhouettes with union and intersection planes`, async ({
+      page,
+    }, info) => {
+      const r = await page.evaluate(
+        ({ backend, grouped }) =>
+          window.fourWorldClippingProbe!(backend, grouped),
+        {
+          backend:
+            info.project.name === "webgpu"
+              ? ("webgpu" as const)
+              : ("webgl" as const),
+          grouped,
+        },
+      );
+      const red = [255, 0, 0],
+        blue = [0, 0, 255];
+      expect(r.union).toEqual([blue, blue, blue, red]);
+      expect(r.ids).toEqual([false, false, false, true]);
+      expect(r.intersection).toEqual([blue, red, red, red]);
+      expect(r.moved).toEqual([blue, blue, red, red]);
+      expect(r.shadows[0][0]).toBeGreaterThan(r.shadows[1][0] + 30);
+      expect(r.shadows[0][0]).toBeGreaterThan(r.shadows[2][0] + 30);
+      if (grouped)
+        expect(r.fullCaster[0][0]).toBeLessThan(r.shadows[0][0] - 30);
+      expect(r.reset).toEqual([red, red, red, red]);
+    });
   test("loaded 3D color LUT preserves HDR, interpolates within its domain, clamps edges and resets", async ({
     page,
   }, info) => {
@@ -976,6 +1059,10 @@ export function registerGpuReadbackTest(): void {
     );
     expect(pixels.opaque).toEqual([255, 0, 0, 128]);
     expect(pixels.restored).toEqual(pixels.opaque);
+    for (const [i, expected] of [255, 0, 128, 255].entries())
+      expect(Math.abs(pixels.premultiplied[i] - expected)).toBeLessThanOrEqual(
+        1,
+      );
     for (const [i, expected] of [128, 0, 128, 191].entries())
       expect(Math.abs(pixels.blended[i] - expected)).toBeLessThanOrEqual(1);
   });

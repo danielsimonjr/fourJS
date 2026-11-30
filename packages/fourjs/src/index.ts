@@ -1,3 +1,4 @@
+export { instantiateMaterialXSurface } from "./materialx.js";
 export { instantiateLwo, type LwoInstance } from "./lwo.js";
 export { ArrowGuide, type ArrowGuideOptions } from "./arrow-guide.js";
 // The umbrella package (§98): one namespace per workspace package, plus the
@@ -241,6 +242,11 @@ export { exportMeshScenePly } from "./ply-scene.js";
 export { exportMeshSceneUsdz, type UsdzExportOptions } from "./usdz.js";
 export { exportMeshSceneStl } from "./stl-scene.js";
 export { exportMeshSceneObj } from "./obj-scene.js";
+export { instantiateObj, type ObjTextureResolver } from "./obj-import.js";
+export {
+  createNativeObjLoader,
+  type NativeObjLoaderOptions,
+} from "./obj-loader.js";
 export {
   exportRenderTargetKtx2,
   exportRenderTargetExr,
@@ -278,6 +284,8 @@ export {
   type ColladaMorphInstance,
 } from "./collada.js";
 
+export { instantiateVrml, type VrmlInstance } from "./vrml.js";
+
 export type { ColladaJointControl } from "./collada-joints.js";
 export {
   createKmzSceneLoader,
@@ -287,6 +295,10 @@ export {
   type KmzSceneLoaderOptions,
 } from "./collada-images.js";
 export type { ColladaTextures } from "./collada.js";
+
+export { collectVertexDirections } from "./vertex-directions.js";
+
+export { collectLightGuide, type LightGuideOptions } from "./light-guides.js";
 
 export {
   createAnimationPathGuide,

@@ -110,6 +110,7 @@ import { FOG_OFFSET, FOG_BINDING_BYTES } from "./wgpu-fog.js";
  */
 
 import { wgpuIes } from "./wgpu-ies-registry.js";
+import { webgpuTargetResources } from "./target-resources.js";
 import { webgpuVisibilityTarget } from "./visibility-target.js";
 import { DEV, EventEmitter, FourError, devWarnOnce } from "@fourjs/core";
 import { Frustum, Matrix3, Matrix4, type Rectangle2 } from "@fourjs/math";
@@ -3221,6 +3222,16 @@ export class WebgpuRenderer implements Renderer {
     return (await textures.acquireAsync(texture)) !== null;
   }
 
+  /** Acquires native color resources for optional attachment passes. @internal */
+  [webgpuTargetResources]() {
+    return [
+      this.#device,
+      this.#renderTargets,
+      this.#textures,
+      this.#geometries,
+    ] as const;
+  }
+
   /** Acquires the depth attachment for hardware visibility tests.
    * @internal
    */
@@ -4849,7 +4860,7 @@ export class WebgpuRenderer implements Renderer {
         pass.setViewport(x, y, tileSize, tileSize, 0, 1);
         pass.setScissorRect(x, y, tileSize, tileSize);
       }
-      for (const item of items) {
+      for (let item of items) {
         // The caster filter — `wgpu-shadow.ts`'s header owns the list: §49's
         // opt-out, sprites (a quad would cast its rectangle). Masks and
         // particle items carry `castShadow: false` from the list builder —
@@ -4875,6 +4886,7 @@ export class WebgpuRenderer implements Renderer {
         ) {
           continue;
         }
+        item = item.shadowDraw ?? item;
         if (isSkinnedUnlitItem(item) || isSkinnedLitItem(item)) {
           if (skinnedPrograms === null) {
             continue;
