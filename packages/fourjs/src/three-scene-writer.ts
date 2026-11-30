@@ -237,6 +237,17 @@ export function writeThreeObject(
       result.type = "Scene";
       const bg = getSceneBackgroundColor(node);
       if (bg) result.background = color(bg);
+      const ambient = node.ambientLight;
+      const peak = Math.max(...ambient);
+      if (peak > 0)
+        result.children = [
+          {
+            uuid: node.id + "-ambient",
+            type: "AmbientLight",
+            color: color(ambient.map((value) => value / peak)),
+            intensity: Math.PI * peak,
+          },
+        ];
     } else if (node.constructor === Mesh || node.constructor === Renderable) {
       const mesh = node as Renderable<Material | readonly Material[]>;
       const g = mesh instanceof Mesh ? mesh.bindGeometry : mesh.geometry;

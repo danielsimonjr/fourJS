@@ -1,6 +1,7 @@
 import * as T from "three";
 import { expect, it } from "vitest";
 import {
+  Scene,
   DirectionalLight,
   HemisphereLight,
   RectAreaLight,
@@ -108,4 +109,17 @@ it("retains imported target identities, ambient colors and asymmetric shadow cam
   expect(h.isHemisphereLight).toBe(true);
   expect(h.groundColor.getHex()).toBe(0xff0000);
   native.dispose();
+});
+
+it("converts native scene ambient irradiance into r187 radiance including high intensity", () => {
+  const root = new Scene();
+  root.ambientLight[0] = 4;
+  root.ambientLight[1] = 2;
+  root.add(new Group());
+  const out = new T.ObjectLoader().parse(writeThreeObject(root));
+  const ambient = out.children.find((node) => node.isAmbientLight);
+  expect(ambient.intensity).toBeCloseTo(4 * Math.PI);
+  expect(ambient.color.r).toBe(1);
+  expect(ambient.color.g).toBeCloseTo(0.5, 2);
+  expect(ambient.color.b).toBe(0);
 });
