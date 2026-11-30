@@ -1,9 +1,13 @@
 import { createServer } from "node:http";
 
 /** Serves one compiled browser fixture at a loopback secure origin. */
-export async function serveFixture(code: string) {
+export async function serveFixture(code: string, isolated = false) {
   const bundle = Buffer.from(code);
   const server = createServer((request, response) => {
+    if (isolated) {
+      response.setHeader("Cross-Origin-Opener-Policy", "same-origin");
+      response.setHeader("Cross-Origin-Embedder-Policy", "require-corp");
+    }
     if (request.url === "/fixture.js") {
       response
         .writeHead(200, { "content-type": "text/javascript" })
