@@ -86,3 +86,5 @@ export {
   type TransformSpace,
   type TransformControlOptions,
 } from "./transform-controls.js";
+
+export { StaticBoxContact } from "./static-box-query.js";
