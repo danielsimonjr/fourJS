@@ -412,3 +412,14 @@ it("reads retroreflectivity from a physical material emitted by r187", () => {
     }),
   ).toThrow(/retroreflectivity/);
 });
+
+it("retains material visibility from r187 physical and basic JSON", () => {
+  for (const source of [
+    new THREE.MeshPhysicalMaterial(),
+    new THREE.MeshBasicMaterial(),
+  ]) {
+    source.visible = false;
+    expect(parseThreeMaterial(source.toJSON()).material.visible).toBe(false);
+    source.dispose();
+  }
+});

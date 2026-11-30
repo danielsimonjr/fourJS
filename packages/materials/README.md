@@ -173,3 +173,5 @@ Set `builder.alphaDiscard` on a surface graph to clip at a positive cutoff, appl
 `MaterialUniformGroup` shares live typed uniform storage between compatible node materials. Add named values using their shader types, bind one or more materials, and call `set` to publish a change. The release function from `bind` detaches a material at its current values. Cloning copies the group's values; disposal detaches all borrowers. Graph-selected std140 layout and backend buffer allocation remain per material.
 
 Classic lighting samples a material-owned environment binding with the final surface normal and camera ray. Supply a native cube or a latitude–longitude 2D texture, select reflection or refraction, and combine the sampled color with the lit surface using multiply, mix or add. A borrowed environment texture can be shared across materials.
+
+Set `material.visible = false` to hide every surface or geometry group using the material. Children of an affected mesh retain their own visibility. Hidden surfaces are excluded from GPU picking and shadow draws. CPU triangle raycasts can still query their geometry.

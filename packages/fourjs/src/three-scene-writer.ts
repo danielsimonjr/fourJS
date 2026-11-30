@@ -155,6 +155,7 @@ function materialRecord(m: Material, mode: string): Fields {
   return {
     ...record,
     side: ["front", "back", "double"].indexOf(m.side),
+    ...(m.visible === false && { visible: false }),
     transparent: m.transparent,
     depthTest: m.depthTest,
     depthWrite: m.depthWrite,
