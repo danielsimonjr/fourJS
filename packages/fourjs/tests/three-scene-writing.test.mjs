@@ -2,7 +2,12 @@ import { expect, it } from "vitest";
 import * as T from "three";
 import { BufferGeometry, BufferAttribute } from "@fourjs/geometry";
 import { StandardMaterial, UnlitMaterial } from "@fourjs/materials";
-import { Mesh, Renderable, setSceneBackgroundColor } from "@fourjs/render";
+import {
+  Mesh,
+  Renderable,
+  Texture,
+  setSceneBackgroundColor,
+} from "@fourjs/render";
 import {
   Group,
   Scene,
@@ -115,4 +120,36 @@ it("loads normalized custom line attributes and rejects incompatible material ty
   expect(() =>
     writeThreeObject(new Mesh(geom, new StandardMaterial())),
   ).toThrow(/surface/);
+});
+
+it("requires explicit texture records for each textured material slot during scene export", () => {
+  const surface = new BufferGeometry({ positions: new Float32Array(9) });
+  const texture = new Texture({
+    width: 1,
+    height: 1,
+    data: new Uint8Array([255, 255, 255, 255]),
+  });
+  try {
+    for (const material of [
+      new UnlitMaterial({ map: texture }),
+      ...[
+        "map",
+        "normalMap",
+        "metalRoughnessMap",
+        "emissiveMap",
+        "occlusionMap",
+        "lightMap",
+      ].map((slot) => new StandardMaterial({ [slot]: texture })),
+    ]) {
+      const mesh = new Mesh(surface, material);
+      expect(() => writeThreeObject(mesh)).toThrow(/texture definitions/);
+      const document = writeThreeObject(mesh, {
+        material: () => ({ type: "MeshBasicMaterial", map: "external-map" }),
+      });
+      expect(document.materials[0].map).toBe("external-map");
+    }
+  } finally {
+    texture.dispose();
+    surface.dispose();
+  }
 });
