@@ -124,6 +124,7 @@ function transform(kind: string, v: readonly number[]) {
   }
   return m;
 }
+/** Instantiate the active visual scene and resolve its shared asset libraries. */
 export function buildVisualScene(
   root: Element,
   draws: ColladaMeshDraw[],

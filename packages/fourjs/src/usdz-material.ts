@@ -223,7 +223,7 @@ export function usdMaterialWriter(images: UsdzEntry[]) {
       sample(
         "Normal",
         3,
-        physical.normalMap,
+        physical.heightMapped ? null : physical.normalMap,
         [["normal3f inputs:normal", "rgb"]],
         [2, 2, 2, 1],
         [-1, -1, -1, 0],
