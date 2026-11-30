@@ -598,9 +598,9 @@ export class Vector3 {
   setFromMatrixScale(m: Matrix4): this {
     const e = m.elements;
     return this.set(
-      Math.sqrt(e[0] * e[0] + e[1] * e[1] + e[2] * e[2]),
-      Math.sqrt(e[4] * e[4] + e[5] * e[5] + e[6] * e[6]),
-      Math.sqrt(e[8] * e[8] + e[9] * e[9] + e[10] * e[10]),
+      Math.sqrt(axisLengthSquared(e, 0)),
+      Math.sqrt(axisLengthSquared(e, 4)),
+      Math.sqrt(axisLengthSquared(e, 8)),
     );
   }
 
@@ -623,4 +623,15 @@ export class Vector3 {
   setFromColor(c: { r: number; g: number; b: number }): this {
     return this.set(c.r, c.g, c.b);
   }
+}
+
+/** Squared length of one of the matrix's three linear basis columns. */
+export function axisLengthSquared(
+  elements: Float64Array,
+  start: number,
+): number {
+  const x = elements[start],
+    y = elements[start + 1],
+    z = elements[start + 2];
+  return x * x + y * y + z * z;
 }
