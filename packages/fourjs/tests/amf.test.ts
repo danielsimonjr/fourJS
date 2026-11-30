@@ -45,6 +45,22 @@ it("assembles named AMF volume meshes, computes missing normals and releases all
   expect([...first.geometry.indices!]).toEqual([0, 1, 2]);
   expect(second.material.transparent).toBe(true);
   expect(second.material.vertexColors).toBe(true);
+  const volume = asset.objects[0].volumes[0];
+  const authored = {
+    ...volume,
+    normals: first.geometry.normals!,
+    color: [1, 1, 1, 0.5] as const,
+  };
+  const withVolume = (last: typeof authored) => ({
+    ...asset,
+    objects: [{ ...asset.objects[0], volumes: [volume, last] }],
+  });
+  const translucent = instantiateAmf(withVolume(authored));
+  expect(translucent.meshes[1].material.transparent).toBe(true);
+  translucent.dispose();
+  expect(() =>
+    instantiateAmf(withVolume({ ...authored, positions: new Float32Array(2) })),
+  ).toThrow();
   instance.dispose();
   expect(parent.children).toHaveLength(0);
   expect(first.geometry.disposed).toBe(true);
