@@ -293,3 +293,5 @@ Add a `SkeletonGuide` for a native skeleton to the scene, then call `guide.updat
 `new SceneCollisionIndex(root, include)` captures selected triangle renderables and their current world transforms into a shared spatial index. Query with rays, spheres or capsules. `sourceOf(triangleIndex)` identifies the original renderable and local face. `resolveCapsule(capsule, translation)` computes a correction across multiple surfaces and leaves the supplied capsule in place.
 
 Call `instantiateTds(asset, resolveTexture)` to build a scene from a decoded 3D Studio file. The root applies the file's unit scale. The optional resolver supplies externally owned diffuse and specular textures. The instance owns its meshes, geometries and materials.
+
+USDZ export preserves perspective and orthographic cameras, including aperture shifts and asymmetric framing from the current projection matrix. Refresh the projection after editing lens properties, as for rendering.

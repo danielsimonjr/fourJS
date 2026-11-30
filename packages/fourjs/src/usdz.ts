@@ -6,7 +6,11 @@ import {
   StandardMaterial,
   UnlitMaterial,
 } from "@fourjs/materials";
-import type { Node } from "@fourjs/scene";
+import {
+  OrthographicCamera,
+  PerspectiveCamera,
+  type Node,
+} from "@fourjs/scene";
 
 function tuples(values: ArrayLike<number>, width: number): string {
   const out: string[] = [];
@@ -62,7 +66,13 @@ export function exportMeshSceneUsdz(
       path = parent + "/" + name;
     node.transform.updateLocalMatrix();
     lines.push(
-      'def Xform "' + name + '"',
+      "def " +
+        (node instanceof PerspectiveCamera || node instanceof OrthographicCamera
+          ? "Camera"
+          : "Xform") +
+        ' "' +
+        name +
+        '"',
       "{",
       "matrix4d xformOp:transform = (" +
         tuples(node.transform.localMatrix.elements, 4) +
@@ -70,6 +80,35 @@ export function exportMeshSceneUsdz(
       'uniform token[] xformOpOrder = ["xformOp:transform"]',
     );
     if (!node.visible) lines.push('token visibility = "invisible"');
+    if (
+      node instanceof PerspectiveCamera ||
+      node instanceof OrthographicCamera
+    ) {
+      const projection = node.projectionMatrix.elements;
+      const perspective = node instanceof PerspectiveCamera;
+      // USD aperture and focal length are tenths of a scene unit. This stage uses meters.
+      const focal = perspective ? node.getFocalLength() / 100 : 0;
+      const scale = perspective ? focal : 10;
+      const horizontal = (2 * scale) / projection[0],
+        vertical = (2 * scale) / projection[5];
+      lines.push(
+        'token projection = "' +
+          (perspective ? "perspective" : "orthographic") +
+          '"',
+        "float2 clippingRange = (" +
+          node.near +
+          ", " +
+          (node.far === Infinity ? "inf" : node.far) +
+          ")",
+        "float horizontalAperture = " + horizontal,
+        "float verticalAperture = " + vertical,
+        "float horizontalApertureOffset = " +
+          (horizontal / 2) * (perspective ? projection[8] : -projection[12]),
+        "float verticalApertureOffset = " +
+          (vertical / 2) * (perspective ? projection[9] : -projection[13]),
+      );
+      if (perspective) lines.push("float focalLength = " + focal);
+    }
     if (node instanceof Mesh) {
       const g = node.bindGeometry;
       if (g.disposed || g.mode !== "triangles" || g.drawCount % 3)

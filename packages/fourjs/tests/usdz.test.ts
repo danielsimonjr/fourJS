@@ -1,3 +1,4 @@
+import { OrthographicCamera, PerspectiveCamera } from "@fourjs/scene";
 import { expect, it } from "vitest";
 import { boxGeometry, BufferGeometry } from "@fourjs/geometry";
 import { StandardMaterial, UnlitMaterial } from "@fourjs/materials";
@@ -67,4 +68,45 @@ it("writes optional horizontal and vertical Quick Look anchoring on the default 
     'def Xform "Scene"\n{\ntoken preliminary:anchoring:type = "plane"\ntoken preliminary:planeAnchoring:alignment = "vertical"',
   );
   expect(() => stage({ anchoring: { type: 'plane"\n}' } })).toThrow("token");
+});
+
+it("exports shifted perspective and asymmetric orthographic lenses as USD cameras", () => {
+  const root = new Group();
+  const perspective = new PerspectiveCamera({
+    aspect: 2,
+    fieldOfView: Math.PI / 2,
+    near: 1,
+    far: Infinity,
+  });
+  perspective.name = "perspective";
+  perspective.filmOffset = 7;
+  perspective.updateProjectionMatrix();
+  root.add(perspective);
+  const ortho = new OrthographicCamera({
+    left: 1,
+    right: 5,
+    bottom: -1,
+    top: 5,
+    near: 0.1,
+    far: 25,
+  });
+  ortho.name = "ortho";
+  root.add(ortho);
+  const bytes = exportMeshSceneUsdz(root),
+    v = new DataView(bytes.buffer),
+    off = 30 + v.getUint16(26, true) + v.getUint16(28, true);
+  const stage = new TextDecoder().decode(
+    bytes.subarray(off, off + v.getUint32(18, true)),
+  );
+  expect(stage).toContain('def Camera "N1_perspective"');
+  expect(stage).toContain("float2 clippingRange = (1, inf)");
+  expect(stage).toContain('def Camera "N2_ortho"');
+  const camera = stage.split('def Camera "N2_ortho"')[1];
+  for (const field of [
+    "horizontalAperture = 40",
+    "verticalAperture = 60",
+    "horizontalApertureOffset = 30",
+    "verticalApertureOffset = 20",
+  ])
+    expect(camera).toContain(field);
 });
