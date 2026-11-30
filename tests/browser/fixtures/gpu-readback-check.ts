@@ -66,6 +66,32 @@ export function registerGpuReadbackTest(): void {
     });
   });
 
+  test("named vertex and instance inputs survive edits and use the shortest instance stream", async ({
+    page,
+  }, info) => {
+    const results = await page.evaluate(
+      (backend) => window.fourNamedAttributesProbe!(backend),
+      info.project.name === "webgpu" ? ("webgpu" as const) : ("webgl" as const),
+    );
+    expect(results).toEqual([
+      [
+        [64, 32, 0, 255],
+        [0, 0, 0, 255],
+        [64, 192, 0, 255],
+      ],
+      [
+        [128, 255, 0, 255],
+        [0, 0, 0, 255],
+        [128, 0, 0, 255],
+      ],
+      [
+        [0, 0, 0, 255],
+        [0, 0, 0, 255],
+        [0, 0, 0, 255],
+      ],
+    ]);
+  });
+
   test("shader binary math preserves signed modulo and atan2 quadrants", async ({
     page,
   }, info) => {

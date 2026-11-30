@@ -26,6 +26,7 @@ import {
   analyzeShaderGraph,
   analyzeShaderNodeType,
   type ShaderAttributeName,
+  type ShaderCustomAttribute,
   type ShaderBinaryOp,
   type ShaderTernaryOp,
   type ShaderDomain,
@@ -406,6 +407,15 @@ export class ShaderGraphBuilder {
    */
   attribute(name: ShaderAttributeName): ShaderExpression {
     return this.push({ kind: "attribute", name });
+  }
+
+  /** Reads a geometry input as the declared scalar or vector on each vertex or instance. */
+  customAttribute(
+    name: string,
+    type: ShaderCustomAttribute["type"],
+    rate: ShaderCustomAttribute["rate"] = "vertex",
+  ): ShaderExpression {
+    return this.push({ kind: "customAttribute", name, type, rate });
   }
 
   /** Capture-sphere coordinates from object-space position/normal and the world-space camera eye. */
