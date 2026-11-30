@@ -47,14 +47,14 @@ export class Surface {
     this.uvs.push(u, v);
   }
   /** Packs the surface streams into native GPU-facing geometry. */
-  finish() {
+  finish(indexed = true) {
     const Index =
       this.positions.length / 3 >= 65536 ? Uint32Array : Uint16Array;
     const result = new BufferGeometry({
       positions: new Float32Array(this.positions),
       normals: new Float32Array(this.normals),
       uvs: new Float32Array(this.uvs),
-      indices: new Index(this.indices),
+      indices: indexed ? new Index(this.indices) : undefined,
     });
     for (const [start, count, material] of this.groups)
       result.addGroup(start, count, material);
