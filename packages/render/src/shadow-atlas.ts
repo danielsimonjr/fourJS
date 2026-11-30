@@ -156,8 +156,8 @@ const worldScratch = new Matrix4();
 const basisRight = new Vector3();
 const basisUp = new Vector3();
 const basisForward = new Vector3();
-const cornerScratch = new Vector3();
 const centerScratch = new Vector3();
+const cornerScratch = new Vector3();
 const viewScratch = new Matrix4();
 const projectionScratch = new Matrix4();
 
@@ -170,30 +170,11 @@ function buildBasis(
   up: Vector3,
   forward: Vector3,
 ): void {
-  const length = Math.hypot(fx, fy, fz) || 1;
-  forward.set(fx / length, fy / length, fz / length);
-  // World +Y unless the direction is (almost) vertical, then +Z (§7a: Y-up).
-  const ux = 0;
-  const uy = Math.abs(forward.y) > 0.999 ? 0 : 1;
-  const uz = Math.abs(forward.y) > 0.999 ? 1 : 0;
-  // right = forward × up
-  right.set(
-    forward.y * uz - forward.z * uy,
-    forward.z * ux - forward.x * uz,
-    forward.x * uy - forward.y * ux,
-  );
-  const rightLength = Math.hypot(right.x, right.y, right.z) || 1;
-  right.set(
-    right.x / rightLength,
-    right.y / rightLength,
-    right.z / rightLength,
-  );
-  // up = right × forward
-  up.set(
-    right.y * forward.z - right.z * forward.y,
-    right.z * forward.x - right.x * forward.z,
-    right.x * forward.y - right.y * forward.x,
-  );
+  forward.set(fx, fy, fz).normalize();
+  if (Math.abs(forward.y) > 0.999) up.set(0, 0, 1);
+  else up.set(0, 1, 0);
+  right.crossVectors(forward, up).normalize();
+  up.crossVectors(right, forward);
 }
 
 /**
@@ -253,6 +234,12 @@ export function fitDirectionalCascades(
   splits: Float32Array,
   depthRow: Float32Array,
   matrices: readonly Matrix4[],
+  customBreaks?: (
+    count: number,
+    near: number,
+    far: number,
+  ) => readonly number[],
+  fade = 0,
 ): boolean {
   camera.updateViewMatrix?.();
   worldScratch.copy(camera.viewMatrix).invert();
@@ -273,10 +260,23 @@ export function fitDirectionalCascades(
     return false;
   }
   const perspective = p[11] === -1;
-  const halfWidthScale = Math.abs(1 / p[0]);
-  const halfHeightScale = Math.abs(1 / p[5]);
-
-  computeCascadeSplits(near, far, count, lambda, splits);
+  if (customBreaks) {
+    const breaks = customBreaks(count, near, far);
+    if (breaks.length !== count || breaks[count - 1] !== 1)
+      throw new RangeError(
+        "Cascade breaks must match the cascade count and end at 1.",
+      );
+    let previous = near;
+    splits.fill(0);
+    for (let i = 0; i < count; i++) {
+      const boundary = breaks[i] * far;
+      if (!(boundary > previous && boundary <= far))
+        throw new RangeError(
+          "Cascade breaks must increase between the near and far planes.",
+        );
+      splits[i] = previous = boundary;
+    }
+  } else computeCascadeSplits(near, far, count, lambda, splits);
 
   // Camera forward in world space (its −Z column), for the depth row.
   const fl = Math.hypot(w[8], w[9], w[10]) || 1;
@@ -290,80 +290,45 @@ export function fitDirectionalCascades(
 
   buildBasis(dx, dy, dz, basisRight, basisUp, basisForward);
 
-  let sliceNear = near;
+  writeViewMatrix(viewScratch, basisRight, basisUp, basisForward, 0, 0, 0);
   for (let cascade = 0; cascade < count; cascade += 1) {
+    const start = cascade ? splits[cascade - 1] : near;
+    const previous = cascade > 1 ? splits[cascade - 2] : 0;
+    const sliceNear = cascade
+      ? Math.max(near, start - fade * (start - previous))
+      : near;
     const sliceFar = splits[cascade];
-    centerScratch.set(0, 0, 0);
-    for (let corner = 0; corner < 8; corner += 1) {
-      const depth = (corner & 4) === 0 ? sliceNear : sliceFar;
-      const halfWidth = perspective ? depth * halfWidthScale : halfWidthScale;
-      const halfHeight = perspective
-        ? depth * halfHeightScale
-        : halfHeightScale;
-      const cx = (corner & 1) === 0 ? -halfWidth : halfWidth;
-      const cy = (corner & 2) === 0 ? -halfHeight : halfHeight;
-      // world = M · (cx, cy, −depth, 1)
-      const x = w[0] * cx + w[4] * cy - w[8] * depth + w[12];
-      const y = w[1] * cx + w[5] * cy - w[9] * depth + w[13];
-      const z = w[2] * cx + w[6] * cy - w[10] * depth + w[14];
-      centerScratch.set(
-        centerScratch.x + x,
-        centerScratch.y + y,
-        centerScratch.z + z,
-      );
-    }
-    const cxw = centerScratch.x / 8;
-    const cyw = centerScratch.y / 8;
-    const czw = centerScratch.z / 8;
+    const mid = (sliceNear + sliceFar) / 2;
+    // The mean of eight frustum corners is the midpoint of the two face centers.
+    const ox = (perspective ? p[8] * mid : -p[12]) / p[0];
+    const oy = (perspective ? p[9] * mid : -p[13]) / p[5];
+    centerScratch.set(ox, oy, -mid).applyMatrix4(worldScratch);
     let radius = 0;
     for (let corner = 0; corner < 8; corner += 1) {
       const depth = (corner & 4) === 0 ? sliceNear : sliceFar;
-      const halfWidth = perspective ? depth * halfWidthScale : halfWidthScale;
-      const halfHeight = perspective
-        ? depth * halfHeightScale
-        : halfHeightScale;
-      const cx = (corner & 1) === 0 ? -halfWidth : halfWidth;
-      const cy = (corner & 2) === 0 ? -halfHeight : halfHeight;
-      cornerScratch.set(
-        w[0] * cx + w[4] * cy - w[8] * depth + w[12] - cxw,
-        w[1] * cx + w[5] * cy - w[9] * depth + w[13] - cyw,
-        w[2] * cx + w[6] * cy - w[10] * depth + w[14] - czw,
-      );
-      radius = Math.max(
-        radius,
-        Math.hypot(cornerScratch.x, cornerScratch.y, cornerScratch.z),
-      );
+      const scale = perspective ? depth : 1;
+      const cx =
+        ((corner & 1 ? 1 : -1) * scale +
+          (perspective ? p[8] * depth : -p[12])) /
+        p[0];
+      const cy =
+        ((corner & 2 ? 1 : -1) * scale +
+          (perspective ? p[9] * depth : -p[13])) /
+        p[5];
+      cornerScratch.set(cx, cy, -depth).applyMatrix4(worldScratch);
+      radius = Math.max(radius, cornerScratch.distanceTo(centerScratch));
     }
     radius = Math.max(Math.ceil(radius * 16) / 16, 1 / 16);
 
     // Light-space centre, snapped to whole texels so the map does not swim.
     const texel = (2 * radius) / mapSize;
-    let sx = cxw * basisRight.x + cyw * basisRight.y + czw * basisRight.z;
-    let sy = cxw * basisUp.x + cyw * basisUp.y + czw * basisUp.z;
-    const sf =
-      cxw * basisForward.x + cyw * basisForward.y + czw * basisForward.z;
-    sx = Math.floor(sx / texel) * texel;
-    sy = Math.floor(sy / texel) * texel;
-    const zNear = sf - radius - reach;
-
-    // View: x' = dot(right, p) − sx, y' = dot(up, p) − sy, z' = zNear − dot(f, p).
+    const sx = Math.floor(centerScratch.dot(basisRight) / texel) * texel;
+    const sy = Math.floor(centerScratch.dot(basisUp) / texel) * texel;
+    const zNear = centerScratch.dot(basisForward) - radius - reach;
     const e = viewScratch.elements;
-    e[0] = basisRight.x;
-    e[1] = basisUp.x;
-    e[2] = -basisForward.x;
-    e[3] = 0;
-    e[4] = basisRight.y;
-    e[5] = basisUp.y;
-    e[6] = -basisForward.y;
-    e[7] = 0;
-    e[8] = basisRight.z;
-    e[9] = basisUp.z;
-    e[10] = -basisForward.z;
-    e[11] = 0;
     e[12] = -sx;
     e[13] = -sy;
     e[14] = zNear;
-    e[15] = 1;
     projectionScratch.setOrthographic(
       -radius,
       radius,
@@ -373,7 +338,6 @@ export function fitDirectionalCascades(
       2 * radius + reach,
     );
     matrices[cascade].copy(projectionScratch).multiply(viewScratch);
-    sliceNear = sliceFar;
   }
   return true;
 }

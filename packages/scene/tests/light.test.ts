@@ -722,6 +722,12 @@ describe("DirectionalLightShadow cascades (§69, W6.3)", () => {
       cascadeLambda: 0,
       cascadeDistance: 5,
     });
+    expect(shadow.cascadeFade).toBe(0);
+    shadow.cascadeFade = 0.25;
+    expect(shadow.cascadeFade).toBe(0.25);
+    expect(() => {
+      shadow.cascadeFade = 1.1;
+    }).toThrow(RangeError);
     shadow.cascadeLambda = 1;
     shadow.cascadeDistance = 250;
     expect([shadow.cascadeLambda, shadow.cascadeDistance]).toEqual([1, 250]);
