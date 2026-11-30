@@ -216,6 +216,20 @@ class BasisAxis {
   }
 }
 
+/** Returns the active knot span and its nonzero B-spline basis weights at a normalized parameter.
+ * Weight j applies to control point span - degree + j. Results own their weight storage.
+ */
+export function sampleNurbsBasis(
+  axis: NurbsAxis,
+  parameter: number,
+): { span: number; weights: Float64Array } {
+  if (!Number.isFinite(parameter))
+    throw new RangeError("NURBS parameter must be finite.");
+  const basis = new BasisAxis(axis);
+  const first = basis.evaluate(parameter);
+  return { span: first + basis.degree, weights: basis.values };
+}
+
 /** Rational tensor-product surface or volume, with the last axis varying fastest in the control lattice. */
 export class NurbsLattice {
   readonly #u: BasisAxis;
