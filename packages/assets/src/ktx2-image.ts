@@ -1,3 +1,4 @@
+import { readKtx2Level } from "./ktx2-level.js";
 import { DEFAULT_MAXIMUM_BYTES, type AssetLoader } from "./asset-manager.js";
 import { readBoundedBytes } from "./bounded-body.js";
 import { parseKtx2, type Ktx2Info } from "./ktx2.js";
@@ -47,41 +48,6 @@ function unsignedFloat(bits: number, mantissaBits: number) {
   return exponent === 0
     ? mantissa * 2 ** (-14 - mantissaBits)
     : (1 + mantissa / (1 << mantissaBits)) * 2 ** (exponent - 15);
-}
-
-/** Reads a bounded decompressed level into one exact allocation. */
-async function unpackLevel(
-  bytes: Uint8Array,
-  format: string,
-  expected: number,
-) {
-  const stream = new Response(Uint8Array.from(bytes).buffer).body!.pipeThrough(
-    new DecompressionStream(
-      format as ConstructorParameters<typeof DecompressionStream>[0],
-    ),
-  );
-  const reader = stream.getReader(),
-    output = new Uint8Array(expected);
-  let offset = 0;
-  try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      if (value.length > expected - offset) {
-        await reader.cancel();
-        throw new RangeError(
-          "KTX2 inflated level exceeds its declared length.",
-        );
-      }
-      output.set(value, offset);
-      offset += value.length;
-    }
-  } finally {
-    reader.releaseLock();
-  }
-  if (offset !== expected)
-    throw new RangeError("Truncated KTX2 inflated level.");
-  return output;
 }
 
 /** Loads byte, binary16, FLOAT, RGBA16_UNORM and packed HDR images from KTX2, without a Basis transcoder. */
@@ -166,22 +132,13 @@ export function createKtx2ImageLoader(
         ).test(orient)
       )
         throw new RangeError("Invalid KTX2 orientation.");
-      let raw: Uint8Array = new Uint8Array(
+      const raw = await readKtx2Level(
         encoded,
-        entry.byteOffset,
-        entry.byteLength,
+        entry,
+        info.supercompression,
+        expected,
+        options.decompressZstd,
       );
-      if (compressed)
-        raw =
-          info.supercompression === "zstd" && options.decompressZstd
-            ? await options.decompressZstd(raw, expected)
-            : await unpackLevel(
-                raw,
-                info.supercompression === "zstd" ? "zstd" : "deflate",
-                expected,
-              );
-      if (raw.byteLength !== expected)
-        throw new RangeError("Invalid KTX2 inflated level length.");
       const base = (layer * info.faceCount + face) * imageBytes,
         view = new DataView(raw.buffer, raw.byteOffset + base, imageBytes);
       const data =
