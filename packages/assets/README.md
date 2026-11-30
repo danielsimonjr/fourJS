@@ -4,6 +4,26 @@ Asset system. Part of [fourJS](../../README.md).
 
 Implements the MVP tier of §76–78 in [`docs/SPECIFICATION.md`](../../docs/SPECIFICATION.md); shipped in Phase 11 (§113a).
 
+## HDR JPEG XL
+
+Import `createJxlLoader` from `@fourjs/assets/jxl`. The returned first-frame
+asset can be passed directly to `new Texture(asset)`. Its `rgba16float` pixels
+use linear sRGB, straight alpha, and bottom-row-first storage with linear filtering.
+
+The default decoder uses native JPEG XL with linear float16 Canvas2D and
+unlimited HDR headroom where supported. Otherwise it loads the portable JPEG XL
+decoder on demand, converts source primaries to linear Rec.709, and packs binary16
+components. PQ and HLG use 203 cd/m² as extended-sRGB reference white. Select `decoder: "native"` or `"portable"` to require one path.
+The portable decoder accepts enumerated color encodings and supported RGB/gray
+ICC profiles. Unsupported profiles produce a decode error.
+
+The loader checks the encoded byte count and the codestream dimensions before
+decoding. `maximumBytes` and `maximumDecodedBytes` each default to 64 MiB;
+`maximumExpansionRatio` defaults to 1,000 output bytes per encoded byte. The
+decoded limit counts eight output bytes per texel. Browser and JavaScript
+decoder intermediates can use more memory. Requesting a hard
+`maximumWorkingBytes` fails at loader creation.
+
 ## What's here
 
 Use `createPlyLoader({ vertexProperties: ["temperature"] })` to retain authored scalar vertex data. The returned `asset.properties.temperature` follows the same vertex order as positions, including duplicated vertices at face UV seams. Requested streams count toward the decoded byte limit.
@@ -24,7 +44,7 @@ Use `propertyNames` to map vendor field names to their PLY equivalents before de
 - **Content hashing (§76)** — `load(url, loader, { hashContent: true })` records a hash readable through `contentHash(url, loader)`; `{ expectedHash }` verifies it and **refuses** a mismatch (`context.reason === "hash-mismatch"`), which is the §96 integrity feature. SHA-256 over `crypto.subtle` by default, overridable through `digest`; `canHashContent` reports whether the runtime has one, and a hash that cannot be computed refuses rather than passes. See `src/content-hash.ts` for the algorithm argument.
 - **The §79 manifest** — `manifestLoader` / `parseAssetManifest` (a manifest is untrusted content too), `loadFromManifest(assets, manifest, key, loader)` resolving logical key → URL → verified bytes, and `manifestUrl` for the matching `release`.
 - **Loaders** — `textLoader`, `jsonLoader`, `binaryLoader`, `createImageLoader` (over an injectable `ImageDecodeLike`), and `createTextureLoader`; `AssetLoader` is the contract a custom loader implements.
-- **COLLADA geometry libraries** — `createColladaMeshLoader()` reads triangles, lines, triangle fans, triangle and line strips, and simple polygons and polygon lists in authored coordinates from DAE files. Draws retain their geometry ID, material symbol and separate float attribute streams, including numbered texture-coordinate and color sets. Use `createColladaSceneLoader()` to select the active visual scene, resolve shared node instances, and read local transforms and per-instance material symbols. Coordinates retain the document’s up axis and units, exposed as `upAxis` and `metersPerUnit`. Camera and light instances share library definitions. Cameras expose both projection axes and clip planes. Lights preserve RGB intensity, attenuation coefficients and spot falloff. Scene nodes expose morph controllers. `sampleColladaMorph(controller, draw, weights)` applies normalized or relative position targets using original vertex indices, including targets without faces. Animation clips expose target paths and timed scalar, vector or matrix channels. `sampleColladaTrack(track, time)` evaluates STEP, LINEAR and BEZIER keys in document seconds. Common-profile materials expose shading channels, authored image URIs, sampler settings and per-instance UV bindings.
+- **COLLADA geometry libraries** — `createColladaMeshLoader()` reads triangles, lines, triangle fans, triangle and line strips, and simple polygons and polygon lists in authored coordinates from DAE files. Draws retain their geometry ID, material symbol and separate float attribute streams, including numbered texture-coordinate and color sets. Use `createColladaSceneLoader()` to select the active visual scene, resolve shared node instances, and read local transforms and per-instance material symbols. Coordinates retain the document’s up axis and units, exposed as `upAxis` and `metersPerUnit`. Camera and light instances share library definitions. Cameras expose both projection axes and clip planes. Lights preserve RGB intensity, attenuation coefficients and spot falloff. Scene nodes expose morph controllers. `sampleColladaMorph(controller, draw, weights)` applies normalized or relative position targets using original vertex indices, including targets without faces. Animation clips expose target paths and timed scalar, vector or matrix channels. `sampleColladaTrack(track, time)` evaluates STEP, LINEAR and BEZIER keys in document seconds. Common-profile materials expose shading channels, authored image URIs, sampler settings and per-instance UV bindings. COLLADA scene nodes expose skin controller instances in `node.skins`, including material bindings and skeleton root IDs. Call `sampleColladaSkin(scene, instance, draw)` to obtain posed XYZ positions in draw corner order and document world coordinates. The sampler reads current node matrices, normalizes all authored influences and applies the bind shape to unweighted vertices. Skins targeting a morph controller use its posed positions first. Pass a fourth argument to override its morph weights.
 - **VTK surface geometry** — `createVtkLoader()` reads classic ASCII and big-endian binary POLYDATA, plus single-piece XML PolyData with inline ASCII, binary, or appended base64 arrays. Compressed VTP uses the host deflate `DecompressionStream`. Polygon fans and alternating triangle strips produce native triangles. The loader preserves point normals, UVs and legacy RGB/RGBA colors, and expands cell attributes across triangle corners. Encoded and decoded limits default to 64 MiB.
 - **PLY geometry** — `createPlyLoader()` reads ASCII and both binary byte orders. Polygon faces produce triangle geometry and vertex-only files produce point clouds. It preserves normals, texture coordinates and linear RGBA vertex or face colors. Face-local texture coordinates expand triangle corners. Configure `maximumBytes` and `maximumDecodedBytes` to bound encoded input and typed-array storage.
 - **Radiance environments** — `createRgbeLoader()` decodes RGBE scanlines into bottom-row-first linear float32 RGBA and retains header exposure and gamma as metadata. `exportRgbe(image)` writes native linear RGBA floats back to a Radiance HDR file, preserving row orientation and metadata. Negative or oversized radiance raises a range error. Alpha is discarded. `equirectangularToCube(image, { faceSize })` bilinearly samples a full-sphere panorama into six packed float faces in +X, -X, +Y, -Y, +Z, -Z order. The longitude seam wraps and the poles clamp. The input and output byte limits default to 64 MiB.
@@ -274,6 +294,8 @@ edges are unsupported. AMF names may combine escaped XML text and literal CDATA 
 
 `createTiffTextureLoader()` reads the first image of classic TIFF files. It supports tiled and stripped storage, separate planes, grayscale, RGB, palette and CMYK pixels, associated alpha, and 1–16-bit unsigned integer samples. Raw, PackBits, LZW and Deflate blocks are supported, including horizontal prediction and image orientation.
 
+Bilevel TIFFs can also use CCITT RLE, Group 3 (1D or mixed 2D), or Group 4 compression. The decoder supports either TIFF bit fill order.
+
 For TIFF compression 7, pass a JPEG-to-RGBA8 decoder as `decodeJpeg`. The loader joins any shared JPEG tables and verifies the JPEG block dimensions before calling the decoder. Grayscale and YCbCr JPEG blocks are supported.
 
 ## DDS textures
@@ -331,3 +353,7 @@ Atom colors use the [Jmol element palette](https://jmol.sourceforge.net/jscolors
 The loader reads ISO 21496-1 binary and Adobe XMP gain metadata, single- and three-channel gains, and MPF image offsets. The gain map uses bilinear sampling at base-image pixel centers. RGB matrix ICC primaries are converted to native linear sRGB, applying gain in the indicated color space. Supply a JPEG decoder that returns unrotated RGBA8 samples without applying an ICC conversion, such as `await createBoundedJpegDecoder({ wasmBinary })`. An untagged base uses sRGB transfer. Tagged full-range RGB CICP supports linear, sRGB, PQ and HLG. PQ uses 203-nit diffuse white and HLG uses a 1000-nit reference display. For an HDR base, full headroom preserves the base. Lower headroom progressively applies the inverse gain in the authored working primaries. The loader supports RGB matrix ICC profiles.
 
 `maximumBytes` limits the encoded file. `maximumDecodedBytes` limits the combined two decoded JPEGs and output texture before invoking the decoder. Both default to 64 MiB.
+
+## Wavefront material libraries
+
+Load an MTL file with `createMtlLoader()` and look up each OBJ draw range’s `material` in the returned map. Materials retain authored RGB values, shininess, opacity, optical density and illumination model. Texture bindings preserve filenames relative to the MTL file, UV offsets and scales, clamp mode, bump strength and sample range.
