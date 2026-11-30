@@ -101,3 +101,30 @@ it("reads ETC1 individual and differential colors and rejects invalid differenti
   bytes[start] = 4;
   await expect(load(bytes)).rejects.toThrow();
 });
+
+it("skips unknown metadata keys and rejects malformed metadata or a missing mip header", async () => {
+  const fixture = () => file(0x83f1, [8], 1, false, "S=r,T=d");
+  const custom = fixture();
+  custom.bytes.set(new TextEncoder().encode("VendorMetadata"), 68);
+  expect((await load(custom.bytes)).data.length).toBe(16);
+  const truncated = fixture();
+  truncated.put(60, 256);
+  await expect(load(truncated.bytes)).rejects.toThrow(/metadata length/);
+  const misaligned = fixture();
+  misaligned.put(60, 5);
+  await expect(load(misaligned.bytes)).rejects.toThrow(/metadata length/);
+  for (const length of [0, 255]) {
+    const entry = fixture();
+    entry.put(64, length);
+    await expect(load(entry.bytes)).rejects.toThrow(/key\/value/);
+  }
+  const key = fixture();
+  key.bytes[68] = 0;
+  await expect(load(key.bytes)).rejects.toThrow(/metadata key/);
+  await expect(
+    load(file(0x83f1, [8], 1, false, "S=r,T=d".repeat(16)).bytes),
+  ).rejects.toThrow(/orientation/);
+  await expect(load(file(0x83f1, [8]).bytes.slice(0, 64))).rejects.toThrow(
+    /mip header/,
+  );
+});
