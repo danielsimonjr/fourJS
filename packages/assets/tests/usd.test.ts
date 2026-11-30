@@ -122,3 +122,18 @@ it("preserves uint64 and int64 precision inside nested custom layer metadata", a
     ]),
   );
 });
+
+it("reads OpenUSD's quoted, escaped and multiline string metadata", async () => {
+  const bytes = await readFile(
+    new URL("./fixtures/usd/string-metadata.usda", import.meta.url),
+  );
+  const a = await load(bytes);
+  expect(a.metadata.get("customLayerData")).toEqual(
+    new Map([
+      ["label", "9007199254740993"],
+      ["multiline", 'one\ntwo "q"\nthree'],
+      ["control", "tab\tx\rx\bx\fx\vx\x07x"],
+      ["quoted", '"quoted" and \\literal'],
+    ]),
+  );
+});

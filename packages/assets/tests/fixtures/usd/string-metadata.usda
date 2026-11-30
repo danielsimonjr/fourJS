@@ -1,0 +1,12 @@
+#usda 1.0
+(
+    customLayerData = {
+        string control = "tab\tx\rx\x08x\x0cx\x0bx\x07x"
+        string label = "9007199254740993"
+        string multiline = '''one
+two "q"
+three'''
+        string quoted = '"quoted" and \\literal'
+    }
+)
+

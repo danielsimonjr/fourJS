@@ -40,7 +40,7 @@ export function parseUsda(text: string, budget: ModelBudget): UsdLayer {
   if (!/^\uFEFF?#usda 1\.0(?:\s|$)/.test(text))
     fail("Expected a USDA 1.0 header.");
   const lexer =
-    /\s+|#[^\n]*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|@[^@]*@|<[^>]*>|[{}()[\]=,;]|[^\s{}()[\]=,;#"'@<>]+/gy;
+    /\s+|#[^\n]*|"{3}(?:\\[\s\S]|(?!"{3})[^\\])*"{3}|'{3}(?:\\[\s\S]|(?!'{3})[^\\])*'{3}|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|@[^@]*@|<[^>]*>|[{}()[\]=,;]|[^\s{}()[\]=,;#"'@<>]+/gy;
   let cursor = 0,
     token = "";
   function next(): string {
@@ -62,7 +62,25 @@ export function parseUsda(text: string, budget: ModelBudget): UsdLayer {
     next();
   }
   function literal(t: string): string {
-    return /^["'@<]/.test(t) ? t.slice(1, -1).replace(/\\(["'\\])/g, "$1") : t;
+    if (t[0] === "@" || t[0] === "<") return t.slice(1, -1);
+    if (t[0] !== '"' && t[0] !== "'") return t;
+    const delimiter = t.startsWith(t[0].repeat(3)) ? 3 : 1;
+    const escapes: Record<string, string> = {
+      n: "\n",
+      t: "\t",
+      r: "\r",
+      b: "\b",
+      f: "\f",
+      v: "\v",
+      a: "\x07",
+    };
+    return t
+      .slice(delimiter, -delimiter)
+      .replace(/\\(x[\da-fA-F]{2}|[ntrbfva"'\\])/g, (_, e: string) =>
+        e.startsWith("x")
+          ? String.fromCharCode(parseInt(e.slice(1), 16))
+          : (escapes[e] ?? e),
+      );
   }
   type WideInteger = "signed" | "unsigned" | undefined;
   function wideType(type: string): WideInteger {
