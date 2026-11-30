@@ -73,6 +73,7 @@ export type {
   PunctualLightOptions,
   PunctualLightShadowOptions,
   SpotLightOptions,
+  IesAngularTexture,
 } from "./light.js";
 export {
   DirectionalLight,
