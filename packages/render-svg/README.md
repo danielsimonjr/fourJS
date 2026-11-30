@@ -22,11 +22,13 @@ const picked = await resolveRenderer("auto", { canvas: svg });
 - **Retained mode.** Slot _n_ reuses slot _n_'s element every frame and an attribute is written only when its text changed: a static scene performs no DOM writes, the element count grows only with the draw count (extras are removed), and two runs serialize byte-identically (§33).
 - **`registerSvgRenderer(registry?)`** / `isSvgSupported` mirror `registerWebglRenderer`; support means "`options.canvas` is an `<svg>`".
 - **`SvgSurface`** is a structural seam (an element with `setAttribute` / `appendChild` / `removeChild` and an `ownerDocument.createElementNS`), so the package compiles without `lib.dom` and Node tests use a recording fake.
-- **`statistics`** (`drawCalls` counts visible polygons and `triangles` counts their triangulated faces) and `skippedItems`.
+- **`statistics`** (`drawCalls` counts visible polygons and line segments, and `triangles` counts triangulated polygon faces) and `skippedItems`.
+
+Line geometry uses independent endpoint pairs and supports indices and draw ranges. Each segment produces a retained SVG path. Its stroke uses the material color and opacity. Set width, cap and screen-space dash lengths with `renderer.setLineStyle(material, { width: 3, cap: "square", dash: [5, 2] })`. Calling `renderer.setLineStyle(material)` restores the default solid round one-unit stroke.
 
 ## Limits (deliberate)
 
-Only `unlit` triangle items draw, flat-filled in render-list (painter's) order: no depth test, back-face culling, textures, lighting, picking or `readPixels`. Other kinds are counted in `skippedItems` and skipped with one development warning per kind. Triangles crossing the near or far plane produce a clipped polygon. Fully clipped triangles produce no element. Each view clips the projected output to its viewport rectangle.
+Unlit triangles and line segments draw in render-list order with flat fills or strokes: no depth test, back-face culling, textures, lighting, picking or `readPixels`. Other kinds are counted in `skippedItems` and skipped with one development warning per kind. Triangles crossing the near or far plane produce a clipped polygon. Fully clipped triangles produce no element. Each view clips the projected output to its viewport rectangle.
 
 Unit tests are colocated in `tests/` per §92; the browser gate is `tests/browser/backends-svg.spec.ts`.
 
