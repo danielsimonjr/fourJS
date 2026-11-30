@@ -121,7 +121,7 @@ export function instantiateThreeInstances(
   materials: Slot,
   settings: RenderableOptions,
   tintMaterial: (source: Material, tint: number[]) => Material,
-  owned: ImportedMesh[],
+  owned: { dispose(): void }[],
 ): Group {
   const count = finite(d.count),
     mat = doc(d.instanceMatrix),
