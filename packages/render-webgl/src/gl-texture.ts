@@ -622,7 +622,9 @@ export class TextureCache {
       readonly format?: string;
       readonly levels?: readonly Uint8Array[] | null;
       readonly radianceMips?: readonly Uint8Array[];
+      readonly cubeMips?: readonly Uint8Array[];
     };
+    const cubeMips = carried.cubeMips ?? carried.radianceMips;
     const compressedEntry =
       carried.levels != null
         ? textureBlockLayouts[carried.format as TextureBlockFormat]
@@ -646,8 +648,7 @@ export class TextureCache {
     const mipmaps =
       compressedLevels === null
         ? texture.mipmaps === true &&
-          (carried.radianceMips !== undefined ||
-            gl.generateMipmap !== undefined)
+          (cubeMips !== undefined || gl.generateMipmap !== undefined)
         : compressedLevels.length > 1;
 
     gl.bindTexture(target, handle);
@@ -724,11 +725,16 @@ export class TextureCache {
         if (texture.drawable) uploadDrawable(gl, texture);
       } else if (target === GL.TEXTURE_CUBE_MAP) {
         // Six faces, +X -X +Y -Y +Z -Z, each a `width * height * 4` slice.
-        const mips = carried.radianceMips;
+        const mips = cubeMips;
         for (let level = 0; level <= (mips?.length ?? 0); level++) {
           const edge = Math.max(1, texture.width >> level),
             faceComponents = edge * edge * (half ? 4 : stride);
-          const values = level === 0 ? data : float16Words(mips![level - 1]);
+          const values =
+            level === 0
+              ? data
+              : half
+                ? float16Words(mips![level - 1])
+                : mips![level - 1];
           for (let face = 0; face < 6; face++) {
             gl.texImage2D(
               GL.TEXTURE_CUBE_MAP_POSITIVE_X + face,
@@ -764,11 +770,7 @@ export class TextureCache {
     // R-30: the arguments are the texture's own, defaulting to the pair this
     // module hard-coded before 2026-08-13 — the same four calls in the same
     // order with the same enums for every texture that names neither.
-    if (
-      mipmaps &&
-      compressedLevels === null &&
-      carried.radianceMips === undefined
-    ) {
+    if (mipmaps && compressedLevels === null && cubeMips === undefined) {
       // R-30b: before the sampler state, because the chain has to exist by the
       // time a mip-choosing min filter is written — and because `generateMipmap`
       // reads the level-0 image this call just uploaded.

@@ -2492,7 +2492,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
                 background.cameraMatrix(camera.transform.worldMatrix),
                 background.intensity,
                 background.blurriness,
-                background.texture.radianceMips?.length ?? 0,
+                background.texture.cubeMips?.length ?? 0,
               );
               if (statistics !== null) countDraw(statistics, true, 3);
               program.use();

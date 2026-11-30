@@ -342,6 +342,9 @@ export interface TextureSource {
    */
   readonly data?: Uint8Array;
 
+  /** Authored RGBA8 or RGBA16F cube levels after the base, ending with all six 1×1 faces. */
+  readonly cubeMips?: readonly Uint8Array[];
+
   /** GGX-prefiltered RGBA16F cube mip levels 1 through the 1×1 face. */
   readonly radianceMips?: readonly Uint8Array[];
 
@@ -812,17 +815,22 @@ export function validateTextureSource(source: TextureSource): void {
       `${half ? "RGBA16F" : source.format} texture channels must be linear.`,
     );
   }
-  const mips = source.radianceMips;
+  const mips = source.cubeMips ?? source.radianceMips;
+  if (source.radianceMips && (!half || source.cubeMips))
+    throw new RangeError("Invalid RGBA16F radiance cube mip chain.");
   if (
     mips &&
-    (!half ||
+    ((source.format !== undefined && source.format !== "rgba8unorm" && !half) ||
       source.dimension !== "cube" ||
       !source.mipmaps ||
       !source.data ||
       mips.length !== Math.floor(Math.log2(source.width)) ||
       mips.some(
         (level, i) =>
-          level.length !== 48 * levelExtent(source.width, i + 1) ** 2,
+          level.length !==
+          6 *
+            textureTexelBytes(source.format) *
+            levelExtent(source.width, i + 1) ** 2,
       ))
   ) {
     throw new RangeError("Invalid RGBA16F radiance cube mip chain.");
@@ -1121,6 +1129,11 @@ export class Texture implements Disposable, SpriteTexture {
    */
   get data(): Uint8Array | null {
     return this.#source.data ?? null;
+  }
+
+  /** Authored cube levels, including prefiltered radiance chains, excluding the base. */
+  get cubeMips(): readonly Uint8Array[] | undefined {
+    return this.#source.cubeMips ?? this.#source.radianceMips;
   }
 
   /** Authored GGX cube levels, ordered from smooth to rough, excluding the sharp base. */
