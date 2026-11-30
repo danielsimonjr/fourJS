@@ -1,5 +1,5 @@
-import { TextureInspector } from "fourJS/diagnostics";
-import { Texture, RenderTarget } from "@fourjs/render";
+import { FrameTimelineInspector, TextureInspector } from "fourJS/diagnostics";
+import { Texture, RenderTarget, createRenderStatistics } from "@fourjs/render";
 import {
   WebglRenderer,
   registerEffectPipeline,
@@ -44,9 +44,20 @@ window.startTextureInspector = async (useGpu) => {
     filter: "nearest",
   });
   const rt = new RenderTarget({ width: 3, height: 3 });
+  const timeline = new FrameTimelineInspector(document.body);
+  renderer.statistics = createRenderStatistics();
+  timeline.start();
+  timeline.beginFrame(1, 1 / 60);
+  const previewRenderer = {
+    render: (...args) =>
+      timeline.pass("preview", renderer, () => renderer.render(...args)),
+    renderEffect: (...args) =>
+      timeline.pass("output", renderer, () => renderer.renderEffect(...args)),
+    readPixels: (...args) => renderer.readPixels(...args),
+  };
   const view = new TextureInspector(
     document.querySelector("#native"),
-    renderer,
+    previewRenderer,
     size,
     size,
   );
@@ -66,6 +77,7 @@ window.startTextureInspector = async (useGpu) => {
   view.add("Material / Albedo", source);
   view.add("Scene / Color", rt.colorTexture);
   await view.refresh();
+  timeline.stop();
   const three = new T.WebGPURenderer({
     forceWebGL: true,
     alpha: true,
@@ -105,6 +117,7 @@ window.startTextureInspector = async (useGpu) => {
   const canvas = document.querySelector("#native canvas");
   window.textureInspection = {
     reference: ref,
+    firstPass: timeline.frames[0].calls[0],
     pixels: () => read(canvas),
     refresh: () => view.refresh(),
     async change() {
@@ -116,6 +129,7 @@ window.startTextureInspector = async (useGpu) => {
       await view.refresh();
     },
     dispose() {
+      timeline.dispose();
       view.dispose();
       viewer.dispose();
       data.dispose();
