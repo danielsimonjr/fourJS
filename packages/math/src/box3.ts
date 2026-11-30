@@ -52,6 +52,27 @@ export class Box3 {
     return this;
   }
 
+  /** Computes bounds directly from decoded attribute positions. */
+  setFromBufferAttribute(
+    attribute: Parameters<Vector3["fromBufferAttribute"]>[0] & {
+      readonly count: number;
+    },
+  ): this {
+    this.makeEmpty();
+    for (let i = 0; i < attribute.count; i++)
+      this.expandByPoint(closest.fromBufferAttribute(attribute, i));
+    return this;
+  }
+
+  /** Writes the sphere centered at the box midpoint and enclosing its corners. */
+  getBoundingSphere<T extends { center: Vector3; radius: number }>(
+    target: T,
+  ): T {
+    this.getCenter(target.center);
+    target.radius = this.isEmpty() ? -1 : this.getSize(closest).length() / 2;
+    return target;
+  }
+
   /** Sets bounds around a center using full axis lengths. */
   setFromCenterAndSize(center: Vector3, size: Vector3): this {
     const { x, y, z } = center;

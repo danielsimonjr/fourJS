@@ -222,3 +222,5 @@ GLB export writes each named vertex-rate `BufferAttribute` as an application sem
 All three exporters intersect each submitted draw with the geometry’s `drawRange` and discard an incomplete trailing primitive. A scalar scene material submits one interval. With an array of materials, the scene exporters visit geometry groups in authored order, skip missing material slots and emit overlapping primitives once per submitted group.
 
 For a direct OBJ export, pass an array of names as `ObjMesh.material` to emit the corresponding `usemtl` records. For direct PLY and STL exports, pass the selected `GeometryGroup` records as `groups`. PLY writes the local slot number as a per-face unsigned `material_index`; the native loader returns one `materialIndices` entry per decoded triangle. Binary and ASCII STL carry the submitted facets without material assignments.
+
+`BufferAttribute.getComponent(index, component)` and `getX/Y/Z/W(index)` decode individual scalars with the stream's integer normalization. Spatial queries can use these readers directly on packed positions.
