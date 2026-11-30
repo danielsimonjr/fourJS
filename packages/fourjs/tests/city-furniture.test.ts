@@ -1,5 +1,7 @@
 import { expect, it } from "vitest";
 import { Matrix4 } from "three";
+import { StreetTreeGenerator } from "three/addons/generators/city/StreetTreeGenerator.js";
+import { streetTreeGeometry } from "../src/city-street-tree.js";
 import { StreetlightGenerator } from "three/addons/generators/city/StreetlightGenerator.js";
 import { TrafficlightGenerator } from "three/addons/generators/city/TrafficlightGenerator.js";
 import { TrashcanGenerator } from "three/addons/generators/city/TrashcanGenerator.js";
@@ -14,6 +16,7 @@ import {
 } from "../src/city-furniture.js";
 it.each([
   ["streetlight", streetlightGeometry, StreetlightGenerator],
+  ["street tree", streetTreeGeometry, StreetTreeGenerator],
   ["trafficlight", trafficlightGeometry, TrafficlightGenerator],
   ["can", trashcanGeometry, TrashcanGenerator],
   ["bench", benchGeometry, BenchGenerator],
@@ -26,7 +29,23 @@ it.each([
       mesh = generator.build([new Matrix4()]);
     try {
       const ref = mesh.geometry;
-      expect(g.indices).toEqual(ref.index!.array);
+      const indices = g.indices!,
+        upstream = ref.index!.array;
+      expect(indices.length).toBe(upstream.length);
+      for (let i = 0; i < indices.length; i += 3) {
+        // Equivalent cyclic corner orders preserve the winding of each ring triangle.
+        const first = [indices[i], indices[i + 1], indices[i + 2]].indexOf(
+          upstream[i],
+        );
+        if (
+          first < 0 ||
+          indices[i + ((first + 1) % 3)] !== upstream[i + 1] ||
+          indices[i + ((first + 2) % 3)] !== upstream[i + 2]
+        )
+          throw new Error(
+            "Triangle winding or vertex indices differ at " + String(i),
+          );
+      }
       expect(g.getAttribute("partId")!.array).toEqual(
         ref.attributes.partId.array,
       );
