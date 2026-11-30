@@ -596,3 +596,5 @@ The `fourJS/geometry` entry point includes `streetlightGeometry`, `trafficlightG
 `streetTreeGeometry` includes the tree grate, root flare, branches and six lobed canopy clusters with crown-blended normals. `sidewalkGeometry` returns separate rounded concrete slab and raised stone curb meshes sized to the city block.
 
 `pedestrianGeometry("walk" | "stand", height)` returns a posed pedestrian with face, clothing, accessory and shoe regions. `pedestrianInstances(city.furniture.people)` separates walking and standing placements, applies individual body proportions and preserves each person's appearance seed.
+
+`carGeometry("sedan" | "suv" | "taxi")` supplies the corresponding shell, windows, wheels and trim, including SUV rails and taxi signage. `carInstances(city.furniture.cars)` groups placements by body and converts their paint to linear RGB.
