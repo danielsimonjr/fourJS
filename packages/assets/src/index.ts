@@ -242,6 +242,11 @@ export type {
   ExrCompression,
 } from "./exr.js";
 export { exportRgbe } from "./rgbe-export.js";
+export {
+  createSplatLoader,
+  type GaussianSplatAsset,
+} from "./gaussian-splat.js";
+
 export { createPvrLoader, type PvrMip, type PvrTexture } from "./pvr.js";
 export { createKtx1TextureLoader, type Ktx1TextureOptions } from "./ktx1.js";
 export { createDdsTextureLoader, type DdsTextureOptions } from "./dds.js";
