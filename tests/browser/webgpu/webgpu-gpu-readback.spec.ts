@@ -49,3 +49,23 @@ test("hierarchical depth occludes covered meshlets and keeps disoccluded, foregr
     [255, 255],
   ]);
 });
+
+test("visibility material resolve agrees with native perspective interpolation, texture, IDs and depth", async ({
+  page,
+}) => {
+  const r = await page.evaluate(() => window.fourVisibilityProbe!());
+  expect(r.max).toBeLessThanOrEqual(1);
+  expect(r.nonblack).toBeGreaterThan(1000);
+  expect(r.litMax).toBeLessThanOrEqual(1);
+  expect(r.litEnergy).toBeGreaterThan(20000);
+  expect(r.clipMax).toBeLessThanOrEqual(1);
+  expect(r.clipEnergy).toBeGreaterThan(10000);
+  expect(r.front).toEqual([0, 0, 255]);
+  expect(r.corners).toEqual([
+    [0, 0, 0],
+    [0, 0, 0],
+  ]);
+  expect(r.winners).toEqual(
+    ["0,0,0", "0,0,255", "0,255,255", "255,0,255", "255,255,255"].sort(),
+  );
+});
