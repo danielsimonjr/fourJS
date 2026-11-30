@@ -693,7 +693,7 @@ ${
   }
   var result = base;
   let hashed=abs(draw.normalColumn2.w)>=32.0;
-  let mode = draw.normalColumn2.w % 32.0;
+  let mode = select(draw.normalColumn2.w,draw.normalColumn2.w-sign(draw.normalColumn2.w)*32.0,hashed);
   if (mode>=5.0) {
     let coverage=draw.baseColor.a${vertexColors ? " * input.color.a" : ""}${surface.specularMaps ? ` * textureSample(specularIntensityTexture,specularIntensitySampler,${uv(0)}).a` : ""};
     if(hashed && coverage<hashThreshold(input.hashPosition)){discard;}

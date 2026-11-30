@@ -260,7 +260,10 @@ uniform float occlusionStrengthOffset;
 uniform float alphaCutoff;
 uniform bool alphaMaskEnabled;
 uniform int unlitMode;
-int surfaceMode() {return unlitMode % 32;}
+int surfaceMode() {
+  // GLSL ES leaves integer remainder undefined when an operand is negative.
+  return unlitMode >= 32 ? unlitMode-32 : unlitMode <= -32 ? unlitMode+32 : unlitMode;
+}
 float hash2D(vec2 p){
   return fract(1e4*sin(17.0*p.x+0.1*p.y)*(0.1+abs(sin(13.0*p.y+p.x))));
 }
