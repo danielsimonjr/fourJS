@@ -343,3 +343,4 @@ export {
   serializeThreePath,
   serializeThreeShape,
 } from "./three-path-writer.js";
+export { signedContourArea, isContourClockwise } from "./contour-area.js";

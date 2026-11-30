@@ -85,6 +85,20 @@ The CLI returns 483 modules: 482 in the 35 authored families below and the `Addo
 
 The 73 loader-family paths include 53 top-level loader modules and 20 nested support modules. The 19 files under `src/loaders` are a separate core directory. Use 53 for the top-level add-on loader audit and 73 when comparing family totals from the recursive CLI. [Pinned loader directory](https://github.com/mrdoob/three.js/tree/r187/examples/jsm/loaders)
 
+### Core curve modules and ShapeUtils
+
+The r187 `src/extras/curves` directory contains ten curve implementations and the `Curves.js` barrel. These are separate from the addon curve inventory below.
+
+| Core modules                                                           | Verified native scope                                                                                                                                                                                                                                                      |
+| ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ArcCurve, EllipseCurve                                                 | Native circular and rotated elliptical arcs support relative centers, clockwise sweeps and editable Three path export. [Coordinate comparisons](../packages/geometry/tests/path-relative-ellipse.test.mjs) · [JSON](../packages/geometry/tests/three-path-writer.test.mjs) |
+| LineCurve, QuadraticBezierCurve, CubicBezierCurve                      | Native XY path commands retain endpoints and control points. Joined, disconnected and rotated contours have r187 subdivision comparisons. [Tests](../packages/geometry/tests/path-points.test.ts)                                                                          |
+| SplineCurve                                                            | Uniform Catmull–Rom segments convert to editable native cubic Béziers. Repeated knots and sampled coordinates have direct r187 coverage. [Tests](../packages/geometry/tests/path-points.test.ts)                                                                           |
+| LineCurve3, QuadraticBezierCurve3, CubicBezierCurve3, CatmullRomCurve3 | Native 3D trajectories and arc-length sampling reconstruct r187 tube paths, including open and closed Catmull–Rom variants. This comparison exercises serialized curves through a mesh builder. [Tests](../packages/fourjs/tests/three-tube.test.ts)                       |
+| Curves                                                                 | Barrel for the preceding modules.                                                                                                                                                                                                                                          |
+
+`ShapeUtils.area` and `isClockWise` correspond to native signed-area and winding queries. `triangulateShape` has a native counterpart that preserves authored indices, including offsets after explicitly closed rings. [Area and winding](../packages/geometry/tests/contour-area.test.mjs) · [Triangulation](../packages/geometry/tests/shape-triangulation-reference.test.mjs)
+
 ### Core geometry modules
 
 The r187 `src/geometries` directory contains 21 constructors and one export barrel. The table records native construction separately from parameterized Three Object JSON import. The [primitive import comparisons](../packages/fourjs/tests/three-primitive.test.ts) instantiate actual Three objects, serialize and reload them, and compare position, normal, UV and triangle streams for the listed samples. Import evidence applies to that path only. The nine addon modules have their own table below.

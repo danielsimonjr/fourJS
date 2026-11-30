@@ -175,3 +175,5 @@ Set `builder.alphaDiscard` on a surface graph to clip at a positive cutoff, appl
 Classic lighting samples a material-owned environment binding with the final surface normal and camera ray. Supply a native cube or a latitude–longitude 2D texture, select reflection or refraction, and combine the sampled color with the lit surface using multiply, mix or add. A borrowed environment texture can be shared across materials.
 
 A `ShaderStorageBuffer("vec3", count)` exposes tightly packed XYZ triples to the CPU. Call `markUpdated()` after edits. WebGPU pads each triple to the 16-byte WGSL array stride on upload. A compute buffer attached directly with `bindNodeStorage` uses the native stride and must allocate at least `count * 16` bytes.
+
+Set `material.visible = false` to hide every surface or geometry group using the material. Children of an affected mesh retain their own visibility. Hidden surfaces are excluded from GPU picking and shadow draws. CPU triangle raycasts can still query their geometry.

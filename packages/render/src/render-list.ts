@@ -1511,7 +1511,7 @@ function collect(
     for (let gi = 0; gi < (grouped ? source.groups.length : 1); gi++) {
       const item = itemAt(pool, next, source, node.transform.worldMatrix);
       const original = selectSurfaceGroup(node, source, gi, item);
-      if (!original) continue;
+      if (!original || original.visible === false) continue;
       const material =
         override && original.allowOverride !== false ? override : original;
       if (material.kind === "sprite") {

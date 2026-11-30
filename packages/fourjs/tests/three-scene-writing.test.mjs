@@ -28,6 +28,7 @@ it("loads shared material slots, indexed groups and authored matrices in r187 an
   const blue = new StandardMaterial({
       baseColor: [0, 0, 1, 1],
       roughness: 0.3,
+      visible: false,
     }),
     red = new UnlitMaterial({ color: [1, 0, 0, 1] });
   const scene = new Scene(),
@@ -53,6 +54,8 @@ it("loads shared material slots, indexed groups and authored matrices in r187 an
   expect(m.material[1]).toBe(n.material);
   expect(m.geometry.attributes.uv.array).toEqual(g.uvs);
   expect(m.geometry.groups).toEqual(g.groups);
+  expect(m.material[0].visible).toBe(false);
+  expect(m.material[1].visible).toBe(true);
   expect(m.material[0].roughness).toBe(0.3);
   expect(m.material[1].color.getHex()).toBe(0xff0000);
   expect(ref.background.getHex()).toBe(0xbc0000);

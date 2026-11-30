@@ -27,6 +27,10 @@ it("bakes front and back normals, point attenuation, spot cones and shadow visib
   bake.update();
   expect(decodeFloat16(words[0])).toBe(0);
   expect(decodeFloat16(words[2])).toBe(-1);
+  m.visible = false;
+  bake.reset();
+  bake.update();
+  expect(decodeFloat16(words[2])).toBe(0);
   bake.dispose();
   expect(bake.texture.disposed).toBe(true);
   expect(g.disposed).toBe(false);

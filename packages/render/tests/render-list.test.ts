@@ -89,6 +89,27 @@ function translationOf(m: Matrix4): [number, number, number] {
 }
 
 describe("scene override material", () => {
+  it("hides shared surfaces before overrides and still visits their visible children", () => {
+    const scene = new Scene(),
+      hidden = new UnlitMaterial({ visible: false }),
+      child = renderable("visible child");
+    const left = new Mesh(planeGeometry(), hidden),
+      right = new Mesh(planeGeometry(), hidden);
+    scene.add(left, right);
+    left.add(child);
+    const replacement = new LitMaterial();
+    scene.overrideMaterial = replacement;
+    const list: RenderItem[] = [];
+    expect(buildRenderList(scene, list).map((i) => i.material)).toEqual([
+      replacement,
+    ]);
+    hidden.visible = true;
+    expect(
+      buildInterpolatedRenderList(scene, new PoseBuffer(), 0.5, list),
+    ).toHaveLength(3);
+    hidden.visible = false;
+    expect(buildRenderList(scene, list)).toHaveLength(1);
+  });
   it("selects the replacement pipeline and restores pooled and interpolated lists", () => {
     const scene = new Scene();
     const eligible = renderable("eligible");

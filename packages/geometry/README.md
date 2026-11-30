@@ -325,3 +325,5 @@ Use `extractPathShapes(path, divisions = 12)` for fixed-parameter curve sampling
 For straight extrusions, `depthOrigin: "start"` places the body from Z=0 to `depth`, with bevels extending beyond both ends. `linearUVs: "world"` projects XY on caps and the dominant horizontal edge coordinate against 1−Z on walls. The options are independent. The defaults are a centered body and normalized UVs. Curved sweeps follow their path and already use world-projected UVs.
 
 Set `extrudePath.closed` on a closed 3D curve to distribute residual orientation twist around the loop. This aligns asymmetric outlines and holes at the seam. The `capped` option still controls cap generation.
+
+`signedContourArea(points)` measures a closed XY contour in squared coordinate units. Counterclockwise contours have positive area. `isContourClockwise(points)` tests for negative area. Both accept open or explicitly closed point arrays. Self-intersecting contours yield algebraic signed area.

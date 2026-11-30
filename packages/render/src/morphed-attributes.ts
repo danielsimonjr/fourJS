@@ -24,12 +24,10 @@ export function computeMorphedAttributes(
     normals = pose.normals && new Float32Array(pose.normals.length);
     const groups = Array.isArray(mesh.material) ? source.groups : [undefined];
     for (const group of groups) {
-      if (
-        group &&
-        Array.isArray(mesh.material) &&
-        !mesh.material[group.materialIndex]
-      )
-        continue;
+      const material = group
+        ? (mesh.material as readonly Material[])[group.materialIndex]
+        : (mesh.material as Material);
+      if (!material || material.visible === false) continue;
       const { start, count } = geometryPrimitiveRange(source, group);
       for (let i = start; i < start + count; i++) {
         const offset = (source.indices?.[i] ?? i) * 3;
