@@ -315,14 +315,22 @@ function batches(
     const direct = /^0x2([\da-f]{6})$/i.exec(code),
       def = colors.get(code);
     const value = direct ? "#" + direct[1] : (def?.value ?? "#FF00FF");
-    const edge = def?.edge ?? "#333333";
+    let edge = def?.edge ?? "#333333";
+    let edgeAlpha = def?.alpha ?? 255;
+    const seen = new Set<string>();
+    while (!edge.startsWith("#")) {
+      const target = colors.get(edge);
+      if (!target || seen.has(edge))
+        return fail("Invalid LDraw edge colour reference.");
+      seen.add(edge);
+      budget.take(32);
+      edge = target.edge;
+      edgeAlpha = target.alpha;
+    }
     const color = {
       name: def?.name ?? code,
       color: rgb(value, (def?.alpha ?? 255) / 255),
-      edge: rgb(
-        edge.startsWith("#") ? edge : (colors.get(edge)?.value ?? "#333333"),
-        1,
-      ),
+      edge: rgb(edge, edgeAlpha / 255),
       finish: def?.finish ?? "",
       luminance: def?.luminance ?? 0,
     };

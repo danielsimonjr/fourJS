@@ -40,7 +40,7 @@ it("resolves embedded models, inherited colours, optional lines and construction
   expect(part.batches[0].color).toMatchObject({
     name: "Custom",
     color: [1, 0, 0, 127 / 255],
-    edge: [0, 0, 1, 1],
+    edge: [0, 0, 1, 127 / 255],
     finish: "CHROME",
     luminance: 14,
   });
@@ -97,4 +97,19 @@ it("rejects invalid records, part paths, cycles, colors and resource limits", as
     await expect(read(src)).rejects.toThrow();
   await expect(read(quad, { maximumBytes: 10 })).rejects.toThrow();
   await expect(read(quad, { maximumDecodedBytes: 100 })).rejects.toThrow();
+});
+
+it("resolves edge material references through the palette, including opacity", async () => {
+  const colors =
+    "0 !COLOUR Ice CODE 70 VALUE #FFFFFF EDGE #00FF00 ALPHA 64\n0 !COLOUR Metal CODE 71 VALUE #112233 EDGE 70 METAL";
+  const src = "2 71 0 0 0 1 1 1";
+  expect((await read(src, { colors })).root.batches[0].color.edge).toEqual([
+    0,
+    1,
+    0,
+    64 / 255,
+  ]);
+  await expect(
+    read(src, { colors: colors.replace("EDGE 70", "EDGE 71") }),
+  ).rejects.toThrow(/reference/);
 });

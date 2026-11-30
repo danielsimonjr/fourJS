@@ -85,7 +85,8 @@ export function instantiateLdraw(asset: LdrawAsset): LdrawInstance {
             (c.color[2] * c.luminance) / 255,
           ],
         });
-      } else m = new UnlitMaterial({ color: c.edge });
+      } else
+        m = new UnlitMaterial({ color: c.edge, transparent: c.edge[3] < 1 });
       materials.push(m);
       const mesh = new Mesh(g, m);
       mesh.name = part.name + " " + b.mode + " " + c.name;
