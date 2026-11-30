@@ -421,7 +421,8 @@ fn environmentLobe(n: vec3<f32>, v: vec3<f32>, diffuse: vec3<f32>, backColor:vec
 }`;
 
 /** Direct GGX and Lambert lobes shared by the forward and visibility-buffer material evaluators. */
-export const STANDARD_DIRECT_LOBE_WGSL = `fn directLobe(
+function directLobeSource(surfaceResponse = ""): string {
+  return `fn directLobe(
   n : vec3<f32>,
   v : vec3<f32>,
   l : vec3<f32>,
@@ -482,6 +483,7 @@ fn eonDiffuse(albedo:vec3<f32>, rough:f32, nv:f32, nl:f32, lv:f32) -> vec3<f32> 
 }
 
 fn layeredLobe(n:vec3<f32>, v:vec3<f32>, l:vec3<f32>, nDotL:f32, diffuseColor:vec3<f32>, f0:vec3<f32>, f90:f32, alpha2:f32, coat:vec2<f32>,coatNormal:vec3<f32>,sheen:vec4<f32>,film:vec4<f32>,aniso:vec4<f32>) -> vec3<f32> {
+  ${surfaceResponse}
   let baseDot=max(nDotL,0.0);
   let coatDot=max(dot(coatNormal,l),0.0);
   var base = baseDot * directLobe(n,v,l,baseDot,diffuseColor,f0,f90,alpha2,film,aniso);
@@ -499,6 +501,10 @@ fn layeredLobe(n:vec3<f32>, v:vec3<f32>, l:vec3<f32>, nDotL:f32, diffuseColor:ve
   return base*(1.0-coat.x*fresnel) + coat.x*
     coatDot * directLobe(coatNormal,v,l,coatDot,vec3<f32>(0.0),vec3<f32>(0.04),1.0,r*r*r*r,vec4<f32>(0.0),vec4<f32>(0.0));
 }`;
+}
+
+/** Physical direct lighting shared by forward and visibility passes. */
+export const STANDARD_DIRECT_LOBE_WGSL = directLobeSource();
 
 /**
  * The standard WGSL module for one variant quadruple — the lit family's
@@ -621,7 +627,12 @@ fn anisotropyFrame(n:vec3<f32>,authored:vec4<f32>,dx:vec3<f32>,dy:vec3<f32>,ux:v
   var rotated=vec2<f32>(factors.y*dir.x-factors.z*dir.y,factors.z*dir.x+factors.y*dir.y);
   return vec4<f32>(t*rotated.x+b*rotated.y,factors.x*sampleValue.b);
 }
-${STANDARD_DIRECT_LOBE_WGSL}
+@diagnostic(off, derivative_uniformity)
+fn toonResponse(nDotL:f32) -> f32 {
+  let u = nDotL * 0.5 + 0.5;
+  ${metalRoughness ? `return textureSampleLevel(mrTexture, ${surfaceGroupUsed ? "surfaceSampler" : "mrSampler"}, vec2<f32>(u,0.0),0.0).r;` : `let width=max(0.5*fwidth(u),1e-6); return mix(0.7,1.0,smoothstep(0.7-width,0.7+width,u));`}
+}
+${directLobeSource("if (draw.normalColumn2.w < 0.0) { return diffuseColor * toonResponse(nDotL); }")}
 
 ${
   surface.transmission
@@ -858,6 +869,7 @@ ${
     let alpha2 = alpha * alpha;${
       environment
         ? `
+      if (mode >= 0.0) {
       let sr=sheen.a;
       let sr2=sr*sr;
       let inv=1.0/(sr+0.1);
@@ -875,7 +887,7 @@ var indirect = environmentLobe(n, v, diffuseColor*(1.0-0.157*max(max(sheen.r,she
     if (coat.x > 0.0) {
       indirect += coat.x * environmentLobe(coatNormal,v,vec3<f32>(0),vec3<f32>(0),vec3<f32>(0.04),1.0,pow(coat.y,4.0),coatNormal);
     }
-    shaded += indirect${surface.occlusion ? " * occlusion" : ""};`
+    shaded += indirect${surface.occlusion ? " * occlusion" : ""}; }`
         : ""
     }
 
@@ -885,7 +897,7 @@ var indirect = environmentLobe(n, v, diffuseColor*(1.0-0.157*max(max(sheen.r,she
     if(nDotL<0.0 && scatter.a>0.0){
       shaded+=backColor*(-nDotL)*lights.lightColor.xyz*coatTransmission${shadow ? "*shadowFactor(input.worldPosition,-n)" : ""};
     }
-    if (nDotL > 0.0 || (coat.x>0.0 && dot(coatNormal,l)>0.0)) {
+    if (mode < 0.0 || nDotL > 0.0 || (coat.x>0.0 && dot(coatNormal,l)>0.0)) {
       ${
         shadow
           ? `var direct = layeredLobe(n, v, l, nDotL, eonDiffuse(albedo,diffuseRough,diffuseNV,max(0.0,nDotL),dot(l,v))*frontWeight, f0, f90, alpha2,coat,coatNormal,sheen,film,aniso)
@@ -906,7 +918,7 @@ var indirect = environmentLobe(n, v, diffuseColor*(1.0-0.157*max(max(sheen.r,she
       if(pnDotL<0.0 && scatter.a>0.0){
         shaded+=backColor*(-pnDotL)*punctual.irradiance*coatTransmission${shadow ? "*punctualShadowFactor(index,input.worldPosition,-n)" : ""};
       }
-      if (pnDotL > 0.0 || (coat.x>0.0 && dot(coatNormal,punctual.direction)>0.0)) {
+      if (mode < 0.0 || pnDotL > 0.0 || (coat.x>0.0 && dot(coatNormal,punctual.direction)>0.0)) {
         shaded = shaded
           + layeredLobe(n, v, punctual.direction, pnDotL, eonDiffuse(albedo,diffuseRough,diffuseNV,max(0.0,pnDotL),dot(punctual.direction,v))*frontWeight, f0, f90, alpha2,coat,coatNormal,sheen,film,aniso)
           * punctual.irradiance${
@@ -926,7 +938,7 @@ var indirect = environmentLobe(n, v, diffuseColor*(1.0-0.157*max(max(sheen.r,she
       : "draw.emissive.xyz"
   }, base.a);
   }
-  if (mode == 1.0 || mode == 4.0) {
+  if (mode == -2.0 || mode == 1.0 || mode == 4.0) {
     if (base.a < draw.normalColumn1.w) { discard; }
     result.a = 1.0;
   } else if (mode == 2.0) {

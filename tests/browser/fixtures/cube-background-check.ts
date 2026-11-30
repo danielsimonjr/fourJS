@@ -37,6 +37,22 @@ export async function loadProbe(
 
 /** Checks the actual pixels produced by each GPU backend's cube-map pass. */
 export function registerCubeBackgroundTest(): void {
+  test("toon lighting samples signed light angles and a mutable red-channel ramp without mesh UVs", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "toon-page.ts", "[data-toon='ready']");
+    const pixels = await page.evaluate(
+      (gpu) => window.toonProbe(gpu ? "webgpu" : "webgl"),
+      info.project.name === "webgpu",
+    );
+    for (const [i, expected] of [
+      179, 179, 255, 255, 32, 192, 179, 64, 45, 64,
+    ].entries())
+      expect(
+        Math.abs(pixels[i]! - expected),
+        pixels.join(","),
+      ).toBeLessThanOrEqual(1);
+  });
   test("multisample targets resolve four-sample triangle edges, effects and isolated mip layers", async ({
     page,
   }, info) => {

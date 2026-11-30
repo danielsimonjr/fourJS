@@ -77,6 +77,7 @@ export type {
 } from "./stencil-state.js";
 export { MAX_STENCIL_VALUE, StencilState } from "./stencil-state.js";
 export type { ColorRGB, StandardMaterialOptions } from "./standard-material.js";
+export { ToonMaterial, type ToonMaterialOptions } from "./toon-material.js";
 export { StandardMaterial } from "./standard-material.js";
 export type {
   MaterialTexture,
