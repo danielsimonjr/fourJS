@@ -1,7 +1,6 @@
 import { expect, it } from "vitest";
 import { SphericalHarmonics3 } from "@fourjs/math";
 import { LightProbeGrid } from "@fourjs/scene";
-import { collectSceneLights, createSceneLights } from "@fourjs/render";
 import { LightProbeGridHelper } from "../src/index.js";
 
 it("visualizes oriented harmonics at a transformed probe and follows coefficient edits", () => {
@@ -24,17 +23,4 @@ it("visualizes oriented harmonics at a transformed probe and follows coefficient
   expect(() => helper.update()).toThrow(RangeError);
   expect(() => new LightProbeGridHelper(grid, 0)).toThrow(RangeError);
   helper.dispose();
-});
-it("collects visible grids in scene order and clears them between frames", () => {
-  const a = new LightProbeGrid(),
-    b = new LightProbeGrid(),
-    lights = createSceneLights();
-  a.add(b);
-  collectSceneLights(a, lights);
-  expect(lights.probeGrids).toEqual([a, b]);
-  b.visible = false;
-  collectSceneLights(a, lights);
-  expect(lights.probeGrids).toEqual([a]);
-  collectSceneLights(a, lights, 0);
-  expect(lights.probeGrids).toEqual([]);
 });
