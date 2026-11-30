@@ -370,56 +370,117 @@ export function transpileGlsl(source) {
   builder.output.color = body(output);
   return builder.graph();
 
-  function body(output, localBindings) {
-    expect("{");
-    const value = statements(output, localBindings);
-    expect("}");
-    return value;
-  }
-  function branch(output) {
-    if (current !== "{") return terminal(output);
-    const outer = names;
-    names = new Map(names);
-    const value = body(output, new Set());
-    names = outer;
-    return value;
-  }
-  function terminal(output) {
-    if (take("if")) {
+  function body(output) {
+    const returns = [];
+    let slots = new Map();
+    let writes = new Map();
+    function assign(slot, value) {
+      if (!slot.mutable) fail("assignment to read-only variable " + slot.name);
+      if (builder.typeOf(value) !== slot.type)
+        fail("assignment type differs for " + slot.name);
+      names.set(slot.name, value);
+      writes.set(slot, value);
+    }
+    function scoped(test) {
+      const outerNames = names,
+        outerSlots = slots,
+        outerWrites = writes;
+      names = new Map(names);
+      slots = new Map(slots);
+      writes = new Map();
+      const continues =
+        current === "{" ? block(test, new Set()) : statement(test, new Set());
+      const result = { continues, writes };
+      names = outerNames;
+      slots = outerSlots;
+      writes = outerWrites;
+      return result;
+    }
+    function conditional(guard) {
       expect("(");
       const test = condition(arithmetic());
       expect(")");
-      return selection(test, () => {
-        const yes = branch(output);
-        if (take("else")) return [yes, branch(output)];
-        if (output) fail("conditional output assignment requires else");
-        return [yes, statements(output)];
-      });
+      if (++selections > MAX_SHADER_GRAPH_NODES || ++selectionDepth > 64)
+        fail("conditional expansion limit exceeded");
+      // Keep original statement order for early returns. Compute path masks only
+      // when a branch actually returns a value.
+      const guarded = (positive) => () => {
+        const mask = positive ? test : test.choose(0, 1);
+        return guard ? guard().multiply(mask) : mask;
+      };
+      const yes = scoped(guarded(true));
+      const no = take("else")
+        ? scoped(guarded(false))
+        : { continues: true, writes: new Map() };
+      selectionDepth--;
+      // A path that has returned cannot affect variables used by later statements.
+      for (const slot of new Set([...yes.writes.keys(), ...no.writes.keys()])) {
+        if (slots.get(slot.name) !== slot || (!yes.continues && !no.continues))
+          continue;
+        const before = names.get(slot.name);
+        const a = yes.writes.get(slot) ?? before,
+          b = no.writes.get(slot) ?? before;
+        const merged = !yes.continues
+          ? b
+          : !no.continues || a === b
+            ? a
+            : test.choose(a, b);
+        assign(slot, merged);
+      }
+      return yes.continues || no.continues;
     }
-    expect(output ?? "return");
-    if (output) expect("=");
-    const value = expression();
-    expect(";");
-    if (output && take("return")) expect(";");
-    return value;
-  }
-  function statements(output, localBindings) {
-    while (current === "const" || types.has(current)) {
-      take("const");
-      const declared = type(),
-        name = identifier();
+    function statement(guard, declaredHere) {
+      if (take("if")) return conditional(guard);
+      const immutable = take("const");
+      if (immutable || types.has(current)) {
+        const declared = type(),
+          name = identifier();
+        expect("=");
+        const value = expression();
+        expect(";");
+        if (builder.typeOf(value) !== declared)
+          fail("initializer type differs for " + name);
+        if (declaredHere.has(name) || samplers.has(name))
+          fail("duplicate variable " + name);
+        declaredHere.add(name);
+        slots.set(name, { name, type: declared, mutable: !immutable });
+        names.set(name, value);
+        return true;
+      }
+      if (current === (output ?? "return")) {
+        advance();
+        if (output) expect("=");
+        const value = expression();
+        expect(";");
+        if (output && take("return")) expect(";");
+        returns.push({ mask: guard?.(), value });
+        return false;
+      }
+      const name = identifier(),
+        slot = slots.get(name);
+      if (!slot) fail("assignment requires an initialized local: " + name);
       expect("=");
       const value = expression();
       expect(";");
-      if (builder.typeOf(value) !== declared)
-        fail("initializer type differs for " + name);
-      if (localBindings) {
-        if (localBindings.has(name)) fail("duplicate variable " + name);
-        localBindings.add(name);
-        names.set(name, value);
-      } else bind(name, value);
+      assign(slot, value);
+      return true;
     }
-    return terminal(output);
+    function block(guard, declaredHere) {
+      expect("{");
+      let continues = true;
+      while (current !== "}") {
+        if (!continues) fail("unreachable statement");
+        continues = statement(guard, declaredHere);
+      }
+      expect("}");
+      return continues;
+    }
+    if (block(undefined, new Set(names.keys())))
+      fail("all paths must produce an output");
+    let value = returns.pop().value;
+    for (const entry of returns.reverse())
+      value = entry.mask.choose(entry.value, value);
+    return value;
   }
 }
 
