@@ -117,6 +117,7 @@ export type {
   SceneLights,
   SpotLightSource,
 } from "./lights.js";
+export { packLightProbeGrids } from "./probe-grid-data.js";
 export {
   EXTRA_DIRECTIONAL_FLAG,
   MAX_DIRECTIONAL_LIGHTS,
@@ -511,5 +512,5 @@ export {
   type BatchSortMode,
 } from "./batched-mesh.js";
 export { FrustumArray, type FrustumView } from "./frustum-array.js";
-export { packLightProbeGrids } from "./probe-grid-data.js";
+export { createConvexHullFromObject } from "./subtree-hull.js";
 export { setBoxFromObject, expandBoxByObject } from "./subtree-bounds.js";
