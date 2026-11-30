@@ -62,7 +62,7 @@ import { isAbsoluteUri, resolveAssetUri as resolveUri } from "./asset-uri.js";
  * - **Cameras**: orthographic and finite or infinite perspective projections.
  * - **Lights**: node attachments for the directional, point and spot lights in
  *   `KHR_lights_punctual`. Each instance inherits its glTF node transform.
- * - **User metadata**: `extras` on the document, nodes, meshes, and materials,
+ * - **User metadata**: `extras` on the document, scenes, nodes, meshes, and materials,
  *   detached via `cloneJsonValue`.
  *
  * **Refused, loudly and by name** (§85, §96 — retrying cannot fix a file):
@@ -557,6 +557,10 @@ export interface GltfNodeRecord {
 
 /** One glTF scene: its root node indices. */
 export interface GltfSceneRecord {
+  /** Authored scene metadata, detached from the input document. */
+  readonly extras?: JsonValue;
+  /** Optional extensions with no native interpretation. */
+  readonly customExtensions?: JsonValue;
   /** The scene's authored name, or `""`. */
   readonly name: string;
   /** Root node indices, in file order; each is validated parentless. */
@@ -1226,6 +1230,21 @@ function extrasOf(record: Record<string, unknown>): JsonValue | undefined {
   // The value came out of `JSON.parse`, so it is a `JsonValue` by
   // construction; the clone detaches it from the parse tree.
   return cloneJsonValue(value);
+}
+
+function customExtensionFields(
+  record: Record<string, unknown>,
+  url: string,
+  where: string,
+  known: (name: string) => boolean,
+): { customExtensions?: JsonValue } {
+  if (record["extensions"] === undefined) return {};
+  const entries = Object.entries(
+    asObject(record["extensions"], url, where + ".extensions"),
+  ).filter(([name]) => !known(name));
+  return entries.length
+    ? { customExtensions: cloneJsonValue(Object.fromEntries(entries)) }
+    : {};
 }
 
 /** The base64 alphabet, decoded per character code; -1 marks a non-member. */
@@ -3991,21 +4010,13 @@ async function parseGltf(
       mesh === null ? 0 : meshes[mesh].primitives.length,
       where,
     );
-    const customExtensions = Object.entries(
-      record["extensions"] === undefined
-        ? {}
-        : asObject(record["extensions"], url, where + ".extensions"),
-    ).filter(
-      ([name]) => name !== LIGHTS_EXTENSION && name !== INSTANCING_EXTENSION,
-    );
     const node: GltfNodeRecord = {
-      ...(customExtensions.length
-        ? {
-            customExtensions: cloneJsonValue(
-              Object.fromEntries(customExtensions),
-            ),
-          }
-        : {}),
+      ...customExtensionFields(
+        record,
+        url,
+        where,
+        (name) => name === LIGHTS_EXTENSION || name === INSTANCING_EXTENSION,
+      ),
       ...(instances ? { instances } : {}),
       ...(light === undefined ? {} : { light }),
       name: nameOf(record, url, where),
@@ -4187,7 +4198,13 @@ async function parseGltf(
       seen.add(root);
       roots.push(root);
     }
-    scenes.push({ name: nameOf(record, url, where), nodes: roots });
+    const extras = extrasOf(record);
+    scenes.push({
+      name: nameOf(record, url, where),
+      nodes: roots,
+      ...(extras === undefined ? {} : { extras }),
+      ...customExtensionFields(record, url, where, supportsExtension),
+    });
   }
   const defaultScene = optionalIndex(
     document,
