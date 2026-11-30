@@ -122,3 +122,22 @@ it("rejects unsupported or dangling texture sample inputs and keeps borrowed map
   );
   map.dispose();
 });
+
+it("accepts a scene node table larger than any individual material's graph budget", () => {
+  const geometry = new PlaneGeometry(1, 1),
+    root = new Scene(),
+    materials = [];
+  for (let i = 0; i < 360; i++) {
+    const material = new MeshBasicNodeMaterial();
+    material.colorNode = float(i / 1024).add(float(i / 2048));
+    root.add(new Mesh(geometry, material));
+    materials.push(material);
+  }
+  const source = root.toJSON();
+  expect(source.nodes.length).toBeGreaterThan(1024);
+  const asset = parseThreeObject(source);
+  expect(asset.materials.size).toBe(360);
+  asset.dispose();
+  materials.forEach((m) => m.dispose());
+  geometry.dispose();
+});

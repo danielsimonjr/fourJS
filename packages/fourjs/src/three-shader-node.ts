@@ -76,12 +76,10 @@ export interface ThreeShaderExpression {
   uniformNames: ReadonlyMap<string, string>;
 }
 
-function readGraph(
-  builder: ShaderGraphBuilder,
+/** Indexes a scene's shared node definitions once, before individual graph budgets are applied. */
+export function indexThreeShaderNodes(
   definitions: readonly unknown[],
-  resolveTexture?: ResolveTexture,
-) {
-  if (definitions.length > MAX_SHADER_GRAPH_NODES) invalid("node count");
+): ReadonlyMap<string, Doc> {
   const nodes = new Map<string, Doc>();
   for (const item of definitions) {
     const node = doc(item),
@@ -89,6 +87,16 @@ function readGraph(
     unique(nodes, key);
     nodes.set(key, node);
   }
+  return nodes;
+}
+
+function readGraph(
+  builder: ShaderGraphBuilder,
+  definitions: readonly unknown[] | ReadonlyMap<string, Doc>,
+  resolveTexture?: ResolveTexture,
+) {
+  const nodes =
+    "get" in definitions ? definitions : indexThreeShaderNodes(definitions);
   const cache = new Map<string, ShaderExpression>(),
     visiting = new Set<string>();
   const uniforms: Record<string, Value> = {},
@@ -168,6 +176,8 @@ function readGraph(
     const key = id(reference),
       cached = cache.get(key);
     if (cached) return cached;
+    if (cache.size + visiting.size >= MAX_SHADER_GRAPH_NODES)
+      invalid("node count");
     if (visiting.has(key) || visiting.size >= 128)
       invalid("cyclic or over-deep graph at " + key);
     const node = byId(nodes, key);
@@ -312,7 +322,7 @@ export function parseThreeShaderNode(
 /** Builds the unlit surface represented by MeshBasicNodeMaterial color and opacity inputs. */
 export function buildThreeNodeMaterial(
   inputs: Doc,
-  nodes: readonly unknown[],
+  nodes: readonly unknown[] | ReadonlyMap<string, Doc>,
   fallback: Value,
   state: MaterialOptions,
   resolveTexture?: ResolveTexture,

@@ -29,7 +29,7 @@ export interface ThreeMaterialImportOptions {
     definition?: Document,
   ): MaterialTexture | null | undefined;
   /** Root Object JSON shader-node records shared by node materials. */
-  nodeDefinitions?: readonly unknown[];
+  nodeDefinitions?: readonly unknown[] | ReadonlyMap<string, Document>;
   /** Root Object JSON texture records when they are separate from the material. */
   textureDefinitions?: readonly unknown[];
 }
@@ -503,9 +503,11 @@ export function parseThreeMaterial(
     fail("Sprite vertexColors or secondary UV channel");
   if (nodeBasic) {
     const inputs = record(get("inputNodes", {}), "inputNodes");
-    const nodes = get("nodes", options.nodeDefinitions ?? []);
+    const embeddedNodes = get("nodes");
+    if (embeddedNodes !== undefined && !Array.isArray(embeddedNodes))
+      fail("nodes");
+    const nodes = embeddedNodes ?? options.nodeDefinitions ?? [];
     if (
-      !Array.isArray(nodes) ||
       config.map ||
       vertexColors ||
       alpha ||
