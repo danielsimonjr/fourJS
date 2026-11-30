@@ -78,6 +78,13 @@ export {
 } from "./depth-of-field.js";
 export { AfterimagePass } from "./afterimage.js";
 export { createBloomPasses, type BloomOptions } from "./bloom.js";
+export {
+  createAnaglyphPass,
+  createParallaxBarrierPass,
+  type AnaglyphOptions,
+  type ParallaxBarrierOptions,
+  type StereoDisplayInputs,
+} from "./stereo-display.js";
 
 export type { ScissorRect } from "./scissor.js";
 export { intersectScissor, scissorsEqual } from "./scissor.js";
