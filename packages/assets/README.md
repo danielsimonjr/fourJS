@@ -269,4 +269,12 @@ metadata. Packaged resources can be read by name through `asset.readFile()`.
 
 The USD loader also accepts binary PXR-USDC layers with compressed structural tables, standalone or as the root of a USDZ package. It decodes prim hierarchy, typed attributes, relationships, connections, dictionaries, transforms and time samples into the same layer model. Crate versions before 0.4, multi-chunk (multi-gigabyte) compression, variant specs, array edits, splines, relocates and list deletion/reordering are outside the current binary reader. Unsupported value codecs report a parse error.
 
+`composeUsd(asset, options)` resolves sublayers, internal and external
+references, payloads and inherited prims before scene assembly. Subordinate
+layers may be USDA or USDC. Packaged references stay inside the archive.
+Standalone layers can provide a `readExternalLayer` resolver.
+
+USD prims expose authored variant sets separately. Composition applies the
+authored selections, and `variantSelections` can override a set by prim path.
+
 Binary USD `int64` and `uint64` attributes retain values outside JavaScript's safe integer range as `bigint`. The same rule applies to compressed arrays and time samples. Exact, safe-range values retain their `number` representation.
