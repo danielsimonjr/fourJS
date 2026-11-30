@@ -67,3 +67,32 @@ it("validates the command size, device, usage and lifetime before replacing an e
   g.dispose();
   renderer.dispose();
 });
+it("submits each packed command and validates the entire range for both draw layouts", () => {
+  const gpu = createRecordingGpu(),
+    device = gpu.device!,
+    cache = new WgpuGeometryCache(device);
+  const cmd = createComputeBuffer(device, { size: 64, indirect: true });
+  const pass = device
+      .createCommandEncoder()
+      .beginRenderPass({ colorAttachments: [] }),
+    stats = createRenderStatistics();
+  for (const indexed of [true, false]) {
+    const geometry = new BufferGeometry({
+      positions: new Float32Array(9),
+      indices: indexed ? Uint16Array.of(0, 1, 2) : undefined,
+    });
+    for (const count of [0, -1, 0.5, Infinity, 4])
+      expect(() => cache.setIndirectDraw(geometry, cmd, 4, count)).toThrow();
+    cache.setIndirectDraw(geometry, cmd, 4, 3);
+    submitMeshDraw(pass, cache.acquire(geometry)!, stats);
+    expect(
+      gpu
+        .callsOf(indexed ? "pass.drawIndexedIndirect" : "pass.drawIndirect")
+        .map((c) => c.args[1]),
+    ).toEqual(indexed ? [4, 24, 44] : [4, 20, 36]);
+    geometry.dispose();
+  }
+  expect(stats.drawCalls).toBe(6);
+  cmd.dispose();
+  cache.dispose();
+});

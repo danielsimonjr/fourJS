@@ -6,6 +6,8 @@ export type UsdValue =
 /** An attribute or relationship and its authored metadata. */
 export interface UsdProperty {
   readonly typeName: string;
+  /** Layer that authored a composed asset-valued property. */
+  readonly assetLayer?: string;
   readonly value?: UsdValue;
   readonly metadata: ReadonlyMap<string, UsdValue>;
 }
@@ -15,6 +17,8 @@ export interface UsdPrim {
   readonly path: string;
   readonly typeName: string;
   readonly specifier: string;
+  /** Authored variant sets, isolated until a branch is selected during composition. */
+  readonly variantSets?: ReadonlyMap<string, ReadonlyMap<string, UsdPrim>>;
   readonly metadata: ReadonlyMap<string, UsdValue>;
   readonly properties: ReadonlyMap<string, UsdProperty>;
   readonly children: readonly UsdPrim[];
@@ -74,6 +78,11 @@ export function parseUsda(text: string, budget: ModelBudget): UsdLayer {
     if (token === "{") return fields("{", "}", depth + 1);
     if (/^[}\]),=]$/.test(token)) fail("Unexpected delimiter in USDA value.");
     const t = next();
+    if (t.startsWith("@") && token.startsWith("<"))
+      return new Map<string, UsdValue>([
+        ["assetPath", literal(t)],
+        ["primPath", literal(next())],
+      ]);
     if (t === "true" || t === "false") return t === "true";
     if (t === "None") return null;
     return /^[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?$/i.test(t)
@@ -98,7 +107,11 @@ export function parseUsda(text: string, budget: ModelBudget): UsdLayer {
   }
   const prims = new Map<string, UsdPrim>();
   const primStart = () => ["def", "over", "class"].includes(token);
-  function prim(parent: string, depth: number): UsdPrim {
+  function prim(
+    parent: string,
+    depth: number,
+    index: Map<string, UsdPrim>,
+  ): UsdPrim {
     if (depth > 128 || !primStart()) fail("Expected USDA prim declaration.");
     budget.take(128);
     const specifier = next();
@@ -106,8 +119,19 @@ export function parseUsda(text: string, budget: ModelBudget): UsdLayer {
     if (!/^["']/.test(token)) fail("Expected quoted USD prim name.");
     const name = literal(next()),
       path = parent + "/" + name;
-    if (!name || name.includes("/") || prims.has(path))
+    if (!name || name.includes("/") || index.has(path))
       fail("Invalid or duplicate prim path " + path);
+    return body(name, path, specifier, typeName, depth, index);
+  }
+  function body(
+    name: string,
+    path: string,
+    specifier: string,
+    typeName: string,
+    depth: number,
+    index: Map<string, UsdPrim>,
+  ): UsdPrim {
+    if (depth > 128) fail("Invalid USD variant nesting.");
     const metadata =
       token === "(" ? fields("(", ")", depth) : new Map<string, UsdValue>();
     const properties = new Map<string, UsdProperty>(),
@@ -121,11 +145,34 @@ export function parseUsda(text: string, budget: ModelBudget): UsdLayer {
       properties,
       children,
     };
-    prims.set(path, result);
+    const variantSets = new Map<string, Map<string, UsdPrim>>();
+    index.set(path, result);
     expect("{");
     while (token !== "}") {
       if (primStart()) {
-        children.push(prim(path, depth + 1));
+        children.push(prim(path, depth + 1, index));
+        continue;
+      }
+      if (token === "variantSet") {
+        next();
+        if (!/^["']/.test(token)) fail("Expected quoted USD variant set.");
+        const setName = literal(next());
+        if (variantSets.has(setName)) fail("Duplicate USD variant set.");
+        expect("=");
+        expect("{");
+        const variants = new Map<string, UsdPrim>();
+        variantSets.set(setName, variants);
+        while (String(token) !== "}") {
+          if (!/^["']/.test(token)) fail("Expected quoted USD variant.");
+          const variant = literal(next());
+          if (variants.has(variant)) fail("Duplicate USD variant.");
+          budget.take(128);
+          variants.set(
+            variant,
+            body(name, path, "over", "", depth + 1, new Map()),
+          );
+        }
+        next();
         continue;
       }
       if (!token) fail("Unterminated USD prim " + path);
@@ -163,12 +210,17 @@ export function parseUsda(text: string, budget: ModelBudget): UsdLayer {
       properties.set(key, { typeName: type, value: authored, metadata: meta });
     }
     next();
+    if (variantSets.size) {
+      const p = { ...result, variantSets };
+      index.set(path, p);
+      return p;
+    }
     return result;
   }
   next();
   const metadata =
     token === "(" ? fields("(", ")", 0) : new Map<string, UsdValue>();
   const roots: UsdPrim[] = [];
-  while (token) roots.push(prim("", 0));
+  while (token) roots.push(prim("", 0, prims));
   return { metadata, roots, prims };
 }
