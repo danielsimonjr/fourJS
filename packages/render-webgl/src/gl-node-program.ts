@@ -189,7 +189,7 @@ function glslNumber(value: number): string {
 
 /** The GLSL type a uniform of `type` is declared as — the padding rule. */
 function uniformDeclarationType(type: ShaderValueType): string {
-  if (type === "vec2") {
+  if (type === "vec2" || type === "mat2") {
     return "vec4";
   }
   if (type === "mat3") {
@@ -200,6 +200,7 @@ function uniformDeclarationType(type: ShaderValueType): string {
 
 /** The expression that reads uniform `name` back at its IR type. */
 function uniformReadExpression(name: string, type: ShaderValueType): string {
+  if (type === "mat2") return `mat2(u_${name}.xy, u_${name}.zw)`;
   if (type === "vec2") {
     return `u_${name}.xy`;
   }
@@ -993,6 +994,7 @@ export class GlNodeProgram implements NodeMaterialProgram, Disposable {
         vec3Scratch[2] = value[2];
         gl.uniform3fv(binding.location, vec3Scratch);
         return;
+      case "mat2":
       case "vec4":
         vec4Scratch[0] = value[0];
         vec4Scratch[1] = value[1];

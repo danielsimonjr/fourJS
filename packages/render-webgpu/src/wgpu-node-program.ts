@@ -272,6 +272,7 @@ const WGSL_TYPES: Readonly<Record<ShaderValueType, string>> = {
   vec2: "vec2<f32>",
   vec3: "vec3<f32>",
   vec4: "vec4<f32>",
+  mat2: "mat2x2<f32>",
   mat3: "mat3x3<f32>",
   mat4: "mat4x4<f32>",
 };
@@ -282,6 +283,7 @@ const UNIFORM_SLOT_COUNTS: Readonly<Record<ShaderValueType, number>> = {
   vec2: 1,
   vec3: 1,
   vec4: 1,
+  mat2: 1,
   mat3: 3,
   mat4: 4,
 };
@@ -389,6 +391,8 @@ function uniformReadExpression(type: ShaderValueType, slot: number): string {
       return `node.u[${String(slot)}].xyz`;
     case "vec4":
       return `node.u[${String(slot)}]`;
+    case "mat2":
+      return `mat2x2<f32>(node.u[${slot}].xy, node.u[${slot}].zw)`;
     case "mat3":
       return (
         `mat3x3<f32>(node.u[${String(slot)}].xyz, ` +
