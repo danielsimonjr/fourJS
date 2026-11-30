@@ -198,7 +198,7 @@ function buildMesh(
   };
 }
 
-/** Loads static mesh definitions from ASCII and binary FBX 7.x files. */
+/** Loads mesh definitions, scene bindings and animation stacks from ASCII and binary FBX 7.x files. */
 export function createFbxLoader(
   options: MeshLoaderOptions = {},
 ): AssetLoader<FbxAsset> {
@@ -254,8 +254,12 @@ export function createFbxLoader(
           table.animations.resource(
             node.key,
             node.values,
-            node.key === "AnimationCurve" ? array(node, "KeyTime") : [],
-            node.key === "AnimationCurve" ? array(node, "KeyValueFloat") : [],
+            node.children.some((field) => field.key === "KeyTime")
+              ? array(node, "KeyTime")
+              : [],
+            node.children.some((field) => field.key === "KeyValueFloat")
+              ? array(node, "KeyValueFloat")
+              : [],
           );
           continue;
         }

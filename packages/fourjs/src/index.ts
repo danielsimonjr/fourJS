@@ -262,6 +262,8 @@ export {
   type SceneTriangleSource,
 } from "./scene-collision.js";
 
+export { instantiateRhino } from "./rhino.js";
+
 export {
   instantiateTds,
   type TdsInstance,
@@ -284,6 +286,8 @@ export {
   type ColladaInstance,
   type ColladaMorphInstance,
 } from "./collada.js";
+
+export { instantiateVrml, type VrmlInstance } from "./vrml.js";
 
 export type { ColladaJointControl } from "./collada-joints.js";
 export {

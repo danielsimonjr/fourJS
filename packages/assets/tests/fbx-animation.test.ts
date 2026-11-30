@@ -1,4 +1,5 @@
 import { it, expect } from "vitest";
+import { createFbxLoader } from "../src/fbx.js";
 import { FbxAnimationTable } from "../src/fbx-animation.js";
 import { ModelBudget } from "../src/model-package.js";
 const table = () => new FbxAnimationTable(new ModelBudget(100000, "fbx"));
@@ -61,4 +62,40 @@ it("rejects duplicate objects, invalid key ordering, value overflow, and mismatc
     expect(() =>
       t.resource("AnimationCurve", ["9", ""], times, values),
     ).toThrow();
+});
+
+it("decodes ASCII stack connections before or after objects and ignores empty curves", async () => {
+  const body = `FBXHeaderExtension: { FBXVersion: 7500 }
+Connections: {
+C: "OO", 4,5
+C: "OO", 3,4
+C: "OP", 2,3,"d|X"
+C: "OP", 3,1,"Lcl Translation"
+C: "OP", 6,3,"d|Y"
+}
+Objects: {
+Model: 1,"Model::Mover","Null" {}
+AnimationCurve: 2,"AnimCurve::X","" {
+KeyTime: *2 { a: 0,46186158000 }
+KeyValueFloat: *2 { a: 0,8 }
+}
+AnimationCurveNode: 3,"AnimCurveNode::T","" {}
+AnimationLayer: 4,"AnimLayer::Base","" {}
+AnimationStack: 5,"AnimStack::Take","" {}
+AnimationCurve: 6,"AnimCurve::Y","" {}
+}`;
+  const a = await createFbxLoader().load(new Response(body), "take.fbx");
+  const [stack] = a.animations!;
+  expect(stack.name).toBe("Take");
+  const [track] = stack.tracks;
+  expect(track.target).toBe("1");
+  expect(track.axes).toHaveLength(1);
+  expect([...track.axes[0]!.times]).toEqual([0, 1]);
+  expect([...track.axes[0]!.values]).toEqual([0, 8]);
+  await expect(
+    createFbxLoader().load(
+      new Response(body.replace("KeyValueFloat: *2 { a: 0,8 }", "")),
+      "bad.fbx",
+    ),
+  ).rejects.toThrow(/counts differ/);
 });

@@ -1,0 +1,228 @@
+import type { Mesh, PointCloud, RhinoModule } from "rhino3dm";
+import { FourError } from "@fourjs/core";
+import type { AssetLoader } from "./asset-manager.js";
+import {
+  linearMeshChannel,
+  meshLoaderSettings,
+  type MeshLoaderOptions,
+} from "./mesh-loader-support.js";
+
+/** Native triangle or point attributes in the file's original model coordinates. */
+export interface RhinoPrimitive {
+  readonly mode: "triangles" | "points";
+  readonly positions: Float32Array;
+  readonly normals?: Float32Array;
+  readonly uvs?: Float32Array;
+  readonly colors?: Float32Array;
+  readonly indices?: Uint32Array;
+}
+/** Layer membership, display color and geometry for a model-space object. */
+export interface RhinoObject {
+  readonly id: string;
+  readonly name: string;
+  readonly layerIndex: number;
+  readonly visible: boolean;
+  readonly color: readonly [number, number, number, number];
+  readonly primitives: readonly RhinoPrimitive[];
+}
+/** Native objects, layer hierarchy, and identifiers of records that have no renderable representation. */
+export interface RhinoAsset {
+  readonly layers: readonly {
+    id: string;
+    parentId: string;
+    index: number;
+    name: string;
+    visible: boolean;
+  }[];
+  readonly objects: readonly RhinoObject[];
+  readonly skipped: readonly string[];
+}
+type Buffers = {
+  position: Float32Array;
+  normal?: Float32Array;
+  uv?: Float32Array;
+  color?: Float32Array;
+  index?: Uint32Array;
+};
+function invalid(message: string): never {
+  throw new FourError("UNTRUSTED_INPUT_REJECTED", message, {
+    context: { loader: "rhino3dm" },
+  });
+}
+
+/** Loads meshes, points, point clouds and stored Brep/extrusion display meshes with an initialized rhino3dm codec. */
+export function createRhinoLoader(
+  codec: RhinoModule,
+  options: Pick<MeshLoaderOptions, "maximumBytes" | "maximumDecodedBytes"> = {},
+): AssetLoader<RhinoAsset> {
+  const limits = meshLoaderSettings(options, "Rhino");
+  return {
+    name: "rhino3dm",
+    async load(response) {
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      if (bytes.length > limits.maximumBytes)
+        invalid("3DM exceeds maximumBytes.");
+      const doc = codec.File3dm.fromByteArray(bytes);
+      if (!doc) invalid("Invalid 3DM archive.");
+      // Embind table classes overload delete(id). Use the base handle destructor for every wrapper.
+      const baseHandle = doc as unknown as { delete(): void };
+      function withHandle<T, R>(handle: T, read: (value: T) => R): R {
+        try {
+          return read(handle);
+        } finally {
+          baseHandle.delete.call(handle);
+        }
+      }
+      let remaining = limits.maximumDecodedBytes;
+      function reserve(count: number) {
+        if (!Number.isSafeInteger(count) || count < 0 || count > remaining)
+          invalid("3DM exceeds maximumDecodedBytes.");
+        remaining -= count;
+      }
+      function primitive(
+        source: Mesh | PointCloud,
+      ): RhinoPrimitive | undefined {
+        const mesh = source instanceof codec.Mesh;
+        const vertices = mesh
+          ? withHandle(source.vertices(), (v) => v.count)
+          : source.count;
+        const indices = mesh
+          ? withHandle(
+              source.faces(),
+              (f) => 3 * f.triangleCount + 6 * f.quadCount,
+            )
+          : 0;
+        if (!vertices || (mesh && !indices)) return;
+        const colors = mesh
+          ? withHandle(source.vertexColors(), (v) => v.count) > 0
+          : source.containsColors;
+        const normals = mesh || source.containsNormals;
+        const uvs =
+          mesh && withHandle(source.textureCoordinates(), (v) => v.count) > 0;
+        reserve(
+          4 *
+            (vertices *
+              (3 + (normals ? 3 : 0) + (uvs ? 2 : 0) + (colors ? 7 : 0)) +
+              indices),
+        );
+        // The 8.32 bindings expose the same bulk method on PointCloud and Mesh; the PointCloud declaration omits it.
+        const data = (
+          source as unknown as { toThreejsBuffers(rotate: boolean): Buffers }
+        ).toThreejsBuffers(false);
+        const { position, normal, uv, color, index } = data;
+        if (
+          position.length !== vertices * 3 ||
+          (index?.length ?? 0) !== indices ||
+          (normal && normal.length !== vertices * 3) ||
+          (uv && uv.length !== vertices * 2) ||
+          (color && color.length !== vertices * 3) ||
+          [position, normal, uv, color].some(
+            (a) => a && !a.every(Number.isFinite),
+          ) ||
+          index?.some((i) => i >= vertices)
+        )
+          invalid("Invalid 3DM display mesh attributes.");
+        let rgba: Float32Array | undefined;
+        if (color) {
+          rgba = new Float32Array(vertices * 4);
+          for (let i = 0; i < vertices; i++) {
+            for (let j = 0; j < 3; j++)
+              rgba[4 * i + j] = linearMeshChannel(color[3 * i + j]);
+            rgba[4 * i + 3] = 1;
+          }
+        }
+        return {
+          mode: mesh ? "triangles" : "points",
+          positions: position,
+          normals: normal,
+          uvs: uv,
+          colors: rgba,
+          indices: index,
+        };
+      }
+      return withHandle(doc, (d) => {
+        const layers = withHandle(d.layers(), (table) =>
+          Array.from({ length: table.count }, (_, i) =>
+            withHandle(table.get(i), (l) => ({
+              id: l.id,
+              parentId: l.parentLayerId,
+              index: l.index,
+              name: l.name,
+              visible: l.visible,
+            })),
+          ),
+        );
+        const objects: RhinoObject[] = [],
+          skipped: string[] = [];
+        withHandle(d.objects(), (table) => {
+          for (let i = 0; i < table.count; i++)
+            withHandle(table.get(i), (o) =>
+              withHandle(o.attributes(), (a) => {
+                const parts: RhinoPrimitive[] = [];
+                const append = (mesh: Mesh | PointCloud) => {
+                  const p = primitive(mesh);
+                  if (p) parts.push(p);
+                };
+                if (
+                  !a.isInstanceDefinitionObject &&
+                  a.activeSpace !== codec.ActiveSpace.PageSpace
+                )
+                  withHandle(o.geometry(), (g) => {
+                    if (
+                      g instanceof codec.Mesh ||
+                      g instanceof codec.PointCloud
+                    )
+                      append(g);
+                    else if (g instanceof codec.Point) {
+                      reserve(12);
+                      parts.push({
+                        mode: "points",
+                        positions: new Float32Array(g.location),
+                      });
+                    } else if (g instanceof codec.Extrusion) {
+                      const cached = g.getMesh(codec.MeshType.Any);
+                      if (cached) withHandle(cached, append);
+                    } else if (g instanceof codec.Brep)
+                      withHandle(g.faces(), (faces) => {
+                        for (let j = 0; j < faces.count; j++)
+                          withHandle(faces.get(j), (face) => {
+                            const cached = face.getMesh(codec.MeshType.Any);
+                            if (cached) withHandle(cached, append);
+                          });
+                      });
+                  });
+                if (!parts.length) {
+                  skipped.push(a.id);
+                  return;
+                }
+                const c = (
+                  a as unknown as {
+                    drawColor(document: typeof d): {
+                      r: number;
+                      g: number;
+                      b: number;
+                      a: number;
+                    };
+                  }
+                ).drawColor(d);
+                objects.push({
+                  id: a.id,
+                  name: a.name,
+                  layerIndex: a.layerIndex,
+                  visible: a.visible,
+                  color: [
+                    linearMeshChannel(c.r / 255),
+                    linearMeshChannel(c.g / 255),
+                    linearMeshChannel(c.b / 255),
+                    c.a / 255,
+                  ],
+                  primitives: parts,
+                });
+              }),
+            );
+        });
+        return { layers, objects, skipped };
+      });
+    },
+  };
+}

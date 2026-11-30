@@ -279,6 +279,14 @@ cells are unsupported. Legacy 4.2 and 5.1 connectivity can be ASCII or binary.
 VTU arrays can be ASCII, inline binary, or appended base64/raw, with optional
 zlib block compression. Encoded and decoded byte limits apply.
 
+### VRML97 indexed scenes
+
+`createVrmlLoader()` reads UTF-8 VRML 2.0 `.wrl` scenes containing Group, Transform, Shape, IndexedFaceSet and IndexedLineSet. Scene instances retain DEF names and share geometry and appearance resources across USE references. Independent color, normal and texture indices, face winding, concave polygons and generated crease-angle normals are supported. Appearance colors are linear RGB and ImageTexture URLs are retained in authored order. The encoded and decoded byte limits both default to 64 MiB.
+
+PointSet retains per-point colors. ElevationGrid lays out row-major heights along authored X and Z dimensions, with generated or explicit UVs and per-cell or per-vertex colors and normals. Box, Sphere, Cone and Cylinder retain their dimensions and component flags for shared native tessellation.
+
+On a rectangular ElevationGrid the native loader places sample `x + z * xDimension` at `(x * xSpacing, height, z * zSpacing)`, following VRML97. The r187 loader transposes the X/Z sample indices. Native cone and cylinder component flags also allow cap-only geometry.
+
 ### LightWave object meshes
 
 `createLwoLoader()` reads LWO2 and LWO3 IFF geometry, including point and line polygons, triangle fans, named polygon surfaces and a primary UV map with discontinuous seams. `instantiateLwo(asset)` from `fourJS` creates native layer groups, preserves rotation and scale pivots, and computes triangle normals. Subdivision surfaces load as control meshes. LWO2 constant diffuse colour is supported. LWO3 shader graphs, texture images, morph maps and legacy LWOB files are outside the mesh importer’s scope.
@@ -365,6 +373,12 @@ Atom colors use the [Jmol element palette](https://jmol.sourceforge.net/jscolors
 The loader reads ISO 21496-1 binary and Adobe XMP gain metadata, single- and three-channel gains, and MPF image offsets. The gain map uses bilinear sampling at base-image pixel centers. RGB matrix ICC primaries are converted to native linear sRGB, applying gain in the indicated color space. Supply a JPEG decoder that returns unrotated RGBA8 samples without applying an ICC conversion, such as `await createBoundedJpegDecoder({ wasmBinary })`. An untagged base uses sRGB transfer. Tagged full-range RGB CICP supports linear, sRGB, PQ and HLG. PQ uses 203-nit diffuse white and HLG uses a 1000-nit reference display. For an HDR base, full headroom preserves the base. Lower headroom progressively applies the inverse gain in the authored working primaries. The loader supports RGB matrix ICC profiles.
 
 `maximumBytes` limits the encoded file. `maximumDecodedBytes` limits the combined two decoded JPEGs and output texture before invoking the decoder. Both default to 64 MiB.
+
+### Rhino 3DM
+
+Pass an initialized `rhino3dm` 8.32.1 module to `createRhinoLoader(codec)`. The application can reuse one WebAssembly instance and configure its WASM location when deploying in a browser. Native triangle meshes retain their indices, normals and UVs. Point clouds retain positions, normals and linearized vertex colors. The loader uses stored display meshes for Brep faces and extrusions. Single points use the object's Rhino display color. Model units, axes, names, layer visibility and hierarchy are preserved. Objects without supported display geometry appear in `asset.skipped` by UUID. Curves, block instances, material textures and CAD tessellation are outside this loader's scope.
+
+`maximumBytes` limits the input archive. `maximumDecodedBytes` bounds numeric attribute storage extracted from the codec, including color conversion. OpenNURBS parses the archive in its own WASM memory before extracting those attributes.
 
 ## Wavefront material libraries
 

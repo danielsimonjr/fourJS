@@ -33,7 +33,10 @@ import type {
   GpuDevice,
   GpuRenderPipeline,
 } from "./webgpu-device.js";
-import type { WgpuStencilDescriptor } from "./wgpu-pipeline-cache.js";
+import type {
+  WgpuPipelineDescriptor,
+  WgpuStencilDescriptor,
+} from "./wgpu-pipeline-cache.js";
 
 /**
  * The live window a `WebgpuRenderer` opens for its skinned colour pair —
@@ -86,8 +89,7 @@ export interface WgpuSkinnedDrawDescriptor {
   /** Whether the lit variant receives §69's shadow map. */
   readonly shadow: boolean;
   /** §57's blend mode, or `"none"` for an opaque draw. */
-  readonly blend:
-    "none" | "normal" | "source-over" | "additive" | "multiply" | "screen";
+  readonly blend: WgpuPipelineDescriptor["blend"];
   readonly depthTest: boolean;
   readonly depthWrite: boolean;
   readonly colorWrite: boolean;
