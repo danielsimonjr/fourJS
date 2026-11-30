@@ -385,6 +385,8 @@ export type {
   ColladaJointBinding,
 } from "./collada-kinematics.js";
 
+export { createKmzLoader, type KmzAsset } from "./kmz.js";
+
 export {
   createVrmlLoader,
   type VrmlAsset,
