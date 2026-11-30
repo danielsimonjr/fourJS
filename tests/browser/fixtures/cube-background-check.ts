@@ -836,6 +836,25 @@ export function registerCubeBackgroundTest(): void {
       frames[0].actual.slice(12, 16),
     );
   });
+  test("screen graph grouped switch cases and dynamic labels match r187 TSL", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "screen-coordinate-page.ts",
+      "[data-screen-coordinate='ready']",
+    );
+    const frames = await page.evaluate(
+      (gpu) => window.screenCoordinateProbe(gpu, false, true),
+      info.project.name === "webgpu",
+    );
+    for (const { actual, expected } of frames) expect(actual).toEqual(expected);
+    const [first, second] = frames;
+    expect(first.actual.slice(0, 16)).toEqual([
+      255, 0, 0, 255, 0, 0, 255, 255, 0, 255, 0, 255, 0, 0, 255, 255,
+    ]);
+    expect(second.actual.slice(0, 4)).toEqual([0, 255, 0, 255]);
+  });
   test("active shader viewport rectangle matches r187 on full and cropped targets", async ({
     page,
   }, info) => {

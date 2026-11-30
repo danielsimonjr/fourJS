@@ -14,9 +14,20 @@ import {
   createFullscreenViewport,
 } from "@fourjs/scene";
 import * as T from "three/webgpu";
-import { screenCoordinate, screenSize, viewport, vec4 } from "three/tsl";
+import {
+  Fn,
+  float,
+  Switch,
+  uniform,
+  uv,
+  vec3,
+  screenCoordinate,
+  screenSize,
+  viewport,
+  vec4,
+} from "three/tsl";
 
-async function probe(gpu: boolean, readViewport = false) {
+async function probe(gpu: boolean, readViewport = false, switchCases = false) {
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
   const native = gpu ? new WebgpuRenderer() : new WebglRenderer();
@@ -37,6 +48,18 @@ async function probe(gpu: boolean, readViewport = false) {
     1,
   );
   if (readViewport) b.output.color = b.viewport().divide(8);
+  if (switchCases) {
+    const key = b.uv().swizzle("x").multiply(4).floor().add(0.5);
+    const value = b.switchValue(
+      key,
+      [
+        { labels: [b.uniform("key", "float")], value: [1, 0, 0] },
+        { labels: [0.5, 2.5], value: [0, 1, 0] },
+      ],
+      [0, 0, 1],
+    );
+    b.output.color = b.vec4(value, 1);
+  }
   const graph = b.graph();
   const scene = new T.Scene(),
     cam = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
@@ -49,6 +72,22 @@ async function probe(gpu: boolean, readViewport = false) {
     1,
   );
   if (readViewport) mat.fragmentNode = viewport.div(8);
+  const changing = uniform(0.5);
+  if (switchCases)
+    mat.fragmentNode = Fn(() => {
+      const value = vec3(0).toVar();
+      Switch(uv().x.mul(4).floor().add(0.5))
+        .Case(changing, () => {
+          value.assign(vec3(1, 0, 0));
+        })
+        .Case(float(0.5), float(2.5), () => {
+          value.assign(vec3(0, 1, 0));
+        })
+        .Default(() => {
+          value.assign(vec3(0, 0, 1));
+        });
+      return vec4(value, 1);
+    })();
   scene.add(new T.Mesh(quad, mat));
   const frames = [];
   try {
@@ -60,6 +99,7 @@ async function probe(gpu: boolean, readViewport = false) {
         rt = new T.RenderTarget(w, h);
       rt.texture.colorSpace = T.NoColorSpace;
       try {
+        changing.value = w === 4 ? 0.5 : 1.5;
         ref.setRenderTarget(rt);
         ref.render(scene, cam);
         const raw = await ref.readRenderTargetPixelsAsync(rt, 0, 0, w, h);
@@ -72,7 +112,11 @@ async function probe(gpu: boolean, readViewport = false) {
           kind: "effect",
           source: source.colorTexture,
           target,
-          effect: { kind: "graph", graph },
+          effect: {
+            kind: "graph",
+            graph,
+            ...(switchCases && { uniforms: { key: changing.value } }),
+          },
         });
         const actual = [...new Uint8Array(await native.readPixels(target))];
         const rect = { x: 1, y: 1, width: 2, height: 1 };
@@ -87,7 +131,11 @@ async function probe(gpu: boolean, readViewport = false) {
           source: source.colorTexture,
           target,
           rect,
-          effect: { kind: "graph", graph },
+          effect: {
+            kind: "graph",
+            graph,
+            ...(switchCases && { uniforms: { key: changing.value } }),
+          },
         });
         const crop = [...new Uint8Array(await native.readPixels(target))];
         let referenceCrop: number[] = [];
