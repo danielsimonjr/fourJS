@@ -33,6 +33,10 @@ export interface MeshSceneGlbOptions {
   readonly includeCustomExtensions?: boolean;
   /** Omit invisible nodes and their descendants. Explicit skin, animation and instance targets must be exported. */
   readonly onlyVisible?: boolean;
+  /** Emit authored translation, rotation and scale for all nodes, including static nodes. */
+  readonly trs?: boolean;
+  /** Copyright notice written to the glTF asset metadata. */
+  readonly copyright?: string;
   readonly materials?: boolean;
   /** Instance attribute streams for each source mesh, expressed in its local frame. */
   readonly instances?: ReadonlyMap<Node, NonNullable<GlbMeshNode["instances"]>>;
@@ -275,12 +279,12 @@ export function exportMeshSceneGlb(
       } else surface = surfaceFor(node.material);
     }
     let trs: GlbMeshNode["trs"];
-    if (animatedNodes.has(indices.get(node)!)) {
+    if (options.trs || animatedNodes.has(indices.get(node)!)) {
       const { matrixAutoUpdate, pivot, position, rotation, scale } =
         node.transform;
       if (!matrixAutoUpdate || pivot.x || pivot.y || pivot.z)
         throw new RangeError(
-          "Animated glTF nodes require authored TRS and a zero pivot.",
+          "glTF TRS export requires authored TRS and a zero pivot.",
         );
       trs = {
         translation: [position.x, position.y, position.z],
@@ -313,7 +317,12 @@ export function exportMeshSceneGlb(
       children,
     });
   }
-  return exportMeshHierarchyGlb(nodes, nodes.length ? [0] : [], animations);
+  return exportMeshHierarchyGlb(
+    nodes,
+    nodes.length ? [0] : [],
+    animations,
+    options.copyright,
+  );
 }
 
 /** Writes a self-contained glTF 2.0 JSON file with binary data embedded in a base64 buffer URI. */

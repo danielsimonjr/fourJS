@@ -562,3 +562,29 @@ it("matches r187 visible subtree selection for both root visibility states", asy
     }
   }
 });
+
+it("writes r187 static TRS and copyright metadata in a standalone scene", async () => {
+  const node = new Group(),
+    reference = new ThreeGroup();
+  node.name = reference.name = "authored";
+  node.transform.position.set(2, -1, 3);
+  reference.position.set(2, -1, 3);
+  node.transform.scale.set(3, 4, 0.5);
+  reference.scale.set(3, 4, 0.5);
+  const options = { trs: true, copyright: "© Scene author" };
+  type Document = {
+    asset: { copyright?: string };
+    nodes: Record<string, unknown>[];
+  };
+  const upstream = (await new GLTFExporter().parseAsync(
+    reference,
+    options,
+  )) as Document;
+  const actual = JSON.parse(exportMeshSceneGltf(node, options)) as Document;
+  expect(actual.asset.copyright).toBe(upstream.asset.copyright);
+  expect(actual.nodes[0].translation).toEqual(upstream.nodes[0].translation);
+  expect(actual.nodes[0].scale).toEqual(upstream.nodes[0].scale);
+  expect(actual.nodes[0].matrix).toBeUndefined();
+  node.transform.pivot.x = 1;
+  expect(() => exportMeshSceneGlb(node, options)).toThrow(/pivot/);
+});
