@@ -732,6 +732,73 @@ describe("WgpuNodePipelineStore — programs and the frame buffer", () => {
     expect(store.beginFrame(items, 1)).toBe(false);
   });
 
+  it("binds normalized vertex colors and per-instance offsets, updates and releases the named streams", () => {
+    const { gpu, store, pass } = createStore();
+    const graph: ShaderGraph = {
+      domain: "surface",
+      nodes: [
+        { kind: "customAttribute", name: "tint", type: "vec4", rate: "vertex" },
+        {
+          kind: "customAttribute",
+          name: "offset",
+          type: "vec3",
+          rate: "instance",
+        },
+      ],
+      color: 0,
+      positionOffset: 1,
+    };
+    const code = emitShaderGraphWgsl(graph).code;
+    expect(code).toContain("input.attr_vertex_tint");
+    expect(code).toContain("attr_instance_offset : vec3<f32>");
+    expect(code).not.toContain("output.attr_instance_offset");
+    const color = {
+      itemSize: 4,
+      rate: "vertex",
+      count: 3,
+      array: new Uint8Array(12),
+      version: 0,
+      toFloat32: vi.fn(() => new Float32Array(12).fill(0.5)),
+    };
+    const offset = {
+      itemSize: 3,
+      rate: "instance",
+      count: 2,
+      array: new Float32Array(6),
+      version: 0,
+      toFloat32: vi.fn(() => new Float32Array(6)),
+    };
+    const sources = new Map<string, typeof color | typeof offset>([
+      ["tint", color],
+      ["offset", offset],
+    ]);
+    const geometry = Object.assign(triangle(), {
+      getAttribute: (name: string) => sources.get(name),
+    });
+    const item = nodeItem(geometry, new TestNodeMaterial(graph));
+    item.drawStart = 1;
+    item.drawCount = 2;
+    const draw = () => {
+      store.beginFrame([item], 1);
+      store.draw(pass, item as never, frameState());
+      store.endFrame();
+    };
+    draw();
+    draw();
+    expect(color.toFloat32).toHaveBeenCalledTimes(1);
+    expect(offset.toFloat32).toHaveBeenCalledTimes(1);
+    expect(gpu.callsOf("pass.draw")[0].args.slice(0, 3)).toEqual([2, 2, 1]);
+    color.version++;
+    draw();
+    expect(color.toFloat32).toHaveBeenCalledTimes(2);
+    sources.delete("offset");
+    draw();
+    expect(gpu.countOf("pass.draw")).toBe(3);
+    expect(gpu.countOf("buffer.destroy")).toBe(1);
+    store.dispose();
+    expect(gpu.countOf("buffer.destroy")).toBe(3);
+  });
+
   it("records one draw: pipeline, dynamic offset, streams, packed block", () => {
     const { gpu, store, pass } = createStore();
     const material = new TestNodeMaterial(displacedGraph());
