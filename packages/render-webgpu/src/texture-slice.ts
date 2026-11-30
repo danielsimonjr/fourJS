@@ -166,7 +166,11 @@ export async function readWebgpuTextureSlice(
     height,
     undefined,
     slice.texture.format === "rgba16float",
-    { layer: slice.layer, mipLevel: slice.mipLevel ?? 0 },
+    {
+      layer: slice.layer,
+      mipLevel: slice.mipLevel ?? 0,
+      format: slice.texture.format,
+    },
   );
   if (!pixels) throw new Error("WebGPU texture readback is unavailable.");
   return pixels;

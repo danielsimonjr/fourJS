@@ -13,3 +13,5 @@ are none, RLE, ZIPS and ZIP. The named-layer fixture stores float beauty.Y =
 The same mixed-channel image is also supplied with PIZ storage. The Academy OpenEXR 3.5.5 writer produced two larger PIZ fixtures. `piz-odd` uses mixed HALF, FLOAT, and UINT planes at 65 × 35, including an odd partial block. `piz-wide` stores 1,025 × 33 half luminance samples with bit patterns cycling across 20,000 values to exercise the 16-bit modular wavelet.
 
 `mixed-pxr24` stores the same channels and windows as `mixed-none`, recompressed with OpenEXR 3.5.5 PXR24. Its samples are exactly representable at the codec's reduced float precision.
+
+OpenEXR 3.5.5 generated the 21×35 B44 and B44A tile fixtures with flat regions, signed HALF samples, a perceptually linear HALF channel, FLOAT color and an auxiliary UINT channel. The ZIP reference contains the samples decoded by OpenEXR itself.

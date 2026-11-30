@@ -223,6 +223,7 @@ interface TestStencil {
 
 /** §57's `UnlitMaterial`, reduced to the state the pipeline descriptor reads. */
 class TestMaterial {
+  readonly side = "double" as const;
   readonly color: [number, number, number, number];
 
   transparent?: boolean;
@@ -2361,6 +2362,7 @@ class SpotLightNode extends PointLightNode {
 
 /** §57's `LitMaterial`, reduced to the state the shaded arm reads (WP-R1.5). */
 class TestLitMaterial {
+  readonly side = "double" as const;
   readonly kind: string = "lit";
 
   readonly color: [number, number, number, number];
@@ -2392,6 +2394,7 @@ class TestLitMaterial {
 
 /** §59's `StandardMaterial`, reduced the same way. */
 class TestStandardMaterial {
+  readonly side = "double" as const;
   specularIntensity?: number;
   specularColor?: [number, number, number];
   specularIntensityMap?: TestTexture | null;

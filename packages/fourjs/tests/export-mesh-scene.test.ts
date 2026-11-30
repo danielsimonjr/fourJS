@@ -269,6 +269,25 @@ it("exports selected punctual lights with bounded or unbounded range and leaves 
   }
 });
 
+it("expands compact data maps before glTF transfer conversion", () => {
+  const map = new Texture({
+    width: 2,
+    height: 1,
+    format: "rg8unorm",
+    data: Uint8Array.of(128, 0, 0, 255),
+  });
+  const material = new StandardMaterial({ map, occlusionMap: map });
+  const images = materialTextureWriter()(material);
+  expect(images.baseColorTexture?.image.data).toEqual(
+    Uint8Array.of(188, 0, 0, 255, 0, 255, 0, 255),
+  );
+  expect(images.occlusionTexture?.image.data).toEqual(
+    Uint8Array.of(128, 0, 0, 255, 0, 255, 0, 255),
+  );
+  material.dispose();
+  map.dispose();
+});
+
 it("encodes colour and data slots in their designated transfer functions and rejects unrepresentable sampling", () => {
   const pixels = Uint8Array.of(128, 128, 128, 64);
   const linear = new Texture({ width: 1, height: 1, data: pixels });

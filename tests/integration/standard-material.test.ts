@@ -179,22 +179,28 @@ function everyOlderPipeline(test: Harness): void {
 
   const texture = checkerTexture();
   test.scene.add(
-    new Renderable(planeGeometry(), new UnlitMaterial({ color: [1, 0, 0, 1] })),
+    new Renderable(
+      planeGeometry(),
+      new UnlitMaterial({ side: "double", color: [1, 0, 0, 1] }),
+    ),
   );
   test.scene.add(
     new Renderable(
       coloredQuad(),
-      new UnlitMaterial({ map: texture, vertexColors: true }),
+      new UnlitMaterial({ side: "double", map: texture, vertexColors: true }),
     ),
   );
   test.scene.add(
     new Renderable(
       boxGeometry(),
-      new LitMaterial({ color: [0.8, 0.8, 0.85, 1] }),
+      new LitMaterial({ side: "double", color: [0.8, 0.8, 0.85, 1] }),
     ),
   );
   test.scene.add(
-    new Renderable(boxGeometry(), new LitMaterial({ map: texture })),
+    new Renderable(
+      boxGeometry(),
+      new LitMaterial({ side: "double", map: texture }),
+    ),
   );
   test.scene.add(new Sprite(new SpriteMaterial({ texture }), { width: 2 }));
 }

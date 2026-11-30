@@ -140,3 +140,26 @@ describe("persistent heterogeneous batches", () => {
     geo.dispose();
   });
 });
+
+it("preserves authored triangle fronts when mirrored instances share one draw", () => {
+  const { batch, first, second, material } = setup();
+  try {
+    const before = Array.from(batch.geometry.indices!);
+    batch.setMatrixAt(first, new Matrix4().makeScale(-1, 1, 1));
+    expect(Array.from(batch.geometry.indices!)).toEqual([
+      0,
+      2,
+      1,
+      ...before.slice(3),
+    ]);
+    batch.setMatrixAt(second, new Matrix4().makeScale(1, -1, 1));
+    expect(Array.from(batch.geometry.indices!)).toEqual([
+      0, 2, 1, 5, 3, 4, 3, 5, 4,
+    ]);
+    batch.setMatrixAt(first, new Matrix4());
+    expect(Array.from(batch.geometry.indices!).slice(0, 3)).toEqual([0, 1, 2]);
+  } finally {
+    batch.dispose();
+    material.dispose();
+  }
+});

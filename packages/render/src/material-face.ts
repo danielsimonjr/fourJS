@@ -7,10 +7,17 @@ export function materialFace(
     { side?: MaterialSide; shadowSide?: MaterialSide | null } | undefined,
   world: Matrix4,
   shadow = false,
+  viewMirrored = false,
 ): number {
   const side = resolveMaterialSide(material, shadow);
   return (
-    (world.determinantAffine() < 0 ? 3 : 0) +
+    (world.determinantAffine() < 0 !== viewMirrored ? 3 : 0) +
     (side === "double" ? 0 : side === "front" ? 1 : 2)
   );
+}
+
+/** Whether the camera transform and projected XY axes reverse triangle winding. */
+export function isViewMirrored(projection: Matrix4, view: Matrix4): boolean {
+  const p = projection.elements;
+  return p[0] * p[5] - p[1] * p[4] < 0 !== view.determinantAffine() < 0;
 }
