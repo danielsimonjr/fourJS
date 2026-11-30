@@ -1032,6 +1032,9 @@ export class WgpuTextureCache {
       usage:
         GPU_TEXTURE_USAGE.TEXTURE_BINDING |
         GPU_TEXTURE_USAGE.COPY_DST |
+        (dimension === "2d" && !compressedLevels
+          ? GPU_TEXTURE_USAGE.COPY_SRC
+          : 0) |
         (volume || (dimension === "array" && !compressedLevels)
           ? GPU_TEXTURE_USAGE.COPY_SRC | GPU_TEXTURE_USAGE.RENDER_ATTACHMENT
           : 0) |
