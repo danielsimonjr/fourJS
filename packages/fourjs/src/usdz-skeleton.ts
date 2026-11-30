@@ -21,6 +21,7 @@ export function writeUsdRig(
   channels:
     ReadonlyMap<Node, ReadonlyMap<string, AnimationTrackLike>> | undefined,
   sampleRate: number,
+  blendAnimation: readonly string[] = [],
 ) {
   const members = new Map<Node, number>(
     skeleton.bones.map((bone, i) => [bone, i]),
@@ -140,12 +141,13 @@ export function writeUsdRig(
     "uniform matrix4d[] bindTransforms = " + list(bind),
   ];
   const path = "/Scene/" + name;
-  if (times.size) {
+  if (times.size || blendAnimation.length) {
     lines.push(
       "rel skel:animationSource = <" + path + "/Animation>",
       'def SkelAnimation "Animation"',
       "{",
       "uniform token[] joints = " + joints,
+      ...blendAnimation,
     );
     const keys = [
       "float3[] translations",
@@ -179,9 +181,10 @@ export function writeUsdRig(
       }
       frame.forEach((v, i) => samples[i].push(time + ": " + list(v)));
     }
-    keys.forEach((k, i) =>
-      lines.push(k + ".timeSamples = {" + samples[i].join(", ") + "}"),
-    );
+    if (times.size)
+      keys.forEach((k, i) =>
+        lines.push(k + ".timeSamples = {" + samples[i].join(", ") + "}"),
+      );
     lines.push("}");
   }
   lines.push("}");

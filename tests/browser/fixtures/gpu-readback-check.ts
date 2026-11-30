@@ -541,6 +541,17 @@ export function registerGpuReadbackTest(): void {
     expect(r.held).toEqual(r.end);
     expect(r.reset).toEqual(r.first);
   });
+  test("motion blur integrates signed velocity with clamped borders and alpha", async ({
+    page,
+  }, info) => {
+    const errors = await page.evaluate(
+      (backend) => window.fourMotionBlurProbe!(backend),
+      info.project.name === "webgpu" ? ("webgpu" as const) : ("webgl" as const),
+    );
+    expect(errors[0]).toBeLessThanOrEqual(1);
+    expect(errors[1]).toBeLessThanOrEqual(1);
+    expect(errors.slice(2)).toEqual([0, 0]);
+  });
   test("afterimage history preserves motion, per-channel decay, HDR and resets", async ({
     page,
   }, info) => {

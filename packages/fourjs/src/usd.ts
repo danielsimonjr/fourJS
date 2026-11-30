@@ -1,3 +1,4 @@
+import { usdImportShapes } from "./usd-blend-shapes.js";
 import type { UsdAsset, UsdPrim, UsdValue } from "@fourjs/assets";
 import { Matrix4, Vector3 } from "@fourjs/math";
 import { StandardMaterial } from "@fourjs/materials";
@@ -188,6 +189,8 @@ export function instantiateUsd(asset: UsdAsset): UsdInstance {
         meshes.push(mesh);
         parts.push({ prim, mesh, points });
 
+        const shapeUpdate = usdImportShapes(asset, prim, mesh, points);
+        if (shapeUpdate) updates.push(shapeUpdate);
         mesh.name = prim.name;
         node.add(mesh);
       } catch (error) {
