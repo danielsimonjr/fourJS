@@ -102,6 +102,20 @@ export class AnimationTargetGroup {
     return this;
   }
 
+  /** Discards inactive channel subscriptions and their per-member bindings. Omit paths to clear all inactive channels. */
+  uncacheBindings(...paths: string[]): this {
+    const channels = paths.length
+      ? paths.map((p) => this.#channels.get(p)).filter((c) => c !== undefined)
+      : [...this.#channels.values()].filter((c) => !c.outer);
+    if (channels.some((c) => c.outer))
+      throw new Error("Cannot uncache an active animation group channel.");
+    for (const channel of channels) {
+      this.#channels.delete(channel.path);
+      for (const member of this.#cached.values()) member.slots.delete(channel);
+    }
+    return this;
+  }
+
   /** Binds a property once for every member, exposing one shared channel to the animation player. */
   [animationBinding](
     path: string,
@@ -131,11 +145,20 @@ export class AnimationTargetGroup {
       key: path,
       adapter,
       get: () => {
+        if (this.#channels.get(path) !== channel)
+          return this[animationBinding](path, adapter, initial).get();
         const member = this.#active[0];
         return member ? member.slots.get(channel!)!.binding.get() : initial;
       },
-      set: (value) => this.#write(channel!, value, false),
-      restore: () => this.#write(channel!, undefined, true),
+      set: (value) => {
+        if (this.#channels.get(path) !== channel)
+          this[animationBinding](path, adapter, initial).set(value);
+        else this.#write(channel!, value, false);
+      },
+      restore: () => {
+        if (this.#channels.get(path) === channel)
+          this.#write(channel!, undefined, true);
+      },
     };
     channel = { path, adapter, binding };
     this.#channels.set(path, channel);

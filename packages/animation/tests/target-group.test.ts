@@ -166,3 +166,24 @@ it("composes scene targets and protects each member's transform authority", () =
     .advance(0.5);
   expect(a.position.x).toBe(4);
 });
+
+it("drops inactive channel subscriptions and rebinds retained handles against current members", () => {
+  const a = { x: 2, y: 3 },
+    g = new AnimationTargetGroup(a),
+    x = createBinding(g, "x");
+  const m = new AnimationActionMixer(g);
+  m.action(clip(track("y", 7))).play();
+  expect(() => g.uncacheBindings("x", "y")).toThrow(/active/);
+  expect(g.bindingCount).toBe(2);
+  g.uncacheBindings();
+  expect(g.bindingCount).toBe(1);
+  m.stopAll();
+  g.uncacheBindings("y", "missing");
+  g.uncache(a);
+  const next = { x: 4 };
+  g.add(next);
+  expect(x.get()).toBe(4);
+  g.uncacheBindings();
+  x.set(8);
+  expect(next.x).toBe(8);
+});

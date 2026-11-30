@@ -119,5 +119,6 @@ clip mixer retains its normal stop behavior.
 `group.remove(target)` freezes that member's current pose and caches its
 resolved bindings. `group.add(target)` reactivates those bindings.
 `group.uncache(target)` discards them so a later add resolves replacement
-property owners. Names and skeletons can differ between members when each
+property owners. Call `group.uncacheBindings()` to discard inactive channels
+when reusing the group for another clip library. Names and skeletons can differ between members when each
 member is a `SceneAnimationTarget` resolving the same authored track paths.
