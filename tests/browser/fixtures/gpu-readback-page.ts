@@ -20,6 +20,8 @@ import { probeQuantizedGltf } from "./quantized-gltf-page.js";
 import { probeSkinnedGltf } from "./skinned-gltf-page.js";
 import { probeShadowReceiver } from "./shadow-receiver-page.js";
 import { probeIndirectDraws } from "./indirect-page.js";
+import { probeMeshletDraws } from "./meshlet-page.js";
+import { probeMeshletDepth } from "./meshlet-depth-page.js";
 import { probeAlphaCutoff } from "./alpha-cutoff-page.js";
 import { probeXrFramebuffer } from "./webxr-page.js";
 import {
@@ -77,6 +79,8 @@ declare global {
     fourRectAreaLightProbe?: typeof probeRectAreaLight;
     fourBoundsVisibilityProbe?: typeof probeBoundsVisibility;
     fourIndirectProbe?: typeof probeIndirectDraws;
+    fourMeshletProbe?: typeof probeMeshletDraws;
+    fourMeshletDepthProbe?: typeof probeMeshletDepth;
     fourDepthOfFieldProbe?: typeof probeDepthOfField;
     fourBloomProbe?: typeof probeBloom;
     fourPointListProbe?: typeof probePointLists;
@@ -112,6 +116,8 @@ window.fourAmbientOcclusionProbe = probeAmbientOcclusion;
 window.fourRectAreaLightProbe = probeRectAreaLight;
 window.fourBoundsVisibilityProbe = probeBoundsVisibility;
 window.fourIndirectProbe = probeIndirectDraws;
+window.fourMeshletProbe = probeMeshletDraws;
+window.fourMeshletDepthProbe = probeMeshletDepth;
 window.fourDepthOfFieldProbe = probeDepthOfField;
 window.fourBloomProbe = probeBloom;
 window.fourPointListProbe = probePointLists;

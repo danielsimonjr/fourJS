@@ -1,8 +1,9 @@
+import { MeshletView } from "./meshlet-view.js";
 import { BufferGeometry, type MeshletLODs } from "@fourjs/geometry";
-import { Frustum, Matrix4, Vector3, type DepthRange } from "@fourjs/math";
+import { type DepthRange } from "@fourjs/math";
 import type { Material } from "@fourjs/materials";
 import { Mesh } from "@fourjs/render";
-import { resolveWorldTransform, type Camera } from "@fourjs/scene";
+import { type Camera } from "@fourjs/scene";
 
 /** View-dependent draw state for static meshlets. Multiple views can share the same immutable LOD data and material. */
 export class MeshletDraw<M extends Material> {
@@ -11,13 +12,7 @@ export class MeshletDraw<M extends Material> {
   #level = -1;
   #visibleCount = 0;
   readonly #visible: Uint8Array;
-  readonly #matrix = new Matrix4();
-  readonly #view = new Matrix4();
-  readonly #inverse = new Matrix4();
-  readonly #frustum = new Frustum();
-  readonly #eye = new Vector3();
-  readonly #direction = new Vector3();
-  readonly #center = new Vector3();
+  readonly #view = new MeshletView();
   readonly #draw: BufferGeometry;
   constructor(
     readonly data: MeshletLODs,
@@ -57,59 +52,16 @@ export class MeshletDraw<M extends Material> {
       depthRange?: DepthRange;
     } = {},
   ): void {
-    const budget = options.maxPixelError ?? 1,
-      depthRange = options.depthRange ?? "negative-one-to-one";
-    if (
-      !(viewportHeight > 0) ||
-      !Number.isFinite(viewportHeight) ||
-      budget < 0 ||
-      !Number.isFinite(budget) ||
-      this.data.geometry.disposed ||
-      this.#draw.disposed
-    )
-      throw new RangeError(
-        "Meshlet drawing requires live data, a positive viewport height and finite nonnegative pixel error.",
-      );
-    camera.updateProjectionMatrix(depthRange);
-    camera.updateViewMatrix();
-    const world = resolveWorldTransform(this.mesh);
-    const view = this.#view.multiplyMatrices(camera.viewMatrix, world),
-      m = view.elements,
-      p = camera.projectionMatrix.elements;
-    const singular = view.determinantAffine() === 0;
-    this.#matrix.multiplyMatrices(camera.projectionMatrix, view);
-    this.#frustum.setFromViewProjection(this.#matrix, depthRange);
-    const perspective = p[15] === 0;
-    // Gershgorin bound on the largest eigenvalue of A^T A, exact for
-    // orthogonal axes and conservative for shear and nonuniform scale.
-    const dot = (a: number, b: number) =>
-      m[a] * m[b] + m[a + 1] * m[b + 1] + m[a + 2] * m[b + 2];
-    const xy = Math.abs(dot(0, 4)),
-      xz = Math.abs(dot(0, 8)),
-      yz = Math.abs(dot(4, 8));
-    const scale = Math.sqrt(
-      Math.max(dot(0, 0) + xy + xz, dot(4, 4) + xy + yz, dot(8, 8) + xz + yz),
-    );
-    const bounds = this.data.geometry.bounds;
-    const depth =
-      -this.#center.copy(bounds.center).applyMatrix4(view).z -
-      bounds.radius * scale;
-    const factor =
-      (viewportHeight * 0.5 * Math.abs(p[5]) * scale) /
-      (perspective ? Math.max(0, depth) : 1);
+    if (this.#draw.disposed) throw new RangeError("Meshlet draw is disposed.");
+    const view = this.#view;
+    view.prepare(this.data, this.mesh, camera, viewportHeight, options);
+    const { perspective, singular, back } = view;
     let level = 0;
-    if (!singular && Number.isFinite(factor))
-      for (let i = 1; i < this.data.levels.length; i++) {
-        if (this.data.levels[i].error * factor > budget) break;
-        level = i;
-      }
-    const chosen = this.data.levels[level],
-      matrix = this.#inverse.copy(view).invert();
-    this.#eye.setFromMatrixPosition(matrix);
-    if (!perspective) this.#direction.set(0, 0, 1).transformDirection(matrix);
-    // Under reflections the backend's front-face policy can differ. Keeping
-    // those clusters conservatively avoids rejecting a visible surface.
-    const back = options.cullBackfaces === true && view.determinantAffine() > 0;
+    for (let i = 1; i < this.data.levels.length; i++) {
+      if (this.data.levels[i].error > view.maxLocalError) break;
+      level = i;
+    }
+    const chosen = this.data.levels[level];
     let changed = this.#level !== level,
       count = 0,
       clusters = 0;
@@ -118,12 +70,11 @@ export class MeshletDraw<M extends Material> {
         sphere = c.sphere,
         cone = c.cone;
       let visible =
-        singular ||
-        this.#frustum.intersectsSphere(sphere.center, sphere.radius);
+        singular || view.frustum.intersectsSphere(sphere.center, sphere.radius);
       if (visible && back && cone) {
         const toEye = perspective
-          ? this.#direction.subVectors(this.#eye, cone.apex)
-          : this.#direction;
+          ? view.direction.subVectors(view.eye, cone.apex)
+          : view.direction;
         visible = toEye.dot(cone.axis) >= -cone.cutoff * toEye.length() - 1e-9;
       }
       const flag = visible ? 1 : 0;

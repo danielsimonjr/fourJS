@@ -177,6 +177,8 @@ export { preloadManifestIntoCatalog } from "./manifest-catalog.js";
 export type { MeshSceneClip } from "./export-transform-clips.js";
 export { unwrapMeshUVs, type SceneUvAtlas } from "./unwrap-mesh-uvs.js";
 export { MeshletDraw } from "./meshlet-draw.js";
+export { WebgpuMeshletDraw } from "./webgpu-meshlet-draw.js";
+export { WebgpuDepthPyramid } from "./webgpu-depth-pyramid.js";
 export { CurveFlow, type CurveFlowOptions } from "./curve-flow.js";
 
 export type {
@@ -258,3 +260,4 @@ export type {
   WebXRShapeBinding,
   WebXRShape,
 } from "./webxr-composition.js";
+export { reduceSceneVertices } from "./reduce-scene-vertices.js";
