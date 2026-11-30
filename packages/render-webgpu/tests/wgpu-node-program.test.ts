@@ -1255,7 +1255,20 @@ describe("WgpuNodePipelineStore — §70 graph effects", () => {
     const effect = { kind: "graph" as const, graph, sourceDepth: true };
     store.renderGraphEffect(effect, source, null, "bgra8unorm", view, 0, null);
     expect(gpu.countOf("pass.draw")).toBe(0);
-    store.renderGraphEffect(effect, depth, null, "bgra8unorm", view, 0, null);
+    store.renderGraphEffect(
+      effect,
+      depth,
+      null,
+      "bgra8unorm",
+      view,
+      0,
+      null,
+      { x: 1, y: 2, width: 4, height: 3 },
+      8,
+    );
+    expect(gpu.callsOf("pass.setViewport")[0]?.args).toEqual([
+      1, 3, 4, 3, 0, 1,
+    ]);
     expect(gpu.countOf("pass.draw")).toBe(1);
     expect(emitShaderGraphWgsl(graph, [], true).code).toContain(
       "texture_depth_2d",

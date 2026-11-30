@@ -478,3 +478,12 @@ try {
 `new InstancedCurveFlow(instanceCount, curveCount, geometry, options)` bends a rigid mesh along multiple curves in one draw. Call `updateCurve(slot, path)` to fill a 1024-sample curve atlas slot, `setCurve(instance, slot)` to assign it, and add `flow.object3D` to the scene. `moveIndividualAlongCurve(instance, fraction)` and `moveAlongCurve(fraction)` wrap signed fractional offsets. Replacing a path refreshes the length for every instance that uses it and marks only its four atlas rows for upload.
 
 Set `spineOffset: 0` to put local X zero at the initial phase. The default is r187’s 161-unit offset. Set `bend: false` for rigid placement in each sampled frame. Supply `color` or a `shade(builder, deformedNormal)` function for appearance. Register the renderer’s node-material pipeline before initialization. The source geometry stays caller-owned. `dispose()` detaches the flow and releases the material, geometry snapshot and half-float atlas.
+
+### DOM scene overlays
+
+Use `CSS2DObject` for an HTML label with a fractional anchor and a fixed CSS pixel size.
+`CSS3DObject` places a DOM panel in world units, and `CSS3DSprite` turns a panel toward the camera.
+Mount the corresponding renderer’s `domElement` over the scene canvas, call `setSize` with the
+viewport’s CSS dimensions, and call `render(scene, camera)` after updating the scene. CSS labels
+respect camera layers, ancestor visibility, and near and far clipping. GPU scene geometry does
+not occlude DOM content. Call `dispose()` when removing an overlay.

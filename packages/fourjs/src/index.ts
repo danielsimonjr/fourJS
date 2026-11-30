@@ -346,3 +346,12 @@ export { TransformGizmo } from "./transform-gizmo.js";
 
 export { ViewHelper, type ViewDirection } from "./view-helper.js";
 export { StaticBoxContact } from "@fourjs/input";
+export {
+  CSS2DObject,
+  CSS2DRenderer,
+  CSS3DRenderer,
+  CSS3DObject,
+  CSS3DSprite,
+  type CssElement,
+  type CssRendererOptions,
+} from "./css-renderer.js";
