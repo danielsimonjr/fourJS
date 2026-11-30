@@ -132,6 +132,7 @@ export type ShaderUnaryOp = (typeof unaryOperators)[number];
 /** Scalar comparisons produce numeric predicates for runtime selection. */
 export type ShaderComparisonOp = "<" | "<=" | ">" | ">=" | "==" | "!=";
 
+/** Identifies binary operations that compare two scalar values. */
 export function isShaderComparison(op: string): op is ShaderComparisonOp {
   return ["<", "<=", ">", ">=", "==", "!="].includes(op);
 }
