@@ -488,18 +488,27 @@ function nodeExpression(
           ? "textureSampleLevel"
           : node.bias !== undefined
             ? "textureSampleBias"
-            : "textureSample";
+            : node.grad
+              ? "textureSampleGrad"
+              : "textureSample";
       const lod = node.level ?? node.bias;
-      const extra = lod === undefined ? "" : ", n" + String(lod);
+      const flip =
+        context.domain === "screen" &&
+        !context.authoredTextures?.includes(node.name);
+      const extra = node.grad
+        ? node.grad
+            .map((id) =>
+              flip ? `, vec2<f32>(n${id}.x, -n${id}.y)` : `, n${id}`,
+            )
+            .join("")
+        : lod === undefined
+          ? ""
+          : ", n" + String(lod);
       if (node.dimension === "array")
         return `${fn}(t_${node.name}, s_${node.name}, ${uv}.xy, i32(round(${uv}.z))${extra})`;
       // Screen-domain samples flip `v` (module header: a sampled target
       // stores its picture top-down here); surface-domain samples do not.
-      const coordinate =
-        context.domain === "screen" &&
-        !context.authoredTextures?.includes(node.name)
-          ? `vec2<f32>(${uv}.x, 1.0 - ${uv}.y)`
-          : uv;
+      const coordinate = flip ? `vec2<f32>(${uv}.x, 1.0 - ${uv}.y)` : uv;
       if (context.depthInput && node.name === "sourceDepth") {
         const dims = "vec2<i32>(textureDimensions(t_sourceDepth))";
         return `vec4<f32>(textureLoad(t_sourceDepth,clamp(vec2<i32>(${coordinate}*vec2<f32>(${dims})),vec2<i32>(0),${dims}-vec2<i32>(1)),0))`;

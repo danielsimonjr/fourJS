@@ -167,6 +167,11 @@ export class ShaderFunction {
           );
           if (node.level !== undefined)
             values[index] = values[index].level(values[node.level]);
+          if (node.grad)
+            values[index] = values[index].grad(
+              values[node.grad[0]],
+              values[node.grad[1]],
+            );
           if (node.bias !== undefined)
             values[index] = values[index].bias(values[node.bias]);
           break;
