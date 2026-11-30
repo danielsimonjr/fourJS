@@ -6,6 +6,12 @@ Implements §45 and §98 of [`docs/SPECIFICATION.md`](../../docs/SPECIFICATION.m
 
 Imported glTF skins use per-mesh CPU deformation with native standard shading. Animation weights blend morph targets in bind space before the joint palette deforms positions and normals. Colour, depth, picking and shadow passes read the resulting geometry. Instances share their authored bind geometry.
 
+## USDZ scene export
+
+`exportMeshSceneUsdz(root)` writes a static triangle-mesh hierarchy to a USDZ package. It exports authored positions, indices, normals, UVs, visibility, local transforms, and standard, Lambert or unlit material values. Geometry is exported in bind pose.
+
+USDZ scene export embeds CPU-backed RGBA8 images in the package. Shared images and materials are stored once when their interpretation agrees. USD Preview Surface represents base color and opacity, emissive, metallic/roughness, normal, occlusion, clearcoat and clearcoat roughness maps. Each binding preserves its UV set, transform and independent wrap axes. Lambert surfaces use diffuse color with zero dielectric reflection. Unlit surfaces use emission. Normal images encode signed green orientation and normal scale in raw texels. Preview renderers derive the normal frame from mesh UVs and choose texture filtering. The export covers the listed Preview Surface inputs. Additional physical lobes and clearcoat-normal maps require another material model.
+
 ## What's here
 
 - **`Application`** — the §45 composition root and the only API this package owns rather than re-exports: it wires the §10 fixed-step scheduler, the §39 system registry, world-transform resolution, and the `fixedUpdate` / `update` / `render` events (`ApplicationEventMap`), with an optional injected renderer.
@@ -274,6 +280,10 @@ its scene and release its meshes, geometry and materials.
 
 `new CurveFlow(path, segments, closed)` bakes a mesh along a native distance-parameterized path. Call `flow.deform(geometry, { distance, originX, bend })` to create a new renderable or exportable pose. Distances use scene units. Local X follows the curve, and the transported frame carries local Y and Z. Closed paths wrap, and open ends continue along their endpoint tangents. Set `bend: false` to place a rigid object along the path.
 
+## Drawing meshlets
+
+For static triangle meshes, construct a `MeshletDraw` with the result of `buildMeshletLODs` and a material, add its `mesh` to the scene, and call `update(camera, viewportHeight)` before drawing that view. Pass the height in pixels. The draw selects detail by projected error and submits frustum-visible clusters through the regular indexed renderer. Set `cullBackfaces` for single-sided meshes with consistent winding. Each simultaneous view needs its own draw and can share the same source data. Selection runs on the CPU and uses the undeformed base pose. Dispose each draw and then the shared LOD geometry.
+
 ## Direction arrows
 
 Add an `ArrowGuide` to a scene or parent node to mark a direction in its local coordinates. The line and cone share an unlit material. Use `setDirection` and `setLength` to animate the guide, and `guide.material.setColor(r, g, b)` to recolor it. The length is measured from the origin to the cone tip. When removing a guide permanently, call `dispose()` to release its geometry and material.
@@ -285,7 +295,3 @@ Add a `SkeletonGuide` for a native skeleton to the scene, then call `guide.updat
 `new SceneCollisionIndex(root, include)` captures selected triangle renderables and their current world transforms into a shared spatial index. Query with rays, spheres or capsules. `sourceOf(triangleIndex)` identifies the original renderable and local face. `resolveCapsule(capsule, translation)` computes a correction across multiple surfaces and leaves the supplied capsule in place.
 
 Call `instantiateTds(asset, resolveTexture)` to build a scene from a decoded 3D Studio file. The root applies the file's unit scale. The optional resolver supplies externally owned diffuse and specular textures. The instance owns its meshes, geometries and materials.
-
-`exportMeshSceneUsdz(root)` writes a static triangle-mesh hierarchy to a USDZ package. It exports authored positions, indices, normals, UVs, visibility, local transforms, and uniform standard or unlit material values. Geometry is exported in bind pose.
-
-For static triangle meshes, construct a `MeshletDraw` with the result of `buildMeshletLODs` and a material, add its `mesh` to the scene, and call `update(camera, viewportHeight)` before drawing that view. Pass the height in pixels. The draw selects detail by projected error and submits frustum-visible clusters through the regular indexed renderer. Set `cullBackfaces` for single-sided meshes with consistent winding. Each simultaneous view needs its own draw and can share the same source data. Selection runs on the CPU and uses the undeformed base pose. Dispose each draw and then the shared LOD geometry.

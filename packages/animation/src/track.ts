@@ -490,6 +490,72 @@ export class AnimationTrack<T> implements AnimationTrackLike {
         : NO_SCRATCH;
   }
 
+  /** Makes an independent track with copied values and tangents, optionally targeting another property path. */
+  clone(path = this.path): AnimationTrack<T> {
+    return this.#copyKeys(path, 0, this.times.length, 1, 0);
+  }
+
+  /** Scales key times by a positive factor, then offsets them in seconds, preserving the sampled curve. */
+  retime(scale: number, offset = 0): AnimationTrack<T> {
+    if (!(scale > 0) || !Number.isFinite(scale) || !Number.isFinite(offset))
+      invalidTrack(
+        "Track retiming requires a finite positive scale and finite offset.",
+        { scale, offset },
+      );
+    return this.#copyKeys(this.path, 0, this.times.length, scale, offset);
+  }
+
+  /** Copies keys in an inclusive interval, retaining the preceding key or first endpoint when empty. */
+  trim(start: number, end: number): AnimationTrack<T> {
+    if (!Number.isFinite(start) || !Number.isFinite(end) || start > end)
+      invalidTrack("Track trim requires finite ordered bounds.", {
+        start,
+        end,
+      });
+    let from = 0,
+      to = this.times.length;
+    while (from < to && this.times[from] < start) from++;
+    while (to > 0 && this.times[to - 1] > end) to--;
+    if (from >= to) {
+      to = Math.max(1, to);
+      from = to - 1;
+    }
+    return this.#copyKeys(this.path, from, to, 1, 0);
+  }
+  #copyKeys(
+    path: string,
+    from: number,
+    to: number,
+    scale: number,
+    offset: number,
+  ): AnimationTrack<T> {
+    // Unlike quaternion samples, four-component derivatives must keep their magnitude.
+    const layout =
+      this.adapter.kind === "quaternion" ? vector4Layout : this.#layout;
+    const scratch =
+      scale !== 1 && this.interpolation === "hermite"
+        ? new Float64Array(layout.size)
+        : NO_SCRATCH;
+    const copyTangent = (value: T): T => {
+      const copy = this.adapter.clone(value);
+      if (scratch.length === 0) return copy;
+      layout.read(value, scratch, 0);
+      for (let i = 0; i < scratch.length; i++) scratch[i] /= scale;
+      return layout.write(scratch, 0, copy) as T;
+    };
+    return new AnimationTrack({
+      path,
+      adapter: this.adapter,
+      interpolation: this.interpolation,
+      times: this.times.slice(from, to).map((time) => time * scale + offset),
+      values: this.values
+        .slice(from, to)
+        .map((value) => this.adapter.clone(value)),
+      inTangents: this.inTangents.slice(from, to).map(copyTangent),
+      outTangents: this.outTangents.slice(from, to).map(copyTangent),
+    });
+  }
+
   /**
    * Catmull-Rom tangents (per second) for every span, laid out
    * `[(span * 2 + end) * size + component]` (`end` 0 = start tangent, 1 = end

@@ -14,6 +14,7 @@ On the §7b out-parameter policy, as shipped: instance methods mutate in place a
 - **`Rectangle2`** — an axis-aligned 2D rectangle (`isEmpty`, `containsPoint`, `equalsApprox`).
 - **`Frustum` (§87)** — the six clip planes of a view-projection matrix, with `setFromViewProjection` (both `DepthRange` conventions) and a conservative `intersectsSphere`. The one culling primitive; the world bounds it tests come from `@fourjs/render`.
 - **Color (§60a)** — the shared tuple types `ColorRGB` / `ColorRGBA` used by materials, animation, and particles, the sRGB transfer functions (`srgbToLinear`, `linearToSrgb`, and their `RGB` / `RGBA` in-place forms), and `parseColor` / `parseColorRGB`. Every conversion takes a required `out` tuple, is aliasing-safe, and allocates nothing; nothing clamps (odd extension, so out-of-gamut values survive).
+- `hsvToRGB(hsv, out)` and `rgbToHSV(rgb, out)` convert normalized RGB channels and HSV in place. Hue uses turns. Apply the sRGB transfer functions separately when changing color spaces.
 - **`Ray`** queries boxes, spheres, planes, triangles, points and segments with caller-owned output vectors. Affine transforms preserve the direction magnitude. The parameter returned by `distanceToPlane` is a Euclidean distance when the direction is unit length. Surface intersections return the exit point when starting inside a sphere or box. Picking uses `rayBoxParameter` to report zero for a box already occupied by the origin.
 - **`Euler`** converts intrinsic rotation angles to and from native quaternions and rotation matrices in all six axis orders. `reorder(order)` preserves orientation and discards whole revolutions.
 
@@ -52,3 +53,5 @@ Use `improvedNoise(x, y, z)` for a repeatable Perlin field with a 256-unit latti
 `boxIntersectsTriangle(box, triangle)` tests inclusive overlap of a finite axis-aligned box and a triangle. Boundary contacts count, including a triangle that collapses to a point or a segment.
 
 Use `new ScalarColorMap("cooltowarm", 64).setRange(min, max)` to assign colors to scalar measurements. `sample(value, rgb)` fills a linear RGB tuple. `legend()` returns a one-pixel-wide RGBA8 strip with the highest value first.
+
+`hslToRGB(hsl, out)` and `rgbToHSL(rgb, out)` use turns for hue and normalized saturation and lightness. Both support in-place conversion. CSS HSL strings accept degree, gradian, radian and turn angles.
