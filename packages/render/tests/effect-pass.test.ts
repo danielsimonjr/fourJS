@@ -25,6 +25,8 @@ import { describe, expect, it } from "vitest";
 import {
   COLOR_GRADE_DEFAULTS,
   COPY_EFFECT,
+  filmicToneShader,
+  TONE_MAPPING_OPERATORS,
   NullRenderer,
   OUTPUT_TRANSFORM_EFFECT,
   RenderTarget,
@@ -58,7 +60,7 @@ describe("ScreenEffect — the closed union's shared values (§70)", () => {
   });
 
   it("validates the output curve and its linear exposure", () => {
-    for (const toneMapping of ["none", "reinhard", "aces"] as const) {
+    for (const toneMapping of TONE_MAPPING_OPERATORS) {
       expect(() =>
         validateEffectRenderPass(
           pass({ kind: "output-transform", toneMapping, exposure: 0 }),
@@ -75,6 +77,19 @@ describe("ScreenEffect — the closed union's shared values (§70)", () => {
         pass({ kind: "output-transform", toneMapping: "invalid" as "aces" }),
       ),
     ).toThrow(/operator/);
+  });
+
+  it("dispatches both backend filmic shader variants using the shared operator indices", () => {
+    for (const language of ["glsl", "wgsl"] as const) {
+      const shader = filmicToneShader(language);
+      for (const operator of ["aces-filmic", "agx"] as const)
+        expect(shader).toContain(
+          "op == " + TONE_MAPPING_OPERATORS.indexOf(operator) + ".0",
+        );
+      expect(shader).toContain(
+        language === "glsl" ? "mat3(vec3(" : "mat3x3f(vec3f(",
+      );
+    }
   });
 
   it("COLOR_GRADE_DEFAULTS is the identity of all three operations", () => {
