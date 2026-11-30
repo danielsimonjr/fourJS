@@ -170,3 +170,36 @@ declare global {
   }
 }
 window.fourThreeMfMetallic = metallicDisplay;
+
+/** Compares a production assembly that uses unambiguous object IDs in both loaders. */
+async function productionBuild(file: string) {
+  const bytes = Uint8Array.from(atob(file), (c) => c.charCodeAt(0));
+  const asset = await createThreeMfLoader().load(
+    new Response(bytes),
+    "parts.3mf",
+  );
+  const build = instantiateThreeMf(asset);
+  const reference = new ThreeMFLoader().parse(bytes.buffer);
+  try {
+    reference.updateMatrixWorld(true);
+    const placements: number[][] = [];
+    reference.traverse((node) => {
+      if ((node as ReferenceMesh).isMesh)
+        placements.push(node.matrixWorld.elements.slice(12, 15));
+    });
+    return {
+      placements,
+      native: build.meshes.map((mesh) =>
+        Array.from(mesh.transform.localMatrix.elements.slice(12, 15)),
+      ),
+    };
+  } finally {
+    build.dispose();
+  }
+}
+declare global {
+  interface Window {
+    fourThreeMfParts: typeof productionBuild;
+  }
+}
+window.fourThreeMfParts = productionBuild;

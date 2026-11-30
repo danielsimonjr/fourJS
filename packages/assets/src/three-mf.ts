@@ -20,6 +20,12 @@ function invalid3mf(message: string): never {
 const CORE = "http://schemas.microsoft.com/3dmanufacturing/core/2015/02";
 const MATERIAL =
   "http://schemas.microsoft.com/3dmanufacturing/material/2015/02";
+const PRODUCTION =
+  "http://schemas.microsoft.com/3dmanufacturing/production/2015/06";
+// Each authored ID is uint32. The bounded OPC directory holds at most 4,096 parts.
+const PART_ID_STRIDE = 2 ** 32;
+const MODEL_REL =
+  "http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel";
 const REL = "http://schemas.openxmlformats.org/package/2006/relationships";
 const UNIT: Record<string, number> = {
   micron: 1e-6,
@@ -53,7 +59,10 @@ export interface ThreeMfGeometry {
 }
 /** Mesh or composite object referenced by build items and other objects. */
 export interface ThreeMfObject {
+  /** Unique lookup key within the decoded build. Root objects retain their authored IDs. */
   readonly id: number;
+  /** Authored file and local identifier for an object imported from a production model part. */
+  readonly source?: { readonly part: string; readonly id: number };
   readonly name: string;
   readonly geometry?: ThreeMfGeometry;
   readonly components: readonly ThreeMfReference[];
@@ -99,6 +108,7 @@ export interface ThreeMfAsset {
 export type ThreeMfLoaderOptions = MeshLoaderOptions;
 interface RawObject {
   id: number;
+  source?: ThreeMfObject["source"];
   name: string;
   pid: number;
   pindex: number;
@@ -314,8 +324,7 @@ export function createThreeMfLoader(
           if (
             ns === REL &&
             name === "Relationship" &&
-            attrs.Type ===
-              "http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"
+            attrs.Type === MODEL_REL
           ) {
             if (modelPath || attrs.TargetMode === "External")
               invalid3mf("Expected one internal 3MF start part.");
@@ -324,14 +333,8 @@ export function createThreeMfLoader(
         },
       );
       if (!modelPath) invalid3mf("Missing 3MF model relationship.");
-      let unit = "millimeter",
-        scale = 0.001,
-        seenModel = false,
-        ignoredDepth = 0,
-        current: RawObject | undefined,
-        properties: Properties | undefined,
-        display: ThreeMfMetallicDisplay[] | undefined,
-        baseDisplayId: string | undefined;
+      let unit = "millimeter";
+      const partIndices = new Map([[modelPath, 0]]);
       const rawObjects = new Map<number, RawObject>(),
         tables = new Map<number, Properties>(),
         textureDefs = new Map<number, RawTexture>();
@@ -341,205 +344,276 @@ export function createThreeMfLoader(
       const ids = new Set<number>(),
         ignored = new Set<string>(),
         build: ThreeMfReference[] = [];
-      function id(s: string): number {
-        const n = integer(s);
-        if (n === 0 || ids.has(n))
-          invalid3mf("Duplicate or zero 3MF resource ID.");
-        ids.add(n);
-        return n;
-      }
-      visitModelXml(
-        await xmlPart(modelPath),
-        invalid3mf,
-        ({ name, ns, namespaces, attrs: a, parent }) => {
-          if (ignoredDepth) {
-            ignoredDepth++;
-            return;
-          }
-          if (ns !== CORE && ns !== MATERIAL) {
-            ignoredDepth = 1;
-            if (ns) ignored.add(ns);
-            return;
-          }
-          if (name === "model" && ns === CORE && parent === "") {
-            seenModel = true;
-            unit = a.unit ?? unit;
-            if (!Object.hasOwn(UNIT, unit))
-              invalid3mf("Unknown 3MF model unit.");
-            scale = UNIT[unit];
-            for (const prefix of (a.requiredextensions ?? "")
-              .trim()
-              .split(/\s+/)
-              .filter(Boolean))
-              if (namespaces[prefix] !== MATERIAL)
-                invalid3mf("Unsupported required 3MF extension: " + prefix);
-          } else if (
-            name === "object" &&
-            parent === "resources" &&
-            ns === CORE
-          ) {
-            budget.take(224);
-            current = {
-              id: id(a.id),
-              name: a.name ?? "",
-              pid: a.pid === undefined ? -1 : integer(a.pid),
-              pindex: integer(a.pindex ?? "0"),
-              mesh: false,
-              components: [],
-              positions: [],
-              triangles: [],
-            };
-            rawObjects.set(current.id, current);
-          } else if (name === "mesh" && parent === "object" && current) {
-            if (current.mesh) invalid3mf("Duplicate 3MF object mesh.");
-            current.mesh = true;
-          } else if (
-            name === "vertex" &&
-            parent === "vertices" &&
-            current?.mesh
-          ) {
-            budget.take(24);
-            for (const axis of ["x", "y", "z"]) {
-              const v = Math.fround(number(a[axis]) * scale);
-              if (!Number.isFinite(v))
-                invalid3mf("3MF vertex exceeds float32 range.");
-              current.positions.push(v);
+      async function parsePart(path: string, partIndex: number) {
+        let partUnit = "millimeter",
+          scale = 0.001,
+          seenModel = false,
+          ignoredDepth = 0,
+          current: RawObject | undefined,
+          properties: Properties | undefined,
+          display: ThreeMfMetallicDisplay[] | undefined,
+          baseDisplayId: string | undefined;
+        function localId(input: string): number {
+          return partIndex * PART_ID_STRIDE + integer(input);
+        }
+        function id(input: string): number {
+          const raw = integer(input);
+          const n = partIndex * PART_ID_STRIDE + raw;
+          if (raw === 0 || ids.has(n))
+            invalid3mf("Duplicate or zero 3MF resource ID.");
+          ids.add(n);
+          return n;
+        }
+        visitModelXml(
+          await xmlPart(path),
+          invalid3mf,
+          ({ name, ns, namespaces, attrs: a, parent }) => {
+            if (ignoredDepth) {
+              ignoredDepth++;
+              return;
             }
-          } else if (
-            name === "triangle" &&
-            parent === "triangles" &&
-            current?.mesh
-          ) {
-            budget.take(56);
-            const pid = a.pid === undefined ? current.pid : integer(a.pid),
-              p1 = a.p1 === undefined ? current.pindex : integer(a.p1);
-            current.triangles.push(
-              integer(a.v1),
-              integer(a.v2),
-              integer(a.v3),
-              pid,
-              p1,
-              a.p2 === undefined ? p1 : integer(a.p2),
-              a.p3 === undefined ? p1 : integer(a.p3),
-            );
-          } else if (
-            (name === "component" && parent === "components" && current) ||
-            (name === "item" && parent === "build")
-          ) {
-            if (Object.keys(a).some((k) => k.endsWith(":path")))
-              invalid3mf("3MF external model components are unsupported.");
-            budget.take(128);
-            const ref = {
-              objectId: integer(a.objectid),
-              transform: matrix(a.transform, scale),
-            };
-            if (name === "item") build.push(ref);
-            else current!.components.push(ref);
-          } else if (
-            parent === "resources" &&
-            ["basematerials", "colorgroup", "texture2dgroup"].includes(name)
-          ) {
-            budget.take(128);
-            properties = {
-              id: id(a.id),
-              kind:
-                name === "basematerials"
-                  ? "base"
-                  : name === "colorgroup"
-                    ? "color"
-                    : "texture",
-              colors: [],
-              names: [],
-              coords: [],
-              textureId:
-                name === "texture2dgroup" ? integer(a.texid) : undefined,
-            };
-            tables.set(properties.id, properties);
-            baseDisplayId =
-              name === "basematerials" ? a.displaypropertiesid : undefined;
-          } else if (
-            (name === "base" && parent === "basematerials") ||
-            (name === "color" && parent === "colorgroup")
-          ) {
-            if (!properties) invalid3mf("Missing 3MF property table.");
-            budget.take(80);
-            const displayId = a.displaypropertiesid ?? baseDisplayId;
-            if (name === "base" && displayId !== undefined) {
+            if (ns !== CORE && ns !== MATERIAL) {
+              ignoredDepth = 1;
+              if (ns) ignored.add(ns);
+              return;
+            }
+            if (name === "model" && ns === CORE && parent === "") {
+              seenModel = true;
+              partUnit = a.unit ?? partUnit;
+              if (partIndex === 0) unit = partUnit;
+              if (!Object.hasOwn(UNIT, partUnit))
+                invalid3mf("Unknown 3MF model unit.");
+              scale = UNIT[partUnit];
+              for (const prefix of (a.requiredextensions ?? "")
+                .trim()
+                .split(/\s+/)
+                .filter(Boolean))
+                if (
+                  namespaces[prefix] !== MATERIAL &&
+                  namespaces[prefix] !== PRODUCTION
+                )
+                  invalid3mf("Unsupported required 3MF extension: " + prefix);
+            } else if (
+              name === "object" &&
+              parent === "resources" &&
+              ns === CORE
+            ) {
+              budget.take(224);
+              current = {
+                id: id(a.id),
+                source: partIndex
+                  ? { part: path, id: integer(a.id) }
+                  : undefined,
+                name: a.name ?? "",
+                pid: a.pid === undefined ? -1 : localId(a.pid),
+                pindex: integer(a.pindex ?? "0"),
+                mesh: false,
+                components: [],
+                positions: [],
+                triangles: [],
+              };
+              rawObjects.set(current.id, current);
+            } else if (name === "mesh" && parent === "object" && current) {
+              if (current.mesh) invalid3mf("Duplicate 3MF object mesh.");
+              current.mesh = true;
+            } else if (
+              name === "vertex" &&
+              parent === "vertices" &&
+              current?.mesh
+            ) {
+              budget.take(24);
+              for (const axis of ["x", "y", "z"]) {
+                const v = Math.fround(number(a[axis]) * scale);
+                if (!Number.isFinite(v))
+                  invalid3mf("3MF vertex exceeds float32 range.");
+                current.positions.push(v);
+              }
+            } else if (
+              name === "triangle" &&
+              parent === "triangles" &&
+              current?.mesh
+            ) {
+              budget.take(56);
+              const pid = a.pid === undefined ? current.pid : localId(a.pid),
+                p1 = a.p1 === undefined ? current.pindex : integer(a.p1);
+              current.triangles.push(
+                integer(a.v1),
+                integer(a.v2),
+                integer(a.v3),
+                pid,
+                p1,
+                a.p2 === undefined ? p1 : integer(a.p2),
+                a.p3 === undefined ? p1 : integer(a.p3),
+              );
+            } else if (
+              (name === "component" && parent === "components" && current) ||
+              (name === "item" && parent === "build")
+            ) {
+              if (name === "item" && partIndex !== 0) return;
+              let targetIndex = partIndex;
+              for (const key of Object.keys(a)) {
+                if (!key.endsWith(":path")) continue;
+                const target = a[key];
+                if (
+                  namespaces[key.slice(0, -5)] !== PRODUCTION ||
+                  partIndex !== 0 ||
+                  !target.startsWith("/") ||
+                  target.startsWith("//")
+                )
+                  invalid3mf("Invalid 3MF production component path.");
+                const resolved = partPath(target, path, invalid3mf);
+                if (resolved === modelPath)
+                  invalid3mf("A 3MF production path must select a child part.");
+                targetIndex = partIndices.get(resolved) ?? partIndices.size;
+                partIndices.set(resolved, targetIndex);
+              }
+              budget.take(128);
+              const ref = {
+                objectId: targetIndex * PART_ID_STRIDE + integer(a.objectid),
+                transform: matrix(a.transform, scale),
+              };
+              if (name === "item") build.push(ref);
+              else current!.components.push(ref);
+            } else if (
+              parent === "resources" &&
+              ["basematerials", "colorgroup", "texture2dgroup"].includes(name)
+            ) {
+              budget.take(128);
+              properties = {
+                id: id(a.id),
+                kind:
+                  name === "basematerials"
+                    ? "base"
+                    : name === "colorgroup"
+                      ? "color"
+                      : "texture",
+                colors: [],
+                names: [],
+                coords: [],
+                textureId:
+                  name === "texture2dgroup" ? localId(a.texid) : undefined,
+              };
+              tables.set(properties.id, properties);
+              baseDisplayId =
+                name === "basematerials" ? a.displaypropertiesid : undefined;
+            } else if (
+              (name === "base" && parent === "basematerials") ||
+              (name === "color" && parent === "colorgroup")
+            ) {
+              if (!properties) invalid3mf("Missing 3MF property table.");
+              budget.take(80);
+              const displayId = a.displaypropertiesid ?? baseDisplayId;
+              if (name === "base" && displayId !== undefined) {
+                budget.take(40);
+                displayRefs.push({
+                  table: properties,
+                  index: properties.colors.length,
+                  id: localId(displayId),
+                });
+              }
+              properties.colors.push(color(a.displaycolor ?? a.color));
+              properties.names.push(a.name ?? "");
+            } else if (
+              name === "tex2coord" &&
+              parent === "texture2dgroup" &&
+              properties
+            ) {
               budget.take(40);
-              displayRefs.push({
-                table: properties,
-                index: properties.colors.length,
-                id: integer(displayId),
+              properties.coords.push([number(a.u), number(a.v)]);
+            } else if (name === "texture2d" && parent === "resources") {
+              const i = id(a.id);
+              if (!["image/png", "image/jpeg"].includes(a.contenttype))
+                invalid3mf("Unsupported 3MF texture content type.");
+              textureDefs.set(i, {
+                id: i,
+                path: partPath(a.path, path, invalid3mf),
+                contentType: a.contenttype,
+                tileStyleU: a.tilestyleu ?? "wrap",
+                tileStyleV: a.tilestylev ?? "wrap",
               });
+            } else if (
+              ns === MATERIAL &&
+              name === "pbmetallicdisplayproperties" &&
+              parent === "resources"
+            ) {
+              budget.take(64);
+              display = [];
+              displays.set(id(a.id), display);
+            } else if (
+              ns === MATERIAL &&
+              name === "pbmetallic" &&
+              parent === "pbmetallicdisplayproperties" &&
+              display
+            ) {
+              budget.take(64);
+              display.push({
+                name: a.name ?? "",
+                metalness: factor(a.metallicness),
+                roughness: factor(a.roughness),
+              });
+            } else if (
+              ns === MATERIAL &&
+              ![
+                "colorgroup",
+                "texture2d",
+                "texture2dgroup",
+                "color",
+                "tex2coord",
+              ].includes(name)
+            ) {
+              ignored.add(ns + "#" + name);
             }
-            properties.colors.push(color(a.displaycolor ?? a.color));
-            properties.names.push(a.name ?? "");
-          } else if (
-            name === "tex2coord" &&
-            parent === "texture2dgroup" &&
-            properties
-          ) {
-            budget.take(40);
-            properties.coords.push([number(a.u), number(a.v)]);
-          } else if (name === "texture2d" && parent === "resources") {
-            const i = id(a.id);
-            if (!["image/png", "image/jpeg"].includes(a.contenttype))
-              invalid3mf("Unsupported 3MF texture content type.");
-            textureDefs.set(i, {
-              id: i,
-              path: partPath(a.path, modelPath, invalid3mf),
-              contentType: a.contenttype,
-              tileStyleU: a.tilestyleu ?? "wrap",
-              tileStyleV: a.tilestylev ?? "wrap",
-            });
-          } else if (
-            ns === MATERIAL &&
-            name === "pbmetallicdisplayproperties" &&
-            parent === "resources"
-          ) {
-            budget.take(64);
-            display = [];
-            displays.set(id(a.id), display);
-          } else if (
-            ns === MATERIAL &&
-            name === "pbmetallic" &&
-            parent === "pbmetallicdisplayproperties" &&
-            display
-          ) {
-            budget.take(64);
-            display.push({
-              name: a.name ?? "",
-              metalness: factor(a.metallicness),
-              roughness: factor(a.roughness),
-            });
-          } else if (
-            ns === MATERIAL &&
-            ![
-              "colorgroup",
-              "texture2d",
-              "texture2dgroup",
-              "color",
-              "tex2coord",
-            ].includes(name)
-          ) {
-            ignored.add(ns + "#" + name);
-          }
-        },
-        ({ name, ns }) => {
-          if (ignoredDepth) {
-            ignoredDepth--;
-            return;
-          }
-          if (ns === MATERIAL && name === "pbmetallicdisplayproperties")
-            display = undefined;
-          if (ns === CORE && name === "object") current = undefined;
-          if (
-            (ns === CORE || ns === MATERIAL) &&
-            ["basematerials", "colorgroup", "texture2dgroup"].includes(name)
-          )
-            properties = undefined;
-        },
-      );
+          },
+          ({ name, ns }) => {
+            if (ignoredDepth) {
+              ignoredDepth--;
+              return;
+            }
+            if (ns === MATERIAL && name === "pbmetallicdisplayproperties")
+              display = undefined;
+            if (ns === CORE && name === "object") current = undefined;
+            if (
+              (ns === CORE || ns === MATERIAL) &&
+              ["basematerials", "colorgroup", "texture2dgroup"].includes(name)
+            )
+              properties = undefined;
+          },
+        );
+        if (!seenModel) invalid3mf("Missing 3MF model.");
+      }
+      await parsePart(modelPath, 0);
+      if (partIndices.size > 1) {
+        const slash = modelPath.lastIndexOf("/") + 1;
+        const rels =
+          modelPath.slice(0, slash) +
+          "_rels/" +
+          modelPath.slice(slash) +
+          ".rels";
+        const allowed = new Set<string>();
+        visitModelXml(
+          await xmlPart(rels),
+          invalid3mf,
+          ({ name, ns, attrs }) => {
+            if (
+              ns === REL &&
+              name === "Relationship" &&
+              attrs.Type === MODEL_REL
+            ) {
+              if (attrs.TargetMode === "External")
+                invalid3mf(
+                  "3MF model relationships must stay inside the package.",
+                );
+              allowed.add(partPath(attrs.Target, modelPath, invalid3mf));
+            }
+          },
+        );
+        for (const [path, index] of partIndices) {
+          if (index === 0) continue;
+          if (!allowed.has(path))
+            invalid3mf("Missing 3MF model part relationship.");
+          await parsePart(path, index);
+        }
+      }
       for (const ref of displayRefs) {
         const entries = displays.get(ref.id);
         // A base may reference a different optional display model.
@@ -549,8 +623,7 @@ export function createThreeMfLoader(
           invalid3mf("Missing indexed 3MF metallic display property.");
         (ref.table.metallicDisplay ??= new Map()).set(ref.index, entry);
       }
-      if (!seenModel || !build.length)
-        invalid3mf("Missing 3MF model or build items.");
+      if (!build.length) invalid3mf("Missing 3MF model or build items.");
       const objects: ThreeMfObject[] = [],
         lookup = new Map<number, ThreeMfObject>();
       for (const raw of rawObjects.values()) {
@@ -561,6 +634,7 @@ export function createThreeMfLoader(
             invalid3mf("Unknown 3MF component object.");
         const object = {
           id: raw.id,
+          source: raw.source,
           name: raw.name,
           components: raw.components,
           geometry: raw.mesh ? makeGeometry(raw, tables, budget) : undefined,
@@ -617,7 +691,7 @@ export function createThreeMfLoader(
       }
       return {
         unit,
-        metersPerUnit: scale,
+        metersPerUnit: UNIT[unit],
         objects,
         build,
         instances,

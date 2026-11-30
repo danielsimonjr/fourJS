@@ -91,4 +91,39 @@ export function registerThreeMfRendering(backend: "webgl" | "webgpu"): void {
       expect(result.polished[1 - metal]).toBe(result.rough[1 - metal]);
     },
   );
+  if (backend === "webgl")
+    test("matches r187 printable placements across multiple 3MF package parts", async ({
+      page,
+    }) => {
+      const child = readFileSync(
+        new URL(
+          "../../../packages/assets/tests/fixtures/3mf/metallic-display.model",
+          import.meta.url,
+        ),
+      );
+      const root =
+        '<model unit="meter" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02" xmlns:p="http://schemas.microsoft.com/3dmanufacturing/production/2015/06" requiredextensions="p"><resources><object id="7"><components><component objectid="1" p:path="/3D/parts/body.model" transform="1 0 0 0 1 0 0 0 1 2 3 4"/></components></object></resources><build><item objectid="7" transform="1 0 0 0 1 0 0 0 1 5 0 0"/></build></model>';
+      const rel = (name: string) =>
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Target="' +
+        name +
+        '" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>';
+      const file = zip([
+        ["_rels/.rels", rel("/3D/root.model")],
+        ["3D/root.model", root],
+        ["3D/_rels/root.model.rels", rel("/3D/parts/body.model")],
+        ["3D/parts/body.model", child],
+      ]).toString("base64");
+      await page.goto("/");
+      await page.addScriptTag({ type: "module", content: code });
+      await page.waitForFunction(
+        () => typeof window.fourThreeMfParts === "function",
+      );
+      const result = await page.evaluate(
+        (archive) => window.fourThreeMfParts(archive),
+        file,
+      );
+      expect(result.native).toEqual([[7, 3, 4]]);
+      // r187 creates one drawable per base material in this two-material mesh.
+      expect(result.placements).toEqual([result.native[0], result.native[0]]);
+    });
 }
