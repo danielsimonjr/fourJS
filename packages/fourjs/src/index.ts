@@ -416,3 +416,7 @@ export {
   benchGeometry,
   hydrantGeometry,
 } from "./city-furniture.js";
+export {
+  createCubeTextureLoader,
+  type CubeTextureLoadOptions,
+} from "./cube-texture-loader.js";
