@@ -393,8 +393,9 @@ float fonAlbedo(float mu,float rough,float a) {
   float x=1.0-mu;
   return a*(1.0+rough*x*(0.0571085289+x*(0.491881867+x*(-0.332181442+x*0.0714429953))));
 }
-vec3 eonDiffuse(vec3 rho,float rough,float nv,float nl,float lv) {
-  if(rough<=1e-7){return rho;}
+vec3 eonDiffuse(vec3 albedo,float rough,float nv,float nl,float lv) {
+  if(rough<=1e-7){return albedo;}
+  vec3 rho=clamp(albedo,0.0,1.0);
   float a=1.0/(1.0+0.2877934092*rough);
   float average=a*(1.0+0.0724882125*rough);
   float ev=fonAlbedo(nv,rough,a);

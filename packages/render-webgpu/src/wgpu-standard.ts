@@ -579,8 +579,9 @@ fn fonAlbedo(mu:f32, rough:f32, a:f32) -> f32 {
   let x=1.0-mu;
   return a*(1.0+rough*x*(0.0571085289+x*(0.491881867+x*(-0.332181442+x*0.0714429953))));
 }
-fn eonDiffuse(rho:vec3<f32>, rough:f32, nv:f32, nl:f32, lv:f32) -> vec3<f32> {
-  if(rough<=1e-7){return rho;}
+fn eonDiffuse(albedo:vec3<f32>, rough:f32, nv:f32, nl:f32, lv:f32) -> vec3<f32> {
+  if(rough<=1e-7){return albedo;}
+  let rho=clamp(albedo,vec3<f32>(0.0),vec3<f32>(1.0));
   let a=1.0/(1.0+0.2877934092*rough);
   let average=a*(1.0+0.0724882125*rough);
   let ev=fonAlbedo(nv,rough,a);

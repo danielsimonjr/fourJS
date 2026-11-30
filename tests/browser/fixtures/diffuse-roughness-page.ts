@@ -71,10 +71,14 @@ export async function probeDiffuseRoughness(backend: "webgl" | "webgpu") {
     });
     const smooth = await read();
     material.diffuseRoughnessMap = null;
+    // A 60-degree surface normal with coincident view and light probes retroreflection.
+    mesh.rotation.set(0, 0.5, 0, Math.sqrt(0.75));
+    const retro = await read();
+    mesh.rotation.set(0, 0, 0, 1);
     scene.remove(lamp);
     scene.ambientLight.fill(1);
     const indirect = await read();
-    return { lambert, rough, mapped, smooth, indirect };
+    return { lambert, rough, mapped, smooth, retro, indirect };
   } finally {
     for (const resource of [renderer, target, geometry, material, roughMap])
       resource.dispose();

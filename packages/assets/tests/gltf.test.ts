@@ -4078,6 +4078,53 @@ describe("KHR_texture_basisu routing (R-30c)", () => {
     ]);
   });
 
+  it("retains diffuse roughness while dropping a fallback-less optional Basis map", async () => {
+    const doc = basisDocument((c) => {
+      c.extensionsUsed = [
+        "KHR_texture_basisu",
+        "KHR_materials_diffuse_roughness",
+        "KHR_materials_diffuse_transmission",
+        "KHR_materials_volume",
+      ];
+      c.textures = [{ extensions: { KHR_texture_basisu: { source: 1 } } }];
+      c.materials = [
+        {
+          extensions: {
+            KHR_materials_volume: {
+              thicknessFactor: 1,
+              thicknessTexture: { index: 0 },
+            },
+            KHR_materials_diffuse_transmission: {
+              diffuseTransmissionFactor: 0.4,
+              diffuseTransmissionTexture: { index: 0 },
+            },
+            KHR_materials_diffuse_roughness: {
+              diffuseRoughnessFactor: 0.8,
+              diffuseRoughnessTexture: { index: 0 },
+            },
+          },
+        },
+        { extensions: { KHR_materials_diffuse_roughness: {} } },
+      ];
+    });
+    const fallback = await load(doc);
+    expect(fallback.materials[0]).toMatchObject({
+      diffuseRoughness: 0.8,
+      diffuseRoughnessTexture: null,
+      diffuseTransmissionTexture: null,
+      thicknessTexture: null,
+      ignoredTextures: expect.arrayContaining([
+        expect.stringMatching(/diffuseRoughnessTexture/),
+        expect.stringMatching(/thicknessTexture/),
+        expect.stringMatching(/diffuseTransmissionTexture/),
+      ]),
+    });
+    const full = await load(doc, { basisTranscoder: transcoder });
+    expect(full.materials[0].diffuseRoughnessTexture).toBe(0);
+    expect(full.textures[0]?.colorSpace).toBe("linear");
+    fallback.dispose();
+    full.dispose();
+  });
   it("refuses extensionsRequired without a transcoder and accepts it with one", async () => {
     const required = basisDocument((c) => {
       c["extensionsRequired"] = ["KHR_texture_basisu"];

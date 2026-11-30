@@ -251,11 +251,29 @@ export function registerGpuReadbackTest(): void {
               multiple * (1 - a) * (direct ? (1 - a) / (1 - average) : 1)),
         );
       });
+    const mu = 0.5,
+      x = 1 - mu;
+    const e =
+      a *
+      (1 +
+        x *
+          (0.0571085289 +
+            x * (0.491881867 + x * (-0.332181442 + x * 0.0714429953))));
+    const retro = [0.5, 0.25, 0.125].map((rho) => {
+      const multiple = (rho * rho * average) / (1 - rho * (1 - average));
+      return Math.round(
+        255 *
+          mu *
+          (rho * a * (1 + (1 - mu * mu) / mu) +
+            (multiple * (1 - e) ** 2) / (1 - average)),
+      );
+    });
     for (const [actual, want] of [
       [r.lambert, [128, 64, 32]],
       [r.rough, expected(true)],
       [r.mapped, expected(true)],
       [r.smooth, r.lambert],
+      [r.retro, retro],
       [r.indirect, expected(false)],
     ])
       want.forEach((v, i) =>
