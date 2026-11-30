@@ -1,4 +1,4 @@
-import { resolveNodeEnvironment } from "@fourjs/render";
+import { isShaderComparison, resolveNodeEnvironment } from "@fourjs/render";
 import type { Node as SceneRoot } from "@fourjs/scene";
 import { nodeStorage } from "./wgpu-compute-storage.js";
 import { countDraw } from "@fourjs/render";
@@ -604,6 +604,8 @@ function nodeExpression(
       return `${node.op}(${source})`;
     }
     case "binary": {
+      if (isShaderComparison(node.op))
+        return `select(0.0, 1.0, n${String(node.left)} ${node.op} n${String(node.right)})`;
       const operator = BINARY_OPERATORS[node.op];
       const left = `n${String(node.left)}`;
       const right = `n${String(node.right)}`;
