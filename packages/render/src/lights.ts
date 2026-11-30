@@ -94,6 +94,7 @@ import {
 import {
   ALL_LAYERS,
   type LightProbe,
+  type LightProbeGrid,
   type IesAngularTexture,
   type RectAreaLight,
   type LayerMask,
@@ -635,6 +636,8 @@ export interface SceneLights {
   /** Packed, cosine-convolved diffuse polynomial coefficients for all visible diffuse probes. */
   readonly probeCoefficients: Float32Array;
   hasLightProbe: boolean;
+  /** Visible irradiance volumes in scene order. */
+  readonly probeGrids: LightProbeGrid[];
 }
 
 /** Narrows any value to a {@link DirectionalLightSource} — see `isParticleDrawable`. */
@@ -754,6 +757,7 @@ export function createSceneLights(): SceneLights {
     hemisphereUp: new Vector3(0, 1, 0),
     probeCoefficients: new Float32Array(27),
     hasLightProbe: false,
+    probeGrids: [],
   };
 }
 
@@ -806,6 +810,7 @@ function clearSceneLights(out: SceneLights): void {
   out.hemisphereUp.set(0, 1, 0);
   if (out.hasLightProbe) out.probeCoefficients.fill(0);
   out.hasLightProbe = false;
+  out.probeGrids.length = 0;
 }
 
 /** Scratch for the world position and axis reads below (plan D7). */
@@ -997,6 +1002,12 @@ function collectFrom(node: Node, out: SceneLights): void {
         writeExtraDirectional(node, out);
       }
     }
+  } else if (
+    "isLightProbeGrid" in node &&
+    node.isLightProbeGrid === true &&
+    lightOnLayer(node)
+  ) {
+    out.probeGrids.push(node as LightProbeGrid);
   } else if (
     "isLightProbe" in node &&
     node.isLightProbe === true &&
