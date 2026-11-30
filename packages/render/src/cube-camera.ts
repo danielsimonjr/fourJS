@@ -1,5 +1,6 @@
 import { Vector3 } from "@fourjs/math";
 import {
+  ALL_LAYERS,
   Group,
   PerspectiveCamera,
   createFullscreenViewport,
@@ -40,6 +41,8 @@ export interface CubeCameraOptions {
 export class CubeCamera extends Group {
   /** Cube-map face width and height. */
   readonly size: number;
+  /** Destination cube level. Zero captures the base; other levels preserve previously published texels. */
+  activeMipmapLevel = 0;
   /** Distance to the near clip plane for all faces. */
   near: number;
   /** Distance to the far clip plane for all faces. */
@@ -54,6 +57,7 @@ export class CubeCamera extends Group {
 
   constructor(options: CubeCameraOptions = {}) {
     super();
+    this.layers = ALL_LAYERS;
     this.size = options.size ?? 128;
     if (!Number.isSafeInteger(this.size) || this.size <= 0)
       throw new RangeError("Cube camera size must be a positive integer.");
@@ -106,7 +110,17 @@ export class CubeCamera extends Group {
       throw new Error("A cube camera capture is already in progress.");
     if (!renderer.readPixels)
       throw new Error("Cube camera capture requires render-target readback.");
-    if (this.#target.width > renderer.capabilities.maxTextureSize)
+    const level = this.activeMipmapLevel;
+    if (
+      !Number.isInteger(level) ||
+      level < 0 ||
+      level > Math.floor(Math.log2(this.size))
+    )
+      throw new RangeError(
+        "Cube capture mip level exceeds the face dimensions.",
+      );
+    const edge = Math.max(1, Math.floor(this.size / 2 ** level));
+    if (3 * edge > renderer.capabilities.maxTextureSize)
       throw new RangeError(
         "The cube camera's 3 by 2 capture atlas exceeds the renderer texture limit.",
       );
@@ -116,7 +130,14 @@ export class CubeCamera extends Group {
       );
     this.#busy = true;
     try {
+      this.#target.resize(3 * edge, 2 * edge);
+      for (const [i, view] of this.#views.entries()) {
+        view.x = (i % 3) * edge;
+        view.y = Math.floor(i / 3) * edge;
+        view.width = view.height = edge;
+      }
       for (const camera of this.cameras) {
+        camera.layers = this.layers;
         camera.near = this.near;
         camera.far = this.far;
         camera.updateProjectionMatrix(
@@ -133,8 +154,8 @@ export class CubeCamera extends Group {
       const pixels = hdr ? new Float32Array(buffer) : new Uint8Array(buffer);
       if (this.texture.disposed)
         throw new Error("Cube camera disposed during capture.");
-      const row = this.size * 4,
-        faceBytes = row * this.size;
+      const row = edge * 4,
+        faceBytes = row * edge;
       if (pixels.length !== 6 * faceBytes)
         throw new RangeError("Incomplete cube camera readback.");
       const data = hdr
@@ -142,7 +163,7 @@ export class CubeCamera extends Group {
         : new Uint8Array(pixels.length);
       for (let i = 0; i < 6; i++) {
         const offset = Math.floor(i / 3) * 3 * faceBytes + (i % 3) * row;
-        for (let y = 0; y < this.size; y++) {
+        for (let y = 0; y < edge; y++) {
           const start = offset + y * 3 * row;
           const destination = i * faceBytes + y * row;
           if (hdr) {
@@ -151,10 +172,26 @@ export class CubeCamera extends Group {
           } else data.set(pixels.subarray(start, start + row), destination);
         }
       }
-      this.texture.source = {
-        ...this.texture.source,
-        data: new Uint8Array(data.buffer),
-      };
+      const captured = new Uint8Array(data.buffer);
+      if (!level)
+        this.texture.source = { ...this.texture.source, data: captured };
+      else {
+        const stride = hdr ? 8 : 4;
+        const faceBytes = (size: number) =>
+          new Uint8Array(6 * size * size * stride);
+        const levels = this.texture.cubeMips
+          ? [...this.texture.cubeMips]
+          : Array.from({ length: Math.floor(Math.log2(this.size)) }, (_, i) =>
+              faceBytes(Math.floor(this.size / 2 ** (i + 1))),
+            );
+        levels[level - 1] = captured;
+        this.texture.source = {
+          ...this.texture.source,
+          data: this.texture.data ?? faceBytes(this.size),
+          cubeMips: levels,
+          mipmaps: true,
+        };
+      }
       return this.texture;
     } finally {
       this.#busy = false;
