@@ -181,3 +181,69 @@ it("reports unsavable marker or discrete data, procedural tracks and nonstandard
     /procedural/,
   );
 });
+
+it("recreates a procedural track by codec id and preserves ordinary tracks in the same clip", () => {
+  function windowedRamp(end: number) {
+    const ramp = new AnimationTrack({
+      path: "x",
+      times: [0, 1],
+      values: [0, end],
+      adapter: numberAdapter,
+    });
+    return subclip(
+      new AnimationClip({ name: "ramp", tracks: [ramp] }),
+      0.25,
+      0.75,
+    ).tracks[0];
+  }
+  const curve = windowedRamp(8);
+  const ordinary = new AnimationTrack({
+    path: "y",
+    times: [0],
+    values: [3],
+    adapter: numberAdapter,
+  });
+  const clip = new AnimationClip({ name: "mixed", tracks: [curve, ordinary] });
+  const codecs = new Map([
+    [
+      "ramp/v1",
+      {
+        matches: (track: AnimationTrackLike) => track === curve,
+        encode: () => ({ end: 8 }),
+        decode: (data: unknown) => {
+          if (
+            !data ||
+            typeof data !== "object" ||
+            !("end" in data) ||
+            typeof data.end !== "number"
+          )
+            throw new TypeError("Invalid ramp");
+          return windowedRamp(data.end);
+        },
+      },
+    ],
+  ]);
+  const encoded = serializeAnimationClip(clip, codecs);
+  expect(() => parseAnimationClip(encoded)).toThrow(/ramp\/v1/);
+  const loaded = parseAnimationClip(encoded, codecs);
+  const target = { x: 0, y: 0 };
+  const action = new AnimationMixer(target).play(loaded);
+  action.seek(0.25);
+  expect(target).toEqual({ x: 4, y: 3 });
+  action.stop();
+  expect(() =>
+    serializeAnimationClip(
+      clip,
+      new Map([
+        [
+          "bad",
+          {
+            matches: () => true,
+            encode: () => Infinity,
+            decode: () => curve,
+          },
+        ],
+      ]),
+    ),
+  ).toThrow(/finite/);
+});
