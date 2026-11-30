@@ -78,3 +78,23 @@ it("emits geometric and interpolation operators with scalar bounds and ratio", (
   ])
     expect(source).toContain(expression);
 });
+
+it("declares an explicit vertex sampler and emits biased fragment lookup", () => {
+  const graph: ShaderGraph = {
+    domain: "surface",
+    nodes: [
+      { kind: "attribute", name: "uv" },
+      { kind: "constant", type: "float", value: [1] },
+      { kind: "texture", name: "coarse", uv: 0, level: 1 },
+      { kind: "texture", name: "detail", uv: 0, bias: 1 },
+      { kind: "swizzle", source: 2, pattern: "xyz" },
+    ],
+    color: 3,
+    positionOffset: 4,
+  };
+  const emitted = emitShaderGraphGlsl(graph);
+  expect(emitted.vertex).toContain("uniform sampler2D s_coarse;");
+  expect(emitted.vertex).not.toContain("s_detail");
+  expect(emitted.vertex).toContain("textureLod(s_coarse, n0, n1)");
+  expect(emitted.fragment).toContain("texture(s_detail, n0, n1)");
+});
