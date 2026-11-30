@@ -150,32 +150,40 @@ export class TypefaceFont {
     text: string,
     options: TypefaceGeometryOptions = {},
   ): BufferGeometry {
-    const { depth = 0, tolerance = (options.size ?? 1) / 200 } = options;
-    if (
-      !Number.isFinite(depth) ||
-      depth < 0 ||
-      !Number.isFinite(tolerance) ||
-      tolerance <= 0
-    )
-      throw new RangeError(
-        "Typeface geometry needs nonnegative depth and positive tolerance.",
-      );
-    const parts: BufferGeometry[] = [];
-    try {
-      for (const path of this.paths(text, options))
-        for (const { outline, holes } of path.fillRings(tolerance)) {
-          parts.push(
-            depth === 0
-              ? polygonGeometry2D({ outline, holes })
-              : extrudeGeometry({ shape: outline, holes, depth }),
-          );
-        }
-      if (parts.length === 1) return parts.pop()!;
-      if (!parts.length)
-        return new BufferGeometry({ positions: new Float32Array() });
-      return mergeGeometries(parts);
-    } finally {
-      for (const part of parts) part.dispose();
-    }
+    return geometryFromGlyphPaths(this.paths(text, options), options);
+  }
+}
+
+/** Triangulates or extrudes positioned font outlines, keeping inner contours as holes. */
+export function geometryFromGlyphPaths(
+  paths: readonly Path[],
+  options: TypefaceGeometryOptions,
+): BufferGeometry {
+  const { depth = 0, tolerance = (options.size ?? 1) / 200 } = options;
+  if (
+    !Number.isFinite(depth) ||
+    depth < 0 ||
+    !Number.isFinite(tolerance) ||
+    tolerance <= 0
+  )
+    throw new RangeError(
+      "Typeface geometry needs nonnegative depth and positive tolerance.",
+    );
+  const parts: BufferGeometry[] = [];
+  try {
+    for (const path of paths)
+      for (const { outline, holes } of path.fillRings(tolerance)) {
+        parts.push(
+          depth === 0
+            ? polygonGeometry2D({ outline, holes })
+            : extrudeGeometry({ shape: outline, holes, depth }),
+        );
+      }
+    if (parts.length === 1) return parts.pop()!;
+    if (!parts.length)
+      return new BufferGeometry({ positions: new Float32Array() });
+    return mergeGeometries(parts);
+  } finally {
+    for (const part of parts) part.dispose();
   }
 }
