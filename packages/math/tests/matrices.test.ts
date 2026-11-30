@@ -1359,6 +1359,15 @@ describe("camera matrix interoperability", () => {
         system,
         reversed,
       );
+      const range = reversed
+        ? "reversed-zero-to-one"
+        : system === 2000
+          ? "negative-one-to-one"
+          : "zero-to-one";
+      expect(
+        new Matrix4().setPerspectiveFrustum(-2, 3, -1, 4, 2, Infinity, range)
+          .elements,
+      ).toEqual(projection.elements);
       expect(projection.elements.every(Number.isFinite)).toBe(true);
       expect(
         new Vector3(3, 4, -2)
