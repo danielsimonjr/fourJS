@@ -381,3 +381,5 @@ Skinned COLLADA draws use each controller instance’s bound skeleton, material 
 For a DAE with an active kinematics scene, `instantiateCollada(asset).joints` maps each `model/joint/axis` SID path to a native joint control. Read `position` or call `setPosition(value)` in degrees for revolute joints and authored document units for prismatic joints. The control enforces the authored limits and updates the bound transform in its original position in the node's transform stack. Each instantiated scene owns its joint positions.
 
 `collectLightGuide(buffer, light, options)` appends the emitter shape to a world-space debug line buffer. Point and spot guides use the light’s range or an explicit display distance. Area-light guides use the transformed emitter corners. Call again after moving the light or changing its shape.
+
+`createAnimationPathGuide(clip, trackPath, options)` samples the selected vector position track over the clip’s duration. Add the returned `scene` to the animated node’s parent. The `line` and optional `markers` expose their materials for editing. Call `dispose()` to release the guide.

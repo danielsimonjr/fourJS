@@ -447,3 +447,5 @@ export {
 export { queryWebgpuBoundsVisibility as queryBoundsVisibility } from "./bounds-visibility.js";
 
 export { registerWebgpuIesLights } from "./wgpu-ies.js";
+
+export { registerWebgpuVarianceShadows } from "./wgpu-variance-shadows.js";

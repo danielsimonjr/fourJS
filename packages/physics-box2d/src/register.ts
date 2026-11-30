@@ -26,9 +26,8 @@ export function isBox2dSupported(options?: PhysicsWorldOptions): boolean {
 
 /** Builds a {@link Box2dAdapter}; allocates no Box2D world until `initialize`. */
 export function createBox2dAdapter(
-  options: PhysicsWorldOptions,
+  _options: PhysicsWorldOptions,
 ): PhysicsWorldAdapter {
-  void options;
   return new Box2dAdapter();
 }
 
