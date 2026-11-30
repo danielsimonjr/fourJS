@@ -91,6 +91,8 @@ SceneUtils expands active instance matrices into editable mesh children. [r187 i
 
 SceneUtils material helpers support extracting independent meshes by material slot and layering materials over a shared geometry. [r187 material group comparisons](../packages/fourjs/tests/material-mesh-groups.test.mjs)
 
+The native camera-window helpers fit off-axis projections and expose the r187 CameraUtils culling field-of-view estimate. Scene tests compare the estimate with `frameCorners` at four viewport aspect ratios.
+
 The 73 loader-family paths include 53 top-level loader modules and 20 nested support modules. The 19 files under `src/loaders` are a separate core directory. Use 53 for the top-level add-on loader audit and 73 when comparing family totals from the recursive CLI. [Pinned loader directory](https://github.com/mrdoob/three.js/tree/r187/examples/jsm/loaders)
 
 ### Modifier comparisons

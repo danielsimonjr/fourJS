@@ -49,3 +49,21 @@ export function frameCameraWindow(
   );
   camera.updateViewMatrix();
 }
+
+/** Estimates the vertical field of view in radians for culling an off-axis display with the given viewport aspect ratio. */
+export function estimateCameraWindowFieldOfView(
+  eye: Vector3,
+  bottomLeft: Vector3,
+  bottomRight: Vector3,
+  topLeft: Vector3,
+  aspect: number,
+): number {
+  if (!Number.isFinite(aspect) || aspect <= 0)
+    throw new RangeError("Viewport aspect must be finite and positive.");
+  const width = bottomLeft.distanceTo(bottomRight);
+  const height = bottomLeft.distanceTo(topLeft);
+  return (
+    Math.atan((width + height) / bottomLeft.distanceTo(eye)) /
+    Math.min(1, aspect)
+  );
+}
