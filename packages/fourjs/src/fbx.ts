@@ -10,8 +10,6 @@ import {
   type FbxTextureSlot,
   type FbxTransform,
   type FbxMorphChannel,
-  type FbxTexture,
-  type FbxTextureSlot,
 } from "@fourjs/assets";
 import { BufferGeometry, MAX_MORPH_TARGETS } from "@fourjs/geometry";
 import {
