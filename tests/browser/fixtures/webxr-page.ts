@@ -1,3 +1,4 @@
+import { shapeTextureProbe } from "./webxr-shape-textures.js";
 import { createDepthArrayProbe } from "./webxr-depth-texture.js";
 import {
   startWebXRPresentation,
@@ -76,10 +77,11 @@ export async function probeXrFramebuffer(
   green.transform.position.x = 2;
   scene.add(red, green);
   let scheduled: ((t: number, frame: WebXRFrame) => void) | undefined;
+  const shapes = mode === "texture-array" ? shapeTextureProbe(gl) : undefined;
   const depthProbe = createDepthArrayProbe(gl);
   const depthPixels: number[][] = [];
   const session: WebXRSession = {
-    enabledFeatures: ["depth-sensing"],
+    enabledFeatures: ["depth-sensing", "layers"],
     depthUsage: "gpu-optimized",
     depthDataFormat: "unsigned-short",
     renderState: { depthNear: 0.1, depthFar: 20 },
@@ -90,7 +92,7 @@ export async function probeXrFramebuffer(
         (!state.layers ||
           state.layers[0] !== underlay ||
           state.layers[1] !== projectionLayer ||
-          state.layers[2] !== overlay)
+          state.layers.at(-1) !== overlay)
       )
         throw new Error("Incorrect composition layer order");
     },
@@ -109,6 +111,7 @@ export async function probeXrFramebuffer(
     session,
     scene,
     renderer,
+    compositionLayers: shapes?.requests,
     projectionLayer:
       mode === "base"
         ? undefined
@@ -117,6 +120,7 @@ export async function probeXrFramebuffer(
             underlays: [underlay],
             overlays: [overlay],
             binding: {
+              ...shapes?.binding,
               createProjectionLayer(init) {
                 if (
                   init.textureType !== mode ||
@@ -207,6 +211,7 @@ export async function probeXrFramebuffer(
       sampleEye(false),
       canvasPixel,
       ...depthPixels,
+      ...(shapes?.pixels ?? []),
     ];
     await p.end();
     if (
@@ -219,6 +224,7 @@ export async function probeXrFramebuffer(
     await p.end();
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     depthProbe.dispose();
+    shapes?.dispose();
     gl.deleteFramebuffer(framebuffer);
     gl.deleteTexture(arrayColor);
     gl.deleteTexture(arrayDepth);

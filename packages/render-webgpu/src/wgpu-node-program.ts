@@ -424,6 +424,8 @@ function nodeExpression(
         : `${WGSL_TYPES[node.type]}(${node.value.map(wgslNumber).join(", ")})`;
     case "uniform":
       return uniformReadExpression(node.type, context.uniformSlots[node.name]);
+    case "matcapUv":
+      return `matcapUv(n${String(node.position)}, n${String(node.normal)}, n${String(node.eye)})`;
     case "attribute":
       return stage === "vertex"
         ? node.name
@@ -675,6 +677,37 @@ export function emitShaderGraphWgsl(
   if (storageGroup !== null) {
     code += `\n${emitStorageDeclarations(storage, storageGroup)}`;
   }
+
+  if (
+    graph.nodes.some(
+      (node, i) => node.kind === "matcapUv" && analysis.colorReachable[i],
+    )
+  )
+    code += `
+// The perspective clip-W row is parallel to camera forward. Removing its
+// component from the projection's Y row also handles off-axis frusta.
+fn matcapUv(position:vec3<f32>, normal:vec3<f32>, eye:vec3<f32>)->vec2<f32> {
+  var right = vec3<f32>(node.viewProjection[0].x, node.viewProjection[1].x, node.viewProjection[2].x);
+  var up = vec3<f32>(node.viewProjection[0].y, node.viewProjection[1].y, node.viewProjection[2].y);
+  var w = vec3<f32>(node.viewProjection[0].w, node.viewProjection[1].w, node.viewProjection[2].w);
+  var view = cross(right, up);
+  if (dot(w, w) > 0.0) {
+    up -= w * (dot(up,w) / dot(w,w));
+    right -= w * (dot(right,w) / dot(w,w));
+    view = eye - (node.model * vec4<f32>(position,1.0)).xyz;
+  }
+  view = normalize(view);
+  var x = cross(up,view);
+  if (dot(x,x) < 1e-12) { x = right; }
+  x = normalize(x);
+  var y = normalize(cross(view,x));
+  let a = node.model[0].xyz; let b = node.model[1].xyz; let c = node.model[2].xyz;
+  var worldNormal = cross(b,c)*normal.x + cross(c,a)*normal.y + cross(a,b)*normal.z;
+  if (dot(a,cross(b,c)) < 0.0) { worldNormal = -worldNormal; }
+  if (dot(worldNormal, worldNormal) > 0.0) { worldNormal = normalize(worldNormal); }
+  return vec2<f32>(0.5) + 0.495 * vec2<f32>(dot(x,worldNormal), dot(y,worldNormal));
+}
+`;
 
   // The vertex stage declares the union of what either subgraph reads (plus
   // position); the fragment stage's attributes travel as varyings.

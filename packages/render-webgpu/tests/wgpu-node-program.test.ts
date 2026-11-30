@@ -1960,3 +1960,25 @@ describe("lights in the WGSL store (§68)", () => {
     renderer.dispose();
   });
 });
+
+it("emits capture coordinates only for live material captures and requests no authored UV stream", () => {
+  const graph: ShaderGraph = {
+    domain: "surface",
+    nodes: [
+      { kind: "attribute", name: "position" },
+      { kind: "attribute", name: "normal" },
+      { kind: "light", member: "cameraPosition" },
+      { kind: "matcapUv", position: 0, normal: 1, eye: 2 },
+      { kind: "texture", name: "matcap", uv: 3 },
+      { kind: "constant", type: "vec4", value: [1, 1, 1, 1] },
+    ],
+    color: 4,
+  };
+  const live = emitShaderGraphWgsl(graph);
+  expect(live.code).toContain("matcapUv(n0, n1, n2)");
+  expect(live.vertexStreams).toEqual(["position", "normal"]);
+  expect(live.usesLights).toBe(true);
+  expect(emitShaderGraphWgsl({ ...graph, color: 5 }).code).not.toContain(
+    "matcapUv",
+  );
+});

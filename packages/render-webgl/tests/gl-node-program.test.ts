@@ -888,3 +888,26 @@ describe("emitShaderGraphGlsl — addendum nodes", () => {
     expect(() => emitShaderGraphGlsl(graph)).toThrow(/storage buffers/);
   });
 });
+
+it("emits capture coordinates only for live material captures and requests no authored UV stream", () => {
+  const graph: ShaderGraph = {
+    domain: "surface",
+    nodes: [
+      { kind: "attribute", name: "position" },
+      { kind: "attribute", name: "normal" },
+      { kind: "light", member: "cameraPosition" },
+      { kind: "matcapUv", position: 0, normal: 1, eye: 2 },
+      { kind: "texture", name: "matcap", uv: 3 },
+      { kind: "constant", type: "vec4", value: [1, 1, 1, 1] },
+    ],
+    color: 4,
+  };
+  const live = emitShaderGraphGlsl(graph);
+  expect(live.fragment).toContain("matcapUv(n0, n1, n2)");
+  expect(live.fragment).toContain("uniform mat4 model;");
+  expect(live.vertex).not.toContain("in vec2 uv;");
+  expect(live.lights).toContain("cameraPosition");
+  expect(emitShaderGraphGlsl({ ...graph, color: 5 }).fragment).not.toContain(
+    "matcapUv",
+  );
+});

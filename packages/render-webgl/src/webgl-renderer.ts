@@ -2164,6 +2164,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
         activeTarget?.format,
         stencilAttached,
         (_, view, capture) => this.render(root, [view], interpolation, capture),
+        this.#capabilities.maxTextureSize,
       );
       // Inside the envelope on purpose (R-4): the `finally` below unbinds it,
       // so a draw that throws mid-pass cannot leave this renderer's framebuffer

@@ -225,6 +225,8 @@ function nodeExpression(
       if (uniformBlock && node.type === "float") return `u_${node.name}.x`;
       if (uniformBlock && node.type === "vec3") return `u_${node.name}.xyz`;
       return uniformReadExpression(node.name, node.type);
+    case "matcapUv":
+      return `matcapUv(n${String(node.position)}, n${String(node.normal)}, n${String(node.eye)})`;
     case "attribute":
       return stage === "vertex"
         ? VERTEX_ATTRIBUTE_REFERENCES[node.name]
@@ -502,6 +504,38 @@ export function emitShaderGraphGlsl(
   fragment += "uniform float opacity;\n";
   fragment += emitTimeDeclaration(graph, analysis.colorReachable);
   fragment += emitUniformDeclarations(graph, analysis.colorReachable);
+  if (
+    graph.nodes.some(
+      (node, i) => node.kind === "matcapUv" && analysis.colorReachable[i],
+    )
+  ) {
+    fragment += `uniform mat4 viewProjection;
+uniform mat4 model;
+// The perspective clip-W row is parallel to camera forward. Removing its
+// component from the projection's Y row also handles off-axis frusta.
+vec2 matcapUv(vec3 position, vec3 normal, vec3 eye) {
+  vec3 right = vec3(viewProjection[0].x, viewProjection[1].x, viewProjection[2].x);
+  vec3 up = vec3(viewProjection[0].y, viewProjection[1].y, viewProjection[2].y);
+  vec3 w = vec3(viewProjection[0].w, viewProjection[1].w, viewProjection[2].w);
+  vec3 view = cross(right, up);
+  if (dot(w, w) > 0.0) {
+    up -= w * (dot(up,w) / dot(w,w));
+    right -= w * (dot(right,w) / dot(w,w));
+    view = eye - (model * vec4(position,1.0)).xyz;
+  }
+  view = normalize(view);
+  vec3 x = cross(up,view);
+  if (dot(x,x) < 1e-12) x = right;
+  x = normalize(x);
+  vec3 y = normalize(cross(view,x));
+  vec3 a = model[0].xyz, b = model[1].xyz, c = model[2].xyz;
+  vec3 worldNormal = cross(b,c)*normal.x + cross(c,a)*normal.y + cross(a,b)*normal.z;
+  if (dot(a,cross(b,c)) < 0.0) worldNormal = -worldNormal;
+  if (dot(worldNormal, worldNormal) > 0.0) worldNormal = normalize(worldNormal);
+  return vec2(0.5) + 0.495 * vec2(dot(x,worldNormal), dot(y,worldNormal));
+}
+`;
+  }
   fragment += emitLightDeclarations(analysis.reflection.lights);
   fragment += textures.map((name) => `uniform sampler2D s_${name};\n`).join("");
   fragment += "\nout vec4 fragColor;\n\nvoid main() {\n";
