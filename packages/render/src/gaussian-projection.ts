@@ -1,0 +1,79 @@
+import type { Matrix4, DepthRange } from "@fourjs/math";
+import type { GaussianRasterSource } from "./gaussian-source.js";
+
+/** Visits visible centers with their projected covariance in pixel units. */
+export function projectGaussians(
+  source: GaussianRasterSource,
+  localToClip: Matrix4,
+  width: number,
+  height: number,
+  depthRange: DepthRange | undefined,
+  backToFront: boolean,
+  visit: (
+    index: number,
+    x: number,
+    y: number,
+    z: number,
+    a: number,
+    b: number,
+    c: number,
+    det: number,
+  ) => void,
+) {
+  const { positions, covariances, colors } = source,
+    n = positions.length / 3;
+  if (
+    !Number.isInteger(n) ||
+    covariances.length !== 6 * n ||
+    colors.length !== 4 * n
+  )
+    throw new RangeError("Gaussian raster streams have inconsistent lengths.");
+  const e = localToClip.elements,
+    depth = new Float64Array(n),
+    order = new Uint32Array(n);
+  const minZ = depthRange === "zero-to-one" ? 0 : -1;
+  let visible = 0;
+  for (let i = 0; i < n; i++) {
+    const x = positions[i * 3],
+      y = positions[i * 3 + 1],
+      z = positions[i * 3 + 2],
+      w = e[3] * x + e[7] * y + e[11] * z + e[15];
+    const ndc = (e[2] * x + e[6] * y + e[10] * z + e[14]) / w;
+    if (w > 0 && ndc >= minZ && ndc <= 1 && colors[4 * i + 3]) {
+      depth[i] = ndc;
+      order[visible++] = i;
+    }
+  }
+  const sorted = order.subarray(0, visible).sort((a, b) => depth[a] - depth[b]);
+  const jx = new Float64Array(3),
+    jy = new Float64Array(3);
+  function covariance(i: number, a: Float64Array, b: Float64Array) {
+    const c = covariances,
+      k = 6 * i;
+    return (
+      a[0] * (c[k] * b[0] + c[k + 1] * b[1] + c[k + 2] * b[2]) +
+      a[1] * (c[k + 1] * b[0] + c[k + 3] * b[1] + c[k + 4] * b[2]) +
+      a[2] * (c[k + 2] * b[0] + c[k + 4] * b[1] + c[k + 5] * b[2])
+    );
+  }
+  if (backToFront) sorted.reverse();
+  for (const i of sorted) {
+    const x = positions[i * 3],
+      y = positions[i * 3 + 1],
+      z = positions[i * 3 + 2],
+      w = e[3] * x + e[7] * y + e[11] * z + e[15];
+    const px = (e[0] * x + e[4] * y + e[8] * z + e[12]) / w,
+      py = (e[1] * x + e[5] * y + e[9] * z + e[13]) / w;
+    // Pixel-space Jacobian of the homogeneous divide, including model transforms.
+    for (let k = 0; k < 3; k++) {
+      jx[k] = (width * 0.5 * (e[k * 4] - px * e[k * 4 + 3])) / w;
+      jy[k] = (height * 0.5 * (e[k * 4 + 1] - py * e[k * 4 + 3])) / w;
+    }
+    const a = covariance(i, jx, jx) + 0.3,
+      b = covariance(i, jx, jy),
+      c = covariance(i, jy, jy) + 0.3,
+      det = a * c - b * b;
+    if (!(det > 0 && a > 0 && c > 0)) continue;
+    visit(i, px, py, depth[i], a, b, c, det);
+  }
+}

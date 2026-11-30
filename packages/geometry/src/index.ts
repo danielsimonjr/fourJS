@@ -13,6 +13,10 @@ export type { BoundingVolume } from "./geometry.js";
 export { Geometry } from "./geometry.js";
 export { exportDraco, type DracoEncoderModule } from "./draco-export.js";
 export { exportAsciiStl, exportBinaryStl, type StlMesh } from "./stl-export.js";
+export {
+  raycastGaussianSplats,
+  type GaussianRayHit,
+} from "./gaussian-raycast.js";
 export { gosperGeometry, hilbertGeometry } from "./fractal-lines.js";
 export { decalGeometry, type DecalGeometryOptions } from "./decal.js";
 export { dashedLineGeometry, type DashedLineOptions } from "./dashed-line.js";
@@ -24,6 +28,7 @@ export {
 
 export { boxLineGeometry, type BoxLineOptions } from "./box-lines.js";
 export { edgesGeometry, wireframeGeometry } from "./mesh-edges.js";
+export { encodeRgbaPng } from "./glb-png.js";
 export {
   exportGeometryGlb,
   exportMeshHierarchyGlb,
