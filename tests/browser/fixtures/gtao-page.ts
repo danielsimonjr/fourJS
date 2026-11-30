@@ -1,3 +1,4 @@
+import { SAOPass } from "three/addons/postprocessing/SAOPass.js";
 import * as THREE from "three";
 import { GTAOPass } from "three/examples/jsm/postprocessing/GTAOPass.js";
 import { Box3, Vector3 } from "@fourjs/math";
@@ -8,6 +9,7 @@ import {
   Texture,
   RenderTarget,
   createGroundTruthAmbientOcclusionPasses,
+  createScalableObscurancePasses,
   type GroundTruthAmbientOcclusionOptions,
 } from "@fourjs/render";
 import {
@@ -30,6 +32,14 @@ const width = 48,
   height = 24;
 const sample = (pixels: Uint8Array) =>
   [4, 17, 19, 20, 21, 22, 23, 26, 43].map((x) => pixels[4 * (12 * width + x)]);
+// Average interior rows so the comparison measures obscurance rather than one random spiral orientation.
+function obscuranceProfile(pixels: Uint8Array) {
+  return [4, 17, 19, 20, 21, 22, 23, 26, 43].map((x) => {
+    let total = 0;
+    for (let y = 4; y < height - 4; y++) total += pixels[4 * (y * width + x)];
+    return total / (height - 8);
+  });
+}
 function reference(perspective: boolean) {
   const renderer = new THREE.WebGLRenderer({ antialias: false });
   renderer.setSize(width, height, false);
@@ -67,6 +77,24 @@ function reference(perspective: boolean) {
       const bytes = new Uint8Array(width * height * 4);
       renderer.readRenderTargetPixels(dest, 0, 0, width, height, bytes);
       results.push(sample(bytes));
+    }
+    const sao = new SAOPass(scene, camera, new THREE.Vector2(width, height));
+    try {
+      sao.params.output = SAOPass.OUTPUT.SAO;
+      sao.params.saoKernelRadius = 8;
+      sao.params.saoIntensity = 0.17;
+      sao.params.saoBlurRadius = 3;
+      sao.params.saoBlurStdDev = 2;
+      for (const cutoff of [-1, 0.01, 0.5]) {
+        sao.params.saoBlur = cutoff >= 0;
+        sao.params.saoBlurDepthCutoff = cutoff;
+        sao.render(renderer, dest, read, 0, false);
+        const bytes = new Uint8Array(width * height * 4);
+        renderer.readRenderTargetPixels(read, 0, 0, width, height, bytes);
+        results.push(obscuranceProfile(bytes));
+      }
+    } finally {
+      sao.dispose();
     }
     return results;
   } finally {
@@ -160,7 +188,49 @@ async function native(
       thin = sample(await draw({ output: "raw", thickness: 0.1 }));
     const composite = await draw({ output: "composite" }),
       k = 4 * (12 * width + 22);
+    const sao: number[][] = [];
+    let derived: number[] = [];
+    const normals = new Texture({
+      width: 1,
+      height: 1,
+      data: Uint8Array.of(128, 128, 255, 255),
+      role: "data",
+    });
+    try {
+      for (const cutoff of [-1, 0.01, 0.5]) {
+        const passes = createScalableObscurancePasses({
+          source,
+          camera,
+          target,
+          scratch: [a, b],
+          normals,
+          output: "visibility",
+          kernelRadius: 8,
+          intensity: 0.17,
+          blurRadius: cutoff < 0 ? 0 : 3,
+          blurStdDev: 2,
+          blurDepthCutoff: Math.max(0, cutoff),
+        });
+        for (const p of passes) r.renderEffect(p);
+        sao.push(obscuranceProfile(new Uint8Array(await r.readPixels(target))));
+      }
+      for (const pass of createScalableObscurancePasses({
+        source,
+        camera,
+        target,
+        output: "visibility",
+        kernelRadius: 8,
+        intensity: 0.17,
+        blurRadius: 0,
+      }))
+        r.renderEffect(pass);
+      derived = obscuranceProfile(new Uint8Array(await r.readPixels(target)));
+    } finally {
+      normals.dispose();
+    }
     return {
+      sao,
+      derived,
       raw,
       denoised,
       thin,

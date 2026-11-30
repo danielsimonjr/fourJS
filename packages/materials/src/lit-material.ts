@@ -42,8 +42,7 @@
  *
  * Values outside 0…1 pass through rather than clamp (the WP-3.3 decision
  * `UnlitMaterial` records); non-finite components are rejected (§85). Tone
- * mapping — the other half of §60a's output transform — is still staged on the
- * HDR float targets R-4 named.
+ * mapping runs in the final output-transform pass and can read an HDR target.
  */
 
 import { Material, type MaterialOptions } from "./material.js";
