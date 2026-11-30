@@ -54,6 +54,7 @@ export function reduceMeshIndices(
   target: number,
   radii?: Float64Array,
   surviving?: number[],
+  acceptsEdge?: (a: number, b: number) => boolean,
 ): number[] {
   const pos = source.positions,
     count = source.vertexCount;
@@ -173,6 +174,7 @@ export function reduceMeshIndices(
     const candidates: Collapse[] = [];
     for (const e of edges.values()) {
       if (e.faces.length !== 2 || (pinned[e.a] && pinned[e.b])) continue;
+      if (acceptsEdge && !acceptsEdge(e.a, e.b)) continue;
       const a = e.a,
         b = e.b;
       const detail =
