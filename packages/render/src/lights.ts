@@ -1190,6 +1190,22 @@ function allocateShadowAtlas(
 
 const gridScratch: number[] = [0, 0, 0, 0];
 
+function warnLightOverflow(
+  root: Node,
+  kind: string,
+  count: number,
+  limit: number,
+  warned: WeakSet<object>,
+): void {
+  if (!DEV && warned.has(root)) return;
+  const message = `${String(count)} ${kind} lights; rendering the first ${String(limit)} in scene order.`;
+  if (DEV) devWarnOnce(`${kind}-overflow:${root.id}`, message);
+  else {
+    warned.add(root);
+    console.warn(`${DEV_WARNING_PREFIX} ${message}`);
+  }
+}
+
 /** One development warning per root for a shadow-budget overflow. */
 function warnShadowOverflow(root: Node, detail: string): void {
   const message = `Shadow budget exceeded: ${detail} Further overflows in this scene are suppressed.`;
@@ -1318,34 +1334,22 @@ export function collectSceneLights(
   }
   allocateShadowAtlas(root, out, owners);
 
-  if (walkPunctualFound > MAX_PUNCTUAL_LIGHTS) {
-    const message =
-      `${String(walkPunctualFound)} positional lights, but a frame ` +
-      `shades with at most ${String(MAX_PUNCTUAL_LIGHTS)} (§68): the first ` +
-      "in scene-graph order are used and the rest are skipped. Reorder the " +
-      "nodes to choose differently. Further overflows in this scene are " +
-      "suppressed.";
-    if (DEV) {
-      devWarnOnce(`punctual-overflow:${root.id}`, message);
-    } else if (!warnedOverflowRoots.has(root)) {
-      warnedOverflowRoots.add(root);
-      console.warn(`${DEV_WARNING_PREFIX} ${message}`);
-    }
-  }
-  if (walkDirectionalFound > MAX_DIRECTIONAL_LIGHTS) {
-    const message =
-      `${String(walkDirectionalFound)} directional lights, but a frame ` +
-      `shades with at most ${String(MAX_DIRECTIONAL_LIGHTS)} (§68): the ` +
-      "first in scene-graph order are used and the rest are skipped. Only " +
-      "the first casts a shadow. Further overflows in this scene are " +
-      "suppressed.";
-    if (DEV) {
-      devWarnOnce(`directional-overflow:${root.id}`, message);
-    } else if (!warnedDirectionalRoots.has(root)) {
-      warnedDirectionalRoots.add(root);
-      console.warn(`${DEV_WARNING_PREFIX} ${message}`);
-    }
-  }
+  if (walkPunctualFound > MAX_PUNCTUAL_LIGHTS)
+    warnLightOverflow(
+      root,
+      "positional",
+      walkPunctualFound,
+      MAX_PUNCTUAL_LIGHTS,
+      warnedOverflowRoots,
+    );
+  if (walkDirectionalFound > MAX_DIRECTIONAL_LIGHTS)
+    warnLightOverflow(
+      root,
+      "directional",
+      walkDirectionalFound,
+      MAX_DIRECTIONAL_LIGHTS,
+      warnedDirectionalRoots,
+    );
   return out;
 }
 

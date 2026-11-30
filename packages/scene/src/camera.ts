@@ -69,12 +69,7 @@
  * not rewrite `viewMatrix`. A renderer calls it once per view per frame.
  */
 
-import {
-  Matrix4,
-  WebGLCoordinateSystem,
-  WebGPUCoordinateSystem,
-  type DepthRange,
-} from "@fourjs/math";
+import { Matrix4, type DepthRange } from "@fourjs/math";
 
 import { ALL_LAYERS, type LayerMask } from "./layers.js";
 import { Node } from "./node.js";
@@ -287,6 +282,37 @@ abstract class TiledCamera extends Camera {
   /** The tile last configured by {@link setViewOffset}. Null until first use. */
   view: CameraViewOffset | null = null;
 
+  /** Crops the active lens rectangle in pixel space and writes both projection matrices. */
+  protected projectBounds(
+    left: number,
+    right: number,
+    top: number,
+    bottom: number,
+    range: DepthRange,
+    kind: "setPerspectiveFrustum" | "setOrthographic",
+  ): void {
+    if (!positiveFinite(this.zoom))
+      throw new RangeError("Camera zoom must be positive and finite.");
+    const view = this.view;
+    if (view?.enabled) {
+      const pixelX = (right - left) / view.fullWidth,
+        pixelY = (top - bottom) / view.fullHeight;
+      left += pixelX * view.offsetX;
+      top -= pixelY * view.offsetY;
+      right = left + pixelX * view.width;
+      bottom = top - pixelY * view.height;
+    }
+    this.projectionMatrix[kind](
+      left,
+      right,
+      bottom,
+      top,
+      this.near,
+      this.far,
+      range,
+    );
+    this.inverseProjectionMatrix.copy(this.projectionMatrix).invert();
+  }
   /** Perspective projections follow the full image's aspect ratio. */
   protected updateFullImageAspect?(width: number, height: number): void;
 
@@ -450,42 +476,24 @@ export class PerspectiveCamera extends TiledCamera {
    * calling an overridable method on a half-constructed subclass.
    */
   #writeProjection(depthRange: DepthRange): void {
-    const view = this.view;
-    if (
-      !positiveFinite(this.zoom) ||
-      !positiveFinite(this.filmGauge) ||
-      !Number.isFinite(this.filmOffset)
-    )
+    if (!positiveFinite(this.filmGauge) || !Number.isFinite(this.filmOffset))
       throw new RangeError(
-        "Perspective optics require positive finite zoom and gauge and a finite film shift.",
+        "Perspective optics require positive finite gauge and a finite film shift.",
       );
     const halfHeight = (this.near * Math.tan(this.fieldOfView / 2)) / this.zoom;
     const halfWidth = halfHeight * this.aspect;
-    let left = -halfWidth,
-      top = halfHeight,
-      width = 2 * halfWidth,
-      height = 2 * halfHeight;
-    if (view?.enabled) {
-      left += (width * view.offsetX) / view.fullWidth;
-      top -= (height * view.offsetY) / view.fullHeight;
-      width *= view.width / view.fullWidth;
-      height *= view.height / view.fullHeight;
-    }
-    if (this.filmOffset !== 0)
-      left += (this.near * this.filmOffset) / this.getFilmWidth();
-    this.projectionMatrix.makePerspective(
-      left,
-      left + width,
-      top,
-      top - height,
-      this.near,
-      this.far,
-      depthRange !== "negative-one-to-one"
-        ? WebGPUCoordinateSystem
-        : WebGLCoordinateSystem,
-      depthRange === "reversed-zero-to-one",
+    const shift =
+      this.filmOffset === 0
+        ? 0
+        : (this.near * this.filmOffset) / this.getFilmWidth();
+    this.projectBounds(
+      -halfWidth + shift,
+      halfWidth + shift,
+      halfHeight,
+      -halfHeight,
+      depthRange,
+      "setPerspectiveFrustum",
     );
-    this.inverseProjectionMatrix.copy(this.projectionMatrix).invert();
   }
 }
 
@@ -562,8 +570,6 @@ export class OrthographicCamera extends TiledCamera {
   /** See {@link PerspectiveCamera}'s private writer. */
   #writeProjection(depthRange: DepthRange): void {
     let { left, right, bottom, top } = this;
-    if (!positiveFinite(this.zoom))
-      throw new RangeError("Orthographic zoom must be positive and finite.");
     if (this.zoom !== 1) {
       const cx = (left + right) / 2,
         cy = (top + bottom) / 2;
@@ -574,25 +580,7 @@ export class OrthographicCamera extends TiledCamera {
       bottom = cy - dy;
       top = cy + dy;
     }
-    const view = this.view;
-    if (view?.enabled) {
-      const pixelX = (right - left) / view.fullWidth;
-      const pixelY = (top - bottom) / view.fullHeight;
-      left += pixelX * view.offsetX;
-      top -= pixelY * view.offsetY;
-      right = left + pixelX * view.width;
-      bottom = top - pixelY * view.height;
-    }
-    this.projectionMatrix.setOrthographic(
-      left,
-      right,
-      bottom,
-      top,
-      this.near,
-      this.far,
-      depthRange,
-    );
-    this.inverseProjectionMatrix.copy(this.projectionMatrix).invert();
+    this.projectBounds(left, right, top, bottom, depthRange, "setOrthographic");
   }
 }
 

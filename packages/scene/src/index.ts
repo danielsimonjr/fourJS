@@ -160,6 +160,7 @@ export {
   applyNodeMatrix4,
   rotateNodeOnAxis,
   translateNodeOnAxis,
+  setNodeWorldMatrix,
   getNodeWorldPosition,
   getNodeWorldQuaternion,
   getNodeWorldScale,
