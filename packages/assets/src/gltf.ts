@@ -610,6 +610,8 @@ export interface GltfAnimationRecord {
 
 /** Construction options for {@link createGltfLoader}. */
 export interface GltfLoaderOptions {
+  /** Directory for external buffers and images. Defaults to the document's directory. */
+  readonly resourcePath?: string;
   /** Upstream meshoptimizer decoder for KHR and EXT compressed buffer views. */
   readonly meshoptDecoder?: GltfMeshoptDecoder;
   /** Enable KHR_gaussian_splatting by passing decodeGltfGaussianSplats. */
@@ -2057,6 +2059,9 @@ export function createGltfLoader(
         // Resolved per load rather than at construction so a stubbed or
         // late-installed global is still seen.
         fetch: options.fetch ?? resolveGlobalFetch<unknown>(),
+        resourceBase: options.resourcePath
+          ? options.resourcePath.replace(/\/?$/, "/")
+          : url,
         decodeTexture: options.decodeTexture,
         decodeWebp: options.decodeWebp,
         decodeAvif: options.decodeAvif,
@@ -2083,6 +2088,7 @@ export function createGltfLoader(
 
 /** The resolved options {@link parseGltf} runs with. */
 interface ResolvedOptions {
+  readonly resourceBase: string;
   readonly meshoptDecoder?: GltfMeshoptDecoder;
   readonly fetch: FetchLike<unknown> | undefined;
   readonly decodeTexture: TexelDecodeLike | undefined;
@@ -2133,7 +2139,7 @@ async function fetchSubresource(
       { uri, limitName: "allowAbsoluteUris" },
     );
   }
-  const resolved = resolveUri(baseUrl, uri);
+  const resolved = resolveUri(options.resourceBase, uri);
   let response: FetchResponse;
   try {
     response = await options.fetch(
@@ -3527,7 +3533,7 @@ async function parseGltf(
       }
       return {
         encoded: await fetchSubresource(uri, url, "image", imageWhere, options),
-        textureUrl: resolveUri(url, uri),
+        textureUrl: resolveUri(options.resourceBase, uri),
       };
     } else if (viewValue !== undefined) {
       const view = requiredIndex(

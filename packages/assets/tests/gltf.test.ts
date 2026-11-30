@@ -2692,23 +2692,30 @@ describe("textures, images, samplers", () => {
     expect(asset.textures[0]?.width).toBe(1);
   });
 
-  it("fetches an external image through the injected transport", async () => {
-    const seen: string[] = [];
-    const asset = await load(
-      corrupt(texturedDocument(), (c) => {
-        c["images"] = [{ uri: "crate.img" }];
-      }),
-      {
-        decodeTexture: fakeDecode,
-        fetch: (url) => {
-          seen.push(url);
-          return Promise.resolve(bytesResponse(ENCODED_IMAGE));
+  it.each([
+    [undefined, "/crate.img"],
+    ["https://cdn.example/textures", "https://cdn.example/textures/crate.img"],
+  ])(
+    "loads external images under resource directory %s",
+    async (resourcePath, expected) => {
+      const seen: string[] = [];
+      const asset = await load(
+        corrupt(texturedDocument(), (c) => {
+          c["images"] = [{ uri: "crate.img" }];
+        }),
+        {
+          resourcePath,
+          decodeTexture: fakeDecode,
+          fetch: (url) => {
+            seen.push(url);
+            return Promise.resolve(bytesResponse(ENCODED_IMAGE));
+          },
         },
-      },
-    );
-    expect(seen).toEqual(["/crate.img"]);
-    expect(asset.textures[0]?.height).toBe(2);
-  });
+      );
+      expect(seen).toEqual([expected]);
+      expect(asset.textures[0]?.height).toBe(2);
+    },
+  );
 
   it("refuses a sampled texture without a decoder, naming the seam", async () => {
     await expectRefusal(load(texturedDocument()), /without a\s+decoder/);
