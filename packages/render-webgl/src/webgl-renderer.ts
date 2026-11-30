@@ -1,3 +1,5 @@
+import { isViewMirrored, materialFace } from "@fourjs/render";
+import { applyGlFace } from "./gl-material-face.js";
 import { resolveTexture } from "./resolve-texture.js";
 import {
   glDepthFunc,
@@ -509,6 +511,7 @@ const STENCIL_ALL_BITS = 0xff;
  * (depth mask on, colour mask on) — the state a frame starts and ends in.
  */
 interface GlState {
+  face: number;
   reversed: boolean;
   blending: boolean;
   blendMode: ItemBlendMode;
@@ -561,6 +564,7 @@ const INITIAL_STENCIL = {
 /** A mirror of the state a frame starts and ends in; see `GlState`. */
 function createGlState(): GlState {
   return {
+    face: 0,
     reversed: false,
     blending: false,
     blendMode: "normal",
@@ -2400,6 +2404,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
         setGlViewFog(gl, this.#fog);
         camera.updateViewMatrix();
         viewProjection.copy(projection).multiply(camera.viewMatrix);
+        const viewMirrored = isViewMirrored(projection, camera.viewMatrix);
 
         if (background !== undefined && !this.#cubeProgramFailed) {
           try {
@@ -2489,6 +2494,20 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
 
         for (let index = 0; index < viewItems.length; index += 1) {
           const item = viewItems[index];
+          state.face = applyGlFace(
+            gl,
+            state.face,
+            item.kind === "particles" ||
+              item.kind === "sprite" ||
+              item.geometry.mode !== "triangles"
+              ? 0
+              : materialFace(
+                  item.material,
+                  item.worldMatrix,
+                  false,
+                  viewMirrored,
+                ),
+          );
           if (itemScissorActive) {
             gl.scissor(viewScissorX, viewScissorY, viewScissorW, viewScissorH);
             itemScissorActive = false;
@@ -3480,12 +3499,14 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
             countDraw(statistics, record.mode, record.count, 1);
           }
         }
+        state.face = applyGlFace(gl, state.face, 0);
         if (itemScissorActive) {
           gl.scissor(viewScissorX, viewScissorY, viewScissorW, viewScissorH);
         }
       }
       resolveSurface?.();
     } finally {
+      state.face = applyGlFace(gl, state.face, 0);
       if (state.reversed) {
         setClipControl(this.#clipControl, false);
         state.reversed = false;
@@ -4896,6 +4917,13 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
           continue;
         }
         item = item.shadowDraw ?? item;
+        state.face = applyGlFace(
+          gl,
+          state.face,
+          item.kind === "particles" || item.geometry.mode !== "triangles"
+            ? 0
+            : materialFace(item.material, item.worldMatrix, true),
+        );
         if (isSkinnedUnlitItem(item) || isSkinnedLitItem(item)) {
           if (item.jointCount > MAX_SKINNING_JOINTS) {
             // Casters take the uniform palette; a bone-texture rig past 48
@@ -4996,6 +5024,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
         }
       }
     }
+    state.face = applyGlFace(gl, state.face, 0);
     if (sampledMask) gl.bindTexture(GL.TEXTURE_2D, null);
     return record;
   }

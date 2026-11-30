@@ -113,6 +113,48 @@ export function registerCubeBackgroundTest(): void {
     ]);
   });
 
+  test("material faces control reflected draws, two-sided lighting and shadow caster faces", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "material-side-page.ts",
+      "[data-material-side='ready']",
+    );
+    const result = await page.evaluate(
+      (b) => window.fourMaterialSide!(b as "webgl" | "webgpu"),
+      info.project.name === "webgpu" ? "webgpu" : "webgl",
+    );
+    expect(result.reflectedView.map((v) => v > 20)).toEqual([
+      true,
+      true,
+      false,
+    ]);
+    const rows = result.rows.map((row) => row.map((v) => v > 20));
+    expect(rows).toEqual(
+      Array.from({ length: 12 }, (_, i) =>
+        i % 2 ? [false, true, true] : [true, false, true],
+      ),
+    );
+    expect(result.shadow.map((v) => v > 20)).toEqual([
+      true,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      true,
+      true,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      true,
+    ]);
+  });
   test("lens flare ghosts follow the viewport and fade behind camera-space occluders", async ({
     page,
   }, info) => {

@@ -36,7 +36,7 @@ export {
   createLensflarePasses,
   type LensflareOptions,
 } from "./lensflare.js";
-export { materialFace } from "./material-face.js";
+export { isViewMirrored, materialFace } from "./material-face.js";
 export { GaussianSplatMesh } from "./gaussian-mesh.js";
 export type { BoundingSphere } from "./bounds.js";
 export {
@@ -432,6 +432,9 @@ export {
   COMPRESSED_TEXTURE_FORMATS,
   Texture,
   compressedLevelBytes,
+  textureTexelBytes,
+  expandNormalizedTexels,
+  isNormalizedByteFormat,
 } from "./texture.js";
 export type { TextureFormat } from "./texture.js";
 export type { ViewRenderListOptions } from "./view-list.js";

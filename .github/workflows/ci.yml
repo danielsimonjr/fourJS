@@ -154,7 +154,7 @@ jobs:
         run: bun run examples:build
 
       - name: Install Playwright Chromium
-        run: bunx playwright install --with-deps chromium
+        run: bunx playwright install --with-deps --only-shell chromium
 
       - name: Browser test
         timeout-minutes: 20
@@ -168,7 +168,7 @@ jobs:
     name: Build, test, and checks
     needs: [checks, unit, browser]
     if: always()
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     timeout-minutes: 5
     permissions:
       contents: read

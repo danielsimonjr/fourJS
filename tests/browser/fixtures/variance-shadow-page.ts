@@ -46,7 +46,11 @@ export async function probeVarianceShadow(backend: "webgl" | "webgpu") {
   const geometry = planeGeometry({ width: 2, height: 2 }),
     half = planeGeometry({ width: 1, height: 2 });
   const material = new ShadowMaterial(),
-    hidden = new UnlitMaterial({ colorWrite: false, depthWrite: false });
+    hidden = new UnlitMaterial({
+      shadowSide: "double",
+      colorWrite: false,
+      depthWrite: false,
+    });
   const receiver = new Mesh(geometry, material),
     blocker = new Mesh(half, hidden);
   receiver.castShadow = false;

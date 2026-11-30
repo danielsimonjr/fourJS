@@ -1,3 +1,4 @@
+import { wgpuPrimitive } from "./wgpu-material-face.js";
 import { createTargetPipeline } from "./wgpu-multisample.js";
 import { cameraDepthShader } from "./camera-depth.js";
 import { withSceneFog } from "./wgpu-fog.js";
@@ -293,6 +294,7 @@ export interface WgpuBatchStream {
  * per draw on the stack, and {@link pipelineKey} is a pure function of it.
  */
 export interface WgpuPipelineDescriptor {
+  readonly face?: number;
   /** Which shader family (and so which WGSL module). */
   readonly kind: WgpuPipelineKind;
   /** Whether the variant reads the per-vertex colour stream (§53, §60a). */
@@ -468,6 +470,7 @@ export function pipelineKey(descriptor: WgpuPipelineDescriptor): string {
     descriptor.colorFormat,
     descriptor.depthFormat ?? "-",
   ].join("|");
+  if (descriptor.face) key += "|face" + descriptor.face;
   const stencil = descriptor.stencil ?? null;
   if (stencil !== null) {
     key +=
@@ -1270,15 +1273,7 @@ export class WgpuPipelineCache {
           },
         ],
       },
-      primitive: {
-        topology: descriptor.topology,
-        // Winding and culling are left at WebGPU's defaults (`ccw`, no cull),
-        // matching the GL backend, which keeps `CULL_FACE` disabled. The
-        // recorded note applies to both backends at once: enabling culling is a
-        // decision about the *projection's* winding mirror, and it must be
-        // taken for both backends in one change or a scene renders differently
-        // per backend (§62's tiers exist to prevent exactly that).
-      },
+      primitive: wgpuPrimitive(descriptor.topology, descriptor.face),
       ...(descriptor.depthFormat === null
         ? {}
         : {

@@ -36,7 +36,10 @@ export async function probeIndirectDraws() {
     clearColor: [0, 0, 0, 1] as [number, number, number, number],
   };
   const cmd = r.createComputeBuffer({ size: 24, indirect: true });
-  const front = new UnlitMaterial({ color: [1, 0, 0, 1] }),
+  const front = new UnlitMaterial({
+      shadowSide: "double",
+      color: [1, 0, 0, 1],
+    }),
     back = new UnlitMaterial({ color: [0, 0, 1, 1] }),
     white = new LitMaterial();
   const wall = planeGeometry({ width: 2, height: 2 }),

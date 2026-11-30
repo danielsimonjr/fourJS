@@ -207,3 +207,22 @@ describe("PickProvider (RFC 0005 §2)", () => {
     await expect(provider.pick(-1, -1)).resolves.toBeUndefined();
   });
 });
+
+it.each(["r8unorm", "rg8unorm"] as const)(
+  "uses an implicit opaque alpha for %s, independent of red and green",
+  (format) => {
+    const channels = format === "r8unorm" ? 1 : 2;
+    const mask: PickableAlphaMask = {
+      width: 2,
+      height: 1,
+      data: new Uint8Array(2 * channels),
+      format,
+    };
+    const candidate = quad(mask);
+    expect(pickAt([candidate], 0, 0)).toHaveLength(1);
+    mask.threshold = 1;
+    expect(pickAt([candidate], 0, 0)).toHaveLength(0);
+    mask.data = new Uint8Array(1);
+    expect(() => pickAt([candidate], 0, 0)).toThrow(/malformed alphaMask/);
+  },
+);

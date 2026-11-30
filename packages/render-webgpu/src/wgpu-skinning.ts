@@ -1,3 +1,4 @@
+import { wgpuPrimitive } from "./wgpu-material-face.js";
 import { createTargetPipeline } from "./wgpu-multisample.js";
 import { forwardClipZ, cameraDepthShader } from "./camera-depth.js";
 import { withSceneFog } from "./wgpu-fog.js";
@@ -528,7 +529,7 @@ function descriptorKey(
     depthKey(descriptor.depthTest),
     descriptor.depthWrite ? "dw" : "-",
     descriptor.colorWrite ? "cw" : "-",
-    descriptor.topology,
+    descriptor.topology + (descriptor.face ? "|face" + descriptor.face : ""),
     descriptor.colorFormat,
     descriptor.depthFormat ?? "-",
     descriptor.paletteTexture === true ? "pt" : "pu",
@@ -759,7 +760,7 @@ class WgpuSkinnedProgramPair implements SkinnedPrograms {
     if (this.#disposed) {
       throw new Error("skinned-shadow: pair is disposed");
     }
-    const key = `shadow|${descriptor.topology}|${descriptor.colorFormat}|${descriptor.depthFormat}`;
+    const key = `shadow|${descriptor.topology}${descriptor.face ? "|face" + descriptor.face : ""}|${descriptor.colorFormat}|${descriptor.depthFormat}`;
     const existing = this.#pipelines.get(key);
     if (existing !== undefined) {
       return existing;
@@ -808,7 +809,7 @@ class WgpuSkinnedProgramPair implements SkinnedPrograms {
             },
           ],
         },
-        primitive: { topology: descriptor.topology },
+        primitive: wgpuPrimitive(descriptor.topology, descriptor.face),
         depthStencil: {
           format: descriptor.depthFormat,
           depthWriteEnabled: true,
@@ -952,7 +953,7 @@ class WgpuSkinnedProgramPair implements SkinnedPrograms {
           },
         ],
       },
-      primitive: { topology: descriptor.topology },
+      primitive: wgpuPrimitive(descriptor.topology, descriptor.face),
       ...(descriptor.depthFormat === null
         ? {}
         : {

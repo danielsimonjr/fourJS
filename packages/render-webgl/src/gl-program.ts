@@ -236,6 +236,8 @@ export interface WebglContext {
 
   // --- Textures (`gl-texture.ts`) ---
 
+  /** Changes a pixel transfer parameter such as row alignment. */
+  pixelStorei?(parameter: number, value: number): void;
   createTexture(): GlTexture | null;
   bindTexture(target: number, texture: GlTexture | null): void;
   /**
@@ -1651,6 +1653,7 @@ ${SHADOW_GLSL}
 void main() {
   float len = length(vNormal);
   vec3 n = len > 0.0 ? vNormal / len : vec3(0.0);
+  if (!gl_FrontFacing) n = -n;
   float diffuse = len > 0.0
     ? max(dot(n, -lightDirection), 0.0)
     : 0.0;
