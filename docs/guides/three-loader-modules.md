@@ -30,6 +30,12 @@ The callable column lists 236 class-owned callable entries across these rows, co
 
 Cache, FileLoader, Loader, LoadingManager and LoaderUtils map to native resource ownership, fetch and URI handling. Callback scheduling, priorities, cache lifetime and URL modifiers require separate comparisons. CubeTextureLoader maps to createCubeTextureLoader for six image URLs and parseThreeTextureResources for serialized face arrays.
 
+### Loading lifecycle and URL routing
+
+The native registry selects the first loader whose URL pattern matches. Repeated global patterns restart at zero. Removal uses the original pattern object and removes its first registration. Pass the returned loader to `AssetManager.load` and retain it for `release`. The comparison exercises overlapping rules, repeated lookups, duplicate registration and unmatched URLs against r187. [URL handler comparisons](../../packages/assets/tests/loading-manager-handlers.test.mjs)
+
+Native progress events report bytes for an individual request. Concurrent callers can share the transport and cancel their own waiter. The injected abort controller can stop transport when the last waiter cancels. Three’s manager instead counts started and completed items across a batch and exposes a renewable manager-wide abort controller. Aggregate start/progress/error/completion callbacks, manager-wide cancellation and a manager-level URL modifier remain open. Native URI resolution handles base paths independently of URL rewriting. [Cancellation tests](../../packages/assets/tests/cancellation.test.ts) · [Streaming progress tests](../../packages/assets/tests/a18-remainder.test.ts) · [URI tests](../../packages/assets/tests/asset-uri.test.mjs)
+
 The node readers import numeric expressions, UV attributes, vector assembly and swizzles, arithmetic, math functions and uniforms into MeshBasicNodeMaterial color and opacity. Object JSON supplies its root node table. 2D TextureNodes resolve native sampler state, centered UV transforms, UV0/UV1, explicit LOD, bias and gradient samples. Standalone node imports receive texture resources from parseThreeTextureResources, while Object JSON resolves its own image table. Integer texel loads, cube samplers, custom classes, vertex deformations and lit node material graphs still need native mappings. [Producer tests](../../packages/fourjs/tests/three-shader-node.test.mjs)
 
 ## Addon loader modules
