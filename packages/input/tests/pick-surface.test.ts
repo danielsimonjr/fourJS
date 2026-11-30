@@ -6,6 +6,7 @@ import { expect, it } from "vitest";
 import { Vector3 } from "@fourjs/math";
 import { Group, PerspectiveCamera } from "@fourjs/scene";
 import {
+  createMeshPickable,
   StaticTriangleIndex,
   TrianglePickPool,
   TrianglePickSurface,
@@ -183,8 +184,10 @@ it.each([false, true])(
       near: 1,
       far: 15,
     });
-    const bounds = geometry.computeBounds();
-    const index = new StaticTriangleIndex(geometry);
+    const candidates = [
+      createMeshPickable(node),
+      createMeshPickable(node, new StaticTriangleIndex(geometry)),
+    ];
     for (const [start, count, slot] of [
       [1, 3, 1],
       [1, 3, 0],
@@ -199,12 +202,12 @@ it.each([false, true])(
       geometry.setDrawRange(start, count);
       reference.setDrawRange(start, count);
       const expected = ray.intersectObject(model)[0];
-      for (const data of [{ triangles: geometry }, { triangleIndex: index }]) {
+      for (const candidate of candidates) {
         const hit = pick(
           camera,
           0,
           0,
-          [{ node, boundsMin: bounds.min, boundsMax: bounds.max, ...data }],
+          [candidate],
           [],
           undefined,
           new TrianglePickPool(),
@@ -237,12 +240,7 @@ it("preserves submission ties, skips missing slots and ignores unrelated mesh me
   const material = new UnlitMaterial({ side: "double" });
   const node = new Mesh(geometry, [material, material]);
   const bounds = geometry.computeBounds();
-  const candidate = {
-    node,
-    triangles: geometry,
-    boundsMin: bounds.min,
-    boundsMax: bounds.max,
-  };
+  const candidate = createMeshPickable(node);
   const hit = () =>
     pick(camera, 0, 0, [candidate], [], undefined, new TrianglePickPool())[0];
   expect(hit()).toBeUndefined();
@@ -254,7 +252,12 @@ it("preserves submission ties, skips missing slots and ignores unrelated mesh me
   expect(hit()).toBeUndefined();
   expect(
     pick(camera, 0, 0, [
-      { ...candidate, triangles: { positions: positions.slice() } },
+      {
+        node,
+        boundsMin: bounds.min,
+        boundsMax: bounds.max,
+        triangles: { positions: positions.slice() },
+      },
     ]),
   ).toHaveLength(1);
   const index = new StaticTriangleIndex(geometry);
@@ -265,6 +268,33 @@ it("preserves submission ties, skips missing slots and ignores unrelated mesh me
       undefined,
       "double",
       -Infinity,
+    ),
+  ).toThrow(RangeError);
+});
+
+it("uses the single material without groups, honors caller side overrides, and rejects line geometry", () => {
+  const camera = new PerspectiveCamera({
+    fieldOfView: 1,
+    aspect: 1,
+    near: 1,
+    far: 10,
+  });
+  const positions = Float32Array.of(-1, -1, -3, 1, -1, -3, 0, 1, -3);
+  const geometry = new BufferGeometry({ positions });
+  const material = new UnlitMaterial({ side: "back" });
+  const node = new Mesh(geometry, material);
+  const candidate = createMeshPickable(node);
+  expect(pick(camera, 0, 0, [candidate])).toHaveLength(0);
+  candidate.side = "double";
+  expect(pick(camera, 0, 0, [candidate])).toHaveLength(1);
+  material.dispose();
+  expect(pick(camera, 0, 0, [candidate])).toHaveLength(0);
+  expect(() =>
+    createMeshPickable(
+      new Mesh(
+        new BufferGeometry({ positions: positions.slice(0, 6), mode: "lines" }),
+        new UnlitMaterial(),
+      ),
     ),
   ).toThrow(RangeError);
 });
