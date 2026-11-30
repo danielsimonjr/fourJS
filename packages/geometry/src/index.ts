@@ -1,3 +1,4 @@
+export { mergeGroups } from "./merge-groups.js";
 export {
   packUnsignedNormals,
   unpackUnsignedNormals,
