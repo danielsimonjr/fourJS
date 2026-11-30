@@ -14,8 +14,7 @@
  * canvas 19.86 → 19.97 and soft-body 58.64 → 59.06. The base material
  * includes live side validation. Native draws and casters retain winding
  * selection for reflected models, including batched geometry.
- * After #528 the four WebGL examples fit their original limits. Canvas
- * measures 19.97 kB and uses a 20.0 kB limit.
+ * Tree-shakeable GL constants and shared draw snapshots retain all published limits.
  *
  * Selectable material depth predicates: same-toolchain A/B on b9749115 measured
  * first-3d 59.20 → 59.35 kB, UI 67.76 → 67.88, Canvas 19.75 → 19.83

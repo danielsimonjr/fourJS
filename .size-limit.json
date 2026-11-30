@@ -36,7 +36,7 @@
   },
   {
     "path": "examples/canvas-backend/dist/assets/*.js",
-    "limit": "20.0 kB",
+    "limit": "19.9 kB",
     "gzip": true
   },
   {
