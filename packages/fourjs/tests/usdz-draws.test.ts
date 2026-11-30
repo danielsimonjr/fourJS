@@ -71,3 +71,18 @@ it("refuses nonfinite components introduced by direct edits to geometry streams"
   geometry.colors![3] = NaN;
   expect(() => exportMeshSceneUsdz(mesh)).toThrow("finite components");
 });
+
+it("preserves full precision point identifiers in draw order", () => {
+  const mesh = new Renderable(
+    new BufferGeometry({
+      mode: "points",
+      positions: Float32Array.of(0, 0, 0, 1, 0, 0),
+      indices: Uint16Array.of(1, 0),
+    }),
+    new UnlitMaterial(),
+  );
+  mesh.metadata.usdPointIds = BigInt64Array.of(-(1n << 63n), (1n << 63n) - 1n);
+  expect(new TextDecoder().decode(exportMeshSceneUsdz(mesh))).toContain(
+    "int64[] ids = [9223372036854775807, -9223372036854775808]",
+  );
+});

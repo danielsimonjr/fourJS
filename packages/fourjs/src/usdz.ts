@@ -187,6 +187,15 @@ export function exportMeshSceneUsdz(
               .join(",") +
             "]",
         );
+      const ids = node.metadata.usdPointIds;
+      if (g.mode === "points" && ids !== undefined) {
+        if (!(ids instanceof BigInt64Array) || ids.length !== g.vertexCount)
+          throw new RangeError(
+            "USD points require one signed 64-bit ID per vertex.",
+          );
+        const drawnIds = order ? Array.from(order, (i) => ids[i]) : ids;
+        lines.push("int64[] ids = [" + drawnIds.join(", ") + "]");
+      }
       const widths = node.metadata.usdWidths;
       if (!triangles && widths !== undefined) {
         if (
