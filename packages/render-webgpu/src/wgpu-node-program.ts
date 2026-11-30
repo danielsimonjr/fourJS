@@ -1,3 +1,4 @@
+import type { EffectDestinationRect } from "@fourjs/render";
 import { renderItemFace } from "@fourjs/render";
 import { wgpuPrimitive } from "./wgpu-material-face.js";
 import { biasKey, biasState, polygonBias } from "./wgpu-depth-bias.js";
@@ -1449,6 +1450,8 @@ export class WgpuNodePipelineStore
     colorView: () => GpuTextureView,
     renderTime: number,
     statistics: RenderStatistics | null,
+    rect?: EffectDestinationRect,
+    destinationHeight?: number,
   ): void {
     if (this.#disposed) {
       return;
@@ -1516,6 +1519,21 @@ export class WgpuNodePipelineStore
         ),
       ],
     });
+    if (rect) {
+      const x = Math.round(rect.x),
+        y =
+          (destinationHeight ?? 0) -
+          Math.round(rect.y) -
+          Math.round(rect.height);
+      renderPass.setViewport(
+        x,
+        y,
+        Math.round(rect.width),
+        Math.round(rect.height),
+        0,
+        1,
+      );
+    }
     renderPass.setPipeline(
       targetPipeline(device, pipeline, destination?.samples ?? 1),
     );

@@ -571,6 +571,7 @@ export { createConvexHullFromObject } from "./subtree-hull.js";
 export { setBoxFromObject, expandBoxByObject } from "./subtree-bounds.js";
 
 export type { BlendMode } from "@fourjs/materials";
+export { ShadowMapViewer, type ShadowMapCapture } from "./shadow-map-viewer.js";
 export { PointCloud } from "./point-cloud.js";
 export {
   createSceneTransitionPass,
