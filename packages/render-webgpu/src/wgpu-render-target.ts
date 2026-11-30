@@ -296,6 +296,33 @@ export class WgpuRenderTargetCache {
     return record;
   }
 
+  /** Immediately releases a privately owned surface without disposing the shared cache. */
+  release(target: WgpuCacheableRenderTarget): void {
+    const record = this.#records.get(target.id);
+    if (record) {
+      this.#destroy(record);
+      this.#records.delete(target.id);
+    }
+  }
+
+  /** Borrows a depth layer for a synchronous scene render into a private color surface. */
+  withDepthLayer(
+    target: WgpuCacheableRenderTarget,
+    depthView: GpuTextureView,
+    render: () => void,
+  ): void {
+    const original = this.acquire(target);
+    if (!original) throw new Error("Depth framebuffer allocation failed.");
+    const layer = { ...original, depthFormat: "depth32float", depthView };
+    this.#records.set(target.id, layer);
+    try {
+      render();
+    } finally {
+      if (this.#records.get(target.id) === layer)
+        this.#records.set(target.id, original);
+    }
+  }
+
   /**
    * The bind group for **sampling** `target`'s colour attachment — the seam a
    * draw whose material's `map` is a render-target texture resolves through,
