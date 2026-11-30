@@ -23,12 +23,15 @@ import {
   uniform,
   transpose,
   determinant,
+  Fn,
+  Loop,
+  int,
   select,
   uv,
   float,
 } from "three/tsl";
 
-async function probe(gpu: boolean, runtimeSelect = false) {
+async function probe(gpu: boolean, runtimeSelect = false, runtimeFold = false) {
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
   const native = gpu ? new WebgpuRenderer() : new WebglRenderer();
@@ -56,6 +59,16 @@ async function probe(gpu: boolean, runtimeSelect = false) {
     const a = select(left, vec2(0.2, 0.4), vec2(0.6, 0.8));
     const pick = select(gate.notEqual(0), a, vec2(1, 0));
     mat.fragmentNode = vec4(pick, select(left, float(1), float(0)), 1);
+  }
+  if (runtimeFold) {
+    mat.fragmentNode = Fn(() => {
+      const sum = vec2(0.0625, 0.125).toVar();
+      const limit = int(gate.add(uv().x.mul(4)).clamp(0, 4));
+      Loop(limit, ({ i }) => {
+        sum.assign(sum.mul(0.5).add(vec2(float(i).mul(0.125), 0.25)));
+      });
+      return vec4(sum, 0, 1);
+    })();
   }
   const rs = new THREE.Scene(),
     rc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
@@ -97,8 +110,18 @@ async function probe(gpu: boolean, runtimeSelect = false) {
         const pick = b.uniform("gate", "float").choose(a, [1, 0]);
         b.output.color = b.vec4(pick, left.choose(1, 0), 1);
       }
+      if (runtimeFold) {
+        const count = b
+          .uniform("gate", "float")
+          .add(b.uv().swizzle("x").multiply(4));
+        const sum = b.fold(count, 4, [0.0625, 0.125], (value, i) =>
+          value.multiply(0.5).add([i * 0.125, 0.25]),
+        );
+        b.output.color = b.vec4(sum, 0, 1);
+      }
       const material = b.build();
-      if (!runtimeSelect) material.setUniform("tail", [0.02, 0.03]);
+      if (!runtimeSelect && !runtimeFold)
+        material.setUniform("tail", [0.02, 0.03]);
       const scene = new Scene();
       scene.add(new Mesh(geometry, material));
       resolveWorldTransforms(scene);
@@ -106,7 +129,7 @@ async function probe(gpu: boolean, runtimeSelect = false) {
         [0.6, 0.2, 0.1, 0.8],
         [0.2, 0.1, 0.7, 0.9],
       ]) {
-        if (runtimeSelect) {
+        if (runtimeSelect || runtimeFold) {
           gate.value = block ? -1 : values[0] === 0.6 ? 0 : 1;
           material.setUniform("gate", gate.value);
         } else material.setUniform("basis", values);
@@ -118,12 +141,14 @@ async function probe(gpu: boolean, runtimeSelect = false) {
         native.render(scene, [view], undefined, target);
         const pixel = new Uint8Array(await native.readPixels(target));
         results.push({
-          expected: runtimeSelect
-            ? Array.from(oracle).slice(0, 16)
-            : Array.from(oracle).slice(4, 8),
-          actual: runtimeSelect
-            ? Array.from(pixel.slice(16, 32))
-            : Array.from(pixel.slice(20, 24)),
+          expected:
+            runtimeSelect || runtimeFold
+              ? Array.from(oracle).slice(0, 16)
+              : Array.from(oracle).slice(4, 8),
+          actual:
+            runtimeSelect || runtimeFold
+              ? Array.from(pixel.slice(16, 32))
+              : Array.from(pixel.slice(20, 24)),
         });
       }
       material.dispose();
