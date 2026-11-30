@@ -1441,7 +1441,7 @@ export class WgpuNodePipelineStore
         instances = Math.min(
           instances ?? source.count,
           source.count,
-          item.geometry.instanceCount ?? Infinity,
+          item.geometry.drawRange?.instanceCount ?? Infinity,
         );
       let inputs = this.#customBuffers.get(item.geometry);
       if (!inputs) {

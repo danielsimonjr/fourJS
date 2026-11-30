@@ -68,7 +68,7 @@ export class GlNamedAttributes {
         instances = Math.min(
           instances,
           source.count,
-          item.geometry.instanceCount ?? Infinity,
+          item.geometry.drawRange?.instanceCount ?? Infinity,
         );
       inputs.push(source);
     }

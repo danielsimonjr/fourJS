@@ -1,6 +1,9 @@
 import { expect, it } from "vitest";
 import * as THREE from "three";
-import { parseThreeBufferGeometry } from "../src/index.js";
+import {
+  parseThreeBufferGeometry,
+  setGeometryInstanceCount,
+} from "../src/index.js";
 
 function triangle() {
   const g = new THREE.BufferGeometry();
@@ -88,8 +91,8 @@ it("expands serialized instance divisors and preserves finite and unlimited inst
   const source = JSON.parse(JSON.stringify(original.toJSON()));
   const result = parseThreeBufferGeometry(source);
   expect(result.instanceCount).toBe(3);
-  expect(result.geometry.instanceCount).toBe(original.instanceCount);
-  expect(result.geometry.clone().instanceCount).toBe(
+  expect(result.geometry.drawRange.instanceCount).toBe(original.instanceCount);
+  expect(result.geometry.clone().drawRange.instanceCount).toBe(
     original.clone().instanceCount,
   );
   expect(result.geometry.getAttribute("offset")?.rate).toBe("instance");
@@ -98,10 +101,10 @@ it("expands serialized instance divisors and preserves finite and unlimited inst
   );
   for (const invalid of [-1, 1.5, NaN]) {
     expect(() => {
-      result.geometry.instanceCount = invalid;
+      setGeometryInstanceCount(result.geometry, invalid);
     }).toThrow(RangeError);
   }
-  expect(result.geometry.instanceCount).toBe(3);
+  expect(result.geometry.drawRange.instanceCount).toBe(3);
   source.instanceCount = null;
   expect(parseThreeBufferGeometry(source).instanceCount).toBe(Infinity);
 });

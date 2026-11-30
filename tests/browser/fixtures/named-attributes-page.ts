@@ -4,6 +4,7 @@ import {
   markAttributeRangesDirty,
   BufferAttribute,
   planeGeometry,
+  setGeometryInstanceCount,
 } from "@fourjs/geometry";
 import { NodeMaterialBuilder } from "@fourjs/materials";
 import { Renderable, RenderTarget } from "@fourjs/render";
@@ -160,11 +161,11 @@ export async function probeNamedAttributes(backend: "webgl" | "webgpu") {
       { start: 2, count: 1 },
     ]);
     const disjoint = await read();
-    plane.instanceCount = 1;
+    setGeometryInstanceCount(plane, 1);
     const firstOnly = await read();
-    plane.instanceCount = 0;
+    setGeometryInstanceCount(plane, 0);
     const noInstances = await read();
-    plane.instanceCount = 100;
+    setGeometryInstanceCount(plane, 100);
     const allInstances = await read();
     plane.deleteAttribute("red");
     return [
