@@ -1,9 +1,19 @@
-import { expect, it } from "vitest";
-import { Group, Scene, Vector3 } from "three";
+import { expect, it, vi } from "vitest";
+import { AnimationMixer, Group, Scene, Vector3 } from "three";
 import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { createGltfLoader } from "@fourjs/assets";
-import { resolveWorldTransform } from "@fourjs/scene";
+import { Group as NativeGroup, resolveWorldTransform } from "@fourjs/scene";
+import { Vector3 as NativeVector } from "@fourjs/math";
+import {
+  AnimationClip,
+  AnimationTrack,
+  vector3Adapter,
+} from "@fourjs/animation";
+import {
+  exportMeshSceneGlb,
+  exportMeshSceneGltf,
+} from "../src/export-mesh-scene.ts";
 import { instantiateGltf } from "../src/gltf.ts";
 
 it("restores an editable r187 pivot from GLTFExporter and keeps its animated world transforms", async () => {
@@ -67,4 +77,80 @@ it("keeps unrelated application pivot metadata and child translations intact", a
   expect(nodes[0].transform.pivot.toArray()).toEqual([0, 0, 0]);
   expect(nodes[1].transform.position.toArray()).toEqual([4, 5, 6]);
   asset.dispose();
+});
+
+it("exports an editable r187 pivot and plays translation and scale correctly in a generic glTF player", async () => {
+  const node = new NativeGroup(),
+    marker = new NativeGroup();
+  node.name = "hinge";
+  marker.name = "marker";
+  node.add(marker);
+  node.position.set(3, 4, 0);
+  node.transform.pivot.set(2, 0, 0);
+  marker.position.set(4, 0, 0);
+  const original = new Group(),
+    tip = new Group();
+  original.name = node.name;
+  tip.name = marker.name;
+  original.position.set(3, 4, 0);
+  original.pivot = new Vector3(2, 0, 0);
+  tip.position.x = 4;
+  original.add(tip);
+  const threeDoc = await new GLTFExporter().parseAsync(original);
+  const doc = JSON.parse(exportMeshSceneGltf(node));
+  for (const d of [threeDoc, doc]) {
+    const hinge = d.nodes.find((n) => n.name === "hinge");
+    expect(hinge.translation).toEqual([5, 4, 0]);
+    expect(hinge.extras.pivot).toEqual([2, 0, 0]);
+    expect(d.nodes[hinge.children[0]].translation.map((v) => v + 0)).toEqual([
+      -2, 0, 0,
+    ]);
+  }
+  const tracks = [
+    ["position", node.position, new NativeVector(7, 8, 0)],
+    ["scale", node.scale, new NativeVector(2, 1, 1)],
+  ].map(
+    ([property, initial, end]) =>
+      new AnimationTrack({
+        path: "transform." + property,
+        adapter: vector3Adapter,
+        times: [0, 1],
+        values: [initial, end],
+      }),
+  );
+  const clip = new AnimationClip({ name: "open", tracks });
+  const glb = exportMeshSceneGlb(node, { animations: [{ clip }] });
+  const ref = await new GLTFLoader().parseAsync(glb, "");
+  // A player without the r187 convention treats the two offsets as plain TRS.
+  const jsonLength = new DataView(glb).getUint32(12, true);
+  const json = JSON.parse(
+    new TextDecoder().decode(new Uint8Array(glb, 20, jsonLength)),
+  );
+  const binary = new Uint8Array(glb, 28 + jsonLength);
+  const bufferUri =
+    "data:application/octet-stream;base64," +
+    Buffer.from(binary).toString("base64");
+  json.buffers[0].uri = bufferUri;
+  for (const n of json.nodes) delete n.extras;
+  vi.stubGlobal("ProgressEvent", Event);
+  try {
+    const bare = await new GLTFLoader().parseAsync(JSON.stringify(json), "");
+    for (const loaded of [ref, bare]) {
+      const mixer = new AnimationMixer(loaded.scene);
+      mixer.clipAction(loaded.animations[0]).play();
+      for (const t of [0, 0.25, 0.75]) {
+        mixer.setTime(t);
+        loaded.scene.updateMatrixWorld(true);
+        original.position.set(3 + 4 * t, 4 + 4 * t, 0);
+        original.scale.set(1 + t, 1, 1);
+        original.updateMatrixWorld(true);
+        const actual =
+          loaded.scene.getObjectByName("marker").matrixWorld.elements;
+        for (let i = 0; i < 16; i++)
+          expect(actual[i]).toBeCloseTo(tip.matrixWorld.elements[i], 5);
+      }
+    }
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

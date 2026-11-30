@@ -168,7 +168,7 @@ it("exports Hermite derivatives and rejects tracks whose glTF representation wou
   expect(json.animations[0].samplers[0].interpolation).toBe("CUBICSPLINE");
   expect(json.nodes[0].matrix).toBeUndefined();
   root.transform.pivot.x = 1;
-  expect(encode).toThrow(/pivot/);
+  expect(encode).not.toThrow();
   root.transform.pivot.x = 0;
   for (const track of [
     new AnimationTrack({ ...options, interpolation: "cubic" }),
@@ -226,6 +226,20 @@ it("validates morph bindings and combines separately timed native weight tracks"
       ],
     });
   const a = scalar(0, [0, 1]);
+  mesh.transform.pivot.y = 2;
+  const pivoted = encode([a]);
+  const document = JSON.parse(
+    new TextDecoder().decode(
+      new Uint8Array(pivoted, 20, new DataView(pivoted).getUint32(12, true)),
+    ),
+  );
+  const payload = document.nodes[0].children[0];
+  expect(document.nodes[payload].mesh).toBe(0);
+  expect(document.animations[0].channels[0].target).toEqual({
+    node: payload,
+    path: "weights",
+  });
+  mesh.transform.pivot.y = 0;
   expect(() => encode([scalar(0, [0, 1], "hermite")])).not.toThrow();
   expect(() => encode([scalar(0, [0, 1], "step")])).not.toThrow();
   const group = new Group();
@@ -636,7 +650,9 @@ it("writes r187 static TRS and copyright metadata in a standalone scene", async 
   expect(actual.nodes[0].scale).toEqual(upstream.nodes[0].scale);
   expect(actual.nodes[0].matrix).toBeUndefined();
   node.transform.pivot.x = 1;
-  expect(() => exportMeshSceneGlb(node, options)).toThrow(/pivot/);
+  expect(
+    JSON.parse(exportMeshSceneGltf(node, options)).nodes[0].extras.pivot,
+  ).toEqual([1, 0, 0]);
 });
 
 it("matches an r187 node extension plugin and registers only emitted payloads", async () => {
