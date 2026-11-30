@@ -217,3 +217,15 @@ it("uses r187 DataTexture and image Texture defaults when optional fields are om
     asset.dispose();
   }
 });
+it("accepts externally stored texture definitions without an embedded image", () => {
+  const map = new Texture({ width: 1, height: 1 });
+  const resources = parseThreeTextureResources(
+    { textures: [{ uuid: "host" }] },
+    { resolveTexture: () => map },
+  );
+  expect(resources.resolveTexture("host")).toBe(map);
+  expect(resources.bindings.get("host")?.image).toBeUndefined();
+  resources.dispose();
+  expect(map.disposed).toBe(false);
+  map.dispose();
+});
