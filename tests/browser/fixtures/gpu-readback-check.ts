@@ -37,6 +37,25 @@ export function registerGpuReadbackTest(): void {
     });
   });
 
+  test("shader binary math preserves signed modulo and atan2 quadrants", async ({
+    page,
+  }, info) => {
+    const pixels = await page.evaluate(
+      (backend) => window.fourBinaryMathProbe!(backend),
+      info.project.name === "webgpu" ? ("webgpu" as const) : ("webgl" as const),
+    );
+    [-1.25, 2.75].forEach((x, i) => {
+      const expected = [
+        0.5 ** Math.abs(x),
+        x - Math.floor(x),
+        1 + x + Math.floor(-x),
+        0.5 + Math.atan2(x, -1) / (2 * Math.PI),
+      ];
+      expected.forEach((value, k) =>
+        expect(Math.abs(pixels[i][k] - 255 * value)).toBeLessThan(1.6),
+      );
+    });
+  });
   test("HDR-base PQ JPEG preserves its highlights and reverses gain at SDR display headroom", async ({
     page,
   }, info) => {

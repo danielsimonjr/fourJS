@@ -77,28 +77,55 @@ export type ShaderAttributeName = "position" | "normal" | "uv" | "color";
 /**
  * The unary operators (§60), closed — see the module header.
  *
- * `"angle"` is RFC 0001's one-row closed-union amendment: `atan2(y, x)` of a
- * `vec2`, in radians (right-handed, §7a), so a §58 conic gradient can be
- * expressed without opening the operator set any further.
+ * The angle operation returns atan2(y, x) of a vec2 in radians. Componentwise
+ * scalar operations preserve the width of vector operands on both GPU backends.
  */
-export type ShaderUnaryOp =
-  | "sin"
-  | "cos"
-  | "abs"
-  | "floor"
-  | "fract"
-  | "normalize"
-  | "negate"
-  | "saturate"
-  | "length"
-  | "angle";
+const unaryOperators = [
+  "sin",
+  "cos",
+  "tan",
+  "asin",
+  "acos",
+  "atan",
+  "abs",
+  "sign",
+  "floor",
+  "ceil",
+  "trunc",
+  "fract",
+  "sqrt",
+  "exp",
+  "exp2",
+  "log",
+  "log2",
+  "radians",
+  "degrees",
+  "normalize",
+  "negate",
+  "saturate",
+  "length",
+  "angle",
+] as const;
+
+/** Scalar and vector operations supported by native shader graphs. */
+export type ShaderUnaryOp = (typeof unaryOperators)[number];
 
 /**
  * The binary operators (§60), closed. `"step"`'s left operand is the edge and
  * its right the value, matching GLSL's `step(edge, x)`.
  */
 export type ShaderBinaryOp =
-  "add" | "subtract" | "multiply" | "divide" | "min" | "max" | "dot" | "step";
+  | "add"
+  | "subtract"
+  | "multiply"
+  | "divide"
+  | "min"
+  | "max"
+  | "dot"
+  | "step"
+  | "pow"
+  | "mod"
+  | "atan2";
 
 /**
  * One operator, as a closed discriminated union — closed for exactly the
@@ -502,6 +529,9 @@ function binaryResultType(
       "divide",
       "min",
       "max",
+      "pow",
+      "mod",
+      "atan2",
       "dot",
       "step",
     ].includes(op)
@@ -558,20 +588,7 @@ function unaryResultType(
   op: ShaderUnaryOp,
   source: ShaderValueType,
 ): ShaderValueType {
-  if (
-    ![
-      "sin",
-      "cos",
-      "abs",
-      "floor",
-      "fract",
-      "normalize",
-      "negate",
-      "saturate",
-      "length",
-      "angle",
-    ].includes(op)
-  ) {
+  if (!unaryOperators.includes(op)) {
     refuse(index, `unknown unary operator ${JSON.stringify(op)}`);
   }
   if (op === "normalize") {

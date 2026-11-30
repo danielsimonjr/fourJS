@@ -28,3 +28,22 @@ describe("emitShaderGraphWgsl — angle operator", () => {
     expect(emitted.code).not.toContain("angle(");
   });
 });
+
+it("emits portable binary math for scalar-left, scalar-right and equal-width pairs", () => {
+  const graph: ShaderGraph = {
+    domain: "screen",
+    nodes: [
+      { kind: "attribute", name: "uv" },
+      { kind: "constant", type: "float", value: [2] },
+      { kind: "binary", op: "pow", left: 1, right: 0 },
+      { kind: "binary", op: "mod", left: 2, right: 1 },
+      { kind: "binary", op: "atan2", left: 3, right: 0 },
+      { kind: "compose", type: "vec4", parts: [4, 4] },
+    ],
+    color: 5,
+  };
+  const source = emitShaderGraphWgsl(graph).code;
+  expect(source).toContain("pow(vec2<f32>(n1), n0)");
+  expect(source).toContain("n2 - vec2<f32>(n1) * floor(n2 / vec2<f32>(n1))");
+  expect(source).toContain("atan2(n3, n0)");
+});
