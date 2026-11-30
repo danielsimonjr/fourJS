@@ -55,6 +55,8 @@ import {
   projectedExtrusionGeometry,
   type ExtrusionPath,
 } from "./projected-extrusion.js";
+import { mergeGeometries } from "./merge-geometries.js";
+import type { PolygonGeometry2DOptions } from "./primitives.js";
 import { Vector3 } from "@fourjs/math";
 import { BufferGeometry } from "./buffer-geometry.js";
 import {
@@ -172,6 +174,14 @@ export interface ExtrudeGeometryOptions extends ExtrusionProfileOptions {
   depth?: number;
   /** Whether to close both ends with a cap; defaults to `true`. */
   capped?: boolean;
+}
+
+/** Shares the depth, bevel, or sweep path across independent polygon profiles in one draw stream. */
+export interface MultiShapeExtrudeGeometryOptions extends Omit<
+  ExtrudeGeometryOptions,
+  "shape" | "holes"
+> {
+  shapes: readonly Pick<PolygonGeometry2DOptions, "outline" | "holes">[];
 }
 
 /** Options of {@link tubeGeometry}. */
@@ -831,7 +841,7 @@ function doubleSignedArea(points: readonly Point2D[]): number {
  * outline's own bounding box normalized to `[0, 1]²`.
  */
 export function extrudeGeometry(
-  options: ExtrudeGeometryOptions = {
+  options: ExtrudeGeometryOptions | MultiShapeExtrudeGeometryOptions = {
     shape: [
       { x: 0.5, y: 0.5 },
       { x: -0.5, y: 0.5 },
@@ -841,6 +851,24 @@ export function extrudeGeometry(
     bevelEnabled: true,
   },
 ): BufferGeometry {
+  if ("shapes" in options) {
+    const { shapes, ...shared } = options;
+    const parts: BufferGeometry[] = [];
+    try {
+      for (const { outline, holes } of shapes)
+        parts.push(extrudeGeometry({ ...shared, shape: outline, holes }));
+      if (parts.length === 1) return parts.pop()!;
+      if (!parts.length)
+        return new BufferGeometry({
+          positions: new Float32Array(),
+          normals: new Float32Array(),
+          uvs: new Float32Array(),
+        });
+      return mergeGeometries(parts, "preserve");
+    } finally {
+      for (const part of parts) part.dispose();
+    }
+  }
   const capped = options.capped ?? true;
   const rings = [options.shape, ...(options.holes ?? [])].map((ring, index) => {
     if (ring.length < 3)

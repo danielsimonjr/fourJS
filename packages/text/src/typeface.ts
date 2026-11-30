@@ -316,14 +316,7 @@ function buildGlyphGeometry(
     if (parts.length === 1) return parts.pop()!;
     if (!parts.length)
       return new BufferGeometry({ positions: new Float32Array() });
-    const merged = mergeGeometries(parts);
-    let start = 0;
-    for (const part of parts) {
-      for (const group of part.groups)
-        merged.addGroup(start + group.start, group.count, group.materialIndex);
-      start += part.drawCount;
-    }
-    return merged;
+    return mergeGeometries(parts, "preserve");
   } finally {
     for (const part of parts) part.dispose();
   }

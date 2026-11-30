@@ -59,10 +59,10 @@ function mergeNamedAttributes(sources: readonly BufferGeometry[]) {
   });
 }
 
-/** Combines compatible meshes in draw order. Positions stay in their authored local coordinate systems. */
+/** Combines compatible meshes in draw order. Positions stay in their authored local coordinate systems. Pass true for one material slot per input or "preserve" to retain source material intervals. */
 export function mergeGeometries(
   sources: readonly BufferGeometry[],
-  useGroups = false,
+  useGroups: boolean | "preserve" = false,
 ): BufferGeometry {
   const first = sources[0];
   if (!first)
@@ -143,7 +143,16 @@ export function mergeGeometries(
   if (useGroups) {
     let start = 0;
     for (const [materialIndex, source] of sources.entries()) {
-      merged.addGroup(start, source.drawCount, materialIndex);
+      if (useGroups === "preserve") {
+        for (const group of source.groups) {
+          const localStart = Math.min(group.start, source.drawCount);
+          merged.addGroup(
+            start + localStart,
+            Math.min(group.count, source.drawCount - localStart),
+            group.materialIndex,
+          );
+        }
+      } else merged.addGroup(start, source.drawCount, materialIndex);
       start += source.drawCount;
     }
   }
