@@ -542,7 +542,7 @@ export function registerCubeBackgroundTest(): void {
     page,
   }, info) => {
     await loadProbe(page, "bokeh-rings-page.ts", "[data-bokeh-rings='ready']");
-    const frames = await page.evaluate(
+    const { results: frames, optical } = await page.evaluate(
       (gpu) => window.bokehRingProbe(gpu),
       info.project.name === "webgpu",
     );
@@ -557,6 +557,11 @@ export function registerCubeBackgroundTest(): void {
         expect(f.change[1]).toBeLessThan(50);
         expect(f.change[0]).toBeGreaterThan(2000);
       }
+    }
+    for (const frame of optical) {
+      expect(frame.max, JSON.stringify(optical)).toBeLessThanOrEqual(3);
+      expect(frame.mean).toBeLessThan(0.5);
+      expect(frame.alpha).toBe(255);
     }
   });
   test("arcball rings render at the picked pivot on native targets", async ({

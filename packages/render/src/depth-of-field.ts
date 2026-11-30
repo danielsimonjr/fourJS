@@ -1,6 +1,6 @@
 import { ShaderGraphBuilder, type ShaderGraph } from "@fourjs/materials";
-import { copyCameraProjection, type Camera } from "@fourjs/scene";
-import { Matrix4 } from "@fourjs/math";
+import type { Camera } from "@fourjs/scene";
+import { projectionUniform } from "./depth-projection.js";
 import type { EffectRenderPass } from "./effect-pass.js";
 import type { RenderTarget } from "./render-target.js";
 
@@ -107,23 +107,6 @@ export function createDepthOfFieldPass(
         },
       },
     },
-  };
-}
-
-function projectionUniform(camera: Camera, source: RenderTarget) {
-  const matrix = [0, 0, 0, 0];
-  const projection = new Matrix4();
-  return () => {
-    const e = copyCameraProjection(
-      camera,
-      projection,
-      source.reversedDepthBuffer ? "reversed-zero-to-one" : "zero-to-one",
-    ).elements;
-    matrix[0] = e[10];
-    matrix[1] = e[14];
-    matrix[2] = e[11];
-    matrix[3] = e[15];
-    return matrix;
   };
 }
 

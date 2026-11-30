@@ -1,7 +1,16 @@
 import * as THREE from "three";
 import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
+import { BokehShader as OpticalShader } from "three/addons/shaders/BokehShader2.js";
 import { BokehShader } from "three/addons/shaders/BokehShader.js";
-import { Texture, RenderTarget, Mesh, createBokehPass } from "@fourjs/render";
+import {
+  Texture,
+  RenderTarget,
+  Mesh,
+  createBokehPass,
+  createOpticalBokehPass,
+  createBokehDepthPass,
+  type OpticalBokehOptions,
+} from "@fourjs/render";
 import { planeGeometry } from "@fourjs/geometry";
 import { UnlitMaterial } from "@fourjs/materials";
 import {
@@ -53,7 +62,8 @@ async function probe(gpu: boolean) {
       colorSpace: "linear",
     }),
     material = new UnlitMaterial({ map }),
-    results = [];
+    results = [],
+    optical = [];
   try {
     for (const perspective of [false, true]) {
       const camera = perspective
@@ -155,6 +165,107 @@ async function probe(gpu: boolean) {
           }
           results.push({ error, minAlpha, change });
         }
+        if (perspective) {
+          const variants: Partial<OpticalBokehOptions>[] = [
+            { focusPoint: null, focusDistance: 4.5 },
+            {
+              focusPoint: [0.2, 0.5],
+              focalLength: 40,
+              fringe: 1.2,
+              highlightThreshold: 0.2,
+              highlightGain: 2.5,
+              maxBlur: 2.4,
+              edgeBias: 0.2,
+            },
+            {
+              rings: 4,
+              samples: 4,
+              focusPoint: null,
+              focusDistance: 6,
+              manualFocusFalloff: true,
+              depthBlur: true,
+              pentagon: true,
+              showFocus: true,
+              vignetting: true,
+              fStop: 1.4,
+            },
+            {
+              focusPoint: null,
+              focusDistance: 5,
+              dithering: 0,
+              rings: 2,
+              samples: 3,
+              fringe: 0,
+              highlightGain: 0,
+            },
+          ];
+          for (const options of variants) {
+            const ref = new ShaderPass({
+              ...OpticalShader,
+              defines: {
+                RINGS: options.rings ?? 3,
+                SAMPLES: options.samples ?? 4,
+              },
+            });
+            try {
+              ref.uniforms.tColor.value = srcColor;
+              ref.uniforms.tDepth.value = srcDepth;
+              for (const [key, value] of Object.entries({
+                znear: near,
+                zfar: far,
+                textureWidth: w,
+                textureHeight: h,
+                shaderFocus: options.focusPoint !== null,
+                focalDepth: options.focusDistance ?? 1,
+                focalLength: options.focalLength ?? 24,
+                fstop: options.fStop ?? 0.9,
+                maxblur: options.maxBlur ?? 1,
+                threshold: options.highlightThreshold ?? 0.5,
+                gain: options.highlightGain ?? 2,
+                bias: options.edgeBias ?? 0.5,
+                fringe: options.fringe ?? 0.7,
+                dithering: options.dithering ?? 0.0001,
+                manualdof: !!options.manualFocusFalloff,
+                pentagon: !!options.pentagon,
+                depthblur: !!options.depthBlur,
+                showFocus: !!options.showFocus,
+                vignetting: !!options.vignetting,
+              }))
+                ref.uniforms[key].value = value;
+              ref.uniforms.focusCoords.value.set(
+                ...(options.focusPoint ?? [0, 0]),
+              );
+              renderer.renderEffect(
+                createOpticalBokehPass({ source, target, camera, ...options }),
+              );
+              ref.render(reference, rt, rs, 0, false);
+              const rgba = new Uint8Array(await renderer.readPixels(target)),
+                oracle = new Uint8Array(rgba.length);
+              reference.readRenderTargetPixels(rt, 0, 0, w, h, oracle);
+              let max = 0,
+                total = 0,
+                alpha = 255;
+              for (let i = 0; i < rgba.length; i++) {
+                const e = Math.abs(rgba[i] - oracle[i]);
+                max = Math.max(e, max);
+                total += e;
+                if (i % 4 === 3) alpha = Math.min(alpha, rgba[i]);
+              }
+              optical.push({ max, mean: total / rgba.length, alpha });
+            } finally {
+              ref.dispose();
+            }
+          }
+          renderer.renderEffect(
+            createBokehDepthPass(source, camera, 2, 8, target),
+          );
+          const depths = new Uint8Array(await renderer.readPixels(target));
+          optical.push({
+            max: Math.max(255 - depths[0], depths[(w - 1) * 4]),
+            mean: 0,
+            alpha: depths[3],
+          });
+        }
       } finally {
         pass.dispose();
         srcColor.dispose();
@@ -162,7 +273,7 @@ async function probe(gpu: boolean) {
         for (const g of geometries) g.dispose();
       }
     }
-    return results;
+    return { results, optical };
   } finally {
     map.dispose();
     material.dispose();
