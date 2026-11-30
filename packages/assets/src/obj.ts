@@ -1,3 +1,4 @@
+import { splitMeshPolygon } from "./mesh-polygon.js";
 import { FourError } from "@fourjs/core";
 import type { AssetLoader } from "./asset-manager.js";
 import {
@@ -121,7 +122,8 @@ function measureObj(text: string, budget: number) {
     drawVertices = 0,
     lineVertices = 0,
     pointVertices = 0;
-  let metadataSlots = 0;
+  let metadataSlots = 0,
+    bytes = 0;
   let textured = false,
     colored = false,
     lineTextured = false;
@@ -180,13 +182,15 @@ function measureObj(text: string, budget: number) {
       (colored
         ? (vertices + drawVertices + lineVertices + pointVertices) * 4
         : 0);
-    if (floats * 4 + metadataSlots * 8 > budget)
+    bytes = floats * 4 + metadataSlots * 8;
+    if (bytes > budget)
       throw objError(
         "OBJ attributes and metadata exceed maximumDecodedBytes.",
         line,
       );
   }
   return {
+    scratchBytes: budget - bytes,
     vertices,
     normals,
     uvs,
@@ -222,7 +226,7 @@ function objOutput(
   };
 }
 
-/** Parses a mesh using the triangle-fan ordering of Three.js OBJLoader. */
+/** Parses a mesh, retaining fan ordering for convex faces. */
 function decodeObj(text: string, budget: number): ObjAsset {
   const size = measureObj(text, budget);
   const points = new Float32Array(size.vertices * 3);
@@ -367,13 +371,40 @@ function decodeObj(text: string, budget: number): ObjAsset {
         normalCount++;
       }
     } else if (op === "f") {
-      const a = corner(args[0], line);
-      let b = corner(args[1], line);
-      for (let i = 2; i < args.length; i++) {
-        const c = corner(args[i], line);
-        triangle(a, b, c);
-        b = c;
+      if (args.length === 3) {
+        triangle(
+          corner(args[0], line),
+          corner(args[1], line),
+          corner(args[2], line),
+        );
+        continue;
       }
+      // Keep corner indices separate from the shared position indices so UV and normal seams survive triangulation.
+      let available = size.scratchBytes;
+      const reserve = (count: number) => {
+        if (count > available)
+          throw objError("OBJ polygon exceeds maximumDecodedBytes.", line);
+        available -= count;
+      };
+      reserve(args.length * (12 + 8 + 24));
+      const corners = args.map((token) => corner(token, line));
+      const xyz = new Float32Array(corners.length * 3);
+      const ids = corners.map((c, i) => {
+        xyz.set(points.subarray(c.position * 3, c.position * 3 + 3), i * 3);
+        return i;
+      });
+      splitMeshPolygon(
+        ids,
+        xyz,
+        (face) => {
+          for (let i = 1; i + 1 < face.length; i++)
+            triangle(corners[face[0]], corners[face[i]], corners[face[i + 1]]);
+        },
+        reserve,
+        (reason) => {
+          throw objError(reason, line);
+        },
+      );
     } else if (op === "l") {
       let previous = corner(args[0], line);
       if (previous.normal !== -1)

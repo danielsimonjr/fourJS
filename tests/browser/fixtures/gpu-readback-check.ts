@@ -604,6 +604,32 @@ export function registerGpuReadbackTest(): void {
     expect(result.rough).toBeLessThan(result.shiny);
     expect(result.reset).toBe(0);
   });
+  test("persistent heterogeneous batches draw once per camera and sort independently", async ({
+    page,
+  }, info) => {
+    const r = await page.evaluate(
+      (b) => window.fourBatchedMeshProbe!(b as "webgl" | "webgpu"),
+      info.project.name === "webgpu" ? "webgpu" : "webgl",
+    );
+    expect(r.sorted.draws).toBe(2);
+    expect(r.sorted.triangles).toBe(6);
+    expect(r.sorted.samples[0][2], JSON.stringify(r)).toBeGreaterThan(
+      r.sorted.samples[0][0] + 20,
+    );
+    expect(r.sorted.samples[1][0], JSON.stringify(r)).toBeGreaterThan(
+      r.sorted.samples[1][2] + 20,
+    );
+    for (const row of [r.hidden, r.moved])
+      for (const p of row.samples) {
+        expect(p[0]).toBeGreaterThan(90);
+        expect(p[2]).toBe(0);
+      }
+    expect(r.ranged.triangles).toBe(2);
+    for (const p of r.ranged.samples) {
+      expect(p[0]).toBe(0);
+      expect(p[2]).toBeGreaterThan(90);
+    }
+  });
   test("Khronos glTF instance draws agree with the individual cubes", async ({
     page,
   }, info) => {
@@ -667,6 +693,30 @@ export function registerGpuReadbackTest(): void {
     expect(result.count).toBeLessThan(545);
     expect(result.left).toBeGreaterThanOrEqual(15);
     expect(result.right).toBeLessThanOrEqual(48);
+  });
+  test("COLLADA skin and morph changes reach native GPU geometry", async ({
+    page,
+  }, info) => {
+    const xml = await readFile(
+      new URL(
+        "../../../packages/fourjs/tests/fixtures/collada/posed-triangle.dae",
+        import.meta.url,
+      ),
+      "utf8",
+    );
+    const [rest, moved, morphed] = await page.evaluate(
+      ({ backend, xml }) =>
+        window.fourColladaSkinProbe!(backend as "webgl" | "webgpu", xml),
+      { backend: info.project.name === "webgpu" ? "webgpu" : "webgl", xml },
+    );
+    expect(rest.count).toBeGreaterThan(55);
+    expect(rest.count).toBeLessThan(75);
+    expect(rest.left).toBe(0);
+    expect(moved.count).toBe(rest.count);
+    expect(moved.left).toBe(16);
+    expect(morphed.count).toBeGreaterThan(235);
+    expect(morphed.count).toBeLessThan(275);
+    expect(morphed.left).toBe(16);
   });
   test("an OpenUSD binary package renders and picks the animated skin", async ({
     page,
