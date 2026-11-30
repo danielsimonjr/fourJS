@@ -14,6 +14,7 @@ import { usdTransform, usdSamples, type UsdTimeline } from "./usd-time.js";
 import { usdSkeletons } from "./usd-skeleton.js";
 import { usdSurface } from "./usd-surface.js";
 import { usdOptics } from "./usd-optics.js";
+import { usdLinearGeometry } from "./usd-linear-geometry.js";
 import { usdNumbers, usdGeometries } from "./usd-geometry.js";
 
 /** A native USD hierarchy with path lookup and owned mesh resources. */
@@ -135,11 +136,21 @@ export function instantiateUsd(asset: UsdAsset): UsdInstance {
     const childLocked =
       locked ||
       opinion?.metadata.get("bindMaterialAs") === "strongerThanDescendants";
-    for (const { geometry: geom, binding, points } of usdGeometries(
-      prim,
-      materialPath,
-      childLocked,
-    )) {
+    const linear =
+      prim.typeName === "Points" ||
+      (prim.typeName === "BasisCurves" &&
+        prim.properties.get("type")?.value === "linear");
+    const draw = linear ? usdLinearGeometry(prim) : undefined;
+    const geometries = draw
+      ? [
+          {
+            geometry: draw.geometry,
+            binding: materialPath,
+            points: draw.points,
+          },
+        ]
+      : usdGeometries(prim, materialPath, childLocked);
+    for (const { geometry: geom, binding, points } of geometries) {
       try {
         const { shader, options } = usdSurface(asset, binding);
         const input = (k: string) =>
@@ -172,8 +183,11 @@ export function instantiateUsd(asset: UsdAsset): UsdInstance {
         });
         if (shader) shaders.set(material, shader);
         const mesh = new Mesh(geom, material);
+        if (draw?.ids) mesh.metadata.usdPointIds = draw.ids;
+        if (draw?.widths) mesh.metadata.usdWidths = draw.widths;
         meshes.push(mesh);
         parts.push({ prim, mesh, points });
+
         mesh.name = prim.name;
         node.add(mesh);
       } catch (error) {
