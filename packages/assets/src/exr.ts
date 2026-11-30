@@ -1,7 +1,9 @@
+import { decodeExrDwa } from "./exr-dwa.js";
+import { inflateBlock, unfilter, decodeRle, reject } from "./exr-block.js";
 import { exrPlanes, planeRow, type ExrPlane } from "./exr-layout.js";
 import { boundBody, collectBody } from "./bounded-body.js";
 import { decodeExrPiz, encodeExrPiz } from "./exr-piz.js";
-import { decodeFloat16, encodeFloat16, FourError } from "@fourjs/core";
+import { decodeFloat16, encodeFloat16 } from "@fourjs/core";
 import { DEFAULT_MAXIMUM_BYTES, type AssetLoader } from "./asset-manager.js";
 
 /** Inclusive OpenEXR pixel bounds, retaining the source coordinate origin. */
@@ -32,11 +34,6 @@ export interface ExrExportOptions {
 }
 const magic = 20000630;
 const codecs = { none: 0, rle: 1, zips: 2, zip: 3, piz: 4 } as const;
-function reject(message: string): never {
-  throw new FourError("UNTRUSTED_INPUT_REJECTED", message, {
-    context: { loader: "exr" },
-  });
-}
 function limit(value: number | undefined) {
   const n = value ?? DEFAULT_MAXIMUM_BYTES;
   if (!Number.isSafeInteger(n) || n < 1)
@@ -58,6 +55,7 @@ function windowValue(view: DataView, at: number): ExrWindow {
   return box;
 }
 interface Channel {
+  name: string;
   type: number;
   size: number;
   component: number;
@@ -130,7 +128,7 @@ function parseHeader(bytes: Uint8Array, layer: string, working: number) {
     return f;
   }
   const compression = bytes[field("compression", "compression", 1).at];
-  if (compression > 7) reject("Unsupported OpenEXR compression.");
+  if (compression > 9) reject("Unsupported OpenEXR compression.");
   if (bytes[field("lineOrder", "lineOrder", 1).at] > 2)
     reject("Invalid OpenEXR line order.");
   const dataWindow = windowValue(view, field("dataWindow", "box2i", 16).at),
@@ -170,6 +168,7 @@ function parseHeader(bytes: Uint8Array, layer: string, working: number) {
     if (component >= 0 && type === 0)
       reject("Expected half or float OpenEXR color channels.");
     channels.push({
+      name,
       type,
       size: type === 1 ? 2 : 4,
       component,
@@ -212,35 +211,6 @@ function parseHeader(bytes: Uint8Array, layer: string, working: number) {
     tiles,
     chroma,
   };
-}
-async function inflateBlock(
-  packed: Uint8Array,
-  expected: number,
-): Promise<Uint8Array> {
-  if (typeof DecompressionStream === "undefined")
-    reject("Compressed OpenEXR requires DecompressionStream.");
-  const reader = new Response(packed.slice().buffer)
-    .body!.pipeThrough(new DecompressionStream("deflate"))
-    .getReader();
-  const decoded = new Uint8Array(expected);
-  let at = 0;
-  try {
-    for (;;) {
-      const chunk = await reader.read();
-      if (chunk.done) break;
-      if (chunk.value.length > expected - at)
-        reject("Oversized OpenEXR inflated block.");
-      decoded.set(chunk.value, at);
-      at += chunk.value.length;
-    }
-  } catch (error) {
-    await reader.cancel(error).catch(() => {});
-    reject("Invalid compressed OpenEXR block.");
-  } finally {
-    reader.releaseLock();
-  }
-  if (at !== expected) reject("Truncated OpenEXR inflated block.");
-  return decoded;
 }
 /** PXR24 predicts successive channel words and stores their differences in high-to-low byte planes. */
 async function decodePxr24(
@@ -366,37 +336,6 @@ function decodeB44(
   return result;
 }
 
-function unfilter(decoded: Uint8Array) {
-  const expected = decoded.length;
-  for (let i = 1; i < decoded.length; i++)
-    decoded[i] = (decoded[i - 1] + decoded[i] - 128) & 255;
-  const raw = new Uint8Array(expected),
-    odd = Math.ceil(expected / 2);
-  for (let i = 0; i < expected; i++)
-    raw[i] = decoded[(i >> 1) + (i % 2 ? odd : 0)];
-  return raw;
-}
-
-function decodeRle(packed: Uint8Array, expected: number) {
-  const filtered = new Uint8Array(expected);
-  let src = 0,
-    dst = 0;
-  while (src < packed.length) {
-    const header = packed[src++];
-    const literal = header >= 128;
-    const count = literal ? 256 - header : header + 1;
-    if (count > expected - dst || (literal ? count : 1) > packed.length - src)
-      reject("Invalid OpenEXR RLE packet length.");
-    if (literal) {
-      filtered.set(packed.subarray(src, src + count), dst);
-      src += count;
-    } else filtered.fill(packed[src++], dst, dst + count);
-    dst += count;
-  }
-  if (dst !== expected) reject("Truncated OpenEXR RLE scanline.");
-  return unfilter(filtered);
-}
-
 /** Reads the full-resolution image of one scanline or tiled part as bottom-row-first linear RGBA. */
 export function createExrLoader(
   options: ExrLoaderOptions = {},
@@ -428,11 +367,13 @@ export function createExrLoader(
         height = y1 - y0 + 1;
       const lines =
         tiles?.height ??
-        (compression === 4 || compression >= 6
-          ? 32
-          : compression === 3 || compression === 5
-            ? 16
-            : 1);
+        (compression === 9
+          ? 256
+          : compression === 4 || compression >= 6
+            ? 32
+            : compression === 3 || compression === 5
+              ? 16
+              : 1);
       const blockWidth = tiles?.width ?? width;
       const levels = [];
       let count = 0,
@@ -535,7 +476,7 @@ export function createExrLoader(
         if (size !== rawSize) {
           switch (compression) {
             case 1:
-              raw = decodeRle(packed, rawSize);
+              raw = unfilter(decodeRle(packed, rawSize));
               break;
             case 4:
               raw = decodeExrPiz(packed, planes, rawSize);
@@ -548,6 +489,19 @@ export function createExrLoader(
                 y,
                 channels,
                 rawSize,
+              );
+              break;
+            case 8:
+            case 9:
+              raw = await decodeExrDwa(
+                packed,
+                planes,
+                channels,
+                rawSize,
+                working -
+                  data.byteLength -
+                  count * 9 -
+                  channels.length * rows * 4,
               );
               break;
             case 6:
