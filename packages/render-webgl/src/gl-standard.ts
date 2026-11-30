@@ -36,7 +36,7 @@ import { useFogProgram } from "./gl-program.js";
  * V        = 0.5 / (NdotL·√(NdotV²(1−α²)+α²) + NdotV·√(NdotL²(1−α²)+α²))
  * F        = F0 + (1 − F0)(1 − VdotH)⁵           Schlick
  * emit     = emissive × emissiveMap
- * out.rgb  = (ambient+hemi)·diffuse + (diffuse + D·V·F)·lightColor·NdotL + emit
+ * direct   = (diffuse·(1−dielectricFresnel) + D·V·F·energyCompensation)·lightColor·NdotL
  * out.a    = albedo.a
  * ```
  *
@@ -376,7 +376,7 @@ float ggxEnergyLoss(float rough,float nv){
   return 1.0/energy-1.0;
 }
 
-vec3 directLobe(
+vec4 directLobe(
   vec3 n,
   vec3 v,
   vec3 l,
@@ -409,10 +409,11 @@ vec3 directLobe(
     float lambdaL=nDotV*length(vec3(alphaT*dot(tangent,l),alphaB*dot(bitangent,l),nDotL));
     visibility=0.5/max(lambdaV+lambdaL,1e-6);
   }
-  vec3 fresnel = f0 + (vec3(f90) - f0) * pow(1.0 - vDotH, 5.0);
+  float grazing = exp2((-5.55473*vDotH-6.98316)*vDotH);
+  vec3 fresnel = mix(f0,vec3(f90),grazing);
   vec3 specular = vec3(distribution * visibility) * mix(fresnel,film.rgb,film.a);
 
-  return specular;
+  return vec4(specular,grazing);
 }
 
 // A dielectric GGX top layer attenuates the base and adds a separate reflection.
@@ -437,7 +438,7 @@ vec3 eonDiffuse(vec3 albedo,float rough,float nv,float nl,float lv) {
   return rho*a*(1.0+rough*st)+multi*max(1e-7,1.0-ev)*max(1e-7,1.0-el)/max(1e-7,1.0-average);
 }
 
-vec3 layeredLobe(vec3 n, vec3 v, vec3 l, float nDotL, vec3 diffuseColor, vec3 f0, float f90, float alpha2, float energyLoss, vec2 coat, vec3 coatNormal, vec4 sheen, vec4 film, vec4 aniso) {
+vec3 layeredLobe(vec3 n, vec3 v, vec3 l, float nDotL, vec3 diffuseColor, vec3 dielectric, vec3 f0, float f90, float alpha2, float energyLoss, vec2 coat, vec3 coatNormal, vec4 sheen, vec4 film, vec4 aniso) {
   if (surfaceMode() < 0) {
     float u = nDotL * 0.5 + 0.5;
     float width = max(0.5 * fwidth(u), 1e-6);
@@ -446,9 +447,10 @@ vec3 layeredLobe(vec3 n, vec3 v, vec3 l, float nDotL, vec3 diffuseColor, vec3 f0
     return diffuseColor * band;
   }
   nDotL=max(nDotL,0.0);
-  vec3 base = nDotL * directLobe(n,v,l,nDotL,f0,f90,alpha2,film,aniso);
-  if (retroreflectivity > 0.0) base = mix(base, nDotL * directLobe(n,reflect(-v,n),l,nDotL,f0,f90,alpha2,film,aniso), retroreflectivity);
-  base = nDotL * diffuseColor + base * (1.0 + f0 * energyLoss);
+  vec4 lobe=directLobe(n,v,l,nDotL,f0,f90,alpha2,film,aniso);
+  if (retroreflectivity > 0.0) lobe = mix(lobe, directLobe(n,reflect(-v,n),l,nDotL,f0,f90,alpha2,film,aniso), retroreflectivity);
+  vec3 reflected=mix(dielectric,vec3(f90),lobe.a);
+  vec3 base=nDotL*(diffuseColor*(1.0-reflected)+lobe.rgb*(1.0+f0*energyLoss));
   if (any(greaterThan(sheen.rgb,vec3(0.0))) && nDotL > 0.0) {
     float invAlpha=1.0/max(sheen.a*sheen.a,0.0049);
     vec3 h=normalize(v+l);
@@ -462,7 +464,7 @@ vec3 layeredLobe(vec3 n, vec3 v, vec3 l, float nDotL, vec3 diffuseColor, vec3 f0
   float fresnel = 0.04 + 0.96 * pow(1.0 - clamp(dot(coatNormal,v),0.0,1.0),5.0);
   float r = max(coat.y, MIN_ROUGHNESS);
   return base * (1.0 - coat.x * fresnel) + coat.x *
-    coatDotL * directLobe(coatNormal,v,l,coatDotL,vec3(0.04),1.0,r*r*r*r,vec4(0.0),vec4(0.0));
+    coatDotL * directLobe(coatNormal,v,l,coatDotL,vec3(0.04),1.0,r*r*r*r,vec4(0.0),vec4(0.0)).rgb;
 }
 
 // Reconstruct the tangent frame from world-position and UV derivatives.
@@ -600,7 +602,8 @@ void main() {
     vec4 specularFactors = vec4(1.0) + specularOffset;
     if ((specularMaps & 1) != 0) specularFactors.a *= texture(specularIntensityMap, slotUv(vUv, 5)).a;
     if ((specularMaps & 2) != 0) specularFactors.rgb *= texture(specularColorMap, slotUv(vUv, 6)).rgb;
-    vec3 f0 = mix(min(vec3(1.0), (DIELECTRIC_F0 + dielectricReflectanceOffset) * specularFactors.rgb) * specularFactors.a, albedo, metal);
+    vec3 dielectric=min(vec3(1.0), (DIELECTRIC_F0 + dielectricReflectanceOffset) * specularFactors.rgb) * specularFactors.a;
+    vec3 f0 = mix(dielectric, albedo, metal);
     float f90 = mix(specularFactors.a, 1.0, metal);
     bool flatSurface=(specularMaps & 1048576)!=0;
     vec3 surfaceNormal = flatSurface ? cross(dpdx,dpdy) : (gl_FrontFacing ? vNormal : -vNormal);
@@ -646,7 +649,6 @@ void main() {
       float filmThickness=mix(filmFactors.z,filmFactors.w,filmMaps.y);
       if (filmWeight>0.0 && filmThickness>0.0) {
         float nv=clamp(dot(n,v),0.0,1.0);
-        vec3 dielectric=min(vec3(1.0),(DIELECTRIC_F0+dielectricReflectanceOffset)*specularFactors.rgb)*specularFactors.a;
         vec3 reflection=mix(filmReflectance(filmFactors.y,nv,filmThickness,dielectric),
                             filmReflectance(filmFactors.y,nv,filmThickness,albedo),metal);
         film=vec4(reflection,filmWeight);
@@ -704,7 +706,7 @@ vec3 indirect = environmentLobe(n,v,diffuseColor*(1.0-0.157*max(max(sheen.r,shee
         shaded += backColor * (-nDotL) * light * coatTransmission;
       }
       if (surfaceMode() < 0 || nDotL > 0.0 || (coat.x>0.0 && dot(coatNormal,l)>0.0)) {
-        vec3 direct = layeredLobe(n, v, l, nDotL, eonDiffuse(albedo,diffuseRough,diffuseNV,max(0.0,nDotL),dot(l,v))*frontWeight, f0, f90, alpha2, energyLoss, coat, coatNormal,sheen,film,aniso)
+        vec3 direct = layeredLobe(n, v, l, nDotL, eonDiffuse(albedo,diffuseRough,diffuseNV,max(0.0,nDotL),dot(l,v))*frontWeight, dielectric, f0, f90, alpha2, energyLoss, coat, coatNormal,sheen,film,aniso)
           * lightColor;
         if (useShadow) {
           direct *= shadowFactor(vWorldPosition, n);
@@ -723,7 +725,7 @@ vec3 indirect = environmentLobe(n,v,diffuseColor*(1.0-0.157*max(max(sheen.r,shee
         float pnDotL = dot(n, pl);
         if (pnDotL < 0.0) shaded += backColor * (-pnDotL) * irradiance * coatTransmission;
         if (surfaceMode() < 0 || pnDotL > 0.0 || (coat.x>0.0 && dot(coatNormal,pl)>0.0)) {
-          shaded += layeredLobe(n, v, pl, pnDotL, eonDiffuse(albedo,diffuseRough,diffuseNV,max(0.0,pnDotL),dot(pl,v))*frontWeight, f0, f90, alpha2, energyLoss, coat, coatNormal,sheen,film,aniso)
+          shaded += layeredLobe(n, v, pl, pnDotL, eonDiffuse(albedo,diffuseRough,diffuseNV,max(0.0,pnDotL),dot(pl,v))*frontWeight, dielectric, f0, f90, alpha2, energyLoss, coat, coatNormal,sheen,film,aniso)
             * irradiance;
         }
       }

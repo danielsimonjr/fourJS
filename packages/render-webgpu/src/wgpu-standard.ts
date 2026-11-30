@@ -450,7 +450,7 @@ fn directLobe(
   f0 : vec3<f32>,
   f90 : f32,
   alpha2 : f32, film:vec4<f32>, aniso:vec4<f32>,
-) -> vec3<f32> {
+) -> vec4<f32> {
   let h = normalize(l + v);
   let nDotV = max(dot(n, v), 1e-4);
   let nDotH = max(dot(n, h), 0.0);
@@ -475,10 +475,11 @@ fn directLobe(
     let lambdaL=nDotV*length(vec3<f32>(alphaT*dot(tangent,l),alphaB*dot(bitangent,l),nDotL));
     visibility=0.5/max(lambdaV+lambdaL,1e-6);
   }
-  let fresnel = f0 + (vec3<f32>(f90) - f0) * pow(1.0 - vDotH, 5.0);
+  let grazing = exp2((-5.55473*vDotH-6.98316)*vDotH);
+  let fresnel = mix(f0,vec3<f32>(f90),grazing);
   let specular = vec3<f32>(distribution * visibility) * mix(fresnel,film.rgb,film.a);
 
-  return specular;
+  return vec4f(specular,grazing);
 }
 
 // Portsmouth et al., EON (JCGT 2025). Lighting already incorporates 1/pi.
@@ -501,13 +502,14 @@ fn eonDiffuse(albedo:vec3<f32>, rough:f32, nv:f32, nl:f32, lv:f32) -> vec3<f32> 
   return rho*a*(1.0+rough*st)+multi*max(1e-7,1.0-ev)*max(1e-7,1.0-el)/max(1e-7,1.0-average);
 }
 
-fn layeredLobe(n:vec3<f32>, v:vec3<f32>, l:vec3<f32>, nDotL:f32, diffuseColor:vec3<f32>, f0:vec3<f32>, f90:f32, alpha2:f32, energyLoss:f32, coat:vec2<f32>,coatNormal:vec3<f32>,sheen:vec4<f32>,film:vec4<f32>,aniso:vec4<f32>,retro:f32) -> vec3<f32> {
+fn layeredLobe(n:vec3<f32>, v:vec3<f32>, l:vec3<f32>, nDotL:f32, diffuseColor:vec3<f32>, dielectric:vec3<f32>, f0:vec3<f32>, f90:f32, alpha2:f32, energyLoss:f32, coat:vec2<f32>,coatNormal:vec3<f32>,sheen:vec4<f32>,film:vec4<f32>,aniso:vec4<f32>,retro:f32) -> vec3<f32> {
   ${surfaceResponse}
   let baseDot=max(nDotL,0.0);
   let coatDot=max(dot(coatNormal,l),0.0);
-  var base = baseDot * directLobe(n,v,l,baseDot,f0,f90,alpha2,film,aniso);
-  if (retro > 0.0) { base=mix(base,baseDot*directLobe(n,reflect(-v,n),l,baseDot,f0,f90,alpha2,film,aniso),retro); }
-  base = baseDot * diffuseColor + base * (1.0 + f0 * energyLoss);
+  var lobe = directLobe(n,v,l,baseDot,f0,f90,alpha2,film,aniso);
+  if (retro > 0.0) { lobe=mix(lobe,directLobe(n,reflect(-v,n),l,baseDot,f0,f90,alpha2,film,aniso),retro); }
+  let reflected=mix(dielectric,vec3f(f90),lobe.a);
+  var base=baseDot*(diffuseColor*(1.0-reflected)+lobe.rgb*(1.0+f0*energyLoss));
   if (any(sheen.rgb>vec3<f32>(0.0)) && baseDot>0.0) {
     let invAlpha=1.0/max(sheen.a*sheen.a,0.0049);
     let nh=clamp(dot(n,normalize(v+l)),0.0,1.0);
@@ -520,7 +522,7 @@ fn layeredLobe(n:vec3<f32>, v:vec3<f32>, l:vec3<f32>, nDotL:f32, diffuseColor:ve
   let fresnel = 0.04 + 0.96 * pow(1.0 - clamp(dot(coatNormal,v),0.0,1.0),5.0);
   let r=max(coat.y,MIN_ROUGHNESS);
   return base*(1.0-coat.x*fresnel) + coat.x*
-    coatDot * directLobe(coatNormal,v,l,coatDot,vec3<f32>(0.04),1.0,r*r*r*r,vec4<f32>(0.0),vec4<f32>(0.0));
+    coatDot * directLobe(coatNormal,v,l,coatDot,vec3<f32>(0.04),1.0,r*r*r*r,vec4<f32>(0.0),vec4<f32>(0.0)).rgb;
 }`;
 }
 
@@ -801,7 +803,8 @@ ${
   specularFactors *= vec4<f32>(textureSample(specularColorTexture, specularColorSampler, ${uv(6)}).rgb, textureSample(specularIntensityTexture, specularIntensitySampler, ${uv(5)}).a);`
       : ""
   }
-  let f0 = mix(min(vec3<f32>(1.0), (DIELECTRIC_F0 + draw.emissive.w) * specularFactors.rgb) * specularFactors.a, albedo, metalness);
+  let dielectric=min(vec3<f32>(1.0), (DIELECTRIC_F0 + draw.emissive.w) * specularFactors.rgb) * specularFactors.a;
+  let f0 = mix(dielectric, albedo, metalness);
   let f90 = mix(specularFactors.a, 1.0, metalness);
   let normalLength = length(surfaceNormal);
   var nHemi=select(vec3f(0),surfaceNormal/normalLength, normalLength>0.0);
@@ -870,7 +873,6 @@ ${
     let filmThickness=mix(draw.filmFactors.z,draw.filmFactors.w,filmMaps.y);
     if (filmWeight>0.0 && filmThickness>0.0) {
       let nv=clamp(dot(n,v),0.0,1.0);
-      let dielectric=min(vec3<f32>(1.0),(DIELECTRIC_F0+draw.emissive.w)*specularFactors.rgb)*specularFactors.a;
       let reflection=mix(filmReflectance(draw.filmFactors.y,nv,filmThickness,dielectric),filmReflectance(draw.filmFactors.y,nv,filmThickness,albedo),metalness);
       film=vec4<f32>(reflection,filmWeight);
       let grazing=pow(1.0-nv,5.0);
@@ -935,11 +937,11 @@ var indirect = environmentLobe(n, v, diffuseColor*(1.0-0.157*max(max(sheen.r,she
     if (mode < 0.0 || nDotL > 0.0 || (coat.x>0.0 && dot(coatNormal,l)>0.0)) {
       ${
         shadow
-          ? `var direct = layeredLobe(n, v, l, nDotL, eonDiffuse(albedo,diffuseRough,diffuseNV,max(0.0,nDotL),dot(l,v))*frontWeight, f0, f90, alpha2,energyLoss,coat,coatNormal,sheen,film,aniso,${surface.uvTransform ? "draw.uvRows[1].w" : "0.0"})
+          ? `var direct = layeredLobe(n, v, l, nDotL, eonDiffuse(albedo,diffuseRough,diffuseNV,max(0.0,nDotL),dot(l,v))*frontWeight, dielectric, f0, f90, alpha2,energyLoss,coat,coatNormal,sheen,film,aniso,${surface.uvTransform ? "draw.uvRows[1].w" : "0.0"})
         * lights.lightColor.xyz;
       direct = direct * shadowFactor(input.worldPosition, n);
       shaded = shaded + direct;`
-          : `shaded = shaded + layeredLobe(n, v, l, nDotL, eonDiffuse(albedo,diffuseRough,diffuseNV,max(0.0,nDotL),dot(l,v))*frontWeight, f0, f90, alpha2,energyLoss,coat,coatNormal,sheen,film,aniso,${surface.uvTransform ? "draw.uvRows[1].w" : "0.0"})
+          : `shaded = shaded + layeredLobe(n, v, l, nDotL, eonDiffuse(albedo,diffuseRough,diffuseNV,max(0.0,nDotL),dot(l,v))*frontWeight, dielectric, f0, f90, alpha2,energyLoss,coat,coatNormal,sheen,film,aniso,${surface.uvTransform ? "draw.uvRows[1].w" : "0.0"})
         * lights.lightColor.xyz;`
       }
     }
@@ -955,7 +957,7 @@ var indirect = environmentLobe(n, v, diffuseColor*(1.0-0.157*max(max(sheen.r,she
       }
       if (mode < 0.0 || pnDotL > 0.0 || (coat.x>0.0 && dot(coatNormal,punctual.direction)>0.0)) {
         shaded = shaded
-          + layeredLobe(n, v, punctual.direction, pnDotL, eonDiffuse(albedo,diffuseRough,diffuseNV,max(0.0,pnDotL),dot(punctual.direction,v))*frontWeight, f0, f90, alpha2,energyLoss,coat,coatNormal,sheen,film,aniso,${surface.uvTransform ? "draw.uvRows[1].w" : "0.0"})
+          + layeredLobe(n, v, punctual.direction, pnDotL, eonDiffuse(albedo,diffuseRough,diffuseNV,max(0.0,pnDotL),dot(punctual.direction,v))*frontWeight, dielectric, f0, f90, alpha2,energyLoss,coat,coatNormal,sheen,film,aniso,${surface.uvTransform ? "draw.uvRows[1].w" : "0.0"})
           * punctual.irradiance${
             shadow
               ? `
