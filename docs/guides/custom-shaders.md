@@ -30,6 +30,20 @@ is the design rather than a gap (§96, made binding by spec revision 1.11):
   feedback and ordering checks over a custom pass exactly as over a built-in
   one. A scene document can carry a picture, never a program.
 
+## Compile a GLSL screen effect offline
+
+From a built repository checkout, run `node tools/transpile-glsl.mjs gradient.glsl > gradient.json`. The tool accepts one `vec4 shade(vec2 uv)` function. Its argument receives the native screen UV, with V increasing from bottom to top. The output is a validated `ShaderGraph` for the native graph effect on WebGL 2 and WebGPU. Set named uniforms through the graph effect's existing uniform bindings.
+
+```glsl
+uniform float gain;
+vec4 shade(vec2 uv) {
+  float ramp = smoothstep(0.1, 0.9, uv.y);
+  return vec4(uv.x, ramp * gain, 0.0, 1.0);
+}
+```
+
+This authoring subset supports float and vector uniforms and initialized locals, scalar literals, vector construction, swizzles, arithmetic, and selected floating-point builtins such as `sin`, `dot`, `mix`, `clamp` and `smoothstep`. Texture sampling, control flow, helper functions, preprocessing, and ShaderToy entry points are outside this subset. The converter runs during authoring. Applications load the resulting graph data through their usual validation and rendering paths.
+
 ## A first node material
 
 `NodeMaterialBuilder` is the fluent authoring surface; `build()` validates the
