@@ -33,6 +33,21 @@ export function registerGpuReadbackTest(): void {
     });
   });
 
+  test("Gaussian splats blend in depth order with anisotropic falloff", async ({
+    page,
+  }, info) => {
+    const [center, major, minor] = await page.evaluate(
+      (b) => window.fourGaussianProbe!(b as "webgl" | "webgpu"),
+      info.project.name === "webgpu" ? "webgpu" : "webgl",
+    );
+    expect(center[0]).toBeGreaterThan(115);
+    expect(center[2]).toBeGreaterThan(115);
+    expect(Math.abs(center[0] - center[2])).toBeLessThan(8);
+    expect(center[1]).toBe(0);
+    expect(major[0]).toBeGreaterThan(35);
+    expect(major[0]).toBeLessThan(center[0]);
+    expect(minor.slice(0, 3)).toEqual([0, 0, 0]);
+  });
   test("planar reflection reverses the objects and clips across the mirror surface", async ({
     page,
   }, info) => {
