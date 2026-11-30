@@ -427,12 +427,13 @@ const primitives = new Map<string, (source: RecordData) => BufferGeometry>([
 export function parseObjectGeometry(
   d: RecordData,
   shapes: ReadonlyMap<string, RecordData> = new Map(),
+  mode: "points" | "triangles" = "triangles",
 ): ThreeGeometryAsset {
   const make =
     d.type === "ShapeGeometry" || d.type === "ExtrudeGeometry"
       ? (source: RecordData) => shapeGeometry(source, shapes)
       : primitives.get(String(d.type));
-  if (!make) return parseThreeBufferGeometry(d);
+  if (!make) return parseThreeBufferGeometry(d, { mode });
   const metadata = d.userData ?? {};
   if (!metadata || typeof metadata !== "object" || Array.isArray(metadata))
     throw new TypeError("Invalid primitive userData.");
