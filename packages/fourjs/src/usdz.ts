@@ -103,10 +103,11 @@ export function exportMeshSceneUsdz(
   let rigCount = 0;
   function collectRigs(node: Node): void {
     if (options.onlyVisible && !node.visible) return;
-    if (node instanceof Mesh) collectMeshRig(node);
+    collectMeshRig(node);
     for (const child of node.children) collectRigs(child);
   }
-  function collectMeshRig(node: Mesh): void {
+  function collectMeshRig(node: Node): void {
+    if (!(node instanceof Mesh)) return;
     const rate = options.animationSampleRate ?? 60;
     const shapes = usdExportShapes(
       node,
