@@ -42,7 +42,8 @@ export function rayTriangleParameter(
   )
     return -1;
   const det = u + v + w;
-  if (det === 0 || (side === "back" && det > 0)) return -1;
+  if (!Number.isFinite(det) || det === 0 || (side === "back" && det > 0))
+    return -1;
   const t =
     az === bz && bz === cz
       ? az / along
