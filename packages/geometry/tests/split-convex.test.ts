@@ -139,6 +139,15 @@ it("fractures convex solids around an impact while conserving volume", () => {
       pieces.reduce((sum, p) => sum + measureConvexHull(p).volume, 0),
     ).toBeCloseTo(8, 10);
   }
+  const deep = fractureConvexHull(h, point, axis, {
+    radialPasses: 5,
+    randomPasses: 0,
+    random: () => 0.5,
+  });
+  expect(deep).toHaveLength(32);
+  expect(
+    deep.reduce((sum, p) => sum + measureConvexHull(p).volume, 0),
+  ).toBeCloseTo(8, 10);
   expect(() => split(0)).toThrow();
   expect(() =>
     fractureConvexHull(h, point, point, { random: () => 1 }),
