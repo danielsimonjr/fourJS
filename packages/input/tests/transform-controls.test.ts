@@ -79,7 +79,7 @@ describe("deterministic transform handles", () => {
     rs.add(reference.getHelper());
     rs.updateMatrixWorld(true);
     const pointer = (x: number, y: number, button: number) =>
-      ({ x, y, button }) as PointerEvent;
+      ({ x, y, button }) as Parameters<Reference["pointerDown"]>[0];
     reference.pointerDown(pointer(0.4, 0.35, 0));
     reference.pointerMove(pointer(0.65, 0.56, -1));
     expect(ctrl.begin(axis, 0.4, 0.35)).toBe(true);
