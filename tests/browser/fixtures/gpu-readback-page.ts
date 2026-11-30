@@ -1,3 +1,4 @@
+import { probeUltraHdr } from "./ultra-hdr-page.js";
 import { probeDiffuseRoughness } from "./diffuse-roughness-page.js";
 import { probeGaussianSplats } from "./gaussian-page.js";
 import { probeWorldClipping } from "./world-clipping-page.js";
@@ -17,6 +18,7 @@ import { probeClearcoat } from "./clearcoat-page.js";
 import { probeIridescence } from "./iridescence-page.js";
 import { probeAnisotropy } from "./anisotropy-page.js";
 import { probeNormalFrames } from "./normal-frames-page.js";
+import { probeInstancedGltf } from "./instanced-gltf-page.js";
 import { probeMeshoptGltf } from "./meshopt-gltf-page.js";
 import { probeQuantizedGltf } from "./quantized-gltf-page.js";
 import { probeSkinnedGltf } from "./skinned-gltf-page.js";
@@ -73,11 +75,13 @@ declare global {
     fourNormalFramesProbe?: typeof probeNormalFrames;
     fourUsdSceneProbe?: typeof probeUsdScene;
     fourSkinnedGltfProbe?: typeof probeSkinnedGltf;
+    fourInstancedGltfProbe?: typeof probeInstancedGltf;
     fourQuantizedGltfProbe?: typeof probeQuantizedGltf;
     fourMeshoptGltfProbe?: typeof probeMeshoptGltf;
     fourAlphaCutoffProbe?: typeof probeAlphaCutoff;
     fourXrFramebufferProbe?: typeof probeXrFramebuffer;
     fourWideLinesProbe?: typeof probeWideLines;
+    fourUltraHdrProbe?: typeof probeUltraHdr;
     fourHdrOutputProbe?: typeof probeHdrOutput;
     fourReflectionCameraProbe?: typeof probeReflectionCamera;
     fourColorLutProbe?: typeof probeColorLut;
@@ -114,6 +118,7 @@ window.fourAnisotropyProbe = probeAnisotropy;
 window.fourNormalFramesProbe = probeNormalFrames;
 window.fourUsdSceneProbe = probeUsdScene;
 window.fourSkinnedGltfProbe = probeSkinnedGltf;
+window.fourInstancedGltfProbe = probeInstancedGltf;
 window.fourQuantizedGltfProbe = probeQuantizedGltf;
 window.fourMeshoptGltfProbe = probeMeshoptGltf;
 window.fourAlphaCutoffProbe = probeAlphaCutoff;
@@ -281,3 +286,5 @@ declare global {
 window.fourStereoCameraProbe = probeStereoCamera;
 
 window.fourDiffuseRoughnessProbe = probeDiffuseRoughness;
+
+window.fourUltraHdrProbe = probeUltraHdr;

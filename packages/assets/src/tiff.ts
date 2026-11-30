@@ -2,15 +2,20 @@ import {
   DEFAULT_MAXIMUM_DECODED_BYTES,
   createTextureLoader,
   type TextureLoaderOptions,
+  type TexelDecodeLike,
 } from "./texture.js";
 import { decodeTiffFax } from "./tiff-fax.js";
+import { decodeTiffJpeg } from "./tiff-jpeg.js";
 import { unpackTiffStrip } from "./tiff-strip.js";
 
 /** Sampling, orientation and decoded image limits for a classic TIFF texture. */
-export type TiffTextureOptions = Omit<
+export interface TiffTextureOptions extends Omit<
   TextureLoaderOptions,
   "probe" | "decode" | "requireProbe" | "maximumWorkingBytes"
->;
+> {
+  /** JPEG decoder for grayscale and YCbCr strips or tiles (compression 7). */
+  readonly decodeJpeg?: TexelDecodeLike;
+}
 
 function directory(encoded: ArrayBuffer) {
   const view = new DataView(encoded);
@@ -31,7 +36,14 @@ function directory(encoded: ArrayBuffer) {
     const p = tags.get(tag);
     if (p === undefined) return undefined;
     const type = view.getUint16(p + 2, little),
-      size = type === 3 ? 2 : type === 4 ? 4 : type === 1 ? 1 : 0,
+      size =
+        type === 3
+          ? 2
+          : type === 4
+            ? 4
+            : type === 1 || (type === 7 && tag === 347)
+              ? 1
+              : 0,
       n = view.getUint32(p + 4, little);
     if (!size || !n) throw new RangeError("Invalid TIFF field type or count.");
     const base = n * size <= 4 ? p + 8 : view.getUint32(p + 8, little);
@@ -39,6 +51,7 @@ function directory(encoded: ArrayBuffer) {
       throw new RangeError("Truncated TIFF field.");
     return {
       count: n,
+      bytes: new Uint8Array(encoded, base, n * size),
       at: (i: number) =>
         size === 1
           ? view.getUint8(base + i)
@@ -66,7 +79,11 @@ function directory(encoded: ArrayBuffer) {
   };
 }
 
-async function decode(encoded: ArrayBuffer, limit: number) {
+async function decode(
+  encoded: ArrayBuffer,
+  limit: number,
+  jpegDecoder?: TexelDecodeLike,
+) {
   const { w, h, width, height, orientation, field, scalar, little } =
     directory(encoded);
   const compression = scalar(259, 1),
@@ -87,9 +104,26 @@ async function decode(encoded: ArrayBuffer, limit: number) {
   const fillOrder = scalar(266, 1);
   if (fax && (bits !== 1 || samples !== 1 || photometric > 1))
     throw new RangeError("TIFF fax requires bilevel pixels.");
-  const layout = photometric === 5 ? 4 : photometric === 2 ? 3 : 1;
+  const jpeg = compression === 7;
   if (
-    ![0, 1, 2, 3, 5].includes(photometric) ||
+    jpeg &&
+    (!jpegDecoder ||
+      planar !== 1 ||
+      bits !== 8 ||
+      predictor !== 1 ||
+      !(
+        (photometric === 1 && samples === 1) ||
+        (photometric === 6 && samples === 3)
+      ))
+  )
+    throw new RangeError(
+      "JPEG TIFF requires a JPEG decoder and grayscale or YCbCr samples.",
+    );
+  const sharedTables = jpeg ? field(347)?.bytes : undefined;
+  const layout =
+    photometric === 5 ? 4 : photometric === 2 || photometric === 6 ? 3 : 1;
+  if (
+    (![0, 1, 2, 3, 5].includes(photometric) && !(jpeg && photometric === 6)) ||
     (photometric === 5 && scalar(332, 1) !== 1) ||
     ![1, 2].includes(planar) ||
     ![1, 2, 4, 8, 16].includes(bits) ||
@@ -141,20 +175,28 @@ async function decode(encoded: ArrayBuffer, limit: number) {
     // An edge tile can have much more padding than the visible image.
     if (rawLength > limit * 2.5)
       throw new RangeError("TIFF block exceeds decoded storage limit.");
-    const raw = fax
-      ? decodeTiffFax(
+    const raw = jpeg
+      ? await decodeTiffJpeg(
           bytes.subarray(base, base + size),
+          sharedTables,
           columns,
           tiled ? rows : nrows,
-          compression,
-          fillOrder,
-          compression === 3 ? scalar(292, 0) : scalar(293, 0),
+          jpegDecoder!,
         )
-      : await unpackTiffStrip(
-          bytes.subarray(base, base + size),
-          compression,
-          rawLength,
-        );
+      : fax
+        ? decodeTiffFax(
+            bytes.subarray(base, base + size),
+            columns,
+            tiled ? rows : nrows,
+            compression,
+            fillOrder,
+            compression === 3 ? scalar(292, 0) : scalar(293, 0),
+          )
+        : await unpackTiffStrip(
+            bytes.subarray(base, base + size),
+            compression,
+            rawLength,
+          );
     const view = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
     const previous = new Uint32Array(channels);
     for (let y = 0; y < nrows; y++) {
@@ -173,6 +215,11 @@ async function decode(encoded: ArrayBuffer, limit: number) {
             ? px
             : py;
         const dest = (dy * width + dx) * 4;
+        if (jpeg) {
+          const source = (y * columns + x) * 4;
+          data.set(raw.subarray(source, source + 4), dest);
+          continue;
+        }
         for (let k = 0; k < channels; k++) {
           const bit = (x * channels + k) * bits,
             off = y * stride + Math.floor(bit / 8),
@@ -227,6 +274,7 @@ export function createTiffTextureLoader(options: TiffTextureOptions = {}) {
       decode(
         input,
         options.maximumDecodedBytes ?? DEFAULT_MAXIMUM_DECODED_BYTES,
+        options.decodeJpeg,
       ),
   });
 }

@@ -33,6 +33,42 @@ export function registerGpuReadbackTest(): void {
     });
   });
 
+  test("Ultra HDR JPEG reconstruction survives native half-float texture sampling", async ({
+    page,
+  }, info) => {
+    const bytes = Array.from(
+      await readFile(
+        new URL(
+          "../../../packages/assets/tests/fixtures/ultrahdr/patches.jpg",
+          import.meta.url,
+        ),
+      ),
+    );
+    const result = await page.evaluate(
+      ({ backend, bytes }) => window.fourUltraHdrProbe!(backend, bytes),
+      {
+        backend:
+          info.project.name === "webgpu"
+            ? ("webgpu" as const)
+            : ("webgl" as const),
+        bytes,
+      },
+    );
+    const expected = [
+      [0.30054, 0.1377, 0.08533],
+      [0.02499, 0.02499, 0.02499],
+      [3.79492, 2.08789, 1.0166],
+      [1.50195, 0.39575, 0.10516],
+    ];
+    expected.forEach((patch, i) =>
+      patch.forEach((value, c) =>
+        expect(
+          Math.abs(result[i][c] - value),
+          JSON.stringify(result),
+        ).toBeLessThan(0.055),
+      ),
+    );
+  });
   test("Gaussian splats blend in depth order with anisotropic falloff", async ({
     page,
   }, info) => {
@@ -504,6 +540,32 @@ export function registerGpuReadbackTest(): void {
     expect(result.rough).toBeGreaterThan(0);
     expect(result.rough).toBeLessThan(result.shiny);
     expect(result.reset).toBe(0);
+  });
+  test("Khronos glTF instance draws agree with the individual cubes", async ({
+    page,
+  }, info) => {
+    const bytes = Array.from(
+      await readFile(
+        new URL(
+          "../../fixtures/gltf/instancing/SimpleInstancing.glb",
+          import.meta.url,
+        ),
+      ),
+    );
+    const result = await page.evaluate(
+      ({ bytes, backend }) => window.fourInstancedGltfProbe!(backend, bytes),
+      {
+        bytes,
+        backend:
+          info.project.name === "webgpu"
+            ? ("webgpu" as const)
+            : ("webgl" as const),
+      },
+    );
+    expect(result.individual).toBe(125);
+    expect(result.batched).toBe(1);
+    expect(result.visible).toBeGreaterThan(100);
+    expect(result.mismatches).toBe(0);
   });
   test("meshopt geometry and quaternion-filtered animation render through the native scene", async ({
     page,
