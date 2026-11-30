@@ -4,11 +4,9 @@ import { Rectangle2 } from "@fourjs/math";
 export class TextureUpdates {
   // Allocate the ring only when regional uploads are requested. Full-image updates
   // retain the original allocation-free markDirty() path.
-  #versions: Float64Array | null = null;
-  #regions: Float64Array | null = null;
-  #head = 0;
-  #count = 0;
-  #fullVersion = 0;
+  // Revisions advance consecutively, so the revision itself indexes the ring.
+  #records: Float64Array | null = null;
+  #minimumVersion = 0;
 
   add(
     version: number,
@@ -17,9 +15,7 @@ export class TextureUpdates {
     height: number,
   ): void {
     if (region === null) {
-      this.#fullVersion = version;
-      this.#head = 0;
-      this.#count = 0;
+      this.#minimumVersion = version;
       return;
     }
     const { x, y, width: w, height: h } = region;
@@ -39,45 +35,36 @@ export class TextureUpdates {
         "Texture dirty region must be a nonempty integer rectangle inside the texture.",
       );
     }
-    this.#versions ??= new Float64Array(32);
-    this.#regions ??= new Float64Array(128);
-    const slot = (this.#head + this.#count) % 32;
-    this.#versions[slot] = version;
-    this.#regions[slot * 4] = x;
-    this.#regions[slot * 4 + 1] = y;
-    this.#regions[slot * 4 + 2] = w;
-    this.#regions[slot * 4 + 3] = h;
-    if (this.#count === 32) this.#head = (this.#head + 1) % 32;
-    else this.#count++;
+    const records = (this.#records ??= new Float64Array(32 * 4));
+    const start = (version % 32) * 4;
+    records[start] = x;
+    records[start + 1] = y;
+    records[start + 2] = w;
+    records[start + 3] = h;
+    this.#minimumVersion = Math.max(this.#minimumVersion, version - 32);
   }
 
   since(version: number, current: number): Rectangle2 | null {
-    const versions = this.#versions,
-      regions = this.#regions;
+    const records = this.#records;
     if (
       !Number.isSafeInteger(version) ||
-      version < this.#fullVersion ||
+      version < this.#minimumVersion ||
       version >= current ||
-      this.#count === 0 ||
-      versions === null ||
-      regions === null ||
-      version < versions[this.#head] - 1
+      !records
     )
       return null;
     let x = Infinity,
       y = Infinity,
       right = -Infinity,
       top = -Infinity;
-    for (let i = 0; i < this.#count; i++) {
-      const slot = (this.#head + i) % 32;
-      if (versions[slot] <= version) continue;
-      const start = slot * 4,
-        rx = regions[start],
-        ry = regions[start + 1];
+    for (let revision = version + 1; revision <= current; revision++) {
+      const start = (revision % 32) * 4,
+        rx = records[start],
+        ry = records[start + 1];
       x = Math.min(x, rx);
       y = Math.min(y, ry);
-      right = Math.max(right, rx + regions[start + 2]);
-      top = Math.max(top, ry + regions[start + 3]);
+      right = Math.max(right, rx + records[start + 2]);
+      top = Math.max(top, ry + records[start + 3]);
     }
     return new Rectangle2(x, y, right - x, top - y);
   }
