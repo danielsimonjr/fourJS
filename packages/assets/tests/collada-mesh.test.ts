@@ -1,0 +1,141 @@
+import { expect, it } from "vitest";
+import { createColladaMeshLoader } from "../src/index.js";
+const source =
+  '<source id="pos"><float_array id="data" count="13">9 0 0 0 8 1 0 0 8 0 1 0 8</float_array><technique_common><accessor source="#data" offset="1" stride="4" count="3"><param name="X"/><param name="Y"/><param name="Z"/><param/></accessor></technique_common></source>';
+const vertices =
+  '<vertices id="v"><input semantic="POSITION" source="#pos"/></vertices>';
+const inputs =
+  '<input offset="0" semantic="VERTEX" source="#v"/><input offset="2" semantic="COLOR" set="1" source="#pos"/>';
+const doc =
+  '<COLLADA xmlns="http://www.collada.org/2005/11/COLLADASchema"><library_geometries><geometry id="mesh"><mesh>' +
+  source +
+  vertices +
+  '<triangles count="1" material="paint">' +
+  inputs +
+  '<p>0 7 2 1 7 0 2 7 1</p></triangles><lines count="1">' +
+  inputs +
+  "<p>2 7 1 0 7 2</p></lines></mesh></geometry></library_geometries><extra><geometry/></extra></COLLADA>";
+const load = (text: string, maximumDecodedBytes?: number) =>
+  createColladaMeshLoader({ maximumDecodedBytes }).load(
+    new Response(text),
+    "model.dae",
+  );
+it("expands independent indices with gaps and padded accessors in both draw modes", async () => {
+  const [face, line] = await load(doc);
+  expect(face.geometry).toBe("mesh");
+  expect(face.material).toBe("paint");
+  expect(face.mode).toBe("triangles");
+  expect(line.mode).toBe("lines");
+  expect([...face.attributes.get("POSITION")!.array]).toEqual([
+    0, 0, 0, 1, 0, 0, 0, 1, 0,
+  ]);
+  expect([...face.attributes.get("COLOR_1")!.array]).toEqual([
+    0, 1, 0, 0, 0, 0, 1, 0, 0,
+  ]);
+  expect([...line.attributes.get("POSITION")!.array]).toEqual([
+    0, 1, 0, 0, 0, 0,
+  ]);
+});
+it("rejects unresolved references, invalid accessors and malformed draws", async () => {
+  for (const [from, to] of [
+    ['source="#data"', 'source="#other"'],
+    ['source="#pos"', 'source="external"'],
+    ['source="#pos"', 'source="#missing"'],
+    ['source="#v"', 'source="#missing"'],
+    ['stride="4"', 'stride="2"'],
+    ["0 7 2", "3 7 2"],
+    ["0 7 2", "0 2"],
+    ["0 7 2", "-1 7 2"],
+    ["9 0", "NaN 0"],
+    ['semantic="COLOR"', 'semantic="POSITION"'],
+    ['semantic="POSITION"', 'semantic="NORMAL"'],
+    ['<param name="X"/>', '<param name="X"/><param/>'],
+  ]) {
+    await expect(load(doc.replace(from, to))).rejects.toThrow();
+  }
+  await expect(load(doc, 512)).rejects.toThrow(/maximumDecodedBytes/);
+  await expect(load("<other/>")).rejects.toThrow(/COLLADA/);
+});
+
+it("reads scoped vertex references and scalar accessor counts in exported robot meshes", async () => {
+  const robot = doc
+    .replaceAll('source="#v"', 'source="#mesh/v"')
+    .replace('stride="4" count="3"', 'stride="4" count="13"');
+  expect(await load(robot)).toHaveLength(2);
+  await expect(load(robot.replace("0 7 2", "3 7 2"))).rejects.toThrow(/range/);
+});
+
+it.each([
+  ["tristrips", "<p>0 1 2 0</p><p>2 1 0</p>", 2, [0, 1, 2, 2, 1, 0, 2, 1, 0]],
+  ["trifans", "<p>0 1 2 0</p>", 1, [0, 1, 2, 0, 2, 0]],
+  ["linestrips", "<p>0 1 2</p><p>2 0</p>", 2, [0, 1, 1, 2, 2, 0]],
+  [
+    "polylist",
+    "<vcount>4 3</vcount><p>0 1 2 0 2 1 0</p>",
+    2,
+    [0, 1, 0, 1, 2, 0, 2, 1, 0],
+  ],
+] as const)(
+  "expands %s in authored corner order",
+  async (tag, content, count, order) => {
+    const primitive =
+      "<" +
+      tag +
+      ' count="' +
+      count +
+      '"><input offset="0" semantic="VERTEX" source="#v"/>' +
+      content +
+      "</" +
+      tag +
+      ">";
+    const [draw] = await load(
+      doc.replace(/<triangles.*?<\/triangles>/, primitive),
+    );
+    const points = [
+      [0, 0, 0],
+      [1, 0, 0],
+      [0, 1, 0],
+    ];
+    expect([...draw.attributes.get("POSITION")!.array]).toEqual(
+      order.flatMap((i) => points[i]),
+    );
+  },
+);
+
+it.each(["polygons", "polylist"])(
+  "triangulates a concave %s in its authored plane",
+  async (tag) => {
+    const coords = "0 0 0 0 3 0 0 3 3 0 1 1 0 0 3";
+    const positions = source
+      .replace(
+        /<float_array.*?<\/float_array>/,
+        '<float_array id="data" count="15">' + coords + "</float_array>",
+      )
+      .replace('offset="1" stride="4" count="3"', 'stride="3" count="5"')
+      .replace("<param/>", "");
+    const face =
+      "<" +
+      tag +
+      ' count="1"><input offset="0" semantic="VERTEX" source="#v"/>' +
+      (tag === "polylist" ? "<vcount>5</vcount>" : "") +
+      "<p>0 1 2 3 4</p></" +
+      tag +
+      ">";
+    const [draw] = await load(
+      doc
+        .replace(source, positions)
+        .replace(/<triangles.*?<\/triangles>/, face),
+    );
+    const array = draw.attributes.get("POSITION")!.array;
+    expect(array.length).toBe(27);
+    let area = 0;
+    for (let i = 0; i < array.length; i += 9) {
+      const cross =
+        (array[i + 4] - array[i + 1]) * (array[i + 8] - array[i + 2]) -
+        (array[i + 5] - array[i + 2]) * (array[i + 7] - array[i + 1]);
+      expect(cross).toBeGreaterThan(0);
+      area += cross / 2;
+    }
+    expect(area).toBe(6);
+  },
+);
