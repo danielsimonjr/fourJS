@@ -1,0 +1,211 @@
+import type { BufferGeometry } from "@fourjs/geometry";
+import { Material, StandardMaterial, UnlitMaterial } from "@fourjs/materials";
+import { linearToSrgb } from "@fourjs/math";
+import { Mesh, Renderable, getSceneBackgroundColor } from "@fourjs/render";
+import {
+  Bone,
+  Group,
+  Scene,
+  PerspectiveCamera,
+  OrthographicCamera,
+  type Node,
+} from "@fourjs/scene";
+
+import { threeCameraLens } from "./three-camera-writer.js";
+
+type Fields = Record<string, unknown>;
+
+/** Optional Three material records for authored shaders and external assets. */
+export interface ThreeSceneWriteOptions {
+  material?: (source: Material) => Fields;
+  textures?: readonly Fields[];
+  images?: readonly Fields[];
+}
+
+function color(rgb: ArrayLike<number>): number {
+  const channel = (i: number) =>
+    Math.round(255 * Math.min(1, Math.max(0, linearToSrgb(rgb[i]!))));
+  return (channel(0) << 16) | (channel(1) << 8) | channel(2);
+}
+
+function geometryRecord(g: BufferGeometry): Fields {
+  const attributes: Fields = {};
+  const put = (
+    name: string,
+    itemSize: number,
+    array?: Float32Array | Uint16Array,
+  ) => {
+    if (array)
+      attributes[name] = {
+        itemSize,
+        type: array.constructor.name,
+        array: Array.from(array),
+        normalized: false,
+      };
+  };
+  put("position", 3, g.positions);
+  put("normal", 3, g.normals);
+  put("color", 4, g.colors);
+  put("uv", 2, g.uvs);
+  put("uv1", 2, g.uvs1);
+  put("tangent", 4, g.tangents);
+  put("skinIndex", 4, g.joints);
+  put("skinWeight", 4, g.weights);
+  const data: Fields = { attributes };
+  if (g.indices)
+    data.index = {
+      type: g.indices.constructor.name,
+      array: Array.from(g.indices),
+    };
+  if (g.groups.length) data.groups = g.groups.map((group) => ({ ...group }));
+  if (g.positions1)
+    throw new TypeError("Three scene export does not support morph geometry.");
+  return { uuid: g.id, type: "BufferGeometry", data };
+}
+
+function materialRecord(m: Material, mode: string): Fields {
+  let record: Fields;
+  if (m instanceof UnlitMaterial) {
+    if (m.map)
+      throw new TypeError(
+        "Supply a material record and texture definitions for mapped materials.",
+      );
+    record = {
+      type:
+        mode === "points"
+          ? "PointsMaterial"
+          : mode === "lines"
+            ? "LineBasicMaterial"
+            : "MeshBasicMaterial",
+      color: color(m.color),
+      opacity: m.opacity * m.color[3],
+      vertexColors: m.vertexColors,
+    };
+  } else if (m instanceof StandardMaterial && mode === "triangles") {
+    if (
+      m.map ||
+      m.normalMap ||
+      m.metalRoughnessMap ||
+      m.emissiveMap ||
+      m.occlusionMap ||
+      m.lightMap
+    )
+      throw new TypeError(
+        "Supply a material record and texture definitions for mapped materials.",
+      );
+    record = {
+      type: "MeshStandardMaterial",
+      color: color(m.baseColor),
+      opacity: m.opacity * m.baseColor[3],
+      emissive: color(m.emissive),
+      metalness: m.metalness,
+      roughness: m.roughness,
+      vertexColors: m.vertexColors,
+      alphaTest: m.alphaCutoff ?? 0,
+    };
+  } else
+    throw new TypeError("Supply a Three material record for this surface.");
+  return {
+    ...record,
+    side: ["front", "back", "double"].indexOf(m.side),
+    transparent: m.transparent,
+    depthTest: m.depthTest,
+    depthWrite: m.depthWrite,
+    colorWrite: m.colorWrite,
+    alphaToCoverage: m.alphaToCoverage,
+    depthFunc: [
+      "never",
+      "always",
+      "less",
+      "lequal",
+      "equal",
+      "gequal",
+      "greater",
+      "notequal",
+    ].indexOf(m.depthFunc),
+  };
+}
+
+/** Exports native scene hierarchies and indexed surface assets for Three.js ObjectLoader. */
+export function writeThreeObject(
+  root: Node,
+  options: ThreeSceneWriteOptions = {},
+) {
+  const geometries = new Map<BufferGeometry, Fields>();
+  const materials = new Map<Material, Fields>();
+  function encode(node: Node): Fields {
+    node.transform.updateLocalMatrix();
+    const result: Fields = {
+      uuid: node.id,
+      name: node.name,
+      visible: node.visible,
+      layers: node.layers,
+      matrix: Array.from(node.transform.localMatrix.elements),
+      matrixAutoUpdate: node.transform.matrixAutoUpdate,
+    };
+    if (Object.keys(node.metadata).length)
+      result.userData = structuredClone(node.metadata);
+    if (node.constructor === Group) result.type = "Group";
+    else if (
+      node instanceof PerspectiveCamera ||
+      node instanceof OrthographicCamera
+    )
+      Object.assign(result, threeCameraLens(node), {
+        type:
+          node instanceof PerspectiveCamera
+            ? "PerspectiveCamera"
+            : "OrthographicCamera",
+      });
+    else if (node instanceof Bone) result.type = "Bone";
+    else if (node instanceof Scene) {
+      result.type = "Scene";
+      const bg = getSceneBackgroundColor(node);
+      if (bg) result.background = color(bg);
+    } else if (node.constructor === Mesh || node.constructor === Renderable) {
+      const mesh = node as Renderable<Material | readonly Material[]>;
+      const g = mesh.geometry;
+      if (mesh instanceof Mesh && mesh.skeleton)
+        throw new TypeError("Three scene export requires an unskinned mesh.");
+      result.type =
+        g.mode === "lines"
+          ? "LineSegments"
+          : g.mode === "points"
+            ? "Points"
+            : "Mesh";
+      if (!geometries.has(g)) geometries.set(g, geometryRecord(g));
+      const material = (m: Material) => {
+        if (!materials.has(m))
+          materials.set(m, {
+            ...(options.material
+              ? options.material(m)
+              : materialRecord(m, g.mode)),
+            uuid: m.id,
+          });
+        return m.id;
+      };
+      result.geometry = g.id;
+      result.material =
+        mesh.material instanceof Material
+          ? material(mesh.material)
+          : mesh.material.map(material);
+      result.frustumCulled = mesh.frustumCulled;
+      result.castShadow = mesh.castShadow;
+      result.receiveShadow = mesh.receiveShadow;
+      result.renderOrder = mesh.renderOrder;
+    } else
+      throw new TypeError(
+        "Unsupported Three scene export node: " + node.constructor.name,
+      );
+    if (node.children.length) result.children = node.children.map(encode);
+    return result;
+  }
+  const object = encode(root);
+  return {
+    metadata: { version: 4.7, type: "Object", generator: "fourJS" },
+    object,
+    geometries: Array.from(geometries.values()),
+    materials: Array.from(materials.values()),
+    textures: options.textures,
+    images: options.images,
+  };
+}
