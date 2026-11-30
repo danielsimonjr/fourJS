@@ -1,0 +1,33 @@
+import { createUsdLoader } from "@fourjs/assets";
+import { expect, it } from "vitest";
+import { instantiateUsd } from "../src/usd.js";
+async function load(body: string) {
+  return instantiateUsd(
+    await createUsdLoader().load(
+      new Response("#usda 1.0\n" + body),
+      "draws.usda",
+    ),
+  );
+}
+it("imports indexed point colors, distinct curves and explicit closure", async () => {
+  const s = await load(
+    'def Points "P" { point3f[] points=[(0,0,0),(2,1,0)] color3f[] primvars:displayColor=[(1,0,0),(0,1,0)] (interpolation="vertex") int[] primvars:displayColor:indices=[1,0] } def BasisCurves "C" { uniform token type="linear" uniform token wrap="periodic" int[] curveVertexCounts=[3,2] point3f[] points=[(0,0,0),(1,0,0),(2,0,0),(3,0,0),(4,0,0)] float[] primvars:displayOpacity=[1,0.5] (interpolation="uniform") }',
+  );
+  const [p, c] = s.meshes.map((m) => m.geometry);
+  expect(p.mode).toBe("points");
+  expect([...p.colors!]).toEqual([0, 1, 0, 1, 1, 0, 0, 1]);
+  expect(c.mode).toBe("lines");
+  expect([...c.positions].filter((_, i) => i % 3 === 0)).toEqual([
+    0, 1, 1, 2, 2, 0, 3, 4, 4, 3,
+  ]);
+  expect(c.colors?.at(-1)).toBe(0.5);
+  s.dispose();
+  expect(c.disposed).toBe(true);
+});
+it("rejects inconsistent linear curve counts", async () => {
+  await expect(
+    load(
+      'def BasisCurves "C" { uniform token type="linear" int[] curveVertexCounts=[3] point3f[] points=[(0,0,0),(1,0,0)] }',
+    ),
+  ).rejects.toThrow("topology");
+});

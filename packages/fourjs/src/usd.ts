@@ -3,6 +3,7 @@ import { Matrix4, Quaternion, Vector3 } from "@fourjs/math";
 import { StandardMaterial } from "@fourjs/materials";
 import { Mesh } from "@fourjs/render";
 import { Group } from "@fourjs/scene";
+import { usdLinearGeometry } from "./usd-linear-geometry.js";
 import { usdNumbers, usdGeometry } from "./usd-geometry.js";
 
 /** A native USD hierarchy with path lookup and owned mesh resources. */
@@ -107,7 +108,11 @@ export function instantiateUsd(asset: UsdAsset): UsdInstance {
     nodes.set(prim.path, node);
     const materialPath =
       prim.properties.get("material:binding")?.value ?? binding;
-    if (prim.typeName === "Mesh") {
+    const linear =
+      prim.typeName === "Points" ||
+      (prim.typeName === "BasisCurves" &&
+        prim.properties.get("type")?.value === "linear");
+    if (prim.typeName === "Mesh" || linear) {
       const surface =
         typeof materialPath === "string"
           ? asset.prims
@@ -124,7 +129,7 @@ export function instantiateUsd(asset: UsdAsset): UsdInstance {
           3,
         ),
         a = scalar(input("opacity"), 1);
-      const geom = usdGeometry(prim);
+      const geom = linear ? usdLinearGeometry(prim) : usdGeometry(prim);
       try {
         const threshold = scalar(input("opacityThreshold"), 0);
         const material = new StandardMaterial({

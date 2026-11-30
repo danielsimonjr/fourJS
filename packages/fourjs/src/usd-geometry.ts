@@ -17,6 +17,40 @@ export function usdNumbers(
   return value;
 }
 
+/** Reads a USD primvar with its authored interpolation and optional index table. */
+export function usdStream(
+  prim: UsdPrim,
+  indices: readonly number[] | undefined,
+  name: string,
+  size: number,
+  fallback: string,
+) {
+  const attribute = prim.properties.get(name);
+  if (!attribute) return;
+  if (!Array.isArray(attribute.value)) throw new Error("Invalid USD primvar.");
+  const values = attribute.value.map((v) =>
+    size === 1 ? [...usdNumbers([v], 1)] : usdNumbers(v, size),
+  );
+  const lookup = prim.properties.get(name + ":indices")?.value;
+  const remap = lookup === undefined ? undefined : usdNumbers(lookup);
+  const mode = attribute.metadata.get("interpolation") ?? fallback;
+  return (face: number, corner: number) => {
+    const i =
+      mode === "faceVarying"
+        ? corner
+        : mode === "uniform"
+          ? face
+          : mode === "constant"
+            ? 0
+            : mode === "vertex" || mode === "varying"
+              ? (indices?.[corner] ?? corner)
+              : -1;
+    const value = values[remap ? remap[i] : i];
+    if (!value) throw new Error("Invalid USD primvar interpolation or index.");
+    return value;
+  };
+}
+
 /** Expands USD face corners to preserve independently indexed primvar seams. */
 export function usdGeometry(prim: UsdPrim): BufferGeometry {
   const prop = (name: string) => prim.properties.get(name)?.value;
@@ -33,39 +67,17 @@ export function usdGeometry(prim: UsdPrim): BufferGeometry {
     throw new Error("Invalid USD face topology.");
   const holes = new Set(usdNumbers(prop("holeIndices") ?? []));
   const positions: number[] = [];
-  function stream(name: string, size: number, fallback: string) {
-    const attribute = prim.properties.get(name);
-    if (!attribute) return;
-    if (!Array.isArray(attribute.value))
-      throw new Error("Invalid USD primvar.");
-    const values = attribute.value.map((v) =>
-      size === 1 ? [...usdNumbers([v], 1)] : usdNumbers(v, size),
+  const normal = usdStream(prim, indices, "normals", 3, "vertex"),
+    uv = usdStream(prim, indices, "primvars:st", 2, "constant"),
+    uv1 = usdStream(prim, indices, "primvars:st1", 2, "constant"),
+    color = usdStream(prim, indices, "primvars:displayColor", 3, "constant"),
+    opacity = usdStream(
+      prim,
+      indices,
+      "primvars:displayOpacity",
+      1,
+      "constant",
     );
-    const lookup = prop(name + ":indices");
-    const remap = lookup === undefined ? undefined : usdNumbers(lookup);
-    const mode = attribute.metadata.get("interpolation") ?? fallback;
-    return (face: number, corner: number) => {
-      const i =
-        mode === "faceVarying"
-          ? corner
-          : mode === "uniform"
-            ? face
-            : mode === "constant"
-              ? 0
-              : mode === "vertex" || mode === "varying"
-                ? indices[corner]
-                : -1;
-      const value = values[remap ? remap[i] : i];
-      if (!value)
-        throw new Error("Invalid USD primvar interpolation or index.");
-      return value;
-    };
-  }
-  const normal = stream("normals", 3, "vertex"),
-    uv = stream("primvars:st", 2, "constant"),
-    uv1 = stream("primvars:st1", 2, "constant"),
-    color = stream("primvars:displayColor", 3, "constant"),
-    opacity = stream("primvars:displayOpacity", 1, "constant");
   const normals: number[] = [],
     uvs: number[] = [],
     uvs1: number[] = [],
