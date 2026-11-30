@@ -51,11 +51,13 @@ function visitFacets(
   } of meshes) {
     assertTriangles(geometry);
     const { indices, drawCount } = geometry;
+    const mirrored = transform !== undefined && transform.determinant() < 0;
     if (positions.length !== geometry.positions.length)
       throw new RangeError("STL posed positions must match the geometry.");
     for (let face = 0; face < drawCount; face += 3) {
       for (let corner = 0; corner < 3; corner++) {
-        const index = 3 * (indices?.[face + corner] ?? face + corner);
+        const local = face + (mirrored && corner > 0 ? 3 - corner : corner);
+        const index = 3 * (indices?.[local] ?? local);
         const vertex = vertices[corner];
         vertex.set(
           positions[index],
