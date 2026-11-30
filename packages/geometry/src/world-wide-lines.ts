@@ -3,6 +3,7 @@ import { BufferGeometry } from "./buffer-geometry.js";
 import { dashedLineGeometry, type DashedLineOptions } from "./dashed-line.js";
 import type { Point3D } from "./primitives-3d.js";
 
+/** Physical stroke dimensions and camera-space projection for one view. */
 export interface WorldWideLineOptions {
   /** Camera view matrix multiplied by the line's world matrix. */
   readonly viewFromLocal: Matrix4;
