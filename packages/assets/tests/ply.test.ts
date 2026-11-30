@@ -144,3 +144,66 @@ it.each([
 ])("rejects %s", async (_, body) => {
   await expect(load(body)).rejects.toThrow();
 });
+
+it("retains requested scalar properties through face-corner expansion and bounds their storage", async () => {
+  const text = [
+    "ply",
+    "format ascii 1.0",
+    "element vertex 3",
+    "property float x",
+    "property float y",
+    "property float z",
+    "property float temperature",
+    "element face 1",
+    "property list uchar int vertex_indices",
+    "property list uchar float texcoord",
+    "end_header",
+    "0 0 0 -1.5",
+    "1 0 0 2",
+    "0 1 0 4",
+    "3 2 0 1 6 0 0 1 0 0 1",
+  ].join("\n");
+  const load = (vertexProperties: string[], maximumDecodedBytes?: number) =>
+    createPlyLoader({ vertexProperties, maximumDecodedBytes }).load(
+      new Response(text),
+      "sample.ply",
+    );
+  const mesh = await load(["temperature", "temperature"]);
+  expect(mesh.properties?.temperature).toEqual(new Float32Array([4, -1.5, 2]));
+  await expect(load(["unknown"])).rejects.toThrow("Missing scalar");
+  await expect(load(["temperature"], 156)).rejects.toThrow();
+  expect((await load([], 156)).properties).toBeUndefined();
+});
+
+it("preserves full-width PLY identifiers and double measurements", async () => {
+  const schema =
+    vertices.replace("vertex 3", "vertex 1") +
+    "\nproperty uint id\nproperty double measure";
+  const asset = await load(ascii(schema, "0 0 0 4294967295 1.0000000001"), {
+    vertexProperties: ["id", "measure"],
+  });
+  expect(asset.properties?.id).toEqual(Uint32Array.of(4294967295));
+  expect(asset.properties?.measure).toEqual(Float64Array.of(1.0000000001));
+});
+
+it("maps vendor position, color and face-index names before geometry assembly", async () => {
+  const text = ascii(
+    "element vertex 3\nproperty float Xpos\nproperty float y\nproperty float z\nproperty uchar R\nproperty uchar G\nproperty uchar B\nelement face 1\nproperty list uchar int corners",
+    "0 0 0 255 0 0 1 0 0 0 255 0 0 1 0 0 0 255 3 0 2 1",
+  );
+  const names = {
+    Xpos: "x",
+    R: "red",
+    G: "green",
+    B: "blue",
+    corners: "vertex_indices",
+  };
+  const asset = await load(text, { propertyNames: names });
+  expect(asset.indices).toEqual(Uint16Array.of(0, 2, 1));
+  expect(asset.colors).toEqual(
+    Float32Array.of(1, 0, 0, 1, 0, 1, 0, 1, 0, 0, 1, 1),
+  );
+  await expect(
+    load(text, { propertyNames: { ...names, Xpos: "y" } }),
+  ).rejects.toThrow("duplicate PLY property");
+});
