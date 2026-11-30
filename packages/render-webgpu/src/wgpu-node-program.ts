@@ -1,4 +1,4 @@
-import { materialFace } from "@fourjs/render";
+import { renderItemFace } from "@fourjs/render";
 import { wgpuPrimitive } from "./wgpu-material-face.js";
 import {
   createTargetPipeline,
@@ -492,6 +492,18 @@ function nodeExpression(
             context.types[node.right],
           )
         : `(${left} ${operator} ${right})`;
+    }
+    case "ternary": {
+      const type = context.types[node.inputs[node.op === "smoothstep" ? 2 : 0]];
+      const args = node.inputs.map((input) => {
+        const name = "n" + String(input);
+        return (node.op === "clamp" || node.op === "smoothstep") &&
+          context.types[input] !== type
+          ? `${WGSL_TYPES[type]}(${name})`
+          : name;
+      });
+      const op = node.op;
+      return `${op}(${args.join(", ")})`;
     }
     case "mix":
       return `mix(n${String(node.a)}, n${String(node.b)}, n${String(node.t)})`;
@@ -1170,15 +1182,7 @@ export class WgpuNodePipelineStore
       depthTest: frame.depthFormat !== null && materialDepthTest(material),
       depthWrite: frame.depthFormat !== null && material.depthWrite !== false,
       colorWrite: material.colorWrite !== false,
-      face:
-        geometry.topology === "triangle-list"
-          ? materialFace(
-              item.material,
-              item.worldMatrix,
-              false,
-              frame.viewMirrored,
-            )
-          : 0,
+      face: renderItemFace(item, frame.viewMirrored),
       topology: geometry.topology,
       colorFormat: frame.colorFormat,
       depthFormat: frame.depthFormat,
