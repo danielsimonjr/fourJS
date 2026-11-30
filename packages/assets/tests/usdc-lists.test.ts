@@ -3,6 +3,7 @@ import { CrateReader } from "../src/usdc-reader.js";
 import { ModelBudget } from "../src/model-package.js";
 import { composeUsd } from "../src/usd-compose.js";
 import { readFileSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { expect, it } from "vitest";
 import { applyUsdListEdit } from "../src/usd-list.js";
 import { createUsdLoader } from "../src/usd.js";
@@ -61,7 +62,9 @@ it("composes binary sublayer targets in the same order as OpenUSD", async () => 
     readExternalLayer: async (id) => {
       opened.push(id);
       return new Uint8Array(
-        readFileSync(new URL("./fixtures/usd/list-base.usdc", import.meta.url)),
+        await readFile(
+          new URL("./fixtures/usd/list-base.usdc", import.meta.url),
+        ),
       );
     },
   });
