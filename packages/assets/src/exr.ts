@@ -1,4 +1,4 @@
-import { readDeepRow } from "./exr-deep.js";
+import { readDeepChunk } from "./exr-deep.js";
 import { decodeExrDwa } from "./exr-dwa.js";
 import { inflateBlock, unfilter, decodeRle, rejectExr } from "./exr-block.js";
 import { exrPlanes, planeRow, type ExrPlane } from "./exr-layout.js";
@@ -167,7 +167,7 @@ function parseHeader(
     const storage = String.fromCharCode(
       ...bytes.subarray(type.at, type.at + type.size),
     );
-    deep = storage === "deepscanline";
+    deep = storage === "deepscanline" || storage === "deeptile";
     if (!deep && storage !== "scanlineimage" && storage !== "tiledimage")
       rejectExr("Unsupported OpenEXR part type.");
     if (deep) {
@@ -176,11 +176,11 @@ function parseHeader(
         version & 0x200 ||
         view.getInt32(field("version", "int", 4).at, true) !== 1
       )
-        rejectExr("Invalid OpenEXR deep scanline version or flags.");
+        rejectExr("Invalid OpenEXR deep version or flags.");
       if (!multipart)
         partChunks = view.getInt32(field("chunkCount", "int", 4).at, true);
     } else if (!multipart) rejectExr("Invalid OpenEXR deep part type.");
-    tiled = storage === "tiledimage";
+    tiled = storage === "tiledimage" || storage === "deeptile";
   }
   const compression = bytes[field("compression", "compression", 1).at];
   if (deep && compression > 2)
@@ -468,7 +468,8 @@ export function createExrLoader(
         rejectExr("OpenEXR part chunk count does not match its geometry.");
       const tableCount = multipart ? totalChunks : count;
       const prefix = multipart ? 4 : 0;
-      const headerSize = deep ? 28 : tiles ? 20 : 8;
+      const coords = tiles ? 16 : 4;
+      const headerSize = coords + (deep ? 24 : 4);
       const rawMax = channels.reduce(
           (n, c) =>
             n +
@@ -541,24 +542,27 @@ export function createExrLoader(
         )
           rejectExr("Duplicate or misaligned OpenEXR block.");
         seen[index] = 1;
+        const columns = Math.min(blockWidth, level.width - x0Block),
+          rows = Math.min(lines, level.height - y);
         if (deep) {
-          await readDeepRow(
+          await readDeepChunk(
             bytes,
-            offset,
+            offset + coords,
             next,
-            width,
+            columns,
+            rows,
+            tiles ? blockWidth * lines : 0,
             channels,
             compression,
             chroma,
-            data,
-            (height - 1 - y) * width * 4,
+            levelIndex === 0 ? data : undefined,
+            ((height - 1 - y) * width + x0Block) * 4,
+            width * 4,
             working - data.byteLength - offsets.byteLength - seen.byteLength,
           );
           continue;
         }
-        const columns = Math.min(blockWidth, level.width - x0Block),
-          rows = Math.min(lines, level.height - y),
-          planes = exrPlanes(columns, rows, y, channels),
+        const planes = exrPlanes(columns, rows, y, channels),
           rawSize = planes.reduce(
             (sum, p) => sum + p.size * p.width * p.rows,
             0,
