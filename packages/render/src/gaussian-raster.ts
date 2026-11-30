@@ -19,6 +19,8 @@ export function rasterizeGaussianSplats(
   options: {
     depthRange?: DepthRange;
     maximumBytes?: number;
+    /** World transform for radial camera distance under a scaled or sheared model. */
+    localToWorld?: Matrix4;
     localCameraPosition?: Readonly<Pick<Vector3, "x" | "y" | "z">>;
   } = {},
 ) {
@@ -65,6 +67,8 @@ export function rasterizeGaussianSplats(
           accum[at + 3] += weight;
         }
     },
+    options.localCameraPosition,
+    options.localToWorld,
   );
   const data = new Uint8Array(4 * pixels);
   for (let j = 0; j < data.length; j += 4) {
