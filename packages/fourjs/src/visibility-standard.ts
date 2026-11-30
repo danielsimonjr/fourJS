@@ -1,0 +1,58 @@
+import {
+  HEMISPHERE_IRRADIANCE_WGSL,
+  LIGHT_UNIFORM_WGSL,
+  PUNCTUAL_LIGHT_WGSL,
+  STANDARD_DIRECT_LOBE_WGSL,
+} from "@fourjs/render-webgpu";
+import type { StandardMaterial } from "@fourjs/materials";
+
+/** Native direct-light BRDF evaluated on the reconstructed winning primitive. */
+export const standardVisibilityShade = [
+  LIGHT_UNIFORM_WGSL,
+  HEMISPHERE_IRRADIANCE_WGSL,
+  PUNCTUAL_LIGHT_WGSL,
+  "const MIN_ROUGHNESS:f32=0.045;",
+  STANDARD_DIRECT_LOBE_WGSL,
+  `
+fn shade(s:Surface)->vec4f{
+  let n=s.normal;let albedo=s.color.rgb;let metal=s.metalRough.x;let rough=s.metalRough.y;
+  let diffuse=albedo*(1.0-metal);
+  let f0=mix(min(vec3f(1.0),p.emissive.w*s.specular.rgb)*s.specular.a,albedo,metal);
+  let f90=mix(s.specular.a,1.0,metal);let alpha=max(rough,MIN_ROUGHNESS);let alpha2=alpha*alpha*alpha*alpha;
+  var shaded=(lights.ambientColor.xyz+hemisphereAmbient(length(n),n))*diffuse*s.occlusion;
+  var transmit=1.0;
+  if(length(n)>0.0){
+    let v=normalize(lights.cameraPosition.xyz-s.position);
+    transmit=1.0-s.coat.x*(0.04+0.96*pow(1.0-clamp(dot(s.coatNormal,v),0.0,1.0),5.0));shaded*=transmit;
+    let l=-lights.lightDirection.xyz;let nl=dot(n,l);
+    if(nl>0.0 || (s.coat.x>0 && dot(s.coatNormal,l)>0)){shaded+=layeredLobe(n,v,l,nl,diffuse,f0,f90,alpha2,s.coat.xy,s.coatNormal,s.sheen,vec4f(0),vec4f(0))*lights.lightColor.xyz;}
+    for(var i=0;i<i32(lights.counts.x);i++){let point=punctualLight(i,s.position);let nd=dot(n,point.direction);
+      if(nd>0.0 || (s.coat.x>0 && dot(s.coatNormal,point.direction)>0)){shaded+=layeredLobe(n,v,point.direction,nd,diffuse,f0,f90,alpha2,s.coat.xy,s.coatNormal,s.sheen,vec4f(0),vec4f(0))*point.irradiance;}
+    }
+  }
+  return vec4f(shaded+transmit*s.emission,s.color.a);
+}`,
+].join("\n");
+
+/** Packs the physical parameters and UV transforms into the resolve's shared draw block. */
+export function writeVisibilityStandard(
+  p: Float32Array,
+  m: StandardMaterial,
+): void {
+  p.set([m.metalness, m.roughness, m.alphaCutoff ?? -1, Number(m.unlit)], 52);
+  p.set([...m.emissive, m.dielectricReflectance], 56);
+  p.set([...m.specularColor, m.specularIntensity], 60);
+  p.set(
+    [
+      m.clearcoat,
+      m.clearcoatRoughness,
+      m.clearcoatNormalScale,
+      Number(m.clearcoatNormalMapFlipY),
+    ],
+    64,
+  );
+  p.set([...m.sheenColor, m.sheenRoughness], 68);
+  p.set([m.normalScale, Number(m.normalMapFlipY), m.occlusionStrength], 176);
+  if (m.textureTransformRows)
+    p.set(m.textureTransformRows.subarray(0, 104), 72);
+}

@@ -256,8 +256,24 @@ export function surfaceBindingWgsl(
   return lines.join("\n");
 }
 
+/** Tangent basis construction shared by native forward and reconstructed material normals. */
+export const STANDARD_SURFACE_TANGENT_WGSL = `fn surfaceTangent(n:vec3<f32>,authored:vec4<f32>,dx:vec3<f32>,dy:vec3<f32>,ux:vec2<f32>,uy:vec2<f32>)->vec4<f32>{
+  var t = authored.xyz-n*dot(n,authored.xyz);
+  var handed=authored.w;
+  if(dot(t,t)<1e-10){
+    var determinantUV=ux.x*uy.y-ux.y*uy.x;
+    t=(dx*uy.y-dy*ux.y)*sign(determinantUV);
+    t=t-n*dot(t,n);
+    handed=sign(determinantUV*dot(cross(dx,dy),n));
+
+  }
+  if(dot(t,t)<1e-10){return vec4<f32>(0.0);}
+  return vec4<f32>(normalize(t),handed);
+}
+`;
+
 /** `gl-standard.ts`'s `mappedNormal`, ported (derivatives passed in, uniform flow). */
-const MAPPED_NORMAL_WGSL = `fn mappedNormal(n:vec3<f32>,authored:vec4<f32>,dx:vec3<f32>,dy:vec3<f32>,ux:vec2<f32>,uy:vec2<f32>,sampled:vec3<f32>,scale:f32,flipY:bool)->vec3<f32>{
+export const MAPPED_NORMAL_WGSL = `fn mappedNormal(n:vec3<f32>,authored:vec4<f32>,dx:vec3<f32>,dy:vec3<f32>,ux:vec2<f32>,uy:vec2<f32>,sampled:vec3<f32>,scale:f32,flipY:bool)->vec3<f32>{
   let frame=surfaceTangent(n,authored,dx,dy,ux,uy);
   if(frame.w==0.0){return n;}
   let sampledNormal=sampled*2.0-vec3<f32>(1.0);
@@ -403,6 +419,66 @@ fn environmentLobe(n: vec3<f32>, v: vec3<f32>, diffuse: vec3<f32>, backColor:vec
   return lights.counts.y*((irradiance*diffuse+backIrradiance*backColor)*(1.0-fresnel)/32.0 + radiance*fresnel/max(weight,1e-5));
 }`;
 
+/** Direct GGX and Lambert lobes shared by the forward and visibility-buffer material evaluators. */
+export const STANDARD_DIRECT_LOBE_WGSL = `fn directLobe(
+  n : vec3<f32>,
+  v : vec3<f32>,
+  l : vec3<f32>,
+  nDotL : f32,
+  diffuseColor : vec3<f32>,
+  f0 : vec3<f32>,
+  f90 : f32,
+  alpha2 : f32, film:vec4<f32>, aniso:vec4<f32>,
+) -> vec3<f32> {
+  let h = normalize(l + v);
+  let nDotV = max(dot(n, v), 1e-4);
+  let nDotH = max(dot(n, h), 0.0);
+  let vDotH = clamp(dot(v, h), 0.0, 1.0);
+
+  let denominator = nDotH * nDotH * (alpha2 - 1.0) + 1.0;
+  var distribution = alpha2 / max(denominator * denominator, 1e-8);
+
+  let visibilityV = nDotL * sqrt(nDotV * nDotV * (1.0 - alpha2) + alpha2);
+  let visibilityL = nDotV * sqrt(nDotL * nDotL * (1.0 - alpha2) + alpha2);
+  var visibility = 0.5 / max(visibilityV + visibilityL, 1e-6);
+
+  if(aniso.w>0.0){
+    let tangent=aniso.xyz;
+    let bitangent=cross(n,tangent);
+    let alphaB=sqrt(alpha2);
+    let alphaT=mix(alphaB,1.0,aniso.w*aniso.w);
+    let ellipse=vec3<f32>(dot(tangent,h)/alphaT,dot(bitangent,h)/alphaB,nDotH);
+    let e=dot(ellipse,ellipse);
+    distribution=1.0/max(alphaT*alphaB*e*e,1e-8);
+    let lambdaV=nDotL*length(vec3<f32>(alphaT*dot(tangent,v),alphaB*dot(bitangent,v),nDotV));
+    let lambdaL=nDotV*length(vec3<f32>(alphaT*dot(tangent,l),alphaB*dot(bitangent,l),nDotL));
+    visibility=0.5/max(lambdaV+lambdaL,1e-6);
+  }
+  let fresnel = f0 + (vec3<f32>(f90) - f0) * pow(1.0 - vDotH, 5.0);
+  let specular = vec3<f32>(distribution * visibility) * mix(fresnel,film.rgb,film.a);
+
+  return diffuseColor + specular;
+}
+
+fn layeredLobe(n:vec3<f32>, v:vec3<f32>, l:vec3<f32>, nDotL:f32, diffuseColor:vec3<f32>, f0:vec3<f32>, f90:f32, alpha2:f32, coat:vec2<f32>,coatNormal:vec3<f32>,sheen:vec4<f32>,film:vec4<f32>,aniso:vec4<f32>) -> vec3<f32> {
+  let baseDot=max(nDotL,0.0);
+  let coatDot=max(dot(coatNormal,l),0.0);
+  var base = baseDot * directLobe(n,v,l,baseDot,diffuseColor,f0,f90,alpha2,film,aniso);
+  if (any(sheen.rgb>vec3<f32>(0.0)) && baseDot>0.0) {
+    let invAlpha=1.0/max(sheen.a*sheen.a,0.0049);
+    let nh=clamp(dot(n,normalize(v+l)),0.0,1.0);
+    let nv=max(dot(n,v),0.0);
+    let d=(2.0+invAlpha)*pow(max(1.0-nh*nh,0.0),0.5*invAlpha)*0.5;
+    base=base*(1.0-0.157*max(max(sheen.r,sheen.g),sheen.b))+
+      sheen.rgb*baseDot*d/max(4.0*(baseDot+nv-baseDot*nv),1e-6);
+  }
+  if(coat.x==0.0) { return base; }
+  let fresnel = 0.04 + 0.96 * pow(1.0 - clamp(dot(coatNormal,v),0.0,1.0),5.0);
+  let r=max(coat.y,MIN_ROUGHNESS);
+  return base*(1.0-coat.x*fresnel) + coat.x*
+    coatDot * directLobe(coatNormal,v,l,coatDot,vec3<f32>(0.0),vec3<f32>(0.04),1.0,r*r*r*r,vec4<f32>(0.0),vec4<f32>(0.0));
+}`;
+
 /**
  * The standard WGSL module for one variant quadruple — the lit family's
  * (`normals`, `map`, WP-R1.7's `shadow`) plus §59's packed metallic-roughness
@@ -508,19 +584,7 @@ ${environment ? ENVIRONMENT_WGSL : ""}
 
 ${IRIDESCENCE_WGSL}
 
-fn surfaceTangent(n:vec3<f32>,authored:vec4<f32>,dx:vec3<f32>,dy:vec3<f32>,ux:vec2<f32>,uy:vec2<f32>)->vec4<f32>{
-  var t = authored.xyz-n*dot(n,authored.xyz);
-  var handed=authored.w;
-  if(dot(t,t)<1e-10){
-    var determinantUV=ux.x*uy.y-ux.y*uy.x;
-    t=(dx*uy.y-dy*ux.y)*sign(determinantUV);
-    t=t-n*dot(t,n);
-    handed=sign(determinantUV*dot(cross(dx,dy),n));
-
-  }
-  if(dot(t,t)<1e-10){return vec4<f32>(0.0);}
-  return vec4<f32>(normalize(t),handed);
-}
+${STANDARD_SURFACE_TANGENT_WGSL}
 fn anisotropyFrame(n:vec3<f32>,authored:vec4<f32>,dx:vec3<f32>,dy:vec3<f32>,ux:vec2<f32>,uy:vec2<f32>,sampleValue:vec3<f32>,factors:vec4<f32>)->vec4<f32>{
   if(factors.x<=0.0){return vec4<f32>(0.0);}
   var frame=surfaceTangent(n,authored,dx,dy,ux,uy);
@@ -533,64 +597,7 @@ fn anisotropyFrame(n:vec3<f32>,authored:vec4<f32>,dx:vec3<f32>,dy:vec3<f32>,ux:v
   var rotated=vec2<f32>(factors.y*dir.x-factors.z*dir.y,factors.z*dir.x+factors.y*dir.y);
   return vec4<f32>(t*rotated.x+b*rotated.y,factors.x*sampleValue.b);
 }
-fn directLobe(
-  n : vec3<f32>,
-  v : vec3<f32>,
-  l : vec3<f32>,
-  nDotL : f32,
-  diffuseColor : vec3<f32>,
-  f0 : vec3<f32>,
-  f90 : f32,
-  alpha2 : f32, film:vec4<f32>, aniso:vec4<f32>,
-) -> vec3<f32> {
-  let h = normalize(l + v);
-  let nDotV = max(dot(n, v), 1e-4);
-  let nDotH = max(dot(n, h), 0.0);
-  let vDotH = clamp(dot(v, h), 0.0, 1.0);
-
-  let denominator = nDotH * nDotH * (alpha2 - 1.0) + 1.0;
-  var distribution = alpha2 / max(denominator * denominator, 1e-8);
-
-  let visibilityV = nDotL * sqrt(nDotV * nDotV * (1.0 - alpha2) + alpha2);
-  let visibilityL = nDotV * sqrt(nDotL * nDotL * (1.0 - alpha2) + alpha2);
-  var visibility = 0.5 / max(visibilityV + visibilityL, 1e-6);
-
-  if(aniso.w>0.0){
-    let tangent=aniso.xyz;
-    let bitangent=cross(n,tangent);
-    let alphaB=sqrt(alpha2);
-    let alphaT=mix(alphaB,1.0,aniso.w*aniso.w);
-    let ellipse=vec3<f32>(dot(tangent,h)/alphaT,dot(bitangent,h)/alphaB,nDotH);
-    let e=dot(ellipse,ellipse);
-    distribution=1.0/max(alphaT*alphaB*e*e,1e-8);
-    let lambdaV=nDotL*length(vec3<f32>(alphaT*dot(tangent,v),alphaB*dot(bitangent,v),nDotV));
-    let lambdaL=nDotV*length(vec3<f32>(alphaT*dot(tangent,l),alphaB*dot(bitangent,l),nDotL));
-    visibility=0.5/max(lambdaV+lambdaL,1e-6);
-  }
-  let fresnel = f0 + (vec3<f32>(f90) - f0) * pow(1.0 - vDotH, 5.0);
-  let specular = vec3<f32>(distribution * visibility) * mix(fresnel,film.rgb,film.a);
-
-  return diffuseColor + specular;
-}
-
-fn layeredLobe(n:vec3<f32>, v:vec3<f32>, l:vec3<f32>, nDotL:f32, diffuseColor:vec3<f32>, f0:vec3<f32>, f90:f32, alpha2:f32, coat:vec2<f32>,coatNormal:vec3<f32>,sheen:vec4<f32>,film:vec4<f32>,aniso:vec4<f32>) -> vec3<f32> {
-  let baseDot=max(nDotL,0.0);
-  let coatDot=max(dot(coatNormal,l),0.0);
-  var base = baseDot * directLobe(n,v,l,baseDot,diffuseColor,f0,f90,alpha2,film,aniso);
-  if (any(sheen.rgb>vec3<f32>(0.0)) && baseDot>0.0) {
-    let invAlpha=1.0/max(sheen.a*sheen.a,0.0049);
-    let nh=clamp(dot(n,normalize(v+l)),0.0,1.0);
-    let nv=max(dot(n,v),0.0);
-    let d=(2.0+invAlpha)*pow(max(1.0-nh*nh,0.0),0.5*invAlpha)*0.5;
-    base=base*(1.0-0.157*max(max(sheen.r,sheen.g),sheen.b))+
-      sheen.rgb*baseDot*d/max(4.0*(baseDot+nv-baseDot*nv),1e-6);
-  }
-  if(coat.x==0.0) { return base; }
-  let fresnel = 0.04 + 0.96 * pow(1.0 - clamp(dot(coatNormal,v),0.0,1.0),5.0);
-  let r=max(coat.y,MIN_ROUGHNESS);
-  return base*(1.0-coat.x*fresnel) + coat.x*
-    coatDot * directLobe(coatNormal,v,l,coatDot,vec3<f32>(0.0),vec3<f32>(0.04),1.0,r*r*r*r,vec4<f32>(0.0),vec4<f32>(0.0));
-}
+${STANDARD_DIRECT_LOBE_WGSL}
 
 ${
   surface.transmission

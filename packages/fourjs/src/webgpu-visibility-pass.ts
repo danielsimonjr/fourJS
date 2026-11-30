@@ -1,6 +1,14 @@
+import {
+  standardVisibilityShade,
+  writeVisibilityStandard,
+} from "./visibility-standard.js";
 import type { BufferGeometry } from "@fourjs/geometry";
 import { Matrix3, Matrix4, type ColorRGBA } from "@fourjs/math";
-import { LitMaterial, type UnlitMaterial } from "@fourjs/materials";
+import {
+  LitMaterial,
+  StandardMaterial,
+  type UnlitMaterial,
+} from "@fourjs/materials";
 import {
   Mesh,
   collectSceneLights,
@@ -18,6 +26,8 @@ import {
   GPU_SHADER_STAGE,
   GPU_TEXTURE_USAGE,
   type GpuBindGroup,
+  type GpuBindGroupEntry,
+  type GpuBindGroupLayoutEntry,
   type GpuBindGroupLayout,
   type GpuBuffer,
   type GpuDevice,
@@ -35,13 +45,13 @@ import {
 /** One opaque static mesh and its optional WGSL material evaluation on the reconstructed surface. */
 export interface VisibilityDraw {
   readonly source:
-    | Mesh<UnlitMaterial | LitMaterial>
-    | WebgpuMeshletDraw<UnlitMaterial | LitMaterial>;
+    | Mesh<UnlitMaterial | LitMaterial | StandardMaterial>
+    | WebgpuMeshletDraw<UnlitMaterial | LitMaterial | StandardMaterial>;
   /** WGSL defining fn shade(s: Surface) -> vec4f. Surface exposes world position/normal, UV, color, barycentrics and primitive/object IDs. */
   readonly shade?: string;
   /** Meshlet visibility options for this view, including an optional opaque depth pyramid. */
   readonly meshletOptions?: Parameters<
-    WebgpuMeshletDraw<UnlitMaterial | LitMaterial>["update"]
+    WebgpuMeshletDraw<UnlitMaterial | LitMaterial | StandardMaterial>["update"]
   >[2];
 }
 interface Streams {
@@ -84,13 +94,17 @@ function buffer(
 /** Hardware primitive-ID rasterization and perspective-correct material resolve for opaque static triangles. */
 export class WebgpuVisibilityPass {
   readonly #streams = new Map<BufferGeometry, Streams>();
-  readonly #draws = new Map<Mesh<UnlitMaterial | LitMaterial>, DrawState>();
+  readonly #draws = new Map<
+    Mesh<UnlitMaterial | LitMaterial | StandardMaterial>,
+    DrawState
+  >();
   readonly #pipelines = new Map<string, GpuRenderPipeline>();
   readonly #viewProjection = new Matrix4();
   readonly #matrix = new Matrix4();
   readonly #normal = new Matrix3();
-  readonly #params = new Float32Array(52);
+  readonly #params = new Float32Array(180);
   #device?: GpuDevice;
+  readonly #physicalLayouts = new Map<number, GpuBindGroupLayout>();
   #geometryLayout?: GpuBindGroupLayout;
   #idLayout?: GpuBindGroupLayout;
   #ids?: GpuTexture;
@@ -157,11 +171,36 @@ export class WebgpuVisibilityPass {
     this.#width = width;
     this.#height = height;
   }
+  #physicalLayout(device: GpuDevice, mask: number): GpuBindGroupLayout {
+    let layout = this.#physicalLayouts.get(mask);
+    if (!layout) {
+      const entries: GpuBindGroupLayoutEntry[] = [];
+      for (let i = 0; i < 11; i++)
+        if (mask & (1 << i)) {
+          entries.push(
+            {
+              binding: 2 * i,
+              visibility: GPU_SHADER_STAGE.FRAGMENT,
+              texture: { sampleType: "float", viewDimension: "2d" },
+            },
+            {
+              binding: 2 * i + 1,
+              visibility: GPU_SHADER_STAGE.FRAGMENT,
+              sampler: { type: "filtering" },
+            },
+          );
+        }
+      layout = device.createBindGroupLayout({ entries });
+      this.#physicalLayouts.set(mask, layout);
+    }
+    return layout;
+  }
   #pipeline(
     ctx: Context,
     phase: "id" | "resolve",
     mapped = false,
     shade = flat,
+    maps = 0,
   ): GpuRenderPipeline {
     const { device, attachment } = ctx,
       id = phase === "id",
@@ -170,17 +209,19 @@ export class WebgpuVisibilityPass {
       phase,
       id ? attachment.depthFormat : format,
       mapped,
+      maps,
       shade,
     ]);
     let pipeline = this.#pipelines.get(key);
     if (!pipeline) {
       const code = id
-        ? visibilityIdShader
-        : visibilityResolveShader(mapped, shade);
+        ? visibilityIdShader(mapped)
+        : visibilityResolveShader(mapped, shade, maps);
       const module = device.createShaderModule({ code });
       const layouts = [this.#geometryLayout!];
       if (!id) layouts.push(this.#idLayout!);
       if (mapped) layouts.push(ctx.textureLayout);
+      if (maps) layouts.push(this.#physicalLayout(device, maps));
       pipeline = device.createRenderPipeline({
         layout: device.createPipelineLayout({ bindGroupLayouts: layouts }),
         vertex: { module, entryPoint: "vs", buffers: [] },
@@ -207,15 +248,17 @@ export class WebgpuVisibilityPass {
   #stream(ctx: Context, g: BufferGeometry): Streams {
     let record = this.#streams.get(g);
     if (record?.version === g.version) return record;
-    const v = new Float32Array(g.vertexCount * 16);
+    const v = new Float32Array(g.vertexCount * 20);
     for (let i = 0; i < g.vertexCount; i++) {
-      const j = i * 16;
+      const j = i * 20;
       v.set(g.positions.subarray(i * 3, i * 3 + 3), j);
       v[j + 3] = 1;
       if (g.normals) v.set(g.normals.subarray(i * 3, i * 3 + 3), j + 4);
       if (g.colors) v.set(g.colors.subarray(i * 4, i * 4 + 4), j + 8);
       else v.fill(1, j + 8, j + 12);
       if (g.uvs) v.set(g.uvs.subarray(i * 2, i * 2 + 2), j + 12);
+      if (g.tangents) v.set(g.tangents.subarray(i * 4, i * 4 + 4), j + 16);
+      if (g.uvs1) v.set(g.uvs1.subarray(i * 2, i * 2 + 2), j + 14);
     }
     const vertices = buffer(ctx.device, v, GPU_BUFFER_USAGE.STORAGE);
     let indices: GpuBuffer;
@@ -239,7 +282,7 @@ export class WebgpuVisibilityPass {
   }
   #state(
     ctx: Context,
-    mesh: Mesh<UnlitMaterial | LitMaterial>,
+    mesh: Mesh<UnlitMaterial | LitMaterial | StandardMaterial>,
     id: number,
     opacity: number,
   ): DrawState {
@@ -251,7 +294,17 @@ export class WebgpuVisibilityPass {
     const normals = this.#normal.getNormalMatrix(world).elements;
     for (let i = 0; i < 3; i++)
       p.set(normals.subarray(i * 3, i * 3 + 3), 32 + i * 4);
-    p.set(mesh.material.color, 44);
+    const material = mesh.material;
+    p.fill(0, 52);
+    p[54] = -1;
+    p.set(
+      material instanceof StandardMaterial
+        ? material.baseColor
+        : material.color,
+      44,
+    );
+    if (material instanceof StandardMaterial)
+      writeVisibilityStandard(p, material);
     p[47] *= opacity * mesh.material.opacity;
     p[48] = this.#width;
     p[49] = this.#height;
@@ -333,7 +386,9 @@ export class WebgpuVisibilityPass {
       camera.projectionMatrix,
       camera.viewMatrix,
     );
-    const active = new Set<Mesh<UnlitMaterial | LitMaterial>>(),
+    const active = new Set<
+        Mesh<UnlitMaterial | LitMaterial | StandardMaterial>
+      >(),
       geometries = new Set<BufferGeometry>();
     const items = [];
     let litReady = false;
@@ -354,9 +409,22 @@ export class WebgpuVisibilityPass {
         throw new RangeError(
           "Visibility shading requires opaque depth-tested, depth-writing triangle meshes.",
         );
+      if (
+        m instanceof StandardMaterial &&
+        (m.transmission > 0 ||
+          m.diffuseTransmission > 0 ||
+          m.anisotropy > 0 ||
+          m.iridescence > 0)
+      )
+        throw new RangeError(
+          "Transmission, anisotropy and iridescence require the forward renderer.",
+        );
       if (m instanceof LitMaterial && m.shadowOnly)
         throw new RangeError("Shadow-only materials require a shadow pass.");
-      if (m instanceof LitMaterial && !litReady) {
+      if (
+        (m instanceof LitMaterial || m instanceof StandardMaterial) &&
+        !litReady
+      ) {
         let root: Node = mesh;
         while (root.parent) root = root.parent;
         const eye = resolveWorldTransform(camera).elements;
@@ -386,6 +454,46 @@ export class WebgpuVisibilityPass {
       if (opacity <= 0) continue;
       const map = m.map ? context.texture(m.map) : null;
       if (m.map && !map) continue;
+      let maps = 0,
+        unavailable = false;
+      const entries: GpuBindGroupEntry[] = [];
+      if (m instanceof StandardMaterial) {
+        const sources = [
+          m.metalRoughnessMap,
+          m.emissiveMap,
+          m.normalMap,
+          m.occlusionMap,
+          m.specularIntensityMap,
+          m.specularColorMap,
+          m.clearcoatMap,
+          m.clearcoatRoughnessMap,
+          m.clearcoatNormalMap,
+          m.sheenColorMap,
+          m.sheenRoughnessMap,
+        ];
+        for (const [i, source] of sources.entries()) {
+          if (!source) continue;
+          const sample = context.sample(source);
+          if (!sample) {
+            unavailable = true;
+            break;
+          }
+          maps |= 1 << i;
+          entries.push(
+            { binding: 2 * i, resource: sample.view },
+            { binding: 2 * i + 1, resource: sample.sampler },
+          );
+        }
+      }
+      if (unavailable) continue;
+      const physical = maps
+        ? device.createBindGroup({
+            layout: this.#physicalLayout(device, maps),
+            entries,
+          })
+        : null;
+      const maskMap =
+        m instanceof StandardMaterial && m.alphaCutoff !== null ? map : null;
       if (clusters) {
         if (clusters.renderer !== this.renderer)
           throw new RangeError("Meshlet draw belongs to another renderer.");
@@ -397,13 +505,22 @@ export class WebgpuVisibilityPass {
         group: this.#state(context, mesh, index + 1, opacity).group,
         scissor: this.#scissor(g),
         clusters,
+        physical,
+        maskMap,
+        idPipeline: this.#pipeline(context, "id", !!maskMap),
         count: g.drawCount,
         map,
         pipeline: this.#pipeline(
           context,
           "resolve",
           !!map,
-          item.shade ?? (m instanceof LitMaterial ? lambert : flat),
+          item.shade ??
+            (m instanceof LitMaterial
+              ? lambert
+              : m instanceof StandardMaterial && !m.unlit
+                ? standardVisibilityShade
+                : flat),
+          maps,
         ),
       });
     }
@@ -435,9 +552,11 @@ export class WebgpuVisibilityPass {
         depthStoreOp: "store",
       },
     });
-    ids.setPipeline(this.#pipeline(context, "id"));
+
     for (const item of items) {
+      ids.setPipeline(item.idPipeline);
       ids.setBindGroup(0, item.group);
+      if (item.maskMap) ids.setBindGroup(1, item.maskMap);
       if (item.clusters) item.clusters.drawVisibleTriangles(ids);
       else ids.draw(item.count);
     }
@@ -458,6 +577,7 @@ export class WebgpuVisibilityPass {
       resolve.setBindGroup(0, item.group);
       resolve.setBindGroup(1, this.#idGroup!);
       if (item.map) resolve.setBindGroup(2, item.map);
+      if (item.physical) resolve.setBindGroup(item.map ? 3 : 2, item.physical);
       resolve.draw(3);
     }
     resolve.end();
@@ -473,6 +593,7 @@ export class WebgpuVisibilityPass {
     this.#streams.clear();
     this.#draws.clear();
     this.#pipelines.clear();
+    this.#physicalLayouts.clear();
     this.#ids?.destroy?.();
     this.#width = this.#height = 0;
   }

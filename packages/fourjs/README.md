@@ -292,7 +292,7 @@ For occlusion, render opaque occluders into a full `depthTexture: true` target, 
 
 ### Primitive visibility and material resolve
 
-`WebgpuVisibilityPass` rasterizes object and triangle IDs into an integer attachment and writes the nearest surface depth to the supplied render target. A second pass reconstructs perspective-correct attributes for each winning primitive. It supports native opaque `UnlitMaterial` and Lambert `LitMaterial`, including their 2D color maps. Lit surfaces use the scene's ambient, hemisphere, light-probe, directional, point, and spot lighting. Supply `{ lights }` to override the light collection when composing independent scenes.
+`WebgpuVisibilityPass` rasterizes object and triangle IDs into an integer attachment and writes the nearest surface depth to the supplied render target. A second pass reconstructs perspective-correct attributes for each winning primitive. It supports native opaque `UnlitMaterial`, Lambert `LitMaterial`, and direct-lit metallic-roughness `StandardMaterial`. Lit surfaces use the scene's ambient, hemisphere, light-probe, directional, point, and spot lighting. Supply `{ lights }` to override the light collection when composing independent scenes.
 
 ```ts
 const visibility = new WebgpuVisibilityPass(renderer);
@@ -302,7 +302,7 @@ visibility.render(target, camera, [
 ]);
 ```
 
-A draw can supply a WGSL `shade(s: Surface) -> vec4f` function to evaluate its material from world position, world normal, UV, textured color, barycentric weights, and integer object and triangle IDs. Object IDs start at one in draw-list order. Triangle IDs refer to the submitted index stream, including each meshlet level's offset. The target must have depth and no stencil. This path handles static opaque triangles in a full-target viewport. Use the forward renderer for blending, shadow reception, animation deformation and StandardMaterial PBR. Dispose the pass to release its cached streams, uniforms and ID attachment.
+A draw can supply a WGSL `shade(s: Surface) -> vec4f` function to evaluate its material from world position, world normal, UV, textured color, barycentric weights, and integer object and triangle IDs. Object IDs start at one in draw-list order. Triangle IDs refer to the submitted index stream, including each meshlet level's offset. The target must have depth and no stencil. This path handles static opaque triangles in a full-target viewport. Use the forward renderer for blending, shadow reception, image-based lighting, transmission, iridescence, anisotropy, and animation deformation. Standard surfaces use the native GGX lighting functions, IOR, emissive color, specular tint, clearcoat, and sheen. Base-color, metal/roughness, emissive, normal, ambient-occlusion, specular, clearcoat and sheen maps retain their UV set, transform and sampler. Alpha cutoffs are evaluated while writing IDs so underlying primitives remain visible through cutouts. Dispose the pass to release its cached streams, uniforms and ID attachment.
 
 ## Direction arrows
 

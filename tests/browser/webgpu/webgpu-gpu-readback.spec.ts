@@ -69,3 +69,17 @@ test("visibility material resolve agrees with native perspective interpolation, 
     ["0,0,0", "0,0,255", "0,255,255", "255,0,255", "255,255,255"].sort(),
   );
 });
+
+test("visibility resolves metallic-roughness, layered direct lights and alpha-tested front surfaces", async ({
+  page,
+}) => {
+  const frames = await page.evaluate(() =>
+    window.fourVisibilityStandardProbe!(),
+  );
+  expect(frames.map((f) => f.max)).toEqual([0, 0, 0, 0, 0, 0, 0, 0]);
+  expect(frames[0].pixels).not.toEqual(frames[1].pixels);
+  expect(frames[2].pixels[0]).toEqual([0, 0, 255]);
+  expect(frames[3].pixels[1]).toEqual([0, 0, 255]);
+  expect(frames[3].pixels[0]).not.toEqual(frames[4].pixels[0]);
+  expect(frames[5].pixels[0]).not.toEqual(frames[3].pixels[0]);
+});
