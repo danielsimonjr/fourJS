@@ -940,7 +940,7 @@ describe("instantiateGltf: one-target morph (RFC 0003 WP-SK.4)", () => {
       scene: 0,
     });
     const mesh = instantiateGltf(asset).nodes[0] as Mesh;
-    expect(Array.from(mesh.geometry.positions1 ?? [])).toEqual([
+    expect(Array.from(mesh.bindGeometry.positions1 ?? [])).toEqual([
       0, 1, 0, 1, 1, 0, 0, 2, 0,
     ]);
     const weights = mesh.getComponent(MorphWeights);

@@ -52,6 +52,8 @@ scene.add(decal);
 
 _Corrected 2026-08-09 (gap `R-26`): this section listed only `BufferGeometry` and "`boxGeometry`, `planeGeometry`, and `circleGeometry2D`", and the section below said the path model and tessellation were "staged / not yet implemented". Both shipped — tessellation on 2026-08-09 (`R-25`), the path model the same day (`R-24`), and the SVG bridge with this change._
 
+Store absolute tangent directions as three floats per vertex in `tangents1` and in each additional morph target's `tangents` array. All poses share the base tangent's handedness. CPU skinning blends these directions in bind space before applying the joint palette.
+
 ## Mesh simplification
 
 `splitMeshEdges(source, cutoffAngle, keepNormals = true)` retains indexed triangles and duplicates only vertices whose incident faces form separate shading groups. The cutoff angle is in radians. Nonindexed input first welds exact attribute matches, preserving authored seams. When rebuilding all base normals, welding disregards the old base normals. Base normals on split vertices are area-weighted. Unaffected vertices keep their authored normals unless `keepNormals` is false. Meshes without a normal stream retain that layout. Triangle order and all UV, skin, tangent and absolute morph streams are preserved.

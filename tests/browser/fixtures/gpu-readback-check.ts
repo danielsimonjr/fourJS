@@ -33,6 +33,21 @@ export function registerGpuReadbackTest(): void {
     });
   });
 
+  test("Gaussian splats blend in depth order with anisotropic falloff", async ({
+    page,
+  }, info) => {
+    const [center, major, minor] = await page.evaluate(
+      (b) => window.fourGaussianProbe!(b as "webgl" | "webgpu"),
+      info.project.name === "webgpu" ? "webgpu" : "webgl",
+    );
+    expect(center[0]).toBeGreaterThan(115);
+    expect(center[2]).toBeGreaterThan(115);
+    expect(Math.abs(center[0] - center[2])).toBeLessThan(8);
+    expect(center[1]).toBe(0);
+    expect(major[0]).toBeGreaterThan(35);
+    expect(major[0]).toBeLessThan(center[0]);
+    expect(minor.slice(0, 3)).toEqual([0, 0, 0]);
+  });
   test("planar reflection reverses the objects and clips across the mirror surface", async ({
     page,
   }, info) => {
@@ -271,6 +286,12 @@ export function registerGpuReadbackTest(): void {
       (b) => window.fourNormalFramesProbe!(b as "webgl" | "webgpu"),
       info.project.name === "webgpu" ? "webgpu" : "webgl",
     );
+    expect(r.morphRest).toBe(r.authored);
+    expect(r.morphTurned).toBe(r.turned);
+    expect(r.morphHalf).toBeGreaterThan(r.morphTurned);
+    expect(r.morphHalf).toBeLessThan(r.morphRest);
+    expect(r.morphMoved).toBe(0);
+    expect([r.morphHit, r.movedHit]).toEqual([true, false]);
     expect(Math.abs(r.authored - r.derivative)).toBeLessThanOrEqual(2);
     expect(r.authored).toBeGreaterThan(r.turned + 10);
     expect(r.mirrored).toBeGreaterThan(r.flipped + 15);

@@ -1,5 +1,5 @@
 import { BufferGeometry, planeGeometry } from "@fourjs/geometry";
-import { UnlitMaterial } from "@fourjs/materials";
+import { StandardMaterial, UnlitMaterial } from "@fourjs/materials";
 import { Plane, Vector3 } from "@fourjs/math";
 import {
   Bone,
@@ -112,3 +112,33 @@ it("evaluates active morph and skin deformations before intersecting primitives"
   expect(build().geometry.vertexCount).toBe(0);
   clip.dispose();
 });
+
+it.each(["unlit", "standard"] as const)(
+  "clips independent tangent poses once for %s surfaces, retaining handedness",
+  (kind) => {
+    const positions = Float32Array.of(-1, 0, 0, 1, 0, 0);
+    const geometry = new BufferGeometry({
+      mode: "lines",
+      positions,
+      tangents: Float32Array.of(1, 0, 0, -1, 1, 0, 0, -1),
+      tangents1: Float32Array.of(0, 1, 0, 0, 1, 0),
+      extraMorphTargets: [
+        { positions, tangents: Float32Array.of(0, 0, 1, 0, 0, 1) },
+      ],
+    });
+    const material =
+      kind === "unlit" ? new UnlitMaterial() : new StandardMaterial();
+    const scene = new Scene();
+    const mesh = new Mesh(geometry, material);
+    mesh.addComponent(new MorphWeights([0.5, 0.25]));
+    scene.add(mesh);
+    const clip = setMaterialClippingPlanes(material, [plane()]);
+    const item = buildRenderList(scene, [])[0];
+    expect(item.kind).toBe(kind);
+    expect(Array.from(item.geometry.positions)).toEqual([0, 0, 0, 1, 0, 0]);
+    expect(Array.from(item.geometry.tangents!)).toEqual([
+      0.25, 0.5, 0.25, -1, 0.25, 0.5, 0.25, -1,
+    ]);
+    clip.dispose();
+  },
+);
