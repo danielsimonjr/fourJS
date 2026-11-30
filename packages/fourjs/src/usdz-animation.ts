@@ -91,8 +91,11 @@ export function usdAnimation(
               throw new RangeError(
                 "USD animation exceeds one million samples per curved channel.",
               );
+            let previous = start;
             for (let j = 1; j < steps; j++) {
               const at = start + (time - start) * (j / steps);
+              if (at <= previous || at >= time) continue;
+              previous = at;
               samples.push(
                 String(at) + ": " + encode(track.sample(at, scratch)),
               );

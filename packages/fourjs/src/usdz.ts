@@ -24,9 +24,9 @@ function tuples(values: ArrayLike<number>, width: number): string {
   return out.join(", ");
 }
 
-/** Quick Look placement properties written on the default USD scene prim. */
+/** Options for scene animation and Quick Look placement. */
 export interface UsdzExportOptions {
-  /** Linear or stepped position, rotation and scale tracks for the stage timeline. */
+  /** Position, rotation and scale tracks for the stage timeline. */
   readonly animation?: MeshSceneClip;
   /** Samples per second for curved transform tracks. Defaults to 60. */
   readonly animationSampleRate?: number;

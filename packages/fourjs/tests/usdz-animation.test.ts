@@ -88,3 +88,24 @@ it("bakes Hermite interpolation between authored transform keys", () => {
   expect(() => write(Infinity)).toThrow("finite and positive");
   expect(() => write(1e9)).toThrow("one million");
 });
+
+it("keeps time sample keys unique when only the endpoints are representable", () => {
+  const start = 2 ** 48;
+  const end = start + 1 / 16;
+  const track = new AnimationTrack({
+    path: "transform.position",
+    interpolation: "cubic",
+    adapter: vector3Adapter,
+    times: [start, end],
+    values: [new Vector3(), new Vector3(1, 0, 0)],
+  });
+  const clip = new AnimationClip({ name: "adjacent", tracks: [track] });
+  const bytes = exportMeshSceneUsdz(new Group(), { animation: { clip } });
+  expect(new TextDecoder().decode(bytes)).toContain(
+    "xformOp:translate.timeSamples = {" +
+      start +
+      ": (0, 0, 0), " +
+      end +
+      ": (1, 0, 0)}",
+  );
+});
