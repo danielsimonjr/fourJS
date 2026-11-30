@@ -1,7 +1,7 @@
 import { expect, it, vi } from "vitest";
 import { RenderTarget } from "@fourjs/render";
 import { WebgpuColorAttachmentPass, WebgpuRenderer } from "../src/index.js";
-import { targetResources } from "../src/target-resources.js";
+import { webgpuTargetResources } from "../src/target-resources.js";
 import {
   createRecordingGpu,
   withHostGpu,
@@ -22,7 +22,7 @@ it("uses one draw for multiple targets and reuses pipelines for identical attach
     expect(rec.callsOf("device.createRenderPipeline")).toHaveLength(2);
     expect(rec.callsOf("queue.submit")).toHaveLength(3);
     vi.spyOn(
-      renderer[targetResources]().targets!,
+      renderer[webgpuTargetResources]().targets!,
       "acquire",
     ).mockReturnValueOnce(null);
     expect(() => stage.render(renderer, [a, b])).toThrow(/allocate/);

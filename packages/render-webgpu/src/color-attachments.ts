@@ -5,7 +5,7 @@ import {
 } from "@fourjs/render";
 import type { GpuDevice, GpuRenderPipeline } from "./webgpu-device.js";
 import type { WebgpuRenderer } from "./webgpu-renderer.js";
-import { targetResources } from "./target-resources.js";
+import { webgpuTargetResources } from "./target-resources.js";
 const vertex = `
 struct VertexOutput {@builtin(position) position: vec4f, @location(0) uv: vec2f}
 @vertex fn vs(@builtin(vertex_index) i:u32)-> VertexOutput {
@@ -20,7 +20,7 @@ export class WebgpuColorAttachmentPass {
   /** Writes each WGSL fragment output to the correspondingly numbered target in one render pass. */
   render(renderer: WebgpuRenderer, targets: readonly RenderTarget[]): void {
     validateColorAttachments(targets);
-    const { device, targets: cache } = renderer[targetResources]();
+    const { device, targets: cache } = renderer[webgpuTargetResources]();
     if (!device || !cache || renderer.deviceLost)
       throw new Error("A live renderer is required.");
     if (this.device !== device) {

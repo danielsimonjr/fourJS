@@ -2,7 +2,7 @@ import { expect, it, vi } from "vitest";
 import { RenderTarget } from "@fourjs/render";
 import { WebglColorAttachmentPass, WebglRenderer } from "../src/index.js";
 import { GL, type WebglContext } from "../src/gl-program.js";
-import { targetResources } from "../src/target-resources.js";
+import { webglTargetResources } from "../src/target-resources.js";
 import { createRecordingGl } from "../../../tests/integration/helpers/recording-gl.js";
 it("restores framebuffer and draw state across success, validation failures and shader errors", async () => {
   const rec = createRecordingGl(),
@@ -61,7 +61,7 @@ it("restores framebuffer and draw state across success, validation failures and 
     vi.spyOn(gl, "createFramebuffer").mockReturnValueOnce(null);
     expect(() => stage.render(renderer, [a, b])).toThrow(/allocate draw/);
     vi.spyOn(
-      renderer[targetResources]().targets!,
+      renderer[webglTargetResources]().targets!,
       "acquire",
     ).mockReturnValueOnce(null);
     expect(() => stage.render(renderer, [a, b])).toThrow(/allocate a color/);

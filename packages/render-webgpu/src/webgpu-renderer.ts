@@ -110,7 +110,7 @@ import { FOG_OFFSET, FOG_BINDING_BYTES } from "./wgpu-fog.js";
  */
 
 import { wgpuIes } from "./wgpu-ies-registry.js";
-import { targetResources } from "./target-resources.js";
+import { webgpuTargetResources } from "./target-resources.js";
 import { webgpuVisibilityTarget } from "./visibility-target.js";
 import { DEV, EventEmitter, FourError, devWarnOnce } from "@fourjs/core";
 import { Frustum, Matrix3, Matrix4, type Rectangle2 } from "@fourjs/math";
@@ -3223,7 +3223,7 @@ export class WebgpuRenderer implements Renderer {
   }
 
   /** Acquires native color resources for optional attachment passes. @internal */
-  [targetResources]() {
+  [webgpuTargetResources]() {
     return {
       device: this.#device,
       targets: this.#renderTargets,

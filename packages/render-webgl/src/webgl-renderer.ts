@@ -37,7 +37,7 @@ import { setGlViewFog } from "./gl-program.js";
  */
 
 import { glIes, type GlIesAtlas } from "./gl-ies-registry.js";
-import { targetResources } from "./target-resources.js";
+import { webglTargetResources } from "./target-resources.js";
 import { webglVisibilityTarget } from "./visibility-target.js";
 import { DEV, devWarnOnce, EventEmitter, FourError } from "@fourjs/core";
 import { Frustum, Matrix4, type Rectangle2 } from "@fourjs/math";
@@ -3844,7 +3844,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
   }
 
   /** Acquires native color resources for optional attachment passes. @internal */
-  [targetResources]() {
+  [webglTargetResources]() {
     return {
       gl: this.#gl,
       targets: this.#renderTargets,

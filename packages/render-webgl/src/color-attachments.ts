@@ -13,7 +13,7 @@ import {
   type WebglContext,
 } from "./gl-program.js";
 import type { WebglRenderer } from "./webgl-renderer.js";
-import { targetResources } from "./target-resources.js";
+import { webglTargetResources } from "./target-resources.js";
 
 const vertex = `#version 300 es
 out vec2 uv;
@@ -29,7 +29,7 @@ export class WebglColorAttachmentPass {
   /** Writes fragment output location i into targets[i], leaving other renderer state and target depth untouched. */
   render(renderer: WebglRenderer, targets: readonly RenderTarget[]): void {
     validateColorAttachments(targets);
-    const { gl, targets: cache } = renderer[targetResources]();
+    const { gl, targets: cache } = renderer[webglTargetResources]();
     if (!gl || !cache || renderer.contextLost)
       throw new Error("A live renderer is required.");
     if (!gl.drawBuffers) throw new Error("WebGL 2 draw buffers unavailable.");
