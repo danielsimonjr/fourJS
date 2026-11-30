@@ -87,35 +87,65 @@ export function parseUsda(text: string, budget: ModelBudget): UsdLayer {
       a: "\x07",
     };
     return content.replace(
-      /\\(?:x([\da-fA-F]{2})|([0-7]{1,3})|([\s\S]))/g,
-      (
-        _m,
-        hex: string | undefined,
-        octal: string | undefined,
-        ch: string | undefined,
-      ) => {
-        if (hex !== undefined) return String.fromCharCode(parseInt(hex, 16));
-        if (octal !== undefined) return String.fromCharCode(parseInt(octal, 8));
-        return ch === "\n" ? "" : (escapes[ch!] ?? ch!);
+      /(?:\\(?:x[\da-fA-F]{0,2}|[0-7]{1,3}))+|\\[\s\S]/g,
+      (run) => {
+        const e = run[1];
+        if (e !== "x" && !/[0-7]/.test(e))
+          return e === "\n" ? "" : (escapes[e] ?? e);
+        const bytes = Array.from(
+          run.matchAll(/\\(x[\da-fA-F]{0,2}|[0-7]{1,3})/g),
+          ([, code]) =>
+            code[0] === "x"
+              ? parseInt(code.slice(1) || "0", 16)
+              : parseInt(code, 8),
+        );
+        return new TextDecoder("utf-8", { ignoreBOM: true }).decode(
+          Uint8Array.from(bytes),
+        );
       },
     );
   }
-  function value(depth: number, arc = false): UsdValue {
+  type WideInteger = "signed" | "unsigned" | undefined;
+  function wideType(type: string): WideInteger {
+    if (type === "int64" || type === "int64[]") return "signed";
+    if (type === "uint64" || type === "uint64[]") return "unsigned";
+    return undefined;
+  }
+  function value(
+    depth: number,
+    integer64?: WideInteger,
+    arc = false,
+  ): UsdValue {
     if (depth > 128 || !token) fail("Invalid USDA value nesting.");
     budget.take(16);
     if (token === "[" || token === "(") {
       const end = next() === "[" ? "]" : ")";
       const result: UsdValue[] = [];
       while (String(token) !== end) {
-        result.push(value(depth + 1, arc));
+        result.push(value(depth + 1, integer64, arc));
         if (String(token) === ",") next();
       }
       next();
       return result;
     }
-    if (token === "{") return fields("{", "}", depth + 1);
+    if (token === "{") return fields("{", "}", depth + 1, integer64);
     if (/^[}\]),=]$/.test(token)) fail("Unexpected delimiter in USDA value.");
     const t = next();
+    if (integer64 && t !== "None") {
+      if (!/^[-+]?\d+$/.test(t)) return fail("Invalid 64-bit integer literal.");
+      const short = t.replace(/^([+-]?)0+(?=\d)/, "$1");
+      if (short.replace(/^[+-]/, "").length > 20)
+        return fail("Integer outside USD 64-bit range.");
+      const n = BigInt(short);
+      if (
+        (integer64 === "unsigned"
+          ? BigInt.asUintN(64, n)
+          : BigInt.asIntN(64, n)) !== n
+      )
+        return fail("Integer outside USD 64-bit range.");
+      const numeric = Number(n);
+      return Number.isSafeInteger(numeric) ? numeric : n;
+    }
     if (arc && (t.startsWith("@") || t.startsWith("<"))) {
       const file = t.startsWith("@") ? literal(t) : "";
       const target = t.startsWith("<")
@@ -173,11 +203,13 @@ export function parseUsda(text: string, budget: ModelBudget): UsdLayer {
     start: string,
     end: string,
     depth: number,
+    integer64?: WideInteger,
     edits?: Map<string, UsdListEdit>,
   ) {
     const result = new Map<string, UsdValue>();
     expect(start);
     while (String(token) !== end) {
+      const declared = wideType(token);
       let key = "";
       const operator = operators[token];
       while (token && token !== "=" && token !== end && !key.endsWith(":"))
@@ -187,6 +219,7 @@ export function parseUsda(text: string, budget: ModelBudget): UsdLayer {
       else expect("=");
       const data = value(
         depth,
+        declared ?? integer64,
         ["references", "payload", "subLayers"].includes(key),
       );
       if (edits && operator) {
@@ -229,7 +262,7 @@ export function parseUsda(text: string, budget: ModelBudget): UsdLayer {
     const metadataListOps = new Map<string, UsdListEdit>();
     const metadata =
       token === "("
-        ? fields("(", ")", depth, metadataListOps)
+        ? fields("(", ")", depth, undefined, metadataListOps)
         : new Map<string, UsdValue>();
     const properties = new Map<string, UsdProperty>(),
       children: UsdPrim[] = [];
@@ -302,7 +335,7 @@ export function parseUsda(text: string, budget: ModelBudget): UsdLayer {
       let authored: UsdValue | undefined;
       if (String(token) === "=") {
         next();
-        authored = value(depth);
+        authored = value(depth, wideType(type));
       }
       const meta =
         String(token) === "("
