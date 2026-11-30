@@ -1,3 +1,4 @@
+import { probeUltraHdr } from "./ultra-hdr-page.js";
 import { probeDiffuseRoughness } from "./diffuse-roughness-page.js";
 import { probeGaussianSplats } from "./gaussian-page.js";
 import { probeWorldClipping } from "./world-clipping-page.js";
@@ -71,6 +72,7 @@ declare global {
     fourAlphaCutoffProbe?: typeof probeAlphaCutoff;
     fourXrFramebufferProbe?: typeof probeXrFramebuffer;
     fourWideLinesProbe?: typeof probeWideLines;
+    fourUltraHdrProbe?: typeof probeUltraHdr;
     fourHdrOutputProbe?: typeof probeHdrOutput;
     fourReflectionCameraProbe?: typeof probeReflectionCamera;
     fourColorLutProbe?: typeof probeColorLut;
@@ -266,3 +268,5 @@ declare global {
 window.fourStereoCameraProbe = probeStereoCamera;
 
 window.fourDiffuseRoughnessProbe = probeDiffuseRoughness;
+
+window.fourUltraHdrProbe = probeUltraHdr;
