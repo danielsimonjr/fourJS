@@ -92,3 +92,7 @@ export type {
   ShaderSourceLocation,
   ShaderSourceMap,
 } from "./shader-source-map.js";
+export {
+  createMatcapMaterial,
+  type MatcapMaterialOptions,
+} from "./matcap-material.js";

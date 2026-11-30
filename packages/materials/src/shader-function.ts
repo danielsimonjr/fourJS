@@ -142,6 +142,13 @@ export class ShaderFunction {
         case "uniform":
           values[index] = bindings.get(node.name)!;
           break;
+        case "matcapUv":
+          values[index] = builder.matcapUv(
+            values[node.position],
+            values[node.normal],
+            values[node.eye],
+          );
+          break;
         case "attribute":
           values[index] = builder.attribute(node.name);
           break;
