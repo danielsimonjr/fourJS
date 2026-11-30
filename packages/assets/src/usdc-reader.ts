@@ -1,5 +1,6 @@
 import { ModelBudget, modelError } from "./model-package.js";
 
+/** Raises a USD-format decode error for a malformed crate field or stream. */
 export function crateError(detail: string): never {
   return modelError("usd", "Invalid USDC " + detail + ".");
 }
