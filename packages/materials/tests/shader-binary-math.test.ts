@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { ShaderGraphBuilder } from "@fourjs/materials";
+import { ShaderGraphBuilder } from "../src/index.js";
 
 it("broadcasts either scalar operand and rejects inconsistent vector widths and matrices", () => {
   for (const op of ["pow", "mod", "atan2"] as const) {
