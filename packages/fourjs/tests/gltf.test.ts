@@ -535,6 +535,12 @@ describe("instantiateGltf: materials and textures", () => {
           normalTexture: { index: 0, scale: 0.5 },
           occlusionTexture: { index: 0, strength: 0.25 },
           extensions: {
+            KHR_materials_diffuse_transmission: {
+              diffuseTransmissionFactor: 0.3,
+              diffuseTransmissionColorFactor: [1, 0.2, 0.1],
+              diffuseTransmissionTexture: { index: 0 },
+              diffuseTransmissionColorTexture: { index: 1 },
+            },
             KHR_materials_volume: {
               thicknessFactor: 0.32,
               thicknessTexture: { index: 0 },
@@ -583,6 +589,10 @@ describe("instantiateGltf: materials and textures", () => {
     expect(m.anisotropyMap).toBe(m.normalMap);
     expect(m.iridescence).toBe(0.7);
     expect(m.iridescenceThicknessRange).toEqual([100, 400]);
+    expect(m.diffuseTransmission).toBe(0.3);
+    expect(m.diffuseTransmissionColor).toEqual([1, 0.2, 0.1]);
+    expect(m.diffuseTransmissionMap).toBe(m.normalMap);
+    expect(m.diffuseTransmissionColorMap).toBe(m.sheenColorMap);
     expect(m.thickness).toBe(0.32);
     expect(m.attenuationDistance).toBe(4);
     expect(m.attenuationColor).toEqual([0.5, 1, 0.25]);
@@ -930,7 +940,7 @@ describe("instantiateGltf: one-target morph (RFC 0003 WP-SK.4)", () => {
       scene: 0,
     });
     const mesh = instantiateGltf(asset).nodes[0] as Mesh;
-    expect(Array.from(mesh.geometry.positions1 ?? [])).toEqual([
+    expect(Array.from(mesh.bindGeometry.positions1 ?? [])).toEqual([
       0, 1, 0, 1, 1, 0, 0, 2, 0,
     ]);
     const weights = mesh.getComponent(MorphWeights);

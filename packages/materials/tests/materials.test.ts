@@ -1071,6 +1071,23 @@ it("tracks and validates nonnegative chromatic dispersion", () => {
   expect(material.dispersion).toBe(1.75);
 });
 
+it("validates diffuse transmission strength, linear tint and independent maps", () => {
+  const m = new StandardMaterial();
+  expect(m.diffuseTransmissionColor).toEqual([1, 1, 1]);
+  expect(m.diffuseTransmission).toBe(0);
+  m.diffuseTransmission = 0.4;
+  m.setDiffuseTransmissionColor(0.5, 1, 0);
+  expect(() => {
+    m.diffuseTransmission = 2;
+  }).toThrow();
+  expect(() => m.setDiffuseTransmissionColor(0.4, 2, 0.3)).toThrow();
+  expect(m.diffuseTransmissionColor).toEqual([0.5, 1, 0]);
+  expect(m.diffuseTransmission).toBe(0.4);
+  m.diffuseTransmissionMap = null;
+  m.diffuseTransmissionColorMap = null;
+  expect(m.diffuseTransmissionMap).toBeNull();
+  expect(m.diffuseTransmissionColorMap).toBeNull();
+});
 it("validates optical volume tint and attenuation distance atomically", () => {
   const m = new StandardMaterial();
   expect(m.attenuationColor).toEqual([1, 1, 1]);

@@ -166,3 +166,13 @@ export interface WebXRNativeAnchor {
   readonly anchorSpace: object;
   delete(): void;
 }
+
+/** WebXR-owned textures for a single projection view on the current frame. */
+export interface WebXRProjectionSubImage {
+  readonly viewport: { x: number; y: number; width: number; height: number };
+  readonly colorTexture: object;
+  readonly depthStencilTexture: object | null;
+  readonly imageIndex: number | null;
+  readonly colorTextureWidth?: number;
+  readonly colorTextureHeight?: number;
+}

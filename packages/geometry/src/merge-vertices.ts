@@ -39,9 +39,11 @@ export function weldGeometryStreams(
   add(source.weights, 4);
   add(source.positions1, 3);
   add(source.normals1, 3);
+  add(source.tangents1, 3);
   for (const target of source.extraMorphTargets ?? []) {
     add(target.positions, 3);
     add(target.normals, 3);
+    add(target.tangents, 3);
   }
   const keys = new Map<string, number>(),
     unique: number[] = [];

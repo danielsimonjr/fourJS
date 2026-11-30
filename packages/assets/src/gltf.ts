@@ -24,8 +24,8 @@
  *   with no transport at all still refuses loudly: presence is still the
  *   capability, the loader just looks for one before giving up.
  * - **Geometry**: every attribute the engine's geometry layer has — positions,
- *   normals, uvs, colors, joints, weights, and up to four morph targets (`targets[0]`
- *   `POSITION`/`NORMAL` stored as absolute `positions1`/`normals1`, further
+ *   normals, tangents, uvs, colors, joints, weights, and up to four morph targets (`targets[0]`
+ *   stores absolute `positions1`, `normals1`, and `tangents1`, further
  *   targets as absolute `extraMorphTargets`) — plus
  *   indices, `points`, `lines`, and `triangles` modes, interleaved, strided and sparse accessors.
  * - **Materials**: §59's metallic-roughness tier — base colour factor and
@@ -164,6 +164,7 @@ import {
 
 const UV_TRANSFORM_EXTENSION = "KHR_texture_transform";
 const LIGHTS_EXTENSION = "KHR_lights_punctual";
+const DIFFUSE_TRANSMISSION_EXTENSION = "KHR_materials_diffuse_transmission";
 const ANISOTROPY_EXTENSION = "KHR_materials_anisotropy";
 const IRIDESCENCE_EXTENSION = "KHR_materials_iridescence";
 const SHEEN_EXTENSION = "KHR_materials_sheen";
@@ -265,6 +266,8 @@ export interface GltfPrimitiveRecord {
   readonly positions1?: Float32Array;
   /** Optional first morph-target normals (`NORMAL` of `targets[0]`). */
   readonly normals1?: Float32Array;
+  /** Absolute target tangent xyz; base handedness is retained. */
+  readonly tangents1?: Float32Array;
   /**
    * Optional morph targets 2..4 (`targets[1..]`), as absolute streams in
    * `BufferGeometry.extraMorphTargets`' shape. Only present with 2+ targets.
@@ -272,6 +275,7 @@ export interface GltfPrimitiveRecord {
   readonly extraMorphTargets?: readonly {
     readonly positions: Float32Array;
     readonly normals?: Float32Array;
+    readonly tangents?: Float32Array;
   }[];
   /** Optional indices, each validated `< vertexCount` (§96). */
   readonly indices?: Uint16Array | Uint32Array;
@@ -316,6 +320,8 @@ export type GltfTextureSlot =
   | "normalTexture"
   | "occlusionTexture"
   | "specularTexture"
+  | "diffuseTransmissionTexture"
+  | "diffuseTransmissionColorTexture"
   | "anisotropyTexture"
   | "iridescenceTexture"
   | "iridescenceThicknessTexture"
@@ -358,6 +364,11 @@ export interface GltfMaterialRecord {
   /** Authored counterclockwise rotation in the glTF tangent frame, in radians. */
   readonly anisotropyRotation?: number;
   /** Linear RG tangent direction and blue strength texture index. */
+  /** Diffuse BTDF weight, transmitted linear tint and their independent glTF texture slots. */
+  readonly diffuseTransmission?: number;
+  readonly diffuseTransmissionColor?: readonly [number, number, number];
+  readonly diffuseTransmissionTexture?: number | null;
+  readonly diffuseTransmissionColorTexture?: number | null;
   readonly anisotropyTexture?: number | null;
   /** Thin-film interference strength in [0, 1]. Zero disables the film. */
   readonly iridescence?: number;
@@ -2124,6 +2135,7 @@ async function parseGltf(
         !(
           entry === UV_TRANSFORM_EXTENSION ||
           entry === LIGHTS_EXTENSION ||
+          entry === DIFFUSE_TRANSMISSION_EXTENSION ||
           entry === ANISOTROPY_EXTENSION ||
           entry === IRIDESCENCE_EXTENSION ||
           entry === SHEEN_EXTENSION ||
@@ -2172,6 +2184,7 @@ async function parseGltf(
     const ignoredExtensions = asArray(used, url, "extensionsUsed").filter(
       (name) =>
         name !== LIGHTS_EXTENSION &&
+        name !== DIFFUSE_TRANSMISSION_EXTENSION &&
         name !== ANISOTROPY_EXTENSION &&
         name !== IRIDESCENCE_EXTENSION &&
         name !== SHEEN_EXTENSION &&
@@ -2637,6 +2650,10 @@ async function parseGltf(
     let attenuationColor: readonly [number, number, number] | undefined;
     let thicknessTexture: number | null = null;
     let dispersion: number | undefined;
+    let diffuseTransmission: number | undefined,
+      diffuseTransmissionColor: [number, number, number] | undefined;
+    let diffuseTransmissionTexture: number | null = null,
+      diffuseTransmissionColorTexture: number | null = null;
     let transmission: number | undefined;
     let transmissionTexture: number | null = null;
     let clearcoat: number | undefined, clearcoatRoughness: number | undefined;
@@ -2649,6 +2666,52 @@ async function parseGltf(
         url,
         where + ".extensions",
       );
+      if (extensions[DIFFUSE_TRANSMISSION_EXTENSION] !== undefined) {
+        const at = where + ".extensions." + DIFFUSE_TRANSMISSION_EXTENSION;
+        const ext = asObject(
+          extensions[DIFFUSE_TRANSMISSION_EXTENSION],
+          url,
+          at,
+        );
+        diffuseTransmission = optionalNumber(
+          ext,
+          "diffuseTransmissionFactor",
+          0,
+          url,
+          at,
+        );
+        const c = optionalTuple(
+          ext,
+          "diffuseTransmissionColorFactor",
+          3,
+          [1, 1, 1],
+          url,
+          at,
+        );
+        if ([diffuseTransmission, ...c].some((v) => v < 0 || v > 1))
+          refuse(url, at, "Diffuse transmission factors must be in [0,1].");
+        diffuseTransmissionColor = [c[0], c[1], c[2]];
+        for (const slot of [
+          "diffuseTransmissionTexture",
+          "diffuseTransmissionColorTexture",
+        ] as const) {
+          if (ext[slot] === undefined) continue;
+          const index = textureInfo(
+            ext[slot],
+            at + "." + slot,
+            slot,
+            coordinates,
+            transforms,
+          );
+          if (slot === "diffuseTransmissionTexture") {
+            diffuseTransmissionTexture = index;
+            referenceTexture(index, "linear");
+          } else {
+            diffuseTransmissionColorTexture = index;
+            referenceTexture(index, "srgb");
+          }
+        }
+      }
       if (extensions[ANISOTROPY_EXTENSION] !== undefined) {
         const at = where + ".extensions." + ANISOTROPY_EXTENSION;
         const ext = asObject(extensions[ANISOTROPY_EXTENSION], url, at);
@@ -3018,6 +3081,20 @@ async function parseGltf(
               specularColorTexture,
             ),
           }),
+      ...(diffuseTransmission === undefined
+        ? {}
+        : {
+            diffuseTransmission,
+            diffuseTransmissionColor,
+            diffuseTransmissionTexture: usable(
+              "diffuseTransmissionTexture",
+              diffuseTransmissionTexture,
+            ),
+            diffuseTransmissionColorTexture: usable(
+              "diffuseTransmissionColorTexture",
+              diffuseTransmissionColorTexture,
+            ),
+          }),
       ...(anisotropy === undefined
         ? {}
         : {
@@ -3306,6 +3383,18 @@ async function parseGltf(
         emissiveTexture: drop("emissiveTexture", material.emissiveTexture),
         normalTexture: drop("normalTexture", material.normalTexture),
         occlusionTexture: drop("occlusionTexture", material.occlusionTexture),
+        ...(material.diffuseTransmission === undefined
+          ? {}
+          : {
+              diffuseTransmissionTexture: drop(
+                "diffuseTransmissionTexture",
+                material.diffuseTransmissionTexture ?? null,
+              ),
+              diffuseTransmissionColorTexture: drop(
+                "diffuseTransmissionColorTexture",
+                material.diffuseTransmissionColorTexture ?? null,
+              ),
+            }),
         ...(material.anisotropy === undefined
           ? {}
           : {
@@ -4472,9 +4561,11 @@ function parsePrimitive(
 
   let positions1: Float32Array | undefined;
   let normals1: Float32Array | undefined;
+  let tangents1: Float32Array | undefined;
   const extraMorphTargets: {
     positions: Float32Array;
     normals?: Float32Array;
+    tangents?: Float32Array;
   }[] = [];
   if (record["targets"] !== undefined) {
     const targets = asArray(record["targets"], url, `${where}.targets`);
@@ -4489,15 +4580,8 @@ function parsePrimitive(
     for (let t = 0; t < targets.length; t += 1) {
       const targetWhere = `${where}.targets[${String(t)}]`;
       const target = asObject(targets[t], url, targetWhere);
-      if (target["TANGENT"] !== undefined) {
-        refuse(
-          url,
-          `${targetWhere}.TANGENT`,
-          "morph-target tangents are refused by name at this tier.",
-        );
-      }
       for (const key of Object.keys(target)) {
-        if (key !== "POSITION" && key !== "NORMAL") {
+        if (key !== "POSITION" && key !== "NORMAL" && key !== "TANGENT") {
           ignore(context, `${targetWhere}.${key}`);
         }
       }
@@ -4563,6 +4647,25 @@ function parsePrimitive(
           targetNormals[i] = normals[i] + delta[i];
         }
       }
+      let targetTangents: Float32Array | undefined;
+      const tangentIndex = morphIndex("TANGENT");
+      if (tangentIndex !== null) {
+        if (!tangents)
+          refuse(
+            url,
+            `${targetWhere}.TANGENT`,
+            "a morph TANGENT requires attributes.TANGENT on the primitive.",
+          );
+        targetTangents = readFloats(
+          context,
+          tangentIndex,
+          ["VEC3"],
+          "none",
+          `${targetWhere}.TANGENT`,
+        );
+        for (let i = 0; i < targetTangents.length; i++)
+          targetTangents[i] += tangents[4 * Math.floor(i / 3) + (i % 3)];
+      }
       if (t === 0) {
         // Target 0 keeps its one-target spelling: `positions1` only when the
         // target carries POSITION (byte-identical to the pre-residue loader).
@@ -4570,10 +4673,12 @@ function parsePrimitive(
           positions1 = targetPositions;
         }
         normals1 = targetNormals;
+        tangents1 = targetTangents;
       } else {
         extraMorphTargets.push({
           positions: targetPositions,
           ...(targetNormals === undefined ? {} : { normals: targetNormals }),
+          ...(targetTangents ? { tangents: targetTangents } : {}),
         });
       }
     }
@@ -4591,6 +4696,7 @@ function parsePrimitive(
     ...(weights === undefined ? {} : { weights }),
     ...(positions1 === undefined ? {} : { positions1 }),
     ...(normals1 === undefined ? {} : { normals1 }),
+    ...(tangents1 ? { tangents1 } : {}),
     ...(extraMorphTargets.length === 0 ? {} : { extraMorphTargets }),
     ...(indices === undefined ? {} : { indices }),
   };
