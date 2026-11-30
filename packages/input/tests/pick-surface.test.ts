@@ -83,7 +83,7 @@ it.each([false, true])(
   (bvh) => {
     const parent = new Group(),
       node = Object.assign(new Group(), {
-        material: { side: "front" as "front" | "back" | "double" },
+        material: { side: "front" },
       });
     parent.add(node);
     const triangles = {
