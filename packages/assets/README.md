@@ -280,3 +280,5 @@ Standalone layers can provide a `readExternalLayer` resolver.
 
 USD prims expose authored variant sets separately. Composition applies the
 authored selections, and `variantSelections` can override a set by prim path.
+
+The glTF loader decodes `EXT_mesh_gpu_instancing` node transforms, instance colors and application-defined attributes. Integer rotation accessors use their normalized values.

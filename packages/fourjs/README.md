@@ -324,3 +324,5 @@ Pass a single native clip through `animation: { clip, target, nodes }` to write 
 `await exportRenderTargetKtx2(renderer, target)` captures a readable color attachment as KTX2. RGBA8 targets retain their authored transfer function. Linear RGBA16F and RGBA32F targets retain their component precision and HDR range.
 
 `await exportRenderTargetExr(renderer, target, options)` captures a color attachment as a linear RGBA OpenEXR image. RGB from sRGB targets is linearized. Alpha stays linear. The default storage uses full floats for RGBA32F targets and half floats otherwise.
+
+Instanced glTF nodes retain their authored transform. Their child draws share primitive geometry, expose the local instance number in `metadata.gltfInstanceIndex`, and carry application-defined instance attributes under their glTF names.

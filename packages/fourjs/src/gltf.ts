@@ -453,123 +453,120 @@ export function instantiateGltf(asset: GltfAsset): GltfInstance {
   // material — glTF's own: white, metallic 1, roughness 1 — is created only
   // when a primitive needs it, and shared within the call.
   const materials: StandardMaterial[] = [];
-  for (let i = 0; i < asset.materials.length; i += 1) {
-    const record = asset.materials[i];
-    materials.push(
-      new StandardMaterial({
-        textureTransforms: materialTextureTransforms(record),
-        vertexColors: true,
-        unlit: record.unlit,
-        baseColor: record.baseColor,
-        metalness: record.metalness,
-        ior: record.ior ?? 1.5,
-        specularIntensity: record.specularIntensity,
-        specularColor: record.specularColor,
-        specularIntensityMap:
-          record.specularTexture == null
-            ? null
-            : resources.textures[record.specularTexture],
-        specularColorMap:
-          record.specularColorTexture == null
-            ? null
-            : resources.textures[record.specularColorTexture],
-        diffuseTransmission: record.diffuseTransmission,
-        diffuseTransmissionColor: record.diffuseTransmissionColor,
-        diffuseTransmissionMap:
-          record.diffuseTransmissionTexture == null
-            ? null
-            : resources.textures[record.diffuseTransmissionTexture],
-        diffuseTransmissionColorMap:
-          record.diffuseTransmissionColorTexture == null
-            ? null
-            : resources.textures[record.diffuseTransmissionColorTexture],
-        anisotropy: record.anisotropy,
-        anisotropyRotation: -(record.anisotropyRotation ?? 0),
-        anisotropyMapFlipY: true,
-        anisotropyMap:
-          record.anisotropyTexture == null
-            ? null
-            : resources.textures[record.anisotropyTexture],
-        iridescence: record.iridescence,
-        iridescenceIOR: record.iridescenceIOR,
-        iridescenceThicknessRange: record.iridescenceThicknessRange,
-        iridescenceMap:
-          record.iridescenceTexture == null
-            ? null
-            : resources.textures[record.iridescenceTexture],
-        iridescenceThicknessMap:
-          record.iridescenceThicknessTexture == null
-            ? null
-            : resources.textures[record.iridescenceThicknessTexture],
-        sheenColor: record.sheenColor,
-        sheenRoughness: record.sheenRoughness,
-        sheenColorMap:
-          record.sheenColorTexture == null
-            ? null
-            : resources.textures[record.sheenColorTexture],
-        sheenRoughnessMap:
-          record.sheenRoughnessTexture == null
-            ? null
-            : resources.textures[record.sheenRoughnessTexture],
-        dispersion: record.dispersion,
-        thickness: record.thickness,
-        attenuationColor: record.attenuationColor,
-        attenuationDistance: record.attenuationDistance,
-        thicknessMap:
-          record.thicknessTexture == null
-            ? null
-            : resources.textures[record.thicknessTexture],
-        transmission: record.transmission ?? 0,
-        transmissionMap:
-          record.transmissionTexture == null
-            ? null
-            : resources.textures[record.transmissionTexture],
-        clearcoat: record.clearcoat ?? 0,
-        clearcoatNormalScale: record.clearcoatNormalScale,
-        clearcoatMap:
-          record.clearcoatTexture == null
-            ? null
-            : resources.textures[record.clearcoatTexture],
-        clearcoatRoughnessMap:
-          record.clearcoatRoughnessTexture == null
-            ? null
-            : resources.textures[record.clearcoatRoughnessTexture],
-        clearcoatNormalMap:
-          record.clearcoatNormalTexture == null
-            ? null
-            : resources.textures[record.clearcoatNormalTexture],
-        clearcoatRoughness: record.clearcoatRoughness ?? 0,
-        roughness: record.roughness,
-        emissive: record.emissive,
-        transparent: record.transparent,
-        alphaCutoff: record.alphaCutoff,
-        map:
-          record.baseColorTexture === null
-            ? null
-            : resources.textures[record.baseColorTexture],
-        metalRoughnessMap:
-          record.metallicRoughnessTexture === null
-            ? null
-            : resources.textures[record.metallicRoughnessTexture],
-        normalScale: record.normalScale,
-        normalMapFlipY: true,
-        clearcoatNormalMapFlipY: true,
-        occlusionStrength: record.occlusionStrength,
-        normalMap:
-          record.normalTexture === null
-            ? null
-            : resources.textures[record.normalTexture],
-        occlusionMap:
-          record.occlusionTexture === null
-            ? null
-            : resources.textures[record.occlusionTexture],
-        emissiveMap:
-          record.emissiveTexture === null
-            ? null
-            : resources.textures[record.emissiveTexture],
-      }),
-    );
-  }
+  const materialOptions = asset.materials.map((record) => ({
+    textureTransforms: materialTextureTransforms(record),
+    vertexColors: true,
+    unlit: record.unlit,
+    baseColor: record.baseColor,
+    metalness: record.metalness,
+    ior: record.ior ?? 1.5,
+    specularIntensity: record.specularIntensity,
+    specularColor: record.specularColor,
+    specularIntensityMap:
+      record.specularTexture == null
+        ? null
+        : resources.textures[record.specularTexture],
+    specularColorMap:
+      record.specularColorTexture == null
+        ? null
+        : resources.textures[record.specularColorTexture],
+    diffuseTransmission: record.diffuseTransmission,
+    diffuseTransmissionColor: record.diffuseTransmissionColor,
+    diffuseTransmissionMap:
+      record.diffuseTransmissionTexture == null
+        ? null
+        : resources.textures[record.diffuseTransmissionTexture],
+    diffuseTransmissionColorMap:
+      record.diffuseTransmissionColorTexture == null
+        ? null
+        : resources.textures[record.diffuseTransmissionColorTexture],
+    anisotropy: record.anisotropy,
+    anisotropyRotation: -(record.anisotropyRotation ?? 0),
+    anisotropyMapFlipY: true,
+    anisotropyMap:
+      record.anisotropyTexture == null
+        ? null
+        : resources.textures[record.anisotropyTexture],
+    iridescence: record.iridescence,
+    iridescenceIOR: record.iridescenceIOR,
+    iridescenceThicknessRange: record.iridescenceThicknessRange,
+    iridescenceMap:
+      record.iridescenceTexture == null
+        ? null
+        : resources.textures[record.iridescenceTexture],
+    iridescenceThicknessMap:
+      record.iridescenceThicknessTexture == null
+        ? null
+        : resources.textures[record.iridescenceThicknessTexture],
+    sheenColor: record.sheenColor,
+    sheenRoughness: record.sheenRoughness,
+    sheenColorMap:
+      record.sheenColorTexture == null
+        ? null
+        : resources.textures[record.sheenColorTexture],
+    sheenRoughnessMap:
+      record.sheenRoughnessTexture == null
+        ? null
+        : resources.textures[record.sheenRoughnessTexture],
+    dispersion: record.dispersion,
+    thickness: record.thickness,
+    attenuationColor: record.attenuationColor,
+    attenuationDistance: record.attenuationDistance,
+    thicknessMap:
+      record.thicknessTexture == null
+        ? null
+        : resources.textures[record.thicknessTexture],
+    transmission: record.transmission ?? 0,
+    transmissionMap:
+      record.transmissionTexture == null
+        ? null
+        : resources.textures[record.transmissionTexture],
+    clearcoat: record.clearcoat ?? 0,
+    clearcoatNormalScale: record.clearcoatNormalScale,
+    clearcoatMap:
+      record.clearcoatTexture == null
+        ? null
+        : resources.textures[record.clearcoatTexture],
+    clearcoatRoughnessMap:
+      record.clearcoatRoughnessTexture == null
+        ? null
+        : resources.textures[record.clearcoatRoughnessTexture],
+    clearcoatNormalMap:
+      record.clearcoatNormalTexture == null
+        ? null
+        : resources.textures[record.clearcoatNormalTexture],
+    clearcoatRoughness: record.clearcoatRoughness ?? 0,
+    roughness: record.roughness,
+    emissive: record.emissive,
+    transparent: record.transparent,
+    alphaCutoff: record.alphaCutoff,
+    map:
+      record.baseColorTexture === null
+        ? null
+        : resources.textures[record.baseColorTexture],
+    metalRoughnessMap:
+      record.metallicRoughnessTexture === null
+        ? null
+        : resources.textures[record.metallicRoughnessTexture],
+    normalScale: record.normalScale,
+    normalMapFlipY: true,
+    clearcoatNormalMapFlipY: true,
+    occlusionStrength: record.occlusionStrength,
+    normalMap:
+      record.normalTexture === null
+        ? null
+        : resources.textures[record.normalTexture],
+    occlusionMap:
+      record.occlusionTexture === null
+        ? null
+        : resources.textures[record.occlusionTexture],
+    emissiveMap:
+      record.emissiveTexture === null
+        ? null
+        : resources.textures[record.emissiveTexture],
+  }));
+  for (const options of materialOptions)
+    materials.push(new StandardMaterial(options));
   let defaultMaterial: StandardMaterial | null = null;
   const materialFor = (index: number | null): StandardMaterial => {
     if (index !== null) {
@@ -609,19 +606,72 @@ export function instantiateGltf(asset: GltfAsset): GltfInstance {
       const built: (Mesh<StandardMaterial> | GaussianSplatMesh)[] = [];
       for (let p = 0; p < meshRecord.primitives.length; p += 1) {
         const splats = meshRecord.primitives[p].gaussianSplats;
-        if (splats) {
-          built.push(new GaussianSplatMesh(splats));
-          continue;
+        const materialIndex = meshRecord.primitives[p].material;
+        const instances = record.instances;
+        const count = instances?.count ?? 1;
+        for (let instance = 0; instance < count; instance++) {
+          let material = materialFor(materialIndex);
+          const color = instances?.attributes.get("_COLOR_0");
+          if (color) {
+            const size = color.length / count;
+            const offset = instance * size;
+            const [r, g, b, a] = material.baseColor;
+            material = new StandardMaterial({
+              ...(materialIndex === null
+                ? { vertexColors: true, metalness: 1, roughness: 1 }
+                : materialOptions[materialIndex]),
+              baseColor: [
+                r * color[offset],
+                g * color[offset + 1],
+                b * color[offset + 2],
+                a * (size === 4 ? color[offset + 3] : 1),
+              ],
+            });
+          }
+          const mesh = splats
+            ? new GaussianSplatMesh(splats)
+            : new Mesh(
+                resources.geometries[record.mesh][p],
+                material,
+                skinned ? { frustumCulled: false } : {},
+              );
+          if (instances) {
+            mesh.metadata.gltfInstanceIndex = instance;
+            for (const [name, values] of instances.attributes) {
+              const size = values.length / count,
+                start = instance * size;
+              if (name === "TRANSLATION")
+                mesh.transform.position.set(
+                  values[start],
+                  values[start + 1],
+                  values[start + 2],
+                );
+              else if (name === "SCALE")
+                mesh.transform.scale.set(
+                  values[start],
+                  values[start + 1],
+                  values[start + 2],
+                );
+              else if (name === "ROTATION")
+                mesh.transform.rotation
+                  .set(
+                    values[start],
+                    values[start + 1],
+                    values[start + 2],
+                    values[start + 3],
+                  )
+                  .normalize();
+              else
+                Object.defineProperty(mesh.metadata, name, {
+                  value: Array.from(values.subarray(start, start + size)),
+                  enumerable: true,
+                  writable: true,
+                  configurable: true,
+                });
+            }
+          }
+          built.push(mesh);
         }
-        built.push(
-          new Mesh(
-            resources.geometries[record.mesh][p],
-            materialFor(meshRecord.primitives[p].material),
-            // Bind-pose bounds cannot cull an animated skin honestly (§87;
-            // Mesh's own header prescribes exactly this).
-            skinned ? { frustumCulled: false } : {},
-          ),
-        );
       }
       return built;
     };
@@ -635,7 +685,7 @@ export function instantiateGltf(asset: GltfAsset): GltfInstance {
     let node: Node;
     if (jointNodes.has(i)) {
       node = new Bone();
-    } else if (meshes.length === 1) {
+    } else if (meshes.length === 1 && !record.instances) {
       node = meshes[0];
     } else if (meshes.length === 0 && camera) {
       node = camera;
