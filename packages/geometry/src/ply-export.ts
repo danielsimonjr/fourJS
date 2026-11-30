@@ -1,4 +1,4 @@
-import { Matrix3, Vector3, type Matrix4 } from "@fourjs/math";
+import { linearToSrgb, Matrix3, Vector3, type Matrix4 } from "@fourjs/math";
 import type { BufferGeometry } from "./buffer-geometry.js";
 
 /** Native triangle or point geometry with an optional affine placement. */
@@ -14,6 +14,8 @@ export type PlyFormat = "ascii" | "binary_little_endian" | "binary_big_endian";
 
 /** Omit standard attributes or export triangle vertices as a point cloud by omitting indices. */
 export interface PlyExportOptions {
+  /** Store encoded RGBA as normalized bytes (default) or floating-point channels. */
+  readonly colorType?: "uchar" | "float";
   readonly excludeAttributes?: readonly ("color" | "normal" | "uv" | "index")[];
 }
 
@@ -78,18 +80,6 @@ function finiteFloat(value: number): number {
   return f;
 }
 
-/** Encodes linear RGB with the sRGB transfer function; alpha stays linear. */
-function colorByte(value: number, alpha: boolean): number {
-  if (!(value >= 0 && value <= 1))
-    throw new RangeError("PLY colors must be in the unit range.");
-  const encoded = alpha
-    ? value
-    : value <= 0.0031308
-      ? 12.92 * value
-      : 1.055 * value ** (1 / 2.4) - 0.055;
-  return Math.round(encoded * 255);
-}
-
 /**
  * Writes native geometries of one topology to a PLY 1.0 file. Triangle meshes
  * share one vertex index space. Indexed points are written in draw order,
@@ -119,6 +109,9 @@ export function exportPly(
   if (!["ascii", "binary_little_endian", "binary_big_endian"].includes(format))
     throw new RangeError("Unknown PLY encoding.");
   const topology = meshes[0]?.geometry.mode ?? "points";
+  const colorType = options.colorType ?? "uchar";
+  if (colorType !== "float" && colorType !== "uchar")
+    throw new RangeError("Unknown PLY color storage type.");
   const exclude = new Set(options.excludeAttributes);
   const writeFaces = topology === "triangles" && !exclude.has("index");
   const properties = new Set<string>();
@@ -188,7 +181,7 @@ export function exportPly(
   for (const name of floatFields) header.push("property float " + name);
   if (colors)
     for (const name of ["red", "green", "blue", "alpha"])
-      header.push("property uchar " + name);
+      header.push("property " + colorType + " " + name);
   for (const name of properties) header.push("property float " + name);
   if (writeFaces)
     header.push(
@@ -199,7 +192,9 @@ export function exportPly(
   const writer = createWriter(
     header.join("\n"),
     format,
-    vertices * (4 * (floatFields.length + properties.size) + (colors ? 4 : 0)) +
+    vertices *
+      (4 * (floatFields.length + properties.size) +
+        (colors ? (colorType === "float" ? 16 : 4) : 0)) +
       faces * 13,
   );
   const v = new Vector3();
@@ -234,8 +229,14 @@ export function exportPly(
         writer.float(finiteFloat(geometry.uvs?.[2 * j + 1] ?? 0));
       }
       if (colors)
-        for (let c = 0; c < 4; c++)
-          writer.byte(colorByte(geometry.colors?.[4 * j + c] ?? 1, c === 3));
+        for (let c = 0; c < 4; c++) {
+          const value = geometry.colors?.[4 * j + c] ?? 1;
+          if (!(value >= 0 && value <= 1))
+            throw new RangeError("PLY colors must be in the unit range.");
+          const encoded = c === 3 ? value : linearToSrgb(value);
+          if (colorType === "float") writer.float(Math.fround(encoded));
+          else writer.byte(Math.round(encoded * 255));
+        }
       for (const name of properties)
         writer.float(
           finiteFloat(

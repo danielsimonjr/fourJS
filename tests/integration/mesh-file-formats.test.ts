@@ -320,6 +320,24 @@ it.each(["ascii", "binary_little_endian", "binary_big_endian"] as const)(
   },
 );
 
+it.each(["ascii", "binary_little_endian", "binary_big_endian"] as const)(
+  "preserves sub-byte color and alpha precision in %s PLY",
+  async (format) => {
+    const colors = new Float32Array([0.00025, 0.01555, 0.81234, 0.50003]);
+    const geometry = new BufferGeometry({
+      mode: "points",
+      positions: new Float32Array(3),
+      colors,
+    });
+    const file = exportPly([{ geometry }], format, { colorType: "float" });
+    const asset = await createPlyLoader().load(new Response(file), "color.ply");
+    colors.forEach((value, i) =>
+      expect(asset.colors![i]).toBeCloseTo(value, 6),
+    );
+    geometry.dispose();
+  },
+);
+
 it("loads native VTK PolyData through AssetManager and draws its triangulated quad", async () => {
   const body =
     "# vtk DataFile Version 3.0\nquad\nASCII\nDATASET POLYDATA\nPOINTS 4 float\n0 0 0 2 0 0 2 1 0 0 1 0\nPOLYGONS 1 5\n4 0 1 2 3\n";

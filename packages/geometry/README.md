@@ -150,3 +150,5 @@ Use `boxLineGeometry({ width: 6, widthSegments: 3 })` to draw a box with rectang
 `exportDraco(geometry, encoderModule)` compresses a triangle mesh or point cloud to standalone DRC bytes. Pass an initialized Google Draco encoder. Normals, UVs and colors are included when present. RGB vertex colors are encoded as sRGB and alpha stays linear.
 
 PLY export accepts named scalar vertex streams in each mesh’s `properties` map. Missing streams on other meshes default to zero. Pass `excludeAttributes` as the third argument to omit color, normal, UV or index data. Omitting indices writes triangle vertices as a point cloud.
+
+Set `colorType: "float"` to export PLY colors with sub-byte precision. RGB uses the sRGB transfer function and alpha stays linear.
