@@ -288,7 +288,6 @@ export {
 } from "./collada-images.js";
 export type { ColladaTextures } from "./collada.js";
 
-
 export {
   createAnimationPathGuide,
   type AnimationPathGuideOptions,
