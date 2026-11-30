@@ -1106,7 +1106,6 @@ function readCapabilities(gl: ParticleGlContext): RendererCapabilities {
   let maxAnisotropy: number | undefined;
   let timestampQueries: boolean | undefined;
   let floatTargets: boolean | undefined;
-  let compressed: readonly string[] | undefined;
   return Object.freeze({
     backend: "webgl2",
     maxTextureSize: typeof maxTextureSize === "number" ? maxTextureSize : 0,
@@ -1122,11 +1121,10 @@ function readCapabilities(gl: ParticleGlContext): RendererCapabilities {
       return (floatTargets ??= !!gl.getExtension?.("EXT_color_buffer_float"));
     },
     get compressedTextureFormats(): readonly string[] {
-      return (compressed ??= Object.freeze(queryCompressedFormats(gl)));
+      return Object.freeze(queryCompressedFormats(gl));
     },
     get textureFormats(): readonly string[] {
-      compressed ??= Object.freeze(queryCompressedFormats(gl));
-      return Object.freeze(["rgba8", ...compressed]);
+      return Object.freeze(["rgba8", ...queryCompressedFormats(gl)]);
     },
     get maxAnisotropy(): number {
       maxAnisotropy ??= queryMaxAnisotropy(gl);
