@@ -7,7 +7,7 @@ The r187 inspector combines seven tabs with a renderer profiler and optional col
 | Open a parameter group, change a number with a slider or keyboard, toggle a property, select a named value or run a button action | `ParameterInspector` binds native DOM controls to getters, setters and commands. The browser comparison edits camera zoom, visibility and layer masks against the actual r187 Parameters tab. Call `refresh()` after external updates. |
 | Inspect render and compute timings and memory graphs                                                                              | Native statistics and resource readers expose counters. The interactive performance and memory tabs and their per-pass breakdowns remain open.                                                                                         |
 | Record, clear, inspect and export frame calls by hierarchy or count                                                               | Native replay records simulation state. A renderer call timeline remains open.                                                                                                                                                         |
-| Browse a shader output, split the viewer or maximize it                                                                           | Native texture helpers and slice sampling cover resource visualization. The inspector output browser and split-view controls remain open.                                                                                              |
+| Browse a shader output, split the viewer or maximize it                                                                           | TextureInspector selects named color textures and live render targets, preserving aspect and applying sRGB output. Split views, fullscreen controls and arbitrary shader-node outputs remain open.                                     |
 | Filter console levels and copy messages                                                                                           | Native validation and warnings produce messages. A filterable console tab remains open.                                                                                                                                                |
 | Persist settings, switch profiler backend or edit a color grade or shader graph                                                   | Inspector settings and extension editor interactions remain open.                                                                                                                                                                      |
 | Edit text or color fields, drag a numeric scrubber, rename or hide individual controllers                                         | These additional r187 parameter controls remain open.                                                                                                                                                                                  |
@@ -39,3 +39,21 @@ panel.addAction("Reset", () => {
 ```
 
 `dispose()` disconnects the panel's input handlers and removes its DOM subtree. The host and application objects retain their ownership. [Browser comparison](../../tests/browser/inspector-parameters.spec.ts) · [Control lifecycle tests](../../packages/fourjs/tests/inspector-parameters.test.ts)
+
+## Live texture previews
+
+`TextureInspector` uses the source renderer to sample a live 2D color texture into an aspect-fitted preview. The texels display with opaque alpha and transparent letterboxing, matching the r187 Viewer. The same selector accepts a native render target's `colorTexture`. A readback presents the small preview on a separate canvas, leaving the application's display canvas intact. Refresh after drawing or uploading a new frame. Concurrent refreshes of one selected entry share the pending readback.
+
+```ts
+import { TextureInspector } from "fourJS/diagnostics";
+
+const textures = new TextureInspector(container, renderer, 192, 128);
+textures.add("Material / Albedo", albedoTexture);
+textures.add("Scene / Color", sceneTarget.colorTexture);
+await textures.select("Scene / Color");
+await textures.refresh();
+textures.remove("Material / Albedo");
+textures.dispose();
+```
+
+The renderer needs node-material sampling and screen output effects. Register `registerNodeMaterialPipeline()` and `registerEffectPipeline()` for WebGL2, or `registerWebgpuNodeMaterialPipeline()` for WebGPU. The viewer owns its preview resources. Source textures, rendering contexts and scene targets remain application-owned. Integer data, cube faces, array layers and volume slices require other visualization paths. [Renderer pixel comparisons](../../tests/browser/fixtures/inspector-texture-check.ts) · [Selection and resource lifetime tests](../../packages/fourjs/tests/inspector-textures.test.ts)
