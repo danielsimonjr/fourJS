@@ -131,7 +131,7 @@ texture coordinates and indexed triangles from the supplied function.
 
 The GLB hierarchy exporter accepts named transform channels with STEP, LINEAR or CUBICSPLINE interpolation. Each animation target uses local translation, rotation and scale. Time accessors store their first and last sample and are independent of vertex buffers.
 
-`mergeGeometries(meshes)` combines compatible geometry streams in draw order. Pass `true` as a second argument to assign one material group per source mesh.
+`mergeGeometries(meshes)` combines compatible geometry streams in draw order. Named vertex inputs retain their storage type, component width, normalization and external semantic. Each source must supply matching named inputs. Instance inputs must also have the same values across all sources, since a merged draw reads one shared stream per instance. Pass `true` as a second argument to assign one material group per source mesh.
 It offsets indices, preserves unindexed output for all-unindexed inputs, and
 copies all base, skin and morph attributes. For skinned meshes, supply geometry
 whose joint indices refer to the same palette.

@@ -1,5 +1,63 @@
+import { BufferAttribute, type AttributeArray } from "./buffer-attribute.js";
+import { Float16BufferAttribute } from "./float16-buffer-attribute.js";
 import { BufferGeometry } from "./buffer-geometry.js";
 import { createIndices } from "./primitive-support.js";
+
+function mergeNamedAttributes(sources: readonly BufferGeometry[]) {
+  const entries = [...(sources[0].attributes?.entries() ?? [])];
+  for (const source of sources)
+    if ([...(source.attributes?.entries() ?? [])].length !== entries.length)
+      throw new RangeError(
+        "Merged geometries must supply matching named attributes.",
+      );
+  return entries.map(([name, first]) => {
+    const streams = sources.map((source) => {
+      const stream = source.getAttribute(name);
+      if (
+        !stream ||
+        stream.array.constructor !== first.array.constructor ||
+        stream.itemSize !== first.itemSize ||
+        stream.normalized !== first.normalized ||
+        stream.isFloat16BufferAttribute !== first.isFloat16BufferAttribute ||
+        stream.semantic !== first.semantic ||
+        stream.rate !== first.rate
+      )
+        throw new RangeError(`Incompatible merged attribute: ${name}.`);
+      return stream;
+    });
+    if (first.rate === "instance") {
+      for (const stream of streams)
+        if (
+          stream.array.length !== first.array.length ||
+          !stream.array.every((value, i) => Object.is(value, first.array[i]))
+        )
+          throw new RangeError(
+            `Merged meshes must share the same per-instance values for ${name}.`,
+          );
+      return [name, first.clone()] as const;
+    }
+    const Type = first.array.constructor as new (
+      length: number,
+    ) => AttributeArray;
+    const array = new Type(
+      streams.reduce((size, stream) => size + stream.array.length, 0),
+    );
+    let offset = 0;
+    for (const stream of streams) {
+      array.set(stream.array, offset);
+      offset += stream.array.length;
+    }
+    const attribute = first.isFloat16BufferAttribute
+      ? new Float16BufferAttribute(
+          array as Uint16Array,
+          first.itemSize,
+          first.normalized,
+        )
+      : new BufferAttribute(array, first.itemSize, first.normalized);
+    attribute.semantic = first.semantic;
+    return [name, attribute] as const;
+  });
+}
 
 /** Combines compatible meshes in draw order. Positions stay in their authored local coordinate systems. */
 export function mergeGeometries(
@@ -58,6 +116,7 @@ export function mergeGeometries(
       base += source.vertexCount;
     }
   }
+  const named = mergeNamedAttributes(sources);
   const merged = new BufferGeometry({
     mode: first.mode,
     positions: floats((s) => s.positions)!,
@@ -80,6 +139,7 @@ export function mergeGeometries(
       : undefined,
     indices,
   });
+  for (const [name, attribute] of named) merged.setAttribute(name, attribute);
   if (useGroups) {
     let start = 0;
     for (const [materialIndex, source] of sources.entries()) {
