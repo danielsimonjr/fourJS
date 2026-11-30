@@ -12,10 +12,16 @@
 
 import { resetDevWarnings } from "@fourjs/core";
 import { Matrix4 } from "@fourjs/math";
-import { MAX_LIGHT_SLOTS, type ShaderGraph } from "@fourjs/render";
+import {
+  MAX_LIGHT_SLOTS,
+  createSceneLights,
+  type ShaderGraph,
+} from "@fourjs/render";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  registerGlShadowAtlas,
+  clearRegisteredShadowAtlas,
   GlNodeProgram,
   GlNodeProgramCache,
   NODE_SURFACE_TEXTURE_UNIT_BASE,
@@ -393,6 +399,54 @@ function nodeMaterialDouble(
 }
 
 describe("GlNodeProgram", () => {
+  it("binds only directional shadow uniforms and reuses them across draws in one view", () => {
+    const graph: ShaderGraph = {
+      domain: "surface",
+      nodes: [
+        { kind: "attribute", name: "position" },
+        { kind: "attribute", name: "normal" },
+        { kind: "directionalShadow", position: 0, normal: 1 },
+        { kind: "constant", type: "float", value: [1] },
+        { kind: "compose", type: "vec4", parts: [2, 2, 2, 3] },
+      ],
+      color: 4,
+    };
+    const emitted = emitShaderGraphGlsl(graph);
+    const material = nodeMaterialDouble({});
+    const lights = createSceneLights();
+    lights.hasShadow = true;
+    lights.shadowCascadeCount = 2;
+    lights.shadowExtended = true;
+    for (const atlas of [false, true]) {
+      clearRegisteredShadowAtlas();
+      if (atlas) registerGlShadowAtlas();
+      try {
+        const gl = createFakeGl(),
+          program = GlNodeProgram.create(gl, emitted);
+        gl.reset();
+        program.setMaterial(material);
+        expect(gl.countOf("uniformMatrix4fv")).toBe(0);
+        program.setMaterial(material, lights);
+        const count = gl.countOf("uniformMatrix4fv");
+        expect(count).toBe(atlas ? 2 : 1);
+        program.setMaterial(material, lights);
+        expect(gl.countOf("uniformMatrix4fv")).toBe(count);
+        program.viewStamp++;
+        program.setMaterial(material, lights);
+        expect(gl.countOf("uniformMatrix4fv")).toBe(count * 2);
+        lights.shadowCascadeCount = 0;
+        program.setMaterial(material, lights);
+        lights.shadowCascadeCount = 2;
+        expect(gl.callsOf("uniform1i").at(-1)?.args).toEqual([
+          gl.uniformLocations.get("useShadow"),
+          0,
+        ]);
+        program.dispose();
+      } finally {
+        clearRegisteredShadowAtlas();
+      }
+    }
+  });
   it("compiles the emitted pair and resolves every binding", () => {
     const gl = createFakeGl();
     const program = GlNodeProgram.create(

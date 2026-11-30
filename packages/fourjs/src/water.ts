@@ -98,6 +98,11 @@ export class WaterSurface extends Mesh<NodeMaterial> {
           .multiply(camera.viewMatrix)
           .toArray(),
       );
+    if (!this.refractionTarget)
+      this.material.setUniform(
+        "waterPlaneNormal",
+        this.#plane.normal.toArray(),
+      );
     const visible = this.visible;
     this.visible = false;
     try {

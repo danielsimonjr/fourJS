@@ -1,3 +1,4 @@
+import { countDraw } from "@fourjs/render";
 import type { EffectDestinationRect } from "@fourjs/render";
 import { renderItemFace } from "@fourjs/render";
 import { wgpuPrimitive } from "./wgpu-material-face.js";
@@ -8,7 +9,7 @@ import {
   targetPipeline,
 } from "./wgpu-multisample.js";
 import { forwardClipZ, cameraDepthShader } from "./camera-depth.js";
-import { countDraw, submitMeshDraw } from "./wgpu-geometry.js";
+import { submitMeshDraw } from "./wgpu-geometry.js";
 import { fogFragmentEntry } from "./wgpu-fog.js";
 /**
  * The node-material pipeline for WebGPU (§60, §62; RFC 0001 — WP-R1.9): a
@@ -146,6 +147,11 @@ import {
   type GpuTextureView,
   type GpuVertexBufferLayout,
 } from "./webgpu-device.js";
+import {
+  createShadowLightsBindGroupLayout,
+  SHADOW_FACTOR_WGSL,
+  SHADOW_LIGHT_UNIFORM_WGSL,
+} from "./wgpu-shadow.js";
 import { EFFECT_PASS_VERTEX_COUNT } from "./wgpu-effect.js";
 import { NORMAL_BUFFER_LAYOUT } from "./wgpu-lit.js";
 import {
@@ -257,6 +263,8 @@ export interface EmittedWgslNodeShader {
   readonly usesLights: boolean;
   /** Byte offset of the light tail inside the block, or `-1`. */
   readonly lightsByteOffset: number;
+  /** Bind group for the shared native atlas and the per-view lighting block. */
+  readonly shadowGroup?: number;
   /** `vec4` lanes the material uniforms occupy (after the fixed prefix). */
   readonly uniformSlots: number;
   /** Bytes of the uniform block, or `0` for a block-less screen program. */
@@ -344,6 +352,7 @@ function wgslNumber(value: number): string {
 
 /** What {@link nodeExpression} reads beside the node itself. */
 interface EmissionContext {
+  readonly directionalShadow?: boolean;
   /** Each node's value type, index-aligned (`analyzeShaderGraph`). */
   readonly types: readonly ShaderValueType[];
   /**
@@ -478,6 +487,10 @@ function nodeExpression(
         : `${WGSL_TYPES[node.type]}(${node.value.map(wgslNumber).join(", ")})`;
     case "uniform":
       return uniformReadExpression(node.type, context.uniformSlots[node.name]);
+    case "directionalShadow":
+      return context.directionalShadow
+        ? `shadowFactor(n${node.position}, n${node.normal})`
+        : "1.0";
     case "matcapUv":
       return `matcapUv(n${String(node.position)}, n${String(node.normal)}, n${String(node.eye)})`;
     case "customAttribute":
@@ -698,6 +711,7 @@ export function emitShaderGraphWgsl(
   graph: ShaderGraph,
   authoredTextures?: readonly string[],
   depthInput = false,
+  directionalShadow = true,
 ): EmittedWgslNodeShader {
   const analysis: ShaderGraphAnalysis = analyzeShaderGraph(graph);
   const usesTime = graph.nodes.some(
@@ -736,6 +750,7 @@ export function emitShaderGraphWgsl(
     types: analysis.nodeTypes,
     uniformSlots: slots,
     domain: "surface",
+    directionalShadow,
     timeExpression: "node.params.y",
     defines: graph.defines,
   };
@@ -770,6 +785,23 @@ export function emitShaderGraphWgsl(
       : textures.length > 0
         ? NODE_SURFACE_TEXTURE_GROUP + 1
         : NODE_SURFACE_TEXTURE_GROUP;
+  const shadowGroup =
+    directionalShadow && analysis.reflection.directionalShadow
+      ? (storageGroup ??
+          (textures.length
+            ? NODE_SURFACE_TEXTURE_GROUP
+            : NODE_SURFACE_BLOCK_GROUP)) + 1
+      : undefined;
+  if (shadowGroup !== undefined) {
+    code +=
+      SHADOW_LIGHT_UNIFORM_WGSL.replaceAll(
+        "@group(1)",
+        `@group(${shadowGroup})`,
+      ) +
+      "\n" +
+      SHADOW_FACTOR_WGSL +
+      "\n";
+  }
   if (storageGroup !== null) {
     code += `\n${emitStorageDeclarations(storage, storageGroup)}`;
   }
@@ -880,6 +912,7 @@ fn matcapUv(position:vec3<f32>, normal:vec3<f32>, eye:vec3<f32>)->vec2<f32> {
     customAttributes,
     storage,
     storageGroup,
+    ...(shadowGroup === undefined ? {} : { shadowGroup }),
     usesLights,
     lightsByteOffset,
     uniformSlots: total,
@@ -1098,6 +1131,7 @@ export class WgpuNodePipelineStore
     string,
     WeakMap<ShaderGraph, NodeProgramRecord | null>
   >();
+  readonly #shadowGraphs = new WeakMap<ShaderGraph, NodeProgramRecord | null>();
   readonly #byGraph = new WeakMap<ShaderGraph, NodeProgramRecord | null>();
 
   /** The structural cache: emitted WGSL → the one program record. */
@@ -1206,7 +1240,13 @@ export class WgpuNodePipelineStore
       return frame.stencilReference;
     }
     const material = item.material;
-    const record = this.#byGraph.get(material.graph) ?? null;
+    const shadow =
+      frame.shadowGroup &&
+      item.receiveShadow &&
+      material.reflection.directionalShadow;
+    const record = shadow
+      ? this.#acquire(material.graph, undefined, false, true)
+      : (this.#byGraph.get(material.graph) ?? null);
     // A latched or never-resolved graph, a `"screen"` graph on a renderable
     // (module header, draw-path divergence 2), or a frame that never sized
     // the buffer (a direct `draw` with no `beginFrame`): absence, not
@@ -1412,6 +1452,11 @@ export class WgpuNodePipelineStore
     if (storageGroup !== null) {
       pass.setBindGroup(record.emitted.storageGroup!, storageGroup);
     }
+    if (record.emitted.shadowGroup !== undefined) {
+      pass.setBindGroup(record.emitted.shadowGroup, frame.shadowGroup!, [
+        frame.lightOffset!,
+      ]);
+    }
     let reference = frame.stencilReference;
     if (stencilRecord !== undefined) {
       reference = applyStencilReference(pass, reference, stencilRecord.ref);
@@ -1547,7 +1592,7 @@ export class WgpuNodePipelineStore
     renderPass.end();
     device.queue.submit([encoder.finish()]);
     if (statistics !== null) {
-      countDraw(statistics, "triangle-list", EFFECT_PASS_VERTEX_COUNT, 1);
+      countDraw(statistics, true, EFFECT_PASS_VERTEX_COUNT);
     }
   }
 
@@ -1602,6 +1647,7 @@ export class WgpuNodePipelineStore
     graph: ShaderGraph,
     authored?: readonly string[],
     depthInput = false,
+    directionalShadow = false,
   ): NodeProgramRecord | null {
     if (this.#disposed) {
       // A reentrant teardown inside an earlier item's `graph` accessor (the
@@ -1609,7 +1655,7 @@ export class WgpuNodePipelineStore
       // device the application just released.
       return null;
     }
-    let cache = this.#byGraph;
+    let cache = directionalShadow ? this.#shadowGraphs : this.#byGraph;
     if (authored?.length || depthInput) {
       const key = (depthInput ? ":" : "") + (authored?.join(",") ?? "");
       cache = this.#screenLayouts.get(key) ?? new WeakMap();
@@ -1621,7 +1667,12 @@ export class WgpuNodePipelineStore
     }
     let emitted: EmittedWgslNodeShader;
     try {
-      emitted = emitShaderGraphWgsl(graph, authored, depthInput);
+      emitted = emitShaderGraphWgsl(
+        graph,
+        authored,
+        depthInput,
+        directionalShadow,
+      );
       const named = emitted.customAttributes?.length ?? 0;
       const limits = this.#host.device.limits;
       if (
@@ -1701,6 +1752,8 @@ export class WgpuNodePipelineStore
       if (emitted.storageGroup !== null) {
         groups.push(this.#storageLayout(emitted.storage.length));
       }
+      if (emitted.shadowGroup !== undefined)
+        groups.push(createShadowLightsBindGroupLayout(device));
     } else {
       if (emitted.textureGroup !== null) {
         groups.push(
