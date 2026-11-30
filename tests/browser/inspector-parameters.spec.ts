@@ -152,6 +152,13 @@ test("settings restore editor registration and URL or origin scope like r187", a
     .selectOption({ label: "Keep across Origin" });
   await toggle(native).check();
   await referenceToggle.check();
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        (window as unknown as { savedEditor(): unknown }).savedEditor(),
+      ),
+    )
+    .toEqual(["origin", ["Exposure"]]);
   await open("third");
   for (const root of [native, reference])
     await expect(

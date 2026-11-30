@@ -41,3 +41,7 @@ window.settingsState = () => [
   window.referenceExposure,
   Object.keys(getItem("settings").activeExtensions ?? {}),
 ];
+window.savedEditor = () => {
+  const settings = getItem("settings");
+  return [settings.storage, Object.keys(settings.activeExtensions ?? {})];
+};
