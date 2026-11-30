@@ -442,6 +442,7 @@ export class WgpuRenderTargetCache {
       usage:
         usageHints.get(target) ??
         GPU_TEXTURE_USAGE.RENDER_ATTACHMENT |
+          GPU_TEXTURE_USAGE.COPY_DST |
           GPU_TEXTURE_USAGE.TEXTURE_BINDING |
           GPU_TEXTURE_USAGE.COPY_SRC,
     });
@@ -570,6 +571,7 @@ export class WgpuTransientTargetPool extends RenderTargetPool {
     usageHints.set(
       target,
       GPU_TEXTURE_USAGE.RENDER_ATTACHMENT |
+        GPU_TEXTURE_USAGE.COPY_DST |
         GPU_TEXTURE_USAGE.COPY_SRC |
         (usage.sampled ? GPU_TEXTURE_USAGE.TEXTURE_BINDING : 0),
     );

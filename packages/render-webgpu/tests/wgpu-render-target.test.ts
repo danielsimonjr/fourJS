@@ -206,6 +206,7 @@ describe("WgpuRenderTargetCache", () => {
     expect(color.format).toBe(RENDER_TARGET_COLOR_FORMAT);
     expect(color.usage).toBe(
       GPU_TEXTURE_USAGE.RENDER_ATTACHMENT |
+        GPU_TEXTURE_USAGE.COPY_DST |
         GPU_TEXTURE_USAGE.TEXTURE_BINDING |
         GPU_TEXTURE_USAGE.COPY_SRC,
     );

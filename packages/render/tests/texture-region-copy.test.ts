@@ -1,5 +1,9 @@
 import { expect, it } from "vitest";
-import { Texture, resolveTextureRegionCopy } from "../src/index.js";
+import {
+  RenderTarget,
+  Texture,
+  resolveTextureRegionCopy,
+} from "../src/index.js";
 it("checks independent mip bounds, layer counts, same-resource feedback and format compatibility", () => {
   const src = new Texture({
     width: 8,
@@ -57,4 +61,42 @@ it("checks independent mip bounds, layer counts, same-resource feedback and form
   dst.dispose();
   img.dispose();
   volume.dispose();
+});
+
+it("addresses one selected layer of a single-sample render target copy", () => {
+  const target = new RenderTarget({ width: 4, height: 4 }),
+    msaa = new RenderTarget({ width: 4, height: 4, samples: 4 });
+  const src = new Texture({
+    width: 8,
+    height: 8,
+    depth: 4,
+    dimension: "array",
+    mipmaps: true,
+  });
+  expect(
+    resolveTextureRegionCopy(src, target, {
+      sourceMip: 1,
+      sourceOrigin: [0, 0, 1],
+    }).extent,
+  ).toEqual([4, 4, 1]);
+  expect(() =>
+    resolveTextureRegionCopy(src, target, { destinationMip: 1 }),
+  ).toThrow(/mip zero/);
+  expect(() => resolveTextureRegionCopy(src, msaa)).toThrow(/single-sample/);
+  expect(() =>
+    resolveTextureRegionCopy(src, target, {
+      sourceMip: 1,
+      destinationOrigin: [0, 1, 0],
+    }),
+  ).toThrow(/outside/);
+  const mismatched = new RenderTarget({
+    width: 4,
+    height: 4,
+    format: "rgba16float",
+  });
+  expect(() => resolveTextureRegionCopy(src, mismatched)).toThrow(/matching/);
+  src.dispose();
+  target.dispose();
+  msaa.dispose();
+  mismatched.dispose();
 });

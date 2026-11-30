@@ -18,7 +18,8 @@ const key = {
 };
 const RENDER_ATTACHMENT = 0x10;
 const TEXTURE_BINDING = 0x04;
-const COPY_SRC = 0x01;
+const COPY_SRC = 0x01,
+  COPY_DST = 0x02;
 
 describe("WgpuTransientTargetPool", () => {
   it("allocates sampled slots with TEXTURE_BINDING and attachment-only without", () => {
@@ -26,9 +27,11 @@ describe("WgpuTransientTargetPool", () => {
     const sampled = pool.acquire(key, { sampled: true, attachment: true });
     const plain = pool.acquire(key, { sampled: false, attachment: true });
     expect(transientUsageOf(sampled)).toBe(
-      RENDER_ATTACHMENT | TEXTURE_BINDING | COPY_SRC,
+      RENDER_ATTACHMENT | TEXTURE_BINDING | COPY_SRC | COPY_DST,
     );
-    expect(transientUsageOf(plain)).toBe(RENDER_ATTACHMENT | COPY_SRC);
+    expect(transientUsageOf(plain)).toBe(
+      RENDER_ATTACHMENT | COPY_SRC | COPY_DST,
+    );
     expect(
       transientUsageOf(new RenderTarget({ width: 1, height: 1 })),
     ).toBeUndefined();

@@ -1,6 +1,7 @@
 import {
   resolveTextureRegionCopy,
   type Texture,
+  type RenderTarget,
   type TextureRegionCopy,
 } from "@fourjs/render";
 import { GL, type GlFramebuffer, type GlTexture } from "./gl-program.js";
@@ -11,7 +12,7 @@ import type { WebglRenderer } from "./webgl-renderer.js";
 export function copyWebglTextureRegion(
   renderer: WebglRenderer,
   source: Texture,
-  destination: Texture,
+  destination: Texture | RenderTarget,
   region?: TextureRegionCopy,
 ): void {
   const {
@@ -21,7 +22,7 @@ export function copyWebglTextureRegion(
     sourceMip,
     destinationMip,
   } = resolveTextureRegionCopy(source, destination, region);
-  const [gl, , textures] = renderer[webglTargetResources]();
+  const [gl, targets, textures] = renderer[webglTargetResources]();
   if (!gl?.blitFramebuffer || !textures || renderer.contextLost)
     throw new Error("A live WebGL 2 texture copy context is required.");
   if (
@@ -29,13 +30,11 @@ export function copyWebglTextureRegion(
     !gl.getExtension?.("EXT_color_buffer_float")
   )
     throw new Error("HDR texture copies require EXT_color_buffer_float.");
-  const layered = source.dimension !== "2d" || destination.dimension !== "2d";
+  const destination2D =
+    "colorTexture" in destination || destination.dimension === "2d";
+  const layered = source.dimension !== "2d" || !destination2D;
   if (layered && !gl.framebufferTextureLayer)
     throw new Error("WebGL layered texture attachment unavailable.");
-  const src = textures.acquireResource(source),
-    dst = textures.acquireResource(destination);
-  if (!src || !dst)
-    throw new Error("Unable to acquire texture copy resources.");
   const read = 0x8ca8,
     draw = 0x8ca9,
     scissor = 0x0c11;
@@ -45,6 +44,13 @@ export function copyWebglTextureRegion(
   const a = gl.createFramebuffer(),
     b = gl.createFramebuffer();
   try {
+    const src = textures.acquireResource(source),
+      dst =
+        "colorTexture" in destination
+          ? targets?.acquire(destination)
+          : textures.acquireResource(destination);
+    if (!src || !dst)
+      throw new Error("Unable to acquire texture copy resources.");
     if (!a || !b)
       throw new Error("Unable to allocate texture copy framebuffers.");
     gl.bindFramebuffer(read, a);
@@ -78,13 +84,7 @@ export function copyWebglTextureRegion(
     };
     for (let z = 0; z < depth; z++) {
       attach(read, src.texture, sourceMip, sz + z, source.dimension === "2d");
-      attach(
-        draw,
-        dst.texture,
-        destinationMip,
-        dz + z,
-        destination.dimension === "2d",
-      );
+      attach(draw, dst.texture, destinationMip, dz + z, destination2D);
       gl.blitFramebuffer(
         sx,
         sy,
