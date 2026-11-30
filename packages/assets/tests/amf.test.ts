@@ -131,3 +131,23 @@ it("rejects malformed geometry, unsupported features and unbounded data", async 
     ),
   ).rejects.toThrow();
 });
+
+it("rejects misplaced scalar and color channels and finite coordinates outside float32 range", async () => {
+  for (const invalid of [
+    xml.replace(/<object id="[^"]*"/, "<object"),
+    xml.replace(/<material id="[^"]*"/, '<material id="4294967296"'),
+    xml.replace("<mesh>", "<mesh><material><color><r>1</r></color></material>"),
+    xml.replace("<mesh>", "<mesh><object><vertex><color/></vertex></object>"),
+    xml.replace("<mesh>", "<mesh><coordinates><x>2</x></coordinates>"),
+    xml.replace("<x>0", "<x>1e300"),
+    xml.replace("<mesh>", "<mesh><color><r>1</r></color>"),
+    xml.replace("<mesh>", "<mesh><x>12</x>"),
+    xml.replace("<mesh>", "<mesh><normal><nx>1</nx></normal>"),
+    xml.replace("<mesh>", "<mesh><triangle><v1>0</v1></triangle>"),
+    xml.replace(
+      "<mesh>",
+      "<mesh><vertices><vertex><coordinates><a>1</a></coordinates></vertex></vertices>",
+    ),
+  ])
+    await expect(load(invalid)).rejects.toThrow();
+});
