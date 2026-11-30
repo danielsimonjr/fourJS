@@ -1,4 +1,7 @@
-import { useFogProgram } from "./gl-program.js";
+import { resolveTexture, type TextureDrawTarget } from "./resolve-texture.js";
+import type { TextureCache } from "./gl-texture.js";
+import type { RenderTargetCache } from "./gl-render-target.js";
+import { GL, type GlTexture, useFogProgram } from "./gl-program.js";
 /**
  * The node-material pipeline (§60, §62; RFC 0001 — gap R-14): a GLSL ES 3.00
  * emitter over `@fourjs/materials`' shader-graph IR, a program class, and the
@@ -537,7 +540,18 @@ vec2 matcapUv(vec3 position, vec3 normal, vec3 eye) {
 `;
   }
   fragment += emitLightDeclarations(analysis.reflection.lights);
-  fragment += textures.map((name) => `uniform sampler2D s_${name};\n`).join("");
+  const samplerTypes = {
+    "2d": "sampler2D",
+    cube: "highp samplerCube",
+    array: "highp sampler2DArray",
+    "3d": "highp sampler3D",
+  };
+  fragment += analysis.reflection.textures
+    .map(
+      ({ name, dimension }) =>
+        `uniform ${samplerTypes[dimension ?? "2d"]} s_${name};\n`,
+    )
+    .join("");
   fragment += "\nout vec4 fragColor;\n\nvoid main() {\n";
   fragment += emitLocals(graph, analysis, analysis.colorReachable, "fragment");
   fragment += `  vec4 c = n${String(graph.color)};\n`;
@@ -696,6 +710,48 @@ export class GlNodeProgram implements NodeMaterialProgram, Disposable {
     } catch (error: unknown) {
       gl.deleteProgram(program);
       throw error;
+    }
+  }
+
+  readonly #textureHandles: GlTexture[] = [];
+  readonly #textureTargets: number[] = [];
+
+  prepareTextures(
+    material: NodeItemMaterial,
+    textures: TextureCache,
+    targets: RenderTargetCache,
+    activeTarget: TextureDrawTarget | null,
+  ): boolean {
+    for (const [unit, name] of this.textures.entries()) {
+      const bound = material.getTexture(name);
+      if (bound?.dimension && bound.dimension !== "2d") {
+        const record = textures.acquireResource(bound);
+        if (!record) return false;
+        this.#textureTargets[unit] = record.target;
+        this.#textureHandles[unit] = record.texture;
+      } else {
+        const handle = resolveTexture(textures, targets, activeTarget, bound);
+        if (!handle) return false;
+        this.#textureTargets[unit] = GL.TEXTURE_2D;
+        this.#textureHandles[unit] = handle;
+      }
+    }
+    return true;
+  }
+
+  bindTextures(): void {
+    for (let i = 0; i < this.textures.length; i++) {
+      this.#gl.activeTexture(GL.TEXTURE0 + this.unitBase + i);
+      this.#gl.bindTexture(this.#textureTargets[i], this.#textureHandles[i]);
+    }
+  }
+
+  releaseLayeredTextures(): void {
+    for (let i = 0; i < this.textures.length; i++) {
+      if (this.#textureTargets[i] === GL.TEXTURE_2D) continue;
+      this.#gl.activeTexture(GL.TEXTURE0 + this.unitBase + i);
+      this.#gl.bindTexture(this.#textureTargets[i], null);
+      this.#gl.activeTexture(GL.TEXTURE0);
     }
   }
 

@@ -37,22 +37,26 @@ export async function loadProbe(
 
 /** Checks the actual pixels produced by each GPU backend's cube-map pass. */
 export function registerCubeBackgroundTest(): void {
-  test("multi-material draws match r187 for indexed and nonindexed intersections", async ({
+  test("live scene texture helper samples 2D, cube and GPU-written array and volume slices", async ({
     page,
   }, info) => {
     await loadProbe(
       page,
-      "material-groups-page.ts",
-      "[data-material-groups='ready']",
+      "texture-helper-page.ts",
+      "[data-texture-helper='ready']",
     );
-    const results = await page.evaluate(
-      (b) => window.fourMaterialGroups!(b as "webgl" | "webgpu"),
-      info.project.name === "webgpu" ? "webgpu" : "webgl",
+    const samples = await page.evaluate(
+      (gpu) => window.textureHelperProbe(gpu ? "webgpu" : "webgl"),
+      info.project.name === "webgpu",
     );
-    for (const r of results) {
-      expect(r.colored).toBeGreaterThan(30);
-      expect(r.mismatches).toBe(0);
-    }
+    expect(samples).toEqual([
+      [255, 0, 0],
+      [0, 255, 0],
+      [64, 0, 128],
+      [64, 128, 0],
+      [64, 0, 128],
+      [64, 128, 0],
+    ]);
   });
 
   test("lens flare ghosts follow the viewport and fade behind camera-space occluders", async ({
@@ -199,6 +203,24 @@ export function registerCubeBackgroundTest(): void {
       black,
     ]);
   });
+  test("multi-material draws match r187 for indexed and nonindexed intersections", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "material-groups-page.ts",
+      "[data-material-groups='ready']",
+    );
+    const results = await page.evaluate(
+      (b) => window.fourMaterialGroups!(b as "webgl" | "webgpu"),
+      info.project.name === "webgpu" ? "webgpu" : "webgl",
+    );
+    for (const r of results) {
+      expect(r.colored).toBeGreaterThan(30);
+      expect(r.mismatches).toBe(0);
+    }
+  });
+
   test("cube capture preserves all six face orientations and publishes live scene changes", async ({
     page,
   }, info) => {
