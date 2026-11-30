@@ -482,3 +482,31 @@ it("writes a standalone JSON scene with every binary byte accessible through its
   const view = document.bufferViews[document.accessors[index].bufferView];
   expect(new Float32Array(buffer, view.byteOffset, 9)).toEqual(positions);
 });
+
+it("round-trips optional node extensions through the r187 glTF reader", async () => {
+  const root = new Group();
+  root.name = "valve";
+  root.metadata.gltfExtras = { section: 4 };
+  root.metadata.gltfExtensions = { VENDOR_valve: { ports: [2, 3] } };
+  expect(JSON.parse(exportMeshSceneGltf(root)).extensionsUsed).toBeUndefined();
+  const options = { includeCustomExtensions: true };
+  const json = exportMeshSceneGltf(root, options);
+  expect(JSON.parse(json).extensionsUsed).toEqual(["VENDOR_valve"]);
+  const result = await new GLTFLoader().parseAsync(json, "");
+  expect(result.scene.getObjectByName("valve")?.userData).toMatchObject({
+    section: 4,
+    gltfExtensions: root.metadata.gltfExtensions,
+  });
+  for (const invalid of [
+    null,
+    [],
+    { VENDOR_valve: [] },
+    { KHR_lights_punctual: {} },
+    { EXT_mesh_gpu_instancing: {} },
+    { "": {} },
+    { VENDOR_valve: { invalid: Infinity } },
+  ]) {
+    root.metadata.gltfExtensions = invalid;
+    expect(() => exportMeshSceneGltf(root, options)).toThrow();
+  }
+});
