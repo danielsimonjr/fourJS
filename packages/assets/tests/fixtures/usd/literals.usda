@@ -1,0 +1,14 @@
+#usda 1.0
+/* Layer documentation */
+(
+    documentation = """Two lines.
+Second line."""
+)
+def "Model" {
+    // User-authored Unicode token and strings
+    token 名称 = "bright"
+    string escaped = "tab\tline\nhex\x21"
+    asset lookup = @@@chips@2.png@@@
+    double attr.timeSamples = {0:1,1:2}
+    double unlimited = -inf
+}
