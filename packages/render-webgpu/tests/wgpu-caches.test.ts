@@ -230,7 +230,13 @@ describe("WgpuPipelineCache", () => {
       gpuDevice,
       createDrawBindGroupLayout(gpuDevice),
     );
-    for (const blend of ["normal", "additive", "multiply", "screen"] as const) {
+    for (const blend of [
+      "normal",
+      "premultiplied",
+      "additive",
+      "multiply",
+      "screen",
+    ] as const) {
       cache.acquire({ ...BASE, blend });
     }
     const blends = gpu.callsOf("device.createRenderPipeline").map(
@@ -251,6 +257,7 @@ describe("WgpuPipelineCache", () => {
         dstFactor: "one-minus-src-alpha",
         operation: "add",
       },
+      { srcFactor: "one", dstFactor: "one-minus-src-alpha", operation: "add" },
       { srcFactor: "src-alpha", dstFactor: "one", operation: "add" },
       { srcFactor: "dst", dstFactor: "zero", operation: "add" },
       { srcFactor: "one", dstFactor: "one-minus-src", operation: "add" },

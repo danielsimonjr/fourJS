@@ -54,7 +54,12 @@ this file. Until then the stubs publish alongside everything else; each one's RE
 
 ## The publish is an owner step
 
-`release.yml` runs the whole of `ci.yml` first, then keeps the version PR current. It publishes only
+Each push to `main` starts one Release workflow that runs the full reusable CI suite for that commit.
+Pull requests and manual CI dispatches run CI directly. A manual Release dispatch also runs full CI.
+Only a successful verification on `refs/heads/main` can start the version-and-publish job. Its checkout
+uses that exact SHA. Release writes are serialized, and the job checks the current main tip before
+running Changesets so that an older verification finishing late cannot replace a newer version PR.
+Failed or cancelled verification leaves the release steps skipped. The workflow publishes only
 when an `NPM_TOKEN` secret exists; with no token configured the publish step is skipped and the
 workflow still succeeds. Adding that secret is the owner's decision (§94 0.1) and is the single
 action that turns this machinery on.
