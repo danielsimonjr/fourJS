@@ -57,3 +57,17 @@ it.each(["points", "lines", "triangles"] as const)(
     ).toThrow("outside the vertex stream");
   },
 );
+
+it("refuses nonfinite components introduced by direct edits to geometry streams", () => {
+  const geometry = new BufferGeometry({
+    mode: "points",
+    positions: Float32Array.of(0, 0, 0),
+    colors: Float32Array.of(1, 1, 1, 1),
+  });
+  const mesh = new Renderable(geometry, new UnlitMaterial());
+  geometry.positions[0] = Infinity;
+  expect(() => exportMeshSceneUsdz(mesh)).toThrow("finite components");
+  geometry.positions[0] = 0;
+  geometry.colors![3] = NaN;
+  expect(() => exportMeshSceneUsdz(mesh)).toThrow("finite components");
+});

@@ -14,6 +14,14 @@ import {
   type Node,
 } from "@fourjs/scene";
 
+function finiteComponent(value: number): number {
+  if (!Number.isFinite(value))
+    throw new RangeError(
+      "USD geometry and transforms require finite components.",
+    );
+  return value;
+}
+
 function tuples(
   values: ArrayLike<number>,
   width: number,
@@ -23,7 +31,7 @@ function tuples(
   for (let k = 0; k < (order?.length ?? values.length / width); k++) {
     const i = (order?.[k] ?? k) * width;
     const parts: number[] = [];
-    for (let j = 0; j < width; j++) parts.push(values[i + j]);
+    for (let j = 0; j < width; j++) parts.push(finiteComponent(values[i + j]));
     out.push("(" + parts.join(", ") + ")");
   }
   return out.join(", ");
@@ -206,16 +214,11 @@ export function exportMeshSceneUsdz(
           opacity: number[] = [];
         for (let k = 0; k < (order?.length ?? g.vertexCount); k++) {
           const i = (order?.[k] ?? k) * 4;
-          rgb.push(
-            "(" +
-              g.colors[i] +
-              ", " +
-              g.colors[i + 1] +
-              ", " +
-              g.colors[i + 2] +
-              ")",
-          );
-          opacity.push(g.colors[i + 3]);
+          const r = finiteComponent(g.colors[i]),
+            green = finiteComponent(g.colors[i + 1]),
+            b = finiteComponent(g.colors[i + 2]);
+          rgb.push("(" + [r, green, b].join(", ") + ")");
+          opacity.push(finiteComponent(g.colors[i + 3]));
         }
         lines.push(
           "color3f[] primvars:displayColor = [" +
