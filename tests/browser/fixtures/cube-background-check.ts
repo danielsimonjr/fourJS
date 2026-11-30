@@ -49,7 +49,7 @@ export function registerCubeBackgroundTest(): void {
       (b) => window.fourAtmosphere(b as "webgl" | "webgpu"),
       info.project.name === "webgpu" ? "webgpu" : "webgl",
     );
-    // RGB32F center pixels from r187 Sky (WebGL2) and SkyMesh (WebGPU), with clouds disabled.
+    // RGB32F center pixels from r187 Sky (WebGL2) and SkyMesh (WebGPU), for clear skies and cloud banks.
     const reference = [
       [60805.996, 60812.746, 60824.582],
       [7.965964, 11.063515, 12.039429],
@@ -57,13 +57,24 @@ export function registerCubeBackgroundTest(): void {
       [0.033619, 0.100188, 0.24339],
       [0.000653482, 0.000361613, 0.000750393],
       [5.997626, 12.744699, 24.583857],
+      // Animated r187 cloud banks at 0, 8 and 22 seconds.
+      [1.711984, 1.648514, 1.700626],
+      [1.853324, 1.772349, 1.793931],
+      [2.042435, 1.93803, 1.918752],
+      // The original GL Sky leaves the direct disc in the cloud composite. SkyMesh attenuates it.
+      [3159.972656, 6856.773438, 13994.1875],
+      [17.14537, 32.626648, 61.407967],
+      [2.350997, 3.077812, 3.265744],
+      // Center of a 1025-square r187 target looking along (4/17, 1, -6/17).
+      [0.242456, 0.406612, 0.89325],
     ];
     for (const [i, rgb] of reference.entries()) {
       expect(pixels[i][3]).toBe(1);
       rgb.forEach((expected, c) =>
-        expect(Math.abs(pixels[i][c] - expected)).toBeLessThan(
-          Math.max(0.000001, expected * 0.003),
-        ),
+        expect(
+          Math.abs(pixels[i][c] - expected),
+          `probe ${i} channel ${c}: ${pixels[i][c]} against ${expected}`,
+        ).toBeLessThan(Math.max(0.000001, expected * 0.003)),
       );
     }
   });
