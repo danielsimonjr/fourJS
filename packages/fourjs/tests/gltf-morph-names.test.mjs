@@ -1,0 +1,70 @@
+import { expect, it } from "vitest";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { createGltfLoader } from "@fourjs/assets";
+import { instantiateGltf } from "../src/gltf.ts";
+
+it.each([
+  ["authored", ["mouthSmile", "eyeBlink"]],
+  ["repeated", ["expression", "expression"]],
+  ["missing", undefined],
+  ["incorrect length", ["expression"]],
+])(
+  "matches r187 live morph dictionaries for %s names",
+  async (_, targetNames) => {
+    const accessor = {
+      componentType: 5126,
+      count: 3,
+      type: "VEC3",
+      min: [0, 0, 0],
+      max: [0, 0, 0],
+    };
+    const primitive = {
+      attributes: { POSITION: 0 },
+      targets: [{ POSITION: 1 }, { POSITION: 2 }],
+    };
+    const document = {
+      asset: { version: "2.0" },
+      buffers: [{ byteLength: 36 }],
+      bufferViews: [{ buffer: 0, byteLength: 36 }],
+      accessors: [0, 1, 2].map(() => ({ ...accessor, bufferView: 0 })),
+      meshes: [{ primitives: [primitive, primitive], extras: { targetNames } }],
+      nodes: [{ mesh: 0 }, { mesh: 0, weights: [0.5, 0.25] }, {}],
+      scenes: [{ nodes: [0, 1, 2] }],
+      scene: 0,
+    };
+    const json = Buffer.from(JSON.stringify(document));
+    const padded = Math.ceil(json.length / 4) * 4;
+    const bytes = Buffer.alloc(padded + 64);
+    bytes.write("glTF");
+    bytes.writeUInt32LE(2, 4);
+    bytes.writeUInt32LE(bytes.length, 8);
+    bytes.writeUInt32LE(padded, 12);
+    bytes.write("JSON", 16);
+    bytes.fill(32, 20, 20 + padded);
+    json.copy(bytes, 20);
+    bytes.writeUInt32LE(36, 20 + padded);
+    bytes.write("BIN\0", 24 + padded);
+    const buffer = Uint8Array.from(bytes).buffer;
+    const ref = await new GLTFLoader().parseAsync(buffer, "");
+    const asset = await createGltfLoader().load(
+      new Response(buffer),
+      "/fixture.glb",
+    );
+    const native = instantiateGltf(asset);
+    expect(native.morphTargetIndices[2]).toBeNull();
+    for (const [i, node] of ref.scene.children.slice(0, 2).entries()) {
+      const dict = native.morphTargetIndices[i];
+      expect(Object.fromEntries(dict)).toEqual(
+        node.children[0].morphTargetDictionary,
+      );
+      expect(Array.from(native.morphWeights[i])).toEqual(
+        node.children[0].morphTargetInfluences,
+      );
+      const name = Array.from(dict.keys()).at(-1);
+      native.morphWeights[i][dict.get(name)] = 0.75;
+      for (const mesh of native.nodes[i].children)
+        expect(mesh.morphTargetWeights[dict.get(name)]).toBe(0.75);
+    }
+    asset.dispose();
+  },
+);
