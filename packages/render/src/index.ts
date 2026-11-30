@@ -285,6 +285,7 @@ export {
   SHADER_LIGHT_SLOTS,
   SHADER_VALUE_COMPONENTS,
   analyzeShaderGraph,
+  graphForTangentStream,
   forEachShaderNodeReference,
   integerSampleType,
   resolveShaderSelect,
@@ -672,3 +673,8 @@ export {
   type DepthVisualizationOptions,
 } from "./composite-effects.js";
 export { MultiscaleBloomPass } from "./multiscale-bloom.js";
+export {
+  copyTextureSource,
+  cloneDataTexture,
+  cloneRenderTarget,
+} from "./copy-texture.js";

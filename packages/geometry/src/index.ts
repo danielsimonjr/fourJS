@@ -276,3 +276,10 @@ export {
   parseThreeBufferGeometry,
   type ThreeGeometryAsset,
 } from "./three-geometry-json.js";
+
+export {
+  setAttributeElement,
+  copyAttributeElement,
+  transformAttribute,
+} from "./edit-attribute.js";
+export { InterleavedStream } from "./interleaved-stream.js";
