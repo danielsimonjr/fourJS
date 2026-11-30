@@ -591,7 +591,6 @@ writeThreeCamera exports a native perspective or orthographic camera hierarchy t
 
 Three shader node JSON can be imported with `parseThreeShaderNode(input, builder)`. The result exposes the native expression, its initial uniform values and the mapping from authored uniform UUIDs to update names. `parseThreeMaterial` and `parseThreeObject` accept supported MeshBasicNodeMaterial color and opacity graphs. A shared uniform remains linked across materials within the same imported scene. [Loader module inventory and supported nodes](../../docs/guides/three-loader-modules.md)
 
-
 ### Procedural trees
 
 `createTree({seed: 87, levels: 4})` grows a native mesh with a flared trunk and tapered branches. It follows the r187 TreeGenerator's seeded growth, transport of the branch frame and indexed ring topology. Set per-level `children`, `branchAngle` and `gnarl` arrays to control density, branching angle and curvature. Branch tips are open. Foliage can be authored separately.
