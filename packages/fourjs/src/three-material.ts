@@ -518,7 +518,14 @@ export function parseThreeMaterial(
       uuid: id,
       name,
       userData,
-      ...buildThreeNodeMaterial(inputs, nodes, baseColor, state),
+      ...buildThreeNodeMaterial(inputs, nodes, baseColor, state, (uuid) => {
+        const definition = definitions.get(uuid),
+          texture =
+            cache.get(uuid) ?? options.resolveTexture?.(uuid, definition);
+        if (!texture) return undefined;
+        cache.set(uuid, texture);
+        return { texture, transform: uv(definition) };
+      }),
     };
   }
   if (fields.size) fail([...fields].join(", "));

@@ -153,6 +153,22 @@ export function registerTextureUploadTest(): void {
       ],
     ]);
   });
+  test("samples imported TSL TextureNodes with authored transforms, secondary UVs and explicit LOD", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "three-texture-nodes-page.ts",
+      "[data-three-texture-nodes='ready']",
+    );
+    const rows = await page.evaluate(
+      (gpu) => window.threeTextureNodes(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(new Set(rows.map((row) => row.expected.join(","))).size).toBe(4);
+    for (const row of rows)
+      expect(row.actual, JSON.stringify(rows)).toEqual(row.expected);
+  });
   test("renders a shared r187 TSL uniform and color expression from node material JSON", async ({
     page,
   }, info) => {
