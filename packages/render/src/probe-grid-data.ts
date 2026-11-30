@@ -5,10 +5,12 @@ import { resolveWorldTransform, type LightProbeGrid } from "@fourjs/scene";
  * Packs transformed probe volumes into vec4 records shared by both fragment shaders.
  * The first record counts grids. Each six-record header contains the inverse world
  * matrix, dimensions/intensity, and resolution/coefficient offset. Nine RGB records
- * follow for every probe, in the scene grid's native order.
+ * follow for every probe, in the scene grid's native order. Passing the previous
+ * records reuses their identity on unchanged frames, including direct array edits.
  */
 export function packLightProbeGrids(
   grids: readonly LightProbeGrid[],
+  previous?: Float32Array,
 ): Float32Array {
   const ordered = grids
     .slice()
@@ -24,26 +26,36 @@ export function packLightProbeGrids(
     throw new RangeError(
       "Light probe grid offsets exceed exact float addressing.",
     );
-  const data = new Float32Array(count * 4);
-  data[0] = ordered.length;
+  let data =
+    previous?.length === count * 4 ? previous : new Float32Array(count * 4);
+  function write(index: number, value: number): void {
+    const rounded = Math.fround(value);
+    if (data[index] === rounded) return;
+    if (data === previous) data = previous.slice();
+    data[index] = rounded;
+  }
+  write(0, ordered.length);
   const inverse = new Matrix4();
   for (const [index, grid] of ordered.entries()) {
     const header = (1 + 6 * index) * 4;
-    data.set(
-      inverse.copy(resolveWorldTransform(grid)).invert().elements,
-      header,
-    );
-    data.set(
-      [grid.width, grid.height, grid.depth, grid.intensity],
-      header + 16,
-    );
+    const matrix = inverse.copy(resolveWorldTransform(grid)).invert().elements;
+    for (let i = 0; i < 16; i++) write(header + i, matrix[i]);
     const { x, y, z } = grid.resolution;
-    data.set([x, y, z, offset], header + 20);
+    [
+      grid.width,
+      grid.height,
+      grid.depth,
+      grid.intensity,
+      x,
+      y,
+      z,
+      offset,
+    ].forEach((v, i) => write(header + 16 + i, v));
     const coefficients = grid.coefficients;
     for (let i = 0; i < coefficients.length; i += 3, offset++) {
-      data[offset * 4] = coefficients[i];
-      data[offset * 4 + 1] = coefficients[i + 1];
-      data[offset * 4 + 2] = coefficients[i + 2];
+      write(offset * 4, coefficients[i]);
+      write(offset * 4 + 1, coefficients[i + 1]);
+      write(offset * 4 + 2, coefficients[i + 2]);
     }
   }
   return data;

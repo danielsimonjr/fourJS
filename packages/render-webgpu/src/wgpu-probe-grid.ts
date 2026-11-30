@@ -6,7 +6,7 @@ import {
   type GpuDevice,
 } from "./webgpu-device.js";
 import { setWgpuProbeGrid } from "./wgpu-ies-registry.js";
-import { sampling } from "./wgpu-probe-grid-shader.js";
+import { probeGridWgsl } from "./wgpu-probe-grid-shader.js";
 const records = new WeakMap<
   GpuDevice,
   { buffer: GpuBuffer; size: number; previous: Float32Array }
@@ -33,12 +33,8 @@ function record(device: GpuDevice) {
 function update(device: GpuDevice, lights: SceneLights): boolean {
   const state = record(device);
   if (!lights.probeGrids.length && state.previous[0] === 0) return false;
-  const data = packLightProbeGrids(lights.probeGrids);
-  if (
-    data.length === state.previous.length &&
-    data.every((v, i) => v === state.previous[i])
-  )
-    return false;
+  const data = packLightProbeGrids(lights.probeGrids, state.previous);
+  if (data === state.previous) return false;
   const grew = data.byteLength > state.size;
   if (grew) {
     const limit = Math.min(
@@ -77,7 +73,7 @@ export function registerWebgpuLightProbeGrids(): void {
       records.delete(device);
     },
     shader: (source) =>
-      sampling +
+      probeGridWgsl +
       "\n" +
       source.replace(
         "if (lights.counts.z == 0.0)",

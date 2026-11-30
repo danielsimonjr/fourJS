@@ -1,5 +1,5 @@
 /** Fragment-stage interpolation of cell-centered, world-oriented radiance coefficients. */
-export const sampling = `@group(1) @binding(6) var<storage,read> gridData:array<vec4f>;
+export const probeGridWgsl = `@group(1) @binding(6) var<storage,read> gridData:array<vec4f>;
 fn gridIrradiance(position:vec3f, n:vec3f)->vec3f {
   let basis = array<f32,9>(0.282095,0.325735*n.y,0.325735*n.z,0.325735*n.x,
     0.273137*n.x*n.y,0.273137*n.y*n.z,0.078848*(3.0*n.z*n.z-1.0),

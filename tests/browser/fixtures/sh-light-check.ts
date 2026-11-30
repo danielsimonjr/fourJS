@@ -11,6 +11,12 @@ export function registerSHLightTest(): void {
       (b) => window.fourGridProbe!(b as "webgl" | "webgpu"),
       info.project.name === "webgpu" ? "webgpu" : "webgl",
     );
+    if (info.project.name !== "webgpu") {
+      const minimumSamplerPixels = await page.evaluate(() =>
+        window.fourGridProbe!("webgl", true),
+      );
+      expect(minimumSamplerPixels).toEqual(pixels);
+    }
     const ramp = [
       [255, 0, 0],
       [143, 112, 0],

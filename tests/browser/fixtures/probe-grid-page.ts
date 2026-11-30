@@ -20,16 +20,25 @@ import {
 
 declare global {
   interface Window {
-    fourGridProbe?: (backend: "webgl" | "webgpu") => Promise<number[][]>;
+    fourGridProbe?: (
+      backend: "webgl" | "webgpu",
+      minimumSamplers?: boolean,
+    ) => Promise<number[][]>;
   }
 }
-window.fourGridProbe = async (backend) => {
+window.fourGridProbe = async (backend, minimumSamplers) => {
   registerStandardPipeline();
   registerGlLightProbeGrids();
   registerWebgpuLightProbeGrids();
   const renderer: Renderer =
     backend === "webgl" ? new WebglRenderer() : new WebgpuRenderer();
   const canvas = document.createElement("canvas");
+  if (minimumSamplers) {
+    const gl = canvas.getContext("webgl2")!;
+    const readParameter = gl.getParameter.bind(gl);
+    gl.getParameter = (parameter: number) =>
+      parameter === gl.MAX_TEXTURE_IMAGE_UNITS ? 16 : readParameter(parameter);
+  }
   await renderer.initialize({ canvas });
   const scene = new Scene();
   const camera = new OrthographicCamera({

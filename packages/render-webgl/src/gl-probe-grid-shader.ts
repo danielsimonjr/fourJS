@@ -1,5 +1,5 @@
 /** Interpolates the packed cell-centered probe records at a world-space surface. */
-export const sampling = `vec3 gridIrradiance(vec3 position, vec3 n) {
+export const probeGridGlsl = `vec3 gridIrradiance(vec3 position, vec3 n) {
   float basis[9] = float[9](0.282095,0.325735*n.y,0.325735*n.z,0.325735*n.x,
     0.273137*n.x*n.y,0.273137*n.y*n.z,0.078848*(3.0*n.z*n.z-1.0),
     0.273137*n.x*n.z,0.136569*(n.x*n.x-n.y*n.y));

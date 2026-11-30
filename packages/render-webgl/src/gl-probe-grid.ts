@@ -1,7 +1,7 @@
 import { packLightProbeGrids } from "@fourjs/render";
 import { GL, type WebglContext } from "./gl-program.js";
 import { setGlProbeGrid } from "./gl-probe-grid-registry.js";
-import { sampling } from "./gl-probe-grid-shader.js";
+import { probeGridGlsl } from "./gl-probe-grid-shader.js";
 
 const GRID_UNIT = 16;
 const UBO = 0x8a11;
@@ -61,12 +61,8 @@ function createState(gl: WebglContext) {
     limit,
     update(grids: Parameters<typeof packLightProbeGrids>[0]) {
       if (!grids.length && previous?.[0] === 0) return;
-      const data = packLightProbeGrids(grids);
-      if (
-        previous?.length === data.length &&
-        data.every((v, i) => v === previous![i])
-      )
-        return;
+      const data = packLightProbeGrids(grids, previous);
+      if (data === previous) return;
       upload(data);
     },
   };
@@ -92,7 +88,7 @@ export function registerGlLightProbeGrids(): void {
       return source
         .replace(
           "vec3 hemisphereAmbient(",
-          read + "\n" + sampling + "\nvec3 hemisphereAmbient(",
+          read + "\n" + probeGridGlsl + "\nvec3 hemisphereAmbient(",
         )
         .replace(
           "if ((useHemisphere & 1)",
