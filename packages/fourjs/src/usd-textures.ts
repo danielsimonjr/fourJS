@@ -96,6 +96,47 @@ function part(layer: string, file: string) {
   }
   return bits.join("/");
 }
+// Read source channels at the destination texel center. Filtering sRGB inputs
+// in linear light matches sampled material textures on both native backends.
+function channelReader(
+  source: TextureAsset,
+  width: number,
+  height: number,
+  s: ReturnType<typeof wrap>,
+  t: ReturnType<typeof wrap>,
+  srgb: boolean,
+) {
+  const read = (index: number, k: number) => {
+    const v = source.data[index * 4 + k] / 255;
+    return srgb && k < 3 ? srgbToLinear(v) : v;
+  };
+  if (source.width === width && source.height === height) return read;
+  function address(n: number, count: number, mode: ReturnType<typeof wrap>) {
+    if (mode === "clamp-to-edge") return Math.min(count - 1, Math.max(0, n));
+    const period = mode === "repeat" ? count : 2 * count;
+    const i = ((n % period) + period) % period;
+    return i >= count ? period - 1 - i : i;
+  }
+  const fetch = (x: number, y: number, k: number) =>
+    read(
+      address(y, source.height, t) * source.width + address(x, source.width, s),
+      k,
+    );
+  return (i: number, k: number) => {
+    const x = (((i % width) + 0.5) * source.width) / width - 0.5,
+      y = ((Math.floor(i / width) + 0.5) * source.height) / height - 0.5;
+    if (source.filter === "nearest")
+      return fetch(Math.round(x), Math.round(y), k);
+    const ix = Math.floor(x),
+      iy = Math.floor(y),
+      fx = x - ix,
+      fy = y - iy;
+    const low = fetch(ix, iy, k) * (1 - fx) + fetch(ix + 1, iy, k) * fx;
+    const high =
+      fetch(ix, iy + 1, k) * (1 - fx) + fetch(ix + 1, iy + 1, k) * fx;
+    return low * (1 - fy) + high * fy;
+  };
+}
 type Mapping = readonly [
   inputName: string,
   outputChannel: number,
@@ -208,7 +249,8 @@ export async function instantiateTexturedUsd(
     }
     if (!channels.length) return;
     const first = channels[0],
-      { width, height } = first.decoded,
+      width = Math.max(...channels.map((c) => c.decoded.width)),
+      height = Math.max(...channels.map((c) => c.decoded.height)),
       color = slot === "map" || slot === "emissiveMap";
     const key = JSON.stringify([
       slot,
@@ -222,22 +264,20 @@ export async function instantiateTexturedUsd(
         if (
           JSON.stringify(c.transform) !== JSON.stringify(first.transform) ||
           c.s !== first.s ||
-          c.t !== first.t ||
-          width !== c.decoded.width ||
-          height !== c.decoded.height
+          c.t !== first.t
         )
           throw new Error(
-            "USD inputs sharing a native texture slot must have compatible dimensions and UV sampling.",
+            "USD inputs sharing a native texture slot must have compatible UV sampling.",
           );
         const space = input(c.prim, "sourceColorSpace"),
           srgb =
             space === "sRGB" ||
             ((space === undefined || space === "auto") && color);
+        const read = channelReader(c.decoded, width, height, c.s, c.t, srgb);
         for (let i = 0; i < data.length; i += 4)
           for (let j = 0; j < c.count; j++) {
             const k = c.sourceChannel + j;
-            let value = c.decoded.data[i + k] / 255;
-            if (srgb && k < 3) value = srgbToLinear(value);
+            let value = read(i / 4, k);
             value = value * c.scale[k] + c.bias[k];
             if (slot === "normalMap" && !c.imageNode) value = 0.5 * (value + 1);
             if (color && c.destination + j < 3) value = linearToSrgb(value);
@@ -253,6 +293,9 @@ export async function instantiateTexturedUsd(
         colorSpace: color ? "srgb" : "linear",
         wrapS: first.s,
         wrapT: first.t,
+        filter: first.decoded.filter,
+        minFilter: first.decoded.minFilter,
+        mipmaps: first.decoded.mipmaps,
       });
       textures.set(key, texture);
     }
