@@ -3,6 +3,54 @@ import { Float16BufferAttribute } from "./float16-buffer-attribute.js";
 import { BufferGeometry } from "./buffer-geometry.js";
 import { createIndices } from "./primitive-support.js";
 
+function requireMatchingAttribute(
+  first: BufferAttribute,
+  stream: BufferAttribute,
+): void {
+  if (
+    stream.array.constructor !== first.array.constructor ||
+    stream.itemSize !== first.itemSize ||
+    stream.normalized !== first.normalized ||
+    stream.isFloat16BufferAttribute !== first.isFloat16BufferAttribute ||
+    stream.semantic !== first.semantic ||
+    stream.rate !== first.rate
+  )
+    throw new RangeError("Incompatible merged attribute declarations.");
+}
+
+/** Concatenates compatible vertex or instance attributes into independent, tightly packed storage. */
+export function mergeAttributes(
+  streams: readonly BufferAttribute[],
+): BufferAttribute {
+  const first = streams[0];
+  if (!first)
+    throw new RangeError("Attribute merging requires at least one stream.");
+  let length = 0;
+  for (const stream of streams) {
+    requireMatchingAttribute(first, stream);
+    length += stream.array.length;
+  }
+  const Type = first.array.constructor as new (
+    length: number,
+  ) => AttributeArray;
+  const array = new Type(length);
+  let offset = 0;
+  for (const stream of streams) {
+    array.set(stream.array, offset);
+    offset += stream.array.length;
+  }
+  const attribute = first.isFloat16BufferAttribute
+    ? new Float16BufferAttribute(
+        array as Uint16Array,
+        first.itemSize,
+        first.normalized,
+        first.rate,
+      )
+    : new BufferAttribute(array, first.itemSize, first.normalized, first.rate);
+  attribute.semantic = first.semantic;
+  return attribute;
+}
+
 function mergeNamedAttributes(sources: readonly BufferGeometry[]) {
   const entries = [...(sources[0].attributes?.entries() ?? [])];
   for (const source of sources)
@@ -13,49 +61,23 @@ function mergeNamedAttributes(sources: readonly BufferGeometry[]) {
   return entries.map(([name, first]) => {
     const streams = sources.map((source) => {
       const stream = source.getAttribute(name);
-      if (
-        !stream ||
-        stream.array.constructor !== first.array.constructor ||
-        stream.itemSize !== first.itemSize ||
-        stream.normalized !== first.normalized ||
-        stream.isFloat16BufferAttribute !== first.isFloat16BufferAttribute ||
-        stream.semantic !== first.semantic ||
-        stream.rate !== first.rate
-      )
+      if (!stream)
         throw new RangeError(`Incompatible merged attribute: ${name}.`);
       return stream;
     });
-    if (first.rate === "instance") {
-      for (const stream of streams)
-        if (
-          stream.array.length !== first.array.length ||
-          !stream.array.every((value, i) => Object.is(value, first.array[i]))
-        )
-          throw new RangeError(
-            `Merged meshes must share the same per-instance values for ${name}.`,
-          );
-      return [name, first.clone()] as const;
-    }
-    const Type = first.array.constructor as new (
-      length: number,
-    ) => AttributeArray;
-    const array = new Type(
-      streams.reduce((size, stream) => size + stream.array.length, 0),
-    );
-    let offset = 0;
+    if (first.rate !== "instance")
+      return [name, mergeAttributes(streams)] as const;
     for (const stream of streams) {
-      array.set(stream.array, offset);
-      offset += stream.array.length;
+      requireMatchingAttribute(first, stream);
+      if (
+        stream.array.length !== first.array.length ||
+        !stream.array.every((value, i) => Object.is(value, first.array[i]))
+      )
+        throw new RangeError(
+          `Merged meshes must share the same per-instance values for ${name}.`,
+        );
     }
-    const attribute = first.isFloat16BufferAttribute
-      ? new Float16BufferAttribute(
-          array as Uint16Array,
-          first.itemSize,
-          first.normalized,
-        )
-      : new BufferAttribute(array, first.itemSize, first.normalized);
-    attribute.semantic = first.semantic;
-    return [name, attribute] as const;
+    return [name, first.clone()] as const;
   });
 }
 
