@@ -244,6 +244,7 @@ export {
   rollerCoasterTrackGeometry,
   rollerCoasterSupportsGeometry,
 } from "./roller-coaster.js";
+export { selectSculptSurface } from "./sculpt-selection.js";
 export { TubeBrush } from "./tube-brush.js";
 export { sculptGeometry, type SculptDeformation } from "./sculpt.js";
 export { fractureConvexHull } from "./convex-impact.js";
