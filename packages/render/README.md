@@ -245,3 +245,5 @@ For a WebCodecs decoder, construct a `VideoFrameTexture` with a readable
 surface such as `new OffscreenCanvas(1, 1)`. Each `setFrame(frame)` copies the
 displayed image into restorable texture storage. The caller owns the frame and
 may close it as soon as the call returns.
+
+Use `CameraFacingSprite(material, { anchor, width, height, screenRotation, sizeAttenuation })` for a textured quad that faces each active camera. Rotation is in radians around the anchor. Set `sizeAttenuation: false` for a constant apparent size as perspective depth changes. The standard `Sprite` draws in its local XY plane. Color rendering, GPU picking and CPU camera-ray picking share the facing transform. A camera-facing sprite owns its quad and borrows its material and texture.

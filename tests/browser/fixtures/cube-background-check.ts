@@ -270,6 +270,26 @@ export function registerCubeBackgroundTest(): void {
     expect(r.resized.some((x) => x > 0 && x < 255)).toBe(true);
   });
 
+  test("camera-facing textured sprites match r187 anchor, scale, rotation, picking and perspective attenuation", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "camera-sprite-page.ts",
+      "[data-camera-sprite='ready']",
+    );
+    const cases = await page.evaluate(
+      (gpu) => window.cameraSpriteProbe(gpu ? "webgpu" : "webgl"),
+      info.project.name === "webgpu",
+    );
+    for (const r of cases) {
+      expect(r.ink).toBeGreaterThan(50);
+      expect(r.changed).toBeLessThanOrEqual(3);
+      expect(r.hitCount).toBeGreaterThan(0);
+      expect(r.hitMismatch).toBe(0);
+      expect(r.maxHitError).toBeLessThan(0.0001);
+    }
+  });
   test("live scene texture helper samples 2D, cube and GPU-written array and volume slices", async ({
     page,
   }, info) => {

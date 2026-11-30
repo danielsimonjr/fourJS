@@ -691,7 +691,9 @@ export class WebgpuPickingService implements PickingService {
       if (maskPass) {
         continue;
       }
-      const joined = this.#indexByMatrix.get(item.worldMatrix);
+      const joined = this.#indexByMatrix.get(
+        item.sourceWorldMatrix ?? item.worldMatrix,
+      );
       if (joined === undefined) {
         continue;
       }

@@ -663,7 +663,11 @@ function intersectCandidates(
         continue;
       }
 
-      const world = resolveWorldTransform(node);
+      const model = resolveWorldTransform(node);
+      const viewNode = node as Node & {
+        worldMatrixForView?(viewer: Node, world: Matrix4): Matrix4;
+      };
+      const world = viewNode.worldMatrixForView?.(viewer, model) ?? model;
       const primitives = exact ? pickable.primitives : undefined;
       if (!passesBroadPhase(world, min, max, primitives?.threshold)) continue;
       if (primitives) {
@@ -684,7 +688,7 @@ function intersectCandidates(
         entry = { version: -1, inverse: new Matrix4() };
         inverseCache.set(node, entry);
       }
-      if (entry.version !== version) {
+      if (world !== model || entry.version !== version) {
         entry.inverse.copy(world).invert();
         entry.version = version;
       }
