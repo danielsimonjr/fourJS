@@ -3682,19 +3682,8 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
 
   /** Upload a CPU texture and wait until its queued GPU upload has completed. */
   async prepareTexture(texture: CacheableTexture): Promise<boolean> {
-    this.#assertUsable("prepareTexture");
-    const textures = this.#textures;
-    if (textures === null)
-      throw new FourError(
-        LIFECYCLE_ERROR_CODE,
-        "WebglRenderer.prepareTexture() needs an initialized renderer.",
-      );
-    if (this.#contextLost)
-      throw new FourError(
-        "CONTEXT_LOST",
-        "Cannot prepare a texture while the rendering context is lost.",
-      );
-    return (await textures.acquireAsync(texture)) !== null;
+    this.#requireContext("prepareTexture", true);
+    return (await this.#textures!.acquireAsync(texture)) !== null;
   }
 
   /** Acquires native color resources for optional attachment passes. @internal */
@@ -3771,28 +3760,8 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
 
   /** The synchronous body of {@link WebglRenderer.readPixels}. */
   #readPixelsSync(target: RenderTarget, region?: Rectangle2): ArrayBuffer {
-    this.#assertUsable("readPixels");
-    // Both fields are assigned together at initialize and only dropped by
-    // dispose (checked above), so the pair check is one reachable state —
-    // "never initialized" — not a defensive branch (`WebgpuRenderer`'s
-    // shape, and the recorded coverage-hole rule).
-    const gl = this.#gl;
-    const renderTargets = this.#renderTargets;
-    if (gl === null || renderTargets === null) {
-      throw new FourError(
-        LIFECYCLE_ERROR_CODE,
-        "Initialize the WebGL renderer before readPixels().",
-        { context: { method: "readPixels", initialized: false } },
-      );
-    }
-    if (this.#contextLost) {
-      throw new FourError(
-        "CONTEXT_LOST",
-        "WebGL context lost during readPixels().",
-        { context: { method: "readPixels" } },
-      );
-    }
-    const record = renderTargets.acquire(target);
+    const gl = this.#requireContext("readPixels", true);
+    const record = this.#renderTargets!.acquire(target);
     if (record === null) {
       throw new FourError(
         LIFECYCLE_ERROR_CODE,
@@ -4864,16 +4833,22 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
   }
 
   /** Throws unless the renderer is usable and initialized. */
-  #requireContext(method: string): ParticleGlContext {
+  #requireContext(method: string, requireLive = false): ParticleGlContext {
     this.#assertUsable(method);
     const gl = this.#gl;
     if (gl === null) {
       throw new FourError(
         LIFECYCLE_ERROR_CODE,
-        `WebglRenderer.${method}() was called before initialize() (§61).`,
+        `WebglRenderer.${method}() needs an initialized renderer.`,
         { context: { method, initialized: false } },
       );
     }
+    if (requireLive && this.#contextLost)
+      throw new FourError(
+        "CONTEXT_LOST",
+        `WebGL context lost during ${method}().`,
+        { context: { method } },
+      );
     return gl;
   }
 
