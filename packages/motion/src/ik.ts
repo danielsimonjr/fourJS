@@ -382,6 +382,8 @@ export interface IKSolveOptions {
 
 /** Per-iteration angular step bounds for cyclic coordinate descent, in radians. */
 export interface CCDSolveOptions extends IKSolveOptions {
+  /** First movable joint, indexed from the root. Use the tip index to freeze the chain. */
+  readonly firstActiveJoint?: number;
   readonly minAngle?: number;
   readonly maxAngle?: number;
 }
@@ -434,17 +436,24 @@ export function solveCCD(
       "CCD angular steps require 0 <= minAngle <= maxAngle <= pi.",
     );
   const n = positions.length;
+  const firstActiveJoint = options?.firstActiveJoint ?? 0;
+  if (
+    !Number.isInteger(firstActiveJoint) ||
+    firstActiveJoint < 0 ||
+    firstActiveJoint >= n
+  )
+    throw new RangeError("CCD firstActiveJoint must be a chain index.");
   captureRestAndLengths(positions, n);
 
   let error = tipError(positions[n - 1], target);
-  if (error < tolerance) {
-    return { iterations: 0, error, converged: true };
+  if (error < tolerance || firstActiveJoint === n - 1) {
+    return { iterations: 0, error, converged: error < tolerance };
   }
 
   let iterations = 0;
   for (let iter = 1; iter <= maxIterations; iter += 1) {
     iterations = iter;
-    for (let j = n - 2; j >= 0; j -= 1) {
+    for (let j = n - 2; j >= firstActiveJoint; j -= 1) {
       rotateJointToward(positions, j, n, target, minAngle, maxAngle);
       applyJointLimit(positions, j, n, limits[j], true);
     }
