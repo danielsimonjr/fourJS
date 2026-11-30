@@ -1,4 +1,4 @@
-import { materialFace } from "@fourjs/render";
+import { renderItemFace } from "@fourjs/render";
 import { wgpuPrimitive } from "./wgpu-material-face.js";
 import {
   createTargetPipeline,
@@ -1170,15 +1170,7 @@ export class WgpuNodePipelineStore
       depthTest: frame.depthFormat !== null && materialDepthTest(material),
       depthWrite: frame.depthFormat !== null && material.depthWrite !== false,
       colorWrite: material.colorWrite !== false,
-      face:
-        geometry.topology === "triangle-list"
-          ? materialFace(
-              item.material,
-              item.worldMatrix,
-              false,
-              frame.viewMirrored,
-            )
-          : 0,
+      face: renderItemFace(item, frame.viewMirrored),
       topology: geometry.topology,
       colorFormat: frame.colorFormat,
       depthFormat: frame.depthFormat,

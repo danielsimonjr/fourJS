@@ -1,4 +1,8 @@
-import { isViewMirrored, materialFace } from "@fourjs/render";
+import {
+  isViewMirrored,
+  renderItemFace,
+  orderedTransparentFaces,
+} from "@fourjs/render";
 import {
   targetColorAttachment,
   targetPipeline,
@@ -1380,7 +1384,7 @@ export class WebgpuRenderer implements Renderer {
     this.#frameFormat =
       targetRecord === null ? this.#format : targetRecord.colorFormat;
 
-    const items =
+    const originalItems =
       this.#transmission.renderingItems ??
       (interpolation === undefined
         ? buildRenderList(root, this.#renderList)
@@ -1399,7 +1403,7 @@ export class WebgpuRenderer implements Renderer {
 
     if (this.#transmission.renderingItems === null) {
       this.#transmission.prepare(
-        items,
+        originalItems,
         views,
         surfaceWidth,
         surfaceHeight,
@@ -1410,6 +1414,9 @@ export class WebgpuRenderer implements Renderer {
       );
       this.#frameFormat = targetRecord?.colorFormat ?? this.#format;
     }
+    const items = this.#transmission.opticalPass
+      ? originalItems
+      : orderedTransparentFaces(originalItems);
     // §67: does this frame *ask* to clip? One property read, not a scan —
     // mask draws carry the comparators' first key, so a frame that clips puts
     // one at `items[0]` (R-23). On screen the frame's depth format is
@@ -1681,7 +1688,7 @@ export class WebgpuRenderer implements Renderer {
         geometries,
         renderTargets,
         bindGroup,
-        items,
+        originalItems,
         block,
         statistics,
         skinnedPrograms,
@@ -1894,17 +1901,7 @@ export class WebgpuRenderer implements Renderer {
 
       for (let index = 0; index < viewItems.length; index += 1) {
         const item = viewItems[index];
-        this.#pipelineRequest.face =
-          item.kind === "particles" ||
-          item.kind === "sprite" ||
-          item.geometry.mode !== "triangles"
-            ? 0
-            : materialFace(
-                item.material,
-                item.worldMatrix,
-                false,
-                viewMirrored,
-              );
+        this.#pipelineRequest.face = renderItemFace(item, viewMirrored);
         if (itemScissorActive) {
           pass.setScissorRect(
             viewScissor.x,
@@ -4977,10 +4974,7 @@ export class WebgpuRenderer implements Renderer {
           const skinnedPipeline = this.#acquireSkinnedShadowPipeline(
             skinnedPrograms,
             {
-              face:
-                geometry.topology === "triangle-list"
-                  ? materialFace(item.material, item.worldMatrix, true)
-                  : 0,
+              face: renderItemFace(item, false, true),
               topology: geometry.topology,
               colorFormat: RENDER_TARGET_COLOR_FORMAT,
               depthFormat,
@@ -5035,10 +5029,7 @@ export class WebgpuRenderer implements Renderer {
           }
         }
         const pipeline = pipelines.acquire({
-          face:
-            geometry.topology === "triangle-list"
-              ? materialFace(item.material, item.worldMatrix, true)
-              : 0,
+          face: renderItemFace(item, false, true),
           kind: "shadow",
           vertexColors,
           map: maskGroup !== null,
