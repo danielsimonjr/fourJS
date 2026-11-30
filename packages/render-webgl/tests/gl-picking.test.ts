@@ -1755,3 +1755,37 @@ describe("SkinnedIdProgram", () => {
     expect(() => SkinnedIdProgram.create(broken)).toThrow();
   });
 });
+
+it("restores forward clipping and clears after a reversed picking draw", async () => {
+  const rig = createRig({ canFence: false });
+  const switches: number[] = [];
+  const extension = {
+    LOWER_LEFT_EXT: 1,
+    ZERO_TO_ONE_EXT: 2,
+    NEGATIVE_ONE_TO_ONE_EXT: 3,
+    clipControlEXT(_origin: number, mode: number) {
+      switches.push(mode);
+    },
+  };
+  const service = new WebglPickingService({
+    ...rig.host,
+    clipControl: () => extension,
+  });
+  const root = createRoot();
+  const mesh = drawable();
+  root.add(mesh);
+  try {
+    service.update(root, rig.view);
+    rig.gl.nextTexel = texelOf(1);
+    expect(
+      (await service.pick({ viewport: rig.view, ndcX: 0, ndcY: 0 })).nodeId,
+    ).toBe(mesh.id);
+    expect(switches).toEqual([2, 3]);
+    expect(rig.gl.callsOf("clearDepth").map((call) => call.args[0])).toEqual([
+      0, 1,
+    ]);
+  } finally {
+    service.dispose();
+    rig.service.dispose();
+  }
+});

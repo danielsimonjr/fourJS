@@ -9,6 +9,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   Camera,
+  copyCameraProjection,
   getCameraViewBounds,
   getCameraViewSize,
   createFullscreenViewport,
@@ -19,6 +20,29 @@ import {
   resolveWorldTransforms,
   type Viewport,
 } from "../src/index.js";
+
+it("converts every native clip range without altering a tiled lens or its inverse", () => {
+  const camera = new PerspectiveCamera({ near: 0.1, far: 1e8 });
+  camera.setViewOffset(200, 120, 40, 10, 100, 100);
+  const ranges = [
+    "negative-one-to-one",
+    "zero-to-one",
+    "reversed-zero-to-one",
+  ] as const;
+  for (const source of ranges)
+    for (const dest of ranges) {
+      camera.updateProjectionMatrix(dest);
+      const expected = camera.projectionMatrix.clone();
+      camera.updateProjectionMatrix(source);
+      const original = camera.projectionMatrix.clone(),
+        inverse = camera.inverseProjectionMatrix.clone();
+      const converted = copyCameraProjection(camera, new Matrix4(), dest);
+      expectElementsCloseTo(converted, Array.from(expected.elements));
+      expect(camera.projectionMatrix.equals(original)).toBe(true);
+      expect(camera.inverseProjectionMatrix.equals(inverse)).toBe(true);
+      expect(camera.projectionDepthRange).toBe(source);
+    }
+});
 
 const HALF_PI = Math.PI / 2;
 const AXIS_Y = new Vector3(0, 1, 0);
