@@ -240,6 +240,36 @@ export function registerCubeBackgroundTest(): void {
     ]);
   });
 
+  test("debug environment captures the three r187 HDR emitters and room illumination", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "room-environment-page.ts",
+      "[data-studio-room='ready']",
+    );
+    const f = await page.evaluate(
+      (gpu) => window.captureRoom(gpu, 64, true),
+      info.project.name === "webgpu",
+    );
+    expect(f.interiorMismatches, JSON.stringify(f)).toBe(0);
+    expect(f.brightPerFace.map((n) => n > 0)).toEqual([
+      false,
+      true,
+      true,
+      false,
+      true,
+      false,
+    ]);
+    expect(f.mismatches).toBeLessThanOrEqual(4);
+    for (let k = 0; k < 3; k++) {
+      expect(f.channels[k]).toBeGreaterThan(10);
+      expect(f.channels[k]).toBeCloseTo(f.referenceChannels[k], 1);
+    }
+    expect(f.panelError, JSON.stringify(f)).toBeLessThan(0.05);
+    expect(f.wallError, JSON.stringify(f)).toBeLessThan(0.1);
+    expect(f.levels).toBe(3);
+  });
   test("room capture preserves r187 emitter positions and HDR radiance on all six faces", async ({
     page,
   }, info) => {
@@ -358,6 +388,31 @@ export function registerCubeBackgroundTest(): void {
     expect(frames[2].bright).toBeGreaterThan(0);
     expect(frames[3].dark).toBeGreaterThan(0);
     expect(frames[3].bright).toBeGreaterThan(0);
+  });
+  test("scene optimization preserves pixels and collapses rigid draws", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "scene-optimizer-page.ts",
+      "[data-scene-optimizer='ready']",
+    );
+    const f = await page.evaluate(
+      (gpu) => window.sceneOptimizerProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(f.groupedBefore).toBe(6);
+    expect(f.groupedAfter).toBe(1);
+    expect(f.groupedDiff).toBe(0);
+    expect(f.nativeDiff).toBe(0);
+    expect(f.referenceDiff).toBe(0);
+    expect(f.restoredDiff).toBe(0);
+    expect(f.matches).toBe(0);
+    expect(f.before).toBe(4);
+    expect(f.after).toBe(1);
+    expect(f.restored).toBe(4);
+    expect(f.triangles).toBe(8);
+    expect(f.litPixels).toBeGreaterThan(120);
   });
   test("transform gizmo renders axis handles and follows a captured drag", async ({
     page,

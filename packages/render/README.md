@@ -265,10 +265,16 @@ Both source targets remain caller-owned.
 
 For native BC1–BC6H, ETC2 RGB and punch-through alpha, EAC R/RG or ASTC 6×6, call `registerExtendedTextureFormats()` before creating textures or reading renderer capabilities. Basic BC7, ETC2 RGBA and ASTC 4×4 are built in. The format descriptor supplies the block byte count and dimensions for all authored mip levels.
 
+### Inspecting a live shadow atlas
+
+Attach one `ShadowMapViewer` to the renderer before rendering the shadow-casting scene. Register the backend's node-material pipeline to enable its screen-graph pass. After each scene render, call `viewer.render(light, { x, y, width, height }, target, face)`. Destination coordinates are pixels measured from the bottom left. Omit the target to draw on the canvas. Directional cascades and point-light faces use zero-based indices. An absolute tile number can replace the light. The grayscale output is one minus stored depth, so a cleared texel is black. A missing tile returns `false`. Call `viewer.dispose()` to detach it. The renderer owns the shadow map and the caller owns any destination.
+
 ### Pixelated scene rendering
 
 `new RenderPixelatedPass(pixelSize)` renders the scene directly onto a reduced-resolution grid and expands it with nearest sampling. Call `pass.render(renderer, scene, camera, destination, clearColor)` instead of rendering the scene into that destination first. Change `pixelSize` at runtime to resize the grid. The pass darkens depth discontinuities with `depthEdgeStrength` (default 0.4) and brightens view-space normal creases with `normalEdgeStrength` (default 0.3). Setting either strength to zero disables that calculation. Register the backend node-material pipeline before initialization and call `dispose()` to release the capture surfaces.
 
-### Inspecting a live shadow atlas
+### Optimizing a static scene
 
-Attach one `ShadowMapViewer` to the renderer before rendering the shadow-casting scene. Register the backend's node-material pipeline to enable its screen-graph pass. After each scene render, call `viewer.render(light, { x, y, width, height }, target, face)`. Destination coordinates are pixels measured from the bottom left. Omit the target to draw on the canvas. Directional cascades and point-light faces use zero-based indices. An absolute tile number can replace the light. The grayscale output is one minus stored depth, so a cleared texel is black. A missing tile returns `false`. Call `viewer.dispose()` to detach it. The renderer owns the shadow map and the caller owns any destination.
+`new SceneOptimizer(root).toBatchedMesh()` groups consecutive compatible opaque mesh draws into `BatchedMesh` instances. It preserves traversal order, selected material slots, overlapping draw groups, draw ranges, reflected winding, layer membership and shadow settings. Meshes under different transformed parents can share a batch. Shared lit, standard and unlit materials remain live references. Compatible unlit tint variants become vertex colors in an owned batch material.
+
+Keep the optimizer while using the optimized scene. The original mesh nodes stay in the hierarchy with their draw layers temporarily disabled. The batch snapshots their relative transforms and geometry. Call `optimizer.dispose()` before editing or individually picking those meshes to restore their layers and release the snapshots. Caller-owned geometry, materials and textures remain usable. Transparent or deformed meshes, programmable materials, named attributes, clipping and LOD retain their individual draws.
