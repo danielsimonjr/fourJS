@@ -1,0 +1,8 @@
+#usda 1.0
+(
+    defaultPrim = "Ref"
+    timeCodesPerSecond = 24
+    subLayers = [@source.usda@ (offset = 3; scale = 2)]
+)
+def "Ref" (prepend references = @source.usda@ (offset = 5; scale = 2)) {}
+def "Local" (prepend references = </Pose> (offset = 2)) {}

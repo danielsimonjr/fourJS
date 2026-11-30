@@ -1,4 +1,4 @@
-import type { UsdListEdit } from "./usd-list.js";
+import { applyUsdListEdit, type UsdListEdit } from "./usd-list.js";
 import { ModelBudget, modelError } from "./model-package.js";
 
 /** An authored scalar, tuple, array or dictionary in a USD layer. */
@@ -43,7 +43,7 @@ export function parseUsda(text: string, budget: ModelBudget): UsdLayer {
   if (!/^\uFEFF?#usda 1\.0(?:\s|$)/.test(text))
     fail("Expected a USDA 1.0 header.");
   const lexer =
-    /\s+|#[^\n]*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|@[^@]*@|<[^>]*>|[{}()[\]=,;]|[^\s{}()[\]=,;#"'@<>]+/gy;
+    /\s+|#[^\n]*|\/\/[^\n]*|\/\*[\s\S]*?\*\/|"""(?:\\[\s\S]|(?!""")[^\\])*"""|'''(?:\\[\s\S]|(?!''')[^\\])*'''|"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|@@@(?:\\@@@|(?!@@@)[\s\S])*@@@|@[^@]*@|<[^>]*>|[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?:|[{}()[\]=,;]|[^\s{}()[\]=,;#"'@<>]+/giy;
   let cursor = 0,
     token = "";
   function next(): string {
@@ -54,7 +54,13 @@ export function parseUsda(text: string, budget: ModelBudget): UsdLayer {
       const match = lexer.exec(text);
       if (!match) fail("Invalid USDA token at " + cursor);
       cursor = lexer.lastIndex;
-      if (/^[\s#]/.test(match[0]) || match[0] === ";") continue;
+      if (
+        /^[\s#]/.test(match[0]) ||
+        match[0].startsWith("//") ||
+        match[0].startsWith("/*") ||
+        match[0] === ";"
+      )
+        continue;
       token = match[0];
       break;
     }
@@ -65,16 +71,43 @@ export function parseUsda(text: string, budget: ModelBudget): UsdLayer {
     next();
   }
   function literal(t: string): string {
-    return /^["'@<]/.test(t) ? t.slice(1, -1).replace(/\\(["'\\])/g, "$1") : t;
+    const quote = t[0];
+    if (quote !== '"' && quote !== "'" && quote !== "@" && quote !== "<")
+      return t;
+    const width = t.startsWith(quote.repeat(3)) ? 3 : 1;
+    const content = t.slice(width, -width);
+    if (quote === "@" || quote === "<") return content.replace(/\\@@@/g, "@@@");
+    const escapes: Readonly<Record<string, string>> = {
+      n: "\n",
+      r: "\r",
+      t: "\t",
+      b: "\b",
+      f: "\f",
+      v: "\v",
+      a: "\x07",
+    };
+    return content.replace(
+      /\\(?:x([\da-fA-F]{2})|([0-7]{1,3})|([\s\S]))/g,
+      (
+        _m,
+        hex: string | undefined,
+        octal: string | undefined,
+        ch: string | undefined,
+      ) => {
+        if (hex !== undefined) return String.fromCharCode(parseInt(hex, 16));
+        if (octal !== undefined) return String.fromCharCode(parseInt(octal, 8));
+        return ch === "\n" ? "" : (escapes[ch!] ?? ch!);
+      },
+    );
   }
-  function value(depth: number): UsdValue {
+  function value(depth: number, arc = false): UsdValue {
     if (depth > 128 || !token) fail("Invalid USDA value nesting.");
     budget.take(16);
     if (token === "[" || token === "(") {
       const end = next() === "[" ? "]" : ")";
       const result: UsdValue[] = [];
       while (String(token) !== end) {
-        result.push(value(depth + 1));
+        result.push(value(depth + 1, arc));
         if (String(token) === ",") next();
       }
       next();
@@ -83,23 +116,84 @@ export function parseUsda(text: string, budget: ModelBudget): UsdLayer {
     if (token === "{") return fields("{", "}", depth + 1);
     if (/^[}\]),=]$/.test(token)) fail("Unexpected delimiter in USDA value.");
     const t = next();
+    if (arc && (t.startsWith("@") || t.startsWith("<"))) {
+      const file = t.startsWith("@") ? literal(t) : "";
+      const target = t.startsWith("<")
+        ? literal(t)
+        : token.startsWith("<")
+          ? literal(next())
+          : "";
+      if (token === "(") {
+        const params = fields("(", ")", depth + 1);
+        const map = new Map<string, UsdValue>([
+          ["assetPath", file],
+          ["primPath", target],
+          [
+            "layerOffset",
+            [params.get("offset") ?? 0, params.get("scale") ?? 1],
+          ],
+        ]);
+        if (params.has("customData"))
+          map.set("customData", params.get("customData")!);
+        return map;
+      }
+      if (file && target)
+        return new Map<string, UsdValue>([
+          ["assetPath", file],
+          ["primPath", target],
+        ]);
+      return file || target;
+    }
     if (t === "true" || t === "false") return t === "true";
     if (t === "None") return null;
+    if (t === "inf" || t === "+inf") return Infinity;
+    if (t === "-inf") return -Infinity;
+    if (t === "nan") return NaN;
     return /^[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?$/i.test(t)
       ? Number(t)
       : literal(t);
   }
-  function fields(start: string, end: string, depth: number) {
+  const operators: Readonly<Record<string, keyof UsdListEdit>> = {
+    prepend: "prepended",
+    append: "appended",
+    delete: "deleted",
+    add: "added",
+    reorder: "ordered",
+  };
+  function opinion(
+    previous: UsdListEdit | undefined,
+    operator: keyof UsdListEdit,
+    data: UsdValue,
+  ) {
+    const items = Array.isArray(data) ? data : data === null ? [] : [data];
+    const edit: UsdListEdit = { ...previous, [operator]: items };
+    return { edit, value: applyUsdListEdit([], edit) };
+  }
+  function fields(
+    start: string,
+    end: string,
+    depth: number,
+    edits?: Map<string, UsdListEdit>,
+  ) {
     const result = new Map<string, UsdValue>();
     expect(start);
     while (String(token) !== end) {
       let key = "";
+      const operator = operators[token];
       while (token && token !== "=" && token !== end && !key.endsWith(":"))
         key = literal(next());
       if (!key || !token) fail("Incomplete USDA metadata.");
       if (key.endsWith(":")) key = key.slice(0, -1);
       else expect("=");
-      result.set(key, value(depth));
+      const data = value(
+        depth,
+        ["references", "payload", "subLayers"].includes(key),
+      );
+      if (edits && operator) {
+        const authored = opinion(edits.get(key), operator, data);
+        edits.set(key, authored.edit);
+        result.set(key, authored.value);
+      } else result.set(key, data);
       if (String(token) === ",") next();
     }
     next();
@@ -132,11 +226,15 @@ export function parseUsda(text: string, budget: ModelBudget): UsdLayer {
     index: Map<string, UsdPrim>,
   ): UsdPrim {
     if (depth > 128) fail("Invalid USD variant nesting.");
+    const metadataListOps = new Map<string, UsdListEdit>();
     const metadata =
-      token === "(" ? fields("(", ")", depth) : new Map<string, UsdValue>();
+      token === "("
+        ? fields("(", ")", depth, metadataListOps)
+        : new Map<string, UsdValue>();
     const properties = new Map<string, UsdProperty>(),
       children: UsdPrim[] = [];
     const result = {
+      ...(metadataListOps.size ? { metadataListOps } : {}),
       specifier,
       typeName,
       name,
@@ -176,6 +274,7 @@ export function parseUsda(text: string, budget: ModelBudget): UsdLayer {
         continue;
       }
       if (!token) fail("Unterminated USD prim " + path);
+      let operator: keyof UsdListEdit | undefined;
       while (
         [
           "custom",
@@ -187,8 +286,10 @@ export function parseUsda(text: string, budget: ModelBudget): UsdLayer {
           "reorder",
           "add",
         ].includes(token)
-      )
+      ) {
+        operator = operators[token] ?? operator;
         next();
+      }
       let type = next();
       if (String(token) === "[") {
         next();
@@ -196,7 +297,7 @@ export function parseUsda(text: string, budget: ModelBudget): UsdLayer {
         type += "[]";
       }
       const key = next();
-      if (!/^[\w:.-]+$/.test(key)) fail("Invalid USD property name.");
+      if (!/^[\p{L}\p{N}_:.-]+$/u.test(key)) fail("Invalid USD property name.");
       budget.take(48);
       let authored: UsdValue | undefined;
       if (String(token) === "=") {
@@ -207,7 +308,23 @@ export function parseUsda(text: string, budget: ModelBudget): UsdLayer {
         String(token) === "("
           ? fields("(", ")", depth)
           : new Map<string, UsdValue>();
-      properties.set(key, { typeName: type, value: authored, metadata: meta });
+      if (operator && authored !== undefined) {
+        const result = opinion(properties.get(key)?.listOp, operator, authored);
+        properties.set(key, {
+          typeName: type,
+          value:
+            !Array.isArray(authored) && result.value.length === 1
+              ? result.value[0]
+              : result.value,
+          metadata: meta,
+          listOp: result.edit,
+        });
+      } else
+        properties.set(key, {
+          typeName: type,
+          value: authored,
+          metadata: meta,
+        });
     }
     next();
     if (variantSets.size) {

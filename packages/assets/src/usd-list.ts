@@ -9,12 +9,17 @@ export interface UsdListEdit {
   readonly deleted?: readonly UsdValue[];
   readonly ordered?: readonly UsdValue[];
 }
-function identity(value: UsdValue): string {
-  return JSON.stringify(value, (_key, v: unknown) =>
-    v instanceof Map
-      ? Object.fromEntries(v as ReadonlyMap<string, UsdValue>)
-      : v,
-  );
+function identity(value: UsdValue | bigint): string {
+  if (Array.isArray(value))
+    return "array:" + JSON.stringify(value.map(identity));
+  if (value !== null && typeof value === "object") {
+    const entries = Array.from(value, ([key, item]) => [
+      key,
+      identity(item),
+    ]).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+    return "dictionary:" + JSON.stringify(entries);
+  }
+  return typeof value + ":" + String(value);
 }
 /** Applies an authored Sdf list operation to the weaker resolved item sequence. */
 export function applyUsdListEdit(

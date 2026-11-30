@@ -265,6 +265,17 @@ metadata. Packaged resources can be read by name through `asset.readFile()`.
 
 The USD loader also accepts binary PXR-USDC layers with compressed structural tables, standalone or as the root of a USDZ package. It decodes prim hierarchy, typed attributes, relationships, connections, dictionaries, transforms and time samples into the same layer model. Crate versions before 0.4, multi-chunk (multi-gigabyte) compression, array edits, splines and relocates are outside the current binary reader. Unsupported value codecs report a parse error.
 
+`composeUsd(asset, options)` resolves sublayers, internal and external
+references, payloads and inherited prims before scene assembly. Subordinate
+layers may be USDA or USDC. Packaged references stay inside the archive.
+Standalone layers can provide a `readExternalLayer` resolver.
+
+USD prims expose authored variant sets separately. Composition applies the
+authored selections, and `variantSelections` can override a set by prim path. Layer time offsets, scales and different time code rates compose into the stage timeline.
+
+Layer composition preserves list edits on metadata and relationship targets,
+including explicit, add, prepend, append, delete and reorder operations.
+
 USDC variant sets retain separate prim overlays for each authored choice. Variant-only prims and properties enter the composed scene when their branch is selected.
 
 Binary USD layers retain authored list operations for relationship targets, connections and prim metadata, including explicit empty lists, deletion and reordering.

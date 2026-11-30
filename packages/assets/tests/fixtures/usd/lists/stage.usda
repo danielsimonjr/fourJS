@@ -1,0 +1,11 @@
+#usda 1.0
+(
+    subLayers = [@base.usda@]
+)
+over "Scene" {
+    delete rel members = </E>
+    add rel members = [</E>, </F>]
+    prepend rel members = [</B>, </F>]
+    append rel members = [</A>, </G>]
+    reorder rel members = [</G>, </B>]
+}
