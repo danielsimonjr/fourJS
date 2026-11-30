@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
 import { build } from "vite";
@@ -518,6 +519,31 @@ export function registerCubeBackgroundTest(): void {
         Math.abs(rows[i][1] - v),
         JSON.stringify(rows),
       ).toBeLessThanOrEqual(3);
+  });
+  test("uploads the r187 VOX occupancy volume on every native slice", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "vox-volume-page.mjs", "[data-vox-volume='ready']");
+    const archive = readFileSync(
+      new URL(
+        "../../../packages/assets/tests/fixtures/vox/occupancy.vox",
+        import.meta.url,
+      ),
+    ).toString("base64");
+    const output = await page.evaluate(
+      ([file, gpu]) =>
+        (
+          window as unknown as {
+            voxVolume(
+              file: string,
+              gpu: boolean,
+            ): Promise<{ data: number[]; reference: number[] }>;
+          }
+        ).voxVolume(file, gpu),
+      [archive, info.project.name === "webgpu"] as const,
+    );
+    expect(output.data).toHaveLength(60);
+    expect(output.data).toEqual(output.reference);
   });
   test("texture subregion copies match r187 across independent layers and mips", async ({
     page,

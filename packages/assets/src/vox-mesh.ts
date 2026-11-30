@@ -34,6 +34,30 @@ export function defaultVoxPalette(): Uint8Array {
   return bytes;
 }
 
+/** Expands validated XYZI records in file order, with one indexed or occupied byte per voxel. */
+export function voxGrid(
+  size: readonly [number, number, number],
+  voxels: Uint8Array,
+  budget: ModelBudget,
+  occupancy: boolean,
+): Uint8Array<ArrayBuffer> {
+  const [sx, sy, sz] = size;
+  const cells = sx * sy * sz;
+  budget.take(cells);
+  const volume = new Uint8Array(cells);
+  for (let i = 0; i < voxels.length; i += 4) {
+    const x = voxels[i],
+      y = voxels[i + 1],
+      z = voxels[i + 2],
+      color = voxels[i + 3];
+    const index = x + sx * (y + sy * z);
+    if (x >= sx || y >= sy || z >= sz || !color || volume[index])
+      modelError("vox", "Invalid or duplicate VOX voxel.");
+    volume[index] = occupancy ? 255 : color;
+  }
+  return volume;
+}
+
 /** Merges rectangles of same-colored exposed voxel faces independently on each slice. */
 export function meshVox(
   size: readonly [number, number, number],
@@ -42,20 +66,9 @@ export function meshVox(
   budget: ModelBudget,
 ): VoxModel {
   const [sx, sy, sz] = size,
-    strides = [1, sx, sx * sy],
-    cells = sx * sy * sz;
-  budget.take(cells + 2 * Math.max(sx * sy, sx * sz, sy * sz));
-  const volume = new Uint8Array(cells);
-  for (let i = 0; i < voxels.length; i += 4) {
-    const x = voxels[i],
-      y = voxels[i + 1],
-      z = voxels[i + 2],
-      color = voxels[i + 3],
-      index = x + sx * (y + sy * z);
-    if (x >= sx || y >= sy || z >= sz || !color || volume[index])
-      modelError("vox", "Invalid or duplicate VOX voxel.");
-    volume[index] = color;
-  }
+    strides = [1, sx, sx * sy];
+  const volume = voxGrid(size, voxels, budget, false);
+  budget.take(2 * Math.max(sx * sy, sx * sz, sy * sz));
   // Each quad stores axis, signed palette index, plane, lower corner and rectangle extent.
   const quads: number[] = [];
   const mask = new Int16Array(Math.max(sx * sy, sx * sz, sy * sz));

@@ -54,6 +54,17 @@ Production-extension build items and components can reference another model insi
 
 A second fixture compares the two imported finishes with r187 ThreeMFLoader, then measures diffuse ambient response and the change in a metallic highlight when roughness increases. The Chromium fixture also compares all twelve triangle corners of the 3MF Consortium’s vertex-colored pyramid against r187 ThreeMFLoader and verifies native color coverage on WebGL2 and WebGPU. [Reference comparison](../../tests/browser/fixtures/three-mf-page.ts) · [Instancing and texture ownership](../../packages/fourjs/tests/three-mf.test.ts)
 
+## MagicaVoxel occupancy textures
+
+The r187 VOX addon exposes both a surface mesh builder and `buildData3DTexture`.
+Use `createVoxLoader()` with `instantiateVox` for Y-up surface geometry.
+`createVoxVolumeLoader()` preserves the file's voxel axes and produces
+single-channel 3D texture sources with nearest minification and linear
+magnification. It retains enclosed voxels and shares the parser's model, scene,
+animation-frame and size checks. A 5 × 3 × 4 fixture compares every byte against
+r187, including a fully enclosed cell. Chromium reads all four uploaded layers
+on WebGL2 and WebGPU. [r187 comparison](../../packages/assets/tests/vox-volume.test.mjs) · [GPU readbacks](../../tests/browser/fixtures/vox-volume-page.mjs)
+
 ## Addon loader modules
 
 | Three module                        | Native source                                                                                                        | Own callable operations                                                                                                                                                                                                                                                                                                            |
