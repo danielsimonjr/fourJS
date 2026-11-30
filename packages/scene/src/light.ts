@@ -769,9 +769,7 @@ export interface HemisphereLightOptions {
  * (documented on the module header); `color × intensity` is the sky
  * irradiance and `groundColor × intensity` is the ground irradiance, both
  * already divided by π (R-13), and a fragment mixes them by
- * `0.5 · n·up + 0.5`. A frame shades with **at most one** hemisphere —
- * the first visible, enabled node in scene-graph order, matching the
- * directional light's first-match rule. Visibility follows §6: a
+ * `0.5 · n·up + 0.5`. Visible hemispheres add together. A
  * hemisphere under a hidden or disabled ancestor does not illuminate.
  *
  * On a `StandardMaterial` the term reaches the **diffuse lobe only**, the
@@ -832,6 +830,20 @@ export class HemisphereLight extends Node {
     // node's local +Y axis in world space.
     out.set(elements[4], elements[5], elements[6]);
     return out.normalize();
+  }
+  /** Adds the constant and linear components of this world-space diffuse hemisphere. */
+  addHemisphereCoefficients(sh: Float32Array, axis: Vector3): void {
+    this.getWorldUp(axis);
+    const scale = this.intensity * 0.5;
+    for (let i = 0; i < 3; i++) {
+      const sky = this.color[i],
+        ground = this.groundColor[i];
+      const slope = (sky - ground) * scale;
+      sh[i] += (sky + ground) * scale;
+      sh[i + 3] += slope * axis.y;
+      sh[i + 6] += slope * axis.z;
+      sh[i + 9] += slope * axis.x;
+    }
   }
 }
 
