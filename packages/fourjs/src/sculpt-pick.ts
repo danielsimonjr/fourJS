@@ -78,8 +78,7 @@ export function sculptFrameNormals(geometry: BufferGeometry): Float32Array {
 /** Finds the nearest two-sided triangle and interpolates its sculpt normals by inverse corner distance. */
 export function pickSculptFace(geometry: BufferGeometry, ray: Ray) {
   const indices = geometry.indices!,
-    positions = geometry.positions,
-    normals = sculptFrameNormals(geometry);
+    positions = geometry.positions;
   const corners = [new Vector3(), new Vector3(), new Vector3()],
     point = new Vector3(),
     closest = new Vector3();
@@ -100,7 +99,24 @@ export function pickSculptFace(geometry: BufferGeometry, ray: Ray) {
     }
   }
   if (face < 0) return null;
-  const normal = new Vector3();
+  return {
+    point: closest,
+    face,
+    normal: sculptHitNormal(geometry, face, closest),
+  };
+}
+
+/** Updates the retained face frame at a dragged cursor, even when the pointer ray has left the surface. */
+export function sculptHitNormal(
+  geometry: BufferGeometry,
+  face: number,
+  closest: Vector3,
+) {
+  const indices = geometry.indices!,
+    positions = geometry.positions,
+    normals = sculptFrameNormals(geometry);
+  const point = new Vector3(),
+    normal = new Vector3();
   for (let j = 0; j < 3; j++) {
     const offset = 3 * indices[face + j],
       d = point.fromArray(positions, offset).distanceTo(closest);
@@ -111,5 +127,5 @@ export function pickSculptFace(geometry: BufferGeometry, ray: Ray) {
     }
     normal.addScaled(point, 1 / d);
   }
-  return { point: closest, normal: normal.normalize() };
+  return normal.normalize();
 }

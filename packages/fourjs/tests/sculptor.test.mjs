@@ -150,7 +150,7 @@ it.each(["brush", "clay", "flatten", "inflate", "crease", "smooth", "pinch"])(
 it.each(["drag", "scale", "brush"])(
   "matches connected r187 %s pointer movement, stamp spacing and capture",
   (tool) => {
-    const { native, ref, surface, refSurface, dispose, compare } = rig();
+    const { native, ref, surface, refSurface, dispose, compare } = rig(true);
     try {
       native.tool = tool;
       ref.setTool(tool);
@@ -167,6 +167,12 @@ it.each(["drag", "scale", "brush"])(
       expect(surface.captures).toEqual(refSurface.captures);
       compare();
       expect(native.worldRadius).toBeCloseTo(ref.getWorldRadius());
+      expect(native.hit.normal.toArray()).toEqual(
+        ref
+          .getHitNormal(new T.Vector3())
+          .toArray()
+          .map((v) => expect.closeTo(v, 5)),
+      );
     } finally {
       dispose();
     }

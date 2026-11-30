@@ -15,6 +15,7 @@ import { resolveWorldTransform, type Camera } from "@fourjs/scene";
 import {
   localSculptRay,
   pickSculptFace,
+  sculptHitNormal,
   sculptFrameNormals,
 } from "./sculpt-pick.js";
 
@@ -402,6 +403,11 @@ export class Sculptor extends EventEmitter<{
           );
           const offset = projected.clone().sub(point);
           point.copy(projected);
+          const hit = this.#hit!;
+          if (hit.face + 2 < this.mesh.bindGeometry.drawCount)
+            hit.normal.copy(
+              sculptHitNormal(this.mesh.bindGeometry, hit.face, point),
+            );
           this.#pointerRadius();
           changed = this.#stamp(offset) || changed;
         } else {
