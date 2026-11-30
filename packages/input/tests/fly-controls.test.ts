@@ -1,15 +1,46 @@
 import { expect, it } from "vitest";
 import { PerspectiveCamera } from "@fourjs/scene";
 import { FlyControls } from "../src/index.js";
-class Surface extends EventTarget {
+type TestEvent = {
+  code: string;
+  altKey: boolean;
+  clientX: number;
+  clientY: number;
+  button: number;
+  pointerId: number;
+  defaultPrevented: boolean;
+  preventDefault(): void;
+};
+class Surface {
+  listeners = new Map<string, Set<(event: TestEvent) => void>>();
+  addEventListener(type: string, listener: (event: TestEvent) => void) {
+    const set = this.listeners.get(type) ?? new Set();
+    set.add(listener);
+    this.listeners.set(type, set);
+  }
+  removeEventListener(type: string, listener: (event: TestEvent) => void) {
+    this.listeners.get(type)?.delete(listener);
+  }
   style = { touchAction: "pan-x" };
   width = 100;
   getBoundingClientRect() {
     return { left: 10, top: 0, width: this.width, height: 100 };
   }
   send(type: string, fields: Record<string, number | string | boolean> = {}) {
-    const e = Object.assign(new Event(type, { cancelable: true }), fields);
-    this.dispatchEvent(e);
+    const e: TestEvent = {
+      code: "",
+      altKey: false,
+      clientX: 0,
+      clientY: 0,
+      button: 0,
+      pointerId: 0,
+      ...fields,
+      defaultPrevented: false,
+      preventDefault() {
+        this.defaultPrevented = true;
+      },
+    };
+    for (const listener of this.listeners.get(type) ?? []) listener(e);
     return e;
   }
 }
