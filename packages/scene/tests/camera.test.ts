@@ -11,6 +11,8 @@ import {
   Camera,
   copyCameraProjection,
   getCameraViewBounds,
+  projectWorldToNdc,
+  unprojectNdcToWorld,
   getCameraViewSize,
   createFullscreenViewport,
   Group,
@@ -750,4 +752,23 @@ describe("physical camera framing", () => {
     expect(getCameraViewSize(camera, 100).y).toBe(2);
     expect(() => new OrthographicCamera({ zoom: 0 })).toThrow();
   });
+});
+
+it("round-trips the active view when a camera inherits scale or ignores it", () => {
+  const parent = new Group(),
+    camera = new PerspectiveCamera({ aspect: 1.25 });
+  parent.add(camera);
+  parent.position.set(2, 1, -1);
+  parent.scale.set(2, 3, 4);
+  camera.position.set(0.5, 0.25, 1);
+  const point = new Vector3(0, 0.5, -4);
+  const samples: number[] = [];
+  for (const ignore of [false, true]) {
+    camera.ignoreViewScale = ignore;
+    const out = projectWorldToNdc(camera, point, new Vector3());
+    samples.push(out.x);
+    expect(unprojectNdcToWorld(camera, out, out)).toBe(out);
+    expect(out.distanceTo(point)).toBeLessThan(1e-10);
+  }
+  expect(samples[0]).not.toBeCloseTo(samples[1], 8);
 });
