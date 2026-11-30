@@ -71,12 +71,17 @@ export {
   createAmbientOcclusionPass,
   type AmbientOcclusionOptions,
 } from "./ambient-occlusion.js";
+export {
+  createScreenSpaceReflectionPass,
+  type ScreenSpaceReflectionOptions,
+} from "./screen-space-reflection.js";
 export { ColorLutEffect, type ColorLutSource } from "./color-lut.js";
 export {
   createDepthOfFieldPass,
   type DepthOfFieldOptions,
 } from "./depth-of-field.js";
 export { AfterimagePass } from "./afterimage.js";
+export { TemporalAntialiasingPass } from "./temporal-antialiasing.js";
 export { createBloomPasses, type BloomOptions } from "./bloom.js";
 export {
   createAnaglyphPass,

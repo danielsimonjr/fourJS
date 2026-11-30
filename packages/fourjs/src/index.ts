@@ -322,3 +322,4 @@ export {
   type AudioConeGuideOptions,
 } from "./audio-cone-guide.js";
 export { TextureHelper } from "./texture-helper.js";
+export { TransformGizmo } from "./transform-gizmo.js";
