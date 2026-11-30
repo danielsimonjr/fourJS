@@ -112,3 +112,36 @@ it("intersects unbounded slabs with zero normal components", () => {
   }
   expect(new Plane(new Vector3(1, 0, 1), -999).intersectsBox(box)).toBe(true);
 });
+
+it("reads interleaved positions and interpolates a reordered triangle", () => {
+  const data = new reference.InterleavedBuffer(
+    new Float32Array([99, 1, 2, 3, 99, 4, 5, 6, 99, 7, 8, 9]),
+    4,
+  );
+  const positions = new reference.InterleavedBufferAttribute(data, 3, 1);
+  const triangle = new Triangle().setFromAttributeAndIndices(
+    positions,
+    2,
+    0,
+    1,
+  );
+  expect(triangle.a.toArray()).toEqual([7, 8, 9]);
+  triangle.setFromPointsAndIndices(
+    [triangle.a, triangle.b, triangle.c],
+    2,
+    0,
+    1,
+  );
+  expect(triangle.c.toArray()).toEqual([1, 2, 3]);
+  const target = new Vector3(0.5, 0.25, 0.25);
+  expect(
+    Triangle.getInterpolatedAttribute(
+      positions,
+      2,
+      0,
+      1,
+      target,
+      target,
+    ).toArray(),
+  ).toEqual([4.75, 5.75, 6.75]);
+});
