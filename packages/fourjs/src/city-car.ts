@@ -64,6 +64,19 @@ const BODY = 0,
   FRONT = 7,
   REAR = 8;
 
+/** Flat geometry attributes consumed by the city vehicle surface. */
+export const carParts = {
+  BODY,
+  WINDOW,
+  TYRE,
+  ALLOY,
+  TRIM,
+  MIRROR,
+  SIGN,
+  FRONT,
+  REAR,
+} as const;
+
 // Body sections are [ z, half-width, shoulder height, deck height ]. The cabin
 // has separate base and roof corners, so changing its shape also moves its panes.
 const BODY_SPECS = {
@@ -114,6 +127,12 @@ const BODY_SPECS = {
 
 const taxi = { ...BODY_SPECS.sedan, sign: true };
 type Spec = typeof BODY_SPECS.sedan;
+/** Body dimensions shared by the generated mesh and its position-dependent surfaces. */
+export function carBodySpec(type: "sedan" | "suv" | "taxi"): Spec {
+  const spec = type === "taxi" ? taxi : BODY_SPECS[type];
+  if (!spec) throw RangeError("Unknown car body type.");
+  return spec;
+}
 
 function buildBody(spec: Spec) {
   const profile = spec.body;
@@ -226,8 +245,7 @@ function panel(corners: Vector3[], id: number, curved = false) {
 
 /** Builds a sedan, SUV or signed taxi mesh with curved glass, wheel wells and material part IDs. */
 export function carGeometry(type: "sedan" | "suv" | "taxi") {
-  const spec = type === "taxi" ? taxi : BODY_SPECS[type];
-  if (!spec) throw RangeError("Unknown car body type.");
+  const spec = carBodySpec(type);
 
   const parts = [buildBody(spec)];
   const corner = (point: number[], side: number) =>
