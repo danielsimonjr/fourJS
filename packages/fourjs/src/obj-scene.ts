@@ -8,11 +8,13 @@ function isRenderable(node: Node): node is Renderable<Material> {
 }
 
 /** Exports a native subtree's authored triangles, line segments and points in world coordinates.
- * Material references default to native material IDs. Supply a name resolver to match an external MTL library.
+ * Material references default to native material IDs. A name resolver and material library
+ * paths link those references to external MTL definitions.
  */
 export function exportMeshSceneObj(
   root: Node,
   materialName: (material: Material) => string = (material) => material.id,
+  materialLibraries: readonly string[] = [],
 ): string {
   resolveWorldTransforms(root);
   const objects: ObjMesh[] = [];
@@ -26,5 +28,5 @@ export function exportMeshSceneObj(
       });
     }
   });
-  return exportObj(objects);
+  return exportObj(objects, materialLibraries);
 }
