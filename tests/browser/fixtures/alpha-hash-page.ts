@@ -1,6 +1,11 @@
 import { BufferGeometry } from "@fourjs/geometry";
-import { StandardMaterial } from "@fourjs/materials";
-import { Mesh, RenderTarget } from "@fourjs/render";
+import { SpriteMaterial, StandardMaterial } from "@fourjs/materials";
+import {
+  CameraFacingSprite,
+  Texture,
+  Mesh,
+  RenderTarget,
+} from "@fourjs/render";
 import { registerStandardPipeline, WebglRenderer } from "@fourjs/render-webgl";
 import { WebgpuRenderer } from "@fourjs/render-webgpu";
 import {
@@ -136,11 +141,51 @@ async function probe(backend: "webgl" | "webgpu") {
     const anchored = shaded.every((v, i) => v === moved[i]);
     front.material.alphaHash = false;
     front.material.opacity = 0;
+    const disabled = histogram(await render());
+    scene.remove(far.mesh);
+    scene.remove(front.mesh);
+    camera.position.x = 0;
+    const texture = new Texture({
+        width: 1,
+        height: 1,
+        data: Uint8Array.of(255, 255, 255, 128),
+      }),
+      spriteMaterial = new SpriteMaterial({ texture, alphaCutoff: 0.6 }),
+      sprite = new CameraFacingSprite(spriteMaterial, { width: 2, height: 2 });
+    scene.add(sprite);
+    const count = (bytes: Uint8Array) =>
+      bytes.filter((v, i) => i % 4 === 0 && v > 0).length / (size * size);
+    let sprites;
+    try {
+      const cut = count(await render());
+      spriteMaterial.alphaCutoff = 0.5;
+      const full = count(await render());
+      spriteMaterial.alphaHash = true;
+      const hash = await render(),
+        repeat = await render();
+      spriteMaterial.opacity = 0.5;
+      const multiplied = count(await render());
+      spriteMaterial.alphaCutoff = null;
+      const quarter = count(await render());
+      sprites = {
+        cut,
+        full,
+        half: count(hash),
+        stable: hash.every((v, i) => v === repeat[i]),
+        multiplied,
+        quarter,
+      };
+    } finally {
+      sprite.dispose();
+      spriteMaterial.dispose();
+      texture.dispose();
+    }
     return {
+      sprites,
       evidence,
       shaded: histogram(shaded),
       anchored,
-      disabled: histogram(await render()),
+      disabled,
     };
   } finally {
     far.dispose();

@@ -386,16 +386,19 @@ export function parseThreeMaterial(
         sizeAttenuation: bool("sizeAttenuation", true),
       }
     : undefined;
-  if (
-    sprite &&
-    (alpha || alphaHash || vertexColors || transforms.map?.texCoord)
-  )
-    fail("Sprite alphaTest, alphaHash, vertexColors or secondary UV channel");
+  if (sprite && (vertexColors || transforms.map?.texCoord))
+    fail("Sprite vertexColors or secondary UV channel");
   if (fields.size) fail([...fields].join(", "));
   config.textureTransforms = transforms;
   const material = spriteOptions
     ? new ThreeSpriteMaterial(
-        { ...state, texture: config.map ?? undefined, tint: baseColor },
+        {
+          ...state,
+          alphaCutoff: alpha || null,
+          alphaHash,
+          texture: config.map ?? undefined,
+          tint: baseColor,
+        },
         spriteOptions.rotation,
         spriteOptions.sizeAttenuation,
         transforms.map?.matrix,

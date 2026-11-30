@@ -3148,7 +3148,13 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
             // channel has to composite whatever the flag says — so `alwaysBlend`
             // is `true` here. Everything else the material declares (blend mode,
             // depth test, depth write, colour write) applies as usual.
-            applyMaterialState(gl, state, material, true, item.clip ?? null);
+            applyMaterialState(
+              gl,
+              state,
+              material,
+              material.alphaCutoff == null && !material.alphaHash,
+              item.clip ?? null,
+            );
             if (!spriteViewUploaded) {
               spriteProgram.setViewProjection(viewProjection);
               spriteViewUploaded = true;
@@ -3157,6 +3163,10 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
             // `BufferGeometry.uvs`). The vertex stage interpolates that stream;
             // there is no per-draw `quad` uniform.
             spriteProgram.setModel(item.worldMatrix);
+            spriteProgram.setAlphaMask(
+              material.alphaCutoff ?? 0,
+              material.alphaHash === true,
+            );
             spriteProgram.setTint(material.tint, opacityOf(material));
             if (boundMapTexture !== texture) {
               gl.bindTexture(GL.TEXTURE_2D, texture);

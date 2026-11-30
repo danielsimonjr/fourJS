@@ -19,7 +19,7 @@ export function withSceneFog(source: string): string {
     source,
   );
   if (!struct) throw new Error("Color shader has no draw uniform block");
-  const originalBytes = struct[1] === "Sprite" ? 144 : 192;
+  const originalBytes = struct[1] === "Sprite" ? 160 : 192;
   const spare =
     FOG_OFFSET -
     originalBytes -

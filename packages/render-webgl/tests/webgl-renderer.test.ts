@@ -3362,7 +3362,7 @@ describe("WebglRenderer — disposal (§83)", () => {
 });
 
 describe("SpriteProgram — compilation and linking (§55, §61, §89)", () => {
-  it("compiles both stages, links, and resolves the four uniforms", () => {
+  it("compiles both stages, links, and resolves the sprite uniforms", () => {
     const gl = createFakeGl();
 
     const program = SpriteProgram.create(gl);
@@ -3371,7 +3371,7 @@ describe("SpriteProgram — compilation and linking (§55, §61, §89)", () => {
     expect(gl.countOf("linkProgram")).toBe(1);
     expect(
       gl.callsOf("getUniformLocation").map((call) => call.args[1]),
-    ).toEqual(["viewProjection", "model", "tint", "map"]);
+    ).toEqual(["viewProjection", "model", "tint", "map", "alphaMask"]);
     expect(program.disposed).toBe(false);
   });
 

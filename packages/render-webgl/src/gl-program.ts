@@ -1,3 +1,4 @@
+import { ALPHA_HASH_GLSL } from "./alpha-hash.js";
 import { varianceReceiver } from "./gl-variance-registry.js";
 /**
  * The WebGL 2 surface this backend uses, and the pipelines it draws with
@@ -892,8 +893,10 @@ uniform mat4 viewProjection;
 uniform mat4 model;
 
 out vec2 vUv;
+out vec3 spritePosition;
 
 void main() {
+  spritePosition=position;
   vUv = uv;
   gl_PointSize = 1.0;
   gl_Position = viewProjection * model * vec4(position, 1.0);
@@ -909,15 +912,16 @@ void main() {
  * multiply is therefore componentwise, and the blend equation that consumes it
  * is `SRC_ALPHA`/`ONE_MINUS_SRC_ALPHA` (see `webgl-renderer.ts`).
  *
- * No alpha test and no discard: §66 lists alpha test and alpha-to-coverage as
- * requirements, and both are material state that §57's `Material` base has to
- * carry before a shader can branch on it.
+ * Optional hashed coverage and cutoff test the final straight alpha.
  */
 const SPRITE_FRAGMENT_SHADER_SOURCE = `#version 300 es
 precision highp float;
 
 uniform sampler2D map;
 uniform vec4 tint;
+uniform float alphaMask;
+in vec3 spritePosition;
+${ALPHA_HASH_GLSL}
 
 in vec2 vUv;
 
@@ -925,6 +929,8 @@ out vec4 fragColor;
 
 void main() {
   fragColor = texture(map, vUv) * tint;
+  if(alphaMask<0.0 && fragColor.a<hashThreshold(spritePosition)) discard;
+  if(fragColor.a<(alphaMask<0.0?-alphaMask-1.0:alphaMask)) discard;
 }
 `;
 
@@ -2275,6 +2281,8 @@ export class UnlitProgram extends MeshSurfaceProgram {
  * restore exactly as it re-creates the unlit one (§61).
  */
 export class SpriteProgram extends SurfaceProgram {
+  #lastMask = 0;
+  readonly #mask: GlUniformLocation;
   readonly #samplerLocation: GlUniformLocation;
 
   private constructor(
@@ -2284,9 +2292,11 @@ export class SpriteProgram extends SurfaceProgram {
     modelLocation: GlUniformLocation,
     tintLocation: GlUniformLocation,
     samplerLocation: GlUniformLocation,
+    mask: GlUniformLocation,
   ) {
     super(gl, program, viewProjectionLocation, modelLocation, tintLocation);
 
+    this.#mask = mask;
     this.#samplerLocation = samplerLocation;
   }
 
@@ -2312,10 +2322,20 @@ export class SpriteProgram extends SurfaceProgram {
         requireUniform(gl, program, "model", "sprite"),
         requireUniform(gl, program, "tint", "sprite"),
         requireUniform(gl, program, "map", "sprite"),
+        requireUniform(gl, program, "alphaMask", "sprite"),
       );
     } catch (error: unknown) {
       gl.deleteProgram(program);
       throw error;
+    }
+  }
+
+  /** Updates cutoff and hashed coverage for the active sprite draw. */
+  setAlphaMask(cutoff: number, hash: boolean): void {
+    const value = hash ? -1 - cutoff : cutoff;
+    if (value !== this.#lastMask) {
+      this.gl.uniform1f(this.#mask, value);
+      this.#lastMask = value;
     }
   }
 
