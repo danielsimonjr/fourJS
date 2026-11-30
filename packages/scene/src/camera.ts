@@ -69,12 +69,7 @@
  * not rewrite `viewMatrix`. A renderer calls it once per view per frame.
  */
 
-import {
-  Matrix4,
-  WebGLCoordinateSystem,
-  WebGPUCoordinateSystem,
-  type DepthRange,
-} from "@fourjs/math";
+import { Matrix4, type DepthRange } from "@fourjs/math";
 
 import { ALL_LAYERS, type LayerMask } from "./layers.js";
 import { Node } from "./node.js";
@@ -294,7 +289,7 @@ abstract class TiledCamera extends Camera {
     top: number,
     bottom: number,
     range: DepthRange,
-    kind: "makePerspective" | "makeOrthographic",
+    kind: "setPerspectiveFrustum" | "setOrthographic",
   ): void {
     if (!positiveFinite(this.zoom))
       throw new RangeError("Camera zoom must be positive and finite.");
@@ -310,14 +305,11 @@ abstract class TiledCamera extends Camera {
     this.projectionMatrix[kind](
       left,
       right,
-      top,
       bottom,
+      top,
       this.near,
       this.far,
-      range === "negative-one-to-one"
-        ? WebGLCoordinateSystem
-        : WebGPUCoordinateSystem,
-      range === "reversed-zero-to-one",
+      range,
     );
     this.inverseProjectionMatrix.copy(this.projectionMatrix).invert();
   }
@@ -500,7 +492,7 @@ export class PerspectiveCamera extends TiledCamera {
       halfHeight,
       -halfHeight,
       depthRange,
-      "makePerspective",
+      "setPerspectiveFrustum",
     );
   }
 }
@@ -588,14 +580,7 @@ export class OrthographicCamera extends TiledCamera {
       bottom = cy - dy;
       top = cy + dy;
     }
-    this.projectBounds(
-      left,
-      right,
-      top,
-      bottom,
-      depthRange,
-      "makeOrthographic",
-    );
+    this.projectBounds(left, right, top, bottom, depthRange, "setOrthographic");
   }
 }
 

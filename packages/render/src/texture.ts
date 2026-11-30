@@ -835,12 +835,10 @@ export function validateTextureSource(source: TextureSource): void {
       mips.some(
         (level, i) =>
           level.length !==
-          6 *
-            textureTexelBytes(source.format) *
-            levelExtent(source.width, i + 1) ** 2,
+          (half ? 48 : 24) * levelExtent(source.width, i + 1) ** 2,
       ))
   ) {
-    throw new RangeError("Invalid RGBA16F radiance cube mip chain.");
+    throw new RangeError("Invalid cube texture mip chain.");
   }
   if (compressed) {
     validateCompressed(source, compressed);
