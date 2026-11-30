@@ -93,6 +93,18 @@ import {
  */
 const BLEND_STATES: Readonly<Record<string, GpuBlendState>> = Object.freeze({
   normal: blendState("src-alpha", "one-minus-src-alpha"),
+  "source-over": {
+    color: {
+      srcFactor: "src-alpha",
+      dstFactor: "one-minus-src-alpha",
+      operation: "add",
+    },
+    alpha: {
+      srcFactor: "one",
+      dstFactor: "one-minus-src-alpha",
+      operation: "add",
+    },
+  },
   additive: blendState("src-alpha", "one"),
   multiply: blendState("dst", "zero"),
   screen: blendState("one", "one-minus-src"),
@@ -247,7 +259,8 @@ export interface WgpuPipelineDescriptor {
    */
   readonly map: boolean;
   /** §57's blend mode, or `"none"` for an opaque draw. */
-  readonly blend: "none" | "normal" | "additive" | "multiply" | "screen";
+  readonly blend:
+    "none" | "normal" | "source-over" | "additive" | "multiply" | "screen";
   /** §57's `depthTest` — `"always"` when off, `"less"` when on (GL's default). */
   readonly depthTest: boolean;
   /** §57's `depthWrite`. */

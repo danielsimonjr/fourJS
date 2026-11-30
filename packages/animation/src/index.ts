@@ -168,3 +168,10 @@ export {
   createNamedMorphClips,
   type MorphSequenceOptions,
 } from "./morph-sequence.js";
+
+export { AnimationActionMixer } from "./action-mixer.js";
+export {
+  AnimationAction,
+  type ActionLoop,
+  type AnimationActionEvent,
+} from "./action.js";

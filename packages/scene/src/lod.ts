@@ -8,6 +8,8 @@ import { resolveWorldTransform } from "./world-transforms.js";
 export interface LODLevel {
   readonly node: Node;
   readonly distance: number;
+  /** Fraction of the entry distance retained when approaching this active level. */
+  readonly hysteresis: number;
 }
 
 /**
@@ -19,6 +21,11 @@ export interface LODLevel {
 export class LOD extends Group {
   #levels: readonly LODLevel[] = Object.freeze([]);
 
+  readonly #active = new WeakMap<Node, string>();
+  #last: string | undefined;
+  /** Set false to freeze each camera's selection until update(camera) is called. */
+  autoUpdate = true;
+
   /** Runtime marker read by render and picking without retaining the LOD constructor. */
   readonly isLOD = true;
 
@@ -28,17 +35,20 @@ export class LOD extends Group {
   }
 
   /** Attaches a subtree and registers or updates its distance threshold. */
-  addLevel(node: Node, distance = 0): this {
+  addLevel(node: Node, distance = 0, hysteresis = 0): this {
     if (
       !Number.isFinite(distance) ||
       distance < 0 ||
+      !Number.isFinite(hysteresis) ||
+      hysteresis < 0 ||
+      hysteresis > 1 ||
       this.#levels.some(
         (level) => level.distance === distance && level.node !== node,
       )
     ) {
       throw new FourError(
         "INVALID_SCENE_GRAPH",
-        "LOD distances must be finite, nonnegative, and unique within the group.",
+        "LOD distances must be finite, nonnegative, and unique within the group. Hysteresis must be in [0, 1].",
       );
     }
     this.add(node);
@@ -51,10 +61,74 @@ export class LOD extends Group {
       });
     }
     const next = this.#levels.filter((level) => level.node !== node);
-    next.push(Object.freeze({ node, distance }));
+    next.push(Object.freeze({ node, distance, hysteresis }));
     next.sort((a, b) => a.distance - b.distance);
     this.#levels = Object.freeze(next);
     return this;
+  }
+
+  /** Detaches the level with the given threshold. */
+  removeLevel(distance: number): boolean {
+    const level = this.#levels.find((entry) => entry.distance === distance);
+    if (!level) return false;
+    this.remove(level.node);
+    return true;
+  }
+
+  /** Index selected for this camera or, when omitted, for the most recently updated camera. */
+  getCurrentLevel(camera?: Node): number {
+    const active = camera ? this.#active.get(camera) : this.#last;
+    return Math.max(
+      0,
+      this.#levels.findIndex((level) => level.node.id === active),
+    );
+  }
+
+  /** Recomputes one camera's selection, including when automatic switching is frozen. */
+  update(camera: Node): Node | undefined {
+    const eye = resolveWorldTransform(camera).elements,
+      origin = resolveWorldTransform(this).elements;
+    return this.selectForView(
+      camera,
+      Math.hypot(
+        eye[12] - origin[12],
+        eye[13] - origin[13],
+        eye[14] - origin[14],
+      ),
+      true,
+    );
+  }
+
+  /** Selects using a camera and a world-space distance, which may come from an interpolated render pose. */
+  selectForView(
+    camera: Node,
+    distance: number,
+    force = false,
+  ): Node | undefined {
+    const previous = this.#active.get(camera);
+    if (!this.autoUpdate && !force)
+      return (
+        this.#levels.find((level) => level.node.id === previous)?.node ??
+        this.#levels[0]?.node
+      );
+    const zoom = (camera as Node & { zoom?: number }).zoom ?? 1;
+    const effective = distance / (zoom > 0 && Number.isFinite(zoom) ? zoom : 1);
+    let index = 0;
+    for (let i = 1; i < this.#levels.length; i++) {
+      const level = this.#levels[i];
+      const threshold =
+        level.node.id === previous
+          ? level.distance * (1 - level.hysteresis)
+          : level.distance;
+      if (effective < threshold) break;
+      index = i;
+    }
+    const selected = this.#levels[index]?.node;
+    if (selected) {
+      this.#active.set(camera, selected.id);
+      this.#last = selected.id;
+    }
+    return selected;
   }
 
   /** Finds the registered level containing this direct child, or -1 for an ordinary child. */
@@ -94,7 +168,7 @@ export function isLODVisible(node: Node, camera: Node): boolean {
       eye[13] - origin[13],
       eye[14] - origin[14],
     );
-    if (parent.levelAtDistance(distance) !== child) return false;
+    if (parent.selectForView(camera, distance) !== child) return false;
   }
   return true;
 }

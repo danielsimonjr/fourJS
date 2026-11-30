@@ -297,3 +297,7 @@ Call `instantiateTds(asset, resolveTexture)` to build a scene from a decoded 3D 
 USDZ export preserves perspective and orthographic cameras, including aperture shifts and asymmetric framing from the current projection matrix. Refresh the projection after editing lens properties, as for rendering.
 
 Pass a single native clip through `animation: { clip, target, nodes }` to write translation, quaternion rotation and scale into the USD stage timeline. Linear and stepped tracks retain their interpolation. Curved tracks retain each authored key and use intermediate samples at the requested animationSampleRate (default 60 samples per second). Key times are in seconds and pivot operations retain their native order. The exporter rejects unsupported tracks.
+
+`await exportRenderTargetKtx2(renderer, target)` captures a readable color attachment as KTX2. RGBA8 targets retain their authored transfer function. Linear RGBA16F and RGBA32F targets retain their component precision and HDR range.
+
+`await exportRenderTargetExr(renderer, target, options)` captures a color attachment as a linear RGBA OpenEXR image. RGB from sRGB targets is linearized. Alpha stays linear. The default storage uses full floats for RGBA32F targets and half floats otherwise.

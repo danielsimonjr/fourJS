@@ -248,6 +248,7 @@ export {
   type GaussianSplatAsset,
 } from "./gaussian-splat.js";
 
+export { createSpzLoader, type SpzAsset, type SpzOptions } from "./spz.js";
 export { createPvrLoader, type PvrMip, type PvrTexture } from "./pvr.js";
 export { createKtx1TextureLoader, type Ktx1TextureOptions } from "./ktx1.js";
 export { createDdsTextureLoader, type DdsTextureOptions } from "./dds.js";
@@ -308,3 +309,4 @@ export {
 export { createGcodeLoader, type GcodeAsset } from "./gcode.js";
 
 export { createMd2Loader, type Md2Asset } from "./md2.js";
+export { createKsplatLoader, type KsplatAsset } from "./ksplat.js";
