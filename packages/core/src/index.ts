@@ -1,3 +1,4 @@
+export { WorkerPool, type PoolWorker } from "./worker-pool.js";
 export { encodeFloat16, decodeFloat16 } from "./float16.js";
 export const PACKAGE_NAME = "@fourjs/core";
 
