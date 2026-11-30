@@ -427,3 +427,10 @@ export {
   type SkyscraperSurfaceOptions,
 } from "./skyscraper.js";
 export { createCity, type CitySurface } from "./city-scene.js";
+
+export { createTree } from "./tree.js";
+export {
+  createTreeMaterial,
+  treeBarkGrain,
+  type TreeBarkOptions,
+} from "./tree-bark.js";

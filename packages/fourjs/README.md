@@ -585,6 +585,14 @@ The mixed-scene browser fixture loads the same r187 JSON through `THREE.ObjectLo
 | Image loading                 | Embedded typed pixels decode directly. URL and data-URL images require a synchronous host image resolver or caller-owned texture. The scene loader takes a decoded JSON document or a fetch response and delegates network policy to the application’s asset manager.                                                                       |
 | Extensions and scene metadata | The native reader has no custom geometry-constructor registration API. Three’s `Object3D.up` and `static` flags are not restored. Supply a native look-at up vector when subsequent edits depend on the authored orientation.                                                                                                               |
 
+### Procedural trees
+
+`createTree({seed: 87, levels: 4})` grows a native mesh with a flared trunk and tapered branches. It follows the r187 TreeGenerator's seeded growth, transport of the branch frame and indexed ring topology. Set per-level `children`, `branchAngle` and `gnarl` arrays to control density, branching angle and curvature. Branch tips are open. Foliage can be authored separately.
+
+`treeGeometry(options)` from `@fourjs/geometry` returns positions, normals, indices and non-overlapping bark UV charts. `createTree(options, material)` uses a supplied material directly. Its default native StandardMaterial has roughness 0.95 and metalness zero. The generator bakes the three-octave MaterialX bark grain into a linear texture using interpolated local positions. Scale or tint the bark at creation with `createTree(options, undefined, {barkColor: 0xa07055, barkScale: [3, 0.7, 1.5], textureSize: 2048})`. A larger atlas retains more grain in close views. The atlas is fixed at build time and the physical surface responds to scene lighting.
+
+Each build returns independent geometry. Dispose the mesh and geometry when finished. Disposing a generated bark material releases its texture. A supplied material can remain shared across trees.
+
 ### Detailed skyscrapers
 
 `createSkyscraper({seed: 12, totalHeight: 60})` builds a native mesh with nine physical material zones. Its chamfered footprint, whole-floor tiers, setbacks and projecting piers determine the window runs. The base can have individual storefronts and awnings or a two-storey arcade with open arches. Air conditioners, cornices and crown finials are geometry. Call `building.dispose()` to release the generated mesh, geometry, textures and materials.

@@ -285,6 +285,8 @@ export {
   transformAttribute,
 } from "./edit-attribute.js";
 export { InterleavedStream } from "./interleaved-stream.js";
+
+export { treeGeometry, type TreeGeometryOptions } from "./tree-geometry.js";
 export {
   placeForest,
   type ForestTerrain,
