@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { deflateSync } from "node:zlib";
+import { decodeFloat16, encodeFloat16 } from "@fourjs/core";
 import { expect, it } from "vitest";
 import {
   createExrLoader,
@@ -324,3 +325,54 @@ it("rejects incomplete B44 channels, invalid tile shifts and trailing tile data"
   shift[start + 8 + floatBytes + 2] = 0xff;
   await expect(parse(shift)).rejects.toThrow(/B44 tile/);
 });
+
+it.each(["zip", "piz", "b44a"])(
+  "reads %s tiles at nonzero origins and partial right and bottom edges",
+  async (codec) => {
+    const a = await parse(fixture("tiled-" + codec));
+    expect(a.dataWindow).toEqual([-5, 7, 25, 25]);
+    if (codec === "b44a") {
+      expect(a.data).toEqual(
+        (await parse(fixture("tiled-b44-reference"))).data,
+      );
+      return;
+    }
+    for (let y = 0; y < 19; y++)
+      for (let x = 0; x < 31; x++) {
+        const at = 4 * ((18 - y) * 31 + x);
+        expect(a.data[at]).toBe(decodeFloat16(encodeFloat16(x / 3 - y * 2)));
+        expect([...a.data.subarray(at + 1, at + 4)]).toEqual([
+          decodeFloat16(encodeFloat16(x * 10 + y / 16)),
+          x - y / 4,
+          1,
+        ]);
+      }
+  },
+);
+
+it("rejects duplicate tile coordinates, invalid levels and overlapping tile payloads", async () => {
+  const source = fixture("tiled-zip"),
+    table = fields(source).table;
+  const first = Number(source.readBigUInt64LE(table)),
+    second = Number(source.readBigUInt64LE(table + 8));
+  for (const edit of [
+    (b: Buffer) => b.writeInt32LE(-1, first),
+    (b: Buffer) => b.writeInt32LE(1, first + 8),
+    (b: Buffer) => b.writeInt32LE(1, first + 12),
+    (b: Buffer) => b.copy(b, second, first, first + 8),
+    (b: Buffer) => b.writeUInt32LE(0xffffffff, first + 16),
+  ]) {
+    const b = Buffer.from(source);
+    edit(b);
+    await expect(parse(b)).rejects.toThrow();
+  }
+});
+
+it.each(["u", "d"])(
+  "reads the full resolution level of an odd-sized mip pyramid (%s)",
+  async (rounding) => {
+    expect(await parse(fixture("tiled-mip-" + rounding))).toEqual(
+      await parse(fixture("tiled-b44-reference")),
+    );
+  },
+);
