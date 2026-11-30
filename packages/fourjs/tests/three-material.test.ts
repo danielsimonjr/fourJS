@@ -423,3 +423,38 @@ it("retains material visibility from r187 physical and basic JSON", () => {
     source.dispose();
   }
 });
+
+it("imports r187 authored matcaps, albedo UV state and default capture without adopting texture ownership", () => {
+  const capture = new THREE.DataTexture(new Uint8Array(4), 1, 1),
+    albedo = capture.clone();
+  albedo.offset.set(0.25, 0.125);
+  albedo.channel = 1;
+  const source = new THREE.MeshMatcapMaterial({
+    matcap: capture,
+    map: albedo,
+    vertexColors: true,
+  });
+  const tex = new Texture({ width: 1, height: 1, data: new Uint8Array(4) });
+  const imported = parseThreeMaterial(source.toJSON(), {
+    resolveTexture: () => tex,
+  }).material;
+  expect(imported.kind).toBe("node");
+  imported.dispose();
+  expect(tex.disposed).toBe(false);
+  expect(
+    parseThreeMaterial(new THREE.MeshMatcapMaterial().toJSON()).material.kind,
+  ).toBe("node");
+  for (const data of [
+    { matcap: "missing" },
+    { matcap: 3 },
+    { flatShading: true },
+    { normalMap: "unsupported" },
+  ])
+    expect(() =>
+      parseThreeMaterial({ type: "MeshMatcapMaterial", ...data }),
+    ).toThrow();
+  tex.dispose();
+  capture.dispose();
+  albedo.dispose();
+  source.dispose();
+});

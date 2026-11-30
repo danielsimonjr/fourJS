@@ -48,3 +48,18 @@ it("limits capture coordinates to three-component surface inputs in a fragment s
   b.output.color = b.constant([1, 1, 1, 1]);
   expect(() => b.graph()).toThrow(/fragment-stage/);
 });
+
+it("builds the untextured fallback for front, back and two-sided normals", () => {
+  for (const side of ["front", "back", "double"] as const) {
+    const material = createMatcapMaterial({ side });
+    expect(material.side).toBe(side);
+    expect(material.graph.nodes.some((node) => node.kind === "matcapUv")).toBe(
+      true,
+    );
+    expect(() => material.getTexture("matcap")).toThrow();
+    material.dispose();
+  }
+  const defaultMaterial = createMatcapMaterial();
+  expect(defaultMaterial.side).toBe("front");
+  defaultMaterial.dispose();
+});
