@@ -37,6 +37,30 @@ export async function loadProbe(
 
 /** Checks the actual pixels produced by each GPU backend's cube-map pass. */
 export function registerCubeBackgroundTest(): void {
+  test("SMAA edges, search weights and neighborhood pixels match r187 on diagonal and intersecting edges", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "smaa-page.ts", "[data-smaa='ready']");
+    const stages = await page.evaluate(
+      (gpu) => window.smaaProbe(gpu ? "webgpu" : "webgl", 64, 32),
+      info.project.name === "webgpu",
+    );
+    expect(stages[0].nonzero).toBeGreaterThan(100);
+    expect(stages[1].nonzero).toBeGreaterThan(30);
+    for (const stage of stages)
+      expect(stage.maxError, JSON.stringify(stages)).toBeLessThanOrEqual(2);
+    expect(stages[2].smoothed).toBeGreaterThan(40);
+    const odd = await page.evaluate(
+      (gpu) => window.smaaProbe(gpu ? "webgpu" : "webgl", 40, 28),
+      info.project.name === "webgpu",
+    );
+    expect(odd[0].maxError).toBe(0);
+    // The reference branches on nonzero residues of bilinear filtering at empty edge centers.
+    // Native treats the binary edge center as a flag, eliminating those isolated ghost weights.
+    expect(odd[1].changed, JSON.stringify(odd)).toBeLessThanOrEqual(16);
+    expect(odd[2].changed, JSON.stringify(odd)).toBeLessThanOrEqual(16);
+    expect(odd[2].smoothed).toBeGreaterThan(40);
+  });
   test("GTAO horizon visibility and edge-aware denoise follow the r187 GPU reference", async ({
     page,
   }, info) => {
