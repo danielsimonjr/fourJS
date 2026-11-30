@@ -1,6 +1,4 @@
 {
-  "tests/browser/../visual/text.spec.ts": 591,
-  "tests/browser/../visual/ui-demo.spec.ts": 369,
   "tests/browser/animation.spec.ts": 6588,
   "tests/browser/arcball-controls.spec.ts": 910,
   "tests/browser/backends-agreement.spec.ts": 307,
@@ -71,6 +69,6 @@
   "tests/browser/webgpu/webgpu-texture-upload.spec.ts": 481,
   "tests/browser/webgpu/webgpu-unlit.spec.ts": 136,
   "tests/browser/webgpu/webgpu-vertex-colors.spec.ts": 154,
-  "tests/visual/text.spec.ts": 479,
-  "tests/visual/ui-demo.spec.ts": 300
+  "tests/visual/text.spec.ts": 591,
+  "tests/visual/ui-demo.spec.ts": 369
 }
