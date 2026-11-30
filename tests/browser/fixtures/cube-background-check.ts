@@ -484,6 +484,22 @@ export function registerCubeBackgroundTest(): void {
       expect(frame.levels).toBe(3);
     }
   });
+  test("five-level HDR bloom matches r187 across tints, resize, and thresholds", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "multiscale-bloom-page.ts",
+      "[data-multiscale-bloom='ready']",
+    );
+    const frames = await page.evaluate(
+      (gpu) => window.multiscaleBloomProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    for (const frame of frames)
+      expect(frame.error, JSON.stringify(frame)).toBeLessThan(0.012);
+    expect(frames[0].halo).toBeGreaterThan(frames[2].halo);
+  });
   test("copy, blend and depth display match r187 RGBA on floating-point targets", async ({
     page,
   }, info) => {
