@@ -197,12 +197,15 @@ export class AnimationActionMixer {
     for (const action of this.#active.keys()) action.stop();
     return this;
   }
-  /** Seeks the active clip clocks from the mixer origin using their current playback settings. */
+  /** Rewinds every cached action, then advances active actions from the mixer origin. */
   setTime(seconds: number): this {
     if (!Number.isFinite(seconds))
       throw new RangeError("Animation mixer time must be finite.");
     this.#time = 0;
-    for (const action of this.#active.keys()) action.rewindClock();
+    for (const clips of this.#cache.values())
+      for (const modes of clips.values())
+        for (const actions of modes.values())
+          for (const action of actions) action.rewindClock();
     return this.advance(seconds);
   }
   /** Advances the global clock, samples actions and writes one blended pose. */
