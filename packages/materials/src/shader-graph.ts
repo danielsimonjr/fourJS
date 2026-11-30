@@ -151,7 +151,7 @@ export type ShaderBinaryOp =
 
 /** Three-input shader builtins supported on both native backends. */
 export type ShaderTernaryOp =
-  "clamp" | "smoothstep" | "refract" | "faceForward";
+  "clamp" | "smoothstep" | "refract" | "faceForward" | "choose";
 
 /**
  * One operator, as a closed discriminated union — closed for exactly the
@@ -1093,6 +1093,14 @@ function analyzeGraph(
           requireReference(input, index, "ternary input");
         const [a, b, c] = node.inputs.map((input) => types[input]);
         switch (node.op) {
+          case "choose":
+            if (a !== "float" || b !== c || !isScalarOrVector(b))
+              refuse(
+                index,
+                "choose requires a scalar condition and matching scalar or vector alternatives",
+              );
+            types.push(b);
+            break;
           case "clamp":
           case "smoothstep": {
             const value = node.op === "clamp" ? a : c;

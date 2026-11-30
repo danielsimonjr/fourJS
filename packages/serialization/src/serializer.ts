@@ -71,6 +71,7 @@
 import { FourError, type Component, type ComponentType } from "@fourjs/core";
 import type { Quaternion, Vector3 } from "@fourjs/math";
 import {
+  Camera,
   Group,
   LOD,
   Node,
@@ -428,6 +429,10 @@ function serializeTransform(transform: Transform): Record<string, unknown> {
     document.matrixAutoUpdate = false;
     document.localMatrix = Array.from(transform.localMatrix.elements);
   }
+  if (!transform.matrixWorldAutoUpdate) {
+    document.matrixWorldAutoUpdate = false;
+    document.worldMatrix = Array.from(transform.worldMatrix.elements);
+  }
   return document;
 }
 
@@ -458,6 +463,14 @@ export function applyTransformDocument(
   const pivot = document?.pivot;
   transform.pivot.set(pivot?.x ?? 0, pivot?.y ?? 0, pivot?.z ?? 0);
 
+  transform.matrixWorldAutoUpdate = document?.matrixWorldAutoUpdate ?? true;
+  if (!transform.matrixWorldAutoUpdate) {
+    transform.worldMatrix.identity();
+    if (document?.worldMatrix)
+      transform.worldMatrix.fromArray(document.worldMatrix);
+    transform.worldVersion += 1;
+    transform.markDirty();
+  }
   transform.matrixAutoUpdate = document?.matrixAutoUpdate ?? true;
   if (document?.localMatrix !== undefined) {
     // Auto-update is already off (the document format forbids the pair), so
@@ -553,6 +566,10 @@ function serializeNode(
     transform: serializeTransform(node.transform),
     transformAuthority: node.transformAuthority,
     visible: node.visible,
+    layers:
+      node.layers !== 1 || node instanceof Camera ? node.layers : undefined,
+    clip: node.clip,
+    hitTestMode: node.hitTestMode,
     enabled: node.enabled,
     opacity: node.opacity,
     tags: [...node.tags],
@@ -752,6 +769,10 @@ function instantiateNode(
   applyTransformDocument(document.transform, node.transform);
   node.transformAuthority = document.transformAuthority ?? "manual";
   node.visible = document.visible ?? true;
+  if (document.layers !== undefined) node.layers = document.layers;
+  if (document.clip !== undefined) node.clip = document.clip;
+  if (document.hitTestMode !== undefined)
+    node.hitTestMode = document.hitTestMode;
   node.enabled = document.enabled ?? true;
   node.opacity = document.opacity ?? 1;
   node.tags = new Set<string>(document.tags ?? []);

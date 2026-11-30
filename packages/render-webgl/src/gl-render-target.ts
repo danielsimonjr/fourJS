@@ -304,9 +304,7 @@ export class RenderTargetCache {
       (floating && !gl.getExtension?.("EXT_color_buffer_float"))
     ) {
       if (target.samples > 1)
-        throw new RangeError(
-          "Requested WebGL multisample color format is unavailable.",
-        );
+        throw new RangeError("Multisample color format unavailable.");
       return null;
     }
     const depthFormat = target.stencil
