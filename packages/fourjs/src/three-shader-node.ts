@@ -1,5 +1,8 @@
 import {
   MAX_SHADER_GRAPH_NODES,
+  integerSampleType,
+  type MaterialTexture,
+  type TextureUvTransform,
   NodeMaterialBuilder,
   type NodeMaterial,
   type MaterialOptions,
@@ -16,6 +19,14 @@ import {
   type Doc,
 } from "./three-object-data.js";
 
+import type { ThreeTextureResources } from "./three-texture.js";
+
+type TextureBinding = {
+  texture: MaterialTexture;
+  transform?: TextureUvTransform;
+};
+type ResolveTexture = (uuid: string) => TextureBinding | undefined;
+const samplerCount = new WeakMap<ShaderGraphBuilder, number>();
 type Value = number | readonly number[];
 const uniformCount = new WeakMap<ShaderGraphBuilder, number>();
 const operators = new Map<string, ShaderBinaryOp>([
@@ -59,15 +70,16 @@ function invalid(detail: unknown): never {
 export interface ThreeShaderExpression {
   expression: ShaderExpression;
   uniforms: Readonly<Record<string, Value>>;
+  /** Bound native sampler resources to pass to the material builder. */
+  textures: Readonly<Record<string, MaterialTexture>>;
   /** Source uniform UUIDs mapped to names accepted by NodeMaterial.setUniform. */
   uniformNames: ReadonlyMap<string, string>;
 }
 
-function readGraph(
-  builder: ShaderGraphBuilder,
+/** Indexes a scene's shared node definitions once, before individual graph budgets are applied. */
+export function indexThreeShaderNodes(
   definitions: readonly unknown[],
-) {
-  if (definitions.length > MAX_SHADER_GRAPH_NODES) invalid("node count");
+): ReadonlyMap<string, Doc> {
   const nodes = new Map<string, Doc>();
   for (const item of definitions) {
     const node = doc(item),
@@ -75,15 +87,97 @@ function readGraph(
     unique(nodes, key);
     nodes.set(key, node);
   }
+  return nodes;
+}
+
+function readGraph(
+  builder: ShaderGraphBuilder,
+  definitions: readonly unknown[] | ReadonlyMap<string, Doc>,
+  resolveTexture?: ResolveTexture,
+) {
+  const nodes =
+    "get" in definitions ? definitions : indexThreeShaderNodes(definitions);
   const cache = new Map<string, ShaderExpression>(),
     visiting = new Set<string>();
   const uniforms: Record<string, Value> = {},
     uniformNames = new Map<string, string>();
 
+  const textures: Record<string, MaterialTexture> = {},
+    samplerNames = new Map<string, string>();
+
+  function sample(node: Doc, input: Doc): ShaderExpression {
+    const uuid = id(node.value);
+    for (const name of Object.keys(input))
+      if (
+        ![
+          "groupNode",
+          "referenceNode",
+          "uvNode",
+          "levelNode",
+          "biasNode",
+          "gradNode",
+        ].includes(name)
+      )
+        invalid("texture " + name);
+    if (
+      [input.levelNode, input.biasNode, input.gradNode].filter(
+        (value) => value !== undefined,
+      ).length > 1
+    )
+      invalid("conflicting texture mip selectors");
+    if (input.referenceNode !== undefined) {
+      const base = byId(nodes, input.referenceNode);
+      if (base.type !== "TextureNode" || base.value !== uuid)
+        invalid("texture reference");
+    }
+    if (node.sampler !== true) invalid("unfiltered texture");
+    const binding =
+      resolveTexture?.(uuid) ?? invalid("unresolved texture " + uuid);
+    const { texture, transform } = binding;
+    if (
+      texture.disposed ||
+      (texture.dimension ?? "2d") !== "2d" ||
+      integerSampleType(texture.format)
+    )
+      invalid("texture storage");
+    let uv =
+      input.uvNode === undefined
+        ? transform?.texCoord === 1
+          ? builder.attribute("uv1")
+          : builder.uv()
+        : resolve(input.uvNode);
+    if (node.updateMatrix === true && transform?.matrix)
+      uv = builder
+        .constant(Array.from(transform.matrix.elements))
+        .multiply(builder.vec3(uv, 1))
+        .swizzle("xy");
+    let name = samplerNames.get(uuid);
+    if (!name) {
+      const index = samplerCount.get(builder) ?? 0;
+      name = "threeTexture" + index;
+      samplerCount.set(builder, index + 1);
+      samplerNames.set(uuid, name);
+      textures[name] = texture;
+    }
+    const result = builder.sampler(name, uv);
+    if (input.levelNode !== undefined)
+      return result.level(resolve(input.levelNode));
+    if (input.biasNode !== undefined)
+      return result.bias(resolve(input.biasNode));
+    if (input.gradNode !== undefined) {
+      const gradients = records(input.gradNode);
+      if (gradients.length !== 2) invalid("texture gradient pair");
+      return result.grad(resolve(gradients[0]), resolve(gradients[1]));
+    }
+    return result;
+  }
+
   function resolve(reference: unknown): ShaderExpression {
     const key = id(reference),
       cached = cache.get(key);
     if (cached) return cached;
+    if (cache.size + visiting.size >= MAX_SHADER_GRAPH_NODES)
+      invalid("node count");
     if (visiting.has(key) || visiting.size >= 128)
       invalid("cyclic or over-deep graph at " + key);
     const node = byId(nodes, key);
@@ -171,9 +265,16 @@ function readGraph(
               : builder.vec4(...parts);
         break;
       }
+      case "TextureNode":
+        result = sample(node, input);
+        break;
       case "AttributeNode":
-        if (node._attributeName !== "uv") invalid(node._attributeName);
-        result = builder.uv();
+        if (node._attributeName !== "uv" && node._attributeName !== "uv1")
+          invalid(node._attributeName);
+        result =
+          node._attributeName === "uv"
+            ? builder.uv()
+            : builder.attribute("uv1");
         break;
       default:
         invalid(node.type);
@@ -182,35 +283,54 @@ function readGraph(
     visiting.delete(key);
     return result;
   }
-  return { resolve, uniforms, uniformNames };
+  return { resolve, uniforms, uniformNames, textures };
 }
 
 /** Imports the root and reachable records from a Three Node.toJSON() document into a native shader graph. */
 export function parseThreeShaderNode(
   input: unknown,
   builder: ShaderGraphBuilder,
+  resources?: ThreeTextureResources,
 ): ThreeShaderExpression {
   const root = doc(input);
   if (records(root.nodes).length >= MAX_SHADER_GRAPH_NODES)
     invalid("node count");
-  const { resolve, uniforms, uniformNames } = readGraph(builder, [
-    ...records(root.nodes),
-    root,
-  ]);
-  return { expression: resolve(root.uuid), uniforms, uniformNames };
+  const { resolve, uniforms, uniformNames, textures } = readGraph(
+    builder,
+    [...records(root.nodes), root],
+    (uuid) => {
+      const texture = resources?.resolveTexture(uuid);
+      if (!texture) return undefined;
+      const binding = resources?.bindings.get(uuid);
+      if (
+        binding &&
+        (binding.mapping !== 300 ||
+          (binding.channel !== 0 && binding.channel !== 1))
+      )
+        invalid("texture mapping/channel");
+      return {
+        texture,
+        transform: binding
+          ? { texCoord: binding.channel as 0 | 1, matrix: binding.matrix }
+          : undefined,
+      };
+    },
+  );
+  return { expression: resolve(root.uuid), uniforms, uniformNames, textures };
 }
 
 /** Builds the unlit surface represented by MeshBasicNodeMaterial color and opacity inputs. */
 export function buildThreeNodeMaterial(
   inputs: Doc,
-  nodes: readonly unknown[],
+  nodes: readonly unknown[] | ReadonlyMap<string, Doc>,
   fallback: Value,
   state: MaterialOptions,
+  resolveTexture?: ResolveTexture,
 ): { material: NodeMaterial; nodeUniforms: ReadonlyMap<string, string> } {
   for (const key of Object.keys(inputs))
     if (key !== "colorNode" && key !== "opacityNode") invalid(key);
   const builder = new NodeMaterialBuilder(),
-    graph = readGraph(builder, nodes);
+    graph = readGraph(builder, nodes, resolveTexture);
   let color =
     inputs.colorNode === undefined
       ? builder.constant(fallback)
@@ -235,7 +355,12 @@ export function buildThreeNodeMaterial(
   }
   builder.output.color = color;
   return {
-    material: builder.build({ ...state, opacity, uniforms: graph.uniforms }),
+    material: builder.build({
+      ...state,
+      opacity,
+      uniforms: graph.uniforms,
+      textures: graph.textures,
+    }),
     nodeUniforms: graph.uniformNames,
   };
 }

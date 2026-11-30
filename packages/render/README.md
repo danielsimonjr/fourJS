@@ -362,3 +362,5 @@ Use `new Texture({ dimension: "cube", width, height, format, levels })` to uploa
 
 For a block-compressed array, edit the selected layer’s bytes at each authored mip and call `arrayTexture.addLayerUpdate(layer)`. Each renderer tracks its own revision and uploads the announced layers without recreating resident storage. Call `markDirty()` for a full refresh.
 Use `cloneDataTexture(texture.source)` for a fresh resource sharing CPU texels, or pass `true` to copy all texel bytes. Assign `destination.source = copyTextureSource(source.source)` to update an existing texture while retaining its identity. `cloneRenderTarget(target)` duplicates the attachment configuration with separate GPU storage. Video textures have a live `clone()` method. [Texture capability inventory](../../docs/R187-TEXTURES.md)
+
+Use `createFlakeNormalMap(surface, random)` to generate a car-paint normal map. Supply a fresh canvas at the desired resolution and a random function returning values in [0, 1). A 512 × 512 canvas matches the r187 default. The returned texture captures the canvas as linear RGBA data in native row order and can be assigned to a standard material's normal map.

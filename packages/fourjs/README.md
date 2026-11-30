@@ -464,6 +464,8 @@ Create `new ViewHelper(camera, canvas)`, set its world-space `center` to the cam
 
 ### Environment lighting
 
+`createCubeTextureLoader({ format: "rgba8", decode })` creates a reusable loader accepting an AssetManager, six image URLs in +X, −X, +Y, −Y, +Z, −Z order, and optional per-request cancellation or progress settings. The RGBA8 decoder returns top-first rows. Use `{ format: "rgbe" }` for Radiance files. The promise resolves with one caller-owned cube after all faces decode. RGBA8 defaults to sRGB with generated mips. Radiance defaults to linear half-float with one level. The loader releases every successful face request even if a sibling fails. `maximumCubeBytes` bounds the output alongside per-face decode limits.
+
 For uniform image-based lighting, create a texture with `createColorEnvironment([0.25, 1, 2])` and apply it with `setEnvironmentLight(scene, texture)`. The RGB components are linear and can exceed 1. The returned HDR cube is ready to sample at every roughness and belongs to the caller.
 
 To light a model with an indoor studio, capture a `RoomEnvironment` from the
@@ -587,8 +589,12 @@ The mixed-scene browser fixture loads the same r187 JSON through `THREE.ObjectLo
 
 writeThreeCamera exports a native perspective or orthographic camera hierarchy to Three.js ObjectLoader JSON. It preserves local transforms, view tiles, physical lens settings, metadata and layer masks. Plain Group and camera descendants are supported, and the optional identifier resolver can reuse imported asset UUIDs.
 
+For a standalone 2D TextureNode, pass the result of `parseThreeTextureResources(input)` as the third argument to `parseThreeShaderNode`. Pass its returned `textures` and `uniforms` to the builder, and dispose the resources when the material is released. MeshBasicNodeMaterial imports resolve samplers by UUID using the same texture resolver as ordinary materials.
+
 Three shader node JSON can be imported with `parseThreeShaderNode(input, builder)`. The result exposes the native expression, its initial uniform values and the mapping from authored uniform UUIDs to update names. `parseThreeMaterial` and `parseThreeObject` accept supported MeshBasicNodeMaterial color and opacity graphs. A shared uniform remains linked across materials within the same imported scene. [Loader module inventory and supported nodes](../../docs/guides/three-loader-modules.md)
 
 `writeThreeObject(root)` exports static scene, group, bone, camera and mesh hierarchies for Three.js ObjectLoader. Meshes retain their local matrices, layers, grouped material slots and shared geometry and material identities. The default material conversion covers basic color and standard metallic/roughness surfaces. For authored shader or texture state, pass a `material` writer with Three texture and image tables. Native components and render-only root settings are outside the Three document format. Skinned meshes retain skeleton resources, bone references and bind frames. Imported instance sets retain their live matrices, linear colors and shared material slots.
 
 The Three scene writer emits light probes, ambient, hemisphere, point, spot, directional and rectangular area lighting. Native directional and spot emitters acquire a child target along local −Z. Imported Three targets retain their shared node identity. A native hemisphere light uses a grouping node and a positioned child emitter to preserve its world up direction and its descendants' transforms.
+
+`writeThreeObject` exports LOD level thresholds and hysteresis with stable child references. The document captures the last view’s selected level. Pass `{ lodView: camera }` to preserve a particular camera’s selection. Frozen LODs also retain an authored initial level before their first update.

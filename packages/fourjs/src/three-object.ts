@@ -1,3 +1,4 @@
+import { indexThreeShaderNodes } from "./three-shader-node.js";
 import { threePrimitiveSources } from "./three-instance-sources.js";
 import { threeObjectOptics } from "./three-object-optics.js";
 import {
@@ -295,7 +296,7 @@ export function parseThreeObject(
       nodeDefinitions:
         source.nodes === undefined
           ? options.nodeDefinitions
-          : records(source.nodes),
+          : indexThreeShaderNodes(records(source.nodes)),
       textureDefinitions:
         source.textures === undefined
           ? options.textureDefinitions

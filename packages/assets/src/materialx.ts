@@ -1,3 +1,4 @@
+import { readMaterialXArchive } from "./materialx-archive.js";
 import { readBoundedBytes } from "./bounded-body.js";
 import { resolveAssetUri } from "./asset-uri.js";
 import type { AssetLoader } from "./asset-manager.js";
@@ -12,6 +13,8 @@ export interface MaterialXImage {
   readonly url: string;
   readonly colorSpace?: string;
   readonly texCoord: 0 | 1;
+  /** Reads the embedded image from a .mtlx.zip package; absent for external image URLs. */
+  readonly readBytes?: () => Promise<Uint8Array>;
 }
 /** A named MaterialX surface with its authored constant-valued inputs in linear space. */
 export interface MaterialXSurface {
@@ -36,7 +39,10 @@ const operations = new Map<string, (a: number, b: number) => number>([
 /** Reads named MaterialX surface materials, including shared shaders and constant nodes. */
 export function createMaterialXLoader(
   options: MeshLoaderOptions = {},
-): AssetLoader<{ readonly materials: readonly MaterialXSurface[] }> {
+): AssetLoader<{
+  readonly materials: readonly MaterialXSurface[];
+  readonly documentPath?: string;
+}> {
   const settings = meshLoaderSettings(options, "MaterialX");
   function reject(message: string): never {
     return modelError("materialx", message);
@@ -50,6 +56,12 @@ export function createMaterialXLoader(
 
       if (!settings.decode) reject("MaterialX requires a text decoder.");
       const budget = new ModelBudget(settings.maximumDecodedBytes, "MaterialX");
+      const bytes = new Uint8Array(data);
+      const archive =
+        (bytes[0] === 0x50 && bytes[1] === 0x4b) ||
+        /\.mtlx\.zip$/i.test(url.split(/[?#]/, 1)[0])
+          ? await readMaterialXArchive(bytes, settings.decode, budget)
+          : undefined;
       type Port = Record<string, string>;
       interface Definition {
         kind: string;
@@ -67,7 +79,7 @@ export function createMaterialXLoader(
         return scope + "/" + name;
       }
       visitModelXml(
-        settings.decode(data),
+        archive?.text ?? settings.decode(data),
         reject,
         (tag) => {
           const parent = stack.at(-1);
@@ -160,8 +172,9 @@ export function createMaterialXLoader(
             const index = Number(uv?.inputs.get("index")?.value ?? 0);
             if (index !== 0 && index !== 1)
               reject("Unsupported MaterialX texture coordinate set.");
+            const uri = node.prefix + filename;
             image = {
-              url: resolveAssetUri(url, node.prefix + filename),
+              ...(archive?.image(uri) ?? { url: resolveAssetUri(url, uri) }),
               colorSpace: node.attrs.colorspace,
               texCoord: index,
             };
@@ -242,7 +255,9 @@ export function createMaterialXLoader(
           inputs,
         });
       }
-      return { materials };
+      return archive
+        ? { materials, documentPath: archive.documentPath }
+        : { materials };
     },
   };
 }
