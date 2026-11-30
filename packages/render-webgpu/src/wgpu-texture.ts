@@ -274,7 +274,16 @@ export function downsampleVolume(
           srgbToLinear(byte / 255),
         ))
       : undefined;
-  const sums = [0, 0, 0, 0];
+  const decode = half
+    ? decodeFloat16
+    : linearValues
+      ? (value: number) => linearValues[value]
+      : (value: number) => value;
+  const encode = half
+    ? encodeFloat16
+    : linearValues
+      ? (value: number) => Math.round(linearToSrgb(value) * 255)
+      : Math.round;
   // Integer edge coordinates keep the overlap exact for odd and singleton axes.
   // A destination cell spans w × h × d units in this coordinate system.
   const volume = w * h * d;
@@ -288,7 +297,10 @@ export function downsampleVolume(
       for (let x = 0; x < nw; x++) {
         const x0 = x * w,
           x1 = x0 + w;
-        sums.fill(0);
+        let red = 0,
+          green = 0,
+          blue = 0,
+          alpha = 0;
         for (let sz = Math.floor(z0 / nd); sz * nd < z1; sz++) {
           const wz = Math.min(z1, (sz + 1) * nd) - Math.max(z0, sz * nd);
           for (let sy = Math.floor(y0 / nh); sy * nh < y1; sy++) {
@@ -297,23 +309,21 @@ export function downsampleVolume(
               const wx = Math.min(x1, (sx + 1) * nw) - Math.max(x0, sx * nw);
               const weight = wx * wy * wz;
               const offset = ((sz * h + sy) * w + sx) * channels;
-              for (let c = 0; c < channels; c++) {
-                const value = input[offset + c];
-                const linear = half
-                  ? decodeFloat16(value)
-                  : linearValues && c < 3
-                    ? linearValues[value]
-                    : value;
-                sums[c] += linear * weight;
-              }
+              red += decode(input[offset]) * weight;
+              if(channels>1) green += decode(input[offset + 1]) * weight;
+              if(channels===4){blue += decode(input[offset + 2]) * weight;
+              alpha +=
+                (half ? decodeFloat16(input[offset + 3]) : input[offset + 3]) *
+                weight;}
             }
           }
         }
-        for (let c = 0; c < channels; c++) {
-          const mean = sums[c] / volume;
-          output[dest++] = half
-            ? encodeFloat16(mean)
-            : Math.round(srgb && c < 3 ? linearToSrgb(mean) * 255 : mean);
+        output[dest++] = encode(red / volume);
+        if(channels>1) output[dest++] = encode(green / volume);
+        if(channels===4){output[dest++] = encode(blue / volume);
+        output[dest++] = half
+          ? encodeFloat16(alpha / volume)
+          : Math.round(alpha / volume);
         }
       }
     }
