@@ -120,3 +120,11 @@ glTF ellipse splats use radial camera distance for transparency sorting. The nat
 Call `registerGlVarianceShadows()` from `@fourjs/render-webgl` or `registerWebgpuVarianceShadows()` from `@fourjs/render-webgpu` before initializing that backend. Select the filter with `setVarianceShadows(scene, { radius: 2, minimumVariance: 0.00002, lightBleedReduction: 0.2 })`. Passing `null` restores 3×3 percentage-closer filtering. WebGL spot, point and cascaded shadow maps also use the existing `registerGlShadowAtlas()` registration.
 
 The receiver tent-filters depth and squared depth across a radius of 1–8 shadow texels, then evaluates the one-sided Chebyshev bound. Each receiver samples up to `(2 * radius + 1)²` depths. Atlas taps stay within the owning tile. A variance floor reduces numerical artifacts on nearly flat depths. Raising light bleed reduction darkens uncertain visibility around occluders.
+
+### Persistent heterogeneous meshes
+
+`BatchedMesh` draws instances of different rigid shapes with one shared material. Register shapes with `addGeometry`, then create independent instances with `addInstance`. Both calls return stable numeric handles. Use `setMatrixAt` for an instance-local affine transform, `setVisibleAt` to toggle visibility, and `setDrawRangeAt` to select a whole-primitive range of source indices or vertices. `setGeometryIdAt` swaps the shape while preserving the instance transform. Delete instances before deleting their registered geometry.
+
+Shapes share a primitive topology and attribute layout. Indexed and non-indexed input can coexist. Registration copies the source. The batch bakes local transforms into packed vertex streams and issues a single indexed draw per viewport. Each camera retains its own index ordering. The default draws opaque instances front-to-back and transparent instances back-to-front by camera-space depth. Equal depths preserve insertion order. Set `sortMode` to `"none"` for insertion order or explicitly choose either depth order.
+
+Call `releaseCamera(camera)` when a viewer permanently removes a camera. Call `dispose()` on the batch to release all its geometry and cached view buffers. Source geometries and the shared material remain caller-owned.

@@ -575,14 +575,16 @@ it("forwards shaping options", () => {
   }
   const shaper = new Spy(),
     fontId = shaper.addFont(new Uint8Array());
-  void new Text(atlas, inkFor(), {
-    text: "fi",
-    shaper,
-    fontId,
-    script: "latn",
-    language: "en",
-    features: { liga: 1 },
-  }).layout;
+  expect(
+    new Text(atlas, inkFor(), {
+      text: "fi",
+      shaper,
+      fontId,
+      script: "latn",
+      language: "en",
+      features: { liga: 1 },
+    }).layout,
+  ).toBeDefined();
   expect(received).toMatchObject({
     text: "fi",
     fontId,

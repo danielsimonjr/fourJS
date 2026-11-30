@@ -819,23 +819,19 @@ export class ScriptedJointAdapter
     // See `syncSceneToSolver`.
   }
 
-  raycast(query: RaycastQuery): RaycastHit[] {
-    void query;
+  raycast(_query: RaycastQuery): RaycastHit[] {
     return [];
   }
 
-  shapeCast(query: ShapeCastQuery): ShapeCastHit[] {
-    void query;
+  shapeCast(_query: ShapeCastQuery): ShapeCastHit[] {
     return [];
   }
 
-  overlap(query: OverlapQuery): OverlapHit[] {
-    void query;
+  overlap(_query: OverlapQuery): OverlapHit[] {
     return [];
   }
 
-  pointQuery(query: PointQuery): PointHit[] {
-    void query;
+  pointQuery(_query: PointQuery): PointHit[] {
     return [];
   }
 
@@ -887,24 +883,20 @@ export class ScriptedJointAdapter
     resolveAngularVelocity("3d", angular, body.angular);
   }
 
-  applyForce(handle: PhysicsBodyHandle, force: Vector3Input): void {
+  applyForce(handle: PhysicsBodyHandle, _force: Vector3Input): void {
     void this.#requireBody(handle);
-    void force;
   }
 
   applyForceAtPoint(
     handle: PhysicsBodyHandle,
-    force: Vector3Input,
-    worldPoint: Vector3Input,
+    _force: Vector3Input,
+    _worldPoint: Vector3Input,
   ): void {
     void this.#requireBody(handle);
-    void force;
-    void worldPoint;
   }
 
-  applyTorque(handle: PhysicsBodyHandle, torque: AngularVelocityInput): void {
+  applyTorque(handle: PhysicsBodyHandle, _torque: AngularVelocityInput): void {
     void this.#requireBody(handle);
-    void torque;
   }
 
   applyImpulse(handle: PhysicsBodyHandle, impulse: Vector3Input): void {
@@ -920,12 +912,10 @@ export class ScriptedJointAdapter
 
   applyImpulseAtPoint(
     handle: PhysicsBodyHandle,
-    impulse: Vector3Input,
-    worldPoint: Vector3Input,
+    _impulse: Vector3Input,
+    _worldPoint: Vector3Input,
   ): void {
     void this.#requireBody(handle);
-    void impulse;
-    void worldPoint;
   }
 
   applyAngularImpulse(
