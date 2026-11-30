@@ -72,11 +72,15 @@ it("builds classic lighting graphs with independent emissive and specular unifor
   const phong = createClassicLightingMaterial({
     model: "phong",
     specularMap: map,
+    lightMap: map,
+    aoMap: map,
     emissiveMap: map,
     vertexColors: true,
   });
   expect(phong.getTexture("specularMap")).toBe(map);
   expect(phong.getTexture("emissiveMap")).toBe(map);
+  expect(phong.getUniform("aoMapIntensity")[0]).toBe(1);
+  expect(phong.getUniform("lightMapIntensity")[0]).toBe(1);
   expect(phong.getUniform("shininess")[0]).toBe(30);
   expect(phong.reflection.attributes).toContain("color");
 });

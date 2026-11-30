@@ -17,7 +17,7 @@ export function registerTextureUploadTest(): void {
       (gpu) => window.classicMaterialSamples(gpu),
       info.project.name === "webgpu",
     );
-    expect(frames).toHaveLength(22);
+    expect(frames).toHaveLength(26);
     for (const frame of frames) {
       if (frame.name.endsWith("culled")) expect(frame.reference[0]).toBe(0);
       else if (frame.name.endsWith("mapped"))
@@ -32,7 +32,7 @@ export function registerTextureUploadTest(): void {
         ).toBeLessThanOrEqual(2),
       );
     }
-    expect(frames[1].reference).not.toEqual(frames[12].reference);
+    expect(frames[1].reference).not.toEqual(frames[14].reference);
     expect(frames[2].reference).not.toEqual(frames[0].reference);
   });
   test("matches Three light radiometry in imported mesh scenes", async ({

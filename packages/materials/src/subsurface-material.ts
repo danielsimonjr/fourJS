@@ -8,6 +8,8 @@ import {
 } from "./node-material-builder.js";
 import { SHADER_LIGHT_SLOTS } from "./shader-graph.js";
 
+type ClassicMap = "map" | "specularMap" | "emissiveMap" | "lightMap" | "aoMap";
+
 type RGB = readonly [number, number, number];
 /** Blinn–Phong surface with the r187 direct-light thickness approximation. Colors are linear. */
 export interface SubsurfaceMaterialOptions extends MaterialOptions {
@@ -35,13 +37,14 @@ export interface ClassicLightingOptions extends MaterialOptions {
   specularMap?: MaterialTexture;
   emissive?: RGB;
   emissiveMap?: MaterialTexture;
+  lightMap?: MaterialTexture;
+  lightMapIntensity?: number;
+  aoMap?: MaterialTexture;
+  aoMapIntensity?: number;
   vertexColors?: boolean;
   /** Independent source stream and homogeneous UV matrix for each sampled map. */
   textureCoordinates?: Partial<
-    Record<
-      "map" | "specularMap" | "emissiveMap",
-      { texCoord?: 0 | 1; matrix?: Matrix3 }
-    >
+    Record<ClassicMap, { texCoord?: 0 | 1; matrix?: Matrix3 }>
   >;
 }
 
@@ -124,7 +127,7 @@ function buildLighting(
       ),
   );
   const albedo = g.uniform("color", "vec3");
-  function sample(slot: "map" | "specularMap" | "emissiveMap") {
+  function sample(slot: ClassicMap) {
     const transform = classic?.textureCoordinates?.[slot];
     const uv = transform?.texCoord === 1 ? g.attribute("uv1") : g.uv();
     if (!transform?.matrix) return g.sampler(slot, uv);
@@ -182,8 +185,25 @@ function buildLighting(
       .add(ambient);
     return surface.add(thickness.multiply(backlight)).multiply(radiance);
   }
+  let indirect = g.light("ambient");
+  if (classic?.lightMap)
+    indirect = indirect.add(
+      sample("lightMap")
+        .swizzle("xyz")
+        .multiply(g.uniform("lightMapIntensity", "float"))
+        .multiply(1 / Math.PI),
+    );
+  if (classic?.aoMap)
+    indirect = indirect.multiply(
+      one.add(
+        sample("aoMap")
+          .swizzle("x")
+          .subtract(one)
+          .multiply(g.uniform("aoMapIntensity", "float")),
+      ),
+    );
   let result = diffuse
-    .multiply(g.light("ambient"))
+    .multiply(indirect)
     .add(
       direct(
         g.light("directionalDirection").negate(),
@@ -245,6 +265,10 @@ function buildLighting(
       ? {
           color,
           emissive: classic.emissive ?? [0, 0, 0],
+          ...(classic.lightMap && {
+            lightMapIntensity: classic.lightMapIntensity ?? 1,
+          }),
+          ...(classic.aoMap && { aoMapIntensity: classic.aoMapIntensity ?? 1 }),
           ...(classic.model === "phong" && { specular, shininess }),
         }
       : {
@@ -260,6 +284,8 @@ function buildLighting(
         },
     textures: {
       ...(map && { map }),
+      ...(classic?.lightMap && { lightMap: classic.lightMap }),
+      ...(classic?.aoMap && { aoMap: classic.aoMap }),
       ...(thicknessMap && { thicknessMap }),
       ...(classic?.specularMap && { specularMap: classic.specularMap }),
       ...(classic?.emissiveMap && { emissiveMap: classic.emissiveMap }),

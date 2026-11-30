@@ -102,7 +102,14 @@ async function sample(gpu: boolean) {
         ["mirrored-back", sun, THREE.DoubleSide, Math.PI, -1],
         ["culled", sun, THREE.BackSide, 0, 1],
         ["mapped", sun, THREE.DoubleSide, 0, 1],
+        ["baked", null, THREE.FrontSide, 0, 1],
+        ["occluded", sun, THREE.FrontSide, 0, 1],
       ] as const) {
+        material.lightMap =
+          lightName === "baked" || lightName === "occluded" ? maps[0] : null;
+        material.lightMapIntensity = 1.75;
+        material.aoMap = lightName === "occluded" ? maps[1] : null;
+        material.aoMapIntensity = 0.8;
         material.map = lightName === "mapped" ? maps[0] : null;
         material.emissiveMap = lightName === "mapped" ? maps[1] : null;
         if (material instanceof THREE.MeshPhongMaterial)
