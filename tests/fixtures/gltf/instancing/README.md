@@ -1,0 +1,1 @@
+SimpleInstancing is a CC0 1.0 Universal sample by Marco Hutter. Its 125 cubes exercise per-instance translation, quaternion rotation, and scale. [Khronos sample and license](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/SimpleInstancing)

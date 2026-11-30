@@ -169,6 +169,7 @@ import {
   type TextureWrapMode,
 } from "./texture.js";
 
+const INSTANCING_EXTENSION = "EXT_mesh_gpu_instancing";
 const QUANTIZATION_EXTENSION = "KHR_mesh_quantization";
 const UV_TRANSFORM_EXTENSION = "KHR_texture_transform";
 const LIGHTS_EXTENSION = "KHR_lights_punctual";
@@ -509,6 +510,11 @@ export interface GltfLightRecord {
 
 /** One glTF node — the transform either as TRS or as a raw matrix. */
 export interface GltfNodeRecord {
+  /** Per-instance attributes in accessor order, local to this node. */
+  readonly instances?: {
+    readonly count: number;
+    readonly attributes: ReadonlyMap<string, Float32Array | Uint32Array>;
+  };
   /** The node's authored name, or `""`. */
   readonly name: string;
   /** Child node indices, in file order; each child has exactly one parent. */
@@ -823,6 +829,95 @@ function punctualExtension(
   return value === undefined
     ? undefined
     : asObject(value, url, where + ".extensions." + LIGHTS_EXTENSION);
+}
+
+/** Decodes instanced node attributes while bounding the expanded scene. */
+function nodeInstances(
+  context: ParseContext,
+  record: Record<string, unknown>,
+  primitiveCount: number,
+  where: string,
+): GltfNodeRecord["instances"] {
+  const extensions = record["extensions"];
+  if (extensions === undefined) return undefined;
+  const { url } = context;
+  const extension = asObject(extensions, url, where)[INSTANCING_EXTENSION];
+  if (extension === undefined) return undefined;
+  where += ".extensions." + INSTANCING_EXTENSION;
+  if (!primitiveCount) refuse(url, where, "Instancing requires a mesh.");
+  const fields = asObject(
+    asObject(extension, url, where)["attributes"],
+    url,
+    where + ".attributes",
+  );
+  const attributes = new Map<string, Float32Array | Uint32Array>();
+  let count = 0;
+  for (const [name, value] of Object.entries(fields)) {
+    const path = where + ".attributes." + name;
+    const index = requiredIndex(value, context.accessors.length, url, path);
+    const accessor = context.accessors[index];
+    if (attributes.size && accessor.count !== count)
+      refuse(url, path, "Instance attribute counts differ.");
+    count = accessor.count;
+    const rotation = name === "ROTATION";
+    const vector = name === "TRANSLATION" || name === "SCALE";
+    if (!rotation && !vector && !name.startsWith("_"))
+      refuse(url, path, "Unknown instance attribute.");
+    const types = rotation
+      ? ["VEC4"]
+      : vector
+        ? ["VEC3"]
+        : name === "_COLOR_0"
+          ? ["VEC3", "VEC4"]
+          : ["SCALAR", "VEC2", "VEC3", "VEC4"];
+    if (
+      name.startsWith("_") &&
+      name !== "_COLOR_0" &&
+      accessor.componentType === 5125 &&
+      types.includes(accessor.type)
+    ) {
+      const components = TYPE_COMPONENTS[accessor.type];
+      const stride = components * 4;
+      const visit = accessorElements(
+        context,
+        accessor,
+        index,
+        stride,
+        stride,
+        path,
+      );
+      const values = new Uint32Array(accessor.count * components);
+      visit((element, reader, base) => {
+        for (let c = 0; c < components; c++)
+          values[element * components + c] = reader.getUint32(
+            base + c * 4,
+            true,
+          );
+      });
+      attributes.set(name, values);
+      continue;
+    }
+    attributes.set(
+      name,
+      readFloats(
+        context,
+        index,
+        types,
+        rotation ? "signed-normalized" : vector ? "none" : "quantized",
+        path,
+      ),
+    );
+  }
+  if (!count) refuse(url, where, "Instancing requires a nonempty attribute.");
+  const bytes = count * primitiveCount * 16 * Float32Array.BYTES_PER_ELEMENT;
+  if (bytes > context.remainingAssemblyBytes)
+    refuse(
+      url,
+      where,
+      "Instance transforms exceed the document assembly byte budget.",
+    );
+  context.remainingAssemblyBytes -= bytes;
+  return { count, attributes };
 }
 
 /** Reads the light definitions shared by node references. */
@@ -2203,6 +2298,7 @@ async function parseGltf(
     );
   }
   const supportsExtension = (entry: unknown): boolean =>
+    entry === INSTANCING_EXTENSION ||
     (isMeshoptExtension(entry) && Boolean(options.meshoptDecoder?.supported)) ||
     entry === QUANTIZATION_EXTENSION ||
     entry === UV_TRANSFORM_EXTENSION ||
@@ -3846,7 +3942,14 @@ async function parseGltf(
             url,
             where + ".extensions." + LIGHTS_EXTENSION + ".light",
           );
+    const instances = nodeInstances(
+      context,
+      record,
+      mesh === null ? 0 : meshes[mesh].primitives.length,
+      where,
+    );
     const node: GltfNodeRecord = {
+      ...(instances ? { instances } : {}),
       ...(light === undefined ? {} : { light }),
       name: nameOf(record, url, where),
       children,

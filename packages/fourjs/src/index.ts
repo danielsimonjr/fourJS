@@ -156,6 +156,7 @@ export {
   type UsdSceneLoaderOptions,
 } from "./usd-loader.js";
 export { instantiateUsd, type UsdInstance } from "./usd.js";
+export { instantiateLdraw, type LdrawInstance } from "./ldraw.js";
 export { instantiateAmf, type AmfInstance } from "./amf.js";
 export { instantiateGltf } from "./gltf.js";
 export {

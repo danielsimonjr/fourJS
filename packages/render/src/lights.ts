@@ -93,6 +93,7 @@ import {
 import {
   ALL_LAYERS,
   type LightProbe,
+  type IesAngularTexture,
   type RectAreaLight,
   type LayerMask,
   type Node,
@@ -319,6 +320,10 @@ export interface PointLightSource extends PunctualLightSourceBase {
 
 /** A {@link PunctualLightSourceBase} with a cone — §68's spot light. */
 export interface SpotLightSource extends PunctualLightSourceBase {
+  /** Optional photometric distribution. */
+  readonly iesMap?: IesAngularTexture | null;
+  /** Packs the emitter frame into this light slot. */
+  writeIesFrame?(parameters: Float32Array, offset: number, axis: Vector3): void;
   readonly lightType: "spot";
 
   /** Half-angle of the fully-lit core, in radians (§7a). */
@@ -387,6 +392,8 @@ export interface HemisphereLightSource {
  * follows (plan D7). Copy anything you need to keep.
  */
 export interface SceneLights {
+  /** Photometric maps indexed by positional light slot, allocated on first IES use. */
+  iesMaps?: (IesAngularTexture | null)[];
   /** The scene ambient term; `[0, 0, 0]` when the root offers none. */
   readonly ambientColor: [number, number, number];
 
@@ -754,6 +761,7 @@ function clearSceneLights(out: SceneLights): void {
   out.direction.set(0, 0, -1);
   out.directionalColor.fill(0);
   out.punctualCount = 0;
+  out.iesMaps?.fill(null);
   // Whole-array fills rather than "clear what the last frame wrote": the dead
   // tail is uploaded along with the live head (one `uniform3fv` per array, no
   // sub-range), so leaving last frame's numbers there would make the upload
@@ -925,6 +933,12 @@ function writePunctualLight(
     // division by zero; see `@fourjs/scene`'s `SpotLight`.
     out.punctualParams[params + 2] = 1 / Math.max(cosInner - cosOuter, 1e-6);
     out.punctualParams[params + 3] = 1;
+    if (light.iesMap && !light.iesMap.disposed && light.writeIesFrame) {
+      (out.iesMaps ??= Array<IesAngularTexture | null>(
+        MAX_PUNCTUAL_LIGHTS,
+      ).fill(null))[index] = light.iesMap;
+      light.writeIesFrame(out.punctualParams, params, lightScratch);
+    }
   }
 }
 

@@ -5959,3 +5959,46 @@ describe("WebgpuRenderer atlas shadows (W6.3)", () => {
     ]);
   });
 });
+
+it("rebinds photometric storage on growth and reuses it across spotlight draws", async () => {
+  const { registerWebgpuIesLights } = await import("../src/wgpu-ies.js");
+  const { createIesTexture } = await import("@fourjs/render");
+  const root = createRoot();
+  const profile = createIesTexture({
+    width: 2,
+    height: 1,
+    data: Float32Array.of(1, 0),
+  });
+  const light = Object.assign(new SpotLightNode([0, 0, 1]), {
+    iesMap: profile,
+    writeIesFrame(parameters: Float32Array, offset: number) {
+      parameters.set([1, 0, 3], offset + 1);
+    },
+  });
+  root.add(light);
+  root.add(
+    new Renderable(litTriangle().asGeometry, new TestLitMaterial().asMaterial),
+  );
+  const plain = await initialized();
+  expect(() => plain.renderer.render(root, [createView()])).toThrow(
+    /Register WebGPU IES/,
+  );
+  plain.renderer.dispose();
+  registerWebgpuIesLights();
+  const { renderer, gpu } = await initialized();
+  renderer.render(root, [createView()]);
+  const created = gpu.countOf("device.createBuffer");
+  renderer.render(root, [createView()]);
+  expect(gpu.countOf("device.createBuffer")).toBe(created);
+  const larger = createIesTexture({
+    width: 3,
+    height: 1,
+    data: Float32Array.of(1, 0.5, 0),
+  });
+  light.iesMap = larger;
+  renderer.render(root, [createView()]);
+  expect(gpu.countOf("device.createBuffer")).toBe(created + 1);
+  renderer.dispose();
+  profile.dispose();
+  larger.dispose();
+});
