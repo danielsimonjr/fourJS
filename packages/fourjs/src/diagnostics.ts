@@ -13,3 +13,4 @@ export {
   type TimelineFrame,
   type TimelineCall,
 } from "./inspector-timeline.js";
+export { createGraphicsAvailabilityMessage } from "./graphics-availability-message.js";
