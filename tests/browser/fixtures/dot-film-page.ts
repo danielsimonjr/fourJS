@@ -1,5 +1,9 @@
 import { SobelOperatorShader } from "three/addons/shaders/SobelOperatorShader.js";
 import { FreiChenShader } from "three/addons/shaders/FreiChenShader.js";
+import { BrightnessContrastShader } from "three/addons/shaders/BrightnessContrastShader.js";
+import { ExposureShader } from "three/addons/shaders/ExposureShader.js";
+import { HueSaturationShader } from "three/addons/shaders/HueSaturationShader.js";
+import { ColorCorrectionShader } from "three/addons/shaders/ColorCorrectionShader.js";
 import { DigitalGlitch } from "three/addons/shaders/DigitalGlitch.js";
 import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 import {
@@ -7,6 +11,10 @@ import {
   DotScreenPass,
   FilmPass,
   GlitchPass,
+  createBrightnessContrastEffect,
+  createExposureEffect,
+  createHueSaturationEffect,
+  createColorCorrectionEffect,
   RenderTarget,
 } from "@fourjs/render";
 import {
@@ -120,6 +128,68 @@ async function probe(gpu: boolean) {
     rd.render(reference, rt, rs, 0, false);
     await compare("dots");
     input(16, 8);
+    for (const [name, definition, effect, params] of [
+      [
+        "exposure",
+        ExposureShader,
+        createExposureEffect(1.35),
+        { exposure: 1.35 },
+      ],
+      [
+        "bright",
+        BrightnessContrastShader,
+        createBrightnessContrastEffect(0.08, 0.35),
+        { brightness: 0.08, contrast: 0.35 },
+      ],
+      [
+        "muted",
+        BrightnessContrastShader,
+        createBrightnessContrastEffect(-0.03, -0.4),
+        { brightness: -0.03, contrast: -0.4 },
+      ],
+      [
+        "hue",
+        HueSaturationShader,
+        createHueSaturationEffect(0.08, 0.23),
+        { hue: 0.08, saturation: 0.23 },
+      ],
+      [
+        "desaturate",
+        HueSaturationShader,
+        createHueSaturationEffect(-0.11, -0.32),
+        { hue: -0.11, saturation: -0.32 },
+      ],
+      [
+        "correction",
+        ColorCorrectionShader,
+        createColorCorrectionEffect(
+          [1.2, 1.3, 0.8],
+          [0.9, 1, 1.1],
+          [0.05, 0, 0.1],
+        ),
+        {
+          powRGB: new THREE.Vector3(1.2, 1.3, 0.8),
+          mulRGB: new THREE.Vector3(0.9, 1, 1.1),
+          addRGB: new THREE.Vector3(0.05, 0, 0.1),
+        },
+      ],
+    ] as const) {
+      const pass = new ShaderPass(definition);
+      try {
+        for (const [key, value] of Object.entries(params))
+          pass.uniforms[key].value = value;
+        native.renderEffect({
+          kind: "effect",
+          source: source.colorTexture,
+          target,
+          effect,
+        });
+        pass.render(reference, rt, rs, 0, false);
+        await compare(name);
+      } finally {
+        pass.dispose();
+      }
+    }
     dots.center.set(3, 2);
     dots.angle = 0.4;
     dots.scale = 0.3;
