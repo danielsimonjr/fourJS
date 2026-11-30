@@ -38,7 +38,7 @@
  */
 
 import { FourError, isFourError, resetDevWarnings } from "@fourjs/core";
-import { queryBoundsVisibility } from "../src/bounds-visibility.js";
+import { queryBoundsVisibility } from "../src/index.js";
 import { Box3, Matrix4, Quaternion, Rectangle2, Vector3 } from "@fourjs/math";
 import {
   MAX_LIGHT_SLOTS,
