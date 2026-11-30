@@ -148,6 +148,7 @@ function materialTextureTransforms(
     normalTexture: "normalMap",
     occlusionTexture: "occlusionMap",
     specularTexture: "specularIntensityMap",
+    diffuseRoughnessTexture: "diffuseRoughnessMap",
     diffuseTransmissionTexture: "diffuseTransmissionMap",
     diffuseTransmissionColorTexture: "diffuseTransmissionColorMap",
     anisotropyTexture: "anisotropyMap",
@@ -459,6 +460,12 @@ export function instantiateGltf(asset: GltfAsset): GltfInstance {
     unlit: record.unlit,
     baseColor: record.baseColor,
     metalness: record.metalness,
+    diffuseRoughness: record.diffuseRoughness,
+    diffuseRoughnessMap:
+      record.diffuseRoughnessTexture == null
+        ? null
+        : resources.textures[record.diffuseRoughnessTexture],
+
     ior: record.ior ?? 1.5,
     specularIntensity: record.specularIntensity,
     specularColor: record.specularColor,

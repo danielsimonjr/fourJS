@@ -156,6 +156,18 @@ it.each(["../outside.png", "/absolute.png"])(
   },
 );
 
+it("resolves the UVMap primvar reader to the primary native UV stream", async () => {
+  const text = (await fixture("painted.usda"))
+    .toString()
+    .replaceAll("st1", "UVMap");
+  const scene = await instantiateTexturedUsd(await asset(text), {
+    decode,
+    readExternalImage: fixture,
+  });
+  expect(scene.meshes[0].geometry.uvs![2]).toBe(1);
+  expect(scene.meshes[0].material.textureTransformRows![3]).toBe(0);
+  scene.dispose();
+});
 it.each(["linear", "nearest"] as const)(
   "packs independent image resolutions using %s sampling",
   async (filter) => {
@@ -211,3 +223,22 @@ it.each(["linear", "nearest"] as const)(
     x.dispose();
   },
 );
+
+it("selects an authored secondary UV channel by its custom primvar name", async () => {
+  const text = (await fixture("painted.usda"))
+    .toString()
+    .replaceAll("st1", "paint:uv")
+    .replace(
+      "texCoord2f[] primvars:paint:uv",
+      "texCoord2f[] primvars:st = [(0.2,0.3)]\ntexCoord2f[] primvars:paint:uv",
+    );
+  const scene = await instantiateTexturedUsd(await asset(text), {
+    decode,
+    readExternalImage: fixture,
+  });
+  const mesh = scene.meshes[0];
+  expect(mesh.geometry.uvs![0]).toBeCloseTo(0.2);
+  expect(mesh.geometry.uvs1![2]).toBe(1);
+  expect(mesh.material.textureTransformRows![3]).toBe(1);
+  scene.dispose();
+});

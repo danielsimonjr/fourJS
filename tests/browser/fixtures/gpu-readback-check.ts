@@ -233,6 +233,55 @@ export function registerGpuReadbackTest(): void {
     near(r.thin, [128, 128, 128]);
     near(r.clear, [255, 255, 255]);
   });
+  test("rough diffuse reflection matches the EON direct and integrated response", async ({
+    page,
+  }, info) => {
+    const r = await page.evaluate(
+      (b) => window.fourDiffuseRoughnessProbe!(b as "webgl" | "webgpu"),
+      info.project.name === "webgpu" ? "webgpu" : "webgl",
+    );
+    const a = 1 / (1 + 0.5 - 2 / (3 * Math.PI)),
+      average = a * (1 + 2 / 3 - 28 / (15 * Math.PI));
+    const expected = (direct: boolean) =>
+      [0.5, 0.25, 0.125].map((rho) => {
+        const multiple = (rho * rho * average) / (1 - rho * (1 - average));
+        return Math.round(
+          255 *
+            (rho * a +
+              multiple * (1 - a) * (direct ? (1 - a) / (1 - average) : 1)),
+        );
+      });
+    const mu = 0.5,
+      x = 1 - mu;
+    const e =
+      a *
+      (1 +
+        x *
+          (0.0571085289 +
+            x * (0.491881867 + x * (-0.332181442 + x * 0.0714429953))));
+    const retro = [0.5, 0.25, 0.125].map((rho) => {
+      const multiple = (rho * rho * average) / (1 - rho * (1 - average));
+      return Math.round(
+        255 *
+          mu *
+          (rho * a * (1 + (1 - mu * mu) / mu) +
+            (multiple * (1 - e) ** 2) / (1 - average)),
+      );
+    });
+    for (const [actual, want] of [
+      [r.lambert, [128, 64, 32]],
+      [r.rough, expected(true)],
+      [r.mapped, expected(true)],
+      [r.smooth, r.lambert],
+      [r.retro, retro],
+      [r.indirect, expected(false)],
+    ])
+      want.forEach((v, i) =>
+        expect(Math.abs(actual[i] - v), JSON.stringify(r)).toBeLessThanOrEqual(
+          2,
+        ),
+      );
+  });
   test("diffuse transmission moves diffuse energy to the opposite hemisphere and samples independent tint, weight and thickness maps", async ({
     page,
   }, info) => {

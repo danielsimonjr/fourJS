@@ -4929,6 +4929,8 @@ describe("WebgpuRenderer standard surface maps (WP-W4.2)", () => {
   });
   it("preserves diffuse transmission factors across paired, single and disabled optical passes", () => {
     const material = Object.assign(new TestStandardMaterial(), {
+      diffuseRoughness: 0.8125,
+      diffuseRoughnessMap: new TestTexture(),
       diffuseTransmission: 0.625,
       diffuseTransmissionColor: [0.375, 0.5, 1],
       diffuseTransmissionMap: new TestTexture(),
@@ -4946,6 +4948,8 @@ describe("WebgpuRenderer standard surface maps (WP-W4.2)", () => {
     expect(drawUniformUpload(harness.gpu)).toContain(0.375);
     Object.assign(material, {
       diffuseTransmissionColorMap: null,
+      diffuseRoughnessMap: null,
+      diffuseRoughness: 0,
       thicknessMap: null,
       occlusionMap: null,
       alphaCutoff: null,
@@ -5103,7 +5107,7 @@ describe("WebgpuRenderer standard surface maps (WP-W4.2)", () => {
     ).toBe(true);
     const words = drawUniformUpload(harness.gpu);
     const end = words.indexOf(0.375);
-    expect(end % (UNIFORM_STRIDE_BYTES / 4)).toBe(27);
+    expect(end % (UNIFORM_STRIDE_BYTES / 4)).toBe(35);
     expect(words.slice(end - 3, end + 1)).toEqual([2, 0.25, 0.5, 0.375]);
   });
   it("binds the surface group at group 2 for a normal map", () => {
