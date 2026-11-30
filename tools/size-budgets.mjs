@@ -4,6 +4,11 @@
  * Limits live in `.size-limit.json`. JSON has no comment field, so A/B
  * justification is recorded here and referenced from that file by path.
  *
+ * Native compressed formats: the shared format table and per-format block
+ * validation are reachable when creating a texture. Same-toolchain A/B against
+ * e0b29adb measured first-3d 60.49 → 60.79 kB, UI 69.10 → 69.49,
+ * and soft-body 58.63 → 58.90. Their ceilings retain the preceding margins.
+ *
  * WebGL reversed depth: the selectable framebuffer format, clip convention,
  * projection and comparison state stay reachable through renderer initialization.
  * Against the shared depth foundation, first-3d measured 59.36 → 59.94 kB,
