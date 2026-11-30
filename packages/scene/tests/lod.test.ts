@@ -27,3 +27,24 @@ describe("LOD", () => {
     expect(lod.levels).toHaveLength(0);
   });
 });
+
+it("uses the active hysteresis band for CPU picking and validates it on registration", () => {
+  const lod = new LOD(),
+    near = new Group(),
+    far = new Group(),
+    camera = new Group();
+  expect(lod.update(camera)).toBeUndefined();
+  expect(lod.getCurrentLevel()).toBe(0);
+  lod.autoUpdate = false;
+  lod.addLevel(near, 0).addLevel(far, 10, 0.2);
+  expect(isLODVisible(near, camera)).toBe(true);
+  lod.autoUpdate = true;
+  camera.transform.position.set(0, 0, 11);
+  expect(isLODVisible(far, camera)).toBe(true);
+  camera.transform.position.set(0, 0, 8);
+  expect(isLODVisible(far, camera)).toBe(true);
+  camera.transform.position.set(0, 0, 7.9);
+  expect(isLODVisible(near, camera)).toBe(true);
+  for (const h of [-0.1, 1.1, NaN])
+    expect(() => lod.addLevel(far, 10, h)).toThrow();
+});

@@ -36,7 +36,7 @@ export function registerGpuReadbackTest(): void {
   test("Gaussian splats blend in depth order with anisotropic falloff", async ({
     page,
   }, info) => {
-    const [center, major, minor] = await page.evaluate(
+    const [center, major, minor, shaded] = await page.evaluate(
       (b) => window.fourGaussianProbe!(b as "webgl" | "webgpu"),
       info.project.name === "webgpu" ? "webgpu" : "webgl",
     );
@@ -44,6 +44,9 @@ export function registerGpuReadbackTest(): void {
     expect(center[2]).toBeGreaterThan(115);
     expect(Math.abs(center[0] - center[2])).toBeLessThan(8);
     expect(center[1]).toBe(0);
+    expect(shaded[1]).toBeGreaterThan(40);
+    expect(shaded[0]).toBe(center[0]);
+    expect(shaded[2]).toBe(center[2]);
     expect(major[0]).toBeGreaterThan(35);
     expect(major[0]).toBeLessThan(center[0]);
     expect(minor.slice(0, 3)).toEqual([0, 0, 0]);
@@ -99,6 +102,24 @@ export function registerGpuReadbackTest(): void {
       expect(far.slice(2)).toEqual(raw.slice(2));
       expect(reset).toEqual(raw);
     }
+  });
+  test("shadow-only receiver composites tint and opacity exclusively inside cast shadows", async ({
+    page,
+  }, info) => {
+    const r = await page.evaluate(
+      (b) => window.fourShadowReceiverProbe!(b as "webgl" | "webgpu"),
+      info.project.name === "webgpu" ? "webgpu" : "webgl",
+    );
+    const background = [64, 128, 255, 255];
+    expect(r.half[1]).toEqual(background);
+    expect(r.half[0][0]).toBeCloseTo(32, 0);
+    expect(r.half[0][1]).toBeCloseTo(64, 0);
+    expect([127, 128]).toContain(r.half[0][2]);
+    expect(r.tint).toEqual([[255, 0, 0, 255], background]);
+    expect(r.transparent[1][3]).toBe(0);
+    expect([127, 128]).toContain(r.transparent[0][3]);
+    expect(r.disabled).toEqual([background, background]);
+    expect(r.noLight).toEqual([background, background]);
   });
   test("world clipping matches depth, picking and shadow silhouettes with union and intersection planes", async ({
     page,
@@ -483,6 +504,9 @@ export function registerGpuReadbackTest(): void {
     );
     expect(result.floating).toBe(true);
     expect(result.stored).toEqual([4, 1, 0.25, 1]);
+    expect(result.exrPixel).toEqual(result.stored);
+    expect(result.capturedFormat).toBe(97);
+    expect(result.capturedPixel).toEqual([0x4400, 0x3c00, 0x3400, 0x3c00]);
     expect(result.transparent).toEqual([0, 0, 0, 128]);
     const srgb = (x: number) =>
       Math.round(
