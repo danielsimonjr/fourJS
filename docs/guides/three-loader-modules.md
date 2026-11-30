@@ -65,6 +65,12 @@ animation-frame and size checks. A 5 × 3 × 4 fixture compares every byte again
 r187, including a fully enclosed cell. Chromium reads all four uploaded layers
 on WebGL2 and WebGPU. [r187 comparison](../../packages/assets/tests/vox-volume.test.mjs) · [GPU readbacks](../../tests/browser/fixtures/vox-volume-page.mjs)
 
+## Anatomical NRRD slices
+
+`sliceNrrdAnatomical(volume, plane, index)` returns sagittal, coronal or axial scalar slices from RAS, LPS and LAS volumes with axis-aligned space directions. Indices count voxels along the anatomical axis, starting at its lowest physical coordinate. The returned origin is the first pixel center in RAS coordinates. Add one `columnStep` or `rowStep` to reach the next pixel. Axis permutations, sign reversals, physical spacing and volume origin are preserved. Raw labels and scalar values retain their source array type. Oblique volumes can still use the file-axis `sliceNrrd` and `nrrdSlicePlane` APIs.
+
+Tests compare every voxel of 27 r187 `Volume.extractPerpendicularPlane` results across three input orientations and verify world-space pixel centers. [Orientation and origin comparisons](../../packages/assets/tests/nrrd-anatomical.test.mjs)
+
 ## Addon loader modules
 
 | Three module                        | Native source                                                                                                        | Own callable operations                                                                                                                                                                                                                                                                                                            |

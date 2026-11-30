@@ -180,6 +180,8 @@ Pass an optional fifth callback to `builder.fold(count, maximum, initial, update
 
 Use `value.compare("<=", limit).choose(whenTrue, whenFalse)` for runtime scalar conditions in surface or screen graphs. Comparisons support `<`, `<=`, `>`, `>=`, `==`, and `!=` and return numeric 1 or 0.
 
+On WebGPU, `builder.findStorage(name, type, count, value, length)` searches for an exact scalar or vector match, returning the first index or -1. The optional prefix length defaults to the declared count.
+
 On WebGPU, `builder.sumStorage(name, type, count, length)` sums a prefix of a read-only storage binding. The scalar length can vary per fragment. The loop truncates fractions, clamps the length to the declared count and starts with a zero scalar or vector.
 
 A `ShaderStorageBuffer("vec3", count)` exposes tightly packed XYZ triples to the CPU. Call `markUpdated()` after edits. WebGPU pads each triple to the 16-byte WGSL array stride on upload. A compute buffer attached directly with `bindNodeStorage` uses the native stride and must allocate at least `count * 16` bytes.

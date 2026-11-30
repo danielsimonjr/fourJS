@@ -229,6 +229,10 @@ export { creasedNormalsGeometry } from "./creased-normals.js";
 export { computeTangents } from "./tangent-frames.js";
 
 export { transformGeometry, centerGeometry } from "./transform-geometry.js";
+export {
+  computeMorphBoundingBox,
+  computeMorphBoundingSphere,
+} from "./morph-bounds.js";
 
 export { simplifyGeometryByVertexCount } from "./simplify-meshopt.js";
 export { simplifyGeometry } from "./simplify.js";
@@ -246,7 +250,7 @@ export {
   type ConvexHullFace,
 } from "./convex-hull.js";
 export { applyExtrusionUVs, type ExtrusionUVMapper } from "./extrusion-uvs.js";
-export { mergeGeometries } from "./merge-geometries.js";
+export { mergeAttributes, mergeGeometries } from "./merge-geometries.js";
 export { shapeGeometry } from "./shape-geometry.js";
 
 export { tessellateMesh } from "./tessellate-mesh.js";

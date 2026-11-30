@@ -783,6 +783,24 @@ export function registerCubeBackgroundTest(): void {
         ]);
     }
   });
+  test("storage search breaks on the first matching element like r187 TSL", async ({
+    page,
+  }, info) => {
+    test.skip(info.project.name !== "webgpu", "Requires shader storage.");
+    await loadProbe(
+      page,
+      "computed-storage-page.ts",
+      "[data-computed-storage='ready']",
+    );
+    const { frames, fallback } = await page.evaluate(() =>
+      window.computedStorageProbe(false, false, true),
+    );
+    for (const { actual, expected } of frames) expect(actual).toEqual(expected);
+    const indices = (rgba: number[]) => rgba.filter((_, i) => i % 4 === 0);
+    expect(indices(frames[0].actual)).toEqual([64, 191, 255, 0]);
+    expect(indices(frames[1].actual)).toEqual([0, 0, 0, 0]);
+    expect(indices(fallback)).toEqual([0, 0, 0, 64]);
+  });
   test("runtime storage loop sums a per-fragment prefix like r187 TSL Loop", async ({
     page,
   }, info) => {

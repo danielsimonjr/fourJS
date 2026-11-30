@@ -733,6 +733,24 @@ export class ShaderGraphBuilder {
     return value;
   }
 
+  /** Returns the first matching index in the bounded prefix, or -1 when no element equals the value. */
+  findStorage(
+    name: string,
+    type: ShaderStorageElementType,
+    count: number,
+    value: ShaderOperand,
+    length: ShaderOperand = count,
+  ): ShaderExpression {
+    return this.push({
+      kind: "storage",
+      name,
+      type,
+      count,
+      index: this.expression(length).nodeId,
+      find: this.expression(value).nodeId,
+    });
+  }
+
   /** Sums the first floor(length) scalar or vector elements with a bounded runtime GPU loop. */
   sumStorage(
     name: string,

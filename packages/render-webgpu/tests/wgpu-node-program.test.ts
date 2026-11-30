@@ -2384,3 +2384,25 @@ it("emits one bounded runtime loop even for a large storage prefix", () => {
   expect(wgsl.match(/st_items\[i\]/g)).toHaveLength(1);
   expect(wgsl).toContain("for (var i = 0u; i < end1; i++)");
 });
+
+it("compiles scalar and vector searches with a real loop break", () => {
+  for (const type of ["float", "vec3"] as const) {
+    const code = emitShaderGraphWgsl({
+      domain: "surface",
+      nodes: [
+        { kind: "constant", type: "float", value: [4] },
+        { kind: "uniform", type, name: "needle" },
+        { kind: "storage", name: "items", type, count: 8, index: 0, find: 1 },
+        { kind: "compose", type: "vec4", parts: [2, 2, 2, 2] },
+      ],
+      color: 3,
+    }).code;
+    expect(code).toContain("var n2 : f32 = -1.0;");
+    expect(code).toContain(
+      type === "float"
+        ? "if (st_items[i] == n1)"
+        : "if (all(st_items[i] == n1))",
+    );
+    expect(code).toContain("n2 = f32(i); break;");
+  }
+});

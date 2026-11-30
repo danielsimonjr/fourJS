@@ -146,6 +146,8 @@ texture coordinates and indexed triangles from the supplied function.
 
 The GLB hierarchy exporter accepts named transform channels with STEP, LINEAR or CUBICSPLINE interpolation. Each animation target uses local translation, rotation and scale. Time accessors store their first and last sample and are independent of vertex buffers.
 
+`mergeAttributes(streams)` concatenates compatible native vertex or instance attributes into independent storage. Contiguous and interleaved fields can be mixed when their scalar type, component width, normalization, input rate and semantic agree. Binary16 attributes retain their packed words.
+
 `mergeGeometries(meshes)` combines compatible geometry streams in draw order. Named vertex inputs retain their storage type, component width, normalization and external semantic. Each source must supply matching named inputs. Instance inputs must also have the same values across all sources, since a merged draw reads one shared stream per instance. Pass `true` as a second argument to assign one material group per source mesh, or `"preserve"` to retain each source’s material intervals within its draw span.
 It offsets indices, preserves unindexed output for all-unindexed inputs, and
 copies all base, skin and morph attributes. For skinned meshes, supply geometry
@@ -337,3 +339,7 @@ Set `extrudePath.closed` on a closed 3D curve to distribute residual orientation
 Each entry in `parseSvgDocument(svg).paths` exposes `strokeStyle` with inherited stroke width, cap, join and miter limit from SVG presentation attributes. Widths in user units, px, in, cm, mm, pt and pc follow r187’s default 90 DPI and transform scale. To tessellate a painted path with positive width, call `expandStroke(path.polylines(tolerance), { ...strokeStyle, tolerance })`. Skip unpainted and zero-width strokes.
 
 Inline `style` declarations on SVG elements and groups override matching presentation attributes for fill, stroke, fill rule, stroke width, caps, joins, miter limit and display. Children inherit the resolved presentation. Inline declarations support local `!important` priority. Embedded stylesheets match simple class and ID selectors, including comma-separated lists in document order. Class names apply in the element’s authored order, then its ID, then inline declarations. Rules can appear in nested definitions. Complex selectors, conditional rules, and gradient definition resolution remain outside this parser.
+
+## Authored morph bounds
+
+Use `computeMorphBoundingBox(mesh, box)` or `computeMorphBoundingSphere(mesh, sphere)` to enclose a mesh's base positions and all authored absolute position targets in local space. The sphere uses the combined box midpoint and the greatest vertex distance. These bounds cover convex blends of the poses. Extrapolated or additive weights can exceed them. Both functions reuse the supplied output.

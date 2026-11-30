@@ -15,6 +15,9 @@ import * as T from "three/webgpu";
 import {
   Fn,
   Loop,
+  If,
+  Break,
+  select,
   int,
   storage,
   instanceIndex,
@@ -25,7 +28,7 @@ import {
   uniform,
 } from "three/tsl";
 
-async function probe(triples = false, prefix = false) {
+async function probe(triples = false, prefix = false, search = false) {
   registerWebgpuNodeMaterialPipeline();
   const native = new WebgpuRenderer();
   await native.initialize({ canvas: document.createElement("canvas") });
@@ -64,6 +67,26 @@ async function probe(triples = false, prefix = false) {
       return vec4(sum.xyz.mul(0.25), 1);
     })();
   }
+  if (search) {
+    const input = storage(a, "vec4", 4).toReadOnly();
+    rm.fragmentNode = Fn(() => {
+      const cell = uv().x.mul(4).floor();
+      const x = select(cell.equal(0), float(0), cell.add(1).mul(0.25));
+      const value = select(
+        cell.equal(3),
+        vec4(1),
+        vec4(x, 0.25, float(1).sub(x), 1),
+      );
+      const found = float(-1).toVar();
+      Loop(4, ({ i }) => {
+        If(input.element(i).equal(value).all(), () => {
+          found.assign(float(i));
+          Break();
+        });
+      });
+      return vec4(found.add(1).mul(0.25), 0, 0, 1);
+    })();
+  }
   const rg = new T.PlaneGeometry(2, 2),
     rs = new T.Scene(),
     rc = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
@@ -88,6 +111,15 @@ async function probe(triples = false, prefix = false) {
     const end = b.uv().swizzle("x").multiply(8).subtract(1.5);
     const sum = b.sumStorage("colors", "vec4", 4, end);
     b.output.color = b.vec4(sum.swizzle("xyz").multiply(0.25), 1);
+  }
+  if (search) {
+    const cell = b.uv().swizzle("x").multiply(4).floor();
+    const x = cell.compare("==", 0).choose(0, cell.add(1).multiply(0.25));
+    const value = cell
+      .compare("==", 3)
+      .choose([1, 1, 1, 1], b.vec4(x, 0.25, b.constant(1).subtract(x), 1));
+    const found = b.findStorage("colors", "vec4", 4, value);
+    b.output.color = b.vec4(found.add(1).multiply(0.25), 0, 0, 1);
   }
   const material = b.build(),
     cpu = new ShaderStorageBuffer(type, 4);
