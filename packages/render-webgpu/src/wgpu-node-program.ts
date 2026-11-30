@@ -1180,19 +1180,12 @@ export class WgpuNodePipelineStore
         : material.stencil
       : undefined;
     const pipeline = this.#pipelineFor(record, {
-<<<<<<< HEAD
       blend: materialBlend(material),
-=======
-      blend:
-        material.transparent === true
-          ? (material.blendMode ?? "normal")
-          : "none",
       polygonOffset: polygonBias(
         material.polygonOffset,
         geometry.topology,
         frame.depthFormat,
       ),
->>>>>>> origin/main
       depthTest: frame.depthFormat !== null && materialDepthTest(material),
       depthWrite: frame.depthFormat !== null && material.depthWrite !== false,
       colorWrite: material.colorWrite !== false,
