@@ -5,6 +5,7 @@ import { Mesh } from "@fourjs/render";
 import {
   Camera,
   DirectionalLight,
+  RectAreaLight,
   PointLight,
   SpotLight,
   Group,
@@ -24,7 +25,9 @@ export interface UsdInstance {
   readonly shaders: ReadonlyMap<StandardMaterial, UsdPrim>;
   readonly nodes: ReadonlyMap<string, Group>;
   readonly cameras: readonly Camera[];
-  readonly lights: readonly (DirectionalLight | PointLight | SpotLight)[];
+  readonly lights: readonly (
+    DirectionalLight | RectAreaLight | PointLight | SpotLight
+  )[];
   readonly meshes: readonly Mesh<StandardMaterial>[];
   dispose(): void;
 }
@@ -39,7 +42,7 @@ function scalar(v: UsdValue | undefined, fallback: number) {
 /** Builds the static polygonal scene at the layer's authored default values. */
 export function instantiateUsd(asset: UsdAsset): UsdInstance {
   const cameras: Camera[] = [],
-    lights: (DirectionalLight | PointLight | SpotLight)[] = [];
+    lights: (DirectionalLight | RectAreaLight | PointLight | SpotLight)[] = [];
   const shaders = new Map<StandardMaterial, UsdPrim>();
   const scene = new Group(),
     nodes = new Map<string, Group>(),

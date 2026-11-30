@@ -356,6 +356,8 @@ export interface GpuStencilFaceState {
 
 /** A render pass descriptor, reduced to what this packet attaches. */
 export interface GpuRenderPassDescriptor {
+  /** Sample counter set used by this pass. */
+  readonly occlusionQuerySet?: GpuQuerySet;
   /** Diagnostic name. */
   readonly label?: string;
   /** Colour attachments — exactly one in this tier. */
@@ -396,6 +398,10 @@ export interface GpuRenderPassDescriptor {
 
 /** The commands a render pass records. */
 export interface GpuRenderPassEncoder {
+  /** Starts counting passing samples. */
+  beginOcclusionQuery?(index: number): void;
+  /** Ends the active sample count. */
+  endOcclusionQuery?(): void;
   /** Selects the pipeline subsequent draws use. */
   setPipeline(pipeline: GpuRenderPipeline): void;
   /** Binds a bind group, optionally at dynamic offsets. */

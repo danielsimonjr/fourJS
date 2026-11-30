@@ -92,13 +92,21 @@ export function decodeUsdc(bytes: Uint8Array, budget: ModelBudget): UsdLayer {
     types = specs.ints(numSpecs);
   const decode = crateValues(file, minor, tokens, strings, paths),
     cached = new Map<number, UsdValue>();
-  type Prim = UsdPrim & {
+  type Prim = Omit<UsdPrim, "variantSets" | "properties" | "children"> & {
     children: UsdPrim[];
     properties: Map<string, UsdProperty>;
+    variantSets?: Map<string, Map<string, UsdPrim>>;
   };
-  const prims = new Map<string, Prim>(),
+  const scopes = new Map<string, Prim>(),
+    prims = new Map<string, Prim>(),
     roots: UsdPrim[] = [];
-  const pending: { path: string; property: UsdProperty }[] = [];
+  const pending: { owner: string; key: string; property: UsdProperty }[] = [];
+  const variants: {
+    owner: string;
+    set: string;
+    choice: string;
+    overlay?: Prim;
+  }[] = [];
   let metadata: ReadonlyMap<string, UsdValue> = new Map();
   const order = new Map<string, UsdValue>();
   for (let i = 0; i < numSpecs; i++) {
@@ -136,19 +144,50 @@ export function decodeUsdc(bytes: Uint8Array, budget: ModelBudget): UsdLayer {
       metadata = fields;
       continue;
     }
-    if (kind === 6) {
-      const name = path.slice(path.lastIndexOf("/") + 1),
+    if (kind === 11 || kind === 10 || kind === 6) {
+      const slash = path.lastIndexOf("/"),
+        owner = path.slice(0, slash);
+      const branch =
+        kind === 6
+          ? undefined
+          : /^\{([^={}/]+)=([^{}/]*)\}$/.exec(path.slice(slash + 1));
+      if (kind !== 6 && (!branch || Boolean(branch[2]) !== (kind === 10)))
+        crateError("variant spec path");
+      if (kind === 11) {
+        variants.push({ owner, set: branch![1], choice: "" });
+        continue;
+      }
+      const publicPath = path.replace(/\/\{[^{}]*\}/g, "");
+      const name = publicPath.slice(publicPath.lastIndexOf("/") + 1),
         spec = Number(take("specifier"));
-      if (prims.has(path)) crateError("duplicate prim");
-      prims.set(path, {
+      if (scopes.has(path)) crateError("duplicate prim");
+      take("variantSetChildren");
+      const selection = take("variantSelection"),
+        sets = take("variantSetNames");
+      if (selection !== undefined) fields.set("variants", selection);
+      if (sets !== undefined)
+        fields.set(
+          "variantSets",
+          Array.isArray(sets) && sets.length === 1 ? sets[0] : sets,
+        );
+      const prim: Prim = {
         name,
-        path,
-        specifier: tableItem(["def", "over", "class"], spec),
+        path: publicPath,
+        specifier: branch ? "over" : tableItem(["def", "over", "class"], spec),
         typeName,
         metadata: fields,
         children: [],
         properties: new Map(),
-      });
+      };
+      scopes.set(path, prim);
+      if (branch)
+        variants.push({
+          owner,
+          set: branch[1],
+          choice: branch[2],
+          overlay: prim,
+        });
+      else if (path === publicPath) prims.set(path, prim);
     } else if (kind === 1 || kind === 8) {
       const value = take("default"),
         target = take("targetPaths"),
@@ -160,7 +199,8 @@ export function decodeUsdc(bytes: Uint8Array, budget: ModelBudget): UsdLayer {
         Array.isArray(v) && v.length === 1 ? v[0] : v;
       const prop = (suffix: string, v: UsdValue | undefined) =>
         pending.push({
-          path: path + suffix,
+          owner: path.slice(0, path.lastIndexOf(".")),
+          key: path.slice(path.lastIndexOf(".") + 1) + suffix,
           property: {
             typeName: kind === 8 ? "rel" : typeName,
             value: v,
@@ -172,21 +212,32 @@ export function decodeUsdc(bytes: Uint8Array, budget: ModelBudget): UsdLayer {
       if (times !== undefined) prop(".timeSamples", times);
     } else crateError("unsupported spec " + kind);
   }
-  for (const p of prims.values()) {
-    const slash = p.path.lastIndexOf("/");
+  for (const { owner, set, choice, overlay } of variants) {
+    const p = scopes.get(owner);
+    if (!p) crateError("variant owner");
+    p.variantSets ??= new Map();
+    let choices = p.variantSets.get(set);
+    if (!choices) {
+      choices = new Map();
+      p.variantSets.set(set, choices);
+    }
+    if (overlay) choices.set(choice, overlay);
+  }
+  for (const [path, p] of scopes) {
+    const slash = path.lastIndexOf("/");
+    if (path[slash + 1] === "{") continue;
     const children =
-      slash === 0 ? roots : prims.get(p.path.slice(0, slash))?.children;
+      slash === 0 ? roots : scopes.get(path.slice(0, slash))?.children;
     if (!children) crateError("missing prim parent");
     children.push(p);
   }
-  for (const { path, property } of pending) {
-    const dot = path.indexOf("."),
-      parent = prims.get(path.slice(0, dot));
+  for (const { owner, key, property } of pending) {
+    const parent = scopes.get(owner);
     if (!parent) crateError("missing property parent");
-    parent.properties.set(path.slice(dot + 1), property);
+    parent.properties.set(key, property);
   }
   for (const [path, names] of order) {
-    const children = path === "/" ? roots : prims.get(path)?.children;
+    const children = path === "/" ? roots : scopes.get(path)?.children;
     if (!children || !Array.isArray(names) || names.length !== children.length)
       crateError("child ordering");
     const index = new Map(children.map((p) => [p.name, p]));

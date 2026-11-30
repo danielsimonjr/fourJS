@@ -440,3 +440,5 @@ export {
   skinnedUnlitVertexBufferLayouts,
   skinningWgsl,
 } from "./wgpu-skinning.js";
+
+export { queryWebgpuBoundsVisibility as queryBoundsVisibility } from "./bounds-visibility.js";

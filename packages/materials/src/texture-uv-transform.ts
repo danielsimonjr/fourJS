@@ -18,7 +18,8 @@ export type StandardTextureSlot =
   | "iridescenceThicknessMap"
   | "anisotropyMap"
   | "diffuseTransmissionMap"
-  | "diffuseTransmissionColorMap";
+  | "diffuseTransmissionColorMap"
+  | "diffuseRoughnessMap";
 
 /** Scales UVs about the origin, rotates them counterclockwise in radians, then adds an offset. */
 export interface TextureUvTransform {
@@ -58,6 +59,7 @@ export const STANDARD_TEXTURE_SLOTS = [
   "anisotropyMap",
   "diffuseTransmissionMap",
   "diffuseTransmissionColorMap",
+  "diffuseRoughnessMap",
 ] as const;
 
 /** Writes two padded affine rows relative to identity, ready for either backend. */
