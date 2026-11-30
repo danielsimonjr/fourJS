@@ -405,13 +405,17 @@ export {
   type ThreeCameraRecord,
 } from "./three-camera-writer.js";
 
-export {
-  writeThreeObject,
-  type ThreeSceneWriteOptions,
-} from "./three-scene-writer.js";
 export { createTree } from "./tree.js";
 export {
   createTreeMaterial,
   treeBarkGrain,
   type TreeBarkOptions,
 } from "./tree-bark.js";
+export {
+  writeThreeObject,
+  type ThreeSceneWriteOptions,
+} from "./three-scene-writer.js";
+export {
+  createCubeTextureLoader,
+  type CubeTextureLoadOptions,
+} from "./cube-texture-loader.js";

@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import * as THREE from "three";
 import { MeshBasicNodeMaterial } from "three/webgpu";
 import { mix, uniform, vec3 } from "three/tsl";
@@ -7,6 +8,38 @@ import { build } from "vite";
 import { loadProbe } from "./cube-background-check.js";
 
 export function registerTextureUploadTest(): void {
+  test("renders the embedded PNG from a deflated MaterialX package", async ({
+    page,
+  }, info) => {
+    const bytes = Array.from(
+      readFileSync(
+        new URL(
+          "../../../packages/assets/tests/fixtures/materialx-archive/swatch.mtlx.zip",
+          import.meta.url,
+        ),
+      ),
+    );
+    await loadProbe(
+      page,
+      "materialx-archive-page.ts",
+      "[data-materialx-archive='ready']",
+    );
+    const result = await page.evaluate(
+      ([gpu, data]) => window.materialXArchiveProbe(gpu, data),
+      [info.project.name === "webgpu", bytes] as const,
+    );
+    expect(result.materials).toEqual(["swatch"]);
+    const expected = [224, 32, 16, 255, 8, 72, 240, 255].map((v, i) => {
+      if (i % 4 === 3) return 255;
+      const c = v / 255;
+      return Math.round(
+        255 * (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4),
+      );
+    });
+    result.pixels.forEach((value, i) =>
+      expect(Math.abs(value - expected[i])).toBeLessThanOrEqual(1),
+    );
+  });
   test("matches r187 seeded tree silhouettes and procedural bark", async ({
     page,
   }, info) => {
@@ -194,6 +227,28 @@ export function registerTextureUploadTest(): void {
         255,
       ],
     ]);
+  });
+  test("loads all six ordinary cube image URLs with r187 pixel orientation", async ({
+    page,
+  }, info) => {
+    test.skip(
+      info.project.name === "webgpu",
+      "The browser image decoder is shared by both renderers.",
+    );
+    await loadProbe(page, "cube-url-loader-page.ts", "[data-cube-url='ready']");
+    const { native, reference } = await page.evaluate(() =>
+      window.cubeUrlProbe(),
+    );
+    for (let face = 0; face < 6; face++)
+      for (let y = 0; y < 2; y++)
+        for (let x = 0; x < 2; x++) {
+          const offset = 4 * (face * 4 + y * 2 + x),
+            expected = 4 * (y * 2 + 1 - x);
+          const source = reference[face === 0 ? 1 : face === 1 ? 0 : face];
+          expect(native.slice(offset, offset + 4)).toEqual(
+            source.slice(expected, expected + 4),
+          );
+        }
   });
   test("renders a shared r187 TSL uniform and color expression from node material JSON", async ({
     page,

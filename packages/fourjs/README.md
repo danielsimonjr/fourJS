@@ -464,6 +464,8 @@ Create `new ViewHelper(camera, canvas)`, set its world-space `center` to the cam
 
 ### Environment lighting
 
+`createCubeTextureLoader({ format: "rgba8", decode })` creates a reusable loader accepting an AssetManager, six image URLs in +X, −X, +Y, −Y, +Z, −Z order, and optional per-request cancellation or progress settings. The RGBA8 decoder returns top-first rows. Use `{ format: "rgbe" }` for Radiance files. The promise resolves with one caller-owned cube after all faces decode. RGBA8 defaults to sRGB with generated mips. Radiance defaults to linear half-float with one level. The loader releases every successful face request even if a sibling fails. `maximumCubeBytes` bounds the output alongside per-face decode limits.
+
 For uniform image-based lighting, create a texture with `createColorEnvironment([0.25, 1, 2])` and apply it with `setEnvironmentLight(scene, texture)`. The RGB components are linear and can exceed 1. The returned HDR cube is ready to sample at every roughness and belongs to the caller.
 
 To light a model with an indoor studio, capture a `RoomEnvironment` from the
