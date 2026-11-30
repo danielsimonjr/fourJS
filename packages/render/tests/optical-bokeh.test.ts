@@ -3,6 +3,7 @@ import { PerspectiveCamera } from "@fourjs/scene";
 import {
   createBokehDepthPass,
   createOpticalBokehPass,
+  createOpticalBokehPasses,
   type OpticalBokehOptions,
 } from "../src/optical-bokeh.js";
 import { validateEffectRenderPass } from "../src/effect-pass.js";
@@ -103,5 +104,71 @@ it("rejects unsupported buffers, sample counts, and invalid optical settings", (
   } finally {
     source.dispose();
     plain.dispose();
+  }
+});
+
+it("partitions larger apertures without feedback and validates scratch targets", () => {
+  const source = new RenderTarget({ width: 4, height: 4, depthTexture: true }),
+    small = new RenderTarget({ width: 3, height: 4, format: "rgba16float" }),
+    plain = new RenderTarget({ width: 4, height: 4 }),
+    camera = new PerspectiveCamera();
+  const scratch = [
+    new RenderTarget({ width: 4, height: 4, format: "rgba16float" }),
+    new RenderTarget({ width: 4, height: 4, format: "rgba16float" }),
+  ] as const;
+  try {
+    expect(createOpticalBokehPasses({ source, camera })).toHaveLength(1);
+    for (const options of [
+      { rings: 6, samples: 6 },
+      {
+        rings: 8,
+        samples: 2,
+        manualFocusFalloff: true,
+        vignetting: true,
+        focusPoint: null,
+        pentagon: true,
+        depthBlur: true,
+        showFocus: true,
+      },
+    ]) {
+      const passes = createOpticalBokehPasses(
+        { source, camera, target: plain, ...options },
+        scratch,
+      );
+      passes.forEach((p, i) => {
+        validateEffectRenderPass(p);
+        expect(p.target).toBe(i === passes.length - 1 ? plain : scratch[i % 2]);
+        if (p.effect.kind !== "graph") throw new Error();
+        expect(p.effect.textures?.bokehSum).toBe(
+          i ? scratch[(i - 1) % 2].colorTexture : undefined,
+        );
+      });
+    }
+    const o = { source, camera, rings: 5, samples: 5 };
+    for (const buffers of [
+      undefined,
+      [plain, scratch[0]],
+      [small, scratch[1]],
+      [scratch[1], scratch[1]],
+    ] as const)
+      expect(() => createOpticalBokehPasses(o, buffers)).toThrow(RangeError);
+    expect(() =>
+      createOpticalBokehPasses({ ...o, target: scratch[0] }, scratch),
+    ).toThrow(RangeError);
+    for (const options of [
+      { rings: 0 },
+      { samples: 0.5 },
+      { samples: 0 },
+      { rings: 1.2 },
+      { rings: 1e15 },
+    ])
+      expect(() =>
+        createOpticalBokehPasses({ ...o, ...options }, scratch),
+      ).toThrow(RangeError);
+  } finally {
+    source.dispose();
+    small.dispose();
+    plain.dispose();
+    scratch.forEach((t) => t.dispose());
   }
 });

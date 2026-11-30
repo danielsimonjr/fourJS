@@ -178,3 +178,50 @@ it("copies supplied decoded frames, retaining the last valid storage on failure"
   texture.dispose();
   expect(() => texture.setFrame(frame)).toThrow("disposed");
 });
+
+it("clones captured frames independently and cancels only its own video subscription", () => {
+  const { target, context } = surface();
+  let next = 0;
+  const video = {
+    videoWidth: 1,
+    videoHeight: 1,
+    currentTime: 0,
+    readyState: 2,
+    requestVideoFrameCallback: () => ++next,
+    cancelVideoFrameCallback: vi.fn(),
+  };
+  const playback = new VideoTexture(video, { surface: target }),
+    sink = new VideoFrameTexture({ surface: target });
+  const empty = sink.clone();
+  const emptyPlayback = playback.clone();
+  expect(empty.data).toBeNull();
+  expect(emptyPlayback.data).toBeNull();
+  empty.dispose();
+  emptyPlayback.dispose();
+  playback.update();
+  sink.setFrame({ displayWidth: 1, displayHeight: 1 });
+  const second = playback.clone(),
+    other = sink.clone();
+  try {
+    expect(second.data).toEqual(playback.data);
+    expect(second.data).not.toBe(playback.data);
+    expect(other.data).toEqual(sink.data);
+    expect(other.data).not.toBe(sink.data);
+    context.getImageData.mockReturnValueOnce({
+      data: Uint8Array.of(9, 9, 9, 255),
+    });
+    other.setFrame({ displayWidth: 1, displayHeight: 1 });
+    expect(sink.data![0]).toBe(1);
+    playback.dispose();
+    expect(video.cancelVideoFrameCallback).toHaveBeenCalledWith(1);
+    expect(second.update()).toBe(true);
+    expect(() => playback.clone()).toThrow(/disposed/);
+    sink.dispose();
+    expect(() => sink.clone()).toThrow(/disposed/);
+  } finally {
+    playback.dispose();
+    sink.dispose();
+    second.dispose();
+    other.dispose();
+  }
+});

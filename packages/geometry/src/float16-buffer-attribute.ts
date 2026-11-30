@@ -32,7 +32,7 @@ export class Float16BufferAttribute extends BufferAttribute {
     return Float32Array.from(this.array, (v) => this.decode(v));
   }
   /** Encodes and publishes a scalar edit using r187's saturated, truncated binary16 conversion. */
-  setComponent(index: number, component: number, value: number): this {
+  override setComponent(index: number, component: number, value: number): this {
     const at = this.componentOffset(index, component);
     const f = Math.fround(
       Math.max(

@@ -45,6 +45,7 @@ it("reproduces tiled and shifted perspective and orthographic Three projection m
       );
   }
   expect(asset.nodes.get(a.uuid)!.metadata.threeFocus).toBe(7);
+  expect((asset.nodes.get(a.uuid) as PerspectiveCamera).focus).toBe(a.focus);
 });
 it("resolves moving directional and spot targets after parsing and keeps authored shadow framing", () => {
   const s = new THREE.Scene(),

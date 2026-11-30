@@ -149,6 +149,10 @@ export class ShaderFunction {
         case "uniform":
           values[index] = bindings.get(node.name)!;
           break;
+        case "interpolate":
+          values[index] = builder.interpolate(values[node.source]);
+          break;
+        case "fragmentPixel":
         case "faceDirection":
         case "modelViewProjection":
         case "viewProjection":

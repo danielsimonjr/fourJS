@@ -171,15 +171,12 @@ function glMinFilter(
       ? GL.NEAREST_MIPMAP_NEAREST
       : GL.LINEAR_MIPMAP_LINEAR;
   }
-  if (!hasMipmaps) {
-    return minFilter.startsWith("nearest") ? GL.NEAREST : GL.LINEAR;
-  }
-  if (minFilter === "nearest") return GL.NEAREST;
-  if (minFilter === "nearest-mipmap-nearest") return GL.NEAREST_MIPMAP_NEAREST;
-  if (minFilter === "linear-mipmap-nearest") return GL.LINEAR_MIPMAP_NEAREST;
-  if (minFilter === "nearest-mipmap-linear") return GL.NEAREST_MIPMAP_LINEAR;
-  if (minFilter === "linear-mipmap-linear") return GL.LINEAR_MIPMAP_LINEAR;
-  return GL.LINEAR;
+  const nearestTexel = minFilter.startsWith("nearest");
+  if (!hasMipmaps || !minFilter.includes("-mipmap-"))
+    return nearestTexel ? GL.NEAREST : GL.LINEAR;
+  if (minFilter.endsWith("nearest"))
+    return nearestTexel ? GL.NEAREST_MIPMAP_NEAREST : GL.LINEAR_MIPMAP_NEAREST;
+  return nearestTexel ? GL.NEAREST_MIPMAP_LINEAR : GL.LINEAR_MIPMAP_LINEAR;
 }
 
 /** Everything one cached texture needs at draw time. */
@@ -719,29 +716,7 @@ export class TextureCache {
           const ctx = gl as CompressedUpload;
           const width = Math.max(1, texture.width >> level),
             height = Math.max(1, texture.height >> level);
-          if (target === GL.TEXTURE_2D)
-            ctx.compressedTexImage2D!(
-              target,
-              level,
-              code,
-              width,
-              height,
-              0,
-              bytes,
-            );
-          else if (target === GL.TEXTURE_CUBE_MAP) {
-            const faceBytes = bytes.length / 6;
-            for (let face = 0; face < 6; face++)
-              ctx.compressedTexImage2D!(
-                GL.TEXTURE_CUBE_MAP_POSITIVE_X + face,
-                level,
-                code,
-                width,
-                height,
-                0,
-                bytes.subarray(face * faceBytes, (face + 1) * faceBytes),
-              );
-          } else
+          if (target === GL.TEXTURE_2D_ARRAY) {
             ctx.compressedTexImage3D!(
               target,
               level,
@@ -751,6 +726,23 @@ export class TextureCache {
               texture.depth!,
               0,
               bytes,
+            );
+            return;
+          }
+          const cube = target === GL.TEXTURE_CUBE_MAP;
+          const faces = cube ? 6 : 1,
+            faceBytes = bytes.length / faces;
+          for (let face = 0; face < faces; face++)
+            ctx.compressedTexImage2D!(
+              cube ? GL.TEXTURE_CUBE_MAP_POSITIVE_X + face : target,
+              level,
+              code,
+              width,
+              height,
+              0,
+              cube
+                ? bytes.subarray(face * faceBytes, (face + 1) * faceBytes)
+                : bytes,
             );
         });
       } else if (target === GL.TEXTURE_2D) {
