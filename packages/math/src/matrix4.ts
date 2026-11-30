@@ -36,14 +36,11 @@ const lookBack = new Vector3();
  *   maps to `z = -1` and the far plane to `z = +1`.
  * - `"zero-to-one"` — WebGPU (and Direct3D/Vulkan) clip space, where the near
  *   plane maps to `z = 0` and the far plane to `z = +1`.
- *
- * §7a requires that backend NDC differences be absorbed by the projection
- * matrix and never leak into user code, so this is the only place in the math
- * package where a rendering backend is visible at all. The default is
- * `"negative-one-to-one"` because the MVP renders with WebGL 2 (§120); the
- * WebGPU backend passes `"zero-to-one"` explicitly.
+ * - `"reversed-zero-to-one"` maps the near plane to 1 and the far plane to 0.
+ *   Pass the same convention to queries that consume the projection.
  */
-export type DepthRange = "negative-one-to-one" | "zero-to-one";
+export type DepthRange =
+  "negative-one-to-one" | "zero-to-one" | "reversed-zero-to-one";
 
 /**
  * Mutable 4×4 matrix stored **column-major** in a `Float64Array(16)` (§7b) —
@@ -427,17 +424,6 @@ export class Matrix4 {
     coordinateSystem: number = WebGLCoordinateSystem,
     reversedDepth = false,
   ): this {
-    if (reversedDepth) {
-      return this.setOrthographic(
-        left,
-        right,
-        bottom,
-        top,
-        far,
-        near,
-        "zero-to-one",
-      );
-    }
     return this.setOrthographic(
       left,
       right,
@@ -445,7 +431,9 @@ export class Matrix4 {
       top,
       near,
       far,
-      projectionDepthRange(coordinateSystem),
+      reversedDepth
+        ? "reversed-zero-to-one"
+        : projectionDepthRange(coordinateSystem),
     );
   }
 
@@ -1074,9 +1062,10 @@ export class Matrix4 {
       -top,
       near,
       far,
-      depthRange === "zero-to-one"
+      depthRange !== "negative-one-to-one"
         ? WebGPUCoordinateSystem
         : WebGLCoordinateSystem,
+      depthRange === "reversed-zero-to-one",
     );
   }
 
@@ -1110,32 +1099,28 @@ export class Matrix4 {
     const height = top - bottom;
     const depth = far - near;
 
-    const e = this.elements;
-    e[0] = 2 / width;
-    e[1] = 0;
-    e[2] = 0;
-    e[3] = 0;
-    e[4] = 0;
-    e[5] = 2 / height;
-    e[6] = 0;
-    e[7] = 0;
-    e[8] = 0;
-    e[9] = 0;
-    e[11] = 0;
-    e[12] = -(right + left) / width;
-    e[13] = -(top + bottom) / height;
-    e[15] = 1;
-
-    if (depthRange === "zero-to-one") {
-      e[10] = -1 / depth;
-      e[14] = -near / depth;
-    } else {
-      e[10] = -2 / depth;
-      e[14] = -(far + near) / depth;
-    }
-
-    this.onChanged?.();
-    return this;
+    const reversed = depthRange === "reversed-zero-to-one";
+    const symmetric = depthRange === "negative-one-to-one";
+    const zScale = reversed ? 1 : symmetric ? -2 : -1;
+    const zOffset = reversed ? far : symmetric ? -(far + near) : -near;
+    return this.set(
+      2 / width,
+      0,
+      0,
+      -(right + left) / width,
+      0,
+      2 / height,
+      0,
+      -(top + bottom) / height,
+      0,
+      0,
+      zScale / depth,
+      zOffset / depth,
+      0,
+      0,
+      0,
+      1,
+    );
   }
 
   /**

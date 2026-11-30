@@ -1,10 +1,41 @@
-import type { MaterialXSurface } from "@fourjs/assets";
-import { StandardMaterial } from "@fourjs/materials";
+import type { MaterialXSurface, MaterialXImage } from "@fourjs/assets";
+import {
+  StandardMaterial,
+  type MaterialTexture,
+  type StandardMaterialOptions,
+  type TextureUvTransform,
+} from "@fourjs/materials";
 
 /** Builds a native physical material from constant-valued MaterialX standard_surface inputs. */
 export function instantiateMaterialXSurface(
   surface: MaterialXSurface,
+  resolveImage?: (
+    image: MaterialXImage,
+    slot: string,
+  ) => MaterialTexture | null,
 ): StandardMaterial {
+  const imageSlots = {
+    base_color: "map",
+    emission_color: "emissiveMap",
+    emissive: "emissiveMap",
+    specular_color: "specularColorMap",
+    normal: "normalMap",
+    geometry_normal: "normalMap",
+    coat_normal: "clearcoatNormalMap",
+    geometry_coat_normal: "clearcoatNormalMap",
+    clearcoat_normal: "clearcoatNormalMap",
+    occlusion: "occlusionMap",
+  } as const;
+  const textures: StandardMaterialOptions = {};
+  const transforms: Record<string, TextureUvTransform> = {};
+  for (const [name, image] of surface.images ?? []) {
+    if (!Object.hasOwn(imageSlots, name))
+      throw new RangeError("Unsupported MaterialX texture input " + name + ".");
+    const slot = imageSlots[name as keyof typeof imageSlots];
+    textures[slot] = resolveImage?.(image, slot) ?? null;
+    transforms[slot] = { texCoord: image.texCoord };
+  }
+  textures.textureTransforms = transforms;
   const input = (name: string, fallback: readonly number[]) => {
     const values = surface.inputs.get(name) ?? fallback;
     if (
@@ -34,6 +65,7 @@ export function instantiateMaterialXSurface(
       transmission = scalar("transmission", 0);
     const film = scalar("iridescence_thickness", 100);
     return new StandardMaterial({
+      ...textures,
       baseColor: [...base, alpha],
       transparent: mode === 2 || transmission > 0,
       alphaCutoff: mode === 1 ? scalar("alpha_cutoff", 0.5) : null,
@@ -73,6 +105,7 @@ export function instantiateMaterialXSurface(
     const film = scalar("thin_film_thickness", 0.5) * 1000;
     const dispersion = scalar("transmission_dispersion_scale", 0);
     return new StandardMaterial({
+      ...textures,
       baseColor: [...base, 1],
       opacity,
       transparent: opacity < 1 || transmission > 0,
@@ -125,6 +158,7 @@ export function instantiateMaterialXSurface(
   const opacity = rgb("opacity", 1)[0],
     film = scalar("thin_film_thickness", 0);
   return new StandardMaterial({
+    ...textures,
     baseColor: [...base, 1],
     opacity,
     transparent: opacity < 1 || transmission > 0,

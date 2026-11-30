@@ -11,6 +11,10 @@ Named graph outputs may use interface inputs, constant colors and component-wise
 add, subtract, multiply, divide, power, minimum and maximum operations. Scalar
 operands broadcast across color components.
 
+MaterialX image nodes retain the resolved image URL, declared color space and
+primary or secondary texture coordinates. A constant factor can tint an image
+inside a named node graph.
+
 ## HDR JPEG XL
 
 Import `createJxlLoader` from `@fourjs/assets/jxl`. The returned first-frame

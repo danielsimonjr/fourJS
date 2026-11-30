@@ -564,6 +564,7 @@ describe("RenderBatcher — atlas grouping (W11.4)", () => {
       { blendMode: "additive" as const },
       { transparent: true },
       { depthTest: false },
+      { depthFunc: "greater" as const },
       { depthWrite: false },
       { colorWrite: false },
     ]) {

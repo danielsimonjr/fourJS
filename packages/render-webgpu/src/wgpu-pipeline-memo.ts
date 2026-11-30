@@ -57,7 +57,7 @@ export interface WgpuPipelineRequest {
   readonly vertexColors: boolean;
   readonly map: boolean;
   readonly blend: WgpuPipelineDescriptor["blend"];
-  readonly depthTest: boolean;
+  readonly depthTest: WgpuPipelineDescriptor["depthTest"];
   readonly depthWrite: boolean;
   readonly colorWrite: boolean;
   readonly topology: WgpuPipelineDescriptor["topology"];
@@ -105,7 +105,7 @@ export class WgpuPipelineMemo {
   #vertexColors = false;
   #map = false;
   #blend: WgpuPipelineDescriptor["blend"] = "none";
-  #depthTest = false;
+  #depthTest: WgpuPipelineDescriptor["depthTest"] = false;
   #depthWrite = false;
   #colorWrite = false;
   #topology: WgpuPipelineDescriptor["topology"] = "triangle-list";
@@ -304,7 +304,7 @@ export interface MutableWgpuPipelineRequest {
   vertexColors: boolean;
   map: boolean;
   blend: WgpuPipelineDescriptor["blend"];
-  depthTest: boolean;
+  depthTest: WgpuPipelineDescriptor["depthTest"];
   depthWrite: boolean;
   colorWrite: boolean;
   topology: WgpuPipelineDescriptor["topology"];
