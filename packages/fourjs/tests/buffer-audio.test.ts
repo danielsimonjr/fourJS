@@ -126,3 +126,25 @@ it("reuses the frequency spectrum and follows external FFT-size changes", () => 
   node.fftSize = 64;
   expect(analyser.getFrequencyData()).toHaveLength(32);
 });
+
+it("preserves the scheduled start across pitch and loop changes", () => {
+  const { ctx, player, voices } = fixture();
+  ctx.currentTime = 2;
+  expect(() => player.play(0, -1)).toThrow();
+  player.play(1, 3);
+  ctx.currentTime = 3;
+  player.detune = 1200;
+  expect(player.detune).toBe(1200);
+  expect(player.position).toBe(1);
+  player.setLoop(true, 1, 9);
+  expect(voices[1].start).toHaveBeenCalledWith(5, 1);
+  expect(voices[1].playbackRate.value).toBe(2);
+  ctx.currentTime = 6;
+  expect(player.position).toBe(3);
+  player.detune = -1200;
+  ctx.currentTime = 8;
+  expect(player.position).toBe(4);
+  expect(() => {
+    player.detune = Infinity;
+  }).toThrow();
+});
