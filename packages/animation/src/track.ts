@@ -196,6 +196,7 @@ const vector4Layout: ComponentLayout = {
 export const quaternionHermiteLayout: ComponentLayout = {
   size: 4,
   read: vector4Layout.read,
+  /** Normalizes the four sampled rotation components before writing the output quaternion. */
   write(from, offset, out): Quaternion {
     const x = from[offset];
     const y = from[offset + 1];
