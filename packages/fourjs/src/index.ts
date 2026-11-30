@@ -279,5 +279,4 @@ export {
 
 export type { ColladaJointControl } from "./collada-joints.js";
 
-
 export { collectLightGuide, type LightGuideOptions } from "./light-guides.js";
