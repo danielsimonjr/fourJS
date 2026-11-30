@@ -1,3 +1,4 @@
+import { morphActions, advanceMorphActions } from "./morph-playback.js";
 import { Md2Character, type Md2CharacterParts } from "./md2-character.js";
 
 /** Input can be updated in place before each simulation step. */
@@ -23,71 +24,6 @@ export type Md2Behaviors = Partial<
     string
   >
 >;
-interface Action {
-  start: number;
-  end: number;
-  last: number;
-  current: number;
-  time: number;
-  direction: number;
-  weight: number;
-  playing: boolean;
-}
-function actions(names: readonly string[]) {
-  const clips = new Map<string, Action>();
-  names.forEach((frame, index) => {
-    const name = /([a-z]+)_?\d+/i.exec(frame)?.[1];
-    if (!name) return;
-    const action = clips.get(name);
-    if (action) action.end = index;
-    else
-      clips.set(name, {
-        start: index,
-        end: index,
-        last: 0,
-        current: 0,
-        time: 0,
-        direction: 1,
-        weight: 0,
-        playing: false,
-      });
-  });
-  return clips;
-}
-
-/** Updates the old and new morph keys in clip order, retaining the previous sampled key across reversals. */
-function advance(
-  clips: Map<string, Action>,
-  weights: Float32Array,
-  delta: number,
-  fps: number,
-) {
-  for (const a of clips.values()) {
-    if (!a.playing) continue;
-    const duration = (a.end - a.start) / fps,
-      length = a.end - a.start + 1;
-    if (!duration) {
-      weights[a.start] = a.weight;
-      continue;
-    }
-    a.time = (a.time + delta * a.direction) % duration;
-    if (a.time < 0) a.time += duration;
-    const interval = duration / length;
-    const frame = a.start + Math.min(length - 1, Math.floor(a.time / interval));
-    if (frame !== a.current) {
-      weights[a.last] = 0;
-      a.last = a.current;
-      a.current = frame;
-    }
-    let mix = (a.time % interval) / interval;
-    if (a.direction < 0) mix = 1 - mix;
-    if (a.current === a.last) weights[a.current] = a.weight;
-    else {
-      weights[a.current] = mix * a.weight;
-      weights[a.last] = (1 - mix) * a.weight;
-    }
-  }
-}
 const clamp = (n: number, lo: number, hi: number) =>
   Math.max(lo, Math.min(hi, n));
 
@@ -116,7 +52,7 @@ export class Md2CharacterComplex extends Md2Character {
     this.layers = new Map(
       [this.body, ...this.parts].map((part) => [
         part,
-        actions(part.asset.frameNames),
+        morphActions(part.asset.frameNames),
       ]),
     );
     this.enableShadows(false);
@@ -237,7 +173,12 @@ export class Md2CharacterComplex extends Md2Character {
         if (active) active.direction = direction;
         if (old) old.direction = direction;
       }
-      advance(clips, part.weights, delta * this.rate, this.animationFPS);
+      advanceMorphActions(
+        clips,
+        part.weights,
+        delta * this.rate,
+        this.animationFPS,
+      );
       part.applyPose();
       if (active) active.weight = mix;
       if (old) old.weight = 1 - mix;
