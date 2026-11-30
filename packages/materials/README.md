@@ -106,3 +106,5 @@ Use `builder.unary("sqrt", source)` for componentwise square roots of floats or 
 Use `base.pow(exponent)`, `value.mod(divisor)`, and `y.atan2(x)` for componentwise binary shader math. Either scalar operand broadcasts to the width of the other operand. Modulo uses `value - divisor * floor(value / divisor)`, so a nonzero result has the divisor’s sign. Use a nonzero divisor. For portable powers use positive bases, or a zero base with a positive exponent. The two-argument angle returns radians in the appropriate quadrant. The origin has no defined angle.
 
 Use `a.distance(b)` for scalar or vector distance, `a.cross(b)` for a right-handed 3D cross product, and `incident.reflect(unitNormal)` to reflect a vector. Operands must have matching dimensions.
+
+Shader expressions also support componentwise `value.clamp(low, high)`, cubic interpolation with `value.smoothstep(low, high)`, direction refraction with `incident.refract(unitNormal, eta)`, and normal orientation with `normal.faceForward(incident, referenceNormal)`. Refraction returns a zero vector during total internal reflection.

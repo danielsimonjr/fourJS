@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { ShaderGraphBuilder } from "../src/index.js";
+import { ShaderGraphBuilder, ShaderFunction } from "../src/index.js";
 
 it("broadcasts either scalar operand and rejects inconsistent vector widths and matrices", () => {
   for (const op of ["pow", "mod", "atan2"] as const) {
@@ -53,4 +53,37 @@ it("checks the result shape and operand dimensions of geometric operations", () 
       expect(() => invalid.typeOf(left[op]([1, 2, 3]))).toThrow(op);
     }
   }
+});
+
+it("types ternary builtins and rejects incompatible vectors, bounds and ratios", () => {
+  for (const op of ["clamp", "smoothstep", "refract", "faceForward"] as const) {
+    const b = new ShaderGraphBuilder("screen");
+    const v = b.constant([1, 0, 0]);
+    const bounded = op === "clamp" || op === "smoothstep";
+    expect(b.typeOf(v[op](v, op === "faceForward" ? v : 1))).toBe("vec3");
+    if (bounded) expect(b.typeOf(b.constant(0.5)[op](0, 1))).toBe("float");
+    const bad = v[op]([1, 0], 1);
+    expect(() => b.typeOf(bad)).toThrow(op);
+  }
+});
+
+it("preserves ternary inputs through immutable reusable shader functions", () => {
+  const source = new ShaderGraphBuilder("screen");
+  const v = source.uniform("inputValue", "vec4");
+  source.output.color = v.clamp();
+  const fn = new ShaderFunction({
+    name: "bound",
+    parameters: ["inputValue"],
+    graph: source.graph(),
+  });
+  const b = new ShaderGraphBuilder("screen");
+  b.output.color = fn.call(b, b.constant([1, 0, 0, 1]));
+  const node = b.graph().nodes.at(-1);
+  expect(node?.kind).toBe("ternary");
+  if (node?.kind === "ternary")
+    expect(
+      Object.isFrozen(
+        fn.definition.graph.nodes.find((n) => n.kind === "ternary")!.inputs,
+      ),
+    ).toBe(true);
 });

@@ -19,7 +19,7 @@ import {
 /** Measures signed modulo and quadrant-aware angles with a live uniform on each backend. */
 export async function probeBinaryMath(
   backend: "webgl" | "webgpu",
-  geometric = false,
+  mode: "binary" | "geometric" | "ternary" = "binary",
 ) {
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
@@ -44,7 +44,7 @@ export async function probeBinaryMath(
     remainder.swizzle("y").add(1),
     angle,
   );
-  if (geometric) {
+  if (mode === "geometric") {
     const v = b.vec3(x, 0, 0);
     const cross = v.cross([0, 1, 0]).swizzle("z");
     const reflected = v.reflect([1, 0, 0]).swizzle("x");
@@ -53,6 +53,25 @@ export async function probeBinaryMath(
       reflected.add(3).divide(6),
       v.distance([0, 1, 0]).divide(4),
       x.distance(0).divide(4),
+    );
+  }
+  if (mode === "ternary") {
+    const scaled = b.vec2(x, x).divide(4);
+    const clamped = scaled.clamp(-0.2, [0.3, 0.5]).swizzle("x").add(0.2);
+    const smooth = scaled.smoothstep([-1, -1], 1).swizzle("x");
+    const refracted = b
+      .constant([0.6, -0.8, 0])
+      .refract([0, 1, 0], x.abs())
+      .swizzle("x");
+    const facing = b
+      .constant([1, 0, 0])
+      .faceForward(b.vec3(x, 0, 0), [1, 0, 0])
+      .swizzle("x");
+    b.output.color = b.vec4(
+      clamped,
+      smooth,
+      refracted,
+      facing.add(1).divide(2),
     );
   }
   const material = b.build({ uniforms: { value: -1.25 } });

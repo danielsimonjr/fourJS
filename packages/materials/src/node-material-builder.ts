@@ -27,6 +27,7 @@ import {
   analyzeShaderNodeType,
   type ShaderAttributeName,
   type ShaderBinaryOp,
+  type ShaderTernaryOp,
   type ShaderDomain,
   type ShaderGraph,
   type ShaderLightMember,
@@ -115,6 +116,29 @@ export class ShaderExpression {
   /** Componentwise maximum. */
   max(other: ShaderOperand): ShaderExpression {
     return this.#builder.binary("max", this, other);
+  }
+
+  /** Clamps each component between its lower and upper bounds. */
+  clamp(low: ShaderOperand = 0, high: ShaderOperand = 1): ShaderExpression {
+    return this.#builder.ternary("clamp", this, low, high);
+  }
+
+  /** Cubic interpolation from zero to one between increasing edges. */
+  smoothstep(low: ShaderOperand, high: ShaderOperand): ShaderExpression {
+    return this.#builder.ternary("smoothstep", low, high, this);
+  }
+
+  /** Refracts an incident unit vector through a unit normal with the given index ratio. */
+  refract(normal: ShaderOperand, ratio: ShaderOperand): ShaderExpression {
+    return this.#builder.ternary("refract", this, normal, ratio);
+  }
+
+  /** Orients this normal using an incident vector and reference normal. */
+  faceForward(
+    incident: ShaderOperand,
+    reference: ShaderOperand,
+  ): ShaderExpression {
+    return this.#builder.ternary("faceForward", this, incident, reference);
   }
 
   /** Euclidean distance to a point of the same dimension. */
@@ -529,6 +553,24 @@ export class ShaderGraphBuilder {
       a: blendA.nodeId,
       b: blendB.nodeId,
       t: blendT.nodeId,
+    });
+  }
+
+  /** Creates a typed three-input builtin in native shader argument order. */
+  ternary(
+    op: ShaderTernaryOp,
+    a: ShaderOperand,
+    b: ShaderOperand,
+    c: ShaderOperand,
+  ): ShaderExpression {
+    return this.push({
+      kind: "ternary",
+      op,
+      inputs: [
+        this.expression(a).nodeId,
+        this.expression(b).nodeId,
+        this.expression(c).nodeId,
+      ],
     });
   }
 
