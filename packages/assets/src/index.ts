@@ -188,6 +188,7 @@ export {
   type PcdAsset,
   type PcdLoaderOptions,
 } from "./pcd.js";
+export { createIesLoader, type IesProfile } from "./ies.js";
 export {
   createPdbLoader,
   type PdbAsset,

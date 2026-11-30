@@ -100,6 +100,10 @@ storage, including voxel grids, face records and mesh streams. Palette index
 remapping (IMAP) is unsupported. Material definitions, cameras and editor
 metadata are skipped. Surface colors and opacity come from the palette.
 
+## Photometric profiles
+
+`createIesLoader()` reads LM-63 photometric profiles into a linear, peak-normalized float image. X spans the polar angle from 0° to 180°. Azimuth wraps along Y, with one row for rotationally symmetric lamps. The result includes the measured peak in candela and any embedded tilt table.
+
 ## OpenEXR images
 
 `createExrLoader()` imports a version 2, single-part scanline image with
