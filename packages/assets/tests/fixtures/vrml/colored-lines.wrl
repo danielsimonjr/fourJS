@@ -1,0 +1,11 @@
+#VRML V2.0 utf8
+Shape {
+  appearance Appearance { material Material { emissiveColor 1 0 0 } }
+  geometry IndexedLineSet {
+    coord Coordinate { point [ -0.9 -0.6 0, 0.2 -0.6 0, 0.7 0.7 0, -0.8 0.8 0 ] }
+    coordIndex [ 0, 1, 2, -1, 2, 3, -1 ]
+    colorPerVertex FALSE
+    color Color { color [ 0 0 1, 0 1 0 ] }
+    colorIndex [ 1, 0 ]
+  }
+}
