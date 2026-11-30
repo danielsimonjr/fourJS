@@ -578,3 +578,21 @@ it("shears local geometry and gradient coordinates along either SVG axis", () =>
       parseSvgDocument(`<rect transform="${transform}" width="1" height="1"/>`),
     ).toThrow(/one angle/);
 });
+
+it("converts primitive, stroke and gradient lengths with caller-selected units and DPI", () => {
+  const xml =
+    '<svg><defs><linearGradient id="a" x1="-1in" x2="75%"/></defs><line x1="1in" y1="25.4mm" x2="120" y2="12pt" stroke-width="6pc"/><polygon points="0 0 120 0 0 120"/><path d="M0 0L120 0"/></svg>';
+  const doc = parseSvgDocument(xml, { defaultUnit: "mm", defaultDPI: 120 });
+  expect(doc.paths[0].path.polylines()[0].points[0]).toEqual({
+    x: 25.4,
+    y: 25.4,
+  });
+  expect(doc.paths[0].strokeStyle.width).toBeCloseTo(25.4);
+  expect(doc.paths[1].path.polylines()[0].points[1].x).toBeCloseTo(25.4);
+  expect(doc.paths[2].path.polylines()[0].points[1].x).toBe(120);
+  expect(doc.gradients.get("a")).toMatchObject({ x1: -25.4, x2: 0.75 });
+  expect(() => parseSvgDocument(xml, { defaultDPI: 0 })).toThrow(RangeError);
+  expect(() => parseSvgDocument(xml, { defaultDPI: Infinity })).toThrow(
+    RangeError,
+  );
+});

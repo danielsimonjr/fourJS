@@ -77,6 +77,10 @@ export interface SvgDocumentParseOptions extends SvgPathParseOptions {
    * {@link DEFAULT_MAXIMUM_SVG_DOCUMENT_LENGTH}.
    */
   readonly maximumTextLength?: number;
+  /** Physical units used for imported primitive coordinates and lengths; defaults to pixels. */
+  readonly defaultUnit?: "px" | "mm" | "cm" | "in" | "pt" | "pc";
+  /** Number of CSS pixels per inch for physical length conversion. Defaults to 90. */
+  readonly defaultDPI?: number;
 }
 
 /** The SVG `viewBox` attribute, parsed. */
@@ -172,6 +176,7 @@ export function parseSvgDocument(
     );
   }
   refuseDeclarations(svg);
+  const length = svgLengthConverter(options);
 
   const scanner = { text: svg, index: 0 };
   const paths: SvgDocumentPath[] = [];
@@ -289,7 +294,7 @@ export function parseSvgDocument(
     }
     applySvgStylesheet(tag.attributes, sheet);
     const parent = stack[stack.length - 1];
-    const current = inherit(parent, tag.attributes);
+    const current = inherit(parent, tag.attributes, length);
     if (tag.name === "svg" && viewBox === undefined) {
       viewBox = parseViewBox(tag.attributes.get("viewbox"));
     }
@@ -305,8 +310,8 @@ export function parseSvgDocument(
         targets ??= indexSvgTargets(svg);
         const target = targets.get(href.slice(1));
         if (target && !activeTargets.has(target[0])) {
-          const x = svgLength(tag.attributes.get("x"), 0);
-          const y = svgLength(tag.attributes.get("y"), 0);
+          const x = length(tag.attributes.get("x"), 0);
+          const y = length(tag.attributes.get("y"), 0);
           current.transform.multiply(
             new Matrix3().fromArray([1, 0, 0, 0, 1, 0, x, y, 1]),
           );
@@ -331,7 +336,7 @@ export function parseSvgDocument(
         }
       }
     }
-    const built = elementPath(tag.name, tag.attributes, options);
+    const built = elementPath(tag.name, tag.attributes, options, length);
     if (built !== undefined) {
       built.fillRule = current.fillRule;
       const path = applyPathTransform(built, current.transform);
@@ -360,7 +365,7 @@ export function parseSvgDocument(
   return {
     viewBox,
     paths,
-    gradients: resolveSvgGradients(definitions, parseTransform, svgLength),
+    gradients: resolveSvgGradients(definitions, parseTransform, length),
   };
 }
 
@@ -707,6 +712,7 @@ function skipElementTree(
 function inherit(
   parent: Presentation,
   attributes: Map<string, string>,
+  length: LengthReader,
 ): Presentation {
   const fill = attributes.get("fill") ?? parent.fill;
   const stroke = attributes.get("stroke") ?? parent.stroke;
@@ -721,12 +727,9 @@ function inherit(
   const inherited = parent.strokeStyle;
   const cap = attributes.get("stroke-linecap");
   const join = attributes.get("stroke-linejoin");
-  const rawLimit = Number(attributes.get("stroke-miterlimit"));
+  const rawLimit = length(attributes.get("stroke-miterlimit"), NaN);
   const strokeStyle = {
-    width: Math.max(
-      0,
-      svgLength(attributes.get("stroke-width"), inherited.width),
-    ),
+    width: Math.max(0, length(attributes.get("stroke-width"), inherited.width)),
     lineCap:
       cap === "round" || cap === "square" || cap === "butt"
         ? cap
@@ -746,7 +749,10 @@ function inherit(
   function opacity(name: string, inherited: number) {
     const value = attributes.get(name);
     if (!value) return inherited;
-    const number = parseFloat(value);
+    const number = length(
+      value.endsWith("%") ? value.slice(0, -1) : value,
+      NaN,
+    );
     return Number.isFinite(number)
       ? Math.max(0, Math.min(1, number))
       : inherited;
@@ -763,24 +769,27 @@ function inherit(
   };
 }
 
-/** SVGLoader's default conversion from physical lengths to user pixels is 90 DPI. */
-function svgLength(raw: string | undefined, fallback: number): number {
-  if (!raw) return fallback;
-  const match =
-    /^([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)(px|in|cm|mm|pt|pc)?$/i.exec(
-      raw.trim(),
+type LengthReader = (raw: string | undefined, fallback: number) => number;
+
+function svgLengthConverter(options: SvgDocumentParseOptions): LengthReader {
+  const dpi = options.defaultDPI ?? 90;
+  const target = options.defaultUnit ?? "px";
+  const perInch = { px: dpi, mm: 25.4, cm: 2.54, in: 1, pt: 72, pc: 6 };
+  if (!Number.isFinite(dpi) || dpi <= 0 || !Object.hasOwn(perInch, target))
+    throw new RangeError(
+      "SVG length conversion requires a supported defaultUnit and positive finite defaultDPI.",
     );
-  if (!match) return fallback;
-  const scale: Record<string, number> = {
-    px: 1,
-    in: 90,
-    cm: 90 / 2.54,
-    mm: 90 / 25.4,
-    pt: 90 / 72,
-    pc: 15,
+  return (raw, fallback) => {
+    if (!raw) return fallback;
+    const match =
+      /^([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)(px|in|cm|mm|pt|pc)?$/i.exec(
+        raw.trim(),
+      );
+    if (!match) return fallback;
+    const source = (match[2]?.toLowerCase() ?? "px") as keyof typeof perInch;
+    const value = Number(match[1]) * (perInch[target] / perInch[source]);
+    return Number.isFinite(value) ? value : fallback;
   };
-  const width = Number(match[1]) * scale[(match[2] ?? "px").toLowerCase()];
-  return Number.isFinite(width) ? width : fallback;
 }
 
 function parseFillRule(value: string | undefined): FillRule | undefined {
@@ -819,7 +828,10 @@ function elementPath(
   name: string,
   attributes: Map<string, string>,
   options: SvgPathParseOptions,
+  length: LengthReader,
 ): Path | undefined {
+  const coord = (name: string, fallback = 0) =>
+    attrNumber(attributes, name, fallback, length);
   switch (name) {
     case "path": {
       const d = attributes.get("d");
@@ -832,17 +844,17 @@ function elementPath(
       });
     }
     case "rect":
-      return rectPath(attributes);
+      return rectPath(coord);
     case "circle":
-      return circlePath(attributes);
+      return circlePath(coord);
     case "ellipse":
-      return ellipsePath(attributes);
+      return ellipsePath(coord);
     case "line":
-      return linePath(attributes);
+      return linePath(coord);
     case "polyline":
-      return polyPath(attributes, false);
+      return polyPath(attributes, false, length("1", 1));
     case "polygon":
-      return polyPath(attributes, true);
+      return polyPath(attributes, true, length("1", 1));
     default:
       return undefined;
   }
@@ -851,13 +863,14 @@ function elementPath(
 function attrNumber(
   attributes: Map<string, string>,
   name: string,
-  fallback = 0,
+  fallback: number,
+  length: LengthReader,
 ): number {
   const raw = attributes.get(name);
   if (raw === undefined || raw.trim() === "") {
     return fallback;
   }
-  const value = svgLength(raw, NaN);
+  const value = length(raw, NaN);
   if (!Number.isFinite(value)) {
     throw new SyntaxError(
       `parseSvgDocument: ${name} must be a finite number; got ${raw} (§85).`,
@@ -866,11 +879,12 @@ function attrNumber(
   return value;
 }
 
-function rectPath(attributes: Map<string, string>): Path | undefined {
-  const x = attrNumber(attributes, "x");
-  const y = attrNumber(attributes, "y");
-  const width = attrNumber(attributes, "width");
-  const height = attrNumber(attributes, "height");
+type ShapeCoordinate = (name: string, fallback?: number) => number;
+function rectPath(coord: ShapeCoordinate): Path | undefined {
+  const x = coord("x");
+  const y = coord("y");
+  const width = coord("width");
+  const height = coord("height");
   if (width === 0 || height === 0) {
     return undefined;
   }
@@ -879,8 +893,8 @@ function rectPath(attributes: Map<string, string>): Path | undefined {
       "parseSvgDocument: rect width and height must be non-negative (§85).",
     );
   }
-  const rx = attrNumber(attributes, "rx", attrNumber(attributes, "ry"));
-  const ry = attrNumber(attributes, "ry", rx);
+  const rx = coord("rx", coord("ry"));
+  const ry = coord("ry", rx);
   if (rx < 0 || ry < 0)
     throw new SyntaxError("SVG rectangle corner radii must be non-negative.");
   if (rx || ry) {
@@ -922,10 +936,10 @@ function rectPath(attributes: Map<string, string>): Path | undefined {
     .close();
 }
 
-function circlePath(attributes: Map<string, string>): Path | undefined {
-  const cx = attrNumber(attributes, "cx");
-  const cy = attrNumber(attributes, "cy");
-  const r = attrNumber(attributes, "r");
+function circlePath(coord: ShapeCoordinate): Path | undefined {
+  const cx = coord("cx");
+  const cy = coord("cy");
+  const r = coord("r");
   if (r === 0) {
     return undefined;
   }
@@ -937,11 +951,11 @@ function circlePath(attributes: Map<string, string>): Path | undefined {
   return new Path().ellipse(cx, cy, r, r, 0, 0, Math.PI * 2);
 }
 
-function ellipsePath(attributes: Map<string, string>): Path | undefined {
-  const cx = attrNumber(attributes, "cx");
-  const cy = attrNumber(attributes, "cy");
-  const rx = attrNumber(attributes, "rx");
-  const ry = attrNumber(attributes, "ry");
+function ellipsePath(coord: ShapeCoordinate): Path | undefined {
+  const cx = coord("cx");
+  const cy = coord("cy");
+  const rx = coord("rx");
+  const ry = coord("ry");
   if (rx === 0 || ry === 0) {
     return undefined;
   }
@@ -953,23 +967,24 @@ function ellipsePath(attributes: Map<string, string>): Path | undefined {
   return new Path().ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
 }
 
-function linePath(attributes: Map<string, string>): Path {
-  const x1 = attrNumber(attributes, "x1");
-  const y1 = attrNumber(attributes, "y1");
-  const x2 = attrNumber(attributes, "x2");
-  const y2 = attrNumber(attributes, "y2");
+function linePath(coord: ShapeCoordinate): Path {
+  const x1 = coord("x1");
+  const y1 = coord("y1");
+  const x2 = coord("x2");
+  const y2 = coord("y2");
   return new Path().moveTo(x1, y1).lineTo(x2, y2);
 }
 
 function polyPath(
   attributes: Map<string, string>,
   closed: boolean,
+  scale: number,
 ): Path | undefined {
   const raw = attributes.get("points");
   if (raw === undefined || raw.trim() === "") {
     return undefined;
   }
-  const numbers = readNumberList(raw);
+  const numbers = readNumberList(raw).map((n) => n * scale);
   if (numbers.length < 4 || numbers.length % 2 !== 0) {
     throw new SyntaxError(
       "parseSvgDocument: points must be pairs of numbers (§85).",
