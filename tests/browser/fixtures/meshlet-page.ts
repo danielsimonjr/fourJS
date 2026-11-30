@@ -3,9 +3,14 @@ import {
   buildMeshletLODs,
   buildMeshlets,
 } from "@fourjs/geometry";
+import { Vector3 } from "@fourjs/math";
 import { UnlitMaterial } from "@fourjs/materials";
 import { RenderTarget } from "@fourjs/render";
-import { WebgpuRenderer } from "@fourjs/render-webgpu";
+import {
+  WebgpuRenderer,
+  type WgpuComputeBuffer,
+  type ComputeBufferOptions,
+} from "@fourjs/render-webgpu";
 import {
   OrthographicCamera,
   Scene,
@@ -19,7 +24,17 @@ export async function probeMeshletDraws() {
   const canvas = document.createElement("canvas");
   canvas.width = 48;
   canvas.height = 24;
-  const renderer = new WebgpuRenderer();
+  class TestRenderer extends WebgpuRenderer {
+    commands?: WgpuComputeBuffer;
+    override createComputeBuffer(
+      options: ComputeBufferOptions,
+    ): WgpuComputeBuffer {
+      const buffer = super.createComputeBuffer(options);
+      if (options.indirect) this.commands = buffer;
+      return buffer;
+    }
+  }
+  const renderer = new TestRenderer();
   await renderer.initialize({ canvas });
   renderer.resize(48, 24);
   const target = new RenderTarget({ width: 48, height: 24 }),
@@ -87,16 +102,18 @@ export async function probeMeshletDraws() {
   const scene = new Scene();
   const result = [];
   try {
-    for (const [x, budget] of [
-      [0, 0],
-      [0, 16],
-      [-3.5, 0],
-      [0, 0],
+    for (const [x, budget, angle] of [
+      [0, 0, 0],
+      [0, 16, 0],
+      [-3.5, 0, 0],
+      [0, 0, Math.PI],
+      [0, 0, 0],
     ]) {
       const frames = [];
       for (const draw of [gpu, cpu]) {
         scene.add(draw.mesh);
         draw.mesh.position.set(x, 0, 0);
+        draw.mesh.rotation.setFromAxisAngle(new Vector3(0, 1, 0), angle);
         draw.update(camera, 24, { maxPixelError: budget, cullBackfaces: true });
         resolveWorldTransforms(scene);
         renderer.render(scene, [view], undefined, target);
@@ -104,7 +121,11 @@ export async function probeMeshletDraws() {
         scene.remove(draw.mesh);
       }
       const [a, b] = frames;
+      const words = new Uint32Array(
+        await renderer.readComputeBuffer(renderer.commands!),
+      );
       result.push({
+        counts: [...words.filter((_, i) => i % 5 === 0)],
         equal: a.every((v, i) => v === b[i]),
         red: [12, 24, 36].map((col) => a[4 * (11 * 48 + col)]),
       });
