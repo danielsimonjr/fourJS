@@ -230,7 +230,7 @@ export interface EmittedWgslNodeShader {
   /** Reachable sampler names, reflection order (§33). */
   readonly textures: readonly string[];
   readonly viewDimensions?: readonly string[];
-  readonly vertexTextures?: boolean;
+  readonly vertexTextures?: readonly number[];
   /**
    * The vertex streams a surface pipeline binds, **in slot order** —
    * `"position"` always first, then whichever of `"normal"`/`"uv"`/`"color"`
@@ -804,8 +804,15 @@ fn matcapUv(position:vec3<f32>, normal:vec3<f32>, eye:vec3<f32>)->vec2<f32> {
     blockBytes,
     blockGroup: NODE_SURFACE_BLOCK_GROUP,
     viewDimensions,
-    vertexTextures: graph.nodes.some(
-      (node, i) => node.kind === "texture" && analysis.offsetReachable[i],
+    vertexTextures: textures.flatMap((name, index) =>
+      graph.nodes.some(
+        (node, i) =>
+          node.kind === "texture" &&
+          node.name === name &&
+          analysis.offsetReachable[i],
+      )
+        ? [index]
+        : [],
     ),
     textureGroup: textures.length > 0 ? NODE_SURFACE_TEXTURE_GROUP : null,
   };
@@ -1688,7 +1695,7 @@ export class WgpuNodePipelineStore
     count: number,
     depthIndex = -1,
     viewDimensions?: readonly string[],
-    vertexTextures = false,
+    vertexTextures?: readonly number[],
   ): GpuBindGroupLayout {
     const key =
       count +
@@ -1696,19 +1703,21 @@ export class WgpuNodePipelineStore
       depthIndex +
       ":" +
       (viewDimensions?.join(",") ?? "") +
-      (vertexTextures ? ":vertex" : "");
+      ":" +
+      (vertexTextures?.join(",") ?? "");
     const existing = this.#textureLayouts.get(key);
     if (existing !== undefined) {
       return existing;
     }
     const entries = [];
     for (let index = 0; index < count; index += 1) {
+      const visibility =
+        GPU_SHADER_STAGE.FRAGMENT |
+        (vertexTextures?.includes(index) ? GPU_SHADER_STAGE.VERTEX : 0);
       entries.push(
         {
           binding: index * 2,
-          visibility:
-            GPU_SHADER_STAGE.FRAGMENT |
-            (vertexTextures ? GPU_SHADER_STAGE.VERTEX : 0),
+          visibility,
           texture: {
             sampleType: index === depthIndex ? "depth" : "float",
             viewDimension: viewDimensions?.[index] ?? "2d",
@@ -1716,9 +1725,7 @@ export class WgpuNodePipelineStore
         },
         {
           binding: index * 2 + 1,
-          visibility:
-            GPU_SHADER_STAGE.FRAGMENT |
-            (vertexTextures ? GPU_SHADER_STAGE.VERTEX : 0),
+          visibility,
           sampler: { type: "filtering" },
         },
       );
@@ -1998,7 +2005,7 @@ export class WgpuNodePipelineStore
     count: number,
     depthIndex = -1,
     viewDimensions?: readonly string[],
-    vertexTextures = false,
+    vertexTextures?: readonly number[],
   ): GpuBindGroup {
     const layout = this.#textureLayout(
       count,
