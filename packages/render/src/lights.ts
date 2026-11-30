@@ -1024,8 +1024,15 @@ function collectFrom(node: Node, out: SceneLights): void {
     lightOnLayer(node)
   ) {
     const probe = node as LightProbe;
-    out.hasLightProbe = true;
-    probe.addDiffuseCoefficients(out.probeCoefficients);
+    if (
+      "addAmbientColor" in probe &&
+      typeof probe.addAmbientColor === "function"
+    ) {
+      probe.addAmbientColor(out.ambientColor);
+    } else {
+      out.hasLightProbe = true;
+      probe.addDiffuseCoefficients(out.probeCoefficients);
+    }
   } else if (isHemisphereLightSource(node)) {
     if (!out.hasHemisphereLight && lightOnLayer(node)) {
       writeHemisphereLight(node, out);

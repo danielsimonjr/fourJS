@@ -206,6 +206,8 @@ function buildLighting(
     result = result.add(direct(l, radiance));
   }
   if (classic) {
+    // Scene lights are packed in native diffuse units (Three intensity / π).
+    result = result.multiply(Math.PI);
     const emission = g.uniform("emissive", "vec3");
     result = result.add(
       classic.emissiveMap
