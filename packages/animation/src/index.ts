@@ -180,3 +180,7 @@ export {
   type ActionLoop,
   type AnimationActionEvent,
 } from "./action.js";
+
+export { createSmoothTrack, type SmoothTrackEnding } from "./smooth-track.js";
+
+export { serializeAnimationClip, parseAnimationClip } from "./clip-json.js";
