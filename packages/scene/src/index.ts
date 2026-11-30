@@ -122,4 +122,5 @@ export {
   resolveWorldTransforms,
 } from "./world-transforms.js";
 
+export { PlanarReflectionCamera } from "./planar-reflection.js";
 export { StereoCamera, type StereoCameraOptions } from "./stereo-camera.js";

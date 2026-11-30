@@ -16,6 +16,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 - Focus a scene at a camera-space distance on WebGL and WebGPU, with adjustable aperture and blur radius.
 
+### 2026-11-29 — world-space clipping planes
+
+- Clip mesh primitives by material across color, depth, picking and shadow draws, including skinned and morphed meshes.
+
 ### 2026-11-29 — 3D LUT grading
 
 - WebGL and WebGPU color-grade render targets with loaded numeric or image LUTs, preserving alpha, color domains and HDR output.

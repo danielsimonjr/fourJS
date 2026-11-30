@@ -63,3 +63,9 @@ export {
   TrianglePickSurface,
   samplePickAttribute,
 } from "./triangle-data.js";
+
+export {
+  selectRectangle,
+  type SelectionRectangle,
+  type RectangleCandidate,
+} from "./rectangle-selection.js";

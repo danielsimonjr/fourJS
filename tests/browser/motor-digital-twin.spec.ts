@@ -652,6 +652,8 @@ test.describe("examples/flagship/motor-digital-twin (§119)", () => {
     await openTwin(page);
     await runTo(page, 120);
 
+    await clickControl(page, "pause");
+    expect((await readStatus(page))["paused"]).toBe("true");
     const before = await shoot(page);
     const angleBefore = Number((await readStatus(page))["angle"]);
 
@@ -666,17 +668,16 @@ test.describe("examples/flagship/motor-digital-twin (§119)", () => {
       "no steel frame pixels in the machine bay",
     ).toBeGreaterThan(8000);
 
-    // The rotation, in pixels — sampled three times rather than once, and the
-    // **largest** difference taken, because the rotor is six-fold symmetric.
-    // At 200 rpm a whole number of twentieths of a second is a whole number of
-    // 60° steps, so a single badly-timed sample can find the vanes almost back
-    // where they started and see only the balance weight move (measured: 1 911
-    // changed pixels at that phase, against ~9 000 half a vane-pitch away).
-    // Three samples 180 ms apart cannot all land on a repeat.
+    // Sample consecutive fixed solver steps while the displayed pose is held.
+    // Wall-clock waits could alias all three screenshots onto the same vane.
     let changed = 0;
     let angularTravel = 0;
-    for (let sample = 0; sample < 3; sample += 1) {
-      await waitForFrames(page, framesFor(0.18));
+    for (
+      let sample = 0;
+      sample < 6 && (changed <= 2500 || angularTravel <= 0.05);
+      sample++
+    ) {
+      await clickControl(page, "step");
       const after = await shoot(page);
       changed = Math.max(changed, changedIn(before, after, MACHINE_BAY));
       const delta = Number((await readStatus(page))["angle"]) - angleBefore;

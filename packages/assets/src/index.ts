@@ -279,6 +279,13 @@ export {
 } from "./bvh.js";
 
 export {
+  createNrrdLoader,
+  sliceNrrd,
+  nrrdWorldPoint,
+  type NrrdVolume,
+} from "./nrrd.js";
+
+export {
   createTdsLoader,
   type TdsAsset,
   type TdsMesh,
