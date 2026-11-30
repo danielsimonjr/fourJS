@@ -81,10 +81,11 @@ async function probe(
     clearColor: [0, 0, 0, 1] as [number, number, number, number],
   };
   const passes = createLensflarePasses({ source, target, view, flare });
-  async function frame() {
+  const scratch = new RenderTarget({ width: 96, height: 64 });
+  async function frame(chain = passes) {
     resolveWorldTransforms(scene);
     renderer.render(scene, [view], undefined, source);
-    for (const pass of passes) renderer.renderEffect(pass);
+    for (const pass of chain) renderer.renderEffect(pass);
     const bytes = new Uint8Array(await renderer.readPixels(target));
     return [64, 48, 32, 37, 11].map((x) =>
       Array.from(bytes.slice((32 * 96 + x) * 4, (32 * 96 + x) * 4 + 3)),
@@ -102,11 +103,28 @@ async function probe(
     const outside = await frame();
     flare.position.set(0.5, 0, 2);
     const behind = await frame();
-    return { clear, blocked, partial, outside, behind };
+    const other = new Lensflare();
+    other.position.set(-0.5, 0, -4);
+    other.addElement(new LensflareElement(texture, 8, 0, [1, 0, 0]));
+    scene.add(other);
+    flare.position.set(0.5, 0, -4);
+    const chain = createLensflarePasses({
+      source,
+      target,
+      view,
+      flare: [flare, other],
+      scratch: [scratch],
+    });
+    const combined = await frame(chain);
+    wall.position.set(0.5, 0, -2);
+    wall.visible = true;
+    const isolated = await frame(chain);
+    return { clear, blocked, partial, outside, behind, combined, isolated };
   } finally {
     renderer.dispose();
     source.dispose();
     target.dispose();
+    scratch.dispose();
     texture.dispose();
     geometry.dispose();
     material.dispose();

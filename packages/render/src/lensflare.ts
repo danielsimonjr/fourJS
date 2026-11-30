@@ -36,12 +36,13 @@ export class Lensflare extends Group {
 
 /** Options for compositing a source and its elements over a resolved camera view. */
 export interface LensflareOptions {
-  readonly flare: Lensflare;
+  /** One source or a collection sharing the same scene depth and camera view. */
+  readonly flare: Lensflare | readonly Lensflare[];
   readonly view: Viewport;
   /** Scene color and sampleable depth, recorded from the same view. */
   readonly source: RenderTarget;
   readonly target?: RenderTarget | null;
-  /** Caller-owned intermediate color surfaces. Seven to twelve elements need one; larger collections need two. */
+  /** Caller-owned color surfaces. Two batches need one intermediate; larger collections alternate between two. */
   readonly scratch?: readonly RenderTarget[];
 }
 
@@ -116,7 +117,15 @@ export function createLensflarePasses(
   options: LensflareOptions,
 ): EffectRenderPass[] {
   const { source, view, flare, target = null, scratch = [] } = options;
-  const batches = Math.ceil(flare.elements.length / 6);
+  const groups = (flare instanceof Lensflare ? [flare] : flare).flatMap(
+    (node) => {
+      const slices = [];
+      for (let i = 0; i < node.elements.length; i += 6)
+        slices.push({ node, elements: node.elements.slice(i, i + 6) });
+      return slices;
+    },
+  );
+  const batches = groups.length;
   const intermediate = scratch.slice(0, Math.max(0, Math.min(2, batches - 1)));
   if (
     !source.depthTexture ||
@@ -148,13 +157,13 @@ export function createLensflarePasses(
       Math.max(1, Math.round(view.height * sy)) / source.height,
     ];
   }
-  function light() {
-    for (let p: Node | null = flare; p; p = p.parent)
+  function light(node: Lensflare) {
+    for (let p: Node | null = node; p; p = p.parent)
       if (!p.visible || !p.enabled) return [0, 0, 0, 0];
-    if (!(flare.layers & (view.layerMask ?? view.camera.layers)))
+    if (!(node.layers & (view.layerMask ?? view.camera.layers)))
       return [0, 0, 0, 0];
-    resolveWorldTransform(flare);
-    const m = flare.transform.worldMatrix.elements;
+    resolveWorldTransform(node);
+    const m = node.transform.worldMatrix.elements;
     view.camera.updateViewMatrix();
     pos.set(m[12], m[13], m[14], 1).applyMatrix4(view.camera.viewMatrix);
     if (pos.z > 0) return [0, 0, 0, 0];
@@ -185,10 +194,10 @@ export function createLensflarePasses(
   }
   const passes: EffectRenderPass[] = [];
   for (let batch = 0; batch < batches; batch++) {
-    const elements = flare.elements.slice(batch * 6, batch * 6 + 6);
+    const { node, elements } = groups[batch];
     const uniforms: Record<string, number | readonly number[]> = {
       get light() {
-        return light();
+        return light(node);
       },
       get pixel() {
         return [1 / source.width, 1 / source.height];

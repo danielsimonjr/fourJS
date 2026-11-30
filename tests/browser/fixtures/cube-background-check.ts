@@ -57,6 +57,8 @@ export function registerCubeBackgroundTest(): void {
       ]);
       for (const pixels of [r.blocked, r.outside, r.behind])
         expect(pixels).toEqual(Array(5).fill(black));
+      expect(r.combined[2]).toEqual([255, 0, 255]);
+      expect(r.isolated).toEqual([black, black, [255, 0, 0], black, black]);
       expect(r.partial[0][0]).toBeGreaterThan(0);
       expect(r.partial[0][0]).toBeLessThan(255);
       expect(r.partial[1][1]).toBe(r.partial[0][0]);
