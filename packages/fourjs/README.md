@@ -383,3 +383,6 @@ For a DAE with an active kinematics scene, `instantiateCollada(asset).joints` ma
 Use `instantiateMaterialXSurface(surface)` to convert a surface from
 `createMaterialXLoader()` into a native physical material. It maps base color,
 metalness, roughness, emission, coat, sheen, transmission, opacity and thin film.
+For `open_pbr_surface`, the importer converts thin-film micrometers to nanometers,
+normalizes coat reflectance and preserves thin-walled transmission. For
+`gltf_pbr`, it applies glTF metallic defaults and opaque, masked or blended alpha.
