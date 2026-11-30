@@ -1,3 +1,7 @@
+import {
+  graphDisplacedPosition,
+  type GraphDisplacementOptions,
+} from "./graph-displacement.js";
 import { graphTextureUv } from "./graph-texture-uv.js";
 import type { MaterialOptions } from "./material.js";
 import { NodeMaterialBuilder } from "./node-material-builder.js";
@@ -6,7 +10,8 @@ import type { TextureUvTransform } from "./texture-uv-transform.js";
 import type { MaterialTexture } from "./texture.js";
 
 /** World-space reference, radial interval and optional alpha-masked surface. */
-export interface DistanceMaterialOptions extends MaterialOptions {
+export interface DistanceMaterialOptions
+  extends MaterialOptions, GraphDisplacementOptions {
   /** World-space point from which to measure distance. Defaults to the origin. */
   referencePosition?: readonly [number, number, number];
   /** Radial distance encoded as red zero. Defaults to 0.5. */
@@ -20,13 +25,6 @@ export interface DistanceMaterialOptions extends MaterialOptions {
   /** Base texture alpha multiplied by alphaMap green. */
   map?: MaterialTexture;
   alphaMap?: MaterialTexture;
-  /** Red-channel displacement sampled per vertex along its normalized object-space normal. */
-  displacementMap?: MaterialTexture;
-  /** Multiplier for sampled displacement. Defaults to one. */
-  displacementScale?: number;
-  /** Offset added after scaling. Defaults to zero. */
-  displacementBias?: number;
-  displacementMapTransform?: TextureUvTransform;
   mapTransform?: TextureUvTransform;
   alphaMapTransform?: TextureUvTransform;
 }
@@ -69,26 +67,17 @@ export function createDistanceMaterial(
     referencePosition,
     distanceRange: [nearDistance, farDistance],
   };
-  let position = b.attribute("position");
-  if (displacementMap) {
-    if (
-      !Number.isFinite(displacementScale) ||
-      !Number.isFinite(displacementBias)
-    )
-      throw new RangeError("Expected finite displacement scale and bias.");
-    textures.displacementMap = displacementMap;
-    uniforms.displacement = [displacementScale, displacementBias];
-    const factor = b.uniform("displacement", "vec2");
-    const height = b
-      .sampler("displacementMap", graphTextureUv(b, displacementMapTransform))
-      .level(0)
-      .swizzle("x")
-      .multiply(factor.swizzle("x"))
-      .add(factor.swizzle("y"));
-    const offset = b.attribute("normal").normalize().multiply(height);
-    b.output.positionOffset = offset;
-    position = b.interpolate(position.add(offset));
-  }
+  const position = graphDisplacedPosition(
+    b,
+    {
+      displacementMap,
+      displacementScale,
+      displacementBias,
+      displacementMapTransform,
+    },
+    textures,
+    uniforms,
+  );
   const world = b.modelMatrix().multiply(b.vec4(position, 1)).swizzle("xyz");
   const range = b.uniform("distanceRange", "vec2"),
     near = range.swizzle("x");

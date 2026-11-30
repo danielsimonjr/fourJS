@@ -431,6 +431,9 @@ it("imports r187 authored matcaps, albedo UV state and default capture without a
   albedo.channel = 1;
   const source = new THREE.MeshMatcapMaterial({
     matcap: capture,
+    displacementMap: albedo,
+    displacementScale: 1.5,
+    displacementBias: -0.25,
     map: albedo,
     vertexColors: true,
   });
@@ -439,6 +442,10 @@ it("imports r187 authored matcaps, albedo UV state and default capture without a
     resolveTexture: () => tex,
   }).material;
   expect(imported.kind).toBe("node");
+  if (imported.kind !== "node") throw Error("Expected graph material");
+  expect(imported.getTexture("displacementMap")).toBe(tex);
+  expect([...imported.getUniform("displacement")]).toEqual([1.5, -0.25]);
+  expect(imported.reflection.attributes).toContain("uv1");
   imported.dispose();
   expect(tex.disposed).toBe(false);
   expect(
