@@ -397,13 +397,7 @@ const BINARY_OPERATORS: Readonly<Record<string, string>> = {
   divide: "/",
 };
 
-/**
- * A `min`/`max`/`step` call with WGSL's matching-type rule satisfied: the
- * scalar operand of a mixed pair is splat to the vector type — the identical
- * componentwise arithmetic GLSL's `genType` overloads perform implicitly
- * (module header, spelling divergence 1). `dot` never mixes (the IR requires
- * two vectors of one size), so it passes through the equal-types arm.
- */
+/** Emits a componentwise binary builtin with equal-width arguments. Floor-based modulo follows GLSL mod. */
 function builtinCall(
   op: string,
   left: string,
@@ -411,12 +405,12 @@ function builtinCall(
   right: string,
   rightType: ShaderValueType,
 ): string {
-  if (leftType === rightType) {
-    return `${op}(${left}, ${right})`;
+  if (leftType !== rightType) {
+    if (leftType === "float") left = `${WGSL_TYPES[rightType]}(${left})`;
+    else right = `${WGSL_TYPES[leftType]}(${right})`;
   }
-  return leftType === "float"
-    ? `${op}(${WGSL_TYPES[rightType]}(${left}), ${right})`
-    : `${op}(${left}, ${WGSL_TYPES[leftType]}(${right}))`;
+  if (op === "mod") return `(${left} - ${right} * floor(${left} / ${right}))`;
+  return `${op}(${left}, ${right})`;
 }
 
 /** The WGSL expression computing `node`, referencing locals `n<id>`. */
