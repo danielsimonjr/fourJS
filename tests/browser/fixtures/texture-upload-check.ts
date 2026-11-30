@@ -126,6 +126,33 @@ export function registerTextureUploadTest(): void {
       }
     }
   });
+  test("PBR tinted dielectric and mixed-metal diffuse energy matches r187", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "retroreflection-page.mjs",
+      "[data-retroreflection=ready]",
+    );
+    const rows = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            retroreflectionProbe(
+              gpu: boolean,
+              dielectric: boolean,
+            ): Promise<number[][]>;
+          }
+        ).retroreflectionProbe(gpu, true),
+      info.project.name === "webgpu",
+    );
+    for (const [actual, expected] of rows)
+      expect(
+        Math.abs(actual - expected),
+        JSON.stringify(rows),
+      ).toBeLessThanOrEqual(3);
+    expect(rows[2][0] - rows[0][0]).toBeGreaterThan(10);
+  });
   test("PBR retroreflection matches r187 as the light crosses the mirror direction", async ({
     page,
   }, info) => {

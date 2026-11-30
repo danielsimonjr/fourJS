@@ -18,7 +18,7 @@ import {
 } from "@fourjs/scene";
 
 /** Compare an oblique reflecting surface under a near-camera or mirror-direction light. */
-window.retroreflectionProbe = async (gpu) => {
+window.retroreflectionProbe = async (gpu, dielectric = false) => {
   registerStandardPipeline();
   const renderer = gpu ? new WebgpuRenderer() : new WebglRenderer();
   await renderer.initialize({ canvas: document.createElement("canvas") });
@@ -85,7 +85,17 @@ window.retroreflectionProbe = async (gpu) => {
   referenceSky.needsUpdate = true;
   const rows = [];
   try {
-    for (const angle of [0, 2 * Math.asin(0.6), -1]) {
+    if (dielectric) {
+      material.roughness = rm.roughness = 0.85;
+      material.ior = rm.ior = 3;
+      material.specularColor[0] = 1;
+      material.specularColor[1] = 0.35;
+      material.specularColor[2] = 0;
+      rm.specularColor.setRGB(1, 0.35, 0);
+      light.intensity = 0.8;
+      rl.intensity = light.intensity * Math.PI;
+    }
+    for (const angle of dielectric ? [0, 0.85] : [0, 2 * Math.asin(0.6), -1]) {
       if (angle === -1) {
         light.intensity = rl.intensity = 0;
         material.roughness = rm.roughness = 0.18;
@@ -100,7 +110,8 @@ window.retroreflectionProbe = async (gpu) => {
       );
       rl.position.set(Math.sin(angle), 0, Math.cos(angle));
       for (const weight of [0, 0.5, 1, 0]) {
-        material.retroreflectivity = rm.retroreflectivity = weight;
+        if (dielectric) material.metalness = rm.metalness = weight * 0.6;
+        else material.retroreflectivity = rm.retroreflectivity = weight;
         rm.needsUpdate = true;
         resolveWorldTransforms(scene);
         renderer.render(
@@ -115,7 +126,8 @@ window.retroreflectionProbe = async (gpu) => {
           expected = new Uint8Array(32 * 32 * 4);
         ref.readRenderTargetPixels(rt, 0, 0, 32, 32, expected);
         const center = (16 * 32 + 16) * 4;
-        rows.push([native[center], expected[center]]);
+        for (let channel = 0; channel < (dielectric ? 3 : 1); channel++)
+          rows.push([native[center + channel], expected[center + channel]]);
       }
     }
     return rows;
