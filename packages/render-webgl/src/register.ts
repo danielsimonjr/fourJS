@@ -92,3 +92,35 @@ export function registerWebglRenderer(
     registry,
   );
 }
+
+/** Creates and releases a scratch WebGL2 context, optionally testing its drawing-buffer color space. */
+export function probeWebgl2Context(
+  colorSpace?: "srgb" | "display-p3",
+): boolean {
+  type Context = {
+    drawingBufferColorSpace?: string;
+    getExtension(name: "WEBGL_lose_context"): { loseContext(): void } | null;
+  };
+  type Canvas = { getContext(name: "webgl2"): Context | null };
+  const host = globalThis as typeof globalThis & {
+    document?: { createElement(tag: "canvas"): Canvas };
+    OffscreenCanvas?: new (width: number, height: number) => Canvas;
+  };
+  try {
+    const canvas =
+      host.document?.createElement("canvas") ??
+      (host.OffscreenCanvas && new host.OffscreenCanvas(1, 1));
+    const context = canvas?.getContext("webgl2");
+    if (!context) return false;
+    try {
+      if (colorSpace === undefined) return true;
+      if (!("drawingBufferColorSpace" in context)) return false;
+      context.drawingBufferColorSpace = colorSpace;
+      return context.drawingBufferColorSpace === colorSpace;
+    } finally {
+      context.getExtension("WEBGL_lose_context")?.loseContext();
+    }
+  } catch {
+    return false;
+  }
+}

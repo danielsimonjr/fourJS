@@ -22,6 +22,7 @@ import {
   withHostGpu,
 } from "../../../tests/integration/helpers/recording-gpu.js";
 import {
+  probeWebgpuAdapter,
   WebgpuRenderer,
   isWebgpuSupported,
   registerWebgpuRenderer,
@@ -159,4 +160,20 @@ describe("registerWebgpuRenderer", () => {
       ).rejects.toThrow(/no adapter/u);
     });
   });
+});
+
+it("distinguishes adapter access from the synchronous registry prefilter", async () => {
+  expect(await withHostGpu(undefined, probeWebgpuAdapter)).toBe(false);
+  expect(await withHostGpu(createRecordingGpu().gpu, probeWebgpuAdapter)).toBe(
+    true,
+  );
+  expect(
+    await withHostGpu({ requestAdapter: async () => null }, probeWebgpuAdapter),
+  ).toBe(false);
+  expect(
+    await withHostGpu(
+      { requestAdapter: () => Promise.reject(new Error("adapter denied")) },
+      probeWebgpuAdapter,
+    ),
+  ).toBe(false);
 });

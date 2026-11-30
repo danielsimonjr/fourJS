@@ -107,3 +107,12 @@ export function registerWebgpuRenderer(
     registry,
   );
 }
+
+/** Checks whether the host can supply a WebGPU adapter without allocating a device. */
+export async function probeWebgpuAdapter(): Promise<boolean> {
+  try {
+    return Boolean(await hostGpu()?.requestAdapter());
+  } catch {
+    return false;
+  }
+}
