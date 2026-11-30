@@ -262,6 +262,20 @@ export function registerCubeBackgroundTest(): void {
       expect(v.error, JSON.stringify(values)).toBeLessThanOrEqual(3);
     expect(values[0].centerColors[0]).not.toEqual(values[1].centerColors[0]);
   });
+  test("subsurface thickness scattering matches the r187 shader for front and back lights", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "subsurface-page.ts", "[data-subsurface='ready']");
+    const values = await page.evaluate(
+      (gpu) => window.subsurfaceProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    for (const v of values)
+      expect(v.error, JSON.stringify(values)).toBeLessThanOrEqual(2);
+    expect(values[0].samples[1][0]).toBeGreaterThan(
+      values[0].samples[0][0] + 40,
+    );
+  });
   test("toon lighting samples signed light angles and a mutable red-channel ramp without mesh UVs", async ({
     page,
   }, info) => {
