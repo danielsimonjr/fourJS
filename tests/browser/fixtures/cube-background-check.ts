@@ -373,6 +373,26 @@ export function registerCubeBackgroundTest(): void {
         pixels.join(","),
       ).toBeLessThanOrEqual(1);
   });
+  test("compute storage drives fragment colors directly like r187 TSL", async ({
+    page,
+  }, info) => {
+    test.skip(
+      info.project.name !== "webgpu",
+      "Requires GPU storage and compute pipelines.",
+    );
+    await loadProbe(
+      page,
+      "computed-storage-page.ts",
+      "[data-computed-storage='ready']",
+    );
+    const { frames, fallback } = await page.evaluate(() =>
+      window.computedStorageProbe(),
+    );
+    for (const { actual, expected } of frames) expect(actual).toEqual(expected);
+    expect(frames[0].actual[1]).toBe(64);
+    expect(frames[1].actual[1]).toBe(191);
+    expect(fallback).toEqual(Array(16).fill(255));
+  });
   test("runtime scalar conditions select per-fragment values like r187 TSL", async ({
     page,
   }, info) => {
