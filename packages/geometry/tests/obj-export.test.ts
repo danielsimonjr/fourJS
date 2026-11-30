@@ -68,3 +68,15 @@ describe("ASCII OBJ export", () => {
     geometry.dispose();
   });
 });
+
+it("preserves object names in readers that share one name for groups and objects", () => {
+  const geometry = new BufferGeometry({ positions });
+  const text = exportObj([
+    { geometry, objectName: "plate", groups: ["parts"] },
+    { geometry, objectName: "hinge" },
+  ]);
+  const declarations = text
+    .split("\n")
+    .filter((s) => s.startsWith("o ") || s.startsWith("g "));
+  expect(declarations).toEqual(["g parts", "o plate", "g ", "o hinge"]);
+});
