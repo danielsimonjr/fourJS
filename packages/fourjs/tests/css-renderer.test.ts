@@ -136,3 +136,30 @@ it("creates elements lazily from the browser document", () => {
     vi.unstubAllGlobals();
   }
 });
+
+it("allows a visible label to set its anchor before placement and inspect its parent afterward", () => {
+  const host = new Element(),
+    renderer = new CSS2DRenderer({ element: host }),
+    scene = new Group(),
+    camera = new PerspectiveCamera(),
+    label = new CSS2DObject(new Element());
+  label.position.set(0, 0, -4);
+  scene.add(label);
+  renderer.setSize(200, 100);
+  const before = vi.fn(() => {
+      label.center.set(0, 1);
+    }),
+    after = vi.fn(() => {
+      expect(label.element.parentNode).toBe(host);
+      expect(label.element.style.transformOrigin).toBe("0% 100%");
+    });
+  label.onBeforeRender = before;
+  label.onAfterRender = after;
+  renderer.render(scene, camera);
+  expect(before).toHaveBeenCalledWith(renderer, scene, camera);
+  expect(after).toHaveBeenCalledWith(renderer, scene, camera);
+  label.position.set(0, 0, 4);
+  renderer.render(scene, camera);
+  expect(before).toHaveBeenCalledTimes(1);
+  expect(after).toHaveBeenCalledTimes(1);
+});

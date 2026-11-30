@@ -53,6 +53,18 @@ function div(): CssElement {
 }
 
 class CssObject<E extends CssElement = DefaultElement> extends Node {
+  /** Invoked after this element becomes visible and before its transform is written. */
+  onBeforeRender?: (
+    renderer: CssOverlay<CssElement>,
+    scene: Node,
+    camera: Camera,
+  ) => void;
+  /** Invoked after the visible element has been transformed and mounted. */
+  onAfterRender?: (
+    renderer: CssOverlay<CssElement>,
+    scene: Node,
+    camera: Camera,
+  ) => void;
   constructor(readonly element: E = div() as E) {
     super();
     element.style.position = "absolute";
@@ -104,8 +116,10 @@ class CssOverlay<E extends CssElement = DefaultElement> {
   protected visit<T extends CssObject<CssElement>>(
     root: Node,
     host: CssElement,
+    camera: Camera,
     match: (n: Node) => n is T,
-    draw: (obj: T, visible: boolean) => boolean,
+    isVisible: (obj: T) => boolean,
+    draw: (obj: T) => void,
   ) {
     this.host = host;
     const current = new Set<CssObject<CssElement>>();
@@ -113,10 +127,14 @@ class CssOverlay<E extends CssElement = DefaultElement> {
     const visit = (node: Node, visible: boolean): boolean => {
       visible = visible && node.visible && node.enabled;
       if (match(node)) {
-        const shown = draw(node, visible);
+        const shown = visible && isVisible(node);
         node.element.style.display = shown ? "" : "none";
-        if (shown && node.element.parentNode !== host)
-          host.append(node.element);
+        if (shown) {
+          node.onBeforeRender?.(this, root, camera);
+          draw(node);
+          if (node.element.parentNode !== host) host.append(node.element);
+          node.onAfterRender?.(this, root, camera);
+        }
         if (node.element.parentNode === host) current.add(node);
       }
       let contains = false;
@@ -182,29 +200,30 @@ export class CSS2DRenderer<
     this.visit(
       root,
       this.domElement,
+      camera,
       (n): n is CSS2DObject => n instanceof CSS2DObject,
-      (node, visible) => {
-        const label = node;
+      (node) => {
         position.setFromMatrixPosition(node.transform.worldMatrix);
-        if (visible && this.sortObjects)
+        if (this.sortObjects)
           sorted.push({
-            node: label,
+            node,
             distance: position.distanceToSquared(eye),
           });
         clip.set(position.x, position.y, position.z, 1).applyMatrix4(vp);
-        if (
-          !visible ||
-          !(clip.w > 0 && clip.z >= -clip.w && clip.z <= clip.w) ||
-          !layersMatch(node.layers, camera.layers)
-        )
-          return false;
+        return (
+          clip.w > 0 &&
+          clip.z >= -clip.w &&
+          clip.z <= clip.w &&
+          layersMatch(node.layers, camera.layers)
+        );
+      },
+      (label) => {
         const { x, y } = label.center;
         const style = label.element.style;
         style.transformOrigin = `${x * 100}% ${y * 100}%`;
         const px = ((clip.x / clip.w + 1) * this.width) / 2,
           py = ((1 - clip.y / clip.w) * this.height) / 2;
         style.transform = `translate(${-100 * x}%, ${-100 * y}%) translate(${px}px, ${py}px) rotate(${-label.rotation2D}rad)`;
-        return true;
       },
     );
     sorted.sort(
@@ -285,9 +304,10 @@ export class CSS3DRenderer<
     this.visit(
       root,
       this.cameraLayer,
+      camera,
       (n): n is CSS3DObject => n instanceof CSS3DObject,
-      (node, visible) => {
-        if (!visible || !layersMatch(node.layers, camera.layers)) return false;
+      (node) => layersMatch(node.layers, camera.layers),
+      (node) => {
         let matrix = node.transform.worldMatrix;
         if (node instanceof CSS3DSprite) {
           const position = new Vector3(),
@@ -303,7 +323,6 @@ export class CSS3DRenderer<
         }
         node.element.style.transform =
           "translate(-50%,-50%) " + cssMatrix(matrix, false);
-        return true;
       },
     );
   }
