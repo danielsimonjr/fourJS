@@ -1064,9 +1064,7 @@ vec3 hemisphereAmbient(float normalLength, vec3 n) {
     indirect = max(indirect, vec3(0.0));
   }
   if ((useHemisphere & 1) == 0) return indirect;
-  float w = normalLength > 0.0
-    ? clamp(0.5 * dot(n, hemisphereUp) + 0.5, 0.0, 1.0)
-    : 0.5;
+  float w = clamp(0.5 * dot(n, hemisphereUp) + 0.5, 0.0, 1.0);
   return indirect + mix(hemisphereGround, hemisphereSky, w);
 }
 `;
@@ -1674,9 +1672,7 @@ void main() {
   float len = length(vNormal);
   vec3 n = len > 0.0 ? vNormal / len : vec3(0.0);
   if (!gl_FrontFacing) n = -n;
-  float diffuse = len > 0.0
-    ? max(dot(n, -lightDirection), 0.0)
-    : 0.0;
+  float diffuse = max(dot(n, -lightDirection), 0.0);
   vec4 base = color;
   if (useMap) {
     base *= texture(map, vUv);
