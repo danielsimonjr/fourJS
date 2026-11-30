@@ -1015,6 +1015,19 @@ export function registerCubeBackgroundTest(): void {
       [blue, blue, blue, blue].flat(),
     ]);
   });
+  test("bounded continue skips just the current update like r187 TSL", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "shader-mat2-page.ts", "[data-shader-mat2='ready']");
+    const frames = await page.evaluate(
+      (gpu) => window.shaderMat2Probe(gpu, false, true, false, true),
+      info.project.name === "webgpu",
+    );
+    for (const { actual, expected } of frames) expect(actual).toEqual(expected);
+    expect(frames[0].actual.filter((_, i) => i % 4 === 0)).toEqual([
+      84, 129, 100, 68,
+    ]);
+  });
   test("bounded early exit freezes the accumulator like r187 TSL Break", async ({
     page,
   }, info) => {

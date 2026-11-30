@@ -50,6 +50,17 @@ import { integerSampleType, type MaterialTexture } from "./texture.js";
  */
 export type ShaderOperand = ShaderExpression | number | readonly number[];
 
+/** A per-iteration predicate authored from the current accumulator and zero-based index. */
+type FoldPredicate = (value: ShaderExpression, index: number) => ShaderOperand;
+
+/** Optional conditions tested before applying a bounded fold's update. */
+export interface ShaderFoldControl {
+  /** End accumulation for this fragment on the first nonzero result. */
+  readonly breakBefore?: FoldPredicate;
+  /** Skip this iteration's update on a nonzero result, then test the next iteration. */
+  readonly continueBefore?: FoldPredicate;
+}
+
 /**
  * A handle to one node of one builder's graph-in-progress. Obtained from the
  * builder's source methods; combined with the fluent methods below. Handles
@@ -798,7 +809,7 @@ export class ShaderGraphBuilder {
     maximum: number,
     initial: ShaderOperand,
     update: (value: ShaderExpression, index: number) => ShaderOperand,
-    breakBefore?: (value: ShaderExpression, index: number) => ShaderOperand,
+    control?: FoldPredicate | ShaderFoldControl,
   ): ShaderExpression {
     if (
       !Number.isSafeInteger(maximum) ||
@@ -812,6 +823,10 @@ export class ShaderGraphBuilder {
     if (this.typeOf(limit) !== "float")
       throw new RangeError("Shader fold count must be scalar.");
     let value = this.expression(initial);
+    const breakBefore =
+      typeof control === "function" ? control : control?.breakBefore;
+    const continueBefore =
+      typeof control === "object" ? control.continueBefore : undefined;
     let running: ShaderExpression | undefined;
     for (let i = 0; i < maximum; i++) {
       let active = this.constant(i + 1).step(limit);
@@ -820,6 +835,8 @@ export class ShaderGraphBuilder {
         running = stop.choose(0, running ?? 1);
         active = active.multiply(running);
       }
+      if (continueBefore)
+        active = this.expression(continueBefore(value, i)).choose(0, active);
       value = active.choose(update(value, i), value);
       if (this.nodeCount > MAX_SHADER_GRAPH_NODES)
         throw new RangeError("Shader fold exceeds the graph node budget.");

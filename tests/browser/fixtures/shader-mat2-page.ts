@@ -27,6 +27,7 @@ import {
   Loop,
   If,
   Break,
+  Continue,
   int,
   select,
   uv,
@@ -38,6 +39,7 @@ async function probe(
   runtimeSelect = false,
   runtimeFold = false,
   earlyExit = false,
+  skipIteration = false,
 ) {
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
@@ -45,7 +47,7 @@ async function probe(
   await native.initialize({ canvas: document.createElement("canvas") });
   const ref = new THREE.WebGPURenderer({
     canvas: document.createElement("canvas"),
-    forceWebGL: true,
+    forceWebGL: skipIteration ? !gpu : true,
   });
   await ref.init();
   // r187's uniform uploader omits Matrix2Uniform. Assemble the TSL matrix
@@ -81,15 +83,30 @@ async function probe(
   if (runtimeFold) {
     mat.fragmentNode = Fn(() => {
       const sum = vec2(0.0625, 0.125).toVar();
-      const limit = earlyExit
-        ? int(4)
-        : int(gate.add(uv().x.mul(4)).clamp(0, 4));
+      const limit =
+        earlyExit || skipIteration
+          ? int(4)
+          : int(gate.add(uv().x.mul(4)).clamp(0, 4));
       Loop(limit, ({ i }) => {
         if (earlyExit) {
           const stopAt = gate.add(uv().x.mul(4).floor());
           If(float(i).equal(stopAt).or(sum.x.greaterThanEqual(0.3)), () => {
             Break();
           });
+        }
+        if (skipIteration) {
+          If(sum.x.greaterThanEqual(0.3), () => {
+            Break();
+          });
+          const skipAt = gate.add(uv().x.mul(4).floor());
+          If(
+            float(i)
+              .equal(skipAt)
+              .or(sum.x.lessThan(0.04).and(float(i).equal(1))),
+            () => {
+              Continue();
+            },
+          );
         }
         sum.assign(sum.mul(0.5).add(vec2(float(i).mul(0.125), 0.25)));
       });
@@ -149,7 +166,7 @@ async function probe(
           .uniform("gate", "float")
           .add(b.uv().swizzle("x").multiply(4));
         const sum = b.fold(
-          earlyExit ? 4 : count,
+          earlyExit || skipIteration ? 4 : count,
           4,
           [0.0625, 0.125],
           (value, i) => value.multiply(0.5).add([i * 0.125, 0.25]),
@@ -162,7 +179,22 @@ async function probe(
                   .compare("==", i)
                   .choose(1, value.swizzle("x").compare(">=", 0.3));
               }
-            : undefined,
+            : skipIteration
+              ? {
+                  breakBefore: (value) => value.swizzle("x").compare(">=", 0.3),
+                  continueBefore: (value, i) => {
+                    const skipAt = b
+                      .uniform("gate", "float")
+                      .add(b.uv().swizzle("x").multiply(4).floor());
+                    return skipAt
+                      .compare("==", i)
+                      .choose(
+                        1,
+                        i === 1 ? value.swizzle("x").compare("<", 0.04) : 0,
+                      );
+                  },
+                }
+              : undefined,
         );
         b.output.color = b.vec4(sum, 0, 1);
       }
