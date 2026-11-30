@@ -697,3 +697,5 @@ Choose a named sequence with `setAnimation`, select a weapon or skin by index, t
 Use `createMeshesFromMaterialGroups(geometry, materials)` to turn material slots into independently editable mesh children, ordered by slot. Each child owns its extracted geometry and shares the supplied material. The source geometry keeps its original groups and indices. Attach the returned group under the desired scene transform and dispose the extracted geometries when finished.
 
 Use `createMultiMaterialObject(geometry, materials)` to layer the entire geometry once per material. Its children share the original geometry, so subsequent vertex edits affect every layer.
+
+`createSvgSolidPaintMaterial(entry, "fill" | "stroke")` builds an owned, double-sided unlit material from SVG paint. It uses inherited fill or stroke opacity and the overall opacity with r187's material semantics. Missing fill defaults to black. An absent stroke, `none`, or a paint-server URL returns `undefined`. Gradient fills use `bakeSvgFillTexture()`. Dispose the returned material after use.

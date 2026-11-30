@@ -8,7 +8,7 @@
  * runs.
  */
 
-import { bakeSvgFillTexture } from "fourJS";
+import { bakeSvgFillTexture, createSvgSolidPaintMaterial } from "fourJS";
 import { SVGLoader } from "three/addons/loaders/SVGLoader.js";
 import {
   parseSvgDocument,
@@ -39,6 +39,7 @@ interface Probe {
 
 declare global {
   interface Window {
+    compareSvgSolidPaint(): boolean;
     compareSvgRoundedRects(): boolean;
     compareSvgUses(): boolean;
     compareSvgGradientBake(): boolean;
@@ -236,5 +237,43 @@ window.compareSvgRoundedRects = () => {
         )
       );
     })
+  );
+};
+
+window.compareSvgSolidPaint = () => {
+  const xml = `<svg xmlns="http://www.w3.org/2000/svg"><style>.ink{fill-opacity:.25;stroke-opacity:.7}</style><g class="ink" opacity=".6" fill="#7d593d" stroke="#4dab9b"><line x2="4"/><line x2="4" opacity="0" fill-opacity="0"/><line x2="4" style="opacity:.8;stroke-opacity:1.2" fill="none"/></g></svg>`;
+  const actual = parseSvgDocument(xml).paths,
+    ref = new SVGLoader().parse(xml).paths;
+  type RefMat = {
+    color: { toArray(): number[] };
+    opacity: number;
+    side: number;
+    depthWrite: boolean;
+    transparent: boolean;
+    dispose(): void;
+  };
+  const loader = SVGLoader as unknown as {
+    createFillMaterial(p: unknown): RefMat | null;
+    createStrokeMaterial(p: unknown): RefMat | null;
+  };
+  return ref.every((p, i) =>
+    (["fill", "stroke"] as const).every((channel) => {
+      const a = createSvgSolidPaintMaterial(actual[i], channel),
+        b =
+          channel === "fill"
+            ? loader.createFillMaterial(p)
+            : loader.createStrokeMaterial(p);
+      if (!a || !b) return !a && !b;
+      const ok =
+        b.color.toArray().every((v, j) => Math.abs(v - a.color[j]) < 1e-6) &&
+        a.opacity === b.opacity &&
+        a.side === "double" &&
+        b.side === 2 &&
+        a.transparent === b.transparent &&
+        a.depthWrite === b.depthWrite;
+      a.dispose();
+      b.dispose();
+      return ok;
+    }),
   );
 };

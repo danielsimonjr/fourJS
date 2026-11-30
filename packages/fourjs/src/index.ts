@@ -474,3 +474,5 @@ export {
   createMeshesFromMaterialGroups,
   createMultiMaterialObject,
 } from "./material-mesh-groups.js";
+
+export { createSvgSolidPaintMaterial } from "./svg-solid-paint.js";
