@@ -133,6 +133,10 @@ Pass `MeshoptDecoder` from `meshoptimizer/decoder` as `createGltfLoader({ meshop
 
 Pass `{ gaussianSplats: decodeGltfGaussianSplats }` to `createGltfLoader` for `KHR_gaussian_splatting` ellipse primitives. Each decoded primitive exposes local covariance, RGBA, the authored Rec.709 display encoding and unquantized RGB spherical harmonics through degree three. `instantiateGltf` builds a native `GaussianSplatMesh`; call its `updateSplats(camera, width, height, depthRange)` before drawing each camera view. An optional extension falls back to ordinary points when the decoder is omitted.
 
+## glTF height maps
+
+The glTF loader supports `EXT_materials_bump`, including signed bump factors and transformed texture coordinates. An authored tangent-space normal texture takes precedence when the material specifies both.
+
 ## glTF WebP and AVIF images
 
 Pass `decodeWebp` or `decodeAvif` to `createGltfLoader` to enable
@@ -293,4 +297,6 @@ Standalone layers can provide a `readExternalLayer` resolver.
 USD prims expose authored variant sets separately. Composition applies the
 authored selections, and `variantSelections` can override a set by prim path. Layer time offsets, scales and different time code rates compose into the stage timeline.
 
-The glTF loader supports `EXT_materials_bump`, including signed bump factors and transformed texture coordinates. An authored tangent-space normal texture takes precedence when the material specifies both.
+`createPdbLoader()` reads fixed-column PDB atom coordinates and CONECT bonds. Its `atoms` and `bonds` streams can each construct a native BufferGeometry. Atom serials and element names retain file order. Use `model` to select a numbered MODEL from a multi-model structure.
+
+Atom colors use the [Jmol element palette](https://jmol.sourceforge.net/jscolors/) in linear RGB, with opaque alpha.
