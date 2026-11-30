@@ -710,14 +710,15 @@ function validateCompressed(
   const { width, height, levels } = source;
   if (
     !levels?.length ||
-    (source.dimension !== "array" &&
+    (source.dimension !== "cube" &&
+      source.dimension !== "array" &&
       ((source.dimension ?? "2d") !== "2d" || source.depth !== undefined)) ||
     source.data !== undefined ||
     source.mipmaps
   )
     throw new RangeError(
       format +
-        ": supply authored 2D or array mip levels without data or generated mips.",
+        ": supply authored 2D, cube or array mip levels without data or generated mips.",
     );
   if (width % blockWidth || height % blockHeight)
     reject(`dimensions must be multiples of ${blockWidth} by ${blockHeight}.`);

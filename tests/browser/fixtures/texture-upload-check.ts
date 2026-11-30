@@ -160,6 +160,24 @@ export function registerTextureUploadTest(): void {
       foreignRejected: true,
     });
   });
+  test("compressed cube faces and authored levels sample like r187", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "compressed-cube-page.ts",
+      "[data-compressed-cube='ready']",
+    );
+    const values = await page.evaluate(
+      (gpu) => window.compressedCubeProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    test.skip(values === null, "BC1 compressed cube textures unavailable");
+    expect(values).toHaveLength(12);
+    expect(new Set(values!.map((v) => v.reference.join(","))).size).toBe(6);
+    for (const result of values!)
+      expect(result.native).toEqual(result.reference);
+  });
   test("negotiates compressed texture formats and samples authored block mips", async ({
     page,
   }, info) => {

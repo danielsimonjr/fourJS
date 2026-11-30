@@ -629,7 +629,7 @@ export class TextureCache {
         : undefined;
     const compressedLevels =
       compressedEntry !== undefined &&
-      (target === GL.TEXTURE_2D ||
+      (target !== GL.TEXTURE_2D_ARRAY ||
         (gl as CompressedUpload).compressedTexImage3D) &&
       queryCompressedFormats(gl).includes(carried.format!)
         ? carried.levels!
@@ -697,7 +697,19 @@ export class TextureCache {
               0,
               bytes,
             );
-          else
+          else if (target === GL.TEXTURE_CUBE_MAP) {
+            const faceBytes = bytes.length / 6;
+            for (let face = 0; face < 6; face++)
+              ctx.compressedTexImage2D!(
+                GL.TEXTURE_CUBE_MAP_POSITIVE_X + face,
+                level,
+                code,
+                width,
+                height,
+                0,
+                bytes.subarray(face * faceBytes, (face + 1) * faceBytes),
+              );
+          } else
             ctx.compressedTexImage3D!(
               target,
               level,
