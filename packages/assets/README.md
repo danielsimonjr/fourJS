@@ -4,6 +4,13 @@ Asset system. Part of [fourJS](../../README.md).
 
 Implements the MVP tier of §76–78 in [`docs/SPECIFICATION.md`](../../docs/SPECIFICATION.md); shipped in Phase 11 (§113a).
 
+`createMaterialXLoader()` reads named MaterialX surface materials linked to
+`standard_surface` definitions. Authored scalar and color values may be literal
+inputs or references to top-level constant nodes.
+Named graph outputs may use interface inputs, constant colors and component-wise
+add, subtract, multiply, divide, power, minimum and maximum operations. Scalar
+operands broadcast across color components.
+
 ## HDR JPEG XL
 
 Import `createJxlLoader` from `@fourjs/assets/jxl`. The returned first-frame
@@ -363,9 +370,6 @@ The loader reads ISO 21496-1 binary and Adobe XMP gain metadata, single- and thr
 
 Load an MTL file with `createMtlLoader()` and look up each OBJ draw range’s `material` in the returned map. Materials retain authored RGB values, shininess, opacity, optical density and illumination model. Texture bindings preserve filenames relative to the MTL file, UV offsets and scales, clamp mode, bump strength and sample range.
 
-`createMaterialXLoader()` reads named MaterialX surface materials linked to
-`standard_surface` definitions. Authored scalar and color values may be literal
-inputs or references to top-level constant nodes.
-Named graph outputs may use interface inputs, constant colors and component-wise
-add, subtract, multiply, divide, power, minimum and maximum operations. Scalar
-operands broadcast across color components.
+Use `createFbxLoader()` to read object-space mesh definitions from ASCII FBX 7.x.
+Each mesh carries its FBX identifier, name, control-point positions and triangulated
+indices. Scene placement, surface layers, deformers and binary FBX require further decoding.
