@@ -1,16 +1,12 @@
+import { writeGaussianCovariance } from "./gaussian-splat.js";
 import {
-  writeGaussianCovariance,
-  type GaussianSplatAsset,
-} from "./gaussian-splat.js";
-import { asObject, readFloats, refuse, type ParseContext } from "./gltf.js";
+  asObject,
+  readFloats,
+  refuse,
+  type GltfGaussianSplats,
+  type ParseContext,
+} from "./gltf.js";
 
-/** Local-space Gaussian splats and the authored display encoding of their reconstructed colors. */
-export interface GltfGaussianSplats extends GaussianSplatAsset {
-  readonly colorSpace: "srgb_rec709_display" | "lin_rec709_display";
-  readonly sphericalHarmonicsDegree: number;
-  /** Per-splat, increasing real SH order, RGB triplets including unquantized DC. */
-  readonly sphericalHarmonics: Float32Array;
-}
 const extension = "KHR_gaussian_splatting";
 
 /** Opt-in decoder for ellipse primitives. Pass as createGltfLoader's gaussianSplats option. */

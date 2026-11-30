@@ -116,10 +116,7 @@
  * precedent, one level up: data below the seam, assembly above it).
  */
 
-import type {
-  decodeGltfGaussianSplats,
-  GltfGaussianSplats,
-} from "./gltf-gaussian-splats.js";
+import type { GaussianSplatAsset } from "./gaussian-splat.js";
 import type {
   DracoAttributeIds,
   DracoDecoder,
@@ -243,6 +240,23 @@ export type GltfPrimitiveMode = "triangles" | "lines" | "points";
 
 /** An animation channel's target transform channel (§17). */
 export type GltfChannelPath = "translation" | "rotation" | "scale" | "weights";
+
+/** Local-space Gaussian splats and the authored display encoding of their reconstructed colors. */
+export interface GltfGaussianSplats extends GaussianSplatAsset {
+  readonly colorSpace: "srgb_rec709_display" | "lin_rec709_display";
+  readonly sphericalHarmonicsDegree: number;
+  /** Per-splat, increasing real SH order, RGB triplets including unquantized DC. */
+  readonly sphericalHarmonics: Float32Array;
+}
+/** Hook for an optional Gaussian ellipse primitive decoder. */
+type GltfGaussianDecoder = (
+  context: ParseContext,
+  record: Record<string, unknown>,
+  positions: Float32Array,
+  indices: Uint16Array | Uint32Array | undefined,
+  attributeIndex: (key: string) => number | null,
+  where: string,
+) => GltfGaussianSplats | undefined;
 
 /** One primitive's decoded vertex streams, in the geometry layer's layout. */
 export interface GltfPrimitiveRecord {
@@ -566,7 +580,7 @@ export interface GltfAnimationRecord {
 /** Construction options for {@link createGltfLoader}. */
 export interface GltfLoaderOptions {
   /** Enable KHR_gaussian_splatting by passing decodeGltfGaussianSplats. */
-  readonly gaussianSplats?: typeof decodeGltfGaussianSplats;
+  readonly gaussianSplats?: GltfGaussianDecoder;
   /**
    * Transport for **external** buffer and image URIs (`.bin` files, image
    * files), resolved against the asset's own URL — the same {@link FetchLike}
@@ -1313,7 +1327,7 @@ type NormalizedPolicy = "none" | "unsigned" | "all" | "scale";
  * options, so helper signatures stay legible.
  */
 export interface ParseContext {
-  readonly gaussianSplats?: typeof decodeGltfGaussianSplats;
+  readonly gaussianSplats?: GltfGaussianDecoder;
   remainingSparseBytes: number;
   /** Remaining bytes for indices generated from strip, loop and fan primitives. */
   remainingAssemblyBytes: number;
@@ -1912,7 +1926,7 @@ interface ResolvedOptions {
   readonly maximumExpansionRatio: number | undefined;
   readonly maximumWorkingBytes: number | undefined;
   readonly decodeText: TextDecodeLike | undefined;
-  readonly gaussianSplats?: typeof decodeGltfGaussianSplats;
+  readonly gaussianSplats?: GltfGaussianDecoder;
   readonly dracoDecoder: DracoDecoder | undefined;
   readonly basisTranscoder: BasisTranscoder | undefined;
   readonly supportedFormats: readonly BasisTextureFormat[] | undefined;
