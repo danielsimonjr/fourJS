@@ -168,7 +168,7 @@ export function resolveMaterialSide(
 
 function validSide(value: MaterialSide): MaterialSide {
   if (value !== "front" && value !== "back" && value !== "double")
-    throw new RangeError("Unknown material side: " + value);
+    throw new RangeError("Unknown material side: " + String(value));
   return value;
 }
 
