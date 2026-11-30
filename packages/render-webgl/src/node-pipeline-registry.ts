@@ -77,11 +77,6 @@ export type NodeItemMaterial = NodeRenderItem["material"];
  * per context; any number of materials share it.
  */
 export interface NodeMaterialProgram {
-  /** Present only when the live surface graph samples directional shadow visibility. */
-  readonly shadow?: Pick<
-    import("./gl-program.js").ShadowUniforms,
-    "uploadView" | "setReceiving"
-  >;
   /** Draws a native geometry range, returning the submitted instance count. */
   drawSurface(
     record: import("./gl-geometry.js").GeometryRecord,
@@ -154,7 +149,7 @@ export interface NodeMaterialProgram {
    * Uploads one material's §57 opacity and every reflected uniform value —
    * the per-draw half of RFC 0001 Q3's per-material tier.
    */
-  setMaterial(material: NodeItemMaterial): void;
+  setMaterial(material: NodeItemMaterial, shadowLights?: SceneLights): void;
 
   /**
    * Uploads one uniform by name (the §70 graph-effect path, whose values live

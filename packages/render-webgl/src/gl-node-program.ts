@@ -686,7 +686,8 @@ export class GlNodeProgram implements NodeMaterialProgram, Disposable {
 
   /** Whether the graph reads the §68 light block (the renderer then calls {@link setLights}). */
   readonly usesLights: boolean;
-  readonly shadow?: ShadowUniforms;
+  readonly #shadow?: ShadowUniforms;
+  #shadowStamp = -2;
 
   readonly #lightBindings: readonly LightBinding[];
 
@@ -741,7 +742,7 @@ export class GlNodeProgram implements NodeMaterialProgram, Disposable {
     try {
       this.#gl = gl;
       if (emitted.directionalShadow)
-        this.shadow = ShadowUniforms.resolve(gl, program, "node-material");
+        this.#shadow = ShadowUniforms.resolve(gl, program, "node-material");
       if (emitted.customAttributes)
         this.#named = new GlNamedAttributes(gl, emitted.customAttributes);
       this.#uniformRecords = emitted.uniforms;
@@ -937,7 +938,15 @@ export class GlNodeProgram implements NodeMaterialProgram, Disposable {
     this.#time = seconds;
   }
 
-  setMaterial(material: NodeItemMaterial): void {
+  setMaterial(material: NodeItemMaterial, lights?: SceneLights): void {
+    if (this.#shadow) {
+      const receiving = !!lights && lights.shadowCascadeCount > 0;
+      if (receiving && this.#shadowStamp !== this.viewStamp) {
+        this.#shadow.uploadView(lights);
+        this.#shadowStamp = this.viewStamp;
+      }
+      this.#shadow.setReceiving(receiving);
+    }
     // Defensive, like every §57 read in the backend: a structural double that
     // predates the field reports `undefined`, which must mean the default.
     const opacity = material.opacity ?? 1;

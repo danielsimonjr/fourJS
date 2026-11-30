@@ -2827,18 +2827,12 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
             if (nodeProgram.viewStamp !== nodeViewStamp) {
               nodeProgram.setViewProjection(viewProjection);
               nodeProgram.setTime(this.renderTime);
-              if (shadowActive) nodeProgram.shadow?.uploadView(sceneLights);
               if (nodeProgram.usesLights) {
                 const eye = view.camera.transform.worldMatrix.elements;
                 nodeProgram.setLights(sceneLights, eye[12], eye[13], eye[14]);
               }
               nodeProgram.viewStamp = nodeViewStamp;
             }
-            nodeProgram.shadow?.setReceiving(
-              shadowActive &&
-                sceneLights.shadowCascadeCount > 0 &&
-                item.receiveShadow,
-            );
             nodeProgram.bindTextures();
             if (samplers.length > 0) {
               if (samplers.length > nodeUnitsBound) {
@@ -2851,7 +2845,10 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               mapUnitActive = true;
               boundMapTexture = null;
             }
-            nodeProgram.setMaterial(nodeMaterial);
+            nodeProgram.setMaterial(
+              nodeMaterial,
+              shadowActive && item.receiveShadow ? sceneLights : undefined,
+            );
             nodeProgram.setModel(item.worldMatrix);
             const instances = nodeProgram.drawSurface(nodeRecord, item);
             if (statistics !== null && instances > 0) {
