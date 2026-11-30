@@ -44,7 +44,7 @@ test("serializes privileged main-only work after verification and preserves the 
   assert.equal(publish.needs, "ci");
   assert.equal(
     publish.if,
-    "github.ref == 'refs/heads/main' && needs.ci.outputs.superseded != 'true'",
+    "github.ref == 'refs/heads/main' && needs.ci.outputs.verified == 'true' && needs.ci.outputs.superseded != 'true'",
   );
   assert.deepEqual(publish.concurrency, {
     group: "release",
@@ -109,29 +109,49 @@ test("accepts the verified SHA, skips an older SHA and fails closed when main ca
   assert.equal(result, "");
 });
 
-test("preflights only validated main pushes in the existing read-only aggregate and forwards its output", () => {
+test("release consumes all verification results without queuing a status runner", () => {
   const aggregate = ci.jobs.ci;
-  const tip = aggregate.steps.at(-1);
+  assert.equal(aggregate.if, "always() && !inputs.release_verification");
   assert.equal(
-    aggregate.steps.at(-2).run,
+    aggregate.steps.at(-1).run,
     'test "$RESULTS" = success,success,success',
   );
+  assert.deepEqual(ci.permissions, { contents: "read" });
+  const tip = ci.jobs.checks.steps.at(-1);
   assert.equal(tip.id, "tip");
-  assert.equal(
-    tip.if,
-    "inputs.check_release_tip && github.event_name == 'push' && github.ref == 'refs/heads/main'",
-  );
-  assert.equal(ci.on.workflow_call.inputs.check_release_tip.default, false);
-  assert.equal(release.jobs.ci.with.check_release_tip, true);
-  assert.deepEqual(aggregate.permissions, { contents: "read" });
-  assert.equal(
-    aggregate.outputs.superseded,
-    "${{ steps.tip.outputs.superseded }}",
-  );
-  assert.equal(
-    ci.on.workflow_call.outputs.superseded.value,
-    "${{ jobs.ci.outputs.superseded }}",
-  );
+  assert.equal(tip.if, "inputs.release_verification");
+  assert.equal(ci.on.workflow_call.inputs.release_verification.default, false);
+  assert.equal(release.jobs.ci.with.release_verification, true);
+  for (const job of [ci.jobs.unit, ci.jobs.browser])
+    assert.deepEqual(job.steps.at(-1), tip);
+  const gates = ci.on.workflow_call.outputs.superseded.value;
+  const verified = ci.on.workflow_call.outputs.verified.value;
+  for (const job of ["checks", "unit"]) {
+    assert.equal(
+      ci.jobs[job].outputs.superseded,
+      "${{ steps.tip.outputs.superseded }}",
+    );
+    assert.equal(
+      ci.jobs[job].outputs.verified,
+      "${{ steps.tip.outputs.verified }}",
+    );
+    assert.ok(verified.includes("jobs." + job + ".outputs.verified == 'true'"));
+    assert.ok(gates.includes("jobs." + job + ".outputs.superseded == 'true'"));
+  }
+  for (const shard of ci.jobs.browser.strategy.matrix.shard) {
+    const v = "verified_" + shard;
+    assert.equal(
+      ci.jobs.browser.outputs[v],
+      "${{ steps.tip.outputs." + v + " }}",
+    );
+    assert.ok(verified.includes("jobs.browser.outputs." + v + " == 'true'"));
+    const key = "superseded_" + shard;
+    assert.equal(
+      ci.jobs.browser.outputs[key],
+      "${{ steps.tip.outputs." + key + " }}",
+    );
+    assert.ok(gates.includes("jobs.browser.outputs." + key + " == 'true'"));
+  }
 });
 
 test("skips the privileged queue only after a successful lookup of a different valid SHA", (t) => {
@@ -140,8 +160,8 @@ test("skips the privileged queue only after a successful lookup of a different v
   const output = join(dir, "output"),
     current = "a".repeat(40),
     next = "b".repeat(40);
-  const script = ci.jobs.ci.steps.at(-1).run;
-  const lookup = (tip, status) => {
+  const script = ci.jobs.checks.steps.at(-1).run;
+  const lookup = (tip, status, shard = "", event = "push") => {
     writeFileSync(output, "");
     const shell =
       'gh() { [[ "$*" == "api repos/example/four/git/ref/heads/main --jq .object.sha" ]] || return 99; echo "$TEST_TIP"; return "$TEST_STATUS"; }\n';
@@ -149,8 +169,11 @@ test("skips the privileged queue only after a successful lookup of a different v
       env: {
         ...process.env,
         GITHUB_REPOSITORY: "example/four",
+        GITHUB_REF: "refs/heads/main",
+        GITHUB_EVENT_NAME: event,
         GITHUB_SHA: current,
         GITHUB_OUTPUT: output,
+        RELEASE_CHECK_SHARD: shard,
         TEST_TIP: tip,
         TEST_STATUS: String(status),
       },
@@ -158,9 +181,11 @@ test("skips the privileged queue only after a successful lookup of a different v
     assert.equal(result.status, 0);
     return readFileSync(output, "utf8").trim();
   };
-  assert.equal(lookup(next, 0), "superseded=true");
-  assert.equal(lookup(current, 0), "");
-  assert.equal(lookup(next, 1), "");
+  assert.equal(lookup(next, 0), "verified=true\nsuperseded=true");
+  assert.equal(lookup(next, 0, "3"), "verified_3=true\nsuperseded_3=true");
+  assert.equal(lookup(current, 0), "verified=true");
+  assert.equal(lookup(next, 1), "verified=true");
+  assert.equal(lookup(next, 0, "2", "workflow_dispatch"), "verified_2=true");
   for (const invalid of ["", "null", "incomplete", next + "\n" + current])
-    assert.equal(lookup(invalid, 0), "");
+    assert.equal(lookup(invalid, 0), "verified=true");
 });

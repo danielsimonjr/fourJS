@@ -47,3 +47,34 @@ it("emits portable binary math for scalar-left, scalar-right and equal-width pai
   expect(source).toContain("mod(n2, vec2(n1))");
   expect(source).toContain("atan(n3, n0)");
 });
+
+it("emits geometric and interpolation operators with scalar bounds and ratio", () => {
+  const graph: ShaderGraph = {
+    domain: "screen",
+    nodes: [
+      { kind: "constant", type: "vec3", value: [1, 0, 0] },
+      { kind: "constant", type: "vec3", value: [0, 1, 0] },
+      { kind: "constant", type: "float", value: [0.5] },
+      { kind: "binary", op: "cross", left: 0, right: 1 },
+      { kind: "binary", op: "reflect", left: 3, right: 1 },
+      { kind: "binary", op: "distance", left: 4, right: 1 },
+      { kind: "ternary", op: "clamp", inputs: [4, 2, 1] },
+      { kind: "ternary", op: "smoothstep", inputs: [2, 1, 6] },
+      { kind: "ternary", op: "refract", inputs: [7, 1, 2] },
+      { kind: "ternary", op: "faceForward", inputs: [8, 0, 1] },
+      { kind: "compose", type: "vec4", parts: [9, 5] },
+    ],
+    color: 10,
+  };
+  const source = emitShaderGraphGlsl(graph).fragment;
+  for (const expression of [
+    "cross(n0, n1)",
+    "reflect(n3, n1)",
+    "distance(n4, n1)",
+    "clamp(n4, vec3(n2), n1)",
+    "smoothstep(vec3(n2), n1, n6)",
+    "refract(n7, n1, n2)",
+    "faceforward(n8, n0, n1)",
+  ])
+    expect(source).toContain(expression);
+});
