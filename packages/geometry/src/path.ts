@@ -783,108 +783,10 @@ export class Path {
    */
   fillRings(tolerance = DEFAULT_FLATTEN_TOLERANCE): PathFillRings[] {
     requirePositive("tolerance", tolerance);
-    const rings: Point2D[][] = [];
-    const areas: number[] = [];
-    const bounds: { minX: number; minY: number; maxX: number; maxY: number }[] =
-      [];
-    for (const subpath of flattenSubpaths(this.#commands, tolerance)) {
-      const points = subpath.points;
-      // An *open* subpath keeps a final point that returns to its first — for
-      // a stroke that is a real segment. Filled as if closed, it is the
-      // implicit closing edge drawn twice, so it goes.
-      if (
-        points.length > 1 &&
-        points[0].x === points[points.length - 1].x &&
-        points[0].y === points[points.length - 1].y
-      ) {
-        points.pop();
-      }
-      if (points.length < 3) {
-        continue;
-      }
-      const area = doubleSignedArea(points);
-      if (area === 0) {
-        continue;
-      }
-      rings.push(points);
-      areas.push(area);
-      let minX = Infinity,
-        minY = Infinity,
-        maxX = -Infinity,
-        maxY = -Infinity;
-      for (const point of points) {
-        minX = Math.min(minX, point.x);
-        minY = Math.min(minY, point.y);
-        maxX = Math.max(maxX, point.x);
-        maxY = Math.max(maxY, point.y);
-      }
-      bounds.push({ minX, minY, maxX, maxY });
-    }
-
-    // Containment, once: bounds prune impossible candidates; exact winding
-    // answers both fill rules for the rest.
-    const count = rings.length;
-    const containers: number[][] = [];
-    const surrounding: number[] = [];
-    for (let j = 0; j < count; j += 1) {
-      const probe = rings[j][0];
-      const mine: number[] = [];
-      let winding = 0;
-      for (let i = 0; i < count; i += 1) {
-        if (i === j) {
-          continue;
-        }
-        // A point outside a ring's bounds has zero winding. Keep equality
-        // on the exact path, preserving the existing boundary convention.
-        const box = bounds[i];
-        if (
-          probe.x < box.minX ||
-          probe.x > box.maxX ||
-          probe.y < box.minY ||
-          probe.y > box.maxY
-        )
-          continue;
-        const turns = windingNumber(probe.x, probe.y, rings[i]);
-        winding += turns;
-        if (turns !== 0) {
-          mine.push(i);
-        }
-      }
-      containers.push(mine);
-      surrounding.push(winding);
-    }
-
-    const outlines = new Map<
-      number,
-      { outline: Point2D[]; holes: Point2D[][] }
-    >();
-    const holes: number[] = [];
-    for (let j = 0; j < count; j++) {
-      const winding = surrounding[j];
-      const odd = this.fillRule === "even-odd";
-      const outsideFilled = odd
-        ? containers[j].length % 2 !== 0
-        : winding !== 0;
-      const insideFilled = odd
-        ? !outsideFilled
-        : winding + Math.sign(areas[j]) !== 0;
-      if (outsideFilled === insideFilled) continue;
-      if (insideFilled) outlines.set(j, { outline: rings[j], holes: [] });
-      else holes.push(j);
-    }
-    for (const j of holes) {
-      let owner = -1;
-      for (const i of containers[j]) {
-        if (
-          outlines.has(i) &&
-          (owner < 0 || containers[i].length > containers[owner].length)
-        )
-          owner = i;
-      }
-      outlines.get(owner)?.holes.push(rings[j]);
-    }
-    const groups = Array.from(outlines.values());
-    return groups;
+    return groupPathRings(
+      flattenSubpaths(this.#commands, tolerance),
+      this.fillRule,
+    );
   }
 
   /**
@@ -1522,7 +1424,7 @@ function withinChord(
 }
 
 /** Twice the signed area of a closed ring; positive when counter-clockwise. */
-function doubleSignedArea(points: readonly Point2D[]): number {
+export function doubleSignedArea(points: readonly Point2D[]): number {
   let sum = 0;
   for (let i = 0; i < points.length; i += 1) {
     const a = points[i];
@@ -1884,7 +1786,9 @@ interface CommandSubpath {
  * segment appended afterwards begins a new subpath there — the Canvas rule the
  * builder allows and every reader here has to honour.
  */
-function splitSubpaths(commands: readonly PathCommand[]): CommandSubpath[] {
+export function splitSubpaths(
+  commands: readonly PathCommand[],
+): CommandSubpath[] {
   const subpaths: CommandSubpath[] = [];
   const cursor = newCursor();
   let current: CommandSubpath | undefined;
@@ -1928,6 +1832,113 @@ function splitSubpaths(commands: readonly PathCommand[]): CommandSubpath[] {
 // ---------------------------------------------------------------------------
 // Flattening (§52's "adaptive curve subdivision", delegated to §51)
 // ---------------------------------------------------------------------------
+
+/** Classifies owned sampled point arrays into filled regions without changing their order. */
+export function groupPathRings(
+  subpaths: readonly { points: Point2D[] }[],
+  fillRule: FillRule,
+): PathFillRings[] {
+  const rings: Point2D[][] = [];
+  const areas: number[] = [];
+  const bounds: { minX: number; minY: number; maxX: number; maxY: number }[] =
+    [];
+  for (const subpath of subpaths) {
+    const points = subpath.points;
+    // An *open* subpath keeps a final point that returns to its first — for
+    // a stroke that is a real segment. Filled as if closed, it is the
+    // implicit closing edge drawn twice, so it goes.
+    if (
+      points.length > 1 &&
+      points[0].x === points[points.length - 1].x &&
+      points[0].y === points[points.length - 1].y
+    ) {
+      points.pop();
+    }
+    if (points.length < 3) {
+      continue;
+    }
+    const area = doubleSignedArea(points);
+    if (area === 0) {
+      continue;
+    }
+    rings.push(points);
+    areas.push(area);
+    let minX = Infinity,
+      minY = Infinity,
+      maxX = -Infinity,
+      maxY = -Infinity;
+    for (const point of points) {
+      minX = Math.min(minX, point.x);
+      minY = Math.min(minY, point.y);
+      maxX = Math.max(maxX, point.x);
+      maxY = Math.max(maxY, point.y);
+    }
+    bounds.push({ minX, minY, maxX, maxY });
+  }
+
+  // Containment, once: bounds prune impossible candidates; exact winding
+  // answers both fill rules for the rest.
+  const count = rings.length;
+  const containers: number[][] = [];
+  const surrounding: number[] = [];
+  for (let j = 0; j < count; j += 1) {
+    const probe = rings[j][0];
+    const mine: number[] = [];
+    let winding = 0;
+    for (let i = 0; i < count; i += 1) {
+      if (i === j) {
+        continue;
+      }
+      // A point outside a ring's bounds has zero winding. Keep equality
+      // on the exact path, preserving the existing boundary convention.
+      const box = bounds[i];
+      if (
+        probe.x < box.minX ||
+        probe.x > box.maxX ||
+        probe.y < box.minY ||
+        probe.y > box.maxY
+      )
+        continue;
+      const turns = windingNumber(probe.x, probe.y, rings[i]);
+      winding += turns;
+      if (turns !== 0) {
+        mine.push(i);
+      }
+    }
+    containers.push(mine);
+    surrounding.push(winding);
+  }
+
+  const outlines = new Map<
+    number,
+    { outline: Point2D[]; holes: Point2D[][] }
+  >();
+  const holes: number[] = [];
+  for (let j = 0; j < count; j++) {
+    const winding = surrounding[j];
+    const odd = fillRule === "even-odd";
+    const outsideFilled = odd ? containers[j].length % 2 !== 0 : winding !== 0;
+    const insideFilled = odd
+      ? !outsideFilled
+      : winding + Math.sign(areas[j]) !== 0;
+    if (outsideFilled === insideFilled) continue;
+    if (insideFilled) outlines.set(j, { outline: rings[j], holes: [] });
+    else holes.push(j);
+  }
+  for (const j of holes) {
+    let owner = -1;
+    for (const i of containers[j]) {
+      if (
+        outlines.has(i) &&
+        (owner < 0 || containers[i].length > containers[owner].length)
+      )
+        owner = i;
+    }
+    outlines.get(owner)?.holes.push(rings[j]);
+  }
+  const groups = Array.from(outlines.values());
+  return groups;
+}
 
 /** One flattened subpath. */
 interface FlatSubpath {

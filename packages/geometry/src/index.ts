@@ -334,3 +334,4 @@ export {
   projectedExtrusionGeometry,
   type ExtrusionPath,
 } from "./projected-extrusion.js";
+export { extractPathShapes } from "./extract-path-shapes.js";
