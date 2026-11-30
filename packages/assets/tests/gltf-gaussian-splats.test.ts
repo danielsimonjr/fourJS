@@ -155,6 +155,44 @@ describe("glTF KHR_gaussian_splatting", () => {
       (await load(doc)).meshes[0].primitives[0].gaussianSplats,
     ).toBeUndefined();
   });
+  it("checks floating-point scale and coverage, implicit projection defaults and decoded memory", async () => {
+    // Reuse the existing float VEC3 storage as scale, then overwrite it with each adversarial value.
+    for (const [value, pattern] of [
+      [-1, /nonnegative/],
+      [1e30, /covariance/],
+    ] as const) {
+      const { doc, attributes } = fixture(0, false);
+      attributes[ext + ":SCALE"] = attributes[ext + ":SH_DEGREE_0_COEF_0"];
+      const buffer = Buffer.from(doc.buffers[0].uri.split(",")[1], "base64");
+      buffer.writeFloatLE(
+        value,
+        doc.bufferViews[attributes[ext + ":SCALE"]].byteOffset,
+      );
+      doc.buffers[0].uri =
+        "data:application/octet-stream;base64," + buffer.toString("base64");
+      await expect(load(doc)).rejects.toThrow(pattern);
+    }
+    const { doc, attributes, primitive } = fixture(0, false);
+    Reflect.deleteProperty(primitive.extensions[ext], "projection");
+    Reflect.deleteProperty(primitive.extensions[ext], "sortingMethod");
+    await expect(load(doc)).resolves.toBeDefined();
+    const opacity = doc.accessors[attributes[ext + ":OPACITY"]];
+    opacity.componentType = 5126;
+    opacity.normalized = false;
+    opacity.bufferView = attributes.POSITION;
+    await expect(load(doc)).rejects.toThrow(/opacity/);
+    const large = fixture(3, false);
+    for (const accessor of large.doc.accessors) {
+      accessor.count = 10000;
+      Reflect.deleteProperty(accessor, "bufferView");
+    }
+    await expect(
+      createGltfLoader({
+        gaussianSplats: decodeGltfGaussianSplats,
+        maximumBytes: 100000,
+      }).load(new Response(JSON.stringify(large.doc)), "large.gltf"),
+    ).rejects.toThrow(/assembly byte budget/);
+  });
   it("rejects malformed layouts and unsupported rendering declarations", async () => {
     for (const key of ["kernel", "colorSpace", "projection", "sortingMethod"]) {
       const { doc, primitive } = fixture();
