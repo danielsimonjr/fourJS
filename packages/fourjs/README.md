@@ -387,6 +387,11 @@ to fetch, decode and cache an AudioBuffer. The context's decoder selects support
 formats and resamples to its sample rate. Call `player.stop(delay)` to schedule a
 stop on the context clock, or `player.stop()` for an immediate reset.
 
+FBX instances expose shared native materials keyed by source material ID. Model
+connections select their diffuse, emissive and specular colors, opacity and
+shininess. Lambert surfaces suppress specular reflection. Phong exponents map
+to native roughness.
+
 `instantiateVrml(asset, textures?)` builds a native scene using shared VRML indexed geometry, independent transforms for each USE occurrence and material appearance bindings. Optional textures are keyed by authored ImageTexture URL. The material bridge maps VRML shininess to native roughness. The decoded asset preserves face sidedness and image repeat flags for callers that need those rendering policies. This loader covers static indexed geometry. Scripts and routes are outside its supported input.
 
 VRML point sets draw as unlit points. Elevation grids produce regular XZ terrain meshes. Boxes, spheres, cones and cylinders reuse native primitive builders. The side, top and bottom fields independently select rendered surfaces for cones and cylinders.
@@ -402,3 +407,5 @@ For asset-manager loading, `createNativeObjLoader({ readLibrary, resolveTexture 
 `createAnimationPathGuide(clip, trackPath, options)` samples the selected vector position track over the clip’s duration. Add the returned `scene` to the animated node’s parent. The `line` and optional `markers` expose their materials for editing. Call `dispose()` to release the guide.
 
 Use `instantiateRhino(asset)` to build a native layer hierarchy containing shaded triangle meshes and unlit point draws in original Rhino coordinates. The returned instance owns its geometries and materials. Call `dispose()` when removing it.
+
+Use a `FrameTimer` to drive `Application.step(timer.delta)` from a browser animation frame. Call `timer.update(timestampMs)` once per frame. Its `delta` and `elapsed` values are in seconds. Calling `timer.connect(document)` excludes hidden-tab time and `timer.dispose()` releases the listener.

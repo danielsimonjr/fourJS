@@ -1,4 +1,8 @@
-export { createMaterialXLoader, type MaterialXSurface } from "./materialx.js";
+export {
+  createMaterialXLoader,
+  type MaterialXImage,
+  type MaterialXSurface,
+} from "./materialx.js";
 /**
  * `@fourjs/assets` — the asset system (§76–78).
  *
@@ -395,6 +399,7 @@ export type {
 } from "./collada-kinematics.js";
 export { createFbxLoader, type FbxMesh, type FbxAsset } from "./fbx.js";
 
+export type { FbxMaterial } from "./fbx-material.js";
 export type { FbxRenderGeometry } from "./fbx-layers.js";
 export type { FbxModel, FbxTransform } from "./fbx-model.js";
 
