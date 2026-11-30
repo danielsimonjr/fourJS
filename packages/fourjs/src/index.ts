@@ -385,3 +385,7 @@ export {
   type ThreeObjectAsset,
   type ThreeObjectImportOptions,
 } from "./three-object.js";
+export {
+  writeThreeCamera,
+  type ThreeCameraRecord,
+} from "./three-camera-writer.js";

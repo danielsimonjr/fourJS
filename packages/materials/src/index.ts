@@ -130,3 +130,8 @@ export {
 export { PointMaterial, type PointMaterialOptions } from "./point-material.js";
 
 export { MaterialUniformGroup } from "./uniform-group.js";
+
+export {
+  createToonShaderMaterial,
+  type ToonShaderMaterialOptions,
+} from "./toon-shader-material.js";

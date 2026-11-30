@@ -312,7 +312,7 @@ abstract class TiledCamera extends Camera {
       );
     }
     this.updateFullImageAspect?.(fullWidth, fullHeight);
-    const view = (this.view ??= {
+    this.view = Object.assign(this.view ?? {}, {
       enabled: true,
       fullWidth,
       fullHeight,
@@ -321,13 +321,6 @@ abstract class TiledCamera extends Camera {
       width,
       height,
     });
-    view.enabled = true;
-    view.fullWidth = fullWidth;
-    view.fullHeight = fullHeight;
-    view.offsetX = x;
-    view.offsetY = y;
-    view.width = width;
-    view.height = height;
     this.updateProjectionMatrix(this.projectionDepthRange);
   }
 
@@ -340,6 +333,8 @@ abstract class TiledCamera extends Camera {
 
 /** Construction options for {@link PerspectiveCamera} (§47, §97). */
 export interface PerspectiveCameraOptions {
+  /** Zero-disparity distance in world units for a stereo camera. Defaults to 10. */
+  focus?: number;
   /** Optical magnification around the image center. Defaults to one. */
   zoom?: number;
   /** Physical film gauge in millimeters. Defaults to 35. */
@@ -380,6 +375,8 @@ export interface PerspectiveCameraOptions {
  * the diagnostics phase adds validation).
  */
 export class PerspectiveCamera extends TiledCamera {
+  /** Focus distance used when a stereo pair has no explicit convergence override. */
+  focus: number;
   /** Physical film gauge in millimeters. */
   filmGauge: number;
   /** Horizontal lens shift in millimeters. */
@@ -423,6 +420,7 @@ export class PerspectiveCamera extends TiledCamera {
   constructor(options: PerspectiveCameraOptions = {}) {
     super();
     this.zoom = options.zoom ?? 1;
+    this.focus = options.focus ?? 10;
     this.filmGauge = options.filmGauge ?? 35;
     this.filmOffset = options.filmOffset ?? 0;
     this.fieldOfView = options.fieldOfView ?? DEFAULT_FIELD_OF_VIEW;

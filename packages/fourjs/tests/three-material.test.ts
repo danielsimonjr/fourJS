@@ -324,7 +324,7 @@ it("imports diffuse-only Lambert and rejects unsupported authored shading fields
   ]);
   for (const edit of [
     { alphaTest: -0.2 },
-    { reflectivity: 0.5 },
+    { combine: 3 },
     { normalMapType: 2 },
   ])
     expect(() => parseThreeMaterial({ ...source, ...edit })).toThrow();
@@ -334,4 +334,55 @@ it("imports diffuse-only Lambert and rejects unsupported authored shading fields
       { resolveTexture: () => new Texture({ width: 1, height: 1 }) },
     ),
   ).toThrow(/channel/);
+});
+
+it("restores cube and panoramic environment modes, masks, combine and material rotation", () => {
+  const cube = new Texture({
+      dimension: "cube",
+      width: 1,
+      height: 1,
+      data: new Uint8Array(24),
+    }),
+    pano = new Texture({ width: 2, height: 1, data: new Uint8Array(8) }),
+    mask = new Texture({ width: 1, height: 1 });
+  const doc = {
+    type: "MeshLambertMaterial",
+    envMap: "env",
+    specularMap: "mask",
+    combine: 2,
+    envMapRotation: [0.1, -0.2, 0.6, "YZX"],
+    reflectivity: 0.7,
+    refractionRatio: 0.82,
+    envMapIntensity: 0.4,
+  };
+  for (const [mapping, source] of [
+    [301, cube],
+    [302, cube],
+    [303, pano],
+    [304, pano],
+  ] as const) {
+    const { material } = parseThreeMaterial(
+      { ...doc, textures: [{ uuid: "env", mapping }] },
+      { resolveTexture: (id) => (id === "env" ? source : mask) },
+    );
+    if (material.kind !== "node") throw new Error("Expected classic graph");
+    expect(material.getTexture("environmentMap")).toBe(source);
+    expect(material.getTexture("specularMap")).toBe(mask);
+    expect(material.getUniform("reflectivity")[0]).toBeCloseTo(0.7);
+    if (mapping === 302 || mapping === 304)
+      expect(material.getUniform("refractionRatio")[0]).toBeCloseTo(0.82);
+    material.dispose();
+    expect(source.disposed).toBe(false);
+  }
+  for (const value of [
+    { envMap: 12 },
+    { combine: 5 },
+    { envMapRotation: [0] },
+    { textures: [{ uuid: "env", mapping: 300 }] },
+  ])
+    expect(() =>
+      parseThreeMaterial({ ...doc, ...value }, { resolveTexture: () => cube }),
+    ).toThrow();
+  expect(() => parseThreeMaterial(doc)).toThrow(/envMap/);
+  for (const texture of [cube, pano, mask]) texture.dispose();
 });
