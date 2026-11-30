@@ -205,7 +205,7 @@ export function paintHtml(root: HtmlNode, doc: HtmlDocument, ctx: Paint) {
     }
     if (n.nodeType !== 1 || n.nodeName === "SCRIPT") return;
     const s = doc.defaultView.getComputedStyle(n);
-    if (s.display === "none" || s.visibility === "hidden") return;
+    if (s.display === "none") return;
     const r = n.getBoundingClientRect(),
       x = r.left - offset.left - 0.5,
       y = r.top - offset.top - 0.5,
