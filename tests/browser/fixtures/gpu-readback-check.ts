@@ -199,6 +199,23 @@ export function registerGpuReadbackTest(): void {
     expect(major[0]).toBeLessThan(center[0]);
     expect(minor.slice(0, 3)).toEqual([0, 0, 0]);
   });
+  test("planar shadows project point lights and darken overlapping faces once", async ({
+    page,
+  }, info) => {
+    const backend = info.project.name === "webgpu" ? "webgpu" : "webgl";
+    const rows = await page.evaluate(
+      (b) => window.fourPlanarShadow!(b as "webgl" | "webgpu"),
+      backend,
+    );
+    for (const [i, row] of rows.entries()) {
+      const radius = i === 0 ? 4 : 8;
+      expect(row).toEqual(
+        Array.from({ length: 32 }, (_, x) =>
+          x >= 16 - radius && x < 16 + radius ? 102 : 255,
+        ),
+      );
+    }
+  });
   test("planar reflection reverses the objects and clips across the mirror surface", async ({
     page,
   }, info) => {
@@ -1266,23 +1283,6 @@ export function registerGpuReadbackTest(): void {
       ]);
   });
 
-  test("planar shadows project point lights and darken overlapping faces once", async ({
-    page,
-  }, info) => {
-    const backend = info.project.name === "webgpu" ? "webgpu" : "webgl";
-    const rows = await page.evaluate(
-      (b) => window.fourPlanarShadow!(b as "webgl" | "webgpu"),
-      backend,
-    );
-    for (const [i, row] of rows.entries()) {
-      const radius = i === 0 ? 4 : 8;
-      expect(row).toEqual(
-        Array.from({ length: 32 }, (_, x) =>
-          x >= 16 - radius && x < 16 + radius ? 102 : 255,
-        ),
-      );
-    }
-  });
   test("alpha cutouts preserve colour, depth, picking and shadow silhouettes", async ({
     page,
   }, info) => {
