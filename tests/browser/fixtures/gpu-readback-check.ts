@@ -1721,4 +1721,24 @@ export function registerGpuReadbackTest(): void {
     expect(result.visible).toBeGreaterThan(40);
     expect(result.different).toBeLessThanOrEqual(2);
   });
+  test("detailed taxi renders the r187 vehicle silhouette", async ({
+    page,
+  }, info) => {
+    const result = await page.evaluate(
+      (gpu) => window.fourCityProxy!(gpu ? "webgpu" : "webgl", true),
+      info.project.name === "webgpu",
+    );
+    expect(result.visible).toBeGreaterThan(200);
+    expect(result.different).toBeLessThanOrEqual(2);
+  });
+  test("seeded city proxy renders the r187 street skyline", async ({
+    page,
+  }, info) => {
+    const result = await page.evaluate(
+      (gpu) => window.fourCityProxy!(gpu ? "webgpu" : "webgl"),
+      info.project.name === "webgpu",
+    );
+    expect(result.visible).toBeGreaterThan(200);
+    expect(result.different).toBeLessThanOrEqual(2);
+  });
 }
