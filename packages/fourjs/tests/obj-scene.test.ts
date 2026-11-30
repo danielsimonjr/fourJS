@@ -89,3 +89,24 @@ it("samples a moving bone outside the exported subtree on every capture", () => 
   expect(mesh.bindGeometry).toBe(geometry);
   expect(geometry.positions[0]).toBe(0);
 });
+
+it("declares external material libraries before referencing their materials", () => {
+  const mesh = new Mesh(
+    new BufferGeometry({
+      positions: Float32Array.of(0, 0, 0, 1, 0, 0, 0, 1, 0),
+    }),
+    new UnlitMaterial(),
+  );
+  const text = exportMeshSceneObj(mesh, () => "copper", [
+    "metals/copper.mtl",
+    "surface.mtl",
+  ]);
+  expect(text.split("\n").slice(0, 2)).toEqual([
+    "mtllib metals/copper.mtl",
+    "mtllib surface.mtl",
+  ]);
+  expect(text).toContain("usemtl copper");
+  expect(() => exportMeshSceneObj(mesh, undefined, ["bad\nfile.mtl"])).toThrow(
+    RangeError,
+  );
+});

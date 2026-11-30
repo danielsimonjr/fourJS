@@ -410,7 +410,9 @@ export class WgpuRenderTargetCache {
         // option's meaning (§69); the other two are attachments nothing reads.
         usage:
           GPU_TEXTURE_USAGE.RENDER_ATTACHMENT |
-          (target.depthTexture ? GPU_TEXTURE_USAGE.TEXTURE_BINDING : 0),
+          (target.depthTexture
+            ? GPU_TEXTURE_USAGE.TEXTURE_BINDING | GPU_TEXTURE_USAGE.COPY_SRC
+            : 0),
       });
     }
 

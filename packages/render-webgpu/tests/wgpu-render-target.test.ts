@@ -220,7 +220,9 @@ describe("WgpuRenderTargetCache", () => {
     };
     expect(depth.format).toBe(RENDER_TARGET_DEPTH_TEXTURE_FORMAT);
     expect(depth.usage).toBe(
-      GPU_TEXTURE_USAGE.RENDER_ATTACHMENT | GPU_TEXTURE_USAGE.TEXTURE_BINDING,
+      GPU_TEXTURE_USAGE.RENDER_ATTACHMENT |
+        GPU_TEXTURE_USAGE.TEXTURE_BINDING |
+        GPU_TEXTURE_USAGE.COPY_SRC,
     );
     expect(record?.depthTexture).not.toBeNull();
     shadowish.dispose();
