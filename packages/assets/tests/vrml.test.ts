@@ -102,7 +102,7 @@ it("rejects malformed syntax, invalid tuples, mismatched independent indices and
     header + "Group {children [1]}",
     header + "Transform {scale 1 2}",
     header + "Group {translation [1e99]}",
-    header + "Shape {geometry Box {}}",
+    header + "Shape {geometry UnsupportedShape {}}",
     header + "Shape {geometry [1]}",
     header + "Shape {geometry IndexedFaceSet {coord Color {}}}",
     header +

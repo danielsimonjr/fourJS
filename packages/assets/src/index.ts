@@ -397,4 +397,6 @@ export {
 } from "./vrml.js";
 export type { VrmlGeometry } from "./vrml-geometry.js";
 
+export type { VrmlPrimitive } from "./vrml-primitive.js";
+
 export { createKmzLoader, type KmzAsset } from "./kmz.js";

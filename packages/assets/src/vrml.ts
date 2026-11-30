@@ -1,3 +1,4 @@
+import { vrmlPrimitive, type VrmlPrimitive } from "./vrml-primitive.js";
 import type { AssetLoader } from "./asset-manager.js";
 import { ModelBudget } from "./model-package.js";
 import {
@@ -49,6 +50,7 @@ export interface VrmlSceneNode {
   children: VrmlSceneNode[];
   transform?: VrmlTransform;
   geometry?: VrmlGeometry;
+  primitive?: VrmlPrimitive;
   appearance?: VrmlAppearance;
 }
 /** Decoded VRML97 scene roots in document order. */
@@ -123,7 +125,7 @@ export function createVrmlLoader(
       const budget = new ModelBudget(settings.maximumDecodedBytes, "vrml");
       budget.take(buffer.byteLength * 2);
       const roots = parseVrmlNodes(settings.decode(buffer), budget);
-      const geometry = new Map<VrmlNode, VrmlGeometry>(),
+      const geometry = new Map<VrmlNode, VrmlGeometry | VrmlPrimitive>(),
         materials = new Map<VrmlNode | undefined, VrmlAppearance>();
       function build(n: VrmlNode, depth: number): VrmlSceneNode[] {
         if (depth > 128)
@@ -135,10 +137,21 @@ export function createVrmlLoader(
           if (!g) return [];
           let decoded = geometry.get(g);
           if (!decoded) {
-            decoded = readVrmlGeometry(g, budget);
+            decoded = vrmlPrimitive(g) ?? readVrmlGeometry(g, budget);
+            if ("kind" in decoded) {
+              // Bound the fixed tessellation the native scene will allocate for each unique shape.
+              budget.take(
+                decoded.kind === "Sphere"
+                  ? 16384
+                  : decoded.kind === "Box"
+                    ? 1024
+                    : 6144,
+              );
+            }
             geometry.set(g, decoded);
           }
-          node.geometry = decoded;
+          if ("kind" in decoded) node.primitive = decoded;
+          else node.geometry = decoded;
           const a = vrmlChild(n, "appearance", "Appearance");
           let m = materials.get(a);
           if (!m) {
