@@ -188,6 +188,7 @@ export {
   type PcdAsset,
   type PcdLoaderOptions,
 } from "./pcd.js";
+export { createIesLoader, type IesProfile } from "./ies.js";
 export {
   createPdbLoader,
   type PdbAsset,
@@ -260,6 +261,7 @@ export { createSpzLoader, type SpzAsset, type SpzOptions } from "./spz.js";
 export { createPvrLoader, type PvrMip, type PvrTexture } from "./pvr.js";
 export { createKtx1TextureLoader, type Ktx1TextureOptions } from "./ktx1.js";
 export { createDdsTextureLoader, type DdsTextureOptions } from "./dds.js";
+export { createTiffTextureLoader, type TiffTextureOptions } from "./tiff.js";
 export { createTgaTextureLoader, type TgaTextureOptions } from "./tga.js";
 export {
   createGaussianSplatPlyLoader,
@@ -333,3 +335,8 @@ export type {
   ColladaSceneNode,
   ColladaGeometryInstance,
 } from "./collada-visual.js";
+export {
+  createUltraHdrLoader,
+  type UltraHdrImage,
+  type UltraHdrLoaderOptions,
+} from "./ultra-hdr.js";
