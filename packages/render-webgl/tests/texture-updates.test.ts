@@ -160,3 +160,25 @@ it("reuses painted element storage, restores GL unpack state and reports mismatc
   texture.dispose();
   cache.dispose();
 });
+
+it("samples an external drawable canvas through explicitly supplied bottom-first texels", () => {
+  const { gl } = createRecordingGl(),
+    upload = vi.fn();
+  gl.texSubImage2D = upload;
+  const bytes = new Uint8Array(16),
+    t = Object.assign(new Texture({ width: 2, height: 2 }), {
+      drawable: {
+        canvas: {},
+        image: {},
+        readPixels: () => bytes,
+        failed: (e: unknown) => {
+          throw e;
+        },
+      },
+    });
+  const cache = new TextureCache(gl);
+  cache.acquire(t);
+  expect(upload.mock.calls[0].at(-1)).toBe(bytes);
+  t.dispose();
+  cache.dispose();
+});

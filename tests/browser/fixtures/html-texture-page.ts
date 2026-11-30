@@ -19,7 +19,20 @@ export async function probeHtmlTexture(backend: "webgl" | "webgpu") {
   canvas.setAttribute("content", "drawable");
   document.body.append(canvas);
   const r = backend === "webgl" ? new WebglRenderer() : new WebgpuRenderer();
-  await r.initialize({ canvas });
+  const ctx =
+    backend === "webgpu"
+      ? canvas.getContext("2d", { willReadFrequently: true })
+      : null;
+  if (ctx) {
+    ctx.fillStyle = "rgb(17,34,51)";
+    ctx.fillRect(0, 0, 16, 16);
+    ctx.globalAlpha = 0.25;
+    ctx.translate(1, 2);
+  }
+
+  await r.initialize({
+    canvas: backend === "webgpu" ? document.createElement("canvas") : canvas,
+  });
   r.resize(16, 16);
   const make = (background: string) => {
     const child = document.createElement("div");
@@ -37,10 +50,12 @@ export async function probeHtmlTexture(backend: "webgl" | "webgpu") {
   canvas.addEventListener("paint", listener);
   const t = new HTMLTexture(firstChild, {
       filter: "nearest",
+      readbackContext: ctx ?? undefined,
       colorSpace: "linear",
       mipmaps: true,
     }),
     other = new HTMLTexture(secondChild, {
+      readbackContext: ctx ?? undefined,
       filter: "nearest",
     });
   const input = new RenderTarget({ width: 4, height: 4 }),
@@ -110,7 +125,13 @@ export async function probeHtmlTexture(backend: "webgl" | "webgpu") {
       first,
       edited,
       sibling,
-      owned: firstChild.parentElement === canvas && events > observed,
+      owned:
+        firstChild.parentElement === canvas &&
+        events > observed &&
+        (!ctx ||
+          (ctx.globalAlpha === 0.25 &&
+            ctx.getTransform().e === 1 &&
+            ctx.getImageData(0, 0, 1, 1).data.join(",") === "17,34,51,255")),
     };
   } finally {
     t.dispose();

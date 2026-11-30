@@ -722,6 +722,8 @@ export interface GpuBindGroupEntry {
 
 /** The device: everything the backend allocates and submits through. */
 export interface GpuDevice {
+  /** Adapter identity supplied by modern WebGPU implementations. */
+  readonly adapterInfo?: { readonly isFallbackAdapter?: boolean };
   /** The submission queue. */
   readonly queue: GpuQueue;
   /**

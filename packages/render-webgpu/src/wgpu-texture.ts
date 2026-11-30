@@ -1155,10 +1155,31 @@ export class WgpuTextureCache {
     );
     let staging: GpuTexture | undefined;
     try {
-      if (!device.queue.drawElementImageToTexture)
-        throw new Error(
-          "WebGPU native drawable texture uploads are unavailable.",
+      if (
+        device.adapterInfo?.isFallbackAdapter ||
+        !device.queue.drawElementImageToTexture
+      ) {
+        // Chromium's software adapter may lose the device when importing a compositor paint record.
+        if (!drawable.readPixels)
+          throw new Error(
+            "This WebGPU adapter requires an HTMLTexture readbackContext.",
+          );
+        device.queue.writeTexture(
+          { texture: target },
+          drawable.readPixels(),
+          { bytesPerRow: source.width * 4 },
+          [source.width, source.height],
         );
+        if (levels > 1)
+          this.#generateMipmaps(
+            target,
+            format,
+            source.width,
+            source.height,
+            levels,
+          );
+        return;
+      }
       staging = device.createTexture({
         size: [source.width, source.height],
         format,

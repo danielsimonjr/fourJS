@@ -197,10 +197,25 @@ export interface TextureRecord {
 function uploadDrawable(gl: WebglContext, texture: CacheableTexture): void {
   const drawable = texture.drawable!;
   try {
-    if (gl.canvas !== drawable.canvas || !gl.texElementSubImage2D)
+    if (gl.canvas !== drawable.canvas || !gl.texElementSubImage2D) {
+      if (drawable.readPixels && gl.texSubImage2D) {
+        gl.texSubImage2D(
+          GL.TEXTURE_2D,
+          0,
+          0,
+          0,
+          texture.width,
+          texture.height,
+          GL.RGBA,
+          GL.UNSIGNED_BYTE,
+          drawable.readPixels(),
+        );
+        return;
+      }
       throw new Error(
-        "HTMLTexture requires native drawable uploads on its own WebGL canvas.",
+        "HTMLTexture requires native uploads on its own WebGL canvas or a readbackContext.",
       );
+    }
     const flip = 0x9240;
     const previous = Number(gl.getParameter(flip)),
       premultiply = 0x9241,

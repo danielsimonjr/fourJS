@@ -107,6 +107,7 @@ export interface MaterialTexture {
   /** Latest host-owned drawable snapshot; GPU caches upload in the owning canvas context. */
   readonly drawable?: {
     readonly image: object;
+    readPixels?(): Uint8Array;
     readonly canvas: object;
     failed(error: unknown): void;
   };

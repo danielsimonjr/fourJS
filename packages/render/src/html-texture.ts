@@ -1,3 +1,7 @@
+import {
+  readDrawable,
+  type HtmlReadbackContext,
+} from "./html-texture-readback.js";
 import { Texture, type TextureSource } from "./texture.js";
 import { DEFAULT_RASTER_MAXIMUM_BYTES } from "./raster-limits.js";
 type ElementSource = { readonly parentElement: object | null };
@@ -23,10 +27,13 @@ export interface HTMLTextureOptions extends Pick<
   "colorSpace" | "filter" | "wrap" | "mipmaps" | "minFilter" | "anisotropy"
 > {
   readonly maximumBytes?: number;
+  /** Optional 2D context for software GPU adapters or hosts without a native upload API. Its unclipped bitmap must fit the child. */
+  readonly readbackContext?: HtmlReadbackContext;
 }
 /** Samples a drawable child of a content="drawable" canvas. The element, canvas and existing paint handlers remain caller-owned. */
 export class HTMLTexture extends Texture {
   readonly #maximumBytes: number;
+  #readbackContext: HtmlReadbackContext | undefined;
   #element: ElementSource | null;
   #host: PaintHost | null = null;
   #requested = false;
@@ -36,6 +43,7 @@ export class HTMLTexture extends Texture {
         image: { close(): void };
         canvas: object;
         failed: (error: unknown) => void;
+        readPixels?: () => Uint8Array;
       }
     | undefined;
   /** The current native snapshot used by GPU texture caches. */
@@ -47,7 +55,11 @@ export class HTMLTexture extends Texture {
     return this.#error;
   }
   constructor(element: ElementSource, options: HTMLTextureOptions = {}) {
-    const { maximumBytes = DEFAULT_RASTER_MAXIMUM_BYTES, ...sampler } = options;
+    const {
+      maximumBytes = DEFAULT_RASTER_MAXIMUM_BYTES,
+      readbackContext,
+      ...sampler
+    } = options;
     if (!Number.isFinite(maximumBytes) || maximumBytes < 4)
       throw new RangeError("Invalid HTMLTexture byte limit.");
     super({
@@ -58,6 +70,7 @@ export class HTMLTexture extends Texture {
       ...sampler,
     });
     this.#maximumBytes = maximumBytes;
+    this.#readbackContext = readbackContext;
     this.#element = element;
     try {
       this.requestPaint();
@@ -128,7 +141,15 @@ export class HTMLTexture extends Texture {
         this.source = { ...this.source, width, height };
       else this.markDirty();
       this.#drawable?.image.close();
-      this.#drawable = { image, canvas: host, failed: this.#failed };
+      const ctx = this.#readbackContext;
+      this.#drawable = {
+        image,
+        canvas: host,
+        failed: this.#failed,
+        ...(ctx && {
+          readPixels: () => readDrawable(ctx, host, image, width, height),
+        }),
+      };
       this.#error = null;
     } catch (error) {
       this.#failed(error);
@@ -141,6 +162,7 @@ export class HTMLTexture extends Texture {
     this.#drawable?.image.close();
     this.#drawable = undefined;
     this.#element = null;
+    this.#readbackContext = undefined;
     super.dispose();
   }
 }
