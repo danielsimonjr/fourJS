@@ -243,7 +243,8 @@ function nodeExpression(
         ? VERTEX_ATTRIBUTE_REFERENCES[node.name]
         : VARYING_NAMES[node.name];
     case "texture":
-      return `texture(s_${node.name}, n${String(node.uv)})`;
+      const lod = node.level ?? node.bias;
+      return `${node.level !== undefined ? "textureLod" : "texture"}(s_${node.name}, n${String(node.uv)}${lod !== undefined ? ", n" + String(lod) : ""})`;
     case "time":
       return "time";
     case "compose":
@@ -523,6 +524,28 @@ export function emitShaderGraphGlsl(
   for (const name of fragmentAttributes) {
     vertex += `out ${VARYING_TYPES[name]} ${VARYING_NAMES[name]};\n`;
   }
+  const samplerTypes = {
+    "2d": "sampler2D",
+    cube: "highp samplerCube",
+    array: "highp sampler2DArray",
+    "3d": "highp sampler3D",
+  };
+  const samplerDeclaration = ({
+    name,
+    dimension,
+  }: (typeof analysis.reflection.textures)[number]) =>
+    `uniform ${samplerTypes[dimension ?? "2d"]} s_${name};\n`;
+  const vertexTextures = new Set(
+    graph.nodes.flatMap((node, index) =>
+      node.kind === "texture" && analysis.offsetReachable[index]
+        ? [node.name]
+        : [],
+    ),
+  );
+  vertex += analysis.reflection.textures
+    .filter((t) => vertexTextures.has(t.name))
+    .map(samplerDeclaration)
+    .join("");
   vertex += "\nvoid main() {\n";
   for (const field of fragmentCustom)
     vertex += `  v_named_${field.name} = a_named_${field.name};\n`;
@@ -585,18 +608,7 @@ vec2 matcapUv(vec3 position, vec3 normal, vec3 eye) {
 `;
   }
   fragment += emitLightDeclarations(analysis.reflection.lights);
-  const samplerTypes = {
-    "2d": "sampler2D",
-    cube: "highp samplerCube",
-    array: "highp sampler2DArray",
-    "3d": "highp sampler3D",
-  };
-  fragment += analysis.reflection.textures
-    .map(
-      ({ name, dimension }) =>
-        `uniform ${samplerTypes[dimension ?? "2d"]} s_${name};\n`,
-    )
-    .join("");
+  fragment += analysis.reflection.textures.map(samplerDeclaration).join("");
   fragment += "\nout vec4 fragColor;\n\nvoid main() {\n";
   fragment += emitLocals(graph, analysis, analysis.colorReachable, "fragment");
   fragment += `  vec4 c = n${String(graph.color)};\n`;

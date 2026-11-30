@@ -74,6 +74,16 @@ export class ShaderExpression {
     return this.#builder === builder;
   }
 
+  /** Samples this texture at an explicit mip level in either shader stage. */
+  level(value: ShaderOperand): ShaderExpression {
+    return this.#builder.textureLod(this, "level", value);
+  }
+
+  /** Adds a bias to this texture's derivative-selected fragment mip level. */
+  bias(value: ShaderOperand): ShaderExpression {
+    return this.#builder.textureLod(this, "bias", value);
+  }
+
   /** `this + other`. */
   add(other: ShaderOperand): ShaderExpression {
     return this.#builder.binary("add", this, other);
@@ -469,6 +479,27 @@ export class ShaderGraphBuilder {
       name,
       uv: coordinate.nodeId,
       ...(dimension !== "2d" && { dimension }),
+    });
+  }
+
+  /**
+   * Returns a new sample, preserving the original expression.
+   * @internal
+   */
+  textureLod(
+    sample: ShaderExpression,
+    mode: "level" | "bias",
+    value: ShaderOperand,
+  ): ShaderExpression {
+    const node = this.#nodes[this.expression(sample).nodeId];
+    if (node.kind !== "texture")
+      throw new RangeError("Texture level and bias require a texture sample");
+    return this.push({
+      kind: "texture",
+      name: node.name,
+      uv: node.uv,
+      ...(node.dimension && { dimension: node.dimension }),
+      [mode]: this.expression(value).nodeId,
     });
   }
 
