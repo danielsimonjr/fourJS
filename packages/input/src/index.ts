@@ -56,6 +56,7 @@ export {
 
 export {
   StaticTriangleIndex,
+  type TriangleCandidateQuery,
   StaticMeshContact,
 } from "./static-triangle-index.js";
 

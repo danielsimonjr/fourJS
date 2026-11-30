@@ -1,4 +1,11 @@
-import { DotScreenPass, FilmPass, RenderTarget } from "@fourjs/render";
+import { DigitalGlitch } from "three/addons/shaders/DigitalGlitch.js";
+import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
+import {
+  DotScreenPass,
+  FilmPass,
+  GlitchPass,
+  RenderTarget,
+} from "@fourjs/render";
 import {
   WebglRenderer,
   registerEffectPipeline,
@@ -132,6 +139,63 @@ async function probe(gpu: boolean) {
       film.render(native, source, target, delta);
       rf.render(reference, rt, rs, delta, false);
       await compare(name);
+    }
+    const data = Float32Array.from(
+      { length: 16 },
+      (_, i) => ((i * 7) % 16) / 16,
+    );
+    let k = 0;
+    const glitch = new GlitchPass(4, () => data[k++ % 16]),
+      shader = new ShaderPass(DigitalGlitch);
+    const heightMap = new THREE.DataTexture(
+      data,
+      4,
+      4,
+      THREE.RedFormat,
+      THREE.FloatType,
+    );
+    heightMap.needsUpdate = true;
+    shader.uniforms.tDisp.value = heightMap;
+    try {
+      for (const [name, amount, seed, sx, sy] of [
+        ["glitch bands", 0, 1, 0.9, -0.8],
+        ["glitch rgb", 0.15, 0, 0, 0],
+        ["glitch snow", 0.01, 0.25, -0.1, 0.1],
+      ] as const) {
+        const s = {
+          amount,
+          angle: 0.25,
+          seed,
+          seedX: sx,
+          seedY: sy,
+          distortionX: 0.35,
+          distortionY: 0.62,
+          bandWidth: 0.09,
+        };
+        native.renderEffect({
+          kind: "effect",
+          source: source.colorTexture,
+          target,
+          effect: glitch.effect(target.width, target.height, s),
+        });
+        for (const [key, value] of Object.entries({
+          amount,
+          angle: s.angle,
+          seed,
+          seed_x: sx,
+          seed_y: sy,
+          distortion_x: s.distortionX,
+          distortion_y: s.distortionY,
+          col_s: s.bandWidth,
+        }))
+          shader.uniforms[key].value = value;
+        shader.render(reference, rt, rs, 0, false);
+        await compare(name);
+      }
+    } finally {
+      heightMap.dispose();
+      shader.dispose();
+      glitch.dispose();
     }
     return samples;
   } finally {

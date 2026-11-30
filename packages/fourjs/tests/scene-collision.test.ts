@@ -149,3 +149,29 @@ it("resolves transformed scene boxes and reports world-space source geometry", a
   expect(filtered.resolveBox(b, delta)).toBe(true);
   expect(delta.toArray()).toEqual([0.25, 0, 0]);
 });
+
+it("enumerates transformed world triangles with original mesh/face identity far from the origin", () => {
+  const root = new Group(),
+    first = face([0, 0, 0, 2, 0, 0, 0, 2, 0]),
+    second = face([0, 0, 0, 2, 0, 0, 0, 2, 0]);
+  root.position.set(1e10, 3, -4);
+  second.position.set(8, 1, 2);
+  second.scale.set(-2, 3, 1);
+  root.add(first, second);
+  const index = new SceneCollisionIndex(root),
+    sphere = new Sphere(new Vector3(1e10 + 8, 4, -2), 1),
+    found: string[] = [];
+  index.forEachCandidate(sphere, (t, source) => {
+    if (source.node !== second) return;
+    expect(t.a.toArray()).toEqual([1e10 + 8, 4, -2]);
+    expect(t.b.toArray()).toEqual([1e10 + 4, 4, -2]);
+    expect(t.c.toArray()).toEqual([1e10 + 8, 10, -2]);
+    expect(source.faceIndex).toBe(0);
+    index.forEachCandidate(sphere, (inner) => {
+      inner.a.set(0, 0, 0);
+    });
+    expect(t.a.x).toBe(1e10 + 8);
+    found.push("second");
+  });
+  expect(found).toEqual(["second"]);
+});
