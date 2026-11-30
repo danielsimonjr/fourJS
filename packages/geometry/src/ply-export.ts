@@ -5,10 +5,17 @@ import type { BufferGeometry } from "./buffer-geometry.js";
 export interface PlyMesh {
   readonly geometry: BufferGeometry;
   readonly transform?: Matrix4;
+  /** Named scalar vertex streams. Vector components may be supplied as separate properties. */
+  readonly properties?: Readonly<Record<string, ArrayLike<number>>>;
 }
 
 /** PLY 1.0 output encoding. Binary formats differ only in multibyte scalar byte order. */
 export type PlyFormat = "ascii" | "binary_little_endian" | "binary_big_endian";
+
+/** Omit standard attributes or export triangle vertices as a point cloud by omitting indices. */
+export interface PlyExportOptions {
+  readonly excludeAttributes?: readonly ("color" | "normal" | "uv" | "index")[];
+}
 
 interface Writer {
   float(value: number): void;
@@ -89,61 +96,85 @@ function colorByte(value: number, alpha: boolean): number {
  * including repeated samples. Missing normals and UVs use zero, missing
  * colors use opaque white. RGB channels are sRGB bytes and alpha is linear.
  */
-export function exportPly(meshes: readonly PlyMesh[], format?: "ascii"): string;
+export function exportPly(
+  meshes: readonly PlyMesh[],
+  format?: "ascii",
+  options?: PlyExportOptions,
+): string;
 export function exportPly(
   meshes: readonly PlyMesh[],
   format: Exclude<PlyFormat, "ascii">,
+  options?: PlyExportOptions,
 ): ArrayBuffer;
 export function exportPly(
   meshes: readonly PlyMesh[],
   format: PlyFormat,
+  options?: PlyExportOptions,
 ): string | ArrayBuffer;
 export function exportPly(
   meshes: readonly PlyMesh[],
   format: PlyFormat = "ascii",
+  options: PlyExportOptions = {},
 ): string | ArrayBuffer {
   if (!["ascii", "binary_little_endian", "binary_big_endian"].includes(format))
     throw new RangeError("Unknown PLY encoding.");
   const topology = meshes[0]?.geometry.mode ?? "points";
+  const exclude = new Set(options.excludeAttributes);
+  const writeFaces = topology === "triangles" && !exclude.has("index");
+  const properties = new Set<string>();
   let vertices = 0,
     faces = 0,
     normals = false,
     uvs = false,
     colors = false;
-  const prepared = meshes.map(({ geometry, transform }) => {
-    if (geometry.mode === "lines" || geometry.mode !== topology)
-      throw new RangeError(
-        "PLY requires triangle meshes or point clouds of one topology.",
-      );
-    vertices +=
-      topology === "points" ? geometry.drawCount : geometry.vertexCount;
-    if (topology === "triangles") faces += geometry.drawCount / 3;
-    normals ||= !!geometry.normals;
-    uvs ||= !!geometry.uvs;
-    colors ||= !!geometry.colors;
-    let mirrored = false,
-      normalMatrix: Matrix3 | undefined;
-    if (transform) {
-      const e = transform.elements;
-      if (
-        !e.every(Number.isFinite) ||
-        e[3] !== 0 ||
-        e[7] !== 0 ||
-        e[11] !== 0 ||
-        e[15] !== 1
-      )
-        throw new RangeError("PLY transforms must be finite and affine.");
-      const linear = new Matrix3().setFromMatrix4(transform);
-      const det = linear.determinant();
-      mirrored = det < 0;
-      if (geometry.normals) {
-        if (det === 0)
-          throw new RangeError("PLY normals require an invertible transform.");
-        normalMatrix = linear.invert().transpose();
+  const prepared = meshes.map(
+    ({ geometry, transform, properties: streams }) => {
+      if (geometry.mode === "lines" || geometry.mode !== topology)
+        throw new RangeError(
+          "PLY requires triangle meshes or point clouds of one topology.",
+        );
+      vertices +=
+        topology === "points" ? geometry.drawCount : geometry.vertexCount;
+      if (writeFaces) faces += geometry.drawCount / 3;
+      normals ||= !exclude.has("normal") && !!geometry.normals;
+      uvs ||= !exclude.has("uv") && !!geometry.uvs;
+      colors ||= !exclude.has("color") && !!geometry.colors;
+      for (const [name, values] of Object.entries(streams ?? {})) {
+        if (
+          !/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(name) ||
+          /^(x|y|z|nx|ny|nz|s|t|red|green|blue|alpha)$/.test(name)
+        )
+          throw new RangeError("Invalid or reserved PLY property name.");
+        if (values.length !== geometry.vertexCount)
+          throw new RangeError("PLY properties require one value per vertex.");
+        properties.add(name);
       }
-    }
-    return { geometry, transform, normalMatrix, mirrored };
-  });
+      let mirrored = false,
+        normalMatrix: Matrix3 | undefined;
+      if (transform) {
+        const e = transform.elements;
+        if (
+          !e.every(Number.isFinite) ||
+          e[3] !== 0 ||
+          e[7] !== 0 ||
+          e[11] !== 0 ||
+          e[15] !== 1
+        )
+          throw new RangeError("PLY transforms must be finite and affine.");
+        const linear = new Matrix3().setFromMatrix4(transform);
+        const det = linear.determinant();
+        mirrored = det < 0;
+        if (!exclude.has("normal") && geometry.normals) {
+          if (det === 0)
+            throw new RangeError(
+              "PLY normals require an invertible transform.",
+            );
+          normalMatrix = linear.invert().transpose();
+        }
+      }
+      return { geometry, transform, normalMatrix, mirrored, streams };
+    },
+  );
   if (vertices > 0x80000000)
     throw new RangeError("PLY face indices must fit signed 32-bit integers.");
   const header = [
@@ -158,7 +189,8 @@ export function exportPly(
   if (colors)
     for (const name of ["red", "green", "blue", "alpha"])
       header.push("property uchar " + name);
-  if (topology === "triangles")
+  for (const name of properties) header.push("property float " + name);
+  if (writeFaces)
     header.push(
       "element face " + faces,
       "property list uchar int vertex_indices",
@@ -167,7 +199,8 @@ export function exportPly(
   const writer = createWriter(
     header.join("\n"),
     format,
-    vertices * (4 * floatFields.length + (colors ? 4 : 0)) + faces * 13,
+    vertices * (4 * (floatFields.length + properties.size) + (colors ? 4 : 0)) +
+      faces * 13,
   );
   const v = new Vector3();
   const writeVector = (): void => {
@@ -175,7 +208,7 @@ export function exportPly(
     writer.float(finiteFloat(v.y));
     writer.float(finiteFloat(v.z));
   };
-  for (const { geometry, transform, normalMatrix } of prepared) {
+  for (const { geometry, transform, normalMatrix, streams } of prepared) {
     const count =
       topology === "points" ? geometry.drawCount : geometry.vertexCount;
     for (let i = 0; i < count; i++) {
@@ -203,10 +236,16 @@ export function exportPly(
       if (colors)
         for (let c = 0; c < 4; c++)
           writer.byte(colorByte(geometry.colors?.[4 * j + c] ?? 1, c === 3));
+      for (const name of properties)
+        writer.float(
+          finiteFloat(
+            streams && Object.hasOwn(streams, name) ? streams[name][j] : 0,
+          ),
+        );
       writer.endRecord();
     }
   }
-  if (topology === "triangles") {
+  if (writeFaces) {
     let base = 0;
     for (const { geometry, mirrored } of prepared) {
       for (let i = 0; i < geometry.drawCount; i += 3) {

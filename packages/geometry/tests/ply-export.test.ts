@@ -118,3 +118,43 @@ it("rejects incompatible topology, invalid placement, color components and mutat
   point.dispose();
   line.dispose();
 });
+
+it("writes named scalar streams and omits selected built-in fields", () => {
+  const geometry = triangle();
+  const meshes = [
+    { geometry, properties: { temperature: [-3, 2, 6] } },
+    { geometry },
+  ];
+  const options = {
+    excludeAttributes: ["normal", "color", "uv", "index"] as const,
+  };
+  const ascii = exportPly(meshes, "ascii", options);
+  const [header, body] = ascii.split("end_header\n");
+  expect(header).toContain("property float temperature");
+  expect(header).not.toMatch(
+    /element face|property float nx|property float s\n|property uchar red/,
+  );
+  expect(
+    body
+      .trim()
+      .split("\n")
+      .map((row) => Number(row.split(" ").at(-1))),
+  ).toEqual([-3, 2, 6, 0, 0, 0]);
+  for (const format of ["binary_little_endian", "binary_big_endian"] as const) {
+    const binary = exportPly(meshes, format, options);
+    const first = new TextDecoder().decode(binary).indexOf("end_header\n") + 11;
+    expect(
+      new DataView(binary).getFloat32(
+        first + 12,
+        format === "binary_little_endian",
+      ),
+    ).toBe(-3);
+  }
+  const invalid: Record<string, number[]>[] = [
+    { x: [1, 2, 3] },
+    { "bad\nname": [1, 2, 3] },
+    { radius: [1] },
+  ];
+  for (const properties of invalid)
+    expect(() => exportPly([{ geometry, properties }])).toThrow();
+});
