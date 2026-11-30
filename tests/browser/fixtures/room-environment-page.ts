@@ -1,3 +1,5 @@
+import { DebugEnvironment } from "../../../packages/fourjs/src/debug-environment.js";
+import { DebugEnvironment as ReferenceDebug } from "three/addons/environments/DebugEnvironment.js";
 import { RoomEnvironment } from "../../../packages/fourjs/src/room-environment.js";
 import {
   CubeCamera,
@@ -9,14 +11,14 @@ import { WebgpuRenderer } from "@fourjs/render-webgpu";
 import * as THREE from "three";
 import { RoomEnvironment as ReferenceRoom } from "three/addons/environments/RoomEnvironment.js";
 
-async function capture(gpu: boolean, size: number) {
+async function capture(gpu: boolean, size: number, debug = false) {
   registerStandardPipeline();
   const renderer = gpu ? new WebgpuRenderer() : new WebglRenderer();
   await renderer.initialize({ canvas: document.createElement("canvas") });
-  const room = new RoomEnvironment(),
+  const room = debug ? new DebugEnvironment() : new RoomEnvironment(),
     camera = new CubeCamera({ size, hdr: true });
   const oracle = new THREE.WebGLRenderer(),
-    reference = new ReferenceRoom();
+    reference = debug ? new ReferenceDebug() : new ReferenceRoom();
   const target = new THREE.WebGLRenderTarget(size, size, {
     type: THREE.HalfFloatType,
   });
@@ -37,6 +39,11 @@ async function capture(gpu: boolean, size: number) {
       data.byteLength / 2,
     );
     const ref = new Uint16Array(size * size * 4);
+    const channels = [0, 0, 0],
+      referenceChannels = [0, 0, 0];
+    const brightPerFace = [0, 0, 0, 0, 0, 0];
+    let wallError = 0,
+      panelError = 0;
     let nativeBright = 0,
       referenceBright = 0,
       mismatches = 0,
@@ -52,6 +59,32 @@ async function capture(gpu: boolean, size: number) {
         const value = decodeFloat16(words[(face * size * size + i) * 4]);
         const a = value > 8,
           b = decodeFloat16(ref[i * 4]) > 8;
+        if (debug && a && b) {
+          brightPerFace[face]++;
+          for (let k = 0; k < 3; k++) {
+            panelError = Math.max(
+              panelError,
+              Math.abs(
+                decodeFloat16(words[(face * size * size + i) * 4 + k]) -
+                  decodeFloat16(ref[i * 4 + k]),
+              ),
+            );
+            channels[k] = Math.max(
+              channels[k],
+              decodeFloat16(words[(face * size * size + i) * 4 + k]),
+            );
+            referenceChannels[k] = Math.max(
+              referenceChannels[k],
+              decodeFloat16(ref[i * 4 + k]),
+            );
+          }
+        }
+        if (debug && !a && !b)
+          wallError = Math.max(
+            wallError,
+            panelError,
+            Math.abs(value - decodeFloat16(ref[i * 4])),
+          );
         highest = Math.max(highest, value);
         nativeBright += Number(a);
         referenceBright += Number(b);
@@ -91,6 +124,11 @@ async function capture(gpu: boolean, size: number) {
       interiorMismatches,
       highest,
       levels,
+      brightPerFace,
+      channels,
+      referenceChannels,
+      wallError,
+      panelError,
     };
   } finally {
     target.dispose();

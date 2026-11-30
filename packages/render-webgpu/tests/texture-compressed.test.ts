@@ -1,3 +1,4 @@
+import { registerExtendedTextureFormats } from "@fourjs/core";
 import { Texture } from "@fourjs/render";
 import { resetDevWarnings } from "@fourjs/core";
 import { describe, expect, it, vi } from "vitest";
@@ -21,12 +22,26 @@ const source = (
 
 describe("compressed WebGPU uploads (§77, R-30c)", () => {
   it("reports supported engine formats from device features", () => {
+    registerExtendedTextureFormats();
     expect(supportedCompressedFormats(undefined)).toEqual([]);
     expect(
       supportedCompressedFormats({
         has: (n) => n !== "texture-compression-etc2",
       }),
-    ).toEqual(["bc7-rgba-unorm", "astc-4x4-unorm"]);
+    ).toEqual([
+      "bc7-rgba-unorm",
+      "astc-4x4-unorm",
+      "bc1-rgba-unorm",
+      "bc2-rgba-unorm",
+      "bc3-rgba-unorm",
+      "bc4-r-unorm",
+      "bc4-r-snorm",
+      "bc5-rg-unorm",
+      "bc5-rg-snorm",
+      "bc6h-rgb-ufloat",
+      "bc6h-rgb-float",
+      "astc-6x6-unorm",
+    ]);
   });
 
   it("writes each level with block-row pitch when the feature is present", () => {

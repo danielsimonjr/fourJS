@@ -1,3 +1,4 @@
+import { textureBlockLayouts, type TextureBlockFormat } from "@fourjs/core";
 /**
  * `Texture` (§77, §55, §61) — CPU-side texel data with a stable identity and a
  * version, in the one shape the MVP renderer uploads.
@@ -172,41 +173,40 @@ export type TextureMapRole = "color" | "data";
  * containers). `"rgba8unorm"` is the default tightly packed RGBA8 data.
  * `"r8unorm"` and `"rg8unorm"` store one or two linear normalized unsigned bytes per texel.
  * `"rgba16float"` stores linear RGBA binary16 values at eight bytes per texel. The
- * rest are block-compressed (WebGPU names), 4x4 blocks of 16 bytes each,
+ * rest are block-compressed (WebGPU names), using their format’s native block extent and byte count,
  * carried as per-level byte arrays in {@link TextureSource.levels}. A closed
  * set: a backend reports which it can upload through
  * `RendererCapabilities.compressedTextureFormats`.
  */
 export type TextureFormat =
-  | "r8unorm"
-  | "rg8unorm"
-  | "rgba8unorm"
-  | "rgba16float"
-  | "bc7-rgba-unorm"
-  | "etc2-rgba8unorm"
-  | "astc-4x4-unorm";
+  "r8unorm" | "rg8unorm" | "rgba8unorm" | "rgba16float" | TextureBlockFormat;
 
-/** The block-compressed members of {@link TextureFormat}. */
+/** The built-in block formats, available without registering the extended format set. */
 export const COMPRESSED_TEXTURE_FORMATS: readonly TextureFormat[] =
-  Object.freeze(["bc7-rgba-unorm", "etc2-rgba8unorm", "astc-4x4-unorm"]);
+  /* @__PURE__ */ Object.freeze([
+    "bc7-rgba-unorm",
+    "etc2-rgba8unorm",
+    "astc-4x4-unorm",
+  ]);
 
 const TEXTURE_FORMATS: readonly TextureFormat[] = [
   "r8unorm",
   "rg8unorm",
   "rgba8unorm",
   "rgba16float",
-  ...COMPRESSED_TEXTURE_FORMATS,
 ];
 
-/** Bytes of one 4x4 block in every supported compressed format. */
+/** Byte length of a BC7, ETC2 RGBA or ASTC block (the original compressed formats). */
 export const COMPRESSED_BLOCK_BYTES = 16;
 
-/**
- * Bytes of one mip level of a block-compressed 2D image: whole 4x4 blocks,
- * `ceil(w/4) * ceil(h/4) * 16`.
- */
-export function compressedLevelBytes(width: number, height: number): number {
-  return Math.ceil(width / 4) * Math.ceil(height / 4) * COMPRESSED_BLOCK_BYTES;
+/** Returns the complete native block footprint of one mip level. Defaults to BC7 for existing callers. */
+export function compressedLevelBytes(
+  width: number,
+  height: number,
+  format: TextureBlockFormat = "bc7-rgba-unorm",
+): number {
+  const [, bytes, extent] = textureBlockLayouts[format]!;
+  return Math.ceil(width / extent) * Math.ceil(height / extent) * bytes;
 }
 
 /** Level `index`'s width/height: halved per level, never below 1. */
@@ -626,7 +626,10 @@ function assignTextureId(): string {
 }
 
 /** The source a disposed texture is left holding. */
-const EMPTY_SOURCE: TextureSource = Object.freeze({ width: 1, height: 1 });
+const EMPTY_SOURCE: TextureSource = /* @__PURE__ */ Object.freeze({
+  width: 1,
+  height: 1,
+});
 
 /**
  * Refuses a sampler-state value the backend has no meaning for (§85).
@@ -683,57 +686,43 @@ function layerCount(source: TextureSource): number {
 }
 
 /** §85 checks for a block-compressed source (R-30c). */
-function validateCompressed(source: TextureSource): void {
-  const format = source.format!;
-  if ((source.dimension ?? "2d") !== "2d" || source.depth !== undefined) {
+function validateCompressed(source: TextureSource, extent: number): void {
+  const format = source.format as TextureBlockFormat;
+  const reject = (reason: string): never => {
+    throw new RangeError(format + ": " + reason);
+  };
+  const { width, height, levels } = source;
+  if (
+    !levels?.length ||
+    (source.dimension ?? "2d") !== "2d" ||
+    source.depth !== undefined ||
+    source.data !== undefined ||
+    source.mipmaps
+  )
     throw new RangeError(
-      `Compressed ${format} textures are 2D only (R-30c, §77, §85).`,
+      format + ": supply 2D mip levels without data, depth or generated mips.",
     );
-  }
-  if (source.data !== undefined || source.mipmaps === true) {
-    throw new RangeError(
-      `A compressed ${format} texture carries \`levels\`, not \`data\` or ` +
-        "`mipmaps` (R-30c, §77, §85).",
-    );
-  }
-  if (source.width % 4 !== 0 || source.height % 4 !== 0) {
-    throw new RangeError(
-      `Compressed ${format} textures need width and height multiples of 4; ` +
-        `got ${String(source.width)}×${String(source.height)} (§85).`,
-    );
-  }
-  const levels = source.levels;
-  if (levels === undefined || levels.length < 1) {
-    throw new RangeError(
-      `A compressed ${format} texture needs at least one level (§85).`,
-    );
-  }
-  const maxLevels =
-    Math.floor(Math.log2(Math.max(source.width, source.height))) + 1;
-  if (levels.length > maxLevels) {
-    throw new RangeError(
-      `A ${String(source.width)}×${String(source.height)} texture has at most ` +
-        `${String(maxLevels)} levels; got ${String(levels.length)} (§85).`,
-    );
-  }
+  if (width % extent || height % extent)
+    reject(`dimensions must be multiples of ${extent}.`);
+  const maxLevels = Math.floor(Math.log2(Math.max(width, height))) + 1;
+  if (levels.length > maxLevels) reject(`at most ${maxLevels} mip levels.`);
   levels.forEach((level, index) => {
-    const expected = compressedLevelBytes(
-      levelExtent(source.width, index),
-      levelExtent(source.height, index),
+    const bytes = compressedLevelBytes(
+      levelExtent(width, index),
+      levelExtent(height, index),
+      format,
     );
-    if (level.length !== expected) {
-      throw new RangeError(
-        `Compressed level ${String(index)} needs ${String(expected)} bytes; ` +
-          `got ${String(level.length)} (§85).`,
-      );
-    }
+    if (level.length !== bytes)
+      reject(`mip ${index} needs ${bytes} bytes, received ${level.length}.`);
   });
 }
 
 /** Runs the §85 checks for one source. Throws on the first violation. */
 export function validateTextureSource(source: TextureSource): void {
   validateEnum(source.dimension, DIMENSIONS, "dimension");
-  validateEnum(source.format, TEXTURE_FORMATS, "format");
+  const compressed =
+    source.format && textureBlockLayouts[source.format as TextureBlockFormat];
+  if (!compressed) validateEnum(source.format, TEXTURE_FORMATS, "format");
   if (source.colorSpace !== undefined) {
     validateColorSpace(source.colorSpace, "Texture");
   }
@@ -779,7 +768,10 @@ export function validateTextureSource(source: TextureSource): void {
 
   const half = source.format === "rgba16float";
   if (
-    (half || source.format === "r8unorm" || source.format === "rg8unorm") &&
+    (half ||
+      source.format === "r8unorm" ||
+      source.format === "rg8unorm" ||
+      compressed?.[4] === 0) &&
     (source.colorSpace ?? (source.role === "color" ? "srgb" : "linear")) !==
       "linear"
   ) {
@@ -802,19 +794,12 @@ export function validateTextureSource(source: TextureSource): void {
   ) {
     throw new RangeError("Invalid RGBA16F radiance cube mip chain.");
   }
-  const compressed =
-    source.format !== undefined &&
-    COMPRESSED_TEXTURE_FORMATS.includes(source.format);
-  if (!compressed && source.levels !== undefined) {
-    throw new RangeError(
-      "Texture levels belong to a compressed format; set `format` (R-30c, §77).",
-    );
-  }
   if (compressed) {
-    validateCompressed(source);
+    validateCompressed(source, compressed[2]);
     return;
   }
-
+  if (source.levels !== undefined)
+    throw new RangeError("Only compressed formats accept mip levels.");
   const layers = layerCount(source);
   const data = source.data;
   if (data === undefined) {

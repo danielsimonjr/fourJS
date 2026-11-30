@@ -1,3 +1,4 @@
+import { registerExtendedTextureFormats } from "@fourjs/core";
 import { createKtx2BlockLoader } from "@fourjs/assets";
 import { planeGeometry } from "@fourjs/geometry";
 import { StandardMaterial } from "@fourjs/materials";
@@ -12,6 +13,7 @@ import {
 } from "@fourjs/scene";
 
 async function probe(backend: "webgl" | "webgpu") {
+  registerExtendedTextureFormats();
   if (backend === "webgl") registerStandardPipeline();
   const renderer =
     backend === "webgl" ? new WebglRenderer() : new WebgpuRenderer();

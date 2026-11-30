@@ -453,7 +453,7 @@ Create a `TransformControls` from `@fourjs/input` and attach the object to edit.
 Create `new ViewHelper(camera, canvas)`, set its world-space `center` to the camera's orbit pivot, and forward click events to `handleClick(event)`. In each frame call `update(deltaSeconds)`, render the scene, then call `helper.render(renderer, target)` to overlay the axes on the same destination. The default 128-CSS-pixel widget occupies the bottom-right corner. Set `location.left` or `location.top` to anchor the other edges. Positive endpoints can display custom text with `setLabels("X", "Y", "Z")` and `setLabelStyle(font, color, radius)`. Use `orientTo("negZ")` to select a view programmatically and `dispose()` to release the widget.
 
 To light a model with an indoor studio, capture a `RoomEnvironment` from the
-world origin and filter its HDR cube for the scene's material roughnesses.
+world origin and filter its HDR cube for the scene's material roughnesses. For a calibration scene, capture a `DebugEnvironment` in the same way. Its red, green and blue panels emit white radiance of 10 on the negative-X, positive-Y and positive-Z walls.
 
 ```ts
 const room = new RoomEnvironment();

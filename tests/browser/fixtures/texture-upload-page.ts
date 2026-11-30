@@ -24,6 +24,7 @@ declare global {
       initial: number[];
       changed: number[];
       copied: number[];
+      snapshot: number[];
       framePixels: number[];
     }>;
   }
@@ -40,6 +41,9 @@ window.fourTextureProbe = async (backend) => {
   context.fillRect(0, 0, 2, 1);
   context.fillStyle = "blue";
   context.fillRect(0, 1, 2, 1);
+  const sameSurface = new ImageBitmapTexture(painted, { surface: painted });
+  const snapshot = Array.from(sameSurface.data!);
+  sameSurface.dispose();
   const bitmap = await createImageBitmap(painted);
   const texture = new ImageBitmapTexture(bitmap, {
     surface: new OffscreenCanvas(1, 1),
@@ -96,6 +100,6 @@ window.fourTextureProbe = async (backend) => {
   material.dispose();
   target.dispose();
   renderer.dispose();
-  return { prepared, initial, changed, copied, framePixels };
+  return { prepared, initial, changed, copied, snapshot, framePixels };
 };
 document.body.dataset["textureReady"] = "1";
