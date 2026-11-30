@@ -61,3 +61,36 @@ describe("regional WebGPU upload", () => {
     cache.dispose();
   });
 });
+
+it.each(["r8unorm", "rg8unorm"] as const)(
+  "retains %s allocation and narrow byte strides on odd regional uploads",
+  (format) => {
+    const channels = format === "r8unorm" ? 1 : 2;
+    const gpu = createRecordingGpu(),
+      cache = new WgpuTextureCache(gpu.device!);
+    const t = new Texture({
+      width: 3,
+      height: 3,
+      format,
+      mipmaps: true,
+      data: new Uint8Array(9 * channels),
+    });
+    const first = cache.acquire(t)!;
+    expect(first.byteLength).toBe(10 * channels);
+    expect(cache.byteLength).toBe(t.byteLength);
+    expect(gpu.callsOf("device.createTexture").at(-1)?.args[0]).toMatchObject({
+      format,
+    });
+    t.markDirty(new Rectangle2(1, 1, 1, 2));
+    expect(cache.acquire(t)?.texture).toBe(first.texture);
+    expect(gpu.callsOf("queue.writeTexture").at(-1)?.args[2]).toEqual({
+      offset: 4 * channels,
+      bytesPerRow: 3 * channels,
+      rowsPerImage: 3,
+    });
+    t.dispose();
+    expect(cache.acquire(t)).toBeNull();
+    expect(cache.byteLength).toBe(0);
+    cache.dispose();
+  },
+);
