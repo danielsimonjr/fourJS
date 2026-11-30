@@ -167,6 +167,7 @@ geometry, including its absolute morph poses. Normals follow the inverse
 transpose and become zero for singular transforms. `centerGeometry(mesh)`
 shifts the base bounding-box center to the origin. Both return independent
 vertex streams and preserve the source mesh.
+Use `orientGeometry(mesh, target, up?)` to aim its local positive Z axis at a target relative to the geometry origin. The default up direction is positive Y.
 
 `mergeVertices(geometry, tolerance)` creates an indexed mesh from unique
 attribute tuples. Shared corners keep the first vertex in draw order.
