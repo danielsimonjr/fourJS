@@ -458,6 +458,7 @@ export interface SceneLights {
    * a light *kind* beyond one comparison:
    *
    * ```text
+   * Rectangular emitters use w = −1, xyz = half-height edge, and the direction array for the half-width edge.
    * x  range, or 0 for unbounded — the KHR_lights_punctual window
    * y  cos(outerConeAngle);              0 for a point light
    * z  1 / max(cos inner − cos outer, 1e-6);   0 for a point light
@@ -998,22 +999,7 @@ function collectFrom(node: Node, out: SceneLights): void {
   ) {
     walkPunctualFound += 1;
     if (out.punctualCount < MAX_PUNCTUAL_LIGHTS) {
-      const light = node as RectAreaLight,
-        index = out.punctualCount++;
-      light.writeWorldRectangle(
-        out.punctualPositions,
-        out.punctualDirections,
-        out.punctualParams,
-        index * 3,
-        index * 4,
-      );
-      writeLightColor(
-        out.punctualColors,
-        index * 3,
-        light.color,
-        light.intensity,
-      );
-      out.punctualParams[index * 4 + 3] = -1;
+      (node as RectAreaLight).writeLightSlot(out, out.punctualCount++);
     }
   } else if (isPunctualLightSource(node) && lightOnLayer(node)) {
     walkPunctualFound += 1;
@@ -1269,7 +1255,7 @@ export function collectSceneLights(
 
   if (walkPunctualFound > MAX_PUNCTUAL_LIGHTS) {
     const message =
-      `${String(walkPunctualFound)} point and spot lights, but a frame ` +
+      `${String(walkPunctualFound)} positional lights, but a frame ` +
       `shades with at most ${String(MAX_PUNCTUAL_LIGHTS)} (§68): the first ` +
       "in scene-graph order are used and the rest are skipped. Reorder the " +
       "nodes to choose differently. Further overflows in this scene are " +

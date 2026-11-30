@@ -37,6 +37,7 @@ import {
   DirectionalLight,
   HemisphereLight,
   LightProbe,
+  RectAreaLight,
   MorphWeights,
   NodeSpace,
   PointLight,
@@ -80,6 +81,7 @@ import {
   DIRECTIONAL_LIGHT_NODE_TYPE,
   HEMISPHERE_LIGHT_NODE_TYPE,
   LIGHT_PROBE_NODE_TYPE,
+  RECT_AREA_LIGHT_NODE_TYPE,
   POINT_LIGHT_NODE_TYPE,
   SPOT_LIGHT_NODE_TYPE,
   IMAGE_NODE_TYPE,
@@ -1980,6 +1982,33 @@ describe("registerRenderSerializers — defensive reads", () => {
     expect([spot.innerConeAngle, spot.outerConeAngle]).toEqual([0.25, 0.5]);
   });
 
+  it("round-trips the dimensions and linear radiance of a rectangular emitter", () => {
+    const original = new RectAreaLight({
+      width: 3,
+      height: 4,
+      color: [0.2, 0.3, 1],
+      intensity: 0.25,
+    });
+    expect(io.write.nodeTypeOf(original)).toBe(RECT_AREA_LIGHT_NODE_TYPE);
+    const restored = io.read.nodeFactory({
+      type: RECT_AREA_LIGHT_NODE_TYPE,
+      data: io.write.nodeDataOf(original),
+    }) as RectAreaLight;
+    expect(restored).toBeInstanceOf(RectAreaLight);
+    expect([
+      restored.width,
+      restored.height,
+      restored.intensity,
+      restored.color,
+    ]).toEqual([3, 4, 0.25, [0.2, 0.3, 1]]);
+    const defaults = io.read.nodeFactory({
+      type: RECT_AREA_LIGHT_NODE_TYPE,
+      data: {},
+    }) as RectAreaLight;
+    expect([defaults.width, defaults.height, defaults.intensity]).toEqual([
+      10, 10, 1,
+    ]);
+  });
   it("round-trips a world-space diffuse probe", () => {
     const probe = new LightProbe(undefined, 2);
     probe.sh.coefficients[7].set(-1, 0.5, 2);
