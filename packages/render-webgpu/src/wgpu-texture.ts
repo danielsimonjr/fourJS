@@ -680,23 +680,37 @@ export class WgpuTextureCache {
         return existing;
       }
       const region = texture.getDirtyRegion?.(existing.version);
+      const layers = texture.getDirtyLayers?.(existing.version);
       if (
         !texture.disposed &&
         texture.data !== null &&
-        region != null &&
+        (region || layers) &&
         this.#states.get(existing) === textureState(texture)
       ) {
         const bytesPerTexel = textureTexelBytes(texture.format);
-        this.#device.queue.writeTexture(
-          { texture: existing.texture, origin: [region.x, region.y, 0] },
-          texture.data,
-          {
-            offset: (region.y * texture.width + region.x) * bytesPerTexel,
-            bytesPerRow: texture.width * bytesPerTexel,
-            rowsPerImage: texture.height,
-          },
-          [region.width, region.height],
-        );
+        if (layers) {
+          for (const layer of layers)
+            this.#device.queue.writeTexture(
+              { texture: existing.texture, origin: [0, 0, layer] },
+              texture.layerData!(layer),
+              {
+                bytesPerRow: texture.width * bytesPerTexel,
+                rowsPerImage: texture.height,
+              },
+              [texture.width, texture.height, 1],
+            );
+        } else if (region) {
+          this.#device.queue.writeTexture(
+            { texture: existing.texture, origin: [region.x, region.y, 0] },
+            texture.data,
+            {
+              offset: (region.y * texture.width + region.x) * bytesPerTexel,
+              bytesPerRow: texture.width * bytesPerTexel,
+              rowsPerImage: texture.height,
+            },
+            [region.width, region.height],
+          );
+        }
         if (existing.levels > 1)
           this.#generateMipmaps(
             existing.texture,
@@ -704,6 +718,8 @@ export class WgpuTextureCache {
             texture.width,
             texture.height,
             existing.levels,
+            layers ? texture.depth : 1,
+            layers ?? undefined,
           );
         const updated = { ...existing, version: texture.version };
         this.#states.set(updated, textureState(texture));
@@ -1116,6 +1132,7 @@ export class WgpuTextureCache {
     height: number,
     levels: number,
     layers = 1,
+    selectedLayers?: readonly number[],
   ): void {
     const device = this.#device;
     const pipeline = this.#mipPipeline(format);
@@ -1126,7 +1143,8 @@ export class WgpuTextureCache {
     for (let level = 1; level < levels; level += 1) {
       levelWidth = Math.max(1, levelWidth >> 1);
       levelHeight = Math.max(1, levelHeight >> 1);
-      for (let layer = 0; layer < layers; layer += 1) {
+      for (let i = 0; i < (selectedLayers?.length ?? layers); i++) {
+        const layer = selectedLayers?.[i] ?? i;
         const source = texture.createView({
           label: `fourJS:mip-source:${String(level - 1)}`,
           baseMipLevel: level - 1,

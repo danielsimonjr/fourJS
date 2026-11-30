@@ -108,6 +108,10 @@ export interface MaterialTexture {
   readonly format?: string;
   /** Union of changed texels since a backend version; null requires a full upload. */
   getDirtyRegion?(sinceVersion: number): Rectangle2 | null;
+  /** Changed whole array layers since a backend revision. */
+  getDirtyLayers?(sinceVersion: number): readonly number[] | null;
+  /** Packed CPU byte view for a layer reported by getDirtyLayers. */
+  layerData?(layer: number): Uint8Array;
   /**
    * Stable identity (§83's resource model). Backends key their upload caches on
    * it and validate the entry with {@link MaterialTexture.version}, exactly as

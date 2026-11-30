@@ -586,3 +586,5 @@ export {
   CameraFacingSprite,
   type CameraFacingSpriteOptions,
 } from "./camera-facing-sprite.js";
+
+export { ArrayTexture } from "./array-texture.js";

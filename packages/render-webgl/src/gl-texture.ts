@@ -161,24 +161,20 @@ function glMinFilter(
   filter: string | undefined,
   hasMipmaps: boolean,
 ): number {
-  if (minFilter === undefined) {
-    // A texture — or a test double — that names no minFilter samples both
-    // directions with `filter`, which is what R-30's single field meant and
-    // what this module wrote before this function existed.
+  if (!minFilter) {
     if (!hasMipmaps) return glFilter(filter);
     return filter === "nearest"
       ? GL.NEAREST_MIPMAP_NEAREST
       : GL.LINEAR_MIPMAP_LINEAR;
   }
-  if (!hasMipmaps) {
-    return minFilter.startsWith("nearest") ? GL.NEAREST : GL.LINEAR;
-  }
-  if (minFilter === "nearest") return GL.NEAREST;
-  if (minFilter === "nearest-mipmap-nearest") return GL.NEAREST_MIPMAP_NEAREST;
-  if (minFilter === "linear-mipmap-nearest") return GL.LINEAR_MIPMAP_NEAREST;
-  if (minFilter === "nearest-mipmap-linear") return GL.NEAREST_MIPMAP_LINEAR;
-  if (minFilter === "linear-mipmap-linear") return GL.LINEAR_MIPMAP_LINEAR;
-  return GL.LINEAR;
+  const [within, mipmap, between] = minFilter.split("-");
+  if (!hasMipmaps || !mipmap) return glFilter(within);
+  // GL encodes the within-level filter in bit 0 and between-level filter in bit 1.
+  return (
+    GL.NEAREST_MIPMAP_NEAREST +
+    (within === "linear" ? 1 : 0) +
+    (between === "linear" ? 2 : 0)
+  );
 }
 
 /** Everything one cached texture needs at draw time. */
@@ -221,11 +217,9 @@ export class TextureCache {
   readonly #gl: WebglContext;
 
   /** Records by `Texture.id`; see the module header for eviction. */
-  readonly #records = new Map<string, TextureRecord>();
+  readonly #records = new Map<string, TextureRecord & { state: string }>();
 
   #disposed = false;
-
-  readonly #states = new WeakMap<TextureRecord, string>();
 
   /**
    * The device's anisotropy ceiling (§62, §77; R-30b), or `0` while it has
@@ -290,45 +284,67 @@ export class TextureCache {
         return existing;
       }
       const region = texture.getDirtyRegion?.(existing.version);
+      const layers = texture.getDirtyLayers?.(existing.version);
       if (
         !texture.disposed &&
         texture.data !== null &&
-        region != null &&
-        this.#gl.texSubImage2D !== undefined &&
-        this.#states.get(existing) === textureState(texture)
+        ((region && this.#gl.texSubImage2D) ||
+          (layers && this.#gl.texSubImage3D)) &&
+        existing.state === textureState(texture)
       ) {
         const gl = this.#gl;
         const half = texture.format === "rgba16float";
         const bytesPerTexel = textureTexelBytes(texture.format);
-        const pixels = new Uint8Array(
-          region.width * region.height * bytesPerTexel,
-        );
-        for (let row = 0; row < region.height; row += 1) {
-          const start =
-            ((region.y + row) * texture.width + region.x) * bytesPerTexel;
-          pixels.set(
-            texture.data.subarray(start, start + region.width * bytesPerTexel),
-            row * region.width * bytesPerTexel,
-          );
-        }
-        gl.bindTexture(GL.TEXTURE_2D, existing.texture);
-        withTightRows(gl, bytesPerTexel, () =>
-          gl.texSubImage2D?.(
-            GL.TEXTURE_2D,
-            0,
-            region.x,
-            region.y,
-            region.width,
-            region.height,
-            externalFormat(bytesPerTexel),
-            half ? GL.HALF_FLOAT : GL.UNSIGNED_BYTE,
-            half ? float16Words(pixels) : pixels,
-          ),
-        );
-        if (texture.mipmaps === true) gl.generateMipmap?.(GL.TEXTURE_2D);
-        gl.bindTexture(GL.TEXTURE_2D, null);
+        const target = existing.target,
+          format = externalFormat(bytesPerTexel),
+          type = half ? GL.HALF_FLOAT : GL.UNSIGNED_BYTE;
+        const pixels = (bytes: Uint8Array) =>
+          half ? float16Words(bytes) : bytes;
+        const data = texture.data;
+        gl.bindTexture(target, existing.texture);
+        withTightRows(gl, bytesPerTexel, () => {
+          if (layers) {
+            for (const layer of layers)
+              gl.texSubImage3D!(
+                target,
+                0,
+                0,
+                0,
+                layer,
+                texture.width,
+                texture.height,
+                1,
+                format,
+                type,
+                pixels(texture.layerData!(layer)),
+              );
+          } else if (region) {
+            const { x, y, width, height } = region;
+            const rowBytes = width * bytesPerTexel;
+            const packed = new Uint8Array(rowBytes * height);
+            for (let row = 0; row < height; row++) {
+              const start = ((y + row) * texture.width + x) * bytesPerTexel;
+              packed.set(
+                data.subarray(start, start + rowBytes),
+                row * rowBytes,
+              );
+            }
+            gl.texSubImage2D!(
+              target,
+              0,
+              x,
+              y,
+              width,
+              height,
+              format,
+              type,
+              pixels(packed),
+            );
+          }
+        });
+        if (texture.mipmaps) gl.generateMipmap?.(target);
+        gl.bindTexture(target, null);
         const updated = { ...existing, version: texture.version };
-        this.#states.set(updated, textureState(texture));
         this.#records.set(texture.id, updated);
         return updated;
       }
@@ -345,7 +361,6 @@ export class TextureCache {
     if (record === null) {
       return null;
     }
-    this.#states.set(record, textureState(texture));
     this.#records.set(texture.id, record);
     return record;
   }
@@ -517,7 +532,9 @@ export class TextureCache {
    * written before the field existed, and every test double, keeps uploading
    * `RGBA8` and issuing the byte-identical call it always did.
    */
-  #upload(texture: CacheableTexture): TextureRecord | null {
+  #upload(
+    texture: CacheableTexture,
+  ): (TextureRecord & { state: string }) | null {
     const gl = this.#gl;
     const handle = gl.createTexture();
     if (handle === null) {
@@ -696,7 +713,12 @@ export class TextureCache {
     }
     gl.bindTexture(target, null);
 
-    return { texture: handle, version: texture.version, target };
+    return {
+      texture: handle,
+      version: texture.version,
+      target,
+      state: textureState(texture),
+    };
   }
 }
 
