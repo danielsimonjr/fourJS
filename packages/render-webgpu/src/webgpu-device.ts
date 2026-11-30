@@ -360,9 +360,11 @@ export interface GpuRenderPassDescriptor {
   readonly occlusionQuerySet?: GpuQuerySet;
   /** Diagnostic name. */
   readonly label?: string;
-  /** Colour attachments — exactly one in this tier. */
+  /** Color attachments indexed by fragment output location. */
   readonly colorAttachments: readonly {
     readonly view: GpuTextureView;
+    /** Z slice when a render pass attaches a 3D texture view. */
+    readonly depthSlice?: number;
     readonly loadOp: "load" | "clear";
     readonly storeOp: "store" | "discard";
     readonly clearValue?: readonly [number, number, number, number];

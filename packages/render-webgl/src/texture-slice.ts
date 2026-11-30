@@ -6,7 +6,12 @@ import {
   type TextureSlice,
   type TextureSliceTarget,
 } from "@fourjs/render";
-import { GL, type GlTexture, type GlFramebuffer } from "./gl-program.js";
+import {
+  GL,
+  type GlTexture,
+  type GlBuffer,
+  type GlFramebuffer,
+} from "./gl-program.js";
 import { targetResources } from "./target-resources.js";
 import type { WebglRenderer } from "./webgl-renderer.js";
 
@@ -28,11 +33,57 @@ export function copyWebglTextureSlice(
     slice.texture.dimension === "array" ? GL.TEXTURE_2D_ARRAY : GL.TEXTURE_3D;
   try {
     const src = targets.acquire(source),
-      dst = textures.acquire(slice.texture);
+      dst = textures.acquireResource(slice.texture);
     if (!src || !dst)
       throw new Error("Unable to acquire texture slice resources.");
     gl.bindFramebuffer(0x8ca8, src.framebuffer);
     gl.bindTexture(target, dst.texture);
+    if (slice.texture.colorSpace === "srgb") {
+      // An RGBA8 framebuffer and sRGB texture cannot use copyTexSubImage3D together.
+      // Stage encoded bytes in a GPU buffer to keep the transfer exact and off the CPU.
+      if (!gl.readPixels || !gl.texSubImage3D)
+        throw new Error("WebGL pixel-buffer texture copies are unavailable.");
+      const pack = 0x88eb,
+        unpack = 0x88ec;
+      const priorPack = gl.getParameter(0x88ed) as GlBuffer | null,
+        priorUnpack = gl.getParameter(0x88ef) as GlBuffer | null;
+      const buffer = gl.createBuffer();
+      if (!buffer)
+        throw new Error("Unable to allocate texture slice transfer buffer.");
+      try {
+        gl.bindBuffer(pack, buffer);
+        gl.bufferData(pack, source.width * source.height * 4, 0x88e2);
+        gl.readPixels(
+          0,
+          0,
+          source.width,
+          source.height,
+          GL.RGBA,
+          GL.UNSIGNED_BYTE,
+          0,
+        );
+        gl.bindBuffer(pack, null);
+        gl.bindBuffer(unpack, buffer);
+        gl.texSubImage3D(
+          target,
+          slice.mipLevel ?? 0,
+          0,
+          0,
+          slice.layer,
+          source.width,
+          source.height,
+          1,
+          GL.RGBA,
+          GL.UNSIGNED_BYTE,
+          0,
+        );
+      } finally {
+        gl.bindBuffer(pack, priorPack);
+        gl.bindBuffer(unpack, priorUnpack);
+        gl.deleteBuffer(buffer);
+      }
+      return;
+    }
     gl.copyTexSubImage3D(
       target,
       slice.mipLevel ?? 0,
@@ -83,7 +134,7 @@ export function readWebglTextureSlice(
     fbo = gl.createFramebuffer();
   if (!fbo) throw new Error("Unable to allocate slice readback framebuffer.");
   try {
-    const texture = textures.acquire(slice.texture);
+    const texture = textures.acquireResource(slice.texture);
     if (!texture) throw new Error("Unable to acquire slice texture.");
     gl.bindFramebuffer(0x8ca8, fbo);
     gl.framebufferTextureLayer(

@@ -34,5 +34,30 @@ export function registerMrtTest(backend: "webgl" | "webgpu"): void {
       1, 1, -0.5, 0.5, 3, 1, -0.5, 0.5, 1, 3, -0.5, 0.5, 3, 3, -0.5, 0.5,
     ]);
     expect(resized).toEqual([2, 2, -0.5, 0.5]);
+    for (const dimension of ["array", "3d"] as const) {
+      const result = await page.evaluate(([r, d]) => window.probeSlice(r, d), [
+        backend,
+        dimension,
+      ] as const);
+      const max = dimension === "array" ? 255 : 1;
+      const red = dimension === "array" ? 255 : 2,
+        blue = dimension === "array" ? 255 : 3;
+      const pixel = (channel: number, value: number) =>
+        Array.from({ length: 4 }, (_, i) =>
+          i === channel ? value : i === 3 ? max : 0,
+        );
+      expect(result.base).toEqual([
+        ...Array<number>(32).fill(0),
+        ...Array.from({ length: 8 }, () => pixel(0, red)).flat(),
+      ]);
+      expect(result.untouched).toEqual(Array<number>(64).fill(0));
+      expect(result.retained).toEqual(result.base);
+      expect(result.mip).toEqual([
+        ...Array<number>(8).fill(0),
+        ...pixel(2, blue),
+        ...pixel(2, blue),
+      ]);
+      expect(result.copy).toEqual(result.mip);
+    }
   });
 }

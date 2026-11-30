@@ -24,7 +24,12 @@ export function textureSliceSize(slice: TextureSlice): {
       "A texture slice requires a live uncompressed RGBA array or volume texture.",
     );
   const levels = texture.mipmaps
-    ? 1+Math.floor(Math.log2(Math.max(texture.width,texture.height,volume?texture.depth:1)))
+    ? 1 +
+      Math.floor(
+        Math.log2(
+          Math.max(texture.width, texture.height, volume ? texture.depth : 1),
+        ),
+      )
     : 1;
   if (!Number.isSafeInteger(mipLevel) || mipLevel < 0 || mipLevel >= levels)
     throw new RangeError("Texture slice mip level is outside the allocation.");

@@ -345,6 +345,20 @@ export type GlQuery = object;
  * ({@link WebglContext.getParameter}), so the caller has to narrow.
  */
 export interface WebglContext {
+  /** Uploads a 3D subresource from the bound pixel unpack buffer at a byte offset. */
+  texSubImage3D?(
+    target: number,
+    level: number,
+    x: number,
+    y: number,
+    z: number,
+    width: number,
+    height: number,
+    depth: number,
+    format: number,
+    type: number,
+    offset: number,
+  ): void;
   /** Copies framebuffer texels into an array layer or 3D mip slice. */
   copyTexSubImage3D?(
     target: number,
@@ -619,7 +633,7 @@ export interface WebglContext {
 
   createBuffer(): GlBuffer | null;
   bindBuffer(target: number, buffer: GlBuffer | null): void;
-  bufferData(target: number, data: ArrayBufferView, usage: number): void;
+  bufferData(target: number, data: ArrayBufferView | number, usage: number): void;
   deleteBuffer(buffer: GlBuffer): void;
   /** Optional on structural test contexts; required by opt-in node std140. */
   getUniformBlockIndex?(program: GlProgramHandle, name: string): number;
