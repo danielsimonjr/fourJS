@@ -998,3 +998,26 @@ it.each(["sint", "uint"] as const)(
     expect(code).toContain("texelFetch");
   },
 );
+
+it("binds primary and secondary UVs alongside a named vertex input", () => {
+  const graph: ShaderGraph = {
+    domain: "surface",
+    nodes: [
+      { kind: "attribute", name: "uv" },
+      { kind: "attribute", name: "uv1" },
+      {
+        kind: "customAttribute",
+        name: "weightsUV",
+        type: "vec2",
+        rate: "vertex",
+      },
+      { kind: "binary", op: "add", left: 1, right: 2 },
+      { kind: "compose", type: "vec4", parts: [0, 3] },
+    ],
+    color: 4,
+  };
+  const { vertex } = emitShaderGraphGlsl(graph);
+  expect(vertex).toContain("location = 2) in vec4 packedUv");
+  expect(vertex).not.toContain("location = 2) in vec2 uv;");
+  expect(vertex).toContain("location = 4) in vec2 a_named_weightsUV");
+});

@@ -2199,3 +2199,26 @@ it.each(["sint", "uint"] as const)(
     expect(code).toContain("textureLoad");
   },
 );
+
+it("binds primary and secondary UVs alongside a named vertex input", () => {
+  const graph: ShaderGraph = {
+    domain: "surface",
+    nodes: [
+      { kind: "attribute", name: "uv" },
+      { kind: "attribute", name: "uv1" },
+      {
+        kind: "customAttribute",
+        name: "weightsUV",
+        type: "vec2",
+        rate: "vertex",
+      },
+      { kind: "binary", op: "add", left: 1, right: 2 },
+      { kind: "compose", type: "vec4", parts: [0, 3] },
+    ],
+    color: 4,
+  };
+  const { code, vertexStreams } = emitShaderGraphWgsl(graph);
+  expect(vertexStreams).toEqual(["position", "uv", "uv1"]);
+  expect(code).toContain("@location(4) uv1 : vec2<f32>");
+  expect(code).toContain("@location(5) attr_vertex_weightsUV : vec2<f32>");
+});

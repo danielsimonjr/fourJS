@@ -72,7 +72,8 @@ export type ShaderDomain = "surface" | "screen";
  * shaded" is what `"uv"` means in both domains. `"position"`, `"normal"` and
  * `"color"` stay rejected there — there is no mesh.
  */
-export type ShaderAttributeName = "position" | "normal" | "uv" | "color";
+export type ShaderAttributeName =
+  "position" | "normal" | "uv" | "uv1" | "color";
 
 /** Type and input stepping for an application-defined numeric surface input. */
 export interface ShaderCustomAttribute {
@@ -438,6 +439,7 @@ export const SHADER_ATTRIBUTE_TYPES: Readonly<
   position: "vec3",
   normal: "vec3",
   uv: "vec2",
+  uv1: "vec2",
   color: "vec4",
 });
 

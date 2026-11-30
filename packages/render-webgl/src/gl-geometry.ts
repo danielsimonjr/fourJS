@@ -337,12 +337,12 @@ export class GeometryCache {
   #uvData(geometry: CacheableGeometry): Float32Array | undefined {
     const first = geometry.uvs;
     const second = geometry.uvs1;
-    if (!first || !second) return first;
-    if (this.#uvScratch.length !== first.length * 2)
-      this.#uvScratch = new Float32Array(first.length * 2);
-    for (let i = 0, j = 0; i < first.length; i += 2, j += 4) {
-      this.#uvScratch[j] = first[i];
-      this.#uvScratch[j + 1] = first[i + 1];
+    if (!second) return first;
+    if (this.#uvScratch.length !== second.length * 2)
+      this.#uvScratch = new Float32Array(second.length * 2);
+    for (let i = 0, j = 0; i < second.length; i += 2, j += 4) {
+      this.#uvScratch[j] = first?.[i] ?? 0;
+      this.#uvScratch[j + 1] = first?.[i + 1] ?? 0;
       this.#uvScratch[j + 2] = second[i];
       this.#uvScratch[j + 3] = second[i + 1];
     }
@@ -521,9 +521,9 @@ export class GeometryCache {
     const created: GlBuffer[] = [];
     const slots: (GlBuffer[] | null)[] = [];
     const capacity: number[][] = [];
-    for (const [key, field] of RING_STREAMS) {
+    for (const [, field] of RING_STREAMS) {
       const current = record[field];
-      if (current === null || geometry[key] === undefined) {
+      if (current === null) {
         slots.push(null);
         capacity.push([]);
         continue;
@@ -647,7 +647,10 @@ export class GeometryCache {
       indexType: glIndexType(indices),
     };
     for (const [attribute, field] of OPTIONAL_ATTRIBUTES) {
-      if (geometry[attribute] !== undefined) {
+      if (
+        geometry[attribute] !== undefined ||
+        (attribute === "uvs" && geometry.uvs1)
+      ) {
         const buffer = gl.createBuffer();
         if (buffer === null) {
           this.#deleteRecord(record);

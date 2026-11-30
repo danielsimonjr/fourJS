@@ -276,8 +276,6 @@ export function parseThreeMaterial(
       : undefined;
     const shininess = phong ? num("shininess", 30) : undefined;
     if (phong) bind("specularIntensityMap", get("specularMap"));
-    if (Object.keys(transforms).length)
-      fail("classic texture UV transform/channel");
     if (fields.size) fail([...fields].join(", "));
     const material = createClassicLightingMaterial({
       ...state,
@@ -288,6 +286,11 @@ export function parseThreeMaterial(
       emissive,
       vertexColors,
       map: config.map ?? undefined,
+      textureCoordinates: {
+        map: transforms.map,
+        emissiveMap: transforms.emissiveMap,
+        specularMap: transforms.specularIntensityMap,
+      },
       specularMap: config.specularIntensityMap ?? undefined,
       emissiveMap: config.emissiveMap ?? undefined,
     });

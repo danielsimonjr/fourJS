@@ -1,3 +1,4 @@
+import type { Matrix3 } from "@fourjs/math";
 import type { MaterialOptions } from "./material.js";
 import type { MaterialTexture } from "./texture.js";
 import type { NodeMaterial } from "./node-material.js";
@@ -24,7 +25,7 @@ export interface SubsurfaceMaterialOptions extends MaterialOptions {
   thicknessScale?: number;
 }
 
-/** Lambert or normalized Blinn–Phong lighting with linear-light colors and UV0 maps. */
+/** Lambert or normalized Blinn–Phong lighting with linear-light colors and independently transformed UV maps. */
 export interface ClassicLightingOptions extends MaterialOptions {
   model: "lambert" | "phong";
   color?: RGB;
@@ -35,6 +36,13 @@ export interface ClassicLightingOptions extends MaterialOptions {
   emissive?: RGB;
   emissiveMap?: MaterialTexture;
   vertexColors?: boolean;
+  /** Independent source stream and homogeneous UV matrix for each sampled map. */
+  textureCoordinates?: Partial<
+    Record<
+      "map" | "specularMap" | "emissiveMap",
+      { texCoord?: 0 | 1; matrix?: Matrix3 }
+    >
+  >;
 }
 
 /** Builds a Lambert or Blinn–Phong graph for ambient, directional, point and spot lights. */
@@ -116,7 +124,16 @@ function buildLighting(
       ),
   );
   const albedo = g.uniform("color", "vec3");
-  const texel = map ? g.sampler("map") : undefined;
+  function sample(slot: "map" | "specularMap" | "emissiveMap") {
+    const transform = classic?.textureCoordinates?.[slot];
+    const uv = transform?.texCoord === 1 ? g.attribute("uv1") : g.uv();
+    if (!transform?.matrix) return g.sampler(slot, uv);
+    const coordinates = g
+      .constant(Array.from(transform.matrix.elements))
+      .multiply(g.vec3(uv, one));
+    return g.sampler(slot, coordinates.swizzle("xy"));
+  }
+  const texel = map ? sample("map") : undefined;
   const vertex = classic?.vertexColors ? g.attribute("color") : undefined;
   const base = vertex ? albedo.multiply(vertex.swizzle("xyz")) : albedo;
   const diffuse = (texel ? base.multiply(texel.swizzle("xyz")) : base).multiply(
@@ -138,7 +155,7 @@ function buildLighting(
     .add(one)
     .multiply(0.25 / Math.PI);
   const specularStrength = classic?.specularMap
-    ? g.sampler("specularMap").swizzle("x")
+    ? sample("specularMap").swizzle("x")
     : undefined;
   function direct(l: ShaderExpression, radiance: ShaderExpression) {
     const irradiance = normal.dot(l).saturate();
@@ -215,7 +232,7 @@ function buildLighting(
     const emission = g.uniform("emissive", "vec3");
     result = result.add(
       classic.emissiveMap
-        ? emission.multiply(g.sampler("emissiveMap").swizzle("xyz"))
+        ? emission.multiply(sample("emissiveMap").swizzle("xyz"))
         : emission,
     );
   }

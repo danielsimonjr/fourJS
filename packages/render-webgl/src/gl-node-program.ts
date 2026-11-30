@@ -134,6 +134,7 @@ const ATTRIBUTE_DECLARATIONS: Readonly<Record<ShaderAttributeName, string>> = {
   position: "layout(location = 0) in vec3 position;",
   normal: "layout(location = 1) in vec3 normal;",
   uv: "layout(location = 2) in vec2 uv;",
+  uv1: "layout(location = 2) in vec4 packedUv;\n#define uv packedUv.xy\n#define uv1 packedUv.zw",
   color: "layout(location = 3) in vec4 vertexColor;",
 };
 
@@ -144,6 +145,7 @@ const VERTEX_ATTRIBUTE_REFERENCES: Readonly<
   position: "position",
   normal: "normal",
   uv: "uv",
+  uv1: "uv1",
   color: "vertexColor",
 };
 
@@ -152,6 +154,7 @@ const VARYING_NAMES: Readonly<Record<ShaderAttributeName, string>> = {
   position: "v_position",
   normal: "v_normal",
   uv: "v_uv",
+  uv1: "v_uv1",
   color: "v_color",
 };
 
@@ -160,6 +163,7 @@ const VARYING_TYPES: Readonly<Record<ShaderAttributeName, string>> = {
   position: "vec3",
   normal: "vec3",
   uv: "vec2",
+  uv1: "vec2",
   color: "vec4",
 };
 
@@ -169,6 +173,7 @@ const ATTRIBUTE_ORDER: readonly ShaderAttributeName[] = [
   "normal",
   "uv",
   "color",
+  "uv1",
 ];
 
 /**
@@ -519,7 +524,7 @@ export function emitShaderGraphGlsl(
 
   let vertex = "#version 300 es\n";
   for (const name of ATTRIBUTE_ORDER) {
-    if (declared.has(name)) {
+    if (declared.has(name) && !(name === "uv" && declared.has("uv1"))) {
       vertex += `${ATTRIBUTE_DECLARATIONS[name]}\n`;
     }
   }
