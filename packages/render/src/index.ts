@@ -102,6 +102,8 @@ export { SceneOptimizer } from "./scene-optimizer.js";
 export { MotionVectorPass } from "./motion-vector-pass.js";
 export { RenderPixelatedPass } from "./pixelated-pass.js";
 export { TemporalAntialiasingPass } from "./temporal-antialiasing.js";
+export { SSAARenderPass } from "./spatial-supersampling.js";
+export { createMotionBlurPass, type MotionBlurOptions } from "./motion-blur.js";
 export { createBloomPasses, type BloomOptions } from "./bloom.js";
 export {
   createAnaglyphPass,
@@ -393,6 +395,7 @@ export type {
 } from "./statistics.js";
 export {
   createRenderStatistics,
+  countDraw,
   resetRenderStatistics,
   supportsRenderStatistics,
 } from "./statistics.js";

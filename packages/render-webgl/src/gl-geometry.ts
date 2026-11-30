@@ -63,7 +63,8 @@
  *   is already invalid and the context must not be touched (§61).
  */
 
-import type { RenderItem } from "@fourjs/render";
+import { countDraw } from "@fourjs/render";
+import type { RenderItem, RenderStatistics } from "@fourjs/render";
 import { warnDisposedInUse } from "@fourjs/render";
 
 import {
@@ -870,6 +871,7 @@ export function drawGeometryRange(
   gl: WebglContext,
   record: GeometryRecord,
   item: RenderItem,
+  statistics?: RenderStatistics | null,
 ): void {
   const start = item.drawStart ?? 0,
     count = item.drawCount ?? record.count;
@@ -881,4 +883,5 @@ export function drawGeometryRange(
       record.indexType,
       start * (record.indexType === GL.UNSIGNED_SHORT ? 2 : 4),
     );
+  if (statistics) countDraw(statistics, record.mode === GL.TRIANGLES, count);
 }

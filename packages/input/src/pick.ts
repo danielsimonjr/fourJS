@@ -431,6 +431,8 @@ export interface Pickable {
   ): number | null;
   /** Prebuilt local-space triangle hierarchy for static meshes. Takes precedence over the live arrays. */
   triangleIndex?: StaticTriangleIndex;
+  /** Submitted geometry query supplied by createMeshPickable. */
+  triangleQuery?: Pick<StaticTriangleIndex, "intersectRay">;
 }
 
 /** Per-result-array storage for bounds, triangle and custom hits. */
@@ -526,7 +528,7 @@ function intersectTriangles(
   for (let i = 0; i < count; i++) {
     const t = triangleParameter(
       triangles,
-      i,
+      i * 3,
       localOrigin,
       localDirection,
       surface,
@@ -722,15 +724,10 @@ function intersectCandidates(
           (node as Node & { material?: { side?: TrianglePickSide } }).material
             ?.side ??
           "double";
-        if (pickable.triangleIndex || pickable.triangles)
-          surface = surfaces?.at(count);
-        if (pickable.triangleIndex !== undefined) {
-          t = pickable.triangleIndex.intersectRay(
-            localOrigin,
-            localDirection,
-            surface,
-            side,
-          );
+        const query = pickable.triangleQuery ?? pickable.triangleIndex;
+        if (query || pickable.triangles) surface = surfaces?.at(count);
+        if (query !== undefined) {
+          t = query.intersectRay(localOrigin, localDirection, surface, side);
         } else if (pickable.triangles !== undefined) {
           assertTriangles(pickable.triangles, node);
           t = intersectTriangles(pickable.triangles, surface, side);

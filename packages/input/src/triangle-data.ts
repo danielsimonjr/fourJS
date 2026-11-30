@@ -21,6 +21,8 @@ export interface PickableTriangles {
 /** Source triangle ordinal, vertex indices and barycentric weights of a geometry hit. */
 export class TrianglePickSurface {
   faceIndex = -1;
+  /** Submitted material slot for this face. */
+  materialIndex = 0;
   a = 0;
   b = 0;
   c = 0;
@@ -42,6 +44,7 @@ export class TrianglePickSurface {
   ): void {
     if (t > nearest || (t === nearest && i >= this.faceIndex)) return;
     this.faceIndex = i;
+    this.materialIndex = 0;
     this.a = a / 3;
     this.b = b / 3;
     this.c = c / 3;
@@ -91,7 +94,7 @@ export function samplePickAttribute(
 /** Returns the forward ray parameter for one triangle, or -1 when it misses. */
 export function triangleParameter(
   triangles: PickableTriangles,
-  i: number,
+  corner: number,
   origin: Vector3,
   direction: Vector3,
   surface?: TrianglePickSurface,
@@ -106,7 +109,6 @@ export function triangleParameter(
   const dy = direction.y;
   const dz = direction.z;
 
-  const corner = 3 * i;
   const a = 3 * (indices === undefined ? corner : indices[corner]);
   const b = 3 * (indices === undefined ? corner + 1 : indices[corner + 1]);
   const c = 3 * (indices === undefined ? corner + 2 : indices[corner + 2]);
@@ -153,6 +155,7 @@ export function triangleParameter(
   }
 
   const t = (edge2x * qx + edge2y * qy + edge2z * qz) * inverseDet;
-  if (t >= 0) surface?.record(t, nearest, i, a, b, c, u, v);
+  if (t >= 0)
+    surface?.record(t, nearest, Math.floor(corner / 3), a, b, c, u, v);
   return t >= 0 ? t : -1;
 }

@@ -258,6 +258,8 @@ may close it as soon as the call returns.
 
 `SelectiveOutlinePass` draws screen-space silhouettes around selected meshes, including mesh descendants of selected groups. Render the scene color into a target, then call `pass.render(renderer, scene, camera, selected, source, destination)`. Omit the destination to present on the drawing buffer. The pass captures selected and occluding depths independently, detects exterior edges and applies a separable Gaussian blur. Set `visibleEdgeColor` and `hiddenEdgeColor` as linear RGB triples, `edgeStrength` for the additive overlay, and `edgeThickness` for its blur radius. The default `downSampleRatio` is 2. The overlay preserves the source alpha. Register the backend node-material pipeline and the WebGL effect pipeline before renderer initialization. Call `dispose()` to release the capture material and intermediate targets.
 
+Use `createMotionBlurPass({ source, velocity, samples: 16, target })` to integrate color and alpha over an exposure. Supply a signed RG velocity texture in bottom-left-origin UV units. A displacement of 0.25 on X spans one quarter of the source width. The samples are centered on the current frame. Constant colors and zero-motion regions retain their brightness. Use a floating-point attachment for negative velocities.
+
 Use `createSceneTransitionPass({ from, to, progress, mask, threshold, target })`
 to blend two rendered scenes. Progress runs from zero to one. Omit the mask
 for a crossfade, or use its red channel to reveal low-valued regions first.
@@ -282,6 +284,8 @@ Attach one `ShadowMapViewer` to the renderer before rendering the shadow-casting
 Keep the optimizer while using the optimized scene. The original mesh nodes stay in the hierarchy with their draw layers temporarily disabled. The batch snapshots their relative transforms and geometry. Call `optimizer.dispose()` before editing or individually picking those meshes to restore their layers and release the snapshots. Caller-owned geometry, materials and textures remain usable. Transparent or deformed meshes, programmable materials, named attributes, clipping and LOD retain their individual draws.
 
 `new GlitchPass(size = 64, random = 0)` generates a nearest-sampled displacement texture. Pass a numeric seed or a function returning values in [0, 1) for reproducible frames. Call `render(renderer, source, target)` each frame for a strong burst every 120–240 frames, weaker distortion during the following fifth of the interval, and clean copies between bursts. Set `goWild` for a strong burst every frame. Use `effect(width, height, settings)` to control individual frames in a render graph. Width and height describe the destination in pixels. Register the backend node-material and effect pipelines and call `dispose()` to release the displacement texture.
+
+`SSAARenderPass.render(renderer, scene, camera, target, clearColor)` resolves a fresh set of jittered views each frame, including for moving scenes. Levels 0 through 5 select 1, 2, 4, 8, 16 or 32 samples. The default level is 4. The default unbiased weights spread rounding error across samples. Set `unbiased = false` for equal weights. The pass preserves the camera's projection and active view tile. Register the native screen-effect pipelines and call `dispose()` when finished.
 
 ### Rigid motion vectors
 

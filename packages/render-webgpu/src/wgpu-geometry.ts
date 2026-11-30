@@ -46,6 +46,7 @@
  * unit of need is the draw.)
  */
 
+import { countDraw } from "@fourjs/render";
 import type { RenderItem, RenderStatistics } from "@fourjs/render";
 import { warnDisposedInUse } from "@fourjs/render";
 
@@ -70,20 +71,6 @@ export function geometryTopology(
     : mode === "lines"
       ? "line-list"
       : "triangle-list";
-}
-
-/** Adds one *submitted* draw to §84's counters — the twin of the GL backend's. */
-export function countDraw(
-  statistics: RenderStatistics,
-  topology: string,
-  vertexCount: number,
-  instances: number,
-): void {
-  statistics.drawCalls += 1;
-  statistics.instances += instances;
-  if (topology === "triangle-list") {
-    statistics.triangles += Math.floor(vertexCount / 3) * instances;
-  }
 }
 
 interface IndirectCommand {
@@ -128,7 +115,7 @@ export function submitMeshDraw(
   if (statistics)
     countDraw(
       statistics,
-      record.topology,
+      record.topology === "triangle-list",
       range?.drawCount ?? record.count,
       instances ?? 1,
     );

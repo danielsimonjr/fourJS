@@ -10,47 +10,12 @@ export function packMorphChannels(
   nodes: readonly Node[] | undefined,
   indices: ReadonlyMap<Node, number>,
 ) {
-  const groups = new Map<Mesh, Map<number, AnimationTrackLike>>();
-  const transforms: AnimationTrackLike[] = [];
-  for (const track of tracks) {
-    const path = /^(?:morphWeights\.(\d+)\.|morphTargetWeights\.)(\d+)$/.exec(
-      track.path,
-    );
-    if (!path) {
-      transforms.push(track);
-      continue;
-    }
-    const bound = path[1] === undefined ? target : nodes?.[Number(path[1])];
-    const meshes: readonly Mesh[] =
-      bound instanceof Mesh
-        ? [bound as Mesh]
-        : (bound?.children.filter(
-            (child): child is Mesh =>
-              child instanceof Mesh &&
-              nodes !== undefined &&
-              !nodes.includes(child),
-          ) ?? []);
-    if (!meshes.length)
-      throw new RangeError("Morph animation has no bound mesh.");
-    const slot = Number(path[2]);
-    for (const mesh of meshes) {
-      if (
-        !indices.has(mesh) ||
-        !mesh.morphTargetWeights ||
-        slot >= mesh.morphTargetWeights.length ||
-        track.adapter.kind !== "number"
-      )
-        throw new RangeError("Invalid morph animation target.");
-      let group = groups.get(mesh);
-      if (!group) {
-        group = new Map();
-        groups.set(mesh, group);
-      }
-      if (group.has(slot))
-        throw new RangeError("Duplicate morph animation track.");
-      group.set(slot, track);
-    }
-  }
+  const { groups, transforms } = collectMorphTracks(
+    tracks,
+    target,
+    nodes,
+    indices,
+  );
   const channels: GlbAnimationChannel[] = [];
   for (const [mesh, group] of groups) {
     const active = [...group.values()];
@@ -119,4 +84,55 @@ export function packMorphChannels(
     });
   }
   return { channels, transforms };
+}
+
+/** Resolves native scalar morph tracks to their mesh and target slot. */
+export function collectMorphTracks(
+  tracks: readonly AnimationTrackLike[],
+  target: Node,
+  nodes: readonly Node[] | undefined,
+  scope: { has(node: Node): boolean },
+) {
+  const groups = new Map<Mesh, Map<number, AnimationTrackLike>>();
+  const transforms: AnimationTrackLike[] = [];
+  for (const track of tracks) {
+    const path = /^(?:morphWeights\.(\d+)\.|morphTargetWeights\.)(\d+)$/.exec(
+      track.path,
+    );
+    if (!path) {
+      transforms.push(track);
+      continue;
+    }
+    const bound = path[1] === undefined ? target : nodes?.[Number(path[1])];
+    const meshes: readonly Mesh[] =
+      bound instanceof Mesh
+        ? [bound as Mesh]
+        : (bound?.children.filter(
+            (child): child is Mesh =>
+              child instanceof Mesh &&
+              nodes !== undefined &&
+              !nodes.includes(child),
+          ) ?? []);
+    if (!meshes.length)
+      throw new RangeError("Morph animation has no bound mesh.");
+    const slot = Number(path[2]);
+    for (const mesh of meshes) {
+      if (
+        !scope.has(mesh) ||
+        !mesh.morphTargetWeights ||
+        slot >= mesh.morphTargetWeights.length ||
+        track.adapter.kind !== "number"
+      )
+        throw new RangeError("Invalid morph animation target.");
+      let group = groups.get(mesh);
+      if (!group) {
+        group = new Map();
+        groups.set(mesh, group);
+      }
+      if (group.has(slot))
+        throw new RangeError("Duplicate morph animation track.");
+      group.set(slot, track);
+    }
+  }
+  return { groups, transforms };
 }

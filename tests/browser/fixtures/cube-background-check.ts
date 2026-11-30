@@ -37,6 +37,26 @@ export async function loadProbe(
 
 /** Checks the actual pixels produced by each GPU backend's cube-map pass. */
 export function registerCubeBackgroundTest(): void {
+  test("a moving directional caster shades native sunlit water on both backends", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "water-shadow-page.ts",
+      "[data-water-shadow='ready']",
+    );
+    const result = await page.evaluate(
+      (gpu) => window.waterShadow(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(result.left[0], JSON.stringify(result)).toBeLessThan(5);
+    expect(result.right[1]).toBeLessThan(5);
+    expect(result.left[1], JSON.stringify(result)).toBeGreaterThan(150);
+    expect(result.right[0]).toBeGreaterThan(150);
+    expect(result.disabled).toEqual(result.noLight);
+    expect(Math.min(...result.disabled)).toBeGreaterThan(150);
+  });
+
   test("animated water reflection and refraction follow r187 GPU colors", async ({
     page,
   }, info) => {
@@ -149,6 +169,24 @@ export function registerCubeBackgroundTest(): void {
       expect(r.near).toEqual([0, 255, 0]);
       expect(r.miss).toEqual(r.raw);
     }
+  });
+  test("directional node shadow follows a moving native occluder", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "node-directional-shadow-page.ts",
+      "[data-node-directional-shadow='ready']",
+    );
+    const r = await page.evaluate(
+      (gpu) => window.nodeDirectionalShadowProbe(gpu ? "webgpu" : "webgl"),
+      info.project.name === "webgpu",
+    );
+    expect([r.first[2], r.first[13], r.moved[2], r.moved[13]]).toEqual([
+      0, 255, 255, 0,
+    ]);
+    expect(r.disabled).toEqual(Array(16).fill(255));
+    expect(r.spotOnly).toEqual(Array(16).fill(255));
   });
   test("shadow map viewer displays live atlas tiles at the requested viewport rectangle", async ({
     page,

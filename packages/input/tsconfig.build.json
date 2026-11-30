@@ -7,6 +7,7 @@
   "include": ["src"],
   "references": [
     { "path": "../core/tsconfig.build.json" },
+    { "path": "../geometry/tsconfig.build.json" },
     { "path": "../math/tsconfig.build.json" },
     { "path": "../scene/tsconfig.build.json" }
   ]
