@@ -289,6 +289,15 @@ export function visitModelXml(
     }
     if (!stack.length && text.slice(at, begin).trim())
       reject("Unexpected model XML text.");
+    if (text.startsWith("<![CDATA[", begin)) {
+      if (!current) reject("Model XML CDATA must appear inside an element.");
+      const start = begin + 9;
+      const end = text.indexOf("]]>", start);
+      if (end < 0) reject("Unterminated model XML CDATA.");
+      content?.(current, text.slice(start, end));
+      at = end + 3;
+      continue;
+    }
     if (text.startsWith("<!--", begin)) {
       const end = text.indexOf("-->", begin + 4);
       if (end < 0) reject("Unterminated model XML comment.");

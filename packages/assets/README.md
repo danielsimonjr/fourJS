@@ -247,7 +247,7 @@ may be bound to materials, objects, volumes, vertices or triangles. Undefined
 material IDs retain the object tint or the original AMF loader's default blue.
 The loader bounds input with `maximumBytes` and cumulative decoded storage with
 `maximumDecodedBytes`. Constellations, textures, composite materials and curved
-edges are unsupported.
+edges are unsupported. AMF names may combine escaped XML text and literal CDATA sections.
 
 ## DDS textures
 
