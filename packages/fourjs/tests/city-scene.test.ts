@@ -1,8 +1,8 @@
 import { expect, it } from "vitest";
 import { CityGenerator } from "three/addons/generators/CityGenerator.js";
 import { InstancedMesh } from "three";
-import { UnlitMaterial } from "@fourjs/materials";
-import { Mesh } from "@fourjs/render";
+import { UnlitMaterial, type StandardMaterial } from "@fourjs/materials";
+import { Mesh, type Texture } from "@fourjs/render";
 import { Group } from "@fourjs/scene";
 import { createCity } from "../src/city-scene.js";
 
@@ -60,4 +60,26 @@ it("supports square corners, street-only curb removal and caller material failur
     }),
   ).toThrow("surface");
   expect(() => createCity({ ...options, blocksX: 65 })).toThrow(/at most 64/);
+});
+
+it("uses physical pavement maps with metre-scaled UVs and releases them with the city", () => {
+  const city = createCity({ lotsX: 1, lotsZ: 1, blocksX: 1, blocksZ: 1 });
+  const [slab, curb] = city.root.children[1]
+    .children as Mesh<StandardMaterial>[];
+  const texture = slab.material.map as Texture;
+  const granite = curb.material.map as Texture;
+  expect(granite).not.toBe(texture);
+  expect(texture.source.width).toBe(256);
+  expect(texture.source.wrapS).toBe("repeat");
+  expect(slab.material.normalMap).toBeTruthy();
+  expect(slab.material.metalRoughnessMap).toBeTruthy();
+  expect(curb.geometry.colors!.some((n) => n < 0.8)).toBe(true);
+  const g = slab.geometry;
+  for (let i = 0; i < g.vertexCount; i++) {
+    expect(g.uvs1![2 * i]).toBeCloseTo(g.positions[3 * i] / 6 + 0.5);
+    expect(g.uvs1![2 * i + 1]).toBeCloseTo(-g.positions[3 * i + 2] / 6 + 0.5);
+  }
+  city.dispose();
+  expect(texture.disposed).toBe(true);
+  expect(granite.disposed).toBe(true);
 });
