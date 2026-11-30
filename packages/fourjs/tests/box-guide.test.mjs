@@ -10,8 +10,10 @@ import { BoxGuide } from "../src/box-guide.js";
 function segments(points) {
   const result = [];
   for (let i = 0; i < points.length; i += 2)
-    result.push([points[i], points[i + 1]].sort().join(":"));
-  return result.sort();
+    result.push(
+      [points[i], points[i + 1]].sort((a, b) => a.localeCompare(b)).join(":"),
+    );
+  return result.sort((a, b) => a.localeCompare(b));
 }
 function compare(native, upstream) {
   upstream.updateMatrixWorld(true);
