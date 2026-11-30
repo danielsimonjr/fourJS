@@ -443,7 +443,13 @@ export type {
 export { copyCameraProjection } from "@fourjs/scene";
 export { CubeCamera, type CubeCameraOptions } from "./cube-camera.js";
 
-export { getCubeBackground, setCubeBackground } from "./cube-background.js";
+export {
+  getCubeBackground,
+  getCubeBackgroundSettings,
+  setCubeBackground,
+  type CubeBackgroundOptions,
+  type CubeBackground,
+} from "./cube-background.js";
 export {
   getEnvironmentLight,
   setEnvironmentLight,
@@ -452,6 +458,10 @@ export {
 export { projectCubeToSH } from "./cube-spherical-harmonics.js";
 export { createPrefilteredEnvironment } from "./prefilter-environment.js";
 export { createIesTexture } from "./ies-texture.js";
+export {
+  AtmosphericSky,
+  type AtmosphericSkyParameters,
+} from "./atmospheric-sky.js";
 export { createRadianceCube } from "./radiance-cube.js";
 export { encodeFloat16, decodeFloat16, float16Words } from "./float16.js";
 export {

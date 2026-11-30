@@ -167,6 +167,34 @@ export async function binaryFbxMeshes<Mesh>(
     if (root.key !== "Objects") continue;
     found = true;
     for (const geom of nodes(root.children, root.end)) {
+      if (geom.key === "Pose" && scalars(geom)[2] === "BindPose") {
+        for (const pose of nodes(geom.children, geom.end))
+          if (pose.key === "PoseNode") {
+            let id: string | undefined,
+              matrix: Float64Array | Int32Array | undefined;
+            for (const f of nodes(pose.children, pose.end)) {
+              if (f.key === "Node") id = scalars(f)[0];
+              if (f.key === "Matrix")
+                matrix = await numbers(f.props, f.children, true);
+            }
+            if (!id || !matrix)
+              invalid("Missing FBX bind pose node or matrix.");
+            table.deformations.pose(id, matrix);
+          }
+      }
+      if (geom.key === "Deformer") {
+        const [id, , kind] = scalars(geom);
+        if (kind === "Skin" || kind === "Cluster") {
+          const fields = new Map<string, Float64Array | Int32Array>();
+          for (const f of nodes(geom.children, geom.end))
+            if (["Indexes", "Weights", "TransformLink"].includes(f.key))
+              fields.set(
+                f.key,
+                await numbers(f.props, f.children, f.key !== "Indexes"),
+              );
+          table.deformations.deformer(id, kind, fields);
+        }
+      }
       if (geom.key === "Texture" || geom.key === "Video") {
         const [id] = scalars(geom);
         let relative = "",
@@ -209,6 +237,19 @@ export async function binaryFbxMeshes<Mesh>(
           table.material(scalars(geom), shading, props);
         else table.model(scalars(geom), props);
       }
+      if (geom.key === "Deformer") {
+        const h = scalars(geom);
+        if (h[2] === "BlendShape" || h[2] === "BlendShapeChannel") {
+          let percent = "0",
+            full: Float64Array | Int32Array = new Float64Array();
+          for (const n of nodes(geom.children, geom.end)) {
+            if (n.key === "DeformPercent") percent = scalars(n)[0];
+            else if (n.key === "FullWeights")
+              full = await numbers(n.props, n.children, true);
+          }
+          table.shapes.deformer(h, percent, full);
+        }
+      }
       if (geom.key !== "Geometry") continue;
       let cursor = geom.props;
       if (
@@ -232,6 +273,19 @@ export async function binaryFbxMeshes<Mesh>(
       }
       const name = text().split("\0", 1)[0],
         kind = text();
+      if (kind === "Shape") {
+        let points, indices, normals;
+        for (const n of nodes(geom.children, geom.end)) {
+          if (n.key === "Vertices")
+            points = await numbers(n.props, n.children, true);
+          else if (n.key === "Indexes")
+            indices = await numbers(n.props, n.children, false);
+          else if (n.key === "Normals")
+            normals = await numbers(n.props, n.children, true);
+        }
+        if (!indices || !points) invalid("Missing FBX shape arrays.");
+        table.shapes.shape(id, name, indices, points, normals);
+      }
       if (kind !== "Mesh") continue;
       let positions: Float64Array | undefined, polygons: Int32Array | undefined;
       const layers: FbxLayer[] = [];

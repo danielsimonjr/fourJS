@@ -1,19 +1,29 @@
-import type {
-  FbxAsset,
-  FbxModel,
-  FbxTransform,
-  FbxTexture,
-  FbxTextureSlot,
+import { fbxCpuMorph } from "./fbx-cpu-morph.js";
+import {
+  setFbxMorphWeights,
+  type FbxAsset,
+  type FbxModel,
+  type FbxSkin,
+  type FbxTransform,
+  type FbxMorphChannel,
+  type FbxTexture,
+  type FbxTextureSlot,
 } from "@fourjs/assets";
-import { BufferGeometry } from "@fourjs/geometry";
+import { BufferGeometry, MAX_MORPH_TARGETS } from "@fourjs/geometry";
 import {
   StandardMaterial,
-  type MaterialTexture,
   type StandardMaterialOptions,
+  type MaterialTexture,
 } from "@fourjs/materials";
 import { srgbToLinear, Matrix4, Vector3 } from "@fourjs/math";
 import { Mesh } from "@fourjs/render";
-import { Group } from "@fourjs/scene";
+import {
+  Bone,
+  Skeleton,
+  resolveWorldTransform,
+  Group,
+  MorphWeights,
+} from "@fourjs/scene";
 
 const zero = [0, 0, 0] as const,
   one = [1, 1, 1] as const;
@@ -85,6 +95,8 @@ export interface FbxInstance {
   readonly models: ReadonlyMap<string, Group>;
   readonly meshes: readonly Mesh<StandardMaterial>[];
   readonly materials: ReadonlyMap<string, StandardMaterial>;
+  /** Sets a model’s blend channel strength in FBX percentage units. */
+  setMorphPercent(modelId: string, channelId: string, percent: number): void;
   dispose(): void;
 }
 /** Builds FBX scene hierarchy with pivoted local transforms and geometry-only transforms. */
@@ -99,10 +111,37 @@ export function instantiateFbx(
     models = new Map<string, Group>(),
     geometries = new Map<
       string,
-      { slot: number; geometry: BufferGeometry }[]
+      {
+        slot: number;
+        geometry: BufferGeometry;
+        source?: Uint16Array | Uint32Array;
+      }[]
     >(),
     owned = new Set<BufferGeometry>(),
     meshes: Mesh<StandardMaterial>[] = [];
+  const cpuUpdates = new Map<string, (() => void)[]>();
+  const bindingsByModel = new Map<
+    string,
+    Map<
+      string,
+      { weights: Float32Array; offset: number; channel: FbxMorphChannel }[]
+    >
+  >();
+  function setMorphPercent(
+    modelId: string,
+    channelId: string,
+    percent: number,
+  ) {
+    const bindings = bindingsByModel.get(modelId)?.get(channelId);
+    if (!bindings) throw new RangeError("Unknown FBX model morph channel.");
+    for (const b of bindings)
+      setFbxMorphWeights(b.weights, b.offset, b.channel, percent);
+    for (const update of cpuUpdates.get(modelId) ?? []) update();
+  }
+  const skinDraws = new Map<Mesh<StandardMaterial>, FbxSkin>();
+  const joints = new Set<string>();
+  for (const skin of asset.skins?.values() ?? [])
+    for (const id of skin.bones) joints.add(id);
   const fallback = srgbToLinear(0.8);
   const material = new StandardMaterial({
     baseColor: [fallback, fallback, fallback, 1],
@@ -122,17 +161,60 @@ export function instantiateFbx(
     id: string,
     matrix: Matrix4,
     bindings: readonly string[] = [],
+    modelId = id,
   ) {
-    for (const { slot, geometry } of geometries.get(id)!) {
+    const channels = asset.morphChannels?.get(id) ?? [];
+    const count = channels.reduce((n, c) => n + c.targets.length, 0);
+    const weights = new Float32Array(count);
+    if (count) {
+      let byChannel = bindingsByModel.get(modelId);
+      if (!byChannel) {
+        byChannel = new Map();
+        bindingsByModel.set(modelId, byChannel);
+      }
+      let offset = 0;
+      for (const channel of channels) {
+        let list = byChannel.get(channel.id);
+        if (!list) {
+          list = [];
+          byChannel.set(channel.id, list);
+        }
+        list.push({ weights, offset, channel });
+        setFbxMorphWeights(weights, offset, channel, channel.percent);
+        offset += channel.targets.length;
+      }
+    }
+    for (const { slot, geometry, source } of geometries.get(id)!) {
+      let draw = geometry;
+      if (count > MAX_MORPH_TARGETS) {
+        const result = fbxCpuMorph(
+          geometry,
+          source,
+          channels.flatMap((c) => c.targets),
+          weights,
+        );
+        draw = result.geometry;
+        owned.add(draw);
+        let updates = cpuUpdates.get(modelId);
+        if (!updates) {
+          updates = [];
+          cpuUpdates.set(modelId, updates);
+        }
+        updates.push(result.update);
+      }
       const mesh = new Mesh(
-        geometry,
+        draw,
         materials.get(bindings[Math.max(0, slot)]) ?? material,
       );
+      if (count && count <= MAX_MORPH_TARGETS)
+        mesh.addComponent(new MorphWeights(weights));
       mesh.transform.matrixAutoUpdate = false;
       mesh.transform.setLocalMatrix(matrix);
       mesh.name = parent.name;
       parent.add(mesh);
       meshes.push(mesh);
+      const skin = asset.skins?.get(id);
+      if (skin) skinDraws.set(mesh, skin);
     }
   }
   try {
@@ -177,7 +259,31 @@ export function instantiateFbx(
       );
     }
     for (const g of asset.meshes) {
-      const geometry = new BufferGeometry(g.renderGeometry ?? g);
+      const targets =
+        asset.morphChannels?.get(g.id)?.flatMap((channel) => channel.targets) ??
+        [];
+      const gpu = targets.length <= MAX_MORPH_TARGETS ? targets : [];
+      const skin = asset.skins?.get(g.id),
+        control = g.renderGeometry?.controlPoints;
+      let indices = skin?.joints,
+        weights = skin?.weights;
+      if (skin && control) {
+        indices = new Uint16Array(control.length * 4);
+        weights = new Float32Array(control.length * 4);
+        for (let v = 0; v < control.length; v++) {
+          const p = control[v] * 4;
+          indices.set(skin.joints.subarray(p, p + 4), v * 4);
+          weights.set(skin.weights.subarray(p, p + 4), v * 4);
+        }
+      }
+      const geometry = new BufferGeometry({
+        ...(g.renderGeometry ?? g),
+        joints: indices,
+        weights,
+        positions1: gpu[0]?.positions,
+        normals1: gpu[0]?.normals,
+        extraMorphTargets: gpu.slice(1),
+      });
       owned.add(geometry);
       if (!geometry.normals) geometry.computeVertexNormals();
       const slots = g.renderGeometry?.materialIndices;
@@ -193,15 +299,28 @@ export function instantiateFbx(
         while (end < slots.length && slots[end] === slots[start]) end++;
         const slice = (data: Float32Array | undefined, stride: number) =>
           data?.subarray(start * 3 * stride, end * 3 * stride);
+        const rangeIndices = geometry.indices!.subarray(start * 3, end * 3);
         const part = new BufferGeometry({
           positions: expanded.positions.subarray(start * 9, end * 9),
           normals: slice(expanded.normals, 3),
           uvs: slice(expanded.uvs, 2),
           uvs1: slice(expanded.uvs1, 2),
           colors: slice(expanded.colors, 4),
+          joints: expanded.joints?.subarray(start * 12, end * 12),
+          weights: slice(expanded.weights, 4),
+          positions1: slice(expanded.positions1, 3),
+          normals1: slice(expanded.normals1, 3),
+          extraMorphTargets: expanded.extraMorphTargets?.map((t) => ({
+            positions: t.positions.subarray(start * 9, end * 9),
+            normals: slice(t.normals, 3),
+          })),
         });
         owned.add(part);
-        ranges.push({ slot: slots[start], geometry: part });
+        ranges.push({
+          slot: slots[start],
+          geometry: part,
+          source: rangeIndices,
+        });
         start = end;
       }
       geometries.set(g.id, ranges);
@@ -226,11 +345,21 @@ export function instantiateFbx(
       .reverse();
     while (pending.length) {
       const { model, parent, local, world } = pending.pop()!;
-      const group = new Group();
+      const isJoint = joints.has(model.id);
+      const group =
+        isJoint || model.kind === "LimbNode" || model.kind === "Root"
+          ? new Bone()
+          : new Group();
       group.name = model.name;
       models.set(model.id, group);
       parent.add(group);
-      const matrix = localMatrix(model.transform, local, world);
+      const pose =
+        group instanceof Bone && !isJoint
+          ? asset.bindPoses?.get(model.id)
+          : undefined;
+      const matrix = pose
+        ? world.clone().invert().multiply(new Matrix4().fromArray(pose))
+        : localMatrix(model.transform, local, world);
       const determinant = matrix.determinant();
       // FBX follows the signed-X convention when decomposing a reflection.
       if (determinant < 0) matrix.scale(new Vector3(-1, 1, 1));
@@ -245,7 +374,8 @@ export function instantiateFbx(
       const actual = group.transform.localMatrix,
         global = world.clone().multiply(actual);
       const geo = geometric(model.transform);
-      for (const id of model.meshIds) attach(group, id, geo, model.materialIds);
+      for (const id of model.meshIds)
+        attach(group, id, geo, model.materialIds, model.id);
       const nested = children.get(model.id);
       if (nested)
         for (let i = nested.length - 1; i >= 0; i--)
@@ -263,9 +393,25 @@ export function instantiateFbx(
         scene.add(group);
         attach(group, mesh.id, identity);
       }
+    for (const [mesh, skin] of skinDraws) {
+      const bind = resolveWorldTransform(mesh);
+      const inverses = new Float32Array(16 * skin.bones.length);
+      const bones = skin.bones.map((id, i) => {
+        const bone = models.get(id);
+        if (!(bone instanceof Bone))
+          throw new RangeError("Missing FBX skeleton bone.");
+        const m = new Matrix4().fromArray(skin.transformLinks[i]);
+        if (m.determinant() === 0)
+          throw new RangeError("Singular FBX cluster TransformLink.");
+        inverses.set(m.invert().multiply(bind).elements, 16 * i);
+        return bone;
+      });
+      mesh.skinningMode = "cpu";
+      mesh.skeleton = new Skeleton(bones, inverses);
+    }
   } catch (e) {
     dispose();
     throw e;
   }
-  return { scene, models, meshes, materials, dispose };
+  return { scene, models, meshes, materials, setMorphPercent, dispose };
 }

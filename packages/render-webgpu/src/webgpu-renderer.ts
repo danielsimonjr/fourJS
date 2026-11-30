@@ -114,7 +114,7 @@ import {
   TransmissionCapture,
   buildInterpolatedRenderList,
   buildRenderList,
-  getCubeBackground,
+  getCubeBackgroundSettings,
   getSceneFog,
   packViewFog,
   copyCameraProjection,
@@ -1598,9 +1598,11 @@ export class WebgpuRenderer implements Renderer {
       ? textures.acquireResource(environment.texture)
       : null;
     const fog = getSceneFog(root);
-    const background = getCubeBackground(root);
+    const background = getCubeBackgroundSettings(root);
     const cube =
-      background === undefined ? null : textures.acquireResource(background);
+      background === undefined
+        ? null
+        : textures.acquireResource(background.texture);
     // Sized before recording: one clear block per view plus, at worst, one
     // block per item per view — plus one block per caster when §69's pass
     // will run (WP-R1.7; `+ 0` on every other frame, so the growth sequence
@@ -1841,7 +1843,7 @@ export class WebgpuRenderer implements Renderer {
         block += 1;
       }
 
-      if (cube !== null) {
+      if (cube !== null && background) {
         this.#cubeBackground ??= new WgpuCubeBackground(
           device,
           layout,
@@ -1850,10 +1852,10 @@ export class WebgpuRenderer implements Renderer {
         this.#writeBlock(
           block,
           this.#forwardProjection.invert(),
-          camera.transform.worldMatrix,
-          0,
-          0,
-          0,
+          background.cameraMatrix(camera.transform.worldMatrix),
+          background.intensity,
+          background.blurriness,
+          background.texture.radianceMips?.length ?? 0,
           0,
         );
         pass.setPipeline(
