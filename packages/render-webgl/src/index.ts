@@ -262,3 +262,9 @@ export { registerGlLightProbeGrids } from "./gl-probe-grid.js";
 
 export { importWebglTexture } from "./external-texture.js";
 export { WebglScalarVolumePass } from "./scalar-volume.js";
+
+export {
+  bindWebglBufferAttribute,
+  type WebglBufferAttributeOptions,
+  type WebglBufferAttributeContext,
+} from "./external-buffer-attribute.js";
