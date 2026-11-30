@@ -83,3 +83,91 @@ test("parameter controls change live camera projection and scene properties like
 });
 
 registerTextureInspectorTest();
+
+test("settings restore editor registration and URL or origin scope like r187", async ({
+  page,
+}) => {
+  const bundle = await build({
+    logLevel: "error",
+    build: {
+      write: false,
+      minify: false,
+      lib: {
+        entry: fileURLToPath(
+          new URL("./fixtures/inspector-settings.mjs", import.meta.url),
+        ),
+        formats: ["iife"],
+        name: "inspectorSettingsFixture",
+      },
+    },
+  });
+  const result = Array.isArray(bundle) ? bundle[0] : bundle;
+  if (!("output" in result)) throw Error("Missing settings fixture");
+  await page.route("http://localhost/editor/**", (route) =>
+    route.fulfill({
+      contentType: "text/html",
+      body: '<section id="native"></section><section id="reference"></section>',
+    }),
+  );
+  const open = async (path: string) => {
+    await page.goto("http://localhost/editor/" + path);
+    for (const chunk of result.output)
+      if (chunk.type === "chunk")
+        await page.addScriptTag({ content: chunk.code });
+  };
+  await open("first");
+  const native = page.locator("#native"),
+    reference = page.locator("#reference");
+  const toggle = (root: typeof native) =>
+    root
+      .locator("label")
+      .filter({ hasText: /^Exposure$/ })
+      .locator("input");
+  const referenceToggle = reference.locator('input[type="checkbox"]').last();
+  await toggle(native).check();
+  await referenceToggle.check();
+  for (const root of [native, reference]) {
+    const value = root.getByRole("spinbutton", { name: "Exposure value" });
+    await value.fill("2.5");
+    await value.press("Tab");
+  }
+  expect(
+    await page.evaluate(() =>
+      (window as unknown as { settingsState(): unknown }).settingsState(),
+    ),
+  ).toEqual([2.5, 2.5, ["Exposure"]]);
+  await open("first");
+  for (const root of [native, reference])
+    await expect(
+      root.getByRole("spinbutton", { name: "Exposure value" }),
+    ).toBeVisible();
+  await open("second");
+  for (const root of [native, reference])
+    await expect(
+      root.getByRole("spinbutton", { name: "Exposure value" }),
+    ).toHaveCount(0);
+  await native.locator("select").selectOption({ label: "Keep across origin" });
+  await reference
+    .locator("select")
+    .selectOption({ label: "Keep across Origin" });
+  await toggle(native).check();
+  await referenceToggle.check();
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        (window as unknown as { savedEditor(): unknown }).savedEditor(),
+      ),
+    )
+    .toEqual(["origin", ["Exposure"]]);
+  await open("third");
+  for (const root of [native, reference])
+    await expect(
+      root.getByRole("spinbutton", { name: "Exposure value" }),
+    ).toBeVisible();
+  await toggle(native).uncheck();
+  await referenceToggle.uncheck();
+  for (const root of [native, reference])
+    await expect(
+      root.getByRole("spinbutton", { name: "Exposure value" }),
+    ).toHaveCount(0);
+});
