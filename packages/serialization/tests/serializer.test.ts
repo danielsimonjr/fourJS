@@ -12,7 +12,14 @@
  */
 
 import { FourError, isFourError, type ComponentHost } from "@fourjs/core";
-import { Group, PoseTarget, Scene, type Node } from "@fourjs/scene";
+import { Matrix4 } from "@fourjs/math";
+import {
+  resolveWorldTransform,
+  Group,
+  PoseTarget,
+  Scene,
+  type Node,
+} from "@fourjs/scene";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -903,4 +910,67 @@ describe("applyTransformDocument", () => {
     expect(components(node.transform.pivot)).toEqual({ x: 0, y: 0, z: 0 });
     expect(node.transform.matrixAutoUpdate).toBe(true);
   });
+});
+
+it("round trips high-bit layers, clipping, explicit hit testing and an independently authored world pose", () => {
+  const scene = new Scene(),
+    child = new Group();
+  scene.add(child);
+  scene.position.set(30, 2, 1);
+  child.position.set(7, 8, 9);
+  child.transform.setWorldMatrix(new Matrix4().makeTranslation(-4, 3, 12));
+  child.clip = true;
+  child.hitTestMode = "pixel";
+  for (const mask of [0, 1, 0xffffffff, 1 << 31, 0x80000000]) {
+    child.layers = mask;
+    const registry = createDefaultComponentSerializers(),
+      doc = serializeScene(scene, registry);
+    const copy = instantiateScene(
+      decodeSceneDocument(encodeSceneDocument(doc)),
+      registry,
+    ).children[0];
+    expect(copy.layers).toBe(mask);
+    expect(copy.clip).toBe(true);
+    expect(copy.hitTestMode).toBe("pixel");
+    expect(copy.transform.matrixWorldAutoUpdate).toBe(false);
+    expect(Array.from(resolveWorldTransform(copy).elements)).toEqual(
+      Array.from(child.transform.worldMatrix.elements),
+    );
+    expect(copy.position.toArray()).toEqual([7, 8, 9]);
+  }
+  for (const data of [
+    { layers: 0x100000000 },
+    { layers: -0x80000001 },
+    { layers: 0.5 },
+    { hitTestMode: "maybe" },
+    { clip: 3 },
+    { transform: { worldMatrix: [] } },
+  ])
+    expect(() =>
+      validateSceneDocument({
+        formatVersion: 1,
+        nodes: [{ type: "group", ...data }],
+      }),
+    ).toThrow();
+});
+
+it("retains previously serialized display overrides restored by a custom type factory", () => {
+  const doc = validateSceneDocument({
+    formatVersion: 1,
+    nodes: [{ type: "widget", data: { hitTestMode: "pixel", clip: true } }],
+  });
+  const [node] = instantiateSceneNodes(
+    doc,
+    createDefaultComponentSerializers(),
+    {
+      nodeFactory: () => {
+        const widget = new Group();
+        widget.hitTestMode = "pixel";
+        widget.clip = true;
+        return widget;
+      },
+    },
+  );
+  expect(node.hitTestMode).toBe("pixel");
+  expect(node.clip).toBe(true);
 });

@@ -74,6 +74,7 @@ import {
   DEFAULT_TRANSFORM_AUTHORITY,
   TRANSFORM_AUTHORITIES,
   type TransformAuthority,
+  type HitTestMode,
 } from "@fourjs/scene";
 
 /**
@@ -149,6 +150,10 @@ export interface TransformDocument {
   /** Pivot the rotation and scale act about; absent means the node origin. */
   readonly pivot?: Vector3Document;
   /** Absent means `true` — the engine owns the local matrix (§7). */
+  /** Whether the world matrix is derived from the local pose and parent. */
+  readonly matrixWorldAutoUpdate?: boolean;
+  /** Sixteen authored world-space matrix entries when world updates are manual. */
+  readonly worldMatrix?: readonly number[];
   readonly matrixAutoUpdate?: boolean;
   /** Sixteen column-major elements; only with `matrixAutoUpdate: false`. */
   readonly localMatrix?: readonly number[];
@@ -192,6 +197,12 @@ export interface SceneNodeDocument {
   readonly transformAuthority?: TransformAuthority;
   /** §6 visibility; absent means `true`. */
   readonly visible?: boolean;
+  /** Authored 32-bit scene layer mask, default 1. */
+  readonly layers?: number;
+  /** Whether this node clips descendants, default false. */
+  readonly clip?: boolean;
+  /** Picking override, default null. */
+  readonly hitTestMode?: HitTestMode;
   /** §6 enablement; absent means `true`. */
   readonly enabled?: boolean;
   /** §6 opacity; absent means `1`. Not range-checked, as `Node` does not clamp. */
@@ -444,33 +455,27 @@ function validateTransform(value: unknown, path: string): TransformDocument {
     }
   }
 
-  const matrixAutoUpdate =
-    record.matrixAutoUpdate === undefined
-      ? true
-      : asBoolean(record.matrixAutoUpdate, `${path}.matrixAutoUpdate`);
-  if (!matrixAutoUpdate) {
-    canonical.matrixAutoUpdate = false;
-  }
-
-  if (record.localMatrix !== undefined) {
-    if (matrixAutoUpdate) {
+  for (const [enabledKey, matrixKey] of [
+    ["matrixAutoUpdate", "localMatrix"],
+    ["matrixWorldAutoUpdate", "worldMatrix"],
+  ] as const) {
+    const enabled =
+      record[enabledKey] === undefined ||
+      asBoolean(record[enabledKey], `${path}.${enabledKey}`);
+    if (!enabled) canonical[enabledKey] = false;
+    if (record[matrixKey] === undefined) continue;
+    if (enabled)
       throw new TypeError(
-        `${path}.localMatrix is only recorded with "matrixAutoUpdate": false; with auto-update on the engine owns the local matrix and would recompose over it (§7).`,
+        `${path}.${matrixKey} is only recorded with "${enabledKey}": false.`,
       );
-    }
-    const source = asArray(record.localMatrix, `${path}.localMatrix`);
-    if (source.length !== 16) {
+    const source = asArray(record[matrixKey], `${path}.${matrixKey}`);
+    if (source.length !== 16)
       throw new TypeError(
-        `${path}.localMatrix must hold 16 column-major elements (got ${String(source.length)}).`,
+        `${path}.${matrixKey} must hold 16 column-major elements (got ${String(source.length)}).`,
       );
-    }
-    const elements: number[] = [];
-    for (let i = 0; i < source.length; i += 1) {
-      elements.push(
-        asFiniteNumber(source[i], `${path}.localMatrix[${String(i)}]`),
-      );
-    }
-    canonical.localMatrix = Object.freeze(elements);
+    canonical[matrixKey] = Object.freeze(
+      source.map((v, i) => asFiniteNumber(v, `${path}.${matrixKey}[${i}]`)),
+    );
   }
 
   return Object.freeze(canonical);
@@ -568,6 +573,23 @@ function validateNode(
     if (authority !== DEFAULT_TRANSFORM_AUTHORITY) {
       canonical.transformAuthority = authority;
     }
+  }
+  if (record.layers !== undefined && record.layers !== 1) {
+    const mask = asFiniteNumber(record.layers, `${path}.layers`);
+    if (!Number.isInteger(mask) || mask < -0x80000000 || mask > 0xffffffff)
+      throw new TypeError(`${path}.layers must be a 32-bit layer mask.`);
+    canonical.layers = mask;
+  }
+  if (record.clip !== undefined && asBoolean(record.clip, `${path}.clip`))
+    canonical.clip = true;
+  if (record.hitTestMode != null) {
+    if (
+      !["bounds", "geometry", "pixel", "gpu", "custom"].includes(
+        asString(record.hitTestMode, `${path}.hitTestMode`),
+      )
+    )
+      throw new TypeError(`${path}.hitTestMode is unknown.`);
+    canonical.hitTestMode = record.hitTestMode;
   }
   if (record.visible !== undefined) {
     const visible = asBoolean(record.visible, `${path}.visible`);
