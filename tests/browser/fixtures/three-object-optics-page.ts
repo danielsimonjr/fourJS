@@ -1,0 +1,84 @@
+import * as THREE from "three";
+import { parseThreeObject } from "fourJS";
+import { RenderTarget } from "@fourjs/render";
+import {
+  OrthographicCamera,
+  createFullscreenViewport,
+  resolveWorldTransforms,
+} from "@fourjs/scene";
+import { WebglRenderer, registerStandardPipeline } from "@fourjs/render-webgl";
+import { WebgpuRenderer } from "@fourjs/render-webgpu";
+
+async function sample(backend: "webgl" | "webgpu") {
+  registerStandardPipeline();
+  const native =
+    backend === "webgl" ? new WebglRenderer() : new WebgpuRenderer();
+  await native.initialize({ canvas: document.createElement("canvas") });
+  const upstream = new THREE.WebGLRenderer({ antialias: false });
+  const referenceTarget = new THREE.WebGLRenderTarget(4, 4),
+    target = new RenderTarget({ width: 4, height: 4 });
+  const s = new THREE.Scene(),
+    cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
+  cam.position.z = 2;
+  const g = new THREE.BufferGeometry().copy(new THREE.PlaneGeometry(2, 2)),
+    m = new THREE.MeshPhysicalMaterial({
+      color: new THREE.Color(0.4, 0.2, 0.1),
+      ior: 1,
+      roughness: 1,
+    });
+  s.add(cam, new THREE.Mesh(g, m));
+  const sun = new THREE.DirectionalLight(0xffffff, 2);
+  sun.position.z = 2;
+  sun.position.y = 0;
+  const point = new THREE.PointLight(0xffffff, 2);
+  point.position.z = 1;
+  const hemisphere = new THREE.HemisphereLight(0xffffff, 0x222222, 2);
+  hemisphere.position.set(0, 0, 1);
+  const rows: number[][] = [];
+  try {
+    for (const light of [
+      new THREE.AmbientLight(0xffffff, 2),
+      hemisphere,
+      sun,
+      point,
+    ]) {
+      s.add(light);
+      s.updateMatrixWorld(true);
+      upstream.setRenderTarget(referenceTarget);
+      upstream.render(s, cam);
+      const ref = new Uint8Array(4);
+      upstream.readRenderTargetPixels(referenceTarget, 2, 2, 1, 1, ref);
+      const asset = parseThreeObject(s.toJSON());
+      try {
+        const camera = asset.nodes.get(cam.uuid) as OrthographicCamera;
+        resolveWorldTransforms(asset.root);
+        native.render(
+          asset.root,
+          [createFullscreenViewport(camera)],
+          undefined,
+          target,
+        );
+        const pixels = new Uint8Array(await native.readPixels(target));
+        rows.push([...ref, ...pixels.subarray(40, 44)]);
+      } finally {
+        asset.dispose();
+        s.remove(light);
+      }
+    }
+    return rows;
+  } finally {
+    native.dispose();
+    upstream.dispose();
+    g.dispose();
+    m.dispose();
+    target.dispose();
+    referenceTarget.dispose();
+  }
+}
+declare global {
+  interface Window {
+    threeObjectOpticsSample: typeof sample;
+  }
+}
+window.threeObjectOpticsSample = sample;
+document.body.dataset.threeObjectOptics = "ready";

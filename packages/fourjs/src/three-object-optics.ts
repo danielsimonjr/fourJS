@@ -1,0 +1,235 @@
+import {
+  Matrix4,
+  SphericalHarmonics3,
+  Vector3,
+  srgbToLinear,
+  type ColorRGB,
+} from "@fourjs/math";
+import {
+  DirectionalLight,
+  HemisphereLight,
+  LightProbe,
+  OrthographicCamera,
+  PerspectiveCamera,
+  PointLight,
+  RectAreaLight,
+  SpotLight,
+  resolveWorldTransform,
+  type Node,
+} from "@fourjs/scene";
+
+type RecordData = Readonly<Record<string, unknown>>;
+const origin = new Vector3(),
+  eye = new Vector3(),
+  targetPosition = new Vector3(),
+  up = new Vector3(0, 1, 0),
+  view = new Matrix4();
+function value(data: RecordData, key: string, fallback: number): number {
+  const v = data[key] ?? fallback;
+  if (typeof v !== "number" || !Number.isFinite(v))
+    throw new RangeError("Invalid Three optics field: " + key);
+  return v;
+}
+function record(input: unknown): RecordData {
+  if (!input || typeof input !== "object" || Array.isArray(input))
+    throw new TypeError("Expected Three optics record.");
+  return input as RecordData;
+}
+function rgb(data: RecordData, key = "color"): ColorRGB {
+  const n = value(data, key, 0xffffff);
+  if (!Number.isInteger(n) || n < 0 || n > 0xffffff)
+    throw new RangeError("Invalid Three light color.");
+  return [
+    srgbToLinear((n >> 16) / 255),
+    srgbToLinear(((n >> 8) & 255) / 255),
+    srgbToLinear((n & 255) / 255),
+  ];
+}
+function worldPosition(node: Node | undefined, out: Vector3) {
+  return node
+    ? out.setFromMatrixPosition(resolveWorldTransform(node))
+    : out.copy(origin);
+}
+class Target {
+  constructor(readonly resolve: () => Node | undefined) {}
+  direction(light: Node, out: Vector3) {
+    worldPosition(light, eye);
+    return worldPosition(this.resolve(), out).sub(eye).normalize();
+  }
+}
+class TargetDirectional extends DirectionalLight {
+  target!: Target;
+  bounds = [-5, 5, -5, 5];
+  override getWorldDirection(out: Vector3) {
+    return this.target.direction(this, out);
+  }
+  override computeShadowMatrix(out: Matrix4) {
+    worldPosition(this, eye);
+    worldPosition(this.target.resolve(), targetPosition);
+    view.identity().lookAt(eye, targetPosition, up).setPosition(eye).invert();
+    return out
+      .setOrthographic(
+        this.bounds[0],
+        this.bounds[1],
+        this.bounds[2],
+        this.bounds[3],
+        this.shadow.near,
+        this.shadow.far,
+      )
+      .multiply(view);
+  }
+}
+class TargetSpot extends SpotLight {
+  target!: Target;
+  override getWorldDirection(out: Vector3) {
+    return this.target.direction(this, out);
+  }
+}
+class PositionHemisphere extends HemisphereLight {
+  override getWorldUp(out: Vector3) {
+    return worldPosition(this, out).normalize();
+  }
+}
+function camera(data: RecordData) {
+  const near = value(data, "near", 0.1),
+    far = value(data, "far", 2000),
+    zoom = value(data, "zoom", 1);
+  const c =
+    data.type === "PerspectiveCamera"
+      ? new PerspectiveCamera({
+          fieldOfView: (value(data, "fov", 50) * Math.PI) / 180,
+          aspect: value(data, "aspect", 1),
+          near,
+          far,
+          zoom,
+          filmGauge: value(data, "filmGauge", 35),
+          filmOffset: value(data, "filmOffset", 0),
+          autoAspect: false,
+        })
+      : new OrthographicCamera({
+          left: value(data, "left", -1),
+          right: value(data, "right", 1),
+          top: value(data, "top", 1),
+          bottom: value(data, "bottom", -1),
+          near,
+          far,
+          zoom,
+        });
+  c.ignoreViewScale = true;
+  if (data.focus !== undefined)
+    c.metadata.threeFocus = value(data, "focus", 10);
+  if (data.view) {
+    const tile = record(data.view);
+    c.setViewOffset(
+      value(tile, "fullWidth", 0),
+      value(tile, "fullHeight", 0),
+      value(tile, "offsetX", 0),
+      value(tile, "offsetY", 0),
+      value(tile, "width", 0),
+      value(tile, "height", 0),
+    );
+    if (tile.enabled === false) c.clearViewOffset();
+  }
+  return c;
+}
+function shadow(
+  light: DirectionalLight | PointLight | SpotLight,
+  data: RecordData,
+) {
+  light.castShadow = data.castShadow === true;
+  if (!data.shadow) return;
+  const s = record(data.shadow),
+    c = record(s.camera);
+  const settings = light.shadow;
+  settings.bias = -value(s, "bias", 0);
+  settings.normalBias = value(s, "normalBias", 0);
+  const size = s.mapSize;
+  if (Array.isArray(size) && size.length === 2)
+    settings.mapSize = Math.max(
+      value({ w: size[0] }, "w", 512),
+      value({ h: size[1] }, "h", 512),
+    );
+  settings.near = value(c, "near", 0.5);
+  settings.far = value(c, "far", 500);
+  if (light instanceof TargetDirectional) {
+    light.bounds = [
+      value(c, "left", -5),
+      value(c, "right", 5),
+      value(c, "bottom", -5),
+      value(c, "top", 5),
+    ];
+    light.shadow.extent = Math.max(...light.bounds.map(Math.abs));
+  }
+}
+/** Builds cameras and emitters using Three's serialized optics and live UUID target references. */
+export function threeObjectOptics(
+  data: RecordData,
+  nodes: ReadonlyMap<string, Node>,
+): Node {
+  if (data.type === "PerspectiveCamera" || data.type === "OrthographicCamera")
+    return camera(data);
+  const color = rgb(data),
+    sourceIntensity = value(data, "intensity", 1),
+    // Native punctual and ambient terms carry Lambert’s 1/π in the light packet.
+    intensity = sourceIntensity / Math.PI;
+  if (data.type === "AmbientLight") {
+    const probe = new LightProbe(undefined, intensity);
+    probe.sh.coefficients[0]
+      .set(...color)
+      .multiplyScalar(Math.sqrt(4 * Math.PI));
+    return probe;
+  }
+  if (data.type === "LightProbe") {
+    const sh = data.sh;
+    if (
+      !Array.isArray(sh) ||
+      sh.length !== 27 ||
+      sh.some((v) => typeof v !== "number" || !Number.isFinite(v))
+    )
+      throw new RangeError("Invalid Three light probe coefficients.");
+    return new LightProbe(
+      new SphericalHarmonics3().fromArray(sh),
+      sourceIntensity,
+    );
+  }
+  if (data.type === "HemisphereLight")
+    return new PositionHemisphere({
+      color,
+      groundColor: rgb(data, "groundColor"),
+      intensity,
+    });
+  if (data.type === "RectAreaLight")
+    return new RectAreaLight({
+      color,
+      intensity: sourceIntensity,
+      width: value(data, "width", 10),
+      height: value(data, "height", 10),
+    });
+  let light: TargetDirectional | PointLight | TargetSpot;
+  const range = value(data, "distance", 0);
+  if (data.type === "DirectionalLight")
+    light = new TargetDirectional({ color, intensity });
+  else if (data.type === "PointLight")
+    light = new PointLight({ color, intensity, range });
+  else if (data.type === "SpotLight") {
+    const outer = value(data, "angle", Math.PI / 3);
+    light = new TargetSpot({
+      color,
+      intensity,
+      range,
+      outerConeAngle: outer,
+      innerConeAngle: outer * (1 - value(data, "penumbra", 0)),
+    });
+  } else
+    throw new RangeError("Unsupported Three Object node: " + String(data.type));
+  if (light instanceof TargetDirectional || light instanceof TargetSpot)
+    light.target = new Target(() =>
+      typeof data.target === "string" ? nodes.get(data.target) : undefined,
+    );
+  if (data.decay !== undefined && data.decay !== 2)
+    throw new RangeError("Three light falloff requires inverse-square decay.");
+  if (data.map !== undefined)
+    throw new RangeError("Three spot projector maps are unsupported.");
+  shadow(light, data);
+  return light;
+}

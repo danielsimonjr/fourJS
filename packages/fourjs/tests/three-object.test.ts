@@ -154,3 +154,36 @@ it("loads root groups and explicit translation, quaternion and scale", () => {
   expect(asset.root.scale.y).toBe(2);
   asset.dispose();
 });
+it("preserves authored Euler turns and axis order through component animation", () => {
+  const initial = new THREE.Euler(2 * Math.PI + 0.5, -0.2, 0.4, "YZX");
+  const clip = new THREE.AnimationClip("turn", 1, [
+    new THREE.NumberKeyframeTrack(".rotation[y]", [0, 1], [-0.2, 0.8]),
+  ]);
+  const asset = parseThreeObject({
+    object: {
+      type: "Group",
+      uuid: "root",
+      rotation: initial.toArray(),
+      animations: [clip.uuid],
+    },
+    animations: [clip.toJSON()],
+  });
+  asset.root.transformAuthority = "animation";
+  const result = new AnimationMixer(asset.animationTarget()).play(
+    asset.animations.get(clip.uuid),
+  );
+  result.seek(0.5);
+  initial.y = 0.3;
+  const q = new THREE.Quaternion().setFromEuler(initial);
+  expect(asset.root.rotation.x).toBeCloseTo(q.x, 6);
+  expect(asset.root.rotation.y).toBeCloseTo(q.y, 6);
+  expect(asset.root.rotation.z).toBeCloseTo(q.z, 6);
+  expect(asset.root.rotation.w).toBeCloseTo(q.w, 6);
+  for (const rotation of [
+    [0, 0],
+    [0, 0, 0, "BAD"],
+  ])
+    expect(() =>
+      parseThreeObject({ object: { type: "Group", uuid: "n", rotation } }),
+    ).toThrow(/Euler/);
+});
