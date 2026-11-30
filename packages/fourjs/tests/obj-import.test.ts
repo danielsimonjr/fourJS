@@ -58,3 +58,38 @@ it("passes sampler options to the resolver and supplies UVs for a textured face 
   expect(texture.disposed).toBe(false);
   texture.dispose();
 });
+it("loads libraries once, preserves declaration precedence and resolves texture paths from the MTL directory", async () => {
+  const { createNativeObjLoader } = await import("../src/obj-loader.js");
+  const files: string[] = [];
+  const textures: string[] = [];
+  const loader = createNativeObjLoader({
+    readLibrary: async (url) => {
+      files.push(url);
+      return new Response(
+        "newmtl red\nmap_Kd ../maps/" +
+          (url.endsWith("a.mtl") ? "a.png" : "b.png"),
+      );
+    },
+    resolveTexture: (binding) => {
+      textures.push(binding.uri);
+      return undefined;
+    },
+  });
+  const model = await loader.load(
+    new Response(
+      "mtllib lib/a.mtl lib/b.mtl lib/a.mtl\nv 0 0 0\np 1\nusemtl red\np 1",
+    ),
+    "https://example.org/models/shape.obj?v=1",
+  );
+  expect(files).toEqual([
+    "https://example.org/models/lib/a.mtl",
+    "https://example.org/models/lib/b.mtl",
+  ]);
+  expect(textures).toEqual(["https://example.org/models/maps/a.png"]);
+  model.dispose();
+  await expect(
+    createNativeObjLoader({
+      readLibrary: async () => new Response(null, { status: 404 }),
+    }).load(new Response("mtllib bad.mtl\nv 0 0 0\np 1"), "x.obj"),
+  ).rejects.toThrow(/404/);
+});

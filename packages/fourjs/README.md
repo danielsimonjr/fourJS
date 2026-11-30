@@ -373,3 +373,5 @@ formats and resamples to its sample rate. Call `player.stop(delay)` to schedule 
 stop on the context clock, or `player.stop()` for an immediate reset.
 
 `instantiateObj(obj, materials, resolveTexture)` builds native triangle, line and point draws from a parsed OBJ. Each draw exposes its original object, group and material range. The optional MTL library supplies color, opacity, illumination and shininess. The optional resolver binds diffuse, specular, emissive and normal textures using each map’s UV transform. The instance owns its geometry and materials. The caller owns the resolved textures.
+
+For asset-manager loading, `createNativeObjLoader({ readLibrary, resolveTexture })` reads the OBJ and resolves its declared MTL files against the OBJ URL. The texture resolver receives each map URI resolved against its declaring library. Repeated library paths share one read, and later definitions take precedence.
