@@ -1,3 +1,4 @@
+import { probeBatchedMesh } from "./batched-mesh-page.js";
 import { probeColladaOptics } from "./collada-optics-page.js";
 import { probeUltraHdr } from "./ultra-hdr-page.js";
 import { probeDiffuseRoughness } from "./diffuse-roughness-page.js";
@@ -77,6 +78,7 @@ declare global {
     fourNormalFramesProbe?: typeof probeNormalFrames;
     fourUsdSceneProbe?: typeof probeUsdScene;
     fourSkinnedGltfProbe?: typeof probeSkinnedGltf;
+    fourBatchedMeshProbe?: typeof probeBatchedMesh;
     fourInstancedGltfProbe?: typeof probeInstancedGltf;
     fourQuantizedGltfProbe?: typeof probeQuantizedGltf;
     fourMeshoptGltfProbe?: typeof probeMeshoptGltf;
@@ -299,3 +301,5 @@ declare global {
   }
 }
 window.fourColladaOpticsProbe = probeColladaOptics;
+
+window.fourBatchedMeshProbe = probeBatchedMesh;
