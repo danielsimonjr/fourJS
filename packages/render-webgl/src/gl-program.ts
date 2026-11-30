@@ -987,7 +987,7 @@ const float rectNodes[4] = float[4](-0.8611363, -0.3399810, 0.3399810, 0.8611363
 const float rectWeights[4] = float[4](0.3478548, 0.6521452, 0.6521452, 0.3478548);
 
 vec3 punctualIrradiance(int i, vec3 p, out vec3 l) {
-  if (punctualParams[i].w > 1.5 && punctualParams[i].w < 2.5) {
+  if (punctualParams[i].w == 2.0) {
     l = -punctualDirection[i];
     return punctualColor[i];
   }

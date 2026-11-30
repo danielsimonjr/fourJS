@@ -362,7 +362,7 @@ const rectNodes = array<f32, 4>(-0.8611363, -0.3399810, 0.3399810, 0.8611363);
 const rectWeights = array<f32, 4>(0.3478548, 0.6521452, 0.6521452, 0.3478548);
 
 fn punctualLight(index : i32, p : vec3<f32>) -> PunctualLight {
-  if (lights.punctualParams[index].w > 1.5 && lights.punctualParams[index].w < 2.5) {
+  if (lights.punctualParams[index].w == 2.0) {
     var extra : PunctualLight;
     extra.irradiance = lights.punctualColor[index].xyz;
     extra.direction = -lights.punctualDirection[index].xyz;

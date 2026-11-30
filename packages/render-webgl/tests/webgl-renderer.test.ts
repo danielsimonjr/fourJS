@@ -9875,7 +9875,7 @@ describe("PunctualLightUniforms — the light set (§68, R-17)", () => {
     )[0] as number[];
     expect(params).toHaveLength(MAX_LIGHT_SLOTS * 4);
     expect(params[7]).toBe(2);
-    expect(PUNCTUAL_LIGHT_GLSL).toContain("punctualParams[i].w > 1.5");
+    expect(PUNCTUAL_LIGHT_GLSL).toContain("punctualParams[i].w == 2.0");
   });
 
   it("re-uploads the arrays every frame but the count only on change", () => {
