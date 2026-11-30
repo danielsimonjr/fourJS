@@ -65,3 +65,12 @@ export function getNodeWorldScale(node: Node, out: Vector3): Vector3 {
   resolveWorldTransform(node).decompose(vector, rotation, out, true);
   return out;
 }
+
+/** Selects manual world mode and supplies the matrix used by descendant transforms. */
+export function setNodeWorldMatrix(node: Node, value: Matrix4): void {
+  const transform = node.transform;
+  transform.matrixWorldAutoUpdate = false;
+  transform.worldMatrix.copy(value);
+  transform.worldVersion += 1;
+  transform.markDirty();
+}

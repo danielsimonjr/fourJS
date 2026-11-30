@@ -99,27 +99,6 @@ interface ResolveRecord {
 const records = new WeakMap<Transform, ResolveRecord>();
 
 /**
- * True when `node`'s world matrix cannot be trusted: never resolved, locally
- * mutated, reparented, or sitting under an ancestor that has moved.
- */
-function isStale(node: Node, record: ResolveRecord | undefined): boolean {
-  if (record === undefined) {
-    return true;
-  }
-  const parent = node.parent;
-  if (
-    record.parent !== parent ||
-    record.localVersion !== node.transform.version
-  ) {
-    return true;
-  }
-  return (
-    parent !== null &&
-    record.parentWorldVersion !== parent.transform.worldVersion
-  );
-}
-
-/**
  * Brings one node's world matrix up to date, assuming its ancestors already
  * are. Returns `true` when it recomputed. Allocates only the node's record, and
  * only on its first ever resolve.
@@ -132,12 +111,16 @@ function resolveNode(node: Node): boolean {
     records.delete(transform);
     return false;
   }
-  const record = records.get(transform);
-  if (!isStale(node, record)) {
-    return false;
-  }
-
   const parent = node.parent;
+  const parentWorldVersion = parent?.transform.worldVersion ?? 0;
+  const record = records.get(transform);
+  if (
+    record?.localVersion === transform.version &&
+    record.parent === parent &&
+    record.parentWorldVersion === parentWorldVersion
+  )
+    return false;
+
   if (parent === null) {
     transform.worldMatrix.copy(transform.localMatrix);
   } else {
@@ -149,8 +132,6 @@ function resolveNode(node: Node): boolean {
   }
   transform.worldVersion += 1;
 
-  const parentWorldVersion =
-    parent === null ? 0 : parent.transform.worldVersion;
   if (record === undefined) {
     records.set(transform, {
       localVersion: transform.version,
