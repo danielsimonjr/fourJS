@@ -1467,8 +1467,7 @@ export class ShadowUniforms {
       this.#samplerUploaded = true;
     }
     if (!lights.hasShadow) return;
-    matrixScratch.set(lights.shadowMatrix.elements);
-    gl.uniformMatrix4fv(this.#locations[2], false, matrixScratch);
+    uploadMatrix4(gl, this.#locations[2], lights.shadowMatrix);
     gl.uniform1f(this.#locations[3], lights.shadowBias);
     gl.uniform1f(this.#locations[4], lights.shadowNormalBias);
     // `1 / mapSize`, computed once per frame here rather than once per fragment
@@ -1701,6 +1700,16 @@ void main() {
  * is consumed by the GL call before the next `set()` can happen.
  */
 export const matrixScratch = new Float32Array(16);
+
+/** Uploads a column-major transform using the shared Float32 conversion buffer. */
+export function uploadMatrix4(
+  gl: WebglContext,
+  location: GlUniformLocation,
+  matrix: Matrix4,
+): void {
+  matrixScratch.set(matrix.elements);
+  gl.uniformMatrix4fv(location, false, matrixScratch);
+}
 
 /**
  * Scratch for the lit/standard `uniform mat3 normalMatrix` upload.
@@ -2049,27 +2058,7 @@ export class UnlitProgram implements Disposable {
    * failed.
    */
   static create(gl: WebglContext): UnlitProgram {
-    const program = createLinkedProgram(
-      gl,
-      "unlit",
-      VERTEX_SHADER_SOURCE,
-      FRAGMENT_SHADER_SOURCE,
-    );
-    try {
-      return new UnlitProgram(
-        gl,
-        program,
-        requireUniform(gl, program, "viewProjection", "unlit"),
-        requireUniform(gl, program, "model", "unlit"),
-        requireUniform(gl, program, "color", "unlit"),
-        requireUniform(gl, program, "map", "unlit"),
-        requireUniform(gl, program, "useMap", "unlit"),
-        requireUniform(gl, program, "useVertexColors", "unlit"),
-      );
-    } catch (error: unknown) {
-      gl.deleteProgram(program);
-      throw error;
-    }
+    return UnlitProgram.#fromSource(gl, "unlit", VERTEX_SHADER_SOURCE);
   }
 
   /**
@@ -2079,31 +2068,43 @@ export class UnlitProgram implements Disposable {
    * target keeps the original `mix` source and `morphWeight0` uniform.
    */
   static createMorph(gl: WebglContext, count = 1): UnlitProgram {
-    const program = createLinkedProgram(
+    return UnlitProgram.#fromSource(
       gl,
       "unlit-morph",
       count === 1
         ? MORPH_VERTEX_SHADER_SOURCE
         : requireMorphSources().unlit(count),
+      count,
+    );
+  }
+
+  static #fromSource(
+    gl: WebglContext,
+    label: string,
+    vertex: string,
+    count?: number,
+  ): UnlitProgram {
+    const program = createLinkedProgram(
+      gl,
+      label,
+      vertex,
       FRAGMENT_SHADER_SOURCE,
     );
+    const uniform = (name: string) => requireUniform(gl, program, name, label);
     try {
       return new UnlitProgram(
         gl,
         program,
-        requireUniform(gl, program, "viewProjection", "unlit-morph"),
-        requireUniform(gl, program, "model", "unlit-morph"),
-        requireUniform(gl, program, "color", "unlit-morph"),
-        requireUniform(gl, program, "map", "unlit-morph"),
-        requireUniform(gl, program, "useMap", "unlit-morph"),
-        requireUniform(gl, program, "useVertexColors", "unlit-morph"),
-        requireUniform(
-          gl,
-          program,
-          count === 1 ? "morphWeight0" : "morphWeights",
-          "unlit-morph",
-        ),
-        count > 1,
+        uniform("viewProjection"),
+        uniform("model"),
+        uniform("color"),
+        uniform("map"),
+        uniform("useMap"),
+        uniform("useVertexColors"),
+        count === undefined
+          ? null
+          : uniform(count === 1 ? "morphWeight0" : "morphWeights"),
+        count !== undefined && count > 1,
       );
     } catch (error: unknown) {
       gl.deleteProgram(program);
@@ -2125,18 +2126,12 @@ export class UnlitProgram implements Disposable {
    * `transpose` is false — the engine's `Matrix4` layout is already GL's (§7b).
    */
   setViewProjection(matrix: Matrix4): void {
-    matrixScratch.set(matrix.elements);
-    this.#gl.uniformMatrix4fv(
-      this.#viewProjectionLocation,
-      false,
-      matrixScratch,
-    );
+    uploadMatrix4(this.#gl, this.#viewProjectionLocation, matrix);
   }
 
   /** Uploads one render item's world matrix. See {@link setViewProjection}. */
   setModel(matrix: Matrix4): void {
-    matrixScratch.set(matrix.elements);
-    this.#gl.uniformMatrix4fv(this.#modelLocation, false, matrixScratch);
+    uploadMatrix4(this.#gl, this.#modelLocation, matrix);
   }
 
   /**
@@ -2381,18 +2376,12 @@ export class SpriteProgram implements Disposable {
    * for every sprite drawn into it, even if the unlit pipeline draws in between.
    */
   setViewProjection(matrix: Matrix4): void {
-    matrixScratch.set(matrix.elements);
-    this.#gl.uniformMatrix4fv(
-      this.#viewProjectionLocation,
-      false,
-      matrixScratch,
-    );
+    uploadMatrix4(this.#gl, this.#viewProjectionLocation, matrix);
   }
 
   /** Uploads one render item's world matrix. See {@link setViewProjection}. */
   setModel(matrix: Matrix4): void {
-    matrixScratch.set(matrix.elements);
-    this.#gl.uniformMatrix4fv(this.#modelLocation, false, matrixScratch);
+    uploadMatrix4(this.#gl, this.#modelLocation, matrix);
   }
 
   /**
@@ -2565,68 +2554,54 @@ export class LitProgram implements Disposable {
    * contract; the messages name `"lit"` and the §89 code is the same.
    */
   static create(gl: WebglContext): LitProgram {
-    const program = createLinkedProgram(
-      gl,
-      "lit",
-      LIT_VERTEX_SHADER_SOURCE,
-      LIT_FRAGMENT_SHADER_SOURCE,
-    );
-    try {
-      return new LitProgram(
-        gl,
-        program,
-        requireUniform(gl, program, "viewProjection", "lit"),
-        requireUniform(gl, program, "model", "lit"),
-        requireUniform(gl, program, "normalMatrix", "lit"),
-        requireUniform(gl, program, "color", "lit"),
-        requireUniform(gl, program, "ambientLight", "lit"),
-        requireUniform(gl, program, "lightDirection", "lit"),
-        requireUniform(gl, program, "lightColor", "lit"),
-        requireUniform(gl, program, "map", "lit"),
-        requireUniform(gl, program, "useMap", "lit"),
-        PunctualLightUniforms.resolve(gl, program, "lit"),
-        HemisphereLightUniforms.resolve(gl, program, "lit"),
-        ShadowUniforms.resolve(gl, program, "lit"),
-      );
-    } catch (error: unknown) {
-      gl.deleteProgram(program);
-      throw error;
-    }
+    return LitProgram.#fromSource(gl, "lit", LIT_VERTEX_SHADER_SOURCE);
   }
 
   /** Morph variant of {@link LitProgram.create}; see {@link UnlitProgram.createMorph}. */
   static createMorph(gl: WebglContext, count = 1): LitProgram {
-    const program = createLinkedProgram(
+    return LitProgram.#fromSource(
       gl,
       "lit-morph",
       count === 1
         ? MORPH_LIT_VERTEX_SHADER_SOURCE
         : requireMorphSources().lit(count),
+      count,
+    );
+  }
+
+  static #fromSource(
+    gl: WebglContext,
+    label: string,
+    vertex: string,
+    count?: number,
+  ): LitProgram {
+    const program = createLinkedProgram(
+      gl,
+      label,
+      vertex,
       LIT_FRAGMENT_SHADER_SOURCE,
     );
+    const uniform = (name: string) => requireUniform(gl, program, name, label);
     try {
       return new LitProgram(
         gl,
         program,
-        requireUniform(gl, program, "viewProjection", "lit-morph"),
-        requireUniform(gl, program, "model", "lit-morph"),
-        requireUniform(gl, program, "normalMatrix", "lit-morph"),
-        requireUniform(gl, program, "color", "lit-morph"),
-        requireUniform(gl, program, "ambientLight", "lit-morph"),
-        requireUniform(gl, program, "lightDirection", "lit-morph"),
-        requireUniform(gl, program, "lightColor", "lit-morph"),
-        requireUniform(gl, program, "map", "lit-morph"),
-        requireUniform(gl, program, "useMap", "lit-morph"),
-        PunctualLightUniforms.resolve(gl, program, "lit-morph"),
-        HemisphereLightUniforms.resolve(gl, program, "lit-morph"),
-        ShadowUniforms.resolve(gl, program, "lit-morph"),
-        requireUniform(
-          gl,
-          program,
-          count === 1 ? "morphWeight0" : "morphWeights",
-          "lit-morph",
-        ),
-        count > 1,
+        uniform("viewProjection"),
+        uniform("model"),
+        uniform("normalMatrix"),
+        uniform("color"),
+        uniform("ambientLight"),
+        uniform("lightDirection"),
+        uniform("lightColor"),
+        uniform("map"),
+        uniform("useMap"),
+        PunctualLightUniforms.resolve(gl, program, label),
+        HemisphereLightUniforms.resolve(gl, program, label),
+        ShadowUniforms.resolve(gl, program, label),
+        count === undefined
+          ? null
+          : uniform(count === 1 ? "morphWeight0" : "morphWeights"),
+        count !== undefined && count > 1,
       );
     } catch (error: unknown) {
       gl.deleteProgram(program);
@@ -2650,18 +2625,12 @@ export class LitProgram implements Disposable {
    * `transpose` is false — the engine's `Matrix4` layout is already GL's (§7b).
    */
   setViewProjection(matrix: Matrix4): void {
-    matrixScratch.set(matrix.elements);
-    this.#gl.uniformMatrix4fv(
-      this.#viewProjectionLocation,
-      false,
-      matrixScratch,
-    );
+    uploadMatrix4(this.#gl, this.#viewProjectionLocation, matrix);
   }
 
   /** Uploads one render item's world matrix and its derived normal matrix. */
   setModel(matrix: Matrix4): void {
-    matrixScratch.set(matrix.elements);
-    this.#gl.uniformMatrix4fv(this.#modelLocation, false, matrixScratch);
+    uploadMatrix4(this.#gl, this.#modelLocation, matrix);
     uploadNormalMatrix(this.#gl, this.#normalMatrixLocation, matrix);
   }
 

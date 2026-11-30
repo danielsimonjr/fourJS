@@ -112,7 +112,7 @@ import {
   GL_COMPARES,
   GL_STENCIL_OPS,
   createLinkedProgram,
-  matrixScratch,
+  uploadMatrix4,
   requireUniform,
   type GlProgramHandle,
   type GlUniformLocation,
@@ -277,18 +277,12 @@ export class IdPassProgram {
 
   /** Uploads `projection * view` for the pass. Column-major (§7b). */
   setViewProjection(matrix: Matrix4): void {
-    matrixScratch.set(matrix.elements);
-    this.#gl.uniformMatrix4fv(
-      this.#viewProjectionLocation,
-      false,
-      matrixScratch,
-    );
+    uploadMatrix4(this.#gl, this.#viewProjectionLocation, matrix);
   }
 
   /** Uploads one item's world matrix. */
   setModel(matrix: Matrix4): void {
-    matrixScratch.set(matrix.elements);
-    this.#gl.uniformMatrix4fv(this.#modelLocation, false, matrixScratch);
+    uploadMatrix4(this.#gl, this.#modelLocation, matrix);
   }
 
   /** Uploads one encoded id colour (`encodePickId`'s four floats). */
@@ -383,20 +377,17 @@ export class ParticleIdProgram {
 
   /** Uploads the camera's projection. Column-major (§7b). */
   setProjection(matrix: Matrix4): void {
-    matrixScratch.set(matrix.elements);
-    this.#gl.uniformMatrix4fv(this.#projectionLocation, false, matrixScratch);
+    uploadMatrix4(this.#gl, this.#projectionLocation, matrix);
   }
 
   /** Uploads the camera's view matrix. See {@link ParticleIdProgram.setProjection}. */
   setView(matrix: Matrix4): void {
-    matrixScratch.set(matrix.elements);
-    this.#gl.uniformMatrix4fv(this.#viewLocation, false, matrixScratch);
+    uploadMatrix4(this.#gl, this.#viewLocation, matrix);
   }
 
   /** Uploads one particle system's world matrix. */
   setModel(matrix: Matrix4): void {
-    matrixScratch.set(matrix.elements);
-    this.#gl.uniformMatrix4fv(this.#modelLocation, false, matrixScratch);
+    uploadMatrix4(this.#gl, this.#modelLocation, matrix);
   }
 
   /** Uploads one encoded id colour (`encodePickId`'s four floats). */
@@ -514,18 +505,12 @@ export class SkinnedIdProgram {
 
   /** Uploads `projection * view` for the pass. Column-major (§7b). */
   setViewProjection(matrix: Matrix4): void {
-    matrixScratch.set(matrix.elements);
-    this.#gl.uniformMatrix4fv(
-      this.#viewProjectionLocation,
-      false,
-      matrixScratch,
-    );
+    uploadMatrix4(this.#gl, this.#viewProjectionLocation, matrix);
   }
 
   /** Uploads one item's world matrix. */
   setModel(matrix: Matrix4): void {
-    matrixScratch.set(matrix.elements);
-    this.#gl.uniformMatrix4fv(this.#modelLocation, false, matrixScratch);
+    uploadMatrix4(this.#gl, this.#modelLocation, matrix);
   }
 
   /**

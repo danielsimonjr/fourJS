@@ -82,6 +82,7 @@ import {
 import {
   createLinkedProgram,
   matrixScratch,
+  uploadMatrix4,
   requireUniform,
   type GlProgramHandle,
   type GlUniformLocation,
@@ -793,20 +794,14 @@ export class GlNodeProgram implements NodeMaterialProgram, Disposable {
     if (this.#viewProjectionLocation === null) {
       return;
     }
-    matrixScratch.set(matrix.elements);
-    this.#gl.uniformMatrix4fv(
-      this.#viewProjectionLocation,
-      false,
-      matrixScratch,
-    );
+    uploadMatrix4(this.#gl, this.#viewProjectionLocation, matrix);
   }
 
   setModel(matrix: Matrix4): void {
     if (this.#modelLocation === null) {
       return;
     }
-    matrixScratch.set(matrix.elements);
-    this.#gl.uniformMatrix4fv(this.#modelLocation, false, matrixScratch);
+    uploadMatrix4(this.#gl, this.#modelLocation, matrix);
   }
 
   setLights(
