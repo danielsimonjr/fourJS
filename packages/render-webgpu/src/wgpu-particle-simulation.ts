@@ -265,6 +265,8 @@ export class WgpuParticleSimulation {
           GPU_BUFFER_USAGE.COPY_SRC,
       }),
       laneBytes,
+      device,
+      false,
     );
     this.velocities = createComputeBuffer(device, {
       label: `${this.#label}:velocities`,
