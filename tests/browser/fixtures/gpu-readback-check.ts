@@ -540,7 +540,7 @@ export function registerGpuReadbackTest(): void {
     expect(r.atlas).toEqual(r.reduced);
     expect(r.reset).toEqual(r.pcf);
   });
-  test("rigid motion vectors distinguish occluded objects and independently moving views", async ({
+  test("mesh motion vectors track rigid, morphed and skinned surfaces across views", async ({
     page,
   }, info) => {
     const v = await page.evaluate(
@@ -549,6 +549,20 @@ export function registerGpuReadbackTest(): void {
     );
     const still = [0, 0, 0, 1],
       empty = [0, 0, 0, 0];
+    expect(v.rest).toEqual([still, still]);
+    expect(v.animated).toEqual([
+      [0.125, 0.0546875, 0, 1],
+      [0.125, 0.0859375, 0, 1],
+    ]);
+    expect(v.initialized).toEqual([still, still]);
+    expect(v.returned).toEqual([
+      [-0.125, -0.0859375, 0, 1],
+      [-0.125, -0.1171875, 0, 1],
+    ]);
+    expect(v.continuing).toEqual([
+      [0, -0.0546875, 0, 1],
+      [0, -0.0859375, 0, 1],
+    ]);
     expect(v.expansion).toEqual([0.109375, 0.046875, 0, 1]);
     expect(v.first).toEqual([still, still, empty]);
     expect(v.moved).toEqual([[0.125, -0.0625, 0, 1], still, empty]);
