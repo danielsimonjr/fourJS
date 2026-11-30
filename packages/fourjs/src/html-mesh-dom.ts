@@ -16,6 +16,7 @@ interface Rect {
   width: number;
   height: number;
 }
+/** Layout and input operations needed to paint and dispatch within a source subtree. */
 export interface HtmlNode extends HtmlMeshElement {
   nodeType: number;
   nodeName: string;
@@ -31,7 +32,7 @@ export interface HtmlNode extends HtmlMeshElement {
   dispatchEvent(event: object): boolean;
   focus(): void;
 }
-export interface HtmlCanvas {
+interface HtmlCanvas {
   width: number;
   height: number;
   getContext(kind: "2d"): Paint | null;
@@ -64,6 +65,7 @@ interface Paint {
   ): { data: Uint8ClampedArray };
 }
 type Style = Record<string, string>;
+/** Owner-document services used to create the raster surface and forward events in the source realm. */
 export interface HtmlDocument {
   createElement(tag: "canvas"): HtmlCanvas;
   createRange(): {
