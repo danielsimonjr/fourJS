@@ -63,11 +63,13 @@ it("loads libraries once, preserves declaration precedence and resolves texture 
   const files: string[] = [];
   const textures: string[] = [];
   const loader = createNativeObjLoader({
-    readLibrary: async (url) => {
+    readLibrary: (url) => {
       files.push(url);
-      return new Response(
-        "newmtl red\nmap_Kd ../maps/" +
-          (url.endsWith("a.mtl") ? "a.png" : "b.png"),
+      return Promise.resolve(
+        new Response(
+          "newmtl red\nmap_Kd ../maps/" +
+            (url.endsWith("a.mtl") ? "a.png" : "b.png"),
+        ),
       );
     },
     resolveTexture: (binding) => {
@@ -89,7 +91,7 @@ it("loads libraries once, preserves declaration precedence and resolves texture 
   model.dispose();
   await expect(
     createNativeObjLoader({
-      readLibrary: async () => new Response(null, { status: 404 }),
+      readLibrary: () => Promise.resolve(new Response(null, { status: 404 })),
     }).load(new Response("mtllib bad.mtl\nv 0 0 0\np 1"), "x.obj"),
   ).rejects.toThrow(/404/);
 });
