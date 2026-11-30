@@ -76,3 +76,38 @@ export function transformAttribute(
   }
   return attribute;
 }
+
+/** Publishes disjoint scalar-component edits to each renderer independently. A cache that misses a publication safely refreshes the whole stream. */
+export function markAttributeRangesDirty(
+  attribute: BufferAttribute,
+  ranges: readonly { readonly start: number; readonly count: number }[],
+): void {
+  if (!ranges.length) return;
+  const sorted = ranges
+    .map(({ start, count }) => {
+      if (
+        !Number.isSafeInteger(start) ||
+        start < 0 ||
+        !Number.isSafeInteger(count) ||
+        count < 1 ||
+        start + count > attribute.array.length
+      )
+        throw new RangeError(
+          "Attribute update range must name stored scalar components.",
+        );
+      return { start, count };
+    })
+    .sort((a, b) => a.start - b.start);
+  const merged: typeof sorted = [];
+  for (const range of sorted) {
+    const last = merged.at(-1);
+    if (last && range.start <= last.start + last.count)
+      last.count = Math.max(last.count, range.start + range.count - last.start);
+    else merged.push(range);
+  }
+  const prior = attribute.version;
+  attribute.markDirty();
+  const published = attribute.version;
+  attribute.uploadRangesSince = (version) =>
+    version === prior && attribute.version === published ? merged : undefined;
+}

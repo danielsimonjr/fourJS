@@ -496,7 +496,7 @@ export function registerCubeBackgroundTest(): void {
       (gpu) => window.compositeDepthProbe(gpu),
       info.project.name === "webgpu",
     );
-    expect(frames).toHaveLength(11);
+    expect(frames).toHaveLength(15);
     for (const frame of frames)
       expect(frame.error, JSON.stringify(frame)).toBeLessThanOrEqual(0.001);
     const packed = frames.find((f) => f.name === "rgba reversed")!.pixels;
@@ -586,6 +586,27 @@ export function registerCubeBackgroundTest(): void {
       expect(frame.mean).toBeLessThan(0.5);
       expect(frame.alpha).toBe(255);
     }
+  });
+  test("shared uniform groups update two materials and detach their values independently", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "shared-uniform-page.ts",
+      "[data-shared-uniform='ready']",
+    );
+    const frames = await page.evaluate(
+      (gpu) => window.sharedUniformProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    const red = [255, 0, 0, 255],
+      green = [0, 255, 0, 255],
+      blue = [0, 0, 255, 255];
+    expect(frames).toEqual([
+      [red, red],
+      [green, green],
+      [blue, green],
+    ]);
   });
   test("arcball rings render at the picked pivot on native targets", async ({
     page,

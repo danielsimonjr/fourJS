@@ -143,10 +143,23 @@ export {
   PlanarRefractionCamera,
 } from "./planar-reflection.js";
 export { StereoCamera, type StereoCameraOptions } from "./stereo-camera.js";
-export { walkAncestors, walkSubtree } from "./traversal.js";
+export {
+  findNodeByProperty,
+  findNodesByProperty,
+  walkAncestors,
+  walkSubtree,
+} from "./traversal.js";
 export {
   localToWorld,
   worldToLocal,
   reparentPreservingWorld,
 } from "./reparent.js";
 export { copyCamera } from "./camera-copy.js";
+export {
+  applyNodeMatrix4,
+  rotateNodeOnAxis,
+  translateNodeOnAxis,
+  getNodeWorldPosition,
+  getNodeWorldQuaternion,
+  getNodeWorldScale,
+} from "./node-transform-operations.js";
