@@ -103,3 +103,19 @@ it("configures, binds and releases a connected scene panner", () => {
   expect(plugin.detach(panner)).toBe(false);
   expect(targets.size).toBe(0);
 });
+
+it("selects each attached emitter's forward axis independently", () => {
+  const node = new Group();
+  const positive = pose(),
+    negative = pose();
+  const spatial = new SpatialAudioPlugin(node, pose());
+  spatial.attach(node, positive, "positive-z");
+  spatial.attach(node, negative);
+  node.transform.rotation.setFromAxisAngle(new Vector3(0, 1, 0), Math.PI / 2);
+  spatial.update();
+  expect(positive.orientationX.value).toBeCloseTo(1);
+  expect(negative.orientationX.value).toBeCloseTo(-1);
+  spatial.attach(node, positive, "negative-z");
+  spatial.update();
+  expect(positive.orientationX.value).toBeCloseTo(-1);
+});

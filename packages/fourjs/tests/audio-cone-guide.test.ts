@@ -77,3 +77,17 @@ it("retains custom sector colors and finite spokes for a vertical emitter with c
     ...colors.slice(buffer.lineCount * 8 - 4, buffer.lineCount * 8),
   ]).toEqual([1, 0, 1, 1]);
 });
+
+it("draws the selected +Z acoustic axis in the emitter frame", () => {
+  const b = new DebugDrawBuffer(),
+    e = new Group();
+  collectAudioConeGuide(
+    b,
+    e,
+    { coneInnerAngle: 0, coneOuterAngle: 0 },
+    { forwardAxis: "positive-z" },
+  );
+  expect([...debugDrawStreams(b).positions.slice(0, 6)]).toEqual([
+    0, 0, 0, 0, 0, 1,
+  ]);
+});

@@ -2,8 +2,13 @@ import type { DebugColor, DebugDrawBuffer } from "@fourjs/diagnostics";
 import { Vector3 } from "@fourjs/math";
 import { resolveWorldTransform, type Node } from "@fourjs/scene";
 
+/** Local direction at the center of a positional emitter cone. */
+export type EmitterForwardAxis = "positive-z" | "negative-z";
+
 /** Radius in world units and angular subdivisions for each part of an emitter guide. */
 export interface AudioConeGuideOptions {
+  /** Axis supplied when the emitter is attached to the spatial audio plugin. */
+  readonly forwardAxis?: EmitterForwardAxis;
   readonly range?: number;
   readonly innerSegments?: number;
   readonly outerSegments?: number;
@@ -47,6 +52,7 @@ export function collectAudioConeGuide(
   const origin = new Vector3().setFromMatrixPosition(world);
   const forward = emitter.getWorldDirection(new Vector3());
   if (forward.lengthSq() === 0) forward.set(0, 0, -1);
+  if (options.forwardAxis === "positive-z") forward.negate();
   const right = new Vector3().setFromMatrixColumn(world, 0);
   right.addScaledVector(forward, -right.dot(forward));
   if (right.lengthSq() === 0) {

@@ -1,4 +1,9 @@
-import { Audio as ReferenceAudio, type AudioListener } from "three";
+import {
+  Audio as ReferenceAudio,
+  PositionalAudio,
+  Group as ReferenceGroup,
+  type AudioListener,
+} from "three";
 import { AssetManager } from "@fourjs/assets";
 import { Group } from "@fourjs/scene";
 import {
@@ -246,3 +251,61 @@ declare global {
   }
 }
 window.boundedAudioReference = boundedAudioReference;
+
+/** Compare a +Z cone on a rotating parent at the same Web Audio sample positions. */
+async function directionalConeReference() {
+  async function render(reference: boolean, angle: number) {
+    const ctx = new OfflineAudioContext(1, 512, 8192);
+    const buffer = ctx.createBuffer(1, 512, 8192);
+    buffer.getChannelData(0).fill(0.5);
+    const configure = (panner: PannerNode) => {
+      panner.panningModel = "equalpower";
+      panner.coneInnerAngle = 30;
+      panner.coneOuterAngle = 60;
+      panner.coneOuterGain = 0;
+      panner.rolloffFactor = 0;
+    };
+    if (reference) {
+      const source = new PositionalAudio({
+        context: ctx,
+        getInput: () => ctx.destination,
+        timeDelta: 0,
+      } as unknown as AudioListener);
+      const parent = new ReferenceGroup();
+      parent.add(source);
+      parent.position.z = -2;
+      parent.rotation.y = angle;
+      configure(source.panner);
+      source.setBuffer(buffer).play();
+      parent.updateMatrixWorld(true);
+    } else {
+      const plugin = new SpatialAudioPlugin(new Group(), ctx.listener),
+        parent = new Group(),
+        source = new Group();
+      parent.add(source);
+      parent.position.z = -2;
+      parent.rotation.set(0, Math.sin(angle / 2), 0, Math.cos(angle / 2));
+      const handle = plugin.createPanner(
+        source,
+        ctx.destination,
+        configure,
+        "positive-z",
+      );
+      plugin.update();
+      new AudioBufferPlayer(ctx, buffer, handle.panner).play();
+    }
+    return (await ctx.startRendering()).getChannelData(0)[256];
+  }
+  return Promise.all(
+    [0, Math.PI / 8, Math.PI].map(async (a) => [
+      await render(false, a),
+      await render(true, a),
+    ]),
+  );
+}
+declare global {
+  interface Window {
+    directionalConeReference: typeof directionalConeReference;
+  }
+}
+window.directionalConeReference = directionalConeReference;
