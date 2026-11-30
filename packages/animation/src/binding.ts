@@ -118,35 +118,19 @@ export interface AnimationBindingTarget {
 export function bindingSegments(path: string): string[] {
   if (!path.includes("[") && !path.includes("]")) return path.split(".");
   const parts: string[] = [];
-  const token = /([^.[\]]+)|\[(?:"((?:[^"\\]|\\.)*)"|([^[\]"']+))\]/gy;
-  let offset = 0;
-  while (offset < path.length) {
-    token.lastIndex = offset;
-    const match = token.exec(path);
-    if (!match)
-      invalidBinding("Invalid bracket property path.", { path, offset });
+  const token = /(?:^|\.)([^.[\]]+)|\[(?:"((?:[^"\\]|\\.)+)"|([^[\]"']+))\]/gy;
+  let end = 0;
+  for (const match of path.matchAll(token)) {
     const [, plain, quoted, bare] = match;
-    let key = plain ?? bare;
-    if (quoted !== undefined) {
-      try {
-        key = JSON.parse('"' + quoted + '"') as string;
-      } catch {
-        invalidBinding("Invalid quoted property key.", { path, offset });
-      }
-    }
-    if (!key?.length)
-      invalidBinding("Empty property path segment.", { path, offset });
-    parts.push(key);
-    offset = token.lastIndex;
-    if (offset === path.length) break;
-    if (path[offset] === "[") continue;
-    if (
-      path[offset] !== "." ||
-      ++offset === path.length ||
-      path[offset] === "["
-    )
-      invalidBinding("Invalid property path separator.", { path, offset });
+    parts.push(
+      quoted === undefined
+        ? (plain ?? bare)
+        : (JSON.parse('"' + quoted + '"') as string),
+    );
+    end = match.index + match[0].length;
   }
+  if (end !== path.length)
+    invalidBinding("Invalid bracket property path.", { path });
   return parts;
 }
 
@@ -207,6 +191,7 @@ export function createBinding(
   target: object,
   path: string,
   adapter?: ValueAdapter<unknown>,
+  initialValue?: unknown,
 ): PropertyBinding {
   if (path.length === 0) {
     invalidBinding("Cannot create a property binding from an empty path.", {
@@ -215,7 +200,11 @@ export function createBinding(
   }
 
   if (animationBinding in target)
-    return (target as AnimationBindingTarget)[animationBinding](path, adapter);
+    return (target as AnimationBindingTarget)[animationBinding](
+      path,
+      adapter,
+      initialValue,
+    );
   return bindPropertySegments(target, path, bindingSegments(path), adapter);
 }
 
@@ -335,14 +324,7 @@ export function bindClipTrack(
   track: AnimationTrackLike,
 ): PropertyBinding {
   const adapter = track.adapter;
-  const binding =
-    animationBinding in target
-      ? (target as AnimationBindingTarget)[animationBinding](
-          track.path,
-          adapter,
-          track.values[0],
-        )
-      : createBinding(target, track.path, adapter);
+  const binding = createBinding(target, track.path, adapter, track.values[0]);
   if (adapter.kind !== "discrete") {
     const detected = detectAdapter(binding.get());
     if (detected === undefined || detected.kind !== adapter.kind) {
