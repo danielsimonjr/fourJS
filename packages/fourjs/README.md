@@ -532,13 +532,19 @@ The importer decodes sRGB hex colors into linear RGB, applies emission and sheen
 
 Look up a native map with `resources.resolveTexture(textureUuid)`. The binding in `resources.bindings` retains the UV channel, centered matrix and serialized definition. Textures sharing an image UUID decode it once. Linear R8/RG8, RGB8, RGBA8 and linear RGBA half-float data are supported. RGBA Float32 data is rounded to the native binary16 storage precision and values outside its finite range are rejected. Color maps can request sRGB decoding. Call `resources.dispose()` to release imported textures. Native maps supplied by `resolveTexture` remain caller-owned.
 
+### Three.js texture resources
+
+`parseThreeTextureResources(document, { resolveImage, resolveTexture })` reads the `textures` and `images` arrays in an Object3D or material export. To import a standalone texture, pass `{ textures: [texture.toJSON()], images: [texture.source.toJSON()] }`. For external or data URLs, supply a synchronous `resolveImage(url, sourceUuid)` returning already-decoded, top-row-first RGBA8 pixels. `createThreeTextureLoader(options)` reads the same document through an AssetManager.
+
+Look up a native map with `resources.resolveTexture(textureUuid)`. The binding in `resources.bindings` retains the UV channel, centered matrix and serialized definition. Textures sharing an image UUID decode it once. Linear R8/RG8, RGB8, RGBA8 and linear RGBA half-float data are supported. RGBA Float32 data is rounded to the native binary16 storage precision and values outside its finite range are rejected. Color maps can request sRGB decoding. Call `resources.dispose()` to release imported textures. Native maps supplied by `resolveTexture` remain caller-owned.
+
 ### Three.js animation assets
 
 `assets.load(url, createThreeAnimationLoader())` loads a Three.js AnimationLoader array or a single serialized clip and returns an array of playable native clips. Pass `{ mapPath: (name) => nativeBindingPath }` when the target scene uses different property names. The asset manager applies its configured response byte limit before decoding.
 
 ### Three.js Object JSON scenes
 
-`parseThreeObject(json)` or `createThreeObjectLoader(options)` reads an `Object3D.toJSON()` document into a native root, node/resource UUID maps and node-to-animation attachments. Scene, Group, Object3D and Mesh nodes retain hierarchy, local transforms, visibility, layers and user data. Meshes reuse geometry and materials by UUID, honor material group assignments, and carry authored morph weights. Explicit matrix ownership preserves static shear. Supply a texture resolver for materials that reference texture UUIDs.
+`parseThreeObject(json)` or `createThreeObjectLoader(options)` reads an `Object3D.toJSON()` document into a native root, node/resource UUID maps and node-to-animation attachments. Scene, Group, Object3D and Mesh nodes retain hierarchy, local transforms, visibility, layers and user data. Meshes reuse geometry and materials by UUID, honor material group assignments, and carry authored morph weights. Explicit matrix ownership preserves static shear. Embedded image and texture tables populate materials automatically. The scene exposes shared maps and UV metadata through `textureResources`. Supply `resolveImage` for URL image sources or `resolveTexture` to borrow a caller-owned native map.
 
 Imported LOD groups resolve level UUIDs to their existing children. Distances and hysteresis control per-camera selection. A frozen group starts at the visible level saved by the producer and can switch through an explicit update.
 
