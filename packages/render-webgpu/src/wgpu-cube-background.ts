@@ -5,7 +5,7 @@ import type {
 } from "./webgpu-device.js";
 
 const source = `
-struct Camera { inverseProjection: mat4x4<f32>, world: mat4x4<f32> }
+struct Camera { inverseProjection: mat4x4<f32>, world: mat4x4<f32>, settings: vec4f }
 @group(0) @binding(0) var<uniform> camera: Camera;
 @group(1) @binding(0) var environment: texture_cube<f32>;
 @group(1) @binding(1) var environmentSampler: sampler;
@@ -18,7 +18,27 @@ struct Vertex { @builtin(position) position: vec4<f32>, @location(0) direction: 
   return Vertex(vec4<f32>(xy, 1.0, 1.0), (camera.world * vec4<f32>(direction, 0.0)).xyz);
 }
 @fragment fn fs(input: Vertex) -> @location(0) vec4<f32> {
-  return textureSample(environment, environmentSampler, input.direction);
+  var value: vec4f;
+  let roughness = camera.settings.y;
+  if (roughness == 0.0) {
+    value = textureSample(environment, environmentSampler, input.direction);
+  } else if (camera.settings.z > 0.0) {
+    value = textureSampleLevel(environment,environmentSampler,input.direction,roughness*camera.settings.z);
+  } else {
+    let n = normalize(input.direction);
+    let t = normalize(cross(select(vec3f(1,0,0),vec3f(0,0,1),abs(n.z)<0.99),n));
+    let b = cross(n,t);
+    let a2=pow(roughness,4.0); let k=(1.0-a2)/(1.0+a2);
+    var sum = vec4f(0); var weight = 0.0;
+    for (var i=0;i<64;i++) {
+      let u=(f32(i)+0.5)/64.0; let phi=f32(i)*2.39996323;
+      let w=(1.0-u)/(1.0-k*u);
+      let l=n*w+sqrt(max(0.0,1.0-w*w))*(t*cos(phi)+b*sin(phi));
+      sum+=textureSampleLevel(environment,environmentSampler,l,0.0)*w; weight+=w;
+    }
+    value=sum/weight;
+  }
+  return vec4f(value.rgb*camera.settings.x,value.a);
 }`;
 
 /** Caches the fullscreen environment pipelines for one device's render targets. */

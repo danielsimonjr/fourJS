@@ -443,7 +443,13 @@ export type {
 export { copyCameraProjection } from "@fourjs/scene";
 export { CubeCamera, type CubeCameraOptions } from "./cube-camera.js";
 
-export { getCubeBackground, setCubeBackground } from "./cube-background.js";
+export {
+  getCubeBackground,
+  getCubeBackgroundSettings,
+  setCubeBackground,
+  type CubeBackgroundOptions,
+  type CubeBackground,
+} from "./cube-background.js";
 export {
   getEnvironmentLight,
   setEnvironmentLight,

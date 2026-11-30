@@ -54,7 +54,7 @@ import {
   type TransmissionCapture,
   buildInterpolatedRenderList,
   buildRenderList,
-  getCubeBackground,
+  getCubeBackgroundSettings,
   getSceneFog,
   packViewFog,
   buildViewRenderList,
@@ -2345,7 +2345,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
       resetGlState(state);
 
       const fog = getSceneFog(root);
-      const background = getCubeBackground(root);
+      const background = getCubeBackgroundSettings(root);
       const reversed = this.reversedDepthBuffer;
       setClipControl(this.#clipControl, true);
       state.reversed = reversed;
@@ -2425,7 +2425,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
           if (this.#cubeProgram !== null) {
             gl.activeTexture(GL.TEXTURE0);
             mapUnitActive = true;
-            const cube = textures.acquireResource(background);
+            const cube = textures.acquireResource(background.texture);
             if (cube !== null) {
               applyDepthColorState(gl, state, false, false, true);
               applyStencilState(gl, state, undefined);
@@ -2435,7 +2435,10 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
                 forward === camera.projectionMatrix
                   ? camera.inverseProjectionMatrix
                   : forwardInverse.copy(forward).invert(),
-                camera.transform.worldMatrix,
+                background.cameraMatrix(camera.transform.worldMatrix),
+                background.intensity,
+                background.blurriness,
+                background.texture.radianceMips?.length ?? 0,
               );
               if (statistics !== null)
                 countDraw(statistics, GL.TRIANGLES, 3, 1);
