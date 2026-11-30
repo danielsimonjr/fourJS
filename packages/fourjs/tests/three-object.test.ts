@@ -170,7 +170,7 @@ it("preserves authored Euler turns and axis order through component animation", 
   });
   asset.root.transformAuthority = "animation";
   const result = new AnimationMixer(asset.animationTarget()).play(
-    asset.animations.get(clip.uuid)!,
+    asset.animations.get(clip.uuid),
   );
   result.seek(0.5);
   initial.y = 0.3;
