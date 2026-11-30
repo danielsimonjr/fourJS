@@ -110,7 +110,7 @@ async function probe(gpu: boolean) {
       for (const mip of [0, 1])
         for (const direction of directions) {
           uniforms.mip.value = mip;
-          uniforms.direction.value.set(...direction);
+          uniforms.direction.value.fromArray(direction);
           three.render(referenceScene, referenceCamera);
           const expected = new Uint8Array(16);
           three.readRenderTargetPixels(referenceTarget, 0, 0, 2, 2, expected);
