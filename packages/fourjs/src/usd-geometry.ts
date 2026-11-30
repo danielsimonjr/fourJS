@@ -1,3 +1,4 @@
+import { usdPrimitive } from "./usd-primitives.js";
 import type { UsdPrim, UsdValue } from "@fourjs/assets";
 import { BufferGeometry, triangulatePolygon } from "@fourjs/geometry";
 
@@ -27,6 +28,11 @@ export function* usdGeometries(
   points: number[];
   binding: string | undefined;
 }> {
+  if (prim.typeName !== "Mesh") {
+    const geometry = usdPrimitive(prim);
+    if (geometry) yield { geometry, binding, points: [] };
+    return;
+  }
   const prop = (name: string) => prim.properties.get(name)?.value;
   const rawPoints = prop("points");
   if (!Array.isArray(rawPoints)) throw new Error("USD mesh requires points.");
