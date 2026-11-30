@@ -1,3 +1,4 @@
+import { splitMeshPolygon } from "./mesh-polygon.js";
 import {
   invalidVtk,
   vtkPrimitive,
@@ -47,79 +48,6 @@ function prism(n: number) {
 const volumes = [tetra, voxel, hex, wedge, pyramid, prism(5), prism(6)];
 const fixed = [0, 1, -1, 2, -1, 3, -1, -1, 4, 4, 4, 8, 8, 6, 5, 10, 12];
 
-/** Projects a simple polygon onto its strongest coordinate plane. Convex faces keep their fan. */
-function polygon(
-  ids: number[],
-  cell: number,
-  positions: Float32Array,
-  out: Face[],
-  budget: VtkBudget,
-) {
-  const component = (i: number, k: number) =>
-    positions[ids[i] * 3 + k] - positions[ids[0] * 3 + k];
-  const normal = [0, 0, 0];
-  for (let i = 1; i + 1 < ids.length; i++)
-    for (let k = 0; k < 3; k++) {
-      const u = (k + 1) % 3,
-        v = (k + 2) % 3;
-      normal[k] +=
-        component(i, u) * component(i + 1, v) -
-        component(i, v) * component(i + 1, u);
-    }
-  let axis = 0;
-  for (let k = 1; k < 3; k++)
-    if (Math.abs(normal[k]) > Math.abs(normal[axis])) axis = k;
-  if (!normal[axis]) invalidVtk("Degenerate VTK polygon.");
-  const x = (axis + 1) % 3,
-    y = (axis + 2) % 3,
-    sign = Math.sign(normal[axis]);
-  const turn = (i: number, j: number, k: number) =>
-    sign *
-    ((component(j, x) - component(i, x)) * (component(k, y) - component(i, y)) -
-      (component(j, y) - component(i, y)) *
-        (component(k, x) - component(i, x)));
-  if (
-    ids.every(
-      (_, i) => turn(i, (i + 1) % ids.length, (i + 2) % ids.length) >= 0,
-    )
-  ) {
-    out.push({ ids, cell });
-    return;
-  }
-  if (ids.length > 512)
-    invalidVtk(
-      "Concave VTK polygon exceeds the 512-vertex triangulation bound.",
-    );
-  budget.reserve(ids.length * 8 + (ids.length - 2) * 72);
-  const ring = ids.map((_, i) => i);
-  while (ring.length > 3) {
-    let clipped = false;
-    for (let j = 0; j < ring.length; j++) {
-      const a = ring[(j + ring.length - 1) % ring.length],
-        b = ring[j],
-        c = ring[(j + 1) % ring.length];
-      if (turn(a, b, c) <= 0) continue;
-      if (
-        ring.some(
-          (p) =>
-            p !== a &&
-            p !== b &&
-            p !== c &&
-            turn(a, b, p) >= 0 &&
-            turn(b, c, p) >= 0 &&
-            turn(c, a, p) >= 0,
-        )
-      )
-        continue;
-      out.push({ ids: [ids[a], ids[b], ids[c]], cell });
-      ring.splice(j, 1);
-      clipped = true;
-      break;
-    }
-    if (!clipped) invalidVtk("Invalid concave VTK polygon.");
-  }
-  out.push({ ids: ring.map((i) => ids[i]), cell });
-}
 /** VTK's perimeter-squared/projected-area ear criterion selects a diagonal on warped quads. */
 function quadStart(ids: number[], positions: Float32Array): number {
   const delta = (from: number, to: number) =>
@@ -211,7 +139,14 @@ export function vtkGrid(
           });
       } else {
         if (type === 8) [ids[2], ids[3]] = [ids[3], ids[2]];
-        if (type === 7) polygon(ids, cell, piece.positions, triangles, budget);
+        if (type === 7)
+          splitMeshPolygon(
+            ids,
+            piece.positions,
+            (face) => triangles.push({ ids: face, cell }),
+            (bytes) => budget.reserve(bytes),
+            invalidVtk,
+          );
         else triangles.push({ ids, cell });
       }
     }

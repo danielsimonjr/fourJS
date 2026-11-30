@@ -325,6 +325,11 @@ export { createUsdLoader, type UsdAsset } from "./usd.js";
 export type { UsdListEdit } from "./usd-list.js";
 export type { UsdValue, UsdProperty, UsdPrim, UsdLayer } from "./usda.js";
 export { createKsplatLoader, type KsplatAsset } from "./ksplat.js";
+
+export {
+  createColladaMeshLoader,
+  type ColladaMeshDraw,
+} from "./collada-mesh.js";
 export {
   createUltraHdrLoader,
   type UltraHdrImage,
