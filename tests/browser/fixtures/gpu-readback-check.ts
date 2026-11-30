@@ -1416,6 +1416,21 @@ export function registerGpuReadbackTest(): void {
     expect(result.bent.picks).toEqual([false, true]);
   });
 
+  test("glTF missing normals shade each indexed face as in r187", async ({
+    page,
+  }, info) => {
+    const rows = await page.evaluate(
+      (b) => window.fourGltfFlatNormalProbe!(b),
+      info.project.name,
+    );
+    for (const [a, b, x, y] of rows) {
+      expect(Math.abs(a - x)).toBeLessThan(8);
+      expect(Math.abs(b - y)).toBeLessThan(8);
+    }
+    expect(rows[0][0] - rows[0][1]).toBeGreaterThan(35);
+    expect(Math.abs(rows[1][2] - rows[1][3])).toBeLessThan(8);
+  });
+
   test("glTF points and lines match r187 unlit color without lighting the shared triangle", async ({
     page,
   }, info) => {

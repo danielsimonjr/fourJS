@@ -1541,3 +1541,30 @@ it("keeps instanced color variants distinct for points and lit surfaces sharing 
   expect(meshes[7].material.baseColor).toEqual([1, 0, 0, 1]);
   asset.dispose();
 });
+
+it.each([null, 0])(
+  "isolates flat and authored normals for triangles sharing material %s",
+  async (index) => {
+    const doc = triangleDocument();
+    const plain = index === null ? {} : { material: index };
+    doc.materials = [{}];
+    const face = { ...plain, attributes: { POSITION: 0 } };
+    doc.meshes = [
+      {
+        primitives: [
+          face,
+          { ...plain, attributes: { POSITION: 0, NORMAL: 0 } },
+          face,
+        ],
+      },
+    ];
+    const asset = await parse(doc);
+    const instance = instantiateGltf(asset);
+    const [a, b, c] = instance.nodes[0].children as Mesh<StandardMaterial>[];
+    expect(a.material.flatShading).toBe(true);
+    expect(b.material.flatShading).toBe(false);
+    expect(a.material).toBe(c.material);
+    if (index !== null) expect(b.material).toBe(instance.materials[index]);
+    asset.dispose();
+  },
+);
