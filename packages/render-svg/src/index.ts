@@ -1,11 +1,16 @@
 export const PACKAGE_NAME = "@fourjs/render-svg";
 
 export { isSvgSupported, registerSvgRenderer } from "./register.js";
+export type { SvgLineStyle, SvgWireframeStyle } from "./svg-renderer.js";
+export { SVG_NAMESPACE, SvgRenderer, isSvgSurface } from "./svg-renderer.js";
+
+export type {
+  SvgSceneElementFactory,
+  SvgSceneElementOptions,
+} from "./scene-elements.js";
+
 export type {
   SvgElement,
   SvgElementFactory,
-  SvgLineStyle,
-  SvgWireframeStyle,
   SvgSurface,
-} from "./svg-renderer.js";
-export { SVG_NAMESPACE, SvgRenderer, isSvgSurface } from "./svg-renderer.js";
+} from "./svg-surface.js";
