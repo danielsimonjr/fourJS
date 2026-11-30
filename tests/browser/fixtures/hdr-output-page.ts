@@ -1,4 +1,9 @@
-import { createCubeLutLoader, createImageLutLoader } from "@fourjs/assets";
+import { exportRenderTargetKtx2 } from "fourJS";
+import {
+  createCubeLutLoader,
+  createImageLutLoader,
+  parseKtx2,
+} from "@fourjs/assets";
 import { planeGeometry } from "@fourjs/geometry";
 import { UnlitMaterial } from "@fourjs/materials";
 import {
@@ -74,7 +79,13 @@ export async function probeHdrOutput(backend: "webgl" | "webgpu") {
         new Uint8Array(await renderer.readPixels(output)).slice(0, 4),
       );
     };
+    const ktx = await exportRenderTargetKtx2(renderer, target);
+    const info = parseKtx2(ktx.buffer);
     const samples = {
+      capturedFormat: info.vkFormat,
+      capturedPixel: Array.from(
+        new Uint16Array(ktx.buffer, info.levels[0].byteOffset, 4),
+      ),
       floating: renderer.capabilities.floatRenderTargets,
       stored,
       reinhard: await present({
