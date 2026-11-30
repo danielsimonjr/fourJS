@@ -89,6 +89,11 @@ export type {
   UnknownResourcePolicy,
 } from "./scene-serializers.js";
 export {
+  cloneSceneNode,
+  copySceneNode,
+  type SceneNodeCopyOptions,
+} from "./scene-node-copy.js";
+export {
   BUTTON_NODE_TYPE,
   CHECKBOX_NODE_TYPE,
   CIRCLE_NODE_TYPE,
@@ -259,6 +264,10 @@ export {
   type ThreeMaterialAsset,
   type ThreeMaterialImportOptions,
 } from "./three-material.js";
+export {
+  parseThreeShaderNode,
+  type ThreeShaderExpression,
+} from "./three-shader-node.js";
 export {
   createThreeTextureLoader,
   parseThreeTextureResources,
