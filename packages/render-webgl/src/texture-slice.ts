@@ -1,6 +1,8 @@
+import type { Rectangle2 } from "@fourjs/math";
 import { registerEffectPipeline } from "./gl-effect.js";
 import {
   textureSliceSize,
+  validateReadbackRegion,
   validateTextureSliceCopy,
   type RenderTarget,
   type Renderer,
@@ -120,6 +122,7 @@ export function renderWebglTextureSlice(
 export function readWebglTextureSlice(
   renderer: WebglRenderer,
   slice: TextureSlice,
+  region?: Rectangle2,
 ): ArrayBuffer {
   const { width, height } = textureSliceSize(slice),
     [gl, , textures] = renderer[webglTargetResources]();
@@ -130,6 +133,9 @@ export function readWebglTextureSlice(
     renderer.contextLost
   )
     throw new Error("A live WebGL 2 texture readback context is required.");
+  if (region) validateReadbackRegion(region, width, height);
+  const readWidth = region?.width ?? width,
+    readHeight = region?.height ?? height;
   const half = slice.texture.format === "rgba16float";
   if (half && !gl.getExtension?.("EXT_color_buffer_float"))
     throw new Error("Reading an HDR slice requires EXT_color_buffer_float.");
@@ -150,13 +156,13 @@ export function readWebglTextureSlice(
     if (gl.checkFramebufferStatus(0x8ca8) !== GL.FRAMEBUFFER_COMPLETE)
       throw new Error("Incomplete texture slice framebuffer.");
     const data = half
-      ? new Float32Array(width * height * 4)
-      : new Uint8Array(width * height * 4);
+      ? new Float32Array(readWidth * readHeight * 4)
+      : new Uint8Array(readWidth * readHeight * 4);
     gl.readPixels(
-      0,
-      0,
-      width,
-      height,
+      region?.x ?? 0,
+      region?.y ?? 0,
+      readWidth,
+      readHeight,
       GL.RGBA,
       half ? GL.FLOAT : GL.UNSIGNED_BYTE,
       data,

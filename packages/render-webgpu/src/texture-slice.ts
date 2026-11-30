@@ -1,5 +1,7 @@
+import type { Rectangle2 } from "@fourjs/math";
 import {
   textureSliceSize,
+  validateReadbackRegion,
   validateTextureSliceCopy,
   type Renderer,
   type RenderTarget,
@@ -152,11 +154,13 @@ export function renderWebgpuTextureSlice(
 export async function readWebgpuTextureSlice(
   renderer: WebgpuRenderer,
   slice: TextureSlice,
+  region?: Rectangle2,
 ): Promise<ArrayBuffer> {
   const { width, height } = textureSliceSize(slice),
     [device, , textures] = renderer[webgpuTargetResources]();
   if (!device || !textures || renderer.deviceLost)
     throw new Error("A live WebGPU texture readback device is required.");
+  if (region) validateReadbackRegion(region, width, height);
   const record = textures.acquireResource(slice.texture);
   if (!record) throw new Error("Unable to acquire slice texture.");
   const pixels = await readTexturePixels(
@@ -164,7 +168,7 @@ export async function readWebgpuTextureSlice(
     record.texture,
     width,
     height,
-    undefined,
+    region,
     slice.texture.format === "rgba16float",
     {
       layer: slice.layer,

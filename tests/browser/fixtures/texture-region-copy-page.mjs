@@ -1,3 +1,4 @@
+import { Rectangle2 } from "@fourjs/math";
 import { Texture } from "@fourjs/render";
 import {
   WebglRenderer,
@@ -54,6 +55,7 @@ window.textureRegionCopy = async function (gpu) {
     t.initTexture(ref);
     return { n, ref };
   };
+  let regionalBytes = 0;
   let compared = 0,
     changed = 0,
     maxError = 0;
@@ -142,6 +144,27 @@ window.textureRegionCopy = async function (gpu) {
         )
           throw Error("upstream slice readback failed");
         gl.readPixels(0, 0, w, w, gl.RGBA, gl.UNSIGNED_BYTE, expected);
+        // A non-square read uses the origin of the chosen mip, not mip zero.
+        const region = new Rectangle2(1, w > 2 ? 1 : 0, w - 1, Math.min(2, w));
+        const sub = new Uint8Array(
+          await read(r, { texture: b.n, layer, mipLevel }, region),
+        );
+        const expectedSub = new Uint8Array(region.width * region.height * 4);
+        gl.bindFramebuffer(gl.READ_FRAMEBUFFER, fb);
+        gl.readPixels(
+          region.x,
+          region.y,
+          region.width,
+          region.height,
+          gl.RGBA,
+          gl.UNSIGNED_BYTE,
+          expectedSub,
+        );
+        if (sub.length !== expectedSub.length)
+          throw Error("Wrong regional byte count");
+        for (let i = 0; i < sub.length; i++)
+          maxError = Math.max(maxError, Math.abs(sub[i] - expectedSub[i]));
+        regionalBytes += sub.length;
         gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
         gl.deleteFramebuffer(fb);
         for (let i = 0; i < expected.length; i++) {
@@ -155,8 +178,48 @@ window.textureRegionCopy = async function (gpu) {
     a.ref.dispose();
     b.ref.dispose();
   }
+  // Exercise the r187 public asynchronous readback on a selected target layer.
+  const nativeArray = make("array", false);
+  const referenceTarget = new T.WebGLArrayRenderTarget(8, 8, 4);
+  const region = new Rectangle2(2, 3, 3, 2);
+  for (const layer of [1, 3]) {
+    t.setRenderTarget(referenceTarget, layer);
+    t.setScissorTest(true);
+    for (let y = region.y; y < region.y + region.height; y++)
+      for (let x = region.x; x < region.x + region.width; x++) {
+        t.setScissor(x, y, 1, 1);
+        gl.clearBufferfv(
+          gl.COLOR,
+          0,
+          Float32Array.of(
+            (8 + 20 * (x >> 1)) / 255,
+            (16 + 20 * (y >> 1)) / 255,
+            (40 * layer + 10) / 255,
+            1,
+          ),
+        );
+      }
+    t.setScissorTest(false);
+    const upstream = await t.readRenderTargetPixelsAsync(
+      referenceTarget,
+      region.x,
+      region.y,
+      region.width,
+      region.height,
+      new Uint8Array(region.width * region.height * 4),
+    );
+    const actual = new Uint8Array(
+      await read(r, { texture: nativeArray.n, layer }, region),
+    );
+    for (let i = 0; i < upstream.length; i++)
+      maxError = Math.max(maxError, Math.abs(upstream[i] - actual[i]));
+  }
+  nativeArray.n.dispose();
+  nativeArray.ref.dispose();
+  t.setRenderTarget(null);
+  referenceTarget.dispose();
   r.dispose();
   t.dispose();
-  return { compared, changed, maxError };
+  return { compared, changed, maxError, regionalBytes };
 };
 document.body.dataset.regionCopy = "ready";

@@ -1,3 +1,4 @@
+import { Rectangle2 } from "@fourjs/math";
 import { expect, it, vi } from "vitest";
 import { Texture, TextureSliceTarget, type Renderer } from "@fourjs/render";
 import {
@@ -54,6 +55,23 @@ it("uses native storage, restores transient read attachments and releases failed
     expect(read().byteLength).toBe(16);
     copyWebglTextureSlice(renderer, volume.surface, volume.slice);
     expect(readWebglTextureSlice(renderer, volume.slice).byteLength).toBe(64);
+    const region = new Rectangle2(1, 0, 1, 2);
+    expect(
+      readWebglTextureSlice(renderer, volume.slice, region).byteLength,
+    ).toBe(32);
+    expect(gl.readPixels).toHaveBeenLastCalledWith(
+      1,
+      0,
+      1,
+      2,
+      0x1908,
+      0x1406,
+      expect.any(Float32Array),
+    );
+    expect(() =>
+      readWebglTextureSlice(renderer, volume.slice, new Rectangle2(1, 1, 2, 1)),
+    ).toThrow(RangeError);
+
     vi.spyOn(gl, "createBuffer").mockReturnValueOnce(null);
     expect(copy).toThrow(/transfer buffer/);
     vi.spyOn(gl, "createFramebuffer").mockReturnValueOnce(null);
