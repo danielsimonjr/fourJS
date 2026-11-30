@@ -239,6 +239,9 @@ export function createRecordingGpu(
     },
     // §67's stencil reference (WP-R1.3) — the one §57 stencil field WebGPU
     // leaves as a pass command rather than pipeline state.
+    setBlendConstant: (rgba): void => {
+      record("pass.setBlendConstant", rgba);
+    },
     setStencilReference: (reference): void => {
       record("pass.setStencilReference", reference);
     },

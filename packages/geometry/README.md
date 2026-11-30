@@ -171,3 +171,42 @@ Custom PLY properties use the scalar type of the supplied typed array. Ordinary 
 `buildMeshletLODs(geometry, { ratios, maxTriangles, firstTriangle, triangleCount })` builds indexed levels that share welded vertex attributes. The first ratio must be 1 and later ratios must decrease. Topology and attribute seams can limit simplification. Each level records source triangle IDs, a local-space displacement bound, and spatial clusters with bounding spheres and optional backface cones. Dispose the returned geometry after its last user.
 
 Pass `planeSurface`, `kleinSurface`, `mobiusSurface`, or `mobiusTubeSurface` directly to `parametricGeometry` to generate a subdivided surface with normals and UVs.
+
+## Named shader attributes
+
+Use `BufferGeometry.setAttribute` to attach packed scalar or vector data to a mesh. Each vertex stream has one entry per position. An instance stream advances once per copy of the geometry. A shader with several instance streams draws as many copies as its shortest stream contains.
+
+```ts
+import { BufferAttribute, BufferGeometry } from "@fourjs/geometry";
+import { NodeMaterialBuilder } from "@fourjs/materials";
+
+const geometry = new BufferGeometry({
+  positions: new Float32Array([-1, -1, 0, 1, -1, 0, 0, 1, 0]),
+});
+const weight = new BufferAttribute(new Uint8Array([0, 128, 255]), 1, true);
+geometry.setAttribute("weight", weight);
+geometry.setAttribute(
+  "shift",
+  new BufferAttribute(
+    new Float32Array([-1, 0, 0, 1, 0, 0]),
+    3,
+    false,
+    "instance",
+  ),
+);
+const shader = new NodeMaterialBuilder();
+shader.output.color = shader.vec4(
+  shader.customAttribute("weight", "float"),
+  0,
+  0,
+  1,
+);
+shader.output.positionOffset = shader.customAttribute(
+  "shift",
+  "vec3",
+  "instance",
+);
+const material = shader.build();
+```
+
+The normalization flag maps unsigned integers to [0, 1] and signed integers to [-1, 1]. Float32 storage passes through unchanged. After editing a stream in place, assign `weight.needsUpdate = true` or call `weight.markDirty()` to upload its new contents on the next draw. Missing streams and mismatched declarations suppress that draw.

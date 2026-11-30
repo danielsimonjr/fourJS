@@ -28,6 +28,7 @@ export {
 } from "./node-material-builder.js";
 export type {
   ShaderAttributeName,
+  ShaderCustomAttribute,
   ShaderBinaryOp,
   ShaderTernaryOp,
   ShaderDomain,
@@ -104,4 +105,12 @@ export {
   createMatcapMaterial,
   type MatcapMaterialOptions,
 } from "./matcap-material.js";
+
+export {
+  customBlending,
+  type CustomBlendState,
+  type CustomBlendOptions,
+  type BlendEquation,
+  type BlendFactor,
+} from "./custom-blending.js";
 export { PointMaterial, type PointMaterialOptions } from "./point-material.js";

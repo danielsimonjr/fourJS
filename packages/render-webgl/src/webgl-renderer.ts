@@ -458,7 +458,10 @@ type ItemBlendMode = ItemMaterial["blendMode"];
  * point. Modes that do need one (`darken`, `lighten`, the Porter-Duff set)
  * are not in §57's vocabulary here and would arrive with it.
  */
-const BLEND_FUNCTIONS: Record<ItemBlendMode, readonly [number, number]> = {
+const BLEND_FUNCTIONS: Record<
+  Extract<ItemBlendMode, string>,
+  readonly [number, number]
+> = {
   normal: [GL.SRC_ALPHA, GL.ONE_MINUS_SRC_ALPHA],
   "source-over": [GL.SRC_ALPHA, GL.ONE_MINUS_SRC_ALPHA],
   premultiplied: [GL.ONE, GL.ONE_MINUS_SRC_ALPHA],
@@ -631,6 +634,17 @@ function applyBlendState(
     // Total over `ItemBlendMode`: §57's `Material.blendMode` validates every
     // assignment against the same mode names (`@fourjs/materials`, F14), and
     // `applyMaterialState` maps a material that declares none onto `"normal"`.
+    if (typeof mode === "object") {
+      gl.blendEquationSeparate!(...mode.glEquations);
+      gl.blendFuncSeparate(...mode.glFactors);
+      gl.blendColor!(...mode.constant);
+      state.blendMode = mode;
+      return;
+    }
+    if (typeof state.blendMode === "object") {
+      gl.blendEquationSeparate!(0x8006, 0x8006);
+      gl.blendColor!(0, 0, 0, 0);
+    }
     const [source, destination] = BLEND_FUNCTIONS[mode];
     if (mode === "source-over")
       gl.blendFuncSeparate(source, destination, GL.ONE, destination);
@@ -820,7 +834,10 @@ function applyMaterialState(
   applyBlendState(
     gl,
     state,
-    !opticalField && (alwaysBlend || material?.transparent === true),
+    !opticalField &&
+      (alwaysBlend ||
+        material?.transparent === true ||
+        typeof material?.blendMode === "object"),
     material?.blendMode ?? "normal",
   );
   if (clip !== null && clip.maskPass) {
@@ -2849,14 +2866,13 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
             }
             nodeProgram.setMaterial(nodeMaterial);
             nodeProgram.setModel(item.worldMatrix);
-            gl.bindVertexArray(nodeRecord.vertexArray);
-            drawGeometryRange(gl, nodeRecord, item);
-            if (statistics !== null) {
+            const instances = nodeProgram.drawSurface(nodeRecord, item);
+            if (statistics !== null && instances > 0) {
               countDraw(
                 statistics,
                 nodeRecord.mode,
                 item.drawCount ?? nodeRecord.count,
-                1,
+                instances,
               );
             }
             nodeProgram.releaseLayeredTextures();

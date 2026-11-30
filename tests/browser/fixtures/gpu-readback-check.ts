@@ -66,6 +66,32 @@ export function registerGpuReadbackTest(): void {
     });
   });
 
+  test("named vertex and instance inputs survive edits and use the shortest instance stream", async ({
+    page,
+  }, info) => {
+    const results = await page.evaluate(
+      (backend) => window.fourNamedAttributesProbe!(backend),
+      info.project.name === "webgpu" ? ("webgpu" as const) : ("webgl" as const),
+    );
+    expect(results).toEqual([
+      [
+        [64, 32, 0, 255],
+        [0, 0, 0, 255],
+        [64, 192, 0, 255],
+      ],
+      [
+        [128, 255, 0, 255],
+        [0, 0, 0, 255],
+        [128, 0, 0, 255],
+      ],
+      [
+        [0, 0, 0, 255],
+        [0, 0, 0, 255],
+        [0, 0, 0, 255],
+      ],
+    ]);
+  });
+
   test("shader binary math preserves signed modulo and atan2 quadrants", async ({
     page,
   }, info) => {
@@ -252,6 +278,23 @@ export function registerGpuReadbackTest(): void {
     expect(major[0]).toBeLessThan(center[0]);
     expect(minor.slice(0, 3)).toEqual([0, 0, 0]);
   });
+  test("planar shadows project point lights and darken overlapping faces once", async ({
+    page,
+  }, info) => {
+    const backend = info.project.name === "webgpu" ? "webgpu" : "webgl";
+    const rows = await page.evaluate(
+      (b) => window.fourPlanarShadow!(b as "webgl" | "webgpu"),
+      backend,
+    );
+    for (const [i, row] of rows.entries()) {
+      const radius = i === 0 ? 4 : 8;
+      expect(row).toEqual(
+        Array.from({ length: 32 }, (_, x) =>
+          x >= 16 - radius && x < 16 + radius ? 102 : 255,
+        ),
+      );
+    }
+  });
   test("planar reflection reverses the objects and clips across the mirror surface", async ({
     page,
   }, info) => {
@@ -267,6 +310,49 @@ export function registerGpuReadbackTest(): void {
     ]);
   });
 
+  test("stereo displays combine the real eye views and interleave physical destination rows", async ({
+    page,
+  }, info) => {
+    const r = await page.evaluate(
+      (b) => window.fourStereoDisplay!(b as "webgl" | "webgpu"),
+      info.project.name === "webgpu" ? "webgpu" : "webgl",
+    );
+    expect(Math.min(...r.markers)).toBeGreaterThanOrEqual(0);
+    expect(r.markers[0]).toBeGreaterThan(r.markers[1]);
+    const [l, g, b] = r.left,
+      [x, y, z, alpha] = r.right;
+    const reference = [
+      0.4561 * l +
+        0.500484 * g +
+        0.176381 * b -
+        0.0434706 * x -
+        0.0879388 * y -
+        0.00155529 * z,
+      -0.0400822 * l -
+        0.0378246 * g -
+        0.0157589 * b +
+        0.378476 * x +
+        0.73364 * y -
+        0.0184503 * z,
+      -0.0152161 * l -
+        0.0205971 * g -
+        0.00546856 * b -
+        0.0721527 * x -
+        0.112961 * y +
+        1.2264 * z,
+      alpha,
+    ];
+    reference.forEach((v, i) =>
+      expect(
+        Math.abs(r.dubois[i] - Math.max(0, Math.min(255, v))),
+      ).toBeLessThanOrEqual(1),
+    );
+    expect(r.custom).toEqual([y, z, l, alpha]);
+    for (const rows of [r.even, r.odd])
+      rows.forEach((pixel, i) =>
+        expect(pixel).toEqual(i % 2 ? r.left : r.right),
+      );
+  });
   test("ambient occlusion darkens a depth crease and preserves planar surfaces in both projections", async ({
     page,
   }, info) => {

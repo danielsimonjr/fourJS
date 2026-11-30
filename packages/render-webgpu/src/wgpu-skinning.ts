@@ -82,6 +82,7 @@ import {
 } from "./wgpu-lit.js";
 import {
   blendStateFor,
+  blendKey,
   stencilStateFor,
   depthKey,
   depthCompareFor,
@@ -525,7 +526,7 @@ function descriptorKey(
     descriptor.map ? "map" : "-",
     descriptor.normals ? "n" : "-",
     descriptor.shadow ? "sh" : "-",
-    descriptor.blend,
+    blendKey(descriptor.blend),
     depthKey(descriptor.depthTest),
     descriptor.depthWrite ? "dw" : "-",
     descriptor.colorWrite ? "cw" : "-",
