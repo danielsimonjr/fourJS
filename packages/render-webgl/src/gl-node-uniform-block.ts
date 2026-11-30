@@ -88,7 +88,7 @@ export class GlNodeUniformBlock {
             ? 2
             : type === "vec3"
               ? 3
-              : type === "vec4"
+              : type === "vec4" || type === "mat2"
                 ? 4
                 : 16;
       for (let index = 0; index < count; index += 1)
