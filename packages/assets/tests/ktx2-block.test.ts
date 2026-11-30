@@ -109,3 +109,17 @@ it("validates whole mip footprints, selections, advertised support and aggregate
     /working byte/,
   );
 });
+
+it("addresses ASTC 6×6 whole blocks through 12×12, 6×6 and 3×3 mip levels", async () => {
+  const file = Uint8Array.from(
+    readFileSync(
+      new URL("./fixtures/ktx2-raw/astc-6x6-mips.ktx2", import.meta.url),
+    ),
+  );
+  const image = await load({}, file);
+  expect(image.format).toBe("astc-6x6-unorm");
+  expect(image.colorSpace).toBe("linear");
+  expect(image.levels.map((l) => l.length)).toEqual([64, 16, 16]);
+  expect(image.levels.map((l) => l[9])).toEqual([20, 21, 22]);
+  expect(image.levels[0][3 * 16 + 8]).toBe(3);
+});

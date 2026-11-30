@@ -1,3 +1,4 @@
+import { textureBlockLayouts, type TextureBlockFormat } from "@fourjs/core";
 import { float16Words, textureTexelBytes } from "@fourjs/render";
 /**
  * GPU-side textures for the WebGL 2 backend: one `WebGLTexture` per
@@ -538,21 +539,19 @@ export class TextureCache {
       readonly radianceMips?: readonly Uint8Array[];
     };
     const compressedEntry =
-      target === GL.TEXTURE_2D &&
-      carried.format !== undefined &&
-      carried.levels != null
-        ? COMPRESSED_GL[carried.format]
+      target === GL.TEXTURE_2D && carried.levels != null
+        ? textureBlockLayouts[carried.format as TextureBlockFormat]
         : undefined;
     const compressedLevels =
       compressedEntry !== undefined &&
-      cachedCompressedFormats(gl).includes(carried.format!)
+      queryCompressedFormats(gl).includes(carried.format!)
         ? carried.levels!
         : null;
     if (compressedEntry !== undefined && compressedLevels === null && DEV) {
       devWarnOnce(
         `gl-compressed-missing:${carried.format!}`,
         `§77: compressed texture format "${carried.format!}" needs the ` +
-          `${compressedEntry.extension} extension, which this context lacks; ` +
+          `${compressedEntry[5]} extension, which this context lacks; ` +
           "the texture uploads as empty RGBA8 (black).",
       );
     }
@@ -590,9 +589,9 @@ export class TextureCache {
           compressedLevels.length - 1,
         );
         const code =
-          compressedEntry!.gl[
-            (texture.colorSpace ?? "linear") === "srgb" ? 1 : 0
-          ];
+          texture.colorSpace === "srgb"
+            ? compressedEntry![4]
+            : compressedEntry![3];
         compressedLevels.forEach((bytes, level) => {
           (gl as CompressedUpload).compressedTexImage2D?.(
             GL.TEXTURE_2D,
@@ -701,27 +700,6 @@ export class TextureCache {
   }
 }
 
-/** GL internal formats of the compressed engine formats: [linear, sRGB] (R-30c). */
-const COMPRESSED_GL: Readonly<
-  Record<
-    string,
-    { readonly extension: string; readonly gl: readonly [number, number] }
-  >
-> = Object.freeze({
-  "bc7-rgba-unorm": {
-    extension: "EXT_texture_compression_bptc",
-    gl: [0x8e8c, 0x8e8d],
-  },
-  "etc2-rgba8unorm": {
-    extension: "WEBGL_compressed_texture_etc",
-    gl: [0x9278, 0x9279],
-  },
-  "astc-4x4-unorm": {
-    extension: "WEBGL_compressed_texture_astc",
-    gl: [0x93b0, 0x93d0],
-  },
-});
-
 /** `compressedTexImage2D` is optional on the context double, like `texImage3D`. */
 interface CompressedUpload {
   compressedTexImage2D?(
@@ -735,36 +713,30 @@ interface CompressedUpload {
   ): void;
 }
 
+const compressedCache = new WeakMap<
+  WebglContext,
+  { count: number; formats: readonly string[] }
+>();
 /**
  * Engine names of the compressed formats this context can upload, probed by
  * enabling the WEBGL_compressed_texture_* / EXT_texture_compression_bptc
  * extensions (R-30c). Lazy: nothing is queried until a caller asks.
  */
 export function queryCompressedFormats(gl: WebglContext): readonly string[] {
-  if (
-    (gl as CompressedUpload).compressedTexImage2D === undefined ||
-    gl.getExtension === undefined
-  ) {
+  if ((gl as CompressedUpload).compressedTexImage2D === undefined) {
     return [];
   }
-  return Object.entries(COMPRESSED_GL)
-    .filter(([, entry]) => {
-      const extension = gl.getExtension?.(entry.extension);
-      return extension !== undefined && extension !== null;
-    })
+  const entries = Object.entries(textureBlockLayouts),
+    cached = compressedCache.get(gl);
+  if (cached?.count === entries.length) return cached.formats;
+  const formats = entries
+    .filter(
+      ([, [, , , , , ext, extra]]) =>
+        gl.getExtension?.(ext) && (!extra || gl.getExtension?.(extra)),
+    )
     .map(([name]) => name);
-}
-
-const compressedProbe = new WeakMap<object, readonly string[]>();
-
-/** {@link queryCompressedFormats}, probed once per context. */
-function cachedCompressedFormats(gl: WebglContext): readonly string[] {
-  let found = compressedProbe.get(gl);
-  if (found === undefined) {
-    found = queryCompressedFormats(gl);
-    compressedProbe.set(gl, found);
-  }
-  return found;
+  compressedCache.set(gl, { count: entries.length, formats });
+  return formats;
 }
 
 /** Storage and sampler identity; a metadata edit requires a full upload. */

@@ -1,3 +1,4 @@
+import { registerExtendedTextureFormats } from "@fourjs/core";
 import { FOG_BINDING_BYTES } from "../src/wgpu-fog.js";
 /**
  * Unit tests for the WebGPU backend, driven by the recording device double.
@@ -692,6 +693,7 @@ describe("WebgpuRenderer.initialize", () => {
   });
 
   it("reports the compressed formats the device has", async () => {
+    registerExtendedTextureFormats();
     const gpu = createRecordingGpu({
       features: ["texture-compression-bc", "texture-compression-astc"],
     });
@@ -702,16 +704,11 @@ describe("WebgpuRenderer.initialize", () => {
     expect(gpu.callsOf("adapter.requestDevice")[0]?.args[0]).toEqual({
       requiredFeatures: ["texture-compression-bc", "texture-compression-astc"],
     });
-    expect(renderer.capabilities.compressedTextureFormats).toEqual([
-      "bc7-rgba-unorm",
-      "astc-4x4-unorm",
-    ]);
-    // R-30c: the engine-format names follow "rgba8" in textureFormats.
-    expect(renderer.capabilities.textureFormats).toEqual([
-      "rgba8",
-      "bc7-rgba-unorm",
-      "astc-4x4-unorm",
-    ]);
+    const formats = renderer.capabilities.compressedTextureFormats ?? [];
+    expect(formats).toContain("bc3-rgba-unorm");
+    expect(formats).toContain("astc-6x6-unorm");
+    expect(formats).not.toContain("etc2-rgba8unorm");
+    expect(renderer.capabilities.textureFormats).toEqual(["rgba8", ...formats]);
   });
 
   it("reports the floor before initialization", () => {
