@@ -301,6 +301,8 @@ function nodeExpression(
       return "destinationSize.xy";
     case "screenCoordinate":
       return "vec2(gl_FragCoord.x, destinationSize.y - gl_FragCoord.y)";
+    case "fragmentDepth":
+      return "gl_FragCoord.z";
     case "fragmentPixel":
       return "gl_FragCoord.xy";
     case "faceDirection":

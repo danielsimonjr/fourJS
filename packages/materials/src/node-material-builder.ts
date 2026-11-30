@@ -521,6 +521,10 @@ export class ShaderGraphBuilder {
   screenSize(): ShaderExpression {
     return this.push({ kind: "screenSize" });
   }
+  /** Rasterized window depth in [0,1], including the active projection and reversed depth convention. */
+  fragmentDepth(): ShaderExpression {
+    return this.push({ kind: "fragmentDepth" });
+  }
   /** Lower-left framebuffer pixel coordinates at the fragment center, including viewport offsets. */
   fragmentPixel(): ShaderExpression {
     return this.push({ kind: "fragmentPixel" });

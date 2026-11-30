@@ -223,7 +223,8 @@ export type ShaderNode =
         | "time"
         | "fragmentPixel"
         | "screenCoordinate"
-        | "screenSize";
+        | "screenSize"
+        | "fragmentDepth";
     }
   | { readonly kind: "interpolate"; readonly source: ShaderNodeId }
   | {
@@ -1091,6 +1092,11 @@ function analyzeGraph(
           refuse(index, node.kind + " requires a screen graph");
         types.push("vec2");
         break;
+      case "fragmentDepth":
+        if (graph.domain !== "surface")
+          refuse(index, "fragmentDepth requires a surface graph");
+        types.push("float");
+        break;
       case "fragmentPixel":
         if (graph.domain !== "surface")
           refuse(index, "fragmentPixel requires a surface graph");
@@ -1446,6 +1452,7 @@ function analyzeGraph(
       (node.kind === "storage" ||
         (node.kind === "light" && node.member !== "cameraPosition") ||
         node.kind === "interpolate" ||
+        node.kind === "fragmentDepth" ||
         node.kind === "fragmentPixel" ||
         nodes[index].kind === "faceDirection" ||
         nodes[index].kind === "matcapUv" ||

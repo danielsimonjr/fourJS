@@ -6,6 +6,7 @@ import {
   createClassicLightingMaterial,
   createMatcapMaterial,
   createNormalMaterial,
+  createDepthMaterial,
   createDistanceMaterial,
   type DistanceMaterialOptions,
   type NodeMaterial,
@@ -166,6 +167,7 @@ export function parseThreeMaterial(
     basic =
       nodeBasic || type === "MeshBasicMaterial" || point || line || sprite,
     classic = type === "MeshLambertMaterial" || type === "MeshPhongMaterial",
+    depth = type === "MeshDepthMaterial",
     distance = type === "MeshDistanceMaterial",
     normal = type === "MeshNormalMaterial",
     matcap = type === "MeshMatcapMaterial",
@@ -176,6 +178,7 @@ export function parseThreeMaterial(
     !physical &&
     !normal &&
     !matcap &&
+    !depth &&
     !distance &&
     type !== "MeshStandardMaterial"
   )
@@ -313,7 +316,7 @@ export function parseThreeMaterial(
   }
   bind("map", get("map"));
   const displacement =
-    distance || matcap || normal
+    depth || distance || matcap || normal
       ? {
           displacementMap: bind("displacementMap", get("displacementMap")),
           displacementScale: num("displacementScale", 1),
@@ -335,6 +338,27 @@ export function parseThreeMaterial(
       normalSpace:
         normalMapType === 1 ? ("object" as const) : ("tangent" as const),
       bumpScale,
+    };
+  }
+  if (depth) {
+    const packing =
+      (["basic", "rgba", "rgb", "rg"] as const)[
+        num("depthPacking", 3200) - 3200
+      ] ?? fail("depthPacking");
+    if (
+      fields.size ||
+      config.map ||
+      alpha ||
+      alphaHash ||
+      flatShading ||
+      vertexColors
+    )
+      fail("depth material " + [...fields].join(", "));
+    return {
+      uuid: id,
+      name,
+      userData,
+      material: createDepthMaterial({ ...state, ...displacement, packing }),
     };
   }
   if (normal) {

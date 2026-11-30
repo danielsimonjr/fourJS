@@ -154,6 +154,7 @@ export class ShaderFunction {
           break;
         case "screenCoordinate":
         case "screenSize":
+        case "fragmentDepth":
         case "fragmentPixel":
         case "faceDirection":
         case "modelViewProjection":

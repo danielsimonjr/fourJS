@@ -590,6 +590,8 @@ function nodeExpression(
       return "input.position.xy";
     case "screenSize":
       return "node.params.yz";
+    case "fragmentDepth":
+      return "input.position.z";
     case "fragmentPixel":
       return "vec2<f32>(input.position.x, node.params.z - input.position.y)";
     case "faceDirection":
