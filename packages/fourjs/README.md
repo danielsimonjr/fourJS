@@ -529,3 +529,11 @@ The importer decodes sRGB hex colors into linear RGB, applies emission and sheen
 ### Three.js animation assets
 
 `assets.load(url, createThreeAnimationLoader())` loads a Three.js AnimationLoader array or a single serialized clip and returns an array of playable native clips. Pass `{ mapPath: (name) => nativeBindingPath }` when the target scene uses different property names. The asset manager applies its configured response byte limit before decoding.
+
+### Three.js Object JSON scenes
+
+`parseThreeObject(json)` or `createThreeObjectLoader(options)` reads an `Object3D.toJSON()` document into a native root, node/resource UUID maps and node-to-animation attachments. Scene, Group, Object3D and Mesh nodes retain hierarchy, local transforms, visibility, layers and user data. Meshes reuse geometry and materials by UUID, honor material group assignments, and carry authored morph weights. Explicit matrix ownership preserves static shear. Supply a texture resolver for materials that reference texture UUIDs.
+
+Use `asset.animationTarget(node)` to play a clip from `asset.nodeAnimations.get(node)` relative to that subtree. It also resolves named morph targets. Set `transformAuthority = "animation"` on nodes whose transforms are animated. `asset.dispose()` detaches the imported root and releases owned GPU-facing resources.
+
+This interchange path accepts the geometry, material and clip types documented by their respective readers. It supports explicit BufferGeometry mesh data. Parameter-only geometries, instanced or skinned meshes, scene backgrounds, lighting and camera nodes are outside this initial hierarchy reader.
