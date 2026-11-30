@@ -28,6 +28,7 @@ export function parseVrmlNodes(text: string, budget: ModelBudget) {
   let at = 0;
   const defs = new Map<string, VrmlNode>();
   const numeric = (s: string) =>
+    /^0x[\da-f]+$/i.test(s) ||
     /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(s);
   const expect = (s: string) => {
     if (tokens[at++] !== s) invalidVrml("Expected VRML token " + s);

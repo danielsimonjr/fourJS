@@ -421,3 +421,8 @@ VRML97 `Extrusion` sweeps a 2D cross section along a 3D spine, with optional per
 axis-angle orientation. The loader preserves open profiles, independent end caps, crease normals,
 winding and texture seams. Concave cap polygons use the bounded mesh triangulator. Native scene
 materials honor the geometry’s `solid` flag.
+
+VRML97 `PixelTexture` accepts packed decimal or hexadecimal `SFImage` texels. One through
+four components expand to bottom-row-first RGBA8, preserving intensity and alpha channels.
+The loader checks dimensions, component ranges, texel count and the decoded-byte budget before
+allocating the image. `USE` retains shared image identity.

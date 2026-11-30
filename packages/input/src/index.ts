@@ -101,3 +101,8 @@ export {
 } from "./first-person-controls.js";
 
 export { createMeshPickable } from "./mesh-pick.js";
+
+export {
+  createWideLinePickable,
+  type WideLinePickOptions,
+} from "./wide-line-pick.js";
