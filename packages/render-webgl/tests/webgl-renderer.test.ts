@@ -16016,3 +16016,43 @@ it("restores the GL depth pass before polling occlusion queries and cleans faile
   await expect(query([box])).rejects.toThrow(/live/);
   renderer.dispose();
 });
+
+it("allocates and reuses the photometric atlas through the WebGL renderer", async () => {
+  const { createIesTexture } = await import("@fourjs/render");
+  const { registerGlIesLights } = await import("../src/gl-ies.js");
+  const profile = createIesTexture({
+    width: 2,
+    height: 1,
+    data: Float32Array.of(1, 0),
+  });
+  const spot = Object.assign(new TestPunctualShadowLight("spot"), {
+    castShadow: false,
+    iesMap: profile,
+    writeIesFrame(parameters: Float32Array, offset: number) {
+      parameters.set([1, 0, 3], offset + 1);
+    },
+  });
+  const root = createRoot();
+  root.add(spot);
+  root.add(
+    new Renderable(
+      litTriangleGeometry().asGeometry,
+      new TestLitMaterial().asMaterial,
+    ),
+  );
+  const plain = await initialized();
+  expect(() => plain.renderer.render(root, [createView(plain.camera)])).toThrow(
+    /Register WebGL IES/,
+  );
+  plain.renderer.dispose();
+  registerGlIesLights();
+  const { renderer, camera, subImage } = await initializedWithSubImage();
+  renderer.render(root, [createView(camera)]);
+  renderer.render(root, [createView(camera)]);
+  expect(subImage).toHaveBeenCalledTimes(1);
+  profile.markDirty();
+  renderer.render(root, [createView(camera)]);
+  expect(subImage).toHaveBeenCalledTimes(2);
+  renderer.dispose();
+  profile.dispose();
+});
