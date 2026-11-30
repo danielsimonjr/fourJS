@@ -351,6 +351,8 @@ Pass a single native clip through `animation: { clip, target, nodes }` to write 
 
 `await exportRenderTargetExr(renderer, target, options)` captures a color attachment as a linear RGBA OpenEXR image. RGB from sRGB targets is linearized. Alpha stays linear. The default storage uses full floats for RGBA32F targets and half floats otherwise.
 
+For compact instanced GLB exports, pass an `instances` map to `exportMeshSceneGlb`. Each mesh entry specifies the instance count and a map of local attribute streams. The writer preserves unsigned 32-bit application IDs and declares `EXT_mesh_gpu_instancing` as required.
+
 The optional `fourJS/scene/audio` entry point also exports `AudioBus`. Connect
 sources to its `input`, set ordered effects with `setFilters(nodes)`, and adjust
 `output.gain` for listener or per-source volume. Its output accepts parallel FFT

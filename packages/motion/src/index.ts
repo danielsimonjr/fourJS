@@ -227,3 +227,8 @@ export {
   type NurbsAxis,
   type NurbsTrajectoryOptions,
 } from "./nurbs.js";
+
+export {
+  classicTrajectory,
+  type ClassicTrajectoryName,
+} from "./classic-trajectories.js";
