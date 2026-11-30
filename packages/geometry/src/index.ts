@@ -131,7 +131,7 @@ export {
   booleanOp,
 } from "./path.js";
 export { appendPathSpline } from "./path-spline.js";
-export { samplePathContours } from "./path-points.js";
+export { samplePathContours, sampleSpacedPathPoints } from "./path-points.js";
 export type {
   SvgDocument,
   SvgDocumentParseOptions,
