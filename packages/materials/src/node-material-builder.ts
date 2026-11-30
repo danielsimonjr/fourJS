@@ -472,7 +472,10 @@ export class ShaderGraphBuilder {
     });
   }
 
-  /** @internal Returns a new sample, preserving the original expression. */
+  /**
+   * Returns a new sample, preserving the original expression.
+   * @internal
+   */
   textureLod(
     sample: ShaderExpression,
     mode: "level" | "bias",
