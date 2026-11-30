@@ -1,5 +1,6 @@
 import { type AssetLoader, jsonLoader } from "@fourjs/assets";
 import type { MaterialTexture } from "@fourjs/materials";
+import { packThreeCubeFaces } from "./three-cube-faces.js";
 import { Matrix3 } from "@fourjs/math";
 import { Texture, encodeFloat16, type TextureSource } from "@fourjs/render";
 
@@ -276,31 +277,11 @@ function createResource(
     ...doc,
   };
   const faces = image.map((face) => textureSource(face, cubeOptions));
-  const first = faces[0],
-    size = first.width;
-  if (
-    faces.some(
-      (face) =>
-        face.width !== size ||
-        face.height !== size ||
-        face.format !== first.format,
-    )
-  )
-    bad("cube face shape or format");
-  const faceBytes = first.data!.length,
-    stride = faceBytes / (size * size),
-    data = new Uint8Array(faceBytes * 6);
-  for (let f = 0; f < 6; f++) {
-    const src = faces[f === 0 ? 1 : f === 1 ? 0 : f].data!;
-    for (let y = 0; y < size; y++)
-      for (let x = 0; x < size; x++) {
-        const from = (y * size + size - 1 - x) * stride;
-        const to = f * faceBytes + (y * size + x) * stride;
-        for (let byte = 0; byte < stride; byte++)
-          data[to + byte] = src[from + byte];
-      }
-  }
-  return new Texture({ ...first, dimension: "cube", data });
+  return new Texture({
+    ...faces[0],
+    dimension: "cube",
+    data: packThreeCubeFaces(faces),
+  });
 }
 
 /** Reads Object3D or material JSON texture/image tables. Host image decoding is supplied explicitly. */
