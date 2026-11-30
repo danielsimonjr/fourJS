@@ -222,3 +222,9 @@ Use `new StereoCamera({ aspect: 1 })` for full-frame eye targets. Update the rig
 `createAnaglyphPass({ left, right, target })` combines linear RGB using the Dubois red/cyan calibration. Supply `colorMatrixLeft` and `colorMatrixRight` as column-major nine-element arrays to calibrate different filters. The pass preserves the greater eye alpha. Apply the usual output transform after compositing when presenting encoded color.
 
 `createParallaxBarrierPass({ left, right, target })` selects one complete eye pixel per physical destination row, starting with the right eye at the bottom. To render directly to the drawing buffer, pass `drawingBuffer: canvas` in place of `target`. Row parity follows destination resizing independently of the eye-target resolution.
+
+### Temporal antialiasing for static scenes
+
+Create a `TemporalAntialiasingPass` per independent view. Call `pass.render(renderer, scene, camera, target, sampleLevel)` on successive frames. Each call captures up to `2 ** sampleLevel` jittered views (levels 0–5, default 0). Until all 32 samples arrive, a centered capture contributes the remaining weight. Later calls copy the converged image. The pass shifts the authored projection in pixel units and restores it after sampling, including tiled, off-axis and custom matrices. Register the backend node-material pipeline before initialization and register the WebGL effect pipeline for copies.
+
+Call `reset()` after changing the scene or camera. Changing resolution or renderer restarts accumulation automatically. The caller owns the output target. Call `dispose()` to release the private half-float targets.
