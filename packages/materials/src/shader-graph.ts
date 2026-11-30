@@ -268,8 +268,13 @@ export type ShaderNode =
       readonly index?: ShaderNodeId;
     };
 
-/** Element types a storage node may read (vec3 is excluded: its array stride is padded). */
-export type ShaderStorageElementType = "float" | "vec2" | "vec4";
+/** Floating scalar and vector elements a storage node may read. */
+export type ShaderStorageElementType = "float" | "vec2" | "vec3" | "vec4";
+
+/** Storage-array stride in floats, including the WGSL alignment of a vec3 element. */
+export function shaderStorageStride(type: ShaderStorageElementType): number {
+  return type === "vec3" ? 4 : SHADER_VALUE_COMPONENTS[type];
+}
 
 /** Scalar members of the light family and their types. */
 export type ShaderLightScalarMember =
@@ -1172,11 +1177,12 @@ function analyzeGraph(
         if (
           node.type !== "float" &&
           node.type !== "vec2" &&
+          node.type !== "vec3" &&
           node.type !== "vec4"
         ) {
           refuse(
             index,
-            `storage element type must be float, vec2 or vec4; got ${JSON.stringify(node.type)}`,
+            `storage element type must be float, vec2, vec3 or vec4; got ${JSON.stringify(node.type)}`,
           );
         }
         if (

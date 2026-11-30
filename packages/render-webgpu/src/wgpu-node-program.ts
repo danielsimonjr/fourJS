@@ -114,6 +114,7 @@ import { fogFragmentEntry } from "./wgpu-fog.js";
 import { DEV, FourError, devWarnOnce, type Disposable } from "@fourjs/core";
 import {
   SHADER_VALUE_COMPONENTS,
+  shaderStorageStride,
   analyzeShaderGraph,
   createShaderSourceMap,
   resolveShaderSelect,
@@ -1158,6 +1159,8 @@ const storageScratch: GpuBuffer[] = [];
 
 /** One uploaded storage buffer (§82): the GPU copy and the version it holds. */
 interface StorageRecord {
+  /** Cached padded CPU upload for vec3. Other element types already have native stride. */
+  readonly padded?: Float32Array;
   readonly gpu: GpuBuffer;
   version: number;
 }
@@ -2021,10 +2024,12 @@ export class WgpuNodePipelineStore
         return null;
       }
       if (stored === undefined) {
+        const size = bound.count * shaderStorageStride(bound.type);
         stored = {
+          ...(bound.type === "vec3" ? { padded: new Float32Array(size) } : {}),
           gpu: device.createBuffer({
             label: `fourJS:node-storage:${names[index].name}`,
-            size: bound.data.byteLength,
+            size: size * Float32Array.BYTES_PER_ELEMENT,
             usage: GPU_BUFFER_USAGE.STORAGE | GPU_BUFFER_USAGE.COPY_DST,
           }),
           version: 0,
@@ -2032,7 +2037,14 @@ export class WgpuNodePipelineStore
         this.#storageBuffers.set(bound, stored);
       }
       if (stored.version !== bound.version) {
-        device.queue.writeBuffer(stored.gpu, 0, bound.data);
+        if (stored.padded) {
+          for (let i = 0; i < bound.count; i++) {
+            stored.padded[i * 4] = bound.data[i * 3];
+            stored.padded[i * 4 + 1] = bound.data[i * 3 + 1];
+            stored.padded[i * 4 + 2] = bound.data[i * 3 + 2];
+          }
+        }
+        device.queue.writeBuffer(stored.gpu, 0, stored.padded ?? bound.data);
         stored.version = bound.version;
       }
       storageScratch[index] = stored.gpu;

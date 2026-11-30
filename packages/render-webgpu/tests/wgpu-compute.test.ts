@@ -913,3 +913,19 @@ it("borrows same-device compute storage for a declared node-material read withou
   a.dispose();
   m.dispose();
 });
+
+it("requires a full 16-byte storage stride for each vec3 compute element", () => {
+  const device = createRecordingGpu().device as GpuDevice;
+  const builder = new NodeMaterialBuilder();
+  builder.output.color = builder.vec4(builder.storage("xyz", "vec3", 2, 0), 1);
+  const material = builder.build();
+  const packed = createComputeBuffer(device, { size: 24 });
+  const aligned = createComputeBuffer(device, { size: 32 });
+  expect(() => packed.bindNodeStorage(material, "xyz")).toThrow(/small/);
+  const release = aligned.bindNodeStorage(material, "xyz");
+  expect(nodeStorage(device, material, "xyz")).toBe(aligned);
+  release();
+  packed.dispose();
+  aligned.dispose();
+  material.dispose();
+});

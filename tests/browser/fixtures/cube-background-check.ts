@@ -741,13 +741,21 @@ export function registerCubeBackgroundTest(): void {
       "computed-storage-page.ts",
       "[data-computed-storage='ready']",
     );
-    const { frames, fallback } = await page.evaluate(() =>
-      window.computedStorageProbe(),
-    );
-    for (const { actual, expected } of frames) expect(actual).toEqual(expected);
-    expect(frames[0].actual[1]).toBe(64);
-    expect(frames[1].actual[1]).toBe(191);
-    expect(fallback).toEqual(Array(16).fill(255));
+    for (const triples of [false, true]) {
+      const { frames, fallback, edited } = await page.evaluate(
+        (triples) => window.computedStorageProbe(triples),
+        triples,
+      );
+      for (const { actual, expected } of frames)
+        expect(actual).toEqual(expected);
+      expect(frames[0].actual[1]).toBe(64);
+      expect(frames[1].actual[1]).toBe(191);
+      expect(fallback).toEqual(Array(16).fill(255));
+      if (triples)
+        expect(edited).toEqual([
+          255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 64, 128, 191, 255,
+        ]);
+    }
   });
   test("bounded accumulation agrees with r187 TSL loops at per-fragment counts", async ({
     page,
