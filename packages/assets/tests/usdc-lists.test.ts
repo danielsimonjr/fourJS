@@ -1,3 +1,4 @@
+import { composeUsd } from "../src/usd-compose.js";
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { applyUsdListEdit } from "../src/usd-list.js";
@@ -48,4 +49,26 @@ it("preserves all non-explicit Sdf list buckets and matches OpenUSD target compo
       ]),
     ],
   });
+});
+
+it("composes binary sublayer targets in the same order as OpenUSD", async () => {
+  const strong = await load("list-strong.usdc");
+  const opened: string[] = [];
+  const stage = await composeUsd(strong, {
+    readExternalLayer: async (id) => {
+      opened.push(id);
+      return new Uint8Array(
+        readFileSync(new URL("./fixtures/usd/list-base.usdc", import.meta.url)),
+      );
+    },
+  });
+  expect(opened).toEqual(["list-base.usdc"]);
+  expect(stage.prims.get("/Model")?.properties.get("links")?.value).toEqual([
+    "/Alpha",
+    "/Three",
+    "/Four",
+    "/Five",
+    "/Omega",
+    "/One",
+  ]);
 });

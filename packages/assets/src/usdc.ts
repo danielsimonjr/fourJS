@@ -169,11 +169,7 @@ export function decodeUsdc(bytes: Uint8Array, budget: ModelBudget): UsdLayer {
       const selection = take("variantSelection"),
         sets = take("variantSetNames");
       if (selection !== undefined) fields.set("variants", selection);
-      if (sets !== undefined)
-        fields.set(
-          "variantSets",
-          Array.isArray(sets) && sets.length === 1 ? sets[0] : sets,
-        );
+      if (sets !== undefined) fields.set("variantSets", sets);
       const prim: Prim = {
         name,
         path: publicPath,
