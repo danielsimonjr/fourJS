@@ -93,3 +93,8 @@ export {
 } from "./transform-controls.js";
 
 export { StaticBoxContact } from "./static-box-query.js";
+
+export {
+  FirstPersonControls,
+  type FirstPersonSurface,
+} from "./first-person-controls.js";

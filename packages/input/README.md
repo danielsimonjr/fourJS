@@ -68,6 +68,10 @@ Exact triangle picks use the node material’s `side` for both live geometry and
 
 The `StaticTriangleIndexHelper` export from `fourJS` draws twelve line segments per box, including the root. Attach it under the same local-to-world transform as the indexed collision mesh. Call `helper.update(rebuiltIndex)` after replacing the mesh’s collision index and `helper.dispose()` when removing the visualization.
 
+### Unlocked first-person navigation
+
+Use `new FirstPersonControls(camera)`, call `connect(canvas, window)`, and call `update(deltaSeconds)` each frame. Hold the pointer at an offset from its press position to continue turning. The left and right buttons move along the viewing direction. One touch moves forward and two reverse. WASD or the arrow keys move relative to yaw on the ground, with R/F for vertical travel. Set `constrainVertical`, `verticalMin` and `verticalMax` for polar-angle limits in radians. Use `dampingFactor = 1` for immediate changes in velocity. Call `dispose()` to release input listeners.
+
 ### Free-flight controls
 
 Create `new FlyControls(camera)`, call `connect(canvas, window)`, then `update(elapsedSeconds)` under manual transform authority. W/S, A/D and R/F translate along the camera’s forward, right and up axes. Arrows pitch and yaw, and Q/E roll. Pointer position relative to the viewport center controls pitch and yaw. In the default mode, the left and right buttons move forward and backward. Set `dragToLook` to steer only while dragging. Configure `movementSpeed`, `rollSpeed` and `autoForward` on the controller. Call `dispose()` to release input listeners.
