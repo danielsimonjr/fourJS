@@ -835,7 +835,7 @@ export class RenderGraph {
       return null;
     }
     const compiled = this.#ensureCompiled(renderer, viewSize);
-    return this.#describePlan(compiled.slots, compiled.byName);
+    return this.#describePlan(compiled.slots);
   }
 
   /**
@@ -1033,10 +1033,7 @@ export class RenderGraph {
     return compiled;
   }
 
-  #describePlan(
-    slots: readonly TransientSlot[],
-    byName: ReadonlyMap<string, RenderTarget>,
-  ): TransientPlan {
+  #describePlan(slots: readonly TransientSlot[]): TransientPlan {
     const assignment = new Map<string, number>();
     let byteLength = 0;
     let unaliased = 0;
@@ -1056,7 +1053,6 @@ export class RenderGraph {
         assignment.set(name, slot.index);
       }
     }
-    void byName;
     return { slots, assignment, byteLength, unaliasedByteLength: unaliased };
   }
 
@@ -1284,7 +1280,7 @@ export class RenderGraph {
       return;
     }
     const { slots } = planTransientSlots(requests);
-    const plan = this.#describePlan(slots, new Map());
+    const plan = this.#describePlan(slots);
     lines.push(
       `transients: ${String(requests.length)} targets -> ${String(slots.length)} slots, ` +
         `${String(plan.byteLength)} bytes (${String(plan.unaliasedByteLength)} unaliased)`,

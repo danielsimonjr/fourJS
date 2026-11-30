@@ -314,7 +314,7 @@ describe.each([KIT_2D, KIT_3D])(
     it("produces an identical state stream from two runs that both retype mid-run", async () => {
       const run = async (): Promise<string> => {
         const adapter = await kit.create();
-        const falling = ballBody(adapter, kit, "dynamic", 0, 5);
+        ballBody(adapter, kit, "dynamic", 0, 5);
         const platform = ballBody(adapter, kit, "kinematic-position", 0, 1);
         const rows: string[] = [];
         for (let step = 0; step < 8; step += 1) {
@@ -350,7 +350,6 @@ describe.each([KIT_2D, KIT_3D])(
           });
         }
         adapter.dispose();
-        void falling;
         return rows.join(";");
       };
 
