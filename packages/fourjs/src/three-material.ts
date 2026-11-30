@@ -239,11 +239,14 @@ export function parseThreeMaterial(
     unlit: basic,
   };
   const transforms: Partial<
-    Record<StandardTextureSlot | "lightMap" | "bumpMap", TextureUvTransform>
+    Record<
+      StandardTextureSlot | "lightMap" | "bumpMap" | "alphaMap",
+      TextureUvTransform
+    >
   > = {};
   const cache = new Map<string, MaterialTexture>();
   function bind(
-    slot: StandardTextureSlot | "lightMap" | "bumpMap",
+    slot: StandardTextureSlot | "lightMap" | "bumpMap" | "alphaMap",
     value: unknown,
   ) {
     if (value == null) return;
@@ -255,7 +258,7 @@ export function parseThreeMaterial(
     if (texture.disposed || (texture.dimension ?? "2d") !== "2d")
       fail(slot + " texture");
     cache.set(value, texture);
-    if (slot !== "bumpMap") config[slot] = texture;
+    if (slot !== "bumpMap" && slot !== "alphaMap") config[slot] = texture;
     const transform = uv(def);
     if (slot !== "lightMap" || classic) {
       if (transform) transforms[slot] = transform;
@@ -268,7 +271,7 @@ export function parseThreeMaterial(
   bind("map", get("map"));
   if (classic) {
     if (num("reflectivity", 1) !== 1) fail("reflectivity");
-    if (alpha || alphaHash) fail("alphaTest/alphaHash");
+    const alphaMap = bind("alphaMap", get("alphaMap"));
     const emissive = color(
       get("emissive", 0),
       "emissive",
@@ -307,9 +310,13 @@ export function parseThreeMaterial(
         specularMap: transforms.specularIntensityMap,
         normalMap: transforms.normalMap,
         bumpMap: transforms.bumpMap,
+        alphaMap: transforms.alphaMap,
         aoMap: transforms.occlusionMap,
         lightMap: transforms.lightMap,
       },
+      alphaMap,
+      alphaCutoff: alpha,
+      alphaHash,
       normalMap,
       normalSpace: normalMapType === 1 ? "object" : "tangent",
       normalScale,

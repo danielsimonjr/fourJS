@@ -1035,3 +1035,17 @@ it("emits raster facing only in the fragment shader of a double-sided surface", 
   expect(fragment).toContain("gl_FrontFacing ? 1.0 : -1.0");
   expect(vertex).not.toContain("gl_FrontFacing");
 });
+
+it("emits hard, smooth and hashed surface coverage using object coordinates", () => {
+  const graph: ShaderGraph = {
+    domain: "surface",
+    nodes: [{ kind: "constant", type: "vec4", value: [1, 1, 1, 0.5] }],
+    color: 0,
+  };
+  const emit = (alphaDiscard: ShaderGraph["alphaDiscard"]) =>
+    emitShaderGraphGlsl({ ...graph, alphaDiscard }).fragment;
+  expect(emit({ cutoff: 0.4 })).toContain("alpha < 0.4");
+  expect(emit({ cutoff: 0.4, smooth: true })).toContain("smoothstep(0.4");
+  expect(emit({ hash: true, opaque: true })).toContain("hashThreshold(");
+  expect(emit({ hash: true, opaque: true })).toContain("v_position");
+});

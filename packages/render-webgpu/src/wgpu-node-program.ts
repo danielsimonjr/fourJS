@@ -1,4 +1,5 @@
 import { countDraw } from "@fourjs/render";
+import { ALPHA_HASH_WGSL } from "./alpha-hash.js";
 import type { EffectDestinationRect } from "@fourjs/render";
 import { renderItemFace } from "@fourjs/render";
 import { wgpuPrimitive } from "./wgpu-material-face.js";
@@ -877,6 +878,12 @@ fn matcapUv(position:vec3<f32>, normal:vec3<f32>, eye:vec3<f32>)->vec2<f32> {
   // The vertex stage declares the union of what either subgraph reads (plus
   // position); the fragment stage's attributes travel as varyings.
   const fragmentAttributes = attributesUsed(graph, analysis.colorReachable);
+  const rule = graph.alphaDiscard;
+  if (rule?.hash) {
+    code += ALPHA_HASH_WGSL + "\n";
+    if (!fragmentAttributes.includes("position"))
+      fragmentAttributes.push("position");
+  }
   const vertexAttributes = attributesUsed(graph, analysis.offsetReachable);
   const declared = new Set<ShaderAttributeName>(["position"]);
   for (const name of [...vertexAttributes, ...fragmentAttributes]) {
@@ -962,7 +969,18 @@ fn matcapUv(position:vec3<f32>, normal:vec3<f32>, eye:vec3<f32>)->vec2<f32> {
   code += `  let c = n${String(graph.color)};\n`;
   // §57's opacity multiplies the graph's alpha — the family rule, packed per
   // draw into `params.x`.
-  code += "  return vec4<f32>(c.rgb, c.a * node.params.x);\n}\n";
+  if (rule) {
+    code += "  var alpha = c.a * node.params.x;\n";
+    if (rule.cutoff) {
+      const cutoff = wgslNumber(rule.cutoff);
+      code += rule.smooth
+        ? `  alpha = smoothstep(${cutoff}, ${cutoff} + max(fwidth(alpha), 1e-8), alpha); if (alpha == 0.0) { discard; }\n`
+        : `  if (alpha < ${cutoff}) { discard; }\n`;
+    }
+    if (rule.hash)
+      code += "  if (alpha < hashThreshold(input.v_position)) { discard; }\n";
+    code += `  return vec4<f32>(c.rgb, ${rule.opaque ? "1.0" : "alpha"});\n}\n`;
+  } else code += "  return vec4<f32>(c.rgb, c.a * node.params.x);\n}\n";
 
   return {
     domain: "surface",
@@ -1062,6 +1080,8 @@ function emitScreen(
   code += "  return output;\n}\n\n@fragment\nfn ";
   code += `${FRAGMENT_ENTRY_POINT}(input : VertexOutput) -> @location(0) vec4<f32> {\n`;
   code += emitLocals(graph, context, analysis.colorReachable, "fragment");
+  if (graph.coverage !== undefined)
+    code += `  if (n${graph.coverage} <= 0.0) { discard; }\n`;
   code += `  return n${String(graph.color)};\n}\n`;
 
   return {

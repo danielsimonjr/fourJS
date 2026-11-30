@@ -294,6 +294,13 @@ export type ShaderLightMember =
  * application (see `WebglRenderer.renderTime`).
  */
 export interface ShaderGraph {
+  /** Fragment alpha discard rules. Coverage uses the graph alpha multiplied by material opacity. */
+  readonly alphaDiscard?: {
+    readonly cutoff?: number;
+    readonly hash?: boolean;
+    readonly smooth?: boolean;
+    readonly opaque?: boolean;
+  };
   /** Opt-in padded std140 on WebGL; WebGPU already transports uniforms in a block. */
   readonly uniformTransport?: "individual" | "std140";
   readonly domain: ShaderDomain;
@@ -307,6 +314,8 @@ export interface ShaderGraph {
   readonly defines?: Readonly<Record<string, boolean>>;
   /** `vec4`, required. The fragment result, in the domain's colour space (§60a). */
   readonly color: ShaderNodeId;
+  /** Optional screen pass coverage. Fragments with a nonpositive value leave the destination unchanged. */
+  readonly coverage?: ShaderNodeId;
   /**
    * `vec3` object-space displacement added to `position`, or `undefined`.
    * `"screen"` graphs must omit it — a full-screen pass has no vertices to
@@ -757,6 +766,19 @@ function analyzeGraph(
   }
   // The alias is `unknown` so `Array.isArray` cannot narrow `nodes` itself to
   // `any[]` (its guard type erases a `readonly` element type).
+  if (graph.alphaDiscard) {
+    const { cutoff, hash, smooth, opaque } = graph.alphaDiscard;
+    if (
+      graph.domain !== "surface" ||
+      (cutoff !== undefined && (!Number.isFinite(cutoff) || cutoff < 0)) ||
+      (hash !== undefined && typeof hash !== "boolean") ||
+      (smooth !== undefined && typeof smooth !== "boolean") ||
+      (opaque !== undefined && typeof opaque !== "boolean")
+    )
+      refuse(null, "invalid surface alpha discard rule");
+    if (!(cutoff || hash))
+      refuse(null, "alpha discard requires a positive cutoff or hashing");
+  }
   const rawNodes: unknown = nodes;
   if (!Array.isArray(rawNodes) || rawNodes.length === 0) {
     refuse(null, "a graph needs at least one node");
@@ -1251,6 +1273,18 @@ function analyzeGraph(
   // an earlier node, so marking from high indices to low is complete in one
   // sweep (§33: array order, never collection enumeration).
   const colorReachable = markReachable(nodes, color, defines);
+  if (graph.coverage !== undefined) {
+    const mask = graph.coverage;
+    if (
+      graph.domain !== "screen" ||
+      !Number.isInteger(mask) ||
+      types[mask] !== "float"
+    )
+      refuse(null, "coverage must name a float node in a screen graph");
+    const dependencies = markReachable(nodes, mask, defines);
+    for (let i = 0; i < nodes.length; i++)
+      if (dependencies[i]) colorReachable[i] = true;
+  }
   const offsetReachable =
     offset === undefined
       ? nodes.map(() => false)
@@ -1548,6 +1582,7 @@ export function freezeShaderGraph(graph: ShaderGraph): ShaderGraph {
     Object.freeze(node);
   }
   Object.freeze(graph.nodes);
+  if (graph.alphaDiscard) Object.freeze(graph.alphaDiscard);
   if (graph.defines !== undefined) {
     Object.freeze(graph.defines);
   }

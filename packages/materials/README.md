@@ -161,3 +161,5 @@ Surface graphs read the second geometry UV set with `builder.attribute("uv1")`. 
 SpriteMaterial accepts an `alphaCutoff` and `alphaHash` for color draws. Both use texture alpha multiplied by tint alpha and opacity. Hashing is anchored in the sprite’s local coordinates and uses the same derivative-scaled threshold as standard surfaces. Cutout and hashed sprites use individual draws and honor their transparent blend setting.
 
 Classic Lambert and Phong tangent-space normal maps use the geometry’s authored tangent direction and fourth-component handedness when present. Both raster backends transform the tangent and bitangent into world space per vertex and interpolate them across the face. Geometry without tangents uses the position and UV derivatives. A shared material selects the frame separately for each draw.
+
+Set `builder.alphaDiscard` on a surface graph to clip at a positive cutoff, apply object-space hashed alpha, or combine both. The cutoff is applied to the output alpha times material opacity. The optional smooth cutoff uses fragment derivatives for alpha-to-coverage, and the opaque option writes unit alpha for surviving samples.

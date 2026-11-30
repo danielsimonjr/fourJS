@@ -2259,3 +2259,17 @@ it("draws a facing graph with secondary UVs and an independent custom stream, an
   expect(gpu.countOf("pass.setVertexBuffer")).toBe(3);
   store.dispose();
 });
+
+it("emits hard, smooth and hashed surface coverage using object coordinates", () => {
+  const graph: ShaderGraph = {
+    domain: "surface",
+    nodes: [{ kind: "constant", type: "vec4", value: [1, 1, 1, 0.5] }],
+    color: 0,
+  };
+  const emit = (alphaDiscard: ShaderGraph["alphaDiscard"]) =>
+    emitShaderGraphWgsl({ ...graph, alphaDiscard }).code;
+  expect(emit({ cutoff: 0.4 })).toContain("alpha < 0.4");
+  expect(emit({ cutoff: 0.4, smooth: true })).toContain("smoothstep(0.4");
+  expect(emit({ hash: true, opaque: true })).toContain("hashThreshold(");
+  expect(emit({ hash: true, opaque: true })).toContain("v_position");
+});
