@@ -1467,8 +1467,7 @@ export class ShadowUniforms {
       this.#samplerUploaded = true;
     }
     if (!lights.hasShadow) return;
-    matrixScratch.set(lights.shadowMatrix.elements);
-    gl.uniformMatrix4fv(this.#locations[2], false, matrixScratch);
+    uploadMatrix4(gl, this.#locations[2], lights.shadowMatrix);
     gl.uniform1f(this.#locations[3], lights.shadowBias);
     gl.uniform1f(this.#locations[4], lights.shadowNormalBias);
     // `1 / mapSize`, computed once per frame here rather than once per fragment
@@ -1702,6 +1701,16 @@ void main() {
  */
 export const matrixScratch = new Float32Array(16);
 
+/** Uploads a column-major transform using the shared Float32 conversion buffer. */
+export function uploadMatrix4(
+  gl: WebglContext,
+  location: GlUniformLocation,
+  matrix: Matrix4,
+): void {
+  matrixScratch.set(matrix.elements);
+  gl.uniformMatrix4fv(location, false, matrixScratch);
+}
+
 /**
  * Scratch for the lit/standard `uniform mat3 normalMatrix` upload.
  *
@@ -1925,6 +1934,114 @@ export function requireUniform(
   return location;
 }
 
+/** Common transform uniforms, color mirror and lifetime for built-in surface programs. */
+abstract class SurfaceProgram implements Disposable {
+  protected readonly gl: WebglContext;
+  readonly #program: GlProgramHandle;
+  readonly #viewProjectionLocation: GlUniformLocation;
+  readonly #modelLocation: GlUniformLocation;
+  readonly #colorLocation: GlUniformLocation;
+  readonly #colorMirror = [NaN, 0, 0, 0];
+  #disposed = false;
+
+  protected constructor(
+    gl: WebglContext,
+    program: GlProgramHandle,
+    viewProjection: GlUniformLocation,
+    model: GlUniformLocation,
+    color: GlUniformLocation,
+  ) {
+    this.gl = gl;
+    this.#program = program;
+    this.#viewProjectionLocation = viewProjection;
+    this.#modelLocation = model;
+    this.#colorLocation = color;
+  }
+
+  /** Whether this program has released its GL handle. */
+  get disposed(): boolean {
+    return this.#disposed;
+  }
+
+  /** Binds this program and invalidates the cached material color. */
+  use(): void {
+    useFogProgram(this.gl, this.#program);
+    this.#colorMirror[0] = NaN;
+  }
+
+  /** Uploads the camera's combined view and projection transform. */
+  setViewProjection(matrix: Matrix4): void {
+    uploadMatrix4(this.gl, this.#viewProjectionLocation, matrix);
+  }
+
+  /** Uploads the drawable's world transform. */
+  setModel(matrix: Matrix4): void {
+    uploadMatrix4(this.gl, this.#modelLocation, matrix);
+  }
+
+  /** Uploads a surface color or tint when its resolved RGBA changes. */
+  protected uploadColor(
+    color: readonly [number, number, number, number],
+    opacity: number,
+  ): void {
+    uploadMaterialColor(
+      this.gl,
+      this.#colorLocation,
+      this.#colorMirror,
+      color,
+      opacity,
+    );
+  }
+
+  /** Releases the linked GL program once. */
+  dispose(): void {
+    if (!this.#disposed) {
+      this.#disposed = true;
+      this.gl.deleteProgram(this.#program);
+    }
+  }
+}
+
+/** Surface uniforms shared by the plain and morphed lit and unlit programs. */
+abstract class MeshSurfaceProgram extends SurfaceProgram {
+  readonly #morphWeightLocation: GlUniformLocation | null;
+  readonly #morphMirror: Float32Array | null;
+  #morphWeight = 0;
+
+  protected constructor(
+    gl: WebglContext,
+    program: GlProgramHandle,
+    viewProjection: GlUniformLocation,
+    model: GlUniformLocation,
+    color: GlUniformLocation,
+    morphWeight: GlUniformLocation | null,
+    multi: boolean,
+  ) {
+    super(gl, program, viewProjection, model, color);
+    this.#morphWeightLocation = morphWeight;
+    this.#morphMirror = multi ? new Float32Array(4).fill(NaN) : null;
+  }
+
+  /** Uploads the first target's weight when the scalar morph uniform is active. */
+  setMorphWeight(weight: number): void {
+    if (this.#morphWeightLocation !== null && weight !== this.#morphWeight) {
+      this.gl.uniform1f(this.#morphWeightLocation, weight);
+      this.#morphWeight = weight;
+    }
+  }
+
+  /** Uploads up to four morph weights to the vector variant. */
+  setMorphWeights(weights: Float32Array | null): void {
+    if (this.#morphWeightLocation !== null && this.#morphMirror !== null)
+      uploadMorphWeights4(
+        this.gl,
+        this.#morphWeightLocation,
+        this.#morphMirror,
+        weights,
+      );
+  }
+}
+
 /**
  * The single pipeline the MVP tier draws with (§120): unlit, flat-coloured,
  * position-only geometry.
@@ -1944,31 +2061,12 @@ export function requireUniform(
  * engine-owned GPU resources"), because only the renderer knows which context
  * is the live one.
  */
-export class UnlitProgram implements Disposable {
-  readonly #gl: WebglContext;
-
-  readonly #program: GlProgramHandle;
-
-  readonly #viewProjectionLocation: GlUniformLocation;
-
-  readonly #modelLocation: GlUniformLocation;
-
-  readonly #colorLocation: GlUniformLocation;
-
+export class UnlitProgram extends MeshSurfaceProgram {
   readonly #mapLocation: GlUniformLocation;
 
   readonly #useMapLocation: GlUniformLocation;
 
   readonly #useVertexColorsLocation: GlUniformLocation;
-
-  readonly #morphWeightLocation: GlUniformLocation | null;
-
-  #morphWeight = 0;
-
-  /** Four-float mirror of `morphWeights` on 2..4-target programs (NaN = unset). */
-  readonly #morphMirror = new Float32Array(4).fill(Number.NaN);
-
-  #morphMulti = false;
 
   /**
    * CPU mirror of the two feature uniforms, seeded with GL's own initial value
@@ -1987,28 +2085,6 @@ export class UnlitProgram implements Disposable {
   /** Whether the sampler unit has been uploaded — see {@link setFeatures}. */
   #samplerUploaded = false;
 
-  #disposed = false;
-
-  /**
-   * CPU mirror of the last colour this program uploaded (audit A5,
-   * 2026-09-11) — four numbers with NaN marking an invalid mirror. A draw whose colour and
-   * opacity resolve to the four values already in the program object uploads
-   * nothing: with N items sharing one material that is one `uniform4fv` per
-   * program per frame instead of N. Invalidated by {@link use}, so a switch
-   * away and back re-uploads (uniform values do survive a switch, but the
-   * mirror does not claim to know what ran in between); a context restore
-   * builds a new program and therefore a fresh mirror.
-   *
-   * Plain doubles, **not** a `Float32Array`: the comparison is against the
-   * material's own doubles, and a float32 mirror rounds `0.2` to
-   * `0.2000000029…` and never matches — the skip silently never fires for
-   * any colour that is not float32-exact (found on the render-batching
-   * benchmark scene: 5 000 shapes over one `[0.2, 0.6, 1, 1]` material still
-   * uploaded 5 000 times). The scratch `Float32Array` is filled from the
-   * mirror for the upload itself.
-   */
-  readonly #colorMirror = [NaN, 0, 0, 0];
-
   private constructor(
     gl: WebglContext,
     program: GlProgramHandle,
@@ -2021,16 +2097,19 @@ export class UnlitProgram implements Disposable {
     morphWeightLocation: GlUniformLocation | null = null,
     morphMulti = false,
   ) {
-    this.#gl = gl;
-    this.#program = program;
-    this.#viewProjectionLocation = viewProjectionLocation;
-    this.#modelLocation = modelLocation;
-    this.#colorLocation = colorLocation;
+    super(
+      gl,
+      program,
+      viewProjectionLocation,
+      modelLocation,
+      colorLocation,
+      morphWeightLocation,
+      morphMulti,
+    );
+
     this.#mapLocation = mapLocation;
     this.#useMapLocation = useMapLocation;
     this.#useVertexColorsLocation = useVertexColorsLocation;
-    this.#morphWeightLocation = morphWeightLocation;
-    this.#morphMulti = morphMulti;
   }
 
   /**
@@ -2049,27 +2128,7 @@ export class UnlitProgram implements Disposable {
    * failed.
    */
   static create(gl: WebglContext): UnlitProgram {
-    const program = createLinkedProgram(
-      gl,
-      "unlit",
-      VERTEX_SHADER_SOURCE,
-      FRAGMENT_SHADER_SOURCE,
-    );
-    try {
-      return new UnlitProgram(
-        gl,
-        program,
-        requireUniform(gl, program, "viewProjection", "unlit"),
-        requireUniform(gl, program, "model", "unlit"),
-        requireUniform(gl, program, "color", "unlit"),
-        requireUniform(gl, program, "map", "unlit"),
-        requireUniform(gl, program, "useMap", "unlit"),
-        requireUniform(gl, program, "useVertexColors", "unlit"),
-      );
-    } catch (error: unknown) {
-      gl.deleteProgram(program);
-      throw error;
-    }
+    return UnlitProgram.#fromSource(gl, "unlit", VERTEX_SHADER_SOURCE);
   }
 
   /**
@@ -2079,93 +2138,49 @@ export class UnlitProgram implements Disposable {
    * target keeps the original `mix` source and `morphWeight0` uniform.
    */
   static createMorph(gl: WebglContext, count = 1): UnlitProgram {
-    const program = createLinkedProgram(
+    return UnlitProgram.#fromSource(
       gl,
       "unlit-morph",
       count === 1
         ? MORPH_VERTEX_SHADER_SOURCE
         : requireMorphSources().unlit(count),
+      count,
+    );
+  }
+
+  static #fromSource(
+    gl: WebglContext,
+    label: string,
+    vertex: string,
+    count?: number,
+  ): UnlitProgram {
+    const program = createLinkedProgram(
+      gl,
+      label,
+      vertex,
       FRAGMENT_SHADER_SOURCE,
     );
+    const uniform = (name: string) => requireUniform(gl, program, name, label);
     try {
       return new UnlitProgram(
         gl,
         program,
-        requireUniform(gl, program, "viewProjection", "unlit-morph"),
-        requireUniform(gl, program, "model", "unlit-morph"),
-        requireUniform(gl, program, "color", "unlit-morph"),
-        requireUniform(gl, program, "map", "unlit-morph"),
-        requireUniform(gl, program, "useMap", "unlit-morph"),
-        requireUniform(gl, program, "useVertexColors", "unlit-morph"),
-        requireUniform(
-          gl,
-          program,
-          count === 1 ? "morphWeight0" : "morphWeights",
-          "unlit-morph",
-        ),
-        count > 1,
+        uniform("viewProjection"),
+        uniform("model"),
+        uniform("color"),
+        uniform("map"),
+        uniform("useMap"),
+        uniform("useVertexColors"),
+        count === undefined
+          ? null
+          : uniform(count === 1 ? "morphWeight0" : "morphWeights"),
+        count !== undefined && count > 1,
       );
     } catch (error: unknown) {
       gl.deleteProgram(program);
       throw error;
     }
   }
-  get disposed(): boolean {
-    return this.#disposed;
-  }
-
-  /** Makes this the current program. Call once per frame, before any upload. */
-  use(): void {
-    useFogProgram(this.#gl, this.#program);
-    this.#colorMirror[0] = NaN;
-  }
-
-  /**
-   * Uploads `projection * view` for the viewport being drawn. Column-major, so
-   * `transpose` is false — the engine's `Matrix4` layout is already GL's (§7b).
-   */
-  setViewProjection(matrix: Matrix4): void {
-    matrixScratch.set(matrix.elements);
-    this.#gl.uniformMatrix4fv(
-      this.#viewProjectionLocation,
-      false,
-      matrixScratch,
-    );
-  }
-
-  /** Uploads one render item's world matrix. See {@link setViewProjection}. */
-  setModel(matrix: Matrix4): void {
-    matrixScratch.set(matrix.elements);
-    this.#gl.uniformMatrix4fv(this.#modelLocation, false, matrixScratch);
-  }
-
-  /**
-   * One-target morph weight in `[0, 1]` — a no-op on the default unlit
-   * program, which has no `morphWeight0` uniform.
-   */
-  setMorphWeight(weight: number): void {
-    if (this.#morphWeightLocation === null || weight === this.#morphWeight) {
-      return;
-    }
-    this.#gl.uniform1f(this.#morphWeightLocation, weight);
-    this.#morphWeight = weight;
-  }
-
-  /**
-   * Weights `[w1..w4]` for a 2..4-target morph program (`morphWeights` vec4;
-   * absent lanes upload 0). A no-op on programs without the uniform.
-   */
-  setMorphWeights(weights: Float32Array | null): void {
-    if (this.#morphWeightLocation !== null && this.#morphMulti) {
-      uploadMorphWeights4(
-        this.#gl,
-        this.#morphWeightLocation,
-        this.#morphMirror,
-        weights,
-      );
-    }
-  }
-
   /**
    * Uploads a straight-alpha, linear-light RGBA colour (§57, §60a), scaled by
    * the material's `opacity`. Accepts the material's own live array; the values
@@ -2180,13 +2195,7 @@ export class UnlitProgram implements Disposable {
     color: readonly [number, number, number, number],
     opacity = 1,
   ): void {
-    uploadMaterialColor(
-      this.#gl,
-      this.#colorLocation,
-      this.#colorMirror,
-      color,
-      opacity,
-    );
+    this.uploadColor(color, opacity);
   }
 
   /**
@@ -2216,34 +2225,16 @@ export class UnlitProgram implements Disposable {
   setFeatures(useMap: boolean, useVertexColors: boolean): void {
     if (useMap !== this.#useMap) {
       if (useMap && !this.#samplerUploaded) {
-        this.#gl.uniform1i(this.#mapLocation, MAP_TEXTURE_UNIT);
+        this.gl.uniform1i(this.#mapLocation, MAP_TEXTURE_UNIT);
         this.#samplerUploaded = true;
       }
-      this.#gl.uniform1i(this.#useMapLocation, useMap ? 1 : 0);
+      this.gl.uniform1i(this.#useMapLocation, useMap ? 1 : 0);
       this.#useMap = useMap;
     }
     if (useVertexColors !== this.#useVertexColors) {
-      this.#gl.uniform1i(
-        this.#useVertexColorsLocation,
-        useVertexColors ? 1 : 0,
-      );
+      this.gl.uniform1i(this.#useVertexColorsLocation, useVertexColors ? 1 : 0);
       this.#useVertexColors = useVertexColors;
     }
-  }
-
-  /**
-   * Deletes the GL program (§83). Idempotent.
-   *
-   * **Only call this on a live context.** After a context loss every handle is
-   * already invalid and the renderer drops its reference instead of disposing
-   * — see the class documentation.
-   */
-  dispose(): void {
-    if (this.#disposed) {
-      return;
-    }
-    this.#disposed = true;
-    this.#gl.deleteProgram(this.#program);
   }
 }
 
@@ -2269,40 +2260,8 @@ export class UnlitProgram implements Disposable {
  * `gl-texture.ts`'s cache, and the renderer re-creates this program on context
  * restore exactly as it re-creates the unlit one (§61).
  */
-export class SpriteProgram implements Disposable {
-  readonly #gl: WebglContext;
-
-  readonly #program: GlProgramHandle;
-
-  readonly #viewProjectionLocation: GlUniformLocation;
-
-  readonly #modelLocation: GlUniformLocation;
-
-  readonly #tintLocation: GlUniformLocation;
-
+export class SpriteProgram extends SurfaceProgram {
   readonly #samplerLocation: GlUniformLocation;
-
-  #disposed = false;
-
-  /**
-   * CPU mirror of the last colour this program uploaded (audit A5,
-   * 2026-09-11) — four numbers with NaN marking an invalid mirror. A draw whose colour and
-   * opacity resolve to the four values already in the program object uploads
-   * nothing: with N items sharing one material that is one `uniform4fv` per
-   * program per frame instead of N. Invalidated by {@link use}, so a switch
-   * away and back re-uploads (uniform values do survive a switch, but the
-   * mirror does not claim to know what ran in between); a context restore
-   * builds a new program and therefore a fresh mirror.
-   *
-   * Plain doubles, **not** a `Float32Array`: the comparison is against the
-   * material's own doubles, and a float32 mirror rounds `0.2` to
-   * `0.2000000029…` and never matches — the skip silently never fires for
-   * any colour that is not float32-exact (found on the render-batching
-   * benchmark scene: 5 000 shapes over one `[0.2, 0.6, 1, 1]` material still
-   * uploaded 5 000 times). The scratch `Float32Array` is filled from the
-   * mirror for the upload itself.
-   */
-  readonly #colorMirror = [NaN, 0, 0, 0];
 
   private constructor(
     gl: WebglContext,
@@ -2312,11 +2271,8 @@ export class SpriteProgram implements Disposable {
     tintLocation: GlUniformLocation,
     samplerLocation: GlUniformLocation,
   ) {
-    this.#gl = gl;
-    this.#program = program;
-    this.#viewProjectionLocation = viewProjectionLocation;
-    this.#modelLocation = modelLocation;
-    this.#tintLocation = tintLocation;
+    super(gl, program, viewProjectionLocation, modelLocation, tintLocation);
+
     this.#samplerLocation = samplerLocation;
   }
 
@@ -2349,17 +2305,6 @@ export class SpriteProgram implements Disposable {
     }
   }
 
-  /** Whether {@link SpriteProgram.dispose} has run. */
-  get disposed(): boolean {
-    return this.#disposed;
-  }
-
-  /** Makes this the current program. Call before any upload below. */
-  use(): void {
-    useFogProgram(this.#gl, this.#program);
-    this.#colorMirror[0] = NaN;
-  }
-
   /**
    * Points the `map` sampler at texture `unit`.
    *
@@ -2370,29 +2315,7 @@ export class SpriteProgram implements Disposable {
    * switch is not a cost worth optimizing.
    */
   setSampler(unit: number): void {
-    this.#gl.uniform1i(this.#samplerLocation, unit);
-  }
-
-  /**
-   * Uploads `projection * view` for the viewport being drawn. Column-major, so
-   * `transpose` is false — the engine's `Matrix4` layout is already GL's (§7b).
-   *
-   * Uniform values live in the program object, so one upload per viewport holds
-   * for every sprite drawn into it, even if the unlit pipeline draws in between.
-   */
-  setViewProjection(matrix: Matrix4): void {
-    matrixScratch.set(matrix.elements);
-    this.#gl.uniformMatrix4fv(
-      this.#viewProjectionLocation,
-      false,
-      matrixScratch,
-    );
-  }
-
-  /** Uploads one render item's world matrix. See {@link setViewProjection}. */
-  setModel(matrix: Matrix4): void {
-    matrixScratch.set(matrix.elements);
-    this.#gl.uniformMatrix4fv(this.#modelLocation, false, matrixScratch);
+    this.gl.uniform1i(this.#samplerLocation, unit);
   }
 
   /**
@@ -2403,26 +2326,7 @@ export class SpriteProgram implements Disposable {
    * ownership of its array.
    */
   setTint(tint: readonly [number, number, number, number], opacity = 1): void {
-    uploadMaterialColor(
-      this.#gl,
-      this.#tintLocation,
-      this.#colorMirror,
-      tint,
-      opacity,
-    );
-  }
-
-  /**
-   * Deletes the GL program (§83). Idempotent.
-   *
-   * **Only call this on a live context** — see {@link UnlitProgram.dispose}.
-   */
-  dispose(): void {
-    if (this.#disposed) {
-      return;
-    }
-    this.#disposed = true;
-    this.#gl.deleteProgram(this.#program);
+    this.uploadColor(tint, opacity);
   }
 }
 
@@ -2458,18 +2362,8 @@ export class SpriteProgram implements Disposable {
  * Owns its GL objects and nothing else; the renderer re-creates it on context
  * restore exactly as it re-creates the unlit one (§61).
  */
-export class LitProgram implements Disposable {
-  readonly #gl: WebglContext;
-
-  readonly #program: GlProgramHandle;
-
-  readonly #viewProjectionLocation: GlUniformLocation;
-
-  readonly #modelLocation: GlUniformLocation;
-
+export class LitProgram extends MeshSurfaceProgram {
   readonly #normalMatrixLocation: GlUniformLocation;
-
-  readonly #colorLocation: GlUniformLocation;
 
   readonly #ambientLightLocation: GlUniformLocation;
 
@@ -2487,40 +2381,10 @@ export class LitProgram implements Disposable {
 
   readonly #shadow: ShadowUniforms;
 
-  readonly #morphWeightLocation: GlUniformLocation | null;
-
-  #morphWeight = 0;
-
-  readonly #morphMirror = new Float32Array(4).fill(Number.NaN);
-
-  #morphMulti = false;
-
   /** CPU mirror of `useMap`; see `UnlitProgram`'s for the contract. */
   #useMap = false;
 
   #samplerUploaded = false;
-
-  #disposed = false;
-
-  /**
-   * CPU mirror of the last colour this program uploaded (audit A5,
-   * 2026-09-11) — four numbers with NaN marking an invalid mirror. A draw whose colour and
-   * opacity resolve to the four values already in the program object uploads
-   * nothing: with N items sharing one material that is one `uniform4fv` per
-   * program per frame instead of N. Invalidated by {@link use}, so a switch
-   * away and back re-uploads (uniform values do survive a switch, but the
-   * mirror does not claim to know what ran in between); a context restore
-   * builds a new program and therefore a fresh mirror.
-   *
-   * Plain doubles, **not** a `Float32Array`: the comparison is against the
-   * material's own doubles, and a float32 mirror rounds `0.2` to
-   * `0.2000000029…` and never matches — the skip silently never fires for
-   * any colour that is not float32-exact (found on the render-batching
-   * benchmark scene: 5 000 shapes over one `[0.2, 0.6, 1, 1]` material still
-   * uploaded 5 000 times). The scratch `Float32Array` is filled from the
-   * mirror for the upload itself.
-   */
-  readonly #colorMirror = [NaN, 0, 0, 0];
 
   private constructor(
     gl: WebglContext,
@@ -2540,12 +2404,17 @@ export class LitProgram implements Disposable {
     morphWeightLocation: GlUniformLocation | null = null,
     morphMulti = false,
   ) {
-    this.#gl = gl;
-    this.#program = program;
-    this.#viewProjectionLocation = viewProjectionLocation;
-    this.#modelLocation = modelLocation;
+    super(
+      gl,
+      program,
+      viewProjectionLocation,
+      modelLocation,
+      colorLocation,
+      morphWeightLocation,
+      morphMulti,
+    );
     this.#normalMatrixLocation = normalMatrixLocation;
-    this.#colorLocation = colorLocation;
+
     this.#ambientLightLocation = ambientLightLocation;
     this.#lightDirectionLocation = lightDirectionLocation;
     this.#lightColorLocation = lightColorLocation;
@@ -2554,8 +2423,6 @@ export class LitProgram implements Disposable {
     this.#punctual = punctual;
     this.#hemisphere = hemisphere;
     this.#shadow = shadow;
-    this.#morphWeightLocation = morphWeightLocation;
-    this.#morphMulti = morphMulti;
   }
 
   /**
@@ -2565,68 +2432,54 @@ export class LitProgram implements Disposable {
    * contract; the messages name `"lit"` and the §89 code is the same.
    */
   static create(gl: WebglContext): LitProgram {
-    const program = createLinkedProgram(
-      gl,
-      "lit",
-      LIT_VERTEX_SHADER_SOURCE,
-      LIT_FRAGMENT_SHADER_SOURCE,
-    );
-    try {
-      return new LitProgram(
-        gl,
-        program,
-        requireUniform(gl, program, "viewProjection", "lit"),
-        requireUniform(gl, program, "model", "lit"),
-        requireUniform(gl, program, "normalMatrix", "lit"),
-        requireUniform(gl, program, "color", "lit"),
-        requireUniform(gl, program, "ambientLight", "lit"),
-        requireUniform(gl, program, "lightDirection", "lit"),
-        requireUniform(gl, program, "lightColor", "lit"),
-        requireUniform(gl, program, "map", "lit"),
-        requireUniform(gl, program, "useMap", "lit"),
-        PunctualLightUniforms.resolve(gl, program, "lit"),
-        HemisphereLightUniforms.resolve(gl, program, "lit"),
-        ShadowUniforms.resolve(gl, program, "lit"),
-      );
-    } catch (error: unknown) {
-      gl.deleteProgram(program);
-      throw error;
-    }
+    return LitProgram.#fromSource(gl, "lit", LIT_VERTEX_SHADER_SOURCE);
   }
 
   /** Morph variant of {@link LitProgram.create}; see {@link UnlitProgram.createMorph}. */
   static createMorph(gl: WebglContext, count = 1): LitProgram {
-    const program = createLinkedProgram(
+    return LitProgram.#fromSource(
       gl,
       "lit-morph",
       count === 1
         ? MORPH_LIT_VERTEX_SHADER_SOURCE
         : requireMorphSources().lit(count),
+      count,
+    );
+  }
+
+  static #fromSource(
+    gl: WebglContext,
+    label: string,
+    vertex: string,
+    count?: number,
+  ): LitProgram {
+    const program = createLinkedProgram(
+      gl,
+      label,
+      vertex,
       LIT_FRAGMENT_SHADER_SOURCE,
     );
+    const uniform = (name: string) => requireUniform(gl, program, name, label);
     try {
       return new LitProgram(
         gl,
         program,
-        requireUniform(gl, program, "viewProjection", "lit-morph"),
-        requireUniform(gl, program, "model", "lit-morph"),
-        requireUniform(gl, program, "normalMatrix", "lit-morph"),
-        requireUniform(gl, program, "color", "lit-morph"),
-        requireUniform(gl, program, "ambientLight", "lit-morph"),
-        requireUniform(gl, program, "lightDirection", "lit-morph"),
-        requireUniform(gl, program, "lightColor", "lit-morph"),
-        requireUniform(gl, program, "map", "lit-morph"),
-        requireUniform(gl, program, "useMap", "lit-morph"),
-        PunctualLightUniforms.resolve(gl, program, "lit-morph"),
-        HemisphereLightUniforms.resolve(gl, program, "lit-morph"),
-        ShadowUniforms.resolve(gl, program, "lit-morph"),
-        requireUniform(
-          gl,
-          program,
-          count === 1 ? "morphWeight0" : "morphWeights",
-          "lit-morph",
-        ),
-        count > 1,
+        uniform("viewProjection"),
+        uniform("model"),
+        uniform("normalMatrix"),
+        uniform("color"),
+        uniform("ambientLight"),
+        uniform("lightDirection"),
+        uniform("lightColor"),
+        uniform("map"),
+        uniform("useMap"),
+        PunctualLightUniforms.resolve(gl, program, label),
+        HemisphereLightUniforms.resolve(gl, program, label),
+        ShadowUniforms.resolve(gl, program, label),
+        count === undefined
+          ? null
+          : uniform(count === 1 ? "morphWeight0" : "morphWeights"),
+        count !== undefined && count > 1,
       );
     } catch (error: unknown) {
       gl.deleteProgram(program);
@@ -2634,58 +2487,11 @@ export class LitProgram implements Disposable {
     }
   }
 
-  /** Whether {@link LitProgram.dispose} has run. */
-  get disposed(): boolean {
-    return this.#disposed;
+  /** Uploads a world transform and its inverse-transpose normal matrix. */
+  override setModel(matrix: Matrix4): void {
+    super.setModel(matrix);
+    uploadNormalMatrix(this.gl, this.#normalMatrixLocation, matrix);
   }
-
-  /** Makes this the current program. Call before any upload below. */
-  use(): void {
-    useFogProgram(this.#gl, this.#program);
-    this.#colorMirror[0] = NaN;
-  }
-
-  /**
-   * Uploads `projection * view` for the viewport being drawn. Column-major, so
-   * `transpose` is false — the engine's `Matrix4` layout is already GL's (§7b).
-   */
-  setViewProjection(matrix: Matrix4): void {
-    matrixScratch.set(matrix.elements);
-    this.#gl.uniformMatrix4fv(
-      this.#viewProjectionLocation,
-      false,
-      matrixScratch,
-    );
-  }
-
-  /** Uploads one render item's world matrix and its derived normal matrix. */
-  setModel(matrix: Matrix4): void {
-    matrixScratch.set(matrix.elements);
-    this.#gl.uniformMatrix4fv(this.#modelLocation, false, matrixScratch);
-    uploadNormalMatrix(this.#gl, this.#normalMatrixLocation, matrix);
-  }
-
-  /** One-target morph weight; a no-op on the default lit program. */
-  setMorphWeight(weight: number): void {
-    if (this.#morphWeightLocation === null || weight === this.#morphWeight) {
-      return;
-    }
-    this.#gl.uniform1f(this.#morphWeightLocation, weight);
-    this.#morphWeight = weight;
-  }
-
-  /** Weights for a 2..4-target lit morph program; see the unlit twin. */
-  setMorphWeights(weights: Float32Array | null): void {
-    if (this.#morphWeightLocation !== null && this.#morphMulti) {
-      uploadMorphWeights4(
-        this.#gl,
-        this.#morphWeightLocation,
-        this.#morphMirror,
-        weights,
-      );
-    }
-  }
-
   /**
    * Uploads a straight-alpha, linear-light RGBA colour (§57, §60a) — the
    * material's base color, scaled by its `opacity` exactly as
@@ -2697,13 +2503,7 @@ export class LitProgram implements Disposable {
     color: readonly [number, number, number, number],
     opacity = 1,
   ): void {
-    uploadMaterialColor(
-      this.#gl,
-      this.#colorLocation,
-      this.#colorMirror,
-      color,
-      opacity,
-    );
+    this.uploadColor(color, opacity);
   }
 
   /**
@@ -2715,7 +2515,7 @@ export class LitProgram implements Disposable {
     vec3Scratch[0] = color[0];
     vec3Scratch[1] = color[1];
     vec3Scratch[2] = color[2];
-    this.#gl.uniform3fv(this.#ambientLightLocation, vec3Scratch);
+    this.gl.uniform3fv(this.#ambientLightLocation, vec3Scratch);
   }
 
   /**
@@ -2732,11 +2532,11 @@ export class LitProgram implements Disposable {
     vec3Scratch[0] = direction.x;
     vec3Scratch[1] = direction.y;
     vec3Scratch[2] = direction.z;
-    this.#gl.uniform3fv(this.#lightDirectionLocation, vec3Scratch);
+    this.gl.uniform3fv(this.#lightDirectionLocation, vec3Scratch);
     vec3Scratch[0] = color[0];
     vec3Scratch[1] = color[1];
     vec3Scratch[2] = color[2];
-    this.#gl.uniform3fv(this.#lightColorLocation, vec3Scratch);
+    this.gl.uniform3fv(this.#lightColorLocation, vec3Scratch);
   }
 
   /**
@@ -2787,24 +2587,11 @@ export class LitProgram implements Disposable {
       return;
     }
     if (useMap && !this.#samplerUploaded) {
-      this.#gl.uniform1i(this.#mapLocation, MAP_TEXTURE_UNIT);
+      this.gl.uniform1i(this.#mapLocation, MAP_TEXTURE_UNIT);
       this.#samplerUploaded = true;
     }
-    this.#gl.uniform1i(this.#useMapLocation, useMap ? 1 : 0);
+    this.gl.uniform1i(this.#useMapLocation, useMap ? 1 : 0);
     this.#useMap = useMap;
-  }
-
-  /**
-   * Deletes the GL program (§83). Idempotent.
-   *
-   * **Only call this on a live context** — see {@link UnlitProgram.dispose}.
-   */
-  dispose(): void {
-    if (this.#disposed) {
-      return;
-    }
-    this.#disposed = true;
-    this.#gl.deleteProgram(this.#program);
   }
 }
 

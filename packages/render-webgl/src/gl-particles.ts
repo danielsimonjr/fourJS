@@ -110,7 +110,7 @@ import {
   POSITION_ATTRIBUTE_LOCATION,
   MAP_TEXTURE_UNIT,
   createLinkedProgram,
-  matrixScratch,
+  uploadMatrix4,
   requireUniform,
   type GlBuffer,
   type GlProgramHandle,
@@ -366,20 +366,17 @@ export class ParticleProgram implements Disposable {
    * the engine's `Matrix4` layout is already GL's (§7b).
    */
   setProjection(matrix: Matrix4): void {
-    matrixScratch.set(matrix.elements);
-    this.#gl.uniformMatrix4fv(this.#projectionLocation, false, matrixScratch);
+    uploadMatrix4(this.#gl, this.#projectionLocation, matrix);
   }
 
   /** Uploads the camera's view matrix. See {@link ParticleProgram.setProjection}. */
   setView(matrix: Matrix4): void {
-    matrixScratch.set(matrix.elements);
-    this.#gl.uniformMatrix4fv(this.#viewLocation, false, matrixScratch);
+    uploadMatrix4(this.#gl, this.#viewLocation, matrix);
   }
 
   /** Uploads one particle system's world matrix. */
   setModel(matrix: Matrix4): void {
-    matrixScratch.set(matrix.elements);
-    this.#gl.uniformMatrix4fv(this.#modelLocation, false, matrixScratch);
+    uploadMatrix4(this.#gl, this.#modelLocation, matrix);
   }
 
   /**
@@ -548,18 +545,15 @@ export class ParticleAppearanceProgram implements Disposable {
   }
 
   setProjection(matrix: Matrix4): void {
-    matrixScratch.set(matrix.elements);
-    this.#gl.uniformMatrix4fv(this.#projectionLocation, false, matrixScratch);
+    uploadMatrix4(this.#gl, this.#projectionLocation, matrix);
   }
 
   setView(matrix: Matrix4): void {
-    matrixScratch.set(matrix.elements);
-    this.#gl.uniformMatrix4fv(this.#viewLocation, false, matrixScratch);
+    uploadMatrix4(this.#gl, this.#viewLocation, matrix);
   }
 
   setModel(matrix: Matrix4): void {
-    matrixScratch.set(matrix.elements);
-    this.#gl.uniformMatrix4fv(this.#modelLocation, false, matrixScratch);
+    uploadMatrix4(this.#gl, this.#modelLocation, matrix);
   }
 
   /** `true` samples `map` (unit 0) like an unlit sprite. */
@@ -939,18 +933,15 @@ export class ParticleTrailProgram implements Disposable {
   }
 
   setProjection(matrix: Matrix4): void {
-    matrixScratch.set(matrix.elements);
-    this.#gl.uniformMatrix4fv(this.#projectionLocation, false, matrixScratch);
+    uploadMatrix4(this.#gl, this.#projectionLocation, matrix);
   }
 
   setView(matrix: Matrix4): void {
-    matrixScratch.set(matrix.elements);
-    this.#gl.uniformMatrix4fv(this.#viewLocation, false, matrixScratch);
+    uploadMatrix4(this.#gl, this.#viewLocation, matrix);
   }
 
   setModel(matrix: Matrix4): void {
-    matrixScratch.set(matrix.elements);
-    this.#gl.uniformMatrix4fv(this.#modelLocation, false, matrixScratch);
+    uploadMatrix4(this.#gl, this.#modelLocation, matrix);
   }
 
   dispose(): void {
