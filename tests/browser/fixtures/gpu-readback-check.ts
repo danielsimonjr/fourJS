@@ -402,6 +402,23 @@ export function registerGpuReadbackTest(): void {
     expect(result.rough).toBeLessThan(result.shiny);
     expect(result.reset).toBe(0);
   });
+  test("meshopt geometry and quaternion-filtered animation render through the native scene", async ({
+    page,
+  }, info) => {
+    const bytes = Array.from(
+      await readFile(
+        new URL("../../fixtures/gltf/meshopt/khr-cube.glb", import.meta.url),
+      ),
+    );
+    const [before, after] = await page.evaluate(
+      ({ bytes, backend }) =>
+        window.fourMeshoptGltfProbe!(backend as "webgl" | "webgpu", bytes),
+      { bytes, backend: info.project.name === "webgpu" ? "webgpu" : "webgl" },
+    );
+    expect(before).toBe(1024);
+    expect(after).toBeGreaterThan(1380);
+    expect(after).toBeLessThan(1500);
+  });
   test("quantized glTF positions render at their transformed world bounds", async ({
     page,
   }, info) => {

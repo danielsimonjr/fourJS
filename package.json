@@ -91,6 +91,7 @@
     "fourJS": "workspace:*",
     "gltf-validator": "2.0.0-dev.3.10",
     "js-yaml": "^4.3.0",
+    "meshoptimizer": "1.1.1",
     "oxlint": "1.93.0",
     "oxlint-tsgolint": "7.0.2007",
     "prettier": "3.10.1",

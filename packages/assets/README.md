@@ -115,6 +115,10 @@ uncompressed container with `maximumBytes` and temporary storage with
 `maximumWorkingBytes`. ZIP requires the host's zlib compression streams.
 Tiled, multipart, deep, subsampled and other compression modes are unsupported.
 
+## Meshopt-compressed glTF buffer views
+
+Pass `MeshoptDecoder` from `meshoptimizer/decoder` as `createGltfLoader({ meshoptDecoder: MeshoptDecoder })` to read `KHR_meshopt_compression` and `EXT_meshopt_compression`. Decoded bytes flow through the usual geometry, skin, animation and image accessors. The loader uses available fallback data for optional compression when the decoder is omitted or unsupported. `maximumDecodedBytes` caps the sum of decoded views in a document and defaults to `maximumBytes` for meshopt.
+
 ## Quantized glTF meshes
 
 `createGltfLoader()` recognizes `KHR_mesh_quantization` and expands the supported integer position, normal, tangent and UV encodings to native float streams. Node transforms, inverse bind matrices and texture transforms carry authored dequantization. Signed position, normal and tangent morph offsets are applied to the base geometry.
