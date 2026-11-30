@@ -22,6 +22,7 @@ export interface GlbSurface {
       | "baseColorTexture"
       | "metallicRoughnessTexture"
       | "emissiveTexture"
+      | "bumpTexture"
       | "normalTexture"
       | "occlusionTexture"
       | "specularTexture"
@@ -741,6 +742,13 @@ export function exportMeshHierarchyGlb(
         ),
         clearcoatNormalTexture: textureInfo(s.textures?.clearcoatNormalTexture),
       };
+    if (s.textures?.bumpTexture) {
+      const { scale, ...texture } = s.textures.bumpTexture;
+      extensions["EXT_materials_bump"] = {
+        bumpFactor: scale ?? 1,
+        bumpTexture: textureInfo(texture),
+      };
+    }
     for (const key of Object.keys(extensions)) extensionsUsed.add(key);
     return {
       pbrMetallicRoughness: {
