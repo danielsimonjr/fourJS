@@ -25,7 +25,7 @@ it("matches normalized scalar writes and raw copies against r187", () => {
       [1, [0.9, 0.12, 0.21, 0.45]],
     ] as const) {
       setAttributeElement(source, i, ...values);
-      ref.setXYZW(i, ...values);
+      ref.setXYZW(i, values[0], values[1], values[2], values[3]);
     }
     copyAttributeElement(source, 2, source, 1);
     ref.copyAt(2, ref, 1);
