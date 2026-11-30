@@ -1,5 +1,6 @@
 import { jsonLoader, type AssetLoader } from "@fourjs/assets";
-import { Matrix3, srgbToLinear, type ColorRGB } from "@fourjs/math";
+import { Matrix3 } from "@fourjs/math";
+import { readThreeColor as color } from "./three-color.js";
 import {
   PointMaterial,
   StandardMaterial,
@@ -50,15 +51,6 @@ function number(value: unknown, field: string): number {
 function pair(value: unknown, field: string): [number, number] {
   if (!Array.isArray(value) || value.length !== 2) fail(field);
   return [number(value[0], field), number(value[1], field)];
-}
-function color(hex: unknown, field: string, intensity = 1): ColorRGB {
-  const packed = number(hex, field);
-  if (!Number.isInteger(packed) || packed < 0 || packed > 0xffffff) fail(field);
-  return [
-    srgbToLinear((packed >> 16) / 255) * intensity,
-    srgbToLinear(((packed >> 8) & 255) / 255) * intensity,
-    srgbToLinear((packed & 255) / 255) * intensity,
-  ];
 }
 const sides = ["front", "back", "double"] as const;
 const depths = [
