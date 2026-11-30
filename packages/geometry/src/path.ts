@@ -1786,9 +1786,7 @@ interface CommandSubpath {
  * segment appended afterwards begins a new subpath there — the Canvas rule the
  * builder allows and every reader here has to honour.
  */
-function splitSubpaths(
-  commands: readonly PathCommand[],
-): CommandSubpath[] {
+function splitSubpaths(commands: readonly PathCommand[]): CommandSubpath[] {
   const subpaths: CommandSubpath[] = [];
   const cursor = newCursor();
   let current: CommandSubpath | undefined;
