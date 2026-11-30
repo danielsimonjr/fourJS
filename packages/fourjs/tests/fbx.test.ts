@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { createFbxLoader } from "@fourjs/assets";
+import { Texture } from "@fourjs/render";
 import { Group, resolveWorldTransform } from "@fourjs/scene";
 import { instantiateFbx } from "../src/fbx.js";
 const fixtures = new URL("../../assets/tests/fixtures/fbx/", import.meta.url);
@@ -128,4 +129,22 @@ it("uses each triangle's material slot, preserves draw order and shares draws ac
     ]),
   );
   out.dispose();
+});
+it("binds resolved FBX texture slots without taking ownership of the texture", async () => {
+  const doc =
+    'FBXHeaderExtension:{FBXVersion:7400}\nObjects:{\nMaterial:1,"Material::gloss","" {}\nTexture:2,"Texture::map","" {RelativeFilename:"gloss.png"}\n}\nConnections:{\nC:"OP",2,1,"SpecularColor"\n}';
+  const asset = await createFbxLoader().load(new Response(doc), "mat.fbx");
+  const tex = new Texture({
+    width: 1,
+    height: 1,
+    data: new Uint8Array([255, 255, 255, 255]),
+  });
+  const calls: string[] = [];
+  const instance = instantiateFbx(asset, (map, slot) => {
+    calls.push(map.filename + " " + slot);
+    return tex;
+  });
+  expect(calls).toEqual(["gloss.png specularColorMap"]);
+  expect(instance.materials.get("1")!.specularColorMap).toBe(tex);
+  instance.dispose();
 });
