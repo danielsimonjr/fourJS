@@ -23,6 +23,7 @@ import {
   type ThreeTextureResources,
 } from "./three-texture.js";
 
+/** Image, texture and material resolution options used while importing a Three Object hierarchy. */
 export type ThreeObjectImportOptions = ThreeMaterialImportOptions &
   ThreeTextureImportOptions;
 
