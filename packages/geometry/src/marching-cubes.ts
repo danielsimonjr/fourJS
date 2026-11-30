@@ -1,3 +1,4 @@
+import { parseColorRGB, srgbToLinear, type ColorRGB } from "@fourjs/math";
 import { BufferGeometry } from "./buffer-geometry.js";
 import { marchingCubesCases } from "./marching-cubes-cases.js";
 
@@ -8,24 +9,64 @@ const cx = [0, 1, 1, 0, 0, 1, 1, 0],
   cy = [0, 0, 1, 1, 0, 0, 1, 1],
   cz = [0, 0, 0, 0, 1, 1, 1, 1];
 
+type BallColor =
+  | readonly [number, number, number]
+  | { readonly r: number; readonly g: number; readonly b: number }
+  | number
+  | string;
+function linearBallColor(color: BallColor): ColorRGB {
+  if (typeof color === "string" || typeof color === "number") {
+    if (
+      typeof color === "number" &&
+      (!Number.isSafeInteger(color) || color < 0 || color > 0xffffff)
+    )
+      throw new RangeError(
+        "Expected a packed sRGB color from 0 through 0xffffff.",
+      );
+    const c =
+      typeof color === "string"
+        ? parseColorRGB(color)
+        : [
+            (color >> 16) / 255,
+            ((color >> 8) & 255) / 255,
+            (color & 255) / 255,
+          ];
+    return [srgbToLinear(c[0]), srgbToLinear(c[1]), srgbToLinear(c[2])];
+  }
+  const rgb: ColorRGB =
+    "r" in color
+      ? [color.r, color.g, color.b]
+      : [
+          Math.min(1, Math.abs(color[0])),
+          Math.min(1, Math.abs(color[1])),
+          Math.min(1, Math.abs(color[2])),
+        ];
+  if (!rgb.every(Number.isFinite))
+    throw new RangeError("Metaball color must be finite.");
+  return rgb;
+}
 /** A bounded cubic scalar field. Larger values denote the inside of a surface. */
 export class MarchingCubesField {
   /** Packed samples, addressed by x + resolution * (y + resolution * z). */
   readonly values: Float32Array;
   /** Samples per axis, including the outer layer used for gradient evaluation. */
   readonly resolution: number;
-  constructor(resolution: number) {
+  /** Per-sample additive linear RGB, in the same grid order as values. Allocated only for colored fields. */
+  readonly palette: Float32Array | undefined;
+  constructor(resolution: number, options: { colors?: boolean } = {}) {
     if (!Number.isSafeInteger(resolution) || resolution < 4 || resolution > 256)
       throw new RangeError(
         "Marching cubes resolution must be an integer from 4 through 256.",
       );
     this.resolution = resolution;
     this.values = new Float32Array(resolution ** 3);
+    if (options.colors) this.palette = new Float32Array(this.values.length * 3);
   }
 
   /** Removes all field contributions. Extracted geometry is independent. */
   reset(): void {
     this.values.fill(0);
+    this.palette?.fill(0);
   }
 
   /** Samples a function at native coordinates (2 × grid index / resolution − 1). */
@@ -48,13 +89,14 @@ export class MarchingCubesField {
     this.values.set(sampled);
   }
 
-  /** Adds a reciprocal metaball in normalized [0,1] coordinates. Negative strength carves the field. */
+  /** Adds a reciprocal metaball in normalized [0,1] coordinates. Negative strength carves density. Colored fields add a quintic-weighted tint, defaulting to these coordinates. */
   addBall(
     x: number,
     y: number,
     z: number,
     strength: number,
     subtract: number,
+    color?: BallColor,
   ): void {
     if (![x, y, z, strength, subtract].every(Number.isFinite) || subtract <= 0)
       throw new RangeError(
@@ -71,6 +113,9 @@ export class MarchingCubesField {
       y1 = high(y),
       z0 = low(z),
       z1 = high(z);
+    const palette = this.palette,
+      rgb =
+        palette && (color === undefined ? [x, y, z] : linearBallColor(color));
     const sign = Math.sign(strength);
     const field = this.values;
     function apply(commit: boolean) {
@@ -89,6 +134,24 @@ export class MarchingCubesField {
               throw new RangeError(
                 "Metaball sum exceeds finite Float32 storage.",
               );
+            if (palette && rgb) {
+              // r187 gives carving balls the same positive quintic palette weight as additive ones.
+              const rx = i - x * n,
+                ry = j - y * n,
+                rz = k - z * n;
+              const ratio = Math.sqrt(rx * rx + ry * ry + rz * rz) / radius;
+              const weight =
+                1 - ratio * ratio * ratio * (ratio * (ratio * 6 - 15) + 10);
+              for (let c = 0; c < 3; c++) {
+                const offset = index * 3 + c,
+                  next = Math.fround(palette[offset] + rgb[c] * weight);
+                if (!Number.isFinite(next))
+                  throw new RangeError(
+                    "Metaball palette exceeds finite Float32 storage.",
+                  );
+                if (commit) palette[offset] = next;
+              }
+            }
             if (commit) field[index] = value;
           }
     }
@@ -216,6 +279,13 @@ export class MarchingCubesField {
     });
     const positions = new Float32Array(count * 3),
       normals = new Float32Array(count * 3);
+    const palette = this.palette,
+      colors = palette ? new Float32Array(count * 4) : undefined,
+      edgeColors = palette ? new Float32Array(12 * 3) : undefined;
+    if (palette && !palette.every(Number.isFinite))
+      throw new RangeError(
+        "Marching cubes palette contains a nonfinite sample.",
+      );
     const vertex = new Float64Array(12 * 6);
     let out = 0;
     visit((q, x, y, z, edges) => {
@@ -233,6 +303,10 @@ export class MarchingCubesField {
           vertex[offset + 1] = (2 * (y + cy[a] + t * (cy[b] - cy[a]))) / n - 1;
           vertex[offset + 2] = (2 * (z + cz[a] + t * (cz[b] - cz[a]))) / n - 1;
           for (let j = 0; j < 3; j++) {
+            if (palette && edgeColors)
+              edgeColors[edge * 3 + j] =
+                palette[p * 3 + j] +
+                (palette[r * 3 + j] - palette[p * 3 + j]) * t;
             const step = strides[j];
             const g0 = field[p - step] - field[p + step],
               g1 = field[r - step] - field[r + step];
@@ -249,6 +323,12 @@ export class MarchingCubesField {
           positions[out + j] = vertex[offset + j];
           normals[out + j] = vertex[offset + 3 + j];
         }
+        if (colors && edgeColors) {
+          const dest = (out / 3) * 4;
+          for (let c = 0; c < 3; c++)
+            colors[dest + c] = edgeColors[edge * 3 + c];
+          colors[dest + 3] = 1;
+        }
         out += 3;
       }
     });
@@ -259,6 +339,6 @@ export class MarchingCubesField {
         uvs[2 * i + 1] = positions[3 * i + 2];
       }
     }
-    return new BufferGeometry({ positions, normals, uvs });
+    return new BufferGeometry({ positions, normals, uvs, colors });
   }
 }
