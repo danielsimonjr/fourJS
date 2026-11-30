@@ -209,6 +209,7 @@ import {
   Bone,
   DirectionalLight,
   HemisphereLight,
+  RectAreaLight,
   LightProbe,
   MORPH_WEIGHTS_SERIALIZER,
   MorphWeights,
@@ -363,6 +364,8 @@ export const LIGHT_PROBE_NODE_TYPE = "scene:light-probe";
 
 /** Scene document type for a hemisphere light. */
 export const HEMISPHERE_LIGHT_NODE_TYPE = "scene:hemisphere-light";
+/** Scene-document type of a finite rectangular emitter. */
+export const RECT_AREA_LIGHT_NODE_TYPE = "scene:rect-area-light";
 
 /** The document `type` a {@link Circle} serializes as (§50; R-23). */
 export const CIRCLE_NODE_TYPE = "render:circle";
@@ -1715,6 +1718,7 @@ export function registerRenderSerializers(
         if (constructor === PointLight) return POINT_LIGHT_NODE_TYPE;
         if (constructor === SpotLight) return SPOT_LIGHT_NODE_TYPE;
         if (constructor === LightProbe) return LIGHT_PROBE_NODE_TYPE;
+        if (constructor === RectAreaLight) return RECT_AREA_LIGHT_NODE_TYPE;
         if (constructor === HemisphereLight) return HEMISPHERE_LIGHT_NODE_TYPE;
         return undefined;
       },
@@ -1890,6 +1894,15 @@ export function registerRenderSerializers(
           return {
             coefficients: probe.sh.toArray([]),
             intensity: probe.intensity,
+          };
+        }
+        if (constructor === RectAreaLight) {
+          const light = node as RectAreaLight;
+          return {
+            color: [...light.color],
+            intensity: light.intensity,
+            width: light.width,
+            height: light.height,
           };
         }
         if (constructor === HemisphereLight) {
@@ -2109,6 +2122,13 @@ export function registerRenderSerializers(
             probe.sh.fromArray(values);
           }
           return probe;
+        }
+        if (document.type === RECT_AREA_LIGHT_NODE_TYPE) {
+          const color = readColor(data.color);
+          return new RectAreaLight({
+            ...finiteOptions(data, ["width", "height", "intensity"]),
+            ...(color ? { color } : {}),
+          });
         }
         if (document.type === HEMISPHERE_LIGHT_NODE_TYPE) {
           const color = readColor(data.color);

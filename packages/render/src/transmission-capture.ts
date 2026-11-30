@@ -134,10 +134,11 @@ export class TransmissionCapture {
       )
         addFieldItem(volumes, item);
       if (
-        material.diffuseTransmission > 0 &&
-        (material.diffuseTransmissionMap ||
-          material.diffuseTransmissionColorMap ||
-          (material.thickness > 0 && material.thicknessMap))
+        (material.diffuseRoughness > 0 && material.diffuseRoughnessMap) ||
+        (material.diffuseTransmission > 0 &&
+          (material.diffuseTransmissionMap ||
+            material.diffuseTransmissionColorMap ||
+            (material.thickness > 0 && material.thicknessMap)))
       )
         addFieldItem(diffuse, item);
       if (material.anisotropy > 0 && material.anisotropyMap)
@@ -204,6 +205,7 @@ export class TransmissionCapture {
             const paired =
               diffuse &&
               !!(
+                material.diffuseRoughnessMap ||
                 material.occlusionMap ||
                 (material.thickness > 0 && material.thicknessMap)
               );

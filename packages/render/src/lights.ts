@@ -26,7 +26,7 @@
  * - the first visible, enabled **hemisphere** light — a two-colour
  *   directional ambient (sky / ground) beside the scene term. Exactly
  *   one, the same first-match rule;
- * - up to {@link MAX_PUNCTUAL_LIGHTS} **point and spot** lights, flattened
+ * - up to {@link MAX_PUNCTUAL_LIGHTS} **point, spot and rectangular** lights, flattened
  *   into the four packed arrays a backend uploads as uniform arrays.
  *
  * and, since R-18 (2026-08-09), the **shadow** the directional light casts
@@ -46,7 +46,7 @@
  * The walk is the depth-first, insertion-ordered traversal of §6 — the same
  * order `render-list.ts` builds draws in and the same "first match" rule
  * `Scene.find*` uses — with `visible` and `enabled` pruning **whole subtrees**.
- * A scene with more than {@link MAX_PUNCTUAL_LIGHTS} punctual lights therefore
+ * A scene with more than {@link MAX_PUNCTUAL_LIGHTS} positional lights therefore
  * keeps the **first `MAX_PUNCTUAL_LIGHTS` in that order** and skips the rest:
  * a deterministic, authored, reproducible choice (§33), never "the nearest"
  * (which would flicker as the camera moves) and never "the brightest" (which
@@ -93,6 +93,7 @@ import {
 import {
   ALL_LAYERS,
   type LightProbe,
+  type RectAreaLight,
   type LayerMask,
   type Node,
   type Viewport,
@@ -215,7 +216,7 @@ export interface PunctualShadowSource {
 }
 
 /**
- * How many of §68's **positional** lights — point and spot together — one
+ * How many of §68's **positional** lights — point, spot and rectangular emitters together — one
  * frame may shade with (R-17, 2026-08-09).
  *
  * §68 states no number, and Appendix A pins no light defaults, so this is a
@@ -457,6 +458,7 @@ export interface SceneLights {
    * a light *kind* beyond one comparison:
    *
    * ```text
+   * Rectangular emitters use w = −1, xyz = half-height edge, and the direction array for the half-width edge.
    * x  range, or 0 for unbounded — the KHR_lights_punctual window
    * y  cos(outerConeAngle);              0 for a point light
    * z  1 / max(cos inner − cos outer, 1e-6);   0 for a point light
@@ -990,6 +992,15 @@ function collectFrom(node: Node, out: SceneLights): void {
     if (!out.hasHemisphereLight && lightOnLayer(node)) {
       writeHemisphereLight(node, out);
     }
+  } else if (
+    "isRectAreaLight" in node &&
+    node.isRectAreaLight === true &&
+    lightOnLayer(node)
+  ) {
+    walkPunctualFound += 1;
+    if (out.punctualCount < MAX_PUNCTUAL_LIGHTS) {
+      (node as RectAreaLight).writeLightSlot(out, out.punctualCount++);
+    }
   } else if (isPunctualLightSource(node) && lightOnLayer(node)) {
     walkPunctualFound += 1;
     if (out.punctualCount < MAX_PUNCTUAL_LIGHTS) {
@@ -1244,7 +1255,7 @@ export function collectSceneLights(
 
   if (walkPunctualFound > MAX_PUNCTUAL_LIGHTS) {
     const message =
-      `${String(walkPunctualFound)} point and spot lights, but a frame ` +
+      `${String(walkPunctualFound)} positional lights, but a frame ` +
       `shades with at most ${String(MAX_PUNCTUAL_LIGHTS)} (§68): the first ` +
       "in scene-graph order are used and the rest are skipped. Reorder the " +
       "nodes to choose differently. Further overflows in this scene are " +
