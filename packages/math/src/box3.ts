@@ -1,4 +1,4 @@
-import { projectPoint } from "./project-point.js";
+import { transformHomogeneousPoint } from "./project-point.js";
 import type { Matrix4 } from "./matrix4.js";
 import { noteConstruction } from "./alloc-counter.js";
 import { Vector3 } from "./vector3.js";
@@ -250,7 +250,7 @@ export class Box3 {
     this.makeEmpty();
     for (let i = 0; i < 8; i++)
       this.expandByPoint(
-        projectPoint(
+        transformHomogeneousPoint(
           closest.set(i & 1 ? x1 : x0, i & 2 ? y1 : y0, i & 4 ? z1 : z0),
           matrix,
         ),

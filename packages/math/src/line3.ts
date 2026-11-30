@@ -1,4 +1,4 @@
-import { projectPoint } from "./project-point.js";
+import { transformHomogeneousPoint } from "./project-point.js";
 import type { Matrix4 } from "./matrix4.js";
 import { Vector3 } from "./vector3.js";
 
@@ -166,8 +166,8 @@ export class Line3 {
 
   /** Transforms both endpoints as homogeneous points. */
   applyMatrix4(matrix: Matrix4): this {
-    projectPoint(this.start, matrix);
-    if (this.end !== this.start) projectPoint(this.end, matrix);
+    transformHomogeneousPoint(this.start, matrix);
+    if (this.end !== this.start) transformHomogeneousPoint(this.end, matrix);
     return this;
   }
 }
