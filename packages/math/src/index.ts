@@ -87,3 +87,5 @@ export {
   lerpRgbHSL,
 } from "./color-interchange.js";
 export { computePathFrames, type PathFrames } from "./path-frames.js";
+
+export { rayTriangleParameter } from "./ray-triangle.js";

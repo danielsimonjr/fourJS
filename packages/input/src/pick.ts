@@ -359,7 +359,7 @@ export interface PickProvider {
  *
  * ## The test
  *
- * Möller–Trumbore per triangle, in the candidate's local space with the
+ * watertight ray intersection per triangle, in the candidate's local space with the
  * deliberately unnormalized local ray — so, exactly as the box test's, the
  * reported parameter *is* the world-space distance under any affine
  * transform. Triangles are tested in index order and the smallest `t >= 0`
@@ -501,17 +501,10 @@ function assertTriangles(triangles: PickableTriangles, node: Node): void {
 
 /**
  * Smallest `t >= 0` at which the module's local ray meets a triangle of
- * `triangles`, or {@link MISS} — §71's ray/triangle strategy, Möller–Trumbore
+ * `triangles`, or {@link MISS} — §71's ray/triangle strategy, watertight ray intersection
  * per triangle (see {@link PickableTriangles} for the contract: unnormalized
  * local direction so `t` is world distance, index-order iteration so the
  * result is §33-deterministic, with optional material-side culling).
- *
- * The `u`/`v`/`t` guards are written in the **accepting** direction
- * (`!(u >= 0 && …)`) so a `NaN` produced by degenerate data fails toward a
- * miss — {@link rayBoxParameter}'s discipline. An exactly-parallel ray makes
- * `det === 0` and skips the triangle; a merely near-parallel one survives the
- * division and is discarded by the barycentric bounds, since `1 / det` blows
- * `u` and `v` far outside `[0, 1]`.
  *
  * Reads the module's local-ray scratch, so it must run while that still
  * describes this candidate — immediately after {@link rayBoxParameter}, exactly
