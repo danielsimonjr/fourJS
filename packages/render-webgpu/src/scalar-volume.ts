@@ -25,14 +25,20 @@ export class WebgpuScalarVolumePass {
   #device?: GpuDevice;
   #layout?: GpuBindGroupLayout;
   #params?: GpuBuffer;
-  /** Replaces the target image with the volume projection. Empty rays become transparent. */
+  /** Projects into the target, optionally preserving scene color and testing the volume exit against target depth. */
   render(
     renderer: WebgpuRenderer,
     target: RenderTarget,
     volume: ScalarVolume,
     camera: Camera,
   ): void {
-    const values = scalarVolumeParameters(volume, camera);
+    const values = scalarVolumeParameters(
+      volume,
+      camera,
+      renderer.reversedDepthBuffer,
+    );
+    if (volume.depthComposite && !target.depth)
+      throw new RangeError("Volume depth compositing requires target depth.");
     const [device, , textures] = renderer[webgpuTargetResources]();
     if (!device || !textures || renderer.deviceLost)
       throw new Error("A live WebGPU device is required.");
@@ -78,7 +84,11 @@ export class WebgpuScalarVolumePass {
         { binding: 4, resource: color.sampler },
       ],
     });
-    this.#pass.render(renderer, [target], undefined, { layout, group });
+    this.#pass.render(renderer, [target], undefined, {
+      layout,
+      group,
+      depthEntryPoint: volume.depthComposite ? "compositeFs" : undefined,
+    });
   }
   /** Releases the uniform buffer and pipeline cache; textures and target stay caller-owned. */
   dispose(): void {

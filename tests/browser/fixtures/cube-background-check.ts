@@ -757,14 +757,26 @@ export function registerCubeBackgroundTest(): void {
       "scalar-volume-page.ts",
       "[data-scalar-volume='ready']",
     );
-    const results = await page.evaluate(
-      (gpu) => window.scalarVolumeProbe(gpu),
-      info.project.name === "webgpu",
-    );
-    for (const row of results) {
-      expect(row.visible, JSON.stringify(row)).toBeGreaterThan(8);
-      expect(row.bad, JSON.stringify(row)).toBeLessThanOrEqual(3);
-      expect(row.mean, JSON.stringify(row)).toBeLessThan(1.2);
+    for (const reversed of [false, true]) {
+      const results = await page.evaluate(
+        ({ gpu, reversed }) => window.scalarVolumeProbe(gpu, reversed),
+        { gpu: info.project.name === "webgpu", reversed },
+      );
+      for (const row of results) {
+        expect(row.visible, JSON.stringify(row)).toBeGreaterThan(8);
+        if (row.placement === "front" || row.placement === "inside")
+          expect(row.green).toBeGreaterThan(30);
+        if (row.placement === "behind") {
+          expect(row.volumePixels).toBeGreaterThan(30);
+          expect(row.depthVisibility, JSON.stringify(row)).toEqual([
+            true,
+            false,
+          ]);
+        }
+        expect(Math.abs(row.actualGreen - row.green)).toBeLessThanOrEqual(1);
+        expect(row.bad, JSON.stringify(row)).toBeLessThanOrEqual(3);
+        expect(row.mean, JSON.stringify(row)).toBeLessThan(1.2);
+      }
     }
   });
   test("hashed transparency matches r187 layer populations and preserves repeatable depth coverage", async ({
