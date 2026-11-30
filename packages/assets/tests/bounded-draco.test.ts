@@ -526,6 +526,26 @@ describe("glTF KHR_draco_mesh_compression", () => {
       /differs from its accessor/,
     );
   });
+  it("carries an own __proto__ application semantic through Draco ID routing", async () => {
+    const doc = compressed((d) => {
+      const p = prim(d);
+      delete p.attributes.TEXCOORD_0;
+      delete p.extensions[EXT].attributes.TEXCOORD_0;
+      Object.defineProperty(p.attributes, "__proto__", {
+        value: 1,
+        enumerable: true,
+      });
+      Object.defineProperty(p.extensions[EXT].attributes, "__proto__", {
+        value: UV_ID,
+        enumerable: true,
+      });
+    });
+    const a = await load(doc, payload, { dracoDecoder: await make() });
+    expect(a.meshes[0].primitives[0].customAttributes?.[0]).toMatchObject({
+      semantic: "__proto__",
+      array: Float32Array.from(UV),
+    });
+  });
   it("is bit-identical to the uncompressed fixture", async () => {
     const decode = await make();
     const reference = await load(uncompressed, uncompressedBin);

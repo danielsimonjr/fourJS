@@ -4443,7 +4443,7 @@ function decodeDraco(
     `${at}.bufferView`,
   );
   const ids = asObject(body["attributes"], url, `${at}.attributes`);
-  const mapped: Record<string, number> = {};
+  const mapped = Object.create(null) as Record<string, number>;
   for (const key of Object.keys(ids)) {
     const id = ids[key];
     if (typeof id !== "number" || !Number.isInteger(id) || id < 0) {
