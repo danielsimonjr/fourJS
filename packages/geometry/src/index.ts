@@ -79,6 +79,10 @@ export {
   dodecahedronGeometry,
   polyhedronGeometry,
 } from "./polyhedron.js";
+export {
+  spherePatchGeometry,
+  type SpherePatchGeometryOptions,
+} from "./sphere-patch.js";
 export type { TorusKnotGeometryOptions } from "./torus-knot.js";
 export { torusKnotGeometry } from "./torus-knot.js";
 export type {

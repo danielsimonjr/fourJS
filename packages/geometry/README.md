@@ -298,3 +298,5 @@ uses the transported normal and binormal. The path supplies the extent and suppr
 the axial bevel. Both endpoints have caps by default; pass `capped: false` to open
 them. Path walls have flat triangle normals and world-projected UVs. The material
 indices are 0 for caps and 1 for walls.
+
+Use `spherePatchGeometry({ phiStart, phiLength, thetaStart, thetaLength })` for an open spherical sector with the r187 longitude and polar-angle conventions. For example, `{ phiLength: Math.PI, thetaLength: Math.PI / 2 }` covers half the longitudes of the northern hemisphere. The texture chart runs from north to south, with half-column offsets at the poles. The existing `sphereGeometry` factory retains its south-first grid for native full-sphere meshes.
