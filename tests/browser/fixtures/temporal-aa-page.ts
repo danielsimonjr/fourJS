@@ -1,8 +1,14 @@
+import { SSAARenderPass as ThreeSSAA } from "three/addons/postprocessing/SSAARenderPass.js";
 import * as THREE from "three";
 import { TAARenderPass } from "three/examples/jsm/postprocessing/TAARenderPass.js";
 import { BufferGeometry } from "@fourjs/geometry";
 import { UnlitMaterial } from "@fourjs/materials";
-import { Mesh, RenderTarget, TemporalAntialiasingPass } from "@fourjs/render";
+import {
+  Mesh,
+  RenderTarget,
+  TemporalAntialiasingPass,
+  SSAARenderPass,
+} from "@fourjs/render";
 import {
   registerEffectPipeline,
   registerNodeMaterialPipeline,
@@ -29,22 +35,22 @@ export async function probeTemporalAA(backend: "webgl" | "webgpu") {
   const g = new BufferGeometry({
     positions: new Float32Array([
       0,
-      0,
-      0,
-      edge,
-      0,
+      -2,
       0,
       edge,
-      8,
-      0,
-      0,
-      0,
+      -2,
       0,
       edge,
-      8,
+      10,
       0,
       0,
-      8,
+      -2,
+      0,
+      edge,
+      10,
+      0,
+      0,
+      10,
       0,
     ]),
   });
@@ -93,13 +99,65 @@ export async function probeTemporalAA(backend: "webgl" | "webgpu") {
       held = await frame(0);
     pass.reset();
     const reset = await frame(0);
+    const refFirst = reference(0),
+      refEnd = reference(5);
+    const spatial = new SSAARenderPass(),
+      ssaaRef = new ThreeSSAA(refScene, refCamera, 0, 0);
+    const hdr = new THREE.WebGLRenderTarget(8, 8, {
+      type: THREE.HalfFloatType,
+    });
+    const spatialFrames = [];
+    try {
+      for (const [level, unbiased, tiled] of [
+        [0, true, false],
+        [1, false, false],
+        [2, false, false],
+        [3, true, false],
+        [4, false, false],
+        [4, true, false],
+        [5, true, true],
+      ] as const) {
+        spatial.sampleLevel = ssaaRef.sampleLevel = level;
+        spatial.unbiased = ssaaRef.unbiased = unbiased;
+        if (tiled) {
+          c.setViewOffset(16, 8, 3.75, 0, 8, 8);
+          refCamera.setViewOffset(16, 8, 3.75, 0, 8, 8);
+        }
+        spatial.render(r, s, c, t);
+        ssaaRef.render(ref, hdr, read, 0, false);
+        const actual = new Uint8Array(await r.readPixels(t)),
+          oracle = new Uint16Array(actual.length);
+        ref.readRenderTargetPixels(hdr, 0, 0, 8, 8, oracle);
+        let max = 0;
+        for (let i = 0; i < actual.length; i++)
+          max = Math.max(
+            max,
+            Math.abs(
+              actual[i] -
+                Math.round(255 * THREE.DataUtils.fromHalfFloat(oracle[i])),
+            ),
+          );
+        spatialFrames.push({
+          level,
+          unbiased,
+          tiled,
+          max,
+          edge: actual[4 * (8 * 4 + 4)],
+        });
+      }
+    } finally {
+      spatial.dispose();
+      ssaaRef.dispose();
+      hdr.dispose();
+    }
     return {
+      spatialFrames,
       first,
       end,
       held,
       reset,
-      refFirst: reference(0),
-      refEnd: reference(5),
+      refFirst,
+      refEnd,
     };
   } finally {
     rg.dispose();
