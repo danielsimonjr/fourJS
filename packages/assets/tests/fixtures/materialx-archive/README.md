@@ -1,0 +1,1 @@
+The repository fixture `swatch.mtlx.zip` was authored with Python's standard-library zipfile writer using raw DEFLATE, a MaterialX 1.39 surface document and a two-pixel RGBA PNG encoded with zlib. The declared image filename includes a percent-encoded space. The r187 archive reader independently unpacks the files and resolves the texture for byte comparison.

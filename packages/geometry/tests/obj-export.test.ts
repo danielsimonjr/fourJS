@@ -1,3 +1,9 @@
+import { OBJExporter } from "three/addons/exporters/OBJExporter.js";
+import {
+  BufferGeometry as ThreeGeometry,
+  BufferAttribute,
+  Mesh as ThreeMesh,
+} from "three";
 import { Matrix4 } from "@fourjs/math";
 import { describe, expect, it } from "vitest";
 import { BufferGeometry, exportObj } from "../src/index.js";
@@ -99,4 +105,26 @@ it("writes one OBJ position pool across overlapping material slots and skips inc
   geometry.setDrawRange(5, 1);
   expect(exportObj([{ geometry, material: "single" }])).toBe("");
   geometry.dispose();
+});
+
+it("preserves distinct world vertices of a triangle far from the origin like r187", () => {
+  const translation = 2 ** 25;
+  const geometry = new BufferGeometry({ positions });
+  const reference = new ThreeMesh(
+    new ThreeGeometry().setAttribute(
+      "position",
+      new BufferAttribute(positions, 3),
+    ),
+  );
+  reference.position.x = translation;
+  reference.updateMatrixWorld();
+  const vertices = (obj: string) =>
+    obj.split("\n").filter((line) => line.startsWith("v "));
+  const written = vertices(
+    exportObj([
+      { geometry, transform: new Matrix4().makeTranslation(translation, 0, 0) },
+    ]),
+  );
+  expect(written).toEqual(vertices(new OBJExporter().parse(reference)));
+  expect(new Set(written).size).toBe(3);
 });

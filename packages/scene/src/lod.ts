@@ -80,7 +80,9 @@ export class LOD extends Group {
 
   /** Index selected for this camera or, when omitted, for the most recently updated camera. */
   getCurrentLevel(camera?: Node): number {
-    const active = camera ? this.#active.get(camera) : this.#last;
+    const active =
+      (camera ? this.#active.get(camera) : this.#last) ??
+      (!this.autoUpdate ? this.initialLevel?.id : undefined);
     return Math.max(
       0,
       this.#levels.findIndex((level) => level.node.id === active),

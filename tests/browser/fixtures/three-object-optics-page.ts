@@ -47,6 +47,16 @@ async function sample(backend: "webgl" | "webgpu") {
   s.add(spot.target);
   const hemisphere = new THREE.HemisphereLight(0xffffff, 0x222222, 2);
   hemisphere.position.set(0, 0, 1);
+  const multiple = new THREE.Group();
+  for (const [sky, ground, x, y, z] of [
+    [0xff3322, 0x112244, 1, 0, 0.4],
+    [0x33ff22, 0x221144, -1, 3, -1],
+    [0x2244dd, 0x992255, 0, -1, 2],
+  ]) {
+    const hemi = new THREE.HemisphereLight(sky, ground, 2);
+    hemi.position.set(x, y, z);
+    multiple.add(hemi);
+  }
   const rows: number[][] = [];
   try {
     for (const light of [
@@ -57,6 +67,7 @@ async function sample(backend: "webgl" | "webgpu") {
       bright,
       ...authored,
       spot,
+      multiple,
     ]) {
       s.add(light);
       s.updateMatrixWorld(true);

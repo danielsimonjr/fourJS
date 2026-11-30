@@ -48,3 +48,19 @@ it("uses the active hysteresis band for CPU picking and validates it on registra
   for (const h of [-0.1, 1.1, NaN])
     expect(() => lod.addLevel(far, 10, h)).toThrow();
 });
+
+it("reports an authored frozen level until the requested camera has a selection", () => {
+  const lod = new LOD(),
+    near = new Group(),
+    far = new Group(),
+    camera = new Group();
+  lod.addLevel(near, 0).addLevel(far, 8);
+  lod.autoUpdate = false;
+  expect(lod.getCurrentLevel(camera)).toBe(0);
+  lod.initialLevel = far;
+  expect(lod.getCurrentLevel()).toBe(1);
+  expect(lod.getCurrentLevel(camera)).toBe(1);
+  lod.update(camera);
+  expect(lod.getCurrentLevel(camera)).toBe(0);
+  expect(lod.getCurrentLevel(new Group())).toBe(1);
+});
