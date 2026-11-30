@@ -183,7 +183,11 @@ export {
 
 export { createSmoothTrack, type SmoothTrackEnding } from "./smooth-track.js";
 
-export { serializeAnimationClip, parseAnimationClip } from "./clip-json.js";
+export {
+  serializeAnimationClip,
+  parseAnimationClip,
+  type AnimationTrackCodec,
+} from "./clip-json.js";
 
 export { animationBinding, type AnimationBindingTarget } from "./binding.js";
 export { SceneAnimationTarget } from "./scene-target.js";
