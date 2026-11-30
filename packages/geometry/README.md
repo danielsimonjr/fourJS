@@ -327,3 +327,5 @@ For straight extrusions, `depthOrigin: "start"` places the body from Z=0 to `dep
 Set `extrudePath.closed` on a closed 3D curve to distribute residual orientation twist around the loop. This aligns asymmetric outlines and holes at the seam. The `capped` option still controls cap generation.
 
 `signedContourArea(points)` measures a closed XY contour in squared coordinate units. Counterclockwise contours have positive area. `isContourClockwise(points)` tests for negative area. Both accept open or explicitly closed point arrays. Self-intersecting contours yield algebraic signed area.
+
+`expandStroke(..., { lineJoin: "miter-clip", miterLimit, ... })` truncates the outer miter when its length exceeds the limit. Both turn directions retain the clipped face. The r187 SVGLoader reference emits degenerate triangles on one turn direction in the clipped case, so the mirrored test uses the reflected silhouette of its nondegenerate turn.
