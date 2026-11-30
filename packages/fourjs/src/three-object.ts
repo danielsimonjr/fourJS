@@ -1,3 +1,4 @@
+import { threeObjectOptics } from "./three-object-optics.js";
 import {
   parseThreeAnimationClip,
   setAnimationEulerRotation,
@@ -416,9 +417,7 @@ export function parseThreeObject(
           break;
         }
         default:
-          throw new RangeError(
-            "Unsupported Three Object node: " + String(d.type),
-          );
+          node = threeObjectOptics(d, nodes);
       }
       restoreNodeId(node, key);
       nodes.set(key, node);
@@ -427,7 +426,8 @@ export function parseThreeObject(
       node.name = typeof d.name === "string" ? d.name : "";
       node.visible = d.visible !== false;
       node.layers = finite(d.layers ?? 1) >>> 0;
-      if (d.userData !== undefined) node.metadata = { ...doc(d.userData) };
+      if (d.userData !== undefined)
+        node.metadata = { ...node.metadata, ...doc(d.userData) };
       setTransform(node, d);
       if (d.animations !== undefined)
         nodeAnimations.set(
