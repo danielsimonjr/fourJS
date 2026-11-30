@@ -258,7 +258,7 @@ export function parseThreeMaterial(
     vertexColors = bool("vertexColors", false),
     alphaHash = bool("alphaHash", false);
   const flatShading = bool("flatShading", false);
-  if (flatShading && (classic || basic)) fail("flatShading");
+  if (flatShading && basic) fail("flatShading");
   const config: StandardMaterialOptions = {
     flatShading,
     ...state,
@@ -424,6 +424,7 @@ export function parseThreeMaterial(
     const material = createClassicLightingMaterial({
       ...state,
       model: phong ? "phong" : "lambert",
+      flatShading,
       color: [baseColor[0], baseColor[1], baseColor[2]],
       specular,
       shininess,
