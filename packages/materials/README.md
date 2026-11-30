@@ -119,3 +119,5 @@ A shader texture sample accepts `.level(lod)` to select a mip level and `.bias(o
 ### Custom blending
 
 Assign a mode from `customBlending({ equation, src, dst, equationAlpha, srcAlpha, dstAlpha, constant })` to a material’s `blendMode`. Omitted alpha settings inherit the RGB settings. The constant is an RGBA tuple in the range 0 to 1. WebGL2 requires RGB source and destination factors to use the same kind of constant when both use one. The mode is immutable and can be shared. Assign another mode to change the blend state between draws. Set `transparent` when the material needs transparent draw ordering.
+
+Use `sample.grad(dx, dy)` to select a mip from explicit spatial gradients in the fragment stage. Supply two `vec2` gradients for a 2D or array texture and two `vec3` gradients for a volume or cube. An array sample still takes its layer from the coordinate’s third component.

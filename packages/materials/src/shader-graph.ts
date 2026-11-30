@@ -168,6 +168,7 @@ export type ShaderNode =
       readonly uv: ShaderNodeId;
       readonly level?: ShaderNodeId;
       readonly bias?: ShaderNodeId;
+      readonly grad?: readonly [ShaderNodeId, ShaderNodeId];
     }
   /** Projects an object-space position and normal onto a view-oriented capture sphere. */
   | {
@@ -500,6 +501,7 @@ export function forEachShaderNodeReference(
       visit(node.uv);
       if (node.level !== undefined) visit(node.level);
       if (node.bias !== undefined) visit(node.bias);
+      if (node.grad) for (const id of node.grad) visit(id);
       return;
     case "compose":
       for (const part of node.parts) {
@@ -855,6 +857,24 @@ function analyzeGraph(
           (graph.domain === "screen" && dimension !== "2d")
         )
           refuse(index, "unsupported texture dimension for this shader domain");
+        if (node.grad !== undefined) {
+          if (
+            lod !== undefined ||
+            !Array.isArray(node.grad) ||
+            node.grad.length !== 2
+          )
+            refuse(
+              index,
+              "texture grad requires exactly two gradients and cannot be combined with a level or bias",
+            );
+          const gradientType =
+            dimension === "2d" || dimension === "array" ? "vec2" : "vec3";
+          for (const id of node.grad) {
+            requireReference(id, index, "texture gradient");
+            if (types[id] !== gradientType)
+              refuse(index, "texture gradient must be " + gradientType);
+          }
+        }
         const expected = dimension === "2d" ? "vec2" : "vec3";
         if (types[node.uv] !== expected) {
           refuse(
@@ -1158,7 +1178,7 @@ function analyzeGraph(
     ) {
       refuse(
         index,
-        "implicit and biased texture nodes cannot feed positionOffset (the vertex stage requires an explicit mip level)",
+        "implicit, biased and gradient texture nodes cannot feed positionOffset (the vertex stage requires an explicit mip level)",
       );
     }
     if (
@@ -1413,6 +1433,8 @@ export function freezeShaderGraph(graph: ShaderGraph): ShaderGraph {
       Object.freeze(node.parts);
     } else if (node.kind === "ternary") {
       Object.freeze(node.inputs);
+    } else if (node.kind === "texture" && node.grad) {
+      Object.freeze(node.grad);
     }
     Object.freeze(node);
   }

@@ -98,3 +98,19 @@ it("declares an explicit vertex sampler and emits biased fragment lookup", () =>
   expect(emitted.vertex).toContain("textureLod(s_coarse, n0, n1)");
   expect(emitted.fragment).toContain("texture(s_detail, n0, n1)");
 });
+
+it("emits explicit gradients after the spatial coordinates", () => {
+  const graph: ShaderGraph = {
+    domain: "screen",
+    nodes: [
+      { kind: "attribute", name: "uv" },
+      { kind: "constant", type: "vec2", value: [1, 0] },
+      { kind: "constant", type: "vec2", value: [0, 1] },
+      { kind: "texture", name: "map", uv: 0, grad: [1, 2] },
+    ],
+    color: 3,
+  };
+  expect(emitShaderGraphGlsl(graph).fragment).toContain(
+    "textureGrad(s_map, n0, n1, n2)",
+  );
+});
