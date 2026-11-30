@@ -1,0 +1,206 @@
+import { readFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
+import { ShaderGraphBuilder } from "@fourjs/materials";
+
+const types = new Set(["float", "vec2", "vec3", "vec4"]);
+const unary = new Set([
+  "abs",
+  "acos",
+  "asin",
+  "atan",
+  "ceil",
+  "cos",
+  "degrees",
+  "exp",
+  "exp2",
+  "floor",
+  "fract",
+  "length",
+  "log",
+  "log2",
+  "normalize",
+  "radians",
+  "sign",
+  "sin",
+  "sqrt",
+  "tan",
+]);
+const binary = new Set([
+  "cross",
+  "distance",
+  "dot",
+  "max",
+  "min",
+  "mod",
+  "pow",
+  "reflect",
+  "step",
+]);
+const infix = new Map([
+  ["+", ["add", 1]],
+  ["-", ["subtract", 1]],
+  ["*", ["multiply", 2]],
+  ["/", ["divide", 2]],
+]);
+const token =
+  /\s+|\/\/[^\r\n]*|\/\*[\s\S]*?\*\/|(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|[A-Za-z_]\w*|[+*/=,;().{}-]/y;
+
+/** Compile trusted GLSL authoring text to a closed, validated native screen-effect graph. */
+export function transpileGlsl(source) {
+  const lexer = new RegExp(token);
+  const builder = new ShaderGraphBuilder("screen");
+  const names = new Map();
+  let cursor = 0,
+    start = 0,
+    current;
+  function fail(message) {
+    const lines = source.slice(0, start).split("\n");
+    throw new SyntaxError(
+      `GLSL ${lines.length}:${lines.at(-1).length + 1}: ${message}`,
+    );
+  }
+  function advance() {
+    while (cursor < source.length) {
+      start = cursor;
+      lexer.lastIndex = cursor;
+      const match = lexer.exec(source);
+      if (!match) fail("unsupported token");
+      cursor = lexer.lastIndex;
+      current = match[0];
+      if (!/^\s|^\/\/|^\/\*/.test(current)) return;
+    }
+    start = cursor;
+    current = "";
+  }
+  function take(value) {
+    if (current !== value) return false;
+    advance();
+    return true;
+  }
+  function expect(value) {
+    if (!take(value)) fail("expected " + value);
+  }
+  function identifier() {
+    if (!/^[A-Za-z_]\w*$/.test(current)) fail("expected an identifier");
+    const name = current;
+    advance();
+    return name;
+  }
+  function type() {
+    if (!types.has(current)) fail("expected float or vector type");
+    return identifier();
+  }
+  function bind(name, value) {
+    if (names.has(name)) fail("duplicate variable " + name);
+    names.set(name, value);
+  }
+  function call(name, args) {
+    if (types.has(name) && name !== "float") {
+      if (args.length === 1 && builder.typeOf(args[0]) === "float")
+        args = Array(Number(name[3])).fill(args[0]);
+      return builder[name](...args);
+    }
+    if (unary.has(name) && args.length === 1)
+      return builder.unary(name, args[0]);
+    if (binary.has(name) && args.length === 2)
+      return builder.binary(name, ...args);
+    if (name === "mix" && args.length === 3) return builder.mix(...args);
+    if (["clamp", "smoothstep"].includes(name) && args.length === 3)
+      return builder.ternary(name, ...args);
+    fail("unsupported function or argument count: " + name);
+  }
+  function atom() {
+    let result;
+    if (take("-")) return builder.unary("negate", atom());
+    if (take("+")) return atom();
+    if (take("(")) {
+      result = expression();
+      expect(")");
+    } else if (/^(?:\d|\.\d)/.test(current)) {
+      result = builder.constant(Number(current));
+      advance();
+    } else {
+      const name = identifier();
+      if (take("(")) {
+        const args = [];
+        if (!take(")")) {
+          do {
+            args.push(expression());
+          } while (take(","));
+          expect(")");
+        }
+        result = call(name, args);
+      } else {
+        result = names.get(name);
+        if (!result) fail("unknown variable " + name);
+      }
+    }
+    while (take(".")) {
+      const pattern = identifier();
+      if (!/^(?:[xyzw]{1,4}|[rgba]{1,4}|[stpq]{1,4})$/.test(pattern))
+        fail("invalid swizzle");
+      result = result.swizzle(
+        pattern.replace(
+          /[rgbastpq]/g,
+          (c) => "xyzw"[("rgba".includes(c) ? "rgba" : "stpq").indexOf(c)],
+        ),
+      );
+    }
+    return result;
+  }
+  function expression(minimum = 0) {
+    let result = atom();
+    while (infix.has(current)) {
+      const [op, precedence] = infix.get(current);
+      if (precedence < minimum) break;
+      advance();
+      result = builder.binary(op, result, expression(precedence + 1));
+    }
+    return result;
+  }
+  advance();
+  while (take("uniform")) {
+    const declared = type(),
+      name = identifier();
+    expect(";");
+    bind(name, builder.uniform(name, declared));
+  }
+  expect("vec4");
+  expect("shade");
+  expect("(");
+  expect("vec2");
+  bind(identifier(), builder.uv());
+  expect(")");
+  expect("{");
+  while (current !== "return") {
+    const declared = type(),
+      name = identifier();
+    expect("=");
+    const value = expression();
+    expect(";");
+    if (builder.typeOf(value) !== declared)
+      fail("initializer type differs for " + name);
+    bind(name, value);
+  }
+  expect("return");
+  builder.output.color = expression();
+  expect(";");
+  expect("}");
+  if (current) fail("unexpected trailing input");
+  return builder.graph();
+}
+
+if (
+  process.argv[1] &&
+  import.meta.url === pathToFileURL(process.argv[1]).href
+) {
+  if (process.argv.length !== 3)
+    throw new Error("Usage: node tools/transpile-glsl.mjs input.glsl");
+  console.log(
+    JSON.stringify(
+      transpileGlsl(readFileSync(process.argv[2], "utf8")),
+      null,
+      2,
+    ),
+  );
+}
