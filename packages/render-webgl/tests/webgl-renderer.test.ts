@@ -12976,6 +12976,38 @@ describe("WebglRenderer — §60 node materials (RFC 0001)", () => {
     expect(gl.countOf("drawArrays")).toBe(1);
   });
 
+  it("binds a cube sampler for the draw, releases the cube target and skips disposed cubes", async () => {
+    registerNodeMaterialPipeline();
+    const { renderer, gl, camera } = await initialized();
+    const root = createRoot();
+    const material = new TestNodeMaterial({
+      domain: "surface",
+      nodes: [
+        { kind: "constant", type: "vec3", value: [0, 0, 1] },
+        { kind: "texture", name: "map", dimension: "cube", uv: 0 },
+      ],
+      color: 1,
+    });
+    const texture = Object.assign(new TestTexture(1, 1), {
+      dimension: "cube",
+      depth: 6,
+      data: new Uint8Array(24),
+    });
+    material.textures.set("map", texture);
+    root.add(nodeRenderable(material));
+    gl.reset();
+    renderer.render(root, [createView(camera)]);
+    expect(gl.countOf("drawArrays")).toBe(1);
+    expect(gl.callsOf("bindTexture").map((c) => c.args)).toContainEqual([
+      GL.TEXTURE_CUBE_MAP,
+      null,
+    ]);
+    texture.dispose();
+    gl.reset();
+    renderer.render(root, [createView(camera)]);
+    expect(gl.countOf("drawArrays")).toBe(0);
+  });
+
   it("skips a node draw whose sampler is unbound or disposed — nothing at all", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     try {

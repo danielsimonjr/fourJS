@@ -40,6 +40,9 @@
  * "a JSON value must not become a different picture" in the material domain.
  */
 
+import type { TextureCache } from "./gl-texture.js";
+import type { RenderTargetCache } from "./gl-render-target.js";
+import type { TextureDrawTarget } from "./resolve-texture.js";
 import type { Matrix4 } from "@fourjs/math";
 import type {
   GraphEffect,
@@ -74,6 +77,17 @@ export type NodeItemMaterial = NodeRenderItem["material"];
  * per context; any number of materials share it.
  */
 export interface NodeMaterialProgram {
+  /** Resolve the current material's texture handles and bind targets before a surface draw. */
+  prepareTextures(
+    material: NodeItemMaterial,
+    textures: TextureCache,
+    targets: RenderTargetCache,
+    activeTarget: TextureDrawTarget | null,
+  ): boolean;
+  /** Bind the prepared samplers for the surface draw. */
+  bindTextures(): void;
+  /** Drop temporary cube, array and volume bindings after their draw. */
+  releaseLayeredTextures(): void;
   /** Uploads authored screen-pass uniforms in deterministic name order. */
   setScreenUniforms(uniforms: GraphEffect["uniforms"]): void;
   /**
