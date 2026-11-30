@@ -6,6 +6,8 @@ export type UsdValue =
 /** An attribute or relationship and its authored metadata. */
 export interface UsdProperty {
   readonly typeName: string;
+  /** Layer that authored a composed asset-valued property. */
+  readonly assetLayer?: string;
   readonly value?: UsdValue;
   readonly metadata: ReadonlyMap<string, UsdValue>;
 }
@@ -74,6 +76,11 @@ export function parseUsda(text: string, budget: ModelBudget): UsdLayer {
     if (token === "{") return fields("{", "}", depth + 1);
     if (/^[}\]),=]$/.test(token)) fail("Unexpected delimiter in USDA value.");
     const t = next();
+    if (t.startsWith("@") && token.startsWith("<"))
+      return new Map<string, UsdValue>([
+        ["assetPath", literal(t)],
+        ["primPath", literal(next())],
+      ]);
     if (t === "true" || t === "false") return t === "true";
     if (t === "None") return null;
     return /^[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?$/i.test(t)
