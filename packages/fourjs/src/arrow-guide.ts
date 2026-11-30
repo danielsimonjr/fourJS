@@ -21,7 +21,7 @@ export class ArrowGuide extends Group {
   readonly material: UnlitMaterial;
   constructor(options: ArrowGuideOptions = {}) {
     super();
-    const { origin = { x: 0, y: 0, z: 0 }, direction = { x: 0, y: 1, z: 0 } } =
+    const { origin = { x: 0, y: 0, z: 0 }, direction = { x: 0, y: 0, z: 1 } } =
       options;
     if (![origin.x, origin.y, origin.z].every(Number.isFinite))
       throw new RangeError("Arrow origin must be finite.");
@@ -36,7 +36,7 @@ export class ArrowGuide extends Group {
       this.material,
     );
     this.head = new Mesh(
-      coneGeometry({ radius: 0.5, height: 1, radialSegments: 8 }),
+      coneGeometry({ radius: 0.5, height: 1, radialSegments: 5 }),
       this.material,
     );
     this.setLength(options.length ?? 1, options.headLength, options.headWidth);
@@ -64,7 +64,7 @@ export class ArrowGuide extends Group {
   setLength(
     length: number,
     headLength = length * 0.2,
-    headWidth = headLength * 0.4,
+    headWidth = headLength * 0.2,
   ): this {
     if (
       ![length, headLength, headWidth].every(
