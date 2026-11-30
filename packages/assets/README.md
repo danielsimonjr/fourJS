@@ -130,6 +130,10 @@ Tiled, multipart, deep, subsampled and other compression modes are unsupported.
 
 Pass `MeshoptDecoder` from `meshoptimizer/decoder` as `createGltfLoader({ meshoptDecoder: MeshoptDecoder })` to read `KHR_meshopt_compression` and `EXT_meshopt_compression`. Decoded bytes flow through the usual geometry, skin, animation and image accessors. The loader uses available fallback data for optional compression when the decoder is omitted or unsupported. `maximumDecodedBytes` caps the sum of decoded views in a document and defaults to `maximumBytes` for meshopt.
 
+## Instanced glTF meshes
+
+The glTF loader decodes `EXT_mesh_gpu_instancing` node transforms, instance colors and application-defined attributes. Integer rotation accessors use their normalized values.
+
 ## Quantized glTF meshes
 
 `createGltfLoader()` recognizes `KHR_mesh_quantization` and expands the supported integer position, normal, tangent and UV encodings to native float streams. Node transforms, inverse bind matrices and texture transforms carry authored dequantization. Signed position, normal and tangent morph offsets are applied to the base geometry.
@@ -261,6 +265,8 @@ edges are unsupported. AMF names may combine escaped XML text and literal CDATA 
 ## TIFF images
 
 `createTiffTextureLoader()` reads the first image of classic TIFF files. It supports tiled and stripped storage, separate planes, grayscale, RGB, palette and CMYK pixels, associated alpha, and 1–16-bit unsigned integer samples. Raw, PackBits, LZW and Deflate blocks are supported, including horizontal prediction and image orientation.
+
+For TIFF compression 7, pass a JPEG-to-RGBA8 decoder as `decodeJpeg`. The loader joins any shared JPEG tables and verifies the JPEG block dimensions before calling the decoder. Grayscale and YCbCr JPEG blocks are supported.
 
 ## DDS textures
 

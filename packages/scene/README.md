@@ -58,3 +58,9 @@ Register distance levels with `lod.addLevel(node, distance, hysteresis)`. Hyster
 `new RectAreaLight({ width: 2, height: 0.5, intensity: 3, color: [1, 0.8, 0.6] })` creates a one-sided, uniformly emitting panel. The panel occupies its local XY plane and shines along local −Z. Its width and height are full side lengths. Rotation and parent scaling transform the emitting rectangle. Intensity is linear radiance per unit projected area, so doubling the area doubles the total emitted flux.
 
 WebGL2 and WebGPU integrate the finite emitter against Lambert and Standard material lobes using sixteen Gaussian quadrature samples per fragment. Each rectangle occupies one of the eight positional-light slots. Very close receivers and nearly mirror-smooth highlights can reveal the finite sampling density. The direct-light pass integrates unshadowed emission.
+
+## Photometric spotlights
+
+Enable `registerGlIesLights()` or `registerWebgpuIesLights()` before initializing the corresponding native renderer. Load a luminaire with `createIesLoader()` and assign `light.iesMap = createIesTexture(profile)` to a `SpotLight`. Set `light.intensity = profile.peakCandela` to restore the file's measured brightness, or choose another peak intensity. The map replaces the analytic cone ramp. Distance falloff, range, light color and shadow settings still apply. Assign `null` to restore the cone.
+
+Polar angle runs from the local −Z axis to its opposite. At a fixed polar angle, azimuth progresses from local −X through −Y, +X and +Y. Azimuth repeats across the seam. The light's world transform rotates the pattern. Both Lambert and Standard materials sample its full resolution, including distinct profiles on multiple lamps. Scene documents reference profile textures through the texture catalog.

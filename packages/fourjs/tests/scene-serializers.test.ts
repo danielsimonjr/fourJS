@@ -2009,6 +2009,32 @@ describe("registerRenderSerializers — defensive reads", () => {
       10, 10, 1,
     ]);
   });
+  it("retains the catalog reference of a photometric spotlight", () => {
+    const map = new Texture({
+      width: 1,
+      height: 1,
+      format: "rgba16float",
+      data: new Uint8Array(8),
+    });
+    const support = registerRenderSerializers({
+      textures: { keyOf: () => "fixture", get: () => map },
+    });
+    const lamp = new SpotLight({ iesMap: map });
+    const data = support.write.nodeDataOf(lamp);
+    expect(
+      (
+        support.read.nodeFactory({
+          type: SPOT_LIGHT_NODE_TYPE,
+          data,
+        }) as SpotLight
+      ).iesMap,
+    ).toBe(map);
+    expect(() => io.write.nodeDataOf(lamp)).toThrow(/textures/);
+    expect(() =>
+      io.read.nodeFactory({ type: SPOT_LIGHT_NODE_TYPE, data }),
+    ).toThrow(/textures/);
+    map.dispose();
+  });
   it("round-trips a world-space diffuse probe", () => {
     const probe = new LightProbe(undefined, 2);
     probe.sh.coefficients[7].set(-1, 0.5, 2);
