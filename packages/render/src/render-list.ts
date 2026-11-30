@@ -138,7 +138,7 @@ import {
   particleQuadGeometry,
 } from "./particles.js";
 import { Renderable } from "./renderable.js";
-import { groupClipping, materialClippers } from "./world-clip-registry.js";
+import { worldClipping } from "./world-clip-registry.js";
 import type { ScissorRect } from "./scissor.js";
 import type { SpriteFrame } from "./sprite.js";
 
@@ -1014,7 +1014,6 @@ function itemAt(
     };
     pool.items[index] = item;
   }
-  item.shadowDraw = undefined;
   return item;
 }
 
@@ -1223,15 +1222,6 @@ function interpolatedWorldOf(node: Node): Matrix4 {
     paletteWorldScratch,
   );
   return paletteWorldScratch;
-}
-
-/** Parent transforms already composed by writeWorldMatrix in this interpolated traversal. */
-function interpolatedClipWorld(node: Node): Matrix4 {
-  return poseMemo.get(node)!.matrix;
-}
-
-function currentClipWorld(node: Node): Matrix4 {
-  return node.transform.worldMatrix;
 }
 
 /**
@@ -1665,12 +1655,12 @@ function collect(
           item.paletteTexture =
             (node as SkinnedDrawable).skinningMode === "texture";
         }
-        materialClippers.get(material)?.(node, item);
-        groupClipping.apply?.(
+        item.shadowDraw = worldClipping.apply?.(
           node,
-          item as MutableRenderItem & RenderItem,
-          poses === null ? currentClipWorld : interpolatedClipWorld,
-        );
+          item,
+          material,
+          poses === null ? undefined : poseMemo,
+        ) as RenderItem | undefined;
         // The one cast in the module, and the only place the `kind`/`material`
         // correlation is established: both were just written from the same node, so
         // a "sprite" item carries a `SpriteMaterial`, a "lit" item a `LitMaterial`,

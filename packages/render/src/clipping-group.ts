@@ -1,10 +1,13 @@
 import type { Matrix4, Plane } from "@fourjs/math";
 import { Group, type Node, type NodeOptions } from "@fourjs/scene";
-import { groupClipping, type WorldClipDraw } from "./world-clip-registry.js";
-import { GeometryClipper } from "./world-clipping.js";
-import type { RenderItem } from "./render-list.js";
+import type { WorldClipDraw } from "./world-clip-registry.js";
+import {
+  GeometryClipper,
+  groupClipping,
+  enableWorldClipping,
+} from "./world-clipping.js";
 
-type ClipItem = RenderItem & WorldClipDraw;
+type ClipItem = WorldClipDraw & { castShadow: boolean };
 
 /** A group whose world-space planes clip the mesh draws in its subtree. */
 export class ClippingGroup extends Group {
@@ -23,14 +26,16 @@ export class ClippingGroup extends Group {
 
   constructor(options: NodeOptions = {}) {
     super(options);
-    groupClipping.apply = ClippingGroup.#clip;
+    enableWorldClipping();
+    groupClipping.apply = (node, item, _material, poses) =>
+      ClippingGroup.#clip(node, item, poses);
   }
 
   static #clip(
     this: void,
     node: Node,
     item: ClipItem,
-    worldOf: (node: Node) => Matrix4,
+    poses?: WeakMap<Node, { matrix: Matrix4 }>,
   ) {
     let first = node.parent;
     while (first && !(first instanceof ClippingGroup)) first = first.parent;
@@ -49,7 +54,9 @@ export class ClippingGroup extends Group {
       )
         continue;
       const transform =
-        parent.planeSpace === "local" ? worldOf(parent) : undefined;
+        parent.planeSpace === "local"
+          ? (poses?.get(parent)?.matrix ?? parent.transform.worldMatrix)
+          : undefined;
       const planes = transform
         ? parent.clippingPlanes.map((plane) =>
             plane.clone().applyMatrix4(transform),
@@ -65,8 +72,9 @@ export class ClippingGroup extends Group {
       }
     }
     if (!union.length && !intersection.length) return;
+    let caster: ClipItem | undefined;
     if (item.castShadow && separateCaster) {
-      const caster = { ...item };
+      caster = { ...item };
       // Even a full caster needs the animated vertices when the shadow pipeline
       // receives a rigid geometry stream instead of morph target attributes.
       const bakeMorph =
@@ -75,10 +83,10 @@ export class ClippingGroup extends Group {
         !!caster.morphWeights?.length;
       owner.#shadow[0].apply(node, caster, shadowUnion, false, bakeMorph);
       owner.#shadow[1].apply(node, caster, shadowIntersection, true);
-      item.shadowDraw = caster;
     }
     owner.#color[0].apply(node, item, union, false);
     owner.#color[1].apply(node, item, intersection, true);
+    return caster;
   }
 
   /** Releases the group's generated geometry and clears its planes. */

@@ -1,7 +1,24 @@
 import { BufferGeometry, CpuSkinning } from "@fourjs/geometry";
 import type { Material } from "@fourjs/materials";
 import type { Plane } from "@fourjs/math";
-import { materialClippers, type WorldClipDraw } from "./world-clip-registry.js";
+import { worldClipping, type WorldClipDraw } from "./world-clip-registry.js";
+
+const materialClippers = new WeakMap<
+  Material,
+  (node: object, draw: WorldClipDraw) => void
+>();
+type ApplyClip = NonNullable<typeof worldClipping.apply>;
+/** Registers the optional group pass after per-material primitive clipping. */
+export const groupClipping: { apply?: ApplyClip } = {};
+
+/** Installs mesh clipping on first use; applications without planes omit the implementation. */
+export function enableWorldClipping(): void {
+  worldClipping.apply = applyWorldClipping;
+}
+const applyWorldClipping: ApplyClip = (node, item, material, poses) => {
+  materialClippers.get(material)?.(node, item);
+  return groupClipping.apply?.(node, item, material, poses);
+};
 
 type Vertex = number[];
 type Polygon = Vertex[];
@@ -158,6 +175,7 @@ export function setMaterialClippingPlanes(
     );
   if (mode !== "union" && mode !== "intersection")
     throw new RangeError("Unknown clipping mode.");
+  enableWorldClipping();
   const clipper = new GeometryClipper();
   const apply = (node: object, draw: WorldClipDraw) =>
     clipper.apply(node, draw, planes, mode === "intersection");

@@ -11,17 +11,12 @@ export interface WorldClipDraw {
   jointMatrices: Float32Array;
 }
 
-/** Only materials with an attached clipping controller enter the geometry path. */
-export const materialClippers = new WeakMap<
-  Material,
-  (node: object, draw: WorldClipDraw) => void
->();
-
-/** Optional scene-group clipping installed by the first ClippingGroup. */
-export const groupClipping: {
+/** Optional mesh clipping installed when a material or group first supplies planes. */
+export const worldClipping: {
   apply?: (
     node: import("@fourjs/scene").Node,
-    item: import("./render-list.js").RenderItem & WorldClipDraw,
-    worldOf: (node: import("@fourjs/scene").Node) => Matrix4,
-  ) => void;
+    item: WorldClipDraw & { castShadow: boolean },
+    material: Material,
+    poses?: WeakMap<import("@fourjs/scene").Node, { matrix: Matrix4 }>,
+  ) => WorldClipDraw | undefined;
 } = {};
