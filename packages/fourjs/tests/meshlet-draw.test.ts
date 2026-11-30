@@ -1,3 +1,4 @@
+import { Vector3 } from "@fourjs/math";
 import { expect, it } from "vitest";
 import {
   buildMeshletLODs,
@@ -31,7 +32,7 @@ it("submits visible clusters through a native indexed mesh, with independent cam
   draw.update(camera, 256, { cullBackfaces: true });
   expect(draw.mesh.geometry.indices).toBe(indices);
   expect(other.mesh.geometry.drawCount).toBe(6);
-  draw.mesh.transform.rotation.setFromAxisAngle({ x: 0, y: 1, z: 0 }, Math.PI);
+  draw.mesh.transform.rotation.setFromAxisAngle(new Vector3(0, 1, 0), Math.PI);
   draw.update(camera, 256, { cullBackfaces: true });
   expect(draw.visibleCount).toBe(0);
   draw.mesh.transform.scale.set(-1, 1, 1);
