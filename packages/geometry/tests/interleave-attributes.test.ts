@@ -55,3 +55,24 @@ it("gathers repeated records as one buffer and preserves row padding", () => {
   expect(() => remapVertexStream(stream, [3])).toThrow(RangeError);
   expect(remapVertexStream(interleaveAttributes([]), []).bytes).toHaveLength(0);
 });
+
+it("remaps sliced, clamped and multi-byte arrays without reading neighboring records", () => {
+  const a = Uint8ClampedArray.of(255, 10, 20, 30, 40, 244);
+  const out = remapVertexStream(
+    { array: a.subarray(1, 5), width: 2 },
+    [1, 1, 0],
+  );
+  expect(out.array).toBeInstanceOf(Uint8ClampedArray);
+  expect([...out.array]).toEqual([30, 40, 30, 40, 10, 20]);
+  const packed = interleaveAttributes([{ array: a.subarray(1, 5), width: 2 }]);
+  const sliced = packed.bytes.subarray(4);
+  expect([
+    ...deinterleaveAttribute(
+      remapVertexStream({ ...packed, bytes: sliced }, [0, 0]),
+      0,
+    ).array,
+  ]).toEqual([30, 40, 30, 40]);
+  expect(() =>
+    remapVertexStream({ array: Float32Array.of(1), width: 0.5 }, [0]),
+  ).toThrow(RangeError);
+});

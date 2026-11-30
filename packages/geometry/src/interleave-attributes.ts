@@ -2,6 +2,7 @@
 export type VertexArray =
   | Int8Array
   | Uint8Array
+  | Uint8ClampedArray
   | Int16Array
   | Uint16Array
   | Int32Array
@@ -120,6 +121,15 @@ export function remapVertexStream(
   indices: ArrayLike<number>,
 ): InterleavedVertices | VertexStream {
   const packed = "bytes" in source;
+  if (
+    !packed &&
+    (!Number.isSafeInteger(source.width) ||
+      source.width < 1 ||
+      source.width > 16)
+  )
+    throw new RangeError("Invalid vertex attribute width.");
+  if (!Number.isSafeInteger(indices.length) || indices.length < 0)
+    throw new RangeError("Invalid vertex index count.");
   const stride = packed
     ? source.stride
     : source.width * source.array.BYTES_PER_ELEMENT;
@@ -133,7 +143,7 @@ export function remapVertexStream(
   if (!Number.isSafeInteger(stride) || stride <= 0 || input.length % stride) {
     if (
       packed &&
-      !stride &&
+      stride === 0 &&
       !source.fields.length &&
       !input.length &&
       !indices.length
