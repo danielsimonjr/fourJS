@@ -290,16 +290,31 @@ it.each(["ascii", "binary_little_endian", "binary_big_endian"] as const)(
         indices: new Uint16Array([1, 2, 0]),
       });
       const bytes = exportPly(
-        [{ geometry: source, properties: { temperature: [-2.5, 4, 12] } }],
+        [
+          {
+            geometry: source,
+            properties: {
+              temperature: Float32Array.of(-2.5, 4, 12),
+              id: Uint32Array.of(4294967295, 3, 7),
+            },
+          },
+        ],
         format,
       );
       const manager = new AssetManager({
         fetch: () => Promise.resolve(new Response(bytes)),
       });
-      const loader = createPlyLoader({ vertexProperties: ["temperature"] });
+      const loader = createPlyLoader({
+        vertexProperties: ["temperature", "id"],
+      });
       const asset = await manager.load("roundtrip.ply", loader);
       expect(asset.properties?.temperature).toEqual(
         new Float32Array(mode === "points" ? [4, 12, -2.5] : [-2.5, 4, 12]),
+      );
+      expect(asset.properties?.id).toEqual(
+        Uint32Array.from(
+          mode === "points" ? [3, 7, 4294967295] : [4294967295, 3, 7],
+        ),
       );
       const result = new BufferGeometry(asset);
       expect(result.mode).toBe(mode);

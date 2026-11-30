@@ -257,7 +257,7 @@ export {
   type GaussianSplatPlyAsset,
 } from "./gaussian-splat-ply.js";
 export { createPlyLoader } from "./ply.js";
-export type { PlyAsset, PlyLoaderOptions } from "./ply.js";
+export type { PlyAsset, PlyLoaderOptions, PlyPropertyArray } from "./ply.js";
 export {
   createRgbeLoader,
   type RgbeAsset,

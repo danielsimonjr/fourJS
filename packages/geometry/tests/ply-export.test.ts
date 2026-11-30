@@ -122,7 +122,7 @@ it("rejects incompatible topology, invalid placement, color components and mutat
 it("writes named scalar streams and omits selected built-in fields", () => {
   const geometry = triangle();
   const meshes = [
-    { geometry, properties: { temperature: [-3, 2, 6] } },
+    { geometry, properties: { temperature: Float32Array.of(-3, 2, 6) } },
     { geometry },
   ];
   const options = {

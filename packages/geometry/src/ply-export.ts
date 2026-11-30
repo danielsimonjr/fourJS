@@ -19,7 +19,25 @@ export interface PlyExportOptions {
   readonly excludeAttributes?: readonly ("color" | "normal" | "uv" | "index")[];
 }
 
+const scalarTypes = {
+  char: [Int8Array, "setInt8"],
+  uchar: [Uint8Array, "setUint8"],
+  short: [Int16Array, "setInt16"],
+  ushort: [Uint16Array, "setUint16"],
+  int: [Int32Array, "setInt32"],
+  uint: [Uint32Array, "setUint32"],
+  float: [Float32Array, "setFloat32"],
+  double: [Float64Array, "setFloat64"],
+} as const;
+type PropertyType = keyof typeof scalarTypes;
+function propertyType(values: ArrayLike<number>): PropertyType {
+  for (const name of Object.keys(scalarTypes) as PropertyType[])
+    if (values instanceof scalarTypes[name][0]) return name;
+  return "double";
+}
+
 interface Writer {
+  property(value: number, type: PropertyType): void;
   float(value: number): void;
   byte(value: number): void;
   index(value: number): void;
@@ -40,6 +58,7 @@ function createWriter(
       row.push(value);
     };
     return {
+      property: scalar,
       float: scalar,
       byte: scalar,
       index: scalar,
@@ -56,6 +75,11 @@ function createWriter(
   for (const c of header) data.setUint8(offset++, c.charCodeAt(0));
   const little = format === "binary_little_endian";
   return {
+    property(value, type) {
+      const [ArrayType, method] = scalarTypes[type];
+      data[method](offset, value, little);
+      offset += ArrayType.BYTES_PER_ELEMENT;
+    },
     float(value) {
       data.setFloat32(offset, value, little);
       offset += 4;
@@ -114,7 +138,7 @@ export function exportPly(
     throw new RangeError("Unknown PLY color storage type.");
   const exclude = new Set(options.excludeAttributes);
   const writeFaces = topology === "triangles" && !exclude.has("index");
-  const properties = new Set<string>();
+  const properties = new Map<string, PropertyType>();
   let vertices = 0,
     faces = 0,
     normals = false,
@@ -140,7 +164,13 @@ export function exportPly(
           throw new RangeError("Invalid or reserved PLY property name.");
         if (values.length !== geometry.vertexCount)
           throw new RangeError("PLY properties require one value per vertex.");
-        properties.add(name);
+        const type = propertyType(values);
+        properties.set(
+          name,
+          properties.has(name) && properties.get(name) !== type
+            ? "double"
+            : type,
+        );
       }
       let mirrored = false,
         normalMatrix: Matrix3 | undefined;
@@ -182,7 +212,11 @@ export function exportPly(
   if (colors)
     for (const name of ["red", "green", "blue", "alpha"])
       header.push("property " + colorType + " " + name);
-  for (const name of properties) header.push("property float " + name);
+  let propertyBytes = 0;
+  for (const [name, type] of properties) {
+    header.push("property " + type + " " + name);
+    propertyBytes += scalarTypes[type][0].BYTES_PER_ELEMENT;
+  }
   if (writeFaces)
     header.push(
       "element face " + faces,
@@ -193,7 +227,8 @@ export function exportPly(
     header.join("\n"),
     format,
     vertices *
-      (4 * (floatFields.length + properties.size) +
+      (4 * floatFields.length +
+        propertyBytes +
         (colors ? (colorType === "float" ? 16 : 4) : 0)) +
       faces * 13,
   );
@@ -237,12 +272,13 @@ export function exportPly(
           if (colorType === "float") writer.float(Math.fround(encoded));
           else writer.byte(Math.round(encoded * 255));
         }
-      for (const name of properties)
-        writer.float(
-          finiteFloat(
-            streams && Object.hasOwn(streams, name) ? streams[name][j] : 0,
-          ),
-        );
+      for (const [name, type] of properties) {
+        const value =
+          streams && Object.hasOwn(streams, name) ? streams[name][j] : 0;
+        if (!Number.isFinite(value))
+          throw new RangeError("Custom PLY properties must be finite.");
+        writer.property(value, type);
+      }
       writer.endRecord();
     }
   }

@@ -152,3 +152,5 @@ Use `boxLineGeometry({ width: 6, widthSegments: 3 })` to draw a box with rectang
 PLY export accepts named scalar vertex streams in each mesh’s `properties` map. Missing streams on other meshes default to zero. Pass `excludeAttributes` as the third argument to omit color, normal, UV or index data. Omitting indices writes triangle vertices as a point cloud.
 
 Set `colorType: "float"` to export PLY colors with sub-byte precision. RGB uses the sRGB transfer function and alpha stays linear.
+
+Custom PLY properties use the scalar type of the supplied typed array. Ordinary number arrays and fields with mixed types across meshes use double precision.

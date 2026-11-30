@@ -174,3 +174,14 @@ it("retains requested scalar properties through face-corner expansion and bounds
   await expect(load(["temperature"], 156)).rejects.toThrow();
   expect((await load([], 156)).properties).toBeUndefined();
 });
+
+it("preserves full-width PLY identifiers and double measurements", async () => {
+  const schema =
+    vertices.replace("vertex 3", "vertex 1") +
+    "\nproperty uint id\nproperty double measure";
+  const asset = await load(ascii(schema, "0 0 0 4294967295 1.0000000001"), {
+    vertexProperties: ["id", "measure"],
+  });
+  expect(asset.properties?.id).toEqual(Uint32Array.of(4294967295));
+  expect(asset.properties?.measure).toEqual(Float64Array.of(1.0000000001));
+});
