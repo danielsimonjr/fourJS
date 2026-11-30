@@ -163,18 +163,17 @@ export async function composeUsd(
             path;
           if (typeof arc === "string" && arc.startsWith("/")) path = arc;
           else {
+            const dictionary: ReadonlyMap<string, UsdValue> | undefined =
+              arc instanceof Map
+                ? (arc as ReadonlyMap<string, UsdValue>)
+                : undefined;
             const filePart =
-              typeof arc === "string"
-                ? arc
-                : arc instanceof Map
-                  ? arc.get("assetPath")
-                  : undefined;
+              typeof arc === "string" ? arc : dictionary?.get("assetPath");
             if (typeof filePart !== "string")
               return fail("Invalid USD composition target.");
             target = await get(resolve(filePart, file), [...stack, file]);
             external = true;
-            const explicit =
-              arc instanceof Map ? arc.get("primPath") : undefined;
+            const explicit = dictionary?.get("primPath");
             const defaultPrim = target.metadata.get("defaultPrim");
             path =
               explicit ??
