@@ -297,6 +297,7 @@ export {
 export { SkeletonGuide } from "./skeleton-guide.js";
 export { CCDGuide } from "./ccd-guide.js";
 export { StaticTriangleIndexHelper } from "./static-triangle-index-helper.js";
+export { CascadeShadowHelper } from "./cascade-shadow-helper.js";
 export { LightProbeGridHelper } from "./light-probe-grid-helper.js";
 export { createThreeAnimationLoader } from "./three-animation-loader.js";
 export { instantiateBvh, type BvhInstance } from "./bvh.js";
