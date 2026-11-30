@@ -1166,6 +1166,16 @@ export function registerGpuReadbackTest(): void {
       (b) => window.fourAlphaCutoffProbe!(b as "webgl" | "webgpu"),
       backend,
     );
+    expect(cutoff.overridden).toEqual([
+      [0, 255, 0, 255],
+      [0, 255, 0, 255],
+    ]);
+    expect(cutoff.protectedFront).toEqual([
+      [0, 255, 0, 255],
+      [255, 0, 0, 255],
+    ]);
+    expect(cutoff.overridePickedFront).toBe(true);
+    expect(cutoff.restored).toEqual(cutoff.masked);
     expect(cutoff.shadow[0][0]).toBeGreaterThan(160);
     expect(cutoff.shadow[1][0]).toBeLessThan(50);
     expect(cutoff.mirroredShadow[0][0]).toBeLessThan(50);

@@ -11,6 +11,10 @@ Named graph outputs may use interface inputs, constant colors and component-wise
 add, subtract, multiply, divide, power, minimum and maximum operations. Scalar
 operands broadcast across color components.
 
+MaterialX image nodes retain the resolved image URL, declared color space and
+primary or secondary texture coordinates. A constant factor can tint an image
+inside a named node graph.
+
 ## HDR JPEG XL
 
 Import `createJxlLoader` from `@fourjs/assets/jxl`. The returned first-frame
@@ -374,10 +378,20 @@ The loader reads ISO 21496-1 binary and Adobe XMP gain metadata, single- and thr
 
 `maximumBytes` limits the encoded file. `maximumDecodedBytes` limits the combined two decoded JPEGs and output texture before invoking the decoder. Both default to 64 MiB.
 
+### Rhino 3DM
+
+Pass an initialized `rhino3dm` 8.32.1 module to `createRhinoLoader(codec)`. The application can reuse one WebAssembly instance and configure its WASM location when deploying in a browser. Native triangle meshes retain their indices, normals and UVs. Point clouds retain positions, normals and linearized vertex colors. The loader uses stored display meshes for Brep faces and extrusions. Single points use the object's Rhino display color. Model units, axes, names, layer visibility and hierarchy are preserved. Objects without supported display geometry appear in `asset.skipped` by UUID. Curves, block instances, material textures and CAD tessellation are outside this loader's scope.
+
+`maximumBytes` limits the input archive. `maximumDecodedBytes` bounds numeric attribute storage extracted from the codec, including color conversion. OpenNURBS parses the archive in its own WASM memory before extracting those attributes.
+
 ## Wavefront material libraries
 
 Load an MTL file with `createMtlLoader()` and look up each OBJ draw range’s `material` in the returned map. Materials retain authored RGB values, shininess, opacity, optical density and illumination model. Texture bindings preserve filenames relative to the MTL file, UV offsets and scales, clamp mode, bump strength and sample range.
 
+## Autodesk FBX meshes and transforms
+
 Use `createFbxLoader()` to read object-space mesh definitions from ASCII or binary FBX 7.x.
 Each mesh carries its FBX identifier, name, control-point positions and triangulated
-indices. Binary meshes support 32-bit and 64-bit record offsets and raw or zlib-compressed arrays. Scene placement, surface layers and deformers require further decoding.
+indices. Binary meshes support 32-bit and 64-bit record offsets and raw or zlib-compressed arrays. Use `instantiateFbx(asset)` from `fourJS` to create model groups and mesh instances. Model IDs preserve exact integer identity, even when names repeat. The native hierarchy applies Euler rotation order, pre/post rotations, rotation and scaling pivots and offsets, and FBX scale inheritance. Geometry-only transforms affect each draw independently of its model’s children. Animation and deformers require further decoding.
+
+FBX meshes with geometry layers expose `renderGeometry`. Its indexed vertices split at authored normal, UV or colour seams. `controlPoints` maps every split vertex back to its original control point. The native scene consumes the first two named UV sets, supplied normals and linear RGBA vertex colours. `materialIndices` contains one FBX material slot per triangle when the file supplies a material layer.

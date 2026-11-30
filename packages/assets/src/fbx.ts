@@ -1,3 +1,10 @@
+import {
+  fbxLayerFields,
+  FbxLayerBuilder,
+  type FbxLayer,
+  type FbxRenderGeometry,
+} from "./fbx-layers.js";
+import { FbxModelTable, type FbxModel } from "./fbx-model.js";
 import { binaryFbxMeshes, isBinaryFbx } from "./fbx-binary.js";
 import type { AssetLoader } from "./asset-manager.js";
 import {
@@ -12,8 +19,19 @@ export interface FbxMesh {
   readonly id: string;
   readonly name: string;
   readonly mode: "triangles";
+  readonly renderGeometry?: FbxRenderGeometry;
   readonly positions: Float32Array;
   readonly indices: Uint32Array;
+}
+
+/** Static mesh definitions and scene placements from an FBX 7 document. */
+export interface FbxAsset {
+  readonly meshes: readonly FbxMesh[];
+  readonly models: readonly FbxModel[];
+  readonly materials: ReadonlyMap<
+    string,
+    import("./fbx-material.js").FbxMaterial
+  >;
 }
 
 /** One named FBX property list and its nested records. */
@@ -97,6 +115,7 @@ function buildMesh(
   coords: readonly string[] | Float64Array,
   polygons: readonly string[] | Int32Array,
   budget: ModelBudget,
+  layers: FbxLayer[],
 ): FbxMesh {
   if (coords.length % 3) reject("Invalid FBX vertex components.");
   budget.take(coords.length * 4);
@@ -110,7 +129,13 @@ function buildMesh(
     },
   );
   const indices: number[] = [];
-  const face: number[] = [];
+  const face: number[] = [],
+    drawFace: number[] = [];
+  const attr = layers.length
+    ? new FbxLayerBuilder(layers, positions, budget)
+    : undefined;
+  let poly = 0,
+    corner = 0;
   for (const value of polygons) {
     const index = Number(value);
     const point = index < 0 ? -1 - index : index;
@@ -122,6 +147,7 @@ function buildMesh(
       reject("Invalid FBX control point.");
     budget.take(8);
     face.push(point);
+    if (attr) drawFace.push(attr.corner(point, poly, corner++));
     if (index >= 0) continue;
     if (face.length < 3) reject("Incomplete FBX polygon.");
     splitMeshPolygon(
@@ -129,12 +155,26 @@ function buildMesh(
       positions,
       (polygon) => {
         budget.take((polygon.length - 2) * 36);
-        for (let i = 1; i + 1 < polygon.length; i++)
-          indices.push(polygon[0], polygon[i], polygon[i + 1]);
+        for (let i = 1; i + 1 < polygon.length; i++) {
+          const a = polygon[0],
+            b = polygon[i],
+            c = polygon[i + 1];
+          if (attr) {
+            attr.triangle(a, b, c, poly);
+            indices.push(
+              attr.controlPoint(a),
+              attr.controlPoint(b),
+              attr.controlPoint(c),
+            );
+          } else indices.push(a, b, c);
+        }
       },
       (n) => budget.take(n),
       reject,
+      attr ? drawFace : face,
     );
+    poly++;
+    drawFace.length = 0;
     face.length = 0;
   }
   if (face.length) reject("Unterminated FBX polygon.");
@@ -144,13 +184,14 @@ function buildMesh(
     mode: "triangles",
     positions,
     indices: new Uint32Array(indices),
+    renderGeometry: attr?.finish(),
   };
 }
 
 /** Loads static mesh definitions from ASCII and binary FBX 7.x files. */
 export function createFbxLoader(
   options: MeshLoaderOptions = {},
-): AssetLoader<{ readonly meshes: readonly FbxMesh[] }> {
+): AssetLoader<FbxAsset> {
   const settings = meshLoaderSettings(options, "FBX");
   return {
     name: "fbx",
@@ -160,15 +201,21 @@ export function createFbxLoader(
         reject("FBX exceeds maximumBytes.");
       if (!settings.decode) reject("FBX requires a text decoder.");
       const budget = new ModelBudget(settings.maximumDecodedBytes, "FBX");
-      if (isBinaryFbx(bytes))
+      const table = new FbxModelTable(budget);
+      if (isBinaryFbx(bytes)) {
+        const meshes = await binaryFbxMeshes(
+          bytes,
+          settings.decode,
+          budget,
+          buildMesh,
+          table,
+        );
         return {
-          meshes: await binaryFbxMeshes(
-            bytes,
-            settings.decode,
-            budget,
-            buildMesh,
-          ),
+          meshes,
+          models: table.finish(meshes),
+          materials: table.materials,
         };
+      }
       const roots = records(settings.decode(bytes), budget);
       const header = roots.find((node) => node.key === "FBXHeaderExtension");
       const version = Number(
@@ -181,7 +228,42 @@ export function createFbxLoader(
         reject("Missing FBX Objects.");
       const meshes: FbxMesh[] = [];
       for (const node of objects.children) {
+        if (node.key === "Model" || node.key === "Material") {
+          const props =
+            node.children
+              .find((n) => n.key === "Properties70")
+              ?.children.filter((n) => n.key === "P")
+              .map((n) => n.values) ?? [];
+          if (node.key === "Model") table.model(node.values, props);
+          else
+            table.material(
+              node.values,
+              node.children.find((n) => n.key === "ShadingModel")?.values[0] ??
+                "phong",
+              props,
+            );
+        }
         if (node.key !== "Geometry" || node.values[2] !== "Mesh") continue;
+        const layers: FbxLayer[] = [];
+        for (const l of node.children) {
+          const fields = fbxLayerFields(l.key);
+          if (!fields) continue;
+          const text = (k: string) =>
+            l.children.find((c) => c.key === k)?.values[0] ?? "";
+          const index = fields
+            .slice(1)
+            .find((k) => l.children.some((c) => c.key === k));
+          const mapping = text("MappingInformationType");
+          layers.push({
+            kind: l.key,
+            number: Number(l.values[0]),
+            name: text("Name"),
+            mapping,
+            reference: text("ReferenceInformationType"),
+            data: mapping === "NoMappingInformation" ? [] : array(l, fields[0]),
+            indices: index ? array(l, index) : undefined,
+          });
+        }
         meshes.push(
           buildMesh(
             node.values[0],
@@ -189,10 +271,18 @@ export function createFbxLoader(
             array(node, "Vertices"),
             array(node, "PolygonVertexIndex"),
             budget,
+            layers,
           ),
         );
       }
-      return { meshes };
+      for (const c of roots.find((n) => n.key === "Connections")?.children ??
+        [])
+        if (c.key === "C") table.connection(c.values);
+      return {
+        meshes,
+        models: table.finish(meshes),
+        materials: table.materials,
+      };
     },
   };
 }

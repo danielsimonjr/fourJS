@@ -1,4 +1,8 @@
-export { createMaterialXLoader, type MaterialXSurface } from "./materialx.js";
+export {
+  createMaterialXLoader,
+  type MaterialXImage,
+  type MaterialXSurface,
+} from "./materialx.js";
 /**
  * `@fourjs/assets` — the asset system (§76–78).
  *
@@ -184,6 +188,13 @@ export {
   probeWebp,
 } from "./image-probe.js";
 export type { ImageDimensions } from "./image-probe.js";
+export {
+  createRhinoLoader,
+  type RhinoAsset,
+  type RhinoObject,
+  type RhinoPrimitive,
+} from "./rhino.js";
+
 export {
   createPcdLoader,
   type PcdAsset,
@@ -386,7 +397,11 @@ export type {
   ColladaJoint,
   ColladaJointBinding,
 } from "./collada-kinematics.js";
-export { createFbxLoader, type FbxMesh } from "./fbx.js";
+export { createFbxLoader, type FbxMesh, type FbxAsset } from "./fbx.js";
+
+export type { FbxMaterial } from "./fbx-material.js";
+export type { FbxRenderGeometry } from "./fbx-layers.js";
+export type { FbxModel, FbxTransform } from "./fbx-model.js";
 
 export {
   createVrmlLoader,

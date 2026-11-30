@@ -1,6 +1,7 @@
 export { instantiateMaterialXSurface } from "./materialx.js";
 export { instantiateLwo, type LwoInstance } from "./lwo.js";
 export { ArrowGuide, type ArrowGuideOptions } from "./arrow-guide.js";
+export { instantiateFbx, type FbxInstance } from "./fbx.js";
 // The umbrella package (§98): one namespace per workspace package, plus the
 // §45 composition root, which is the only API `four` owns rather than re-exports.
 export * as core from "@fourjs/core";
@@ -261,6 +262,8 @@ export {
   type SceneTriangleSource,
 } from "./scene-collision.js";
 
+export { instantiateRhino } from "./rhino.js";
+
 export {
   instantiateTds,
   type TdsInstance,
@@ -304,3 +307,5 @@ export {
   createAnimationPathGuide,
   type AnimationPathGuideOptions,
 } from "./animation-path-guide.js";
+
+export { FrameTimer } from "./frame-timer.js";

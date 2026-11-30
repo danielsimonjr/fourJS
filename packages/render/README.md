@@ -18,6 +18,8 @@ Implements the MVP tier of §61–66 in [`docs/SPECIFICATION.md`](../../docs/SPE
 
 _Added 2026-08-09 (gaps `R-23`, `R-16`, `R-8`): the sections above listed neither the shape family, the paint model, nor the per-view lists. Paint-object tier added 2026-08-29 (R-16's follow-up)._
 
+Set `scene.overrideMaterial` before rendering a scene to draw eligible surfaces with a replacement material. Set `material.allowOverride = false` to keep an authored surface in that pass. Reset the scene property to `null` to restore the usual materials. The same selection drives GPU picking, clipping, sorting and mesh deformation.
+
 For a morphing StandardMaterial mesh, `mesh.geometry` exposes its current CPU pose for rendering, bounds, and picking. Read `mesh.bindGeometry` for authored positions, normals, tangents, and morph targets. CPU skinning applies the same morph weights before joint deformation.
 
 Weighted native StandardMaterial meshes automatically use CPU skinning. Switching to a GPU-skinned surface selects the requested GPU or bone-texture mode when its palette fits.
