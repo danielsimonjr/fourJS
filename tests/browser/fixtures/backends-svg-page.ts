@@ -92,7 +92,7 @@ document.body.dataset["svgReady"] = "1";
 
 window.compareSvgStrokeImport = () => {
   const svg =
-    '<svg xmlns="http://www.w3.org/2000/svg" stroke="red" stroke-width="9" style="stroke-width:2px;stroke-linecap:square" stroke-linecap="butt" stroke-linejoin="bevel" stroke-miterlimit="3"><g transform="scale(4,1)"><line x1="1" y1="2" x2="4" y2="2"/><g transform="scale(-2,2)" stroke-width="1px" style="stroke-width:.2in"><line x2="4" stroke-linejoin="bevel" style="stroke-linecap:butt;stroke-linejoin:miter"/></g></g></svg>';
+    '<svg xmlns="http://www.w3.org/2000/svg" stroke="red" stroke-width="9" style="stroke-width:2px;stroke-linecap:square" stroke-linecap="butt" stroke-linejoin="bevel" stroke-miterlimit="3"><defs><style>.first,.other{stroke-width:5px;stroke-linecap:butt}.second{stroke-width:7px}#upper{stroke-width:4px}</style></defs><g transform="scale(4,1)"><line id="upper" class="second first" x1="1" y1="2" x2="4" y2="2"/><g transform="scale(-2,2)" stroke-width="1px" style="stroke-width:.2in"><line x2="4" class="other" stroke-linejoin="bevel" style="stroke-linecap:butt;stroke-linejoin:miter"/></g></g></svg>';
   const native = parseSvgDocument(svg).paths;
   return new SVGLoader().parse(svg).paths.map((ref, i) => {
     const { path, strokeStyle: style } = native[i];

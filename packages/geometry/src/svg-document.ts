@@ -19,14 +19,14 @@
  * `rotate` / `scale` / `matrix`), `fill`, `stroke`, `fill-rule`. Nested
  * groups accumulate transforms. Unknown elements are walked so a wrapper
  * does not hide geometry; `defs` / `symbol` / `clipPath` / `mask` / `title`
- * / `desc` / `metadata` / `style` / `script` are skipped whole.
+ * / `desc` / `metadata` / `script` are skipped whole. Styles are read from the document and its definitions.
  */
 
 import { FourError } from "@fourjs/core";
 import { Matrix3 } from "@fourjs/math";
 
 import type { StrokeLineCap, StrokeLineJoin } from "./tessellation.js";
-import { applySvgInlineStyle } from "./svg-inline-style.js";
+import { applySvgStylesheet, readSvgStylesheet } from "./svg-inline-style.js";
 import { Path, type FillRule } from "./path.js";
 import {
   DEFAULT_MAXIMUM_PATH_DATA_LENGTH,
@@ -160,6 +160,8 @@ export function parseSvgDocument(
 
   const scanner = { text: svg, index: 0 };
   const paths: SvgDocumentPath[] = [];
+  let defsDepth = 0;
+  const sheet = new Map<string, Map<string, string>>();
   let viewBox: SvgViewBox | undefined;
   const stack: Presentation[] = [
     {
@@ -193,6 +195,7 @@ export function parseSvgDocument(
     }
     if (next === CHAR_SLASH) {
       const name = readCloseTag(scanner);
+      if (name === "defs" && defsDepth) defsDepth--;
       if (SKIP_TREE.has(name)) {
         continue;
       }
@@ -202,13 +205,28 @@ export function parseSvgDocument(
       continue;
     }
     const tag = readOpenTag(scanner);
-    if (SKIP_TREE.has(tag.name)) {
+    if (tag.name === "defs") {
+      if (!tag.selfClosing) defsDepth++;
+      continue;
+    }
+    if (tag.name === "style") {
+      if (!tag.selfClosing) {
+        const start = scanner.index;
+        skipElementTree(scanner, "style");
+        readSvgStylesheet(
+          svg.slice(start, svg.lastIndexOf("</", scanner.index - 1)),
+          sheet,
+        );
+      }
+      continue;
+    }
+    if (defsDepth || SKIP_TREE.has(tag.name)) {
       if (!tag.selfClosing) {
         skipElementTree(scanner, tag.name);
       }
       continue;
     }
-    applySvgInlineStyle(tag.attributes);
+    applySvgStylesheet(tag.attributes, sheet);
     const parent = stack[stack.length - 1];
     const current = inherit(parent, tag.attributes);
     if (tag.name === "svg" && viewBox === undefined) {
