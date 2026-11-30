@@ -1,6 +1,15 @@
+import * as THREE from "three";
+import { Matrix4 } from "@fourjs/math";
 import { BufferGeometry, planeGeometry } from "@fourjs/geometry";
 import { UnlitMaterial } from "@fourjs/materials";
-import { Mesh, MotionVectorPass, RenderTarget } from "@fourjs/render";
+import {
+  BatchedMesh,
+  createRenderStatistics,
+  resetRenderStatistics,
+  Mesh,
+  MotionVectorPass,
+  RenderTarget,
+} from "@fourjs/render";
 import {
   registerNodeMaterialPipeline,
   WebglRenderer,
@@ -147,7 +156,112 @@ export async function probeMotionVectors(backend: "webgl" | "webgpu") {
       deform.dispose();
       skin.dispose();
     }
+    const batchScene = new Scene(),
+      batch = new BatchedMesh(material),
+      main = camera(),
+      alternate = camera();
+    main.position.set(0, 0, 3);
+    alternate.position.set(0, 0, 3);
+    batchScene.add(batch, main, alternate);
+    const tile = planeGeometry({ width: 0.5, height: 0.5 }),
+      shapeId = batch.addGeometry(tile),
+      secondShape = batch.addGeometry(tile);
+    const left = batch.addInstance(shapeId),
+      right = batch.addInstance(shapeId);
+    const move = (id: number, x: number) =>
+      batch.setMatrixAt(id, new Matrix4().makeTranslation(x, 0, 0));
+    const instanceDraws: number[] = [];
+    const stats = createRenderStatistics();
+    r.statistics = stats;
+    const instanceFrame = async (c: OrthographicCamera) => {
+      resetRenderStatistics(stats);
+      pass.render(r, batchScene, c, target);
+      instanceDraws.push(stats.drawCalls);
+      const values = new Float32Array(await r.readPixels(target));
+      return [4, 10].map((x) =>
+        Array.from(
+          values.slice((w * 8 + x) * 4, (w * 8 + x) * 4 + 4),
+          (component) => component + 0,
+        ),
+      );
+    };
+    let batches;
+    try {
+      move(left, -0.5);
+      move(right, 0.5);
+      const start = await instanceFrame(main);
+      move(left, -0.375);
+      move(right, 0.375);
+      const moving = await instanceFrame(main),
+        fresh = await instanceFrame(alternate);
+      main.position.set(0.125, 0, 3);
+      const pan = await instanceFrame(main);
+      batch.deleteInstance(left);
+      move(right, 0.5);
+      const replacement = batch.addInstance(shapeId);
+      move(replacement, -0.375);
+      main.position.set(0.25, 0, 3);
+      const repacked = await instanceFrame(main);
+      const alt = await instanceFrame(alternate);
+      batch.setVisibleAt(replacement, false);
+      batch.setGeometryIdAt(right, secondShape);
+      main.position.set(0.125, 0, 3);
+      const changedShape = await instanceFrame(main);
+      batch.setVisibleAt(replacement, true);
+      main.position.set(0, 0, 3);
+      const shown = await instanceFrame(main);
+      const turn = new Matrix4()
+        .makeTranslation(0.5, 0, 0)
+        .multiply(new Matrix4().makeRotationZ(Math.PI / 2));
+      batch.setMatrixAt(right, turn);
+      const rotated = (await instanceFrame(main))[1];
+      // r187 Instance.transformInstance applies the old instance matrix to
+      // the same local surface point. VelocityNode projects both with their own camera pose.
+      const ref = new THREE.InstancedMesh(
+        new THREE.PlaneGeometry(0.5, 0.5),
+        new THREE.MeshBasicMaterial(),
+        1,
+      );
+      const refCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
+      refCamera.position.z = 3;
+      refCamera.updateMatrixWorld();
+      const matrix = new THREE.Matrix4();
+      const project = () => {
+        ref.getMatrixAt(0, matrix);
+        return new THREE.Vector3(0.0625, 0.1875, 0)
+          .applyMatrix4(matrix)
+          .project(refCamera);
+      };
+      ref.setMatrixAt(0, new THREE.Matrix4().makeTranslation(0.5, 0, 0));
+      const old = project();
+      ref.setMatrixAt(
+        0,
+        matrix.multiply(new THREE.Matrix4().makeRotationZ(Math.PI / 2)),
+      );
+      const diff = project().sub(old).multiplyScalar(0.5);
+      const reference = [Math.fround(diff.x), Math.fround(diff.y), 0, 1];
+      ref.dispose();
+      ref.geometry.dispose();
+      ref.material.dispose();
+      batches = {
+        instanceDraws,
+        rotated,
+        reference,
+        start,
+        moving,
+        fresh,
+        pan,
+        repacked,
+        alt,
+        changedShape,
+        shown,
+      };
+    } finally {
+      batch.dispose();
+      tile.dispose();
+    }
     return {
+      batches,
       rest,
       animated,
       initialized,
