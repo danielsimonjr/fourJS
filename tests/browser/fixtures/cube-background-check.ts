@@ -230,6 +230,62 @@ export function registerCubeBackgroundTest(): void {
       expect(r.miss).toEqual(r.raw);
     }
   });
+  test("secondary directional shadows track occluders and preserve the primary light", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "extra-sun-page.ts", "[data-extra-sun=ready]");
+    const r = await page.evaluate(
+      (gpu) => window.extraSunProbe(gpu ? "webgpu" : "webgl"),
+      info.project.name === "webgpu",
+    );
+    await loadProbe(page, "two-csm-reference.mjs", "[data-two-csm=ready]");
+    const reference = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            measureTwoCsm(gpu: boolean): Promise<number[][][]>;
+          }
+        ).measureTwoCsm(gpu),
+      info.project.name === "webgpu",
+    );
+    for (const [frame, ours] of [
+      r.first,
+      r.moved,
+      r.both,
+      r.primaryOnly,
+    ].entries()) {
+      for (let side = 0; side < 2; side++)
+        for (let ch = 0; ch < 3; ch++)
+          expect(
+            Math.abs(ours[side][ch] - reference[frame][side][ch]),
+            JSON.stringify(reference),
+          ).toBeLessThanOrEqual(2);
+    }
+    const red = [204, 0, 0],
+      green = [0, 179, 0],
+      yellow = [204, 179, 0],
+      black = [0, 0, 0];
+    for (const [actual, expected] of [
+      [r.first, [red, yellow]],
+      [r.moved, [yellow, red]],
+      [r.both, [yellow, black]],
+      [r.primaryOnly, [yellow, green]],
+      [
+        r.node,
+        [
+          [255, 255, 255],
+          [255, 255, 255],
+        ],
+      ],
+    ]) {
+      for (let side = 0; side < 2; side++)
+        for (let ch = 0; ch < 3; ch++)
+          expect(
+            Math.abs(actual[side][ch] - expected[side][ch]),
+            JSON.stringify(r),
+          ).toBeLessThanOrEqual(2);
+    }
+  });
   test("directional node shadow follows a moving native occluder", async ({
     page,
   }, info) => {
@@ -347,6 +403,7 @@ export function registerCubeBackgroundTest(): void {
       (gpu) => window.cascadeFadeProbe(gpu ? "webgpu" : "webgl"),
       info.project.name === "webgpu",
     );
+    expect(r.extraValues).toEqual(r.values);
     const expected = [0, 0, 0, 0, 40, 128, 215, 255, 255];
     expect(
       r.nearEdge.some((v, i) => Math.abs(v - r.farEdge[i]) > 40),

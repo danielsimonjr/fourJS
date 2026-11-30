@@ -366,6 +366,38 @@ fn directionalShadowAtlas(worldPosition : vec3<f32>, n : vec3<f32>) -> f32 {
   return visibility;
 }
 
+fn sampleExtraSun(k : i32, position : vec3<f32>, n : vec3<f32>) -> f32 {
+  let params = lights.atlasParams[k];
+  let clip = lights.spotMatrix[k] * vec4<f32>(position + n * params.z, 1.0);
+  let ndc = clip.xyz / clip.w;
+  let c = vec3<f32>(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5, ndc.z * 0.5 + 0.5);
+  if (any(c < vec3<f32>(0.0)) || any(c > vec3<f32>(1.0))) { return 1.0; }
+  return shadowTileTaps(params.x, c.xy, c.z - params.y);
+}
+
+fn extraSunVisibility(index : i32, first : i32, position : vec3<f32>, n : vec3<f32>) -> f32 {
+  let settings = lights.punctualParams[index].xyz;
+  let count = i32(settings.x);
+  if (count == 1) { return sampleExtraSun(first, position, n); }
+  let depth = dot(lights.viewDepth, vec4<f32>(position, 1.0));
+  for (var j = 0; j < count; j++) {
+    let k = first + j;
+    let range = lights.atlasRange[k].xy;
+    if (depth > range.y) { continue; }
+    let visibility = sampleExtraSun(k, position, n);
+    if (settings.y > 0.0) {
+      let blend = 1.0 - (range.y - depth) / ((range.y - range.x) * settings.y);
+      if (blend > 0.0) {
+        var next = 1.0;
+        if (j + 1 < count) { next = sampleExtraSun(k + 1, position, n); }
+        return mix(visibility, next, select(blend, smoothstep(0.0, 1.0, blend), settings.z > 0.0));
+      }
+    }
+    return visibility;
+  }
+  return 1.0;
+}
+
 fn punctualShadowFactor(index : i32, worldPosition : vec3<f32>, n : vec3<f32>) -> f32 {
   if (lights.info.y < 0.5) {
     return 1.0;
@@ -376,6 +408,7 @@ fn punctualShadowFactor(index : i32, worldPosition : vec3<f32>, n : vec3<f32>) -
   }
   let k = i32(entry) - 1;
   let params = lights.atlasParams[k];
+  if (params.w == 3.0) { return extraSunVisibility(index, k, worldPosition, n); }
   let planes = lights.atlasRange[k];
   let p = worldPosition + n * params.z;
   if (params.w < 1.5) {

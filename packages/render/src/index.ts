@@ -185,6 +185,7 @@ export {
   MAX_LIGHT_SLOTS,
   MAX_PUNCTUAL_LIGHTS,
   collectSceneLights,
+  collectUnshadowedSceneLights,
   unionViewLayerMask,
   createSceneLights,
   isDirectionalLightSource,
