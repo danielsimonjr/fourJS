@@ -173,7 +173,7 @@ RGBA16F array or 3D texture. Call `renderWebglTextureSlice` or
 usual scene pipelines render geometry, depth, and transparency. A GPU transfer
 writes the selected color slice. Scene output is converted to sRGB for an
 sRGB texture. Native readback returns bottom-row-first RGBA8 bytes or float32
-HDR components through `readWebglTextureSlice` and `readWebgpuTextureSlice`.
+HDR components through `readWebglTextureSlice` and `readWebgpuTextureSlice`. Pass a third `Rectangle2` argument to transfer only that region of the selected mip and layer, measured from the bottom left.
 
 Use `target.select(layer, mipLevel)` to choose another subresource while retaining
 earlier results. Array layer counts stay fixed across mips and volume depth

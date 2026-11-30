@@ -1,3 +1,4 @@
+import { Rectangle2 } from "@fourjs/math";
 import { expect, it, vi } from "vitest";
 import { Texture, TextureSliceTarget, type Renderer } from "@fourjs/render";
 import {
@@ -59,6 +60,23 @@ it("renders native array views and 3D depthSlices, preserves encoded rows and ha
     ).toEqual([1, 1, undefined]);
     expect((await read(volume)).byteLength).toBe(64);
     expect((await read(array)).byteLength).toBe(16);
+    expect(
+      (
+        await readWebgpuTextureSlice(
+          renderer,
+          volume.slice,
+          new Rectangle2(1, 0, 1, 2),
+        )
+      ).byteLength,
+    ).toBe(32);
+    await expect(
+      readWebgpuTextureSlice(
+        renderer,
+        volume.slice,
+        new Rectangle2(1, 1, 2, 1),
+      ),
+    ).rejects.toThrow(RangeError);
+
     expect(() => copy(encoded)).toThrow(/copies/);
     const cmd = device!.createCommandEncoder();
     const copyRows = vi.fn();

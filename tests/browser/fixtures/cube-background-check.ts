@@ -531,13 +531,17 @@ export function registerCubeBackgroundTest(): void {
       (gpu) =>
         (
           window as unknown as {
-            textureRegionCopy(
-              gpu: boolean,
-            ): Promise<{ compared: number; changed: number; maxError: number }>;
+            textureRegionCopy(gpu: boolean): Promise<{
+              compared: number;
+              changed: number;
+              maxError: number;
+              regionalBytes: number;
+            }>;
           }
         ).textureRegionCopy(gpu),
       info.project.name === "webgpu",
     );
+    expect(output.regionalBytes).toBeGreaterThan(800);
     expect(output.changed).toBe(17);
     expect(output.compared).toBeGreaterThan(3000);
     expect(output.maxError).toBe(0);
