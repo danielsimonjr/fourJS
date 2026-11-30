@@ -202,3 +202,11 @@ Cloud banks use four drifting gradient-noise octaves. Set `cloudCoverage` to zer
 Pass `samples: 4` to `RenderTarget`, a render-graph transient, a cube camera, or the surface options of `TextureSliceTarget`. The default is one sample per pixel. Both GPU backends retain per-sample color and depth across scene draws and resolve color after each pass. Materials, effects, copies and `readPixels` consume the resolved color texture. A slice write resolves into the selected mip and layer. Other layers and levels keep their contents.
 
 WebGPU supports one or four samples. WebGL 2 checks the requested power of two against the exact counts supported by both attachment formats. `renderer.capabilities.maxSamples` gives the device ceiling. Matching sample counts are required across simultaneous color attachments. Multisample targets support RGBA8 and renderable RGBA16Float, including attachment-only depth and stencil. Sampling depth requires a single-sample target.
+
+### Stereo displays
+
+Use `new StereoCamera({ aspect: 1 })` for full-frame eye targets. Update the rig from the source perspective camera each frame and render `stereo.left` and `stereo.right` into separate targets. Register the backend's node material pipeline and add the display pass after both scene passes, with both producers declared in its graph inputs.
+
+`createAnaglyphPass({ left, right, target })` combines linear RGB using the Dubois red/cyan calibration. Supply `colorMatrixLeft` and `colorMatrixRight` as column-major nine-element arrays to calibrate different filters. The pass preserves the greater eye alpha. Apply the usual output transform after compositing when presenting encoded color.
+
+`createParallaxBarrierPass({ left, right, target })` selects one complete eye pixel per physical destination row, starting with the right eye at the bottom. To render directly to the drawing buffer, pass `drawingBuffer: canvas` in place of `target`. Row parity follows destination resizing independently of the eye-target resolution.

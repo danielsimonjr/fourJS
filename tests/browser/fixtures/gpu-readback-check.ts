@@ -253,6 +253,49 @@ export function registerGpuReadbackTest(): void {
     ]);
   });
 
+  test("stereo displays combine the real eye views and interleave physical destination rows", async ({
+    page,
+  }, info) => {
+    const r = await page.evaluate(
+      (b) => window.fourStereoDisplay!(b),
+      info.project.name === "webgpu" ? "webgpu" : "webgl",
+    );
+    expect(Math.min(...r.markers)).toBeGreaterThanOrEqual(0);
+    expect(r.markers[0]).toBeGreaterThan(r.markers[1]);
+    const [l, g, b] = r.left,
+      [x, y, z, alpha] = r.right;
+    const reference = [
+      0.4561 * l +
+        0.500484 * g +
+        0.176381 * b -
+        0.0434706 * x -
+        0.0879388 * y -
+        0.00155529 * z,
+      -0.0400822 * l -
+        0.0378246 * g -
+        0.0157589 * b +
+        0.378476 * x +
+        0.73364 * y -
+        0.0184503 * z,
+      -0.0152161 * l -
+        0.0205971 * g -
+        0.00546856 * b -
+        0.0721527 * x -
+        0.112961 * y +
+        1.2264 * z,
+      alpha,
+    ];
+    reference.forEach((v, i) =>
+      expect(
+        Math.abs(r.dubois[i] - Math.max(0, Math.min(255, v))),
+      ).toBeLessThanOrEqual(1),
+    );
+    expect(r.custom).toEqual([y, z, l, alpha]);
+    for (const rows of [r.even, r.odd])
+      rows.forEach((pixel, i) =>
+        expect(pixel).toEqual(i % 2 ? r.left : r.right),
+      );
+  });
   test("ambient occlusion darkens a depth crease and preserves planar surfaces in both projections", async ({
     page,
   }, info) => {

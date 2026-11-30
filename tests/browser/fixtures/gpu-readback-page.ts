@@ -1,3 +1,4 @@
+import { probeStereoDisplay } from "./stereo-display-page.js";
 import { probeFacePicking } from "./face-picking-page.js";
 import { probeReversedDepth } from "./reversed-depth-page.js";
 import { instantiateMaterialXSurface } from "fourJS";
@@ -113,6 +114,7 @@ declare global {
     fourGlDepthPrecision?: typeof probeGlDepthPrecision;
     fourDepthFunctions?: typeof probeDepthFunctions;
     fourWorldClippingProbe?: typeof probeWorldClipping;
+    fourStereoDisplay?: typeof probeStereoDisplay;
     fourAmbientOcclusionProbe?: typeof probeAmbientOcclusion;
     fourIesLightProbe?: typeof probeIesLight;
     fourRectAreaLightProbe?: typeof probeRectAreaLight;
@@ -165,6 +167,7 @@ window.fourFacePicking = probeFacePicking;
 window.fourGlDepthPrecision = probeGlDepthPrecision;
 window.fourDepthFunctions = probeDepthFunctions;
 window.fourWorldClippingProbe = probeWorldClipping;
+window.fourStereoDisplay = probeStereoDisplay;
 window.fourAmbientOcclusionProbe = probeAmbientOcclusion;
 window.fourIesLightProbe = probeIesLight;
 window.fourRectAreaLightProbe = probeRectAreaLight;
