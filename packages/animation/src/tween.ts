@@ -189,6 +189,11 @@ export interface PropertyClaim {
   held: boolean;
 }
 
+/** Forwards a composite channel's claim changes to the corresponding member properties. */
+export const compositeClaim = Symbol("fourJS.compositeClaim");
+type CompositeOwner = {
+  [compositeClaim]?(key: string, claim: PropertyClaim | undefined): void;
+};
 /**
  * Live property claims, keyed by the binding's resolved owner and final key
  * (§16: "when two active tweens target the same property, the last-started
@@ -242,6 +247,7 @@ export function claimProperty(
   }
   slots.set(key, claim);
   claim.held = true;
+  (owner as CompositeOwner)[compositeClaim]?.(key, claim);
 }
 
 /**
@@ -261,6 +267,7 @@ export function releaseProperty(
   const slots = propertyClaims.get(owner);
   if (slots !== undefined && slots.get(key) === claim) {
     slots.delete(key);
+    (owner as CompositeOwner)[compositeClaim]?.(key, undefined);
   }
 }
 
