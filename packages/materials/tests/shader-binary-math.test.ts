@@ -144,3 +144,34 @@ it("types scalar comparisons as numeric predicates and rejects vector operands",
     );
   }
 });
+
+it("serializes bounded early exits and checks scalar break conditions", () => {
+  const b = new ShaderGraphBuilder("screen");
+  const gate = b.uniform("gate", "float");
+  const seen: number[] = [];
+  const result = b.fold(
+    4,
+    4,
+    [0, 0],
+    (v) => v.add(1),
+    (v, i) => {
+      seen.push(i);
+      return v.swizzle("x").compare(">=", gate);
+    },
+  );
+  b.output.color = b.vec4(result, 0, 1);
+  expect(seen).toEqual([0, 1, 2, 3]);
+  expect(JSON.parse(JSON.stringify(b.graph()))).toEqual(b.graph());
+  const invalid = new ShaderGraphBuilder("screen");
+  expect(() =>
+    invalid.typeOf(
+      invalid.fold(
+        1,
+        1,
+        0,
+        (v) => v.add(1),
+        () => [1, 0],
+      ),
+    ),
+  ).toThrow(/choose/);
+});

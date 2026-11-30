@@ -696,12 +696,15 @@ export class ShaderGraphBuilder {
    * Fold a scalar/vector value over indices [0, floor(count)), up to maximum.
    * The trusted callback builds one pure expression per possible iteration;
    * the graph carries only typed nodes. The count may vary per fragment.
+   * An optional breakBefore predicate tests the current value and index before
+   * each update. Its first nonzero result freezes the accumulator for this fragment.
    */
   fold(
     count: ShaderOperand,
     maximum: number,
     initial: ShaderOperand,
     update: (value: ShaderExpression, index: number) => ShaderOperand,
+    breakBefore?: (value: ShaderExpression, index: number) => ShaderOperand,
   ): ShaderExpression {
     if (
       !Number.isSafeInteger(maximum) ||
@@ -715,11 +718,15 @@ export class ShaderGraphBuilder {
     if (this.typeOf(limit) !== "float")
       throw new RangeError("Shader fold count must be scalar.");
     let value = this.expression(initial);
+    let running: ShaderExpression | undefined;
     for (let i = 0; i < maximum; i++) {
-      const candidate = update(value, i);
-      value = this.constant(i + 1)
-        .step(limit)
-        .choose(candidate, value);
+      let active = this.constant(i + 1).step(limit);
+      if (breakBefore) {
+        const stop = this.expression(breakBefore(value, i));
+        running = stop.choose(0, running ?? 1);
+        active = active.multiply(running);
+      }
+      value = active.choose(update(value, i), value);
       if (this.nodeCount > MAX_SHADER_GRAPH_NODES)
         throw new RangeError("Shader fold exceeds the graph node budget.");
     }
