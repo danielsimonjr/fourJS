@@ -234,6 +234,7 @@ export {
 } from "./amf.js";
 export { createVoxLoader } from "./vox.js";
 export type { VoxAsset, VoxModel, VoxNode, VoxLoaderOptions } from "./vox.js";
+export { createMtlLoader, type MtlMaterial, type MtlTexture } from "./mtl.js";
 export { createObjLoader } from "./obj.js";
 export type {
   ObjAsset,
