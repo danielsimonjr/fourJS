@@ -1,3 +1,4 @@
+import { binaryFbxMeshes, isBinaryFbx } from "./fbx-binary.js";
 import type { AssetLoader } from "./asset-manager.js";
 import {
   meshLoaderSettings,
@@ -89,7 +90,64 @@ function array(node: RecordNode, key: string): string[] {
   return data;
 }
 
-/** Loads static mesh definitions from an ASCII FBX 7.x file. */
+/** Triangulates the shared FBX control-point and polygon-index representation. */
+function buildMesh(
+  id: string,
+  name: string,
+  coords: readonly string[] | Float64Array,
+  polygons: readonly string[] | Int32Array,
+  budget: ModelBudget,
+): FbxMesh {
+  if (coords.length % 3) reject("Invalid FBX vertex components.");
+  budget.take(coords.length * 4);
+  const positions = Float32Array.from(
+    coords as ArrayLike<string | number>,
+    (value) => {
+      const number = Number(value);
+      if (!Number.isFinite(Math.fround(number)) || value === "")
+        reject("Invalid FBX coordinate.");
+      return number;
+    },
+  );
+  const indices: number[] = [];
+  const face: number[] = [];
+  for (const value of polygons) {
+    const index = Number(value);
+    const point = index < 0 ? -1 - index : index;
+    if (
+      value === "" ||
+      !Number.isSafeInteger(point) ||
+      point >= coords.length / 3
+    )
+      reject("Invalid FBX control point.");
+    budget.take(8);
+    face.push(point);
+    if (index >= 0) continue;
+    if (face.length < 3) reject("Incomplete FBX polygon.");
+    splitMeshPolygon(
+      face,
+      positions,
+      (polygon) => {
+        budget.take((polygon.length - 2) * 36);
+        for (let i = 1; i + 1 < polygon.length; i++)
+          indices.push(polygon[0], polygon[i], polygon[i + 1]);
+      },
+      (n) => budget.take(n),
+      reject,
+    );
+    face.length = 0;
+  }
+  if (face.length) reject("Unterminated FBX polygon.");
+  return {
+    id,
+    name,
+    mode: "triangles",
+    positions,
+    indices: new Uint32Array(indices),
+  };
+}
+
+/** Loads static mesh definitions from ASCII and binary FBX 7.x files. */
 export function createFbxLoader(
   options: MeshLoaderOptions = {},
 ): AssetLoader<{ readonly meshes: readonly FbxMesh[] }> {
@@ -102,6 +160,15 @@ export function createFbxLoader(
         reject("FBX exceeds maximumBytes.");
       if (!settings.decode) reject("FBX requires a text decoder.");
       const budget = new ModelBudget(settings.maximumDecodedBytes, "FBX");
+      if (isBinaryFbx(bytes))
+        return {
+          meshes: await binaryFbxMeshes(
+            bytes,
+            settings.decode,
+            budget,
+            buildMesh,
+          ),
+        };
       const roots = records(settings.decode(bytes), budget);
       const header = roots.find((node) => node.key === "FBXHeaderExtension");
       const version = Number(
@@ -115,51 +182,15 @@ export function createFbxLoader(
       const meshes: FbxMesh[] = [];
       for (const node of objects.children) {
         if (node.key !== "Geometry" || node.values[2] !== "Mesh") continue;
-        const coords = array(node, "Vertices");
-        if (coords.length % 3) reject("Invalid FBX vertex components.");
-        budget.take(coords.length * 4);
-        const positions = Float32Array.from(coords, (value) => {
-          const number = Number(value);
-          if (!Number.isFinite(Math.fround(number)) || !value)
-            reject("Invalid FBX coordinate.");
-          return number;
-        });
-        const indices: number[] = [];
-        const face: number[] = [];
-        for (const value of array(node, "PolygonVertexIndex")) {
-          const index = Number(value);
-          const point = index < 0 ? -1 - index : index;
-          if (
-            !value ||
-            !Number.isSafeInteger(point) ||
-            point >= coords.length / 3
-          )
-            reject("Invalid FBX control point.");
-          budget.take(8);
-          face.push(point);
-          if (index >= 0) continue;
-          if (face.length < 3) reject("Incomplete FBX polygon.");
-          splitMeshPolygon(
-            face,
-            positions,
-            (polygon) => {
-              budget.take((polygon.length - 2) * 36);
-              for (let i = 1; i + 1 < polygon.length; i++)
-                indices.push(polygon[0], polygon[i], polygon[i + 1]);
-            },
-            (n) => budget.take(n),
-            reject,
-          );
-          face.length = 0;
-        }
-        if (face.length) reject("Unterminated FBX polygon.");
-        meshes.push({
-          id: node.values[0],
-          name: node.values[1].replace(/^Geometry::/, ""),
-          mode: "triangles",
-          positions,
-          indices: new Uint32Array(indices),
-        });
+        meshes.push(
+          buildMesh(
+            node.values[0],
+            node.values[1].replace(/^Geometry::/, ""),
+            array(node, "Vertices"),
+            array(node, "PolygonVertexIndex"),
+            budget,
+          ),
+        );
       }
       return { meshes };
     },
