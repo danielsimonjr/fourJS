@@ -1,5 +1,6 @@
 import { DEFAULT_MAXIMUM_BYTES, equirectangularToCube } from "@fourjs/assets";
 import { srgbToLinear } from "@fourjs/math";
+import { readThreeColor } from "./three-color.js";
 import { parseThreeEuler } from "./three-euler.js";
 import {
   Texture,
@@ -7,6 +8,7 @@ import {
   decodeFloat16,
   float16Words,
   setCubeBackground,
+  setSceneBackgroundColor,
   setSceneTextureBackground,
   setEnvironmentLight,
 } from "@fourjs/render";
@@ -62,12 +64,11 @@ export function bindThreeEnvironment(
 ): void {
   for (const field of ["background", "environment"] as const) {
     const id = scene[field];
-    if (
-      id === undefined ||
-      id === null ||
-      (field === "background" && typeof id === "number")
-    )
+    if (id == null) continue;
+    if (field === "background" && typeof id === "number") {
+      setSceneBackgroundColor(node, readThreeColor(id, "background"));
       continue;
+    }
     if (typeof id !== "string")
       throw new RangeError("Expected a Three scene texture UUID.");
     const source = resources.resolveTexture(id);
