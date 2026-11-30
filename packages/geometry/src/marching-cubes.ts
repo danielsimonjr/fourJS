@@ -97,7 +97,11 @@ export class MarchingCubesField {
   }
 
   /** Extracts independent triangle geometry with outward unit gradient normals. The outer sample layer supplies central differences. */
-  extract(isolation = 80, maxTriangles = 100_000): BufferGeometry {
+  extract(
+    isolation = 80,
+    maxTriangles = 100_000,
+    options: { uvs?: boolean } = {},
+  ): BufferGeometry {
     if (
       !Number.isFinite(isolation) ||
       !Number.isSafeInteger(maxTriangles) ||
@@ -179,6 +183,13 @@ export class MarchingCubesField {
         out += 3;
       }
     });
-    return new BufferGeometry({ positions, normals });
+    const uvs = options.uvs ? new Float32Array(count * 2) : undefined;
+    if (uvs) {
+      for (let i = 0; i < count; i++) {
+        uvs[2 * i] = positions[3 * i];
+        uvs[2 * i + 1] = positions[3 * i + 2];
+      }
+    }
+    return new BufferGeometry({ positions, normals, uvs });
   }
 }

@@ -129,3 +129,22 @@ it("bounds grid and output memory and preserves the previous samples on invalid 
   grid.values[0] = Infinity;
   expect(() => grid.extract()).toThrow(/nonfinite/);
 });
+
+it("projects the extracted surface UVs in r187 triangle order across field updates", () => {
+  const grid = new MarchingCubesField(13);
+  const material = new MeshBasicMaterial();
+  const three = new MarchingCubes(13, material, true, false, 5000);
+  for (const center of [0.3, 0.65]) {
+    grid.reset();
+    grid.addBall(center, 0.5, 0.6, 1, 6);
+    three.reset();
+    three.field.set(grid.values);
+    three.update();
+    const geometry = grid.extract(three.isolation, 5000, { uvs: true });
+    expect(geometry.vertexCount).toBeGreaterThan(0);
+    expect(geometry.uvs).toEqual(three.uvArray.slice(0, three.count * 2));
+    geometry.dispose();
+  }
+  material.dispose();
+  three.geometry.dispose();
+});
