@@ -88,9 +88,8 @@ function primitiveIndices(
   function polygon(indices: number[], base: number, size: number) {
     if (!Number.isInteger(size) || size < 3)
       reject("Invalid COLLADA polygon size.");
-    if (size <= 4) {
-      for (const i of size === 3 ? [0, 1, 2] : [0, 1, 3, 1, 2, 3])
-        corner(indices, base + i);
+    if (size === 3) {
+      for (const i of [0, 1, 2]) corner(indices, base + i);
       return;
     }
     const s = position.source;
@@ -110,6 +109,12 @@ function primitiveIndices(
       ids,
       xyz,
       (face) => {
+        // Preserve the established corner order for convex authored quads.
+        // Concave faces arrive as individual, consistently wound triangles.
+        if (face.length === 4) {
+          for (const i of [0, 1, 3, 1, 2, 3]) corner(indices, base + face[i]);
+          return;
+        }
         for (let j = 1; j + 1 < face.length; j++) {
           corner(indices, base + face[0]);
           corner(indices, base + face[j]);
