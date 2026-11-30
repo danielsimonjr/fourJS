@@ -301,7 +301,15 @@ function tapered(d: RecordData) {
 function solid(d: RecordData) {
   const radius = scalar(d, "radius", 1),
     detail = segments(d, "detail", 0, 0);
-  reserve(60 * (detail + 1) ** 2);
+  const baseTriangles = {
+    TetrahedronGeometry: 4,
+    OctahedronGeometry: 8,
+    DodecahedronGeometry: 36,
+    IcosahedronGeometry: 20,
+  } as const;
+  reserve(
+    3 * baseTriangles[d.type as keyof typeof baseTriangles] * (detail + 1) ** 2,
+  );
   const types = {
     TetrahedronGeometry: tetrahedronGeometry,
     OctahedronGeometry: octahedronGeometry,
