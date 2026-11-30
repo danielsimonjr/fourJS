@@ -12,7 +12,9 @@ import { WebglRenderer } from "@fourjs/render-webgl";
 import { Scene } from "@fourjs/scene";
 
 /** Drives a simulated XR session with a real WebGL framebuffer and reads each eye's center pixel. */
-export async function probeXrFramebuffer(): Promise<number[][]> {
+export async function probeXrFramebuffer(
+  mode: "base" | "texture" | "texture-array" = "base",
+): Promise<number[][]> {
   const canvas = document.createElement("canvas");
   canvas.width = 32;
   canvas.height = 16;
@@ -47,6 +49,25 @@ export async function probeXrFramebuffer(): Promise<number[][]> {
   if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE)
     throw new Error("Incomplete simulated XR framebuffer");
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  const arrayColor = gl.createTexture(),
+    arrayDepth = gl.createTexture();
+  for (const [handle, format] of [
+    [arrayColor, gl.RGBA8],
+    [arrayDepth, gl.DEPTH_COMPONENT24],
+  ] as const) {
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, handle);
+    gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, format, 16, 16, 2);
+  }
+  const underlay = {},
+    overlay = {};
+  let destroyed = 0;
+  const projectionLayer = {
+    textureWidth: mode === "texture-array" ? 16 : 32,
+    textureHeight: 16,
+    destroy() {
+      destroyed++;
+    },
+  };
   const scene = new Scene(),
     geometry = planeGeometry({ width: 1, height: 1 });
   const red = new Mesh(geometry, new UnlitMaterial({ color: [1, 0, 0, 1] })),
@@ -63,7 +84,16 @@ export async function probeXrFramebuffer(): Promise<number[][]> {
     depthDataFormat: "unsigned-short",
     renderState: { depthNear: 0.1, depthFar: 20 },
     requestReferenceSpace: () => Promise.resolve({}),
-    updateRenderState() {},
+    updateRenderState(state) {
+      if (
+        mode !== "base" &&
+        (!state.layers ||
+          state.layers[0] !== underlay ||
+          state.layers[1] !== projectionLayer ||
+          state.layers[2] !== overlay)
+      )
+        throw new Error("Incorrect composition layer order");
+    },
     requestAnimationFrame(cb) {
       scheduled = cb;
       return 1;
@@ -79,6 +109,41 @@ export async function probeXrFramebuffer(): Promise<number[][]> {
     session,
     scene,
     renderer,
+    projectionLayer:
+      mode === "base"
+        ? undefined
+        : {
+            textureType: mode,
+            underlays: [underlay],
+            overlays: [overlay],
+            binding: {
+              createProjectionLayer(init) {
+                if (
+                  init.textureType !== mode ||
+                  init.depthFormat !== gl.DEPTH_COMPONENT24
+                )
+                  throw new Error("Unexpected projection settings");
+                return projectionLayer;
+              },
+              getViewSubImage(layer, eye) {
+                if (layer !== projectionLayer)
+                  throw new Error("Wrong projection layer");
+                const left = eye.eye === "left";
+                return {
+                  viewport: {
+                    x: mode === "texture" && !left ? 16 : 0,
+                    y: 0,
+                    width: 16,
+                    height: 16,
+                  },
+                  colorTexture: mode === "texture-array" ? arrayColor : texture,
+                  depthStencilTexture:
+                    mode === "texture-array" ? arrayDepth : null,
+                  imageIndex: mode === "texture-array" ? (left ? 1 : 0) : null,
+                };
+              },
+            },
+          },
     depthBinding: {
       getDepthInformation(view) {
         return {
@@ -126,12 +191,37 @@ export async function probeXrFramebuffer(): Promise<number[][]> {
     }
     const canvasPixel = sample(8);
     gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
-    return [sample(8), sample(24), canvasPixel, ...depthPixels];
+    function sampleEye(left: boolean): number[] {
+      if (mode !== "texture-array") return sample(left ? 8 : 24);
+      gl.framebufferTextureLayer(
+        gl.FRAMEBUFFER,
+        gl.COLOR_ATTACHMENT0,
+        arrayColor,
+        0,
+        left ? 1 : 0,
+      );
+      return sample(8);
+    }
+    const pixels = [
+      sampleEye(true),
+      sampleEye(false),
+      canvasPixel,
+      ...depthPixels,
+    ];
+    await p.end();
+    if (
+      mode !== "base" &&
+      (destroyed !== 1 || !gl.isTexture(arrayColor) || !gl.isTexture(texture))
+    )
+      throw new Error("Incorrect projection disposal");
+    return pixels;
   } finally {
     await p.end();
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     depthProbe.dispose();
     gl.deleteFramebuffer(framebuffer);
+    gl.deleteTexture(arrayColor);
+    gl.deleteTexture(arrayDepth);
     gl.deleteTexture(texture);
     renderer.dispose();
   }

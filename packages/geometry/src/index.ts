@@ -174,6 +174,8 @@ export { tessellateMesh } from "./tessellate-mesh.js";
 
 export { mergeVertices } from "./merge-vertices.js";
 
+export { TubeBrush } from "./tube-brush.js";
+
 export {
   splitConvexHull,
   measureConvexHull,
