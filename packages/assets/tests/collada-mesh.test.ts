@@ -1,0 +1,58 @@
+import { expect, it } from "vitest";
+import { createColladaMeshLoader } from "../src/index.js";
+const source =
+  '<source id="pos"><float_array id="data" count="13">9 0 0 0 8 1 0 0 8 0 1 0 8</float_array><technique_common><accessor source="#data" offset="1" stride="4" count="3"><param name="X"/><param name="Y"/><param name="Z"/><param/></accessor></technique_common></source>';
+const vertices =
+  '<vertices id="v"><input semantic="POSITION" source="#pos"/></vertices>';
+const inputs =
+  '<input offset="0" semantic="VERTEX" source="#v"/><input offset="2" semantic="COLOR" set="1" source="#pos"/>';
+const doc =
+  '<COLLADA xmlns="http://www.collada.org/2005/11/COLLADASchema"><library_geometries><geometry id="mesh"><mesh>' +
+  source +
+  vertices +
+  '<triangles count="1" material="paint">' +
+  inputs +
+  '<p>0 7 2 1 7 0 2 7 1</p></triangles><lines count="1">' +
+  inputs +
+  "<p>2 7 1 0 7 2</p></lines></mesh></geometry></library_geometries><extra><geometry/></extra></COLLADA>";
+const load = (text: string, maximumDecodedBytes?: number) =>
+  createColladaMeshLoader({ maximumDecodedBytes }).load(
+    new Response(text),
+    "model.dae",
+  );
+it("expands independent indices with gaps and padded accessors in both draw modes", async () => {
+  const [face, line] = await load(doc);
+  expect(face.geometry).toBe("mesh");
+  expect(face.material).toBe("paint");
+  expect(face.mode).toBe("triangles");
+  expect(line.mode).toBe("lines");
+  expect([...face.attributes.get("POSITION")!.array]).toEqual([
+    0, 0, 0, 1, 0, 0, 0, 1, 0,
+  ]);
+  expect([...face.attributes.get("COLOR_1")!.array]).toEqual([
+    0, 1, 0, 0, 0, 0, 1, 0, 0,
+  ]);
+  expect([...line.attributes.get("POSITION")!.array]).toEqual([
+    0, 1, 0, 0, 0, 0,
+  ]);
+});
+it("rejects unresolved references, invalid accessors and malformed draws", async () => {
+  for (const [from, to] of [
+    ['source="#data"', 'source="#other"'],
+    ['source="#pos"', 'source="external"'],
+    ['source="#pos"', 'source="#missing"'],
+    ['source="#v"', 'source="#missing"'],
+    ['stride="4"', 'stride="2"'],
+    ["0 7 2", "3 7 2"],
+    ["0 7 2", "0 2"],
+    ["0 7 2", "-1 7 2"],
+    ["9 0", "NaN 0"],
+    ['semantic="COLOR"', 'semantic="POSITION"'],
+    ['semantic="POSITION"', 'semantic="NORMAL"'],
+    ['<param name="X"/>', '<param name="X"/><param/>'],
+  ]) {
+    await expect(load(doc.replace(from, to))).rejects.toThrow();
+  }
+  await expect(load(doc, 512)).rejects.toThrow(/maximumDecodedBytes/);
+  await expect(load("<other/>")).rejects.toThrow(/COLLADA/);
+});

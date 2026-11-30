@@ -1,0 +1,212 @@
+import type { AssetLoader } from "./asset-manager.js";
+import {
+  meshLoaderSettings,
+  type MeshLoaderOptions,
+} from "./mesh-loader-support.js";
+import { ModelBudget, modelError, visitModelXml } from "./model-package.js";
+
+/** One draw in authored coordinates with separate attribute indices resolved into corner streams. */
+export interface ColladaMeshDraw {
+  geometry: string;
+  material?: string;
+  mode: "triangles" | "lines";
+  attributes: Map<string, { width: number; array: Float32Array }>;
+}
+
+interface Element {
+  name: string;
+  attrs: Record<string, string>;
+  children: Element[];
+  text: string;
+}
+function reject(message: string): never {
+  return modelError("collada", message);
+}
+function integer(value: string | undefined): number {
+  if (!value || !/^\d+$/.test(value) || !Number.isSafeInteger(Number(value)))
+    reject("Invalid COLLADA integer.");
+  return Number(value);
+}
+function local(value: string | undefined): string {
+  if (!value?.startsWith("#") || value.length < 2)
+    reject("Expected local COLLADA reference.");
+  return value.slice(1);
+}
+function children(el: Element, name: string) {
+  return el.children.filter((c) => c.name === name);
+}
+function one(el: Element, name: string) {
+  const found = children(el, name);
+  if (found.length !== 1) reject("Expected one COLLADA " + name + ".");
+  return found[0];
+}
+function numbers(el: Element, budget: ModelBudget, indices = false) {
+  const result: number[] = [];
+  for (const match of el.text.matchAll(/\S+/g)) {
+    budget.take(8);
+    const n = indices ? integer(match[0]) : Number(match[0]);
+    if (!Number.isFinite(Math.fround(n))) reject("Invalid COLLADA number.");
+    result.push(n);
+  }
+  return result;
+}
+function source(el: Element, budget: ModelBudget) {
+  const accessor = one(one(el, "technique_common"), "accessor");
+  const id = local(accessor.attrs.source);
+  const data = children(el, "float_array").find((c) => c.attrs.id === id);
+  if (!data) reject("Missing COLLADA float array.");
+  const values = numbers(data, budget);
+  const count = integer(accessor.attrs.count),
+    stride = integer(accessor.attrs.stride ?? "1"),
+    offset = integer(accessor.attrs.offset ?? "0");
+  const params = children(accessor, "param");
+  const components = params.flatMap((p, i) => (p.attrs.name ? [i] : []));
+  if (
+    values.length !== integer(data.attrs.count) ||
+    !stride ||
+    params.length > stride ||
+    !components.length ||
+    offset + (count ? (count - 1) * stride + params.length : 0) > values.length
+  )
+    reject("Invalid COLLADA accessor.");
+  return { values, count, stride, offset, components };
+}
+function build(geometry: Element, budget: ModelBudget): ColladaMeshDraw[] {
+  const mesh = one(geometry, "mesh");
+  const vertices = children(mesh, "vertices");
+  const sources = new Map<string, ReturnType<typeof source>>();
+  function resolve(id: string) {
+    let entry = sources.get(id);
+    if (!entry) {
+      const el = mesh.children.find(
+        (c) => c.name === "source" && c.attrs.id === id,
+      );
+      if (!el) reject("Missing COLLADA source.");
+      entry = source(el, budget);
+      sources.set(id, entry);
+    }
+    return entry;
+  }
+  return mesh.children
+    .filter((p) => p.name === "triangles" || p.name === "lines")
+    .map((p) => {
+      const bindings = children(p, "input");
+      const attributes: ColladaMeshDraw["attributes"] = new Map();
+      const width = bindings.reduce(
+        (n, b) => Math.max(n, integer(b.attrs.offset) + 1),
+        0,
+      );
+      const count = integer(p.attrs.count) * (p.name === "lines" ? 2 : 3);
+      const indices = numbers(one(p, "p"), budget, true);
+      if (!width || count * width !== indices.length)
+        reject("Invalid COLLADA index count.");
+      for (const binding of bindings) {
+        const id = local(binding.attrs.source),
+          offset = integer(binding.attrs.offset);
+        const vertex = binding.attrs.semantic === "VERTEX";
+        const group = vertices.find((v) => v.attrs.id === id);
+        if (vertex && !group) reject("Missing COLLADA vertices.");
+        for (const input of vertex && group
+          ? children(group, "input")
+          : [binding]) {
+          const semantic = input.attrs.semantic;
+          const key = ["TEXCOORD", "COLOR"].includes(semantic)
+            ? semantic + "_" + integer(input.attrs.set ?? "0")
+            : semantic;
+          if (!key || attributes.has(key))
+            reject("Duplicate or missing COLLADA input semantic.");
+          const s = resolve(local(input.attrs.source)),
+            size = s.components.length;
+          budget.take(count * size * 4);
+          const array = new Float32Array(count * size);
+          for (let i = 0; i < count; i++) {
+            const idx = indices[i * width + offset];
+            if (idx >= s.count) reject("COLLADA attribute index out of range.");
+            for (let j = 0; j < size; j++)
+              array[i * size + j] =
+                s.values[s.offset + idx * s.stride + s.components[j]];
+          }
+          attributes.set(key, { width: size, array });
+        }
+      }
+      if (!attributes.has("POSITION")) reject("Missing COLLADA positions.");
+      return {
+        geometry: geometry.attrs.id,
+        material: p.attrs.material,
+        mode: p.name === "lines" ? "lines" : "triangles",
+        attributes,
+      };
+    });
+}
+
+/** Loads triangle and line draws from the COLLADA geometry library in document order. */
+export function createColladaMeshLoader(
+  options: MeshLoaderOptions = {},
+): AssetLoader<ColladaMeshDraw[]> {
+  const { decode, maximumBytes, maximumDecodedBytes } = meshLoaderSettings(
+    options,
+    "COLLADA",
+  );
+  return {
+    name: "collada-mesh",
+    async load(response) {
+      const buffer = await response.arrayBuffer();
+      if (buffer.byteLength > maximumBytes || !decode)
+        reject("COLLADA input exceeds size limit or lacks a text decoder.");
+      const budget = new ModelBudget(maximumDecodedBytes, "collada");
+      budget.take(buffer.byteLength * 2);
+      const stack: (Element | undefined)[] = [],
+        draws: ColladaMeshDraw[] = [];
+      let namespace = "";
+      visitModelXml(
+        decode(buffer),
+        reject,
+        (tag) => {
+          const parent = stack.at(-1);
+          if (!stack.length) {
+            if (tag.name !== "COLLADA") reject("Expected a COLLADA document.");
+            namespace = tag.ns;
+          }
+          const keep =
+            tag.ns === namespace &&
+            (!stack.length ||
+              (parent &&
+                (parent.name === "COLLADA"
+                  ? tag.name === "library_geometries"
+                  : parent.name === "library_geometries"
+                    ? tag.name === "geometry"
+                    : true)));
+          if (!keep) {
+            stack.push(undefined);
+            return;
+          }
+          budget.take(96);
+          const node: Element = {
+            name: tag.name,
+            attrs: tag.attrs,
+            children: [],
+            text: "",
+          };
+          if (parent && parent.name !== "library_geometries")
+            parent.children.push(node);
+          stack.push(node);
+        },
+        () => {
+          const node = stack.pop();
+          if (
+            node?.name === "geometry" &&
+            stack.at(-1)?.name === "library_geometries" &&
+            children(node, "mesh").length
+          )
+            for (const draw of build(node, budget)) draws.push(draw);
+        },
+        (_, value) => {
+          const node = stack.at(-1);
+          if (node && (node.name === "float_array" || node.name === "p"))
+            node.text += value;
+        },
+      );
+      return draws;
+    },
+  };
+}

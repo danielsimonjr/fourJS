@@ -322,3 +322,8 @@ export { composeUsd, type UsdComposeOptions } from "./usd-compose.js";
 export { createUsdLoader, type UsdAsset } from "./usd.js";
 export type { UsdValue, UsdProperty, UsdPrim, UsdLayer } from "./usda.js";
 export { createKsplatLoader, type KsplatAsset } from "./ksplat.js";
+
+export {
+  createColladaMeshLoader,
+  type ColladaMeshDraw,
+} from "./collada-mesh.js";
