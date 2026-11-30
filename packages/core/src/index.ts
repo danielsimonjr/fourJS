@@ -109,3 +109,4 @@ export {
   DEFAULT_MAXIMUM_TEXT_LENGTH,
   parseUntrustedJson,
 } from "./untrusted.js";
+export { expandDrawIndices, type ConnectedTopology } from "./draw-indices.js";

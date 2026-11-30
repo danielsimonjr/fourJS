@@ -4,7 +4,26 @@ import {
   type MeshLoaderOptions,
 } from "./mesh-loader-support.js";
 import { ModelBudget, modelError, packageReader } from "./model-package.js";
+import { decodeUsdc } from "./usdc.js";
 import { parseUsda, type UsdLayer } from "./usda.js";
+
+import type { TextDecodeLike } from "./content-hash.js";
+
+/** Parses one standalone or package-relative authored layer under a shared decode budget. */
+export function parseUsdLayer(
+  bytes: Uint8Array,
+  decode: TextDecodeLike,
+  budget: ModelBudget,
+): UsdLayer {
+  if (bytes[0] === 0x50 && bytes[1] === 0x58) return decodeUsdc(bytes, budget);
+  budget.take(bytes.length * 2);
+  const buffer =
+    bytes.buffer instanceof ArrayBuffer &&
+    bytes.byteLength === bytes.buffer.byteLength
+      ? bytes.buffer
+      : bytes.slice().buffer;
+  return parseUsda(decode(buffer), budget);
+}
 
 /** A USD scene layer and its package-relative resources. */
 export interface UsdAsset extends UsdLayer {
@@ -12,7 +31,7 @@ export interface UsdAsset extends UsdLayer {
   readonly files: readonly string[];
   readFile(path: string): Promise<Uint8Array>;
 }
-/** Loads USDA text and USDZ packages with a USDA root layer. */
+/** Loads USDA or binary USDC layers, standalone or packaged in USDZ. */
 export function createUsdLoader(
   options: MeshLoaderOptions = {},
 ): AssetLoader<UsdAsset> {
@@ -44,15 +63,7 @@ export function createUsdLoader(
           );
         bytes = await archive.read(rootLayer);
       }
-      budget.take(bytes.length * 2);
-      const layer = parseUsda(
-        decode(
-          bytes.byteLength === buffer.byteLength
-            ? buffer
-            : bytes.slice().buffer,
-        ),
-        budget,
-      );
+      const layer = parseUsdLayer(bytes, decode, budget);
       return {
         ...layer,
         rootLayer,

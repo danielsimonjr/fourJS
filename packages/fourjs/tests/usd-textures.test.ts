@@ -107,3 +107,51 @@ it("resolves texture paths against the layer that authored each asset value", as
   expect(source).toBe("models/materials.usda");
   x.dispose();
 });
+
+it("maps auxiliary Preview Surface channels, color spaces and wrapping defaults", async () => {
+  const scene = (await fixture("painted.usda"))
+    .toString()
+    .replace('token inputs:wrapS = "mirror"', "")
+    .replace(
+      'token inputs:sourceColorSpace = "raw"',
+      'token inputs:sourceColorSpace = "sRGB"',
+    )
+    .replace(
+      "float inputs:opacityThreshold = 0.25",
+      `
+  color3f inputs:emissiveColor.connect = </World/Paint/Sample.outputs:rgb>
+  normal3f inputs:normal.connect = </World/Paint/Sample.outputs:rgb>
+  float inputs:clearcoat.connect = </World/Paint/Sample.outputs:r>
+  float inputs:clearcoatRoughness.connect = </World/Paint/Sample.outputs:g>
+  float inputs:occlusion.connect = </World/Paint/Sample.outputs:a>
+`,
+    );
+  const x = await instantiateTexturedUsd(await asset(scene), {
+      decode,
+      readExternalImage: fixture,
+    }),
+    m = x.meshes[0].material;
+  expect(m.emissive).toEqual([1, 1, 1]);
+  expect(m.clearcoat).toBe(1);
+  expect(m.clearcoatRoughness).toBe(1);
+  expect(m.normalMap!.data![0]).toBe(128);
+  expect(m.occlusionMap!.data![0]).toBe(32);
+  expect(m.clearcoatRoughnessMap!.data![1]).toBeCloseTo(55, 0);
+  expect(m.map!.wrapS).toBe("clamp-to-edge");
+  expect(m.transparent).toBe(true);
+  x.dispose();
+});
+it.each(["../outside.png", "/absolute.png"])(
+  "refuses invalid package-relative image %s",
+  async (file) => {
+    const source = await asset(
+      (await fixture("painted.usda")).toString().replace("chips.png", file),
+    );
+    await expect(
+      instantiateTexturedUsd(
+        { ...source, files: ["painted.usda"] },
+        { decode },
+      ),
+    ).rejects.toThrow();
+  },
+);
