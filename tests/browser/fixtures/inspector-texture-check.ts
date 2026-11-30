@@ -46,14 +46,23 @@ export function registerTextureInspectorTest() {
           window as unknown as { textureInspection: { pixels: () => number[] } }
         ).textureInspection.pixels(),
       );
-    const reference = await page.evaluate(async (backend) => {
+    const [reference, firstPass] = await page.evaluate(async (backend) => {
       const api = window as unknown as {
         startTextureInspector: (useGpu: boolean) => Promise<void>;
-        textureInspection: { reference: number[] };
+        textureInspection: { reference: number[]; firstPass: unknown };
       };
       await api.startTextureInspector(backend);
-      return api.textureInspection.reference;
+      return [
+        api.textureInspection.reference,
+        api.textureInspection.firstPass,
+      ] as const;
     }, webgpu);
+    expect(firstPass).toEqual({
+      method: "preview",
+      drawCalls: 1,
+      instances: 1,
+      triangles: 2,
+    });
     const original = await pixels();
     expect(
       Math.max(...original.map((v, i) => Math.abs(v - reference[i]))),
