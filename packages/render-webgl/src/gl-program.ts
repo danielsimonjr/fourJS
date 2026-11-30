@@ -1178,6 +1178,18 @@ const HEMISPHERE_UNIFORM_NAMES = [
   "probe[0]",
 ] as const;
 
+type AtlasUniformBinder = (
+  gl: WebglContext,
+  program: GlProgramHandle,
+  label: string,
+) => ((lights: SceneLights) => void) | undefined;
+let bindAtlasUniforms: AtlasUniformBinder | undefined;
+
+/** Installs the uniform binder owned by the optionally registered shadow atlas. */
+export function setAtlasUniformBinder(binder: AtlasUniformBinder): void {
+  bindAtlasUniforms = binder;
+}
+
 /**
  * One shaded pipeline's hemisphere uniforms: the four locations, and the
  * CPU mirror that keeps a scene without a hemisphere emitting **no GL
@@ -1546,7 +1558,9 @@ export class ShadowUniforms {
     return new ShadowUniforms(
       gl,
       base,
-      resolveShadowAtlasGlsl()?.bindUniforms(gl, program, label),
+      resolveShadowAtlasGlsl()
+        ? bindAtlasUniforms?.(gl, program, label)
+        : undefined,
     );
   }
 

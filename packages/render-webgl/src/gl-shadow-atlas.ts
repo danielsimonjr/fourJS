@@ -10,6 +10,7 @@ import { SHADOW_CUBE_FACES, type SceneLights } from "@fourjs/render";
 
 import {
   requireUniform,
+  setAtlasUniformBinder,
   type WebglContext,
   type GlProgramHandle,
 } from "./gl-program.js";
@@ -213,8 +214,8 @@ function bindUniforms(
  * degrades to the first cascade's single map, with one development warning.
  */
 export function registerGlShadowAtlas(): void {
+  setAtlasUniformBinder(bindUniforms);
   setShadowAtlasGlsl({
-    bindUniforms,
     chunk: ATLAS_CHUNK,
     branch: `if (shadowExtended) {
     return directionalShadowAtlas(worldPosition, n);
