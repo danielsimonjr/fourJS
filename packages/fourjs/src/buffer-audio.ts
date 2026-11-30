@@ -11,7 +11,7 @@ interface BufferVoice<B, D> {
   readonly playbackRate: { value: number };
   connect(destination: D): unknown;
   disconnect(): void;
-  start(when?: number, offset?: number): void;
+  start(when?: number, offset?: number, duration?: number): void;
   stop(when?: number): void;
   addEventListener(type: "ended", listener: () => void): void;
   removeEventListener(type: "ended", listener: () => void): void;
@@ -35,6 +35,7 @@ export class AudioBufferPlayer<B extends TimedBuffer, D> {
   private offset = 0;
   private anchor = 0;
   private stopAt = Infinity;
+  private remaining = Infinity;
   private rate = 1;
   private cents = 0;
   private loop = false;
@@ -57,15 +58,24 @@ export class AudioBufferPlayer<B extends TimedBuffer, D> {
   }
   /** Current position, with elapsed context time converted at the active playback rate. */
   get position(): number {
-    const p =
-      this.offset +
-      (this.voice
-        ? Math.max(
-            0,
-            Math.min(this.stopAt, this.context.currentTime) - this.anchor,
-          ) * this.effectiveRate
-        : 0);
-    return this.bufferPosition(p);
+    return this.bufferPosition(this.offset + this.advance);
+  }
+
+  private get advance(): number {
+    if (!this.voice) return 0;
+    return Math.min(
+      this.remaining,
+      Math.max(
+        0,
+        Math.min(this.stopAt, this.context.currentTime) - this.anchor,
+      ) * this.effectiveRate,
+    );
+  }
+
+  private savePosition(): void {
+    const elapsed = this.advance;
+    this.offset = this.bufferPosition(this.offset + elapsed);
+    this.remaining -= elapsed;
   }
 
   private bufferPosition(p: number): number {
@@ -102,7 +112,7 @@ export class AudioBufferPlayer<B extends TimedBuffer, D> {
       throw new RangeError(
         "Detuned playback rate must be finite and positive.",
       );
-    this.offset = this.position;
+    this.savePosition();
     this.anchor = Math.max(this.anchor, this.context.currentTime);
     if (this.voice) this.voice.playbackRate.value = effective;
     this.rate = rate;
@@ -129,15 +139,20 @@ export class AudioBufferPlayer<B extends TimedBuffer, D> {
     this.end = end;
     this.offset = p;
     if (active) {
-      this.play(this.position, delay);
+      this.play(undefined, delay);
       if (Number.isFinite(stopAt))
         this.stop(Math.max(0, stopAt - this.context.currentTime));
     }
   }
 
-  /** Plays from the paused position or an explicit offset, after an optional delay in context seconds. Calls during playback leave the current voice running. */
-  play(offset = this.position, delay = 0): void {
+  /** Plays from the paused position or an explicit offset, after an optional delay in context seconds. An optional duration bounds the source in buffer seconds. Resuming preserves the remaining duration; an explicit offset starts a new interval. */
+  play(offset?: number, delay = 0, duration?: number): void {
     if (this.voice) return;
+    const remaining =
+      duration ?? (offset === undefined ? this.remaining : Infinity);
+    if (duration !== undefined && (!Number.isFinite(duration) || duration < 0))
+      throw new RangeError("Invalid audio playback duration.");
+    offset ??= this.position;
     if (!Number.isFinite(offset) || offset < 0 || offset > this.buffer.duration)
       throw new RangeError("Invalid audio playback offset.");
     if (!Number.isFinite(delay) || delay < 0)
@@ -153,6 +168,7 @@ export class AudioBufferPlayer<B extends TimedBuffer, D> {
     const ended = () => {
       if (this.voice === voice) {
         this.release(false);
+        this.remaining = Infinity;
         this.offset = 0;
         this.onEnded?.();
       }
@@ -160,12 +176,15 @@ export class AudioBufferPlayer<B extends TimedBuffer, D> {
     voice.addEventListener("ended", ended);
     try {
       voice.connect(this.destination);
-      voice.start(delay ? when : 0, startOffset);
+      if (Number.isFinite(remaining))
+        voice.start(delay ? when : 0, startOffset, remaining);
+      else voice.start(delay ? when : 0, startOffset);
     } catch (error) {
       voice.removeEventListener("ended", ended);
       voice.disconnect();
       throw error;
     }
+    this.remaining = remaining;
     this.offset = startOffset;
     this.voice = voice;
     this.ended = ended;
@@ -174,7 +193,7 @@ export class AudioBufferPlayer<B extends TimedBuffer, D> {
 
   /** Stops the active one-shot source and preserves its position for play(). */
   pause(): void {
-    this.offset = this.position;
+    this.savePosition();
     this.release(true);
   }
   /** Stops now or after a delay in context seconds. A later call replaces the scheduled stop. */
@@ -188,6 +207,7 @@ export class AudioBufferPlayer<B extends TimedBuffer, D> {
       return;
     }
     this.release(true);
+    this.remaining = Infinity;
     this.offset = 0;
   }
   private release(stop: boolean): void {
