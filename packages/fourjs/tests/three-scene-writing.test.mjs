@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import * as T from "three";
-import { BufferGeometry } from "@fourjs/geometry";
+import { BufferGeometry, BufferAttribute } from "@fourjs/geometry";
 import { StandardMaterial, UnlitMaterial } from "@fourjs/materials";
 import { Mesh, Renderable, setSceneBackgroundColor } from "@fourjs/render";
 import {
@@ -9,6 +9,7 @@ import {
   Bone,
   PerspectiveCamera,
   PointLight,
+  MorphWeights,
 } from "@fourjs/scene";
 import { writeThreeObject, parseThreeObject } from "../src/index.ts";
 
@@ -74,4 +75,44 @@ it("supports external material definitions and rejects unrepresented node types"
   });
   expect(new T.ObjectLoader().parse(doc).material.size).toBe(7);
   expect(() => writeThreeObject(new PointLight())).toThrow(/Unsupported/);
+});
+
+it("reimports absolute morph poses with independent per-draw weights", () => {
+  const positions = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]);
+  const positions1 = Float32Array.from(positions, (x) => x + 1);
+  const geometry = new BufferGeometry({ positions, positions1 });
+  const a = new Mesh(geometry, new UnlitMaterial()),
+    b = new Mesh(geometry, a.material),
+    root = new Group();
+  a.addComponent(new MorphWeights(new Float32Array([0.25])));
+  b.addComponent(new MorphWeights(new Float32Array([0.75])));
+  root.add(a);
+  root.add(b);
+  const [first, second] = new T.ObjectLoader().parse(
+    JSON.parse(JSON.stringify(writeThreeObject(root))),
+  ).children;
+  expect(first.geometry).toBe(second.geometry);
+  expect(first.geometry.morphAttributes.position[0].array).toEqual(positions1);
+  expect(first.morphTargetInfluences).toEqual([0.25]);
+  expect(second.morphTargetInfluences).toEqual([0.75]);
+});
+
+it("loads normalized custom line attributes and rejects incompatible material types", () => {
+  const geom = new BufferGeometry({
+    positions: new Float32Array(6),
+    mode: "lines",
+  });
+  geom.setAttribute(
+    "heat",
+    new BufferAttribute(new Uint8Array([20, 200]), 1, true),
+  );
+  const ref = new T.ObjectLoader().parse(
+    writeThreeObject(new Mesh(geom, new UnlitMaterial())),
+  );
+  expect(ref.isLineSegments).toBe(true);
+  expect(ref.geometry.attributes.heat.normalized).toBe(true);
+  expect(ref.geometry.attributes.heat.array).toEqual(new Uint8Array([20, 200]));
+  expect(() =>
+    writeThreeObject(new Mesh(geom, new StandardMaterial())),
+  ).toThrow(/surface/);
 });

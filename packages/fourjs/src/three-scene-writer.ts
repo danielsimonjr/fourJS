@@ -51,6 +51,21 @@ function geometryRecord(g: BufferGeometry): Fields {
   put("tangent", 4, g.tangents);
   put("skinIndex", 4, g.joints);
   put("skinWeight", 4, g.weights);
+  for (const [name, attribute] of g.attributes?.entries() ?? []) {
+    if (attribute.rate !== "vertex" || attribute.isFloat16BufferAttribute)
+      throw new TypeError(
+        "Three static scene export requires ordinary vertex attributes.",
+      );
+    const key = attribute.semantic ?? name;
+    if (Object.hasOwn(attributes, key))
+      throw new Error("Duplicate geometry attribute: " + key);
+    attributes[key] = {
+      itemSize: attribute.itemSize,
+      type: attribute.array.constructor.name,
+      array: Array.from(attribute.array),
+      normalized: attribute.normalized,
+    };
+  }
   const data: Fields = { attributes };
   if (g.indices)
     data.index = {
@@ -58,8 +73,38 @@ function geometryRecord(g: BufferGeometry): Fields {
       array: Array.from(g.indices),
     };
   if (g.groups.length) data.groups = g.groups.map((group) => ({ ...group }));
-  if (g.positions1)
-    throw new TypeError("Three scene export does not support morph geometry.");
+  if (g.positions1) {
+    const poses = [
+      { positions: g.positions1, normals: g.normals1, tangents: g.tangents1 },
+      ...(g.extraMorphTargets ?? []),
+    ];
+    const morphs: Fields = {};
+    for (const [stream, semantic] of [
+      ["positions", "position"],
+      ["normals", "normal"],
+      ["tangents", "tangent"],
+    ] as const) {
+      if (!poses.some((pose) => pose[stream])) continue;
+      const base = g[stream];
+      morphs[semantic] = poses.map((pose) => {
+        const array = pose[stream] ?? base;
+        if (!array)
+          throw new TypeError("Missing base stream for morph target.");
+        const values =
+          stream === "tangents" && !pose.tangents
+            ? Array.from(array).filter((_, i) => i % 4 !== 3)
+            : Array.from(array);
+        return {
+          type: "Float32Array",
+          itemSize: 3,
+          array: values,
+          normalized: false,
+        };
+      });
+    }
+    data.morphAttributes = morphs;
+    data.morphTargetsRelative = false;
+  }
   return { uuid: g.id, type: "BufferGeometry", data };
 }
 
@@ -184,6 +229,8 @@ export function writeThreeObject(
           });
         return m.id;
       };
+      if (mesh instanceof Mesh && mesh.morphTargetWeights)
+        result.morphTargetInfluences = Array.from(mesh.morphTargetWeights);
       result.geometry = g.id;
       result.material =
         slots instanceof Material ? material(slots) : slots.map(material);
