@@ -4,6 +4,8 @@ Umbrella package and application composition root. Part of [fourJS](../../README
 
 Implements §45 and §98 of [`docs/SPECIFICATION.md`](../../docs/SPECIFICATION.md). `import * as Four from "fourJS"` exposes every workspace package as a namespace (`Four.scene`, `Four.physics`, `Four.animation`, …).
 
+Instanced glTF nodes retain their authored transform. Their child draws share primitive geometry, expose the local instance number in `metadata.gltfInstanceIndex`, and carry application-defined instance attributes under their glTF names.
+
 Imported glTF skins use per-mesh CPU deformation with native standard shading. Animation weights blend morph targets in bind space before the joint palette deforms positions and normals. Colour, depth, picking and shadow passes read the resulting geometry. Instances share their authored bind geometry.
 
 ## USDZ scene export
@@ -351,7 +353,7 @@ Pass a single native clip through `animation: { clip, target, nodes }` to write 
 
 `await exportRenderTargetExr(renderer, target, options)` captures a color attachment as a linear RGBA OpenEXR image. RGB from sRGB targets is linearized. Alpha stays linear. The default storage uses full floats for RGBA32F targets and half floats otherwise.
 
-Instanced glTF nodes retain their authored transform. Their child draws share primitive geometry, expose the local instance number in `metadata.gltfInstanceIndex`, and carry application-defined instance attributes under their glTF names.
+For compact instanced GLB exports, pass an `instances` map to `exportMeshSceneGlb`. Each mesh entry specifies the instance count and a map of local attribute streams. The writer preserves unsigned 32-bit application IDs and declares `EXT_mesh_gpu_instancing` as required.
 
 The optional `fourJS/scene/audio` entry point also exports `AudioBus`. Connect
 sources to its `input`, set ordered effects with `setFilters(nodes)`, and adjust
