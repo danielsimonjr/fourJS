@@ -101,6 +101,10 @@ export interface SvgStrokeStyle {
  * caller will need when §58's paints land.
  */
 export interface SvgDocumentPath {
+  /** Inherited opacity channels before material composition. */
+  readonly opacity?: number;
+  readonly fillOpacity?: number;
+  readonly strokeOpacity?: number;
   /** Authored local-to-document transform, already applied to the path coordinates. */
   readonly transform?: Matrix3;
   readonly path: Path;
@@ -117,6 +121,9 @@ export interface SvgDocument {
 }
 
 interface Presentation {
+  opacity: number;
+  fillOpacity: number;
+  strokeOpacity: number;
   fill: string | undefined;
   stroke: string | undefined;
   strokeStyle: SvgStrokeStyle;
@@ -177,6 +184,9 @@ export function parseSvgDocument(
     {
       fill: undefined,
       stroke: undefined,
+      opacity: 1,
+      fillOpacity: 1,
+      strokeOpacity: 1,
       strokeStyle: {
         width: 1,
         lineCap: "butt",
@@ -337,6 +347,9 @@ export function parseSvgDocument(
         },
         fill: current.fill,
         stroke: current.stroke,
+        opacity: current.opacity,
+        fillOpacity: current.fillOpacity,
+        strokeOpacity: current.strokeOpacity,
       });
     }
     if (!tag.selfClosing) {
@@ -730,7 +743,24 @@ function inherit(
         ? rawLimit
         : inherited.miterLimit,
   } satisfies SvgStrokeStyle;
-  return { fill, stroke, fillRule, transform, strokeStyle };
+  function opacity(name: string, inherited: number) {
+    const value = attributes.get(name);
+    if (!value) return inherited;
+    const number = parseFloat(value);
+    return Number.isFinite(number)
+      ? Math.max(0, Math.min(1, number))
+      : inherited;
+  }
+  return {
+    fill,
+    stroke,
+    fillRule,
+    transform,
+    strokeStyle,
+    opacity: opacity("opacity", parent.opacity),
+    fillOpacity: opacity("fill-opacity", parent.fillOpacity),
+    strokeOpacity: opacity("stroke-opacity", parent.strokeOpacity),
+  };
 }
 
 /** SVGLoader's default conversion from physical lengths to user pixels is 90 DPI. */
