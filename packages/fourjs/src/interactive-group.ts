@@ -30,7 +30,7 @@ const controllerTypes = {
 export interface SurfaceInteraction {
   readonly type: (typeof pointerTypes)[number];
   readonly data: Vector2;
-  readonly target: Mesh;
+  readonly target: Node;
 }
 declare module "@fourjs/scene" {
   interface NodeEventMap {
