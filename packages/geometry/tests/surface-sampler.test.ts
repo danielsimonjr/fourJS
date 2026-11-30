@@ -1,4 +1,6 @@
 import { Vector2, Vector3, type ColorRGBA } from "@fourjs/math";
+import * as Three from "three";
+import { MeshSurfaceSampler as ReferenceSampler } from "three/addons/math/MeshSurfaceSampler.js";
 import { describe, expect, it } from "vitest";
 import {
   BufferAttribute,
@@ -113,3 +115,71 @@ it("weights faces by the decoded first component and tracks attribute revisions"
   );
   expect(() => sampler.sample(p)).toThrow(/per-vertex/);
 });
+
+it.each([true, false])(
+  "matches r187 weighted surface draws with indexed=%s",
+  (indexed) => {
+    const indices = indexed ? new Uint16Array([5, 3, 4, 2, 0, 1]) : undefined;
+    const normals = indexed ? positions.map((x, i) => x + (i % 3)) : undefined;
+    const colors = Float32Array.from({ length: 24 }, (_, i) => i / 24);
+    const uvs = Float32Array.from({ length: 12 }, (_, i) => i / 12);
+    const density = new Float32Array([1, 2, 3, 3, 2, 4]);
+    const native = new BufferGeometry({
+      positions,
+      normals,
+      indices,
+      colors,
+      uvs,
+    });
+    native.setAttribute("density", new BufferAttribute(density, 1));
+    const geometry = new Three.BufferGeometry();
+    geometry.setAttribute("position", new Three.BufferAttribute(positions, 3));
+    geometry.setAttribute("color", new Three.BufferAttribute(colors, 4));
+    geometry.setAttribute("uv", new Three.BufferAttribute(uvs, 2));
+    geometry.setAttribute("density", new Three.BufferAttribute(density, 1));
+    if (indices) geometry.setIndex(new Three.BufferAttribute(indices, 1));
+    if (normals)
+      geometry.setAttribute("normal", new Three.BufferAttribute(normals, 3));
+    const reference = new ReferenceSampler(new Three.Mesh(geometry));
+    const random = () => {
+      let state = 37;
+      return () =>
+        (state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 2 ** 32;
+    };
+    if (
+      !("setRandomGenerator" in reference) ||
+      typeof reference.setRandomGenerator !== "function"
+    )
+      throw new Error("Expected the r187 random generator hook");
+    reference.setRandomGenerator(random());
+    reference.setWeightAttribute("density").build();
+    const sampler = new MeshSurfaceSampler(native, random(), "density");
+    const p = new Vector3(),
+      normal = new Vector3(),
+      uv = new Vector2(),
+      color: ColorRGBA = [0, 0, 0, 0];
+    const rp = new Three.Vector3(),
+      rn = new Three.Vector3(),
+      ru = new Three.Vector2(),
+      rc = new Three.Color();
+    const faces = new Set<number>();
+    for (let draw = 0; draw < 64; draw++) {
+      faces.add(sampler.sample(p, { normal, uv, color }));
+      reference.sample(rp, rn, rc, ru);
+      const actual = [
+        ...p.toArray(),
+        ...normal.toArray(),
+        ...uv.toArray(),
+        ...color.slice(0, 3),
+      ];
+      const expected = [
+        ...rp.toArray(),
+        ...rn.toArray(),
+        ...ru.toArray(),
+        ...rc.toArray(),
+      ];
+      actual.forEach((value, i) => expect(value).toBeCloseTo(expected[i], 10));
+    }
+    expect(faces.size).toBe(2);
+  },
+);
