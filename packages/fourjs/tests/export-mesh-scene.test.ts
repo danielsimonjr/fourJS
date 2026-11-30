@@ -269,6 +269,25 @@ it("exports selected punctual lights with bounded or unbounded range and leaves 
   }
 });
 
+it("expands compact data maps before glTF transfer conversion", () => {
+  const map = new Texture({
+    width: 2,
+    height: 1,
+    format: "rg8unorm",
+    data: Uint8Array.of(128, 0, 0, 255),
+  });
+  const material = new StandardMaterial({ map, occlusionMap: map });
+  const images = materialTextureWriter()(material);
+  expect(images.baseColorTexture?.image.data).toEqual(
+    Uint8Array.of(188, 0, 0, 255, 0, 255, 0, 255),
+  );
+  expect(images.occlusionTexture?.image.data).toEqual(
+    Uint8Array.of(128, 0, 0, 255, 0, 255, 0, 255),
+  );
+  material.dispose();
+  map.dispose();
+});
+
 it("encodes colour and data slots in their designated transfer functions and rejects unrepresentable sampling", () => {
   const pixels = Uint8Array.of(128, 128, 128, 64);
   const linear = new Texture({ width: 1, height: 1, data: pixels });
@@ -396,21 +415,38 @@ it("exports native unlit color or standard baseColor and drops ignored physical 
   g.dispose();
 });
 
-it("expands compact data maps before glTF transfer conversion", () => {
-  const map = new Texture({
-    width: 2,
-    height: 1,
-    format: "rg8unorm",
-    data: Uint8Array.of(128, 0, 0, 255),
+it("round-trips front and double-sided lit and unlit glTF materials on mirrored geometry", async () => {
+  const { createGltfLoader } = await import("@fourjs/assets");
+  const { instantiateGltf } = await import("../src/gltf.js");
+  const g = new BufferGeometry({
+    positions: Float32Array.of(0, 0, 0, 1, 0, 0, 0, 1, 0),
   });
-  const material = new StandardMaterial({ map, occlusionMap: map });
-  const images = materialTextureWriter()(material);
-  expect(images.baseColorTexture?.image.data).toEqual(
-    Uint8Array.of(188, 0, 0, 255, 0, 255, 0, 255),
+  const root = new Group();
+  root.scale.set(-1, 1, 1);
+  for (const side of ["front", "double"] as const)
+    for (const mat of [
+      new UnlitMaterial({ side }),
+      new StandardMaterial({ side }),
+    ])
+      root.add(new Mesh(g, mat));
+  const bin = exportMeshSceneGlb(root, { materials: true });
+  const asset = await createGltfLoader().load(new Response(bin), "rig.glb");
+  expect(asset.materials.map((m) => m.doubleSided)).toEqual([
+    false,
+    false,
+    true,
+    true,
+  ]);
+  expect(instantiateGltf(asset).materials.map((m) => m.side)).toEqual([
+    "front",
+    "front",
+    "double",
+    "double",
+  ]);
+  const back = new UnlitMaterial({ side: "back" });
+  root.add(new Mesh(g, back));
+  expect(() => exportMeshSceneGlb(root, { materials: true })).toThrow(
+    /back-face-only/,
   );
-  expect(images.occlusionTexture?.image.data).toEqual(
-    Uint8Array.of(128, 0, 0, 255, 0, 255, 0, 255),
-  );
-  material.dispose();
-  map.dispose();
+  asset.dispose();
 });

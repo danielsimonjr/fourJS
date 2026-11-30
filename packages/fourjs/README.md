@@ -389,6 +389,8 @@ to fetch, decode and cache an AudioBuffer. The context's decoder selects support
 formats and resamples to its sample rate. Call `player.stop(delay)` to schedule a
 stop on the context clock, or `player.stop()` for an immediate reset.
 
+Native glTF scene import and GLB material export preserve `doubleSided` for lit and unlit surfaces. Exporting a back-only material requires reversing its source winding or authoring a glTF front- or double-sided material.
+
 FBX instances expose shared native materials keyed by source material ID. Model
 connections select their diffuse, emissive and specular colors, opacity and
 shininess. Lambert surfaces suppress specular reflection. Phong exponents map

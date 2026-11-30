@@ -77,3 +77,58 @@ it("selects the lowest face ordinal on equal BVH hits and preserves caller data 
     RangeError,
   );
 });
+
+it.each([false, true])(
+  "picks the nearest accepted material face through mirrored parents with BVH=%s",
+  (bvh) => {
+    const parent = new Group(),
+      node = Object.assign(new Group(), {
+        material: { side: "front" },
+      });
+    parent.add(node);
+    const triangles = {
+      positions: Float32Array.of(
+        -1,
+        -1,
+        -2,
+        0,
+        1,
+        -2,
+        1,
+        -1,
+        -2,
+        -1,
+        -1,
+        -4,
+        1,
+        -1,
+        -4,
+        0,
+        1,
+        -4,
+      ),
+    };
+    const pickable = {
+      node,
+      boundsMin: xyz(-1, -1, -4),
+      boundsMax: xyz(1, 1, -2),
+      triangles: bvh ? undefined : triangles,
+      triangleIndex: bvh ? new StaticTriangleIndex(triangles) : undefined,
+    };
+    const camera = new PerspectiveCamera({ aspect: 1, near: 0.1, far: 10 });
+    for (const scale of [1, -1]) {
+      parent.scale.set(scale, 1, 1);
+      for (const [side, z] of [
+        ["front", -4],
+        ["back", -2],
+        ["double", -2],
+      ] as const) {
+        node.material.side = side;
+        expect(pick(camera, 0, 0, [pickable])[0].point.z).toBeCloseTo(z);
+      }
+      expect(
+        pick(camera, 0, 0, [{ ...pickable, side: "front" }])[0].point.z,
+      ).toBeCloseTo(-4);
+    }
+  },
+);
