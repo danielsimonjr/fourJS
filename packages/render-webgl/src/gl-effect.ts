@@ -45,6 +45,7 @@
  */
 
 import {
+  filmicToneShader,
   TONE_MAPPING_OPERATORS,
   type OutputTransformEffect,
 } from "@fourjs/render";
@@ -167,6 +168,7 @@ vec3 fxaa(vec2 uv, vec3 center) {
   return (luma < low || luma > high) ? a : b;
 }
 
+${filmicToneShader("glsl")}
 void main() {
   vec4 texel = texture(source, vUv);
   if (useFxaa) texel.rgb = fxaa(vUv, texel.rgb);
@@ -182,6 +184,7 @@ void main() {
       vec3 x = max(texel.rgb, vec3(0.0));
       if (tone.y == 1.0) texel.rgb = x / (1.0 + x);
       else if (tone.y == 2.0) texel.rgb = clamp((x * (2.51*x + 0.03)) / (x * (2.43*x + 0.59) + 0.14), 0.0, 1.0);
+      else if (tone.y >= 5.0) texel.rgb = filmicTone(texel.rgb,tone.y);
       else if (tone.y == 3.0) {
         x = max(vec3(0.0), x - 0.004);
         texel.rgb = pow(x*(6.2*x+0.5)/(x*(6.2*x+1.7)+0.06),vec3(2.2));

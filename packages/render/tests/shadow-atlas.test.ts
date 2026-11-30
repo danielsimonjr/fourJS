@@ -145,6 +145,106 @@ describe("fitDirectionalCascades", () => {
     expect([...again[1].elements]).toEqual([...matrices[1].elements]);
   });
 
+  it("fits shifted orthographic and perspective cameras and their blend overlap", () => {
+    const ortho = new OrthographicCamera({
+      left: 18,
+      right: 22,
+      top: 12,
+      bottom: 8,
+      near: 1,
+      far: 21,
+    });
+    const perspective = camera();
+    perspective.position.set(0, 0, 0);
+    for (const cam of [ortho, perspective]) {
+      cam.updateProjectionMatrix();
+      if (cam === perspective) {
+        cam.projectionMatrix.elements[8] = 2;
+        cam.projectionMatrix.elements[9] = 1.5;
+      }
+      const matrices = [new Matrix4(), new Matrix4(), new Matrix4()];
+      const breaks = vi.fn(() => [0.25, 0.6, 1]);
+      const splits = new Float32Array(4);
+      fitDirectionalCascades(
+        cam,
+        0,
+        -1,
+        0,
+        3,
+        0,
+        20,
+        1024,
+        10,
+        splits,
+        new Float32Array(4),
+        matrices,
+        breaks,
+        0.5,
+      );
+      expect(breaks).toHaveBeenCalledWith(3, cam.near, 20);
+      expect([...splits]).toEqual([5, 12, 20, 0]);
+      const inv = new Matrix4().copy(cam.projectionMatrix).invert();
+      for (const depth of [8.5, 12, 20]) {
+        const [, , z] = project(cam.projectionMatrix, 0, 0, -depth);
+        for (const x of [-1, 1])
+          for (const y of [-1, 1]) {
+            const [cx, cy, cz] = project(inv, x, y, z);
+            for (const component of project(matrices[2], cx, cy, cz))
+              expect(Math.abs(component)).toBeLessThanOrEqual(1.001);
+          }
+      }
+    }
+  });
+
+  it("retains identical sampled coordinates under subtexel camera movement", () => {
+    const cam = camera();
+    const matrices = [new Matrix4(), new Matrix4()];
+    const fit = (x: number) => {
+      cam.position.set(x, 0, 0);
+      fitDirectionalCascades(
+        cam,
+        0,
+        0,
+        -1,
+        2,
+        0,
+        20,
+        256,
+        10,
+        new Float32Array(4),
+        new Float32Array(4),
+        matrices,
+        () => [0.4, 1],
+        0.2,
+      );
+      return matrices.map((m) => [...m.elements]);
+    };
+    expect(fit(0.0001)).toEqual(fit(0.0002));
+    expect(fit(0.5)).not.toEqual(fit(0.0002));
+  });
+
+  it("rejects malformed custom cascades", () => {
+    for (const breaks of [[1], [0.5, 0.9], [0.001, 1], [NaN, 1], [1, 1]]) {
+      expect(() =>
+        fitDirectionalCascades(
+          camera(),
+          0,
+          0,
+          -1,
+          2,
+          0.5,
+          20,
+          256,
+          10,
+          new Float32Array(4),
+          new Float32Array(4),
+          [new Matrix4(), new Matrix4()],
+          () => breaks,
+        ),
+      ).toThrow(RangeError);
+    }
+  });
+
   it("handles a vertical sun, an orthographic camera and a degenerate one", () => {
     const matrices = Array.from({ length: 4 }, () => new Matrix4());
     const splits = new Float32Array(4);
