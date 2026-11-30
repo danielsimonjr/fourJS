@@ -35,6 +35,7 @@
 import { DEV, EventEmitter, FourError, devWarnOnce } from "@fourjs/core";
 import { Matrix4, linearToSrgb } from "@fourjs/math";
 import {
+  getSceneBackgroundColor,
   buildInterpolatedRenderList,
   buildRenderList,
   createRenderStatistics,
@@ -336,7 +337,7 @@ export class Canvas2dRenderer implements Renderer {
     }
     for (let index = 0; index < views.length; index++) {
       const view = views[index];
-      this.#drawView(context, view, this.#viewItems[index]);
+      this.#drawView(context, root, view, this.#viewItems[index]);
     }
   }
 
@@ -378,6 +379,7 @@ export class Canvas2dRenderer implements Renderer {
 
   #drawView(
     context: Canvas2dContextLike,
+    root: Node,
     view: Viewport,
     items: readonly RenderItem[],
   ): void {
@@ -394,7 +396,7 @@ export class Canvas2dRenderer implements Renderer {
       context.beginPath();
       context.rect(rect.x, top, rect.width, rect.height);
       context.clip();
-      const clear = view.clearColor;
+      const clear = getSceneBackgroundColor(root) ?? view.clearColor;
       if (clear !== undefined) {
         context.clearRect(rect.x, top, rect.width, rect.height);
         context.fillStyle = cssColor(...clear);
