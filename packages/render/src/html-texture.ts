@@ -30,7 +30,7 @@ export class HTMLTexture extends Texture {
   #element: ElementSource | null;
   #host: PaintHost | null = null;
   #requested = false;
-  #error: unknown = null;
+  #error: Error | null = null;
   #drawable:
     | {
         image: { close(): void };
@@ -43,7 +43,7 @@ export class HTMLTexture extends Texture {
     return this.#drawable;
   }
   /** The most recent capture or backend upload error; a successful repaint clears it. */
-  get captureError(): unknown {
+  get captureError(): Error | null {
     return this.#error;
   }
   constructor(element: ElementSource, options: HTMLTextureOptions = {}) {
@@ -71,7 +71,7 @@ export class HTMLTexture extends Texture {
     const element = this.#element;
     if (!element)
       throw new Error("Cannot request paint on a disposed HTMLTexture.");
-    const host = element.parentElement as Partial<PaintHost> | null;
+    const host: Partial<PaintHost> | null = element.parentElement;
     if (
       !host ||
       typeof host.requestPaint !== "function" ||
@@ -88,7 +88,14 @@ export class HTMLTexture extends Texture {
     this.#host.requestPaint();
   }
   readonly #failed = (error: unknown) => {
-    this.#error = error;
+    this.#error =
+      error instanceof Error
+        ? error
+        : new Error(
+            typeof error === "string"
+              ? error
+              : "HTMLTexture paint or upload failed.",
+          );
   };
   readonly #paint = (event: { changedElements?: readonly object[] }) => {
     const element = this.#element,

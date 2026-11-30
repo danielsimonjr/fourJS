@@ -77,6 +77,6 @@ it("retains the last valid paint through zero size, oversize, capture errors and
   expect(t.version).toBe(2);
   expect(t.captureError).toBeNull();
   t.drawable!.failed("backend unavailable");
-  expect(t.captureError).toBe("backend unavailable");
+  expect(t.captureError?.message).toBe("backend unavailable");
   t.dispose();
 });

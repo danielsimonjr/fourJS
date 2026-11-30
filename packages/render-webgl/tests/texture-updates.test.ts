@@ -142,15 +142,17 @@ it("reuses painted element storage, restores GL unpack state and reports mismatc
     drawable: { image: {}, canvas, failed },
   });
   Object.defineProperty(gl, "canvas", { value: canvas });
-  gl.texElementSubImage2D = vi.fn();
-  gl.pixelStorei = vi.fn();
+  const upload = vi.fn(),
+    pixelStore = vi.fn();
+  gl.texElementSubImage2D = upload;
+  gl.pixelStorei = pixelStore;
   vi.spyOn(gl, "getParameter").mockReturnValue(0);
   const cache = new TextureCache(gl),
     first = cache.acquire(texture)!;
   texture.markDirty();
   expect(cache.acquire(texture)!.texture).toBe(first.texture);
-  expect(gl.texElementSubImage2D).toHaveBeenCalledTimes(2);
-  expect(gl.pixelStorei).toHaveBeenLastCalledWith(0x9240, 0);
+  expect(upload).toHaveBeenCalledTimes(2);
+  expect(pixelStore).toHaveBeenLastCalledWith(0x9240, 0);
   texture.drawable.canvas = {};
   texture.markDirty();
   cache.acquire(texture);
