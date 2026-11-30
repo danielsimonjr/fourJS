@@ -88,7 +88,7 @@ it("selects meshlet commands, falls through missing attributes and handles hidde
   scene.add(clusters.mesh);
   p.render(t, c, [{ source: clusters }, { source: a }]);
   expect(gpu.countOf("pass.drawIndirect")).toBe(1);
-  m.map = t.texture;
+  m.map = t.colorTexture;
   p.render(t, c, [{ source: a }]);
   m.map = null;
   a.opacity = 0;
