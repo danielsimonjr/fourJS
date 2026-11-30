@@ -33,12 +33,9 @@ it("borrows a validated view without billing, uploading or destroying source sto
   wrapper.dispose();
   expect(new WgpuTextureCache(device).acquire(wrapper)).toBeNull();
   expect(handle.destroy).not.toHaveBeenCalled();
-  await expect(
-    importWebgpuTexture(device, {
-      ...handle,
-      dimension: "3d",
-    } as typeof handle),
-  ).rejects.toThrow(/2D/);
+  handle.dimension = "3d";
+  await expect(importWebgpuTexture(device, handle)).rejects.toThrow(/2D/);
+  handle.dimension = "2d";
   handle.depthOrArrayLayers = 2;
   await expect(importWebgpuTexture(device, handle)).rejects.toThrow(/2D/);
   handle.depthOrArrayLayers = 1;
