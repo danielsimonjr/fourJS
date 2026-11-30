@@ -1,0 +1,218 @@
+import {
+  DEFAULT_MAXIMUM_DECODED_BYTES,
+  createTextureLoader,
+  type TextureLoaderOptions,
+} from "./texture.js";
+import { unpackTiffStrip } from "./tiff-strip.js";
+
+/** Sampling, orientation and decoded image limits for a classic TIFF texture. */
+export type TiffTextureOptions = Omit<
+  TextureLoaderOptions,
+  "probe" | "decode" | "requireProbe" | "maximumWorkingBytes"
+>;
+
+function directory(encoded: ArrayBuffer) {
+  const view = new DataView(encoded);
+  const marker = view.getUint16(0),
+    little = marker === 0x4949;
+  if ((!little && marker !== 0x4d4d) || view.getUint16(2, little) !== 42)
+    throw new RangeError("Invalid classic TIFF header.");
+  const offset = view.getUint32(4, little),
+    count = view.getUint16(offset, little);
+  if (offset + 2 + 12 * count + 4 > encoded.byteLength)
+    throw new RangeError("Truncated TIFF directory.");
+  const tags = new Map<number, number>();
+  for (let i = 0; i < count; i++) {
+    const p = offset + 2 + 12 * i;
+    tags.set(view.getUint16(p, little), p);
+  }
+  function field(tag: number) {
+    const p = tags.get(tag);
+    if (p === undefined) return undefined;
+    const type = view.getUint16(p + 2, little),
+      size = type === 3 ? 2 : type === 4 ? 4 : type === 1 ? 1 : 0,
+      n = view.getUint32(p + 4, little);
+    if (!size || !n) throw new RangeError("Invalid TIFF field type or count.");
+    const base = n * size <= 4 ? p + 8 : view.getUint32(p + 8, little);
+    if (base + n * size > encoded.byteLength)
+      throw new RangeError("Truncated TIFF field.");
+    return {
+      count: n,
+      at: (i: number) =>
+        size === 1
+          ? view.getUint8(base + i)
+          : size === 2
+            ? view.getUint16(base + 2 * i, little)
+            : view.getUint32(base + 4 * i, little),
+    };
+  }
+  const scalar = (tag: number, fallback: number) =>
+    field(tag)?.at(0) ?? fallback;
+  const w = scalar(256, 0),
+    h = scalar(257, 0),
+    orientation = scalar(274, 1);
+  if (!w || !h || orientation < 1 || orientation > 8)
+    throw new RangeError("Invalid TIFF dimensions or orientation.");
+  return {
+    w,
+    h,
+    width: orientation >= 5 ? h : w,
+    height: orientation >= 5 ? w : h,
+    orientation,
+    field,
+    scalar,
+    little,
+  };
+}
+
+async function decode(encoded: ArrayBuffer, limit: number) {
+  const { w, h, width, height, orientation, field, scalar, little } =
+    directory(encoded);
+  const compression = scalar(259, 1),
+    photometric = scalar(262, 0),
+    samples = scalar(277, 1),
+    planar = scalar(284, 1);
+  const bitsInfo = field(258),
+    bits = bitsInfo?.at(0) ?? 1,
+    tiled = field(324) !== undefined,
+    columns = tiled ? scalar(322, 0) : w,
+    rows = tiled ? scalar(323, 0) : scalar(278, h),
+    predictor = scalar(317, 1);
+  const palette = field(320),
+    offsets = field(tiled ? 324 : 273),
+    sizes = field(tiled ? 325 : 279),
+    extra = field(338)?.at(0);
+  const layout = photometric === 5 ? 4 : photometric === 2 ? 3 : 1;
+  if (
+    ![0, 1, 2, 3, 5].includes(photometric) ||
+    (photometric === 5 && scalar(332, 1) !== 1) ||
+    ![1, 2].includes(planar) ||
+    ![1, 2, 4, 8, 16].includes(bits) ||
+    samples < layout ||
+    samples > layout + 1 ||
+    !rows ||
+    !columns ||
+    ![1, 2].includes(predictor) ||
+    (predictor === 2 && bits < 8) ||
+    scalar(266, 1) !== 1 ||
+    scalar(339, 1) !== 1
+  )
+    throw new RangeError("Unsupported TIFF pixel layout.");
+  if (
+    bitsInfo &&
+    ((bitsInfo.count !== 1 && bitsInfo.count !== samples) ||
+      Array.from({ length: Math.min(samples, bitsInfo.count) }, (_, i) =>
+        bitsInfo.at(i),
+      ).some((v) => v !== bits))
+  )
+    throw new RangeError("Mixed TIFF sample precision.");
+  if (photometric === 3 && palette?.count !== 3 * (1 << bits))
+    throw new RangeError("Invalid TIFF palette.");
+  const across = Math.ceil(w / columns),
+    strips = across * Math.ceil(h / rows),
+    planes = planar === 2 ? samples : 1,
+    channels = planar === 2 ? 1 : samples;
+  if (
+    !offsets ||
+    !sizes ||
+    offsets.count !== strips * planes ||
+    sizes.count !== offsets.count
+  )
+    throw new RangeError("Invalid TIFF strip directory.");
+  const data = new Uint8Array(w * h * 4).fill(255),
+    bytes = new Uint8Array(encoded);
+  const stride = Math.ceil((columns * bits * channels) / 8),
+    max = (1 << bits) - 1;
+  for (let s = 0; s < offsets.count; s++) {
+    const base = offsets.at(s),
+      size = sizes.at(s);
+    if (base + size > bytes.length)
+      throw new RangeError("TIFF strip exceeds file.");
+    const x0 = (s % across) * columns,
+      y0 = Math.floor((s % strips) / across) * rows,
+      nrows = Math.min(rows, h - y0),
+      plane = Math.floor(s / strips);
+    const rawLength = stride * (tiled ? rows : nrows);
+    // An edge tile can have much more padding than the visible image.
+    if (rawLength > limit * 2.5)
+      throw new RangeError("TIFF block exceeds decoded storage limit.");
+    const raw = await unpackTiffStrip(
+      bytes.subarray(base, base + size),
+      compression,
+      rawLength,
+    );
+    const view = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
+    const previous = new Uint32Array(channels);
+    for (let y = 0; y < nrows; y++) {
+      previous.fill(0);
+      const py = y0 + y;
+      for (let x = 0; x < Math.min(columns, w - x0); x++) {
+        const px = x0 + x;
+        const dx = [2, 3, 6, 7].includes(orientation)
+          ? width - 1 - (orientation >= 5 ? py : px)
+          : orientation >= 5
+            ? py
+            : px;
+        const dy = [3, 4, 7, 8].includes(orientation)
+          ? height - 1 - (orientation >= 5 ? px : py)
+          : orientation >= 5
+            ? px
+            : py;
+        const dest = (dy * width + dx) * 4;
+        for (let k = 0; k < channels; k++) {
+          const bit = (x * channels + k) * bits,
+            off = y * stride + Math.floor(bit / 8),
+            channel = planar === 2 ? plane : k;
+          let v =
+            bits === 16
+              ? view.getUint16(off, little)
+              : (raw[off] >>> (8 - bits - (bit % 8))) & max;
+          if (predictor === 2) {
+            v = (previous[k] + v) & max;
+            previous[k] = v;
+          }
+          const byte = Math.round((255 * v) / max);
+          if (channel === layout) data[dest + 3] = byte;
+          else if (photometric === 5) {
+            if (channel < 3) data[dest + channel] = 255 - byte;
+            else
+              for (let c = 0; c < 3; c++)
+                data[dest + c] = Math.round(
+                  (data[dest + c] * (255 - byte)) / 255,
+                );
+          } else if (photometric === 2) data[dest + channel] = byte;
+          else if (photometric === 3) {
+            for (let c = 0; c < 3; c++)
+              data[dest + c] = palette!.at(v + c * (1 << bits)) >>> 8;
+          } else
+            data.fill(photometric === 0 ? 255 - byte : byte, dest, dest + 3);
+        }
+      }
+    }
+  }
+  if (extra === 1) {
+    for (let i = 0; i < data.length; i += 4) {
+      const alpha = data[i + 3];
+      for (let c = 0; c < 3; c++)
+        data[i + c] = alpha
+          ? Math.min(255, Math.round((data[i + c] * 255) / alpha))
+          : 0;
+    }
+  }
+  return { width, height, data };
+}
+
+/** Loads the first image in a tiled or stripped TIFF into top-left RGBA8 texels. */
+export function createTiffTextureLoader(options: TiffTextureOptions = {}) {
+  return createTextureLoader({
+    name: "tiff",
+    ...options,
+    probe: directory,
+    requireProbe: true,
+    decode: (input) =>
+      decode(
+        input,
+        options.maximumDecodedBytes ?? DEFAULT_MAXIMUM_DECODED_BYTES,
+      ),
+  });
+}

@@ -3524,6 +3524,12 @@ export class WebgpuRenderer implements Renderer {
     return {
       device,
       attachment,
+      sample: (texture: WgpuCacheableTexture) => {
+        if (!isRenderTargetTexture(texture)) return textures.acquire(texture);
+        if (texture.renderTarget === target) return null;
+        const view = targets.sampleView(texture.renderTarget);
+        return view ? { view, sampler: targets.sampleSampler() } : null;
+      },
       textureLayout: textures.bindGroupLayout,
       texture: (texture: WgpuCacheableTexture) =>
         resolveFrameTexture(textures, targets, target, texture),
@@ -5055,6 +5061,7 @@ export class WebgpuRenderer implements Renderer {
       material.clearcoatNormalScale ?? 1;
     // Coat map presence and the two independent tangent-space Y conventions.
     staging[base + STANDARD_COAT_OFFSET / 4 + 3] =
+      (material.heightMapped && material.normalMap ? 8 : 0) |
       (material.clearcoatNormalMap ? 1 : 0) |
       (material.normalMapFlipY && material.normalMap ? 2 : 0) |
       (material.clearcoatNormalMapFlipY && material.clearcoatNormalMap ? 4 : 0);

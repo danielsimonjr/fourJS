@@ -137,6 +137,10 @@ Pass `MeshoptDecoder` from `meshoptimizer/decoder` as `createGltfLoader({ meshop
 
 Pass `{ gaussianSplats: decodeGltfGaussianSplats }` to `createGltfLoader` for `KHR_gaussian_splatting` ellipse primitives. Each decoded primitive exposes local covariance, RGBA, the authored Rec.709 display encoding and unquantized RGB spherical harmonics through degree three. `instantiateGltf` builds a native `GaussianSplatMesh`; call its `updateSplats(camera, width, height, depthRange)` before drawing each camera view. An optional extension falls back to ordinary points when the decoder is omitted.
 
+## glTF height maps
+
+The glTF loader supports `EXT_materials_bump`, including signed bump factors and transformed texture coordinates. An authored tangent-space normal texture takes precedence when the material specifies both.
+
 ## glTF WebP and AVIF images
 
 Pass `decodeWebp` or `decodeAvif` to `createGltfLoader` to enable
@@ -251,7 +255,11 @@ may be bound to materials, objects, volumes, vertices or triangles. Undefined
 material IDs retain the object tint or the original AMF loader's default blue.
 The loader bounds input with `maximumBytes` and cumulative decoded storage with
 `maximumDecodedBytes`. Constellations, textures, composite materials and curved
-edges are unsupported.
+edges are unsupported. AMF names may combine escaped XML text and literal CDATA sections.
+
+## TIFF images
+
+`createTiffTextureLoader()` reads the first image of classic TIFF files. It supports tiled and stripped storage, separate planes, grayscale, RGB, palette and CMYK pixels, associated alpha, and 1–16-bit unsigned integer samples. Raw, PackBits, LZW and Deflate blocks are supported, including horizontal prediction and image orientation.
 
 ## DDS textures
 
@@ -300,3 +308,11 @@ authored selections, and `variantSelections` can override a set by prim path. La
 `createPdbLoader()` reads fixed-column PDB atom coordinates and CONECT bonds. Its `atoms` and `bonds` streams can each construct a native BufferGeometry. Atom serials and element names retain file order. Use `model` to select a numbered MODEL from a multi-model structure.
 
 Atom colors use the [Jmol element palette](https://jmol.sourceforge.net/jscolors/) in linear RGB, with opaque alpha.
+
+### Ultra HDR JPEG
+
+`createUltraHdrLoader({ decodeJpeg, displayBoost })` reconstructs an SDR-base Ultra HDR JPEG as bottom-row-first, linear sRGB `rgba16float` texels. Pass the returned source directly to `new Texture(source)`. Bright highlights retain their radiance above one. The default uses the full authored HDR headroom. Set `displayBoost` to the ratio of peak display luminance to diffuse white to adapt the reconstruction.
+
+The loader reads ISO 21496-1 binary and Adobe XMP gain metadata, single- and three-channel gains, and MPF image offsets. The gain map uses bilinear sampling at base-image pixel centers. RGB matrix ICC primaries are converted to native linear sRGB, applying gain in the indicated color space. Supply a JPEG decoder that returns unrotated RGBA8 samples without applying an ICC conversion, such as `await createBoundedJpegDecoder({ wasmBinary })`. SDR base samples use the sRGB transfer function. HDR-base reverse maps and non-matrix ICC profiles fall outside this loader's supported inputs.
+
+`maximumBytes` limits the encoded file. `maximumDecodedBytes` limits the combined two decoded JPEGs and output texture before invoking the decoder. Both default to 64 MiB.

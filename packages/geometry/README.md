@@ -15,6 +15,10 @@ smoothing threshold in radians. Coincident triangle corners can share shading
 across UV seams. The default threshold is 60 degrees, and zero gives flat
 shading. The output owns its expanded attribute streams.
 
+## UV layout inspection
+
+`uvLayoutSvg(geometry, options)` exports a texture-coordinate diagram with triangle outlines, face numbers and vertex IDs. Select either UV channel and an integer tile, or disable labels to view dense meshes.
+
 ## Projecting decals
 
 `decalGeometry` clips base mesh triangles to an oriented projector and returns a world-space triangle mesh. Attach the decal mesh to a world-space root with an identity transform. A negative width or height mirrors its projected UVs. The output includes interpolated normals when the source supplies them.
@@ -31,6 +35,10 @@ const decal = new Mesh(
 );
 scene.add(decal);
 ```
+
+## Utah teapot
+
+`teapotGeometry(options)` tessellates the 32 bicubic patches of the Utah teapot. Select body, lid, and bottom independently, adjust edge subdivisions, or use the original taller proportions with `blinn: false`. The mesh includes analytic normals and independent UVs for each patch.
 
 ## Beveled extrusions
 

@@ -1,3 +1,4 @@
+import { probeUltraHdr } from "./ultra-hdr-page.js";
 import { probeDiffuseRoughness } from "./diffuse-roughness-page.js";
 import { probeGaussianSplats } from "./gaussian-page.js";
 import { probeWorldClipping } from "./world-clipping-page.js";
@@ -21,11 +22,13 @@ import { probeNormalFrames } from "./normal-frames-page.js";
 import { probeMeshoptGltf } from "./meshopt-gltf-page.js";
 import { probeQuantizedGltf } from "./quantized-gltf-page.js";
 import { probeSkinnedGltf } from "./skinned-gltf-page.js";
+import { probeUsdScene } from "./usd-scene-page.js";
 import { probeShadowReceiver } from "./shadow-receiver-page.js";
 import { probeIndirectDraws } from "./indirect-page.js";
 import { probeMeshletDraws } from "./meshlet-page.js";
 import { probeMeshletDepth } from "./meshlet-depth-page.js";
 import { probeVisibilityMaterials } from "./visibility-page.js";
+import { probeVisibilityStandard } from "./visibility-standard-page.js";
 import { probeAlphaCutoff } from "./alpha-cutoff-page.js";
 import { probeXrFramebuffer } from "./webxr-page.js";
 import {
@@ -70,12 +73,14 @@ declare global {
     fourIridescenceProbe?: typeof probeIridescence;
     fourAnisotropyProbe?: typeof probeAnisotropy;
     fourNormalFramesProbe?: typeof probeNormalFrames;
+    fourUsdSceneProbe?: typeof probeUsdScene;
     fourSkinnedGltfProbe?: typeof probeSkinnedGltf;
     fourQuantizedGltfProbe?: typeof probeQuantizedGltf;
     fourMeshoptGltfProbe?: typeof probeMeshoptGltf;
     fourAlphaCutoffProbe?: typeof probeAlphaCutoff;
     fourXrFramebufferProbe?: typeof probeXrFramebuffer;
     fourWideLinesProbe?: typeof probeWideLines;
+    fourUltraHdrProbe?: typeof probeUltraHdr;
     fourHdrOutputProbe?: typeof probeHdrOutput;
     fourReflectionCameraProbe?: typeof probeReflectionCamera;
     fourColorLutProbe?: typeof probeColorLut;
@@ -89,6 +94,7 @@ declare global {
     fourMeshletProbe?: typeof probeMeshletDraws;
     fourMeshletDepthProbe?: typeof probeMeshletDepth;
     fourVisibilityProbe?: typeof probeVisibilityMaterials;
+    fourVisibilityStandardProbe?: typeof probeVisibilityStandard;
     fourDepthOfFieldProbe?: typeof probeDepthOfField;
     fourBloomProbe?: typeof probeBloom;
     fourPointListProbe?: typeof probePointLists;
@@ -110,6 +116,7 @@ window.fourClearcoatProbe = probeClearcoat;
 window.fourIridescenceProbe = probeIridescence;
 window.fourAnisotropyProbe = probeAnisotropy;
 window.fourNormalFramesProbe = probeNormalFrames;
+window.fourUsdSceneProbe = probeUsdScene;
 window.fourSkinnedGltfProbe = probeSkinnedGltf;
 window.fourQuantizedGltfProbe = probeQuantizedGltf;
 window.fourMeshoptGltfProbe = probeMeshoptGltf;
@@ -129,6 +136,7 @@ window.fourIndirectProbe = probeIndirectDraws;
 window.fourMeshletProbe = probeMeshletDraws;
 window.fourMeshletDepthProbe = probeMeshletDepth;
 window.fourVisibilityProbe = probeVisibilityMaterials;
+window.fourVisibilityStandardProbe = probeVisibilityStandard;
 window.fourDepthOfFieldProbe = probeDepthOfField;
 window.fourBloomProbe = probeBloom;
 window.fourPointListProbe = probePointLists;
@@ -278,3 +286,5 @@ declare global {
 window.fourStereoCameraProbe = probeStereoCamera;
 
 window.fourDiffuseRoughnessProbe = probeDiffuseRoughness;
+
+window.fourUltraHdrProbe = probeUltraHdr;
