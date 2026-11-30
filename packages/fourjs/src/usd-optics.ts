@@ -1,6 +1,7 @@
 import type { UsdPrim } from "@fourjs/assets";
 import {
   DirectionalLight,
+  RectAreaLight,
   OrthographicCamera,
   PerspectiveCamera,
   PointLight,
@@ -76,7 +77,9 @@ export function usdOptics(p: UsdPrim, units: number) {
     camera.metadata.fStop = number("fStop", 0);
     return camera;
   }
-  if (p.typeName !== "DistantLight" && p.typeName !== "SphereLight") return;
+  const area = p.typeName === "RectLight" || p.typeName === "DiskLight";
+  if (p.typeName !== "DistantLight" && p.typeName !== "SphereLight" && !area)
+    return;
   const color = usdNumbers(value("inputs:color") ?? [1, 1, 1], 3).slice() as [
     number,
     number,
@@ -98,6 +101,25 @@ export function usdOptics(p: UsdPrim, units: number) {
   const intensity =
     number("inputs:intensity", 1) * 2 ** number("inputs:exposure", 0);
   const options = { color, intensity };
+  if (area) {
+    const disk = p.typeName === "DiskLight",
+      radius = number("inputs:radius", 0.5);
+    const width = disk
+        ? Math.sqrt(Math.PI) * radius
+        : number("inputs:width", 1),
+      height = disk ? width : number("inputs:height", 1);
+    if (width <= 0 || height <= 0)
+      throw new Error("USD area emitter dimensions must be positive.");
+    const normalized = value("inputs:normalize") === true;
+    const light = new RectAreaLight({
+      ...options,
+      width,
+      height,
+      intensity: normalized ? intensity / (width * height) : intensity,
+    });
+    if (disk) light.metadata.usdDiskRadius = radius;
+    return light;
+  }
   if (p.typeName === "DistantLight") return new DirectionalLight(options);
   const shaping =
     value("inputs:shaping:cone:angle") !== undefined

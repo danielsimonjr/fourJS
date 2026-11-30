@@ -26,6 +26,7 @@ export interface GlbSurface {
       | "occlusionTexture"
       | "specularTexture"
       | "specularColorTexture"
+      | "diffuseRoughnessTexture"
       | "diffuseTransmissionTexture"
       | "diffuseTransmissionColorTexture"
       | "anisotropyTexture"
@@ -74,6 +75,7 @@ export interface GlbSurface {
   readonly sheenRoughness?: number;
   readonly diffuseTransmission?: number;
   readonly diffuseTransmissionColor?: readonly [number, number, number];
+  readonly diffuseRoughness?: number;
   readonly dispersion?: number;
   readonly thickness?: number;
   readonly attenuationColor?: readonly [number, number, number];
@@ -597,6 +599,16 @@ export function exportMeshHierarchyGlb(
         ),
         diffuseTransmissionColorTexture: textureInfo(
           s.textures?.diffuseTransmissionColorTexture,
+        ),
+      };
+    const diffuseRoughnessFactor = s.diffuseRoughness ?? 0;
+    if (!(diffuseRoughnessFactor >= 0 && diffuseRoughnessFactor <= 1))
+      throw new RangeError("Diffuse roughness must be between zero and one.");
+    if (diffuseRoughnessFactor || s.textures?.diffuseRoughnessTexture)
+      extensions["KHR_materials_diffuse_roughness"] = {
+        diffuseRoughnessFactor,
+        diffuseRoughnessTexture: textureInfo(
+          s.textures?.diffuseRoughnessTexture,
         ),
       };
     const dispersion = s.dispersion ?? 0;

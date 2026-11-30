@@ -460,3 +460,8 @@ export {
 } from "./scene-fog.js";
 
 export { TransmissionCapture } from "./transmission-capture.js";
+
+export {
+  projectVisibilityBounds,
+  type VisibilityRegion,
+} from "./bounds-visibility.js";
