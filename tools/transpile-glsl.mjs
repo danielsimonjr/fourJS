@@ -159,6 +159,10 @@ export function transpileGlsl(source) {
         result = call(name, args);
       } else {
         result = names.get(name);
+        if (typeof result === "function") {
+          result = result();
+          names.set(name, result);
+        }
         if (!result) fail("unknown variable " + name);
       }
     }
@@ -196,14 +200,46 @@ export function transpileGlsl(source) {
       samplers.add(name);
     } else bind(name, builder.uniform(name, declared));
   }
-  expect("vec4");
-  expect("shade");
-  expect("(");
-  expect("vec2");
-  bind(identifier(), builder.uv());
+  let output;
+  if (take("void")) {
+    expect("mainImage");
+    expect("(");
+    expect("out");
+    expect("vec4");
+    output = identifier();
+    expect(",");
+    take("in");
+    expect("vec2");
+    const coordinate = identifier();
+    let resolution;
+    const screenSize = () =>
+      (resolution ??= builder.uniform("iResolution", "vec2"));
+    bind("iResolution", screenSize);
+    bind("iTime", () => builder.time());
+    bind(coordinate, () =>
+      builder.binary("multiply", builder.uv(), screenSize()),
+    );
+    for (const channel of [
+      "iChannel0",
+      "iChannel1",
+      "iChannel2",
+      "iChannel3",
+    ]) {
+      if (names.has(channel)) fail("expected sampler2D for " + channel);
+      samplers.add(channel);
+    }
+    if (names.has(output) || samplers.has(output))
+      fail("duplicate variable " + output);
+  } else {
+    expect("vec4");
+    expect("shade");
+    expect("(");
+    expect("vec2");
+    bind(identifier(), builder.uv());
+  }
   expect(")");
   expect("{");
-  while (current !== "return") {
+  while (current !== (output ?? "return")) {
     const declared = type(),
       name = identifier();
     expect("=");
@@ -213,9 +249,11 @@ export function transpileGlsl(source) {
       fail("initializer type differs for " + name);
     bind(name, value);
   }
-  expect("return");
+  expect(output ?? "return");
+  if (output) expect("=");
   builder.output.color = expression();
   expect(";");
+  if (output && take("return")) expect(";");
   expect("}");
   if (current) fail("unexpected trailing input");
   return builder.graph();
