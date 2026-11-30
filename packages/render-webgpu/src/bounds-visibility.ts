@@ -14,13 +14,15 @@ const pipelines = new WeakMap<GpuDevice, Map<string, GpuRenderPipeline>>();
 function visibilityPipeline(
   device: GpuDevice,
   format: string,
+  reversed: boolean,
 ): GpuRenderPipeline {
   let formats = pipelines.get(device);
   if (!formats) {
     formats = new Map();
     pipelines.set(device, formats);
   }
-  let pipeline = formats.get(format);
+  const key = format + String(reversed);
+  let pipeline = formats.get(key);
   if (!pipeline) {
     const module = device.createShaderModule({
       code: `
@@ -37,10 +39,10 @@ function visibilityPipeline(
       depthStencil: {
         format,
         depthWriteEnabled: false,
-        depthCompare: "less-equal",
+        depthCompare: reversed ? "greater-equal" : "less-equal",
       },
     });
-    formats.set(format, pipeline);
+    formats.set(key, pipeline);
   }
   return pipeline;
 }
@@ -65,7 +67,11 @@ export async function queryWebgpuBoundsVisibility(
     typeof region === "boolean" ? [] : [{ region, index }],
   );
   if (!tests.length) return output;
-  const pipeline = visibilityPipeline(device, depthFormat);
+  const pipeline = visibilityPipeline(
+    device,
+    depthFormat,
+    renderer.reversedDepthBuffer,
+  );
   // WebGPU limits each query set to 4096 entries.
   // Submit every batch before yielding so all queries see the same target frame.
   const batches = Array.from(
@@ -126,8 +132,8 @@ export async function queryWebgpuBoundsVisibility(
             target.height - region.y - region.height,
             region.width,
             region.height,
-            region.depth,
-            region.depth,
+            renderer.reversedDepthBuffer ? 1 - region.depth : region.depth,
+            renderer.reversedDepthBuffer ? 1 - region.depth : region.depth,
           );
           pass.beginOcclusionQuery(i);
           pass.draw(3, 1, 0, 0);

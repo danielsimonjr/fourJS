@@ -431,6 +431,8 @@ export interface ApplicationOptions {
    * Ignored when no renderer is configured.
    */
   antialias?: boolean;
+  /** Use reversed camera depth on supporting GPU renderers. */
+  reversedDepthBuffer?: boolean;
 
   /**
    * Called for each backend `renderer: "auto"` passes over, with the §62 reason
@@ -1094,6 +1096,7 @@ export class Application extends EventEmitter<ApplicationEventMap> {
   readonly #canvas: unknown;
 
   /** {@link ApplicationOptions.antialias}, forwarded with the canvas (§61). */
+  readonly #reversedDepthBuffer: boolean | undefined;
   readonly #antialias: boolean | undefined;
 
   /**
@@ -1257,6 +1260,7 @@ export class Application extends EventEmitter<ApplicationEventMap> {
     this.#rendererRegistry = options.rendererRegistry;
     this.#canvas = options.canvas;
     this.#antialias = options.antialias;
+    this.#reversedDepthBuffer = options.reversedDepthBuffer;
     if (options.views !== undefined) {
       // Copied, not aliased: `views` is the application's array from here on,
       // so an author who keeps their own list does not accidentally share
@@ -1539,6 +1543,7 @@ export class Application extends EventEmitter<ApplicationEventMap> {
         await this.#renderer?.initialize({
           canvas: this.#canvas,
           antialias: this.#antialias,
+          reversedDepthBuffer: this.#reversedDepthBuffer,
         });
       } else {
         // The registry constructs *and* initializes: §62's fallback is defined
@@ -1549,6 +1554,7 @@ export class Application extends EventEmitter<ApplicationEventMap> {
           {
             canvas: this.#canvas,
             antialias: this.#antialias,
+            reversedDepthBuffer: this.#reversedDepthBuffer,
             onFallback: this.#onRendererFallback,
             // §62's capability declaration (WP-R1.9), forwarded verbatim —
             // `undefined` fields cost the resolver nothing and this call no

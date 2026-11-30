@@ -17,14 +17,17 @@ import {
 } from "@fourjs/scene";
 
 /** Compares incoming near, equal and far fragments to an opaque resident in color and ID targets. */
-export async function probeDepthFunctions(backend: "webgl" | "webgpu") {
+export async function probeDepthFunctions(
+  backend: "webgl" | "webgpu",
+  reversedDepthBuffer = false,
+) {
   glPicking();
   gpuPicking();
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 8;
   const renderer =
     backend === "webgl" ? new WebglRenderer() : new WebgpuRenderer();
-  await renderer.initialize({ canvas });
+  await renderer.initialize({ canvas, reversedDepthBuffer });
   renderer.resize(8, 8);
   const geometry = planeGeometry({ width: 2, height: 2 });
   const red = new UnlitMaterial({ color: [1, 0, 0, 1] }),

@@ -97,16 +97,10 @@ import { FOG_OFFSET, FOG_BINDING_BYTES } from "./wgpu-fog.js";
  *
  * ## Clip depth (§3.3.8 of the R-1 plan)
  *
- * WebGPU's NDC depth is `[0, 1]`; `@fourjs/math`'s projections are written to
- * WebGL's `[-1, 1]`. `Camera.updateProjectionMatrix` accepts `"zero-to-one"`
- * and would produce a native matrix — and this backend deliberately does not
- * call it. A renderer that rewrote an application-owned camera's projection
- * would corrupt any *other* renderer sharing that camera, and §61 is explicit
- * that rendering mutates nothing in the scene. So the remap is a
- * multiply-and-add in this backend's own vertex stage (`wgpu-unlit.ts`), the
- * frustum keeps culling against the un-remapped matrix in the one convention
- * both backends share, and the camera is left exactly as the application set
- * it.
+ * The default camera shader maps forward clip depth from [-w,w] to [0,w].
+ * In reversed mode the renderer converts the camera projection in float64
+ * before uploading it, and submits native [0,w] clip depth directly. Each
+ * pass culls in its selected range and keeps the authored camera intact.
  */
 
 import { wgpuIes } from "./wgpu-ies-registry.js";
@@ -123,6 +117,7 @@ import {
   getCubeBackground,
   getSceneFog,
   packViewFog,
+  copyCameraProjection,
   getEnvironmentLight,
   buildViewRenderList,
   MAX_SKINNING_JOINTS,
@@ -1118,6 +1113,14 @@ export class WebgpuRenderer implements Renderer {
   readonly #viewList: RenderItem[] = [];
 
   readonly #viewProjection = new Matrix4();
+  readonly #projection = new Matrix4();
+  readonly #forwardProjection = new Matrix4();
+  #reversedDepth = false;
+  #cameraStencilFormat = DEPTH_STENCIL_FORMAT;
+  /** Whether camera passes use native reversed clip depth. */
+  get reversedDepthBuffer(): boolean {
+    return this.#reversedDepth;
+  }
 
   readonly #frustum = new Frustum();
 
@@ -1165,6 +1168,7 @@ export class WebgpuRenderer implements Renderer {
     }
 
     const canvas = requireCanvas(options?.canvas);
+    this.#reversedDepth = options?.reversedDepthBuffer === true;
     const gpu = hostGpu();
     if (gpu === undefined) {
       throw new FourError(
@@ -1185,10 +1189,13 @@ export class WebgpuRenderer implements Renderer {
     }
 
     const timestampQueries = adapter.features?.has("timestamp-query") === true;
-    const device = timestampQueries
-      ? await adapter.requestDevice({
-          requiredFeatures: ["timestamp-query"],
-        })
+    const requiredFeatures = timestampQueries ? ["timestamp-query"] : [];
+    if (this.#reversedDepth && adapter.features?.has("depth32float-stencil8")) {
+      requiredFeatures.push("depth32float-stencil8");
+      this.#cameraStencilFormat = "depth32float-stencil8";
+    }
+    const device = requiredFeatures.length
+      ? await adapter.requestDevice({ requiredFeatures })
       : await adapter.requestDevice();
     if (device === null) {
       throw new FourError(
@@ -1244,6 +1251,7 @@ export class WebgpuRenderer implements Renderer {
       () => this.#acquireSurfaceLayout(device),
       (shadow) => this.#environmentLayout(device, shadow),
       true,
+      this.#reversedDepth,
     );
     this.#surfaces = new WgpuSurfaceGroupCache(device, () =>
       this.#acquireSurfaceLayout(device),
@@ -1258,6 +1266,8 @@ export class WebgpuRenderer implements Renderer {
     this.#renderTargets = new WgpuRenderTargetCache(
       device,
       () => textures.bindGroupLayout,
+      this.#reversedDepth,
+      this.#cameraStencilFormat,
     );
     this.#growUniforms(device, bindGroupLayout, 1);
     this.#watchDeviceLoss(device);
@@ -1346,6 +1356,7 @@ export class WebgpuRenderer implements Renderer {
     const activeTarget = target ?? null;
     let targetRecord: WgpuRenderTargetRecord | null = null;
     if (activeTarget !== null) {
+      activeTarget.reversedDepthBuffer = this.#reversedDepth;
       targetRecord = renderTargets.acquire(activeTarget);
       if (targetRecord === null) {
         return;
@@ -1445,8 +1456,10 @@ export class WebgpuRenderer implements Renderer {
     const depthFormat: string | null =
       targetRecord === null
         ? frameStencil
-          ? DEPTH_STENCIL_FORMAT
-          : DEPTH_FORMAT
+          ? this.#cameraStencilFormat
+          : this.#reversedDepth
+            ? "depth32float"
+            : DEPTH_FORMAT
         : targetRecord.depthFormat;
     // The stencil scan above ran §57 material accessors — application code,
     // which can do anything, including disposing this renderer (the pinned
@@ -1619,12 +1632,7 @@ export class WebgpuRenderer implements Renderer {
     // clear has nothing to owe.
     const depthView =
       targetRecord === null
-        ? this.#acquireDepth(
-            device,
-            surfaceWidth,
-            surfaceHeight,
-            frameStencil ? DEPTH_STENCIL_FORMAT : DEPTH_FORMAT,
-          )
+        ? this.#acquireDepth(device, surfaceWidth, surfaceHeight, depthFormat!)
         : targetRecord.depthView;
     const colorView =
       targetRecord === null
@@ -1754,11 +1762,18 @@ export class WebgpuRenderer implements Renderer {
       pass.setScissorRect(rect.x, top, rect.width, rect.height);
 
       const camera = view.camera;
-      packViewFog(this.#fog, fog, camera.projectionMatrix);
+      const range = this.#reversedDepth
+        ? "reversed-zero-to-one"
+        : "negative-one-to-one";
+      copyCameraProjection(camera, this.#projection, range);
+      copyCameraProjection(
+        camera,
+        this.#forwardProjection,
+        "negative-one-to-one",
+      );
+      packViewFog(this.#fog, fog, this.#forwardProjection);
       camera.updateViewMatrix();
-      this.#viewProjection
-        .copy(camera.projectionMatrix)
-        .multiply(camera.viewMatrix);
+      this.#viewProjection.copy(this.#projection).multiply(camera.viewMatrix);
       const viewEye = camera.transform.worldMatrix.elements;
 
       // §68 (WP-R1.5): this view's light block — the frame's lights plus the
@@ -1834,7 +1849,7 @@ export class WebgpuRenderer implements Renderer {
         );
         this.#writeBlock(
           block,
-          camera.inverseProjectionMatrix,
+          this.#forwardProjection.invert(),
           camera.transform.worldMatrix,
           0,
           0,
@@ -1857,7 +1872,7 @@ export class WebgpuRenderer implements Renderer {
 
       // §87's cull, against the un-remapped matrix in the WebGL clip convention
       // both backends share (see the module header on clip depth).
-      this.#frustum.setFromViewProjection(this.#viewProjection);
+      this.#frustum.setFromViewProjection(this.#viewProjection, range);
       const viewItems = buildViewRenderList(items, view, this.#viewList, {
         frustum: this.#frustum,
       });
@@ -3188,6 +3203,7 @@ export class WebgpuRenderer implements Renderer {
       );
     }
     const host: PickingRendererHost = {
+      reversedDepthBuffer: this.#reversedDepth,
       device: () => this.#device,
       geometries: () => this.#geometries,
       cutoutLayout: () => this.#textures?.bindGroupLayout ?? null,
@@ -3463,7 +3479,8 @@ export class WebgpuRenderer implements Renderer {
     if (
       record === null ||
       record.depthView === null ||
-      record.depthFormat !== RENDER_TARGET_DEPTH_TEXTURE_FORMAT
+      record.depthFormat !== RENDER_TARGET_DEPTH_TEXTURE_FORMAT ||
+      !target.depthTexture
     ) {
       throw new FourError(
         LIFECYCLE_ERROR_CODE,
@@ -3487,7 +3504,7 @@ export class WebgpuRenderer implements Renderer {
       };
       this.#particleDepthSources.set(simulation, bound);
     }
-    simulation.bindSceneDepth(bound, viewProjection, bias);
+    simulation.bindSceneDepth(bound, viewProjection, bias, this.#reversedDepth);
   }
 
   /** Copies a full depth32float target to GPU storage and returns the 256-byte-aligned row stride in floats. Rows start at the top. */
@@ -3669,6 +3686,7 @@ export class WebgpuRenderer implements Renderer {
       return null;
     }
     const created = factory.create({
+      reversedDepthBuffer: this.#reversedDepth,
       device,
       geometries,
       textures,
@@ -3716,6 +3734,7 @@ export class WebgpuRenderer implements Renderer {
       return null;
     }
     const host: SkinningPipelineHost = {
+      reversedDepthBuffer: this.#reversedDepth,
       sceneFog: true,
       device: () => this.#device,
       drawLayout: () => this.#bindGroupLayout,
@@ -4383,7 +4402,7 @@ export class WebgpuRenderer implements Renderer {
 
     this.#writeParticleBlock(
       block,
-      camera.projectionMatrix,
+      this.#projection,
       camera.viewMatrix,
       item.worldMatrix,
     );

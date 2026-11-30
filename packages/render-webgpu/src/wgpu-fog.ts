@@ -1,3 +1,4 @@
+import { forwardFogZ } from "./camera-depth.js";
 /** Byte offset of the per-view fog parameters in each 256-byte draw block. */
 export const FOG_OFFSET = 240;
 
@@ -50,7 +51,7 @@ export function fogFragmentEntry(
 fn applySceneFog(surface:vec4<f32>, position:vec4<f32>, fog:vec4<f32>) -> vec4<f32> {
   if (fog.y < 4096.0) {return surface;}
   let color = vec3<f32>(fog.x%4096.0, floor(fog.x/4096.0), fog.y%4096.0)/4095.0;
-  let d = max(0.0, fog.z * (2.0*position.z-1.0)/position.w + fog.w);
+  let d = max(0.0, fog.z * ${forwardFogZ}/position.w + fog.w);
   let f = select(1.0-exp(-d*d),smoothstep(0.0,1.0,d),fog.y < 8192.0);
   return vec4<f32>(mix(surface.rgb,color,f),surface.a);
 }`

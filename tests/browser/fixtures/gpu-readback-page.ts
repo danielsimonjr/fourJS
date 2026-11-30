@@ -1,3 +1,4 @@
+import { probeReversedDepth } from "./reversed-depth-page.js";
 import { probeBatchedMesh } from "./batched-mesh-page.js";
 import { probeColladaOptics } from "./collada-optics-page.js";
 import { probeUltraHdr } from "./ultra-hdr-page.js";
@@ -99,6 +100,7 @@ declare global {
     fourVarianceShadowProbe?: typeof probeVarianceShadow;
     fourAfterimageProbe?: typeof probeAfterimage;
     fourShadowReceiverProbe?: typeof probeShadowReceiver;
+    fourReversedDepth?: typeof probeReversedDepth;
     fourDepthFunctions?: typeof probeDepthFunctions;
     fourWorldClippingProbe?: typeof probeWorldClipping;
     fourAmbientOcclusionProbe?: typeof probeAmbientOcclusion;
@@ -147,6 +149,7 @@ window.fourColorLutProbe = probeColorLut;
 window.fourVarianceShadowProbe = probeVarianceShadow;
 window.fourAfterimageProbe = probeAfterimage;
 window.fourShadowReceiverProbe = probeShadowReceiver;
+window.fourReversedDepth = probeReversedDepth;
 window.fourDepthFunctions = probeDepthFunctions;
 window.fourWorldClippingProbe = probeWorldClipping;
 window.fourAmbientOcclusionProbe = probeAmbientOcclusion;

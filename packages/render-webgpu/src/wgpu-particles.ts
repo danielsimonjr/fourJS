@@ -1,3 +1,4 @@
+import { forwardClipZ } from "./camera-depth.js";
 import { FOG_BINDING_BYTES } from "./wgpu-fog.js";
 /**
  * The batched particle pipeline for the WebGPU backend (§36, §64 stage 6,
@@ -341,7 +342,7 @@ fn ${VERTEX_ENTRY_POINT}(
   center.x = center.x + rx * instanceSize;
   center.y = center.y + ry * instanceSize;
   let clip = draw.projection * center;
-  output.position = vec4<f32>(clip.x, clip.y, (clip.z + clip.w) * 0.5, clip.w);
+  output.position = vec4<f32>(clip.x, clip.y, ${forwardClipZ}, clip.w);
   output.color = instanceColor;
   output.uv = vec2<f32>(corner.x + 0.5, corner.y + 0.5);
   output.softness = instanceSoftness;
@@ -389,7 +390,7 @@ fn ${VERTEX_ENTRY_POINT}(
   center.y = center.y + corner.y * instanceSize;
   let clip = draw.projection * center;
   // WebGL clip depth [-w, w] onto WebGPU's [0, w]; see wgpu-unlit.ts.
-  output.position = vec4<f32>(clip.x, clip.y, (clip.z + clip.w) * 0.5, clip.w);
+  output.position = vec4<f32>(clip.x, clip.y, ${forwardClipZ}, clip.w);
   output.color = instanceColor;
   return output;
 }

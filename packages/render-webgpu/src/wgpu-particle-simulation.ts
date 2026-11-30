@@ -182,6 +182,7 @@ export class WgpuParticleSimulation {
   /** Live source of the depth view (a render target's cache record), re-resolved per step. */
   #depthSource: ParticleDepthSource | null = null;
   #depthBias = DEFAULT_DEPTH_BIAS;
+  #reversedDepth = false;
   readonly #viewProjection = new Float32Array(16);
   #depthPipeline: GpuComputePipeline | null = null;
   #depthLayout: object | null = null;
@@ -342,6 +343,7 @@ export class WgpuParticleSimulation {
             collisionMode:
               extras.collisions === "depth-buffer" ? (sceneDepth ? 2 : 1) : 0,
             depthBias: this.#depthBias,
+            reversedDepth: this.#reversedDepth,
             viewProjection: this.#viewProjection,
           };
     writeParticleSimulationParams(
@@ -418,6 +420,7 @@ export class WgpuParticleSimulation {
     depthView: GpuTextureView | ParticleDepthSource,
     viewProjection: ArrayLike<number>,
     bias = DEFAULT_DEPTH_BIAS,
+    reversedDepth = false,
   ): void {
     this.#requireLive("bindSceneDepth");
     this.updateViewProjection(viewProjection);
@@ -428,6 +431,7 @@ export class WgpuParticleSimulation {
       this.#depthGroup = null;
     }
     this.#depthBias = bias;
+    this.#reversedDepth = reversedDepth;
   }
 
   /** Replaces the view-projection (copied, no allocation) — call per frame. */

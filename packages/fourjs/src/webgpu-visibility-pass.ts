@@ -36,7 +36,12 @@ import {
   type GpuTexture,
   type WebgpuRenderer,
 } from "@fourjs/render-webgpu";
-import { resolveWorldTransform, type Camera, type Node } from "@fourjs/scene";
+import {
+  copyCameraProjection,
+  resolveWorldTransform,
+  type Camera,
+  type Node,
+} from "@fourjs/scene";
 import { WebgpuMeshletDraw } from "./webgpu-meshlet-draw.js";
 import {
   visibilityIdShader,
@@ -218,7 +223,7 @@ export class WebgpuVisibilityPass {
     let pipeline = this.#pipelines.get(key);
     if (!pipeline) {
       const code = id
-        ? visibilityIdShader(mapped)
+        ? visibilityIdShader(mapped, this.renderer.reversedDepthBuffer)
         : visibilityResolveShader(mapped, shade, maps);
       const module = device.createShaderModule({ code });
       const layouts = [this.#geometryLayout!];
@@ -383,12 +388,14 @@ export class WebgpuVisibilityPass {
     const context = this.renderer.visibilityPassContext(target),
       { device, attachment } = context;
     this.#prepare(context);
-    camera.updateProjectionMatrix("negative-one-to-one");
     camera.updateViewMatrix();
-    this.#viewProjection.multiplyMatrices(
-      camera.projectionMatrix,
-      camera.viewMatrix,
-    );
+    const reversed = this.renderer.reversedDepthBuffer;
+    target.reversedDepthBuffer = reversed;
+    copyCameraProjection(
+      camera,
+      this.#viewProjection,
+      reversed ? "reversed-zero-to-one" : "negative-one-to-one",
+    ).multiply(camera.viewMatrix);
     const active = new Set<
         Mesh<UnlitMaterial | LitMaterial | StandardMaterial>
       >(),
@@ -517,7 +524,7 @@ export class WebgpuVisibilityPass {
           !!maskMap,
           flat,
           0,
-          depthCompareFor(m.depthFunc),
+          depthCompareFor(m.depthFunc, reversed),
         ),
         count: g.drawCount,
         map,
@@ -559,7 +566,7 @@ export class WebgpuVisibilityPass {
       depthStencilAttachment: {
         view: attachment.depthView!,
         depthLoadOp: "clear",
-        depthClearValue: 1,
+        depthClearValue: reversed ? 0 : 1,
         depthStoreOp: "store",
       },
     });

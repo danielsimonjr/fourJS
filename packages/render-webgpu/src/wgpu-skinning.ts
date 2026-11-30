@@ -1,3 +1,4 @@
+import { forwardClipZ, cameraDepthShader } from "./camera-depth.js";
 import { withSceneFog } from "./wgpu-fog.js";
 /**
  * The skinned colour pipelines (§54, §62; RFC 0003) — a skinned variant of
@@ -357,7 +358,7 @@ fn ${VERTEX_ENTRY_POINT}(
 ) -> @builtin(position) vec4<f32> {
   let world = draw.model * (skinMatrix(joints, weights) * vec4<f32>(position, 1.0));
   let clip = draw.viewProjection * world;
-  return vec4<f32>(clip.x, clip.y, (clip.z + clip.w) * 0.5, clip.w);
+  return vec4<f32>(clip.x, clip.y, ${forwardClipZ}, clip.w);
 }
 
 @fragment
@@ -417,7 +418,7 @@ ${input}
 ) -> VertexOutput {
   var output : VertexOutput;
   let clip = draw.viewProjection * draw.model * (skinMatrix() * vec4<f32>(position, 1.0));
-  output.position = vec4<f32>(clip.x, clip.y, (clip.z + clip.w) * 0.5, clip.w);
+  output.position = vec4<f32>(clip.x, clip.y, ${forwardClipZ}, clip.w);
   output.color = ${color};${
     map
       ? `
@@ -494,7 +495,7 @@ ${input}
       : ""
   }
   let clip = draw.viewProjection * world;
-  output.position = vec4<f32>(clip.x, clip.y, (clip.z + clip.w) * 0.5, clip.w);
+  output.position = vec4<f32>(clip.x, clip.y, ${forwardClipZ}, clip.w);
   return output;
 }
 
@@ -953,7 +954,10 @@ class WgpuSkinnedProgramPair implements SkinnedPrograms {
             depthStencil: {
               format: descriptor.depthFormat,
               depthWriteEnabled: descriptor.depthWrite,
-              depthCompare: depthCompareFor(descriptor.depthTest),
+              depthCompare: depthCompareFor(
+                descriptor.depthTest,
+                this.#host.reversedDepthBuffer,
+              ),
               ...stencilStateFor(descriptor.stencil),
             },
           }),
@@ -990,7 +994,10 @@ class WgpuSkinnedProgramPair implements SkinnedPrograms {
           );
     const module = device.createShaderModule({
       label: `fourJS:skinned-${moduleKey}`,
-      code: this.#host.sceneFog ? withSceneFog(source) : source,
+      code: cameraDepthShader(
+        this.#host.sceneFog ? withSceneFog(source) : source,
+        this.#host.reversedDepthBuffer,
+      ),
     });
     this.#modules.set(moduleKey, module);
     return module;

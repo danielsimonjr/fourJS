@@ -1,3 +1,4 @@
+import { copyCameraProjection } from "@fourjs/scene";
 import type { MeshletLODs } from "@fourjs/geometry";
 import { Frustum, Matrix4, Vector3, type DepthRange } from "@fourjs/math";
 import { resolveWorldTransform, type Camera, type Node } from "@fourjs/scene";
@@ -37,16 +38,17 @@ export class MeshletView {
       throw new RangeError(
         "Meshlet drawing requires live data, a positive viewport height and finite nonnegative pixel error.",
       );
-    camera.updateProjectionMatrix(depthRange);
+    copyCameraProjection(camera, this.clipMatrix, depthRange);
     camera.updateViewMatrix();
     const world = resolveWorldTransform(mesh);
     const view = this.#view.multiplyMatrices(camera.viewMatrix, world),
       m = view.elements,
-      p = camera.projectionMatrix.elements;
+      p = this.clipMatrix.elements;
     const singular = view.determinantAffine() === 0;
-    this.clipMatrix.multiplyMatrices(camera.projectionMatrix, view);
-    this.frustum.setFromViewProjection(this.clipMatrix, depthRange);
     const perspective = p[15] === 0;
+    const projectionY = p[5];
+    this.clipMatrix.multiply(view);
+    this.frustum.setFromViewProjection(this.clipMatrix, depthRange);
     // Gershgorin bound on the largest eigenvalue of A^T A, exact for
     // orthogonal axes and conservative for shear and nonuniform scale.
     const dot = (a: number, b: number) =>
@@ -62,7 +64,7 @@ export class MeshletView {
       -this.#center.copy(bounds.center).applyMatrix4(view).z -
       bounds.radius * scale;
     const factor =
-      (viewportHeight * 0.5 * Math.abs(p[5]) * scale) /
+      (viewportHeight * 0.5 * Math.abs(projectionY) * scale) /
       (perspective ? Math.max(0, depth) : 1);
     this.maxLocalError =
       singular || !Number.isFinite(factor) ? -1 : budget / factor;

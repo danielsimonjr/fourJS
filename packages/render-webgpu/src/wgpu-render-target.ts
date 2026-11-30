@@ -132,14 +132,16 @@ export const RENDER_TARGET_DEPTH_STENCIL_FORMAT = "depth24plus-stencil8";
  */
 export function renderTargetDepthFormat(
   target: WgpuCacheableRenderTarget,
+  reversed = false,
+  stencilFormat = RENDER_TARGET_DEPTH_STENCIL_FORMAT,
 ): string | null {
   if (!target.depth) {
     return null;
   }
   if (target.stencil) {
-    return RENDER_TARGET_DEPTH_STENCIL_FORMAT;
+    return stencilFormat;
   }
-  if (target.depthTexture) {
+  if (target.depthTexture || reversed) {
     return RENDER_TARGET_DEPTH_TEXTURE_FORMAT;
   }
   return RENDER_TARGET_DEPTH_FORMAT;
@@ -238,7 +240,12 @@ export class WgpuRenderTargetCache {
 
   #disposed = false;
 
-  constructor(device: GpuDevice, sampleLayout: () => GpuBindGroupLayout) {
+  constructor(
+    device: GpuDevice,
+    sampleLayout: () => GpuBindGroupLayout,
+    private readonly reversed = false,
+    private readonly stencilFormat = RENDER_TARGET_DEPTH_STENCIL_FORMAT,
+  ) {
     this.#device = device;
     this.#sampleLayout = sampleLayout;
   }
@@ -399,7 +406,11 @@ export class WgpuRenderTargetCache {
           GPU_TEXTURE_USAGE.COPY_SRC,
     });
 
-    const depthFormat = renderTargetDepthFormat(target);
+    const depthFormat = renderTargetDepthFormat(
+      target,
+      this.reversed,
+      this.stencilFormat,
+    );
     let depthTexture: GpuTexture | null = null;
     if (depthFormat !== null) {
       depthTexture = device.createTexture({
@@ -425,7 +436,7 @@ export class WgpuRenderTargetCache {
       depthFormat,
       // Read off the format, not the target, so the frame's "may I stencil"
       // question and the pass descriptor's aspect ops cannot disagree.
-      stencil: depthFormat === RENDER_TARGET_DEPTH_STENCIL_FORMAT,
+      stencil: depthFormat === this.stencilFormat,
       version: target.version,
       width,
       height,

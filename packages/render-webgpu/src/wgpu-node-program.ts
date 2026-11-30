@@ -1,3 +1,4 @@
+import { forwardClipZ, cameraDepthShader } from "./camera-depth.js";
 import { countDraw, submitMeshDraw } from "./wgpu-geometry.js";
 import { fogFragmentEntry } from "./wgpu-fog.js";
 /**
@@ -749,8 +750,7 @@ fn matcapUv(position:vec3<f32>, normal:vec3<f32>, eye:vec3<f32>)->vec2<f32> {
   code += `  let clip = node.viewProjection * node.model * vec4<f32>(${displaced}, 1.0);\n`;
   code +=
     "  // WebGL clip depth [-w, w] onto WebGPU's [0, w]; see wgpu-unlit.ts.\n";
-  code +=
-    "  output.position = vec4<f32>(clip.x, clip.y, (clip.z + clip.w) * 0.5, clip.w);\n";
+  code += `  output.position = vec4<f32>(clip.x, clip.y, ${forwardClipZ}, clip.w);\n`;
   code += "  return output;\n}\n\n@fragment\nfn ";
   code += `${FRAGMENT_ENTRY_POINT}(input : VertexOutput) -> @location(0) vec4<f32> {\n`;
   code += emitLocals(graph, context, analysis.colorReachable, "fragment");
@@ -1460,7 +1460,7 @@ export class WgpuNodePipelineStore
     const device = this.#host.device;
     const module = device.createShaderModule({
       label: `fourJS:node:${emitted.domain}`,
-      code: emitted.code,
+      code: cameraDepthShader(emitted.code, this.#host.reversedDepthBuffer),
     });
     this.#captureCompilationInfo(module, emitted);
     const groups: GpuBindGroupLayout[] = [];
@@ -1769,7 +1769,10 @@ export class WgpuNodePipelineStore
             depthStencil: {
               format: state.depthFormat,
               depthWriteEnabled: state.depthWrite,
-              depthCompare: depthCompareFor(state.depthTest),
+              depthCompare: depthCompareFor(
+                state.depthTest,
+                this.#host.reversedDepthBuffer,
+              ),
               ...stencilStateFor(state.stencil),
             },
           }),

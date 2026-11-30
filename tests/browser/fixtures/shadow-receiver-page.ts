@@ -12,13 +12,16 @@ import {
 } from "@fourjs/scene";
 
 /** Composites the shadow of a hidden half-width caster over a colored background. */
-export async function probeShadowReceiver(backend: "webgl" | "webgpu") {
+export async function probeShadowReceiver(
+  backend: "webgl" | "webgpu",
+  reversedDepthBuffer = false,
+) {
   registerShadowPipeline();
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 16;
   const renderer =
     backend === "webgpu" ? new WebgpuRenderer() : new WebglRenderer();
-  await renderer.initialize({ canvas });
+  await renderer.initialize({ canvas, reversedDepthBuffer });
   renderer.resize(16, 16);
   const camera = new OrthographicCamera({
     left: -1,
