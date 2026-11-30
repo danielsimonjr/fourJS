@@ -1,5 +1,7 @@
 import { noteConstruction } from "./alloc-counter.js";
 import { Plane } from "./plane.js";
+import type { Vector2 } from "./vector2.js";
+import type { Vector4 } from "./vector4.js";
 import { Vector3 } from "./vector3.js";
 
 const ab = new Vector3(),
@@ -142,20 +144,29 @@ export class Triangle {
   isFrontFacing(direction: Vector3): boolean {
     return this.getNormal(ap).dot(direction) < 0;
   }
-  /** Interpolates three vector attributes using the point's barycentric coordinates. */
-  getInterpolation(
+  /** Interpolates 2D, 3D or 4D attributes, returning null and zeroing the result for a degenerate triangle. */
+  getInterpolation<T extends Vector2 | Vector3 | Vector4>(
     p: Vector3,
-    a: Vector3,
-    b: Vector3,
-    c: Vector3,
-    target: Vector3,
-  ): Vector3 | null {
-    if (!this.getBarycoord(p, weights)) return null;
-    return target.set(
-      a.x * weights.x + b.x * weights.y + c.x * weights.z,
-      a.y * weights.x + b.y * weights.y + c.y * weights.z,
-      a.z * weights.x + b.z * weights.y + c.z * weights.z,
-    );
+    a: T,
+    b: T,
+    c: T,
+    target: T,
+  ): T | null {
+    if (!this.getBarycoord(p, weights)) {
+      target.setScalar(0);
+      return null;
+    }
+    const component = (i: number): number =>
+      a.getComponent(i) * weights.x +
+      b.getComponent(i) * weights.y +
+      c.getComponent(i) * weights.z;
+    // Read before writing so interpolation may reuse one of the inputs.
+    const x = component(0),
+      y = component(1);
+    if ("w" in target) target.set(x, y, component(2), component(3));
+    else if ("z" in target) target.set(x, y, component(2));
+    else target.set(x, y);
+    return target;
   }
   /** Closest point on the filled triangle, including collapsed triangles and edges. */
   closestPointToPoint(p: Vector3, target: Vector3): Vector3 {
