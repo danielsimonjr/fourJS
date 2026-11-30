@@ -18,9 +18,9 @@ export const groupClipping: { apply?: ApplyClip } = {};
 export function enableWorldClipping(): void {
   registerWorldClip(applyWorldClipping);
 }
-const applyWorldClipping: ApplyClip = (node, item, poses) => {
-  materialClippers.get(node.material)?.(node, item);
-  return groupClipping.apply?.(node, item, poses);
+const applyWorldClipping: ApplyClip = (node, item, poses, material) => {
+  materialClippers.get(material)?.(node, item);
+  return groupClipping.apply?.(node, item, poses, material);
 };
 
 type Vertex = number[];

@@ -150,6 +150,8 @@ export type BlendMode =
  * initializes — see {@link Material}.
  */
 export interface MaterialOptions {
+  /** Allows a scene-wide replacement material. Defaults to true. */
+  allowOverride?: boolean;
   /** Initial {@link Material.opacity}; defaults to 1 (fully opaque). */
   opacity?: number;
   /** Initial {@link Material.transparent}; defaults to `false`. */
@@ -253,6 +255,9 @@ export abstract class Material implements Disposable {
    * test double stand in for a material at all.
    */
   abstract readonly kind: string;
+
+  /** Whether this surface accepts the scene override during rendering. */
+  allowOverride: boolean;
 
   /**
    * Stable identity (§57 inherits §83's resource model), assigned at
@@ -420,6 +425,7 @@ export abstract class Material implements Disposable {
   protected constructor(idPrefix: string, options: MaterialOptions = {}) {
     this.id = `${idPrefix}-${String(nextMaterialId)}`;
     nextMaterialId += 1;
+    this.allowOverride = options.allowOverride ?? true;
     // Through the setters: the validation lives in one place and applies to
     // the option and to every later write alike (F14, 2026-08-07).
     this.opacity = options.opacity ?? 1;
