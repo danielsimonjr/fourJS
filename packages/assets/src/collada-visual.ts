@@ -229,7 +229,8 @@ export function buildVisualScene(
         const id = local(part.attrs.url);
         const morph =
           part.name === "instance_controller" ? morphs.get(id) : undefined;
-        const skin = part.name === "instance_controller" ? skins.get(id) : undefined;
+        const skin =
+          part.name === "instance_controller" ? skins.get(id) : undefined;
         if (part.name === "instance_controller" && !morph && !skin) continue;
         if (morph) node.morphs.push(morph);
         const materials = new Map<string, string>();
@@ -252,11 +253,17 @@ export function buildVisualScene(
           if (sets.size) textureCoordinates.set(binding.attrs.symbol, sets);
         }
         budget.take(64);
-        const skinInstance = skin && {skin,skeletons:children(part,"skeleton").map(e=>local(e.text.trim())),materials};
-        if(skinInstance)node.skins.push(skinInstance);
+        const skinInstance = skin && {
+          skin,
+          skeletons: children(part, "skeleton").map((e) =>
+            local(e.text.trim()),
+          ),
+          materials,
+        };
+        if (skinInstance) node.skins.push(skinInstance);
         node.geometries.push({
           geometry: skin?.geometry ?? morph?.geometry ?? id,
-          skin:skinInstance,
+          skin: skinInstance,
           morph,
           materials,
           textureCoordinates,
