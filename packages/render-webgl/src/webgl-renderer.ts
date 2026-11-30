@@ -3827,7 +3827,9 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     return (await textures.acquireAsync(texture)) !== null;
   }
 
-  /** @internal Acquires the depth attachment for hardware visibility tests. */
+  /** Acquires the depth attachment for hardware visibility tests.
+   * @internal
+   */
   [webglVisibilityTarget](target: RenderTarget) {
     this.#assertUsable("queryBoundsVisibility");
     const gl = this.#gl;

@@ -3230,7 +3230,9 @@ export class WebgpuRenderer implements Renderer {
     return (await textures.acquireAsync(texture)) !== null;
   }
 
-  /** @internal Acquires the depth attachment for hardware visibility tests. */
+  /** Acquires the depth attachment for hardware visibility tests.
+   * @internal
+   */
   [webgpuVisibilityTarget](target: RenderTarget) {
     const device = this.#computeDevice("queryBoundsVisibility");
     const record = this.#renderTargets?.acquire(target);
