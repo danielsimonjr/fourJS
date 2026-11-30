@@ -1,6 +1,8 @@
 import { expect, it } from "vitest";
 import {
   createSubsurfaceMaterial,
+  analyzeShaderGraph,
+  graphForTangentStream,
   createClassicLightingMaterial,
   type ClassicLightingOptions,
   NodeMaterialBuilder,
@@ -126,6 +128,30 @@ it("uses independently scaled tangent normals, object normals or a red-channel h
     ),
   ).toBe(false);
   expect(classic({ bumpMap: map }).getUniform("bumpScale")[0]).toBe(1);
+});
+
+it("shares the compiled tangent variant across meshes while preserving derivative-only draws", () => {
+  const material = createClassicLightingMaterial({
+    model: "phong",
+    normalMap: {} as MaterialTexture,
+  });
+  const original = material.graph;
+  const variant = graphForTangentStream(original, true);
+  expect(graphForTangentStream(original, false)).toBe(original);
+  expect(graphForTangentStream(original, true)).toBe(variant);
+  expect(variant).not.toBe(original);
+  for (const [graph, expected] of [
+    [original, false],
+    [variant, true],
+  ] as const) {
+    const reachable = analyzeShaderGraph(graph).colorReachable;
+    expect(
+      graph.nodes.some(
+        (n, i) =>
+          reachable[i] && n.kind === "attribute" && n.name === "worldBitangent",
+      ),
+    ).toBe(expected);
+  }
 });
 
 it("validates graph alpha discard rules and snapshots authored classic cutoffs", () => {

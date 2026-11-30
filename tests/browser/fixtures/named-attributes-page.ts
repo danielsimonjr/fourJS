@@ -1,5 +1,6 @@
 import {
   Float16BufferAttribute,
+  InterleavedStream,
   BufferAttribute,
   planeGeometry,
 } from "@fourjs/geometry";
@@ -113,8 +114,30 @@ export async function probeNamedAttributes(backend: "webgl" | "webgpu") {
     );
     plane.setAttribute("green", normalized);
     const normalizedHalf = await read();
+    const records = new InterleavedStream(
+      new Uint8Array([44, 7, 188, 9]),
+      2,
+      "instance",
+      2,
+    );
+    const green = records.field(0, 1, true);
+    plane.setAttribute("green", green);
+    const repeated = await read();
+    green.setComponent(1, 0, 1);
+    records.array[2] = 64;
+    records.markDirty(1, 1);
+    const sharedEdit = await read();
     plane.deleteAttribute("red");
-    return [initial, updated, packed, editedHalf, normalizedHalf, await read()];
+    return [
+      initial,
+      updated,
+      packed,
+      editedHalf,
+      normalizedHalf,
+      repeated,
+      sharedEdit,
+      await read(),
+    ];
   } finally {
     renderer.dispose();
     target.dispose();
