@@ -128,6 +128,7 @@ import { parseKtx2 } from "./ktx2.js";
 
 import {
   FourError,
+  expandDrawIndices,
   cloneJsonValue,
   devWarnOnce,
   isFourError,
@@ -4266,22 +4267,15 @@ function assembleIndices(
       "Expanded primitive indices exceed the document assembly byte budget.",
     );
   context.remainingAssemblyBytes -= bytes;
-  const output = new Index(outputCount);
-  const at = (index: number): number => (source ? source[index] : index);
-  if (lines) {
-    for (let i = 0; i < outputCount / 2; i++) {
-      output[2 * i] = at(i);
-      output[2 * i + 1] = at((i + 1) % count);
-    }
-  } else {
-    for (let i = 0; i < count - 2; i++) {
-      const odd = mode === 5 && (i & 1) !== 0;
-      output[3 * i] = at(mode === 6 ? 0 : odd ? i + 1 : i);
-      output[3 * i + 1] = at(odd ? i : i + 1);
-      output[3 * i + 2] = at(i + 2);
-    }
-  }
-  return output;
+  const topology = (
+    {
+      2: "line-loop",
+      3: "line-strip",
+      5: "triangle-strip",
+      6: "triangle-fan",
+    } as const
+  )[mode];
+  return expandDrawIndices(topology, vertexCount, source);
 }
 
 /** Parses one mesh primitive into the geometry layer's layout (§53, §96). */
