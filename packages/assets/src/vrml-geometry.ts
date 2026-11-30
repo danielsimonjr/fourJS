@@ -1,3 +1,4 @@
+import { vrmlGridFaces } from "./vrml-grid.js";
 import {
   vrmlNumbers,
   vrmlChild,
@@ -11,7 +12,7 @@ import type { ModelBudget } from "./model-package.js";
 
 /** Expanded VRML geometry retaining independent corner attributes, material sidedness and smoothing angle. */
 export interface VrmlGeometry {
-  mode: "triangles" | "lines";
+  mode: "triangles" | "lines" | "points";
   positions: Float32Array;
   normals?: Float32Array;
   uvs?: Float32Array;
@@ -44,13 +45,17 @@ export function readVrmlGeometry(
   n: VrmlNode,
   budget: ModelBudget,
 ): VrmlGeometry {
+  if (n.kind === "ElevationGrid") n = vrmlGridFaces(n, budget);
+  const pointSet = n.kind === "PointSet";
   const face = n.kind === "IndexedFaceSet";
-  if (!face && n.kind !== "IndexedLineSet")
+  if (!pointSet && !face && n.kind !== "IndexedLineSet")
     invalidVrml("Unsupported VRML geometry " + n.kind);
   const coord = vrmlChild(n, "coord", "Coordinate");
   const points = coord ? vrmlNumbers(coord, "point") : [];
   if (points.length % 3) invalidVrml("Invalid VRML Coordinate tuples.");
-  const primitives = groups(vrmlNumbers(n, "coordIndex"), face ? 3 : 2);
+  const primitives = pointSet
+    ? Array.from({ length: points.length / 3 }, (_, i) => [i])
+    : groups(vrmlNumbers(n, "coordIndex"), face ? 3 : 2);
   const ccw = vrmlFlag(n, "ccw", true);
   const pointIds: number[] = [];
   const corners: number[] = [];
@@ -66,7 +71,8 @@ export function readVrmlGeometry(
       corners.push(c);
       owners.push(f);
     }
-    if (face) {
+    if (pointSet) emit(0);
+    else if (face) {
       const triangle = (p: number[]) => {
         for (let k = 1; k < p.length - 1; k++) {
           emit(p[0]);
@@ -148,7 +154,7 @@ export function readVrmlGeometry(
   const creaseAngle = vrmlNumbers(n, "creaseAngle", 1, [0])[0];
   if (creaseAngle < 0) invalidVrml("Invalid VRML crease angle.");
   return {
-    mode: face ? "triangles" : "lines",
+    mode: face ? "triangles" : pointSet ? "points" : "lines",
     positions,
     colors: attribute(
       "color",

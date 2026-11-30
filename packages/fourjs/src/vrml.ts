@@ -4,8 +4,10 @@ import type {
   VrmlSceneNode,
   VrmlTransform,
   VrmlGeometry,
+  VrmlPrimitive,
 } from "@fourjs/assets";
 import { BufferGeometry } from "@fourjs/geometry";
+import { primitiveMesh } from "./vrml-primitive.js";
 import { StandardMaterial, type MaterialTexture } from "@fourjs/materials";
 import { Matrix4, Vector3 } from "@fourjs/math";
 import { Mesh } from "@fourjs/render";
@@ -41,7 +43,7 @@ export function instantiateVrml(
 ): VrmlInstance {
   const scene = new Group(),
     meshes: Mesh<StandardMaterial>[] = [],
-    geometry = new Map<VrmlGeometry, BufferGeometry>(),
+    geometry = new Map<VrmlGeometry | VrmlPrimitive, BufferGeometry>(),
     materials = new Map<VrmlAppearance, Map<string, StandardMaterial>>();
   function dispose() {
     scene.parent?.remove(scene);
@@ -51,30 +53,30 @@ export function instantiateVrml(
       for (const m of variants.values()) m.dispose();
   }
   function visit(n: VrmlSceneNode, parent: Group) {
-    const g = n.geometry,
+    const g = n.geometry ?? n.primitive,
       a = n.appearance;
     if (g && a) {
       let geom = geometry.get(g);
       if (!geom) {
-        geom = new BufferGeometry(g);
+        geom = "kind" in g ? primitiveMesh(g) : new BufferGeometry(g);
         geometry.set(g, geom);
       }
       const variants = materials.get(a) ?? new Map<string, StandardMaterial>();
       materials.set(a, variants);
-      const variant = g.mode + Boolean(g.colors);
+      const variant = geom.mode + Boolean(geom.colors);
       let mat = variants.get(variant);
       if (!mat) {
-        const line = g.mode === "lines",
-          rgb = line
-            ? g.colors || a.unlit
+        const unlitPrimitive = geom.mode !== "triangles",
+          rgb = unlitPrimitive
+            ? geom.colors || a.unlit
               ? [1, 1, 1]
               : a.emissive
             : a.diffuse;
         mat = new StandardMaterial({
           baseColor: [rgb[0], rgb[1], rgb[2], a.opacity],
-          emissive: line ? [0, 0, 0] : a.emissive,
-          unlit: line || a.unlit,
-          vertexColors: !!g.colors,
+          emissive: unlitPrimitive ? [0, 0, 0] : a.emissive,
+          unlit: unlitPrimitive || a.unlit,
+          vertexColors: !!geom.colors,
           metalness: 0,
           textureTransforms: a.textureTransform
             ? { map: a.textureTransform }
