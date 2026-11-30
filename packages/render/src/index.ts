@@ -593,6 +593,7 @@ export {
   createColorifyEffect,
   createTechnicolorEffect,
 } from "./photo-color-effects.js";
+export { createTriangleBlurEffect } from "./triangle-blur.js";
 export { DotScreenPass, FilmPass } from "./dot-film.js";
 export {
   createImageEdgeEffect,
