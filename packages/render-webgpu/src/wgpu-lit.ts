@@ -45,6 +45,7 @@
  *    kept exported for grep/docs — it is not spliced into the live modules.
  */
 
+import { wgpuIes } from "./wgpu-ies-registry.js";
 import type { GpuVertexBufferLayout } from "./webgpu-device.js";
 import {
   HEMISPHERE_IRRADIANCE_WGSL,
@@ -365,7 +366,7 @@ ${SHADED_MAP_BINDING_WGSL}`
 
 ${shadedVertexStageWgsl(normals, map, morph, instanced, true)}
 
-${PUNCTUAL_LIGHT_WGSL}
+${wgpuIes?.shader(PUNCTUAL_LIGHT_WGSL) ?? PUNCTUAL_LIGHT_WGSL}
 
 ${HEMISPHERE_IRRADIANCE_WGSL}${
     shadow

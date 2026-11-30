@@ -246,3 +246,5 @@ export type { WebglFramebufferSurface } from "./webgl-renderer.js";
 export { WebglRenderer } from "./webgl-renderer.js";
 
 export { queryWebglBoundsVisibility as queryBoundsVisibility } from "./bounds-visibility.js";
+
+export { registerGlIesLights } from "./gl-ies.js";

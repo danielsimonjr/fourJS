@@ -36,6 +36,7 @@ import { setGlViewFog } from "./gl-program.js";
  * calls checkable.
  */
 
+import { glIes, type GlIesAtlas } from "./gl-ies-registry.js";
 import { webglVisibilityTarget } from "./visibility-target.js";
 import { DEV, devWarnOnce, EventEmitter, FourError } from "@fourjs/core";
 import { Frustum, Matrix4, type Rectangle2 } from "@fourjs/math";
@@ -1740,6 +1741,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
   renderTime = 0;
 
   #contextLost = false;
+  #iesAtlas: GlIesAtlas | null = null;
 
   #disposed = false;
 
@@ -1774,6 +1776,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
       return;
     }
     this.#contextLost = true;
+    this.#iesAtlas = null;
     // Every handle died with the context: drop them, never delete them.
     this.#program = null;
     this.#spriteProgram = null;
@@ -2292,7 +2295,19 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
       // light asked *and* the backend actually produced one. A shadow target
       // GL would not allocate skips the shadow, never the frame (§61).
       const shadowActive = shadowRecord !== null;
-      if (shadowRecord !== null && shadowRecord.depthTexture !== null) {
+      if (hasLitItems && sceneLights.iesMaps?.some(Boolean)) {
+        if (!glIes)
+          throw new FourError(
+            "UNSUPPORTED_GPU_FEATURE",
+            "Register WebGL IES lighting before renderer initialization.",
+          );
+        (this.#iesAtlas ??= glIes.atlas(gl)).bind(
+          sceneLights,
+          shadowRecord,
+          surface?.framebuffer ?? null,
+        );
+        shadowBound = true;
+      } else if (shadowRecord !== null && shadowRecord.depthTexture !== null) {
         // Bound once, before anything selects unit 0, and left bound for the
         // whole frame — a shadow map is per-frame state that every shaded draw
         // samples. Selecting unit 1 here is safe precisely because
@@ -3997,6 +4012,8 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
    * them (§83).
    */
   dispose(): void {
+    this.#iesAtlas?.dispose();
+    this.#iesAtlas = null;
     this.#transmission?.dispose();
     if (this.#disposed) {
       return;
