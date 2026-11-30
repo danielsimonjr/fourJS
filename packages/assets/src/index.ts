@@ -1,4 +1,8 @@
-export { createMaterialXLoader, type MaterialXSurface } from "./materialx.js";
+export {
+  createMaterialXLoader,
+  type MaterialXImage,
+  type MaterialXSurface,
+} from "./materialx.js";
 /**
  * `@fourjs/assets` — the asset system (§76–78).
  *
