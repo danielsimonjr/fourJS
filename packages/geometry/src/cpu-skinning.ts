@@ -12,6 +12,93 @@ function accumulateMorph(
     out[i] += (target[i] - base[i]) * weight;
 }
 
+function poseGeometry(source: BufferGeometry): BufferGeometry {
+  return new BufferGeometry({
+    positions: source.positions.slice(),
+    normals: source.normals?.slice(),
+    tangents: source.tangents?.slice(),
+    uvs: source.uvs?.slice(),
+    uvs1: source.uvs1?.slice(),
+    colors: source.colors?.slice(),
+    indices: source.indices?.slice(),
+    mode: source.mode,
+  });
+}
+
+/** Writes bind-space positions, normals, and tangent xyz using the same weights. */
+function writeMorphPose(
+  source: BufferGeometry,
+  output: BufferGeometry,
+  weights: Float32Array,
+): void {
+  output.positions.set(source.positions);
+  if (source.normals) output.normals!.set(source.normals);
+  if (source.tangents) output.tangents!.set(source.tangents);
+  for (let i = 0; i < MAX_MORPH_TARGETS; i++) {
+    const weight = weights[i] ?? 0;
+    if (!weight) continue;
+    const extra = source.extraMorphTargets?.[i - 1];
+    const positions = i === 0 ? source.positions1 : extra?.positions;
+    const normals = i === 0 ? source.normals1 : extra?.normals;
+    const tangents = i === 0 ? source.tangents1 : extra?.tangents;
+    if (positions)
+      accumulateMorph(source.positions, positions, output.positions, weight);
+    if (normals && source.normals && output.normals)
+      accumulateMorph(source.normals, normals, output.normals, weight);
+    if (tangents && source.tangents && output.tangents) {
+      for (let n = 0; n < tangents.length; n++) {
+        const j = Math.floor(n / 3) * 4 + (n % 3);
+        output.tangents[j] += (tangents[n] - source.tangents[j]) * weight;
+      }
+    }
+  }
+}
+
+/** Cached posed geometry for an unskinned morphing mesh. */
+export class CpuMorphing {
+  readonly #source: BufferGeometry;
+  #output: BufferGeometry | undefined;
+  #version = -1;
+  #outputVersion = -1;
+  #weights = new Float32Array();
+  constructor(source: BufferGeometry) {
+    this.#source = source;
+  }
+  update(weights: Float32Array): BufferGeometry {
+    const source = this.#source;
+    if (source.disposed) throw new TypeError("Cannot pose disposed geometry.");
+    if (!weights.every(Number.isFinite))
+      throw new TypeError("CPU morph weights must be finite.");
+    if (
+      this.#version !== source.version ||
+      !this.#output ||
+      this.#output.disposed
+    ) {
+      this.#output?.dispose();
+      this.#output = poseGeometry(source);
+      this.#version = source.version;
+      this.#outputVersion = -1;
+    }
+    const output = this.#output;
+    if (
+      this.#outputVersion !== output.version ||
+      weights.length !== this.#weights.length ||
+      weights.some((v, i) => v !== this.#weights[i])
+    ) {
+      writeMorphPose(source, output, weights);
+      if (this.#weights.length !== weights.length)
+        this.#weights = weights.slice();
+      else this.#weights.set(weights);
+      output.markDirty();
+      this.#outputVersion = output.version;
+    }
+    return output;
+  }
+  dispose(): void {
+    this.#output?.dispose();
+  }
+}
+
 /**
  * Reusable CPU linear-blend skinning (§54, RFC 0003).
  *
@@ -19,7 +106,7 @@ function accumulateMorph(
  * is independent geometry suitable for bounds, picking, and rendering. Its
  * positions and normals already incorporate morph weights and joint transforms.
  * Source vertices remain in bind pose. Changes to source topology require a
- * new instance. Other attributes are copied once at construction.
+ * new instance. Static vertex attributes follow source geometry revisions.
  *
  * Determinism is **same-runtime**: vertices, influences and matrix elements
  * are accumulated in ascending index order using JavaScript arithmetic, then
@@ -57,16 +144,7 @@ export class CpuSkinning {
     this.#source = source;
     // Only the final pose reaches consumers. Keep authored morph and joint
     // streams on the source, where future weight or palette updates read them.
-    this.geometry = new BufferGeometry({
-      positions: source.positions.slice(),
-      normals: source.normals?.slice(),
-      tangents: source.tangents?.slice(),
-      uvs: source.uvs?.slice(),
-      uvs1: source.uvs1?.slice(),
-      colors: source.colors?.slice(),
-      indices: source.indices?.slice(),
-      mode: source.mode,
-    });
+    this.geometry = poseGeometry(source);
   }
 
   /** Applies weighted bind-space morphs before the joint palette, reusing the output. */
@@ -131,26 +209,24 @@ export class CpuSkinning {
         return output;
       }
     }
+    if (
+      this.#lastSourceVersion !== source.version ||
+      this.#lastOutputVersion !== output.version
+    ) {
+      output.uvs = source.uvs?.slice();
+      output.uvs1 = source.uvs1?.slice();
+      output.colors = source.colors?.slice();
+      output.indices = source.indices?.slice();
+      output.mode = source.mode;
+    }
     let positions = source.positions;
     let inputNormals = normals;
-    if (hasMorph) {
+    let inputTangents = source.tangents;
+    if (hasMorph && morphWeights) {
+      writeMorphPose(source, output, morphWeights);
       positions = output.positions;
-      positions.set(source.positions);
-      if (normals && outNormals) {
-        outNormals.set(normals);
-        inputNormals = outNormals;
-      }
-      for (let i = 0; i < MAX_MORPH_TARGETS; i++) {
-        const weight = morphWeights?.[i] ?? 0;
-        if (weight === 0) continue;
-        const extra = source.extraMorphTargets?.[i - 1];
-        const target = i === 0 ? source.positions1 : extra?.positions;
-        const targetNormals = i === 0 ? source.normals1 : extra?.normals;
-        if (target)
-          accumulateMorph(source.positions, target, positions, weight);
-        if (normals && outNormals && targetNormals)
-          accumulateMorph(normals, targetNormals, outNormals, weight);
-      }
+      inputNormals = outNormals;
+      inputTangents = output.tangents;
     }
     const m = this.#matrix;
     for (let vertex = 0; vertex < source.vertexCount; vertex += 1) {
@@ -203,14 +279,8 @@ export class CpuSkinning {
         outNormals[p + 1] = ty * scale;
         outNormals[p + 2] = tz * scale;
       }
-      if (source.tangents && output.tangents)
-        transformTangent(
-          source.tangents,
-          output.tangents,
-          vertex,
-          m,
-          outNormals,
-        );
+      if (inputTangents && output.tangents)
+        transformTangent(inputTangents, output.tangents, vertex, m, outNormals);
     }
     if (last === null || last.length !== palette.length) {
       this.#lastPalette = new Float32Array(palette.length);

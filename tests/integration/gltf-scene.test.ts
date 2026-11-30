@@ -1072,3 +1072,31 @@ it("round-trips arbitrary node extras and isolates metadata between instances", 
   root.metadata["gltfExtras"] = root;
   expect(() => exportMeshSceneGlb(root)).toThrow();
 });
+
+it("writes tangent morph displacements as validator-compliant VEC3 accessors", async () => {
+  const geometry = new BufferGeometry({
+    positions: Float32Array.of(0, 0, 0, 1, 0, 0, 0, 1, 0),
+    normals: Float32Array.of(0, 0, 1, 0, 0, 1, 0, 0, 1),
+    uvs: Float32Array.of(0, 0, 1, 0, 0, 1),
+    tangents: Float32Array.of(1, 0, 0, -1, 1, 0, 0, -1, 1, 0, 0, -1),
+    tangents1: Float32Array.of(0, 1, 0, 0, 1, 0, 0, 1, 0),
+  });
+  const mesh = new Mesh(geometry, new StandardMaterial());
+  mesh.addComponent(new MorphWeights([0.5]));
+  const bytes = exportMeshSceneGlb(mesh);
+  const { issues } = await validateBytes(new Uint8Array(bytes));
+  expect(issues.numErrors, JSON.stringify(issues.messages)).toBe(0);
+  const data = new DataView(bytes);
+  const json = JSON.parse(
+    new TextDecoder().decode(
+      new Uint8Array(bytes, 20, data.getUint32(12, true)),
+    ),
+  );
+  const [target] = json.meshes[0].primitives[0].targets;
+  expect(Object.keys(target)).toEqual(["TANGENT"]);
+  expect(json.accessors[target.TANGENT]).toMatchObject({
+    type: "VEC3",
+    count: 3,
+    componentType: 5126,
+  });
+});

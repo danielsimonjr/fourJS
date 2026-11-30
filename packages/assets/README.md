@@ -143,11 +143,12 @@ an application that pre-flipped its rows. Transcodes are capped per call by
 animation channels parse (SCALAR output, N values per key)
 and bind at `morphWeights.<node>.<k>`. `CUBICSPLINE` transform and morph channels
 use explicit per-key incoming and outgoing derivatives; rotations normalize after
-interpolation. Still refused: `TANGENT`
-morph streams and more than four targets. Sparse accessors overlay ordered index
+interpolation. A mesh supports up to four morph targets. Sparse accessors overlay ordered index
 and value records on zero-filled or strided dense bases. The per-document
 `maximumSparseBytes` limit defaults to 64 MiB and bounds expanded typed arrays
 across all sparse reads, including repeated references and RGB-to-RGBA conversion.
+
+glTF morph targets support `POSITION`, `NORMAL`, and `TANGENT` deltas. Tangent targets use VEC3 accessors and require a VEC4 base tangent. The importer keeps the base handedness for every pose.
 
 ## Bounded WebP and AVIF decoding (§96)
 
@@ -246,8 +247,12 @@ Use `createGcodeLoader()` to display linear G0/G1 toolpaths. Both `travel` and `
 
 Use `createMd2Loader()` to load a Quake II MD2 model with named frames and skin references. Pass the asset directly to `BufferGeometry` for its first pose. To animate any pair of frames, call `asset.sample(first, second, weight, geometry.positions, geometry.normals)` and then `geometry.markDirty()`. Sampling decodes packed keyframes on demand and preserves UV seams.
 
+`exportKtx2({ width, height, data })` stores a native bottom-row-first RGBA image as uncompressed KTX2. It also accepts one or two channels, 3D textures with `depth`, top-row-first images, binary16 bit patterns, and linear float32 samples.
+
 `createSplatLoader()` reads standard fixed-width Gaussian splat files. Each record yields a center, six independent entries of its rotated 3D covariance, and four color/opacity bytes.
 
 Load PVRTC1-compressed PVR textures with `createPvrLoader()`. Each entry in `faces` contains its mip levels from largest to smallest. The entries retain their compressed bytes for upload on devices that support PVRTC.
 
 `createSpzLoader()` loads gzip-compressed SPZ versions 1–3. Version 4 uses the host’s Zstandard DecompressionStream when available. Supply `decompressZstd(encoded, expectedBytes)` on hosts that need an external decoder. The result retains the source harmonic degree and packed RGB coefficients alongside Gaussian centers, colors, and covariances.
+
+`createGaussianSplatPlyLoader()` reads GraphDeco 3DGS vertex properties from ASCII, little-endian and big-endian PLY. It returns the same center, covariance and RGBA streams as the binary splat loader. Its `sphericalHarmonicsDegree` ranges from 0 to 3. The `sphericalHarmonics` Float32 array stores each splat's coefficients in increasing basis order, beginning with DC, with adjacent RGB channels. Coefficients retain their signed floating-point values.

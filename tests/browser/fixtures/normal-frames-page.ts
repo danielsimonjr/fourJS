@@ -1,10 +1,20 @@
 import { planeGeometry } from "@fourjs/geometry";
 import { StandardMaterial } from "@fourjs/materials";
 import { Mesh, RenderTarget, Texture } from "@fourjs/render";
-import { registerStandardPipeline, WebglRenderer } from "@fourjs/render-webgl";
-import { WebgpuRenderer } from "@fourjs/render-webgpu";
+import {
+  registerPickingPipeline as registerGlPicking,
+  registerStandardPipeline,
+  WebglRenderer,
+} from "@fourjs/render-webgl";
+import {
+  registerPickingPipeline as registerGpuPicking,
+  WebgpuRenderer,
+} from "@fourjs/render-webgpu";
 import {
   Scene,
+  Bone,
+  Skeleton,
+  MorphWeights,
   OrthographicCamera,
   DirectionalLight,
   createFullscreenViewport,
@@ -14,6 +24,8 @@ import {
 /** Measures signed normal-map axes under an oblique light on both material layers. */
 export async function probeNormalFrames(backend: "webgl" | "webgpu") {
   registerStandardPipeline();
+  registerGlPicking();
+  registerGpuPicking();
   const renderer =
     backend === "webgpu" ? new WebgpuRenderer() : new WebglRenderer();
   const canvas = document.createElement("canvas");
@@ -39,9 +51,13 @@ export async function probeNormalFrames(backend: "webgl" | "webgpu") {
   const lamp = new DirectionalLight({ intensity: 0.5 });
   const angle = 0.7;
   lamp.transform.rotation.set(0, Math.sin(angle / 2), 0, Math.cos(angle / 2));
-  scene.add(new Mesh(geometry, material), camera, lamp);
+  const mesh = new Mesh(geometry, material);
+  scene.add(mesh, camera, lamp);
   resolveWorldTransforms(scene);
-  const view = createFullscreenViewport(camera);
+  const view = {
+    ...createFullscreenViewport(camera),
+    clearColor: [0, 0, 0, 1] as [number, number, number, number],
+  };
   const plusX = new Texture({
     width: 1,
     height: 1,
@@ -52,6 +68,14 @@ export async function probeNormalFrames(backend: "webgl" | "webgpu") {
     height: 1,
     data: Uint8Array.of(128, 172, 247, 255),
   });
+  const picking = renderer.createPickingService();
+  const pick = async () => {
+    picking.update(scene, view);
+    return (
+      (await picking.pick({ viewport: view, ndcX: 0, ndcY: 0 })).nodeId ===
+      mesh.id
+    );
+  };
   const read = async () => {
     renderer.render(scene, [view], undefined, target);
     const bytes = new Uint8Array(await renderer.readPixels(target));
@@ -90,7 +114,56 @@ export async function probeNormalFrames(backend: "webgl" | "webgpu") {
     const coatDerivative = (await read())[0];
     frame(1, 0, 1);
     const coatAuthored = (await read())[0];
+    material.clearcoat = 0;
+    material.clearcoatNormalMap = null;
+    material.normalMap = plusX;
+    material.normalMapFlipY = false;
+    material.setBaseColor(1, 1, 1, 1);
+    geometry.tangents1 = geometry.positions.map((_, i) =>
+      i % 3 === 1 ? 1 : 0,
+    );
+    geometry.extraMorphTargets = [
+      {
+        positions: geometry.positions.map((v, i) => v + (i % 3 === 0 ? 4 : 0)),
+      },
+    ];
+    const weights = new MorphWeights([0, 0]);
+    mesh.addComponent(weights);
+    const morphRest = (await read())[0];
+    mesh.morphTargetWeights![0] = 0.5;
+    const morphHalf = (await read())[0];
+    mesh.morphTargetWeights![0] = 1;
+    const morphTurned = (await read())[0];
+    const morphHit = await pick();
+    mesh.morphTargetWeights![1] = 1;
+    const morphMoved = (await read())[0];
+    const movedHit = await pick();
+    mesh.morphTargetWeights![1] = 0;
+    geometry.joints = new Uint16Array(geometry.vertexCount * 4);
+    geometry.weights = Float32Array.from(
+      { length: geometry.vertexCount * 4 },
+      (_, i) => (i % 4 === 0 ? 1 : 0),
+    );
+    const bone = new Bone();
+    scene.add(bone);
+    mesh.skeleton = new Skeleton([bone]);
+    const nativeSkinRest = (await read())[0];
+    const nativeRestHit = await pick();
+    bone.position.set(4, 0, 0);
+    resolveWorldTransforms(scene);
+    const nativeSkinMoved = (await read())[0];
+    const nativeMovedHit = await pick();
     return {
+      nativeSkinRest,
+      nativeSkinMoved,
+      nativeRestHit,
+      nativeMovedHit,
+      morphHit,
+      movedHit,
+      morphRest,
+      morphHalf,
+      morphTurned,
+      morphMoved,
       derivative,
       authored,
       turned,
@@ -102,7 +175,16 @@ export async function probeNormalFrames(backend: "webgl" | "webgpu") {
       coatAuthored,
     };
   } finally {
-    for (const resource of [plusX, plusY, geometry, material, target, renderer])
+    picking.dispose();
+    for (const resource of [
+      mesh,
+      plusX,
+      plusY,
+      geometry,
+      material,
+      target,
+      renderer,
+    ])
       resource.dispose();
   }
 }

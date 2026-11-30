@@ -1,3 +1,4 @@
+import { mediaVideoProbe } from "./webxr-media-video.js";
 import { shapeTextureProbe } from "./webxr-shape-textures.js";
 import { createDepthArrayProbe } from "./webxr-depth-texture.js";
 import {
@@ -77,6 +78,7 @@ export async function probeXrFramebuffer(
   green.transform.position.x = 2;
   scene.add(red, green);
   let scheduled: ((t: number, frame: WebXRFrame) => void) | undefined;
+  const media = mode === "texture-array" ? await mediaVideoProbe() : undefined;
   const shapes = mode === "texture-array" ? shapeTextureProbe(gl) : undefined;
   const depthProbe = createDepthArrayProbe(gl);
   const depthPixels: number[][] = [];
@@ -111,7 +113,9 @@ export async function probeXrFramebuffer(
     session,
     scene,
     renderer,
-    compositionLayers: shapes?.requests,
+    compositionLayers:
+      shapes && media ? [...shapes.requests, media.request] : undefined,
+    mediaBinding: media?.binding,
     projectionLayer:
       mode === "base"
         ? undefined
@@ -212,6 +216,7 @@ export async function probeXrFramebuffer(
       canvasPixel,
       ...depthPixels,
       ...(shapes?.pixels ?? []),
+      ...(media?.pixels() ?? []),
     ];
     await p.end();
     if (
@@ -225,6 +230,7 @@ export async function probeXrFramebuffer(
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     depthProbe.dispose();
     shapes?.dispose();
+    media?.dispose();
     gl.deleteFramebuffer(framebuffer);
     gl.deleteTexture(arrayColor);
     gl.deleteTexture(arrayDepth);
