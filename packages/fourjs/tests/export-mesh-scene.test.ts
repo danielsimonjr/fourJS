@@ -1,6 +1,11 @@
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
-import { Group as ThreeGroup, Mesh as ThreeMesh } from "three";
+import {
+  BoxGeometry,
+  MeshStandardMaterial,
+  Group as ThreeGroup,
+  Mesh as ThreeMesh,
+} from "three";
 import {
   AnimationClip,
   AnimationTrack,
@@ -587,4 +592,98 @@ it("writes r187 static TRS and copyright metadata in a standalone scene", async 
   expect(actual.nodes[0].matrix).toBeUndefined();
   node.transform.pivot.x = 1;
   expect(() => exportMeshSceneGlb(node, options)).toThrow(/pivot/);
+});
+
+it("matches an r187 node extension plugin and registers only emitted payloads", async () => {
+  const native = new Group(),
+    upstream = new ThreeGroup();
+  native.name = upstream.name = "valve";
+  const pluginName = "VENDOR_valve";
+  const reference = new GLTFExporter();
+  reference.register((writer) => ({
+    writeNode(node, output) {
+      if (node.name === "valve") {
+        output.extensions = { [pluginName]: { ports: 3 } };
+        writer.extensionsUsed[pluginName] = true;
+      }
+    },
+  }));
+  const expected = (await reference.parseAsync(upstream)) as {
+    nodes: unknown[];
+    extensionsUsed: string[];
+  };
+  const options = {
+    nodeExtensionWriters: new Map([
+      [
+        pluginName,
+        (node: Group) => (node.name === "valve" ? { ports: 3 } : undefined),
+      ],
+      ["VENDOR_unused", () => undefined],
+    ]),
+  };
+  const document = JSON.parse(
+    exportMeshSceneGltf(native, options),
+  ) as typeof expected;
+  expect(document.nodes).toMatchObject(expected.nodes);
+  expect(document.extensionsUsed).toEqual(expected.extensionsUsed);
+  native.metadata.gltfExtensions = { [pluginName]: { ports: 4 } };
+  expect(() =>
+    exportMeshSceneGlb(native, { ...options, includeCustomExtensions: true }),
+  ).toThrow(/Duplicate/);
+});
+
+it("matches r187 material extension emission and invokes a writer once for a shared surface", async () => {
+  const name = "VENDOR_finish";
+  const payload = { finish: "satin" };
+  const reference = new GLTFExporter();
+  reference.register((writer) => ({
+    writeMaterialAsync(_material, definition) {
+      definition.extensions = { [name]: payload };
+      writer.extensionsUsed[name] = true;
+      return Promise.resolve();
+    },
+  }));
+  // r187 wraps the geometry buffer in a FileReader data URI when exporting JSON.
+  vi.stubGlobal(
+    "FileReader",
+    class {
+      result = "";
+      onloadend?: () => void;
+      async readAsDataURL(blob: Blob) {
+        this.result =
+          "data:application/octet-stream;base64," +
+          Buffer.from(await blob.arrayBuffer()).toString("base64");
+        this.onloadend?.();
+      }
+    },
+  );
+  type Document = {
+    materials: { extensions: Record<string, unknown> }[];
+    extensionsUsed: string[];
+  };
+  let expected: Document;
+  try {
+    expected = (await reference.parseAsync(
+      new ThreeMesh(new BoxGeometry(), new MeshStandardMaterial()),
+    )) as Document;
+  } finally {
+    vi.unstubAllGlobals();
+  }
+  const geometry = new BufferGeometry({ positions: new Float32Array(9) });
+  for (const material of [new StandardMaterial(), new UnlitMaterial()]) {
+    const root = new Group();
+    root.add(new Mesh(geometry, material), new Mesh(geometry, material));
+    const write = vi.fn(() => payload);
+    const options = {
+      materials: true,
+      materialExtensionWriters: new Map([[name, write]]),
+    };
+    const actual = JSON.parse(exportMeshSceneGltf(root, options)) as Document;
+    expect(actual.materials).toHaveLength(1);
+    expect(actual.materials[0].extensions[name]).toEqual(
+      expected.materials[0].extensions[name],
+    );
+    expect(actual.extensionsUsed).toContain(name);
+    expect(write).toHaveBeenCalledExactlyOnceWith(material);
+  }
 });

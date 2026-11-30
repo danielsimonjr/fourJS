@@ -27,10 +27,36 @@ import {
 } from "./export-transform-clips.js";
 import { materialTextureWriter } from "./glb-material-textures.js";
 
+type ExtensionWriters<T> = ReadonlyMap<
+  string,
+  (source: T) => Readonly<Record<string, unknown>> | undefined
+>;
+
+function writeExtensions<T>(
+  source: T,
+  writers?: ExtensionWriters<T>,
+): Record<string, unknown> | undefined {
+  let result: Record<string, unknown> | undefined;
+  if (writers)
+    for (const [name, write] of writers) {
+      const payload = write(source);
+      if (payload === undefined) continue;
+      result ??= Object.create(null) as Record<string, unknown>;
+      result[name] = payload;
+    }
+  return result;
+}
+
 /** Controls whether the geometry export also writes native standard surfaces. */
 export interface MeshSceneGlbOptions {
   /** Include optional extension objects from each node’s gltfExtensions metadata. */
   readonly includeCustomExtensions?: boolean;
+  /** Named optional extension writers. Return undefined to omit an extension on a node. */
+  readonly nodeExtensionWriters?: ExtensionWriters<Node>;
+  /** Run once per distinct exported material. Requires material export to be enabled. */
+  readonly materialExtensionWriters?: ExtensionWriters<
+    StandardMaterial | UnlitMaterial
+  >;
   /** Omit invisible nodes and their descendants. Explicit skin, animation and instance targets must be exported. */
   readonly onlyVisible?: boolean;
   /** Emit authored translation, rotation and scale for all nodes, including static nodes. */
@@ -201,7 +227,13 @@ export function exportMeshSceneGlb(
       );
     let surface = surfaces.get(material);
     if (!surface) {
-      surface = readSurface(material, writeTextures(material));
+      surface = {
+        ...readSurface(material, writeTextures(material)),
+        customExtensions: writeExtensions(
+          material,
+          options.materialExtensionWriters,
+        ),
+      };
       surfaces.set(material, surface);
     }
     return surface;
@@ -304,6 +336,7 @@ export function exportMeshSceneGlb(
       skin,
       name: node.name || undefined,
       extras: node.metadata["gltfExtras"],
+      generatedExtensions: writeExtensions(node, options.nodeExtensionWriters),
       customExtensions: options.includeCustomExtensions
         ? node.metadata["gltfExtensions"]
         : undefined,

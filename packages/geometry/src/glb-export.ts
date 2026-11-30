@@ -23,6 +23,8 @@ interface Accessor {
 
 /** Linear PBR factors and optional embedded texture bindings of a glTF material. */
 export interface GlbSurface {
+  /** Optional application-defined material extension payloads. */
+  readonly customExtensions?: Readonly<Record<string, unknown>>;
   /** Images contain bottom-up RGBA8 texels encoded for the target binding. Samplers use glTF numeric enums. */
   readonly textures?: Partial<
     Record<
@@ -229,6 +231,8 @@ export interface GlbMeshNode {
   readonly extras?: unknown;
   /** Optional application-defined glTF node extensions, each carrying a JSON object. */
   readonly customExtensions?: unknown;
+  /** Additional node payloads produced by scene exporter callbacks. */
+  readonly generatedExtensions?: Readonly<Record<string, unknown>>;
   readonly name?: string;
   readonly geometry?: BufferGeometry;
   /** EXT_mesh_gpu_instancing attributes in instance order. TRS streams use floats. */
@@ -695,6 +699,30 @@ export function exportMeshHierarchyGlb(
     };
   }
 
+  function addExtensions(
+    target: Record<string, unknown>,
+    source: unknown,
+    node = false,
+  ): void {
+    if (source === undefined) return;
+    const custom = cloneJsonValue(source, "customExtensions");
+    if (!custom || typeof custom !== "object" || Array.isArray(custom))
+      throw new TypeError("glTF extensions require an object.");
+    for (const [name, payload] of Object.entries(custom)) {
+      if (
+        !name ||
+        (node && (name === LIGHTS_EXTENSION || name === instancingExtension))
+      )
+        throw new RangeError("Empty or reserved glTF extension name.");
+      if (!payload || typeof payload !== "object" || Array.isArray(payload))
+        throw new TypeError("Each glTF extension payload must be an object.");
+      if (Object.hasOwn(target, name))
+        throw new RangeError("Duplicate glTF extension: " + name);
+      Object.defineProperty(target, name, { value: payload, enumerable: true });
+      extensionsUsed.add(name);
+    }
+  }
+
   function encodeSurface(s: GlbSurface) {
     if (s.color.some((n) => !(n >= 0 && n <= 1)))
       throw new RangeError("Material factors exceed glTF limits.");
@@ -713,8 +741,10 @@ export function exportMeshHierarchyGlb(
     };
     if (s.unlit) {
       extensionsUsed.add("KHR_materials_unlit");
+      const extensions = { KHR_materials_unlit: {} };
+      addExtensions(extensions, s.customExtensions);
       return {
-        extensions: { KHR_materials_unlit: {} },
+        extensions,
         pbrMetallicRoughness: {
           baseColorFactor: s.color,
           baseColorTexture: textureInfo(s.textures?.baseColorTexture),
@@ -928,6 +958,7 @@ export function exportMeshHierarchyGlb(
       };
     }
     for (const key of Object.keys(extensions)) extensionsUsed.add(key);
+    addExtensions(extensions, s.customExtensions);
     return {
       pbrMetallicRoughness: {
         baseColorFactor: s.color,
@@ -1095,22 +1126,9 @@ export function exportMeshHierarchyGlb(
         node.weights.some((v) => !Number.isFinite(v)))
     )
       throw new RangeError("Invalid glTF node morph weights.");
-    const extensions: Record<string, unknown> = {};
-    if (node.customExtensions !== undefined) {
-      const custom = cloneJsonValue(
-        node.customExtensions,
-        "node.customExtensions",
-      );
-      if (!custom || typeof custom !== "object" || Array.isArray(custom))
-        throw new TypeError("glTF node extensions require an object.");
-      for (const [name, payload] of Object.entries(custom)) {
-        if (!name || name === LIGHTS_EXTENSION || name === instancingExtension)
-          throw new RangeError("Empty or reserved glTF node extension name.");
-        if (!payload || typeof payload !== "object" || Array.isArray(payload))
-          throw new TypeError("Each glTF extension payload must be an object.");
-        extensions[name] = payload;
-        extensionsUsed.add(name);
-      }
+    const extensions = Object.create(null) as Record<string, unknown>;
+    for (const source of [node.customExtensions, node.generatedExtensions]) {
+      addExtensions(extensions, source, true);
     }
     if (light !== undefined) extensions[LIGHTS_EXTENSION] = { light };
     if (node.instances && (draws.length || !node.geometry)) {
