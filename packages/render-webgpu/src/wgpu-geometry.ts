@@ -46,14 +46,16 @@
  * unit of need is the draw.)
  */
 
-import type { RenderItem } from "@fourjs/render";
+import type { RenderItem, RenderStatistics } from "@fourjs/render";
 import { warnDisposedInUse } from "@fourjs/render";
 
 import {
   GPU_BUFFER_USAGE,
   type GpuBuffer,
   type GpuDevice,
+  type GpuRenderPassEncoder,
 } from "./webgpu-device.js";
+import type { WgpuComputeBuffer } from "./wgpu-compute.js";
 import { WgpuStagingRing } from "./wgpu-staging.js";
 
 /** What this cache needs of a geometry: exactly `RenderItem["geometry"]`. */
@@ -70,8 +72,58 @@ export function geometryTopology(
       : "triangle-list";
 }
 
+/** Adds one *submitted* draw to §84's counters — the twin of the GL backend's. */
+export function countDraw(
+  statistics: RenderStatistics,
+  topology: string,
+  vertexCount: number,
+  instances: number,
+): void {
+  statistics.drawCalls += 1;
+  statistics.instances += instances;
+  if (topology === "triangle-list") {
+    statistics.triangles += Math.floor(vertexCount / 3) * instances;
+  }
+}
+
+interface IndirectCommand {
+  readonly buffer: WgpuComputeBuffer;
+  readonly offset: number;
+  readonly indexed: boolean;
+}
+
+/** Submits the native draw and counts only statistics known without reading the GPU back. */
+export function submitMeshDraw(
+  pass: GpuRenderPassEncoder,
+  record: WgpuGeometryRecord,
+  statistics: RenderStatistics | null = null,
+  instances?: number,
+): void {
+  const indexed = record.indexBuffer !== null && record.indexFormat !== null;
+  const command = record.indirect;
+  if (command && (command.buffer.disposed || command.indexed !== indexed))
+    return;
+  if (indexed) pass.setIndexBuffer(record.indexBuffer, record.indexFormat);
+  if (command) {
+    if (indexed)
+      pass.drawIndexedIndirect(command.buffer.buffer, command.offset);
+    else pass.drawIndirect(command.buffer.buffer, command.offset);
+    if (statistics) statistics.drawCalls++;
+    return;
+  }
+  if (indexed) {
+    if (instances === undefined) pass.drawIndexed(record.count);
+    else pass.drawIndexed(record.count, instances);
+  } else if (instances === undefined) pass.draw(record.count);
+  else pass.draw(record.count, instances);
+  if (statistics)
+    countDraw(statistics, record.topology, record.count, instances ?? 1);
+}
+
 /** Everything one cached geometry needs at draw time. */
 export interface WgpuGeometryRecord {
+  /** Optional device-resident draw arguments shared by color, shadow and picking. */
+  indirect?: IndirectCommand;
   /** Buffer backing the position attribute (slot 0). */
   readonly positionBuffer: GpuBuffer;
   /**
@@ -252,6 +304,45 @@ export class WgpuGeometryCache {
 
   readonly #records = new Map<string, WgpuGeometryRecord>();
 
+  readonly #commands = new Map<CacheableGeometry, IndirectCommand>();
+
+  /** Whether a proposed merged draw would lose an authored indirect command. */
+  hasIndirectRun(
+    items: readonly RenderItem[],
+    start: number,
+    count: number,
+  ): boolean {
+    if (this.#commands.size === 0) return false;
+    for (let i = start; i < start + count; i++)
+      if (this.#commands.has(items[i].geometry)) return true;
+    return false;
+  }
+
+  /** Attaches or clears a command. Offsets are bytes and must fit the geometry’s argument layout. */
+  setIndirectDraw(
+    geometry: CacheableGeometry,
+    buffer: WgpuComputeBuffer | null,
+    offset: number,
+  ): void {
+    const indexed = geometry.indices !== undefined;
+    if (
+      buffer &&
+      (!buffer.supportsIndirectDraw(this.#device) ||
+        !Number.isSafeInteger(offset) ||
+        offset < 0 ||
+        offset % 4 !== 0 ||
+        offset + (indexed ? 20 : 16) > buffer.byteLength)
+    )
+      throw new RangeError(
+        "Indirect draw needs a live indirect buffer from this device and a complete aligned command.",
+      );
+    const command = buffer ? { buffer, offset, indexed } : undefined;
+    if (command) this.#commands.set(geometry, command);
+    else this.#commands.delete(geometry);
+    const record = this.#records.get(geometry.id);
+    if (record) record.indirect = command;
+  }
+
   #disposed = false;
 
   /** §65 staging ring for in-place rewrites of dynamic geometry. */
@@ -347,6 +438,7 @@ export class WgpuGeometryCache {
     }
 
     const record = this.#upload(geometry, normals, skinning, morph);
+    record.indirect = this.#commands.get(geometry);
     this.#records.set(geometry.id, record);
     return record;
   }
@@ -357,6 +449,7 @@ export class WgpuGeometryCache {
    * `destroy()` on them would be a call against a lost device for no benefit.
    */
   forget(): void {
+    this.#commands.clear();
     this.#records.clear();
   }
 
@@ -369,6 +462,7 @@ export class WgpuGeometryCache {
     for (const record of this.#records.values()) {
       this.#destroyRecord(record);
     }
+    this.#commands.clear();
     this.#records.clear();
     this.#staging.dispose();
   }
