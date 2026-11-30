@@ -193,3 +193,29 @@ it("matches all three banked rail profiles, alternating ties, normals and colors
     ref.dispose();
   }
 });
+
+it("keeps rail coordinates and normals finite on vertical segments and repeated samples", async () => {
+  const { RollerCoasterGeometry } =
+    await import("three/addons/misc/RollerCoaster.js");
+  const { rollerCoasterTrackGeometry } = await import("../src/index.js");
+  const curve = {
+    getPointAt(t) {
+      return new Vector3(0, Math.min(t, 0.5), 0);
+    },
+    getTangentAt() {
+      return new Vector3(0, 1, 0);
+    },
+  };
+  const native = rollerCoasterTrackGeometry(curve, 4),
+    reference = new RollerCoasterGeometry(curve, 4);
+  for (const [stream, out] of [
+    ["position", native.positions],
+    ["normal", native.normals],
+  ]) {
+    expect(out.every(Number.isFinite)).toBe(true);
+    const expected = reference.attributes[stream].array;
+    expect(out.every((v, i) => Math.abs(v - expected[i]) < 1e-6)).toBe(true);
+  }
+  native.dispose();
+  reference.dispose();
+});
