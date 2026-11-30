@@ -16,3 +16,16 @@ test("GPU-written indirect commands select, hide and restore indexed and non-ind
     expect(r.reset).toEqual([red, i === 0 ? red : blue]);
   }
 });
+
+test("WebGPU cluster visibility and LOD commands produce CPU-equivalent pixels", async ({
+  page,
+}) => {
+  const rows = await page.evaluate(() => window.fourMeshletProbe!());
+  expect(rows.map((r) => r.equal)).toEqual([true, true, true, true]);
+  expect(rows.map((r) => r.red)).toEqual([
+    [255, 0, 255],
+    [0, 0, 255],
+    [0, 255, 0],
+    [255, 0, 255],
+  ]);
+});
