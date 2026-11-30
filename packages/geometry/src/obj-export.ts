@@ -28,11 +28,11 @@ function objLabel(value: string, singleToken = false): string {
 }
 
 /** Writes numbers that a native float32 vertex attribute can represent. */
-function objNumber(value: number): string {
+function objNumber(value: number, preservePrecision = false): string {
   const rounded = Math.fround(value);
   if (!Number.isFinite(rounded))
     throw new RangeError("OBJ attributes must fit finite float32 values.");
-  return String(rounded);
+  return String(preservePrecision ? value : rounded);
 }
 
 /** Encodes a linear unit-range vertex color channel for OBJ's sRGB color extension. */
@@ -121,7 +121,9 @@ export function exportObj(
         positions[offset + 2],
       );
       if (transform) vertex.applyMatrix4(transform);
-      let line = "v " + [vertex.x, vertex.y, vertex.z].map(objNumber).join(" ");
+      let line =
+        "v " +
+        [vertex.x, vertex.y, vertex.z].map((v) => objNumber(v, true)).join(" ");
       if (colors) {
         const k = 4 * i;
         const alpha = colors[k + 3];
@@ -157,7 +159,8 @@ export function exportObj(
             .normalize();
         }
         records.push(
-          "vn " + [vertex.x, vertex.y, vertex.z].map(objNumber).join(" "),
+          "vn " +
+            [vertex.x, vertex.y, vertex.z].map((v) => objNumber(v)).join(" "),
         );
       }
     }

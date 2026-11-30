@@ -686,3 +686,4 @@ export {
   cloneDataTexture,
   cloneRenderTarget,
 } from "./copy-texture.js";
+export { createFlakeNormalMap, type FlakeSurface } from "./flake-normal-map.js";
