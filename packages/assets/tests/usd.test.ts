@@ -86,3 +86,26 @@ it("enforces the file and decoded limits and requires a USD root", async () => {
     load(zip([["preview.png", "image"]], false, false)),
   ).rejects.toThrow();
 });
+
+it("keeps int64 time samples exact and checks signed and unsigned ranges", async () => {
+  const a = await load(
+    '#usda 1.0\ndef Points "P" { int64[] ids.timeSamples={0:[9007199254740993],1:[-9223372036854775808]} uint64 tag=18446744073709551615 }',
+  );
+  const props = a.prims.get("/P")!.properties;
+  expect(props.get("ids.timeSamples")?.value).toEqual(
+    new Map([
+      ["0", [9007199254740993n]],
+      ["1", [-9223372036854775808n]],
+    ]),
+  );
+  expect(props.get("tag")?.value).toBe(18446744073709551615n);
+  for (const record of [
+    "uint64 tag=-1",
+    "int64 tag=9223372036854775808",
+    "uint64 tag=18446744073709551616",
+    "int64 tag=1.5",
+  ])
+    await expect(
+      load('#usda 1.0\ndef Xform "P" {' + record + "}"),
+    ).rejects.toThrow();
+});
