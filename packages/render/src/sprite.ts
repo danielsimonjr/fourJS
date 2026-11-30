@@ -117,7 +117,7 @@
 
 import type { Disposable } from "@fourjs/core";
 import { BufferGeometry } from "@fourjs/geometry";
-import { Vector2 } from "@fourjs/math";
+import { Vector2, type Matrix3 } from "@fourjs/math";
 import type { SpriteMaterial } from "@fourjs/materials";
 
 import { Renderable, type RenderableOptions } from "./renderable.js";
@@ -257,6 +257,8 @@ interface MutableSpriteFrame {
  * field cannot be dropped the same way again.
  */
 export interface SpriteOptions extends RenderableOptions {
+  /** Optional affine texture mapping, applied after the atlas frame. */
+  uvMatrix?: Matrix3;
   /**
    * Initial {@link Sprite.frame}, copied into the sprite's own record and
    * validated against the material's texture (§85). Omitted means the whole
@@ -436,6 +438,7 @@ export class Sprite extends Renderable<SpriteMaterial> implements Disposable {
    */
   readonly anchor: Vector2;
 
+  readonly #uvMatrix?: Matrix3;
   #width: number;
 
   #height: number;
@@ -479,6 +482,7 @@ export class Sprite extends Renderable<SpriteMaterial> implements Disposable {
     });
     super(quad, material, options);
     this.#quad = quad;
+    this.#uvMatrix = options.uvMatrix?.clone();
     this.#width = requirePositive("width", options.width ?? 1);
     this.#height = requirePositive("height", options.height ?? 1);
     const anchor = options.anchor ?? { x: 0.5, y: 0.5 };
@@ -717,6 +721,15 @@ export class Sprite extends Renderable<SpriteMaterial> implements Disposable {
     const uvs = this.#quad.uvs;
     if (uvs !== undefined) {
       writeAtlasUvs(uvs, this.#frame, textureSizeOf(this.material));
+      if (this.#uvMatrix) {
+        const m = this.#uvMatrix.elements;
+        for (let i = 0; i < uvs.length; i += 2) {
+          const u = uvs[i],
+            v = uvs[i + 1];
+          uvs[i] = m[0] * u + m[3] * v + m[6];
+          uvs[i + 1] = m[1] * u + m[4] * v + m[7];
+        }
+      }
     }
     this.#quad.markDirty();
   }
