@@ -196,7 +196,7 @@ export class SelectiveOutlinePass {
         },
       });
     const roots = new Set(selected),
-      meshes: { node: Renderable; layers: number; selected: boolean }[] = [];
+      meshes: { node: Node; layers: number; selected: boolean }[] = [];
     const visit = (node: Node, inherited: boolean) => {
       const selection = inherited || roots.has(node);
       if (node instanceof Renderable)
