@@ -3850,6 +3850,45 @@ describe("TextureCache — textures keyed by id and version (§77, §61)", () =>
 });
 
 describe("WebglRenderer.render — sprites (§55, §66)", () => {
+  it("updates masked sprite uniforms across draws and restores normal sprite blending", async () => {
+    const { renderer, gl, camera } = await initialized(),
+      root = createRoot(),
+      material = Object.assign(new TestSpriteMaterial(), {
+        alphaMask: -1.25,
+        transparent: false,
+      });
+    root.add(sprite(material));
+    const view = createView(camera),
+      uniform = spriteUniforms(gl).get("alphaMask");
+    gl.reset();
+    renderer.render(root, [view]);
+    expect(
+      gl
+        .callsOf("uniform1f")
+        .filter((call) => call.args[0] === uniform)
+        .map((call) => call.args[1]),
+    ).toEqual([-1.25]);
+    expect(gl.callsOf("enable").map((call) => call.args[0])).not.toContain(
+      GL.BLEND,
+    );
+    gl.reset();
+    renderer.render(root, [view]);
+    expect(
+      gl.callsOf("uniform1f").filter((call) => call.args[0] === uniform),
+    ).toHaveLength(0);
+    material.alphaMask = 0;
+    renderer.render(root, [view]);
+    expect(
+      gl
+        .callsOf("uniform1f")
+        .filter((call) => call.args[0] === uniform)
+        .map((call) => call.args[1]),
+    ).toEqual([0]);
+    expect(gl.callsOf("enable").map((call) => call.args[0])).toContain(
+      GL.BLEND,
+    );
+  });
+
   it("switches to the sprite pipeline, binds the sampler, and enables blending", async () => {
     const { renderer, gl, camera } = await initialized();
     const root = createRoot();
