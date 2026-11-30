@@ -1,5 +1,6 @@
 import {
   parseThreeAnimationClip,
+  setAnimationEulerRotation,
   SceneAnimationTarget,
   type ThreeAnimationClip,
 } from "@fourjs/animation";
@@ -8,7 +9,7 @@ import {
   parseThreeBufferGeometry,
   type ThreeGeometryAsset,
 } from "@fourjs/geometry";
-import { Matrix4 } from "@fourjs/math";
+import { Matrix4, Euler, type EulerOrder } from "@fourjs/math";
 import { Mesh } from "@fourjs/render";
 import { Group, MorphWeights, Node, Scene, restoreNodeId } from "@fourjs/scene";
 import {
@@ -89,6 +90,26 @@ function setTransform(node: Node, data: Doc) {
   } else {
     if (data.position !== undefined)
       t.position.fromArray(vector(data.position, 3));
+    if (data.rotation !== undefined) {
+      const angles = records(data.rotation);
+      if (angles.length !== 3 && angles.length !== 4)
+        throw new RangeError("Invalid Three Euler rotation width.");
+      const order = angles[3] ?? "XYZ";
+      if (
+        typeof order !== "string" ||
+        !/^(XYZ|XZY|YXZ|YZX|ZXY|ZYX)$/.test(order)
+      )
+        throw new RangeError("Invalid Three Euler rotation order.");
+      setAnimationEulerRotation(
+        node,
+        new Euler(
+          finite(angles[0]),
+          finite(angles[1]),
+          finite(angles[2]),
+          order as EulerOrder,
+        ),
+      );
+    }
     if (data.quaternion !== undefined) {
       const q = vector(data.quaternion, 4);
       t.rotation.set(q[0], q[1], q[2], q[3]);
