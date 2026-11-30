@@ -230,6 +230,7 @@ export type {
 } from "./webxr-layers.js";
 export { startWebXRPresentation } from "./webxr.js";
 
+export { exportMeshScenePly } from "./ply-scene.js";
 export { exportMeshSceneUsdz, type UsdzExportOptions } from "./usdz.js";
 export { exportMeshSceneStl } from "./stl-scene.js";
 export { exportMeshSceneObj } from "./obj-scene.js";
