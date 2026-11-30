@@ -8,6 +8,7 @@ Implements §62 backend 2 of [`docs/SPECIFICATION.md`](../../docs/SPECIFICATION.
 
 - **`WebglRenderer`** — the one public entry point, implementing `@fourjs/render`'s `Renderer`. It draws unlit geometry, textured sprites, and instanced particles (straight-alpha blended, a constant 6 GL calls per frame at any particle count).
 - **§71 picking (RFC 0005)** — `registerPickingPipeline()` then `renderer.createPickingService()`. The id pass encodes one id per `Renderable`, **one id per particle system** (`ParticleIdProgram`), and a **deformed silhouette for skinned meshes** (`SkinnedIdProgram`). Pair with `fourJS`'s `createPickProvider`. Calling `createPickingService()` without registering is refused.
+- `readWebglPixelsAsync(renderer, target, { region, signal })` queues a pixel-pack buffer transfer and polls the GPU fence without blocking. The optional rectangle uses bottom-left texels. Read byte targets as `Uint8Array` and HDR targets as `Float32Array`, four components per texel. Concurrent reads each own their transfer buffer.
 - **Testing seams** — `GL`, `WebglContext` (a 33-method structural context interface), `WebglCanvas`, the `UnlitProgram` / `SpriteProgram` / `ParticleProgram` pipelines, and the `GeometryCache` / `TextureCache` / `ParticleBatchCache` resource caches. These are exported so the whole backend can be unit-tested against a hand-rolled fake context with no GPU and no browser (see `tests/webgl-renderer.test.ts`); browser-pixel coverage runs under Playwright with SwiftShader.
 
 ## Notes
