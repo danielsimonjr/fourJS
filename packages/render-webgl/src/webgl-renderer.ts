@@ -53,6 +53,7 @@ import { setGlViewFog } from "./gl-program.js";
  * calls checkable.
  */
 
+import { glClusters } from "./gl-cluster-registry.js";
 import { glProbeGrid } from "./gl-probe-grid-registry.js";
 import { glIes, type GlIesAtlas } from "./gl-ies-registry.js";
 import { webglTargetResources } from "./target-resources.js";
@@ -1744,6 +1745,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
       return;
     }
     this.#contextLost = true;
+    if (this.#gl) glClusters?.release(this.#gl, true);
     if (this.#gl) glProbeGrid?.release(this.#gl, true);
     this.#clipControl = null;
     this.#iesAtlas = null;
@@ -2249,6 +2251,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
       if (hasLitItems || hasNodeLights) {
         // W6.3: cascades are fitted to the first view's camera (§33: authored
         // view order decides); a frame with no views has nothing to fit.
+        if (glClusters) sceneLights.clustered ??= [];
         collectSceneLights(
           root,
           sceneLights,
@@ -2433,6 +2436,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
         packViewFog(this.#fog, fog, forward);
         if (reversed) this.#fog[2] *= -1;
         setGlViewFog(gl, this.#fog);
+        if (hasLitItems) glClusters?.upload(gl, sceneLights, view);
         camera.updateViewMatrix();
         viewProjection.copy(projection).multiply(camera.viewMatrix);
         const viewMirrored = isViewMirrored(projection, camera.viewMatrix);
@@ -3835,6 +3839,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
    */
   dispose(): void {
     this.#clipControl = null;
+    if (this.#gl) glClusters?.release(this.#gl);
     if (this.#gl) glProbeGrid?.release(this.#gl, false);
     this.#iesAtlas?.dispose();
     this.#iesAtlas = null;

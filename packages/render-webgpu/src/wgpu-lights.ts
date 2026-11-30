@@ -104,7 +104,7 @@
  * {@link LIGHT_UNIFORM_MEMBERS_WGSL} so the two structs cannot drift.
  */
 
-import { wgpuIes, wgpuProbeGrid } from "./wgpu-ies-registry.js";
+import { wgpuClusters, wgpuIes, wgpuProbeGrid } from "./wgpu-ies-registry.js";
 import { MAX_LIGHT_SLOTS, type SceneLights } from "@fourjs/render";
 
 import {
@@ -251,6 +251,7 @@ export function createLightsBindGroupLayout(
       ...(environment ? ENVIRONMENT_ENTRIES : []),
       ...(wgpuIes?.layout ?? []),
       ...(wgpuProbeGrid?.layout ?? []),
+      ...(wgpuClusters?.layout ?? []),
       {
         binding: 0,
         visibility: GPU_SHADER_STAGE.FRAGMENT,
@@ -473,6 +474,7 @@ export function writeLightUniforms(
   fog?: Float32Array,
   environmentMaxLod = 0,
   orientation?: Float32Array,
+  clusterView = 0,
 ): void {
   const ambient = floatBase + LIGHT_AMBIENT_OFFSET / 4;
   staging[ambient] = lights.ambientColor[0];
@@ -533,7 +535,7 @@ export function writeLightUniforms(
   staging[sky] = lights.hemisphereSky[0];
   staging[sky + 1] = lights.hemisphereSky[1];
   staging[sky + 2] = lights.hemisphereSky[2];
-  staging[sky + 3] = 0;
+  staging[sky + 3] = clusterView;
   const ground = floatBase + HEMISPHERE_GROUND_OFFSET / 4;
   staging[ground] = lights.hemisphereGround[0];
   staging[ground + 1] = lights.hemisphereGround[1];
