@@ -252,6 +252,12 @@ describe("the skinned render-item kinds (§54, §64; RFC 0003)", () => {
     bone.position.set(2, 0, 0);
     scene.add(mesh, bone);
     expect(buildOne(scene)[0].kind).toBe("skinned-unlit");
+    scene.overrideMaterial = new StandardMaterial();
+    const pass = buildOne(scene)[0];
+    expect(pass.kind).toBe("standard");
+    expect(pass.geometry.positions[0]).toBe(mesh.bindGeometry.positions[0] + 2);
+    expect(mesh.skinningMode).toBe("gpu");
+    scene.overrideMaterial = null;
     mesh.material = new StandardMaterial();
     expect(mesh.skinningMode).toBe("cpu");
     const [item] = buildOne(scene);

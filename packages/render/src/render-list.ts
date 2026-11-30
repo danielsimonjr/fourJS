@@ -123,6 +123,7 @@ import {
   type LOD,
   type Node,
   type PoseBuffer,
+  type Scene,
   type Skeleton,
   type Viewport,
 } from "@fourjs/scene";
@@ -159,6 +160,12 @@ interface FramedDrawable {
   readonly frame?: SpriteFrame | null;
 }
 
+// Bind the scene's surface reference without introducing a scene-to-render dependency.
+declare module "@fourjs/scene" {
+  // oxlint-disable-next-line typescript/no-empty-object-type -- declaration merging supplies the render-side material API.
+  interface SceneMaterial extends Material {}
+}
+
 /**
  * A drawable that may carry §54's skin and morph state, as this module reads
  * it (RFC 0003, 2026-08-28).
@@ -174,7 +181,11 @@ interface SkinnedDrawable {
   readonly bindGeometry?: BufferGeometry;
   readonly skeleton?: Skeleton | null;
   readonly skinningMode?: "gpu" | "cpu" | "texture";
-  updateCpuGeometry?(worldOf?: (node: Node) => Matrix4): BufferGeometry;
+  skinningModeForMaterial?(material: Material): "gpu" | "cpu" | "texture";
+  updateCpuGeometry?(
+    worldOf?: (node: Node) => Matrix4,
+    material?: Material,
+  ): BufferGeometry;
   readonly morphTargetWeights?: Float32Array;
 }
 
@@ -1309,7 +1320,8 @@ function isRenderable(node: Node): node is Renderable<Material> {
  * deforms and always draws through the `"sprite"` pipeline.
  */
 function collectSpriteItem(
-  node: Renderable<SpriteMaterial>,
+  node: Renderable<Material>,
+  material: SpriteMaterial,
   out: RenderItem[],
   pool: ListPool,
   index: number,
@@ -1320,7 +1332,6 @@ function collectSpriteItem(
   sortTracker: SortTracker,
 ): number {
   const geometry = node.geometry;
-  const material = node.material;
   const item = itemAt(pool, index, geometry, node.transform.worldMatrix);
   item.kind = "sprite";
   item.geometry = geometry;
@@ -1453,6 +1464,7 @@ function collect(
   clip: RenderItemClip | null,
   sortTracker: SortTracker,
   inheritedLod: LodRange | null,
+  override: Material | null,
 ): number {
   if (!node.visible || !node.enabled) {
     return count;
@@ -1473,10 +1485,14 @@ function collect(
   // because §46 layers do not inherit.
   const onLayer = nodeOnLayer(nodeLayers, mask);
   if (onLayer && isRenderable(node)) {
-    const material = node.material;
+    const material =
+      override && node.material.allowOverride !== false
+        ? override
+        : node.material;
     if (material.kind === "sprite") {
       next = collectSpriteItem(
-        node as Renderable<SpriteMaterial>,
+        node,
+        material as SpriteMaterial,
         out,
         pool,
         next,
@@ -1489,14 +1505,14 @@ function collect(
     } else {
       let geometry: BufferGeometry;
       const drawable = node as SkinnedDrawable;
-      if (
-        drawable.skinningMode === "cpu" &&
-        drawable.updateCpuGeometry !== undefined
-      ) {
+      const skinningMode =
+        drawable.skinningModeForMaterial?.(material) ?? drawable.skinningMode;
+      if (drawable.updateCpuGeometry !== undefined) {
         palettePoses = poses;
         paletteAlpha = alpha;
         geometry = drawable.updateCpuGeometry(
           poses === null ? undefined : interpolatedWorldOf,
+          material,
         );
       } else {
         geometry = node.geometry;
@@ -1507,7 +1523,7 @@ function collect(
       // material's family — see `RenderItemKind`. Read structurally, like
       // `frame`, so this costs every plain renderable one property load.
       const skeleton =
-        (node as SkinnedDrawable).skinningMode === "cpu"
+        skinningMode === "cpu"
           ? null
           : ((node as SkinnedDrawable).skeleton ?? null);
       let activeSkin: Skeleton | null = null;
@@ -1628,7 +1644,7 @@ function collect(
         // weights to whatever lands in it next. `?? undefined ?? null`-free: a
         // plain `Renderable` has no such property and reports `undefined`.
         item.morphWeights =
-          (drawable.skinningMode === "cpu" && drawable.skeleton != null) ||
+          (skinningMode === "cpu" && drawable.skeleton != null) ||
           (drawable.bindGeometry && drawable.bindGeometry !== geometry)
             ? null
             : (drawable.morphTargetWeights ?? null);
@@ -1652,11 +1668,14 @@ function collect(
           }
           item.jointMatrices = activeSkin.jointMatrices;
           item.jointCount = activeSkin.bones.length;
-          item.paletteTexture =
-            (node as SkinnedDrawable).skinningMode === "texture";
+          item.paletteTexture = skinningMode === "texture";
         }
-        item.shadowDraw = clipWorldDraw?.(node, item, poses && poseMemo) as
-          RenderItem | undefined;
+        item.shadowDraw = clipWorldDraw?.(
+          node,
+          item,
+          poses && poseMemo,
+          material,
+        ) as RenderItem | undefined;
         // The one cast in the module, and the only place the `kind`/`material`
         // correlation is established: both were just written from the same node, so
         // a "sprite" item carries a `SpriteMaterial`, a "lit" item a `LitMaterial`,
@@ -1845,6 +1864,7 @@ function collect(
       childClip,
       sortTracker,
       lod,
+      override,
     );
   }
   return next;
@@ -2070,6 +2090,7 @@ export function buildRenderList(
     null,
     sortTracker,
     enclosingLevels(root, pool, null, 0),
+    (root as Scene).overrideMaterial ?? null,
   );
   out.length = count;
   if (sortTracker.permute && count > 1) {
@@ -2141,6 +2162,7 @@ export function buildInterpolatedRenderList(
     null,
     sortTracker,
     enclosingLevels(root, pool, poses, alpha),
+    (root as Scene).overrideMaterial ?? null,
   );
   out.length = count;
   if (sortTracker.permute && count > 1) {

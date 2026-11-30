@@ -88,6 +88,41 @@ function translationOf(m: Matrix4): [number, number, number] {
   return [m.elements[12], m.elements[13], m.elements[14]];
 }
 
+describe("scene override material", () => {
+  it("selects the replacement pipeline and restores pooled and interpolated lists", () => {
+    const scene = new Scene();
+    const eligible = renderable("eligible");
+    const fixed = new Mesh(
+      planeGeometry(),
+      new LitMaterial({ allowOverride: false }),
+    );
+    scene.add(eligible, fixed);
+    const list: RenderItem[] = [];
+    const replacement = new StandardMaterial({
+      transparent: true,
+      allowOverride: false,
+    });
+    expect(scene.overrideMaterial).toBeNull();
+    expect(eligible.material.allowOverride).toBe(true);
+    scene.overrideMaterial = replacement;
+    buildRenderList(scene, list);
+    expect(list.map((i) => [i.kind, i.material, i.transparent])).toEqual([
+      ["lit", fixed.material, false],
+      ["standard", replacement, true],
+    ]);
+    expect(
+      buildInterpolatedRenderList(scene, new PoseBuffer(), 0.5, list)[1]
+        .material,
+    ).toBe(replacement);
+    expect(buildRenderList(eligible, list)[0].material).toBe(eligible.material);
+    scene.overrideMaterial = null;
+    expect(buildRenderList(scene, list).map((i) => i.material)).toEqual([
+      eligible.material,
+      fixed.material,
+    ]);
+  });
+});
+
 describe("Renderable", () => {
   it("is a scene node carrying geometry, material, and §66 sort keys", () => {
     const geometry = boxGeometry();

@@ -152,9 +152,14 @@ export class Mesh<M extends Material = SurfaceMaterial> extends Renderable<M> {
    * rig over 48 joints with a development warning).
    */
   get skinningMode(): "gpu" | "cpu" | "texture" {
+    return this.skinningModeForMaterial(this.material);
+  }
+
+  /** Selects a palette or a CPU pose for the material used by this draw. */
+  skinningModeForMaterial(material: Material): "gpu" | "cpu" | "texture" {
     // A StandardMaterial draw consumes a final geometry pose on both backends.
     if (
-      this.material.kind === "standard" &&
+      material.kind === "standard" &&
       super.geometry.joints &&
       super.geometry.weights
     )
@@ -213,12 +218,15 @@ export class Mesh<M extends Material = SurfaceMaterial> extends Renderable<M> {
   }
 
   /** Updates the CPU pose; render interpolation may supply render-only worlds. */
-  updateCpuGeometry(worldOf?: (node: Node) => Matrix4): BufferGeometry {
+  updateCpuGeometry(
+    worldOf?: (node: Node) => Matrix4,
+    material: Material = this.material,
+  ): BufferGeometry {
     const source = super.geometry;
     const skeleton = this.skeleton;
     if (
       !skeleton &&
-      this.material.kind === "standard" &&
+      material.kind === "standard" &&
       (source.positions1 ||
         source.normals1 ||
         source.tangents1 ||
@@ -229,7 +237,7 @@ export class Mesh<M extends Material = SurfaceMaterial> extends Renderable<M> {
         return (this.#cpuMorphing ??= new CpuMorphing(source)).update(weights);
     }
     if (
-      this.skinningMode !== "cpu" ||
+      this.skinningModeForMaterial(material) !== "cpu" ||
       skeleton === null ||
       !source.joints ||
       !source.weights
