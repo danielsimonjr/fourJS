@@ -206,7 +206,7 @@ it("loads named models and shared sRGB skins, releasing successful requests even
     },
   };
   const parts = await loadMd2CharacterParts(manager, config, options);
-  expect(released.sort()).toEqual([
+  expect(released.sort((a, b) => a.localeCompare(b))).toEqual([
     "models/body.md2",
     "models/gun.md2",
     "models/skins/red.png",
