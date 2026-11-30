@@ -1,3 +1,4 @@
+import { Group } from "@fourjs/scene";
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { createLwoLoader } from "@fourjs/assets";
@@ -25,4 +26,47 @@ it("instantiates out-of-order parent layers and authored nonzero rotation pivots
   expect(instance.meshes).toHaveLength(4);
   instance.dispose();
   expect(instance.meshes.every((m) => m.geometry.disposed)).toBe(true);
+});
+
+it("shares fallback surface materials across native line and point batches and cleans up failed builds", () => {
+  const point = {
+    mode: "points" as const,
+    surface: "unknown",
+    positions: new Float32Array([0, 0, 0]),
+    indices: new Uint32Array([0]),
+  };
+  const line = {
+    mode: "lines" as const,
+    surface: "unknown",
+    positions: new Float32Array([0, 0, 0, 1, 0, 0]),
+    indices: new Uint32Array([0, 1]),
+  };
+  const layer = {
+    id: 1,
+    name: "marks",
+    pivot: [0, 0, 0] as [number, number, number],
+    primitives: [point, line],
+  };
+  const asset = {
+    layers: [layer],
+    surfaces: new Map<string, [number, number, number]>(),
+  };
+  const a = instantiateLwo(asset);
+  expect(a.meshes[0].material).toBe(a.meshes[1].material);
+  expect(a.meshes.map((m) => m.geometry.mode)).toEqual(["points", "lines"]);
+  const parent = new Group();
+  parent.add(a.scene);
+  a.dispose();
+  expect(parent.children).toHaveLength(0);
+  expect(() =>
+    instantiateLwo({
+      ...asset,
+      layers: [
+        {
+          ...layer,
+          primitives: [point, { ...line, indices: new Uint32Array([0, 8]) }],
+        },
+      ],
+    }),
+  ).toThrow();
 });
