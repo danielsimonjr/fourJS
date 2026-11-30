@@ -134,3 +134,5 @@ Use `splitConvexHull(hull, plane)` to cut a convex solid into closed positive an
 Use `buildMeshlets(geometry)` to group nearby triangles into independently cullable draws. Each cluster gives a local bounding box and a range in the returned index buffer. The indices address the original geometry's vertex attributes. For material groups, pass `firstTriangle` and `triangleCount`. Rebuild bounds after changing positions.
 
 Use `boxLineGeometry({ width: 6, widthSegments: 3 })` to draw a box with rectangular grids on its faces. Each grid line spans a face, and shared box edges are drawn once.
+
+`raycastGaussianSplats(cloud, localRay)` picks the nearest Gaussian ellipsoid and returns its source index and ray parameter. The default surface lies two standard deviations from the center, with a 20% opacity threshold. Pass a ray transformed into cloud coordinates and retain its direction magnitude to preserve the original distance parameter.
