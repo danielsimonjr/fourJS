@@ -171,3 +171,66 @@ describe("point and line picking", () => {
       ).toThrow();
   });
 });
+
+it("intersects live geometry draw ranges with the caller's pick interval", () => {
+  const node = Object.assign(new Group(), {
+    geometry: {
+      mode: "points",
+      positions: Float32Array.of(0, 0, -3, 0, 0, -2, 0, 0, -1),
+      indices: Uint16Array.of(2, 1, 0, 2),
+      drawRange: { start: 0, count: 2 },
+      computeBounds: () => ({
+        min: new Vector3(0, 0, -3),
+        max: new Vector3(0, 0, -1),
+      }),
+    },
+  });
+  const points = createPrimitivePickable(node, { start: 1, count: 2 });
+  const ray = new Group();
+  const ids = () => pickFromNode(ray, [points]).map((h) => h.primitive!.index);
+  expect(ids()).toEqual([1]);
+  Object.assign(node.geometry.drawRange, { start: 2, count: Infinity });
+  expect(ids()).toEqual([0]);
+  node.geometry.drawRange.count = 0;
+  expect(ids()).toEqual([]);
+  node.geometry.drawRange.count = 1.5;
+  expect(ids).toThrow(RangeError);
+});
+it("closes a line loop at the first vertex of the current geometry range", () => {
+  const g = {
+    mode: "lines",
+    positions: Float32Array.of(
+      9,
+      9,
+      -2,
+      -3,
+      0,
+      -2,
+      -3,
+      3,
+      -2,
+      3,
+      3,
+      -2,
+      3,
+      0,
+      -2,
+    ),
+    drawRange: { start: 1, count: 4 },
+    computeBounds: () => ({
+      min: new Vector3(-3, 0, -2),
+      max: new Vector3(9, 9, -2),
+    }),
+  };
+  const node = Object.assign(new Group(), { geometry: g });
+  const line = createPrimitivePickable(node, {
+    kind: "line-loop",
+    threshold: 0.1,
+  });
+  const hits = pickFromNode(new Group(), [line]);
+  expect(hits.map((h) => [h.primitive!.vertexA, h.primitive!.vertexB])).toEqual(
+    [[4, 1]],
+  );
+  g.drawRange.count = 2;
+  expect(pickFromNode(new Group(), [line])).toHaveLength(0);
+});
