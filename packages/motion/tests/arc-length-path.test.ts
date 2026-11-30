@@ -252,6 +252,37 @@ describe("rational B-spline trajectories", () => {
     });
     expectPoint(broken.samplePosition(1), options.points[0]);
   });
+  it("round-trips planar and zero-weight controls independently of callers", () => {
+    const points = [
+      { x: 1, y: 2 },
+      { x: 3, y: 8, w: 0 },
+      { x: 6, y: 2, w: 0.5 },
+      { x: 10, y: -4 },
+    ];
+    const knots = [0, 0, 0, 1, 2, 2, 2];
+    const curve = new NurbsTrajectory({
+      points,
+      knots,
+      degree: 2,
+      knotRange: [3, 4],
+      duration: 4,
+    });
+    const copy = curve.clone();
+    const data = curve.toJSON();
+    const restored = new NurbsTrajectory(
+      JSON.parse(JSON.stringify(curve)) as typeof data,
+    );
+    points[1].x = -200;
+    knots[3] = -4;
+    expect(data.points[1]).toEqual({ x: 3, y: 8, z: 0, w: 0 });
+    expect(data.knotRange).toEqual([3, 4]);
+    expect(copy.toJSON()).toEqual(data);
+    expect(copy.toJSON().points[1]).not.toBe(data.points[1]);
+    for (let i = 0; i <= 4; i++) {
+      expectPoint(restored.samplePosition(i), curve.samplePosition(i));
+      expectPoint(copy.sampleVelocity(i), curve.sampleVelocity(i));
+    }
+  });
   it("traverses a selected knot range over the trajectory duration", () => {
     const knots = [0, 0, 0, 2, 3, 7, 7, 7];
     const weighted = refPoints.map(

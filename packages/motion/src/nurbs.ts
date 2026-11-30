@@ -5,7 +5,7 @@ import type { Trajectory } from "./trajectories.js";
 export interface NurbsTrajectoryOptions {
   readonly degree: number;
   readonly knots: readonly number[];
-  readonly points: readonly { x: number; y: number; z: number; w?: number }[];
+  readonly points: readonly { x: number; y: number; z?: number; w?: number }[];
   readonly duration: number;
   /** Optional knot indices delimiting the portion traversed over the duration. */
   readonly knotRange?: readonly [number, number];
@@ -19,7 +19,7 @@ export interface NurbsAxis {
 
 function packPoints(points: NurbsTrajectoryOptions["points"]): Float64Array {
   const packed = new Float64Array(points.length * 4);
-  points.forEach(({ x, y, z, w = 1 }, i) => {
+  points.forEach(({ x, y, z = 0, w = 1 }, i) => {
     const coords = [x * w, y * w, z * w, w];
     if (!coords.every(Number.isFinite))
       throw new RangeError(
@@ -75,6 +75,8 @@ export class NurbsTrajectory implements Trajectory {
   readonly #points: Float64Array;
   #work: Float64Array;
   readonly #rate: number;
+  readonly #controlPoints: NurbsTrajectoryOptions["points"];
+  readonly #knotRange: readonly [number, number];
   readonly #start: number;
   readonly #end: number;
 
@@ -102,11 +104,34 @@ export class NurbsTrajectory implements Trajectory {
       throw new RangeError(
         "NURBS knot range must select two increasing knot values.",
       );
+    this.#knotRange = [start, end];
+    this.#controlPoints = points.map(({ x, y, z = 0, w = 1 }) => ({
+      x,
+      y,
+      z,
+      w,
+    }));
     this.#start = knots[start];
     this.#end = knots[end];
     this.#rate = (this.#end - this.#start) / duration;
     this.#points = packPoints(points);
     this.#work = new Float64Array(12 * (degree + 1));
+  }
+
+  /** Produces independent constructor data suitable for JSON serialization. */
+  toJSON(): NurbsTrajectoryOptions {
+    return {
+      degree: this.#degree,
+      duration: this.duration,
+      knots: this.#knots.slice(),
+      knotRange: [...this.#knotRange],
+      points: this.#controlPoints.map((point) => ({ ...point })),
+    };
+  }
+
+  /** Copies the curve, including control coordinates whose weight is zero. */
+  clone(): NurbsTrajectory {
+    return new NurbsTrajectory(this.toJSON());
   }
 
   samplePosition(time: number, out = new Vector3()): Vector3 {
