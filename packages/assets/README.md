@@ -250,4 +250,4 @@ Use `createMd2Loader()` to load a Quake II MD2 model with named frames and skin 
 
 Load PVRTC1-compressed PVR textures with `createPvrLoader()`. Each entry in `faces` contains its mip levels from largest to smallest. The entries retain their compressed bytes for upload on devices that support PVRTC.
 
-`createSpzLoader()` loads gzip-compressed SPZ versions 1–3. For version 4, supply `decompressZstd(encoded, expectedBytes)` to decode each bounded stream. The result retains the source harmonic degree and packed RGB coefficients alongside Gaussian centers, colors, and covariances.
+`createSpzLoader()` loads gzip-compressed SPZ versions 1–3. Version 4 uses the host’s Zstandard DecompressionStream when available. Supply `decompressZstd(encoded, expectedBytes)` on hosts that need an external decoder. The result retains the source harmonic degree and packed RGB coefficients alongside Gaussian centers, colors, and covariances.
