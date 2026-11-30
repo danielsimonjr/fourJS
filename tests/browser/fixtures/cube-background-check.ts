@@ -1121,6 +1121,7 @@ export function registerCubeBackgroundTest(): void {
     );
     expect(samples).toEqual([
       [255, 0, 0],
+      [255, 0, 0],
       [0, 255, 0],
       [64, 0, 128],
       [64, 128, 0],

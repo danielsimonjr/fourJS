@@ -65,7 +65,7 @@ export class TextureHelper extends Mesh<NodeMaterial> {
       sample.swizzle("xyz"),
       Math.max(1 / count, 0.25),
     );
-    const material = graph.build({ transparent: true });
+    const material = graph.build({ transparent: true, side: "double" });
     const geometry =
       dimension === "cube"
         ? boxGeometry({ width, height, depth })

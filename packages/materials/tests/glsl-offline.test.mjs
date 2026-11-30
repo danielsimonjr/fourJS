@@ -178,3 +178,35 @@ it("merges mutable local values without leaking block shadowing or early-return 
   ])
     expect(() => compile(body)).toThrow();
 });
+
+it("unrolls counted loops with signed stride, scoped indices and zero iterations", () => {
+  const compile = (loop) =>
+    transpileGlsl(
+      `const int end = 5; vec4 shade(vec2 uv){float sum=0.;${loop} return vec4(sum);}`,
+    );
+  for (const [header, values] of [
+    ["int i=-1;i<end;i+=2", [-1, 1, 3]],
+    ["int i=5;i>=-1;i-=3", [5, 2, -1]],
+    ["float i=0.;i<=2.;++i", [0, 1, 2]],
+    ["int i=0;i>2;--i", []],
+  ]) {
+    const graph = compile(`for(${header}){sum+=float(i);}`);
+    const added = graph.nodes
+      .filter((n) => n.op === "add")
+      .map((n) => graph.nodes[n.right].value[0]);
+    expect(added).toEqual(values);
+  }
+  for (const header of [
+    "int i=0;i<100;i++",
+    "int i=0;i<3;i--",
+    "int i=0;i<uv.x;i++",
+    "int i=0;i<3;i+=0",
+    "float i=16777216.;i<=16777216.;i++",
+    "int i=0.0;i<3;i++",
+  ])
+    expect(() => compile(`for(${header}){}`)).toThrow();
+  expect(() =>
+    compile("for(int i=0;i<32;i++){for(int j=0;j<32;j++){}}"),
+  ).toThrow(/expansion/);
+  expect(() => compile("for(int i=0;i<3;i++){i=1.;}")).toThrow(/assignment/);
+});
