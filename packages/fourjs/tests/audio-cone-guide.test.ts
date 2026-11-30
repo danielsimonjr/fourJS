@@ -53,3 +53,27 @@ it("handles collapsed poses and rejects invalid angular or subdivision inputs", 
     collectAudioConeGuide(b, e, { ...p, coneInnerAngle: 361 }),
   ).toThrow();
 });
+
+it("retains custom sector colors and finite spokes for a vertical emitter with collapsed width", () => {
+  const emitter = new Group();
+  emitter.scale.set(0, 1, 1);
+  emitter.rotation.setFromAxisAngle(new Vector3(1, 0, 0), Math.PI / 2);
+  const buffer = new DebugDrawBuffer();
+  collectAudioConeGuide(
+    buffer,
+    emitter,
+    { coneInnerAngle: 0, coneOuterAngle: 180 },
+    {
+      innerColor: [1, 0, 1, 1],
+      outerColor: [0, 1, 1, 1],
+      outerSegments: 1,
+    },
+  );
+  const { positions, colors } = debugDrawStreams(buffer);
+  expect([...positions.slice(0, 6)].every(Number.isFinite)).toBe(true);
+  expect(Math.abs(positions[5])).toBeCloseTo(1);
+  expect([...colors.slice(0, 4)]).toEqual([0, 1, 1, 1]);
+  expect([
+    ...colors.slice(buffer.lineCount * 8 - 4, buffer.lineCount * 8),
+  ]).toEqual([1, 0, 1, 1]);
+});
