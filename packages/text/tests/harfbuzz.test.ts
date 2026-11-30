@@ -42,3 +42,75 @@ it("pins wasm and wraps content/lifecycle errors", async () => {
     expect.objectContaining({ code: "INVALID_APPLICATION_STATE" }),
   );
 });
+it("draws real TrueType contours with holes, ligatures and whitespace advances", async () => {
+  const engine = await HarfBuzzShapingEngine.create({ wasm });
+  try {
+    const fontId = engine.addFont(
+      readFileSync(
+        new URL(
+          "../../../tests/fixtures/fonts/NotoSans-Regular.ttf",
+          import.meta.url,
+        ),
+      ),
+    );
+    const query = { fontId, text: "O" };
+    const [outline] = engine.paths(query);
+    expect(outline.fillRings(0.005)[0].holes.length).toBe(1);
+    expect(
+      engine.paths({ ...query, text: "ffi", features: { liga: 1 } }),
+    ).toHaveLength(1);
+    const flat = engine.geometry(query),
+      solid = engine.geometry(
+        { ...query, text: " O" },
+        { size: 2, depth: 0.4 },
+      );
+    const pos = solid.positions;
+    const xs = [],
+      zs = [];
+    for (let i = 0; i < pos.length; i += 3) {
+      xs.push(pos[i]);
+      zs.push(pos[i + 2]);
+    }
+    expect(Math.min(...xs)).toBeGreaterThan(0.4);
+    expect(Math.max(...zs) - Math.min(...zs)).toBeCloseTo(0.4);
+    expect(flat.positions.length).toBeGreaterThan(12);
+    expect(engine.paths({ ...query, text: " " })).toEqual([]);
+    expect(() => engine.paths(query, 0)).toThrow();
+    flat.dispose();
+    solid.dispose();
+  } finally {
+    engine.dispose();
+  }
+});
+it("draws cubic OpenType outlines and places Arabic glyphs in visual order", async () => {
+  const engine = await HarfBuzzShapingEngine.create({ wasm });
+  try {
+    const add = (name: string) =>
+      engine.addFont(
+        readFileSync(
+          new URL("../../../tests/fixtures/fonts/" + name, import.meta.url),
+        ),
+      );
+    const cubic = engine
+      .paths({ fontId: add("cubic-test.otf"), text: "C" })[0]
+      .flatten(0.001)[0];
+    expect(Math.max(...cubic.map((p) => p.y))).toBeCloseTo(0.525, 3);
+    const paths = engine.paths({
+      fontId: add("NotoSansArabic-Regular.ttf"),
+      text: "با",
+      direction: "rtl",
+    });
+    const left = paths.map((p) =>
+      Math.min(
+        ...p
+          .flatten(0.01)
+          .flat()
+          .map((v) => v.x),
+      ),
+    );
+    expect(left).toHaveLength(2);
+    expect(left[0]).toBeGreaterThan(left[1]);
+  } finally {
+    engine.dispose();
+  }
+});
