@@ -29,7 +29,7 @@ export interface ThreeMaterialImportOptions {
     definition?: Document,
   ): MaterialTexture | null | undefined;
   /** Root Object JSON shader-node records shared by node materials. */
-  nodeDefinitions?: readonly unknown[];
+  nodeDefinitions?: readonly unknown[] | ReadonlyMap<string, Document>;
   /** Root Object JSON texture records when they are separate from the material. */
   textureDefinitions?: readonly unknown[];
 }
@@ -503,9 +503,11 @@ export function parseThreeMaterial(
     fail("Sprite vertexColors or secondary UV channel");
   if (nodeBasic) {
     const inputs = record(get("inputNodes", {}), "inputNodes");
-    const nodes = get("nodes", options.nodeDefinitions ?? []);
+    const embeddedNodes = get("nodes");
+    if (embeddedNodes !== undefined && !Array.isArray(embeddedNodes))
+      fail("nodes");
+    const nodes = embeddedNodes ?? options.nodeDefinitions ?? [];
     if (
-      !Array.isArray(nodes) ||
       config.map ||
       vertexColors ||
       alpha ||
@@ -518,7 +520,14 @@ export function parseThreeMaterial(
       uuid: id,
       name,
       userData,
-      ...buildThreeNodeMaterial(inputs, nodes, baseColor, state),
+      ...buildThreeNodeMaterial(inputs, nodes, baseColor, state, (uuid) => {
+        const definition = definitions.get(uuid),
+          texture =
+            cache.get(uuid) ?? options.resolveTexture?.(uuid, definition);
+        if (!texture) return undefined;
+        cache.set(uuid, texture);
+        return { texture, transform: uv(definition) };
+      }),
     };
   }
   if (fields.size) fail([...fields].join(", "));
