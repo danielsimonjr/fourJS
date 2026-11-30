@@ -516,3 +516,8 @@ not occlude DOM content. Call `dispose()` when removing an overlay.
 Sunlit water receives directional shadows on its diffuse and scattered light. Set
 `water.receiveShadow = false` to disable this. On WebGL2, register the shadow pipeline
 alongside the node-material pipeline.
+
+VRML appearances can embed `PixelTexture` data directly. Native meshes share its sRGB texture
+and honor independent S/T wrapping and authored UV transforms. Intensity textures modulate the
+material tint, RGB textures supply their own color, and alpha-bearing textures supply opacity.
+The VRML instance disposes embedded textures along with its generated materials and geometry.
