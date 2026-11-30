@@ -1113,7 +1113,8 @@ export function registerGpuReadbackTest(): void {
     expect(result.green[0]).toBe(0);
     expect(result.red[0]).toBeGreaterThan(240);
     expect(result.red[1]).toBe(0);
-    expect(result.thin).toEqual([0, 0, 251]);
+    // IOR 1 has zero F0. The orthographic ray sees N·V = 0.6 everywhere.
+    expect(result.thin).toEqual([0, 0, Math.round(255 * (1 - 0.4 ** 5))]);
     expect(result.thick[0]).toBeGreaterThan(200);
     expect(result.thick[2]).toBe(0);
     expect(result.blocked).toEqual([0, 0, 0]);

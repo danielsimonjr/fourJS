@@ -337,6 +337,22 @@ export function registerCubeBackgroundTest(): void {
       expect(v.error, JSON.stringify(values)).toBeLessThanOrEqual(3);
     expect(values[0].centerColors[0]).not.toEqual(values[1].centerColors[0]);
   });
+  test("orthographic physical highlights use parallel view rays on Standard materials", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "clustered-lights-page.ts",
+      "[data-clustered='ready']",
+    );
+    const frames = await page.evaluate(
+      (gpu) => window.clusteredLightingProbe(gpu, true, true),
+      info.project.name === "webgpu",
+    );
+    for (const frame of frames)
+      expect(frame.error, JSON.stringify(frames)).toBeLessThanOrEqual(4);
+    expect(frames[0].lateGreen).toBeGreaterThan(40);
+  });
   test("clustered standard shading matches r187 metallic roughness over moving and depth-separated lights", async ({
     page,
   }, info) => {

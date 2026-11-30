@@ -475,6 +475,7 @@ export function writeLightUniforms(
   environmentMaxLod = 0,
   orientation?: Float32Array,
   clusterView = 0,
+  orthographic = false,
 ): void {
   const ambient = floatBase + LIGHT_AMBIENT_OFFSET / 4;
   staging[ambient] = lights.ambientColor[0];
@@ -540,7 +541,7 @@ export function writeLightUniforms(
   staging[ground] = lights.hemisphereGround[0];
   staging[ground + 1] = lights.hemisphereGround[1];
   staging[ground + 2] = lights.hemisphereGround[2];
-  staging[ground + 3] = 0;
+  staging[ground + 3] = Number(orthographic);
   const up = floatBase + HEMISPHERE_UP_OFFSET / 4;
   staging[up] = lights.hemisphereUp.x;
   staging[up + 1] = lights.hemisphereUp.y;
