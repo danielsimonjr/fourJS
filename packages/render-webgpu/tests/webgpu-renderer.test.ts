@@ -2863,6 +2863,37 @@ describe("WebgpuRenderer shading (§68, §59, WP-R1.5)", () => {
     ).toBe(false);
   });
 
+  it("separates wood and ordinary map pipeline keys, draws without mesh UVs and skips disposed wood data", async () => {
+    const { LiveWoodMaterial, Texture } = await import("@fourjs/render");
+    const root = createRoot(),
+      geometry = litTriangle();
+    const wood = new LiveWoodMaterial(),
+      ordinary = new TestStandardMaterial();
+    ordinary.map = new TestTexture();
+    const uvs = litTriangle();
+    uvs.uvs = new Float32Array(6);
+    root.add(
+      new Renderable(uvs.asGeometry, ordinary.asMaterial),
+      new Renderable(geometry.asGeometry, wood),
+    );
+    const view = createView();
+    harness.renderer.render(root, [view]);
+    expect(moduleLabels(harness.gpu)).toEqual(
+      expect.arrayContaining([
+        "fourJS:standard|n|map",
+        "fourJS:standard|n|map|wood",
+      ]),
+    );
+    expect(harness.gpu.countOf("pass.draw")).toBe(3);
+    harness.gpu.reset();
+    if (!(wood.map instanceof Texture))
+      throw new Error("Missing owned wood parameter texture");
+    wood.map.dispose();
+    harness.renderer.render(root, [view]);
+    expect(harness.gpu.countOf("pass.draw")).toBe(2);
+    wood.dispose();
+  });
+
   it("samples an mr-only standard map at group 2", () => {
     const root = createRoot();
     const geometry = litTriangle();
