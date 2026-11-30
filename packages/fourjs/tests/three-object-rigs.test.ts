@@ -8,8 +8,8 @@ import {
   resolveWorldTransforms,
 } from "@fourjs/scene";
 import { UnlitMaterial, StandardMaterial } from "@fourjs/materials";
-import { Vector3 } from "@fourjs/math";
-import { parseThreeObject } from "../src/index.js";
+import { Matrix4, Vector3 } from "@fourjs/math";
+import { parseThreeObject, writeThreeObject } from "../src/index.js";
 
 function triangle() {
   const g = new THREE.BufferGeometry();
@@ -227,5 +227,73 @@ it("validates instance stream capacities and skips inactive matrix slots", () =>
   instance.setColorAt(0, new THREE.Color(0.5, 1, 1));
   const asset = parseThreeObject(instance.toJSON());
   expect(asset.root.children).toHaveLength(2);
+  asset.dispose();
+});
+
+it("writes shared attached and detached skin bindings that upstream r187 reposes identically", () => {
+  const fixture = skinned(),
+    asset = parseThreeObject(fixture.wire);
+  const encoded = writeThreeObject(asset.root);
+  const reference = new THREE.ObjectLoader().parse(
+    JSON.parse(JSON.stringify(encoded)),
+  );
+  const [a, b, root] = reference.children as [
+    THREE.SkinnedMesh,
+    THREE.SkinnedMesh,
+    THREE.Bone,
+  ];
+  expect(a.skeleton).toBe(b.skeleton);
+  expect(b.skeleton.bones[1]).toBe(root.children[0]);
+  expect(a.geometry).toBe(b.geometry);
+  expect(a.material).toBe(b.material);
+  expect(b.bindMode).toBe("detached");
+  for (const angle of [0, 0.7]) {
+    fixture.tip.rotation.z = angle;
+    root.children[0].rotation.z = angle;
+    fixture.scene.updateMatrixWorld(true);
+    reference.updateMatrixWorld(true);
+    for (const [index, source] of [fixture.a, fixture.b].entries()) {
+      const actual = [a, b][index].getVertexPosition(0, new THREE.Vector3());
+      const expected = source.getVertexPosition(0, new THREE.Vector3());
+      expect(actual.distanceTo(expected)).toBeLessThan(1e-6);
+    }
+  }
+  expect(() => writeThreeObject(asset.nodes.get(fixture.a.uuid)!)).toThrow(
+    /outside/,
+  );
+  asset.dispose();
+});
+
+it("reassembles active instance matrices and linear tints with shared outer geometry and material", () => {
+  const src = new THREE.Scene(),
+    g = triangle(),
+    m = new THREE.MeshBasicMaterial(),
+    batch = new THREE.InstancedMesh(g, m, 2);
+  batch.setMatrixAt(0, new THREE.Matrix4().makeTranslation(3, 2, 1));
+  batch.setColorAt(1, new THREE.Color(0.25, 0.5, 1));
+  src.add(batch, new THREE.Mesh(g, m));
+  const asset = parseThreeObject(src.toJSON()),
+    group = asset.nodes.get(batch.uuid)!;
+  group.children[1].transform.setLocalMatrix(
+    new Matrix4().makeTranslation(-3, 4, 5),
+  );
+  const wire = writeThreeObject(asset.root),
+    out = new THREE.ObjectLoader().parse(JSON.parse(JSON.stringify(wire)));
+  const [instances, other] = out.children as [THREE.InstancedMesh, THREE.Mesh];
+  expect(instances.isInstancedMesh).toBe(true);
+  expect(instances.count).toBe(2);
+  expect(instances.geometry).toBe(other.geometry);
+  expect(instances.material).toBe(other.material);
+  const color = new THREE.Color(),
+    matrix = new THREE.Matrix4();
+  instances.getColorAt(1, color);
+  instances.getMatrixAt(1, matrix);
+  expect(color.toArray()).toEqual([0.25, 0.5, 1]);
+  expect(matrix.elements.slice(12, 15)).toEqual([-3, 4, 5]);
+  group.children[0].visible = false;
+  expect(
+    new THREE.ObjectLoader().parse(writeThreeObject(asset.root)).children[0]
+      .type,
+  ).toBe("Group");
   asset.dispose();
 });
