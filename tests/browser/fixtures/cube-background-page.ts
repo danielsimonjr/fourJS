@@ -6,6 +6,7 @@ import {
   RenderTarget,
   Texture,
   setCubeBackground,
+  setSceneBackgroundColor,
   type Renderer,
 } from "@fourjs/render";
 import { WebglRenderer } from "@fourjs/render-webgl";
@@ -93,6 +94,10 @@ window.fourCubeBackgroundProbe = async (backend) => {
     rig.transform.position.set(111, 70, 93);
     await frame();
     setCubeBackground(scene, null);
+    await frame();
+    setSceneBackgroundColor(scene, [0, 1, 0]);
+    await frame();
+    setSceneBackgroundColor(scene, null);
     await frame();
     return pixels;
   } finally {

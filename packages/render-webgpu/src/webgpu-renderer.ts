@@ -1,4 +1,5 @@
-import { countDraw } from "@fourjs/render";
+import {
+  getSceneBackgroundColor, countDraw } from "@fourjs/render";
 import type { ShadowMapCapture } from "@fourjs/render";
 import { materialBlend } from "./wgpu-pipeline-cache.js";
 import {
@@ -1859,7 +1860,7 @@ export class WebgpuRenderer implements Renderer {
       // `depth: false` target has no buffer to owe a clear, and a view of one
       // that also names no clearColor has nothing to clear at all, so the
       // draw is skipped whole rather than issued empty).
-      const clearColor = view.clearColor;
+      const clearColor = getSceneBackgroundColor(root) ?? view.clearColor;
       if (clearColor !== undefined || depthFormat !== null) {
         this.#writeBlock(
           block,

@@ -8,7 +8,7 @@ import type { ThreeGeometryAsset } from "@fourjs/geometry";
 import { parseObjectGeometry } from "./three-primitive.js";
 import { Matrix4 } from "@fourjs/math";
 import { readThreeColor } from "./three-color.js";
-import { Mesh, setSceneFog } from "@fourjs/render";
+import { Mesh, setSceneBackgroundColor, setSceneFog } from "@fourjs/render";
 import {
   Group,
   LOD,
@@ -164,6 +164,11 @@ export function parseThreeObject(
       switch (d.type) {
         case "Scene":
           node = new Scene();
+          if (typeof d.background === "number")
+            setSceneBackgroundColor(
+              node,
+              readThreeColor(d.background, "background"),
+            );
           if (d.fog != null) {
             const fog = doc(d.fog);
             const color = readThreeColor(fog.color, "fog.color");

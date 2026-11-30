@@ -609,3 +609,8 @@ export {
   createPoissonDenoisePass,
   type PoissonDenoiseOptions,
 } from "./poisson-denoise.js";
+
+export {
+  getSceneBackgroundColor,
+  setSceneBackgroundColor,
+} from "./scene-background-color.js";

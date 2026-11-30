@@ -1,4 +1,5 @@
-import { countDraw } from "@fourjs/render";
+import {
+  getSceneBackgroundColor, countDraw } from "@fourjs/render";
 import type { ShadowMapCapture } from "@fourjs/render";
 import {
   isViewMirrored,
@@ -2417,7 +2418,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
         gl.viewport(viewScissorX, viewScissorY, viewScissorW, viewScissorH);
 
         let mask = GL.DEPTH_BUFFER_BIT;
-        const clearColor = view.clearColor;
+        const clearColor = getSceneBackgroundColor(root) ?? view.clearColor;
         if (clearColor !== undefined) {
           gl.clearColor(
             clearColor[0],
