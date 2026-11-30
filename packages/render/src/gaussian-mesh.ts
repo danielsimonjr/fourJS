@@ -1,6 +1,7 @@
+import { gaussianColor } from "./gaussian-color.js";
 import { BufferGeometry } from "@fourjs/geometry";
 import { UnlitMaterial } from "@fourjs/materials";
-import { Matrix4, Vector3, srgbToLinear, type DepthRange } from "@fourjs/math";
+import { Matrix4, Vector3, type DepthRange } from "@fourjs/math";
 import { resolveWorldTransform, type Camera } from "@fourjs/scene";
 import { Mesh } from "./mesh.js";
 import { Texture } from "./texture.js";
@@ -60,6 +61,10 @@ export class GaussianSplatMesh extends Mesh<UnlitMaterial> {
       throw new RangeError("Splat projection must be invertible.");
     const inverse = clip.clone().invert(),
       n = this.splats.positions.length / 3;
+    const eye = new Vector3().setFromMatrixPosition(
+      inverse.clone().multiply(camera.projectionMatrix),
+    );
+    const evaluate = gaussianColor(this.splats, eye);
     const positions = new Float32Array(12 * n),
       uvs = new Float32Array(8 * n),
       colors = new Float32Array(16 * n),
@@ -78,7 +83,7 @@ export class GaussianSplatMesh extends Mesh<UnlitMaterial> {
         const l = Math.sqrt(a),
           shear = b / l,
           h = Math.sqrt(Math.max(0, c - shear * shear)),
-          rgb = this.splats.colors;
+          rgb = evaluate(i);
         for (let j = 0; j < 4; j++) {
           const u = j & 1,
             v = j >> 1,
@@ -95,9 +100,8 @@ export class GaussianSplatMesh extends Mesh<UnlitMaterial> {
           const base = 4 * count + j;
           uvs[2 * base] = (0.5 + 64 * u) / 65;
           uvs[2 * base + 1] = (0.5 + 64 * v) / 65;
-          for (let k = 0; k < 3; k++)
-            colors[4 * base + k] = srgbToLinear(rgb[4 * i + k] / 255);
-          colors[4 * base + 3] = rgb[4 * i + 3] / 255;
+          for (let k = 0; k < 3; k++) colors[4 * base + k] = rgb[k];
+          colors[4 * base + 3] = this.splats.colors[4 * i + 3] / 255;
         }
         const start = 4 * count;
         indices.set(

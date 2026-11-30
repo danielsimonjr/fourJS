@@ -46,7 +46,7 @@
  *
  * ## Node types
  *
- * A node's `type` is `"scene"` for a `Scene` and `"group"` for a `Group` —
+ * The built-in types are `"scene"` for a `Scene`, `"group"` for a `Group`, and `"lod"` for an `LOD`,
  * matched by **exact class identity**, not `instanceof`. A subclass is not a
  * `Group` for this purpose: writing `class Mesh extends Group {}` out as
  * `"group"` would reload it as a plain group and lose everything that made it a
@@ -72,6 +72,7 @@ import { FourError, type Component, type ComponentType } from "@fourjs/core";
 import type { Quaternion, Vector3 } from "@fourjs/math";
 import {
   Group,
+  LOD,
   Node,
   PoseTarget,
   Scene,
@@ -101,6 +102,9 @@ export const SCENE_NODE_TYPE = "scene";
 /** The `type` a `Group` (§6, §104) serializes as. */
 export const GROUP_NODE_TYPE = "group";
 
+/** The document type for a distance-selected representation group. */
+export const LOD_NODE_TYPE = "lod";
+
 /**
  * §79 diagnostics name types from authored strings, never `constructor.name`.
  *
@@ -109,7 +113,7 @@ export const GROUP_NODE_TYPE = "group";
  * minified build, so interpolating `constructor.name` sent readers hunting a
  * symbol that appears nowhere in their source. The 2026-09-07 caveat noted the
  * problem; this rewrite removes the name. Built-in document types
- * (`SCENE_NODE_TYPE`, `GROUP_NODE_TYPE`) and registered `typeName`s are
+ * (`SCENE_NODE_TYPE`, `GROUP_NODE_TYPE`, `LOD_NODE_TYPE`) and registered `typeName`s are
  * string constants a minifier cannot rewrite.
  */
 
@@ -471,7 +475,7 @@ export interface SerializeSceneOptions {
   /**
    * The document `type` for a node this package has no name for — an
    * application's own `Node` subclass. Returning `undefined` falls back to the
-   * built-in `Scene` / `Group` names, and a node with neither is a `FourError`.
+   * built-in `Scene`, `Group`, and `LOD` names, and a node with neither is a `FourError`.
    */
   readonly nodeTypeOf?: (node: Node) => string | undefined;
   /**
@@ -517,16 +521,17 @@ function resolveNodeType(node: Node, options: SerializeSceneOptions): string {
   if (constructor === Scene) {
     return SCENE_NODE_TYPE;
   }
+  if (constructor === LOD) return LOD_NODE_TYPE;
   if (constructor === Group) {
     return GROUP_NODE_TYPE;
   }
   throw new FourError(
     "INVALID_APPLICATION_STATE",
-    `Node ${node.id} has no serializable type name (§79). This format knows "${SCENE_NODE_TYPE}", "${GROUP_NODE_TYPE}" built in; every other class needs serializeScene's \`nodeTypeOf\` option and the matching \`nodeFactory\` on load, or \`registerSceneNodeTypes()\` from the umbrella package.`,
+    `Node ${node.id} has no serializable type name (§79). This format knows "${SCENE_NODE_TYPE}", "${GROUP_NODE_TYPE}", "${LOD_NODE_TYPE}" built in; every other class needs serializeScene's \`nodeTypeOf\` option and the matching \`nodeFactory\` on load, or \`registerSceneNodeTypes()\` from the umbrella package.`,
     {
       context: {
         node: node.id,
-        builtInTypes: [SCENE_NODE_TYPE, GROUP_NODE_TYPE],
+        builtInTypes: [SCENE_NODE_TYPE, GROUP_NODE_TYPE, LOD_NODE_TYPE],
       },
     },
   );
@@ -558,6 +563,15 @@ function serializeNode(
   const data = options.nodeDataOf?.(node);
   if (data !== undefined) {
     document.data = data;
+  } else if (document.type === LOD_NODE_TYPE && node instanceof LOD) {
+    document.data = {
+      autoUpdate: node.autoUpdate,
+      levels: node.levels.map((level) => ({
+        node: level.node.id,
+        distance: level.distance,
+        hysteresis: level.hysteresis,
+      })),
+    };
   }
   document.components = registry.serializeComponents(
     node,
@@ -605,7 +619,7 @@ export interface InstantiateSceneOptions {
   /**
    * Constructs a node for a document this package has no class for — the
    * counterpart of {@link SerializeSceneOptions.nodeTypeOf}. Returning
-   * `undefined` falls back to the built-in `"scene"` / `"group"` types, and a
+   * `undefined` falls back to the built-in `"scene"`, `"group"`, and `"lod"` types, and a
    * document type with neither is a `FourError`.
    *
    * The returned node's transform, flags, tags, metadata, components, and
@@ -671,6 +685,7 @@ function createNode(
   if (document.type === SCENE_NODE_TYPE) {
     return new Scene(id);
   }
+  if (document.type === LOD_NODE_TYPE) return new LOD(id);
   if (document.type === GROUP_NODE_TYPE) {
     return new Group(id);
   }
@@ -679,6 +694,37 @@ function createNode(
     `Scene document uses node type ${JSON.stringify(document.type)}, which this build has no class for; supply instantiateScene's \`nodeFactory\` option (§79).`,
     { context: { type: document.type, node: document.id } },
   );
+}
+
+function restoreLevels(node: LOD, data: JsonValue | undefined): void {
+  if (data === undefined) return;
+  const invalid = () =>
+    new FourError(
+      "INVALID_SCENE_GRAPH",
+      `Invalid level data for LOD ${node.id}. Levels must identify distinct direct children and valid distances.`,
+    );
+  if (
+    !isJsonObject(data) ||
+    (data.autoUpdate !== undefined && typeof data.autoUpdate !== "boolean") ||
+    data.levels === undefined ||
+    !isJsonArray(data.levels)
+  )
+    throw invalid();
+  const children = new Map(node.children.map((child) => [child.id, child]));
+  for (const value of data.levels) {
+    if (
+      !isJsonObject(value) ||
+      typeof value.node !== "string" ||
+      typeof value.distance !== "number" ||
+      (value.hysteresis !== undefined && typeof value.hysteresis !== "number")
+    )
+      throw invalid();
+    const child = children.get(value.node);
+    if (!child) throw invalid();
+    children.delete(child.id);
+    node.addLevel(child, value.distance, value.hysteresis ?? 0);
+  }
+  node.autoUpdate = data.autoUpdate ?? true;
 }
 
 function instantiateNode(
@@ -729,6 +775,8 @@ function instantiateNode(
   for (const childDocument of document.children ?? []) {
     node.add(instantiateNode(childDocument, registry, options, seenIds));
   }
+  if (document.type === LOD_NODE_TYPE && node instanceof LOD)
+    restoreLevels(node, document.data);
   return node;
 }
 
