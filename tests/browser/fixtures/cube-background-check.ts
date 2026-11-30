@@ -298,6 +298,7 @@ export function registerCubeBackgroundTest(): void {
       expect(
         Math.abs(r.midpoint[i] - (r.nearEdge[i] + r.farEdge[i]) / 2),
       ).toBeLessThanOrEqual(1);
+    expect(r.nodeValues).toEqual(r.values);
     expect(r.hard).toBe(0);
     for (let i = 0; i < expected.length; i++)
       expect(
