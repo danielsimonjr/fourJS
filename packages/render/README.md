@@ -245,3 +245,7 @@ For a WebCodecs decoder, construct a `VideoFrameTexture` with a readable
 surface such as `new OffscreenCanvas(1, 1)`. Each `setFrame(frame)` copies the
 displayed image into restorable texture storage. The caller owns the frame and
 may close it as soon as the call returns.
+
+### Selected mesh outlines
+
+`SelectiveOutlinePass` draws screen-space silhouettes around selected meshes, including mesh descendants of selected groups. Render the scene color into a target, then call `pass.render(renderer, scene, camera, selected, source, destination)`. Omit the destination to present on the drawing buffer. The pass captures selected and occluding depths independently, detects exterior edges and applies a separable Gaussian blur. Set `visibleEdgeColor` and `hiddenEdgeColor` as linear RGB triples, `edgeStrength` for the additive overlay, and `edgeThickness` for its blur radius. The default `downSampleRatio` is 2. The overlay preserves the source alpha. Register the backend node-material pipeline and the WebGL effect pipeline before renderer initialization. Call `dispose()` to release the capture material and intermediate targets.
