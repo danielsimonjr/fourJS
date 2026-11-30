@@ -9,9 +9,10 @@ import {
   resolveWorldTransform,
   type Node,
 } from "@fourjs/scene";
+import { threeCameraLens } from "./three-camera-writer.js";
 import { writeThreeColor } from "./three-color.js";
 import {
-  threeDirectionalBounds,
+  threeDirectionalLens,
   threeLightAdapter,
   threeLightTarget,
 } from "./three-object-optics.js";
@@ -89,8 +90,14 @@ export function writeThreeLight(node: Node, out: Fields): boolean {
       node instanceof SpotLight ? node.shadowProjection : undefined;
     if (node instanceof DirectionalLight) {
       out.type = "DirectionalLight";
-      const [left, right, bottom, top] = threeDirectionalBounds(node);
-      projection = { type: "OrthographicCamera", left, right, bottom, top };
+      const lens = threeDirectionalLens(node),
+        extent = node.shadow.extent;
+      projection = {
+        type: "OrthographicCamera",
+        ...(lens
+          ? threeCameraLens(lens)
+          : { left: -extent, right: extent, bottom: -extent, top: extent }),
+      };
     } else {
       out.type = node instanceof SpotLight ? "SpotLight" : "PointLight";
       out.distance = node.range;

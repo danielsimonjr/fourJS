@@ -13,7 +13,7 @@ import {
 } from "@fourjs/scene";
 import * as THREE from "three";
 import { expect, it } from "vitest";
-import { parseThreeObject } from "../src/index.js";
+import { parseThreeObject, writeThreeObject } from "../src/index.js";
 
 it("reproduces tiled and shifted perspective and orthographic Three projection matrices", () => {
   const scene = new THREE.Scene(),
@@ -249,5 +249,50 @@ it("matches the authored r187 spot shadow camera across rectangular maps, focus 
     }
   } finally {
     asset.dispose();
+  }
+});
+
+it("renders and re-exports a zoomed and tiled r187 directional shadow lens", () => {
+  const source = new THREE.DirectionalLight(),
+    scene = new THREE.Scene();
+  scene.add(source, source.target);
+  source.position.set(4, 8, 3);
+  source.target.position.set(-2, 0, -1);
+  source.castShadow = true;
+  const lens = source.shadow.camera;
+  Object.assign(lens, { left: -7, right: 4, bottom: -3, top: 6, zoom: 1.8 });
+  lens.setViewOffset(640, 480, 120, 50, 250, 300);
+  for (const enabled of [true, false]) {
+    if (!enabled) lens.clearViewOffset();
+    scene.updateMatrixWorld(true);
+    source.shadow.updateMatrices(source);
+    const asset = parseThreeObject(scene.toJSON());
+    try {
+      const native = asset.nodes.get(source.uuid) as DirectionalLight;
+      const output = new THREE.ObjectLoader().parse(
+        writeThreeObject(asset.root),
+      );
+      const exported = output.getObjectByProperty(
+        "type",
+        "DirectionalLight",
+      ) as THREE.DirectionalLight;
+      expect(exported.shadow.camera.view).toEqual(lens.view);
+      expect(exported.shadow.camera.zoom).toBe(1.8);
+      for (const far of [50, 75]) {
+        native.shadow.far = lens.far = far;
+        lens.updateProjectionMatrix();
+        source.shadow.updateMatrices(source);
+        const expected = new THREE.Matrix4().multiplyMatrices(
+          lens.projectionMatrix,
+          lens.matrixWorldInverse,
+        );
+        const actual = native.computeShadowMatrix(new Matrix4());
+        expected.elements.forEach((x, i) =>
+          expect(actual.elements[i]).toBeCloseTo(x, 9),
+        );
+      }
+    } finally {
+      asset.dispose();
+    }
   }
 });

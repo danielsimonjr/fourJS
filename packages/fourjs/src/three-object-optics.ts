@@ -71,7 +71,12 @@ class Target {
 }
 class TargetDirectional extends DirectionalLight {
   target!: Target;
-  bounds = [-5, 5, -5, 5];
+  readonly lens = new OrthographicCamera({
+    left: -5,
+    right: 5,
+    bottom: -5,
+    top: 5,
+  });
   override getWorldDirection(out: Vector3) {
     return this.target.direction(this, out);
   }
@@ -79,16 +84,15 @@ class TargetDirectional extends DirectionalLight {
     worldPosition(this, eye);
     worldPosition(this.target.resolve(), targetPosition);
     view.identity().lookAt(eye, targetPosition, up).setPosition(eye).invert();
-    return out
-      .setOrthographic(
-        this.bounds[0],
-        this.bounds[1],
-        this.bounds[2],
-        this.bounds[3],
-        this.shadow.near,
-        this.shadow.far,
-      )
-      .multiply(view);
+    if (
+      this.lens.near !== this.shadow.near ||
+      this.lens.far !== this.shadow.far
+    ) {
+      this.lens.near = this.shadow.near;
+      this.lens.far = this.shadow.far;
+      this.lens.updateProjectionMatrix();
+    }
+    return out.multiplyMatrices(this.lens.projectionMatrix, view);
   }
 }
 class TargetSpot extends SpotLight {
@@ -131,6 +135,13 @@ function camera(data: RecordData) {
   c.ignoreViewScale = true;
   if (data.focus !== undefined)
     c.metadata.threeFocus = value(data, "focus", 10);
+  applyViewOffset(c, data);
+  return c;
+}
+function applyViewOffset(
+  c: OrthographicCamera | PerspectiveCamera,
+  data: RecordData,
+) {
   if (data.view) {
     const tile = record(data.view);
     c.setViewOffset(
@@ -143,7 +154,6 @@ function camera(data: RecordData) {
     );
     if (tile.enabled === false) c.clearViewOffset();
   }
-  return c;
 }
 function shadow(
   light: DirectionalLight | PointLight | SpotLight,
@@ -176,13 +186,22 @@ function shadow(
   settings.near = value(c, "near", 0.5);
   settings.far = value(c, "far", 500);
   if (light instanceof TargetDirectional) {
-    light.bounds = [
-      value(c, "left", -5),
-      value(c, "right", 5),
-      value(c, "bottom", -5),
-      value(c, "top", 5),
-    ];
-    light.shadow.extent = Math.max(...light.bounds.map(Math.abs));
+    const lens = light.lens;
+    lens.left = value(c, "left", -5);
+    lens.right = value(c, "right", 5);
+    lens.bottom = value(c, "bottom", -5);
+    lens.top = value(c, "top", 5);
+    lens.zoom = value(c, "zoom", 1);
+    lens.near = settings.near;
+    lens.far = settings.far;
+    lens.updateProjectionMatrix();
+    applyViewOffset(lens, c);
+    light.shadow.extent = Math.max(
+      Math.abs(lens.left),
+      Math.abs(lens.right),
+      Math.abs(lens.bottom),
+      Math.abs(lens.top),
+    );
   }
 }
 // Keep AmbientLight distinct from directional SH probes: surface shader graphs
@@ -295,10 +314,9 @@ export function threeLightTarget(light: DirectionalLight | SpotLight) {
     : undefined;
 }
 
-/** Reads original directional shadow extents retained by the importer. */
-export function threeDirectionalBounds(light: DirectionalLight) {
-  const e = light.shadow.extent;
-  return light instanceof TargetDirectional ? light.bounds : [-e, e, -e, e];
+/** Reads the authored orthographic lens of an imported directional shadow. */
+export function threeDirectionalLens(light: DirectionalLight) {
+  return light instanceof TargetDirectional ? light.lens : undefined;
 }
 
 /** Identifies the ambient-only and position-oriented native adapters used during ObjectLoader import. */
