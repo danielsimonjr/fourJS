@@ -607,6 +607,13 @@ export {
 
 export { ArrayTexture } from "./array-texture.js";
 
+export {
+  createVignetteEffect,
+  createMirrorEffect,
+  createKaleidoscopeEffect,
+  type MirrorSide,
+} from "./screen-symmetry.js";
+
 export { filmicToneShader } from "./filmic-tone-shader.js";
 
 export { ExternalTexture } from "./external-texture.js";

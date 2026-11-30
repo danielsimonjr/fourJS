@@ -1,3 +1,6 @@
+import { KaleidoShader } from "three/addons/shaders/KaleidoShader.js";
+import { MirrorShader } from "three/addons/shaders/MirrorShader.js";
+import { VignetteShader } from "three/addons/shaders/VignetteShader.js";
 import { SepiaShader } from "three/addons/shaders/SepiaShader.js";
 import { ColorifyShader } from "three/addons/shaders/ColorifyShader.js";
 import { TechnicolorShader } from "three/addons/shaders/TechnicolorShader.js";
@@ -7,6 +10,9 @@ import { DigitalGlitch } from "three/addons/shaders/DigitalGlitch.js";
 import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 import {
   createImageEdgeEffect,
+  createVignetteEffect,
+  createMirrorEffect,
+  createKaleidoscopeEffect,
   createSepiaEffect,
   createTechnicolorEffect,
   createColorifyEffect,
@@ -292,6 +298,88 @@ async function probe(gpu: boolean) {
         }
       } finally {
         referencePass.dispose();
+      }
+    }
+    input(24, 16);
+    for (let y = 0; y < 4; y++)
+      for (let x = 0; x < 4; x++) {
+        const c: [number, number, number, number] = [
+          (x * 53 + y * 13) / 255,
+          (x * 17 + y * 63) / 255,
+          (x * 29 + y * 37) / 255,
+          (x * 43 + y * 19 + 32) / 255,
+        ];
+        native.render(
+          scene,
+          [
+            {
+              ...view,
+              x: x / 4,
+              y: y / 4,
+              width: 0.25,
+              height: 0.25,
+              clearColor: c,
+            },
+          ],
+          undefined,
+          source,
+        );
+        reference.setRenderTarget(rs);
+        reference.setScissorTest(true);
+        reference.setScissor(x * 6, y * 4, 6, 4);
+        reference.setClearColor(new THREE.Color(c[0], c[1], c[2]), c[3]);
+        reference.clear();
+        reference.setScissorTest(false);
+      }
+    for (const [name, effect, definition, values] of [
+      ...(["left", "right", "top", "bottom"] as const).map(
+        (side, i) =>
+          [side, createMirrorEffect(side), MirrorShader, { side: i }] as const,
+      ),
+      ...(
+        [
+          [1, 1],
+          [0, 1],
+          [1.6, 1.2],
+        ] as const
+      ).map(
+        ([offset, darkness]) =>
+          [
+            "vignette",
+            createVignetteEffect(offset, darkness),
+            VignetteShader,
+            { offset, darkness },
+          ] as const,
+      ),
+      ...(
+        [
+          [6, 0],
+          [3.5, -0.37],
+        ] as const
+      ).map(
+        ([sides, angle]) =>
+          [
+            "kaleido",
+            createKaleidoscopeEffect(sides, angle),
+            KaleidoShader,
+            { sides, angle },
+          ] as const,
+      ),
+    ]) {
+      const pass = new ShaderPass(definition);
+      try {
+        for (const [key, value] of Object.entries(values))
+          pass.uniforms[key].value = value;
+        native.renderEffect({
+          kind: "effect",
+          source: source.colorTexture,
+          target,
+          effect,
+        });
+        pass.render(reference, rt, rs, 0, false);
+        await compare(name);
+      } finally {
+        pass.dispose();
       }
     }
     return samples;
