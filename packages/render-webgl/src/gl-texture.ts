@@ -289,6 +289,8 @@ export class TextureCache {
     )
       return null;
     const gl = this.#gl;
+    if (texture.externalRecord)
+      return texture.externalRecord(this.#gl) as TextureRecord | null;
     const existing = this.#records.get(texture.id);
     if (existing !== undefined) {
       if (existing.version === texture.version) {
@@ -377,6 +379,10 @@ export class TextureCache {
   residency(
     texture: CacheableTexture,
   ): "absent" | "stale" | "uploading" | "resident" {
+    if (texture.externalRecord)
+      return !this.#disposed && texture.externalRecord(this.#gl)
+        ? "resident"
+        : "absent";
     const record = this.#records.get(texture.id);
     if (record === undefined || texture.disposed) return "absent";
     if (record.version !== texture.version) return "stale";
@@ -391,6 +397,7 @@ export class TextureCache {
   ): Promise<TextureRecord | null> {
     const gl = this.#gl;
     if (this.#disposed || texture.disposed) return null;
+    if (texture.externalRecord) return this.acquire(texture);
     if (!Number.isSafeInteger(maximumPolls) || maximumPolls < 1)
       throw new RangeError("maximumPolls must be a positive safe integer.");
     if (

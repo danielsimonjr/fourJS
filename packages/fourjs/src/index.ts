@@ -275,6 +275,7 @@ export {
 export { SkeletonGuide } from "./skeleton-guide.js";
 export { StaticTriangleIndexHelper } from "./static-triangle-index-helper.js";
 export { LightProbeGridHelper } from "./light-probe-grid-helper.js";
+export { createThreeAnimationLoader } from "./three-animation-loader.js";
 export { instantiateBvh, type BvhInstance } from "./bvh.js";
 
 export { bakeRetargetClip, type BakeRetargetOptions } from "./retarget-clip.js";
