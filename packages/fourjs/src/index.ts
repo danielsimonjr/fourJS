@@ -429,6 +429,7 @@ export {
 export { streetTreeGeometry } from "./city-street-tree.js";
 export { sidewalkGeometry } from "./city-sidewalk.js";
 export { pedestrianGeometry, pedestrianInstances } from "./city-pedestrian.js";
+export { carGeometry, carInstances } from "./city-car.js";
 export {
   createCubeTextureLoader,
   type CubeTextureLoadOptions,

@@ -150,9 +150,15 @@ window.compareHTMLMesh = async (gpu) => {
         references[0].value,
     );
   const old = map.version;
+  form.style.visibility = other.style.visibility = "hidden";
   form.style.backgroundColor = other.style.backgroundColor = "#00cc44";
   await new Promise((r) => setTimeout(r, 60));
   if (map.version <= old) throw Error("no repaint");
+  compareColor(190, 80);
+  form.style.display = "none";
+  native.update();
+  form.style.display = "block";
+  native.update();
   compareColor(190, 80);
   native.dispose();
   ref.dispose();
