@@ -2,7 +2,7 @@ import { exportMeshSceneStl } from "../src/stl-scene.js";
 import { BufferGeometry } from "@fourjs/geometry";
 import { UnlitMaterial } from "@fourjs/materials";
 import { Mesh, Renderable } from "@fourjs/render";
-import { Group, MorphWeights } from "@fourjs/scene";
+import { Bone, Group, MorphWeights, Skeleton } from "@fourjs/scene";
 import { expect, it } from "vitest";
 import { exportMeshSceneObj } from "../src/obj-scene.js";
 
@@ -63,4 +63,29 @@ it("captures world-space morph poses in ASCII and binary STL", () => {
   expect(bytes.getUint32(80, true)).toBe(1);
   expect(bytes.getFloat32(104, true)).toBe(6);
   expect(g.positions[2]).toBe(0);
+});
+
+it("samples a moving bone outside the exported subtree on every capture", () => {
+  const stage = new Group(),
+    bone = new Bone(),
+    geometry = new BufferGeometry({
+      positions: Float32Array.of(0, 0, 0, 1, 0, 0, 0, 1, 0),
+      joints: new Uint16Array(12),
+      weights: Float32Array.of(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0),
+    });
+  const mesh = new Mesh(geometry, new UnlitMaterial());
+  mesh.skeleton = new Skeleton([bone]);
+  stage.add(bone, mesh);
+  stage.position.y = 7;
+  for (const x of [3, -2]) {
+    bone.position.set(x, 0, 0);
+    const file = new DataView(exportMeshSceneStl(mesh, "binary"));
+    expect([
+      file.getFloat32(96, true),
+      file.getFloat32(100, true),
+      file.getFloat32(104, true),
+    ]).toEqual([x, 7, 0]);
+  }
+  expect(mesh.bindGeometry).toBe(geometry);
+  expect(geometry.positions[0]).toBe(0);
 });
