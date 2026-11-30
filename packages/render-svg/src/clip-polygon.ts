@@ -25,3 +25,27 @@ export function clipDepthPlane(
   }
   return written;
 }
+
+function clipSegmentPlane(
+  a: Vector4,
+  b: Vector4,
+  sign: number,
+  scale: number,
+): boolean {
+  const da = sign * a.z + scale * a.w;
+  const db = sign * b.z + scale * b.w;
+  if (da < 0 && db < 0) return false;
+  if (da < 0) a.lerp(b, da / (da - db));
+  else if (db < 0) b.lerp(a, db / (db - da));
+  return true;
+}
+
+/** Clips both endpoints in place, before perspective division. */
+export function clipLineDepth(a: Vector4, b: Vector4, lowerW: number): boolean {
+  return (
+    clipSegmentPlane(a, b, 1, lowerW) &&
+    clipSegmentPlane(a, b, -1, 1) &&
+    a.w > 0 &&
+    b.w > 0
+  );
+}

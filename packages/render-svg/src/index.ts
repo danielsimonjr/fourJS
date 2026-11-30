@@ -4,6 +4,7 @@ export { isSvgSupported, registerSvgRenderer } from "./register.js";
 export type {
   SvgElement,
   SvgElementFactory,
+  SvgLineStyle,
   SvgSurface,
 } from "./svg-renderer.js";
 export { SVG_NAMESPACE, SvgRenderer, isSvgSurface } from "./svg-renderer.js";

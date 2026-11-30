@@ -3,7 +3,6 @@ import * as T from "three";
 import { SVGRenderer } from "three/addons/renderers/SVGRenderer.js";
 import { SvgRenderer } from "../src/index.js";
 import {
-  FakeElement,
   FakeSurface,
   TestGeometry,
   sceneOf,
@@ -11,18 +10,9 @@ import {
   views,
 } from "./helpers.js";
 
-afterEach(() => vi.unstubAllGlobals());
+import { referenceDocument } from "./reference-document.mjs";
 
-function referenceDocument() {
-  return {
-    createElementNS(_ns, tag) {
-      const el = new FakeElement(tag);
-      el.childNodes = el.children;
-      el.style = {};
-      return el;
-    },
-  };
-}
+afterEach(() => vi.unstubAllGlobals());
 
 function uniquePoints(points) {
   return [
