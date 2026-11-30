@@ -668,6 +668,10 @@ export {
   setSceneTextureBackground,
 } from "./texture-background.js";
 export { assignClusteredLights } from "./clustered-lights.js";
+export {
+  ClusteredLambertMaterial,
+  type ClusteredLambertOptions,
+} from "./clustered-lambert.js";
 export { scalarVolumeParameters, type ScalarVolume } from "./scalar-volume.js";
 
 export {
