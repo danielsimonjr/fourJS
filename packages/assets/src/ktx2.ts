@@ -158,7 +158,6 @@ export function parseKtx2(
     throw refuse("KTX2 level index runs past the end of the data.");
 
   let sum = total;
-  const copies = Math.max(1, layerCount) * faceCount;
   const levels: Ktx2Level[] = [];
   for (let i = 0; i < storedLevels; i++) {
     const at = KTX2_HEADER_BYTES + i * 24;
@@ -183,7 +182,8 @@ export function parseKtx2(
         throw refuse(`KTX2 level ${String(i)} overlaps another level.`);
       }
     }
-    sum += level.uncompressedByteLength * copies;
+    // KTX2 level byte lengths already include every layer, face and depth slice.
+    sum += level.uncompressedByteLength;
     if (!Number.isSafeInteger(sum) || sum > limit) {
       throw refuse(
         "KTX2 declared level sizes exceed the working-memory budget.",
