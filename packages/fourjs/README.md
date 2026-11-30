@@ -21,6 +21,15 @@ normalizes coat reflectance and preserves thin-walled transmission. For
 
 Use `createGroundedSkybox(panorama, height, radius)` to surround a scene with a ground-projected photograph. Set the returned mesh's Y position to the photograph's capture height to place its ground at Y=0. The camera can move inside the mesh. Dispose its geometry and material when removing it. The supplied 2D panorama stays caller-owned.
 
+## Tile crease normals
+
+Create a `TileCreasedNormalsPlugin` for the tile set. Before displaying each tile,
+await `plugin.processTileModel(root)`. The plugin computes triangle normals in a browser worker,
+using r187's position quantization and strict crease threshold. Indexed meshes expand
+to draw order. Meshes sharing a source within a tile share one replacement. The tile
+owner disposes the replacement geometries on unload and retains ownership of the
+original assets. Call `plugin.dispose()` to stop the worker and reject unfinished jobs.
+
 ## Scene raycasting
 
 `new SceneRaycaster().setFromCamera(ndc, camera).intersectObject(root)` returns all surface hits nearest first, including both sides of a closed mesh when its material is double-sided. Set `layers`, `near`, `far`, `pointThreshold`, or `lineThreshold` on the query. For a world-space ray use `set(origin, direction)`. Set `camera` when querying camera-facing sprites with a world ray.
