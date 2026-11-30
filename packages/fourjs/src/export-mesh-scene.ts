@@ -1,3 +1,4 @@
+import { encodeBase64 } from "@fourjs/diagnostics";
 import {
   exportMeshHierarchyGlb,
   geometryPrimitiveRange,
@@ -28,6 +29,8 @@ import { materialTextureWriter } from "./glb-material-textures.js";
 
 /** Controls whether the geometry export also writes native standard surfaces. */
 export interface MeshSceneGlbOptions {
+  /** Include optional extension objects from each node’s gltfExtensions metadata. */
+  readonly includeCustomExtensions?: boolean;
   readonly materials?: boolean;
   /** Instance attribute streams for each source mesh, expressed in its local frame. */
   readonly instances?: ReadonlyMap<Node, NonNullable<GlbMeshNode["instances"]>>;
@@ -291,6 +294,9 @@ export function exportMeshSceneGlb(
       skin,
       name: node.name || undefined,
       extras: node.metadata["gltfExtras"],
+      customExtensions: options.includeCustomExtensions
+        ? node.metadata["gltfExtensions"]
+        : undefined,
       geometry: node instanceof Mesh ? node.bindGeometry : undefined,
       weights:
         node instanceof Mesh && node.morphTargetWeights
@@ -302,4 +308,23 @@ export function exportMeshSceneGlb(
     });
   }
   return exportMeshHierarchyGlb(nodes, [0], animations);
+}
+
+/** Writes a self-contained glTF 2.0 JSON file with binary data embedded in a base64 buffer URI. */
+export function exportMeshSceneGltf(
+  root: Node,
+  options: MeshSceneGlbOptions = {},
+): string {
+  const glb = exportMeshSceneGlb(root, options);
+  const jsonLength = new DataView(glb).getUint32(12, true);
+  const json = new TextDecoder()
+    .decode(new Uint8Array(glb, 20, jsonLength))
+    .trimEnd();
+  const binaryHeader = 20 + jsonLength;
+  if (binaryHeader === glb.byteLength) return json;
+  const document = JSON.parse(json) as { buffers: [{ uri?: string }] };
+  document.buffers[0].uri =
+    "data:application/octet-stream;base64," +
+    encodeBase64(glb.slice(binaryHeader + 8));
+  return JSON.stringify(document);
 }

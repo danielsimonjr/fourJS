@@ -293,3 +293,8 @@ export {
   type ForestPlacementOptions,
 } from "./forest-placement.js";
 export { forestCanopyGeometry } from "./forest-canopy.js";
+export {
+  generateTerrain,
+  type TerrainOptions,
+  type GeneratedTerrain,
+} from "./terrain-generator.js";

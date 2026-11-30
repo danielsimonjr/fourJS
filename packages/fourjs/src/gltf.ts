@@ -751,6 +751,8 @@ export function instantiateGltf(asset: GltfAsset): GltfInstance {
     }
     if (camera && camera !== node) node.add(camera);
     node.name = record.name || (node === camera ? camera.name : "");
+    if (record.customExtensions !== undefined)
+      node.metadata["gltfExtensions"] = editableExtras(record.customExtensions);
     if (record.extras !== undefined)
       node.metadata["gltfExtras"] = editableExtras(record.extras);
     let sharedWeights: Float32Array | undefined;
