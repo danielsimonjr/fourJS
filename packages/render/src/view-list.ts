@@ -165,14 +165,7 @@ export function buildViewRenderList(
   out: RenderItem[],
   options: ViewRenderListOptions = {},
 ): RenderItem[] {
-  return selectViewItems(
-    source,
-    view,
-    out,
-    options.pixels,
-    options.frustum,
-    isOutsideFrustum,
-  );
+  return selectViewItems(source, view, out, options.frustum, isOutsideFrustum);
 }
 
 /** Selects layers, LOD and view-dependent geometry without computing world bounds. */
@@ -180,16 +173,14 @@ export function buildUnculledViewRenderList(
   source: readonly RenderItem[],
   view: Viewport,
   out: RenderItem[],
-  pixels?: ViewRenderListOptions["pixels"],
 ): RenderItem[] {
-  return selectViewItems(source, view, out, pixels);
+  return selectViewItems(source, view, out);
 }
 
 function selectViewItems(
   source: readonly RenderItem[],
   view: Viewport,
   out: RenderItem[],
-  pixels?: ViewRenderListOptions["pixels"],
   frustum?: Frustum | null,
   outside?: typeof isOutsideFrustum,
 ): RenderItem[] {
