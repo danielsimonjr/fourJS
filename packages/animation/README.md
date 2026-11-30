@@ -150,3 +150,5 @@ Play an imported clip using `new AnimationActionMixer(new SceneAnimationTarget(r
 [Packed interpolants and r187 method equivalents](../../docs/guides/three-interpolants.md) covers arbitrary numeric strides, reusable output buffers and custom interval evaluation.
 
 [Three.js r187 animation function equivalents](../../docs/guides/three-animation-functions.md) documents action and mixer operations, optional roots, and blend-mode cache keys.
+
+PropertySampleMixer accepts a native property binding and independently sampled absolute or additive values. Call accumulate or accumulateAdditive for each contribution, then apply once per frame. It captures a rest pose, suppresses redundant writes and supports explicit saveOriginalState and restoreOriginalState.

@@ -217,3 +217,4 @@ export {
   type PackedSample,
   type PackedInterpolationOptions,
 } from "./packed-interpolant.js";
+export { PropertySampleMixer } from "./property-sample-mixer.js";

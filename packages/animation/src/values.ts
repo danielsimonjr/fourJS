@@ -537,3 +537,23 @@ export function detectAdapter(
   }
   return undefined;
 }
+
+/** Compares built-in animation values by their components and opaque discrete values by identity. */
+export function equalAnimationValue(
+  adapter: ValueAdapter<unknown>,
+  a: unknown,
+  b: unknown,
+): boolean {
+  if (Object.is(a, b)) return true;
+  if (adapter === colorAdapter)
+    return (a as ColorRGBA).every((v, i) => Object.is(v, (b as ColorRGBA)[i]));
+  if (
+    adapter === vector2Adapter ||
+    adapter === vector3Adapter ||
+    adapter === vector4Adapter ||
+    adapter === quaternionAdapter
+  ) {
+    return (a as { equals(other: unknown): boolean }).equals(b);
+  }
+  return false;
+}
