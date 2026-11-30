@@ -46,7 +46,7 @@
  *
  * ## Node types
  *
- * A node's `type` is `"scene"` for a `Scene` and `"group"` for a `Group` —
+ * The built-in types are `"scene"` for a `Scene`, `"group"` for a `Group`, and `"lod"` for an `LOD`,
  * matched by **exact class identity**, not `instanceof`. A subclass is not a
  * `Group` for this purpose: writing `class Mesh extends Group {}` out as
  * `"group"` would reload it as a plain group and lose everything that made it a
@@ -113,7 +113,7 @@ export const LOD_NODE_TYPE = "lod";
  * minified build, so interpolating `constructor.name` sent readers hunting a
  * symbol that appears nowhere in their source. The 2026-09-07 caveat noted the
  * problem; this rewrite removes the name. Built-in document types
- * (`SCENE_NODE_TYPE`, `GROUP_NODE_TYPE`) and registered `typeName`s are
+ * (`SCENE_NODE_TYPE`, `GROUP_NODE_TYPE`, `LOD_NODE_TYPE`) and registered `typeName`s are
  * string constants a minifier cannot rewrite.
  */
 
@@ -475,7 +475,7 @@ export interface SerializeSceneOptions {
   /**
    * The document `type` for a node this package has no name for — an
    * application's own `Node` subclass. Returning `undefined` falls back to the
-   * built-in `Scene` / `Group` names, and a node with neither is a `FourError`.
+   * built-in `Scene`, `Group`, and `LOD` names, and a node with neither is a `FourError`.
    */
   readonly nodeTypeOf?: (node: Node) => string | undefined;
   /**
@@ -619,7 +619,7 @@ export interface InstantiateSceneOptions {
   /**
    * Constructs a node for a document this package has no class for — the
    * counterpart of {@link SerializeSceneOptions.nodeTypeOf}. Returning
-   * `undefined` falls back to the built-in `"scene"` / `"group"` types, and a
+   * `undefined` falls back to the built-in `"scene"`, `"group"`, and `"lod"` types, and a
    * document type with neither is a `FourError`.
    *
    * The returned node's transform, flags, tags, metadata, components, and
