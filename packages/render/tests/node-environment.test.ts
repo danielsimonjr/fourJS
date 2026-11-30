@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { NodeMaterialBuilder } from "@fourjs/materials";
-import { Node } from "@fourjs/scene";
+import { Scene } from "@fourjs/scene";
 import { Texture } from "../src/texture.js";
 import {
   bindNodeEnvironment,
@@ -8,8 +8,8 @@ import {
 } from "../src/node-environment.js";
 import { setEnvironmentLight } from "../src/environment-light.js";
 it("resolves the drawn root, its changing strength and an absent or disposed radiance cube", () => {
-  const root = new Node(),
-    other = new Node();
+  const root = new Scene(),
+    other = new Scene();
   const cube = () =>
     new Texture({
       width: 1,
