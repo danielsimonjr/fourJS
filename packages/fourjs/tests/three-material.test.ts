@@ -4,6 +4,7 @@ import {
   StandardMaterial,
   UnlitMaterial,
   ShadowMaterial,
+  ToonMaterial,
 } from "@fourjs/materials";
 import { Texture } from "@fourjs/render";
 import { parseThreeMaterial, createThreeMaterialLoader } from "../src/index.js";
@@ -561,4 +562,31 @@ it("imports the r187 shadow catcher defaults and authored receiver state", () =>
   minimal.dispose();
   source.dispose();
   result.dispose();
+});
+
+it("recovers r187 toon ramp and emissive state and retains the caller's texture", () => {
+  const ramp = new THREE.DataTexture(new Uint8Array(8), 2, 1);
+  const source = new THREE.MeshToonMaterial({
+    gradientMap: ramp,
+    emissive: 0x804020,
+    emissiveIntensity: 0.5,
+  });
+  const texture = new Texture({ width: 2, height: 1, data: new Uint8Array(8) });
+  const result = parseThreeMaterial(source.toJSON(), {
+    resolveTexture: () => texture,
+  }).material;
+  if (!(result instanceof ToonMaterial)) throw Error("Expected toon material");
+  expect(result.gradientMap).toBe(texture);
+  expect(result.emissive[0]).toBeCloseTo(source.emissive.r * 0.5);
+  result.dispose();
+  expect(texture.disposed).toBe(false);
+  texture.dispose();
+  expect(() =>
+    parseThreeMaterial(source.toJSON(), { resolveTexture: () => texture }),
+  ).toThrow(/gradientMap texture/);
+  expect(() =>
+    parseThreeMaterial({ type: "MeshToonMaterial", gradientMap: 1 }),
+  ).toThrow(/gradientMap/);
+  ramp.dispose();
+  source.dispose();
 });

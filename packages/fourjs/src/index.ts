@@ -10,7 +10,9 @@ export {
   type NativeLwoLoaderOptions,
   type LwoInstance,
 } from "./lwo.js";
+export { DirectionalLightHelper } from "./directional-light-helper.js";
 export { ArrowGuide, type ArrowGuideOptions } from "./arrow-guide.js";
+export { PlaneGuide } from "./plane-guide.js";
 export { instantiateFbx, type FbxInstance } from "./fbx.js";
 // The umbrella package (§98): one namespace per workspace package, plus the
 // §45 composition root, which is the only API `four` owns rather than re-exports.
@@ -299,7 +301,9 @@ export {
 export { SkeletonGuide } from "./skeleton-guide.js";
 export { CCDGuide } from "./ccd-guide.js";
 export { StaticTriangleIndexHelper } from "./static-triangle-index-helper.js";
+export { PointLightHelper } from "./point-light-helper.js";
 export { SpotLightHelper } from "./spot-light-helper.js";
+export { BoxGuide } from "./box-guide.js";
 export { CameraHelper } from "./camera-helper.js";
 export { CascadeShadowHelper } from "./cascade-shadow-helper.js";
 export { LightProbeGridHelper } from "./light-probe-grid-helper.js";

@@ -12,6 +12,7 @@ import {
   type NodeMaterial,
   PointMaterial,
   StandardMaterial,
+  ToonMaterial,
   ShadowMaterial,
   UnlitMaterial,
   StencilState,
@@ -175,6 +176,7 @@ export function parseThreeMaterial(
     shadowOnly = type === "ShadowMaterial",
     depth = type === "MeshDepthMaterial",
     distance = type === "MeshDistanceMaterial",
+    toon = type === "MeshToonMaterial",
     normal = type === "MeshNormalMaterial",
     matcap = type === "MeshMatcapMaterial",
     physical = type === "MeshPhysicalMaterial";
@@ -182,6 +184,7 @@ export function parseThreeMaterial(
     !basic &&
     !classic &&
     !physical &&
+    !toon &&
     !normal &&
     !matcap &&
     !shadowOnly &&
@@ -334,6 +337,17 @@ export function parseThreeMaterial(
     }
     return texture;
   }
+  function lookupImage(field: "gradientMap" | "matcap") {
+    const id = get(field);
+    if (id == null) return;
+    if (typeof id !== "string") fail(field);
+    const image =
+      cache.get(id) ?? options.resolveTexture?.(id, definitions.get(id));
+    if (!image || image.disposed || (image.dimension ?? "2d") !== "2d")
+      fail(field + " texture");
+    cache.set(id, image);
+    return image;
+  }
   bind("map", get("map"));
   const displacement =
     depth || distance || matcap || normal
@@ -426,17 +440,7 @@ export function parseThreeMaterial(
   }
   if (matcap) {
     const surfaceMaps = readSurfaceMaps();
-    const captureId = get("matcap");
-    let capture: MaterialTexture | undefined;
-    if (captureId != null) {
-      if (typeof captureId !== "string") fail("matcap");
-      capture =
-        cache.get(captureId) ??
-        options.resolveTexture?.(captureId, definitions.get(captureId)) ??
-        undefined;
-      if (!capture || capture.disposed || (capture.dimension ?? "2d") !== "2d")
-        fail("matcap texture");
-    }
+    const capture = lookupImage("matcap");
     const alphaMap = bind("alphaMap", get("alphaMap"));
     if (fields.size) fail([...fields].join(", "));
     return {
@@ -705,6 +709,7 @@ export function parseThreeMaterial(
       }),
     };
   }
+  const gradientMap = toon ? lookupImage("gradientMap") : undefined;
   if (fields.size) fail([...fields].join(", "));
   config.textureTransforms = transforms;
   const material = spriteOptions
@@ -729,7 +734,9 @@ export function parseThreeMaterial(
             vertexColors,
             map: config.map,
           })
-        : new StandardMaterial(config);
+        : toon
+          ? new ToonMaterial({ ...config, gradientMap })
+          : new StandardMaterial(config);
   return { uuid: id, name, userData, material, ...(lineDash && { lineDash }) };
 }
 

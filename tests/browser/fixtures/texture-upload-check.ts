@@ -185,6 +185,34 @@ export function registerTextureUploadTest(): void {
     expect(rows[1][0][8]).toBeGreaterThan(rows[2][0][8] + 70);
     expect(rows[3][0].slice(8)).toEqual([255, 0, 0, 255]);
   });
+  test("authored toon gradient maps match r187 under changing light directions", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "toon-material-import-page.mjs",
+      "[data-toon-import=ready]",
+    );
+    const rows = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            toonImportProbe(g: boolean): Promise<number[][][]>;
+          }
+        ).toonImportProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(rows).toHaveLength(20);
+    for (const [i, [native, reference]] of rows.entries())
+      for (let c = 0; c < 4; c++)
+        expect(
+          Math.abs(native[c] - reference[c]),
+          JSON.stringify([i, native, reference]),
+        ).toBeLessThanOrEqual(2);
+    expect(rows[2][0][0] - rows[1][0][0]).toBeGreaterThan(20);
+    expect(rows[7][0][0] - rows[4][0][0]).toBeGreaterThan(65);
+    expect(rows[8][0][1]).toBeLessThan(rows[4][0][1]);
+  });
   test("imported and exported Three shadow catchers preserve authored shadow tint", async ({
     page,
   }, info) => {

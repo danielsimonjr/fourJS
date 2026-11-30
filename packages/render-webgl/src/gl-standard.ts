@@ -442,7 +442,7 @@ vec3 layeredLobe(vec3 n, vec3 v, vec3 l, float nDotL, vec3 diffuseColor, vec3 di
   if (surfaceMode() < 0) {
     float u = nDotL * 0.5 + 0.5;
     float width = max(0.5 * fwidth(u), 1e-6);
-    float band = useMetalRoughnessMap ? textureLod(metalRoughnessMap, vec2(u, 0.0), 0.0).r
+    float band = useMetalRoughnessMap ? texture(metalRoughnessMap, vec2(u, 0.0)).r
       : mix(0.7, 1.0, smoothstep(0.7-width, 0.7+width, u));
     return diffuseColor * band;
   }
