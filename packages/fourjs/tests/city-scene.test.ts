@@ -47,13 +47,19 @@ it("assembles seeded towers and street draws in r187 world-space, sharing and re
     ref.dispose();
   }
 });
-it("supports square corners, street-only curb removal and caller material failures", () => {
+it("supports square corners", () => {
   const options = { lotsX: 1, lotsZ: 1, blocksX: 1, blocksZ: 1 };
   const a = createCity({ ...options, curbRadius: 0 });
   a.dispose();
+});
+it("removes street-only curbs", () => {
+  const options = { lotsX: 1, lotsZ: 1, blocksX: 1, blocksZ: 1 };
   const b = createCity({ ...options, curbHeight: 0 });
   expect(b.root.children[1].children).toHaveLength(0);
   b.dispose();
+});
+it("reports caller material failures and the detailed tower limit", () => {
+  const options = { lotsX: 1, lotsZ: 1, blocksX: 1, blocksZ: 1 };
   expect(() =>
     createCity(options, () => {
       throw Error("surface");
