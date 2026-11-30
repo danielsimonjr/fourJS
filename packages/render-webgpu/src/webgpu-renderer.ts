@@ -1,4 +1,8 @@
-import { isViewMirrored, materialFace } from "@fourjs/render";
+import {
+  isViewMirrored,
+  materialFace,
+  orderedTransparentFaces,
+} from "@fourjs/render";
 import { FOG_OFFSET, FOG_BINDING_BYTES } from "./wgpu-fog.js";
 /**
  * Draws fourJS scenes with WebGPU (§61, §62 backend 1).
@@ -1377,7 +1381,7 @@ export class WebgpuRenderer implements Renderer {
     this.#frameFormat =
       targetRecord === null ? this.#format : targetRecord.colorFormat;
 
-    const items =
+    const originalItems =
       this.#transmission.renderingItems ??
       (interpolation === undefined
         ? buildRenderList(root, this.#renderList)
@@ -1396,7 +1400,7 @@ export class WebgpuRenderer implements Renderer {
 
     if (this.#transmission.renderingItems === null) {
       this.#transmission.prepare(
-        items,
+        originalItems,
         views,
         surfaceWidth,
         surfaceHeight,
@@ -1407,6 +1411,9 @@ export class WebgpuRenderer implements Renderer {
       );
       this.#frameFormat = targetRecord?.colorFormat ?? this.#format;
     }
+    const items = this.#transmission.opticalPass
+      ? originalItems
+      : orderedTransparentFaces(originalItems);
     // §67: does this frame *ask* to clip? One property read, not a scan —
     // mask draws carry the comparators' first key, so a frame that clips puts
     // one at `items[0]` (R-23). On screen the frame's depth format is
@@ -1678,7 +1685,7 @@ export class WebgpuRenderer implements Renderer {
         geometries,
         renderTargets,
         bindGroup,
-        items,
+        originalItems,
         block,
         statistics,
         skinnedPrograms,
@@ -1903,6 +1910,7 @@ export class WebgpuRenderer implements Renderer {
                 item.worldMatrix,
                 false,
                 viewMirrored,
+                item.colorSide,
               );
         if (itemScissorActive) {
           pass.setScissorRect(

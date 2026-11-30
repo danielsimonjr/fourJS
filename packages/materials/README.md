@@ -101,7 +101,7 @@ Set `StandardMaterial.diffuseRoughness` from 0 to 1 to control EON diffuse refle
 
 `Material.depthFunc` compares incoming fragment depth to stored depth when `depthTest` is enabled. Both native GPU backends default to `"lequal"`, so a later coplanar draw passes. The available predicates are `"never"`, `"less"`, `"equal"`, `"lequal"`, `"greater"`, `"notequal"`, `"gequal"`, and `"always"`. GPU mesh picking uses the same comparison. Set `depthWrite` separately to control updates to stored depth.
 
-Triangle materials select the authored `"front"`, `"back"` or `"double"` side. The default is `"front"`. A reflected mesh transform preserves the authored front winding. Lit and standard materials shade the visible back using its outward-facing normal. Shadow casters default to the opposite side of a single-sided material. To make a thin plane cast from either light direction, set `material.shadowSide = "double"`.
+Triangle materials select the authored `"front"`, `"back"` or `"double"` side. The default is `"front"`. A reflected mesh transform preserves the authored front winding. Lit and standard materials shade the visible back using its outward-facing normal. Shadow casters default to the opposite side of a single-sided material. To make a thin plane cast from either light direction, set `material.shadowSide = "double"`. Double-sided transparent triangles blend their back faces before their front faces. Set `forceSinglePass: true` to draw both faces together, for example on flat foliage.
 
 Use `builder.unary("sqrt", source)` for componentwise square roots of floats or vectors. The same graph operation accepts `tan`, `asin`, `acos`, `atan`, `sign`, `ceil`, `trunc`, `exp`, `exp2`, `log`, `log2`, `radians`, and `degrees` on both GPU backends.
 

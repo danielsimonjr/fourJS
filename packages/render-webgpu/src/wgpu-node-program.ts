@@ -1172,6 +1172,7 @@ export class WgpuNodePipelineStore
               item.worldMatrix,
               false,
               frame.viewMirrored,
+              item.colorSide,
             )
           : 0,
       topology: geometry.topology,

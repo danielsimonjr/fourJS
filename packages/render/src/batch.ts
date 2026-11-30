@@ -544,6 +544,8 @@ function atlasJoinable(
   const b = item.material;
   if (
     first.kind !== item.kind ||
+    first.colorSide !== item.colorSide ||
+    a.side !== b.side ||
     (a.opacity ?? 1) !== (b.opacity ?? 1) ||
     a.blendMode !== b.blendMode ||
     a.transparent !== b.transparent ||
@@ -765,6 +767,7 @@ export class RenderBatcher {
         item.kind !== first.kind ||
         item.geometry !== first.geometry ||
         item.material !== first.material ||
+        item.colorSide !== first.colorSide ||
         item.worldMatrix.determinantAffine() < 0 !==
           first.worldMatrix.determinantAffine() < 0 ||
         item.layers !== first.layers ||
@@ -874,6 +877,7 @@ export class RenderBatcher {
       if (
         (item.layers & layerMask) === 0 ||
         item.material !== material ||
+        item.colorSide !== first.colorSide ||
         item.worldMatrix.determinantAffine() < 0 !==
           first.worldMatrix.determinantAffine() < 0 ||
         // §67 (R-23): the same material under a different clip is a different
