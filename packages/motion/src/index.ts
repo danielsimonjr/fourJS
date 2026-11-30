@@ -240,3 +240,7 @@ export {
   cardinalSplineTrajectory,
   type CardinalSplineOptions,
 } from "./cardinal-path.js";
+export {
+  constrainCCDRotation,
+  type CCDRotationBounds,
+} from "./ccd-joint-rotation.js";
