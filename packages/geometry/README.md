@@ -266,3 +266,7 @@ After editing selected scalar components in a named buffer attribute, call `mark
 ### Roller coaster scenery
 
 Pass a curve with arc-length `getPointAt` and unit `getTangentAt` samples to `rollerCoasterTrackGeometry` and `rollerCoasterSupportsGeometry`. Both take a division count. `rollerCoasterShadowGeometry` needs only point samples and projects the ribbon onto the ground plane. `rollerCoasterSkyGeometry(random)` creates seeded cloud quads. `rollerCoasterTreesGeometry(groundHeight, random)` plants trees on terrain hits returned by the caller.
+
+### Sculpt strokes
+
+Use `sculptGeometry(mesh, center, radius, stroke)` to deform vertices inside a local-space sphere. A drag stroke takes an `offset` vector. A brush stroke takes a unit `normal` and signed `strength` to raise or lower the surface along that direction. A crease pinches toward the stroke center while its signed strength raises or lowers the ridge. Flatten takes a unit normal and a `planePoint`, with the sign of the strength selecting the side to flatten. Inflate strokes move each vertex along its own normal and generate missing normals from the surface. Inflate, pinch and scale strokes take a signed `strength`. Smooth strokes average adjacent vertices from a single pre-stroke snapshot and follow boundary neighbors at open edges. The operation refreshes normals when positions change and returns the number of edited vertices.

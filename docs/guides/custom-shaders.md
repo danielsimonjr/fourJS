@@ -42,7 +42,7 @@ vec4 shade(vec2 uv) {
 }
 ```
 
-This authoring subset supports float and vector uniforms and initialized locals, scalar literals, vector construction, swizzles, arithmetic, and selected floating-point builtins such as `sin`, `dot`, `mix`, `clamp` and `smoothstep`. Texture sampling, control flow, helper functions, preprocessing, and ShaderToy entry points are outside this subset. The converter runs during authoring. Applications load the resulting graph data through their usual validation and rendering paths.
+This authoring subset supports float and vector uniforms and initialized locals, scalar literals, vector construction, swizzles, arithmetic, and selected floating-point builtins such as `sin`, `dot`, `mix`, `clamp` and `smoothstep`. Declare inputs with `uniform sampler2D image;` and bind them using the graph effect’s texture map. The converter supports `texture`, `texture2D`, optional bias, `textureLod`, and `textureGrad`. Control flow, helper functions, preprocessing, and ShaderToy entry points are outside this subset. The converter runs during authoring. Applications load the resulting graph data through their usual validation and rendering paths.
 
 ## A first node material
 
