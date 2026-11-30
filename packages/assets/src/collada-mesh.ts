@@ -1,3 +1,5 @@
+import type { ColladaMeshDraw } from "./collada-draw.js";
+export type { ColladaMeshDraw } from "./collada-draw.js";
 import {
   type Element,
   reject,
@@ -15,16 +17,6 @@ import {
   type MeshLoaderOptions,
 } from "./mesh-loader-support.js";
 import { ModelBudget, visitModelXml } from "./model-package.js";
-
-/** One draw in authored coordinates with separate attribute indices resolved into corner streams. */
-export interface ColladaMeshDraw {
-  geometry: string;
-  material?: string;
-  /** Original position indices for scene deformation. */
-  positionIndices?: Uint32Array;
-  mode: "triangles" | "lines";
-  attributes: Map<string, { width: number; array: Float32Array }>;
-}
 
 function source(el: Element, budget: ModelBudget) {
   const accessor = one(one(el, "technique_common"), "accessor");
