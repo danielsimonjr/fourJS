@@ -53,6 +53,20 @@ export function registerGpuReadbackTest(): void {
     }
     expect(moved.blueY).toBeGreaterThan(rest.blueY);
   });
+  test("HTMLTexture samples a painted DOM child and retains caller-owned sibling listeners", async ({
+    page,
+  }, info) => {
+    const result = await page.evaluate(
+      (backend) => window.fourHTMLTextureProbe!(backend),
+      info.project.name === "webgpu" ? ("webgpu" as const) : ("webgl" as const),
+    );
+    expect(result).toEqual({
+      first: true,
+      edited: true,
+      sibling: true,
+      owned: true,
+    });
+  });
   test("named vertex and instance inputs survive edits and use the shortest instance stream", async ({
     page,
   }, info) => {
@@ -1588,6 +1602,7 @@ export function registerGpuReadbackTest(): void {
     expect(cutoff.secondaryEmission[0][0]).toBeCloseTo(192, 0);
     expect(cutoff.separateSlots[1]).toEqual(cutoff.secondary[1]);
     expect(cutoff.secondaryShadow).toEqual(cutoff.mirroredShadow);
+    expect(cutoff.sheared).toEqual(cutoff.masked);
     expect(cutoff.mirroredPicks).toEqual([true, true]);
     expect(cutoff.mirrored).toEqual([cutoff.masked[1], cutoff.masked[0]]);
     expect(cutoff.vertexOnly[0]).toEqual([0, 0, 255, 255]);

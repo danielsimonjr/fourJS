@@ -50,14 +50,31 @@ function text(v: unknown): string {
   return v;
 }
 function decodedPath(name: string, options: ThreeAnimationOptions) {
-  let path = name;
-  if (options.mapPath) path = options.mapPath(name);
-  else {
+  let path = options.mapPath?.(name) ?? name;
+  if (path === name) {
+    path = name.replace(
+      /(^|\.)rotation(?:\[([xyz012]|order)\]|\.([xyz]|order))?$/,
+      (
+        _,
+        prefix: string,
+        bracket: string | undefined,
+        dot: string | undefined,
+      ) => {
+        const key = bracket ?? dot;
+        return (
+          prefix +
+          "eulerRotation" +
+          (key
+            ? "[" + ("012".includes(key) ? "xyz"[Number(key)] : key) + "]"
+            : "")
+        );
+      },
+    );
     // Three permits dots in node names. Its final object/property suffix
     // distinguishes a node selector from material, bone and indexed slots.
     const matched =
       /^([^\][]*?)((?:\.(?:material|materials|bones|map)(?:\[[^\]]+\])?)?\.[^.\][]+(?:\[[^\]]+\])?)$/.exec(
-        name,
+        path,
       );
     if (matched && matched[1].includes("."))
       path = "[" + JSON.stringify(matched[1]) + "]" + matched[2];
@@ -75,8 +92,6 @@ function decodedPath(name: string, options: ThreeAnimationOptions) {
     )
   )
     invalid("invalid property path");
-  if (!options.mapPath && /(?:^|\.)rotation(?:$|\.|\[)/.test(name))
-    invalid("Euler rotation properties require an explicit path mapping");
   return path;
 }
 function parseTrack(

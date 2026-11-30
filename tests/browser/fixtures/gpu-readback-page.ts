@@ -1,3 +1,4 @@
+import { probeHtmlTexture } from "./html-texture-page.js";
 import { probeStereoDisplay } from "./stereo-display-page.js";
 import { pointCloudProbe } from "./point-cloud-page.js";
 import { probeFacePicking } from "./face-picking-page.js";
@@ -93,6 +94,7 @@ declare global {
     fourVolumeProbe?: typeof probeVolume;
     fourDiffuseRoughnessProbe?: typeof probeDiffuseRoughness;
     fourDiffuseTransmissionProbe?: typeof probeDiffuseTransmission;
+    fourHTMLTextureProbe?: typeof probeHtmlTexture;
     fourNamedAttributesProbe?: typeof probeNamedAttributes;
     fourBinaryMathProbe?: typeof probeBinaryMath;
     fourMatcapProbe?: typeof probeMatcap;
@@ -157,6 +159,7 @@ window.fourSpecularProbe = probeSpecular;
 window.fourSheenProbe = probeSheen;
 window.fourVolumeProbe = probeVolume;
 window.fourDiffuseTransmissionProbe = probeDiffuseTransmission;
+window.fourHTMLTextureProbe = probeHtmlTexture;
 window.fourNamedAttributesProbe = probeNamedAttributes;
 window.fourBinaryMathProbe = probeBinaryMath;
 window.fourMatcapProbe = probeMatcap;

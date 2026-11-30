@@ -1,3 +1,4 @@
+import { decomposeTextureAxes } from "./texture-transform-export.js";
 import { isNormalizedByteFormat, expandNormalizedTexels } from "@fourjs/render";
 import { srgbToLinear } from "@fourjs/math";
 import { encodeRgbaPng } from "@fourjs/geometry";
@@ -130,9 +131,7 @@ export function usdMaterialWriter(images: UsdzEntry[]) {
         b = rows[i + 1],
         c = rows[i + 4],
         d = 1 + rows[i + 5];
-      const sx = Math.hypot(a, c),
-        angle = sx ? Math.atan2(c, a) : Math.atan2(-b, d);
-      const sy = -b * Math.sin(angle) + d * Math.cos(angle);
+      const { rotation: angle, sx, sy } = decomposeTextureAxes(a, b, c, d);
       shaders.push(
         'def Shader "' + name + 'Transform"',
         "{",
