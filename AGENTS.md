@@ -10,23 +10,21 @@ the detailed reference.
 
 fourJS — "One scene. Every dimension. Everything moves." — is a unified
 JavaScript/TypeScript framework combining 2D, 2.5D, and 3D graphics with animation, motion
-systems, and physics (rigid-body and particles shipped; soft-body reserved) in a single
-shared scene model.
+systems, rigid-body and soft-body physics, and particles in a shared scene model.
 
-**Current state: fully implemented** (implementation plan §103–§113a complete 2026-08-02;
-this block said "scaffold only" until 2026-08-05 — it predated Phase 0).
+The implementation plan (§103–§113a) completed on 2026-08-02. The workspace now has
+25 packages with source and tests. Rapier, Box2D and PhysJS provide rigid-body solver
+adapters. The soft-body package simulates ropes, cloth and pressure bodies. WebGL2,
+WebGPU, Canvas2D and SVG have native renderer implementations.
 
-- All 24 `packages/*` packages carry real source and colocated tests (~3,000 unit tests,
-  ≥95% per-package coverage enforced); four are deliberate reserved stubs
-  (`physics-box2d`, `physics-soft`, `render-canvas`, `render-svg`). `render-webgpu`
-  left the stub list 2026-08-21…29 (the R-1 plan).
-- Root `package.json` + Bun workspace + CI workflow exist; `tests/{integration,
-determinism}/` hold cross-package suites, `tests/browser/` the Playwright gates,
-  `tests/visual/` pixel goldens, `benchmarks/` committed performance records, and ten
-  `examples/` sites build and are browser-tested.
-- Common commands: `bun run build` / `test` / `test:suites` / `test:browser` / `lint` /
-  `run coverage` / `run docs` / `graph` / `check-spec` / `run size`. See
-  `docs/Architecture/OVERVIEW.md` for orientation.
+Package coverage gates enforce at least 95% for lines, statements, functions and branches.
+Cross-package and determinism suites live in `tests/integration/` and `tests/determinism/`,
+Playwright gates in `tests/browser/`, pixel goldens in `tests/visual/`, examples in
+`examples/`, and performance records in `benchmarks/`. See
+[`docs/Architecture/OVERVIEW.md`](docs/Architecture/OVERVIEW.md) for the package graph.
+
+Common Bun scripts include `build`, `test`, `test:suites`, `test:browser`, `lint`,
+`coverage`, `docs`, `graph`, `check-spec` and `size`.
 
 License: MIT (`LICENSE`).
 
@@ -60,10 +58,10 @@ author's decision (2026-07-28); `docs/ERRATA.md` is now a correction log:
   MVP §120. Plain "§N" citations now unambiguously mean `SPECIFICATION.md` numbering; when
   citing the PDF, say so explicitly ("PDF §49, second range").
 - **E-3 (resolved):** the PDF's Solver Packages section contradicted the monorepo tree by
-  naming `physics-matter` and `physics-cannon`. The tree won: §102 (Solver Packages) now
-  lists only `@fourjs/physics-rapier` and `@fourjs/physics-box2d`. The scaffold contains
-  `physics-rapier`, `physics-box2d`, and `physics-soft` only — **do not add `physics-matter`
-  or `physics-cannon` directories** without a further spec amendment.
+  naming `physics-matter` and `physics-cannon`. The current §102 solver packages are
+  `physics-rapier`, `physics-box2d` and `physics-physjs`. RFC 0010 added PhysJS.
+  `physics-soft` provides a separate deformable-body simulation. Adding Matter or
+  Cannon requires a further specification amendment.
 
 Non-defects already checked and dismissed (do not "rediscover" them): §118 exists (its title
 begins with a typographic quote: `"One Scene, Everything Moves"`); repeated low numbers
@@ -410,9 +408,9 @@ where practical, maintainer approval).
 
 ## 7. Package map (`packages/`)
 
-All packages are `@fourjs/`-scoped. The scaffold matches §98 (Proposed Monorepo) exactly —
-24 packages plus the top-level dirs `examples/`, `benchmarks/`, `docs/`, `tests/`, `tools/`,
-`website/`.
+The §98 workspace contains 25 package directories. The umbrella in `packages/fourjs`
+has the workspace name `fourJS`. The other packages use the `@fourjs/` workspace scope.
+The published umbrella is `@danielsimonjr/fourjs`.
 
 | Package                                                        | Layer / responsibility                                                                                                                                                                                                                                |
 | -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -422,7 +420,7 @@ All packages are `@fourjs/`-scoped. The scaffold matches §98 (Proposed Monorepo
 | `motion`                                                       | Clocks, fixed-step scheduler, MotionComponent, velocity/acceleration, kinematic controllers, path following, **camera rigs/controls** (§44, §47), trajectories, spring motion, steering, interpolation, **transform authority** (§99, Motion Package) |
 | `animation`                                                    | Tweens, easing, timelines, clips, tracks, state machines, blend trees, skeletons, IK, physics-animation blending (§100, Animation Package)                                                                                                            |
 | `physics`                                                      | **Stable public API**: body/collider descriptors, materials, constraints, joints, force fields, queries, event normalization, solver adapters, snapshots, unit application (unit system lives in `core`), debug data (§101, Physics Package)          |
-| `physics-rapier`, `physics-box2d`                              | Solver adapters implementing the shared adapter interface, declaring capability differences (§102, Solver Packages). _No `physics-matter`/`physics-cannon` — see ERRATA E-3._                                                                         |
+| `physics-rapier`, `physics-box2d`, `physics-physjs`             | Solver adapters implementing the shared adapter interface, declaring capability differences (§102, Solver Packages). _No `physics-matter`/`physics-cannon` — see ERRATA E-3._                                                                         |
 | `physics-soft`                                                 | Soft bodies and deformables (not a solver adapter)                                                                                                                                                                                                    |
 | `particles`                                                    | Particle emitters and simulation                                                                                                                                                                                                                      |
 | `geometry`                                                     | 2D/3D geometry, path model, tessellation module (§52)                                                                                                                                                                                                 |
@@ -435,7 +433,7 @@ All packages are `@fourjs/`-scoped. The scaffold matches §98 (Proposed Monorepo
 | `ui`                                                           | Retained-mode UI controls, layout, accessibility mirror                                                                                                                                                                                               |
 | `serialization`                                                | `.four.json` / `.four` formats, migration                                                                                                                                                                                                             |
 | `diagnostics`                                                  | Stats, debug overlays, validation warnings                                                                                                                                                                                                            |
-| `four`                                                         | Umbrella package (the `import * as Four from "fourJS"` surface); hosts the §45 `Application` composition root (rev 1.4)                                                                                                                               |
+| `fourjs`                                                       | Umbrella package (the `import * as Four from "fourJS"` surface); hosts the §45 `Application` composition root (rev 1.4)                                                                                                                               |
 
 Dependency direction to preserve: `math`/`core` at the bottom; `scene`, `motion`, `animation`
 above them; `physics` defines the API that `physics-*` adapters implement; `render` defines
