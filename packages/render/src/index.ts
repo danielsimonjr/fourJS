@@ -727,3 +727,7 @@ export {
   type LiveWoodOptions,
 } from "./live-wood-material.js";
 export { woodShaders } from "./wood-shader-registration.js";
+export {
+  resolveFramebufferCopy,
+  type FramebufferCopyRegion,
+} from "./framebuffer-copy.js";
