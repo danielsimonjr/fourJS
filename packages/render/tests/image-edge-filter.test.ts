@@ -1,5 +1,9 @@
 import { expect, it } from "vitest";
-import { createImageEdgeEffect, type ImageEdgeFilter } from "../src/index.js";
+import {
+  createHeightNormalEffect,
+  createImageEdgeEffect,
+  type ImageEdgeFilter,
+} from "../src/index.js";
 
 it("reuses each edge graph while deriving the offsets from each source", () => {
   const sobel = createImageEdgeEffect("sobel", 24, 12);
@@ -24,4 +28,12 @@ it("rejects unknown kernels and invalid source dimensions", () => {
       RangeError,
     );
   }
+});
+
+it("scales normal-map offsets per axis on resize and validates height", () => {
+  const effect = createHeightNormalEffect(10, 4);
+  expect(effect.graph).toBe(createHeightNormalEffect(2, 2, -0.5).graph);
+  expect(effect.uniforms).toEqual({ texel: [0.1, 0.25], normalZ: 0.05 });
+  expect(() => createHeightNormalEffect(0, 4)).toThrow();
+  expect(() => createHeightNormalEffect(5, 5, NaN)).toThrow();
 });
