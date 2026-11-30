@@ -139,3 +139,51 @@ it.each(["polygons", "polylist"])(
     expect(area).toBe(6);
   },
 );
+it("rejects incomplete indexed polygons and strips before emitting draw data", async () => {
+  const primitive = (tag: string, body: string, count = 1) =>
+    doc.replace(
+      /<triangles.*?<\/triangles>/,
+      `<${tag} count="${count}"><input offset="0" semantic="VERTEX" source="#v"/>${body}</${tag}>`,
+    );
+  for (const [xml, error] of [
+    [primitive("polygons", "<p>0 1</p>"), /polygon size/],
+    [primitive("polylist", "<vcount>3</vcount><p>0 1</p>"), /polygon counts/],
+    [
+      primitive("polylist", "<vcount>3</vcount><p>0 1 2</p>", 2),
+      /polygon counts/,
+    ],
+    [primitive("trifans", "<p>0 1</p>"), /strip or fan length/],
+    [primitive("linestrips", "<p>0</p>"), /strip or fan length/],
+    [primitive("tristrips", "<p>0 1 2</p>", 2), /strip or fan count/],
+    [primitive("polygons", "<p>0 1 2 0 4</p>"), /out of range/],
+    [
+      primitive("polygons", "<p>0 1 2 0 1</p>").replace(
+        '<param name="Z"/>',
+        "<param/>",
+      ),
+      /3D COLLADA polygon/,
+    ],
+  ] as const)
+    await expect(load(xml)).rejects.toThrow(error);
+  await expect(
+    createColladaMeshLoader({ maximumBytes: 8 }).load(
+      new Response(doc),
+      "large.dae",
+    ),
+  ).rejects.toThrow(/size limit/);
+});
+it("validates accessor extents and distinguishes absent named inputs from padding", async () => {
+  for (const [from, to] of [
+    ['offset="1" stride="4"', 'offset="14" stride="4"'],
+    ['stride="4"', 'stride="0"'],
+    ['count="13"', 'count="12"'],
+    [
+      '<param name="X"/><param name="Y"/><param name="Z"/>',
+      "<param/><param/><param/>",
+    ],
+  ])
+    await expect(load(doc.replace(from, to))).rejects.toThrow(/accessor/);
+  await expect(
+    load(doc.replace('semantic="COLOR"', 'other="COLOR"')),
+  ).rejects.toThrow(/missing COLLADA input semantic/);
+});
