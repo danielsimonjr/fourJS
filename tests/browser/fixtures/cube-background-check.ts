@@ -308,6 +308,7 @@ export function registerCubeBackgroundTest(): void {
       ).toBeLessThanOrEqual(1);
     expect(r.nodeValues).toEqual(r.values);
     expect(r.hard).toBe(0);
+    expect(r.movedSun).toBe(255);
     for (let i = 0; i < expected.length; i++)
       expect(
         Math.abs(r.values[i] - expected[i]),

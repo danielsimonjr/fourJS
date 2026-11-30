@@ -449,7 +449,7 @@ For a DAE with an active kinematics scene, `instantiateCollada(asset).joints` ma
 
 For asset-manager loading, `createNativeObjLoader({ readLibrary, resolveTexture })` reads the OBJ and resolves its declared MTL files against the OBJ URL. The texture resolver receives each map URI resolved against its declaring library. Repeated library paths share one read, and later definitions take precedence.
 
-`createAnimationPathGuide(clip, trackPath, options)` samples the selected vector position track over the clip’s duration. Add the returned `scene` to the animated node’s parent. The `line` and optional `markers` expose their materials for editing. Call `dispose()` to release the guide.
+`createAnimationPathGuide(clip, trackPath, options)` samples the selected vector position track over the clip’s duration. Add the returned `scene` to the animated node’s parent. The `line` and optional `markers` expose their materials for editing. Set `markerSize` in physical pixels (default 5) to keep keyframes legible at any camera distance. Call `dispose()` to release the guide.
 
 FBX polygons with different material slots become ordered native draws. Shared
 models reuse the range geometries while resolving their own material connections.

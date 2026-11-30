@@ -1,3 +1,4 @@
+export { SunLight } from "./sun-light.js";
 export { setSpotShadowProjection } from "./spot-shadow-projection.js";
 export { getLightPower, setLightPower } from "./light-power.js";
 export { LightProbeGrid } from "./light-probe-grid.js";

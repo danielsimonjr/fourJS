@@ -18,7 +18,7 @@ import {
 import {
   Scene,
   OrthographicCamera,
-  DirectionalLight,
+  SunLight,
   createFullscreenViewport,
   resolveWorldTransforms,
 } from "@fourjs/scene";
@@ -72,7 +72,7 @@ export async function probeCascadeFade(backend: "webgl" | "webgpu") {
   nodeReceiver.visible = false;
   receiver.castShadow = false;
   blocker.position.set(0, 0, 3);
-  const sun = new DirectionalLight({
+  const sun = new SunLight({
     castShadow: true,
     shadow: {
       mapSize: 64,
@@ -84,7 +84,7 @@ export async function probeCascadeFade(backend: "webgl" | "webgpu") {
       bias: 0,
     },
   });
-  sun.position.z = 2;
+  sun.position.set(0, 0, 2);
   scene.add(camera, receiver, nodeReceiver, blocker, sun);
   const target = new RenderTarget({ width: 16, height: 16 });
   const sampleRow = async (depth: number) => {
@@ -122,7 +122,11 @@ export async function probeCascadeFade(backend: "webgl" | "webgpu") {
     const nearEdge = await sampleRow(1);
     const midpoint = await sampleRow(1.5);
     const farEdge = await sampleRow(2);
-    return { values, nodeValues, hard, nearEdge, midpoint, farEdge };
+    blocker.position.set(0, 0, 3);
+    sun.shadow.mapSize = 64;
+    sun.position.set(4, 0, 1);
+    const movedSun = (await sampleRow(3))[8];
+    return { values, nodeValues, hard, nearEdge, midpoint, farEdge, movedSun };
   } finally {
     renderer.dispose();
     target.dispose();

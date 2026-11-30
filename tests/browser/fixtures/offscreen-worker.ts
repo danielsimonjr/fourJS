@@ -15,6 +15,7 @@ interface WorkerFrame {
   backend: "webgl" | "webgpu";
   size: number;
   green: boolean;
+  completion?: Int32Array;
 }
 
 /** Draws two independently requested frames into a canvas transferred by the page. */
@@ -78,6 +79,7 @@ function installWorker() {
           target.dispose();
         }
       } else renderer.render(scene, view);
+      if (data.completion) Atomics.store(data.completion, 0, 1);
       self.postMessage("drawn");
     } catch (error) {
       self.postMessage(String(error));

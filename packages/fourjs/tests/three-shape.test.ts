@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { expect, it } from "vitest";
 import { parseThreeObject } from "../src/three-object.js";
-import { shapeGeometry } from "../src/three-shape.js";
+import { decodeThreeShapeGeometry } from "../src/three-shape.js";
 
 const outline = new THREE.Shape();
 outline.moveTo(-2, -2);
@@ -112,7 +112,7 @@ it.each(cases)(
 );
 it("rejects absent identifiers, invalid paths, profile arrays and excessive shape samples", () => {
   const make = (shape: Record<string, unknown>, segments = 2) =>
-    shapeGeometry(
+    decodeThreeShapeGeometry(
       { type: "ShapeGeometry", shapes: ["p"], curveSegments: segments },
       new Map([["p", shape]]),
     );
@@ -127,7 +127,12 @@ it("rejects absent identifiers, invalid paths, profile arrays and excessive shap
     expect(() => make(shape)).toThrow();
   expect(() => make({ curves: [{ type: "EllipseCurve" }] }, 1e8)).toThrow();
   expect(() =>
-    shapeGeometry({ type: "ShapeGeometry", shapes: ["absent"] }, new Map()),
+    decodeThreeShapeGeometry(
+      { type: "ShapeGeometry", shapes: ["absent"] },
+      new Map(),
+    ),
   ).toThrow();
-  expect(() => shapeGeometry({ type: "ShapeGeometry" }, new Map())).toThrow();
+  expect(() =>
+    decodeThreeShapeGeometry({ type: "ShapeGeometry" }, new Map()),
+  ).toThrow();
 });

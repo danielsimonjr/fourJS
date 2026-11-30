@@ -48,8 +48,9 @@ const infix = new Map([
   ["*", ["multiply", 2]],
   ["/", ["divide", 2]],
 ]);
+const comparisons = new Set(["<", ">", "<=", ">=", "==", "!="]);
 const token =
-  /\s+|\/\/[^\r\n]*|\/\*[\s\S]*?\*\/|(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|[A-Za-z_]\w*|[+*/=,;().{}-]/y;
+  /\s+|\/\/[^\r\n]*|\/\*[\s\S]*?\*\/|(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|[A-Za-z_]\w*|<=|>=|==|!=|&&|\|\||[<>?:+*/=,;().{}-]/y;
 
 /** Compile trusted GLSL authoring text to a closed, validated native screen-effect graph. */
 export function transpileGlsl(source) {
@@ -59,7 +60,9 @@ export function transpileGlsl(source) {
   let names = globals;
   const helpers = new Map();
   const active = new Set();
-  let calls = 0;
+  let calls = 0,
+    selections = 0,
+    selectionDepth = 0;
   const samplers = new Set();
   let cursor = 0,
     start = 0,
@@ -212,15 +215,59 @@ export function transpileGlsl(source) {
     }
     return result;
   }
-  function expression(minimum = 0) {
+  function arithmetic(minimum = 0) {
     let result = atom();
     while (infix.has(current)) {
       const [op, precedence] = infix.get(current);
       if (precedence < minimum) break;
       advance();
-      result = builder.binary(op, result, expression(precedence + 1));
+      result = builder.binary(op, result, arithmetic(precedence + 1));
     }
     return result;
+  }
+  function comparison(left) {
+    const op = current;
+    if (!comparisons.has(op)) fail("expected scalar comparison");
+    advance();
+    const right = arithmetic();
+    if (builder.typeOf(left) !== "float" || builder.typeOf(right) !== "float")
+      fail("comparisons require scalar floats");
+    const one = () => builder.constant(1);
+    // step(edge,x) returns 1 when x >= edge. All masks are canonical 0 or 1.
+    if (op === ">=") return right.step(left);
+    if (op === "<=") return left.step(right);
+    if (op === "<") return one().subtract(right.step(left));
+    if (op === ">") return one().subtract(left.step(right));
+    const equal = left.step(right).multiply(right.step(left));
+    return op === "==" ? equal : one().subtract(equal);
+  }
+  function condition(left) {
+    function conjunction(first) {
+      let value = comparison(first);
+      while (take("&&")) value = value.multiply(comparison(arithmetic()));
+      return value;
+    }
+    let value = conjunction(left);
+    while (take("||")) value = value.max(conjunction(arithmetic()));
+    return value;
+  }
+  function selection(test, arms) {
+    if (++selections > MAX_SHADER_GRAPH_NODES || ++selectionDepth > 64)
+      fail("conditional expansion limit exceeded");
+    const [yes, no] = arms();
+    selectionDepth--;
+    return test.choose(yes, no);
+  }
+  function expression() {
+    const left = arithmetic();
+    if (!comparisons.has(current)) return left;
+    const test = condition(left);
+    expect("?");
+    return selection(test, () => {
+      const yes = expression();
+      expect(":");
+      return [yes, expression()];
+    });
   }
   advance();
   while (take("uniform")) {
@@ -324,24 +371,115 @@ export function transpileGlsl(source) {
   return builder.graph();
 
   function body(output) {
-    expect("{");
-    while (current !== (output ?? "return")) {
-      take("const");
-      const declared = type(),
-        name = identifier();
+    const returns = [];
+    let slots = new Map();
+    let writes = new Map();
+    function assign(slot, value) {
+      if (!slot.mutable) fail("assignment to read-only variable " + slot.name);
+      if (builder.typeOf(value) !== slot.type)
+        fail("assignment type differs for " + slot.name);
+      names.set(slot.name, value);
+      writes.set(slot, value);
+    }
+    function scoped(test) {
+      const outerNames = names,
+        outerSlots = slots,
+        outerWrites = writes;
+      names = new Map(names);
+      slots = new Map(slots);
+      writes = new Map();
+      const continues =
+        current === "{" ? block(test, new Set()) : statement(test, new Set());
+      const result = { continues, writes };
+      names = outerNames;
+      slots = outerSlots;
+      writes = outerWrites;
+      return result;
+    }
+    function conditional(guard) {
+      expect("(");
+      const test = condition(arithmetic());
+      expect(")");
+      if (++selections > MAX_SHADER_GRAPH_NODES || ++selectionDepth > 64)
+        fail("conditional expansion limit exceeded");
+      // Keep original statement order for early returns. Compute path masks only
+      // when a branch actually returns a value.
+      const guarded = (positive) => () => {
+        const mask = positive ? test : test.choose(0, 1);
+        return guard ? guard().multiply(mask) : mask;
+      };
+      const yes = scoped(guarded(true));
+      const no = take("else")
+        ? scoped(guarded(false))
+        : { continues: true, writes: new Map() };
+      selectionDepth--;
+      // A path that has returned cannot affect variables used by later statements.
+      for (const slot of new Set([...yes.writes.keys(), ...no.writes.keys()])) {
+        if (slots.get(slot.name) !== slot || (!yes.continues && !no.continues))
+          continue;
+        const before = names.get(slot.name);
+        const a = yes.writes.get(slot) ?? before,
+          b = no.writes.get(slot) ?? before;
+        const merged = !yes.continues
+          ? b
+          : !no.continues || a === b
+            ? a
+            : test.choose(a, b);
+        assign(slot, merged);
+      }
+      return yes.continues || no.continues;
+    }
+    function statement(guard, declaredHere) {
+      if (take("if")) return conditional(guard);
+      const immutable = take("const");
+      if (immutable || types.has(current)) {
+        const declared = type(),
+          name = identifier();
+        expect("=");
+        const value = expression();
+        expect(";");
+        if (builder.typeOf(value) !== declared)
+          fail("initializer type differs for " + name);
+        if (declaredHere.has(name) || samplers.has(name))
+          fail("duplicate variable " + name);
+        declaredHere.add(name);
+        slots.set(name, { name, type: declared, mutable: !immutable });
+        names.set(name, value);
+        return true;
+      }
+      if (current === (output ?? "return")) {
+        advance();
+        if (output) expect("=");
+        const value = expression();
+        expect(";");
+        if (output && take("return")) expect(";");
+        returns.push({ mask: guard?.(), value });
+        return false;
+      }
+      const name = identifier(),
+        slot = slots.get(name);
+      if (!slot) fail("assignment requires an initialized local: " + name);
       expect("=");
       const value = expression();
       expect(";");
-      if (builder.typeOf(value) !== declared)
-        fail("initializer type differs for " + name);
-      bind(name, value);
+      assign(slot, value);
+      return true;
     }
-    expect(output ?? "return");
-    if (output) expect("=");
-    const value = expression();
-    expect(";");
-    if (output && take("return")) expect(";");
-    expect("}");
+    function block(guard, declaredHere) {
+      expect("{");
+      let continues = true;
+      while (current !== "}") {
+        if (!continues) fail("unreachable statement");
+        continues = statement(guard, declaredHere);
+      }
+      expect("}");
+      return continues;
+    }
+    if (block(undefined, new Set(names.keys())))
+      fail("all paths must produce an output");
+    let value = returns.pop().value;
+    for (const entry of returns.reverse())
+      value = entry.mask.choose(entry.value, value);
     return value;
   }
 }
