@@ -87,6 +87,7 @@ export function instantiateFbx(asset: FbxAsset): FbxInstance {
   const material = new StandardMaterial({
     baseColor: [fallback, fallback, fallback, 1],
     roughness: 0.25,
+    vertexColors: true,
   });
   const materials = new Map<string, StandardMaterial>();
   function dispose() {
@@ -122,6 +123,7 @@ export function instantiateFbx(asset: FbxAsset): FbxInstance {
         surface.id,
         new StandardMaterial({
           baseColor: [...surface.diffuse, 1],
+          vertexColors: true,
           opacity: surface.opacity,
           transparent: surface.opacity < 1,
           emissive: [r * w, g * w, b * w],
@@ -134,9 +136,9 @@ export function instantiateFbx(asset: FbxAsset): FbxInstance {
       );
     }
     for (const g of asset.meshes) {
-      const geometry = new BufferGeometry(g);
+      const geometry = new BufferGeometry(g.renderGeometry ?? g);
       geometries.set(g.id, geometry);
-      geometry.computeVertexNormals();
+      if (!geometry.normals) geometry.computeVertexNormals();
     }
     const children = new Map<string | undefined, FbxModel[]>();
     for (const m of asset.models) {
