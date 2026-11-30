@@ -342,3 +342,123 @@ it("resolves ordered metallic display entries on individual bases or on their gr
     ).properties[0].metallicDisplay,
   ).toBeUndefined();
 });
+
+const production =
+  "http://schemas.microsoft.com/3dmanufacturing/production/2015/06";
+const productionAttrs =
+  'unit="meter" xmlns:p="' + production + '" requiredextensions="p"';
+const childPath = "/3D/parts/body.model";
+const childTarget = 'p:path="' + childPath + '"';
+const childRelation = rels.replace("/3D/a.model", "parts/body.model");
+function assembly(root: string, child: string, relationship = childRelation) {
+  return zip([
+    ...entries(root),
+    ["3D/_rels/a.model.rels", relationship],
+    ["3D/parts/body.model", child],
+  ]);
+}
+it("scopes colliding object and material IDs across production parts and ignores the child build", async () => {
+  const bases = (color: string) =>
+    '<basematerials id="2"><base name="paint" displaycolor="' +
+    color +
+    '"/></basematerials>';
+  const leaf = object.replace('name="t"', 'name="t" pid="2" pindex="0"');
+  const root = model(
+    bases("#FF0000") +
+      leaf +
+      '<object id="3"><components><component objectid="1" ' +
+      childTarget +
+      ' transform="1 0 0 0 1 0 0 0 1 2 0 0"/></components></object>',
+    '<item objectid="1"/><item objectid="3"/><item objectid="1" ' +
+      childTarget +
+      "/>",
+    productionAttrs,
+  );
+  const child = model(
+    bases("#0000FF") + leaf,
+    '<item objectid="999"/>',
+    'unit="centimeter"',
+  );
+  const asset = await load(assembly(root, child));
+  const [local, remote] = asset.objects.filter((o) => o.geometry);
+  expect(remote.source).toEqual({ part: "3D/parts/body.model", id: 1 });
+  expect(asset.instances.map((i) => i.objectId)).toEqual([
+    local.id,
+    remote.id,
+    remote.id,
+  ]);
+  expect(asset.instances[1].transform[12]).toBe(2);
+  expect(local.geometry!.positions[3]).toBe(1);
+  expect(remote.geometry!.positions[3]).toBeCloseTo(0.01);
+  expect(local.geometry!.colors!.slice(0, 4)).toEqual(
+    Float32Array.of(1, 0, 0, 1),
+  );
+  expect(remote.geometry!.colors!.slice(0, 4)).toEqual(
+    Float32Array.of(0, 0, 1, 1),
+  );
+});
+it("requires an internal model relationship and rejects references escaping a production part", async () => {
+  const root = model(
+    "",
+    '<item objectid="1" ' + childTarget + "/>",
+    productionAttrs,
+  );
+  const child = model();
+  for (const path of [
+    "relative.model",
+    "//remote/model",
+    "/../escape",
+    "/3D/a.model",
+    "https://example.net/part.model",
+  ])
+    await expect(
+      load(assembly(root.replace(childPath, path), child)),
+    ).rejects.toThrow();
+  for (const rel of [
+    childRelation.replace("parts/body.model", "other.model"),
+    childRelation.replace("Target=", 'TargetMode="External" Target='),
+  ])
+    await expect(load(assembly(root, child, rel))).rejects.toThrow(
+      /relationship/,
+    );
+  const nested = model(
+    '<object id="1"><components><component objectid="1" ' +
+      childTarget +
+      "/></components></object>",
+    "",
+    productionAttrs,
+  );
+  await expect(load(assembly(root, nested))).rejects.toThrow(/path/);
+  await expect(
+    load(assembly(root.replace('objectid="1"', 'objectid="7"'), child)),
+  ).rejects.toThrow(/object/);
+});
+
+it("resolves child texture bytes relative to their own model part", async () => {
+  const image =
+    '<m:texture2d id="2" path="texture.png" contenttype="image/png"/><m:texture2dgroup id="3" texid="2"><m:tex2coord u="0" v="1"/></m:texture2dgroup>';
+  const leaf = object.replace('name="t"', 'name="t" pid="3" pindex="0"');
+  const root = model(
+    image + leaf,
+    '<item objectid="1"/><item objectid="1" ' + childTarget + "/>",
+    productionAttrs,
+  );
+  const asset = await load(
+    zip([
+      ...entries(root),
+      ["3D/_rels/a.model.rels", childRelation],
+      ["3D/parts/body.model", model(image + leaf, "")],
+      ["3D/texture.png", Buffer.from([1])],
+      ["3D/parts/texture.png", Buffer.from([2])],
+    ]),
+  );
+  for (const [i, ref] of asset.instances.entries()) {
+    const mesh = asset.objects.find((o) => o.id === ref.objectId)!.geometry!;
+    const table = asset.properties.find(
+      (p) => p.id === mesh.ranges[0].propertyId,
+    );
+    expect(asset.textures.find((t) => t.id === table?.textureId)?.data).toEqual(
+      Uint8Array.of(i + 1),
+    );
+  }
+});
