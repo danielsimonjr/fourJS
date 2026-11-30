@@ -73,10 +73,6 @@ export interface BoxGeometryOptions {
   height?: number;
   /** Size along Z. */
   depth?: number;
-  /** Number of cells along each axis. Defaults to one per axis. */
-  widthSegments?: number;
-  heightSegments?: number;
-  depthSegments?: number;
 }
 
 /** Options of {@link planeGeometry}. Both extents default to 1. */
@@ -202,8 +198,7 @@ export interface PolygonGeometry2DOptions {
  * the §68 lighting packet (2026-08-04) the builder shared 8 corner vertices;
  * a corner belongs to three faces with three different normals, so a lit box
  * needs the split — exactly the trade the original attribute note predicted.
- * Each face defaults to two triangles. Axis subdivisions generate shared grid
- * vertices within each face, with normals and UV seams split between faces.
+ * The triangles drawn are the same 12, so unlit rendering is unchanged.
  *
  * ## Uv layout (§53, R-19)
  *
@@ -216,70 +211,89 @@ export interface PolygonGeometry2DOptions {
  * builder must not invent (decision, R-19).
  */
 export function boxGeometry(options: BoxGeometryOptions = {}): BufferGeometry {
-  const extents = [
-    requirePositive("width", options.width ?? 1),
-    requirePositive("height", options.height ?? 1),
-    requirePositive("depth", options.depth ?? 1),
-  ];
-  const steps = [
-    requireSegments("widthSegments", options.widthSegments ?? 1, 1),
-    requireSegments("heightSegments", options.heightSegments ?? 1, 1),
-    requireSegments("depthSegments", options.depthSegments ?? 1, 1),
-  ];
-  const [x, y, z] = steps;
-  const cells = 2 * (x * y + y * z + z * x);
-  const vertices = cells + 4 * (x + y + z) + 6;
-  const positions = new Float32Array(vertices * 3);
-  const normals = new Float32Array(vertices * 3);
-  const uvs = new Float32Array(vertices * 2);
-  const indices = createIndices(cells * 6, vertices);
-  let vertex = 0;
-  let index = 0;
-  const starts: number[] = [];
-  // Preserve the native face storage order (+Z, -Z, +X, -X, +Y, -Y).
-  for (let face = 0; face < 6; face++) {
-    const axis = (Math.floor(face / 2) + 2) % 3;
-    const side = face % 2 === 0 ? 1 : -1;
-    const uAxis = axis === 0 ? 2 : 0;
-    const vAxis = 3 - axis - uAxis;
-    const cols = steps[uAxis],
-      rows = steps[vAxis];
-    const base = vertex;
-    starts.push(index);
-    const quad = rows === 1 && cols === 1;
-    for (let row = 0; row <= rows; row++) {
-      for (let col = 0; col <= cols; col++, vertex++) {
-        // The historical quad enumerates its corners counter-clockwise.
-        const u = (quad && row === 1 ? 1 - col : col) / cols;
-        const v = row / rows;
-        positions[vertex * 3 + axis] = (side * extents[axis]) / 2;
-        positions[vertex * 3 + uAxis] =
-          (u - 0.5) *
-          extents[uAxis] *
-          (axis === 0 ? -side : axis === 2 ? side : 1);
-        positions[vertex * 3 + vAxis] =
-          (v - 0.5) * extents[vAxis] * (axis === 1 ? -side : 1);
-        normals[vertex * 3 + axis] = side;
-        uvs[vertex * 2] = u;
-        uvs[vertex * 2 + 1] = v;
-        if (row < rows && col < cols) {
-          const topLeft = vertex + cols + 1 + Number(quad);
-          const topRight = quad ? base + 2 : topLeft + 1;
-          indices.set(
-            [vertex, vertex + 1, topRight, vertex, topRight, topLeft],
-            index,
-          );
-          index += 6;
-        }
-      }
-    }
+  const hx = requirePositive("width", options.width ?? 1) / 2;
+  const hy = requirePositive("height", options.height ?? 1) / 2;
+  const hz = requirePositive("depth", options.depth ?? 1) / 2;
+
+  // Face order +Z, -Z, +X, -X, +Y, -Y; each face's four corners are listed
+  // counter-clockwise as seen from outside the box (§7a) — verified in the
+  // tests by the sign of every face normal. One vertex per line, index in the
+  // comment — the layout is the documentation, hence `prettier-ignore`.
+  // prettier-ignore
+  const positions = new Float32Array([
+    -hx, -hy,  hz, //  0  +Z (front)
+     hx, -hy,  hz, //  1
+     hx,  hy,  hz, //  2
+    -hx,  hy,  hz, //  3
+     hx, -hy, -hz, //  4  -Z (back)
+    -hx, -hy, -hz, //  5
+    -hx,  hy, -hz, //  6
+     hx,  hy, -hz, //  7
+     hx, -hy,  hz, //  8  +X (right)
+     hx, -hy, -hz, //  9
+     hx,  hy, -hz, // 10
+     hx,  hy,  hz, // 11
+    -hx, -hy, -hz, // 12  -X (left)
+    -hx, -hy,  hz, // 13
+    -hx,  hy,  hz, // 14
+    -hx,  hy, -hz, // 15
+    -hx,  hy,  hz, // 16  +Y (top)
+     hx,  hy,  hz, // 17
+     hx,  hy, -hz, // 18
+    -hx,  hy, -hz, // 19
+    -hx, -hy, -hz, // 20  -Y (bottom)
+     hx, -hy, -hz, // 21
+     hx, -hy,  hz, // 22
+    -hx, -hy,  hz, // 23
+  ]);
+
+  // The face's outward unit normal, repeated for its four vertices (§68).
+  // prettier-ignore
+  const normals = new Float32Array([
+     0,  0,  1,   0,  0,  1,   0,  0,  1,   0,  0,  1, // +Z
+     0,  0, -1,   0,  0, -1,   0,  0, -1,   0,  0, -1, // -Z
+     1,  0,  0,   1,  0,  0,   1,  0,  0,   1,  0,  0, // +X
+    -1,  0,  0,  -1,  0,  0,  -1,  0,  0,  -1,  0,  0, // -X
+     0,  1,  0,   0,  1,  0,   0,  1,  0,   0,  1,  0, // +Y
+     0, -1,  0,   0, -1,  0,   0, -1,  0,   0, -1,  0, // -Y
+  ]);
+
+  // Each face's four corners are listed bottom-left, bottom-right, top-right,
+  // top-left as seen from outside, so one uv quad serves all six (§53, R-19).
+  // prettier-ignore
+  const uvs = new Float32Array([
+    0, 0,  1, 0,  1, 1,  0, 1, // +Z
+    0, 0,  1, 0,  1, 1,  0, 1, // -Z
+    0, 0,  1, 0,  1, 1,  0, 1, // +X
+    0, 0,  1, 0,  1, 1,  0, 1, // -X
+    0, 0,  1, 0,  1, 1,  0, 1, // +Y
+    0, 0,  1, 0,  1, 1,  0, 1, // -Y
+  ]);
+
+  // Two triangles per face over its four corners: (0, 1, 2) and (0, 2, 3)
+  // within the face, offset by the face's base vertex.
+  const indices = new Uint16Array(36);
+  for (let face = 0; face < 6; face += 1) {
+    const base = face * 4;
+    const offset = face * 6;
+    indices[offset] = base;
+    indices[offset + 1] = base + 1;
+    indices[offset + 2] = base + 2;
+    indices[offset + 3] = base;
+    indices[offset + 4] = base + 2;
+    indices[offset + 5] = base + 3;
   }
-  const geometry = new BufferGeometry({ positions, normals, uvs, indices });
-  starts.push(index);
-  for (let material = 0; material < 6; material++) {
-    const face = (material + 2) % 6;
-    geometry.addGroup(starts[face], starts[face + 1] - starts[face], material);
-  }
+
+  const geometry = new BufferGeometry({
+    positions,
+    normals,
+    uvs,
+    indices,
+    mode: "triangles",
+  });
+  // Material slots follow +X, -X, +Y, -Y, +Z, -Z while the native indices retain their authored order.
+  for (let face = 0; face < 6; face++)
+    geometry.addGroup(((face + 2) % 6) * 6, 6, face);
   return geometry;
 }
 

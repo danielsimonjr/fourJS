@@ -1,6 +1,6 @@
 import { BoxGeometry } from "three";
 import { expect, it } from "vitest";
-import { boxGeometry } from "../src/index.js";
+import { segmentedBoxGeometry } from "../src/index.js";
 
 // Material and winding matter. Normalize only the starting corner of each triangle.
 function triangles(group, indices, positions, normals, uvs) {
@@ -18,12 +18,14 @@ function triangles(group, indices, positions, normals, uvs) {
           .join(","),
       );
     }
-    const first = corners.indexOf([...corners].sort()[0]);
+    const first = corners.indexOf(
+      [...corners].sort((a, b) => a.localeCompare(b))[0],
+    );
     result.push(
       [...corners.slice(first), ...corners.slice(0, first)].join("|"),
     );
   }
-  return result.sort();
+  return result.sort((a, b) => a.localeCompare(b));
 }
 
 it.each([
@@ -33,7 +35,7 @@ it.each([
 ])(
   "matches oriented r187 box triangles by material at %i × %i × %i",
   (x, y, z) => {
-    const native = boxGeometry({
+    const native = segmentedBoxGeometry({
       width: 3,
       height: 5,
       depth: 7,
@@ -66,12 +68,14 @@ it.each([
   },
 );
 it("uses wide indices when the full box crosses the 16-bit address space", () => {
-  const box = boxGeometry({
+  const box = segmentedBoxGeometry({
     widthSegments: 130,
     heightSegments: 130,
     depthSegments: 130,
   });
   expect(box.indices).toBeInstanceOf(Uint32Array);
   expect(box.indices.at(-1)).toBeGreaterThan(65535);
-  expect(() => boxGeometry({ depthSegments: 1.5 })).toThrow(RangeError);
+  expect(() => segmentedBoxGeometry({ depthSegments: 1.5 })).toThrow(
+    RangeError,
+  );
 });
