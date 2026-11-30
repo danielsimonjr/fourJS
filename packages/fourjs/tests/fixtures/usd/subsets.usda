@@ -1,0 +1,38 @@
+#usda 1.0
+(
+    defaultPrim = "World"
+    upAxis = "Y"
+    metersPerUnit = 1
+)
+def Xform "World" {
+    def Mesh "Mesh" (prepend apiSchemas = ["MaterialBindingAPI"]) {
+        uniform token subdivisionScheme = "none"
+        rel material:binding = </World/Grey>
+        int[] faceVertexCounts = [3,3,3]
+        int[] faceVertexIndices = [0,1,2,0,2,3,3,2,4]
+        point3f[] points = [(0,0,0),(1,0,0),(1,1,0),(0,1,0),(1,2,0)]
+        int[] holeIndices = [2]
+        def GeomSubset "RedFaces" (prepend apiSchemas = ["MaterialBindingAPI"]) {
+            uniform token elementType = "face"
+            uniform token familyName = "materialBind"
+            int[] indices = [1]
+            rel material:binding = </World/Red>
+        }
+    }
+    def Material "Grey" {
+        token outputs:surface.connect = </World/Grey/S.outputs:surface>
+        def Shader "S" {
+            uniform token info:id = "UsdPreviewSurface"
+            color3f inputs:diffuseColor = (0.5,0.5,0.5)
+            token outputs:surface
+        }
+    }
+    def Material "Red" {
+        token outputs:surface.connect = </World/Red/S.outputs:surface>
+        def Shader "S" {
+            uniform token info:id = "UsdPreviewSurface"
+            color3f inputs:diffuseColor = (1,0,0)
+            token outputs:surface
+        }
+    }
+}

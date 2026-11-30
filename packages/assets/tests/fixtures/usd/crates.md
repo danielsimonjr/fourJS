@@ -1,0 +1,3 @@
+OpenUSD 26.11 wrote the binary and text fixture pairs. The quad crate and aligned USDZ package contain the local quad mesh. The values fixture contains two authored prims, scalar and array numeric types, matrix and quaternion data, a nested dictionary, relationship targets, a connection and time samples.
+
+The decoder was also compared against OpenUSD's text exports of the [Alliance for OpenUSD ElephantWithMonochord asset](https://github.com/usd-wg/assets/tree/main/full_assets/ElephantWithMonochord) and an OpenUSD binary conversion of the [Three.js r187 snack model](https://github.com/mrdoob/three.js/blob/r187/examples/models/usdz/saeukkang.usdz).
