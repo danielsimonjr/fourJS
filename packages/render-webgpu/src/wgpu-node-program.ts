@@ -586,6 +586,10 @@ function nodeExpression(
       return "(node.viewProjection * node.model)";
     case "interpolate":
       return `input.v_value${node.source}`;
+    case "screenCoordinate":
+      return "input.position.xy";
+    case "screenSize":
+      return "node.params.yz";
     case "fragmentPixel":
       return "vec2<f32>(input.position.x, node.params.z - input.position.y)";
     case "faceDirection":
@@ -1097,7 +1101,10 @@ function emitScreen(
   authoredTextures?: readonly string[],
   depthInput = false,
 ): EmittedWgslNodeShader {
-  const hasBlock = usesTime || total > 0;
+  const usesScreenSize = graph.nodes.some(
+    (n, i) => n.kind === "screenSize" && analysis.colorReachable[i],
+  );
+  const hasBlock = usesTime || total > 0 || usesScreenSize;
   const blockBytes = hasBlock ? NODE_SCREEN_BLOCK_BASE_BYTES + total * 16 : 0;
   const blockIndex = textures.length > 0 ? 1 : 0;
   const blockGroup = hasBlock ? blockIndex : null;
@@ -1680,6 +1687,7 @@ export class WgpuNodePipelineStore
     statistics: RenderStatistics | null,
     rect?: EffectDestinationRect,
     destinationHeight?: number,
+    destinationWidth?: number,
   ): void {
     if (this.#disposed) {
       return;
@@ -1730,7 +1738,13 @@ export class WgpuNodePipelineStore
         ? null
         : {
             index: blockIndex,
-            group: this.#screenBlock(record, effect, renderTime),
+            group: this.#screenBlock(
+              record,
+              effect,
+              renderTime,
+              destination?.width ?? destinationWidth ?? 0,
+              destination?.height ?? destinationHeight ?? 0,
+            ),
           };
 
     const device = this.#host.device;
@@ -2533,6 +2547,8 @@ export class WgpuNodePipelineStore
     record: NodeProgramRecord,
     effect: GraphEffect,
     renderTime: number,
+    width: number,
+    height: number,
   ): GpuBindGroup {
     const device = this.#host.device;
     const emitted = record.emitted;
@@ -2545,6 +2561,8 @@ export class WgpuNodePipelineStore
     const staging = record.screenStaging;
     staging.fill(0);
     staging[0] = renderTime;
+    staging[1] = width;
+    staging[2] = height;
     const uniforms = effect.uniforms;
     if (uniforms !== undefined) {
       const slots = assignUniformSlots(emitted.uniforms).slots;

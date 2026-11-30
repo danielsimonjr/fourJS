@@ -96,7 +96,11 @@ export interface NodeMaterialProgram {
   /** Drop temporary cube, array and volume bindings after their draw. */
   releaseLayeredTextures(): void;
   /** Uploads authored screen-pass uniforms in deterministic name order. */
-  setScreenUniforms(uniforms: GraphEffect["uniforms"]): void;
+  setScreenUniforms(
+    uniforms: GraphEffect["uniforms"],
+    width?: number,
+    height?: number,
+  ): void;
   /**
    * The per-view upload stamp: the renderer compares it against its own view
    * counter and re-uploads the view-projection (and render time) only when

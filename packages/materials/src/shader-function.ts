@@ -152,6 +152,8 @@ export class ShaderFunction {
         case "interpolate":
           values[index] = builder.interpolate(values[node.source]);
           break;
+        case "screenCoordinate":
+        case "screenSize":
         case "fragmentPixel":
         case "faceDirection":
         case "modelViewProjection":

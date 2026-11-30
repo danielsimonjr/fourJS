@@ -2469,3 +2469,32 @@ it("gathers the selected component from a texture footprint", () => {
     "textureGather(3, t_image, s_image, n0)",
   );
 });
+
+it("packs the actual output size and uses builtin position directly for screen coordinates", () => {
+  const graph: ShaderGraph = {
+    domain: "screen",
+    nodes: [
+      { kind: "screenCoordinate" },
+      { kind: "screenSize" },
+      { kind: "compose", type: "vec4", parts: [0, 1] },
+    ],
+    color: 2,
+  };
+  const { gpu, store, source, view } = effectHarness();
+  const emitted = emitShaderGraphWgsl(graph);
+  expect(emitted.code).toContain("input.position.xy");
+  expect(emitted.code).toContain("node.params.yz");
+  store.renderGraphEffect(
+    { kind: "graph", graph },
+    source,
+    null,
+    "rgba8unorm",
+    view,
+    0,
+    null,
+    undefined,
+    7,
+    11,
+  );
+  expect(Array.from(lastUpload(gpu)).slice(0, 3)).toEqual([0, 11, 7]);
+});

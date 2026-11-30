@@ -1235,3 +1235,27 @@ it("gathers the selected component from a texture footprint", () => {
   expect(shader.fragment).toContain("gatherChannel(s_image, n0, 3)");
   expect(shader.fragment.match(/textureLod\(image, centers/g)).toHaveLength(4);
 });
+
+it("uploads the physical screen extent for upper-left framebuffer coordinates", () => {
+  const graph: ShaderGraph = {
+    domain: "screen",
+    nodes: [
+      { kind: "screenCoordinate" },
+      { kind: "screenSize" },
+      { kind: "compose", type: "vec4", parts: [0, 1] },
+    ],
+    color: 2,
+  };
+  const emitted = emitShaderGraphGlsl(graph);
+  expect(emitted.fragment).toContain("destinationSize.y - gl_FragCoord.y");
+  const gl = createFakeGl(),
+    program = GlNodeProgram.create(gl, emitted);
+  program.setScreenUniforms(undefined, 11, 7);
+  expect(
+    Array.from(gl.callsOf("uniform4fv")[0].args[1] as ArrayLike<number>).slice(
+      0,
+      2,
+    ),
+  ).toEqual([11, 7]);
+  program.dispose();
+});

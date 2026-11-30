@@ -513,6 +513,14 @@ export class ShaderGraphBuilder {
       source: this.expression(value).nodeId,
     });
   }
+  /** Physical destination pixel center measured from the top-left corner, including viewport offsets. */
+  screenCoordinate(): ShaderExpression {
+    return this.push({ kind: "screenCoordinate" });
+  }
+  /** Full screen pass destination size in physical pixels, independent of its source and viewport. */
+  screenSize(): ShaderExpression {
+    return this.push({ kind: "screenSize" });
+  }
   /** Lower-left framebuffer pixel coordinates at the fragment center, including viewport offsets. */
   fragmentPixel(): ShaderExpression {
     return this.push({ kind: "fragmentPixel" });

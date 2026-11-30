@@ -187,6 +187,7 @@ export interface WgpuNodeMaterialPipelines {
     statistics: RenderStatistics | null,
     rect?: EffectDestinationRect,
     destinationHeight?: number,
+    destinationWidth?: number,
   ): void;
 
   /** Distinct WGSL node modules compiled so far — the lazy-compile observable. */
