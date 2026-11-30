@@ -100,6 +100,7 @@ export interface WebXRSession<Layer extends WebXRLayer = WebXRLayer> {
   ): Promise<object>;
   updateRenderState(state: {
     baseLayer?: Layer | undefined;
+    layers?: object[];
   }): void | Promise<void>;
   requestAnimationFrame(
     callback: (time: number, frame: WebXRFrame) => void,

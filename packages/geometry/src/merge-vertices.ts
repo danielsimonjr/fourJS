@@ -11,6 +11,15 @@ export function mergeVertices(
   source: BufferGeometry,
   tolerance = 1e-4,
 ): BufferGeometry {
+  return weldGeometryStreams(source, tolerance, true);
+}
+
+/** Internal welding kernel; callers rebuilding base normals can disregard that stream when matching vertices. */
+export function weldGeometryStreams(
+  source: BufferGeometry,
+  tolerance: number,
+  includeBaseNormals: boolean,
+): BufferGeometry {
   if (source.disposed)
     throw new TypeError("Cannot merge vertices in a disposed geometry.");
   if (!Number.isFinite(tolerance) || tolerance < 0)
@@ -21,7 +30,7 @@ export function mergeVertices(
   function add(stream: Float32Array | Uint16Array | undefined, width: number) {
     if (stream) streams.push([stream, width]);
   }
-  add(source.normals, 3);
+  if (includeBaseNormals) add(source.normals, 3);
   add(source.tangents, 4);
   add(source.uvs, 2);
   add(source.uvs1, 2);

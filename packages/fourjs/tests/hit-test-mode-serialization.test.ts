@@ -10,8 +10,7 @@
  *    field serializes byte-identically to the build before it (the packet's
  *    behaviour-identity obligation), and a document written before this
  *    build restores the default, `null`;
- * 3. a corrupted value — including `"custom"`, §71's one spelled value with
- *    no strategy behind it — restores `null` rather than failing the scene
+ * 3. a corrupted value restores `null` rather than failing the scene
  *    (the `Sprite` corrupt-field policy, §96's filter-don't-trust rule).
  */
 
@@ -130,9 +129,15 @@ describe("§79 × §71 — hitTestMode round-trips on every umbrella pair", () =
     expect(restored?.hitTestMode).toBeNull();
   });
 
-  it('restores null for a corrupted value — "custom" included', () => {
+  it("round trips custom mode before a runtime callback is supplied", () => {
+    const target = new Renderable(plane, flat);
+    target.hitTestMode = "custom";
+    expect(roundTrip(target).hitTestMode).toBe("custom");
+  });
+
+  it("restores null for an unknown or malformed strategy", () => {
     const support = io();
-    for (const corrupt of ["custom", true, 3, null] as const) {
+    for (const corrupt of ["unknown-mode", true, 3, null] as const) {
       const restored = support.read.nodeFactory({
         type: RENDERABLE_NODE_TYPE,
         id: `node-corrupt-${String(corrupt)}`,
