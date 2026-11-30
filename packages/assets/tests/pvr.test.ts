@@ -57,3 +57,32 @@ it("rejects inconsistent headers and incomplete or excess payloads", async () =>
   ])
     await expect(load(b)).rejects.toThrow();
 });
+
+it("reads legacy RGBA 4bpp and rejects inconsistent v2 format and layout declarations", async () => {
+  const words = v2.slice();
+  // The v2 low flag byte selects PVRTC4 and the alpha mask declares RGBA.
+  words[2] = 8;
+  words[4] = 25;
+  words[6] = 4;
+  words[10] = 0xff000000;
+  const data = file(words, 84);
+  data[83] = 211;
+  const image = await load(data);
+  expect([
+    image.width,
+    image.height,
+    image.bitsPerPixel,
+    image.alpha,
+    image.faces[0][0].data[31],
+  ]).toEqual([8, 8, 4, true, 211]);
+  for (const [index, value] of [
+    [4, 26],
+    [6, 2],
+    [0, 48],
+    [1, 0],
+  ]) {
+    const invalid = words.slice();
+    invalid[index] = value;
+    await expect(load(file(invalid, 84))).rejects.toThrow(RangeError);
+  }
+});
