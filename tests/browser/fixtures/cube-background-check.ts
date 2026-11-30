@@ -137,6 +137,35 @@ export function registerCubeBackgroundTest(): void {
       expect(r.miss).toEqual(r.raw);
     }
   });
+  test("shadow map viewer displays live atlas tiles at the requested viewport rectangle", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "shadow-map-viewer-page.ts",
+      "[data-shadow-viewer='ready']",
+    );
+    const r = await page.evaluate(
+      (gpu) => window.shadowMapViewerProbe(gpu ? "webgpu" : "webgl"),
+      info.project.name === "webgpu",
+    );
+    expect(r.faces.slice(0, 5)).toEqual([0, 0, 0, 0, 0]);
+    expect(r.faces[5]).toBeGreaterThan(0);
+    expect(r.ok && r.spotOk).toBe(true);
+    expect(r.stale).toBe(false);
+    expect(r.first.outside).toEqual([255, 0, 0, 255]);
+    expect(r.first.second).toEqual([0, 0, 0, 255]);
+    for (let i = 0; i < 256; i++) {
+      const occupied = i % 16 < 8 && i >= 128;
+      expect(
+        Math.abs(r.first.tile[i] - (occupied ? 214 : 0)),
+      ).toBeLessThanOrEqual(1);
+      expect(Math.abs(r.first.tile[i] - r.reference[i])).toBeLessThanOrEqual(1);
+      expect(
+        Math.abs(r.next.tile[i] - (occupied ? 163 : 0)),
+      ).toBeLessThanOrEqual(1);
+    }
+  });
   test("toon lighting samples signed light angles and a mutable red-channel ramp without mesh UVs", async ({
     page,
   }, info) => {

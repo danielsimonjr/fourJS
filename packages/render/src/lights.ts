@@ -1056,7 +1056,11 @@ function collectFrom(node: Node, out: SceneLights): void {
  * {@link MAX_SHADOWED_PUNCTUAL_LIGHTS}, or past the atlas's
  * {@link SHADOW_ATLAS_MAX_EDGE}, shade unshadowed with one warning per root.
  */
-function allocateShadowAtlas(root: Node, out: SceneLights): void {
+function allocateShadowAtlas(
+  root: Node,
+  out: SceneLights,
+  owners?: Map<object, readonly [number, number]>,
+): void {
   let tileSize = out.shadowMapSize;
   for (let k = 0; k < walkShadowCount; k += 1) {
     const mapSize = (walkShadowLights[k] as PunctualLightSource).shadow
@@ -1092,6 +1096,7 @@ function allocateShadowAtlas(root: Node, out: SceneLights): void {
     const pz = out.punctualPositions[vector + 2];
     out.shadowPunctualSlot[slot] = accepted + 1;
     const params = accepted * 4;
+    owners?.set(light, [tiles, need]);
     out.shadowPunctualParams[params] = tiles;
     out.shadowPunctualParams[params + 1] = shadow.bias;
     out.shadowPunctualParams[params + 2] = shadow.normalBias;
@@ -1198,14 +1203,17 @@ function warnShadowOverflow(root: Node, detail: string): void {
  * trade `particles.ts` records for particle positions, made for the same
  * reason.
  *
- * Allocates nothing; every field of `out` is rewritten in place.
+ * Reuses `out`. When requested, the ownership map receives each shadow-casting
+ * light’s first tile and tile count for this collection.
  */
 export function collectSceneLights(
   root: Node,
   out: SceneLights,
   layerMask: LayerMask = ALL_LAYERS,
   shadowCamera: ShadowFitCamera | null = null,
+  owners?: Map<object, readonly [number, number]>,
 ): SceneLights {
+  owners?.clear();
   clearSceneLights(out);
   if (varianceShadowParams) out.varianceShadows = varianceShadowParams(root);
 
@@ -1275,12 +1283,13 @@ export function collectSceneLights(
         light.computeShadowMatrix(out.shadowMatrix);
         out.shadowTileMatrices[0].copy(out.shadowMatrix);
       }
+      owners?.set(light, [0, out.shadowCascadeCount]);
       out.shadowMapSize = shadow.mapSize;
       out.shadowBias = shadow.bias;
       out.shadowNormalBias = shadow.normalBias;
     }
   }
-  allocateShadowAtlas(root, out);
+  allocateShadowAtlas(root, out, owners);
 
   if (walkPunctualFound > MAX_PUNCTUAL_LIGHTS) {
     const message =

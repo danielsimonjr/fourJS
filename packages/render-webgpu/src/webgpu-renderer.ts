@@ -1,3 +1,4 @@
+import type { ShadowMapCapture } from "@fourjs/render";
 import { materialBlend } from "./wgpu-pipeline-cache.js";
 import {
   isViewMirrored,
@@ -1062,6 +1063,7 @@ export class WebgpuRenderer implements Renderer {
    *   (`#growLights`) or a reallocated map (`#shadowBindGroupView` tracks
    *   the view it was built against).
    */
+  declare shadowMapCapture?: ShadowMapCapture;
   #shadowTarget: RenderTarget | null = null;
 
   #shadowLightsLayout: GpuBindGroupLayout | null = null;
@@ -1543,6 +1545,7 @@ export class WebgpuRenderer implements Renderer {
         sceneLights,
         unionViewLayerMask(views),
         views[0]?.camera ?? null,
+        this.shadowMapCapture?.owners,
       );
     }
     if (hasLitItems) {
@@ -1698,6 +1701,11 @@ export class WebgpuRenderer implements Renderer {
       shadowRecord = shadow.record;
       block = shadow.block;
     }
+    this.shadowMapCapture?.publish(
+      shadowRecord ? this.#shadowTarget : null,
+      sceneLights,
+      true,
+    );
     // §69's receiver binding, resolved once per frame — GL binds the map to
     // its unit once and leaves it for the whole frame, and this is that
     // decision one object later: the widened group over the very lights
@@ -3094,6 +3102,8 @@ export class WebgpuRenderer implements Renderer {
             : destinationRecord.colorView,
         this.renderTime,
         this.statistics,
+        pass.rect,
+        destination?.height ?? Math.round(this.#height * this.#resolution),
       );
       return;
     }

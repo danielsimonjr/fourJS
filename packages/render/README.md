@@ -262,3 +262,7 @@ Use `createSceneTransitionPass({ from, to, progress, mask, threshold, target })`
 to blend two rendered scenes. Progress runs from zero to one. Omit the mask
 for a crossfade, or use its red channel to reveal low-valued regions first.
 Both source targets remain caller-owned.
+
+### Inspecting a live shadow atlas
+
+Attach one `ShadowMapViewer` to the renderer before rendering the shadow-casting scene. Register the backend's node-material pipeline to enable its screen-graph pass. After each scene render, call `viewer.render(light, { x, y, width, height }, target, face)`. Destination coordinates are pixels measured from the bottom left. Omit the target to draw on the canvas. Directional cascades and point-light faces use zero-based indices. An absolute tile number can replace the light. The grayscale output is one minus stored depth, so a cleared texel is black. A missing tile returns `false`. Call `viewer.dispose()` to detach it. The renderer owns the shadow map and the caller owns any destination.

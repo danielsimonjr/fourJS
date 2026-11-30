@@ -1,3 +1,4 @@
+import type { ShadowMapCapture } from "@fourjs/render";
 import {
   isViewMirrored,
   renderItemFace,
@@ -1567,6 +1568,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
    * survives context loss for the same reason the application's own targets do
    * — the descriptor is CPU-side, and only the cache's handles died.
    */
+  declare shadowMapCapture?: ShadowMapCapture;
   #shadowTarget: RenderTarget | null = null;
 
   /**
@@ -2115,13 +2117,28 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     // starts with nothing claimed.
     let boundMapTexture: GlTexture | null = null;
     let boundMapKind: string | null = null;
-    const bindBaseMap = (map: CacheableTexture | null, kind: string) => {
-      const texture = resolveTexture(
-        textures,
-        renderTargets,
-        activeTarget,
-        map,
+    const applyViewLights = (
+      program: Pick<
+        LitProgram,
+        | "setAmbientLight"
+        | "setHemisphereLight"
+        | "setDirectionalLight"
+        | "setPunctualLights"
+        | "setShadow"
+      >,
+    ) => {
+      program.setAmbientLight(sceneLights.ambientColor);
+      program.setHemisphereLight(sceneLights);
+      program.setDirectionalLight(
+        sceneLights.direction,
+        sceneLights.directionalColor,
       );
+      program.setPunctualLights(sceneLights);
+      program.setShadow(sceneLights);
+    };
+    const frameTexture = (map: CacheableTexture | null) =>
+      resolveTexture(textures, renderTargets, activeTarget, map);
+    const bindMapHandle = (texture: GlTexture | null, kind: string) => {
       if (texture === null) return null;
       if (!mapUnitActive) {
         gl.activeTexture(GL.TEXTURE0 + MAP_TEXTURE_UNIT);
@@ -2136,6 +2153,8 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
       textureBound = true;
       return texture;
     };
+    const bindBaseMap = (map: CacheableTexture | null, kind: string) =>
+      bindMapHandle(frameTexture(map), kind);
     let surfaceUnits = 0;
     const bindSurfaceTexture: BindStandardTexture = (unit, source) => {
       if (source.disposed) return false;
@@ -2143,12 +2162,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
       gl.activeTexture(GL.TEXTURE0 + unit);
       mapUnitActive = false;
       surfaceUnits |= 1 << unit;
-      const texture = resolveTexture(
-        textures,
-        renderTargets,
-        activeTarget,
-        source,
-      );
+      const texture = frameTexture(source);
       if (!texture) return false;
       gl.bindTexture(GL.TEXTURE_2D, texture);
       return true;
@@ -2269,6 +2283,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
           sceneLights,
           unionViewLayerMask(views),
           views[0]?.camera ?? null,
+          this.shadowMapCapture?.owners,
         );
         if (sceneLights.shadowExtended && !this.#shadowAtlasCompiled) {
           degradeToSingleShadowMap(sceneLights);
@@ -2321,6 +2336,11 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
           gl.bindFramebuffer(GL.FRAMEBUFFER, surface?.framebuffer ?? null);
         }
       }
+      this.shadowMapCapture?.publish(
+        shadowRecord ? this.#shadowTarget : null,
+        sceneLights,
+        false,
+      );
       // Whether the shaded pipelines may compare against a map this frame: the
       // light asked *and* the backend actually produced one. A shadow target
       // GL would not allocate skips the shadow, never the frame (§61).
@@ -2563,15 +2583,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
             if (batch !== null) {
               // §55 and §57 resolve their texture from different fields; the
               // batch carries whichever one its material named (`batch.ts`).
-              const batchTexture =
-                batch.texture === null
-                  ? null
-                  : resolveTexture(
-                      textures,
-                      renderTargets,
-                      activeTarget,
-                      batch.texture,
-                    );
+              const batchTexture = frameTexture(batch.texture);
               // A sprite whose texture will not resolve is skipped, exactly as
               // the unbatched sprite path skips it — one rule, applied to the
               // whole run because the run shares the material that named it. An
@@ -2600,22 +2612,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
                   // the field.
                   batch.clip ?? null,
                 );
-                if (batchTexture !== null) {
-                  if (!mapUnitActive) {
-                    gl.activeTexture(GL.TEXTURE0 + MAP_TEXTURE_UNIT);
-                    mapUnitActive = true;
-                    boundMapTexture = null;
-                  }
-                  if (
-                    boundMapTexture !== batchTexture ||
-                    boundMapKind !== activeKind
-                  ) {
-                    gl.bindTexture(GL.TEXTURE_2D, batchTexture);
-                    boundMapTexture = batchTexture;
-                    boundMapKind = activeKind;
-                  }
-                  textureBound = true;
-                }
+                bindMapHandle(batchTexture, activeKind);
                 batching.draw(gl, program, batch, batchTexture !== null);
                 if (statistics !== null) {
                   // One draw call for `batch.items` items — which is exactly
@@ -2730,14 +2727,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
                 // The same per-view state the lit branch uploads, through the
                 // same shared uniform classes, so the skip rules agree.
                 skinnedProgram.setViewProjection(viewProjection);
-                skinnedProgram.setAmbientLight(sceneLights.ambientColor);
-                skinnedProgram.setHemisphereLight(sceneLights);
-                skinnedProgram.setDirectionalLight(
-                  sceneLights.direction,
-                  sceneLights.directionalColor,
-                );
-                skinnedProgram.setPunctualLights(sceneLights);
-                skinnedProgram.setShadow(sceneLights);
+                applyViewLights(skinnedProgram);
                 if (skinnedTextured) {
                   skinnedTexLitViewUploaded = true;
                 } else {
@@ -2910,10 +2900,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
                 item.particleTexture !== undefined &&
                 item.particleTexture !== true
               ) {
-                const map = resolveTexture(
-                  textures,
-                  renderTargets,
-                  activeTarget,
+                const map = frameTexture(
                   item.particleTexture as CacheableTexture,
                 );
                 if (map !== null) {
@@ -3084,14 +3071,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
                   : !morphLitViewUploaded
               ) {
                 morphLit.setViewProjection(viewProjection);
-                morphLit.setAmbientLight(sceneLights.ambientColor);
-                morphLit.setHemisphereLight(sceneLights);
-                morphLit.setDirectionalLight(
-                  sceneLights.direction,
-                  sceneLights.directionalColor,
-                );
-                morphLit.setPunctualLights(sceneLights);
-                morphLit.setShadow(sceneLights);
+                applyViewLights(morphLit);
                 if (multi) {
                   morphNViewMask |= litViewBit;
                 } else {
@@ -3160,12 +3140,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
 
           if (isSpriteItem(item)) {
             const material = item.material;
-            const texture = resolveTexture(
-              textures,
-              renderTargets,
-              activeTarget,
-              material.texture,
-            );
+            const texture = frameTexture(material.texture);
             if (texture === null) {
               continue;
             }
@@ -3223,19 +3198,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               // directional light uploads black `lightColor`, which zeroes the
               // Lambert term in the shader (no variants, no branch here).
               lp.setViewProjection(viewProjection);
-              lp.setAmbientLight(sceneLights.ambientColor);
-              lp.setHemisphereLight(sceneLights);
-              lp.setDirectionalLight(
-                sceneLights.direction,
-                sceneLights.directionalColor,
-              );
-              // §68's point and spot lights (R-17). A scene with none issues
-              // no call here at all — see `PunctualLightUniforms`.
-              lp.setPunctualLights(sceneLights);
-              // §69's shadow matrix, biases and tap size (R-18). A frame in
-              // which nothing casts issues no call here at all — see
-              // `ShadowUniforms`.
-              lp.setShadow(sceneLights);
+              applyViewLights(lp);
               if (instLit === null) litViewUploaded = true;
               else instLitViewUploaded = true;
             }
@@ -3313,23 +3276,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               mapUnitActive = true;
               boundMapTexture = null;
             }
-            const standardTexture = resolveTexture(
-              textures,
-              renderTargets,
-              activeTarget,
-              standardMap,
-            );
-            if (standardTexture !== null) {
-              if (
-                boundMapTexture !== standardTexture ||
-                boundMapKind !== activeKind
-              ) {
-                gl.bindTexture(GL.TEXTURE_2D, standardTexture);
-                boundMapTexture = standardTexture;
-                boundMapKind = activeKind;
-              }
-              textureBound = true;
-            }
+            const standardTexture = bindBaseMap(standardMap, activeKind);
             baseStandard.applyMaterial(
               standardProgram,
               item.material,
