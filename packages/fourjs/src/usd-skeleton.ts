@@ -16,7 +16,7 @@ function matrix(v: UsdValue) {
     throw new Error("Invalid USD skeleton matrix.");
   return new Matrix4().fromArray(v.flatMap((row) => usdNumbers(row, 4)));
 }
-function inherited(asset: UsdAsset, prim: UsdPrim, key: string) {
+export function inherited(asset: UsdAsset, prim: UsdPrim, key: string) {
   let path = prim.path;
   while (path) {
     const value = asset.prims.get(path)?.properties.get(key)?.value;
@@ -42,11 +42,10 @@ export function usdSkeletons(
   for (const prim of asset.prims.values()) {
     const node = nodes.get(prim.path);
     if (prim.typeName !== "Skeleton" || !node) continue;
-    const joints = tokens(property(prim, "joints")),
+    const joints = tokens(property(prim, "joints") ?? []),
       rest = property(prim, "restTransforms"),
       bind = property(prim, "bindTransforms");
     if (
-      !joints.length ||
       new Set(joints).size !== joints.length ||
       (rest !== undefined &&
         (!Array.isArray(rest) || rest.length !== joints.length)) ||
@@ -81,7 +80,7 @@ export function usdSkeletons(
     if (typeof target !== "string") continue;
     const anim = asset.prims.get(target);
     if (!anim) throw new Error("Missing USD skeletal animation.");
-    const order = tokens(property(anim, "joints")).map((name) =>
+    const order = tokens(property(anim, "joints") ?? []).map((name) =>
         byName.get(name),
       ),
       samples = usdSamples(anim);

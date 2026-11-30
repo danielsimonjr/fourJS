@@ -1,0 +1,198 @@
+import { readFile } from "node:fs/promises";
+import {
+  AnimationClip,
+  AnimationTrack,
+  numberAdapter,
+  vector3Adapter,
+} from "@fourjs/animation";
+import { createUsdLoader } from "@fourjs/assets";
+import { BufferGeometry } from "@fourjs/geometry";
+import { StandardMaterial } from "@fourjs/materials";
+import { Vector3 } from "@fourjs/math";
+import { Mesh } from "@fourjs/render";
+import { Bone, Group, MorphWeights, Skeleton } from "@fourjs/scene";
+import { expect, it } from "vitest";
+import { instantiateUsd } from "../src/usd.js";
+import { exportMeshSceneUsdz } from "../src/usdz.js";
+
+function fixture(skin: boolean) {
+  const positions = Float32Array.of(0, 0, 0, 1, 0, 0, 0, 1, 0),
+    normals = Float32Array.of(0, 0, 1, 0, 0, 1, 0, 0, 1);
+  const g = new BufferGeometry({
+    positions,
+    normals,
+    indices: Uint16Array.of(0, 1, 2, 2, 0, 1),
+    positions1: positions.map((v, i) => v + (i % 3 === 2 ? 1 : 0)),
+    normals1: normals.map((v, i) => v + (i % 3 === 1 ? 0.5 : 0)),
+    extraMorphTargets: [
+      { positions: positions.map((v, i) => v + (i % 3 === 0 ? 2 : 0)) },
+    ],
+    joints: skin ? new Uint16Array(12) : undefined,
+    weights: skin
+      ? Float32Array.of(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+      : undefined,
+  });
+  g.addGroup(0, 3, 0);
+  g.addGroup(3, 3, 1);
+  const mesh = new Mesh(g, [new StandardMaterial(), new StandardMaterial()]);
+  mesh.addComponent(new MorphWeights([0, 0.25]));
+  const root = new Group();
+  root.add(mesh);
+  const b = new Bone();
+  if (skin) {
+    root.add(b);
+    mesh.skeleton = new Skeleton([b]);
+  }
+  const clip = new AnimationClip({
+    name: "expression",
+    tracks: [
+      ...(skin
+        ? [
+            new AnimationTrack({
+              path: "nodes.0.transform.position",
+              adapter: vector3Adapter,
+              times: [0, 1],
+              values: [new Vector3(), new Vector3(0, 2, 0)],
+            }),
+          ]
+        : []),
+      new AnimationTrack({
+        path: "morphTargetWeights.0",
+        adapter: numberAdapter,
+        times: [0, 1],
+        values: [0, 1],
+      }),
+    ],
+  });
+  return exportMeshSceneUsdz(root, {
+    animation: { clip, target: mesh, nodes: [b] },
+  });
+}
+
+it.each([false, true])(
+  "round-trips two weighted material draws with normal offsets and optional joint binding (%s)",
+  async (skin) => {
+    const bytes = fixture(skin);
+    const scene = instantiateUsd(
+      await createUsdLoader().load(new Response(bytes), "expression.usdz"),
+    );
+    expect(scene.meshes).toHaveLength(2);
+    scene.timeline.setTime(0.5);
+    for (const m of scene.meshes) {
+      expect([...m.morphTargetWeights!]).toEqual([0.5, 0.25]);
+      expect(m.bindGeometry.positions1![2]).toBe(1);
+      expect(m.bindGeometry.normals1![1]).toBe(0.5);
+      expect(m.bindGeometry.extraMorphTargets![0].positions[0]).toBe(
+        m.bindGeometry.positions[0] + 2,
+      );
+      expect([...m.geometry.positions]).toEqual(
+        Array.from(
+          m.bindGeometry.positions,
+          (v, i) => v + (i % 3 === 1 ? Number(skin) : 0.5),
+        ),
+      );
+      expect(!!m.skeleton).toBe(skin);
+    }
+    scene.dispose();
+  },
+);
+
+const sparse = await readFile(
+  new URL("./fixtures/usd/sparse-shapes.usda", import.meta.url),
+  "utf8",
+);
+const load = async (text: string) =>
+  instantiateUsd(
+    await createUsdLoader().load(new Response(text), "sparse.usda"),
+  );
+it("reads an OpenUSD-authored sparse target and remaps the animation token order", async () => {
+  const scene = await load(sparse);
+  scene.timeline.setTime(0.75);
+  const m = scene.meshes[0];
+  expect([...m.morphTargetWeights!]).toEqual([0.75]);
+  expect([...m.bindGeometry.positions1!]).toEqual([0, 1, 0, 0, 0, 0, 1, 2, 0]);
+  expect(m.metadata.usdBlendShapes).toEqual(["Smile"]);
+  const archived = exportMeshSceneUsdz(scene.scene);
+  const reload = instantiateUsd(
+    await createUsdLoader().load(new Response(archived), "static.usdz"),
+  );
+  expect(reload.meshes[0].metadata.usdBlendShapes).toEqual(["Smile"]);
+  expect([...reload.meshes[0].morphTargetWeights!]).toEqual([0.75]);
+  scene.dispose();
+  reload.dispose();
+});
+
+it.each([
+  ["pointIndices = [1]", "pointIndices = [3]", "point indices"],
+  ["offsets = [(0, 2, 0)]", "offsets = []", "offset count"],
+  [
+    "skel:blendShapeTargets = </Actor/Smile>",
+    "skel:blendShapeTargets = </Actor/Absent>",
+    "Missing USD BlendShape",
+  ],
+  [
+    'skel:blendShapes = ["Smile"]',
+    'skel:blendShapes = ["Smile","Smile"]',
+    "count or ordering",
+  ],
+  [
+    "uniform int[] pointIndices = [1]",
+    "float inbetweens:half = 0.5",
+    "in-between",
+  ],
+])(
+  "rejects malformed or unrepresentable authored shape data (%s)",
+  async (from, to, message) => {
+    await expect(load(sparse.replace(from, to))).rejects.toThrow(message);
+  },
+);
+
+it("preserves mixed stepped and curved channels on a shared weight timeline", async () => {
+  const scene = await load(sparse);
+  const m = scene.meshes[0];
+  const make = (interpolation: "step" | "cubic") =>
+    new AnimationClip({
+      name: "motion",
+      tracks: [
+        new AnimationTrack({
+          path: "morphTargetWeights.0",
+          adapter: numberAdapter,
+          interpolation,
+          times: [0, 1, 2],
+          values: [0, 1, 0.5],
+        }),
+      ],
+    });
+  for (const mode of ["step", "cubic"] as const) {
+    const clip = make(mode);
+    const bytes = exportMeshSceneUsdz(m, {
+      animation: { clip },
+      animationSampleRate: 4,
+    });
+    const out = instantiateUsd(
+      await createUsdLoader().load(new Response(bytes), "weight.usdz"),
+    );
+    out.timeline.setTime(0.75);
+    expect(out.meshes[0].morphTargetWeights![0]).toBeCloseTo(
+      Number(clip.tracks[0].sample(0.75, 0)),
+    );
+    out.dispose();
+  }
+  expect(() =>
+    exportMeshSceneUsdz(m, {
+      animation: { clip: make("cubic") },
+      animationSampleRate: 1e8,
+    }),
+  ).toThrow("sample limit");
+  m.metadata.usdBlendShapes = ["Smile", "Duplicate"];
+  expect(() => exportMeshSceneUsdz(m)).toThrow("shape names");
+  scene.dispose();
+});
+
+it("keeps unanimated targets available with zero influence when no source is bound", async () => {
+  const asset = await load(
+    sparse.replace("rel skel:animationSource = </Actor/Animation>", ""),
+  );
+  expect([...asset.meshes[0].morphTargetWeights!]).toEqual([0]);
+  asset.dispose();
+});

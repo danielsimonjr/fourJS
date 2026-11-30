@@ -1,3 +1,4 @@
+import { usdExportShapes } from "./usdz-blend-shapes.js";
 import { writeUsdRig, usdSkinBindings } from "./usdz-skeleton.js";
 import {
   geometryPrimitiveRange,
@@ -87,18 +88,57 @@ export function exportMeshSceneUsdz(
     NonNullable<Mesh["skeleton"]>,
     ReturnType<typeof writeUsdRig>
   >();
+  const shapeBindings = new Map<
+    Node,
+    {
+      rig: ReturnType<typeof writeUsdRig>;
+      shapes: NonNullable<ReturnType<typeof usdExportShapes>>;
+    }
+  >();
+  const definitions: string[] = [];
+  let rigCount = 0;
   root.traverse((node) => {
-    if (node instanceof Mesh && node.skeleton && !rigs.has(node.skeleton))
-      rigs.set(
-        node.skeleton,
-        writeUsdRig(
+    if (!(node instanceof Mesh)) return;
+    const rate = options.animationSampleRate ?? 60;
+    const shapes = usdExportShapes(
+      node,
+      animated?.morphs.get(node as Mesh),
+      rate,
+    );
+    if (!shapes && (!node.skeleton || rigs.has(node.skeleton))) return;
+    const name = "Rig" + rigCount++,
+      path = "/Scene/" + name;
+    const rig = node.skeleton
+      ? writeUsdRig(
           root,
           node.skeleton,
-          "Rig" + rigs.size,
+          name,
           animated?.channels,
-          options.animationSampleRate ?? 60,
-        ),
-      );
+          rate,
+          shapes?.animation,
+        )
+      : {
+          lines: [
+            'def Skeleton "' +
+              name +
+              '" (prepend apiSchemas = ["SkelBindingAPI"])',
+            "{",
+            "uniform token[] joints = []",
+            "uniform matrix4d[] restTransforms = []",
+            "uniform matrix4d[] bindTransforms = []",
+            "rel skel:animationSource = <" + path + "/Animation>",
+            'def SkelAnimation "Animation"',
+            "{",
+            ...shapes!.animation,
+            "}",
+            "}",
+          ],
+          path,
+          sourceNames: [],
+        };
+    if (shapes) shapeBindings.set(node, { shapes, rig });
+    else if (node.skeleton) rigs.set(node.skeleton, rig);
+    for (const line of rig.lines) definitions.push(line);
   });
   const lines = [
     "#usda 1.0",
@@ -114,7 +154,7 @@ export function exportMeshSceneUsdz(
       : []),
     '    upAxis = "Y"',
     ")",
-    rigs.size ? 'def SkelRoot "Scene"' : 'def Xform "Scene"',
+    rigCount ? 'def SkelRoot "Scene"' : 'def Xform "Scene"',
     "{",
   ];
   if (options.anchoring) {
@@ -202,22 +242,32 @@ export function exportMeshSceneUsdz(
         const { order, faces } = drawStreams(g, range);
         const suffix = index ? String(index) : "";
         const schema = triangles ? "Mesh" : curves ? "BasisCurves" : "Points";
+        const shape =
+          node instanceof Mesh ? shapeBindings.get(node) : undefined;
         const rig =
           node instanceof Mesh && node.skeleton
-            ? rigs.get(node.skeleton)
+            ? (shape?.rig ?? rigs.get(node.skeleton))
             : undefined;
         lines.push(
           "def " +
             schema +
             ' "Geometry' +
             suffix +
-            (rig
+            (rig || shape
               ? '" (prepend apiSchemas = ["MaterialBindingAPI","SkelBindingAPI"])'
               : '" (prepend apiSchemas = ["MaterialBindingAPI"])'),
           "{",
           "point3f[] points = [" + tuples(g.positions, 3, order) + "]",
         );
         if (rig) lines.push(...usdSkinBindings(g, order, rig));
+        if (shape) {
+          if (!rig) lines.push("rel skel:skeleton = <" + shape.rig.path + ">");
+          for (const line of shape.shapes.bindings(
+            path + "/Geometry" + suffix,
+            order,
+          ))
+            lines.push(line);
+        }
         if (triangles)
           lines.push(
             'uniform token subdivisionScheme = "none"',
@@ -323,7 +373,7 @@ export function exportMeshSceneUsdz(
     for (const child of node.children) visit(child, path);
     lines.push("}");
   }
-  for (const rig of rigs.values()) lines.push(...rig.lines);
+  for (const line of definitions) lines.push(line);
   visit(root, "/Scene");
   lines.push("}", "");
   return packageUsdz([
