@@ -1,5 +1,4 @@
 import { ModelBudget, modelError } from "./model-package.js";
-import type { FbxMesh } from "./fbx.js";
 
 /** Four normalized influences per original mesh control point, and the cluster bind transforms in joint order. */
 export interface FbxSkin {
@@ -48,7 +47,7 @@ export class FbxSkinTable {
     }
   }
   finish(
-    meshes: readonly FbxMesh[],
+    meshes: ReadonlyArray<{ id: string; positions: Float32Array }>,
     models: ReadonlySet<string>,
     edges: readonly (readonly [string, string])[],
   ) {

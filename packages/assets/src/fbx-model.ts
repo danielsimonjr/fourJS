@@ -86,7 +86,7 @@ export class FbxModelTable {
   readonly animations: FbxAnimationTable;
   readonly textures: FbxTextureTable;
   readonly deformations: FbxSkinTable;
-  skins(meshes: readonly import("./fbx.js").FbxMesh[]) {
+  skins(meshes: ReadonlyArray<{ id: string; positions: Float32Array }>) {
     return this.deformations.finish(
       meshes,
       new Set(this.models.keys()),
