@@ -1,7 +1,10 @@
 import * as THREE from "three";
+import { CityGenerator } from "three/addons/generators/CityGenerator.js";
 import { ForestGenerator } from "three/addons/generators/ForestGenerator.js";
 import { TerrainGenerator } from "three/addons/generators/TerrainGenerator.js";
 import {
+  generateCity,
+  boxGeometry,
   forestCanopyGeometry,
   placeForest,
   generateTerrain,
@@ -18,34 +21,32 @@ import {
   resolveWorldTransforms,
 } from "@fourjs/scene";
 
-/** Compares the complete foreground mask of a repeated seeded forest at native and r187 placements. */
-export async function probeGeneratedForest(
-  backend: "webgl" | "webgpu",
-  terrainVisible = false,
+type Backend = "webgl" | "webgpu";
+async function compareGeneratedMesh(
+  backend: Backend,
+  object: THREE.Object3D,
+  g: ReturnType<typeof boxGeometry>,
+  transforms: Float32Array,
+  extent: number,
+  targetY: number,
 ) {
-  const source = new TerrainGenerator({ size: 40, segments: 12, seed: 81 });
-  const referenceTerrain = source.build();
-  const nativeTerrain = generateTerrain(source.parameters);
-  const options = {
-    count: 31,
-    seed: 87,
-    minSlope: 0,
-    altitudeMin: 0,
-    altitudeMax: 1,
-  };
-  const forest = new ForestGenerator(options),
-    group = forest.build(source);
   const ref = new THREE.WebGLRenderer(),
-    rt = new THREE.WebGLRenderTarget(80, 80);
-  const flat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-  forest.mesh!.material = flat;
-  const rc = new THREE.OrthographicCamera(-23, 23, 23, -23, 0.1, 150),
+    rt = new THREE.WebGLRenderTarget(80, 80),
+    flat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  object.traverse((o) => {
+    if (o instanceof THREE.Mesh) o.material = flat;
+  });
+  const rc = new THREE.OrthographicCamera(
+      -extent,
+      extent,
+      extent,
+      -extent,
+      0.1,
+      500,
+    ),
     rs = new THREE.Scene();
-  rc.position.z = 75;
-  if (terrainVisible) {
-    (referenceTerrain.children[0] as THREE.Mesh).material = flat;
-    rs.add(referenceTerrain);
-  } else rs.add(group);
+  rc.position.set(0.37, targetY + 0.21, 200);
+  rs.add(object);
   ref.setRenderTarget(rt);
   ref.render(rs, rc);
   const expected = new Uint8Array(80 * 80 * 4);
@@ -56,28 +57,25 @@ export async function probeGeneratedForest(
   renderer.resize(80, 80);
   const scene = new Scene(),
     camera = new OrthographicCamera({
-      left: -23,
-      right: 23,
-      top: 23,
-      bottom: -23,
+      left: -extent,
+      right: extent,
+      top: extent,
+      bottom: -extent,
       near: 0.1,
-      far: 150,
+      far: 500,
     });
-  camera.position.set(0, 0, 75);
+  camera.position.set(0.37, targetY + 0.21, 200);
   camera.updateProjectionMatrix();
   resolveWorldTransforms(camera);
   const target = new RenderTarget({ width: 80, height: 80 }),
-    g = forestCanopyGeometry(),
-    m = new UnlitMaterial({ color: [1, 1, 1, 1] });
+    m = new UnlitMaterial({ color: [1, 1, 1, 1] }),
+    mat = new Matrix4();
   try {
-    if (terrainVisible) scene.add(new Mesh(nativeTerrain.geometry, m));
-    const placement = placeForest(nativeTerrain, options),
-      mat = new Matrix4();
-    for (let i = 0; !terrainVisible && i < placement.count; i++) {
-      const tree = new Mesh(g, m);
-      tree.transform.matrixAutoUpdate = false;
-      tree.transform.setLocalMatrix(mat.fromArray(placement.matrices, i * 16));
-      scene.add(tree);
+    for (let i = 0; i < transforms.length; i += 16) {
+      const mesh = new Mesh(g, m);
+      mesh.transform.matrixAutoUpdate = false;
+      mesh.transform.setLocalMatrix(mat.fromArray(transforms, i));
+      scene.add(mesh);
     }
     resolveWorldTransforms(scene);
     renderer.render(
@@ -97,12 +95,72 @@ export async function probeGeneratedForest(
   } finally {
     target.dispose();
     renderer.dispose();
+    rt.dispose();
+    flat.dispose();
+    ref.dispose();
+  }
+}
+/** Compares full forest or terrain foreground masks against r187. */
+export async function probeGeneratedForest(
+  backend: Backend,
+  terrainVisible = false,
+) {
+  const source = new TerrainGenerator({ size: 40, segments: 12, seed: 81 }),
+    terrain = source.build(),
+    nativeTerrain = generateTerrain(source.parameters);
+  const options = {
+    count: 31,
+    seed: 87,
+    minSlope: 0,
+    altitudeMin: 0,
+    altitudeMax: 1,
+  };
+  const forest = new ForestGenerator(options),
+    g = forestCanopyGeometry();
+  try {
+    if (terrainVisible)
+      return await compareGeneratedMesh(
+        backend,
+        terrain,
+        nativeTerrain.geometry,
+        Float32Array.from(new Matrix4().elements),
+        23,
+        0,
+      );
+    return await compareGeneratedMesh(
+      backend,
+      forest.build(source),
+      g,
+      placeForest(nativeTerrain, options).matrices,
+      23,
+      0,
+    );
+  } finally {
     g.dispose();
     nativeTerrain.geometry.dispose();
     forest.dispose();
     source.dispose();
-    rt.dispose();
-    flat.dispose();
-    ref.dispose();
+  }
+}
+/** Compares native seeded tower boxes to the r187 CityGenerator GI proxy. */
+export async function probeCityProxy(backend: Backend) {
+  const options = { seed: 8, lotsX: 2, lotsZ: 1, blocksX: 2, blocksZ: 1 };
+  const source = new CityGenerator(options);
+  source.build();
+  const proxy = source.buildProxy(),
+    g = boxGeometry();
+  try {
+    return await compareGeneratedMesh(
+      backend,
+      proxy,
+      g,
+      generateCity(options).proxyMatrices,
+      85,
+      65,
+    );
+  } finally {
+    g.dispose();
+    proxy.geometry.dispose();
+    source.dispose();
   }
 }
