@@ -102,6 +102,10 @@ export {
   type BokehOptions,
   type DepthOfFieldOptions,
 } from "./depth-of-field.js";
+export {
+  createDepthLimitedBlurPass,
+  type DepthLimitedBlurOptions,
+} from "./depth-limited-blur.js";
 export { createMipDepthOfFieldEffect } from "./mip-depth-of-field.js";
 export {
   createOpticalBokehPass,

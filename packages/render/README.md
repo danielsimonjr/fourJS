@@ -242,6 +242,8 @@ Use `new StereoCamera({ aspect: 1 })` for full-frame eye targets. Update the rig
 
 `createImageEdgeEffect(filter, source.width, source.height)` produces an opaque grayscale edge map for `renderer.renderEffect`. Choose `"sobel"` for the gradient of the red channel, or `"frei-chen"` for edges relative to the total energy of the local RGB neighborhood. Both sample adjacent source texels on WebGL and WebGPU.
 
+`createDepthLimitedBlurPass({source, camera, target, depthCutoff, weights, offsets})` filters all four color channels using arbitrary pixel offsets and weights. Each side stops independently upon crossing the view-space depth cutoff. Pixels at the far plane preserve the target contents.
+
 `createMipDepthOfFieldEffect(color, focus, maxBlur, useDepthAttachment)` biases the mip level of a borrowed 2D color texture by twice the blur factor times the distance between sampled depth and focus. Use a mipmap minification filter. The pass reads the source color’s red channel by default, or the source depth attachment when selected, and writes opaque RGB.
 
 `createBokehPass({source, camera, target, focusDistance, aperture, maxBlur})` filters a scene color/depth target with a 41-tap aperture. Focus distance is in world units. Signed defocus and horizontal UV blur limits scale the four rings, while aspect defaults to the source target’s current width divided by height.
