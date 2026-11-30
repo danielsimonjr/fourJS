@@ -128,6 +128,10 @@ function resolveNode(node: Node): boolean {
   const transform = node.transform;
   transform.updateLocalMatrix();
 
+  if (!transform.matrixWorldAutoUpdate) {
+    records.delete(transform);
+    return false;
+  }
   const record = records.get(transform);
   if (!isStale(node, record)) {
     return false;

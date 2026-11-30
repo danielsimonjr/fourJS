@@ -118,6 +118,17 @@ export class Transform {
    */
   matrixAutoUpdate = true;
 
+  /** Controls whether scene resolution derives the world matrix from the local matrix and parent. */
+  matrixWorldAutoUpdate = true;
+
+  /** Selects manual world mode and supplies the matrix used by descendant transforms. */
+  setWorldMatrix(value: Matrix4): void {
+    this.matrixWorldAutoUpdate = false;
+    this.worldMatrix.copy(value);
+    this.markDirty();
+    this.worldVersion += 1;
+  }
+
   /**
    * Version stamp the resolver writes after resolving
    * {@link Transform.worldMatrix}, so callers can tell a resolved world matrix

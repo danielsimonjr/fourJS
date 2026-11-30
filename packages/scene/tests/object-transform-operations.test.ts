@@ -157,3 +157,38 @@ describe("r187 nested Object3D rigs", () => {
     expect(findNodesByProperty(root, "name", "none")).toEqual([]);
   });
 });
+
+it("preserves an authored world matrix and resolves its moving descendants", () => {
+  const root = new Group(),
+    arm = new Group(),
+    tip = new Group();
+  const reference = new THREE.Group(),
+    joint = new THREE.Group(),
+    end = new THREE.Group();
+  root.add(arm);
+  arm.add(tip);
+  reference.add(joint);
+  joint.add(end);
+  arm.position.set(0, 5, 0);
+  joint.position.set(0, 5, 0);
+  const compare = () => {
+    reference.updateMatrixWorld(true);
+    equal(resolveWorldTransform(tip).elements, end.matrixWorld.elements);
+  };
+  compare();
+  joint.matrixWorldAutoUpdate = false;
+  for (const distance of [7, -3]) {
+    joint.matrixWorld.makeTranslation(2, distance, 1);
+    arm.transform.setWorldMatrix(
+      new Matrix4().fromArray(joint.matrixWorld.elements),
+    );
+    root.position.set(distance, 0, 0);
+    reference.position.set(distance, 0, 0);
+    tip.position.set(0, 1, distance);
+    end.position.set(0, 1, distance);
+    compare();
+  }
+  arm.transform.matrixWorldAutoUpdate = true;
+  joint.matrixWorldAutoUpdate = true;
+  compare();
+});
