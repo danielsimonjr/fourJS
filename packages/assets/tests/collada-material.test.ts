@@ -69,3 +69,37 @@ it("rejects invalid material resources, parameters and UV sets", async () => {
   ])
     await expect(load(xml.replace(a, b))).rejects.toThrow();
 });
+it("preserves direct image paths, ignores extension parameters and skips effects outside the common profile", async () => {
+  const direct = xml
+    .replace('texture="tex"', 'texture="pic"')
+    .replace("<ref>maps/a.png</ref>", "maps/a.png")
+    .replace(
+      "<blinn>",
+      "<blinn><extra/><ambient><float3>1 2 3</float3></ambient>",
+    )
+    .replace("<technique>", "<newparam/><technique>")
+    .replace('input_set="2"', "")
+    .replace(
+      "</instance_material>",
+      '<bind_vertex_input semantic="n" input_semantic="NORMAL"/></instance_material>',
+    );
+  const scene = await load(direct);
+  expect(scene.materials.get("m")!.channels.get("ambient")).toEqual([1, 2, 3]);
+  expect(scene.materials.get("m")!.channels.get("diffuse")).toMatchObject({
+    uri: "maps/a.png",
+  });
+  expect(
+    scene.nodes[0].geometries[0].textureCoordinates.get("s")?.get("uv"),
+  ).toBe(0);
+  expect(
+    (await load(xml.replaceAll("profile_COMMON", "profile_GLSL"))).materials
+      .size,
+  ).toBe(0);
+  for (const invalid of [
+    xml.replace(image, image + image),
+    xml.replace('image id="pic"', "image"),
+    xml.replaceAll("blinn", "unsupported"),
+    xml.replace("<source>surf</source>", "<source>missing</source>"),
+  ])
+    await expect(load(invalid)).rejects.toThrow();
+});

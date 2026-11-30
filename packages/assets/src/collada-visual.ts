@@ -1,4 +1,9 @@
 import {
+  readColladaSkins,
+  type ColladaSkin,
+  type ColladaSkinInstance,
+} from "./collada-skin.js";
+import {
   readColladaMaterials,
   type ColladaMaterial,
 } from "./collada-material.js";
@@ -42,6 +47,7 @@ export interface ColladaSceneNode {
   matrix: Float32Array;
   cameras: ColladaCamera[];
   lights: ColladaLight[];
+  skins: ColladaSkinInstance[];
   morphs: ColladaMorph[];
   geometries: ColladaGeometryInstance[];
   children: ColladaSceneNode[];
@@ -52,6 +58,7 @@ export interface ColladaScene {
   animations: readonly ColladaAnimationClip[];
   cameras: ReadonlyMap<string, ColladaCamera>;
   lights: ReadonlyMap<string, ColladaLight>;
+  skins: ReadonlyMap<string, ColladaSkin>;
   morphs: ReadonlyMap<string, ColladaMorph>;
   scene: string;
   metersPerUnit: number;
@@ -124,6 +131,16 @@ function transform(kind: string, v: readonly number[]) {
   }
   return m;
 }
+function bindings(part: Element, budget: ModelBudget) {
+  const materials = new Map<string, string>();
+  for (const binding of children(part, "bind_material")
+    .flatMap((b) => children(b, "technique_common"))
+    .flatMap((b) => children(b, "instance_material"))) {
+    budget.take(64);
+    materials.set(binding.attrs.symbol, local(binding.attrs.target));
+  }
+  return materials;
+}
 /** Instantiate the active visual scene and resolve its shared asset libraries. */
 export function buildVisualScene(
   root: Element,
@@ -163,6 +180,7 @@ export function buildVisualScene(
   for (const container of [...scenes, ...children(root, "library_nodes")])
     register(container);
   const morphs = readColladaMorphs(root, positions, budget);
+  const skins = readColladaSkins(root, positions, morphs, budget);
   const optics = readColladaOptics(root, budget);
   const ancestors = new Set<Element>();
   function instantiate(el: Element): ColladaSceneNode {
@@ -179,6 +197,7 @@ export function buildVisualScene(
       transforms: [],
       geometries: [],
       morphs: [],
+      skins: [],
       cameras: [],
       lights: [],
       children: [],
@@ -203,7 +222,17 @@ export function buildVisualScene(
         node.children.push(instantiate(target));
       } else if (part.name === "instance_controller") {
         const m = morphs.get(local(part.attrs.url));
-        if (m) {
+        const skin = skins.get(local(part.attrs.url));
+        if (skin) {
+          budget.take(64);
+          node.skins.push({
+            skin,
+            skeletons: children(part, "skeleton").map((e) =>
+              local(e.text.trim()),
+            ),
+            materials: bindings(part, budget),
+          });
+        } else if (m) {
           budget.take(8);
           node.morphs.push(m);
         }
@@ -253,6 +282,7 @@ export function buildVisualScene(
     materials: readColladaMaterials(root, budget),
     ...optics,
     morphs,
+    skins,
     scene,
     metersPerUnit,
     upAxis,
