@@ -242,3 +242,49 @@ p 2`),
     );
   });
 });
+it("triangulates a concave OBJ face in both winding orders with corner-specific UV indices", async () => {
+  const input =
+    "v 0 0 0\nv 3 0 0\nv 3 3 0\nv 1 1 0\nv 0 3 0\nvt 0\nvt .25\nvt .5\nvt .75\nvt 1\n";
+  const corners = ["2/5", "3/4", "4/3", "5/2", "1/1"];
+  for (const sign of [1, -1]) {
+    const face = sign === 1 ? corners : [...corners].reverse();
+    const mesh = await createObjLoader().load(
+      new Response(input + "f " + face.join(" ")),
+      "notch.obj",
+    );
+    const p = mesh.positions;
+    let area = 0;
+    const uv = new Map([
+      ["3,0", 1],
+      ["3,3", 0.75],
+      ["1,1", 0.5],
+      ["0,3", 0.25],
+      ["0,0", 0],
+    ]);
+    for (let i = 0; i < p.length; i += 3)
+      expect(mesh.uvs![(i / 3) * 2]).toBe(uv.get(p[i] + "," + p[i + 1]));
+    for (let i = 0; i < p.length; i += 9) {
+      const cross =
+        sign *
+        ((p[i + 3] - p[i]) * (p[i + 7] - p[i + 1]) -
+          (p[i + 4] - p[i + 1]) * (p[i + 6] - p[i]));
+      expect(cross).toBeGreaterThan(0);
+      area += cross / 2;
+    }
+    expect(area).toBe(6);
+  }
+});
+it("bounds temporary polygon data and reports degenerate polygon input with its OBJ line", async () => {
+  await expect(
+    createObjLoader({ maximumDecodedBytes: 224 }).load(
+      new Response(quad + "\nf 1 2 3 4"),
+      "limited.obj",
+    ),
+  ).rejects.toThrow(/polygon exceeds maximumDecodedBytes/);
+  await expect(
+    createObjLoader().load(
+      new Response("v 0 0 0\nv 1 0 0\nv 2 0 0\nv 3 0 0\nf 1 2 3 4"),
+      "flat.obj",
+    ),
+  ).rejects.toMatchObject({ context: { loader: "obj", line: 5 } });
+});
