@@ -1,4 +1,4 @@
-import type { UsdListEdit } from "./usd-list.js";
+import { applyUsdListEdit, type UsdListEdit } from "./usd-list.js";
 import { ModelBudget, modelError } from "./model-package.js";
 
 /** An authored scalar, tuple, array or dictionary in a USD layer. */
@@ -153,20 +153,47 @@ export function parseUsda(text: string, budget: ModelBudget): UsdLayer {
       ? Number(t)
       : literal(t);
   }
-  function fields(start: string, end: string, depth: number) {
+  const operators: Readonly<Record<string, keyof UsdListEdit>> = {
+    prepend: "prepended",
+    append: "appended",
+    delete: "deleted",
+    add: "added",
+    reorder: "ordered",
+  };
+  function opinion(
+    previous: UsdListEdit | undefined,
+    operator: keyof UsdListEdit,
+    data: UsdValue,
+  ) {
+    const items = Array.isArray(data) ? data : data === null ? [] : [data];
+    const edit: UsdListEdit = { ...previous, [operator]: items };
+    return { edit, value: applyUsdListEdit([], edit) };
+  }
+  function fields(
+    start: string,
+    end: string,
+    depth: number,
+    edits?: Map<string, UsdListEdit>,
+  ) {
     const result = new Map<string, UsdValue>();
     expect(start);
     while (String(token) !== end) {
       let key = "";
+      const operator = operators[token];
       while (token && token !== "=" && token !== end && !key.endsWith(":"))
         key = literal(next());
       if (!key || !token) fail("Incomplete USDA metadata.");
       if (key.endsWith(":")) key = key.slice(0, -1);
       else expect("=");
-      result.set(
-        key,
-        value(depth, ["references", "payload", "subLayers"].includes(key)),
+      const data = value(
+        depth,
+        ["references", "payload", "subLayers"].includes(key),
       );
+      if (edits && operator) {
+        const authored = opinion(edits.get(key), operator, data);
+        edits.set(key, authored.edit);
+        result.set(key, authored.value);
+      } else result.set(key, data);
       if (String(token) === ",") next();
     }
     next();
@@ -199,11 +226,15 @@ export function parseUsda(text: string, budget: ModelBudget): UsdLayer {
     index: Map<string, UsdPrim>,
   ): UsdPrim {
     if (depth > 128) fail("Invalid USD variant nesting.");
+    const metadataListOps = new Map<string, UsdListEdit>();
     const metadata =
-      token === "(" ? fields("(", ")", depth) : new Map<string, UsdValue>();
+      token === "("
+        ? fields("(", ")", depth, metadataListOps)
+        : new Map<string, UsdValue>();
     const properties = new Map<string, UsdProperty>(),
       children: UsdPrim[] = [];
     const result = {
+      ...(metadataListOps.size ? { metadataListOps } : {}),
       specifier,
       typeName,
       name,
@@ -243,6 +274,7 @@ export function parseUsda(text: string, budget: ModelBudget): UsdLayer {
         continue;
       }
       if (!token) fail("Unterminated USD prim " + path);
+      let operator: keyof UsdListEdit | undefined;
       while (
         [
           "custom",
@@ -254,8 +286,10 @@ export function parseUsda(text: string, budget: ModelBudget): UsdLayer {
           "reorder",
           "add",
         ].includes(token)
-      )
+      ) {
+        operator = operators[token] ?? operator;
         next();
+      }
       let type = next();
       if (String(token) === "[") {
         next();
@@ -274,7 +308,23 @@ export function parseUsda(text: string, budget: ModelBudget): UsdLayer {
         String(token) === "("
           ? fields("(", ")", depth)
           : new Map<string, UsdValue>();
-      properties.set(key, { typeName: type, value: authored, metadata: meta });
+      if (operator && authored !== undefined) {
+        const result = opinion(properties.get(key)?.listOp, operator, authored);
+        properties.set(key, {
+          typeName: type,
+          value:
+            !Array.isArray(authored) && result.value.length === 1
+              ? result.value[0]
+              : result.value,
+          metadata: meta,
+          listOp: result.edit,
+        });
+      } else
+        properties.set(key, {
+          typeName: type,
+          value: authored,
+          metadata: meta,
+        });
     }
     next();
     if (variantSets.size) {
