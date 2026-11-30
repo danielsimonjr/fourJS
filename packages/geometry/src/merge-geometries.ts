@@ -4,6 +4,7 @@ import { createIndices } from "./primitive-support.js";
 /** Combines compatible meshes in draw order. Positions stay in their authored local coordinate systems. */
 export function mergeGeometries(
   sources: readonly BufferGeometry[],
+  useGroups = false,
 ): BufferGeometry {
   const first = sources[0];
   if (!first)
@@ -57,7 +58,7 @@ export function mergeGeometries(
       base += source.vertexCount;
     }
   }
-  return new BufferGeometry({
+  const merged = new BufferGeometry({
     mode: first.mode,
     positions: floats((s) => s.positions)!,
     normals: floats((s) => s.normals),
@@ -79,4 +80,12 @@ export function mergeGeometries(
       : undefined,
     indices,
   });
+  if (useGroups) {
+    let start = 0;
+    for (const [materialIndex, source] of sources.entries()) {
+      merged.addGroup(start, source.drawCount, materialIndex);
+      start += source.drawCount;
+    }
+  }
+  return merged;
 }
