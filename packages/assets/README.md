@@ -357,3 +357,7 @@ The loader reads ISO 21496-1 binary and Adobe XMP gain metadata, single- and thr
 ## Wavefront material libraries
 
 Load an MTL file with `createMtlLoader()` and look up each OBJ draw range’s `material` in the returned map. Materials retain authored RGB values, shininess, opacity, optical density and illumination model. Texture bindings preserve filenames relative to the MTL file, UV offsets and scales, clamp mode, bump strength and sample range.
+
+Use `createFbxLoader()` to read object-space mesh definitions from ASCII FBX 7.x.
+Each mesh carries its FBX identifier, name, control-point positions and triangulated
+indices. Scene placement, surface layers, deformers and binary FBX require further decoding.

@@ -378,3 +378,4 @@ export type {
   ColladaJoint,
   ColladaJointBinding,
 } from "./collada-kinematics.js";
+export { createFbxLoader, type FbxMesh } from "./fbx.js";
