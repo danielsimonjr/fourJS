@@ -296,12 +296,14 @@ Add a `SkeletonGuide` for a native skeleton to the scene, then call `guide.updat
 
 `instantiateUsd(asset)` builds a static native scene from authored mesh prims,
 ordered affine transforms and scalar UsdPreviewSurface inputs. It converts
-stage units to metres, preserves face-varying seams, and exposes prims by path.
+stage units to metres, preserves face-varying seams, and exposes prims by path. Mesh faces use their bound GeomSubset materials and retain stronger ancestral bindings.
 
 `instantiateTexturedUsd(asset, { decode, readExternalImage })` also follows
 UsdUVTexture, UsdPrimvarReader_float2 and UsdTransform2d connections. Pass
 the image decoder used by the asset pipeline. Packaged images resolve inside
 the USDZ archive. Standalone layers can resolve images via the optional callback.
+
+Use `instance.timeline.setTime(seconds)` to sample animated affine transforms and visibility at the stage frame rate. Quaternion operations use spherical interpolation. Reset stacks continue to hold world placement when an ancestor animates.
 
 USD camera prims retain perspective or orthographic projection, both aperture
 offsets, and clipping planes. Distant and sphere lights become directional,
