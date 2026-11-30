@@ -339,3 +339,7 @@ export {
   appendRelativePathEllipse,
   type RelativePathEllipseOptions,
 } from "./path-relative-ellipse.js";
+export {
+  serializeThreePath,
+  serializeThreeShape,
+} from "./three-path-writer.js";
