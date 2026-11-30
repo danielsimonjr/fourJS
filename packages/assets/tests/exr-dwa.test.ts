@@ -61,11 +61,13 @@ describe("OpenEXR DWA reference files", () => {
 
 // An isolated constant 8×8 luminance block, encoded using standard deflate for
 // AC and DC with the normal EXR byte-predictor applied to the DC half word.
-function constantBlock(ac: number[] = [0xff00], version = 2) {
+function constantBlock(ac: number[] = [0xff00], version = 2, dc = 0x4900) {
   const words = Buffer.alloc(ac.length * 2);
   ac.forEach((word, i) => words.writeUInt16LE(word, i * 2));
   const encodedAc = deflateSync(words),
-    encodedDc = deflateSync(Uint8Array.of(0, 201));
+    encodedDc = deflateSync(
+      Uint8Array.of(dc & 255, (dc >>> 8) - (dc & 255) + 128),
+    );
   const rules =
     version === 2 ? Uint8Array.of(6, 0, 121, 0, 5, 1) : new Uint8Array();
   const counts = [
@@ -93,11 +95,11 @@ const channel = {
   perceptuallyLinear: true,
   size: 2,
 };
-function decode(block: Uint8Array, budget = 65536) {
+function decode(block: Uint8Array, budget = 65536, perceptuallyLinear = true) {
   return decodeExrDwa(
     block,
     exrPlanes(8, 8, 0, [channel]),
-    [channel],
+    [{ ...channel, perceptuallyLinear }],
     128,
     budget,
   );
@@ -110,6 +112,13 @@ it.each([0, 1, 2])(
     expect([...new Uint16Array(result.buffer)]).toEqual(
       Array<number>(64).fill(encodeFloat16(1.25)),
     );
+  },
+);
+it.each([0x8000, 0x7c00, 0xfc00, 0x7e00])(
+  "maps signed zero and non-finite nonlinear half values to positive zero (%i)",
+  async (bits) => {
+    const raw = await decode(constantBlock(undefined, 2, bits), 65536, false);
+    expect(new Uint16Array(raw.buffer).every((word) => word === 0)).toBe(true);
   },
 );
 it("bounds rule tables, run lengths, inflated dimensions and block counters", async () => {

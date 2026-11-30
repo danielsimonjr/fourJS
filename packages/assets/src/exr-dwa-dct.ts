@@ -42,6 +42,9 @@ for (let sum = 0; sum <= 14; sum++) {
   }
 }
 
+const gamma = Math.fround(2.2);
+const logBase = Math.fround(2.7182818 ** 2.2);
+
 /** DWA converts to half before applying its inverse perceptual transfer. */
 function outputHalf(value: number, nonlinear: boolean): number {
   const bits =
@@ -54,8 +57,10 @@ function outputHalf(value: number, nonlinear: boolean): number {
   const h = decodeFloat16(bits),
     v = Math.abs(h);
   if (!Number.isFinite(v)) return 0;
-  const linear = v <= 1 ? v ** 2.2 : Math.exp(2.2 * (v - 1));
-  return (bits & 0x8000) | (linear >= 65520 ? 0x7c00 : encodeFloat16(linear));
+  const linear = v <= 1 ? v ** gamma : logBase ** (v - 1);
+  return (
+    (h < 0 ? 0x8000 : 0) | (linear >= 65520 ? 0x7c00 : encodeFloat16(linear))
+  );
 }
 
 /** Expands AC zero runs, inverts zig-zag order and applies the separable 8×8 inverse DCT. */
