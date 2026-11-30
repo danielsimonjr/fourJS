@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import {
   buildMeshletLODs,
   BufferGeometry,
-  planeGeometry,
+  icosahedronGeometry,
 } from "@fourjs/geometry";
 import { UnlitMaterial } from "@fourjs/materials";
 import { PerspectiveCamera, OrthographicCamera, Group } from "@fourjs/scene";
@@ -48,18 +48,18 @@ it("submits visible clusters through a native indexed mesh, with independent cam
   expect(data.geometry.disposed).toBe(false);
 });
 it("changes the submitted index stream with projected geometric error in perspective and orthographic views", () => {
-  const data = buildMeshletLODs(planeGeometry(), { ratios: [1, 0.5] });
-  // An isolated quad protects its boundary; supply an explicit authored coarse level.
-  const base = data.levels[0];
-  const pair = { ...data, levels: [base, { ...base, error: 0.1 }] };
-  const draw = new MeshletDraw(pair, new UnlitMaterial()),
+  const data = buildMeshletLODs(icosahedronGeometry({ detail: 2 }), {
+    ratios: [1, 0.5],
+  });
+  const draw = new MeshletDraw(data, new UnlitMaterial()),
     camera = new PerspectiveCamera();
   draw.mesh.transform.position.set(0, 0, -2);
   draw.update(camera, 512);
   expect(draw.level).toBe(0);
   draw.mesh.transform.position.set(0, 0, -200);
-  draw.update(camera, 512);
+  draw.update(camera, 512, { maxPixelError: 4 });
   expect(draw.level).toBe(1);
+  expect(draw.mesh.geometry.drawCount).toBe(data.levels[0].indices.length / 2);
   const ortho = new OrthographicCamera({
     top: 1,
     bottom: -1,
@@ -69,6 +69,6 @@ it("changes the submitted index stream with projected geometric error in perspec
   });
   draw.update(ortho, 512);
   expect(draw.level).toBe(0);
-  draw.update(ortho, 512, { maxPixelError: 30, depthRange: "zero-to-one" });
+  draw.update(ortho, 512, { maxPixelError: 250, depthRange: "zero-to-one" });
   expect(draw.level).toBe(1);
 });
