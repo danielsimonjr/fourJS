@@ -24,6 +24,7 @@ import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 import { expect, test } from "@playwright/test";
+import { loadProbe } from "./fixtures/cube-background-check.js";
 import { build } from "vite";
 
 /** Restates `PORT` in `playwright.config.ts` — the site whose origin is borrowed. */
@@ -196,4 +197,13 @@ test.describe("§77a raster painting on a real driver (RFC 0004)", () => {
         `upper-green ${String(boxCount(second, "upper", 1))}/400`,
     );
   });
+});
+
+test("flake normal map matches every r187 pixel for a seeded rectangular canvas", async ({
+  page,
+}) => {
+  await loadProbe(page, "flake-normal-map-page.ts", "[data-flakes=ready]");
+  const [different, colors] = await page.evaluate(() => window.compareFlakes());
+  expect(different).toBe(0);
+  expect(colors).toBeGreaterThan(100);
 });
