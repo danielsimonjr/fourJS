@@ -521,3 +521,7 @@ VRML appearances can embed `PixelTexture` data directly. Native meshes share its
 and honor independent S/T wrapping and authored UV transforms. Intensity textures modulate the
 material tint, RGB textures supply their own color, and alpha-bearing textures supply opacity.
 The VRML instance disposes embedded textures along with its generated materials and geometry.
+
+`parseThreeMaterial(document, { resolveTexture })` imports Three r187 Basic, Standard and Physical mesh material JSON. The result contains the native `material` and the source `uuid`, `name` and `userData`. Use `createThreeMaterialLoader(options)` with AssetManager for JSON files. The resolver receives each referenced texture UUID and its serialized definition, when available, and supplies caller-owned native storage with matching orientation, sampler and color space. For an Object JSON hierarchy, pass its texture records as `textureDefinitions`.
+
+The importer decodes sRGB hex colors into linear RGB, applies emission and sheen intensities, maps depth, side and stencil state, and preserves representable per-slot UV transforms. Native metallic and roughness sampling shares one texture’s B and G channels. Unsupported authored settings, including independent active metallic/roughness maps, UV shear, wireframe and shader materials, produce a field-specific error.
