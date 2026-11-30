@@ -588,3 +588,41 @@ it("writes r187 static TRS and copyright metadata in a standalone scene", async 
   node.transform.pivot.x = 1;
   expect(() => exportMeshSceneGlb(node, options)).toThrow(/pivot/);
 });
+
+it("matches an r187 node extension plugin and registers only emitted payloads", async () => {
+  const native = new Group(),
+    upstream = new ThreeGroup();
+  native.name = upstream.name = "valve";
+  const pluginName = "VENDOR_valve";
+  const reference = new GLTFExporter();
+  reference.register((writer) => ({
+    writeNode(node, output) {
+      if (node.name === "valve") {
+        output.extensions = { [pluginName]: { ports: 3 } };
+        writer.extensionsUsed[pluginName] = true;
+      }
+    },
+  }));
+  const expected = (await reference.parseAsync(upstream)) as {
+    nodes: unknown[];
+    extensionsUsed: string[];
+  };
+  const options = {
+    nodeExtensionWriters: new Map([
+      [
+        pluginName,
+        (node: Group) => (node.name === "valve" ? { ports: 3 } : undefined),
+      ],
+      ["VENDOR_unused", () => undefined],
+    ]),
+  };
+  const document = JSON.parse(
+    exportMeshSceneGltf(native, options),
+  ) as typeof expected;
+  expect(document.nodes).toMatchObject(expected.nodes);
+  expect(document.extensionsUsed).toEqual(expected.extensionsUsed);
+  native.metadata.gltfExtensions = { [pluginName]: { ports: 4 } };
+  expect(() =>
+    exportMeshSceneGlb(native, { ...options, includeCustomExtensions: true }),
+  ).toThrow(/Duplicate/);
+});

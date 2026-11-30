@@ -229,6 +229,8 @@ export interface GlbMeshNode {
   readonly extras?: unknown;
   /** Optional application-defined glTF node extensions, each carrying a JSON object. */
   readonly customExtensions?: unknown;
+  /** Additional node payloads produced by scene exporter callbacks. */
+  readonly generatedExtensions?: Readonly<Record<string, unknown>>;
   readonly name?: string;
   readonly geometry?: BufferGeometry;
   /** EXT_mesh_gpu_instancing attributes in instance order. TRS streams use floats. */
@@ -1095,12 +1097,10 @@ export function exportMeshHierarchyGlb(
         node.weights.some((v) => !Number.isFinite(v)))
     )
       throw new RangeError("Invalid glTF node morph weights.");
-    const extensions: Record<string, unknown> = {};
-    if (node.customExtensions !== undefined) {
-      const custom = cloneJsonValue(
-        node.customExtensions,
-        "node.customExtensions",
-      );
+    const extensions = Object.create(null) as Record<string, unknown>;
+    for (const source of [node.customExtensions, node.generatedExtensions]) {
+      if (source === undefined) continue;
+      const custom = cloneJsonValue(source, "node.customExtensions");
       if (!custom || typeof custom !== "object" || Array.isArray(custom))
         throw new TypeError("glTF node extensions require an object.");
       for (const [name, payload] of Object.entries(custom)) {
@@ -1108,6 +1108,8 @@ export function exportMeshHierarchyGlb(
           throw new RangeError("Empty or reserved glTF node extension name.");
         if (!payload || typeof payload !== "object" || Array.isArray(payload))
           throw new TypeError("Each glTF extension payload must be an object.");
+        if (Object.hasOwn(extensions, name))
+          throw new RangeError("Duplicate glTF node extension: " + name);
         extensions[name] = payload;
         extensionsUsed.add(name);
       }
