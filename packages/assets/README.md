@@ -221,6 +221,8 @@ edges are unsupported.
 
 `createKtx1TextureLoader({ face, level })` decodes 2D and cubemap surfaces stored as RGB/BGR, RGBA/BGRA or BC1/2/3 or ETC1 blocks. It reads both byte orders and normalizes explicit `KTXOrientation` metadata. Without orientation metadata it preserves the stored row order. Select the sampling color space with the native texture loader's `colorSpace` option.
 
+Load an attached 3D NRRD scalar volume with `createNrrdLoader()`. Raw, hexadecimal, text and gzip payloads retain their signed, unsigned or floating-point scalar type. `sliceNrrd(volume, axis, index)` copies a 2D plane in file-axis order. `nrrdWorldPoint(volume, x, y, z)` maps voxel coordinates into the file's physical space using the recorded origin and direction vectors.
+
 Use `createTdsLoader()` to decode static 3D Studio meshes. Each mesh supplies indexed triangles, optional UVs and a material name for each contiguous index range. Positions use file-space coordinates. Apply the file's `masterScale` once. The local frame and smoothing masks are available separately. Material records include diffuse, specular, opacity and bump texture names with their UV transforms.
 
 Use `createGcodeLoader()` to display linear G0/G1 toolpaths. Both `travel` and `extrusion` feed directly into `BufferGeometry` as independent Z-up line segments in millimetres. Draw a single deposition layer with the vertex ranges in `layers.travelStart` and `layers.extrusionStart`. The parser handles coordinate resets, relative extrusion, inch units, and modal linear moves. Linearize G2/G3 arcs before import.
@@ -228,3 +230,5 @@ Use `createGcodeLoader()` to display linear G0/G1 toolpaths. Both `travel` and `
 Use `createMd2Loader()` to load a Quake II MD2 model with named frames and skin references. Pass the asset directly to `BufferGeometry` for its first pose. To animate any pair of frames, call `asset.sample(first, second, weight, geometry.positions, geometry.normals)` and then `geometry.markDirty()`. Sampling decodes packed keyframes on demand and preserves UV seams.
 
 `exportKtx2({ width, height, data })` stores a native bottom-row-first RGBA image as uncompressed KTX2. It also accepts one or two channels, 3D textures with `depth`, top-row-first images, binary16 bit patterns, and linear float32 samples.
+
+Load PVRTC1-compressed PVR textures with `createPvrLoader()`. Each entry in `faces` contains its mip levels from largest to smallest. The entries retain their compressed bytes for upload on devices that support PVRTC.

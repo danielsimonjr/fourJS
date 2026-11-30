@@ -590,6 +590,8 @@ it("round-trips embedded PNG rows, RGBA channels, sampler reuse and transformed 
     emissiveMap: color,
     metalRoughnessMap: packed,
     normalMap: packed,
+    normalMapFlipY: true,
+    clearcoatNormalMapFlipY: true,
     occlusionMap: packed,
     normalScale: 0.75,
     occlusionStrength: 0.25,
