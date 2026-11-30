@@ -779,7 +779,8 @@ vec4 gatherChannel(sampler2D image, vec2 uv, int channel) {
   );
   fragment += `  vec4 c = n${String(graph.color)};\n`;
   if (rule) {
-    fragment += "  float alpha = c.a * opacity;\n";
+    const source = rule.source === undefined ? "c.a" : `n${rule.source}`;
+    fragment += `  float alpha = ${source} * opacity;\n`;
     if (rule.cutoff) {
       const cutoff = glslNumber(rule.cutoff);
       fragment += rule.smooth
@@ -788,7 +789,7 @@ vec4 gatherChannel(sampler2D image, vec2 uv, int channel) {
     }
     if (rule.hash)
       fragment += "  if (alpha < hashThreshold(v_position)) discard;\n";
-    fragment += `  fragColor = vec4(c.rgb, ${rule.opaque ? "1.0" : "alpha"});\n}\n`;
+    fragment += `  fragColor = vec4(c.rgb, ${rule.opaque ? "1.0" : rule.source !== undefined ? "c.a * opacity" : "alpha"});\n}\n`;
   } else fragment += "  fragColor = vec4(c.rgb, c.a * opacity);\n}\n";
 
   return {

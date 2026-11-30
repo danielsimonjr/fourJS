@@ -345,20 +345,24 @@ export function parseThreeMaterial(
       (["basic", "rgba", "rgb", "rg"] as const)[
         num("depthPacking", 3200) - 3200
       ] ?? fail("depthPacking");
-    if (
-      fields.size ||
-      config.map ||
-      alpha ||
-      alphaHash ||
-      flatShading ||
-      vertexColors
-    )
+    const alphaMap = bind("alphaMap", get("alphaMap"));
+    if (fields.size || flatShading || vertexColors)
       fail("depth material " + [...fields].join(", "));
     return {
       uuid: id,
       name,
       userData,
-      material: createDepthMaterial({ ...state, ...displacement, packing }),
+      material: createDepthMaterial({
+        ...state,
+        ...displacement,
+        packing,
+        map: config.map ?? undefined,
+        alphaMap,
+        mapTransform: transforms.map,
+        alphaMapTransform: transforms.alphaMap,
+        alphaCutoff: alpha,
+        alphaHash,
+      }),
     };
   }
   if (normal) {

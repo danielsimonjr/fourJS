@@ -507,7 +507,7 @@ it("imports smooth and faceted Three normal materials with independent opacity",
   ).toThrow(/Unresolved/);
 });
 
-it("imports all authored Three depth packing modes and rejects unknown modes or unsupported masks", () => {
+it("imports all authored Three depth packing modes and rejects unknown modes or unsupported fields", () => {
   for (const depthPacking of [
     THREE.BasicDepthPacking,
     THREE.RGDepthPacking,
@@ -526,6 +526,6 @@ it("imports all authored Three depth packing modes and rejects unknown modes or 
     parseThreeMaterial({ type: "MeshDepthMaterial", depthPacking: 3999 }),
   ).toThrow(/depthPacking/);
   expect(() =>
-    parseThreeMaterial({ type: "MeshDepthMaterial", alphaHash: true }),
+    parseThreeMaterial({ type: "MeshDepthMaterial", vertexColors: true }),
   ).toThrow(/depth material/);
 });

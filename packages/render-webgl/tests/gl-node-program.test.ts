@@ -1092,7 +1092,10 @@ it("emits vertex interpolation separately from lower-left fragment coordinates",
 it("emits hard, smooth and hashed surface coverage using object coordinates", () => {
   const graph: ShaderGraph = {
     domain: "surface",
-    nodes: [{ kind: "constant", type: "vec4", value: [1, 1, 1, 0.5] }],
+    nodes: [
+      { kind: "constant", type: "vec4", value: [1, 1, 1, 0.5] },
+      { kind: "constant", type: "float", value: [0.8] },
+    ],
     color: 0,
   };
   const emit = (alphaDiscard: ShaderGraph["alphaDiscard"]) =>
@@ -1102,6 +1105,9 @@ it("emits hard, smooth and hashed surface coverage using object coordinates", ()
   const cache = new GlNodeProgramCache(createFakeGl());
   expect(cache.acquire(opaque)).not.toBeNull();
   cache.dispose();
+  const separate = emit({ cutoff: 0.4, source: 1 });
+  expect(separate).toContain("alpha = n1 * opacity");
+  expect(separate).toContain("c.rgb, c.a * opacity");
   expect(emit({ cutoff: 0.4 })).toContain("alpha < 0.4");
   expect(emit({ cutoff: 0.4, smooth: true })).toContain("smoothstep(0.4");
   expect(emit({ hash: true, opaque: true })).toContain("hashThreshold(");

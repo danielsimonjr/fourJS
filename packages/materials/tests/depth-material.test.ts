@@ -40,3 +40,32 @@ it("validates fragment depth stage and preserves the operation in graph function
   screen.output.color = screen.vec4(screen.fragmentDepth(), 0, 0, 1);
   expect(() => screen.graph()).toThrow(/surface graph/);
 });
+
+it("keeps sampled coverage independent of packed color and verifies its source node", () => {
+  const map = {} as MaterialTexture,
+    alphaMap = {} as MaterialTexture;
+  const ignored = createDepthMaterial({ map, alphaMap });
+  expect(ignored.reflection.textures).toHaveLength(0);
+  for (const options of [
+    { map, alphaCutoff: 0.6 },
+    { alphaMap, alphaHash: true },
+    { map, alphaMap, alphaCutoff: 0.5, alphaHash: true },
+    { alphaHash: true },
+  ]) {
+    const m = createDepthMaterial({
+      ...options,
+      packing: "rgba",
+      alphaMapTransform: { texCoord: 1 },
+    });
+    expect(m.graph.alphaDiscard?.source).toBeDefined();
+    if (options.alphaMap) expect(m.reflection.attributes).toContain("uv1");
+  }
+  const graph = new ShaderGraphBuilder("surface");
+  graph.output.color = graph.constant([0, 1, 0, 1]);
+  for (const source of [-1, 0, 0.5, 5]) {
+    graph.alphaDiscard = { cutoff: 0.5, source };
+    expect(() => graph.graph()).toThrow(/alpha discard source/);
+  }
+  graph.alphaDiscard = { opaque: true, source: graph.constant(0.5).nodeId };
+  expect(() => graph.graph()).toThrow(/active cutoff/);
+});

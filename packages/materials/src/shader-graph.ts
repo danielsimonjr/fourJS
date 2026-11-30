@@ -330,6 +330,8 @@ export type ShaderLightMember =
 export interface ShaderGraph {
   /** Fragment alpha discard rules. Coverage uses the graph alpha multiplied by material opacity. */
   readonly alphaDiscard?: {
+    /** Optional float coverage node. Uses material opacity for the test and preserves the original output alpha. */
+    readonly source?: ShaderNodeId;
     readonly cutoff?: number;
     readonly hash?: boolean;
     readonly smooth?: boolean;
@@ -1399,6 +1401,19 @@ function analyzeGraph(
   // an earlier node, so marking from high indices to low is complete in one
   // sweep (§33: array order, never collection enumeration).
   const colorRoots = [color];
+  const source = graph.alphaDiscard?.source;
+  if (source !== undefined) {
+    if (
+      !(graph.alphaDiscard?.cutoff || graph.alphaDiscard?.hash) ||
+      !Number.isInteger(source) ||
+      types[source] !== "float"
+    )
+      refuse(
+        null,
+        "alpha discard source requires a float node and an active cutoff or hash",
+      );
+    colorRoots.push(source);
+  }
   if (graph.coverage !== undefined) {
     const mask = graph.coverage;
     if (!Number.isInteger(mask) || types[mask] !== "float")
