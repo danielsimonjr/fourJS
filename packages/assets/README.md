@@ -286,3 +286,6 @@ Standalone layers can provide a `readExternalLayer` resolver.
 
 USD prims expose authored variant sets separately. Composition applies the
 authored selections, and `variantSelections` can override a set by prim path. Layer time offsets, scales and different time code rates compose into the stage timeline.
+
+Layer composition preserves list edits on metadata and relationship targets,
+including explicit, add, prepend, append, delete and reorder operations.
