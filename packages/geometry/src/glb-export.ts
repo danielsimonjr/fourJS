@@ -227,6 +227,8 @@ export interface GlbAnimation {
 export interface GlbMeshNode {
   /** Optional application metadata, validated as JSON when exporting. */
   readonly extras?: unknown;
+  /** Optional application-defined glTF node extensions, each carrying a JSON object. */
+  readonly customExtensions?: unknown;
   readonly name?: string;
   readonly geometry?: BufferGeometry;
   /** EXT_mesh_gpu_instancing attributes in instance order. TRS streams use floats. */
@@ -1093,6 +1095,22 @@ export function exportMeshHierarchyGlb(
     )
       throw new RangeError("Invalid glTF node morph weights.");
     const extensions: Record<string, unknown> = {};
+    if (node.customExtensions !== undefined) {
+      const custom = cloneJsonValue(
+        node.customExtensions,
+        "node.customExtensions",
+      );
+      if (!custom || typeof custom !== "object" || Array.isArray(custom))
+        throw new TypeError("glTF node extensions require an object.");
+      for (const [name, payload] of Object.entries(custom)) {
+        if (!name || name === LIGHTS_EXTENSION || name === instancingExtension)
+          throw new RangeError("Empty or reserved glTF node extension name.");
+        if (!payload || typeof payload !== "object" || Array.isArray(payload))
+          throw new TypeError("Each glTF extension payload must be an object.");
+        extensions[name] = payload;
+        extensionsUsed.add(name);
+      }
+    }
     if (light !== undefined) extensions[LIGHTS_EXTENSION] = { light };
     if (node.instances && (draws.length || !node.geometry)) {
       extensions[instancingExtension] = {
