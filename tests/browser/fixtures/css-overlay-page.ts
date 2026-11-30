@@ -100,6 +100,52 @@ for (const ortho of [false, true]) {
     ref.add(upstream);
     renderer.setSize(300, 200);
     compare.setSize(300, 200);
+    const actualHooks: string[] = [],
+      referenceHooks: string[] = [];
+    function record(
+      list: string[],
+      phase: string,
+      element: HTMLElement,
+      argsMatch: boolean,
+    ) {
+      list.push(
+        [
+          phase,
+          element.isConnected,
+          element.style.display,
+          Boolean(element.style.transform),
+          argsMatch,
+        ].join(","),
+      );
+    }
+    node.onBeforeRender = (r, s, c) =>
+      record(
+        actualHooks,
+        "before",
+        el,
+        r === renderer && s === scene && c === camera,
+      );
+    node.onAfterRender = (r, s, c) =>
+      record(
+        actualHooks,
+        "after",
+        el,
+        r === renderer && s === scene && c === camera,
+      );
+    upstream.onBeforeRender = (r, s, c) =>
+      record(
+        referenceHooks,
+        "before",
+        refEl,
+        r === compare && s === ref && c === refCamera,
+      );
+    upstream.onAfterRender = (r, s, c) =>
+      record(
+        referenceHooks,
+        "after",
+        refEl,
+        r === compare && s === ref && c === refCamera,
+      );
     for (const tiled of [false, true]) {
       if (tiled) {
         camera.setViewOffset(600, 400, 100, 75, 300, 200);
@@ -134,6 +180,24 @@ for (const ortho of [false, true]) {
         delta.push(...actual.map((v, i) => Math.abs(v - expected[i])));
       }
     }
+    scene.visible = ref.visible = false;
+    renderer.render(scene, camera);
+    compare.render(ref, refCamera);
+    scene.visible = ref.visible = true;
+    node.layers = 0;
+    upstream.layers.mask = 0;
+    renderer.render(scene, camera);
+    compare.render(ref, refCamera);
+    if (
+      actualHooks.length !== 12 ||
+      actualHooks.join("|") !== referenceHooks.join("|")
+    )
+      throw Error(
+        "Visible CSS callback order or mounting differed for " +
+          mode +
+          ": " +
+          JSON.stringify([actualHooks, referenceHooks]),
+      );
     scene.remove(node);
     if (el.isConnected) throw Error("Detached label remains in overlay");
     renderer.dispose();
@@ -142,3 +206,82 @@ for (const ortho of [false, true]) {
   }
 }
 document.body.dataset.delta = String(Math.max(...delta));
+
+// Compare the browser's actual hit-test ordering at the center of overlapping elements.
+for (const flat of [true, false]) {
+  const nativeHost = host(),
+    refHost = host();
+  const world = new Group(),
+    refWorld = new Three.Scene();
+  const camera = new PerspectiveCamera({
+    fieldOfView: Math.PI / 3,
+    aspect: 1.5,
+    near: 1,
+    far: 40,
+  });
+  const refCamera = new Three.PerspectiveCamera(60, 1.5, 1, 40);
+  const renderer = flat
+    ? new CSS2DRenderer({ element: nativeHost })
+    : new CSS3DRenderer({ element: nativeHost });
+  const compare = flat
+    ? new Flat.CSS2DRenderer({ element: refHost })
+    : new Spatial.CSS3DRenderer({ element: refHost });
+  renderer.setSize(300, 200);
+  compare.setSize(300, 200);
+  const labels = [],
+    refs = [];
+  for (const [name, z] of [
+    ["near", -3],
+    ["far", -6],
+    ["middle", -4],
+  ] as const) {
+    const a = label(),
+      b = label();
+    for (const e of [a, b]) {
+      e.dataset.label = name;
+      e.style.width = "8px";
+      e.style.height = "8px";
+    }
+    const n = flat ? new CSS2DObject(a) : new CSS3DObject(a),
+      r = flat ? new Flat.CSS2DObject(b) : new Spatial.CSS3DObject(b);
+    n.position.set(0, 0, z);
+    r.position.set(0, 0, z);
+    world.add(n);
+    refWorld.add(r);
+    labels.push(n);
+    refs.push(r);
+  }
+  for (const phase of ["initial", "order", "hidden", "culled"]) {
+    if (phase === "order" && labels[1] instanceof CSS2DObject) {
+      labels[1].renderOrder = 4;
+      refs[1].renderOrder = 4;
+    }
+    if (phase === "hidden") labels[0].visible = refs[0].visible = false;
+    if (phase === "culled") {
+      labels[2].layers = 0;
+      refs[2].layers.mask = 0;
+    }
+    renderer.render(world, camera);
+    compare.render(refWorld, refCamera);
+    const hits = (container: HTMLElement) =>
+      document
+        .elementsFromPoint(150, 100)
+        .filter(
+          (e) =>
+            container.contains(e) &&
+            e instanceof HTMLElement &&
+            e.dataset.label,
+        )
+        .map((e) => (e as HTMLElement).dataset.label);
+    const native = hits(nativeHost),
+      upstream = hits(refHost);
+    if (!upstream.length || native.join() !== upstream.join())
+      throw Error(
+        "CSS hit order differs: " +
+          JSON.stringify([flat, phase, native, upstream]),
+      );
+  }
+  renderer.dispose();
+  nativeHost.remove();
+  refHost.remove();
+}
