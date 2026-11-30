@@ -71,7 +71,7 @@ function coordinates(asset: UsdAsset, texture: UsdPrim): TextureUvTransform {
     reader = source(asset, input(reader, "in.connect"))?.prim;
   }
   const name = input(reader, "varname");
-  if (name !== undefined && name !== "st" && name !== "st1")
+  if (name !== undefined && name !== "st" && name !== "UVMap" && name !== "st1")
     throw new Error(
       "Unsupported USD texture coordinate " + JSON.stringify(name),
     );
