@@ -1,3 +1,4 @@
+import { collectMorphTracks } from "./export-morph-clips.js";
 import type { AnimationTrackLike } from "@fourjs/animation";
 import { Quaternion, Vector3 } from "@fourjs/math";
 import type { Node } from "@fourjs/scene";
@@ -25,7 +26,13 @@ export function usdAnimation(
     nodes.add(node);
   });
   const channels = new Map<Node, Map<string, AnimationTrackLike>>();
-  for (const track of binding.clip.tracks) {
+  const { groups: morphs, transforms } = collectMorphTracks(
+    binding.clip.tracks,
+    binding.target ?? root,
+    binding.nodes,
+    nodes,
+  );
+  for (const track of transforms) {
     const match =
       /^(?:nodes\.(\d+)\.)?transform\.(position|rotation|scale)$/.exec(
         track.path,
@@ -112,5 +119,5 @@ export function usdAnimation(
     );
     return lines;
   };
-  return { operations, channels };
+  return { operations, channels, morphs };
 }
