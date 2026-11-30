@@ -244,7 +244,7 @@ Workspace name `four`; publishes as `@danielsimonjr/fourjs`.
 The optional spatial audio plugin tracks a listener and any number of panners
 using scene world transforms. Pass the plugin to the application and route
 Web Audio sources through their panners. The application owns the audio context
-and can resume it on a user gesture.
+and can resume it on a user gesture. Call `collectAudioConeGuide(buffer, speakerNode, panner)` from `fourJS/scene/audio` to draw the current inner cone and outer transition in a debug line buffer.
 
 ```ts
 import { Application } from "fourJS";

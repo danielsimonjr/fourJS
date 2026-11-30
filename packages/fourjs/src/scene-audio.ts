@@ -168,3 +168,8 @@ export {
 export { AudioBus, type AudioRouteNode } from "./audio-bus.js";
 
 export { createAudioBufferLoader } from "./audio-loader.js";
+
+export {
+  collectAudioConeGuide,
+  type AudioConeGuideOptions,
+} from "./audio-cone-guide.js";
