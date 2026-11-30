@@ -12,6 +12,13 @@ Instanced glTF nodes retain their authored transform. Their child draws share pr
 
 Imported glTF skins use per-mesh CPU deformation with native standard shading. Animation weights blend morph targets in bind space before the joint palette deforms positions and normals. Colour, depth, picking and shadow passes read the resulting geometry. Instances share their authored bind geometry.
 
+Use `instantiateMaterialXSurface(surface)` to convert a surface from
+`createMaterialXLoader()` into a native physical material. It maps base color,
+metalness, roughness, emission, coat, sheen, transmission, opacity and thin film.
+For `open_pbr_surface`, the importer converts thin-film micrometers to nanometers,
+normalizes coat reflectance and preserves thin-walled transmission. For
+`gltf_pbr`, it applies glTF metallic defaults and opaque, masked or blended alpha.
+
 ## USDZ scene export
 
 For Quick Look placement, pass `{ anchoring: { type: "plane", alignment: "vertical" } }` as the second argument to `exportMeshSceneUsdz`. Plane alignment defaults to horizontal. Omit anchoring to export the scene without AR placement metadata.
@@ -380,11 +387,8 @@ Skinned COLLADA draws use each controller instance’s bound skeleton, material 
 
 For a DAE with an active kinematics scene, `instantiateCollada(asset).joints` maps each `model/joint/axis` SID path to a native joint control. Read `position` or call `setPosition(value)` in degrees for revolute joints and authored document units for prismatic joints. The control enforces the authored limits and updates the bound transform in its original position in the node's transform stack. Each instantiated scene owns its joint positions.
 
-Use `instantiateMaterialXSurface(surface)` to convert a surface from
-`createMaterialXLoader()` into a native physical material. It maps base color,
-metalness, roughness, emission, coat, sheen, transmission, opacity and thin film.
-For `open_pbr_surface`, the importer converts thin-film micrometers to nanometers,
-normalizes coat reflectance and preserves thin-walled transmission. For
-`gltf_pbr`, it applies glTF metallic defaults and opaque, masked or blended alpha.
+`instantiateObj(obj, materials, resolveTexture)` builds native triangle, line and point draws from a parsed OBJ. Each draw exposes its original object, group and material range. The optional MTL library supplies color, opacity, illumination and shininess. The optional resolver binds diffuse, specular, emissive and normal textures using each map’s UV transform. The instance owns its geometry and materials. The caller owns the resolved textures.
+
+For asset-manager loading, `createNativeObjLoader({ readLibrary, resolveTexture })` reads the OBJ and resolves its declared MTL files against the OBJ URL. The texture resolver receives each map URI resolved against its declaring library. Repeated library paths share one read, and later definitions take precedence.
 
 `createAnimationPathGuide(clip, trackPath, options)` samples the selected vector position track over the clip’s duration. Add the returned `scene` to the animated node’s parent. The `line` and optional `markers` expose their materials for editing. Call `dispose()` to release the guide.
