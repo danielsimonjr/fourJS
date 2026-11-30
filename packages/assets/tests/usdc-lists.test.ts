@@ -98,3 +98,24 @@ it("decodes numeric and string list buckets and rejects contradictory explicit e
   v.setUint32(at + 9, 0, true);
   expect(decode(at, 33 << 16)).toEqual(["label"]);
 });
+
+it("preserves legacy scalar payload arcs and validates their path indices", () => {
+  const bytes = new Uint8Array(24),
+    v = new DataView(bytes.buffer);
+  const decode = crateValues(
+    new CrateReader(bytes, new ModelBudget(4096, "usd")),
+    7,
+    ["layer.usdc"],
+    [0],
+    ["/Root"],
+  );
+  expect(decode(8, 47 << 16)).toEqual(
+    new Map([
+      ["assetPath", "layer.usdc"],
+      ["primPath", "/Root"],
+    ]),
+  );
+  v.setUint32(12, 500, true);
+  expect(() => decode(8, 47 << 16)).toThrow(/arc path/);
+  expect(decode(0, (31 << 16) | 0x40000000)).toEqual(new Map());
+});
