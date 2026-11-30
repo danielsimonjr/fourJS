@@ -1,2 +1,18 @@
+import { expect, test } from "@playwright/test";
 import { registerGpuReadbackTest } from "../fixtures/gpu-readback-check.js";
 registerGpuReadbackTest();
+
+test("GPU-written indirect commands select, hide and restore indexed and non-indexed mesh draws", async ({
+  page,
+}) => {
+  const results = await page.evaluate(() => window.fourIndirectProbe!());
+  const red = [255, 0, 0],
+    blue = [0, 0, 255];
+  for (const [i, r] of results.entries()) {
+    expect(r.visible).toEqual([blue, red]);
+    expect(r.picks).toEqual([false, true]);
+    expect(r.empty).toEqual([blue, blue]);
+    expect(r.shadow[0][0]).toBeGreaterThan(r.shadow[1][0] + 50);
+    expect(r.reset).toEqual([red, i === 0 ? red : blue]);
+  }
+});

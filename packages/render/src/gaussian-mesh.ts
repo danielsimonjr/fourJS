@@ -54,9 +54,10 @@ export class GaussianSplatMesh extends Mesh<UnlitMaterial> {
       throw new RangeError("Invalid splat viewport.");
     camera.updateViewMatrix();
     camera.updateProjectionMatrix(depthRange);
+    const world = resolveWorldTransform(this);
     const clip = new Matrix4()
       .multiplyMatrices(camera.projectionMatrix, camera.viewMatrix)
-      .multiply(resolveWorldTransform(this));
+      .multiply(world);
     if (!clip.determinant())
       throw new RangeError("Splat projection must be invertible.");
     const inverse = clip.clone().invert(),
@@ -109,6 +110,8 @@ export class GaussianSplatMesh extends Mesh<UnlitMaterial> {
           6 * count++,
         );
       },
+      eye,
+      world,
     );
     const prev = this.geometry;
     this.geometry = new BufferGeometry({
