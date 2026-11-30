@@ -120,3 +120,61 @@ it("bounds helper depth and expansion even for helpers that emit no nodes", () =
   expect(() => transpileGlsl(chain(65, false))).toThrow(/expansion limit/);
   expect(() => transpileGlsl(chain(12, true))).toThrow(/expansion limit/);
 });
+
+it("lowers all six scalar comparisons, conjunctive/disjunctive conditions and terminal output assignments", () => {
+  for (const op of ["<", ">", "<=", ">=", "==", "!="]) {
+    const graph = transpileGlsl(
+      `void mainImage(out vec4 dst,in vec2 p){if(p.x ${op} p.y || p.x > 0.0 && p.y < 1.0){float v=1.0;dst=vec4(v);}else{float v=0.0;dst=vec4(v);}}`,
+    );
+    expect(graph.nodes[graph.color]).toMatchObject({
+      kind: "ternary",
+      op: "choose",
+    });
+  }
+  const compile = (body) => transpileGlsl("vec4 shade(vec2 uv){" + body + "}");
+  expect(() =>
+    compile("if(uv < uv){return vec4(1.);}return vec4(0.);"),
+  ).toThrow(/scalar floats/);
+  expect(() => compile("if(uv.x){return vec4(1.);}return vec4(0.);")).toThrow(
+    /comparison/,
+  );
+  expect(() =>
+    compile("if(uv.x < 1.){float k=1.;return vec4(k);}return vec4(k);"),
+  ).toThrow(/unknown variable/);
+  expect(() =>
+    compile("if(uv.x < 1.) return vec4(0.); else return 0.;"),
+  ).toThrow();
+  expect(() =>
+    compile(
+      "return " +
+        "uv.x > 0. ? ".repeat(65) +
+        "vec4(1.)" +
+        " : vec4(0.)".repeat(65) +
+        ";",
+    ),
+  ).toThrow(/conditional expansion limit/);
+});
+
+it("merges mutable local values without leaking block shadowing or early-return writes", () => {
+  const compile = (body) => transpileGlsl("vec4 shade(vec2 uv){" + body + "}");
+  const graph = compile(
+    "float x=0.;if(uv.x<.5){x=.4;float x=1.;x=.8;}else{x=.6;}return vec4(x);",
+  );
+  const merged = graph.nodes[graph.nodes[graph.color].parts[0]];
+  expect(merged.op).toBe("choose");
+  expect(merged.inputs.slice(1).map((i) => graph.nodes[i].value)).toEqual([
+    [0.4],
+    [0.6],
+  ]);
+  const partial = compile(
+    "float x=1.;if(uv.x>.5){x=.1;return vec4(x);}x=.9;return vec4(x);",
+  );
+  expect(partial.nodes[partial.color].op).toBe("choose");
+  for (const body of [
+    "const float x=1.;x=2.;return vec4(x);",
+    "float x=1.;x=uv;return vec4(x);",
+    "if(uv.x>.5){return vec4(1.);}",
+    "float x=1.;return vec4(x);x=0.;",
+  ])
+    expect(() => compile(body)).toThrow();
+});

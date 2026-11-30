@@ -54,7 +54,15 @@ export function reduceMeshIndices(
   target: number,
   radii?: Float64Array,
   surviving?: number[],
-  acceptsEdge?: (a: number, b: number) => boolean,
+  local?: {
+    accepts(a: number, b: number, face: readonly number[]): boolean;
+    relocate(
+      keep: number,
+      drop: number,
+      neighbors: ReadonlySet<number>,
+    ): Vector3;
+    commit(keep: number, drop: number, position: Vector3): void;
+  },
 ): number[] {
   const pos = source.positions,
     count = source.vertexCount;
@@ -174,7 +182,13 @@ export function reduceMeshIndices(
     const candidates: Collapse[] = [];
     for (const e of edges.values()) {
       if (e.faces.length !== 2 || (pinned[e.a] && pinned[e.b])) continue;
-      if (acceptsEdge && !acceptsEdge(e.a, e.b)) continue;
+      if (
+        local &&
+        (pinned[e.a] ||
+          pinned[e.b] ||
+          !e.faces.some((i) => local.accepts(e.a, e.b, faces[i].vertices)))
+      )
+        continue;
       const a = e.a,
         b = e.b;
       const detail =
@@ -252,12 +266,46 @@ export function reduceMeshIndices(
           radii[keep],
           radii[drop] + points[drop].distanceTo(points[keep]),
         );
+      if (local) {
+        const ring = new Set([...neighbors[keep], ...neighbors[drop]]);
+        ring.delete(keep);
+        ring.delete(drop);
+        const position = local.relocate(keep, drop, ring);
+        const original = points[keep];
+        points[keep] = position.clone().sub(center);
+        const changed = [
+          ...incident[keep].filter((i) => !discard.includes(i)),
+          ...replacements,
+        ];
+        const safe = changed.every((i) => {
+          const f = faces[i],
+            [a, b, c] = f.vertices;
+          normal(
+            a === drop ? keep : a,
+            b === drop ? keep : b,
+            c === drop ? keep : c,
+            newNormal,
+          );
+          return (
+            Math.min(newNormal.dot(f.normal), newNormal.dot(f.originalNormal)) >
+            0.5 * newNormal.length()
+          );
+        });
+        if (!safe) {
+          points[keep] = original;
+          continue;
+        }
+        local.commit(keep, drop, position);
+      }
       for (const i of discard) removed.add(i);
       for (const i of replacements) {
         const f = faces[i];
         f.vertices[f.vertices.indexOf(drop)] = keep;
         normal(...f.vertices, f.normal).normalize();
       }
+      if (local)
+        for (const i of incident[keep])
+          normal(...faces[i].vertices, faces[i].normal).normalize();
       for (let j = 0; j < 10; j++) quadrics[keep][j] += quadrics[drop][j];
       // Disjoint one-rings may be edited in this pass using the same adjacency.
       edited[keep] = edited[drop] = 1;
