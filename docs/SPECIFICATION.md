@@ -2510,9 +2510,9 @@ node.hitTestMode = "bounds" | "geometry" | "pixel" | "gpu" | "custom";
 The engine should select the cheapest valid method by default.
 
 Shipped form (RFC 0005, accepted 2026-08-21; recorded revision 1.16): `hitTestMode`
-is `HitTestMode | null` on `Node`, `null` meaning the engine selects; the four
-values `"bounds" | "geometry" | "pixel" | "gpu"` ship, and `"custom"` is
-deliberately absent until a callback strategy exists. The `"gpu"` / `"pixel"`
+is `HitTestMode | null` on `Node`, `null` meaning the engine selects; the values
+`"bounds" | "geometry" | "pixel" | "gpu" | "custom"` select a strategy.
+Custom mode calls the candidate’s runtime raycast after its bounds test. The `"gpu"` / `"pixel"`
 tiers are a `PickingService` (id buffer plus a fence / `mapAsync` read-back)
 whose result is asynchronous and honestly one frame late; the id is a §33-fixed
 table index. `hitTestMode` is serialized (§79); documents that never set it are

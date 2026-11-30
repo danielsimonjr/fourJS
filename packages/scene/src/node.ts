@@ -211,16 +211,11 @@ function assignNodeId(id?: string): string {
 /**
  * §71's hit-test strategy selector — the value set of {@link Node.hitTestMode}.
  *
- * Four of §71's five spelled values: `"bounds"` (the box test alone),
- * `"geometry"` (exact ray/triangle against the candidate's tessellated
- * triangles — A-11's analytic tier), `"pixel"` (a hit must land on a present
- * texel of the candidate's alpha mask — RFC 0005 alternative D), and `"gpu"`
- * (RFC 0005's id-buffer pass answers; the ray tier stands aside). `"custom"`
- * is absent until a custom-callback strategy exists — see the field's own
- * documentation. "No mode chosen" is spelled `null` on the field, not a fifth
- * string, so this union stays exactly §71's.
+ * Bounds, triangle geometry and pixel masks refine local-space picking. The GPU
+ * mode dispatches to the ID-buffer provider. Custom mode dispatches to the
+ * candidate's application callback. A null field selects the default strategy.
  */
-export type HitTestMode = "bounds" | "geometry" | "pixel" | "gpu";
+export type HitTestMode = "bounds" | "geometry" | "pixel" | "gpu" | "custom";
 
 /**
  * Construction options every node accepts (§6).
@@ -409,10 +404,8 @@ export abstract class Node
    * not the `clip` scope: every descendant is its own picking candidate with
    * its own mode, exactly as it is its own layer member.
    *
-   * §71's `"custom"` value is deliberately absent from the union: no
-   * custom-callback strategy exists yet, and a selector value with nothing
-   * behind it would be a silent no-op. It joins {@link HitTestMode} with that
-   * strategy.
+   * Custom nodes take their narrow-phase raycast from the runtime candidate.
+   * Scene documents retain the mode and applications supply the callback.
    *
    * A plain field, like `visible`, `layers` and `clip`, and for their reason:
    * `pick()` reads it once per candidate per pick, and the union is the check —

@@ -1322,11 +1322,8 @@ function requireSpriteMaterial(
 }
 
 /**
- * §71's mode as a document value, filtered to `HitTestMode`'s four strings —
- * anything else (a missing key, a corrupted value, a `"custom"` written by a
- * build that has the strategy this one does not) restores the class default,
- * `null`, per the `Sprite` corrupt-field policy and §96's filter-don't-trust
- * rule.
+ * Reads a supported hit-test selector. Unknown values restore the default.
+ * Applications provide custom callbacks when building runtime pick candidates.
  */
 function readHitTestMode(
   value: JsonValue | undefined,
@@ -1334,7 +1331,8 @@ function readHitTestMode(
   return value === "bounds" ||
     value === "geometry" ||
     value === "pixel" ||
-    value === "gpu"
+    value === "gpu" ||
+    value === "custom"
     ? value
     : undefined;
 }

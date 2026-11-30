@@ -1043,3 +1043,172 @@ it("updates all 25 hand joints and radii, applies pinch hysteresis, and invalida
   h.mesh.geometry.dispose();
   h.mesh.material.dispose();
 });
+
+it("releases an allocated projection layer if the compositor rejects its layer stack", async () => {
+  const h = await harness();
+  const layer = { textureWidth: 64, textureHeight: 32, destroy: vi.fn() };
+  h.session.updateRenderState.mockRejectedValueOnce(
+    new Error("layers rejected"),
+  );
+  await expect(
+    startWebXRPresentation({
+      ...h,
+      projectionLayer: {
+        binding: {
+          createProjectionLayer: () => layer,
+          getViewSubImage: vi.fn(),
+        },
+      },
+    }),
+  ).rejects.toThrow("layers rejected");
+  expect(layer.destroy).toHaveBeenCalledOnce();
+  expect(h.session.end).toHaveBeenCalledOnce();
+  expect(h.session.callbacks.size).toBe(0);
+  h.renderer.dispose();
+});
+
+it("supports the browser projection binding and skips views on tracking loss", async () => {
+  const h = await harness();
+  const layer = { textureWidth: 64, textureHeight: 32, destroy: vi.fn() };
+  const image = vi.fn(() => {
+    throw new Error("device lost");
+  });
+  vi.stubGlobal(
+    "XRWebGLBinding",
+    class {
+      createProjectionLayer() {
+        return layer;
+      }
+      getViewSubImage = image;
+    },
+  );
+  const p = await startWebXRPresentation({ ...h, projectionLayer: {} });
+  expect(p.projectionLayer).toBe(layer);
+  h.session.frame(null);
+  expect(image).not.toHaveBeenCalled();
+  expect(() => h.session.frame([h.left])).toThrow("device lost");
+  expect(p.active).toBe(false);
+  await p.end();
+  expect(layer.destroy).toHaveBeenCalledOnce();
+  h.renderer.dispose();
+});
+
+it.each(["texture", "texture-array"] as const)(
+  "attaches %s sub-images, restores GL bindings and manages private depth storage",
+  async (textureType) => {
+    const h = await harness();
+    const gl = h.recorder.gl;
+    const depthBuffer = {},
+      colorTexture = {},
+      depthTexture = {};
+    const attachArray = vi.fn(),
+      allocateDepth = vi.fn();
+    const depthAttachment = 0x8d00;
+    Object.assign(gl, {
+      DEPTH_ATTACHMENT: depthAttachment,
+      DRAW_FRAMEBUFFER: 0x8ca9,
+      FRAMEBUFFER_COMPLETE: 0x8cd5,
+      checkFramebufferStatus: () => 0x8cd5,
+      createRenderbuffer: () => depthBuffer,
+      framebufferTextureLayer: attachArray,
+      renderbufferStorage: allocateDepth,
+    });
+    const layer = { textureWidth: 128, textureHeight: 64, destroy: vi.fn() };
+    let compositorDepth: object | null = null;
+    const image = {
+      colorTexture,
+      viewport: { x: 0, y: 0, width: 64, height: 64 },
+      imageIndex: 0,
+      get depthStencilTexture() {
+        return compositorDepth;
+      },
+    };
+    const p = await startWebXRPresentation({
+      ...h,
+      projectionLayer: {
+        textureType,
+        scaleFactor: 0.5,
+        binding: {
+          createProjectionLayer: () => layer,
+          getViewSubImage: () => image,
+        },
+      },
+    });
+    h.session.frame([h.left, h.right]);
+    expect(allocateDepth).toHaveBeenCalledTimes(1);
+    layer.textureWidth = 64;
+    h.session.frame([h.left]);
+    expect(allocateDepth).toHaveBeenCalledTimes(2);
+    compositorDepth = depthTexture;
+    h.session.frame([h.left]);
+    if (textureType === "texture-array")
+      expect(attachArray).toHaveBeenCalledWith(
+        0x8ca9,
+        depthAttachment,
+        depthTexture,
+        0,
+        0,
+      );
+    else
+      expect(h.recorder.callsOf("framebufferTexture2D").at(-1)?.args).toContain(
+        depthTexture,
+      );
+    await p.end();
+    expect(layer.destroy).toHaveBeenCalledOnce();
+    expect(h.recorder.callsOf("deleteRenderbuffer").at(-1)?.args).toEqual([
+      depthBuffer,
+    ]);
+    h.renderer.dispose();
+  },
+);
+
+it("reports unavailable, incomplete or unallocated projection surfaces and tears down the session", async () => {
+  for (const failure of [
+    "binding",
+    "allocation",
+    "index",
+    "depth",
+    "incomplete",
+  ]) {
+    const h = await harness();
+    const gl = h.recorder.gl;
+    const layer = { textureWidth: 16, textureHeight: 16, destroy: vi.fn() };
+    const image = {
+      colorTexture: {},
+      depthStencilTexture: null,
+      imageIndex: failure === "index" ? null : 0,
+      viewport: { x: 0, y: 0, width: 16, height: 16 },
+      colorTextureWidth: 16,
+      colorTextureHeight: 16,
+    };
+    if (failure === "allocation")
+      Object.assign(gl, { createFramebuffer: () => null });
+    if (failure === "depth")
+      Object.assign(gl, { createRenderbuffer: () => null });
+    if (failure === "incomplete")
+      Object.assign(gl, { checkFramebufferStatus: () => -1 });
+    const result = startWebXRPresentation({
+      ...h,
+      projectionLayer: {
+        textureType: failure === "index" ? "texture-array" : "texture",
+        binding:
+          failure === "binding"
+            ? undefined
+            : {
+                createProjectionLayer: () => layer,
+                getViewSubImage: () => image,
+              },
+      },
+    });
+    if (failure === "binding" || failure === "allocation")
+      await expect(result).rejects.toThrow(/projection/);
+    else {
+      const p = await result;
+      expect(() => h.session.frame([h.left])).toThrow(/projection/);
+      await p.end();
+    }
+    expect(h.session.end).toHaveBeenCalledOnce();
+    if (failure !== "binding") expect(layer.destroy).toHaveBeenCalledOnce();
+    h.renderer.dispose();
+  }
+});
