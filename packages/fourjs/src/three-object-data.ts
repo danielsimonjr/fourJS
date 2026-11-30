@@ -24,7 +24,7 @@ export function unique<T>(map: Map<string, T>, key: string) {
   if (map.has(key)) throw new RangeError("Duplicate Three Object UUID: " + key);
 }
 /** Resolves a required resource by UUID. */
-export function byId<T>(map: Map<string, T>, key: unknown): T {
+export function byId<T>(map: ReadonlyMap<string, T>, key: unknown): T {
   const name = id(key),
     result = map.get(name);
   if (result === undefined)

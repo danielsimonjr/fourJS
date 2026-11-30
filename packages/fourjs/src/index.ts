@@ -175,6 +175,7 @@ export { instantiateAmf, type AmfInstance } from "./amf.js";
 export { instantiateGltf } from "./gltf.js";
 export {
   exportMeshSceneGlb,
+  exportMeshSceneGltf,
   type MeshSceneGlbOptions,
 } from "./export-mesh-scene.js";
 
@@ -387,6 +388,12 @@ export {
   type CssElement,
   type CssRendererOptions,
 } from "./css-renderer.js";
+
+export { InteractionManager } from "./interaction-manager.js";
+export {
+  InteractiveGroup,
+  type SurfaceInteraction,
+} from "./interactive-group.js";
 
 export {
   parseThreeObject,

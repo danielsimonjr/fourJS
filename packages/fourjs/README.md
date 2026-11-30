@@ -285,6 +285,8 @@ returns the mean magnitude across its bins.
 
 Pass `{ animations: [{ clip, nodes: instance.nodes }] }` to `exportMeshSceneGlb` for imported transform clips. For a clip authored against one node, pass `{ clip, target: node }`. Position, rotation and scale support step, linear and authored Hermite keys. Scalar morph tracks targeting the same mesh share a glTF weights channel. Step and linear tracks may have different key times. Hermite tracks use aligned keys and explicit tangents. Event markers and pivot animations require separate representations.
 
+Use `exportMeshSceneGltf(root, options)` for a standalone JSON file. Its embedded buffer URI carries mesh, animation and image bytes. Both exporters accept `includeCustomExtensions: true` to write application-defined node extensions from `node.metadata.gltfExtensions`. For example, `{ VENDOR_sensor: { unit: "Pa" } }` adds a sensor extension and declares it in `extensionsUsed`. Imported optional node extensions are available in the same metadata field, with an independent copy for each scene instance. Applications must update any extension-specific resource indices when changing the exported scene.
+
 When exporting a GLB with `exportMeshSceneGlb(root, { materials: true })`, each primitive includes `COLOR_0` only if its standard material uses vertex colours. Shared geometry streams are encoded once. Geometry-only GLB export preserves all authored colour streams.
 
 With material export enabled, the GLB embeds PNG images for base colour, emission, metallic-roughness, normals and occlusion. Export requires CPU-readable 2D RGBA8 textures, a mesh UV stream and isotropic sampling. Rows and UV transforms are converted to glTF's top-origin convention. Base colour and emission use sRGB, other maps use linear RGB, and alpha stays linear. Conversion between encodings rounds each channel to eight bits. Repeated uses of a texture in compatible slots share its image and sampler. PNGs use stored DEFLATE blocks, so encoded size is close to the raw RGBA8 size. The GLB records native minification and magnification filters separately. On reimport, decoded RGBA8 images using a mip-selecting filter generate their mip chain on upload.
@@ -514,6 +516,10 @@ horizontal water surface for its wave coordinates and lighting.
 
 ### DOM scene overlays
 
+`InteractionManager` aligns an `HTMLTexture` element with the front bounds of its native mesh. Register meshes with `add(mesh)`, connect the canvas and camera with `connect(canvas, camera)`, and call `update()` after camera or layout changes. The DOM element receives browser events at its projected location.
+
+`InteractiveGroup` supports texture-coordinate input on its direct triangle-mesh children. Connect the canvas with `listenToPointerEvents(canvas, camera)` and listen on a child with `mesh.on("surfaceinteraction", ({ type, data }) => …)`. Coordinates run from the upper-left texture corner. Feed XR select actions and per-frame moves into `onXRControllerEvent(type, controller.targetRay)`. Call `disconnect()` when the surface changes or input ends.
+
 Use `CSS2DObject` for an HTML label with a fractional anchor and a fixed CSS pixel size.
 `CSS3DObject` places a DOM panel in world units, and `CSS3DSprite` turns a panel toward the camera.
 Mount the corresponding renderer’s `domElement` over the scene canvas, call `setSize` with the
@@ -589,6 +595,8 @@ The mixed-scene browser fixture loads the same r187 JSON through `THREE.ObjectLo
 
 writeThreeCamera exports a native perspective or orthographic camera hierarchy to Three.js ObjectLoader JSON. It preserves local transforms, view tiles, physical lens settings, metadata and layer masks. Plain Group and camera descendants are supported, and the optional identifier resolver can reuse imported asset UUIDs.
 
+For a standalone 2D TextureNode, pass the result of `parseThreeTextureResources(input)` as the third argument to `parseThreeShaderNode`. Pass its returned `textures` and `uniforms` to the builder, and dispose the resources when the material is released. MeshBasicNodeMaterial imports resolve samplers by UUID using the same texture resolver as ordinary materials.
+
 Three shader node JSON can be imported with `parseThreeShaderNode(input, builder)`. The result exposes the native expression, its initial uniform values and the mapping from authored uniform UUIDs to update names. `parseThreeMaterial` and `parseThreeObject` accept supported MeshBasicNodeMaterial color and opacity graphs. A shared uniform remains linked across materials within the same imported scene. [Loader module inventory and supported nodes](../../docs/guides/three-loader-modules.md)
 
 ### Detailed skyscrapers
@@ -610,3 +618,5 @@ Each build returns independent geometry. Dispose the mesh and geometry when fini
 `writeThreeObject(root)` exports static scene, group, bone, camera and mesh hierarchies for Three.js ObjectLoader. Meshes retain their local matrices, layers, grouped material slots and shared geometry and material identities. The default material conversion covers basic color and standard metallic/roughness surfaces. For authored shader or texture state, pass a `material` writer with Three texture and image tables. Native components and render-only root settings are outside the Three document format. Skinned meshes retain skeleton resources, bone references and bind frames. Imported instance sets retain their live matrices, linear colors and shared material slots.
 
 The Three scene writer emits light probes, ambient, hemisphere, point, spot, directional and rectangular area lighting. Native directional and spot emitters acquire a child target along local −Z. Imported Three targets retain their shared node identity. A native hemisphere light uses a grouping node and a positioned child emitter to preserve its world up direction and its descendants' transforms.
+
+`writeThreeObject` exports LOD level thresholds and hysteresis with stable child references. The document captures the last view’s selected level. Pass `{ lodView: camera }` to preserve a particular camera’s selection. Frozen LODs also retain an authored initial level before their first update.

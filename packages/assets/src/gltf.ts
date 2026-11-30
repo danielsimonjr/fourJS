@@ -518,6 +518,8 @@ export interface GltfLightRecord {
 
 /** One glTF node — the transform either as TRS or as a raw matrix. */
 export interface GltfNodeRecord {
+  /** Opaque optional node extensions, excluding extensions modeled natively. */
+  readonly customExtensions?: JsonValue;
   /** Per-instance attributes in accessor order, local to this node. */
   readonly instances?: {
     readonly count: number;
@@ -3983,7 +3985,21 @@ async function parseGltf(
       mesh === null ? 0 : meshes[mesh].primitives.length,
       where,
     );
+    const customExtensions = Object.entries(
+      record["extensions"] === undefined
+        ? {}
+        : asObject(record["extensions"], url, where + ".extensions"),
+    ).filter(
+      ([name]) => name !== LIGHTS_EXTENSION && name !== INSTANCING_EXTENSION,
+    );
     const node: GltfNodeRecord = {
+      ...(customExtensions.length
+        ? {
+            customExtensions: cloneJsonValue(
+              Object.fromEntries(customExtensions),
+            ),
+          }
+        : {}),
       ...(instances ? { instances } : {}),
       ...(light === undefined ? {} : { light }),
       name: nameOf(record, url, where),
