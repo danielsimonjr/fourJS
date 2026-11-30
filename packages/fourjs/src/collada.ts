@@ -1,4 +1,8 @@
 import {
+  bindColladaJoints,
+  type ColladaJointControl,
+} from "./collada-joints.js";
+import {
   sampleColladaMorph,
   sampleColladaSkinGeometry,
   type ColladaMorph,
@@ -24,6 +28,7 @@ export interface ColladaMorphInstance {
 }
 /** Native mesh scene. The instance owns its meshes, geometry and materials. The caller owns supplied textures. */
 export interface ColladaInstance {
+  joints: ReadonlyMap<string, ColladaJointControl>;
   scene: Group;
   nodes: ReadonlyMap<ColladaSceneNode, Group>;
   meshes: readonly Mesh<StandardMaterial>[];
@@ -262,8 +267,10 @@ export function instantiateCollada(
     geometries.clear();
     materials.clear();
   }
+  let kinematics: ReturnType<typeof bindColladaJoints>;
   try {
     for (const n of asset.nodes) visit(n, scene);
+    kinematics = bindColladaJoints(asset, nodes);
   } catch (error) {
     dispose();
     throw error;
@@ -274,10 +281,12 @@ export function instantiateCollada(
     meshes,
     morphs,
     dispose,
+    joints: kinematics.joints,
     syncTransforms() {
       for (const update of skinUpdates) update();
       for (const [source, node] of nodes)
         node.transform.setLocalMatrix(new Matrix4().fromArray(source.matrix));
+      kinematics.sync();
     },
   };
 }

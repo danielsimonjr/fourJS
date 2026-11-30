@@ -1,0 +1,15 @@
+<COLLADA><library_visual_scenes><visual_scene id="v"><node id="arm">
+<translate>3 0 0</translate><rotate sid="r">0 0 1 0</rotate>
+<translate sid="t">0 0 0</translate><scale>2 2 2</scale>
+</node></visual_scene></library_visual_scenes><library_kinematics_models>
+<kinematics_model id="model"><technique_common>
+<joint sid="elbow"><revolute sid="a"><axis>0 0 2</axis><limits><min>-90</min><max>90</max></limits></revolute></joint>
+<joint sid="slide"><prismatic sid="a"><axis>1 0 0</axis></prismatic></joint>
+</technique_common></kinematics_model></library_kinematics_models>
+<library_kinematics_scenes><kinematics_scene id="k"><instance_kinematics_model sid="m" url="#model">
+<newparam sid="axis"><SIDREF>k/m/elbow/a</SIDREF></newparam>
+</instance_kinematics_model></kinematics_scene></library_kinematics_scenes><scene>
+<instance_visual_scene url="#v"/><instance_kinematics_scene url="#k">
+<bind_joint_axis target="arm/r"><axis><param>axis</param></axis><value><float>90</float></value></bind_joint_axis>
+<bind_joint_axis target="arm/t"><axis><param>model/slide/a</param></axis></bind_joint_axis>
+</instance_kinematics_scene></scene></COLLADA>

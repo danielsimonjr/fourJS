@@ -363,3 +363,9 @@ export {
   type UltraHdrImage,
   type UltraHdrLoaderOptions,
 } from "./ultra-hdr.js";
+
+export { composeColladaJointMatrix } from "./collada-visual.js";
+export type {
+  ColladaJoint,
+  ColladaJointBinding,
+} from "./collada-kinematics.js";

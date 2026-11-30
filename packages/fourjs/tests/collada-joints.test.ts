@@ -1,0 +1,46 @@
+import { readFileSync } from "node:fs";
+import { createColladaSceneLoader } from "@fourjs/assets";
+import { expect, it } from "vitest";
+import { instantiateCollada } from "../src/collada.js";
+const xml = readFileSync(
+  new URL("../../assets/tests/fixtures/collada-robot-arm.dae", import.meta.url),
+  "utf8",
+);
+function load(text = xml) {
+  return createColladaSceneLoader().load(new Response(text), "arm.dae");
+}
+it("poses independent native instances in authored operation order with degrees and document lengths", async () => {
+  const asset = await load(),
+    instance = instantiateCollada(asset),
+    sibling = instantiateCollada(asset);
+  const node = asset.nodes[0];
+  const matrix = instance.nodes.get(node)!.transform.localMatrix.elements;
+  const elbow = instance.joints.get("model/elbow/a")!,
+    slide = instance.joints.get("model/slide/a")!;
+  expect(elbow.position).toBe(90);
+  expect(matrix[1]).toBeCloseTo(2);
+  slide.setPosition(4);
+  expect(matrix[12]).toBeCloseTo(3);
+  expect(matrix[13]).toBeCloseTo(4);
+  elbow.setPosition(0);
+  expect(matrix[12]).toBeCloseTo(7);
+  instance.syncTransforms();
+  expect(matrix[12]).toBeCloseTo(7);
+  expect(node.matrix[12]).toBe(3);
+  expect(sibling.nodes.get(node)!.transform.localMatrix.elements[13]).toBe(0);
+  for (const v of [NaN, 91, -91])
+    expect(() => elbow.setPosition(v)).toThrow(/limits/);
+  expect(elbow.position).toBe(0);
+  instance.dispose();
+  sibling.dispose();
+});
+it("rejects missing joint targets and cyclic indirect parameters", async () => {
+  const asset = await load(xml.replace('target="arm/r"', 'target="absent/r"'));
+  expect(() => instantiateCollada(asset)).toThrow(/transform/);
+  await expect(load(xml.replace("k/m/elbow/a", "k/axis"))).rejects.toThrow(
+    /Cyclic/,
+  );
+  await expect(load(xml.replace("<float>90", "<float>91"))).rejects.toThrow(
+    /position/,
+  );
+});

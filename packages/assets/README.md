@@ -317,3 +317,5 @@ Atom colors use the [Jmol element palette](https://jmol.sourceforge.net/jscolors
 The loader reads ISO 21496-1 binary and Adobe XMP gain metadata, single- and three-channel gains, and MPF image offsets. The gain map uses bilinear sampling at base-image pixel centers. RGB matrix ICC primaries are converted to native linear sRGB, applying gain in the indicated color space. Supply a JPEG decoder that returns unrotated RGBA8 samples without applying an ICC conversion, such as `await createBoundedJpegDecoder({ wasmBinary })`. SDR base samples use the sRGB transfer function. HDR-base reverse maps and non-matrix ICC profiles fall outside this loader's supported inputs.
 
 `maximumBytes` limits the encoded file. `maximumDecodedBytes` limits the combined two decoded JPEGs and output texture before invoking the decoder. Both default to 64 MiB.
+
+COLLADA scenes expose authored kinematic axes in `kinematics.joints` and the active scene's visual transform targets in `kinematics.bindings`. Joint definitions retain their normalized axis and movement limits. Parameter references resolve through articulated systems and kinematic model instances.
