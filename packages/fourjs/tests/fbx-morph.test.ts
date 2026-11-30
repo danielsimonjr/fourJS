@@ -60,3 +60,29 @@ it("uses independently writable CPU geometry beyond four targets and retains sou
     out.dispose();
   }
 });
+it("preserves independently authored position and normal targets on material ranges", async () => {
+  const asset = await createFbxLoader().load(new Response(bytes), "shape.fbx");
+  const mesh = asset.meshes[0];
+  const base = mesh.renderGeometry!;
+  const ch = asset.morphChannels!.get(mesh.id)![0];
+  base.materialIndices![0] = 2;
+  const normals = new Float32Array(base.positions.length).fill(0.25);
+  const channels = [undefined, normals, undefined].map((normal, i) => ({
+    ...ch,
+    id: String(i),
+    targets: [{ ...ch.targets[0], normals: normal }],
+  }));
+  const out = instantiateFbx({
+    ...asset,
+    morphChannels: new Map([[mesh.id, channels]]),
+  });
+  for (const draw of out.meshes) {
+    const targets = draw.bindGeometry.extraMorphTargets!;
+    expect(targets).toHaveLength(2);
+    expect(targets[0].normals).toEqual(
+      new Float32Array(draw.bindGeometry.positions.length).fill(0.25),
+    );
+    expect(targets[1].normals).toBeUndefined();
+  }
+  out.dispose();
+});
