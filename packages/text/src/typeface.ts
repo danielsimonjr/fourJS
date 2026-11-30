@@ -4,7 +4,8 @@ import {
   applyExtrusionUVs,
   type ExtrudeGeometryOptions,
   type ExtrusionUVMapper,
-  type Point2D,
+  extractPathShapes,
+  isContourClockwise,
   Path,
   extrudeGeometry,
   mergeGeometries,
@@ -184,56 +185,6 @@ export function textGeometry(
   return buildGlyphGeometry(config.font.paths(text, config), config, true);
 }
 
-/** Samples the quadratic and cubic segments of positioned typeface glyphs at equal parameter intervals. */
-function sampleGlyph(path: Path, segments: number): Path {
-  const out = new Path({ fillRule: path.fillRule });
-  let x = 0,
-    y = 0;
-  for (const c of path.commands) {
-    switch (c.kind) {
-      case "close":
-        out.close();
-        continue;
-      case "move":
-        out.moveTo(c.x, c.y);
-        break;
-      case "line":
-        out.lineTo(c.x, c.y);
-        break;
-      case "quadratic":
-      case "cubic": {
-        for (let k = 1; k <= segments; k++) {
-          const t = k / segments,
-            s = 1 - t;
-          if (c.kind === "quadratic")
-            out.lineTo(
-              s * s * x + 2 * s * t * c.controlX + t * t * c.x,
-              s * s * y + 2 * s * t * c.controlY + t * t * c.y,
-            );
-          else
-            out.lineTo(
-              s * s * s * x +
-                3 * s * s * t * c.control1X +
-                3 * s * t * t * c.control2X +
-                t * t * t * c.x,
-              s * s * s * y +
-                3 * s * s * t * c.control1Y +
-                3 * s * t * t * c.control2Y +
-                t * t * t * c.y,
-            );
-        }
-        break;
-      }
-      default:
-        throw new TypeError(
-          "Fixed glyph segments require line or Bézier outlines.",
-        );
-    }
-    x = c.x;
-    y = c.y;
-  }
-  return out;
-}
 /** Triangulates or extrudes positioned font outlines, keeping inner contours as holes. */
 export function geometryFromGlyphPaths(
   paths: readonly Path[],
@@ -242,12 +193,6 @@ export function geometryFromGlyphPaths(
   return buildGlyphGeometry(paths, options, false);
 }
 
-function signedArea(ring: readonly Point2D[]): number {
-  return ring.reduce((sum, p, i) => {
-    const next = ring[(i + 1) % ring.length];
-    return sum + p.x * next.y - next.x * p.y;
-  }, 0);
-}
 function buildGlyphGeometry(
   paths: readonly Path[],
   options: TypefaceGeometryOptions,
@@ -272,23 +217,15 @@ function buildGlyphGeometry(
     )
       throw new RangeError("Expected a positive integer curveSegments.");
     for (const path of paths) {
-      const glyph =
-        curveSegments === undefined ? path : sampleGlyph(path, curveSegments);
-      const regions = glyph.fillRings(tolerance);
-      if (projected)
-        regions.sort(
-          (a, b) =>
-            Math.abs(signedArea(b.outline)) - Math.abs(signedArea(a.outline)),
-        );
+      const regions =
+        curveSegments === undefined
+          ? path.fillRings(tolerance)
+          : extractPathShapes(path, curveSegments);
       for (const { outline, holes } of regions) {
         if (projected) {
-          const orderedHoles = [...holes].sort(
-            (a, b) => Math.abs(signedArea(b)) - Math.abs(signedArea(a)),
+          const rings = [outline, ...holes].map((ring, k) =>
+            isContourClockwise(ring) === k > 0 ? ring : [...ring].reverse(),
           );
-          const rings = [outline, ...orderedHoles].map((ring, k) => {
-            const area = signedArea(ring);
-            return (k === 0) === area > 0 ? ring : [...ring].reverse();
-          });
           parts.push(
             projectedExtrusionGeometry(
               rings,

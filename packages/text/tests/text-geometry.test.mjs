@@ -162,3 +162,53 @@ it("preserves centered solids for the native font entry and emits distinct slots
     swept.dispose();
   }
 });
+
+it("classifies nested glyph contours before sampling the requested display resolution", () => {
+  const fontData = {
+    resolution: 10,
+    boundingBox: { yMax: 10, yMin: -4 },
+    underlineThickness: 1,
+    ascender: 10,
+    glyphs: {
+      A: {
+        ha: 12,
+        o: "m 0 0 q 10 0 5 -8 l 10 10 l 0 10 l 0 0 m 4 -2.5 l 6 -2.5 l 5 -1 l 4 -2.5",
+      },
+    },
+  };
+  const nativeFont = new TypefaceFont(fontData),
+    refFont = new Font(fontData);
+  for (const curveSegments of [1, 2, 4, 12]) {
+    const options = { size: 10, depth: 1, curveSegments };
+    const actual = textGeometry("A", { font: nativeFont, ...options });
+    const expected = new TextGeometry("A", { font: refFont, ...options });
+    try {
+      expect(actual.groups).toEqual(expected.groups);
+      const w = actual.groups[1];
+      expect(
+        new Set(
+          signature(
+            actual.positions,
+            actual.normals,
+            actual.uvs,
+            w.start,
+            w.count,
+          ).keys(),
+        ),
+      ).toEqual(
+        new Set(
+          signature(
+            expected.attributes.position.array,
+            expected.attributes.normal.array,
+            expected.attributes.uv.array,
+            w.start,
+            w.count,
+          ).keys(),
+        ),
+      );
+    } finally {
+      actual.dispose();
+      expected.dispose();
+    }
+  }
+});
