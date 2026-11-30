@@ -4,10 +4,12 @@ import type { BufferGeometry } from "./buffer-geometry.js";
  * Returns an independent unindexed triangle mesh with angle-based smoothing boundaries.
  * At each corner, averages the unit normals of incident faces within the crease angle.
  * Coincident base positions can share shading across UV seams while retaining separate UVs.
+ * A positive positionCellSize groups coordinates by truncation to grid cells before smoothing.
  */
 export function creasedNormalsGeometry(
   source: BufferGeometry,
   creaseAngle = Math.PI / 3,
+  positionCellSize = 0,
 ): BufferGeometry {
   if (
     source.mode !== "triangles" ||
@@ -18,6 +20,8 @@ export function creasedNormalsGeometry(
     throw new RangeError(
       "Creased normals require triangle geometry and an angle in [0, π].",
     );
+  if (!Number.isFinite(positionCellSize) || positionCellSize < 0)
+    throw new RangeError("Position cell size must be finite and nonnegative.");
   const result = source.indices ? source.toNonIndexed() : source.clone();
   result.computeVertexNormals();
   if (creaseAngle === 0) return result;
@@ -25,13 +29,20 @@ export function creasedNormalsGeometry(
   const positions = result.positions;
   const atPosition = new Map<string, number[]>(),
     groups: number[][] = [];
+  // The small bias preserves nominal decimal cell edges as in r187.
+  const coordinateKey = (value: number): string => {
+    if (positionCellSize === 0) return String(value);
+    const cell = Math.trunc((value * (1 + 1e-10)) / positionCellSize);
+    // Float32 positions this large relative to a cell already have unique coordinates.
+    return Number.isSafeInteger(cell) ? String(cell) : "v" + String(value);
+  };
   for (let offset = 0; offset < positions.length; offset += 3) {
     const key =
-      String(positions[offset]) +
+      coordinateKey(positions[offset]) +
       "," +
-      String(positions[offset + 1]) +
+      coordinateKey(positions[offset + 1]) +
       "," +
-      String(positions[offset + 2]);
+      coordinateKey(positions[offset + 2]);
     let adjacent = atPosition.get(key);
     if (!adjacent) {
       adjacent = [];
