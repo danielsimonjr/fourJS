@@ -100,7 +100,7 @@ export class MarchingCubesField {
   extract(
     isolation = 80,
     maxTriangles = 100_000,
-    options: { uvs?: boolean } = {},
+    options: { uvs?: boolean; flatShading?: boolean } = {},
   ): BufferGeometry {
     if (
       !Number.isFinite(isolation) ||
@@ -169,12 +169,15 @@ export class MarchingCubesField {
               g1 = field[r - step] - field[r + step];
             vertex[offset + 3 + j] = g0 + (g1 - g0) * t;
           }
-          const length = Math.hypot(
-            vertex[offset + 3],
-            vertex[offset + 4],
-            vertex[offset + 5],
-          );
-          if (length) for (let j = 3; j < 6; j++) vertex[offset + j] /= length;
+          if (!options.flatShading) {
+            const length = Math.hypot(
+              vertex[offset + 3],
+              vertex[offset + 4],
+              vertex[offset + 5],
+            );
+            if (length)
+              for (let j = 3; j < 6; j++) vertex[offset + j] /= length;
+          }
         }
         for (let j = 0; j < 3; j++) {
           positions[out + j] = vertex[offset + j];
@@ -183,6 +186,20 @@ export class MarchingCubesField {
         out += 3;
       }
     });
+    // Flat shading uses the mean of the three raw gradients, preserving their relative strengths.
+    if (options.flatShading) {
+      for (let i = 0; i < normals.length; i += 9) {
+        const x = normals[i] + normals[i + 3] + normals[i + 6];
+        const y = normals[i + 1] + normals[i + 4] + normals[i + 7];
+        const z = normals[i + 2] + normals[i + 5] + normals[i + 8];
+        const length = Math.hypot(x, y, z) || 1;
+        for (let j = i; j < i + 9; j += 3) {
+          normals[j] = x / length;
+          normals[j + 1] = y / length;
+          normals[j + 2] = z / length;
+        }
+      }
+    }
     const uvs = options.uvs ? new Float32Array(count * 2) : undefined;
     if (uvs) {
       for (let i = 0; i < count; i++) {

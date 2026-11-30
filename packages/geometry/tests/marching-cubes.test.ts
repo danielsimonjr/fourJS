@@ -1,4 +1,8 @@
-import { BufferAttribute, MeshBasicMaterial } from "three";
+import {
+  BufferAttribute,
+  MeshBasicMaterial,
+  MeshStandardMaterial,
+} from "three";
 import { MarchingCubes } from "three/addons/objects/MarchingCubes.js";
 import { expect, it } from "vitest";
 import { MarchingCubesField } from "../src/index.js";
@@ -145,6 +149,28 @@ it("projects the extracted surface UVs in r187 triangle order across field updat
     expect(geometry.uvs).toEqual(three.uvArray.slice(0, three.count * 2));
     geometry.dispose();
   }
+  material.dispose();
+  three.geometry.dispose();
+});
+
+it("matches normalized r187 flat-shaded gradients for each triangle", () => {
+  const material = new MeshStandardMaterial({ flatShading: true });
+  const three = new MarchingCubes(12, material, false, false, 4000);
+  const grid = new MarchingCubesField(12);
+  grid.addBall(0.45, 0.51, 0.37, 1.25, 4);
+  grid.addBall(0.64, 0.48, 0.56, 0.75, 5);
+  three.field.set(grid.values);
+  three.update();
+  const mesh = grid.extract(three.isolation, 4000, { flatShading: true });
+  expect(mesh.vertexCount).toBe(three.count);
+  expect(mesh.vertexCount).toBeGreaterThan(0);
+  for (let i = 0; i < three.count * 3; i += 3) {
+    const values = three.normalArray.subarray(i, i + 3);
+    const length = Math.hypot(...values) || 1;
+    for (let j = 0; j < 3; j++)
+      expect(mesh.normals![i + j]).toBeCloseTo(values[j] / length, 5);
+  }
+  mesh.dispose();
   material.dispose();
   three.geometry.dispose();
 });
