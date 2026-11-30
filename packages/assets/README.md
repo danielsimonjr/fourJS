@@ -381,3 +381,5 @@ FBX meshes with geometry layers expose `renderGeometry`. Its indexed vertices sp
 FBX `morphChannels` associates each mesh ID with its blend-shape channels. Each channel retains its authored percentage and progressive targets. Target positions and available normals are absolute streams aligned with the mesh’s rendered vertices. `instantiateFbx(asset).setMorphPercent(modelId, channelId, percent)` applies a channel across every material draw for that model. Up to four shapes use native geometry morph streams. Larger sets blend on the CPU.
 
 FBX animation stacks expose the first connected layer's transform and blend-shape curves. Tracks retain their target object IDs, scalar values and independent axis times in seconds. Morph curve values use FBX percentages.
+
+FBX skins expose four normalized influences per original mesh control point and each joint’s authored TransformLink matrix. Native FBX instances expand influences at UV and material seams and use the live bone hierarchy to deform standard materials.

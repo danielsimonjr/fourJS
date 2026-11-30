@@ -1,4 +1,5 @@
 import { FbxAnimationTable } from "./fbx-animation.js";
+import { FbxSkinTable } from "./fbx-skin.js";
 import { FbxTextureTable } from "./fbx-texture.js";
 import { FbxShapes } from "./fbx-shape.js";
 import {
@@ -84,10 +85,19 @@ export class FbxModelTable {
   readonly shapes: FbxShapes;
   readonly animations: FbxAnimationTable;
   readonly textures: FbxTextureTable;
+  readonly deformations: FbxSkinTable;
+  skins(meshes: readonly import("./fbx.js").FbxMesh[]) {
+    return this.deformations.finish(
+      meshes,
+      new Set(this.models.keys()),
+      this.edges,
+    );
+  }
   constructor(private readonly budget: ModelBudget) {
     this.animations = new FbxAnimationTable(budget);
     this.shapes = new FbxShapes(budget);
     this.textures = new FbxTextureTable(budget);
+    this.deformations = new FbxSkinTable(budget);
   }
   model(header: string[], properties: string[][]) {
     const [id, name, kind] = header;

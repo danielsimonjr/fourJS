@@ -405,3 +405,4 @@ export type {
   FbxAnimationTrack,
   FbxAnimationStack,
 } from "./fbx-animation.js";
+export type { FbxSkin } from "./fbx-skin.js";
