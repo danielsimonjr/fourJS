@@ -10,6 +10,8 @@ The census covers 25 methods on six camera-family prototypes. Inherited scene-no
 | getWorldDirection                    | Node.getWorldDirection                                                                                               |
 | updateMatrixWorld, updateWorldMatrix | Camera.updateViewMatrix resolves the ancestor pose and updates the inverse. resolveWorldTransforms updates a subtree |
 
+Imported Three and glTF cameras set `ignoreViewScale`. Their view uses signed world-matrix decomposition, including a rotated camera beneath a nonuniformly scaled or reflected parent. Native cameras with scale inheritance enabled use the full world transform. [Perspective and orthographic comparisons](../../packages/scene/tests/camera-family-ledger.test.mjs)
+
 copyCamera preserves lens settings, the current matrices (including custom projections), local transforms, masks and independent camera metadata. It copies one camera. The facade’s scene serialization and instantiation APIs handle camera hierarchies and registered components.
 
 ## PerspectiveCamera (12)

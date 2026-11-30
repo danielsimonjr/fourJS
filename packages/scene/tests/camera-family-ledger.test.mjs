@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 import * as T from "three";
 import { Vector2, Vector3 } from "@fourjs/math";
 import {
+  Group,
   PerspectiveCamera,
   OrthographicCamera,
   StereoCamera,
@@ -172,5 +173,36 @@ it("covers each callable in the six upstream camera prototypes", async () => {
     expect(
       rows.flatMap((r) => r.split("|")[1].trim().split(", ")).sort(),
     ).toEqual(names.sort());
+  }
+});
+
+it("matches r187 camera views under mirrored and sheared parent transforms", () => {
+  for (const [camera, ref] of [
+    [new PerspectiveCamera(), new T.PerspectiveCamera()],
+    [new OrthographicCamera(), new T.OrthographicCamera()],
+  ]) {
+    camera.ignoreViewScale = true;
+    const parent = new Group(),
+      referenceParent = new T.Group();
+    parent.add(camera);
+    referenceParent.add(ref);
+    parent.position.set(2, -3, 5);
+    referenceParent.position.set(2, -3, 5);
+    for (const axes of [
+      [-2, 3, 4],
+      [2, -3, 4],
+      [2, 3, -4],
+      [2, 3, 4],
+    ]) {
+      parent.scale.set(...axes);
+      referenceParent.scale.set(...axes);
+      camera.position.set(0.3, -0.5, 2);
+      ref.position.set(0.3, -0.5, 2);
+      ref.rotation.set(0.35, 0.6, -0.15);
+      camera.transform.rotation.set(...ref.quaternion.toArray());
+      ref.updateWorldMatrix(true, false);
+      camera.updateViewMatrix();
+      matrix(camera.viewMatrix, ref.matrixWorldInverse);
+    }
   }
 });
