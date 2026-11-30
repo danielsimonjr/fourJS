@@ -3224,11 +3224,12 @@ export class WebgpuRenderer implements Renderer {
 
   /** Acquires native color resources for optional attachment passes. @internal */
   [webgpuTargetResources]() {
-    return {
-      device: this.#device,
-      targets: this.#renderTargets,
-      textures: this.#textures,
-    };
+    return [
+      this.#device,
+      this.#renderTargets,
+      this.#textures,
+      this.#geometries,
+    ] as const;
   }
 
   /** Acquires the depth attachment for hardware visibility tests.
@@ -4859,7 +4860,7 @@ export class WebgpuRenderer implements Renderer {
         pass.setViewport(x, y, tileSize, tileSize, 0, 1);
         pass.setScissorRect(x, y, tileSize, tileSize);
       }
-      for (const item of items) {
+      for (let item of items) {
         // The caster filter — `wgpu-shadow.ts`'s header owns the list: §49's
         // opt-out, sprites (a quad would cast its rectangle). Masks and
         // particle items carry `castShadow: false` from the list builder —
@@ -4885,6 +4886,7 @@ export class WebgpuRenderer implements Renderer {
         ) {
           continue;
         }
+        item = item.shadowDraw ?? item;
         if (isSkinnedUnlitItem(item) || isSkinnedLitItem(item)) {
           if (skinnedPrograms === null) {
             continue;

@@ -106,6 +106,7 @@ export async function readTexturePixels(
   height: number,
   region?: Rectangle2,
   floating = false,
+  slice?: { layer: number; mipLevel: number },
 ): Promise<ArrayBuffer | null> {
   const encoder = device.createCommandEncoder({ label: "fourJS:readback" });
   if (encoder.copyTextureToBuffer === undefined) {
@@ -133,9 +134,15 @@ export async function readTexturePixels(
     // §7a's bottom-origin `region.y` becomes WebGPU's top-first origin here,
     // and nowhere else. A whole-texture copy passes no `origin` at all, so
     // the call is byte-for-byte the one WP-R1.6's transcripts recorded.
-    region === undefined
-      ? { texture }
-      : { texture, origin: [region.x, height - region.y - region.height] },
+    slice
+      ? {
+          texture,
+          mipLevel: slice.mipLevel,
+          origin: [region?.x ?? 0, region?.y ?? 0, slice.layer],
+        }
+      : region === undefined
+        ? { texture }
+        : { texture, origin: [region.x, height - region.y - region.height] },
     { buffer, bytesPerRow, rowsPerImage: readHeight },
     [readWidth, readHeight],
   );
@@ -164,7 +171,7 @@ export async function readTexturePixels(
       // order the module header fixes.
       packed.set(
         mapped.subarray(source, source + rowBytes),
-        (readHeight - 1 - row) * rowBytes,
+        (slice ? row : readHeight - 1 - row) * rowBytes,
       );
     }
     buffer.unmap();

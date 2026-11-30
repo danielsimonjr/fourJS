@@ -2,6 +2,7 @@ import { probeBatchedMesh } from "./batched-mesh-page.js";
 import { probeColladaOptics } from "./collada-optics-page.js";
 import { probeUltraHdr } from "./ultra-hdr-page.js";
 import { probeDiffuseRoughness } from "./diffuse-roughness-page.js";
+import { probeKmzMorph } from "./kmz-morph-page.js";
 import { probeGaussianSplats } from "./gaussian-page.js";
 import { probeWorldClipping } from "./world-clipping-page.js";
 import { probeWideLines } from "./wide-line-page.js";
@@ -28,6 +29,7 @@ import { probeSkinnedGltf } from "./skinned-gltf-page.js";
 import { probeColladaSkin } from "./collada-skin-page.js";
 import { probeUsdScene } from "./usd-scene-page.js";
 import { probeVarianceShadow } from "./variance-shadow-page.js";
+import { probeAfterimage } from "./afterimage-page.js";
 import { probeShadowReceiver } from "./shadow-receiver-page.js";
 import { probeIndirectDraws } from "./indirect-page.js";
 import { probeMeshletDraws } from "./meshlet-page.js";
@@ -65,6 +67,7 @@ import {
 
 declare global {
   interface Window {
+    fourKmzMorph?: typeof probeKmzMorph;
     fourGaussianProbe?: typeof probeGaussianSplats;
     fourFxaaProbe?: typeof probeFxaa;
     fourSpecularProbe?: typeof probeSpecular;
@@ -93,6 +96,7 @@ declare global {
     fourReflectionCameraProbe?: typeof probeReflectionCamera;
     fourColorLutProbe?: typeof probeColorLut;
     fourVarianceShadowProbe?: typeof probeVarianceShadow;
+    fourAfterimageProbe?: typeof probeAfterimage;
     fourShadowReceiverProbe?: typeof probeShadowReceiver;
     fourWorldClippingProbe?: typeof probeWorldClipping;
     fourAmbientOcclusionProbe?: typeof probeAmbientOcclusion;
@@ -113,6 +117,7 @@ declare global {
     ) => Promise<{ snapshot: number[]; sampled: number[]; wrapped: number[] }>;
   }
 }
+window.fourKmzMorph = probeKmzMorph;
 window.fourGaussianProbe = probeGaussianSplats;
 window.fourFxaaProbe = probeFxaa;
 window.fourSpecularProbe = probeSpecular;
@@ -138,6 +143,7 @@ window.fourHdrOutputProbe = probeHdrOutput;
 window.fourReflectionCameraProbe = probeReflectionCamera;
 window.fourColorLutProbe = probeColorLut;
 window.fourVarianceShadowProbe = probeVarianceShadow;
+window.fourAfterimageProbe = probeAfterimage;
 window.fourShadowReceiverProbe = probeShadowReceiver;
 window.fourWorldClippingProbe = probeWorldClipping;
 window.fourAmbientOcclusionProbe = probeAmbientOcclusion;
