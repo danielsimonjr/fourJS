@@ -78,7 +78,7 @@ it("releases textures allocated before a later scene parsing failure", () => {
     expect(() =>
       parseThreeObject({
         ...doc,
-        object: { uuid: "root", type: "unsupported" },
+        object: { uuid: "root", type: "unsupported", geometry: "missing" },
       }),
     ).toThrow();
     expect(cleanup).toHaveBeenCalledOnce();
