@@ -337,6 +337,8 @@ function documentLoader<T>(
                         "library_visual_scenes",
                         "library_cameras",
                         "library_controllers",
+                        "library_animations",
+                        "library_animation_clips",
                         "library_lights",
                         "library_nodes",
                         "scene",

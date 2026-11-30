@@ -1,3 +1,7 @@
+import {
+  readColladaAnimations,
+  type ColladaAnimationClip,
+} from "./collada-animation.js";
 import { readColladaMorphs, type ColladaMorph } from "./collada-morph.js";
 import {
   readColladaOptics,
@@ -35,6 +39,7 @@ export interface ColladaSceneNode {
 }
 /** Selected hierarchy, document units and shared geometry library. */
 export interface ColladaScene {
+  animations: readonly ColladaAnimationClip[];
   cameras: ReadonlyMap<string, ColladaCamera>;
   lights: ReadonlyMap<string, ColladaLight>;
   morphs: ReadonlyMap<string, ColladaMorph>;
@@ -215,6 +220,7 @@ export function buildVisualScene(
     return node;
   }
   return {
+    animations: readColladaAnimations(root, budget),
     ...optics,
     morphs,
     scene,
