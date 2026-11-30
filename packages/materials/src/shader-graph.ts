@@ -288,6 +288,13 @@ export type ShaderLightMember =
  * application (see `WebglRenderer.renderTime`).
  */
 export interface ShaderGraph {
+  /** Fragment alpha discard rules. Coverage uses the graph alpha multiplied by material opacity. */
+  readonly alphaDiscard?: {
+    readonly cutoff?: number;
+    readonly hash?: boolean;
+    readonly smooth?: boolean;
+    readonly opaque?: boolean;
+  };
   /** Opt-in padded std140 on WebGL; WebGPU already transports uniforms in a block. */
   readonly uniformTransport?: "individual" | "std140";
   readonly domain: ShaderDomain;
@@ -751,6 +758,19 @@ function analyzeGraph(
   }
   // The alias is `unknown` so `Array.isArray` cannot narrow `nodes` itself to
   // `any[]` (its guard type erases a `readonly` element type).
+  if (graph.alphaDiscard) {
+    const { cutoff, hash, smooth, opaque } = graph.alphaDiscard;
+    if (
+      graph.domain !== "surface" ||
+      (cutoff !== undefined && (!Number.isFinite(cutoff) || cutoff < 0)) ||
+      (hash !== undefined && typeof hash !== "boolean") ||
+      (smooth !== undefined && typeof smooth !== "boolean") ||
+      (opaque !== undefined && typeof opaque !== "boolean")
+    )
+      refuse(null, "invalid surface alpha discard rule");
+    if (!(cutoff || hash))
+      refuse(null, "alpha discard requires a positive cutoff or hashing");
+  }
   const rawNodes: unknown = nodes;
   if (!Array.isArray(rawNodes) || rawNodes.length === 0) {
     refuse(null, "a graph needs at least one node");
@@ -1554,6 +1574,7 @@ export function freezeShaderGraph(graph: ShaderGraph): ShaderGraph {
     Object.freeze(node);
   }
   Object.freeze(graph.nodes);
+  if (graph.alphaDiscard) Object.freeze(graph.alphaDiscard);
   if (graph.defines !== undefined) {
     Object.freeze(graph.defines);
   }
