@@ -155,3 +155,59 @@ it.each(["../outside.png", "/absolute.png"])(
     ).rejects.toThrow();
   },
 );
+
+it.each(["linear", "nearest"] as const)(
+  "packs independent image resolutions using %s sampling",
+  async (filter) => {
+    const layer = (await fixture("painted.usda"))
+      .toString()
+      .replace(
+        "float inputs:metallic.connect = </World/Paint/Sample.outputs:g>",
+        "float inputs:metallic.connect = </World/Paint/Other.outputs:r>",
+      )
+      .replace(
+        'def Shader "Surface"',
+        `def Shader "Other" {
+ uniform token info:id = "UsdUVTexture"
+ asset inputs:file = @wide.png@
+ token inputs:wrapS = "mirror"
+ token inputs:wrapT = "repeat"
+ float2 inputs:st.connect = </World/Paint/Transform.outputs:result>
+ float outputs:r
+} def Shader "Surface"`,
+      );
+    const x = await instantiateTexturedUsd(await asset(layer), {
+      decode: (bytes) => {
+        const wide = new Uint8Array(bytes)[0] === 1;
+        return wide
+          ? {
+              width: 2,
+              height: 1,
+              data: Uint8Array.from([0, 0, 0, 255, 255, 0, 0, 255]),
+            }
+          : {
+              width: 4,
+              height: 2,
+              data: Uint8Array.from({ length: 32 }, (_, i) =>
+                i < 16 ? 255 : 0,
+              ),
+            };
+      },
+      readExternalImage: (path) =>
+        Promise.resolve(Uint8Array.of(path === "wide.png" ? 1 : 0)),
+      filter,
+      maximumExpansionRatio: 1000,
+    });
+    const map = x.meshes[0].material.metalRoughnessMap!;
+    expect([map.width, map.height, map.filter]).toEqual([4, 2, filter]);
+    expect([...map.data!].filter((_, i) => i % 4 === 1)).toEqual([
+      0, 0, 0, 0, 255, 255, 255, 255,
+    ]);
+    const row = filter === "linear" ? [0, 64, 191, 255] : [0, 0, 255, 255];
+    expect([...map.data!].filter((_, i) => i % 4 === 2)).toEqual([
+      ...row,
+      ...row,
+    ]);
+    x.dispose();
+  },
+);
