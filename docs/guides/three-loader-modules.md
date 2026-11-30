@@ -146,3 +146,12 @@ The native glTF scene bridge restores editable transform pivots from r187
 GLTFExporter containers with one child translated by the negative pivot. The
 producer/loader comparison in `gltf-pivot.test.mjs` checks descendant world
 matrices after changing the imported object's rotation.
+
+Every glTF scene retains its authored roots when several scenes reference
+the same hierarchy. The default scene uses the instance's canonical nodes.
+`getSceneAnimationTarget(index)` rebinds shared node and morph channels to
+the copies in that scene. Channels addressing other nodes retain their file-wide
+bindings. Geometry and material resources are shared. Additional live nodes
+created for repeated roots are bounded by `maximumSceneCopies` (default
+100,000). The r187 comparison exercises editing shared descendants in three
+scenes, and the native skin fixture animates one scene's joints independently.
