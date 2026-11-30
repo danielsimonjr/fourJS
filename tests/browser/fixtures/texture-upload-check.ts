@@ -143,6 +143,44 @@ export function registerTextureUploadTest(): void {
       expect(row.error, JSON.stringify(row)).toBeLessThan(9);
     }
   });
+  test("tracks world-space soot and window dust as seeded towers move", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "skyscraper-page.ts", "[data-skyscraper='ready']");
+    for (const close of [false, true]) {
+      const rows = await page.evaluate(
+        ([gpu, c]) => window.skyscraperProbe(gpu, c, false, true),
+        [info.project.name === "webgpu", close] as const,
+      );
+      for (const row of rows) {
+        expect(row.silhouette).toBeLessThan(20);
+        expect(row.error, JSON.stringify(row)).toBeLessThan(close ? 5 : 18);
+        if (row.dx || row.dy) {
+          expect(row.change).toBeGreaterThan(close ? 0.03 : 1);
+          expect(
+            Math.abs(row.change - row.referenceChange),
+            JSON.stringify(row),
+          ).toBeLessThan(2.3);
+        }
+      }
+      expect(rows.length).toBe(6);
+    }
+  });
+  test("lights furnished glazing with a rotated scene environment against r187", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "skyscraper-page.ts", "[data-skyscraper='ready']");
+    const rows = await page.evaluate(
+      (gpu) => window.skyscraperProbe(gpu, true, true),
+      info.project.name === "webgpu",
+    );
+    for (const row of rows) {
+      expect(row.error, JSON.stringify(row)).toBeLessThan(5);
+      expect(Math.abs(row.change - row.referenceChange)).toBeLessThan(3);
+      if (row.strength) expect(row.change).toBeGreaterThan(2);
+    }
+    expect(rows.length).toBe(8);
+  });
   test("views furnished flats and shops from opposite sides of each pane against r187", async ({
     page,
   }, info) => {
