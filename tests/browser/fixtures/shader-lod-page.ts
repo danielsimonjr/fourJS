@@ -81,6 +81,7 @@ async function probe(gpu: boolean) {
       "grad-base",
       "grad-coarse",
       "grad-layer",
+      "grad-derivatives",
       "vertex-base",
       "vertex-coarse",
     ] as const) {
@@ -100,6 +101,9 @@ async function probe(gpu: boolean) {
           0,
           0,
         );
+      } else if (choice === "grad-derivatives") {
+        const scaled = b.uv().multiply(2);
+        b.output.color = sample.grad(scaled.dFdx(), scaled.dFdy());
       } else if (
         choice === "grad-base" ||
         choice === "grad-coarse" ||

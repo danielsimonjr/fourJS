@@ -872,7 +872,7 @@ function analyzeGraph(
             );
           const gradientType =
             dimension === "2d" || dimension === "array" ? "vec2" : "vec3";
-          for (const id of node.grad) {
+          for (const id of node.grad as readonly ShaderNodeId[]) {
             requireReference(id, index, "texture gradient");
             if (types[id] !== gradientType)
               refuse(index, "texture gradient must be " + gradientType);
