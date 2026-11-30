@@ -1,5 +1,6 @@
 import { noteConstruction } from "./alloc-counter.js";
 import type { DepthRange, Matrix4 } from "./matrix4.js";
+import type { Plane } from "./plane.js";
 import type { Vector3 } from "./vector3.js";
 
 /**
@@ -87,6 +88,26 @@ export class Frustum {
    */
   constructor() {
     noteConstruction();
+  }
+
+  /** Assigns inward-facing planes in left, right, bottom, top, near and far order. Normalizes each normal for sphere-distance tests. */
+  set(...planes: [Plane, Plane, Plane, Plane, Plane, Plane]): this {
+    for (let i = 0; i < 6; i++) {
+      const { normal, constant } = planes[i];
+      this.#writePlane(i * 4, normal.x, normal.y, normal.z, constant);
+    }
+    return this;
+  }
+
+  /** Copies six plane equations into this frustum's existing storage. */
+  copy(source: Frustum): this {
+    this.planes.set(source.planes);
+    return this;
+  }
+
+  /** Creates an independent copy of all six planes. */
+  clone(): Frustum {
+    return new Frustum().copy(this);
   }
 
   /**
