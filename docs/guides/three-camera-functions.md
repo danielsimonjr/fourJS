@@ -1,0 +1,56 @@
+# Three.js r187 camera family ledger
+
+The census covers 25 methods on six camera-family prototypes. Inherited scene-node operations are counted where they originate. Native cameras look along local negative Z. fourJS projection updates accept negative-one-to-one, zero-to-one and reversed zero-to-one depth ranges.
+
+## Camera (5)
+
+| Reference method                     | Native counterpart                                                                                                   |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| copy, clone                          | copyCamera(source, destination) or copyCamera(source) for detached perspective and orthographic cameras              |
+| getWorldDirection                    | Node.getWorldDirection                                                                                               |
+| updateMatrixWorld, updateWorldMatrix | Camera.updateViewMatrix resolves the ancestor pose and updates the inverse. resolveWorldTransforms updates a subtree |
+
+copyCamera preserves lens settings, the current matrices (including custom projections), local transforms, masks and independent camera metadata. It copies one camera. The facade’s scene serialization and instantiation APIs handle camera hierarchies and registered components.
+
+## PerspectiveCamera (12)
+
+| Reference method               | Native counterpart                                                       |
+| ------------------------------ | ------------------------------------------------------------------------ |
+| copy                           | copyCamera                                                               |
+| setFocalLength, getFocalLength | Same-name millimeter lens operations                                     |
+| getEffectiveFOV                | Same-name operation in radians                                           |
+| getFilmWidth, getFilmHeight    | Same-name millimeter film dimensions                                     |
+| getViewBounds, getViewSize     | getCameraViewBounds and getCameraViewSize on the current projection      |
+| setViewOffset, clearViewOffset | Same-name tile and full-image operations                                 |
+| updateProjectionMatrix         | Same-name operation with renderer depth range                            |
+| toJSON                         | Native camera scene serializer. parseThreeObject reads Three camera JSON |
+
+## OrthographicCamera (5)
+
+| Reference method               | Native counterpart                                                       |
+| ------------------------------ | ------------------------------------------------------------------------ |
+| copy                           | copyCamera                                                               |
+| setViewOffset, clearViewOffset | Same-name tile and full-image operations                                 |
+| updateProjectionMatrix         | Same-name operation with renderer depth range                            |
+| toJSON                         | Native camera scene serializer. parseThreeObject reads Three camera JSON |
+
+## StereoCamera (1)
+
+| Reference method | Native counterpart                                                                            |
+| ---------------- | --------------------------------------------------------------------------------------------- |
+| update           | StereoCamera.update positions the eyes using source focus or an explicit convergence override |
+
+Set aspect to one for the r187 full-aspect eye projection. The native default is one half for equal side-by-side viewports. Set leftLayers and rightLayers to enable stereo-only objects. Without overrides the eyes inherit the source mask. Film shifts and image tiles are preserved in each native eye.
+
+## CubeCamera (2)
+
+| Reference method       | Native counterpart                                                                                                     |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| updateCoordinateSystem | Six fixed face orientations in the native cube convention, with each face projection selected for the capture backend  |
+| update                 | CubeCamera.update(renderer, root) captures six viewports into an owned linear cube texture and resolves asynchronously |
+
+## ArrayCamera (0)
+
+The reference class stores a list of subcameras and per-camera culling configuration. Native renderers accept a list of Viewport objects with a camera and pixel or normalized rectangle per entry. Each viewport uses its own culling frustum. These APIs cover multi-camera output. There is no hardware multiview toggle on the native viewport list.
+
+[Perspective, orthographic, copy and stereo oracles](../../packages/scene/tests/camera-family-ledger.test.mjs) · [Native camera projections](../../packages/scene/tests/camera.test.ts) · [Serialized camera optics](../../packages/fourjs/tests/three-object-optics.test.ts) · [Scene round trips](../../packages/fourjs/tests/scene-serializers.test.ts) · [Cube capture](../../tests/browser/fixtures/cube-camera-page.ts) · [Stereo viewport readback](../../tests/browser/fixtures/stereo-camera-page.ts)

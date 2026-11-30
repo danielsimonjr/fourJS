@@ -1260,6 +1260,7 @@ describe("registerRenderSerializers — the drawing tier survives §79 (A-16)", 
       zoom: 1.4,
       filmOffset: 3,
       filmGauge: 42,
+      focus: 7,
     });
     const second = new OrthographicCamera({ zoom: 1.8 });
     first.setViewOffset(300, 200, 0, 25, 100, 100);
@@ -1275,7 +1276,12 @@ describe("registerRenderSerializers — the drawing tier survives §79 (A-16)", 
       io.read,
     );
     const [a, b] = restored.children as [PerspectiveCamera, OrthographicCamera];
-    expect(a).toMatchObject({ zoom: 1.4, filmOffset: 3, filmGauge: 42 });
+    expect(a).toMatchObject({
+      zoom: 1.4,
+      filmOffset: 3,
+      filmGauge: 42,
+      focus: 7,
+    });
     expect(b.zoom).toBe(1.8);
     expect(a.view).toEqual(first.view);
     expect(a.projectionMatrix.elements).toEqual(
@@ -1675,6 +1681,7 @@ describe("registerRenderSerializers — defensive reads", () => {
   it("preserves infinite clipping, fixed aspect and scale-independent camera views through JSON", () => {
     const camera = new PerspectiveCamera({
       far: Infinity,
+      focus: Infinity,
       aspect: 2,
       autoAspect: false,
     });
@@ -1686,6 +1693,7 @@ describe("registerRenderSerializers — defensive reads", () => {
     });
     expect(restored).toMatchObject({
       far: Infinity,
+      focus: Infinity,
       aspect: 2,
       autoAspect: false,
       ignoreViewScale: true,
