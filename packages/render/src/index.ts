@@ -472,3 +472,10 @@ export {
   validateColorAttachments,
   type AttachmentShader,
 } from "./color-attachments.js";
+
+export {
+  TextureSliceTarget,
+  textureSliceSize,
+  validateTextureSliceCopy,
+  type TextureSlice,
+} from "./texture-slice.js";

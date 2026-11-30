@@ -928,6 +928,7 @@ export class WgpuTextureCache {
       usage:
         GPU_TEXTURE_USAGE.TEXTURE_BINDING |
         GPU_TEXTURE_USAGE.COPY_DST |
+        (volume || dimension === "array" ? GPU_TEXTURE_USAGE.COPY_SRC : 0) |
         (generate ? GPU_TEXTURE_USAGE.RENDER_ATTACHMENT : 0),
       ...(levels > 1 ? { mipLevelCount: levels } : {}),
     });

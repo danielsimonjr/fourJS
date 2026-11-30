@@ -345,6 +345,26 @@ export type GlQuery = object;
  * ({@link WebglContext.getParameter}), so the caller has to narrow.
  */
 export interface WebglContext {
+  /** Copies framebuffer texels into an array layer or 3D mip slice. */
+  copyTexSubImage3D?(
+    target: number,
+    level: number,
+    xoffset: number,
+    yoffset: number,
+    zoffset: number,
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+  ): void;
+  /** Attaches a single array layer or volume slice for framebuffer readback. */
+  framebufferTextureLayer?(
+    target: number,
+    attachment: number,
+    texture: GlTexture | null,
+    level: number,
+    layer: number,
+  ): void;
   /** Selects the active fragment output locations of the bound draw framebuffer. */
   drawBuffers?(buffers: number[]): void;
   /** Enables browser-managed WebXR compositor framebuffers on this context. */

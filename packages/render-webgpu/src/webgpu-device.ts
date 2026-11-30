@@ -492,6 +492,20 @@ export interface GpuCommandEncoder {
     destinationOffset: number,
     size: number,
   ): void;
+  /** Copies a region between native textures, including individual array layers and 3D slices. */
+  copyTextureToTexture?(
+    source: {
+      texture: GpuTexture;
+      mipLevel?: number;
+      origin?: readonly [number, number, number];
+    },
+    destination: {
+      texture: GpuTexture;
+      mipLevel?: number;
+      origin?: readonly [number, number, number];
+    },
+    size: readonly [number, number, number],
+  ): void;
   /**
    * Copies a texture's texels into a buffer — `readPixels`' mechanism
    * (WP-R1.6, RFC 0005). Optional for {@link GpuBuffer.mapAsync}'s reason:
@@ -511,7 +525,8 @@ export interface GpuCommandEncoder {
        * whole-target tape WP-R1.6 recorded stays byte-identical.
        * `wgpu-readback.ts` owns the §7a bottom-origin conversion.
        */
-      readonly origin?: readonly [number, number];
+      readonly origin?:
+        readonly [number, number] | readonly [number, number, number];
     },
     destination: {
       readonly buffer: GpuBuffer;

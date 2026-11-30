@@ -250,3 +250,9 @@ export { queryWebglBoundsVisibility as queryBoundsVisibility } from "./bounds-vi
 export { registerGlIesLights } from "./gl-ies.js";
 
 export { WebglColorAttachmentPass } from "./color-attachments.js";
+
+export {
+  copyWebglTextureSlice,
+  renderWebglTextureSlice,
+  readWebglTextureSlice,
+} from "./texture-slice.js";
