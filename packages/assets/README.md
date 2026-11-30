@@ -269,3 +269,6 @@ The USD loader also accepts binary PXR-USDC layers with compressed structural ta
 references, payloads and inherited prims before scene assembly. Subordinate
 layers may be USDA or USDC. Packaged references stay inside the archive.
 Standalone layers can provide a `readExternalLayer` resolver.
+
+USD prims expose authored variant sets separately. Composition applies the
+authored selections, and `variantSelections` can override a set by prim path.
