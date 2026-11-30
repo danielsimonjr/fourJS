@@ -338,6 +338,7 @@ export { composeUsd, type UsdComposeOptions } from "./usd-compose.js";
 export {
   createLwoLoader,
   type LwoAsset,
+  type LwoLoaderOptions,
   type LwoLayer,
   type LwoPrimitive,
 } from "./lwo.js";
@@ -428,3 +429,4 @@ export type {
   FbxAnimationStack,
 } from "./fbx-animation.js";
 export type { FbxSkin } from "./fbx-skin.js";
+export type { LwoSurface, LwoImageMap } from "./lwo-surface.js";
