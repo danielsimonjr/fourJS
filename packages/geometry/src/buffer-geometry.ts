@@ -534,6 +534,8 @@ export class BufferGeometry extends Geometry {
     return this;
   }
 
+  /** Packed vertex colors include per-instance tint, independently of authored material vertex colors. */
+  declare instanceTinted?: boolean;
   /** Authored groups in submission order for multi-material draws. */
   readonly groups: GeometryGroup[] = [];
   /** Index or vertex interval shared by all draws. */
