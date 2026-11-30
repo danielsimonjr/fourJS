@@ -37,6 +37,24 @@ export async function loadProbe(
 
 /** Checks the actual pixels produced by each GPU backend's cube-map pass. */
 export function registerCubeBackgroundTest(): void {
+  test("shader textures select explicit and biased mip levels", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "shader-lod-page.ts", "[data-shader-lod='ready']");
+    expect(
+      await page.evaluate(
+        (gpu) => window.shaderLodProbe(gpu),
+        info.project.name === "webgpu",
+      ),
+    ).toEqual([
+      [255, 0, 0, 255],
+      [0, 255, 0, 255],
+      [0, 0, 255, 255],
+      [255, 255, 255, 255],
+      [0, 0, 0, 255],
+    ]);
+  });
+
   test("multisample targets resolve four-sample triangle edges, effects and isolated mip layers", async ({
     page,
   }, info) => {

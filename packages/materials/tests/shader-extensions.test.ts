@@ -235,3 +235,52 @@ it("inlines only dependencies of a function's selected intermediate result", () 
   caller.output.color = caller.vec4(value, value, value, 1);
   expect(caller.graph().nodes.length).toBe(3);
 });
+
+describe("shader texture mip sampling", () => {
+  it.each(["level", "bias"] as const)(
+    "remaps the %s expression when inlining a sampler function",
+    (mode) => {
+      const f = new ShaderGraphBuilder();
+      const param = f.uniform("lod", "float");
+      f.output.color = f.sampler("albedo")[mode](param);
+      const fn = new ShaderFunction({
+        name: "sampleAlbedo",
+        graph: f.graph(),
+        parameters: ["lod"],
+        result: f.output.color.nodeId,
+      });
+      const b = new ShaderGraphBuilder();
+      b.constant(19);
+      const control = b.uniform("control", "float");
+      b.output.color = fn.call(b, control);
+      const graph = b.graph();
+      expect(graph.nodes[graph.color]).toMatchObject({
+        kind: "texture",
+        name: "albedo",
+        [mode]: control.nodeId,
+      });
+      expect(analyzeShaderGraph(graph).reflection.uniforms).toEqual([
+        { name: "control", type: "float" },
+      ]);
+    },
+  );
+  it("validates mip references, stages and operand types", () => {
+    const b = new ShaderGraphBuilder();
+    const sample = b.sampler("tex");
+    expect(() => b.time().level(1)).toThrow("require a texture sample");
+    b.output.color = sample.bias([0, 1]);
+    expect(() => b.graph()).toThrow("must be float");
+    const c = new ShaderGraphBuilder();
+    const s = c.sampler("t");
+    c.output.color = s.level(1);
+    const graph = c.graph();
+    for (const extra of [{ bias: 0 }, { level: 999 }]) {
+      const nodes = graph.nodes.map((node, i) =>
+        i === graph.color ? { ...node, ...extra } : node,
+      );
+      expect(() => analyzeShaderGraph({ ...graph, nodes })).toThrow(RangeError);
+    }
+    c.output.positionOffset = s.bias(1).swizzle("xyz");
+    expect(() => c.graph()).toThrow("vertex stage");
+  });
+});
