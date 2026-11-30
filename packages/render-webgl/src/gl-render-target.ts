@@ -108,6 +108,14 @@ import {
   type WebglContext,
 } from "./gl-program.js";
 
+function finishTargetTexture(gl: WebglContext, filter: number): void {
+  gl.texParameteri(GL.TEXTURE_2D, GL.TEXTURE_MIN_FILTER, filter);
+  gl.texParameteri(GL.TEXTURE_2D, GL.TEXTURE_MAG_FILTER, filter);
+  gl.texParameteri(GL.TEXTURE_2D, GL.TEXTURE_WRAP_S, GL.CLAMP_TO_EDGE);
+  gl.texParameteri(GL.TEXTURE_2D, GL.TEXTURE_WRAP_T, GL.CLAMP_TO_EDGE);
+  gl.bindTexture(GL.TEXTURE_2D, null);
+}
+
 /**
  * The render-target type this cache stores.
  *
@@ -334,12 +342,10 @@ export class RenderTargetCache {
       floating ? GL.HALF_FLOAT : GL.UNSIGNED_BYTE,
       null,
     );
-    const filter = target.filter === "nearest" ? GL.NEAREST : GL.LINEAR;
-    gl.texParameteri(GL.TEXTURE_2D, GL.TEXTURE_MIN_FILTER, filter);
-    gl.texParameteri(GL.TEXTURE_2D, GL.TEXTURE_MAG_FILTER, filter);
-    gl.texParameteri(GL.TEXTURE_2D, GL.TEXTURE_WRAP_S, GL.CLAMP_TO_EDGE);
-    gl.texParameteri(GL.TEXTURE_2D, GL.TEXTURE_WRAP_T, GL.CLAMP_TO_EDGE);
-    gl.bindTexture(GL.TEXTURE_2D, null);
+    finishTargetTexture(
+      gl,
+      target.filter === "nearest" ? GL.NEAREST : GL.LINEAR,
+    );
 
     // The depth attachment, in one of its two forms (R-18). A renderbuffer is
     // what a pass writes and nothing reads; a texture is the samplable form
@@ -367,21 +373,8 @@ export class RenderTargetCache {
         this.floatingDepth ? GL.FLOAT : GL.UNSIGNED_INT,
         null,
       );
-      // `NEAREST`, not the `LINEAR` the default colour texture gets: a
-      // `DEPTH_COMPONENT` texture is not filterable in GLES 3.0, and a
-      // filterable-mode sampler over one makes the texture *incomplete* — it
-      // would sample as opaque black and every receiver would be in shadow.
-      // The percentage-closer filter is explicit taps instead (`gl-shadow.ts`).
-      gl.texParameteri(GL.TEXTURE_2D, GL.TEXTURE_MIN_FILTER, GL.NEAREST);
-      gl.texParameteri(GL.TEXTURE_2D, GL.TEXTURE_MAG_FILTER, GL.NEAREST);
-      // Clamped for the reason every texture here is, and one more: a receiver
-      // outside the shadow volume samples the border, and clamping makes that
-      // the nearest edge texel rather than a wrap-around of the far side.
-      // The shader rejects out-of-volume coordinates before it ever samples,
-      // so this is the second line of defence, not the first.
-      gl.texParameteri(GL.TEXTURE_2D, GL.TEXTURE_WRAP_S, GL.CLAMP_TO_EDGE);
-      gl.texParameteri(GL.TEXTURE_2D, GL.TEXTURE_WRAP_T, GL.CLAMP_TO_EDGE);
-      gl.bindTexture(GL.TEXTURE_2D, null);
+      // Nearest sampling keeps the GLES depth texture complete.
+      finishTargetTexture(gl, GL.NEAREST);
     } else if (target.depth && !formats) {
       depthBuffer = gl.createRenderbuffer();
       if (depthBuffer === null) {
