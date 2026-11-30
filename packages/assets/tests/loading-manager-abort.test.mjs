@@ -93,3 +93,29 @@ it("interrupts a stalled stream body read and releases the reader", async () => 
   expect(releaseLock).toHaveBeenCalledOnce();
   manager.dispose();
 });
+it("releases an idle reader when its consumer stops requesting chunks", async () => {
+  const releaseLock = vi.fn(),
+    cancel = vi.fn();
+  const manager = new AssetManager({
+    fetch: async () => ({
+      ok: true,
+      status: 200,
+      body: {
+        getReader: () => ({
+          read: async () => ({ value: new Uint8Array([1]), done: false }),
+          cancel,
+          releaseLock,
+        }),
+      },
+    }),
+  });
+  const stream = manager.stream("raw")[Symbol.asyncIterator]();
+  expect((await stream.next()).value).toEqual(new Uint8Array([1]));
+  manager.abort();
+  await vi.waitFor(() => expect(releaseLock).toHaveBeenCalledOnce());
+  expect(cancel).toHaveBeenCalledOnce();
+  await expect(stream.next()).rejects.toMatchObject({
+    context: { reason: "aborted" },
+  });
+  manager.dispose();
+});
