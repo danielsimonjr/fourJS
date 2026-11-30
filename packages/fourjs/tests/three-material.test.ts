@@ -113,8 +113,14 @@ it("reconstructs r187 physical parameters, packed maps, normal handedness and tr
   const rows = mat.textureTransformRows!.subarray(8, 16);
   map.updateMatrix();
   const expected = new THREE.Vector2(0.2, 0.7).applyMatrix3(map.matrix);
-  expect(0.2 * (1 + rows[0]) + 0.7 * rows[1] + rows[2]).toBeCloseTo(expected.x);
-  expect(0.2 * rows[4] + 0.7 * (1 + rows[5]) + rows[6]).toBeCloseTo(expected.y);
+  expect(0.2 * (1 + rows[0]) + 0.7 * rows[1] + rows[2]).toBeCloseTo(
+    expected.x,
+    6,
+  );
+  expect(0.2 * rows[4] + 0.7 * (1 + rows[5]) + rows[6]).toBeCloseTo(
+    expected.y,
+    6,
+  );
   expect(rows[3]).toBe(1);
   mat.dispose();
   nativeTexture.dispose();
