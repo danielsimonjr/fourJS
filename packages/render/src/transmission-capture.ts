@@ -56,7 +56,7 @@ export class TransmissionCapture {
   get renderingItems() {
     return this.#renderingItems;
   }
-  #diffusePass: "color" | "auxiliary" | null = null;
+  #diffusePass: "color" | "auxiliary" | "irradiance" | null = null;
   /** Current projected diffuse color/strength or occlusion/thickness pass. */
   get diffusePass() {
     return this.#diffusePass;
@@ -134,6 +134,7 @@ export class TransmissionCapture {
       )
         addFieldItem(volumes, item);
       if (
+        (material.lightMap && material.occlusionMap) ||
         (material.diffuseRoughness > 0 && material.diffuseRoughnessMap) ||
         (material.diffuseTransmission > 0 &&
           (material.diffuseTransmissionMap ||
@@ -209,9 +210,12 @@ export class TransmissionCapture {
                 material.occlusionMap ||
                 (material.thickness > 0 && material.thicknessMap)
               );
-            const width = paired
-              ? Math.min(w, Math.floor((maxTextureSize || Infinity) / 2))
-              : w;
+            const baked = diffuse && !!material.lightMap;
+            const panels = 1 + Number(paired) + Number(baked);
+            const width = Math.min(
+              w,
+              Math.floor((maxTextureSize || Infinity) / panels),
+            );
             const tile: Viewport = {
               ...captureView,
               width,
@@ -219,7 +223,7 @@ export class TransmissionCapture {
             };
             const target = captureTarget(
               targets,
-              paired ? { ...tile, width: width * 2 } : tile,
+              { ...tile, width: width * panels },
               captureFormat,
               stencil,
             );
@@ -228,6 +232,14 @@ export class TransmissionCapture {
             if (paired) {
               this.#diffusePass = "auxiliary";
               draw(group, { ...tile, x: width }, target);
+            }
+            if (baked) {
+              this.#diffusePass = "irradiance";
+              draw(
+                group,
+                { ...tile, x: (panels - 1) * width, clearColor: [0, 0, 0, 0] },
+                target,
+              );
             }
           }
         this.#directionPass = false;
