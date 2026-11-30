@@ -199,6 +199,10 @@ export interface StandardMaterialOptions extends MaterialOptions {
 
   /** Tangent-space normal XY scale; defaults to 1. */
   normalScale?: number;
+  /** Invert the normal texture’s green component for a downward-V tangent basis. */
+  clearcoatNormalMapFlipY?: boolean;
+  /** Invert the normal texture’s green component for a downward-V tangent basis. */
+  normalMapFlipY?: boolean;
   /** Signed XY scale of the coat normal, defaulting to one. */
   clearcoatNormalScale?: number;
 
@@ -481,6 +485,8 @@ export class StandardMaterial extends Material {
   #unlit: boolean;
   #alphaCutoff: number | null;
   #normalScale: number;
+  #clearcoatNormalMapFlipY: boolean;
+  #normalMapFlipY: boolean;
   #clearcoatNormalScale: number;
   #occlusionStrength: number;
 
@@ -548,6 +554,8 @@ export class StandardMaterial extends Material {
     this.#alphaCutoff = checkedAlphaCutoff(options.alphaCutoff ?? null);
     this.#normalMap = options.normalMap ?? null;
     this.#occlusionMap = options.occlusionMap ?? null;
+    this.#normalMapFlipY = options.normalMapFlipY ?? false;
+    this.#clearcoatNormalMapFlipY = options.clearcoatNormalMapFlipY ?? false;
     this.#normalScale = requireFiniteScalar(
       "normalScale",
       options.normalScale ?? 1,
@@ -1002,6 +1010,22 @@ export class StandardMaterial extends Material {
 
   set normalScale(value: number) {
     this.#normalScale = requireFiniteScalar("normalScale", value);
+    this.markDirty();
+  }
+  /** Reverses the green component of the base normal texture. */
+  get normalMapFlipY() {
+    return this.#normalMapFlipY;
+  }
+  set normalMapFlipY(value: boolean) {
+    this.#normalMapFlipY = value;
+    this.markDirty();
+  }
+  /** Reverses the green component of the clearcoat normal texture. */
+  get clearcoatNormalMapFlipY() {
+    return this.#clearcoatNormalMapFlipY;
+  }
+  set clearcoatNormalMapFlipY(value: boolean) {
+    this.#clearcoatNormalMapFlipY = value;
     this.markDirty();
   }
   /** Signed XY scale of the coat normal, defaulting to one. */

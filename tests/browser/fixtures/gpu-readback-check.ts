@@ -85,6 +85,23 @@ export function registerGpuReadbackTest(): void {
       expect(reset).toEqual(raw);
     }
   });
+  test("world clipping matches depth, picking and shadow silhouettes with union and intersection planes", async ({
+    page,
+  }, info) => {
+    const r = await page.evaluate(
+      (b) => window.fourWorldClippingProbe!(b as "webgl" | "webgpu"),
+      info.project.name === "webgpu" ? "webgpu" : "webgl",
+    );
+    const red = [255, 0, 0],
+      blue = [0, 0, 255];
+    expect(r.union).toEqual([blue, blue, blue, red]);
+    expect(r.ids).toEqual([false, false, false, true]);
+    expect(r.intersection).toEqual([blue, red, red, red]);
+    expect(r.moved).toEqual([blue, blue, red, red]);
+    expect(r.shadows[0][0]).toBeGreaterThan(r.shadows[1][0] + 30);
+    expect(r.shadows[0][0]).toBeGreaterThan(r.shadows[2][0] + 30);
+    expect(r.reset).toEqual([red, red, red, red]);
+  });
   test("loaded 3D color LUT preserves HDR, interpolates within its domain, clamps edges and resets", async ({
     page,
   }, info) => {
@@ -202,6 +219,19 @@ export function registerGpuReadbackTest(): void {
     expect(result.thick[0]).toBeGreaterThan(200);
     expect(result.thick[2]).toBe(0);
     expect(result.blocked).toEqual([0, 0, 0]);
+  });
+  test("authored signed tangent frames orient base and clearcoat normals", async ({
+    page,
+  }, info) => {
+    const r = await page.evaluate(
+      (b) => window.fourNormalFramesProbe!(b as "webgl" | "webgpu"),
+      info.project.name === "webgpu" ? "webgpu" : "webgl",
+    );
+    expect(Math.abs(r.authored - r.derivative)).toBeLessThanOrEqual(2);
+    expect(r.authored).toBeGreaterThan(r.turned + 10);
+    expect(r.mirrored).toBeGreaterThan(r.flipped + 15);
+    expect(r.coatMirrored).toBeGreaterThan(r.coatFlipped + 10);
+    expect(Math.abs(r.coatDerivative - r.coatAuthored)).toBeLessThanOrEqual(2);
   });
   test("anisotropy rotates directional GGX highlights with mapped tangent vectors", async ({
     page,

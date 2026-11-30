@@ -1,0 +1,71 @@
+import { expect, it } from "vitest";
+import { BufferGeometry } from "@fourjs/geometry";
+import { TrianglePickSurface, StaticMeshContact } from "@fourjs/input";
+import { Capsule, Sphere, Vector3 } from "@fourjs/math";
+import { UnlitMaterial } from "@fourjs/materials";
+import { Mesh } from "@fourjs/render";
+import { Group } from "@fourjs/scene";
+import { SceneCollisionIndex } from "../src/index.js";
+
+function face(points: number[]) {
+  return new Mesh(
+    new BufferGeometry({
+      positions: new Float32Array(points),
+      indices: new Uint16Array([0, 1, 2]),
+    }),
+    new UnlitMaterial(),
+  );
+}
+it("snapshots transformed scene triangles, maps source faces, and retains precision far from zero", () => {
+  const group = new Group(),
+    floor = face([-5, 0, -5, 0, 0, 5, 5, 0, -5]),
+    wall = face([0, -5, -5, 0, 5, -5, 0, 0, 5]);
+  group.transform.position.set(1e10, 0, 0);
+  group.add(floor, wall);
+  const index = new SceneCollisionIndex(group),
+    surface = new TrianglePickSurface(),
+    hit = new StaticMeshContact();
+  const start = new Vector3(1e10 + 0.25, 0.2, 0);
+  expect(index.intersectRay(start, new Vector3(0, -2, 0), surface)).toBeCloseTo(
+    0.1,
+  );
+  expect(index.sourceOf(surface.faceIndex)).toEqual({
+    node: floor,
+    faceIndex: 0,
+  });
+  expect(index.sourceOf(1)).toEqual({ node: wall, faceIndex: 0 });
+  expect(index.intersectSphere(new Sphere(start, 0.4), hit)?.depth).toBeCloseTo(
+    0.2,
+  );
+  expect(hit.pointOnTriangle.x).toBeCloseTo(start.x);
+  group.transform.position.set(0, 30, 0);
+  expect(
+    index.intersectCapsule(new Capsule(start, start.clone(), 0.4), hit),
+  ).toBe(hit);
+  expect(index.sourceOf(-1)).toBeNull();
+  expect(index.sourceOf(2)).toBeNull();
+});
+it("resolves two simultaneous wall contacts and reports insufficient correction budgets", () => {
+  const group = new Group();
+  group.add(
+    face([-5, 0, -5, 0, 0, 5, 5, 0, -5]),
+    face([0, -5, -5, 0, 5, -5, 0, 0, 5]),
+  );
+  const index = new SceneCollisionIndex(group),
+    p = new Vector3(0.25, 0.2, 0),
+    capsule = new Capsule(p, p.clone(), 0.5),
+    move = new Vector3();
+  expect(index.resolveCapsule(capsule, move, 1)).toBe(false);
+  expect(index.resolveCapsule(capsule, move)).toBe(true);
+  expect(move.x).toBeCloseTo(0.25);
+  expect(move.y).toBeCloseTo(0.3);
+  expect(p.x).toBe(0.25);
+  expect(p.y).toBe(0.2);
+  expect(() => index.resolveCapsule(capsule, move, -1)).toThrow();
+  const empty = new SceneCollisionIndex(group, () => false);
+  expect(empty.resolveCapsule(capsule, move, 0)).toBe(true);
+  expect(move.lengthSq()).toBe(0);
+  expect(
+    empty.intersectSphere(new Sphere(p, 1), new StaticMeshContact()),
+  ).toBeNull();
+});

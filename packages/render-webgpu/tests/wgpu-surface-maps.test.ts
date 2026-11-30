@@ -125,7 +125,9 @@ describe("standardShaderSource surface variants", () => {
     });
     expect(src).toContain("fn mappedNormal");
     expect(src).toContain("textureSampleGrad(normalTexture");
-    expect(src).toContain("sampleNormal.xy * scale");
+    expect(src).toContain(
+      "scale*(frame.xyz*sampledNormal.x+cross(n,frame.xyz)*frame.w*",
+    );
     expect(src).toContain("1e-20");
     expect(src).toContain("dpdx(input.worldPosition)");
     expect(src).toContain("let n = nHemi;");
