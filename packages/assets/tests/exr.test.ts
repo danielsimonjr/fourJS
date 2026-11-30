@@ -79,8 +79,7 @@ it("keeps special float values and defaults to half ZIP with a raw fallback on a
   ).toEqual(huge.data);
   await expect(exportExr(huge)).rejects.toThrow(/binary16/);
 });
-function fields(b: Buffer) {
-  let at = 8;
+function fields(b: Buffer, at = 8) {
   const fields: Record<string, number> = {};
   while (b[at]) {
     const n = b.indexOf(0, at),
@@ -453,4 +452,75 @@ it("expands all grayscale components across empty scanlines within the decoded b
   await expect(
     parse(source, { maximumDecodedBytes: 6 * 6 * 16 + 6 * 9 + 3 }),
   ).rejects.toThrow(/limit/);
+});
+
+it("selects scanline and partial-edge tiled parts from one OpenEXR file", async () => {
+  const source = fixture("multipart-scan-tile");
+  for (const part of [0, 1]) {
+    const result = await parse(source, part ? { part } : undefined);
+    expect([result.width, result.height]).toEqual([7, 5]);
+    for (let y = 0; y < 5; y++)
+      for (let x = 0; x < 7; x++) {
+        const base = (y * 7 + x) / 16,
+          i = ((4 - y) * 7 + x) * 4;
+        expect(Array.from(result.data.subarray(i, i + 4))).toEqual(
+          part ? [base + 1, base + 2, base + 3, 1] : [base, base, base, 1],
+        );
+      }
+  }
+  await expect(parse(source, { part: 2 })).rejects.toThrow(/index/);
+  await expect(parse(fixture("mixed-zips"), { part: 1 })).rejects.toThrow(
+    /index/,
+  );
+  for (const part of [-1, 0.5])
+    expect(() => createExrLoader({ part })).toThrow(RangeError);
+  const count = fields(source).fields.chunkCount;
+  const damaged = Buffer.from(source);
+  damaged.writeInt32LE(0, count);
+  await expect(parse(damaged)).rejects.toThrow(/chunk count/);
+});
+
+it("follows interleaved physical chunks and validates ownership, offsets and neighboring payloads across parts", async () => {
+  const source = fixture("multipart-scan-tile");
+  const a = fields(source),
+    b = fields(source, a.table),
+    table = b.table + 1;
+  const firstCount = source.readInt32LE(a.fields.chunkCount),
+    total = firstCount + source.readInt32LE(b.fields.chunkCount);
+  const starts = Array.from({ length: total }, (_, i) =>
+    Number(source.readBigUInt64LE(table + 8 * i)),
+  );
+  const physical = [...starts, source.length].sort((x, y) => x - y);
+  const order = Array.from({ length: total }, (_, i) => i).sort(
+    (x, y) => (x % firstCount) - (y % firstCount),
+  );
+  const file = Buffer.from(source);
+  let at = table + total * 8;
+  for (const i of order) {
+    const end = physical[physical.indexOf(starts[i]) + 1];
+    file.writeBigUInt64LE(BigInt(at), table + i * 8);
+    source.copy(file, at, starts[i], end);
+    at += end - starts[i];
+  }
+  for (const part of [0, 1])
+    expect((await parse(file, { part })).data).toEqual(
+      (await parse(source, { part })).data,
+    );
+  const first = Number(file.readBigUInt64LE(table));
+  const wrong = Buffer.from(file);
+  wrong.writeInt32LE(1, first);
+  await expect(parse(wrong)).rejects.toThrow(/wrong part/);
+  const oversized = Buffer.from(file);
+  oversized.writeUInt32LE(file.length, first + 8);
+  await expect(parse(oversized)).rejects.toThrow(/overlapping/);
+  const duplicate = Buffer.from(file);
+  duplicate.writeBigUInt64LE(BigInt(first), table + 8);
+  await expect(parse(duplicate)).rejects.toThrow(/overlap/i);
+  const trimmed = Buffer.from(file);
+  trimmed.writeBigUInt64LE(BigInt(file.length - 4), table);
+  trimmed.writeInt32LE(0, file.length - 4);
+  await expect(parse(trimmed)).rejects.toThrow(/header/);
+  const wrongCount = Buffer.from(file);
+  wrongCount.writeInt32LE(firstCount + 1, a.fields.chunkCount);
+  await expect(parse(wrongCount)).rejects.toThrow(/chunk count/);
 });

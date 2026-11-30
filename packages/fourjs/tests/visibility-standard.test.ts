@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { planeGeometry } from "@fourjs/geometry";
-import { StandardMaterial } from "@fourjs/materials";
+import { StandardMaterial, ToonMaterial } from "@fourjs/materials";
 import { Mesh, RenderTarget, Texture } from "@fourjs/render";
 import { WebgpuRenderer } from "@fourjs/render-webgpu";
 import { PerspectiveCamera } from "@fourjs/scene";
@@ -90,6 +90,11 @@ it("packs native surface factors, full map variants and UV transforms for the sa
     expect(() => pass.render(target, camera, [{ source }])).toThrow();
     mat[field] = 0;
   }
+  const toon = new ToonMaterial();
+  expect(() =>
+    pass.render(target, camera, [{ source: new Mesh(g, toon) }]),
+  ).toThrow(/forward renderer/);
+  toon.dispose();
   pass.dispose();
   target.dispose();
   g.dispose();
