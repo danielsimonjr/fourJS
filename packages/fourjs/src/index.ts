@@ -218,6 +218,10 @@ export type {
 } from "./webxr-layers.js";
 export { startWebXRPresentation } from "./webxr.js";
 
+export {
+  exportRenderTargetKtx2,
+  exportRenderTargetExr,
+} from "./render-target-export.js";
 export { exportMeshSceneUsdz } from "./usdz.js";
 export { SkeletonGuide } from "./skeleton-guide.js";
 export { instantiateBvh, type BvhInstance } from "./bvh.js";
