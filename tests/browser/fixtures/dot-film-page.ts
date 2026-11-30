@@ -15,6 +15,7 @@ import { SobelOperatorShader } from "three/addons/shaders/SobelOperatorShader.js
 import { RGBShiftShader } from "three/addons/shaders/RGBShiftShader.js";
 import { BleachBypassShader } from "three/addons/shaders/BleachBypassShader.js";
 import { FreiChenShader } from "three/addons/shaders/FreiChenShader.js";
+import { TriangleBlurShader } from "three/addons/shaders/TriangleBlurShader.js";
 import { BrightnessContrastShader } from "three/addons/shaders/BrightnessContrastShader.js";
 import { ExposureShader } from "three/addons/shaders/ExposureShader.js";
 import { HueSaturationShader } from "three/addons/shaders/HueSaturationShader.js";
@@ -40,6 +41,7 @@ import {
   createBleachBypassEffect,
   FilmPass,
   GlitchPass,
+  createTriangleBlurEffect,
   createBrightnessContrastEffect,
   createExposureEffect,
   createHueSaturationEffect,
@@ -276,6 +278,41 @@ async function probe(gpu: boolean) {
       }
     }
     dots.center.set(3, 2);
+    // GLSL ES 3 translates texture2D to texture; keep the upstream sampler
+    // from shadowing that built-in in the reference WebGL2 compiler.
+    const blur = new ShaderPass(
+      {
+        ...TriangleBlurShader,
+        uniforms: {
+          sourceMap: TriangleBlurShader.uniforms.texture,
+          delta: TriangleBlurShader.uniforms.delta,
+        },
+        fragmentShader: TriangleBlurShader.fragmentShader.replace(
+          /\btexture\b/g,
+          "sourceMap",
+        ),
+      },
+      "sourceMap",
+    );
+    try {
+      for (const delta of [
+        [0, 0],
+        [0.2, 0],
+        [0.08, -0.14],
+      ] as const) {
+        blur.uniforms.delta.value.set(...delta);
+        native.renderEffect({
+          kind: "effect",
+          source: source.colorTexture,
+          target,
+          effect: createTriangleBlurEffect(delta),
+        });
+        blur.render(reference, rt, rs, 0, false);
+        await compare("triangle blur");
+      }
+    } finally {
+      blur.dispose();
+    }
     dots.angle = 0.4;
     dots.scale = 0.3;
     dotUniforms.center.value.set(3, 2);

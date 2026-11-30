@@ -334,4 +334,6 @@ For photographic adjustments, pass `createExposureEffect(exposure)`, `createBrig
 
 Use `createSepiaEffect(amount)` for a variable-strength sepia matrix, `createColorifyEffect(tint)` to tint linear-sRGB luminance, or `createTechnicolorEffect()` for the opaque red/cyan two-strip approximation. Each factory returns a screen effect accepted by `renderEffect`. Sepia and colorify preserve source alpha.
 
+`createTriangleBlurEffect([du, dv])` samples RGBA along a line in normalized texture coordinates. For a separable two-dimensional blur, render a horizontal pass to an intermediate target and a vertical pass to the destination.
+
 `createRgbShiftEffect(amount, angle)` separates red and blue in opposite directions, with distance in UV units and angle in radians. `createBleachBypassEffect(opacity)` blends a luminance-based bleach bypass treatment with the original RGB. Both effects retain source alpha.
