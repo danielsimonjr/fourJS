@@ -307,6 +307,10 @@ the USDZ archive. Standalone layers can resolve images via the optional callback
 
 Use `instance.timeline.setTime(seconds)` to sample animated affine transforms and visibility at the stage frame rate. Quaternion operations use spherical interpolation. Reset stacks continue to hold world placement when an ancestor animates.
 
+USD skeletons preserve local rest poses, inverse bind transforms and mesh-specific joint orders. The stage clock also plays SkelAnimation joint translations, rotations and scales. For vertices with more than four positive influences the importer retains and normalizes the four largest weights.
+
+Cubes, spheres, cylinders, cones and capsules use native geometry builders with USD axis and dimension defaults.
+
 USD camera prims retain perspective or orthographic projection, both aperture
 offsets, and clipping planes. Distant and sphere lights become directional,
 point or shaped spot emitters. The instance exposes its cameras and lights.

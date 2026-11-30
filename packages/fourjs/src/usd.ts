@@ -10,6 +10,7 @@ import {
   Group,
 } from "@fourjs/scene";
 import { usdTransform, usdSamples, type UsdTimeline } from "./usd-time.js";
+import { usdSkeletons } from "./usd-skeleton.js";
 import { usdOptics } from "./usd-optics.js";
 import { usdLinearGeometry } from "./usd-linear-geometry.js";
 import { usdNumbers, usdGeometries } from "./usd-geometry.js";
@@ -42,6 +43,12 @@ export function instantiateUsd(asset: UsdAsset): UsdInstance {
   const scene = new Group(),
     nodes = new Map<string, Group>(),
     meshes: Mesh<StandardMaterial>[] = [];
+  const parts: {
+    prim: UsdPrim;
+    mesh: Mesh<StandardMaterial>;
+    points: number[];
+  }[] = [];
+  let poseSkeletons: (time: number) => void;
   const updates: ((time: number, world: Map<Group, Matrix4>) => void)[] = [];
   const rate = scalar(
     asset.metadata.get("timeCodesPerSecond") ??
@@ -61,7 +68,7 @@ export function instantiateUsd(asset: UsdAsset): UsdInstance {
   function dispose() {
     scene.parent?.remove(scene);
     for (const m of meshes) {
-      m.geometry.dispose();
+      m.bindGeometry.dispose();
       m.material.dispose();
       m.dispose();
     }
@@ -131,11 +138,15 @@ export function instantiateUsd(asset: UsdAsset): UsdInstance {
         prim.properties.get("type")?.value === "linear");
     const draw = linear ? usdLinearGeometry(prim) : undefined;
     const geometries = draw
-      ? [{ geometry: draw.geometry, binding: materialPath }]
-      : prim.typeName === "Mesh"
-        ? usdGeometries(prim, materialPath, childLocked)
-        : [];
-    for (const { geometry: geom, binding } of geometries) {
+      ? [
+          {
+            geometry: draw.geometry,
+            binding: materialPath,
+            points: draw.points,
+          },
+        ]
+      : usdGeometries(prim, materialPath, childLocked);
+    for (const { geometry: geom, binding, points } of geometries) {
       try {
         const surface =
           typeof binding === "string"
@@ -179,6 +190,8 @@ export function instantiateUsd(asset: UsdAsset): UsdInstance {
         if (draw?.ids) mesh.metadata.usdPointIds = draw.ids;
         if (draw?.widths) mesh.metadata.usdWidths = draw.widths;
         meshes.push(mesh);
+        parts.push({ prim, mesh, points });
+
         mesh.name = prim.name;
         node.add(mesh);
       } catch (error) {
@@ -192,6 +205,7 @@ export function instantiateUsd(asset: UsdAsset): UsdInstance {
   try {
     for (const prim of asset.roots)
       visit(prim, scene, new Matrix4(), undefined, false);
+    poseSkeletons = usdSkeletons(asset, nodes, parts);
   } catch (error) {
     dispose();
     throw error;
@@ -213,6 +227,7 @@ export function instantiateUsd(asset: UsdAsset): UsdInstance {
         throw new Error("Invalid USD playback time.");
       const worlds = new Map<Group, Matrix4>();
       for (const update of updates) update(seconds * rate, worlds);
+      poseSkeletons(seconds * rate);
     },
   };
   return { scene, timeline, nodes, meshes, cameras, lights, shaders, dispose };

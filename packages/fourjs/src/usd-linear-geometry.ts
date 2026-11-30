@@ -5,6 +5,7 @@ import { usdNumbers, usdStream } from "./usd-geometry.js";
 /** Creates point or independent line draws from the control vertices of a linear USD prim. */
 export function usdLinearGeometry(prim: UsdPrim): {
   geometry: BufferGeometry;
+  points: number[];
   widths?: Float32Array;
   ids?: BigInt64Array;
 } {
@@ -60,12 +61,14 @@ export function usdLinearGeometry(prim: UsdPrim): {
   const normal = usdStream(prim, undefined, "normals", 3, "vertex");
   const width = usdStream(prim, undefined, "widths", 1, "vertex");
   const widths: number[] = [];
+  const sourcePoints: number[] = [];
   const positions: number[] = [],
     colors: number[] = [],
     normals: number[] = [],
     uvs: number[] = [],
     uvs1: number[] = [];
   function emit(i: number, curve: number) {
+    sourcePoints.push(i);
     positions.push(...points[i]);
     if (width) {
       const diameter = width(curve, i)[0];
@@ -90,6 +93,7 @@ export function usdLinearGeometry(prim: UsdPrim): {
     offset += count;
   });
   return {
+    points: sourcePoints,
     ids,
     widths: width ? Float32Array.from(widths) : undefined,
     geometry: new BufferGeometry({

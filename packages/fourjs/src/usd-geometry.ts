@@ -1,3 +1,4 @@
+import { usdPrimitive } from "./usd-primitives.js";
 import type { UsdPrim, UsdValue } from "@fourjs/assets";
 import { BufferGeometry, triangulatePolygon } from "@fourjs/geometry";
 
@@ -63,7 +64,16 @@ export function* usdGeometries(
   prim: UsdPrim,
   binding: string | undefined,
   locked: boolean,
-): Generator<{ geometry: BufferGeometry; binding: string | undefined }> {
+): Generator<{
+  geometry: BufferGeometry;
+  points: number[];
+  binding: string | undefined;
+}> {
+  if (prim.typeName !== "Mesh") {
+    const geometry = usdPrimitive(prim);
+    if (geometry) yield { geometry, binding, points: [] };
+    return;
+  }
   const prop = (name: string) => prim.properties.get(name)?.value;
   const rawPoints = prop("points");
   if (!Array.isArray(rawPoints)) throw new Error("USD mesh requires points.");
@@ -112,6 +122,7 @@ export function* usdGeometries(
       "constant",
     );
   interface Streams {
+    points: number[];
     positions: number[];
     normals: number[];
     uvs: number[];
@@ -125,7 +136,14 @@ export function* usdGeometries(
       const material = locked ? binding : (subsets.get(face) ?? binding);
       let group = groups.get(material);
       if (!group) {
-        group = { positions: [], normals: [], uvs: [], uvs1: [], colors: [] };
+        group = {
+          points: [],
+          positions: [],
+          normals: [],
+          uvs: [],
+          uvs1: [],
+          colors: [],
+        };
         groups.set(material, group);
       }
       const { positions, normals, uvs, uvs1, colors } = group;
@@ -162,6 +180,7 @@ export function* usdGeometries(
       for (let k = 0; k < triangles.length; k += 3) {
         for (const t of reverse ? [0, 2, 1] : [0, 1, 2]) {
           const corner = offset + triangles[k + t];
+          group.points.push(indices[corner]);
           positions.push(...points[indices[corner]]);
           if (normal) normals.push(...normal(face, corner));
           if (uv) uvs.push(...uv(face, corner));
@@ -186,6 +205,6 @@ export function* usdGeometries(
       colors: color || opacity ? new Float32Array(colors) : undefined,
     });
     if (!normal) geometry.computeVertexNormals();
-    yield { geometry, binding };
+    yield { geometry, binding, points: group.points };
   }
 }
