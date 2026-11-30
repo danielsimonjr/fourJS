@@ -6,7 +6,7 @@ import { UnlitMaterial } from "@fourjs/materials";
 import { Plane, Vector3, Vector4 } from "@fourjs/math";
 import {
   Bone,
-  Node,
+  Group,
   MorphWeights,
   Skeleton,
   resolveWorldTransform,
@@ -19,8 +19,8 @@ it("matches r187 world-space projections through independently transformed paren
     }),
     material = new UnlitMaterial();
   const caster = new Mesh(geometry, material),
-    a = new Node(),
-    b = new Node();
+    a = new Group(),
+    b = new Group();
   a.position.set(2, 1, -1);
   a.add(caster);
   caster.position.set(1, 2, 0);
@@ -30,7 +30,8 @@ it("matches r187 world-space projections through independently transformed paren
   b.scale.set(2, 3, 1);
   b.add(shadow);
   const plane = new Plane(new Vector3(1, 2, -1), -2);
-  const refMesh = new THREE.Mesh(),
+  const refMaterial = new THREE.MeshBasicMaterial(),
+    refMesh = new THREE.Mesh(new THREE.BufferGeometry(), refMaterial),
     ref = new ReferenceShadow(refMesh);
   refMesh.matrixWorld.fromArray(
     Array.from(resolveWorldTransform(caster).elements),
@@ -69,7 +70,7 @@ it("matches r187 world-space projections through independently transformed paren
   expect(material.disposed).toBe(false);
   ref.geometry.dispose();
   ref.material.dispose();
-  refMesh.material.dispose();
+  refMaterial.dispose();
   material.dispose();
   geometry.dispose();
 });
