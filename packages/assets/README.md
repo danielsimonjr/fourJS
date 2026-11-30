@@ -312,7 +312,7 @@ On a rectangular ElevationGrid the native loader places sample `x + z * xDimensi
 
 `createLdrawLoader({ colors, readPart })` reads LDR, DAT and multipart MPD files. Supply LDConfig text through `colors` for the full library palette. Embedded parts resolve first. For external libraries, return text or bytes from `readPart(path)`, or return `undefined` to try the next candidate. Encoded and decoded budgets apply to the full expansion.
 
-`instantiateLdraw(asset)` from `fourJS` builds a native scene in LDraw units. Call `instance.updateConditionalLines(camera)` after a model or camera change, and `instance.dispose()` when finished. Surface smoothing operates within individual part records. Glitter, speckle and texture-map decorations have no native surface effect.
+`instantiateLdraw(asset)` from `fourJS` builds a native scene in LDraw units. Rendering selects type-5 edges for each viewport automatically. Call `instance.updateConditionalLines(camera)` to inspect visibility in the source mesh indices. Call `instance.dispose()` to release the instance and its per-view geometry. Surface smoothing operates within individual part records. Glitter, speckle and texture-map decorations have no native surface effect.
 
 The r187 packed TIE Interceptor example expands into 925 instances. A comparison against Three.js matched world-space vertices for all 10,410 triangles, 5,032 ordinary segments and 3,128 conditional segments. [Reference model](https://github.com/mrdoob/three.js/blob/r187/examples/models/ldraw/officialLibrary/models/6965-1-TIEIntercep_4h4MXk5.mpd_Packed.mpd)
 
