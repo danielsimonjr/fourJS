@@ -270,7 +270,11 @@ export async function instantiateTexturedUsd(
         );
         material.transparent = material.alphaCutoff === null;
       }
-      if (c.name === "emissiveColor") material.setEmissive(1, 1, 1);
+      if (
+        c.name === "emissiveColor" &&
+        input(shader, "emission_color.connect") === undefined
+      )
+        material.setEmissive(1, 1, 1);
       if (c.name === "metallic") material.metalness = 1;
       if (c.name === "roughness") material.roughness = 1;
       if (c.name === "clearcoat") material.clearcoat = 1;
