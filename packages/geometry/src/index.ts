@@ -184,3 +184,5 @@ export {
   type ConvexCut,
   type ConvexSolid,
 } from "./split-convex.js";
+
+export { encodeRgbaPng } from "./glb-png.js";
