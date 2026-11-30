@@ -123,3 +123,21 @@ it("addresses ASTC 6×6 whole blocks through 12×12, 6×6 and 3×3 mip levels", 
   expect(image.levels.map((l) => l[9])).toEqual([20, 21, 22]);
   expect(image.levels[0][3 * 16 + 8]).toBe(3);
 });
+
+it("preserves rectangular ASTC block payloads across a partial final mip", async () => {
+  const file = Uint8Array.from(
+    readFileSync(
+      new URL("./fixtures/ktx2-raw/astc-6x6-mips.ktx2", import.meta.url),
+    ),
+  );
+  const header = new DataView(file.buffer);
+  header.setUint32(12, 159, true); // VK_FORMAT_ASTC_5x4_UNORM_BLOCK
+  header.setUint32(20, 10, true);
+  header.setUint32(24, 8, true);
+  const dfd = header.getUint32(48, true);
+  file[dfd + 16] = 4;
+  file[dfd + 17] = 3;
+  const image = await load({}, file);
+  expect(image.format).toBe("astc-5x4-unorm");
+  expect(image.levels.map((bytes) => bytes.length)).toEqual([64, 16, 16]);
+});

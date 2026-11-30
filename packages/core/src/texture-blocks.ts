@@ -2,11 +2,12 @@
 export type TextureBlockLayout = readonly [
   vk: number,
   bytes: number,
-  extent: number,
+  blockWidth: number,
   gl: number,
   glSrgb: number,
   extension: string,
   srgbExtension?: string,
+  blockHeight?: number,
 ];
 const registry = {
   __proto__: null,
@@ -63,4 +64,16 @@ export type TextureBlockFormat =
   | "eac-r11snorm"
   | "eac-rg11unorm"
   | "eac-rg11snorm"
-  | "astc-6x6-unorm";
+  | "astc-6x6-unorm"
+  | "astc-5x4-unorm"
+  | "astc-5x5-unorm"
+  | "astc-6x5-unorm"
+  | "astc-8x5-unorm"
+  | "astc-8x6-unorm"
+  | "astc-8x8-unorm"
+  | "astc-10x5-unorm"
+  | "astc-10x6-unorm"
+  | "astc-10x8-unorm"
+  | "astc-10x10-unorm"
+  | "astc-12x10-unorm"
+  | "astc-12x12-unorm";
