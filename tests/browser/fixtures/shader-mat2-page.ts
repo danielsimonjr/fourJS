@@ -98,7 +98,7 @@ async function probe(gpu: boolean) {
     }
     return results;
   } finally {
-    ref.dispose();
+    await ref.dispose();
     rt.dispose();
     rg.dispose();
     mat.dispose();
