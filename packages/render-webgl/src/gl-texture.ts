@@ -539,9 +539,7 @@ export class TextureCache {
       readonly radianceMips?: readonly Uint8Array[];
     };
     const compressedEntry =
-      target === GL.TEXTURE_2D &&
-      carried.format !== undefined &&
-      carried.levels != null
+      target === GL.TEXTURE_2D && carried.levels != null
         ? textureBlockLayouts[carried.format as TextureBlockFormat]
         : undefined;
     const compressedLevels =
@@ -725,10 +723,7 @@ const compressedCache = new WeakMap<
  * extensions (R-30c). Lazy: nothing is queried until a caller asks.
  */
 export function queryCompressedFormats(gl: WebglContext): readonly string[] {
-  if (
-    (gl as CompressedUpload).compressedTexImage2D === undefined ||
-    gl.getExtension === undefined
-  ) {
+  if ((gl as CompressedUpload).compressedTexImage2D === undefined) {
     return [];
   }
   const entries = Object.entries(textureBlockLayouts),

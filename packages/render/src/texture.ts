@@ -183,7 +183,11 @@ export type TextureFormat =
 
 /** The built-in block formats, available without registering the extended format set. */
 export const COMPRESSED_TEXTURE_FORMATS: readonly TextureFormat[] =
-  Object.freeze(Object.keys(textureBlockLayouts) as TextureBlockFormat[]);
+  /* @__PURE__ */ Object.freeze([
+    "bc7-rgba-unorm",
+    "etc2-rgba8unorm",
+    "astc-4x4-unorm",
+  ]);
 
 const TEXTURE_FORMATS: readonly TextureFormat[] = [
   "r8unorm",
@@ -622,7 +626,10 @@ function assignTextureId(): string {
 }
 
 /** The source a disposed texture is left holding. */
-const EMPTY_SOURCE: TextureSource = Object.freeze({ width: 1, height: 1 });
+const EMPTY_SOURCE: TextureSource = /* @__PURE__ */ Object.freeze({
+  width: 1,
+  height: 1,
+});
 
 /**
  * Refuses a sampler-state value the backend has no meaning for (§85).
