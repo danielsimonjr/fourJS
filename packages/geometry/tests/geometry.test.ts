@@ -977,7 +977,7 @@ describe("ringGeometry", () => {
       { phiSegments: 1.5 },
       { thetaStart: Infinity },
       { thetaLength: NaN },
-      { thetaLength: 7 },
+      { thetaLength: Infinity },
     ]) {
       expect(() => ringGeometry(options)).toThrow(RangeError);
     }
