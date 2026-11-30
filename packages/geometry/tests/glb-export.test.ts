@@ -742,3 +742,128 @@ it("writes typed vertex streams in storage order and rejects invalid GLB declara
   }
   g.dispose();
 });
+
+it("keys grouped extension definitions by material, order and draw range", () => {
+  const geometry = new BufferGeometry({
+    positions: new Float32Array(18),
+    uvs: new Float32Array(12),
+  });
+  const texture = {
+    image: { width: 1, height: 1, data: new Uint8Array(4) },
+    sampler: { magFilter: 9729, minFilter: 9729, wrapS: 10497, wrapT: 10497 },
+    writeExtensions: () => ({ VENDOR_texture: { encoded: true } }),
+  };
+  const first = {
+    color: [1, 1, 1, 1],
+    metalness: 0,
+    transparent: false,
+    roughness: 1,
+    emissive: [0, 0, 0],
+    ior: 1.5,
+    textures: { baseColorTexture: texture, emissiveTexture: texture },
+  } as const;
+  const second = { ...first, roughness: 0.5 };
+  const a = { start: 0, count: 3, surface: first },
+    b = { start: 3, count: 3, surface: second };
+  const groups = [
+    [a, b],
+    [{ ...a }, { ...b }],
+    [b, a],
+    [a],
+    [{ ...a, count: 6 }],
+    [{ ...a, surface: second }],
+  ];
+  const document = json(
+    exportMeshHierarchyGlb(
+      [
+        { geometry, surface: first },
+        ...groups.map((draws, i) => ({
+          geometry,
+          draws,
+          writeMeshExtensions: () => (i === 3 ? {} : { VENDOR_mesh: { i } }),
+        })),
+      ],
+      [0, 1, 2, 3, 4, 5, 6],
+    ),
+  );
+  expect(document.meshes).toHaveLength(6);
+  expect(document).toMatchObject({
+    nodes: [
+      { mesh: 0 },
+      { mesh: 1 },
+      { mesh: 1 },
+      { mesh: 2 },
+      { mesh: 3 },
+      { mesh: 4 },
+      { mesh: 5 },
+    ],
+    textures: [{ extensions: { VENDOR_texture: { encoded: true } } }],
+  });
+  expect(document.meshes[1]).toMatchObject({
+    extensions: { VENDOR_mesh: { i: 0 } },
+  });
+  expect(document.meshes[3]).not.toHaveProperty("extensions");
+});
+
+it("validates optional resource payloads and rejects collisions on material and node definitions", () => {
+  const geometry = new BufferGeometry({ positions: new Float32Array(9) });
+  const surface = {
+    color: [1, 1, 1, 1],
+    metalness: 0,
+    transparent: false,
+    roughness: 1,
+    emissive: [0, 0, 0],
+    ior: 1.5,
+    unlit: true,
+  } as const;
+  for (const payload of [null, [], 0, true]) {
+    expect(() =>
+      exportMeshHierarchyGlb(
+        [
+          {
+            geometry,
+            writeMeshExtensions: () => ({ VENDOR_invalid: payload }),
+          },
+        ],
+        [0],
+      ),
+    ).toThrow(/payload/);
+  }
+  expect(() =>
+    exportMeshHierarchyGlb(
+      [
+        {
+          geometry,
+          surface: {
+            ...surface,
+            customExtensions: { KHR_materials_unlit: {} },
+          },
+        },
+      ],
+      [0],
+    ),
+  ).toThrow(/Duplicate/);
+  for (const customExtensions of [
+    "invalid",
+    [],
+    { "": {} },
+    { KHR_lights_punctual: {} },
+    { EXT_mesh_gpu_instancing: {} },
+  ]) {
+    expect(() =>
+      exportMeshHierarchyGlb([{ geometry, customExtensions }], [0]),
+    ).toThrow(/extension/i);
+  }
+  expect(() =>
+    exportMeshHierarchyGlb(
+      [
+        {
+          geometry,
+          customExtensions: { VENDOR_duplicate: {} },
+          generatedExtensions: { VENDOR_duplicate: {} },
+        },
+      ],
+      [0],
+    ),
+  ).toThrow(/Duplicate/);
+});

@@ -292,6 +292,7 @@ export {
   type AsciiEffectOptions,
 } from "./ascii-effect.js";
 export { SkeletonGuide } from "./skeleton-guide.js";
+export { CCDGuide } from "./ccd-guide.js";
 export { StaticTriangleIndexHelper } from "./static-triangle-index-helper.js";
 export { LightProbeGridHelper } from "./light-probe-grid-helper.js";
 export { createThreeAnimationLoader } from "./three-animation-loader.js";
@@ -443,6 +444,7 @@ export {
 export { streetTreeGeometry } from "./city-street-tree.js";
 export { sidewalkGeometry } from "./city-sidewalk.js";
 export { pedestrianGeometry, pedestrianInstances } from "./city-pedestrian.js";
+export { createCityCarSurface } from "./city-car-surface.js";
 export { carGeometry, carInstances } from "./city-car.js";
 export {
   createCubeTextureLoader,

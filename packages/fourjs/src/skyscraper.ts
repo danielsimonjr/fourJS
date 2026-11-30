@@ -27,14 +27,27 @@ import {
   type SkyscraperOptions,
   type BufferGeometry,
 } from "@fourjs/geometry";
-import { StandardMaterial } from "@fourjs/materials";
-import { srgbToLinear, type ColorRGB } from "@fourjs/math";
+import { StandardMaterial, type NodeMaterial } from "@fourjs/materials";
+import type { ColorRGB } from "@fourjs/math";
+import {
+  hash,
+  linearSwatchFromHex as linear,
+  mix,
+  roomRandom,
+  times,
+} from "./skyscraper-palette.js";
+import {
+  furnishRoom,
+  createStockAtlas,
+  createRoomAtlas,
+  createRoomMaterial,
+} from "./skyscraper-interior.js";
 import { Mesh, Texture } from "@fourjs/render";
 
-/** Native distant facade appearance. Glazing can show deterministic average rooms or unlit dark interiors. */
+/** Native façade appearance. Set interiors to true for furnished glazing, "average" (default) for distant rooms, or false for dark panes. */
 export interface SkyscraperSurfaceOptions {
   color?: number;
-  interiors?: "average" | false;
+  interiors?: "average" | boolean;
   weathering?: boolean;
   relief?: boolean;
 }
@@ -48,34 +61,9 @@ export function skyscraperColor(seed: number): number {
   const h = Math.abs(Math.sin(seed * 12.9898) * 43758.5453);
   return palette[Math.floor((h - Math.floor(h)) * palette.length)];
 }
-const linear = (hex: number): ColorRGB => [
-  srgbToLinear(((hex >>> 16) & 255) / 255),
-  srgbToLinear(((hex >>> 8) & 255) / 255),
-  srgbToLinear((hex & 255) / 255),
-];
-function mix(a: ColorRGB, b: ColorRGB, t: number): ColorRGB {
-  return [
-    a[0] + (b[0] - a[0]) * t,
-    a[1] + (b[1] - a[1]) * t,
-    a[2] + (b[2] - a[2]) * t,
-  ];
-}
-function times(a: ColorRGB, n: number): ColorRGB {
-  return [a[0] * n, a[1] * n, a[2] * n];
-}
-function hash(key: number) {
-  const state = (Math.imul(key, 747796405) + 2891336453) >>> 0,
-    word = Math.imul((state >>> ((state >>> 28) + 4)) ^ state, 277803737);
-  return ((word ^ (word >>> 22)) >>> 0) / 4294967296;
-}
 function roomAverage(x: number, y: number, z: number, enabled: boolean) {
   if (!enabled) return { color: linear(0x1d2328), lit: 0 };
-  const key =
-    Math.imul(Math.floor(x * 2) + 2097152, 73856093) ^
-    Math.imul(Math.floor(y * 2) + 2097152, 19349663) ^
-    Math.imul(Math.floor(z * 2) + 2097152, 83492791);
-  const random = (a: number, b: number, c: number) =>
-    hash(key + Math.round((a + b * 7 + c * 13) * 100));
+  const random = roomRandom(x, y, z);
   const warm = mix(linear(0xffb845), linear(0xffe49c), random(27.1, 4.9, 61.7)),
     cool = mix(linear(0xdfe8ff), linear(0x9fb6ff), random(8.3, 51.2, 17.6));
   const bulb = random(44.7, 19.3, 6.1) > 0.88 ? cool : warm,
@@ -138,10 +126,12 @@ function masonryMaps(weathering: boolean, relief: boolean): Texture[] {
   return relief ? [map(out), map(normal)] : [map(out)];
 }
 /** A generated, independently owned facade. Disposal releases its mesh, geometry, material slots and baked textures. */
-export class Skyscraper extends Mesh<readonly StandardMaterial[]> {
+export class Skyscraper<
+  M extends StandardMaterial | NodeMaterial = StandardMaterial,
+> extends Mesh<readonly M[]> {
   constructor(
     geometry: BufferGeometry,
-    materials: readonly StandardMaterial[],
+    materials: readonly M[],
     private readonly ownedTextures: readonly Texture[],
   ) {
     super(geometry, materials);
@@ -156,9 +146,17 @@ export class Skyscraper extends Mesh<readonly StandardMaterial[]> {
 }
 /** Builds the detailed tower for a city shape or a standalone seeded building. */
 export function createSkyscraper(
+  options?: SkyscraperOptions,
+  surface?: SkyscraperSurfaceOptions & { interiors?: false | "average" },
+): Skyscraper;
+export function createSkyscraper(
+  options: SkyscraperOptions | undefined,
+  surface: SkyscraperSurfaceOptions,
+): Skyscraper<StandardMaterial | NodeMaterial>;
+export function createSkyscraper(
   options: SkyscraperOptions = {},
   surface: SkyscraperSurfaceOptions = {},
-): Skyscraper {
+): Skyscraper<StandardMaterial | NodeMaterial> {
   const geometry = skyscraperGeometry(options),
     n = geometry.vertexCount,
     ids = geometry.getAttribute("partId")!.array,
@@ -184,6 +182,10 @@ export function createSkyscraper(
   const awnings = [0x6a2f2f, 0x244a32, 0x22384f, 0x5a5e58, 0x201f22].map(
     linear,
   );
+  const furnished = surface.interiors === true;
+  const furniture: number[][] = [];
+  const shops: Parameters<typeof createStockAtlas>[0][number][] = [];
+  const sizes = geometry.getAttribute("roomSize")!.array;
   const panes: number[] = [],
     emission: ColorRGB[] = [];
   const backing = mix(linear(0x13161a), linear(0x232b31), 0.5),
@@ -199,18 +201,37 @@ export function createSkyscraper(
     let color = slots[id];
     if (id === 4 || id === 6) {
       if (i % 6 === 0) {
-        room = roomAverage(
-          rooms[i * 3],
-          rooms[i * 3 + 1],
-          rooms[i * 3 + 2],
-          surface.interiors !== false,
-        );
-        emission.push(
-          times(room.color, room.lit * (id === 6 ? 2 : 2.2 * (1 - 0.68 * 0.6))),
-        );
+        if (furnished) {
+          const random = roomRandom(
+              rooms[i * 3],
+              rooms[i * 3 + 1],
+              rooms[i * 3 + 2],
+            ),
+            width = sizes[i * 2],
+            height = sizes[i * 2 + 1];
+          const record = furnishRoom(id === 6, width, height, random);
+          if (id === 6) {
+            record[7] = shops.length;
+            shops.push({ width, height, random });
+          }
+          furniture.push(record);
+        } else {
+          room = roomAverage(
+            rooms[i * 3],
+            rooms[i * 3 + 1],
+            rooms[i * 3 + 2],
+            surface.interiors !== false,
+          );
+          emission.push(
+            times(
+              room.color,
+              room.lit * (id === 6 ? 2 : 2.2 * (1 - 0.68 * 0.6)),
+            ),
+          );
+        }
       }
       panes.push(i);
-      uvs[i * 2] = emission.length - 1;
+      uvs[i * 2] = (furnished ? furniture : emission).length - 1;
       const shop = id === 6,
         tint = shop ? shopTint : windowTint;
       const film = shop
@@ -238,7 +259,10 @@ export function createSkyscraper(
     colors.set(color, i * 4);
     colors[i * 4 + 3] = 1;
   }
-  const side = Math.max(1, Math.ceil(Math.sqrt(emission.length))),
+  const side = Math.max(
+      1,
+      Math.ceil(Math.sqrt((furnished ? furniture : emission).length)),
+    ),
     pixels = new Uint8Array(side * side * 4);
   emission.forEach((rgb, i) => {
     for (let k = 0; k < 3; k++)
@@ -250,22 +274,28 @@ export function createSkyscraper(
     uvs[v * 2] = ((key % side) + 0.5) / side;
     uvs[v * 2 + 1] = (Math.floor(key / side) + 0.5) / side;
   }
-  const lights = new Texture({
-    width: side,
-    height: side,
-    data: pixels,
-    role: "data",
-    filter: "nearest",
-  });
+  const lights = furnished
+    ? null
+    : new Texture({
+        width: side,
+        height: side,
+        data: pixels,
+        role: "data",
+        filter: "nearest",
+      });
   const masonry = masonryMaps(
     surface.weathering !== false,
     surface.relief !== false,
   );
   geometry.colors = colors;
   geometry.uvs1 = uvs;
+  const stock = furnished ? createStockAtlas(shops) : null;
+  const atlas = stock ? createRoomAtlas(furniture, side, stock.side) : null;
   const materials = [0.82, 0.82, 0.82, 0.8, 0.24, 0.52, 0.14, 0.6, 0.85].map(
-    (roughness, id) =>
-      new StandardMaterial({
+    (roughness, id) => {
+      if ((id === 4 || id === 6) && atlas && stock)
+        return createRoomMaterial(atlas, side, id === 6, stock);
+      return new StandardMaterial({
         roughness,
         metalness: 0,
         vertexColors: true,
@@ -286,7 +316,11 @@ export function createSkyscraper(
               textureTransforms: { emissiveMap: { texCoord: 1 } },
             }
           : {}),
-      }),
+      });
+    },
   );
-  return new Skyscraper(geometry, materials, [lights, ...masonry]);
+  const textures = [...masonry];
+  if (lights) textures.push(lights);
+  if (atlas && stock) textures.push(atlas, stock.texture);
+  return new Skyscraper(geometry, materials, textures);
 }
