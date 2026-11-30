@@ -164,6 +164,7 @@ import {
   type TextureWrapMode,
 } from "./texture.js";
 
+const QUANTIZATION_EXTENSION = "KHR_mesh_quantization";
 const UV_TRANSFORM_EXTENSION = "KHR_texture_transform";
 const LIGHTS_EXTENSION = "KHR_lights_punctual";
 const DIFFUSE_TRANSMISSION_EXTENSION = "KHR_materials_diffuse_transmission";
@@ -1322,13 +1323,21 @@ interface AccessorRecord {
 }
 
 /** Which normalized integer component types a float read may accept. */
-type NormalizedPolicy = "none" | "unsigned" | "all" | "scale";
+type NormalizedPolicy =
+  | "none"
+  | "unsigned"
+  | "all"
+  | "scale"
+  | "quantized"
+  | "signed"
+  | "signed-normalized";
 
 /**
  * Everything the per-document parse shares: the validated pools plus the
  * options, so helper signatures stay legible.
  */
 export interface ParseContext {
+  readonly quantized: boolean;
   readonly gaussianSplats?: GltfGaussianDecoder;
   remainingSparseBytes: number;
   /** Remaining bytes for indices generated from strip, loop and fan primitives. */
@@ -1376,10 +1385,18 @@ export function readFloats(
     const unsigned = componentType === 5121 || componentType === 5123;
     const signed = componentType === 5120 || componentType === 5122;
     const allowed =
-      (unsigned && normalizedPolicy === "scale") ||
-      (accessor.normalized &&
-        ((unsigned && normalizedPolicy !== "none") ||
-          (signed && normalizedPolicy === "all")));
+      (unsigned &&
+        (normalizedPolicy === "quantized" ||
+          normalizedPolicy === "scale" ||
+          (accessor.normalized &&
+            (normalizedPolicy === "unsigned" ||
+              normalizedPolicy === "all")))) ||
+      (signed &&
+        (normalizedPolicy === "quantized" ||
+          normalizedPolicy === "signed" ||
+          (accessor.normalized &&
+            (normalizedPolicy === "signed-normalized" ||
+              normalizedPolicy === "all"))));
     if (!allowed) {
       refuse(
         url,
@@ -1430,10 +1447,12 @@ export function readFloats(
         value = reader.getUint8(offset) * scale;
       } else if (componentType === 5123) {
         value = reader.getUint16(offset, true) * scale;
-      } else if (componentType === 5120) {
-        value = Math.max(reader.getInt8(offset) * scale, -1);
       } else {
-        value = Math.max(reader.getInt16(offset, true) * scale, -1);
+        const raw =
+          componentType === 5120
+            ? reader.getInt8(offset)
+            : reader.getInt16(offset, true);
+        value = accessor.normalized ? Math.max(raw * scale, -1) : raw;
       }
       out[element * components + component] = value;
     }
@@ -2162,6 +2181,7 @@ async function parseGltf(
     const unsupported = list.filter(
       (entry) =>
         !(
+          entry === QUANTIZATION_EXTENSION ||
           entry === UV_TRANSFORM_EXTENSION ||
           entry === LIGHTS_EXTENSION ||
           entry === DIFFUSE_TRANSMISSION_EXTENSION ||
@@ -2200,7 +2220,11 @@ async function parseGltf(
     }
   }
 
+  const used = document["extensionsUsed"];
   const context: ParseContext = {
+    quantized:
+      (Array.isArray(used) && used.includes(QUANTIZATION_EXTENSION)) ||
+      (Array.isArray(required) && required.includes(QUANTIZATION_EXTENSION)),
     remainingSparseBytes: options.maximumSparseBytes,
     remainingAssemblyBytes: options.maximumBytes,
     url,
@@ -2211,11 +2235,11 @@ async function parseGltf(
     draco: options.dracoDecoder,
   };
 
-  const used = document["extensionsUsed"];
   if (used !== undefined) {
     const ignoredExtensions = asArray(used, url, "extensionsUsed").filter(
       (name) =>
         (name !== "KHR_gaussian_splatting" || !options.gaussianSplats) &&
+        name !== QUANTIZATION_EXTENSION &&
         name !== LIGHTS_EXTENSION &&
         name !== DIFFUSE_TRANSMISSION_EXTENSION &&
         name !== ANISOTROPY_EXTENSION &&
@@ -4363,7 +4387,7 @@ function parsePrimitive(
       context,
       positionIndex,
       ["VEC3"],
-      "none",
+      context.quantized ? "quantized" : "none",
       `${where}.attributes.POSITION`,
     );
 
@@ -4399,7 +4423,7 @@ function parsePrimitive(
           context,
           normalIndex,
           ["VEC3"],
-          "none",
+          context.quantized ? "signed-normalized" : "none",
           `${where}.attributes.NORMAL`,
         ));
 
@@ -4409,10 +4433,14 @@ function parsePrimitive(
     if (!normals)
       refuse(url, where + ".attributes.TANGENT", "Tangents require NORMAL.");
     const accessor = context.accessors[tangentIndex];
+    const quantizedTangent =
+      context.quantized &&
+      accessor.normalized &&
+      (accessor.componentType === 5120 || accessor.componentType === 5122);
     if (
       accessor.type !== "VEC4" ||
-      accessor.componentType !== 5126 ||
-      accessor.normalized
+      (!quantizedTangent &&
+        (accessor.componentType !== 5126 || accessor.normalized))
     )
       refuse(
         url,
@@ -4425,7 +4453,7 @@ function parsePrimitive(
         context,
         tangentIndex,
         ["VEC4"],
-        "none",
+        context.quantized ? "signed-normalized" : "none",
         where + ".attributes.TANGENT",
       );
     if (tangents.length !== vertexCount * 4)
@@ -4436,12 +4464,15 @@ function parsePrimitive(
       );
     for (let i = 0; i < tangents.length; i += 4) {
       const hand = tangents[i + 3];
+      const length = Math.hypot(tangents[i], tangents[i + 1], tangents[i + 2]);
+      // Quantizing each unit component introduces at most half a quantization step.
+      const tolerance = quantizedTangent
+        ? 0.0005 +
+          Math.sqrt(3) / (2 * (accessor.componentType === 5120 ? 127 : 32767))
+        : 0.0005;
       if (
-        !(
-          Math.abs(
-            Math.hypot(tangents[i], tangents[i + 1], tangents[i + 2]) - 1,
-          ) <= 0.0005
-        ) ||
+        Math.abs(length - 1) > tolerance ||
+        !Number.isFinite(length) ||
         (hand !== 1 && hand !== -1)
       )
         refuse(
@@ -4449,6 +4480,9 @@ function parsePrimitive(
           where + ".attributes.TANGENT",
           "Tangents require unit XYZ and W of +1 or -1.",
         );
+      if (quantizedTangent) {
+        for (let c = 0; c < 3; c++) tangents[i + c] /= length;
+      }
       tangents[i + 3] = -hand;
     }
   }
@@ -4474,7 +4508,7 @@ function parsePrimitive(
         context,
         index,
         ["VEC2"],
-        "unsigned",
+        context.quantized ? "quantized" : "unsigned",
         where + ".attributes." + key,
       );
     for (let i = 1; i < values.length; i += 2) values[i] = 1 - values[i];
@@ -4648,7 +4682,7 @@ function parsePrimitive(
           context,
           positionIndex,
           ["VEC3"],
-          "none",
+          context.quantized ? "signed" : "none",
           `${targetWhere}.POSITION`,
         );
         targetPositions = delta;
@@ -4670,7 +4704,7 @@ function parsePrimitive(
           context,
           normalIndex,
           ["VEC3"],
-          "none",
+          context.quantized ? "signed-normalized" : "none",
           `${targetWhere}.NORMAL`,
         );
         targetNormals = delta;
@@ -4691,7 +4725,7 @@ function parsePrimitive(
           context,
           tangentIndex,
           ["VEC3"],
-          "none",
+          context.quantized ? "signed-normalized" : "none",
           `${targetWhere}.TANGENT`,
         );
         for (let i = 0; i < targetTangents.length; i++)
