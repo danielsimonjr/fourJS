@@ -148,6 +148,8 @@ and value records on zero-filled or strided dense bases. The per-document
 `maximumSparseBytes` limit defaults to 64 MiB and bounds expanded typed arrays
 across all sparse reads, including repeated references and RGB-to-RGBA conversion.
 
+glTF morph targets support `POSITION`, `NORMAL`, and `TANGENT` deltas. Tangent targets use VEC3 accessors and require a VEC4 base tangent. The importer keeps the base handedness for every pose.
+
 ## Bounded WebP and AVIF decoding (§96)
 
 `createBoundedWebpDecoder` and `createBoundedAvifDecoder` take the same options
@@ -228,4 +230,4 @@ Use `createGcodeLoader()` to display linear G0/G1 toolpaths. Both `travel` and `
 
 Use `createMd2Loader()` to load a Quake II MD2 model with named frames and skin references. Pass the asset directly to `BufferGeometry` for its first pose. To animate any pair of frames, call `asset.sample(first, second, weight, geometry.positions, geometry.normals)` and then `geometry.markDirty()`. Sampling decodes packed keyframes on demand and preserves UV seams.
 
-glTF morph targets support `POSITION`, `NORMAL`, and `TANGENT` deltas. Tangent targets use VEC3 accessors and require a VEC4 base tangent. The importer keeps the base handedness for every pose.
+Load PVRTC1-compressed PVR textures with `createPvrLoader()`. Each entry in `faces` contains its mip levels from largest to smallest. The entries retain their compressed bytes for upload on devices that support PVRTC.

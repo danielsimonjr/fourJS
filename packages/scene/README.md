@@ -43,6 +43,8 @@ Call `reflection.update(sourceCamera, worldPlane)` on a `PlanarReflectionCamera`
 
 Construct a `SkeletonRetarget` with source and target skeletons in their rest poses. Call `update()` after animating the source. Unique joint names match automatically, or `joints` can supply pairs of source and target indices. Use `sourceSpace` and `targetSpace` for characters placed independently in the scene. The retargeter transfers rotations through TRS-authored chains and keeps target proportions. Set `translationJoint` to a mapped target index and `translationScale` to transfer hip displacement as well.
 
+To save a reusable animation, call `bakeRetargetClip(source, target, clip, options)` from `fourJS` with both rigs in their rest poses. It samples private copies at `fps` (30 by default), includes the final pose and preserves clip markers. Play the result with an `AnimationMixer` targeting the destination skeleton. Only mapped rotations and the selected translation joint receive tracks.
+
 ## Skeletal bind poses
 
 `captureSkeletonBindPose(bones, skinRoot)` records the current pose of a native rig relative to its mesh or skin root. Assign the resulting skeleton to the mesh. To return an imported or captured skeleton to its bind pose after animation, call `restoreSkeletonBindPose(skeleton, skinRoot)`. It updates the joint palette immediately and retains animated TRS channels for ordinary joints. A sheared local bind transform uses manual matrix mode.
