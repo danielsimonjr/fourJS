@@ -3,6 +3,7 @@ import { Vector3 } from "@fourjs/math";
 import {
   resolveWorldTransform,
   type DirectionalLight,
+  type HemisphereLight,
   type RectAreaLight,
   type PointLight,
   type SpotLight,
@@ -18,7 +19,8 @@ export interface LightGuideOptions {
 /** Draws a directional emitter and axis, point-light range, spotlight cone or rectangular emitter in a debug line buffer. */
 export function collectLightGuide(
   buffer: DebugDrawBuffer,
-  light: DirectionalLight | PointLight | SpotLight | RectAreaLight,
+  light:
+    DirectionalLight | HemisphereLight | PointLight | SpotLight | RectAreaLight,
   options: LightGuideOptions = {},
 ): number {
   const distance = options.distance ?? (("range" in light && light.range) || 1);
@@ -70,11 +72,29 @@ export function collectLightGuide(
     ].map(([x, y]) => new Vector3(x, y, 0).applyMatrix4(world));
     for (let i = 0; i < 4; i++) line(corners[i], corners[(i + 1) % 4]);
   } else {
-    light.getWorldDirection(forward);
+    if ("groundColor" in light) light.getWorldUp(forward);
+    else light.getWorldDirection(forward);
     const reference = Math.abs(forward.y) < 0.9 ? up : right;
     const x = new Vector3().crossVectors(forward, reference).normalize(),
       y = new Vector3().crossVectors(x, forward).normalize();
-    if ("outerConeAngle" in light) {
+    if ("groundColor" in light) {
+      const ground: DebugColor = options.color ?? [
+        light.groundColor[0],
+        light.groundColor[1],
+        light.groundColor[2],
+        1,
+      ];
+      const skyPole = origin.clone().addScaledVector(forward, distance);
+      const groundPole = origin.clone().addScaledVector(forward, -distance);
+      const equator = [x, y, x.clone().negate(), y.clone().negate()].map(
+        (axis) => origin.clone().addScaledVector(axis, distance),
+      );
+      for (let i = 0; i < 4; i++) {
+        line(equator[i], equator[(i + 1) % 4]);
+        line(equator[i], skyPole);
+        buffer.addLine(equator[i], groundPole, ground);
+      }
+    } else if ("outerConeAngle" in light) {
       // The range is spherical. Staying on that sphere also handles floodlights at and beyond 90 degrees.
       const angle = light.outerConeAngle,
         end = origin

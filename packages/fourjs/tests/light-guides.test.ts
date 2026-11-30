@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 import { DebugDrawBuffer, debugDrawStreams } from "@fourjs/diagnostics";
 import {
   DirectionalLight,
+  HemisphereLight,
   Group,
   PointLight,
   RectAreaLight,
@@ -52,4 +53,18 @@ it("draws range spheres, transformed rectangular emitters and directional axes",
   ]);
   expect(() => collectLightGuide(b, area, { segments: 1 })).toThrow();
   expect(() => collectLightGuide(b, area, { distance: Infinity })).toThrow();
+});
+
+it("draws the sky and ground of a hemisphere in their own colors", () => {
+  const b = new DebugDrawBuffer(),
+    sky = new HemisphereLight({
+      color: [0.25, 0.5, 1],
+      groundColor: [1, 0.5, 0.25],
+    });
+  expect(collectLightGuide(b, sky, { distance: 2 })).toBe(12);
+  const { positions, colors } = debugDrawStreams(b);
+  expect([...positions.slice(9, 12)]).toEqual([0, 2, 0]);
+  expect([...positions.slice(15, 18)]).toEqual([0, -2, 0]);
+  expect([...colors.slice(8, 12)]).toEqual([0.25, 0.5, 1, 1]);
+  expect([...colors.slice(16, 20)]).toEqual([1, 0.5, 0.25, 1]);
 });
