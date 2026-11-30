@@ -18,10 +18,14 @@ export function createGroundedSkybox(
     throw new RangeError(
       "Panorama capture height must be positive and finite.",
     );
+  if (!Number.isFinite(resolution) || resolution <= 0)
+    throw new RangeError("Skybox resolution must be positive and finite.");
+  const columns = Math.max(3, Math.floor(2 * resolution));
+  const rings = Math.max(2, Math.floor(resolution));
   const geometry = sphereGeometry({
     radius,
-    widthSegments: 2 * resolution,
-    heightSegments: resolution,
+    widthSegments: columns,
+    heightSegments: rings,
   });
   const positions = geometry.positions;
   const transition = -1.5 * height;
@@ -42,8 +46,7 @@ export function createGroundedSkybox(
   }
   // At each pole, sample the middle of each incident triangle's longitude interval.
   const uv = geometry.uvs!;
-  const columns = 2 * resolution;
-  const lastRow = resolution * (columns + 1);
+  const lastRow = rings * (columns + 1);
   for (let x = 0; x <= columns; x++) {
     uv[x * 2] -= 0.5 / columns;
     uv[(lastRow + x) * 2] += 0.5 / columns;
