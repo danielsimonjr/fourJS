@@ -76,7 +76,7 @@ interface Element {
 }
 
 /** Refuses malformed or oversized PLY content at the asset boundary. */
-function invalidPly(message: string): never {
+export function invalidPly(message: string): never {
   throw new FourError("UNTRUSTED_INPUT_REJECTED", message, {
     context: { loader: "ply" },
   });
@@ -89,7 +89,7 @@ function plyType(name: string): Scalar {
 }
 
 /** Reads the bounded ASCII header and retains the exact byte offset of the payload. */
-function plyHeader(bytes: Uint8Array) {
+export function plyHeader(bytes: Uint8Array) {
   const header = bytes.subarray(0, MAX_HEADER);
   const elements: Element[] = [];
   let cursor = 0,
@@ -154,7 +154,7 @@ function plyHeader(bytes: Uint8Array) {
 }
 
 /** Reads ASCII tokens or endian-aware binary scalars without tokenizing the whole file. */
-function plyReader(bytes: Uint8Array, format: string, start: number) {
+export function plyReader(bytes: Uint8Array, format: string, start: number) {
   const binary = format !== "ascii",
     little = format === "binary_little_endian";
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -240,7 +240,7 @@ const COLOR = [
 const ALPHA = [["alpha", "a", "diffuse_alpha"]];
 
 /** Converts and validates a component stored in a native float32 attribute. */
-function plyFloat(value: number): number {
+export function plyFloat(value: number): number {
   const f = Math.fround(value);
   if (!Number.isFinite(f))
     invalidPly("Non-finite PLY attribute or value outside float32 range.");
