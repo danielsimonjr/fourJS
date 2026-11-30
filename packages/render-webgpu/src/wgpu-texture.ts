@@ -1020,11 +1020,11 @@ export class WgpuTextureCache {
     });
 
     if (compressedLevels !== null) {
-      const [, blockBytes, extent] =
+      const [, blockBytes, blockWidth, , , , , blockHeight = blockWidth] =
         textureBlockLayouts[carried.format as TextureBlockFormat]!;
       compressedLevels.forEach((bytes, mip) => {
-        const blocksWide = Math.ceil(Math.max(1, width >> mip) / extent);
-        const blocksHigh = Math.ceil(Math.max(1, height >> mip) / extent);
+        const blocksWide = Math.ceil(Math.max(1, width >> mip) / blockWidth);
+        const blocksHigh = Math.ceil(Math.max(1, height >> mip) / blockHeight);
         device.queue.writeTexture(
           { texture: handle, mipLevel: mip },
           bytes,
@@ -1034,8 +1034,8 @@ export class WgpuTextureCache {
             rowsPerImage: blocksHigh,
           },
           dimension === "array"
-            ? [blocksWide * extent, blocksHigh * extent, layers]
-            : [blocksWide * extent, blocksHigh * extent],
+            ? [blocksWide * blockWidth, blocksHigh * blockHeight, layers]
+            : [blocksWide * blockWidth, blocksHigh * blockHeight],
         );
       });
     } else if (data !== null) {

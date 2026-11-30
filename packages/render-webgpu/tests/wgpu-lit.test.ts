@@ -272,6 +272,20 @@ describe("the light uniform layout (wgpu-lights.ts)", () => {
     expect(PUNCTUAL_LIGHT_WGSL).toContain("punctualParams[index].w > 1.5");
   });
 
+  it("packs the environment quaternion into spare SH lanes and resets it on the next view", () => {
+    const staging = new Float32Array(LIGHT_UNIFORM_STRIDE_FLOATS),
+      lights = createSceneLights();
+    const q = Float32Array.of(0, 1, 0, 0);
+    const orientation = () =>
+      Array.from(
+        { length: 4 },
+        (_, i) => staging[HEMISPHERE_UP_OFFSET / 4 + 7 + i * 4],
+      );
+    writeLightUniforms(staging, 0, lights, 0, 0, 0, 1, undefined, 0, q);
+    expect(orientation()).toEqual([0, 1, 0, 0]);
+    writeLightUniforms(staging, 0, lights, 0, 0, 0);
+    expect(orientation()).toEqual([0, 0, 0, 0]);
+  });
   it("writes zeros in the hemisphere slots when none is present", () => {
     const staging = new Float32Array(LIGHT_UNIFORM_STRIDE_FLOATS).fill(-123);
     writeLightUniforms(staging, 0, createSceneLights(), 0, 0, 0);

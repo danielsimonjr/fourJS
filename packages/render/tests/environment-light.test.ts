@@ -32,3 +32,14 @@ it("controls environment radiance independently of the background and texture li
   cube.dispose();
   expect(getEnvironmentLight(root)).toBeUndefined();
 });
+
+it("validates and inverts authored environment orientation", () => {
+  const root = new Group(),
+    cube = new Texture({ width: 1, height: 1, dimension: "cube" });
+  setEnvironmentLight(root, cube, 1, { x: 0, y: Math.PI, z: 0 });
+  expect(getEnvironmentLight(root)?.orientation?.[1]).toBeCloseTo(-1);
+  expect(() =>
+    setEnvironmentLight(root, cube, 1, { x: NaN, y: 0, z: 0 }),
+  ).toThrow(/rotation/);
+  cube.dispose();
+});

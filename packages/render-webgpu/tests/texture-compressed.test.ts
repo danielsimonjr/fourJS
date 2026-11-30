@@ -41,6 +41,18 @@ describe("compressed WebGPU uploads (§77, R-30c)", () => {
       "bc6h-rgb-ufloat",
       "bc6h-rgb-float",
       "astc-6x6-unorm",
+      "astc-5x4-unorm",
+      "astc-5x5-unorm",
+      "astc-6x5-unorm",
+      "astc-8x5-unorm",
+      "astc-8x6-unorm",
+      "astc-8x8-unorm",
+      "astc-10x5-unorm",
+      "astc-10x6-unorm",
+      "astc-10x8-unorm",
+      "astc-10x10-unorm",
+      "astc-12x10-unorm",
+      "astc-12x12-unorm",
     ]);
   });
 
@@ -128,5 +140,27 @@ it("allocates a sampleable compressed array and writes the full authored layer c
     dimension: "2d-array",
   });
   t.dispose();
+  cache.dispose();
+});
+
+it("copies rectangular ASTC block rows and pads partial mip extents", () => {
+  registerExtendedTextureFormats();
+  const gpu = createRecordingGpu({ features: ["texture-compression-astc"] });
+  const cache = new WgpuTextureCache(gpu.device!);
+  const texture = new Texture({
+    width: 20,
+    height: 10,
+    format: "astc-10x5-unorm",
+    levels: [new Uint8Array(64), new Uint8Array(16), new Uint8Array(16)],
+  });
+  expect(cache.acquire(texture)).toBeTruthy();
+  const writes = gpu.callsOf("queue.writeTexture");
+  expect(writes.map((w) => w.args[3])).toEqual([
+    [20, 10],
+    [10, 5],
+    [10, 5],
+  ]);
+  expect(writes[0].args[2]).toMatchObject({ bytesPerRow: 32, rowsPerImage: 2 });
+  texture.dispose();
   cache.dispose();
 });
