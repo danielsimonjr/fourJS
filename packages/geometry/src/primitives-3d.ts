@@ -831,7 +831,15 @@ function doubleSignedArea(points: readonly Point2D[]): number {
  * outline's own bounding box normalized to `[0, 1]²`.
  */
 export function extrudeGeometry(
-  options: ExtrudeGeometryOptions,
+  options: ExtrudeGeometryOptions = {
+    shape: [
+      { x: 0.5, y: 0.5 },
+      { x: -0.5, y: 0.5 },
+      { x: -0.5, y: -0.5 },
+      { x: 0.5, y: -0.5 },
+    ],
+    bevelEnabled: true,
+  },
 ): BufferGeometry {
   const capped = options.capped ?? true;
   const rings = [options.shape, ...(options.holes ?? [])].map((ring, index) => {
