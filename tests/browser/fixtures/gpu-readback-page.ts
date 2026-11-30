@@ -1,5 +1,6 @@
 import { probeUltraHdr } from "./ultra-hdr-page.js";
 import { probeDiffuseRoughness } from "./diffuse-roughness-page.js";
+import { probeKmzMorph } from "./kmz-morph-page.js";
 import { probeGaussianSplats } from "./gaussian-page.js";
 import { probeWorldClipping } from "./world-clipping-page.js";
 import { probeWideLines } from "./wide-line-page.js";
@@ -59,6 +60,7 @@ import {
 
 declare global {
   interface Window {
+    fourKmzMorph?: typeof probeKmzMorph;
     fourGaussianProbe?: typeof probeGaussianSplats;
     fourFxaaProbe?: typeof probeFxaa;
     fourSpecularProbe?: typeof probeSpecular;
@@ -102,6 +104,7 @@ declare global {
     ) => Promise<{ snapshot: number[]; sampled: number[]; wrapped: number[] }>;
   }
 }
+window.fourKmzMorph = probeKmzMorph;
 window.fourGaussianProbe = probeGaussianSplats;
 window.fourFxaaProbe = probeFxaa;
 window.fourSpecularProbe = probeSpecular;
