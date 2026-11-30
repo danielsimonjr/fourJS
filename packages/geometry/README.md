@@ -160,7 +160,7 @@ Use `boxLineGeometry({ width: 6, widthSegments: 3 })` to draw a box with rectang
 
 `raycastGaussianSplats(cloud, localRay)` picks the nearest Gaussian ellipsoid and returns its source index and ray parameter. The default surface lies two standard deviations from the center, with a 20% opacity threshold. Pass a ray transformed into cloud coordinates and retain its direction magnitude to preserve the original distance parameter.
 
-`exportDraco(geometry, encoderModule)` compresses a triangle mesh or point cloud to standalone DRC bytes. Pass an initialized Google Draco encoder. Normals, UVs and colors are included when present. RGB vertex colors are encoded as sRGB and alpha stays linear.
+`exportDraco(geometry, encoderModule)` compresses a triangle mesh or point cloud to standalone DRC bytes. Pass an initialized Google Draco encoder. Normals, UVs and colors are included when present. RGB vertex colors are encoded as sRGB and alpha stays linear. The exporter respects the geometry draw range. Supply `groups` to export selected material groups, including overlapping draws.
 
 PLY export accepts named scalar vertex streams in each mesh’s `properties` map. Missing streams on other meshes default to zero. Pass `excludeAttributes` as the third argument to omit color, normal, UV or index data. Omitting indices writes triangle vertices as a point cloud.
 
