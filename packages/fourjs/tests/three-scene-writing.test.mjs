@@ -8,7 +8,7 @@ import {
   Scene,
   Bone,
   PerspectiveCamera,
-  PointLight,
+  Gyroscope,
   MorphWeights,
 } from "@fourjs/scene";
 import { writeThreeObject, parseThreeObject } from "../src/index.ts";
@@ -74,7 +74,7 @@ it("supports external material definitions and rejects unrepresented node types"
     material: () => ({ type: "PointsMaterial", size: 7 }),
   });
   expect(new T.ObjectLoader().parse(doc).material.size).toBe(7);
-  expect(() => writeThreeObject(new PointLight())).toThrow(/Unsupported/);
+  expect(() => writeThreeObject(new Gyroscope())).toThrow(/Unsupported/);
 });
 
 it("reimports absolute morph poses with independent per-draw weights", () => {
