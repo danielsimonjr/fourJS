@@ -30,6 +30,12 @@ export {
 
 export { rasterizeGaussianSplats } from "./gaussian-raster.js";
 export type { GaussianRasterSource } from "./gaussian-source.js";
+export {
+  Lensflare,
+  LensflareElement,
+  createLensflarePasses,
+  type LensflareOptions,
+} from "./lensflare.js";
 export { GaussianSplatMesh } from "./gaussian-mesh.js";
 export type { BoundingSphere } from "./bounds.js";
 export {

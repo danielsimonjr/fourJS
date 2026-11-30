@@ -173,6 +173,12 @@ Create one `AfterimagePass(damp)` per independent view. After drawing the curren
 
 `new FrustumArray().setFromCameras(views, depthRange)` caches the union of native cameras or viewports for visibility queries. Each viewport may override `depthRange`. Query points, spheres, axis-aligned boxes, native renderables or sprites in world space. Refresh the collection after changing a camera. An empty collection has no visible points or objects.
 
+### Lens flares
+
+Add a `Lensflare` to a scene or light and attach `LensflareElement` textures. Render the camera view into a target with `depthTexture: true`, then execute the passes returned by `createLensflarePasses({ flare, view, source, target })` in order. Both native GPU backends use their registered node-material pipeline. The camera view and source dimensions determine each element’s framebuffer-pixel size. The distance runs from the source at 0 through the viewport center at 0.5 to the opposite side at 1.
+
+The flare samples nine scene-depth positions across a 16-pixel source footprint. Occluders progressively dim every element. Sources outside the view or too close to its edge to fit the footprint contribute no light. Source movement, tint, size, distance and texture updates apply on the next draw. Rebuild the pass list after adding or removing elements. To draw several flare sources in one view, pass their array as `flare`. Each source groups up to six elements per pass. Two passes require one intermediate color target. Longer chains reuse two in alternation. The caller owns textures and intermediate targets.
+
 ### Atmospheric sky
 
 `new AtmosphericSky({ sunPosition: [1, 0.25, -1] })` bakes Y-up daylight scattering into a linear RGBA16F cube. Pass `sky.texture` to `setCubeBackground` or `setEnvironmentLight`. Use `sky.update({ turbidity, rayleigh, mieCoefficient, mieDirectionalG })` when the weather or sun changes. Existing scene bindings see the refreshed texture. An overhead sun is the default. A sun position below the horizon also controls twilight fade through its height, as in r187. Set `showSunDisc: false` for diffuse lighting, or increase `faceSize` to resolve the small solar disc between texel centers. Call `sky.dispose()` to release the cube.

@@ -37,6 +37,34 @@ export async function loadProbe(
 
 /** Checks the actual pixels produced by each GPU backend's cube-map pass. */
 export function registerCubeBackgroundTest(): void {
+  test("lens flare ghosts follow the viewport and fade behind camera-space occluders", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "lensflare-page.ts", "[data-lensflare='ready']");
+    const backend = info.project.name === "webgpu" ? "webgpu" : "webgl";
+    for (const reversed of [false, true]) {
+      const r = await page.evaluate(
+        ([b, reverse]) => window.fourLensflareProbe!(b, reverse),
+        [backend, reversed] as const,
+      );
+      const black = [0, 0, 0];
+      expect(r.clear).toEqual([
+        [255, 0, 0],
+        [0, 255, 0],
+        [0, 0, 255],
+        black,
+        black,
+      ]);
+      for (const pixels of [r.blocked, r.outside, r.behind])
+        expect(pixels).toEqual(Array(5).fill(black));
+      expect(r.combined[2]).toEqual([255, 0, 255]);
+      expect(r.isolated).toEqual([black, black, [255, 0, 0], black, black]);
+      expect(r.partial[0][0]).toBeGreaterThan(0);
+      expect(r.partial[0][0]).toBeLessThan(255);
+      expect(r.partial[1][1]).toBe(r.partial[0][0]);
+      expect(r.partial[2][2]).toBe(r.partial[0][0]);
+    }
+  });
   test("atmospheric sky follows the r187 Sky and SkyMesh HDR radiance", async ({
     page,
   }, info) => {
