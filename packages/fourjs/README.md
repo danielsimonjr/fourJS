@@ -692,6 +692,10 @@ Choose a named sequence with `setAnimation`, select a weapon or skin by index, t
 
 `createMeshesFromInstances(geometry, materials, matrices, count)` expands a packed column-major matrix array into individual mesh children. Supply the shared base geometry and either one material or an array of slots. The optional count selects the active prefix of a larger instance buffer. The new group starts at identity, so attach it beneath the original transform when replacing a placed batch. Each standard instance exposes editable position, quaternion and scale. Sheared poses retain their local matrix. Child meshes share geometry and materials with the caller.
 
+### Flattening LDraw parts
+
+`instantiateLdraw(mergeLdrawParts(asset))` creates a single-step model with separate batches for faces, ordinary lines and camera-dependent conditional edges. It combines matching resolved colors and finishes across submodels, bakes their world transforms and preserves the source assembly for editing. Dispose the instantiated scene when finished.
+
 ### Material mesh groups
 
 Use `createMeshesFromMaterialGroups(geometry, materials)` to turn material slots into independently editable mesh children, ordered by slot. Each child owns its extracted geometry and shares the supplied material. The source geometry keeps its original groups and indices. Attach the returned group under the desired scene transform and dispose the extracted geometries when finished.
