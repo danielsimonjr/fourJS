@@ -261,7 +261,7 @@ test("skips the privileged queue only after a successful lookup of a different v
   );
   assert.equal(
     ci.jobs.browser.strategy["max-parallel"],
-    "${{ inputs.release_verification && 2 || 4 }}",
+    "${{ inputs.release_verification && 2 || 3 }}",
   );
   assert.equal(lookup(next, 0), "verified=true\nsuperseded=true");
   assert.equal(lookup(next, 0, "3"), "verified_3=true\nsuperseded_3=true");
@@ -299,4 +299,31 @@ test("browser preparation waits for the build and requires the browser install t
     assert.equal(result.status, expected);
     assert.equal(result.stdout.includes("examples"), build === 0);
   }
+});
+
+test("browser routing keeps timing, golden and new suites isolated and assigns every entry once", async () => {
+  const { browserShards } = await import("./ci/browser-shards.mjs");
+  const paths = [
+    "tests/browser/smoothness.spec.ts",
+    "tests/browser/one-scene-everything-moves.spec.ts",
+    "tests/visual/ui-demo.spec.ts",
+    "tests/browser/new.spec.ts",
+    "tests/browser/gpu-readback.spec.ts",
+  ];
+  const files = paths.map((path, i) => ({ path, count: i + 1 }));
+  const means = Object.fromEntries(
+    paths.filter((p) => !p.endsWith("/new.spec.ts")).map((p) => [p, 25]),
+  );
+  const lanes = browserShards(files, means);
+  assert.equal(lanes.length, ci.jobs.browser.strategy.matrix.shard.length);
+  assert.deepEqual(
+    lanes.map((l) => l.workers),
+    [1, 1, 2],
+  );
+  assert.deepEqual(lanes.flatMap((l) => l.files).sort(), paths.toSorted());
+  assert.deepEqual(lanes[2].files, [paths.at(-1)]);
+  assert.equal(
+    lanes.reduce((s, l) => s + l.tests, 0),
+    15,
+  );
 });
