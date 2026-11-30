@@ -1,5 +1,11 @@
 import { FourError } from "@fourjs/core";
 import { Vector3 } from "@fourjs/math";
+import {
+  exactHullPoints,
+  hullCross,
+  hullUnitNormal,
+  outsideHullPlane,
+} from "./hull-predicate.js";
 import { BufferGeometry } from "./buffer-geometry.js";
 import type { Point3D } from "./primitives-3d.js";
 
@@ -17,6 +23,7 @@ interface WorkingFace {
   c: number;
   normal: Vector3;
   outside: number[];
+  exact?: ReturnType<typeof hullCross>;
 }
 
 const tolerance = 64 * Number.EPSILON;
@@ -59,7 +66,12 @@ function farthest(
 }
 
 /** Builds the hull in coordinates whose longest bounding-box extent is one. */
-function build(points: Vector3[], a: number, b: number): WorkingFace[] {
+function build(
+  points: Vector3[],
+  a: number,
+  b: number,
+  original: readonly Point3D[],
+): WorkingFace[] {
   const ab = new Vector3().subVectors(points[b], points[a]);
   const offset = new Vector3();
   const c = farthest(points, (p) =>
@@ -67,30 +79,55 @@ function build(points: Vector3[], a: number, b: number): WorkingFace[] {
   );
   const n = normalOf(points[a], points[b], points[c]);
   const d = farthest(points, (p) => Math.abs(distance(p, points[a], n)));
-  if (Math.abs(distance(points[d], points[a], n)) <= tolerance) degenerate();
-  const interior = points[a]
-    .clone()
-    .add(points[b])
-    .add(points[c])
-    .add(points[d])
-    .scale(0.25);
+  const height = distance(points[d], points[a], n);
+  if (Math.abs(height) <= tolerance) degenerate();
+  let integers: ReturnType<typeof exactHullPoints> | undefined;
+  function exactPoint(i: number) {
+    return (integers ??= exactHullPoints(original))(i);
+  }
+  function exactNormal(f: WorkingFace) {
+    return (f.exact ??= hullCross(
+      exactPoint(f.a),
+      exactPoint(f.b),
+      exactPoint(f.c),
+    ));
+  }
   const face = (a: number, b: number, c: number): WorkingFace => {
-    const normal = normalOf(points[a], points[b], points[c]);
-    if (distance(interior, points[a], normal) > 0) {
-      const swap = b;
-      b = c;
-      c = swap;
-      normal.scale(-1);
-    }
-    return { a, b, c, normal, outside: [] };
+    const ab = points[b].clone().sub(points[a]),
+      ac = points[c].clone().sub(points[a]);
+    const edgeSum = ab.length() + ac.length();
+    const normal = ab.cross(ac),
+      area = Math.hypot(normal.x, normal.y, normal.z);
+    if (area > 0) normal.divideScalar(area);
+    const f: WorkingFace = { a, b, c, normal, outside: [] };
+    // In normalized coordinates, endpoint roundoff perturbs the cross product
+    // in proportion to the edge lengths. A skinny triangle amplifies that
+    // error when its cross product is divided by its area to form a unit normal.
+    if (8 * Number.EPSILON * edgeSum >= tolerance * area)
+      f.normal = hullUnitNormal(exactNormal(f));
+    return f;
   };
-  let faces = [face(a, b, c), face(a, d, b), face(b, d, c), face(c, d, a)];
+  // The tetrahedron establishes one outward winding. Newly added triangles
+  // inherit it from the directed horizon edges, including very skinny faces.
+  const seedFace = (a: number, b: number, c: number) =>
+    height > 0 ? face(a, c, b) : face(a, b, c);
+  let faces = [
+    seedFace(a, b, c),
+    seedFace(a, d, b),
+    seedFace(b, d, c),
+    seedFace(c, d, a),
+  ];
+  function outside(f: WorkingFace, index: number, signed: number) {
+    if (Math.abs(signed) > 4 * tolerance) return signed > 0;
+    if (index === f.a || index === f.b || index === f.c) return false;
+    return outsideHullPlane(exactNormal(f), exactPoint(f.a), exactPoint(index));
+  }
   const assign = (index: number, options: WorkingFace[]) => {
     let best: WorkingFace | undefined,
-      maximum = tolerance;
+      maximum = -Infinity;
     for (const f of options) {
       const s = distance(points[index], points[f.a], f.normal);
-      if (s > maximum) {
+      if (s > maximum && outside(f, index, s)) {
         maximum = s;
         best = f;
       }
@@ -118,7 +155,7 @@ function build(points: Vector3[], a: number, b: number): WorkingFace[] {
     const remaining: WorkingFace[] = [],
       removed: WorkingFace[] = [];
     for (const f of faces) {
-      if (distance(points[tip], points[f.a], f.normal) > tolerance) {
+      if (outside(f, tip, distance(points[tip], points[f.a], f.normal))) {
         edge(f.a, f.b);
         edge(f.b, f.c);
         edge(f.c, f.a);
@@ -190,7 +227,7 @@ export class ConvexHull {
           (p.z / scale - this.#lower.z) / this.#extent,
         ),
     );
-    const faces = build(normalized, min[axis], max[axis]);
+    const faces = build(normalized, min[axis], max[axis], points);
     const vertices = new Map<number, Point3D>();
     const vertex = (i: number): Point3D => {
       let v = vertices.get(i);

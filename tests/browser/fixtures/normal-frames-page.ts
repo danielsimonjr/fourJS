@@ -1,0 +1,108 @@
+import { planeGeometry } from "@fourjs/geometry";
+import { StandardMaterial } from "@fourjs/materials";
+import { Mesh, RenderTarget, Texture } from "@fourjs/render";
+import { registerStandardPipeline, WebglRenderer } from "@fourjs/render-webgl";
+import { WebgpuRenderer } from "@fourjs/render-webgpu";
+import {
+  Scene,
+  OrthographicCamera,
+  DirectionalLight,
+  createFullscreenViewport,
+  resolveWorldTransforms,
+} from "@fourjs/scene";
+
+/** Measures signed normal-map axes under an oblique light on both material layers. */
+export async function probeNormalFrames(backend: "webgl" | "webgpu") {
+  registerStandardPipeline();
+  const renderer =
+    backend === "webgpu" ? new WebgpuRenderer() : new WebglRenderer();
+  const canvas = document.createElement("canvas");
+  await renderer.initialize({ canvas });
+  renderer.resize(17, 17);
+  const target = new RenderTarget({ width: 17, height: 17 });
+  const scene = new Scene();
+  const camera = new OrthographicCamera({
+    left: -1,
+    right: 1,
+    top: 1,
+    bottom: -1,
+    near: 0.1,
+    far: 10,
+  });
+  camera.position.z = 2;
+  const geometry = planeGeometry({ width: 2, height: 2 });
+  const material = new StandardMaterial({
+    baseColor: [1, 1, 1, 1],
+    ior: 1,
+    roughness: 1,
+  });
+  const lamp = new DirectionalLight({ intensity: 0.5 });
+  const angle = 0.7;
+  lamp.transform.rotation.set(0, Math.sin(angle / 2), 0, Math.cos(angle / 2));
+  scene.add(new Mesh(geometry, material), camera, lamp);
+  resolveWorldTransforms(scene);
+  const view = createFullscreenViewport(camera);
+  const plusX = new Texture({
+    width: 1,
+    height: 1,
+    data: Uint8Array.of(172, 128, 247, 255),
+  });
+  const plusY = new Texture({
+    width: 1,
+    height: 1,
+    data: Uint8Array.of(128, 172, 247, 255),
+  });
+  const read = async () => {
+    renderer.render(scene, [view], undefined, target);
+    const bytes = new Uint8Array(await renderer.readPixels(target));
+    const offset = 4 * (8 * 17 + 8);
+    return Array.from(bytes.slice(offset, offset + 3));
+  };
+  const frame = (x: number, y: number, w: number) => {
+    const tangents = new Float32Array((geometry.positions.length / 3) * 4);
+    for (let i = 0; i < tangents.length; i += 4) tangents.set([x, y, 0, w], i);
+    geometry.tangents = tangents;
+    geometry.markDirty();
+  };
+  try {
+    material.normalMap = plusX;
+    const derivative = (await read())[0];
+    frame(1, 0, 1);
+    const authored = (await read())[0];
+    frame(0, 1, 1);
+    const turned = (await read())[0];
+    material.normalMap = plusY;
+    frame(0, 1, -1);
+    const mirrored = (await read())[0];
+    material.normalMapFlipY = true;
+    const flipped = (await read())[0];
+    material.normalMap = null;
+    material.setBaseColor(0, 0, 0, 1);
+    material.clearcoat = 1;
+    material.clearcoatRoughness = 0.4;
+    material.clearcoatNormalMap = plusY;
+    const coatMirrored = (await read())[0];
+    material.clearcoatNormalMapFlipY = true;
+    const coatFlipped = (await read())[0];
+    geometry.tangents = undefined;
+    geometry.markDirty();
+    material.clearcoatNormalMap = plusX;
+    const coatDerivative = (await read())[0];
+    frame(1, 0, 1);
+    const coatAuthored = (await read())[0];
+    return {
+      derivative,
+      authored,
+      turned,
+      mirrored,
+      flipped,
+      coatMirrored,
+      coatFlipped,
+      coatDerivative,
+      coatAuthored,
+    };
+  } finally {
+    for (const resource of [plusX, plusY, geometry, material, target, renderer])
+      resource.dispose();
+  }
+}

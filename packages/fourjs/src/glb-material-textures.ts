@@ -95,7 +95,9 @@ export function materialTextureWriter() {
         native === "sheenColorMap" ||
         native === "specularColorMap";
       const flipDirection =
-        native === "anisotropyMap" && !standard?.anisotropyMapFlipY;
+        (native === "anisotropyMap" && !standard?.anisotropyMapFlipY) ||
+        (native === "normalMap" && !standard?.normalMapFlipY) ||
+        (native === "clearcoatNormalMap" && !standard?.clearcoatNormalMapFlipY);
       const cache = color
         ? colorImages
         : flipDirection

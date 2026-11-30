@@ -68,3 +68,9 @@ green, and scales strength with blue. The glTF reader and GLB writer adapt
 these directions to the native upward V axis. `anisotropyMapFlipY` accepts
 a map authored in a downward V basis. Direct lights evaluate anisotropic GGX
 and environment reflections follow the bent reflection direction.
+
+Base and clearcoat normal maps use a mesh’s authored tangent direction and
+handedness when available. Without tangents, the renderer reconstructs the
+frame using the selected texture coordinates. Each layer’s map can use a
+downward-V convention through `normalMapFlipY` or `clearcoatNormalMapFlipY`.
+The glTF importer and exporter convert between the two conventions.

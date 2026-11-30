@@ -593,6 +593,8 @@ describe("instantiateGltf: materials and textures", () => {
     expect(m.clearcoat).toBe(0.8);
     expect(m.clearcoatRoughness).toBe(0.4);
     expect(m.clearcoatNormalScale).toBe(0.75);
+    expect(m.normalMapFlipY).toBe(true);
+    expect(m.clearcoatNormalMapFlipY).toBe(true);
     for (const map of [
       m.transmissionMap,
       m.thicknessMap,
