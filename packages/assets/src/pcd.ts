@@ -1,3 +1,4 @@
+import { readBoundedBytes } from "./bounded-body.js";
 import { FourError } from "@fourjs/core";
 import type { AssetLoader } from "./asset-manager.js";
 import {
@@ -225,8 +226,12 @@ export function createPcdLoader(
   return {
     name: "pcd",
     async load(response) {
-      const bytes = new Uint8Array(await response.arrayBuffer());
-      if (bytes.length > maximumBytes) invalid("PCD exceeds maximumBytes.");
+      const bytes = new Uint8Array(
+        await readBoundedBytes(response, maximumBytes, () =>
+          invalid("PCD exceeds maximumBytes."),
+        ),
+      );
+
       const h = header(bytes);
       const compressed = h.encoding === "binary_compressed",
         ascii = h.encoding === "ascii";

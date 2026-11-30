@@ -1,3 +1,4 @@
+import { readBoundedBytes } from "./bounded-body.js";
 import { FourError } from "@fourjs/core";
 import type { AssetLoader } from "./asset-manager.js";
 import {
@@ -559,9 +560,12 @@ export function createPlyLoader(
   return {
     name: "ply",
     async load(response) {
-      const bytes = new Uint8Array(await response.arrayBuffer());
-      if (bytes.byteLength > maximumBytes)
-        invalidPly("PLY exceeds maximumBytes.");
+      const bytes = new Uint8Array(
+        await readBoundedBytes(response, maximumBytes, () =>
+          invalidPly("PLY exceeds maximumBytes."),
+        ),
+      );
+
       return decodePly(bytes, maximumDecodedBytes, requested, names);
     },
   };

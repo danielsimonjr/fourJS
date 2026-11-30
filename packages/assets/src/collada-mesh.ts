@@ -1,3 +1,4 @@
+import { readBoundedBytes } from "./bounded-body.js";
 import type { ColladaMeshDraw } from "./collada-draw.js";
 export type { ColladaMeshDraw } from "./collada-draw.js";
 import {
@@ -311,8 +312,10 @@ function documentLoader<T>(
   return {
     name: scene ? "collada-scene" : "collada-mesh",
     async load(response) {
-      const buffer = await response.arrayBuffer();
-      if (buffer.byteLength > maximumBytes || !decode)
+      const buffer = await readBoundedBytes(response, maximumBytes, () =>
+        reject("COLLADA input exceeds size limit or lacks a text decoder."),
+      );
+      if (!decode)
         reject("COLLADA input exceeds size limit or lacks a text decoder.");
       const budget =
         sharedBudget ?? new ModelBudget(maximumDecodedBytes, "collada");

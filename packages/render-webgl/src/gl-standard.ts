@@ -99,7 +99,7 @@ import {
   SHADOW_GLSL,
   ShadowUniforms,
   createLinkedProgram,
-  matrixScratch,
+  uploadMatrix4,
   requireUniform,
   uploadNormalMatrix,
   type GlProgramHandle,
@@ -1072,18 +1072,12 @@ export class StandardProgram implements Disposable {
    * `transpose` is false — the engine's `Matrix4` layout is already GL's (§7b).
    */
   setViewProjection(matrix: Matrix4): void {
-    matrixScratch.set(matrix.elements);
-    this.#gl.uniformMatrix4fv(
-      this.#viewProjectionLocation,
-      false,
-      matrixScratch,
-    );
+    uploadMatrix4(this.#gl, this.#viewProjectionLocation, matrix);
   }
 
   /** Uploads one render item's world matrix and its derived normal matrix. */
   setModel(matrix: Matrix4): void {
-    matrixScratch.set(matrix.elements);
-    this.#gl.uniformMatrix4fv(this.#modelLocation, false, matrixScratch);
+    uploadMatrix4(this.#gl, this.#modelLocation, matrix);
     uploadNormalMatrix(this.#gl, this.#normalMatrixLocation, matrix);
   }
 

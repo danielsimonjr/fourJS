@@ -1,3 +1,4 @@
+import { readBoundedBytes } from "./bounded-body.js";
 import { FourError } from "@fourjs/core";
 import type { AssetLoader } from "./asset-manager.js";
 import {
@@ -33,9 +34,12 @@ export function createIesLoader(
   return {
     name: "ies",
     async load(response) {
-      const bytes = await response.arrayBuffer();
-      if (bytes.byteLength > settings.maximumBytes)
-        invalid("IES exceeds maximumBytes.");
+      const bytes = await readBoundedBytes(
+        response,
+        settings.maximumBytes,
+        () => invalid("IES exceeds maximumBytes."),
+      );
+
       if (!settings.decode)
         throw new FourError(
           "ASSET_LOAD_FAILED",

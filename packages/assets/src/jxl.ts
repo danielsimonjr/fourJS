@@ -1,3 +1,4 @@
+import { readBoundedBytes } from "./bounded-body.js";
 import { encodeFloat16 } from "@fourjs/core";
 import { DEFAULT_MAXIMUM_BYTES, type AssetLoader } from "./asset-manager.js";
 import { DEFAULT_MAXIMUM_EXPANSION_RATIO } from "./texture.js";
@@ -44,9 +45,10 @@ export function createJxlLoader(
   return {
     name: "jxl",
     async load(response) {
-      const bytes = await response.arrayBuffer();
-      if (bytes.byteLength > encoded)
+      const bytes = await readBoundedBytes(response, encoded, () => {
         throw new RangeError("JPEG XL exceeds the encoded byte limit.");
+      });
+
       const dims = probeJxlSize(new Uint8Array(bytes));
       const size = dims.width * dims.height * 8;
       if (

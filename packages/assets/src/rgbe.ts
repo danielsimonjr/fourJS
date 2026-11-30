@@ -1,3 +1,4 @@
+import { readBoundedBytes } from "./bounded-body.js";
 import { FourError } from "@fourjs/core";
 import { DEFAULT_MAXIMUM_BYTES, type AssetLoader } from "./asset-manager.js";
 
@@ -226,9 +227,12 @@ export function createRgbeLoader(
   return {
     name: "rgbe",
     async load(response) {
-      const bytes = new Uint8Array(await response.arrayBuffer());
-      if (bytes.length > maximumBytes)
-        reject("Radiance file exceeds maximumBytes.");
+      const bytes = new Uint8Array(
+        await readBoundedBytes(response, maximumBytes, () =>
+          reject("Radiance file exceeds maximumBytes."),
+        ),
+      );
+
       return decode(bytes, maximumDecodedBytes);
     },
   };

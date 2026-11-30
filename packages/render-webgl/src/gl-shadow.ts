@@ -49,7 +49,7 @@ import type { Matrix4 } from "@fourjs/math";
 
 import {
   createLinkedProgram,
-  matrixScratch,
+  uploadMatrix4,
   requireUniform,
   type GlProgramHandle,
   type GlUniformLocation,
@@ -188,12 +188,7 @@ export class ShadowProgram implements Disposable {
    * `SceneLights.shadowMatrix`. Column-major, so `transpose` is false (§7b).
    */
   setViewProjection(matrix: Matrix4): void {
-    matrixScratch.set(matrix.elements);
-    this.#gl.uniformMatrix4fv(
-      this.#viewProjectionLocation,
-      false,
-      matrixScratch,
-    );
+    uploadMatrix4(this.#gl, this.#viewProjectionLocation, matrix);
   }
 
   /**
@@ -201,8 +196,7 @@ export class ShadowProgram implements Disposable {
    * {@link ShadowProgram.setViewProjection}.
    */
   setModel(matrix: Matrix4): void {
-    matrixScratch.set(matrix.elements);
-    this.#gl.uniformMatrix4fv(this.#modelLocation, false, matrixScratch);
+    uploadMatrix4(this.#gl, this.#modelLocation, matrix);
   }
 
   /**

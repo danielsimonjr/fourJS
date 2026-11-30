@@ -1,3 +1,4 @@
+import { readBoundedBytes } from "./bounded-body.js";
 import { FourError } from "@fourjs/core";
 import type { AssetLoader } from "./asset-manager.js";
 import {
@@ -57,9 +58,10 @@ function lutLoader(
   return {
     name,
     async load(response) {
-      const bytes = await response.arrayBuffer();
-      if (bytes.byteLength > maximumBytes)
+      const bytes = await readBoundedBytes(response, maximumBytes, () => {
         throw invalid("LUT file exceeds maximumBytes.");
+      });
+
       if (!decode)
         throw new FourError(
           "ASSET_LOAD_FAILED",

@@ -44,7 +44,7 @@ import { Matrix4, linearToSrgb } from "@fourjs/math";
 import {
   buildInterpolatedRenderList,
   buildRenderList,
-  buildViewRenderList,
+  buildUnculledViewRenderList,
   type RenderInterpolation,
   type RenderItem,
   type RenderStatistics,
@@ -301,7 +301,11 @@ export class SvgRenderer implements Renderer {
       camera.updateViewMatrix();
       viewProjection.copy(camera.projectionMatrix).multiply(camera.viewMatrix);
       const m = viewProjection.elements;
-      const viewItems = buildViewRenderList(items, view, this.#viewList);
+      const viewItems = buildUnculledViewRenderList(
+        items,
+        view,
+        this.#viewList,
+      );
       for (const item of viewItems) {
         if (item.kind !== "unlit" || item.geometry.mode !== "triangles") {
           this.skippedItems += 1;
@@ -316,16 +320,15 @@ export class SvgRenderer implements Renderer {
         const w = item.worldMatrix.elements;
         const pos = item.geometry.positions;
         const idx = item.geometry.indices;
-        const triCount = Math.floor(
-          (idx === undefined ? pos.length / 3 : idx.length) / 3,
-        );
+        const start = item.drawStart ?? 0,
+          end = start + (item.drawCount ?? idx?.length ?? pos.length / 3);
         const color = item.material.color;
         const opacity = (item.material.opacity ?? 1) * color[3];
-        for (let t = 0; t < triCount; t += 1) {
+        for (let t = start; t + 3 <= end; t += 3) {
           let points = "";
           let ok = true;
           for (let k = 0; k < 3; k += 1) {
-            const v = idx === undefined ? t * 3 + k : idx[t * 3 + k];
+            const v = idx?.[t + k] ?? t + k;
             const px = pos[v * 3];
             const py = pos[v * 3 + 1];
             const pz = pos[v * 3 + 2];

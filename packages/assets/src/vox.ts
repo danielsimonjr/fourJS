@@ -1,3 +1,4 @@
+import { readBoundedBytes } from "./bounded-body.js";
 import type { AssetLoader } from "./asset-manager.js";
 import {
   meshLoaderSettings,
@@ -85,10 +86,13 @@ export function createVoxLoader(
   return {
     name: "vox",
     async load(response) {
-      const data = new Uint8Array(await response.arrayBuffer()),
+      const data = new Uint8Array(
+          await readBoundedBytes(response, maximumBytes, () =>
+            bad("Invalid VOX file size."),
+          ),
+        ),
         view = new DataView(data.buffer);
-      if (data.length > maximumBytes || data.length < 20)
-        bad("Invalid VOX file size.");
+      if (data.length < 20) bad("Invalid VOX file size.");
       const tag = (p: number) =>
         String.fromCharCode(...data.subarray(p, p + 4));
       if (
