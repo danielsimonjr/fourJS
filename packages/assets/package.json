@@ -23,6 +23,7 @@
   },
   "dependencies": {
     "@fourjs/core": "workspace:*",
-    "hdrify": "2.2.0"
+    "hdrify": "2.2.0",
+    "rhino3dm": "8.32.1"
   }
 }

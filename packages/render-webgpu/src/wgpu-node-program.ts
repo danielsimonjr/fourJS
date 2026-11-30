@@ -139,6 +139,10 @@ import { EFFECT_PASS_VERTEX_COUNT } from "./wgpu-effect.js";
 import { NORMAL_BUFFER_LAYOUT } from "./wgpu-lit.js";
 import {
   blendStateFor,
+  depthCompareFor,
+  depthKey,
+  materialDepthTest,
+  type WgpuDepthTest,
   stencilStateFor,
   type WgpuPipelineDescriptor,
   type WgpuStencilDescriptor,
@@ -904,7 +908,7 @@ interface NodeTextureGroup {
 /** The §57 state one node pipeline bakes in — the store's second key half. */
 interface NodePipelineState {
   readonly blend: WgpuPipelineDescriptor["blend"];
-  readonly depthTest: boolean;
+  readonly depthTest: WgpuDepthTest;
   readonly depthWrite: boolean;
   readonly colorWrite: boolean;
   readonly topology: "triangle-list" | "line-list" | "point-list";
@@ -935,7 +939,7 @@ interface NodeProgramRecord {
 function nodePipelineKey(state: NodePipelineState): string {
   let key = [
     state.blend,
-    state.depthTest ? "dt" : "-",
+    depthKey(state.depthTest),
     state.depthWrite ? "dw" : "-",
     state.colorWrite ? "cw" : "-",
     state.topology,
@@ -1153,7 +1157,7 @@ export class WgpuNodePipelineStore
         material.transparent === true
           ? (material.blendMode ?? "normal")
           : "none",
-      depthTest: frame.depthFormat !== null && material.depthTest !== false,
+      depthTest: frame.depthFormat !== null && materialDepthTest(material),
       depthWrite: frame.depthFormat !== null && material.depthWrite !== false,
       colorWrite: material.colorWrite !== false,
       topology: geometry.topology,
@@ -1765,7 +1769,7 @@ export class WgpuNodePipelineStore
             depthStencil: {
               format: state.depthFormat,
               depthWriteEnabled: state.depthWrite,
-              depthCompare: state.depthTest ? "less" : "always",
+              depthCompare: depthCompareFor(state.depthTest),
               ...stencilStateFor(state.stencil),
             },
           }),

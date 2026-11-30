@@ -109,7 +109,11 @@ import {
 // **Type-only**, deliberately (R-7): `Material` never *constructs* a
 // `StencilState`, so a bundle whose scenes never mask does not carry the class
 // at all. See {@link Material.stencil} for what makes that safe.
-import type { StencilState } from "./stencil-state.js";
+import {
+  STENCIL_FUNCS,
+  type StencilFunc,
+  type StencilState,
+} from "./stencil-state.js";
 
 /**
  * How a transparent material's fragments combine with what is already in the
@@ -142,6 +146,9 @@ export type BlendMode =
   | "multiply"
   | "screen";
 
+/** Comparison between incoming fragment depth and stored depth, in forward-depth coordinates. */
+export type DepthFunc = StencilFunc;
+
 /**
  * The §57 render state every material constructor accepts, on top of whatever
  * its own family member adds.
@@ -160,6 +167,8 @@ export interface MaterialOptions {
   blendMode?: BlendMode;
   /** Initial {@link Material.depthTest}; defaults to `true`. */
   depthTest?: boolean;
+  /** Initial depth comparison. Defaults to less than or equal. */
+  depthFunc?: DepthFunc;
   /** Initial {@link Material.depthWrite}; defaults to `true`. */
   depthWrite?: boolean;
   /** Initial {@link Material.colorWrite}; defaults to `true`. */
@@ -348,6 +357,16 @@ export abstract class Material implements Disposable {
    * generalise.
    */
   depthTest: boolean;
+  /** Live depth comparison applied when depth testing is enabled. */
+  get depthFunc(): DepthFunc {
+    return this.#depthFunc;
+  }
+  set depthFunc(value: DepthFunc) {
+    if (!STENCIL_FUNCS.includes(value))
+      throw new RangeError("Unknown material depth comparison: " + value);
+    this.#depthFunc = value;
+  }
+  #depthFunc: DepthFunc = "lequal";
 
   /**
    * Whether fragments **write** depth (§57); `true` by default.
@@ -432,6 +451,7 @@ export abstract class Material implements Disposable {
     this.transparent = options.transparent ?? false;
     this.blendMode = options.blendMode ?? "normal";
     this.depthTest = options.depthTest ?? true;
+    if (options.depthFunc !== undefined) this.depthFunc = options.depthFunc;
     this.depthWrite = options.depthWrite ?? true;
     this.colorWrite = options.colorWrite ?? true;
     // `undefined` in the overwhelmingly common case, which is what leaves the

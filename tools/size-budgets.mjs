@@ -4,6 +4,12 @@
  * Limits live in `.size-limit.json`. JSON has no comment field, so A/B
  * justification is recorded here and referenced from that file by path.
  *
+ * Selectable material depth predicates: same-toolchain A/B on b9749115 measured
+ * first-3d 59.20 → 59.35 kB, UI 67.76 → 67.88, Canvas 19.75 → 19.83
+ * and soft-body 57.34 → 57.48. The base material validates live changes,
+ * and the GL color/ID passes share their comparison and stencil tables. Their
+ * ceilings move to 59.4, 68.0, 19.9 and 57.6 kB respectively.
+ *
  * Native bracket and composite animation bindings (#379): clean worktree A/B
  * against 6a12b80d measured first-3d at 58.49 → 58.69 kB gzip. Its clip
  * player retains the path parser and target hook. Consolidating parsing and
@@ -13,7 +19,8 @@
  * Scene material overrides (#490), against b9749115. The shared list selects
  * a surface and its deformation pipeline per draw. First 3D, UI, Canvas and
  * soft-body moved from 59.20/67.76/19.75/57.34 kB to 59.27/67.84/19.81/
- * 57.42 kB. Round those four ceilings to the next 0.1 kB.
+ * 57.42 kB. Integrating material depth functions at 661ea485 measures
+ * 59.42/67.96/19.90/57.55 kB, requiring one additional 0.1 kB on first 3D.
  *
  * Measure after `bun run examples:build` with `bun run size`. The numbers
  * below are the CI measurement from `cursor/browser-gate-after-76-8caa`

@@ -301,6 +301,36 @@ export const GL = {
   RENDERBUFFER: 0x8d41,
 } as const;
 
+/** Native depth and stencil comparisons translated to WebGL enums. */
+export const GL_COMPARES: Record<
+  import("@fourjs/render").RenderItemStencil["func"],
+  number
+> = {
+  never: GL.NEVER,
+  less: GL.LESS,
+  equal: GL.EQUAL,
+  lequal: GL.LEQUAL,
+  greater: GL.GREATER,
+  notequal: GL.NOTEQUAL,
+  gequal: GL.GEQUAL,
+  always: GL.ALWAYS,
+};
+
+/** Stencil operations shared by the color and picking passes. */
+export const GL_STENCIL_OPS: Record<
+  import("@fourjs/render").RenderItemStencil["passOp"],
+  number
+> = {
+  keep: GL.KEEP,
+  zero: GL.ZERO,
+  replace: GL.REPLACE,
+  increment: GL.INCR,
+  "increment-wrap": GL.INCR_WRAP,
+  decrement: GL.DECR,
+  "decrement-wrap": GL.DECR_WRAP,
+  invert: GL.INVERT,
+};
+
 /** Opaque `WebGLShader` handle. */
 export type GlShader = object;
 
