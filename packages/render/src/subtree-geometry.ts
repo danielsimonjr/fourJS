@@ -1,4 +1,3 @@
-import type { Material } from "@fourjs/materials";
 import type { BufferGeometry } from "@fourjs/geometry";
 import { Vector3, type Matrix4 } from "@fourjs/math";
 import { resolveWorldTransforms, type Node } from "@fourjs/scene";
@@ -6,9 +5,9 @@ import { Mesh } from "./mesh.js";
 import { Renderable } from "./renderable.js";
 
 /** Resolves current morph and joint positions for spatial queries, including GPU-rendered meshes. */
-export function posedGeometryForQuery(
-  node: Renderable<Material>,
-): BufferGeometry {
+export function posedGeometryForQuery(node: {
+  readonly geometry: BufferGeometry;
+}): BufferGeometry {
   return node instanceof Mesh
     ? node.updateCpuGeometry(undefined, undefined, true)
     : node.geometry;
