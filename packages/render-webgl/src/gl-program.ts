@@ -346,6 +346,8 @@ export type GlQuery = object;
  * ({@link WebglContext.getParameter}), so the caller has to narrow.
  */
 export interface WebglContext {
+  /** Selects the active fragment output locations of the bound draw framebuffer. */
+  drawBuffers?(buffers: number[]): void;
   /** Enables browser-managed WebXR compositor framebuffers on this context. */
   makeXRCompatible?(): Promise<void>;
   // --- Shaders and programs (this module) ---
