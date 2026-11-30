@@ -141,3 +141,8 @@ decimal indices. The r187 comparison lives in `gltf-morph-names.test.mjs`.
 Pass `resourcePath` to `createGltfLoader` when buffers and images live in a
 different directory from the document. The r187 `setResourcePath` comparison verifies both
 the requested URLs and the loaded vertex positions in `gltf-resource-path.test.mjs`.
+
+The native glTF scene bridge restores editable transform pivots from r187
+GLTFExporter containers with one child translated by the negative pivot. The
+producer/loader comparison in `gltf-pivot.test.mjs` checks descendant world
+matrices after changing the imported object's rotation.
