@@ -90,7 +90,7 @@ export interface SkinnedLitPipeline {
   /** Uploads the frame's shadow state, or nothing (§69, R-18). */
   setShadow(lights: SceneLights): void;
   /** Switches the shadow comparison per draw (§49's `receiveShadow`). */
-  setReceivesShadow(receiving: boolean): void;
+  setReceivesShadow(receiving: boolean, shadowOnly?: boolean): void;
   /** Selects whether this draw samples the bound albedo texture. */
   setFeatures(useMap: boolean): void;
   setJointMatrices(palette: Float32Array): void;

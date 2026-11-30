@@ -78,6 +78,7 @@ import {
   ShadowUniforms,
   createLinkedProgram,
   matrixScratch,
+  uploadMaterialColor,
   requireUniform,
   GL,
   type GlProgramHandle,
@@ -152,7 +153,6 @@ void main() {
 }
 
 /** Scratch for colour uploads; `gl-program.ts`'s `matrixScratch` argument. */
-const colorScratch = new Float32Array(4);
 
 /** Scratch for the lit pipeline's `vec3` uploads. */
 const vec3Scratch = new Float32Array(3);
@@ -317,7 +317,7 @@ export class SkinnedUnlitProgram implements SkinnedUnlitPipeline, Disposable {
 
   /**
    * CPU mirror of the last colour this program uploaded (audit A5,
-   * 2026-09-11) — four numbers plus a validity bit. A draw whose colour and
+   * 2026-09-11) — four numbers with NaN marking an invalid mirror. A draw whose colour and
    * opacity resolve to the four values already in the program object uploads
    * nothing: with N items sharing one material that is one `uniform4fv` per
    * program per frame instead of N. Invalidated by {@link use}, so a switch
@@ -333,9 +333,7 @@ export class SkinnedUnlitProgram implements SkinnedUnlitPipeline, Disposable {
    * uploaded 5 000 times). The scratch `Float32Array` is filled from the
    * mirror for the upload itself.
    */
-  readonly #colorMirror: [number, number, number, number] = [0, 0, 0, 0];
-
-  #colorMirrorValid = false;
+  readonly #colorMirror = [NaN, 0, 0, 0];
 
   private constructor(
     gl: WebglContext,
@@ -402,7 +400,7 @@ export class SkinnedUnlitProgram implements SkinnedUnlitPipeline, Disposable {
 
   use(): void {
     useFogProgram(this.#gl, this.#program);
-    this.#colorMirrorValid = false;
+    this.#colorMirror[0] = NaN;
   }
 
   setViewProjection(matrix: Matrix4): void {
@@ -423,27 +421,13 @@ export class SkinnedUnlitProgram implements SkinnedUnlitPipeline, Disposable {
     color: readonly [number, number, number, number],
     opacity = 1,
   ): void {
-    const alpha = color[3] * opacity;
-    const mirror = this.#colorMirror;
-    if (
-      this.#colorMirrorValid &&
-      mirror[0] === color[0] &&
-      mirror[1] === color[1] &&
-      mirror[2] === color[2] &&
-      mirror[3] === alpha
-    ) {
-      return;
-    }
-    mirror[0] = color[0];
-    mirror[1] = color[1];
-    mirror[2] = color[2];
-    mirror[3] = alpha;
-    this.#colorMirrorValid = true;
-    colorScratch[0] = mirror[0];
-    colorScratch[1] = mirror[1];
-    colorScratch[2] = mirror[2];
-    colorScratch[3] = mirror[3];
-    this.#gl.uniform4fv(this.#colorLocation, colorScratch);
+    uploadMaterialColor(
+      this.#gl,
+      this.#colorLocation,
+      this.#colorMirror,
+      color,
+      opacity,
+    );
   }
 
   setFeatures(useMap: boolean, useVertexColors: boolean): void {
@@ -539,7 +523,7 @@ export class SkinnedLitProgram implements SkinnedLitPipeline, Disposable {
 
   /**
    * CPU mirror of the last colour this program uploaded (audit A5,
-   * 2026-09-11) — four numbers plus a validity bit. A draw whose colour and
+   * 2026-09-11) — four numbers with NaN marking an invalid mirror. A draw whose colour and
    * opacity resolve to the four values already in the program object uploads
    * nothing: with N items sharing one material that is one `uniform4fv` per
    * program per frame instead of N. Invalidated by {@link use}, so a switch
@@ -555,9 +539,7 @@ export class SkinnedLitProgram implements SkinnedLitPipeline, Disposable {
    * uploaded 5 000 times). The scratch `Float32Array` is filled from the
    * mirror for the upload itself.
    */
-  readonly #colorMirror: [number, number, number, number] = [0, 0, 0, 0];
-
-  #colorMirrorValid = false;
+  readonly #colorMirror = [NaN, 0, 0, 0];
 
   private constructor(
     gl: WebglContext,
@@ -638,7 +620,7 @@ export class SkinnedLitProgram implements SkinnedLitPipeline, Disposable {
 
   use(): void {
     useFogProgram(this.#gl, this.#program);
-    this.#colorMirrorValid = false;
+    this.#colorMirror[0] = NaN;
   }
 
   setViewProjection(matrix: Matrix4): void {
@@ -659,27 +641,13 @@ export class SkinnedLitProgram implements SkinnedLitPipeline, Disposable {
     color: readonly [number, number, number, number],
     opacity = 1,
   ): void {
-    const alpha = color[3] * opacity;
-    const mirror = this.#colorMirror;
-    if (
-      this.#colorMirrorValid &&
-      mirror[0] === color[0] &&
-      mirror[1] === color[1] &&
-      mirror[2] === color[2] &&
-      mirror[3] === alpha
-    ) {
-      return;
-    }
-    mirror[0] = color[0];
-    mirror[1] = color[1];
-    mirror[2] = color[2];
-    mirror[3] = alpha;
-    this.#colorMirrorValid = true;
-    colorScratch[0] = mirror[0];
-    colorScratch[1] = mirror[1];
-    colorScratch[2] = mirror[2];
-    colorScratch[3] = mirror[3];
-    this.#gl.uniform4fv(this.#colorLocation, colorScratch);
+    uploadMaterialColor(
+      this.#gl,
+      this.#colorLocation,
+      this.#colorMirror,
+      color,
+      opacity,
+    );
   }
 
   setAmbientLight(color: readonly [number, number, number]): void {
@@ -715,8 +683,8 @@ export class SkinnedLitProgram implements SkinnedLitPipeline, Disposable {
     this.#shadow.uploadView(lights);
   }
 
-  setReceivesShadow(receiving: boolean): void {
-    this.#shadow.setReceiving(receiving);
+  setReceivesShadow(receiving: boolean, shadowOnly = false): void {
+    this.#shadow.setReceiving(receiving, shadowOnly);
   }
 
   setFeatures(useMap: boolean): void {

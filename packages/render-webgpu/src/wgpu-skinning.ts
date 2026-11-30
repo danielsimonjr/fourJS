@@ -96,6 +96,7 @@ import {
   VERTEX_ENTRY_POINT,
   unlitFragmentStageWgsl,
   unlitVertexBufferLayouts,
+  MORPH_DRAW_UNIFORM_WGSL,
 } from "./wgpu-unlit.js";
 
 /** `@location(4)` — four joint indices per vertex (§54, RFC 0003). */
@@ -447,7 +448,7 @@ export function skinnedLitShaderSource(
   @location(2) uv : vec2<f32>,`;
   }
   input += skinnedInfluenceInputs();
-  return `${DRAW_UNIFORM_WGSL}
+  return `${MORPH_DRAW_UNIFORM_WGSL}
 
 ${skinningWgsl(paletteGroup, texture)}
 
