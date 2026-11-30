@@ -167,6 +167,35 @@ export async function binaryFbxMeshes<Mesh>(
     if (root.key !== "Objects") continue;
     found = true;
     for (const geom of nodes(root.children, root.end)) {
+      if (geom.key === "Texture" || geom.key === "Video") {
+        const [id] = scalars(geom);
+        let relative = "",
+          file = "",
+          content: Uint8Array | undefined;
+        const props: string[][] = [];
+        for (const field of nodes(geom.children, geom.end)) {
+          if (field.key === "RelativeFilename") relative = scalars(field)[0];
+          else if (field.key === "Filename" || field.key === "FileName")
+            file = scalars(field)[0];
+          else if (field.key === "Properties70")
+            for (const item of nodes(field.children, field.end)) {
+              if (item.key === "P") props.push(scalars(item, true));
+            }
+          else if (field.key === "Content" && field.count) {
+            const at = field.props;
+            if (
+              field.children - at < 5 ||
+              view.getUint8(at) !== 82 ||
+              view.getUint32(at + 1, true) !== field.children - at - 5
+            )
+              invalid("Invalid embedded FBX video bytes.");
+            const n = field.children - at - 5;
+            budget.take(n);
+            content = new Uint8Array(bytes.slice(at + 5, field.children));
+          }
+        }
+        table.textures.resource(geom.key, id, relative || file, props, content);
+      }
       if ((geom.key === "Model" || geom.key === "Material") && geom.count) {
         const props: string[][] = [];
         let shading = "phong";

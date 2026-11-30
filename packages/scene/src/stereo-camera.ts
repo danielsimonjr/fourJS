@@ -25,6 +25,7 @@ class StereoEye extends Camera {
   override updateProjectionMatrix(
     depthRange: DepthRange = "negative-one-to-one",
   ): void {
+    this.projectionDepthRange = depthRange;
     this.projectionMatrix.makePerspective(
       this.left,
       this.right,

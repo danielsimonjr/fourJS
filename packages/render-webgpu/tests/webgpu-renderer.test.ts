@@ -5798,9 +5798,9 @@ describe("bone-texture skinning in WebgpuRenderer (decision D7)", () => {
     harness.renderer.render(root, [createView()]);
     // Clear and the two small rigs. The rejected rig consumes no palette slot.
     expect(harness.gpu.countOf("pass.draw")).toBe(3);
-    expect(textureUploads(harness.gpu).map((upload) => upload.size)).toEqual([
-      [2048, 1],
-    ]);
+    const uploads = textureUploads(harness.gpu);
+    expect(uploads.map((upload) => upload.size)).toEqual([[2048, 1]]);
+    expect(uploads[0].data).toHaveLength(2048 * 4);
   });
 
   it("casts no shadow for a texture rig over 48 joints but casts a small one", async () => {

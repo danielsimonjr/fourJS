@@ -25,7 +25,7 @@ out vec4 color;
 void main(){color=vec4(0.0);}`;
 
 /** Tests world bounds against a rendered full-viewport target without modifying its contents.
- * Supply the camera's projection × view matrix as used for that frame. Results preserve input order.
+ * Supply the camera's forward OpenGL projection × view matrix; the query accounts for the target's stored depth convention. Results preserve input order.
  * True means some part of the projected bounds may be visible, including near-plane crossings.
  */
 export async function queryWebglBoundsVisibility(
@@ -103,7 +103,7 @@ export async function queryWebglBoundsVisibility(
       gl.useProgram(program);
       for (const flag of flags) gl.disable(flag);
       gl.enable(GL.DEPTH_TEST);
-      gl.depthFunc(GL.LEQUAL);
+      gl.depthFunc(target.reversedDepthBuffer ? GL.GEQUAL : GL.LEQUAL);
       gl.depthMask(false);
       gl.colorMask(false, false, false, false);
       for (let i = 0; i < regions.length; i++) {
@@ -117,7 +117,10 @@ export async function queryWebglBoundsVisibility(
           );
         queries.push({ index: i, query });
         gl.viewport(region.x, region.y, region.width, region.height);
-        gl.uniform1f(nearestDepth, region.depth);
+        gl.uniform1f(
+          nearestDepth,
+          target.reversedDepthBuffer ? 1 - region.depth : region.depth,
+        );
         gl.beginQuery(ANY_SAMPLES_PASSED, query);
         try {
           gl.drawArrays(GL.TRIANGLES, 0, 3);

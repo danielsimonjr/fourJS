@@ -28,6 +28,7 @@ import {
 export async function probeWorldClipping(
   backend: "webgl" | "webgpu",
   grouped = false,
+  reversedDepthBuffer = false,
 ) {
   registerShadowPipeline();
   registerGlPicking();
@@ -36,7 +37,7 @@ export async function probeWorldClipping(
   canvas.width = canvas.height = 16;
   const renderer =
     backend === "webgpu" ? new WebgpuRenderer() : new WebglRenderer();
-  await renderer.initialize({ canvas });
+  await renderer.initialize({ canvas, reversedDepthBuffer });
   renderer.resize(16, 16);
   const camera = new OrthographicCamera({
     left: -1,
