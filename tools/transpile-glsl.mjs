@@ -48,8 +48,9 @@ const infix = new Map([
   ["*", ["multiply", 2]],
   ["/", ["divide", 2]],
 ]);
+const comparisons = new Set(["<", ">", "<=", ">=", "==", "!="]);
 const token =
-  /\s+|\/\/[^\r\n]*|\/\*[\s\S]*?\*\/|(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|[A-Za-z_]\w*|[+*/=,;().{}-]/y;
+  /\s+|\/\/[^\r\n]*|\/\*[\s\S]*?\*\/|(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|[A-Za-z_]\w*|<=|>=|==|!=|&&|\|\||[<>?:+*/=,;().{}-]/y;
 
 /** Compile trusted GLSL authoring text to a closed, validated native screen-effect graph. */
 export function transpileGlsl(source) {
@@ -59,7 +60,9 @@ export function transpileGlsl(source) {
   let names = globals;
   const helpers = new Map();
   const active = new Set();
-  let calls = 0;
+  let calls = 0,
+    selections = 0,
+    selectionDepth = 0;
   const samplers = new Set();
   let cursor = 0,
     start = 0,
@@ -212,15 +215,59 @@ export function transpileGlsl(source) {
     }
     return result;
   }
-  function expression(minimum = 0) {
+  function arithmetic(minimum = 0) {
     let result = atom();
     while (infix.has(current)) {
       const [op, precedence] = infix.get(current);
       if (precedence < minimum) break;
       advance();
-      result = builder.binary(op, result, expression(precedence + 1));
+      result = builder.binary(op, result, arithmetic(precedence + 1));
     }
     return result;
+  }
+  function comparison(left) {
+    const op = current;
+    if (!comparisons.has(op)) fail("expected scalar comparison");
+    advance();
+    const right = arithmetic();
+    if (builder.typeOf(left) !== "float" || builder.typeOf(right) !== "float")
+      fail("comparisons require scalar floats");
+    const one = () => builder.constant(1);
+    // step(edge,x) returns 1 when x >= edge. All masks are canonical 0 or 1.
+    if (op === ">=") return right.step(left);
+    if (op === "<=") return left.step(right);
+    if (op === "<") return one().subtract(right.step(left));
+    if (op === ">") return one().subtract(left.step(right));
+    const equal = left.step(right).multiply(right.step(left));
+    return op === "==" ? equal : one().subtract(equal);
+  }
+  function condition(left) {
+    function conjunction(first) {
+      let value = comparison(first);
+      while (take("&&")) value = value.multiply(comparison(arithmetic()));
+      return value;
+    }
+    let value = conjunction(left);
+    while (take("||")) value = value.max(conjunction(arithmetic()));
+    return value;
+  }
+  function selection(test, arms) {
+    if (++selections > MAX_SHADER_GRAPH_NODES || ++selectionDepth > 64)
+      fail("conditional expansion limit exceeded");
+    const [yes, no] = arms();
+    selectionDepth--;
+    return test.choose(yes, no);
+  }
+  function expression() {
+    const left = arithmetic();
+    if (!comparisons.has(current)) return left;
+    const test = condition(left);
+    expect("?");
+    return selection(test, () => {
+      const yes = expression();
+      expect(":");
+      return [yes, expression()];
+    });
   }
   advance();
   while (take("uniform")) {
@@ -323,9 +370,41 @@ export function transpileGlsl(source) {
   builder.output.color = body(output);
   return builder.graph();
 
-  function body(output) {
+  function body(output, localBindings) {
     expect("{");
-    while (current !== (output ?? "return")) {
+    const value = statements(output, localBindings);
+    expect("}");
+    return value;
+  }
+  function branch(output) {
+    if (current !== "{") return terminal(output);
+    const outer = names;
+    names = new Map(names);
+    const value = body(output, new Set());
+    names = outer;
+    return value;
+  }
+  function terminal(output) {
+    if (take("if")) {
+      expect("(");
+      const test = condition(arithmetic());
+      expect(")");
+      return selection(test, () => {
+        const yes = branch(output);
+        if (take("else")) return [yes, branch(output)];
+        if (output) fail("conditional output assignment requires else");
+        return [yes, statements(output)];
+      });
+    }
+    expect(output ?? "return");
+    if (output) expect("=");
+    const value = expression();
+    expect(";");
+    if (output && take("return")) expect(";");
+    return value;
+  }
+  function statements(output, localBindings) {
+    while (current === "const" || types.has(current)) {
       take("const");
       const declared = type(),
         name = identifier();
@@ -334,15 +413,13 @@ export function transpileGlsl(source) {
       expect(";");
       if (builder.typeOf(value) !== declared)
         fail("initializer type differs for " + name);
-      bind(name, value);
+      if (localBindings) {
+        if (localBindings.has(name)) fail("duplicate variable " + name);
+        localBindings.add(name);
+        names.set(name, value);
+      } else bind(name, value);
     }
-    expect(output ?? "return");
-    if (output) expect("=");
-    const value = expression();
-    expect(";");
-    if (output && take("return")) expect(";");
-    expect("}");
-    return value;
+    return terminal(output);
   }
 }
 
