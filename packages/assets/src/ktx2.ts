@@ -158,6 +158,10 @@ export function parseKtx2(
     throw refuse("KTX2 level index runs past the end of the data.");
 
   let sum = total;
+  // Basis transcoders budget scratch per image. Raw Vulkan level sizes already
+  // include the complete layer, face and depth extent.
+  const imageBudgetFactor =
+    u32(12) === 0 ? Math.max(1, layerCount) * faceCount : 1;
   const levels: Ktx2Level[] = [];
   for (let i = 0; i < storedLevels; i++) {
     const at = KTX2_HEADER_BYTES + i * 24;
@@ -182,8 +186,7 @@ export function parseKtx2(
         throw refuse(`KTX2 level ${String(i)} overlaps another level.`);
       }
     }
-    // KTX2 level byte lengths already include every layer, face and depth slice.
-    sum += level.uncompressedByteLength;
+    sum += level.uncompressedByteLength * imageBudgetFactor;
     if (!Number.isSafeInteger(sum) || sum > limit) {
       throw refuse(
         "KTX2 declared level sizes exceed the working-memory budget.",
