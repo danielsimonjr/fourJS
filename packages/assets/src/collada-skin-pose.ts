@@ -63,27 +63,29 @@ export function sampleColladaSkin(
     ? sampleColladaMorph(skin.morph, draw, morphWeights)
     : attr.array;
   const out = new Float32Array(base.length);
+  const sums = new Float64Array(3);
   for (let i = 0; i < ids.length; i++) {
     const v = ids[i],
       x = base[3 * i],
       y = base[3 * i + 1],
       z = base[3 * i + 2];
     if (v + 1 >= skin.offsets.length) reject("Invalid COLLADA skin vertex.");
+    sums.fill(0);
+    let total = 0;
+    for (let j = skin.offsets[v]; j < skin.offsets[v + 1]; j++) {
+      const w = skin.weights[j];
+      const m =
+        skin.jointIndices[j] === -1
+          ? skin.bindShape
+          : palette[skin.jointIndices[j]];
+      for (let k = 0; k < 3; k++)
+        sums[k] += w * (m[k] * x + m[k + 4] * y + m[k + 8] * z + m[k + 12]);
+      total += w;
+    }
     for (let k = 0; k < 3; k++) {
-      let value = 0,
-        total = 0;
-      for (let j = skin.offsets[v]; j < skin.offsets[v + 1]; j++) {
-        const w = skin.weights[j],
-          m =
-            skin.jointIndices[j] === -1
-              ? skin.bindShape
-              : palette[skin.jointIndices[j]];
-        value += w * (m[k] * x + m[k + 4] * y + m[k + 8] * z + m[k + 12]);
-        total += w;
-      }
       const b = skin.bindShape;
       out[3 * i + k] = total
-        ? value / total
+        ? sums[k] / total
         : b[k] * x + b[k + 4] * y + b[k + 8] * z + b[k + 12];
       if (!Number.isFinite(out[3 * i + k]))
         reject("COLLADA skin position overflow.");
