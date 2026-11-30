@@ -319,6 +319,7 @@ function createFakePickGl(options: FakePickGlOptions = {}): FakePickGl {
     clear(mask) {
       record("clear", mask);
     },
+    blendFuncSeparate() {},
     blendFunc(sfactor, dfactor) {
       record("blendFunc", sfactor, dfactor);
     },

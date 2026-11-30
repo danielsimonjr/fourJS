@@ -59,6 +59,7 @@ import {
 import {
   FRAGMENT_ENTRY_POINT,
   MORPH_WEIGHT_WGSL,
+  MORPH_DRAW_UNIFORM_WGSL,
   drawUniformWgslFor,
   morphHasNormals,
   morphInputWgsl,
@@ -352,7 +353,7 @@ export function litShaderSource(
   morph?: WgpuMorph,
   instanced = false,
 ): string {
-  return `${drawUniformWgslFor(morph)}
+  return `${morph === undefined ? MORPH_DRAW_UNIFORM_WGSL : drawUniformWgslFor(morph)}
 
 ${shadow ? SHADOW_LIGHT_UNIFORM_WGSL : LIGHT_UNIFORM_WGSL}${
     map
@@ -362,7 +363,7 @@ ${SHADED_MAP_BINDING_WGSL}`
       : ""
   }
 
-${shadedVertexStageWgsl(normals, map, morph, instanced)}
+${shadedVertexStageWgsl(normals, map, morph, instanced, true)}
 
 ${PUNCTUAL_LIGHT_WGSL}
 
@@ -395,6 +396,18 @@ fn ${FRAGMENT_ENTRY_POINT}(input : VertexOutput) -> @location(0) vec4<f32> {
   }
   let len = length(input.normal);
   let n = select(vec3<f32>(0.0), input.normal / len, len > 0.0);
+  if (draw.normalColumn1.w != 0.0) {
+    var visibility = 1.0;
+    ${
+      shadow
+        ? `visibility = shadowFactor(input.worldPosition, n);
+    for (var i = 0; i < i32(lights.counts.x); i++) {
+      visibility *= punctualShadowFactor(i, input.worldPosition, n);
+    }`
+        : ""
+    }
+    return vec4<f32>(base.rgb, base.a * (1.0 - visibility));
+  }
   var diffuse = 0.0;
   if (len > 0.0) {
     diffuse = max(dot(n, -lights.lightDirection.xyz), 0.0);

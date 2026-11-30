@@ -291,7 +291,9 @@ describe("the shaded WGSL builders", () => {
     expect(flat).toContain(PUNCTUAL_LIGHT_WGSL);
     expect(flat).toContain(HEMISPHERE_IRRADIANCE_WGSL);
     expect(flat).toContain("hemisphereAmbient(len, n)");
-    expect(flat).toContain("draw.normalMatrix * normal");
+    expect(flat).toContain(
+      "mat3x3<f32>(draw.normalColumn0.xyz, draw.normalColumn1.xyz, draw.normalColumn2.xyz) * normal",
+    );
     expect(flat).not.toContain(NORMAL_MATRIX_WGSL);
     expect(flat).not.toContain("fn normalMatrix");
     expect(flat).toContain("(clip.z + clip.w) * 0.5");

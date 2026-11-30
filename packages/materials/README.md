@@ -75,6 +75,8 @@ frame using the selected texture coordinates. Each layer’s map can use a
 downward-V convention through `normalMapFlipY` or `clearcoatNormalMapFlipY`.
 The glTF importer and exporter convert between the two conventions.
 
+`ShadowMaterial` draws the tint of a cast shadow onto the existing background. Its default tint is black, its default opacity is one, and illuminated areas preserve the destination RGBA. Use it on a mesh with `receiveShadow = true` and disable `castShadow` on a receiver that should contribute no shadow of its own. A shadow-casting directional, spot or point light supplies visibility according to the renderer's registered shadow support. The default source-over blending also works on transparent render targets. Set `color` or `opacity` to tint or soften the shadow, and use an ordinary mesh material for a visible receiver surface.
+
 ### Diffuse transmission
 
 `diffuseTransmission` moves a fraction of the dielectric diffuse response from the lit side of a surface to its opposite side. `diffuseTransmissionColor` controls the transmitted linear RGB independently of reflected base color. The factor map uses linear alpha and the color map uses sRGB RGB. Both maps retain independent UV sets and transforms. Metalness and specular transmission reduce the remaining diffuse energy. Thin surfaces scatter locally. Volumes use the authored optical thickness and Beer–Lambert attenuation as a local approximation of transport through the medium.

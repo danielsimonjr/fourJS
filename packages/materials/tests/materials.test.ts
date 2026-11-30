@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   LitMaterial,
+  ShadowMaterial,
   Material,
   SpriteMaterial,
   StandardMaterial,
@@ -118,6 +119,17 @@ describe("UnlitMaterial", () => {
   });
 });
 
+it("defaults shadow-only receivers to black source-over RGBA without depth writes", () => {
+  const m = new ShadowMaterial();
+  expect(m.color).toEqual([0, 0, 0, 1]);
+  expect(m.kind).toBe("lit");
+  expect(m.shadowOnly).toBe(true);
+  expect(new LitMaterial().shadowOnly).toBe(false);
+  expect(m.transparent).toBe(true);
+  expect(m.depthWrite).toBe(false);
+  expect(m.depthTest).toBe(true);
+  expect(m.blendMode).toBe("source-over");
+});
 describe("LitMaterial", () => {
   it("defaults to opaque white at version 0", () => {
     const material = new LitMaterial();
