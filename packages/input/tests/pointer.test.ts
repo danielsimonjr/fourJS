@@ -1792,7 +1792,7 @@ it("commits, cancels, and releases captured transform handles independently of t
     object = new Group();
   object.position.z = -5;
   const { surface, input } = harness([candidate]);
-  const controls = new TransformControls(input.camera!).attach(object);
+  const controls = new TransformControls(input.camera).attach(object);
   const oldOff = controls.bindHandle(input, candidate.node, "XY");
   const off = controls.bindHandle(input, candidate.node, "X");
   oldOff();
