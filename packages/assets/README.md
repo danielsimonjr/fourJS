@@ -145,6 +145,12 @@ storage, including voxel grids, face records and mesh streams. Palette index
 remapping (IMAP) is unsupported. Material definitions, cameras and editor
 metadata are skipped. Surface colors and opacity come from the palette.
 
+For volume rendering, `createVoxVolumeLoader()` decodes directly to a dense R8
+occupancy source for each model. Pass `asset.models[i]` to `new Texture(...)`
+from `@fourjs/render`. Voxels preserve the file's X-fastest, Z-up ordering.
+Occupied cells are 255 regardless of palette color or opacity. Empty cells are
+zero. Each grid costs one decoded byte per voxel, including its interior.
+
 ## Photometric profiles
 
 `createIesLoader()` reads LM-63 photometric profiles into a linear, peak-normalized float image. X spans the polar angle from 0° to 180°. Azimuth wraps along Y, with one row for rotationally symmetric lamps. The result includes the measured peak in candela and any embedded tilt table.

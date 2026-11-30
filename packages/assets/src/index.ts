@@ -256,8 +256,14 @@ export {
   type AmfObject,
   type AmfVolume,
 } from "./amf.js";
-export { createVoxLoader } from "./vox.js";
-export type { VoxAsset, VoxModel, VoxNode, VoxLoaderOptions } from "./vox.js";
+export { createVoxLoader, createVoxVolumeLoader } from "./vox.js";
+export type {
+  VoxAsset,
+  VoxModel,
+  VoxNode,
+  VoxLoaderOptions,
+  VoxVolume,
+} from "./vox.js";
 export { createMtlLoader, type MtlMaterial, type MtlTexture } from "./mtl.js";
 export { resolveAssetUri } from "./asset-uri.js";
 export { createObjLoader } from "./obj.js";

@@ -5,7 +5,12 @@ import {
   type MeshLoaderOptions,
 } from "./mesh-loader-support.js";
 import { modelError, ModelBudget } from "./model-package.js";
-import { defaultVoxPalette, meshVox, type VoxModel } from "./vox-mesh.js";
+import {
+  defaultVoxPalette,
+  meshVox,
+  voxGrid,
+  type VoxModel,
+} from "./vox-mesh.js";
 export type { VoxModel } from "./vox-mesh.js";
 
 /** One VOX scene node at the requested animation frame. Children and model references are file IDs. */
@@ -19,8 +24,8 @@ export interface VoxNode {
   readonly matrix?: Float64Array;
 }
 /** Decoded named scene, shared models and the indexed sRGB/alpha palette (four bytes per entry). */
-export interface VoxAsset {
-  readonly models: readonly VoxModel[];
+export interface VoxAsset<Model = VoxModel> {
+  readonly models: readonly Model[];
   readonly palette: Uint8Array;
   readonly nodes: readonly VoxNode[];
   readonly roots: readonly number[];
@@ -76,6 +81,53 @@ function frameNumber(attrs: Record<string, string>, fallback: number) {
 export function createVoxLoader(
   options: VoxLoaderOptions = {},
 ): AssetLoader<VoxAsset> {
+  return voxLoader("vox", options, meshVox);
+}
+
+/** A single-channel unsigned-normalized 3D occupancy texture source in MagicaVoxel file axes. */
+export interface VoxVolume {
+  readonly dimension: "3d";
+  readonly format: "r8unorm";
+  readonly role: "data";
+  readonly width: number;
+  readonly height: number;
+  readonly depth: number;
+  readonly filter: "linear";
+  readonly minFilter: "nearest";
+  readonly data: Uint8Array<ArrayBuffer>;
+}
+
+/** Loads VOX models directly into native texture sources. Occupied voxels are 255, including enclosed cells. */
+export function createVoxVolumeLoader(
+  options: VoxLoaderOptions = {},
+): AssetLoader<VoxAsset<VoxVolume>> {
+  return voxLoader<VoxVolume>(
+    "vox-volume",
+    options,
+    (size, voxels, _palette, budget) => ({
+      width: size[0],
+      height: size[1],
+      depth: size[2],
+      dimension: "3d",
+      format: "r8unorm",
+      role: "data",
+      filter: "linear",
+      minFilter: "nearest",
+      data: voxGrid(size, voxels, budget, true),
+    }),
+  );
+}
+
+function voxLoader<Model>(
+  name: string,
+  options: VoxLoaderOptions,
+  makeModel: (
+    size: readonly [number, number, number],
+    voxels: Uint8Array,
+    palette: Uint8Array,
+    budget: ModelBudget,
+  ) => Model,
+): AssetLoader<VoxAsset<Model>> {
   const { maximumBytes, maximumDecodedBytes, decode } = meshLoaderSettings(
       options,
       "VOX",
@@ -84,7 +136,7 @@ export function createVoxLoader(
   if (!Number.isSafeInteger(frame) || frame < 0)
     throw new RangeError("Invalid VOX frame.");
   return {
-    name: "vox",
+    name,
     async load(response) {
       const data = new Uint8Array(
           await readBoundedBytes(response, maximumBytes, () =>
@@ -278,7 +330,7 @@ export function createVoxLoader(
         for (const child of nodes.get(queue[i])!.children) queue.push(child);
       if (queue.length !== nodes.size) bad("Cyclic VOX scene graph.");
       return {
-        models: raw.map((r) => meshVox(r.size, r.voxels, palette, budget)),
+        models: raw.map((r) => makeModel(r.size, r.voxels, palette, budget)),
         palette,
         nodes: [...nodes.values()].map((n) =>
           n.layer !== undefined && layers.get(n.layer)
