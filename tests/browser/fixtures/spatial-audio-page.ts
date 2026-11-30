@@ -1,6 +1,8 @@
+import { AssetManager } from "@fourjs/assets";
 import { Group } from "@fourjs/scene";
 import {
   AudioBufferPlayer,
+  createAudioBufferLoader,
   AudioBus,
   AudioFrequencyAnalyser,
   SpatialAudioPlugin,
@@ -139,3 +141,58 @@ declare global {
   }
 }
 window.renderAudioCone = renderCone;
+
+/** Decodes a PCM WAV through the asset manager and renders a clock-scheduled stop. */
+async function decodeAudioProbe() {
+  const hz = 8192,
+    frames = 8;
+  const contents = new ArrayBuffer(44 + frames * 2);
+  const view = new DataView(contents);
+  const text = (offset: number, value: string) => {
+    for (let i = 0; i < value.length; i++)
+      view.setUint8(offset + i, value.charCodeAt(i));
+  };
+  text(0, "RIFF");
+  view.setUint32(4, contents.byteLength - 8, true);
+  text(8, "WAVEfmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, hz, true);
+  view.setUint32(28, hz * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  text(36, "data");
+  view.setUint32(40, frames * 2, true);
+  for (let i = 0; i < frames; i++) view.setInt16(44 + i * 2, 8192, true);
+  const url =
+    "data:audio/wav;base64," +
+    btoa(String.fromCharCode(...new Uint8Array(contents)));
+  const audio = new OfflineAudioContext(1, 512, hz);
+  const assets = new AssetManager(),
+    loader = createAudioBufferLoader(audio);
+  const [first, second] = await Promise.all([
+    assets.load(url, loader),
+    assets.load(url, loader),
+  ]);
+  const player = new AudioBufferPlayer(audio, first, audio.destination);
+  player.setLoop(true);
+  player.play(0, 128 / hz);
+  player.stop(384 / hz);
+  const output = (await audio.startRendering()).getChannelData(0);
+  const result = {
+    cached: first === second,
+    channels: first.numberOfChannels,
+    frames: first.length,
+    samples: [64, 200, 320, 448].map((i) => output[i]),
+  };
+  assets.release(url, loader);
+  assets.release(url, loader);
+  return result;
+}
+declare global {
+  interface Window {
+    decodeAudioProbe: typeof decodeAudioProbe;
+  }
+}
+window.decodeAudioProbe = decodeAudioProbe;
