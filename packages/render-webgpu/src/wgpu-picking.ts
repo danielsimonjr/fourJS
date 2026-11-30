@@ -111,7 +111,11 @@ import {
   cutoutVertexLayouts,
   cutoutShaderSource,
 } from "./wgpu-cutout.js";
-import type { WgpuGeometryCache, WgpuGeometryRecord } from "./wgpu-geometry.js";
+import {
+  submitMeshDraw,
+  type WgpuGeometryCache,
+  type WgpuGeometryRecord,
+} from "./wgpu-geometry.js";
 import {
   PARTICLE_VERTEX_BUFFER_LAYOUTS,
   type WgpuParticleCache,
@@ -1466,12 +1470,7 @@ export class WebgpuPickingService implements PickingService {
           if (draw.mask?.vertexColors)
             pass.setVertexBuffer(draw.mask.group ? 2 : 1, geometry.colorBuffer);
         }
-        if (geometry.indexBuffer !== null && geometry.indexFormat !== null) {
-          pass.setIndexBuffer(geometry.indexBuffer, geometry.indexFormat);
-          pass.drawIndexed(geometry.count);
-        } else {
-          pass.draw(geometry.count);
-        }
+        submitMeshDraw(pass, geometry);
       }
     }
 
