@@ -482,9 +482,10 @@ export class PerspectiveCamera extends TiledCamera {
       top - height,
       this.near,
       this.far,
-      depthRange === "zero-to-one"
+      depthRange !== "negative-one-to-one"
         ? WebGPUCoordinateSystem
         : WebGLCoordinateSystem,
+      depthRange === "reversed-zero-to-one",
     );
     this.inverseProjectionMatrix.copy(this.projectionMatrix).invert();
   }

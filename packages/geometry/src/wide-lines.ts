@@ -84,8 +84,8 @@ export function wideLineGeometry(
     let lo = 0,
       hi = 1;
     // Signed distances in homogeneous clip space, in near and far plane order.
-    const nearA = depthRange === "zero-to-one" ? a.z : a.z + a.w,
-      nearB = depthRange === "zero-to-one" ? b.z : b.z + b.w;
+    const nearA = depthRange === "negative-one-to-one" ? a.z + a.w : a.z,
+      nearB = depthRange === "negative-one-to-one" ? b.z + b.w : b.z;
     for (const [da, db] of [
       [nearA, nearB],
       [a.w - a.z, b.w - b.z],

@@ -567,3 +567,20 @@ it("picks from the resolved forward axis using world distances under parent scal
   expect(hits[0].distance).toBeCloseTo(1.5);
   expectVector(hits[0].point, -1.5, 0, 4);
 });
+
+it("unprojects reversed depth rays for finite and infinite perspective cameras", () => {
+  for (const far of [20, Infinity]) {
+    const camera = new PerspectiveCamera({
+      fieldOfView: 1,
+      aspect: 1,
+      near: 0.5,
+      far,
+    });
+    camera.updateProjectionMatrix("reversed-zero-to-one");
+    const origin = new Vector3();
+    const direction = new Vector3();
+    createPickRay(camera, 0, 0, origin, direction, "reversed-zero-to-one");
+    expectVector(origin, 0, 0, -0.5);
+    expectVector(direction, 0, 0, -1);
+  }
+});
