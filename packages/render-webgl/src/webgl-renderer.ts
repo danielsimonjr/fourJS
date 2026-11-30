@@ -114,7 +114,12 @@ import {
   resolveEffectPipelineFactory,
   type EffectPipeline,
 } from "./gl-effect-registry.js";
-import { drawGeometryRange, GeometryCache, glMode } from "./gl-geometry.js";
+import {
+  countDraw,
+  drawGeometryRange,
+  GeometryCache,
+  glMode,
+} from "./gl-geometry.js";
 import { GlGpuTimer, hasDisjointTimerQuery } from "./gl-gpu-timer.js";
 // §36's particle pipeline (2026-09-11), §70's effect pipeline and §69's
 // shadow pipeline are reached through their registry slots only — the
@@ -872,33 +877,6 @@ function applyMaterialState(
 }
 
 /**
- * Adds one *submitted* draw to §84's render counters (A-1, 2026-08-07).
- *
- * Called immediately after the GL draw entry point and only ever with a
- * non-null record: the frame reads `this.statistics` once, and every call site
- * is guarded by that one comparison, so a renderer with statistics off does not
- * reach this function and issues exactly the GL sequence it always did.
- *
- * `vertexCount` is the draw's element count — vertices for `drawArrays`,
- * indices for `drawElements` — which is the number GL divides by three either
- * way. Points and lines contribute no triangles; `Math.floor` because a
- * geometry whose count is not a multiple of three leaves GL a trailing partial
- * primitive that it does not draw.
- */
-function countDraw(
-  statistics: RenderStatistics,
-  mode: number,
-  vertexCount: number,
-  instances: number,
-): void {
-  statistics.drawCalls += 1;
-  statistics.instances += instances;
-  if (mode === GL.TRIANGLES) {
-    statistics.triangles += Math.floor(vertexCount / 3) * instances;
-  }
-}
-
-/**
  * §57's `opacity`, defaulted to 1 for a material that does not declare one —
  * a structurally-typed double or a consumer's own material type, exactly as in
  * {@link applyMaterialState}. A real `Material` always declares it, and rejects
@@ -907,6 +885,18 @@ function countDraw(
  */
 function opacityOf(material: ItemMaterial): number {
   return material.opacity ?? 1;
+}
+
+/** Common per-object transform and base color for the Lambert and unlit variants. */
+function applyModelColor(
+  program: Pick<LitProgram, "setModel" | "setColor">,
+  item: Extract<
+    RenderItem,
+    { kind: "unlit" | "lit" | "skinned-unlit" | "skinned-lit" }
+  >,
+): void {
+  program.setModel(item.worldMatrix);
+  program.setColor(item.material.color, opacityOf(item.material));
 }
 
 /**
@@ -2698,11 +2688,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
                 false,
                 item.clip ?? null,
               );
-              skinnedProgram.setModel(item.worldMatrix);
-              skinnedProgram.setColor(
-                item.material.color,
-                opacityOf(item.material),
-              );
+              applyModelColor(skinnedProgram, item);
               skinnedProgram.setJointMatrices(item.jointMatrices);
             } else {
               const skinnedProgram = skinnedPrograms.lit;
@@ -2742,23 +2728,11 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
                 shadowActive && item.receiveShadow,
                 item.material.shadowOnly,
               );
-              skinnedProgram.setModel(item.worldMatrix);
-              skinnedProgram.setColor(
-                item.material.color,
-                opacityOf(item.material),
-              );
+              applyModelColor(skinnedProgram, item);
               skinnedProgram.setJointMatrices(item.jointMatrices);
             }
             gl.bindVertexArray(skinnedRecord.vertexArray);
-            drawGeometryRange(gl, skinnedRecord, item);
-            if (statistics !== null) {
-              countDraw(
-                statistics,
-                skinnedRecord.mode,
-                item.drawCount ?? skinnedRecord.count,
-                1,
-              );
-            }
+            drawGeometryRange(gl, skinnedRecord, item, statistics);
             continue;
           }
 
@@ -3060,11 +3034,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               } else {
                 morphUnlit.setMorphWeight(weight);
               }
-              morphUnlit.setModel(item.worldMatrix);
-              morphUnlit.setColor(
-                item.material.color,
-                opacityOf(item.material),
-              );
+              applyModelColor(morphUnlit, item);
             } else {
               const morphLit = morph.lit;
               const kind = multi ? "lit-morph-n" : "lit-morph";
@@ -3106,19 +3076,10 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               } else {
                 morphLit.setMorphWeight(weight);
               }
-              morphLit.setModel(item.worldMatrix);
-              morphLit.setColor(item.material.color, opacityOf(item.material));
+              applyModelColor(morphLit, item);
             }
             gl.bindVertexArray(record.vertexArray);
-            drawGeometryRange(gl, record, item);
-            if (statistics !== null) {
-              countDraw(
-                statistics,
-                record.mode,
-                item.drawCount ?? record.count,
-                1,
-              );
-            }
+            drawGeometryRange(gl, record, item, statistics);
             continue;
           }
 
@@ -3227,8 +3188,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               shadowActive && item.receiveShadow,
               item.material.shadowOnly,
             );
-            lp.setModel(item.worldMatrix);
-            lp.setColor(item.material.color, opacityOf(item.material));
+            applyModelColor(lp, item);
           } else if (isStandardItem(item)) {
             // §59's metallic-roughness pipeline (R-13). Structurally the lit
             // branch above — same lights, same albedo map, same §57 render
@@ -3320,8 +3280,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               false,
               item.clip ?? null,
             );
-            program.setModel(item.worldMatrix);
-            program.setColor(item.material.color, opacityOf(item.material));
+            applyModelColor(program, item);
           }
 
           const vertexArray =
@@ -3344,17 +3303,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
             continue;
           }
           gl.bindVertexArray(vertexArray);
-          drawGeometryRange(gl, record, item);
-          if (statistics !== null) {
-            // Sprite, lit, and unlit all land here: one draw call, one
-            // instance, `record.count` elements either way (§84).
-            countDraw(
-              statistics,
-              record.mode,
-              item.drawCount ?? record.count,
-              1,
-            );
-          }
+          drawGeometryRange(gl, record, item, statistics);
         }
         state.face = applyGlFace(gl, state.face, 0);
         if (itemScissorActive) {
@@ -4813,15 +4762,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
           skinnedShadow.setModel(item.worldMatrix);
           skinnedShadow.setJointMatrices(item.jointMatrices);
           gl.bindVertexArray(geometry.vertexArray);
-          drawGeometryRange(gl, geometry, item);
-          if (statistics !== null) {
-            countDraw(
-              statistics,
-              geometry.mode,
-              item.drawCount ?? geometry.count,
-              1,
-            );
-          }
+          drawGeometryRange(gl, geometry, item, statistics);
           continue;
         }
         const geometry = geometries.acquire(item.geometry);
@@ -4863,19 +4804,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
         );
         shadowProgram.setModel(item.worldMatrix);
         gl.bindVertexArray(geometry.vertexArray);
-        drawGeometryRange(gl, geometry, item);
-        if (statistics !== null) {
-          // A caster pass draw is a draw (§84): it costs a submission and its
-          // triangles, and a frame that suddenly doubled its draw calls should
-          // say so rather than hide the second pass from the counter that exists
-          // to find it.
-          countDraw(
-            statistics,
-            geometry.mode,
-            item.drawCount ?? geometry.count,
-            1,
-          );
-        }
+        drawGeometryRange(gl, geometry, item, statistics);
       }
     }
     state.face = applyGlFace(gl, state.face, 0);
