@@ -330,6 +330,10 @@ export type {
   RenderTargetOptions,
   RenderTargetTexture,
 } from "./render-target.js";
+export {
+  createRgbShiftEffect,
+  createBleachBypassEffect,
+} from "./channel-effects.js";
 export { RenderTarget, isRenderTargetTexture } from "./render-target.js";
 export {
   RENDER_TARGET_COLOR_BYTES,

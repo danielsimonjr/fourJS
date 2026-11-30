@@ -327,3 +327,5 @@ Assign the returned wrapper to a material map. Writes to the original allocation
 For photographic adjustments, pass `createExposureEffect(exposure)`, `createBrightnessContrastEffect(brightness, contrast)`, `createHueSaturationEffect(hue, saturation)`, or `createColorCorrectionEffect(power, multiply, add)` to `renderEffect`. All four operate on linear RGB and retain source alpha. Hue and saturation range from −1 to 1. Color correction accepts a separate exponent, gain and offset for each channel.
 
 Use `createSepiaEffect(amount)` for a variable-strength sepia matrix, `createColorifyEffect(tint)` to tint linear-sRGB luminance, or `createTechnicolorEffect()` for the opaque red/cyan two-strip approximation. Each factory returns a screen effect accepted by `renderEffect`. Sepia and colorify preserve source alpha.
+
+`createRgbShiftEffect(amount, angle)` separates red and blue in opposite directions, with distance in UV units and angle in radians. `createBleachBypassEffect(opacity)` blends a luminance-based bleach bypass treatment with the original RGB. Both effects retain source alpha.
