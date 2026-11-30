@@ -1524,6 +1524,10 @@ export class WebgpuRenderer implements Renderer {
       if (
         item.kind === "lit" ||
         item.kind === "standard" ||
+        (nodePipelines &&
+          item.kind === "node" &&
+          item.receiveShadow &&
+          item.material.reflection.directionalShadow) ||
         (item.kind === "skinned-lit" && skinningRegistered)
       ) {
         hasLitItems = true;
@@ -2084,6 +2088,9 @@ export class WebgpuRenderer implements Renderer {
           state.activeTarget = activeTarget;
           state.statistics = statistics;
           state.lights = hasNodeLights ? sceneLights : null;
+          state.shadowGroup =
+            sceneLights.shadowCascadeCount > 0 ? shadowGroup : null;
+          state.lightOffset = lightBase;
           state.eyeX = viewEye[12];
           state.eyeY = viewEye[13];
           state.eyeZ = viewEye[14];

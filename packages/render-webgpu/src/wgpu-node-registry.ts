@@ -46,6 +46,7 @@ import type {
 } from "@fourjs/render";
 
 import type {
+  GpuBindGroup,
   GpuDevice,
   GpuRenderPassEncoder,
   GpuTextureView,
@@ -92,6 +93,10 @@ export interface WgpuNodePipelineHost {
 export interface WgpuNodeFrameState {
   /** Whether the camera reverses projected triangle winding. */
   viewMirrored?: boolean;
+  /** Actual shadow atlas for this frame when it includes directional shadows. */
+  shadowGroup?: GpuBindGroup | null;
+  /** Dynamic offset of this viewport in the renderer’s light buffer. */
+  lightOffset?: number;
   /** The current view's `projection × view` (§47). */
   /** Fog parameters packed for the current camera. */
   fog?: Float32Array;

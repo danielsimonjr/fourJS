@@ -170,6 +170,24 @@ export function registerCubeBackgroundTest(): void {
       expect(r.miss).toEqual(r.raw);
     }
   });
+  test("directional node shadow follows a moving native occluder", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "node-directional-shadow-page.ts",
+      "[data-node-directional-shadow='ready']",
+    );
+    const r = await page.evaluate(
+      (gpu) => window.nodeDirectionalShadowProbe(gpu ? "webgpu" : "webgl"),
+      info.project.name === "webgpu",
+    );
+    expect([r.first[2], r.first[13], r.moved[2], r.moved[13]]).toEqual([
+      0, 255, 255, 0,
+    ]);
+    expect(r.disabled).toEqual(Array(16).fill(255));
+    expect(r.spotOnly).toEqual(Array(16).fill(255));
+  });
   test("toon lighting samples signed light angles and a mutable red-channel ramp without mesh UVs", async ({
     page,
   }, info) => {
