@@ -109,6 +109,10 @@ window.fourPmremProbe = async (backend) => {
     material.clearcoat = 1;
     material.clearcoatRoughness = 0.5;
     await frame();
+    setCubeBackground(scene, markedCube, { intensity: 0.5, blurriness: 0.5 });
+    await frame();
+    setCubeBackground(scene, markedCube, { intensity: 0.5, blurriness: 0.75 });
+    await frame();
     return result;
   } finally {
     renderer.dispose();

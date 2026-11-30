@@ -32,6 +32,7 @@ import { Matrix4, type Vector3 } from "@fourjs/math";
 import {
   Texture,
   setEnvironmentLight,
+  setCubeBackground,
   PARTICLE_INSTANCE_FLOATS,
   Renderable,
   RenderTarget,
@@ -479,7 +480,71 @@ describe("hostGpu", () => {
   });
 });
 
+it("uploads background intensity, blur and authored mip count for each camera", async () => {
+  const { gpu, renderer } = await initialized(),
+    root = createRoot(),
+    view = createView();
+  const texture = new Texture({ width: 1, height: 1, dimension: "cube" });
+  setCubeBackground(root, texture);
+  renderer.render(root, [view]);
+  const at = (UNIFORM_STRIDE_BYTES + DRAW_COLOR_OFFSET) / 4;
+  expect(uniformUpload(gpu).slice(at, at + 3)).toEqual([1, 0, 0]);
+  texture.source = {
+    width: 2,
+    height: 2,
+    dimension: "cube",
+    format: "rgba16float",
+    data: new Uint8Array(192),
+    radianceMips: [new Uint8Array(48)],
+    mipmaps: true,
+  };
+  setCubeBackground(root, texture, { intensity: 3, blurriness: 0.5 });
+  renderer.statistics = createRenderStatistics();
+  renderer.render(root, [view, view]);
+  expect(uniformUpload(gpu).slice(at, at + 3)).toEqual([3, 0.5, 1]);
+  expect(renderer.statistics.drawCalls).toBe(2);
+  renderer.dispose();
+  texture.dispose();
+});
+
 describe("WebgpuRenderer.initialize", () => {
+  it.each([false, true])(
+    "uses reversed depth and supported stencil precision (float stencil %s)",
+    async (floatStencil) => {
+      const gpu = createRecordingGpu({
+        features: floatStencil ? ["depth32float-stencil8"] : [],
+      });
+      const renderer = new WebgpuRenderer();
+      await withHostGpu(gpu.gpu, async () =>
+        renderer.initialize({ canvas: gpu.canvas, reversedDepthBuffer: true }),
+      );
+      renderer.resize(8, 8);
+      const root = createRoot();
+      root.add(renderable(triangle()));
+      const target = new RenderTarget({ width: 8, height: 8, stencil: true });
+      renderer.render(root, [createView()], undefined, target);
+      expect(target.reversedDepthBuffer).toBe(true);
+      expect(renderer.reversedDepthBuffer).toBe(true);
+      const draw = gpu.callsOf("device.createRenderPipeline")[1].args[0] as {
+        depthStencil: { format: string; depthCompare: string };
+      };
+      expect(draw.depthStencil).toMatchObject({
+        format: floatStencil ? "depth32float-stencil8" : "depth24plus-stencil8",
+        depthCompare: "greater-equal",
+      });
+      const sources = gpu
+        .callsOf("device.createShaderModule")
+        .map((c) => (c.args[0] as { code: string }).code);
+      expect(
+        sources.some((source) => source.includes("vec4<f32>(x, y, 0.0, 1.0)")),
+      ).toBe(true);
+      expect(
+        sources.every((source) => !source.includes("(clip.z + clip.w) * 0.5")),
+      ).toBe(true);
+      renderer.dispose();
+      target.dispose();
+    },
+  );
   it("acquires an adapter, a device and the canvas context, in that order", async () => {
     const gpu = createRecordingGpu();
     const renderer = new WebgpuRenderer();

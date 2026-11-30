@@ -18,7 +18,10 @@ import {
   resolveWorldTransforms,
 } from "@fourjs/scene";
 
-export async function probeAmbientOcclusion(backend: "webgl" | "webgpu") {
+export async function probeAmbientOcclusion(
+  backend: "webgl" | "webgpu",
+  reversedDepthBuffer = false,
+) {
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
   const canvas = document.createElement("canvas");
@@ -26,7 +29,7 @@ export async function probeAmbientOcclusion(backend: "webgl" | "webgpu") {
   canvas.height = 16;
   const renderer =
     backend === "webgpu" ? new WebgpuRenderer() : new WebglRenderer();
-  await renderer.initialize({ canvas });
+  await renderer.initialize({ canvas, reversedDepthBuffer });
   renderer.resize(48, 16);
   const source = new RenderTarget({
       width: 48,

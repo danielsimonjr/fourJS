@@ -6,16 +6,16 @@ import type { Camera } from "@fourjs/scene";
 import { MeshletView } from "./meshlet-view.js";
 
 import type { WebgpuDepthPyramid } from "./webgpu-depth-pyramid.js";
-const depthTest = `
+const depthTest = (reversed: boolean) => `
 @group(0) @binding(3) var<storage,read> pyramid:array<f32>;
 // Project the enclosing cube. A bound crossing the near plane stays visible.
 fn hidden(sphere:vec4f)->bool{
-  var lo=vec2f(1.0);var hi=vec2f(-1.0);var nearest=1.0;
+  var lo=vec2f(1.0);var hi=vec2f(-1.0);var nearest=${reversed ? "0.0" : "1.0"};
   for(var j=0u;j<8u;j++){
     let signs=vec3f(f32(j&1u),f32((j>>1u)&1u),f32((j>>2u)&1u))*2.0-1.0;
     let p=view.clip*vec4f(sphere.xyz+sphere.w*signs,1.0);
-    if(p.w<=0.0 || p.z<=-p.w){return false;}
-    let ndc=p.xyz/p.w;lo=min(lo,ndc.xy);hi=max(hi,ndc.xy);nearest=min(nearest,ndc.z*0.5+0.5);
+    if(p.w<=0.0 || ${reversed ? "p.z>=p.w" : "p.z<=-p.w"}){return false;}
+    let ndc=p.xyz/p.w;lo=min(lo,ndc.xy);hi=max(hi,ndc.xy);nearest=${reversed ? "max(nearest,ndc.z)" : "min(nearest,ndc.z*0.5+0.5)"};
   }
   var size=vec2u(view.depth.xy);
   let extent=vec2f(size);
@@ -27,10 +27,10 @@ fn hidden(sphere:vec4f)->bool{
     offset+=stride*size.y;size=(size+1u)/2u;stride=size.x;a=a/2u;b=b/2u;
   }
   let top=offset+a.y*stride;let bottom=offset+b.y*stride;
-  let farthest=max(max(pyramid[top+a.x],pyramid[top+b.x]),max(pyramid[bottom+a.x],pyramid[bottom+b.x]));
-  return nearest>farthest+view.depth.w;
+  let farthest=${reversed ? "min" : "max"}(${reversed ? "min" : "max"}(pyramid[top+a.x],pyramid[top+b.x]),${reversed ? "min" : "max"}(pyramid[bottom+a.x],pyramid[bottom+b.x]));
+  return ${reversed ? "nearest<farthest-view.depth.w" : "nearest>farthest+view.depth.w"};
 }`;
-function visibilityShader(occlusion: boolean): string {
+function visibilityShader(occlusion: boolean, reversed = false): string {
   return `
 struct Cluster {
   sphere:vec4f, cone:vec4f, apex:vec4f,
@@ -41,7 +41,7 @@ struct Draw { count:u32, instances:u32, first:u32, base:i32, firstInstance:u32 }
 @group(0) @binding(0) var<storage,read> clusters:array<Cluster>;
 @group(0) @binding(1) var<storage,read> view:View;
 @group(0) @binding(2) var<storage,read_write> draws:array<Draw>;
-${occlusion ? depthTest : ""}
+${occlusion ? depthTest(reversed) : ""}
 @compute @workgroup_size(64) fn computeMain(@builtin(global_invocation_id) id:vec3u,@builtin(num_workgroups) groups:vec3u) {
   let i=id.x+id.y*groups.x*64u;
   if(i>=arrayLength(&clusters)){return;}
@@ -63,7 +63,8 @@ ${occlusion ? depthTest : ""}
 }`;
 }
 const shader = visibilityShader(false),
-  occlusionShader = visibilityShader(true);
+  occlusionShader = visibilityShader(true),
+  reversedOcclusionShader = visibilityShader(true, true);
 
 /** WebGPU camera-specific static meshlet draw. A compute pass writes indirect commands without CPU visibility readback. */
 export class WebgpuMeshletDraw<M extends Material> {
@@ -170,7 +171,9 @@ export class WebgpuMeshletDraw<M extends Material> {
     const view = this.#view;
     view.prepare(this.data, this.mesh, camera, viewportHeight, {
       ...options,
-      depthRange: "negative-one-to-one",
+      depthRange: this.renderer.reversedDepthBuffer
+        ? "reversed-zero-to-one"
+        : "negative-one-to-one",
     });
     if (!this.#count) return;
     const params = this.#parameters;
@@ -211,7 +214,11 @@ export class WebgpuMeshletDraw<M extends Material> {
       bindings.push({ buffer: pyramid.storage, access: "read-only" });
     this.renderer.writeComputeBuffer(uniforms, params);
     this.renderer.compute({
-      shader: useDepth ? occlusionShader : shader,
+      shader: useDepth
+        ? this.renderer.reversedDepthBuffer
+          ? reversedOcclusionShader
+          : occlusionShader
+        : shader,
       workgroups: [width, Math.ceil(total / width), 1],
       bindings,
     });

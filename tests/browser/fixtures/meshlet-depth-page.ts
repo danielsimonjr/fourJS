@@ -15,12 +15,12 @@ import {
 import { WebgpuMeshletDraw, WebgpuDepthPyramid } from "fourJS";
 
 /** Renders occluders and candidates into separate targets so the color samples witness GPU rejection. */
-export async function probeMeshletDepth() {
+export async function probeMeshletDepth(reversedDepthBuffer = false) {
   const canvas = document.createElement("canvas");
   canvas.width = 65;
   canvas.height = 33;
   const r = new WebgpuRenderer();
-  await r.initialize({ canvas });
+  await r.initialize({ canvas, reversedDepthBuffer });
   r.resize(65, 33);
   const depth = new RenderTarget({ width: 65, height: 33, depthTexture: true }),
     out = new RenderTarget({ width: 65, height: 33 });
@@ -97,7 +97,7 @@ export async function probeMeshletDepth() {
             bottom = offset + Math.min(y * 2 + 1, height - 1) * stride;
           if (
             depths[next + y * w + x] !==
-            Math.max(
+            (reversedDepthBuffer ? Math.min : Math.max)(
               depths[top + x0],
               depths[top + x1],
               depths[bottom + x0],
@@ -112,7 +112,12 @@ export async function probeMeshletDepth() {
       stride = w;
       levels++;
     }
-    if (levels !== 7 || depths[16 * 128 + 16] >= depths[16 * 128 + 48])
+    if (
+      levels !== 7 ||
+      (reversedDepthBuffer
+        ? depths[16 * 128 + 16] <= depths[16 * 128 + 48]
+        : depths[16 * 128 + 16] >= depths[16 * 128 + 48])
+    )
       throw new Error(
         "Depth probe did not cover the left occluder and right background.",
       );

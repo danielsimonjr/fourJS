@@ -1,3 +1,4 @@
+import { cameraDepthShader } from "./camera-depth.js";
 import { withSceneFog } from "./wgpu-fog.js";
 /**
  * The lazy, descriptor-keyed render-pipeline cache (§4.2 of the R-1 plan).
@@ -72,7 +73,7 @@ import {
   type SurfaceMaps,
 } from "./wgpu-standard.js";
 import {
-  CLEAR_SHADER_SOURCE,
+  clearShaderSource,
   FRAGMENT_ENTRY_POINT,
   POSITION_BUFFER_LAYOUT,
   UV_BUFFER_LAYOUT,
@@ -153,10 +154,15 @@ export function depthKey(test: WgpuDepthTest): string {
 }
 
 /** Maps native forward-depth state to the WebGPU attachment predicate. */
-export function depthCompareFor(test: WgpuDepthTest): string {
-  return test === false
-    ? "always"
-    : STENCIL_COMPARES[test === true ? "lequal" : test];
+export function depthCompareFor(test: WgpuDepthTest, reversed = false): string {
+  const predicate = test === true ? "lequal" : test;
+  if (reversed) {
+    if (predicate === "lequal") return "greater-equal";
+    if (predicate === "gequal") return "less-equal";
+    if (predicate === "less") return "greater";
+    if (predicate === "greater") return "less";
+  }
+  return predicate === false ? "always" : STENCIL_COMPARES[predicate];
 }
 
 /**
@@ -682,6 +688,7 @@ export class WgpuPipelineCache {
       shadow: boolean,
     ) => GpuBindGroupLayout,
     private readonly sceneFog = false,
+    private readonly reversedDepth = false,
   ) {
     this.#device = device;
     this.#textureLayout = textureLayout;
@@ -1084,7 +1091,7 @@ export class WgpuPipelineCache {
     }
     const source =
       kind === "clear"
-        ? CLEAR_SHADER_SOURCE
+        ? clearShaderSource(this.reversedDepth)
         : kind === "sprite"
           ? SPRITE_SHADER_SOURCE
           : kind === "shadow"
@@ -1113,7 +1120,10 @@ export class WgpuPipelineCache {
     const color = kind !== "shadow" && kind !== "effect" && kind !== "clear";
     const module = this.#device.createShaderModule({
       label: `fourJS:${key}`,
-      code: color && this.sceneFog ? withSceneFog(source) : source,
+      code: cameraDepthShader(
+        color && this.sceneFog ? withSceneFog(source) : source,
+        color && this.reversedDepth,
+      ),
     });
     this.#modules.set(key, module);
     return module;
@@ -1269,7 +1279,10 @@ export class WgpuPipelineCache {
               // draw may still *write* depth, and a pipeline with no
               // depth-stencil state at all could not, while also being invalid
               // against a pass that has a depth attachment.
-              depthCompare: depthCompareFor(descriptor.depthTest),
+              depthCompare: depthCompareFor(
+                descriptor.depthTest,
+                descriptor.kind !== "shadow" && this.reversedDepth,
+              ),
               // §67's test and operations (WP-R1.3), spread only when the
               // descriptor carries them: WebGPU's defaults for the four
               // members are exactly "test always, change nothing", so a

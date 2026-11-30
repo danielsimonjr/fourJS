@@ -37,6 +37,47 @@ export async function loadProbe(
 
 /** Checks the actual pixels produced by each GPU backend's cube-map pass. */
 export function registerCubeBackgroundTest(): void {
+  test("atmospheric sky follows the r187 Sky and SkyMesh HDR radiance", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "atmospheric-sky-page.ts",
+      "[data-atmosphere='ready']",
+    );
+    const pixels = await page.evaluate(
+      (b) => window.fourAtmosphere(b as "webgl" | "webgpu"),
+      info.project.name === "webgpu" ? "webgpu" : "webgl",
+    );
+    // RGB32F center pixels from r187 Sky (WebGL2) and SkyMesh (WebGPU), for clear skies and cloud banks.
+    const reference = [
+      [60805.996, 60812.746, 60824.582],
+      [7.965964, 11.063515, 12.039429],
+      [0.211912, 0.198844, 0.219759],
+      [0.033619, 0.100188, 0.24339],
+      [0.000653482, 0.000361613, 0.000750393],
+      [5.997626, 12.744699, 24.583857],
+      // Animated r187 cloud banks at 0, 8 and 22 seconds.
+      [1.711984, 1.648514, 1.700626],
+      [1.853324, 1.772349, 1.793931],
+      [2.042435, 1.93803, 1.918752],
+      // The original GL Sky leaves the direct disc in the cloud composite. SkyMesh attenuates it.
+      [3159.972656, 6856.773438, 13994.1875],
+      [17.14537, 32.626648, 61.407967],
+      [2.350997, 3.077812, 3.265744],
+      // Center of a 1025-square r187 target looking along (4/17, 1, -6/17).
+      [0.242456, 0.406612, 0.89325],
+    ];
+    for (const [i, rgb] of reference.entries()) {
+      expect(pixels[i][3]).toBe(1);
+      rgb.forEach((expected, c) =>
+        expect(
+          Math.abs(pixels[i][c] - expected),
+          `probe ${i} channel ${c}: ${pixels[i][c]} against ${expected}`,
+        ).toBeLessThan(Math.max(0.000001, expected * 0.003)),
+      );
+    }
+  });
   test("RGBE panorama radiance survives sky and standard material sampling above one", async ({
     page,
   }, info) => {
@@ -54,6 +95,34 @@ export function registerCubeBackgroundTest(): void {
     expect(pixels[3][1]).toBeCloseTo(1.005, 1);
     expect(Math.abs(pixels[4][0] - 231)).toBeLessThanOrEqual(1);
     expect(Math.abs(pixels[4][1] - 213)).toBeLessThanOrEqual(1);
+  });
+  test("cube background intensity, rotation and blur agree with r187 face samples", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "cube-controls-page.ts",
+      "[data-cube-controls='ready']",
+    );
+    const samples = await page.evaluate(
+      (b) => window.fourCubeControls!(b),
+      info.project.name === "webgpu" ? ("webgpu" as const) : ("webgl" as const),
+    );
+    await info.attach("cube samples", {
+      contentType: "application/json",
+      body: JSON.stringify(samples),
+    });
+    for (const i of [0, 1, 2, 3, 6, 7])
+      expect(samples.native[i]).toEqual(samples.reference[i]);
+    for (const i of [4, 5]) {
+      expect(samples.native[i][3]).toBe(255);
+      for (let c = 0; c < 3; c++)
+        expect(
+          Math.abs(samples.native[i][c] - samples.reference[i][c]),
+        ).toBeLessThanOrEqual(10);
+    }
+    expect(samples.native[5][0]).toBeGreaterThan(samples.native[4][0]);
+    expect(samples.native[5][2]).toBeLessThan(samples.native[4][2]);
   });
   test("cube backgrounds follow each camera's direction behind foreground geometry", async ({
     page,
@@ -185,6 +254,8 @@ export function registerCubeBackgroundTest(): void {
     expect(result[11][1]).toBeCloseTo(3 * 0.04, 3);
     expect(result[11][2]).toBeCloseTo(0, 3);
     for (const i of [2, 4, 6]) expect(result[i]).toEqual(result[0]);
+    expect(result[12]).toEqual([0, 1.5, 0, 1]);
+    expect(result[14]).toEqual([2, 0, 0.5, 1]);
   });
   test("linear and exponential fog use camera depth across surface families", async ({
     page,

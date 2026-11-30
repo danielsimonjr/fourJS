@@ -1,3 +1,4 @@
+import { forwardClipZ } from "./camera-depth.js";
 import { MAP_BINDING_WGSL } from "./wgpu-bindings.js";
 import {
   COLOR_BUFFER_LAYOUT,
@@ -42,7 +43,7 @@ ${
   let transformed = uv + vec2<f32>(dot(draw.uvRows[0].xyz, point), dot(draw.uvRows[1].xyz, point));`
     : ""
 }
-  return CutoutVertex(vec4<f32>(clip.xy, (clip.z + clip.w) * 0.5, clip.w)${map ? ", transformed" : ""}${vertexColors ? ", color.a" : ""});
+  return CutoutVertex(vec4<f32>(clip.xy, ${forwardClipZ}, clip.w)${map ? ", transformed" : ""}${vertexColors ? ", color.a" : ""});
 }
 @fragment fn ${FRAGMENT_ENTRY_POINT}(input : CutoutVertex) -> @location(0) vec4<f32> {
   if (draw.mask.x${map ? " * textureSample(mapTexture, mapSampler, input.uv).a" : ""}${vertexColors ? " * input.alpha" : ""} < draw.mask.y) { discard; }
