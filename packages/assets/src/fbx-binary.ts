@@ -1,0 +1,171 @@
+import type { TextDecodeLike } from "./content-hash.js";
+import { ModelBudget, modelError } from "./model-package.js";
+
+const magic = "Kaydara FBX Binary  \0\x1a\0";
+
+/** Identifies the binary FBX signature including its control-byte suffix. */
+export function isBinaryFbx(bytes: ArrayBuffer): boolean {
+  const view = new Uint8Array(bytes);
+  if (view.length < magic.length) return false;
+  for (let i = 0; i < magic.length; i++)
+    if (view[i] !== magic.charCodeAt(i)) return false;
+  return true;
+}
+
+/** Reports corrupt binary FBX offsets, properties and compressed data. */
+function invalid(message: string): never {
+  return modelError("fbx", message);
+}
+
+/** Inflates a zlib array into exactly its declared byte count. */
+async function inflate(bytes: Uint8Array<ArrayBuffer>, size: number) {
+  const output = new Uint8Array(size);
+  const reader = new Response(bytes)
+    .body!.pipeThrough(new DecompressionStream("deflate"))
+    .getReader();
+  let at = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value.length > size - at) {
+        await reader.cancel();
+        invalid("Oversized FBX array.");
+      }
+      output.set(value, at);
+      at += value.length;
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  if (at !== size) invalid("Truncated FBX array.");
+  return output;
+}
+
+/** Reads mesh nodes using absolute record offsets and skips unrelated subtrees. */
+export async function binaryFbxMeshes<Mesh>(
+  bytes: ArrayBuffer,
+  decode: TextDecodeLike,
+  budget: ModelBudget,
+  build: (
+    id: string,
+    name: string,
+    coords: Float64Array,
+    polygons: Int32Array,
+    budget: ModelBudget,
+  ) => Mesh,
+) {
+  const view = new DataView(bytes);
+  if (bytes.byteLength < 27) invalid("Truncated FBX header.");
+  const version = view.getUint32(23, true);
+  if (version < 7000 || version >= 8000)
+    invalid("Unsupported binary FBX version.");
+  const wide = version >= 7500;
+  const width = wide ? 8 : 4;
+  const header = 3 * width + 1;
+  const integer = (at: number) =>
+    wide ? Number(view.getBigUint64(at, true)) : view.getUint32(at, true);
+  const string = (at: number, size: number) =>
+    decode(bytes.slice(at, at + size));
+  function* nodes(start: number, limit: number) {
+    let at = start;
+    while (at < limit) {
+      if (limit - at < header) invalid("Truncated FBX record.");
+      const end = integer(at),
+        count = integer(at + width),
+        length = integer(at + 2 * width),
+        keyLength = view.getUint8(at + 3 * width);
+      if (end === 0) {
+        if (count || length || keyLength) invalid("Invalid FBX null record.");
+        return;
+      }
+      const keyStart = at + header,
+        props = keyStart + keyLength,
+        children = props + length;
+      if (end > limit || children > end) invalid("Invalid FBX record extent.");
+      yield { key: string(keyStart, keyLength), count, props, children, end };
+      at = end;
+    }
+  }
+  async function numbers(at: number, end: number, positions: boolean) {
+    if (end - at < 13) invalid("Truncated FBX numeric property.");
+    const type = String.fromCharCode(view.getUint8(at));
+    if (positions ? type !== "d" && type !== "f" : type !== "i")
+      invalid("Invalid FBX numeric property.");
+    const count = view.getUint32(at + 1, true),
+      encoding = view.getUint32(at + 5, true),
+      stored = view.getUint32(at + 9, true);
+    const stride = type === "d" ? 8 : 4,
+      size = count * stride;
+    if (
+      at + 13 + stored !== end ||
+      encoding > 1 ||
+      (!encoding && size !== stored)
+    )
+      invalid("Invalid FBX array length or encoding.");
+    budget.take(count * (positions ? 8 : 4) + (encoding ? size : 0));
+    const packed = new Uint8Array(bytes, at + 13, stored);
+    const raw = encoding ? await inflate(packed, size) : packed;
+    const data = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
+    if (!positions)
+      return Int32Array.from({ length: count }, (_, i) =>
+        data.getInt32(i * 4, true),
+      );
+    return Float64Array.from({ length: count }, (_, i) =>
+      type === "d"
+        ? data.getFloat64(i * 8, true)
+        : data.getFloat32(i * 4, true),
+    );
+  }
+  const meshes: Mesh[] = [];
+  let found = false;
+  for (const root of nodes(27, bytes.byteLength)) {
+    if (root.key !== "Objects") continue;
+    found = true;
+    for (const geom of nodes(root.children, root.end)) {
+      if (geom.key !== "Geometry") continue;
+      let cursor = geom.props;
+      if (
+        geom.count !== 3 ||
+        geom.children - cursor < 9 ||
+        view.getUint8(cursor) !== 76
+      )
+        invalid("Invalid FBX geometry identifier.");
+      const id = String(view.getBigInt64(cursor + 1, true));
+      cursor += 9;
+      function text() {
+        if (geom.children - cursor < 5 || view.getUint8(cursor) !== 83)
+          invalid("Invalid FBX geometry string.");
+        const n = view.getUint32(cursor + 1, true);
+        cursor += 5;
+        if (n > geom.children - cursor)
+          invalid("Truncated FBX geometry string.");
+        const value = string(cursor, n);
+        cursor += n;
+        return value;
+      }
+      const name = text().split("\0", 1)[0],
+        kind = text();
+      if (kind !== "Mesh") continue;
+      let positions: Float64Array | undefined, polygons: Int32Array | undefined;
+      for (const child of nodes(geom.children, geom.end)) {
+        if (child.key === "Vertices")
+          positions = (await numbers(
+            child.props,
+            child.children,
+            true,
+          )) as Float64Array;
+        if (child.key === "PolygonVertexIndex")
+          polygons = (await numbers(
+            child.props,
+            child.children,
+            false,
+          )) as Int32Array;
+      }
+      if (!positions || !polygons) invalid("Missing FBX mesh arrays.");
+      meshes.push(build(id, name, positions, polygons, budget));
+    }
+  }
+  if (!found) invalid("Missing FBX Objects.");
+  return meshes;
+}

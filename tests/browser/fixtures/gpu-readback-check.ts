@@ -107,6 +107,26 @@ export function registerGpuReadbackTest(): void {
       ),
     );
   });
+  test("KMZ textures follow independently sampled COLLADA morph poses", async ({
+    page,
+  }, info) => {
+    const bytes = Array.from(
+      await readFile(
+        new URL(
+          "../../../packages/fourjs/tests/fixtures/kmz/textured-morph.kmz",
+          import.meta.url,
+        ),
+      ),
+    );
+    const backend =
+      info.project.name === "webgpu" ? ("webgpu" as const) : ("webgl" as const);
+    expect(
+      await page.evaluate(
+        ({ bytes, backend }) => window.fourKmzMorph!(bytes, backend),
+        { bytes, backend },
+      ),
+    ).toEqual([1152, 648, 288]);
+  });
   test("Gaussian splats blend in depth order with anisotropic falloff", async ({
     page,
   }, info) => {
