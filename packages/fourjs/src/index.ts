@@ -309,3 +309,4 @@ export {
 } from "./animation-path-guide.js";
 
 export type { FbxAnimationTarget } from "./fbx-animation.js";
+export { FrameTimer } from "./frame-timer.js";
