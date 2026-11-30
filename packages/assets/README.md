@@ -265,6 +265,8 @@ Load PVRTC1-compressed PVR textures with `createPvrLoader()`. Each entry in `fac
 
 `createGaussianSplatPlyLoader()` reads GraphDeco 3DGS vertex properties from ASCII, little-endian and big-endian PLY. It returns the same center, covariance and RGBA streams as the binary splat loader. Its `sphericalHarmonicsDegree` ranges from 0 to 3. The `sphericalHarmonics` Float32 array stores each splat's coefficients in increasing basis order, beginning with DC, with adjacent RGB channels. Coefficients retain their signed floating-point values.
 
+Binary USD `int64` and `uint64` attributes retain values outside JavaScript's safe integer range as `bigint`, including compressed arrays and time samples. Safe integer values retain their `number` representation.
+
 `createUsdLoader()` reads USDA 1.0 text or a USDZ package with a text root
 layer. It exposes nested prims, absolute paths, attributes, relationships and
 metadata. Packaged resources can be read by name through `asset.readFile()`.
@@ -279,6 +281,4 @@ layers may be USDA or USDC. Packaged references stay inside the archive.
 Standalone layers can provide a `readExternalLayer` resolver.
 
 USD prims expose authored variant sets separately. Composition applies the
-authored selections, and `variantSelections` can override a set by prim path.
-
-Binary USD `int64` and `uint64` attributes retain values outside JavaScript's safe integer range as `bigint`. The same rule applies to compressed arrays and time samples. Exact, safe-range values retain their `number` representation.
+authored selections, and `variantSelections` can override a set by prim path. Layer time offsets, scales and different time code rates compose into the stage timeline.

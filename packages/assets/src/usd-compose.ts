@@ -92,6 +92,87 @@ export async function composeUsd(
   const budget = new ModelBudget(settings.maximumDecodedBytes, "usd");
   const resolved = new Map<string, UsdLayer>(),
     stacks = new Map<string, UsdLayer>();
+  function clock(metadata: ReadonlyMap<string, UsdValue>) {
+    const rate =
+      metadata.get("timeCodesPerSecond") ??
+      metadata.get("framesPerSecond") ??
+      24;
+    if (typeof rate !== "number" || !Number.isFinite(rate) || rate <= 0)
+      return fail("Invalid USD layer clock.");
+    return rate;
+  }
+  function retime(
+    p: UsdPrim,
+    offset: UsdValue | undefined,
+    ratio: number,
+  ): UsdPrim {
+    const pair = offset ?? [0, 1];
+    if (
+      !Array.isArray(pair) ||
+      pair.length !== 2 ||
+      typeof pair[0] !== "number" ||
+      !Number.isFinite(pair[0]) ||
+      typeof pair[1] !== "number" ||
+      !Number.isFinite(pair[1]) ||
+      pair[1] <= 0
+    )
+      return fail("Invalid USD layer time offset.");
+    const [shift, speed] = pair,
+      scale = speed * ratio;
+    if (!shift && scale === 1) return p;
+    budget.take(128 + 48 * p.properties.size);
+    const properties = new Map(p.properties);
+    for (const [key, prop] of properties) {
+      if (!key.endsWith(".timeSamples") || !(prop.value instanceof Map))
+        continue;
+      const samples = new Map<string, UsdValue>();
+      for (const [t, value] of prop.value as ReadonlyMap<string, UsdValue>) {
+        const time = shift + scale * Number(t);
+        if (!Number.isFinite(time))
+          return fail("Invalid USD layer sample time.");
+        samples.set(String(time), value);
+      }
+      properties.set(key, { ...prop, value: samples });
+    }
+    const variantSets = new Map<string, ReadonlyMap<string, UsdPrim>>();
+    for (const [name, set] of p.variantSets ?? [])
+      variantSets.set(
+        name,
+        new Map(Array.from(set, ([v, c]) => [v, retime(c, pair, ratio)])),
+      );
+    const metadata = new Map(p.metadata);
+    function offsetArc(value: UsdValue): UsdValue {
+      if (Array.isArray(value)) return value.map(offsetArc);
+      const arc =
+        value instanceof Map
+          ? new Map(value as ReadonlyMap<string, UsdValue>)
+          : new Map<string, UsdValue>([
+              ["assetPath", ""],
+              ["primPath", value],
+            ]);
+      const own = arc.get("layerOffset") ?? [0, 1];
+      if (
+        !Array.isArray(own) ||
+        typeof own[0] !== "number" ||
+        typeof own[1] !== "number"
+      )
+        return fail("Invalid nested USD time offset.");
+      if (!arc.get("assetPath")) return value;
+      arc.set("layerOffset", [shift + scale * own[0], own[1] * speed]);
+      return arc;
+    }
+    for (const key of ["references", "payload"]) {
+      const v = metadata.get(key);
+      if (v !== undefined) metadata.set(key, offsetArc(v));
+    }
+    return {
+      ...p,
+      properties,
+      variantSets,
+      metadata,
+      children: p.children.map((c) => retime(c, pair, ratio)),
+    };
+  }
   function resolve(file: string, base: string) {
     if (!asset.files.length && /^[a-z]+:\/\//i.test(base))
       return new URL(file, base).href;
@@ -122,11 +203,22 @@ export async function composeUsd(
     function overlay(p: UsdPrim) {
       roots.set(p.name, stronger(roots.get(p.name), p));
     }
-    for (const sub of [...list(authored.metadata.get("subLayers"))].reverse()) {
-      if (typeof sub !== "string")
+    const subs = list(authored.metadata.get("subLayers")),
+      offsets = list(authored.metadata.get("subLayerOffsets"));
+    for (let i = subs.length - 1; i >= 0; i--) {
+      const sub = subs[i],
+        record =
+          sub instanceof Map
+            ? (sub as ReadonlyMap<string, UsdValue>)
+            : undefined;
+      const name = record?.get("assetPath") ?? sub;
+      if (typeof name !== "string")
         return fail("Invalid USD sublayer identifier.");
-      const child = await stackLayers(resolve(sub, file), [...stack, file]);
-      child.roots.forEach(overlay);
+      const child = await stackLayers(resolve(name, file), [...stack, file]);
+      const rate = clock(authored.metadata) / clock(child.metadata);
+      child.roots.forEach((p) =>
+        overlay(retime(p, record?.get("layerOffset") ?? offsets[i], rate)),
+      );
       child.metadata.forEach((v, k) => metadata.set(k, v));
     }
     function tag(p: UsdPrim): UsdPrim {
@@ -145,7 +237,7 @@ export async function composeUsd(
         if (v instanceof Map) {
           const map = new Map(v as ReadonlyMap<string, UsdValue>),
             path = map.get("assetPath");
-          if (typeof path === "string")
+          if (typeof path === "string" && path)
             map.set("assetPath", resolve(path, file));
           return map;
         }
@@ -265,27 +357,37 @@ export async function composeUsd(
             if (typeof filePart !== "string")
               return fail("Invalid USD composition target.");
             const explicit = dictionary?.get("primPath");
-            target = await get(
-              filePart,
-              [...stack, file],
-              choices.size
-                ? {
-                    path: typeof explicit === "string" ? explicit : undefined,
-                    choices,
-                  }
-                : undefined,
-            );
-            external = true;
+            if (filePart)
+              target = await get(
+                filePart,
+                [...stack, file],
+                choices.size
+                  ? {
+                      path: typeof explicit === "string" ? explicit : undefined,
+                      choices,
+                    }
+                  : undefined,
+              );
+            external = !!filePart;
             const defaultPrim = target.metadata.get("defaultPrim");
             path =
-              explicit ??
+              explicit ||
               (typeof defaultPrim === "string" ? "/" + defaultPrim : undefined);
           }
           const prim =
             typeof path === "string" ? target.prims.get(path) : undefined;
           if (!prim) return fail("Missing referenced USD prim.");
           const base = external ? prim : await expand(prim, [...trail, p.path]);
-          acc = stronger(acc, relocate(base, base.path, p.path));
+          const offset =
+            arc instanceof Map
+              ? (arc as ReadonlyMap<string, UsdValue>).get("layerOffset")
+              : undefined;
+          const timed = retime(
+            base,
+            offset,
+            clock(input.metadata) / clock(target.metadata),
+          );
+          acc = stronger(acc, relocate(timed, base.path, p.path));
         }
       }
       const children: UsdPrim[] = [];
