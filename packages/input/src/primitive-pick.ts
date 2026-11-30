@@ -1,10 +1,21 @@
 import { Ray, Vector3, type Matrix4 } from "@fourjs/math";
 import { assertAlphaMask, samplePickAlpha } from "./pick-alpha.js";
-import type { Pickable, PickHit } from "./pick.js";
+import type { Node } from "@fourjs/scene";
+import type { PickableAlphaMask } from "./pick-alpha.js";
+import type {
+  PickHit,
+  PickPrimitiveKind,
+  PrimitivePickSurface,
+} from "./pick-data.js";
+export type { PickPrimitiveKind, PrimitivePickSurface } from "./pick-data.js";
 
-/** Point vertices, disconnected pairs, open strips and closed loops. */
-export type PickPrimitiveKind =
-  "points" | "line-segments" | "line-strip" | "line-loop";
+interface CandidateBounds {
+  node: Node;
+  boundsMin: Vector3;
+  boundsMax: Vector3;
+  alphaMask?: PickableAlphaMask;
+}
+
 /** Source arrays compatible with native BufferGeometry. Positions are local XYZ triples. */
 export interface PickPrimitiveData {
   readonly positions: Float32Array;
@@ -17,16 +28,6 @@ export interface PrimitivePickOptions {
   far?: number;
   start?: number;
   count?: number;
-}
-/** Exact primitive provenance and closest pair in world coordinates. For points index is the vertex index, for segments it is the start offset in the draw stream. */
-export interface PrimitivePickSurface {
-  kind: PickPrimitiveKind;
-  index: number;
-  vertexA: number;
-  vertexB: number;
-  distanceToRay: number;
-  pointOnRay: Vector3;
-  pointOnPrimitive: Vector3;
 }
 type PrimitiveHit = PickHit & { primitive: PrimitivePickSurface };
 const pools = new WeakMap<PickHit[], PrimitiveHit[]>();
@@ -75,7 +76,7 @@ export class PrimitivePickGeometry {
   }
   /** Appends visible intersections into the picker's pooled output. */
   intersect(
-    candidate: Pickable,
+    candidate: CandidateBounds,
     world: Matrix4,
     origin: Vector3,
     direction: Vector3,
@@ -176,14 +177,14 @@ export class PrimitivePickGeometry {
 
 /** Builds a picking candidate from native point or line geometry. Override kind for a strip or loop represented by its original vertex stream. */
 export function createPrimitivePickable(
-  node: Pickable["node"] & {
+  node: Node & {
     readonly geometry: PickPrimitiveData & {
       readonly mode: string;
       computeBounds(): { min: Vector3; max: Vector3 };
     };
   },
   options: PrimitivePickOptions & { kind?: PickPrimitiveKind } = {},
-): Pickable {
+): CandidateBounds & { primitives: PrimitivePickGeometry } {
   const geometry = node.geometry;
   const kind =
     options.kind ??

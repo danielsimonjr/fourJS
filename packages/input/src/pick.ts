@@ -121,10 +121,11 @@ import {
   type PickableTriangles,
 } from "./triangle-data.js";
 import { assertAlphaMask, samplePickAlpha } from "./pick-alpha.js";
-import type {
-  PrimitivePickGeometry,
-  PrimitivePickSurface,
-} from "./primitive-pick.js";
+import type { PrimitivePickGeometry } from "./primitive-pick.js";
+import type { PickHit } from "./pick-data.js";
+import type { PickableAlphaMask } from "./pick-alpha.js";
+export type { PickHit } from "./pick-data.js";
+export type { PickableAlphaMask } from "./pick-alpha.js";
 import { FourError } from "@fourjs/core";
 import {
   Matrix4,
@@ -337,52 +338,6 @@ export interface PickProvider {
 }
 
 /**
- * §71's `"pixel"` strategy for the CPU-resident case (RFC 0005 alternative D,
- * adopted): the texels a candidate's visible shape comes from, so a bounds
- * hit can be confirmed — or rejected — by the alpha actually under the point.
- *
- * The common carrier is a §55 sprite: its `TextureSource.data` is already
- * CPU-side RGBA8, so a transparent corner of a quad stops picking **without a
- * renderer, a read-back, or a new package edge** — which is why this tier
- * lives here and the id-buffer tier does not. It composes with the box test
- * rather than replacing it: the box says *where* the ray meets the candidate,
- * the mask says whether that texel is really there.
- *
- * ## Sampling
- *
- * The box entry point's local `x`/`y` are normalized against the box extents
- * to `u`/`v` in `[0, 1]` (an axis of zero extent — a flat sprite's thickness
- * — reads as `0`), then nearest-sampled: `u` maps across
- * {@link PickableAlphaMask.region}'s columns, `v` across its rows, **row 0
- * being the box's −Y edge** — exactly the orientation `texImage2D` gives the
- * same array, so what picks is what shows. The hit is kept when the sampled
- * alpha is strictly greater than {@link PickableAlphaMask.threshold}.
- */
-export interface PickableAlphaMask {
-  /**
-   * RGBA8 texels, row-major, 4 bytes per texel — `TextureSource.data`'s
-   * layout, and usually that very array.
-   */
-  data: Uint8Array | Uint8ClampedArray;
-  /** Width of `data` in texels. A positive integer (§85). */
-  width: number;
-  /** Height of `data` in texels. A positive integer (§85). */
-  height: number;
-  /**
-   * The sub-rectangle of `data` the candidate's shape shows, in texels —
-   * §55's frame, for a sprite that atlases. Absent means all of `data`.
-   * Must lie inside `width` × `height` (§85).
-   */
-  region?: { x: number; y: number; width: number; height: number };
-  /**
-   * Alpha in `[0, 1]` a texel must **exceed** to count as present. Defaults
-   * to `0` — any nonzero alpha picks, which is §71's reading of "pixel-alpha
-   * testing"; raise it to ignore soft edges.
-   */
-  threshold?: number;
-}
-
-/**
  * §71's `"geometry"` strategy (A-11's analytic tier, 2026-08-29): the
  * tessellated triangles a candidate's true shape is made of, in the node's
  * **local space**, so a box hit can be confirmed — or rejected — by exact
@@ -474,60 +429,8 @@ export interface Pickable {
   triangleIndex?: StaticTriangleIndex;
 }
 
-/** One intersection between a pick ray and a {@link Pickable}. */
-export interface PickHit {
-  /** The candidate's node. */
-  node: Node;
-  /**
-   * World-space distance from the ray origin (the near plane) along the ray. Zero when the ray starts inside the box.
-   */
-  distance: number;
-  /**
-   * World-space entry point. For line hits this is the nearest position on the segment. A **pooled** vector owned by the hit — read it or
-   * copy it, never keep it across the next {@link pick} into the same array.
-   */
-  point: Vector3;
-  /** Pooled source-face details for exact triangle hits. Bounds and pixel-only hits omit them. */
-  surface?: TrianglePickSurface;
-  /** Closest points and source indices for an exact point or line hit. */
-  primitive?: PrimitivePickSurface;
-}
-
-/** Pooled backing store for one `out` array. */
-interface HitPool {
-  /** Hit objects, indexed by generation order, not by final sorted order. */
-  readonly hits: PickHit[];
-}
-
-/**
- * Pools, keyed by the `out` array they serve — the same arrangement
- * `@fourjs/render`'s render list uses, and for the same reason: two independent
- * live result lists (a hover query and a drag query) each keep their own hits,
- * and a discarded array takes its pool with it.
- */
-const pools = new WeakMap<readonly PickHit[], HitPool>();
-
-function poolFor(out: PickHit[]): HitPool {
-  let pool = pools.get(out);
-  if (pool === undefined) {
-    pool = { hits: [] };
-    pools.set(out, pool);
-  }
-  return pool;
-}
-
-/**
- * Returns pooled hit `index`, creating it — once, ever, for this `out` array —
- * with its own `point` vector. Every field is overwritten by the caller.
- */
-function hitAt(pool: HitPool, index: number, node: Node): PickHit {
-  let hit = pool.hits[index];
-  if (hit === undefined) {
-    hit = { node, distance: 0, point: new Vector3() };
-    pool.hits[index] = hit;
-  }
-  return hit;
-}
+/** Per-result-array storage for bounds, triangle and custom hits. */
+const pools = new WeakMap<PickHit[], PickHit[]>();
 
 /** Nearest first (§71). Ties keep candidate-list order, since `sort` is stable. */
 function compareHits(a: PickHit, b: PickHit): number {
@@ -727,7 +630,11 @@ function intersectCandidates(
   out: PickHit[],
   surfaces?: TrianglePickPool,
 ): PickHit[] {
-  const pool = poolFor(out);
+  let pool = pools.get(out);
+  if (!pool) {
+    pool = [];
+    pools.set(out, pool);
+  }
 
   let count = 0;
   // A zero-length (or non-finite) direction means the camera could not produce
@@ -735,12 +642,14 @@ function intersectCandidates(
   if (rayDirection.lengthSq() > 0) {
     for (let i = 0; i < pickables.length; i += 1) {
       const pickable = pickables[i];
-      const mode = pickable.node.hitTestMode;
+      const node = pickable.node;
+      const mode = node.hitTestMode;
+      const exact = mode === null || mode === "geometry";
       // §71's "gpu" strategy is the id-buffer pass's to answer (RFC 0005),
       // reached through a PickProvider — the ray tier stands aside before the
       // box is even tested, so one pointer event cannot resolve the node
       // twice.
-      if (mode === "gpu" || !isLODVisible(pickable.node, viewer)) {
+      if (mode === "gpu" || !isLODVisible(node, viewer)) {
         continue;
       }
       const min = pickable.boundsMin;
@@ -749,9 +658,8 @@ function intersectCandidates(
         continue;
       }
 
-      const world = resolveWorldTransform(pickable.node);
-      const primitives =
-        mode === null || mode === "geometry" ? pickable.primitives : undefined;
+      const world = resolveWorldTransform(node);
+      const primitives = exact ? pickable.primitives : undefined;
       if (!passesBroadPhase(world, min, max, primitives?.threshold)) continue;
       if (primitives) {
         count = primitives.intersect(
@@ -765,11 +673,11 @@ function intersectCandidates(
         continue;
       }
       if (world.determinant() === 0) continue;
-      const version = pickable.node.transform.worldVersion;
-      let entry = inverseCache.get(pickable.node);
+      const version = node.transform.worldVersion;
+      let entry = inverseCache.get(node);
       if (entry === undefined) {
         entry = { version: -1, inverse: new Matrix4() };
-        inverseCache.set(pickable.node, entry);
+        inverseCache.set(node, entry);
       }
       if (entry.version !== version) {
         entry.inverse.copy(world).invert();
@@ -798,7 +706,7 @@ function intersectCandidates(
       // "bounds" runs neither block. Validated here — the first moment each
       // record is actually consulted.
       let surface: TrianglePickSurface | undefined;
-      if (mode === null || mode === "geometry") {
+      if (exact) {
         if (pickable.triangleIndex || pickable.triangles)
           surface = surfaces?.at(count);
         if (pickable.triangleIndex !== undefined) {
@@ -808,16 +716,16 @@ function intersectCandidates(
             surface,
           );
         } else if (pickable.triangles !== undefined) {
-          assertTriangles(pickable.triangles, pickable.node);
+          assertTriangles(pickable.triangles, node);
           t = intersectTriangles(pickable.triangles, surface);
         } else if (mode === "geometry") {
-          refuseMissingModeData(pickable.node, mode, "triangles");
+          refuseMissingModeData(node, mode, "triangles");
         }
         if (t === MISS) continue;
       }
       if (mode === "custom") {
         if (!pickable.customRaycast)
-          refuseMissingModeData(pickable.node, mode, "customRaycast");
+          refuseMissingModeData(node, mode, "customRaycast");
         const frame = (callbackRays[callbackDepth++] ??= Array.from(
           { length: 4 },
           () => new Vector3(),
@@ -845,12 +753,12 @@ function intersectCandidates(
         mode === null || mode === "pixel" ? pickable.alphaMask : undefined;
       if (mask === undefined) {
         if (mode === "pixel") {
-          refuseMissingModeData(pickable.node, mode, "alphaMask");
+          refuseMissingModeData(node, mode, "alphaMask");
         }
       } else {
         // §71's `"pixel"` refinement (RFC 0005 alternative D): a candidate
         // that carries texels is hit only where they are present.
-        assertAlphaMask(mask, pickable.node);
+        assertAlphaMask(mask, node);
         if (
           !samplePickAlpha(
             mask,
@@ -864,9 +772,9 @@ function intersectCandidates(
         }
       }
 
-      const hit = hitAt(pool, count, pickable.node);
+      const hit = (pool[count] ??= { node, distance: 0, point: new Vector3() });
       hit.surface = surface;
-      hit.node = pickable.node;
+      hit.node = node;
       hit.distance = t;
       hit.point.copy(rayDirection).scale(t).add(rayOrigin);
       out[count] = hit;

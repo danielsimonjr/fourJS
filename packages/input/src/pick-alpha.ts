@@ -1,7 +1,56 @@
 import { FourError } from "@fourjs/core";
 import type { Vector3 } from "@fourjs/math";
 import type { Node } from "@fourjs/scene";
-import type { PickableAlphaMask } from "./pick.js";
+/**
+ * §71's `"pixel"` strategy for the CPU-resident case (RFC 0005 alternative D,
+ * adopted): the texels a candidate's visible shape comes from, so a bounds
+ * hit can be confirmed — or rejected — by the alpha actually under the point.
+ *
+ * The common carrier is a §55 sprite: its `TextureSource.data` is already
+ * CPU-side RGBA8, so a transparent corner of a quad stops picking **without a
+ * renderer, a read-back, or a new package edge** — which is why this tier
+ * lives here and the id-buffer tier does not. It composes with the box test
+ * rather than replacing it: the box says *where* the ray meets the candidate,
+ * the mask says whether that texel is really there.
+ *
+ * ## Sampling
+ *
+ * The box entry point's local `x`/`y` are normalized against the box extents
+ * to `u`/`v` in `[0, 1]` (an axis of zero extent — a flat sprite's thickness
+ * — reads as `0`), then nearest-sampled: `u` maps across
+ * {@link PickableAlphaMask.region}'s columns, `v` across its rows, **row 0
+ * being the box's −Y edge** — exactly the orientation `texImage2D` gives the
+ * same array, so what picks is what shows. The hit is kept when the sampled
+ * alpha is strictly greater than {@link PickableAlphaMask.threshold}.
+ */
+export interface PickableAlphaMask {
+  /**
+   * RGBA8 texels, row-major, 4 bytes per texel — `TextureSource.data`'s
+   * layout, and usually that very array.
+   */
+  data: Uint8Array | Uint8ClampedArray;
+  /** Width of `data` in texels. A positive integer (§85). */
+  width: number;
+  /** Height of `data` in texels. A positive integer (§85). */
+  height: number;
+  /**
+   * The sub-rectangle of `data` the candidate's shape shows, in texels —
+   * §55's frame, for a sprite that atlases. Absent means all of `data`.
+   * Must lie inside `width` × `height` (§85).
+   */
+  region?: { x: number; y: number; width: number; height: number };
+  /**
+   * Alpha in `[0, 1]` a texel must **exceed** to count as present. Defaults
+   * to `0` — any nonzero alpha picks, which is §71's reading of "pixel-alpha
+   * testing"; raise it to ignore soft edges.
+   */
+  threshold?: number;
+}
+
+function integerAtLeast(value: number, minimum: number): boolean {
+  return Number.isInteger(value) && value >= minimum;
+}
+
 /**
  * Refuses a malformed {@link PickableAlphaMask} (§85) — a dimension that is
  * not a positive integer, a `data` too short for it, or a `region` outside
@@ -15,8 +64,8 @@ import type { PickableAlphaMask } from "./pick.js";
 export function assertAlphaMask(mask: PickableAlphaMask, node: Node): void {
   const { width, height, data, region } = mask;
   if (
-    !(Number.isInteger(width) && width > 0) ||
-    !(Number.isInteger(height) && height > 0) ||
+    !integerAtLeast(width, 1) ||
+    !integerAtLeast(height, 1) ||
     data.length < width * height * 4
   ) {
     throw new FourError(
@@ -27,10 +76,10 @@ export function assertAlphaMask(mask: PickableAlphaMask, node: Node): void {
   }
   if (
     region !== undefined &&
-    (!(Number.isInteger(region.x) && region.x >= 0) ||
-      !(Number.isInteger(region.y) && region.y >= 0) ||
-      !(Number.isInteger(region.width) && region.width > 0) ||
-      !(Number.isInteger(region.height) && region.height > 0) ||
+    (!integerAtLeast(region.x, 0) ||
+      !integerAtLeast(region.y, 0) ||
+      !integerAtLeast(region.width, 1) ||
+      !integerAtLeast(region.height, 1) ||
       region.x + region.width > width ||
       region.y + region.height > height)
   ) {
@@ -42,6 +91,20 @@ export function assertAlphaMask(mask: PickableAlphaMask, node: Node): void {
   }
 }
 
+/** Selects the nearest texel, including positions exactly at the far edge and zero-extent axes. */
+function texel(
+  position: number,
+  min: number,
+  max: number,
+  count: number,
+): number {
+  if (!(max > min)) return 0;
+  return Math.max(
+    0,
+    Math.min(count - 1, Math.floor(((position - min) / (max - min)) * count)),
+  );
+}
+
 /** Samples a local XY position in the candidate bounds using its existing alpha-mask convention. */
 export function samplePickAlpha(
   mask: PickableAlphaMask,
@@ -50,28 +113,9 @@ export function samplePickAlpha(
   hitX: number,
   hitY: number,
 ): boolean {
-  const regionX = mask.region?.x ?? 0;
-  const regionY = mask.region?.y ?? 0;
-  const regionWidth = mask.region?.width ?? mask.width;
-  const regionHeight = mask.region?.height ?? mask.height;
-
-  // The entry point, in the candidate's local space — the same
-  // parameterization the world-space `hit.point` uses, one transform earlier.
-  const extentX = max.x - min.x;
-  const extentY = max.y - min.y;
-  // A zero-extent axis (a flat sprite's thickness, a degenerate box the
-  // caller still gave a mask) reads as 0 rather than dividing to NaN.
-  const u = extentX > 0 ? (hitX - min.x) / extentX : 0;
-  const v = extentY > 0 ? (hitY - min.y) / extentY : 0;
-
-  // Nearest sample, clamped so the box's far edges land on the last texel
-  // rather than one past it (a hit exactly on the max edge has `u = 1`, and
-  // float error can put it a hair outside `[0, 1]`).
-  const sampleIndex = (value: number, count: number): number =>
-    value <= 0 ? 0 : value >= 1 ? count - 1 : Math.floor(value * count);
-  const column = regionX + sampleIndex(u, regionWidth);
-  const row = regionY + sampleIndex(v, regionHeight);
-
+  const size = mask.region ?? mask;
+  const column = (mask.region?.x ?? 0) + texel(hitX, min.x, max.x, size.width);
+  const row = (mask.region?.y ?? 0) + texel(hitY, min.y, max.y, size.height);
   const alpha = mask.data[(row * mask.width + column) * 4 + 3] / 255;
   return alpha > (mask.threshold ?? 0);
 }
