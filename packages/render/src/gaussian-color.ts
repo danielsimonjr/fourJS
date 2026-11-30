@@ -1,5 +1,5 @@
 import { srgbToLinear, type Vector3 } from "@fourjs/math";
-import type { GaussianRasterSource } from "./gaussian-raster.js";
+import type { GaussianRasterSource } from "./gaussian-source.js";
 
 /** Creates a reusable evaluator for native RGB DC and view-dependent degree 1–3 Gaussian harmonics. */
 export function gaussianColor(
