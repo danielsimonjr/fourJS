@@ -627,7 +627,7 @@ vec3 indirect = environmentLobe(n,v,diffuseColor*(1.0-0.157*max(max(sheen.r,shee
       int samples = punctualParams[i].w < 0.0 ? 16 : 1;
       for (int sampleIndex = 0; sampleIndex < samples; sampleIndex++) {
         vec3 pl;
-        vec3 irradiance = punctualIrradiance(i, vWorldPosition, sampleIndex, pl);
+        vec3 irradiance = samplePunctualIrradiance(i, vWorldPosition, sampleIndex, pl);
         if (useShadow) {
           irradiance *= punctualShadowFactor(i, vWorldPosition, dot(n,pl)<0.0 && scatter.a>0.0 ? -n : n);
         }
