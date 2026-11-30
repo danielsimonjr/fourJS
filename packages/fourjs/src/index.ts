@@ -234,6 +234,10 @@ export {
 
 export type {
   WebXRCompositionLayer,
+  WebXRLayerRequest,
+  WebXRMediaInit,
+  WebXRMediaShape,
+  WebXRMediaBinding,
   WebXRShapeInit,
   WebXRShapeBinding,
   WebXRShape,
