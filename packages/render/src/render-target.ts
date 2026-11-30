@@ -78,9 +78,7 @@
  * - **Multiple render targets** (§63, §70) — one colour attachment here. The
  *   shape it wants is `colorTextures: readonly RenderTargetTexture[]`, which is
  *   why the accessor is named `colorTexture` rather than `texture`.
- * - **Multisampled targets** (§62's capability list) — needs
- *   `renderbufferStorageMultisample` plus a resolve blit, and a capability
- *   query to know it is available at the requested sample count.
+ * - **Multisampled targets** resolve color into a regular sampleable texture after each pass.
  * - **Floating-point targets** (§62, §60a) use `rgba16float` on WebGPU and
  *   on WebGL 2 contexts with `EXT_color_buffer_float`. The default is RGBA8.
  * - ~~**Depth textures**~~ — **landed 2026-08-09 with §69's shadow maps
@@ -128,6 +126,8 @@ export type RenderTargetFormat = "rgba8" | "rgba16float" | "rgba32float";
  * ```
  */
 export interface RenderTargetOptions {
+  /** Raster samples per pixel. Defaults to one; four is portable across the native GPU backends. */
+  readonly samples?: number;
   /** Width in texels. A finite integer ≥ 1 (§85). */
   readonly width: number;
 
@@ -482,6 +482,11 @@ export class RenderTarget implements Disposable {
     this,
   );
 
+  /** Raster samples per pixel. The sampled color texture always contains one resolved value. */
+  get samples(): number {
+    return this.#samples;
+  }
+  readonly #samples: number;
   readonly #format: RenderTargetFormat;
 
   readonly #depth: boolean;
@@ -504,6 +509,19 @@ export class RenderTarget implements Disposable {
     const format = options.format ?? "rgba8";
     validateSize(options.width, options.height);
     validateFormat(format);
+    this.#samples = options.samples ?? 1;
+    if (
+      !Number.isSafeInteger(this.samples) ||
+      this.samples < 1 ||
+      !Number.isInteger(Math.log2(this.samples))
+    )
+      throw new RangeError(
+        "Render target samples must be a positive power of two.",
+      );
+    if (this.samples > 1 && (options.depthTexture || format === "rgba32float"))
+      throw new RangeError(
+        "Multisample targets require rgba8 or rgba16float color and attachment-only depth.",
+      );
     this.#width = options.width;
     this.#height = options.height;
     this.#format = format;
@@ -625,6 +643,7 @@ export class RenderTarget implements Disposable {
       this.#depthTexture,
       this.#stencil,
       this.#disposed,
+      this.samples,
     );
   }
 

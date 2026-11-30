@@ -1,3 +1,5 @@
+import { materialFace } from "@fourjs/render";
+import { wgpuPrimitive } from "./wgpu-material-face.js";
 import { copyCameraProjection } from "@fourjs/render";
 import { forwardClipZ, cameraDepthShader } from "./camera-depth.js";
 import { depthCompareFor, materialDepthTest } from "./wgpu-pipeline-cache.js";
@@ -347,7 +349,8 @@ interface PassRect {
 
 type MeshIdPipeline = (
   topology: WgpuGeometryRecord["topology"],
-  material?: RenderItem["material"],
+  material: RenderItem["material"],
+  face: number,
 ) => GpuRenderPipeline | null;
 
 /** Shares the shader and bind group layouts across one era's mesh id topologies. */
@@ -356,24 +359,28 @@ function createMeshIdPipelines(
   descriptor: GpuRenderPipelineDescriptor,
   reversed = false,
 ): MeshIdPipeline {
-  const triangles = device.createRenderPipeline(descriptor);
+  const triangles = device.createRenderPipeline({
+    ...descriptor,
+    primitive: wgpuPrimitive("triangle-list", 1),
+  });
   const variants = new Map<string, GpuRenderPipeline | null>();
-  return (topology, material) => {
+  return (topology, material, face) => {
     const compare = depthCompareFor(materialDepthTest(material), reversed);
     const write = material?.depthWrite !== false;
     if (
       topology === "triangle-list" &&
+      face === 1 &&
       compare === descriptor.depthStencil?.depthCompare &&
       write
     )
       return triangles;
-    const key = [topology, compare, write].join("|");
+    const key = [topology, compare, write, face].join("|");
     const cached = variants.get(key);
     if (cached !== undefined) return cached;
     try {
       const pipeline = device.createRenderPipeline({
         ...descriptor,
-        primitive: { ...descriptor.primitive, topology },
+        primitive: wgpuPrimitive(topology, face),
         depthStencil: {
           ...descriptor.depthStencil!,
           depthCompare: compare,
@@ -744,6 +751,9 @@ export class WebgpuPickingService implements PickingService {
         const pipeline = skinnedCompiled.pipeline(
           geometry.topology,
           item.material,
+          geometry.topology === "triangle-list"
+            ? materialFace(item.material, item.worldMatrix)
+            : 0,
         );
         if (pipeline === null) continue;
         packedDraws.push({
@@ -816,7 +826,13 @@ export class WebgpuPickingService implements PickingService {
           };
         }
       }
-      const pipeline = family(geometry.topology, item.material);
+      const pipeline = family(
+        geometry.topology,
+        item.material,
+        geometry.topology === "triangle-list"
+          ? materialFace(item.material, item.worldMatrix)
+          : 0,
+      );
       if (pipeline === null) continue;
       packedDraws.push({
         range: item,
