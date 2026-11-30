@@ -8,6 +8,7 @@ import {
 import { planeGeometry } from "@fourjs/geometry";
 import { Scene } from "@fourjs/scene";
 import {
+  isViewMirrored,
   materialFace,
   Mesh,
   buildRenderList,
@@ -65,4 +66,24 @@ it("preserves ordinary draws and keeps transparent back and front passes separat
   batcher.dispose();
   geometry.dispose();
   material.dispose();
+});
+
+it("combines reflected projection axes, camera transform and model winding", () => {
+  const identity = new Matrix4(),
+    flipY = new Matrix4().makeScale(1, -1, 1);
+  for (const [projection, view, expected] of [
+    [identity, identity, false],
+    [flipY, identity, true],
+    [identity, flipY, true],
+    [flipY, flipY, false],
+  ] as const) {
+    const mirror = isViewMirrored(projection, view);
+    expect(mirror).toBe(expected);
+    expect(materialFace(undefined, identity, false, mirror)).toBe(
+      expected ? 4 : 1,
+    );
+    expect(materialFace(undefined, flipY, false, mirror)).toBe(
+      expected ? 1 : 4,
+    );
+  }
 });
