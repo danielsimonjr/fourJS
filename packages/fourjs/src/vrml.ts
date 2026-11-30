@@ -63,7 +63,8 @@ export function instantiateVrml(
       }
       const variants = materials.get(a) ?? new Map<string, StandardMaterial>();
       materials.set(a, variants);
-      const variant = geom.mode + Boolean(geom.colors);
+      const side = n.geometry?.solid === false ? "double" : "front";
+      const variant = geom.mode + Boolean(geom.colors) + side;
       let mat = variants.get(variant);
       if (!mat) {
         const unlitPrimitive = geom.mode !== "triangles",
@@ -73,6 +74,7 @@ export function instantiateVrml(
               : a.emissive
             : a.diffuse;
         mat = new StandardMaterial({
+          side,
           baseColor: [rgb[0], rgb[1], rgb[2], a.opacity],
           emissive: unlitPrimitive ? [0, 0, 0] : a.emissive,
           unlit: unlitPrimitive || a.unlit,
