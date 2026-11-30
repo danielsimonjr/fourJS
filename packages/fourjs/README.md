@@ -528,7 +528,11 @@ The VRML instance disposes embedded textures along with its generated materials 
 
 ### Three.js Object JSON scenes
 
-`parseThreeObject(json)` or `createThreeObjectLoader(options)` reads an `Object3D.toJSON()` document into a native root, node/resource UUID maps and node-to-animation attachments. Scene, Group, Object3D and Mesh nodes retain hierarchy, local transforms, visibility, layers and user data. Meshes reuse geometry and materials by UUID, honor material group assignments, and carry authored morph weights. Explicit matrix ownership preserves static shear. Supply a texture resolver for materials that reference texture UUIDs.
+`parseThreeObject(json)` or `createThreeObjectLoader(options)` reads an `Object3D.toJSON()` document into a native root, node/resource UUID maps and node-to-animation attachments. Scene, Group, Object3D and Mesh nodes retain hierarchy, local transforms, visibility, layers and user data. Meshes reuse geometry and materials by UUID, honor material group assignments, and carry authored morph weights. Bone and SkinnedMesh nodes resolve shared skeleton UUIDs after the full hierarchy is available. Attached and detached skinning preserve the authored bind matrix. Shared rigs and oversized palettes use independently posed CPU geometry. The returned `skeletons` map exposes each rig by UUID.
+
+InstancedMesh imports as a group containing one native mesh per active source instance, in array order, ahead of any authored child nodes. Instances share the imported geometry and material slots. Linear RGB instance colors multiply the material color, with equal tints sharing one owned material variant. Each instance retains its exact local matrix, including shear. The importer accepts up to 100,000 active instances per object and one million expanded tinted material slots. Three.js Object3D JSON omits per-instance morph textures.
+
+Explicit matrix ownership preserves static shear. Supply a texture resolver for materials that reference texture UUIDs.
 
 Use `asset.animationTarget(node)` to play a clip from `asset.nodeAnimations.get(node)` relative to that subtree. It also resolves named morph targets. Set `transformAuthority = "animation"` on nodes whose transforms are animated. `asset.dispose()` detaches the imported root and releases owned GPU-facing resources.
 

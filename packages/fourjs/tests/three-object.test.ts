@@ -121,7 +121,7 @@ it("rejects missing or duplicate references and unsupported node families", () =
       children: [p.json.object.children[0], p.json.object.children[0]],
     },
     { uuid: "x", type: "Mesh", geometry: "missing", material: p.red.uuid },
-    { uuid: "x", type: "Bone" },
+    { uuid: "x", type: "UnsupportedNodeType" },
     { uuid: "x", type: "Group", animations: ["missing"] },
     { uuid: "x", type: "Mesh", geometry: p.g.uuid, material: "missing" },
     { uuid: "x", type: "Group", matrix: [1, 2] },
