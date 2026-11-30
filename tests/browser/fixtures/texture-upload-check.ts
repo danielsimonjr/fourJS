@@ -126,6 +126,35 @@ export function registerTextureUploadTest(): void {
       }
     }
   });
+  test("PBR face normals match r187 before and after winding and normal-stream changes", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "flat-shading-page.mjs", "[data-flat-shading=ready]");
+    const rows = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            flatShadingProbe(
+              gpu: boolean,
+            ): Promise<
+              Array<{ phase: string; native: number[]; reference: number[] }>
+            >;
+          }
+        ).flatShadingProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    for (const row of rows)
+      for (let i = 0; i < 2; i++)
+        expect(
+          Math.abs(row.native[i] - row.reference[i]),
+          JSON.stringify(rows),
+        ).toBeLessThanOrEqual(3);
+    expect(rows[0].native[0]).toEqual(rows[0].native[1]);
+    expect(Math.abs(rows[1].native[0] - rows[1].native[1])).toBeGreaterThan(30);
+    expect(rows[1].native).toEqual(rows[2].native);
+    expect(rows[1].native).toEqual(rows[3].native);
+    expect(rows[0].native).toEqual(rows[4].native);
+  });
   test("renders LDraw conditional edges against r187 as the camera rotates", async ({
     page,
   }, info) => {

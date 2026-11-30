@@ -103,7 +103,6 @@ const defaults: Document = {
   fog: true,
   visible: true,
   toneMapped: true,
-  flatShading: false,
   retroreflectivity: 0,
   blendSrc: 204,
   blendDst: 205,
@@ -241,7 +240,10 @@ export function parseThreeMaterial(
   const alpha = num("alphaTest", 0),
     vertexColors = bool("vertexColors", false),
     alphaHash = bool("alphaHash", false);
+  const flatShading = bool("flatShading", false);
+  if (flatShading && (classic || basic)) fail("flatShading");
   const config: StandardMaterialOptions = {
+    flatShading,
     ...state,
     baseColor,
     vertexColors,

@@ -587,9 +587,10 @@ void main() {
     if ((specularMaps & 2) != 0) specularFactors.rgb *= texture(specularColorMap, slotUv(vUv, 6)).rgb;
     vec3 f0 = mix(min(vec3(1.0), (DIELECTRIC_F0 + dielectricReflectanceOffset) * specularFactors.rgb) * specularFactors.a, albedo, metal);
     float f90 = mix(specularFactors.a, 1.0, metal);
-    float normalLength = length(vNormal);
-    vec3 n = normalLength > 0.0 ? vNormal / normalLength : vec3(0.0);
-    if (!gl_FrontFacing) n = -n;
+    bool flatSurface=(specularMaps & 1048576)!=0;
+    vec3 surfaceNormal = flatSurface ? cross(dpdx,dpdy) : (gl_FrontFacing ? vNormal : -vNormal);
+    float normalLength=length(surfaceNormal);
+    vec3 n=normalLength>0.0 ? surfaceNormal/normalLength : vec3(0.0);
     vec2 coat = clearcoatFactors.xy;
     if ((specularMaps & 4)!=0) coat.x *= texture(clearcoatMap, slotUv(vUv,7)).r;
     if ((specularMaps & 8)!=0) coat.y *= texture(clearcoatRoughnessMap, slotUv(vUv,8)).g;
@@ -1621,6 +1622,7 @@ export class StandardProgram implements Disposable {
       material.specularIntensity,
       material.specularColor,
       physicalMapFlags(maps) |
+        (material.flatShading ? 1048576 : 0) |
         (material.liveWood ? 524288 : 0) |
         (material.lightMap ? 131072 : 0) |
         (material.lightMapChannel === 1 ? 262144 : 0) |

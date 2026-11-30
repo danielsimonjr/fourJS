@@ -212,6 +212,8 @@ export interface StandardMaterialOptions extends MaterialOptions {
   normalMapFlipY?: boolean;
   /** Interpret the red channel of the normal texture as a scalar height field. */
   heightMapped?: boolean;
+  /** Derive geometric face normals at each fragment. Defaults to smooth vertex shading. */
+  flatShading?: boolean;
   /** Signed XY scale of the coat normal, defaulting to one. */
   clearcoatNormalScale?: number;
 
@@ -518,6 +520,7 @@ export class StandardMaterial extends Material {
   #clearcoatNormalMapFlipY: boolean;
   #normalMapFlipY: boolean;
   #heightMapped: boolean;
+  #flatShading: boolean;
   #clearcoatNormalScale: number;
   #occlusionStrength: number;
 
@@ -599,6 +602,7 @@ export class StandardMaterial extends Material {
     );
     this.#lightMapChannel = lightMapChannel(options.lightMapChannel ?? 0);
     this.#heightMapped = options.heightMapped ?? false;
+    this.#flatShading = options.flatShading ?? false;
     this.#normalMapFlipY = options.normalMapFlipY ?? false;
     this.#clearcoatNormalMapFlipY = options.clearcoatNormalMapFlipY ?? false;
     this.#normalScale = requireFiniteScalar(
@@ -1144,6 +1148,14 @@ export class StandardMaterial extends Material {
 
   set normalScale(value: number) {
     this.#normalScale = requireFiniteScalar("normalScale", value);
+    this.markDirty();
+  }
+  /** Whether the rendered surface uses one normal per triangle. */
+  get flatShading(): boolean {
+    return this.#flatShading;
+  }
+  set flatShading(value: boolean) {
+    this.#flatShading = value;
     this.markDirty();
   }
   /** Perturb surface normals using red-channel height differences scaled by normalScale. */

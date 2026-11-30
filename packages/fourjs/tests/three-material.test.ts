@@ -386,3 +386,16 @@ it("restores cube and panoramic environment modes, masks, combine and material r
   expect(() => parseThreeMaterial(doc)).toThrow(/envMap/);
   for (const texture of [cube, pano, mask]) texture.dispose();
 });
+
+it("preserves r187 Standard and Physical material flat shading from producer JSON", () => {
+  for (const Type of [THREE.MeshStandardMaterial, THREE.MeshPhysicalMaterial]) {
+    const source = new Type({ flatShading: true });
+    expect(parseThreeMaterial(source.toJSON()).material).toMatchObject({
+      flatShading: true,
+    });
+    source.dispose();
+  }
+  expect(() =>
+    parseThreeMaterial({ type: "MeshPhongMaterial", flatShading: true }),
+  ).toThrow(/flatShading/);
+});
