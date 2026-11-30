@@ -121,6 +121,10 @@ export { RenderPixelatedPass } from "./pixelated-pass.js";
 export { TemporalAntialiasingPass } from "./temporal-antialiasing.js";
 export { SSAARenderPass } from "./spatial-supersampling.js";
 export { createMotionBlurPass, type MotionBlurOptions } from "./motion-blur.js";
+export {
+  MaskedEffectSequence,
+  type MaskedEffectStep,
+} from "./masked-effects.js";
 export { createBloomPasses, type BloomOptions } from "./bloom.js";
 export {
   createAnaglyphPass,

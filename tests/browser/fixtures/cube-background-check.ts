@@ -504,6 +504,25 @@ export function registerCubeBackgroundTest(): void {
     expect(packed[4]).toBeCloseTo(1 / 65536, 7);
     expect(frames.find((f) => f.name === "red reversed")!.pixels[0]).toBe(0);
   });
+  test("scoped and inverse masks match r187 composer across swaps and frames", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "composer-mask-page.ts",
+      "[data-composer-mask='ready']",
+    );
+    const frames = await page.evaluate(
+      (gpu) => window.composerMaskProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    for (const frame of frames)
+      expect(frame.difference, JSON.stringify(frames)).toBeLessThanOrEqual(1);
+    expect(frames[0].left).toBeLessThan(frames[0].middle);
+    expect(frames[1].left).toBeLessThan(frames[1].middle);
+    expect(frames[2].left).toBe(frames[2].middle);
+    expect(frames[3].left).toBeGreaterThan(frames[2].left);
+  });
   test("dot screen, film, glitch, edge, vignette and symmetry filters match r187 on native targets", async ({
     page,
   }, info) => {
