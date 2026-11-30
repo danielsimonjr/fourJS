@@ -1,3 +1,4 @@
+import { varianceReceiver } from "./gl-variance-registry.js";
 /**
  * The WebGL 2 surface this backend uses, and the pipelines it draws with
  * (§61, §62, §120, §106a).
@@ -1548,6 +1549,7 @@ export class ShadowUniforms {
 
   /** Whether the sampler unit has been uploaded; see {@link LitProgram.setFeatures}. */
   #samplerUploaded = false;
+  readonly #variance: ((filter?: Float32Array) => void) | undefined;
 
   private constructor(
     gl: WebglContext,
@@ -1559,6 +1561,7 @@ export class ShadowUniforms {
     this.#gl = gl;
     this.#locations = locations;
     this.#atlas = atlas;
+    this.#variance = varianceReceiver?.bind(gl, program);
   }
 
   /**
@@ -1602,6 +1605,7 @@ export class ShadowUniforms {
       this.#samplerUploaded = true;
     }
     if (!lights.hasShadow) return;
+    this.#variance?.(lights.varianceShadows);
     matrixScratch.set(lights.shadowMatrix.elements);
     gl.uniformMatrix4fv(this.#locations[2], false, matrixScratch);
     gl.uniform1f(this.#locations[3], lights.shadowBias);
@@ -1996,6 +2000,8 @@ export function createLinkedProgram(
   if (glIesShader) fragmentSource = glIesShader(fragmentSource);
   if (fragmentSource.includes(SHADOW_ATLAS_MARKER)) {
     fragmentSource = withShadowAtlas(fragmentSource);
+    if (varianceReceiver)
+      fragmentSource = varianceReceiver.shader(fragmentSource);
   }
   const vertexShader = compileStage(
     gl,

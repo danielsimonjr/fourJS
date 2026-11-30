@@ -467,3 +467,8 @@ export {
 } from "./bounds-visibility.js";
 
 export { IesProfileBank } from "./ies-bank.js";
+
+export {
+  setVarianceShadows,
+  type VarianceShadowOptions,
+} from "./variance-shadows.js";

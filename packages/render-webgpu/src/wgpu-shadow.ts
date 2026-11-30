@@ -292,7 +292,7 @@ function faceTable(axis: "forward" | "up" | "right"): string {
   ).join(", ");
 }
 
-export const SHADOW_FACTOR_WGSL = `var<private> SHADOW_FACE_FORWARD : array<vec3<f32>, 6> = array<vec3<f32>, 6>(${faceTable("forward")});
+const defaultShadowFactor = `var<private> SHADOW_FACE_FORWARD : array<vec3<f32>, 6> = array<vec3<f32>, 6>(${faceTable("forward")});
 var<private> SHADOW_FACE_UP : array<vec3<f32>, 6> = array<vec3<f32>, 6>(${faceTable("up")});
 var<private> SHADOW_FACE_RIGHT : array<vec3<f32>, 6> = array<vec3<f32>, 6>(${faceTable("right")});
 
@@ -415,6 +415,15 @@ fn shadowFactor(worldPosition : vec3<f32>, n : vec3<f32>) -> f32 {
   return lit / 9.0;
 }`;
 
+/** Receiver module used when building shadowed material pipelines. */
+export let SHADOW_FACTOR_WGSL = defaultShadowFactor;
+/** Installs the optional scene-selectable variance filter without rewriting previously registered code. */
+export function installVarianceShadowWgsl(
+  transform: (source: string) => string,
+): void {
+  SHADOW_FACTOR_WGSL = transform(defaultShadowFactor);
+}
+
 /**
  * The depth-only caster module — `gl-shadow.ts`'s two stages, ported.
  *
@@ -490,8 +499,14 @@ export function writeShadowUniforms(
   staging[params] = lights.shadowBias;
   staging[params + 1] = lights.shadowNormalBias;
   staging[params + 2] = 1 / lights.shadowMapSize;
-  staging[params + 3] = 0;
+  const filter = lights.varianceShadows;
+  staging[params + 3] = filter?.[0] ?? 0;
   writeShadowAtlasTail(staging, floatBase, lights);
+  if (filter) {
+    const range = floatBase + SHADOW_PUNCTUAL_RANGE_OFFSET / 4;
+    staging[range + 2] = filter[1];
+    staging[range + 3] = filter[2];
+  }
 }
 
 /**

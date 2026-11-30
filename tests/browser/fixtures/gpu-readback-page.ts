@@ -1,3 +1,4 @@
+import { probeVarianceShadow } from "./variance-shadow-page.js";
 import { probeColladaOptics } from "./collada-optics-page.js";
 import { probeUltraHdr } from "./ultra-hdr-page.js";
 import { probeDiffuseRoughness } from "./diffuse-roughness-page.js";
@@ -89,6 +90,7 @@ declare global {
     fourHdrOutputProbe?: typeof probeHdrOutput;
     fourReflectionCameraProbe?: typeof probeReflectionCamera;
     fourColorLutProbe?: typeof probeColorLut;
+    fourVarianceShadowProbe?: typeof probeVarianceShadow;
     fourShadowReceiverProbe?: typeof probeShadowReceiver;
     fourWorldClippingProbe?: typeof probeWorldClipping;
     fourAmbientOcclusionProbe?: typeof probeAmbientOcclusion;
@@ -302,3 +304,5 @@ declare global {
   }
 }
 window.fourColladaOpticsProbe = probeColladaOptics;
+
+window.fourVarianceShadowProbe = probeVarianceShadow;

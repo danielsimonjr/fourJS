@@ -114,3 +114,9 @@ SPZ clouds with spherical harmonics shade by the viewing direction through degre
 glTF ellipse splats use radial camera distance for transparency sorting. The native mesh accounts for its world transform while retaining projected depth for opaque occlusion. For CPU rasterization, pass the camera position in local coordinates as `localCameraPosition` and the model matrix as `localToWorld` when the model has scale or shear. The scene compositor blends transparent draws in the renderer’s working space. Overlapping splats authored in sRGB can therefore differ from an encoded-space composition.
 
 `createIesTexture(profile)` packs an angular intensity profile into a filterable linear RGBA16F texture. Polar coordinates clamp at the poles and azimuth wraps around the light.
+
+### Variance shadows
+
+Call `registerGlVarianceShadows()` from `@fourjs/render-webgl` or `registerWebgpuVarianceShadows()` from `@fourjs/render-webgpu` before initializing that backend. Select the filter with `setVarianceShadows(scene, { radius: 2, minimumVariance: 0.00002, lightBleedReduction: 0.2 })`. Passing `null` restores 3×3 percentage-closer filtering. WebGL spot, point and cascaded shadow maps also use the existing `registerGlShadowAtlas()` registration.
+
+The receiver tent-filters depth and squared depth across a radius of 1–8 shadow texels, then evaluates the one-sided Chebyshev bound. Each receiver samples up to `(2 * radius + 1)²` depths. Atlas taps stay within the owning tile. A variance floor reduces numerical artifacts on nearly flat depths. Raising light bleed reduction darkens uncertain visibility around occluders.
