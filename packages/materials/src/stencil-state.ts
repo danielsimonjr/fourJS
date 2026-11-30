@@ -138,7 +138,7 @@ export interface StencilStateOptions {
 }
 
 /** §67's eight comparisons as a runtime list — the type erases at compile time. */
-const STENCIL_FUNCS: readonly StencilFunc[] = [
+export const STENCIL_FUNCS: readonly StencilFunc[] = [
   "never",
   "less",
   "equal",

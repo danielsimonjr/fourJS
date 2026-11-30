@@ -526,6 +526,7 @@ interface GlState {
   blending: boolean;
   blendMode: ItemBlendMode;
   depthTest: boolean;
+  depthFunc: number;
   depthWrite: boolean;
   colorWrite: boolean;
   /**
@@ -576,6 +577,7 @@ function createGlState(): GlState {
     blending: false,
     blendMode: "normal",
     depthTest: true,
+    depthFunc: GL.LEQUAL,
     depthWrite: true,
     colorWrite: true,
     ...INITIAL_STENCIL,
@@ -595,6 +597,7 @@ function resetGlState(state: GlState): void {
   state.blending = false;
   state.blendMode = "normal";
   state.depthTest = true;
+  state.depthFunc = GL.LEQUAL;
   state.depthWrite = true;
   state.colorWrite = true;
   Object.assign(state, INITIAL_STENCIL);
@@ -653,7 +656,12 @@ function applyDepthColorState(
   depthTest: boolean,
   depthWrite: boolean,
   colorWrite: boolean,
+  depthFunc: number = GL.LEQUAL,
 ): void {
+  if (depthFunc !== state.depthFunc) {
+    gl.depthFunc(depthFunc);
+    state.depthFunc = depthFunc;
+  }
   if (depthTest !== state.depthTest) {
     if (depthTest) {
       gl.enable(GL.DEPTH_TEST);
@@ -826,6 +834,7 @@ function applyMaterialState(
       material?.depthTest !== false,
       opticalField || material?.depthWrite !== false,
       material?.colorWrite !== false,
+      STENCIL_FUNCS[material?.depthFunc ?? "lequal"],
     );
   }
   // §67's seam, and its whole per-item cost (R-7): one property load and one

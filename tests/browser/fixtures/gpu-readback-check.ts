@@ -374,6 +374,27 @@ export function registerGpuReadbackTest(): void {
     expect(r.disabled).toEqual([background, background]);
     expect(r.noLight).toEqual([background, background]);
   });
+  test("all depth comparisons select matching color and picking IDs at near, equal and far depths", async ({
+    page,
+  }, info) => {
+    const result = await page.evaluate(
+      (backend) => window.fourDepthFunctions!(backend as "webgl" | "webgpu"),
+      info.project.name === "webgpu" ? "webgpu" : "webgl",
+    );
+    for (const [func, expected] of Object.entries({
+      default: [1, 1, 0],
+      never: [0, 0, 0],
+      less: [1, 0, 0],
+      equal: [0, 1, 0],
+      lequal: [1, 1, 0],
+      greater: [0, 0, 1],
+      notequal: [1, 0, 1],
+      gequal: [0, 1, 1],
+      always: [1, 1, 1],
+    })) {
+      expect(result[func], func).toEqual({ color: expected, id: expected });
+    }
+  });
   for (const grouped of [false, true])
     test(`${grouped ? "group" : "world"} clipping matches depth, picking and shadow silhouettes with union and intersection planes`, async ({
       page,

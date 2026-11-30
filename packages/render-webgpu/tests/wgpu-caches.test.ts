@@ -284,7 +284,7 @@ describe("WgpuPipelineCache", () => {
           (call.args[0] as { depthStencil?: { depthCompare: string } })
             .depthStencil?.depthCompare,
       );
-    expect(compares).toEqual(["less", "always"]);
+    expect(compares).toEqual(["less-equal", "always"]);
   });
 
   it("omits the depth state for a pass with no depth attachment", () => {
@@ -1380,7 +1380,7 @@ describe("§67's stencil state on a pipeline (WP-R1.3)", () => {
     expect(descriptor.depthStencil).toEqual({
       format: "depth24plus",
       depthWriteEnabled: true,
-      depthCompare: "less",
+      depthCompare: "less-equal",
     });
   });
 });

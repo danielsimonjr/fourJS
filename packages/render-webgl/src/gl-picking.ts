@@ -1160,6 +1160,7 @@ export class WebglPickingService implements PickingService {
     // way the frame renderer tracks `activeKind` across unlit/particle.
     let colorWrite = true;
     let depthTest = true;
+    let depthFunc: number = GL.LEQUAL;
     let depthWrite = true;
     let stencilOn = false;
     let stencilTouched = false;
@@ -1304,6 +1305,11 @@ export class WebglPickingService implements PickingService {
           wantDepthTest = maskPass ? false : material?.depthTest !== false;
           wantDepthWrite = maskPass ? false : material?.depthWrite !== false;
         }
+        const compare = STENCIL_FUNC[item.material?.depthFunc ?? "lequal"];
+        if (compare !== depthFunc) {
+          gl.depthFunc(compare);
+          depthFunc = compare;
+        }
         if (wantColor !== colorWrite) {
           gl.colorMask(wantColor, wantColor, wantColor, wantColor);
           colorWrite = wantColor;
@@ -1444,6 +1450,7 @@ export class WebglPickingService implements PickingService {
       if (!depthWrite) {
         gl.depthMask(true);
       }
+      if (depthFunc !== GL.LEQUAL) gl.depthFunc(GL.LEQUAL);
       if (!depthTest) {
         gl.enable(GL.DEPTH_TEST);
       }

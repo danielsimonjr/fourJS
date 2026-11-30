@@ -135,6 +135,29 @@ export function blendStateFor(
 /** All four colour channels writable (`GPUColorWrite.ALL`). */
 const COLOR_WRITE_ALL = 0xf;
 
+/** Boolean true selects the normal less-or-equal depth test. False disables comparison. */
+export type WgpuDepthTest = boolean | RenderItemStencil["func"];
+
+/** Combines the material switch and predicate for a pass with a depth attachment. */
+export function materialDepthTest(
+  material:
+    { depthTest?: boolean; depthFunc?: RenderItemStencil["func"] } | undefined,
+): WgpuDepthTest {
+  return material?.depthTest !== false && (material?.depthFunc ?? true);
+}
+
+/** Retains the existing default pipeline identity while distinguishing authored predicates. */
+export function depthKey(test: WgpuDepthTest): string {
+  return test === true || test === "lequal" ? "dt" : test || "-";
+}
+
+/** Maps native forward-depth state to the WebGPU attachment predicate. */
+export function depthCompareFor(test: WgpuDepthTest): string {
+  return test === false
+    ? "always"
+    : STENCIL_COMPARES[test === true ? "lequal" : test];
+}
+
 /**
  * §57's stencil comparisons as WebGPU compare functions — the exact spellings
  * of `webgl-renderer.ts`'s `STENCIL_FUNCS`, minus the GL enum indirection.
@@ -262,7 +285,7 @@ export interface WgpuPipelineDescriptor {
   readonly blend:
     "none" | "normal" | "source-over" | "additive" | "multiply" | "screen";
   /** §57's `depthTest` — `"always"` when off, `"less"` when on (GL's default). */
-  readonly depthTest: boolean;
+  readonly depthTest: WgpuDepthTest;
   /** §57's `depthWrite`. */
   readonly depthWrite: boolean;
   /** §57's `colorWrite`, all four channels together as §57 declares it. */
@@ -414,7 +437,7 @@ export function pipelineKey(descriptor: WgpuPipelineDescriptor): string {
     descriptor.vertexColors ? "vc" : "-",
     descriptor.map ? "map" : "-",
     descriptor.blend,
-    descriptor.depthTest ? "dt" : "-",
+    depthKey(descriptor.depthTest),
     descriptor.depthWrite ? "dw" : "-",
     descriptor.colorWrite ? "cw" : "-",
     descriptor.topology,
@@ -1239,7 +1262,7 @@ export class WgpuPipelineCache {
               // draw may still *write* depth, and a pipeline with no
               // depth-stencil state at all could not, while also being invalid
               // against a pass that has a depth attachment.
-              depthCompare: descriptor.depthTest ? "less" : "always",
+              depthCompare: depthCompareFor(descriptor.depthTest),
               // §67's test and operations (WP-R1.3), spread only when the
               // descriptor carries them: WebGPU's defaults for the four
               // members are exactly "test always, change nothing", so a

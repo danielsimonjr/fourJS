@@ -3858,7 +3858,7 @@ describe("WebgpuRenderer particles (§36, §112, WP-R1.8)", () => {
     // §57's default depth state: tested and written.
     expect(descriptor.depthStencil).toMatchObject({
       depthWriteEnabled: true,
-      depthCompare: "less",
+      depthCompare: "less-equal",
     });
     // The widened group-0 layout arrived with the draw, once, and its bind
     // group reads the particle block off the shared strided buffer.

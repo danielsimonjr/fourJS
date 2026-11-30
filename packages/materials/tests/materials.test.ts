@@ -1201,3 +1201,18 @@ it("tracks the green direction independently for the base and clearcoat normal m
   expect(m.version).toBeGreaterThan(v);
   m.dispose();
 });
+
+it("validates the depth function at construction and on live material changes", () => {
+  const material = new LitMaterial({ depthFunc: "greater" });
+  expect(material.depthFunc).toBe("greater");
+  material.depthFunc = "equal";
+  expect(material.depthFunc).toBe("equal");
+  expect(() => {
+    material.depthFunc = "invalid" as never;
+  }).toThrow(RangeError);
+  expect(material.depthFunc).toBe("equal");
+  expect(() => new UnlitMaterial({ depthFunc: "invalid" as never })).toThrow(
+    RangeError,
+  );
+  expect(new StandardMaterial().depthFunc).toBe("lequal");
+});
