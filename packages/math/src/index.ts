@@ -5,6 +5,7 @@ export { Box2 } from "./box2.js";
 export { Box3 } from "./box3.js";
 export { boxIntersectsTriangle } from "./box-triangle.js";
 export { Sphere } from "./sphere.js";
+export { hsvToRGB, rgbToHSV, type ColorHSV } from "./hsv.js";
 export type { ColorRGB, ColorRGBA, ColorSpace } from "./color.js";
 export {
   linearToSrgb,
