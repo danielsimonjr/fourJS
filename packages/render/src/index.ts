@@ -625,6 +625,11 @@ export {
 } from "./screen-symmetry.js";
 export { createTiltShiftEffect, createFocusEffect } from "./focus-effects.js";
 export { createLuminosityHighPassEffect } from "./luminosity-high-pass.js";
+export {
+  createConvolutionEffect,
+  createDirectionalBlurEffect,
+  createGaussianKernel,
+} from "./convolution.js";
 
 export { filmicToneShader } from "./filmic-tone-shader.js";
 
