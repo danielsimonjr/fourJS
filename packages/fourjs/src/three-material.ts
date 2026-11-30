@@ -5,6 +5,7 @@ import { readThreeColor as color } from "./three-color.js";
 import {
   createClassicLightingMaterial,
   createMatcapMaterial,
+  createNormalMaterial,
   createDistanceMaterial,
   type DistanceMaterialOptions,
   type NodeMaterial,
@@ -166,12 +167,14 @@ export function parseThreeMaterial(
       nodeBasic || type === "MeshBasicMaterial" || point || line || sprite,
     classic = type === "MeshLambertMaterial" || type === "MeshPhongMaterial",
     distance = type === "MeshDistanceMaterial",
+    normal = type === "MeshNormalMaterial",
     matcap = type === "MeshMatcapMaterial",
     physical = type === "MeshPhysicalMaterial";
   if (
     !basic &&
     !classic &&
     !physical &&
+    !normal &&
     !matcap &&
     !distance &&
     type !== "MeshStandardMaterial"
@@ -310,7 +313,7 @@ export function parseThreeMaterial(
   }
   bind("map", get("map"));
   const displacement =
-    distance || matcap
+    distance || matcap || normal
       ? {
           displacementMap: bind("displacementMap", get("displacementMap")),
           displacementScale: num("displacementScale", 1),
@@ -318,6 +321,20 @@ export function parseThreeMaterial(
           displacementMapTransform: transforms.displacementMap,
         }
       : {};
+  if (normal) {
+    if (fields.size || config.map || alpha || alphaHash || vertexColors)
+      fail("normal material " + [...fields].join(", "));
+    return {
+      uuid: id,
+      name,
+      userData,
+      material: createNormalMaterial({
+        ...state,
+        flatShading,
+        ...displacement,
+      }),
+    };
+  }
   if (distance) {
     const alphaMap = bind("alphaMap", get("alphaMap"));
     if (flatShading || vertexColors || fields.size)

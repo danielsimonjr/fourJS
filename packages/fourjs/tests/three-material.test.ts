@@ -483,3 +483,26 @@ it("imports a point-light reference supplied separately from Three distance JSON
     parseThreeMaterial({ ...source.toJSON(), displacementMap: "missing" }),
   ).toThrow(/Unresolved/);
 });
+
+it("imports smooth and faceted Three normal materials with independent opacity", () => {
+  for (const side of [THREE.FrontSide, THREE.BackSide, THREE.DoubleSide]) {
+    const source = new THREE.MeshNormalMaterial({ side, opacity: 0.3 });
+    const smooth = parseThreeMaterial(source.toJSON()).material;
+    if (smooth.kind !== "node") throw Error("Expected normal graph");
+    expect(smooth.reflection.attributes).toContain("normal");
+    expect(smooth.opacity).toBe(0.3);
+    expect(smooth.graph.alphaDiscard?.opaque).toBe(true);
+    source.flatShading = true;
+    source.transparent = true;
+    const flat = parseThreeMaterial(source.toJSON()).material;
+    if (flat.kind !== "node") throw Error("Expected normal graph");
+    expect(flat.reflection.attributes).not.toContain("normal");
+    expect(flat.graph.alphaDiscard).toBeUndefined();
+    source.dispose();
+    flat.dispose();
+    smooth.dispose();
+  }
+  expect(() =>
+    parseThreeMaterial({ type: "MeshNormalMaterial", bumpMap: "unsupported" }),
+  ).toThrow(/normal material/);
+});
