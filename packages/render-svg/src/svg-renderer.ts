@@ -111,10 +111,11 @@ export interface SvgLineStyle {
 
 type UnlitItem = Extract<RenderItem, { kind: "unlit" }>;
 class ProjectedDraw {
-  constructor(public item: UnlitItem) {}
+  constructor(public item: RenderItem) {}
   coordinates = "";
   depth = 0;
-  stroke = "";
+  paint = "";
+  opacity = 1;
 }
 
 function painterOrder(a: ProjectedDraw, b: ProjectedDraw): number {
@@ -362,7 +363,7 @@ export class SvgRenderer implements Renderer {
         this.#write(slot, 1, "y", num(top));
         this.#write(slot, 2, "width", num(vw));
         this.#write(slot, 3, "height", num(vh));
-        this.#fill(slot, clear);
+        this.#fill(slot, rgb(clear), clear[3]);
       }
       const camera = view.camera;
       camera.updateViewMatrix();
@@ -376,20 +377,25 @@ export class SvgRenderer implements Renderer {
         items,
         view,
         this.#viewList,
+        { width: vw, height: vh, nativePoints: true },
       );
       let drawCount = 0;
       const depthSign =
         camera.projectionDepthRange === "reversed-zero-to-one" ? -1 : 1;
       for (const item of viewItems) {
         if (
-          item.kind !== "unlit" ||
-          (item.geometry.mode !== "triangles" && item.geometry.mode !== "lines")
+          item.kind !== "unlit" &&
+          !(
+            item.kind === "standard" &&
+            item.geometry.mode === "points" &&
+            item.material.unlit
+          )
         ) {
           this.skippedItems += 1;
           if (DEV) {
             devWarnOnce(
               `render-svg:skip:${item.kind}:${item.geometry.mode}`,
-              `SvgRenderer draws unlit triangles and lines; skipped a "${item.kind}" item with mode "${item.geometry.mode}" (§62).`,
+              `SvgRenderer draws unlit triangles, lines and points; skipped a "${item.kind}" item with mode "${item.geometry.mode}" (§62).`,
             );
           }
           continue;
@@ -403,12 +409,64 @@ export class SvgRenderer implements Renderer {
         const idx = item.geometry.indices;
         const start = item.drawStart ?? 0,
           end = start + (item.drawCount ?? idx?.length ?? pos.length / 3);
-        const color = item.material.color;
+        const color =
+          item.kind === "standard"
+            ? item.material.baseColor
+            : item.material.color;
         const opacity = (item.material.opacity ?? 1) * color[3];
+        const fill = rgb(color);
+        if (item.geometry.mode === "points") {
+          const material = item.material;
+          const size =
+            "size" in material && typeof material.size === "number"
+              ? material.size
+              : 1;
+          const pixelSized =
+            "sizeAttenuation" in material && material.sizeAttenuation === false;
+          const world = item.worldMatrix.elements;
+          const sx = Math.hypot(world[0], world[1], world[2]) * size;
+          const sy = Math.hypot(world[4], world[5], world[6]) * size;
+          const projection = camera.projectionMatrix.elements;
+          for (let t = start; t < end; t++) {
+            const vertex = idx?.[t] ?? t;
+            const k = vertex * 3;
+            const p = this.#vertices[0]
+              .set(pos[k], pos[k + 1], pos[k + 2], 1)
+              .applyMatrix4(this.#modelViewProjection);
+            if (!(p.w > 0) || p.z < -lowerW * p.w || p.z > p.w) continue;
+            const cx = vx + ((p.x / p.w + 1) * vw) / 2,
+              cy = top + ((1 - p.y / p.w) * vh) / 2;
+            const dx = pixelSized
+              ? size / 2
+              : (sx * Math.abs(projection[0] / p.w) * vw) / 4;
+            const dy = pixelSized
+              ? size / 2
+              : (sy * Math.abs(projection[5] / p.w) * vh) / 4;
+            const points = `${num(cx - dx)},${num(cy - dy)} ${num(cx + dx)},${num(cy - dy)} ${num(cx + dx)},${num(cy + dy)} ${num(cx - dx)},${num(cy + dy)}`;
+            const colors = material.vertexColors && item.geometry.colors;
+            const tint = colors
+              ? rgb([
+                  color[0] * colors[4 * vertex],
+                  color[1] * colors[4 * vertex + 1],
+                  color[2] * colors[4 * vertex + 2],
+                ])
+              : fill;
+            this.#record(
+              drawCount++,
+              item,
+              points,
+              depthSign * (this.sortElements ? p.z / p.w : objectDepth),
+              tint,
+              colors ? opacity * colors[4 * vertex + 3] : opacity,
+            );
+            if (stats) stats.drawCalls++;
+          }
+          continue;
+        }
         const isLine = item.geometry.mode === "lines";
         const size = isLine ? 2 : 3;
         const lineStyle = isLine
-          ? `fill:none;stroke:${rgb(color)};stroke-opacity:${num(Math.min(1, Math.max(0, opacity)))};${this.#lineStyles.get(item.material) ?? "stroke-width:1;stroke-linecap:round"}`
+          ? `fill:none;stroke:${fill};stroke-opacity:${num(Math.min(1, Math.max(0, opacity)))};${this.#lineStyles.get(item.material) ?? "stroke-width:1;stroke-linecap:round"}`
           : "";
         for (let t = start; t + size <= end; t += size) {
           let needsClip = false;
@@ -439,7 +497,7 @@ export class SvgRenderer implements Renderer {
             const depth = this.sortElements
               ? Math.max((depthSign * a.z) / a.w, (depthSign * b.z) / b.w)
               : depthSign * objectDepth;
-            this.#record(drawCount++, item, d, depth, lineStyle);
+            this.#record(drawCount++, item, d, depth, lineStyle, opacity);
             if (stats) stats.drawCalls++;
             continue;
           }
@@ -471,7 +529,7 @@ export class SvgRenderer implements Renderer {
           if (!points) continue;
           const depth =
             depthSign * (this.sortElements ? depthSum / count : objectDepth);
-          this.#record(drawCount++, item, points, depth);
+          this.#record(drawCount++, item, points, depth, fill, opacity);
           if (stats !== null) {
             stats.drawCalls += 1;
             stats.triangles += count - 2;
@@ -481,18 +539,14 @@ export class SvgRenderer implements Renderer {
       this.#draws.length = drawCount;
       if (this.sortElements || this.sortObjects) this.#draws.sort(painterOrder);
       for (const draw of this.#draws) {
-        const slot = this.#slot(vs, used++, draw.stroke ? "path" : "polygon");
-        if (draw.stroke) {
+        const line = draw.item.geometry.mode === "lines";
+        const slot = this.#slot(vs, used++, line ? "path" : "polygon");
+        if (line) {
           this.#write(slot, 0, "d", draw.coordinates);
-          this.#write(slot, 1, "style", draw.stroke);
+          this.#write(slot, 1, "style", draw.paint);
         } else {
           this.#write(slot, 0, "points", draw.coordinates);
-          const material = draw.item.material;
-          this.#fill(
-            slot,
-            material.color,
-            (material.opacity ?? 1) * material.color[3],
-          );
+          this.#fill(slot, draw.paint, draw.opacity);
         }
       }
       this.#truncate(vs, used);
@@ -511,16 +565,18 @@ export class SvgRenderer implements Renderer {
 
   #record(
     index: number,
-    item: UnlitItem,
+    item: RenderItem,
     coordinates: string,
     depth: number,
-    stroke = "",
+    paint: string,
+    opacity: number,
   ): void {
     const draw = (this.#draws[index] ??= new ProjectedDraw(item));
     draw.item = item;
     draw.coordinates = coordinates;
     draw.depth = depth;
-    draw.stroke = stroke;
+    draw.paint = paint;
+    draw.opacity = opacity;
   }
 
   #setSize(width: number, height: number): void {
@@ -607,9 +663,8 @@ export class SvgRenderer implements Renderer {
     }
   }
 
-  #fill(slot: Slot, color: ArrayLike<number>, opacity = color[3]): void {
+  #fill(slot: Slot, fill: string, opacity: number): void {
     const element = slot.element;
-    const fill = rgb(color);
     if (slot.fill !== fill) {
       slot.fill = fill;
       element.setAttribute("fill", fill);

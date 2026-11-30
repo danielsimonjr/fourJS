@@ -30,7 +30,7 @@ Within each render layer and explicit render order, polygons and line segments p
 
 ## Limits (deliberate)
 
-Unlit triangles and line segments draw with flat fills or strokes: no depth test, back-face culling, textures, lighting, picking or `readPixels`. Other kinds are counted in `skippedItems` and skipped with one development warning per kind. Triangles crossing the near or far plane produce a clipped polygon. Fully clipped triangles produce no element. Each view clips the projected output to its viewport rectangle.
+Unlit triangles, lines and point clouds draw with flat fills or strokes: no depth test, back-face culling, textures, lighting, picking or `readPixels`. Other kinds are counted in `skippedItems` and skipped with one development warning per kind. Triangles crossing the near or far plane produce a clipped polygon. Fully clipped triangles produce no element. Each view clips the projected output to its viewport rectangle.
 
 Unit tests are colocated in `tests/` per §92; the browser gate is `tests/browser/backends-svg.spec.ts`.
 
@@ -44,3 +44,5 @@ can read slightly darker than the Canvas 2D or WebGL picture of the same scene
 (measured: 480 of 230,400 pixels on a six-plane test scene). Set
 `shape-rendering="crispEdges"` on the root `<svg>` when pixel agreement matters
 more than smooth edges; the picture-agreement browser gate does exactly that.
+
+Point clouds draw as retained square polygons. With size attenuation enabled, each footprint projects the point material size and the object's XY scale into the current viewport. With attenuation disabled, the size is in viewport pixels. Indexed draw ranges and optional per-point RGBA apply before depth sorting.

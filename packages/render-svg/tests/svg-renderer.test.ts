@@ -146,7 +146,9 @@ describe("SvgRenderer", () => {
     r.statistics = stats;
     const points = new TestGeometry(new Float32Array(6));
     points.mode = "points";
-    const scene = sceneOf(triangle(), triangle(undefined, points));
+    const skipped = triangle(undefined, points);
+    Object.assign(skipped.material, { kind: "lit" });
+    const scene = sceneOf(triangle(), skipped);
     r.render(scene, views());
     r.render(scene, views());
     expect(stats.drawCalls).toBe(2);
