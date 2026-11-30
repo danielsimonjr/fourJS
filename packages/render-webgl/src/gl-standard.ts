@@ -698,7 +698,13 @@ vec3 indirect = environmentLobe(n,v,diffuseColor*(1.0-0.157*max(max(sheen.r,shee
   } else if (unlitMode == 1) {
     result.a = 1.0;
   }
-  if (alphaMaskEnabled && base.a < alphaCutoff) discard;
+  if (alphaMaskEnabled) {
+    if (alphaCutoff < 0.0) {
+      float edge = -1.0-alphaCutoff;
+      result.a = smoothstep(edge,edge+max(fwidth(base.a),1e-6),base.a);
+      if (result.a == 0.0) discard;
+    } else if (base.a < alphaCutoff) discard;
+  }
   fragColor = result;
 }
 `;
@@ -1588,7 +1594,9 @@ export class StandardProgram implements Disposable {
     program.setBaseColor(
       material.baseColor,
       opacity,
-      material.alphaCutoff,
+      material.alphaToCoverage && material.alphaCutoff != null && !opticalPass
+        ? -1 - material.alphaCutoff
+        : material.alphaCutoff,
       material.vertexColors && vertexColors,
       diffusePass
         ? diffusePass === "color"
@@ -1601,7 +1609,8 @@ export class StandardProgram implements Disposable {
             ? 4
             : 3
           : material.unlit
-            ? material.transparent && material.alphaCutoff == null
+            ? (material.transparent || material.alphaToCoverage) &&
+              material.alphaCutoff == null
               ? 2
               : 1
             : material.toon

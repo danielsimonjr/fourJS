@@ -2,6 +2,7 @@ import { BufferGeometry } from "@fourjs/geometry";
 import {
   ShaderGraphBuilder,
   NodeMaterialBuilder,
+  StandardMaterial,
   UnlitMaterial,
 } from "@fourjs/materials";
 import {
@@ -16,6 +17,7 @@ import {
   renderWebglTextureSlice,
   readWebglTextureSlice,
   registerEffectPipeline,
+  registerStandardPipeline,
   registerNodeMaterialPipeline,
 } from "@fourjs/render-webgl";
 import {
@@ -31,10 +33,57 @@ import {
   resolveWorldTransforms,
 } from "@fourjs/scene";
 
+import * as THREE from "three";
+
+const rampColors = new Float32Array([1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 0]);
+function referenceCoverage() {
+  const renderer = new THREE.WebGLRenderer();
+  const target = new THREE.WebGLRenderTarget(16, 16, { samples: 4 });
+  const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
+  camera.position.z = 2;
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute(
+    "position",
+    new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, -1, 1, 0], 3),
+  );
+  const material = new THREE.MeshBasicMaterial({
+    color: 0xffffff,
+    alphaToCoverage: true,
+  });
+  const scene = new THREE.Scene();
+  scene.add(new THREE.Mesh(geometry, material));
+  const maxima = [];
+  for (const alpha of [0, 0.25, 0.5, 0.75, 1]) {
+    material.opacity = alpha;
+    renderer.setRenderTarget(target);
+    renderer.render(scene, camera);
+    renderer.setRenderTarget(null);
+    const pixels = new Uint8Array(16 * 16 * 4);
+    renderer.readRenderTargetPixels(target, 0, 0, 16, 16, pixels);
+    maxima.push(Math.max(...pixels.filter((_, i) => i % 4 === 0)));
+  }
+  geometry.setAttribute("color", new THREE.BufferAttribute(rampColors, 4));
+  material.vertexColors = true;
+  material.alphaTest = 0.52;
+  material.needsUpdate = true;
+  renderer.setRenderTarget(target);
+  renderer.render(scene, camera);
+  renderer.setRenderTarget(null);
+  const pixels = new Uint8Array(16 * 16 * 4);
+  renderer.readRenderTargetPixels(target, 0, 0, 16, 16, pixels);
+  const ramp = Array.from(pixels.filter((_, i) => i % 4 === 0));
+  material.dispose();
+  geometry.dispose();
+  target.dispose();
+  renderer.dispose();
+  return { maxima, ramp };
+}
+
 async function probe(backend: "webgl" | "webgpu") {
   const renderer =
     backend === "webgl" ? new WebglRenderer() : new WebgpuRenderer();
   registerEffectPipeline();
+  registerStandardPipeline();
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
   await renderer.initialize({ canvas: document.createElement("canvas") });
@@ -154,10 +203,41 @@ async function probe(backend: "webgl" | "webgpu") {
       slice.dispose();
       texture.dispose();
     }
+    const coverage: number[] = [];
+    material.alphaToCoverage = true;
+    for (const alpha of [0, 0.25, 0.5, 0.75, 1]) {
+      material.opacity = alpha;
+      renderer.render(scene, [view], undefined, four);
+      coverage.push(Math.max(...(await read(four))));
+    }
+    material.opacity = 0;
+    renderer.render(scene, [view], undefined, one);
+    const singleSample = Math.max(...(await read(one)));
+    material.alphaToCoverage = false;
+    renderer.render(scene, [view], undefined, four);
+    const disabled = Math.max(...(await read(four)));
+    material.opacity = 1;
+    const cutout = new StandardMaterial({
+      unlit: true,
+      alphaCutoff: 0.52,
+      vertexColors: true,
+      alphaToCoverage: true,
+    });
+    geometry.colors = rampColors;
+    const cutoutScene = new Scene();
+    cutoutScene.add(new Mesh(geometry, cutout));
+    renderer.render(cutoutScene, [view], undefined, four);
+    const ramp = await read(four);
+    cutout.dispose();
     four.resize(8, 8);
     renderer.render(scene, [view], undefined, four);
     const resized = await read(four);
     return {
+      coverage,
+      referenceCoverage: referenceCoverage(),
+      ramp,
+      singleSample,
+      disabled,
       graphCopy,
       nodeEdge,
       binary,

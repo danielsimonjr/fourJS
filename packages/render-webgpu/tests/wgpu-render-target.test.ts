@@ -672,6 +672,18 @@ it("resolves four samples, reuses matching pipelines and rejects unsupported Web
     gpu.reset();
     render();
     expect(gpu.countOf("device.createRenderPipeline")).toBe(0);
+    Object.assign(root.material, { alphaToCoverage: true });
+    render();
+    expect(
+      gpu.callsOf("device.createRenderPipeline").map((c) => c.args[0]),
+    ).toContainEqual(
+      expect.objectContaining({
+        multisample: { count: 4, alphaToCoverageEnabled: true },
+      }),
+    );
+    gpu.reset();
+    render();
+    expect(gpu.countOf("device.createRenderPipeline")).toBe(0);
     target.resize(4, 4);
     render();
     expect(gpu.countOf("texture.destroy")).toBe(3);
