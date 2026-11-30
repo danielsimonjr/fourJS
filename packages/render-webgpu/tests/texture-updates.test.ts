@@ -107,6 +107,7 @@ it("writes sparse layers once and regenerates only their native mip views", () =
     mipmaps: true,
   });
   const initial = cache.acquireResource(t)!;
+  const oldViews = gpu.countOf("texture.createView");
   for (const layer of [2, 0, 2]) t.addLayerUpdate(layer);
   expect(cache.acquireResource(t)!.texture).toBe(initial.texture);
   const writes = gpu.callsOf("queue.writeTexture");
@@ -118,6 +119,14 @@ it("writes sparse layers once and regenerates only their native mip views", () =
       [2, 2, 1],
     ]),
   );
+  expect(
+    gpu
+      .callsOf("texture.createView")
+      .slice(oldViews)
+      .map(
+        (call) => (call.args[1] as { baseArrayLayer: number }).baseArrayLayer,
+      ),
+  ).toEqual([2, 2, 0, 0]);
   const slower = new WgpuTextureCache(gpu.device!);
   slower.acquireResource(t);
   expect(gpu.callsOf("queue.writeTexture").at(-1)!.args[3]).toEqual([2, 2, 3]);

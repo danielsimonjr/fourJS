@@ -34,15 +34,8 @@ export class ArrayTexture extends Texture {
     this.markDirty();
   }
 
-  /** Supplies a byte view of one complete layer without copying the CPU storage. */
-  layerData(layer: number): Uint8Array {
-    const data = this.data!;
-    const stride = data.byteLength / this.depth;
-    return data.subarray(layer * stride, (layer + 1) * stride);
-  }
-
   /** Distinct layers changed since a reader's revision. Null requests a full upload. */
-  getDirtyLayers(since: number): readonly number[] | null {
+  getDirtyLayers(since: number): ReadonlyMap<number, Uint8Array> | null {
     if (
       !Number.isSafeInteger(since) ||
       since < this.#firstVersion ||
@@ -50,6 +43,14 @@ export class ArrayTexture extends Texture {
       this.#firstVersion + this.#layers.length !== this.version
     )
       return null;
-    return [...new Set(this.#layers.slice(since - this.#firstVersion))];
+    const data = this.data!;
+    const stride = data.byteLength / this.depth;
+    const changed = new Map<number, Uint8Array>();
+    for (let i = since - this.#firstVersion; i < this.#layers.length; i++) {
+      const layer = this.#layers[i];
+      if (!changed.has(layer))
+        changed.set(layer, data.subarray(layer * stride, (layer + 1) * stride));
+    }
+    return changed;
   }
 }

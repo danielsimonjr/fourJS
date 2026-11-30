@@ -161,20 +161,24 @@ function glMinFilter(
   filter: string | undefined,
   hasMipmaps: boolean,
 ): number {
-  if (!minFilter) {
+  if (minFilter === undefined) {
+    // A texture — or a test double — that names no minFilter samples both
+    // directions with `filter`, which is what R-30's single field meant and
+    // what this module wrote before this function existed.
     if (!hasMipmaps) return glFilter(filter);
     return filter === "nearest"
       ? GL.NEAREST_MIPMAP_NEAREST
       : GL.LINEAR_MIPMAP_LINEAR;
   }
-  const [within, mipmap, between] = minFilter.split("-");
-  if (!hasMipmaps || !mipmap) return glFilter(within);
-  // GL encodes the within-level filter in bit 0 and between-level filter in bit 1.
-  return (
-    GL.NEAREST_MIPMAP_NEAREST +
-    (within === "linear" ? 1 : 0) +
-    (between === "linear" ? 2 : 0)
-  );
+  if (!hasMipmaps) {
+    return minFilter.startsWith("nearest") ? GL.NEAREST : GL.LINEAR;
+  }
+  if (minFilter === "nearest") return GL.NEAREST;
+  if (minFilter === "nearest-mipmap-nearest") return GL.NEAREST_MIPMAP_NEAREST;
+  if (minFilter === "linear-mipmap-nearest") return GL.LINEAR_MIPMAP_NEAREST;
+  if (minFilter === "nearest-mipmap-linear") return GL.NEAREST_MIPMAP_LINEAR;
+  if (minFilter === "linear-mipmap-linear") return GL.LINEAR_MIPMAP_LINEAR;
+  return GL.LINEAR;
 }
 
 /** Everything one cached texture needs at draw time. */
@@ -278,6 +282,7 @@ export class TextureCache {
   #acquire(texture: CacheableTexture, any: boolean): TextureRecord | null {
     if (this.#disposed) return null;
     if (!any && glTarget(texture.dimension) !== GL.TEXTURE_2D) return null;
+    const gl = this.#gl;
     const existing = this.#records.get(texture.id);
     if (existing !== undefined) {
       if (existing.version === texture.version) {
@@ -288,11 +293,9 @@ export class TextureCache {
       if (
         !texture.disposed &&
         texture.data !== null &&
-        ((region && this.#gl.texSubImage2D) ||
-          (layers && this.#gl.texSubImage3D)) &&
+        ((region && gl.texSubImage2D) || (layers && gl.texSubImage3D)) &&
         existing.state === textureState(texture)
       ) {
-        const gl = this.#gl;
         const half = texture.format === "rgba16float";
         const bytesPerTexel = textureTexelBytes(texture.format);
         const target = existing.target,
@@ -304,7 +307,7 @@ export class TextureCache {
         gl.bindTexture(target, existing.texture);
         withTightRows(gl, bytesPerTexel, () => {
           if (layers) {
-            for (const layer of layers)
+            for (const [layer, bytes] of layers)
               gl.texSubImage3D!(
                 target,
                 0,
@@ -316,10 +319,10 @@ export class TextureCache {
                 1,
                 format,
                 type,
-                pixels(texture.layerData!(layer)),
+                pixels(bytes),
               );
-          } else if (region) {
-            const { x, y, width, height } = region;
+          } else {
+            const { x, y, width, height } = region!;
             const rowBytes = width * bytesPerTexel;
             const packed = new Uint8Array(rowBytes * height);
             for (let row = 0; row < height; row++) {
@@ -348,7 +351,7 @@ export class TextureCache {
         this.#records.set(texture.id, updated);
         return updated;
       }
-      this.#gl.deleteTexture(existing.texture);
+      gl.deleteTexture(existing.texture);
       this.#records.delete(texture.id);
     }
 

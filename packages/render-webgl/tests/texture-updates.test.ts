@@ -120,6 +120,11 @@ it("transfers only distinct requested layers and falls back when subimage suppor
     [0, 1, data.slice(0, 16)],
   ]);
   expect(gl.texImage3D).toHaveBeenCalledTimes(1);
+  cache.forget();
+  t.addLayerUpdate(0);
+  expect(cache.acquireResource(t)!.texture).not.toBe(first.texture);
+  expect(gl.texImage3D).toHaveBeenCalledTimes(2);
+  expect(sub).toHaveBeenCalledTimes(2);
   gl.texSubImage3D = undefined;
   t.addLayerUpdate(0);
   expect(cache.acquireResource(t)!.texture).not.toBe(first.texture);

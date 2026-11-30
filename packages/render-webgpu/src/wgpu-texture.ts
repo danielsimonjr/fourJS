@@ -689,10 +689,10 @@ export class WgpuTextureCache {
       ) {
         const bytesPerTexel = textureTexelBytes(texture.format);
         if (layers) {
-          for (const layer of layers)
+          for (const [layer, bytes] of layers)
             this.#device.queue.writeTexture(
               { texture: existing.texture, origin: [0, 0, layer] },
-              texture.layerData!(layer),
+              bytes,
               {
                 bytesPerRow: texture.width * bytesPerTexel,
                 rowsPerImage: texture.height,
@@ -719,7 +719,7 @@ export class WgpuTextureCache {
             texture.height,
             existing.levels,
             layers ? texture.depth : 1,
-            layers ?? undefined,
+            layers ? [...layers.keys()] : undefined,
           );
         const updated = { ...existing, version: texture.version };
         this.#states.set(updated, textureState(texture));
