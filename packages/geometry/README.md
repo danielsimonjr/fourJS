@@ -131,7 +131,7 @@ texture coordinates and indexed triangles from the supplied function.
 
 The GLB hierarchy exporter accepts named transform channels with STEP, LINEAR or CUBICSPLINE interpolation. Each animation target uses local translation, rotation and scale. Time accessors store their first and last sample and are independent of vertex buffers.
 
-`mergeGeometries(meshes)` combines compatible geometry streams in draw order. Pass `true` as a second argument to assign one material group per source mesh.
+`mergeGeometries(meshes)` combines compatible geometry streams in draw order. Pass `true` as a second argument to assign one material group per source mesh, or `"preserve"` to retain each source’s material intervals within its draw span.
 It offsets indices, preserves unindexed output for all-unindexed inputs, and
 copies all base, skin and morph attributes. For skinned meshes, supply geometry
 whose joint indices refer to the same palette.
@@ -284,6 +284,11 @@ Pass a curve with arc-length `getPointAt` and unit `getTangentAt` samples to `ro
 ### Sculpt strokes
 
 Use `sculptGeometry(mesh, center, radius, stroke)` to deform vertices inside a local-space sphere. Pass a local eye-to-surface direction as the fifth argument to affect only front-facing or grazing vertices. Use `selectSculptSurface` to inspect the selected indices, center and average normal before editing. A drag stroke takes an `offset` vector. A brush stroke takes a unit `normal` and signed `strength` to raise or lower the surface along that direction. A crease pinches toward the stroke center while its signed strength raises or lowers the ridge. Flatten takes a unit normal and a `planePoint`, with the sign of the strength selecting the side to flatten. Inflate strokes move each vertex along its own normal and generate missing normals from the surface. Inflate, pinch and scale strokes take a signed `strength`. Smooth strokes average adjacent vertices from a single pre-stroke snapshot and follow boundary neighbors at open edges. The operation refreshes normals when positions change and returns the number of edited vertices.
+
+Use `extrudeGeometry({ shapes: [{ outline, holes }, { outline: otherOutline }], depth })`
+to build disconnected solids in one mesh. Each profile uses the shared extrusion options
+and contributes its own cap (slot 0) and wall (slot 1) draw ranges. An empty profile
+list produces an empty mesh.
 
 Use `extrudeGeometry({ shape, holes, extrudePath, steps })` to sweep a profile along
 a distance-parameterized curve such as a motion `ArcLengthPath`. Each cross-section
