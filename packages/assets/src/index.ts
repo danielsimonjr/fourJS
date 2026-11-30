@@ -114,6 +114,7 @@ export type {
   GltfSceneRecord,
   GltfSkinRecord,
 } from "./gltf.js";
+export type { GltfMeshoptDecoder } from "./gltf-meshopt.js";
 export { GltfAsset, createGltfLoader } from "./gltf.js";
 export { decodeGltfGaussianSplats } from "./gltf-gaussian-splats.js";
 export type {
@@ -188,6 +189,11 @@ export {
   type PcdLoaderOptions,
 } from "./pcd.js";
 export { createIesLoader, type IesProfile } from "./ies.js";
+export {
+  createPdbLoader,
+  type PdbAsset,
+  type PdbLoaderOptions,
+} from "./pdb.js";
 export {
   createXyzLoader,
   type XyzAsset,
