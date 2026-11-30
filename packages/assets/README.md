@@ -44,6 +44,7 @@ Use `propertyNames` to map vendor field names to their PLY equivalents before de
 - **Content hashing (§76)** — `load(url, loader, { hashContent: true })` records a hash readable through `contentHash(url, loader)`; `{ expectedHash }` verifies it and **refuses** a mismatch (`context.reason === "hash-mismatch"`), which is the §96 integrity feature. SHA-256 over `crypto.subtle` by default, overridable through `digest`; `canHashContent` reports whether the runtime has one, and a hash that cannot be computed refuses rather than passes. See `src/content-hash.ts` for the algorithm argument.
 - **The §79 manifest** — `manifestLoader` / `parseAssetManifest` (a manifest is untrusted content too), `loadFromManifest(assets, manifest, key, loader)` resolving logical key → URL → verified bytes, and `manifestUrl` for the matching `release`.
 - **Loaders** — `textLoader`, `jsonLoader`, `binaryLoader`, `createImageLoader` (over an injectable `ImageDecodeLike`), and `createTextureLoader`; `AssetLoader` is the contract a custom loader implements.
+- **COLLADA geometry libraries** — `createColladaMeshLoader()` reads triangles, lines, triangle fans, triangle and line strips, and simple polygons and polygon lists in authored coordinates from DAE files. Draws retain their geometry ID, material symbol and separate float attribute streams, including numbered texture-coordinate and color sets.
 - **VTK surface geometry** — `createVtkLoader()` reads classic ASCII and big-endian binary POLYDATA, plus single-piece XML PolyData with inline ASCII, binary, or appended base64 arrays. Compressed VTP uses the host deflate `DecompressionStream`. Polygon fans and alternating triangle strips produce native triangles. The loader preserves point normals, UVs and legacy RGB/RGBA colors, and expands cell attributes across triangle corners. Encoded and decoded limits default to 64 MiB.
 - **PLY geometry** — `createPlyLoader()` reads ASCII and both binary byte orders. Polygon faces produce triangle geometry and vertex-only files produce point clouds. It preserves normals, texture coordinates and linear RGBA vertex or face colors. Face-local texture coordinates expand triangle corners. Configure `maximumBytes` and `maximumDecodedBytes` to bound encoded input and typed-array storage.
 - **Radiance environments** — `createRgbeLoader()` decodes RGBE scanlines into bottom-row-first linear float32 RGBA and retains header exposure and gamma as metadata. `exportRgbe(image)` writes native linear RGBA floats back to a Radiance HDR file, preserving row orientation and metadata. Negative or oversized radiance raises a range error. Alpha is discarded. `equirectangularToCube(image, { faceSize })` bilinearly samples a full-sphere panorama into six packed float faces in +X, -X, +Y, -Y, +Z, -Z order. The longitude seam wraps and the poles clamp. The input and output byte limits default to 64 MiB.
@@ -148,6 +149,10 @@ Tiled, multipart, deep, subsampled and other compression modes are unsupported.
 ## Meshopt-compressed glTF buffer views
 
 Pass `MeshoptDecoder` from `meshoptimizer/decoder` as `createGltfLoader({ meshoptDecoder: MeshoptDecoder })` to read `KHR_meshopt_compression` and `EXT_meshopt_compression`. Decoded bytes flow through the usual geometry, skin, animation and image accessors. The loader uses available fallback data for optional compression when the decoder is omitted or unsupported. `maximumDecodedBytes` caps the sum of decoded views in a document and defaults to `maximumBytes` for meshopt.
+
+## Instanced glTF meshes
+
+The glTF loader decodes `EXT_mesh_gpu_instancing` node transforms, instance colors and application-defined attributes. Integer rotation accessors use their normalized values.
 
 ## Quantized glTF meshes
 
@@ -280,6 +285,8 @@ edges are unsupported. AMF names may combine escaped XML text and literal CDATA 
 ## TIFF images
 
 `createTiffTextureLoader()` reads the first image of classic TIFF files. It supports tiled and stripped storage, separate planes, grayscale, RGB, palette and CMYK pixels, associated alpha, and 1–16-bit unsigned integer samples. Raw, PackBits, LZW and Deflate blocks are supported, including horizontal prediction and image orientation.
+
+For TIFF compression 7, pass a JPEG-to-RGBA8 decoder as `decodeJpeg`. The loader joins any shared JPEG tables and verifies the JPEG block dimensions before calling the decoder. Grayscale and YCbCr JPEG blocks are supported.
 
 ## DDS textures
 

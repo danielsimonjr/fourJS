@@ -1,0 +1,20 @@
+import type { SceneLights } from "@fourjs/render";
+import type {
+  GpuBindGroupEntry,
+  GpuBindGroupLayoutEntry,
+  GpuDevice,
+} from "./webgpu-device.js";
+/** Native operations installed by the optional IES renderer extension. */
+export interface WgpuIesLighting {
+  readonly layout: readonly GpuBindGroupLayoutEntry[];
+  shader(source: string): string;
+  entries(device: GpuDevice): readonly GpuBindGroupEntry[];
+  update(device: GpuDevice, lights: SceneLights): boolean;
+  release(device: GpuDevice): void;
+}
+/** Installed photometric pipeline, shared by the shaded material families. */
+export let wgpuIes: WgpuIesLighting | undefined;
+/** Registers the photometric light operations before renderer initialization. */
+export function setWgpuIes(value: WgpuIesLighting): void {
+  wgpuIes = value;
+}

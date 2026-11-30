@@ -48,6 +48,7 @@
  * double small enough to be read in one sitting.
  */
 
+import { glIesShader } from "./gl-ies-shader.js";
 import { FourError, type Disposable } from "@fourjs/core";
 import { Matrix3, type Matrix4, type Vector3 } from "@fourjs/math";
 import { MAX_LIGHT_SLOTS, type SceneLights } from "@fourjs/render";
@@ -1106,7 +1107,7 @@ const float rectNodes[4] = float[4](-0.8611363, -0.3399810, 0.3399810, 0.8611363
 const float rectWeights[4] = float[4](0.3478548, 0.6521452, 0.6521452, 0.3478548);
 
 vec3 punctualIrradiance(int i, vec3 p, out vec3 l) {
-  if (punctualParams[i].w > 1.5) {
+  if (punctualParams[i].w > 1.5 && punctualParams[i].w < 2.5) {
     l = -punctualDirection[i];
     return punctualColor[i];
   }
@@ -1594,14 +1595,13 @@ export class ShadowUniforms {
    * shadowed frame never mentions the unit.
    */
   uploadView(lights: SceneLights): void {
-    if (!lights.hasShadow) {
-      return;
-    }
+    if (!lights.hasShadow && !lights.iesMaps?.some(Boolean)) return;
     const gl = this.#gl;
     if (!this.#samplerUploaded) {
       gl.uniform1i(this.#locations[1], SHADOW_TEXTURE_UNIT);
       this.#samplerUploaded = true;
     }
+    if (!lights.hasShadow) return;
     matrixScratch.set(lights.shadowMatrix.elements);
     gl.uniformMatrix4fv(this.#locations[2], false, matrixScratch);
     gl.uniform1f(this.#locations[3], lights.shadowBias);
@@ -1993,6 +1993,7 @@ export function createLinkedProgram(
     )
       fragmentSource = fogFragment(fragmentSource);
   }
+  if (glIesShader) fragmentSource = glIesShader(fragmentSource);
   if (fragmentSource.includes(SHADOW_ATLAS_MARKER)) {
     fragmentSource = withShadowAtlas(fragmentSource);
   }
