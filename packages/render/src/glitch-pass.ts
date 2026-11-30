@@ -1,3 +1,4 @@
+import { SeededRandom } from "@fourjs/core";
 import {
   ShaderGraphBuilder,
   type ShaderGraph,
@@ -87,10 +88,12 @@ export class GlitchPass {
   readonly #map: Texture;
   #frame = 0;
   #trigger: number;
-  constructor(
-    size = 64,
-    private readonly random: () => number = Math.random,
-  ) {
+  private readonly random: () => number;
+  constructor(size = 64, random: number | (() => number) = 0) {
+    if (typeof random === "number") {
+      const stream = new SeededRandom(random);
+      this.random = () => stream.nextFloat01();
+    } else this.random = random;
     if (!Number.isSafeInteger(size) || size < 1)
       throw new RangeError("Displacement size must be a positive integer.");
     const data = new Uint8Array(size * size * 4);
