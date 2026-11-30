@@ -8,7 +8,14 @@ import type { ThreeGeometryAsset } from "@fourjs/geometry";
 import { parseObjectGeometry } from "./three-primitive.js";
 import { Matrix4 } from "@fourjs/math";
 import { Mesh } from "@fourjs/render";
-import { Group, MorphWeights, Node, Scene, restoreNodeId } from "@fourjs/scene";
+import {
+  Group,
+  LOD,
+  MorphWeights,
+  Node,
+  Scene,
+  restoreNodeId,
+} from "@fourjs/scene";
 import {
   parseThreeMaterial,
   type ThreeMaterialAsset,
@@ -106,6 +113,7 @@ export function parseThreeObject(
     materials = new Map<string, ThreeMaterialAsset>(),
     animations = new Map<string, ThreeAnimationClip>(),
     nodeAnimations = new Map<Node, readonly ThreeAnimationClip[]>(),
+    lodLevels = new Map<LOD, unknown[]>(),
     morphNames = new Map<Node, Doc>();
   const meshes: Mesh<
     ThreeMaterialAsset["material"] | readonly ThreeMaterialAsset["material"][]
@@ -160,6 +168,13 @@ export function parseThreeObject(
         case "Group":
           node = new Group();
           break;
+        case "LOD": {
+          const lod = new LOD();
+          lod.autoUpdate = d.autoUpdate !== false;
+          lodLevels.set(lod, records(d.levels));
+          node = lod;
+          break;
+        }
         case "Mesh": {
           const { geometry } = byId(geometries, d.geometry),
             resolve = (k: unknown) => byId(materials, k).material;
@@ -210,6 +225,25 @@ export function parseThreeObject(
       const children = records(d.children);
       for (let i = children.length - 1; i >= 0; i--)
         todo.push({ value: children[i], parent: node });
+    }
+    for (const [lod, levels] of lodLevels) {
+      for (const entry of levels) {
+        const level = doc(entry);
+        const child = byId(nodes, level.object);
+        if (child.parent !== lod)
+          throw new RangeError(
+            "Three LOD level must reference a direct child.",
+          );
+        lod.addLevel(
+          child,
+          finite(level.distance),
+          finite(level.hysteresis ?? 0),
+        );
+        // Three serializes visibility from its last camera update. Native LOD
+        // selects per view, so an inactive serialized level must remain drawable.
+        if (!lod.autoUpdate && child.visible) lod.initialLevel ??= child;
+        if (levels.length > 1) child.visible = true;
+      }
     }
     const sceneRoot = root!;
     return {
