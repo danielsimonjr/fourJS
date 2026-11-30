@@ -94,6 +94,9 @@ export async function probeIesLight(backend: "webgl" | "webgpu") {
     ].map(([x, y]) => bytes[(33 * y + x) * 4]);
   };
   try {
+    lamp.iesMap = radial;
+    const initialRadial = await sample();
+    lamp.iesMap = map;
     const first = await sample();
     lamp.rotation.set(0, 0, 1, 0);
     const rotated = await sample();
@@ -113,7 +116,32 @@ export async function probeIesLight(backend: "webgl" | "webgpu") {
     standard.visible = true;
     receiver.visible = false;
     const pbr = await sample();
-    return { first, rotated, symmetric, analytic, emptyShadow, shadow, pbr };
+    standard.visible = false;
+    receiver.visible = true;
+    lamp.intensity = 0.5;
+    const second = new SpotLight({ iesMap: radial, intensity: 0.5 });
+    second.position.copy(lamp.position);
+    scene.add(second);
+    const combined = await sample();
+    second.iesMap = map;
+    const shared = await sample();
+    second.iesMap = radial;
+    radial.data!.fill(0);
+    radial.markDirty();
+    const updated = await sample();
+    return {
+      initialRadial,
+      first,
+      rotated,
+      symmetric,
+      analytic,
+      emptyShadow,
+      shadow,
+      pbr,
+      combined,
+      shared,
+      updated,
+    };
   } finally {
     renderer.dispose();
     target.dispose();

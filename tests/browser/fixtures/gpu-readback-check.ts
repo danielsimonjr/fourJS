@@ -105,6 +105,14 @@ export function registerGpuReadbackTest(): void {
     expect(r.first[3]).toBeLessThan(27);
     expect(r.rotated[1]).toBe(r.first[2]);
     expect(r.rotated[2]).toBe(r.first[1]);
+    expect(r.initialRadial).toEqual(r.symmetric);
+    expect(r.shared).toEqual(r.first);
+    for (let i = 0; i < r.first.length; i++) {
+      expect(
+        Math.abs(r.combined[i] - (r.first[i] + r.symmetric[i]) / 2),
+      ).toBeLessThanOrEqual(1);
+      expect(Math.abs(r.updated[i] - r.first[i] / 2)).toBeLessThanOrEqual(1);
+    }
     expect(r.symmetric[0]).toBe(255);
     expect(r.symmetric[1]).toBe(r.symmetric[2]);
     expect(r.analytic.slice(1)).toEqual([0, 0, 0]);
