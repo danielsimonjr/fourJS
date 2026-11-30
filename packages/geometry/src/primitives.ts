@@ -112,7 +112,7 @@ export interface RingGeometryOptions {
   phiSegments?: number;
   /** Starting angle counter-clockwise from +X. Defaults to zero. */
   thetaStart?: number;
-  /** Positive sweep angle. Defaults to a full turn. */
+  /** Signed sweep angle in radians. Defaults to a full turn. */
   thetaLength?: number;
 }
 
@@ -137,12 +137,9 @@ export function ringGeometry(
   const start = options.thetaStart ?? 0;
   if (!Number.isFinite(start))
     throw new RangeError("thetaStart must be finite.");
-  const sweep = requirePositive(
-    "thetaLength",
-    options.thetaLength ?? 2 * Math.PI,
-  );
-  if (sweep > 2 * Math.PI)
-    throw new RangeError("thetaLength must be at most one turn.");
+  const sweep = options.thetaLength ?? 2 * Math.PI;
+  if (!Number.isFinite(sweep))
+    throw new RangeError("thetaLength must be finite.");
 
   const vertexCount = (columns + 1) * (rows + 1);
   const positions = new Float32Array(vertexCount * 3);

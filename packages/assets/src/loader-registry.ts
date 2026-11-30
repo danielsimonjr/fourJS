@@ -16,7 +16,7 @@
  * name resolves to depend on install order, and that is not reproducible
  * (§33).
  *
- * No `unregister`. The capability token is therefore not revocable.
+ * Named registrations persist. URL handlers can be removed by their pattern identity.
  */
 
 import { FourError } from "@fourjs/core";
@@ -34,6 +34,30 @@ export type RegisteredAssetLoader = AssetLoader<unknown>;
  */
 export class AssetLoaderRegistry {
   readonly #loaders = new Map<string, RegisteredAssetLoader>();
+
+  readonly #handlers: { pattern: RegExp; loader: RegisteredAssetLoader }[] = [];
+
+  /** Adds an ordered URL rule. The first matching rule supplies the loader. */
+  addHandler(pattern: RegExp, loader: RegisteredAssetLoader): this {
+    this.#handlers.push({ pattern, loader });
+    return this;
+  }
+
+  /** Removes the first registration of this exact pattern object. */
+  removeHandler(pattern: RegExp): this {
+    const index = this.#handlers.findIndex((rule) => rule.pattern === pattern);
+    if (index >= 0) this.#handlers.splice(index, 1);
+    return this;
+  }
+
+  /** Selects a loader for a URL. Global expressions restart at zero on each lookup. */
+  getHandler(url: string): RegisteredAssetLoader | null {
+    for (const { pattern, loader } of this.#handlers) {
+      if (pattern.global) pattern.lastIndex = 0;
+      if (pattern.test(url)) return loader;
+    }
+    return null;
+  }
 
   /**
    * Registers `loader` under `name`. Returns `this` so registrations chain.

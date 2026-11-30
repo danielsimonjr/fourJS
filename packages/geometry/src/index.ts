@@ -79,6 +79,10 @@ export {
   dodecahedronGeometry,
   polyhedronGeometry,
 } from "./polyhedron.js";
+export {
+  spherePatchGeometry,
+  type SpherePatchGeometryOptions,
+} from "./sphere-patch.js";
 export type { TorusKnotGeometryOptions } from "./torus-knot.js";
 export { torusKnotGeometry } from "./torus-knot.js";
 export type {
@@ -158,6 +162,10 @@ export {
   polygonGeometry2D,
   ringGeometry,
 } from "./primitives.js";
+export {
+  segmentedBoxGeometry,
+  type SegmentedBoxGeometryOptions,
+} from "./segmented-box.js";
 export { geometryMemoryBytes, liveGeometryCount } from "./resource-memory.js";
 export type {
   Point2D,

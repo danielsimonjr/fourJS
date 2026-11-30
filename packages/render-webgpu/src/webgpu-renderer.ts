@@ -2152,8 +2152,7 @@ export class WebgpuRenderer implements Renderer {
           state.activeTarget = activeTarget;
           state.statistics = statistics;
           state.lights = hasNodeLights ? sceneLights : null;
-          state.shadowGroup =
-            sceneLights.shadowCascadeCount > 0 ? shadowGroup : null;
+          state.shadowGroup = sceneLights.hasShadow ? shadowGroup : null;
           state.lightOffset = lightBase;
           state.eyeX = viewEye[12];
           state.eyeY = viewEye[13];

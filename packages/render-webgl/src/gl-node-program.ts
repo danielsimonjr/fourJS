@@ -117,6 +117,8 @@ export interface EmittedNodeShader {
   readonly domain: ShaderDomain;
   /** Whether the surface fragment reads directional shadow visibility. */
   readonly directionalShadow?: true;
+  /** The graph selects a directional shadow other than the primary light. */
+  readonly selectedSun?: true;
   readonly uniformBlock?: boolean;
   readonly vertex: string;
   readonly fragment: string;
@@ -250,6 +252,7 @@ function nodeExpression(
   uniformBlock: boolean,
   types: readonly ShaderValueType[],
   defines: Readonly<Record<string, boolean>> | undefined,
+  selectedSun: boolean,
 ): string {
   switch (node.kind) {
     case "constant":
@@ -261,7 +264,7 @@ function nodeExpression(
       if (uniformBlock && node.type === "vec3") return `u_${node.name}.xyz`;
       return uniformReadExpression(node.name, node.type);
     case "directionalShadow":
-      return `(useShadow ? shadowFactor(n${node.position}, n${node.normal}) : 1.0)`;
+      return `(useShadow ? ${selectedSun ? `selectedSun(${node.lightIndex ?? 0}, ` : "shadowFactor("}n${node.position}, n${node.normal}) : 1.0)`;
     case "matcapUv":
       return `matcapUv(n${String(node.position)}, n${String(node.normal)}, n${String(node.eye)})`;
     case "customAttribute":
@@ -399,6 +402,7 @@ function emitLocals(
   analysis: ShaderGraphAnalysis,
   reachable: readonly boolean[],
   stage: "vertex" | "fragment",
+  selectedSun = false,
 ): string {
   let out = "";
   for (let index = 0; index < graph.nodes.length; index += 1) {
@@ -411,6 +415,7 @@ function emitLocals(
       graph.uniformTransport === "std140",
       analysis.nodeTypes,
       graph.defines,
+      selectedSun,
     );
     out += `  ${analysis.nodeTypes[index]} n${String(index)} = ${expression};\n`;
   }
@@ -698,13 +703,42 @@ vec2 matcapUv(vec3 position, vec3 normal, vec3 eye) {
 }
 `;
   }
+  const selectedSun = graph.nodes.some(
+    (n, i) =>
+      analysis.colorReachable[i] &&
+      n.kind === "directionalShadow" &&
+      n.lightIndex,
+  );
+  if (selectedSun)
+    fragment += "#define FOUR_SELECTED_SUN\nuniform vec4 nodeSunSettings[4];\n";
   if (analysis.reflection.directionalShadow)
     fragment += "#define FOUR_DIRECTIONAL_NODE\n" + SHADOW_GLSL;
+  if (selectedSun)
+    fragment += `
+    float selectedSun(int ordinal, vec3 p, vec3 n) {
+      vec4 settings = nodeSunSettings[ordinal];
+      if (settings.w == 0.0) return shadowFactor(p,n);
+      #ifdef FOUR_EXTRA_SUN_MAPS
+      if (settings.w > 0.0 && shadowExtended) {
+        int slot = int(settings.w)-1;
+        int first = int(shadowPunctualSlot[slot/4][slot%4])-1;
+        if (first >= 0) return extraSunVisibility(settings.xyz,first,p,n);
+      }
+      #endif
+      return 1.0;
+    }
+  `;
   if (rule?.hash) fragment += ALPHA_HASH_GLSL + "\n";
   fragment += emitLightDeclarations(analysis.reflection.lights);
   fragment += analysis.reflection.textures.map(samplerDeclaration).join("");
   fragment += "\nout vec4 fragColor;\n\nvoid main() {\n";
-  fragment += emitLocals(graph, analysis, analysis.colorReachable, "fragment");
+  fragment += emitLocals(
+    graph,
+    analysis,
+    analysis.colorReachable,
+    "fragment",
+    selectedSun,
+  );
   fragment += `  vec4 c = n${String(graph.color)};\n`;
   if (rule) {
     fragment += "  float alpha = c.a * opacity;\n";
@@ -724,6 +758,7 @@ vec2 matcapUv(vec3 position, vec3 normal, vec3 eye) {
     ...(analysis.reflection.directionalShadow && {
       directionalShadow: true as const,
     }),
+    ...(selectedSun && { selectedSun: true as const }),
     ...(tangentFrame && { tangentFrame: true }),
     ...(custom.length ? { customAttributes: custom } : {}),
     ...(graph.uniformTransport === "std140" &&
@@ -774,6 +809,8 @@ export class GlNodeProgram implements NodeMaterialProgram, Disposable {
   /** Whether the graph reads the §68 light block (the renderer then calls {@link setLights}). */
   readonly usesLights: boolean;
   readonly #shadow?: ShadowUniforms;
+  readonly #selectedSun?: GlUniformLocation;
+  readonly #sunSettings?: Float32Array;
   #shadowStamp = -2;
 
   readonly #lightBindings: readonly LightBinding[];
@@ -830,8 +867,22 @@ export class GlNodeProgram implements NodeMaterialProgram, Disposable {
     try {
       this.#gl = gl;
       this.#tangentFrame = !!emitted.tangentFrame;
-      if (emitted.directionalShadow)
-        this.#shadow = ShadowUniforms.resolve(gl, program, "node-material");
+      if (emitted.directionalShadow) {
+        if (emitted.selectedSun) {
+          this.#selectedSun = requireUniform(
+            gl,
+            program,
+            "nodeSunSettings[0]",
+            "node-material",
+          );
+          this.#sunSettings = new Float32Array(16);
+        }
+        this.#shadow = ShadowUniforms.resolve(
+          gl,
+          program,
+          this.#selectedSun ? "selected-sun-node" : "node-material",
+        );
+      }
       if (emitted.customAttributes)
         this.#named = new GlNamedAttributes(
           gl,
@@ -1038,8 +1089,23 @@ export class GlNodeProgram implements NodeMaterialProgram, Disposable {
 
   setMaterial(material: NodeItemMaterial, lights?: SceneLights): void {
     if (this.#shadow) {
-      const receiving = !!lights && lights.shadowCascadeCount > 0;
+      const receiving =
+        !!lights &&
+        (this.#selectedSun ? lights.hasShadow : lights.shadowCascadeCount > 0);
       if (receiving && this.#shadowStamp !== this.viewStamp) {
+        if (this.#selectedSun && this.#sunSettings) {
+          this.#sunSettings.fill(-1);
+          this.#sunSettings[3] = 0;
+          let offset = 4;
+          for (let i = 0; i < lights.punctualCount; i++) {
+            if (lights.punctualParams[i * 4 + 3] !== 2) continue;
+            for (let j = 0; j < 3; j++)
+              this.#sunSettings[offset + j] = lights.punctualParams[i * 4 + j];
+            this.#sunSettings[offset + 3] = i + 1;
+            offset += 4;
+          }
+          this.#gl.uniform4fv(this.#selectedSun, this.#sunSettings);
+        }
         this.#shadow.uploadView(lights);
         this.#shadowStamp = this.viewStamp;
       }

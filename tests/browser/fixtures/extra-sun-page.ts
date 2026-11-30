@@ -54,7 +54,19 @@ export async function probeExtraSun(backend: "webgl" | "webgpu") {
     b.attribute("normal"),
   );
   b.output.color = b.vec4(shadow, shadow, shadow, 1);
-  const nodeMaterial = b.build(),
+  const nodeMaterial = b.build();
+  const secondary = b.directionalShadow(
+    b.attribute("position"),
+    b.attribute("normal"),
+    1,
+  );
+  const missing = b.directionalShadow(
+    b.attribute("position"),
+    b.attribute("normal"),
+    3,
+  );
+  b.output.color = b.vec4(shadow, secondary, missing, 1);
+  const selected = b.build(),
     material = new LitMaterial({ color: [1, 1, 1, 1] }),
     hidden = new UnlitMaterial({
       shadowSide: "double",
@@ -109,7 +121,20 @@ export async function probeExtraSun(backend: "webgl" | "webgpu") {
     primary.castShadow = false;
     receiver.material = nodeMaterial;
     const node = await sample();
-    return { first, moved, both, primaryOnly, node };
+    receiver.material = selected;
+    const secondaryNode = await sample();
+    primary.castShadow = true;
+    sun.castShadow = false;
+    const primaryNode = await sample();
+    return {
+      first,
+      moved,
+      both,
+      primaryOnly,
+      node,
+      secondaryNode,
+      primaryNode,
+    };
   } finally {
     renderer.dispose();
     target.dispose();
@@ -117,6 +142,7 @@ export async function probeExtraSun(backend: "webgl" | "webgpu") {
     half.dispose();
     material.dispose();
     nodeMaterial.dispose();
+    selected.dispose();
     hidden.dispose();
   }
 }

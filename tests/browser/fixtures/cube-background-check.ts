@@ -261,6 +261,16 @@ export function registerCubeBackgroundTest(): void {
             JSON.stringify(reference),
           ).toBeLessThanOrEqual(2);
     }
+    for (const [selected, upstream] of [
+      [r.secondaryNode, reference[1]],
+      [r.primaryNode, reference[3]],
+    ]) {
+      for (let side = 0; side < 2; side++) {
+        expect(selected[side].slice(0, 2)).toEqual(
+          upstream[side].slice(0, 2).map((value) => (value === 0 ? 0 : 255)),
+        );
+      }
+    }
     const red = [204, 0, 0],
       green = [0, 179, 0],
       yellow = [204, 179, 0],
@@ -270,6 +280,20 @@ export function registerCubeBackgroundTest(): void {
       [r.moved, [yellow, red]],
       [r.both, [yellow, black]],
       [r.primaryOnly, [yellow, green]],
+      [
+        r.secondaryNode,
+        [
+          [255, 255, 255],
+          [255, 0, 255],
+        ],
+      ],
+      [
+        r.primaryNode,
+        [
+          [255, 255, 255],
+          [0, 255, 255],
+        ],
+      ],
       [
         r.node,
         [

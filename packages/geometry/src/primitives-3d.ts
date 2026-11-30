@@ -121,6 +121,8 @@ export interface CylinderGeometryOptions extends TaperedGeometryOptions {
 
 /** Options of {@link capsuleGeometry}. */
 export interface CapsuleGeometryOptions {
+  /** Subdivisions along the cylindrical body. Defaults to one. */
+  heightSegments?: number;
   /** Radius of the cylindrical middle and of both hemispherical caps; 0.5. */
   radius?: number;
   /**
@@ -508,8 +510,7 @@ export function coneGeometry(
  * ```
  *
  * The whole surface is **one grid**, hemispheres and cylinder alike: the
- * cylindrical band is simply the pair of rings whose normals are exactly
- * radial, so there is no seam ring to weld, no duplicated vertices at the
+ * cylindrical bands share their end rings and have radial normals, so there is no seam ring to weld, no duplicated vertices at the
  * tangency, and one uv chart over the lot. Normals are analytic — radial about
  * the *cap centre* on a hemisphere and about the *axis* on the cylinder — which
  * is what makes the tangent circle shade continuously.
@@ -539,7 +540,12 @@ export function capsuleGeometry(
   );
 
   const halfHeight = height / 2;
-  const rowCount = 2 * (capSegments + 1);
+  const heightSegments = requireSegments(
+    "heightSegments",
+    options.heightSegments ?? 1,
+    1,
+  );
+  const rowCount = 2 * capSegments + heightSegments + 1;
   const stride = columns + 1;
   const vertexCount = rowCount * stride;
   const positions = new Float32Array(vertexCount * 3);
@@ -547,17 +553,15 @@ export function capsuleGeometry(
   const uvs = new Float32Array(vertexCount * 2);
 
   for (let row = 0; row < rowCount; row += 1) {
-    // Rows 0…capSegments sweep the bottom hemisphere from its pole to the
-    // tangency; rows capSegments+1…2·capSegments+1 sweep the top one from its
-    // tangency to its pole. The two middle rows share a radius and a radial
-    // normal, which *is* the cylinder.
-    const bottom = row <= capSegments;
-    const step = bottom ? row : row - (capSegments + 1);
-    const angle = bottom
-      ? -Math.PI / 2 + (Math.PI / 2) * (step / capSegments)
-      : (Math.PI / 2) * (step / capSegments);
+    // The body has a constant radius. Only the two hemispheres tilt the normal.
+    const bodyStep = Math.min(heightSegments, Math.max(0, row - capSegments));
+    const capStep = row - capSegments - bodyStep;
+    const angle = (Math.PI / 2) * (capStep / capSegments);
     const rowRadius = radius * Math.cos(angle);
-    const y = (bottom ? -halfHeight : halfHeight) + radius * Math.sin(angle);
+    const y =
+      height * (bodyStep / heightSegments) -
+      halfHeight +
+      radius * Math.sin(angle);
     const normalY = Math.sin(angle);
     const normalR = Math.cos(angle);
     const v = row / (rowCount - 1);
