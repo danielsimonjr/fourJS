@@ -182,6 +182,8 @@ function validSide(value: MaterialSide): MaterialSide {
 export interface MaterialOptions {
   /** Faces drawn in color and picking passes. Defaults to front. */
   side?: MaterialSide;
+  /** Draw double-sided transparent triangles once. Defaults to false. */
+  forceSinglePass?: boolean;
   /** Faces drawn as shadow casters. Null selects the opposite of a single-sided surface. */
   shadowSide?: MaterialSide | null;
   /** Allows a scene-wide replacement material. Defaults to true. */
@@ -294,6 +296,8 @@ export abstract class Material implements Disposable {
 
   /** Whether this surface accepts the scene override during rendering. */
   allowOverride: boolean;
+  /** Draw both faces together instead of blending the back faces before the front. */
+  forceSinglePass: boolean;
 
   /**
    * Stable identity (§57 inherits §83's resource model), assigned at
@@ -487,6 +491,7 @@ export abstract class Material implements Disposable {
   protected constructor(idPrefix: string, options: MaterialOptions = {}) {
     this.id = `${idPrefix}-${String(nextMaterialId)}`;
     nextMaterialId += 1;
+    this.forceSinglePass = options.forceSinglePass ?? false;
     this.allowOverride = options.allowOverride ?? true;
     if (options.side !== undefined) this.side = options.side;
     if (options.shadowSide !== undefined) this.shadowSide = options.shadowSide;

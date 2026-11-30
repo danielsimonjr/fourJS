@@ -28,6 +28,7 @@ export {
 export type {
   ShaderAttributeName,
   ShaderBinaryOp,
+  ShaderTernaryOp,
   ShaderDomain,
   ShaderGraph,
   ShaderGraphAnalysis,
