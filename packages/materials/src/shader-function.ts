@@ -184,6 +184,14 @@ export class ShaderFunction {
           values[index] = builder.attribute(node.name);
           break;
         case "texture":
+          if (node.load) {
+            values[index] = builder.loadTexel(
+              node.name,
+              values[node.uv],
+              values[node.level!],
+            );
+            break;
+          }
           values[index] = builder.sampler(
             node.name,
             values[node.uv],
