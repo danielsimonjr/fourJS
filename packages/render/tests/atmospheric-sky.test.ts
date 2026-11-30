@@ -60,3 +60,27 @@ it("moves cloud banks deterministically on a bound texture and leaves the lower 
   expect(sky.texture.version).toBe(version);
   sky.dispose();
 });
+
+it("scales direct radiance separately from scattering, retains boolean endpoints and saturates the HDR cube", () => {
+  const sky = new AtmosphericSky({ faceSize: 1, cloudCoverage: 0 });
+  const words = new Uint16Array(sky.texture.data!.buffer);
+  const sample = (strength: boolean | number) => {
+    sky.update({ showSunDisc: strength });
+    return [decodeFloat16(words[8]), decodeFloat16(words[0])];
+  };
+  const zero = sample(false),
+    one = sample(true);
+  expect(sample(0)).toEqual(zero);
+  expect(sample(1)).toEqual(one);
+  const partial = sample(0.25);
+  expect(
+    Math.abs(partial[0] - (zero[0] + (one[0] - zero[0]) * 0.25)),
+  ).toBeLessThan(8);
+  expect(partial[1]).toBe(zero[1]);
+  expect(sample(Number.MAX_VALUE)[0]).toBe(65504);
+  const version = sky.texture.version;
+  for (const invalid of [-1, Infinity, NaN])
+    expect(() => sample(invalid)).toThrow(/disc/);
+  expect(sky.texture.version).toBe(version);
+  sky.dispose();
+});

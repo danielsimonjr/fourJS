@@ -603,6 +603,31 @@ export function registerCubeBackgroundTest(): void {
       expect(r.partial[2][2]).toBe(r.partial[0][0]);
     }
   });
+  test("fractional sun disc radiance matches the active r187 sky shader", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "atmospheric-sky-page.ts",
+      "[data-atmosphere='ready']",
+    );
+    const [native, reference] = await page.evaluate(
+      async (gpu) => [
+        await window.fourAtmosphere(gpu ? "webgpu" : "webgl", true),
+        await window.skyDiscReference(gpu),
+      ],
+      info.project.name === "webgpu",
+    );
+    expect(reference[0][0]).toBeGreaterThan(1);
+    expect(reference[3][0]).toBeGreaterThan(60000);
+    native.forEach((pixel, i) =>
+      pixel.forEach((v, c) =>
+        expect(Math.abs(v - reference[i][c])).toBeLessThan(
+          Math.max(0.001, reference[i][c] * 0.001),
+        ),
+      ),
+    );
+  });
   test("atmospheric sky follows the r187 Sky and SkyMesh HDR radiance", async ({
     page,
   }, info) => {

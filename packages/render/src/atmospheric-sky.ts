@@ -41,7 +41,8 @@ export interface AtmosphericSkyParameters extends AtmosphericCloudParameters {
   readonly mieCoefficient?: number;
   /** Henyey–Greenstein anisotropy in the open interval (-1, 1). */
   readonly mieDirectionalG?: number;
-  readonly showSunDisc?: boolean;
+  /** Multiplier for the direct solar disc. Boolean values select zero or unit strength. */
+  readonly showSunDisc?: boolean | number;
 }
 const defaults = {
   ...cloudDefaults,
@@ -97,6 +98,9 @@ export class AtmosphericSky {
       mieDirectionalG: g,
       showSunDisc,
     } = next;
+    const discStrength = Number(showSunDisc);
+    if (!Number.isFinite(discStrength) || discStrength < 0)
+      throw new RangeError("Sun disc strength must be finite and nonnegative.");
     const [sx, sy, sz] = sunPosition,
       length = Math.hypot(sx, sy, sz);
     if (
@@ -170,7 +174,7 @@ export class AtmosphericSky {
               (minimumPhaseDenominator +
                 2 * absG * (1 - Math.sign(g) * cosine)) **
                 1.5);
-          const disc = showSunDisc
+          const disc = discStrength
             ? Math.min(1, Math.max(0, (cosine - 0.9999566769464484) * 50000))
             : 0;
           sampleAtmosphericCloud(cloud, dir, cosine, next);
@@ -186,20 +190,22 @@ export class AtmosphericSky {
             const lin =
               (scattered * (1 - extinction)) ** 1.5 *
               (1 + twilight * (Math.sqrt(scattered * extinction) - 1));
-            const solarDisc = 760 * disc * Math.min(sunE * extinction, 80);
+            let solarDisc = 760 * disc * Math.min(sunE * extinction, 80);
             const skyAmbient = lin * 0.04 + ambient[c],
               night = 0.004 * extinction;
-            let radiance = skyAmbient + night + solarDisc;
+            let radiance = skyAmbient + night;
             if (cloud.alpha > 0) {
               const cloudColor =
                 (skyAmbient + sunE * extinction * 0.0088 * cloud.light) *
                 daylight;
-              radiance -=
-                cloud.alpha *
-                (night + (next.cloudOccludesSunDisc ? solarDisc : 0));
+              radiance -= cloud.alpha * night;
+              if (next.cloudOccludesSunDisc) solarDisc *= 1 - cloud.alpha;
+              solarDisc *= 1 - cloud.alpha * extinction;
               radiance += cloud.alpha * extinction * (cloudColor - radiance);
             }
-            this.words[offset++] = encodeFloat16(Math.min(65504, radiance));
+            this.words[offset++] = encodeFloat16(
+              Math.min(65504, radiance + solarDisc * discStrength),
+            );
           }
           this.words[offset++] = 0x3c00;
         }
