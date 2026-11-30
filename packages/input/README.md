@@ -67,3 +67,7 @@ Exact triangle picks use the node material’s `side` for both live geometry and
 `StaticTriangleIndex.forEachBounds(visit)` visits nonempty local bounding boxes in depth-first order. The callback receives a reusable box, the depth (root is zero), and a leaf flag. Clone the box before retaining it. `nodeCount` gives the number of visited boxes.
 
 The `StaticTriangleIndexHelper` export from `fourJS` draws twelve line segments per box, including the root. Attach it under the same local-to-world transform as the indexed collision mesh. Call `helper.update(rebuiltIndex)` after replacing the mesh’s collision index and `helper.dispose()` when removing the visualization.
+
+### Free-flight controls
+
+Create `new FlyControls(camera)`, call `connect(canvas, window)`, then `update(elapsedSeconds)` under manual transform authority. W/S, A/D and R/F translate along the camera’s forward, right and up axes. Arrows pitch and yaw, and Q/E roll. Pointer position relative to the viewport center controls pitch and yaw. In the default mode, the left and right buttons move forward and backward. Set `dragToLook` to steer only while dragging. Configure `movementSpeed`, `rollSpeed` and `autoForward` on the controller. Call `dispose()` to release input listeners.

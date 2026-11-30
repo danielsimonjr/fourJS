@@ -78,3 +78,8 @@ export {
   type PrimitivePickOptions,
   type PrimitivePickSurface,
 } from "./primitive-pick.js";
+export {
+  FlyControls,
+  type FlightKeyboard,
+  type FlightSurface,
+} from "./fly-controls.js";
