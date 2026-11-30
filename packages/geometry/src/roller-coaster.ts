@@ -205,12 +205,7 @@ export function rollerCoasterSupportsGeometry(
       beam(rightColumn, anchor(0.7, -0.3), anchor(0.7, -p.y));
     } else {
       const axis = new Vector3(tangent.x, tangent.y, tangent.z);
-      const before = curve.getTangentAt((((t - 0.01) % 1) + 1) % 1);
-      const headingBefore = Math.atan2(before.x, before.z);
-      const after = curve.getTangentAt((t + 0.01) % 1);
-      const delta = Math.atan2(after.x, after.z) - headingBefore;
-      const turn = Math.atan2(Math.sin(delta), Math.cos(delta));
-      roll.setFromAxisAngle(axis, -0.5 * Math.atan(8 * turn));
+      roll.setFromAxisAngle(axis, coasterBank(curve, t));
       const top = new Vector3(0, -0.2, 0)
         .applyQuaternion(yaw)
         .applyQuaternion(roll)
@@ -222,4 +217,122 @@ export function rollerCoasterSupportsGeometry(
     positions: new Float32Array(positions),
     normals: new Float32Array(normals),
   });
+}
+
+/** Roll derived from the wrapped change in horizontal heading around a track sample. */
+function coasterBank(
+  curve: { getTangentAt(t: number): Point3D },
+  t: number,
+): number {
+  const before = curve.getTangentAt((((t - 0.01) % 1) + 1) % 1);
+  const heading = Math.atan2(before.x, before.z);
+  const after = curve.getTangentAt((t + 0.01) % 1);
+  const delta = Math.atan2(after.x, after.z) - heading;
+  const turn = Math.atan2(Math.sin(delta), Math.cos(delta));
+  return -0.5 * Math.atan(8 * turn);
+}
+
+/** Generates three banked rails with alternating double-sided ties from an arc-length curve. */
+export function rollerCoasterTrackGeometry(
+  curve: { getPointAt(t: number): Point3D; getTangentAt(t: number): Point3D },
+  divisions: number,
+): BufferGeometry {
+  requireSegments("divisions", divisions, 1);
+  const count = 102 * divisions + 12 * Math.floor(divisions / 2);
+  const positions = new Float32Array(count * 3),
+    normals = new Float32Array(count * 3),
+    colors = new Float32Array(count * 4);
+  const start = curve.getPointAt(0);
+  const previous = new Vector3(start.x, start.y, start.z),
+    current = new Vector3(),
+    up = new Vector3(0, 1, 0),
+    forward = new Vector3(),
+    right = new Vector3();
+  const previousRotation = new Quaternion().setFromAxisAngle(up, Math.PI / 2),
+    rotation = new Quaternion(),
+    roll = new Quaternion();
+  function profile(sides: number, radius: number) {
+    return Array.from(
+      { length: sides },
+      (_, i) =>
+        new Vector3(
+          radius * Math.sin((i * 2 * Math.PI) / sides),
+          radius * Math.cos((i * 2 * Math.PI) / sides),
+          0,
+        ),
+    );
+  }
+  const spine = profile(5, 0.06),
+    rail = profile(6, 0.025);
+  const tie = [
+    [-0.225, 0],
+    [0, -0.05],
+    [0, -0.175],
+    [0, -0.05],
+    [0.225, 0],
+    [0, -0.175],
+  ].map(([x, y]) => new Vector3(x, y, 0));
+  const point = new Vector3(),
+    normal = new Vector3(),
+    offset = new Vector3(),
+    tieNormal = new Vector3();
+  let vertex = 0;
+  function write(
+    local: Vector3,
+    localNormal: Vector3,
+    prior: boolean,
+    blue: number,
+  ) {
+    const q = prior ? previousRotation : rotation;
+    point
+      .copy(local)
+      .add(offset)
+      .applyQuaternion(q)
+      .add(prior ? previous : current)
+      .toArray(positions, vertex * 3);
+    normal
+      .copy(localNormal)
+      .applyQuaternion(q)
+      .normalize()
+      .toArray(normals, vertex * 3);
+    colors.set([1, 1, blue, 1], 4 * vertex++);
+  }
+  function section(shape: Vector3[], x: number, y: number, blue: number) {
+    offset.set(x, y, 0);
+    for (let i = 0; i < shape.length; i++) {
+      const a = shape[i],
+        b = shape[(i + 1) % shape.length];
+      write(a, a, false, blue);
+      write(b, b, false, blue);
+      write(a, a, true, blue);
+      write(b, b, false, blue);
+      write(b, b, true, blue);
+      write(a, a, true, blue);
+    }
+  }
+  for (let i = 1; i <= divisions; i++) {
+    const t = i / divisions,
+      p = curve.getPointAt(t);
+    current.set(p.x, p.y, p.z);
+    forward.subVectors(current, previous).normalize();
+    right.crossVectors(up.set(0, 1, 0), forward).normalize();
+    up.crossVectors(forward, right);
+    rotation
+      .setFromAxisAngle(up, Math.atan2(forward.x, forward.z))
+      .premultiply(roll.setFromAxisAngle(forward, coasterBank(curve, t)));
+    if (i % 2 === 0) {
+      offset.set(0, 0, 0);
+      tieNormal.set(0, 0, -1);
+      for (const v of tie) write(v, tieNormal, false, 0);
+      tieNormal.z = 1;
+      for (let j = tie.length - 1; j >= 0; j--)
+        write(tie[j], tieNormal, false, 0);
+    }
+    section(spine, 0, -0.125, 0);
+    section(rail, 0.2, 0, 1);
+    section(rail, -0.2, 0, 1);
+    previous.copy(current);
+    previousRotation.copy(rotation);
+  }
+  return new BufferGeometry({ positions, normals, colors });
 }

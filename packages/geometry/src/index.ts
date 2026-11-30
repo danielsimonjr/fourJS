@@ -241,6 +241,7 @@ export {
   rollerCoasterShadowGeometry,
   rollerCoasterSkyGeometry,
   rollerCoasterTreesGeometry,
+  rollerCoasterTrackGeometry,
   rollerCoasterSupportsGeometry,
 } from "./roller-coaster.js";
 export { TubeBrush } from "./tube-brush.js";

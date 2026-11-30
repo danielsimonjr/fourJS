@@ -152,3 +152,44 @@ it("matches r187 low, banked and elevated support triangles and normals", async 
   native.dispose();
   ref.dispose();
 });
+
+it("matches all three banked rail profiles, alternating ties, normals and colors", async () => {
+  const { RollerCoasterGeometry } =
+    await import("three/addons/misc/RollerCoaster.js");
+  const { rollerCoasterTrackGeometry } = await import("../src/index.js");
+  const curve = {
+    getPointAt(t) {
+      return new Vector3(4 * Math.sin(t * 6), 3 * t, 2 * Math.cos(t * 6));
+    },
+    getTangentAt(t) {
+      return new Vector3(
+        24 * Math.cos(t * 6),
+        3,
+        -12 * Math.sin(t * 6),
+      ).normalize();
+    },
+  };
+  for (const divisions of [1, 8, 17]) {
+    const native = rollerCoasterTrackGeometry(curve, divisions),
+      ref = new RollerCoasterGeometry(curve, divisions);
+    expect(native.vertexCount).toBe(ref.attributes.position.count);
+    for (const [name, values] of [
+      ["position", native.positions],
+      ["normal", native.normals],
+    ]) {
+      const other = ref.attributes[name].array;
+      let max = 0;
+      values.forEach((v, i) => {
+        max = Math.max(max, Math.abs(v - other[i]));
+      });
+      expect(max).toBeLessThan(1e-6);
+    }
+    const rgb = ref.attributes.color.array;
+    for (let i = 0; i < native.vertexCount; i++)
+      expect(native.colors.slice(i * 4, i * 4 + 4)).toEqual(
+        new Float32Array([...rgb.slice(i * 3, i * 3 + 3), 1]),
+      );
+    native.dispose();
+    ref.dispose();
+  }
+});

@@ -262,3 +262,7 @@ After editing selected scalar components in a named buffer attribute, call `mark
 `generateTerrain(options)` bakes an indexed Y-up mountain grid with seeded domain warping, gradient-damped octaves and thermal erosion. It returns geometry, heights, min/max elevation, and clamped `sampleHeight(x,z)` and `sampleSlope(x,z)` queries compatible with `placeForest`. Materials are caller-supplied. Dispose the geometry when finished.
 
 `generateCity(options)` returns the block grid, per-lot building seeds and façade dimensions, tower boxes and column-major proxy transforms, sidewalk matrices and placements for streetlights, signals, bins, benches, hydrants, trees, pedestrians and cars. Cars include their paint colors. The box proxy matches the upstream GI proxy; applications supply detailed building, furniture and road assets.
+
+### Roller coaster scenery
+
+Pass a curve with arc-length `getPointAt` and unit `getTangentAt` samples to `rollerCoasterTrackGeometry` and `rollerCoasterSupportsGeometry`. Both take a division count. `rollerCoasterShadowGeometry` needs only point samples and projects the ribbon onto the ground plane. `rollerCoasterSkyGeometry(random)` creates seeded cloud quads. `rollerCoasterTreesGeometry(groundHeight, random)` plants trees on terrain hits returned by the caller.
