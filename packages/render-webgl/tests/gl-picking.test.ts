@@ -892,15 +892,19 @@ describe("WebglPickingService.update — the id pass", () => {
     expect(enables[enables.length - 1]).toBe(GL.DEPTH_TEST);
   });
 
-  it("issues no state call at all for default materials", () => {
+  it("changes only face culling once for consecutive default materials and restores it", () => {
     const { gl, service, view } = createRig();
     const root = createRoot();
-    root.add(drawable());
+    root.add(drawable(), drawable());
     service.update(root, view);
     expect(gl.countOf("colorMask")).toBe(0);
     expect(gl.countOf("depthMask")).toBe(0);
-    expect(gl.countOf("enable")).toBe(0);
-    expect(gl.countOf("disable")).toBe(0);
+    expect(gl.callsOf("enable").map((call) => call.args)).toEqual([
+      [GL.CULL_FACE],
+    ]);
+    expect(gl.callsOf("disable").map((call) => call.args)).toEqual([
+      [GL.CULL_FACE],
+    ]);
     expect(gl.countOf("stencilFunc")).toBe(0);
   });
 
