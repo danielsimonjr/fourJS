@@ -279,7 +279,6 @@ export {
 
 export type { ColladaJointControl } from "./collada-joints.js";
 
-
 export {
   createAnimationPathGuide,
   type AnimationPathGuideOptions,
