@@ -1,6 +1,7 @@
 import { srgbToLinear } from "@fourjs/math";
 import { encodeRgbaPng } from "@fourjs/geometry";
 import {
+  LitMaterial,
   StandardMaterial,
   type MaterialTexture,
   type UnlitMaterial,
@@ -65,12 +66,13 @@ export function usdMaterialWriter(images: UsdzEntry[]) {
     return name;
   }
   return (
-    material: StandardMaterial | UnlitMaterial,
+    material: LitMaterial | StandardMaterial | UnlitMaterial,
     path: string,
   ): string[] => {
     const standard =
       material instanceof StandardMaterial ? material : undefined;
-    const lit = standard && !standard.unlit ? standard : undefined;
+    const physical = standard && !standard.unlit ? standard : undefined;
+    const diffuse = !!physical || material instanceof LitMaterial;
     const color =
       material instanceof StandardMaterial
         ? material.baseColor
@@ -79,25 +81,25 @@ export function usdMaterialWriter(images: UsdzEntry[]) {
     const rgb = tuple(color.slice(0, 3)),
       black = "(0, 0, 0)";
     const inputs = new Map<string, string>([
-      ["color3f inputs:diffuseColor", " = " + (lit ? rgb : black)],
+      ["color3f inputs:diffuseColor", " = " + (diffuse ? rgb : black)],
       [
         "color3f inputs:emissiveColor",
-        " = " + (lit ? tuple(lit.emissive) : rgb),
+        " = " + (physical ? tuple(physical.emissive) : diffuse ? black : rgb),
       ],
       ["float inputs:opacity", " = " + opacity],
-      ["float inputs:roughness", " = " + (lit?.roughness ?? 1)],
-      ["float inputs:metallic", " = " + (lit?.metalness ?? 0)],
-      ["float inputs:ior", " = " + (lit?.ior ?? 1)],
+      ["float inputs:roughness", " = " + (physical?.roughness ?? 1)],
+      ["float inputs:metallic", " = " + (physical?.metalness ?? 0)],
+      ["float inputs:ior", " = " + (physical?.ior ?? 1)],
     ]);
     if (material.transparent)
       inputs.set("token inputs:opacityMode", ' = "presence"');
     if (standard?.alphaCutoff != null)
       inputs.set("float inputs:opacityThreshold", " = " + standard.alphaCutoff);
-    if (lit) {
-      inputs.set("float inputs:clearcoat", " = " + lit.clearcoat);
+    if (physical) {
+      inputs.set("float inputs:clearcoat", " = " + physical.clearcoat);
       inputs.set(
         "float inputs:clearcoatRoughness",
-        " = " + lit.clearcoatRoughness,
+        " = " + physical.clearcoatRoughness,
       );
     }
     const shaders: string[] = [];
@@ -189,37 +191,39 @@ export function usdMaterialWriter(images: UsdzEntry[]) {
       material.map,
       [
         [
-          lit ? "color3f inputs:diffuseColor" : "color3f inputs:emissiveColor",
+          diffuse
+            ? "color3f inputs:diffuseColor"
+            : "color3f inputs:emissiveColor",
           "rgb",
         ],
         ["float inputs:opacity", "a"],
       ],
       [color[0], color[1], color[2], opacity],
     );
-    if (lit) {
+    if (physical) {
       sample(
         "MetalRoughness",
         1,
-        lit.metalRoughnessMap,
+        physical.metalRoughnessMap,
         [
           ["float inputs:roughness", "g"],
           ["float inputs:metallic", "b"],
         ],
-        [1, lit.roughness, lit.metalness, 1],
+        [1, physical.roughness, physical.metalness, 1],
       );
       sample(
         "Emission",
         2,
-        lit.emissiveMap,
+        physical.emissiveMap,
         [["color3f inputs:emissiveColor", "rgb"]],
-        [...lit.emissive, 1],
+        [...physical.emissive, 1],
       );
-      const x = lit.normalScale,
-        y = lit.normalMapFlipY ? -x : x;
+      const x = physical.normalScale,
+        y = physical.normalMapFlipY ? -x : x;
       sample(
         "Normal",
         3,
-        lit.normalMap,
+        physical.normalMap,
         [["normal3f inputs:normal", "rgb"]],
         [2, 2, 2, 1],
         [-1, -1, -1, 0],
@@ -228,24 +232,24 @@ export function usdMaterialWriter(images: UsdzEntry[]) {
       sample(
         "Occlusion",
         4,
-        lit.occlusionMap,
+        physical.occlusionMap,
         [["float inputs:occlusion", "r"]],
-        [lit.occlusionStrength, 1, 1, 1],
-        [1 - lit.occlusionStrength, 0, 0, 0],
+        [physical.occlusionStrength, 1, 1, 1],
+        [1 - physical.occlusionStrength, 0, 0, 0],
       );
       sample(
         "Clearcoat",
         7,
-        lit.clearcoatMap,
+        physical.clearcoatMap,
         [["float inputs:clearcoat", "r"]],
-        [lit.clearcoat, 1, 1, 1],
+        [physical.clearcoat, 1, 1, 1],
       );
       sample(
         "CoatRoughness",
         8,
-        lit.clearcoatRoughnessMap,
+        physical.clearcoatRoughnessMap,
         [["float inputs:clearcoatRoughness", "g"]],
-        [1, lit.clearcoatRoughness, 1, 1],
+        [1, physical.clearcoatRoughness, 1, 1],
       );
     }
     return [

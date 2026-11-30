@@ -1,7 +1,11 @@
 import { inflateSync } from "node:zlib";
 import { expect, it } from "vitest";
 import { boxGeometry } from "@fourjs/geometry";
-import { StandardMaterial, UnlitMaterial } from "@fourjs/materials";
+import {
+  LitMaterial,
+  StandardMaterial,
+  UnlitMaterial,
+} from "@fourjs/materials";
 import { Group } from "@fourjs/scene";
 import { Mesh, Texture } from "@fourjs/render";
 import { exportMeshSceneUsdz } from "../src/usdz.js";
@@ -201,4 +205,32 @@ it("aligns entries when the next header needs no padding or fewer than four byte
     expect(files.get("textures/image0.png")).toEqual(Uint8Array.of(42));
   }
   expect(() => packageUsdz(new Array(65536))).toThrow(/ZIP32/);
+});
+
+it("binds Lambert colors and maps to lit diffuse surfaces", () => {
+  const g = boxGeometry(),
+    root = new Group();
+  const flat = new LitMaterial({ color: [0.4, 0.5, 0.6, 0.7], opacity: 0.5 });
+  const texture = new Texture({
+    width: 1,
+    height: 1,
+    data: Uint8Array.of(50, 100, 150, 200),
+  });
+  const mapped = new LitMaterial({
+    color: [0.4, 0.5, 0.6, 0.7],
+    opacity: 0.5,
+    map: texture,
+  });
+  root.add(new Mesh(g, flat), new Mesh(g, mapped));
+  const files = unzip(exportMeshSceneUsdz(root));
+  const text = new TextDecoder().decode(files.get("scene.usda"));
+  expect(text).toContain("color3f inputs:diffuseColor = (0.4, 0.5, 0.6)");
+  expect(text).toContain(
+    "color3f inputs:diffuseColor.connect = </Scene/N0_/N2_/Material/BaseColor.outputs:rgb>",
+  );
+  expect(text).toContain("float4 inputs:scale = (0.4, 0.5, 0.6, 0.35)");
+  expect(
+    text.match(/color3f inputs:emissiveColor = \(0, 0, 0\)/g),
+  ).toHaveLength(2);
+  expect(text.match(/float inputs:ior = 1\n/g)).toHaveLength(2);
 });
