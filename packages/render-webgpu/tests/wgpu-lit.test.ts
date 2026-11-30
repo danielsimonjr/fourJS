@@ -269,7 +269,7 @@ describe("the light uniform layout (wgpu-lights.ts)", () => {
     expect(at(LIGHT_COUNTS_OFFSET)[0]).toBe(3);
     expect(at(LIGHT_PUNCTUAL_DIRECTION_OFFSET + 32)).toEqual([0, -1, 0, 0]);
     expect(at(LIGHT_PUNCTUAL_PARAMS_OFFSET + 32)[3]).toBe(2);
-    expect(PUNCTUAL_LIGHT_WGSL).toContain("punctualParams[index].w > 1.5");
+    expect(PUNCTUAL_LIGHT_WGSL).toContain("punctualParams[index].w == 2.0");
   });
 
   it("packs the environment quaternion into spare SH lanes and resets it on the next view", () => {

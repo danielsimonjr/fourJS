@@ -981,12 +981,13 @@ uniform vec3 punctualPosition[MAX_LIGHT_SLOTS];
 uniform vec3 punctualColor[MAX_LIGHT_SLOTS];
 uniform vec3 punctualDirection[MAX_LIGHT_SLOTS];
 uniform vec4 punctualParams[MAX_LIGHT_SLOTS];
+uniform vec4 falloff[2];
 
 const float rectNodes[4] = float[4](-0.8611363, -0.3399810, 0.3399810, 0.8611363);
 const float rectWeights[4] = float[4](0.3478548, 0.6521452, 0.6521452, 0.3478548);
 
 vec3 punctualIrradiance(int i, vec3 p, out vec3 l) {
-  if (punctualParams[i].w > 1.5 && punctualParams[i].w < 2.5) {
+  if (punctualParams[i].w == 2.0) {
     l = -punctualDirection[i];
     return punctualColor[i];
   }
@@ -995,15 +996,18 @@ vec3 punctualIrradiance(int i, vec3 p, out vec3 l) {
   float d = sqrt(distanceSquared);
   l = offset / d;
   vec4 params = punctualParams[i];
-  float attenuation = 1.0 / distanceSquared;
+  float profile = falloff[i/4][i%4];
+  float attenuation = profile > 0.0 ? 1.0/max(pow(d,profile-1.0),0.01) : 1.0 / distanceSquared;
   if (params.x > 0.0) {
     float ratio = d / params.x;
     float squared = ratio * ratio;
-    attenuation *= clamp(1.0 - squared * squared, 0.0, 1.0);
+    float window = clamp(1.0 - squared * squared, 0.0, 1.0);
+    attenuation *= profile > 0.0 ? window*window : window;
   }
   if (params.w > 0.0) {
     float cosTheta = dot(punctualDirection[i], -l);
-    attenuation *= clamp((cosTheta - params.y) * params.z, 0.0, 1.0);
+    float t = clamp((cosTheta - params.y) * params.z, 0.0, 1.0);
+    attenuation *= profile > 0.0 ? t*t*(3.0-2.0*t) : t;
   }
   return punctualColor[i] * attenuation;
 }
@@ -1182,6 +1186,7 @@ const PUNCTUAL_UNIFORM_NAMES = [
   "punctualColor[0]",
   "punctualDirection[0]",
   "punctualParams[0]",
+  "falloff[0]",
 ] as const;
 
 /**
@@ -1261,6 +1266,7 @@ export class PunctualLightUniforms {
       this.#gl.uniform3fv(this.#locations[2], lights.punctualColors);
       this.#gl.uniform3fv(this.#locations[3], lights.punctualDirections);
       this.#gl.uniform4fv(this.#locations[4], lights.punctualParams);
+      this.#gl.uniform4fv(this.#locations[5], lights.punctualFalloff);
     }
     if (count !== this.#count) {
       this.#gl.uniform1i(this.#locations[0], count);
