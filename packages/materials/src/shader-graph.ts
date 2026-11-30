@@ -804,7 +804,7 @@ function analyzeGraph(
     if (!(cutoff || hash || opaque))
       refuse(
         null,
-        "an alpha rule requires a positive cutoff, hashing or opaque output",
+        "an alpha discard rule requires a positive cutoff, hashing or opaque output",
       );
   }
   const rawNodes: unknown = nodes;
