@@ -2163,11 +2163,11 @@ describe("mesh primitives", () => {
         const meshes = c["meshes"] as {
           primitives: { attributes: Record<string, number> }[];
         }[];
-        meshes[0].primitives[0].attributes["_CUSTOM"] = 0;
+        meshes[0].primitives[0].attributes["UNKNOWN"] = 0;
       }),
     );
     expect(asset.ignored).toEqual([
-      "meshes[0].primitives[0].attributes._CUSTOM",
+      "meshes[0].primitives[0].attributes.UNKNOWN",
     ]);
   });
 

@@ -210,3 +210,11 @@ const material = shader.build();
 ```
 
 The normalization flag maps unsigned integers to [0, 1] and signed integers to [-1, 1]. Float32 storage passes through unchanged. After editing a stream in place, assign `weight.needsUpdate = true` or call `weight.markDirty()` to upload its new contents on the next draw. Missing streams and mismatched declarations suppress that draw.
+
+GLB export writes each named vertex-rate `BufferAttribute` as an application semantic with an underscore prefix. Imported attributes retain their original `semantic` through geometry cloning. `instantiateGltf` strips the first underscore for shader access and assigns collision-free names such as `gltfAttribute0` when a source name cannot be a native input. Use `geometry.attributes?.entries()` to inspect the native names and source semantics. glTF vertex attributes support FLOAT and signed or unsigned BYTE/SHORT components. Per-instance data uses the separate instancing extension.
+
+### OBJ, PLY and STL draw intervals
+
+All three exporters intersect each submitted draw with the geometry’s `drawRange` and discard an incomplete trailing primitive. A scalar scene material submits one interval. With an array of materials, the scene exporters visit geometry groups in authored order, skip missing material slots and emit overlapping primitives once per submitted group.
+
+For a direct OBJ export, pass an array of names as `ObjMesh.material` to emit the corresponding `usemtl` records. For direct PLY and STL exports, pass the selected `GeometryGroup` records as `groups`. PLY writes the local slot number as a per-face unsigned `material_index`; the native loader returns one `materialIndices` entry per decoded triangle. Binary and ASCII STL carry the submitted facets without material assignments.

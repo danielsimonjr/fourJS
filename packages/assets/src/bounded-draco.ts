@@ -24,7 +24,7 @@
  *   componentType, byteLength }` where `id` is the Draco **unique attribute
  *   id** (what the glTF extension's `attributes` map names) and
  *   `componentType` is {@link DRACO_COMPONENT_CODES} (0 float32, 1 uint8,
- *   2 uint16, 3 uint32).
+ *   2 uint16, 3 uint32, 4 int8, 5 int16).
  *
  * The returned `outPtr` addresses the attribute streams in declared order,
  * little-endian and tightly packed, followed by the index stream (Uint16 or
@@ -50,6 +50,8 @@ export const DRACO_COMPONENT_CODES = Object.freeze({
   uint8: 1,
   uint16: 2,
   uint32: 3,
+  int8: 4,
+  int16: 5,
 });
 
 /**
@@ -67,6 +69,7 @@ export interface BoundedDracoDecoderOptions {
 
 /** Draco unique attribute ids named by a primitive's extension `attributes` map. */
 export interface DracoAttributeIds {
+  readonly [applicationSemantic: `_${string}`]: number;
   readonly POSITION: number;
   readonly NORMAL?: number;
   readonly TANGENT?: number;
@@ -83,6 +86,11 @@ export interface DracoAttributeIds {
  * four floats per vertex (RGB sources gain alpha 1).
  */
 export interface DracoStreams {
+  /** Application-specific streams in the bare accessor component representation. */
+  readonly customAttributes?: ReadonlyMap<
+    string,
+    Float32Array | Uint8Array | Int8Array | Uint16Array | Int16Array
+  >;
   readonly vertexCount: number;
   readonly positions: Float32Array;
   readonly normals?: Float32Array;
@@ -139,7 +147,7 @@ const RULES: Readonly<
   JOINTS_0: { counts: [4], types: [1, 2] },
   WEIGHTS_0: { counts: [4], types: [0] },
 };
-const TYPE_BYTES = [4, 1, 2, 4] as const;
+const TYPE_BYTES = [4, 1, 2, 4, 1, 2] as const;
 
 /** Creates a Draco mesh decoder over an application-pinned raw-ABI Wasm. */
 export async function createBoundedDracoDecoder(
@@ -187,9 +195,13 @@ export async function createBoundedDracoDecoder(
     if (inputLength > working) {
       throw refuse("Draco input cannot fit the decoder working-memory budget.");
     }
-    const requested = new Map<number, Semantic>();
-    for (const semantic of SEMANTICS) {
-      const id = attributeIds[semantic];
+    const requested = new Map<number, string>();
+    for (const [semantic, id] of Object.entries(attributeIds) as [
+      string,
+      number,
+    ][]) {
+      if (!semantic.startsWith("_") && !Object.hasOwn(RULES, semantic))
+        continue;
       if (id === undefined) continue;
       if (!Number.isSafeInteger(id) || id < 0 || requested.has(id)) {
         throw refuse(
@@ -252,13 +264,13 @@ export async function createBoundedDracoDecoder(
       }
       let total = indexByteLength;
       const layout: {
-        semantic: Semantic;
+        semantic: string;
         components: number;
         type: number;
         offset: number;
         length: number;
       }[] = [];
-      const seen = new Set<Semantic>();
+      const seen = new Set<string>();
       for (let a = 0; a < attributeCount; a += 1) {
         const id = word(5 + 4 * a);
         const components = word(6 + 4 * a);
@@ -266,14 +278,16 @@ export async function createBoundedDracoDecoder(
         const length = word(8 + 4 * a);
         const semantic = requested.get(id);
         if (
-          type > 3 ||
+          type >= TYPE_BYTES.length ||
           components < 1 ||
           components > 4 ||
           length !== vertexCount * components * TYPE_BYTES[type] ||
           (semantic !== undefined &&
             (seen.has(semantic) ||
-              !RULES[semantic].counts.includes(components) ||
-              !RULES[semantic].types.includes(type)))
+              (semantic.startsWith("_")
+                ? type === 3
+                : !RULES[semantic as Semantic].counts.includes(components) ||
+                  !RULES[semantic as Semantic].types.includes(type))))
         ) {
           bad();
         }
@@ -317,6 +331,34 @@ export async function createBoundedDracoDecoder(
         }
         return out;
       };
+      const customAttributes = new Map<
+        string,
+        Float32Array | Uint8Array | Int8Array | Uint16Array | Int16Array
+      >();
+      for (const entry of layout) {
+        if (!entry.semantic.startsWith("_")) continue;
+        const Type = [
+          Float32Array,
+          Uint8Array,
+          Uint16Array,
+          Uint32Array,
+          Int8Array,
+          Int16Array,
+        ][entry.type];
+        // Copy from a possibly unaligned native allocation before releasing the Wasm heap.
+        const copied = new Type(
+          heap.slice(
+            outPtr + entry.offset,
+            outPtr + entry.offset + entry.length,
+          ),
+        );
+        if (
+          copied instanceof Uint32Array ||
+          (copied instanceof Float32Array && !copied.every(Number.isFinite))
+        )
+          bad();
+        else customAttributes.set(entry.semantic, copied);
+      }
       const positions = floats("POSITION");
       const normals = seen.has("NORMAL") ? floats("NORMAL") : undefined;
       const tangents = seen.has("TANGENT") ? floats("TANGENT") : undefined;
@@ -371,6 +413,7 @@ export async function createBoundedDracoDecoder(
       native.free(infoPtr, DRACO_INFO_BYTES);
       native.free(inPtr, inputLength);
       return Object.freeze({
+        ...(customAttributes.size && { customAttributes }),
         vertexCount,
         positions,
         ...(normals === undefined ? {} : { normals }),

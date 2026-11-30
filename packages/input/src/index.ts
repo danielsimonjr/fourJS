@@ -83,3 +83,11 @@ export {
   type FlightKeyboard,
   type FlightSurface,
 } from "./fly-controls.js";
+
+export {
+  TransformControls,
+  type TransformAxis,
+  type TransformMode,
+  type TransformSpace,
+  type TransformControlOptions,
+} from "./transform-controls.js";

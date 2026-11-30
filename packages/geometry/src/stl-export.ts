@@ -1,9 +1,12 @@
 import { Vector3, type Matrix4 } from "@fourjs/math";
-import type { BufferGeometry } from "./buffer-geometry.js";
+import { meshExportRanges } from "./mesh-export-ranges.js";
+import type { BufferGeometry, GeometryGroup } from "./buffer-geometry.js";
 
 /** A triangle mesh and its optional affine transform into the output coordinate system. */
 export interface StlMesh {
   geometry: BufferGeometry;
+  /** Selected material groups in submission order, when exporting a multi-material mesh. */
+  groups?: readonly GeometryGroup[];
   /** Optional posed vertex positions in the same local frame and index order. */
   positions?: Float32Array;
   transform?: Matrix4;
@@ -12,9 +15,10 @@ export interface StlMesh {
 /** Writes one binary STL solid from indexed or unindexed native triangle meshes. */
 export function exportBinaryStl(meshes: readonly StlMesh[]): ArrayBuffer {
   let faces = 0;
-  for (const { geometry } of meshes) {
+  for (const { geometry, groups } of meshes) {
     assertTriangles(geometry);
-    faces += geometry.drawCount / 3;
+    for (const range of meshExportRanges(geometry, groups))
+      faces += range.count / 3;
   }
   if (faces > 0xffffffff)
     throw new RangeError("STL stores at most 2^32 - 1 triangles.");
@@ -46,47 +50,50 @@ function visitFacets(
 
   for (const {
     geometry,
+    groups,
     transform,
     positions = geometry.positions,
   } of meshes) {
     assertTriangles(geometry);
-    const { indices, drawCount } = geometry;
+    const { indices } = geometry;
     const mirrored = transform !== undefined && transform.determinant() < 0;
     if (positions.length !== geometry.positions.length)
       throw new RangeError("STL posed positions must match the geometry.");
-    for (let face = 0; face < drawCount; face += 3) {
-      for (let corner = 0; corner < 3; corner++) {
-        const local = face + (mirrored && corner > 0 ? 3 - corner : corner);
-        const index = 3 * (indices?.[local] ?? local);
-        const vertex = vertices[corner];
-        vertex.set(
-          positions[index],
-          positions[index + 1],
-          positions[index + 2],
-        );
-        if (transform !== undefined) vertex.applyMatrix4(transform);
-        vertex.set(
-          Math.fround(vertex.x),
-          Math.fround(vertex.y),
-          Math.fround(vertex.z),
-        );
-        if (
-          !Number.isFinite(vertex.x) ||
-          !Number.isFinite(vertex.y) ||
-          !Number.isFinite(vertex.z)
-        ) {
-          throw new RangeError(
-            "Transformed STL vertices must fit finite float32 coordinates.",
+    for (const { start, count } of meshExportRanges(geometry, groups)) {
+      for (let face = start; face < start + count; face += 3) {
+        for (let corner = 0; corner < 3; corner++) {
+          const local = face + (mirrored && corner > 0 ? 3 - corner : corner);
+          const index = 3 * (indices?.[local] ?? local);
+          const vertex = vertices[corner];
+          vertex.set(
+            positions[index],
+            positions[index + 1],
+            positions[index + 2],
           );
+          if (transform !== undefined) vertex.applyMatrix4(transform);
+          vertex.set(
+            Math.fround(vertex.x),
+            Math.fround(vertex.y),
+            Math.fround(vertex.z),
+          );
+          if (
+            !Number.isFinite(vertex.x) ||
+            !Number.isFinite(vertex.y) ||
+            !Number.isFinite(vertex.z)
+          ) {
+            throw new RangeError(
+              "Transformed STL vertices must fit finite float32 coordinates.",
+            );
+          }
         }
+        normal
+          .copy(vertices[1])
+          .sub(vertices[0])
+          .cross(side.copy(vertices[2]).sub(vertices[0]));
+        const length = Math.hypot(normal.x, normal.y, normal.z);
+        if (length > 0) normal.scale(1 / length);
+        write(normal, vertices);
       }
-      normal
-        .copy(vertices[1])
-        .sub(vertices[0])
-        .cross(side.copy(vertices[2]).sub(vertices[0]));
-      const length = Math.hypot(normal.x, normal.y, normal.z);
-      if (length > 0) normal.scale(1 / length);
-      write(normal, vertices);
     }
   }
 }

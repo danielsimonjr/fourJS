@@ -71,3 +71,9 @@ The `StaticTriangleIndexHelper` export from `fourJS` draws twelve line segments 
 ### Free-flight controls
 
 Create `new FlyControls(camera)`, call `connect(canvas, window)`, then `update(elapsedSeconds)` under manual transform authority. W/S, A/D and R/F translate along the camera’s forward, right and up axes. Arrows pitch and yaw, and Q/E roll. Pointer position relative to the viewport center controls pitch and yaw. In the default mode, the left and right buttons move forward and backward. Set `dragToLook` to steer only while dragging. Configure `movementSpeed`, `rollSpeed` and `autoForward` on the controller. Call `dispose()` to release input listeners.
+
+### Axis-constrained transform editing
+
+Attach a manually controlled node to `new TransformControls(camera, options)`. Bind a pickable scene node with `controls.bindHandle(pointerInput, handleNode, "X")`, or feed normalized device coordinates to `begin(axis, x, y)`, `move(x, y)` and `end()`. A pointer cancellation, explicit `cancel()`, detach or disposal restores the transform captured at press.
+
+Set `options.mode` to `translate`, `rotate` or `scale` and `options.space` to `world` or `local`. Translation and scaling support axis, plane and `XYZ` handles. Rotation supports individual axes, the screen ring `E` and the free trackball `XYZE`. Scaling follows local axes. Translation snap is measured in scene units, rotation snap in radians and scale snap in scale-factor units. Settings take effect at the start of each gesture.

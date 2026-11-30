@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   BufferGeometry,
+  BufferAttribute,
   exportGeometryGlb,
   exportMeshHierarchyGlb,
 } from "../src/index.js";
@@ -693,4 +694,51 @@ it("slices shared index accessors and widens high nonindexed point ranges", () =
     { byteOffset: 2, count: 2 },
     { byteOffset: 4, count: 2 },
   ]);
+});
+
+it("writes typed vertex streams in storage order and rejects invalid GLB declarations", () => {
+  const g = new BufferGeometry({
+    positions: Float32Array.of(0, 0, 0, 1, 0, 0, 0, 1, 0),
+  });
+  const streams = [
+    Int8Array.of(-2, -1, 0, 1, 2, 3, 4, 5, 6),
+    Uint8Array.of(255, 2, 3),
+    Int16Array.of(-30000, 2, 3),
+    Uint16Array.of(65535, 2, 3),
+    Float32Array.of(1.25, 2, 3),
+  ];
+  for (const [i, array] of streams.entries())
+    g.setAttribute(
+      "test" + i,
+      new BufferAttribute(array, i === 0 ? 3 : 1, i === 0),
+    );
+  g.setAttribute(
+    "offset",
+    new BufferAttribute(Float32Array.of(1, 2, 3), 3, false, "instance"),
+  );
+  const bytes = exportGeometryGlb(g),
+    doc = json(bytes);
+  expect(doc.accessors.map((a) => a.componentType)).toEqual([
+    5126, 5120, 5121, 5122, 5123, 5126,
+  ]);
+  const binary = 28 + new DataView(bytes).getUint32(12, true);
+  expect([
+    ...new Uint8Array(bytes, binary + doc.bufferViews[1].byteOffset, 12),
+  ]).toEqual([254, 255, 0, 0, 1, 2, 3, 0, 4, 5, 6, 0]);
+  const imported = new BufferAttribute(Int8Array.of(1, 2, 3), 1);
+  g.setAttribute("imported", imported);
+  for (const semantic of ["invalid", "_test0"]) {
+    imported.semantic = semantic;
+    expect(() => exportGeometryGlb(g)).toThrow(/semantic/);
+  }
+  for (const bad of [
+    new BufferAttribute(Uint32Array.of(1, 2, 3), 1),
+    new BufferAttribute(Int32Array.of(1, 2, 3), 1),
+    new BufferAttribute(Float32Array.of(1, 2, 3), 1, true),
+    new BufferAttribute(Float32Array.of(1, 2, NaN), 1),
+  ]) {
+    g.setAttribute("imported", bad);
+    expect(() => exportGeometryGlb(g)).toThrow(/glTF custom/);
+  }
+  g.dispose();
 });

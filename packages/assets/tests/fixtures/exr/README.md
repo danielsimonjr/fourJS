@@ -25,3 +25,7 @@ OpenEXR 3.5.5 generated the 48×69 PIZ and PXR24 phase fixtures with 2×3 chroma
 OpenEXR 3.5.5 wrote the 6×6 raw grayscale fixture with one FLOAT channel sampled at 3×3, including zero-byte scanlines.
 
 OpenEXR 3.5.5 wrote the DWA fixtures and their lossless ZIP references. The 23×37 DWAA and 17×265 DWAB images span multiple scanline chunks with independent HALF/FLOAT RGB colors, HALF alpha, UINT depth and a second luminance layer. A 41×35 tiled DWAA image uses a perceptually linear luminance channel and partial edge tiles. The DWAB unknown-channel fixture stores a lossless HALF auxiliary plane labeled Y after compression. OpenEXR independently decoded the relabeled file.
+
+`multipart-scan-tile.exr` was written and reopened with OpenEXR 3.5.5. It contains 7×5 half-float images. The first part stores a ZIPS luminance ramp, (7y+x)/16. The second stores RGB with offsets 1, 2 and 3 on the same ramp, using PIZ and 3×2 tiles.
+
+OpenEXR 3.5.5 wrote and independently decoded the deep scanline fixtures. The 19×4 data window begins at (−3, 7), includes an empty line and has zero to four samples per pixel with mixed HALF/FLOAT color and alpha, an auxiliary UINT ID and FLOAT depth, plus a separate grayscale layer. The ZIP reference stores independently composited premultiplied RGBA. The multipart fixture includes its flat reference and a ZIPS deep part. The two small edge fixtures exercise per-layer alpha in sampled luminance/chroma and an opaque sample with missing color components.
