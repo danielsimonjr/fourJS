@@ -451,3 +451,10 @@ export {
   createCubeTextureLoader,
   type CubeTextureLoadOptions,
 } from "./cube-texture-loader.js";
+export { Md2Character, type Md2CharacterParts } from "./md2-character.js";
+export {
+  Md2CharacterComplex,
+  type Md2Behaviors,
+  type Md2Controls,
+} from "./md2-character-complex.js";
+export { loadMd2CharacterParts } from "./md2-character-loader.js";

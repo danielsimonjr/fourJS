@@ -21,6 +21,15 @@ normalizes coat reflectance and preserves thin-walled transmission. For
 
 Use `createGroundedSkybox(panorama, height, radius)` to surround a scene with a ground-projected photograph. Set the returned mesh's Y position to the photograph's capture height to place its ground at Y=0. The camera can move inside the mesh. Dispose its geometry and material when removing it. The supplied 2D panorama stays caller-owned.
 
+### Tile crease normals
+
+Before displaying a loaded tile, await `new TileCreasedNormalsPlugin().processTileModel(root)`
+or reuse a plugin across tile loads. It computes triangle normals in a browser worker,
+using r187's position quantization and strict crease threshold. Indexed meshes expand
+to draw order. Meshes sharing a source within a tile share one replacement. The tile
+owner disposes the replacement geometries on unload and retains ownership of the
+original assets. Call `plugin.dispose()` to stop the worker and reject unfinished jobs.
+
 ## Scene raycasting
 
 `new SceneRaycaster().setFromCamera(ndc, camera).intersectObject(root)` returns all surface hits nearest first, including both sides of a closed mesh when its material is double-sided. Set `layers`, `near`, `far`, `pointThreshold`, or `lineThreshold` on the query. For a world-space ray use `set(origin, direction)`. Set `camera` when querying camera-facing sprites with a world ray.
@@ -633,11 +642,8 @@ The Three scene writer emits light probes, ambient, hemisphere, point, spot, dir
 
 `writeThreeObject` exports LOD level thresholds and hysteresis with stable child references. The document captures the last view’s selected level. Pass `{ lodView: camera }` to preserve a particular camera’s selection. Frozen LODs also retain an authored initial level before their first update.
 
-### Tile crease normals
+### MD2 characters
 
-Before displaying a loaded tile, await `new TileCreasedNormalsPlugin().processTileModel(root)`
-or reuse a plugin across tile loads. It computes triangle normals in a browser worker,
-using r187's position quantization and strict crease threshold. Indexed meshes expand
-to draw order. Meshes sharing a source within a tile share one replacement. The tile
-owner disposes the replacement geometries on unload and retains ownership of the
-original assets. Call `plugin.dispose()` to stop the worker and reject unfinished jobs.
+`loadMd2CharacterParts(manager, config, textureOptions)` loads a body, weapon models and sRGB skin maps. The config takes a base URL, body filename, skin filenames under `skins/`, and weapon pairs of model and skin filenames. Construct `Md2Character` or `Md2CharacterComplex` from these parts and add its `root` to the scene. Direct construction also accepts an existing decoded `Md2Asset` and native skin textures.
+
+Choose a named sequence with `setAnimation`, select a weapon or skin by index, then call `update(deltaSeconds)`. Simple playback loops the named poses at 10 fps, including the return to the first pose. The complex controller reads movement, crouch, jump and attack controls, chooses named actions from its `animations` mapping, and blends them over `transitionFrames` simulation updates. Its `shareParts()` creates an independent pose using the same decoded models and textures. Dispose each instance first, then dispose the collection returned by the loader.

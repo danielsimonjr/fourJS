@@ -9,7 +9,7 @@ The r187 inspector combines seven tabs with a renderer profiler and optional col
 | Record, clear, inspect and export frame calls by hierarchy or count                                                               | FrameTimelineInspector records named renderer submissions, frame rates and per-pass draw counters. Hierarchical internal backend calls remain open.                                                                                    |
 | Browse a shader output, split the viewer or maximize it                                                                           | TextureInspector selects named color textures and live render targets, preserving aspect and applying sRGB output. Split views, fullscreen controls and arbitrary shader-node outputs remain open.                                     |
 | Filter console levels and copy messages                                                                                           | Native validation and warnings produce messages. A filterable console tab remains open.                                                                                                                                                |
-| Persist settings, switch profiler backend or edit a color grade or shader graph                                                   | Inspector settings and extension editor interactions remain open.                                                                                                                                                                      |
+| Persist settings, switch profiler backend or edit a color grade or shader graph                                                   | InspectorSettings persists URL or origin preferences and mounts registered editors. Backend switching and built-in grading and graph editors remain open.                                                                              |
 | Edit text or color fields, drag a numeric scrubber, rename or hide individual controllers                                         | These additional r187 parameter controls remain open.                                                                                                                                                                                  |
 
 ```ts
@@ -75,3 +75,27 @@ function renderFrame(id: number, elapsedSeconds: number) {
 // Read the capture as JSON after stopping.
 const capture = timeline.exportJSON();
 ```
+
+## Persistent editor settings
+
+InspectorSettings mounts registered editors on demand and remembers which ones were enabled. “URL session” restores them on the same exact URL and clears preferences after navigation to a different URL. “Keep across origin” carries the choice to other pages on the origin. Clear settings closes mounted editors and removes the saved choices. The browser panel also works in memory when storage is unavailable.
+
+```ts
+import { InspectorSettings } from "fourJS/diagnostics";
+
+const settings = new InspectorSettings(container);
+settings.addBoolean("Show guides", true, (visible) => {
+  guides.visible = visible;
+});
+settings.register("Color grade", (panel) => {
+  panel.addNumber(
+    "Exposure",
+    () => grade.exposure,
+    (v) => {
+      grade.exposure = v;
+    },
+  );
+});
+```
+
+Each editor binds controls to application state. Disabling an editor disconnects its controls. Disposing the settings panel retains its preferences for the next visit. Built-in color-grading and shader-graph editors remain open.
