@@ -1,3 +1,5 @@
+import { materialFace } from "@fourjs/render";
+import { wgpuPrimitive } from "./wgpu-material-face.js";
 import { forwardClipZ, cameraDepthShader } from "./camera-depth.js";
 import { countDraw, submitMeshDraw } from "./wgpu-geometry.js";
 import { fogFragmentEntry } from "./wgpu-fog.js";
@@ -907,6 +909,7 @@ interface NodeTextureGroup {
 
 /** The §57 state one node pipeline bakes in — the store's second key half. */
 interface NodePipelineState {
+  readonly face?: number;
   readonly blend: WgpuPipelineDescriptor["blend"];
   readonly depthTest: WgpuDepthTest;
   readonly depthWrite: boolean;
@@ -942,7 +945,7 @@ function nodePipelineKey(state: NodePipelineState): string {
     depthKey(state.depthTest),
     state.depthWrite ? "dw" : "-",
     state.colorWrite ? "cw" : "-",
-    state.topology,
+    state.topology + (state.face ? "|face" + state.face : ""),
     state.colorFormat,
     state.depthFormat ?? "-",
   ].join("|");
@@ -1160,6 +1163,10 @@ export class WgpuNodePipelineStore
       depthTest: frame.depthFormat !== null && materialDepthTest(material),
       depthWrite: frame.depthFormat !== null && material.depthWrite !== false,
       colorWrite: material.colorWrite !== false,
+      face:
+        geometry.topology === "triangle-list"
+          ? materialFace(item.material, item.worldMatrix)
+          : 0,
       topology: geometry.topology,
       colorFormat: frame.colorFormat,
       depthFormat: frame.depthFormat,
@@ -1762,7 +1769,7 @@ export class WgpuNodePipelineStore
           },
         ],
       },
-      primitive: { topology: state.topology },
+      primitive: wgpuPrimitive(state.topology, state.face),
       ...(state.depthFormat === null
         ? {}
         : {

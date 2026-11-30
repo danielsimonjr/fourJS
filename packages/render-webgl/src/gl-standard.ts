@@ -552,6 +552,7 @@ void main() {
     float f90 = mix(specularFactors.a, 1.0, metal);
     float normalLength = length(vNormal);
     vec3 n = normalLength > 0.0 ? vNormal / normalLength : vec3(0.0);
+    if (!gl_FrontFacing) n = -n;
     vec2 coat = clearcoatFactors.xy;
     if ((specularMaps & 4)!=0) coat.x *= texture(clearcoatMap, slotUv(vUv,7)).r;
     if ((specularMaps & 8)!=0) coat.y *= texture(clearcoatRoughnessMap, slotUv(vUv,8)).g;

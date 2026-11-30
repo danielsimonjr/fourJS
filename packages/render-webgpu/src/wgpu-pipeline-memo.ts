@@ -60,6 +60,7 @@ export interface WgpuPipelineRequest {
   readonly depthTest: WgpuPipelineDescriptor["depthTest"];
   readonly depthWrite: boolean;
   readonly colorWrite: boolean;
+  readonly face?: number;
   readonly topology: WgpuPipelineDescriptor["topology"];
   readonly colorFormat: string;
   readonly depthFormat: string | null;
@@ -108,6 +109,7 @@ export class WgpuPipelineMemo {
   #depthTest: WgpuPipelineDescriptor["depthTest"] = false;
   #depthWrite = false;
   #colorWrite = false;
+  #face: number | undefined;
   #topology: WgpuPipelineDescriptor["topology"] = "triangle-list";
   #colorFormat = "";
   #depthFormat: string | null = null;
@@ -181,6 +183,7 @@ export class WgpuPipelineMemo {
       this.#depthWrite === request.depthWrite &&
       this.#colorWrite === request.colorWrite &&
       this.#topology === request.topology &&
+      this.#face === request.face &&
       this.#colorFormat === request.colorFormat &&
       this.#depthFormat === request.depthFormat &&
       this.#normals === request.normals &&
@@ -224,6 +227,7 @@ export class WgpuPipelineMemo {
       depthTest: request.depthTest,
       depthWrite: request.depthWrite,
       colorWrite: request.colorWrite,
+      face: request.face,
       topology: request.topology,
       colorFormat: request.colorFormat,
       depthFormat: request.depthFormat,
@@ -262,6 +266,7 @@ export class WgpuPipelineMemo {
     this.#depthWrite = request.depthWrite;
     this.#colorWrite = request.colorWrite;
     this.#topology = request.topology;
+    this.#face = request.face;
     this.#colorFormat = request.colorFormat;
     this.#depthFormat = request.depthFormat;
     this.#normals = request.normals;
@@ -307,6 +312,7 @@ export interface MutableWgpuPipelineRequest {
   depthTest: WgpuPipelineDescriptor["depthTest"];
   depthWrite: boolean;
   colorWrite: boolean;
+  face?: number;
   topology: WgpuPipelineDescriptor["topology"];
   colorFormat: string;
   depthFormat: string | null;

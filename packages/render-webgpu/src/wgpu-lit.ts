@@ -389,7 +389,7 @@ ${litFragmentStageWgsl(map, shadow)}`;
  */
 export function litFragmentStageWgsl(map: boolean, shadow = false): string {
   return `@fragment
-fn ${FRAGMENT_ENTRY_POINT}(input : VertexOutput) -> @location(0) vec4<f32> {
+fn ${FRAGMENT_ENTRY_POINT}(input : VertexOutput, @builtin(front_facing) front:bool) -> @location(0) vec4<f32> {
   var base = draw.color;${
     map
       ? `
@@ -397,7 +397,7 @@ fn ${FRAGMENT_ENTRY_POINT}(input : VertexOutput) -> @location(0) vec4<f32> {
       : ""
   }
   let len = length(input.normal);
-  let n = select(vec3<f32>(0.0), input.normal / len, len > 0.0);
+  let n = select(vec3<f32>(0.0), input.normal / len, len > 0.0) * select(-1.0,1.0,front);
   if (draw.normalColumn1.w != 0.0) {
     var visibility = 1.0;
     ${

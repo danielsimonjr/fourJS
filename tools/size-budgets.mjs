@@ -9,6 +9,12 @@
  * Against the shared depth foundation, first-3d measured 59.36 → 59.94 kB,
  * particles 59.38 → 59.92, UI 67.91 → 68.48 and soft-body 57.48 → 58.07.
  *
+ * Triangle face selection: same-toolchain A/B against 88d3b324 measured
+ * first-3d 60.51 → 60.91 kB, particles 60.45 → 60.78, UI 69.05 → 69.48,
+ * canvas 19.86 → 19.97 and soft-body 58.64 → 59.06. The base material
+ * includes live side validation. Native draws and casters retain winding
+ * selection for reflected models, including batched geometry.
+ *
  * Selectable material depth predicates: same-toolchain A/B on b9749115 measured
  * first-3d 59.20 → 59.35 kB, UI 67.76 → 67.88, Canvas 19.75 → 19.83
  * and soft-body 57.34 → 57.48. The base material validates live changes,

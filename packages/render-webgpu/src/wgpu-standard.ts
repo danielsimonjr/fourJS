@@ -642,7 +642,7 @@ fn transmissionRay(position:vec3<f32>,v:vec3<f32>,n:vec3<f32>,scaledThickness:ve
     : ""
 }
 @fragment
-fn ${FRAGMENT_ENTRY_POINT}(input : VertexOutput) -> @location(0) vec4<f32> {
+fn ${FRAGMENT_ENTRY_POINT}(input : VertexOutput, @builtin(front_facing) front:bool) -> @location(0) vec4<f32> {
 ${
   surface.normal || surface.clearcoatMaps
     ? `  let wpdx = dpdx(input.worldPosition);
@@ -745,7 +745,7 @@ ${
   let f0 = mix(min(vec3<f32>(1.0), (DIELECTRIC_F0 + draw.emissive.w) * specularFactors.rgb) * specularFactors.a, albedo, metalness);
   let f90 = mix(specularFactors.a, 1.0, metalness);
   let normalLength = length(input.normal);
-  var nHemi = select(vec3<f32>(0.0), input.normal / normalLength, normalLength > 0.0);
+  var nHemi = select(vec3<f32>(0.0), input.normal / normalLength, normalLength > 0.0) * select(-1.0,1.0,front);
   var coatNormal = nHemi;
   var coat = draw.coat.xy;${
     surface.clearcoatMaps

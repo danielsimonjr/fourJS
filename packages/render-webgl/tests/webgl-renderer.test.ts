@@ -935,6 +935,7 @@ class TestGeometry {
  * compatibility claim and a test that wants blending sets the field it needs.
  */
 class TestMaterial {
+  readonly side = "double" as const;
   readonly color: [number, number, number, number];
 
   transparent?: boolean;
@@ -983,6 +984,7 @@ class TestMaterial {
  * `@fourjs/render`'s `lights.ts` header.
  */
 class TestLitMaterial {
+  readonly side = "double" as const;
   readonly kind = "lit" as const;
 
   readonly color: [number, number, number, number];
@@ -1007,6 +1009,7 @@ class TestLitMaterial {
  * property, so a double is possible at all.
  */
 class TestStandardMaterial {
+  readonly side = "double" as const;
   specularIntensity?: number;
   specularColor?: [number, number, number];
   specularIntensityMap?: ItemTexture | null;
@@ -12724,6 +12727,7 @@ let nextTestNodeMaterialId = 0;
  * backend reads nothing outside the structural surface.
  */
 class TestNodeMaterial {
+  readonly side = "double" as const;
   readonly kind = "node" as const;
 
   readonly id: string;
