@@ -46,6 +46,7 @@ import type { RenderTargetCache } from "./gl-render-target.js";
 import type { TextureDrawTarget } from "./resolve-texture.js";
 import type { Matrix4 } from "@fourjs/math";
 import type {
+  EffectDestinationRect,
   GraphEffect,
   NodeRenderItem,
   SceneLights,
@@ -100,6 +101,7 @@ export interface NodeMaterialProgram {
     uniforms: GraphEffect["uniforms"],
     width?: number,
     height?: number,
+    rect?: EffectDestinationRect,
   ): void;
   /**
    * The per-view upload stamp: the renderer compares it against its own view

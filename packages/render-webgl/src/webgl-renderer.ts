@@ -4551,7 +4551,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
       applyDepthColorState(gl, state, false, true, true);
 
       program.use();
-      program.setScreenUniforms(effect.uniforms, width, height);
+      program.setScreenUniforms(effect.uniforms, width, height, pass.rect);
       program.setTime(this.renderTime);
       for (let unit = 0; unit < samplers.length; unit += 1) {
         // A "screen" program's units start at 0 (`unitBase`); the fixed

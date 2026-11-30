@@ -572,3 +572,18 @@ it("retains screen-coordinate inputs through function inlining and checks their 
   const surface = new ShaderGraphBuilder("surface");
   expect(() => surface.typeOf(surface.screenSize())).toThrow(/screen graph/);
 });
+
+it("retains a screen viewport through function inlining and rejects it on surfaces", () => {
+  const b = new ShaderGraphBuilder("screen");
+  b.output.color = b.viewport();
+  const fn = new ShaderFunction({
+    name: "bounds",
+    graph: b.graph(),
+    parameters: [],
+  });
+  const copy = new ShaderGraphBuilder("screen");
+  copy.output.color = fn.call(copy);
+  expect(copy.graph().nodes).toEqual([{ kind: "viewport" }]);
+  const s = new ShaderGraphBuilder("surface");
+  expect(() => s.typeOf(s.viewport())).toThrow(/screen graph/);
+});

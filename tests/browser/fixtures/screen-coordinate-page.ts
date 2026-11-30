@@ -14,9 +14,9 @@ import {
   createFullscreenViewport,
 } from "@fourjs/scene";
 import * as T from "three/webgpu";
-import { screenCoordinate, screenSize, vec4 } from "three/tsl";
+import { screenCoordinate, screenSize, viewport, vec4 } from "three/tsl";
 
-async function probe(gpu: boolean) {
+async function probe(gpu: boolean, readViewport = false) {
   registerNodeMaterialPipeline();
   registerWebgpuNodeMaterialPipeline();
   const native = gpu ? new WebgpuRenderer() : new WebglRenderer();
@@ -36,6 +36,7 @@ async function probe(gpu: boolean) {
     b.screenSize().swizzle("x").divide(8),
     1,
   );
+  if (readViewport) b.output.color = b.viewport().divide(8);
   const graph = b.graph();
   const scene = new T.Scene(),
     cam = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
@@ -47,6 +48,7 @@ async function probe(gpu: boolean) {
     screenSize.x.div(8),
     1,
   );
+  if (readViewport) mat.fragmentNode = viewport.div(8);
   scene.add(new T.Mesh(quad, mat));
   const frames = [];
   try {
@@ -88,7 +90,21 @@ async function probe(gpu: boolean) {
           effect: { kind: "graph", graph },
         });
         const crop = [...new Uint8Array(await native.readPixels(target))];
-        frames.push({ w, h, actual, expected, crop });
+        let referenceCrop: number[] = [];
+        if (readViewport) {
+          rt.viewport.set(rect.x, rect.y, rect.width, rect.height);
+          ref.setRenderTarget(null);
+          ref.setRenderTarget(rt);
+          ref.render(scene, cam);
+          const partial = await ref.readRenderTargetPixelsAsync(rt, 0, 0, w, h);
+          // Select a covered fragment; the viewport value is constant across the rectangle.
+          for (let i = 0; i < partial.length; i += 4)
+            if (partial[i] !== 0) {
+              referenceCrop = Array.from(partial.slice(i, i + 4));
+              break;
+            }
+        }
+        frames.push({ w, h, actual, expected, crop, referenceCrop });
       } finally {
         target.dispose();
         rt.dispose();

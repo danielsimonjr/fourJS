@@ -1,4 +1,8 @@
-import { isShaderComparison, resolveNodeEnvironment } from "@fourjs/render";
+import {
+  isShaderComparison,
+  resolveNodeEnvironment,
+  writeEffectViewport,
+} from "@fourjs/render";
 import type { Node as SceneRoot } from "@fourjs/scene";
 import { nodeStorage } from "./wgpu-compute-storage.js";
 import { countDraw } from "@fourjs/render";
@@ -242,6 +246,8 @@ export interface EmittedWgslNodeShader {
   readonly sourceMap: ShaderSourceMap;
   /** Whether any reachable node reads §9 render time. */
   readonly usesTime: boolean;
+  /** Screen block ends with a live viewport rectangle. */
+  readonly usesViewport?: boolean;
   /** Reachable uniforms, reflection order (§33). */
   readonly uniforms: readonly ShaderUniformReflection[];
   /** Reachable sampler names, reflection order (§33). */
@@ -588,6 +594,8 @@ function nodeExpression(
       return `input.v_value${node.source}`;
     case "screenCoordinate":
       return "input.position.xy";
+    case "viewport":
+      return "node.viewport";
     case "screenSize":
       return "node.params.yz";
     case "fragmentDepth":
@@ -1107,8 +1115,13 @@ function emitScreen(
   const usesScreenSize = graph.nodes.some(
     (n, i) => n.kind === "screenSize" && analysis.colorReachable[i],
   );
-  const hasBlock = usesTime || total > 0 || usesScreenSize;
-  const blockBytes = hasBlock ? NODE_SCREEN_BLOCK_BASE_BYTES + total * 16 : 0;
+  const usesViewport = graph.nodes.some(
+    (node, i) => node.kind === "viewport" && analysis.colorReachable[i],
+  );
+  const hasBlock = usesTime || total > 0 || usesScreenSize || usesViewport;
+  const blockBytes = hasBlock
+    ? NODE_SCREEN_BLOCK_BASE_BYTES + (total + Number(usesViewport)) * 16
+    : 0;
   const blockIndex = textures.length > 0 ? 1 : 0;
   const blockGroup = hasBlock ? blockIndex : null;
   const context: EmissionContext = {
@@ -1136,6 +1149,7 @@ function emitScreen(
     if (total > 0) {
       code += `  u : array<vec4<f32>, ${String(total)}>,\n`;
     }
+    if (usesViewport) code += "  viewport : vec4<f32>,\n";
     code += "};\n\n";
     code += `@group(${String(blockIndex)}) @binding(0) var<uniform> node : NodeUniforms;\n\n`;
   }
@@ -1167,6 +1181,7 @@ function emitScreen(
 
   return {
     domain: "screen",
+    ...(usesViewport && { usesViewport: true }),
     code,
     sourceMap: createShaderSourceMap(code),
     usesTime,
@@ -1747,6 +1762,7 @@ export class WgpuNodePipelineStore
               renderTime,
               destination?.width ?? destinationWidth ?? 0,
               destination?.height ?? destinationHeight ?? 0,
+              rect,
             ),
           };
 
@@ -2552,6 +2568,7 @@ export class WgpuNodePipelineStore
     renderTime: number,
     width: number,
     height: number,
+    rect?: EffectDestinationRect,
   ): GpuBindGroup {
     const device = this.#host.device;
     const emitted = record.emitted;
@@ -2566,6 +2583,8 @@ export class WgpuNodePipelineStore
     staging[0] = renderTime;
     staging[1] = width;
     staging[2] = height;
+    if (emitted.usesViewport)
+      writeEffectViewport(staging, staging.length - 4, width, height, rect);
     const uniforms = effect.uniforms;
     if (uniforms !== undefined) {
       const slots = assignUniformSlots(emitted.uniforms).slots;

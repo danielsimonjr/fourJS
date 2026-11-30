@@ -1,4 +1,9 @@
-import { isShaderComparison, resolveNodeEnvironment } from "@fourjs/render";
+import {
+  isShaderComparison,
+  resolveNodeEnvironment,
+  writeEffectViewport,
+  type EffectDestinationRect,
+} from "@fourjs/render";
 import type { Node as SceneRoot } from "@fourjs/scene";
 import { integerSampleType } from "@fourjs/render";
 import { ALPHA_HASH_GLSL } from "./alpha-hash.js";
@@ -130,6 +135,8 @@ export interface EmittedNodeShader {
   readonly usesTime: boolean;
   /** The screen program reads the destination extent. */
   readonly usesScreenSize?: boolean;
+  /** The shader reads the active viewport rectangle. */
+  readonly usesViewport?: boolean;
   /** Opaque output with no discard test can compile out opacity entirely. */
   readonly ignoresOpacity?: boolean;
   /** Reachable uniforms, reflection order (§33). */
@@ -297,6 +304,8 @@ function nodeExpression(
       return "(viewProjection * model)";
     case "interpolate":
       return `v_value${node.source}`;
+    case "viewport":
+      return "passViewport";
     case "screenSize":
       return "destinationSize.xy";
     case "screenCoordinate":
@@ -532,6 +541,9 @@ export function emitShaderGraphGlsl(
   const textures = analysis.reflection.textures.map((record) => record.name);
 
   if (graph.domain === "screen") {
+    const usesViewport = graph.nodes.some(
+      (node, i) => analysis.colorReachable[i] && node.kind === "viewport",
+    );
     const usesScreenSize = graph.nodes.some(
       (node, i) =>
         analysis.colorReachable[i] &&
@@ -544,6 +556,7 @@ export function emitShaderGraphGlsl(
     const fragment =
       "#version 300 es\nprecision highp float;\n\n" +
       varyingLine +
+      (usesViewport ? "uniform vec4 passViewport;\n" : "") +
       (usesScreenSize ? "uniform vec4 destinationSize;\n" : "") +
       emitTimeDeclaration(graph, analysis.colorReachable) +
       emitUniformDeclarations(graph, analysis.colorReachable) +
@@ -557,6 +570,7 @@ export function emitShaderGraphGlsl(
     return {
       domain: "screen",
       ...(usesScreenSize && { usesScreenSize: true }),
+      ...(usesViewport && { usesViewport: true }),
       ...(graph.uniformTransport === "std140" &&
       analysis.reflection.uniforms.length > 0
         ? { uniformBlock: true }
@@ -880,6 +894,7 @@ export class GlNodeProgram implements NodeMaterialProgram, Disposable {
 
   readonly #opacityLocation: GlUniformLocation | null;
 
+  readonly #viewportLocation: GlUniformLocation | null;
   readonly #screenSizeLocation: GlUniformLocation | null;
   readonly #timeLocation: GlUniformLocation | null;
 
@@ -957,6 +972,9 @@ export class GlNodeProgram implements NodeMaterialProgram, Disposable {
         surface && !emitted.ignoresOpacity
           ? requireUniform(gl, program, "opacity", "node-material")
           : null;
+      this.#viewportLocation = emitted.usesViewport
+        ? gl.getUniformLocation(program, "passViewport")
+        : null;
       this.#screenSizeLocation = emitted.usesScreenSize
         ? gl.getUniformLocation(program, "destinationSize")
         : null;
@@ -1192,7 +1210,12 @@ export class GlNodeProgram implements NodeMaterialProgram, Disposable {
     uniforms: GraphEffect["uniforms"],
     width = 0,
     height = 0,
+    rect?: EffectDestinationRect,
   ): void {
+    if (this.#viewportLocation !== null) {
+      writeEffectViewport(vec4Scratch, 0, width, height, rect);
+      this.#gl.uniform4fv(this.#viewportLocation, vec4Scratch);
+    }
     if (this.#screenSizeLocation !== null) {
       vec4Scratch[0] = width;
       vec4Scratch[1] = height;

@@ -1265,3 +1265,23 @@ it("uploads the physical screen extent for upper-left framebuffer coordinates", 
   ).toEqual([11, 7]);
   program.dispose();
 });
+
+it("uploads the rasterized viewport rectangle of a graph draw", () => {
+  const gl = createFakeGl();
+  const graph: ShaderGraph = {
+    domain: "screen",
+    nodes: [{ kind: "viewport" }],
+    color: 0,
+  };
+  const program = GlNodeProgram.create(gl, emitShaderGraphGlsl(graph));
+  program.setScreenUniforms(undefined, 11, 7, {
+    x: 1.1,
+    y: 2.6,
+    width: 4.2,
+    height: 2,
+  });
+  expect(
+    Array.from(gl.callsOf("uniform4fv")[0].args[1] as ArrayLike<number>),
+  ).toEqual([1, 3, 4, 2]);
+  program.dispose();
+});
