@@ -268,7 +268,7 @@ to blend two rendered scenes. Progress runs from zero to one. Omit the mask
 for a crossfade, or use its red channel to reveal low-valued regions first.
 Both source targets remain caller-owned.
 
-For native BC1–BC6H, ETC2 RGB and punch-through alpha, EAC R/RG or ASTC 6×6, call `registerExtendedTextureFormats()` before creating textures or reading renderer capabilities. Basic BC7, ETC2 RGBA and ASTC 4×4 are built in. The format descriptor supplies the block byte count and dimensions for all authored mip levels.
+For native BC1–BC6H, ETC2 RGB and punch-through alpha, EAC R/RG or the additional square and rectangular ASTC block footprints through 12×12, call `registerExtendedTextureFormats()` before creating textures or reading renderer capabilities. Basic BC7, ETC2 RGBA and ASTC 4×4 are built in. The format descriptor supplies the block byte count and dimensions for all authored mip levels.
 
 ### Directional shadow cascades
 
@@ -317,3 +317,5 @@ WebGL2 uploads directly when the child belongs to the renderer canvas. WebGPU up
 For WebGL, bind and populate a complete 2D color texture on the renderer's canvas context, configure its sampling parameters, and call `importWebglTexture(gl, handle, width, height)` from `@fourjs/render-webgl`. For WebGPU, use the initialized renderer's `nativeDevice` to create a filterable, single-sampled 2D color texture with `TEXTURE_BINDING` usage. Call `await importWebgpuTexture(device, handle, "linear")` from `@fourjs/render-webgpu`. WebGPU also supports nearest filtering.
 
 Assign the returned wrapper to a material map. Writes to the original allocation become visible on subsequent draws. The application must keep the handle valid while it is sampled, dispose the wrapper when finished, and release its own native texture. After context or device loss, create a new allocation and wrapper for the restored renderer.
+
+`setSceneTextureBackground(root, texture, { matrix, intensity })` draws a 2D image across each WebGL2 or WebGPU viewport behind scene geometry. The optional affine UV matrix is copied when assigned. Intensity scales sampled RGB and preserves alpha. Passing `null` reveals the cube background or viewport clear. The caller owns the texture.

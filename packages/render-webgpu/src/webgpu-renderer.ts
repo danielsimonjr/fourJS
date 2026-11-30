@@ -134,6 +134,7 @@ import {
   buildInterpolatedRenderList,
   buildRenderList,
   getCubeBackgroundSettings,
+  getSceneTextureBackground,
   getSceneFog,
   packViewFog,
   copyCameraProjection,
@@ -167,7 +168,10 @@ import {
   type ScissorRect,
   TONE_MAPPING_OPERATORS,
 } from "@fourjs/render";
-import { WgpuCubeBackground } from "./wgpu-cube-background.js";
+import {
+  WgpuCubeBackground,
+  textureBackgroundSource,
+} from "./wgpu-cube-background.js";
 import type { Node, Viewport } from "@fourjs/scene";
 
 import {
@@ -862,6 +866,7 @@ export class WebgpuRenderer implements Renderer {
 
   #textures: WgpuTextureCache | null = null;
   /** Device-local environment shaders and attachment-format variants. */
+  #screenBackground: WgpuCubeBackground | null = null;
   #cubeBackground: WgpuCubeBackground | null = null;
 
   /**
@@ -1635,7 +1640,9 @@ export class WebgpuRenderer implements Renderer {
       ? textures.acquireResource(environment.texture)
       : null;
     const fog = getSceneFog(root);
-    const background = getCubeBackgroundSettings(root);
+    const screen = getSceneTextureBackground(root);
+    const background = screen ? undefined : getCubeBackgroundSettings(root);
+    const image = screen ? textures.acquireResource(screen.texture) : null;
     const cube =
       background === undefined
         ? null
@@ -1649,7 +1656,10 @@ export class WebgpuRenderer implements Renderer {
       device,
       layout,
       views.length *
-        (1 + items.length + standardUvBlocks + (cube === null ? 0 : 1)) +
+        (1 +
+          items.length +
+          standardUvBlocks +
+          (cube === null && image === null ? 0 : 1)) +
         items.length * shadowTiles,
     );
     const bindGroup = this.#bindGroup;
@@ -1840,6 +1850,7 @@ export class WebgpuRenderer implements Renderer {
           environment?.intensity,
           this.#fog,
           environment?.texture.radianceMips?.length,
+          environment?.orientation,
         );
         // §69's tail of the same block (WP-R1.7): the shadow matrix and
         // biases when a light casts, zeros when none does — written on every
@@ -1886,7 +1897,35 @@ export class WebgpuRenderer implements Renderer {
         block += 1;
       }
 
-      if (cube !== null && background) {
+      if (screen && image) {
+        this.#screenBackground ??= new WgpuCubeBackground(
+          device,
+          layout,
+          textures.bindGroupLayout,
+          textureBackgroundSource,
+        );
+        this.#writeBlock(
+          block,
+          screen.transform,
+          null,
+          screen.intensity,
+          0,
+          0,
+          0,
+        );
+        pass.setPipeline(
+          this.#screenBackground.pipeline(this.#frameFormat, depthFormat),
+        );
+        pass.setBindGroup(
+          0,
+          bindGroup,
+          dynamicOffset(block * UNIFORM_STRIDE_BYTES),
+        );
+        pass.setBindGroup(1, image.bindGroup);
+        pass.draw(3);
+        block++;
+        if (statistics !== null) countDraw(statistics, true, 3);
+      } else if (cube !== null && background) {
         this.#cubeBackground ??= new WgpuCubeBackground(
           device,
           layout,
@@ -2542,7 +2581,8 @@ export class WebgpuRenderer implements Renderer {
           );
           const vertexColors =
             item.kind === "standard" &&
-            item.material.vertexColors &&
+            (item.material.vertexColors ||
+              item.geometry.instanceTinted === true) &&
             record.colorBuffer !== null;
           request.vertexColors = vertexColors;
           request.map = useMap;
@@ -2848,7 +2888,9 @@ export class WebgpuRenderer implements Renderer {
         // `continue`s.
         const material = (item as UnlitItem).material;
         const vertexColors =
-          material.vertexColors === true && record.colorBuffer !== null;
+          (material.vertexColors === true ||
+            item.geometry.instanceTinted === true) &&
+          record.colorBuffer !== null;
         // §57's `map` draws only when the geometry carries the uvs to sample it
         // with and the texture will upload — a texture disposed while still
         // referenced skips the draw rather than painting undefined content
@@ -4188,6 +4230,7 @@ export class WebgpuRenderer implements Renderer {
     this.#shadowBindGroupView = null;
     this.#geometries = null;
     this.#textures = null;
+    this.#screenBackground = null;
     this.#cubeBackground = null;
     this.#renderTargets = null;
     this.#particles = null;
@@ -5049,7 +5092,8 @@ export class WebgpuRenderer implements Renderer {
         const map = material?.map;
         const vertexColors =
           cutoff !== null &&
-          material?.vertexColors === true &&
+          (material?.vertexColors === true ||
+            item.geometry.instanceTinted === true) &&
           geometry.colorBuffer !== null;
         let maskGroup: GpuBindGroup | null = null;
         if (cutoff !== null) {
@@ -5430,6 +5474,7 @@ export class WebgpuRenderer implements Renderer {
       // The frame-level handles too: `render` already returns while lost,
       // but a handle that outlives its device is the kind of thing a future
       // restore path would trip over (2026-09-11 stability audit).
+      this.#screenBackground = null;
       this.#cubeBackground = null;
       this.#bindGroupLayout = null;
       this.#uniformBuffer = null;

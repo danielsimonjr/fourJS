@@ -5,16 +5,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Repository State
 
 fourJS is a unified JS/TS framework combining 2D/2.5D/3D graphics, animation, motion, and
-physics in one shared scene model. **The implementation plan (§103–§113a) is complete**
-(2026-08-02; this section was stale "scaffold only" text until 2026-08-05): all 24
-`packages/*` packages build, test, and lint — ~3,000 unit tests with a tooling-enforced
-≥95% per-package coverage gate, cross-package suites in `tests/{integration,determinism}/`,
-Playwright browser gates in `tests/browser/`, pixel-golden visual tests in `tests/visual/`,
-and performance records in `benchmarks/`. No package is a reserved stub any more
-(`physics-box2d` shipped 2026-11-04 (wave 8: the 2D Box2D solver adapter) and
-`physics-soft` shipped 2026-11-04 (RFC 0011: CPU PBD rope, cloth and pressure bodies);
-`render-webgpu` left the stub list 2026-08-21…29 (the R-1 plan, WP-R1.1–R1.9 — a full
-second GPU backend) and `render-canvas` / `render-svg` left it 2026-11-04 (wave 3).
+rigid-body and soft-body physics, and particles in a shared scene model. The original
+implementation plan (§103–§113a) completed on 2026-08-02. The current workspace
+package map and verification commands are in [AGENTS.md](AGENTS.md#7-package-map-packages).
 
 Toolchain (§91, RFC 0006): strict TypeScript, ESM with `.js` import suffixes, Bun
 workspace, Vitest, Playwright, ESLint, Prettier, Vite, TypeDoc, Changesets. Common
@@ -49,9 +42,8 @@ and add substantive changes to `CHANGELOG.md`.
   Markdown §98–120). Do not edit the PDF.
 - Run `bun tools/check-spec.mjs` (or `bun run check-spec`) after editing the spec — it verifies section sequence,
   fence balance, TOC anchors, and the absence of banned pre-revision terms.
-- ERRATA E-3 (resolved): the scaffold deliberately contains only `physics-rapier`,
-  `physics-box2d`, and `physics-soft`, matching §102 (Solver Packages). Do **not** add
-  `physics-matter` or `physics-cannon` without a decision to amend the specification.
+- ERRATA E-3 distinguishes the §102 solver adapters (Rapier, Box2D and PhysJS) from
+  the separate soft-body package. Adding Matter or Cannon requires a spec amendment.
 
 ## Architecture (from the specification)
 
@@ -81,7 +73,7 @@ participate. Key cross-cutting designs to understand before implementing anythin
   supports all of these with controlled blending (§19: animation pose → kinematic
   modification → physics solve → interpolated render pose).
 - **Pluggable physics solvers (§37):** the stable `@fourjs/physics` API sits above a
-  `PhysicsSolverAdapter` interface; solver packages (`physics-rapier`, `physics-box2d`)
+  `PhysicsSolverAdapter` interface; solver packages (`physics-rapier`, `physics-box2d`, `physics-physjs`)
   implement it and declare capability differences.
 - **Determinism (§33–34):** tiered (`none` → `cross-platform`); initial target is
   same-runtime determinism. Seeded RNG, snapshots, replay, and checksum tests are
@@ -91,12 +83,12 @@ participate. Key cross-cutting designs to understand before implementing anythin
 
 ## Package layout
 
-`packages/` follows the monorepo tree in Part VIII, §98 (Proposed Monorepo). All
-packages are `@fourjs/`-scoped; `packages/fourjs` is the umbrella package. Rough layering:
+`packages/` follows the monorepo tree in Part VIII, §98 (Proposed Monorepo). The
+umbrella workspace package is `fourJS`. The others use the `@fourjs/` workspace scope. Rough layering:
 
 - Foundation: `core`, `math`
 - Scene/time: `scene`, `motion`, `animation`
-- Physics: `physics` (stable API), `physics-rapier` / `physics-box2d` (solver adapters),
+- Physics: `physics` (stable API), `physics-rapier`, `physics-box2d`, `physics-physjs` (solver adapters),
   `physics-soft`, `particles`
 - Rendering: `geometry`, `materials`, `render` (interface), `render-webgpu`, `render-webgl`,
   `render-canvas`, `render-svg`

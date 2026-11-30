@@ -66,6 +66,7 @@ import {
   buildInterpolatedRenderList,
   buildRenderList,
   getCubeBackgroundSettings,
+  getSceneTextureBackground,
   getSceneFog,
   packViewFog,
   buildViewRenderList,
@@ -107,6 +108,7 @@ import {
 // (see `WebglRenderer.batching` and `gl-batch.ts`'s header). The context this
 // backend narrows to (`ParticleGlContext`) already satisfies the batcher's own
 // `BatchGlContext` structurally, so no second narrowing is needed either.
+import { GlTextureBackground } from "./gl-texture-background.js";
 import { GlCubeBackground } from "./gl-cube-background.js";
 import type { InstanceGlContext, RenderBatching } from "./gl-batch.js";
 import {
@@ -1510,6 +1512,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
 
   /** Lazily linked once per context. A failed link leaves ordinary scene draws available. */
   readonly #fog = new Float32Array(4);
+  #screenBackground: GlTextureBackground | null = null;
   #cubeProgram: GlCubeBackground | null = null;
   #cubeProgramFailed = false;
 
@@ -1778,6 +1781,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     this.#particlePrograms = null;
     this.#particleProgramsFailed = false;
     this.#effectProgram = null;
+    this.#screenBackground = null;
     this.#cubeProgram = null;
     this.#cubeProgramFailed = false;
     this.#effectProgramFailed = false;
@@ -2453,7 +2457,26 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
         viewProjection.copy(projection).multiply(camera.viewMatrix);
         const viewMirrored = isViewMirrored(projection, camera.viewMatrix);
 
-        if (background !== undefined && !this.#cubeProgramFailed) {
+        const screen = getSceneTextureBackground(root);
+        if (screen) {
+          gl.activeTexture(GL.TEXTURE0);
+          mapUnitActive = true;
+          const image = textures.acquireResource(screen.texture);
+          if (image) {
+            this.#screenBackground ??= new GlTextureBackground(gl);
+            applyDepthColorState(gl, state, false, false, true);
+            applyStencilState(gl, state, undefined);
+            applyBlendState(gl, state, false, "normal");
+            this.#screenBackground.draw(
+              image.texture,
+              screen.transform,
+              screen.intensity,
+            );
+            if (statistics !== null) countDraw(statistics, true, 3);
+            program.use();
+            activeKind = "unlit";
+          }
+        } else if (background !== undefined && !this.#cubeProgramFailed) {
           try {
             this.#cubeProgram ??= new GlCubeBackground(gl);
           } catch (error) {
@@ -3249,7 +3272,9 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               standardProgram,
               item.material,
               standardTexture !== null,
-              record.colorBuffer !== null,
+              (item.material.vertexColors ||
+                item.geometry.instanceTinted === true) &&
+                record.colorBuffer !== null,
               bindSurfaceTexture,
               item.worldMatrix,
               shadowActive && item.receiveShadow,
@@ -3268,7 +3293,8 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
             // positions plus colours is one draw call, not one per segment.
             program.setFeatures(
               texture !== null,
-              item.material.vertexColors === true,
+              item.material.vertexColors === true ||
+                item.geometry.instanceTinted === true,
             );
             // Blend follows bind + feature mirrors so a throw on `color` still
             // restores the borrowed texture unit and program-lifetime flags (F13).
@@ -3873,6 +3899,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
       this.#standardProgram?.dispose();
       this.#particlePrograms?.dispose();
       this.#effectProgram?.dispose();
+      this.#screenBackground?.dispose();
       this.#cubeProgram?.dispose();
       this.#shadowProgram?.dispose();
       this.#skinnedPrograms?.dispose();
@@ -3899,6 +3926,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     this.#litProgram = null;
     this.#standardProgram = null;
     this.#effectProgram = null;
+    this.#screenBackground = null;
     this.#cubeProgram = null;
     this.#cubeProgramFailed = false;
     this.#shadowProgram = null;
@@ -4791,7 +4819,9 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               )
             : null;
         const vertexColors =
-          material?.vertexColors === true && geometry.colorBuffer !== null;
+          (material?.vertexColors === true ||
+            item.geometry.instanceTinted === true) &&
+          geometry.colorBuffer !== null;
         if (!vertexColors && map === null && cutoff !== null && factor < cutoff)
           continue;
         if (map !== null) {

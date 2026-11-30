@@ -1,6 +1,8 @@
 import { jsonLoader, type AssetLoader } from "@fourjs/assets";
-import { Matrix3, srgbToLinear, type ColorRGB } from "@fourjs/math";
+import { Matrix3 } from "@fourjs/math";
+import { readThreeColor as color } from "./three-color.js";
 import {
+  PointMaterial,
   StandardMaterial,
   UnlitMaterial,
   StencilState,
@@ -28,6 +30,8 @@ export interface ThreeMaterialAsset {
   uuid?: string;
   name: string;
   userData: Document;
+  /** Authored lineDistance pattern (dash, gap, scale) for a dashed line draw. */
+  lineDash?: readonly [number, number, number];
   material: StandardMaterial | UnlitMaterial;
 }
 function record(value: unknown, field: string): Document {
@@ -45,15 +49,6 @@ function number(value: unknown, field: string): number {
 function pair(value: unknown, field: string): [number, number] {
   if (!Array.isArray(value) || value.length !== 2) fail(field);
   return [number(value[0], field), number(value[1], field)];
-}
-function color(hex: unknown, field: string, intensity = 1): ColorRGB {
-  const packed = number(hex, field);
-  if (!Number.isInteger(packed) || packed < 0 || packed > 0xffffff) fail(field);
-  return [
-    srgbToLinear((packed >> 16) / 255) * intensity,
-    srgbToLinear(((packed >> 8) & 255) / 255) * intensity,
-    srgbToLinear((packed & 255) / 255) * intensity,
-  ];
 }
 const sides = ["front", "back", "double"] as const;
 const depths = [
@@ -149,7 +144,9 @@ export function parseThreeMaterial(
     return typeof v === "boolean" ? v : fail(field);
   }
   const type = get("type"),
-    basic = type === "MeshBasicMaterial",
+    point = type === "PointsMaterial",
+    line = type === "LineBasicMaterial" || type === "LineDashedMaterial",
+    basic = type === "MeshBasicMaterial" || point || line,
     physical = type === "MeshPhysicalMaterial";
   if (!basic && !physical && type !== "MeshStandardMaterial")
     fail("type " + String(type));
@@ -354,10 +351,29 @@ export function parseThreeMaterial(
     config.clearcoatNormalScale = normal[0];
     config.clearcoatNormalMapFlipY = normal[0] !== normal[1];
   }
+  const pointOptions = point
+    ? { size: num("size", 1), sizeAttenuation: bool("sizeAttenuation", true) }
+    : undefined;
+  if (line) {
+    // Native WebGL2 and WebGPU render one-pixel hardware lines.
+    num("linewidth", 1);
+    get("linecap");
+    get("linejoin");
+  }
+  const lineDash =
+    type === "LineDashedMaterial"
+      ? ([num("dashSize", 3), num("gapSize", 1), num("scale", 1)] as const)
+      : undefined;
+  if (
+    lineDash &&
+    (lineDash[0] < 0 || lineDash[1] < 0 || !(lineDash[0] + lineDash[1] > 0))
+  )
+    fail("dashSize/gapSize");
   if (fields.size) fail([...fields].join(", "));
   config.textureTransforms = transforms;
-  const material =
-    basic && !alpha && !alphaHash && !Object.keys(transforms).length
+  const material = pointOptions
+    ? new PointMaterial({ ...config, ...pointOptions })
+    : basic && !alpha && !alphaHash && !Object.keys(transforms).length
       ? new UnlitMaterial({
           ...state,
           color: baseColor,
@@ -365,7 +381,7 @@ export function parseThreeMaterial(
           map: config.map,
         })
       : new StandardMaterial(config);
-  return { uuid: id, name, userData, material };
+  return { uuid: id, name, userData, material, ...(lineDash && { lineDash }) };
 }
 
 /** AssetManager loader for standalone Three material JSON responses. */

@@ -269,7 +269,7 @@ fn jointMatrix(joint : u32) -> mat4x4<f32> {
     textureLoad(jointTexture, vec2<u32>(column + 3u, row), 0));
 }
 
-fn skinMatrix() -> mat4x4<f32> {
+fn skinMatrix(joints : vec4<u32>, weights : vec4<f32>) -> mat4x4<f32> {
   return weights.x * jointMatrix(joints.x)
        + weights.y * jointMatrix(joints.y)
        + weights.z * jointMatrix(joints.z)
@@ -282,7 +282,7 @@ fn skinMatrix() -> mat4x4<f32> {
 
 @group(${String(paletteGroup)}) @binding(${String(JOINT_PALETTE_BINDING)}) var<uniform> palette : JointPalette;
 
-fn skinMatrix() -> mat4x4<f32> {
+fn skinMatrix(joints : vec4<u32>, weights : vec4<f32>) -> mat4x4<f32> {
   return weights.x * palette.jointMatrices[joints.x]
        + weights.y * palette.jointMatrices[joints.y]
        + weights.z * palette.jointMatrices[joints.z]
@@ -421,7 +421,7 @@ fn ${VERTEX_ENTRY_POINT}(
 ${input}
 ) -> VertexOutput {
   var output : VertexOutput;
-  let clip = draw.viewProjection * draw.model * (skinMatrix() * vec4<f32>(position, 1.0));
+  let clip = draw.viewProjection * draw.model * (skinMatrix(joints, weights) * vec4<f32>(position, 1.0));
   output.position = vec4<f32>(clip.x, clip.y, ${forwardClipZ}, clip.w);
   output.color = ${color};${
     map
@@ -487,7 +487,7 @@ fn ${VERTEX_ENTRY_POINT}(
 ${input}
 ) -> VertexOutput {
   var output : VertexOutput;
-  let skinned = draw.model * skinMatrix();
+  let skinned = draw.model * skinMatrix(joints, weights);
   let world = skinned * vec4<f32>(position, 1.0);
   output.worldPosition = world.xyz;
   output.normal = ${
