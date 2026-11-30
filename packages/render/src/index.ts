@@ -465,3 +465,5 @@ export {
   projectVisibilityBounds,
   type VisibilityRegion,
 } from "./bounds-visibility.js";
+
+export { IesProfileBank } from "./ies-bank.js";

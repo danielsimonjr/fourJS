@@ -109,6 +109,7 @@ import { FOG_OFFSET, FOG_BINDING_BYTES } from "./wgpu-fog.js";
  * it.
  */
 
+import { wgpuIes } from "./wgpu-ies-registry.js";
 import { webgpuVisibilityTarget } from "./visibility-target.js";
 import { DEV, EventEmitter, FourError, devWarnOnce } from "@fourjs/core";
 import { Frustum, Matrix3, Matrix4, type Rectangle2 } from "@fourjs/math";
@@ -1509,6 +1510,15 @@ export class WebgpuRenderer implements Renderer {
       );
     }
     if (hasLitItems) {
+      if (sceneLights.iesMaps?.some(Boolean)) {
+        if (!wgpuIes)
+          throw new FourError(
+            "UNSUPPORTED_GPU_FEATURE",
+            "Register WebGPU IES lighting before renderer initialization.",
+          );
+        if (wgpuIes.update(device, sceneLights) && this.#lightsBuffer)
+          this.#bindLightsBuffer(device, this.#lightsBuffer);
+      }
       // Sized before recording, like the draw uniforms below: one block per
       // view at most, and growth mid-pass would orphan the bound group.
       this.#growLights(device, views.length);
@@ -4047,6 +4057,7 @@ export class WebgpuRenderer implements Renderer {
       this.#effectBuffer?.destroy();
       this.#depthTexture?.destroy?.();
       this.#context?.unconfigure?.();
+      if (this.#device) wgpuIes?.release(this.#device);
       this.#device?.destroy();
     }
     this.#pipelines?.dispose();
@@ -4680,6 +4691,7 @@ export class WebgpuRenderer implements Renderer {
         label: "fourJS:environment-lights",
         layout: this.#environmentLayout(device, shadow !== null),
         entries: [
+          ...(wgpuIes?.entries(device) ?? []),
           {
             binding: 0,
             resource: {
@@ -4735,6 +4747,7 @@ export class WebgpuRenderer implements Renderer {
       label: "fourJS:shadow-lights",
       layout: this.#acquireShadowLightsLayout(device),
       entries: [
+        ...(wgpuIes?.entries(device) ?? []),
         {
           binding: 0,
           resource: { buffer, offset: 0, size: SHADOW_LIGHT_UNIFORM_BYTES },
@@ -5084,10 +5097,15 @@ export class WebgpuRenderer implements Renderer {
       capacity * LIGHT_UNIFORM_STRIDE_FLOATS,
     );
     this.#lightsCapacity = capacity;
+    this.#bindLightsBuffer(device, buffer);
+  }
+
+  #bindLightsBuffer(device: GpuDevice, buffer: GpuBuffer): void {
     this.#lightsBindGroup = device.createBindGroup({
       label: "fourJS:lights",
       layout: this.#acquireLightsLayout(device),
       entries: [
+        ...(wgpuIes?.entries(device) ?? []),
         {
           binding: 0,
           resource: { buffer, offset: 0, size: LIGHT_BINDING_BYTES },

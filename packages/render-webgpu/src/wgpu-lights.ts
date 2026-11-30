@@ -104,6 +104,7 @@
  * {@link LIGHT_UNIFORM_MEMBERS_WGSL} so the two structs cannot drift.
  */
 
+import { wgpuIes } from "./wgpu-ies-registry.js";
 import { MAX_LIGHT_SLOTS, type SceneLights } from "@fourjs/render";
 
 import {
@@ -248,6 +249,7 @@ export function createLightsBindGroupLayout(
     label: "fourJS:lights",
     entries: [
       ...(environment ? ENVIRONMENT_ENTRIES : []),
+      ...(wgpuIes?.layout ?? []),
       {
         binding: 0,
         visibility: GPU_SHADER_STAGE.FRAGMENT,
@@ -359,7 +361,7 @@ const rectNodes = array<f32, 4>(-0.8611363, -0.3399810, 0.3399810, 0.8611363);
 const rectWeights = array<f32, 4>(0.3478548, 0.6521452, 0.6521452, 0.3478548);
 
 fn punctualLight(index : i32, p : vec3<f32>) -> PunctualLight {
-  if (lights.punctualParams[index].w > 1.5) {
+  if (lights.punctualParams[index].w > 1.5 && lights.punctualParams[index].w < 2.5) {
     var extra : PunctualLight;
     extra.irradiance = lights.punctualColor[index].xyz;
     extra.direction = -lights.punctualDirection[index].xyz;

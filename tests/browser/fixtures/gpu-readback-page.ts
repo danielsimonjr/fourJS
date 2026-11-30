@@ -1,9 +1,11 @@
+import { probeColladaOptics } from "./collada-optics-page.js";
 import { probeUltraHdr } from "./ultra-hdr-page.js";
 import { probeDiffuseRoughness } from "./diffuse-roughness-page.js";
 import { probeGaussianSplats } from "./gaussian-page.js";
 import { probeWorldClipping } from "./world-clipping-page.js";
 import { probeWideLines } from "./wide-line-page.js";
 import { probeAmbientOcclusion } from "./ambient-occlusion-page.js";
+import { probeIesLight } from "./ies-light-page.js";
 import { probeRectAreaLight } from "./rect-area-light-page.js";
 import { probeBoundsVisibility } from "./bounds-visibility-page.js";
 import { probeDepthOfField } from "./depth-of-field-page.js";
@@ -18,6 +20,7 @@ import { probeClearcoat } from "./clearcoat-page.js";
 import { probeIridescence } from "./iridescence-page.js";
 import { probeAnisotropy } from "./anisotropy-page.js";
 import { probeNormalFrames } from "./normal-frames-page.js";
+import { probeInstancedGltf } from "./instanced-gltf-page.js";
 import { probeMeshoptGltf } from "./meshopt-gltf-page.js";
 import { probeQuantizedGltf } from "./quantized-gltf-page.js";
 import { probeSkinnedGltf } from "./skinned-gltf-page.js";
@@ -74,6 +77,7 @@ declare global {
     fourNormalFramesProbe?: typeof probeNormalFrames;
     fourUsdSceneProbe?: typeof probeUsdScene;
     fourSkinnedGltfProbe?: typeof probeSkinnedGltf;
+    fourInstancedGltfProbe?: typeof probeInstancedGltf;
     fourQuantizedGltfProbe?: typeof probeQuantizedGltf;
     fourMeshoptGltfProbe?: typeof probeMeshoptGltf;
     fourAlphaCutoffProbe?: typeof probeAlphaCutoff;
@@ -86,6 +90,7 @@ declare global {
     fourShadowReceiverProbe?: typeof probeShadowReceiver;
     fourWorldClippingProbe?: typeof probeWorldClipping;
     fourAmbientOcclusionProbe?: typeof probeAmbientOcclusion;
+    fourIesLightProbe?: typeof probeIesLight;
     fourRectAreaLightProbe?: typeof probeRectAreaLight;
     fourBoundsVisibilityProbe?: typeof probeBoundsVisibility;
     fourIndirectProbe?: typeof probeIndirectDraws;
@@ -116,6 +121,7 @@ window.fourAnisotropyProbe = probeAnisotropy;
 window.fourNormalFramesProbe = probeNormalFrames;
 window.fourUsdSceneProbe = probeUsdScene;
 window.fourSkinnedGltfProbe = probeSkinnedGltf;
+window.fourInstancedGltfProbe = probeInstancedGltf;
 window.fourQuantizedGltfProbe = probeQuantizedGltf;
 window.fourMeshoptGltfProbe = probeMeshoptGltf;
 window.fourAlphaCutoffProbe = probeAlphaCutoff;
@@ -127,6 +133,7 @@ window.fourColorLutProbe = probeColorLut;
 window.fourShadowReceiverProbe = probeShadowReceiver;
 window.fourWorldClippingProbe = probeWorldClipping;
 window.fourAmbientOcclusionProbe = probeAmbientOcclusion;
+window.fourIesLightProbe = probeIesLight;
 window.fourRectAreaLightProbe = probeRectAreaLight;
 window.fourBoundsVisibilityProbe = probeBoundsVisibility;
 window.fourIndirectProbe = probeIndirectDraws;
@@ -285,3 +292,10 @@ window.fourStereoCameraProbe = probeStereoCamera;
 window.fourDiffuseRoughnessProbe = probeDiffuseRoughness;
 
 window.fourUltraHdrProbe = probeUltraHdr;
+
+declare global {
+  interface Window {
+    fourColladaOpticsProbe?: typeof probeColladaOptics;
+  }
+}
+window.fourColladaOpticsProbe = probeColladaOptics;
