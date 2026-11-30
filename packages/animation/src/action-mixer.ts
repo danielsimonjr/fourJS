@@ -1,0 +1,265 @@
+import {
+  Node,
+  beginOwnedTransformWrite,
+  endOwnedTransformWrite,
+  warnAuthorityConflict,
+} from "@fourjs/scene";
+import { AnimationAction, type AnimationActionEvent } from "./action.js";
+import { bindClipTrack, type PropertyBinding } from "./binding.js";
+import type { AnimationClip } from "./clip.js";
+import type { AnimationTrackLike } from "./track.js";
+import {
+  claimProperty,
+  releaseProperty,
+  isTransformOwner,
+  type PropertyClaim,
+} from "./tween.js";
+import type { ValueAdapter } from "./values.js";
+
+type Channel = {
+  binding: PropertyBinding;
+  adapter: ValueAdapter<unknown>;
+  baseline: unknown;
+  sum: unknown;
+  weight: number;
+  users: number;
+  claim: PropertyClaim;
+  transform: boolean;
+};
+type Entry = { channel: Channel; track: AnimationTrackLike; sample: unknown };
+type BlendMode = "normal" | "additive";
+
+function mix(channel: Channel, value: unknown, fraction: number): unknown {
+  if (channel.adapter.kind === "boolean" || channel.adapter.kind === "discrete")
+    return fraction >= 0.5 ? value : channel.sum;
+  return channel.adapter.lerp(channel.sum, value, fraction, channel.sum);
+}
+
+/** Blends independently scheduled clip actions on one target, using mixer time in seconds. */
+export class AnimationActionMixer {
+  #time = 0;
+  timeScale = 1;
+  readonly #cache = new Map<AnimationClip, Map<BlendMode, AnimationAction>>();
+  readonly #active = new Map<AnimationAction, Entry[]>();
+  readonly #channels = new Map<string, Channel>();
+  readonly #events: AnimationActionEvent[] = [];
+  readonly #host: {
+    now(): number;
+    activate: (a: AnimationAction) => void;
+    deactivate: (a: AnimationAction) => void;
+    active: (a: AnimationAction) => boolean;
+  };
+  readonly #queue = (event: AnimationActionEvent) => {
+    this.#events.push(event);
+  };
+  /** Creates a target mixer and optionally observes loop and completion events after pose evaluation. */
+  constructor(
+    readonly target: object,
+    readonly onEvent?: (event: AnimationActionEvent) => void,
+    readonly authority: Node | undefined = target instanceof Node
+      ? target
+      : undefined,
+  ) {
+    this.#host = {
+      now: () => this.time,
+      activate: (a) => this.#activate(a),
+      deactivate: (a) => this.#deactivate(a),
+      active: (a) => this.#active.has(a),
+    };
+  }
+  /** Absolute mixer time in seconds. */
+  get time(): number {
+    return this.#time;
+  }
+  /** Idle mixers can activate more actions without being removed from an AnimationSystem. */
+  get state(): "idle" | "running" {
+    return this.#active.size ? "running" : "idle";
+  }
+  /** A reusable action mixer stays available when its current actions finish. */
+  get finished(): boolean {
+    return false;
+  }
+  /** Retrieves the cached action for a clip and blend mode, creating it on first use. */
+  action(clip: AnimationClip, mode: BlendMode = "normal"): AnimationAction {
+    let modes = this.#cache.get(clip);
+    if (!modes) {
+      modes = new Map();
+      this.#cache.set(clip, modes);
+    }
+    let action = modes.get(mode);
+    if (!action) {
+      action = new AnimationAction(clip, mode, this.#host);
+      modes.set(mode, action);
+    }
+    return action;
+  }
+  /** Looks up an action without allocating or creating a binding. */
+  existingAction(
+    clip: AnimationClip,
+    mode: BlendMode = "normal",
+  ): AnimationAction | undefined {
+    return this.#cache.get(clip)?.get(mode);
+  }
+  /** Stops and evicts all action handles for a clip. */
+  uncache(clip: AnimationClip): this {
+    const modes = this.#cache.get(clip);
+    if (modes) {
+      for (const action of modes.values()) action.stop();
+      this.#cache.delete(clip);
+    }
+    return this;
+  }
+  /** Stops every playing action and restores the original value of every channel still owned. */
+  stopAll(): this {
+    for (const action of this.#active.keys()) action.stop();
+    return this;
+  }
+  /** Seeks the active clip clocks from the mixer origin using their current playback settings. */
+  setTime(seconds: number): this {
+    if (!Number.isFinite(seconds))
+      throw new RangeError("Animation mixer time must be finite.");
+    this.#time = 0;
+    for (const action of this.#active.keys()) action.rewindClock();
+    return this.advance(seconds);
+  }
+  /** Advances the global clock, samples actions and writes one blended pose. */
+  advance(seconds: number): this {
+    const delta = seconds * this.timeScale;
+    if (!Number.isFinite(delta) || !Number.isFinite(this.#time + delta))
+      throw new RangeError("Animation mixer time must be finite.");
+    this.#time += delta;
+    for (const channel of this.#channels.values()) {
+      channel.weight = 0;
+      channel.sum = channel.adapter.copy(channel.baseline, channel.sum);
+    }
+    for (const [action, entries] of this.#active) {
+      action.update(this.#time, delta, this.onEvent ? this.#queue : undefined);
+      const weight = action.effectiveWeight;
+      if (!(weight > 0) || action.blendMode !== "normal") continue;
+      for (const entry of entries) {
+        const channel = entry.channel,
+          value = entry.track.sample(action.sampleTime, entry.sample);
+        channel.weight += weight;
+        channel.sum =
+          channel.weight === weight
+            ? channel.adapter.copy(value, channel.sum)
+            : mix(channel, value, weight / channel.weight);
+      }
+    }
+    for (const channel of this.#channels.values())
+      if (channel.weight > 0 && channel.weight < 1)
+        channel.sum = mix(channel, channel.baseline, 1 - channel.weight);
+    for (const [action, entries] of this.#active) {
+      const weight = action.effectiveWeight;
+      if (!(weight > 0) || action.blendMode !== "additive") continue;
+      for (const entry of entries) {
+        const channel = entry.channel;
+        channel.sum = channel.adapter.add(
+          channel.sum,
+          entry.track.sample(action.sampleTime, entry.sample),
+          weight,
+          channel.sum,
+        );
+      }
+    }
+    beginOwnedTransformWrite();
+    try {
+      for (const channel of this.#channels.values())
+        this.#write(channel, channel.sum);
+    } finally {
+      endOwnedTransformWrite();
+    }
+    if (this.#events.length) {
+      const events = this.#events.splice(0);
+      for (const event of events) this.onEvent?.(event);
+    }
+    return this;
+  }
+  #activate(action: AnimationAction): void {
+    if (this.#active.has(action)) return;
+    // Bind every path before acquiring claims, so an invalid clip leaves other writers intact.
+    const entries: Entry[] = [];
+    const unique = new Map(
+      action.clip.tracks.map((track) => [track.path, track]),
+    );
+    for (const [path, track] of unique) {
+      let channel = this.#channels.get(path);
+      if (channel && channel.adapter.kind !== track.adapter.kind)
+        throw new TypeError(
+          "Animation actions cannot blend different value kinds at " + path,
+        );
+      if (!channel) {
+        const binding = bindClipTrack(this.target, action.clip, track),
+          adapter = track.adapter;
+        const baseline = adapter.clone(binding.get());
+        channel = {
+          binding,
+          adapter,
+          baseline,
+          sum: adapter.clone(baseline),
+          weight: 0,
+          users: 0,
+          claim: { held: false, writerKind: "animation actions" },
+          transform:
+            !!this.authority && isTransformOwner(this.authority, binding.owner),
+        };
+      }
+      entries.push({
+        track,
+        channel,
+        sample: track.adapter.clone(track.values[0]),
+      });
+    }
+    for (const { channel, track } of entries) {
+      if (!channel.users) {
+        this.#channels.set(track.path, channel);
+        claimProperty(
+          channel.binding.owner,
+          channel.binding.key,
+          track.path,
+          channel.claim,
+        );
+      }
+      channel.users++;
+    }
+    this.#active.set(action, entries);
+  }
+  #deactivate(action: AnimationAction): void {
+    const entries = this.#active.get(action);
+    if (!entries) return;
+    this.#active.delete(action);
+    beginOwnedTransformWrite();
+    try {
+      for (const { channel, track } of entries) {
+        if (--channel.users === 0) {
+          try {
+            this.#write(channel, channel.baseline);
+          } finally {
+            releaseProperty(
+              channel.binding.owner,
+              channel.binding.key,
+              channel.claim,
+            );
+            this.#channels.delete(track.path);
+          }
+        }
+      }
+    } finally {
+      endOwnedTransformWrite();
+    }
+  }
+  #write(channel: Channel, value: unknown): void {
+    if (!channel.claim.held) return;
+    if (
+      channel.transform &&
+      this.authority &&
+      this.authority.transformAuthority !== "animation"
+    ) {
+      warnAuthorityConflict(this.authority, "animation");
+      return;
+    }
+    channel.binding.set(value);
+    if (!channel.adapter.mutatesInPlace)
+      (channel.binding.owner as { onChanged?: () => void }).onChanged?.();
+  }
+}

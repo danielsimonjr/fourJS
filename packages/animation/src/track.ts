@@ -117,7 +117,7 @@ const NO_TANGENTS: readonly never[] = [];
  * Implementations are stateless singletons, selected once per track by
  * {@link layoutFor}.
  */
-interface ComponentLayout {
+export interface ComponentLayout {
   /** Number of scalar components in one value. */
   readonly size: number;
   /** Copies `value`'s components into `into` starting at `offset`. */
@@ -193,9 +193,10 @@ const vector4Layout: ComponentLayout = {
 };
 
 /** glTF Hermite rotations preserve the signs of authored keys and tangents. */
-const quaternionHermiteLayout: ComponentLayout = {
+export const quaternionHermiteLayout: ComponentLayout = {
   size: 4,
   read: vector4Layout.read,
+  /** Normalizes the four sampled rotation components before writing the output quaternion. */
   write(from, offset, out): Quaternion {
     const x = from[offset];
     const y = from[offset + 1];
@@ -234,7 +235,7 @@ const colorLayout: ComponentLayout = {
 };
 
 /** The layout for `kind`, or `undefined` when the kind has no arithmetic. */
-function layoutFor(kind: ValueKind): ComponentLayout | undefined {
+export function layoutFor(kind: ValueKind): ComponentLayout | undefined {
   switch (kind) {
     case "number":
       return numberLayout;
@@ -836,7 +837,7 @@ export interface AnimationTrackLike {
   /** Adapter for the erased value type. */
   readonly adapter: ValueAdapter<unknown>;
   /** Interpolation mode (§17). */
-  readonly interpolation: InterpolationMode;
+  readonly interpolation: InterpolationMode | "bezier";
   /** Keyframe times in seconds, strictly increasing. */
   readonly times: readonly number[];
   /** Keyframe values. */

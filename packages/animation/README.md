@@ -34,6 +34,31 @@ Use `makeAdditiveClip(source, referenceTime, referenceClip)` to apply authored m
 
 `createMorphSequenceClip("walk", [2, 4, 7], { fps: 12 })` crossfades between target indices. Play it on a native `MorphWeights` component or set `weightPath` to an indexed property of another mixer target. Set `loop: false` to hold the final target. `createNamedMorphClips(names, options)` groups numbered pose names such as `walk001` and `walk002` into separate playable clips.
 
+### Independent clip actions
+
+`AnimationActionMixer` blends independently controlled clips on one target.
+Use `mixer.action(clip)` to retrieve a cached action, then call `play()`.
+Actions on different paths contribute independently. Normal weights under one
+leave the unused fraction at the target's original pose. Weights over one are
+normalized. Choose `mixer.action(deltaClip, "additive")` to apply weighted
+deltas after the normal pose. Stopping the last action on a property restores
+its original value if the mixer still owns it.
+
+```ts
+const mixer = new AnimationActionMixer(character);
+const walk = mixer.action(walkClip).play();
+const run = mixer.action(runClip);
+walk.crossFadeTo(run, 0.4, true);
+mixer.advance(deltaSeconds);
+```
+
+`startAt` schedules an action in absolute mixer seconds. Each action supports
+signed speed, pause, weight, finite repeats, ping-pong, endpoint clamping,
+fades and time-scale warps. The optional mixer event callback reports signed
+loop crossings and completion after the blended pose has been written.
+`AnimationMixer` continues to provide single-clip marker replay and extracted
+root motion. Use `AnimationClipGroup` to sample one clip across many targets.
+
 ### Editing authored keyframes
 
 `track.clone(path?)` creates independent keys and tangents, optionally rebinding
@@ -43,3 +68,27 @@ under the new clock, including quaternion derivatives. `track.trim(start, end)`
 keeps keys inside an inclusive interval at their original times. An interval
 between keys retains the preceding key. Use `subclip` to sample new boundary
 poses and restart a clip's clock at zero.
+
+### Bézier time handles
+
+`BezierKeyframeTrack` accepts `inHandles` and `outHandles` as flattened
+(time, value) pairs in key order, one pair per component. Each component
+solves for the curve parameter at the requested time. Scalar, vector, color
+and quaternion curves work through native mixers; quaternion outputs are
+normalized. Omitting both handle arrays selects the adapter's linear
+interpolation. Cloning, trimming and retiming preserve the authored handles.
+
+`createSmoothTrack(options, endings)` derives tangents from the adjacent
+secants at each key. Choose `natural` for a one-sided endpoint slope, `flat`
+for a zero derivative, or `wrap` to include the far side of a repeating curve.
+For a seamless loop, match the first and last values and wrap both endpoints.
+The resulting native Hermite track retains its derivatives for glTF export.
+
+### Saving authored clips
+
+`serializeAnimationClip(clip)` returns versioned native JSON text;
+`parseAnimationClip(text)` reconstructs the clip, including typed keys,
+explicit duration, markers, Hermite derivatives and Bézier time handles.
+Discrete keys and marker payloads accept JSON values. Opaque application
+objects, custom adapters and procedural sampling functions require an
+application-specific representation.

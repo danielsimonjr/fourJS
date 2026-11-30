@@ -58,6 +58,7 @@ export function packMorphChannels(
     const mode = first.interpolation;
     if (
       mode === "cubic" ||
+      mode === "bezier" ||
       active.some((track) => track.interpolation !== mode)
     )
       throw new RangeError(
