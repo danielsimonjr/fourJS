@@ -4,6 +4,10 @@ Backend-independent renderer interface and render preparation. Part of [fourJS](
 
 Implements the MVP tier of §61–66 in [`docs/SPECIFICATION.md`](../../docs/SPECIFICATION.md); shipped across Phases 3, 3a, and 9. The logical scene never depends on a concrete backend — backends (`render-webgl`, …) implement the `Renderer` interface defined here.
 
+### Planar mesh shadows
+
+Create a `PlanarShadow(caster)`, add it to the scene and call `shadow.update(plane, light)` after moving the caster, light, receiver or shadow parent. Use a world-space plane expressed as `normal.dot(point) + constant = 0`. A light with `w = 1` supplies a position, and `w = 0` supplies the direction toward a directional light. A parallel direction or point light on the plane returns `false` and leaves the last valid transform intact. Hide the shadow for that frame. A zero-cleared stencil attachment limits overlapping projected triangles to a single blend. The default shadow is black with 60% opacity. The caller owns the caster, and `shadow.dispose()` releases the shadow's material.
+
 ## What's here
 
 - **`Renderer` (§61)** — the interface every backend implements, with `RendererCapabilities`, `RendererBackend`, resize events (`RendererEventMap`, `ResizeRecord`), and **`NullRenderer`** for headless composition.

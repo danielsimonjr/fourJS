@@ -132,6 +132,7 @@ export {
   isPunctualLightSource,
 } from "./lights.js";
 export type { ShadowCubeFace, ShadowFitCamera } from "./shadow-atlas.js";
+export { PlanarShadow } from "./planar-shadow.js";
 export {
   MAX_SHADOWED_PUNCTUAL_LIGHTS,
   MAX_SHADOW_CASCADES,
