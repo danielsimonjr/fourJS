@@ -149,3 +149,76 @@ it("lists every public mixer and action callable in the scoped ledger", async ()
     expect(methods).toHaveLength(count);
   }
 });
+
+it.each([2, -1.5])(
+  "resumes the configured rate after a halt at speed %s, as r187 does",
+  (speed) => {
+    const target = { x: 0 };
+    const refTarget = Object.assign(new three.Object3D(), { x: 0 });
+    const mixer = new AnimationActionMixer(target),
+      reference = new three.AnimationMixer(refTarget);
+    const clip = new AnimationClip({
+      name: "pose",
+      tracks: [
+        new AnimationTrack({
+          path: "x",
+          adapter: numberAdapter,
+          times: [0, 10],
+          values: [0, 10],
+        }),
+      ],
+    });
+    const refClip = new three.AnimationClip("pose", 10, [
+      new three.NumberKeyframeTrack(".x", [0, 10], [0, 10]),
+    ]);
+    const action = mixer.action(clip).setTimeScale(speed).play(),
+      ref = reference.clipAction(refClip).setEffectiveTimeScale(speed).play();
+    action.time = ref.time = 4;
+    const step = (dt) => {
+      mixer.advance(dt);
+      reference.update(dt);
+      expect(action.time).toBeCloseTo(ref.time, 6);
+      expect(target.x).toBeCloseTo(refTarget.x, 6);
+      expect(action.effectiveTimeScale).toBeCloseTo(
+        ref.getEffectiveTimeScale(),
+        6,
+      );
+      expect(action.timeScale).toBe(ref.timeScale);
+      expect(action.paused).toBe(ref.paused);
+    };
+    action.halt(1);
+    ref.halt(1);
+    step(0.25);
+    step(1);
+    action.paused = ref.paused = false;
+    step(0.25);
+    action.warp(speed, speed * 2, 1);
+    ref.warp(speed, speed * 2, 1);
+    action.paused = ref.paused = true;
+    step(1.5);
+    action.paused = ref.paused = false;
+    step(0.25);
+  },
+);
+
+it("uses the restored incoming rate on the update crossing a warped crossfade endpoint", () => {
+  const mixer = new AnimationActionMixer({}),
+    reference = new three.AnimationMixer(new three.Object3D());
+  const clip = (duration) =>
+    new AnimationClip({ name: "hold", duration, tracks: [] });
+  const first = mixer.action(clip(10)).play(),
+    second = mixer.action(clip(20)).setTimeScale(3).play();
+  const a = reference.clipAction(new three.AnimationClip("a", 10, [])).play();
+  const b = reference
+    .clipAction(new three.AnimationClip("b", 20, []))
+    .setEffectiveTimeScale(3)
+    .play();
+  first.crossFadeTo(second, 1, true);
+  a.crossFadeTo(b, 1, true);
+  for (const dt of [0.25, 1, 0.125]) {
+    mixer.advance(dt);
+    reference.update(dt);
+    expect(second.time).toBeCloseTo(b.time, 6);
+    expect(second.effectiveTimeScale).toBeCloseTo(b.getEffectiveTimeScale(), 6);
+  }
+});
