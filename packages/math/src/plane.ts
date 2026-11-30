@@ -121,15 +121,16 @@ export class Plane {
   }): boolean {
     const { min, max } = box;
     if (min.x > max.x || min.y > max.y || min.z > max.z) return false;
-    const { x, y, z } = this.normal;
-    const lo =
-      x * (x < 0 ? max.x : min.x) +
-      y * (y < 0 ? max.y : min.y) +
-      z * (z < 0 ? max.z : min.z);
-    const hi =
-      x * (x < 0 ? min.x : max.x) +
-      y * (y < 0 ? min.y : max.y) +
-      z * (z < 0 ? min.z : max.z);
+    let lo = 0,
+      hi = 0;
+    for (const axis of ["x", "y", "z"] as const) {
+      const n = this.normal[axis];
+      if (n === 0) continue;
+      const a = n * min[axis],
+        b = n * max[axis];
+      lo += Math.min(a, b);
+      hi += Math.max(a, b);
+    }
     return lo <= -this.constant && hi >= -this.constant;
   }
   /** Tests whether a sphere touches either side. */

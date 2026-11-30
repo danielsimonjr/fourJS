@@ -99,3 +99,16 @@ it("matches native 3D triangle projection and closest points across face, edge a
   ).toBeNull();
   expect(collapsed.closestPointToPoint(tri.a, out).length()).toBe(0);
 });
+
+it("intersects unbounded slabs with zero normal components", () => {
+  const box = {
+    min: new Vector3(-Infinity, 2, -4),
+    max: new Vector3(Infinity, 5, Infinity),
+  };
+  for (const y of [2, 3, 5, 6]) {
+    expect(new Plane(new Vector3(-0, -1, 0), y).intersectsBox(box)).toBe(
+      y <= 5,
+    );
+  }
+  expect(new Plane(new Vector3(1, 0, 1), -999).intersectsBox(box)).toBe(true);
+});

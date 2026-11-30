@@ -55,3 +55,5 @@ Use `improvedNoise(x, y, z)` for a repeatable Perlin field with a 256-unit latti
 Use `new ScalarColorMap("cooltowarm", 64).setRange(min, max)` to assign colors to scalar measurements. `sample(value, rgb)` fills a linear RGB tuple. `legend()` returns a one-pixel-wide RGBA8 strip with the highest value first.
 
 `hslToRGB(hsl, out)` and `rgbToHSL(rgb, out)` use turns for hue and normalized saturation and lightness. Both support in-place conversion. CSS HSL strings accept degree, gradian, radian and turn angles.
+
+`Box3.setFromBufferAttribute` scans decoded positions, including interleaved readers. Use `getBoundingSphere(target)` to enclose its corners. An empty box writes an empty sphere. `Triangle.setFromAttributeAndIndices` and `setFromPointsAndIndices` retain the supplied winding. `Triangle.getInterpolatedAttribute` writes barycentrically blended components into a 2D, 3D or 4D vector.

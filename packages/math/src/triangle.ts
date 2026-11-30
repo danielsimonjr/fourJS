@@ -31,6 +31,50 @@ export class Triangle {
     this.c.set(cx, cy, cz);
     return this;
   }
+  /** Copies three indexed points in the supplied winding order. */
+  setFromPointsAndIndices(
+    points: readonly Vector3[],
+    i0: number,
+    i1: number,
+    i2: number,
+  ): this {
+    return this.set(points[i0], points[i1], points[i2]);
+  }
+  /** Decodes three indexed attribute positions in the supplied winding order. */
+  setFromAttributeAndIndices(
+    attribute: Parameters<Vector3["fromBufferAttribute"]>[0],
+    i0: number,
+    i1: number,
+    i2: number,
+  ): this {
+    return this.set(
+      ab.fromBufferAttribute(attribute, i0),
+      ac.fromBufferAttribute(attribute, i1),
+      ap.fromBufferAttribute(attribute, i2),
+    );
+  }
+  /** Interpolates decoded indexed attribute components using barycentric weights. */
+  static getInterpolatedAttribute<
+    T extends { x: number; y: number; set(...components: number[]): unknown },
+  >(
+    attribute: { getComponent(index: number, component: number): number },
+    i0: number,
+    i1: number,
+    i2: number,
+    weights: Vector3,
+    target: T,
+  ): T {
+    const blend = (component: number) =>
+      weights.x * attribute.getComponent(i0, component) +
+      weights.y * attribute.getComponent(i1, component) +
+      weights.z * attribute.getComponent(i2, component);
+    const x = blend(0),
+      y = blend(1);
+    if ("w" in target) target.set(x, y, blend(2), blend(3));
+    else if ("z" in target) target.set(x, y, blend(2));
+    else target.set(x, y);
+    return target;
+  }
   /** Copies the vertices from another triangle. */
   copy(other: Triangle): this {
     return this.set(other.a, other.b, other.c);
