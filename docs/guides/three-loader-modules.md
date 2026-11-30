@@ -30,7 +30,7 @@ The callable column lists 236 class-owned callable entries across these rows, co
 
 Cache, FileLoader, Loader, LoadingManager and LoaderUtils map to native resource ownership, fetch and URI handling. Callback scheduling, priorities, cache lifetime and URL modifiers require separate comparisons. CubeTextureLoader maps to createCubeTextureLoader for six image URLs and parseThreeTextureResources for serialized face arrays.
 
-The node readers import numeric expressions, UV attributes, vector assembly and swizzles, arithmetic, math functions and uniforms into MeshBasicNodeMaterial color and opacity. Object JSON supplies its root node table. Custom classes, sampler nodes, vertex deformations and lit node material graphs still need native mappings. [Producer tests](../../packages/fourjs/tests/three-shader-node.test.mjs)
+The node readers import numeric expressions, UV attributes, vector assembly and swizzles, arithmetic, math functions and uniforms into MeshBasicNodeMaterial color and opacity. Object JSON supplies its root node table. 2D TextureNodes resolve native sampler state, centered UV transforms, UV0/UV1, explicit LOD, bias and gradient samples. Standalone node imports receive texture resources from parseThreeTextureResources, while Object JSON resolves its own image table. Integer texel loads, cube samplers, custom classes, vertex deformations and lit node material graphs still need native mappings. [Producer tests](../../packages/fourjs/tests/three-shader-node.test.mjs)
 
 ## Addon loader modules
 

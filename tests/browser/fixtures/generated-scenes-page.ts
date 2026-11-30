@@ -1,7 +1,11 @@
 import * as THREE from "three";
 import { ForestGenerator } from "three/addons/generators/ForestGenerator.js";
 import { TerrainGenerator } from "three/addons/generators/TerrainGenerator.js";
-import { forestCanopyGeometry, placeForest } from "@fourjs/geometry";
+import {
+  forestCanopyGeometry,
+  placeForest,
+  generateTerrain,
+} from "@fourjs/geometry";
 import { Matrix4 } from "@fourjs/math";
 import { UnlitMaterial } from "@fourjs/materials";
 import { Mesh, RenderTarget } from "@fourjs/render";
@@ -15,9 +19,13 @@ import {
 } from "@fourjs/scene";
 
 /** Compares the complete foreground mask of a repeated seeded forest at native and r187 placements. */
-export async function probeGeneratedForest(backend: "webgl" | "webgpu") {
+export async function probeGeneratedForest(
+  backend: "webgl" | "webgpu",
+  terrainVisible = false,
+) {
   const source = new TerrainGenerator({ size: 40, segments: 12, seed: 81 });
-  source.build();
+  const referenceTerrain = source.build();
+  const nativeTerrain = generateTerrain(source.parameters);
   const options = {
     count: 31,
     seed: 87,
@@ -34,7 +42,10 @@ export async function probeGeneratedForest(backend: "webgl" | "webgpu") {
   const rc = new THREE.OrthographicCamera(-23, 23, 23, -23, 0.1, 150),
     rs = new THREE.Scene();
   rc.position.z = 75;
-  rs.add(group);
+  if (terrainVisible) {
+    (referenceTerrain.children[0] as THREE.Mesh).material = flat;
+    rs.add(referenceTerrain);
+  } else rs.add(group);
   ref.setRenderTarget(rt);
   ref.render(rs, rc);
   const expected = new Uint8Array(80 * 80 * 4);
@@ -59,18 +70,10 @@ export async function probeGeneratedForest(backend: "webgl" | "webgpu") {
     g = forestCanopyGeometry(),
     m = new UnlitMaterial({ color: [1, 1, 1, 1] });
   try {
-    const placement = placeForest(
-        {
-          parameters: source.parameters,
-          minY: source.minY!,
-          maxY: source.maxY!,
-          sampleHeight: (x, z) => source.sampleHeight(x, z),
-          sampleSlope: (x, z) => source.sampleSlope(x, z),
-        },
-        options,
-      ),
+    if (terrainVisible) scene.add(new Mesh(nativeTerrain.geometry, m));
+    const placement = placeForest(nativeTerrain, options),
       mat = new Matrix4();
-    for (let i = 0; i < placement.count; i++) {
+    for (let i = 0; !terrainVisible && i < placement.count; i++) {
       const tree = new Mesh(g, m);
       tree.transform.matrixAutoUpdate = false;
       tree.transform.setLocalMatrix(mat.fromArray(placement.matrices, i * 16));
@@ -95,6 +98,7 @@ export async function probeGeneratedForest(backend: "webgl" | "webgpu") {
     target.dispose();
     renderer.dispose();
     g.dispose();
+    nativeTerrain.geometry.dispose();
     forest.dispose();
     source.dispose();
     rt.dispose();

@@ -23,6 +23,19 @@ export function exportKtx2(image: Ktx2Image): Uint8Array<ArrayBuffer> {
     data,
   } = image;
   if (
+    !ArrayBuffer.isView(data) ||
+    ![
+      "[object Uint8Array]",
+      "[object Uint16Array]",
+      "[object Float32Array]",
+    ].includes(Object.prototype.toString.call(data))
+  )
+    throw new RangeError(
+      "KTX2 texels require unsigned bytes, binary16 bits, or float32 samples.",
+    );
+  if (colorSpace !== "linear" && colorSpace !== "srgb" && colorSpace !== "none")
+    throw new RangeError("Unknown KTX2 color space.");
+  if (
     ![width, height, depth ?? 1].every(
       (n) => Number.isSafeInteger(n) && n > 0 && n <= 0xffffffff,
     ) ||
