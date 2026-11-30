@@ -1,3 +1,5 @@
+import { Group as ThreeGroup } from "three";
+import { USDZExporter } from "three/addons/exporters/USDZExporter.js";
 import { OrthographicCamera, PerspectiveCamera } from "@fourjs/scene";
 import { expect, it } from "vitest";
 import { boxGeometry, BufferGeometry } from "@fourjs/geometry";
@@ -116,4 +118,53 @@ it("exports shifted perspective and asymmetric orthographic lenses as USD camera
     "verticalApertureOffset = 20",
   ])
     expect(camera).toContain(field);
+});
+
+it("matches r187 USDZ subtree inclusion for hidden parents and roots", async () => {
+  const native = new Group(),
+    upstream = new ThreeGroup();
+  function populate<
+    T extends {
+      name: string;
+      visible: boolean;
+      add(...children: T[]): unknown;
+    },
+  >(root: T, make: () => T) {
+    root.name = "TestRoot";
+    const hidden = make(),
+      visible = make(),
+      nested = make();
+    hidden.name = "HiddenBranch";
+    hidden.visible = false;
+    visible.name = "VisibleLeaf";
+    nested.name = "NestedLeaf";
+    hidden.add(nested);
+    root.add(hidden, visible);
+  }
+  populate(native, () => new Group());
+  populate(upstream, () => new ThreeGroup());
+  const text = (bytes: Uint8Array<ArrayBuffer>) => {
+    const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const offset = 30 + v.getUint16(26, true) + v.getUint16(28, true);
+    return new TextDecoder().decode(
+      bytes.subarray(offset, offset + v.getUint32(18, true)),
+    );
+  };
+  for (const visible of [true, false]) {
+    native.visible = upstream.visible = visible;
+    for (const onlyVisible of [true, false]) {
+      const actual = text(exportMeshSceneUsdz(native, { onlyVisible }));
+      const expected = text(
+        await new USDZExporter().parseAsync(upstream, { onlyVisible }),
+      );
+      for (const name of [
+        "TestRoot",
+        "HiddenBranch",
+        "VisibleLeaf",
+        "NestedLeaf",
+      ])
+        expect(actual.includes(name)).toBe(expected.includes(name));
+      expect(actual.includes("VisibleLeaf")).toBe(visible || !onlyVisible);
+    }
+  }
 });
