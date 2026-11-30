@@ -185,3 +185,25 @@ it("preserves full-width PLY identifiers and double measurements", async () => {
   expect(asset.properties?.id).toEqual(Uint32Array.of(4294967295));
   expect(asset.properties?.measure).toEqual(Float64Array.of(1.0000000001));
 });
+
+it("maps vendor position, color and face-index names before geometry assembly", async () => {
+  const text = ascii(
+    "element vertex 3\nproperty float Xpos\nproperty float y\nproperty float z\nproperty uchar R\nproperty uchar G\nproperty uchar B\nelement face 1\nproperty list uchar int corners",
+    "0 0 0 255 0 0 1 0 0 0 255 0 0 1 0 0 0 255 3 0 2 1",
+  );
+  const names = {
+    Xpos: "x",
+    R: "red",
+    G: "green",
+    B: "blue",
+    corners: "vertex_indices",
+  };
+  const asset = await load(text, { propertyNames: names });
+  expect(asset.indices).toEqual(Uint16Array.of(0, 2, 1));
+  expect(asset.colors).toEqual(
+    Float32Array.of(1, 0, 0, 1, 0, 1, 0, 1, 0, 0, 1, 1),
+  );
+  await expect(
+    load(text, { propertyNames: { ...names, Xpos: "y" } }),
+  ).rejects.toThrow("duplicate PLY property");
+});

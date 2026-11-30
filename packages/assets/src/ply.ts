@@ -40,6 +40,8 @@ export type PlyLoaderOptions = Pick<
 > & {
   /** Names of scalar vertex fields to retain in addition to standard geometry attributes. */
   readonly vertexProperties?: readonly string[];
+  /** Remap source field names before resolving standard and requested attributes. */
+  readonly propertyNames?: Readonly<Record<string, string>>;
 };
 
 type Scalar =
@@ -109,7 +111,10 @@ function plyType(name: string): Scalar {
 }
 
 /** Reads the bounded ASCII header and retains the exact byte offset of the payload. */
-export function plyHeader(bytes: Uint8Array) {
+export function plyHeader(
+  bytes: Uint8Array,
+  names?: ReadonlyMap<string, string>,
+) {
   const header = bytes.subarray(0, MAX_HEADER);
   const elements: Element[] = [];
   let cursor = 0,
@@ -153,7 +158,8 @@ export function plyHeader(bytes: Uint8Array) {
       const list = args[0] === "list";
       if (args.length !== (list ? 4 : 2)) invalidPly("Malformed PLY property.");
       const type = plyType(args[list ? 2 : 0]),
-        name = args[list ? 3 : 1];
+        sourceName = args[list ? 3 : 1],
+        name = names?.get(sourceName) ?? sourceName;
       const countType = list ? plyType(args[1]) : undefined;
       if (
         countType?.startsWith("float") ||
@@ -306,8 +312,9 @@ function decodePly(
   bytes: Uint8Array,
   budget: number,
   requested: readonly string[],
+  names: ReadonlyMap<string, string>,
 ): PlyAsset {
-  const { elements, format, cursor } = plyHeader(bytes);
+  const { elements, format, cursor } = plyHeader(bytes, names);
   const vertices = elements.find((e) => e.name === "vertex");
   if (!vertices) invalidPly("PLY requires a vertex element.");
   const fields = [...new Set(requested)].map((name) => {
@@ -547,6 +554,7 @@ export function createPlyLoader(
     options,
     "PLY",
   );
+  const names = new Map(Object.entries(options.propertyNames ?? {}));
   const requested = [...(options.vertexProperties ?? [])];
   return {
     name: "ply",
@@ -554,7 +562,7 @@ export function createPlyLoader(
       const bytes = new Uint8Array(await response.arrayBuffer());
       if (bytes.byteLength > maximumBytes)
         invalidPly("PLY exceeds maximumBytes.");
-      return decodePly(bytes, maximumDecodedBytes, requested);
+      return decodePly(bytes, maximumDecodedBytes, requested, names);
     },
   };
 }

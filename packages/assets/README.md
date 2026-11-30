@@ -258,3 +258,5 @@ Use `createPlyLoader({ vertexProperties: ["temperature"] })` to retain authored 
 `createGaussianSplatPlyLoader()` reads GraphDeco 3DGS vertex properties from ASCII, little-endian and big-endian PLY. It returns the same center, covariance and RGBA streams as the binary splat loader. Its `sphericalHarmonicsDegree` ranges from 0 to 3. The `sphericalHarmonics` Float32 array stores each splat's coefficients in increasing basis order, beginning with DC, with adjacent RGB channels. Coefficients retain their signed floating-point values.
 
 Each requested PLY property retains its declared integer or floating-point type. Unsigned 32-bit labels and double-precision measurements retain their original values.
+
+Use `propertyNames` to map vendor field names to their PLY equivalents before decoding. For example, `{ Xpos: "x", diffuseRed: "red", corners: "vertex_indices" }` maps coordinate, color and face-list fields. Custom property requests use the mapped names.
