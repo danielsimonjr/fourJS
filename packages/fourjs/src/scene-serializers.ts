@@ -847,6 +847,8 @@ function readShadowOptions(value: JsonValue | undefined): {
   if (cascadeLambda !== undefined && cascadeLambda >= 0 && cascadeLambda <= 1) {
     options.cascadeLambda = cascadeLambda;
   }
+  const fade = readFinite(data.cascadeFade);
+  if (fade !== undefined && fade >= 0 && fade <= 1) options.cascadeFade = fade;
   const cascadeDistance = readFinite(data.cascadeDistance);
   if (cascadeDistance !== undefined && cascadeDistance > 0) {
     options.cascadeDistance = cascadeDistance;
@@ -901,6 +903,7 @@ function directionalShadowJson(light: DirectionalLight): {
     cascades: shadow.cascades,
     cascadeLambda: shadow.cascadeLambda,
     cascadeDistance: shadow.cascadeDistance,
+    cascadeFade: shadow.cascadeFade,
   });
   return differing(pick(light.shadow), pick(reference));
 }
@@ -1878,6 +1881,7 @@ export function registerRenderSerializers(
           return {
             color: [light.color[0], light.color[1], light.color[2]],
             intensity: light.intensity,
+            ...(light.aimAtOrigin ? { aimAtOrigin: true } : {}),
             // §69 (R-18, 2026-08-09) — additive, exactly as R-17's `range` and
             // cone angles were. A document written before this build carries
             // neither key; `readBoolean` answers `undefined` and the light
@@ -2109,6 +2113,7 @@ export function registerRenderSerializers(
           const color = readColor(data.color);
           const castShadow = readBoolean(data.castShadow);
           return new DirectionalLight({
+            aimAtOrigin: data.aimAtOrigin === true,
             ...finiteOptions(data, ["intensity"]),
             ...(color !== undefined ? { color } : {}),
             ...(castShadow !== undefined ? { castShadow } : {}),

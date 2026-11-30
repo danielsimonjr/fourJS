@@ -98,7 +98,7 @@ import {
   parseColorRGB,
   srgbToLinearRGB,
   type ColorRGB,
-  type Vector3,
+  Vector3,
 } from "@fourjs/math";
 
 import { Node } from "./node.js";
@@ -524,9 +524,14 @@ function requireOrderedPlanes(near: number, far: number): void {
  * matrix, composed once per call and never escaping (plan D7).
  */
 const shadowViewScratch = new Matrix4();
+const sunPosition = new Vector3(),
+  sunOrigin = new Vector3(),
+  sunUp = new Vector3();
 
 /** Construction arguments of {@link DirectionalLight} (§68). */
 export interface DirectionalLightOptions {
+  /** Aim parallel rays from the light's world position toward the world origin. */
+  aimAtOrigin?: boolean;
   /**
    * Initial color, copied into the light's own array as linear-light RGB.
    * A CSS string is parsed as sRGB and decoded first (§60a). Defaults to
@@ -608,6 +613,8 @@ function requireFinite(name: string, value: number): number {
  * (non-finite values excepted, §85) and take effect next frame.
  */
 export class DirectionalLight extends Node {
+  /** When enabled, moving the light or its parent changes the sunlight direction. */
+  aimAtOrigin: boolean;
   /**
    * The brand `@fourjs/render`'s light collection recognises — a literal `true`,
    * one property load per node, exactly as `ParticleDrawable.isParticleDrawable`.
@@ -679,6 +686,37 @@ export class DirectionalLight extends Node {
     this.intensity = requireFinite("intensity", options.intensity ?? 1);
     this.castShadow = options.castShadow ?? false;
     this.shadow = new DirectionalLightShadow(options.shadow);
+    this.aimAtOrigin = options.aimAtOrigin ?? false;
+  }
+
+  /** Creates position-driven sunlight with two blended shadow cascades. */
+  static sun(options: DirectionalLightOptions = {}): DirectionalLight {
+    const light = new DirectionalLight({
+      ...options,
+      aimAtOrigin: true,
+      shadow: {
+        cascades: 2,
+        cascadeFade: 0.1,
+        cascadeLambda: 0.5,
+        cascadeDistance: 500,
+        near: 0.5,
+        far: 500,
+        mapSize: 1024,
+        ...options.shadow,
+      },
+    });
+    light.position.y = 1;
+    return light;
+  }
+
+  /** Returns the emitted world-space ray direction for the active aiming mode. */
+  override getWorldDirection(out: Vector3): Vector3 {
+    return this.aimAtOrigin
+      ? out
+          .setFromMatrixPosition(resolveWorldTransform(this))
+          .negate()
+          .normalize()
+      : super.getWorldDirection(out);
   }
 
   /**
@@ -717,7 +755,18 @@ export class DirectionalLight extends Node {
    */
   computeShadowMatrix(out: Matrix4): Matrix4 {
     const shadow = this.shadow;
-    shadowViewScratch.copy(resolveWorldTransform(this)).invert();
+    const world = resolveWorldTransform(this);
+    if (this.aimAtOrigin) {
+      sunPosition.setFromMatrixPosition(world);
+      sunUp.set(0, 1, 0);
+      if (Math.abs(sunPosition.y) > 0.99 * sunPosition.length())
+        sunUp.set(0, 0, 1);
+      shadowViewScratch
+        .identity()
+        .lookAt(sunPosition, sunOrigin, sunUp)
+        .setPosition(sunPosition)
+        .invert();
+    } else shadowViewScratch.copy(world).invert();
     return out
       .setOrthographic(
         -shadow.extent,

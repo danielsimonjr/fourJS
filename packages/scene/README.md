@@ -72,3 +72,7 @@ Use `reparentPreservingWorld(node, parent)` to keep a subtree in place while cha
 A `Gyroscope` group keeps its locally authored orientation in world space while following its parent's translation and scale. Descendants, camera queries and interpolated render poses use the same transform. Reparenting preserves a representable world pose and rejects shear that the new hierarchy cannot reproduce.
 
 [Three.js r187 camera operations](../../docs/guides/three-camera-functions.md) maps perspective, orthographic, stereo, cube and array camera functionality, including physical focus and independent camera copies.
+
+### Position-driven sunlight
+
+Create a sun with `DirectionalLight.sun({ castShadow: true })`. Its parallel rays point from the resolved world position toward the origin. The sun starts directly overhead and defaults to two 1024-pixel shadow cascades with a 10% blend and a 500-unit range.

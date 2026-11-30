@@ -253,6 +253,7 @@ function copyTypedState(target: Node, source: Node): void {
   ) {
     const a = target.shadow,
       b = source.shadow;
+    target.aimAtOrigin = source.aimAtOrigin;
     a.extent = b.extent;
     a.cascades = b.cascades;
     a.cascadeLambda = b.cascadeLambda;
