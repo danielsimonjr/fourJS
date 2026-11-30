@@ -42,6 +42,22 @@ struct Vertex { @builtin(position) position: vec4<f32>, @location(0) direction: 
   return vec4f(value.rgb*camera.settings.x,value.a);
 }`;
 
+/** Screen texture shader sharing the background pipeline and draw uniform layout. */
+export const textureBackgroundSource = `
+struct Params { transform: mat4x4f, unused: mat4x4f, settings: vec4f }
+@group(0) @binding(0) var<uniform> params: Params;
+@group(1) @binding(0) var image: texture_2d<f32>;
+@group(1) @binding(1) var imageSampler: sampler;
+struct Vertex { @builtin(position) position: vec4f, @location(0) uv: vec2f }
+@vertex fn vs(@builtin(vertex_index) i: u32) -> Vertex {
+  let corner = vec2f(f32((i << 1u) & 2u), f32(i & 2u));
+  return Vertex(vec4f(corner*2.0-1.0,1.0,1.0),(params.transform*vec4f(corner,0.0,1.0)).xy);
+}
+@fragment fn fs(input: Vertex) -> @location(0) vec4f {
+  let sampleColor = textureSample(image,imageSampler,input.uv);
+  return vec4f(sampleColor.rgb*params.settings.x,sampleColor.a);
+}`;
+
 /** Caches the fullscreen environment pipelines for one device's render targets. */
 export class WgpuCubeBackground {
   readonly #module;
@@ -51,14 +67,15 @@ export class WgpuCubeBackground {
   constructor(
     private readonly device: GpuDevice,
     cameraLayout: GpuBindGroupLayout,
-    cubeLayout: GpuBindGroupLayout,
+    textureLayout: GpuBindGroupLayout,
+    shader = source,
   ) {
     this.#module = device.createShaderModule({
       label: "fourJS:cube-background",
-      code: source,
+      code: shader,
     });
     this.#layout = device.createPipelineLayout({
-      bindGroupLayouts: [cameraLayout, cubeLayout],
+      bindGroupLayouts: [cameraLayout, textureLayout],
     });
   }
 
