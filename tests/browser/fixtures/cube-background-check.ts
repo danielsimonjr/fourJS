@@ -337,6 +337,40 @@ export function registerCubeBackgroundTest(): void {
       expect(v.error, JSON.stringify(values)).toBeLessThanOrEqual(3);
     expect(values[0].centerColors[0]).not.toEqual(values[1].centerColors[0]);
   });
+  test("progressive UV1 irradiance atlas and Standard receiver match r187 LightMapper", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "light-mapper-page.mjs",
+      "[data-light-mapper='ready']",
+    );
+    const frames = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            lightMapperProbe: (
+              gpu: boolean,
+            ) => Promise<
+              {
+                error: number;
+                shaded: number;
+                max: number;
+                samples: number;
+                refSamples: number;
+              }[]
+            >;
+          }
+        ).lightMapperProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    for (const f of frames) {
+      expect(f.error, JSON.stringify(frames)).toBeLessThan(0.01);
+      expect(f.shaded, JSON.stringify(frames)).toBeLessThanOrEqual(3);
+      expect(f.max).toBeGreaterThan(1);
+      expect(f.samples).toBe(f.refSamples);
+    }
+  });
   test("orthographic physical highlights use parallel view rays on Standard materials", async ({
     page,
   }, info) => {
