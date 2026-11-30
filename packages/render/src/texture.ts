@@ -76,6 +76,7 @@ import { textureBlockLayouts, type TextureBlockFormat } from "@fourjs/core";
  * to anything and never runs on a draw path.
  */
 
+import { integerSampleType } from "@fourjs/materials";
 import type { Disposable } from "@fourjs/core";
 import type {
   MaterialTextureFilter,
@@ -179,7 +180,13 @@ export type TextureMapRole = "color" | "data";
  * `RendererCapabilities.compressedTextureFormats`.
  */
 export type TextureFormat =
-  "r8unorm" | "rg8unorm" | "rgba8unorm" | "rgba16float" | TextureBlockFormat;
+  | "rgba8sint"
+  | "rgba8uint"
+  | "r8unorm"
+  | "rg8unorm"
+  | "rgba8unorm"
+  | "rgba16float"
+  | TextureBlockFormat;
 
 /** The built-in block formats, available without registering the extended format set. */
 export const COMPRESSED_TEXTURE_FORMATS: readonly TextureFormat[] =
@@ -190,6 +197,8 @@ export const COMPRESSED_TEXTURE_FORMATS: readonly TextureFormat[] =
   ]);
 
 const TEXTURE_FORMATS: readonly TextureFormat[] = [
+  "rgba8sint",
+  "rgba8uint",
   "r8unorm",
   "rg8unorm",
   "rgba8unorm",
@@ -770,9 +779,22 @@ export function validateTextureSource(source: TextureSource): void {
     }
   }
 
+  const integer = integerSampleType(source.format);
+  if (
+    integer &&
+    ((source.dimension ?? "2d") !== "2d" ||
+      source.mipmaps ||
+      (source.filter ?? "nearest") !== "nearest" ||
+      (source.minFilter ?? "nearest") !== "nearest" ||
+      (source.anisotropy ?? 1) !== 1)
+  )
+    throw new RangeError(
+      "Integer texture loads require a nearest-filtered 2D base level.",
+    );
   const half = source.format === "rgba16float";
   if (
-    (half ||
+    (integer ||
+      half ||
       source.format === "r8unorm" ||
       source.format === "rg8unorm" ||
       compressed?.[4] === 0) &&
@@ -1000,7 +1022,10 @@ export class Texture implements Disposable, SpriteTexture {
    * announcement an in-place texel edit needs, and for the same reason.
    */
   get filter(): TextureFilter {
-    return this.#source.filter ?? "linear";
+    return (
+      this.#source.filter ??
+      (integerSampleType(this.format) ? "nearest" : "linear")
+    );
   }
 
   /**

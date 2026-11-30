@@ -168,6 +168,7 @@ export type ShaderNode =
   | ({ readonly kind: "customAttribute" } & ShaderCustomAttribute)
   | {
       readonly kind: "texture";
+      readonly integer?: "sint" | "uint";
       readonly dimension?: ShaderTextureReflection["dimension"];
       readonly name: string;
       readonly uv: ShaderNodeId;
@@ -317,6 +318,7 @@ export interface ShaderUniformReflection {
 
 /** One sampler a compiled shader exposes (§60 "textures and samplers"). */
 export interface ShaderTextureReflection {
+  readonly integer?: "sint" | "uint";
   readonly dimension?: "2d" | "cube" | "array" | "3d";
   readonly name: string;
 }
@@ -887,6 +889,16 @@ function analyzeGraph(
               "(letter first, no double underscore, at most 64 characters)",
           );
         }
+        if (
+          node.integer !== undefined &&
+          (!(node.integer === "sint" || node.integer === "uint") ||
+            graph.domain !== "surface" ||
+            (node.dimension ?? "2d") !== "2d" ||
+            node.level !== undefined ||
+            node.bias !== undefined ||
+            node.grad !== undefined)
+        )
+          refuse(index, "Integer texel loads require a surface 2D base level.");
         requireReference(node.uv, index, "texture uv");
         if (node.level !== undefined && node.bias !== undefined)
           refuse(index, "texture level and bias are mutually exclusive");
@@ -1245,7 +1257,8 @@ function analyzeGraph(
     if (
       offsetReachable[index] &&
       node.kind === "texture" &&
-      node.level === undefined
+      node.level === undefined &&
+      !node.integer
     ) {
       refuse(
         index,
@@ -1272,7 +1285,7 @@ function analyzeGraph(
   const textures: ShaderTextureReflection[] = [];
   const attributes: ShaderAttributeName[] = [];
   const seenUniforms = new Set<string>();
-  const seenTextures = new Map<string, ShaderTextureReflection["dimension"]>();
+  const seenTextures = new Map<string, string>();
   const seenAttributes = new Set<ShaderAttributeName>();
   const customAttributes = new Map<string, ShaderCustomAttribute>();
   const storage: ShaderStorageReflection[] = [];
@@ -1290,14 +1303,18 @@ function analyzeGraph(
       uniforms.push({ name: node.name, type: node.type });
     } else if (node.kind === "texture") {
       const dimension = node.dimension ?? "2d";
+      const binding = node.integer ?? dimension;
       if (seenTextures.has(node.name)) {
-        if (seenTextures.get(node.name) !== dimension)
+        if (seenTextures.get(node.name) !== binding)
           refuse(index, "conflicting dimensions for texture " + node.name);
       } else {
-        seenTextures.set(node.name, dimension);
+        seenTextures.set(node.name, binding);
         textures.push(
           dimension === "2d"
-            ? { name: node.name }
+            ? {
+                name: node.name,
+                ...(node.integer && { integer: node.integer }),
+              }
             : { name: node.name, dimension },
         );
       }

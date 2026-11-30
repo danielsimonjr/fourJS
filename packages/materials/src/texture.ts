@@ -255,3 +255,12 @@ export interface MaterialTexture {
    */
   readonly anisotropy?: number;
 }
+
+/** Shader binding type for a supported integer texture. */
+export function integerSampleType(
+  format?: string,
+): "sint" | "uint" | undefined {
+  if (format === "rgba8sint") return "sint";
+  if (format === "rgba8uint") return "uint";
+  return undefined;
+}

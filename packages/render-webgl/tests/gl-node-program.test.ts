@@ -981,3 +981,20 @@ it("declares surface transforms in the fragment stage when reading the clip matr
   expect(fragment).toContain("uniform mat4 model;");
   expect(fragment).toContain("(viewProjection * model)");
 });
+
+it.each(["sint", "uint"] as const)(
+  "declares and loads the native %s sampler",
+  (integer) => {
+    const graph: ShaderGraph = {
+      domain: "surface",
+      nodes: [
+        { kind: "attribute", name: "uv" },
+        { kind: "texture", name: "lookup", integer, uv: 0 },
+      ],
+      color: 1,
+    };
+    const code = emitShaderGraphGlsl(graph).fragment;
+    expect(code).toContain(`highp ${integer === "sint" ? "i" : "u"}sampler2D`);
+    expect(code).toContain("texelFetch");
+  },
+);

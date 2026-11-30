@@ -241,6 +241,7 @@ export interface EmittedWgslNodeShader {
   /** Reachable sampler names, reflection order (§33). */
   readonly textures: readonly string[];
   readonly viewDimensions?: readonly string[];
+  readonly sampleTypes?: readonly string[];
   readonly vertexTextures?: readonly number[];
   /**
    * The vertex streams a surface pipeline binds, **in slot order** —
@@ -501,6 +502,8 @@ function nodeExpression(
         : `input.${VARYING_NAMES[node.name]}`;
     case "texture": {
       const uv = `n${String(node.uv)}`;
+      if (node.integer)
+        return `vec4<f32>(textureLoad(t_${node.name},clamp(vec2<i32>(${uv}),vec2<i32>(0),vec2<i32>(textureDimensions(t_${node.name}))-vec2<i32>(1)),0))`;
       const fn =
         node.level !== undefined
           ? "textureSampleLevel"
@@ -672,13 +675,14 @@ function emitTextureDeclarations(
   group: number,
   depthInput = false,
   viewDimensions?: readonly string[],
+  sampleTypes?: readonly string[],
 ): string {
   let out = "";
   for (let index = 0; index < textures.length; index += 1) {
     const name = textures[index];
     out +=
       `@group(${String(group)}) @binding(${String(index * 2)}) ` +
-      `var t_${name} : ${depthInput && name === "sourceDepth" ? "texture_depth_2d" : `texture_${(viewDimensions?.[index] ?? "2d").replace("-", "_")}<f32>`};\n` +
+      `var t_${name} : ${depthInput && name === "sourceDepth" ? "texture_depth_2d" : `texture_${(viewDimensions?.[index] ?? "2d").replace("-", "_")}<${sampleTypes?.[index] === "sint" ? "i32" : sampleTypes?.[index] === "uint" ? "u32" : "f32"}>`};\n` +
       `@group(${String(group)}) @binding(${String(index * 2 + 1)}) ` +
       `var s_${name} : sampler;\n`;
   }
@@ -738,6 +742,9 @@ export function emitShaderGraphWgsl(
     );
   }
 
+  const sampleTypes = analysis.reflection.textures.map(
+    (t) => t.integer ?? "float",
+  );
   const viewDimensions = analysis.reflection.textures.map((t) =>
     t.dimension === "array" ? "2d-array" : (t.dimension ?? "2d"),
   );
@@ -779,7 +786,7 @@ export function emitShaderGraphWgsl(
   code += "};\n\n";
   code += `@group(${String(NODE_SURFACE_BLOCK_GROUP)}) @binding(0) var<uniform> node : NodeUniforms;\n`;
   if (textures.length > 0) {
-    code += `\n${emitTextureDeclarations(textures, NODE_SURFACE_TEXTURE_GROUP, false, viewDimensions)}`;
+    code += `\n${emitTextureDeclarations(textures, NODE_SURFACE_TEXTURE_GROUP, false, viewDimensions, sampleTypes)}`;
   }
   // §82: read-only storage buffers, one group after the textures'.
   const storageGroup =
@@ -922,6 +929,7 @@ fn matcapUv(position:vec3<f32>, normal:vec3<f32>, eye:vec3<f32>)->vec2<f32> {
     blockBytes,
     blockGroup: NODE_SURFACE_BLOCK_GROUP,
     viewDimensions,
+    sampleTypes,
     vertexTextures: textures.flatMap((name, index) =>
       graph.nodes.some(
         (node, i) =>
@@ -1749,6 +1757,7 @@ export class WgpuNodePipelineStore
             -1,
             emitted.viewDimensions,
             emitted.vertexTextures,
+            emitted.sampleTypes,
           ),
         );
       }
@@ -1925,6 +1934,7 @@ export class WgpuNodePipelineStore
     depthIndex = -1,
     viewDimensions?: readonly string[],
     vertexTextures?: readonly number[],
+    sampleTypes?: readonly string[],
   ): GpuBindGroupLayout {
     const key =
       count +
@@ -1933,7 +1943,9 @@ export class WgpuNodePipelineStore
       ":" +
       (viewDimensions?.join(",") ?? "") +
       ":" +
-      (vertexTextures?.join(",") ?? "");
+      (vertexTextures?.join(",") ?? "") +
+      ":" +
+      (sampleTypes?.join(",") ?? "");
     const existing = this.#textureLayouts.get(key);
     if (existing !== undefined) {
       return existing;
@@ -1948,7 +1960,10 @@ export class WgpuNodePipelineStore
           binding: index * 2,
           visibility,
           texture: {
-            sampleType: index === depthIndex ? "depth" : "float",
+            sampleType:
+              index === depthIndex
+                ? "depth"
+                : (sampleTypes?.[index] ?? "float"),
             viewDimension: viewDimensions?.[index] ?? "2d",
           },
         },
@@ -2172,6 +2187,7 @@ export class WgpuNodePipelineStore
       -1,
       record.emitted.viewDimensions,
       record.emitted.vertexTextures,
+      record.emitted.sampleTypes,
     );
   }
 
@@ -2236,12 +2252,14 @@ export class WgpuNodePipelineStore
     depthIndex = -1,
     viewDimensions?: readonly string[],
     vertexTextures?: readonly number[],
+    sampleTypes?: readonly string[],
   ): GpuBindGroup {
     const layout = this.#textureLayout(
       count,
       depthIndex,
       viewDimensions,
       vertexTextures,
+      sampleTypes,
     );
     const cached = this.#textureGroups.get(owner);
     if (

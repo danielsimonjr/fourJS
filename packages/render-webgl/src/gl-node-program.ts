@@ -1,3 +1,4 @@
+import { integerSampleType } from "@fourjs/render";
 import { GlNamedAttributes } from "./gl-named-attributes.js";
 import { drawGeometryRange, type GeometryRecord } from "./gl-geometry.js";
 import type { NodeRenderItem, ShaderCustomAttribute } from "@fourjs/render";
@@ -250,6 +251,8 @@ function nodeExpression(
         ? VERTEX_ATTRIBUTE_REFERENCES[node.name]
         : VARYING_NAMES[node.name];
     case "texture":
+      if (node.integer)
+        return `vec4(texelFetch(s_${node.name}, clamp(ivec2(n${node.uv}), ivec2(0), textureSize(s_${node.name},0)-ivec2(1)), 0))`;
       if (node.grad)
         return `textureGrad(s_${node.name}, n${node.uv}, n${node.grad[0]}, n${node.grad[1]})`;
       const lod = node.level ?? node.bias;
@@ -547,8 +550,9 @@ export function emitShaderGraphGlsl(
   const samplerDeclaration = ({
     name,
     dimension,
+    integer,
   }: (typeof analysis.reflection.textures)[number]) =>
-    `uniform ${samplerTypes[dimension ?? "2d"]} s_${name};\n`;
+    `uniform ${integer ? (integer === "sint" ? "highp isampler2D" : "highp usampler2D") : samplerTypes[dimension ?? "2d"]} s_${name};\n`;
   const vertexTextures = new Set(
     graph.nodes.flatMap((node, index) =>
       node.kind === "texture" && analysis.offsetReachable[index]
@@ -817,7 +821,10 @@ export class GlNodeProgram implements NodeMaterialProgram, Disposable {
   ): boolean {
     for (const [unit, name] of this.textures.entries()) {
       const bound = material.getTexture(name);
-      if (bound?.dimension && bound.dimension !== "2d") {
+      if (
+        bound &&
+        ((bound.dimension ?? "2d") !== "2d" || integerSampleType(bound.format))
+      ) {
         const record = textures.acquireResource(bound);
         if (!record) return false;
         this.#textureTargets[unit] = record.target;
