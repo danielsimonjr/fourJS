@@ -163,6 +163,7 @@ export class ShaderFunction {
           values[index] = builder.directionalShadow(
             values[node.position],
             values[node.normal],
+            node.lightIndex,
           );
           break;
         case "matcapUv":

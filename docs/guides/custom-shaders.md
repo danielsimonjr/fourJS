@@ -299,3 +299,10 @@ measurement command, limits, and screen-effect upload behavior.
   `packages/render-webgpu/src/wgpu-node-program.ts` — the two emitters.
 - [Materials and the render graph](materials-and-render-graph.md) for the
   material families and the render-list contract beneath all of this.
+
+A surface graph can sample the shadow of a specific directional light with
+`builder.directionalShadow(worldPosition, worldNormal, lightIndex)`. The index
+runs from 0 (the primary light and default) to 3 in visible, layer-matched
+scene traversal order. An absent light, an unshadowed light or a receiver with
+shadows disabled yields visibility 1. The secondary maps require the WebGL
+shadow atlas or the WebGPU shadow receiver.
