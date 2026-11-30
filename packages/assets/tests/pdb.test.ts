@@ -65,3 +65,19 @@ it("rejects malformed geometry and enforces both file and decoded budgets", asyn
     /maximumDecodedBytes/,
   );
 });
+
+it("reads an implicit first model and ignores connections belonging to an unselected explicit model", async () => {
+  expect((await read(a, { model: 1 })).serials[0]).toBe(42);
+  await expect(read(a, { model: 2 })).rejects.toThrow(/model/);
+  const text = [
+    "MODEL        1",
+    a,
+    "ENDMDL",
+    "MODEL        2",
+    b,
+    bond,
+    "ENDMDL",
+  ].join("\n");
+  expect((await read(text)).bonds.indices).toHaveLength(0);
+  expect((await read(atom(3, " D", "0"))).elements).toEqual(["D"]);
+});
