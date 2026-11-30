@@ -266,6 +266,11 @@ export type {
   ExrCompression,
 } from "./exr.js";
 export { exportKtx2, type Ktx2Image } from "./ktx2-export.js";
+export {
+  createKtx2ImageLoader,
+  type Ktx2ImageAsset,
+  type Ktx2ImageOptions,
+} from "./ktx2-image.js";
 export { exportRgbe } from "./rgbe-export.js";
 export {
   createSplatLoader,
@@ -339,6 +344,7 @@ export { composeUsd, type UsdComposeOptions } from "./usd-compose.js";
 export {
   createLwoLoader,
   type LwoAsset,
+  type LwoLoaderOptions,
   type LwoLayer,
   type LwoPrimitive,
 } from "./lwo.js";
@@ -429,3 +435,4 @@ export type {
   FbxAnimationStack,
 } from "./fbx-animation.js";
 export type { FbxSkin } from "./fbx-skin.js";
+export type { LwoSurface, LwoImageMap } from "./lwo-surface.js";

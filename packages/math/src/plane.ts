@@ -17,6 +17,18 @@ export class Plane {
   ) {
     noteConstruction();
   }
+  /** Returns independent JSON data for the plane. */
+  toJSON(): { normal: number[]; constant: number } {
+    return { normal: this.normal.toArray(), constant: this.constant };
+  }
+
+  /** Restores the plane while retaining its normal vector. */
+  fromJSON(data: { normal: ArrayLike<number>; constant: number }): this {
+    this.normal.fromArray(data.normal);
+    this.constant = data.constant;
+    return this;
+  }
+
   /** Copies the equation coefficients. */
   set(normal: Vector3, constant: number): this {
     this.normal.copy(normal);
