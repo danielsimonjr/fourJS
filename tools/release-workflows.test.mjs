@@ -189,3 +189,32 @@ test("skips the privileged queue only after a successful lookup of a different v
   for (const invalid of ["", "null", "incomplete", next + "\n" + current])
     assert.equal(lookup(invalid, 0), "verified=true");
 });
+
+test("browser preparation waits for the build and requires the browser install to pass", () => {
+  const prepare = ci.jobs.browser.steps.find(
+    (step) => step.name === "Build examples and install Playwright Chromium",
+  );
+  const mocks = [
+    'bun() { if [[ "$*" == "run build" ]]; then return "$BUILD"; fi; [[ "$*" == "run examples:build" ]] || return 99; echo examples; return "$EXAMPLES"; }',
+    'bunx() { [[ "$*" == "playwright install --with-deps --only-shell chromium" ]] || return 99; return "$INSTALL"; }',
+  ].join("\n");
+  for (const [build, examples, install, expected] of [
+    [0, 0, 0, 0],
+    [3, 0, 0, 3],
+    [0, 4, 0, 4],
+    [0, 0, 5, 5],
+    [3, 0, 5, 3],
+  ]) {
+    const result = spawnSync("bash", ["-e", "-c", mocks + "\n" + prepare.run], {
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        BUILD: String(build),
+        EXAMPLES: String(examples),
+        INSTALL: String(install),
+      },
+    });
+    assert.equal(result.status, expected);
+    assert.equal(result.stdout.includes("examples"), build === 0);
+  }
+});
