@@ -81,3 +81,29 @@ it("rejects absent external resolution and an aggregate image limit", async () =
     }),
   ).rejects.toThrow();
 });
+
+it("resolves texture paths against the layer that authored each asset value", async () => {
+  const stage = await asset(await fixture("painted.usda"));
+  const prim = stage.prims.get("/World/Paint/Sample")!,
+    properties = new Map(prim.properties);
+  const file = {
+    ...properties.get("inputs:file")!,
+    assetLayer: "models/materials.usda",
+  };
+  properties.set("inputs:file", file);
+  const prims = new Map(stage.prims);
+  prims.set(prim.path, { ...prim, properties });
+  let source = "";
+  const x = await instantiateTexturedUsd(
+    { ...stage, prims },
+    {
+      decode,
+      readExternalImage: async (path, layer) => {
+        source = layer;
+        return fixture(path);
+      },
+    },
+  );
+  expect(source).toBe("models/materials.usda");
+  x.dispose();
+});

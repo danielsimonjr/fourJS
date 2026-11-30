@@ -117,17 +117,18 @@ export async function instantiateTexturedUsd(
     if (retained > (options.maximumDecodedBytes ?? 64 * 1024 * 1024))
       throw new Error("USD textures exceed maximumDecodedBytes.");
   }
-  async function image(file: string) {
-    const cached = images.get(file);
+  async function image(file: string, layer: string) {
+    const key = JSON.stringify([layer, file]);
+    const cached = images.get(key);
     if (cached) return cached;
     const bytes = asset.files.length
-      ? await asset.readFile(part(asset.rootLayer, file))
-      : await options.readExternalImage?.(file, asset.rootLayer);
+      ? await asset.readFile(part(layer, file))
+      : await options.readExternalImage?.(file, layer);
     if (!bytes)
       throw new Error("USD image requires an external image resolver: " + file);
     const decoded = await decode(Uint8Array.from(bytes).buffer, file);
+    images.set(key, decoded);
     reserve(decoded.data.length);
-    images.set(file, decoded);
     return decoded;
   }
   const instance = instantiateUsd(asset);
@@ -141,7 +142,14 @@ export async function instantiateTexturedUsd(
     for (const [name, destination, count] of plan) {
       const link = source(asset, input(shader, name + ".connect"));
       if (!link) continue;
-      const file = input(link.prim, "file");
+      const fileOpinion = link.prim.properties.get("inputs:file");
+      const file = fileOpinion?.value;
+      const layer =
+        fileOpinion &&
+        "assetLayer" in fileOpinion &&
+        typeof fileOpinion.assetLayer === "string"
+          ? fileOpinion.assetLayer
+          : asset.rootLayer;
       if (
         typeof file !== "string" ||
         link.prim.properties.get("info:id")?.value !== "UsdUVTexture"
@@ -150,7 +158,9 @@ export async function instantiateTexturedUsd(
       const sourceChannel =
         link.channel === "rgb" && count === 3
           ? 0
-          : "rgba".indexOf(link.channel);
+          : count === 1 && link.channel.length === 1
+            ? "rgba".indexOf(link.channel)
+            : -1;
       if (sourceChannel < 0 || sourceChannel + count > 4)
         throw new Error("Invalid USD texture output channel.");
       channels.push({
@@ -160,7 +170,7 @@ export async function instantiateTexturedUsd(
         sourceChannel,
         file,
         prim: link.prim,
-        decoded: await image(file),
+        decoded: await image(file, layer),
         transform: coordinates(asset, link.prim),
         s: wrap(input(link.prim, "wrapS")),
         t: wrap(input(link.prim, "wrapT")),
