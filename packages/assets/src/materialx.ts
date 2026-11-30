@@ -9,6 +9,7 @@ import { ModelBudget, modelError, visitModelXml } from "./model-package.js";
 export interface MaterialXSurface {
   readonly name: string;
   readonly shader: string;
+  readonly category: "standard_surface" | "open_pbr_surface" | "gltf_pbr";
   readonly inputs: ReadonlyMap<string, readonly number[]>;
 }
 
@@ -160,8 +161,13 @@ export function createMaterialXLoader(
         if (material.kind !== "surfacematerial") continue;
         const ref = material.inputs.get("surfaceshader")?.nodename;
         const shader = ref && definitions.get(key("", ref));
-        if (!shader || shader.kind !== "standard_surface")
-          reject("Expected a connected MaterialX standard_surface.");
+        if (
+          !shader ||
+          (shader.kind !== "standard_surface" &&
+            shader.kind !== "open_pbr_surface" &&
+            shader.kind !== "gltf_pbr")
+        )
+          reject("Expected a supported connected MaterialX surface shader.");
         let inputs = cache.get(shader.name);
         if (!inputs) {
           inputs = new Map();
@@ -170,7 +176,12 @@ export function createMaterialXLoader(
           }
           cache.set(shader.name, inputs);
         }
-        materials.push({ name: material.name, shader: shader.name, inputs });
+        materials.push({
+          name: material.name,
+          shader: shader.name,
+          category: shader.kind,
+          inputs,
+        });
       }
       return { materials };
     },
