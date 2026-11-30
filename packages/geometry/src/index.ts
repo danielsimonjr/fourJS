@@ -12,6 +12,7 @@ export { BufferGeometry, MAX_MORPH_TARGETS } from "./buffer-geometry.js";
 export type { BoundingVolume } from "./geometry.js";
 export { Geometry } from "./geometry.js";
 export { exportAsciiStl, exportBinaryStl, type StlMesh } from "./stl-export.js";
+export { gosperGeometry, hilbertGeometry } from "./fractal-lines.js";
 export { decalGeometry, type DecalGeometryOptions } from "./decal.js";
 export { dashedLineGeometry, type DashedLineOptions } from "./dashed-line.js";
 export { edgesGeometry, wireframeGeometry } from "./mesh-edges.js";
