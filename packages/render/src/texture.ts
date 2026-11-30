@@ -296,9 +296,9 @@ export interface TextureSource {
   readonly depth?: number;
 
   /**
-   * Texel format. Defaults to `"rgba8unorm"`. R8 and RG8 use tightly packed linear bytes. For `"rgba16float"`, pass the byte view of four packed binary16 components per texel. A compressed format
-   * (R-30c) is 2D only, needs `levels` (and no `data`), `width`/`height`
-   * multiples of 4 (WebGPU's block rule), and no `mipmaps` flag: the chain is
+   * Texel format. Defaults to `"rgba8unorm"`. R8 and RG8 use tightly packed linear bytes. For `"rgba16float"`, pass the byte view of four packed binary16 components per texel. A compressed 2D or array format
+   * (R-30c) needs `levels` (and no `data`), `width`/`height`
+   * multiples of the format's block extent, and no `mipmaps` flag: the chain is
    * whatever `levels` holds. `colorSpace: "srgb"` selects the sRGB variant.
    */
   readonly format?: TextureFormat;
@@ -694,24 +694,28 @@ function validateCompressed(source: TextureSource, extent: number): void {
   const { width, height, levels } = source;
   if (
     !levels?.length ||
-    (source.dimension ?? "2d") !== "2d" ||
-    source.depth !== undefined ||
+    (source.dimension !== "array" &&
+      ((source.dimension ?? "2d") !== "2d" || source.depth !== undefined)) ||
     source.data !== undefined ||
     source.mipmaps
   )
     throw new RangeError(
-      format + ": supply 2D mip levels without data, depth or generated mips.",
+      format +
+        ": supply authored 2D or array mip levels without data or generated mips.",
     );
   if (width % extent || height % extent)
     reject(`dimensions must be multiples of ${extent}.`);
   const maxLevels = Math.floor(Math.log2(Math.max(width, height))) + 1;
   if (levels.length > maxLevels) reject(`at most ${maxLevels} mip levels.`);
+  const layers = layerCount(source);
   levels.forEach((level, index) => {
-    const bytes = compressedLevelBytes(
-      levelExtent(width, index),
-      levelExtent(height, index),
-      format,
-    );
+    const bytes =
+      layers *
+      compressedLevelBytes(
+        levelExtent(width, index),
+        levelExtent(height, index),
+        format,
+      );
     if (level.length !== bytes)
       reject(`mip ${index} needs ${bytes} bytes, received ${level.length}.`);
   });
