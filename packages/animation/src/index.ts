@@ -217,3 +217,9 @@ export {
   type PackedSample,
   type PackedInterpolationOptions,
 } from "./packed-interpolant.js";
+export {
+  writeThreeAnimationClip,
+  writeThreeAnimationTrack,
+  type ThreeClipWriteOptions,
+  type ThreeTrackRecord,
+} from "./three-clip-writer.js";
