@@ -120,7 +120,7 @@ export function parseThreeObject(
     nodes = new Map<string, Node>(),
     rigs = new ThreeObjectRigs(),
     materialDocs = new Map<ThreeMaterialAsset["material"], Doc>(),
-    tintMaterials = new Map<string, ThreeMaterialAsset["material"]>(),
+    tintMaterials = new Map<string, ReturnType<typeof meshMaterial>>(),
     geometries = new Map<string, ThreeGeometryAsset>(),
     materials = new Map<string, ThreeMaterialAsset>(),
     animations = new Map<string, ThreeAnimationClip>(),
@@ -129,7 +129,9 @@ export function parseThreeObject(
     morphNames = new Map<Node, Doc>();
   const meshes: { dispose(): void }[] = [];
   function meshMaterial(key: unknown) {
-    const material = byId(materials, key).material;
+    return surfaceMaterial(byId(materials, key));
+  }
+  function surfaceMaterial({ material }: ThreeMaterialAsset) {
     if (material instanceof ThreeSpriteMaterial)
       throw new RangeError("Expected a Three mesh or line material.");
     return material;
@@ -421,10 +423,12 @@ export function parseThreeObject(
                 const k = source.id + "/" + tint.join("/");
                 let m = tintMaterials.get(k);
                 if (!m) {
-                  m = parseThreeMaterial(
-                    materialDocs.get(source)!,
-                    materialOptions,
-                  ).material;
+                  m = surfaceMaterial(
+                    parseThreeMaterial(
+                      materialDocs.get(source)!,
+                      materialOptions,
+                    ),
+                  );
                   if ("baseColor" in m) {
                     const [r, g, b, a] = m.baseColor;
                     m.setBaseColor(r * tint[0], g * tint[1], b * tint[2], a);
