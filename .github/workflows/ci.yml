@@ -16,13 +16,13 @@ on:
         value: >-
           ${{ jobs.checks.outputs.verified == 'true' && jobs.unit.outputs.verified == 'true' && jobs.coverage.outputs.verified == 'true' &&
           jobs.browser.outputs.verified_1 == 'true' && jobs.browser.outputs.verified_2 == 'true' &&
-          jobs.browser.outputs.verified_3 == 'true' && jobs.browser.outputs.verified_4 == 'true' }}
+          jobs.browser.outputs.verified_3 == 'true' }}
       superseded:
         description: True only when a successful lookup identifies a newer main tip.
         value: >-
           ${{ jobs.checks.outputs.superseded == 'true' || jobs.unit.outputs.superseded == 'true' || jobs.coverage.outputs.superseded == 'true' ||
           jobs.browser.outputs.superseded_1 == 'true' || jobs.browser.outputs.superseded_2 == 'true' ||
-          jobs.browser.outputs.superseded_3 == 'true' || jobs.browser.outputs.superseded_4 == 'true' }}
+          jobs.browser.outputs.superseded_3 == 'true' }}
   # dependabot-bun-lock.yml dispatches this onto a regenerated lockfile commit.
   # A GITHUB_TOKEN push does not create a new pull_request run, so this is how
   # that SHA gets a CI check. The install step below stays --frozen-lockfile.
@@ -95,9 +95,30 @@ jobs:
         name: Install dependencies
         run: bun install --frozen-lockfile
 
+      # Prettier still scans the entire checkout and hashes each file. A cache hit
+      # can reuse a file's prior successful check only when its contents match.
+      - name: Restore verified formatting entries
+        if: *eligible
+        id: format_cache
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: ${{ runner.temp }}/prettier-cache
+          key: prettier-v1-${{ runner.os }}-${{ hashFiles('bun.lock', '**/package.json', '**/.editorconfig', '**/.prettier*', '**/prettier.config.*') }}-${{ github.sha }}
+          restore-keys: |
+            prettier-v1-${{ runner.os }}-${{ hashFiles('bun.lock', '**/package.json', '**/.editorconfig', '**/.prettier*', '**/prettier.config.*') }}-
+
       - name: Check formatting
         if: *eligible
-        run: bun run format:check
+        run: bun run format:check --cache --cache-strategy content --cache-location "$RUNNER_TEMP/prettier-cache"
+
+      # Only default-branch release verification warms the shared cache.
+      # PRs can consume that seed but never publish formatting verdicts to it.
+      - name: Save verified formatting entries
+        if: inputs.release_verification && github.ref == 'refs/heads/main' && steps.queued.outputs.superseded != 'true' && steps.format_cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: ${{ runner.temp }}/prettier-cache
+          key: ${{ steps.format_cache.outputs.cache-primary-key }}
 
       - name: Build
         if: *eligible
@@ -235,20 +256,18 @@ jobs:
       verified_1: ${{ steps.tip.outputs.verified_1 }}
       verified_2: ${{ steps.tip.outputs.verified_2 }}
       verified_3: ${{ steps.tip.outputs.verified_3 }}
-      verified_4: ${{ steps.tip.outputs.verified_4 }}
       superseded_1: ${{ steps.tip.outputs.superseded_1 }}
       superseded_2: ${{ steps.tip.outputs.superseded_2 }}
       superseded_3: ${{ steps.tip.outputs.superseded_3 }}
-      superseded_4: ${{ steps.tip.outputs.superseded_4 }}
-    name: Browser tests (${{ matrix.shard }}/4)
+    name: Browser tests (${{ matrix.shard }}/3)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
-      # Give PRs priority during merge bursts; all four release shards still run for the current SHA.
-      max-parallel: ${{ inputs.release_verification && 2 || 4 }}
+      # Give PRs priority during merge bursts; all three release shards still run for the current SHA.
+      max-parallel: ${{ inputs.release_verification && 2 || 3 }}
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3]
     steps:
       - *queued_release
       - *checkout

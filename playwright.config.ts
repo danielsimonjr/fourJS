@@ -317,10 +317,22 @@ const CANVAS_BACKEND_PORT = 4184;
  */
 const SOFT_BODY_PORT = 4185;
 
-function previewCommand(example: string, port: number): string {
-  // Playwright owns each port. A stopped preview can leave a Vite lock for a zombie PID.
-  return `node node_modules/vite/bin/vite.js preview examples/${example} --port ${String(port)} --strictPort --bypass-lock`;
-}
+/** Built examples and their stable browser origins. */
+const examplePreviews = [
+  ["first-2d-scene", PORT],
+  ["physics-playground", PLAYGROUND_PORT],
+  ["mechanism", MECHANISM_PORT],
+  ["blending", BLENDING_PORT],
+  ["particles-demo", PARTICLES_PORT],
+  ["ui-demo", UI_PORT],
+  ["first-3d-scene", SCENE_3D_PORT],
+  ["flagship/one-scene-everything-moves", FLAGSHIP_PORT],
+  ["flagship/motor-digital-twin", TWIN_PORT],
+  ["character-controller", CHARACTER_PORT],
+  ["gltf-model", GLTF_MODEL_PORT],
+  ["canvas-backend", CANVAS_BACKEND_PORT],
+  ["soft-body", SOFT_BODY_PORT],
+] as const;
 
 export default defineConfig({
   testDir: "tests/browser",
@@ -412,135 +424,18 @@ export default defineConfig({
       },
     },
   ],
-  // All example sites are started before the first test and torn down after the
-  // last, so one `bun run test:browser` run covers every spec in `testDir`. The
-  // entries use different ports, so they coexist rather than race for one.
-  webServer: [
-    {
-      command: previewCommand("first-2d-scene", PORT),
-      url: `http://localhost:${String(PORT)}`,
-      // A stale server could be serving an older build than the one just built.
-      reuseExistingServer: false,
-      timeout: 60_000,
-      stdout: "ignore",
-      stderr: "pipe",
-    },
-    {
-      command: previewCommand("physics-playground", PLAYGROUND_PORT),
-      url: `http://localhost:${String(PLAYGROUND_PORT)}`,
-      reuseExistingServer: false,
-      // The playground's bundle carries two Rapier wasm images and is ~4 MB, so
-      // the *first* request is slower than the example's; the server itself
-      // still starts in well under a second.
-      timeout: 60_000,
-      stdout: "ignore",
-      stderr: "pipe",
-    },
-    {
-      command: previewCommand("mechanism", MECHANISM_PORT),
-      url: `http://localhost:${String(MECHANISM_PORT)}`,
-      reuseExistingServer: false,
-      // One Rapier wasm image rather than two (the mechanism is a `"2d"` world),
-      // so this bundle is about half the playground's.
-      timeout: 60_000,
-      stdout: "ignore",
-      stderr: "pipe",
-    },
-    {
-      command: previewCommand("blending", BLENDING_PORT),
-      url: `http://localhost:${String(BLENDING_PORT)}`,
-      reuseExistingServer: false,
-      // One Rapier wasm image, like the mechanism's: `examples/blending` is a
-      // single `"2d"` world, plus the animation package the other examples that
-      // animate already pull in.
-      timeout: 60_000,
-      stdout: "ignore",
-      stderr: "pipe",
-    },
-    {
-      command: previewCommand("particles-demo", PARTICLES_PORT),
-      url: `http://localhost:${String(PARTICLES_PORT)}`,
-      reuseExistingServer: false,
-      // No wasm at all: this bundle is ~20 kB gzip, so the first request is the
-      // fastest of the six. The generous timeout is kept for uniformity.
-      timeout: 60_000,
-      stdout: "ignore",
-      stderr: "pipe",
-    },
-    {
-      command: previewCommand("ui-demo", UI_PORT),
-      url: `http://localhost:${String(UI_PORT)}`,
-      reuseExistingServer: false,
-      // The particles demo's tier: no wasm, ~25 kB gzip of JavaScript.
-      timeout: 60_000,
-      stdout: "ignore",
-      stderr: "pipe",
-    },
-    {
-      command: previewCommand("first-3d-scene", SCENE_3D_PORT),
-      url: `http://localhost:${String(SCENE_3D_PORT)}`,
-      reuseExistingServer: false,
-      // The same cheap tier: no wasm, ~23 kB gzip of JavaScript.
-      timeout: 60_000,
-      stdout: "ignore",
-      stderr: "pipe",
-    },
-    {
-      command: previewCommand(
-        "flagship/one-scene-everything-moves",
-        FLAGSHIP_PORT,
+  // The first origin starts listening after all other Vite previews are ready.
+  webServer: {
+    command: [
+      "node tools/ci/preview-examples.mjs",
+      ...examplePreviews.map(
+        ([site, port]) => `examples/${site}:${String(port)}`,
       ),
-      url: `http://localhost:${String(FLAGSHIP_PORT)}`,
-      reuseExistingServer: false,
-      // The playground's tier and then some: two Rapier wasm images reach this
-      // bundle through the §37 registry, so it is ~4.2 MB raw and the *first*
-      // request is the slowest of the ten. The server itself still starts in
-      // well under a second.
-      timeout: 60_000,
-      stdout: "ignore",
-      stderr: "pipe",
-    },
-    {
-      command: previewCommand("flagship/motor-digital-twin", TWIN_PORT),
-      url: `http://localhost:${String(TWIN_PORT)}`,
-      reuseExistingServer: false,
-      // One Rapier wasm image (a directly-constructed `Rapier3dAdapter`) plus a
-      // development build of the engine: ~2.5 MB raw, between the mechanism's
-      // tier and the §118 flagship's.
-      timeout: 60_000,
-      stdout: "ignore",
-      stderr: "pipe",
-    },
-    {
-      command: previewCommand("character-controller", CHARACTER_PORT),
-      url: `http://localhost:${String(CHARACTER_PORT)}`,
-      reuseExistingServer: false,
-      // One Rapier wasm image, the mechanism's tier: ~2.5 MB raw, so the first
-      // request is slower than the page's own start.
-      timeout: 60_000,
-      stdout: "ignore",
-      stderr: "pipe",
-    },
-    {
-      command: previewCommand("gltf-model", GLTF_MODEL_PORT),
-      url: `http://localhost:${String(GLTF_MODEL_PORT)}`,
-      reuseExistingServer: false,
-      stdout: "ignore",
-      stderr: "pipe",
-    },
-    {
-      command: previewCommand("canvas-backend", CANVAS_BACKEND_PORT),
-      url: `http://localhost:${String(CANVAS_BACKEND_PORT)}`,
-      reuseExistingServer: false,
-      stdout: "ignore",
-      stderr: "pipe",
-    },
-    {
-      command: previewCommand("soft-body", SOFT_BODY_PORT),
-      url: `http://localhost:${String(SOFT_BODY_PORT)}`,
-      reuseExistingServer: false,
-      stdout: "ignore",
-      stderr: "pipe",
-    },
-  ],
+    ].join(" "),
+    url: `http://localhost:${String(PORT)}`,
+    reuseExistingServer: false,
+    timeout: 60_000,
+    stdout: "ignore",
+    stderr: "pipe",
+  },
 });
