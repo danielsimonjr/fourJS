@@ -1,3 +1,4 @@
+import { isNormalizedByteFormat, expandNormalizedTexels } from "@fourjs/render";
 import { srgbToLinear } from "@fourjs/math";
 import { encodeRgbaPng } from "@fourjs/geometry";
 import {
@@ -26,11 +27,11 @@ export function usdMaterialWriter(images: UsdzEntry[]) {
     if (
       texture.disposed ||
       !texture.data ||
-      (texture.format ?? "rgba8unorm") !== "rgba8unorm" ||
+      !isNormalizedByteFormat(texture.format) ||
       (texture.dimension ?? "2d") !== "2d"
     )
       throw new RangeError(
-        "USDZ image export requires a live CPU-backed 2D RGBA8 texture.",
+        "USDZ image export requires a live CPU-backed 2D R8, RG8 or RGBA8 texture.",
       );
     const conversion =
       normal &&
@@ -43,7 +44,7 @@ export function usdMaterialWriter(images: UsdzEntry[]) {
     }
     const cached = encodings.get(key);
     if (cached) return cached;
-    let pixels = texture.data;
+    let pixels = expandNormalizedTexels(texture.data, texture.format);
     if (conversion) {
       // A single common divisor preserves the normal direction after filtering
       // while keeping all components representable in the raw 8-bit image.

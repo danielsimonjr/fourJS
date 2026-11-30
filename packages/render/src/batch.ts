@@ -101,7 +101,7 @@ import type {
   SpriteMaterial,
   UnlitMaterial,
 } from "@fourjs/materials";
-import { Matrix3, type ColorRGBA } from "@fourjs/math";
+import { writeNormalMatrixOrIdentity, type ColorRGBA } from "@fourjs/math";
 import { ALL_LAYERS, type LayerMask } from "@fourjs/scene";
 
 import type { RenderItemClip } from "./clip.js";
@@ -391,8 +391,6 @@ interface MutableRun {
   instances: Float32Array;
   contentVersion: number;
 }
-
-const instanceNormal = new Matrix3();
 
 /**
  * Whether `item` is a shaded item the instanced tier can draw: lit or
@@ -802,13 +800,7 @@ export class RenderBatcher {
       for (let k = 0; k < 16; k += 1) {
         out[at + k] = model.elements[k];
       }
-      // Identity seed first: a singular model must not leak the previous
-      // instance's inverse-transpose (the same rule the per-draw upload has).
-      instanceNormal.identity();
-      instanceNormal.setNormalFromMatrix4(model);
-      for (let k = 0; k < 9; k += 1) {
-        out[at + 16 + k] = instanceNormal.elements[k];
-      }
+      writeNormalMatrixOrIdentity(model, out, at + 16);
     }
     const run = this.#run;
     run.kind = first.kind;
