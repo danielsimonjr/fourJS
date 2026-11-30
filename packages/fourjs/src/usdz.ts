@@ -18,8 +18,17 @@ function tuples(values: ArrayLike<number>, width: number): string {
   return out.join(", ");
 }
 
-/** Exports an authored triangle mesh subtree as a Y-up USDZ scene with local transforms and uniform preview materials. */
-export function exportMeshSceneUsdz(root: Node): Uint8Array<ArrayBuffer> {
+/** Quick Look placement properties written on the default USD scene prim. */
+export interface UsdzExportOptions {
+  /** Omit to retain ordinary USD placement. Plane anchoring defaults to horizontal alignment. */
+  readonly anchoring?: { readonly type: string; readonly alignment?: string };
+}
+
+/** Exports a Y-up USDZ mesh subtree with local transforms, preview materials and optional AR anchoring. */
+export function exportMeshSceneUsdz(
+  root: Node,
+  options: UsdzExportOptions = {},
+): Uint8Array<ArrayBuffer> {
   const lines = [
     "#usda 1.0",
     "(",
@@ -30,6 +39,17 @@ export function exportMeshSceneUsdz(root: Node): Uint8Array<ArrayBuffer> {
     'def Xform "Scene"',
     "{",
   ];
+  if (options.anchoring) {
+    const { type, alignment = "horizontal" } = options.anchoring;
+    for (const token of [type, alignment]) {
+      if (!/^[a-zA-Z_][a-zA-Z0-9_-]*$/.test(token))
+        throw new RangeError("Invalid USDZ anchoring token.");
+    }
+    lines.push(
+      'token preliminary:anchoring:type = "' + type + '"',
+      'token preliminary:planeAnchoring:alignment = "' + alignment + '"',
+    );
+  }
   const images: UsdzEntry[] = [];
   const writeMaterial = usdMaterialWriter(images);
   const materials = new Map<

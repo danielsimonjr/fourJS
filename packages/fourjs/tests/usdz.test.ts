@@ -47,3 +47,24 @@ it("rejects disposed mesh inputs", () => {
   g.dispose();
   expect(() => exportMeshSceneUsdz(m)).toThrow();
 });
+
+it("writes optional horizontal and vertical Quick Look anchoring on the default prim", () => {
+  const stage = (options?: Parameters<typeof exportMeshSceneUsdz>[1]) => {
+    const bytes = exportMeshSceneUsdz(new Group(), options);
+    const v = new DataView(bytes.buffer),
+      offset = 30 + v.getUint16(26, true) + v.getUint16(28, true);
+    return new TextDecoder().decode(
+      bytes.subarray(offset, offset + v.getUint32(18, true)),
+    );
+  };
+  expect(stage()).not.toContain("preliminary:anchoring");
+  expect(stage({ anchoring: { type: "plane" } })).toContain(
+    'token preliminary:planeAnchoring:alignment = "horizontal"',
+  );
+  expect(
+    stage({ anchoring: { type: "plane", alignment: "vertical" } }),
+  ).toContain(
+    'def Xform "Scene"\n{\ntoken preliminary:anchoring:type = "plane"\ntoken preliminary:planeAnchoring:alignment = "vertical"',
+  );
+  expect(() => stage({ anchoring: { type: 'plane"\n}' } })).toThrow("token");
+});
