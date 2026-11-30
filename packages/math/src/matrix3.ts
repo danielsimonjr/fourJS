@@ -455,52 +455,13 @@ export class Matrix3 {
    * one notification.
    */
   setNormalFromMatrix4(m: Matrix4): this {
-    return this.writeNormalMatrix(m, false);
+    if (tryWriteNormalMatrix(m, this.elements)) this.onChanged?.();
+    return this;
   }
 
   /** Builds the inverse-transpose linear map, writing zeros for a singular input. */
   getNormalMatrix(m: Matrix4): this {
-    return this.writeNormalMatrix(m, true);
-  }
-
-  private writeNormalMatrix(m: Matrix4, zeroOnSingular: boolean): this {
-    const src = m.elements;
-    const n11 = src[0];
-    const n21 = src[1];
-    const n31 = src[2];
-    const n12 = src[4];
-    const n22 = src[5];
-    const n32 = src[6];
-    const n13 = src[8];
-    const n23 = src[9];
-    const n33 = src[10];
-
-    // Same determinant probe {@link Matrix3.invert} uses, so a singular
-    // upper 3×3 no-ops without touching this matrix or firing the hook.
-    const t11 = n33 * n22 - n32 * n23;
-    const t12 = n32 * n13 - n33 * n12;
-    const t13 = n23 * n12 - n22 * n13;
-    const determinant = n11 * t11 + n21 * t12 + n31 * t13;
-    if (determinant === 0) {
-      if (zeroOnSingular) return this.set(0, 0, 0, 0, 0, 0, 0, 0, 0);
-      return this;
-    }
-
-    const hook = this.onChanged;
-    this.onChanged = undefined;
-    const e = this.elements;
-    e[0] = n11;
-    e[1] = n21;
-    e[2] = n31;
-    e[3] = n12;
-    e[4] = n22;
-    e[5] = n32;
-    e[6] = n13;
-    e[7] = n23;
-    e[8] = n33;
-    this.invert();
-    this.transpose();
-    this.onChanged = hook;
+    if (!tryWriteNormalMatrix(m, this.elements)) this.elements.fill(0);
     this.onChanged?.();
     return this;
   }
@@ -515,5 +476,64 @@ export class Matrix3 {
       }
     }
     return true;
+  }
+}
+
+type Elements = Float32Array | Float64Array;
+
+/** Writes the inverse-transpose of a model's linear transform. A singular input leaves the target unchanged. */
+function tryWriteNormalMatrix(
+  model: Matrix4,
+  target: Elements,
+  offset = 0,
+  columnStride = 3,
+): boolean {
+  const e = model.elements;
+  const n11 = e[0],
+    n12 = e[4],
+    n13 = e[8],
+    n21 = e[1],
+    n22 = e[5],
+    n23 = e[9],
+    n31 = e[2],
+    n32 = e[6],
+    n33 = e[10];
+  const c00 = n33 * n22 - n32 * n23,
+    c10 = n32 * n13 - n33 * n12,
+    c20 = n23 * n12 - n22 * n13;
+  const determinant = n11 * c00 + n21 * c10 + n31 * c20;
+  if (determinant === 0) return false;
+  const inverse = 1 / determinant;
+  target[offset] = c00 * inverse;
+  target[offset + 1] = c10 * inverse;
+  target[offset + 2] = c20 * inverse;
+  offset += columnStride;
+  target[offset] = (n31 * n23 - n33 * n21) * inverse;
+  target[offset + 1] = (n33 * n11 - n31 * n13) * inverse;
+  target[offset + 2] = (n21 * n13 - n23 * n11) * inverse;
+  offset += columnStride;
+  target[offset] = (n32 * n21 - n31 * n22) * inverse;
+  target[offset + 1] = (n31 * n12 - n32 * n11) * inverse;
+  target[offset + 2] = (n22 * n11 - n21 * n12) * inverse;
+  return true;
+}
+
+/**
+ * Packs a column-major normal matrix, writing identity for absent or singular models.
+ * The caller supplies storage for three columns of three values. Offsets and column
+ * strides count elements. Padding between columns is preserved.
+ */
+export function writeNormalMatrixOrIdentity(
+  model: Matrix4 | null,
+  target: Elements,
+  offset = 0,
+  columnStride = 3,
+): void {
+  if (model && tryWriteNormalMatrix(model, target, offset, columnStride))
+    return;
+  for (let column = 0; column < 3; column++, offset += columnStride) {
+    target[offset] = Number(column === 0);
+    target[offset + 1] = Number(column === 1);
+    target[offset + 2] = Number(column === 2);
   }
 }
