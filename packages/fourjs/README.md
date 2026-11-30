@@ -485,7 +485,7 @@ Set `spineOffset: 0` to put local X zero at the initial phase. The default is r1
 
 ### Tinted planar reflections and refractions
 
-Create a `PlanarSurface` from local XY geometry. Its local +Z normal faces the viewer. Set `mode` to `"reflection"` to capture objects on the eye’s side or `"refraction"` to capture the opposite side. The `color` option is a linear RGB overlay tint. A channel value of 0.5 preserves the captured intensity.
+Create a `PlanarSurface` from local XY geometry. Its local +Z normal faces the viewer. Set `mode` to `"reflection"` to capture objects on the eye’s side or `"refraction"` to capture the opposite side. The `color` option is a linear RGB overlay tint. A channel value of 0.5 preserves the captured intensity. For animated water refraction, supply a repeating linear RG displacement texture as `dudvMap` and set `surface.time` in seconds before each capture. Two offset samples perturb the projected coordinate before perspective division. The caller owns the map.
 
 Register the backend’s node-material pipeline, add the surface to the scene, and call `surface.capture(renderer, scene, camera)` immediately before rendering each viewport. Pass a fourth argument containing any additional nodes to exclude. The method returns false when the capture cannot be refreshed. Supply an existing `target` to retain ownership, or set `width` and `height` for an owned HDR target. `surface.dispose()` releases the material and owned target. The source geometry stays caller-owned.
 
