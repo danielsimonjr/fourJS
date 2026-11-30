@@ -1,0 +1,71 @@
+import { fileURLToPath } from "node:url";
+import { expect, test } from "@playwright/test";
+import { build } from "vite";
+
+test("parameter controls change live camera projection and scene properties like the r187 inspector", async ({
+  page,
+}) => {
+  const bundle = await build({
+    logLevel: "error",
+    build: {
+      write: false,
+      minify: false,
+      lib: {
+        entry: fileURLToPath(
+          new URL("./fixtures/inspector-parameters.mjs", import.meta.url),
+        ),
+        formats: ["iife"],
+        name: "inspectorFixture",
+      },
+    },
+  });
+  const result = Array.isArray(bundle) ? bundle[0] : bundle;
+  if (!("output" in result)) throw Error("Missing inspector fixture");
+  await page.setContent(
+    '<section id="native"></section><section id="reference"></section>',
+  );
+  for (const chunk of result.output)
+    if (chunk.type === "chunk")
+      await page.addScriptTag({ content: chunk.code });
+  const native = page.locator("#native"),
+    reference = page.locator("#reference");
+  for (const scope of [native, reference]) {
+    await scope.locator('input[type="range"]').fill("3.25");
+    await scope.locator('input[type="checkbox"]').uncheck();
+    await scope.locator("select").selectOption({ label: "Overlay" });
+  }
+  const state = () =>
+    page.evaluate(() =>
+      (
+        window as unknown as { inspectorState: () => unknown[][] }
+      ).inspectorState(),
+    );
+  let [a, b] = await state();
+  expect(a).toEqual(b);
+  expect(a).toEqual([3.25, 1.625, false, 8]);
+  for (const scope of [native, reference]) {
+    const number = scope.locator('input[type="number"]');
+    await number.fill("3.17");
+    await number.press("Tab");
+  }
+  [a, b] = await state();
+  expect(a).toEqual(b);
+  expect(a[0]).toBe(3.25);
+  for (const scope of [native, reference])
+    await scope.getByRole("button", { name: "Reset" }).click();
+  [a, b] = await state();
+  expect(a).toEqual(b);
+  expect(a).toEqual([1, 0.5, true, 1]);
+  await page.evaluate(() =>
+    (window as unknown as { refreshInspector: () => void }).refreshInspector(),
+  );
+  await expect(native.getByRole("spinbutton", { name: "Zoom" })).toHaveValue(
+    "4",
+  );
+  await native.locator("summary").click();
+  await expect(native.getByRole("spinbutton", { name: "Zoom" })).toBeHidden();
+  await page.evaluate(() =>
+    (window as unknown as { removeInspector: () => void }).removeInspector(),
+  );
+  await expect(native.locator("details")).toHaveCount(0);
+});
