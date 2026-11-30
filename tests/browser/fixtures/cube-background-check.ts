@@ -37,6 +37,19 @@ export async function loadProbe(
 
 /** Checks the actual pixels produced by each GPU backend's cube-map pass. */
 export function registerCubeBackgroundTest(): void {
+  test("animated water reflection and refraction follow r187 GPU colors", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "water-page.ts", "[data-water='ready']");
+    const results = await page.evaluate(
+      (gpu) => window.waterProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    for (const r of results) {
+      expect(r.error, JSON.stringify(results)).toBeLessThanOrEqual(3);
+      expect(r.phases[0]).not.toEqual(r.phases[1]);
+    }
+  });
   test("RGB halftone screen shapes and blend modes follow the r187 pixel output", async ({
     page,
   }, info) => {

@@ -341,3 +341,9 @@ export { TransformGizmo } from "./transform-gizmo.js";
 
 export { ViewHelper, type ViewDirection } from "./view-helper.js";
 export { StaticBoxContact } from "@fourjs/input";
+export { WaterSurface, type WaterSurfaceOptions } from "./water.js";
+export type {
+  SunlitWaterOptions,
+  FlowWaterOptions,
+  WaterShadingOptions,
+} from "./water-material.js";

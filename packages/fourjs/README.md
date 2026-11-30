@@ -468,3 +468,18 @@ try {
   room.dispose();
 }
 ```
+
+### Animated planar water
+
+`WaterSurface` uses the registered WebGL2 or WebGPU node-material pipeline. Create the mesh with
+an XY plane, then rotate its local +Z normal toward the air (rotate −π/2 around X for a horizontal
+lake). The sunlit mode samples one repeating normal map at four scrolling frequencies and computes
+sun highlights, scattering and Fresnel reflection. The flow mode samples two repeating normal maps
+in overlapping phases, optionally driven by an RG direction map, and refracts the scene below the
+surface. Supply linear data textures for these maps.
+
+Call `water.capture(renderer, scene, camera, elapsedSeconds)` before rendering each view.
+The capture clips scene geometry to the appropriate side and excludes the water mesh itself.
+`water.dispose()` releases the generated material and capture targets. The caller owns the
+geometry and input textures. The sunlit shader uses a single directional sun and assumes a
+horizontal water surface for its wave coordinates and lighting.
