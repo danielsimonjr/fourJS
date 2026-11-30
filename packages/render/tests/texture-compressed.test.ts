@@ -64,3 +64,27 @@ describe("compressed texture sources (§77, R-30c)", () => {
     ).toThrow(RangeError);
   });
 });
+
+it("validates per-format block extent, byte length and linear-only channels", () => {
+  expect(compressedLevelBytes(9, 7, "bc1-rgba-unorm")).toBe(48);
+  expect(compressedLevelBytes(12, 12, "astc-6x6-unorm")).toBe(64);
+  expect(compressedLevelBytes(3, 3, "astc-6x6-unorm")).toBe(16);
+  const source = {
+    width: 12,
+    height: 12,
+    format: "astc-6x6-unorm" as const,
+    levels: [new Uint8Array(64), new Uint8Array(16)],
+  };
+  expect(new Texture(source).levels).toHaveLength(2);
+  expect(() => new Texture({ ...source, width: 8 })).toThrow(/multiples of 6/);
+  expect(
+    () =>
+      new Texture({
+        width: 4,
+        height: 4,
+        format: "bc4-r-snorm",
+        colorSpace: "srgb",
+        levels: [new Uint8Array(8)],
+      }),
+  ).toThrow(/linear/);
+});

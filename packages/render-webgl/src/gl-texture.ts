@@ -1,3 +1,4 @@
+import { textureBlockLayouts, type TextureBlockFormat } from "@fourjs/core";
 import { float16Words, textureTexelBytes } from "@fourjs/render";
 /**
  * GPU-side textures for the WebGL 2 backend: one `WebGLTexture` per
@@ -541,7 +542,7 @@ export class TextureCache {
       target === GL.TEXTURE_2D &&
       carried.format !== undefined &&
       carried.levels != null
-        ? COMPRESSED_GL[carried.format]
+        ? textureBlockLayouts[carried.format as TextureBlockFormat]
         : undefined;
     const compressedLevels =
       compressedEntry !== undefined &&
@@ -552,7 +553,7 @@ export class TextureCache {
       devWarnOnce(
         `gl-compressed-missing:${carried.format!}`,
         `§77: compressed texture format "${carried.format!}" needs the ` +
-          `${compressedEntry.extension} extension, which this context lacks; ` +
+          `${compressedExtension(compressedEntry.gl)} extension, which this context lacks; ` +
           "the texture uploads as empty RGBA8 (black).",
       );
     }
@@ -590,9 +591,9 @@ export class TextureCache {
           compressedLevels.length - 1,
         );
         const code =
-          compressedEntry!.gl[
-            (texture.colorSpace ?? "linear") === "srgb" ? 1 : 0
-          ];
+          texture.colorSpace === "srgb"
+            ? compressedEntry!.glSrgb
+            : compressedEntry!.gl;
         compressedLevels.forEach((bytes, level) => {
           (gl as CompressedUpload).compressedTexImage2D?.(
             GL.TEXTURE_2D,
@@ -701,26 +702,15 @@ export class TextureCache {
   }
 }
 
-/** GL internal formats of the compressed engine formats: [linear, sRGB] (R-30c). */
-const COMPRESSED_GL: Readonly<
-  Record<
-    string,
-    { readonly extension: string; readonly gl: readonly [number, number] }
-  >
-> = Object.freeze({
-  "bc7-rgba-unorm": {
-    extension: "EXT_texture_compression_bptc",
-    gl: [0x8e8c, 0x8e8d],
-  },
-  "etc2-rgba8unorm": {
-    extension: "WEBGL_compressed_texture_etc",
-    gl: [0x9278, 0x9279],
-  },
-  "astc-4x4-unorm": {
-    extension: "WEBGL_compressed_texture_astc",
-    gl: [0x93b0, 0x93d0],
-  },
-});
+const s3tc = "WEBGL_compressed_texture_s3tc";
+/** Returns the extension owning a block format's linear GL internal format. */
+function compressedExtension(gl: number) {
+  if (gl >= 0x93b0) return "WEBGL_compressed_texture_astc";
+  if (gl >= 0x9270) return "WEBGL_compressed_texture_etc";
+  if (gl >= 0x8e8c) return "EXT_texture_compression_bptc";
+  if (gl >= 0x8dbb) return "EXT_texture_compression_rgtc";
+  return s3tc;
+}
 
 /** `compressedTexImage2D` is optional on the context double, like `texImage3D`. */
 interface CompressedUpload {
@@ -747,10 +737,15 @@ export function queryCompressedFormats(gl: WebglContext): readonly string[] {
   ) {
     return [];
   }
-  return Object.entries(COMPRESSED_GL)
+  return Object.entries(textureBlockLayouts)
     .filter(([, entry]) => {
-      const extension = gl.getExtension?.(entry.extension);
-      return extension !== undefined && extension !== null;
+      const name = compressedExtension(entry.gl);
+      const extension = gl.getExtension?.(name);
+      return (
+        !!extension &&
+        (name !== s3tc ||
+          !!gl.getExtension?.("WEBGL_compressed_texture_s3tc_srgb"))
+      );
     })
     .map(([name]) => name);
 }

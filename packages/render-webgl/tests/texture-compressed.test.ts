@@ -35,6 +35,13 @@ describe("compressed GL uploads (§77, R-30c)", () => {
     expect(queryCompressedFormats(gl)).toEqual([
       "etc2-rgba8unorm",
       "astc-4x4-unorm",
+      "etc2-rgb8unorm",
+      "etc2-rgb8a1unorm",
+      "eac-r11unorm",
+      "eac-r11snorm",
+      "eac-rg11unorm",
+      "eac-rg11snorm",
+      "astc-6x6-unorm",
     ]);
   });
 

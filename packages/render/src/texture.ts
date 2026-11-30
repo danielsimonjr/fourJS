@@ -1,3 +1,4 @@
+import { textureBlockLayouts, type TextureBlockFormat } from "@fourjs/core";
 /**
  * `Texture` (§77, §55, §61) — CPU-side texel data with a stable identity and a
  * version, in the one shape the MVP renderer uploads.
@@ -172,23 +173,17 @@ export type TextureMapRole = "color" | "data";
  * containers). `"rgba8unorm"` is the default tightly packed RGBA8 data.
  * `"r8unorm"` and `"rg8unorm"` store one or two linear normalized unsigned bytes per texel.
  * `"rgba16float"` stores linear RGBA binary16 values at eight bytes per texel. The
- * rest are block-compressed (WebGPU names), 4x4 blocks of 16 bytes each,
+ * rest are block-compressed (WebGPU names), using their format’s native block extent and byte count,
  * carried as per-level byte arrays in {@link TextureSource.levels}. A closed
  * set: a backend reports which it can upload through
  * `RendererCapabilities.compressedTextureFormats`.
  */
 export type TextureFormat =
-  | "r8unorm"
-  | "rg8unorm"
-  | "rgba8unorm"
-  | "rgba16float"
-  | "bc7-rgba-unorm"
-  | "etc2-rgba8unorm"
-  | "astc-4x4-unorm";
+  "r8unorm" | "rg8unorm" | "rgba8unorm" | "rgba16float" | TextureBlockFormat;
 
-/** The block-compressed members of {@link TextureFormat}. */
+/** The block-compressed members of TextureFormat in capability preference order. */
 export const COMPRESSED_TEXTURE_FORMATS: readonly TextureFormat[] =
-  Object.freeze(["bc7-rgba-unorm", "etc2-rgba8unorm", "astc-4x4-unorm"]);
+  Object.freeze(Object.keys(textureBlockLayouts) as TextureBlockFormat[]);
 
 const TEXTURE_FORMATS: readonly TextureFormat[] = [
   "r8unorm",
@@ -198,15 +193,17 @@ const TEXTURE_FORMATS: readonly TextureFormat[] = [
   ...COMPRESSED_TEXTURE_FORMATS,
 ];
 
-/** Bytes of one 4x4 block in every supported compressed format. */
+/** Byte length of a BC7, ETC2 RGBA or ASTC block (the original compressed formats). */
 export const COMPRESSED_BLOCK_BYTES = 16;
 
-/**
- * Bytes of one mip level of a block-compressed 2D image: whole 4x4 blocks,
- * `ceil(w/4) * ceil(h/4) * 16`.
- */
-export function compressedLevelBytes(width: number, height: number): number {
-  return Math.ceil(width / 4) * Math.ceil(height / 4) * COMPRESSED_BLOCK_BYTES;
+/** Returns the complete native block footprint of one mip level. Defaults to BC7 for existing callers. */
+export function compressedLevelBytes(
+  width: number,
+  height: number,
+  format: TextureBlockFormat = "bc7-rgba-unorm",
+): number {
+  const { extent, bytes } = textureBlockLayouts[format];
+  return Math.ceil(width / extent) * Math.ceil(height / extent) * bytes;
 }
 
 /** Level `index`'s width/height: halved per level, never below 1. */
@@ -684,7 +681,16 @@ function layerCount(source: TextureSource): number {
 
 /** §85 checks for a block-compressed source (R-30c). */
 function validateCompressed(source: TextureSource): void {
-  const format = source.format!;
+  const format = source.format as TextureBlockFormat;
+  const { extent, glSrgb } = textureBlockLayouts[format];
+  if (
+    !glSrgb &&
+    (source.colorSpace ?? (source.role === "color" ? "srgb" : "linear")) ===
+      "srgb"
+  )
+    throw new RangeError(
+      "This compressed texture format only supports linear storage.",
+    );
   if ((source.dimension ?? "2d") !== "2d" || source.depth !== undefined) {
     throw new RangeError(
       `Compressed ${format} textures are 2D only (R-30c, §77, §85).`,
@@ -696,9 +702,9 @@ function validateCompressed(source: TextureSource): void {
         "`mipmaps` (R-30c, §77, §85).",
     );
   }
-  if (source.width % 4 !== 0 || source.height % 4 !== 0) {
+  if (source.width % extent !== 0 || source.height % extent !== 0) {
     throw new RangeError(
-      `Compressed ${format} textures need width and height multiples of 4; ` +
+      `Compressed ${format} textures need width and height multiples of ${extent}; ` +
         `got ${String(source.width)}×${String(source.height)} (§85).`,
     );
   }
@@ -720,6 +726,7 @@ function validateCompressed(source: TextureSource): void {
     const expected = compressedLevelBytes(
       levelExtent(source.width, index),
       levelExtent(source.height, index),
+      format,
     );
     if (level.length !== expected) {
       throw new RangeError(

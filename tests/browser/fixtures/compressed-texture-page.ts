@@ -18,13 +18,51 @@ import {
 /** Encodes solid red or green with BC7 mode 6, ETC2 individual mode, or an ASTC void-extent block. */
 function block(format: string, green: boolean) {
   const b = new Uint8Array(16);
-  if (format === "astc-4x4-unorm") {
+  if (format.startsWith("astc-")) {
     b.set([0xfc, 0xfd, 255, 255, 255, 255, 255, 255]);
     b.fill(255, green ? 10 : 8, green ? 12 : 10);
     b.fill(255, 14);
   } else if (format === "etc2-rgba8unorm") {
     b[0] = 255;
     b[green ? 9 : 8] = 255;
+  } else if (
+    format.startsWith("bc1-") ||
+    format.startsWith("bc2-") ||
+    format.startsWith("bc3-")
+  ) {
+    const size = format.startsWith("bc1-") ? 8 : 16;
+    if (format.startsWith("bc2-")) b.fill(255, 0, 8);
+    if (format.startsWith("bc3-")) b[0] = 255;
+    const rgb = green ? 0x07e0 : 0xf800;
+    new DataView(b.buffer).setUint16(size - 8, rgb, true);
+    return b.subarray(0, size);
+  } else if (
+    format.startsWith("bc4-") ||
+    format.startsWith("bc5-") ||
+    format.startsWith("eac-")
+  ) {
+    const dual = format.startsWith("bc5-") || format.startsWith("eac-rg");
+    const bright = format.includes("snorm") ? 127 : 255;
+    b[green ? 8 : 0] = bright;
+    return b.subarray(0, dual ? 16 : 8);
+  } else if (format.startsWith("etc2-rgb8")) {
+    b[green ? 1 : 0] = format.includes("a1") ? 248 : 255;
+    if (format.includes("a1")) b[3] = 2; // Opaque differential mode, zero delta.
+    return b.subarray(0, 8);
+  } else if (format.startsWith("bc6h-")) {
+    // BC6H mode 11 with two identical 10-bit RGB endpoints, then zero selectors.
+    let bit = 0;
+    const put = (v: number, n: number) => {
+      for (let i = 0; i < n; i++, bit++)
+        b[bit >> 3] |= ((v >> i) & 1) << (bit % 8);
+    };
+    put(3, 5);
+    const bright = format.endsWith("ufloat") ? 495 : 247;
+    for (let endpoint = 0; endpoint < 2; endpoint++) {
+      put(green ? 0 : bright, 10);
+      put(green ? bright : 0, 10);
+      put(0, 10);
+    }
   } else {
     let bit = 0;
     const put = (value: number, bits: number) => {
@@ -51,29 +89,50 @@ async function probe(backend: "webgl" | "webgpu") {
   const gl = backend === "webgl" ? canvas.getContext("webgl2") : null;
   const adapter =
     backend === "webgpu" ? await navigator.gpu.requestAdapter() : null;
-  const expected = [
+  const families = [
     [
-      "bc7-rgba-unorm",
       "EXT_texture_compression_bptc",
       "texture-compression-bc",
+      ["bc7-rgba-unorm", "bc6h-rgb-ufloat", "bc6h-rgb-float"],
     ],
     [
-      "etc2-rgba8unorm",
-      "WEBGL_compressed_texture_etc",
-      "texture-compression-etc2",
+      "EXT_texture_compression_rgtc",
+      "texture-compression-bc",
+      ["bc4-r-unorm", "bc4-r-snorm", "bc5-rg-unorm", "bc5-rg-snorm"],
     ],
     [
-      "astc-4x4-unorm",
+      "WEBGL_compressed_texture_s3tc",
+      "texture-compression-bc",
+      ["bc1-rgba-unorm", "bc2-rgba-unorm", "bc3-rgba-unorm"],
+    ],
+    [
       "WEBGL_compressed_texture_astc",
       "texture-compression-astc",
+      ["astc-4x4-unorm", "astc-6x6-unorm"],
     ],
-  ]
-    .filter(([, extension, feature]) =>
+    [
+      "WEBGL_compressed_texture_etc",
+      "texture-compression-etc2",
+      [
+        "etc2-rgba8unorm",
+        "etc2-rgb8unorm",
+        "etc2-rgb8a1unorm",
+        "eac-r11unorm",
+        "eac-r11snorm",
+        "eac-rg11unorm",
+        "eac-rg11snorm",
+      ],
+    ],
+  ] as const;
+  const expected = families
+    .filter(([ext, feature]) =>
       gl
-        ? gl.getExtension(extension)
-        : adapter?.features.has(feature as GPUFeatureName),
+        ? !!gl.getExtension(ext) &&
+          (ext !== "WEBGL_compressed_texture_s3tc" ||
+            !!gl.getExtension("WEBGL_compressed_texture_s3tc_srgb"))
+        : adapter?.features.has(feature),
     )
-    .map(([name]) => name);
+    .flatMap(([, , list]) => [...list]);
   const camera = new OrthographicCamera({
     left: -1,
     right: 1,
@@ -93,23 +152,30 @@ async function probe(backend: "webgl" | "webgpu") {
   try {
     for (const format of [...formats, "rgba8unorm"]) {
       const rgba = format === "rgba8unorm";
+      const size = format === "astc-6x6-unorm" ? 12 : 8;
       const data = new Uint8Array(8 * 8 * 4);
       for (let i = 0; i < data.length; i += 4) data.set([255, 0, 0, 255], i);
       const r = block(format, false),
-        base = Uint8Array.from({ length: 64 }, (_, i) => r[i % 16]);
+        base = Uint8Array.from(
+          { length: r.length * 4 },
+          (_, i) => r[i % r.length],
+        );
       const tex = rgba
         ? new Texture({ width: 8, height: 8, data })
         : new Texture({
-            width: 8,
-            height: 8,
+            width: size,
+            height: size,
             format: format as TextureFormat,
             levels: [base, block(format, true)],
             minFilter: "nearest-mipmap-nearest",
             filter: "nearest",
           });
       mat.map = tex;
-      for (const size of [8, 1]) {
-        const target = new RenderTarget({ width: size, height: size });
+      for (const targetSize of [size, 1]) {
+        const target = new RenderTarget({
+          width: targetSize,
+          height: targetSize,
+        });
         renderer.render(scene, [view], undefined, target);
         reads.push(
           Array.from(

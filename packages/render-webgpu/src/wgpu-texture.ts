@@ -1,3 +1,4 @@
+import { textureBlockLayouts, type TextureBlockFormat } from "@fourjs/core";
 import { linearToSrgb, srgbToLinear } from "@fourjs/math";
 import {
   textureTexelBytes,
@@ -150,13 +151,20 @@ export type WgpuCacheableTexture = NonNullable<
   Extract<RenderItem, { kind: "unlit" }>["material"]["map"]
 >;
 
-/** Engine compressed format -> WebGPU device feature that enables it (R-30c). */
+/** Maps the WebGPU format families BC, ETC2/EAC and ASTC to their device features. */
 export const COMPRESSED_FORMAT_FEATURES: Readonly<Record<string, string>> =
-  Object.freeze({
-    "bc7-rgba-unorm": "texture-compression-bc",
-    "etc2-rgba8unorm": "texture-compression-etc2",
-    "astc-4x4-unorm": "texture-compression-astc",
-  });
+  Object.freeze(
+    Object.fromEntries(
+      Object.keys(textureBlockLayouts).map((name) => [
+        name,
+        name.startsWith("bc")
+          ? "texture-compression-bc"
+          : name.startsWith("astc")
+            ? "texture-compression-astc"
+            : "texture-compression-etc2",
+      ]),
+    ),
+  );
 
 /** The engine names this device can upload, from its feature set (§62). */
 export function supportedCompressedFormats(
@@ -978,14 +986,21 @@ export class WgpuTextureCache {
     });
 
     if (compressedLevels !== null) {
+      const layout = textureBlockLayouts[carried.format as TextureBlockFormat];
       compressedLevels.forEach((bytes, mip) => {
-        const blocksWide = Math.ceil(Math.max(1, width >> mip) / 4);
-        const blocksHigh = Math.ceil(Math.max(1, height >> mip) / 4);
+        const blocksWide = Math.ceil(Math.max(1, width >> mip) / layout.extent);
+        const blocksHigh = Math.ceil(
+          Math.max(1, height >> mip) / layout.extent,
+        );
         device.queue.writeTexture(
           { texture: handle, mipLevel: mip },
           bytes,
-          { offset: 0, bytesPerRow: blocksWide * 16, rowsPerImage: blocksHigh },
-          [blocksWide * 4, blocksHigh * 4],
+          {
+            offset: 0,
+            bytesPerRow: blocksWide * layout.bytes,
+            rowsPerImage: blocksHigh,
+          },
+          [blocksWide * layout.extent, blocksHigh * layout.extent],
         );
       });
     } else if (data !== null) {

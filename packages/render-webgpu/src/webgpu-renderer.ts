@@ -1205,7 +1205,7 @@ export class WebgpuRenderer implements Renderer {
 
     const timestampQueries = adapter.features?.has("timestamp-query") === true;
     const requiredFeatures = timestampQueries ? ["timestamp-query"] : [];
-    for (const feature of Object.values(COMPRESSED_FORMAT_FEATURES)) {
+    for (const feature of new Set(Object.values(COMPRESSED_FORMAT_FEATURES))) {
       if (adapter.features?.has(feature)) requiredFeatures.push(feature);
     }
     if (this.#reversedDepth && adapter.features?.has("depth32float-stencil8")) {

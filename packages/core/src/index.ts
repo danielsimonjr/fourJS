@@ -110,3 +110,8 @@ export {
   parseUntrustedJson,
 } from "./untrusted.js";
 export { expandDrawIndices, type ConnectedTopology } from "./draw-indices.js";
+
+export {
+  textureBlockLayouts,
+  type TextureBlockFormat,
+} from "./texture-blocks.js";
