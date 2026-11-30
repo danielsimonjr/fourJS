@@ -1,3 +1,5 @@
+import { resolveNodeEnvironment } from "@fourjs/render";
+import type { Node as SceneRoot } from "@fourjs/scene";
 import { integerSampleType } from "@fourjs/render";
 import { ALPHA_HASH_GLSL } from "./alpha-hash.js";
 import { GlNamedAttributes } from "./gl-named-attributes.js";
@@ -899,7 +901,9 @@ export class GlNodeProgram implements NodeMaterialProgram, Disposable {
     textures: TextureCache,
     targets: RenderTargetCache,
     activeTarget: TextureDrawTarget | null,
+    root?: SceneRoot,
   ): boolean {
+    if (root) resolveNodeEnvironment(material, root);
     for (const [unit, name] of this.textures.entries()) {
       const bound = material.getTexture(name);
       if (
