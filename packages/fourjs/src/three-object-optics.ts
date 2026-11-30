@@ -10,6 +10,7 @@ import {
   PointLight,
   RectAreaLight,
   SpotLight,
+  setSpotShadowProjection,
   resolveWorldTransform,
   type Node,
 } from "@fourjs/scene";
@@ -161,6 +162,17 @@ function shadow(
       value({ w: size[0] }, "w", 512),
       value({ h: size[1] }, "h", 512),
     );
+  if (light instanceof SpotLight) {
+    const tileAspect =
+      Array.isArray(size) && size.length === 2
+        ? value({ w: size[0] }, "w", 512) / value({ h: size[1] }, "h", 512)
+        : 1;
+    setSpotShadowProjection(
+      light,
+      value(s, "focus", 1),
+      value(s, "aspect", 1) * tileAspect,
+    );
+  }
   settings.near = value(c, "near", 0.5);
   settings.far = value(c, "far", 500);
   if (light instanceof TargetDirectional) {
@@ -241,13 +253,19 @@ export function threeObjectOptics(
   if (data.type === "DirectionalLight")
     light = new TargetDirectional({ color, intensity });
   else if (data.type === "PointLight")
-    light = new PointLight({ color, intensity, range });
+    light = new PointLight({
+      color,
+      intensity,
+      range,
+      decay: value(data, "decay", 2),
+    });
   else if (data.type === "SpotLight") {
     const outer = value(data, "angle", Math.PI / 3);
     light = new TargetSpot({
       color,
       intensity,
       range,
+      decay: value(data, "decay", 2),
       outerConeAngle: outer,
       innerConeAngle: outer * (1 - value(data, "penumbra", 0)),
     });
@@ -264,10 +282,30 @@ export function threeObjectOptics(
     light.target = new Target(() =>
       typeof data.target === "string" ? nodes.get(data.target) : undefined,
     );
-  if (data.decay !== undefined && data.decay !== 2)
-    throw new RangeError("Three light falloff requires inverse-square decay.");
   if (data.map !== undefined)
     throw new RangeError("Three spot projector maps are unsupported.");
   shadow(light, data);
   return light;
+}
+
+/** Gets the live target imported for an emitter, or null for the Three scene origin. */
+export function threeLightTarget(light: DirectionalLight | SpotLight) {
+  return light instanceof TargetDirectional || light instanceof TargetSpot
+    ? (light.target.resolve() ?? null)
+    : undefined;
+}
+
+/** Reads original directional shadow extents retained by the importer. */
+export function threeDirectionalBounds(light: DirectionalLight) {
+  const e = light.shadow.extent;
+  return light instanceof TargetDirectional ? light.bounds : [-e, e, -e, e];
+}
+
+/** Identifies the ambient-only and position-oriented native adapters used during ObjectLoader import. */
+export function threeLightAdapter(node: Node) {
+  return node instanceof AmbientProbe
+    ? "ambient"
+    : node instanceof PositionHemisphere
+      ? "hemisphere"
+      : undefined;
 }

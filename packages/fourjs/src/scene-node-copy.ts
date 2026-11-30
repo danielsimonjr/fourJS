@@ -260,12 +260,17 @@ function copyTypedState(target: Node, source: Node): void {
     a.cascadeFade = b.cascadeFade;
     a.cascadeBreaks = b.cascadeBreaks;
   }
-  if (target instanceof PunctualLight && source instanceof PunctualLight)
+  if (target instanceof PunctualLight && source instanceof PunctualLight) {
     target.range = source.range;
+    target.decay = source.decay;
+  }
   if (target instanceof SpotLight && source instanceof SpotLight) {
     target.innerConeAngle = source.innerConeAngle;
     target.outerConeAngle = source.outerConeAngle;
     target.iesMap = source.iesMap;
+    target.shadowProjection = source.shadowProjection && {
+      ...source.shadowProjection,
+    };
   }
 }
 

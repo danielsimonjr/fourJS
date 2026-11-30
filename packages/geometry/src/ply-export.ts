@@ -17,6 +17,8 @@ export type PlyFormat = "ascii" | "binary_little_endian" | "binary_big_endian";
 
 /** Omit standard attributes or export triangle vertices as a point cloud by omitting indices. */
 export interface PlyExportOptions {
+  /** Preserve double precision after applying world transforms when requested. */
+  readonly positionType?: "float" | "double";
   /** Store encoded RGBA as normalized bytes (default) or floating-point channels. */
   readonly colorType?: "uchar" | "float";
   readonly excludeAttributes?: readonly ("color" | "normal" | "uv" | "index")[];
@@ -135,6 +137,9 @@ export function exportPly(
 ): string | ArrayBuffer {
   if (!["ascii", "binary_little_endian", "binary_big_endian"].includes(format))
     throw new RangeError("Unknown PLY encoding.");
+  const positionType = options.positionType ?? "float";
+  if (positionType !== "float" && positionType !== "double")
+    throw new RangeError("Unknown PLY position storage type.");
   const colorType = options.colorType ?? "uchar";
   if (colorType !== "float" && colorType !== "uchar")
     throw new RangeError("Unknown PLY color storage type.");
@@ -235,7 +240,9 @@ export function exportPly(
     "format " + format + " 1.0",
     "element vertex " + vertices,
   ];
-  const floatFields = ["x", "y", "z"];
+  for (const name of ["x", "y", "z"])
+    header.push("property " + positionType + " " + name);
+  const floatFields: string[] = [];
   if (normals) floatFields.push("nx", "ny", "nz");
   if (uvs) floatFields.push("s", "t");
   for (const name of floatFields) header.push("property float " + name);
@@ -258,7 +265,8 @@ export function exportPly(
     header.join("\n"),
     format,
     vertices *
-      (4 * floatFields.length +
+      (3 * scalarTypes[positionType][0].BYTES_PER_ELEMENT +
+        4 * floatFields.length +
         propertyBytes +
         (colors ? (colorType === "float" ? 16 : 4) : 0)) +
       faces * (writeMaterials ? 17 : 13),
@@ -289,7 +297,13 @@ export function exportPly(
           geometry.positions[k + 2],
         );
         if (transform) v.applyMatrix4(transform);
-        writeVector();
+        if (positionType === "double") {
+          if (![v.x, v.y, v.z].every(Number.isFinite))
+            throw new RangeError("PLY positions must be finite.");
+          writer.property(v.x, "double");
+          writer.property(v.y, "double");
+          writer.property(v.z, "double");
+        } else writeVector();
         if (normals) {
           const n = geometry.normals;
           v.set(n?.[k] ?? 0, n?.[k + 1] ?? 0, n?.[k + 2] ?? 0);

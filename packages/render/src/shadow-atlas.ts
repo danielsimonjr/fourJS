@@ -359,11 +359,12 @@ export function writeSpotShadowMatrix(
   outerConeAngle: number,
   near: number,
   far: number,
+  aspect = 1,
 ): Matrix4 {
   buildBasis(dx, dy, dz, basisRight, basisUp, basisForward);
   writeViewMatrix(viewScratch, basisRight, basisUp, basisForward, px, py, pz);
   const fov = Math.min(Math.max(2 * outerConeAngle, 0.01), MAX_SPOT_SHADOW_FOV);
-  projectionScratch.setPerspective(fov, 1, near, far);
+  projectionScratch.setPerspective(fov, aspect, near, far);
   return out.copy(projectionScratch).multiply(viewScratch);
 }
 

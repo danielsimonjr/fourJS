@@ -43,6 +43,7 @@ import {
   PointLight,
   Skeleton,
   SpotLight,
+  setSpotShadowProjection,
   Group,
   OrthographicCamera,
   ScreenCamera,
@@ -1866,6 +1867,9 @@ describe("registerRenderSerializers — defensive reads", () => {
       shadow: { mapSize: 512, bias: 0.01, normalBias: 0.1, near: 0.3, far: 30 },
     });
     const spot = new SpotLight({ castShadow: true, shadow: { mapSize: 256 } });
+    lamp.decay = 0;
+    spot.decay = 1.25;
+    setSpotShadowProjection(spot, 0.65, 1.75);
     const copy = <T>(node: DirectionalLight | PointLight | SpotLight): T =>
       io.read.nodeFactory({
         type: io.write.nodeTypeOf(node) as string,
@@ -1879,6 +1883,9 @@ describe("registerRenderSerializers — defensive reads", () => {
       rSun.shadow.cascadeLambda,
       rSun.shadow.cascadeDistance,
     ]).toEqual([3, 0.8, 60]);
+    expect(rLamp.decay).toBe(0);
+    expect(rSpot.decay).toBe(1.25);
+    expect(rSpot.shadowProjection).toEqual(spot.shadowProjection);
     expect(rLamp.castShadow).toBe(true);
     expect([
       rLamp.shadow.mapSize,
