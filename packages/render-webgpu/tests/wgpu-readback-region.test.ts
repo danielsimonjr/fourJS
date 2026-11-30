@@ -72,6 +72,50 @@ describe("readTexturePixels — region form", () => {
     expect(allocation.size).toBe(512);
   });
 
+  it.each(["r8unorm", "rg8unorm"] as const)(
+    "removes row padding and expands %s slice texels to opaque RGBA",
+    async (format) => {
+      const gpu = createRecordingGpu();
+      const device = gpu.device as GpuDevice;
+      const texture = device.createTexture({
+        size: [8, 8, 3],
+        format,
+        usage: 0,
+      });
+      const slice = { layer: 2, mipLevel: 1, format };
+      const region = new Rectangle2(1, 2, 3, 2);
+      const pixels = await readTexturePixels(
+        device,
+        texture,
+        4,
+        4,
+        region,
+        false,
+        slice,
+      );
+      const channels = format === "r8unorm" ? 1 : 2;
+      const expected: number[] = [];
+      for (let y = 0; y < 2; y++)
+        for (let x = 0; x < 3; x++) {
+          const offset = y * 256 + x * channels;
+          expected.push(
+            offset % 251,
+            channels === 2 ? (offset + 1) % 251 : 0,
+            0,
+            255,
+          );
+        }
+      expect(Array.from(new Uint8Array(pixels!))).toEqual(expected);
+      expect(
+        gpu.callsOf("encoder.copyTextureToBuffer")[0].args[0],
+      ).toMatchObject({ origin: [1, 2, 2], mipLevel: 1 });
+      await readTexturePixels(device, texture, 4, 4, undefined, false, slice);
+      expect(
+        gpu.callsOf("encoder.copyTextureToBuffer")[1].args[0],
+      ).toMatchObject({ origin: [0, 0, 2], mipLevel: 1 });
+    },
+  );
+
   it("records no origin member at all for a whole-target read — WP-R1.6's tape, byte-identical", async () => {
     const gpu = createRecordingGpu();
     const device = gpu.device as GpuDevice;
