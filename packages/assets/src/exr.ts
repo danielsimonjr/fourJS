@@ -1,3 +1,4 @@
+import { readDeepRow } from "./exr-deep.js";
 import { decodeExrDwa } from "./exr-dwa.js";
 import { inflateBlock, unfilter, decodeRle, rejectExr } from "./exr-block.js";
 import { exrPlanes, planeRow, type ExrPlane } from "./exr-layout.js";
@@ -21,6 +22,8 @@ export interface ExrImage {
 }
 /** File byte limit, decoded working storage limit and optional layer name (e.g. "beauty"). */
 export interface ExrLoaderOptions {
+  /** Zero-based part index, defaulting to the first image. */
+  readonly part?: number;
   readonly maximumBytes?: number;
   readonly maximumDecodedBytes?: number;
   readonly layer?: string;
@@ -82,13 +85,19 @@ function chromaWeights(view: DataView, at: number) {
     rejectExr("Invalid OpenEXR chromaticities for luminance reconstruction.");
   return weights;
 }
-function parseHeader(bytes: Uint8Array, layer: string, working: number) {
+function parseHeader(
+  bytes: Uint8Array,
+  layer: string,
+  working: number,
+  part: number,
+) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   if (bytes.length < 9 || view.getUint32(0, true) !== magic)
     rejectExr("Invalid OpenEXR signature.");
   const version = view.getUint32(4, true);
-  if ((version & ~0x600) !== 2)
-    rejectExr("Expected a single-part OpenEXR version 2 image.");
+  const multipart = !!(version & 0x1000);
+  if ((version & ~(multipart ? 0x1c00 : 0xe00)) !== 2)
+    rejectExr("Expected an OpenEXR version 2 image.");
   const nameLimit = version & 0x400 ? 255 : 31;
   let at = 8;
   function string(end: number) {
@@ -100,26 +109,49 @@ function parseHeader(bytes: Uint8Array, layer: string, working: number) {
     at++;
     return s;
   }
-  const fields = new Map<string, { type: string; at: number; size: number }>();
+  type Fields = Map<string, { type: string; at: number; size: number }>;
+  let fields: Fields = new Map();
+  let selected: Fields | undefined;
+  const partEnds: number[] = [];
+  let partChunks = 0,
+    totalChunks = 0;
   const headerLimit = Math.min(1024 * 1024, bytes.length, working);
-  while (true) {
-    const name = string(headerLimit);
-    if (!name) break;
-    const type = string(headerLimit);
-    if (
-      !type ||
-      at + 4 > headerLimit ||
-      fields.has(name) ||
-      fields.size >= 4096
-    )
-      rejectExr("Invalid or duplicate OpenEXR attribute.");
-    const size = view.getUint32(at, true);
-    at += 4;
-    if (size > headerLimit - at)
-      rejectExr("Truncated or oversized OpenEXR attribute.");
-    fields.set(name, { type, at, size });
-    at += size;
+  for (let current = 0; ; current++) {
+    fields = new Map();
+    while (true) {
+      const name = string(headerLimit);
+      if (!name) break;
+      const type = string(headerLimit);
+      if (
+        !type ||
+        at + 4 > headerLimit ||
+        fields.has(name) ||
+        fields.size >= 4096
+      )
+        rejectExr("Invalid or duplicate OpenEXR attribute.");
+      const size = view.getUint32(at, true);
+      at += 4;
+      if (size > headerLimit - at)
+        rejectExr("Truncated or oversized OpenEXR attribute.");
+      fields.set(name, { type, at, size });
+      at += size;
+    }
+    if (current === part) selected = fields;
+    if (!multipart) break;
+    const count = view.getInt32(field("chunkCount", "int", 4).at, true);
+    if (count < 1 || totalChunks + count > Math.floor(bytes.length / 8))
+      rejectExr("Invalid OpenEXR part chunk count.");
+    if (current === part) partChunks = count;
+    totalChunks += count;
+    partEnds.push(totalChunks);
+    if (at >= headerLimit) rejectExr("Truncated OpenEXR multipart headers.");
+    if (!bytes[at]) {
+      at++;
+      break;
+    }
   }
+  if (!selected) rejectExr("OpenEXR part index out of range.");
+  fields = selected;
   const table = at;
   function field(name: string, type: string, n?: number) {
     const f = fields.get(name);
@@ -127,7 +159,32 @@ function parseHeader(bytes: Uint8Array, layer: string, working: number) {
       rejectExr("Missing or invalid OpenEXR " + name + " attribute.");
     return f;
   }
+  let tiled = !!(version & 0x200),
+    deep = false;
+  if (multipart || version & 0x800) {
+    const type = field("type", "string");
+    if (type.size > 32) rejectExr("Unsupported OpenEXR part type.");
+    const storage = String.fromCharCode(
+      ...bytes.subarray(type.at, type.at + type.size),
+    );
+    deep = storage === "deepscanline";
+    if (!deep && storage !== "scanlineimage" && storage !== "tiledimage")
+      rejectExr("Unsupported OpenEXR part type.");
+    if (deep) {
+      if (
+        !(version & 0x800) ||
+        version & 0x200 ||
+        view.getInt32(field("version", "int", 4).at, true) !== 1
+      )
+        rejectExr("Invalid OpenEXR deep scanline version or flags.");
+      if (!multipart)
+        partChunks = view.getInt32(field("chunkCount", "int", 4).at, true);
+    } else if (!multipart) rejectExr("Invalid OpenEXR deep part type.");
+    tiled = storage === "tiledimage";
+  }
   const compression = bytes[field("compression", "compression", 1).at];
+  if (deep && compression > 2)
+    rejectExr("Unsupported OpenEXR deep compression.");
   if (compression > 9) rejectExr("Unsupported OpenEXR compression.");
   if (bytes[field("lineOrder", "lineOrder", 1).at] > 2)
     rejectExr("Invalid OpenEXR line order.");
@@ -157,7 +214,7 @@ function parseHeader(bytes: Uint8Array, layer: string, working: number) {
       dataWindow[1] % ySampling ||
       (dataWindow[2] - dataWindow[0] + 1) % xSampling ||
       (dataWindow[3] - dataWindow[1] + 1) % ySampling ||
-      (version & 0x200 && (xSampling !== 1 || ySampling !== 1))
+      ((tiled || deep) && (xSampling !== 1 || ySampling !== 1))
     )
       rejectExr("Unsupported OpenEXR channel type or sampling.");
     const perceptuallyLinear = bytes[at + 4] !== 0;
@@ -192,7 +249,7 @@ function parseHeader(bytes: Uint8Array, layer: string, working: number) {
     else if (c.component > 4 || (rgb && c.component === 4)) c.component = -1;
   }
   let tiles;
-  if (version & 0x200) {
+  if (tiled) {
     const desc = field("tiles", "tiledesc", 9).at;
     const width = view.getUint32(desc, true),
       height = view.getUint32(desc + 4, true),
@@ -207,6 +264,11 @@ function parseHeader(bytes: Uint8Array, layer: string, working: number) {
     displayWindow,
     compression,
     table,
+    deep,
+    multipart,
+    totalChunks,
+    partEnds,
+    partChunks,
     view,
     tiles,
     chroma,
@@ -344,7 +406,10 @@ export function createExrLoader(
 ): AssetLoader<ExrImage> {
   const max = limit(options.maximumBytes),
     working = limit(options.maximumDecodedBytes),
-    layer = options.layer ?? "";
+    layer = options.layer ?? "",
+    part = options.part ?? 0;
+  if (!Number.isSafeInteger(part) || part < 0)
+    throw new RangeError("Invalid OpenEXR part index.");
   return {
     name: "exr",
     async load(response) {
@@ -359,10 +424,15 @@ export function createExrLoader(
         displayWindow,
         compression,
         table,
+        deep,
+        multipart,
+        totalChunks,
+        partEnds,
+        partChunks,
         view,
         tiles,
         chroma,
-      } = parseHeader(bytes, layer, working);
+      } = parseHeader(bytes, layer, working, part);
       const [x0, y0, x1, y1] = dataWindow,
         width = x1 - x0 + 1,
         height = y1 - y0 + 1;
@@ -394,7 +464,11 @@ export function createExrLoader(
         levelWidth = Math.max(1, round(levelWidth / 2));
         levelHeight = Math.max(1, round(levelHeight / 2));
       }
-      const headerSize = tiles ? 20 : 8;
+      if ((multipart || deep) && count !== partChunks)
+        rejectExr("OpenEXR part chunk count does not match its geometry.");
+      const tableCount = multipart ? totalChunks : count;
+      const prefix = multipart ? 4 : 0;
+      const headerSize = deep ? 28 : tiles ? 20 : 8;
       const rawMax = channels.reduce(
           (n, c) =>
             n +
@@ -403,35 +477,47 @@ export function createExrLoader(
               Math.ceil(Math.min(height, lines) / c.ySampling),
           0,
         ),
-        payload = table + 8 * count;
+        payload = table + 8 * tableCount;
       if (payload > bytes.length) rejectExr("Truncated OpenEXR offset table.");
       bounded(
         width * height * 16 +
-          count * 9 +
+          tableCount * 8 +
+          count +
           (channels.some((c) => c.ySampling > 1)
             ? channels.length * Math.min(height, lines) * 4
             : 0) +
-          (compression ? rawMax * 4 : 0) +
+          (compression && !deep ? rawMax * 4 : 0) +
           (compression === 4 ? 1024 * 1024 : 0),
         working,
       );
-      const offsets = new Float64Array(count),
+      const offsets = new Float64Array(tableCount),
         seen = new Uint8Array(count);
-      for (let i = 0; i < count; i++) {
+      let owner = 0;
+      for (let i = 0; i < tableCount; i++) {
+        if (i === partEnds[owner]) owner++;
         const offset = Number(view.getBigUint64(table + 8 * i, true));
         if (
           !Number.isSafeInteger(offset) ||
           offset < payload ||
-          offset > bytes.length - headerSize
+          offset > bytes.length - (multipart ? 4 : headerSize)
         )
           rejectExr("Invalid OpenEXR chunk offset.");
+        if (multipart && view.getInt32(offset, true) !== owner)
+          rejectExr("OpenEXR chunk belongs to the wrong part.");
         offsets[i] = offset;
       }
       offsets.sort();
       const data = new Float32Array(width * height * 4);
-      for (let i = 3; i < data.length; i += 4) data[i] = 1;
-      for (let i = 0; i < count; i++) {
-        const offset = offsets[i];
+      if (!deep) for (let i = 3; i < data.length; i += 4) data[i] = 1;
+      for (let i = 0; i < tableCount; i++) {
+        const chunk = offsets[i],
+          next = offsets[i + 1] ?? bytes.length;
+        if (chunk + prefix > next)
+          rejectExr("Overlapping OpenEXR part chunks.");
+        if (multipart && view.getInt32(chunk, true) !== part) continue;
+        const offset = chunk + prefix;
+        if (offset + headerSize > next)
+          rejectExr("Truncated OpenEXR chunk header.");
         const levelIndex = tiles ? view.getInt32(offset + 8, true) : 0;
         const level = levels[levelIndex];
         if (
@@ -455,6 +541,21 @@ export function createExrLoader(
         )
           rejectExr("Duplicate or misaligned OpenEXR block.");
         seen[index] = 1;
+        if (deep) {
+          await readDeepRow(
+            bytes,
+            offset,
+            next,
+            width,
+            channels,
+            compression,
+            chroma,
+            data,
+            (height - 1 - y) * width * 4,
+            working - data.byteLength - offsets.byteLength - seen.byteLength,
+          );
+          continue;
+        }
         const columns = Math.min(blockWidth, level.width - x0Block),
           rows = Math.min(lines, level.height - y),
           planes = exrPlanes(columns, rows, y, channels),
@@ -465,7 +566,7 @@ export function createExrLoader(
           size = view.getUint32(offset + headerSize - 4, true),
           start = offset + headerSize;
         if (
-          start + size > (offsets[i + 1] ?? bytes.length) ||
+          start + size > next ||
           (!size && rawSize !== 0) ||
           size > rawSize ||
           (!compression && size !== rawSize)
@@ -561,7 +662,7 @@ export function createExrLoader(
           }
         }
       }
-      if (chroma)
+      if (chroma && !deep)
         for (let i = 0; i < data.length; i += 4) {
           const Y = data[i],
             R = Y * (1 + data[i + 1]),

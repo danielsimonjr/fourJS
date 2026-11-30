@@ -448,6 +448,9 @@ export class StandardMaterial extends Material {
    */
   readonly kind = "standard" as const;
 
+  /** Toon surfaces supply a light-response ramp, with null selecting the built-in bands. */
+  declare readonly toon?: { gradientMap: MaterialTexture | null };
+
   /**
    * The surface's base colour — glTF's `baseColorFactor` — as straight RGBA in
    * 0…1; opaque white by default.

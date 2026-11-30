@@ -426,13 +426,14 @@ export class WebgpuVisibilityPass {
         );
       if (
         m instanceof StandardMaterial &&
-        (m.transmission > 0 ||
+        (m.toon ||
+          m.transmission > 0 ||
           m.diffuseTransmission > 0 ||
           m.anisotropy > 0 ||
           m.iridescence > 0)
       )
         throw new RangeError(
-          "Transmission, anisotropy and iridescence require the forward renderer.",
+          "Toon shading, transmission, anisotropy and iridescence require the forward renderer.",
         );
       if (m instanceof LitMaterial && m.shadowOnly)
         throw new RangeError("Shadow-only materials require a shadow pass.");

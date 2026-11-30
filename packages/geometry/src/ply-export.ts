@@ -1,9 +1,12 @@
 import { linearToSrgb, Matrix3, Vector3, type Matrix4 } from "@fourjs/math";
-import type { BufferGeometry } from "./buffer-geometry.js";
+import { meshExportRanges } from "./mesh-export-ranges.js";
+import type { BufferGeometry, GeometryGroup } from "./buffer-geometry.js";
 
 /** Native triangle or point geometry with an optional affine placement. */
 export interface PlyMesh {
   readonly geometry: BufferGeometry;
+  /** Material groups to submit in order; writes their per-face material_index when exporting triangles. */
+  readonly groups?: readonly GeometryGroup[];
   readonly transform?: Matrix4;
   /** Named scalar vertex streams. Vector components may be supplied as separate properties. */
   readonly properties?: Readonly<Record<string, ArrayLike<number>>>;
@@ -136,23 +139,40 @@ export function exportPly(
   if (colorType !== "float" && colorType !== "uchar")
     throw new RangeError("Unknown PLY color storage type.");
   const exclude = new Set(options.excludeAttributes);
+  const submissions = meshes
+    .map((mesh) => {
+      if (mesh.geometry.mode === "lines")
+        throw new RangeError("PLY export does not support line topology.");
+      return { ...mesh, draws: meshExportRanges(mesh.geometry, mesh.groups) };
+    })
+    .filter((mesh) => mesh.draws.length);
   const writeFaces =
-    meshes.length > 0 &&
-    meshes.every(({ geometry }) => geometry.mode === "triangles") &&
+    submissions.length > 0 &&
+    submissions.every((mesh) => mesh.geometry.mode === "triangles") &&
     !exclude.has("index");
+  const writeMaterials =
+    writeFaces && submissions.some((mesh) => mesh.groups !== undefined);
   const properties = new Map<string, PropertyType>();
   let vertices = 0,
     faces = 0,
     normals = false,
     uvs = false,
     colors = false;
-  const prepared = meshes.map(
-    ({ geometry, transform, properties: streams }) => {
-      if (geometry.mode === "lines")
-        throw new RangeError("PLY export does not support line topology.");
-      vertices +=
-        geometry.mode === "points" ? geometry.drawCount : geometry.vertexCount;
-      if (writeFaces) faces += geometry.drawCount / 3;
+  const prepared = submissions.map(
+    ({ geometry, transform, properties: streams, groups, draws }) => {
+      const drawn = draws.reduce((total, range) => total + range.count, 0);
+      const full =
+        !groups && draws[0].start === 0 && drawn === geometry.drawCount;
+      // Explicit point-cloud export retains authored vertex order for an unrestricted
+      // triangle mesh. Restricted point exports follow only the submitted corners.
+      const indexedVertices =
+        geometry.mode === "points" || (!writeFaces && !full);
+      const vertexRuns = indexedVertices
+        ? draws
+        : [{ start: 0, count: geometry.vertexCount }];
+      const vertexCount = indexedVertices ? drawn : geometry.vertexCount;
+      vertices += vertexCount;
+      if (writeFaces) faces += drawn / 3;
       normals ||= !exclude.has("normal") && !!geometry.normals;
       uvs ||= !exclude.has("uv") && !!geometry.uvs;
       colors ||= !exclude.has("color") && !!geometry.colors;
@@ -195,7 +215,17 @@ export function exportPly(
           normalMatrix = linear.invert().transpose();
         }
       }
-      return { geometry, transform, normalMatrix, mirrored, streams };
+      return {
+        geometry,
+        transform,
+        normalMatrix,
+        mirrored,
+        streams,
+        draws,
+        vertexRuns,
+        vertexCount,
+        indexedVertices,
+      };
     },
   );
   if (vertices > 0x80000000)
@@ -222,6 +252,7 @@ export function exportPly(
       "element face " + faces,
       "property list uchar int vertex_indices",
     );
+  if (writeMaterials) header.push("property uint material_index");
   header.push("end_header", "");
   const writer = createWriter(
     header.join("\n"),
@@ -230,7 +261,7 @@ export function exportPly(
       (4 * floatFields.length +
         propertyBytes +
         (colors ? (colorType === "float" ? 16 : 4) : 0)) +
-      faces * 13,
+      faces * (writeMaterials ? 17 : 13),
   );
   const v = new Vector3();
   const writeVector = (): void => {
@@ -238,65 +269,84 @@ export function exportPly(
     writer.float(finiteFloat(v.y));
     writer.float(finiteFloat(v.z));
   };
-  for (const { geometry, transform, normalMatrix, streams } of prepared) {
-    const count =
-      geometry.mode === "points" ? geometry.drawCount : geometry.vertexCount;
-    for (let i = 0; i < count; i++) {
-      const j = geometry.mode === "points" ? (geometry.indices?.[i] ?? i) : i;
-      if (j >= geometry.vertexCount)
-        throw new RangeError("PLY index exceeds the vertex count.");
-      const k = 3 * j;
-      v.set(
-        geometry.positions[k],
-        geometry.positions[k + 1],
-        geometry.positions[k + 2],
-      );
-      if (transform) v.applyMatrix4(transform);
-      writeVector();
-      if (normals) {
-        const n = geometry.normals;
-        v.set(n?.[k] ?? 0, n?.[k + 1] ?? 0, n?.[k + 2] ?? 0);
-        if (normalMatrix) v.applyNormalMatrix(normalMatrix);
+  for (const {
+    geometry,
+    transform,
+    normalMatrix,
+    streams,
+    vertexRuns,
+    indexedVertices,
+  } of prepared) {
+    for (const { start, count } of vertexRuns) {
+      for (let i = start; i < start + count; i++) {
+        const j = indexedVertices ? (geometry.indices?.[i] ?? i) : i;
+        if (j >= geometry.vertexCount)
+          throw new RangeError("PLY index exceeds the vertex count.");
+        const k = 3 * j;
+        v.set(
+          geometry.positions[k],
+          geometry.positions[k + 1],
+          geometry.positions[k + 2],
+        );
+        if (transform) v.applyMatrix4(transform);
         writeVector();
-      }
-      if (uvs) {
-        writer.float(finiteFloat(geometry.uvs?.[2 * j] ?? 0));
-        writer.float(finiteFloat(geometry.uvs?.[2 * j + 1] ?? 0));
-      }
-      if (colors)
-        for (let c = 0; c < 4; c++) {
-          const value = geometry.colors?.[4 * j + c] ?? 1;
-          if (!(value >= 0 && value <= 1))
-            throw new RangeError("PLY colors must be in the unit range.");
-          const encoded = c === 3 ? value : linearToSrgb(value);
-          if (colorType === "float") writer.float(Math.fround(encoded));
-          else writer.byte(Math.round(encoded * 255));
+        if (normals) {
+          const n = geometry.normals;
+          v.set(n?.[k] ?? 0, n?.[k + 1] ?? 0, n?.[k + 2] ?? 0);
+          if (normalMatrix) v.applyNormalMatrix(normalMatrix);
+          writeVector();
         }
-      for (const [name, type] of properties) {
-        const value =
-          streams && Object.hasOwn(streams, name) ? streams[name][j] : 0;
-        if (!Number.isFinite(value))
-          throw new RangeError("Custom PLY properties must be finite.");
-        writer.property(value, type);
+        if (uvs) {
+          writer.float(finiteFloat(geometry.uvs?.[2 * j] ?? 0));
+          writer.float(finiteFloat(geometry.uvs?.[2 * j + 1] ?? 0));
+        }
+        if (colors)
+          for (let c = 0; c < 4; c++) {
+            const value = geometry.colors?.[4 * j + c] ?? 1;
+            if (!(value >= 0 && value <= 1))
+              throw new RangeError("PLY colors must be in the unit range.");
+            const encoded = c === 3 ? value : linearToSrgb(value);
+            if (colorType === "float") writer.float(Math.fround(encoded));
+            else writer.byte(Math.round(encoded * 255));
+          }
+        for (const [name, type] of properties) {
+          const value =
+            streams && Object.hasOwn(streams, name) ? streams[name][j] : 0;
+          if (!Number.isFinite(value))
+            throw new RangeError("Custom PLY properties must be finite.");
+          writer.property(value, type);
+        }
+        writer.endRecord();
       }
-      writer.endRecord();
     }
   }
   if (writeFaces) {
     let base = 0;
-    for (const { geometry, mirrored } of prepared) {
-      for (let i = 0; i < geometry.drawCount; i += 3) {
-        writer.byte(3);
-        for (let corner = 0; corner < 3; corner++) {
-          const local = i + (mirrored && corner > 0 ? 3 - corner : corner);
-          const index = geometry.indices?.[local] ?? local;
-          if (index >= geometry.vertexCount)
-            throw new RangeError("PLY index exceeds the vertex count.");
-          writer.index(base + index);
+    for (const { geometry, mirrored, draws, vertexCount } of prepared) {
+      for (const { start, count, materialIndex } of draws) {
+        if (
+          writeMaterials &&
+          (!Number.isInteger(materialIndex) ||
+            materialIndex < 0 ||
+            materialIndex > 0xffffffff)
+        )
+          throw new RangeError(
+            "PLY face material indices must fit an unsigned 32-bit integer.",
+          );
+        for (let i = start; i < start + count; i += 3) {
+          writer.byte(3);
+          for (let corner = 0; corner < 3; corner++) {
+            const local = i + (mirrored && corner > 0 ? 3 - corner : corner);
+            const index = geometry.indices?.[local] ?? local;
+            if (index >= geometry.vertexCount)
+              throw new RangeError("PLY index exceeds the vertex count.");
+            writer.index(base + index);
+          }
+          if (writeMaterials) writer.property(materialIndex, "uint");
+          writer.endRecord();
         }
-        writer.endRecord();
       }
-      base += geometry.vertexCount;
+      base += vertexCount;
     }
   }
   return writer.finish();
