@@ -1,3 +1,4 @@
+import { tryWriteNormalMatrix } from "./normal-matrix.js";
 import type { Vector3 } from "./vector3.js";
 import type { Vector2 } from "./vector2.js";
 import { noteConstruction } from "./alloc-counter.js";
@@ -455,52 +456,13 @@ export class Matrix3 {
    * one notification.
    */
   setNormalFromMatrix4(m: Matrix4): this {
-    return this.writeNormalMatrix(m, false);
+    if (tryWriteNormalMatrix(m, this.elements)) this.onChanged?.();
+    return this;
   }
 
   /** Builds the inverse-transpose linear map, writing zeros for a singular input. */
   getNormalMatrix(m: Matrix4): this {
-    return this.writeNormalMatrix(m, true);
-  }
-
-  private writeNormalMatrix(m: Matrix4, zeroOnSingular: boolean): this {
-    const src = m.elements;
-    const n11 = src[0];
-    const n21 = src[1];
-    const n31 = src[2];
-    const n12 = src[4];
-    const n22 = src[5];
-    const n32 = src[6];
-    const n13 = src[8];
-    const n23 = src[9];
-    const n33 = src[10];
-
-    // Same determinant probe {@link Matrix3.invert} uses, so a singular
-    // upper 3×3 no-ops without touching this matrix or firing the hook.
-    const t11 = n33 * n22 - n32 * n23;
-    const t12 = n32 * n13 - n33 * n12;
-    const t13 = n23 * n12 - n22 * n13;
-    const determinant = n11 * t11 + n21 * t12 + n31 * t13;
-    if (determinant === 0) {
-      if (zeroOnSingular) return this.set(0, 0, 0, 0, 0, 0, 0, 0, 0);
-      return this;
-    }
-
-    const hook = this.onChanged;
-    this.onChanged = undefined;
-    const e = this.elements;
-    e[0] = n11;
-    e[1] = n21;
-    e[2] = n31;
-    e[3] = n12;
-    e[4] = n22;
-    e[5] = n32;
-    e[6] = n13;
-    e[7] = n23;
-    e[8] = n33;
-    this.invert();
-    this.transpose();
-    this.onChanged = hook;
+    if (!tryWriteNormalMatrix(m, this.elements)) this.elements.fill(0);
     this.onChanged?.();
     return this;
   }

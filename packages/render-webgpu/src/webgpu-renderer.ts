@@ -113,7 +113,12 @@ import { wgpuIes, wgpuProbeGrid } from "./wgpu-ies-registry.js";
 import { webgpuTargetResources } from "./target-resources.js";
 import { webgpuVisibilityTarget } from "./visibility-target.js";
 import { DEV, EventEmitter, FourError, devWarnOnce } from "@fourjs/core";
-import { Frustum, Matrix3, Matrix4, type Rectangle2 } from "@fourjs/math";
+import {
+  Frustum,
+  writeNormalMatrixOrIdentity,
+  Matrix4,
+  type Rectangle2,
+} from "@fourjs/math";
 import {
   COLOR_GRADE_DEFAULTS,
   RenderTarget,
@@ -362,15 +367,6 @@ const DEPTH_FORMAT = "depth24plus";
  * frame that names it, no option required.
  */
 const DEPTH_STENCIL_FORMAT = "depth24plus-stencil8";
-
-/**
- * Scratch for the per-draw `normalMatrix` pack in {@link WebgpuRenderer}.
- * Constructed once; `setNormalFromMatrix4` mutates in place and allocates
- * nothing (plan D7). Seeded to identity before each use so a singular model
- * (invert no-op) cannot leak the previous draw's inverse-transpose — the
- * math helper's documented policy, not a second one.
- */
-const normalMatrixScratch = new Matrix3();
 
 /** The swap-chain format used when the host will not name a preferred one. */
 const FALLBACK_CANVAS_FORMAT = "bgra8unorm";
@@ -5248,20 +5244,10 @@ export class WebgpuRenderer implements Renderer {
     // Inverse-transpose of the model's upper 3×3, packed as a WGSL uniform
     // `mat3x3` (three columns padded to vec4). Identity when the mat4 upload
     // was identity (`model === null`) or when the upper 3×3 is singular.
-    normalMatrixScratch.identity();
-    if (model !== null) {
-      normalMatrixScratch.setNormalFromMatrix4(model);
-    }
-    const n = normalMatrixScratch.elements;
     const normalBase = base + DRAW_NORMAL_OFFSET / 4;
-    for (let column = 0; column < 3; column += 1) {
-      const dst = normalBase + column * 4;
-      const src = column * 3;
-      staging[dst] = n[src];
-      staging[dst + 1] = n[src + 1];
-      staging[dst + 2] = n[src + 2];
-      staging[dst + 3] = 0;
-    }
+    writeNormalMatrixOrIdentity(model, staging, normalBase, 4);
+    for (let column = 0; column < 3; column++)
+      staging[normalBase + column * 4 + 3] = 0;
   }
 
   /**
