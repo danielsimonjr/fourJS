@@ -1,4 +1,4 @@
-import { Matrix4, Vector3 } from "@fourjs/math";
+import { Matrix3, Matrix4, Vector2, Vector3, Vector4 } from "@fourjs/math";
 import {
   buildRenderList,
   buildUnculledViewRenderList,
@@ -11,10 +11,35 @@ import {
   type RenderItem,
   type SceneLights,
 } from "@fourjs/render";
-import { clipDepthPlane, clipLineDepth, clipVertices } from "./clip-polygon.js";
+import { clipDepthPlane, clipLineDepth } from "./clip-polygon.js";
 
 type Root = Parameters<Renderer["render"]>[0];
 type View = Parameters<Renderer["render"]>[1][number];
+
+/** The clipper copies and interpolates the payload using the same homogeneous intersection parameter as the position. */
+class ProjectorVertex extends Vector4 {
+  readonly uv = new Vector2();
+  readonly normal = new Vector3();
+  readonly color = new Vector4();
+
+  override copy(v: ProjectorVertex): this {
+    this.uv.copy(v.uv);
+    this.normal.copy(v.normal);
+    this.color.copy(v.color);
+    return super.copy(v);
+  }
+
+  override lerpVectors(
+    a: ProjectorVertex,
+    b: ProjectorVertex,
+    t: number,
+  ): this {
+    this.uv.lerpVectors(a.uv, b.uv, t);
+    this.normal.lerpVectors(a.normal, b.normal, t);
+    this.color.lerpVectors(a.color, b.color, t);
+    return super.lerpVectors(a, b, t);
+  }
+}
 
 /** A projected CPU primitive. Vertices use normalized device coordinates after depth clipping. */
 export interface ProjectedPrimitive {
@@ -22,6 +47,12 @@ export interface ProjectedPrimitive {
   readonly mode: "points" | "lines" | "triangles";
   readonly vertices: readonly Vector3[];
   readonly depth: number;
+  /** Geometry UVs at each surviving vertex, including intersections. */
+  readonly uvs?: readonly Vector2[];
+  /** Unit world-space shading normals at the projected vertices. */
+  readonly normals?: readonly Vector3[];
+  /** Linear RGBA geometry colors in vertex order. */
+  readonly colors?: readonly Vector4[];
 }
 
 /** Layer-selected draw records, lights and clipped primitives for a camera. */
@@ -71,9 +102,11 @@ export function projectScene(
   const sign = range === "reversed-zero-to-one" ? -1 : 1;
   const lowerW = range === "negative-one-to-one" ? 1 : 0;
   const matrix = new Matrix4();
-  const input = clipVertices(3),
-    lower = clipVertices(4),
-    upper = clipVertices(5);
+  const normalMatrix = new Matrix3();
+  const vertex = () => new ProjectorVertex();
+  const input = Array.from({ length: 3 }, vertex),
+    lower = Array.from({ length: 4 }, vertex),
+    upper = Array.from({ length: 5 }, vertex);
   const elements: ProjectedPrimitive[] = [];
   function order(a: RenderItem, az: number, b: RenderItem, bz: number): number {
     return (
@@ -98,7 +131,8 @@ export function projectScene(
       item.kind !== "sprite"
     )
       continue;
-    const { positions, indices, mode } = item.geometry;
+    const { positions, indices, mode, normals, uvs, colors } = item.geometry;
+    if (normals) normalMatrix.getNormalMatrix(item.worldMatrix);
     const stride = mode === "triangles" ? 3 : mode === "lines" ? 2 : 1;
     const face = renderItemFace(item, mirrored);
     const start = item.drawStart ?? 0;
@@ -109,7 +143,15 @@ export function projectScene(
     matrix.multiplyMatrices(vp, item.worldMatrix);
     for (let t = start; t + stride <= end; t += stride) {
       for (let k = 0; k < stride; k++) {
-        const v = (indices?.[t + k] ?? t + k) * 3;
+        const index = indices?.[t + k] ?? t + k;
+        const v = index * 3;
+        if (uvs) input[k].uv.fromArray(uvs, index * 2);
+        if (normals)
+          input[k].normal
+            .fromArray(normals, v)
+            .applyMatrix3(normalMatrix)
+            .normalize();
+        if (colors) input[k].color.fromArray(colors, index * 4);
         input[k]
           .set(positions[v], positions[v + 1], positions[v + 2], 1)
           .applyMatrix4(matrix);
@@ -153,7 +195,18 @@ export function projectScene(
         stride === 2
           ? sign * Math.max(sign * vertices[0].z, sign * vertices[1].z)
           : vertices.reduce((sum, v) => sum + v.z, 0) / count;
-      elements.push({ item, mode, vertices, depth });
+      const corners = polygon.slice(0, count);
+      elements.push({
+        item,
+        mode,
+        vertices,
+        depth,
+        ...(uvs && { uvs: corners.map((v) => v.uv.clone()) }),
+        ...(normals && {
+          normals: corners.map((v) => v.normal.clone().normalize()),
+        }),
+        ...(colors && { colors: corners.map((v) => v.color.clone()) }),
+      });
     }
   }
   if (options.sortElements !== false)
