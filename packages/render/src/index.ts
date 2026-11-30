@@ -494,3 +494,4 @@ export {
   type BatchedMeshOptions,
   type BatchSortMode,
 } from "./batched-mesh.js";
+export { FrustumArray, type FrustumView } from "./frustum-array.js";
