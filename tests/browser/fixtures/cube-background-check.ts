@@ -317,7 +317,13 @@ export function registerCubeBackgroundTest(): void {
       (gpu) => window.planarSurfaceProbe(gpu),
       info.project.name === "webgpu",
     );
-    expect(values.map((v) => v.mode)).toEqual(["reflection", "refraction"]);
+    expect(values.map((v) => v.mode)).toEqual([
+      "reflection",
+      "refraction",
+      "dudv",
+    ]);
+    expect(values[2].fullFrameError).toBeLessThan(0.35);
+    expect(values[2].changedPixels).toBeGreaterThan(20);
     for (const v of values)
       expect(v.error, JSON.stringify(values)).toBeLessThanOrEqual(3);
     expect(values[0].centerColors[0]).not.toEqual(values[1].centerColors[0]);
