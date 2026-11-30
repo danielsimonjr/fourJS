@@ -171,6 +171,7 @@ import {
 import {
   TextureCache,
   queryCompressedFormats,
+  queryMaxAnisotropy,
   type CacheableTexture,
 } from "./gl-texture.js";
 
@@ -1067,20 +1068,6 @@ const WEBGL_STATIC_CAPABILITIES = Object.freeze({
   maximumShadowCascades: MAX_SHADOW_CASCADES,
   maximumShadowedPunctualLights: MAX_SHADOWED_PUNCTUAL_LIGHTS,
 } satisfies Partial<RendererCapabilities>);
-
-/**
- * Device anisotropy ceiling (§62 / §77). Lazy on purpose: see
- * {@link readCapabilities}. `1` is the isotropic floor — no extension, or
- * a driver that will not name a number.
- */
-function queryMaxAnisotropy(gl: ParticleGlContext): number {
-  const extension = gl.getExtension?.("EXT_texture_filter_anisotropic");
-  if (extension === undefined || extension === null) {
-    return 1;
-  }
-  const limit = gl.getParameter(GL.MAX_TEXTURE_MAX_ANISOTROPY_EXT);
-  return typeof limit === "number" && limit >= 1 ? Math.floor(limit) : 1;
-}
 
 /** Reads the §62 limits this tier can honestly report. */
 function readCapabilities(gl: ParticleGlContext): RendererCapabilities {
