@@ -185,6 +185,37 @@ export function registerTextureUploadTest(): void {
     expect(rows[1][0][8]).toBeGreaterThan(rows[2][0][8] + 70);
     expect(rows[3][0].slice(8)).toEqual([255, 0, 0, 255]);
   });
+  test("standalone projected depth packing matches r187 authored materials", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "depth-material-page.mjs",
+      "[data-depth-material=ready]",
+    );
+    const rows = await page.evaluate(
+      (gpu) =>
+        (
+          window as unknown as {
+            depthMaterialProbe(g: boolean): Promise<number[][][]>;
+          }
+        ).depthMaterialProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(rows).toHaveLength(20);
+    for (const [i, [native, reference]] of rows.entries()) {
+      for (let j = 0; j < 4; j++)
+        expect(
+          Math.abs(native[j] - reference[j]),
+          JSON.stringify([i, native, reference]),
+        ).toBeLessThanOrEqual(1);
+    }
+    expect(rows[0][0]).toEqual([255, 255, 255, 191]);
+    expect(rows[2][0]).toEqual([0, 0, 0, 191]);
+    expect(rows[5][0]).toEqual([0, 0, 0, 0]);
+    expect(rows[7][0]).toEqual([255, 255, 255, 255]);
+    expect(rows[1][0]).not.toEqual(rows[3][0]);
+  });
   test("standalone view normal colors match r187 authored materials", async ({
     page,
   }, info) => {

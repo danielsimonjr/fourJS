@@ -295,6 +295,8 @@ function nodeExpression(
       return "(viewProjection * model)";
     case "interpolate":
       return `v_value${node.source}`;
+    case "fragmentDepth":
+      return "gl_FragCoord.z";
     case "fragmentPixel":
       return "gl_FragCoord.xy";
     case "faceDirection":
