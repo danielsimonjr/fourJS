@@ -107,6 +107,7 @@ function transform(el: Element, budget: ModelBudget) {
   }
   return m;
 }
+/** Instantiate the active visual scene and resolve its shared asset libraries. */
 export function buildVisualScene(
   root: Element,
   draws: ColladaMeshDraw[],

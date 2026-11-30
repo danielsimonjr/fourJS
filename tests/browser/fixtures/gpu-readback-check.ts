@@ -33,6 +33,42 @@ export function registerGpuReadbackTest(): void {
     });
   });
 
+  test("Ultra HDR JPEG reconstruction survives native half-float texture sampling", async ({
+    page,
+  }, info) => {
+    const bytes = Array.from(
+      await readFile(
+        new URL(
+          "../../../packages/assets/tests/fixtures/ultrahdr/patches.jpg",
+          import.meta.url,
+        ),
+      ),
+    );
+    const result = await page.evaluate(
+      ({ backend, bytes }) => window.fourUltraHdrProbe!(backend, bytes),
+      {
+        backend:
+          info.project.name === "webgpu"
+            ? ("webgpu" as const)
+            : ("webgl" as const),
+        bytes,
+      },
+    );
+    const expected = [
+      [0.30054, 0.1377, 0.08533],
+      [0.02499, 0.02499, 0.02499],
+      [3.79492, 2.08789, 1.0166],
+      [1.50195, 0.39575, 0.10516],
+    ];
+    expected.forEach((patch, i) =>
+      patch.forEach((value, c) =>
+        expect(
+          Math.abs(result[i][c] - value),
+          JSON.stringify(result),
+        ).toBeLessThan(0.055),
+      ),
+    );
+  });
   test("Gaussian splats blend in depth order with anisotropic falloff", async ({
     page,
   }, info) => {
@@ -413,6 +449,9 @@ export function registerGpuReadbackTest(): void {
       (b) => window.fourNormalFramesProbe!(b as "webgl" | "webgpu"),
       info.project.name === "webgpu" ? "webgpu" : "webgl",
     );
+    expect(r.constantHeight).toBe(r.flatHeight);
+    expect(r.ascending).toBeLessThan(r.flatHeight - 5);
+    expect(r.descending).toBeGreaterThan(r.flatHeight + 5);
     expect(r.morphRest).toBe(r.authored);
     expect(r.morphTurned).toBe(r.turned);
     expect(r.morphHalf).toBeGreaterThan(r.morphTurned);
@@ -539,6 +578,32 @@ export function registerGpuReadbackTest(): void {
     expect(result.count).toBeLessThan(545);
     expect(result.left).toBeGreaterThanOrEqual(15);
     expect(result.right).toBeLessThanOrEqual(48);
+  });
+  test("an OpenUSD binary package renders and picks the animated skin", async ({
+    page,
+  }, info) => {
+    const backend = info.project.name === "webgpu" ? "webgpu" : "webgl";
+    const bytes = Array.from(
+      await readFile(
+        new URL(
+          "../../../packages/fourjs/tests/fixtures/usd/rig.usdz",
+          import.meta.url,
+        ),
+      ),
+    );
+    const [rest, moved] = await page.evaluate(
+      ({ backend, bytes }) =>
+        window.fourUsdSceneProbe!(backend as "webgl" | "webgpu", bytes),
+      { backend, bytes },
+    );
+    expect(rest.green).toBeGreaterThan(140);
+    expect(moved.green).toBeGreaterThan(rest.green * 1.7);
+    expect([rest.low, rest.high, moved.low, moved.high]).toEqual([
+      true,
+      false,
+      false,
+      true,
+    ]);
   });
   test("glTF PBR skin renders and picks the animated GLB elbow", async ({
     page,

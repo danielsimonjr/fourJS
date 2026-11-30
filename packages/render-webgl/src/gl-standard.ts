@@ -562,7 +562,14 @@ void main() {
       coatNormal = mappedNormal(coatNormal, dpdx, dpdy, coatDx, coatDy, coatUv, clearcoatNormalMap, 1.0 + clearcoatFactors.z,(specularMaps&4096)!=0);
     }
     if (useNormalMap && normalLength > 0.0) {
-      n = mappedNormal(n, dpdx, dpdy, duvdx, duvdy, normalUv, normalMap, 1.0 + normalScaleOffset,(specularMaps&2048)!=0);
+      if ((specularMaps & 65536) != 0) {
+        float h = textureGrad(normalMap, normalUv, duvdx, duvdy).r;
+        float hx = textureGrad(normalMap, normalUv + duvdx, duvdx, duvdy).r - h;
+        float hy = textureGrad(normalMap, normalUv + duvdy, duvdx, duvdy).r - h;
+        vec3 r1 = cross(dpdy, n), r2 = cross(n, dpdx);
+        float det = dot(dpdx, r1);
+        if (abs(det) > 0.0) n = normalize(abs(det)*n - sign(det)*(1.0+normalScaleOffset)*(hx*r1 + hy*r2));
+      } else n = mappedNormal(n, dpdx, dpdy, duvdx, duvdy, normalUv, normalMap, 1.0 + normalScaleOffset,(specularMaps&2048)!=0);
     }
     if(scatter.a>0.0 && dot(n,cameraPosition-vWorldPosition)<0.0) n=-n;
     float occlusion=mix(1.0,auxiliary.r,1.0+occlusionStrengthOffset);
@@ -1524,6 +1531,7 @@ export class StandardProgram implements Disposable {
           (material.thickness > 0 && material.thicknessMap))
           ? 32768
           : 0) |
+        (material.heightMapped && mappedBase ? 65536 : 0) |
         (material.normalMapFlipY && mappedBase ? 2048 : 0) |
         (material.clearcoatNormalMapFlipY && mappedCoat ? 4096 : 0) |
         (hasTangent && (mappedBase || mappedCoat) ? 8192 : 0),
