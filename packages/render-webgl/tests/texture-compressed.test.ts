@@ -122,3 +122,22 @@ describe("compressed GL diagnostics and probing", () => {
     expect(probe.mock.calls.length).toBe(after);
   });
 });
+
+it("uploads layered mip blocks with compressedTexImage3D", () => {
+  const { gl } = setup(["WEBGL_compressed_texture_etc"]);
+  const array = vi.fn();
+  Object.assign(gl, { texImage3D: vi.fn(), compressedTexImage3D: array });
+  const cache = new TextureCache(gl),
+    levels = [new Uint8Array(192), new Uint8Array(48), new Uint8Array(48)];
+  const t = new Texture(
+    source("etc2-rgba8unorm", { dimension: "array", depth: 3, levels }),
+  );
+  expect(cache.acquireResource(t)).not.toBeNull();
+  expect(array.mock.calls.map((c) => c.slice(0, 7))).toEqual([
+    [0x8c1a, 0, 0x9278, 8, 8, 3, 0],
+    [0x8c1a, 1, 0x9278, 4, 4, 3, 0],
+    [0x8c1a, 2, 0x9278, 2, 2, 3, 0],
+  ]);
+  t.dispose();
+  cache.dispose();
+});

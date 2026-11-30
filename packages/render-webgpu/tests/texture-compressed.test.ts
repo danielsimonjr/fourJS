@@ -102,3 +102,31 @@ describe("compressed WebGPU uploads (§77, R-30c)", () => {
     cache.dispose();
   });
 });
+
+it("allocates a sampleable compressed array and writes the full authored layer count at every mip", () => {
+  const gpu = createRecordingGpu({ features: ["texture-compression-bc"] }),
+    cache = new WgpuTextureCache(gpu.device!);
+  const t = new Texture(
+    source("bc7-rgba-unorm", {
+      dimension: "array",
+      depth: 3,
+      levels: [new Uint8Array(192), new Uint8Array(48), new Uint8Array(48)],
+    }),
+  );
+  const record = cache.acquireResource(t)!;
+  expect(record.byteLength).toBe(288);
+  const allocation = gpu.callsOf("device.createTexture")[0].args[0] as {
+    usage: number;
+  };
+  expect(allocation.usage & 16).toBe(0);
+  expect(gpu.callsOf("queue.writeTexture").map((c) => c.args[3])).toEqual([
+    [8, 8, 3],
+    [4, 4, 3],
+    [4, 4, 3],
+  ]);
+  expect(gpu.callsOf("texture.createView")[0].args[1]).toMatchObject({
+    dimension: "2d-array",
+  });
+  t.dispose();
+  cache.dispose();
+});
