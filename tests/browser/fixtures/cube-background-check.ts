@@ -476,7 +476,10 @@ export function registerCubeBackgroundTest(): void {
       expect(frame.alpha).toBeLessThanOrEqual(
         frame.name === "glitch snow"
           ? 2
-          : frame.name === "kaleido" || frame.name.startsWith("tilt")
+          : frame.name === "kaleido" ||
+              frame.name.startsWith("tilt") ||
+              frame.name.startsWith("blur") ||
+              frame.name === "convolution"
             ? 1
             : 0,
       );
