@@ -8,6 +8,7 @@
  * runs.
  */
 
+import { bakeSvgFillTexture } from "fourJS";
 import { SVGLoader } from "three/addons/loaders/SVGLoader.js";
 import {
   parseSvgDocument,
@@ -37,6 +38,7 @@ interface Probe {
 
 declare global {
   interface Window {
+    compareSvgGradientBake(): boolean;
     compareSvgGradientImport(): boolean;
     compareSvgStrokeImport(): boolean[];
     fourSvgProbe?: (planes: number) => Promise<Probe>;
@@ -146,4 +148,42 @@ window.compareSvgGradientImport = () => {
       );
     }) && native.gradients.size === Object.keys(oracle).length
   );
+};
+
+window.compareSvgGradientBake = () => {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg"><defs>
+ <linearGradient id="a" x2="80%" spreadMethod="repeat"><stop stop-color="blue"/><stop offset="1" stop-color="red" stop-opacity=".5"/></linearGradient>
+ <radialGradient id="b" href="#a" fx=".3" fy=".45" spreadMethod="reflect" gradientTransform="translate(.1 -.1)"/>
+ </defs><g transform="translate(15 3) scale(2 3)"><rect width="8" height="5" fill="url(#a)"/><rect x="2" width="4" height="3" fill="url(#b)"/></g></svg>`;
+  const native = parseSvgDocument(svg);
+  const ref = new SVGLoader().parse(svg);
+  const loader = SVGLoader as unknown as {
+    createFillMaterial(path: unknown): {
+      dispose(): void;
+      map: {
+        image: HTMLCanvasElement;
+        matrix: { elements: number[] };
+        dispose(): void;
+      };
+    };
+  };
+  return ref.paths.every((path, i) => {
+    const material = loader.createFillMaterial(path),
+      map = material.map;
+    const { texture, matrix } = bakeSvgFillTexture(native, native.paths[i])!;
+    const pixels = map.image
+      .getContext("2d")!
+      .getImageData(0, 0, map.image.width, map.image.height).data;
+    const ok =
+      texture.width === map.image.width &&
+      texture.height === map.image.height &&
+      texture.source.data!.every((v, j) => v === pixels[j]) &&
+      Array.from(matrix.elements).every(
+        (n, j) => Math.abs(n - map.matrix.elements[j]) < 1e-5,
+      );
+    texture.dispose();
+    map.dispose();
+    material.dispose();
+    return ok;
+  });
 };

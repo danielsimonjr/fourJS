@@ -352,7 +352,6 @@ export function parseThreeMaterial(
         fail("matcap texture");
     }
     const alphaMap = bind("alphaMap", get("alphaMap"));
-    if (flatShading) fail("matcap flatShading");
     if (fields.size) fail([...fields].join(", "));
     return {
       uuid: id,
@@ -361,6 +360,7 @@ export function parseThreeMaterial(
       material: createMatcapMaterial({
         ...state,
         matcap: capture,
+        flatShading,
         ...displacement,
         alphaMap,
         alphaCutoff: alpha,

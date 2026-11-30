@@ -532,8 +532,15 @@ function nodeExpression(
         : `input.${VARYING_NAMES[node.name]}`;
     case "texture": {
       const uv = `n${String(node.uv)}`;
-      if (node.load)
-        return `textureLoad(t_${node.name}, vec2<i32>(${uv}), i32(n${String(node.level)}))`;
+      if (node.load) {
+        const coords =
+          node.dimension === "array"
+            ? `vec2<i32>(${uv}.xy), i32(${uv}.z)`
+            : node.dimension === "3d"
+              ? `vec3<i32>(${uv})`
+              : `vec2<i32>(${uv})`;
+        return `textureLoad(t_${node.name}, ${coords}, i32(n${String(node.level)}))`;
+      }
       if (node.integer)
         return `vec4<f32>(textureLoad(t_${node.name},clamp(vec2<i32>(${uv}),vec2<i32>(0),vec2<i32>(textureDimensions(t_${node.name}))-vec2<i32>(1)),0))`;
       const fn =
@@ -912,11 +919,10 @@ fn matcapUv(position:vec3<f32>, normal:vec3<f32>, eye:vec3<f32>)->vec2<f32> {
   var right = vec3<f32>(node.viewProjection[0].x, node.viewProjection[1].x, node.viewProjection[2].x);
   var up = vec3<f32>(node.viewProjection[0].y, node.viewProjection[1].y, node.viewProjection[2].y);
   var w = vec3<f32>(node.viewProjection[0].w, node.viewProjection[1].w, node.viewProjection[2].w);
-  var view = cross(right, up);
+  var view = eye - (node.model * vec4<f32>(position,1.0)).xyz;
   if (dot(w, w) > 0.0) {
     up -= w * (dot(up,w) / dot(w,w));
     right -= w * (dot(right,w) / dot(w,w));
-    view = eye - (node.model * vec4<f32>(position,1.0)).xyz;
   }
   view = normalize(view);
   var x = cross(up,view);

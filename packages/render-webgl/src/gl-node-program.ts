@@ -277,7 +277,7 @@ function nodeExpression(
         : VARYING_NAMES[node.name];
     case "texture":
       if (node.load)
-        return `texelFetch(s_${node.name}, ivec2(n${String(node.uv)}), int(n${String(node.level)}))`;
+        return `texelFetch(s_${node.name}, ${node.dimension === "array" || node.dimension === "3d" ? "ivec3" : "ivec2"}(n${String(node.uv)}), int(n${String(node.level)}))`;
       if (node.integer)
         return `vec4(texelFetch(s_${node.name}, clamp(ivec2(n${node.uv}), ivec2(0), textureSize(s_${node.name},0)-ivec2(1)), 0))`;
       if (node.grad)
@@ -696,11 +696,10 @@ vec2 matcapUv(vec3 position, vec3 normal, vec3 eye) {
   vec3 right = vec3(viewProjection[0].x, viewProjection[1].x, viewProjection[2].x);
   vec3 up = vec3(viewProjection[0].y, viewProjection[1].y, viewProjection[2].y);
   vec3 w = vec3(viewProjection[0].w, viewProjection[1].w, viewProjection[2].w);
-  vec3 view = cross(right, up);
+  vec3 view = eye - (model * vec4(position,1.0)).xyz;
   if (dot(w, w) > 0.0) {
     up -= w * (dot(up,w) / dot(w,w));
     right -= w * (dot(right,w) / dot(w,w));
-    view = eye - (model * vec4(position,1.0)).xyz;
   }
   view = normalize(view);
   vec3 x = cross(up,view);

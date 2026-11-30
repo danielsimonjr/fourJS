@@ -104,3 +104,15 @@ export function centerGeometry(source: BufferGeometry): BufferGeometry {
   const { x, y, z } = source.bounds.center;
   return transformGeometry(source, new Matrix4().makeTranslation(-x, -y, -z));
 }
+
+/** Bakes a rotation about the local origin so positive Z points at the target. */
+export function orientGeometry(
+  source: BufferGeometry,
+  target: Vector3,
+  up = new Vector3(0, 1, 0),
+): BufferGeometry {
+  return transformGeometry(
+    source,
+    new Matrix4().lookAt(target, new Vector3(), up),
+  );
+}

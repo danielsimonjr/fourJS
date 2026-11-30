@@ -966,7 +966,7 @@ function analyzeGraph(
           node.load !== undefined &&
           (node.load !== true ||
             graph.domain !== "surface" ||
-            (node.dimension ?? "2d") !== "2d" ||
+            node.dimension === "cube" ||
             node.integer !== undefined ||
             node.level === undefined ||
             node.grad !== undefined ||
@@ -974,7 +974,7 @@ function analyzeGraph(
         )
           refuse(
             index,
-            "texel loads require a 2D surface texture with an explicit mip level",
+            "texel loads require a 2D, array or volume surface texture with an explicit mip level",
           );
         if (
           node.integer !== undefined &&
