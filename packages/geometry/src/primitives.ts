@@ -89,6 +89,10 @@ export interface PlaneGeometryOptions {
 
 /** Options of {@link circleGeometry2D}. */
 export interface CircleGeometry2DOptions {
+  /** Starting angle counter-clockwise from +X in radians. Defaults to zero. */
+  thetaStart?: number;
+  /** Signed angular extent in radians. Defaults to a full turn. */
+  thetaLength?: number;
   /** Distance from the centre to the rim; defaults to 1. */
   radius?: number;
   /**
@@ -422,14 +426,19 @@ export function circleGeometry2D(
     );
   }
 
-  const vertexCount = segments + 1;
+  const start = options.thetaStart ?? 0;
+  const sweep = options.thetaLength ?? 2 * Math.PI;
+  if (!Number.isFinite(start) || !Number.isFinite(sweep))
+    throw new RangeError("Circle angles must be finite.");
+  const rimCount = Math.abs(sweep) === 2 * Math.PI ? segments : segments + 1;
+  const vertexCount = rimCount + 1;
   const positions = new Float32Array(vertexCount * 3);
   const uvs = new Float32Array(vertexCount * 2);
   // positions[0..2] is the centre, already zero; its uv is the square's middle.
   uvs[0] = 0.5;
   uvs[1] = 0.5;
-  for (let i = 0; i < segments; i += 1) {
-    const angle = (2 * Math.PI * i) / segments;
+  for (let i = 0; i < rimCount; i += 1) {
+    const angle = start + (sweep * i) / segments;
     const cos = Math.cos(angle);
     const sin = Math.sin(angle);
     const offset = (i + 1) * 3;
@@ -445,8 +454,8 @@ export function circleGeometry2D(
     const offset = i * 3;
     indices[offset] = 0;
     indices[offset + 1] = i + 1;
-    // Wraps the last triangle back onto the first rim vertex.
-    indices[offset + 2] = ((i + 1) % segments) + 1;
+    // Only a full circle wraps back to its first rim vertex.
+    indices[offset + 2] = ((i + 1) % rimCount) + 1;
   }
 
   return new BufferGeometry({ positions, uvs, indices, mode: "triangles" });
