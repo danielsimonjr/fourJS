@@ -257,6 +257,7 @@ export {
 export { withMikkTangents, type MikkTSpaceGenerator } from "./mikk-tangents.js";
 export { expandDrawIndices, type ConnectedTopology } from "@fourjs/core";
 
+export { Float16BufferAttribute } from "./float16-buffer-attribute.js";
 export {
   BufferAttribute,
   type GeometryAttributes,

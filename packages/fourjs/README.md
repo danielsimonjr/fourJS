@@ -483,6 +483,12 @@ try {
 
 Set `spineOffset: 0` to put local X zero at the initial phase. The default is r187’s 161-unit offset. Set `bend: false` for rigid placement in each sampled frame. Supply `color` or a `shade(builder, deformedNormal)` function for appearance. Register the renderer’s node-material pipeline before initialization. The source geometry stays caller-owned. `dispose()` detaches the flow and releases the material, geometry snapshot and half-float atlas.
 
+### Tinted planar reflections and refractions
+
+Create a `PlanarSurface` from local XY geometry. Its local +Z normal faces the viewer. Set `mode` to `"reflection"` to capture objects on the eye’s side or `"refraction"` to capture the opposite side. The `color` option is a linear RGB overlay tint. A channel value of 0.5 preserves the captured intensity.
+
+Register the backend’s node-material pipeline, add the surface to the scene, and call `surface.capture(renderer, scene, camera)` immediately before rendering each viewport. Pass a fourth argument containing any additional nodes to exclude. The method returns false when the capture cannot be refreshed. Supply an existing `target` to retain ownership, or set `width` and `height` for an owned HDR target. `surface.dispose()` releases the material and owned target. The source geometry stays caller-owned.
+
 ### Animated planar water
 
 `WaterSurface` uses the registered WebGL2 or WebGPU node-material pipeline. Create the mesh with

@@ -211,6 +211,8 @@ const material = shader.build();
 
 The normalization flag maps unsigned integers to [0, 1] and signed integers to [-1, 1]. Float32 storage passes through unchanged. After editing a stream in place, assign `weight.needsUpdate = true` or call `weight.markDirty()` to upload its new contents on the next draw. Missing streams and mismatched declarations suppress that draw.
 
+`Float16BufferAttribute` accepts packed binary16 words in a `Uint16Array`. Component getters decode them, and `setX/Y/Z/W`, `setXY`, `setXYZ`, and `setXYZW` encode edits and invalidate GPU uploads. Direct word edits require `needsUpdate = true`. Cloning preserves packed storage and the vertex or instance rate. WebGL2 consumes unnormalized half-float words directly. WebGPU expands the stream to its portable float vertex layout. GLB export converts half-float vertex components to FLOAT accessors.
+
 GLB export writes each named vertex-rate `BufferAttribute` as an application semantic with an underscore prefix. Imported attributes retain their original `semantic` through geometry cloning. `instantiateGltf` strips the first underscore for shader access and assigns collision-free names such as `gltfAttribute0` when a source name cannot be a native input. Use `geometry.attributes?.entries()` to inspect the native names and source semantics. glTF vertex attributes support FLOAT and signed or unsigned BYTE/SHORT components. Per-instance data uses the separate instancing extension.
 
 ### World-diameter lines
