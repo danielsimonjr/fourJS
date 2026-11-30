@@ -1,5 +1,5 @@
 import { FourError } from "@fourjs/core";
-import { Vector3 } from "@fourjs/math";
+import { type Ray, Vector3 } from "@fourjs/math";
 import {
   exactHullPoints,
   hullCross,
@@ -267,6 +267,41 @@ export class ConvexHull {
         return false;
     }
     return true;
+  }
+  /** First forward surface hit, including the origin when it lies on the boundary. */
+  intersectRay(ray: Ray, target: Vector3): Vector3 | null {
+    const t = this.#rayParameter(ray);
+    return t === null ? null : ray.at(t, target);
+  }
+
+  /** Tests the ray against the hull's face planes without allocating a hit point. */
+  intersectsRay(ray: Ray): boolean {
+    return this.#rayParameter(ray) !== null;
+  }
+
+  #rayParameter({ origin, direction }: Ray): number | null {
+    let enter = -Infinity;
+    let exit = Infinity;
+    let onBoundary = false;
+    for (const { a, normal } of this.faces) {
+      const offset = distance(origin, a, normal);
+      const slope =
+        direction.x * normal.x +
+        direction.y * normal.y +
+        direction.z * normal.z;
+      if (slope === 0) {
+        if (offset > 0) return null;
+        if (offset === 0) onBoundary = true;
+        continue;
+      }
+      const t = -offset / slope;
+      if (slope < 0) enter = Math.max(enter, t);
+      else exit = Math.min(exit, t);
+      if (enter > exit || exit < 0) return null;
+    }
+    const hit =
+      enter >= 0 ? enter : onBoundary && Number.isFinite(exit) ? 0 : exit;
+    return Number.isFinite(hit) ? hit : null;
   }
 }
 
