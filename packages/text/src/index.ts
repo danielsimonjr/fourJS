@@ -92,6 +92,7 @@ export type {
 
 export {
   TypefaceFont,
+  textGeometry,
   type TypefaceLayoutOptions,
   type TypefaceGeometryOptions,
 } from "./typeface.js";
