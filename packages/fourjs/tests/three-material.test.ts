@@ -1,6 +1,10 @@
 import * as THREE from "three";
 import { expect, it, vi } from "vitest";
-import { StandardMaterial, UnlitMaterial } from "@fourjs/materials";
+import {
+  StandardMaterial,
+  UnlitMaterial,
+  ShadowMaterial,
+} from "@fourjs/materials";
 import { Texture } from "@fourjs/render";
 import { parseThreeMaterial, createThreeMaterialLoader } from "../src/index.js";
 it("loads real basic JSON with identifiers, linear color, depth, stencil and borrowed UUID storage", async () => {
@@ -528,4 +532,33 @@ it("imports all authored Three depth packing modes and rejects unknown modes or 
   expect(() =>
     parseThreeMaterial({ type: "MeshDepthMaterial", vertexColors: true }),
   ).toThrow(/depth material/);
+});
+
+it("imports the r187 shadow catcher defaults and authored receiver state", () => {
+  const minimal = parseThreeMaterial({ type: "ShadowMaterial" }).material;
+  if (!(minimal instanceof ShadowMaterial))
+    throw Error("Expected shadow receiver");
+  expect(minimal.color).toEqual([0, 0, 0, 1]);
+  expect(minimal.transparent).toBe(true);
+  expect(minimal.depthWrite).toBe(true);
+  const source = new THREE.ShadowMaterial({
+    color: 0x804020,
+    opacity: 0.3,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  const result = parseThreeMaterial(source.toJSON()).material;
+  if (!(result instanceof ShadowMaterial))
+    throw Error("Expected shadow receiver");
+  for (const [i, component] of source.color.toArray().entries())
+    expect(result.color[i]).toBeCloseTo(component, 6);
+  expect(result.opacity).toBe(0.3);
+  expect(result.side).toBe("double");
+  expect(result.depthWrite).toBe(false);
+  expect(() =>
+    parseThreeMaterial({ ...source.toJSON(), map: "unsupported" }),
+  ).toThrow(/shadow material/);
+  minimal.dispose();
+  source.dispose();
+  result.dispose();
 });

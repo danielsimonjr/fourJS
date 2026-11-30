@@ -12,6 +12,7 @@ import {
   type NodeMaterial,
   PointMaterial,
   StandardMaterial,
+  ShadowMaterial,
   UnlitMaterial,
   StencilState,
   customBlending,
@@ -53,7 +54,11 @@ export interface ThreeMaterialAsset {
   /** Authored lineDistance pattern (dash, gap, scale) for a dashed line draw. */
   lineDash?: readonly [number, number, number];
   material:
-    StandardMaterial | UnlitMaterial | ThreeSpriteMaterial | NodeMaterial;
+    | StandardMaterial
+    | ShadowMaterial
+    | UnlitMaterial
+    | ThreeSpriteMaterial
+    | NodeMaterial;
 }
 function record(value: unknown, field: string): Document {
   if (typeof value !== "object" || value === null || Array.isArray(value))
@@ -167,6 +172,7 @@ export function parseThreeMaterial(
     basic =
       nodeBasic || type === "MeshBasicMaterial" || point || line || sprite,
     classic = type === "MeshLambertMaterial" || type === "MeshPhongMaterial",
+    shadowOnly = type === "ShadowMaterial",
     depth = type === "MeshDepthMaterial",
     distance = type === "MeshDistanceMaterial",
     normal = type === "MeshNormalMaterial",
@@ -178,6 +184,7 @@ export function parseThreeMaterial(
     !physical &&
     !normal &&
     !matcap &&
+    !shadowOnly &&
     !depth &&
     !distance &&
     type !== "MeshStandardMaterial"
@@ -203,7 +210,7 @@ export function parseThreeMaterial(
   }
   const state: MaterialOptions = {
     opacity: num("opacity", 1),
-    transparent: bool("transparent", sprite),
+    transparent: bool("transparent", sprite || shadowOnly),
     depthTest: bool("depthTest", true),
     depthWrite: bool("depthWrite", true),
     colorWrite: bool("colorWrite", true),
@@ -259,12 +266,25 @@ export function parseThreeMaterial(
     envIntensity = num("envMapIntensity", 1);
   if (!classic && refractionRatio !== 0.98) fail("refractionRatio");
   if (!classic && envIntensity !== 1) fail("envMapIntensity");
-  const baseColor = [...color(get("color", 0xffffff), "color"), 1] as const;
+  const baseColor = [
+    ...color(get("color", shadowOnly ? 0 : 0xffffff), "color"),
+    1,
+  ] as const;
   const alpha = num("alphaTest", 0),
     vertexColors = bool("vertexColors", false),
     alphaHash = bool("alphaHash", false);
   const flatShading = bool("flatShading", false);
   if (flatShading && basic) fail("flatShading");
+  if (shadowOnly) {
+    if (fields.size || flatShading || vertexColors || alpha || alphaHash)
+      fail("shadow material " + [...fields].join(", "));
+    return {
+      uuid: id,
+      name,
+      userData,
+      material: new ShadowMaterial({ ...state, color: baseColor }),
+    };
+  }
   const config: StandardMaterialOptions = {
     flatShading,
     ...state,

@@ -1,5 +1,10 @@
 import type { BufferGeometry } from "@fourjs/geometry";
-import { Material, StandardMaterial, UnlitMaterial } from "@fourjs/materials";
+import {
+  Material,
+  ShadowMaterial,
+  StandardMaterial,
+  UnlitMaterial,
+} from "@fourjs/materials";
 import { Matrix4 } from "@fourjs/math";
 import { writeThreeColor as color } from "./three-color.js";
 import { writeThreeLight } from "./three-light-writer.js";
@@ -127,6 +132,16 @@ function materialRecord(m: Material, mode: string): Fields {
       color: color(m.color),
       opacity: m.opacity * m.color[3],
       vertexColors: m.vertexColors,
+    };
+  } else if (m instanceof ShadowMaterial && mode === "triangles") {
+    if (m.map)
+      throw new TypeError(
+        "Three ShadowMaterial cannot represent a receiver texture.",
+      );
+    record = {
+      type: "ShadowMaterial",
+      color: color(m.color),
+      opacity: m.opacity * m.color[3],
     };
   } else if (m instanceof StandardMaterial && mode === "triangles") {
     if (
