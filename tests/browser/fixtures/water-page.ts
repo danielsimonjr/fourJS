@@ -163,7 +163,7 @@ async function probe(gpu: boolean) {
     }
     const compare = [];
     const phases = [];
-    const hook = tw.onBeforeRender;
+    const hook = tw.onBeforeRender.bind(tw);
     for (const time of [0, 2.5]) {
       for (const o of [...objects, ...tObjects]) o.visible = true;
       if (!water.capture(r, scene, cam, time)) throw Error("Failed to capture");
