@@ -1712,6 +1712,28 @@ describe("WebgpuRenderer sprites (§55, WP-R1.3)", () => {
     expect(buffers.map((call) => call.args[0])).toEqual([0, 1]);
   });
 
+  it.each([false, true])(
+    "uploads sprite coverage and honors transparent=%s for masked draws",
+    (transparent) => {
+      const root = createRoot();
+      const material = Object.assign(new TestSpriteMaterial(), {
+        alphaCutoff: 0.25,
+        alphaHash: true,
+        alphaMask: -1.25,
+        transparent,
+      });
+      root.add(new SpriteNode(texturedTriangle(), material));
+      harness.renderer.render(root, [createView()]);
+      const data = uniformUpload(harness.gpu),
+        mask = (UNIFORM_STRIDE_BYTES + SPRITE_TINT_OFFSET + 16) / 4;
+      expect(data.slice(mask, mask + 2)).toEqual([0.25, 1]);
+      const descriptor = pipelineDescriptor(harness.gpu, "fourJS:sprite|") as {
+        fragment: { targets: { blend?: unknown }[] };
+      };
+      expect(Boolean(descriptor.fragment.targets[0]?.blend)).toBe(transparent);
+    },
+  );
+
   it("blends by construction, whatever `transparent` says (§55)", () => {
     const root = createRoot();
     root.add(new SpriteNode(texturedTriangle(), new TestSpriteMaterial()));

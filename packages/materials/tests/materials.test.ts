@@ -264,6 +264,23 @@ function fakeTexture(id = "texture-test-1"): SpriteTexture {
 }
 
 describe("SpriteMaterial", () => {
+  it("combines cutoff and hash edits while preserving valid state after a rejected cutoff", () => {
+    const material = new SpriteMaterial({
+      texture: fakeTexture(),
+      alphaHash: true,
+      alphaCutoff: 0.4,
+    });
+    expect(material.alphaMask).toBe(-1.4);
+    expect(() => {
+      material.alphaCutoff = NaN;
+    }).toThrow(RangeError);
+    expect(material.alphaCutoff).toBe(0.4);
+    material.alphaCutoff = null;
+    expect(material.alphaMask).toBe(-1);
+    material.alphaHash = false;
+    expect(material.alphaMask).toBe(0);
+    material.dispose();
+  });
   it("defaults to an opaque white tint at version 0", () => {
     const texture = fakeTexture();
     const material = new SpriteMaterial({ texture });

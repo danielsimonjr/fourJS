@@ -242,9 +242,15 @@ Use `new StereoCamera({ aspect: 1 })` for full-frame eye targets. Update the rig
 
 `createImageEdgeEffect(filter, source.width, source.height)` produces an opaque grayscale edge map for `renderer.renderEffect`. Choose `"sobel"` for the gradient of the red channel, or `"frei-chen"` for edges relative to the total energy of the local RGB neighborhood. Both sample adjacent source texels on WebGL and WebGPU.
 
+`createLuminosityHighPassEffect(threshold, width, fallback)` smoothly blends the fallback RGBA into the full source texel as linear luminance rises from `threshold` to `threshold + width`. Defaults are a threshold and width of one and transparent black. A width of zero gives a hard cutoff.
+
+`createHeightNormalEffect(source.width, source.height, normalZ)` converts a red-channel height map to an opaque RGB normal map. The default Z component is 0.05. Smaller positive values make height differences appear steeper.
+
 `createVignetteEffect(offset, darkness)` shades RGB toward the corners while preserving alpha. `createMirrorEffect(side)` reflects the chosen source half (left, right, top or bottom). `createKaleidoscopeEffect(sides, angle)` repeats a reflected wedge around the screen center, with rotation in radians. Each returns a graph effect for `renderer.renderEffect`.
 
 `createTiltShiftEffect(axis, step, focusRow)` applies a nine-tap horizontal or vertical blur with zero spacing at the focus row. Chain both axes for a two-pass effect. `createFocusEffect(width, height, sampleDistance, waveFactor)` samples seven neighbors around each pixel, uses the lowest blue channel to select a color, and returns an opaque image. Pass source dimensions in pixels.
+
+`createDirectionalBlurEffect(axis, step)` applies a constant-spacing nine-tap blur. `createConvolutionEffect(weights, [du, dv])` accepts centered kernels of either parity, including negative weights, and filters all RGBA channels. Set the UV increment from the source dimensions for texel-sized steps. `createGaussianKernel(sigma)` supplies a normalized kernel of up to 25 taps.
 
 `DotScreenPass` rotates and scales a halftone pattern in source-pixel coordinates. Edit its `center`, `angle` or `scale` and call `pass.render(renderer, source, target)` after rendering the scene. It reads the current source dimensions each frame.
 
@@ -329,5 +335,7 @@ A render root can supply an opaque linear RGB background with `setSceneBackgroun
 For photographic adjustments, pass `createExposureEffect(exposure)`, `createBrightnessContrastEffect(brightness, contrast)`, `createHueSaturationEffect(hue, saturation)`, or `createColorCorrectionEffect(power, multiply, add)` to `renderEffect`. All four operate on linear RGB and retain source alpha. Hue and saturation range from −1 to 1. Color correction accepts a separate exponent, gain and offset for each channel.
 
 Use `createSepiaEffect(amount)` for a variable-strength sepia matrix, `createColorifyEffect(tint)` to tint linear-sRGB luminance, or `createTechnicolorEffect()` for the opaque red/cyan two-strip approximation. Each factory returns a screen effect accepted by `renderEffect`. Sepia and colorify preserve source alpha.
+
+`createTriangleBlurEffect([du, dv])` samples RGBA along a line in normalized texture coordinates. For a separable two-dimensional blur, render a horizontal pass to an intermediate target and a vertical pass to the destination.
 
 `createRgbShiftEffect(amount, angle)` separates red and blue in opposite directions, with distance in UV units and angle in radians. `createBleachBypassEffect(opacity)` blends a luminance-based bleach bypass treatment with the original RGB. Both effects retain source alpha.

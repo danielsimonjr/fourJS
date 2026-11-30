@@ -603,9 +603,11 @@ export {
   createColorifyEffect,
   createTechnicolorEffect,
 } from "./photo-color-effects.js";
+export { createTriangleBlurEffect } from "./triangle-blur.js";
 export { DotScreenPass, FilmPass } from "./dot-film.js";
 export {
   createImageEdgeEffect,
+  createHeightNormalEffect,
   type ImageEdgeFilter,
 } from "./image-edge-filter.js";
 
@@ -624,6 +626,12 @@ export {
   type MirrorSide,
 } from "./screen-symmetry.js";
 export { createTiltShiftEffect, createFocusEffect } from "./focus-effects.js";
+export { createLuminosityHighPassEffect } from "./luminosity-high-pass.js";
+export {
+  createConvolutionEffect,
+  createDirectionalBlurEffect,
+  createGaussianKernel,
+} from "./convolution.js";
 
 export { filmicToneShader } from "./filmic-tone-shader.js";
 

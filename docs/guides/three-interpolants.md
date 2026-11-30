@@ -1,0 +1,18 @@
+# Three.js r187 interpolant functions
+
+This inventory counts callable methods on each defining prototype. Each derived interpolant inherits the base evaluator. The four extension hooks on the reference base class appear alongside its application-facing method so subclasses can be ported directly.
+
+| Reference family            | Own callable count | Native equivalent                                                                                                                                                                                                             |
+| --------------------------- | -----------------: | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Interpolant                 |                  5 | evaluate → PackedInterpolant.evaluate, copySampleValue_ → copySample, interpolate_ → override interpolate, intervalChanged_ → override intervalChanged, getSettings_ → read the sampler's options or custom subclass settings |
+| DiscreteInterpolant         |                  1 | interpolate_ → PackedKeyframeInterpolant step mode                                                                                                                                                                            |
+| LinearInterpolant           |                  1 | interpolate_ → linear mode                                                                                                                                                                                                    |
+| CubicInterpolant            |                  2 | intervalChanged_ and interpolate_ → smooth mode selects and evaluates neighboring secants with independent start/end conditions                                                                                               |
+| QuaternionLinearInterpolant |                  1 | interpolate_ → quaternion mode, one independent rotation for each four components                                                                                                                                             |
+| BezierInterpolant           |                  1 | interpolate_ → bezier mode, with independently authored incoming and outgoing time/value pairs for each component                                                                                                             |
+
+Pass strictly increasing finite times, packed numeric values and the component stride. Sampling reuses the supplied output storage or allocates a Float64Array once during construction. Inputs remain borrowed for the sampler’s lifetime. Smooth sampling reproduces r187’s final zero-slope setting, whose repeated final ghost sample gives half the last secant. For multiple packed quaternions, each destination group is populated independently. The reference test compares every group to a separate upstream quaternion interpolant because r187's packed implementation writes each group to the first four output positions.
+
+For mixer playback, AnimationTrack, createSmoothTrack and BezierKeyframeTrack use property paths and native value adapters. PackedInterpolant operates directly on sampled arrays and exposes hooks for custom interval data and evaluation.
+
+[Reference and inventory tests](../../packages/animation/tests/packed-interpolant.test.mjs) · [Bézier track tests](../../packages/animation/tests/bezier-track.test.ts) · [Smooth mixer track tests](../../packages/animation/tests/smooth-track.test.ts)

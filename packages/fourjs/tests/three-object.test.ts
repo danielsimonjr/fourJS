@@ -419,7 +419,14 @@ it("requires matching sprite and mesh materials and rejects unsupported sprite s
     }),
   ).toThrow(/mesh or line material/);
   sprite.material.alphaTest = 0.4;
-  expect(() => parseThreeObject(sprite.toJSON())).toThrow(/alphaTest/);
+  sprite.material.alphaHash = true;
+  const asset = parseThreeObject(sprite.toJSON()),
+    m = (asset.root as CameraFacingSprite).material;
+  expect(m.alphaCutoff).toBe(0.4);
+  expect(m.alphaHash).toBe(true);
+  asset.dispose();
+  sprite.material.vertexColors = true;
+  expect(() => parseThreeObject(sprite.toJSON())).toThrow(/vertexColors/);
 });
 
 it("restores a custom transform-only Object3D hierarchy with a legacy PointCloud child", () => {
