@@ -4,6 +4,7 @@ import {
   RenderTarget,
   createBlendEffect,
   createCopyEffect,
+  createTextureOverlayEffect,
   createDepthVisualizationEffect,
   validateEffectRenderPass,
 } from "../src/index.js";
@@ -21,6 +22,8 @@ it("validates copy, blend and depth configurations and reuses graphs across unif
     expect(depth.uniforms).toEqual({ reversed: 0, opacity: 1 });
     for (const effect of [
       scaled,
+      createTextureOverlayEffect(target.colorTexture),
+      createTextureOverlayEffect(target.colorTexture, 0.25),
       createCopyEffect(0),
       blend,
       depth,
@@ -43,6 +46,9 @@ it("validates copy, blend and depth configurations and reuses graphs across unif
     expect(createDepthVisualizationEffect({ reversedDepth: true }).graph).toBe(
       depth.graph,
     );
+    expect(() =>
+      createTextureOverlayEffect(target.colorTexture, Infinity),
+    ).toThrow(RangeError);
     expect(() => createCopyEffect(NaN)).toThrow(RangeError);
     expect(() => createBlendEffect(target.colorTexture, Infinity)).toThrow(
       RangeError,

@@ -1,5 +1,6 @@
 import {
   createBlendEffect,
+  createTextureOverlayEffect,
   createCopyEffect,
   createDepthVisualizationEffect,
   RenderTarget,
@@ -20,6 +21,7 @@ import {
   createFullscreenViewport,
 } from "@fourjs/scene";
 import * as T from "three";
+import { TexturePass } from "three/addons/postprocessing/TexturePass.js";
 import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 import { BlendShader } from "three/addons/shaders/BlendShader.js";
 import { CopyShader } from "three/addons/shaders/CopyShader.js";
@@ -77,7 +79,11 @@ async function probe(gpu: boolean) {
     reference.setScissorTest(false);
   }
   const frames: { name: string; error: number; pixels: number[] }[] = [];
-  async function compare(name: string, effect: ScreenEffect, pass: ShaderPass) {
+  async function compare(
+    name: string,
+    effect: ScreenEffect,
+    pass: ShaderPass | TexturePass,
+  ) {
     try {
       native.renderEffect({
         kind: "effect",
@@ -85,7 +91,10 @@ async function probe(gpu: boolean) {
         target: output,
         effect,
       });
-      pass.render(reference, rt, rs, 0, false);
+      if (pass instanceof TexturePass) {
+        fill(source, rt, 0);
+        pass.render(reference, rs, rt, 0, false);
+      } else pass.render(reference, rt, rs, 0, false);
       const actual = new Float32Array(await native.readPixels(output)),
         oracle = new Uint16Array(width * height * 4);
       reference.readRenderTargetPixels(rt, 0, 0, width, height, oracle);
@@ -124,6 +133,13 @@ async function probe(gpu: boolean) {
         "blend",
         createBlendEffect(second.colorTexture, progress, opacity),
         pass,
+      );
+    }
+    for (const opacity of [0, 0.375, 1, 1.25]) {
+      await compare(
+        "texture overlay",
+        createTextureOverlayEffect(second.colorTexture, opacity),
+        new TexturePass(other.texture, opacity),
       );
     }
     for (const encoding of ["red", "rgba"] as const)
