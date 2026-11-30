@@ -1,3 +1,4 @@
+import { woodShaders } from "@fourjs/render";
 import { glClusters } from "./gl-cluster-registry.js";
 import { ALPHA_HASH_GLSL } from "./alpha-hash.js";
 import { IRIDESCENCE_GLSL } from "./gl-iridescence.js";
@@ -168,6 +169,7 @@ void main() {
 }
 `;
 
+const woodEyeScratch = new Float32Array(3);
 const IDENTITY_UV_ROWS = new Float32Array(160);
 
 /**
@@ -787,6 +789,7 @@ const vec3Scratch = new Float32Array(3);
  * restore exactly as it re-creates the other five (§61).
  */
 export class StandardProgram implements Disposable {
+  readonly woodReady = Boolean(woodShaders);
   #uvLocation: GlUniformLocation | null = null;
   #uvRows: Float32Array | null = null;
   #uvVersion = -1;
@@ -1017,12 +1020,20 @@ export class StandardProgram implements Disposable {
    * the §89 code is the same.
    */
   static create(gl: WebglContext): StandardProgram {
+    const fragment = woodShaders
+      ? STANDARD_FRAGMENT_SHADER_SOURCE.replace(
+          "void main() {",
+          "precision highp int;\n" + woodShaders.glsl + "\nvoid main() {",
+        ).replace(
+          "base *= texture(map, slotUv(vUv, 0));",
+          "if ((specularMaps & 524288) != 0) base.rgb *= woodAlbedo(vHashPosition, distance(woodEye, vWorldPosition)); else base *= texture(map, slotUv(vUv, 0));",
+        )
+      : STANDARD_FRAGMENT_SHADER_SOURCE;
     const program = createLinkedProgram(
       gl,
       "standard",
       STANDARD_VERTEX_SHADER_SOURCE,
-      glClusters?.shader(gl, STANDARD_FRAGMENT_SHADER_SOURCE) ??
-        STANDARD_FRAGMENT_SHADER_SOURCE,
+      glClusters?.shader(gl, fragment) ?? fragment,
     );
     try {
       glClusters?.bind(gl, program);
@@ -1310,6 +1321,17 @@ export class StandardProgram implements Disposable {
    * Uploads a homogeneous eye. Perspective views supply a position (w=1);
    * orthographic views supply the camera's world-space backward axis (w=0).
    */
+  #woodEye?: GlUniformLocation | null;
+  setWoodEye(eye: ArrayLike<number>): void {
+    if (this.#woodEye === undefined)
+      this.#woodEye = this.#gl.getUniformLocation(this.#program, "woodEye");
+    if (this.#woodEye !== null) {
+      woodEyeScratch[0] = eye[12];
+      woodEyeScratch[1] = eye[13];
+      woodEyeScratch[2] = eye[14];
+      this.#gl.uniform3fv(this.#woodEye, woodEyeScratch);
+    }
+  }
   setCameraPosition(x: number, y: number, z: number, w = 1): void {
     colorScratch[0] = x;
     colorScratch[1] = y;
@@ -1447,6 +1469,7 @@ export class StandardProgram implements Disposable {
     program.setPunctualLights(lights);
     program.setShadow(lights);
     const eye = camera.transform.worldMatrix.elements;
+    if (woodShaders) program.setWoodEye?.(eye);
     const start = camera.projectionMatrix.elements[11] === 0 ? 8 : 12;
     program.setCameraPosition(
       eye[start],
@@ -1598,6 +1621,7 @@ export class StandardProgram implements Disposable {
       material.specularIntensity,
       material.specularColor,
       physicalMapFlags(maps) |
+        (material.liveWood ? 524288 : 0) |
         (material.lightMap ? 131072 : 0) |
         (material.lightMapChannel === 1 ? 262144 : 0) |
         (opticalField && !opticalPass ? 512 : 0) |

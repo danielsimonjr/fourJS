@@ -154,3 +154,18 @@ describe("standardShaderSource surface variants", () => {
     );
   });
 });
+
+it("keeps analytic wood separate from regular sampled albedo in compiled modules", async () => {
+  const { LiveWoodMaterial } = await import("@fourjs/render");
+  const material = new LiveWoodMaterial();
+  const wood = standardShaderSource(true, true, false, false, {
+    ...NO_SURFACE_MAPS,
+    wood: true,
+  });
+  expect(wood).toContain("fn woodAlbedo");
+  expect(wood).toContain("woodAlbedo(input.hashPosition");
+  const regular = standardShaderSource(true, true);
+  expect(regular).not.toContain("fn woodAlbedo");
+  expect(regular).toContain("textureSample(mapTexture");
+  material.dispose();
+});

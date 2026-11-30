@@ -16288,3 +16288,31 @@ it("enables sample coverage for an antialiased cutout and restores the GL state 
     renderer.dispose();
   }
 });
+
+it("recompiles existing standard draws when the first live wood material is created and uploads the true eye", async () => {
+  const { renderer, gl, camera } = await initialized(),
+    root = createRoot();
+  root.add(standardRenderable());
+  camera.placeAt(0, 0, 13);
+  renderer.render(root, [createView(camera)]);
+  gl.reset();
+  const { LiveWoodMaterial } = await import("@fourjs/render");
+  const material = new LiveWoodMaterial();
+  root.add(new Renderable(litTriangleGeometry().asGeometry, material));
+  renderer.render(root, [createView(camera)]);
+  expect(gl.countOf("deleteProgram")).toBe(1);
+  const lookup = gl
+    .callsOf("getUniformLocation")
+    .find((call) => call.args[1] === "woodEye");
+  expect(lookup).toBeDefined();
+  expect(
+    gl
+      .callsOf("uniform3fv")
+      .some(
+        (call) =>
+          Array.from(call.args[1] as ArrayLike<number>).join(",") === "0,0,13",
+      ),
+  ).toBe(true);
+  renderer.dispose();
+  material.dispose();
+});

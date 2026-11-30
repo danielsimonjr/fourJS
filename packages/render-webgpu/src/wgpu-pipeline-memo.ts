@@ -86,6 +86,7 @@ export interface WgpuPipelineRequest {
   readonly sheenMaps: boolean;
   readonly clearcoatMaps: boolean;
   readonly uvTransform?: boolean;
+  readonly wood?: boolean;
   readonly anisotropyFrame?: "uv" | "tangent";
   readonly secondaryUv?: boolean;
   readonly environment?: boolean;
@@ -130,6 +131,7 @@ export class WgpuPipelineMemo {
   #sheenMaps = false;
   #clearcoatMaps = false;
   #uvTransform = false;
+  #wood = false;
   #anisotropyFrame: "uv" | "tangent" | undefined;
   #secondaryUv = false;
   #environment = false;
@@ -205,6 +207,7 @@ export class WgpuPipelineMemo {
       this.#clearcoatMaps === request.clearcoatMaps &&
       this.#anisotropyFrame === request.anisotropyFrame &&
       this.#secondaryUv === (request.secondaryUv === true) &&
+      this.#wood === (request.wood === true) &&
       this.#uvTransform === (request.uvTransform === true) &&
       this.#environment === (request.environment === true) &&
       this.#hasStencil === hasStencil &&
@@ -255,6 +258,7 @@ export class WgpuPipelineMemo {
         ? { anisotropyFrame: request.anisotropyFrame }
         : {}),
       ...(request.secondaryUv ? { secondaryUv: true } : {}),
+      ...(request.wood ? { wood: true } : {}),
       ...(request.uvTransform ? { uvTransform: true } : {}),
       ...(request.environment ? { environment: true } : {}),
     };
@@ -288,6 +292,7 @@ export class WgpuPipelineMemo {
     this.#transmissionMap = request.transmissionMap;
     this.#sheenMaps = request.sheenMaps;
     this.#clearcoatMaps = request.clearcoatMaps;
+    this.#wood = request.wood === true;
     this.#uvTransform = request.uvTransform === true;
     this.#anisotropyFrame = request.anisotropyFrame;
     this.#secondaryUv = request.secondaryUv === true;
@@ -338,6 +343,7 @@ export interface MutableWgpuPipelineRequest {
   sheenMaps: boolean;
   clearcoatMaps: boolean;
   uvTransform: boolean;
+  wood?: boolean;
   anisotropyFrame: "uv" | "tangent" | undefined;
   secondaryUv: boolean;
   environment: boolean;

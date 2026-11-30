@@ -443,6 +443,8 @@ function physicalFactor(value: number): number {
  * created it.
  */
 export class StandardMaterial extends Material {
+  /** Selects live local-space wood evaluation for the native wood surface. */
+  declare readonly liveWood?: true;
   /**
    * Pipeline discriminant (§57, §64, §66 sort key 3) — see `UnlitMaterial.kind`
    * for why this is a literal string rather than an `instanceof`.

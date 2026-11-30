@@ -25,3 +25,53 @@ it("binds a generated color map and matches the four reference clearcoat finishe
   });
   m.dispose();
 });
+it("updates live wood shader parameters without changing the resource and keeps all alpha samples opaque", async () => {
+  const { LiveWoodMaterial } = await import("../src/index.js");
+  const material = new LiveWoodMaterial();
+  const table = material.map,
+    initial = table.data.slice(),
+    version = table.version;
+  expect(material.liveWood).toBe(true);
+  expect([table.width, table.height, table.colorSpace]).toEqual([
+    34,
+    2,
+    "linear",
+  ]);
+  const value = (i) => {
+    const a = i * 4,
+      b = (i + 34) * 4;
+    return new DataView(
+      Uint8Array.from([
+        table.data[a],
+        table.data[a + 1],
+        table.data[a + 2],
+        table.data[b],
+      ]).buffer,
+    ).getFloat32(0, true);
+  };
+  expect(value(19)).toBe(Math.fround(1 / 34));
+  material.setGrain({
+    species: "pine",
+    parameters: { ringThickness: 0.043 },
+    finish: "gloss",
+  });
+  expect(material.map).toBe(table);
+  expect(table.version).toBeGreaterThan(version);
+  expect(value(19)).toBe(Math.fround(0.043));
+  expect(table.data).not.toEqual(initial);
+  expect(material.clearcoat).toBe(1);
+  expect(material.clearcoatRoughness).toBe(0.1);
+  for (let i = 3; i < table.data.length; i += 4)
+    expect(table.data[i]).toBe(255);
+  const valid = table.data.slice();
+  expect(() => material.setGrain({ parameters: { ringThickness: 0 } })).toThrow(
+    RangeError,
+  );
+  expect(() =>
+    material.setGrain({ parameters: { ringThickness: 1e100 } }),
+  ).toThrow(RangeError);
+  expect(table.data).toEqual(valid);
+  material.dispose();
+  expect(table.disposed).toBe(true);
+  new LiveWoodMaterial({ species: "cherry" }).dispose();
+});

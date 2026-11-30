@@ -476,6 +476,7 @@ export function writeLightUniforms(
   orientation?: Float32Array,
   clusterView = 0,
   orthographic = false,
+  eyeWorld?: ArrayLike<number>,
 ): void {
   const ambient = floatBase + LIGHT_AMBIENT_OFFSET / 4;
   staging[ambient] = lights.ambientColor[0];
@@ -551,6 +552,8 @@ export function writeLightUniforms(
     const offset = floatBase + PROBE_OFFSET / 4 + i * 4;
     // The unused w lanes of the first four SH coefficients carry the environment orientation.
     if (i < 4) staging[offset + 3] = orientation?.[i] ?? 0;
+    // Lanes 4–6 retain the eye translation even when the BRDF uses an orthographic direction.
+    if (i >= 4 && i < 7) staging[offset + 3] = eyeWorld?.[i + 8] ?? 0;
     staging[offset] = lights.probeCoefficients[i * 3];
     staging[offset + 1] = lights.probeCoefficients[i * 3 + 1];
     staging[offset + 2] = lights.probeCoefficients[i * 3 + 2];

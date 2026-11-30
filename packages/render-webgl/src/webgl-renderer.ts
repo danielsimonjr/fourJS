@@ -1,3 +1,4 @@
+import { woodShaders } from "@fourjs/render";
 import { getSceneBackgroundColor, countDraw } from "@fourjs/render";
 import type { ShadowMapCapture } from "@fourjs/render";
 import {
@@ -4030,7 +4031,9 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
   ): StandardMaterialBindings | null {
     const existing = this.#standardProgram;
     if (existing !== null) {
-      return existing;
+      if (!woodShaders || existing.woodReady !== false) return existing;
+      existing.dispose();
+      this.#standardProgram = null;
     }
     if (this.#standardProgramFailed) {
       return null;

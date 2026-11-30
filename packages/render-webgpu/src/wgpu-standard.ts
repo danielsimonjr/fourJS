@@ -1,3 +1,4 @@
+import { woodShaders } from "@fourjs/render";
 import { ALPHA_HASH_WGSL } from "./alpha-hash.js";
 import { IRIDESCENCE_WGSL } from "./wgpu-iridescence.js";
 /**
@@ -158,6 +159,8 @@ export interface SurfaceMaps {
   readonly emissive: boolean;
   /** Sample each slot with its material UV transform. */
   readonly uvTransform?: boolean;
+  /** Selects the live procedural wood color function. */
+  readonly wood?: boolean;
   /** Sample dielectric weight and color maps, using white for a missing slot. */
   readonly specularMaps?: boolean;
   readonly transmission?: boolean;
@@ -660,6 +663,7 @@ fn transmissionRay(position:vec3<f32>,v:vec3<f32>,n:vec3<f32>,scaledThickness:ve
     : ""
 }
 ${ALPHA_HASH_WGSL}
+${map && surface.wood ? (woodShaders?.wgsl ?? "") : ""}
 @fragment
 fn ${FRAGMENT_ENTRY_POINT}(input : VertexOutput, @builtin(front_facing) front:bool) -> @location(0) vec4<f32> {
 ${
@@ -679,7 +683,12 @@ ${
   }  var base = draw.baseColor${vertexColors ? " * input.color" : ""};${
     map
       ? `
-  base = base * textureSample(mapTexture, mapSampler, ${uv(0)});`
+  ${
+    surface.wood
+      ? `let eye=vec3f(lights.probe[4].w,lights.probe[5].w,lights.probe[6].w);
+    base=vec4f(base.rgb*woodAlbedo(input.hashPosition,distance(eye,input.worldPosition)),base.a);`
+      : `base = base * textureSample(mapTexture, mapSampler, ${uv(0)});`
+  }`
       : ""
   }
   var result = base;
