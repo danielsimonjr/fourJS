@@ -334,3 +334,5 @@ Pass a single native clip through `animation: { clip, target, nodes }` to write 
 `await exportRenderTargetKtx2(renderer, target)` captures a readable color attachment as KTX2. RGBA8 targets retain their authored transfer function. Linear RGBA16F and RGBA32F targets retain their component precision and HDR range.
 
 `await exportRenderTargetExr(renderer, target, options)` captures a color attachment as a linear RGBA OpenEXR image. RGB from sRGB targets is linearized. Alpha stays linear. The default storage uses full floats for RGBA32F targets and half floats otherwise.
+
+For compact instanced GLB exports, pass an `instances` map to `exportMeshSceneGlb`. Each mesh entry specifies the instance count and a map of local attribute streams. The writer preserves unsigned 32-bit application IDs and declares `EXT_mesh_gpu_instancing` as required.

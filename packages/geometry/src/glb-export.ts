@@ -217,6 +217,11 @@ export interface GlbMeshNode {
   readonly extras?: unknown;
   readonly name?: string;
   readonly geometry?: BufferGeometry;
+  /** EXT_mesh_gpu_instancing attributes in instance order. TRS streams use floats. */
+  readonly instances?: {
+    readonly count: number;
+    readonly attributes: ReadonlyMap<string, Float32Array | Uint32Array>;
+  };
   readonly surface?: GlbSurface;
   readonly camera?: GlbCamera;
   readonly light?: GlbPunctualLight;
@@ -473,6 +478,61 @@ export function exportMeshHierarchyGlb(
     BufferGeometry,
     Map<GlbSurface | undefined, number>
   >();
+  function instanceAttributes(
+    instances: NonNullable<GlbMeshNode["instances"]>,
+    hasMesh: boolean,
+  ) {
+    const { count, attributes } = instances;
+    if (
+      !hasMesh ||
+      !Number.isSafeInteger(count) ||
+      count < 1 ||
+      !attributes.size
+    )
+      throw new RangeError(
+        "glTF instancing requires a mesh, a positive count and instance attributes.",
+      );
+    const entries: [string, number][] = [];
+    for (const [name, values] of attributes) {
+      const width = values.length / count;
+      if (width !== 1 && width !== 2 && width !== 3 && width !== 4)
+        throw new RangeError("Invalid glTF instance attribute width or count.");
+      const rotation = name === "ROTATION";
+      const vector = name === "SCALE" || name === "TRANSLATION";
+      if (rotation || vector) {
+        if (!(values instanceof Float32Array) || width !== (rotation ? 4 : 3))
+          throw new RangeError("Invalid glTF instance transform accessor.");
+        if (rotation)
+          for (let i = 0; i < values.length; i += 4)
+            if (
+              Math.abs(
+                Math.hypot(
+                  values[i],
+                  values[i + 1],
+                  values[i + 2],
+                  values[i + 3],
+                ) - 1,
+              ) > 0.0005
+            )
+              throw new RangeError(
+                "glTF instance rotations must have unit length.",
+              );
+      } else if (
+        !name.startsWith("_") ||
+        (name === "_COLOR_0" &&
+          (width < 3 || !(values instanceof Float32Array)))
+      ) {
+        throw new RangeError(
+          "Invalid glTF instance attribute semantic or color accessor.",
+        );
+      }
+      if (!values.every(Number.isFinite))
+        throw new RangeError("Non-finite glTF instance attribute.");
+      entries.push([name, append(values, width, name === "TRANSLATION", true)]);
+    }
+    return Object.fromEntries(entries);
+  }
+  const instancingExtension = "EXT_mesh_gpu_instancing";
   const extensionsUsed = new Set<string>();
   const surfaces = new Map<GlbSurface, number>();
   type Slots = NonNullable<GlbSurface["textures"]>;
@@ -894,6 +954,14 @@ export function exportMeshHierarchyGlb(
         node.weights.some((v) => !Number.isFinite(v)))
     )
       throw new RangeError("Invalid glTF node morph weights.");
+    const extensions: Record<string, unknown> = {};
+    if (light !== undefined) extensions[LIGHTS_EXTENSION] = { light };
+    if (node.instances) {
+      extensions[instancingExtension] = {
+        attributes: instanceAttributes(node.instances, mesh !== undefined),
+      };
+      extensionsUsed.add(instancingExtension);
+    }
     return {
       extras:
         node.extras === undefined
@@ -902,8 +970,7 @@ export function exportMeshHierarchyGlb(
       name: node.name,
       mesh,
       camera,
-      extensions:
-        light === undefined ? undefined : { [LIGHTS_EXTENSION]: { light } },
+      extensions: Object.keys(extensions).length ? extensions : undefined,
       skin,
       matrix: node.matrix,
       ...node.trs,
@@ -1007,6 +1074,9 @@ export function exportMeshHierarchyGlb(
     samplers: samplers.length ? samplers : undefined,
     textures: textures.length ? textures : undefined,
     materials: materials.length ? materials : undefined,
+    extensionsRequired: extensionsUsed.has(instancingExtension)
+      ? [instancingExtension]
+      : undefined,
     extensionsUsed: extensionsUsed.size ? [...extensionsUsed] : undefined,
     meshes: meshes.length ? meshes : undefined,
     accessors: accessors.length ? accessors : undefined,
