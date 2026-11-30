@@ -6,6 +6,7 @@ import {
 import * as three from "three";
 import { NURBSCurve } from "three/addons/curves/NURBSCurve.js";
 import { NURBSSurface } from "three/addons/curves/NURBSSurface.js";
+import { calcNURBSDerivatives } from "three/addons/curves/NURBSUtils.js";
 import { NURBSVolume } from "three/addons/curves/NURBSVolume.js";
 import { describe, expect, it } from "vitest";
 import {
@@ -269,6 +270,14 @@ describe("rational B-spline trajectories", () => {
         native.samplePosition(3 * fraction),
         reference.getPoint(fraction),
       );
+      const derivatives = calcNURBSDerivatives(3, knots, weighted, fraction, 3);
+      for (let order = 1; order <= 3; order++) {
+        expectPoint(
+          native.sampleDerivative(3 * fraction, order),
+          derivatives[order].divideScalar(3 ** order),
+          8,
+        );
+      }
       const velocity = native.sampleVelocity(3 * fraction);
       velocity.normalize();
       expectPoint(velocity, reference.getTangent(fraction));
@@ -380,4 +389,32 @@ describe("transported curve frames", () => {
     expect(() => computePathFrames(still, 1)).toThrow(RangeError);
     expect(() => computePathFrames(still, 0)).toThrow(RangeError);
   });
+});
+
+it("differentiates rational trajectories beyond the polynomial degree in seconds", () => {
+  // The weighted degree-one curve has x(t) = 2t / (2 + t).
+  const curve = new NurbsTrajectory({
+    degree: 1,
+    knots: [0, 0, 1, 1],
+    duration: 2,
+    points: [
+      { x: 0, y: 0, z: 0 },
+      { x: 1, y: 0, z: 0, w: 2 },
+    ],
+  });
+  const out = new Vector3();
+  for (const t of [0, 0.25, 1.5, 2]) {
+    let factorial = 1;
+    for (let n = 1; n <= 9; n++) {
+      factorial *= n;
+      expect(curve.sampleDerivative(t, n, out)).toBe(out);
+      expect(out.x).toBeCloseTo(
+        ((-1) ** (n + 1) * 4 * factorial) / (2 + t) ** (n + 1),
+        10,
+      );
+    }
+    expect(curve.sampleDerivative(t, 0).x).toBeCloseTo((2 * t) / (2 + t), 12);
+  }
+  for (const order of [-1, 1.5, Infinity])
+    expect(() => curve.sampleDerivative(0, order)).toThrow(RangeError);
 });

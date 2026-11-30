@@ -65,13 +65,13 @@ function findSpan(
   return low;
 }
 
-/** Evaluates a spatial NURBS curve and its analytic first two time derivatives. */
+/** Evaluates a spatial NURBS curve and its analytic time derivatives. */
 export class NurbsTrajectory implements Trajectory {
   readonly duration: number;
   readonly #degree: number;
   readonly #knots: readonly number[];
   readonly #points: Float64Array;
-  readonly #work: Float64Array;
+  #work: Float64Array;
   readonly #rate: number;
 
   constructor({ degree, knots, points, duration }: NurbsTrajectoryOptions) {
@@ -96,10 +96,22 @@ export class NurbsTrajectory implements Trajectory {
     return this.#evaluate(time, 2, out);
   }
 
+  /** Samples the specified time derivative. Order zero returns position, and higher orders use seconds as the time unit. */
+  sampleDerivative(time: number, order: number, out = new Vector3()): Vector3 {
+    if (!Number.isSafeInteger(order) || order < 0)
+      throw new RangeError(
+        "NURBS derivative order must be a nonnegative integer.",
+      );
+    return this.#evaluate(time, order, out);
+  }
+
   #evaluate(time: number, order: number, out: Vector3): Vector3 {
     const p = this.#degree,
-      knots = this.#knots,
-      work = this.#work;
+      knots = this.#knots;
+    const stride = 4 * (order + 1);
+    const length = stride * (p + 1);
+    if (length > this.#work.length) this.#work = new Float64Array(length);
+    const work = this.#work;
     const count = this.#points.length / 4;
     const u =
       time === this.duration ? knots[count] : knots[p] + time * this.#rate;
@@ -107,9 +119,9 @@ export class NurbsTrajectory implements Trajectory {
     const low = findSpan(p, knots, count, u);
     for (let j = 0; j <= p; j++) {
       const src = 4 * (low - p + j),
-        dst = 12 * j;
+        dst = stride * j;
       for (let k = 0; k < 4; k++) work[dst + k] = this.#points[src + k];
-      work.fill(0, dst + 4, dst + 12);
+      work.fill(0, dst + 4, dst + stride);
     }
     // Differentiate each affine blend in de Boor's recurrence before overwriting its inputs.
     for (let level = 1; level <= p; level++) {
@@ -119,9 +131,13 @@ export class NurbsTrajectory implements Trajectory {
         const alpha = (u - knots[i]) / width,
           slope = this.#rate / width;
         for (let k = 0; k < 4; k++) {
-          const b = 12 * j + k,
-            a = b - 12;
-          for (let derivative = order; derivative >= 0; derivative--) {
+          const b = stride * j + k,
+            a = b - stride;
+          for (
+            let derivative = Math.min(order, level);
+            derivative >= 0;
+            derivative--
+          ) {
             const d = 4 * derivative;
             work[b + d] =
               (1 - alpha) * work[a + d] +
@@ -133,23 +149,23 @@ export class NurbsTrajectory implements Trajectory {
         }
       }
     }
-    const base = 12 * p,
+    const base = stride * p,
       weight = work[base + 3];
     if (!Number.isFinite(weight) || weight === 0)
       throw new RangeError(
         "NURBS homogeneous weight is undefined at the sample time.",
       );
-    for (let k = 0; k < 3; k++) {
-      const i = base + k;
-      work[i] /= weight;
-      if (order >= 1)
-        work[i + 4] = (work[i + 4] - work[i] * work[base + 7]) / weight;
-      if (order === 2)
-        work[i + 8] =
-          (work[i + 8] -
-            2 * work[i + 4] * work[base + 7] -
-            work[i] * work[base + 11]) /
-          weight;
+    // Recover Cartesian derivatives in ascending order from (weight * position)^(n).
+    for (let n = 0; n <= order; n++) {
+      const dst = base + 4 * n;
+      let binomial = 1;
+      for (let j = 1; j <= Math.min(n, p); j++) {
+        binomial *= (n - j + 1) / j;
+        const coefficient = binomial * work[base + 4 * j + 3];
+        for (let k = 0; k < 3; k++)
+          work[dst + k] -= coefficient * work[dst - 4 * j + k];
+      }
+      for (let k = 0; k < 3; k++) work[dst + k] /= weight;
     }
     const offset = base + 4 * order;
     return out.set(work[offset], work[offset + 1], work[offset + 2]);
