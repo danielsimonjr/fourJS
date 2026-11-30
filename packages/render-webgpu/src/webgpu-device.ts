@@ -67,6 +67,8 @@ export const GPU_BUFFER_USAGE = Object.freeze({
   UNIFORM: 0x0040,
   /** Buffer may be bound as a storage buffer (§82, WP-R1.8). */
   STORAGE: 0x0080,
+  /** GPU-generated draw arguments. */
+  INDIRECT: 0x0100,
 });
 
 /**
@@ -450,6 +452,10 @@ export interface GpuRenderPassEncoder {
     baseVertex?: number,
     firstInstance?: number,
   ): void;
+  /** Reads four 32-bit draw arguments from a GPU buffer. */
+  drawIndirect(buffer: GpuBuffer, offset: number): void;
+  /** Reads five 32-bit indexed draw arguments from a GPU buffer. */
+  drawIndexedIndirect(buffer: GpuBuffer, offset: number): void;
   /** Closes the pass. Every `beginRenderPass` owes exactly one of these. */
   end(): void;
 }

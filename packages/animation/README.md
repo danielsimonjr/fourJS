@@ -92,3 +92,48 @@ explicit duration, markers, Hermite derivatives and Bézier time handles.
 Discrete keys and marker payloads accept JSON values. Opaque application
 objects, custom adapters and procedural sampling functions require an
 application-specific representation.
+
+### Binding clips to a scene hierarchy
+
+Pass `new SceneAnimationTarget(root)` to a mixer to bind track paths such as
+`Hand.position.x`, `Rig/Left/Hand.scale`, or `.bones[Wrist].quaternion`.
+An initial dot selects the root. A single name or node ID finds the first
+matching node in traversal order. A slash-separated path selects direct
+children at each step. The selected descendant's transform authority governs
+writes, and renaming it after playback starts preserves the existing binding.
+
+Use bracket indices for array slots. Double-quoted bracket keys can contain
+dots or other separators, as in `["Hand.L"].position.x`. Named morph tracks
+such as `Face.morphTargetInfluences[Blink]` accept a caller-supplied
+`(node, name) => index` resolver as the second `SceneAnimationTarget` argument.
+
+### Sharing an action mixer across objects
+
+`new AnimationTargetGroup(...targets)` is a mixer root for objects with
+matching animated properties. Every active clip track samples once per mixer
+step, and active targets receive the same blended pose. The first active
+member supplies the shared rest pose for a partial-weight blend. Stopping
+the last action restores each member's own captured property value. A single
+clip mixer retains its normal stop behavior.
+
+`group.remove(target)` freezes that member's current pose and caches its
+resolved bindings. `group.add(target)` reactivates those bindings.
+`group.uncache(target)` discards them so a later add resolves replacement
+property owners. Call `group.uncacheBindings()` to discard inactive channels
+when reusing the group for another clip library. Names and skeletons can differ between members when each
+member is a `SceneAnimationTarget` resolving the same authored track paths.
+
+### Clip and source-frame utilities
+
+`findClipByName` looks up a clip in a list or a loaded collection's `clips`.
+`cloneClip` copies authored tracks and marker records. `fitClipDuration` uses
+the final key or marker time, and `trimClipToDuration` retains authored keys up
+to the supplied duration. `clipFromFrameRange(clip, start, end, fps)` selects
+keys and markers in a half-open frame range, drops empty channels, and shifts
+the first retained time to zero. `subclip` remains the sampler for exact
+time boundaries.
+
+`trackFromFrames` builds a typed track with a value selector for sparse,
+unordered frame records. For packed buffers, `keyframeOrder` and
+`reorderKeyframeValues` apply the same stable order to each channel and
+preserve array or typed-array storage.

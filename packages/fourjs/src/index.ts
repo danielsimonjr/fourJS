@@ -145,6 +145,12 @@ export { ComputePass } from "./compute-pass.js";
 // unused.
 export type { GltfInstance } from "./gltf.js";
 export { instantiateVox, type VoxInstance } from "./vox.js";
+export {
+  instantiateTexturedUsd,
+  type UsdImageOptions,
+} from "./usd-textures.js";
+export type { UsdTimeline } from "./usd-time.js";
+export { instantiateUsd, type UsdInstance } from "./usd.js";
 export { instantiateAmf, type AmfInstance } from "./amf.js";
 export { instantiateGltf } from "./gltf.js";
 export {
@@ -219,13 +225,13 @@ export type {
 export { startWebXRPresentation } from "./webxr.js";
 
 export { exportMeshScenePly } from "./ply-scene.js";
+export { exportMeshSceneUsdz, type UsdzExportOptions } from "./usdz.js";
 export { exportMeshSceneStl } from "./stl-scene.js";
 export { exportMeshSceneObj } from "./obj-scene.js";
 export {
   exportRenderTargetKtx2,
   exportRenderTargetExr,
 } from "./render-target-export.js";
-export { exportMeshSceneUsdz } from "./usdz.js";
 export { SkeletonGuide } from "./skeleton-guide.js";
 export { instantiateBvh, type BvhInstance } from "./bvh.js";
 
