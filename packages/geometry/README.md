@@ -150,6 +150,8 @@ Use `TubeBrush` to record 3D paint strokes. Set its `radius` and linear RGBA `co
 
 `loftGeometry(sections, options)` builds a surface through equal-sized 3D cross sections. Sections may change shape, position and orientation. Choose closed rings or an open ribbon with `closed`, and use `capStart` and `capEnd` for independently triangulated ends. Side UVs follow distance along and around the loft.
 
+Use `fractureConvexHull(hull, impact, direction, { random })` for impact-driven debris. Radial planes meet at the impact point and subsequent cuts pass through fragment centroids. Set `radialPasses`, `randomPasses` and `maxFragments` to control subdivision. All inputs and returned solids use the same local coordinates.
+
 Use `splitConvexHull(hull, plane)` to cut a convex solid into closed positive and negative pieces in local coordinates. A tangent or disjoint plane returns the original solid on its occupied side. `measureConvexHull(piece)` returns its volume and centroid for assigning uniform-density masses, and `convexGeometry(piece)` builds its shaded surface.
 
 `hilbertGeometry(2)` draws a Hilbert curve in the XZ plane. Pass `3` for the spatial curve. `gosperGeometry(step, order)` draws a Gosper island in the XY plane. Both expose their ordered control points through `positions` and render directly as line segments.
