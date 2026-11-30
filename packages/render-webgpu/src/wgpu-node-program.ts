@@ -1,3 +1,4 @@
+import { nodeStorage } from "./wgpu-compute-storage.js";
 import { countDraw } from "@fourjs/render";
 import { ALPHA_HASH_WGSL } from "./alpha-hash.js";
 import type { EffectDestinationRect } from "@fourjs/render";
@@ -1981,6 +1982,12 @@ export class WgpuNodePipelineStore
     const device = this.#host.device;
     const names = record.emitted.storage;
     for (let index = 0; index < names.length; index += 1) {
+      const external = nodeStorage(device, material, names[index].name);
+      if (external) {
+        if (external.disposed) return null;
+        storageScratch[index] = external.buffer;
+        continue;
+      }
       const bound = material.getStorage(names[index].name);
       if (bound === null) {
         return null;
