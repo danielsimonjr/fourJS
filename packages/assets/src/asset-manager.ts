@@ -1365,6 +1365,7 @@ export class AssetManager<TSignal = never> implements Disposable {
   readonly #entries = new Map<AssetLoader<unknown>, Map<string, CacheEntry>>();
 
   readonly #fetch: ErasedFetch | undefined;
+  #urlModifier?: (logicalUrl: string) => string;
 
   /** Mints one cancellation source per load; `undefined` disables the capability. */
   readonly #abortController: ErasedAbortController | undefined;
@@ -1486,6 +1487,17 @@ export class AssetManager<TSignal = never> implements Disposable {
   /** Whether {@link dispose} has been called. */
   get isDisposed(): boolean {
     return this.#disposed;
+  }
+
+  /** Resolves a logical asset URL for a new transport request. */
+  resolveURL(logicalUrl: string): string {
+    return this.#urlModifier ? this.#urlModifier(logicalUrl) : logicalUrl;
+  }
+
+  /** Rewrites future fetches and raw streams. Cache ownership remains keyed by the logical URL and loader. */
+  setURLModifier(modifier?: (logicalUrl: string) => string): this {
+    this.#urlModifier = modifier;
+    return this;
   }
 
   /** Cancels current pending loads and active raw streams. Settled references and future requests remain usable. */
@@ -2072,7 +2084,7 @@ export class AssetManager<TSignal = never> implements Disposable {
           (async (): Promise<FetchResponse> => {
             let fetched: FetchResponse;
             try {
-              fetched = await fetchImpl(url, handle?.signal);
+              fetched = await fetchImpl(this.resolveURL(url), handle?.signal);
             } catch (error) {
               throw assetLoadFailure(
                 `Fetch failed for "${url}".`,
@@ -2396,7 +2408,7 @@ export class AssetManager<TSignal = never> implements Disposable {
   ): Promise<T> {
     let response: FetchResponse;
     try {
-      response = await fetchImpl(url, signal);
+      response = await fetchImpl(this.resolveURL(url), signal);
     } catch (error) {
       throw assetLoadFailure(
         `Fetch failed for "${url}".`,
