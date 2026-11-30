@@ -145,6 +145,11 @@ export { ComputePass } from "./compute-pass.js";
 // unused.
 export type { GltfInstance } from "./gltf.js";
 export { instantiateVox, type VoxInstance } from "./vox.js";
+export {
+  instantiateTexturedUsd,
+  type UsdImageOptions,
+} from "./usd-textures.js";
+export { instantiateUsd, type UsdInstance } from "./usd.js";
 export { instantiateAmf, type AmfInstance } from "./amf.js";
 export { instantiateGltf } from "./gltf.js";
 export {
@@ -169,6 +174,7 @@ export { preloadManifestIntoCatalog } from "./manifest-catalog.js";
 
 export type { MeshSceneClip } from "./export-transform-clips.js";
 export { unwrapMeshUVs, type SceneUvAtlas } from "./unwrap-mesh-uvs.js";
+export { MeshletDraw } from "./meshlet-draw.js";
 export { CurveFlow, type CurveFlowOptions } from "./curve-flow.js";
 
 export type {
@@ -217,6 +223,8 @@ export type {
 } from "./webxr-layers.js";
 export { startWebXRPresentation } from "./webxr.js";
 
+export { exportMeshSceneStl } from "./stl-scene.js";
+export { exportMeshSceneObj } from "./obj-scene.js";
 export {
   exportRenderTargetKtx2,
   exportRenderTargetExr,
