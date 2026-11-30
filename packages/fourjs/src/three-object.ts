@@ -191,7 +191,9 @@ export function parseThreeObject(
         if (node[name] !== undefined) batchTextures.add(doc(node[name]).uuid);
     } else if (node.type === "Mesh") triangleSources.add(node.geometry);
     else if (
-      ["Points", "PointCloud", "Line", "LineSegments", "LineLoop"].includes(String(node.type))
+      ["Points", "PointCloud", "Line", "LineSegments", "LineLoop"].includes(
+        String(node.type),
+      )
     )
       primitiveSources.add(node.geometry);
     for (const child of records(node.children)) pending.push(child);
