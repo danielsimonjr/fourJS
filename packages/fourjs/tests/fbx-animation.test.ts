@@ -1,3 +1,4 @@
+import { Vector3 } from "@fourjs/math";
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { AnimationMixer } from "@fourjs/animation";
@@ -100,4 +101,39 @@ it("animates sparse axes, full Euler turns and instance-local blend shape percen
       ],
     }),
   ).toThrow(/subdivision/);
+});
+
+it("deforms a real binary skinned vertex as the 45-track take advances", async () => {
+  const file = new URL("animation_with_skeleton.fbx", fixture);
+  const asset = await createFbxLoader().load(
+    new Response(new Uint8Array(readFileSync(file))),
+    "rig.fbx",
+  );
+  const instance = instantiateFbx(asset),
+    mesh = instance.meshes.find((m) => m.skeleton)!;
+  expect(instance.clips[0].tracks).toHaveLength(45);
+  const mixer = new AnimationMixer(instance.animationTarget).play(
+    instance.clips[0],
+  );
+  const rest = new Vector3(-16.669551849365234, 0, -0.9166667461395264);
+  const vertices = mesh.bindGeometry.positions,
+    point = new Vector3();
+  let offset = 0;
+  for (; offset < vertices.length; offset += 3)
+    if (point.fromArray(vertices, offset).equalsApprox(rest, 1e-5)) break;
+  expect(offset).toBeLessThan(vertices.length);
+  // World-space positions sampled from r187 FBXLoader, AnimationMixer and SkinnedMesh.applyBoneTransform.
+  for (const [t, x, y, z] of [
+    [0, -2104.557446, -91.66688, 0.001516],
+    [0.208333328, -2097.118793, -122.538726, 0.001511],
+    [0.416666657, -2073.017944, -162.406059, 0.001514],
+    [0.624999985, -2068.790321, -166.935926, 0.00153],
+  ]) {
+    mixer.seek(t);
+    point
+      .fromArray(mesh.geometry.positions, offset)
+      .applyMatrix4(resolveWorldTransform(mesh));
+    expect(point.equalsApprox(new Vector3(x, y, z), 0.0002)).toBe(true);
+  }
+  instance.dispose();
 });
