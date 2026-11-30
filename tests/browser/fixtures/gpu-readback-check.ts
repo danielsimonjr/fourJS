@@ -48,6 +48,8 @@ export function registerGpuReadbackTest(): void {
     );
     for (const frame of frames) {
       expect(frame.nodeCount).toBeGreaterThan(12);
+      expect(frame.environment).toBeCloseTo(0.6);
+      expect(frame.samples[6][0]).toEqual([255, 0, 255]);
       for (const [actual, reference] of frame.samples)
         for (let c = 0; c < 3; c++)
           expect(

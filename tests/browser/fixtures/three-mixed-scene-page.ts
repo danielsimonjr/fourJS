@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { createThreeObjectLoader } from "fourJS";
-import { RenderTarget } from "@fourjs/render";
+import { RenderTarget, getEnvironmentLight } from "@fourjs/render";
 import {
   WebglRenderer,
   registerStandardPipeline,
@@ -17,13 +17,26 @@ import {
 } from "@fourjs/scene";
 import { AnimationMixer } from "@fourjs/animation";
 
-function producer() {
+function producer(textureBackground: boolean) {
   const scene = new THREE.Scene(),
     camera = new THREE.OrthographicCamera(-4, 4, 2, -2, 0.1, 20),
     group = new THREE.Group();
   scene.add(camera, group);
   camera.position.z = 4;
   scene.background = new THREE.Color(0.025, 0.04, 0.06);
+  const sky = new THREE.DataTexture(
+    new Uint8Array([6, 15, 20, 255, 6, 15, 20, 255]),
+    2,
+    1,
+  );
+  sky.needsUpdate = true;
+  if (textureBackground) scene.background = sky;
+  const environment = sky.clone();
+  environment.mapping = THREE.EquirectangularReflectionMapping;
+  environment.needsUpdate = true;
+  scene.environment = environment;
+  scene.environmentIntensity = 0.6;
+  scene.environmentRotation.y = 0.2;
   scene.fog = new THREE.Fog(0x808080, 15, 20);
   const tex = new THREE.DataTexture(new Uint8Array([255, 0, 0, 255]), 1, 1);
   tex.needsUpdate = true;
@@ -93,6 +106,12 @@ function producer() {
       }),
     );
   group.add(line, point);
+  const sprite = new THREE.Sprite(
+    new THREE.SpriteMaterial({ color: 0xff00ff, rotation: 0.25 }),
+  );
+  sprite.position.set(3, -1, 0);
+  sprite.scale.set(0.7, 0.7, 1);
+  group.add(sprite);
   const ambient = new THREE.AmbientLight(0xffffff, 1),
     sun = new THREE.DirectionalLight(0xffffff, 1);
   sun.target = base;
@@ -104,7 +123,16 @@ function producer() {
 }
 /** Loads and renders one mixed r187 scene through the public asset loader and reads two animation poses. */
 export async function probeMixedThreeScene(backend: "webgl" | "webgpu") {
-  const source = producer(),
+  return [
+    ...(await compare(backend, false)),
+    ...(await compare(backend, true)),
+  ];
+}
+async function compare(
+  backend: "webgl" | "webgpu",
+  textureBackground: boolean,
+) {
+  const source = producer(textureBackground),
     wire = JSON.stringify(source.scene.toJSON()),
     ref = new THREE.ObjectLoader().parse(JSON.parse(wire)) as THREE.Scene,
     asset = await createThreeObjectLoader().load(
@@ -162,7 +190,8 @@ export async function probeMixedThreeScene(backend: "webgl" | "webgpu") {
         [84, 36],
         [12, 9],
         [60, 12],
-        [88, 8],
+        [84, 12],
+        [94, 2],
       ].map(([x, y]) => [get(pixels, x, y), get(reference, x, y)]);
       const lineSamples = (a: Uint8Array) => {
         let n = 0;
@@ -177,6 +206,7 @@ export async function probeMixedThreeScene(backend: "webgl" | "webgpu") {
         samples,
         line: [lineSamples(pixels), lineSamples(reference)],
         nodeCount: asset.nodes.size,
+        environment: getEnvironmentLight(asset.root)?.intensity,
       });
     }
     return frames;
