@@ -40,6 +40,22 @@ it("checks mip bounds and source compatibility before issuing the framebuffer co
   expect(() => copy({ source: target, mipLevel: 1 })).toThrow(/acquire source/);
   vi.spyOn(textures!, "acquireResource").mockReturnValueOnce(null);
   expect(() => copy({ source: null })).toThrow(/acquire destination/);
+  // Only the default framebuffer inherits the canvas extent. An external read
+  // FBO may be larger than the canvas drawing buffer.
+  Object.defineProperties(gl, {
+    drawingBufferWidth: { value: 2 },
+    drawingBufferHeight: { value: 2 },
+  });
+  expect(() =>
+    copy({ source: null, region: new Rectangle2(1, 0, 2, 1) }),
+  ).toThrow(/source framebuffer/);
+  expect(() =>
+    copy({ source: null, region: new Rectangle2(0, 1, 1, 2) }),
+  ).toThrow(/source framebuffer/);
+  const getParameter = gl.getParameter.bind(gl);
+  vi.spyOn(gl, "getParameter").mockImplementation((p) =>
+    p === 0x8caa ? {} : getParameter(p),
+  );
   copy();
   texture.dispose();
   expect(() => copy()).toThrow(/destination/);
