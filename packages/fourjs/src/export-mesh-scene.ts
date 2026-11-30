@@ -1,5 +1,6 @@
 import {
   exportMeshHierarchyGlb,
+  geometryPrimitiveRange,
   type GlbPunctualLight,
   type GlbCamera,
   type GlbMeshNode,
@@ -181,6 +182,21 @@ export function exportMeshSceneGlb(
 ): ArrayBuffer {
   const writeTextures = materialTextureWriter();
   const surfaces = new Map<StandardMaterial | UnlitMaterial, GlbSurface>();
+  function surfaceFor(material: unknown): GlbSurface | undefined {
+    if (!options.materials) return undefined;
+    if (!(
+      material instanceof StandardMaterial || material instanceof UnlitMaterial
+    ))
+      throw new RangeError(
+        "Material export requires a StandardMaterial or UnlitMaterial.",
+      );
+    let surface = surfaces.get(material);
+    if (!surface) {
+      surface = readSurface(material, writeTextures(material));
+      surfaces.set(material, surface);
+    }
+    return surface;
+  }
   const ordered: Node[] = [root];
   const indices = new Map<Node, number>([[root, 0]]);
   const skins = new Map<Skeleton, GlbSkin>();
@@ -228,20 +244,26 @@ export function exportMeshSceneGlb(
       }
     }
     let surface: GlbSurface | undefined;
-    if (options.materials && node instanceof Mesh) {
-      const material: unknown = node.material;
-      if (!(
-        material instanceof StandardMaterial ||
-        material instanceof UnlitMaterial
-      ))
-        throw new RangeError(
-          "Material export requires a StandardMaterial or UnlitMaterial.",
-        );
-      surface = surfaces.get(material);
-      if (!surface) {
-        surface = readSurface(material, writeTextures(material));
-        surfaces.set(material, surface);
-      }
+    let draws: GlbMeshNode["draws"];
+    if (node instanceof Mesh) {
+      if (Array.isArray(node.material)) {
+        const slots: readonly unknown[] = node.material;
+        draws = node.bindGeometry.groups.flatMap((group) => {
+          const material = slots[group.materialIndex];
+          if (
+            !material ||
+            !geometryPrimitiveRange(node.bindGeometry, group).count
+          )
+            return [];
+          return [
+            {
+              start: group.start,
+              count: group.count,
+              surface: surfaceFor(material),
+            },
+          ];
+        });
+      } else surface = surfaceFor(node.material);
     }
     let trs: GlbMeshNode["trs"];
     if (animatedNodes.has(indices.get(node)!)) {
@@ -264,6 +286,7 @@ export function exportMeshSceneGlb(
           ? readCamera(node, root)
           : undefined,
       surface,
+      draws,
       instances: options.instances?.get(node),
       skin,
       name: node.name || undefined,

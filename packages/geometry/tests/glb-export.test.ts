@@ -654,3 +654,43 @@ it("validates typed instance streams when exporting a mesh hierarchy directly", 
   ] as const)
     expect(() => encode(new Map([[key, stream]]))).toThrow(RangeError);
 });
+
+it("slices shared index accessors and widens high nonindexed point ranges", () => {
+  const geom = new BufferGeometry({
+    positions: new Float32Array(65537 * 3),
+    mode: "points",
+  });
+  geom.setDrawRange(65535, 2);
+  const large = json(exportGeometryGlb(geom));
+  expect(large.accessors.at(-1)).toMatchObject({
+    count: 2,
+    componentType: 5125,
+  });
+  geom.setDrawRange(0, Number.NaN);
+  expect(() => exportGeometryGlb(geom)).toThrow(/integral/);
+  const lines = new BufferGeometry({
+    positions: new Float32Array(12),
+    indices: Uint16Array.of(0, 2, 1, 3),
+    mode: "lines",
+  });
+  lines.setDrawRange(1, 3);
+  const doc = json(
+    exportMeshHierarchyGlb(
+      [
+        {
+          geometry: lines,
+          draws: [
+            { start: 0, count: 4 },
+            { start: 2, count: 2 },
+          ],
+        },
+      ],
+      [0],
+    ),
+  );
+  expect(doc.meshes[0].primitives).toHaveLength(2);
+  expect(doc.accessors.slice(-2)).toMatchObject([
+    { byteOffset: 2, count: 2 },
+    { byteOffset: 4, count: 2 },
+  ]);
+});

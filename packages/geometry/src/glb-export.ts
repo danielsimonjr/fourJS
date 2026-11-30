@@ -1,5 +1,9 @@
 import { cloneJsonValue } from "@fourjs/core";
-import type { BufferGeometry } from "./buffer-geometry.js";
+import {
+  geometryPrimitiveRange,
+  type GeometryDrawRange,
+  type BufferGeometry,
+} from "./buffer-geometry.js";
 
 import { encodeRgbaPng } from "./glb-png.js";
 
@@ -7,6 +11,7 @@ type Stream = Float32Array | Uint16Array | Uint32Array;
 
 interface Accessor {
   bufferView: number;
+  byteOffset?: number;
   componentType: number;
   count: number;
   type: "SCALAR" | "VEC2" | "VEC3" | "VEC4" | "MAT4";
@@ -228,6 +233,10 @@ export interface GlbMeshNode {
     readonly attributes: ReadonlyMap<string, Float32Array | Uint32Array>;
   };
   readonly surface?: GlbSurface;
+  /** Material-group draws in submission order. An empty list exports only the node transform. */
+  readonly draws?: readonly (Readonly<GeometryDrawRange> & {
+    readonly surface?: GlbSurface;
+  })[];
   readonly camera?: GlbCamera;
   readonly light?: GlbPunctualLight;
   readonly skin?: GlbSkin;
@@ -335,15 +344,29 @@ export function exportMeshHierarchyGlb(
   // A shared stream must be emitted once if any draw uses it. An unused native
   // colour stream need not meet glTF's tighter normalized range constraints.
   const coloredGeometries = new Set<BufferGeometry>();
-  for (const { geometry, surface } of nodes) {
-    if (geometry?.colors && surface?.vertexColors !== false)
-      coloredGeometries.add(geometry);
-  }
+  const drawsByNode = nodes.map(({ geometry, surface, draws }) => {
+    if (!geometry) return [];
+    if (!geometry.drawCount)
+      throw new RangeError("A glTF mesh needs at least one primitive.");
+    const authored = draws ?? [{ start: 0, count: Infinity, surface }];
+    return authored.flatMap((draw) => {
+      const range = geometryPrimitiveRange(geometry, draw);
+      if (!range.count) return [];
+      if (geometry.colors && draw.surface?.vertexColors !== false)
+        coloredGeometries.add(geometry);
+      if (
+        Object.values(draw.surface?.textures ?? {}).some(
+          (slot) =>
+            slot && !(slot.texCoord === 1 ? geometry.uvs1 : geometry.uvs),
+        )
+      )
+        throw new RangeError("Textured glTF geometry requires UV coordinates.");
+      return [{ ...range, surface: draw.surface }];
+    });
+  });
 
   /** Encodes shared geometry streams exactly once. */
   function primitiveFor(geometry: BufferGeometry) {
-    if (geometry.drawCount === 0)
-      throw new RangeError("A glTF mesh needs at least one primitive.");
     const attributes: Record<string, number> = {
       POSITION: append(geometry.positions, 3, true),
     };
@@ -481,7 +504,7 @@ export function exportMeshHierarchyGlb(
   >();
   const meshIndices = new Map<
     BufferGeometry,
-    Map<GlbSurface | undefined, number>
+    Map<GlbSurface | GlbMeshNode["draws"], number>
   >();
   function instanceAttributes(
     instances: NonNullable<GlbMeshNode["instances"]>,
@@ -853,7 +876,8 @@ export function exportMeshHierarchyGlb(
   const skins: { joints: readonly number[]; inverseBindMatrices: number }[] =
     [];
   const skinIndices = new Map<GlbSkin, number>();
-  const encodedNodes = nodes.map((node) => {
+  const encodedNodes = nodes.map((node, index) => {
+    const draws = drawsByNode[index];
     let light: number | undefined;
     if (node.light) {
       validateLight(node.light);
@@ -868,17 +892,8 @@ export function exportMeshHierarchyGlb(
       cameras.push(node.camera);
     }
     let skin: number | undefined;
-    if (
-      node.geometry &&
-      Object.values(node.surface?.textures ?? {}).some(
-        (slot) =>
-          slot &&
-          !(slot.texCoord === 1 ? node.geometry!.uvs1 : node.geometry!.uvs),
-      )
-    )
-      throw new RangeError("Textured glTF geometry requires UV coordinates.");
     const joints = node.geometry?.joints;
-    if (node.skin) {
+    if (node.skin && draws.length) {
       const rig = node.skin;
       if (
         !joints ||
@@ -916,42 +931,64 @@ export function exportMeshHierarchyGlb(
         });
         skinIndices.set(rig, skin);
       }
-    } else if (joints || node.geometry?.weights)
+    } else if (draws.length && (joints || node.geometry?.weights))
       throw new RangeError("Skinned geometry requires a scene skeleton.");
     let mesh: number | undefined;
-    if (node.geometry) {
+    if (node.geometry && draws.length) {
+      const source = node.geometry;
+      const key = node.draws ?? node.surface;
       let instances = meshIndices.get(node.geometry);
       if (!instances) {
         instances = new Map();
         meshIndices.set(node.geometry, instances);
       }
-      mesh = instances.get(node.surface);
+      mesh = instances.get(key);
       if (mesh === undefined) {
         let geometry = primitiveCache.get(node.geometry);
         if (!geometry) {
           geometry = primitiveFor(node.geometry);
           primitiveCache.set(node.geometry, geometry);
         }
-        let material = node.surface ? surfaces.get(node.surface) : undefined;
-        if (node.surface && material === undefined) {
-          material = materials.length;
-          materials.push(encodeSurface(node.surface));
-          surfaces.set(node.surface, material);
-        }
-        let attributes = geometry.attributes;
-        if (
-          node.surface?.vertexColors === false &&
-          attributes.COLOR_0 !== undefined
-        ) {
-          attributes = { ...attributes };
-          delete attributes.COLOR_0;
-        }
-        mesh = meshes.length;
-        meshes.push({
-          name: node.name,
-          primitives: [{ ...geometry, attributes, material }],
+        const shared = geometry;
+        const primitives = draws.map(({ start, count, surface }) => {
+          let material = surface && surfaces.get(surface);
+          if (surface && material === undefined) {
+            material = materials.length;
+            materials.push(encodeSurface(surface));
+            surfaces.set(surface, material);
+          }
+          let attributes = shared.attributes;
+          if (
+            surface?.vertexColors === false &&
+            attributes.COLOR_0 !== undefined
+          ) {
+            attributes = { ...attributes };
+            delete attributes.COLOR_0;
+          }
+          let indices = shared.indices;
+          if (count !== source.drawCount) {
+            if (indices !== undefined) {
+              const accessor = accessors[indices];
+              indices = accessors.length;
+              accessors.push({
+                ...accessor,
+                byteOffset: start * (accessor.componentType === 5123 ? 2 : 4),
+                count,
+              });
+            } else {
+              const sequential =
+                start + count <= 65535
+                  ? new Uint16Array(count)
+                  : new Uint32Array(count);
+              for (let i = 0; i < count; i++) sequential[i] = start + i;
+              indices = append(sequential, 1);
+            }
+          }
+          return { ...shared, attributes, indices, material };
         });
-        instances.set(node.surface, mesh);
+        mesh = meshes.length;
+        meshes.push({ name: node.name, primitives });
+        instances.set(key, mesh);
       }
     }
     if (
@@ -972,6 +1009,7 @@ export function exportMeshHierarchyGlb(
       throw new RangeError("Invalid glTF node matrix.");
     if (
       node.weights &&
+      (draws.length || !node.geometry) &&
       (mesh === undefined ||
         node.weights.length !== meshes[mesh].primitives[0].targets?.length ||
         node.weights.some((v) => !Number.isFinite(v)))
@@ -979,7 +1017,7 @@ export function exportMeshHierarchyGlb(
       throw new RangeError("Invalid glTF node morph weights.");
     const extensions: Record<string, unknown> = {};
     if (light !== undefined) extensions[LIGHTS_EXTENSION] = { light };
-    if (node.instances) {
+    if (node.instances && (draws.length || !node.geometry)) {
       extensions[instancingExtension] = {
         attributes: instanceAttributes(node.instances, mesh !== undefined),
       };
@@ -998,7 +1036,7 @@ export function exportMeshHierarchyGlb(
       matrix: node.matrix,
       ...node.trs,
       children: node.children?.length ? node.children : undefined,
-      weights: node.weights,
+      weights: mesh === undefined ? undefined : node.weights,
     };
   });
   // Each serialized node must be reachable once from the scene roots.
