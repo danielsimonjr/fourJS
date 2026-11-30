@@ -1,3 +1,4 @@
+import { exrPlanes, planeRow, type ExrPlane } from "./exr-layout.js";
 import { FourError } from "@fourjs/core";
 import { decodeExrHuffman, encodeExrHuffman } from "./exr-huffman.js";
 
@@ -83,39 +84,32 @@ function wavelet(
 function transferChannels(
   raw: Uint8Array,
   words: Uint16Array,
-  width: number,
-  rows: number,
-  sizes: readonly number[],
+  planes: readonly ExrPlane[],
   decode: boolean,
 ) {
-  const view = new DataView(raw.buffer, raw.byteOffset, raw.byteLength),
-    line = raw.length / rows;
-  let channel = 0,
-    offset = 0;
-  for (const size of sizes) {
-    const rowWords = (width * size) / 2;
-    for (let y = 0; y < rows; y++) {
-      const src = y * line + channel,
+  const view = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
+  let offset = 0;
+  for (const plane of planes) {
+    const rowWords = (plane.width * plane.size) / 2;
+    for (let y = 0; y < plane.rows; y++) {
+      const src = planeRow(plane, y),
         dst = offset + y * rowWords;
       for (let x = 0; x < rowWords; x++) {
         if (decode) view.setUint16(src + x * 2, words[dst + x], true);
         else words[dst + x] = view.getUint16(src + x * 2, true);
       }
     }
-    channel += width * size;
-    offset += rows * rowWords;
+    offset += plane.rows * rowWords;
   }
 }
 function transformChannels(
   words: Uint16Array,
-  width: number,
-  rows: number,
-  sizes: readonly number[],
+  planes: readonly ExrPlane[],
   max: number,
   decode: boolean,
 ) {
   let offset = 0;
-  for (const size of sizes) {
+  for (const { width, rows, size } of planes) {
     const stride = size / 2;
     for (let j = 0; j < stride; j++)
       wavelet(words, offset + j, width, rows, stride, max >= 16384, decode);
@@ -136,9 +130,7 @@ function makeLut(bitmap: Uint8Array, reverse: boolean) {
 /** Decodes mixed HALF, FLOAT and UINT channel planes from one PIZ scanline block. */
 export function decodeExrPiz(
   bytes: Uint8Array,
-  width: number,
-  rows: number,
-  sizes: readonly number[],
+  planes: readonly ExrPlane[],
   rawSize: number,
 ) {
   if (bytes.length < 8) invalid();
@@ -155,12 +147,12 @@ export function decodeExrPiz(
     words = new Uint16Array(rawSize / 2),
     raw = new Uint8Array(rawSize);
   decodeExrHuffman(bytes.subarray(8 + count), words);
-  transformChannels(words, width, rows, sizes, max, true);
+  transformChannels(words, planes, max, true);
   for (let i = 0; i < words.length; i++) {
     if (words[i] > max) invalid();
     words[i] = lut[words[i]];
   }
-  transferChannels(raw, words, width, rows, sizes, true);
+  transferChannels(raw, words, planes, true);
   return raw;
 }
 /** Encodes mixed-width EXR samples and returns the source when packing is larger. */
@@ -171,9 +163,15 @@ export function encodeExrPiz(
   sizes: readonly number[],
 ) {
   if (raw.length <= 28) return raw;
+  const planes = exrPlanes(
+    width,
+    rows,
+    0,
+    sizes.map((size) => ({ size, xSampling: 1, ySampling: 1 })),
+  );
   const words = new Uint16Array(raw.length / 2),
     bitmap = new Uint8Array(8192);
-  transferChannels(raw, words, width, rows, sizes, false);
+  transferChannels(raw, words, planes, false);
   for (const w of words) bitmap[w >> 3] |= 1 << (w & 7);
   bitmap[0] &= 254;
   let first = 8191,
@@ -188,7 +186,7 @@ export function encodeExrPiz(
   if (prefix >= raw.length) return raw;
   const { lut, max } = makeLut(bitmap, false);
   for (let i = 0; i < words.length; i++) words[i] = lut[words[i]];
-  transformChannels(words, width, rows, sizes, max, false);
+  transformChannels(words, planes, max, false);
   const packed = encodeExrHuffman(words, raw.length - prefix);
   if (!packed || prefix + packed.length >= raw.length) return raw;
   const out = new Uint8Array(prefix + packed.length),

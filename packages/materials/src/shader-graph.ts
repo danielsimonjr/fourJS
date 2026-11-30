@@ -74,6 +74,13 @@ export type ShaderDomain = "surface" | "screen";
  */
 export type ShaderAttributeName = "position" | "normal" | "uv" | "color";
 
+/** Type and input stepping for an application-defined numeric surface input. */
+export interface ShaderCustomAttribute {
+  readonly name: string;
+  readonly type: "float" | "vec2" | "vec3" | "vec4";
+  readonly rate: "vertex" | "instance";
+}
+
 /**
  * The unary operators (§60), closed — see the module header.
  *
@@ -153,11 +160,14 @@ export type ShaderNode =
       readonly name: string;
     }
   | { readonly kind: "attribute"; readonly name: ShaderAttributeName }
+  | ({ readonly kind: "customAttribute" } & ShaderCustomAttribute)
   | {
       readonly kind: "texture";
       readonly dimension?: ShaderTextureReflection["dimension"];
       readonly name: string;
       readonly uv: ShaderNodeId;
+      readonly level?: ShaderNodeId;
+      readonly bias?: ShaderNodeId;
     }
   /** Projects an object-space position and normal onto a view-oriented capture sphere. */
   | {
@@ -310,6 +320,8 @@ export interface ShaderReflection {
   readonly uniforms: readonly ShaderUniformReflection[];
   readonly textures: readonly ShaderTextureReflection[];
   readonly attributes: readonly ShaderAttributeName[];
+  /** Named numeric inputs reachable from surface outputs, ordered by first declaration. */
+  readonly customAttributes?: readonly ShaderCustomAttribute[];
   /** Storage buffers the live graph reads, first-appearance order (§82). */
   readonly storage: readonly ShaderStorageReflection[];
   /** Light-block members the live graph reads, first-appearance order (§68). */
@@ -486,6 +498,8 @@ export function forEachShaderNodeReference(
       return;
     case "texture":
       visit(node.uv);
+      if (node.level !== undefined) visit(node.level);
+      if (node.bias !== undefined) visit(node.bias);
       return;
     case "compose":
       for (const part of node.parts) {
@@ -780,6 +794,24 @@ function analyzeGraph(
         types.push("vec2");
         break;
       }
+      case "customAttribute": {
+        if (graph.domain !== "surface")
+          refuse(index, "Custom attributes require a surface graph.");
+        if (
+          !IDENTIFIER_PATTERN.test(node.name) ||
+          node.name.includes("__") ||
+          node.name.length > 64 ||
+          Object.hasOwn(SHADER_ATTRIBUTE_TYPES, node.name)
+        )
+          refuse(index, "Invalid custom attribute name.");
+        if (
+          !["float", "vec2", "vec3", "vec4"].includes(node.type) ||
+          (node.rate !== "vertex" && node.rate !== "instance")
+        )
+          refuse(index, "Invalid custom attribute type or input rate.");
+        types.push(node.type);
+        break;
+      }
       case "attribute": {
         const attributeType = SHADER_ATTRIBUTE_TYPES[node.name];
         if (typeof attributeType !== "string") {
@@ -809,6 +841,14 @@ function analyzeGraph(
           );
         }
         requireReference(node.uv, index, "texture uv");
+        if (node.level !== undefined && node.bias !== undefined)
+          refuse(index, "texture level and bias are mutually exclusive");
+        const lod = node.level ?? node.bias;
+        if (lod !== undefined) {
+          requireReference(lod, index, "texture level or bias");
+          if (types[lod] !== "float")
+            refuse(index, "texture level or bias must be float");
+        }
         const dimension = node.dimension ?? "2d";
         if (
           !["2d", "array", "cube", "3d"].includes(dimension) ||
@@ -1108,15 +1148,17 @@ function analyzeGraph(
       ? nodes.map(() => false)
       : markReachable(nodes, offset, defines);
 
-  // The MVP emits `positionOffset` in the vertex stage, where a texture
-  // sample has no implicit derivatives — rejected here, at setup, rather than
-  // left to a driver's discretion inside a frame.
+  // Vertex sampling requires an explicit level because derivatives are fragment-only.
   for (let index = 0; index < nodes.length; index += 1) {
-    if (offsetReachable[index] && nodes[index].kind === "texture") {
+    const node = nodes[index];
+    if (
+      offsetReachable[index] &&
+      node.kind === "texture" &&
+      node.level === undefined
+    ) {
       refuse(
         index,
-        "texture nodes cannot feed positionOffset at this tier (the " +
-          "displacement runs in the vertex stage)",
+        "implicit and biased texture nodes cannot feed positionOffset (the vertex stage requires an explicit mip level)",
       );
     }
     if (
@@ -1140,6 +1182,7 @@ function analyzeGraph(
   const seenUniforms = new Set<string>();
   const seenTextures = new Map<string, ShaderTextureReflection["dimension"]>();
   const seenAttributes = new Set<ShaderAttributeName>();
+  const customAttributes = new Map<string, ShaderCustomAttribute>();
   const storage: ShaderStorageReflection[] = [];
   const lights: ShaderLightMember[] = [];
   const seenStorage = new Set<string>();
@@ -1165,6 +1208,22 @@ function analyzeGraph(
             : { name: node.name, dimension },
         );
       }
+    } else if (node.kind === "customAttribute") {
+      const existing = customAttributes.get(node.name);
+      if (
+        existing &&
+        (existing.type !== node.type || existing.rate !== node.rate)
+      )
+        refuse(
+          index,
+          "Conflicting custom attribute declarations for " + node.name,
+        );
+      if (!existing)
+        customAttributes.set(node.name, {
+          name: node.name,
+          type: node.type,
+          rate: node.rate,
+        });
     } else if (node.kind === "attribute" && !seenAttributes.has(node.name)) {
       seenAttributes.add(node.name);
       attributes.push(node.name);
@@ -1192,7 +1251,16 @@ function analyzeGraph(
   }
 
   return {
-    reflection: { uniforms, textures, attributes, storage, lights },
+    reflection: {
+      uniforms,
+      textures,
+      attributes,
+      storage,
+      lights,
+      ...(customAttributes.size
+        ? { customAttributes: [...customAttributes.values()] }
+        : {}),
+    },
     nodeTypes: types,
     colorReachable,
     offsetReachable,

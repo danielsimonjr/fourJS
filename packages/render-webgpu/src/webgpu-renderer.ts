@@ -1,3 +1,4 @@
+import { materialBlend } from "./wgpu-pipeline-cache.js";
 import {
   isViewMirrored,
   renderItemFace,
@@ -1903,6 +1904,9 @@ export class WebgpuRenderer implements Renderer {
 
       for (let index = 0; index < viewItems.length; index += 1) {
         const item = viewItems[index];
+        const blendMode = item.material?.blendMode;
+        if (typeof blendMode === "object")
+          pass.setBlendConstant!(blendMode.gpuConstant);
         this.#pipelineRequest.face = renderItemFace(item, viewMirrored);
         if (itemScissorActive) {
           pass.setScissorRect(
@@ -2517,10 +2521,7 @@ export class WebgpuRenderer implements Renderer {
             record.colorBuffer !== null;
           request.vertexColors = vertexColors;
           request.map = useMap;
-          request.blend =
-            !opticalPass && material.transparent === true
-              ? (material.blendMode ?? "normal")
-              : "none";
+          request.blend = opticalPass ? "none" : materialBlend(material);
           // A pass with no depth attachment normalizes both depth bits off
           // (`depth: false` targets, WP-R1.6): the pipeline omits its
           // depth-stencil state either way, and the normalization keeps
@@ -2859,10 +2860,7 @@ export class WebgpuRenderer implements Renderer {
         );
         request.vertexColors = vertexColors;
         request.map = useMap;
-        request.blend =
-          material.transparent === true
-            ? (material.blendMode ?? "normal")
-            : "none";
+        request.blend = materialBlend(material);
         // Normalized off on a depthless pass (WP-R1.6) — the shaded arm's note.
         request.depthTest = depthFormat !== null && materialDepthTest(material);
         request.depthWrite =
@@ -3916,10 +3914,7 @@ export class WebgpuRenderer implements Renderer {
       map: useMap,
       normals,
       shadow: receiving,
-      blend:
-        material.transparent === true
-          ? (material.blendMode ?? "normal")
-          : "none",
+      blend: materialBlend(material),
       depthTest: depthFormat !== null && materialDepthTest(material),
       polygonOffset: polygonBias(
         material.polygonOffset,
@@ -4590,10 +4585,7 @@ export class WebgpuRenderer implements Renderer {
       map: mapGroup !== null,
       // §55's pipeline blends by construction, so a sprite batch does too;
       // an unlit batch blends only when its material asks (§57).
-      blend:
-        batch.kind === "sprite" || material.transparent === true
-          ? (material.blendMode ?? "normal")
-          : "none",
+      blend: materialBlend(material, batch.kind === "sprite"),
       // Normalized off on a depthless pass (WP-R1.6) — the shaded arm's note.
       depthTest: depthFormat !== null && materialDepthTest(material),
       polygonOffset: polygonBias(material.polygonOffset, topology, depthFormat),

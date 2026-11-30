@@ -1,3 +1,4 @@
+import { exrPlanes, planeRow, type ExrPlane } from "./exr-layout.js";
 import { readBoundedBytes } from "./bounded-body.js";
 import { decodeExrPiz, encodeExrPiz } from "./exr-piz.js";
 import { decodeFloat16, encodeFloat16, FourError } from "@fourjs/core";
@@ -60,7 +61,28 @@ interface Channel {
   type: number;
   size: number;
   component: number;
+  xSampling: number;
+  ySampling: number;
   perceptuallyLinear: boolean;
+}
+/** Solves the white point's barycentric coordinates in the primary triangle,
+ * then scales by each primary's y coordinate to obtain its luminance weight. */
+function chromaWeights(view: DataView, at: number) {
+  const xy = Array.from({ length: 8 }, (_, i) =>
+    view.getFloat32(at + 4 * i, true),
+  );
+  const [rx, ry, gx, gy, bx, by, wx, wy] = xy;
+  const area = (rx - bx) * (gy - by) - (ry - by) * (gx - bx);
+  const r = ((wx - bx) * (gy - by) - (wy - by) * (gx - bx)) / area;
+  const g = ((rx - bx) * (wy - by) - (ry - by) * (wx - bx)) / area;
+  const weights = [
+    (r * ry) / wy,
+    (g * gy) / wy,
+    ((1 - r - g) * by) / wy,
+  ] as const;
+  if (!weights.every(Number.isFinite) || weights[1] === 0)
+    reject("Invalid OpenEXR chromaticities for luminance reconstruction.");
+  return weights;
 }
 function parseHeader(bytes: Uint8Array, layer: string, working: number) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -126,17 +148,24 @@ function parseHeader(bytes: Uint8Array, layer: string, working: number) {
       reject("Invalid OpenEXR channel list.");
     names.add(name);
     const type = view.getInt32(at, true);
+    const xSampling = view.getInt32(at + 8, true),
+      ySampling = view.getInt32(at + 12, true);
     if (
       type < 0 ||
       type > 2 ||
-      view.getInt32(at + 8, true) !== 1 ||
-      view.getInt32(at + 12, true) !== 1
+      xSampling < 1 ||
+      ySampling < 1 ||
+      dataWindow[0] % xSampling ||
+      dataWindow[1] % ySampling ||
+      (dataWindow[2] - dataWindow[0] + 1) % xSampling ||
+      (dataWindow[3] - dataWindow[1] + 1) % ySampling ||
+      (version & 0x200 && (xSampling !== 1 || ySampling !== 1))
     )
       reject("Unsupported OpenEXR channel type or sampling.");
     const perceptuallyLinear = bytes[at + 4] !== 0;
     at += 16;
     let component = -1;
-    for (const [i, key] of ["R", "G", "B", "A", "Y"].entries())
+    for (const [i, key] of ["R", "G", "B", "A", "Y", "RY", "BY"].entries())
       if (name === prefix + key) component = i;
     if (component >= 0 && type === 0)
       reject("Expected half or float OpenEXR color channels.");
@@ -144,6 +173,8 @@ function parseHeader(bytes: Uint8Array, layer: string, working: number) {
       type,
       size: type === 1 ? 2 : 4,
       component,
+      xSampling,
+      ySampling,
       perceptuallyLinear,
     });
   }
@@ -151,7 +182,16 @@ function parseHeader(bytes: Uint8Array, layer: string, working: number) {
   const has = (key: string) => names.has(prefix + key);
   const rgb = has("R") || has("G") || has("B");
   if (!rgb && !has("Y")) reject("OpenEXR layer needs RGB or luminance.");
-  if (rgb) for (const c of channels) if (c.component === 4) c.component = -1;
+  const chroma =
+    !rgb && has("RY") && has("BY")
+      ? fields.has("chromaticities")
+        ? chromaWeights(view, field("chromaticities", "chromaticities", 32).at)
+        : ([0.2126, 0.7152, 0.0722] as const)
+      : undefined;
+  for (const c of channels) {
+    if (chroma && c.component >= 4) c.component -= 4;
+    else if (c.component > 4 || (rgb && c.component === 4)) c.component = -1;
+  }
   let tiles;
   if (version & 0x200) {
     const desc = field("tiles", "tiledesc", 9).at;
@@ -170,6 +210,7 @@ function parseHeader(bytes: Uint8Array, layer: string, working: number) {
     table,
     view,
     tiles,
+    chroma,
   };
 }
 async function inflateBlock(
@@ -204,27 +245,32 @@ async function inflateBlock(
 /** PXR24 predicts successive channel words and stores their differences in high-to-low byte planes. */
 async function decodePxr24(
   packed: Uint8Array,
-  width: number,
+  planes: readonly ExrPlane[],
   rows: number,
+  blockY: number,
   channels: readonly Channel[],
   rawSize: number,
 ) {
-  const bytesPerPixel = channels.reduce(
-    (sum, c) => sum + (c.type === 2 ? 3 : c.size),
+  const predictedSize = planes.reduce(
+    (sum, p, i) =>
+      sum + p.width * p.rows * (channels[i].type === 2 ? 3 : p.size),
     0,
   );
-  const predicted = await inflateBlock(packed, width * rows * bytesPerPixel);
+  const predicted = await inflateBlock(packed, predictedSize);
   const result = new Uint8Array(rawSize);
   const view = new DataView(result.buffer);
   let input = 0,
     output = 0;
   for (let row = 0; row < rows; row++) {
-    for (const channel of channels) {
-      const planes = channel.type === 2 ? 3 : channel.size;
+    for (let i = 0; i < channels.length; i++) {
+      const channel = channels[i],
+        width = planes[i].width;
+      if ((blockY + row) % channel.ySampling) continue;
+      const bytePlanes = channel.type === 2 ? 3 : channel.size;
       let pixel = 0;
       for (let x = 0; x < width; x++) {
         let difference = 0;
-        for (let plane = 0; plane < planes; plane++) {
+        for (let plane = 0; plane < bytePlanes; plane++) {
           difference = (difference << 8) | predicted[input + plane * width + x];
         }
         // FLOAT preserves the high 24 bits. UINT and HALF preserve every bit.
@@ -234,7 +280,7 @@ async function decodePxr24(
         else view.setUint32(output, pixel, true);
         output += channel.size;
       }
-      input += width * planes;
+      input += width * bytePlanes;
     }
   }
   return result;
@@ -243,18 +289,19 @@ async function decodePxr24(
 /** B44 stores channels separately and codes HALF samples in 4 by 4 tiles. */
 function decodeB44(
   packed: Uint8Array,
-  width: number,
-  rows: number,
+  planes: readonly ExrPlane[],
   channels: readonly Channel[],
-  rowSize: number,
+  rawSize: number,
   flatBlocks: boolean,
 ) {
-  const result = new Uint8Array(rowSize * rows);
-  const view = new DataView(result.buffer);
-  const block = new Uint16Array(16);
-  let input = 0,
-    channelOffset = 0;
-  for (const channel of channels) {
+  const result = new Uint8Array(rawSize),
+    view = new DataView(result.buffer),
+    block = new Uint16Array(16);
+  let input = 0;
+  for (let i = 0; i < channels.length; i++) {
+    const channel = channels[i],
+      plane = planes[i],
+      { width, rows } = plane;
     const lineBytes = width * channel.size;
     if (channel.type !== 1) {
       if (lineBytes * rows > packed.length - input)
@@ -262,7 +309,7 @@ function decodeB44(
       for (let y = 0; y < rows; y++) {
         result.set(
           packed.subarray(input, input + lineBytes),
-          y * rowSize + channelOffset,
+          planeRow(plane, y),
         );
         input += lineBytes;
       }
@@ -305,7 +352,7 @@ function decodeB44(
                     : 0;
               }
               view.setUint16(
-                (y + dy) * rowSize + channelOffset + 2 * (x + dx),
+                planeRow(plane, y + dy) + 2 * (x + dx),
                 half,
                 true,
               );
@@ -314,7 +361,6 @@ function decodeB44(
         }
       }
     }
-    channelOffset += lineBytes;
   }
   if (input !== packed.length) reject("Trailing bytes in OpenEXR B44 block.");
   return result;
@@ -374,6 +420,7 @@ export function createExrLoader(
         table,
         view,
         tiles,
+        chroma,
       } = parseHeader(bytes, layer, working);
       const [x0, y0, x1, y1] = dataWindow,
         width = x1 - x0 + 1,
@@ -385,8 +432,7 @@ export function createExrLoader(
           : compression === 3 || compression === 5
             ? 16
             : 1);
-      const blockWidth = tiles?.width ?? width,
-        pixelBytes = channels.reduce((n, c) => n + c.size, 0);
+      const blockWidth = tiles?.width ?? width;
       const levels = [];
       let count = 0,
         levelWidth = width,
@@ -406,13 +452,22 @@ export function createExrLoader(
         levelHeight = Math.max(1, round(levelHeight / 2));
       }
       const headerSize = tiles ? 20 : 8;
-      const rawMax =
-          Math.min(width, blockWidth) * pixelBytes * Math.min(height, lines),
+      const rawMax = channels.reduce(
+          (n, c) =>
+            n +
+            c.size *
+              (Math.min(width, blockWidth) / c.xSampling) *
+              Math.ceil(Math.min(height, lines) / c.ySampling),
+          0,
+        ),
         payload = table + 8 * count;
       if (payload > bytes.length) reject("Truncated OpenEXR offset table.");
       bounded(
         width * height * 16 +
           count * 9 +
+          (channels.some((c) => c.ySampling > 1)
+            ? channels.length * Math.min(height, lines) * 4
+            : 0) +
           (compression ? rawMax * 4 : 0) +
           (compression === 4 ? 1024 * 1024 : 0),
         working,
@@ -459,13 +514,16 @@ export function createExrLoader(
         seen[index] = 1;
         const columns = Math.min(blockWidth, level.width - x0Block),
           rows = Math.min(lines, level.height - y),
-          rowSize = columns * pixelBytes,
-          rawSize = rowSize * rows,
+          planes = exrPlanes(columns, rows, y, channels),
+          rawSize = planes.reduce(
+            (sum, p) => sum + p.size * p.width * p.rows,
+            0,
+          ),
           size = view.getUint32(offset + headerSize - 4, true),
           start = offset + headerSize;
         if (
           start + size > (offsets[i + 1] ?? bytes.length) ||
-          !size ||
+          (!size && rawSize !== 0) ||
           size > rawSize ||
           (!compression && size !== rawSize)
         )
@@ -479,25 +537,25 @@ export function createExrLoader(
               raw = decodeRle(packed, rawSize);
               break;
             case 4:
-              raw = decodeExrPiz(
-                packed,
-                columns,
-                rows,
-                channels.map((c) => c.size),
-                rawSize,
-              );
+              raw = decodeExrPiz(packed, planes, rawSize);
               break;
             case 5:
-              raw = await decodePxr24(packed, columns, rows, channels, rawSize);
+              raw = await decodePxr24(
+                packed,
+                planes,
+                rows,
+                y,
+                channels,
+                rawSize,
+              );
               break;
             case 6:
             case 7:
               raw = decodeB44(
                 packed,
-                columns,
-                rows,
+                planes,
                 channels,
-                rowSize,
+                rawSize,
                 compression === 7,
               );
               break;
@@ -510,11 +568,12 @@ export function createExrLoader(
         for (let row = 0; row < rows; row++) {
           const base = ((height - 1 - y - row) * width + x0Block) * 4;
           for (const c of channels) {
+            if (c.ySampling > 1 && (y + row) % c.ySampling) continue;
             if (c.component < 0) {
-              at += columns * c.size;
+              at += (columns / c.xSampling) * c.size;
               continue;
             }
-            for (let x = 0; x < columns; x++) {
+            for (let x = 0; x < columns; x += c.xSampling) {
               const value =
                 c.type === 1
                   ? decodeFloat16(source.getUint16(at, true))
@@ -522,14 +581,39 @@ export function createExrLoader(
               at += c.size;
               const dst = base + 4 * x;
               if (c.component === 4) {
-                data[dst] = value;
-                data[dst + 1] = value;
-                data[dst + 2] = value;
+                data[dst] = data[dst + 1] = data[dst + 2] = value;
               } else data[dst + c.component] = value;
             }
           }
         }
       }
+      // Expand only sampled channels. Ordinary full-resolution RGB images keep
+      // their original one-write-per-sample decode path, including tiled images.
+      for (const c of channels) {
+        if (c.component < 0 || (c.xSampling === 1 && c.ySampling === 1))
+          continue;
+        const component = c.component === 4 ? 0 : c.component;
+        for (let y = 0; y < height; y++) {
+          const dstRow = (height - 1 - y) * width;
+          const srcRow = dstRow + (y % c.ySampling) * width;
+          for (let x = 0; x < width; x++) {
+            const dst = 4 * (dstRow + x) + component;
+            const value =
+              data[4 * (srcRow + x - (x % c.xSampling)) + component];
+            data[dst] = value;
+            if (c.component === 4) data[dst + 1] = data[dst + 2] = value;
+          }
+        }
+      }
+      if (chroma)
+        for (let i = 0; i < data.length; i += 4) {
+          const Y = data[i],
+            R = Y * (1 + data[i + 1]),
+            B = Y * (1 + data[i + 2]);
+          data[i] = R;
+          data[i + 1] = (Y - chroma[0] * R - chroma[2] * B) / chroma[1];
+          data[i + 2] = B;
+        }
       return {
         width,
         height,

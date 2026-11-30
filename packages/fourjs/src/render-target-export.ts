@@ -3,7 +3,10 @@ import { encodeFloat16 } from "@fourjs/core";
 import { srgbToLinear } from "@fourjs/math";
 import type { Renderer, RenderTarget } from "@fourjs/render";
 
-async function readTarget(
+/** Captures attachment metadata before asynchronous readback.
+ * @internal
+ */
+export async function readTarget(
   renderer: Pick<Renderer, "readPixels">,
   target: RenderTarget,
 ) {

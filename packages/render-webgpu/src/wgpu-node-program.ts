@@ -122,6 +122,7 @@ import {
   type RenderItem,
   type RenderStatistics,
   type ShaderAttributeName,
+  type ShaderCustomAttribute,
   type ShaderDomain,
   type ShaderGraph,
   type ShaderGraphAnalysis,
@@ -148,6 +149,8 @@ import { EFFECT_PASS_VERTEX_COUNT } from "./wgpu-effect.js";
 import { NORMAL_BUFFER_LAYOUT } from "./wgpu-lit.js";
 import {
   blendStateFor,
+  blendKey,
+  materialBlend,
   depthCompareFor,
   depthKey,
   materialDepthTest,
@@ -231,6 +234,7 @@ export interface EmittedWgslNodeShader {
   /** Reachable sampler names, reflection order (§33). */
   readonly textures: readonly string[];
   readonly viewDimensions?: readonly string[];
+  readonly vertexTextures?: readonly number[];
   /**
    * The vertex streams a surface pipeline binds, **in slot order** —
    * `"position"` always first, then whichever of `"normal"`/`"uv"`/`"color"`
@@ -238,6 +242,8 @@ export interface EmittedWgslNodeShader {
    * triangle comes from the vertex index).
    */
   readonly vertexStreams: readonly ShaderAttributeName[];
+  /** Named inputs following the built-in vertex streams in declaration order. */
+  readonly customAttributes?: readonly ShaderCustomAttribute[];
   /** Storage buffers read (§82), reflection order; bound as read-only storage. */
   readonly storage: readonly ShaderStorageReflection[];
   /** The bind group the storage buffers occupy (`@binding(i)`), or `null`. */
@@ -421,6 +427,39 @@ function builtinCall(
   return `${op}(${left}, ${right})`;
 }
 
+/** Uploaded float data and the immutable source identity used to retire it. */
+interface NamedStreamRecord {
+  source: NonNullable<ReturnType<NodeRenderItem["geometry"]["getAttribute"]>>;
+  gpu: GpuBuffer;
+  version: number;
+}
+
+/** Prefix user names to keep WGSL identifiers valid and cache identity rate-specific. */
+function customInputName(input: ShaderCustomAttribute): string {
+  return `attr_${input.rate}_${input.name}`;
+}
+
+const CUSTOM_WIDTH = { float: 1, vec2: 2, vec3: 3, vec4: 4 } as const;
+
+/** Custom shader locations follow position, color, UV and normal (0 through 3). */
+function customLayout(
+  input: ShaderCustomAttribute,
+  index: number,
+): GpuVertexBufferLayout {
+  const width = CUSTOM_WIDTH[input.type];
+  return {
+    arrayStride: width * 4,
+    stepMode: input.rate,
+    attributes: [
+      {
+        shaderLocation: index + 4,
+        offset: 0,
+        format: width === 1 ? "float32" : `float32x${width}`,
+      },
+    ],
+  };
+}
+
 /** The WGSL expression computing `node`, referencing locals `n<id>`. */
 function nodeExpression(
   node: ShaderNode,
@@ -436,14 +475,24 @@ function nodeExpression(
       return uniformReadExpression(node.type, context.uniformSlots[node.name]);
     case "matcapUv":
       return `matcapUv(n${String(node.position)}, n${String(node.normal)}, n${String(node.eye)})`;
+    case "customAttribute":
+      return (stage === "vertex" ? "" : "input.") + customInputName(node);
     case "attribute":
       return stage === "vertex"
         ? node.name
         : `input.${VARYING_NAMES[node.name]}`;
     case "texture": {
       const uv = `n${String(node.uv)}`;
+      const fn =
+        node.level !== undefined
+          ? "textureSampleLevel"
+          : node.bias !== undefined
+            ? "textureSampleBias"
+            : "textureSample";
+      const lod = node.level ?? node.bias;
+      const extra = lod === undefined ? "" : ", n" + String(lod);
       if (node.dimension === "array")
-        return `textureSample(t_${node.name}, s_${node.name}, ${uv}.xy, i32(round(${uv}.z)))`;
+        return `${fn}(t_${node.name}, s_${node.name}, ${uv}.xy, i32(round(${uv}.z))${extra})`;
       // Screen-domain samples flip `v` (module header: a sampled target
       // stores its picture top-down here); surface-domain samples do not.
       const coordinate =
@@ -455,7 +504,7 @@ function nodeExpression(
         const dims = "vec2<i32>(textureDimensions(t_sourceDepth))";
         return `vec4<f32>(textureLoad(t_sourceDepth,clamp(vec2<i32>(${coordinate}*vec2<f32>(${dims})),vec2<i32>(0),${dims}-vec2<i32>(1)),0))`;
       }
-      return `textureSample(t_${node.name}, s_${node.name}, ${coordinate})`;
+      return `${fn}(t_${node.name}, s_${node.name}, ${coordinate}${extra})`;
     }
     case "time":
       return context.timeExpression;
@@ -747,20 +796,41 @@ fn matcapUv(position:vec3<f32>, normal:vec3<f32>, eye:vec3<f32>)->vec2<f32> {
   }
   const vertexStreams = ATTRIBUTE_ORDER.filter((name) => declared.has(name));
 
+  const customAttributes = analysis.reflection.customAttributes ?? [];
+  const fragmentNames = new Set(
+    graph.nodes.flatMap((node, index) =>
+      analysis.colorReachable[index] && node.kind === "customAttribute"
+        ? [node.name]
+        : [],
+    ),
+  );
+  const customVaryings = customAttributes.filter((input) =>
+    fragmentNames.has(input.name),
+  );
   code += "\nstruct VertexOutput {\n";
   code += "  @builtin(position) position : vec4<f32>,\n";
   for (let index = 0; index < fragmentAttributes.length; index += 1) {
     const name = fragmentAttributes[index];
     code += `  @location(${String(index)}) ${VARYING_NAMES[name]} : ${VARYING_TYPES[name]},\n`;
   }
+  for (const [index, input] of customVaryings.entries()) {
+    code += `  @location(${String(fragmentAttributes.length + index)}) ${customInputName(input)} : ${WGSL_TYPES[input.type]},\n`;
+  }
   code += "};\n\n@vertex\nfn ";
   code += `${VERTEX_ENTRY_POINT}(\n`;
   code += vertexStreams
     .map((name) => `  ${ATTRIBUTE_DECLARATIONS[name]},`)
     .join("\n");
+  for (const [index, input] of customAttributes.entries()) {
+    code += `\n  @location(${String(index + 4)}) ${customInputName(input)} : ${WGSL_TYPES[input.type]},`;
+  }
   code += "\n) -> VertexOutput {\n  var output : VertexOutput;\n";
   for (const name of fragmentAttributes) {
     code += `  output.${VARYING_NAMES[name]} = ${name};\n`;
+  }
+  for (const input of customVaryings) {
+    const name = customInputName(input);
+    code += `  output.${name} = ${name};\n`;
   }
   const offset = graph.positionOffset;
   if (offset !== undefined) {
@@ -788,6 +858,7 @@ fn matcapUv(position:vec3<f32>, normal:vec3<f32>, eye:vec3<f32>)->vec2<f32> {
     uniforms: analysis.reflection.uniforms,
     textures,
     vertexStreams,
+    customAttributes,
     storage,
     storageGroup,
     usesLights,
@@ -796,6 +867,16 @@ fn matcapUv(position:vec3<f32>, normal:vec3<f32>, eye:vec3<f32>)->vec2<f32> {
     blockBytes,
     blockGroup: NODE_SURFACE_BLOCK_GROUP,
     viewDimensions,
+    vertexTextures: textures.flatMap((name, index) =>
+      graph.nodes.some(
+        (node, i) =>
+          node.kind === "texture" &&
+          node.name === name &&
+          analysis.offsetReachable[i],
+      )
+        ? [index]
+        : [],
+    ),
     textureGroup: textures.length > 0 ? NODE_SURFACE_TEXTURE_GROUP : null,
   };
 }
@@ -922,6 +1003,7 @@ interface NodeStorageGroup {
 
 /** One material's (or effect's) cached texture bind group. */
 interface NodeTextureGroup {
+  layout: GpuBindGroupLayout;
   /** The interleaved (view, sampler) identities the group was built over. */
   keys: object[];
   group: GpuBindGroup;
@@ -962,7 +1044,7 @@ interface NodeProgramRecord {
 /** The canonical key for one pipeline's state — fixed order, total (§33). */
 function nodePipelineKey(state: NodePipelineState): string {
   let key = [
-    state.blend,
+    blendKey(state.blend),
     depthKey(state.depthTest),
     state.depthWrite ? "dw" : "-",
     state.colorWrite ? "cw" : "-",
@@ -1011,6 +1093,11 @@ export class WgpuNodePipelineStore
   /** Storage-group layouts by buffer count (§82). */
   readonly #storageLayouts = new Map<number, GpuBindGroupLayout>();
 
+  /** Named streams are scoped to geometry ownership and released on replacement. */
+  readonly #customBuffers = new Map<
+    NodeRenderItem["geometry"],
+    Map<string, NamedStreamRecord>
+  >();
   /** GPU copies of storage buffers, keyed by the application's buffer. */
   readonly #storageBuffers = new Map<ShaderStorageBuffer, StorageRecord>();
 
@@ -1060,6 +1147,15 @@ export class WgpuNodePipelineStore
     this.#cursorBytes = 0;
     if (this.#disposed) {
       return false;
+    }
+    for (const [owner, inputs] of this.#customBuffers) {
+      for (const [name, entry] of inputs) {
+        if (owner.disposed || owner.getAttribute(name) !== entry.source) {
+          entry.gpu.destroy();
+          inputs.delete(name);
+        }
+      }
+      if (!inputs.size) this.#customBuffers.delete(owner);
     }
     let bytesPerView = 0;
     for (const item of items) {
@@ -1170,6 +1266,44 @@ export class WgpuNodePipelineStore
       }
     }
 
+    const customInputs = record.emitted.customAttributes ?? [];
+    let instances: number | undefined;
+    const namedBuffers: GpuBuffer[] = [];
+    for (const input of customInputs) {
+      const source = item.geometry.getAttribute(input.name);
+      if (
+        !source ||
+        source.rate !== input.rate ||
+        source.itemSize !== CUSTOM_WIDTH[input.type] ||
+        source.count === 0 ||
+        (source.rate === "vertex" && source.count !== item.geometry.vertexCount)
+      )
+        return frame.stencilReference;
+      if (source.rate === "instance")
+        instances = Math.min(instances ?? source.count, source.count);
+      let inputs = this.#customBuffers.get(item.geometry);
+      if (!inputs) {
+        inputs = new Map<string, NamedStreamRecord>();
+        this.#customBuffers.set(item.geometry, inputs);
+      }
+      let entry = inputs.get(input.name);
+      if (!entry || entry.source !== source) {
+        entry?.gpu.destroy();
+        const gpu = this.#host.device.createBuffer({
+          label: `fourJS:node-attribute:${input.name}`,
+          size: source.array.length * 4,
+          usage: GPU_BUFFER_USAGE.VERTEX | GPU_BUFFER_USAGE.COPY_DST,
+        });
+        entry = { source, gpu, version: -1 };
+        inputs.set(input.name, entry);
+      }
+      if (entry.version !== source.version) {
+        this.#host.device.queue.writeBuffer(entry.gpu, 0, source.toFloat32());
+        entry.version = source.version;
+      }
+      namedBuffers.push(entry.gpu);
+    }
+
     // 3. Pipeline — §57's state as identity, the unlit arm's readings.
     const clip = item.clip ?? null;
     const stencilRecord = frame.frameStencil
@@ -1178,10 +1312,7 @@ export class WgpuNodePipelineStore
         : material.stencil
       : undefined;
     const pipeline = this.#pipelineFor(record, {
-      blend:
-        material.transparent === true
-          ? (material.blendMode ?? "normal")
-          : "none",
+      blend: materialBlend(material),
       polygonOffset: polygonBias(
         material.polygonOffset,
         geometry.topology,
@@ -1271,7 +1402,8 @@ export class WgpuNodePipelineStore
       pass.setVertexBuffer(slot, this.#streamBuffer(geometry, stream));
       slot += 1;
     }
-    submitMeshDraw(pass, geometry, frame.statistics, undefined, item);
+    for (const buffer of namedBuffers) pass.setVertexBuffer(slot++, buffer);
+    submitMeshDraw(pass, geometry, frame.statistics, instances, item);
     this.#cursorBytes = cursor + record.strideBytes;
     return reference;
   }
@@ -1393,6 +1525,7 @@ export class WgpuNodePipelineStore
     this.#blockLayouts.clear();
     this.#textureLayouts.clear();
     this.#storageLayouts.clear();
+    this.#customBuffers.clear();
     this.#storageBuffers.clear();
     this.#buffer = null;
     this.#staging = new Float32Array(0);
@@ -1410,6 +1543,9 @@ export class WgpuNodePipelineStore
       record.screenBuffer?.destroy();
     }
     this.#buffer?.destroy();
+    for (const inputs of this.#customBuffers.values()) {
+      for (const entry of inputs.values()) entry.gpu.destroy();
+    }
     for (const stored of this.#storageBuffers.values()) {
       stored.gpu.destroy();
     }
@@ -1450,6 +1586,18 @@ export class WgpuNodePipelineStore
     let emitted: EmittedWgslNodeShader;
     try {
       emitted = emitShaderGraphWgsl(graph, authored, depthInput);
+      const named = emitted.customAttributes?.length ?? 0;
+      const limits = this.#host.device.limits;
+      if (
+        named &&
+        (emitted.vertexStreams.length + named >
+          (limits?.maxVertexBuffers ?? 8) ||
+          named + 4 > (limits?.maxVertexAttributes ?? 16))
+      ) {
+        throw new RangeError(
+          "Named vertex inputs exceed the device's vertex buffer or attribute limit.",
+        );
+      }
     } catch (error: unknown) {
       cache.set(graph, null);
       if (DEV) {
@@ -1510,6 +1658,7 @@ export class WgpuNodePipelineStore
             emitted.textures.length,
             -1,
             emitted.viewDimensions,
+            emitted.vertexTextures,
           ),
         );
       }
@@ -1542,9 +1691,10 @@ export class WgpuNodePipelineStore
             NODE_STRIDE_ALIGNMENT
           : 0,
       pipelineLayout,
-      vertexLayouts: emitted.vertexStreams.map(
-        (stream) => ATTRIBUTE_LAYOUTS[stream],
-      ),
+      vertexLayouts: [
+        ...emitted.vertexStreams.map((stream) => ATTRIBUTE_LAYOUTS[stream]),
+        ...(emitted.customAttributes ?? []).map(customLayout),
+      ],
       pipelines: new Map<string, GpuRenderPipeline>(),
       drawBindGroup: null,
       screenBuffer: null,
@@ -1682,19 +1832,29 @@ export class WgpuNodePipelineStore
     count: number,
     depthIndex = -1,
     viewDimensions?: readonly string[],
+    vertexTextures?: readonly number[],
   ): GpuBindGroupLayout {
     const key =
-      count + ":" + depthIndex + ":" + (viewDimensions?.join(",") ?? "");
+      count +
+      ":" +
+      depthIndex +
+      ":" +
+      (viewDimensions?.join(",") ?? "") +
+      ":" +
+      (vertexTextures?.join(",") ?? "");
     const existing = this.#textureLayouts.get(key);
     if (existing !== undefined) {
       return existing;
     }
     const entries = [];
     for (let index = 0; index < count; index += 1) {
+      const visibility =
+        GPU_SHADER_STAGE.FRAGMENT |
+        (vertexTextures?.includes(index) ? GPU_SHADER_STAGE.VERTEX : 0);
       entries.push(
         {
           binding: index * 2,
-          visibility: GPU_SHADER_STAGE.FRAGMENT,
+          visibility,
           texture: {
             sampleType: index === depthIndex ? "depth" : "float",
             viewDimension: viewDimensions?.[index] ?? "2d",
@@ -1702,7 +1862,7 @@ export class WgpuNodePipelineStore
         },
         {
           binding: index * 2 + 1,
-          visibility: GPU_SHADER_STAGE.FRAGMENT,
+          visibility,
           sampler: { type: "filtering" },
         },
       );
@@ -1919,6 +2079,7 @@ export class WgpuNodePipelineStore
       names.length,
       -1,
       record.emitted.viewDimensions,
+      record.emitted.vertexTextures,
     );
   }
 
@@ -1982,17 +2143,29 @@ export class WgpuNodePipelineStore
     count: number,
     depthIndex = -1,
     viewDimensions?: readonly string[],
+    vertexTextures?: readonly number[],
   ): GpuBindGroup {
+    const layout = this.#textureLayout(
+      count,
+      depthIndex,
+      viewDimensions,
+      vertexTextures,
+    );
     const cached = this.#textureGroups.get(owner);
-    if (cached !== undefined && this.#texturesUnchanged(cached, count)) {
+    if (
+      cached !== undefined &&
+      cached.layout === layout &&
+      this.#texturesUnchanged(cached, count)
+    ) {
       return cached.group;
     }
     const group = this.#host.device.createBindGroup({
       label: "fourJS:node-textures",
-      layout: this.#textureLayout(count, depthIndex, viewDimensions),
+      layout,
       entries: this.#textureBindGroupEntries(count),
     });
     this.#textureGroups.set(owner, {
+      layout,
       keys: pairScratch.slice(0, count * 2),
       group,
     });
