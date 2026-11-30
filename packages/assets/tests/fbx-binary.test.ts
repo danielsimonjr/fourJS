@@ -15,14 +15,16 @@ function fixture(version: number, compressed: boolean, coordType = "d") {
     return Buffer.concat([h, data]);
   };
   const array = (key: string, values: number[]) => {
-    const stride = key === "d" ? 8 : 4,
+    const stride = key === "d" || key === "l" ? 8 : 4,
       raw = Buffer.alloc(values.length * stride);
     values.forEach((v, i) =>
-      key === "d"
-        ? raw.writeDoubleLE(v, i * stride)
-        : key === "f"
-          ? raw.writeFloatLE(v, i * stride)
-          : raw.writeInt32LE(v, i * stride),
+      key === "l"
+        ? raw.writeBigInt64LE(BigInt(v), i * stride)
+        : key === "d"
+          ? raw.writeDoubleLE(v, i * stride)
+          : key === "f"
+            ? raw.writeFloatLE(v, i * stride)
+            : raw.writeInt32LE(v, i * stride),
     );
     const data = compressed ? deflateSync(raw) : raw;
     const h = Buffer.alloc(13);
@@ -76,6 +78,18 @@ function fixture(version: number, compressed: boolean, coordType = "d") {
         ["Model", [], []],
         mesh,
         [
+          "AnimationCurve",
+          [string("110"), string("curve")],
+          [
+            ["KeyTime", [array("l", [-46186158000, 0, 46186158000])], []],
+            ["KeyValueFloat", [array("f", [0, 4, 8])], []],
+          ],
+        ],
+        ["AnimationCurveNode", [string("111"), string("T")], []],
+        ["AnimationLayer", [string("112"), string("layer")], []],
+        ["AnimationStack", [string("113"), string("take\0\x01AnimStack")], []],
+
+        [
           "Texture",
           [string("101")],
           [["FileName", [string("fallback.png")], []]],
@@ -97,6 +111,19 @@ function fixture(version: number, compressed: boolean, coordType = "d") {
       "Connections",
       [],
       [
+        ["C", [string("OO"), string("112"), string("113")], []],
+        ["C", [string("OO"), string("111"), string("112")], []],
+        ["C", [string("OP"), string("110"), string("111"), string("d|X")], []],
+        [
+          "C",
+          [
+            string("OP"),
+            string("111"),
+            string("101"),
+            string("Lcl Translation"),
+          ],
+          [],
+        ],
         ["C", [string("OO"), string("102"), string("101")], []],
         [
           "C",
@@ -120,7 +147,11 @@ it.each([
     const {
       meshes: [mesh],
       textureBindings,
+      animations,
     } = await read(fixture(version, compressed, type));
+    expect(animations![0].name).toBe("take");
+    expect([...animations![0].tracks[0].axes[0]!.times]).toEqual([-1, 0, 1]);
+    expect([...animations![0].tracks[0].axes[0]!.values]).toEqual([0, 4, 8]);
     const texture = textureBindings.get("103")!.get("emissiveMap")!;
     expect(texture.filename).toBe("relative.png");
     expect(texture.content).toEqual(new Uint8Array([1, 2, 3]));
@@ -147,4 +178,29 @@ it("checks record and decoded-array extents", async () => {
     bad.writeUInt32LE(value, index + offset);
     await expect(read(bad)).rejects.toThrow();
   }
+});
+
+it("validates typed object IDs, geometry names, null records and property extents", async () => {
+  const original = fixture(7400, false);
+  const props = original.indexOf("Geometry") + 8;
+  const string = props + 9;
+  const name = original.indexOf("Texture") + 7;
+  const edits: [number, number, number, string][] = [
+    [23, 4, 8000, "version"],
+    [props, 1, 73, "identifier"],
+    [original.indexOf("KeyTime") + 7, 1, 105, "numeric property"],
+    [string, 1, 70, "geometry string"],
+    [string + 1, 4, 10000, "geometry string"],
+    [name, 1, 0, "model scalar"],
+    [name + 1, 4, 128, "scalar"],
+    [original.length - 9, 4, 1, "null record"],
+    [original.lastIndexOf("Objects"), 1, 88, "Missing FBX Objects"],
+  ];
+  for (const [offset, width, value, message] of edits) {
+    const b = Buffer.from(original);
+    b.writeUIntLE(value, offset, width);
+    await expect(read(b)).rejects.toThrow(message);
+  }
+  const short = original.subarray(0, original.length - 8);
+  await expect(read(short)).rejects.toThrow("Truncated FBX record");
 });
