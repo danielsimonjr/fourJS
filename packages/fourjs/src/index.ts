@@ -1,5 +1,11 @@
 export { instantiateMaterialXSurface } from "./materialx.js";
-export { instantiateLwo, type LwoInstance } from "./lwo.js";
+export type { LwoMaterialOptions } from "./lwo-material.js";
+export {
+  instantiateLwo,
+  createNativeLwoLoader,
+  type NativeLwoLoaderOptions,
+  type LwoInstance,
+} from "./lwo.js";
 export { ArrowGuide, type ArrowGuideOptions } from "./arrow-guide.js";
 export { instantiateFbx, type FbxInstance } from "./fbx.js";
 // The umbrella package (§98): one namespace per workspace package, plus the
@@ -326,6 +332,7 @@ export {
   type AudioConeGuideOptions,
 } from "./audio-cone-guide.js";
 export { TextureHelper } from "./texture-helper.js";
+export { MapControls, type MapControlSurface } from "./map-controls.js";
 export { TransformGizmo } from "./transform-gizmo.js";
 
-export { MapControls, type MapControlSurface } from "./map-controls.js";
+export { StaticBoxContact } from "@fourjs/input";

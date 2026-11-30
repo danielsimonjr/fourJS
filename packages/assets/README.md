@@ -152,7 +152,7 @@ including negatives, HDR, NaN and infinity, pass through without compositing
 or color-primary conversion.
 
 `await exportExr(image, { sampleType: "float", compression: "zip" })` returns
-an ArrayBuffer. The defaults are half and ZIP. Half export rejects finite
+an ArrayBuffer. Source texels may be Float32Array values or Uint16Array binary16 bit patterns. Half output preserves the original binary16 bits, including NaN payloads. The defaults are half and ZIP. Half export rejects finite
 values outside ±65504. The input file and decoded storage have independent
 `maximumBytes` and `maximumDecodedBytes` limits. Export bounds its worst-case
 uncompressed container with `maximumBytes` and temporary storage with

@@ -469,7 +469,11 @@ export type { GpuReadbackSourceOptions } from "./gpu-readback.js";
 export { DEFAULT_RASTER_MAXIMUM_BYTES } from "./raster-limits.js";
 export { createShaderSourceMap } from "@fourjs/materials";
 export type { ShaderSourceLocation, ShaderSourceMap } from "@fourjs/materials";
-export { ImageBitmapTexture, VideoTexture } from "./host-texture.js";
+export {
+  ImageBitmapTexture,
+  VideoFrameTexture,
+  VideoTexture,
+} from "./host-texture.js";
 export type {
   ImageReadSurface,
   HostTextureOptions,

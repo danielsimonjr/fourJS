@@ -1,9 +1,10 @@
+import type { StaticBoxContact } from "@fourjs/input";
 import {
   StaticTriangleIndex,
   StaticMeshContact,
   type TrianglePickSurface,
 } from "@fourjs/input";
-import { Capsule, Vector3, type Sphere } from "@fourjs/math";
+import { Box3, Capsule, Vector3, type Sphere } from "@fourjs/math";
 import type { Material } from "@fourjs/materials";
 import { Renderable } from "@fourjs/render";
 import { resolveWorldTransform, type Node } from "@fourjs/scene";
@@ -22,6 +23,7 @@ export interface SceneTriangleSource {
  * Rebuild after moving or deforming source meshes. Include a predicate to select collision surfaces.
  */
 export class SceneCollisionIndex {
+  readonly #box = new Box3();
   readonly #index: StaticTriangleIndex;
   readonly #origin = new Vector3();
   readonly #point = new Vector3();
@@ -118,6 +120,21 @@ export class SceneCollisionIndex {
     this.#capsule.axis.start.sub(this.#origin);
     this.#capsule.axis.end.sub(this.#origin);
     return this.#worldContact(out);
+  }
+  /** Writes the deepest individual contact and world-space plane witness. Ties prefer the lowest source face. */
+  intersectBox(box: Box3, out: StaticBoxContact): StaticBoxContact | null {
+    if (!this.#index.intersectBox(this.#localBox(box), out)) return null;
+    out.point.add(this.#origin);
+    return out;
+  }
+  /** Writes the r187 Octree's sequential translation. Touching counts as a hit with zero displacement. */
+  resolveBox(box: Box3, translation: Vector3): boolean {
+    return this.#index.resolveBox(this.#localBox(box), translation);
+  }
+  #localBox(box: Box3): Box3 {
+    this.#box.min.subVectors(box.min, this.#origin);
+    this.#box.max.subVectors(box.max, this.#origin);
+    return this.#box;
   }
   /** Tests a world-space sphere against the captured triangles. */
   intersectSphere(
