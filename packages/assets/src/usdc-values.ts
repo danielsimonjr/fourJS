@@ -19,6 +19,7 @@ export function crateValues(
     string = (i: number) => token(tableItem(strings, i));
   function decode(lo: number, hi: number, depth = 0): UsdValue {
     if (depth > 64) crateError("value nesting");
+    if (hi & 0x10000000) crateError("unsupported array edit");
     const type = (hi >>> 16) & 255,
       inline = !!(hi & 0x40000000),
       array = !!(hi & 0x80000000),

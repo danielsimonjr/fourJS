@@ -134,6 +134,7 @@ it("rejects invalid value references and unsupported compressed value codecs", (
     [],
   );
   const flags = (type: number, extra: number = 0) => (type << 16) | extra;
+  expect(() => d(8, flags(3, 0x10000000))).toThrow(/array edit/);
   expect(() => d(49, flags(9))).toThrow(/offset/);
   expect(() => d(0, flags(99))).toThrow(/unsupported/);
   expect(() => d(99, flags(11, 0x40000000))).toThrow(/index/);
@@ -148,4 +149,80 @@ it("rejects invalid value references and unsupported compressed value codecs", (
   v.setUint32(16, 8, true);
   v.setUint32(20, flags(46), true);
   expect(() => d(8, flags(46))).toThrow(/nesting/);
+});
+
+it("validates compressed topology tables even when all offsets fit within the file", async () => {
+  const u32 = (v: number) => [
+    v & 255,
+    (v >>> 8) & 255,
+    (v >>> 16) & 255,
+    v >>> 24,
+  ];
+  const u64 = (v: number) => [...u32(v), 0, 0, 0, 0];
+  const packed = (values: number[]) => {
+    const block = [0, Math.min(15, values.length) << 4];
+    if (values.length >= 15) block.push(values.length - 15);
+    block.push(...values);
+    return [...u64(block.length), ...block];
+  };
+  const ints = (values: number[]) => {
+    const codes = Array(Math.ceil(values.length / 4)).fill(255);
+    return packed([
+      ...u32(0),
+      ...codes,
+      ...values.flatMap((v, i) => u32(v - (values[i - 1] ?? 0))),
+    ]);
+  };
+  async function replace(name: string, payload: number[]) {
+    const original = fixture("quad.usdc"),
+      b = new Uint8Array(original.length + payload.length);
+    b.set(original);
+    b.set(payload, original.length);
+    const view = new DataView(b.buffer),
+      toc = view.getUint32(16, true);
+    for (let i = 0; i < view.getUint32(toc, true); i++) {
+      const at = toc + 8 + i * 32;
+      if (
+        new TextDecoder().decode(b.subarray(at, at + 16)).split("\0")[0] ===
+        name
+      ) {
+        view.setUint32(at + 16, original.length, true);
+        view.setUint32(at + 24, payload.length, true);
+        break;
+      }
+    }
+    return load(b);
+  }
+  await expect(
+    replace("TOKENS", [...u64(1), ...u64(2), ...packed([65])]),
+  ).rejects.toThrow(/payload/);
+  await expect(
+    replace("TOKENS", [...u64(1), ...u64(1), ...packed([65])]),
+  ).rejects.toThrow(/terminator/);
+  await expect(
+    replace("FIELDS", [...u64(1), ...ints([0]), ...packed([0])]),
+  ).rejects.toThrow(/representations/);
+  await expect(replace("PATHS", [...u64(0), ...u64(1)])).rejects.toThrow(
+    /count/,
+  );
+  const paths = (ids: number[], jumps: number[]) => [
+    ...u64(ids.length),
+    ...u64(ids.length),
+    ...ints(ids),
+    ...ints(ids.map(() => 0)),
+    ...ints(jumps),
+  ];
+  await expect(replace("PATHS", paths([0, 1], [8, -2]))).rejects.toThrow(
+    /traversal/,
+  );
+  await expect(replace("PATHS", paths([0, 0], [-1, -2]))).rejects.toThrow(
+    /index/,
+  );
+  await expect(replace("PATHS", paths([0], [-5]))).rejects.toThrow(/jump/);
+  await expect(replace("PATHS", paths([0, 1], [-2, -2]))).rejects.toThrow(
+    /unreachable/,
+  );
+  await expect(
+    replace("SPECS", [...u64(1), ...ints([0]), ...ints([0]), ...ints([12])]),
+  ).rejects.toThrow(/unsupported spec/);
 });
