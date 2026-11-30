@@ -38,6 +38,7 @@ interface Probe {
 
 declare global {
   interface Window {
+    compareSvgUses(): boolean;
     compareSvgGradientBake(): boolean;
     compareSvgGradientImport(): boolean;
     compareSvgStrokeImport(): boolean[];
@@ -186,4 +187,29 @@ window.compareSvgGradientBake = () => {
     material.dispose();
     return ok;
   });
+};
+
+window.compareSvgUses = () => {
+  const xml = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+ <g transform="translate(7 3)"><use href="#badge" transform="scale(2 3)" x=".2in" y="4" fill="blue"/>
+ <use xlink:href="#badge" x="5" fill="green"/></g>
+ <defs><g id="badge"><use href="#art" y="2"/></g><symbol id="art"><g transform="translate(1 4)">
+ <path d="M1 2L7 4L3 9Z"/><line x2="3" fill="red"/></g></symbol></defs></svg>`;
+  const actual = parseSvgDocument(xml).paths,
+    ref = new SVGLoader().parse(xml).paths;
+  return (
+    actual.length === 4 &&
+    actual.length === ref.length &&
+    ref.every((p, i) => {
+      const a = actual[i].path.polylines()[0].points,
+        b = p.subPaths[0].getPoints();
+      return (
+        actual[i].fill === (p.userData.style as { fill: string }).fill &&
+        a.every(
+          (v, j) =>
+            Math.abs(v.x - b[j].x) < 1e-5 && Math.abs(v.y - b[j].y) < 1e-5,
+        )
+      );
+    })
+  );
 };
