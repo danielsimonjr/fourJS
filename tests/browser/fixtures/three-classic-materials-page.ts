@@ -108,9 +108,23 @@ async function sample(gpu: boolean) {
         ["normal-back", sun, THREE.BackSide, Math.PI, 1],
         ["normal-double", sun, THREE.DoubleSide, Math.PI, -1],
         ["object-normal", sun, THREE.DoubleSide, Math.PI, -1],
+        ["tangent-normal", sun, THREE.FrontSide, 0, 1],
+        ["tangent-normal-back", sun, THREE.BackSide, Math.PI, 1],
+        ["tangent-normal-mirror", sun, THREE.DoubleSide, Math.PI, -1],
+        ["tangent-normal-negative", sun, THREE.FrontSide, 0, 1],
         ["bump", sun, THREE.FrontSide, 0, 1],
         ["bump-back", sun, THREE.BackSide, Math.PI, 1],
       ] as const) {
+        if (lightName.startsWith("tangent")) {
+          const handed = lightName.endsWith("negative") ? -1 : 1;
+          shape.setAttribute(
+            "tangent",
+            new THREE.Float32BufferAttribute(
+              Array.from({ length: uvs.count }, () => [0, 1, 0, handed]).flat(),
+              4,
+            ),
+          );
+        } else shape.deleteAttribute("tangent");
         material.normalMap = lightName.includes("normal") ? maps[1] : null;
         material.normalMapType =
           lightName === "object-normal"

@@ -185,12 +185,26 @@ function buildLighting(
         .multiply(g.uniform("normalScale", "vec2"))
         .multiply(face)
         .divide(magnitude);
-      normal = unit(
+      const derived = unit(
         tangent
           .multiply(scaled.swizzle("x"))
           .add(bitangent.multiply(scaled.swizzle("y")))
           .add(normal.multiply(sampled.swizzle("z"))),
       );
+      const x = unit(g.attribute("worldTangent")),
+        y = unit(g.attribute("worldBitangent"));
+      const strength = sampled
+        .swizzle("xy")
+        .multiply(g.uniform("normalScale", "vec2"));
+      const authored = unit(
+        x
+          .multiply(strength.swizzle("x"))
+          .add(y.multiply(strength.swizzle("y")))
+          .multiply(face)
+          .add(normal.multiply(sampled.swizzle("z"))),
+      );
+      g.define("geometryTangents", false);
+      normal = g.select("geometryTangents", authored, derived);
     }
   } else if (classic?.bumpMap) {
     const uv = coordinates("bumpMap"),

@@ -159,3 +159,5 @@ A surface graph can read `builder.faceDirection()` in its fragment output. It re
 Surface graphs read the second geometry UV set with `builder.attribute("uv1")`. Classic lighting accepts independent `textureCoordinates` entries for diffuse, emissive, specular, baked-light and ambient-occlusion maps, each selecting a UV channel and optional homogeneous UV matrix.
 
 SpriteMaterial accepts an `alphaCutoff` and `alphaHash` for color draws. Both use texture alpha multiplied by tint alpha and opacity. Hashing is anchored in the sprite’s local coordinates and uses the same derivative-scaled threshold as standard surfaces. Cutout and hashed sprites use individual draws and honor their transparent blend setting.
+
+Classic Lambert and Phong tangent-space normal maps use the geometry’s authored tangent direction and fourth-component handedness when present. Both raster backends transform the tangent and bitangent into world space per vertex and interpolate them across the face. Geometry without tangents uses the position and UV derivatives. A shared material selects the frame separately for each draw.

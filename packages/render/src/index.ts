@@ -280,6 +280,7 @@ export {
   SHADER_LIGHT_SLOTS,
   SHADER_VALUE_COMPONENTS,
   analyzeShaderGraph,
+  graphForTangentStream,
   forEachShaderNodeReference,
   integerSampleType,
   resolveShaderSelect,

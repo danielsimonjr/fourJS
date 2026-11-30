@@ -73,7 +73,13 @@ export type ShaderDomain = "surface" | "screen";
  * `"color"` stay rejected there — there is no mesh.
  */
 export type ShaderAttributeName =
-  "position" | "normal" | "uv" | "uv1" | "color";
+  | "position"
+  | "normal"
+  | "uv"
+  | "uv1"
+  | "color"
+  | "worldTangent"
+  | "worldBitangent";
 
 /** Type and input stepping for an application-defined numeric surface input. */
 export interface ShaderCustomAttribute {
@@ -440,6 +446,8 @@ export const SHADER_ATTRIBUTE_TYPES: Readonly<
   normal: "vec3",
   uv: "vec2",
   uv1: "vec2",
+  worldTangent: "vec3",
+  worldBitangent: "vec3",
   color: "vec4",
 });
 
@@ -1544,4 +1552,19 @@ export function freezeShaderGraph(graph: ShaderGraph): ShaderGraph {
     Object.freeze(graph.defines);
   }
   return Object.freeze(graph);
+}
+
+const tangentGraphs = new WeakMap<ShaderGraph, ShaderGraph>();
+/** Selects an authored tangent frame for surface graphs that request geometry-dependent normal mapping. */
+export function graphForTangentStream(
+  graph: ShaderGraph,
+  hasTangents: boolean,
+): ShaderGraph {
+  if (!hasTangents || graph.defines?.geometryTangents !== false) return graph;
+  let variant = tangentGraphs.get(graph);
+  if (!variant) {
+    variant = specializeShaderGraph(graph, { geometryTangents: true });
+    tangentGraphs.set(graph, variant);
+  }
+  return variant;
 }
