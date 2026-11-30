@@ -1845,19 +1845,21 @@ export class WebgpuRenderer implements Renderer {
       let lightBase = 0;
       if (hasLitItems) {
         lightBase = lightBlock * LIGHT_UNIFORM_STRIDE_BYTES;
-        const eye = camera.transform.worldMatrix.elements;
+        const orthographic = camera.projectionMatrix.elements[11] === 0;
+        const eyeBase = orthographic ? 8 : 12;
         writeLightUniforms(
           this.#lightsStaging,
           lightBlock * LIGHT_UNIFORM_STRIDE_FLOATS,
           sceneLights,
-          eye[12],
-          eye[13],
-          eye[14],
+          viewEye[eyeBase],
+          viewEye[eyeBase + 1],
+          viewEye[eyeBase + 2],
           environment?.intensity,
           this.#fog,
           environment?.texture.radianceMips?.length,
           environment?.orientation,
           wgpuClusters ? views.indexOf(view) : 0,
+          orthographic,
         );
         // §69's tail of the same block (WP-R1.7): the shadow matrix and
         // biases when a light casts, zeros when none does — written on every

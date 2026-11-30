@@ -267,7 +267,7 @@ const FRAME_BEFORE_R8: readonly string[] = [
   "uniform3fv(getUniformLocation#12, [0,0,0])",
   "uniform3fv(getUniformLocation#13, [0,0,0])",
   "uniform3fv(getUniformLocation#14, [0,0,0])",
-  "uniform3fv(getUniformLocation#15, [0,0,0])",
+  "uniform4fv(getUniformLocation#15, [1,1,1,1])",
   "uniformMatrix4fv(getUniformLocation#16, false, [1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1])",
   "uniformMatrix3fv(getUniformLocation#17, false, [1,0,0,0,1,0,0,0,1])",
   "uniform4fv(getUniformLocation#18, [1,1,1,1])",

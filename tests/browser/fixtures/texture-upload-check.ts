@@ -55,6 +55,22 @@ export function registerTextureUploadTest(): void {
       expect(Math.abs(value - expected[i])).toBeLessThanOrEqual(1),
     );
   });
+  test("matches six r187 street furniture surfaces", async ({ page }, info) => {
+    await loadProbe(page, "city-prop-page.ts", "[data-city-prop='ready']");
+    const rows = await page.evaluate(
+      (gpu) => window.cityPropProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    for (const row of rows) {
+      expect(row.pixels, row.role).toBeGreaterThan(50);
+      expect(row.mean, JSON.stringify(row)).toBeLessThan(9);
+      expect(row.shades, JSON.stringify(row)).toBeGreaterThan(1);
+      if (row.role === "signals") {
+        expect(row.refEmissive).toBeGreaterThan(10);
+        expect(Math.abs(row.emissive - row.refEmissive)).toBeLessThanOrEqual(4);
+      }
+    }
+  });
   test("renders scored concrete and granite street paving against r187", async ({
     page,
   }, info) => {
@@ -67,6 +83,30 @@ export function registerTextureUploadTest(): void {
       expect(row.covered).toBeGreaterThan(100);
       expect(row.shades).toBeGreaterThan(8);
       expect(row.error).toBeLessThan(8);
+    }
+  });
+  test("compares native city car paint, glass and lamps with r187", async ({
+    page,
+  }, info) => {
+    test.setTimeout(90000);
+    await loadProbe(page, "city-car-page.ts", "[data-city-car='ready']");
+    const rows = await page.evaluate(
+      (gpu) => window.cityCarProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    for (const row of rows) {
+      expect(row.shape / row.pixels, JSON.stringify(row)).toBeLessThan(0.005);
+      expect(row.pixels).toBeGreaterThan(600);
+      expect(row.error, JSON.stringify(row)).toBeLessThan(10);
+      if (!row.lit) {
+        expect(row.expectedBright).toBeGreaterThan(100);
+        expect(row.overlap, JSON.stringify(row)).toBeGreaterThan(
+          0.7 * row.expectedBright,
+        );
+        expect(row.overlap, JSON.stringify(row)).toBeGreaterThan(
+          0.7 * row.bright,
+        );
+      }
     }
   });
   test("renders detailed seeded skyscraper facades against r187", async ({
@@ -84,6 +124,25 @@ export function registerTextureUploadTest(): void {
       expect(row.dark).toBeGreaterThan(30);
       expect(row.light).toBeGreaterThan(40);
       expect(row.error, JSON.stringify(row)).toBeLessThan(9);
+    }
+  });
+  test("views furnished flats and shops from opposite sides of each pane against r187", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "skyscraper-page.ts", "[data-skyscraper='ready']");
+    const rows = await page.evaluate(
+      (gpu) => window.skyscraperProbe(gpu, true),
+      info.project.name === "webgpu",
+    );
+    for (const row of rows) {
+      expect(row.pixels).toBe(96 * 96);
+      expect(row.silhouette).toBe(0);
+      expect(row.colors).toBeGreaterThan(10);
+      expect(row.error, JSON.stringify(row)).toBeLessThan(4);
+      if (row.angle > 0) {
+        expect(row.change).toBeGreaterThan(20);
+        expect(Math.abs(row.change - row.referenceChange)).toBeLessThan(4);
+      }
     }
   });
   test("matches r187 seeded tree silhouettes and procedural bark", async ({

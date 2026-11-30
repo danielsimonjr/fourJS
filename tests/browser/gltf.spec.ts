@@ -26,6 +26,7 @@ import { fileURLToPath } from "node:url";
 
 import { expect, test } from "@playwright/test";
 import { build } from "vite";
+import { loadProbe } from "./fixtures/cube-background-check.js";
 
 /** Restates `PORT` in `playwright.config.ts` — the site whose origin is borrowed. */
 const PORT = 4173;
@@ -217,3 +218,22 @@ for (const [extension, suffix] of [
     },
   );
 }
+
+test("matches r187 mesh and texture extension writers on shared resources", async ({
+  page,
+}) => {
+  await loadProbe(
+    page,
+    "gltf-extension-writers.mjs",
+    "[data-resource-hooks='ready']",
+  );
+  const { expected, actual } = JSON.parse(
+    await page.locator("body").innerText(),
+  ) as { expected: unknown; actual: unknown };
+  expect(expected).toMatchObject({
+    calls: ["texture", "mesh"],
+    refs: [0, 0],
+    used: ["VENDOR_mesh", "VENDOR_pixels"],
+  });
+  expect(actual).toEqual(expected);
+});

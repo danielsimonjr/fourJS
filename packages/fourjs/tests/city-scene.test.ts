@@ -47,19 +47,24 @@ it("assembles seeded towers and street draws in r187 world-space, sharing and re
     ref.dispose();
   }
 });
-it("supports square corners, street-only curb removal and caller material failures", () => {
-  const options = { lotsX: 1, lotsZ: 1, blocksX: 1, blocksZ: 1 };
+it.each([
+  ["square corners", { curbRadius: 0 }, 2],
+  ["street-only curb removal", { curbHeight: 0 }, 0],
+] as const)("supports %s", (_, curb, count) => {
   const surface = new UnlitMaterial();
+  const city = createCity(
+    { lotsX: 1, lotsZ: 1, blocksX: 1, blocksZ: 1, ...curb },
+    () => surface,
+  );
   try {
-    const square = createCity({ ...options, curbRadius: 0 }, () => surface);
-    expect(square.root.children[1].children).toHaveLength(2);
-    square.dispose();
-    const level = createCity({ ...options, curbHeight: 0 }, () => surface);
-    expect(level.root.children[1].children).toHaveLength(0);
-    level.dispose();
+    expect(city.root.children[1].children).toHaveLength(count);
   } finally {
+    city.dispose();
     surface.dispose();
   }
+});
+it("reports caller material failures and the detailed tower limit", () => {
+  const options = { lotsX: 1, lotsZ: 1, blocksX: 1, blocksZ: 1 };
   expect(() =>
     createCity(options, () => {
       throw Error("surface");
@@ -93,4 +98,38 @@ it("uses physical pavement maps with metre-scaled UVs and releases them with the
   expect(texture.disposed).toBe(true);
   expect(granite.disposed).toBe(true);
   other.dispose();
+});
+
+it("shares role-specific physical maps and preserves the intensities of the two lit street fixtures", () => {
+  const city = createCity({
+    seed: 15,
+    lotsX: 2,
+    lotsZ: 1,
+    blocksX: 1,
+    blocksZ: 1,
+  });
+  const props = city.root.children.at(-1)!.children as Mesh<StandardMaterial>[];
+  try {
+    for (const key of [
+      "lights",
+      "signals",
+      "hydrants",
+      "benches",
+      "cans",
+      "trees",
+    ]) {
+      const mesh = props.find((n) => n.name === key)!;
+      const tex = mesh.material.map as Texture;
+      expect(tex.source.width).toBeLessThanOrEqual(512);
+      expect(mesh.geometry.uvs1?.length).toBe(mesh.geometry.vertexCount * 2);
+      expect(mesh.material.metalRoughnessMap).toBeTruthy();
+      if (key === "lights" || key === "signals") {
+        expect(mesh.material.emissive[0]).toBe(key === "lights" ? 60 : 18);
+        expect(mesh.geometry.indices).toBeTruthy();
+        expect(mesh.material.emissiveMap).toBeTruthy();
+      } else expect(mesh.geometry.indices).toBeUndefined();
+    }
+  } finally {
+    city.dispose();
+  }
 });
