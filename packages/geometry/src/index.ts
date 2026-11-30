@@ -240,6 +240,7 @@ export { mergeVertices } from "./merge-vertices.js";
 export {
   rollerCoasterShadowGeometry,
   rollerCoasterSkyGeometry,
+  rollerCoasterTreesGeometry,
 } from "./roller-coaster.js";
 export { TubeBrush } from "./tube-brush.js";
 export { fractureConvexHull } from "./convex-impact.js";

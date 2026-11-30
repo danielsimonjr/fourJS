@@ -51,3 +51,70 @@ it("matches every r187 sky vertex with a seeded source", () => {
   ref.dispose();
   sky.dispose();
 });
+
+it("matches terrain hits, crossed triangles and linear tree colors from r187", async () => {
+  const { PlaneGeometry, Mesh, MeshBasicMaterial } = await import("three");
+  const { TreesGeometry } = await import("three/addons/misc/RollerCoaster.js");
+  const { rollerCoasterTreesGeometry } = await import("../src/index.js");
+  const terrain = new PlaneGeometry(250, 300).rotateX(-Math.PI / 2);
+  const attr = terrain.attributes.position;
+  for (let i = 0; i < attr.count; i++)
+    attr.setY(i, 0.08 * attr.getX(i) - 0.04 * attr.getZ(i));
+  const mesh = new Mesh(terrain, new MeshBasicMaterial());
+  const draws = [];
+  let seed = 31;
+  const spy = vi.spyOn(Math, "random").mockImplementation(() => {
+    const v = (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32;
+    draws.push(v);
+    return v;
+  });
+  let ref;
+  try {
+    ref = new TreesGeometry(mesh);
+  } finally {
+    spy.mockRestore();
+  }
+  const hits = ref.attributes.position.count / 6;
+  expect(hits).toBeGreaterThan(0);
+  expect(hits).toBeLessThan(2000);
+  const values = draws.slice(-(4000 + 3 * hits));
+  let at = 0;
+  const result = rollerCoasterTreesGeometry(
+    (x, z) =>
+      Math.abs(x) <= 125 && Math.abs(z) <= 150 ? 0.08 * x - 0.04 * z : null,
+    () => values[at++],
+  );
+  expect(at).toBe(values.length);
+  expect(result.positions).toEqual(ref.attributes.position.array);
+  const rgb = ref.attributes.color.array;
+  for (let i = 0; i < result.vertexCount; i++) {
+    for (let c = 0; c < 3; c++)
+      expect(result.colors[i * 4 + c]).toBeCloseTo(rgb[i * 3 + c], 6);
+    expect(result.colors[i * 4 + 3]).toBe(1);
+  }
+  expect(
+    rollerCoasterTreesGeometry(
+      () => 51,
+      () => 0.5,
+      1,
+    ).vertexCount,
+  ).toBe(0);
+  expect(() =>
+    rollerCoasterTreesGeometry(
+      () => NaN,
+      () => 0.5,
+      1,
+    ),
+  ).toThrow();
+  expect(() =>
+    rollerCoasterTreesGeometry(
+      () => 0,
+      () => 0.5,
+      -1,
+    ),
+  ).toThrow();
+  ref.dispose();
+  result.dispose();
+  terrain.dispose();
+  mesh.material.dispose();
+});
