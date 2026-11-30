@@ -401,3 +401,5 @@ FBX `morphChannels` associates each mesh ID with its blend-shape channels. Each 
 FBX animation stacks expose the first connected layer's transform and blend-shape curves. Tracks retain their target object IDs, scalar values and independent axis times in seconds. Morph curve values use FBX percentages.
 
 FBX skins expose four normalized influences per original mesh control point and each joint’s authored TransformLink matrix. Native FBX instances expand influences at UV and material seams and use the live bone hierarchy to deform standard materials.
+
+glTF primitive records expose application vertex semantics such as `_TEMPERATURE` in `customAttributes`. The decoder retains signed or unsigned BYTE/SHORT storage, FLOAT storage, element width and the accessor’s normalization flag. Shared, interleaved and sparse accessors follow the same bounds and sparse expansion budgets as built-in vertex streams. A Draco decoder handling a compressed custom semantic returns that typed stream in its `customAttributes` map.

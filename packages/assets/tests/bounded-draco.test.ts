@@ -448,7 +448,7 @@ function compressed(
             extensions: {
               [EXT]: {
                 bufferView: 0,
-                attributes: { POSITION: POS_ID, TEXCOORD_0: UV_ID, _CUSTOM: 5 },
+                attributes: { POSITION: POS_ID, TEXCOORD_0: UV_ID, UNKNOWN: 5 },
               },
             },
           },
@@ -465,6 +465,67 @@ function compressed(
 const prim = (doc: Doc) => doc["meshes"][0].primitives[0];
 
 describe("glTF KHR_draco_mesh_compression", () => {
+  it("keeps a compressed application attribute in signed byte storage", async () => {
+    const doc = compressed((d) => {
+      d.accessors.push({
+        componentType: 5120,
+        type: "VEC3",
+        count: 3,
+        normalized: true,
+      });
+      prim(d).attributes._wind = 3;
+      prim(d).extensions[EXT].attributes._wind = 12;
+    });
+    const info = [...TRI_INFO, 12, 3, 4, 9];
+    info[2]++;
+    const dracoDecoder = await make({
+      info,
+      out: [
+        ...f32(POS),
+        ...f32(UV),
+        128,
+        0,
+        127,
+        1,
+        2,
+        3,
+        255,
+        254,
+        253,
+        ...u16([0, 1, 2]),
+      ],
+    });
+    const result = await load(doc, payload, { dracoDecoder });
+    expect(result.meshes[0].primitives[0].customAttributes).toEqual([
+      {
+        semantic: "_wind",
+        itemSize: 3,
+        normalized: true,
+        array: Int8Array.of(-128, 0, 127, 1, 2, 3, -1, -2, -3),
+      },
+    ]);
+    await refused(
+      () =>
+        load(doc, payload, {
+          dracoDecoder: () => ({
+            positions: Float32Array.from(POS),
+            vertexCount: 3,
+          }),
+        }),
+      /did not return custom/,
+    );
+    await refused(
+      () =>
+        load(doc, payload, {
+          dracoDecoder: () => ({
+            positions: Float32Array.from(POS),
+            vertexCount: 3,
+            customAttributes: new Map([["_wind", new Uint8Array(9)]]),
+          }),
+        }),
+      /differs from its accessor/,
+    );
+  });
   it("is bit-identical to the uncompressed fixture", async () => {
     const decode = await make();
     const reference = await load(uncompressed, uncompressedBin);
@@ -478,7 +539,7 @@ describe("glTF KHR_draco_mesh_compression", () => {
     expect([...(b.indices as Uint16Array)]).toEqual([
       ...(a.indices as Uint16Array),
     ]);
-    expect(viaDraco.ignored.some((one) => one.includes("_CUSTOM"))).toBe(true);
+    expect(viaDraco.ignored.some((one) => one.includes("UNKNOWN"))).toBe(true);
   });
 
   it("refuses a required extension without a decoder, and other extensions", async () => {

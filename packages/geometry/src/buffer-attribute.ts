@@ -23,6 +23,16 @@ interface AttributeHost {
 
 /** A tightly packed shader input. Integer storage can be normalized to [0,1] or [-1,1]. */
 export class BufferAttribute {
+  /** Optional source semantic retained when an external attribute needs a different native shader name. */
+  declare semantic?: string;
+  /** Whether a name can identify a custom input in both shader languages. */
+  static acceptsName(name: string): boolean {
+    return (
+      /^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(name) &&
+      !name.includes("__") &&
+      !["position", "normal", "uv", "color"].includes(name)
+    );
+  }
   /** Monotonic revision used by GPU uploads after in-place edits. */
   version = 0;
   readonly count: number;
@@ -67,11 +77,7 @@ export class BufferAttribute {
   attach(host: AttributeHost, name: string): void {
     if (host.disposed)
       throw new Error("Cannot attach an attribute to disposed geometry.");
-    if (
-      !/^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(name) ||
-      name.includes("__") ||
-      ["position", "normal", "uv", "color"].includes(name)
-    )
+    if (!BufferAttribute.acceptsName(name))
       throw new RangeError("Expected a distinct named shader input.");
     if (this.rate === "vertex" && this.count !== host.vertexCount)
       throw new RangeError("Vertex attribute count must match positions.");
@@ -95,12 +101,7 @@ export class BufferAttribute {
   clone(order?: Uint16Array | Uint32Array): BufferAttribute {
     const array = this.array;
     if (!order || this.rate === "instance")
-      return new BufferAttribute(
-        array.slice(),
-        this.itemSize,
-        this.normalized,
-        this.rate,
-      );
+      return this.withArray(array.slice());
     const Type = array.constructor as new (length: number) => AttributeArray;
     const expanded = new Type(order.length * this.itemSize);
     for (let i = 0; i < order.length; i++) {
@@ -110,12 +111,18 @@ export class BufferAttribute {
         i * this.itemSize,
       );
     }
-    return new BufferAttribute(
-      expanded,
+    return this.withArray(expanded);
+  }
+  /** Copies the stream declaration together with its external semantic. */
+  private withArray(array: AttributeArray): BufferAttribute {
+    const copy = new BufferAttribute(
+      array,
       this.itemSize,
       this.normalized,
       this.rate,
     );
+    copy.semantic = this.semantic;
+    return copy;
   }
 }
 
@@ -123,6 +130,10 @@ export class BufferAttribute {
 export class GeometryAttributes {
   readonly #streams = new Map<string, BufferAttribute>();
   byteLength = 0;
+  /** Enumerates named inputs in attachment order. */
+  entries(): MapIterator<[string, BufferAttribute]> {
+    return this.#streams.entries();
+  }
   /** Finds an input by its shader name. */
   get(name: string): BufferAttribute | undefined {
     return this.#streams.get(name);
