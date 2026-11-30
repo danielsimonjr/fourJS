@@ -132,7 +132,10 @@ export {
   resolveWorldTransforms,
 } from "./world-transforms.js";
 
-export { PlanarReflectionCamera } from "./planar-reflection.js";
+export {
+  PlanarReflectionCamera,
+  PlanarRefractionCamera,
+} from "./planar-reflection.js";
 export { StereoCamera, type StereoCameraOptions } from "./stereo-camera.js";
 export { walkAncestors, walkSubtree } from "./traversal.js";
 export {
