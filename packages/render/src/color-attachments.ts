@@ -2,6 +2,8 @@ import type { RenderTarget } from "./render-target.js";
 
 /** Paired GLSL ES 3.00 and WGSL fragments for one full-screen draw. Color outputs use consecutive locations starting at zero. */
 export interface AttachmentShader {
+  /** Optional mesh vertex stages. Position, normal, and UV inputs occupy locations 0, 1, and 2. WGSL uses entry point vs. */
+  readonly meshVertex?: { readonly glsl: string; readonly wgsl: string };
   /** Complete fragment shader with a main function. The vertex shader supplies bottom-left-origin `in vec2 uv`. */
   readonly glsl: string;
   /** Fragment module with `@fragment fn fs`. Location zero supplies bottom-left-origin vec2f UVs. */

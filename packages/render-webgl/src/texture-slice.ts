@@ -23,7 +23,7 @@ export function copyWebglTextureSlice(
   slice: TextureSlice,
 ): void {
   validateTextureSliceCopy(source, slice);
-  const { gl, targets, textures } = renderer[webglTargetResources]();
+  const [gl, targets, textures] = renderer[webglTargetResources]();
   if (!gl?.copyTexSubImage3D || !targets || !textures || renderer.contextLost)
     throw new Error("A live WebGL 2 texture copy context is required.");
   const oldRead = gl.getParameter(0x8caa) as GlFramebuffer | null,
@@ -122,7 +122,7 @@ export function readWebglTextureSlice(
   slice: TextureSlice,
 ): ArrayBuffer {
   const { width, height } = textureSliceSize(slice),
-    { gl, textures } = renderer[webglTargetResources]();
+    [gl, , textures] = renderer[webglTargetResources]();
   if (
     !gl?.framebufferTextureLayer ||
     !gl.readPixels ||

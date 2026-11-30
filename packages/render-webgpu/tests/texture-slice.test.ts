@@ -44,7 +44,7 @@ it("renders native array views and 3D depthSlices, preserves encoded rows and ha
   expect(() => copy(encoded)).toThrow(/live/);
   await expect(read(encoded)).rejects.toThrow(/live/);
   await withHostGpu(rec.gpu, () => renderer.initialize({ canvas: rec.canvas }));
-  const { device, targets, textures } = renderer[webgpuTargetResources]();
+  const [device, targets, textures] = renderer[webgpuTargetResources]();
   try {
     copy(volume);
     copy(volume);

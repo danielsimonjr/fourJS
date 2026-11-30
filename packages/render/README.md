@@ -128,6 +128,8 @@ data. Call `pass.render(renderer, [albedo, position])`, then sample each target'
 Both use bottom-left UV coordinates. Call `pass.dispose()` to release the compiled
 programs. The pass leaves depth and stencil contents available for later rendering.
 
+For indexed or nonindexed geometry, set `shader.meshVertex` to paired GLSL and WGSL vertex modules and pass a `BufferGeometry` as the third argument to `render`. Vertex locations 0, 1 and 2 carry local position, normal and UV. The shader should declare the streams present on the geometry and emit clip-space coordinates. Mesh draws retain existing colors outside their silhouette and leave depth untouched.
+
 ### Rendering texture array layers and volume slices
 
 Create a `TextureSliceTarget({ texture, layer, mipLevel })` for an RGBA8 or

@@ -3844,11 +3844,12 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
 
   /** Acquires native color resources for optional attachment passes. @internal */
   [webglTargetResources]() {
-    return {
-      gl: this.#gl,
-      targets: this.#renderTargets,
-      textures: this.#textures,
-    };
+    return [
+      this.#gl,
+      this.#renderTargets,
+      this.#textures,
+      this.#geometries,
+    ] as const;
   }
 
   /**

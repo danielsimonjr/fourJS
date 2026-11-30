@@ -34,7 +34,7 @@ export async function queryWebglBoundsVisibility(
   viewProjection: Matrix4,
   boxes: readonly Box3[],
 ): Promise<boolean[]> {
-  const { gl, targets } = renderer[webglTargetResources]();
+  const [gl, targets] = renderer[webglTargetResources]();
   const framebuffer = renderer.contextLost
     ? null
     : targets?.acquire(target)?.framebuffer;
