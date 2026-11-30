@@ -315,3 +315,4 @@ export {
   collectAudioConeGuide,
   type AudioConeGuideOptions,
 } from "./audio-cone-guide.js";
+export { TextureHelper } from "./texture-helper.js";
