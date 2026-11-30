@@ -209,6 +209,7 @@ export { loftGeometry, type LoftOptions } from "./loft.js";
 export {
   interleaveAttributes,
   deinterleaveAttribute,
+  remapVertexStream,
   type InterleavedVertices,
   type VertexArray,
   type VertexField,

@@ -104,3 +104,60 @@ export function deinterleaveAttribute(
   }
   return { array, width };
 }
+
+/** Gathers whole records in the requested order, preserving every field and padding byte. */
+export function remapVertexStream(
+  source: InterleavedVertices,
+  indices: ArrayLike<number>,
+): InterleavedVertices;
+/** Gathers individual vertex tuples, preserving scalar storage and repeated indices. */
+export function remapVertexStream(
+  source: VertexStream,
+  indices: ArrayLike<number>,
+): VertexStream;
+export function remapVertexStream(
+  source: InterleavedVertices | VertexStream,
+  indices: ArrayLike<number>,
+): InterleavedVertices | VertexStream {
+  const packed = "bytes" in source;
+  const stride = packed
+    ? source.stride
+    : source.width * source.array.BYTES_PER_ELEMENT;
+  const input = packed
+    ? source.bytes
+    : new Uint8Array(
+        source.array.buffer,
+        source.array.byteOffset,
+        source.array.byteLength,
+      );
+  if (!Number.isSafeInteger(stride) || stride <= 0 || input.length % stride) {
+    if (
+      packed &&
+      !stride &&
+      !source.fields.length &&
+      !input.length &&
+      !indices.length
+    )
+      return { ...source, bytes: new Uint8Array() };
+    throw new RangeError("Invalid vertex record stride.");
+  }
+  const count = input.length / stride;
+  const array = packed
+    ? new Uint8Array(indices.length * stride)
+    : new (source.array.constructor as VertexArrayType)(
+        indices.length * source.width,
+      );
+  const output = new Uint8Array(
+    array.buffer,
+    array.byteOffset,
+    array.byteLength,
+  );
+  for (let i = 0; i < indices.length; i++) {
+    const index = indices[i];
+    if (!Number.isSafeInteger(index) || index < 0 || index >= count)
+      throw new RangeError("Vertex index outside source stream.");
+    const start = index * stride;
+    output.set(input.subarray(start, start + stride), i * stride);
+  }
+  return packed ? { ...source, bytes: output } : { array, width: source.width };
+}

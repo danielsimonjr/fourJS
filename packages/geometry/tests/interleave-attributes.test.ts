@@ -1,3 +1,4 @@
+import { remapVertexStream } from "../src/interleave-attributes.js";
 import { expect, it } from "vitest";
 import {
   interleaveAttributes,
@@ -31,4 +32,26 @@ it("handles empty streams and refuses inconsistent layouts", () => {
   ).toThrow();
   expect(() => deinterleaveAttribute(p, 1)).toThrow();
   expect(() => deinterleaveAttribute({ ...p, stride: 1 }, 0)).toThrow();
+});
+
+it("gathers repeated records as one buffer and preserves row padding", () => {
+  const stream = { array: Int16Array.of(9, 8, 7, 6, 5, 4), width: 2 };
+  const packed = interleaveAttributes([
+    stream,
+    { array: Uint8Array.of(11, 22, 33), width: 1 },
+  ]);
+  packed.bytes[7] = 91;
+  const remapped = remapVertexStream(packed, [2, 0, 0]);
+  expect(remapped.fields).toBe(packed.fields);
+  expect([...deinterleaveAttribute(remapped, 0).array]).toEqual([
+    5, 4, 9, 8, 9, 8,
+  ]);
+  expect([...deinterleaveAttribute(remapped, 1).array]).toEqual([33, 11, 11]);
+  expect(remapped.bytes[15]).toBe(91);
+  expect(remapVertexStream(stream, [2, 0, 0])).toEqual(
+    deinterleaveAttribute(remapped, 0),
+  );
+  expect(() => remapVertexStream(stream, [-1])).toThrow(RangeError);
+  expect(() => remapVertexStream(stream, [3])).toThrow(RangeError);
+  expect(remapVertexStream(interleaveAttributes([]), []).bytes).toHaveLength(0);
 });
