@@ -110,6 +110,10 @@
  * never runs on a draw path. `resource-memory.ts` documents the design.
  */
 
+import type {
+  BufferAttribute,
+  GeometryAttributes,
+} from "./buffer-attribute.js";
 import { Vector3 } from "@fourjs/math";
 
 import {
@@ -342,8 +346,8 @@ function extraMorphBytes(
     for (const target of extra) {
       bytes +=
         target.positions.byteLength +
-        (target.normals?.byteLength ?? 0) +
-        (target.tangents?.byteLength ?? 0);
+        storageBytes(target.normals) +
+        storageBytes(target.tangents);
     }
   }
   return bytes;
@@ -373,6 +377,10 @@ function validateAttribute(
     // skipped rather than run for show.
     return;
   }
+  validateFinite(name, values);
+}
+
+function validateFinite(name: string, values: Float32Array): void {
   for (let i = 0; i < values.length; i += 1) {
     if (!Number.isFinite(values[i])) {
       throw new RangeError(
@@ -406,14 +414,7 @@ function validate(
         `multiple of 3; got ${String(positions.length)} (§53).`,
     );
   }
-  for (let i = 0; i < positions.length; i += 1) {
-    if (!Number.isFinite(positions[i])) {
-      throw new RangeError(
-        `Geometry position ${String(i)} is ${String(positions[i])}; positions ` +
-          "must be finite (§85: NaN and infinite values).",
-      );
-    }
-  }
+  validateFinite("positions", positions);
 
   const vertexCount = positions.length / 3;
   validateAttribute("normals", normals, 3, vertexCount, "§53, §68");
@@ -427,22 +428,16 @@ function validate(
 
   const size = primitiveSize(mode);
 
-  if (indices === undefined) {
-    if (vertexCount % size !== 0) {
-      throw new RangeError(
-        `A non-indexed "${mode}" geometry needs a multiple of ${String(size)} ` +
-          `vertices; got ${String(vertexCount)} (§85).`,
-      );
-    }
-    return;
-  }
-
-  if (indices.length % size !== 0) {
+  const count = indices?.length ?? vertexCount;
+  if (count % size !== 0) {
+    const stream = indices
+      ? "indices (§85: invalid geometry indices)"
+      : "vertices (§85)";
     throw new RangeError(
-      `An indexed "${mode}" geometry needs a multiple of ${String(size)} ` +
-        `indices; got ${String(indices.length)} (§85: invalid geometry indices).`,
+      `A "${mode}" geometry needs a multiple of ${String(size)} ${stream}; got ${String(count)}.`,
     );
   }
+  if (!indices) return;
   for (let i = 0; i < indices.length; i += 1) {
     if (indices[i] >= vertexCount) {
       throw new RangeError(
@@ -500,6 +495,12 @@ function copyVertexStream<T extends Float32Array | Uint16Array>(
   return result;
 }
 
+function storageBytes(
+  stream: { readonly byteLength: number } | undefined,
+): number {
+  return stream?.byteLength ?? 0;
+}
+
 /**
  * Vertex positions plus optional indices — the geometry every MVP-tier
  * renderable draws (§53).
@@ -516,6 +517,23 @@ function copyVertexStream<T extends Float32Array | Uint16Array>(
  * may point at one, and disposing it is the job of whoever created it (§83).
  */
 export class BufferGeometry extends Geometry {
+  /** Optional named vertex and instance inputs allocated on first attachment. */
+  declare attributes?: GeometryAttributes;
+  /** Attaches or replaces one typed input by shader name. */
+  setAttribute(name: string, attribute: BufferAttribute): this {
+    attribute.attach(this, name);
+    return this;
+  }
+  /** Returns the named vertex or instance stream, if bound. */
+  getAttribute(name: string): BufferAttribute | undefined {
+    return this.attributes?.get(name);
+  }
+  /** Detaches an optional shader input. */
+  deleteAttribute(name: string): this {
+    if (this.attributes?.delete(name)) this.markDirty();
+    return this;
+  }
+
   /** Authored groups in submission order for multi-material draws. */
   readonly groups: GeometryGroup[] = [];
   /** Index or vertex interval shared by all draws. */
@@ -589,6 +607,7 @@ export class BufferGeometry extends Geometry {
   constructor(options: BufferGeometryOptions) {
     super();
     const mode = options.mode ?? "triangles";
+    const vertexCount = options.positions.length / 3;
     validate(
       options.positions,
       options.normals,
@@ -606,28 +625,16 @@ export class BufferGeometry extends Geometry {
       options.tangents,
       options.tangents1,
       options.extraMorphTargets,
-      options.positions.length / 3,
+      vertexCount,
     );
     this.#tangents1 = options.tangents1;
     this.#extraMorphTargets = options.extraMorphTargets;
     this.#positions = options.positions;
     this.#normals = options.normals;
-    validateAttribute(
-      "uvs1",
-      options.uvs1,
-      2,
-      options.positions.length / 3,
-      "§53, §55",
-    );
+    validateAttribute("uvs1", options.uvs1, 2, vertexCount, "§53, §55");
     this.#uvs = options.uvs;
     this.#uvs1 = options.uvs1;
-    validateAttribute(
-      "tangents",
-      options.tangents,
-      4,
-      options.positions.length / 3,
-      "§53",
-    );
+    validateAttribute("tangents", options.tangents, 4, vertexCount, "§53");
     this.#tangents = options.tangents;
     this.#colors = options.colors;
     this.#joints = options.joints;
@@ -666,14 +673,16 @@ export class BufferGeometry extends Geometry {
   }
 
   set positions(value: Float32Array) {
+    const vertexCount = value.length / 3;
+    this.attributes?.validateCount(vertexCount);
     validateTangentTargets(
       this.#tangents,
       this.#tangents1,
       this.#extraMorphTargets,
-      value.length / 3,
+      vertexCount,
     );
-    validateAttribute("tangents", this.#tangents, 4, value.length / 3, "§53");
-    validateAttribute("uvs1", this.#uvs1, 2, value.length / 3, "§53, §55");
+    validateAttribute("tangents", this.#tangents, 4, vertexCount, "§53");
+    validateAttribute("uvs1", this.#uvs1, 2, vertexCount, "§53, §55");
     validate(
       value,
       this.#normals,
@@ -788,7 +797,7 @@ export class BufferGeometry extends Geometry {
     return this.#uvs1;
   }
   set uvs1(value: Float32Array | undefined) {
-    validateAttribute("uvs1", value, 2, this.#positions.length / 3, "§53, §55");
+    validateAttribute("uvs1", value, 2, this.vertexCount, "§53, §55");
     const before = this.byteLength;
     this.#uvs1 = value;
     this.#mutated(before);
@@ -983,7 +992,7 @@ export class BufferGeometry extends Geometry {
       value,
       this.vertexCount,
     );
-    validateExtraMorphs(value, this.#positions.length / 3);
+    validateExtraMorphs(value, this.vertexCount);
     const before = this.byteLength;
     this.#extraMorphTargets = value;
     this.#mutated(before);
@@ -1110,19 +1119,20 @@ export class BufferGeometry extends Geometry {
       return 0;
     }
     return (
+      storageBytes(this.attributes) +
       this.#positions.byteLength +
-      (this.#normals?.byteLength ?? 0) +
-      (this.#uvs?.byteLength ?? 0) +
-      (this.#uvs1?.byteLength ?? 0) +
-      (this.#tangents?.byteLength ?? 0) +
-      (this.#colors?.byteLength ?? 0) +
-      (this.#joints?.byteLength ?? 0) +
-      (this.#weights?.byteLength ?? 0) +
-      (this.#positions1?.byteLength ?? 0) +
-      (this.#normals1?.byteLength ?? 0) +
-      (this.#tangents1?.byteLength ?? 0) +
+      storageBytes(this.#normals) +
+      storageBytes(this.#uvs) +
+      storageBytes(this.#uvs1) +
+      storageBytes(this.#tangents) +
+      storageBytes(this.#colors) +
+      storageBytes(this.#joints) +
+      storageBytes(this.#weights) +
+      storageBytes(this.#positions1) +
+      storageBytes(this.#normals1) +
+      storageBytes(this.#tangents1) +
       extraMorphBytes(this.#extraMorphTargets) +
-      (this.#indices?.byteLength ?? 0)
+      storageBytes(this.#indices)
     );
   }
 
@@ -1257,23 +1267,15 @@ export class BufferGeometry extends Geometry {
 
     this.#boundsMin.set(minX, minY, minZ);
     this.#boundsMax.set(maxX, maxY, maxZ);
-    if (minX > maxX) {
-      // The empty box. Written explicitly rather than left to IEEE arithmetic,
-      // which would disagree with itself here: `(+∞ + −∞) / 2` is `NaN` but
-      // `|−∞ − +∞| / 2` is `+∞`, and a bound of infinite radius reads as
-      // "everywhere" to a culler — the one wrong answer that is never
-      // conservative in the safe direction.
-      this.#boundsCenter.set(Number.NaN, Number.NaN, Number.NaN);
-      this.#bounds.radius = Number.NaN;
-    } else {
-      const halfX = (maxX - minX) * 0.5;
-      const halfY = (maxY - minY) * 0.5;
-      const halfZ = (maxZ - minZ) * 0.5;
-      this.#boundsCenter.set(minX + halfX, minY + halfY, minZ + halfZ);
-      this.#bounds.radius = Math.sqrt(
-        halfX * halfX + halfY * halfY + halfZ * halfZ,
-      );
-    }
+    const halfX = (maxX - minX) * 0.5;
+    const halfY = (maxY - minY) * 0.5;
+    const halfZ = (maxZ - minZ) * 0.5;
+    this.#boundsCenter.set(minX + halfX, minY + halfY, minZ + halfZ);
+    // An empty box has a NaN center from the infinities above and no radius.
+    this.#bounds.radius =
+      minX > maxX
+        ? Number.NaN
+        : Math.sqrt(halfX * halfX + halfY * halfY + halfZ * halfZ);
     this.#boundsVersion = this.#version;
     return this.#bounds;
   }
@@ -1361,6 +1363,7 @@ export class BufferGeometry extends Geometry {
     }
     const before = this.byteLength;
     this.#disposed = true;
+    this.attributes = undefined;
     this.#positions = EMPTY_POSITIONS;
     this.#normals = undefined;
     this.#uvs = undefined;
@@ -1393,7 +1396,7 @@ export function copyGeometryStreams(
     width = 3,
   ): Float32Array | undefined =>
     source === undefined ? undefined : copy(source, width);
-  return new BufferGeometry({
+  const copyGeometry = new BufferGeometry({
     positions: copy(source.positions),
     normals: optional(source.normals),
     uvs: optional(source.uvs, 2),
@@ -1418,4 +1421,6 @@ export function copyGeometryStreams(
     indices,
     mode: source.mode,
   });
+  source.attributes?.copyTo(copyGeometry, order);
+  return copyGeometry;
 }
