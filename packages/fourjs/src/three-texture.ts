@@ -267,9 +267,15 @@ function createResource(
   }
   if (![301, 302].includes(mapping) || image.length !== 6)
     bad("cube mapping or face count");
-  const faces = image.map((face) =>
-    textureSource(face, { ...doc, flipY: doc.flipY ?? false }),
-  );
+  // ObjectLoader constructs a CubeTexture for face arrays even when individual faces are DataTextures.
+  const cubeOptions = {
+    magFilter: 1006,
+    minFilter: 1008,
+    generateMipmaps: true,
+    flipY: false,
+    ...doc,
+  };
+  const faces = image.map((face) => textureSource(face, cubeOptions));
   const first = faces[0],
     size = first.width;
   if (

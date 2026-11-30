@@ -142,3 +142,87 @@ it("binds a plain screen map and validates readable panorama storage", () => {
   ).toThrow(/readable/);
   empty.dispose();
 });
+
+it("accepts sparse scene settings and refuses incompatible source types, dimensions and rotations", () => {
+  const cube = new Texture({
+    width: 1,
+    height: 1,
+    dimension: "cube",
+    data: new Uint8Array(24),
+  });
+  const doc = {
+    object: {
+      type: "Scene",
+      uuid: "scene",
+      background: "live",
+      environment: "live",
+    },
+  };
+  const options = { resolveTexture: () => cube };
+  const model = parseThreeObject(doc, options);
+  expect(getEnvironmentLight(model.root)?.intensity).toBe(1);
+  expect(getCubeBackgroundSettings(model.root)?.blurriness).toBe(0);
+  model.dispose();
+  const invalid: unknown[] = [
+    {},
+    ["x", 0, 0],
+    [0, "y", 0],
+    [0, 0, "z"],
+    [0, 0, Infinity],
+    [0, 0, 0, 2],
+    [0, 0, 0, "XYZ", 0],
+  ];
+  for (const backgroundRotation of invalid)
+    expect(() =>
+      parseThreeObject(
+        { object: { ...doc.object, backgroundRotation } },
+        options,
+      ),
+    ).toThrow(/Euler/);
+  expect(() =>
+    parseThreeObject(
+      { object: { ...doc.object, backgroundBlurriness: 2 } },
+      options,
+    ),
+  ).toThrow(/blurriness/);
+  expect(() =>
+    parseThreeObject(
+      { object: { ...doc.object, backgroundIntensity: "1" } },
+      options,
+    ),
+  ).toThrow(/intensity/);
+  const rootOnly = parseThreeObject({
+    object: { type: "Scene", uuid: "x", background: null, environment: null },
+  });
+  rootOnly.dispose();
+  cube.dispose();
+  expect(() => parseThreeObject(doc, options)).toThrow(/Unresolved/);
+  const source = new T.DataTexture(Uint8Array.of(128), 1, 1, T.RedFormat);
+  source.mapping = T.EquirectangularReflectionMapping;
+  const red = new T.Scene();
+  red.environment = source;
+  expect(() => parseThreeObject(red.toJSON())).toThrow(/RGBA/);
+});
+
+it("decodes referenced cube face URLs in serialized order", () => {
+  const faces = Array.from({ length: 6 }, (_, i) => i + ".png");
+  const model = parseThreeObject(
+    {
+      textures: [{ uuid: "cube", image: "faces", mapping: 301 }],
+      images: [{ uuid: "faces", url: faces }],
+      object: { uuid: "s", type: "Scene", background: 0, environment: "cube" },
+    },
+    {
+      resolveImage: (url) => ({
+        width: 1,
+        height: 1,
+        data: Uint8Array.of(Number.parseInt(url) * 10, 0, 0, 255),
+      }),
+    },
+  );
+  const result = getEnvironmentLight(model.root)!.texture;
+  expect(result.data![0]).toBe(10);
+  expect(result.data![4]).toBe(0);
+  expect(getCubeBackgroundSettings(model.root)).toBeUndefined();
+  model.dispose();
+});
