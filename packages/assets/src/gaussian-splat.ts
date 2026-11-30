@@ -1,3 +1,4 @@
+import { readBoundedBytes } from "./bounded-body.js";
 import type { AssetLoader } from "./asset-manager.js";
 import {
   meshLoaderSettings,
@@ -22,13 +23,11 @@ export function createSplatLoader(
   return {
     name: "splat",
     async load(response) {
-      const buffer = await response.arrayBuffer(),
+      const buffer = await readBoundedBytes(response, maximumBytes, () => {
+          throw new RangeError("Invalid or oversized Gaussian splat payload.");
+        }),
         count = buffer.byteLength / 32;
-      if (
-        !Number.isInteger(count) ||
-        buffer.byteLength > maximumBytes ||
-        count * 40 > maximumDecodedBytes
-      )
+      if (!Number.isInteger(count) || count * 40 > maximumDecodedBytes)
         throw new RangeError("Invalid or oversized Gaussian splat payload.");
       const positions = new Float32Array(count * 3),
         covariances = new Float32Array(count * 6),

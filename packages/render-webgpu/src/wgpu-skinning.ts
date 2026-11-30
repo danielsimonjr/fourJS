@@ -1,4 +1,5 @@
 import { wgpuPrimitive } from "./wgpu-material-face.js";
+import { biasKey, biasState } from "./wgpu-depth-bias.js";
 import { createTargetPipeline } from "./wgpu-multisample.js";
 import { forwardClipZ, cameraDepthShader } from "./camera-depth.js";
 import { withSceneFog } from "./wgpu-fog.js";
@@ -534,6 +535,7 @@ function descriptorKey(
     descriptor.depthFormat ?? "-",
     descriptor.paletteTexture === true ? "pt" : "pu",
   ].join("|");
+  key += biasKey(descriptor.polygonOffset);
   const stencil = descriptor.stencil;
   if (stencil !== null) {
     key +=
@@ -959,6 +961,10 @@ class WgpuSkinnedProgramPair implements SkinnedPrograms {
         : {
             depthStencil: {
               format: descriptor.depthFormat,
+              ...biasState(
+                descriptor.polygonOffset,
+                this.#host.reversedDepthBuffer,
+              ),
               depthWriteEnabled: descriptor.depthWrite,
               depthCompare: depthCompareFor(
                 descriptor.depthTest,

@@ -581,6 +581,11 @@ export function registerGpuReadbackTest(): void {
       notequal: [1, 0, 1],
       gequal: [0, 1, 1],
       always: [1, 1, 1],
+      polygonPull: [1, 1, 0],
+      polygonPush: [1, 0, 0],
+      slopePull: [1, 1, 0],
+      slopePush: [1, 0, 0],
+      polygonOff: [1, 0, 0],
     })) {
       expect(result[func], func).toEqual({ color: expected, id: expected });
     }
@@ -1305,6 +1310,25 @@ export function registerGpuReadbackTest(): void {
       ]);
   });
 
+  test("indexed point clouds share textured pixel footprints with picking", async ({
+    page,
+  }, info) => {
+    const backend = info.project.name === "webgpu" ? "webgpu" : "webgl";
+    const rows = await page.evaluate(
+      (b) => window.fourPointCloud!(b as "webgl" | "webgpu"),
+      backend,
+    );
+    for (const [i, row] of rows.entries()) {
+      const expected = Array.from({ length: 32 }, (_, x) =>
+        x >= 8 && x < (i === 0 ? 12 : 16)
+          ? [255, 0, 0, 1]
+          : x >= 24 && x < 28
+            ? [0, 255, 0, 1]
+            : [0, 0, 0, 0],
+      );
+      expect(row).toEqual(expected);
+    }
+  });
   test("alpha cutouts preserve colour, depth, picking and shadow silhouettes", async ({
     page,
   }, info) => {

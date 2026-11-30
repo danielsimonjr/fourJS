@@ -4,6 +4,7 @@ import {
   renderItemFace,
   orderedTransparentFaces,
 } from "@fourjs/render";
+import { polygonBias } from "./wgpu-depth-bias.js";
 import {
   targetColorAttachment,
   targetPipeline,
@@ -1898,6 +1899,7 @@ export class WebgpuRenderer implements Renderer {
       this.#frustum.setFromViewProjection(this.#viewProjection, range);
       const viewItems = buildViewRenderList(items, view, this.#viewList, {
         frustum: this.#frustum,
+        pixels: rect,
       });
 
       for (let index = 0; index < viewItems.length; index += 1) {
@@ -2222,15 +2224,7 @@ export class WebgpuRenderer implements Renderer {
             clip.stencil.ref,
           );
           pass.setVertexBuffer(0, record.positionBuffer);
-          if (record.indexBuffer !== null && record.indexFormat !== null) {
-            pass.setIndexBuffer(record.indexBuffer, record.indexFormat);
-            pass.drawIndexed(record.count);
-          } else {
-            pass.draw(record.count);
-          }
-          if (statistics !== null) {
-            countDraw(statistics, record.topology, record.count, 1);
-          }
+          submitMeshDraw(pass, record, statistics, undefined, item);
           block += 1;
           continue;
         }
@@ -2520,6 +2514,11 @@ export class WebgpuRenderer implements Renderer {
           // descriptor, the key string and the map lookup.
           const request = this.#pipelineRequest;
           request.kind = item.kind;
+          request.polygonOffset = polygonBias(
+            material.polygonOffset,
+            record.topology,
+            depthFormat,
+          );
           const vertexColors =
             item.kind === "standard" &&
             item.material.vertexColors &&
@@ -2812,6 +2811,7 @@ export class WebgpuRenderer implements Renderer {
             record,
             statistics,
             instRun ? instances : undefined,
+            item,
           );
           block += extended ? 4 : 1;
           continue;
@@ -2853,6 +2853,11 @@ export class WebgpuRenderer implements Renderer {
         // §57's state as data, through the A3 memo (the shaded arm's note).
         const request = this.#pipelineRequest;
         request.kind = "unlit";
+        request.polygonOffset = polygonBias(
+          material.polygonOffset,
+          record.topology,
+          depthFormat,
+        );
         request.vertexColors = vertexColors;
         request.map = useMap;
         request.blend = materialBlend(material);
@@ -2937,7 +2942,7 @@ export class WebgpuRenderer implements Renderer {
         if (morph !== undefined) {
           slot = setMorphVertexBuffers(pass, slot + 1, record, morph);
         }
-        submitMeshDraw(pass, record, statistics);
+        submitMeshDraw(pass, record, statistics, undefined, item);
         block += 1;
       }
       if (itemScissorActive) {
@@ -3911,6 +3916,11 @@ export class WebgpuRenderer implements Renderer {
       shadow: receiving,
       blend: materialBlend(material),
       depthTest: depthFormat !== null && materialDepthTest(material),
+      polygonOffset: polygonBias(
+        material.polygonOffset,
+        record.topology,
+        depthFormat,
+      ),
       depthWrite: depthFormat !== null && material.depthWrite !== false,
       colorWrite: material.colorWrite !== false,
       topology: record.topology,
@@ -3999,7 +4009,7 @@ export class WebgpuRenderer implements Renderer {
     pass.setVertexBuffer(slot, joints);
     slot += 1;
     pass.setVertexBuffer(slot, weights);
-    submitMeshDraw(pass, record, statistics);
+    submitMeshDraw(pass, record, statistics, undefined, item);
     return { stencilReference: nextStencil, drew: true };
   }
 
@@ -4268,6 +4278,11 @@ export class WebgpuRenderer implements Renderer {
     // Through the A3 memo (the shaded arm's note).
     const request = this.#pipelineRequest;
     request.kind = "sprite";
+    request.polygonOffset = polygonBias(
+      material.polygonOffset,
+      record.topology,
+      depthFormat,
+    );
     request.vertexColors = false;
     // Not a variant: a sprite always samples (§55), so the flag is fixed
     // and the family has exactly one WGSL module.
@@ -4334,15 +4349,7 @@ export class WebgpuRenderer implements Renderer {
     if (record.uvBuffer !== null) {
       pass.setVertexBuffer(1, record.uvBuffer);
     }
-    if (record.indexBuffer !== null && record.indexFormat !== null) {
-      pass.setIndexBuffer(record.indexBuffer, record.indexFormat);
-      pass.drawIndexed(record.count);
-    } else {
-      pass.draw(record.count);
-    }
-    if (statistics !== null) {
-      countDraw(statistics, record.topology, record.count, 1);
-    }
+    submitMeshDraw(pass, record, statistics, undefined, item);
     return reference;
   }
 
@@ -4394,6 +4401,7 @@ export class WebgpuRenderer implements Renderer {
     // Through the A3 memo (the shaded arm's note).
     const request = this.#pipelineRequest;
     request.kind = "particles";
+    request.polygonOffset = undefined;
     request.vertexColors = false;
     request.map = false;
     request.blend = "normal";
@@ -4580,6 +4588,7 @@ export class WebgpuRenderer implements Renderer {
       blend: materialBlend(material, batch.kind === "sprite"),
       // Normalized off on a depthless pass (WP-R1.6) — the shaded arm's note.
       depthTest: depthFormat !== null && materialDepthTest(material),
+      polygonOffset: polygonBias(material.polygonOffset, topology, depthFormat),
       depthWrite: depthFormat !== null && material.depthWrite !== false,
       colorWrite: material.colorWrite !== false,
       topology,
@@ -4991,7 +5000,7 @@ export class WebgpuRenderer implements Renderer {
           pass.setVertexBuffer(0, geometry.positionBuffer);
           pass.setVertexBuffer(1, geometry.jointBuffer);
           pass.setVertexBuffer(2, geometry.weightBuffer);
-          submitMeshDraw(pass, geometry, statistics);
+          submitMeshDraw(pass, geometry, statistics, undefined, item);
           block += 1;
           continue;
         }
@@ -5068,7 +5077,7 @@ export class WebgpuRenderer implements Renderer {
         }
         if (vertexColors)
           pass.setVertexBuffer(maskGroup ? 2 : 1, geometry.colorBuffer);
-        submitMeshDraw(pass, geometry, statistics);
+        submitMeshDraw(pass, geometry, statistics, undefined, item);
         block += 1;
       }
     }

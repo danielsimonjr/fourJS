@@ -12,6 +12,7 @@ export { LitMaterial } from "./lit-material.js";
 export type {
   BlendMode,
   DepthFunc,
+  PolygonOffset,
   MaterialOptions,
   MaterialSide,
 } from "./material.js";
@@ -111,3 +112,4 @@ export {
   type BlendEquation,
   type BlendFactor,
 } from "./custom-blending.js";
+export { PointMaterial, type PointMaterialOptions } from "./point-material.js";

@@ -150,6 +150,17 @@ export type GeometryIndexArray = Uint16Array | Uint32Array;
  */
 export type GeometryBounds = BoundingVolume;
 
+/** Contiguous index or vertex interval, measured in elements. */
+export interface GeometryDrawRange {
+  start: number;
+  count: number;
+}
+
+/** A material slot and its draw interval. Groups may overlap or leave gaps. */
+export interface GeometryGroup extends GeometryDrawRange {
+  materialIndex: number;
+}
+
 /** Construction arguments of {@link BufferGeometry}. */
 export interface BufferGeometryOptions {
   /**
@@ -477,6 +488,27 @@ function copyVertexStream<T extends Float32Array | Uint16Array>(
  * may point at one, and disposing it is the job of whoever created it (§83).
  */
 export class BufferGeometry extends Geometry {
+  /** Authored groups in submission order for multi-material draws. */
+  readonly groups: GeometryGroup[] = [];
+  /** Index or vertex interval shared by all draws. */
+  readonly drawRange: GeometryDrawRange = { start: 0, count: Infinity };
+
+  /** Adds one material group without altering vertex or index storage. */
+  addGroup(start: number, count: number, materialIndex = 0): void {
+    this.groups.push({ start, count, materialIndex });
+  }
+
+  /** Removes all material groups. */
+  clearGroups(): void {
+    this.groups.length = 0;
+  }
+
+  /** Sets the visible element interval; Infinity extends to the end. */
+  setDrawRange(start: number, count: number): void {
+    this.drawRange.start = start;
+    this.drawRange.count = count;
+  }
+
   #positions: Float32Array;
 
   #normals: Float32Array | undefined;
@@ -1138,7 +1170,7 @@ export class BufferGeometry extends Geometry {
       throw new TypeError("Cannot expand a disposed geometry.");
     return this.#indices === undefined
       ? this
-      : copyGeometryStreams(this, this.#indices);
+      : this.#copyDrawState(copyGeometryStreams(this, this.#indices));
   }
 
   /**
@@ -1263,7 +1295,16 @@ export class BufferGeometry extends Geometry {
           "data (§83: disposed resource still in use).",
       );
     }
-    return copyGeometryStreams(this, undefined, this.#indices?.slice());
+    return this.#copyDrawState(
+      copyGeometryStreams(this, undefined, this.#indices?.slice()),
+    );
+  }
+
+  #copyDrawState(clone: BufferGeometry): BufferGeometry {
+    clone.setDrawRange(this.drawRange.start, this.drawRange.count);
+    for (const g of this.groups)
+      clone.addGroup(g.start, g.count, g.materialIndex);
+    return clone;
   }
 
   /**
