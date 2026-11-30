@@ -740,6 +740,47 @@ export interface AssetManagerOptions<TSignal = never> {
   readonly watch?: AssetWatchLike;
 }
 
+/** A single cancellable fetch/decode or sequential raw stream read. */
+class PendingAsset {
+  failure?: FourError;
+  #reject?: (reason: FourError) => void;
+  constructor(
+    readonly url: string,
+    readonly loader: string,
+    readonly cancel: () => void,
+  ) {}
+
+  abort(): void {
+    if (this.failure) return;
+    this.failure = abortFailure(this.url, this.loader);
+    this.#reject?.(this.failure);
+    this.cancel();
+  }
+
+  wait<T>(work: Promise<T>, discard?: (value: T) => void): Promise<T> {
+    return new Promise((resolve, reject) => {
+      this.#reject = reject;
+      if (this.failure) reject(this.failure);
+      work.then(
+        (value) => {
+          this.#reject = undefined;
+          if (this.failure) {
+            try {
+              discard?.(value);
+            } catch (error) {
+              reject(error);
+            }
+          } else resolve(value);
+        },
+        (error) => {
+          this.#reject = undefined;
+          reject(error);
+        },
+      );
+    });
+  }
+}
+
 /** One cache slot: a pending or settled load, plus its reference count. */
 interface CacheEntry {
   /** The URL, kept for eviction and diagnostics. */
@@ -951,13 +992,16 @@ function viewResponse(
  */
 async function* iterateBody(
   response: FetchResponse,
+  pending?: PendingAsset,
 ): AsyncGenerator<Uint8Array> {
   const reader = response.body?.getReader();
   if (reader !== undefined) {
     let complete = false;
     try {
       for (;;) {
-        const result = await reader.read();
+        if (pending?.failure) throw pending.failure;
+        const work = reader.read();
+        const result = await (pending ? pending.wait(work) : work);
         if (result.done) {
           complete = true;
           return;
@@ -978,8 +1022,8 @@ async function* iterateBody(
     }
     return;
   }
-  const data = await response.arrayBuffer();
-  yield new Uint8Array(data);
+  const work = response.arrayBuffer();
+  yield new Uint8Array(await (pending ? pending.wait(work) : work));
 }
 
 /** `{ dependencies: string[] }` on a loader result, or an empty list. */
@@ -1317,6 +1361,7 @@ export class AssetManager<TSignal = never> implements Disposable {
    * reverse insertion order within a loader, loader groups in reverse
    * first-use order.
    */
+  readonly #pending = new Set<PendingAsset>();
   readonly #entries = new Map<AssetLoader<unknown>, Map<string, CacheEntry>>();
 
   readonly #fetch: ErasedFetch | undefined;
@@ -1441,6 +1486,13 @@ export class AssetManager<TSignal = never> implements Disposable {
   /** Whether {@link dispose} has been called. */
   get isDisposed(): boolean {
     return this.#disposed;
+  }
+
+  /** Cancels current pending loads and active raw streams. Settled references and future requests remain usable. */
+  abort(): this {
+    const pending = [...this.#pending];
+    for (const operation of pending) operation.abort();
+    return this;
   }
 
   /**
@@ -1577,16 +1629,25 @@ export class AssetManager<TSignal = never> implements Disposable {
       progress: new Set(),
       lastProgress: undefined,
     };
+    const pending = new PendingAsset(url, loader.name, () => {
+      entry.evicted = true;
+      this.#evict(loader, url, entry);
+      entry.abort?.();
+    });
+    this.#pending.add(pending);
     const promise = this.#withDeadline(
-      this.#run(
-        fetchImpl,
-        url,
-        loader,
-        handle?.signal,
-        wantHash ? digest : undefined,
-        sink,
-        entry,
-        options?.decodeInWorker === true,
+      pending.wait(
+        this.#run(
+          fetchImpl,
+          url,
+          loader,
+          handle?.signal,
+          wantHash ? digest : undefined,
+          sink,
+          entry,
+          options?.decodeInWorker === true,
+        ),
+        disposeValue,
       ),
       timer,
       url,
@@ -1594,6 +1655,11 @@ export class AssetManager<TSignal = never> implements Disposable {
       entry.abort,
     ).then(
       (value): T => {
+        this.#pending.delete(pending);
+        if (pending.failure) {
+          disposeValue(value);
+          throw pending.failure;
+        }
         entry.settled = true;
         entry.value = value;
         entry.hash = sink.hash;
@@ -1606,13 +1672,14 @@ export class AssetManager<TSignal = never> implements Disposable {
         return value;
       },
       (error: unknown): never => {
+        this.#pending.delete(pending);
         // Failures are never cached (§76 "retries").
         this.#evict(loader, url, entry);
         throw error;
       },
     );
     entry.promise = promise;
-    byUrl.set(url, entry);
+    if (!entry.evicted) byUrl.set(url, entry);
     const guarded =
       signal === undefined
         ? promise
@@ -1976,10 +2043,12 @@ export class AssetManager<TSignal = never> implements Disposable {
     const timer = this.#timer;
     const handle = this.#abortController?.();
     let aborted = false;
-    const onAbort = (): void => {
+    const pending = new PendingAsset(url, "stream", () => {
       aborted = true;
       handle?.abort();
-    };
+    });
+    this.#pending.add(pending);
+    const onAbort = () => pending.abort();
     if (signal !== undefined) {
       signal.addEventListener("abort", onAbort);
     }
@@ -1999,40 +2068,42 @@ export class AssetManager<TSignal = never> implements Disposable {
       );
     try {
       const response = await this.#withDeadline(
-        (async (): Promise<FetchResponse> => {
-          let fetched: FetchResponse;
-          try {
-            fetched = await fetchImpl(url, handle?.signal);
-          } catch (error) {
-            throw assetLoadFailure(
-              `Fetch failed for "${url}".`,
-              { url, loader: "stream" },
-              error,
-            );
-          }
-          if (!fetched.ok) {
-            throw new FourError(
-              "ASSET_LOAD_FAILED",
-              `Fetch failed for "${url}": HTTP ${String(fetched.status)}.`,
-              {
-                context: {
-                  url,
-                  loader: "stream",
-                  status: fetched.status,
+        pending.wait(
+          (async (): Promise<FetchResponse> => {
+            let fetched: FetchResponse;
+            try {
+              fetched = await fetchImpl(url, handle?.signal);
+            } catch (error) {
+              throw assetLoadFailure(
+                `Fetch failed for "${url}".`,
+                { url, loader: "stream" },
+                error,
+              );
+            }
+            if (!fetched.ok) {
+              throw new FourError(
+                "ASSET_LOAD_FAILED",
+                `Fetch failed for "${url}": HTTP ${String(fetched.status)}.`,
+                {
+                  context: {
+                    url,
+                    loader: "stream",
+                    status: fetched.status,
+                  },
                 },
-              },
-            );
-          }
-          const declared = declaredContentLength(fetched);
-          if (
-            declared !== undefined &&
-            Number.isFinite(this.#maximumBytes) &&
-            declared > this.#maximumBytes
-          ) {
-            throw refuse(declared);
-          }
-          return fetched;
-        })(),
+              );
+            }
+            const declared = declaredContentLength(fetched);
+            if (
+              declared !== undefined &&
+              Number.isFinite(this.#maximumBytes) &&
+              declared > this.#maximumBytes
+            ) {
+              throw refuse(declared);
+            }
+            return fetched;
+          })(),
+        ),
         timer,
         url,
         "stream",
@@ -2046,7 +2117,7 @@ export class AssetManager<TSignal = never> implements Disposable {
         throw abortFailure(url, "stream");
       }
       let loaded = 0;
-      for await (const chunk of iterateBody(response)) {
+      for await (const chunk of iterateBody(response, pending)) {
         if (aborted || isAborted()) {
           throw abortFailure(url, "stream");
         }
@@ -2060,6 +2131,7 @@ export class AssetManager<TSignal = never> implements Disposable {
         yield chunk;
       }
     } finally {
+      this.#pending.delete(pending);
       signal?.removeEventListener("abort", onAbort);
     }
   }
