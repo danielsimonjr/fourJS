@@ -1426,3 +1426,33 @@ it("instantiates each punctual light reference under its transformed glTF node",
   );
   expect(instantiateGltf(asset).nodes[0].children[0]).not.toBe(bulb);
 });
+
+it("keeps instanced draws local to a single node and shares the primitive geometry", async () => {
+  const name = "EXT_mesh_gpu_instancing";
+  const doc = triangleDocument();
+  doc.extensionsUsed = doc.extensionsRequired = [name];
+  const attributes: Record<string, number> = {
+    TRANSLATION: 0,
+    _FEATURE_ID_0: 1,
+  };
+  doc.nodes = [
+    { mesh: 0, translation: [8, 0, 0], extensions: { [name]: { attributes } } },
+  ];
+  const instance = instantiateGltf(await parse(doc));
+  const root = instance.nodes[0];
+  expect(root.transform.position.x).toBe(8);
+  const children = root.children as Mesh<StandardMaterial>[];
+  expect(children).toHaveLength(3);
+  expect(children[1].transform.position.x).toBe(1);
+  expect(children[2].transform.position.y).toBe(1);
+  expect(children[0].geometry).toBe(children[2].geometry);
+  expect(children[0].material).toBe(children[1].material);
+  expect(children[2].metadata._FEATURE_ID_0).toEqual([2]);
+  expect(children[1].metadata.gltfInstanceIndex).toBe(1);
+  attributes._COLOR_0 = 0;
+  const colored = instantiateGltf(await parse(doc)).nodes[0]
+    .children as Mesh<StandardMaterial>[];
+  expect(colored[1].material.baseColor).toEqual([1, 0, 0, 1]);
+  attributes.ROTATION = 0;
+  await expect(parse(doc)).rejects.toThrow(/VEC4/);
+});
