@@ -407,3 +407,29 @@ describe("RenderGraph transients", () => {
     resetDevWarnings();
   });
 });
+
+it("distinguishes resolved and multisample transient surfaces and accounts for all attachments", () => {
+  const plain = resolveTransientSpec(spec, spec, "a", "INVALID_RENDER_GRAPH");
+  const four = resolveTransientSpec(
+    { ...spec, samples: 4 },
+    spec,
+    "b",
+    "INVALID_RENDER_GRAPH",
+  );
+  expect(transientKeyString(plain)).not.toEqual(transientKeyString(four));
+  const pool = new RenderTargetPool();
+  const target = pool.acquire(four, { sampled: true, attachment: true });
+  expect(target.samples).toBe(4);
+  expect(target.byteLength).toBe(64 * 32 * (4 + 4 * (4 + 2)));
+  pool.dispose();
+  for (const samples of [-1, 0, 3, 1.5, Infinity])
+    expect(() => new RenderTarget({ ...spec, samples })).toThrow(
+      /power of two/,
+    );
+  expect(
+    () => new RenderTarget({ ...spec, samples: 4, depthTexture: true }),
+  ).toThrow(/attachment-only/);
+  expect(
+    () => new RenderTarget({ ...spec, samples: 4, format: "rgba32float" }),
+  ).toThrow(/rgba8/);
+});

@@ -60,7 +60,7 @@ export class TextureSliceTarget {
     slice: TextureSlice,
     options: Pick<
       RenderTargetOptions,
-      "depth" | "stencil" | "depthTexture"
+      "depth" | "stencil" | "depthTexture" | "samples"
     > = {},
   ) {
     const size = textureSliceSize(slice);
@@ -102,6 +102,7 @@ export class TextureSliceTarget {
         width: this.surface.width,
         height: this.surface.height,
         depth: this.surface.depth,
+        samples: this.surface.samples,
         stencil: this.surface.stencil,
         depthTexture: this.surface.depthTexture,
       });

@@ -136,6 +136,10 @@ programs. The pass leaves depth and stencil contents available for later renderi
 
 For indexed or nonindexed geometry, set `shader.meshVertex` to paired GLSL and WGSL vertex modules and pass a `BufferGeometry` as the third argument to `render`. Vertex locations 0, 1 and 2 carry local position, normal and UV. The shader should declare the streams present on the geometry and emit clip-space coordinates. Mesh draws retain existing colors outside their silhouette and leave depth untouched.
 
+### Normalized byte data textures
+
+Use `format: "r8unorm"` or `"rg8unorm"` with tightly packed linear byte data. Rows have no padding. Both backends sample the stored channels in [0, 1], fill absent color channels with zero and return alpha one. The formats support 2D images, cube faces, arrays, volumes, mipmaps and regional 2D updates. Resident byte counts include only the stored channels. Atlas pages and slice readbacks present RGBA8 with the same channel defaults.
+
 ### Rendering texture array layers and volume slices
 
 Create a `TextureSliceTarget({ texture, layer, mipLevel })` for an RGBA8 or
@@ -193,6 +197,8 @@ The flare samples nine scene-depth positions across a 16-pixel source footprint.
 
 Cloud banks use four drifting gradient-noise octaves. Set `cloudCoverage` to zero for a clear sky. Adjust `cloudScale`, `cloudDensity`, `cloudElevation` and `cloudSpeed` to shape the layer. Call `sky.update({ time: elapsedSeconds })` to bake a new cloud frame into the existing cube. Smaller face sizes reduce CPU work during animation. The default `cloudOccludesSunDisc: true` follows r187 SkyMesh's direct-disc attenuation. Set it to false for r187 Sky's brighter disc beneath cloud.
 
-### Normalized byte data textures
+### Offscreen multisampling
 
-Use `format: "r8unorm"` or `"rg8unorm"` with tightly packed linear byte data. Rows have no padding. Both backends sample the stored channels in [0, 1], fill absent color channels with zero and return alpha one. The formats support 2D images, cube faces, arrays, volumes, mipmaps and regional 2D updates. Resident byte counts include only the stored channels. Atlas pages and slice readbacks present RGBA8 with the same channel defaults.
+Pass `samples: 4` to `RenderTarget`, a render-graph transient, a cube camera, or the surface options of `TextureSliceTarget`. The default is one sample per pixel. Both GPU backends retain per-sample color and depth across scene draws and resolve color after each pass. Materials, effects, copies and `readPixels` consume the resolved color texture. A slice write resolves into the selected mip and layer. Other layers and levels keep their contents.
+
+WebGPU supports one or four samples. WebGL 2 checks the requested power of two against the exact counts supported by both attachment formats. `renderer.capabilities.maxSamples` gives the device ceiling. Matching sample counts are required across simultaneous color attachments. Multisample targets support RGBA8 and renderable RGBA16Float, including attachment-only depth and stencil. Sampling depth requires a single-sample target.
