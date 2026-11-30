@@ -330,6 +330,31 @@ export function registerCubeBackgroundTest(): void {
     expect(frames[3].dark).toBeGreaterThan(0);
     expect(frames[3].bright).toBeGreaterThan(0);
   });
+  test("scene optimization preserves pixels and collapses rigid draws", async ({
+    page,
+  }, info) => {
+    await loadProbe(
+      page,
+      "scene-optimizer-page.ts",
+      "[data-scene-optimizer='ready']",
+    );
+    const f = await page.evaluate(
+      (gpu) => window.sceneOptimizerProbe(gpu),
+      info.project.name === "webgpu",
+    );
+    expect(f.groupedBefore).toBe(6);
+    expect(f.groupedAfter).toBe(1);
+    expect(f.groupedDiff).toBe(0);
+    expect(f.nativeDiff).toBe(0);
+    expect(f.referenceDiff).toBe(0);
+    expect(f.restoredDiff).toBe(0);
+    expect(f.matches).toBe(0);
+    expect(f.before).toBe(4);
+    expect(f.after).toBe(1);
+    expect(f.restored).toBe(4);
+    expect(f.triangles).toBe(8);
+    expect(f.litPixels).toBeGreaterThan(120);
+  });
   test("transform gizmo renders axis handles and follows a captured drag", async ({
     page,
   }, info) => {
