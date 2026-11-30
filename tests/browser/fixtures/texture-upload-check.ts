@@ -169,6 +169,28 @@ export function registerTextureUploadTest(): void {
     for (const row of rows)
       expect(row.actual, JSON.stringify(rows)).toEqual(row.expected);
   });
+  test("loads all six ordinary cube image URLs with r187 pixel orientation", async ({
+    page,
+  }, info) => {
+    test.skip(
+      info.project.name === "webgpu",
+      "The browser image decoder is shared by both renderers.",
+    );
+    await loadProbe(page, "cube-url-loader-page.ts", "[data-cube-url='ready']");
+    const { native, reference } = await page.evaluate(() =>
+      window.cubeUrlProbe(),
+    );
+    for (let face = 0; face < 6; face++)
+      for (let y = 0; y < 2; y++)
+        for (let x = 0; x < 2; x++) {
+          const offset = 4 * (face * 4 + y * 2 + x),
+            expected = 4 * (y * 2 + 1 - x);
+          const source = reference[face === 0 ? 1 : face === 1 ? 0 : face];
+          expect(native.slice(offset, offset + 4)).toEqual(
+            source.slice(expected, expected + 4),
+          );
+        }
+  });
   test("renders a shared r187 TSL uniform and color expression from node material JSON", async ({
     page,
   }, info) => {
