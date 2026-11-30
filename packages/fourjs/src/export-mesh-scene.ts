@@ -130,11 +130,16 @@ function readSurface(
 ): GlbSurface {
   if (material.transparent && material.blendMode !== "normal")
     throw new RangeError("glTF requires normal alpha blending.");
+  if (material.side === "back")
+    throw new RangeError(
+      "glTF has no back-face-only material. Reverse the source triangles or select front or double sides before export.",
+    );
   const standard = material.kind === "standard" ? material : undefined;
   const [r, g, b, a] =
     material.kind === "unlit" ? material.color : material.baseColor;
   return {
     textures,
+    doubleSided: material.side === "double",
     color: [r, g, b, a * material.opacity],
     metalness: standard?.metalness ?? 0,
     roughness: standard?.roughness ?? 1,

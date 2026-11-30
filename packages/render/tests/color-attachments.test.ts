@@ -26,3 +26,11 @@ it("rejects invalid counts, duplicate or mismatched targets and unsupported colo
     [a, b, wide, unsupported].forEach((t) => t.dispose());
   }
 });
+
+it("rejects mixed raster sample counts before attaching native resources", () => {
+  const a = new RenderTarget({ width: 1, height: 1 }),
+    b = new RenderTarget({ width: 1, height: 1, samples: 4 });
+  expect(() => validateColorAttachments([a, b])).toThrow(/sample counts/);
+  a.dispose();
+  b.dispose();
+});

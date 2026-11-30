@@ -979,24 +979,22 @@ function poolFor(out: RenderItem[]): ListPool {
   return pool;
 }
 
-/**
- * Returns pooled item `index`, creating it (once, ever, for this `out` array)
- * from the two fields that have no meaningful default — a geometry and a
- * matrix, both of which the caller has in hand. **Every field is overwritten by
- * the caller immediately**, including these two; they are parameters only
- * because `MutableRenderItem` cannot be constructed without them.
- */
+/** Reuses a pooled draw and refreshes its per-node snapshot independently of draw family. */
 function itemAt(
   pool: ListPool,
   index: number,
+  node: Node & { renderOrder: number; renderLayer: number },
   geometry: BufferGeometry,
-  worldMatrix: Matrix4,
+  layers: LayerMask,
+  clip: RenderItemClip | null,
+  poses: PoseBuffer | null,
+  alpha: number,
 ): MutableRenderItem {
   let item = pool.items[index];
   if (item === undefined) {
     item = {
       kind: "unlit",
-      worldMatrix,
+      worldMatrix: node.transform.worldMatrix,
       geometry,
       material: undefined,
       frame: null,
@@ -1025,6 +1023,16 @@ function itemAt(
     };
     pool.items[index] = item;
   }
+  item.geometry = geometry;
+  item.renderOrder = node.renderOrder;
+  item.renderLayer = node.renderLayer;
+  item.layers = layers;
+  item.viewDepth = 0;
+  item.worldBounds = null;
+  item.transformVersion = node.transform.worldVersion;
+  item.clip = clip;
+  item.scissor = scissorOf(node);
+  writeWorldMatrix(item, node, pool, index, poses, alpha);
   return item;
 }
 
@@ -1066,7 +1074,7 @@ interface SortTracker {
  * (2026-09-11; until then any mixed scene re-sorted every frame). The three
  * comparisons mirror `compareDefaultRenderItems` key for key.
  */
-function noteSortKeys(tracker: SortTracker, item: MutableRenderItem): void {
+function noteSortKeys(tracker: SortTracker, item: RenderItem): void {
   if (item.clip?.maskPass === true) {
     tracker.permute = true;
     return;
@@ -1313,6 +1321,25 @@ function isRenderable(node: Node): node is Renderable<Material> {
   return node instanceof Renderable;
 }
 
+/** A stencil writer uses the material geometry and frame but never joins the transparent or shadow passes. */
+function writeMaterial(
+  item: MutableRenderItem,
+  node: Renderable<Material>,
+  material: Material,
+  kind: RenderItemKind,
+  stencilWriter = false,
+): void {
+  item.kind = kind;
+  item.material = material as NonNullable<MutableRenderItem["material"]>;
+  item.frame =
+    kind === "sprite" ? ((node as FramedDrawable).frame ?? null) : null;
+  item.materialId = material.id ?? "";
+  item.transparent = !stencilWriter && material.transparent === true;
+  item.castShadow = !stencilWriter && node.castShadow !== false;
+  item.receiveShadow = !stencilWriter && node.receiveShadow !== false;
+  item.frustumCulled = !stencilWriter && node.frustumCulled !== false;
+}
+
 /**
  * Appends one §55 sprite item — the hot path for atlas scenes (§86).
  *
@@ -1329,35 +1356,21 @@ function collectSpriteItem(
   clip: RenderItemClip | null,
   poses: PoseBuffer | null,
   alpha: number,
-  sortTracker: SortTracker,
 ): number {
   const geometry = node.geometry;
-  const item = itemAt(pool, index, geometry, node.transform.worldMatrix);
-  item.kind = "sprite";
-  item.geometry = geometry;
-  item.material = material;
-  item.frame = (node as FramedDrawable).frame ?? null;
-  item.renderLayer = node.renderLayer;
-  item.renderOrder = node.renderOrder;
-  item.layers = nodeLayers;
-  item.transparent = material.transparent === true;
-  item.materialId = material.id ?? "";
-  item.castShadow = node.castShadow !== false;
-  item.receiveShadow = node.receiveShadow !== false;
-  item.frustumCulled = node.frustumCulled !== false;
-  item.viewDepth = 0;
-  item.clip = clip;
-  item.scissor = scissorOf(node);
-  item.worldBounds = null;
-  item.transformVersion = node.transform.worldVersion;
-  if (poses === null) {
-    item.worldMatrix = node.transform.worldMatrix;
-  } else {
-    writeWorldMatrix(item, node, pool, index, poses, alpha);
-  }
+  const item = itemAt(
+    pool,
+    index,
+    node,
+    geometry,
+    nodeLayers,
+    clip,
+    poses,
+    alpha,
+  );
+  writeMaterial(item, node, material, "sprite");
   item.morphWeights = null;
   out[index] = item as RenderItem;
-  noteSortKeys(sortTracker, item);
   return index + 1;
 }
 
@@ -1500,7 +1513,6 @@ function collect(
         clip,
         poses,
         alpha,
-        sortTracker,
       );
     } else {
       let geometry: BufferGeometry;
@@ -1568,76 +1580,17 @@ function collect(
       if (skinSkipped) {
         // Skipped with the one-time warning above; children are still visited.
       } else {
-        const item = itemAt(pool, next, geometry, node.transform.worldMatrix);
-        item.kind = kind;
-        item.geometry = geometry;
-        // The cast is the union's, not the material's: `MutableRenderItem` types
-        // this slot as the four known surface materials, and `pipelineOf` has just
-        // decided which of them the backend will read it as.
-        item.material = material as
-          | UnlitMaterial
-          | LitMaterial
-          | StandardMaterial
-          | SpriteMaterial
-          | NodeMaterial;
-        // §55's frame (R-29), read structurally and only where it can mean
-        // something. Written on **every** renderable, not only framed sprites: the
-        // item is pooled, so a slot that carried a framed sprite last frame would
-        // otherwise hand a stale sub-rectangle to whatever lands in it next — the
-        // same hazard the `material = undefined` line in the particle arm below
-        // exists for. `?? null` because a `Renderable` with a sprite material has
-        // no such property at all.
-        item.frame =
-          item.kind === "sprite"
-            ? ((node as FramedDrawable).frame ?? null)
-            : null;
-        item.renderLayer = node.renderLayer;
-        item.renderOrder = node.renderOrder;
-        // §46's mask, snapshotted so a per-view filter needs no node reference.
-        item.layers = nodeLayers;
-        // §66 key 2, snapshotted from §57's flag. `=== true` rather than a truthy
-        // read: a material double built before the flag existed reports
-        // `undefined`, which classifies opaque — the behaviour every scene had
-        // before the key landed.
-        item.transparent = material.transparent === true;
-        // §66 key 3's material half (R-10), snapshotted like every other field.
-        // `?? ""` for `transparent`'s reason, with a sharper consequence: a
-        // **structurally typed** material double predating §57's `id` reports
-        // `undefined`, and `undefined < undefined` is `false` in both directions —
-        // a comparator reading it would answer "after" for both orders, which is
-        // not a total order and makes the sort's result implementation-defined.
-        // `""` collapses every such double into one group that keeps scene order,
-        // which is what those items had before key 3 existed.
-        item.materialId = material.id ?? "";
-        // §49's two shadow flags (§69, R-18), snapshotted like every other field.
-        // `!== false` rather than a truthy read, for `transparent`'s reason turned
-        // around: both default to `true` on a `Renderable`, so a **structurally
-        // typed** drawable predating the fields — a host's own minimal node —
-        // reports `undefined`, which must read as "casts and receives", the
-        // behaviour a `Renderable` authored today has.
-        item.castShadow = node.castShadow !== false;
-        item.receiveShadow = node.receiveShadow !== false;
-        // §49's culling flag (§87, R-8), snapshotted like every other field, with
-        // `!== false` for `castShadow`'s reason: it defaults to `true` on a
-        // `Renderable`, so a **structurally typed** drawable predating the field —
-        // a host's own minimal node — reports `undefined`, which must read as "may
-        // be culled", the behaviour a `Renderable` authored today has.
-        item.frustumCulled = node.frustumCulled !== false;
-        // §66 key 4 has no value until a view measures it (`view-list.ts`). Written
-        // rather than left, so a pooled slot cannot hand a stale depth to a caller
-        // that reads the field without sorting.
-        item.viewDepth = 0;
-        // §67 (R-23): the accumulated test of every enclosing clip, or `null` where
-        // there is none. Written rather than left, for the reason the `material`,
-        // `frame` and shadow resets in the particle arm below are — a pooled slot
-        // must not hand a stale clip to whatever lands in it next.
-        item.clip = clip;
-        // §67 scissor, snapshotted like every other field and written on every
-        // drawable so a pooled slot cannot hand a stale rectangle forward.
-        item.scissor = scissorOf(node);
-        item.worldBounds = null;
-        item.transformVersion = node.transform.worldVersion;
-        writeWorldMatrix(item, node, pool, next, poses, alpha);
+        const item = itemAt(
+          pool,
+          next,
+          node,
+          geometry,
+          nodeLayers,
+          clip,
+          poses,
+          alpha,
+        );
+        writeMaterial(item, node, material, kind);
         // §54's morph weights (RFC 0003): a LIVE reference to the component's
         // array (not a copy, not interpolated at alpha), written on **every** drawable for `clip`'s reason: the item is pooled,
         // and a slot that carried a morphing mesh last frame must not hand its
@@ -1685,7 +1638,6 @@ function collect(
         // see that across two assignments to a pooled object — see
         // `MutableRenderItem`.
         out[next] = item as RenderItem;
-        noteSortKeys(sortTracker, item);
         next += 1;
       }
     }
@@ -1696,9 +1648,8 @@ function collect(
     // `particles.ts` for the layout and for why this costs one pass per build.
     node.updateParticleInstances();
     const quad = particleQuadGeometry();
-    const item = itemAt(pool, next, quad, node.transform.worldMatrix);
+    const item = itemAt(pool, next, node, quad, nodeLayers, clip, poses, alpha);
     item.kind = "particles";
-    item.geometry = quad;
     // Drop a material this pooled slot may have carried for a `Renderable` in
     // an earlier frame: a particle item has none (§36), and keeping the
     // reference would both mislead a reader and retain a material the scene may
@@ -1719,9 +1670,6 @@ function collect(
       node.hasTrail === true ? node.trailVertices : undefined;
     item.trailVertexCount =
       node.hasTrail === true ? (node.trailVertexCount ?? 0) : 0;
-    item.renderLayer = node.renderLayer;
-    item.renderOrder = node.renderOrder;
-    item.layers = nodeLayers;
     // §66 key 2: a particle system has no material to declare `transparent`,
     // and its pipeline blends by construction (§36's colour ramp). It is
     // classified **opaque** so that key 2 leaves particle scenes in exactly the
@@ -1753,18 +1701,8 @@ function collect(
     // quad's bounds are a square at the emitter and would hide a wide system
     // whose origin left the frustum. Written rather than left.
     item.frustumCulled = false;
-    item.viewDepth = 0;
-    item.worldBounds = null;
-    item.transformVersion = node.transform.worldVersion;
-    // §67 (R-23): a particle system inside a clipped subtree is clipped like
-    // everything else — the test is per draw, and §36's batched item is one
-    // draw. Written rather than left, for the reason the resets above are.
-    item.clip = clip;
-    item.scissor = scissorOf(node);
-    writeWorldMatrix(item, node, pool, next, poses, alpha);
     writeParticleWorldBounds(item, node);
     out[next] = item as RenderItem;
-    noteSortKeys(sortTracker, item);
     next += 1;
   }
 
@@ -1787,39 +1725,19 @@ function collect(
         // it would draw *none* of this subtree rather than less of it.
         const geometry = node.geometry;
         const material = node.material;
-        const item = itemAt(pool, next, geometry, node.transform.worldMatrix);
-        item.kind = pipelineOf(material);
-        item.geometry = geometry;
-        item.material = material as
-          | UnlitMaterial
-          | LitMaterial
-          | StandardMaterial
-          | SpriteMaterial
-          | NodeMaterial;
-        item.frame =
-          item.kind === "sprite"
-            ? ((node as FramedDrawable).frame ?? null)
-            : null;
-        // A mask is not content (R-23), so it is never skinned or morphed:
-        // the mask a skinned mesh writes is its bind-pose shape, the §67
-        // analogue of the bind-pose bounds `Mesh` documents.
+        const item = itemAt(
+          pool,
+          next,
+          node,
+          geometry,
+          ALL_LAYERS,
+          scope.write,
+          poses,
+          alpha,
+        );
+        writeMaterial(item, node, material, pipelineOf(material), true);
         item.morphWeights = null;
-        item.renderLayer = node.renderLayer;
-        item.renderOrder = node.renderOrder;
-        item.layers = ALL_LAYERS;
-        item.transparent = false;
-        item.materialId = material.id ?? "";
-        item.castShadow = false;
-        item.receiveShadow = false;
-        item.frustumCulled = false;
-        item.viewDepth = 0;
-        item.worldBounds = null;
-        item.transformVersion = node.transform.worldVersion;
-        item.clip = scope.write;
-        item.scissor = scissorOf(node);
-        writeWorldMatrix(item, node, pool, next, poses, alpha);
         out[next] = item as RenderItem;
-        noteSortKeys(sortTracker, item);
         next += 1;
         childBits = scope.bits;
         childClip = scope.test;
@@ -1842,6 +1760,7 @@ function collect(
   const lod = levelRange(node, inheritedLod, pool, poses, alpha);
   for (let i = count; i < next; i++) {
     const item = out[i];
+    noteSortKeys(sortTracker, item);
     item.lod = lod;
     // Shadow atlases are shared by every view. Cast only the closest
     // representation of each LOD so alternative surfaces do not stack.
@@ -2069,34 +1988,7 @@ export function buildRenderList(
   layerMask: LayerMask = ALL_LAYERS,
 ): RenderItem[] {
   if (DEV) assertLayerMask(layerMask, "buildRenderList(layerMask)");
-  const pool = poolFor(out);
-  pool.clips.begin();
-  const sortTracker: SortTracker = {
-    permute: false,
-    seen: false,
-    renderLayer: 0,
-    transparent: false,
-    renderOrder: 0,
-  };
-  const count = collect(
-    root,
-    out,
-    pool,
-    0,
-    null,
-    0,
-    layerMask,
-    0,
-    null,
-    sortTracker,
-    enclosingLevels(root, pool, null, 0),
-    (root as Scene).overrideMaterial ?? null,
-  );
-  out.length = count;
-  if (sortTracker.permute && count > 1) {
-    out.sort(compareDefaultRenderItems);
-  }
-  return out;
+  return collectRenderList(root, out, layerMask, null, 0);
 }
 
 /**
@@ -2140,9 +2032,19 @@ export function buildInterpolatedRenderList(
   layerMask: LayerMask = ALL_LAYERS,
 ): RenderItem[] {
   if (DEV) assertLayerMask(layerMask, "buildInterpolatedRenderList(layerMask)");
+  buildSerial += 1;
+  return collectRenderList(root, out, layerMask, poses, alpha);
+}
+
+function collectRenderList(
+  root: Node,
+  out: RenderItem[],
+  layerMask: LayerMask,
+  poses: PoseBuffer | null,
+  alpha: number,
+): RenderItem[] {
   const pool = poolFor(out);
   pool.clips.begin();
-  buildSerial += 1;
   const sortTracker: SortTracker = {
     permute: false,
     seen: false,

@@ -13,6 +13,7 @@ import {
   triangleParameter,
   type PickableTriangles,
   type TrianglePickSurface,
+  type TrianglePickSide,
 } from "./triangle-data.js";
 
 /** Deepest triangle contact of a capsule with a static mesh. All vectors are in the capsule's space. */
@@ -120,11 +121,12 @@ export class StaticTriangleIndex {
     origin: Vector3,
     direction: Vector3,
     surface?: TrianglePickSurface,
+    side: TrianglePickSide = "double",
   ): number {
     this.#lastTriangleTests = 0;
     const root = this.#root;
     if (rayBoxParameter(origin, direction, root.min, root.max) < 0) return -1;
-    const hit = this.#visit(root, origin, direction, Infinity, surface);
+    const hit = this.#visit(root, origin, direction, Infinity, surface, side);
     return hit === Infinity ? -1 : hit;
   }
 
@@ -191,6 +193,7 @@ export class StaticTriangleIndex {
     direction: Vector3,
     best: number,
     surface?: TrianglePickSurface,
+    side: TrianglePickSide = "double",
   ): number {
     if (node.left && node.right) {
       let first = node.left,
@@ -206,9 +209,9 @@ export class StaticTriangleIndex {
         t2 = t;
       }
       if (t1 >= 0 && t1 <= best)
-        best = this.#visit(first, origin, direction, best, surface);
+        best = this.#visit(first, origin, direction, best, surface, side);
       if (t2 >= 0 && t2 <= best)
-        best = this.#visit(second, origin, direction, best, surface);
+        best = this.#visit(second, origin, direction, best, surface, side);
     } else {
       for (let k = node.start; k < node.end; k++) {
         this.#lastTriangleTests++;
@@ -219,6 +222,7 @@ export class StaticTriangleIndex {
           direction,
           surface,
           best,
+          side,
         );
         if (t >= 0 && t < best) best = t;
       }

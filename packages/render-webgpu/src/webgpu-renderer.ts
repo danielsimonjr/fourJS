@@ -1,3 +1,8 @@
+import {
+  targetColorAttachment,
+  targetPipeline,
+  multisampleScenePass,
+} from "./wgpu-multisample.js";
 import { FOG_OFFSET, FOG_BINDING_BYTES } from "./wgpu-fog.js";
 /**
  * Draws fourJS scenes with WebGPU (§61, §62 backend 1).
@@ -569,6 +574,7 @@ function readCapabilities(device: GpuDevice): RendererCapabilities {
       ...supportedCompressedFormats(features),
     ]),
     multisampling: true,
+    maxSamples: 4,
     floatRenderTargets: true,
     timestampQueries: has("timestamp-query"),
     storageBuffers: limit("maxStorageBuffersPerShaderStage") > 0,
@@ -806,6 +812,7 @@ export class WebgpuRenderer implements Renderer {
   #capabilities: RendererCapabilities = Object.freeze({
     backend: "webgpu",
     maxTextureSize: 0,
+    maxSamples: 0,
     textureFormats: Object.freeze([]),
     multisampling: false,
     floatRenderTargets: false,
@@ -1700,16 +1707,10 @@ export class WebgpuRenderer implements Renderer {
         ? this.#acquireShadowBindGroup(device, shadowLightsBuffer, shadowView)
         : null;
 
-    const pass = encoder.beginRenderPass({
+    const nativePass = encoder.beginRenderPass({
       label: "fourJS:views",
       colorAttachments: [
-        {
-          view: colorView,
-          // Always "load", never "clear": §61 confines a clear to the viewport
-          // rectangle, and `loadOp` has no scissor. See `wgpu-unlit.ts`.
-          loadOp: "load",
-          storeOp: "store",
-        },
+        targetColorAttachment(colorView, targetRecord?.multisampleView),
       ],
       // The stencil-aspect ops exist exactly when the format has the aspect —
       // WebGPU validation requires the pair on `depth24plus-stencil8` and
@@ -1735,6 +1736,10 @@ export class WebgpuRenderer implements Renderer {
           }),
       ...(timestampWrites === undefined ? {} : { timestampWrites }),
     });
+
+    const pass = targetRecord?.multisampleView
+      ? multisampleScenePass(device, nativePass)
+      : nativePass;
 
     // §65's uploader (R-9's seam), read once for the frame exactly as
     // `statistics` is, and `null` by default: a renderer that never opted in
@@ -3165,9 +3170,13 @@ export class WebgpuRenderer implements Renderer {
       // "load", not "clear": an effect replaces every covered texel with its
       // own fragment, so there is nothing to clear — and §70's contract is
       // that it *replaces* what the destination held, never composites.
-      colorAttachments: [{ view: colorView, loadOp: "load", storeOp: "store" }],
+      colorAttachments: [
+        targetColorAttachment(colorView, destinationRecord?.multisampleView),
+      ],
     });
-    renderPass.setPipeline(pipeline);
+    renderPass.setPipeline(
+      targetPipeline(device, pipeline, destination?.samples ?? 1),
+    );
     renderPass.setBindGroup(0, sourceGroup);
     if (gradeGroup !== null) {
       renderPass.setBindGroup(EFFECT_BIND_GROUP_INDEX, gradeGroup);
@@ -3274,6 +3283,7 @@ export class WebgpuRenderer implements Renderer {
       device,
       depthView: record.depthView,
       depthFormat: record.depthFormat,
+      samples: target.samples,
     };
   }
 

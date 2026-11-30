@@ -26,6 +26,8 @@ const FACES = [
 export interface CubeCameraOptions {
   /** Width and height of one face in texels. Defaults to 128. */
   size?: number;
+  /** Raster samples per face texel before capture readback. Defaults to one. */
+  samples?: number;
   /** Preserve linear HDR radiance in a half-float cube. Defaults to false. */
   hdr?: boolean;
   /** Near clip distance. Defaults to 0.1. */
@@ -57,6 +59,14 @@ export class CubeCamera extends Group {
       throw new RangeError("Cube camera size must be a positive integer.");
     this.near = options.near ?? 0.1;
     this.far = options.far ?? 1000;
+    this.#target = new RenderTarget({
+      samples: options.samples,
+      width: 3 * this.size,
+      height: 2 * this.size,
+      depth: true,
+      format: options.hdr ? "rgba16float" : "rgba8",
+      colorSpace: "linear",
+    });
     this.texture = new Texture({
       dimension: "cube",
       format: options.hdr ? "rgba16float" : "rgba8unorm",
@@ -64,13 +74,6 @@ export class CubeCamera extends Group {
       height: this.size,
       colorSpace: "linear",
       filter: "linear",
-    });
-    this.#target = new RenderTarget({
-      width: 3 * this.size,
-      height: 2 * this.size,
-      depth: true,
-      format: options.hdr ? "rgba16float" : "rgba8",
-      colorSpace: "linear",
     });
     this.cameras = FACES.map(([x, y, z, ux, uy, uz]) => {
       const camera = new PerspectiveCamera({
