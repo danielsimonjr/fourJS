@@ -14,7 +14,7 @@ import {
   type GpuTexture,
   type GpuTextureView,
 } from "./webgpu-device.js";
-import { targetResources } from "./target-resources.js";
+import { webgpuTargetResources } from "./target-resources.js";
 import { readTexturePixels } from "./wgpu-readback.js";
 import type { WebgpuRenderer } from "./webgpu-renderer.js";
 
@@ -107,7 +107,7 @@ export function copyWebgpuTextureSlice(
   slice: TextureSlice,
 ): void {
   validateTextureSliceCopy(source, slice);
-  const { device, targets, textures } = renderer[targetResources]();
+  const { device, targets, textures } = renderer[webgpuTargetResources]();
   if (!device || !targets || !textures || renderer.deviceLost)
     throw new Error("A live WebGPU texture copy device is required.");
   const src = targets.acquire(source),
@@ -144,10 +144,8 @@ export function renderWebgpuTextureSlice(
   target: TextureSliceTarget,
   interpolation?: Parameters<Renderer["render"]>[2],
 ): void {
-  validateTextureSliceCopy(target.surface, target.slice);
-  if (!views.length) return;
-  renderer.render(root, views, interpolation, target.surface);
-  copyWebgpuTextureSlice(renderer, target.surface, target.slice);
+  if (target.renderScene(renderer, root, views, interpolation))
+    copyWebgpuTextureSlice(renderer, target.surface, target.slice);
 }
 
 /** Reads one texture subresource as native bottom-row-first RGBA bytes or floating-point values. */
@@ -156,7 +154,7 @@ export async function readWebgpuTextureSlice(
   slice: TextureSlice,
 ): Promise<ArrayBuffer> {
   const { width, height } = textureSliceSize(slice),
-    { device, textures } = renderer[targetResources]();
+    { device, textures } = renderer[webgpuTargetResources]();
   if (!device || !textures || renderer.deviceLost)
     throw new Error("A live WebGPU texture readback device is required.");
   const record = textures.acquireResource(slice.texture);

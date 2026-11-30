@@ -1,3 +1,4 @@
+import { registerEffectPipeline } from "./gl-effect.js";
 import {
   textureSliceSize,
   validateTextureSliceCopy,
@@ -12,7 +13,7 @@ import {
   type GlBuffer,
   type GlFramebuffer,
 } from "./gl-program.js";
-import { targetResources } from "./target-resources.js";
+import { webglTargetResources } from "./target-resources.js";
 import type { WebglRenderer } from "./webgl-renderer.js";
 
 /** Copies a same-sized rendered frame to one array or volume mip slice, entirely on the GPU. */
@@ -22,7 +23,7 @@ export function copyWebglTextureSlice(
   slice: TextureSlice,
 ): void {
   validateTextureSliceCopy(source, slice);
-  const { gl, targets, textures } = renderer[targetResources]();
+  const { gl, targets, textures } = renderer[webglTargetResources]();
   if (!gl?.copyTexSubImage3D || !targets || !textures || renderer.contextLost)
     throw new Error("A live WebGL 2 texture copy context is required.");
   const oldRead = gl.getParameter(0x8caa) as GlFramebuffer | null,
@@ -110,10 +111,9 @@ export function renderWebglTextureSlice(
   target: TextureSliceTarget,
   interpolation?: Parameters<Renderer["render"]>[2],
 ): void {
-  validateTextureSliceCopy(target.surface, target.slice);
-  if (!views.length) return;
-  renderer.render(root, views, interpolation, target.surface);
-  copyWebglTextureSlice(renderer, target.surface, target.slice);
+  if (target.surface.colorSpace === "srgb") registerEffectPipeline();
+  if (target.renderScene(renderer, root, views, interpolation))
+    copyWebglTextureSlice(renderer, target.surface, target.slice);
 }
 
 /** Reads one texture subresource as native bottom-row-first RGBA bytes or floating-point values. */
@@ -122,7 +122,7 @@ export function readWebglTextureSlice(
   slice: TextureSlice,
 ): ArrayBuffer {
   const { width, height } = textureSliceSize(slice),
-    { gl, textures } = renderer[targetResources]();
+    { gl, textures } = renderer[webglTargetResources]();
   if (
     !gl?.framebufferTextureLayer ||
     !gl.readPixels ||

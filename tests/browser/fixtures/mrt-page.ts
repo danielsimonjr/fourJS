@@ -82,10 +82,11 @@ import {
 /** Renders normal scene geometry into a selected mip slice and reads neighboring native storage. */
 async function probeSlice(
   backend: "webgl" | "webgpu",
-  dimension: "array" | "3d",
+  kind: "array" | "srgb" | "3d",
 ) {
   const renderer =
     backend === "webgl" ? new WebglRenderer() : new WebgpuRenderer();
+  const dimension = kind === "srgb" ? "array" : kind;
   const volume = dimension === "3d",
     half = volume;
   const texture = new Texture({
@@ -93,14 +94,14 @@ async function probeSlice(
     height: 4,
     depth: 4,
     dimension,
-    colorSpace: volume ? "linear" : "srgb",
+    colorSpace: kind === "srgb" ? "srgb" : "linear",
     format: half ? "rgba16float" : "rgba8unorm",
     mipmaps: true,
     filter: "nearest",
   });
   const target = new TextureSliceTarget({ texture, layer: 0 });
   const geo = planeGeometry({ width: 2, height: 1 }),
-    mat = new UnlitMaterial({ color: [half ? 2 : 1, 0, 0, 1] });
+    mat = new UnlitMaterial({ color: [half ? 2 : 0.5, 0, 0, 1] });
   const read = async (layer: number, mipLevel = 0) => {
     const slice = { texture, layer, mipLevel };
     const data =
