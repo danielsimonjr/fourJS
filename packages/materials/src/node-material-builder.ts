@@ -89,6 +89,15 @@ export class ShaderExpression {
     return this.#builder.textureLod(this, "grad", dx, dy);
   }
 
+  /** Transposes a square matrix. */
+  transpose(): ShaderExpression {
+    return this.#unary("transpose");
+  }
+  /** Computes the determinant of a square matrix. */
+  determinant(): ShaderExpression {
+    return this.#unary("determinant");
+  }
+
   /** `this + other`. */
   add(other: ShaderOperand): ShaderExpression {
     return this.#builder.binary("add", this, other);
@@ -404,6 +413,31 @@ export class ShaderGraphBuilder {
       );
     }
     return this.push({ kind: "constant", type, value: [...value] });
+  }
+
+  /** A column-major 2×2 matrix. Supply four scalars, two vec2 columns, a four-element array, or one diagonal scalar. */
+  mat2(...parts: readonly ShaderOperand[]): ShaderExpression {
+    if (!parts.length) return this.mat2(1);
+    if (parts.length === 1) {
+      const value = parts[0];
+      if (typeof value === "number")
+        return this.push({
+          kind: "constant",
+          type: "mat2",
+          value: [value, 0, 0, value],
+        });
+      if (!(value instanceof ShaderExpression))
+        return this.push({ kind: "constant", type: "mat2", value: [...value] });
+      const type = this.typeOf(value);
+      if (type === "mat2") return value;
+      if (type === "float") return this.#compose("mat2", [value, 0, 0, value]);
+      if (type === "vec4")
+        return this.#compose("mat2", [
+          value.swizzle("xy"),
+          value.swizzle("zw"),
+        ]);
+    }
+    return this.#compose("mat2", parts);
   }
 
   /** `vec2(...)` — parts' components must total 2. */

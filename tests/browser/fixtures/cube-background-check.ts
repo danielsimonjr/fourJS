@@ -79,6 +79,24 @@ export function registerCubeBackgroundTest(): void {
         pixels.join(","),
       ).toBeLessThanOrEqual(1);
   });
+  test("mat2 material uniforms and matrix products match r187 TSL", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "shader-mat2-page.ts", "[data-shader-mat2='ready']");
+    const frames = await page.evaluate(
+      (gpu) => window.shaderMat2Probe(gpu),
+      info.project.name === "webgpu",
+    );
+    for (const frame of frames) {
+      expect(frame.expected[0], JSON.stringify(frames)).toBeGreaterThan(20);
+      for (let c = 0; c < 4; c++)
+        expect(
+          Math.abs(frame.actual[c] - frame.expected[c]),
+          JSON.stringify(frame),
+        ).toBeLessThanOrEqual(1);
+    }
+    expect(frames[0].actual).not.toEqual(frames[1].actual);
+  });
   test("shader textures select explicit and biased mip levels", async ({
     page,
   }, info) => {

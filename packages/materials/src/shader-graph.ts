@@ -47,7 +47,7 @@ export type ShaderNodeId = number;
 
 /** The value shape flowing along an edge (§60 "reflection metadata"). */
 export type ShaderValueType =
-  "float" | "vec2" | "vec3" | "vec4" | "mat3" | "mat4";
+  "float" | "vec2" | "vec3" | "vec4" | "mat2" | "mat3" | "mat4";
 
 /**
  * Which stage inputs a graph may name (§60 "vertex attributes"), and therefore
@@ -88,6 +88,8 @@ export interface ShaderCustomAttribute {
  * scalar operations preserve the width of vector operands on both GPU backends.
  */
 const unaryOperators = [
+  "transpose",
+  "determinant",
   "sin",
   "cos",
   "tan",
@@ -415,6 +417,7 @@ export const SHADER_VALUE_COMPONENTS: Readonly<
   vec2: 2,
   vec3: 3,
   vec4: 4,
+  mat2: 4,
   mat3: 9,
   mat4: 16,
 });
@@ -450,7 +453,7 @@ const SWIZZLE_INDEX: Readonly<Record<string, number>> = Object.freeze({
 
 /** Is `type` a float or a vector (the componentwise family)? */
 function isScalarOrVector(type: ShaderValueType): boolean {
-  return type !== "mat3" && type !== "mat4";
+  return type === "float" || isVector(type);
 }
 
 /** Is `type` a vector? */
@@ -601,6 +604,18 @@ function binaryResultType(
         `step(${left}, ${right})`,
     );
   }
+  if (left === "mat2" || right === "mat2") {
+    if (
+      left === right &&
+      (op === "add" || op === "subtract" || op === "multiply")
+    )
+      return "mat2";
+    if (op === "multiply") {
+      const other = left === "mat2" ? right : left;
+      if (other === "vec2") return "vec2";
+      if (other === "float") return "mat2";
+    }
+  }
   if (op === "multiply") {
     if (
       (left === "mat3" && right === "mat3") ||
@@ -637,6 +652,10 @@ function unaryResultType(
 ): ShaderValueType {
   if (!unaryOperators.includes(op)) {
     refuse(index, `unknown unary operator ${JSON.stringify(op)}`);
+  }
+  if (op === "determinant" || op === "transpose") {
+    if (isScalarOrVector(source)) refuse(index, op + " requires a matrix");
+    return op === "determinant" ? "float" : source;
   }
   if (op === "normalize") {
     if (isVector(source)) {
@@ -899,7 +918,7 @@ function analyzeGraph(
         break;
       }
       case "compose": {
-        if (!isVector(node.type)) {
+        if (!isVector(node.type) && node.type !== "mat2") {
           refuse(
             index,
             `compose builds vectors; got ${JSON.stringify(node.type)}`,
@@ -910,6 +929,15 @@ function analyzeGraph(
         for (const part of node.parts) {
           requireReference(part, index, "compose part");
           const partType = types[part];
+          if (
+            node.type === "mat2" &&
+            !(node.parts.length === 4 && partType === "float") &&
+            !(node.parts.length === 2 && partType === "vec2")
+          )
+            refuse(
+              index,
+              "mat2 requires four scalar elements or two vec2 columns",
+            );
           if (!isScalarOrVector(partType)) {
             refuse(
               index,
