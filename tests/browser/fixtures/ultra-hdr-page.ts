@@ -15,8 +15,10 @@ import {
 export async function probeUltraHdr(
   backend: "webgl" | "webgpu",
   bytes: number[],
+  displayBoost?: number,
 ) {
   const source = await createUltraHdrLoader({
+    displayBoost,
     decodeJpeg: async (data) => {
       const bitmap = await createImageBitmap(
         new Blob([data], { type: "image/jpeg" }),

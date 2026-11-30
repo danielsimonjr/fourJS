@@ -1,0 +1,26 @@
+<COLLADA xmlns="http://www.collada.org/2005/11/COLLADASchema" version="1.4.1">
+  <asset><unit name="centimeter" meter="0.01"/><up_axis>Y_UP</up_axis></asset>
+  <library_cameras>
+    <camera id="ortho" name="Front"><optics><technique_common><orthographic><xmag>200</xmag><ymag>200</ymag><znear>10</znear><zfar>900</zfar></orthographic></technique_common></optics></camera>
+    <camera id="persp"><optics><technique_common><perspective><yfov>60</yfov><aspect_ratio>1</aspect_ratio><znear>10</znear><zfar>900</zfar></perspective></technique_common></optics></camera>
+  </library_cameras>
+  <library_lights>
+    <light id="sun"><technique_common><directional><color>0.8 0 0</color></directional></technique_common></light>
+    <light id="ambient"><technique_common><ambient><color>0 0.5 0</color></ambient></technique_common></light>
+    <light id="lamp"><technique_common><point><color>0 0 1</color><constant_attenuation>0</constant_attenuation><linear_attenuation>2</linear_attenuation><quadratic_attenuation>0.000025</quadratic_attenuation></point></technique_common></light>
+    <light id="spot" name="Blue Spot"><technique_common><spot><color>0 0 1</color><falloff_angle>25</falloff_angle><falloff_exponent>6</falloff_exponent></spot></technique_common></light>
+  </library_lights>
+  <library_geometries><geometry id="panel"><mesh>
+    <source id="p"><float_array id="a" count="12">-100 -100 0 100 -100 0 100 100 0 -100 100 0</float_array><technique_common><accessor source="#a" count="4" stride="3"><param name="X"/><param name="Y"/><param name="Z"/></accessor></technique_common></source>
+    <vertices id="v"><input semantic="POSITION" source="#p"/></vertices><triangles count="2"><input semantic="VERTEX" source="#v" offset="0"/><p>0 1 2 0 2 3</p></triangles>
+  </mesh></geometry></library_geometries>
+  <library_nodes><node id="rig"><translate>0 0 400</translate><instance_camera url="#ortho"/><instance_camera url="#persp"/></node></library_nodes>
+  <library_visual_scenes><visual_scene id="stage">
+    <node id="panel-node"><instance_geometry url="#panel"/></node>
+    <node id="front"><instance_node url="#rig"/></node>
+    <node id="duplicate"><translate>500 0 0</translate><instance_node url="#rig"/></node>
+    <node><instance_light url="#sun"/><instance_light url="#ambient"/><instance_light url="#ambient"/></node>
+    <node><translate>0 0 100</translate><instance_light url="#lamp"/><instance_light url="#spot"/></node>
+  </visual_scene></library_visual_scenes>
+  <scene><instance_visual_scene url="#stage"/></scene>
+</COLLADA>
