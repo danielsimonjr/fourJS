@@ -458,3 +458,22 @@ it("imports r187 authored matcaps, albedo UV state and default capture without a
   albedo.dispose();
   source.dispose();
 });
+
+it("imports a point-light reference supplied separately from Three distance JSON", () => {
+  const source = new THREE.MeshDistanceMaterial();
+  const imported = parseThreeMaterial(source.toJSON(), {
+    distanceReference: {
+      referencePosition: [1, 2, -3],
+      nearDistance: 1,
+      farDistance: 7,
+    },
+  }).material;
+  if (imported.kind !== "node") throw Error("Expected graph material");
+  expect(Array.from(imported.getUniform("referencePosition"))).toEqual([
+    1, 2, -3,
+  ]);
+  expect(Array.from(imported.getUniform("distanceRange"))).toEqual([1, 7]);
+  expect(() =>
+    parseThreeMaterial({ ...source.toJSON(), displacementMap: "unsupported" }),
+  ).toThrow(/displacementMap/);
+});

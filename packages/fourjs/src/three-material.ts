@@ -5,6 +5,8 @@ import { readThreeColor as color } from "./three-color.js";
 import {
   createClassicLightingMaterial,
   createMatcapMaterial,
+  createDistanceMaterial,
+  type DistanceMaterialOptions,
   type NodeMaterial,
   PointMaterial,
   StandardMaterial,
@@ -25,6 +27,11 @@ import { ThreeSpriteMaterial } from "./three-sprite-material.js";
 type Document = Readonly<Record<string, unknown>>;
 /** Texture storage, orientation, sampler state and color space belong to the caller's resolved native resource. */
 export interface ThreeMaterialImportOptions {
+  /** Point-light shadow reference for MeshDistanceMaterial, which Three stores outside its material JSON. */
+  distanceReference?: Pick<
+    DistanceMaterialOptions,
+    "referencePosition" | "nearDistance" | "farDistance"
+  >;
   resolveTexture?(
     uuid: string,
     definition?: Document,
@@ -158,6 +165,7 @@ export function parseThreeMaterial(
     basic =
       nodeBasic || type === "MeshBasicMaterial" || point || line || sprite,
     classic = type === "MeshLambertMaterial" || type === "MeshPhongMaterial",
+    distance = type === "MeshDistanceMaterial",
     matcap = type === "MeshMatcapMaterial",
     physical = type === "MeshPhysicalMaterial";
   if (
@@ -165,6 +173,7 @@ export function parseThreeMaterial(
     !classic &&
     !physical &&
     !matcap &&
+    !distance &&
     type !== "MeshStandardMaterial"
   )
     fail("type " + String(type));
@@ -290,6 +299,26 @@ export function parseThreeMaterial(
     return texture;
   }
   bind("map", get("map"));
+  if (distance) {
+    const alphaMap = bind("alphaMap", get("alphaMap"));
+    if (flatShading || vertexColors || fields.size)
+      fail("distance material " + [...fields].join(", "));
+    return {
+      uuid: id,
+      name,
+      userData,
+      material: createDistanceMaterial({
+        ...state,
+        ...options.distanceReference,
+        map: config.map ?? undefined,
+        alphaMap,
+        mapTransform: transforms.map,
+        alphaMapTransform: transforms.alphaMap,
+        alphaCutoff: alpha,
+        alphaHash,
+      }),
+    };
+  }
   if (matcap) {
     const captureId = get("matcap");
     let capture: MaterialTexture | undefined;
