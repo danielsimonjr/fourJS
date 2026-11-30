@@ -1,3 +1,5 @@
+import { imageDataUrl } from "@fourjs/render-canvas";
+import { ImageUtils } from "three";
 import { createBoundedPngDecoder, createTextureDecoder } from "@fourjs/assets";
 
 declare global {
@@ -26,3 +28,40 @@ window.fourBoundedPng = async (wasm, encoded, working) => {
   }
 };
 document.body.dataset.boundedPngReady = "1";
+
+declare global {
+  interface Window {
+    compareImageDataUrl(): Promise<boolean[]>;
+  }
+}
+window.compareImageDataUrl = async () => {
+  const canvas = document.createElement("canvas");
+  canvas.width = 2;
+  canvas.height = 2;
+  const ctx = canvas.getContext("2d")!;
+  const pixels = new ImageData(
+    new Uint8ClampedArray([
+      255, 0, 0, 255, 0, 255, 0, 128, 0, 0, 255, 255, 20, 40, 70, 0,
+    ]),
+    2,
+    2,
+  );
+  ctx.putImageData(pixels, 0, 0);
+  const bitmap = await createImageBitmap(canvas);
+  const img = new Image();
+  img.src = canvas.toDataURL();
+  await img.decode();
+  try {
+    const oracle = ImageUtils as {
+      getDataURL(input: unknown, mime?: string): string;
+    };
+    return [canvas, pixels, bitmap, img].flatMap((source) =>
+      ["image/png", "image/jpeg"].map(
+        (mime) =>
+          imageDataUrl(source, mime) === oracle.getDataURL(source, mime),
+      ),
+    );
+  } finally {
+    bitmap.close();
+  }
+};

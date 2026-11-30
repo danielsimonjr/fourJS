@@ -49,3 +49,5 @@ Honest limits: no depth buffer (paint order is §64's sort, then index order), n
 See [docs/guides/custom-renderer-backends.md](../../docs/guides/custom-renderer-backends.md) for the seam this package implements, and `examples/canvas-backend` for a runnable page (the browser gate `tests/browser/backends-canvas.spec.ts` asserts its lit pixels against a meshes-removed control).
 
 Unit tests are colocated in `tests/` per §92. Workspace name `@fourjs/render-canvas`; publishes as `@danielsimonjr/fourjs-render-canvas`.
+
+`imageDataUrl(image, type = "image/png")` encodes a canvas, image, bitmap or top-down RGBA8 ImageData with the browser’s image encoder. Existing data URIs pass through. Without a canvas host, an external source URL is returned as authored. Browser canvas origin and MIME-type support apply.
