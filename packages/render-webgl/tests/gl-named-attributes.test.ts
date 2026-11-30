@@ -1,3 +1,4 @@
+import { Float16BufferAttribute } from "@fourjs/geometry";
 import { expect, it, vi } from "vitest";
 import type { NodeRenderItem, ShaderCustomAttribute } from "@fourjs/render";
 import { GlNamedAttributes } from "../src/gl-named-attributes.js";
@@ -149,4 +150,32 @@ it("handles nonindexed draws, absent streams, incompatible metadata and allocati
   sources.clear();
   expect(binding.draw(record, item)).toBe(0);
   create().dispose();
+});
+
+it("uploads binary16 words directly and expands normalized half-floats once per revision", () => {
+  const { create, gl, item, record, sources } = setup(),
+    binding = create([fields[0]]);
+  for (const normalized of [false, true]) {
+    const attribute = new Float16BufferAttribute(
+      new Uint16Array(12).fill(0x7800),
+      4,
+      normalized,
+    );
+    sources.set("colorData", attribute);
+    binding.draw(record, item);
+    expect(gl.vertexAttribPointer).toHaveBeenLastCalledWith(
+      4,
+      4,
+      normalized ? GL.FLOAT : GL.HALF_FLOAT,
+      false,
+      0,
+      0,
+    );
+    expect(gl.bufferData).toHaveBeenLastCalledWith(
+      GL.ARRAY_BUFFER,
+      normalized ? attribute.toFloat32() : attribute.array,
+      GL.STATIC_DRAW,
+    );
+  }
+  binding.dispose();
 });

@@ -75,10 +75,15 @@ export function weldGeometryStreams(
       // Shader inputs can carry identity, normalized integers or UV seams independently of built-in streams.
       for (const attribute of named)
         for (let c = 0; c < attribute.itemSize; c++) {
-          const value = truncateBuckets
-            ? attribute.getComponent(vertex, c)
-            : attribute.array[vertex * attribute.itemSize + c];
-          key += encode(value, attribute.array instanceof Float32Array);
+          const value =
+            truncateBuckets || attribute.isFloat16BufferAttribute
+              ? attribute.getComponent(vertex, c)
+              : attribute.array[vertex * attribute.itemSize + c];
+          key += encode(
+            value,
+            !!attribute.isFloat16BufferAttribute ||
+              attribute.array instanceof Float32Array,
+          );
         }
       index = keys.get(key) ?? unique.length;
       if (index === unique.length) {

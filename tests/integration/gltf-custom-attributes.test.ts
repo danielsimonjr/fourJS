@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 import { createGltfLoader } from "@fourjs/assets";
 import {
   BufferAttribute,
+  Float16BufferAttribute,
   BufferGeometry,
   exportMeshHierarchyGlb,
   exportGeometryGlb,
@@ -225,4 +226,23 @@ it("checks custom accessor layout, counts, floating-point finiteness and sparse 
   doc.bufferViews.push({ buffer: 1, byteOffset: 0, byteLength: 36 });
   doc.accessors[1].bufferView = 4;
   await expect(load(doc)).rejects.toThrow(/Non-finite custom/);
+});
+
+it("exports half-float words and normalized binary16 as float accessors", async () => {
+  const g = new BufferGeometry({
+    positions: Float32Array.of(0, 0, 0, 1, 0, 0, 0, 1, 0),
+  });
+  for (const normalized of [false, true]) {
+    const attr = new Float16BufferAttribute([0xb800, 0, 0x7800], 1, normalized);
+    g.setAttribute("data", attr);
+    const file = exportGeometryGlb(g);
+    const report = await validateBytes(new Uint8Array(file));
+    expect(report.issues.numErrors).toBe(0);
+    const scene = instantiateGltf(
+      await createGltfLoader().load(new Response(file), "test.glb"),
+    );
+    const copied = (scene.nodes[0] as Mesh).geometry.getAttribute("data")!;
+    expect(copied.array).toEqual(attr.toFloat32());
+    expect(copied.normalized).toBe(false);
+  }
 });
