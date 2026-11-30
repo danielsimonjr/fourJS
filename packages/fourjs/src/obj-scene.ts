@@ -23,7 +23,11 @@ export function exportMeshSceneObj(
       objects.push({
         geometry: node instanceof Mesh ? node.bindGeometry : node.geometry,
         objectName: node.name,
-        material: materialName(node.material),
+        material: Array.isArray(node.material)
+          ? (node.material as (Material | undefined)[]).map(
+              (slot) => slot && materialName(slot),
+            )
+          : materialName(node.material),
         transform: node.transform.worldMatrix,
       });
     }
