@@ -318,7 +318,8 @@ const CANVAS_BACKEND_PORT = 4184;
 const SOFT_BODY_PORT = 4185;
 
 function previewCommand(example: string, port: number): string {
-  return `node node_modules/vite/bin/vite.js preview examples/${example} --port ${String(port)} --strictPort`;
+  // Playwright owns each port. A stopped preview can leave a Vite lock for a zombie PID.
+  return `node node_modules/vite/bin/vite.js preview examples/${example} --port ${String(port)} --strictPort --bypass-lock`;
 }
 
 export default defineConfig({
