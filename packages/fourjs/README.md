@@ -21,6 +21,12 @@ normalizes coat reflectance and preserves thin-walled transmission. For
 
 Use `createGroundedSkybox(panorama, height, radius)` to surround a scene with a ground-projected photograph. Set the returned mesh's Y position to the photograph's capture height to place its ground at Y=0. The camera can move inside the mesh. Dispose its geometry and material when removing it. The supplied 2D panorama stays caller-owned.
 
+## Scene raycasting
+
+`new SceneRaycaster().setFromCamera(ndc, camera).intersectObject(root)` returns all surface hits nearest first, including both sides of a closed mesh when its material is double-sided. Set `layers`, `near`, `far`, `pointThreshold`, or `lineThreshold` on the query. For a world-space ray use `set(origin, direction)`. Set `camera` when querying camera-facing sprites with a world ray.
+
+Hits own their world-space point, distance, source face indices, material slot, barycentric coordinates, and available local-space normals and UV channels. Point and line results retain their source index. Imported instance groups report the owning object and `instanceId`; native batches report the active `batchId`. CPU spatial queries sample active morphs and joints even when rendering uses GPU skinning. Point and line thresholds use world units under nonuniform scale.
+
 ## LightWave 3 materials
 
 For textured LWO3 models, pass `readImage(url, context)` to `createNativeLwoLoader`. Return top-row-first RGBA8 texels with width and height. Image paths resolve relative to the model URL or the optional LightWave content directory `resourcePath`. Alternatively, pass a map of authored image paths to decoded texels as `instantiateLwo(asset, { images })`. Each instance owns its textures and releases them on disposal. Normal maps take precedence over bump maps. Roughness and metallic maps share a native packed texture and require matching UVs and wrapping.

@@ -1,3 +1,7 @@
+import {
+  threeInstanceHosts,
+  threeInstanceSources,
+} from "./three-instance-sources.js";
 import type { BufferGeometry } from "@fourjs/geometry";
 import { Matrix4 } from "@fourjs/math";
 import {
@@ -175,6 +179,8 @@ export function instantiateThreeInstances(
       );
     owned.push(mesh);
     host.add(mesh);
+    threeInstanceSources.set(mesh, { host, index: i });
   }
+  threeInstanceHosts.add(host);
   return host;
 }
