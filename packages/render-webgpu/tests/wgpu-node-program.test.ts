@@ -2363,3 +2363,24 @@ it("branches to discard before evaluating subsequent surface color nodes", () =>
   }).code;
   expect(shader).toMatch(/if \(n0 <= 0\.0\).*?discard;[^\n]*\n[^\n]*n1/);
 });
+
+it("emits one bounded runtime loop even for a large storage prefix", () => {
+  const wgsl = emitShaderGraphWgsl({
+    domain: "surface",
+    nodes: [
+      { kind: "uniform", name: "requested", type: "float" },
+      {
+        kind: "storage",
+        name: "items",
+        type: "vec4",
+        count: 16384,
+        index: 0,
+        reduction: "sum",
+      },
+    ],
+    color: 1,
+  }).code;
+  expect(wgsl).toContain("u32(clamp(n0, 0.0, 16384.0))");
+  expect(wgsl.match(/st_items\[i\]/g)).toHaveLength(1);
+  expect(wgsl).toContain("for (var i = 0u; i < end1; i++)");
+});

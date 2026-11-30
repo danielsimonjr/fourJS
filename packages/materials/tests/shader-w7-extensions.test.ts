@@ -378,3 +378,49 @@ describe("ShaderFunction inlines the new node kinds", () => {
     expect(b.graph().defines).toEqual({ D: true });
   });
 });
+
+it("keeps prefix reductions typed and serializable across function inlining", () => {
+  for (const type of ["float", "vec2", "vec3", "vec4"] as const) {
+    const b = new ShaderGraphBuilder("surface");
+    const value = b.sumStorage(
+      "values",
+      type,
+      512,
+      b.uniform("limit", "float"),
+    );
+    b.output.color = b.vec4(0, 0, 0, 1);
+    const fn = new ShaderFunction({
+      name: "prefix",
+      graph: b.graph(),
+      parameters: ["limit"],
+      result: value.nodeId,
+    });
+    const c = new ShaderGraphBuilder("surface");
+    const result = fn.call(c, 1);
+    expect(c.typeOf(result)).toBe(type);
+    c.output.color = c.vec4(0, 0, 0, 1);
+    expect(c.graph().nodes[result.nodeId]).toMatchObject({
+      kind: "storage",
+      type,
+      count: 512,
+      reduction: "sum",
+    });
+  }
+  const invalid = surface(
+    [
+      ZERO,
+      {
+        kind: "storage",
+        name: "x",
+        type: "vec4",
+        count: 4,
+        index: 0,
+        reduction: "bad" as "sum",
+      },
+    ],
+    1,
+  );
+  expect(() => analyzeShaderGraph(invalid)).toThrow(
+    /unknown storage reduction/,
+  );
+});

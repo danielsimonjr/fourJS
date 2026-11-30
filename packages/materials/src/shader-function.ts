@@ -245,12 +245,20 @@ export class ShaderFunction {
           );
           break;
         case "storage":
-          values[index] = builder.storage(
-            node.name,
-            node.type,
-            node.count,
-            values[node.index],
-          );
+          values[index] =
+            node.reduction === "sum"
+              ? builder.sumStorage(
+                  node.name,
+                  node.type,
+                  node.count,
+                  values[node.index],
+                )
+              : builder.storage(
+                  node.name,
+                  node.type,
+                  node.count,
+                  values[node.index],
+                );
           break;
         case "select":
           // Defines are caller-owned: the function's own `defines` are not

@@ -676,8 +676,16 @@ function emitLocals(
     if (!reachable[index]) {
       continue;
     }
-    const expression = nodeExpression(graph.nodes[index], stage, context);
-    out += `  let n${String(index)} : ${WGSL_TYPES[context.types[index]]} = ${expression};\n`;
+    const node = graph.nodes[index];
+    if (node.kind === "storage" && node.reduction === "sum") {
+      const id = String(index);
+      out += `  var n${id} : ${WGSL_TYPES[node.type]};\n`;
+      out += `  let end${id} = u32(clamp(n${String(node.index)}, 0.0, ${String(node.count)}.0));\n`;
+      out += `  for (var i = 0u; i < end${id}; i++) { n${id} += st_${node.name}[i]; }\n`;
+    } else {
+      const expression = nodeExpression(node, stage, context);
+      out += `  let n${String(index)} : ${WGSL_TYPES[context.types[index]]} = ${expression};\n`;
+    }
     if (
       stage === "fragment" &&
       graph.domain === "surface" &&
