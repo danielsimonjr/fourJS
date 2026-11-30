@@ -81,7 +81,7 @@ export class CascadeShadowHelper extends Group {
     for (let i = 0; i < 4; i++)
       this.#corner
         .set(i === 0 || i === 3 ? 1 : -1, i < 2 ? 1 : -1, z)
-        .applyMatrix4(matrix)
+        .applyProjection(matrix)
         .toArray(positions, (start + i) * 3);
   }
 
