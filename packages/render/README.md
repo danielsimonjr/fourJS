@@ -12,7 +12,7 @@ Attach a silhouette with `new MeshOutline(mesh, new HullOutlineMaterial({ thickn
 
 Use `WebglScalarVolumePass` or `WebgpuScalarVolumePass` from the corresponding backend. Call `pass.render(renderer, target, { data, colorMap, mode: "mip" }, camera)` to project the maximum red-channel scalar from a linear 3D texture. Set `mode: "isosurface"` and `threshold` to light the first threshold crossing. Both modes map `colorLimits` (default `[0, 1]`) through the center row of the 2D color map.
 
-`matrixWorld` maps voxel coordinates to world space. The first voxel center is at the origin. The pass replaces the target image, writes transparent pixels for empty rays, and takes up to 887 voxel-length steps per ray. Dispose the pass separately from the caller-owned textures and target.
+`matrixWorld` maps voxel coordinates to world space. The first voxel center is at the origin. The default pass replaces the target image and writes transparent pixels for empty rays. To compose with opaque geometry, first render the scene into a target with depth, then set `depthComposite: true` when projecting into the same target. As in the r187 back-face shader, visible fragments test and write the **exit face of the volume box**. Opaque geometry inside the box therefore occludes the volume along that ray. Empty rays preserve the existing color and depth. Both modes take up to 887 voxel-length steps per ray. Dispose the pass separately from the caller-owned textures and target.
 
 ### Planar mesh shadows
 

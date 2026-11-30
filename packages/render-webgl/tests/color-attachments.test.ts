@@ -164,6 +164,28 @@ it("restores the active texture unit on an unavailable volume and after drawing 
     expect(rec.callsOf("activeTexture").at(-1)?.args).toEqual([
       GL.TEXTURE0 + 3,
     ]);
+    const colorOnly = new RenderTarget({ width: 4, height: 4, depth: false });
+    try {
+      expect(() =>
+        pass.render(
+          renderer,
+          colorOnly,
+          { ...volume, depthComposite: true },
+          camera,
+        ),
+      ).toThrow(/depth/i);
+      pass.render(
+        renderer,
+        target,
+        { ...volume, depthComposite: true },
+        camera,
+      );
+      expect(
+        rec.callsOf("depthFunc").some((call) => call.args[0] === GL.LEQUAL),
+      ).toBe(true);
+    } finally {
+      colorOnly.dispose();
+    }
     pass.dispose();
     expect(data.disposed || colorMap.disposed).toBe(false);
   } finally {

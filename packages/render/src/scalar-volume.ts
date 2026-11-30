@@ -6,6 +6,8 @@ import type { Texture } from "./texture.js";
  * Texel centers use the reference volume's coordinate system: the first voxel is centered at zero.
  */
 export interface ScalarVolume {
+  /** Load scene color/depth and depth-test/write the proxy box exit face, matching r187. */
+  depthComposite?: boolean;
   data: Texture;
   colorMap: Texture;
   mode: "mip" | "isosurface";
@@ -18,6 +20,7 @@ export interface ScalarVolume {
 export function scalarVolumeParameters(
   volume: ScalarVolume,
   camera: Camera,
+  reversedDepth = false,
 ): Float32Array {
   const {
     data,
@@ -60,7 +63,11 @@ export function scalarVolumeParameters(
   const determinant = clip.determinant();
   if (!Number.isFinite(determinant) || determinant === 0)
     throw new RangeError("Singular volume projection.");
-  const values = new Float32Array(24);
+  const values = new Float32Array(36);
+  // Reproject the exit face into the target convention after ray-box intersection.
+  const e = clip.elements;
+  values.set([e[2], e[6], e[10], e[14], e[3], e[7], e[11], e[15]], 24);
+  values[32] = volume.depthComposite ? (reversedDepth ? -1 : 1) : 0;
   values.set(clip.invert().elements);
   values.set(
     [

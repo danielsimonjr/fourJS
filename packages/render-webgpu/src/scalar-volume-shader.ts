@@ -1,5 +1,5 @@
 /** Bounded scalar raymarch with four subvoxel refinements per candidate. */
-export const scalarVolumeWgsl = `@group(0) @binding(0) var<uniform> p:array<vec4f,6>;
+export const scalarVolumeWgsl = `@group(0) @binding(0) var<uniform> p:array<vec4f,9>;
 @group(0) @binding(1) var scalarData:texture_3d<f32>;
 @group(0) @binding(2) var scalarSampler:sampler;
 @group(0) @binding(3) var colorMap:texture_2d<f32>;
@@ -7,7 +7,7 @@ export const scalarVolumeWgsl = `@group(0) @binding(0) var<uniform> p:array<vec4
 fn sampleScalar(pos:vec3f)->f32{return textureSampleLevel(scalarData,scalarSampler,pos,0.0).r;}
 fn lookup(value:f32)->vec4f{let n=p[5].w;return textureSampleLevel(colorMap,colorSampler,vec2f(((value-p[5].x)/(p[5].y-p[5].x)*(n-1.0)+0.5)/n,0.5),0.0);}
 
-fn march(uv:vec2f)->vec4f {
+fn march(uv:vec2f,depth:ptr<function,f32>)->vec4f {
  var inv=mat4x4f(p[0],p[1],p[2],p[3]);
  var a=inv*vec4f(2.0*uv-1.0,-1.0,1.0); var b=inv*vec4f(2.0*uv-1.0,0.0,1.0);
  var origin=a.xyz/a.w; var dir=normalize(b.xyz/b.w-origin); var size=p[4].xyz;
@@ -24,6 +24,8 @@ fn march(uv:vec2f)->vec4f {
    }
  }
  if(exitAt<0.0 || exitAt<=entry || (far.w>0.0 && exitAt*far.w>dot(far.xyz-origin*far.w,dir))){return vec4f(0.0);}
+ let exitPoint=vec4f(origin+exitAt*dir,1.0);
+ *depth=0.5*(dot(p[6],exitPoint)/dot(p[7],exitPoint)+1.0);
  var count=i32(floor(exitAt-entry+0.5));
  if(count<1){return vec4f(0.0);}
  var step=dir*((exitAt-entry)/f32(count))/size;
@@ -61,5 +63,11 @@ fn march(uv:vec2f)->vec4f {
  for(var j=0;j<4;j++){best=max(best,sampleScalar(loc));loc+=step*0.25;}
  return lookup(best);
 }
-@fragment fn fs(@location(0) uv:vec2f)->@location(0) vec4f{let result=march(uv);return select(result,vec4f(0.0),result.a<0.05);}
+@fragment fn fs(@location(0) uv:vec2f)->@location(0) vec4f{var depth=1.0;let result=march(uv,&depth);return select(result,vec4f(0.0),result.a<0.05);}
+struct VolumeFragment {@location(0) color:vec4f, @builtin(frag_depth) depth:f32}
+@fragment fn compositeFs(@location(0) uv:vec2f)->VolumeFragment {
+ var depth=1.0; let color=march(uv,&depth);
+ if(color.a<0.05){discard;}
+ return VolumeFragment(color,select(depth,1.0-depth,p[8].x<0.0));
+}
 `;
