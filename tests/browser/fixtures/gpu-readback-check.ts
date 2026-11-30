@@ -91,6 +91,43 @@ export function registerGpuReadbackTest(): void {
       expect(crease[2]).toBe(255);
     }
   });
+  test("finite rectangular emission follows area, direction, rotation and the material lobe", async ({
+    page,
+  }, info) => {
+    const r = await page.evaluate(
+      (b) => window.fourRectAreaLightProbe!(b as "webgl" | "webgpu"),
+      info.project.name === "webgpu" ? "webgpu" : "webgl",
+    );
+    // Independent midpoint integration of L cos(emitter) cos(receiver) / (π r²).
+    const reference = (x: number, y: number) => {
+      let sum = 0;
+      for (let a = 0; a < 100; a++)
+        for (let b = 0; b < 100; b++) {
+          const dx = x - ((a + 0.5) / 100 - 0.5) * 2,
+            dy = y - ((b + 0.5) / 100 - 0.5) * 0.5;
+          sum += 1 / (Math.PI * (1 + dx * dx + dy * dy) ** 2);
+        }
+      return (255 * sum) / 10000;
+    };
+    const offset = (8 * 4) / 33;
+    [reference(0, 0), reference(offset, 0), reference(0, offset)].forEach(
+      (expected, i) => {
+        expect(Math.abs(r.horizontal[i][0] - expected)).toBeLessThan(2);
+        expect(Math.abs(r.horizontal[i][1] - expected * 0.5)).toBeLessThan(2);
+        expect(r.horizontal[i][2]).toBe(0);
+        expect(Math.abs(r.half[i][0] - expected * 0.5)).toBeLessThan(2);
+      },
+    );
+    expect(r.vertical).toEqual([
+      r.horizontal[0],
+      r.horizontal[2],
+      r.horizontal[1],
+    ]);
+    expect(r.back.flat()).toEqual(Array(9).fill(0));
+    expect(r.empty).toEqual(r.back);
+    expect(r.metallic[0][0]).toBeGreaterThan(0);
+    expect(r.metallic[1][0]).toBeGreaterThan(r.metallic[2][0]);
+  });
   test("hardware bounds visibility queries preserve color and count depth-passing samples", async ({
     page,
   }, info) => {
