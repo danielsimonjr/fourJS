@@ -196,3 +196,52 @@ it("keeps unanimated targets available with zero influence when no source is bou
   expect([...asset.meshes[0].morphTargetWeights!]).toEqual([0]);
   asset.dispose();
 });
+
+it("exports a normal-only target with implicit zero weights and detects unsupported streams", async () => {
+  const g = new BufferGeometry({
+    positions: new Float32Array(9),
+    normals: new Float32Array(9),
+    normals1: Float32Array.of(0, 1, 0, 0, 1, 0, 0, 1, 0),
+    tangents: Float32Array.of(1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1),
+  });
+  const m = new Mesh(g, new StandardMaterial());
+  const bytes = exportMeshSceneUsdz(m);
+  const out = instantiateUsd(
+    await createUsdLoader().load(new Response(bytes), "normals.usdz"),
+  );
+  expect([...out.meshes[0].morphTargetWeights!]).toEqual([0]);
+  expect([...out.meshes[0].bindGeometry.normals1!]).toEqual([...g.normals1!]);
+  m.addComponent(new MorphWeights(2));
+  expect(() => exportMeshSceneUsdz(m)).toThrow("target count");
+  g.tangents1 = new Float32Array(9);
+  expect(() => exportMeshSceneUsdz(m)).toThrow("tangent offsets");
+  out.dispose();
+});
+it.each([
+  ["pointIndices = [1]", "pointIndices = [1,1]", "point indices"],
+  ["pointIndices = [1]", "pointIndices = [-1]", "point indices"],
+  ['uniform token[] skel:blendShapes = ["Smile"]', "", "shape binding"],
+  ['skel:blendShapes = ["Smile"]', "skel:blendShapes = []", "count"],
+])(
+  "rejects malformed sparse indices or absent binding token arrays (%s)",
+  async (from, to, message) => {
+    await expect(load(sparse.replace(from, to))).rejects.toThrow(message);
+  },
+);
+it("reads shapes without position offsets and leaves unmatched animation tokens at zero", async () => {
+  const scene = await load(
+    sparse
+      .replace("uniform vector3f[] offsets = [(0, 2, 0)]", "")
+      .replace('["Extra", "Smile"]', '["Extra", "Other"]')
+      .replace(
+        "rel skel:skeleton = </Actor/Rig>",
+        "rel skel:animationSource = </Actor/Animation>",
+      ),
+  );
+  scene.timeline.setTime(0.5);
+  expect([...scene.meshes[0].morphTargetWeights!]).toEqual([0]);
+  expect([...scene.meshes[0].bindGeometry.positions1!]).toEqual([
+    ...scene.meshes[0].bindGeometry.positions,
+  ]);
+  scene.dispose();
+});
