@@ -272,6 +272,10 @@ cells are unsupported. Legacy 4.2 and 5.1 connectivity can be ASCII or binary.
 VTU arrays can be ASCII, inline binary, or appended base64/raw, with optional
 zlib block compression. Encoded and decoded byte limits apply.
 
+### LightWave object meshes
+
+`createLwoLoader()` reads LWO2 and LWO3 IFF geometry, including point and line polygons, triangle fans, named polygon surfaces and a primary UV map with discontinuous seams. `instantiateLwo(asset)` from `fourJS` creates native layer groups, preserves rotation and scale pivots, and computes triangle normals. Subdivision surfaces load as control meshes. LWO2 constant diffuse colour is supported. LWO3 shader graphs, texture images, morph maps and legacy LWOB files are outside the mesh importer’s scope.
+
 ### LDraw models and parts
 
 `createLdrawLoader({ colors, readPart })` reads LDR, DAT and multipart MPD files. Supply LDConfig text through `colors` for the full library palette. Embedded parts resolve first. For external libraries, return text or bytes from `readPart(path)`, or return `undefined` to try the next candidate. Encoded and decoded budgets apply to the full expansion.

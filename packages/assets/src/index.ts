@@ -323,6 +323,12 @@ export { createMd2Loader, type Md2Asset } from "./md2.js";
 
 export { composeUsd, type UsdComposeOptions } from "./usd-compose.js";
 export {
+  createLwoLoader,
+  type LwoAsset,
+  type LwoLayer,
+  type LwoPrimitive,
+} from "./lwo.js";
+export {
   createLdrawLoader,
   type LdrawAsset,
   type LdrawBatch,
@@ -379,3 +385,5 @@ export type {
   ColladaJoint,
   ColladaJointBinding,
 } from "./collada-kinematics.js";
+
+export { createKmzLoader, type KmzAsset } from "./kmz.js";

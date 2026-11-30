@@ -75,10 +75,9 @@ import { WebgpuRenderer } from "./webgpu-renderer.js";
  * `isWebgl2Supported` gives at length: a probe that acquired a context would
  * fix the configuration the renderer later wants.
  */
-export function isWebgpuSupported(options?: RendererOptions): boolean {
+export function isWebgpuSupported(_options?: RendererOptions): boolean {
   // Accepted to satisfy `RendererRegistration.isSupported` and deliberately
   // unread: nothing in a `RendererOptions` can make WebGPU exist or not.
-  void options;
   return hostGpu() !== undefined;
 }
 

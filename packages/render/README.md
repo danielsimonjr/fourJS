@@ -114,3 +114,11 @@ SPZ clouds with spherical harmonics shade by the viewing direction through degre
 glTF ellipse splats use radial camera distance for transparency sorting. The native mesh accounts for its world transform while retaining projected depth for opaque occlusion. For CPU rasterization, pass the camera position in local coordinates as `localCameraPosition` and the model matrix as `localToWorld` when the model has scale or shear. The scene compositor blends transparent draws in the renderer’s working space. Overlapping splats authored in sRGB can therefore differ from an encoded-space composition.
 
 `createIesTexture(profile)` packs an angular intensity profile into a filterable linear RGBA16F texture. Polar coordinates clamp at the poles and azimuth wraps around the light.
+
+### Persistent heterogeneous meshes
+
+`BatchedMesh` draws instances of different rigid shapes with one shared material. Register shapes with `addGeometry`, then create independent instances with `addInstance`. Both calls return stable numeric handles. Use `setMatrixAt` for an instance-local affine transform, `setVisibleAt` to toggle visibility, and `setDrawRangeAt` to select a whole-primitive range of source indices or vertices. `setGeometryIdAt` swaps the shape while preserving the instance transform. Delete instances before deleting their registered geometry.
+
+Shapes share a primitive topology and attribute layout. Indexed and non-indexed input can coexist. Registration copies the source. The batch bakes local transforms into packed vertex streams and issues a single indexed draw per viewport. Each camera retains its own index ordering. The default draws opaque instances front-to-back and transparent instances back-to-front by camera-space depth. Equal depths preserve insertion order. Set `sortMode` to `"none"` for insertion order or explicitly choose either depth order.
+
+Call `releaseCamera(camera)` when a viewer permanently removes a camera. Call `dispose()` on the batch to release all its geometry and cached view buffers. Source geometries and the shared material remain caller-owned.

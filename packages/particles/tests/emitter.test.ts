@@ -1152,7 +1152,7 @@ describe("ParticleEmitter — allocation (§7b, plan D7)", () => {
     // Sanity: the proxy would have counted a real allocation.
     globalThis.Float32Array = counting;
     try {
-      void new Float32Array(1);
+      new Float32Array(1);
     } finally {
       globalThis.Float32Array = realFloat32Array;
     }
