@@ -22,7 +22,7 @@
  *
  * ## Scope (deliberate)
  *
- * Unlit triangles and line segments are drawn in configurable painter's
+ * Unlit triangles, line segments, point clouds and tinted sprites draw in painter's
  * order with no depth test, no back-face culling and no texture. Each view's
  * output sits in a retained `<g>` clipped by a `<clipPath>` of the view
  * rectangle (§48), ids `fourjs-svg-clip-<viewIndex>` (so two renderers sharing
@@ -118,6 +118,23 @@ class ProjectedDraw {
   opacity = 1;
 }
 
+const quadIndices = [0, 1, 2, 0, 2, 3];
+/** Merge the two faces of a native planar sprite into one translucent fill. */
+function isSpriteRectangle(
+  p: Float32Array,
+  indices?: Uint16Array | Uint32Array,
+): boolean {
+  if (
+    p.length !== 12 ||
+    indices?.length !== 6 ||
+    !indices.every((v, i) => v === quadIndices[i])
+  )
+    return false;
+  const axisAligned =
+    p[0] === p[9] && p[3] === p[6] && p[1] === p[4] && p[7] === p[10];
+  return axisAligned && p[2] === p[5] && p[2] === p[8] && p[2] === p[11];
+}
+
 function painterOrder(a: ProjectedDraw, b: ProjectedDraw): number {
   return (
     a.item.renderLayer - b.item.renderLayer ||
@@ -203,10 +220,10 @@ export class SvgRenderer implements Renderer {
   #height = 0;
   #viewBox = "";
   #lineStyles = new WeakMap<object, string>();
-  #vertices = clipVertices(3);
+  #vertices = clipVertices(4);
   #draws: ProjectedDraw[] = [];
-  #lower = clipVertices(4);
-  #upper = clipVertices(5);
+  #lower = clipVertices(5);
+  #upper = clipVertices(6);
   #modelViewProjection = new Matrix4();
   #disposed = false;
 
@@ -385,6 +402,7 @@ export class SvgRenderer implements Renderer {
       for (const item of viewItems) {
         if (
           item.kind !== "unlit" &&
+          !(item.kind === "sprite" && item.geometry.mode === "triangles") &&
           !(
             item.kind === "standard" &&
             item.geometry.mode === "points" &&
@@ -395,7 +413,7 @@ export class SvgRenderer implements Renderer {
           if (DEV) {
             devWarnOnce(
               `render-svg:skip:${item.kind}:${item.geometry.mode}`,
-              `SvgRenderer draws unlit triangles, lines and points; skipped a "${item.kind}" item with mode "${item.geometry.mode}" (§62).`,
+              `SvgRenderer draws unlit geometry and sprites; skipped a "${item.kind}" item with mode "${item.geometry.mode}" (§62).`,
             );
           }
           continue;
@@ -412,10 +430,12 @@ export class SvgRenderer implements Renderer {
         const color =
           item.kind === "standard"
             ? item.material.baseColor
-            : item.material.color;
+            : item.kind === "sprite"
+              ? item.material.tint
+              : item.material.color;
         const opacity = (item.material.opacity ?? 1) * color[3];
         const fill = rgb(color);
-        if (item.geometry.mode === "points") {
+        if (item.kind !== "sprite" && item.geometry.mode === "points") {
           const material = item.material;
           const size =
             "size" in material && typeof material.size === "number"
@@ -464,14 +484,20 @@ export class SvgRenderer implements Renderer {
           continue;
         }
         const isLine = item.geometry.mode === "lines";
-        const size = isLine ? 2 : 3;
+        const spriteQuad =
+          item.kind === "sprite" &&
+          start === 0 &&
+          end === 6 &&
+          isSpriteRectangle(pos, idx);
+        const size = isLine ? 2 : spriteQuad ? 4 : 3;
+        const stride = spriteQuad ? 6 : size;
         const lineStyle = isLine
           ? `fill:none;stroke:${fill};stroke-opacity:${num(Math.min(1, Math.max(0, opacity)))};${this.#lineStyles.get(item.material) ?? "stroke-width:1;stroke-linecap:round"}`
           : "";
-        for (let t = start; t + size <= end; t += size) {
+        for (let t = start; t + stride <= end; t += stride) {
           let needsClip = false;
           for (let k = 0; k < size; k++) {
-            const base = (idx?.[t + k] ?? t + k) * 3;
+            const base = (spriteQuad ? k : (idx?.[t + k] ?? t + k)) * 3;
             const vertex = this.#vertices[k]
               .set(pos[base], pos[base + 1], pos[base + 2], 1)
               .applyMatrix4(this.#modelViewProjection);
@@ -502,7 +528,7 @@ export class SvgRenderer implements Renderer {
             continue;
           }
           let polygon = this.#vertices;
-          let count = 3;
+          let count = size;
           if (needsClip) {
             const lowerCount = clipDepthPlane(
               polygon,
