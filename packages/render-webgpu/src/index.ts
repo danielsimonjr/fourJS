@@ -442,3 +442,5 @@ export {
 } from "./wgpu-skinning.js";
 
 export { queryWebgpuBoundsVisibility as queryBoundsVisibility } from "./bounds-visibility.js";
+
+export { registerWebgpuIesLights } from "./wgpu-ies.js";

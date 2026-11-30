@@ -1,0 +1,70 @@
+import { createSceneLights, createIesTexture } from "@fourjs/render";
+import { expect, it, vi } from "vitest";
+import { registerGlIesLights } from "../src/gl-ies.js";
+import { glIes } from "../src/gl-ies-registry.js";
+import {
+  GL,
+  PUNCTUAL_LIGHT_GLSL,
+  type WebglContext,
+} from "../src/gl-program.js";
+import type { RenderTargetRecord } from "../src/gl-render-target.js";
+it("keeps photometry in the shadow texture's separate mip and releases its native handles", () => {
+  registerGlIesLights();
+  expect(glIes!.shader("void main(){}")).toBe("void main(){}");
+  expect(glIes!.shader(PUNCTUAL_LIGHT_GLSL)).toContain("iesWeight");
+  const gl = {
+    createTexture: vi.fn(() => ({})),
+    createFramebuffer: vi.fn(() => ({})),
+    activeTexture: vi.fn(),
+    bindTexture: vi.fn(),
+    texImage2D: vi.fn(),
+    texSubImage2D: vi.fn(),
+    texParameteri: vi.fn(),
+    deleteTexture: vi.fn(),
+    deleteFramebuffer: vi.fn(),
+    bindFramebuffer: vi.fn(),
+    framebufferTexture2D: vi.fn(),
+    getParameter: vi.fn(() => true),
+    disable: vi.fn(),
+    enable: vi.fn(),
+    blitFramebuffer: vi.fn(),
+  };
+  const atlas = glIes!.atlas(gl as unknown as WebglContext);
+  const lights = createSceneLights(),
+    map = createIesTexture({
+      width: 2,
+      height: 1,
+      data: Float32Array.of(0, 1),
+    });
+  lights.iesMaps = [map];
+  atlas.bind(lights, null, null);
+  atlas.bind(lights, null, null);
+  expect(gl.texSubImage2D).toHaveBeenCalledTimes(1);
+  const shadow = {
+    width: 128,
+    height: 128,
+    framebuffer: {},
+  } as RenderTargetRecord;
+  atlas.bind(lights, shadow, null);
+  expect(gl.blitFramebuffer).toHaveBeenCalledWith(
+    0,
+    0,
+    128,
+    128,
+    0,
+    0,
+    128,
+    128,
+    GL.DEPTH_BUFFER_BIT,
+    GL.NEAREST,
+  );
+  expect(gl.enable).toHaveBeenCalledWith(GL.SCISSOR_TEST);
+  map.markDirty();
+  atlas.bind(lights, shadow, null);
+  expect(gl.texSubImage2D).toHaveBeenCalledTimes(3);
+  atlas.dispose();
+  expect(gl.deleteTexture).toHaveBeenCalledTimes(2);
+  gl.createTexture.mockImplementationOnce(() => null as unknown as object);
+  expect(() => atlas.bind(lights, null, null)).toThrow(/allocate/);
+  map.dispose();
+});
