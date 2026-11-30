@@ -314,6 +314,26 @@ export function registerCubeBackgroundTest(): void {
         JSON.stringify(r),
       ).toBeLessThanOrEqual(1);
   });
+  test("depth filtered ground reflections match r187 across height and Fresnel settings", async ({
+    page,
+  }, info) => {
+    await loadProbe(page, "ssr-ground-page.mjs", "[data-ssr-ground='ready']");
+    const rows = await page.evaluate(async (gpu) => {
+      const probe = (
+        window as unknown as {
+          ssrGroundProbe(gpu: boolean, reverse: boolean): Promise<number[][]>;
+        }
+      ).ssrGroundProbe;
+      return [...(await probe(gpu, false)), ...(await probe(gpu, true))];
+    }, info.project.name === "webgpu");
+    for (const [n, r] of rows)
+      expect(Math.abs(n - r), JSON.stringify(rows)).toBeLessThanOrEqual(3);
+    for (const [i, v] of [204, 115, 41, 51, 0, 51].entries())
+      expect(
+        Math.abs(rows[i][1] - v),
+        JSON.stringify(rows),
+      ).toBeLessThanOrEqual(3);
+  });
   test("projected planar surfaces match r187 reflector and refractor samples", async ({
     page,
   }, info) => {
